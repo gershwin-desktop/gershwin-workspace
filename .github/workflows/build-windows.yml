@@ -130,6 +130,16 @@ jobs:
       # the debug info are at hand: a crash prints a symbolized backtrace
       # into gdb.log (uploaded below). The pass/fail verdict is the run job
       # on a stock machine further down; this is the diagnostic for it.
+      # gdnc is started by the Workspace and crashes on stock Windows (exit
+      # 0xC0000005 with no output); a backtrace from here shows where.
+      - name: gdnc under gdb
+        run: |
+          export PATH="/System/Library/Tools:$PATH"
+          cd /System
+          timeout 60 gdb -q -batch -ex run -ex "bt 30" -ex "info registers rip" \
+            --args Library/Tools/gdnc.exe > "$GITHUB_WORKSPACE/gdnc-gdb.log" 2>&1 || true
+          tail -60 "$GITHUB_WORKSPACE/gdnc-gdb.log"
+
       - name: Smoke test under gdb
         run: |
           export PATH="/System/Library/Tools:$PATH"
@@ -144,7 +154,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: workspace-windows-gdb
-          path: gdb.log
+          path: |
+            gdb.log
+            gdnc-gdb.log
           if-no-files-found: ignore
 
       - name: Package
