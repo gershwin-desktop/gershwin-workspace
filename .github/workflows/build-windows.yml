@@ -195,6 +195,30 @@ jobs:
           Expand-Archive -Path $zip.FullName -DestinationPath "$env:RUNNER_TEMP\System"
           Get-ChildItem "$env:RUNNER_TEMP\System"
 
+      # The Workspace needs gdnc (distributed notifications).  Start it alone
+      # first, with the same cut-down PATH, so a gdnc that cannot start (a DLL
+      # missing from the tree, a crash) shows its exit code and output here
+      # instead of as "unable to contact GDNC server" in the Workspace.
+      - name: Probe gdnc
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $root = "$env:RUNNER_TEMP\System"
+          $env:PATH = "C:\Windows\System32;C:\Windows;C:\Windows\System32\Wbem;$root\Library\Tools"
+          $g = Start-Process -FilePath "$root\Library\Tools\gdnc.exe" -PassThru -NoNewWindow `
+                 -RedirectStandardOutput "$env:RUNNER_TEMP\gdnc.out" -RedirectStandardError "$env:RUNNER_TEMP\gdnc.err"
+          Start-Sleep -Seconds 10
+          $g.Refresh()
+          if ($g.HasExited) {
+            Write-Host ("gdnc exited with code 0x{0:X}" -f $g.ExitCode)
+          } else {
+            Write-Host "gdnc is running (pid $($g.Id))"
+            Stop-Process -Id $g.Id -Force
+          }
+          Get-Content "$env:RUNNER_TEMP\gdnc.out","$env:RUNNER_TEMP\gdnc.err" -ErrorAction SilentlyContinue
+          Get-Process gdomap -ErrorAction SilentlyContinue | Format-Table -AutoSize
+          Get-ChildItem "$root\Library\Tools" -Filter *.exe | Select-Object -ExpandProperty Name
+
       - name: Run the Workspace
         shell: pwsh
         run: |
