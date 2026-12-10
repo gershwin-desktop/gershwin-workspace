@@ -63,22 +63,22 @@ static BOOL sizeStop = NO;
  * another device than its parent, except "/" which is its own parent. */
 static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
 {
+  NSFileManager *mgr = [NSFileManager defaultManager];
   NSString *parent = [path stringByDeletingLastPathComponent];
   NSDictionary *fsattrs;
-  struct stat pst;
-  struct stat st;
   unsigned long long total;
   unsigned long long free;
 
-  if (stat([path fileSystemRepresentation], &st) != 0) {
-    return NO;
-  }
   if ([parent isEqualToString:path] == NO) {
-    if (stat([parent fileSystemRepresentation], &pst) != 0 || pst.st_dev == st.st_dev) {
+    id device = [[mgr attributesOfItemAtPath:path error:NULL] objectForKey:NSFileSystemNumber];
+    id parentDevice =
+        [[mgr attributesOfItemAtPath:parent error:NULL] objectForKey:NSFileSystemNumber];
+
+    if (device == nil || parentDevice == nil || [device isEqual:parentDevice]) {
       return NO;
     }
   }
-  fsattrs = [[NSFileManager defaultManager] attributesOfFileSystemForPath:path error:NULL];
+  fsattrs = [mgr attributesOfFileSystemForPath:path error:NULL];
   if (fsattrs == nil) {
     return NO;
   }
