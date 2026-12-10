@@ -36,6 +36,7 @@
 #import "GWThumbnailPNG.h"
 #import "FSNFunctions.h"
 #import "FSNMetadataProvider.h"
+#import "GSIconFamily.h"
 
 /*
  *****************************************************************************
@@ -321,7 +322,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	      /* Use the custom volume icon from the mounted image */
 	      key = volumeIconPath;
 	      /* Load the custom volume icon */
-	      icon = [[[NSImage alloc] initWithContentsOfFile: volumeIconPath] autorelease];
+	      icon = [GSIconFamily imageWithICNSData:
+		[NSData dataWithContentsOfFile: volumeIconPath]];
 	      if (icon == nil)
 		{
 		  /* Fallback to disk image check */

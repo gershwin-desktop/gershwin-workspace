@@ -172,7 +172,7 @@ int main(void)
     uint8_t rf[16384]; ssize_t n;
 
     [img addRepresentation: rep];
-    icns = [FinderInfoIconBuilder icnsDataFromImage: img];
+    icns = [GSIconFamily icnsDataWithImage: img];
     PASS(icns != nil && memcmp([icns bytes], "icns", 4) == 0, "MI-INS-8 icns container magic");
     PASS(icns != nil && [icns length] >= 8
          && ntohl(*(uint32_t *)((const uint8_t *)[icns bytes] + 4)) == [icns length],
@@ -298,9 +298,15 @@ int main(void)
          "MI-INS-14 Icon\\r file exists in the folder");
     PASS([[[NSFileManager defaultManager] fileAttributesAtPath: iconFile traverseLink: NO]
            fileSize] == 0, "MI-INS-14 Icon\\r data fork is empty");
-    PASS((flagWord(iconFile) & 0x4000) == 0x4000, "MI-INS-14 Icon\\r is invisible");
+    /* An icon larger than the file system's attribute space takes the
+     * Icon file's FinderInfo with it into the sidecar, so read it through
+     * GSFileMetadata, which looks in both. */
     [GSFileMetadata invalidateAllCachedMetadata];
     imd = [GSFileMetadata metadataForFileAtPath: iconFile forceSidecar: NO];
+    PASS([imd isInvisible], "MI-INS-14 Icon\\r is invisible");
+    PASS([imd typeCode] == [GSFileMetadata osTypeFromString: @"icon"]
+         && [imd creatorCode] == [GSFileMetadata osTypeFromString: @"MACS"],
+         "MI-INS-14 Icon\\r has the type and creator of an icon file");
     PASS([GSFileMetadata icnsDataFromResourceFork: [imd resourceFork]] != nil
          && memcmp([[GSFileMetadata icnsDataFromResourceFork: [imd resourceFork]] bytes], "icns", 4) == 0,
          "MI-INS-14 Icon\\r resource fork holds icns -16455");

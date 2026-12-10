@@ -21,7 +21,7 @@ SETTINGS_SOURCES = ../../Workspace/FileViewer/DSStoreInfo.m \
                    ../../Workspace/FileViewer/GWViewSettingsManager.m \
                    ../../Workspace/FileViewer/GWVolumeCache.m \
                    ../../Workspace/FileViewer/GWVolumeID.m \
-                   ../../GWMetadata/GSFileMetadata.m \
+                   ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                    ../../GWMetadata/GSAppleDouble.m \
                    ../../GWMetadata/GWMetaXattr.m \
                    $(DSSTORE_SOURCES)

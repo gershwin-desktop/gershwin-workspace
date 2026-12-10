@@ -16,7 +16,7 @@ FILEOP_OBJC_FILES = ../../Operation/FileOpInfo.m \
                                                ../../Operation/GWFileUndoRecord.m \
                                                ../../GWMetadata/GSAppleDouble.m \
                                                ../../GWMetadata/GWMetaXattr.m \
-                                               ../../GWMetadata/GSFileMetadata.m \
+                                               ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                                                ../../DSStore/DSStore.m ../../DSStore/DSStoreCodecs.m \
                                                ../../DSStore/DSStoreEntry.m ../../DSStore/DSBuddyAllocator.m \
                                                ../../DSStore/SimpleColor.m \

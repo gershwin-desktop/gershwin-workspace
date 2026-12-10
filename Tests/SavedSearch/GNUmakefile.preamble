@@ -8,7 +8,7 @@ ADDITIONAL_LDFLAGS += -Wl,--defsym=__start___objc_constant_string=0 \
 
 # The written file gets Finder Info through GSFileMetadata, which references
 # NSImage/NSColor, hence gnustep-gui.
-t_SavedSearch_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m \
+t_SavedSearch_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                             ../../GWMetadata/GSAppleDouble.m \
                             ../../GWMetadata/GWMetaXattr.m
 t_SavedSearch_TOOL_LIBS += -lgnustep-gui

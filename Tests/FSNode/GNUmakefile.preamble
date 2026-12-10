@@ -7,7 +7,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../FSNode -I../../GWMetadata
 # that compiles FSNAlias.m links the Finder-metadata sources with it.  They
 # reference NSImage/NSColor, hence gnustep-gui.
 GSMETA_OBJS = ../../FSNode/FSNAliasIcon.m \
-              ../../GWMetadata/GSFileMetadata.m \
+              ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
               ../../GWMetadata/GSAppleDouble.m \
               ../../GWMetadata/GWMetaXattr.m
 

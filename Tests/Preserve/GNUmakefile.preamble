@@ -19,11 +19,11 @@ DSSTORE_SRC = ../../DSStore/DSStore.m ../../DSStore/DSStoreCodecs.m \
 t_CommentRecord_OBJC_FILES += ../../Operation/GWMetadataCopier.m \
                               ../../GWMetadata/GSAppleDouble.m \
                               ../../GWMetadata/GWMetaXattr.m \
-                              ../../GWMetadata/GSFileMetadata.m $(DSSTORE_SRC)
+                              ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m $(DSSTORE_SRC)
 t_CommentRecord_TOOL_LIBS += -lgnustep-gui
 t_DSStoreComment_OBJC_FILES += $(DSSTORE_SRC)
 t_DSStoreComment_TOOL_LIBS += -lgnustep-gui
-t_MetadataCopier_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m $(DSSTORE_SRC)
+t_MetadataCopier_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m $(DSSTORE_SRC)
 t_MetadataCopier_TOOL_LIBS += -lgnustep-gui
 
 # Copies onto volumes a Mac reads through "._" files; the filesystem type is
@@ -31,5 +31,5 @@ t_MetadataCopier_TOOL_LIBS += -lgnustep-gui
 t_TransportCopier_OBJC_FILES += ../../Operation/GWMetadataCopier.m \
                                 ../../GWMetadata/GSAppleDouble.m \
                                 ../../GWMetadata/GWMetaXattr.m \
-                                ../../GWMetadata/GSFileMetadata.m $(DSSTORE_SRC)
+                                ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m $(DSSTORE_SRC)
 t_TransportCopier_TOOL_LIBS += -lgnustep-gui

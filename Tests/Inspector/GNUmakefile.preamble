@@ -2,7 +2,7 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 # The model is compiled in-process; GSFileMetadata and its helpers are linked
 # as separate objects.  They reference NSImage/NSColor, hence gnustep-gui.
 ADDITIONAL_INCLUDE_DIRS += -I../../Inspector -I../../GWMetadata
-t_FinderInfoModel_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m \
+t_FinderInfoModel_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                                 ../../GWMetadata/GSAppleDouble.m \
                                 ../../GWMetadata/GWMetaXattr.m
 t_FinderInfoModel_TOOL_LIBS += -lgnustep-gui
@@ -20,7 +20,7 @@ t_FinderInfoModel_OBJC_FILES += ../../DSStore/DSStore.m ../../DSStore/DSStoreCod
 # SummaryInfoModel reads label and lock state through FinderInfoModel.
 t_SummaryInfoModel_OBJC_FILES += ../../Inspector/FinderInfoModel.m \
                                  ../../Inspector/FinderInfoLocker.m \
-                                 ../../GWMetadata/GSFileMetadata.m \
+                                 ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                                  ../../GWMetadata/GSAppleDouble.m \
                                  ../../GWMetadata/GWMetaXattr.m \
                                  ../../DSStore/DSStore.m ../../DSStore/DSStoreCodecs.m \
