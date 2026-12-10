@@ -453,7 +453,6 @@
 
 "Kernel" = "Kernel";
 
-"Keyboard Shortcuts" = "Tastaturk\u00fcrzel";
 
 "Label" = "Etikett";
 
@@ -548,7 +547,6 @@
 
 "New Workspace Window" = "Neues Workspace-Fenster";
 
-"New to Gershwin? Get Started" = "Neu bei Gershwin? Erste Schritte";
 
 "No" = "Nein";
 
@@ -752,9 +750,7 @@
 
 "Show Inspector" = "Inspektor zeigen";
 
-"Show Preview" = "Vorschau zeigen";
 
-"Show Preview Options" = "Vorschauoptionen";
 
 "Show Recycler" = "Papierkorb anzeigen";
 
@@ -902,7 +898,6 @@
 
 "Use Default Settings" = "Standards benutzen";
 
-"Use Stacks" = "Stapel verwenden";
 
 "Use Terminal service" = "Terminal-Service verwenden";
 

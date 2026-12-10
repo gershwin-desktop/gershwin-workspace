@@ -350,7 +350,7 @@
 
 - (void)setDefaultSpatialBehaviour:(id)sender;
 
-- (void)notImplemented:(id)sender;
+- (void)cycleWindows:(id)sender;
 
 - (void)undo:(id)sender;
 

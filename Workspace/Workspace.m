@@ -514,15 +514,6 @@ static Workspace *gworkspace = nil;
   menuItem = [menu addItemWithTitle:_(@"Select All") action:@selector(selectAllInViewer:) keyEquivalent:@"a"];
   [menuItem setTarget:self];
   
-  //menuItem = [menu addItemWithTitle:_(@"Show Clipboard") action:@selector(notImplemented:) keyEquivalent:@""];
-  //[menuItem setTarget:self];
-
-
-  // menuItem = [menu addItemWithTitle:_(@"Start Dictation") action:@selector(notImplemented:) keyEquivalent:@""];
-  // [menuItem setTarget:self];
-  //menuItem = [menu addItemWithTitle:_(@"Symbols") action:@selector(notImplemented:) keyEquivalent:@""];
-  //[menuItem setTarget:self];
-
   // View menu
   menuItem = [mainMenu addItemWithTitle:_(@"View") action:NULL keyEquivalent:@""];
   menu = AUTORELEASE ([NSMenu new]);
@@ -546,8 +537,6 @@ static Workspace *gworkspace = nil;
   [menuItem autorelease];
   [menu addItem:menuItem];
   
-  //menuItem = [menu addItemWithTitle:_(@"as Gallery") action:@selector(notImplemented:) keyEquivalent:@"4"];
-  //[menuItem setTarget:self];
   
   [menu addItem:[NSMenuItem separatorItem]];
 
@@ -557,9 +546,6 @@ static Workspace *gworkspace = nil;
   [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
   
   [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Use Stacks") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
   
   menuItem = [menu addItemWithTitle:_(@"View Behavior") action:NULL keyEquivalent:@""];
   subMenu = AUTORELEASE ([NSMenu new]);
@@ -708,8 +694,6 @@ static Workspace *gworkspace = nil;
   menuItem = [menu addItemWithTitle:_(@"Show Sidebar") action:@selector(toggleSidebar:) keyEquivalent:@""];
   [menuItem setTarget:self];
   [menuItem setState: NSOnState];
-  menuItem = [menu addItemWithTitle:_(@"Show Preview") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
   menuItem = [menu addItemWithTitle:_(@"Show Path Bar") action:@selector(togglePathBar:) keyEquivalent:@""];
   [menuItem setTarget:self];
   [menuItem setState: [GWViewerChrome showsPathBar] ? NSOnState : NSOffState];
@@ -728,9 +712,6 @@ static Workspace *gworkspace = nil;
   [menu addItem:[NSMenuItem separatorItem]];
   
   menuItem = [menu addItemWithTitle:_(@"Show View Options") action:@selector(showViewOptions:) keyEquivalent:@"j"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Show Preview Options") action:@selector(notImplemented:) keyEquivalent:@"J"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
   [menuItem setTarget:self];
   
   [menu addItem:[NSMenuItem separatorItem]];
@@ -851,7 +832,7 @@ static Workspace *gworkspace = nil;
   
   [windows addItem:[NSMenuItem separatorItem]];
   
-  menuItem = [windows addItemWithTitle:_(@"Cycle Through Windows") action:@selector(notImplemented:) keyEquivalent:@"`"];
+  menuItem = [windows addItemWithTitle:_(@"Cycle Through Windows") action:@selector(cycleWindows:) keyEquivalent:@"`"];
   [menuItem setTarget:self];
   
   [windows addItem:[NSMenuItem separatorItem]];
@@ -869,20 +850,6 @@ static Workspace *gworkspace = nil;
   menuItem = [menu addItemWithTitle:_(@"Workspace Help") action:@selector(workspaceHelp:) keyEquivalent:@""];
   [menuItem setTarget:self];
   menuItem = [menu addItemWithTitle:_(@"Gershwin Help") action:@selector(openGershwinHelp:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  // NOTE: Instead of implementing this in Workspace, we should implement this in Menu.app
-  // so that it works system-wide. Menu.app can inspect the frontmost application and show
-  // its keyboard shortcuts, and insert them into the Help menu dynamically or create one if needed.
-  menuItem = [menu addItemWithTitle:_(@"Keyboard Shortcuts") action:@selector(notImplemented:) keyEquivalent:@"/"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"New to Gershwin? Get Started") action:@selector(notImplemented:) keyEquivalent:@""];
   [menuItem setTarget:self];
   
   [menu addItem:[NSMenuItem separatorItem]];
@@ -1813,6 +1780,10 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       return [FSNAlias canShowOriginalForPaths: selectedPaths];
     }
 
+  if (sel_isEqual(action, @selector(cycleWindows:))) {
+    return ([[self _cyclableWindows] count] > 1);
+  }
+
   /* The order belongs to the folder, so it can only change where the user
    * may write; the check mark shows the order the front window uses. */
   if (sel_isEqual(action, @selector(sortBy:))) {
@@ -1844,7 +1815,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       || sel_isEqual(action, @selector(openLegal:))
       || sel_isEqual(action, @selector(makeThumbnails:))
       || sel_isEqual(action, @selector(removeThumbnails:))
-      || sel_isEqual(action, @selector(notImplemented:))
       || sel_isEqual(action, @selector(lookInside:))
       || sel_isEqual(action, @selector(cleanUp:))
       || sel_isEqual(action, @selector(cleanUpBy:)))
@@ -6093,27 +6063,30 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   [viewOptions showForMainWindow];
 }
 
-- (void)notImplemented:(id)sender
+/* Front to back, the windows a person can switch to; the Desktop sits
+ * below them and panels come and go with their own commands. */
+- (NSArray *)_cyclableWindows
 {
-  NSString *title = nil;
-  NSString *message;
-  
-  if ([sender respondsToSelector:@selector(title)]) {
-    title = [sender title];
-  }
-  
-  if (title) {
-    message = [NSString stringWithFormat:@"The \"%@\" feature is not yet implemented.", title];
-  } else {
-    message = @"This feature is not yet implemented.";
-  }
+  NSMutableArray *wins = [NSMutableArray array];
 
-  /* Informational only.  A blocking NSRunAlertPanel here would sit up
-   * forever on a headless/CI session (freezing the DriveUI server and every
-   * UI test) and dismissing it with a real X11 click can crash the app;
-   * log it instead. */
-  NSLog(@"Not implemented: %@", message);
-  return;  // Explicit return to avoid noreturn inference
+  for (NSWindow *win in [NSApp orderedWindows]) {
+    if ([win isVisible] && [win isMiniaturized] == NO && [win level] == NSNormalWindowLevel &&
+        [win canBecomeKeyWindow] && [win isKindOfClass:[NSPanel class]] == NO) {
+      [wins addObject:win];
+    }
+  }
+  return wins;
+}
+
+/* Raising the backmost window, rather than the second one, walks through
+ * every window in turn instead of swapping the front two. */
+- (void)cycleWindows:(id)sender
+{
+  NSArray *wins = [self _cyclableWindows];
+
+  if ([wins count] > 1) {
+    [[wins lastObject] makeKeyAndOrderFront:sender];
+  }
 }
 
 - (void)undo:(id)sender

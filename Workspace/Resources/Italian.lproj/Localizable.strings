@@ -973,7 +973,6 @@
 
 "Already at the root directory" = "Già nella directory root";
 
-"New to Gershwin? Get Started" = "Novità di Gershwin? Inizia";
 
 ": no such file or directory!" = ": file o directory inesistente!";
 
@@ -1024,7 +1023,6 @@
 
 "Connect to Server..." = "Connetti al server...";
 
-"Show Preview Options" = "Opzioni anteprima";
 
 "Customize Toolbar..." = "Personalizza barra strumenti...";
 
@@ -1048,7 +1046,6 @@
 
 "Connect to Server:" = "Connetti al server :";
 
-"Keyboard Shortcuts" = "Scorciatoie da tastiera";
 
 "Legal & Regulatory" = "Note legali";
 
@@ -1149,7 +1146,6 @@
 
 "no autoupdate" = "nessun aggiornamento automatico";
 
-"Show Preview" = "Mostra anteprima";
 
 "Show Toolbar" = "Mostra barra strumenti";
 
@@ -1197,7 +1193,6 @@
 
 "as Gallery" = "come galleria";
 
-"Use Stacks" = "Usa pile";
 
 "Make Alias" = "Crea alias";
 

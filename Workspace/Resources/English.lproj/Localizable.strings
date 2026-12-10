@@ -442,7 +442,6 @@
 
 "Kernel" = "Kernel";
 
-"Keyboard Shortcuts" = "Keyboard Shortcuts";
 
 "Label" = "Label";
 
@@ -535,7 +534,6 @@
 
 "New Workspace Window" = "New Workspace Window";
 
-"New to Gershwin? Get Started" = "New to Gershwin? Get Started";
 
 "No" = "No";
 
@@ -733,9 +731,7 @@
 
 "Show Inspector" = "Show Inspector";
 
-"Show Preview" = "Show Preview";
 
-"Show Preview Options" = "Show Preview Options";
 
 "Show Recycler" = "Show Trash";
 
@@ -871,7 +867,6 @@
 
 "Use Default Settings" = "Use Default Settings";
 
-"Use Stacks" = "Use Stacks";
 
 "Use Terminal service" = "Use Terminal service";
 
