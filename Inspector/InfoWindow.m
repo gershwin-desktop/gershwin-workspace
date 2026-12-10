@@ -583,6 +583,12 @@ static NSString *accessTitle(InfoAccess access)
     return;
   }
   node = [FSNode nodeWithPath:_path];
+  /* The desktop and the windows mark a disk as a mount point, which gives
+   * it the disk icon; a node made from the path alone does not know it is
+   * one when it is the root, and would show the generic one. */
+  if ([_info isVolumeRoot]) {
+    [node setMountPoint:YES];
+  }
   finder = [FinderInfoModel modelForPath:_path];
   name = [_path lastPathComponent];
 
