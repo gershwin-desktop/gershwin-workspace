@@ -33,6 +33,27 @@
 @class NSButton;
 @class NSProgressIndicator;
 
+/* Stop and pause requests from the window to one operation's executor.
+ * The executor thread is busy with the files and does not serve its
+ * connection meanwhile, so it reads these flags between items instead;
+ * each operation has its own, so stopping one leaves the others running. */
+@interface FileOpControl : NSObject
+{
+  BOOL _stopped;
+  BOOL _paused;
+}
+
+- (BOOL)isStopped;
+
+- (void)setStopped:(BOOL)flag;
+
+- (BOOL)isPaused;
+
+- (void)setPaused:(BOOL)flag;
+
+@end
+
+
 @protocol FileOpInfoProtocol
 
 - (void)registerExecutor:(id)anObject;
@@ -77,7 +98,7 @@
 
 @protocol FileOpExecutorProtocol
 
-+ (void)setPorts:(NSArray *)thePorts;
++ (void)setPorts:(NSArray *)thePorts control:(FileOpControl *)theControl;
 
 - (void)setFileop:(NSArray *)thePorts;
 
@@ -128,6 +149,7 @@
   NSNotificationCenter *nc;
   NSNotificationCenter *dnc;
   NSFileManager *fm;
+  FileOpControl *control;
     
   id controller;  
 
@@ -177,6 +199,8 @@
 - (IBAction)pause:(id)sender;
 
 - (IBAction)stop:(id)sender;
+
+- (FileOpControl *)control;
 
 - (void)showProgressWin;
 
@@ -277,6 +301,9 @@
   NSFileManager *fm;
   GWMetadataCopier *metaCopier;
   id <FileOpInfoProtocol> fileOp;
+  /* Shared with the FileOpInfo of this operation, not through the
+   * connection: see FileOpControl. */
+  FileOpControl *control;
   /* Copies the data the way the destination needs (see GWFileManager). */
   GWFileManager *copyManager;
   GWDestination *target;
@@ -295,7 +322,7 @@
  * (not retained) and the thread that made it. */
 + (void)runWithArguments:(NSArray *)args;
 
-+ (void)setPorts:(NSArray *)thePorts;
++ (void)setPorts:(NSArray *)thePorts control:(FileOpControl *)theControl;
 
 - (void)setFileop:(NSArray *)thePorts;
 

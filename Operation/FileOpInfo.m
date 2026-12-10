@@ -53,10 +53,32 @@
 /* Looked up in the application's own table (see +stringsBundle), where the
  * titles and every other string of the application live. */
 #define FOString(key) [[FileOpInfo stringsBundle] localizedStringForKey: (key) value: @"" table: nil]
-static BOOL stopped = NO;
-static BOOL paused = NO;
 
 static NSString *nibName = @"FileOperationWin";
+
+@implementation FileOpControl
+
+- (BOOL)isStopped
+{
+  return __atomic_load_n(&_stopped, __ATOMIC_ACQUIRE);
+}
+
+- (void)setStopped:(BOOL)flag
+{
+  __atomic_store_n(&_stopped, flag, __ATOMIC_RELEASE);
+}
+
+- (BOOL)isPaused
+{
+  return __atomic_load_n(&_paused, __ATOMIC_ACQUIRE);
+}
+
+- (void)setPaused:(BOOL)flag
+{
+  __atomic_store_n(&_paused, flag, __ATOMIC_RELEASE);
+}
+
+@end
 
 @implementation FileOpInfo
 
@@ -81,6 +103,7 @@ static NSString *nibName = @"FileOperationWin";
   RELEASE (dupfiles);
   RELEASE (notifNames);
   RELEASE (win);
+  RELEASE (control);
   
   DESTROY (executor);
   DESTROY (execconn);
@@ -146,6 +169,7 @@ static NSString *nibName = @"FileOperationWin";
  
       ref = rf;
       controller = cntrl;
+      control = [FileOpControl new];
       fm = [NSFileManager defaultManager];
       nc = [NSNotificationCenter defaultCenter];
       dnc = [NSDistributedNotificationCenter defaultCenter];
@@ -387,7 +411,7 @@ static NSBundle *stringsBundle = nil;
    * executor is done. */
   args = [NSArray arrayWithObjects: ports,
                   [NSValue valueWithNonretainedObject: RETAIN (execconn)],
-                  [NSThread currentThread], nil];
+                  [NSThread currentThread], control, nil];
 
   NS_DURING
     {
@@ -434,22 +458,22 @@ static NSBundle *stringsBundle = nil;
 
 - (IBAction)pause:(id)sender
 {
-  if (paused == NO)
+  if ([control isPaused] == NO)
     {
       [pauseButt setTitle: NSLocalizedString(@"Continue", @"")];	
-      paused = YES;
+      [control setPaused: YES];
     }
   else
     {
       [self detachOperationThread];
       [pauseButt setTitle: NSLocalizedString(@"Pause", @"")];	
-      paused = NO;
+      [control setPaused: NO];
     }
 }
 
 - (IBAction)stop:(id)sender
 {
-  if (paused)
+  if ([control isPaused])
     {
       [self endOperation];
     }
@@ -459,7 +483,12 @@ static NSBundle *stringsBundle = nil;
     {
       [self orderOutProgressWin];
     }
-  stopped = YES;   
+  [control setStopped: YES];
+}
+
+- (FileOpControl *)control
+{
+  return control;
 }
 
 - (void)cacheProcessedFiles:(NSData *)data
@@ -839,8 +868,8 @@ static NSBundle *stringsBundle = nil;
 
   [self sendWillChangeNotification]; 
   
-  stopped = NO;
-  paused = NO;   
+  [control setStopped: NO];
+  [control setPaused: NO];
   [executor calculateNumFiles:[procFiles count]];
 }
 
@@ -937,7 +966,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
   CREATE_AUTORELEASE_POOL(pool);
   NSConnection *conn = [[args objectAtIndex: 1] nonretainedObjectValue];
 
-  [self setPorts: [args objectAtIndex: 0]];
+  [self setPorts: [args objectAtIndex: 0] control: [args objectAtIndex: 3]];
   [FileOpInfo performSelector: @selector(executorDidFinishWithConnection:)
                      onThread: [args objectAtIndex: 2]
                    withObject: conn
@@ -945,7 +974,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
   RELEASE (pool);
 }
 
-+ (void)setPorts:(NSArray *)thePorts
++ (void)setPorts:(NSArray *)thePorts control:(FileOpControl *)theControl
 {
   CREATE_AUTORELEASE_POOL(pool);
   NSPort *port[2];
@@ -959,6 +988,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
                                         sendPort: (NSPort *)port[1]];
   
   executor = [[self alloc] init];
+  ASSIGN (executor->control, theControl);
   [executor setFileop: thePorts];
   [(id)[conn rootProxy] registerExecutor: executor];
   RELEASE (executor);
@@ -979,6 +1009,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
   RELEASE (target);
   RELEASE (deferredMove);
   RELEASE (unflushedItems);
+  RELEASE (control);
   [super dealloc];
 }
 
@@ -1165,7 +1196,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
                   
                   if (dirEntry)
                     {
-                      if (stopped)
+                      if ([control isStopped])
                         {
                           RELEASE (arp2);
                           break;
@@ -1196,7 +1227,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
                 }
             }
           
-          if (stopped)
+          if ([control isStopped])
             {
               RELEASE (arp);
               break;
@@ -1204,7 +1235,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
           RELEASE (arp);
         }
       
-      if (stopped)
+      if ([control isStopped])
         {
           [fileOp endOperation];
           [fileOp cleanUpExecutor];
@@ -1324,7 +1355,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
     {
       /* Stopped: the window goes now, the data still has to reach the
        * device before any source of a move may go. */
-      if (stopped)
+      if ([control isStopped])
         {
           [fileOp orderOutProgressWin];
         }
@@ -1335,11 +1366,11 @@ shouldMakeNewConnection:(NSConnection*)newConn
       [fileOp setProgressValue: progressDone];
     }
   [self reportProgress];
-  if (([files count] == 0) || stopped)
+  if (([files count] == 0) || [control isStopped])
     {
       [fileOp endOperation];
     }
-  else if (paused)
+  else if ([control isPaused])
     {
       [fileOp removeProcessedFiles];
     }
@@ -1354,7 +1385,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
 }
 
 #define CHECK_DONE \
-if (([files count] == 0) || stopped || paused) break
+if (([files count] == 0) || [control isStopped] || [control isPaused]) break
 
 #define GET_FILENAME \
 fileinfo = [files objectAtIndex: 0]; \
@@ -1707,7 +1738,7 @@ filename = [fileinfo objectForKey: @"name"];
                             metadataError: &error];
 
   if (error != nil && ![self continueAfterMetadataError: error])
-    stopped = YES;
+    [control setStopped: YES];
   return moved;
 }
 
@@ -1720,7 +1751,7 @@ filename = [fileinfo objectForKey: @"name"];
                              metadataError: &error];
 
   if (error != nil && ![self continueAfterMetadataError: error])
-    stopped = YES;
+    [control setStopped: YES];
   return copied;
 }
 
@@ -1738,7 +1769,7 @@ filename = [fileinfo objectForKey: @"name"];
     {
       if (![self continueAfterMetadataError: error])
         {
-          stopped = YES;
+          [control setStopped: YES];
         }
       return NO;
     }
@@ -1866,7 +1897,7 @@ filename = [fileinfo objectForKey: @"name"];
 
 - (BOOL)fileCopyShouldStop
 {
-  return stopped;
+  return [control isStopped];
 }
 
 - (void)fileCopyDidAdvanceBy:(unsigned long long)bytes
@@ -2058,7 +2089,7 @@ filename = [fileinfo objectForKey: @"name"];
   
   /* With copied data still to be flushed the batch's end handles the
    * stop: the sources of a move may only go after the flush. */
-  if (stopped && [self hasDeviceWork] == NO)
+  if ([control isStopped] && [self hasDeviceWork] == NO)
     {
       [fileOp endOperation];
       [fileOp cleanUpExecutor];

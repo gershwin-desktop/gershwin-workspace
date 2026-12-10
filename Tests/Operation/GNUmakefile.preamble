@@ -31,6 +31,8 @@ t_FileOpInfoRemoveProcessedFiles_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpInfoRemoveProcessedFiles_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoConfirmText_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpInfoConfirmText_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_FileOpInfoStopIsPerOperation_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpInfoStopIsPerOperation_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
 
