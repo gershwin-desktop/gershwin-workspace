@@ -1069,35 +1069,51 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
 - (void)moveRight
 {
-	FSNBrowserColumn *selCol = [self selectedColumn];
-  			
-	if (selCol == nil) {
-		selCol = [columns objectAtIndex: 0];
-    
-    if ([selCol selectFirstCell]) {
-      [[self window] makeFirstResponder: [selCol cmatrix]];
-    }
-	} else {
-    NSMatrix *matrix = [selCol cmatrix];
-    
-    if ([[matrix cells] count]) {
-      NSInteger index = [selCol index];
-      
-      [matrix sendAction];
-      
-      if (index < ([columns count] - 1)) {
-        selCol = [columns objectAtIndex: index + 1];
-        matrix = [selCol cmatrix];
-        
-        if ([[matrix cells] count]) {
-          if ([selCol selectFirstCell]) {
-            [matrix sendAction];  
-            [[self window] makeFirstResponder: matrix];
-          }
+  FSNBrowserColumn *selCol = [self selectedColumn];
+  NSArray *selection;
+  FSNBrowserColumn *nextCol;
+  NSMatrix *matrix;
+  NSInteger index;
+
+  if (selCol == nil)
+    {
+      selCol = [columns objectAtIndex: 0];
+      if ([selCol selectFirstCell])
+        {
+          [[self window] makeFirstResponder: [selCol cmatrix]];
         }
-      }
+      return;
     }
-  }
+
+  /* Only a single selected folder has a column to move into. */
+  selection = [selCol selectedNodes];
+  index = [selCol index];
+  if ([selection count] != 1 || index + 1 >= (NSInteger)[columns count])
+    {
+      return;
+    }
+
+  matrix = [selCol cmatrix];
+  nextCol = [columns objectAtIndex: index + 1];
+
+  /* Showing the folder again would scroll the columns although nothing
+     changed, so only when the next column does not show it yet. */
+  if ([nextCol isLoaded] == NO
+      || [[nextCol shownNode] isEqual: [selection objectAtIndex: 0]] == NO)
+    {
+      [matrix sendAction];
+      nextCol = [columns objectAtIndex: index + 1];
+    }
+
+  /* A file or an empty folder: the selection stays where it is, as in the
+     classic browser. */
+  matrix = [nextCol cmatrix];
+  if ([[matrix cells] count] == 0 || [nextCol selectFirstCell] == NO)
+    {
+      return;
+    }
+  [matrix sendAction];
+  [[self window] makeFirstResponder: matrix];
 }
 
 - (void)setShift:(int)s
