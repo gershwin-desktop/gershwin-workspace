@@ -150,9 +150,11 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 - (void)selectOnly:(id)item;
 
 /* The neighbor of rects[index] in "direction" among "count" item rects,
- * or NSNotFound. Only items in the same row (Left, Right) or the same
- * column (Up, Down) count, so moving never wraps; rows and columns are
- * matched by overlapping rects. "flipped" is the view's -isFlipped. */
+ * or NSNotFound. The nearest item in the same row (Left, Right) or the
+ * same column (Up, Down) wins, rows and columns matched by overlapping
+ * rects; without one, the nearest item within 45 degrees of the arrow, for
+ * icons placed by hand. Nothing further aside counts, so moving never
+ * wraps. "flipped" is the view's -isFlipped. */
 + (NSUInteger)indexOfNeighborOfRect:(NSUInteger)index
                             inRects:(const NSRect *)rects
                               count:(NSUInteger)count

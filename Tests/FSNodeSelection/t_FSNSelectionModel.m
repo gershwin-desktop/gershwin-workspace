@@ -420,6 +420,28 @@ int main(void)
   PASS([FSNSelectionModel indexOfNeighborOfRect: 0 inRects: r count: 4
                                       direction: FSNSelectionDirectionUp flipped: NO] == 2,
        "Up in an unflipped view");
+  /* Scattered icons with nothing lined up: E up-left, F right and a bit
+   * lower, G far below-right of F, H straight below E. */
+  NSRect q[4];
+  q[0] = NSMakeRect(0, 0, 60, 50);
+  q[1] = NSMakeRect(150, 70, 60, 50);
+  q[2] = NSMakeRect(400, 400, 60, 50);
+  q[3] = NSMakeRect(0, 120, 60, 50);
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 0 inRects: q count: 4
+                                      direction: FSNSelectionDirectionRight flipped: YES] == 1,
+       "Right reaches an icon placed a little lower");
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 1 inRects: q count: 4
+                                      direction: FSNSelectionDirectionLeft flipped: YES] == 3,
+       "Left takes the nearest icon within 45 degrees");
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 0 inRects: q count: 4
+                                      direction: FSNSelectionDirectionDown flipped: YES] == 3,
+       "Down takes the icon straight below");
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 1 inRects: q count: 4
+                                      direction: FSNSelectionDirectionDown flipped: YES] == 2,
+       "Down reaches a far icon within 45 degrees");
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 3 inRects: q count: 4
+                                      direction: FSNSelectionDirectionRight flipped: YES] == 1,
+       "Right from the lower-left icon reaches the one up-right of it");
   END_SET("neighbor geometry")
 
   [grid release];

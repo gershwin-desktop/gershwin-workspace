@@ -521,6 +521,7 @@ enum {
   NSRect from;
   NSUInteger best = NSNotFound;
   CGFloat bestDistance = 0;
+  BOOL bestInLine = NO;
   NSUInteger i;
   BOOL horizontal = (direction == FSNSelectionDirectionLeft
                      || direction == FSNSelectionDirectionRight);
@@ -540,30 +541,56 @@ enum {
   for (i = 0; i < count; i++)
     {
       NSRect r = rects[i];
-      CGFloat delta;
+      CGFloat delta, across, distance;
       BOOL inLine;
 
       if (i == index)
-        continue;
+        {
+          continue;
+        }
 
       if (horizontal)
         {
           inLine = (NSMaxY(r) > NSMinY(from) && NSMinY(r) < NSMaxY(from));
           delta = NSMidX(r) - NSMidX(from);
+          across = fabs(NSMidY(r) - NSMidY(from));
         }
       else
         {
           inLine = (NSMaxX(r) > NSMinX(from) && NSMinX(r) < NSMaxX(from));
           delta = NSMidY(r) - NSMidY(from);
+          across = fabs(NSMidX(r) - NSMidX(from));
+        }
+      delta *= sign;
+
+      if (delta <= 0)
+        {
+          continue;
         }
 
-      if (inLine == NO || delta * sign <= 0)
-        continue;
+      if (inLine)
+        {
+          distance = delta;
+        }
+      else if (across <= delta)
+        {
+          /* Icons placed by hand rarely line up: one within 45 degrees of
+             the arrow still counts, after every lined-up one, and the more
+             off course the further. A grid's next row never qualifies
+             sideways, so moving never wraps. */
+          distance = delta + 2 * across;
+        }
+      else
+        {
+          continue;
+        }
 
-      if (best == NSNotFound || delta * sign < bestDistance)
+      if (best == NSNotFound || (inLine && bestInLine == NO)
+          || (inLine == bestInLine && distance < bestDistance))
         {
           best = i;
-          bestDistance = delta * sign;
+          bestDistance = distance;
+          bestInLine = inLine;
         }
     }
 
