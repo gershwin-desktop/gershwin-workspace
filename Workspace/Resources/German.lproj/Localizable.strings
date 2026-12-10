@@ -1256,6 +1256,7 @@
 "Preview" = "Vorschau";
 "Ownership & Permissions" = "Eigentümer & Zugriffsrechte";
 "Kind:" = "Art:";
+"Format:" = "Format:";
 "Capacity:" = "Kapazität:";
 "Available:" = "Verfügbar:";
 "Used:" = "Belegt:";

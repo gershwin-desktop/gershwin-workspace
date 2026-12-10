@@ -24,6 +24,10 @@
 {
   return [_labels objectForKey:path];
 }
+- (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path
+{
+  return nil;
+}
 @end
 
 int main(void)

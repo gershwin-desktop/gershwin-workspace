@@ -52,6 +52,34 @@
   return YES;
 }
 
++ (NSString *)formatDescriptionForFileSystemType:(NSString *)type
+{
+  static NSDictionary *names = nil;
+  NSString *name;
+
+  if (names == nil) {
+    /* Several systems name one format differently: Linux "vfat", the
+     * BSDs "msdosfs"; Linux "iso9660", the BSDs "cd9660". */
+    names = [[NSDictionary alloc]
+        initWithObjectsAndKeys:@"ext2", @"ext2", @"ext2", @"ext2fs", @"ext3 (Journaled)", @"ext3",
+                               @"ext4 (Journaled)", @"ext4", @"MS-DOS (FAT)", @"vfat",
+                               @"MS-DOS (FAT)", @"msdos", @"MS-DOS (FAT)", @"msdosfs", @"ExFAT",
+                               @"exfat", @"NTFS", @"ntfs", @"NTFS", @"ntfs3", @"ISO 9660",
+                               @"iso9660", @"ISO 9660", @"cd9660", @"UDF", @"udf", @"HFS+",
+                               @"hfsplus", @"HFS", @"hfs", @"APFS", @"apfs", @"Btrfs", @"btrfs",
+                               @"XFS", @"xfs", @"ZFS", @"zfs", @"UFS", @"ufs", @"UFS", @"ffs",
+                               @"NFS", @"nfs", @"NFS", @"nfs4", @"SMB", @"cifs", @"SMB", @"smbfs",
+                               @"SMB", @"smb3", @"SSH (sshfs)", @"fuse.sshfs", @"WebDAV",
+                               @"davfs", @"WebDAV", @"fuse.davfs2", @"RAM Disk", @"tmpfs",
+                               @"RAM Disk", @"mfs", nil];
+  }
+  if ([type length] == 0) {
+    return nil;
+  }
+  name = [names objectForKey:type];
+  return (name != nil) ? name : type;
+}
+
 + (InfoAccess)accessInPermissions:(unsigned long)mode forClass:(InfoClass)c
 {
   BOOL r = (mode & (INFO_READ_BIT >> (6 - c))) != 0;

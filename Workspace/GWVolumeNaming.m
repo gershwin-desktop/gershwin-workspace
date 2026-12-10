@@ -140,6 +140,19 @@ static NSArray *systemLabelDirectories(void)
   return label;
 }
 
+- (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path
+{
+  NSString *type;
+
+  if (path == nil) {
+    return nil;
+  }
+  [_lock lock];
+  type = [[[[self mountEntryForPathLocked:path] objectForKey:@"fsType"] retain] autorelease];
+  [_lock unlock];
+  return type;
+}
+
 - (void)mountTableDidChange
 {
   [_lock lock];

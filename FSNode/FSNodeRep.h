@@ -412,6 +412,10 @@ typedef enum FSNSelectionMask {
  * and thread-safe. */
 - (NSString *)nameOfVolumeAtPath:(NSString *)path;
 
+/* The type of the file system mounted at "path" as the mount table names
+ * it ("ext4", "vfat"); nil when nothing is mounted there. */
+- (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path;
+
 @end
 
 /* How many entries the icon caches keep (types, applications and custom
@@ -487,6 +491,7 @@ enum
  * application; without one, disks go by their mount point's name. */
 - (void)setVolumeNaming:(id<FSNVolumeNaming>)naming;
 - (NSString *)nameOfVolumeAtPath:(NSString *)path;
+- (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path;
 
 - (NSArray *)directoryContentsAtPath:(NSString *)path;
 

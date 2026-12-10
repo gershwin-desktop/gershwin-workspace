@@ -47,6 +47,11 @@ typedef enum { InfoClassOthers = 0, InfoClassGroup = 3, InfoClassOwner = 6 } Inf
                     forClass:(InfoClass)c
                  isDirectory:(BOOL)dir;
 
+/* What the Format line of a disk says for a file system type as the mount
+ * table names it: the name people know the format by ("MS-DOS (FAT)" for
+ * "vfat"); an unknown type stands as it is. */
++ (NSString *)formatDescriptionForFileSystemType:(NSString *)type;
+
 /* Reads the attributes again; NO when the item is gone. */
 - (BOOL)reload;
 

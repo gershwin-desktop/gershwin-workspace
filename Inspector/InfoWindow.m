@@ -271,6 +271,9 @@ static NSString *accessTitle(InfoAccess access)
 
   _kindValue = [self addRowTo:body caption:NSLocalizedString(@"Kind:", @"Info caption") y:&y];
   if ([_info isVolumeRoot]) {
+    _formatValue = [self addRowTo:body
+                          caption:NSLocalizedString(@"Format:", @"Info caption")
+                                y:&y];
     _capacityValue = [self addRowTo:body
                             caption:NSLocalizedString(@"Capacity:", @"Info caption")
                                   y:&y];
@@ -614,7 +617,11 @@ static NSString *accessTitle(InfoAccess access)
     unsigned long long capacity = [_info volumeCapacity];
     unsigned long long available = [_info volumeAvailable];
     unsigned long long used = capacity > available ? capacity - available : 0;
+    NSString *format = [InfoModel
+        formatDescriptionForFileSystemType:[[FSNodeRep sharedInstance]
+                                               fileSystemTypeOfVolumeAtPath:_path]];
 
+    [_formatValue setStringValue:(format != nil) ? format : @""];
     [_capacityValue setStringValue:[SummaryInfoModel descriptionForByteCount:capacity]];
     [_availableValue setStringValue:[SummaryInfoModel descriptionForByteCount:available]];
     [_sizeValue setStringValue:[SummaryInfoModel descriptionForByteCount:used]];

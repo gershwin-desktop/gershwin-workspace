@@ -1221,6 +1221,7 @@
 "Preview" = "Preview";
 "Ownership & Permissions" = "Ownership & Permissions";
 "Kind:" = "Kind:";
+"Format:" = "Format:";
 "Capacity:" = "Capacity:";
 "Available:" = "Available:";
 "Used:" = "Used:";

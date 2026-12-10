@@ -966,5 +966,10 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
   return [_volumeNaming nameOfVolumeAtPath:path];
 }
 
+- (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path
+{
+  return [_volumeNaming fileSystemTypeOfVolumeAtPath:path];
+}
+
 @end
 

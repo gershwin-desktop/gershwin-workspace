@@ -38,6 +38,7 @@
   NSTextField *_createdValue;
   NSTextField *_modifiedValue;
   NSTextField *_originalValue;
+  NSTextField *_formatValue;
   NSTextField *_capacityValue;
   NSTextField *_availableValue;
   NSPopUpButton *_labelPopUp;

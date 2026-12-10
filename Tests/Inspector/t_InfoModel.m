@@ -87,6 +87,17 @@ int main(void)
            available <= capacity,
        "the root is a volume with a capacity");
 
+  PASS_EQUAL([InfoModel formatDescriptionForFileSystemType:@"vfat"], @"MS-DOS (FAT)",
+             "a FAT disk is named as people know the format");
+  PASS_EQUAL([InfoModel formatDescriptionForFileSystemType:@"msdosfs"], @"MS-DOS (FAT)",
+             "whichever system's name for it the mount table uses");
+  PASS_EQUAL([InfoModel formatDescriptionForFileSystemType:@"ext4"], @"ext4 (Journaled)",
+             "a journaled format says so");
+  PASS_EQUAL([InfoModel formatDescriptionForFileSystemType:@"weirdfs"], @"weirdfs",
+             "an unknown type stands as it is");
+  PASS([InfoModel formatDescriptionForFileSystemType:nil] == nil,
+       "nothing mounted has no format");
+
   [fm removeFileAtPath:file handler:nil];
   m = [InfoModel modelForPath:dir];
   PASS([[InfoModel modelForPath:root] reload], "reload succeeds while the item is there");
