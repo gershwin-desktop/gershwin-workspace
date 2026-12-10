@@ -1823,13 +1823,6 @@ static BOOL hasLastExtents_ = NO;
       }
 
       return NO;
-    } else if (sel_isEqual(action, @selector(showAttributesInspector:))) {
-      // Get Info requires at least one selected item (not just the base)
-      if (lastSelection && [lastSelection count]
-            && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        return YES;
-      }
-      return NO;
     }
 
     return YES;
