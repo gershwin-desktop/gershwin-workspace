@@ -239,6 +239,11 @@
                                itemName:(NSString *)name
                             destination:(NSString *)dst;
 
+/* What deleting immediately or emptying the Trash asks before it starts:
+ * the question, the explanation below it and the title of the button that
+ * goes ahead. Nil for an operation the Trash can undo. */
++ (NSArray *)eraseConfirmationForOperation:(NSString *)op names:(NSArray *)names;
+
 /* The question asked when items of the same names are already at the
  * destination: names lists the ones in the way, by name. */
 + (NSString *)replaceQuestionForOperation:(NSString *)op names:(NSArray *)names;

@@ -246,7 +246,6 @@
 
 "Delete" = "Löschen";
 
-"Delete the selected objects?" = "Die ausgewählten Objekte löschen?";
 
 "Desktop" = "Schreibtisch";
 
@@ -284,7 +283,6 @@
 
 "Empty Trash" = "Papierkorb leeren";
 
-"Empty the Recycler?" = "Möchten Sie die Objekte im Papierkorb wirklich endgültig löschen?";
 
 "Enclosing Folder" = "\u00dcbergeordneter Ordner";
 
@@ -1390,3 +1388,11 @@
 "The operation can’t be completed." = "Der Vorgang kann nicht abgeschlossen werden.";
 "The item that failed is not one of the items of the operation." = "Das fehlerhafte Objekt gehört nicht zu den Objekten des Vorgangs.";
 "Skip" = "Überspringen";
+
+/* Erasing for good */
+"Are you sure you want to permanently erase the items in the Trash?" = "Möchten Sie die Objekte im Papierkorb wirklich endgültig löschen?";
+"You can’t undo this action." = "Dieser Vorgang kann nicht widerrufen werden.";
+"Are you sure you want to delete “%@”?" = "Möchten Sie „%@“ wirklich löschen?";
+"Are you sure you want to delete these %lu items?" = "Möchten Sie diese %lu Objekte wirklich löschen?";
+"This item will be deleted immediately. You can’t undo this action." = "Das Objekt wird sofort gelöscht. Dieser Vorgang kann nicht widerrufen werden.";
+"These items will be deleted immediately. You can’t undo this action." = "Die Objekte werden sofort gelöscht. Dieser Vorgang kann nicht widerrufen werden.";

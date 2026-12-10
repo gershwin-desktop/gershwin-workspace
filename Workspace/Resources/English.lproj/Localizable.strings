@@ -240,7 +240,6 @@
 
 "Delete" = "Delete";
 
-"Delete the selected objects?" = "Delete the selected objects?";
 
 "Desktop" = "Desktop";
 
@@ -276,7 +275,6 @@
 
 "Empty Trash" = "Empty Trash";
 
-"Empty the Recycler?" = "Are you sure you want to permanently erase the items in the Trash?";
 
 "Enclosing Folder" = "Enclosing Folder";
 
@@ -1343,3 +1341,11 @@
 "The operation can’t be completed." = "The operation can’t be completed.";
 "The item that failed is not one of the items of the operation." = "The item that failed is not one of the items of the operation.";
 "Skip" = "Skip";
+
+/* Erasing for good */
+"Are you sure you want to permanently erase the items in the Trash?" = "Are you sure you want to permanently erase the items in the Trash?";
+"You can’t undo this action." = "You can’t undo this action.";
+"Are you sure you want to delete “%@”?" = "Are you sure you want to delete “%@”?";
+"Are you sure you want to delete these %lu items?" = "Are you sure you want to delete these %lu items?";
+"This item will be deleted immediately. You can’t undo this action." = "This item will be deleted immediately. You can’t undo this action.";
+"These items will be deleted immediately. You can’t undo this action." = "These items will be deleted immediately. You can’t undo this action.";

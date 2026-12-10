@@ -250,6 +250,34 @@ static NSBundle *stringsBundle = nil;
   return nil;
 }
 
++ (NSArray *)eraseConfirmationForOperation:(NSString *)op names:(NSArray *)names
+{
+  if ([op isEqual: @"WorkspaceemptyTrashOperation"])
+    {
+      return [NSArray arrayWithObjects:
+        FOString(@"Are you sure you want to permanently erase the items in the Trash?"),
+        FOString(@"You can’t undo this action."),
+        FOString(@"Empty Trash"), nil];
+    }
+  if ([op isEqual: NSWorkspaceDestroyOperation] == NO)
+    {
+      return nil;
+    }
+  if ([names count] == 1)
+    {
+      return [NSArray arrayWithObjects:
+        [NSString stringWithFormat: FOString(@"Are you sure you want to delete “%@”?"),
+                  [names objectAtIndex: 0]],
+        FOString(@"This item will be deleted immediately. You can’t undo this action."),
+        FOString(@"Delete"), nil];
+    }
+  return [NSArray arrayWithObjects:
+    [NSString stringWithFormat: FOString(@"Are you sure you want to delete these %lu items?"),
+              (unsigned long)[names count]],
+    FOString(@"These items will be deleted immediately. You can’t undo this action."),
+    FOString(@"Delete"), nil];
+}
+
 + (NSString *)replaceQuestionForOperation:(NSString *)op names:(NSArray *)names
 {
   BOOL moving = [op isEqual: NSWorkspaceMoveOperation]
@@ -299,10 +327,6 @@ static NSBundle *stringsBundle = nil;
   if ([op isEqual: @"WorkspaceRecycleOutOperation"])
     return one ? FOString(@"Move one item from the Recycler\nto: %@?")
                : FOString(@"Move %lu items from the Recycler\nto: %@?");
-  if ([op isEqual: @"WorkspaceemptyTrashOperation"])
-    return FOString(@"Empty the Recycler?");
-  if ([op isEqual: NSWorkspaceDestroyOperation])
-    return FOString(@"Delete the selected objects?");
   if ([op isEqual: NSWorkspaceDuplicateOperation])
     return FOString(@"Duplicate the selected objects?");
   if ([op isEqual: FSNWorkspaceCreateAliasOperation])
@@ -335,7 +359,27 @@ static NSBundle *stringsBundle = nil;
 
 - (void)startOperation
 {
-  if (confirm)
+  NSMutableArray *names = [NSMutableArray array];
+  NSArray *erase;
+  NSUInteger i;
+
+  for (i = 0; i < [files count]; i++)
+    {
+      [names addObject: [[files objectAtIndex: i] objectForKey: @"name"]];
+    }
+  erase = [FileOpInfo eraseConfirmationForOperation: type names: names];
+  if (confirm && erase != nil)
+    {
+      /* The default button says what it does; the message is no format. */
+      if (NSRunAlertPanel([erase objectAtIndex: 0], @"%@",
+                          [erase objectAtIndex: 2], FOString(@"Cancel"), nil,
+                          [erase objectAtIndex: 1]) != NSAlertDefaultReturn)
+        {
+          [self endOperation];
+          return;
+        }
+    }
+  else if (confirm)
     {    
       NSString *title = [FileOpInfo confirmationTitleForOperation: type];
       NSString *msg = [FileOpInfo confirmationMessageForOperation: type

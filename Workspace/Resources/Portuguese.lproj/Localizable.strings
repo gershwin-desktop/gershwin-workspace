@@ -173,7 +173,6 @@ Error: %@";
 
 "Delete" = "Apagar";
 
-"Delete the selected objects?" = "Apagar os objetos selecionados?";
 
 "DeskTop Color" = "Cor do Desktop";
 
@@ -1167,7 +1166,6 @@ for";
 
 "Background Color..." = "Cor de fundo...";
 
-"Empty the Recycler?" = "Esvaziar o Lixo?";
 
 "No search criteria!" = "Nenhum critério de pesquisa!";
 

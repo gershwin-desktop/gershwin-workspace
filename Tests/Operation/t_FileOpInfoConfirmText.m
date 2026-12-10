@@ -83,11 +83,18 @@ main(void)
                                     destination: @"/b"],
              @"Move one item from the Recycler\nto: /b?",
              "move out of the Recycler names only the destination");
-  PASS_EQUAL([c confirmationMessageForOperation: NSWorkspaceDestroyOperation
-                                      itemCount: 4
-                                         source: @"/a"
-                                    destination: nil],
-             @"Delete the selected objects?", "delete is unchanged");
+  PASS_EQUAL([[c eraseConfirmationForOperation: NSWorkspaceDestroyOperation
+                                          names: [NSArray arrayWithObject: @"Notes"]]
+                objectAtIndex: 0],
+             @"Are you sure you want to delete “Notes”?",
+             "deleting immediately names the item");
+  PASS_EQUAL([[c eraseConfirmationForOperation: NSWorkspaceDestroyOperation
+                                          names: (@[ @"a", @"b" ])]
+                objectAtIndex: 2],
+             @"Delete", "the button that deletes says so");
+  PASS([c eraseConfirmationForOperation: NSWorkspaceRecycleOperation
+                                  names: [NSArray arrayWithObject: @"a"]] == nil,
+       "moving to the Trash is not an erase");
 
   /* The sentences must be looked up where they live: the table of the
    * application (Workspace/Resources), through the same call the code uses.
