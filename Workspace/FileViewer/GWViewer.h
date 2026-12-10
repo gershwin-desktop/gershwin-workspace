@@ -31,7 +31,6 @@
 @class FSNodeRep;
 @class GWViewerWindow;
 @class GWViewerSplit;
-@class GWViewerShelf;
 #import "GWViewerBase.h"
 
 @class GWViewerSidebar;
@@ -104,7 +103,6 @@
 - (void)rebaseOnNode:(FSNode *)newBase;
 
 - (GWViewerWindow *)win;
-- (id)shelf;
 - (GWViewType)viewType;
 - (BOOL)isSpatial;
 - (int)vtype;
@@ -130,7 +128,6 @@
 - (void)selectionChanged:(NSArray *)newsel;
 - (void)multipleNodeViewDidSelectSubNode:(FSNode *)node;
 - (void)pathsViewDidSelectIcon:(id)icon;
-- (void)shelfDidSelectIcon:(id)icon;
 - (void)setSelectableNodesRange:(NSRange)range;
 - (void)updeateInfoLabels;
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;

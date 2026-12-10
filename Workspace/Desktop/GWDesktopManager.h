@@ -65,8 +65,6 @@ extern NSString * const GWDockSettingsDidChangeNotification;
   
   NSRect dockReservedFrame;
   NSRect macmenuReservedFrame;
-  NSRect tshelfReservedFrame;
-  NSRect tshelfActivateFrame;
   
   Workspace *gworkspace;
   FSNodeRep *fsnodeRep;

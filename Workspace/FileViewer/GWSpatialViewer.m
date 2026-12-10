@@ -171,7 +171,7 @@ static BOOL hasLastExtents_ = NO;
 
       if (defEntry == nil) {
         /* One-shot fallback to the pre-split key shared with the browser,
-         * so existing users keep their shelf/geometry.  Writes always go
+         * so existing users keep their geometry.  Writes always go
          * to the new spatial key. */
         defEntry = [defaults dictionaryForKey:
           GWViewerLegacySharedPrefsKey([node path], rootViewerKey)];
@@ -203,7 +203,7 @@ static BOOL hasLastExtents_ = NO;
 
     /* One-time migration off the legacy per-folder .gwdir: fold its view
      * settings into .DS_Store (the single source of truth now) and keep the
-     * non-DS_Store remainder (shelf, last selection, geometry) in user
+     * non-DS_Store remainder (last selection, geometry) in user
      * defaults, then delete the .gwdir so it is never read or written again. */
     if ([baseNode isWritable] && (rootviewer == NO) && (rootViewerKey == nil)
         && ([[fsnodeRep volumes] containsObject: [baseNode path]] == NO)) {
@@ -673,11 +673,6 @@ static BOOL hasLastExtents_ = NO;
 }
 
 
-- (id)shelf
-{
-  return nil;
-}
-
 - (GWViewType)viewType
 {
   return [self GWViewTypeFromName: viewType];
@@ -1082,16 +1077,6 @@ static BOOL hasLastExtents_ = NO;
                        forKey: [@"showInspector_" stringByAppendingString: vtKey]];
     }
 
-    defEntry = [viewerPrefs objectForKey: @"shelfheight"];
-    if (defEntry) {
-      [updatedprefs setObject: defEntry forKey: @"shelfheight"];
-    }
-
-    defEntry = [viewerPrefs objectForKey: @"shelfdicts"];
-    if (defEntry) {
-      [updatedprefs setObject: defEntry forKey: @"shelfdicts"];
-    }
-
     defEntry = [nodeView selectedPaths];
     if (defEntry) {
       [updatedprefs setObject: defEntry forKey: @"lastselection"];
@@ -1151,7 +1136,7 @@ static BOOL hasLastExtents_ = NO;
       ASSIGN (dsStoreInfo, [self saveFolderSettingsWithPrefs: updatedprefs]);
     }
 
-    /* Persist the non-DS_Store remainder (shelf, last selection) to user
+    /* Persist the non-DS_Store remainder (last selection) to user
      * defaults; window geometry lives in .DS_Store (interoperable), so it is
      * stripped from the persisted dict (the .DS_Store write above used it). */
     {

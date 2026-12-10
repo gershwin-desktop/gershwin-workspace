@@ -86,7 +86,6 @@
 - (void)createSubviews;
 - (void)unloadFromNode:(FSNode *)anode;
 - (GWViewerWindow *)win;
-- (id)shelf;
 - (GWViewType)viewType;
 - (BOOL)isRootViewer;
 - (NSNumber *)rootViewerKey;

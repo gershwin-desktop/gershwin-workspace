@@ -1081,14 +1081,6 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
         [viewer nodeContentsWillChange: opinfo];
       }
     }
-    
-    if ([viewer invalidated] == NO) {
-      id shelf = [viewer shelf];
-      
-      if (shelf) {
-        [shelf nodeContentsWillChange: opinfo];
-      }
-    }
   }
   
   [self closeInvalidViewers: viewersToClose];
@@ -1123,14 +1115,6 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
         [viewer nodeContentsDidChange: opinfo];
       }
     }
-    
-    if ([viewer invalidated] == NO) {
-      id shelf = [viewer shelf];
-      
-      if (shelf) {
-        [shelf nodeContentsDidChange: opinfo];
-      }
-    }
   }
 
   [self closeInvalidViewers: viewersToClose]; 
@@ -1162,14 +1146,6 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
       if ([[[watchedNodes objectAtIndex: j] path] isEqual: path]) {
         [viewer watchedPathChanged: info];
         break;
-      }
-    }
-    
-    if ([viewer invalidated] == NO) {
-      id shelf = [viewer shelf];
-      
-      if (shelf) {
-        [shelf watchedPathChanged: info];
       }
     }
   }

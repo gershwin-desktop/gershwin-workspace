@@ -39,7 +39,6 @@
 #import "GWViewerWindow.h"
 #import "GWViewerScrollView.h"
 #import "GWViewerSplit.h"
-#import "GWViewerShelf.h"
 #import "GWViewerSidebar.h"
 #import "GWViewerIconsPath.h"
 #import "GWViewerToolbar.h"
@@ -758,12 +757,6 @@ static BOOL hasLastExtents_ = NO;
 }
 
 
-- (id)shelf
-{
-  /* Browsing-mode viewers no longer have a shelf; the sidebar replaces it. */
-  return nil;
-}
-
 - (GWViewType)viewType
 {
   return viewType;
@@ -1154,41 +1147,6 @@ static BOOL hasLastExtents_ = NO;
     } else {
       [nodeView setLastShownNode: node];
     }
-  }
-}
-
-- (void)shelfDidSelectIcon:(id)icon
-{
-  FSNode *node = [icon node];
-  NSArray *selection = [icon selection];
-  FSNode *nodetoshow;
-  
-  if (selection && ([selection count] > 1)) {
-    nodetoshow = [FSNode nodeWithPath: [node parentPath]];
-  } else {
-    if ([node isDirectory] && ([node isPackage] == NO)) {
-      nodetoshow = node;
-      
-      if (viewType != GWViewTypeBrowser) {
-        selection = nil;
-      } else {
-        selection = [NSArray arrayWithObject: node];
-      }
-    
-    } else {
-      nodetoshow = [FSNode nodeWithPath: [node parentPath]];
-      selection = [NSArray arrayWithObject: node];
-    }
-  }
-
-  [nodeView showContentsOfNode: nodetoshow];
-  
-  if (selection) {
-    [nodeView selectRepsOfSubnodes: selection];
-  }
-
-  if ([nodeView respondsToSelector: @selector(scrollSelectionToVisible)]) {
-    [nodeView scrollSelectionToVisible];
   }
 }
 

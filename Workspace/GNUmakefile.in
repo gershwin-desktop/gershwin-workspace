@@ -152,7 +152,6 @@ FileViewer/GWViewerBrowserPreview.m \
 FileViewer/GWViewerIconsView.m \
 FileViewer/GWViewerListView.m \
 FileViewer/NSTableView+DragFix.m \
-FileViewer/GWViewerShelf.m \
 FileViewer/GWViewerSidebar.m \
 FileViewer/GWViewerSplit.m \
 FileViewer/GWViewerScrollView.m \
