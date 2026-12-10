@@ -399,10 +399,19 @@ enum {
   if ([characters length] == 0 || [_items count] == 0)
     return NO;
 
-  if (_typeBuffer != nil && (time - _lastTypeTime) < FSNTypeSelectTimeout)
-    prefix = [_typeBuffer stringByAppendingString: characters];
+  if ([self isTypingAtTime: time])
+    {
+      prefix = [_typeBuffer stringByAppendingString: characters];
+    }
+  else if ([characters hasPrefix: @" "])
+    {
+      /* No name starts with the space bar: it looks inside instead. */
+      return NO;
+    }
   else
-    prefix = characters;
+    {
+      prefix = characters;
+    }
   ASSIGN(_typeBuffer, prefix);
   _lastTypeTime = time;
 
@@ -433,6 +442,11 @@ enum {
 
   [self selectOnly: found];
   return YES;
+}
+
+- (BOOL)isTypingAtTime:(NSTimeInterval)time
+{
+  return (_typeBuffer != nil && (time - _lastTypeTime) < FSNTypeSelectTimeout);
 }
 
 - (void)resetTypeSelect

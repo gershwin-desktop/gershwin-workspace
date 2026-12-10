@@ -100,6 +100,11 @@
 
 #pragma mark - Selection
 
+- (FSNSelectionModel *)selectionModel
+{
+  return selectionModel;
+}
+
 - (NSString *)selectionModel:(FSNSelectionModel *)model nameOfItem:(id)item
 {
   return [[(FSNBrowserCell *)item node] displayName];
@@ -228,8 +233,9 @@
     }
 
   /* Typing selects in the column that has the focus. Space belongs to the
-     window (it looks inside the selection). */
-  if (character > 0x20 && character < 0xF700)
+     window (it looks inside the selection) unless it continues a name. */
+  if ((character > 0x20 && character < 0xF700)
+      || (character == 0x20 && [selectionModel isTypingAtTime: [theEvent timestamp]]))
     {
       NSString *typed = characters;
       NSTimeInterval when = [theEvent timestamp];

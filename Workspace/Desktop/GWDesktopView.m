@@ -1163,7 +1163,11 @@ static CGFloat desktopScaleFactor(void)
 	    }
 	  return;
 	}
-      if (character == ' ')
+      /* In the middle of typing a name the space is part of it
+	 (FSNIconsView); otherwise it looks inside. */
+      if (character == ' '
+	  && ((flags & (NSCommandKeyMask | NSControlKeyMask | NSAlternateKeyMask)) != 0
+	      || [[self selectionModel] isTypingAtTime: [theEvent timestamp]] == NO))
 	{
 	  /* The shared Space handler of the folder windows (Option included);
 	   * the Desktop has no base folder, so an empty -selectedNodes

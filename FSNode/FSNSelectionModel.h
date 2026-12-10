@@ -130,6 +130,12 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 - (BOOL)typeSelect:(NSString *)characters atTime:(NSTimeInterval)time;
 - (void)resetTypeSelect;
 
+/* YES while a key typed at "time" would extend the name being typed.
+ * Space only types then, as part of a name like "my doc"; on its own it
+ * stays the key that looks inside the selection, and typeSelect: ignores
+ * a space that would start a name. */
+- (BOOL)isTypingAtTime:(NSTimeInterval)time;
+
 /* Tab and Shift-Tab: the next or previous item in name order, which is
  * FSNCompareNames, the order the views sort by name in. */
 - (BOOL)selectNextInNameOrder:(BOOL)forward;
@@ -150,6 +156,13 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
                           direction:(FSNSelectionDirection)direction
                             flipped:(BOOL)flipped;
 
+@end
+
+/* A view whose clicks and keys go through a selection model. The window
+ * asks its focused view, whatever kind it is, whether a name is being typed
+ * before the Space bar looks inside. */
+@protocol FSNSelectionModelOwner
+- (FSNSelectionModel *)selectionModel;
 @end
 
 #endif

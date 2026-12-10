@@ -585,7 +585,7 @@ extern NSString * const FSNListViewOptionColumnOrder;
 @end
 
 
-@interface FSNListView : NSTableView <FSNSelectionModelDelegate>
+@interface FSNListView : NSTableView <FSNSelectionModelDelegate, FSNSelectionModelOwner>
 {
   id dsource;
   /* What clicks, bands and keys do to the selection (FSNSelectionModel). */

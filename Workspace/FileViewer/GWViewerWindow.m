@@ -30,6 +30,7 @@
 #import "Workspace.h"
 #import "GWDesktopManager.h"
 #import "FSNSpringLoader.h"
+#import "FSNSelectionModel.h"
 #import "../LookInside/GWLookInsideController.h"
 
 // Forward declare methods to avoid warnings
@@ -237,6 +238,17 @@
       /* Same handler as the Desktop's Space bar; Option opens straight
        * into full screen. */
       id del = [self delegate];
+      id responder = [self firstResponder];
+
+      /* In the middle of typing a name such as "my doc" the space is part
+       * of the name: the item view gets it as a normal key. */
+      if ((flags & (NSCommandKeyMask | NSControlKeyMask | NSAlternateKeyMask)) == 0
+          && [responder conformsToProtocol: @protocol(FSNSelectionModelOwner)]
+          && [[(id<FSNSelectionModelOwner>)responder selectionModel]
+               isTypingAtTime: [theEvent timestamp]])
+        {
+          return NO;
+        }
       NSArray *selection = nil;
       id baseNode = nil;
 

@@ -267,6 +267,27 @@ int main(void)
   [m release];
   END_SET("name order with numbers")
 
+  START_SET("space in a typed name")
+  NSArray *spaced = makeItems(@"my doc,my notes,mydoc,zeta");
+  m = [[FSNSelectionModel alloc] initWithStyle: FSNSelectionStyleIcon];
+  [m setDelegate: list];
+  [m setItems: spaced];
+  [m selectOnly: item(spaced, @"zeta")];
+  PASS([m typeSelect: @" " atTime: 300.0] == NO && [joined(m) isEqual: @"zeta"],
+       "a space on its own selects nothing; it looks inside instead");
+  PASS([m isTypingAtTime: 300.1] == NO, "and starts no name");
+  [m typeSelect: @"m" atTime: 302.0];
+  [m typeSelect: @"y" atTime: 302.2];
+  PASS([m isTypingAtTime: 302.4], "a key soon after a letter continues the name");
+  PASS([m isTypingAtTime: 303.5] == NO, "after the pause it would start a new one");
+  [m typeSelect: @" " atTime: 302.4];
+  [m typeSelect: @"n" atTime: 302.6];
+  PASS_EQUAL(joined(m), @"my notes", "a space typed within a name counts as a character");
+  [m resetTypeSelect];
+  PASS([m isTypingAtTime: 302.7] == NO, "Escape ends the name");
+  [m release];
+  END_SET("space in a typed name")
+
   START_SET("list style: mouse")
   m = [[FSNSelectionModel alloc] initWithStyle: FSNSelectionStyleList];
   [m setDelegate: list];

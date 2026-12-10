@@ -63,7 +63,7 @@ extern const int FSNMinLabelTextSize;
 extern const int FSNMaxLabelTextSize;
 
 @interface FSNIconsView : NSView <NSTextFieldDelegate, FSNDecorationClient,
-                                   FSNSelectionModelDelegate>
+                                   FSNSelectionModelDelegate, FSNSelectionModelOwner>
 {
   FSNode *node;
   NSMutableArray *icons;
