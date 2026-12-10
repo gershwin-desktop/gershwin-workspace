@@ -1452,10 +1452,17 @@ static id<FSNPreviewProvider> previewProvider = nil;
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
+  NSUInteger flags = [theEvent modifierFlags];
   unichar character = 0;
   FSNBrowserColumn *column = [self selectedColumn];
   NSMatrix *matrix;
 
+  if (column == nil)
+    {
+      /* Nothing selected yet: the keys act in the column that shows the
+         folder, so typing, Tab and paging work from the start. */
+      column = [self lastLoadedColumn];
+    }
   if (column == nil)
     {
       [super keyDown: theEvent];
@@ -1464,7 +1471,8 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
   matrix = [column cmatrix];
 
-  if (matrix == nil)
+  /* An empty column has nothing to act on (and hands its keys here). */
+  if (matrix == nil || [[matrix cells] count] == 0)
     {
       [super keyDown: theEvent];
       return;
@@ -1479,7 +1487,13 @@ static id<FSNPreviewProvider> previewProvider = nil;
     {
     case NSUpArrowFunctionKey:
     case NSDownArrowFunctionKey:
-      if (([theEvent modifierFlags] & (NSCommandKeyMask | NSControlKeyMask)) == 0)
+    case NSTabCharacter:
+    case NSBackTabCharacter:
+    case NSPageUpFunctionKey:
+    case NSPageDownFunctionKey:
+    case NSHomeFunctionKey:
+    case NSEndFunctionKey:
+      if ((flags & (NSCommandKeyMask | NSControlKeyMask)) == 0)
         {
           /* The column's matrix decides, as when it has the focus. */
           [[self window] makeFirstResponder: matrix];
@@ -1488,7 +1502,7 @@ static id<FSNPreviewProvider> previewProvider = nil;
         }
       [super keyDown: theEvent];
       return;
-	
+
     case NSLeftArrowFunctionKey:
       {
 	if ([theEvent modifierFlags] & NSControlKeyMask)

@@ -172,6 +172,15 @@
       return;
     }
 
+  /* An empty column keeps the focus when Back or a click left it there,
+     with nothing to act on; the browser hands the key to the column of
+     the selection, or the one showing the folder. */
+  if ([[self cells] count] == 0)
+    {
+      [[column browser] keyDown: theEvent];
+      return;
+    }
+
   if (flags & (NSCommandKeyMask | NSControlKeyMask))
     {
       /* Command-arrows open and go up; NSMatrix would only move the
