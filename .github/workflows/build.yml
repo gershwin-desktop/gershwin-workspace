@@ -26,12 +26,15 @@ env:
   # the dev-aware scaffolding in, and setting BRANCH explicitly is the half that
   # makes the dev channel a property of this workflow rather than an implicit
   # behaviour of whichever checkout.sh we happen to have cloned.
+  # A branch named dev-<something> is work made from dev, so it is "for dev"
+  # too; built against main it would test dev code on the other channel's
+  # libraries.
   # For main, master, or any other branch this is empty, which is identical to
   # not setting it at all -- those builds behave exactly as they did before.
   # The windows branch builds against gershwin-developer's windows branch
   # (which carries dev plus the Windows support), so the Unix builds there
   # also cover the developer-side changes.
-  BRANCH: ${{ (github.ref_name == 'dev' || github.head_ref == 'dev' || github.base_ref == 'dev') && 'dev' || (github.ref_name == 'windows' && 'windows' || '') }}
+  BRANCH: ${{ (github.ref_name == 'dev' || startsWith(github.ref_name, 'dev-') || github.head_ref == 'dev' || startsWith(github.head_ref, 'dev-') || github.base_ref == 'dev') && 'dev' || (github.ref_name == 'windows' && 'windows' || '') }}
 
   # Repos Checkout.sh should NOT clone:
   #   - gershwin-workspace      -> provided by this repo's checkout (symlinked)
