@@ -1323,3 +1323,12 @@
 "Writing “%@”" = "Writing “%@”";
 "Verifying “%@”" = "Verifying “%@”";
 "Erasing “%@”" = "Erasing “%@”";
+
+/* Replacing items of the same name */
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?" = "An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?";
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?" = "An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?" = "%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?" = "%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?";
+"Some items with the same names already exist in this location. Do you want to replace them?" = "Some items with the same names already exist in this location. Do you want to replace them?";
+"Replace" = "Replace";
+"Replace Only Older Items" = "Replace Only Older Items";

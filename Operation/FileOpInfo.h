@@ -233,6 +233,10 @@
                                itemName:(NSString *)name
                             destination:(NSString *)dst;
 
+/* The question asked when items of the same names are already at the
+ * destination: names lists the ones in the way, by name. */
++ (NSString *)replaceQuestionForOperation:(NSString *)op names:(NSArray *)names;
+
 /* The bundle whose Localizable table holds the operation strings: the
  * application's own (Workspace.app), where every other string of the
  * application lives. Tests point it at the table in the source tree. */

@@ -1370,3 +1370,12 @@
 "Writing “%@”" = "„%@“ wird geschrieben";
 "Verifying “%@”" = "„%@“ wird überprüft";
 "Erasing “%@”" = "„%@“ wird gelöscht";
+
+/* Replacing items of the same name */
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?" = "Ein Objekt mit dem Namen „%@“ ist an diesem Ort bereits vorhanden. Möchten Sie es durch das Objekt ersetzen, das Sie verschieben?";
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?" = "Ein Objekt mit dem Namen „%@“ ist an diesem Ort bereits vorhanden. Möchten Sie es durch das Objekt ersetzen, das Sie kopieren?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?" = "%lu Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie durch die Objekte ersetzen, die Sie verschieben?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?" = "%lu Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie durch die Objekte ersetzen, die Sie kopieren?";
+"Some items with the same names already exist in this location. Do you want to replace them?" = "Einige Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie ersetzen?";
+"Replace" = "Ersetzen";
+"Replace Only Older Items" = "Nur ältere Objekte ersetzen";

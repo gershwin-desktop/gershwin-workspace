@@ -250,6 +250,32 @@ static NSBundle *stringsBundle = nil;
   return nil;
 }
 
++ (NSString *)replaceQuestionForOperation:(NSString *)op names:(NSArray *)names
+{
+  BOOL moving = [op isEqual: NSWorkspaceMoveOperation]
+    || [op isEqual: NSWorkspaceRecycleOperation]
+    || [op isEqual: @"WorkspaceRecycleOutOperation"];
+
+  if ([names count] == 1)
+    {
+      NSString *fmt = moving
+        ? FOString(@"An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?")
+        : FOString(@"An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?");
+
+      return [NSString stringWithFormat: fmt, [names objectAtIndex: 0]];
+    }
+  if ([names count] > 1)
+    {
+      NSString *fmt = moving
+        ? FOString(@"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?")
+        : FOString(@"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?");
+
+      return [NSString stringWithFormat: fmt, (unsigned long)[names count]];
+    }
+  /* The executor found a clash the names alone do not show. */
+  return FOString(@"Some items with the same names already exist in this location. Do you want to replace them?");
+}
+
 /* The localized sentence with its placeholders: the item count (%lu, only
  * when more than one item) and then the source and the destination, as the
  * operation uses them. Nil for an operation that does not ask. */
@@ -679,42 +705,27 @@ static NSBundle *stringsBundle = nil;
   
   if (samename)
     {
-      NSString *msg = nil;
-      NSString *title = nil;
+      NSMutableArray *names = [NSMutableArray array];
+      NSUInteger i;
       int result;
 
+      for (i = 0; i < [files count]; i++)
+        {
+          NSString *name = [[files objectAtIndex: i] objectForKey: @"name"];
+
+          if ([fm fileExistsAtPath: [destination stringByAppendingPathComponent: name]])
+            {
+              [names addObject: name];
+            }
+        }
+
       onlyOlder = NO;
-      if ([type isEqual: NSWorkspaceMoveOperation])
-        {	
-          msg = @"Some items have the same name;\ndo you want to replace them?";
-          title = @"Move";		
-        }
-      else if ([type isEqual: NSWorkspaceCopyOperation])
-        {
-          msg = @"Some items have the same name;\ndo you want to replace them?";
-          title = @"Copy";
-        }
-      else if ([type isEqual: NSWorkspaceLinkOperation]) 
-        {
-          msg = @"Some items have the same name;\ndo you want to replace them?";
-          title = @"Link";
-        }
-      else if ([type isEqual: NSWorkspaceRecycleOperation])
-        {
-          msg = @"Some items have the same name;\ndo you want to replace them?";
-          title = @"Recycle";
-        }
-      else if ([type isEqual: @"WorkspaceRecycleOutOperation"])
-        {
-          msg = @"Some items have the same name;\ndo you want to replace them?";
-          title = @"Recycle";
-        }
-  
-      result = NSRunAlertPanel(NSLocalizedString(title, @""),							 NSLocalizedString(msg, @""),
-                               NSLocalizedString(@"OK", @""), 
-                               NSLocalizedString(@"Cancel", @""), 
-                               NSLocalizedString(@"Only older", @"")); 
-  
+      result = NSRunAlertPanel([FileOpInfo replaceQuestionForOperation: type names: names],
+                               @"",
+                               FOString(@"Replace"),
+                               FOString(@"Stop"),
+                               FOString(@"Replace Only Older Items"));
+
       if (result == NSAlertAlternateReturn)
         {
           [controller endOfFileOperation: self];
