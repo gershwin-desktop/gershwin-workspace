@@ -1407,11 +1407,12 @@
 "Hide extension" = "Suffix ausblenden";
 "You can:" = "Sie dürfen:";
 "Others:" = "Jeder:";
+"Access:" = "Zugriff:";
 "Read & Write" = "Lesen & Schreiben";
 "Read only" = "Nur lesen";
 "Write only (Drop Box)" = "Nur schreiben (Briefkasten)";
 "No Access" = "Keine Rechte";
-"%@ Info" = "Informationen zu „%@“";
+"%@ Info" = "Info zu „%@“";
 "Modified: %@" = "Geändert: %@";
 "%@ for %lu items" = "%@ für %lu Objekte";
 "The change could not be made." = "Die Änderung konnte nicht vorgenommen werden.";

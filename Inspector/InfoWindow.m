@@ -368,44 +368,36 @@ static NSString *accessTitle(InfoAccess access)
 - (NSView *)buildPermissions
 {
   CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
-  /* The owner's and group's names stand left of their access pop-up. */
-  CGFloat nameWidth = 64.0;
   NSView *body = [self newBodyOfHeight:0];
   CGFloat y = 0;
-  CGFloat nameY;
 
+  /* Owner and group each get a name row and an access row of their own, so
+     neither a long account name nor a long translated access choice has to
+     share a line with the other. */
   _youCanValue = [self addRowTo:body caption:NSLocalizedString(@"You can:", @"Info caption") y:&y];
   y += METRICS_SPACE_8 - METRICS_INFO_LINE_GAP;
 
-  nameY = y + (METRICS_TEXT_INPUT_FIELD_HEIGHT - METRICS_INFO_LINE_HEIGHT) / 2;
+  _ownerValue = [self addRowTo:body caption:NSLocalizedString(@"Owner:", @"Info caption") y:&y];
   _ownerAccess = [self addPopUpTo:body
-                          caption:NSLocalizedString(@"Owner:", @"Info caption")
-                                x:valueX + nameWidth
+                          caption:NSLocalizedString(@"Access:", @"Info caption")
+                                x:valueX
                                 y:&y
                            action:@selector(accessChanged:)];
   [_ownerAccess setTag:InfoClassOwner];
-  _ownerValue = InfoMakeText(METRICS_FONT_SYSTEM_REGULAR_11, NSLeftTextAlignment);
-  [_ownerValue setFrame:NSMakeRect(valueX, nameY, nameWidth - 4, METRICS_INFO_LINE_HEIGHT)];
-  [[_ownerValue cell] setLineBreakMode:NSLineBreakByTruncatingTail];
-  [body addSubview:_ownerValue];
-  [_ownerValue release];
+  y += METRICS_SPACE_8 - METRICS_INFO_LINE_GAP;
 
-  nameY = y + (METRICS_TEXT_INPUT_FIELD_HEIGHT - METRICS_INFO_LINE_HEIGHT) / 2;
+  _groupValue = [self addRowTo:body caption:NSLocalizedString(@"Group:", @"Info caption") y:&y];
   _groupAccess = [self addPopUpTo:body
-                          caption:NSLocalizedString(@"Group:", @"Info caption")
-                                x:valueX + nameWidth
+                          caption:NSLocalizedString(@"Access:", @"Info caption")
+                                x:valueX
                                 y:&y
                            action:@selector(accessChanged:)];
   [_groupAccess setTag:InfoClassGroup];
-  _groupValue = InfoMakeText(METRICS_FONT_SYSTEM_REGULAR_11, NSLeftTextAlignment);
-  [_groupValue setFrame:NSMakeRect(valueX, nameY, nameWidth - 4, METRICS_INFO_LINE_HEIGHT)];
-  [[_groupValue cell] setLineBreakMode:NSLineBreakByTruncatingTail];
-  [body addSubview:_groupValue];
-  [_groupValue release];
+  y += METRICS_SPACE_8 - METRICS_INFO_LINE_GAP;
 
   _othersAccess = [self addPopUpTo:body
                            caption:NSLocalizedString(@"Others:", @"Info caption")
-                                 x:valueX + nameWidth
+                                 x:valueX
                                  y:&y
                             action:@selector(accessChanged:)];
   [_othersAccess setTag:InfoClassOthers];
