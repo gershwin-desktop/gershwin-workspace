@@ -7,6 +7,7 @@
  */
 #import <Foundation/Foundation.h>
 #import "Testing.h"
+#include "../../FSNode/FSNNameCompare.m"
 #include "../../FSNode/FSNSelectionModel.m"
 
 /* Items are distinct string objects; their text is their name. A grid
@@ -241,6 +242,30 @@ int main(void)
   PASS_EQUAL(joined(m), @"golf", "Tab moves on from the item clicked last");
   [m release];
   END_SET("type select and Tab")
+
+  START_SET("name order with numbers")
+  /* The views sort "file2" before "file10"; Tab and type-select follow
+   * that order rather than a character-by-character one. */
+  NSArray *numbered = makeItems(@"file1,file10,file2,file20,file3,Notes");
+  m = [[FSNSelectionModel alloc] initWithStyle: FSNSelectionStyleIcon];
+  [m setDelegate: list];
+  [m setItems: numbered];
+  [m selectOnly: item(numbered, @"file2")];
+  [m selectNextInNameOrder: YES];
+  PASS_EQUAL(joined(m), @"file3", "Tab goes from file2 to file3, not file20");
+  [m selectNextInNameOrder: YES];
+  PASS_EQUAL(joined(m), @"file10", "and on from file3 to file10");
+  [m selectNextInNameOrder: NO];
+  [m selectNextInNameOrder: NO];
+  PASS_EQUAL(joined(m), @"file2", "Shift-Tab walks the same order back");
+  [m typeSelect: @"file4" atTime: 200.0];
+  PASS_EQUAL(joined(m), @"file10", "no match selects the name that sorts right after it");
+  PASS(FSNCompareNames(@"file2", @"File10") == NSOrderedAscending
+       && FSNCompareNames(@"File10", @"file2") == NSOrderedDescending,
+       "names compare digit runs by value, ignoring case");
+  PASS(FSNCompareNames(@"a007", @"a7") == NSOrderedSame, "leading zeros do not count");
+  [m release];
+  END_SET("name order with numbers")
 
   START_SET("list style: mouse")
   m = [[FSNSelectionModel alloc] initWithStyle: FSNSelectionStyleList];

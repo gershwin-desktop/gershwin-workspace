@@ -102,7 +102,7 @@
 
 - (NSString *)selectionModel:(FSNSelectionModel *)model nameOfItem:(id)item
 {
-  return [[(FSNBrowserCell *)item node] name];
+  return [[(FSNBrowserCell *)item node] displayName];
 }
 
 - (void)syncSelectionModel

@@ -43,7 +43,7 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 @class FSNSelectionModel;
 
 @protocol FSNSelectionModelDelegate <NSObject>
-/* The name type-select and Tab compare against. */
+/* The name type-select and Tab compare against: the one the view shows. */
 - (NSString *)selectionModel:(FSNSelectionModel *)model nameOfItem:(id)item;
 @optional
 /* The item an arrow key moves to from "item", nil at an edge. Without this
@@ -130,7 +130,8 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 - (BOOL)typeSelect:(NSString *)characters atTime:(NSTimeInterval)time;
 - (void)resetTypeSelect;
 
-/* Tab and Shift-Tab: the next or previous item in name order. */
+/* Tab and Shift-Tab: the next or previous item in name order, which is
+ * FSNCompareNames, the order the views sort by name in. */
 - (BOOL)selectNextInNameOrder:(BOOL)forward;
 
 - (BOOL)selectAllItems;

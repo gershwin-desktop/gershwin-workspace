@@ -8,6 +8,7 @@
  */
 
 #import "FSNSelectionModel.h"
+#import "FSNNameCompare.h"
 
 const NSTimeInterval FSNTypeSelectTimeout = 1.0;
 
@@ -420,7 +421,7 @@ enum {
         }
       /* Without a match the reference lands on the name that would follow
          the typed text. */
-      if ([name caseInsensitiveCompare: prefix] == NSOrderedDescending)
+      if (FSNCompareNames(name, prefix) == NSOrderedDescending)
         {
           found = item;
           break;
@@ -641,8 +642,9 @@ enum {
 
       [pairs addObject: [NSArray arrayWithObjects: (name ? name : @""), item, nil]];
     }
+  /* The order the views sort by name in, so Tab never jumps around. */
   [pairs sortUsingComparator: ^NSComparisonResult(id a, id b) {
-    return [[a objectAtIndex: 0] caseInsensitiveCompare: [b objectAtIndex: 0]];
+    return FSNCompareNames([a objectAtIndex: 0], [b objectAtIndex: 0]);
   }];
   for (i = 0; i < [pairs count]; i++)
     [ordered addObject: [[pairs objectAtIndex: i] objectAtIndex: 1]];

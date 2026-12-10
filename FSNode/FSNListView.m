@@ -4968,7 +4968,7 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
 - (NSString *)selectionModel:(FSNSelectionModel *)model nameOfItem:(id)item
 {
-  return [[(FSNListViewNodeRep *)item node] name];
+  return [[(FSNListViewNodeRep *)item node] displayName];
 }
 
 - (void)syncSelectionModel
