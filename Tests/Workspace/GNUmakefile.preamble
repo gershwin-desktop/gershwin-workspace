@@ -18,13 +18,14 @@ t_GWX11AppSupport_OBJC_FILES += ../../Workspace/GWWindowAnimationGeometry.m \
 	../../Workspace/Desktop/PrimaryMonitor.m
 t_GWX11AppSupport_TOOL_LIBS += -lXrandr
 
-# GWArchiveOperation.m builds a progress panel from AppKit classes (never
-# actually shown - the test drives runCompress directly, not -run) and
-# imports GWMetaArchive.h, whose implementation is linked as a separate
-# object per the GSMetadata subproject's own library/deps.
-ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata
-t_GWArchiveOperationCancel_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m
-t_GWArchiveOperationCancel_TOOL_LIBS += -lgnustep-gui -lGSMetadata -larchive
+# GWArchiveOperation.m is driven in-process; it reports to the shared
+# progress window (Operation) and takes its icon from FSNodeRep, and its
+# archiving is GWMetaArchive's, linked as a separate object.
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata -I../../Operation
+t_GWArchiveOperationStop_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m \
+                                       ../../Operation/GWProgressPanel.m \
+                                       ../../Operation/GWProgressEstimate.m
+t_GWArchiveOperationStop_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui -lGSMetadata -larchive
 
 # GWThumbnailer.m imports AppKit/AppKit.h (NSBundle/NSImage-adjacent code
 # paths) and dispatch/dispatch.h (header only - no dispatch_* call remains).

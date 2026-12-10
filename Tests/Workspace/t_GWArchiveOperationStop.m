@@ -4,16 +4,16 @@
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
  */
 
-/* t_GWArchiveOperationCancel.m - cancelOperation: only set the `cancelled`
- * flag; runCompress/runExtract never checked it, so Cancel visibly did
- * nothing until the whole archive finished. Headless: drives runCompress
- * directly (never calling -run, so no progress window/display is built),
- * setting `cancelled` through KVC (the ivars have no accessors and default
- * access-instance-variables-directly makes this the same write
- * cancelOperation: performs) to prove the checkpoint returns immediately
- * without ever reaching GWMetaArchive. */
+/* t_GWArchiveOperationStop.m - Stop in the progress window must stop the
+ * archiving at the next block, not once the whole archive is written. The
+ * operation is driven in-process without its thread or window: the stop is
+ * what the row's Stop button sends, and the archive call is the one the
+ * worker thread makes. */
 
-#import <Foundation/Foundation.h>
+/* GWArchiveOperation.h imports AppKit itself, but the test needs it first
+ * for the GSMetadata headers. */
+#import <AppKit/AppKit.h>
+
 #import "Testing.h"
 #include "../../Workspace/GWArchiveOperation.m"
 
@@ -21,37 +21,44 @@ int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *tmpDir = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"t_GWArchiveOperationStop_%d",
+                                                                (int)getpid()]];
+  NSString *srcDir = [tmpDir stringByAppendingPathComponent:@"src"];
+  NSString *zipPath = [tmpDir stringByAppendingPathComponent:@"out.zip"];
+  GWArchiveOperation *op;
+  NSError *error = nil;
+  BOOL ok;
 
-  NSString *tmpDir = [NSTemporaryDirectory() stringByAppendingPathComponent:
-    [NSString stringWithFormat: @"t_GWArchiveOperationCancel_%d", (int)getpid()]];
-  NSString *srcDir = [tmpDir stringByAppendingPathComponent: @"src"];
-  NSString *zipPath = [tmpDir stringByAppendingPathComponent: @"out.zip"];
+  [fm removeItemAtPath:tmpDir error:NULL];
+  [fm createDirectoryAtPath:srcDir withIntermediateDirectories:YES attributes:nil error:NULL];
+  [[NSMutableData dataWithLength:1024 * 1024]
+      writeToFile:[srcDir stringByAppendingPathComponent:@"a.bin"]
+       atomically:NO];
 
-  [fm removeFileAtPath: tmpDir handler: nil];
-  [fm createDirectoryAtPath: tmpDir attributes: nil];
-  [fm createDirectoryAtPath: srcDir attributes: nil];
-  [@"hello" writeToFile: [srcDir stringByAppendingPathComponent: @"a.txt"]
-             atomically: YES];
+  op = [[GWArchiveOperation alloc] initCompressing:YES
+                                             paths:[NSArray arrayWithObject:srcDir]
+                                            output:zipPath];
 
-  {
-    GWArchiveOperation *op = [[GWArchiveOperation alloc] init];
-    BOOL ok;
+  PASS([op archiveDidProcessBytes:0 ofTotal:10], "the archiving goes on until Stop is clicked");
 
-    [op setValue: @"compress" forKey: @"operationType"];
-    [op setValue: [NSArray arrayWithObject: srcDir] forKey: @"paths"];
-    [op setValue: zipPath forKey: @"outputPath"];
-    /* Same write cancelOperation: makes when the user clicks Cancel. */
-    [op setValue: [NSNumber numberWithBool: YES] forKey: @"cancelled"];
+  [op progressRowDidRequestStop:nil];
+  PASS(![op archiveDidProcessBytes:5 ofTotal:10], "after Stop the next block ends it");
 
-    ok = [op runCompress];
+  ok = [GWMetaArchive compressPaths:[NSArray arrayWithObject:srcDir]
+                        toArchiveAt:zipPath
+                           progress:op
+                              error:&error];
+  PASS(!ok, "a stopped compress fails");
+  PASS([[error domain] isEqual:NSCocoaErrorDomain] && [error code] == NSUserCancelledError,
+       "as cancelled by the user, so no alert is shown");
 
-    PASS(ok == NO, "runCompress returns NO immediately once cancelled, before touching GWMetaArchive");
-    PASS(![fm fileExistsAtPath: zipPath], "no archive is written once cancelled before the archive call starts");
+  PASS_EQUAL([GWArchiveOperation titleForCompressing:YES
+                                               paths:[NSArray arrayWithObject:srcDir]],
+             @"Compressing “src”", "the row names the item it compresses");
 
-    RELEASE(op);
-  }
-
-  [fm removeFileAtPath: tmpDir handler: nil];
+  RELEASE(op);
+  [fm removeItemAtPath:tmpDir error:NULL];
   [arp release];
   return 0;
 }

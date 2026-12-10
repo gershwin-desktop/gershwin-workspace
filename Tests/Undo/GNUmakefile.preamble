@@ -2,6 +2,8 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 
 ADDITIONAL_OBJCFLAGS += -Wno-deprecated
 ADDITIONAL_INCLUDE_DIRS += -I../../Operation -I../../FSNode -I../../GWMetadata -I../../DSStore
+# FileOpInfo lays out its progress row with the application's metrics.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
 
 # The undo model and the operation pipeline it drives, linked as sources so
 # the tools run what was just built.  The metadata and .DS_Store libraries
@@ -18,7 +20,9 @@ UNDO_SOURCES = ../../Operation/GWFileUndoRecord.m \
                ../../Operation/GWFileManager.m \
                ../../Operation/GWFileDataCopier.m \
                ../../Operation/GWDestinationClassifier.m \
-               ../../Operation/GWDeferredMove.m
+               ../../Operation/GWDeferredMove.m \
+               ../../Operation/GWProgressEstimate.m \
+               ../../Operation/GWProgressPanel.m
 UNDO_LIB_DIRS = $(CURDIR)/../../FSNode/FSNode.framework/Versions/Current \
                 $(CURDIR)/../../GSMetadata/obj \
                 $(CURDIR)/../../DSStore/obj
