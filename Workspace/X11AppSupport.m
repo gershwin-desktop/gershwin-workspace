@@ -1115,10 +1115,10 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 /* Ask the WindowManager to play the close animation for @p windowID: a
  * shrink+fade toward the folder icon's current position, or a plain fade
  * when no target is available.  Sends a _WINDOW_CLOSE_ANIMATION client
- * message to the WM while the window is still mapped; the WM unmaps the
- * window itself when the animation completes, so the app's later orderOut is
- * a harmless no-op.  The message name is vendor-neutral (like the
- * _WINDOW_BIRTH_ANIMATION atoms) so the protocol could be standardized. */
+ * message to the WM while the window is still mapped; the WM only prepares
+ * the animation then, and plays it when the window's unmap arrives.  The
+ * message name is vendor-neutral (like the _WINDOW_BIRTH_ANIMATION atoms) so
+ * the protocol could be standardized. */
 - (BOOL)animateWindowClose:(unsigned long)windowID
                targetRect:(NSRect)targetRect
 {
@@ -1168,7 +1168,12 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
         XSendEvent(dpy, root, False,
                    SubstructureRedirectMask | SubstructureNotifyMask,
                    &event);
-        XFlush(dpy);
+        /* This connection is not the one GNUstep unmaps the window on, and
+         * the server keeps no order between two connections: after a mere
+         * flush the unmap could reach the WM first, and the window vanished
+         * without its animation.  Waiting until the server has handled the
+         * message puts it ahead of the unmap. */
+        XSync(dpy, False);
         success = YES;
     }
     @finally {

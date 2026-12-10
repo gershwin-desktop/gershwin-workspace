@@ -1737,12 +1737,13 @@ constrainMinCoordinate:(CGFloat)proposedMin
 
 - (void)windowWillClose:(NSNotification *)aNotification
 {
+  /* Resolve the folder's current icon position and tell the WindowManager
+   * to shrink the window into it as it closes, or fade when the folder is
+   * no longer visible.  A window whose folder went away (deleted, hidden,
+   * unmounted) closes the same way, only without its icon to shrink to. */
+  [manager prepareCloseAnimationForViewer: self];
   if (invalidated == NO) {
     closing = YES;
-    /* Resolve the folder's current icon position and tell the WindowManager
-     * to shrink the window into it as it closes (or fade when the folder is
-     * no longer visible). */
-    [manager prepareCloseAnimationForViewer: self];
     [self updateDefaults];
     [toolbarController invalidate];
     [vwrwin setDelegate: nil];
