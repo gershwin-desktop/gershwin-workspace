@@ -27,6 +27,7 @@
 #import "FSNFunctions.h"
 #import "GWViewerScrollView.h"
 #import "GWViewer.h"
+#import "AppearanceMetrics.h"
 
 /* 1px line drawn along the top edge of the viewport (see the class
  * implementation at the bottom of this file). */
@@ -185,6 +186,48 @@
   else
     {
       [super tile];
+    }
+  [self shortenScrollerForGrowBox];
+}
+
+/* With both scrollers the corner between them already leaves the grow box
+ * its square; a single scroller would run underneath it and lose its end
+ * arrow. */
+- (void)shortenScrollerForGrowBox
+{
+  BOOL vertical = [self hasVerticalScroller] && [[self verticalScroller] isHidden] == NO;
+  BOOL horizontal = [self hasHorizontalScroller] && [[self horizontalScroller] isHidden] == NO;
+  NSScroller *scroller;
+  NSRect r;
+
+  if (clearsGrowBox == NO || vertical == horizontal)
+    {
+      return;
+    }
+  scroller = vertical ? [self verticalScroller] : [self horizontalScroller];
+  r = [scroller frame];
+  if (vertical)
+    {
+      r.size.height -= METRICS_GROW_BOX_SIZE;
+      if ([self isFlipped] == NO)
+        {
+          r.origin.y += METRICS_GROW_BOX_SIZE;
+        }
+    }
+  else
+    {
+      r.size.width -= METRICS_GROW_BOX_SIZE;
+    }
+  [scroller setFrame: r];
+}
+
+- (void)setClearsGrowBox:(BOOL)flag
+{
+  if (clearsGrowBox != flag)
+    {
+      clearsGrowBox = flag;
+      [self tile];
+      [self setNeedsDisplay: YES];
     }
 }
 

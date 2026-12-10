@@ -678,6 +678,9 @@ static BOOL hasLastExtents_ = NO;
     }
 
   [nviewScroll setFrame: l.content];
+  /* Without the path bar or the preview pane the content reaches the
+   * window's corner, and so the grow box. */
+  [nviewScroll setClearsGrowBox: (showPathbar == NO && showInspector == NO)];
   [nviewScroll setNeedsDisplay: YES];
 }
 

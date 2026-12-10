@@ -34,6 +34,7 @@
   BOOL drawsTopSeparator;
   NSView *topSeparator;
   BOOL holdsScrollerDecision;
+  BOOL clearsGrowBox;
 }
 
 - (id)initWithFrame:(NSRect)frameRect
@@ -41,6 +42,11 @@
 
 - (void)setDrawsTopSeparator:(BOOL)flag;
 - (BOOL)drawsTopSeparator;
+
+/* Set while the scroll view reaches the window's bottom right corner, where
+ * the grow box sits: a lone scroller then ends short of it, as one does
+ * when the path bar is not there to hold the grow box. */
+- (void)setClearsGrowBox:(BOOL)flag;
 
 @end
 
