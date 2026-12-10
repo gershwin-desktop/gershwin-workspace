@@ -191,6 +191,10 @@ static CGFloat desktopScaleFactor(void)
 {
   FSNode *vnode = [FSNode nodeWithPath: vpath];
 
+  /* Every item for this path is a disk from now on, not only the one shown
+   * here: the path bar, a window of its parent folder and its Info window
+   * make their own, and show it with the disk's icon and kind. */
+  [[FSNodeRep sharedInstance] addVolumeAt: vpath];
   [vnode setMountPoint: YES];
   [self removeRepOfSubnode: vnode];
   [self addRepForSubnode: vnode];
@@ -271,6 +275,7 @@ static CGFloat desktopScaleFactor(void)
    * volumes) since they are added to mountedVolumes there but would
    * otherwise never be cleaned up. */
   [mountedVolumes removeObject: vpath];
+  [[FSNodeRep sharedInstance] removeVolumeAt: vpath];
 
   icon = [self repOfSubnodePath: vpath];
 

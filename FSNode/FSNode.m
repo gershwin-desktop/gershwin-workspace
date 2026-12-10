@@ -662,6 +662,10 @@ static NSString *volumeNameOfPath(NSString *path)
         }
 	    } else if ([FSNode isPackageDirectoryAtPath: path]) {
         flags.package = 1;
+      } else if ([path isEqualToString: path_separator()]) {
+        /* The root holds the system's own file system, the System Disk,
+         * whether or not the application has listed the disks yet. */
+        flags.mountpoint = 1;
       }
 
     } else if (fileType == NSFileTypeSymbolicLink) {

@@ -31,13 +31,6 @@ static NSString *FSNRenameText(NSString *key)
   return NSLocalizedStringFromTableInBundle(key, nil, [NSBundle bundleForClass: [FSNRenameController class]], @"");
 }
 
-/* A disk is renamed through its file system label, not as a file. The
- * root is one too, though it is not on another device than its parent. */
-static BOOL isVolumeNode(FSNode *node)
-{
-  return [node isMountPoint] || [[node path] isEqualToString:path_separator()];
-}
-
 static void showInvalidNameAlert(NSString *newName)
 {
   NSRunAlertPanel(
@@ -138,7 +131,7 @@ static void showInvalidNameAlert(NSString *newName)
   if ([node isNameLocked]) {
     return NO;
   }
-  if (isVolumeNode(node)) {
+  if ([node isMountPoint]) {
     return [_desktopApp canRenameVolumeAtPath:[node path]];
   }
   return YES;
@@ -273,7 +266,7 @@ doCommandBySelector:(SEL)command
   BOOL plainFolder = ([node isDirectory] && [node isPackage] == NO);
   NSMutableDictionary *opinfo;
 
-  if (isVolumeNode(node)) {
+  if ([node isMountPoint]) {
     [self renameVolume:node toEditedText:text];
     return;
   }

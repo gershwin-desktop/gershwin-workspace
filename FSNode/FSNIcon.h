@@ -43,7 +43,6 @@
 @interface FSNIcon : NSView <FSNodeRep, FSNDecorationClient, FSNSpringFlashing>
 {
   FSNode *node;
-  NSString *hostname;
   NSArray *selection;
   NSString *selectionTitle;
   NSString *extInfoType;
