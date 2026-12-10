@@ -212,10 +212,10 @@ int main(void)
   START_SET("duplicate")
     touch(@"A/d.txt");
     NEED(PASS(perform(NSWorkspaceDuplicateOperation, P(@"A"), P(@"A"), [NSArray arrayWithObject: @"d.txt"]), "duplicate finished"));
-    PASS(exists(@"A/d_copy.txt"), "duplicated");
+    PASS(exists(@"A/d copy.txt"), "duplicated");
     PASS_EQUAL(undoTitle(), @"Undo Duplicate of \"d.txt\"", "Edit menu offers Undo Duplicate");
-    PASS(undo() && exists(@"A/d_copy.txt") == NO && exists(@"A/d.txt"), "undo removes the duplicate only");
-    PASS(redo() && exists(@"A/d_copy.txt"), "redo duplicates again");
+    PASS(undo() && exists(@"A/d copy.txt") == NO && exists(@"A/d.txt"), "undo removes the duplicate only");
+    PASS(redo() && exists(@"A/d copy.txt"), "redo duplicates again");
   END_SET("duplicate")
 
   START_SET("rename")
@@ -241,13 +241,13 @@ int main(void)
     touch(@"A/u");
     NEED(PASS(perform(NSWorkspaceRecycleOperation, P(@"A"), P(@"Trash"),
                       [NSArray arrayWithObjects: @"t", @"u", nil]), "move to Trash finished"));
-    PASS(exists(@"A/t") == NO && exists(@"Trash/t_copy") && exists(@"Trash/u"),
+    PASS(exists(@"A/t") == NO && exists(@"Trash/t copy") && exists(@"Trash/u"),
          "trashed; the Trash renamed the item whose name it already had");
     PASS_EQUAL(undoTitle(), @"Undo Move of 2 Items to Trash", "Edit menu offers the put back");
     PASS(undo(), "undo runs");
     PASS(exists(@"A/t") && hasMetadata(@"A/t") && exists(@"A/u"),
          "both are back at their original location under their own names");
-    PASS(exists(@"Trash/t") && exists(@"Trash/t_copy") == NO && exists(@"Trash/u") == NO,
+    PASS(exists(@"Trash/t") && exists(@"Trash/t copy") == NO && exists(@"Trash/u") == NO,
          "the other item in the Trash stayed");
     PASS(redo() && exists(@"A/t") == NO && exists(@"A/u") == NO, "redo trashes again");
   END_SET("move to Trash and put back")

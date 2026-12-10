@@ -1346,3 +1346,7 @@
 "These items will be deleted immediately. You can’t undo this action." = "These items will be deleted immediately. You can’t undo this action.";
 "Compress “%@”" = "Compress “%@”";
 "Compress %lu Items" = "Compress %lu Items";
+
+/* The name of a duplicate, then of further ones. */
+"%@ copy" = "%@ copy";
+"%@ copy %lu" = "%@ copy %lu";

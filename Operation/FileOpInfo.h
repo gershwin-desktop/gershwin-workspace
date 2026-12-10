@@ -248,6 +248,10 @@
  * destination: names lists the ones in the way, by name. */
 + (NSString *)replaceQuestionForOperation:(NSString *)op names:(NSArray *)names;
 
+/* A free name in dir for a copy of name: "name copy.ext", then
+ * "name copy 2.ext" and so on. */
++ (NSString *)nameForCopyOfName:(NSString *)name inDirectory:(NSString *)dir;
+
 /* The bundle whose Localizable table holds the operation strings: the
  * application's own (Workspace.app), where every other string of the
  * application lives. Tests point it at the table in the source tree. */

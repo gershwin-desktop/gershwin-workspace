@@ -48,3 +48,5 @@ t_GWFileDataCopier_TOOL_LIBS += -lpthread
 t_OperationConfirmDefaults_OBJC_FILES += ../../Operation/Operation.m ../../Operation/Functions.m \
                                          $(FILEOP_OBJC_FILES)
 t_OperationConfirmDefaults_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_FileOpInfoCopyName_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpInfoCopyName_TOOL_LIBS += $(FILEOP_TOOL_LIBS)

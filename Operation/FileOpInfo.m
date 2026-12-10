@@ -147,51 +147,13 @@
     
       if ([type isEqual: NSWorkspaceDuplicateOperation])
 	{
-	  NSString *copystr = NSLocalizedString(@"_copy", @"");
 	  unsigned i;
 
 	  for (i = 0; i < [files count]; i++)
 	    {
-	      NSDictionary *fdict = [files objectAtIndex: i];
-	      NSString *fname = [fdict objectForKey: @"name"];
-	      NSString *newname = [NSString stringWithString: fname];
-	      NSString *ext = [newname pathExtension];
-	      NSString *base = [newname stringByDeletingPathExtension];
-	      NSString *ntmp;
-	      NSString *destpath;
-	      NSUInteger count = 1;
+	      NSString *fname = [[files objectAtIndex: i] objectForKey: @"name"];
+	      NSString *newname = [FileOpInfo nameForCopyOfName: fname inDirectory: destination];
 
-	      while (1)
-		{
-		  if (count == 1)
-		    {
-		      ntmp = [NSString stringWithFormat: @"%@%@", base, copystr];
-		      if ([ext length])
-			{
-			  ntmp = [ntmp stringByAppendingPathExtension: ext];
-			}
-		    }
-		  else
-		    {
-		      ntmp = [NSString stringWithFormat: @"%@%@%lu", base, copystr, (unsigned long)count];
-		      if ([ext length])
-			{
-			  ntmp = [ntmp stringByAppendingPathExtension: ext];
-			}
-		    }
-		  destpath = [destination stringByAppendingPathComponent: ntmp];
-
-		  if ([fm fileExistsAtPath: destpath] == NO)
-		    {
-		      newname = ntmp;
-		      break;
-		    }
-		  else
-		    {
-		      count++;
-		    }
-		}
-        
 	      [dupfiles addObject: newname];
 	    }
 	}
@@ -224,6 +186,34 @@ static NSBundle *stringsBundle = nil;
   [bundle retain];
   [stringsBundle release];
   stringsBundle = bundle;
+}
+
++ (NSString *)nameForCopyOfName:(NSString *)name inDirectory:(NSString *)dir
+{
+  NSFileManager *mgr = [NSFileManager defaultManager];
+  NSString *ext = [name pathExtension];
+  NSString *base = [name stringByDeletingPathExtension];
+  NSString *candidate;
+  NSUInteger count = 1;
+
+  /* ".profile" is all name: its "extension" would leave nothing before it. */
+  if ([base length] == 0) {
+    base = name;
+    ext = @"";
+  }
+  while (1) {
+    candidate = (count == 1)
+                    ? [NSString stringWithFormat:FOString(@"%@ copy"), base]
+                    : [NSString stringWithFormat:FOString(@"%@ copy %lu"), base,
+                                                 (unsigned long)count];
+    if ([ext length]) {
+      candidate = [candidate stringByAppendingPathExtension:ext];
+    }
+    if ([mgr fileExistsAtPath:[dir stringByAppendingPathComponent:candidate]] == NO) {
+      return candidate;
+    }
+    count++;
+  }
 }
 
 /* Each sentence is one localizable string: the order of the words, and the
@@ -1549,45 +1539,15 @@ filename = [fileinfo objectForKey: @"name"];
 
 - (void)doDuplicate
 {
-  NSString *copystr = NSLocalizedString(@"_copy", @"");
-  NSString *base;
-  NSString *ext;
   NSString *destpath;
   NSString *newname;
-  NSString *ntmp;
 
   while (1) {
-    int count = 1;
-
 	  CHECK_DONE;    
 	  GET_FILENAME;  
 
-	  newname = [NSString stringWithString: filename];
-    ext = [newname pathExtension]; 
-    base = [newname stringByDeletingPathExtension];
-    
-	  while (1) {
-      if (count == 1) {
-        ntmp = [NSString stringWithFormat: @"%@%@", base, copystr];
-        if ([ext length]) {
-          ntmp = [ntmp stringByAppendingPathExtension: ext];
-        }
-      } else {
-        ntmp = [NSString stringWithFormat: @"%@%@%i", base, copystr, count];
-        if ([ext length]) {
-          ntmp = [ntmp stringByAppendingPathExtension: ext];
-        }
-      }
-      
-		  destpath = [destination stringByAppendingPathComponent: ntmp];
-
-		  if ([fm fileExistsAtPath: destpath] == NO) {
-        newname = ntmp;
-			  break;
-      } else {
-        count++;
-      }
-	  }
+    newname = [FileOpInfo nameForCopyOfName: filename inDirectory: destination];
+    destpath = [destination stringByAppendingPathComponent: newname];
 
 	  if ([self copyItem: [destination stringByAppendingPathComponent: filename]
 				      to: destpath]) {
@@ -1665,11 +1625,9 @@ filename = [fileinfo objectForKey: @"name"];
 
 - (void)doTrash
 {
-  NSString *copystr = NSLocalizedString(@"_copy", @"");
   NSString *srcpath;
   NSString *destpath;
   NSString *newname;
-  NSString *ntmp;
 
   while (1)
     {
@@ -1681,32 +1639,8 @@ filename = [fileinfo objectForKey: @"name"];
     destpath = [destination stringByAppendingPathComponent: newname];
     
     if ([fm fileExistsAtPath: destpath]) {
-      NSString *ext = [filename pathExtension]; 
-      NSString *base = [filename stringByDeletingPathExtension]; 
-      NSUInteger count = 1;
-      
-	    while (1) {
-        if (count == 1) {
-          ntmp = [NSString stringWithFormat: @"%@%@", base, copystr];
-          if ([ext length]) {
-            ntmp = [ntmp stringByAppendingPathExtension: ext];
-          }
-        } else {
-          ntmp = [NSString stringWithFormat: @"%@%@%lu", base, copystr, (unsigned long)count];
-          if ([ext length]) {
-            ntmp = [ntmp stringByAppendingPathExtension: ext];
-          }
-        }
-
-		    destpath = [destination stringByAppendingPathComponent: ntmp];
-
-		    if ([fm fileExistsAtPath: destpath] == NO) {
-          newname = ntmp;
-			    break;
-        } else {
-          count++;
-        }
-	    }
+      newname = [FileOpInfo nameForCopyOfName: filename inDirectory: destination];
+      destpath = [destination stringByAppendingPathComponent: newname];
     }
 
 	  if ([self moveItem: srcpath to: destpath]) {

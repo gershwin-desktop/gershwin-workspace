@@ -1391,3 +1391,7 @@
 "These items will be deleted immediately. You can’t undo this action." = "Die Objekte werden sofort gelöscht. Dieser Vorgang kann nicht widerrufen werden.";
 "Compress “%@”" = "„%@“ komprimieren";
 "Compress %lu Items" = "%lu Objekte komprimieren";
+
+/* The name of a duplicate, then of further ones. */
+"%@ copy" = "%@ Kopie";
+"%@ copy %lu" = "%@ Kopie %lu";
