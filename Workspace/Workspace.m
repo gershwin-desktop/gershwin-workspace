@@ -4452,8 +4452,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)showAttributesInspector:(id)sender
 {
-  [self showInspector: nil]; 
-  [inspector showAttributes];
+  [inspector showInfoForPaths: selectedPaths];
 }
 
 - (void)showSummaryInfo:(id)sender

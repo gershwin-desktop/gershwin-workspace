@@ -42,6 +42,7 @@
 #import "TimeDateView.h"
 #import "Functions.h"
 #import "FSNodeRep.h"
+#import "InfoModel.h"
 
 #define SINGLE 0
 #define MULTIPLE 1
@@ -57,36 +58,6 @@
 static NSString *nibName = @"Attributes";
 
 static BOOL sizeStop = NO;
-
-/* What a volume holds is what its file system has in use, known at once;
- * any other folder has to be walked by the sizer. A volume's root lies on
- * another device than its parent, except "/" which is its own parent. */
-static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
-{
-  NSFileManager *mgr = [NSFileManager defaultManager];
-  NSString *parent = [path stringByDeletingLastPathComponent];
-  NSDictionary *fsattrs;
-  unsigned long long total;
-  unsigned long long free;
-
-  if ([parent isEqualToString:path] == NO) {
-    id device = [[mgr attributesOfItemAtPath:path error:NULL] objectForKey:NSFileSystemNumber];
-    id parentDevice =
-        [[mgr attributesOfItemAtPath:parent error:NULL] objectForKey:NSFileSystemNumber];
-
-    if (device == nil || parentDevice == nil || [device isEqual:parentDevice]) {
-      return NO;
-    }
-  }
-  fsattrs = [mgr attributesOfFileSystemForPath:path error:NULL];
-  if (fsattrs == nil) {
-    return NO;
-  }
-  total = [[fsattrs objectForKey:NSFileSystemSize] unsignedLongLongValue];
-  free = [[fsattrs objectForKey:NSFileSystemFreeSize] unsignedLongLongValue];
-  *used = (total > free) ? (total - free) : 0;
-  return YES;
-}
 
 @implementation Attributes
 
@@ -274,9 +245,14 @@ static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
         }
       else
         {
-          unsigned long long used;
+          unsigned long long capacity;
+          unsigned long long available;
 
-          if (usedSizeOfVolumeAtPath(currentPath, &used)) {
+          /* What a volume holds is known at once from its file system; any
+           * other folder has to be walked by the sizer. */
+          if ([InfoModel getCapacity:&capacity available:&available ofVolumeAtPath:currentPath]) {
+            unsigned long long used = (capacity > available) ? (capacity - available) : 0;
+
             [sizeField setStringValue:FSNFinderSizeDescription(used, nil)];
           } else {
             [self startComputingSize];

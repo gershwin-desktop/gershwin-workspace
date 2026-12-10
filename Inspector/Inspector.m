@@ -33,6 +33,7 @@
 #import "Annotations.h"
 #import "FinderInfoPanel.h"
 #import "SummaryInfoWindow.h"
+#import "InfoWindow.h"
 #import "IconView.h"
 #import "Functions.h"
 
@@ -52,6 +53,7 @@ static NSString *nibName = @"InspectorWin";
   RELEASE (watchedPath);
   RELEASE (currentPaths);
   RELEASE (summaryWindow);
+  RELEASE (infoWindows);
   RELEASE (inspectors);
   RELEASE (win);
    
@@ -168,6 +170,74 @@ static NSString *nibName = @"InspectorWin";
     [popUp selectItemAtIndex: index];
     [self activateInspector: popUp];
   }
+}
+
+/* More windows than this would bury the screen; their totals are shown. */
+#define MAX_INFO_WINDOWS 10
+
+- (void)showInfoForPaths:(NSArray *)paths
+{
+  NSEnumerator *e;
+  NSString *path;
+
+  if ([paths count] > MAX_INFO_WINDOWS)
+    {
+      [self showSummaryInfoForPaths: paths];
+      return;
+    }
+  if (infoWindows == nil)
+    {
+      infoWindows = [NSMutableArray new];
+    }
+  e = [paths objectEnumerator];
+  while ((path = [e nextObject]) != nil)
+    {
+      InfoWindow *iw = nil;
+      NSUInteger i;
+
+      for (i = 0; i < [infoWindows count]; i++)
+        {
+          if ([[[infoWindows objectAtIndex: i] path] isEqual: path])
+            {
+              iw = [infoWindows objectAtIndex: i];
+              break;
+            }
+        }
+      if (iw == nil)
+        {
+          iw = [[InfoWindow alloc] initWithPath: path labelWriter: desktopApp];
+          if (iw == nil)
+            {
+              continue;
+            }
+          [infoWindows addObject: iw];
+          [iw release];
+          [nc addObserver: self
+                 selector: @selector(infoWindowWillClose:)
+                     name: NSWindowWillCloseNotification
+                   object: [iw window]];
+        }
+      [iw show];
+    }
+}
+
+- (void)infoWindowWillClose:(NSNotification *)notification
+{
+  NSUInteger i;
+
+  [nc removeObserver: self name: NSWindowWillCloseNotification object: [notification object]];
+  for (i = 0; i < [infoWindows count]; i++)
+    {
+      InfoWindow *iw = [infoWindows objectAtIndex: i];
+
+      if ([iw window] == [notification object])
+        {
+          /* The window is still sending its close notification. */
+          [[iw retain] autorelease];
+          [infoWindows removeObjectAtIndex: i];
+          break;
+        }
+    }
 }
 
 - (void)showSummaryInfoForPaths:(NSArray *)paths

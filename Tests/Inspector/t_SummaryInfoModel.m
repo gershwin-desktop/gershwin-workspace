@@ -74,6 +74,7 @@ int main(void)
   m = [[SummaryInfoModel alloc] initWithPaths: sel];
   [m compute];
   PASS([m itemCount] == 4 && [m folderCount] == 1, "counts items and folders");
+  PASS([m containedItemCount] == 2, "counts what the folders hold, links included");
   PASS([m totalBytes] == 6300, "total size includes the content of folders, not links");
   /* The kinds are the ones the list view's Kind column shows. */
   {

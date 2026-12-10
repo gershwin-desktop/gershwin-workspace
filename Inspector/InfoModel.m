@@ -1,0 +1,206 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+ */
+
+#import "InfoModel.h"
+
+/* Read and write bits of the owner class; shifted down for the others. */
+#define INFO_READ_BIT 0400
+#define INFO_WRITE_BIT 0200
+#define INFO_SEARCH_BIT 0100
+
+@implementation InfoModel
+
+@synthesize path = _path;
+@synthesize isVolumeRoot = _isVolumeRoot;
+@synthesize volumeCapacity = _volumeCapacity;
+@synthesize volumeAvailable = _volumeAvailable;
+
++ (instancetype)modelForPath:(NSString *)path
+{
+  InfoModel *m = [[self new] autorelease];
+
+  m->_path = [path copy];
+  return [m reload] ? m : nil;
+}
+
++ (BOOL)getCapacity:(unsigned long long *)capacity
+          available:(unsigned long long *)available
+     ofVolumeAtPath:(NSString *)path
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *parent = [path stringByDeletingLastPathComponent];
+  NSDictionary *fsattrs;
+
+  if ([parent isEqualToString:path] == NO) {
+    id device = [[fm attributesOfItemAtPath:path error:NULL] objectForKey:NSFileSystemNumber];
+    id parentDevice = [[fm attributesOfItemAtPath:parent
+                                            error:NULL] objectForKey:NSFileSystemNumber];
+
+    if (device == nil || parentDevice == nil || [device isEqual:parentDevice]) {
+      return NO;
+    }
+  }
+  fsattrs = [fm attributesOfFileSystemForPath:path error:NULL];
+  if (fsattrs == nil) {
+    return NO;
+  }
+  *capacity = [[fsattrs objectForKey:NSFileSystemSize] unsignedLongLongValue];
+  *available = [[fsattrs objectForKey:NSFileSystemFreeSize] unsignedLongLongValue];
+  return YES;
+}
+
++ (InfoAccess)accessInPermissions:(unsigned long)mode forClass:(InfoClass)c
+{
+  BOOL r = (mode & (INFO_READ_BIT >> (6 - c))) != 0;
+  BOOL w = (mode & (INFO_WRITE_BIT >> (6 - c))) != 0;
+
+  if (r && w) {
+    return InfoAccessReadWrite;
+  }
+  if (r) {
+    return InfoAccessReadOnly;
+  }
+  return w ? InfoAccessWriteOnly : InfoAccessNone;
+}
+
++ (unsigned long)permissions:(unsigned long)mode
+                  withAccess:(InfoAccess)access
+                    forClass:(InfoClass)c
+                 isDirectory:(BOOL)dir
+{
+  unsigned long r = INFO_READ_BIT >> (6 - c);
+  unsigned long w = INFO_WRITE_BIT >> (6 - c);
+  unsigned long x = INFO_SEARCH_BIT >> (6 - c);
+  BOOL read = (access == InfoAccessReadOnly || access == InfoAccessReadWrite);
+  BOOL write = (access == InfoAccessWriteOnly || access == InfoAccessReadWrite);
+
+  mode &= ~(r | w);
+  if (read) {
+    mode |= r;
+  }
+  if (write) {
+    mode |= w;
+  }
+  if (dir) {
+    /* A drop box (write only) must still let files be put in it. */
+    mode = (read || write) ? (mode | x) : (mode & ~x);
+  }
+  return mode;
+}
+
+- (void)dealloc
+{
+  [_path release];
+  [_attributes release];
+  [super dealloc];
+}
+
+- (BOOL)reload
+{
+  /* GNUstep's -attributesOfItemAtPath:error: follows a link. */
+  NSDictionary *a = [[NSFileManager defaultManager] fileAttributesAtPath:_path traverseLink:NO];
+
+  if (a == nil) {
+    return NO;
+  }
+  [_attributes release];
+  _attributes = [a retain];
+  _isVolumeRoot = [[self class] getCapacity:&_volumeCapacity
+                                  available:&_volumeAvailable
+                             ofVolumeAtPath:_path];
+  return YES;
+}
+
+- (BOOL)isDirectory
+{
+  return [[_attributes fileType] isEqual:NSFileTypeDirectory];
+}
+
+- (BOOL)isSymbolicLink
+{
+  return [[_attributes fileType] isEqual:NSFileTypeSymbolicLink];
+}
+
+- (unsigned long long)fileSize
+{
+  return [_attributes fileSize];
+}
+
+- (NSString *)owner
+{
+  return [_attributes fileOwnerAccountName];
+}
+
+- (NSString *)group
+{
+  return [_attributes fileGroupOwnerAccountName];
+}
+
+- (NSDate *)creationDate
+{
+  return [_attributes objectForKey:NSFileCreationDate];
+}
+
+- (NSDate *)modificationDate
+{
+  return [_attributes fileModificationDate];
+}
+
+- (unsigned long)permissions
+{
+  return [_attributes filePosixPermissions];
+}
+
+- (NSString *)linkDestination
+{
+  if ([self isSymbolicLink] == NO) {
+    return nil;
+  }
+  return [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:_path];
+}
+
+- (InfoAccess)accessForClass:(InfoClass)c
+{
+  return [[self class] accessInPermissions:[self permissions] forClass:c];
+}
+
+- (InfoAccess)userAccess
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  BOOL r = [fm isReadableFileAtPath:_path];
+  BOOL w = [fm isWritableFileAtPath:_path];
+
+  if (r && w) {
+    return InfoAccessReadWrite;
+  }
+  if (r) {
+    return InfoAccessReadOnly;
+  }
+  return w ? InfoAccessWriteOnly : InfoAccessNone;
+}
+
+- (BOOL)userCanChangePermissions
+{
+  NSString *me = NSUserName();
+
+  return [me isEqualToString:@"root"] || [me isEqualToString:[self owner]];
+}
+
+- (BOOL)setAccess:(InfoAccess)access forClass:(InfoClass)c error:(NSError **)error
+{
+  unsigned long mode = [[self class] permissions:[self permissions]
+                                      withAccess:access
+                                        forClass:c
+                                     isDirectory:[self isDirectory]];
+  NSDictionary *a = [NSDictionary dictionaryWithObject:[NSNumber numberWithUnsignedLong:mode]
+                                                forKey:NSFilePosixPermissions];
+  BOOL ok = [[NSFileManager defaultManager] setAttributes:a ofItemAtPath:_path error:error];
+
+  [self reload];
+  return ok;
+}
+
+@end

@@ -1350,3 +1350,28 @@
 /* The name of a duplicate, then of further ones. */
 "%@ copy" = "%@ copy";
 "%@ copy %lu" = "%@ copy %lu";
+
+/* The Info window of one item. */
+"Name & Extension" = "Name & Extension";
+"Preview" = "Preview";
+"Ownership & Permissions" = "Ownership & Permissions";
+"Kind:" = "Kind:";
+"Capacity:" = "Capacity:";
+"Available:" = "Available:";
+"Used:" = "Used:";
+"Where:" = "Where:";
+"Created:" = "Created:";
+"Modified:" = "Modified:";
+"Original:" = "Original:";
+"Locked" = "Locked";
+"Hide extension" = "Hide extension";
+"You can:" = "You can:";
+"Others:" = "Others:";
+"Read & Write" = "Read & Write";
+"Read only" = "Read only";
+"Write only (Drop Box)" = "Write only (Drop Box)";
+"No Access" = "No Access";
+"%@ Info" = "%@ Info";
+"Modified: %@" = "Modified: %@";
+"%@ for %lu items" = "%@ for %lu items";
+"The change could not be made." = "The change could not be made.";

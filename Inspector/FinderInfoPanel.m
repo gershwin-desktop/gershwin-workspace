@@ -8,6 +8,7 @@
 #import "FinderInfoModel.h"
 #import "FSNodeRep.h"
 #import "AppearanceMetrics.h"
+#import "InfoControls.h"
 
 /* A comment shows three lines at least. */
 #define COMMENT_MIN_HEIGHT 48.0
@@ -102,11 +103,6 @@
   self = [super init];
   if (self) {
     FinderInfoView *v = [[FinderInfoView alloc] initWithFrame: NSMakeRect(0, 0, 272, 400)];
-    /* The label names are looked up in the application table, where the Label
-     * menu and the Find window get them from, so all three agree. */
-    NSArray *labelKeys = [NSArray arrayWithObjects: @"None", @"Red", @"Orange", @"Yellow",
-                                  @"Green", @"Blue", @"Purple", @"Grey", nil];
-    NSUInteger i;
 
     _inspector = insp;
     _view = v;
@@ -153,8 +149,7 @@
     _labelCaption = [self captionWithKey: @"Label:"];
     _labelPopUp = [[NSPopUpButton alloc] initWithFrame: NSMakeRect(0, 0, 120, FIELD_HEIGHT)
                                              pullsDown: NO];
-    for (i = 0; i < [labelKeys count]; i++)
-      [_labelPopUp addItemWithTitle: NSLocalizedString([labelKeys objectAtIndex: i], @"")];
+    [_labelPopUp setLabelItemsSelecting: 0];
     [_labelPopUp setTarget: self];
     [_labelPopUp setAction: @selector(controlChanged:)];
     [_view addSubview: _labelPopUp];

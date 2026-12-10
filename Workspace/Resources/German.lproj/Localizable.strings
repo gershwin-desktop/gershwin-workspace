@@ -1395,3 +1395,28 @@
 /* The name of a duplicate, then of further ones. */
 "%@ copy" = "%@ Kopie";
 "%@ copy %lu" = "%@ Kopie %lu";
+
+/* The Info window of one item. */
+"Name & Extension" = "Name & Suffix";
+"Preview" = "Vorschau";
+"Ownership & Permissions" = "Eigentümer & Zugriffsrechte";
+"Kind:" = "Art:";
+"Capacity:" = "Kapazität:";
+"Available:" = "Verfügbar:";
+"Used:" = "Belegt:";
+"Where:" = "Ort:";
+"Created:" = "Erstellt:";
+"Modified:" = "Geändert:";
+"Original:" = "Original:";
+"Locked" = "Geschützt";
+"Hide extension" = "Suffix ausblenden";
+"You can:" = "Sie dürfen:";
+"Others:" = "Jeder:";
+"Read & Write" = "Lesen & Schreiben";
+"Read only" = "Nur lesen";
+"Write only (Drop Box)" = "Nur schreiben (Briefkasten)";
+"No Access" = "Keine Rechte";
+"%@ Info" = "Informationen zu „%@“";
+"Modified: %@" = "Geändert: %@";
+"%@ for %lu items" = "%@ für %lu Objekte";
+"The change could not be made." = "Die Änderung konnte nicht vorgenommen werden.";

@@ -48,6 +48,7 @@
 
   NSArray *currentPaths;
   id summaryWindow;
+  NSMutableArray *infoWindows;
   NSString *watchedPath;
     
   NSNotificationCenter *nc; 
@@ -56,6 +57,10 @@
 }
 
 - (void)activate;
+
+/* One Info window per item; an item's window is brought forward when it is
+ * already open.  Many items get one window with their totals instead. */
+- (void)showInfoForPaths:(NSArray *)paths;
 
 /* One window with the totals of several items (Finder's Get Summary Info). */
 - (void)showSummaryInfoForPaths:(NSArray *)paths;

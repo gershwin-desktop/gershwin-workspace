@@ -1,0 +1,98 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+ */
+
+#include "../../Inspector/InfoModel.m"
+#import "Testing.h"
+#import <Foundation/Foundation.h>
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *root = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"gwinfo-%d", (int)getpid()]];
+  NSString *file = [root stringByAppendingPathComponent:@"a.txt"];
+  NSString *dir = [root stringByAppendingPathComponent:@"folder"];
+  NSString *link = [root stringByAppendingPathComponent:@"link"];
+  unsigned long long capacity = 0, available = 0;
+  InfoModel *m;
+
+  [fm removeItemAtPath:root error:NULL];
+  [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  [[NSMutableData dataWithLength:42] writeToFile:file atomically:NO];
+  [fm createSymbolicLinkAtPath:link withDestinationPath:@"a.txt" error:NULL];
+
+  /* Access from the mode bits of each class. */
+  PASS([InfoModel accessInPermissions:0644 forClass:InfoClassOwner] == InfoAccessReadWrite,
+       "rw- is Read & Write");
+  PASS([InfoModel accessInPermissions:0644 forClass:InfoClassGroup] == InfoAccessReadOnly,
+       "r-- is Read only");
+  PASS([InfoModel accessInPermissions:0602 forClass:InfoClassOthers] == InfoAccessWriteOnly,
+       "-w- is Write only");
+  PASS([InfoModel accessInPermissions:0640 forClass:InfoClassOthers] == InfoAccessNone,
+       "--- is No Access");
+
+  /* Changing one class leaves the others and the special bits alone. */
+  PASS([InfoModel permissions:04644
+                   withAccess:InfoAccessNone
+                     forClass:InfoClassGroup
+                  isDirectory:NO] == 04604,
+       "a file's group loses read only");
+  PASS([InfoModel permissions:0755
+                   withAccess:InfoAccessReadWrite
+                     forClass:InfoClassOthers
+                  isDirectory:NO] == 0757,
+       "a program keeps its execute bit");
+  PASS([InfoModel permissions:0700
+                   withAccess:InfoAccessReadOnly
+                     forClass:InfoClassGroup
+                  isDirectory:YES] == 0750,
+       "a readable folder can be opened");
+  PASS([InfoModel permissions:0755
+                   withAccess:InfoAccessNone
+                     forClass:InfoClassOthers
+                  isDirectory:YES] == 0750,
+       "a folder without access cannot be opened");
+  PASS([InfoModel permissions:0700
+                   withAccess:InfoAccessWriteOnly
+                     forClass:InfoClassOthers
+                  isDirectory:YES] == 0703,
+       "a drop box takes files");
+
+  PASS([InfoModel modelForPath:[root stringByAppendingPathComponent:@"missing"]] == nil,
+       "nothing is described where nothing is");
+
+  m = [InfoModel modelForPath:file];
+  PASS(m != nil && ![m isDirectory] && [m fileSize] == 42, "a file and its size");
+  PASS([[m owner] isEqualToString:NSUserName()], "the creator owns the file");
+  PASS([m userCanChangePermissions], "the owner may change permissions");
+  PASS([m modificationDate] != nil, "a file has a modification date");
+  PASS([m setAccess:InfoAccessReadOnly forClass:InfoClassOthers error:NULL] &&
+           ([m permissions] & 07) == 04,
+       "access is written to the file");
+  PASS([m userAccess] == InfoAccessReadWrite, "the owner can read and write");
+
+  m = [InfoModel modelForPath:link];
+  PASS([m isSymbolicLink] && [[m linkDestination] isEqualToString:@"a.txt"],
+       "a link is described, not followed");
+
+  m = [InfoModel modelForPath:dir];
+  PASS([m isDirectory] && ![m isVolumeRoot], "a folder is not a volume");
+  PASS(![InfoModel getCapacity:&capacity available:&available ofVolumeAtPath:dir],
+       "a folder has no capacity of its own");
+  PASS([InfoModel getCapacity:&capacity available:&available ofVolumeAtPath:@"/"] && capacity > 0 &&
+           available <= capacity,
+       "the root is a volume with a capacity");
+
+  [fm removeFileAtPath:file handler:nil];
+  m = [InfoModel modelForPath:dir];
+  PASS([[InfoModel modelForPath:root] reload], "reload succeeds while the item is there");
+
+  [fm removeItemAtPath:root error:NULL];
+  PASS(![m reload], "reload reports an item that is gone");
+  [arp release];
+  return 0;
+}
