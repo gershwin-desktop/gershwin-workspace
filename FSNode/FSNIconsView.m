@@ -139,6 +139,20 @@ const int FSNMaxLabelTextSize = 16;
   [super dealloc];
 }
 
+/* The window's first key view loop runs through the icons, so this view's
+ * next key view is an icon.  An icon taken out, when another folder is shown,
+ * can outlive the view in the selection, and is freed only while the clip
+ * view lets go of this view: NSClipView then hands the stale icon on as its
+ * own next key view, and closing the window crashed. */
+- (void)willRemoveSubview:(NSView *)subview
+{
+  if ([self nextKeyView] == subview)
+    {
+      [self setNextKeyView: nil];
+    }
+  [super willRemoveSubview: subview];
+}
+
 - (id)init
 {
   self = [super init];
