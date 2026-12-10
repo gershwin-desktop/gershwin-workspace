@@ -56,7 +56,7 @@
 
 "AFP Server" = "AFP-Server";
 
-"AFP volume mounting is not yet implemented." = "AFP volume mounting is not yet implemented.";
+"AFP volume mounting is not yet implemented." = "Das Aktivieren von AFP-Volumes ist noch nicht verfügbar.";
 
 "AVFS (A Virtual File System) is required to browse archive contents but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install avfs\n• On Fedora/RHEL: sudo dnf install avfs\n• On Arch: sudo pacman -S avfs\n• From source: https://avf.sourceforge.net/"
   = "AVFS (A Virtual File System) is required to browse archive contents but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install avfs\n• On Fedora/RHEL: sudo dnf install avfs\n• On Arch: sudo pacman -S avfs\n• From source: https://avf.sourceforge.net/";
@@ -65,7 +65,7 @@
 
 "AVFS Not Installed" = "AVFS nicht installiert";
 
-"About %@" = "About %@";
+"About %@" = "Über %@";
 
 "About This Computer" = "\u00dcber diesen Computer";
 
@@ -291,7 +291,7 @@
 "Enter credentials for %@:" = "Anmeldedaten f\u00fcr %@ eingeben:";
 
 "Erases all data on %@ and reformats as FAT32.\n\nDevice: %@%@%@\n\nPartitions:\n%@\nThis cannot be undone."
-  = "Erases all data on %@ and reformats as FAT32.\n\nDevice: %@%@%@\n\nPartitions:\n%@\nThis cannot be undone.";
+  = "Löscht alle Daten auf %@ und formatiert neu als FAT32.\n\nGerät: %@%@%@\n\nPartitionen:\n%@\nDies kann nicht widerrufen werden.";
 
 "Error" = "Fehler";
 
@@ -303,7 +303,7 @@
 "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs"
   = "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs";
 
-"Failed to start the AVFS daemon. Please check that AVFS is properly installed." = "Failed to start the AVFS daemon. Please check that AVFS is properly installed.";
+"Failed to start the AVFS daemon. Please check that AVFS is properly installed." = "Der AVFS-Dienst konnte nicht gestartet werden. Prüfen Sie, ob AVFS richtig installiert ist.";
 
 "Failed to unmount %@." = "Auswerfen von %@ fehlgeschlagen.";
 
@@ -346,7 +346,6 @@
 
 "Format \u201c%@\u201d?" = "\u201e%@\u201c formatieren?";
 
-"Format “%@”?" = "Format “%@”?";
 
 "Formatting failed." = "Formatierung fehlgeschlagen.";
 
@@ -436,7 +435,7 @@
 
 "Comments" = "Kommentare";
 
-"Info Panel..." = "Info Panel...";
+"Info Panel..." = "Informationsfenster ...";
 
 "Inspectors" = "Inspektoren";
 
@@ -837,7 +836,7 @@
   = "Die folgenden Volumes wurden ohne ordnungsgem\u00e4\u00dfes Auswerfen entfernt:\n\n%@\n\n";
 
 "The following volumes were removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes."
-  = "The following volumes were removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes.";
+  = "Die folgenden Volumes wurden ohne ordnungsgemäßes Auswerfen entfernt:\n\n%@\n\nWerfen Sie Wechseldatenträger immer aus, bevor Sie sie abziehen, um Datenverlust und Abstürze zu vermeiden.";
 
 "The fswatcher connection died.\nDo you want to restart it?"
   = "Die fswatcher-Verbindung wurde unterbrochen.\nM\u00f6chten Sie sie neu starten?";
@@ -849,7 +848,7 @@
 
 "The name " = "Der Name ";
 
-"The network service does not have a valid hostname." = "The network service does not have a valid hostname.";
+"The network service does not have a valid hostname." = "Der Netzwerkdienst hat keinen gültigen Hostnamen.";
 
 "The startup disk has less than 3%% free space.\n\n"
   = "Der Startdatentr\u00e4ger hat weniger als 3%% freien Speicher.\n\n";
@@ -861,13 +860,13 @@
   = "Das Volume am folgenden Pfad wurde ohne ordnungsgem\u00e4\u00dfes Auswerfen entfernt:\n\n%@\n\n";
 
 "The volume at the following path was removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes."
-  = "The volume at the following path was removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes.";
+  = "Das Volume am folgenden Pfad wurde ohne ordnungsgemäßes Auswerfen entfernt:\n\n%@\n\nWerfen Sie Wechseldatenträger immer aus, bevor Sie sie abziehen, um Datenverlust und Abstürze zu vermeiden.";
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "Der Schreibvorgang wurde abgebrochen. Das Zielger\u00e4t k\u00f6nnte in einem inkonsistenten Zustand sein und sollte vor der Verwendung neu formatiert werden.";
 
 "This object is already present in this layer!" = "Dieses Objekt existiert bereits in dieser Schicht!";
 
-"Thumbnails" = "Thumbnails";
+"Thumbnails" = "Miniaturen";
 
 "Title Width" = "Titelbreite";
 
@@ -948,7 +947,6 @@
 
 "Write ISO to \u201c%@\u201d?" = "ISO auf \u201e%@\u201c schreiben?";
 
-"Write ISO to “%@”?" = "Write ISO to “%@”?";
 
 "Write to Device" = "Auf Ger\u00e4t schreiben";
 
