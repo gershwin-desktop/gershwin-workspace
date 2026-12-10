@@ -331,7 +331,6 @@ static NSString *nibName = @"InspectorWin";
 
   [[NSUserDefaults standardUserDefaults] setObject: index 
                                             forKey: @"last_active_inspector"];
-  [[self attributes] updateDefaults];
   [win saveFrameUsingName: @"inspector"];
 }
 

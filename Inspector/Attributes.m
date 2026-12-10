@@ -96,7 +96,6 @@ static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
   DESTROY (sizerConn);
   DESTROY (sizer);
   RELEASE (mainBox);
-  RELEASE (calculateButt);
   RELEASE (insppaths);
   RELEASE (attributes);
   RELEASE (currentPath);
@@ -137,13 +136,10 @@ static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
       fm = [NSFileManager defaultManager];	
       nc = [NSNotificationCenter defaultCenter];
     
-      autocalculate = [[NSUserDefaults standardUserDefaults] boolForKey: @"auto_calculate_sizes"];
-      RETAIN (calculateButt);
-    
-      if (autocalculate)
-        {
-          [calculateButt removeFromSuperview];
-        }
+      /* A size is what Info is opened for; it is calculated at once, not
+       * asked for with a button. */
+      [calculateButt removeFromSuperview];
+      calculateButt = nil;
         
       imagepath = [bundle pathForResource: @"switchOn" ofType: @"tiff"];
       onImage = [[NSImage alloc] initWithContentsOfFile: imagepath]; 
@@ -186,7 +182,6 @@ static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
       /* Internationalization */
       [linkToLabel setStringValue: NSLocalizedString(@"Link to:", @"")];
       [sizeLabel setStringValue: NSLocalizedString(@"Size:", @"")];
-      [calculateButt setTitle: NSLocalizedString(@"Calculate", @"")];
       [ownerLabel setStringValue: NSLocalizedString(@"Owner:", @"")];
       [groupLabel setStringValue: NSLocalizedString(@"Group:", @"")];
       [changedDateBox setTitle: NSLocalizedString(@"Changed", @"")];
@@ -274,7 +269,6 @@ static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
         {	
           NSString *fsize = FSNFinderSizeDescription([[attributes objectForKey: NSFileSize] unsignedLongLongValue], nil);
           [sizeField setStringValue: fsize]; 
-          [calculateButt setEnabled: NO];
           [insideButt	setEnabled: NO];
           // NSLog(@"Attributes: Single selection - FILE (not a directory)");
         }
@@ -284,7 +278,6 @@ static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
 
           if (usedSizeOfVolumeAtPath(currentPath, &used)) {
             [sizeField setStringValue:FSNFinderSizeDescription(used, nil)];
-            [calculateButt setHidden:YES];
           } else {
             [self startComputingSize];
           }
@@ -698,36 +691,11 @@ static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
 {
 }
 
-- (void)setCalculateSizes:(BOOL)value
-{
-  autocalculate = value;
-
-  if (autocalculate)
-    {
-      if ([calculateButt superview])
-        {
-          [calculateButt removeFromSuperview];
-        }
-    }
-  else
-    {
-      if ([calculateButt superview] == nil)
-        {
-          [mainBox addSubview: calculateButt];
-        }
-    }
-}
-
-/* Walks the selection now when sizes are calculated automatically, else
- * leaves it to the Calculate button. */
+/* Walks the selection; "--" stands until the sizer answers. */
 - (void)startComputingSize
 {
   [sizeField setStringValue:@"--"];
-  [calculateButt setHidden:NO];
-  [calculateButt setEnabled:YES];
-  if (autocalculate) {
-    [self calculateSizes:nil];
-  }
+  [self calculateSizes:nil];
 }
 
 - (IBAction)calculateSizes:(id)sender
@@ -741,7 +709,6 @@ static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
       [sizeField setStringValue: @"--"]; 
       [sizer computeSizeOfPaths: insppaths];
     }
-  [calculateButt setEnabled: NO];
 }
 
 - (void)startSizer
@@ -815,12 +782,6 @@ static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
 - (void)sizeReady:(NSString *)sizeStr
 {
   [sizeField setStringValue: sizeStr]; 
-}
-
-- (void)updateDefaults
-{
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  [defaults setBool: autocalculate forKey: @"auto_calculate_sizes"];
 }
 
 - (void)awakeFromNib

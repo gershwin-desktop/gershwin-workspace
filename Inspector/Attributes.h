@@ -107,7 +107,6 @@
     
   NSConnection *sizerConn;
   id <SizerProtocol>sizer;
-  BOOL autocalculate;
   id inspector;
   
   NSFileManager *fm;
@@ -137,8 +136,6 @@
 
 - (void)watchedPathDidChange:(NSDictionary *)info;
 
-- (void)setCalculateSizes:(BOOL)value;
-
 - (IBAction)calculateSizes:(id)sender;
 
 - (void)startSizer;
@@ -148,8 +145,6 @@
 - (void)setSizer:(id)anObject;
 
 - (void)sizeReady:(NSString *)sizeStr;
-
-- (void)updateDefaults;
 
 @end
 
