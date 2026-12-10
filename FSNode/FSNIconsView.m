@@ -3602,8 +3602,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
   else
     {
-      NSRect r = [self frame];
-      [self scrollRectToVisible: NSMakeRect(0, r.size.height - 1, 1, 1)];
+      /* The top is the far end only for an unflipped view; viewer windows
+       * use a flipped one, where this showed the last row on opening. */
+      [self scrollToEdge: YES];
     }
 }
 
