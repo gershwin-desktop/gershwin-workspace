@@ -1503,30 +1503,28 @@ static id<FSNPreviewProvider> previewProvider = nil;
       [super keyDown: theEvent];
       return;
 
+    /* Command- and Control-arrows go back and forward in the window's
+       history, further up. */
     case NSLeftArrowFunctionKey:
-      {
-	if ([theEvent modifierFlags] & NSControlKeyMask)
-	  {
-	    [super keyDown: theEvent];
-	  }
-	else
-	  {
-	    [self moveLeft];
-	  }
-      }
+      if (flags & (NSCommandKeyMask | NSControlKeyMask))
+        {
+          [super keyDown: theEvent];
+        }
+      else
+        {
+          [self moveLeft];
+        }
       return;
 
     case NSRightArrowFunctionKey:
-      {
-	if ([theEvent modifierFlags] & NSControlKeyMask)
-	  {
-	    [super keyDown: theEvent];
-	  }
-	else
-	  {
-	    [self moveRight];
-	  }
-      }
+      if (flags & (NSCommandKeyMask | NSControlKeyMask))
+        {
+          [super keyDown: theEvent];
+        }
+      else
+        {
+          [self moveRight];
+        }
       return;
 
     case NSCarriageReturnCharacter:
