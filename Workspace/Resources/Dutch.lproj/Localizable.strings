@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " is al in gebruik!";
 
 
 
@@ -28,7 +27,6 @@
 
 
 
-"A layer with this name is already present!" = "Een laag met die naam is al in gebruik!";
 
 
 
@@ -38,22 +36,10 @@
 
 
 
-"Access Control" = "Toegangscontrole";
 
 
-
-"Add Layer..." = "Voeg Laag Toe...";
-
-
-"Also apply to files inside selection" = "Pas tevens toe op geselecteerde bestanden";
-
-
-
-"App Inspector" = "Toepassing Inspector";
 
 "Applications" = "Toepassingen";
-
-"Are you sure that you want to remove this layer?" = "Ben je zeker dat je deze laag wilt verwijderen?";
 
 
 
@@ -64,13 +50,9 @@
 
 "Attributes" = "Attributen";
 
-"Attributes Inspector" = "Attributen Inspector";
-
 
 "Background" = "Achtergrond";
 
-
-"Backgrounder connection died!" = "Verbinding Verbroken!";
 
 
 
@@ -91,21 +73,14 @@
 
 
 
-"Cannot rename " = "Hernoemen mislukt ";
-
 "Changed" = "Verandert";
 
 
 
 
 
-"Choose..." = "Kies...";
 
 
-
-
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "Klik 'Zet Standaard' om de standaardtoepassing\nvoor alle documenten met deze extensie";
 
 "Close Window" = "Sluit Venster";
 
@@ -132,8 +107,6 @@
 "Copy" = "Kopieren";
 
 
-"Copy from: " = "Kopieer van: ";
-
 "Copying" = "Bezig met Kopiëren";
 
 
@@ -152,35 +125,21 @@
 
 "Default Editor" = "Standaard editor";
 
-"Default:" = "Standaard:";
-
 "Delete" = "Verwijder";
 
 
-"DeskTop Color" = "Kleur van Bureaublad";
-
-"DeskTop Shelf" = "Bureaublad";
-
-
-
-"Destroying" = "Bezig met Verwijderen";
 
 
 
 
 
-"Double-click to open selected document(s)" = "Dubbelklik om de geselecteerde documenten te openen";
 
 
 "Duplicate" = "Dupliceer";
 
 "Duplicate the selected objects?" = "Dupliceer de Geselecteerde Objecten?";
 
-"Duplicating" = "Bezig met Dupliceren";
-
 "Edit" = "Bewerken";
-
-"Edit File" = "Edit Bestand";
 
 
 
@@ -213,22 +172,10 @@
 
 "File" = "Bestand";
 
-"File Operation Completed" = "Bestandoperatie Afgewerkt";
-
-"File Operation Error!" = "Fout bij Bestandmanipulatie!";
 
 
-"File System Watching" = "File Sytem bekijken";
-
-
-
-"Find items with contents that match" = "Zoek items met de inhoud";
-
-"Find items with names that match" = "Zoek items met de namen";
 
 "Finder" = "Zoeker";
-
-"Folder Inspector" = "Map Inspector";
 
 
 
@@ -261,8 +208,6 @@
 
 "Hide" = "Verberg";
 
-"Hide Fiend" = "Verberg Clip";
-
 
 
 
@@ -278,18 +223,10 @@
 "Icon View" = "Icoon view";
 
 
-"Image Inspector" = "Beelden Inspector";
 
 
 
 
-"Info Panel..." = "Info scherm...";
-
-
-"Invalid Contents" = "Verkeerde Inhoud";
-
-
-"Invalid char in name" = "Er is een ongeldig karakter in de naam";
 
 
 
@@ -307,10 +244,6 @@
 
 
 
-
-"Link To:" = "Link Naar :";
-
-"Linking" = "Bezig met Linken";
 
 
 
@@ -334,8 +267,6 @@
 
 "Move from the Recycler " = "Haal uit de prullenmand ";
 
-"Move from: " = "Verplaats van: ";
-
 
 
 "Moving" = "Bezig met Verplaatsen";
@@ -352,24 +283,15 @@
 
 "New Folder" = "Nieuwe Map";
 
-"New Layer" = "Nieuwe Laag";
 
 
 
 
 
-
-"No Background Process" = "Geen Achtergrond Processen";
-
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Geen Inhoud Inspector\nvoor meerdere selecties";
 
 "No Default Editor" = "Geen Standaard Editor";
 
 
-
-"No arguments!" = "Geen argumenten!";
 
 
 
@@ -388,8 +310,6 @@
 
 "Open as Folder" = "Open als Map";
 
-
-"Open these kinds of documents:" = "Open dit soort documenten:";
 
 
 
@@ -410,8 +330,6 @@
 "Path: " = "Pad: ";
 
 
-"Permissions" = "Rechten";
-
 
 
 "Preferences..." = "Configuratie...";
@@ -420,14 +338,7 @@
 
 "Processes" = "Processen";
 
-"Processes..." = "Processen...";
 
-
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Klik op \"Gebruik beeld\" \nom het beeld als achtergrond te grbuiken.\nHet beeld moet evengroot zijn\nals de afmetingen van je scherm.";
-
-"Put Away" = "Doe Weg";
 
 
 "Quit" = "Afsluiten";
@@ -447,15 +358,7 @@
 "Released under the GNU General Public License 2.0" = "Gepubliceerd onder de GNU General Public License 2.0";
 
 
-"Remove Current Layer" = "Verwijder Huidige Laag";
 
-
-"Remove layer" = "Verwijder laag";
-
-
-"Rename Current Layer" = "Hernoem Huidige Laag";
-
-"Rename Layer" = "Hernoem Laag";
 
 
 
@@ -470,8 +373,6 @@
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Zie https://www.gnustep.org/experience/Workspace.html";
-
 "Select All" = "Selecteer Alles";
 
 
@@ -479,11 +380,8 @@
 "Set" = "Zet";
 
 
-"Set Color" = "Gebruik kleur";
-
 "Set Default" = "Zet als Standaard";
 
-"Set Image" = "Gebruik beeld";
 
 
 
@@ -492,11 +390,6 @@
 
 
 
-"Show Fiend" = "Toon Clip";
-
-
-
-"Show Inspectors" = "Toon Inspectors";
 
 
 
@@ -516,8 +409,6 @@
 
 "Sort by" = "Sorteer op";
 
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "Sorteren slaat op de \ninhoud van de Map,\nNIET op de bovenliggende Map";
 
 
 
@@ -538,16 +429,6 @@
 
 
 
-
-
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
 
 
 
@@ -558,21 +439,8 @@
 
 
 
-"The volume at the following path was removed without being properly ejected:
-
-%@
 
 
-%@
-
-";
-
-
-
-"This object is already present in this layer!" = "Dit object zit al in de laag!";
-
-
-"Title Width" = "Titelbreedte";
 
 
 "Tools" = "Hulpmiddelen";
@@ -582,16 +450,12 @@
 
 
 
-"UNIX Permissions" = "UNIX Rechten";
 
 
 
 
 
 
-
-
-"Unset Image" = "Gebruik beeld niet meer";
 
 
 
@@ -601,9 +465,6 @@
 
 
 
-
-"Values will apply to the \nnew watchers from now, \nto the existing ones, after the first timeout"
-  = "De waarde worden vanaf nu \ntoegepast op de nieuwe watchers,\nde bestaande na de eerste timeout";
 
 
 
@@ -641,12 +502,8 @@
 
 
 
-"You can't dock multiple paths!" = "Je kan geen meerdere paden dokken!";
 
 
-
-
-"You can't remove the last layer!" = "Je kan de laatste laag niet verwijderen!";
 
 
 
@@ -654,15 +511,9 @@
 "You have not write permission\nfor"
   = "Je hebt geen schrijfrechten\nvoor";
 
-"You have not write permission\nfor "
-  = "Je hebt geen schrijfrechten\nvoor";
-
 
 "\nto the Recycler"
   = "\nin de Prullenmand";
-
-"\nto: "
-  = "\nnaar : ";
 
 
 
@@ -1038,8 +889,6 @@
 
 "Are you sure you want to quit\nall applications and shut down now?" = "Weet u zeker dat u alle\ntoepassingen wilt afsluiten en nu wilt afsluiten?";
 
-"Are you sure you want to quit\nall applications and log out now?" = "Weet u zeker dat u alle\ntoepassingen wilt afsluiten en nu wilt uitloggen?";
-
 "Are you sure you want to quit\nall applications and restart now?" = "Weet u zeker dat u alle\ntoepassingen wilt afsluiten en nu wilt herstarten?";
 
 "An ISO write operation is already in progress for this device." = "Er is al een ISO-schrijfbewerking bezig voor dit apparaat.";
@@ -1293,8 +1142,6 @@
 
 "Label Size" = "Labelgrootte";
 
-"Log Out..." = "Uitloggen...";
-
 "New Viewer" = "Nieuwe viewer";
 
 "plain file" = "document";
@@ -1356,8 +1203,6 @@
 "General" = "Algemeen";
 
 "History" = "Geschiedenis";
-
-"Log Out" = "Uitloggen";
 
 "center" = "gecentreerd";
 
@@ -1486,7 +1331,6 @@
 "Mixed" = "Gemengd";
 "Application" = "Programma";
 "Folder" = "Map";
-"%@ file" = "%@-bestand";
 "%lu items" = "%lu onderdelen";
 "Items:" = "Onderdelen:";
 "Kinds:" = "Soorten:";

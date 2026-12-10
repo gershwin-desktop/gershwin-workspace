@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " já está sendo usado!";
 
 
 
@@ -28,7 +27,6 @@
 
 
 
-"A layer with this name is already present!" = "Já há uma camada com este nome!";
 
 
 
@@ -38,22 +36,10 @@
 
 
 
-"Access Control" = "Controle de Acesso";
 
 
-
-"Add Layer..." = "Adicionar Camada...";
-
-
-"Also apply to files inside selection" = "Aplicar também aos arquivos da seleção";
-
-
-
-"App Inspector" = "Inspetor de Aplicações";
 
 "Applications" = "Aplicações";
-
-"Are you sure that you want to remove this layer?" = "Você tem certeza de que deseja remover esta camada?";
 
 
 
@@ -64,13 +50,9 @@
 
 "Attributes" = "Atributos";
 
-"Attributes Inspector" = "Inspetor de Atributos";
-
 
 "Background" = "Segundo Plano";
 
-
-"Backgrounder connection died!" = "Conexção de segundo plano interrompida";
 
 
 
@@ -92,21 +74,14 @@
 
 
 
-"Cannot rename " = "Não é possível renomear ";
-
 "Changed" = "Mudado";
 
 
 
 
 
-"Choose..." = "Escolher...";
 
 
-
-
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "Clique em 'Configurar como Padrão' para configurar a\naplicação a ser usada para todos\nos documentos com esta extensão";
 
 "Close Window" = "Fechar Janela";
 
@@ -133,8 +108,6 @@
 "Copy" = "Copiar";
 
 
-"Copy from: " = "Copiar de: ";
-
 "Copying" = "Copiando";
 
 
@@ -153,34 +126,22 @@
 
 "Default Editor" = "Editor Padrão";
 
-"Default:" = "Padrão:";
-
 "Delete" = "Apagar";
 
 
-"DeskTop Color" = "Cor do DeskTop";
-
-
-
-
-"Destroying" = "Apagando";
 
 
 
 
 
-"Double-click to open selected document(s)" = "Duplo-clique para abrir documentos selecionados";
+
 
 
 "Duplicate" = "Duplicar";
 
 "Duplicate the selected objects?" = "Duplicar os objetos selecionados?";
 
-"Duplicating" = "Duplicando";
-
 "Edit" = "Editar";
-
-"Edit File" = "Editar Arquivo";
 
 
 
@@ -211,22 +172,11 @@
 
 "File" = "Arquivo";
 
-"File Operation Completed" = "Operação de Arquivos Completada";
-
-"File Operation Error!" = "Erro na Operação de Arquivos!";
 
 
-"File System Watching" = "Vigilancia do Sistema de Arquivos";
-
-
-
-"Find items with contents that match" = "Buscar ítens com conteúdo que combine";
-
-"Find items with names that match" = "Buscar ítens com nomes que combinem";
 
 "Finder" = "Buscador";
 
-"Folder Inspector" = "Inspetor de Pastas";
 
 
 
@@ -235,9 +185,6 @@
 
 
 
-
-
-"GNUstep Workspace Manager" = "Gerenciador de DeskTop GNUstep";
 
 
 
@@ -254,14 +201,10 @@
 "Group:" = "Grupo:";
 
 
-"Help..." = "Ajuda...";
-
 
 
 
 "Hide" = "Ocultar";
-
-"Hide Fiend" = "Ocultar Fiend";
 
 
 
@@ -278,18 +221,10 @@
 "Icon View" = "Visualização por Icones";
 
 
-"Image Inspector" = "Inspetor de Imagens";
-
 "In:" = "Em:";
 
 
-"Info Panel..." = "Painel de Informações...";
 
-
-"Invalid Contents" = "Conteúdo Inválido";
-
-
-"Invalid char in name" = "Caractere inválido no nome";
 
 
 "Items" = "Itens";
@@ -312,10 +247,6 @@
 
 "Link " = "Vincular ";
 
-"Link To:" = "Vincular a:";
-
-"Linking" = "Vinculando";
-
 
 
 
@@ -336,8 +267,6 @@
 
 "Move" = "Mover";
 
-"Move from: " = "Mover de: ";
-
 
 
 "Moving" = "Movendo";
@@ -354,24 +283,15 @@
 
 "New Folder" = "Nova Pasta";
 
-"New Layer" = "Nova Camada";
 
 
 
 
 
-
-"No Background Process" = "Não há Processos en Segundo Plano";
-
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Não há Inspetor de\nConteúdo para\nmúltiplas seleções";
 
 "No Default Editor" = "Não há Editor Padrão";
 
 
-
-"No arguments!" = "Não há argumentos!";
 
 
 
@@ -391,8 +311,6 @@
 "Open as Folder" = "Abrir como Pasta";
 
 
-"Open these kinds of documents:" = "Abrir estes tipos de documentos:";
-
 
 
 
@@ -411,10 +329,6 @@
 
 "Path: " = "Caminho: ";
 
-"Pause" = "Pausar";
-
-"Permissions" = "Permissões";
-
 
 
 "Preferences..." = "Preferências...";
@@ -423,12 +337,7 @@
 
 "Processes" = "Processos";
 
-"Processes..." = "Processos...";
 
-
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Pressione o botão \"Configurar Imagem\" para configurar sua\nimagem de fundo. A imagem deve ter o\nmesmo tamanho que a tela.";
 
 
 "Quit" = "Encerrar";
@@ -443,15 +352,7 @@
 "Released under the GNU General Public License 2.0" = "Distribuido segundo a Licença Pública Geral GNU 2.0";
 
 
-"Remove Current Layer" = "Remover Camada Atual";
 
-
-"Remove layer" = "Remover camada";
-
-
-"Rename Current Layer" = "Renomear Camada Atual";
-
-"Rename Layer" = "Renomear camada";
 
 
 
@@ -466,8 +367,6 @@
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Acesse https://www.gnustep.org/experience/Gworkspace.html";
-
 "Select All" = "Selecionar Tudo";
 
 
@@ -476,11 +375,8 @@
 "Set" = "Configurar";
 
 
-"Set Color" = "Configurar cor";
-
 "Set Default" = "Configurar como Padrão";
 
-"Set Image" = "Configurar Imagem";
 
 
 
@@ -489,11 +385,6 @@
 
 
 
-"Show Fiend" = "Mostrar Fiend";
-
-
-
-"Show Inspectors" = "Mostrar Inspetores";
 
 
 
@@ -512,9 +403,6 @@
 
 
 "Sort by" = "Ordenar por";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "O método de ordenação se\naplica ao conteúdo da\npasta selecionada, e não\nà sua pasta mãe";
 
 
 
@@ -539,15 +427,6 @@
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 
 
 
@@ -557,21 +436,8 @@
 
 
 
-"The volume at the following path was removed without being properly ejected:
-
-%@
 
 
-%@
-
-";
-
-
-
-"This object is already present in this layer!" = "Este objeto já está nesta camada!";
-
-
-"Title Width" = "Largura do Título";
 
 
 "Tools" = "Ferramentas";
@@ -582,16 +448,12 @@
 
 
 
-"UNIX Permissions" = "Permissões UNIX";
 
 
 
 
 
 
-
-
-"Unset Image" = "Remover Imagem";
 
 
 
@@ -601,9 +463,6 @@
 
 
 
-
-"Values will apply to the \nnew watchers from now, \nto the existing ones, after the first timeout"
-  = "Os valores se aplicarão aos\n novos vigilantes a partir de agora,\ne aos já existentes, a partir do primeiro timeout";
 
 
 
@@ -642,12 +501,8 @@
 
 
 
-"You can't dock multiple paths!" = "Não é possível agrupar múltiplos caminhos!";
 
 
-
-
-"You can't remove the last layer!" = "Não é possível remover a última camada!";
 
 
 
@@ -655,12 +510,6 @@
 "You have not write permission\nfor"
   = "Não há permissões de escrita\npara";
 
-"You have not write permission\nfor "
-  = "Não há permissões de escrita\npara";
-
-
-"\nto: "
-  = "\npara: ";
 
 
 
@@ -785,7 +634,6 @@
 "Mixed" = "Misto";
 "Application" = "Aplicativo";
 "Folder" = "Pasta";
-"%@ file" = "Arquivo %@";
 "%lu items" = "%lu itens";
 "Items:" = "Itens:";
 "Kinds:" = "Tipos:";

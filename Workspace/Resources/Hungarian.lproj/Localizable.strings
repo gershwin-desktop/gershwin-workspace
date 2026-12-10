@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = "már foglalt!";
 
 
 
@@ -28,7 +27,6 @@
 
 
 
-"A layer with this name is already present!" = "Már van ilyen nevû munkaasztal!";
 
 
 
@@ -38,22 +36,10 @@
 
 
 
-"Access Control" = "Hozzáférés szabályozása";
 
 
-
-"Add Layer..." = "Munkaasztal hozzáadása...";
-
-
-"Also apply to files inside selection" = "A kiválasztott fájlokon kerül alkalmazásra";
-
-
-
-"App Inspector" = "Alkalmazás-panel";
 
 "Applications" = "Alkalmazások";
-
-"Are you sure that you want to remove this layer?" = "Biztos, hogy meg akarja szüntetni ezt a munkaasztalt?";
 
 
 
@@ -64,13 +50,9 @@
 
 "Attributes" = "Tulajdonságok";
 
-"Attributes Inspector" = "Tulajdonság-panel";
-
 
 "Background" = "Háttér";
 
-
-"Backgrounder connection died!" = "A kapcsolat a háttérfolyamattal megszakadt!";
 
 
 
@@ -92,20 +74,14 @@
 
 
 
-"Cannot rename " = "Nem lehet átnevezni";
-
 "Changed" = "Módosítva";
 
 
 
 
 
-"Choose..." = "Kijelölés...";
 
 
-
-
-"Click 'Set Default' to set default application\nfor all documents with this extension" = "Kattintson az ";
 
 "Close Window" = "Ablak bezárása";
 
@@ -132,8 +108,6 @@
 "Copy" = "Másolás";
 
 
-"Copy from: " = "Másolás a következ?b?l: ";
-
 "Copying" = "Másolás folyamatban";
 
 
@@ -152,35 +126,21 @@
 
 "Default Editor" = "Alapértelmezett szerkesztõprogram";
 
-"Default:" = "Alapbeállítás:";
-
 "Delete" = "Törlés";
 
 
-"DeskTop Color" = "Asztal színe";
-
-"DeskTop Shelf" = "Asztali polc";
-
-
-
-"Destroying" = "Törlés folyamatban";
 
 
 
 
 
-"Double-click to open selected document(s)" = "Dupla kattintás a kijelölt dokumentum(ok) megnyitásához";
 
 
 "Duplicate" = "Duplikálás";
 
 "Duplicate the selected objects?" = "Duplikálja a kijelölt elemeket?";
 
-"Duplicating" = "Duplikálás folyamatban";
-
 "Edit" = "Szerkesztés";
-
-"Edit File" = "Fájl szerkesztése";
 
 
 
@@ -213,22 +173,11 @@
 
 "File" = "Fájl";
 
-"File Operation Completed" = "A fájlm?velet befejez?dött";
-
-"File Operation Error!" = "Hiba a fájlm?velet során!";
 
 
-"File System Watching" = "Fájlrendszer megtekintése";
-
-
-
-"Find items with contents that match" = "Keresés tartalom alapján ";
-
-"Find items with names that match" = "Keresés névegyezés alapján";
 
 "Finder" = "Fájl keresése";
 
-"Folder Inspector" = "Könyvtár-panel";
 
 
 
@@ -237,9 +186,6 @@
 
 
 
-
-
-"GNUstep Workspace Manager" = "GNUstep fájlkezel?";
 
 
 
@@ -256,14 +202,10 @@
 "Group:" = "Csoport:";
 
 
-"Help..." = "Segítség...";
-
 
 
 
 "Hide" = "Elrejtés";
-
-"Hide Fiend" = "Pult elrejtése";
 
 
 
@@ -280,21 +222,13 @@
 "Icon View" = "Ikonnézet";
 
 
-"Image Inspector" = "Kép-panel";
-
 "In" = "Benne";
 
 "In:" = "Ebbe:";
 
 "Info" = "Adatok";
 
-"Info Panel..." = "Névjegy...";
 
-
-"Invalid Contents" = "Érvénytelen tartalom";
-
-
-"Invalid char in name" = "A név nem elfogadható írásjelet tartalmaz";
 
 
 "Items" = "Elemek";
@@ -316,10 +250,6 @@
 "Link" = "Lánc létrehozása";
 
 "Link " = "Lánc létrehozása";
-
-"Link To:" = "Láncolva a következõhöz:";
-
-"Linking" = "Láncolás folyamatban";
 
 
 
@@ -343,8 +273,6 @@
 
 "Move from the Recycler " = "Kivétel a szemetesbõl";
 
-"Move from: " = "Áthelyezés a következ?b?l: ";
-
 
 
 "Moving" = "Áthelyezés folyamatban";
@@ -361,24 +289,15 @@
 
 "New Folder" = "Új könyvtár";
 
-"New Layer" = "Új munkaasztal";
 
 
 
 
 
-
-"No Background Process" = "Nincs háttérfolyamat";
-
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Nincs tartalom-panel\ntöbbszörös kijelöléshez";
 
 "No Default Editor" = "Nincs alapértelmezett szerkesztõprogram";
 
 
-
-"No arguments!" = "Nincs semmi megadva!";
 
 
 
@@ -398,8 +317,6 @@
 "Open as Folder" = "Megnyitás új ablakban";
 
 
-"Open these kinds of documents:" = "A következõ típusú dokumentum megnyitása:";
-
 
 
 
@@ -418,10 +335,6 @@
 
 "Path: " = "Teljes elérési út: ";
 
-"Pause" = "Felfüggesztés";
-
-"Permissions" = "Hozzáférés";
-
 
 
 "Preferences..." = "Beállítások...";
@@ -430,14 +343,7 @@
 
 "Processes" = "Folyamatok";
 
-"Processes..." = "Folyamatok...";
 
-
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Nyomja meg a\"Kép alkalmazása\" gombot\naz írasztal háttérképének beállításához.\nA kép méretének meg kell egyeznie a\nképernyõ méretével.";
-
-"Put Away" = "kidobás";
 
 
 "Quit" = "Kilépés";
@@ -457,15 +363,7 @@
 "Released under the GNU General Public License 2.0" = "Terjesztési jog: GNU General Public License 2.0";
 
 
-"Remove Current Layer" = "Jelenlegi munkaasztal megszüntetése";
 
-
-"Remove layer" = "Munkaasztal megszüntetése";
-
-
-"Rename Current Layer" = "Jelenlegi munkaasztal átnevezése";
-
-"Rename Layer" = "Munkaasztal átnevezése";
 
 
 
@@ -480,8 +378,6 @@
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "https://www.gnustep.org/experience/Gworkspace.html";
-
 "Select All" = "Mindent kijelöl";
 
 
@@ -489,8 +385,6 @@
 
 "Set" = "Beállítás";
 
-
-"Set Color" = "Szín alkalmazása";
 
 "Set Default" = "Alapbeállításként elment";
 
@@ -502,11 +396,7 @@
 
 
 
-"Show Fiend" = "Pult megmutatása";
 
-
-
-"Show Inspectors" = "Beállítópanelek megjelenítése";
 
 
 
@@ -520,14 +410,8 @@
 
 "Size:" = "Méret:";
 
-"Some items have the same name;\ndo you want to sobstitute them?"
-  = "Egyes elemeknek azonos a nevük;\nmeg akarja változtatni?";
-
 
 "Sort by" = "Rendezés a következõk alapján";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "A sorbarendezés a\nkijelölt könyvtárak tartalmát érinti,\nNEM pedig magukat a könyvtárakat";
 
 
 
@@ -552,15 +436,6 @@
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 
 
 
@@ -570,21 +445,8 @@
 
 
 
-"The volume at the following path was removed without being properly ejected:
-
-%@
 
 
-%@
-
-";
-
-
-
-"This object is already present in this layer!" = "Ez az elem már szerepel ezen a munkaasztalon!";
-
-
-"Title Width" = "Címszélesség";
 
 
 "Tools" = "Eszközök";
@@ -597,16 +459,12 @@
 
 "Type the name or the path of the application" = "Írja be az aktuális kijelölés megnyitásához";
 
-"UNIX Permissions" = "UNIX jogosultságok";
 
 
 
 
 
 
-
-
-"Unset Image" = "Kép visszavonása";
 
 
 
@@ -616,9 +474,6 @@
 
 
 
-
-"Values will apply to the \nnew watchers from now, \nto the existing ones, after the first timeout"
-  = "A továbbiakban az új elemekre már az új beállítások\nkerülnek alkalmazásra";
 
 
 
@@ -657,12 +512,8 @@
 
 
 
-"You can't dock multiple paths!" = "Nem lehet többféle elérési utat megadni!";
 
 
-
-
-"You can't remove the last layer!" = "Az utolsó munkaasztalt nem lehet megszüntetni!";
 
 
 
@@ -670,15 +521,9 @@
 "You have not write permission\nfor"
   = "Nincs írási jogosultsága \na következ?höz:";
 
-"You have not write permission\nfor "
-  = "Nincs írási jogosultsága\n ";
-
 
 "\nto the Recycler"
   = "\nva szemetesbe";
-
-"\nto: "
-  = "\nide: ";
 
 
 
@@ -831,7 +676,6 @@
 "Mixed" = "Vegyes";
 "Application" = "Alkalmazás";
 "Folder" = "Mappa";
-"%@ file" = "%@ fájl";
 "%lu items" = "%lu elem";
 "Items:" = "Elemek:";
 "Kinds:" = "Típusok:";

@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " e già in uso!";
 
 
 
@@ -26,9 +25,6 @@
 
 
 
-
-
-"A layer with this name is already present!" = "E' già presente un livello vcon lo stesso nome!";
 
 
 
@@ -44,24 +40,13 @@
 
 "Add" = "Aggiungi";
 
-"Add Layer..." = "Aggiungi un Livello...";
-
-"Add Tab..." = "Aggiungi Scaffale...";
-
 
 
 "Annotations" = "Annotazioni";
 
-"App Inspector" = "Ispettore App";
-
-
-"Are you sure that you want to remove this layer?" = "Sei sicuro di voler rimuovere questo livello?";
 
 
 "Are you sure you want to open" = "Sicuri di aprire";
-
-"Are you sure you want to quit\nall applications and log out now?"
-  = "Terminare tutte le applicazioni ed\nall eseguire log out ora?";
 
 
 
@@ -69,15 +54,11 @@
 
 "Attributes" = "Attributi";
 
-"Attributes Inspector" = "Ispettore Attributi";
-
 "Autohide Tabbed Shelf" = "Nascondi Scaffale Automaticamente";
 
 
 "Background" = "Sfondo";
 
-
-"Backgrounder connection died!" = "La connessione con Backgrounder è terminata!";
 
 
 
@@ -100,8 +81,6 @@
 
 
 
-
-"Cannot rename " = "Non posso rinominare ";
 
 "Changed" = "Modificato";
 
@@ -143,8 +122,6 @@
 "Copy" = "Copia";
 
 
-"Copy from: " = "Copiare da: ";
-
 
 
 
@@ -168,10 +145,6 @@
 "Desktop" = "Scrivania";
 
 
-"Destroying" = "Cancellazione";
-
-"Do you really want to quit?" = "Terminare veramente?";
-
 "Dock" = "Molo";
 
 
@@ -182,11 +155,7 @@
 
 "Duplicate the selected objects?" = "Duplicare gli oggetti selezionati?";
 
-"Duplicating" = "Duplica";
-
 "Edit" = "Modifica";
-
-"Edit File" = "Modifica File";
 
 "Editor" = "Editore";
 
@@ -220,18 +189,12 @@
 
 "File" = "Archivio";
 
-"File Operation Completed" = "Operazione Terminata";
-
-"File Operation Error!" = "Errore nell'operazione sui files!";
-
 "File Operations" = "Operazioni Archivi";
 
 
 "Files" = "Archivi";
 
 
-
-"Folder Inspector" = "Ispettore Cartelle";
 
 "Folders" = "Cartelle";
 
@@ -242,8 +205,6 @@
 
 
 
-
-"GNUstep Workspace Manager" = "Workspace Manager per GNUstep";
 
 "General" = "Generale";
 
@@ -263,8 +224,6 @@
 "Group:" = "Gruppo:";
 
 
-"Help..." = "Aiuto...";
-
 "Hidden Files" = "Archivi Nascosti";
 
 "Hidden directories" = "Cartelle nascoste";
@@ -273,16 +232,8 @@
 
 "Hide" = "Nascondi";
 
-"Hide Desktop" = "Nascondi Scrivania";
-
-"Hide Fiend" = "Nascondi il Folletto";
-
 "Hide Others" = "Nascondi Altri";
 
-"Hide Recycler" = "Nascondi Cestino";
-
-
-"Hide Tabbed Shelf" = "Nascondi Scaffalatura";
 
 
 
@@ -299,21 +250,10 @@
 
 "Icons" = "Icone";
 
-"If you do nothing, the system will log out\nautomatically in "
-  = "Se non si esegue nulla, il sistema terminerà\nautomaticamente in ";
-
-"Image Inspector" = "Ispettore Immagini";
 
 
 
 
-"Info Panel..." = "Pannello Informazioni...";
-
-
-"Invalid Contents" = "Contenuto non valido";
-
-
-"Invalid char in name" = "Carattere non valido nel nome";
 
 
 "Items" = "Elementi";
@@ -336,17 +276,11 @@
 
 "Link " = "Collega ";
 
-"Link to:" = "Coll. a:";
-
-"Linking" = "Collega";
-
 "List" = "Lista";
 
 "Load" = "Carica";
 
 
-
-"Log Out" = "Termina Sessione";
 
 
 
@@ -370,8 +304,6 @@
 
 "Move from the Recycler " = "Sposta dal Cestino ";
 
-"Move from: " = "Spostare da: ";
-
 "Move to Recycler" = "Sposta nel Cestino";
 
 
@@ -390,22 +322,15 @@
 
 "New Folder" = "Nuova Cartella";
 
-"New Layer" = "Nuovo Livello";
 
 
 
 
 
-
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Nessun Ispettore\nper selezione multipla";
 
 "No Default Editor" = "Nessun Editore Default";
 
 
-
-"No arguments!" = "Nessun argomento!";
 
 
 
@@ -425,12 +350,8 @@
 
 "Open With" = "Apri Con";
 
-"Open With..." = "Apri con...";
-
 "Open as Folder" = "Apri come Cartella";
 
-
-"Open these kinds of documents:" = "Apre questo tipo di documenti:";
 
 
 
@@ -443,16 +364,10 @@
 
 "Owner:" = "Propr.:";
 
-"Owner_short" = "Propr.";
-
 
 
 "Paste" = "Incolla";
 
-
-"Pause" = "Pausa";
-
-"Permissions" = "Permessi";
 
 
 "Position:" = "Posizione:";
@@ -465,12 +380,8 @@
 
 
 
-"Put Away" = "Ripristina";
-
 
 "Quit" = "Esci";
-
-"Quit!" = "Termina!";
 
 "Read" = "Lettura";
 
@@ -489,20 +400,8 @@
 
 "Remove" = "Rimuovi";
 
-"Remove Current Layer" = "Rimuovi il Livello corrente";
-
-"Remove Current Tab" = "Rimuovi Scaffale Corrente";
-
-
-"Remove layer" = "Rimuovi livello";
 
 "Remove thumbnail(s)" = "Rimuovi miniature";
-
-"Rename Current Layer" = "Rinomina il Livello corrente";
-
-"Rename Current Tab" = "Rinomina Scaffale Corrente";
-
-"Rename Layer" = "Rinomina Livello";
 
 
 
@@ -523,8 +422,6 @@
 "Search in:" = "Cerca in:";
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Vai a https://www.gnustep.org/experience/Gworkspace.html";
-
 "Select All" = "Seleziona tutto";
 
 "Select and move the files to hide or to show" = "Seleziona e sposta gli archivi da mostrare o nascondere";
@@ -543,22 +440,12 @@
 "Show All" = "Mostra Tutti";
 
 
-"Show Desktop" = "Mostra Scrivania";
-
 "Show Dock" = "Mostra Molo";
-
-"Show Fiend" = "Mostra il Folletto";
 
 "Show History" = "Mostra Cronologia";
 
 
-"Show Inspectors" = "Mostra gli Ispettori";
 
-
-
-"Show Recycler" = "Mostra Cestino";
-
-"Show Tabbed Shelf" = "Mostra Scaffalatura";
 
 
 "Show status window" = "Mostra finestra di stato";
@@ -573,14 +460,8 @@
 
 "Size:" = "Dimens.:";
 
-"Some items have the same name;\ndo you want to sobstitute them?"
-  = "Alcuni elementi hanno lo stesso nome;\nSostituirli?";
-
 
 "Sort by" = "Ordinamento";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "L'ordinamento si applica al\ncontenuto della cartella selezionata,\nNON alla directory che la contiene";
 
 "Sorting Order" = "Ordinamento";
 
@@ -609,15 +490,6 @@
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 
 
 
@@ -628,22 +500,9 @@
 
 
 
-"The volume at the following path was removed without being properly ejected:
 
-%@
-
-
-%@
-
-";
-
-
-
-"This object is already present in this layer!" = "Questo oggetto e già presente in questo layer!";
 
 "Thumbnails" = "Miniature";
-
-"Title Width" = "Larg. Titolo";
 
 
 "Tools" = "Strumenti";
@@ -713,12 +572,8 @@
 
 
 
-"You can't dock multiple paths!" = "Non puoi aggiungere percorsi multipli!";
 
 
-
-
-"You can't remove the last layer!" = "Non si può eliminare l'ultimo livello!";
 
 
 
@@ -726,18 +581,10 @@
 "You have not write permission\nfor"
   = "Non hai permesso di scrittura\nper";
 
-"You have not write permission\nfor "
-  = "Non hai permesso di scrittura\nper ";
-
 
 "\nto the Recycler"
   = "\nnel Cestino";
 
-"\nto: "
-  = "\na: ";
-
-
-"also apply to files inside selection" = "Applica a sottocartelle";
 
 "annotations" = "Annotazioni";
 
@@ -821,8 +668,6 @@
 
 
 "scale" = "Scala";
-
-"seconds." = "secondi.";
 
 
 "size" = "Dimensione";
@@ -1441,7 +1286,6 @@
 "Mixed" = "Misto";
 "Application" = "Applicazione";
 "Folder" = "Cartella";
-"%@ file" = "File %@";
 "%lu items" = "%lu elementi";
 "Items:" = "Elementi:";
 "Kinds:" = "Tipi:";

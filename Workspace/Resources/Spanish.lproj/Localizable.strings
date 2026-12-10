@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " ya está en uso!";
 
 
 
@@ -26,9 +25,6 @@
 
 
 
-
-
-"A layer with this name is already present!" = "¡Ya hay una capa con ese nombre!";
 
 
 
@@ -42,17 +38,9 @@
 
 "Add" = "Añadir";
 
-"Add Layer..." = "Añadir capa...";
-
-"Add Tab..." = "Añadir pestaña";
 
 
 
-
-"App Inspector" = "Inspector de aplicaciones";
-
-
-"Are you sure that you want to remove this layer?" = "¿Estás seguro de querer quitar esta capa?";
 
 "Are you sure you want to cancel?
 
@@ -70,22 +58,15 @@ all applications and restart now?";
 all applications and shut down now?" = "Are you sure you want to quit
 all applications and shut down now?";
 
-"Are you sure you want to quit\nall applications and log out now?"
-  = "¿Seguro que quieres salir de las \naplicaciones y cerrar la sesión ahora?";
-
 "Arrange in Front" = "Traer al frente";
 
 "Attributes" = "Atributos";
-
-"Attributes Inspector" = "Inspector de Atributos";
 
 "Autohide Tabbed Shelf" = "Auto-esconder Pestañas";
 
 
 "Background" = "Fondo";
 
-
-"Backgrounder connection died!" = "La conexión con Backgrounder se ha perdido";
 
 
 
@@ -109,8 +90,6 @@ all applications and shut down now?";
 
 
 
-
-"Cannot rename " = "No se puede renombrar ";
 
 "Changed" = "Cambiado";
 
@@ -147,8 +126,6 @@ all applications and shut down now?";
 
 
 
-"Copy from: " = "Copiar de: ";
-
 "Copying" = "Copiando";
 
 "Could not connect to %@
@@ -182,10 +159,6 @@ Error: %@";
 
 
 
-"Destroying" = "Destruyendo";
-
-"Do you really want to quit?" = "¿Realmente desea salir?";
-
 
 
 
@@ -194,10 +167,6 @@ Error: %@";
 
 "Duplicate the selected objects?" = "¿Duplicar los objetos seleccionados?";
 
-"Duplicating" = "Duplicando";
-
-
-"Edit File" = "Editar Fichero";
 
 
 
@@ -230,10 +199,6 @@ Error: %@";
 "Fiend" = "Duente";
 
 
-"File Operation Completed" = "Operación de fichero completada";
-
-"File Operation Error!" = "¡Error en la operación de ficheros!";
-
 "File Operations" = "Operaciones de fichero";
 
 "File Viewer" = "Visor de Ficheros";
@@ -242,8 +207,6 @@ Error: %@";
 
 
 "Finder" = "Buscador";
-
-"Folder Inspector" = "Inspector de Carpetas";
 
 "Folders" = "Carpetas";
 
@@ -254,8 +217,6 @@ Error: %@";
 
 
 
-
-"GNUstep Workspace Manager" = "Gestor de Escritorio de GNUstep";
 
 
 
@@ -272,8 +233,6 @@ Error: %@";
 "Group:" = "Grupo:";
 
 
-"Help..." = "Ayuda...";
-
 "Hidden Files" = "Archivos ocultos";
 
 "Hidden directories" = "Directorios ocultos";
@@ -281,15 +240,7 @@ Error: %@";
 "Hidden files" = "Archivos ocultos";
 
 
-"Hide Desktop" = "Ocultar Escritorio";
 
-"Hide Fiend" = "Ocultar el Duende";
-
-
-"Hide Recycler" = "Ocultar Papelera";
-
-
-"Hide Tabbed Shelf" = "Ocultar Barra de Pestañas";
 
 
 
@@ -303,24 +254,13 @@ Error: %@";
 
 "Icons" = "Iconos";
 
-"If you do nothing, the system will log out\nautomatically in "
-  = "Si no hace nada, el sistema cerrara la sesión\nautomáticamente en ";
-
-"Image Inspector" = "Inspector de imágenes";
-
 "In" = "En";
 
 "In:" = "En:";
 
 "Info" = "Información";
 
-"Info Panel..." = "Panel de información...";
 
-
-"Invalid Contents" = "Contenido no válido";
-
-
-"Invalid char in name" = "Carácter no válido en el nombre";
 
 
 "Items" = "Elementos";
@@ -341,17 +281,11 @@ Error: %@";
 
 "Link " = "Enlazar ";
 
-"Link To:" = "Enlazar a:";
-
-"Linking" = "Enlazando";
-
 "List" = "Lista";
 
 "Load" = "Cargar";
 
 
-
-"Log Out" = "Cerrar sesión";
 
 
 
@@ -373,8 +307,6 @@ Error: %@";
 
 "Move from the Recycler " = "Mover de la Papelera ";
 
-"Move from: " = "Mover de: ";
-
 "Move to Recycler" = "Mover a la Papelera";
 
 
@@ -389,16 +321,11 @@ Error: %@";
 
 
 
-"New Layer" = "Nueva Capa";
 
 
 
 
 
-
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "No hay Inspector de\ncontenidos para\nSelección Múltiple";
 
 "No Contents Inspectors found!" = "Sin inspector de contenidos encontrados!";
 
@@ -420,11 +347,7 @@ Error: %@";
 
 
 
-"Open With..." = "Abrir con...";
 
-
-
-"Open these kinds of documents:" = "Abrir este tipo de documentos:";
 
 
 
@@ -436,16 +359,10 @@ Error: %@";
 
 "Owner:" = "Propietario:";
 
-"Owner_short" = "Propietario";
-
 
 
 
 "Path:" = "Ruta:";
-
-"Pause" = "Pausar";
-
-"Permissions" = "Permisos";
 
 
 "Position:" = "Posición:";
@@ -457,11 +374,7 @@ Error: %@";
 
 
 
-"Put Away" = "Tirar";
-
 "Quit" = "Salir";
-
-"Quit!" = "Salir!";
 
 "Read" = "Leer";
 
@@ -480,19 +393,7 @@ Error: %@";
 
 "Remove" = "Eliminar";
 
-"Remove Current Layer" = "Quitar la capa actual";
 
-"Remove Current Tab" = "Remover pestaña actual";
-
-
-"Remove layer" = "Quitar capa";
-
-
-"Rename Current Layer" = "Renombrar la capa actual";
-
-"Rename Current Tab" = "Renombrar pestaña actual";
-
-"Rename Layer" = "Renombrar capa";
 
 
 
@@ -512,8 +413,6 @@ Error: %@";
 "Search in:" = "Buscar en:";
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Vea https://www.gnustep.org/experience/Gworkspace.html";
-
 
 "Select and move the files to hide or to show" = "Seleccionar y mover los archivos para ocultar o mostrar";
 
@@ -528,20 +427,12 @@ Error: %@";
 
 
 
-"Show Desktop" = "Mostrar Escritorio";
-
 "Show Dock" = "Mostrar el Dock";
 
-"Show Fiend" = "Mostrar el Duende";
 
 
 
 
-
-
-"Show Recycler" = "Mostrar Papelera";
-
-"Show Tabbed Shelf" = "Mostrar Barra de Pestañas";
 
 
 "Show status window" = "Mostrar ventana de estatus";
@@ -559,9 +450,6 @@ Error: %@";
 
 
 "Sort by" = "Ordenar por";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "El método de ordenación se\naplica al contenido de la\ncarpeta seleccionada, NO\na la carpeta superior";
 
 "Sorting Order" = "Orden de clasificación";
 
@@ -595,15 +483,6 @@ The new volume should appear on your desktop when you plug the device in.";
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 "The fswatcher connection died.
 Do you want to restart it?" = "The fswatcher connection died.
 Do you want to restart it?";
@@ -617,20 +496,7 @@ Do you want to restart it?";
 "The name " = "¡El nombre ";
 
 
-"The volume at the following path was removed without being properly ejected:
 
-%@
-
-
-%@
-
-";
-
-
-"This object is already present in this layer!" = "¡Este objeto ya está en esta capa!";
-
-
-"Title Width" = "Anchura del título";
 
 
 
@@ -697,12 +563,8 @@ Do you want to restart it?";
 
 
 
-"You can't dock multiple paths!" = "¡No puede aparcar rutas múltiples!";
 
 
-
-
-"You can't remove the last layer!" = "¡No puede borrar la última capa!";
 
 
 
@@ -713,18 +575,10 @@ for";
 "You have not write permission\nfor"
   = "No tiene permisos de escritura\npara";
 
-"You have not write permission\nfor "
-  = "No tiene permisos de escritura\npara ";
-
 
 "\nto the Recycler"
   = "\na la Papelera";
 
-"\nto: "
-  = "\na: ";
-
-
-"also apply to files inside selection" = "Aplicar a las subcarpetas";
 
 "annotations" = "anotaciones";
 
@@ -807,8 +661,6 @@ for";
 
 
 "scale" = "escala";
-
-"seconds." = "segundos.";
 
 
 "size" = "Tamaño";
@@ -1386,7 +1238,6 @@ for";
 "Application" = "Aplicación";
 "Folder" = "Carpeta";
 "File" = "Archivo";
-"%@ file" = "Archivo %@";
 "%lu items" = "%lu elementos";
 "Items:" = "Elementos:";
 "Kinds:" = "Tipos:";

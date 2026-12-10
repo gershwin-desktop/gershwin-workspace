@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " ja está sendo utilizado!";
 
 
 
@@ -28,7 +27,6 @@
 
 
 
-"A layer with this name is already present!" = "Já existe uma camada com este nome!";
 
 
 
@@ -36,19 +34,9 @@
 
 
 
-"Access Control" = "Controle de acesso";
 
 
 
-
-"Also apply to files inside selection" = "Aplicar aos arquivos da seleção";
-
-
-
-"App Inspector" = "Inspetor de Aplicações";
-
-
-"Are you sure that you want to remove this layer?" = "Tem certeza de que deseja remover esta camada?";
 
 "Are you sure you want to cancel?
 
@@ -56,10 +44,6 @@ The target device may be left in an inconsistent state and will need to be refor
 
 The target device may be left in an inconsistent state and will need to be reformatted.";
 
-
-"Are you sure you want to quit
-all applications and log out now?" = "Are you sure you want to quit
-all applications and log out now?";
 
 "Are you sure you want to quit
 all applications and restart now?" = "Are you sure you want to quit
@@ -73,13 +57,9 @@ all applications and shut down now?";
 
 "Attributes" = "Atributos";
 
-"Attributes Inspector" = "Inspetor de atributos";
-
 
 "Background" = "Segundo Plano";
 
-
-"Backgrounder connection died!" = "Conexão em segundo plano morreu!";
 
 
 
@@ -101,21 +81,14 @@ all applications and shut down now?";
 
 
 
-"Cannot rename " = "Não é possível renomear ";
-
 "Changed" = "Alterado";
 
 
 
 
 
-"Choose..." = "Escolha...";
 
 
-
-
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "Clique em 'Aceitar como Padrão' para selecionar\na aplicação para abrir todos os arquivos\ncom esta extensão";
 
 
 
@@ -138,8 +111,6 @@ all applications and shut down now?";
 
 
 
-
-"Copy from: " = "Copiar de: ";
 
 "Copying" = "Copiando";
 
@@ -168,32 +139,20 @@ Error: %@";
 
 "Default Editor" = "Editor Padrão";
 
-"Default:" = "Padrão:";
-
 "Delete" = "Apagar";
 
 
-"DeskTop Color" = "Cor do Desktop";
-
-
-
-
-"Destroying" = "Destruindo";
 
 
 
 
 
-"Double-click to open selected document(s)" = "Duplo clique para abrir os documentos selecionados";
+
 
 
 
 "Duplicate the selected objects?" = "Duplicar os objetos selecionados?";
 
-"Duplicating" = "Duplicando";
-
-
-"Edit File" = "Editar Arquivo";
 
 
 
@@ -225,22 +184,11 @@ Error: %@";
 
 
 
-"File Operation Completed" = "Operação com Arquivo Finalizada";
-
-"File Operation Error!" = "Erro na Operação com Arquivos!";
 
 
-"File System Watching" = "Visualizador do Sistema de Arquivos";
-
-
-
-"Find items with contents that match" = "Localizar item contendo a string";
-
-"Find items with names that match" = "Localizar items com o nome contendo";
 
 "Finder" = "Localizador";
 
-"Folder Inspector" = "Inspetor de Pastas";
 
 
 
@@ -249,9 +197,6 @@ Error: %@";
 
 
 
-
-
-"GNUstep Workspace Manager" = "Gerenciador de Workspace GNUstep";
 
 
 
@@ -268,13 +213,9 @@ Error: %@";
 "Group:" = "Grupo:";
 
 
-"Help..." = "Ajuda...";
 
 
 
-
-
-"Hide Fiend" = "Ocultar Fiend";
 
 
 
@@ -291,19 +232,11 @@ Error: %@";
 "Icon View" = "Visualização dos Ícones";
 
 
-"Image Inspector" = "Inspetor de Imagens";
-
 "In:" = "Em:";
 
 "Info" = "Informações";
 
-"Info Panel..." = "Painel de Informações...";
 
-
-"Invalid Contents" = "Conteúdo inválido";
-
-
-"Invalid char in name" = "Caractere não válido no nome";
 
 
 "Items" = "Itens";
@@ -323,10 +256,6 @@ Error: %@";
 
 
 
-
-"Link To:" = "Linkar a:";
-
-"Linking" = "Linkando";
 
 
 
@@ -348,8 +277,6 @@ Error: %@";
 
 "Move" = "Mover";
 
-"Move from: " = "Mover de: ";
-
 
 
 "Moving" = "Movendo";
@@ -363,24 +290,15 @@ Error: %@";
 
 
 
-"New Layer" = "Nova Camada";
 
 
 
 
 
-
-"No Background Process" = "Sem processos em segundo plano";
-
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Não há Inspector de\nConteúdos para\nseleções múltiplas";
 
 "No Default Editor" = "Sem Editor Padrão";
 
 
-
-"No arguments!" = "Sem argumentos!";
 
 
 
@@ -398,8 +316,6 @@ Error: %@";
 
 
 
-"Open these kinds of documents:" = "Abrir este tipo de documento:";
-
 
 
 
@@ -416,10 +332,6 @@ Error: %@";
 
 "Path: " = "Caminho: ";
 
-"Pause" = "Pausar";
-
-"Permissions" = "Permissões";
-
 
 
 
@@ -427,12 +339,7 @@ Error: %@";
 
 "Processes" = "Processos";
 
-"Processes..." = "Processos...";
 
-
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Clique no botão \"Selecionar Imagem\" para \nselecionar seu papel de parede. A imagem de fundo\ndeve ter o mesmo tamanho da tela.";
 
 "Quit" = "Sair";
 
@@ -446,15 +353,7 @@ Error: %@";
 "Released under the GNU General Public License 2.0" = "Publicado sob a Licença Pública GNU 2.0";
 
 
-"Remove Current Layer" = "Apagar Camada Atual";
 
-
-"Remove layer" = "Remover camada";
-
-
-"Rename Current Layer" = "Renomear Camada Atual";
-
-"Rename Layer" = "Renomear camada";
 
 
 
@@ -469,28 +368,20 @@ Error: %@";
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Veja em https://www.gnustep.org/experience/Gworkspace.html";
-
 
 
 
 "Set" = "Selecionar";
 
 
-"Set Color" = "Selecionar cor";
-
 "Set Default" = "Aceitar como Padrão";
 
-"Set Image" = "Selecionar Imagem";
 
 
 
 
 
 
-
-
-"Show Fiend" = "Mostrar Fiend";
 
 
 
@@ -511,9 +402,6 @@ Error: %@";
 
 
 "Sort by" = "Ordenar por";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "O método de ordenação se\naplica ao contúdo da pasta\nselecionada, NÃO a a sua pasta pai";
 
 
 
@@ -543,15 +431,6 @@ The new volume should appear on your desktop when you plug the device in.";
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 "The fswatcher connection died.
 Do you want to restart it?" = "The fswatcher connection died.
 Do you want to restart it?";
@@ -564,18 +443,6 @@ Do you want to restart it?";
 "The name " = "O nome ";
 
 
-"The volume at the following path was removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
-
-
-"Title Width" = "Tamano do Título";
 
 
 
@@ -584,7 +451,6 @@ Do you want to restart it?";
 
 
 
-"UNIX Permissions" = "Permissões UNIX";
 
 
 
@@ -592,8 +458,6 @@ Do you want to restart it?";
 
 
 
-
-"Unset Image" = "Remover Imagem";
 
 
 
@@ -642,12 +506,8 @@ Do you want to restart it?";
 
 
 
-"You can't dock multiple paths!" = "Você não pode anexar múltiplos caminhos!";
 
 
-
-
-"You can't remove the last layer!" = "Não é possível remover a última camada!";
 
 
 
@@ -658,12 +518,6 @@ for";
 "You have not write permission\nfor"
   = "Você não possui permissão de escrita\npara";
 
-"You have not write permission\nfor "
-  = "Você não tem permissão de escrita\npara ";
-
-
-"\nto: "
-  = "\npara: ";
 
 
 
@@ -1031,8 +885,6 @@ for";
 
 "Are you sure you want to quit\nall applications and shut down now?" = "Tem a certeza de que deseja sair\nde todas as aplicações e desligar agora?";
 
-"Are you sure you want to quit\nall applications and log out now?" = "Tem a certeza de que deseja sair\nde todas as aplicações e terminar sessão agora?";
-
 "Are you sure you want to quit\nall applications and restart now?" = "Tem a certeza de que deseja sair\nde todas as aplicações e reiniciar agora?";
 
 "An ISO write operation is already in progress for this device." = "Uma operação de gravação ISO já está em andamento para este dispositivo.";
@@ -1295,8 +1147,6 @@ for";
 
 "Label Size" = "Tamanho da etiqueta";
 
-"Log Out..." = "Terminar sessão...";
-
 "New Folder" = "Nova pasta";
 
 "New Viewer" = "Novo visualizador";
@@ -1371,8 +1221,6 @@ for";
 "General" = "Geral";
 
 "History" = "Histórico";
-
-"Log Out" = "Terminar sessão";
 
 "center" = "centro";
 
@@ -1504,7 +1352,6 @@ for";
 "Application" = "Aplicação";
 "Folder" = "Pasta";
 "File" = "Ficheiro";
-"%@ file" = "Ficheiro %@";
 "%lu items" = "%lu itens";
 "Items:" = "Itens:";
 "Kinds:" = "Tipos:";

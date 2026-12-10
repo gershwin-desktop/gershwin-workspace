@@ -1,7 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " is already in use!";
-
 
 
 "(failed to launch)" = "(failed to launch)";
@@ -52,8 +50,6 @@
 
 ": no such file or directory!" = ": no such file or directory!";
 
-"A layer with this name is already present!" = "A layer with this name is already present!";
-
 "AFP Server" = "AFP Server";
 
 "AFP volume mounting is not yet implemented." = "AFP volume mounting is not yet implemented.";
@@ -77,21 +73,13 @@
 
 "Add" = "Add";
 
-"Add Layer..." = "Add Layer...";
-
-"Add Tab..." = "Add Tab...";
-
 "Already at the root directory" = "Already at the root directory";
 
 "An ISO write operation is already in progress for this device." = "An ISO write operation is already in progress for this device.";
 
 "Annotations" = "Annotations";
 
-"App Inspector" = "App Inspector";
-
 "Applications" = "Applications";
-
-"Are you sure that you want to remove this layer?" = "Are you sure you want to remove this layer?";
 
 "Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted."
   = "Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted.";
@@ -109,8 +97,6 @@
 "Background" = "Background";
 
 "Background Color..." = "Background Color...";
-
-"Backgrounder connection died!" = "Background connection died!";
 
 "Blue" = "Blue";
 
@@ -146,8 +132,6 @@
 "Cannot determine device information for the selected mount point." = "Cannot determine device information for the selected mount point.";
 
 "Cannot read information for the selected device." = "Cannot read information for the selected device.";
-
-"Cannot rename " = "Cannot rename ";
 
 "Changed" = "Changed";
 
@@ -204,8 +188,6 @@
 
 "Copy File" = "Copy File";
 
-"Copy from: " = "Copy from: ";
-
 "Copying" = "Copying";
 
 "Could not connect to %@.\n\nError: %@"
@@ -243,10 +225,6 @@
 "Desktop" = "Desktop";
 
 
-"Destroying" = "Destroying";
-
-"Do you really want to quit?" = "Do you really want to quit?";
-
 "Dock" = "Dock";
 
 "Documents" = "Documents";
@@ -260,11 +238,7 @@
 
 "Duplicate the selected objects?" = "Duplicate the selected objects?";
 
-"Duplicating" = "Duplicating";
-
 "Edit" = "Edit";
-
-"Edit File" = "Edit File";
 
 "Editor" = "Editor";
 
@@ -307,10 +281,6 @@
 
 "File" = "File";
 
-"File Operation Completed" = "File Operation Completed";
-
-"File Operation Error!" = "File Operation Error!";
-
 "File Operations" = "File Operations";
 
 "File Viewer" = "File Viewer";
@@ -320,8 +290,6 @@
 "Find" = "Find";
 
 "Finder" = "Finder";
-
-"Folder Inspector" = "Folder Inspector";
 
 "Folders" = "Folders";
 
@@ -339,8 +307,6 @@
 
 "Forward" = "Forward";
 
-
-"GNUstep Workspace Manager" = "GNUstep Workspace Manager";
 
 "General" = "General";
 
@@ -368,8 +334,6 @@
 
 "Help" = "Help";
 
-"Help..." = "Help...";
-
 "Hidden Files" = "Hidden Files";
 
 "Hidden directories" = "Hidden directories";
@@ -378,17 +342,9 @@
 
 "Hide" = "Hide";
 
-"Hide Desktop" = "Hide Desktop";
-
-"Hide Fiend" = "Hide Fiend";
-
 "Hide Others" = "Hide Others";
 
-"Hide Recycler" = "Hide Trash";
-
 "Hide Sidebar" = "Hide Sidebar";
-
-"Hide Tabbed Shelf" = "Hide Tabbed Shelf";
 
 "Hide Toolbar" = "Hide Toolbar";
 
@@ -410,11 +366,6 @@
 
 "Icons" = "Icons";
 
-"If you do nothing, the system will log out\nautomatically in "
-  = "If you do nothing, the system will log out\nautomatically in ";
-
-"Image Inspector" = "Image Inspector";
-
 "In" = "In";
 
 "In:" = "In:";
@@ -423,14 +374,8 @@
 
 "Comments" = "Comments";
 
-"Info Panel..." = "Info Panel...";
-
-
-"Invalid Contents" = "Invalid Contents";
 
 "Invalid URL format" = "Invalid URL format";
-
-"Invalid char in name" = "Invalid character in name";
 
 "Invalid mount point." = "Invalid mount point.";
 
@@ -456,10 +401,6 @@
 "Link" = "Link";
 
 "Link " = "Link ";
-
-"Link to:" = "Link To:";
-
-"Linking" = "Linking";
 
 "List" = "List";
 
@@ -498,8 +439,6 @@
 
 "Move from the Recycler " = "Move from the Trash ";
 
-"Move from: " = "Move from: ";
-
 "Move to Recycler" = "Move to Trash";
 
 "Move to Trash" = "Move to Trash";
@@ -524,8 +463,6 @@
 
 "New Folder" = "New Folder";
 
-"New Layer" = "New Layer";
-
 "New Live Search" = "New Live Search";
 
 "New Viewer" = "New Viewer";
@@ -536,17 +473,12 @@
 "No" = "No";
 
 
-"No Contents Inspector\nFor Multiple Selection"
-  = "No Contents Inspector\nfor Multiple Selection";
-
 "No Contents Inspectors found!" = "No Contents Inspectors found!";
 
 "No Default Editor" = "No Default Editor";
 
 "No Finder modules! Quitting now." = "No Finder modules! Quitting now.";
 
-
-"No arguments!" = "No arguments!";
 
 "No executable found!" = "No executable found!";
 
@@ -574,13 +506,9 @@
 
 "Open With" = "Open With";
 
-"Open With..." = "Open With...";
-
 "Open as Folder" = "Open as Folder";
 
 "Open in Terminal" = "Open in Terminal";
-
-"Open these kinds of documents:" = "Open these kinds of documents:";
 
 
 "Operation In Progress" = "Operation In Progress";
@@ -595,8 +523,6 @@
 
 "Owner:" = "Owner:";
 
-"Owner_short" = "Owner";
-
 "Parent" = "Parent";
 
 "Password:" = "Password:";
@@ -604,10 +530,6 @@
 "Paste" = "Paste";
 
 "Path:" = "Path:";
-
-"Pause" = "Pause";
-
-"Permissions" = "Permissions";
 
 "Pictures" = "Pictures";
 
@@ -625,13 +547,9 @@
 
 "Purple" = "Purple";
 
-"Put Away" = "Put Away";
-
 "Look Inside" = "Look Inside";
 
 "Quit" = "Quit";
-
-"Quit!" = "Quit";
 
 "Read" = "Read";
 
@@ -653,21 +571,9 @@
 
 "Remove" = "Remove";
 
-"Remove Current Layer" = "Remove Current Layer";
-
-"Remove Current Tab" = "Remove Current Tab";
-
 "Remove from Dock" = "Remove from Dock";
 
-"Remove layer" = "Remove layer";
-
 "Remove thumbnail(s)" = "Remove thumbnail(s)";
-
-"Rename Current Layer" = "Rename Current Layer";
-
-"Rename Current Tab" = "Rename Current Tab";
-
-"Rename Layer" = "Rename Layer";
 
 "Revert" = "Revert";
 
@@ -688,8 +594,6 @@
 "Search in:" = "Search in:";
 
 "Searching in:" = "Searching in:";
-
-"See https://www.gnustep.org/experience/Workspace.html" = "See https://www.gnustep.org/experience/Workspace.html";
 
 "Select All" = "Select All";
 
@@ -713,25 +617,15 @@
 
 "Show Clipboard" = "Show Clipboard";
 
-"Show Desktop" = "Show Desktop";
-
 "Show Dock" = "Show Dock";
-
-"Show Fiend" = "Show Fiend";
 
 "Show History" = "Show History";
 
 "Show In File Viewer" = "Show In File Viewer";
 
-"Show Inspectors" = "Show Inspectors";
-
 "Show Preview" = "Show Preview";
 
 
-
-"Show Recycler" = "Show Trash";
-
-"Show Tabbed Shelf" = "Show Tabbed Shelf";
 
 "Show View Options" = "Show View Options";
 
@@ -751,9 +645,6 @@
 "Sort By" = "Sort By";
 
 "Sort by" = "Sort by";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder";
 
 "Sorting Order" = "Sorting Order";
 
@@ -823,11 +714,7 @@
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use.";
 
-"This object is already present in this layer!" = "This object is already present in this layer!";
-
 "Thumbnails" = "Thumbnails";
-
-"Title Width" = "Title Width";
 
 
 "Tools" = "Tools";
@@ -926,15 +813,11 @@
 
 "You can't do this in the Recycler!" = "You can’t do this in the Trash.";
 
-"You can't dock multiple paths!" = "You can't dock multiple paths!";
-
 "You can't duplicate files in the Recycler!" = "Items in the Trash can’t be duplicated.";
 
 "You can't move objects with multiple parent paths!" = "You can't move objects with multiple parent paths!";
 
 "You can't open a document that is in the Recycler!" = "The document can’t be opened because it is in the Trash. To use it, drag it out of the Trash first.";
-
-"You can't remove the last layer!" = "You can't remove the last layer!";
 
 "You cannot eject the root filesystem" = "You cannot eject the root filesystem";
 
@@ -946,20 +829,12 @@
 "You have not write permission\nfor"
   = "You do not have write permission\nfor";
 
-"You have not write permission\nfor "
-  = "You do not have write permission\nfor ";
-
 "Zoom" = "Zoom";
 
 "\nto the Recycler"
   = "\nto the Trash";
 
-"\nto: "
-  = "\nto: ";
-
 "a day" = "a day";
-
-"also apply to files inside selection" = "Apply to subfolders";
 
 "annotations" = "Annotations";
 
@@ -1056,8 +931,6 @@
 "plain file" = "Document";
 
 "recursive" = "recursive";
-
-"seconds." = "seconds.";
 
 "seems not a valid application!" = "seems not a valid application!";
 
@@ -1193,7 +1066,6 @@
 "Mixed" = "Mixed";
 "Application" = "Application";
 "Folder" = "Folder";
-"%@ file" = "%@ file";
 "%lu items" = "%lu items";
 "Items:" = "Items:";
 "Kinds:" = "Kinds:";

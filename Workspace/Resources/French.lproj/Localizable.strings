@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " est déja utilisé!";
 
 
 
@@ -26,9 +25,6 @@
 
 
 
-
-
-"A layer with this name is already present!" = "Un espace de travail possède déja ce nom !";
 
 
 
@@ -44,23 +40,12 @@
 
 "Add" = "Ajouter";
 
-"Add Layer..." = "Ajouter un espace de travail...";
-
-"Add Tab..." = "Ajouter une étagère...";
 
 
 
-
-"App Inspector" = "Inspecteur d'application";
-
-
-"Are you sure that you want to remove this layer?" = "Êtes-vous sûr de vouloir supprimer cet espace de travail ?";
 
 
 "Are you sure you want to open" = "Voulez-vous vraiment ouvrir";
-
-"Are you sure you want to quit\nall applications and log out now?"
-  = "Etes-vous sûr de vouloir quitter toutes\nles applications et vous déconnecter immédiatement ?";
 
 
 
@@ -68,15 +53,11 @@
 
 "Attributes" = "Attributs";
 
-"Attributes Inspector" = "Inspecteur d'attributs";
-
 "Autohide Tabbed Shelf" = "Cacher automatiquement les étagères";
 
 
 "Background" = "Fond d'écran";
 
-
-"Backgrounder connection died!" = "Interruption de la connexion !";
 
 
 
@@ -101,8 +82,6 @@
 
 
 
-"Cannot rename " = "Impossible de renommer ";
-
 "Changed" = "Modifié";
 
 "Check for disks" = "Vérifier les lecteurs";
@@ -115,9 +94,6 @@
 "Classic" = "Classique";
 
 
-
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "Cliquez sur 'Définir par défaut' pour définir l'application \nqui sera associée à tous les documents ayant cette extension";
 
 "Close Window" = "Fermer la fenêtre";
 
@@ -146,8 +122,6 @@
 "Copy" = "Copier";
 
 
-"Copy from: " = "Copie depuis : ";
-
 "Copying" = "Copie en cours";
 
 
@@ -166,34 +140,22 @@
 
 "Default Editor" = "Éditeur par défaut";
 
-"Default:" = "Défaut :";
-
 "Delete" = "Supprimer";
 
 
 "Desktop" = "Bureau";
 
 
-"Destroying" = "Suppression en cours";
-
-"Do you really want to quit?" = "Voulez-vous réellement quitter ?";
 
 
 
-
-
-"Double-click to open selected document(s)" = "Double-cliquez pour ouvrir le ou les document(s) sélectionné(s)";
 
 
 "Duplicate" = "Dupliquer";
 
 "Duplicate the selected objects?" = "Dupliquer les objets sélectionnés ?";
 
-"Duplicating" = "Duplication en cours";
-
 "Edit" = "Édition";
-
-"Edit File" = "Éditer le fichier";
 
 "Editor" = "Éditeur";
 
@@ -226,10 +188,6 @@
 
 "File" = "Fichier";
 
-"File Operation Completed" = "Opération sur fichier terminée";
-
-"File Operation Error!" = "Erreur de manipulation de fichier !";
-
 "File Operations" = "Opérations sur fichiers";
 
 "File Viewer" = "Visualisateur de Fichier";
@@ -238,8 +196,6 @@
 
 
 "Finder" = "Chercher un fichier";
-
-"Folder Inspector" = "Inspecteur de dossiers";
 
 "Folders" = "Dossiers";
 
@@ -250,8 +206,6 @@
 
 
 
-
-"GNUstep Workspace Manager" = "Gestionnaire de bureau de GNUstep";
 
 "General" = "Général";
 
@@ -271,8 +225,6 @@
 "Group:" = "Groupe:";
 
 
-"Help..." = "Aide...";
-
 "Hidden Files" = "Fichiers cachés";
 
 "Hidden directories" = "Dossiers cachés";
@@ -281,16 +233,8 @@
 
 "Hide" = "Masquer";
 
-"Hide Desktop" = "Masquer le bureau";
-
-"Hide Fiend" = "Masquer le Fiend";
-
 "Hide Others" = "Masquer les autres";
 
-"Hide Recycler" = "Masquer la corbeille";
-
-
-"Hide Tabbed Shelf" = "Masquer les étagères";
 
 
 
@@ -307,24 +251,13 @@
 
 "Icons" = "Icônes";
 
-"If you do nothing, the system will log out\nautomatically in "
-  = "Sans action de votre part, le système se déconnectera\nautomatiquement dans ";
-
-"Image Inspector" = "Inspecteur d'images";
-
 "In" = "Dedans";
 
 "In:" = "Dans :";
 
 "Info" = "Informations";
 
-"Info Panel..." = "À propos...";
 
-
-"Invalid Contents" = "Contenu invalide";
-
-
-"Invalid char in name" = "Le nom contient un caractère invalide";
 
 
 "Items" = "Éléments";
@@ -347,16 +280,10 @@
 
 "Link " = "Lier ";
 
-"Link to:" = "Lié à:";
-
-"Linking" = "Liaison en cours";
-
 "List" = "Liste";
 
 
 
-
-"Log Out" = "Déconnexion";
 
 
 
@@ -380,8 +307,6 @@
 
 "Move from the Recycler " = "Déplacer depuis la Corbeille ";
 
-"Move from: " = "Déplacer depuis : ";
-
 "Move to Recycler" = "Envoyer à la corbeille";
 
 
@@ -400,8 +325,6 @@
 
 "New Folder" = "Nouveau dossier";
 
-"New Layer" = "Nouvel espace de travail";
-
 
 
 
@@ -409,14 +332,9 @@
 "No" = "Non";
 
 
-"No Contents Inspector\nFor Multiple Selection"
-  = "Pas d'inspecteur de contenus\npour des sélections multiples";
-
 "No Default Editor" = "Pas d'éditeur par défaut";
 
 
-
-"No arguments!" = "Pas d'argument!";
 
 
 
@@ -436,12 +354,8 @@
 
 "Open With" = "Ouvrir avec";
 
-"Open With..." = "Ouvrir avec ...";
-
 "Open as Folder" = "Ouvrir le dossier";
 
-
-"Open these kinds of documents:" = "Ouvrir ce type de document :";
 
 
 
@@ -454,16 +368,12 @@
 
 "Owner:" = "Propr.:";
 
-"Owner_short" = "Propr.";
-
 
 
 "Paste" = "Coller";
 
 "Path:" = "Nom complet:";
 
-
-"Permissions" = "Droits";
 
 
 "Position:" = "Position :";
@@ -476,12 +386,8 @@
 
 
 
-"Put Away" = "Jeter";
-
 
 "Quit" = "Quitter";
-
-"Quit!" = "Quitter";
 
 "Read" = "Lire";
 
@@ -500,20 +406,8 @@
 
 "Remove" = "Retirer";
 
-"Remove Current Layer" = "Supprimer l'espace de travail courant";
-
-"Remove Current Tab" = "Supprimer l'étagère";
-
-
-"Remove layer" = "Supprimer cet espace de travail";
 
 "Remove thumbnail(s)" = "Retirer les vignettes";
-
-"Rename Current Layer" = "Renommer l'espace de travail courant";
-
-"Rename Current Tab" = "Renommer l'étagère";
-
-"Rename Layer" = "Renommer cet espace de travail";
 
 
 
@@ -534,8 +428,6 @@
 "Search in:" = "Dans :";
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "https://www.gnustep.org/experience/Workspace.html";
-
 "Select All" = "Tout sélectionner";
 
 "Select and move the files to hide or to show" = "Selectionnez et déplacez les fichiers à cacher ou afficher";
@@ -553,22 +445,12 @@
 "Show All" = "Montrer tout";
 
 
-"Show Desktop" = "Montrer le bureau";
-
 "Show Dock" = "Montrer le Dock";
-
-"Show Fiend" = "Montrer le Fiend";
 
 "Show History" = "Voir l'historique";
 
 
-"Show Inspectors" = "Afficher les inspecteurs";
 
-
-
-"Show Recycler" = "Montrer la corbeille";
-
-"Show Tabbed Shelf" = "Montrer les étagères";
 
 
 "Show status window" = "Montrer la progression";
@@ -583,14 +465,8 @@
 
 "Size:" = "Taille:";
 
-"Some items have the same name;\ndo you want to sobstitute them?"
-  = "Des éléments ont le même nom ;\nvoulez-vous en remplacer le nom ?";
-
 
 "Sort by" = "Trier par";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "La méthode de tri s'applique aux\ncontenus des dossiers sélectionnés,\nPAS aux dossiers parents";
 
 "Sorting Order" = "Ordre de tri";
 
@@ -618,15 +494,6 @@
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 
 
 
@@ -637,22 +504,9 @@
 
 
 
-"The volume at the following path was removed without being properly ejected:
 
-%@
-
-
-%@
-
-";
-
-
-
-"This object is already present in this layer!" = "Cet objet est déja présent dans cet espace de travail !";
 
 "Thumbnails" = "Vignettes";
-
-"Title Width" = "Largeur du titre";
 
 
 "Tools" = "Outils";
@@ -722,12 +576,8 @@
 
 
 
-"You can't dock multiple paths!" = "Vous ne pouvez pas stocker plusieurs chemins d'accès !";
 
 
-
-
-"You can't remove the last layer!" = "Vous ne pouvez supprimer le dernier espace de travail !";
 
 
 
@@ -735,18 +585,10 @@
 "You have not write permission\nfor"
   = "Vous n'avez pas les droits d'écrire\npour";
 
-"You have not write permission\nfor "
-  = "Vous n'avez pas les droits d'écriture\n ";
-
 
 "\nto the Recycler"
   = "\nvers la Corbeille";
 
-"\nto: "
-  = "\nvers : ";
-
-
-"also apply to files inside selection" = "Appliquer aux sous-dossiers";
 
 "annotations" = "Les annotations";
 
@@ -782,8 +624,6 @@
 "ends with" = "finit par";
 
 "error" = "erreur";
-
-"failed to load %@!" = "Impossible de charger %@ !";
 
 "fit" = "Fit";
 
@@ -831,8 +671,6 @@
 
 
 "scale" = "Scale";
-
-"seconds." = "secondes.";
 
 
 "size" = "Taille";
@@ -1476,7 +1314,6 @@
 "Mixed" = "Mixte";
 "Application" = "Application";
 "Folder" = "Dossier";
-"%@ file" = "Fichier %@";
 "%lu items" = "%lu éléments";
 "Items:" = "Éléments :";
 "Kinds:" = "Types :";

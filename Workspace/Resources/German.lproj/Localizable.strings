@@ -1,7 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " wird bereits verwendet!";
-
 
 
 "(failed to launch)" = "(konnte nicht starten)";
@@ -52,8 +50,6 @@
 
 ": no such file or directory!" = ": Datei oder Verzeichnis nicht gefunden!";
 
-"A layer with this name is already present!" = "Eine Schicht mit diesem Namen existiert bereits!";
-
 "AFP Server" = "AFP-Server";
 
 "AFP volume mounting is not yet implemented." = "Das Aktivieren von AFP-Volumes ist noch nicht verfügbar.";
@@ -77,25 +73,15 @@
 
 "Add" = "Hinzufügen ";
 
-"Add Layer..." = "Schicht hinzufügen...";
-
-"Add Tab..." = "Lasche hinzufügen...";
-
 "Already at the root directory" = "Bereits im Wurzelverzeichnis";
 
 "An ISO write operation is already in progress for this device." = "Ein ISO-Schreibvorgang ist f\u00fcr dieses Ger\u00e4t bereits in Bearbeitung.";
 
 "Annotations" = "Notizen";
 
-"App Inspector" = "Applikations-Inspektor";
-
 "Applications" = "Anwendungen";
 
-"Applications..." = "Anwendungen...";
-
 "Arrange Logically" = "Logisch anordnen";
-
-"Are you sure that you want to remove this layer?" = "Sie sind sicher, dass Sie diese Schicht entfernen wollen?";
 
 "Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted."
   = "Sind Sie sicher, dass Sie abbrechen m\u00f6chten?\n\nDas Zielger\u00e4t k\u00f6nnte in einem inkonsistenten Zustand zur\u00fcckgelassen werden und muss neu formatiert werden.";
@@ -108,8 +94,6 @@
 
 "Attributes" = "Attribute";
 
-"Attributes Inspector" = "Attribut-Inspektor";
-
 "Autohide Tabbed Shelf" = "Fach selbstätig einfahren";
 
 "Back" = "R\u00fcckw\u00e4rts";
@@ -117,8 +101,6 @@
 "Background" = "Hintergrund";
 
 "Background Color..." = "Hintergrundfarbe...";
-
-"Backgrounder connection died!" = "Backgrounder-Verbindung gestorben!";
 
 "Blue" = "Blau";
 
@@ -154,8 +136,6 @@
 "Cannot determine device information for the selected mount point." = "Kann Ger\u00e4teinformationen f\u00fcr den ausgew\u00e4hlten Einh\u00e4ngepunkt nicht bestimmen.";
 
 "Cannot read information for the selected device." = "Kann Informationen f\u00fcr das ausgew\u00e4hlte Ger\u00e4t nicht lesen.";
-
-"Cannot rename " = "Kann folgende Datei nicht umbenennen: ";
 
 "Changed" = "Geändert";
 
@@ -210,8 +190,6 @@
 
 "Copy File" = "Datei kopieren";
 
-"Copy from: " = "Kopieren von: ";
-
 "Copying" = "Kopiere";
 
 "Could not connect to %@.\n\nError: %@"
@@ -249,12 +227,6 @@
 "Desktop" = "Schreibtisch";
 
 
-"Destroying" = "Vernichte";
-
-"Disk Format..." = "Datentr\u00e4ger formatieren...";
-
-"Do you really want to quit?" = "Wollen Sie Workspace wirklich beenden?";
-
 "Dock" = "Dock";
 
 "Documents" = "Dokumente";
@@ -268,11 +240,7 @@
 
 "Duplicate the selected objects?" = "Die ausgewählten Objekte duplizieren?";
 
-"Duplicating" = "Dupliziere";
-
 "Edit" = "Bearbeiten";
-
-"Edit File" = "Datei bearbeiten";
 
 "Editor" = "Editor";
 
@@ -315,13 +283,7 @@
 
 "File" = "Ablage";
 
-"File Operation Completed" = "Dateioperation vollständig";
-
-"File Operation Error!" = "Fehler bei Dateioperation!";
-
 "File Operations" = "Dateioperationen";
-
-"File Operations..." = "Dateioperationen...";
 
 "File Viewer" = "Dateibetrachter";
 
@@ -330,8 +292,6 @@
 "Find" = "Suchen";
 
 "Finder" = "Dateisuche";
-
-"Folder Inspector" = "Verzeichnis-Inspektor";
 
 "Folders" = "Ordner";
 
@@ -350,8 +310,6 @@
 
 "Forward" = "Vorw\u00e4rts";
 
-
-"GNUstep Workspace Manager" = "GNUstep Workspace Manager";
 
 "General" = "Generell";
 
@@ -379,8 +337,6 @@
 
 "Help" = "Hilfe";
 
-"Help..." = "Hilfe...";
-
 "Hidden Files" = "Versteckte Dateien";
 
 "Hidden directories" = "Versteckte Ordner";
@@ -389,17 +345,9 @@
 
 "Hide" = "Ausblenden";
 
-"Hide Desktop" = "Arbeitsfläche ausblenden";
-
-"Hide Fiend" = "Fiend ausblenden";
-
 "Hide Others" = "Andere ausblenden";
 
-"Hide Recycler" = "Papierkorb ausblenden";
-
 "Hide Sidebar" = "Seitenleiste ausblenden";
-
-"Hide Tabbed Shelf" = "Fach ausblenden";
 
 "Hide Toolbar" = "Werkzeugleiste ausblenden";
 
@@ -421,11 +369,6 @@
 
 "Icons" = "Symbole";
 
-"If you do nothing, the system will log out\nautomatically in "
-  = "Falls Sie nichts tun, wird das System\nautomatisch nach ";
-
-"Image Inspector" = "Bild-Inspektor";
-
 "In" = "In";
 
 "In:" = "In:";
@@ -434,14 +377,8 @@
 
 "Comments" = "Kommentare";
 
-"Info Panel..." = "Informationsfenster ...";
-
-
-"Invalid Contents" = "Ungültiger Inhalt";
 
 "Invalid URL format" = "Ung\u00fcltiges URL-Format";
-
-"Invalid char in name" = "Ungültiges Zeichen im Namen";
 
 "Invalid mount point." = "Ung\u00fcltiger Einh\u00e4ngepunkt.";
 
@@ -467,10 +404,6 @@
 "Link" = "Link";
 
 "Link " = "Link ";
-
-"Link to:" = "Verweis zu:";
-
-"Linking" = "Linke";
 
 "List" = "Liste";
 
@@ -509,8 +442,6 @@
 
 "Move from the Recycler " = "Aus dem Papierkorb verschieben ";
 
-"Move from: " = "Verschieben von: ";
-
 "Move to Recycler" = "In den Papierkorb";
 
 "Move to Trash" = "In den Papierkorb";
@@ -537,8 +468,6 @@
 
 "New Folder" = "Neuer Ordner";
 
-"New Layer" = "Neue Schicht";
-
 "New Live Search" = "Neue Live-Suche";
 
 "New Viewer" = "Neuer Betrachter";
@@ -549,17 +478,12 @@
 "No" = "Nein";
 
 
-"No Contents Inspector\nFor Multiple Selection"
-  = "Kein Inhalts-Inspektor\nfür mehrfache Auswahl";
-
 "No Contents Inspectors found!" = "Keine Inhalts-Inspektoren gefunden!";
 
 "No Default Editor" = "Kein Standard-Editor";
 
 "No Finder modules! Quitting now." = "Keine Finder-Module! Beende jetzt.";
 
-
-"No arguments!" = "Keine Argumente!";
 
 "No executable found!" = "Keine ausf\u00fchrbare Datei gefunden!";
 
@@ -587,13 +511,9 @@
 
 "Open With" = "Öffnen mit";
 
-"Open With..." = "Öffnen mit";
-
 "Open as Folder" = "Als Ordner öffnen";
 
 "Open in Terminal" = "Im Terminal \u00f6ffnen";
-
-"Open these kinds of documents:" = "Öffne diese Dokumenttypen:";
 
 
 "Operation In Progress" = "Vorgang l\u00e4uft";
@@ -604,13 +524,9 @@
 
 "Other" = "Andere";
 
-"Others" = "Andere";
-
 "Owner" = "Besitzer";
 
 "Owner:" = "Besitzer:";
-
-"Owner_short" = "Besitzer";
 
 "Parent" = "\u00dcbergeordnet";
 
@@ -619,10 +535,6 @@
 "Paste" = "Einfügen";
 
 "Path:" = "Pfad:";
-
-"Pause" = "Pause";
-
-"Permissions" = "Zugriffsrechte";
 
 "Pictures" = "Bilder";
 
@@ -642,13 +554,9 @@
 
 "Purple" = "Lila";
 
-"Put Away" = "Wiederherstellen";
-
 "Look Inside" = "Hineinsehen";
 
 "Quit" = "Beenden";
-
-"Quit!" = "Beenden";
 
 "Read" = "Lesen";
 
@@ -670,21 +578,9 @@
 
 "Remove" = "Entfernen";
 
-"Remove Current Layer" = "Aktuelle Schicht entfernen";
-
-"Remove Current Tab" = "Aktuelle Lasche entfernen";
-
 "Remove from Dock" = "Aus Dock entfernen";
 
-"Remove layer" = "Schicht entfernen";
-
 "Remove thumbnail(s)" = "Vorschaubild(er) entfernen";
-
-"Rename Current Layer" = "Aktuelle Schicht umbenennen";
-
-"Rename Current Tab" = "Aktuelle Lascheumbenennen";
-
-"Rename Layer" = "Schicht umbenennen";
 
 "Revert" = "Zurücksetzen";
 
@@ -708,8 +604,6 @@
 
 "Searching in:" = "Suche in:";
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Siehe https://www.gnustep.org/experience/Gworkspace.html";
-
 "Select All" = "Alles auswählen";
 
 "Select and move the files to hide or to show" = "Dateien zum Zeigen/Verstecken auswählen und verschieben";
@@ -732,29 +626,19 @@
 
 "Show Clipboard" = "Zwischenablage zeigen";
 
-"Show Desktop" = "Arbeitsfläche anzeigen";
-
 "Show Dock" = "Dock anzeigen";
-
-"Show Fiend" = "Fiend anzeigen";
 
 "Show History" = "Verlauf anzeigen";
 
 "Show In File Viewer" = "Im Dateibetrachter zeigen";
 
-"Show Inspectors" = "Inspektoren anzeigen";
-
 "Show Preview" = "Vorschau einblenden";
 
 
 
-"Show Recycler" = "Papierkorb anzeigen";
-
 "Show Sidebar" = "Seitenleiste zeigen";
 "Show Path Bar" = "Pfadleiste zeigen";
 "Show Status Bar" = "Statusleiste zeigen";
-
-"Show Tabbed Shelf" = "Fach anzeigen";
 
 "Show Toolbar" = "Werkzeugleiste zeigen";
 
@@ -776,9 +660,6 @@
 "Sort By" = "Sortieren nach";
 
 "Sort by" = "Sortieren nach:";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "Sortier-Methode trifft auf die\nInhalte des ausgewählten Ordners zu,\nNICHT auf dessen übergerordneten Ordner";
 
 "Sorting Order" = "Sortierreihenfolge";
 
@@ -854,11 +735,7 @@
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "Der Schreibvorgang wurde abgebrochen. Das Zielger\u00e4t k\u00f6nnte in einem inkonsistenten Zustand sein und sollte vor der Verwendung neu formatiert werden.";
 
-"This object is already present in this layer!" = "Dieses Objekt existiert bereits in dieser Schicht!";
-
 "Thumbnails" = "Miniaturen";
-
-"Title Width" = "Titelbreite";
 
 
 "Tools" = "Werkzeuge";
@@ -958,15 +835,11 @@
 
 "You can't do this in the Recycler!" = "Dies ist im Papierkorb nicht möglich.";
 
-"You can't dock multiple paths!" = "Sie können keine mehrfachen Pfade andocken!";
-
 "You can't duplicate files in the Recycler!" = "Objekte im Papierkorb können nicht dupliziert werden.";
 
 "You can't move objects with multiple parent paths!" = "Sie k\u00f6nnen Objekte mit mehreren \u00fcbergeordneten Pfaden nicht verschieben!";
 
 "You can't open a document that is in the Recycler!" = "Das Dokument kann nicht geöffnet werden, weil es sich im Papierkorb befindet. Ziehen Sie es zuerst aus dem Papierkorb.";
-
-"You can't remove the last layer!" = "Sie können die letzte Schicht nicht entfernen!";
 
 "You cannot eject the root filesystem" = "Sie k\u00f6nnen das Root-Dateisystem nicht auswerfen";
 
@@ -978,20 +851,12 @@
 "You have not write permission\nfor"
   = "Sie haben keine Schreibrechte\nfür";
 
-"You have not write permission\nfor "
-  = "Sie haben keine Schreibrechte\nfür ";
-
 "Zoom" = "Zoomen";
 
 "\nto the Recycler"
   = "\nin den Papierkorb";
 
-"\nto: "
-  = "\nnach: ";
-
 "a day" = "einem Tag";
-
-"also apply to files inside selection" = "Auch in Unterordner setzen";
 
 "annotations" = "Anmerkungen";
 
@@ -1088,8 +953,6 @@
 "plain file" = "Dokument";
 
 "recursive" = "rekursiv";
-
-"seconds." = "Sekunden ausloggen.";
 
 "seems not a valid application!" = "scheint keine g\u00fcltige Anwendung zu sein!";
 
@@ -1239,7 +1102,6 @@
 "Mixed" = "Gemischt";
 "Application" = "Programm";
 "Folder" = "Ordner";
-"%@ file" = "%@-Datei";
 "%lu items" = "%lu Objekte";
 "Items:" = "Objekte:";
 "Kinds:" = "Arten:";

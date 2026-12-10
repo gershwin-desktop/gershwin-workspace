@@ -1,49 +1,24 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " is already in use!";
-
 ": Directory Protected!" = ": Directory Protected!";
 
 ": no such file or directory!" = ": no such file or directory!";
 
 "A fatal error occurred while dispatching the task!" = "A fatal error occurred while dispatching the task!";
 
-"A layer with this name is already present!" = "A layer with this name is already present!";
-
-"Access Control" = "Access Control";
-
-"Add Layer..." = "Add Layer...";
-
-"Also apply to files inside selection" = "Also apply to files inside selection";
-
-"App Inspector" = "App Inspector";
-
 "Applications" = "Applications";
-
-"Are you sure that you want to remove this layer?" = "Are you sure you want to remove this layer?";
 
 "Arrange in Front" = "Arrange in Front";
 
 "Attributes" = "Attributes";
 
-"Attributes Inspector" = "Attributes Inspector";
-
 "Background" = "Background";
-
-"Backgrounder connection died!" = "Background connection died!";
 
 "Browser" = "Browser";
 
 "Cancel" = "Cancel";
 
-"Cannot rename " = "Cannot rename ";
-
 "Changed" = "Changed";
-
-"Choose..." = "Choose...";
-
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "Click 'Set Default' to set default application\nfor all documents with this extension";
 
 "Close Window" = "Close Window";
 
@@ -51,13 +26,9 @@
 
 "Contents" = "Contents";
 
-"Contents Inspector" = "Contents Inspector";
-
 "Continue" = "Continue";
 
 "Copy" = "Copy";
-
-"Copy from: " = "Copy from: ";
 
 "Copying" = "Copying";
 
@@ -67,31 +38,15 @@
 
 "Default Editor" = "Default Editor";
 
-"Default:" = "Default:";
-
 "Delete" = "Delete";
 
-"Delete the selected objects?" = "Delete the selected objects?";
-
-"DeskTop Color" = "Desktop Color";
-
-"DeskTop Shelf" = "Desktop Shelf";
-
 "Destroy" = "Destroy";
-
-"Destroying" = "Destroying";
-
-"Double-click to open selected document(s)" = "Double-click to open selected document(s)";
 
 "Duplicate" = "Duplicate";
 
 "Duplicate the selected objects?" = "Duplicate the selected objects?";
 
-"Duplicating" = "Duplicating";
-
 "Edit" = "Edit";
-
-"Edit File" = "Edit File";
 
 "Empty Recycler" = "Empty Recycler";
 
@@ -105,41 +60,17 @@
 
 "File" = "File";
 
-"File Operation Completed" = "File Operation Completed";
-
-"File Operation Error!" = "File Operation Error!";
-
-"File System Watching" = "File System Watching";
-
-"File operation error:" = "File operation error:";
-
-"Find items with contents that match" = "Search by contents";
-
-"Find items with names that match" = "Search by name";
-
 "Finder" = "Finder";
-
-"Folder Inspector" = "Folder Inspector";
-
-"From:" = "From:";
-
-"GNUstep Workspace Manager" = "GNUstep Workspace Manager";
 
 "Group" = "Group";
 
 "Group:" = "Group:";
 
-"Help..." = "Help...";
-
 "Hide" = "Hide";
-
-"Hide Fiend" = "Hide Fiend";
 
 "Icon" = "Icon";
 
 "Icon View" = "Icon View";
-
-"Image Inspector" = "Image Inspector";
 
 "In" = "In";
 
@@ -147,13 +78,7 @@
 
 "Info" = "Info";
 
-"Info Panel..." = "Info Panel...";
-
 "Inspectors" = "Inspectors";
-
-"Invalid Contents" = "Invalid Contents";
-
-"Invalid char in name" = "Invalid character in name";
 
 "Kill" = "Kill";
 
@@ -163,17 +88,11 @@
 
 "Link " = "Link ";
 
-"Link To:" = "Link To:";
-
-"Linking" = "Linking";
-
 "Miniaturize Window" = "Miniaturize Window";
 
 "Move" = "Move";
 
 "Move from the Recycler " = "Move from the Recycler ";
-
-"Move from: " = "Move from: ";
 
 "Moving" = "Moving";
 
@@ -183,34 +102,17 @@
 
 "New Folder" = "New Folder";
 
-"New Layer" = "New Layer";
-
-"No Background Process" = "No Background Processes";
-
-"No Contents Inspector" = "No Contents Inspector";
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "No Contents Inspector\nfor Multiple Selection";
-
 "No Contents Inspectors found!" = "No Contents Inspectors found!";
 
 "No Default Editor" = "No Default Editor";
-
-"No Tools Inspector" = "No Tools Inspector";
-
-"No arguments!" = "No arguments!";
 
 "No selection!" = "No selection!";
 
 "OK" = "OK";
 
-"Only older" = "Only older";
-
 "Open" = "Open";
 
 "Open as Folder" = "Open as Folder";
-
-"Open these kinds of documents:" = "Open these kinds of documents:";
 
 "Other" = "Other";
 
@@ -224,20 +126,9 @@
 
 "Path: " = "Path: ";
 
-"Pause" = "Pause";
-
-"Permissions" = "Permissions";
-
 "Preferences..." = "Preferences...";
 
 "Processes" = "Processes";
-
-"Processes..." = "Processes...";
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Push the \"Set Image\" button\nto set your Desktop image.\nThe image must have the same\nsize as your screen.";
-
-"Put Away" = "Put Away";
 
 "Quit" = "Quit";
 
@@ -251,17 +142,7 @@
 
 "Released under the GNU General Public License 2.0" = "Released under the GNU General Public License 2.0";
 
-"Remove Current Layer" = "Remove Current Layer";
-
-"Remove layer" = "Remove layer";
-
-"Rename Current Layer" = "Rename Current Layer";
-
-"Rename Layer" = "Rename Layer";
-
 "Revert" = "Revert";
-
-"See https://www.gnustep.org/experience/Workspace.html" = "See https://www.gnustep.org/experience/Workspace.html";
 
 "Select All" = "Select All";
 
@@ -269,17 +150,9 @@
 
 "Set" = "Set";
 
-"Set Color" = "Set Color";
-
 "Set Default" = "Set Default";
 
-"Set Image" = "Set Image";
-
 "Shelf" = "Shelf";
-
-"Show Fiend" = "Show Fiend";
-
-"Show Inspectors" = "Show Inspectors";
 
 "Size" = "Size";
 
@@ -292,35 +165,17 @@
 
 "Sort by" = "Sort by";
 
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder";
-
 "Status: " = "Status: ";
 
 "Stop" = "Stop";
 
 "The name " = "The name ";
 
-"This object is already present in this layer!" = "This object is already present in this layer!";
-
-"Title Width" = "Title Width";
-
-"To:" = "To:";
-
 "Tools" = "Tools";
-
-"Tools Inspector" = "Tools Inspector";
 
 "Type" = "Type";
 
-"UNIX Permissions" = "UNIX Permissions";
-
-"Unset Image" = "Unset Image";
-
 "Use Default Settings" = "Use Default Settings";
-
-"Values will apply to the \nnew watchers from now, \nto the existing ones, after the first timeout"
-  = "Values will apply to the \nnew watchers from now, \nto the existing ones after the first timeout";
 
 "View" = "View";
 
@@ -334,15 +189,8 @@
 
 "XTerm" = "XTerm";
 
-"You can't dock multiple paths!" = "You can't dock multiple paths!";
-
-"You can't remove the last layer!" = "You can't remove the last layer!";
-
 "You have not write permission\nfor"
   = "You do not have write permission\nfor";
-
-"You have not write permission\nfor "
-  = "You do not have write permission\nfor ";
 
 
 "blue" = "blue";
@@ -360,8 +208,6 @@
 "the Recycler" = "the Recycler";
 
 "timeout" = "timeout";
-
-"with file:" = "with file:";
 
 /* Copies to removable devices: the flush at the end and the moves that
  * delete their sources only after it. */

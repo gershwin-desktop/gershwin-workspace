@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " brukes alerede!";
 
 
 
@@ -28,7 +27,6 @@
 
 
 
-"A layer with this name is already present!" = "Et skrivebord med dette navnet eksisterer alerede.";
 
 
 
@@ -38,24 +36,10 @@
 
 
 
-"Access Control" = "Tilgangkontroll";
 
 
-
-"Add Layer..." = "Nytt skrivebord...";
-
-
-"Also apply to files inside selection" = "Anvende ogsÃ¥ til utvalgte filer";
-
-
-
-"App Inspector" = "Applikasjon-inspektÃ¸r";
 
 "Applications" = "Applikasjoner";
-
-"Applications..." = "Applikasjoner...";
-
-"Are you sure that you want to remove this layer?" = "Er du sikker at skrivebordet skal fjernes?";
 
 
 
@@ -66,13 +50,9 @@
 
 "Attributes" = "Egenskaper";
 
-"Attributes Inspector" = "Egenskap-inspektÃ¸r";
-
 
 "Background" = "Bakgrunn";
 
-
-"Backgrounder connection died!" = "Bakgrunn-forbindelse drept.";
 
 
 
@@ -93,21 +73,14 @@
 
 
 
-"Cannot rename " = "Kan ikke gi nytt navn til ";
-
 "Changed" = "Endret";
 
 
 
 
 
-"Choose..." = "Velg...";
 
 
-
-
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "Klikk pÃ¥ â¹Sett standardâº til Ã¥ sette standardapplikasjonen\ntil alle dokumenter med denne ending";
 
 "Close Window" = "Lukk vinduet";
 
@@ -134,8 +107,6 @@
 "Copy" = "Kopier";
 
 
-"Copy from: " = "Kopier fra: ";
-
 "Copying" = "Kopierer";
 
 
@@ -154,36 +125,22 @@
 
 "Default Editor" = "Standard-editor";
 
-"Default:" = "Standard:";
-
 "Delete" = "Slett";
 
 
-"DeskTop Shelf" = "Desktop Shelf";
-
-
-"Desktop Color" = "Skrivebordfarge";
-
-
-
-"Destroying" = "Ãdelegger";
 
 
 
 
 
-"Double-click to open selected document(s)" = "Klikk dobbelt til Ã¥ Ã¥pne dokumenter";
+
 
 
 "Duplicate" = "Fordoble";
 
 "Duplicate the selected objects?" = "Fordoble de utvalgte objektene?";
 
-"Duplicating" = "Fordobler";
-
 "Edit" = "Rediger";
-
-"Edit File" = "Rediger fil";
 
 
 
@@ -215,22 +172,10 @@
 
 "File" = "Fil";
 
-"File Operation Completed" = "Filoperasjon komplett utfÃ¸rt";
-
-"File Operation Error!" = "Feil ved filoperasjon.";
 
 
-"File System Watching" = "Fil-overvÃ¥kning";
-
-
-
-"Find items with contents that match" = "SÃ¸k etter samsvarende innhold";
-
-"Find items with names that match" = "SÃ¸k etter samsvarendene navner";
 
 "Finder" = "Finn";
-
-"Folder Inspector" = "Mappe-inspektÃ¸r";
 
 
 
@@ -257,14 +202,10 @@
 "Group:" = "Gruppe:";
 
 
-"Help..." = "Hjelp...";
-
 
 
 
 "Hide" = "Skjul";
-
-"Hide Fiend" = "Skjul fiend";
 
 
 
@@ -281,20 +222,12 @@
 "Icon View" = "Ikonvisning";
 
 
-"Image Inspector" = "Bilde-inspektÃ¸r";
-
 "In" = "I";
 
 "In:" = "I:";
 
 
-"Info Panel..." = "Infopanel...";
 
-
-"Invalid Contents" = "Ugyldig innhold";
-
-
-"Invalid char in name" = "Ugyldig tegn i navnet";
 
 
 "Items" = "Elementer";
@@ -318,10 +251,6 @@
 
 "Link " = "Lenke ";
 
-"Link To:" = "Lenke til:";
-
-"Linking" = "Lenker";
-
 
 
 
@@ -344,8 +273,6 @@
 
 "Move from the Recycler " = "Flytt fra papirkurven ";
 
-"Move from: " = "Flytt fra: ";
-
 
 
 "Moving" = "Flytter";
@@ -362,26 +289,17 @@
 
 "New Folder" = "Ny mappe";
 
-"New Layer" = "Nytt skrivebord";
 
 
 
 
 
-
-"No Background Process" = "Ingen bakgrunnprosess";
-
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Ingen innhold-inspektÃ¸r\ntil mangfoldig utvalg.";
 
 "No Contents Inspectors found!" = "Ingen innhold-inspektÃ¸r funnet.";
 
 "No Default Editor" = "Ingen standard-editor";
 
 
-
-"No arguments!" = "Inge argumenter.";
 
 
 
@@ -400,8 +318,6 @@
 
 "Open as Folder" = "Ãpne som mappe";
 
-
-"Open these kinds of documents:" = "Ãpne disse filtypene:";
 
 
 
@@ -422,8 +338,6 @@
 "Path: " = "Adresse: ";
 
 
-"Permissions" = "Rettigheter";
-
 
 
 "Preferences..." = "Innstillinger...";
@@ -432,14 +346,7 @@
 
 "Processes" = "Prosesser";
 
-"Processes..." = "Prosesser...";
 
-
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Klikk pÃ¥ knappen Â«Sett bildeÂ»\ntil Ã¥ sette skrivebordets bakgrunnbildet.\nBildet mÃ¥ ha den samme\nstÃ¸rrelsen like skjermen.";
-
-"Put Away" = "Gjenopprett";
 
 
 "Quit" = "Avslutt";
@@ -459,15 +366,7 @@
 "Released under the GNU General Public License 2.0" = "Publisert under GNU General Public License 2.0";
 
 
-"Remove Current Layer" = "Slett aktuelt skrivebord";
 
-
-"Remove layer" = "Fjerne skrivebordet?";
-
-
-"Rename Current Layer" = "Gi skrivebordet nytt navn";
-
-"Rename Layer" = "Gi skrivebordet nytt navn";
 
 
 
@@ -482,8 +381,6 @@
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Se hhttps://www.gnustep.org/experience/Gworkspace.html";
-
 "Select All" = "Merk alt";
 
 
@@ -492,11 +389,8 @@
 "Set" = "Sett";
 
 
-"Set Color" = "Sett fargen";
-
 "Set Default" = "Sett standard";
 
-"Set Image" = "Sett bilde";
 
 
 
@@ -505,11 +399,6 @@
 
 
 
-"Show Fiend" = "Vis fiend";
-
-
-
-"Show Inspectors" = "Vis inspektÃ¸rene";
 
 
 
@@ -523,14 +412,8 @@
 
 "Size:" = "StÃ¸rrelse:";
 
-"Some items have the same name;\ndo you want to sobstitute them?"
-  = "Noe gjenstand har det samme navnet;\nskal de erstattes?";
-
 
 "Sort by" = "Sorter etter:";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "Sorter-metoden brukes\ni den utvalgte mappen,\nIKKE i den overordnet mappen.";
 
 "Sorting Order" = "SorterrekkefÃ¸lge";
 
@@ -555,15 +438,6 @@
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 
 
 
@@ -573,22 +447,8 @@
 
 
 
-"The volume at the following path was removed without being properly ejected:
-
-%@
 
 
-%@
-
-";
-
-
-
-"This sort method will apply to all the folders\nthat have no sorting order specified"
-  = "Denne sortermetoden gjelder til\nalle mapper uten egen definert rekkefÃ¸lge.";
-
-
-"Title Width" = "Tittelbredde";
 
 
 "Tools" = "VerktÃ¸y";
@@ -597,8 +457,6 @@
 
 
 
-
-"UNIX Permissions" = "UNIX-filrettigheter";
 
 
 
@@ -615,9 +473,6 @@
 
 
 
-
-"Values will apply to the \nnew watchers from now, \nto the existing ones, after the first timeout"
-  = "Verder brukes straks til\n nye overvÃ¥kninger, \ntil eksisterende etter den fÃ¸rst tidbegrensning";
 
 
 
@@ -656,12 +511,8 @@
 
 
 
-"You can't dock multiple paths!" = "Du kan ikke dokke mangfoldige adresser";
 
 
-
-
-"You can't remove the last layer!" = "Du kan ikke fjerne det siste skrivebordet.";
 
 
 
@@ -669,15 +520,9 @@
 "You have not write permission\nfor"
   = "Du har ingen skrive-rettigheter\ntil";
 
-"You have not write permission\nfor "
-  = "Du har ingen skrive-rettigheter\ntil ";
-
 
 "\nto the Recycler"
   = "\ni papirkurven";
-
-"\nto: "
-  = "\ntil: ";
 
 
 
@@ -829,7 +674,6 @@
 "Mixed" = "Blandet";
 "Application" = "Program";
 "Folder" = "Mappe";
-"%@ file" = "%@-fil";
 "%lu items" = "%lu objekter";
 "Items:" = "Objekter:";
 "Kinds:" = "Typer:";

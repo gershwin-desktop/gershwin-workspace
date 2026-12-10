@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = "は使用中です!";
 
 
 
@@ -44,11 +43,6 @@
 
 
 
-
-"App Inspector" = "アプリインスペクタ";
-
-
-"Are you sure that you want to remove this layer?" = "Are you sure you want to remove this layer?";
 
 
 "Are you sure you want to open" = "本当に開きますか";
@@ -60,13 +54,9 @@
 
 "Attributes" = "属性";
 
-"Attributes Inspector" = "アトリビュートインスペクタ";
 
 
 
-
-
-"Backgrounder connection died!" = "Background connection died!";
 
 
 
@@ -123,8 +113,6 @@
 "Copy" = "コピー";
 
 
-"Copy from: " = "コピー from: ";
-
 
 
 
@@ -147,10 +135,6 @@
 
 
 
-"Destroying" = "削除中";
-
-"Do you really want to quit?" = "終了しますか?";
-
 
 
 
@@ -160,11 +144,7 @@
 
 "Duplicate the selected objects?" = "選択したオブジェクトを複製しますか?";
 
-"Duplicating" = "複製中";
-
 "Edit" = "編集";
-
-"Edit File" = "編集";
 
 "Editor" = "エディタ";
 
@@ -202,7 +182,6 @@
 
 
 
-"Folder Inspector" = "フォルダインスペクタ";
 
 
 
@@ -225,22 +204,13 @@
 
 
 
-
-
-"Help..." = "ヘルプ...";
 
 
 
 
 "Hide" = "隠す";
 
-"Hide Desktop" = "デスクトップの非表示";
-
-"Hide Fiend" = "Fiendを隠す";
-
 "Hide Others" = "他を隠す";
-
-"Hide Recycler" = "リサイクラの非表示";
 
 
 
@@ -259,16 +229,12 @@
 
 
 
-"Image Inspector" = "イメージインスペクタ";
 
 
 
 
 
 
-
-
-"Invalid char in name" = "名前に使用できない文字が含まれています";
 
 
 "Items" = "箇条";
@@ -288,15 +254,11 @@
 
 
 
-"Link to:" = "Link To:";
-
 
 "List" = "リスト";
 
 
 
-
-"Log Out" = "ログアウト";
 
 
 
@@ -317,8 +279,6 @@
 "Move" = "移動";
 
 
-"Move from: " = "移動 from: ";
-
 "Move to Recycler" = "ごみ箱に捨てる";
 
 
@@ -336,17 +296,12 @@
 
 "New Folder" = "新規フォルダ";
 
-"New Layer" = "新規レイヤ";
-
 
 
 
 
 "No" = "いいえ";
 
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "No Contents Inspector\nfor Multiple Selection";
 
 
 "No Default Editor" = "デフォルトエディタ無し";
@@ -368,8 +323,6 @@
 "Open" = "開く";
 
 
-"Open With..." = "アプリケーションを指定して開く...";
-
 "Open as Folder" = "フォルダを開く";
 
 
@@ -381,8 +334,6 @@
 
 "Owner" = "所有者";
 
-
-"Owner_short" = "Owner";
 
 
 
@@ -405,7 +356,6 @@
 
 "Quit" = "終了";
 
-"Quit!" = "終了";
 
 
 
@@ -415,18 +365,11 @@
 
 
 
-
-
-"Remove Current Layer" = "現レイヤの削除";
 
 
 
 
 "Remove thumbnail(s)" = "サムネイルの削除";
-
-"Rename Current Layer" = "現レイヤの名前変更";
-
-"Rename Current Tab" = "タブの名前変更";
 
 
 
@@ -443,8 +386,6 @@
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "See https://www.gnustep.org/experience/Gworkspace.html";
-
 "Select All" = "すべて選択";
 
 
@@ -460,19 +401,11 @@
 "Show All" = "全て表示";
 
 
-"Show Desktop" = "デスクトップの表示";
-
-
-"Show Fiend" = "Fiendを表示";
 
 "Show History" = "ヒストリの表示";
 
 
-"Show Inspectors" = "インスペクタの表示";
 
-
-
-"Show Recycler" = "リサイクラの表示";
 
 
 
@@ -510,14 +443,6 @@
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
 
 
 
@@ -525,16 +450,6 @@
 
 
 
-
-
-"The volume at the following path was removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
 
 
 
@@ -614,14 +529,9 @@
 "You have not write permission\nfor"
   = "You do not have write permission\nfor";
 
-"You have not write permission\nfor "
-  = "You do not have write permission\nfor ";
 
 
 
-
-
-"also apply to files inside selection" = "Apply to subfolders";
 
 "annotations" = "Annotations";
 
@@ -796,7 +706,6 @@
 "Application" = "アプリケーション";
 "Folder" = "フォルダ";
 "File" = "ファイル";
-"%@ file" = "%@ ファイル";
 "%lu items" = "%lu 項目";
 "Items:" = "項目:";
 "Size:" = "サイズ:";
