@@ -117,7 +117,10 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 - (void)updateBandWithItems:(NSArray *)items;
 - (void)endBand;
 
-/* Arrow keys. "extend" is Shift. Returns NO when nothing changed. */
+/* Arrow keys. "extend" is Shift. Returns NO when nothing changed. With
+ * nothing selected an icon view selects its first item (the top-left
+ * icon, items being in reading order) with any arrow, a list its first
+ * row with Down and its last row with Up. */
 - (BOOL)moveInDirection:(FSNSelectionDirection)direction extend:(BOOL)extend;
 
 /* Option-Up and Option-Down in a list. */

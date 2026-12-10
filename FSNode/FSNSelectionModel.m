@@ -321,10 +321,17 @@ enum {
 
   if (from == nil)
     {
-      /* The reference selects the first item with Down and the last one
-         with every other arrow. */
-      target = (direction == FSNSelectionDirectionDown)
-        ? [_items objectAtIndex: 0] : [_items lastObject];
+      /* An icon view starts at the top-left icon whichever arrow it is,
+         as the classic desktop does; a list starts at the first row with
+         Down and at the last one with Up. */
+      if (_style == FSNSelectionStyleIcon || direction != FSNSelectionDirectionUp)
+        {
+          target = [_items objectAtIndex: 0];
+        }
+      else
+        {
+          target = [_items lastObject];
+        }
       [self selectOnly: target];
       return YES;
     }

@@ -171,10 +171,13 @@ int main(void)
   PASS_EQUAL(joined(m), @"alpha", "Down with nothing selected selects the first item");
   [m deselectAllItems];
   [m moveInDirection: FSNSelectionDirectionUp extend: NO];
-  PASS_EQUAL(joined(m), @"sub.two", "Up with nothing selected selects the last item");
+  PASS_EQUAL(joined(m), @"alpha", "Up with nothing selected selects the top-left item too");
   [m deselectAllItems];
   [m moveInDirection: FSNSelectionDirectionRight extend: NO];
-  PASS_EQUAL(joined(m), @"sub.two", "Right with nothing selected selects the last item");
+  PASS_EQUAL(joined(m), @"alpha", "Right with nothing selected selects the top-left item");
+  [m deselectAllItems];
+  [m moveInDirection: FSNSelectionDirectionLeft extend: NO];
+  PASS_EQUAL(joined(m), @"alpha", "so does Left");
 
   [m selectOnly: item(items, @"alpha")];
   [m moveInDirection: FSNSelectionDirectionRight extend: NO];
