@@ -302,7 +302,7 @@ static BOOL getVolumeInfo(const char *path, unsigned long long *total,
       ftype = [attributes objectForKey: NSFileType];
       if ([ftype isEqual: NSFileTypeDirectory] == NO)
         {	
-          NSString *fsize = sizeDescription([[attributes objectForKey: NSFileSize] unsignedLongLongValue]);
+          NSString *fsize = FSNFinderSizeDescription([[attributes objectForKey: NSFileSize] unsignedLongLongValue], nil);
           [sizeField setStringValue: fsize]; 
           [calculateButt setEnabled: NO];
           [insideButt	setEnabled: NO];
@@ -336,9 +336,9 @@ static BOOL getVolumeInfo(const char *path, unsigned long long *total,
             
             /* Format volume info: "Total | Used | Free" and display in sizeField */
             NSString *volumeInfo = [NSString stringWithFormat: @"%@ | %@ | %@",
-                                   sizeDescription(totalSize),
-                                   sizeDescription(usedSize),
-                                   sizeDescription(freeSize)];
+                                   FSNFinderSizeDescription(totalSize, nil),
+                                   FSNFinderSizeDescription(usedSize, nil),
+                                   FSNFinderSizeDescription(freeSize, nil)];
             // NSLog(@"Attributes: Setting sizeField to: %@", volumeInfo);
             [sizeField setStringValue: volumeInfo];
             [calculateButt setEnabled: NO];
@@ -371,15 +371,15 @@ static BOOL getVolumeInfo(const char *path, unsigned long long *total,
           s = [fm pathContentOfSymbolicLinkAtPath: currentPath];
           s = relativePathFit(linkToField, s);
           [linkToField setStringValue: s];
-          [linkToLabel setTextColor: [NSColor blackColor]];		
-          [linkToField setTextColor: [NSColor blackColor]];		      
         }
       else
         {
           [linkToField setStringValue: @""];
-          [linkToLabel setTextColor: [NSColor darkGrayColor]];		
-          [linkToField setTextColor: [NSColor darkGrayColor]];		
         }
+      /* Only a link has a target to show; an empty caption reads as a
+       * missing value. */
+      [linkToLabel setHidden: ![ftype isEqual: NSFileTypeSymbolicLink]];
+      [linkToField setHidden: ![ftype isEqual: NSFileTypeSymbolicLink]];
       
       [ownerField setStringValue: usr]; 
       [groupField setStringValue: grp]; 
@@ -427,9 +427,9 @@ static BOOL getVolumeInfo(const char *path, unsigned long long *total,
         
         /* Format volume info: "Total | Used | Free" and display in sizeField */
         NSString *volumeInfo = [NSString stringWithFormat: @"%@ | %@ | %@",
-                               sizeDescription(totalSize),
-                               sizeDescription(usedSize),
-                               sizeDescription(freeSize)];
+                               FSNFinderSizeDescription(totalSize, nil),
+                               FSNFinderSizeDescription(usedSize, nil),
+                               FSNFinderSizeDescription(freeSize, nil)];
         // NSLog(@"Attributes: Setting sizeField to: %@", volumeInfo);
         [sizeField setStringValue: volumeInfo];
         [calculateButt setEnabled: NO];
@@ -485,8 +485,9 @@ static BOOL getVolumeInfo(const char *path, unsigned long long *total,
                 
       isMyFile = ([NSUserName() isEqualToString: usr]);	
 				
-      [linkToLabel setTextColor: [NSColor darkGrayColor]];		
       [linkToField setStringValue: @""];
+      [linkToLabel setHidden: YES];
+      [linkToField setHidden: YES];
 
       [ownerField setStringValue: usr]; 
       [groupField setStringValue: grp]; 
@@ -1060,7 +1061,7 @@ static BOOL getVolumeInfo(const char *path, unsigned long long *total,
 
   if (sizeStop == NO)
     {
-      [attributes sizeReady: sizeDescription(dirsize)];
+      [attributes sizeReady: FSNFinderSizeDescription(dirsize, nil)];
     }
 }
 
