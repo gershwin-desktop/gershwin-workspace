@@ -16,10 +16,6 @@
 #define CAPTION_WIDTH 72.0
 #define LINE_HEIGHT 17.0
 
-/* Label names are the ones of the Finder Info pane, from the Inspector bundle. */
-#define FI_(s) NSLocalizedStringFromTableInBundle(s, @"FinderInfo", \
-  [NSBundle bundleForClass: [SummaryInfoWindow class]], @"")
-
 @implementation SummaryInfoWindow
 
 - (void)dealloc
