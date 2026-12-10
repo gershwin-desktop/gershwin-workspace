@@ -278,7 +278,7 @@ static BOOL hasLastExtents_ = NO;
           viewType = GWViewTypeIcon;
       }
 
-    /* The "Show Inspector" toggle and selected pane are remembered per view
+    /* The "Show Preview" toggle and selected pane are remembered per view
      * type (Icon/List/Columns), so e.g. columns view can show the inspector
      * while icon view does not.  Keys are <key>_Icon / _List / _Browser. */
     {
@@ -634,7 +634,7 @@ static BOOL hasLastExtents_ = NO;
 }
 
 /* Adds or removes the rightmost "Contents" preview pane according to the
- * "Show Inspector" toggle, and resizes the node view accordingly.  When the
+ * "Show Preview" toggle, and resizes the node view accordingly.  When the
  * toggle is on, the fixed GW_PREVIEW_PANE_WIDTH on the right is reserved for
  * the pane in every view type; when off, the node view uses the full width.
  * Called both at setup and whenever the toggle or view type changes, so the

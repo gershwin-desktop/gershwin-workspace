@@ -455,6 +455,10 @@ static Workspace *gworkspace = nil;
   menuItem = [menu addItemWithTitle:_(@"Get Summary Info") action:@selector(showSummaryInfo:) keyEquivalent:@"i"];
   [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
   [menuItem setTarget:self];
+  /* One window that follows the selection, where Get Info opens one per item. */
+  menuItem = [menu addItemWithTitle:_(@"Show Inspector") action:@selector(showInspector:) keyEquivalent:@"i"];
+  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSAlternateKeyMask];
+  [menuItem setTarget:self];
   
   [menu addItem:[NSMenuItem separatorItem]];
   
@@ -540,10 +544,10 @@ static Workspace *gworkspace = nil;
   
   [menu addItem:[NSMenuItem separatorItem]];
 
-  /* Toggle the rightmost "Contents" inspector pane in every view type. */
-  menuItem = [menu addItemWithTitle:_(@"Show Inspector") action:@selector(toggleInspector:) keyEquivalent:@"i"];
+  /* Toggle the rightmost pane that previews the selection in every view
+   * type.  Ctrl-Cmd-I belongs to Get Summary Info. */
+  menuItem = [menu addItemWithTitle:_(@"Show Preview") action:@selector(toggleInspector:) keyEquivalent:@""];
   [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
   
   [menu addItem:[NSMenuItem separatorItem]];
   
