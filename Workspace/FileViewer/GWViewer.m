@@ -74,6 +74,9 @@
 /* Height of the path bar's icon row; the frame is derived from it. */
 #define PATHBAR_CONTENT_H 28
 
+/* About a title bar, so the title of the window behind stays readable. */
+static const CGFloat GWCascadeStep = 22.0;
+
 
 /* Helper function to get volume information using statvfs */
 #ifdef _WIN32
@@ -327,7 +330,18 @@ static BOOL hasLastExtents_ = NO;
 
     if (dsInfo.loaded && dsInfo.hasWindowFrame) {
       NSRect dsGeometry = [dsInfo gnustepWindowFrameForScreen:[NSScreen mainScreen]];
-      
+      /* The stored place belongs to the folder, so a further window onto it
+       * steps down and to the right instead of hiding the one open there. */
+      CGFloat step = GWCascadeStep * [vwrwin userSpaceScaleFactor];
+      NSUInteger open = 0;
+
+      for (id other in [manager viewersForBaseNode: node]) {
+        if ([[other win] isVisible]) {
+          open++;
+        }
+      }
+      dsGeometry = NSOffsetRect(dsGeometry, step * open, -step * open);
+
       if (dsGeometry.size.width > 0 && dsGeometry.size.height > 0) {
         
         /* dsGeometry is the CONTENT rect (DS_Store stores content area
