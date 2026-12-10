@@ -434,9 +434,10 @@ static BOOL hasLastExtents_ = NO;
       [pathsScroll setDelegate: pathsView];
        
     } else if (viewType == GWViewTypeBrowser ) {
+      /* Each column scrolls itself; the window only scrolls sideways. */
       [nviewScroll setAutohidesScrollers: NO];
       [nviewScroll setHasHorizontalScroller: YES];
-      [nviewScroll setHasVerticalScroller: YES];
+      [nviewScroll setHasVerticalScroller: NO];
       nodeView = [[GWViewerBrowser alloc] initWithBaseNode: baseNode
                                       inViewer: self
 		                            visibleColumns: GWViewerBrowserInitialColumns
@@ -1846,7 +1847,7 @@ constrainMinCoordinate:(CGFloat)proposedMin
 
           [nviewScroll setAutohidesScrollers: NO];
           [nviewScroll setHasHorizontalScroller: YES];
-          [nviewScroll setHasVerticalScroller: YES];
+          [nviewScroll setHasVerticalScroller: NO];
           [nviewScroll setBorderType: NSBezelBorder];
           [nviewScroll setDrawsTopSeparator: NO];
 
