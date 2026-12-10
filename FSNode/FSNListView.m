@@ -5288,23 +5288,12 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
     }
 }
 
-- (void)scrollToEdge:(BOOL)top
-{
-  NSRect b = [self bounds];
-  BOOL atMaxY = (top != [self isFlipped]);
-
-  [self scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
-}
-
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
   NSUInteger flags = [theEvent modifierFlags];
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
   unichar character = 0;
-  NSRect vRect, hiddRect;
-  NSPoint p;
-  float x, y, w, h;
 
   if ([characters length] > 0)
     {
@@ -5313,37 +5302,16 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
   switch (character)
     {
+    /* Paging, Home and End only scroll; the selection stays. */
     case NSPageUpFunctionKey:
-      [dsource stopRepNameEditing];
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      y = p.y - vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
-      return;
-
     case NSPageDownFunctionKey:
       [dsource stopRepNameEditing];
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      y = p.y + vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
+      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
       return;
 
-    /* Home and End only scroll; the selection stays. */
     case NSHomeFunctionKey:
-      [self scrollToEdge: YES];
-      return;
-
     case NSEndFunctionKey:
-      [self scrollToEdge: NO];
+      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
       return;
 
     case NSUpArrowFunctionKey:

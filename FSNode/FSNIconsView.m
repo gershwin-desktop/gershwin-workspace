@@ -2348,23 +2348,12 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 }
 
-- (void)scrollToEdge:(BOOL)top
-{
-  NSRect b = [self bounds];
-  BOOL atMaxY = (top != [self isFlipped]);
-
-  [self scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
-}
-
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
   NSUInteger flags = [theEvent modifierFlags];
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
   unichar character = 0;
-  NSRect vRect, hiddRect;
-  NSPoint p;
-  float x, y, w, h;
   FSNSelectionDirection direction;
 
   if ([characters length] > 0)
@@ -2372,36 +2361,15 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
   switch (character)
     {
+    /* Paging, Home and End only scroll; the selection stays. */
     case NSPageUpFunctionKey:
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      /* Up is toward smaller y in a flipped view (browser, spatial). */
-      y = [self isFlipped] ? p.y - vRect.size.height : p.y + vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
-      return;
-
     case NSPageDownFunctionKey:
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      y = [self isFlipped] ? p.y + vRect.size.height : p.y - vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
+      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
       return;
 
-    /* Home and End only scroll; the selection stays. */
     case NSHomeFunctionKey:
-      [self scrollToEdge: YES];
-      return;
-
     case NSEndFunctionKey:
-      [self scrollToEdge: NO];
+      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
       return;
 
     case NSUpArrowFunctionKey:
@@ -3618,7 +3586,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     {
       /* The top is the far end only for an unflipped view; viewer windows
        * use a flipped one, where this showed the last row on opening. */
-      [self scrollToEdge: YES];
+      FSNScrollViewToEdge(self, YES);
     }
 }
 

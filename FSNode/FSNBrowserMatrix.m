@@ -202,15 +202,15 @@
       }];
       return;
 
-    /* Home and End only scroll; the selection stays. */
+    /* Paging, Home and End only scroll; the selection stays. */
+    case NSPageUpFunctionKey:
+    case NSPageDownFunctionKey:
+      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
+      return;
+
     case NSHomeFunctionKey:
     case NSEndFunctionKey:
-      {
-        NSRect b = [self bounds];
-        BOOL atMaxY = ((character == NSHomeFunctionKey) != [self isFlipped]);
-
-        [self scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
-      }
+      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
       return;
 
     /* Return renames and Option-Return opens; the browser decides for

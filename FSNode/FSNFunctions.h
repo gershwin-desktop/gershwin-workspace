@@ -139,6 +139,13 @@ void showAlertNoPermission(Class c, NSString *name);
  * so every view reads Shift, Command, Option and Control the same way. */
 unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags);
 
+/* Page Up and Page Down: scrolls "view" in its scroll view by one visible
+ * height, up or down on screen whether or not it is flipped. Home and End:
+ * scrolls to its top or bottom edge. Neither changes the selection, in
+ * every kind of file view. */
+void FSNScrollViewByPage(NSView *view, BOOL down);
+void FSNScrollViewToEdge(NSView *view, BOOL top);
+
 /* Icon-position coordinate conversion (single source of truth).
  *
  * DS_Store Iloc / FinderInfo fdLocation use top-left origin (y grows down);
