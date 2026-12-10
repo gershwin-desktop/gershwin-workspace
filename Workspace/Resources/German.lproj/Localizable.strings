@@ -1396,3 +1396,5 @@
 "Are you sure you want to delete these %lu items?" = "Möchten Sie diese %lu Objekte wirklich löschen?";
 "This item will be deleted immediately. You can’t undo this action." = "Das Objekt wird sofort gelöscht. Dieser Vorgang kann nicht widerrufen werden.";
 "These items will be deleted immediately. You can’t undo this action." = "Die Objekte werden sofort gelöscht. Dieser Vorgang kann nicht widerrufen werden.";
+"Compress “%@”" = "„%@“ komprimieren";
+"Compress %lu Items" = "%lu Objekte komprimieren";

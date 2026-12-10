@@ -1784,6 +1784,28 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       return [selectedPaths count] > 0;
     }
 
+  /* Named after what it compresses, as the archive will be. */
+  if (sel_isEqual(action, @selector(compressFiles:)))
+    {
+      NSUInteger count = [selectedPaths count];
+
+      if (count == 1)
+        {
+          [anItem setTitle: [NSString stringWithFormat: NSLocalizedString(@"Compress “%@”", @""),
+                                      [[selectedPaths objectAtIndex: 0] lastPathComponent]]];
+        }
+      else if (count > 1)
+        {
+          [anItem setTitle: [NSString stringWithFormat: NSLocalizedString(@"Compress %lu Items", @""),
+                                      (unsigned long)count]];
+        }
+      else
+        {
+          [anItem setTitle: NSLocalizedString(@"Compress", @"")];
+        }
+      return count > 0;
+    }
+
   if (sel_isEqual(action, @selector(showOriginal:)))
     {
       return [FSNAlias canShowOriginalForPaths: selectedPaths];
@@ -5704,18 +5726,9 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 - (void)compressFiles:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
-  NSArray *selection = nil;
+  NSArray *selection = selectedPaths;
 
-  if (!kwin)
-    return;
-
-  if ([vwrsManager hasViewerWithWindow: kwin])
-    selection = [[[vwrsManager viewerWithWindow: kwin] nodeView] selectedPaths];
-  else if ([dtopManager hasWindow: kwin])
-    selection = [[dtopManager desktopView] selectedPaths];
-
-  if (!selection || [selection count] == 0)
+  if ([selection count] == 0)
     return;
 
   /* Build a default output name from the first item */
@@ -5751,18 +5764,9 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
  */
 - (void)extractArchive:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
-  NSArray *selection = nil;
+  NSArray *selection = selectedPaths;
 
-  if (!kwin)
-    return;
-
-  if ([vwrsManager hasViewerWithWindow: kwin])
-    selection = [[[vwrsManager viewerWithWindow: kwin] nodeView] selectedPaths];
-  else if ([dtopManager hasWindow: kwin])
-    selection = [[dtopManager desktopView] selectedPaths];
-
-  if (!selection || [selection count] != 1)
+  if ([selection count] != 1)
     return;
 
   NSString *archivePath = [selection objectAtIndex: 0];

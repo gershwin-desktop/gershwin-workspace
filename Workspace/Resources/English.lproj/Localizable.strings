@@ -1349,3 +1349,5 @@
 "Are you sure you want to delete these %lu items?" = "Are you sure you want to delete these %lu items?";
 "This item will be deleted immediately. You can’t undo this action." = "This item will be deleted immediately. You can’t undo this action.";
 "These items will be deleted immediately. You can’t undo this action." = "These items will be deleted immediately. You can’t undo this action.";
+"Compress “%@”" = "Compress “%@”";
+"Compress %lu Items" = "Compress %lu Items";
