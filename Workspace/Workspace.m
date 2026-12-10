@@ -5900,10 +5900,12 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
     {
       return win;
     }
+  /* The Dock is in front of every window and holds no items to act on. */
   e = [[NSApp orderedWindows] objectEnumerator];
   while ((win = [e nextObject]) != nil)
     {
-      if ([win isVisible] && [[win delegate] respondsToSelector: @selector(validateItem:)])
+      if ([win isVisible]
+          && ([vwrsManager hasViewerWithWindow: win] || [dtopManager hasWindow: win]))
         {
           return win;
         }
