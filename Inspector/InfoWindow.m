@@ -588,13 +588,12 @@ static NSString *accessTitle(InfoAccess access)
   finder = [FinderInfoModel modelForPath:_path];
   name = [_path lastPathComponent];
 
-  /* The node's name is what the desktop shows, "System Disk" for "/". */
   [_window setTitle:[NSString stringWithFormat:NSLocalizedString(@"%@ Info", @"Info window title"),
-                                               NSLocalizedString([node name], @"")]];
+                                               InfoDisplayName(node)]];
   [_iconView setPath:_path];
   [_iconView setImage:[[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_INFO_ICON_SIDE
                                                      forNode:node]];
-  [_titleField setStringValue:NSLocalizedString([node name], @"")];
+  [_titleField setStringValue:InfoDisplayName(node)];
   [_headerDate
       setStringValue:[NSString stringWithFormat:NSLocalizedString(@"Modified: %@", @"Info header"),
                                                 InfoDateDescription([_info modificationDate],

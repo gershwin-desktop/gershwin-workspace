@@ -143,7 +143,7 @@
                                   : [[FSNodeRep sharedInstance]
                                       iconOfSize: (int)METRICS_INFO_PREVIEW_SIDE
                                          forNode: node]];
-      [_nameField setStringValue: NSLocalizedString ([node name], @"")];
+      [_nameField setStringValue: InfoDisplayName(node)];
       [_kindValue setStringValue: [node typeDescription]];
       /* A folder's size takes a walk through it; the Info window takes it. */
       [_sizeValue setStringValue: [info isDirectory]
