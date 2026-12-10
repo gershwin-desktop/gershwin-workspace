@@ -2134,7 +2134,9 @@ compareOptional(id a, id b)
   rep = [selected objectAtIndex: 0];
   if (inward)
     {
-      if ([self isRepExpandable: rep] && [self isRepExpanded: rep] == NO)
+      /* Option opens every level below too, even when the folder itself
+         is open already. */
+      if ([self isRepExpandable: rep] && ([self isRepExpanded: rep] == NO || recursively))
         {
           [self setRep: rep expanded: YES recursively: recursively];
           return;
