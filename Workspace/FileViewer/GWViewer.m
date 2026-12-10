@@ -1058,9 +1058,8 @@ static BOOL hasLastExtents_ = NO;
   ASSIGN (lastSelection, newsel);
   [self updeateInfoLabels]; 
 
-  /* Show the Contents inspector for the newly selected file in the
-   * rightmost browser preview pane.  Guarded: the inspector machinery must
-   * never break selection or opening of files. */
+  /* Show the newly selected file in the preview pane.  Guarded: the
+   * preview must never break selection or opening of files. */
   if (previewPane) {
     NS_DURING
       {

@@ -32,7 +32,6 @@ obj
 derived_src
 
 # Build results
-*.inspector
 *.app
 *.thumb
 *.mdm

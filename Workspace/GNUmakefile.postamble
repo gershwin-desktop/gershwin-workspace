@@ -10,7 +10,6 @@ before-all::
 	$(MKDIRS) ./$(GNUSTEP_OBJ_DIR)/FileViewer
 	$(MKDIRS) ./$(GNUSTEP_OBJ_DIR)/Preferences
 	$(MKDIRS) ./$(GNUSTEP_OBJ_DIR)/Dialogs
-	$(MKDIRS) ./$(GNUSTEP_OBJ_DIR)/Fiend
 	$(MKDIRS) ./$(GNUSTEP_OBJ_DIR)/History
 
 # Things to do after compiling
