@@ -77,6 +77,26 @@
 static const CGFloat GWCascadeStep = 22.0;
 
 
+/* The path bar starts at the disk that holds the shown folder, which is
+ * how people think of a location, rather than at whatever folder the
+ * window was opened on. A virtual network node has no disk above it, so
+ * its path bar starts at the window's own base. */
+static NSArray *pathBarComponents(FSNode *base, FSNode *node)
+{
+  FSNode *volume = node;
+
+  if ([base isKindOfClass: [NetworkFSNode class]]) {
+    return [FSNode nodeComponentsFromNode: base toNode: node];
+  }
+
+  while (([volume isMountPoint] == NO)
+         && ([[volume parentPath] isEqualToString: [volume path]] == NO)) {
+    volume = [FSNode nodeWithPath: [volume parentPath]];
+  }
+
+  return [FSNode nodeComponentsFromNode: volume toNode: node];
+}
+
 /* Helper function to get volume information using statvfs */
 #ifdef _WIN32
 static BOOL getVolumeInfo(const char *path, unsigned long long *total,
@@ -1080,9 +1100,9 @@ static BOOL hasLastExtents_ = NO;
     }
   }
     
+  [pathsView showPathComponents: pathBarComponents(baseNode, node) selection: newsel];
+
   components = [FSNode nodeComponentsFromNode: baseNode toNode: node];
-  
-  [pathsView showPathComponents: components selection: newsel];
 
   if ([node isDirectory] && ([newsel count] == 1)) {
     if ([nodeView isSingleNode] && ([node isEqual: [nodeView shownNode]] == NO)) {
@@ -1135,9 +1155,19 @@ static BOOL hasLastExtents_ = NO;
 - (void)pathsViewDidSelectIcon:(id)icon
 {
   FSNode *node = [icon node];
-  int index = [icon gridIndex];
-  
-  if ([node isDirectory] && (([node isPackage] == NO) || (index == 0))) {
+
+  if ([node isDirectory] == NO) {
+    return;
+  }
+  if ([node isPackage] && ([node isEqual: baseNode] == NO)) {
+    return;
+  }
+
+  if (([node isEqual: baseNode] == NO) && ([node isSubnodeOfNode: baseNode] == NO)) {
+    /* An item above the window's base leaves the folder the window was
+     * opened on, so the window takes that item as its new base. */
+    [self openNodeInPlace: node];
+  } else {
     if ([nodeView isSingleNode]) {
       [nodeView showContentsOfNode: node];
       [self scrollToBeginning];
@@ -1569,8 +1599,8 @@ static BOOL hasLastExtents_ = NO;
 
   [self setWindowTitleForNode: baseNode];
 
-  /* Reset the path bar to show only the new base */
-  [pathsView showPathComponents: baseNodeArray selection: baseNodeArray];
+  [pathsView showPathComponents: pathBarComponents(baseNode, baseNode)
+                       selection: baseNodeArray];
 
   /* Network observer follows the current base */
   [nc removeObserver: self
