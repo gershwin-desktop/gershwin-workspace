@@ -289,11 +289,11 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 {
   /* "Icon\r" holds a folder's custom icon in its resource fork; Finder
    * never lists it, and it must not depend on the hide-system-files
-   * setting that governs the invisible flag. */
-  return ([name isEqualToString: @".DS_Store"]
-          || [name hasPrefix: @"._"]
-          || [name isEqualToString: @"__MACOSX"]
-          || [name isEqualToString: @"Icon\r"]);
+   * setting that governs the invisible flag. ".gwsort" holds the folder's
+   * sort order, which the user changes through the View menu, not as a file. */
+  return ([name isEqualToString:@".DS_Store"] || [name isEqualToString:@".gwsort"] ||
+          [name hasPrefix:@"._"] || [name isEqualToString:@"__MACOSX"] ||
+          [name isEqualToString:@"Icon\r"]);
 }
 
 + (FSNodeRep *)sharedInstance
@@ -549,6 +549,28 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
   } 
   
   return defSortOrder;
+}
+
+- (BOOL)setSortOrder:(FSNInfoType)order forDirectory:(NSString *)dirpath
+{
+  NSDictionary *sortDict;
+
+  if ([fm isWritableFileAtPath:dirpath] == NO) {
+    return NO;
+  }
+
+  sortDict = [NSDictionary dictionaryWithObject:[NSString stringWithFormat:@"%d", (int)order]
+                                         forKey:@"sort"];
+  if ([sortDict writeToFile:[dirpath stringByAppendingPathComponent:@".gwsort"]
+                 atomically:YES] == NO) {
+    return NO;
+  }
+
+  [[NSDistributedNotificationCenter defaultCenter]
+      postNotificationName:@"GWSortTypeDidChangeNotification"
+                    object:dirpath
+                  userInfo:sortDict];
+  return YES;
 }
 
 - (SEL)compareSelectorForDirectory:(NSString *)dirpath

@@ -663,19 +663,21 @@ static Workspace *gworkspace = nil;
   menuItem = [menu addItemWithTitle:_(@"Sort By") action:NULL keyEquivalent:@""];
   subMenu = AUTORELEASE ([NSMenu new]);
   [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Name") action:@selector(notImplemented:) keyEquivalent:@""];
+  menuItem = [subMenu addItemWithTitle:_(@"Name") action:@selector(sortBy:) keyEquivalent:@""];
   [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Kind") action:@selector(notImplemented:) keyEquivalent:@""];
+  [menuItem setTag:FSNInfoNameType];
+  menuItem = [subMenu addItemWithTitle:_(@"Kind") action:@selector(sortBy:) keyEquivalent:@""];
   [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Date Modified") action:@selector(notImplemented:) keyEquivalent:@""];
+  [menuItem setTag:FSNInfoKindType];
+  menuItem = [subMenu addItemWithTitle:_(@"Date Modified")
+                                action:@selector(sortBy:)
+                         keyEquivalent:@""];
   [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Date Created") action:@selector(notImplemented:) keyEquivalent:@""];
+  [menuItem setTag:FSNInfoDateType];
+  menuItem = [subMenu addItemWithTitle:_(@"Size") action:@selector(sortBy:) keyEquivalent:@""];
   [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Size") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Tags") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
+  [menuItem setTag:FSNInfoSizeType];
+
   [menu addItem:[NSMenuItem separatorItem]];
   
   menuItem = [menu addItemWithTitle:_(@"Clean Up") action:@selector(cleanUp:) keyEquivalent:@""];
@@ -1810,6 +1812,17 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     {
       return [FSNAlias canShowOriginalForPaths: selectedPaths];
     }
+
+  /* The order belongs to the folder, so it can only change where the user
+   * may write; the check mark shows the order the front window uses. */
+  if (sel_isEqual(action, @selector(sortBy:))) {
+    NSString *dir = [self _sortableDirectoryForMenu];
+    BOOL current = (dir != nil && [[FSNodeRep sharedInstance] sortOrderForDirectory:dir] ==
+                                      (unsigned int)[anItem tag]);
+
+    [anItem setState:current ? NSOnState : NSOffState];
+    return (dir != nil);
+  }
 
   // Always-enabled app-level commands
   if (sel_isEqual(action, @selector(showViewer:))
@@ -5620,6 +5633,25 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
     [iconView setCustomIconPositions: nil];
 
   [self cleanUpWithSort: sortType iconView: iconView sortSelector: sortSel];
+}
+
+- (NSString *)_sortableDirectoryForMenu
+{
+  NSString *dir = [[[self _viewerForKeyWindow] shownNode] path];
+
+  if (dir == nil || [fm isWritableFileAtPath:dir] == NO) {
+    return nil;
+  }
+  return dir;
+}
+
+- (void)sortBy:(id)sender
+{
+  NSString *dir = [self _sortableDirectoryForMenu];
+
+  if (dir != nil) {
+    [[FSNodeRep sharedInstance] setSortOrder:(FSNInfoType)[sender tag] forDirectory:dir];
+  }
 }
 
 - (void)alignLogically:(id)sender

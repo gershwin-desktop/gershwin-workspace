@@ -483,6 +483,11 @@ enum
 
 - (unsigned int)sortOrderForDirectory:(NSString *)dirpath;
 
+/* Stores the order in the folder itself, so every window showing it and the
+ * folder Inspector agree, and tells them to re-sort. Returns NO for a folder
+ * the user cannot write, which keeps the default order. */
+- (BOOL)setSortOrder:(FSNInfoType)order forDirectory:(NSString *)dirpath;
+
 - (SEL)compareSelectorForDirectory:(NSString *)dirpath;
 
 - (void)setHideSysFiles:(BOOL)value;

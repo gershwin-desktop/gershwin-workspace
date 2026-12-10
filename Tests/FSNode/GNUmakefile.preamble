@@ -138,6 +138,9 @@ t_FSNAliasOwnership_TOOL_LIBS += -lgnustep-gui
 
 t_FSNInternalMetadataName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                        -lFSNode -lgnustep-gui
+# The sort order View > Sort By stores in a folder.
+t_FSNSortOrderForDirectory_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                        -lFSNode -lgnustep-gui
 
 # The rules of Workspace's thumbnail store, Foundation only.
 t_GWThumbnailFormat_OBJC_FILES += ../../FSNode/GWThumbnailFormat.m
