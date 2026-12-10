@@ -43,7 +43,7 @@
 
 "Type" = "Typ";
 
-"You can't rename an object that is in the Recycler" = "Sie k\u00f6nnen kein Objekt umbenennen, das sich im Papierkorb befindet";
+"You can't rename an object that is in the Recycler" = "Objekte im Papierkorb können nicht umbenannt werden.";
 
 "You do not have write permission for" = "Sie haben keine Schreibrechte f\u00fcr";
 

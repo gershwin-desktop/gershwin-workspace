@@ -244,7 +244,6 @@
 
 "Desktop" = "Desktop";
 
-"Destroy" = "Destroy";
 
 "Destroying" = "Destroying";
 
@@ -277,7 +276,7 @@
 
 "Empty Trash" = "Empty Trash";
 
-"Empty the Recycler?" = "Empty the Trash?";
+"Empty the Recycler?" = "Are you sure you want to permanently erase the items in the Trash?";
 
 "Enclosing Folder" = "Enclosing Folder";
 
@@ -935,19 +934,19 @@
 
 "You can get help by pressing the Option key (the mouse cursor becomes a question mark) and then clicking on any user interface element." = "You can get help by pressing the Option key (the mouse cursor becomes a question mark) and then clicking on any user interface element.";
 
-"You can't create a new file in the Recycler!" = "You can't create a new file in the Recycler!";
+"You can't create a new file in the Recycler!" = "You can’t create a new file in the Trash.";
 
-"You can't create a new folder in the Recycler!" = "You can't create a new folder in the Recycler!";
+"You can't create a new folder in the Recycler!" = "You can’t create a new folder in the Trash.";
 
-"You can't do this in the Recycler!" = "You can't do this in the Recycler!";
+"You can't do this in the Recycler!" = "You can’t do this in the Trash.";
 
 "You can't dock multiple paths!" = "You can't dock multiple paths!";
 
-"You can't duplicate files in the Recycler!" = "You can't duplicate files in the Recycler!";
+"You can't duplicate files in the Recycler!" = "Items in the Trash can’t be duplicated.";
 
 "You can't move objects with multiple parent paths!" = "You can't move objects with multiple parent paths!";
 
-"You can't open a document that is in the Recycler!" = "You can't open a document that is in the Recycler!";
+"You can't open a document that is in the Recycler!" = "The document can’t be opened because it is in the Trash. To use it, drag it out of the Trash first.";
 
 "You can't remove the last layer!" = "You can't remove the last layer!";
 
@@ -1332,3 +1331,9 @@
 "Some items with the same names already exist in this location. Do you want to replace them?" = "Some items with the same names already exist in this location. Do you want to replace them?";
 "Replace" = "Replace";
 "Replace Only Older Items" = "Replace Only Older Items";
+
+/* Trash and deleting */
+"You can't create aliases in the Recycler!" = "You can’t make aliases of items in the Trash.";
+"Empty Trash..." = "Empty Trash...";
+"Delete Immediately..." = "Delete Immediately...";
+"Delete Immediately" = "Delete Immediately";

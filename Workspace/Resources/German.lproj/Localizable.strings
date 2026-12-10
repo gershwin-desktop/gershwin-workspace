@@ -250,7 +250,6 @@
 
 "Desktop" = "Schreibtisch";
 
-"Destroy" = "Vernichten";
 
 "Destroying" = "Vernichte";
 
@@ -285,7 +284,7 @@
 
 "Empty Trash" = "Papierkorb leeren";
 
-"Empty the Recycler?" = "Papierkorb leeren?";
+"Empty the Recycler?" = "Möchten Sie die Objekte im Papierkorb wirklich endgültig löschen?";
 
 "Enclosing Folder" = "\u00dcbergeordneter Ordner";
 
@@ -969,19 +968,19 @@
 
 "You can get help by pressing the Option key (the mouse cursor becomes a question mark) and then clicking on any user interface element." = "Sie erhalten Hilfe, indem Sie die Wahltaste dr\u00fccken (der Mauszeiger wird zu einem Fragezeichen) und dann auf ein beliebiges Benutzeroberfl\u00e4chenelement klicken.";
 
-"You can't create a new file in the Recycler!" = "Sie k\u00f6nnen keine neue Datei im Papierkorb erstellen!";
+"You can't create a new file in the Recycler!" = "Im Papierkorb kann keine neue Datei erstellt werden.";
 
-"You can't create a new folder in the Recycler!" = "Sie k\u00f6nnen keinen neuen Ordner im Papierkorb erstellen!";
+"You can't create a new folder in the Recycler!" = "Im Papierkorb kann kein neuer Ordner erstellt werden.";
 
-"You can't do this in the Recycler!" = "Sie k\u00f6nnen dies nicht im Papierkorb tun!";
+"You can't do this in the Recycler!" = "Dies ist im Papierkorb nicht möglich.";
 
 "You can't dock multiple paths!" = "Sie können keine mehrfachen Pfade andocken!";
 
-"You can't duplicate files in the Recycler!" = "Sie k\u00f6nnen keine Dateien im Papierkorb duplizieren!";
+"You can't duplicate files in the Recycler!" = "Objekte im Papierkorb können nicht dupliziert werden.";
 
 "You can't move objects with multiple parent paths!" = "Sie k\u00f6nnen Objekte mit mehreren \u00fcbergeordneten Pfaden nicht verschieben!";
 
-"You can't open a document that is in the Recycler!" = "Sie k\u00f6nnen kein Dokument \u00f6ffnen, das sich im Papierkorb befindet!";
+"You can't open a document that is in the Recycler!" = "Das Dokument kann nicht geöffnet werden, weil es sich im Papierkorb befindet. Ziehen Sie es zuerst aus dem Papierkorb.";
 
 "You can't remove the last layer!" = "Sie können die letzte Schicht nicht entfernen!";
 
@@ -1379,3 +1378,9 @@
 "Some items with the same names already exist in this location. Do you want to replace them?" = "Einige Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie ersetzen?";
 "Replace" = "Ersetzen";
 "Replace Only Older Items" = "Nur ältere Objekte ersetzen";
+
+/* Trash and deleting */
+"You can't create aliases in the Recycler!" = "Von Objekten im Papierkorb können keine Aliasse erstellt werden.";
+"Empty Trash..." = "Papierkorb leeren ...";
+"Delete Immediately..." = "Sofort löschen ...";
+"Delete Immediately" = "Sofort löschen";

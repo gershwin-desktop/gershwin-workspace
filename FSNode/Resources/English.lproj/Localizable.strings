@@ -45,7 +45,7 @@
 
 "Type" = "Type";
 
-"You can't rename an object that is in the Recycler" = "You can't rename an object that is in the Recycler";
+"You can't rename an object that is in the Recycler" = "Items in the Trash can’t be renamed.";
 
 "You do not have write permission for" = "You do not have write permission for";
 

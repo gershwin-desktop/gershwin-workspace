@@ -390,7 +390,8 @@ static Workspace *gworkspace = nil;
   
   [mainMenu addItem:[NSMenuItem separatorItem]];
   
-  menuItem = [mainMenu addItemWithTitle:_(@"Empty Trash") action:@selector(emptyTrash:) keyEquivalent:@""];
+  menuItem = [mainMenu addItemWithTitle:_(@"Empty Trash...") action:@selector(emptyTrash:) keyEquivalent:@"\x7f"];
+  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
   [menuItem setTarget:self];
   
   [mainMenu addItem:[NSMenuItem separatorItem]];
@@ -479,7 +480,7 @@ static Workspace *gworkspace = nil;
   [menuItem setKeyEquivalent:@"\x7f"]; // Backspace
   [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask];
   [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Destroy") action:@selector(deleteFiles:) keyEquivalent:@""];
+  menuItem = [menu addItemWithTitle:_(@"Delete Immediately...") action:@selector(deleteFiles:) keyEquivalent:@""];
   [menuItem setTarget:self];
   
   [menu addItem:[NSMenuItem separatorItem]];
