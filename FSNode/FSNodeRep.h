@@ -528,25 +528,11 @@ enum
 
 - (NSArray *)hiddenPaths;
 
-- (void)lockNode:(FSNode *)node;
-
-- (void)lockPath:(NSString *)path;
-
-- (void)lockNodes:(NSArray *)nodes;
-
 - (void)lockPaths:(NSArray *)paths;
-
-- (void)unlockNode:(FSNode *)node;
-
-- (void)unlockPath:(NSString *)path;
-
-- (void)unlockNodes:(NSArray *)nodes;
 
 - (void)unlockPaths:(NSArray *)paths;
 
 - (BOOL)isNodeLocked:(FSNode *)node;
-
-- (BOOL)isPathLocked:(NSString *)path;
 
 - (void)setVolumes:(NSArray *)vls;
 

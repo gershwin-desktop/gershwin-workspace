@@ -623,39 +623,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
   return hiddenPaths;
 }
 
-- (void)lockNode:(FSNode *)node
-{
-  NSString *path = [node path];
-    
-  if ([lockedPaths containsObject: path] == NO)
-    {
-      [lockedPaths addObject: path];
-    }
-}
-
-- (void)lockPath:(NSString *)path
-{
-  if ([lockedPaths containsObject: path] == NO)
-    {
-      [lockedPaths addObject: path];
-    }
-}
-
-- (void)lockNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-	  
-  for (i = 0; i < [nodes count]; i++)
-    {
-      NSString *path = [[nodes objectAtIndex: i] path];
-    
-      if ([lockedPaths containsObject: path] == NO)
-	{
-	  [lockedPaths addObject: path];
-	}
-    }
-}
-
 - (void)lockPaths:(NSArray *)paths
 {
   NSUInteger i;
@@ -667,39 +634,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
       if ([lockedPaths containsObject: path] == NO)
 	{
 	  [lockedPaths addObject: path];
-	}
-    }
-}
-
-- (void)unlockNode:(FSNode *)node
-{
-  NSString *path = [node path];
-
-  if ([lockedPaths containsObject: path])
-    {
-      [lockedPaths removeObject: path];
-    }
-}
-
-- (void)unlockPath:(NSString *)path
-{
-  if ([lockedPaths containsObject: path])
-    {
-      [lockedPaths removeObject: path];
-    }
-}
-
-- (void)unlockNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-	  
-  for (i = 0; i < [nodes count]; i++)
-    {
-      NSString *path = [[nodes objectAtIndex: i] path];
-	
-      if ([lockedPaths containsObject: path])
-	{
-	  [lockedPaths removeObject: path];
 	}
     }
 }
@@ -734,24 +668,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
       if (isSubpathOfPath(lpath, path)) {
         return YES;
       }
-    }
-  
-  return NO;
-}
-
-- (BOOL)isPathLocked:(NSString *)path
-{
-  NSUInteger i;  
-  
-  if ([lockedPaths containsObject: path])
-    return YES;
-  
-  for (i = 0; i < [lockedPaths count]; i++)
-    {
-      NSString *lpath = [lockedPaths objectAtIndex: i];
-      
-      if (isSubpathOfPath(lpath, path))
-        return YES;
     }
   
   return NO;
