@@ -4588,16 +4588,32 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   }
   sourcePaths = [pb propertyListForType:NSFilenamesPboardType];
   cut = [fileOpsManager filenamesWasCut];
-  if ([sourcePaths count] == 0 || [nodeView validatePasteOfFilenames:sourcePaths
-                                                              wasCut:cut] == NO) {
+  if ([sourcePaths count] == 0) {
     return;
   }
-
   source = [[sourcePaths objectAtIndex:0] stringByDeletingLastPathComponent];
   files = [NSMutableArray array];
   for (NSString *spath in sourcePaths) {
     [files addObject:[spath lastPathComponent]];
   }
+
+  /* Copies pasted where they came from are duplicates beside the
+   * originals; the views refuse a paste onto the items themselves. */
+  if (cut == NO && [source isEqual:[[nodeView shownNode] path]] &&
+      [[nodeView shownNode] isWritable]) {
+    NSInteger tag;
+
+    [self performFileOperation:NSWorkspaceDuplicateOperation
+                        source:source
+                   destination:source
+                         files:files
+                           tag:&tag];
+    return;
+  }
+  if ([nodeView validatePasteOfFilenames:sourcePaths wasCut:cut] == NO) {
+    return;
+  }
+
   if (cut == NO) {
     operation = NSWorkspaceCopyOperation;
   } else if ([source isEqual:trashPath]) {
