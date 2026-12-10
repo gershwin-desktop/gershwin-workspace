@@ -2,9 +2,7 @@
 
 " is already in use!" = " is already in use!";
 
-"%d:%02d remaining" = "%d:%02d remaining";
 
-"%d:%02d:%02d remaining" = "%d:%02d:%02d remaining";
 
 "(failed to launch)" = "(failed to launch)";
 
@@ -136,9 +134,7 @@
 
 "Cancel" = "Cancel";
 
-"Cancel Write" = "Cancel Write";
 
-"Cancel Write?" = "Cancel Write?";
 
 
 "Cannot Mount" = "Cannot Mount";
@@ -204,7 +200,6 @@
 
 "Continue" = "Continue";
 
-"Continue Writing" = "Continue Writing";
 
 "Copy" = "Copy";
 
@@ -348,7 +343,6 @@
 
 "Forward" = "Forward";
 
-"From:" = "From:";
 
 "GNUstep Workspace Manager" = "GNUstep Workspace Manager";
 
@@ -848,7 +842,6 @@
 
 "Title Width" = "Title Width";
 
-"To:" = "To:";
 
 "Tools" = "Tools";
 
@@ -874,7 +867,6 @@
 
 "Unmount failed." = "Unmount failed.";
 
-"Unmounting partitions..." = "Unmounting partitions...";
 
 "Up" = "Up";
 
@@ -892,7 +884,6 @@
 
 "Utilities" = "Utilities";
 
-"Verifying..." = "Verifying...";
 
 "Videos" = "Videos";
 
@@ -932,7 +923,6 @@
 
 "Writing image" = "Writing image";
 
-"Writing image to device..." = "Writing image to device...";
 
 "X11 Server" = "X11 Server";
 
@@ -1327,3 +1317,9 @@
 "Expanding “%@”" = "Expanding “%@”";
 "“%@” could not be created." = "“%@” could not be created.";
 "“%@” could not be expanded." = "“%@” could not be expanded.";
+
+/* Writing disk images and erasing disks */
+"Preparing to write “%@”..." = "Preparing to write “%@”...";
+"Writing “%@”" = "Writing “%@”";
+"Verifying “%@”" = "Verifying “%@”";
+"Erasing “%@”" = "Erasing “%@”";

@@ -252,7 +252,6 @@ Error: %@";
 
 
 
-"From:" = "De:";
 
 "GNUstep Workspace Manager" = "Gerenciador de Workspace GNUstep";
 
@@ -582,7 +581,6 @@ Do you want to restart it?";
 
 "Title Width" = "Tamano do Título";
 
-"To:" = "Para:";
 
 
 "Tools Inspector" = "Inspetor de Ferramentas";
@@ -847,7 +845,6 @@ for";
 
 "Mount Failed" = "Montagem falhou";
 
-"Verifying..." = "A verificar...";
 
 "Preparing..." = "A preparar...";
 
@@ -1035,7 +1032,6 @@ for";
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "A operação de gravação foi cancelada. O dispositivo de destino pode estar num estado inconsistente e deve ser reformatado antes de ser utilizado.";
 
-"Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted." = "Tem a certeza de que deseja cancelar?\n\nO dispositivo de destino pode ficar num estado inconsistente e precisará de ser reformatado.";
 
 "Erases all data on %@ and reformats as FAT32.\n\nDevice: %@%@%@\n\nPartitions:\n%@\nThis cannot be undone." = "Apaga todos os dados em %@ e reformata como FAT32.\n\nDispositivo : %@%@%@\n\nPartições :\n%@\nEsta operação é irreversível.";
 
@@ -1137,13 +1133,11 @@ for";
 
 "during the file operations" = "durante as operações de ficheiros";
 
-"Writing image to device..." = "A escrever imagem no dispositivo...";
 
 "Enter credentials for %@:" = "Introduza as credenciais para %@ :";
 
 "Failed to unmount %@: %@" = "Falha ao desmontar %@ : %@";
 
-"Unmounting partitions..." = "A desmontar partições...";
 
 "updater connection died!" = "ligação de atualização interrompida!";
 
@@ -1209,7 +1203,6 @@ for";
 
 "Cannot access %@" = "Não é possível aceder a %@";
 
-"Continue Writing" = "Continuar gravação";
 
 "ISO File Dropped" = "Ficheiro ISO largado";
 
@@ -1246,7 +1239,6 @@ for";
 
 "without one of" = "sem um de";
 
-"Cancel Write?" = "Cancelar gravação?";
 
 "date modified" = "data de modificação";
 
@@ -1265,7 +1257,6 @@ for";
 
 "Cannot Mount" = "Não é possível montar";
 
-"Cancel Write" = "Cancelar gravação";
 
 "Close Window" = "Fechar janela";
 

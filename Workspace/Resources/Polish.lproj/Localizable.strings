@@ -257,7 +257,6 @@ Error: %@";
 
 
 
-"From:" = "Z:";
 
 "GNUstep Workspace Manager" = "Menedżer przestrzeni roboczej GNUstep";
 
@@ -638,7 +637,6 @@ Do you want to restart it?";
 
 "Title Width" = "Szerokość tytułu";
 
-"To:" = "Do:";
 
 
 "Tools Inspector" = "Inspektor narzędzi";

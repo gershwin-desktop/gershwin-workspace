@@ -246,7 +246,6 @@
 
 
 
-"From:" = "Da:";
 
 "GNUstep Workspace Manager" = "Workspace Manager per GNUstep";
 
@@ -653,7 +652,6 @@
 
 "Title Width" = "Larg. Titolo";
 
-"To:" = "A:";
 
 "Tools" = "Strumenti";
 
@@ -893,7 +891,6 @@
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "L'operazione di scrittura è stata annullata. Il dispositivo di destinazione potrebbe essere in uno stato incoerente e dovrebbe essere riformattato prima dell'uso.";
 
-"Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted." = "Sei sicuro di voler annullare?\n\nIl dispositivo di destinazione potrebbe rimanere in uno stato incoerente e dovrà essere riformattato.";
 
 "Could not find formatdisk-helper. Please reinstall Workspace tools." = "Impossibile trovare formatdisk-helper. Reinstalla gli strumenti Workspace.";
 
@@ -991,7 +988,6 @@
 
 "URL must include a hostname" = "L'URL deve includere un nome host";
 
-"Writing image to device..." = "Scrittura immagine sul dispositivo...";
 
 "Enter credentials for %@:" = "Inserisci credenziali per %@ :";
 
@@ -1003,7 +999,6 @@
 
 "Failed to unmount %@: %@" = "Smontaggio di %@ fallito : %@";
 
-"Unmounting partitions..." = "Smontaggio partizioni...";
 
 "updater connection died!" = "connessione aggiornamento interrotta!";
 
@@ -1019,7 +1014,6 @@
 
 "Connect to SFTP Server" = "Connetti al server SFTP";
 
-"%d:%02d:%02d remaining" = "%d:%02d:%02d rimanenti";
 
 "Cycle Through Windows" = "Scorri le finestre";
 
@@ -1081,7 +1075,6 @@
 
 "No name supplied!" = "Nessun nome fornito!";
 
-"%d:%02d remaining" = "%d:%02d rimanenti";
 
 "Enclosing Folder" = "Cartella superiore";
 
@@ -1089,7 +1082,6 @@
 
 "Network Location" = "Posizione di rete";
 
-"Continue Writing" = "Continua scrittura";
 
 "ISO File Dropped" = "File ISO rilasciato";
 
@@ -1147,7 +1139,6 @@
 
 "WebDAV Server" = "Server WebDAV";
 
-"Cancel Write?" = "Annullare la scrittura?";
 
 "Format Failed" = "Formattazione fallita";
 
@@ -1181,9 +1172,7 @@
 
 "Cannot Mount" = "Impossibile montare";
 
-"Cancel Write" = "Annulla scrittura";
 
-"Verifying..." = "Verifica...";
 
 "Preparing..." = "Preparazione...";
 

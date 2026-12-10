@@ -221,7 +221,6 @@ GWFontWatcher.m \
 ISOWrite/ISOWriteHandler.m \
 ISOWrite/ISOWriteOperation.m \
 ISOWrite/BlockDeviceInfo.m \
-ISOWrite/ISOWriteProgressWindow.m \
 ISOWrite/DiskFormatOperation.m \
 ISOWrite/DeviceEraseConfirmation.m \
 

@@ -6268,28 +6268,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
       continue;
     }
 
-    NSString *errorMessage = nil;
-    BOOL ok = [DiskFormatOperation formatMountPoint:mountPoint error:&errorMessage];
-    if (!ok) {
-      NSString *errorText = errorMessage;
-      if (!errorText || [errorText length] == 0) {
-        errorText = NSLocalizedString(@"Formatting failed.", @"");
-      }
-
-      NSRunAlertPanel(NSLocalizedString(@"Format Failed", @""),
-                      @"%@",
-                      NSLocalizedString(@"OK", @""),
-                      nil,
-                      nil,
-                      errorText);
-      continue;
-    }
-
-    NSRunAlertPanel(NSLocalizedString(@"Format Complete", @""),
-                    NSLocalizedString(@"The disk was formatted as FAT32.", @""),
-                    NSLocalizedString(@"OK", @""),
-                    nil,
-                    nil);
+    [DiskFormatOperation formatMountPoint:mountPoint];
   }
 }
 

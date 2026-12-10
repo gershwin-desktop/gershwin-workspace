@@ -257,7 +257,6 @@ Error: %@";
 
 
 
-"From:" = "De:";
 
 "GNUstep Workspace Manager" = "Gestor de Escritorio de GNUstep";
 
@@ -638,7 +637,6 @@ Do you want to restart it?";
 
 "Title Width" = "Anchura del título";
 
-"To:" = "A:";
 
 
 "Tools Inspector" = "Inspector de herramientas";
@@ -939,7 +937,6 @@ for";
 
 "URL must include a hostname" = "La URL debe incluir un nombre de host";
 
-"Writing image to device..." = "Escribiendo imagen en el dispositivo...";
 
 "Enter credentials for %@:" = "Introduzca credenciales para %@ :";
 
@@ -951,7 +948,6 @@ for";
 
 "Failed to unmount %@: %@" = "Error al desmontar %@ : %@";
 
-"Unmounting partitions..." = "Desmontando particiones...";
 
 "updater connection died!" = "conexión de actualización interrumpida";
 
@@ -967,7 +963,6 @@ for";
 
 "Connect to SFTP Server" = "Conectar al servidor SFTP";
 
-"%d:%02d:%02d remaining" = "%d:%02d:%02d restante";
 
 "Cycle Through Windows" = "Recorrer ventanas";
 
@@ -1025,7 +1020,6 @@ for";
 
 "No name supplied!" = "¡No se proporcionó ningún nombre!";
 
-"%d:%02d remaining" = "%d:%02d restante";
 
 "Enclosing Folder" = "Carpeta contenedora";
 
@@ -1033,7 +1027,6 @@ for";
 
 "Network Location" = "Ubicación de red";
 
-"Continue Writing" = "Continuar escritura";
 
 "ISO File Dropped" = "Archivo ISO soltado";
 
@@ -1091,7 +1084,6 @@ for";
 
 "WebDAV Server" = "Servidor WebDAV";
 
-"Cancel Write?" = "¿Cancelar escritura?";
 
 "Format Failed" = "Formateo fallido";
 
@@ -1125,9 +1117,7 @@ for";
 
 "Cannot Mount" = "No se puede montar";
 
-"Cancel Write" = "Cancelar escritura";
 
-"Verifying..." = "Verificando...";
 
 "Preparing..." = "Preparando...";
 

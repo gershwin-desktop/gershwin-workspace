@@ -242,7 +242,6 @@
 
 
 
-"From:" = "Van:";
 
 
 
@@ -581,7 +580,6 @@
 
 "Title Width" = "Titelbreedte";
 
-"To:" = "Naar:";
 
 "Tools" = "Hulpmiddelen";
 
@@ -858,7 +856,6 @@
 
 "Mount Failed" = "Mounten mislukt";
 
-"Verifying..." = "Controleren...";
 
 "Preparing..." = "Voorbereiden...";
 
@@ -1046,7 +1043,6 @@
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "De schrijfbewerking is geannuleerd. Het doelapparaat kan in een inconsistente staat verkeren en moet opnieuw worden geformatteerd voor gebruik.";
 
-"Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted." = "Weet u zeker dat u wilt annuleren?\n\nHet doelapparaat kan in een inconsistente staat achterblijven en moet opnieuw worden geformatteerd.";
 
 "Could not find formatdisk-helper. Please reinstall Workspace tools." = "Kan formatdisk-helper niet vinden. Installeer de Workspace-hulpmiddelen opnieuw.";
 
@@ -1146,7 +1142,6 @@
 
 "during the file operations" = "tijdens de bestandsbewerkingen";
 
-"Writing image to device..." = "Bezig met schrijven van image naar apparaat...";
 
 "Enter credentials for %@:" = "Voer inloggegevens in voor %@ :";
 
@@ -1154,7 +1149,6 @@
 
 "Failed to unmount %@: %@" = "Ontkoppelen van %@ mislukt : %@";
 
-"Unmounting partitions..." = "Partities ontkoppelen...";
 
 "updater connection died!" = "updater-verbinding verbroken!";
 
@@ -1216,7 +1210,6 @@
 
 "Cannot access %@" = "Kan geen toegang krijgen tot %@";
 
-"Continue Writing" = "Doorgaan met schrijven";
 
 "ISO File Dropped" = "ISO-bestand neergezet";
 
@@ -1251,7 +1244,6 @@
 
 "without one of" = "zonder een van";
 
-"Cancel Write?" = "Schrijven annuleren?";
 
 "date modified" = "wijzigingsdatum";
 
@@ -1270,7 +1262,6 @@
 
 "Cannot Mount" = "Kan niet koppelen";
 
-"Cancel Write" = "Schrijven annuleren";
 
 "Confirmation" = "Bevestiging";
 

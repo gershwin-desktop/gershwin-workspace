@@ -2,9 +2,7 @@
 
 " is already in use!" = " wird bereits verwendet!";
 
-"%d:%02d remaining" = "%d:%02d verbleibend";
 
-"%d:%02d:%02d remaining" = "%d:%02d:%02d verbleibend";
 
 "(failed to launch)" = "(konnte nicht starten)";
 
@@ -144,9 +142,7 @@
 
 "Cancel" = "Abbrechen";
 
-"Cancel Write" = "Schreiben abbrechen";
 
-"Cancel Write?" = "Schreiben abbrechen?";
 
 
 "Cannot Mount" = "Kann nicht einh\u00e4ngen";
@@ -210,7 +206,6 @@
 
 "Continue" = "Fortfahren";
 
-"Continue Writing" = "Weiterschreiben";
 
 "Copy" = "Kopieren";
 
@@ -360,7 +355,6 @@
 
 "Forward" = "Vorw\u00e4rts";
 
-"From:" = "Von:";
 
 "GNUstep Workspace Manager" = "GNUstep Workspace Manager";
 
@@ -880,7 +874,6 @@
 
 "Title Width" = "Titelbreite";
 
-"To:" = "Nach:";
 
 "Tools" = "Werkzeuge";
 
@@ -906,7 +899,6 @@
 
 "Unmount failed." = "Auswerfen fehlgeschlagen.";
 
-"Unmounting partitions..." = "H\u00e4nge Partitionen aus...";
 
 "Up" = "Oben";
 
@@ -924,7 +916,6 @@
 
 "Utilities" = "Dienstprogramme";
 
-"Verifying..." = "\u00dcberpr\u00fcfe...";
 
 "Videos" = "Filme";
 
@@ -966,7 +957,6 @@
 
 "Writing image" = "Schreibe Abbild";
 
-"Writing image to device..." = "Schreibe Abbild auf Ger\u00e4t...";
 
 "X11 Server" = "X11-Server";
 
@@ -1374,3 +1364,9 @@
 "Expanding “%@”" = "„%@“ wird entpackt";
 "“%@” could not be created." = "„%@“ konnte nicht erstellt werden.";
 "“%@” could not be expanded." = "„%@“ konnte nicht entpackt werden.";
+
+/* Writing disk images and erasing disks */
+"Preparing to write “%@”..." = "Schreiben von „%@“ wird vorbereitet ...";
+"Writing “%@”" = "„%@“ wird geschrieben";
+"Verifying “%@”" = "„%@“ wird überprüft";
+"Erasing “%@”" = "„%@“ wird gelöscht";

@@ -254,7 +254,6 @@
 
 
 
-"From:" = "De :";
 
 "GNUstep Workspace Manager" = "Gestionnaire de bureau de GNUstep";
 
@@ -662,7 +661,6 @@
 
 "Title Width" = "Largeur du titre";
 
-"To:" = "À:";
 
 "Tools" = "Outils";
 
@@ -916,7 +914,6 @@
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "L'opération d'écriture a été annulée. Le périphérique cible pourrait être dans un état incohérent et devrait être reformaté avant utilisation.";
 
-"Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted." = "Êtes-vous sûr de vouloir annuler ?\n\nLe périphérique cible pourrait être laissé dans un état incohérent et devra être reformaté.";
 
 "Erases all data on %@ and reformats as FAT32.\n\nDevice: %@%@%@\n\nPartitions:\n%@\nThis cannot be undone." = "Efface toutes les données sur %@ et reformate en FAT32.\n\nPériphérique : %@%@%@\n\nPartitions :\n%@\nCette opération est irréversible.";
 
@@ -1030,7 +1027,6 @@
 
 "URL must include a hostname" = "L'URL doit inclure un nom d'hôte";
 
-"Writing image to device..." = "Écriture de l'image sur le périphérique...";
 
 "Enter credentials for %@:" = "Entrez les identifiants pour %@ :";
 
@@ -1042,7 +1038,6 @@
 
 "Failed to unmount %@: %@" = "Échec du démontage de %@ : %@";
 
-"Unmounting partitions..." = "Démontage des partitions...";
 
 "updater connection died!" = "connexion du service de mise à jour interrompue !";
 
@@ -1058,7 +1053,6 @@
 
 "Connect to SFTP Server" = "Connexion au serveur SFTP";
 
-"%d:%02d:%02d remaining" = "%d:%02d:%02d restant";
 
 "Cycle Through Windows" = "Parcourir les fenêtres";
 
@@ -1118,7 +1112,6 @@
 
 "No name supplied!" = "Aucun nom fourni !";
 
-"%d:%02d remaining" = "%d:%02d restant";
 
 "Enclosing Folder" = "Dossier parent";
 
@@ -1126,7 +1119,6 @@
 
 "Network Location" = "Emplacement réseau";
 
-"Continue Writing" = "Continuer l'écriture";
 
 "ISO File Dropped" = "Fichier ISO déposé";
 
@@ -1184,7 +1176,6 @@
 
 "WebDAV Server" = "Serveur WebDAV";
 
-"Cancel Write?" = "Annuler l'écriture ?";
 
 "Format Failed" = "Échec du formatage";
 
@@ -1218,9 +1209,7 @@
 
 "Cannot Mount" = "Impossible de monter";
 
-"Cancel Write" = "Annuler l'écriture";
 
-"Verifying..." = "Vérification...";
 
 "Preparing..." = "Préparation...";
 
