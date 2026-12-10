@@ -7,13 +7,15 @@
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 
+#import "InfoIconWell.h"
+
 @class InfoModel;
 @class SummaryInfoModel;
 
 /* The Info window of one item: a header with icon, name, size and date, and
  * sections that open and close.  Changes apply at once; there is no Apply
  * button.  Built in code. */
-@interface InfoWindow : NSObject {
+@interface InfoWindow : NSObject <InfoIconWellOwner> {
   NSWindow *_window;
   NSString *_path;
   InfoModel *_info;
@@ -23,7 +25,7 @@
   NSMutableArray *_disclosures;
   NSMutableArray *_bodies;
 
-  NSImageView *_iconView;
+  InfoIconWell *_iconView;
   NSTextField *_titleField;
   NSTextField *_headerSize;
   NSTextField *_headerDate;

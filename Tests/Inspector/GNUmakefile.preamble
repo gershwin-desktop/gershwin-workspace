@@ -35,3 +35,11 @@ ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current \
                       -L$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
 t_SummaryInfoModel_TOOL_LIBS += -lFSNode
+
+# The icon of the Info window reads files' icons through FSNode and makes
+# families through GSIconFamily.
+t_InfoIconWell_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
+                             ../../GWMetadata/GSAppleDouble.m \
+                             ../../GWMetadata/GWMetaXattr.m
+t_InfoIconWell_TOOL_LIBS += -lgnustep-gui -lFSNode
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace

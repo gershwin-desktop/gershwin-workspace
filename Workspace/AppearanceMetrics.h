@@ -205,5 +205,8 @@ static const float METRICS_INFO_CAPTION_WIDTH = 84.0;
 static const float METRICS_INFO_LINE_HEIGHT = 17.0;
 static const float METRICS_INFO_LINE_GAP = 2.0;
 static const float METRICS_INFO_DISCLOSURE_SIDE = 13.0;
+// The header icon is selected by a click; its rounded selection reaches
+// 3px past the icon on every side.
+static const float METRICS_INFO_ICON_WELL_INSET = 3.0;
 
 #endif // APPEARANCE_METRICS_H

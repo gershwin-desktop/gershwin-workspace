@@ -493,10 +493,12 @@ static NSString *accessTitle(InfoAccess access)
   [_window setContentView:content];
   [content release];
 
-  _iconView = [[NSImageView alloc]
-      initWithFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN, METRICS_INFO_SIDE_MARGIN,
-                               METRICS_INFO_ICON_SIDE, METRICS_INFO_ICON_SIDE)];
-  [_iconView setImageFrameStyle:NSImageFrameNone];
+  /* The well draws its selection around the icon, so it is that much larger. */
+  _iconView = [[InfoIconWell alloc]
+      initWithFrame:NSInsetRect(NSMakeRect(METRICS_INFO_SIDE_MARGIN, METRICS_INFO_SIDE_MARGIN,
+                                           METRICS_INFO_ICON_SIDE, METRICS_INFO_ICON_SIDE),
+                                -METRICS_INFO_ICON_WELL_INSET, -METRICS_INFO_ICON_WELL_INSET)];
+  [_iconView setOwner:self];
   [content addSubview:_iconView];
   [_iconView release];
 
@@ -626,6 +628,7 @@ static NSString *accessTitle(InfoAccess access)
   /* The node's name is what the desktop shows, "System Disk" for "/". */
   [_window setTitle:[NSString stringWithFormat:NSLocalizedString(@"%@ Info", @"Info window title"),
                                                NSLocalizedString([node name], @"")]];
+  [_iconView setPath:_path];
   [_iconView setImage:[[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_INFO_ICON_SIDE
                                                      forNode:node]];
   [_titleField setStringValue:NSLocalizedString([node name], @"")];
@@ -769,6 +772,31 @@ static NSString *accessTitle(InfoAccess access)
   if ([finder write:&error] == NO) {
     [self showFailure:error];
   }
+  [self refresh];
+}
+
+#pragma mark - Icon
+
+- (BOOL)iconWellCanChangeIcon:(InfoIconWell *)well
+{
+  /* A folder's icon is a file inside it, so the folder has to be writable
+   * as much as a file has to be. */
+  return [_info isVolumeRoot] == NO && [FinderInfoModel modelForPath:_path] != nil &&
+         [[NSFileManager defaultManager] isWritableFileAtPath:_path];
+}
+
+- (void)iconWell:(InfoIconWell *)well changeIconTo:(NSData *)icns
+{
+  FinderInfoModel *finder = [FinderInfoModel modelForPath:_path];
+  NSError *error = nil;
+
+  [finder setCustomIconICNS:icns];
+  if ([finder write:&error] == NO) {
+    [self showFailure:error];
+  }
+  /* Every window that shows the item draws it anew. */
+  [[NSNotificationCenter defaultCenter] postNotificationName:@"GWCustomIconDidChangeNotification"
+                                                      object:_path];
   [self refresh];
 }
 

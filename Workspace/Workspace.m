@@ -1161,6 +1161,11 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
              name: @"GWFileSystemDidChangeNotification"
            object: nil];
 
+  [nc addObserver: self
+         selector: @selector(customIconDidChange:)
+             name: @"GWCustomIconDidChangeNotification"
+           object: nil];
+
   [dnc addObserver: self 
           selector: @selector(changeDefaultEditor:) 
               name: @"GWDefaultEditorChangedNotification"
@@ -1705,7 +1710,22 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     return [[GWViewOptionsPanel sharedPanel] hasViewerToEdit];
   }
 
-  // Cut/copy/paste for file operations
+  // Cut/copy/paste act on text being edited or an Info window's icon, if
+  // either is in front, and on the selected items otherwise.
+  if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:))
+      || sel_isEqual(action, @selector(paste:)))
+    {
+      NSResponder *editResponder = [self editResponderForAction: action];
+
+      if (editResponder != nil)
+        {
+          if ([editResponder respondsToSelector: @selector(validateMenuItem:)])
+            {
+              return [(id)editResponder validateMenuItem: anItem];
+            }
+          return [editResponder respondsToSelector: action];
+        }
+    }
   if (sel_isEqual(action, @selector(cut:))
       || sel_isEqual(action, @selector(copy:)))
     {
@@ -3337,6 +3357,17 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [dtopManager thumbnailsDidChangeInPaths: paths];
 }
 
+/* An Info window gave the item another icon: the views showing its folder
+   draw it again. */
+- (void)customIconDidChange:(NSNotification *)notif
+{
+  NSArray *paths = [NSArray arrayWithObject:
+                              [[notif object] stringByDeletingLastPathComponent]];
+
+  [vwrsManager thumbnailsDidChangeInPaths: paths];
+  [dtopManager thumbnailsDidChangeInPaths: paths];
+}
+
 - (void)applicationForExtensionsDidChange:(NSNotification *)notif
 {
   NSDictionary *changedInfo = [notif userInfo];
@@ -4393,7 +4424,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 {
   NSWindow *kwin = [NSApp keyWindow];
 
-  if (kwin && [self performEditAction: @selector(selectAll:) onTextOfWindow: kwin sender: sender])
+  if ([self performEditAction:@selector(selectAll:) sender:sender])
     return;
 
   if (kwin && [vwrsManager hasViewerWithWindow: kwin])
@@ -4494,16 +4525,40 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [finder activate];   
 }
 
-/* While a name is being edited, the Edit menu works on its text, as in
-   any text field, and not on the selected items. YES when it did. */
-- (BOOL)performEditAction:(SEL)action onTextOfWindow:(NSWindow *)kwin sender:(id)sender
+/* The key window's first responder takes an Edit menu command itself when
+   it is text being edited, as in any text field, or when it answers the
+   command in a window other than a folder window or the Desktop, as the
+   icon of an Info window does. nil when the command is for the selected
+   items. */
+- (NSResponder *)editResponderForAction:(SEL)action
 {
+  NSWindow *kwin = [NSApp keyWindow];
   NSResponder *fr = [kwin firstResponder];
 
-  if ([fr isKindOfClass: [NSText class]] == NO)
+  if (fr == nil) {
+    return nil;
+  }
+  if ([fr isKindOfClass:[NSText class]]) {
+    return fr;
+  }
+  if ([fr respondsToSelector:action] && [vwrsManager hasViewerWithWindow:kwin] == NO
+      && [dtopManager hasWindow:kwin] == NO) {
+    return fr;
+  }
+  return nil;
+}
+
+/* YES when the key window's first responder took the command. */
+- (BOOL)performEditAction:(SEL)action sender:(id)sender
+{
+  NSResponder *fr = [self editResponderForAction:action];
+
+  if (fr == nil) {
     return NO;
-  if ([fr respondsToSelector: action])
-    [fr performSelector: action withObject: sender];
+  }
+  if ([fr respondsToSelector:action]) {
+    [fr performSelector:action withObject:sender];
+  }
   return YES;
 }
 
@@ -4553,9 +4608,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)cut:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
-
-  if (kwin && [self performEditAction:@selector(cut:) onTextOfWindow:kwin sender:sender]) {
+  if ([self performEditAction:@selector(cut:) sender:sender]) {
     return;
   }
   [self _putSelectedItemsOnPasteboardCut:YES];
@@ -4563,9 +4616,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)copy:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
-
-  if (kwin && [self performEditAction:@selector(copy:) onTextOfWindow:kwin sender:sender]) {
+  if ([self performEditAction:@selector(copy:) sender:sender]) {
     return;
   }
   [self _putSelectedItemsOnPasteboardCut:NO];
@@ -4573,7 +4624,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)paste:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
   NSPasteboard *pb = [NSPasteboard generalPasteboard];
   id nodeView = [self _nodeViewForMenuCommand];
   NSArray *sourcePaths;
@@ -4583,7 +4633,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   NSString *source;
   NSString *operation;
 
-  if (kwin && [self performEditAction:@selector(paste:) onTextOfWindow:kwin sender:sender]) {
+  if ([self performEditAction:@selector(paste:) sender:sender]) {
     return;
   }
   if (nodeView == nil || [[pb types] containsObject:NSFilenamesPboardType] == NO) {

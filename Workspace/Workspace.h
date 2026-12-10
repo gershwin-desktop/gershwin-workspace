@@ -304,6 +304,7 @@
 - (void)hiddenFilesDidChange:(NSArray *)paths;
 
 - (void)customDirectoryIconDidChange:(NSNotification *)notif;
+- (void)customIconDidChange:(NSNotification *)notif;
 
 - (void)applicationForExtensionsDidChange:(NSNotification *)notif;
 

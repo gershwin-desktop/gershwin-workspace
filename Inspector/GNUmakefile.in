@@ -45,6 +45,7 @@ Inspector_OBJC_FILES = \
          FinderInfoModel.m \
          InfoModel.m \
          InfoControls.m \
+         InfoIconWell.m \
          InfoWindow.m \
          FinderInfoLocker.m \
          FinderInfoPanel.m \
