@@ -280,6 +280,11 @@
 - (void)makeAliasFiles:(id)sender;
 - (void)showOriginal:(id)sender;
 
+- (void)deleteFiles:(id)sender;
+
+/* The window the application menu's commands are for. */
+- (NSWindow *)menuTargetWindow;
+
 - (void)deleteFiles;
 
 - (void)moveToTrash;

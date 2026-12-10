@@ -1935,8 +1935,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   // Forward to the key window's delegate (GWViewer, GWSpatialViewer,
   // GWDesktopManager) via validateItem: which checks selection state,
   // writability, trash path, etc.
-  NSWindow *keyWindow = [NSApp keyWindow];
-  id delegate = [keyWindow delegate];
+  id delegate = [[self menuTargetWindow] delegate];
   if ([delegate respondsToSelector:@selector(validateItem:)])
     {
       return [delegate validateItem:anItem];
@@ -2972,6 +2971,15 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
   [self performFileOperation: NSWorkspaceDuplicateOperation 
               source: basePath destination: basePath files: files tag: &tag];
+}
+
+- (void)deleteFiles:(id)sender
+{
+  if ([selectedPaths count] == 0)
+    {
+      return;
+    }
+  [self deleteFiles];
 }
 
 - (void)deleteFiles
@@ -5898,6 +5906,33 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 /* Resolves the target viewer the same way setViewerType: does, so menu
  * actions and their validation agree on which viewer window is meant. */
+/* With the menu bar in Menu.app, choosing an item activates Menu.app, and
+ * the item is validated once more after Workspace has lost its key and main
+ * windows. The window in front is then still the one the user worked in. */
+- (NSWindow *)menuTargetWindow
+{
+  NSWindow *win = [NSApp keyWindow];
+  NSEnumerator *e;
+
+  if (win == nil)
+    {
+      win = [NSApp mainWindow];
+    }
+  if (win != nil)
+    {
+      return win;
+    }
+  e = [[NSApp orderedWindows] objectEnumerator];
+  while ((win = [e nextObject]) != nil)
+    {
+      if ([win isVisible] && [[win delegate] respondsToSelector: @selector(validateItem:)])
+        {
+          return win;
+        }
+    }
+  return nil;
+}
+
 - (id)_viewerForKeyWindow
 {
   id viewer = [vwrsManager viewerWithWindow: [NSApp keyWindow]];

@@ -84,6 +84,11 @@
 {
 }
 
+- (BOOL)isMenuTarget
+{
+  return [gworkspace menuTargetWindow] == vwrwin;
+}
+
 - (BOOL)isSpatial
 {
   [self subclassResponsibility: _cmd];

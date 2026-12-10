@@ -1753,7 +1753,7 @@ static BOOL hasLastExtents_ = NO;
       return YES;
     }
 
-  if ([NSApp keyWindow] == vwrwin) {
+  if ([self isMenuTarget]) {
     SEL action = [menuItem action];
     NSString *itemTitle = [menuItem title];
     NSString *menuTitle = [[menuItem menu] title];

@@ -2150,7 +2150,7 @@ constrainMinCoordinate:(CGFloat)proposedMin
       return YES;
     }
 
-  if ([NSApp keyWindow] == vwrwin) {
+  if ([self isMenuTarget]) {
     SEL action = [menuItem action];
     NSString *itemTitle = [menuItem title];
     NSString *menuTitle = [[menuItem menu] title];

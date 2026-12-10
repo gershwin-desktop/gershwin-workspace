@@ -94,6 +94,9 @@ typedef enum
 /* Implemented by the concrete viewers. */
 - (BOOL)isSpatial;
 
+/* Whether the application menu's commands are for this window. */
+- (BOOL)isMenuTarget;
+
 /* "Always open in" was unticked: the view type is no longer kept for the
  * folder, until the user picks one again. */
 - (void)forgetChosenViewType;
