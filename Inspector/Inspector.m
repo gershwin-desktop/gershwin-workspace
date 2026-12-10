@@ -71,6 +71,22 @@ static NSString *nibName = @"InspectorWin";
       DESTROY (self);
       return self;
     } 
+
+    /* A pane that needs a taller window gets it: the pane's box grows
+     * with the window and everything else stays at the top. */
+    {
+      NSEnumerator *e = [[[win contentView] subviews] objectEnumerator];
+      NSView *v;
+
+      while ((v = [e nextObject]) != nil)
+        {
+          [v setAutoresizingMask: (v == inspBox)
+                                    ? (NSViewWidthSizable | NSViewHeightSizable)
+                                    : NSViewMinYMargin];
+        }
+      [[win contentView] setAutoresizesSubviews: YES];
+      [inspBox setAutoresizesSubviews: YES];
+    }
     
     if (appName && selName) {
 		  Class desktopAppClass = [[NSBundle mainBundle] classNamed: appName];
@@ -193,11 +209,45 @@ static NSString *nibName = @"InspectorWin";
     currentInspector = insp;
 	  [win setTitle: [insp winname]];
 	  [inspBox setContentView: [insp inspView]];	 
+	  [self growWindowForInspector: insp];
 	}
   
   if (currentPaths) {
 	  [insp activateForPaths: currentPaths];
   }
+}
+
+/* A pane with more rows than the nib's window has room for gets the room,
+ * and the window returns to its own size for the other panes; it keeps its
+ * top edge either way. */
+- (void)growWindowForInspector:(id)insp
+{
+  NSRect frame = [win frame];
+  CGFloat baseViewHeight;
+  CGFloat needed;
+  NSSize size;
+
+  if (baseWindowHeight == 0)
+    {
+      baseWindowHeight = NSHeight(frame);
+    }
+  /* What the pane has with the window at the nib's size. */
+  baseViewHeight = NSHeight([[insp inspView] frame]) - (NSHeight(frame) - baseWindowHeight);
+  needed = baseViewHeight;
+  if ([insp respondsToSelector: @selector(minimumHeight)])
+    {
+      needed = MAX(needed, [insp minimumHeight]);
+    }
+  size = NSMakeSize(NSWidth(frame), baseWindowHeight + (needed - baseViewHeight));
+  if (size.height == NSHeight(frame))
+    {
+      return;
+    }
+  [win setMinSize: size];
+  [win setMaxSize: size];
+  frame.origin.y = NSMaxY(frame) - size.height;
+  frame.size = size;
+  [win setFrame: frame display: YES];
 }
 
 - (void)showAttributes

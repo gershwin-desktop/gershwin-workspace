@@ -40,6 +40,8 @@
   IBOutlet NSWindow *win;
   IBOutlet NSPopUpButton *popUp;
   IBOutlet NSBox *inspBox;
+  /* The window height the nib gives, before a pane asked for more. */
+  CGFloat baseWindowHeight;
 
   NSMutableArray *inspectors;
   id currentInspector;

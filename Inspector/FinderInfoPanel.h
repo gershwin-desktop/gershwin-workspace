@@ -41,6 +41,8 @@
   NSButton *_clearIconButton;
   NSTextField *_commentCaption;
   NSScrollView *_commentScroll;
+  /* The height of the rows above the comment, from the last layout. */
+  CGFloat _rowsHeight;
   NSTextView *_commentView;
   NSButton *_revertButton;
   NSButton *_applyButton;
@@ -54,5 +56,7 @@
 
 /** Pane geometry, separate from the views so the layout can be unit tested. */
 - (void)layoutInSize:(NSSize)size;
+/* The least height that shows every row and a comment of a few lines. */
+- (CGFloat)minimumHeight;
 
 @end

@@ -9,6 +9,8 @@
 #import "FSNodeRep.h"
 #import "AppearanceMetrics.h"
 
+/* A comment shows three lines at least. */
+#define COMMENT_MIN_HEIGHT 48.0
 #define FI_(s) NSLocalizedStringFromTableInBundle(s, @"FinderInfo", \
   [NSBundle bundleForClass: [FinderInfoPanel class]], @"")
 
@@ -263,11 +265,18 @@
 
   [_commentCaption setFrame: NSMakeRect(m, y - 17, w, 17)];
   y -= 17 + 4;
+  _rowsHeight = size.height - y;
   {
     CGFloat bottom = m + METRICS_BUTTON_HEIGHT + METRICS_BUTTON_VERT_INTERSPACE;
 
-    [_commentScroll setFrame: NSMakeRect(m, bottom, w, MAX(30.0, y - bottom))];
+    [_commentScroll setFrame: NSMakeRect(m, bottom, w, MAX(COMMENT_MIN_HEIGHT, y - bottom))];
   }
+}
+
+- (CGFloat)minimumHeight
+{
+  return _rowsHeight + COMMENT_MIN_HEIGHT + METRICS_BUTTON_VERT_INTERSPACE
+         + METRICS_BUTTON_HEIGHT + METRICS_SPACE_12;
 }
 
 #pragma mark - Model <-> controls
