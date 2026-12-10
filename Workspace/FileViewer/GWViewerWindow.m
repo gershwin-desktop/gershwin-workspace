@@ -37,6 +37,7 @@
 - (NSArray *)lastSelection;
 - (void)openSelection;
 - (void)openSelectionAsFolder;
+- (id)nodeView;
 @end
 
 
@@ -263,11 +264,43 @@
   return NO;
 }
 
+/* Typing in a folder window selects in its items, whatever has the focus:
+ * a window just opened, or whose sidebar or toolbar was clicked last, has
+ * no focused item view, and the keys would otherwise reach only the window.
+ * Command and Control combinations stay with the window's own shortcuts. */
+- (BOOL)passKeyToNodeView:(NSEvent *)theEvent
+{
+  id delegate = [self delegate];
+  id nodeView;
+
+  if ([theEvent modifierFlags] & (NSCommandKeyMask | NSControlKeyMask))
+    {
+      return NO;
+    }
+  if ([delegate respondsToSelector: @selector(nodeView)] == NO)
+    {
+      return NO;
+    }
+  nodeView = [delegate nodeView];
+  if (nodeView == nil || [self firstResponder] == nodeView
+      || [self makeFirstResponder: nodeView] == NO)
+    {
+      return NO;
+    }
+  [nodeView keyDown: theEvent];
+  return YES;
+}
+
 - (void)keyDown:(NSEvent *)theEvent 
 {
   unsigned flags = [theEvent modifierFlags];
   NSString *characters = [theEvent characters];
   unichar character = 0;
+
+  if ([self passKeyToNodeView: theEvent])
+    {
+      return;
+    }
 		
   if ([characters length] > 0)
     {
