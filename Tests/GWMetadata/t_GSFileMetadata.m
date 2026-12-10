@@ -485,6 +485,32 @@ main(void)
     [fm removeFileAtPath: dir handler: nil];
   }
 
+  /* An icon too large for the file system's attributes is kept in the
+   * sidecar; an attribute the file has as well must not hide it. */
+  {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *dir = [NSString stringWithFormat: @"%@/gsfm-split-%d",
+                              NSTemporaryDirectory(), (int)getpid()];
+    NSString *file = [dir stringByAppendingString: @"/split.txt"];
+    NSString *plain = @"0000;4e8f1c2a;Safari;";
+    GSFileMetadata *md = [[[GSFileMetadata alloc] init] autorelease];
+    NSData *icns = [NSData dataWithBytes: "icns\0\0\0\x08" length: 8];
+
+    [fm removeFileAtPath: dir handler: nil];
+    [fm createDirectoryAtPath: dir attributes: nil];
+    [fm createFileAtPath: file contents: [NSData data] attributes: nil];
+    [md setCustomIconData: icns];
+    PASS([md writeSidecarToFileAtPath: file error: NULL], "icon written to the sidecar");
+    gs_setxattr([file fileSystemRepresentation], "user.com.apple.quarantine",
+                [plain UTF8String], [plain length], 0);
+    [GSFileMetadata invalidateAllCachedMetadata];
+    md = [GSFileMetadata metadataForFileAtPath: file];
+    PASS_EQUAL([md quarantine], plain, "the attribute is read");
+    PASS([md hasCustomIcon] && [[md customIconData] isEqual: icns],
+         "the icon in the sidecar is read beside it");
+    [fm removeFileAtPath: dir handler: nil];
+  }
+
   /* --- directory DInfo: view style + window bounds (spatial FinderInfo) --- */
   {
     GSFileMetadata *md = [[[GSFileMetadata alloc] init] autorelease];

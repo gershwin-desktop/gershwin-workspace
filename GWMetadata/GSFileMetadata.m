@@ -984,11 +984,17 @@ static NSMutableDictionary *_metadataCache = nil;
           found = YES;
         }
     }
-  else if (!found)
+  else
     {
-      /* If nothing found via xattrs, try sidecar */
-      if ([md readSidecarForPath: path])
-        found = YES;
+      /* What did not fit in attributes went to the sidecar: ext4 holds about
+       * 4 KiB of them per file, less than most custom icons.  The sidecar
+       * fills what the attributes lack. */
+      GSFileMetadata *sidecar = [[[self alloc] init] autorelease];
+      if ([sidecar readSidecarForPath: path])
+        {
+          [md _takeFieldsMissingFrom: sidecar];
+          found = YES;
+        }
     }
 
   if (!found)
@@ -1008,6 +1014,20 @@ static NSMutableDictionary *_metadataCache = nil;
   if (other->_finderComment)
     self.finderComment = other->_finderComment;
   if (other->_quarantine)
+    self.quarantine = other->_quarantine;
+}
+
+- (void)_takeFieldsMissingFrom:(GSFileMetadata *)other
+{
+  if (_finderInfo == nil && other->_finderInfo)
+    self.finderInfo = other->_finderInfo;
+  if (_resourceFork == nil && other->_resourceFork)
+    self.resourceFork = other->_resourceFork;
+  if (_userTagsData == nil && other->_userTagsData)
+    self.userTagsData = other->_userTagsData;
+  if (_finderComment == nil && other->_finderComment)
+    self.finderComment = other->_finderComment;
+  if (_quarantine == nil && other->_quarantine)
     self.quarantine = other->_quarantine;
 }
 
