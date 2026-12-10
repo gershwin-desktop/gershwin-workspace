@@ -5368,6 +5368,10 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
      * and collapses them with the left one, the whole tree with option. */
     case NSRightArrowFunctionKey:
     case NSLeftArrowFunctionKey:
+      /* Command- and Control-arrows go back and forward in the window's
+         history, further up. */
+      if (flags & (NSCommandKeyMask | NSControlKeyMask))
+        break;
       [dsource stopRepNameEditing];
       [dsource moveIntoSelection: (character == NSRightArrowFunctionKey)
                      recursively: (([theEvent modifierFlags] & NSAlternateKeyMask) != 0)];
