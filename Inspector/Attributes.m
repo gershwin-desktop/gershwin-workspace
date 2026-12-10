@@ -27,9 +27,6 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/stat.h>
-#ifndef _WIN32
-#include <sys/statvfs.h>
-#endif
 #include <string.h>
 #include <errno.h>
 
@@ -61,62 +58,35 @@ static NSString *nibName = @"Attributes";
 
 static BOOL sizeStop = NO;
 
-#ifdef _WIN32
-/* Helper function to get volume information via NSFileManager (no statvfs on MinGW) */
-static BOOL getVolumeInfo(const char *path, unsigned long long *total,
-                          unsigned long long *free_space,
-                          unsigned long long *available_space)
+/* What a volume holds is what its file system has in use, known at once;
+ * any other folder has to be walked by the sizer. A volume's root lies on
+ * another device than its parent, except "/" which is its own parent. */
+static BOOL usedSizeOfVolumeAtPath(NSString *path, unsigned long long *used)
 {
-  NSString *nspath = (path != NULL) ? [NSString stringWithUTF8String: path] : nil;
-  NSDictionary *fsattrs = nil;
+  NSString *parent = [path stringByDeletingLastPathComponent];
+  NSDictionary *fsattrs;
+  struct stat pst;
+  struct stat st;
+  unsigned long long total;
+  unsigned long long free;
 
-  if (nspath == nil) {
+  if (stat([path fileSystemRepresentation], &st) != 0) {
     return NO;
   }
-  fsattrs = [[NSFileManager defaultManager] attributesOfFileSystemForPath: nspath
-                                                                    error: NULL];
+  if ([parent isEqualToString:path] == NO) {
+    if (stat([parent fileSystemRepresentation], &pst) != 0 || pst.st_dev == st.st_dev) {
+      return NO;
+    }
+  }
+  fsattrs = [[NSFileManager defaultManager] attributesOfFileSystemForPath:path error:NULL];
   if (fsattrs == nil) {
     return NO;
   }
-  if (total) {
-    *total = [[fsattrs objectForKey: NSFileSystemSize] unsignedLongLongValue];
-  }
-  if (free_space) {
-    *free_space = [[fsattrs objectForKey: NSFileSystemFreeSize] unsignedLongLongValue];
-  }
-  if (available_space) {
-    *available_space = [[fsattrs objectForKey: NSFileSystemFreeSize] unsignedLongLongValue];
-  }
+  total = [[fsattrs objectForKey:NSFileSystemSize] unsignedLongLongValue];
+  free = [[fsattrs objectForKey:NSFileSystemFreeSize] unsignedLongLongValue];
+  *used = (total > free) ? (total - free) : 0;
   return YES;
 }
-#else
-/* Helper function to get volume information using statvfs */
-static BOOL getVolumeInfo(const char *path, unsigned long long *total, 
-                          unsigned long long *free_space, 
-                          unsigned long long *available_space)
-{
-  struct statvfs buf;
-  
-  // NSLog(@"Attributes: getVolumeInfo() called for path: %s", path);
-  
-  if (statvfs(path, &buf) == 0) {
-    if (total) {
-      *total = (unsigned long long)buf.f_blocks * (unsigned long long)buf.f_frsize;
-    }
-    if (free_space) {
-      *free_space = (unsigned long long)buf.f_bfree * (unsigned long long)buf.f_frsize;
-    }
-    if (available_space) {
-      *available_space = (unsigned long long)buf.f_bavail * (unsigned long long)buf.f_frsize;
-    }
-    // NSLog(@"Attributes: statvfs SUCCESS - total=%llu, free=%llu, available=%llu", 
-    //       *total, *free_space, *available_space);
-    return YES;
-  }
-  // NSLog(@"Attributes: statvfs FAILED - errno=%d", errno);
-  return NO;
-}
-#endif /* _WIN32 */
 
 @implementation Attributes
 
@@ -310,56 +280,15 @@ static BOOL getVolumeInfo(const char *path, unsigned long long *total,
         }
       else
         {
-          // NSLog(@"Attributes: Single selection - DIRECTORY: %@", currentPath);
-          
-          /* For directories, try to get volume information */
-          const char *path = [currentPath UTF8String];
-          unsigned long long totalSize = 0;
-          unsigned long long freeSize = 0;
-          unsigned long long availableSize = 0;
-          
-          if (getVolumeInfo(path, &totalSize, &freeSize, &availableSize)) {
-            /* Successfully got volume info - hide Calculate button and show volume stats */
-            NSUInteger systemType = [[NSProcessInfo processInfo] operatingSystem];
-            
-            // NSLog(@"Attributes: Volume info retrieved successfully");
-            
-            /* Adjust for MACH systems if needed */
-            if (systemType == NSMACHOperatingSystem) {
-              totalSize = (totalSize >> 8);
-              freeSize = (freeSize >> 8);
-              availableSize = (availableSize >> 8);
-            }
-            
-            /* Calculate used size */
-            unsigned long long usedSize = totalSize > freeSize ? (totalSize - freeSize) : 0;
-            
-            /* Format volume info: "Total | Used | Free" and display in sizeField */
-            NSString *volumeInfo = [NSString stringWithFormat: @"%@ | %@ | %@",
-                                   FSNFinderSizeDescription(totalSize, nil),
-                                   FSNFinderSizeDescription(usedSize, nil),
-                                   FSNFinderSizeDescription(freeSize, nil)];
-            // NSLog(@"Attributes: Setting sizeField to: %@", volumeInfo);
-            [sizeField setStringValue: volumeInfo];
-            [calculateButt setEnabled: NO];
-            [calculateButt setHidden: YES];
-            // NSLog(@"Attributes: Calculate button HIDDEN");
+          unsigned long long used;
+
+          if (usedSizeOfVolumeAtPath(currentPath, &used)) {
+            [sizeField setStringValue:FSNFinderSizeDescription(used, nil)];
+            [calculateButt setHidden:YES];
           } else {
-            /* Failed to get volume info - keep Calculate button visible */
-            // NSLog(@"Attributes: Volume info retrieval FAILED - showing Calculate button");
-            [sizeField setStringValue: @"--"]; 
-            [calculateButt setHidden: NO];
-            [calculateButt setEnabled: YES];
+            [self startComputingSize];
           }
-          
-          if (autocalculate && [calculateButt isHidden] == NO)
-            {
-              if (sizer == nil)
-                [self startSizer];
-              else
-                [sizer computeSizeOfPaths: insppaths];
-            }
-          
+
           [insideButt	setEnabled: YES];
         }
       
@@ -403,54 +332,8 @@ static BOOL getVolumeInfo(const char *path, unsigned long long *total,
       
       // NSLog(@"Attributes: Multiple selection (%lu items)", (unsigned long)[paths count]);
       
-      /* For multiple selection, try to show volume info from first path */
-      const char *firstPath = [[paths objectAtIndex: 0] UTF8String];
-      unsigned long long totalSize = 0;
-      unsigned long long freeSize = 0;
-      unsigned long long availableSize = 0;
-      
-      if (getVolumeInfo(firstPath, &totalSize, &freeSize, &availableSize)) {
-        /* Successfully got volume info - hide Calculate button and show volume stats */
-        NSUInteger systemType = [[NSProcessInfo processInfo] operatingSystem];
-        
-        // NSLog(@"Attributes: Volume info retrieved for multiple selection");
-        
-        /* Adjust for MACH systems if needed */
-        if (systemType == NSMACHOperatingSystem) {
-          totalSize = (totalSize >> 8);
-          freeSize = (freeSize >> 8);
-          availableSize = (availableSize >> 8);
-        }
-        
-        /* Calculate used size */
-        unsigned long long usedSize = totalSize > freeSize ? (totalSize - freeSize) : 0;
-        
-        /* Format volume info: "Total | Used | Free" and display in sizeField */
-        NSString *volumeInfo = [NSString stringWithFormat: @"%@ | %@ | %@",
-                               FSNFinderSizeDescription(totalSize, nil),
-                               FSNFinderSizeDescription(usedSize, nil),
-                               FSNFinderSizeDescription(freeSize, nil)];
-        // NSLog(@"Attributes: Setting sizeField to: %@", volumeInfo);
-        [sizeField setStringValue: volumeInfo];
-        [calculateButt setEnabled: NO];
-        [calculateButt setHidden: YES];
-        // NSLog(@"Attributes: Calculate button HIDDEN");
-      } else {
-        /* Failed to get volume info - keep Calculate button visible */
-        // NSLog(@"Attributes: Volume info retrieval FAILED for multiple selection");
-        [sizeField setStringValue: @"--"]; 
-        [calculateButt setHidden: NO];
-        [calculateButt setEnabled: YES];
-      }
-      
-      if (autocalculate && [calculateButt isHidden] == NO)
-        {
-          if (sizer == nil)
-            [self startSizer];
-          else
-            [sizer computeSizeOfPaths: insppaths];
-        }
-    
+      [self startComputingSize];
+
       usr = [attributes objectForKey: NSFileOwnerAccountName];
       grp = [attributes objectForKey: NSFileGroupOwnerAccountName];
       date = [attributes objectForKey: NSFileModificationDate];		
@@ -833,6 +716,18 @@ static BOOL getVolumeInfo(const char *path, unsigned long long *total,
           [mainBox addSubview: calculateButt];
         }
     }
+}
+
+/* Walks the selection now when sizes are calculated automatically, else
+ * leaves it to the Calculate button. */
+- (void)startComputingSize
+{
+  [sizeField setStringValue:@"--"];
+  [calculateButt setHidden:NO];
+  [calculateButt setEnabled:YES];
+  if (autocalculate) {
+    [self calculateSizes:nil];
+  }
 }
 
 - (IBAction)calculateSizes:(id)sender
