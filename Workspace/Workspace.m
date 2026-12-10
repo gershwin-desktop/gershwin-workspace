@@ -1705,22 +1705,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   if (sel_isEqual(action, @selector(cut:))
       || sel_isEqual(action, @selector(copy:)))
     {
-      // Enable if there's a file selection in the current viewer/desktop
-      NSWindow *kwin = [NSApp keyWindow];
-      if (kwin && ([vwrsManager hasViewerWithWindow: kwin]
-                   || [dtopManager hasWindow: kwin]))
-        {
-          id nodeView;
-          if ([vwrsManager hasViewerWithWindow: kwin])
-            nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
-          else
-            nodeView = [dtopManager desktopView];
-          NSArray *selection = [nodeView selectedPaths];
-          NSArray *basesel = [NSArray arrayWithObject: [[nodeView baseNode] path]];
-          return ([selection count] > 0
-                  && [selection isEqual: basesel] == NO);
-        }
-      return NO;
+      return ([self _selectedItemPathsForMenuCommand] != nil);
     }
   if (sel_isEqual(action, @selector(paste:))) {
     return [self pasteboardHasValidContent];
@@ -1756,12 +1741,13 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   /* Named after what it compresses, as the archive will be. */
   if (sel_isEqual(action, @selector(compressFiles:)))
     {
-      NSUInteger count = [selectedPaths count];
+      NSArray *items = [self _selectedItemPathsForMenuCommand];
+      NSUInteger count = [items count];
 
       if (count == 1)
         {
           [anItem setTitle: [NSString stringWithFormat: NSLocalizedString(@"Compress “%@”", @""),
-                                      [[selectedPaths objectAtIndex: 0] lastPathComponent]]];
+                                      [[items objectAtIndex: 0] lastPathComponent]]];
         }
       else if (count > 1)
         {
@@ -4518,147 +4504,114 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   return YES;
 }
 
+/* The view of the window a menu command is meant for: the front folder
+ * window or the Desktop. Menu.app sends commands while no window of ours
+ * is key, so the key window alone would often name none. */
+- (id)_nodeViewForMenuCommand
+{
+  NSWindow *win = [self menuTargetWindow];
+
+  if ([vwrsManager hasViewerWithWindow:win]) {
+    return [[vwrsManager viewerWithWindow:win] nodeView];
+  }
+  if ([dtopManager hasWindow:win]) {
+    return [dtopManager desktopView];
+  }
+  return nil;
+}
+
+/* With nothing selected a view reports its own folder, which commands on
+ * the selection must not act on. */
+- (NSArray *)_selectedItemPathsForMenuCommand
+{
+  id nodeView = [self _nodeViewForMenuCommand];
+  NSArray *selection = [nodeView selectedPaths];
+
+  if ([selection count] == 0 ||
+      [selection isEqual:[NSArray arrayWithObject:[[nodeView baseNode] path]]]) {
+    return nil;
+  }
+  return selection;
+}
+
+- (void)_putSelectedItemsOnPasteboardCut:(BOOL)cut
+{
+  NSArray *selection = [self _selectedItemPathsForMenuCommand];
+  NSPasteboard *pb = [NSPasteboard generalPasteboard];
+
+  if (selection == nil) {
+    return;
+  }
+  [pb declareTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil];
+  if ([pb setPropertyList:selection forType:NSFilenamesPboardType]) {
+    [fileOpsManager setFilenamesCut:cut];
+  }
+}
+
 - (void)cut:(id)sender
 {
   NSWindow *kwin = [NSApp keyWindow];
 
-  if (kwin && [self performEditAction: @selector(cut:) onTextOfWindow: kwin sender: sender])
+  if (kwin && [self performEditAction:@selector(cut:) onTextOfWindow:kwin sender:sender]) {
     return;
-
-  if (kwin)
-    {
-      if ([vwrsManager hasViewerWithWindow: kwin]
-                                  || [dtopManager hasWindow: kwin])
-	{
-	  id nodeView;
-	  NSArray *selection;
-	  NSArray *basesel;
-
-	  if ([vwrsManager hasViewerWithWindow: kwin])
-	    {
-	      nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
-	    }
-	  else
-	    {
-	      nodeView = [dtopManager desktopView];
-	    }
-
-	  selection = [nodeView selectedPaths];
-	  basesel = [NSArray arrayWithObject: [[nodeView baseNode] path]];
-
-	  if ([selection count] && ([selection isEqual: basesel] == NO))
-	    {
-	      NSPasteboard *pb = [NSPasteboard generalPasteboard];
-
-	      [pb declareTypes: [NSArray arrayWithObject: NSFilenamesPboardType]
-			 owner: nil];
-
-	      if ([pb setPropertyList: selection forType: NSFilenamesPboardType])
-		{
-		  [fileOpsManager setFilenamesCut: YES];
-		}
-	    }
-	}
-    }
+  }
+  [self _putSelectedItemsOnPasteboardCut:YES];
 }
 
 - (void)copy:(id)sender
 {
   NSWindow *kwin = [NSApp keyWindow];
 
-  if (kwin && [self performEditAction: @selector(copy:) onTextOfWindow: kwin sender: sender])
+  if (kwin && [self performEditAction:@selector(copy:) onTextOfWindow:kwin sender:sender]) {
     return;
-
-  if (kwin) {
-    if ([vwrsManager hasViewerWithWindow: kwin]
-                                  || [dtopManager hasWindow: kwin]) {
-      id nodeView;
-      NSArray *selection;
-      NSArray *basesel;
-      
-      if ([vwrsManager hasViewerWithWindow: kwin]) {
-        nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
-      } else {
-        nodeView = [dtopManager desktopView];
-      }
-    
-      selection = [nodeView selectedPaths];  
-      basesel = [NSArray arrayWithObject: [[nodeView baseNode] path]];
-      
-      if ([selection count] && ([selection isEqual: basesel] == NO)) {
-        NSPasteboard *pb = [NSPasteboard generalPasteboard];
-
-        [pb declareTypes: [NSArray arrayWithObject: NSFilenamesPboardType]
-                   owner: nil];
-
-        if ([pb setPropertyList: selection forType: NSFilenamesPboardType]) {
-          [fileOpsManager setFilenamesCut: NO];
-        }
-      }
-    }
   }
+  [self _putSelectedItemsOnPasteboardCut:NO];
 }
 
 - (void)paste:(id)sender
 {
   NSWindow *kwin = [NSApp keyWindow];
+  NSPasteboard *pb = [NSPasteboard generalPasteboard];
+  id nodeView = [self _nodeViewForMenuCommand];
+  NSArray *sourcePaths;
+  BOOL cut;
+  NSMutableDictionary *opDict;
+  NSMutableArray *files;
+  NSString *source;
+  NSString *operation;
 
-  if (kwin && [self performEditAction: @selector(paste:) onTextOfWindow: kwin sender: sender])
+  if (kwin && [self performEditAction:@selector(paste:) onTextOfWindow:kwin sender:sender]) {
     return;
-
-  if (kwin) {
-    if ([vwrsManager hasViewerWithWindow: kwin]
-                                  || [dtopManager hasWindow: kwin]) {
-      NSPasteboard *pb = [NSPasteboard generalPasteboard];
-
-      if ([[pb types] containsObject: NSFilenamesPboardType]) {
-        NSArray *sourcePaths = [pb propertyListForType: NSFilenamesPboardType];   
-
-        if (sourcePaths) {
-          BOOL cut = [fileOpsManager filenamesWasCut];
-          id nodeView;
-
-          if ([vwrsManager hasViewerWithWindow: kwin]) {
-            nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
-          } else {
-            nodeView = [dtopManager desktopView];
-          }
-
-          if ([nodeView validatePasteOfFilenames: sourcePaths
-                                       wasCut: cut]) {
-            NSMutableDictionary *opDict = [NSMutableDictionary dictionary];
-            NSString *source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-            NSString *destination = [[nodeView shownNode] path];
-            NSMutableArray *files = [NSMutableArray array];
-            NSString *operation;
-            int i;
-
-            for (i = 0; i < [sourcePaths count]; i++) {  
-              NSString *spath = [sourcePaths objectAtIndex: i];
-              [files addObject: [spath lastPathComponent]];
-            }  
-
-            if (cut) {
-              if ([source isEqual: trashPath]) {
-                operation = @"WorkspaceRecycleOutOperation";
-              } else {
-		            operation = NSWorkspaceMoveOperation;
-              }
-            } else {
-		          operation = NSWorkspaceCopyOperation;
-            }
-
-	          [opDict setObject: operation forKey: @"operation"];
-	          [opDict setObject: source forKey: @"source"];
-	          [opDict setObject: destination forKey: @"destination"];
-	          [opDict setObject: files forKey: @"files"];
-
-	          [self performFileOperation: opDict];	
-          }
-        }
-      }
-    }    
   }
+  if (nodeView == nil || [[pb types] containsObject:NSFilenamesPboardType] == NO) {
+    return;
+  }
+  sourcePaths = [pb propertyListForType:NSFilenamesPboardType];
+  cut = [fileOpsManager filenamesWasCut];
+  if ([sourcePaths count] == 0 || [nodeView validatePasteOfFilenames:sourcePaths
+                                                              wasCut:cut] == NO) {
+    return;
+  }
+
+  source = [[sourcePaths objectAtIndex:0] stringByDeletingLastPathComponent];
+  files = [NSMutableArray array];
+  for (NSString *spath in sourcePaths) {
+    [files addObject:[spath lastPathComponent]];
+  }
+  if (cut == NO) {
+    operation = NSWorkspaceCopyOperation;
+  } else if ([source isEqual:trashPath]) {
+    operation = @"WorkspaceRecycleOutOperation";
+  } else {
+    operation = NSWorkspaceMoveOperation;
+  }
+
+  opDict = [NSMutableDictionary dictionary];
+  [opDict setObject:operation forKey:@"operation"];
+  [opDict setObject:source forKey:@"source"];
+  [opDict setObject:[[nodeView shownNode] path] forKey:@"destination"];
+  [opDict setObject:files forKey:@"files"];
+  [self performFileOperation:opDict];
 }
 
 - (void)runCommand:(id)sender
@@ -5728,7 +5681,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 - (void)compressFiles:(id)sender
 {
-  NSArray *selection = selectedPaths;
+  NSArray *selection = [self _selectedItemPathsForMenuCommand];
 
   if ([selection count] == 0)
     return;
