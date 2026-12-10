@@ -722,7 +722,7 @@ LDFLAGS
 LIBS
 CPPFLAGS
 CPP'
-ac_subdirs_all='FSNode Inspector
+ac_subdirs_all='FSNode
 GWMetadata'
 
 # Initialize some variables set by options.
@@ -3660,7 +3660,7 @@ fi
 
 
 
-subdirs="$subdirs FSNode Inspector"
+subdirs="$subdirs FSNode"
 
 
 
@@ -3716,6 +3716,12 @@ then :
   enableval=$enable_dbus; with_dbus=$enableval
 fi
 
+
+if test "x$with_dbus" != "xyes"; then
+  with_dbus=no
+  DBUS_LIBS=""
+  DBUS_CFLAGS=""
+fi
 
 
 
@@ -3812,6 +3818,12 @@ then :
   enableval=$enable_squashfs; with_squashfs=$enableval
 fi
 
+
+if test "x$with_squashfs" != "xyes"; then
+  with_squashfs=no
+  SQUASHFS_LIBS=""
+  SQUASHFS_CFLAGS=""
+fi
 
 
 
@@ -3977,7 +3989,8 @@ fi
 
 #--------------------------------------------------------------------
 # fswatcher-kqueue - use on BSD systems that provide kqueue (<sys/event.h>).
-# Only relevant when inotify is not available.
+# This is the native BSD watcher; prefer it over any inotify compatibility
+# shim so we do not build/link the Linux backend on *BSD.
 #--------------------------------------------------------------------
 with_kqueue=no
 
@@ -4000,6 +4013,13 @@ then :
   withval=$with_kqueue;
 fi
 
+
+# When kqueue is available we want it, not inotify.  Disable inotify so the
+# GNUmakefile selects the kqueue backend and never links -linotify.
+if test "x$with_kqueue" = "xyes"; then
+  with_inotify=no
+  INOTIFY_LIBS=""
+fi
 
 
 

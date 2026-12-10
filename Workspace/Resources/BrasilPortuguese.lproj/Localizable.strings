@@ -126,7 +126,6 @@
 
 "Contents" = "Conteúdo";
 
-"Contents Inspector" = "Inspetor de Conteúdo";
 
 "Continue" = "Continuar";
 
@@ -286,7 +285,6 @@
 
 "Info Panel..." = "Painel de Informações...";
 
-"Inspectors" = "Inspetores";
 
 "Invalid Contents" = "Conteúdo Inválido";
 
@@ -365,7 +363,6 @@
 
 "No Background Process" = "Não há Processos en Segundo Plano";
 
-"No Contents Inspector" = "Não há Inspetor de Conteúdo";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Não há Inspetor de\nConteúdo para\nmúltiplas seleções";
@@ -373,7 +370,6 @@
 "No Default Editor" = "Não há Editor Padrão";
 
 
-"No Tools Inspector" = "Não há Inspetor de Ferramentas";
 
 "No arguments!" = "Não há argumentos!";
 
@@ -580,7 +576,6 @@
 
 "Tools" = "Ferramentas";
 
-"Tools Inspector" = "Inspetor de Ferramentas";
 
 
 "Type" = "Tipo";

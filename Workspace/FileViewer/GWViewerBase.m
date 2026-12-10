@@ -292,11 +292,6 @@
   return (int)[[self navigationHistory] position];
 }
 
-- (int)inspectorPaneIndex
-{
-  return inspectorPane;
-}
-
 - (BOOL)invalidated
 {
   return invalidated;
@@ -444,16 +439,6 @@
   }
 }
 
-- (void)previewPane:(GWViewerBrowserPreview *)pane
-  didSelectInspectorAtIndex:(int)index
-{
-  if (inspectorPane != index)
-    {
-      inspectorPane = index;
-      [self updateDefaults];
-    }
-}
-
 - (void)recycleFiles
 {
   if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
@@ -516,18 +501,6 @@
     [self scrollToBeginning];
     [nodeView updateNodeInfo: YES];
   }
-}
-
-- (void)setInspectorPaneIndex:(int)index
-{
-  if (inspectorPane != index)
-    {
-      inspectorPane = index;
-      if (previewPane && [previewPane respondsToSelector: @selector(selectInspectorAtIndex:)])
-        {
-          [previewPane selectInspectorAtIndex: index];
-        }
-    }
 }
 
 - (void)setInspectorShown:(BOOL)shown

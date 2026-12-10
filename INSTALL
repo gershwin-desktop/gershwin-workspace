@@ -18,7 +18,7 @@ To enable the new metadata indexing and searching system, cd into the GWMetadata
 To enable all the Workspace features you need also:
 
 * The PDFKit framework (version >= 0.9) downloadable from the Workspace home page.
-PDFKit is needed to build the pdf contents inspector and to extract metadata from pdf files.
+PDFKit is needed to extract metadata from pdf files.
 
 * System Preferences available from the GNUstep SVN repository.
   svn co http://svn.gna.org/svn/gnustep/apps/systempreferences/trunk

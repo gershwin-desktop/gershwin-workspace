@@ -268,10 +268,6 @@
 
 - (NSArray *)getSelectedPaths;
 
-- (void)showPasteboardData:(NSData *)data 
-                    ofType:(NSString *)type
-                  typeIcon:(NSImage *)icon;
-
 - (void)newObjectAtPath:(NSString *)basePath 
             isDirectory:(BOOL)directory;
 
@@ -303,7 +299,6 @@
 
 - (void)hiddenFilesDidChange:(NSArray *)paths;
 
-- (void)customDirectoryIconDidChange:(NSNotification *)notif;
 - (void)customIconDidChange:(NSNotification *)notif;
 
 - (void)applicationForExtensionsDidChange:(NSNotification *)notif;
@@ -410,9 +405,10 @@
 
 - (void)showHistory:(id)sender;
 
-- (void)showInspector:(id)sender;
-
 - (void)showAttributesInspector:(id)sender;
+
+/* An Info window for each path, or one summary for many. */
+- (void)showInfoForPaths:(NSArray *)paths;
 - (void)showSummaryInfo:(id)sender;
 - (NSUInteger)setLabelNumber:(NSInteger)labelNumber
                     forPaths:(NSArray *)paths
@@ -420,11 +416,8 @@
 - (void)openRecentFolder:(id)sender;
 - (void)clearRecentFolders:(id)sender;
 
-- (void)showContentsInspector:(id)sender;
 
-- (void)showToolsInspector:(id)sender;
 
-- (void)showAnnotationsInspector:(id)sender;
 
 - (void)showFinder:(id)sender;
 
@@ -513,6 +506,8 @@
  * Objects, declared in GWMetadata/MDFinder/MDFinder.h as
  * @protocol WorkspaceAppProtocol (which stays the protocol a client sets on
  * its proxy).  Both are oneway: a caller must never wait on Workspace. */
+
+/* Opens the Info windows of the items another process found. */
 - (oneway void)showExternalSelection:(NSArray *)selection;
 
 /* Moves the given absolute paths to the Trash, the same way the "Move to

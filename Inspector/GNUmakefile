@@ -1,19 +1,7 @@
 
-PACKAGE_NEEDS_CONFIGURE = YES
-
 PACKAGE_NAME = gworkspace
 include $(GNUSTEP_MAKEFILES)/common.make
 GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
-
-PDFKIT=@have_pdfkit@
-SH_PATH=@SH_PATH@
-# Prefer configure-provided value, otherwise detect at make time:
-FILE_PATH ?= @FILE_PATH@
-ifeq ($(FILE_PATH),@FILE_PATH@)
-FILE_PATH := $(shell command -v file 2>/dev/null || echo file)
-endif
-
-SUBPROJECTS = ContentViewers
 
 FRAMEWORK_NAME = Inspector
 include Version
@@ -21,13 +9,7 @@ include Version
 Inspector_PRINCIPAL_CLASS = Inspector
 Inspector_HAS_RESOURCE_BUNDLE = yes
 
-ifneq ($(PDFKIT),no)
-  Inspector_GUI_LIBS += -lPDFKit
-  ADDITIONAL_LDFLAGS = -lPDFKit
-endif
-
 Inspector_RESOURCE_FILES = \
-    Resources/Images/* \
     Resources/English.lproj \
     Resources/German.lproj \
     Resources/French.lproj
@@ -38,26 +20,17 @@ Inspector_LANGUAGES = Resources/English Resources/German Resources/French
 
 Inspector_OBJC_FILES = \
          Inspector.m \
-         Attributes.m \
-         Contents.m \
-         Tools.m \
-         Annotations.m \
          FinderInfoModel.m \
          InfoModel.m \
          InfoControls.m \
          InfoIconWell.m \
          InfoWindow.m \
          FinderInfoLocker.m \
-         FinderInfoPanel.m \
          SummaryInfoModel.m \
-         SummaryInfoWindow.m \
-         IconView.m \
-         TimeDateView.m \
-         Functions.m
+         SummaryInfoWindow.m
 
 Inspector_HEADER_FILES = \
-         Inspector.h \
-         ContentViewersProtocol.h
+         Inspector.h
 
 LIBRARIES_DEPEND_UPON += -lFSNode -lGSMetadata -lDSStore
 LIBRARIES_DEPEND_UPON += $(GUI_LIBS) $(FND_LIBS) $(OBJC_LIBS) $(SYSTEM_LIBS)
@@ -74,9 +47,4 @@ include GNUmakefile.preamble
 
 include $(GNUSTEP_MAKEFILES)/framework.make
 
-include $(GNUSTEP_MAKEFILES)/aggregate.make
-
 include GNUmakefile.postamble
-
-
-

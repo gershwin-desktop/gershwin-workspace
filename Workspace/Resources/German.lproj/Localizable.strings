@@ -202,7 +202,6 @@
 
 "Contents" = "Inhalt";
 
-"Contents Inspector" = "Inhalts-Inspektor";
 
 "Continue" = "Fortfahren";
 
@@ -437,7 +436,6 @@
 
 "Info Panel..." = "Informationsfenster ...";
 
-"Inspectors" = "Inspektoren";
 
 "Invalid Contents" = "Ungültiger Inhalt";
 
@@ -550,7 +548,6 @@
 
 "No" = "Nein";
 
-"No Contents Inspector" = "Kein Inhalts-Inspektor";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Kein Inhalts-Inspektor\nfür mehrfache Auswahl";
@@ -561,7 +558,6 @@
 
 "No Finder modules! Quitting now." = "Keine Finder-Module! Beende jetzt.";
 
-"No Tools Inspector" = "Kein Werkzeug-Inspektor";
 
 "No arguments!" = "Keine Argumente!";
 
@@ -749,7 +745,6 @@
 "Show Inspectors" = "Inspektoren anzeigen";
 
 "Show Preview" = "Vorschau einblenden";
-"Show Inspector" = "Inspektor zeigen";
 
 
 
@@ -870,7 +865,6 @@
 
 "Tools" = "Werkzeuge";
 
-"Tools Inspector" = "Werkzeug-Inspektor";
 
 "Transfer" = "\u00dcbertragung";
 
@@ -1421,3 +1415,6 @@
 "Modified: %@" = "Geändert: %@";
 "%@ for %lu items" = "%@ für %lu Objekte";
 "The change could not be made." = "Die Änderung konnte nicht vorgenommen werden.";
+"More Info..." = "Weitere Informationen...";
+"Stationery Pad" = "Formularblock";
+"Stationery Pad" = "Formularblock";

@@ -127,7 +127,6 @@
 
 "Contents" = "Innhold";
 
-"Contents Inspector" = "Innhold-inspektÃ¸r";
 
 "Continue" = "Fortsette";
 
@@ -291,7 +290,6 @@
 
 "Info Panel..." = "Infopanel...";
 
-"Inspectors" = "InspektÃ¸rer...";
 
 "Invalid Contents" = "Ugyldig innhold";
 
@@ -373,7 +371,6 @@
 
 "No Background Process" = "Ingen bakgrunnprosess";
 
-"No Contents Inspector" = "Ingen innhold-inspektÃ¸r";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Ingen innhold-inspektÃ¸r\ntil mangfoldig utvalg.";
@@ -383,7 +380,6 @@
 "No Default Editor" = "Ingen standard-editor";
 
 
-"No Tools Inspector" = "Ingen verktÃ¸y-inspektÃ¸r";
 
 "No arguments!" = "Inge argumenter.";
 
@@ -597,7 +593,6 @@
 
 "Tools" = "VerktÃ¸y";
 
-"Tools Inspector" = "VerktÃ¸y-inspektÃ¸r";
 
 
 

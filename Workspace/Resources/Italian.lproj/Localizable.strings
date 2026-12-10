@@ -136,7 +136,6 @@
 
 "Contents" = "Contenuto";
 
-"Contents Inspector" = "Ispettore Contenuti";
 
 "Continue" = "Continua";
 
@@ -310,7 +309,6 @@
 
 "Info Panel..." = "Pannello Informazioni...";
 
-"Inspectors" = "Ispettori";
 
 "Invalid Contents" = "Contenuto non valido";
 
@@ -399,7 +397,6 @@
 
 
 
-"No Contents Inspector" = "Nessun Ispettore Contenuti";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Nessun Ispettore\nper selezione multipla";
@@ -407,7 +404,6 @@
 "No Default Editor" = "Nessun Editore Default";
 
 
-"No Tools Inspector" = "Nessun Ispettore Strumenti";
 
 "No arguments!" = "Nessun argomento!";
 
@@ -652,7 +648,6 @@
 
 "Tools" = "Strumenti";
 
-"Tools Inspector" = "Ispettore Strumenti";
 
 
 "Type" = "Tipo";

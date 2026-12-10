@@ -1,12 +1,8 @@
 /*
  * GWViewerBrowserPreview.h
  *
- * Rightmost pane of the browser viewer: shows the same information as the
- * Get Info Inspector window, but in a compact fixed-width pane.  A popup
- * button at the top switches between the Info, Contents and Comments
- * inspectors, whose views are swapped in the content box below - exactly
- * like the Inspector window.  It reuses the Inspector framework's
- * Attributes (Info), Contents and Annotations (Comments) classes.
+ * Rightmost pane of a folder window: a picture of the selected item, its
+ * name, what it is, its size and dates, and a button to its Info window.
  *
  * Copyright (C) 2026 Free Software Foundation, Inc.
  *
@@ -20,40 +16,27 @@
 
 #import <AppKit/AppKit.h>
 
-@class Contents;
-@class Attributes;
-@class Annotations;
-
-/* Fixed width (in points) of the rightmost Contents preview pane shown
- * beside the browser columns.  Shared by both the browsing GWViewer and
- * the spatial GWSpatialViewer.  Set to 1.2x the original 200px column. */
+/* Fixed width (in points) of the preview pane beside the folder's items.
+ * Shared by both the browsing GWViewer and the spatial GWSpatialViewer. */
 #define GW_PREVIEW_PANE_WIDTH 288.0
 
 @interface GWViewerBrowserPreview : NSView
 {
-  Attributes *info;
-  Contents *contents;
-  Annotations *comments;
-
-  NSPopUpButton *popUp;
-  NSBox *contentBox;
-  NSMutableArray *inspectorViews;
-  NSArray *currentPaths;
-
-  id viewer;
+  NSImageView *_imageView;
+  NSTextField *_nameField;
+  NSView *_rows;
+  NSTextField *_kindValue;
+  NSTextField *_sizeValue;
+  NSTextField *_createdValue;
+  NSTextField *_modifiedValue;
+  NSButton *_moreInfoButton;
+  NSArray *_paths;
 }
 
-- (void)setViewer:(id)aViewer;
-- (void)showSelection:(NSArray *)paths;
-- (void)showContentsAt:(NSString *)path;
-- (void)selectInspectorAtIndex:(int)index;
+/* Shows the selected items, given as FSNodes or paths; nothing when empty. */
+- (void)showSelection:(NSArray *)selection;
 
-@end
+/* Opens the Info window of what is shown. */
+- (void)showMoreInfo:(id)sender;
 
-
-/* The viewer hosting the preview pane receives this when the user changes
- * the inspector popup, so it can remember the selection per view type. */
-@interface NSObject (GWViewerBrowserPreviewDelegate)
-- (void)previewPane:(GWViewerBrowserPreview *)pane
-  didSelectInspectorAtIndex:(int)index;
 @end

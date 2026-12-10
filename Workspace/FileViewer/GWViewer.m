@@ -278,21 +278,16 @@ static BOOL hasLastExtents_ = NO;
           viewType = GWViewTypeIcon;
       }
 
-    /* The "Show Preview" toggle and selected pane are remembered per view
-     * type (Icon/List/Columns), so e.g. columns view can show the inspector
-     * while icon view does not.  Keys are <key>_Icon / _List / _Browser. */
+    /* The "Show Preview" toggle is remembered per view type
+     * (Icon/List/Columns), so e.g. columns view can show the preview while
+     * icon view does not.  Keys are <key>_Icon / _List / _Browser. */
     {
       NSString *vtKey = [self _viewTypeKey];
       NSString *shownKey = [@"showInspector_" stringByAppendingString: vtKey];
-      NSString *paneKey = [@"inspectorPane_" stringByAppendingString: vtKey];
 
       showInspector = [defaults boolForKey: shownKey];
       if ((defEntry = [viewerPrefs objectForKey: shownKey])) {
         showInspector = [defEntry boolValue];
-      }
-      inspectorPane = 0;
-      if ((defEntry = [viewerPrefs objectForKey: paneKey])) {
-        inspectorPane = [defEntry intValue];
       }
     }
 
@@ -666,13 +661,9 @@ static BOOL hasLastExtents_ = NO;
         {
           previewPane = [[GWViewerBrowserPreview alloc]
                           initWithFrame: l.inspector];
-          [previewPane setViewer: self];
           [previewPane setAutoresizingMask: NSViewHeightSizable | NSViewMinXMargin];
           [lowBox addSubview: previewPane];
         }
-      /* Apply the remembered pane for the current view type (the pane may
-       * persist across view-type switches). */
-      [previewPane selectInspectorAtIndex: inspectorPane];
       [previewPane setFrame: l.inspector];
       [nviewScroll setAutoresizingMask: NSViewNotSizable | NSViewHeightSizable];
     }
@@ -1428,8 +1419,6 @@ static BOOL hasLastExtents_ = NO;
                        forKey: [@"showInspector_" stringByAppendingString: vtKey]];
       [updatedprefs setObject: [NSNumber numberWithBool: showSidebar]
                        forKey: [@"showSidebar_" stringByAppendingString: vtKey]];
-      [updatedprefs setObject: [NSNumber numberWithInt: inspectorPane]
-                       forKey: [@"inspectorPane_" stringByAppendingString: vtKey]];
     }
 
     defEntry = [nodeView selectedPaths];
@@ -1963,16 +1952,11 @@ constrainMinCoordinate:(CGFloat)proposedMin
       {
         NSString *vtKey = [self _viewTypeKey];
         NSString *shownKey = [@"showInspector_" stringByAppendingString: vtKey];
-        NSString *paneKey = [@"inspectorPane_" stringByAppendingString: vtKey];
         id entry;
 
         showInspector = [[NSUserDefaults standardUserDefaults] boolForKey: shownKey];
         if ((entry = [viewerPrefs objectForKey: shownKey])) {
           showInspector = [entry boolValue];
-        }
-        inspectorPane = 0;
-        if ((entry = [viewerPrefs objectForKey: paneKey])) {
-          inspectorPane = [entry intValue];
         }
       }
       [self updatePreviewPaneForCurrentType];

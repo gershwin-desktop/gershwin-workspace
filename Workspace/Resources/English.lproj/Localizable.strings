@@ -196,7 +196,6 @@
 
 "Contents" = "Contents";
 
-"Contents Inspector" = "Contents Inspector";
 
 "Continue" = "Continue";
 
@@ -426,7 +425,6 @@
 
 "Info Panel..." = "Info Panel...";
 
-"Inspectors" = "Inspectors";
 
 "Invalid Contents" = "Invalid Contents";
 
@@ -537,7 +535,6 @@
 
 "No" = "No";
 
-"No Contents Inspector" = "No Contents Inspector";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "No Contents Inspector\nfor Multiple Selection";
@@ -548,7 +545,6 @@
 
 "No Finder modules! Quitting now." = "No Finder modules! Quitting now.";
 
-"No Tools Inspector" = "No Tools Inspector";
 
 "No arguments!" = "No arguments!";
 
@@ -730,7 +726,6 @@
 "Show Inspectors" = "Show Inspectors";
 
 "Show Preview" = "Show Preview";
-"Show Inspector" = "Show Inspector";
 
 
 
@@ -839,7 +834,6 @@
 
 "Tools" = "Tools";
 
-"Tools Inspector" = "Tools Inspector";
 
 "Transfer" = "Transfer";
 
@@ -1376,3 +1370,6 @@
 "Modified: %@" = "Modified: %@";
 "%@ for %lu items" = "%@ for %lu items";
 "The change could not be made." = "The change could not be made.";
+"More Info..." = "More Info...";
+"Stationery Pad" = "Stationery Pad";
+"Stationery Pad" = "Stationery Pad";

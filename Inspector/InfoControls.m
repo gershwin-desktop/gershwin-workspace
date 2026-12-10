@@ -5,6 +5,14 @@
  */
 
 #import "InfoControls.h"
+#import "AppearanceMetrics.h"
+
+@implementation InfoFlippedView
+- (BOOL)isFlipped
+{
+  return YES;
+}
+@end
 
 NSTextField *InfoMakeText(NSFont *font, NSTextAlignment align)
 {
@@ -17,6 +25,44 @@ NSTextField *InfoMakeText(NSFont *font, NSTextAlignment align)
   [f setSelectable:YES];
   [f setAlignment:align];
   return f;
+}
+
+NSTextField *InfoAddRow(NSView *body, NSString *caption, CGFloat width, NSUInteger lines,
+                        CGFloat *y)
+{
+  CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
+  NSTextField *cap = InfoMakeText(METRICS_FONT_SYSTEM_BOLD_11, NSRightTextAlignment);
+  NSTextField *val = InfoMakeText(METRICS_FONT_SYSTEM_REGULAR_11, NSLeftTextAlignment);
+
+  [cap setSelectable:NO];
+  [cap setStringValue:caption];
+  [cap setFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN, *y, METRICS_INFO_CAPTION_WIDTH,
+                           METRICS_INFO_LINE_HEIGHT)];
+  [val setFrame:NSMakeRect(valueX, *y, width - valueX - METRICS_INFO_SIDE_MARGIN,
+                           METRICS_INFO_LINE_HEIGHT * lines)];
+  if (lines > 1) {
+    [[val cell] setWraps:YES];
+  }
+  else {
+    /* Paths and kinds can be longer than the window is wide; the ends say most. */
+    [[val cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
+  }
+  [body addSubview:cap];
+  [body addSubview:val];
+  [cap release];
+  [val release];
+  *y += METRICS_INFO_LINE_HEIGHT * lines + METRICS_INFO_LINE_GAP;
+  return val;
+}
+
+NSString *InfoDateDescription(NSDate *date, NSDateFormatterStyle dateStyle)
+{
+  NSDateFormatter *f = [[[NSDateFormatter alloc] init] autorelease];
+
+  [f setFormatterBehavior:NSDateFormatterBehavior10_4];
+  [f setDateStyle:dateStyle];
+  [f setTimeStyle:NSDateFormatterShortStyle];
+  return [f stringFromDate:date];
 }
 
 @implementation NSPopUpButton (InfoLabels)

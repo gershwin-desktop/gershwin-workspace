@@ -141,7 +141,6 @@ all applications and shut down now?";
 
 
 
-"Contents Inspector" = "Inspektor zawartości";
 
 "Continue" = "Kontynuuj";
 
@@ -396,7 +395,6 @@ Error: %@";
 
 "No" = "Nie";
 
-"No Contents Inspector" = "Brak inspektorów zawartości";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Brak inspektorów zawartości\ndla wielokrotnego wyboru";
@@ -406,7 +404,6 @@ Error: %@";
 "No Default Editor" = "Brak domyślnego edytora";
 
 
-"No Tools Inspector" = "Brak inspektorów narzędzi";
 
 "No arguments!" = "Brak argumentów!";
 
@@ -637,7 +634,6 @@ Do you want to restart it?";
 
 
 
-"Tools Inspector" = "Inspektor narzędzi";
 
 
 

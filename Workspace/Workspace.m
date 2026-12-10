@@ -455,10 +455,6 @@ static Workspace *gworkspace = nil;
   menuItem = [menu addItemWithTitle:_(@"Get Summary Info") action:@selector(showSummaryInfo:) keyEquivalent:@"i"];
   [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
   [menuItem setTarget:self];
-  /* One window that follows the selection, where Get Info opens one per item. */
-  menuItem = [menu addItemWithTitle:_(@"Show Inspector") action:@selector(showInspector:) keyEquivalent:@"i"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSAlternateKeyMask];
-  [menuItem setTarget:self];
   
   [menu addItem:[NSMenuItem separatorItem]];
   
@@ -1056,9 +1052,6 @@ static Workspace *gworkspace = nil;
   // [vwrsManager showViewers];
   
   inspector = [Inspector new];
-  if ([defaults boolForKey: @"uses_inspector"]) {  
-    [self showInspector: nil]; 
-  }
   
   fileOpsManager = [Operation new];
   /* Undo and Redo run through the same controller as every file
@@ -1192,11 +1185,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   [dnc addObserver: self 
           selector: @selector(hideDotsFileDidChange:) 
               name: @"GSHideDotFilesDidChangeNotification"
-            object: nil];
-
-  [dnc addObserver: self 
-          selector: @selector(customDirectoryIconDidChange:) 
-              name: @"GWCustomDirectoryIconDidChangeNotification"
             object: nil];
 
   [dnc addObserver: self
@@ -1348,8 +1336,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
           DESTROY (fswatcher);
         }
     }
-
-  [inspector updateDefaults];
 
   [finder stopAllSearchs];
   
@@ -1545,8 +1531,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   entry = [NSNumber numberWithInt: maxHistoryCache];
   [defaults setObject: entry forKey: @"history_cache"];
 
-  [defaults setBool: [[inspector win] isVisible] forKey: @"uses_inspector"];
-
 	[defaults synchronize];
 }
 
@@ -1566,10 +1550,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   help = @"Preferences.rtfd";
   [manager setContextHelp: (NSAttributedString *)help 
                 forObject: [[prefController myWin] contentView]];
-
-  help = @"Inspector.rtfd";
-  [manager setContextHelp: (NSAttributedString *)help 
-                forObject: [[inspector win] contentView]];
 }
 
 - (NSAttributedString *)contextHelpFromName:(NSString *)fileName
@@ -1996,11 +1976,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       NSFileManager *fileMgr;
 
       ASSIGN (selectedPaths, paths);
-    
-      if ([[inspector win] isVisible])
-        {
-          [inspector setCurrentSelection: paths];
-        }
       
       [self updateOpenWithMenu];
       
@@ -2030,10 +2005,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 {
   if (selectedPaths == nil) {
     return;
-  }
-  
-  if ([[inspector win] isVisible]) {
-    [inspector setCurrentSelection: selectedPaths];
   }
 				
   [[NSNotificationCenter defaultCenter]
@@ -2773,17 +2744,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   return selectedPaths;
 }
 
-- (void)showPasteboardData:(NSData *)data 
-                    ofType:(NSString *)type
-                  typeIcon:(NSImage *)icon
-{
-  if ([[inspector win] isVisible]) {
-    if ([inspector canDisplayDataOfType: type]) {
-      [inspector showData: data ofType: type];
-    }
-  }
-}
-
 - (void)newFolder:(id)sender
 {
   NSString *basePath = nil;
@@ -3336,25 +3296,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 {
   [vwrsManager hiddenFilesDidChange: paths];
   [dtopManager hiddenFilesDidChange: paths];
-}
-
-- (void)customDirectoryIconDidChange:(NSNotification *)notif
-{
-  NSDictionary *info = [notif userInfo];
-  NSString *dirpath = [info objectForKey: @"path"];
-  NSString *imgpath = [info objectForKey: @"icon_path"];  
-  NSArray *paths;	
-
-  [fsnodeRep removeCachedIconsForKey: imgpath];
-  
-  if ([dirpath isEqual: path_separator()] == NO) {
-    dirpath = [dirpath stringByDeletingLastPathComponent];
-  }
-  
-  paths = [NSArray arrayWithObject: dirpath];
-  
-  [vwrsManager thumbnailsDidChangeInPaths: paths];
-  [dtopManager thumbnailsDidChangeInPaths: paths];
 }
 
 /* An Info window gave the item another icon: the views showing its folder
@@ -4479,15 +4420,14 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 }
 
 
-- (void)showInspector:(id)sender
-{
-  [inspector activate];
-  [inspector setCurrentSelection: selectedPaths];
-}
-
 - (void)showAttributesInspector:(id)sender
 {
-  [inspector showInfoForPaths: selectedPaths];
+  [self showInfoForPaths: selectedPaths];
+}
+
+- (void)showInfoForPaths:(NSArray *)paths
+{
+  [inspector showInfoForPaths: paths];
 }
 
 - (void)showSummaryInfo:(id)sender
@@ -4500,24 +4440,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     {
       [self showAttributesInspector: nil];
     }
-}
-
-- (void)showContentsInspector:(id)sender
-{
-  [self showInspector: nil];  
-  [inspector showContents];
-}
-
-- (void)showToolsInspector:(id)sender
-{
-  [self showInspector: nil]; 
-  [inspector showTools];
-}
-
-- (void)showAnnotationsInspector:(id)sender
-{
-  [self showInspector: nil]; 
-  [inspector showAnnotations];
 }
 
 - (void)showFinder:(id)sender
@@ -6370,15 +6292,10 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 - (oneway void)showExternalSelection:(NSArray *)selection
 {
-  if ([[inspector win] isVisible] == NO) {
-    [self showContentsInspector: nil];    
-  }  
-  
-  if (selection) {
-    [inspector setCurrentSelection: selection];
-  } else {
-    [self resetSelectedPaths];
-  }
+  if ([selection count] > 0)
+    {
+      [self showInfoForPaths: selection];
+    }
 }
 
 /* Move the given absolute paths to the Trash, at the request of another

@@ -126,7 +126,6 @@ all applications and shut down now?";
 
 
 
-"Contents Inspector" = "Inspector Conþinut";
 
 "Continue" = "Continuã";
 
@@ -350,14 +349,12 @@ Error: %@";
 
 
 
-"No Contents Inspector" = "Nici un inspector";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Nici un inspector\npentru o selectare multiplã";
 
 
 
-"No Tools Inspector" = "Nici un inspector";
 
 
 
@@ -538,7 +535,6 @@ Do you want to restart it?";
 
 
 
-"Tools Inspector" = "Inspector Instrumente";
 
 
 

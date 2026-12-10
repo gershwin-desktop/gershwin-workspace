@@ -133,7 +133,6 @@ all applications and shut down now?";
 
 
 
-"Contents Inspector" = "Inspetor de Conteúdos";
 
 "Continue" = "Continuar";
 
@@ -373,7 +372,6 @@ Error: %@";
 
 "No Background Process" = "Sem processos em segundo plano";
 
-"No Contents Inspector" = "Sem Inspetor de Conteúdos";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Não há Inspector de\nConteúdos para\nseleções múltiplas";
@@ -381,7 +379,6 @@ Error: %@";
 "No Default Editor" = "Sem Editor Padrão";
 
 
-"No Tools Inspector" = "Sem Inspetor de Ferramentas";
 
 "No arguments!" = "Sem argumentos!";
 
@@ -582,7 +579,6 @@ Do you want to restart it?";
 
 
 
-"Tools Inspector" = "Inspetor de Ferramentas";
 
 
 

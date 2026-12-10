@@ -141,7 +141,6 @@ all applications and shut down now?";
 
 
 
-"Contents Inspector" = "Inspector de contenidos";
 
 "Continue" = "Continuar";
 
@@ -397,7 +396,6 @@ Error: %@";
 
 
 
-"No Contents Inspector" = "Sin inspector de contenidos";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "No hay Inspector de\ncontenidos para\nSelección Múltiple";
@@ -406,7 +404,6 @@ Error: %@";
 
 
 
-"No Tools Inspector" = "Sin Inspector de herramientas";
 
 
 
@@ -637,7 +634,6 @@ Do you want to restart it?";
 
 
 
-"Tools Inspector" = "Inspector de herramientas";
 
 
 

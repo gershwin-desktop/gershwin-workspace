@@ -197,7 +197,7 @@ class ModalHandler:
         
         # Check for known Workspace window names
         workspace_names = [
-            'Workspace', 'Inspector', 'Info', 'Finder', 'Run',
+            'Workspace', 'Info', 'Finder', 'Run',
             'Workspace Preferences', 'About', 'Console', 'Recycler',
             'Open With', 'Go to Folder'
         ]
@@ -267,7 +267,7 @@ class ModalHandler:
         if focused.is_small_dialog and self.is_workspace_window(focused):
             # Small Workspace window, might be a dialog
             # Exclude known panels
-            known_panels = ['Inspector', 'Finder', 'Preferences', 'Run']
+            known_panels = ['Info', 'Finder', 'Preferences', 'Run']
             if not any(p in focused.name for p in known_panels):
                 return focused
         

@@ -41,7 +41,7 @@ WORKSPACE_WM_CLASS = "GNUstep"
 
 # Valid Workspace window instance names (first part of WM_CLASS)
 WORKSPACE_INSTANCE_NAMES = [
-    "Workspace", "Window", "Finder", "Inspector", "Panel",
+    "Workspace", "Window", "Finder", "Panel",
     "Run", "Open With", "Info", "Preferences", "FileViewer"
 ]
 
@@ -62,7 +62,6 @@ WINDOW_TITLES = {
     'about': 'Info',  # About panel is titled "Info"
     'preferences': 'Workspace Preferences',
     'finder': 'Finder',
-    'inspector': 'Inspector',
     'run': 'Run',
     'open_with': 'Open With',
 }

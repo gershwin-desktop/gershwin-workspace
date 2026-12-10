@@ -234,9 +234,7 @@
   if ([characters length] > 0 && [characters characterAtIndex: 0] == ' ')
     {
       /* Same handler as the Desktop's Space bar; Option opens straight
-       * into full screen.  Get Info's Attributes/Contents inspector -
-       * what Space used to open here - stays reachable only from its own
-       * menu item. */
+       * into full screen. */
       id del = [self delegate];
       NSArray *selection = nil;
       id baseNode = nil;

@@ -125,7 +125,6 @@
 
 "Contents" = "Inhoud";
 
-"Contents Inspector" = "Inhoud Inspector";
 
 "Continue" = "Verder";
 
@@ -362,7 +361,6 @@
 
 "No Background Process" = "Geen Achtergrond Processen";
 
-"No Contents Inspector" = "Geen Inhoud Inspector";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Geen Inhoud Inspector\nvoor meerdere selecties";
@@ -370,7 +368,6 @@
 "No Default Editor" = "Geen Standaard Editor";
 
 
-"No Tools Inspector" = "Geen Hulpmiddelen Inspector";
 
 "No arguments!" = "Geen argumenten!";
 
@@ -580,7 +577,6 @@
 
 "Tools" = "Hulpmiddelen";
 
-"Tools Inspector" = "Hulpmiddelen Inspector";
 
 
 

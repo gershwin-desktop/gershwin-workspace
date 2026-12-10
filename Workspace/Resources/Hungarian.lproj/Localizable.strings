@@ -125,7 +125,6 @@
 
 "Contents" = "Tartalom";
 
-"Contents Inspector" = "Tartalom-panel";
 
 "Continue" = "Tovább";
 
@@ -291,7 +290,6 @@
 
 "Info Panel..." = "Névjegy...";
 
-"Inspectors" = "Beállítópanelek";
 
 "Invalid Contents" = "Érvénytelen tartalom";
 
@@ -372,7 +370,6 @@
 
 "No Background Process" = "Nincs háttérfolyamat";
 
-"No Contents Inspector" = "Nincs tartalom-panel";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Nincs tartalom-panel\ntöbbszörös kijelöléshez";
@@ -380,7 +377,6 @@
 "No Default Editor" = "Nincs alapértelmezett szerkesztõprogram";
 
 
-"No Tools Inspector" = "Nincs eszköz-panel";
 
 "No arguments!" = "Nincs semmi megadva!";
 
@@ -593,7 +589,6 @@
 
 "Tools" = "Eszközök";
 
-"Tools Inspector" = "Eszköz-panel";
 
 
 "Type" = "TÃ­pus";

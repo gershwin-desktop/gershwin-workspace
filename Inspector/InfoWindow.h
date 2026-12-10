@@ -41,6 +41,7 @@
   NSTextField *_capacityValue;
   NSTextField *_availableValue;
   NSPopUpButton *_labelPopUp;
+  NSButton *_stationeryBox;
   NSButton *_lockedBox;
 
   NSTextField *_nameField;
@@ -72,6 +73,7 @@
 /* Actions of the controls. */
 - (void)toggleSection:(id)sender;
 - (void)labelChanged:(id)sender;
+- (void)stationeryChanged:(id)sender;
 - (void)lockedChanged:(id)sender;
 - (void)nameChanged:(id)sender;
 - (void)hideExtensionChanged:(id)sender;

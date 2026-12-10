@@ -150,7 +150,6 @@
 
 "Contents" = "Enhavo";
 
-"Contents Inspector" = "Enhava inspektanto";
 
 "Continue" = "Daŭrigu";
 
@@ -353,7 +352,6 @@
 
 "Info Panel..." = "Informpanelo...";
 
-"Inspectors" = "Inspektanoj...";
 
 "Invalid Contents" = "Malvalida enhavo";
 
@@ -445,7 +443,6 @@
 
 "No Background Process" = "Neniuj fona procezo";
 
-"No Contents Inspector" = "Neniu enhava inspektanto";
 
 "No Contents Inspector\nFor Multiple Selection"
   = "Neniu enhava inspektanto\nper plurobla selekto.";
@@ -455,7 +452,6 @@
 "No Default Editor" = "Neniu apriora redaktilo";
 
 
-"No Tools Inspector" = "Neniu ila inspektanto";
 
 "No arguments!" = "Neniuj operandoj.";
 
@@ -717,7 +713,6 @@
 
 "Tools" = "Iloj";
 
-"Tools Inspector" = "Ila inspektanto";
 
 
 "Type" = "Tipo";

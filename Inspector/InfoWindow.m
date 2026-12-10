@@ -29,17 +29,6 @@ static NSString *const InfoOpenSectionsKey = @"InfoWindowOpenSections";
 /* Where the next new window goes; each one is cascaded from the last. */
 static NSPoint nextTopLeft = { 0, 0 };
 
-/* Rows and sections are laid out from the top down. */
-@interface InfoFlippedView : NSView
-@end
-
-@implementation InfoFlippedView
-- (BOOL)isFlipped
-{
-  return YES;
-}
-@end
-
 static NSArray *sectionKeys(void)
 {
   return [NSArray arrayWithObjects:InfoSectionComments, InfoSectionGeneral, InfoSectionName,
@@ -79,16 +68,6 @@ static NSImage *disclosureImage(BOOL open)
   [p fill];
   [image unlockFocus];
   return image;
-}
-
-static NSString *dateDescription(NSDate *date)
-{
-  NSDateFormatter *f = [[[NSDateFormatter alloc] init] autorelease];
-
-  [f setFormatterBehavior:NSDateFormatterBehavior10_4];
-  [f setDateStyle:NSDateFormatterLongStyle];
-  [f setTimeStyle:NSDateFormatterShortStyle];
-  return [f stringFromDate:date];
 }
 
 static NSString *accessTitle(InfoAccess access)
@@ -190,35 +169,12 @@ static NSString *accessTitle(InfoAccess access)
   return [self addRowTo:body caption:caption lines:1 y:y];
 }
 
-/* A value of more than one line wraps at words instead of being cut. */
 - (NSTextField *)addRowTo:(NSView *)body
                   caption:(NSString *)caption
                     lines:(NSUInteger)lines
                         y:(CGFloat *)y
 {
-  CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
-  NSTextField *cap = InfoMakeText(METRICS_FONT_SYSTEM_BOLD_11, NSRightTextAlignment);
-  NSTextField *val = InfoMakeText(METRICS_FONT_SYSTEM_REGULAR_11, NSLeftTextAlignment);
-
-  [cap setSelectable:NO];
-  [cap setStringValue:caption];
-  [cap setFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN, *y, METRICS_INFO_CAPTION_WIDTH,
-                           METRICS_INFO_LINE_HEIGHT)];
-  [val setFrame:NSMakeRect(valueX, *y, METRICS_INFO_WIN_WIDTH - valueX - METRICS_INFO_SIDE_MARGIN,
-                           METRICS_INFO_LINE_HEIGHT * lines)];
-  if (lines > 1) {
-    [[val cell] setWraps:YES];
-  }
-  else {
-    /* Paths and kinds can be longer than the window is wide; the ends say most. */
-    [[val cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
-  }
-  [body addSubview:cap];
-  [body addSubview:val];
-  [cap release];
-  [val release];
-  *y += METRICS_INFO_LINE_HEIGHT * lines + METRICS_INFO_LINE_GAP;
-  return val;
+  return InfoAddRow(body, caption, METRICS_INFO_WIN_WIDTH, lines, y);
 }
 
 - (NSPopUpButton *)addPopUpTo:(NSView *)body
@@ -344,8 +300,15 @@ static NSString *accessTitle(InfoAccess access)
                                x:valueX
                                y:&y
                           action:@selector(labelChanged:)];
+  y += METRICS_INFO_LINE_GAP;
+  /* A folder's FinderInfo has no stationery flag. */
+  if ([_info isDirectory] == NO) {
+    _stationeryBox = [self addCheckBoxTo:body
+                                   title:NSLocalizedString(@"Stationery Pad", @"Info check box")
+                                       y:&y
+                                  action:@selector(stationeryChanged:)];
+  }
   if ([FinderInfoModel supportsLocking]) {
-    y += METRICS_INFO_LINE_GAP;
     _lockedBox = [self addCheckBoxTo:body
                                title:NSLocalizedString(@"Locked", @"Info check box")
                                    y:&y
@@ -634,12 +597,15 @@ static NSString *accessTitle(InfoAccess access)
   [_titleField setStringValue:NSLocalizedString([node name], @"")];
   [_headerDate
       setStringValue:[NSString stringWithFormat:NSLocalizedString(@"Modified: %@", @"Info header"),
-                                                dateDescription([_info modificationDate])]];
+                                                InfoDateDescription([_info modificationDate],
+                                                                    NSDateFormatterLongStyle)]];
 
   [_kindValue setStringValue:[node typeDescription]];
   [_whereValue setStringValue:[_path stringByDeletingLastPathComponent]];
-  [_createdValue setStringValue:dateDescription([_info creationDate])];
-  [_modifiedValue setStringValue:dateDescription([_info modificationDate])];
+  [_createdValue
+      setStringValue:InfoDateDescription([_info creationDate], NSDateFormatterLongStyle)];
+  [_modifiedValue
+      setStringValue:InfoDateDescription([_info modificationDate], NSDateFormatterLongStyle)];
   [_originalValue setStringValue:[_info linkDestination]];
   if ([_info isVolumeRoot]) {
     unsigned long long capacity = [_info volumeCapacity];
@@ -658,6 +624,8 @@ static NSString *accessTitle(InfoAccess access)
 
   [_labelPopUp setLabelItemsSelecting:finder ? [finder labelNumber] : 0];
   [_labelPopUp setEnabled:finder != nil];
+  [_stationeryBox setState:[finder stationery] ? NSOnState : NSOffState];
+  [_stationeryBox setEnabled:finder != nil];
   [_lockedBox setState:[finder locked] ? NSOnState : NSOffState];
   [_lockedBox setEnabled:finder != nil];
 
@@ -798,6 +766,14 @@ static NSString *accessTitle(InfoAccess access)
   [[NSNotificationCenter defaultCenter] postNotificationName:@"GWCustomIconDidChangeNotification"
                                                       object:_path];
   [self refresh];
+}
+
+- (void)stationeryChanged:(id)sender
+{
+  FinderInfoModel *finder = [FinderInfoModel modelForPath:_path];
+
+  [finder setStationery:[_stationeryBox state] == NSOnState];
+  [self writeFinderInfo:finder];
 }
 
 - (void)lockedChanged:(id)sender

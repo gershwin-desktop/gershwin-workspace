@@ -45,7 +45,6 @@ typedef enum
    * "Show Inspector" toggle, in any view type. */
   GWViewerBrowserPreview *previewPane;
   BOOL showInspector;
-  int inspectorPane;
 
   NSDictionary *viewerPrefs;
 
@@ -128,7 +127,6 @@ typedef enum
 - (GWNavigationHistory *)navigationHistory;
 - (NSMutableArray *)history;
 - (int)historyPosition;
-- (int)inspectorPaneIndex;
 - (BOOL)invalidated;
 - (BOOL)isClosing;
 - (BOOL)isInspectorShown;
@@ -146,14 +144,12 @@ typedef enum
 - (void)setWindowTitleForNode:(FSNode *)node;
 - (void)openSelectionAsFolder;
 - (void)openSelectionWith;
-- (void)previewPane:(GWViewerBrowserPreview *)pane didSelectInspectorAtIndex:(int)index;
 - (void)recycleFiles;
 - (void)reloadNodeContents;
 - (void)scrollToBeginning;
 - (void)setHistoryPosition:(int)pos;
 - (void)setIconsPosition:(id)sender;
 - (void)setIconsSize:(id)sender;
-- (void)setInspectorPaneIndex:(int)index;
 - (void)setInspectorShown:(BOOL)shown;
 - (void)setLabelSize:(id)sender;
 - (void)setOpened:(BOOL)opened repOfNode:(FSNode *)anode;

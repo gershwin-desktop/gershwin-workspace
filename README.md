@@ -10,7 +10,7 @@ Trash (stand-alone or integrated in Desktop's Dock)
 
 Desktop (can be shown or hidden) with Dock to keep order in favourites and running applications.
 
-Contents inspector with image previewing and extensible through plug-in bundles.
+Info windows for each item, with the icon, label, comments and permissions, and a preview pane in the folder windows.
 
 Volume checking and unmounting.
 

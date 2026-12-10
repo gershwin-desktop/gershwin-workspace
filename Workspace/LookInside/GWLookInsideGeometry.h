@@ -7,8 +7,7 @@
 /* GWLookInsideGeometry.h - the Look Inside window's frame: 80% of a given
  * visible frame, centered in it.  Pulled out of GWLookInsidePanel as a
  * plain Foundation function so a headless red/green test can #include it
- * without pulling in the NSWindow subclass, the ContentViewers bundle
- * loader, or any AppKit linking.
+ * without pulling in the NSWindow subclass or any AppKit linking.
  */
 
 #import <Foundation/NSGeometry.h>

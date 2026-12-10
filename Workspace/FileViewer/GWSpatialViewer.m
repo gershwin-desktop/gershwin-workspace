@@ -239,21 +239,16 @@ static BOOL hasLastExtents_ = NO;
 
     RETAIN (viewType);
 
-    /* The "Show Preview" toggle and selected pane are remembered per view
-     * type (Icon/List/Columns), so e.g. columns view can show the inspector
-     * while icon view does not.  Keys are <key>_Icon / _List / _Browser. */
+    /* The "Show Preview" toggle is remembered per view type
+     * (Icon/List/Columns), so e.g. columns view can show the preview while
+     * icon view does not.  Keys are <key>_Icon / _List / _Browser. */
     {
       NSString *vtKey = [self _viewTypeKey];
       NSString *shownKey = [@"showInspector_" stringByAppendingString: vtKey];
-      NSString *paneKey = [@"inspectorPane_" stringByAppendingString: vtKey];
 
       showInspector = [defaults boolForKey: shownKey];
       if ((defEntry = [viewerPrefs objectForKey: shownKey])) {
         showInspector = [defEntry boolValue];
-      }
-      inspectorPane = 0;
-      if ((defEntry = [viewerPrefs objectForKey: paneKey])) {
-        inspectorPane = [defEntry intValue];
       }
     }
 
@@ -561,13 +556,9 @@ static BOOL hasLastExtents_ = NO;
           pr = NSMakeRect(w - GW_PREVIEW_PANE_WIDTH, 0,
                           GW_PREVIEW_PANE_WIDTH, h - boxh);
           previewPane = [[GWViewerBrowserPreview alloc] initWithFrame: pr];
-          [previewPane setViewer: self];
           [previewPane setAutoresizingMask: NSViewHeightSizable | NSViewMinXMargin];
           [mainView addSubview: previewPane];
         }
-      /* Apply the remembered pane for the current view type (the pane may
-       * persist across view-type switches). */
-      [previewPane selectInspectorAtIndex: inspectorPane];
       sr = NSMakeRect(0, 0, w - GW_PREVIEW_PANE_WIDTH, h - boxh);
     }
   else
@@ -1094,8 +1085,6 @@ static BOOL hasLastExtents_ = NO;
       NSString *vtKey = [self _viewTypeKey];
       [updatedprefs setObject: [NSNumber numberWithBool: showInspector]
                        forKey: [@"showInspector_" stringByAppendingString: vtKey]];
-      [updatedprefs setObject: [NSNumber numberWithInt: inspectorPane]
-                       forKey: [@"inspectorPane_" stringByAppendingString: vtKey]];
     }
 
     defEntry = [viewerPrefs objectForKey: @"shelfheight"];
@@ -1555,16 +1544,11 @@ static BOOL hasLastExtents_ = NO;
       NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
       NSString *vtKey = [self _viewTypeKey];
       NSString *shownKey = [@"showInspector_" stringByAppendingString: vtKey];
-      NSString *paneKey = [@"inspectorPane_" stringByAppendingString: vtKey];
       id entry;
 
       showInspector = [defs boolForKey: shownKey];
       if ((entry = [viewerPrefs objectForKey: shownKey])) {
         showInspector = [entry boolValue];
-      }
-      inspectorPane = 0;
-      if ((entry = [viewerPrefs objectForKey: paneKey])) {
-        inspectorPane = [entry intValue];
       }
     }
     [self updatePreviewPaneForCurrentType];
