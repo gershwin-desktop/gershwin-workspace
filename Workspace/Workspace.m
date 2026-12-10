@@ -5732,14 +5732,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
       } while ([fileMgr fileExistsAtPath: outputPath]);
     }
 
-  /* Run with progress panel */
   [GWArchiveOperation compressPaths: selection toArchive: outputPath];
-
-  /* Refresh the viewer so the new .zip appears */
-  if ([vwrsManager hasViewerWithWindow: kwin])
-    [[vwrsManager viewerWithWindow: kwin] reloadNodeContents];
-  else if ([dtopManager hasWindow: kwin])
-    [[dtopManager desktopView] reloadContents];
 }
 
 /**
@@ -5790,14 +5783,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
       } while ([fileMgr fileExistsAtPath: destDir]);
     }
 
-  /* Run with progress panel */
   [GWArchiveOperation extractArchive: archivePath toDirectory: destDir];
-
-  /* Refresh the viewer so the new folder appears */
-  if ([vwrsManager hasViewerWithWindow: kwin])
-    [[vwrsManager viewerWithWindow: kwin] reloadNodeContents];
-  else if ([dtopManager hasWindow: kwin])
-    [[dtopManager desktopView] reloadContents];
 }
 
 - (oneway void)terminateApplication

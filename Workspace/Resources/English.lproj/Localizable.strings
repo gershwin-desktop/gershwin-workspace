@@ -140,7 +140,6 @@
 
 "Cancel Write?" = "Cancel Write?";
 
-"Cancelling..." = "Cancelling...";
 
 "Cannot Mount" = "Cannot Mount";
 
@@ -182,7 +181,6 @@
 
 "Compress" = "Compress";
 
-"Compressing..." = "Compressing...";
 
 "Computer" = "Computer";
 
@@ -263,7 +261,6 @@
 
 "Domains" = "Domains";
 
-"Done." = "Done.";
 
 "Downloads" = "Downloads";
 
@@ -302,7 +299,6 @@
 
 "Extract" = "Extract";
 
-"Extracting..." = "Extracting...";
 
 "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs"
   = "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs";
@@ -313,7 +309,6 @@
 
 "Failed to unmount %@: %@" = "Failed to unmount %@: %@";
 
-"Failed." = "Failed.";
 
 "Feedback" = "Feedback";
 
@@ -602,7 +597,6 @@
 
 "Open these kinds of documents:" = "Open these kinds of documents:";
 
-"Operation Failed" = "Operation Failed";
 
 "Operation In Progress" = "Operation In Progress";
 
@@ -1326,3 +1320,10 @@
 "Preparing to empty the Trash..." = "Preparing to empty the Trash...";
 "Emptying the Trash" = "Emptying the Trash";
 "Emptying the Trash: %lu of %lu items" = "Emptying the Trash: %lu of %lu items";
+
+/* Compressing and expanding archives */
+"Compressing “%@”" = "Compressing “%@”";
+"Compressing %lu items" = "Compressing %lu items";
+"Expanding “%@”" = "Expanding “%@”";
+"“%@” could not be created." = "“%@” could not be created.";
+"“%@” could not be expanded." = "“%@” could not be expanded.";

@@ -785,7 +785,6 @@ for";
 
 "Network Location" = "Localização de rede";
 
-"Operation Failed" = "Operação falhou";
 
 "Open in Terminal" = "Abrir no Terminal";
 
@@ -827,7 +826,6 @@ for";
 
 "Format Failed" = "Formatação falhou";
 
-"Cancelling..." = "A cancelar...";
 
 "Date Modified" = "Data de modificação";
 
@@ -947,7 +945,6 @@ for";
 
 "Domains" = "Domínios";
 
-"Failed." = "Falhou.";
 
 "Restart" = "Reiniciar";
 
@@ -1240,7 +1237,6 @@ for";
 
 "the last 3 days" = "os últimos 3 dias";
 
-"Compressing..." = "A comprimir...";
 
 "Open as Folder" = "Abrir como pasta";
 
@@ -1254,7 +1250,6 @@ for";
 
 "date modified" = "data de modificação";
 
-"Extracting..." = "A extrair...";
 
 "no autoupdate" = "sem atualização automática";
 

@@ -148,7 +148,6 @@
 
 "Cancel Write?" = "Schreiben abbrechen?";
 
-"Cancelling..." = "Breche ab...";
 
 "Cannot Mount" = "Kann nicht einh\u00e4ngen";
 
@@ -188,7 +187,6 @@
 
 "Compress" = "Packen";
 
-"Compressing..." = "Packe...";
 
 "Computer" = "Computer";
 
@@ -271,7 +269,6 @@
 
 "Domains" = "Dom\u00e4nen";
 
-"Done." = "Fertig.";
 
 "Downloads" = "Downloads";
 
@@ -310,7 +307,6 @@
 
 "Extract" = "Entpacken";
 
-"Extracting..." = "Entpacke...";
 
 "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs"
   = "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs";
@@ -321,7 +317,6 @@
 
 "Failed to unmount %@: %@" = "Auswerfen von %@ fehlgeschlagen: %@";
 
-"Failed." = "Fehlgeschlagen.";
 
 "Feedback" = "R\u00fcckmeldung";
 
@@ -616,7 +611,6 @@
 
 "Open these kinds of documents:" = "Öffne diese Dokumenttypen:";
 
-"Operation Failed" = "Vorgang fehlgeschlagen";
 
 "Operation In Progress" = "Vorgang l\u00e4uft";
 
@@ -1373,3 +1367,10 @@
 "Preparing to empty the Trash..." = "Entleeren des Papierkorbs wird vorbereitet ...";
 "Emptying the Trash" = "Papierkorb wird entleert";
 "Emptying the Trash: %lu of %lu items" = "Papierkorb wird entleert: %lu von %lu Objekten";
+
+/* Compressing and expanding archives */
+"Compressing “%@”" = "„%@“ wird komprimiert";
+"Compressing %lu items" = "%lu Objekte werden komprimiert";
+"Expanding “%@”" = "„%@“ wird entpackt";
+"“%@” could not be created." = "„%@“ konnte nicht erstellt werden.";
+"“%@” could not be expanded." = "„%@“ konnte nicht entpackt werden.";

@@ -9,3 +9,9 @@ t_GWMetaArchive_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m \
                               ../../GWMetadata/GSAppleDouble.m \
                               ../../GWMetadata/GWMetaXattr.m
 t_GWMetaArchive_TOOL_LIBS += -lgnustep-gui -larchive
+
+t_GWMetaArchiveProgress_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m \
+                                      ../../GWMetadata/GSFileMetadata.m \
+                                      ../../GWMetadata/GSAppleDouble.m \
+                                      ../../GWMetadata/GWMetaXattr.m
+t_GWMetaArchiveProgress_TOOL_LIBS += -lgnustep-gui -larchive

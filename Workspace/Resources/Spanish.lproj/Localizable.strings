@@ -1037,7 +1037,6 @@ for";
 
 "ISO File Dropped" = "Archivo ISO soltado";
 
-"Operation Failed" = "Operación fallida";
 
 "Open in Terminal" = "Abrir en Terminal";
 
@@ -1077,7 +1076,6 @@ for";
 
 "Write Complete" = "Escritura completada";
 
-"Compressing..." = "Comprimiendo...";
 
 "Label Color..." = "Color de etiqueta...";
 
@@ -1099,11 +1097,9 @@ for";
 
 "Writing image" = "Escribiendo imagen";
 
-"Cancelling..." = "Cancelando...";
 
 "Date Modified" = "Fecha de modificación";
 
-"Extracting..." = "Extrayendo...";
 
 "Searching in:" = "Buscando en :";
 
@@ -1257,7 +1253,6 @@ for";
 
 "Domains" = "Dominios";
 
-"Failed." = "Falló.";
 
 "Restart" = "Reiniciar";
 
@@ -1301,7 +1296,6 @@ for";
 
 "Local" = "Local";
 
-"Done." = "Completado.";
 
 "Music" = "Música";
 

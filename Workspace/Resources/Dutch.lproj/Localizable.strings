@@ -796,7 +796,6 @@
 
 "Network Location" = "Netwerklocatie";
 
-"Operation Failed" = "Bewerking mislukt";
 
 "Open in Terminal" = "Openen in Terminal";
 
@@ -838,7 +837,6 @@
 
 "Format Failed" = "Formatteren mislukt";
 
-"Cancelling..." = "Annuleren...";
 
 "Date Modified" = "Wijzigingsdatum";
 
@@ -958,7 +956,6 @@
 
 "Domains" = "Domeinen";
 
-"Failed." = "Mislukt.";
 
 "Restart" = "Herstart";
 
@@ -1247,7 +1244,6 @@
 
 "the last 3 days" = "de afgelopen 3 dagen";
 
-"Compressing..." = "Bezig met comprimeren...";
 
 "the last month" = "de afgelopen maand";
 
@@ -1259,7 +1255,6 @@
 
 "date modified" = "wijzigingsdatum";
 
-"Extracting..." = "Bezig met uitpakken...";
 
 "no autoupdate" = "geen automatische update";
 

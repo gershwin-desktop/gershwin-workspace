@@ -1093,7 +1093,6 @@
 
 "ISO File Dropped" = "File ISO rilasciato";
 
-"Operation Failed" = "Operazione fallita";
 
 "Open in Terminal" = "Apri nel Terminale";
 
@@ -1133,7 +1132,6 @@
 
 "Write Complete" = "Scrittura completata";
 
-"Compressing..." = "Compressione...";
 
 "Label Color..." = "Colore etichetta...";
 
@@ -1155,11 +1153,9 @@
 
 "Writing image" = "Scrittura immagine";
 
-"Cancelling..." = "Annullamento...";
 
 "Date Modified" = "Data modifica";
 
-"Extracting..." = "Estrazione...";
 
 "Searching in:" = "Cerca in :";
 
@@ -1315,7 +1311,6 @@
 
 "Domains" = "Domini";
 
-"Failed." = "Fallito.";
 
 "Restart" = "Riavvia";
 
@@ -1359,7 +1354,6 @@
 
 "Local" = "Locale";
 
-"Done." = "Completato.";
 
 "Music" = "Musica";
 
