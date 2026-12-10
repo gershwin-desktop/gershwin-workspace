@@ -9,7 +9,7 @@ name: Build Gershwin Workspace
 
 on:
   push:
-    branches: [main, dev, windows]
+    branches: [main, dev, dev-polish, windows]
   pull_request:
   workflow_dispatch:
 
