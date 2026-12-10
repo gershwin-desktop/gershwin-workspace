@@ -401,10 +401,6 @@
 
 - (NSString *)titleForNode:(FSNode *)node
 {
-  if ([[node path] isEqual: path_separator()])
-    {
-      return NSLocalizedString(@"System Disk", @"");
-    }
   return [node name];
 }
 
@@ -560,7 +556,7 @@
 
 - (void)updateWindowTitle
 {
-  /* Intentionally empty - declared in header but not used in this implementation */
+  [self setWindowTitleForNode:[self shownFolderNode]];
 }
 
 - (NSArray *)watchedNodes

@@ -84,6 +84,7 @@
 static FSNodeRep *shared = nil;
 
 NSString * const FSNInfoTypeDefaultsKey = @"fsn_info_type";
+NSString *const FSNVolumeNameDidChangeNotification = @"FSNVolumeNameDidChangeNotification";
 NSString * const FSNExtendedInfoTypeDefaultsKey = @"extended_info_type";
 NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 
@@ -1037,6 +1038,16 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 - (id<FSNodeRepDecorationDelegate>)decorationDelegate
 {
   return _decorationDelegate;
+}
+
+- (void)setVolumeNaming:(id<FSNVolumeNaming>)naming
+{
+  _volumeNaming = naming; /* not retained: the app owns its lifetime */
+}
+
+- (NSString *)nameOfVolumeAtPath:(NSString *)path
+{
+  return [_volumeNaming nameOfVolumeAtPath:path];
 }
 
 @end

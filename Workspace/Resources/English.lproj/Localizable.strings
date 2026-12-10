@@ -775,8 +775,6 @@
 
 "System" = "System";
 
-"System Disk" = "System Disk";
-
 "Tabbed Shelf" = "Tabbed Shelf";
 
 "Tags" = "Tags";
@@ -1374,3 +1372,9 @@
 "More Info..." = "More Info...";
 "Stationery Pad" = "Stationery Pad";
 "Stationery Pad" = "Stationery Pad";
+
+"Disks of this kind cannot be renamed." = "Disks of this kind cannot be renamed.";
+
+"The name is too long for this disk." = "The name is too long for this disk.";
+
+"The disk could not be renamed." = "The disk could not be renamed.";

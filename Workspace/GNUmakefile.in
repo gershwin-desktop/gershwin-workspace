@@ -216,6 +216,7 @@ AVFSMount.m \
 VolumeManager.m \
 LowDiskWarn.m \
 GWUnmountHelper.m \
+GWVolumeNaming.m \
 GWArchiveOperation.m \
 GWFontWatcher.m \
 ISOWrite/ISOWriteHandler.m \

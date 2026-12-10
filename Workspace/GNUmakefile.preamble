@@ -37,6 +37,8 @@ ADDITIONAL_INCLUDE_DIRS += -I../FSNode -I../../FSNode -I../../../FSNode
 ADDITIONAL_INCLUDE_DIRS += -I../Inspector -I../../Inspector
 ADDITIONAL_INCLUDE_DIRS += -I../Operation -I../../Operation
 ADDITIONAL_INCLUDE_DIRS += -I../GWMetadata -I../../GWMetadata
+# GWVolumeLabelTool.h: the labeling programs, shared with volume-label-helper.
+ADDITIONAL_INCLUDE_DIRS += -I../Tools/volume-label-helper
 
 # Additional LDFLAGS to pass to the linker
 # NOTE: ADDITIONAL_LDFLAGS appears BEFORE system -L paths in the link command.

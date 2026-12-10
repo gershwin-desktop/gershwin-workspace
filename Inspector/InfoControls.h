@@ -6,8 +6,6 @@
 
 #import <AppKit/AppKit.h>
 
-@class FSNode;
-
 /* Controls the Info windows build alike. */
 
 /* Rows and sections are laid out from the top down. */
@@ -26,11 +24,6 @@ NSTextField *InfoAddRow(NSView *body, NSString *caption, CGFloat width, NSUInteg
 /* A date and time as the Info windows show them; narrow places use
  * NSDateFormatterMediumStyle, the windows themselves the long style. */
 NSString *InfoDateDescription(NSDate *date, NSDateFormatterStyle dateStyle);
-
-/* The name an item shows under: the file name as the views show it, and the
- * translated "System Disk" for the root.  File names are never looked up in
- * the string table, where a folder called "Folder" would find the kind. */
-NSString *InfoDisplayName(FSNode *node);
 
 @interface NSPopUpButton (InfoLabels)
 /* Fills the pop-up with the label names as the Label menu has them; the tag

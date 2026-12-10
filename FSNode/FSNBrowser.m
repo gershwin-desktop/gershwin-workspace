@@ -2435,10 +2435,9 @@ static id<FSNPreviewProvider> previewProvider = nil;
 {
   if (nameEditor) {
     FSNode *cellnode = [cell node];
-    BOOL canedit = (([cell isLocked] == NO) 
-                        && ([cellnode isMountPoint] == NO)
-                        && ([cellnode isNameLocked] == NO));
-    
+    BOOL canedit = (([cell isLocked] == NO) &&
+                    [[FSNRenameController sharedController] canRenameNode:cellnode]);
+
     [self stopCellEditing];
 
     if (canedit) {   

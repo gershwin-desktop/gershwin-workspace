@@ -4564,9 +4564,8 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (BOOL)canStartRepNameEditing
 {
-  return (editIcon && ([editIcon isLocked] == NO)
-	  && ([[editIcon node] isMountPoint] == NO)
-	  && ([[editIcon node] isNameLocked] == NO));
+  return (editIcon && ([editIcon isLocked] == NO) &&
+          [[FSNRenameController sharedController] canRenameNode:[editIcon node]]);
 }
 
 - (void)iconNameEditorMouseDown:(NSEvent *)event

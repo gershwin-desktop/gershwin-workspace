@@ -898,6 +898,10 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
              selector: @selector(rebuildVolumesSection)
                  name: @"GWFileSystemDidChangeNotification"
                object: nil];
+      [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(rebuildVolumesSection)
+                                                   name:FSNVolumeNameDidChangeNotification
+                                                 object:nil];
       [[NSNotificationCenter defaultCenter]
           addObserver: self
              selector: @selector(groupDidExpand:)
@@ -1061,8 +1065,10 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
         if (childSt.st_dev == parentSt.st_dev) continue;
 
         [seen addObject: full];
-        [vols addObject: [NSDictionary dictionaryWithObjectsAndKeys:
-                          name, @"name", full, @"path", nil]];
+        /* The disk's name, as the desktop shows it, not its folder's. */
+        [vols
+            addObject:[NSDictionary dictionaryWithObjectsAndKeys:[[FSNode nodeWithPath:full] name],
+                                                                 @"name", full, @"path", nil]];
       }
     }
 

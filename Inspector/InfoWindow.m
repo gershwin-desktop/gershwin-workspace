@@ -90,6 +90,8 @@ static NSString *accessTitle(InfoAccess access)
 - (void)startSizing;
 - (void)saveComment;
 - (void)fileSystemDidChange:(NSNotification *)notification;
+- (void)volumeNameDidChange:(NSNotification *)notification;
+- (NSString *)editableName;
 @end
 
 @implementation InfoWindow
@@ -111,6 +113,10 @@ static NSString *accessTitle(InfoAccess access)
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(fileSystemDidChange:)
                                                  name:@"GWFileSystemDidChangeNotification"
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(volumeNameDidChange:)
+                                                 name:FSNVolumeNameDidChangeNotification
                                                object:nil];
   }
   return self;
@@ -581,11 +587,11 @@ static NSString *accessTitle(InfoAccess access)
   name = [_path lastPathComponent];
 
   [_window setTitle:[NSString stringWithFormat:NSLocalizedString(@"%@ Info", @"Info window title"),
-                                               InfoDisplayName(node)]];
+                                               [node name]]];
   [_iconView setPath:_path];
   [_iconView setImage:[[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_INFO_ICON_SIDE
                                                      forNode:node]];
-  [_titleField setStringValue:InfoDisplayName(node)];
+  [_titleField setStringValue:[node name]];
   [_headerDate
       setStringValue:[NSString stringWithFormat:NSLocalizedString(@"Modified: %@", @"Info header"),
                                                 InfoDateDescription([_info modificationDate],
@@ -621,10 +627,12 @@ static NSString *accessTitle(InfoAccess access)
   [_lockedBox setEnabled:finder != nil];
 
   if ([self isEditing:_nameField] == NO) {
-    [_nameField setStringValue:name];
+    [_nameField setStringValue:[self editableName]];
   }
-  /* A disk is named by its file system, not renamed as a file. */
-  [_nameField setEnabled:[_info isVolumeRoot] == NO];
+  /* A disk is named by its file system, not renamed as a file: only where
+   * its label can be written. */
+  [_nameField setEnabled:([_info isVolumeRoot] == NO ||
+                          [[FSNRenameController sharedController] canRenameNode:node])];
   [_hideExtensionBox setState:[finder hideExtension] ? NSOnState : NSOffState];
   [_hideExtensionBox setEnabled:finder != nil && [[name pathExtension] length] > 0];
 
@@ -808,13 +816,23 @@ static NSString *accessTitle(InfoAccess access)
 {
   NSString *text = [_nameField stringValue];
 
-  if ([text isEqualToString:[_path lastPathComponent]]) {
+  if ([text isEqualToString:[self editableName]]) {
     return;
   }
   /* Ended first, so the refresh after the rename may show the new name. */
   [_window endEditingFor:_nameField];
   [[FSNRenameController sharedController] renameNode:[FSNode nodeWithPath:_path] toEditedText:text];
-  [_nameField setStringValue:[_path lastPathComponent]];
+  [_nameField setStringValue:[self editableName]];
+}
+
+/* What the Name field holds: a file's name as it is on disk, extension
+ * included and never translated; a disk's name is its label. */
+- (NSString *)editableName
+{
+  if ([_info isVolumeRoot]) {
+    return [[FSNode nodeWithPath:_path] name];
+  }
+  return [_path lastPathComponent];
 }
 
 - (void)accessChanged:(id)sender
@@ -860,6 +878,14 @@ static NSString *accessTitle(InfoAccess access)
     }
   }
   [self refresh];
+}
+
+/* A disk was renamed: the title, the header and the Name field show it. */
+- (void)volumeNameDidChange:(NSNotification *)notification
+{
+  if ([_window isVisible] && [[notification object] isEqual:_path]) {
+    [self refresh];
+  }
 }
 
 @end

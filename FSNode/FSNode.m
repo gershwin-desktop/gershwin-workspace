@@ -545,19 +545,41 @@
   return lastPathComponent;
 }
 
+/* What a disk goes by: its file system label, as the application's volume
+ * naming reads it, or "System Disk" for a root without one; nil for
+ * anything that is not a disk. Its name is never a file name, so no
+ * extension is hidden in it. */
+static NSString *volumeNameOfPath(NSString *path)
+{
+  NSString *label = [[FSNodeRep sharedInstance] nameOfVolumeAtPath:path];
+
+  if (label != nil) {
+    return label;
+  }
+  if ([path isEqualToString:@"/"]) {
+    return NSLocalizedStringFromTableInBundle(@"System Disk", nil,
+                                              [NSBundle bundleForClass:[FSNode class]], @"");
+  }
+  return nil;
+}
+
 /** essentially lastPathComponent which might be translated */
 - (NSString *)name
 {
-  if ([[self path] isEqualToString: @"/"]) {
-    return @"System Disk"; // Show this label on desktop
+  NSString *volumeName = volumeNameOfPath(path);
+
+  if (volumeName != nil) {
+    return volumeName;
   }
   return name;
 }
 
 - (NSString *)displayName
 {
-  if ([[self path] isEqualToString: @"/"]) {
-    return @"System Disk";
+  NSString *volumeName = volumeNameOfPath(path);
+
+  if (volumeName != nil) {
+    return volumeName;
   }
   /* The global display mode is the user's "show all filename extensions"
    * choice (GSFilenameExtensionDisplayAll); it already exists as a Workspace

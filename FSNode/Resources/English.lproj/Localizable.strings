@@ -193,3 +193,7 @@
 "Remove" = "Remove";
 
 "The name \"%@\" is already taken. Please choose a different name." = "The name \"%@\" is already taken. Please choose a different name.";
+
+"System Disk" = "System Disk";
+
+"The disk \"%@\" can't be renamed." = "The disk \"%@\" can't be renamed.";

@@ -35,6 +35,10 @@ extern NSString * const FSNInfoTypeDefaultsKey;
 extern NSString * const FSNExtendedInfoTypeDefaultsKey;
 extern NSString * const FSNLabelTextSizeDefaultsKey;
 
+/* Posted by the application when the name its volume naming gives a disk
+ * has changed (the disk was renamed); the object is the mount point. */
+extern NSString *const FSNVolumeNameDidChangeNotification;
+
 typedef enum FSNInfoType {   
   FSNInfoNameType = 0,
   FSNInfoKindType = 1,
@@ -332,6 +336,14 @@ typedef enum FSNSelectionMask {
 
 - (NSString *)trashPath;
 
+/* Whether the disk mounted at "path" can be given a new name: its file
+ * system type has a labeling program installed on this system. */
+- (BOOL)canRenameVolumeAtPath:(NSString *)path;
+
+/* Gives the disk mounted at "path" the file system label "name"; on
+ * failure "message" says why, in words for the user. */
+- (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
+
 - (id)workspaceApplication;
 
 - (oneway void)terminateApplication;
@@ -389,6 +401,18 @@ typedef enum FSNSelectionMask {
 
 @end
 
+/* Names disks by their file system label. FSNode cannot read labels
+ * itself: that takes the mount table and the system's device directories,
+ * which the application knows about, so the application supplies them. */
+@protocol FSNVolumeNaming <NSObject>
+
+/* The label of the file system mounted at "path"; nil when nothing is
+ * mounted there or the file system has no label. Called for every path
+ * whose name is shown, possibly off the main thread, so it must be cheap
+ * and thread-safe. */
+- (NSString *)nameOfVolumeAtPath:(NSString *)path;
+
+@end
 
 /* How many entries the icon caches keep (types, applications and custom
  * icons; thumbnails per file).  Every image kept there holds a hidden X
@@ -432,6 +456,7 @@ enum
   id _metadataProvider;   /* id <FSNMetadataProvider>, set by the application */
   id _iconPositionStore;  /* id <FSNIconPositionStore>, set by the application */
   id _decorationDelegate; /* id <FSNodeRepDecorationDelegate>, set by the application */
+  id _volumeNaming;       /* id <FSNVolumeNaming>, set by the application */
 }
 
 + (FSNodeRep *)sharedInstance;
@@ -457,6 +482,11 @@ enum
  * application; nil in a plain FSNode client. */
 - (void)setDecorationDelegate:(id<FSNodeRepDecorationDelegate>)delegate;
 - (id<FSNodeRepDecorationDelegate>)decorationDelegate;
+
+/* Volume naming (disk names from file system labels). Injected by the
+ * application; without one, disks go by their mount point's name. */
+- (void)setVolumeNaming:(id<FSNVolumeNaming>)naming;
+- (NSString *)nameOfVolumeAtPath:(NSString *)path;
 
 - (NSArray *)directoryContentsAtPath:(NSString *)path;
 

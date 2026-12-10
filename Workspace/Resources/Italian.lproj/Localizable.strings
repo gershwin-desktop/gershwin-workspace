@@ -1176,8 +1176,6 @@
 
 "SFTP Server" = "Server SFTP";
 
-"System Disk" = "Disco di sistema";
-
 "Clean Up By" = "Pulisci per";
 
 "(unlabeled)" = "(senza etichetta)";
@@ -1502,3 +1500,9 @@
 "Turn Magnification Off" = "Disattiva ingrandimento";
 "Position on Screen" = "Posizione sullo schermo";
 "Dock Preferences..." = "Preferenze Dock...";
+
+"Disks of this kind cannot be renamed." = "I dischi di questo tipo non possono essere rinominati.";
+
+"The name is too long for this disk." = "Il nome è troppo lungo per questo disco.";
+
+"The disk could not be renamed." = "Impossibile rinominare il disco.";

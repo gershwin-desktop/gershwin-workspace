@@ -41,6 +41,7 @@
 #import "Thumbnailer/GWThumbnailer.h"
 #import "GWMountWatchState.h"
 #import "../FileViewer/GWVolumeID.h"
+#import "GWVolumeNaming.h"
 #ifndef _WIN32
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -182,6 +183,11 @@ NSString * const GWDockSettingsDidChangeNotification =
            selector: @selector(fileSystemWillChange:) 
                name: @"GWFileSystemWillChangeNotification"
              object: nil];
+
+    [nc addObserver:self
+           selector:@selector(volumeNameDidChange:)
+               name:FSNVolumeNameDidChangeNotification
+             object:nil];
 
     [nc addObserver: self 
            selector: @selector(fileSystemDidChange:) 
@@ -959,6 +965,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
 - (void)removableMediaPathsDidChange
 {
+  [[GWVolumeNaming sharedNaming] mountTableDidChange];
   [[self desktopView] showMountedVolumes];
   [mpointWatcher startWatching];
 }
@@ -1039,8 +1046,15 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   [[self desktopView] reloadFromNode: dskNode];
 }
 
+- (void)volumeNameDidChange:(NSNotification *)notif
+{
+  [[self desktopView] updateIcons];
+}
+
 - (void)newVolumeMounted:(NSNotification *)notif
 {
+  /* Before the new icon asks for the disk's name. */
+  [[GWVolumeNaming sharedNaming] mountTableDidChange];
   if (win && [win isVisible]) {
     NSDictionary *dict = [notif userInfo];  
     NSString *volpath = [dict objectForKey: @"NSDevicePath"];
@@ -1071,6 +1085,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
 - (void)mountedVolumeDidUnmount:(NSNotification *)notif
 {
+  [[GWVolumeNaming sharedNaming] mountTableDidChange];
   if (win && [win isVisible]) {
     NSDictionary *dict = [notif userInfo];  
     NSString *volpath = [dict objectForKey: @"NSDevicePath"];
@@ -1102,6 +1117,8 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
 - (void)mountedVolumesDidChange
 {
+  /* Before the icons of new disks ask for their names. */
+  [[GWVolumeNaming sharedNaming] mountTableDidChange];
   [[self desktopView] showMountedVolumes];
   [[gworkspace viewersManager] mountedVolumesDidChange];
 }

@@ -3454,8 +3454,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
     {
       FSNListViewNodeRep *rep = [nodeReps objectAtIndex: row];
       FSNode *nd = [rep node];
-      BOOL canedit = (([rep isLocked] == NO) && ([nd isMountPoint] == NO)
-		      && ([nd isNameLocked] == NO));
+      BOOL canedit =
+          (([rep isLocked] == NO) && [[FSNRenameController sharedController] canRenameNode:nd]);
 
       if (canedit)
 	{

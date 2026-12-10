@@ -74,6 +74,7 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
 #import "GWApplicationLauncher.h"
 #import "GWURLOpener.h"
 #import "GWUnmountHelper.h"
+#import "GWVolumeNaming.h"
 #import "GWDesktopManager.h"
 #import "VolumeManager.h"
 #import "ISOWrite/DiskFormatOperation.h"
@@ -930,6 +931,8 @@ static Workspace *gworkspace = nil;
   [fsnodeRep setIconPositionStore: [GWIconPositionStore sharedStore]];
   /* Let external .gwext bundles decorate nodes and extend the context menu. */
   [fsnodeRep setDecorationDelegate: [GWExtensionsManager defaultManager]];
+  /* Disks go by their file system label wherever a name is shown. */
+  [fsnodeRep setVolumeNaming:[GWVolumeNaming sharedNaming]];
   [[GWExtensionsManager defaultManager] loadExtensions];
 
 
@@ -4866,6 +4869,16 @@ static BOOL GWIsAppImageAtPath(NSString *path)
       [fswatcher client: (id <FSWClientProtocol>)self removeWatcherForPath: path];
     }
   }
+}
+
+- (BOOL)canRenameVolumeAtPath:(NSString *)path
+{
+  return [[GWVolumeNaming sharedNaming] canRenameVolumeAtPath:path];
+}
+
+- (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message
+{
+  return [[GWVolumeNaming sharedNaming] renameVolumeAtPath:path toName:name error:message];
 }
 
 - (NSString *)trashPath

@@ -460,6 +460,10 @@
 
 - (void)createStandardUserDirectories;
 
+- (BOOL)canRenameVolumeAtPath:(NSString *)path;
+
+- (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
+
 - (NSString *)trashPath;
 
 - (BOOL)isRootFilesystem:(NSString *)path;

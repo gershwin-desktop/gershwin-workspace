@@ -195,3 +195,7 @@
 "Remove" = "Rimuovi";
 
 "The name \"%@\" is already taken. Please choose a different name." = "Il nome “%@” è già in uso. Scegli un altro nome.";
+
+"System Disk" = "Disco di sistema";
+
+"The disk \"%@\" can't be renamed." = "Impossibile rinominare il disco “%@”.";

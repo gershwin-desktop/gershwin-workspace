@@ -6,7 +6,6 @@
 
 #import "InfoControls.h"
 #import "AppearanceMetrics.h"
-#import "FSNode.h"
 
 @implementation InfoFlippedView
 - (BOOL)isFlipped
@@ -64,14 +63,6 @@ NSString *InfoDateDescription(NSDate *date, NSDateFormatterStyle dateStyle)
   [f setDateStyle:dateStyle];
   [f setTimeStyle:NSDateFormatterShortStyle];
   return [f stringFromDate:date];
-}
-
-NSString *InfoDisplayName(FSNode *node)
-{
-  if ([[node path] isEqualToString:@"/"]) {
-    return NSLocalizedString(@"System Disk", @"");
-  }
-  return [node name];
 }
 
 @implementation NSPopUpButton (InfoLabels)

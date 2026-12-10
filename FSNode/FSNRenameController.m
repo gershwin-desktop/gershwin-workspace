@@ -31,6 +31,21 @@ static NSString *FSNRenameText(NSString *key)
   return NSLocalizedStringFromTableInBundle(key, nil, [NSBundle bundleForClass: [FSNRenameController class]], @"");
 }
 
+/* A disk is renamed through its file system label, not as a file. The
+ * root is one too, though it is not on another device than its parent. */
+static BOOL isVolumeNode(FSNode *node)
+{
+  return [node isMountPoint] || [[node path] isEqualToString:path_separator()];
+}
+
+static void showInvalidNameAlert(NSString *newName)
+{
+  NSRunAlertPanel(
+      [NSString stringWithFormat:FSNRenameText(@"The name \"%@\" can't be used."), newName],
+      FSNRenameText(@"Try using a name with fewer characters or no punctuation marks."),
+      FSNRenameText(@"OK"), nil, nil);
+}
+
 @interface FSNRenameController (Private)
 - (void)pendingTimerFired:(NSTimer *)timer;
 - (void)windowDidResignKey:(NSNotification *)notification;
@@ -38,6 +53,7 @@ static NSString *FSNRenameText(NSString *key)
 - (void)finishEditingCommitting:(BOOL)commit;
 - (void)fileSystemDidChange:(NSNotification *)notification;
 - (void)selectRenamedItem;
+- (void)renameVolume:(FSNode *)node toEditedText:(NSString *)text;
 @end
 
 @implementation FSNRenameController
@@ -115,6 +131,17 @@ static NSString *FSNRenameText(NSString *key)
   DESTROY(_pendingTimer);
   DESTROY(_pendingRep);
   _pendingHost = nil;
+}
+
+- (BOOL)canRenameNode:(FSNode *)node
+{
+  if ([node isNameLocked]) {
+    return NO;
+  }
+  if (isVolumeNode(node)) {
+    return [_desktopApp canRenameVolumeAtPath:[node path]];
+  }
+  return YES;
 }
 
 - (BOOL)beginRenameOfRep:(id)rep inHost:(id<FSNRenameHost>)host
@@ -246,14 +273,17 @@ doCommandBySelector:(SEL)command
   BOOL plainFolder = ([node isDirectory] && [node isPackage] == NO);
   NSMutableDictionary *opinfo;
 
+  if (isVolumeNode(node)) {
+    [self renameVolume:node toEditedText:text];
+    return;
+  }
+
   if (newName == nil)
     return;
 
   if ([FSNRenamePolicy isValidName: newName] == NO)
     {
-      NSRunAlertPanel([NSString stringWithFormat: FSNRenameText(@"The name \"%@\" can't be used."), newName],
-                      FSNRenameText(@"Try using a name with fewer characters or no punctuation marks."),
-                      FSNRenameText(@"OK"), nil, nil);
+      showInvalidNameAlert(newName);
       return;
     }
 
@@ -366,6 +396,28 @@ doCommandBySelector:(SEL)command
   _pendingHost = nil;
   if (rep != nil && host != nil)
     [self beginRenameOfRep: rep inHost: host];
+}
+
+/* A disk's name is its label, not a file name: no extension is kept or
+   hidden in it, a leading dot hides nothing, and its parent folder has no
+   say. The desktop application writes it and tells every view. */
+- (void)renameVolume:(FSNode *)node toEditedText:(NSString *)text
+{
+  NSString *message = nil;
+
+  if ([text isEqualToString:[node name]]) {
+    return;
+  }
+  if ([FSNRenamePolicy isValidName:text] == NO) {
+    showInvalidNameAlert(text);
+    return;
+  }
+  if ([_desktopApp renameVolumeAtPath:[node path] toName:text error:&message] == NO) {
+    /* The message comes from the labeling program and may hold a "%". */
+    NSRunAlertPanel([NSString stringWithFormat:FSNRenameText(@"The disk \"%@\" can't be renamed."),
+                                               [node name]],
+                    @"%@", FSNRenameText(@"OK"), nil, nil, (message != nil) ? message : @"");
+  }
 }
 
 - (void)windowDidResignKey:(NSNotification *)notification

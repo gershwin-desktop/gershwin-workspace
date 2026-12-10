@@ -64,45 +64,6 @@
   return [trimmed length] > 0 ? trimmed : nil;
 }
 
-+ (NSString *)findExecutableInPATH:(NSString *)name
-{
-  if (!name || [name length] == 0) {
-    return nil;
-  }
-
-  NSFileManager *fm = [NSFileManager defaultManager];
-  NSDictionary *env = [[NSProcessInfo processInfo] environment];
-  NSString *pathValue = [env objectForKey:@"PATH"];
-  if (!pathValue || [pathValue length] == 0) {
-    return nil;
-  }
-
-  NSArray *parts = [pathValue componentsSeparatedByString:@":"];
-  for (NSString *dirPath in parts) {
-    if ([dirPath length] == 0) {
-      continue;
-    }
-    NSString *candidate = [dirPath stringByAppendingPathComponent:name];
-    if ([fm isExecutableFileAtPath:candidate]) {
-      return candidate;
-    }
-  }
-
-  return nil;
-}
-
-+ (NSString *)helperPath
-{
-  NSString *bundleHelper = [[NSBundle mainBundle] pathForResource:@"formatdisk-helper"
-                                                           ofType:nil
-                                                      inDirectory:@"../Tools"];
-  if (bundleHelper && [[NSFileManager defaultManager] isExecutableFileAtPath:bundleHelper]) {
-    return bundleHelper;
-  }
-
-  return [self findExecutableInPATH:@"formatdisk-helper"];
-}
-
 + (BOOL)runTaskWithLaunchPath:(NSString *)launchPath
                     arguments:(NSArray *)arguments
                        output:(NSString **)outputMessage
@@ -267,7 +228,7 @@
     return NO;
   }
 
-  NSString *helperPath = [self helperPath];
+  NSString *helperPath = [GWUnmountHelper pathOfHelperTool:@"formatdisk-helper"];
   if (!helperPath) {
     if (errorMessage) {
       *errorMessage = NSLocalizedString(@"Could not find formatdisk-helper. Please reinstall Workspace tools.", @"");

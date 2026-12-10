@@ -316,12 +316,7 @@ static BOOL hasLastExtents_ = NO;
     arrangeLogicallyPending = (geometryApplied == NO);
 
     if (rootviewer) {
-      NSString *path = [baseNode path];
-      if ([path isEqual: path_separator()]) {
-        [vwrwin setTitle: NSLocalizedString(@"System Disk", @"")];
-      } else {
-        [vwrwin setTitle: [baseNode name]];
-      }
+      [vwrwin setTitle:[baseNode name]];
     } else {
       /* In spatial mode show only the last path component (node name),
          to be consistent with non-spatial modes. */

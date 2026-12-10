@@ -125,3 +125,10 @@ t_GWWindowAnimationGeometry_OBJC_FILES += ../../Workspace/GWWindowAnimationGeome
 t_GWOpenAnimationGate_OBJC_FILES += ../../Workspace/GWOpenAnimationGate.m
 # GWOOMProtection.m: Workspace's children leave the session's OOM protection.
 t_GWOOMProtection_OBJC_FILES += ../../Workspace/GWOOMProtection.m
+# t_GWVolumeNaming #includes GWVolumeNaming.m; the mount table reader and
+# the privileged command runner are linked as separate objects, and FSNode
+# gives the name of the notification it posts.
+t_GWVolumeNaming_INCLUDE_DIRS += -I../../Workspace/FileViewer -I../../Tools/volume-label-helper
+t_GWVolumeNaming_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
+                               ../../Workspace/GWUnmountHelper.m
+t_GWVolumeNaming_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui
