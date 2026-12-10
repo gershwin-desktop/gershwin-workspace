@@ -4,29 +4,26 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
  */
-#import <Foundation/Foundation.h>
-#import <AppKit/AppKit.h>
-#import "Testing.h"
 #import "FileOpInfo.h"
+#import "Testing.h"
+#import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 
-static FileOpInfo *
-makeOperation(int ref)
+static FileOpInfo *makeOperation(int ref)
 {
   NSString *tmp = NSTemporaryDirectory();
 
-  return [FileOpInfo operationOfType: NSWorkspaceCopyOperation
-                                 ref: ref
-                              source: tmp
-                         destination: tmp
-                               files: @[ @{ @"name": @"a" } ]
-                        confirmation: NO
-                           usewindow: NO
-                             winrect: NSZeroRect
-                          controller: nil];
+  return [FileOpInfo operationOfType:NSWorkspaceCopyOperation
+                                 ref:ref
+                              source:tmp
+                         destination:tmp
+                               files:@[ @{ @"name" : @"a" } ]
+                        confirmation:NO
+                           usewindow:NO
+                          controller:nil];
 }
 
-int
-main(void)
+int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   FileOpInfo *first = makeOperation(1);
@@ -35,7 +32,7 @@ main(void)
   PASS([first control] != nil && [first control] != [second control],
        "each operation has its own stop control");
 
-  [first stop: nil];
+  [first stop];
   PASS([[first control] isStopped], "Stop stops the operation it belongs to");
   PASS([[second control] isStopped] == NO, "Stop leaves another operation running");
 

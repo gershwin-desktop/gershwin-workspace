@@ -34,27 +34,27 @@
 
 #import "FileOpInfo.h"
 #import "Operation.h"
-#import "Functions.h"
 #import "GWMetadataCopier.h"
 #import "GWFileUndoRecord.h"
 #import "GWFileUndoStack.h"
 #import "GWFileManager.h"
 #import "GWDestinationClassifier.h"
 #import "GWDeferredMove.h"
+#import "GWProgressEstimate.h"
+#import "AppearanceMetrics.h"
+#import "FSNode.h"
+#import "FSNodeRep.h"
 
 
-#define PROGR_STEPS (100.0)
-/* In byte progress every folder entry weighs like a small file, so that a
- * tree of empty files still moves the bar. */
+/* On a bar that counts bytes every folder entry weighs like a small file,
+ * so that a tree of empty files still moves it. */
 #define ENTRY_PROGRESS_BYTES (4096.0)
-/* How often the executor thread tells the window, at most. */
+/* How often the executor thread tells the progress row, at most. */
 #define PROGRESS_INTERVAL (0.1)
 
 /* Looked up in the application's own table (see +stringsBundle), where the
  * titles and every other string of the application live. */
 #define FOString(key) [[FileOpInfo stringsBundle] localizedStringForKey: (key) value: @"" table: nil]
-
-static NSString *nibName = @"FileOperationWin";
 
 @implementation FileOpControl
 
@@ -66,16 +66,6 @@ static NSString *nibName = @"FileOperationWin";
 - (void)setStopped:(BOOL)flag
 {
   __atomic_store_n(&_stopped, flag, __ATOMIC_RELEASE);
-}
-
-- (BOOL)isPaused
-{
-  return __atomic_load_n(&_paused, __ATOMIC_ACQUIRE);
-}
-
-- (void)setPaused:(BOOL)flag
-{
-  __atomic_store_n(&_paused, flag, __ATOMIC_RELEASE);
 }
 
 @end
@@ -96,13 +86,12 @@ static NSString *nibName = @"FileOperationWin";
   RELEASE (source);
   RELEASE (destination);
   RELEASE (files);
-  RELEASE (procFiles);
   RELEASE (cachedProcessedFilesData);
   RELEASE (completedItems);
   RELEASE (undoRole);
   RELEASE (dupfiles);
   RELEASE (notifNames);
-  RELEASE (win);
+  RELEASE (estimate);
   RELEASE (control);
   
   DESTROY (executor);
@@ -118,13 +107,12 @@ static NSString *nibName = @"FileOperationWin";
                 files:(NSArray *)fls
          confirmation:(BOOL)conf
             usewindow:(BOOL)uwnd
-              winrect:(NSRect)wrect
            controller:(id)cntrl
 {
   return AUTORELEASE ([[self alloc] initWithOperationType: tp ref: rf
                                 source: src destination: dst files: fls 
                                       confirmation: conf usewindow: uwnd 
-                                        winrect: wrect controller: cntrl]);
+                                     controller: cntrl]);
 }
 
 - (id)initWithOperationType:(NSString *)tp
@@ -134,38 +122,13 @@ static NSString *nibName = @"FileOperationWin";
                       files:(NSArray *)fls
                confirmation:(BOOL)conf
                   usewindow:(BOOL)uwnd
-                    winrect:(NSRect)wrect
                  controller:(id)cntrl
 {
   self = [super init];
 
   if (self)
     {
-      win = nil;
       showwin = uwnd;
-  
-      if (showwin)
-	{
-	  if ([NSBundle loadNibNamed: nibName owner: self] == NO)
-	    {
-	      DESTROY (self);
-	      return self;
-	    }
-      
-	  if (NSEqualRects(wrect, NSZeroRect) == NO)
-	    {
-	      [win setFrame: wrect display: NO];
-	    }
-	  else if ([win setFrameUsingName: @"fopinfo"] == NO)
-	    {
-	      [win setFrame: NSMakeRect(300, 300, 282, 102) display: NO];
-	    }
-
-	  [fromLabel setStringValue: NSLocalizedString(@"From:", @"")];
-	  [toLabel setStringValue: NSLocalizedString(@"To:", @"")];
-	  [pauseButt setTitle: NSLocalizedString(@"Pause", @"")];
-	  [stopButt setTitle: NSLocalizedString(@"Stop", @"")];
-	}
  
       ref = rf;
       controller = cntrl;
@@ -178,7 +141,6 @@ static NSString *nibName = @"FileOperationWin";
       ASSIGN (source, src);
       ASSIGN (destination, dst);
       files = [[NSMutableArray arrayWithArray:fls] retain];
-      procFiles = [[NSMutableArray alloc] init];
       completedItems = [NSMutableArray new];
     
       dupfiles = [NSMutableArray new];
@@ -456,34 +418,22 @@ static NSBundle *stringsBundle = nil;
                          nil);
 }
 
-- (IBAction)pause:(id)sender
+- (void)stop
 {
-  if ([control isPaused] == NO)
-    {
-      [pauseButt setTitle: NSLocalizedString(@"Continue", @"")];	
-      [control setPaused: YES];
-    }
-  else
-    {
-      [self detachOperationThread];
-      [pauseButt setTitle: NSLocalizedString(@"Pause", @"")];	
-      [control setPaused: NO];
-    }
-}
-
-- (IBAction)stop:(id)sender
-{
-  if ([control isPaused])
-    {
-      [self endOperation];
-    }
   /* The flush in progress cannot be cut short, and the sources of a move
    * may only go after it; the user need not watch that. */
   if (showsStatus)
     {
-      [self orderOutProgressWin];
+      [self hideProgress];
     }
   [control setStopped: YES];
+}
+
+- (void)progressRowDidRequestStop:(GWProgressRow *)sender
+{
+  [row setStopEnabled: NO];
+  [self stop];
+  [self setStatusText: NSLocalizedString(@"Stopping...", @"")];
 }
 
 - (FileOpControl *)control
@@ -511,191 +461,119 @@ static NSBundle *stringsBundle = nil;
   ASSIGN (undoRole, role);
 }
 
-- (void)removeProcessedFiles
+/* The icon of what the operation works on: the item itself, or the
+ * stack of documents standing for several. */
+- (NSImage *)progressIcon
 {
-  NSData *pFData;
-  NSArray *pFiles;
-  NSUInteger i;
+  FSNodeRep *rep = [FSNodeRep sharedInstance];
+  NSString *name;
 
-  pFData = cachedProcessedFilesData;
-  if (pFData == nil)
+  if ([type isEqual: @"WorkspaceemptyTrashOperation"])
+    {
+      return [rep trashIconOfSize: (int)METRICS_PROGRESS_ICON_SIDE];
+    }
+  if ([files count] != 1)
+    {
+      return [rep multipleSelectionIconOfSize: (int)METRICS_PROGRESS_ICON_SIDE];
+    }
+  name = [[files objectAtIndex: 0] objectForKey: @"name"];
+  return [rep iconOfSize: (int)METRICS_PROGRESS_ICON_SIDE
+                 forNode: [FSNode nodeWithPath: [source stringByAppendingPathComponent: name]]];
+}
+
+/* The name the title gives the item while there is just one. */
+- (NSString *)singleItemName
+{
+  if ([files count] != 1 || itemTotal > 1.0)
+    {
+      return nil;
+    }
+  return [[files objectAtIndex: 0] objectForKey: @"name"];
+}
+
+- (void)showProgress
+{
+  if (showwin == NO || row != nil)
     {
       return;
     }
-  pFiles = [NSUnarchiver unarchiveObjectWithData: pFData];
+  row = [[GWProgressPanel sharedPanel] addRowWithDelegate: self];
+  [row setIcon: [self progressIcon]];
+  [row setTitle: [FileOpInfo progressTitleForOperation: type
+                                             itemsDone: 0
+                                            itemsTotal: 0
+                                              itemName: nil
+                                           destination: destination]];
+}
 
-  for (i = 0; i < [pFiles count]; i++)
+/* What the bar measures: the bytes and the items together where there are
+ * bytes, the items alone otherwise. */
+- (double)progressWeightOfItems:(double)items bytes:(double)bytes
+{
+  return measuresBytes ? bytes + items * ENTRY_PROGRESS_BYTES : items;
+}
+
+- (void)setProgressItems:(double)items bytes:(double)bytes
+{
+  itemTotal = items;
+  byteTotal = bytes;
+  measuresBytes = (bytes > 0.0);
+  DESTROY (estimate);
+  estimate = [[GWProgressEstimate alloc] initWithTotal: [self progressWeightOfItems: items
+                                                                              bytes: bytes]
+                                             startTime: [NSDate timeIntervalSinceReferenceDate]];
+  [row setMaxValue: [estimate total]];
+  [self setProgressItemsDone: 0.0 bytesDone: 0.0];
+}
+
+- (void)setProgressItemsDone:(double)items bytesDone:(double)bytes
+{
+  NSUInteger total = (NSUInteger)itemTotal;
+  /* The executor counts an item as it begins with it, so the count names
+   * the item being worked on: "1 of 3" while the first one is copied. */
+  NSUInteger current = MAX (MIN ((NSUInteger)items, total), 1);
+
+  [estimate setDone: [self progressWeightOfItems: items bytes: bytes]
+             atTime: [NSDate timeIntervalSinceReferenceDate]];
+  [row setDoubleValue: [estimate done]];
+  bytesDone = bytes;
+  [row setTitle: [FileOpInfo progressTitleForOperation: type
+                                             itemsDone: current
+                                            itemsTotal: total
+                                              itemName: [self singleItemName]
+                                           destination: destination]];
+  if (showsStatus)
     {
-      NSDictionary *fi;
-      NSUInteger j;
-      BOOL found;
-
-      j = 0;
-      found = NO;
-      while (j < [files count] && !found)
-        {
-          fi = [files objectAtIndex:j];
-
-          if ([[pFiles objectAtIndex:i] isEqualTo:[fi objectForKey:@"name"]])
-            found = YES;
-          else
-            /* Advance the SEARCH index (j), not the outer per-processed-name
-             * index (i): incrementing i here left j stuck at 0 whenever the
-             * first pending file was not a match, so the scan never moved
-             * through `files' and i alone ran past the end of pFiles,
-             * raising NSRangeException the next time a user paused a
-             * multi-file operation partway through. */
-            j++;
-        }
-      if (found)
-        {
-          [procFiles addObject:[files objectAtIndex:j]];
-          [files removeObjectAtIndex:j];
-        }
+      return;
     }
+  [row setStatus: [self progressStatus]];
 }
 
-- (void)showProgressWin
-{  
-  if ([win isVisible] == NO) {
-    if ([type isEqual: NSWorkspaceMoveOperation])
-      {
-	[win setTitle: NSLocalizedString(@"Move", @"")];
-	[fromLabel setStringValue: NSLocalizedString(@"From:", @"")];
-	[fromField setStringValue: relativePathFittingInField(fromField, source)];
-	[toLabel setStringValue: NSLocalizedString(@"To:", @"")];
-	[toField setStringValue: relativePathFittingInField(fromField, destination)];
-      }
-    else if ([type isEqual: NSWorkspaceCopyOperation])
-      {
-	[win setTitle: NSLocalizedString(@"Copy", @"")];
-	[fromLabel setStringValue: NSLocalizedString(@"From:", @"")];
-	[fromField setStringValue: relativePathFittingInField(fromField, source)];
-	[toLabel setStringValue: NSLocalizedString(@"To:", @"")];
-	[toField setStringValue: relativePathFittingInField(fromField, destination)];
-      }
-    else if ([type isEqual: NSWorkspaceLinkOperation])
-      {
-	[win setTitle: NSLocalizedString(@"Link", @"")];
-	[fromLabel setStringValue: NSLocalizedString(@"From:", @"")];
-	[fromField setStringValue: relativePathFittingInField(fromField, source)];
-	[toLabel setStringValue: NSLocalizedString(@"To:", @"")];
-	[toField setStringValue: relativePathFittingInField(fromField, destination)];
-      }
-    else if ([type isEqual: NSWorkspaceDuplicateOperation])
-      {
-	[win setTitle: NSLocalizedString(@"Duplicate", @"")];
-	[fromLabel setStringValue: NSLocalizedString(@"In:", @"")];
-	[fromField setStringValue: relativePathFittingInField(fromField, destination)];
-	[toLabel setStringValue: @""];
-	[toField setStringValue: @""];
-      }
-    else if ([type isEqual: NSWorkspaceDestroyOperation])
-      {
-	[win setTitle: NSLocalizedString(@"Destroy", @"")];
-	[fromLabel setStringValue: NSLocalizedString(@"In:", @"")];
-	[fromField setStringValue: relativePathFittingInField(fromField, destination)];
-	[toLabel setStringValue: @""];
-	[toField setStringValue: @""];
-      }
-    else if ([type isEqual: NSWorkspaceRecycleOperation])
-      {
-	[win setTitle: NSLocalizedString(@"Move", @"")];
-	[fromLabel setStringValue: NSLocalizedString(@"From:", @"")];
-	[fromField setStringValue: relativePathFittingInField(fromField, source)];
-	[toLabel setStringValue: NSLocalizedString(@"To:", @"")];
-	[toField setStringValue: NSLocalizedString(@"the Recycler", @"")];
-      }
-    else if ([type isEqual: @"WorkspaceRecycleOutOperation"])
-      {
-	[win setTitle: NSLocalizedString(@"Move", @"")];
-	[fromLabel setStringValue: NSLocalizedString(@"From:", @"")];
-	[fromField setStringValue: NSLocalizedString(@"the Recycler", @"")];
-	[toLabel setStringValue: NSLocalizedString(@"To:", @"")];
-	[toField setStringValue: relativePathFittingInField(fromField, destination)];
-      }
-    else if ([type isEqual: @"WorkspaceemptyTrashOperation"])
-      {
-	[win setTitle: NSLocalizedString(@"Destroy", @"")];
-	[fromLabel setStringValue: NSLocalizedString(@"In:", @"")];
-	[fromField setStringValue: NSLocalizedString(@"the Recycler", @"")];
-	[toLabel setStringValue: @""];
-	[toField setStringValue: @""];
-      }
-
-    [progInd setIndeterminate: YES];
-    [progInd startAnimation: self];
-  }
-  
-  [win orderFront: nil];
-  showwin = YES;
-}
-
-- (void)setNumFiles:(int)n
+/* "1.2 GB of 4.5 GB - About 30 seconds", or just the time where the
+ * operation is not measured in bytes. */
+- (NSString *)progressStatus
 {
-  [progInd stopAnimation: self];
-  [progInd setIndeterminate: NO];
-  [progInd setMinValue: 0.0];
-  [progInd setMaxValue: n];
-  [progInd setDoubleValue: 0.0];
-}
-
-- (void)setProgIndicatorValue:(int)n
-{
-  [progInd setDoubleValue: n];
-}
-
-- (void)setProgressTotal:(double)total
-{
-  [progInd stopAnimation: self];
-  [progInd setIndeterminate: NO];
-  [progInd setMinValue: 0.0];
-  [progInd setMaxValue: (total > 0.0) ? total : 1.0];
-  [progInd setDoubleValue: 0.0];
-}
-
-- (void)setProgressValue:(double)value
-{
-  /* The bar shows what reached the device; it never moves back. */
-  if (value > [progInd doubleValue])
+  if (measuresBytes)
     {
-      [progInd setDoubleValue: value];
+      return [GWProgressEstimate descriptionOfBytes: bytesDone
+                                            ofTotal: byteTotal
+                                   secondsRemaining: [estimate secondsRemaining]];
     }
+  return [GWProgressEstimate descriptionOfSecondsRemaining: [estimate secondsRemaining]];
 }
 
 - (void)setStatusText:(NSString *)text
 {
-  if (win == nil)
-    {
-      return;
-    }
-  if (text != nil)
-    {
-      if (showsStatus == NO)
-        {
-          /* The status needs the whole line; the "To:" label gives way. */
-          toFieldFrame = [toField frame];
-          [toField setFrame: NSUnionRect([toLabel frame], toFieldFrame)];
-          [toLabel setHidden: YES];
-          showsStatus = YES;
-        }
-      [toField setStringValue: text];
-    }
-  else if (showsStatus)
-    {
-      [toField setFrame: toFieldFrame];
-      [toLabel setHidden: NO];
-      [toField setStringValue: relativePathFittingInField(fromField, destination)];
-      showsStatus = NO;
-    }
-  [[win contentView] setNeedsDisplay: YES];
+  showsStatus = (text != nil);
+  [row setStatus: showsStatus ? text : [self progressStatus]];
 }
 
-- (void)orderOutProgressWin
+- (void)hideProgress
 {
-  if (showwin)
+  if (row != nil)
     {
-      [win orderOut: nil];
+      [[GWProgressPanel sharedPanel] removeRow: row];
+      row = nil;
     }
 }
 
@@ -714,14 +592,7 @@ static NSBundle *stringsBundle = nil;
 
 - (void)endOperation
 {
-  if (showwin)
-    {
-      if ([progInd isIndeterminate])
-        [progInd stopAnimation:self];
-
-      [win saveFrameUsingName: @"fopinfo"];
-      [win close];
-    }
+  [self hideProgress];
 
   /* The executor's error handlers end an operation early, before its run
    * has reported what it did, and the run ends it again afterwards: the
@@ -804,73 +675,67 @@ static NSBundle *stringsBundle = nil;
   
   [executor setOperation: opinfo];
 
-  if ([procFiles count] == 0)
+  samename = [executor checkSameName];
+  
+  if (samename)
     {
-      samename = [executor checkSameName];
-      
-      if (samename)
+      NSString *msg = nil;
+      NSString *title = nil;
+      int result;
+
+      onlyOlder = NO;
+      if ([type isEqual: NSWorkspaceMoveOperation])
+        {	
+          msg = @"Some items have the same name;\ndo you want to replace them?";
+          title = @"Move";		
+        }
+      else if ([type isEqual: NSWorkspaceCopyOperation])
         {
-          NSString *msg = nil;
-          NSString *title = nil;
-          int result;
-    
-          onlyOlder = NO;
-          if ([type isEqual: NSWorkspaceMoveOperation])
-            {	
-              msg = @"Some items have the same name;\ndo you want to replace them?";
-              title = @"Move";		
-            }
-          else if ([type isEqual: NSWorkspaceCopyOperation])
-            {
-              msg = @"Some items have the same name;\ndo you want to replace them?";
-              title = @"Copy";
-            }
-          else if ([type isEqual: NSWorkspaceLinkOperation]) 
-            {
-              msg = @"Some items have the same name;\ndo you want to replace them?";
-              title = @"Link";
-            }
-          else if ([type isEqual: NSWorkspaceRecycleOperation])
-            {
-              msg = @"Some items have the same name;\ndo you want to replace them?";
-              title = @"Recycle";
-            }
-          else if ([type isEqual: @"WorkspaceRecycleOutOperation"])
-            {
-              msg = @"Some items have the same name;\ndo you want to replace them?";
-              title = @"Recycle";
-            }
-      
-          result = NSRunAlertPanel(NSLocalizedString(title, @""),							 NSLocalizedString(msg, @""),
-                                   NSLocalizedString(@"OK", @""), 
-                                   NSLocalizedString(@"Cancel", @""), 
-                                   NSLocalizedString(@"Only older", @"")); 
-      
-          if (result == NSAlertAlternateReturn)
-            {
-              [controller endOfFileOperation: self];
-              /* Otherwise the connection's invalidation, once the
-               * executor returns, would be reported as its crash. */
-              [self cleanUpExecutor];
-              return;   
-            }
-          else if (result == NSAlertOtherReturn) 
-            {  
-              onlyOlder = YES;
-            }
+          msg = @"Some items have the same name;\ndo you want to replace them?";
+          title = @"Copy";
+        }
+      else if ([type isEqual: NSWorkspaceLinkOperation]) 
+        {
+          msg = @"Some items have the same name;\ndo you want to replace them?";
+          title = @"Link";
+        }
+      else if ([type isEqual: NSWorkspaceRecycleOperation])
+        {
+          msg = @"Some items have the same name;\ndo you want to replace them?";
+          title = @"Recycle";
+        }
+      else if ([type isEqual: @"WorkspaceRecycleOutOperation"])
+        {
+          msg = @"Some items have the same name;\ndo you want to replace them?";
+          title = @"Recycle";
+        }
+  
+      result = NSRunAlertPanel(NSLocalizedString(title, @""),							 NSLocalizedString(msg, @""),
+                               NSLocalizedString(@"OK", @""), 
+                               NSLocalizedString(@"Cancel", @""), 
+                               NSLocalizedString(@"Only older", @"")); 
+  
+      if (result == NSAlertAlternateReturn)
+        {
+          [controller endOfFileOperation: self];
+          /* Otherwise the connection's invalidation, once the
+           * executor returns, would be reported as its crash. */
+          [self cleanUpExecutor];
+          return;   
+        }
+      else if (result == NSAlertOtherReturn) 
+        {  
+          onlyOlder = YES;
         }
     }
 
   [executor setOnlyOlder:onlyOlder];
       
-  if (showwin)
-    [self showProgressWin];
-
+  [self showProgress];
   [self sendWillChangeNotification]; 
   
   [control setStopped: NO];
-  [control setPaused: NO];
-  [executor calculateNumFiles:[procFiles count]];
+  [executor calculateNumFiles];
 }
 
 - (BOOL)connection:(NSConnection*)ancestor 
@@ -942,18 +807,83 @@ shouldMakeNewConnection:(NSConnection*)newConn
   return showwin;
 }
 
-- (NSWindow *)win
+/* The three sentences of each operation's progress title: while the
+ * items are counted, for a single item, and for several. */
+static void
+progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSString **counted)
 {
-  return win;
+  if ([op isEqual: NSWorkspaceMoveOperation] || [op isEqual: @"WorkspaceRecycleOutOperation"])
+    {
+      *preparing = FOString(@"Preparing to move...");
+      *single = FOString(@"Moving “%@” to “%@”");
+      *counted = FOString(@"Moving %lu of %lu items to “%@”");
+    }
+  else if ([op isEqual: NSWorkspaceRecycleOperation])
+    {
+      *preparing = FOString(@"Preparing to move to the Trash...");
+      *single = FOString(@"Moving “%@” to the Trash");
+      *counted = FOString(@"Moving %lu of %lu items to the Trash");
+    }
+  else if ([op isEqual: NSWorkspaceDuplicateOperation])
+    {
+      *preparing = FOString(@"Preparing to duplicate...");
+      *single = FOString(@"Duplicating “%@”");
+      *counted = FOString(@"Duplicating %lu of %lu items");
+    }
+  else if ([op isEqual: NSWorkspaceLinkOperation])
+    {
+      *preparing = FOString(@"Preparing to link...");
+      *single = FOString(@"Linking “%@” into “%@”");
+      *counted = FOString(@"Linking %lu of %lu items into “%@”");
+    }
+  else if ([op isEqual: FSNWorkspaceCreateAliasOperation])
+    {
+      *preparing = FOString(@"Preparing to make aliases...");
+      *single = FOString(@"Making an alias of “%@”");
+      *counted = FOString(@"Making aliases of %lu of %lu items");
+    }
+  else if ([op isEqual: NSWorkspaceDestroyOperation])
+    {
+      *preparing = FOString(@"Preparing to delete...");
+      *single = FOString(@"Deleting “%@”");
+      *counted = FOString(@"Deleting %lu of %lu items");
+    }
+  else if ([op isEqual: @"WorkspaceemptyTrashOperation"])
+    {
+      *preparing = FOString(@"Preparing to empty the Trash...");
+      *single = FOString(@"Emptying the Trash");
+      *counted = FOString(@"Emptying the Trash: %lu of %lu items");
+    }
+  else
+    {
+      *preparing = FOString(@"Preparing to copy...");
+      *single = FOString(@"Copying “%@” to “%@”");
+      *counted = FOString(@"Copying %lu of %lu items to “%@”");
+    }
 }
 
-- (void) getWinRect: (NSRect*)rptr
++ (NSString *)progressTitleForOperation:(NSString *)op
+                              itemsDone:(NSUInteger)done
+                             itemsTotal:(NSUInteger)total
+                               itemName:(NSString *)name
+                            destination:(NSString *)dst
 {
-  *rptr = NSZeroRect;
-  if (win && [win isVisible])
+  NSString *preparing;
+  NSString *single;
+  NSString *counted;
+  NSString *dstName = [dst lastPathComponent];
+
+  progressTitleFormats(op, &preparing, &single, &counted);
+  if (total == 0)
     {
-      *rptr = [win frame];
+      return preparing;
     }
+  /* A sentence without a destination ignores the argument given for it. */
+  if (name != nil)
+    {
+      return [NSString stringWithFormat: single, name, dstName];
+    }
+  return [NSString stringWithFormat: counted, (unsigned long)done, (unsigned long)total, dstName];
 }
 
 @end
@@ -1086,9 +1016,10 @@ shouldMakeNewConnection:(NSConnection*)newConn
       [copyManager setObserver: self];
       [metaCopier setFileManager: copyManager];
       unflushedItems = [NSMutableArray new];
-      /* On a USB stick or a share, what the user waits for is the data
-       * arriving there, so the bar counts bytes rather than files. */
-      byteProgress = [target usesWriteWindows];
+      /* Where data is written, on a USB stick or a share above all, what
+       * the user waits for is the data arriving, so the progress counts
+       * bytes as well as items. */
+      byteProgress = [target usesWriteWindows] || [self writesData];
       if ([target needsFinalFlush]
           && ([operation isEqual: NSWorkspaceMoveOperation]
               || [operation isEqual: @"WorkspaceRecycleOutOperation"]))
@@ -1165,108 +1096,99 @@ shouldMakeNewConnection:(NSConnection*)newConn
   onlyolder = flag;
 }
 
-- (oneway void)calculateNumFiles:(NSUInteger)continueFrom
+/* Whether the operation writes the data of its items anew: a copy does,
+ * a move does only from one filesystem to another (within one it renames). */
+- (BOOL)writesData
+{
+  NSNumber *from;
+  NSNumber *to;
+
+  if ([operation isEqual: NSWorkspaceCopyOperation]
+      || [operation isEqual: NSWorkspaceDuplicateOperation])
+    {
+      return YES;
+    }
+  from = [[fm attributesOfFileSystemForPath: source error: NULL] objectForKey: NSFileSystemNumber];
+  to = [[fm attributesOfFileSystemForPath: destination error: NULL] objectForKey: NSFileSystemNumber];
+  return from != nil && to != nil && [from isEqual: to] == NO;
+}
+
+- (oneway void)calculateNumFiles
 {
   NSUInteger i;
-  NSUInteger fnum = 0;
+  double fnum = 0.0;
   double bytes = 0.0;
 
-  /* A paused byte-progress operation starts over with what is left, since
-   * the files done before say nothing about the bytes still to come. */
-  if (continueFrom == 0 || byteProgress)
+  for (i = 0; i < [files count]; i++)
     {
-      for (i = 0; i < [files count]; i++)
+      CREATE_AUTORELEASE_POOL (arp);
+      NSDictionary *dict = [files objectAtIndex: i];
+      NSString *name = [dict objectForKey: @"name"]; 
+      NSString *path = [source stringByAppendingPathComponent: name];       
+      BOOL isDir = NO;
+      
+      [fm fileExistsAtPath: path isDirectory: &isDir];
+      
+      if (isDir)
         {
-          CREATE_AUTORELEASE_POOL (arp);
-          NSDictionary *dict = [files objectAtIndex: i];
-          NSString *name = [dict objectForKey: @"name"]; 
-          NSString *path = [source stringByAppendingPathComponent: name];       
-          BOOL isDir = NO;
+          NSDirectoryEnumerator *enumerator = [fm enumeratorAtPath: path];
           
-          [fm fileExistsAtPath: path isDirectory: &isDir];
-          
-          if (isDir)
+          while (1)
             {
-              NSDirectoryEnumerator *enumerator = [fm enumeratorAtPath: path];
+              CREATE_AUTORELEASE_POOL (arp2);
+              NSString *dirEntry = [enumerator nextObject];
               
-              while (1)
+              if (dirEntry)
                 {
-                  CREATE_AUTORELEASE_POOL (arp2);
-                  NSString *dirEntry = [enumerator nextObject];
-                  
-                  if (dirEntry)
-                    {
-                      if ([control isStopped])
-                        {
-                          RELEASE (arp2);
-                          break;
-                        }
-                      fnum++;
-                      if (byteProgress
-                          && [[[enumerator fileAttributes] fileType]
-                               isEqual: NSFileTypeRegular])
-                        {
-                          bytes += [[enumerator fileAttributes] fileSize];
-                        }
-                    }
-                  else
+                  if ([control isStopped])
                     {
                       RELEASE (arp2);
                       break;
                     }
-                  RELEASE (arp2);
+                  fnum++;
+                  if (byteProgress
+                      && [[[enumerator fileAttributes] fileType]
+                           isEqual: NSFileTypeRegular])
+                    {
+                      bytes += [[enumerator fileAttributes] fileSize];
+                    }
                 }
-            }
-          else
-            {
-              fnum++;
-              if (byteProgress)
+              else
                 {
-                  bytes += [[fm fileAttributesAtPath: path traverseLink: NO]
-                             fileSize];
+                  RELEASE (arp2);
+                  break;
                 }
+              RELEASE (arp2);
             }
-          
-          if ([control isStopped])
+        }
+      else
+        {
+          fnum++;
+          if (byteProgress)
             {
-              RELEASE (arp);
-              break;
+              bytes += [[fm fileAttributesAtPath: path traverseLink: NO]
+                         fileSize];
             }
-          RELEASE (arp);
         }
       
       if ([control isStopped])
         {
-          [fileOp endOperation];
-          [fileOp cleanUpExecutor];
+          RELEASE (arp);
+          break;
         }
-      
-      fcount = 0;
-      stepcount = 0;
-      
-      if (fnum < PROGR_STEPS)
-        {
-          progstep = 1.0;
-        }
-      else
-        {
-          progstep = fnum / PROGR_STEPS;
-        }
-      if (byteProgress)
-        {
-          progressDone = 0.0;
-          [fileOp setProgressTotal: bytes + fnum * ENTRY_PROGRESS_BYTES];
-        }
-      else
-        {
-          [fileOp setNumFiles: fnum];
-        }
+      RELEASE (arp);
     }
-  else
+
+  if ([control isStopped])
     {
-      fcount = continueFrom;
-      stepcount = continueFrom;
+      [fileOp endOperation];
+      [fileOp cleanUpExecutor];
+      return;
     }
+
+  fcount = 0.0;
+  progressDone = 0.0;
+  [fileOp setProgressItems: fnum bytes: byteProgress ? bytes : 0.0];
   [self performOperation];
 }
 
@@ -1348,31 +1270,38 @@ shouldMakeNewConnection:(NSConnection*)newConn
   [fileOp sendDidChangeNotification];
 }
 
-/* End of a run over many files, which may also end in a pause. */
+/* Tells the progress row how far the operation got: at most every
+ * PROGRESS_INTERVAL, since each report waits for the main thread. */
+- (void)reportProgressNow:(BOOL)now
+{
+  NSTimeInterval t = [NSDate timeIntervalSinceReferenceDate];
+
+  if (now == NO && t - progressReported < PROGRESS_INTERVAL)
+    {
+      return;
+    }
+  progressReported = t;
+  [fileOp setProgressItemsDone: fcount bytesDone: progressDone];
+}
+
+/* End of a run over many files. */
 - (void)finishBatch
 {
   if ([self hasDeviceWork])
     {
-      /* Stopped: the window goes now, the data still has to reach the
+      /* Stopped: the row goes now, the data still has to reach the
        * device before any source of a move may go. */
       if ([control isStopped])
         {
-          [fileOp orderOutProgressWin];
+          [fileOp hideProgress];
         }
       [self completeDeviceWork];
     }
-  if (byteProgress)
-    {
-      [fileOp setProgressValue: progressDone];
-    }
+  [self reportProgressNow: YES];
   [self reportProgress];
   if (([files count] == 0) || [control isStopped])
     {
       [fileOp endOperation];
-    }
-  else if ([control isPaused])
-    {
-      [fileOp removeProcessedFiles];
     }
   [fileOp cleanUpExecutor];
 }
@@ -1385,7 +1314,7 @@ shouldMakeNewConnection:(NSConnection*)newConn
 }
 
 #define CHECK_DONE \
-if (([files count] == 0) || [control isStopped] || [control isPaused]) break
+if (([files count] == 0) || [control isStopped]) break
 
 #define GET_FILENAME \
 fileinfo = [files objectAtIndex: 0]; \
@@ -1902,19 +1831,12 @@ filename = [fileinfo objectForKey: @"name"];
 
 - (void)fileCopyDidAdvanceBy:(unsigned long long)bytes
 {
-  NSTimeInterval now;
-
   if (byteProgress == NO)
     {
       return;
     }
   progressDone += bytes;
-  now = [NSDate timeIntervalSinceReferenceDate];
-  if (now - progressReported >= PROGRESS_INTERVAL)
-    {
-      progressReported = now;
-      [fileOp setProgressValue: progressDone];
-    }
+  [self reportProgressNow: NO];
 }
 
 - (BOOL)continueAfterMetadataError:(NSError *)error
@@ -2075,17 +1997,11 @@ filename = [fileinfo objectForKey: @"name"];
 
 - (void)fileManager:(NSFileManager *)manager willProcessPath:(NSString *)path
 {
-  if (canupdate && byteProgress) {
-    [self fileCopyDidAdvanceBy: (unsigned long long)ENTRY_PROGRESS_BYTES];
-  } else if (canupdate) {
-    fcount++;
-    stepcount++;
-    
-    if (stepcount >= progstep) {
-      stepcount = 0;
-      [fileOp setProgIndicatorValue: fcount];
+  if (canupdate)
+    {
+      fcount++;
+      [self reportProgressNow: NO];
     }
-  }
   
   /* With copied data still to be flushed the batch's end handles the
    * stop: the sources of a move may only go after the flush. */

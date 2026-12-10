@@ -1339,3 +1339,37 @@
 "These originals changed after they were copied and were kept:\n%@" = "Diese Originale wurden nach dem Kopieren ver\u00e4ndert und daher behalten:\n%@";
 "The copied data could not be written to the device: %@\nThe originals were kept." = "Die kopierten Daten konnten nicht auf das Ger\u00e4t geschrieben werden: %@\nDie Originale wurden behalten.";
 "The copied data could not be written to the device: %@" = "Die kopierten Daten konnten nicht auf das Ger\u00e4t geschrieben werden: %@";
+
+/* The progress window */
+"About %lu seconds" = "Noch etwa %lu Sekunden";
+"About a minute" = "Noch etwa eine Minute";
+"About %lu minutes" = "Noch etwa %lu Minuten";
+"About an hour" = "Noch etwa eine Stunde";
+"About %lu hours" = "Noch etwa %lu Stunden";
+"%@ of %@" = "%@ von %@";
+"Progress" = "Fortschritt";
+"Stopping..." = "Wird gestoppt ...";
+"Preparing to copy..." = "Kopieren wird vorbereitet ...";
+"Copying “%@” to “%@”" = "„%@“ wird nach „%@“ kopiert";
+"Copying %lu of %lu items to “%@”" = "%lu von %lu Objekten werden nach „%@“ kopiert";
+"Preparing to move..." = "Verschieben wird vorbereitet ...";
+"Moving “%@” to “%@”" = "„%@“ wird nach „%@“ verschoben";
+"Moving %lu of %lu items to “%@”" = "%lu von %lu Objekten werden nach „%@“ verschoben";
+"Preparing to move to the Trash..." = "Verschieben in den Papierkorb wird vorbereitet ...";
+"Moving “%@” to the Trash" = "„%@“ wird in den Papierkorb verschoben";
+"Moving %lu of %lu items to the Trash" = "%lu von %lu Objekten werden in den Papierkorb verschoben";
+"Preparing to duplicate..." = "Duplizieren wird vorbereitet ...";
+"Duplicating “%@”" = "„%@“ wird dupliziert";
+"Duplicating %lu of %lu items" = "%lu von %lu Objekten werden dupliziert";
+"Preparing to link..." = "Verknüpfen wird vorbereitet ...";
+"Linking “%@” into “%@”" = "„%@“ wird in „%@“ verknüpft";
+"Linking %lu of %lu items into “%@”" = "%lu von %lu Objekten werden in „%@“ verknüpft";
+"Preparing to make aliases..." = "Aliasse werden vorbereitet ...";
+"Making an alias of “%@”" = "Alias von „%@“ wird erstellt";
+"Making aliases of %lu of %lu items" = "Aliasse von %lu von %lu Objekten werden erstellt";
+"Preparing to delete..." = "Löschen wird vorbereitet ...";
+"Deleting “%@”" = "„%@“ wird gelöscht";
+"Deleting %lu of %lu items" = "%lu von %lu Objekten werden gelöscht";
+"Preparing to empty the Trash..." = "Entleeren des Papierkorbs wird vorbereitet ...";
+"Emptying the Trash" = "Papierkorb wird entleert";
+"Emptying the Trash: %lu of %lu items" = "Papierkorb wird entleert: %lu von %lu Objekten";

@@ -25,31 +25,23 @@
 
 #import <Foundation/Foundation.h>
 #import "GWFileManager.h"
+#import "GWProgressPanel.h"
 
 @class FileOpExecutor;
+@class GWProgressEstimate;
 
-@class NSWindow;
-@class NSTextField;
-@class NSButton;
-@class NSProgressIndicator;
-
-/* Stop and pause requests from the window to one operation's executor.
+/* Stop requests from the progress window to one operation's executor.
  * The executor thread is busy with the files and does not serve its
- * connection meanwhile, so it reads these flags between items instead;
+ * connection meanwhile, so it reads this flag between items instead;
  * each operation has its own, so stopping one leaves the others running. */
 @interface FileOpControl : NSObject
 {
   BOOL _stopped;
-  BOOL _paused;
 }
 
 - (BOOL)isStopped;
 
 - (void)setStopped:(BOOL)flag;
-
-- (BOOL)isPaused;
-
-- (void)setPaused:(BOOL)flag;
 
 @end
 
@@ -63,27 +55,22 @@
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
 
-- (void)setNumFiles:(int)n;
+/* What there is to do, counted before the work starts: the items (every
+ * folder entry) and, where the data is what takes the time, its bytes.
+ * No bytes: the operation is measured in items. */
+- (void)setProgressItems:(double)items bytes:(double)bytes;
 
-- (void)setProgIndicatorValue:(int)n;
+- (void)setProgressItemsDone:(double)items bytesDone:(double)bytes;
 
-/* Progress in bytes, for destinations where the bytes on the device are
- * what the user waits for. */
-- (void)setProgressTotal:(double)total;
-
-- (void)setProgressValue:(double)value;
-
-/* Replaces the destination line with what is going on after the copy
- * itself (writing to the device, deleting the originals); nil restores it. */
+/* Replaces the status line with what is going on after the copy itself
+ * (writing to the device, deleting the originals); nil restores it. */
 - (void)setStatusText:(NSString *)text;
 
 /* Stop was pressed while the copied data is still being written: the
- * window goes, the operation finishes behind it. */
-- (void)orderOutProgressWin;
+ * row goes, the operation finishes behind it. */
+- (void)hideProgress;
 
 - (void)sendDidChangeNotification;
-
-- (void)removeProcessedFiles;
 
 - (void)cacheProcessedFiles:(NSData *)data;
 
@@ -108,29 +95,22 @@
 
 - (void)setOnlyOlder:(BOOL)flag;
 
-- (oneway void)calculateNumFiles:(NSUInteger)continueFrom;
+- (oneway void)calculateNumFiles;
 
 - (oneway void)performOperation;
 
 - (NSData *)processedFiles;
 
-- (oneway void)Pause;
-
-- (oneway void)Stop;
-
-- (BOOL)isPaused;
-
 @end
 
 
-@interface FileOpInfo: NSObject
+@interface FileOpInfo: NSObject <GWProgressRowDelegate>
 {
   NSString *type;
   NSString *source;
   NSString *destination;
   NSMutableArray *files;
   NSMutableArray *dupfiles;
-  NSMutableArray *procFiles;
   NSData *cachedProcessedFilesData;
   NSMutableArray *completedItems;
   NSString *undoRole;
@@ -153,15 +133,14 @@
     
   id controller;  
 
-  IBOutlet NSWindow *win;
-  IBOutlet NSTextField *fromLabel;
-  IBOutlet NSTextField *fromField;
-  IBOutlet NSTextField *toLabel;
-  IBOutlet NSTextField *toField;
-  IBOutlet NSProgressIndicator *progInd;
-  IBOutlet NSButton *pauseButt;
-  IBOutlet NSButton *stopButt;  
-  NSRect toFieldFrame;
+  GWProgressRow *row;
+  GWProgressEstimate *estimate;
+  double itemTotal;
+  double byteTotal;
+  double bytesDone;
+  /* Whether the bar counts bytes rather than items. */
+  BOOL measuresBytes;
+  /* Set while the status line tells what happens after the copy. */
   BOOL showsStatus;
 }
 
@@ -172,7 +151,6 @@
                 files:(NSArray *)fls
          confirmation:(BOOL)conf
             usewindow:(BOOL)uwnd
-              winrect:(NSRect)wrect
            controller:(id)cntrl;
 
 - (id)initWithOperationType:(NSString *)tp
@@ -182,7 +160,6 @@
                       files:(NSArray *)fls
                confirmation:(BOOL)conf
                   usewindow:(BOOL)uwnd
-                    winrect:(NSRect)wrect
                  controller:(id)cntrl;
 
 - (void)startOperation;
@@ -196,33 +173,24 @@
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
 
-- (IBAction)pause:(id)sender;
-
-- (IBAction)stop:(id)sender;
+- (void)stop;
 
 - (FileOpControl *)control;
 
-- (void)showProgressWin;
+- (void)showProgress;
 
-- (void)setNumFiles:(int)n;
+- (void)setProgressItems:(double)items bytes:(double)bytes;
 
-- (void)setProgIndicatorValue:(int)n;
-
-- (void)setProgressTotal:(double)total;
-
-- (void)setProgressValue:(double)value;
+- (void)setProgressItemsDone:(double)items bytesDone:(double)bytes;
 
 - (void)setStatusText:(NSString *)text;
 
-- (void)orderOutProgressWin;
-
-- (void)removeProcessedFiles;
+- (void)hideProgress;
 
 - (void)cacheProcessedFiles:(NSData *)data;
 
-/* Adds what one executor run did, as an archived array of
- * GWFileUndoRecord item dictionaries (a paused operation runs more than
- * one executor). */
+/* Adds what the executor run did, as an archived array of
+ * GWFileUndoRecord item dictionaries. */
 - (void)cacheCompletedItems:(NSData *)data;
 
 - (NSArray *)completedItems;
@@ -257,9 +225,13 @@
 
 - (BOOL)showsWindow;
 
-- (NSWindow *)win;
-
-- (void)getWinRect: (NSRect*)rptr;
+/* The title of the progress row for the given amount done: "Copying 12 of
+ * 340 items to “Documents”". */
++ (NSString *)progressTitleForOperation:(NSString *)op
+                              itemsDone:(NSUInteger)done
+                             itemsTotal:(NSUInteger)total
+                               itemName:(NSString *)name
+                            destination:(NSString *)dst;
 
 /* The bundle whose Localizable table holds the operation strings: the
  * application's own (Workspace.app), where every other string of the
@@ -292,9 +264,7 @@
   NSMutableArray *doneitems;
   NSDictionary *fileinfo;
   NSString *filename;
-  int fcount;
-  float progstep;
-  int stepcount;
+  double fcount;
   BOOL canupdate;
   BOOL samename;
   BOOL onlyolder;
@@ -311,11 +281,12 @@
   GWDeferredMove *deferredMove;
   /* What was copied to a removable device and still needs its flush. */
   NSMutableArray *unflushedItems;
+  /* Whether the data is what takes the time, so the progress counts its
+   * bytes as well as the items. */
   BOOL byteProgress;
   double progressDone;
   NSTimeInterval progressReported;
   NSTimeInterval statusReported;
-  BOOL windowGone;
 }
 
 /* The executor thread's entry point: ports, the operation's connection
@@ -330,7 +301,7 @@
 
 - (BOOL)checkSameName;
 
-- (oneway void)calculateNumFiles:(NSUInteger)continueFrom;
+- (oneway void)calculateNumFiles;
 
 - (oneway void)performOperation;
 

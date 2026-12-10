@@ -65,8 +65,6 @@ enum {
 
 - (FileOpInfo *)fileOpWithRef:(NSUInteger)ref;
 
-- (NSRect)rectForFileOpWindow;
-
 - (BOOL)verifyFileAtPath:(NSString *)path
             forOperation:(NSString *)operation;
 

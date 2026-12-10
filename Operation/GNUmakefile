@@ -28,12 +28,16 @@ Operation_OBJC_FILES = \
                  GWFileDataCopier.m \
                  GWDestinationClassifier.m \
                  GWDeferredMove.m \
-                 GWFileManager.m
+                 GWFileManager.m \
+                 GWProgressEstimate.m \
+                 GWProgressPanel.m
 
 Operation_HEADER_FILES = \
          Operation.h \
          GWFileUndoRecord.h \
-         GWFileUndoStack.h
+         GWFileUndoStack.h \
+         GWProgressEstimate.h \
+         GWProgressPanel.h
 
 LIBRARIES_DEPEND_UPON += $(GUI_LIBS) $(FND_LIBS) $(OBJC_LIBS) $(SYSTEM_LIBS)
 
@@ -48,6 +52,9 @@ ADDITIONAL_INCLUDE_DIRS += -I../GWMetadata -I../../GWMetadata
 LIBRARIES_DEPEND_UPON += -L../GSMetadata/obj -lGSMetadata
 # ... and records an item's comment in the destination folder's .DS_Store.
 ADDITIONAL_INCLUDE_DIRS += -I../DSStore -I../../DSStore
+# AppearanceMetrics.h: the progress window follows the layout rules of the
+# workspace's other windows.
+ADDITIONAL_INCLUDE_DIRS += -I../Workspace
 LIBRARIES_DEPEND_UPON += -L../DSStore/obj -lDSStore
 # Link against the in-tree FSNode framework explicitly: in a from-source CI
 # build FSNode is not installed, so gnustep-make's sibling-subproject path

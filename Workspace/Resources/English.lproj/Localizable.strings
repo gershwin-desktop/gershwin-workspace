@@ -1292,3 +1292,37 @@
 "These originals changed after they were copied and were kept:\n%@" = "These originals changed after they were copied and were kept:\n%@";
 "The copied data could not be written to the device: %@\nThe originals were kept." = "The copied data could not be written to the device: %@\nThe originals were kept.";
 "The copied data could not be written to the device: %@" = "The copied data could not be written to the device: %@";
+
+/* The progress window */
+"About %lu seconds" = "About %lu seconds";
+"About a minute" = "About a minute";
+"About %lu minutes" = "About %lu minutes";
+"About an hour" = "About an hour";
+"About %lu hours" = "About %lu hours";
+"%@ of %@" = "%@ of %@";
+"Progress" = "Progress";
+"Stopping..." = "Stopping...";
+"Preparing to copy..." = "Preparing to copy...";
+"Copying “%@” to “%@”" = "Copying “%@” to “%@”";
+"Copying %lu of %lu items to “%@”" = "Copying %lu of %lu items to “%@”";
+"Preparing to move..." = "Preparing to move...";
+"Moving “%@” to “%@”" = "Moving “%@” to “%@”";
+"Moving %lu of %lu items to “%@”" = "Moving %lu of %lu items to “%@”";
+"Preparing to move to the Trash..." = "Preparing to move to the Trash...";
+"Moving “%@” to the Trash" = "Moving “%@” to the Trash";
+"Moving %lu of %lu items to the Trash" = "Moving %lu of %lu items to the Trash";
+"Preparing to duplicate..." = "Preparing to duplicate...";
+"Duplicating “%@”" = "Duplicating “%@”";
+"Duplicating %lu of %lu items" = "Duplicating %lu of %lu items";
+"Preparing to link..." = "Preparing to link...";
+"Linking “%@” into “%@”" = "Linking “%@” into “%@”";
+"Linking %lu of %lu items into “%@”" = "Linking %lu of %lu items into “%@”";
+"Preparing to make aliases..." = "Preparing to make aliases...";
+"Making an alias of “%@”" = "Making an alias of “%@”";
+"Making aliases of %lu of %lu items" = "Making aliases of %lu of %lu items";
+"Preparing to delete..." = "Preparing to delete...";
+"Deleting “%@”" = "Deleting “%@”";
+"Deleting %lu of %lu items" = "Deleting %lu of %lu items";
+"Preparing to empty the Trash..." = "Preparing to empty the Trash...";
+"Emptying the Trash" = "Emptying the Trash";
+"Emptying the Trash: %lu of %lu items" = "Emptying the Trash: %lu of %lu items";
