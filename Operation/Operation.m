@@ -34,6 +34,33 @@
 
 @implementation Operation
 
+/* An operation asks before it starts when its "<operation>Confirm" default
+ * is NO. Only the ones that cannot be undone from the Trash ask unless the
+ * user says otherwise: a copy or a move the user just dragged needs no
+ * second thought. */
++ (void)initialize
+{
+  if (self == [Operation class])
+    {
+      NSArray *quiet = [NSArray arrayWithObjects: NSWorkspaceMoveOperation,
+                                NSWorkspaceCopyOperation,
+                                NSWorkspaceLinkOperation,
+                                NSWorkspaceDuplicateOperation,
+                                FSNWorkspaceCreateAliasOperation,
+                                NSWorkspaceRecycleOperation,
+                                @"WorkspaceRecycleOutOperation", nil];
+      NSMutableDictionary *defaults = [NSMutableDictionary dictionary];
+      NSUInteger i;
+
+      for (i = 0; i < [quiet count]; i++)
+        {
+          [defaults setObject: [NSNumber numberWithBool: YES]
+                       forKey: [[quiet objectAtIndex: i] stringByAppendingString: @"Confirm"]];
+        }
+      [[NSUserDefaults standardUserDefaults] registerDefaults: defaults];
+    }
+}
+
 - (void)dealloc
 {
   RELEASE (fileOperations);
