@@ -847,7 +847,7 @@ static NSString *volumeNameOfPath(NSString *path)
       } else if ([self isPackage]) {
         ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"package", nil, [NSBundle bundleForClass:[self class]], @""));
       } else if ([self isMountPoint]) {
-        ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"mount point", nil, [NSBundle bundleForClass:[self class]], @""));
+        ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"Volume", nil, [NSBundle bundleForClass:[self class]], @""));
       } else {
         ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"directory", nil, [NSBundle bundleForClass:[self class]], @""));
       }
