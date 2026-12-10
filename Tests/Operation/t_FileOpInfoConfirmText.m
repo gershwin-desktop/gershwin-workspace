@@ -169,6 +169,12 @@ main(void)
                                       names: [NSArray arrayWithObject: @"Notes"]],
              @"Ein Objekt mit dem Namen „Notes“ ist an diesem Ort bereits vorhanden. Möchten Sie es durch das Objekt ersetzen, das Sie kopieren?",
              "the German UI asks in German");
+
+  PASS_EQUAL([c sentenceForError: @"no such file or directory!"],
+             @"No such file or directory.",
+             "an error reads as a sentence, not a shout");
+  PASS_EQUAL([c sentenceForError: @"Permission denied."], @"Permission denied.",
+             "a sentence stays as it is");
   [arp release];
   return 0;
 }

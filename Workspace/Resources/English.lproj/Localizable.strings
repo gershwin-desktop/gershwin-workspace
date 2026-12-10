@@ -1337,3 +1337,9 @@
 "Empty Trash..." = "Empty Trash...";
 "Delete Immediately..." = "Delete Immediately...";
 "Delete Immediately" = "Delete Immediately";
+
+/* File operation errors */
+"The operation can’t be completed because of a problem with “%@”." = "The operation can’t be completed because of a problem with “%@”.";
+"The operation can’t be completed." = "The operation can’t be completed.";
+"The item that failed is not one of the items of the operation." = "The item that failed is not one of the items of the operation.";
+"Skip" = "Skip";

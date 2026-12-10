@@ -425,23 +425,44 @@ static NSBundle *stringsBundle = nil;
   NS_ENDHANDLER
 }
 
-- (NSInteger)requestUserConfirmationWithMessage:(NSString *)message 
-                                    title:(NSString *)title
-{  
-  return NSRunAlertPanel(NSLocalizedString(title, @""),
-			 NSLocalizedString(message, @""),
-			 NSLocalizedString(@"OK", @""), 
-			 NSLocalizedString(@"Cancel", @""), 
-                         nil);       
++ (NSString *)sentenceForError:(NSString *)error
+{
+  NSMutableString *s = [NSMutableString stringWithString:
+    [error stringByTrimmingCharactersInSet:
+             [NSCharacterSet whitespaceAndNewlineCharacterSet]]];
+
+  while ([s hasSuffix: @"!"])
+    {
+      [s deleteCharactersInRange: NSMakeRange([s length] - 1, 1)];
+    }
+  if ([s length] == 0)
+    {
+      return s;
+    }
+  [s replaceCharactersInRange: NSMakeRange(0, 1)
+                   withString: [[s substringToIndex: 1] uppercaseString]];
+  if ([s hasSuffix: @"."] == NO)
+    {
+      [s appendString: @"."];
+    }
+  return s;
+}
+
+- (NSInteger)askToSkipItem:(NSString *)name afterError:(NSString *)error
+{
+  NSString *title = [NSString stringWithFormat:
+    FOString(@"The operation can’t be completed because of a problem with “%@”."), name];
+
+  return NSRunAlertPanel(title, @"%@",
+                         FOString(@"Skip"), FOString(@"Stop"), nil,
+                         [FileOpInfo sentenceForError: error]);
 }
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message
-{  
-  return NSRunAlertPanel(nil, 
-                         NSLocalizedString(message, @""), 
-			 NSLocalizedString(@"OK", @""), 
-                         nil, 
-                         nil);
+{
+  /* The message carries paths, which may hold a "%": never a format. */
+  return NSRunAlertPanel(FOString(@"The operation can’t be completed."), @"%@",
+                         FOString(@"OK"), nil, nil, message);
 }
 
 - (void)stop
@@ -1852,13 +1873,10 @@ filename = [fileinfo objectForKey: @"name"];
 
 - (BOOL)continueAfterMetadataError:(NSError *)error
 {
-  NSString *msg = [NSString stringWithFormat: @"%@ %@\n%@ %@\n",
-                     NSLocalizedString(@"File operation error:", @""),
-                     [error localizedDescription],
-                     NSLocalizedString(@"with file:", @""),
-                     [[error userInfo] objectForKey: NSFilePathErrorKey]];
+  NSString *path = [[error userInfo] objectForKey: NSFilePathErrorKey];
 
-  return [fileOp requestUserConfirmationWithMessage: msg title: @"Error"]
+  return [fileOp askToSkipItem: [path lastPathComponent]
+                    afterError: [error localizedDescription]]
            == NSAlertDefaultReturn;
 }
 
@@ -1922,7 +1940,6 @@ filename = [fileinfo objectForKey: @"name"];
 {  
   NSString *path;
   NSString *error;
-  NSString *msg;
   int result;
 
   error = [errorDict objectForKey: @"Error"];
@@ -1938,12 +1955,6 @@ filename = [fileinfo objectForKey: @"name"];
 
   path = [NSString stringWithString: [errorDict objectForKey: @"NSFilePath"]];
   
-  msg = [NSString stringWithFormat: @"%@ %@\n%@ %@\n",
-							NSLocalizedString(@"File operation error:", @""),
-							error,
-							NSLocalizedString(@"with file:", @""),
-							path];
-
   /* Whatever went wrong, what was copied so far goes onto the device
    * before the user is asked: the user may pull the stick at the alert. */
   if ([self hasDeviceWork])
@@ -1952,7 +1963,7 @@ filename = [fileinfo objectForKey: @"name"];
       [self showStatus: nil force: YES];
     }
 
-  result = [fileOp requestUserConfirmationWithMessage: msg title: @"Error"];
+  result = [fileOp askToSkipItem: [path lastPathComponent] afterError: error];
     
   if (result != NSAlertDefaultReturn)
     {
@@ -1991,7 +2002,8 @@ filename = [fileinfo objectForKey: @"name"];
           }
         else
           {
-            [fileOp showErrorAlertWithMessage: @"File Operation Error!"];
+            [fileOp showErrorAlertWithMessage:
+              FOString(@"The item that failed is not one of the items of the operation.")];
             [fileOp endOperation];
             [fileOp cleanUpExecutor];
           }

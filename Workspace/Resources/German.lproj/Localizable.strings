@@ -1384,3 +1384,9 @@
 "Empty Trash..." = "Papierkorb leeren ...";
 "Delete Immediately..." = "Sofort löschen ...";
 "Delete Immediately" = "Sofort löschen";
+
+/* File operation errors */
+"The operation can’t be completed because of a problem with “%@”." = "Der Vorgang kann wegen eines Problems mit „%@“ nicht abgeschlossen werden.";
+"The operation can’t be completed." = "Der Vorgang kann nicht abgeschlossen werden.";
+"The item that failed is not one of the items of the operation." = "Das fehlerhafte Objekt gehört nicht zu den Objekten des Vorgangs.";
+"Skip" = "Überspringen";

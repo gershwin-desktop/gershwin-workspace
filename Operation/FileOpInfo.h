@@ -50,8 +50,9 @@
 
 - (void)registerExecutor:(id)anObject;
                             
-- (NSInteger)requestUserConfirmationWithMessage:(NSString *)message 
-                                    title:(NSString *)title;
+/* Asks whether to go on without the item that failed: NSAlertDefaultReturn
+ * means skip it, anything else stop the operation. */
+- (NSInteger)askToSkipItem:(NSString *)name afterError:(NSString *)error;
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
 
@@ -168,8 +169,13 @@
 
 + (void)executorDidFinishWithConnection:(NSConnection *)conn;
 
-- (NSInteger)requestUserConfirmationWithMessage:(NSString *)message 
-                                    title:(NSString *)title;
+/* An error as the file system layers word it ("no such file or
+ * directory!") as a sentence an alert can show. */
++ (NSString *)sentenceForError:(NSString *)error;
+
+/* Asks whether to go on without the item that failed: NSAlertDefaultReturn
+ * means skip it, anything else stop the operation. */
+- (NSInteger)askToSkipItem:(NSString *)name afterError:(NSString *)error;
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
 
