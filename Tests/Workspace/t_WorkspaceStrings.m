@@ -45,6 +45,8 @@ main(void)
     if (![lang isEqual: @"English"]) {
       PASS(![en isEqual: @"Search Results"], "%s title is translated",
            [lang UTF8String]);
+    } else {
+      PASS_EQUAL([tbl objectForKey: @"Grey"], @"Gray", "the label is spelled the US way");
     }
   }
   PASS(langs == 14, "14 languages, found %lu", (unsigned long)langs);
