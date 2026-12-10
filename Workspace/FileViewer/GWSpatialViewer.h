@@ -26,7 +26,6 @@
 #import "GWViewerBase.h"
 
 @class GWViewersManager;
-@class GWViewerPathsPopUp;
 @class GWX11SpatialPath;
 @class FSNode;
 @class FSNodeRep;
@@ -46,7 +45,6 @@
   BOOL showStatusBar; /* the item count line (bwsp ShowStatusBar) */
   NSTextField *elementsLabel;
   NSTextField *spaceLabel;
-  GWViewerPathsPopUp *pathsPopUp;
   GWViewerScrollView *scroll;
 
   NSString *viewType;
@@ -99,7 +97,6 @@
 - (void)multipleNodeViewDidSelectSubNode:(FSNode *)node;
 - (void)setSelectableNodesRange:(NSRange)range;
 - (void)updeateInfoLabels;
-- (void)popUpAction:(id)sender;
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
 - (void)nodeContentsDidChange:(NSDictionary *)info;
 - (void)watchedPathChanged:(NSDictionary *)info;

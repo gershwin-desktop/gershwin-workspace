@@ -42,7 +42,6 @@
 #import "GWViewerIconsView.h"
 #import "GWSpatialIconsView.h"
 #import "GWViewerListView.h"
-#import "GWViewerPathsPopUp.h"
 #import "GWX11SpatialPath.h"
 #import "GWViewer.h"
 #import "Workspace.h"
@@ -934,35 +933,6 @@ static BOOL hasLastExtents_ = NO;
 	}
 
   [spaceLabel setStringValue: labelstr];
-}
-
-- (void)popUpAction:(id)sender
-{
-  NSString *path = [[sender selectedItem] representedObject];
-
-  if ([path isEqual: [baseNode path]] == NO) {
-    FSNode *node = [FSNode nodeWithPath: path];
-    BOOL close = [sender closeViewer];
-    id vwr = nil;
-    
-    if (close) {
-      [pathsPopUp setTarget: nil];
-      vwr = self;
-    }
-  
-    [manager viewerOfType: SPATIAL
-                 showType: nil
-                  forNode: node 
-            showSelection: NO
-           closeOldViewer: vwr
-                 forceNew: NO];
-  } else {
-    [nodeView showContentsOfNode: baseNode]; 
-    [self scrollToBeginning];
-    [vwrwin makeFirstResponder: nodeView];
-    [manager selectedSpatialViewerChanged: self];
-    [manager synchronizeSelectionInParentOfViewer: self];
-  }
 }
 
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo
