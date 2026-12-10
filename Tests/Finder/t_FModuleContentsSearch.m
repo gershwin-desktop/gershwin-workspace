@@ -13,10 +13,10 @@
  * the over-read is caught deterministically as a heap-buffer-overflow
  * abort instead of depending on what happens to sit past the allocation -
  * a plain "did checkPath: return the right BOOL" assertion cannot tell
- * strstr()'s unsafe scan apart from memmem()'s bounded one, because both
+ * strstr()'s unsafe scan apart from a bounded one, because both
  * agree on the answer whenever heap noise beyond the buffer does not
  * happen to contain the needle or run out before a stray NUL byte.  RED
- * (unpatched strstr) aborts this whole test binary; GREEN (memmem, bounded
+ * (unpatched strstr) aborts this whole test binary; GREEN (a search bounded
  * by the real buffer length) completes normally.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause

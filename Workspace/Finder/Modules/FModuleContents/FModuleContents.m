@@ -27,23 +27,24 @@
 #import <string.h>
 #import "FinderModulesProtocol.h"
 
-#ifdef _WIN32
-/* MinGW has no memmem(); a bounded search with the same contract. */
-static void *memmem(const void *haystack, size_t hlen,
-                    const void *needle, size_t nlen)
+/* Whether "needle" occurs in the first "hlen" bytes of "haystack". Not
+ * memmem(): glibc declares it only with _GNU_SOURCE, and MinGW has none. */
+static BOOL containsBytes(const void *haystack, size_t hlen, const void *needle, size_t nlen)
 {
   const unsigned char *h = haystack;
   const unsigned char *n = needle;
   size_t i;
 
-  if (nlen == 0) return (void *)h;
-  if (hlen < nlen) return NULL;
-  for (i = 0; i + nlen <= hlen; i++) {
-    if (h[i] == n[0] && memcmp(h + i, n, nlen) == 0) return (void *)(h + i);
+  if (nlen == 0) {
+    return YES;
   }
-  return NULL;
+  for (i = 0; i + nlen <= hlen; i++) {
+    if (h[i] == n[0] && memcmp(h + i, n, nlen) == 0) {
+      return YES;
+    }
+  }
+  return NO;
 }
-#endif
 
 #define MAXFSIZE 600000
 
@@ -189,10 +190,9 @@ static NSString *nibName = @"FModuleContents";
       }
     
       /* NSData's bytes are not NUL-terminated, so strstr() could walk
-       * past the end of the buffer looking for one; memmem() is bounded
-       * by explicit lengths on both sides and is available on Linux,
-       * FreeBSD and OpenBSD alike. */
-      contains = (memmem(bytesStr, length, searchPtr, strlen(searchPtr)) != NULL);
+       * past the end of the buffer looking for one; this search is bounded
+       * by explicit lengths on both sides. */
+      contains = containsBytes(bytesStr, length, searchPtr, strlen(searchPtr));
     }
     
     RELEASE (pool);
