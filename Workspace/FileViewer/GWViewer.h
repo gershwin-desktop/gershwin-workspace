@@ -39,6 +39,7 @@
 @class GWViewerPathsScroll;
 @class GWViewerBrowserPreview;
 @class GWViewerToolbar;
+@class GWViewerItemFlow;
 @class NSView;
 @class Workspace;
 
@@ -54,6 +55,8 @@
   GWViewerIconsPath *pathsView;
   GWViewerScrollView *nviewScroll;
   GWViewerToolbar *toolbarController;
+  /* The carousel above the list in Item Flow view, nil in other views. */
+  GWViewerItemFlow *itemFlow;
 
   GWViewType viewType;
 

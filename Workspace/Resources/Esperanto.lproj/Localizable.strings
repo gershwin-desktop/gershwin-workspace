@@ -853,6 +853,7 @@
 "as Icons" = "kiel piktogramoj";
 "as List" = "kiel listo";
 "as Columns" = "kiel kolumnoj";
+"as Item Flow" = "kiel Item Flow";
 "Hide Toolbar" = "Kaŝi ilobreton";
 "Show Toolbar" = "Montri ilobreton";
 "Customize Toolbar..." = "Agordi ilobreton...";

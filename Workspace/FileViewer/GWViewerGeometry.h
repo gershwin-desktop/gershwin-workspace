@@ -37,3 +37,8 @@ GWViewerBoxLayout GWViewerBoxLayoutForSize(NSSize size,
                                            CGFloat pathBarHeight,
                                            BOOL showsInspector,
                                            CGFloat inspectorWidth);
+
+/* How Item Flow view shares the content: the carousel on top takes a bit
+ * more than half, the list under it the rest, but always room for a few
+ * rows; a carousel too low to show anything is left out. */
+void GWViewerItemFlowLayout(NSRect content, NSRect *carousel, NSRect *list);

@@ -105,6 +105,15 @@
   return self;
 }
 
+/* Every change of the rows (a folder shown, files added or gone, another
+ * sort order, a folder expanded) ends in a reload, so the viewer hears of
+ * all of them here. */
+- (void)reloadData
+{
+  [super reloadData];
+  [viewer listViewDidReloadData];
+}
+
 - (void)keyDown:(NSEvent *)theEvent
 {
   unsigned flags = [theEvent modifierFlags];

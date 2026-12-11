@@ -15,6 +15,7 @@
 
 #import <AppKit/AppKit.h>
 #import "GWViewerBase.h"
+#import "GWViewer.h"
 #import "GWViewerWindow.h"
 #import "GWViewersManager.h"
 #import "GWViewerBrowserPreview.h"
@@ -175,6 +176,15 @@
   [GWFolderViewOptions takeListViewOptionsOf: [nodeView dataSource] into: info];
   [GWFolderViewOptions takeListScrollPositionOf: nodeView into: info];
   [sm writeSettings: info];
+}
+
+- (void)listViewDidReloadData
+{
+}
+
+- (BOOL)showsViewType:(GWViewType)type
+{
+  return ([self GWViewTypeName: type] != nil);
 }
 
 - (void)updatePreviewPaneForCurrentType

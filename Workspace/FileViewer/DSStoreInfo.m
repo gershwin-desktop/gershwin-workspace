@@ -304,6 +304,7 @@ const CGFloat DSStoreInfoFinderTitleBarHeight = 22.0;
     switch (style) {
         case DSStoreViewStyleList:   return @"List";
         case DSStoreViewStyleColumn: return @"Browser";
+        case DSStoreViewStyleCoverflow: return @"ItemFlow";
         case DSStoreViewStyleIcon:
         default:                     return @"Icon";
     }
@@ -1758,6 +1759,8 @@ static NSDictionary *finderWindowDefaults(void)
       _viewStyle = DSStoreViewStyleList;
     } else if ([vt isEqualToString:@"Browser"]) {
       _viewStyle = DSStoreViewStyleColumn;
+    } else if ([vt isEqualToString:@"ItemFlow"]) {
+      _viewStyle = DSStoreViewStyleCoverflow;
     }
     _hasViewStyle = YES;
   }

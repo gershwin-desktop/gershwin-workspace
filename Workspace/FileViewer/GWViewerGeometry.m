@@ -39,3 +39,19 @@ GWViewerBoxLayoutForSize(NSSize size, BOOL showsPathBar, CGFloat pathBarHeight,
     ? NSMakeRect(size.width - inspW, barH, inspW, contentH) : NSZeroRect;
   return l;
 }
+
+void
+GWViewerItemFlowLayout(NSRect content, NSRect *carousel, NSRect *list)
+{
+  const CGFloat carouselShare = 0.55;
+  const CGFloat minListHeight = 100;
+  const CGFloat minCarouselHeight = 40;
+  CGFloat height = NSHeight(content);
+  CGFloat carouselH = MIN(floor(height * carouselShare), height - minListHeight);
+
+  if (carouselH < minCarouselHeight)
+    carouselH = 0;
+
+  *list = NSMakeRect(NSMinX(content), NSMinY(content), NSWidth(content), height - carouselH);
+  *carousel = NSMakeRect(NSMinX(content), NSMaxY(*list), NSWidth(content), carouselH);
+}

@@ -14,6 +14,9 @@ DBUS_LIBS = @DBUS_LIBS@
 # GWMetadata (MDKit) is built only when its dependencies are present
 BUILD_GWMETADATA = @BUILD_GWMETADATA@
 
+# The Item Flow view is built only with ./configure --enable-itemflow
+BUILD_ITEMFLOW = @BUILD_ITEMFLOW@
+
 # libsquashfs support variables from configure
 with_squashfs = @with_squashfs@
 SQUASHFS_CFLAGS = @SQUASHFS_CFLAGS@
@@ -249,6 +252,12 @@ ifeq ($(BUILD_GWMETADATA), 1)
   ADDITIONAL_CPPFLAGS += -DHAVE_MDKIT=1
   Workspace_OBJC_FILES += Finder/SmartFolder/GWSmartFolder.m
   Workspace_OBJC_FILES += Finder/SmartFolder/GWFindCriteria.m
+endif
+
+ifeq ($(BUILD_ITEMFLOW), 1)
+  ADDITIONAL_GUI_LIBS += -lItemFlow
+  ADDITIONAL_CPPFLAGS += -DHAVE_ITEMFLOW=1
+  Workspace_OBJC_FILES += FileViewer/GWViewerItemFlow.m
 endif
 
 # Conditionally add AppImageIconProvider.m if libsquashfs is available

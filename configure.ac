@@ -162,6 +162,26 @@ else
 fi
 AC_SUBST(BUILD_GWMETADATA)
 
+#--------------------------------------------------------------------
+# Item Flow view, drawn by the ItemFlow framework of gershwin-components.
+# Off by default: ItemFlow draws with OpenGL on X11, which not every
+# system Workspace builds on has.
+#--------------------------------------------------------------------
+AC_ARG_ENABLE(itemflow,
+  [  --enable-itemflow       Add the Item Flow view (needs ItemFlow)],
+  , [enable_itemflow=no])
+
+if test "x$enable_itemflow" = "xyes"; then
+  ITEMFLOW_HEADERS=`gnustep-config --variable=GNUSTEP_SYSTEM_HEADERS`
+  if test ! -f "$ITEMFLOW_HEADERS/ItemFlow/ItemFlowView.h"; then
+    AC_MSG_ERROR([--enable-itemflow needs the ItemFlow framework of gershwin-components installed in the System domain])
+  fi
+  BUILD_ITEMFLOW=1
+else
+  BUILD_ITEMFLOW=0
+fi
+AC_SUBST(BUILD_ITEMFLOW)
+
 AC_CONFIG_HEADER([Workspace/config.h])
 
 if test "x$with_dbus" = "xyes"; then

@@ -62,6 +62,9 @@
 #import "GWViewSettingsManager.h"
 #import "GSFileMetadata.h"
 #import "GWViewerPrefs.h"
+#if HAVE_ITEMFLOW
+#import "GWViewerItemFlow.h"
+#endif
 
 #define DEFAULT_INCR 150
 #define MIN_WIN_H 300
@@ -173,6 +176,7 @@ static BOOL hasLastExtents_ = NO;
   RELEASE (defaultsKeyStr);
   RELEASE (watchedNodes);
   RELEASE (previewPane);
+  RELEASE (itemFlow);
   RELEASE (vwrwin);
   RELEASE (viewerPrefs);
   
@@ -275,7 +279,7 @@ static BOOL hasLastExtents_ = NO;
      * else Icon.  (The enum starts at GWViewTypeBrowser = 1, so 0 means "no
      * preference".) */
     viewType = GWViewTypeIcon;
-    if (stype != 0)
+    if (stype != 0 && [self GWViewTypeName: stype] != nil)
       {
         viewType = stype;
       }
@@ -289,12 +293,8 @@ static BOOL hasLastExtents_ = NO;
         else
           viewTypeStr = [viewerPrefs objectForKey: @"viewtype"];
 
-        if ([viewTypeStr isEqual: @"Browser"])
-          viewType = GWViewTypeBrowser;
-        else if ([viewTypeStr isEqual: @"List"])
-          viewType = GWViewTypeList;
-        else if ([viewTypeStr isEqual: @"Icon"])
-          viewType = GWViewTypeIcon;
+        if ([self GWViewTypeFromName: viewTypeStr] != 0)
+          viewType = [self GWViewTypeFromName: viewTypeStr];
       }
 
     /* The "Show Preview" toggle is remembered per view type
@@ -440,36 +440,7 @@ static BOOL hasLastExtents_ = NO;
 
     [self createSubviews];
 
-    if (viewType == GWViewTypeIcon) {
-      nodeView = [[GWViewerIconsView alloc] initForViewer: self];
-      
-      [pathsScroll setDelegate: pathsView];
-      
-    } else if (viewType == GWViewTypeList) { 
-      NSRect r = [[nviewScroll contentView] bounds];
-      
-      nodeView = [[GWViewerListView alloc] initWithFrame: r forViewer: self];
-       
-      [pathsScroll setDelegate: pathsView];
-       
-    } else if (viewType == GWViewTypeBrowser ) {
-      /* Each column scrolls itself; the window only scrolls sideways. */
-      [nviewScroll setAutohidesScrollers: NO];
-      [nviewScroll setHasHorizontalScroller: YES];
-      [nviewScroll setHasVerticalScroller: NO];
-      nodeView = [[GWViewerBrowser alloc] initWithBaseNode: baseNode
-                                      inViewer: self
-		                            visibleColumns: GWViewerBrowserInitialColumns
-                                      scroller: [nviewScroll horizontalScroller]
-                                    cellsIcons: NO
-                                    acceptsDnd: YES
-                                 editableCells: YES
-                               selectionColumn: YES];
-    }
-
-    [nviewScroll setDocumentView: nodeView];
-    RELEASE (nodeView);
-    [self applyContentBackgroundColor];
+    [self installNodeViewOfType: viewType];
     [nodeView showContentsOfNode: baseNode];
     /* After the node view has loaded its own prefs, so the folder's wins. */
     [self applyFolderViewOptions: dsInfo includingScrollPosition: YES];
@@ -697,11 +668,86 @@ static BOOL hasLastExtents_ = NO;
       [nviewScroll setAutoresizingMask: NSViewNotSizable | NSViewWidthSizable | NSViewHeightSizable];
     }
 
+#if HAVE_ITEMFLOW
+  if (itemFlow != nil) {
+    NSRect carousel;
+    NSRect list;
+
+    GWViewerItemFlowLayout(l.content, &carousel, &list);
+    [[itemFlow view] setFrame: carousel];
+    l.content = list;
+  }
+#endif
   [nviewScroll setFrame: l.content];
   /* Without the path bar or the preview pane the content reaches the
    * window's corner, and so the grow box. */
   [nviewScroll setClearsGrowBox: (showPathbar == NO && showInspector == NO)];
   [nviewScroll setNeedsDisplay: YES];
+}
+
+/* Makes a node view of the given type the window's content.  The scroll
+ * view around it is set up for the type first: the column view scrolls
+ * each column itself and moves sideways in the window's scroller, the
+ * other views scroll in the window and leave the path bar its own. */
+- (void)installNodeViewOfType:(GWViewType)type
+{
+  BOOL columns = (type == GWViewTypeBrowser);
+
+  [pathsView setOwnsScroller: (columns == NO)];
+  [pathsScroll setDelegate: (columns ? nil : pathsView)];
+
+  [nviewScroll setAutohidesScrollers: (columns == NO)];
+  [nviewScroll setHasHorizontalScroller: YES];
+  [nviewScroll setHasVerticalScroller: (columns == NO)];
+  [nviewScroll setBorderType: ((type == GWViewTypeIcon) ? NSNoBorder : NSBezelBorder)];
+  [nviewScroll setDrawsTopSeparator: NO];
+
+  if (columns) {
+    nodeView = [[GWViewerBrowser alloc] initWithBaseNode: baseNode
+                                                inViewer: self
+                                          visibleColumns: GWViewerBrowserInitialColumns
+                                                scroller: [nviewScroll horizontalScroller]
+                                              cellsIcons: NO
+                                              acceptsDnd: YES
+                                           editableCells: YES
+                                         selectionColumn: YES];
+  } else if (type == GWViewTypeIcon) {
+    nodeView = [[GWViewerIconsView alloc] initForViewer: self];
+  } else {
+    /* Item Flow shows its items in a list too, under the carousel. */
+    nodeView = [[GWViewerListView alloc] initWithFrame: [[nviewScroll contentView] bounds]
+                                             forViewer: self];
+  }
+  viewType = type;
+
+  [nviewScroll setDocumentView: nodeView];
+  RELEASE (nodeView);
+  [self applyContentBackgroundColor];
+  [self updateItemFlow];
+}
+
+/* Gives a window in Item Flow view its carousel, bound to the list the
+ * window now shows, and takes it away from a window in any other view. */
+- (void)updateItemFlow
+{
+#if HAVE_ITEMFLOW
+  if (itemFlow != nil) {
+    [[itemFlow view] removeFromSuperview];
+    DESTROY (itemFlow);
+  }
+  if (viewType == GWViewTypeItemFlow) {
+    itemFlow = [[GWViewerItemFlow alloc] initWithListView: nodeView];
+    [lowBox addSubview: [itemFlow view]];
+  }
+  [self updatePreviewPaneForCurrentType];
+#endif
+}
+
+- (void)listViewDidReloadData
+{
+#if HAVE_ITEMFLOW
+  [itemFlow listDidChange];
+#endif
 }
 
 /* The path bar's frame height: its icon row plus the border.  It has no
@@ -718,13 +764,7 @@ static BOOL hasLastExtents_ = NO;
 /* Canonical suffix for per-view-type inspector preferences. */
 - (NSString *)_viewTypeKey
 {
-  switch (viewType)
-    {
-      case GWViewTypeList:    return @"List";
-      case GWViewTypeBrowser: return @"Browser";
-      case GWViewTypeIcon:
-      default:                return @"Icon";
-    }
+  return [self GWViewTypeName: viewType];
 }
 
 
@@ -1061,6 +1101,9 @@ static BOOL hasLastExtents_ = NO;
     return;
 
   [manager selectionChanged: newsel];
+#if HAVE_ITEMFLOW
+  [itemFlow listDidChange];
+#endif
 
   /* Opening a folder in place, going back or forward, and every other way
    * the view switches folders ends here, so this is where the window learns
@@ -1382,14 +1425,7 @@ static BOOL hasLastExtents_ = NO;
     {
       NSMutableDictionary *updatedprefs = [nodeView updateNodeInfo: NO];
       id defEntry;
-      NSString *viewTypeStr;
-
-      if (viewType == GWViewTypeIcon)
-        viewTypeStr = @"Icon";
-      else if (viewType == GWViewTypeList)
-        viewTypeStr = @"List";
-      else
-        viewTypeStr = @"Browser";
+      NSString *viewTypeStr = [self GWViewTypeName: viewType];
 
     if (updatedprefs == nil) {
       updatedprefs = [NSMutableDictionary dictionary];
@@ -1576,25 +1612,7 @@ static BOOL hasLastExtents_ = NO;
   [nviewScroll setDocumentView: nil];
   nodeView = nil;
 
-  if (viewType == GWViewTypeIcon) {
-    nodeView = [[GWViewerIconsView alloc] initForViewer: self];
-  } else if (viewType == GWViewTypeList) {
-    NSRect r = [[nviewScroll contentView] bounds];
-    nodeView = [[GWViewerListView alloc] initWithFrame: r forViewer: self];
-  } else if (viewType == GWViewTypeBrowser) {
-    nodeView = [[GWViewerBrowser alloc] initWithBaseNode: baseNode
-                                                inViewer: self
-                                          visibleColumns: GWViewerBrowserInitialColumns
-                                                scroller: [nviewScroll horizontalScroller]
-                                              cellsIcons: NO
-                                              acceptsDnd: NO
-                                           editableCells: YES
-                                         selectionColumn: YES];
-  }
-
-  [nviewScroll setDocumentView: nodeView];
-  RELEASE (nodeView);
-  [self applyContentBackgroundColor];
+  [self installNodeViewOfType: viewType];
   [nodeView showContentsOfNode: baseNode];
 
   [self setWindowTitleForNode: baseNode];
@@ -1704,8 +1722,9 @@ constrainMinCoordinate:(CGFloat)proposedMin
     /* Keep the rightmost preview pane sized to the new window width.  The
      * scroll view is not width-sizable while the inspector is shown (see
      * updatePreviewPaneForCurrentType), so resize it here and then let the
-     * browser re-tile its columns against the new clip view width. */
-    if (showInspector) {
+     * browser re-tile its columns against the new clip view width.  The
+     * Item Flow carousel keeps its share of the height the same way. */
+    if (showInspector || (viewType == GWViewTypeItemFlow)) {
       [self updatePreviewPaneForCurrentType];
       [nodeView resizeWithOldSuperviewSize: [nodeView bounds].size];
     }
@@ -1813,7 +1832,7 @@ constrainMinCoordinate:(CGFloat)proposedMin
 
 - (void)showViewType:(GWViewType)tag
 {
-  if (tag > 0)
+  if ([self showsViewType: tag])
     {
       NSArray *selection = [nodeView selectedNodes];
       NSUInteger i;
@@ -1826,68 +1845,12 @@ constrainMinCoordinate:(CGFloat)proposedMin
     
       if ([nodeView respondsToSelector: @selector(releaseScroller)])
         [nodeView releaseScroller];
-      [nviewScroll setDocumentView: nil];	
-    
-      if (tag == GWViewTypeBrowser)
-        {
-          [pathsScroll setDelegate: nil];
-          [pathsView setOwnsScroller: NO];
+      [nviewScroll setDocumentView: nil];
 
-          [nviewScroll setAutohidesScrollers: NO];
-          [nviewScroll setHasHorizontalScroller: YES];
-          [nviewScroll setHasVerticalScroller: NO];
-          [nviewScroll setBorderType: NSBezelBorder];
-          [nviewScroll setDrawsTopSeparator: NO];
-
-          nodeView = [[GWViewerBrowser alloc] initWithBaseNode: baseNode
-                                                      inViewer: self
-                                                visibleColumns: GWViewerBrowserInitialColumns
-                                                      scroller: [nviewScroll horizontalScroller]
-                                                    cellsIcons: NO
-                                                    acceptsDnd: YES
-                                                 editableCells: YES
-                                               selectionColumn: YES];
-      
-          viewType = GWViewTypeBrowser;
-        }
-      else if (tag == GWViewTypeIcon)
-        {
-          [pathsView setOwnsScroller: YES];
-          [pathsScroll setDelegate: pathsView];
-
-          [nviewScroll setAutohidesScrollers: YES];
-          [nviewScroll setHasVerticalScroller: YES];
-          [nviewScroll setHasHorizontalScroller: YES];
-          [nviewScroll setBorderType: NSNoBorder];
-
-          nodeView = [[GWViewerIconsView alloc] initForViewer: self];
-      
-          viewType = GWViewTypeIcon;     
-        }
-      else if (tag == GWViewTypeList)
-        {
-          NSRect r = [[nviewScroll contentView] bounds];
-
-          [pathsView setOwnsScroller: YES];
-          [pathsScroll setDelegate: pathsView];
-
-          [nviewScroll setAutohidesScrollers: YES];
-          [nviewScroll setHasVerticalScroller: YES];
-          [nviewScroll setHasHorizontalScroller: YES];
-          [nviewScroll setBorderType: NSBezelBorder];
-          [nviewScroll setDrawsTopSeparator: NO];
-
-          nodeView = [[GWViewerListView alloc] initWithFrame: r forViewer: self];
-
-          viewType = GWViewTypeList;
-        }
-    
+      [self installNodeViewOfType: tag];
       viewTypeChosenByUser = YES;
       [[vwrwin toolbar] validateVisibleItems];
       [vwrwin setResizeIncrements: GWViewerResizeIncrements(viewType, resizeIncrement)];
-      [nviewScroll setDocumentView: nodeView];
-      RELEASE (nodeView);
-      [self applyContentBackgroundColor];
       [nodeView showContentsOfNode: baseNode];
                     
       if ([selection count])
@@ -2131,7 +2094,7 @@ constrainMinCoordinate:(CGFloat)proposedMin
     {
       GWViewType vtype = [self viewType];
       [menuItem setState: ([menuItem tag] == vtype) ? NSOnState : NSOffState];
-      return YES;
+      return [self showsViewType: [menuItem tag]];
     }
   if (sel_isEqual(action, @selector(setViewerBehaviour:)))
     {

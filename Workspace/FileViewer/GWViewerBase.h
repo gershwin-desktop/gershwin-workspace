@@ -25,7 +25,9 @@ typedef enum
   {
     GWViewTypeBrowser = 1,
     GWViewTypeIcon,
-    GWViewTypeList
+    GWViewTypeList,
+    /* Only in a build configured with --enable-itemflow. */
+    GWViewTypeItemFlow
   } GWViewType;
 
 @class GWViewerWindow;
@@ -93,6 +95,10 @@ typedef enum
 /* Implemented by the concrete viewers. */
 - (BOOL)isSpatial;
 
+/* Whether the window can show its folder in a view type: every type this
+ * build has, by default. */
+- (BOOL)showsViewType:(GWViewType)type;
+
 /* Whether the application menu's commands are for this window. */
 - (BOOL)isMenuTarget;
 
@@ -108,6 +114,10 @@ typedef enum
 /* FSNListViewOptionsDidChangeNotification: the user sorted or moved a
  * column, so the list options of the folder shown are written. */
 - (void)listViewOptionsDidChange:(NSNotification *)notification;
+
+/* Sent by the window's list view after it reloaded its rows, for a view
+ * that follows them.  Nothing follows them by default. */
+- (void)listViewDidReloadData;
 
 /* Mode-specific hooks called from shared base methods; implemented by the
  * concrete viewer classes. */

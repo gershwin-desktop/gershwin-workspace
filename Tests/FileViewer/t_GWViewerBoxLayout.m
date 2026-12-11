@@ -51,6 +51,25 @@ main(void)
        && NSWidth(l.inspector) == 200,
        "a box smaller than path bar and inspector gives empty, never negative, sizes");
 
+  {
+    NSRect carousel;
+    NSRect list;
+
+    GWViewerItemFlowLayout(NSMakeRect(0, 30, 500, 400), &carousel, &list);
+    PASS(NSEqualRects(carousel, NSMakeRect(0, 210, 500, 220)),
+         "the Item Flow carousel takes the upper part of the content");
+    PASS(NSEqualRects(list, NSMakeRect(0, 30, 500, 180)),
+         "the list takes the rest, right under the carousel");
+
+    GWViewerItemFlowLayout(NSMakeRect(0, 0, 500, 150), &carousel, &list);
+    PASS(NSHeight(list) == 100 && NSHeight(carousel) == 50,
+         "a low window keeps a few rows of the list");
+
+    GWViewerItemFlowLayout(NSMakeRect(0, 0, 500, 60), &carousel, &list);
+    PASS(NSHeight(carousel) == 0 && NSHeight(list) == 60,
+         "a window too low for both shows only the list");
+  }
+
   RELEASE(arp);
   return 0;
 }

@@ -644,6 +644,7 @@ HAVE_LIBDISPATCH
 with_kqueue
 INOTIFY_LIBS
 with_inotify
+BUILD_ITEMFLOW
 BUILD_GWMETADATA
 SQUASHFS_CFLAGS
 SQUASHFS_LIBS
@@ -706,6 +707,7 @@ enable_option_checking
 enable_dbus
 enable_squashfs
 enable_gwmetadata
+enable_itemflow
 enable_debug_log
 with_inotify
 with_kqueue
@@ -1346,6 +1348,7 @@ Optional Features:
   --enable-squashfs        Force enable AppImage icon support
   --disable-squashfs       Force disable AppImage icon support
   --enable-gwmetadata     Enable GWMetadata
+  --enable-itemflow       Add the Item Flow view (needs ItemFlow)
   --enable-debug-log      Enable debug logging
   --disable-libdispatch		Disable dispatching blocks via libdispatch
 
@@ -3845,6 +3848,32 @@ if test "x$enable_gwmetadata" = "xyes"; then
   BUILD_GWMETADATA=1
 else
   BUILD_GWMETADATA=0
+fi
+
+
+#--------------------------------------------------------------------
+# Item Flow view, drawn by the ItemFlow framework of gershwin-components.
+# Off by default: ItemFlow draws with OpenGL on X11, which not every
+# system Workspace builds on has.
+#--------------------------------------------------------------------
+# Check whether --enable-itemflow was given.
+if test ${enable_itemflow+y}
+then :
+  enableval=$enable_itemflow;
+else case e in #(
+  e) enable_itemflow=no ;;
+esac
+fi
+
+
+if test "x$enable_itemflow" = "xyes"; then
+  ITEMFLOW_HEADERS=`gnustep-config --variable=GNUSTEP_SYSTEM_HEADERS`
+  if test ! -f "$ITEMFLOW_HEADERS/ItemFlow/ItemFlowView.h"; then
+    as_fn_error $? "--enable-itemflow needs the ItemFlow framework of gershwin-components installed in the System domain" "$LINENO" 5
+  fi
+  BUILD_ITEMFLOW=1
+else
+  BUILD_ITEMFLOW=0
 fi
 
 

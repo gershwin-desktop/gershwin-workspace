@@ -230,6 +230,11 @@ static BOOL hasLastExtents_ = NO;
     if (viewType == nil) {
       viewType = @"Icon";
     }
+    /* A spatial window has no Item Flow; it shows the list that Item
+     * Flow has under its carousel. */
+    if ([viewType isEqual: @"ItemFlow"]) {
+      viewType = @"List";
+    }
     if (([viewType isEqual: @"Icon"] == NO)
               && ([viewType isEqual: @"List"] == NO)
               && ([viewType isEqual: @"Browser"] == NO)) {
@@ -675,6 +680,12 @@ static BOOL hasLastExtents_ = NO;
 - (GWViewType)viewType
 {
   return [self GWViewTypeFromName: viewType];
+}
+
+/* A spatial window has no room for the Item Flow carousel. */
+- (BOOL)showsViewType:(GWViewType)type
+{
+  return (type != GWViewTypeItemFlow) && [super showsViewType: type];
 }
 
 - (BOOL)isRootViewer
@@ -1363,8 +1374,7 @@ static BOOL hasLastExtents_ = NO;
   GWViewType requestedEnum = [self GWViewTypeFromSender: sender];
   NSString *requestedType = [self GWViewTypeName: requestedEnum];
 
-
-  if (!requestedType) {
+  if (!requestedType || ![self showsViewType: requestedEnum]) {
     return;
   }
   
@@ -1678,7 +1688,7 @@ static BOOL hasLastExtents_ = NO;
     {
       GWViewType vtype = [self viewType];
       [menuItem setState: ([menuItem tag] == vtype) ? NSOnState : NSOffState];
-      return YES;
+      return [self showsViewType: [menuItem tag]];
     }
   if (sel_isEqual(action, @selector(setViewerBehaviour:)))
     {

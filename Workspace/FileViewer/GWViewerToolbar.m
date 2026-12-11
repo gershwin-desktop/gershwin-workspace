@@ -69,12 +69,26 @@ static const GWToolbarButtonSpec *buttonSpecForIdentifier(NSString *identifier)
 }
 
 /* The order of the view mode segments, left to right. */
-static const GWViewType kViewModeSegments[] = { GWViewTypeIcon, GWViewTypeList, GWViewTypeBrowser };
+static const GWViewType kViewModeSegments[] = {
+  GWViewTypeIcon, GWViewTypeList, GWViewTypeBrowser,
+#if HAVE_ITEMFLOW
+  GWViewTypeItemFlow,
+#endif
+};
 
-static NSString *const kViewModeImages[] = { @"GWToolbarIconView", @"GWToolbarListView",
-                                             @"GWToolbarColumnView" };
+static NSString *const kViewModeImages[] = {
+  @"GWToolbarIconView", @"GWToolbarListView", @"GWToolbarColumnView",
+#if HAVE_ITEMFLOW
+  @"GWToolbarItemFlowView",
+#endif
+};
 
-static NSString *const kViewModeToolTips[] = { @"as Icons", @"as List", @"as Columns" };
+static NSString *const kViewModeToolTips[] = {
+  @"as Icons", @"as List", @"as Columns",
+#if HAVE_ITEMFLOW
+  @"as Item Flow",
+#endif
+};
 
 enum { kBackSegment = 0, kForwardSegment = 1 };
 

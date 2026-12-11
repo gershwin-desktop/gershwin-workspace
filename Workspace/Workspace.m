@@ -537,6 +537,14 @@ static Workspace *gworkspace = nil;
   [menuItem setTag:GWViewTypeBrowser];
   [menuItem autorelease];
   [menu addItem:menuItem];
+
+#if HAVE_ITEMFLOW
+  menuItem = [[NSMenuItem alloc] initWithTitle:_(@"as Item Flow") action:@selector(setViewerType:) keyEquivalent:@"4"];
+  [menuItem setTarget:self];
+  [menuItem setTag:GWViewTypeItemFlow];
+  [menuItem autorelease];
+  [menu addItem:menuItem];
+#endif
   
   
   [menu addItem:[NSMenuItem separatorItem]];
@@ -1913,7 +1921,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
             {
               GWViewType vtype = [viewer viewType];
               [anItem setState: ([anItem tag] == vtype) ? NSOnState : NSOffState];
-              return YES;
+              return [viewer showsViewType: [anItem tag]];
             }
         }
       else if (sel_isEqual(action, @selector(setViewerBehaviour:)))
