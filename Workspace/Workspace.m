@@ -178,6 +178,7 @@ static Workspace *gworkspace = nil;
 /* The Preferences window, built the first time it is asked for: building
  * it and all its panes took a tenth of the time to the visible desktop. */
 - (PrefController *)preferencesController;
+- (void)startFinder;
 @end
 
 /* Watches for the ONE GWFileSystemWillChangeNotification that means "this
@@ -1054,7 +1055,6 @@ static Workspace *gworkspace = nil;
   openWithController = [[OpenWithController alloc] init];
   runExtController = [[RunExternalController alloc] init];
   	    
-  finder = [Finder finder];
   
   vwrsManager = [GWViewersManager viewersManager];
   [[GWViewOptionsPanel sharedPanel] setViewersManager: vwrsManager];
@@ -1138,6 +1138,11 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 #endif
 
   [self _swizzleGetInfoForFileForNoExtensionFiles];
+
+  /* The Finder keeps the saved live search folders in step with the file
+   * system, so it runs from the start, but nothing of it is shown at
+   * launch: it is built once the desktop is on screen. */
+  [self performSelector: @selector(startFinder) withObject: nil afterDelay: 0.0];
 
   /* The manager starts its mDNS and SMB discovery when it is created and
    * keeps it up to date from then on; created here, the Network entries are
@@ -2002,7 +2007,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
               [onlyDirPaths addObject:p];
         }
       if ([onlyDirPaths count] > 0)
-        [finder setCurrentSelection: onlyDirPaths];
+        [[Finder finder] setCurrentSelection: onlyDirPaths];
       [onlyDirPaths release];
     
       [[NSNotificationCenter defaultCenter]
@@ -2638,7 +2643,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     [ws getInfoForFile: filename application: &appName type: &type];
     if (isDir) {
       if ([[filename pathExtension] isEqual: @"lsf"]) {
-        return [finder openLiveSearchFolderAtPath: filename];
+        return [[Finder finder] openLiveSearchFolderAtPath: filename];
       } else if (type == NSDirectoryFileType) {
         [self newViewerAtPath: filename];
         return YES;
@@ -4454,7 +4459,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)showFinder:(id)sender
 {
-  [finder activate];   
+  [[Finder finder] activate];
 }
 
 /* The key window's first responder takes an Edit menu command itself when
@@ -4799,7 +4804,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 - (void)lsfolderDragOperation:(NSData *)opinfo
               concludedAtPath:(NSString *)path
 {
-  [finder lsfolderDragOperation: opinfo concludedAtPath: path];
+  [[Finder finder] lsfolderDragOperation: opinfo concludedAtPath: path];
 }     
                           
 - (void)concludeRemoteFilesDragOperation:(NSData *)opinfo
@@ -6375,6 +6380,11 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
              forObject: [[prefController myWin] contentView]];
     }
   return prefController;
+}
+
+- (void)startFinder
+{
+  finder = [Finder finder];
 }
 
 - (void)trashExternalPathsOnMainThread:(NSDictionary *)request
