@@ -25,7 +25,9 @@ typedef enum
   {
     GWViewTypeBrowser = 1,
     GWViewTypeIcon,
-    GWViewTypeList
+    GWViewTypeList,
+    /* Only in a build configured with --enable-itemflow. */
+    GWViewTypeItemFlow
   } GWViewType;
 
 @class GWViewerWindow;
@@ -45,7 +47,6 @@ typedef enum
    * "Show Inspector" toggle, in any view type. */
   GWViewerBrowserPreview *previewPane;
   BOOL showInspector;
-  int inspectorPane;
 
   NSDictionary *viewerPrefs;
 
@@ -94,6 +95,13 @@ typedef enum
 /* Implemented by the concrete viewers. */
 - (BOOL)isSpatial;
 
+/* Whether the window can show its folder in a view type: every type this
+ * build has, by default. */
+- (BOOL)showsViewType:(GWViewType)type;
+
+/* Whether the application menu's commands are for this window. */
+- (BOOL)isMenuTarget;
+
 /* "Always open in" was unticked: the view type is no longer kept for the
  * folder, until the user picks one again. */
 - (void)forgetChosenViewType;
@@ -106,6 +114,10 @@ typedef enum
 /* FSNListViewOptionsDidChangeNotification: the user sorted or moved a
  * column, so the list options of the folder shown are written. */
 - (void)listViewOptionsDidChange:(NSNotification *)notification;
+
+/* Sent by the window's list view after it reloaded its rows, for a view
+ * that follows them.  Nothing follows them by default. */
+- (void)listViewDidReloadData;
 
 /* Mode-specific hooks called from shared base methods; implemented by the
  * concrete viewer classes. */
@@ -125,7 +137,6 @@ typedef enum
 - (GWNavigationHistory *)navigationHistory;
 - (NSMutableArray *)history;
 - (int)historyPosition;
-- (int)inspectorPaneIndex;
 - (BOOL)invalidated;
 - (BOOL)isClosing;
 - (BOOL)isInspectorShown;
@@ -143,14 +154,12 @@ typedef enum
 - (void)setWindowTitleForNode:(FSNode *)node;
 - (void)openSelectionAsFolder;
 - (void)openSelectionWith;
-- (void)previewPane:(GWViewerBrowserPreview *)pane didSelectInspectorAtIndex:(int)index;
 - (void)recycleFiles;
 - (void)reloadNodeContents;
 - (void)scrollToBeginning;
 - (void)setHistoryPosition:(int)pos;
 - (void)setIconsPosition:(id)sender;
 - (void)setIconsSize:(id)sender;
-- (void)setInspectorPaneIndex:(int)index;
 - (void)setInspectorShown:(BOOL)shown;
 - (void)setLabelSize:(id)sender;
 - (void)setOpened:(BOOL)opened repOfNode:(FSNode *)anode;

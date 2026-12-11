@@ -1,10 +1,6 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " is already in use!";
 
-"%d:%02d remaining" = "%d:%02d remaining";
-
-"%d:%02d:%02d remaining" = "%d:%02d:%02d remaining";
 
 "(failed to launch)" = "(failed to launch)";
 
@@ -12,13 +8,11 @@
 
 "10" = "10";
 
-"10 minutes" = "10 minutes";
 
 "11" = "11";
 
 "12" = "12";
 
-"12 hours" = "12 hours";
 
 "13" = "13";
 
@@ -28,15 +22,12 @@
 
 "16" = "16";
 
-"2 hours" = "2 hours";
 
 "24" = "24";
 
 "28" = "28";
 
-"3 hours" = "3 hours";
 
-"30 minutes" = "30 minutes";
 
 "32" = "32";
 
@@ -46,15 +37,11 @@
 
 "48" = "48";
 
-"5 minutes" = "5 minutes";
 
-"6 hours" = "6 hours";
 
 "64" = "64";
 
 ": no such file or directory!" = ": no such file or directory!";
-
-"A layer with this name is already present!" = "A layer with this name is already present!";
 
 "AFP Server" = "AFP Server";
 
@@ -79,21 +66,13 @@
 
 "Add" = "Add";
 
-"Add Layer..." = "Add Layer...";
-
-"Add Tab..." = "Add Tab...";
-
 "Already at the root directory" = "Already at the root directory";
 
 "An ISO write operation is already in progress for this device." = "An ISO write operation is already in progress for this device.";
 
 "Annotations" = "Annotations";
 
-"App Inspector" = "App Inspector";
-
 "Applications" = "Applications";
-
-"Are you sure that you want to remove this layer?" = "Are you sure you want to remove this layer?";
 
 "Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted."
   = "Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted.";
@@ -111,8 +90,6 @@
 "Background" = "Background";
 
 "Background Color..." = "Background Color...";
-
-"Backgrounder connection died!" = "Background connection died!";
 
 "Blue" = "Blue";
 
@@ -136,11 +113,8 @@
 
 "Cancel" = "Cancel";
 
-"Cancel Write" = "Cancel Write";
 
-"Cancel Write?" = "Cancel Write?";
 
-"Cancelling..." = "Cancelling...";
 
 "Cannot Mount" = "Cannot Mount";
 
@@ -151,8 +125,6 @@
 "Cannot determine device information for the selected mount point." = "Cannot determine device information for the selected mount point.";
 
 "Cannot read information for the selected device." = "Cannot read information for the selected device.";
-
-"Cannot rename " = "Cannot rename ";
 
 "Changed" = "Changed";
 
@@ -182,7 +154,6 @@
 
 "Compress" = "Compress";
 
-"Compressing..." = "Compressing...";
 
 "Computer" = "Computer";
 
@@ -202,17 +173,13 @@
 
 "Contents" = "Contents";
 
-"Contents Inspector" = "Contents Inspector";
 
 "Continue" = "Continue";
 
-"Continue Writing" = "Continue Writing";
 
 "Copy" = "Copy";
 
 "Copy File" = "Copy File";
-
-"Copy from: " = "Copy from: ";
 
 "Copying" = "Copying";
 
@@ -229,7 +196,6 @@
 "Could not open URL:\n\n%@"
   = "Could not open URL:\n\n%@";
 
-"Current selection" = "Current selection";
 
 "Customize Toolbar..." = "Customize Toolbar...";
 
@@ -247,15 +213,9 @@
 
 "Delete" = "Delete";
 
-"Delete the selected objects?" = "Delete the selected objects?";
 
 "Desktop" = "Desktop";
 
-"Destroy" = "Destroy";
-
-"Destroying" = "Destroying";
-
-"Do you really want to quit?" = "Do you really want to quit?";
 
 "Dock" = "Dock";
 
@@ -263,7 +223,6 @@
 
 "Domains" = "Domains";
 
-"Done." = "Done.";
 
 "Downloads" = "Downloads";
 
@@ -271,11 +230,7 @@
 
 "Duplicate the selected objects?" = "Duplicate the selected objects?";
 
-"Duplicating" = "Duplicating";
-
 "Edit" = "Edit";
-
-"Edit File" = "Edit File";
 
 "Editor" = "Editor";
 
@@ -285,7 +240,6 @@
 
 "Empty Trash" = "Empty Trash";
 
-"Empty the Recycler?" = "Empty the Trash?";
 
 "Enclosing Folder" = "Enclosing Folder";
 
@@ -302,7 +256,6 @@
 
 "Extract" = "Extract";
 
-"Extracting..." = "Extracting...";
 
 "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs"
   = "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs";
@@ -313,17 +266,12 @@
 
 "Failed to unmount %@: %@" = "Failed to unmount %@: %@";
 
-"Failed." = "Failed.";
 
 "Feedback" = "Feedback";
 
 "Fiend" = "Fiend";
 
 "File" = "File";
-
-"File Operation Completed" = "File Operation Completed";
-
-"File Operation Error!" = "File Operation Error!";
 
 "File Operations" = "File Operations";
 
@@ -333,9 +281,6 @@
 
 "Find" = "Find";
 
-"Finder" = "Finder";
-
-"Folder Inspector" = "Folder Inspector";
 
 "Folders" = "Folders";
 
@@ -353,9 +298,6 @@
 
 "Forward" = "Forward";
 
-"From:" = "From:";
-
-"GNUstep Workspace Manager" = "GNUstep Workspace Manager";
 
 "General" = "General";
 
@@ -375,15 +317,13 @@
 
 "Green" = "Green";
 
-"Grey" = "Grey";
+"Grey" = "Gray";
 
 "Group" = "Group";
 
 "Group:" = "Group:";
 
 "Help" = "Help";
-
-"Help..." = "Help...";
 
 "Hidden Files" = "Hidden Files";
 
@@ -393,17 +333,9 @@
 
 "Hide" = "Hide";
 
-"Hide Desktop" = "Hide Desktop";
-
-"Hide Fiend" = "Hide Fiend";
-
 "Hide Others" = "Hide Others";
 
-"Hide Recycler" = "Hide Trash";
-
 "Hide Sidebar" = "Hide Sidebar";
-
-"Hide Tabbed Shelf" = "Hide Tabbed Shelf";
 
 "Hide Toolbar" = "Hide Toolbar";
 
@@ -425,11 +357,6 @@
 
 "Icons" = "Icons";
 
-"If you do nothing, the system will log out\nautomatically in "
-  = "If you do nothing, the system will log out\nautomatically in ";
-
-"Image Inspector" = "Image Inspector";
-
 "In" = "In";
 
 "In:" = "In:";
@@ -438,15 +365,8 @@
 
 "Comments" = "Comments";
 
-"Info Panel..." = "Info Panel...";
-
-"Inspectors" = "Inspectors";
-
-"Invalid Contents" = "Invalid Contents";
 
 "Invalid URL format" = "Invalid URL format";
-
-"Invalid char in name" = "Invalid character in name";
 
 "Invalid mount point." = "Invalid mount point.";
 
@@ -456,7 +376,6 @@
 
 "Kernel" = "Kernel";
 
-"Keyboard Shortcuts" = "Keyboard Shortcuts";
 
 "Label" = "Label";
 
@@ -473,10 +392,6 @@
 "Link" = "Link";
 
 "Link " = "Link ";
-
-"Link to:" = "Link To:";
-
-"Linking" = "Linking";
 
 "List" = "List";
 
@@ -505,7 +420,6 @@
 
 "Modification date" = "Modification date";
 
-"Modules:" = "Modules:";
 
 "More Info..." = "More Info...";
 
@@ -514,8 +428,6 @@
 "Move" = "Move";
 
 "Move from the Recycler " = "Move from the Trash ";
-
-"Move from: " = "Move from: ";
 
 "Move to Recycler" = "Move to Trash";
 
@@ -541,40 +453,26 @@
 
 "New Folder" = "New Folder";
 
-"New Layer" = "New Layer";
-
-"New Live Search" = "New Live Search";
 
 "New Viewer" = "New Viewer";
 
 "New Workspace Window" = "New Workspace Window";
 
-"New to Gershwin? Get Started" = "New to Gershwin? Get Started";
 
 "No" = "No";
 
-"No Contents Inspector" = "No Contents Inspector";
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "No Contents Inspector\nfor Multiple Selection";
 
 "No Contents Inspectors found!" = "No Contents Inspectors found!";
 
 "No Default Editor" = "No Default Editor";
 
-"No Finder modules! Quitting now." = "No Finder modules! Quitting now.";
 
-"No Tools Inspector" = "No Tools Inspector";
-
-"No arguments!" = "No arguments!";
 
 "No executable found!" = "No executable found!";
 
-"No name supplied!" = "No name supplied!";
 
 "No search criteria!" = "No search criteria!";
 
-"No selection!" = "No selection!";
 
 "None" = "None";
 
@@ -594,15 +492,10 @@
 
 "Open With" = "Open With";
 
-"Open With..." = "Open With...";
-
 "Open as Folder" = "Open as Folder";
 
 "Open in Terminal" = "Open in Terminal";
 
-"Open these kinds of documents:" = "Open these kinds of documents:";
-
-"Operation Failed" = "Operation Failed";
 
 "Operation In Progress" = "Operation In Progress";
 
@@ -616,8 +509,6 @@
 
 "Owner:" = "Owner:";
 
-"Owner_short" = "Owner";
-
 "Parent" = "Parent";
 
 "Password:" = "Password:";
@@ -625,10 +516,6 @@
 "Paste" = "Paste";
 
 "Path:" = "Path:";
-
-"Pause" = "Pause";
-
-"Permissions" = "Permissions";
 
 "Pictures" = "Pictures";
 
@@ -646,19 +533,14 @@
 
 "Purple" = "Purple";
 
-"Put Away" = "Put Away";
-
 "Look Inside" = "Look Inside";
 
 "Quit" = "Quit";
-
-"Quit!" = "Quit";
 
 "Read" = "Read";
 
 "Recents" = "Recents";
 
-"Recursive" = "Recursive";
 
 "Recycle: " = "Empty Trash: ";
 
@@ -674,21 +556,9 @@
 
 "Remove" = "Remove";
 
-"Remove Current Layer" = "Remove Current Layer";
-
-"Remove Current Tab" = "Remove Current Tab";
-
 "Remove from Dock" = "Remove from Dock";
 
-"Remove layer" = "Remove layer";
-
 "Remove thumbnail(s)" = "Remove thumbnail(s)";
-
-"Rename Current Layer" = "Rename Current Layer";
-
-"Rename Current Tab" = "Rename Current Tab";
-
-"Rename Layer" = "Rename Layer";
 
 "Revert" = "Revert";
 
@@ -704,13 +574,8 @@
 
 "Search" = "Search";
 
-"Search for items whose:" = "Search for items whose:";
 
-"Search in:" = "Search in:";
 
-"Searching in:" = "Searching in:";
-
-"See https://www.gnustep.org/experience/Workspace.html" = "See https://www.gnustep.org/experience/Workspace.html";
 
 "Select All" = "Select All";
 
@@ -734,27 +599,15 @@
 
 "Show Clipboard" = "Show Clipboard";
 
-"Show Desktop" = "Show Desktop";
-
 "Show Dock" = "Show Dock";
-
-"Show Fiend" = "Show Fiend";
 
 "Show History" = "Show History";
 
 "Show In File Viewer" = "Show In File Viewer";
 
-"Show Inspectors" = "Show Inspectors";
-
-"Show Inspector" = "Show Inspector";
-
 "Show Preview" = "Show Preview";
 
-"Show Preview Options" = "Show Preview Options";
 
-"Show Recycler" = "Show Trash";
-
-"Show Tabbed Shelf" = "Show Tabbed Shelf";
 
 "Show View Options" = "Show View Options";
 
@@ -775,14 +628,10 @@
 
 "Sort by" = "Sort by";
 
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder";
-
 "Sorting Order" = "Sorting Order";
 
 "Spatial" = "Spatial";
 
-"Specific places" = "Specific places";
 
 "Start Dictation" = "Start Dictation";
 
@@ -797,8 +646,6 @@
 "Symbols" = "Symbols";
 
 "System" = "System";
-
-"System Disk" = "System Disk";
 
 "Tabbed Shelf" = "Tabbed Shelf";
 
@@ -848,17 +695,11 @@
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use.";
 
-"This object is already present in this layer!" = "This object is already present in this layer!";
-
 "Thumbnails" = "Thumbnails";
 
-"Title Width" = "Title Width";
-
-"To:" = "To:";
 
 "Tools" = "Tools";
 
-"Tools Inspector" = "Tools Inspector";
 
 "Transfer" = "Transfer";
 
@@ -880,15 +721,12 @@
 
 "Unmount failed." = "Unmount failed.";
 
-"Unmounting partitions..." = "Unmounting partitions...";
 
 "Up" = "Up";
 
-"Update now" = "Update now";
 
 "Use Default Settings" = "Use Default Settings";
 
-"Use Stacks" = "Use Stacks";
 
 "Use Terminal service" = "Use Terminal service";
 
@@ -898,7 +736,6 @@
 
 "Utilities" = "Utilities";
 
-"Verifying..." = "Verifying...";
 
 "Videos" = "Videos";
 
@@ -938,7 +775,6 @@
 
 "Writing image" = "Writing image";
 
-"Writing image to device..." = "Writing image to device...";
 
 "X11 Server" = "X11 Server";
 
@@ -951,21 +787,17 @@
 
 "You can get help by pressing the Option key (the mouse cursor becomes a question mark) and then clicking on any user interface element." = "You can get help by pressing the Option key (the mouse cursor becomes a question mark) and then clicking on any user interface element.";
 
-"You can't create a new file in the Recycler!" = "You can't create a new file in the Recycler!";
+"You can't create a new file in the Recycler!" = "You can’t create a new file in the Trash.";
 
-"You can't create a new folder in the Recycler!" = "You can't create a new folder in the Recycler!";
+"You can't create a new folder in the Recycler!" = "You can’t create a new folder in the Trash.";
 
-"You can't do this in the Recycler!" = "You can't do this in the Recycler!";
+"You can't do this in the Recycler!" = "You can’t do this in the Trash.";
 
-"You can't dock multiple paths!" = "You can't dock multiple paths!";
-
-"You can't duplicate files in the Recycler!" = "You can't duplicate files in the Recycler!";
+"You can't duplicate files in the Recycler!" = "Items in the Trash can’t be duplicated.";
 
 "You can't move objects with multiple parent paths!" = "You can't move objects with multiple parent paths!";
 
-"You can't open a document that is in the Recycler!" = "You can't open a document that is in the Recycler!";
-
-"You can't remove the last layer!" = "You can't remove the last layer!";
+"You can't open a document that is in the Recycler!" = "The document can’t be opened because it is in the Trash. To use it, drag it out of the Trash first.";
 
 "You cannot eject the root filesystem" = "You cannot eject the root filesystem";
 
@@ -977,20 +809,11 @@
 "You have not write permission\nfor"
   = "You do not have write permission\nfor";
 
-"You have not write permission\nfor "
-  = "You do not have write permission\nfor ";
-
 "Zoom" = "Zoom";
 
 "\nto the Recycler"
   = "\nto the Trash";
 
-"\nto: "
-  = "\nto: ";
-
-"a day" = "a day";
-
-"also apply to files inside selection" = "Apply to subfolders";
 
 "annotations" = "Annotations";
 
@@ -999,6 +822,7 @@
 "arguments" = "arguments";
 
 "as Columns" = "as Columns";
+"as Item Flow" = "as Item Flow";
 
 "as Gallery" = "as Gallery";
 
@@ -1008,7 +832,6 @@
 
 "available" = "available";
 
-"can't create the Live Search folder" = "can't create the Live Search folder";
 
 "center" = "Center";
 
@@ -1072,13 +895,10 @@
 
 "name" = "Name";
 
-"no autoupdate" = "no autoupdate";
 
 "of file operations" = "of file operations";
 
-"one hour" = "one hour";
 
-"one minute" = "one minute";
 
 "open" = "open";
 
@@ -1086,9 +906,6 @@
 
 "plain file" = "Document";
 
-"recursive" = "recursive";
-
-"seconds." = "seconds.";
 
 "seems not a valid application!" = "seems not a valid application!";
 
@@ -1098,8 +915,6 @@
 
 "sshpass is required for password-based SFTP authentication but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshpass\n• On Fedora/RHEL: sudo dnf install sshpass\n• On Arch: sudo pacman -S sshpass\n\nAlternatively, you can set up SSH key authentication to connect without a password."
   = "sshpass is required for password-based SFTP authentication but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshpass\n• On Fedora/RHEL: sudo dnf install sshpass\n• On Arch: sudo pacman -S sshpass\n\nAlternatively, you can set up SSH key authentication to connect without a password.";
-
-"starting:" = "starting:";
 
 "starts with" = "starts with";
 
@@ -1129,7 +944,6 @@
 
 "the last week" = "the last week";
 
-"the search tool connection died!" = "the search tool connection died!";
 
 "tile" = "Tile";
 
@@ -1141,15 +955,12 @@
 
 "type" = "Type";
 
-"unable to launch the search task." = "unable to launch the search task.";
 
-"unable to launch the updater task." = "unable to launch the updater task.";
 
 "unknown" = "unknown";
 
 "unknown volume size" = "unknown volume size";
 
-"updater connection died!" = "updater connection died!";
 
 "use thumbnails" = "Use thumbnails";
 
@@ -1182,24 +993,18 @@
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" can no longer be found in \"%@\".";
 "The operation cannot be undone." = "The operation cannot be undone.";
 "The operation cannot be redone." = "The operation cannot be redone.";
-" - searching..." = " - searching...";
 "%@ (attribute not indexed)" = "%@ (attribute not indexed)";
 "%@ (character not searchable)" = "%@ (character not searchable)";
 "%@ (date not understood)" = "%@ (date not understood)";
 "%@ (text cannot be ordered)" = "%@ (text cannot be ordered)";
 "A smart folder cannot express: %@" = "A smart folder cannot express: %@";
 "Approximated: %@" = "Approximated: %@";
-"Save Search" = "Save Search";
-"Save Search..." = "Save Search...";
-"The smart folder could not be written." = "The smart folder could not be written.";
-"This smart folder cannot be read: %@" = "This smart folder cannot be read: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "This smart folder cannot be searched here. Not supported: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (kind group not known)";
 "a search needs at least one term besides size and dates" = "a search needs at least one term besides size and dates";
 "content types are matched by file name extension" = "content types are matched by file name extension";
 "date" = "date";
 "diacritic and word matching modifiers are not applied" = "diacritic and word matching modifiers are not applied";
-"kinds other than folder and application" = "kinds other than folder and application";
 "names with *, \" or \\" = "names with *, \" or \\";
 "query not understood (%@)" = "query not understood (%@)";
 "relative dates are resolved when the search is opened" = "relative dates are resolved when the search is opened";
@@ -1224,7 +1029,6 @@
 "Mixed" = "Mixed";
 "Application" = "Application";
 "Folder" = "Folder";
-"%@ file" = "%@ file";
 "%lu items" = "%lu items";
 "Items:" = "Items:";
 "Kinds:" = "Kinds:";
@@ -1264,7 +1068,6 @@
   = "Move %lu items from the Trash\nto: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Search Results";
 
 /* Show Original (File menu) */
 "Show Original" = "Show Original";
@@ -1292,3 +1095,154 @@
 "These originals changed after they were copied and were kept:\n%@" = "These originals changed after they were copied and were kept:\n%@";
 "The copied data could not be written to the device: %@\nThe originals were kept." = "The copied data could not be written to the device: %@\nThe originals were kept.";
 "The copied data could not be written to the device: %@" = "The copied data could not be written to the device: %@";
+
+/* The progress window */
+"About %lu seconds" = "About %lu seconds";
+"About a minute" = "About a minute";
+"About %lu minutes" = "About %lu minutes";
+"About an hour" = "About an hour";
+"About %lu hours" = "About %lu hours";
+"%@ of %@" = "%@ of %@";
+"Progress" = "Progress";
+"Stopping..." = "Stopping...";
+"Preparing to copy..." = "Preparing to copy...";
+"Copying “%@” to “%@”" = "Copying “%@” to “%@”";
+"Copying %lu of %lu items to “%@”" = "Copying %lu of %lu items to “%@”";
+"Preparing to move..." = "Preparing to move...";
+"Moving “%@” to “%@”" = "Moving “%@” to “%@”";
+"Moving %lu of %lu items to “%@”" = "Moving %lu of %lu items to “%@”";
+"Preparing to move to the Trash..." = "Preparing to move to the Trash...";
+"Moving “%@” to the Trash" = "Moving “%@” to the Trash";
+"Moving %lu of %lu items to the Trash" = "Moving %lu of %lu items to the Trash";
+"Preparing to duplicate..." = "Preparing to duplicate...";
+"Duplicating “%@”" = "Duplicating “%@”";
+"Duplicating %lu of %lu items" = "Duplicating %lu of %lu items";
+"Preparing to link..." = "Preparing to link...";
+"Linking “%@” into “%@”" = "Linking “%@” into “%@”";
+"Linking %lu of %lu items into “%@”" = "Linking %lu of %lu items into “%@”";
+"Preparing to make aliases..." = "Preparing to make aliases...";
+"Making an alias of “%@”" = "Making an alias of “%@”";
+"Making aliases of %lu of %lu items" = "Making aliases of %lu of %lu items";
+"Preparing to delete..." = "Preparing to delete...";
+"Deleting “%@”" = "Deleting “%@”";
+"Deleting %lu of %lu items" = "Deleting %lu of %lu items";
+"Preparing to empty the Trash..." = "Preparing to empty the Trash...";
+"Emptying the Trash" = "Emptying the Trash";
+"Emptying the Trash: %lu of %lu items" = "Emptying the Trash: %lu of %lu items";
+
+/* Compressing and expanding archives */
+"Compressing “%@”" = "Compressing “%@”";
+"Compressing %lu items" = "Compressing %lu items";
+"Expanding “%@”" = "Expanding “%@”";
+"“%@” could not be created." = "“%@” could not be created.";
+"“%@” could not be expanded." = "“%@” could not be expanded.";
+
+/* Writing disk images and erasing disks */
+"Preparing to write “%@”..." = "Preparing to write “%@”...";
+"Writing “%@”" = "Writing “%@”";
+"Verifying “%@”" = "Verifying “%@”";
+"Erasing “%@”" = "Erasing “%@”";
+
+/* Replacing items of the same name */
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?" = "An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?";
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?" = "An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?" = "%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?" = "%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?";
+"Some items with the same names already exist in this location. Do you want to replace them?" = "Some items with the same names already exist in this location. Do you want to replace them?";
+"Replace" = "Replace";
+"Replace Only Older Items" = "Replace Only Older Items";
+
+/* Trash and deleting */
+"You can't create aliases in the Recycler!" = "You can’t make aliases of items in the Trash.";
+"Empty Trash..." = "Empty Trash...";
+"Delete Immediately..." = "Delete Immediately...";
+"Delete Immediately" = "Delete Immediately";
+
+/* File operation errors */
+"The operation can’t be completed because of a problem with “%@”." = "The operation can’t be completed because of a problem with “%@”.";
+"The operation can’t be completed." = "The operation can’t be completed.";
+"Skip" = "Skip";
+"Skip All" = "Skip All";
+
+/* Erasing for good */
+"Are you sure you want to permanently erase the items in the Trash?" = "Are you sure you want to permanently erase the items in the Trash?";
+"You can’t undo this action." = "You can’t undo this action.";
+"Are you sure you want to delete “%@”?" = "Are you sure you want to delete “%@”?";
+"Are you sure you want to delete these %lu items?" = "Are you sure you want to delete these %lu items?";
+"This item will be deleted immediately. You can’t undo this action." = "This item will be deleted immediately. You can’t undo this action.";
+"These items will be deleted immediately. You can’t undo this action." = "These items will be deleted immediately. You can’t undo this action.";
+"Compress “%@”" = "Compress “%@”";
+"Compress %lu Items" = "Compress %lu Items";
+
+/* The name of a duplicate, then of further ones. */
+"%@ copy" = "%@ copy";
+"%@ copy %lu" = "%@ copy %lu";
+
+/* The Info window of one item. */
+"Name & Extension" = "Name & Extension";
+"Preview" = "Preview";
+"Ownership & Permissions" = "Ownership & Permissions";
+"Kind:" = "Kind:";
+"Format:" = "Format:";
+"Capacity:" = "Capacity:";
+"Available:" = "Available:";
+"Used:" = "Used:";
+"Where:" = "Where:";
+"Created:" = "Created:";
+"Modified:" = "Modified:";
+"Original:" = "Original:";
+"Locked" = "Locked";
+"Hide extension" = "Hide extension";
+"You can:" = "You can:";
+"Others:" = "Others:";
+"Access:" = "Access:";
+"Read & Write" = "Read & Write";
+"Read only" = "Read only";
+"Write only (Drop Box)" = "Write only (Drop Box)";
+"No Access" = "No Access";
+"%@ Info" = "%@ Info";
+"Modified: %@" = "Modified: %@";
+"%@ for %lu items" = "%@ for %lu items";
+"The change could not be made." = "The change could not be made.";
+"More Info..." = "More Info...";
+"Stationery Pad" = "Stationery Pad";
+"Stationery Pad" = "Stationery Pad";
+
+"Disks of this kind cannot be renamed." = "Disks of this kind cannot be renamed.";
+
+"The name is too long for this disk." = "The name is too long for this disk.";
+
+"The disk could not be renamed." = "The disk could not be renamed.";
+
+/* Search in a folder window */
+"Search:" = "Search:";
+"This Computer" = "This Computer";
+"File Name" = "File Name";
+"Save" = "Save";
+"Add a search criterion" = "Add a search criterion";
+"1 item" = "1 item";
+"“%@”" = "“%@”";
+"Searching “%@”" = "Searching “%@”";
+"image" = "Image";
+"movie" = "Movie";
+"music" = "Music";
+"document" = "Text Document";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Today";
+"Yesterday" = "Yesterday";
+"Past Week" = "Past Week";
+"All Images" = "All Images";
+"All Movies" = "All Movies";
+"All Documents" = "All Documents";
+"Search For" = "Search For";
+"Add to Sidebar" = "Add to Sidebar";
+"Remove from Sidebar" = "Remove from Sidebar";
+"Untitled" = "Untitled";
+"The search could not be saved." = "The search could not be saved.";
+"The smart folder “%@” cannot be opened." = "The smart folder “%@” cannot be opened.";
+"It searches by %@, which a search bar cannot show." = "It searches by %@, which a search bar cannot show.";
+"The file could not be written." = "The file could not be written.";
+"more than an \"and\" of criteria" = "more than an \"and\" of criteria";
+"contents that are empty or contain *, \" or \\" = "contents that are empty or contain *, \" or \\";
+"kinds other than folder, application, image, movie, music and document" = "kinds other than folder, application, image, movie, music and document";

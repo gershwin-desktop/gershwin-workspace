@@ -62,11 +62,6 @@ def test_preferences_visible():
     titles = client.get_window_titles()
     return "Workspace Preferences" in titles
 
-def test_finder_available():
-    """Check if Finder window is available."""
-    titles = client.get_window_titles()
-    return "Finder" in titles
-
 def test_run_panel_available():
     """Check if Run panel is available."""
     titles = client.get_window_titles()
@@ -103,9 +98,6 @@ tests = [
     # Panel availability
     ("Preferences panel available",
      test_preferences_visible),
-    
-    ("Finder panel available",
-     test_finder_available),
     
     ("Run panel available",
      test_run_panel_available),

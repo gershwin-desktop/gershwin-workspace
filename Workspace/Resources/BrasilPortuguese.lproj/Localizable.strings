@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " já está sendo usado!";
 
 
 
@@ -28,7 +27,6 @@
 
 
 
-"A layer with this name is already present!" = "Já há uma camada com este nome!";
 
 
 
@@ -38,22 +36,10 @@
 
 
 
-"Access Control" = "Controle de Acesso";
 
 
-
-"Add Layer..." = "Adicionar Camada...";
-
-
-"Also apply to files inside selection" = "Aplicar também aos arquivos da seleção";
-
-
-
-"App Inspector" = "Inspetor de Aplicações";
 
 "Applications" = "Aplicações";
-
-"Are you sure that you want to remove this layer?" = "Você tem certeza de que deseja remover esta camada?";
 
 
 
@@ -64,13 +50,9 @@
 
 "Attributes" = "Atributos";
 
-"Attributes Inspector" = "Inspetor de Atributos";
-
 
 "Background" = "Segundo Plano";
 
-
-"Backgrounder connection died!" = "Conexção de segundo plano interrompida";
 
 
 
@@ -92,21 +74,14 @@
 
 
 
-"Cannot rename " = "Não é possível renomear ";
-
 "Changed" = "Mudado";
 
 
 
 
 
-"Choose..." = "Escolher...";
 
 
-
-
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "Clique em 'Configurar como Padrão' para configurar a\naplicação a ser usada para todos\nos documentos com esta extensão";
 
 "Close Window" = "Fechar Janela";
 
@@ -126,15 +101,12 @@
 
 "Contents" = "Conteúdo";
 
-"Contents Inspector" = "Inspetor de Conteúdo";
 
 "Continue" = "Continuar";
 
 
 "Copy" = "Copiar";
 
-
-"Copy from: " = "Copiar de: ";
 
 "Copying" = "Copiando";
 
@@ -154,36 +126,22 @@
 
 "Default Editor" = "Editor Padrão";
 
-"Default:" = "Padrão:";
-
 "Delete" = "Apagar";
 
-"Delete the selected objects?" = "Apagar os objetos selecionados?";
-
-"DeskTop Color" = "Cor do DeskTop";
-
-
-
-"Destroy" = "Apagar";
-
-"Destroying" = "Apagando";
 
 
 
 
 
-"Double-click to open selected document(s)" = "Duplo-clique para abrir documentos selecionados";
+
+
 
 
 "Duplicate" = "Duplicar";
 
 "Duplicate the selected objects?" = "Duplicar os objetos selecionados?";
 
-"Duplicating" = "Duplicando";
-
 "Edit" = "Editar";
-
-"Edit File" = "Editar Arquivo";
 
 
 
@@ -214,22 +172,6 @@
 
 "File" = "Arquivo";
 
-"File Operation Completed" = "Operação de Arquivos Completada";
-
-"File Operation Error!" = "Erro na Operação de Arquivos!";
-
-
-"File System Watching" = "Vigilancia do Sistema de Arquivos";
-
-
-
-"Find items with contents that match" = "Buscar ítens com conteúdo que combine";
-
-"Find items with names that match" = "Buscar ítens com nomes que combinem";
-
-"Finder" = "Buscador";
-
-"Folder Inspector" = "Inspetor de Pastas";
 
 
 
@@ -239,9 +181,9 @@
 
 
 
-"From:" = "De:";
 
-"GNUstep Workspace Manager" = "Gerenciador de DeskTop GNUstep";
+
+
 
 
 
@@ -258,14 +200,10 @@
 "Group:" = "Grupo:";
 
 
-"Help..." = "Ajuda...";
-
 
 
 
 "Hide" = "Ocultar";
-
-"Hide Fiend" = "Ocultar Fiend";
 
 
 
@@ -282,19 +220,10 @@
 "Icon View" = "Visualização por Icones";
 
 
-"Image Inspector" = "Inspetor de Imagens";
-
 "In:" = "Em:";
 
 
-"Info Panel..." = "Painel de Informações...";
 
-"Inspectors" = "Inspetores";
-
-"Invalid Contents" = "Conteúdo Inválido";
-
-
-"Invalid char in name" = "Caractere inválido no nome";
 
 
 "Items" = "Itens";
@@ -317,10 +246,6 @@
 
 "Link " = "Vincular ";
 
-"Link To:" = "Vincular a:";
-
-"Linking" = "Vinculando";
-
 
 
 
@@ -341,8 +266,6 @@
 
 "Move" = "Mover";
 
-"Move from: " = "Mover de: ";
-
 
 
 "Moving" = "Movendo";
@@ -359,31 +282,19 @@
 
 "New Folder" = "Nova Pasta";
 
-"New Layer" = "Nova Camada";
 
 
 
 
 
-
-"No Background Process" = "Não há Processos en Segundo Plano";
-
-"No Contents Inspector" = "Não há Inspetor de Conteúdo";
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Não há Inspetor de\nConteúdo para\nmúltiplas seleções";
 
 "No Default Editor" = "Não há Editor Padrão";
 
 
-"No Tools Inspector" = "Não há Inspetor de Ferramentas";
-
-"No arguments!" = "Não há argumentos!";
 
 
 
 
-"No selection!" = "Não há nenhuma seleção!";
 
 
 
@@ -397,8 +308,6 @@
 
 "Open as Folder" = "Abrir como Pasta";
 
-
-"Open these kinds of documents:" = "Abrir estes tipos de documentos:";
 
 
 
@@ -418,10 +327,6 @@
 
 "Path: " = "Caminho: ";
 
-"Pause" = "Pausar";
-
-"Permissions" = "Permissões";
-
 
 
 "Preferences..." = "Preferências...";
@@ -430,12 +335,7 @@
 
 "Processes" = "Processos";
 
-"Processes..." = "Processos...";
 
-
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Pressione o botão \"Configurar Imagem\" para configurar sua\nimagem de fundo. A imagem deve ter o\nmesmo tamanho que a tela.";
 
 
 "Quit" = "Encerrar";
@@ -450,15 +350,7 @@
 "Released under the GNU General Public License 2.0" = "Distribuido segundo a Licença Pública Geral GNU 2.0";
 
 
-"Remove Current Layer" = "Remover Camada Atual";
 
-
-"Remove layer" = "Remover camada";
-
-
-"Rename Current Layer" = "Renomear Camada Atual";
-
-"Rename Layer" = "Renomear camada";
 
 
 
@@ -473,8 +365,6 @@
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Acesse https://www.gnustep.org/experience/Gworkspace.html";
-
 "Select All" = "Selecionar Tudo";
 
 
@@ -483,11 +373,8 @@
 "Set" = "Configurar";
 
 
-"Set Color" = "Configurar cor";
-
 "Set Default" = "Configurar como Padrão";
 
-"Set Image" = "Configurar Imagem";
 
 
 
@@ -496,11 +383,6 @@
 
 
 
-"Show Fiend" = "Mostrar Fiend";
-
-
-
-"Show Inspectors" = "Mostrar Inspetores";
 
 
 
@@ -519,9 +401,6 @@
 
 
 "Sort by" = "Ordenar por";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "O método de ordenação se\naplica ao conteúdo da\npasta selecionada, e não\nà sua pasta mãe";
 
 
 
@@ -546,15 +425,6 @@
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 
 
 
@@ -564,43 +434,24 @@
 
 
 
-"The volume at the following path was removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
 
 
 
-"This object is already present in this layer!" = "Este objeto já está nesta camada!";
-
-
-"Title Width" = "Largura do Título";
-
-"To:" = "Para:";
 
 "Tools" = "Ferramentas";
 
-"Tools Inspector" = "Inspetor de Ferramentas";
 
 
 "Type" = "Tipo";
 
 
 
-"UNIX Permissions" = "Permissões UNIX";
 
 
 
 
 
 
-
-
-"Unset Image" = "Remover Imagem";
 
 
 
@@ -610,9 +461,6 @@
 
 
 
-
-"Values will apply to the \nnew watchers from now, \nto the existing ones, after the first timeout"
-  = "Os valores se aplicarão aos\n novos vigilantes a partir de agora,\ne aos já existentes, a partir do primeiro timeout";
 
 
 
@@ -651,12 +499,8 @@
 
 
 
-"You can't dock multiple paths!" = "Não é possível agrupar múltiplos caminhos!";
 
 
-
-
-"You can't remove the last layer!" = "Não é possível remover a última camada!";
 
 
 
@@ -664,12 +508,6 @@
 "You have not write permission\nfor"
   = "Não há permissões de escrita\npara";
 
-"You have not write permission\nfor "
-  = "Não há permissões de escrita\npara";
-
-
-"\nto: "
-  = "\npara: ";
 
 
 
@@ -752,24 +590,18 @@
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" não está mais em \"%@\".";
 "The operation cannot be undone." = "Não é possível desfazer a operação.";
 "The operation cannot be redone." = "Não é possível refazer a operação.";
-" - searching..." = " - pesquisando...";
 "%@ (attribute not indexed)" = "%@ (atributo não indexado)";
 "%@ (character not searchable)" = "%@ (caractere não pesquisável)";
 "%@ (date not understood)" = "%@ (data não compreendida)";
 "%@ (text cannot be ordered)" = "%@ (o texto não pode ser ordenado)";
 "A smart folder cannot express: %@" = "Uma pasta inteligente não pode expressar: %@";
 "Approximated: %@" = "Aproximado: %@";
-"Save Search" = "Salvar pesquisa";
-"Save Search..." = "Salvar pesquisa...";
-"The smart folder could not be written." = "Não foi possível gravar a pasta inteligente.";
-"This smart folder cannot be read: %@" = "Não é possível ler esta pasta inteligente: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Esta pasta inteligente não pode ser pesquisada aqui. Não suportado: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (grupo de tipos desconhecido)";
 "a search needs at least one term besides size and dates" = "uma pesquisa precisa de pelo menos um critério além do tamanho e das datas";
 "content types are matched by file name extension" = "os tipos de conteúdo são reconhecidos pela extensão do nome do arquivo";
 "date" = "data";
 "diacritic and word matching modifiers are not applied" = "os modificadores de acentos e de palavras não são aplicados";
-"kinds other than folder and application" = "tipos diferentes de pasta e aplicativo";
 "names with *, \" or \\" = "nomes com *, \" ou \\";
 "query not understood (%@)" = "consulta não compreendida (%@)";
 "relative dates are resolved when the search is opened" = "as datas relativas são resolvidas ao abrir a pesquisa";
@@ -794,7 +626,6 @@
 "Mixed" = "Misto";
 "Application" = "Aplicativo";
 "Folder" = "Pasta";
-"%@ file" = "Arquivo %@";
 "%lu items" = "%lu itens";
 "Items:" = "Itens:";
 "Kinds:" = "Tipos:";
@@ -844,7 +675,6 @@
   = "Mover %lu itens da Lixeira\npara: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Resultados da busca";
 
 /* Show Original (File menu) */
 "Show Original" = "Mostrar original";
@@ -866,6 +696,7 @@
 "as Icons" = "como Ícones";
 "as List" = "como Lista";
 "as Columns" = "como Colunas";
+"as Item Flow" = "como Item Flow";
 "Hide Toolbar" = "Ocultar Barra de Ferramentas";
 "Show Toolbar" = "Mostrar Barra de Ferramentas";
 "Customize Toolbar..." = "Personalizar Barra de Ferramentas...";
@@ -885,3 +716,37 @@
 "Right" = "Direita";
 "Keep in Dock" = "Manter no Dock";
 "Remove from Dock" = "Remover do Dock";
+
+/* Search in a folder window */
+"Search:" = "Buscar:";
+"This Computer" = "Este Computador";
+"File Name" = "Nome do Arquivo";
+"Save" = "Salvar";
+"Add a search criterion" = "Adicionar um critério de busca";
+"1 item" = "1 item";
+"“%@”" = "“%@”";
+"Searching “%@”" = "Buscando “%@”";
+"image" = "Imagem";
+"movie" = "Filme";
+"music" = "Música";
+"document" = "Documento de Texto";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Hoje";
+"Yesterday" = "Ontem";
+"Past Week" = "Semana Passada";
+"All Images" = "Todas as Imagens";
+"All Movies" = "Todos os Filmes";
+"All Documents" = "Todos os Documentos";
+"Search For" = "Buscar por";
+"Add to Sidebar" = "Adicionar à Barra Lateral";
+"Remove from Sidebar" = "Remover da Barra Lateral";
+"Untitled" = "Sem Título";
+"OK" = "OK";
+"The search could not be saved." = "Não foi possível salvar a busca.";
+"The smart folder “%@” cannot be opened." = "Não é possível abrir a pasta inteligente “%@”.";
+"It searches by %@, which a search bar cannot show." = "Ela busca por %@, que uma barra de busca não pode mostrar.";
+"The file could not be written." = "Não foi possível gravar o arquivo.";
+"more than an \"and\" of criteria" = "mais do que um \"e\" de critérios";
+"contents that are empty or contain *, \" or \\" = "conteúdo vazio ou que contém *, \" ou \\";
+"kinds other than folder, application, image, movie, music and document" = "tipos diferentes de pasta, aplicativo, imagem, filme, música e documento";

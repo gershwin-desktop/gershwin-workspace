@@ -5,7 +5,13 @@ ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata
 # GWMetaArchive and the metadata units it uses, linked as objects.
 # GSFileMetadata references NSImage/NSColor, hence gnustep-gui.
 t_GWMetaArchive_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m \
-                              ../../GWMetadata/GSFileMetadata.m \
+                              ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                               ../../GWMetadata/GSAppleDouble.m \
                               ../../GWMetadata/GWMetaXattr.m
 t_GWMetaArchive_TOOL_LIBS += -lgnustep-gui -larchive
+
+t_GWMetaArchiveProgress_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m \
+                                      ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
+                                      ../../GWMetadata/GSAppleDouble.m \
+                                      ../../GWMetadata/GWMetaXattr.m
+t_GWMetaArchiveProgress_TOOL_LIBS += -lgnustep-gui -larchive

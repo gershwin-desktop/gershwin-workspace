@@ -1,7 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " jam usiĝas.";
-
 
 
 
@@ -29,7 +27,6 @@
 
 ": no such file or directory!" = ": neniu tiel dosiero aŭ dosierujo.";
 
-"A layer with this name is already present!" = "Tabulo kun ĉi tiu nomo jam ekzistas.";
 
 
 
@@ -37,37 +34,19 @@
 
 
 
-
-
-"Access Control" = "Alira kontrolo";
 
 "Activate changes" = "Aktivigu ŝanĝojn";
 
 "Activate context help" = "Aktivigu kunteksthelpon";
 
 
-"Add Layer..." = "Nova tabulo...";
-
-"Add Tab..." = "Nova tabo...";
-
 
 
 "Annotations" = "Notoj";
 
-"Annotations Inspector" = "Nota inspektanto";
-
-"Application Inspector" = "Aplika inspektanto";
-
 "Applications" = "Aplikaĵoj";
 
-"Applications..." = "Aplikoj...";
 
-"Are you sure that you want to remove this layer?" = "Ĉu vi estas certa ke vi volas forigi tiun tabulon?";
-
-
-
-"Are you sure you want to quit\nall applications and log out now?"
-  = "Ĉu vi certas ke vi volas\nfinigi ĉiujn aplikojn kaj adiaŭi?";
 
 
 
@@ -75,21 +54,11 @@
 
 "Attributes" = "Propecoj";
 
-"Attributes Inspector" = "Propeca inspektanto";
-
-"Author: Enrico Sersale <enrico@dtedu.net>" = " Aŭtoro: Enrico SERSALE <enrico@dtedu.net>";
-
 "Autohide Tabbed Shelf" = "Aŭtomate kaŝu taban breton";
 
 
-"Back Color" = "Funda farbo";
-
-"Back Image" = "Funda bildo";
-
 "Background" = "Fono";
 
-
-"Backgrounder connection died!" = "Fona konekto mortis.";
 
 
 
@@ -113,8 +82,6 @@
 
 
 
-"Cannot rename " = "Ne povas alinomi ";
-
 "Changed" = "Ŝanĝita:";
 
 "Check for disks" = "Ekzamenu je disketoj";
@@ -126,9 +93,6 @@
 
 
 
-
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "Klak ‹Igu aprioraĵon› per difini aprioran aplikon\nje ĉiuj dosieroj kun ĉi tiu finaĵo";
 
 "Close Window" = "Fermu fenestron";
 
@@ -150,15 +114,12 @@
 
 "Contents" = "Enhavo";
 
-"Contents Inspector" = "Enhava inspektanto";
 
 "Continue" = "Daŭrigu";
 
 
 "Copy" = "Kopiu";
 
-
-"Copy from: " = "Kopiu el: ";
 
 "Copying" = "Kopiante";
 
@@ -180,44 +141,22 @@
 
 "Default Editor" = "Apriora redaktilo";
 
-"Default:" = "Aprioraĵo:";
-
 "Delete" = "Forviŝu";
 
-"Delete the selected objects?" = "Ĉu forviŝu la elektitajn objektojn?";
-
-"DeskTop Shelf" = "Tabula breto";
 
 "Desktop" = "Tablo";
 
-"Desktop Color" = "Fona farbo";
-
-"Desktop Shelf" = "Tabula faco";
-
-"Destroy" = "Detruu";
-
-"Destroying" = "Detruante";
-
-"Do you really want to quit?" = "Ĉu vi vere volas fini?";
-
-
-"Dock position:" = "Doka posicio:";
 
 
 
 
-"Double-click to open selected document(s)" = "Klaku duoble per malfermi la elektitajn dosierojn";
 
 
 "Duplicate" = "Duobligu";
 
 "Duplicate the selected objects?" = "Ĉu duplikatu la elektitajn objektojn?";
 
-"Duplicating" = "Duplikante";
-
 "Edit" = "Redaktu";
-
-"Edit File" = "Redaktu dosieron";
 
 "Editor" = "Tekstredaktilo";
 
@@ -225,7 +164,6 @@
 "Empty Recycler" = "Malplenigu rubujon";
 
 
-"Empty the Recycler?" = "Ĉu malplenigu la rubujon?";
 
 
 
@@ -252,28 +190,13 @@
 
 "File" = "Dosiero";
 
-"File Operation Completed" = "Dosiera operacio plenumiĝis.";
-
-"File Operation Error!" = "Eraro apud dosiera operacio.";
-
 "File Operations" = "Dosieroperacioj";
 
-"File System Watching" = "Dosierobservado";
-
 "File Viewer" = "Dosiermontrilo";
-
-"File operation error:" = "Eraro dum dosiera operacio:";
 
 "Files" = "Dosieroj";
 
 
-"Find items with contents that match" = "Serĉu anoj kun egalaj enhavoj";
-
-"Find items with names that match" = "Serĉu anoj kun egalaj nomo";
-
-"Finder" = "Trovilo";
-
-"Folder Inspector" = "Dosieruja inspektanto";
 
 "Folders" = "Dosierujoj";
 
@@ -284,7 +207,6 @@
 
 
 
-"From:" = "El:";
 
 
 "General" = "Generaloj";
@@ -307,8 +229,6 @@
 "Height:" = "Alto:";
 
 
-"Help..." = "Helpo...";
-
 "Hidden Files" = "Kaŝitaj dosieroj";
 
 "Hidden directories" = "Kaŝitaj dosierujoj";
@@ -317,16 +237,8 @@
 
 "Hide" = "Kaŝu";
 
-"Hide Desktop" = "Kaŝu tablon";
-
-"Hide Fiend" = "Kaŝu fantomon";
-
 "Hide Others" = "Kaŝu aliajn";
 
-"Hide Recycler" = "Kaŝu rubujon";
-
-
-"Hide Tabbed Shelf" = "Kaŝu taban breton";
 
 
 
@@ -345,24 +257,12 @@
 
 "Icons" = "Piktogramoj";
 
-"If you do nothing, the system will log out\nautomatically in "
-  = "Se vi faros nenion sistemo\naŭtomate finos post ";
-
-"Image Inspector" = "Bilda inspektanto";
-
 "In" = "Al";
 
 "In:" = "En:";
 
 
-"Info Panel..." = "Informpanelo...";
 
-"Inspectors" = "Inspektanoj...";
-
-"Invalid Contents" = "Malvalida enhavo";
-
-
-"Invalid char in name" = "Malvalida signo en nomo";
 
 
 "Items" = "Anoj";
@@ -388,17 +288,11 @@
 
 "Link " = "Ligiĝu ";
 
-"Link to:" = "Ligo al:";
-
-"Linking" = "Ligiĝante";
-
 "List" = "Listo";
 
 "Load" = "Ŝarĝu";
 
 
-
-"Log Out" = "Adiaŭu";
 
 
 
@@ -419,8 +313,6 @@
 
 "Move from the Recycler " = "Movigu el rubujo ";
 
-"Move from: " = "Ŝovu el: ";
-
 "Move to Recycler" = "Ĵetu en rubujon";
 
 
@@ -439,34 +331,22 @@
 
 "New Folder" = "Nova dosierujo";
 
-"New Layer" = "Nova tabulo";
-
 
 
 
 
 "No" = "Ne";
 
-"No Background Process" = "Neniuj fona procezo";
-
-"No Contents Inspector" = "Neniu enhava inspektanto";
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Neniu enhava inspektanto\nper plurobla selekto.";
 
 "No Contents Inspectors found!" = "Neniu enhava inspektanto troviĝis.";
 
 "No Default Editor" = "Neniu apriora redaktilo";
 
 
-"No Tools Inspector" = "Neniu ila inspektanto";
-
-"No arguments!" = "Neniuj operandoj.";
 
 
 
 
-"No selection!" = "Neniu selekto.";
 
 
 
@@ -481,18 +361,12 @@
 "Open" = "Malfermu";
 
 
-"Open With..." = "Malfermu per...";
-
 "Open as Folder" = "Malfermu kiel dosierujo";
 
 
-"Open these kinds of documents:" = "Malfermu ĉi tiujn dosiertipojn:";
 
 
 
-
-
-"Others" = "Alioj";
 
 "Owner" = "Posedanton";
 
@@ -506,10 +380,6 @@
 
 "Path: " = "Dosierindiko: ";
 
-"Pause" = "Paŭsu";
-
-"Permissions" = "Permesoj";
-
 
 
 "Preferences..." = "Agordaĝoj...";
@@ -520,19 +390,10 @@
 
 "Processes" = "Procezoj";
 
-"Processes..." = "Procezoj...";
 
-
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Klak la butonon «Difinu bildon»\nper difini la fonan bildon de la tabulo.\nLa bildo devas havi la saman\ngrandecon kiel via elkrano.";
-
-"Put Away" = "Restaŭrigu";
 
 
 "Quit" = "Finu";
-
-"Quit!" = "Finu!";
 
 "Read" = "Legi";
 
@@ -549,19 +410,7 @@
 "Released under the GNU General Public License 2.0" = "Publicita laŭ la GNU General Public License 2.0";
 
 
-"Remove Current Layer" = "Forigu aktualan tabulon";
 
-"Remove Current Tab" = "Forigu aktualan tabon";
-
-
-"Remove layer" = "Forigu tabulon";
-
-
-"Rename Current Layer" = "Alinomu aktualan tabulon";
-
-"Rename Current Tab" = "Alinomu aktualan tabon";
-
-"Rename Layer" = "Alinomu tabulon";
 
 
 
@@ -580,8 +429,6 @@
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Vide https://www.gnustep.org/experience/Workspace.html";
-
 "Select All" = "Elektu ĉion";
 
 "Select and move the files to hide or to show" = "Elektu kaj movu dosierojn pro kaŝi aŭ montri";
@@ -591,11 +438,7 @@
 "Set" = "Difinu";
 
 
-"Set Color" = "Difinu farbon";
-
 "Set Default" = "Igu aprioraĵon";
-
-"Set Image" = "Difinu bildon";
 
 
 
@@ -606,22 +449,12 @@
 "Show All" = "Montru ĉiujn";
 
 
-"Show Desktop" = "Montru tablon";
-
 "Show Dock" = "Montru dokon";
-
-"Show Fiend" = "Montru fantomon";
 
 "Show History" = "Montru historion";
 
 
-"Show Inspectors" = "Montru inspektantojn";
 
-
-
-"Show Recycler" = "Montru rubujon";
-
-"Show Tabbed Shelf" = "Montru taban breton";
 
 
 "Show status window" = "Montru statusfenestron";
@@ -635,16 +468,8 @@
 
 "Size:" = "Grandeco:";
 
-"Some items have the same name;\ndo you want to sobstitute them?"
-  = "Kelkaj anoj havas la saman nomon;\nĉu vi volas substitui ilin?";
-
 
 "Sort by" = "Ordigu laŭ:";
-
-"Sort by " = "Ordigu laŭ";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "La ordiga metodo usiĝos\nen la selekta dosierujo,\nNE en ĝia supera dosierujo.";
 
 "Sorting Order" = "Ordo";
 
@@ -671,23 +496,8 @@
 
 
 
-"The Operation connection died. File operations disabled!"
-  = "La konekto al Operation mortis.\nDosiera operacioj malŝaltas.";
-
-"The Recycler connection died.\nDo you want to restart it?"
-  = "La konekto al rubujon mortis.\nĈu vi volas relanĉi tiun?";
 
 
-
-
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
 
 
 "The fswatcher connection died.\nDo you want to restart it?"
@@ -701,35 +511,18 @@
 
 
 
-"The volume at the following path was removed without being properly ejected:
 
-%@
-
-
-%@
-
-";
-
-
-
-"This object is already present in this layer!" = "Ĉi tiu objekto jam ekzistas sur tiu tabulo.";
 
 "Thumbnails" = "Antaŭrigardoj";
 
-"Title Width" = "Titollarĝo";
-
-"To:" = "Al:";
 
 "Tools" = "Iloj";
 
-"Tools Inspector" = "Ila inspektanto";
 
 
 "Type" = "Tipo";
 
 
-
-"UNIX Permissions" = "UNIX-permesoj";
 
 
 
@@ -738,8 +531,6 @@
 
 
 
-
-"Unset Image" = "Maldifinu bildon";
 
 "Up" = "Supre";
 
@@ -752,9 +543,6 @@
 "Use image" = "Uzu bildon";
 
 
-
-"Values will apply to the \nnew watchers from now, \nto the existing ones, after the first timeout"
-  = "Valoroj aplikigos je\nnovaj observadaĵoj ekde nun,\nje nunaj post la unua templimigo.";
 
 
 
@@ -798,12 +586,8 @@
 
 
 
-"You can't dock multiple paths!" = "Vi ne povas doki pluroblajn dosierindikojn";
 
 
-
-
-"You can't remove the last layer!" = "Vi ne povas forigi la lastan tabulon.";
 
 
 
@@ -811,20 +595,12 @@
 "You have not write permission\nfor"
   = "Vi ne havas skribpermeson\nje";
 
-"You have not write permission\nfor "
-  = "Vi ne havas skribpermeson\nje ";
-
 
 "\nto the Recycler"
   = "\nrubujon";
 
-"\nto: "
-  = "\nal: ";
-
 
 "add" = "aldonu";
-
-"also apply to files inside selection" = "Apliku ankaŭ en elektitaj dosieroj";
 
 
 
@@ -896,8 +672,6 @@
 "remove" = "forigu";
 
 
-"seconds." = "sekundoj.";
-
 
 
 
@@ -928,14 +702,7 @@
 
 
 
-"unable to contact Operation!" = "Ne povas konatiĝi Operation.";
-
-"unable to contact Recycler!" = "Ne povas konatiĝi rubujon.";
-
 "unable to contact ddbd." = "Ne povas konatiĝi ddbd.";
-
-"unable to contact fswatcher\nfswatcher notifications disabled!"
-  = "Ne povas konatiĝi fswatcher\nfswacher-notifikoj malŝaltiĝas.";
 
 
 
@@ -944,8 +711,6 @@
 
 "use thumbnails" = "montru antaŭrigardojn";
 
-
-"with file:" = "apud dosiero:";
 
 
 "xterm" = "xterm-komando";
@@ -974,24 +739,18 @@
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" ne plu troviĝas en \"%@\".";
 "The operation cannot be undone." = "La operacio ne povas esti malfarita.";
 "The operation cannot be redone." = "La operacio ne povas esti refarita.";
-" - searching..." = " - serĉado...";
 "%@ (attribute not indexed)" = "%@ (atributo ne indeksita)";
 "%@ (character not searchable)" = "%@ (signo ne serĉebla)";
 "%@ (date not understood)" = "%@ (dato ne komprenita)";
 "%@ (text cannot be ordered)" = "%@ (teksto ne ordigebla)";
 "A smart folder cannot express: %@" = "Saĝa dosierujo ne povas esprimi: %@";
 "Approximated: %@" = "Proksimigita: %@";
-"Save Search" = "Konservi serĉon";
-"Save Search..." = "Konservi serĉon...";
-"The smart folder could not be written." = "La saĝa dosierujo ne povis esti skribita.";
-"This smart folder cannot be read: %@" = "Ĉi tiu saĝa dosierujo ne legeblas: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Ĉi tiu saĝa dosierujo ne serĉeblas ĉi tie. Ne subtenata: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (nekonata tipgrupo)";
 "a search needs at least one term besides size and dates" = "serĉo bezonas almenaŭ unu kondiĉon krom grando kaj datoj";
 "content types are matched by file name extension" = "enhavtipoj estas rekonataj laŭ la finaĵo de la dosiernomo";
 "date" = "dato";
 "diacritic and word matching modifiers are not applied" = "modifiloj pri supersignoj kaj vortoj ne estas aplikataj";
-"kinds other than folder and application" = "aliaj tipoj ol dosierujo kaj aplikaĵo";
 "names with *, \" or \\" = "nomoj kun *, \" aŭ \\";
 "query not understood (%@)" = "demando ne komprenita (%@)";
 "relative dates are resolved when the search is opened" = "relativaj datoj estas kalkulataj kiam la serĉo malfermiĝas";
@@ -1017,7 +776,6 @@
 "Mixed" = "Miksita";
 "Application" = "Aplikaĵo";
 "Folder" = "Dosierujo";
-"%@ file" = "%@-dosiero";
 "%lu items" = "%lu eroj";
 "Items:" = "Eroj:";
 "Kinds:" = "Specoj:";
@@ -1065,7 +823,6 @@
   = "Ĉu movi %lu erojn el la rubujo\nal: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Serĉrezultoj";
 
 /* Show Original (File menu) */
 "Show Original" = "Montri originalon";
@@ -1087,6 +844,7 @@
 "as Icons" = "kiel piktogramoj";
 "as List" = "kiel listo";
 "as Columns" = "kiel kolumnoj";
+"as Item Flow" = "kiel Item Flow";
 "Hide Toolbar" = "Kaŝi ilobreton";
 "Show Toolbar" = "Montri ilobreton";
 "Customize Toolbar..." = "Agordi ilobreton...";
@@ -1103,3 +861,36 @@
 "Dock Preferences..." = "Agordoj de la Doko...";
 "Keep in Dock" = "Teni en la Doko";
 "Remove from Dock" = "Forigi el la Doko";
+
+/* Search in a folder window */
+"Search:" = "Serĉi:";
+"This Computer" = "Ĉi tiu komputilo";
+"File Name" = "Dosiernomo";
+"Save" = "Konservi";
+"Add a search criterion" = "Aldoni serĉkriterion";
+"1 item" = "1 ero";
+"“%@”" = "“%@”";
+"Searching “%@”" = "Serĉante en “%@”";
+"image" = "Bildo";
+"movie" = "Filmo";
+"music" = "Muziko";
+"document" = "Teksta dokumento";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Hodiaŭ";
+"Yesterday" = "Hieraŭ";
+"Past Week" = "Pasinta semajno";
+"All Images" = "Ĉiuj bildoj";
+"All Movies" = "Ĉiuj filmoj";
+"All Documents" = "Ĉiuj dokumentoj";
+"Search For" = "Serĉi";
+"Add to Sidebar" = "Aldoni al flanka breto";
+"Remove from Sidebar" = "Forigi el la flanka breto";
+"Untitled" = "Sentitola";
+"The search could not be saved." = "La serĉo ne povis esti konservita.";
+"The smart folder “%@” cannot be opened." = "La inteligenta dosierujo “%@” ne malfermeblas.";
+"It searches by %@, which a search bar cannot show." = "Ĝi serĉas laŭ %@, kion serĉbreto ne povas montri.";
+"The file could not be written." = "La dosiero ne povis esti skribita.";
+"more than an \"and\" of criteria" = "pli ol \"kaj\" de kriterioj";
+"contents that are empty or contain *, \" or \\" = "enhavo malplena aŭ kun *, \" aŭ \\";
+"kinds other than folder, application, image, movie, music and document" = "specoj krom dosierujo, aplikaĵo, bildo, filmo, muziko kaj dokumento";

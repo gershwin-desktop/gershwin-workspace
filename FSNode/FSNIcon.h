@@ -43,7 +43,6 @@
 @interface FSNIcon : NSView <FSNodeRep, FSNDecorationClient, FSNSpringFlashing>
 {
   FSNode *node;
-  NSString *hostname;
   NSArray *selection;
   NSString *selectionTitle;
   NSString *extInfoType;
@@ -225,6 +224,10 @@
 
 - (void)setLabelIndex:(NSInteger)index;
 - (NSInteger)labelIndex;
+
+/* Reads the item's label again: for an icon that outlives a reload, such
+ * as a disk's on the Desktop, after its label changed. */
+- (void)reloadLabel;
 
 - (int)compareAccordingToCrDate:(id)aIcon;
 

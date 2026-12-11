@@ -176,8 +176,13 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
       [nc addObserver: self 
              selector: @selector(watcherNotification:) 
                  name: @"GWFileWatcherFileDidChangeNotification"
-               object: nil];    
-      
+               object: nil];
+
+      [nc addObserver:self
+             selector:@selector(volumeNameDidChange:)
+                 name:FSNVolumeNameDidChangeNotification
+               object:nil];
+
       [[NSDistributedNotificationCenter defaultCenter] addObserver: self 
                                                           selector: @selector(sortTypeDidChange:) 
                                                               name: @"GWSortTypeDidChangeNotification"
@@ -1076,14 +1081,6 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
         [viewer nodeContentsWillChange: opinfo];
       }
     }
-    
-    if ([viewer invalidated] == NO) {
-      id shelf = [viewer shelf];
-      
-      if (shelf) {
-        [shelf nodeContentsWillChange: opinfo];
-      }
-    }
   }
   
   [self closeInvalidViewers: viewersToClose];
@@ -1116,14 +1113,6 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
     } else {
       if ([viewer involvedByFileOperation: opinfo]) {
         [viewer nodeContentsDidChange: opinfo];
-      }
-    }
-    
-    if ([viewer invalidated] == NO) {
-      id shelf = [viewer shelf];
-      
-      if (shelf) {
-        [shelf nodeContentsDidChange: opinfo];
       }
     }
   }
@@ -1159,17 +1148,23 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
         break;
       }
     }
-    
-    if ([viewer invalidated] == NO) {
-      id shelf = [viewer shelf];
-      
-      if (shelf) {
-        [shelf watchedPathChanged: info];
-      }
-    }
   }
 
   [self closeInvalidViewers: viewersToClose]; 
+}
+
+/* A disk was renamed: its name is in window titles and among the items of
+ * any window, wherever it is shown. */
+- (void)volumeNameDidChange:(NSNotification *)notif
+{
+  for (id viewer in [NSArray arrayWithArray:viewers]) {
+    if ([viewer invalidated] == NO) {
+      [viewer updateWindowTitle];
+      /* Reloading keeps the selection; the list and column views
+         have no lighter way to show a new name. */
+      [viewer reloadNodeContents];
+    }
+  }
 }
 
 - (void)thumbnailsDidChangeInPaths:(NSArray *)paths

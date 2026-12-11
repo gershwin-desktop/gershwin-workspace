@@ -33,7 +33,7 @@ TEST_SUITES = [
     ('test_42_interactive_viewer.py', 'Viewer Windows'),
     ('test_43_interactive_edit.py', 'Edit Operations'),
     ('test_44_interactive_info.py', 'Info Panel'),
-    ('test_45_interactive_finder.py', 'Finder'),
+    ('test_45_interactive_search.py', 'Search'),
     ('test_46_interactive_preferences.py', 'Preferences'),
     ('test_47_interactive_desktop.py', 'Desktop'),
 ]

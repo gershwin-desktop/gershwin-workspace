@@ -48,4 +48,8 @@
 - (id)initWithFrame:(NSRect)rect 
           forViewer:(id)vwr;
 
+/* The same with a data source of a subclass of
+ * GWViewerListViewDataSource, for a list of other items than a folder's. */
+- (id)initWithFrame:(NSRect)rect forViewer:(id)vwr dataSourceClass:(Class)dsclass;
+
 @end

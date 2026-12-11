@@ -58,6 +58,7 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 #import <sys/mount.h>
 #endif
 #import <sys/stat.h>
+#import <dirent.h>
 #import <string.h>
 #import <unistd.h>
 
@@ -322,13 +323,32 @@ static NSString *resolvedPath(NSString *path)
     return nil;
   }
   for (NSString *dir in directories) {
-    NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir error:NULL];
+    /* Read with readdir and joined by hand: GNUstep takes a backslash in a
+     * file name for a path separator, and udev writes a space in a label
+     * as "\x20", so its directory listing and path joining would name
+     * another file. */
+    NSMutableArray *names = [NSMutableArray array];
+    DIR *d = opendir(GW_FSREP(dir));
+    struct dirent *de;
+
+    if (d == NULL) {
+      continue;
+    }
+    while ((de = readdir(d)) != NULL) {
+      NSString *name = [NSString stringWithUTF8String:de->d_name];
+
+      if (name != nil && [name hasPrefix:@"."] == NO) {
+        [names addObject:name];
+      }
+    }
+    closedir(d);
     for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
       struct stat entry;
-      NSString *path = [dir stringByAppendingPathComponent:name];
-      if (stat(GW_FSREP(path), &entry) == 0
-          && (entry.st_mode & S_IFMT) == (device.st_mode & S_IFMT)
-          && entry.st_rdev == device.st_rdev) {
+      NSString *path = [NSString stringWithFormat:@"%@/%@", dir, name];
+
+      if (stat([path UTF8String], &entry) == 0 &&
+          (entry.st_mode & S_IFMT) == (device.st_mode & S_IFMT) &&
+          entry.st_rdev == device.st_rdev) {
         return name;
       }
     }

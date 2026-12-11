@@ -20,7 +20,7 @@ SETTINGS_SOURCES = ../../Workspace/FileViewer/DSStoreInfo.m \
                    ../../Workspace/FileViewer/GWVolumeCache.m \
                    ../../Workspace/FileViewer/GWVolumeID.m \
                    ../../Workspace/FileViewer/GWFolderViewOptions.m \
-                   ../../GWMetadata/GSFileMetadata.m \
+                   ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                    ../../GWMetadata/GSAppleDouble.m \
                    ../../GWMetadata/GWMetaXattr.m \
                    $(DSSTORE_SOURCES)
@@ -35,3 +35,8 @@ ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
 t_ViewOptionsModel_OBJC_FILES += ../../Workspace/ViewOptions/GWViewOptionsModel.m \
                                  $(SETTINGS_SOURCES)
 t_ViewOptionsModel_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+t_ViewOptionsPanelLazy_OBJC_FILES += ../../Workspace/ViewOptions/GWViewOptionsPanel.m \
+                                     ../../Workspace/ViewOptions/GWViewOptionsModel.m \
+                                     $(SETTINGS_SOURCES)
+t_ViewOptionsPanelLazy_TOOL_LIBS += -lFSNode -lgnustep-gui

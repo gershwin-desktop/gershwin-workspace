@@ -18,13 +18,14 @@ t_GWX11AppSupport_OBJC_FILES += ../../Workspace/GWWindowAnimationGeometry.m \
 	../../Workspace/Desktop/PrimaryMonitor.m
 t_GWX11AppSupport_TOOL_LIBS += -lXrandr
 
-# GWArchiveOperation.m builds a progress panel from AppKit classes (never
-# actually shown - the test drives runCompress directly, not -run) and
-# imports GWMetaArchive.h, whose implementation is linked as a separate
-# object per the GSMetadata subproject's own library/deps.
-ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata
-t_GWArchiveOperationCancel_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m
-t_GWArchiveOperationCancel_TOOL_LIBS += -lgnustep-gui -lGSMetadata -larchive
+# GWArchiveOperation.m is driven in-process; it reports to the shared
+# progress window (Operation) and takes its icon from FSNodeRep, and its
+# archiving is GWMetaArchive's, linked as a separate object.
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata -I../../Operation
+t_GWArchiveOperationStop_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m \
+                                       ../../Operation/GWProgressPanel.m \
+                                       ../../Operation/GWProgressEstimate.m
+t_GWArchiveOperationStop_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui -lGSMetadata -larchive
 
 # GWThumbnailer.m imports AppKit/AppKit.h (NSBundle/NSImage-adjacent code
 # paths) and dispatch/dispatch.h (header only - no dispatch_* call remains).
@@ -106,7 +107,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Operation -I../../DSStore
 t_GWStationery_OBJC_FILES += ../../Operation/GWMetadataCopier.m \
                              ../../GWMetadata/GSAppleDouble.m \
                              ../../GWMetadata/GWMetaXattr.m \
-                             ../../GWMetadata/GSFileMetadata.m \
+                             ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                              ../../DSStore/DSStore.m ../../DSStore/DSStoreCodecs.m \
                              ../../DSStore/DSStoreEntry.m ../../DSStore/DSBuddyAllocator.m \
                              ../../DSStore/SimpleColor.m
@@ -124,3 +125,15 @@ t_GWWindowAnimationGeometry_OBJC_FILES += ../../Workspace/GWWindowAnimationGeome
 t_GWOpenAnimationGate_OBJC_FILES += ../../Workspace/GWOpenAnimationGate.m
 # GWOOMProtection.m: Workspace's children leave the session's OOM protection.
 t_GWOOMProtection_OBJC_FILES += ../../Workspace/GWOOMProtection.m
+# t_GWVolumeNaming #includes GWVolumeNaming.m; the mount table reader and
+# the privileged command runner are linked as separate objects, and FSNode
+# gives the name of the notification it posts.
+t_GWVolumeNaming_INCLUDE_DIRS += -I../../Workspace/FileViewer -I../../Tools/volume-label-helper
+t_GWVolumeNaming_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
+                               ../../Workspace/GWUnmountHelper.m
+t_GWVolumeNaming_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui
+
+# t_AppImageLoadCost #includes AppImageIconProvider.m like the tests above,
+# to see what its +load leaves done before main.
+t_AppImageLoadCost_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui $(GW_SQUASHFS_LIBS)
+t_AppImageLoadCost_OBJCFLAGS += $(GW_SQUASHFS_FLAGS)

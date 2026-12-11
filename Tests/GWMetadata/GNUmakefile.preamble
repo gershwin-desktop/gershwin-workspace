@@ -11,17 +11,23 @@ t_GSFileMetadata_TOOL_LIBS += -lgnustep-gui
 
 # The sidecar export is checked through the public API against the E28
 # fixtures, so the units are linked as objects rather than #included.
-t_SidecarExport_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m \
+t_SidecarExport_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                               ../../GWMetadata/GSAppleDouble.m \
                               ../../GWMetadata/GWMetaXattr.m
 t_SidecarExport_TOOL_LIBS += -lgnustep-gui
 
 # Where metadata goes per filesystem type, through the public API with an
 # injected type probe.
-t_TransportPolicy_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m \
+t_TransportPolicy_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                                 ../../GWMetadata/GSAppleDouble.m \
                                 ../../GWMetadata/GWMetaXattr.m
 t_TransportPolicy_TOOL_LIBS += -lgnustep-gui
 
 # The Mac kernel's "._" layout, compared byte for byte with the E35 files.
 t_VolumeLayout_OBJC_FILES += ../../GWMetadata/GSAppleDouble.m
+
+# GSFileMetadata decodes custom icons through GSIconFamily.
+t_GSFileMetadata_OBJC_FILES += ../../GWMetadata/GSIconFamily.m
+
+# The icon family codec; its images need gnustep-gui.
+t_GSIconFamily_TOOL_LIBS += -lgnustep-gui

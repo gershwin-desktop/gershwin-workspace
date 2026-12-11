@@ -15,6 +15,7 @@
 
 #import <AppKit/AppKit.h>
 #import "GWViewerBase.h"
+#import "GWViewer.h"
 #import "GWViewerWindow.h"
 #import "GWViewersManager.h"
 #import "GWViewerBrowserPreview.h"
@@ -82,6 +83,11 @@
 
 - (void)takeWindowChromeInto:(DSStoreInfo *)info
 {
+}
+
+- (BOOL)isMenuTarget
+{
+  return [gworkspace menuTargetWindow] == vwrwin;
 }
 
 - (BOOL)isSpatial
@@ -170,6 +176,15 @@
   [GWFolderViewOptions takeListViewOptionsOf: [nodeView dataSource] into: info];
   [GWFolderViewOptions takeListScrollPositionOf: nodeView into: info];
   [sm writeSettings: info];
+}
+
+- (void)listViewDidReloadData
+{
+}
+
+- (BOOL)showsViewType:(GWViewType)type
+{
+  return ([self GWViewTypeName: type] != nil);
 }
 
 - (void)updatePreviewPaneForCurrentType
@@ -287,11 +302,6 @@
   return (int)[[self navigationHistory] position];
 }
 
-- (int)inspectorPaneIndex
-{
-  return inspectorPane;
-}
-
 - (BOOL)invalidated
 {
   return invalidated;
@@ -401,10 +411,6 @@
 
 - (NSString *)titleForNode:(FSNode *)node
 {
-  if ([[node path] isEqual: path_separator()])
-    {
-      return NSLocalizedString(@"System Disk", @"");
-    }
   return [node name];
 }
 
@@ -437,16 +443,6 @@
                   nil, 
                   nil);  
   }
-}
-
-- (void)previewPane:(GWViewerBrowserPreview *)pane
-  didSelectInspectorAtIndex:(int)index
-{
-  if (inspectorPane != index)
-    {
-      inspectorPane = index;
-      [self updateDefaults];
-    }
 }
 
 - (void)recycleFiles
@@ -513,18 +509,6 @@
   }
 }
 
-- (void)setInspectorPaneIndex:(int)index
-{
-  if (inspectorPane != index)
-    {
-      inspectorPane = index;
-      if (previewPane && [previewPane respondsToSelector: @selector(selectInspectorAtIndex:)])
-        {
-          [previewPane selectInspectorAtIndex: index];
-        }
-    }
-}
-
 - (void)setInspectorShown:(BOOL)shown
 {
   if (showInspector != shown)
@@ -582,7 +566,7 @@
 
 - (void)updateWindowTitle
 {
-  /* Intentionally empty - declared in header but not used in this implementation */
+  [self setWindowTitleForNode:[self shownFolderNode]];
 }
 
 - (NSArray *)watchedNodes

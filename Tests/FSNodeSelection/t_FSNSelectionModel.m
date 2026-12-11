@@ -7,6 +7,7 @@
  */
 #import <Foundation/Foundation.h>
 #import "Testing.h"
+#include "../../FSNode/FSNNameCompare.m"
 #include "../../FSNode/FSNSelectionModel.m"
 
 /* Items are distinct string objects; their text is their name. A grid
@@ -170,10 +171,13 @@ int main(void)
   PASS_EQUAL(joined(m), @"alpha", "Down with nothing selected selects the first item");
   [m deselectAllItems];
   [m moveInDirection: FSNSelectionDirectionUp extend: NO];
-  PASS_EQUAL(joined(m), @"sub.two", "Up with nothing selected selects the last item");
+  PASS_EQUAL(joined(m), @"alpha", "Up with nothing selected selects the top-left item too");
   [m deselectAllItems];
   [m moveInDirection: FSNSelectionDirectionRight extend: NO];
-  PASS_EQUAL(joined(m), @"sub.two", "Right with nothing selected selects the last item");
+  PASS_EQUAL(joined(m), @"alpha", "Right with nothing selected selects the top-left item");
+  [m deselectAllItems];
+  [m moveInDirection: FSNSelectionDirectionLeft extend: NO];
+  PASS_EQUAL(joined(m), @"alpha", "so does Left");
 
   [m selectOnly: item(items, @"alpha")];
   [m moveInDirection: FSNSelectionDirectionRight extend: NO];
@@ -241,6 +245,51 @@ int main(void)
   PASS_EQUAL(joined(m), @"golf", "Tab moves on from the item clicked last");
   [m release];
   END_SET("type select and Tab")
+
+  START_SET("name order with numbers")
+  /* The views sort "file2" before "file10"; Tab and type-select follow
+   * that order rather than a character-by-character one. */
+  NSArray *numbered = makeItems(@"file1,file10,file2,file20,file3,Notes");
+  m = [[FSNSelectionModel alloc] initWithStyle: FSNSelectionStyleIcon];
+  [m setDelegate: list];
+  [m setItems: numbered];
+  [m selectOnly: item(numbered, @"file2")];
+  [m selectNextInNameOrder: YES];
+  PASS_EQUAL(joined(m), @"file3", "Tab goes from file2 to file3, not file20");
+  [m selectNextInNameOrder: YES];
+  PASS_EQUAL(joined(m), @"file10", "and on from file3 to file10");
+  [m selectNextInNameOrder: NO];
+  [m selectNextInNameOrder: NO];
+  PASS_EQUAL(joined(m), @"file2", "Shift-Tab walks the same order back");
+  [m typeSelect: @"file4" atTime: 200.0];
+  PASS_EQUAL(joined(m), @"file10", "no match selects the name that sorts right after it");
+  PASS(FSNCompareNames(@"file2", @"File10") == NSOrderedAscending
+       && FSNCompareNames(@"File10", @"file2") == NSOrderedDescending,
+       "names compare digit runs by value, ignoring case");
+  PASS(FSNCompareNames(@"a007", @"a7") == NSOrderedSame, "leading zeros do not count");
+  [m release];
+  END_SET("name order with numbers")
+
+  START_SET("space in a typed name")
+  NSArray *spaced = makeItems(@"my doc,my notes,mydoc,zeta");
+  m = [[FSNSelectionModel alloc] initWithStyle: FSNSelectionStyleIcon];
+  [m setDelegate: list];
+  [m setItems: spaced];
+  [m selectOnly: item(spaced, @"zeta")];
+  PASS([m typeSelect: @" " atTime: 300.0] == NO && [joined(m) isEqual: @"zeta"],
+       "a space on its own selects nothing; it looks inside instead");
+  PASS([m isTypingAtTime: 300.1] == NO, "and starts no name");
+  [m typeSelect: @"m" atTime: 302.0];
+  [m typeSelect: @"y" atTime: 302.2];
+  PASS([m isTypingAtTime: 302.4], "a key soon after a letter continues the name");
+  PASS([m isTypingAtTime: 303.5] == NO, "after the pause it would start a new one");
+  [m typeSelect: @" " atTime: 302.4];
+  [m typeSelect: @"n" atTime: 302.6];
+  PASS_EQUAL(joined(m), @"my notes", "a space typed within a name counts as a character");
+  [m resetTypeSelect];
+  PASS([m isTypingAtTime: 302.7] == NO, "Escape ends the name");
+  [m release];
+  END_SET("space in a typed name")
 
   START_SET("list style: mouse")
   m = [[FSNSelectionModel alloc] initWithStyle: FSNSelectionStyleList];
@@ -371,6 +420,28 @@ int main(void)
   PASS([FSNSelectionModel indexOfNeighborOfRect: 0 inRects: r count: 4
                                       direction: FSNSelectionDirectionUp flipped: NO] == 2,
        "Up in an unflipped view");
+  /* Scattered icons with nothing lined up: E up-left, F right and a bit
+   * lower, G far below-right of F, H straight below E. */
+  NSRect q[4];
+  q[0] = NSMakeRect(0, 0, 60, 50);
+  q[1] = NSMakeRect(150, 70, 60, 50);
+  q[2] = NSMakeRect(400, 400, 60, 50);
+  q[3] = NSMakeRect(0, 120, 60, 50);
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 0 inRects: q count: 4
+                                      direction: FSNSelectionDirectionRight flipped: YES] == 1,
+       "Right reaches an icon placed a little lower");
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 1 inRects: q count: 4
+                                      direction: FSNSelectionDirectionLeft flipped: YES] == 3,
+       "Left takes the nearest icon within 45 degrees");
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 0 inRects: q count: 4
+                                      direction: FSNSelectionDirectionDown flipped: YES] == 3,
+       "Down takes the icon straight below");
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 1 inRects: q count: 4
+                                      direction: FSNSelectionDirectionDown flipped: YES] == 2,
+       "Down reaches a far icon within 45 degrees");
+  PASS([FSNSelectionModel indexOfNeighborOfRect: 3 inRects: q count: 4
+                                      direction: FSNSelectionDirectionRight flipped: YES] == 1,
+       "Right from the lower-left icon reaches the one up-right of it");
   END_SET("neighbor geometry")
 
   [grid release];

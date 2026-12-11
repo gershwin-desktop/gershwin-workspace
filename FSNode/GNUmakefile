@@ -31,6 +31,7 @@ FSNode_OBJC_FILES = \
          FSNIconsView.m \
          FSNListView.m \
          FSNListRowModel.m \
+         FSNNameCompare.m \
          FSNSelectionModel.m \
          FSNRenamePolicy.m \
          FSNRenameController.m \
@@ -75,6 +76,7 @@ FSNode_HEADER_FILES = \
          FSNIconsView.h \
          FSNListView.h \
          FSNListRowModel.h \
+         FSNNameCompare.h \
          FSNSelectionModel.h \
          FSNRenamePolicy.h \
          FSNRenameController.h \

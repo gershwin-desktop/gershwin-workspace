@@ -148,6 +148,21 @@ int main(void)
   }
   END_SET("always available");
 
+  START_SET("a window showing search results");
+  {
+    GWViewerToolbarState s = emptyState();
+    s.folderWritable = YES;
+    s.searching = YES;
+    PASS(![GWViewerToolbarModel isControl:GWToolbarControlViewMode enabledInState:s],
+         "search results are shown as a list only");
+    PASS(![GWViewerToolbarModel isControl:GWToolbarControlNewFolder enabledInState:s],
+         "a new folder has no place among search results");
+    PASS([GWViewerToolbarModel isControl:GWToolbarControlSearch enabledInState:s] &&
+             [GWViewerToolbarModel isControl:GWToolbarControlAction enabledInState:s],
+         "Search and Action stay available");
+  }
+  END_SET("a window showing search results");
+
   [arp release];
   return 0;
 }

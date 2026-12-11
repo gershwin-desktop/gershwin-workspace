@@ -25,6 +25,7 @@ typedef enum {
   NSArray *_paths;
   NSUInteger _itemCount;
   NSUInteger _folderCount;
+  NSUInteger _containedCount;
   unsigned long long _totalBytes;
   NSMutableDictionary *_kinds;
   NSInteger _commonLabel;      /* label number, or -1 when the items differ */
@@ -55,6 +56,8 @@ typedef enum {
 
 @property (nonatomic, readonly) NSUInteger itemCount;
 @property (nonatomic, readonly) NSUInteger folderCount;
+/* Items inside the folders, at any depth; the folders are not counted. */
+@property (nonatomic, readonly) NSUInteger containedItemCount;
 @property (nonatomic, readonly) unsigned long long totalBytes;
 @property (nonatomic, readonly) BOOL finished;
 /* Kind description to number of items, e.g. "Folder" = 2. */

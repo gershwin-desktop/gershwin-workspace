@@ -27,6 +27,7 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import "FSNKindNames.h"
+#import "FSNNameCompare.h"
 #import "FSNode.h"
 #import "GSFileMetadata.h"
 #import "FSNodeRep.h"
@@ -545,19 +546,41 @@
   return lastPathComponent;
 }
 
+/* What a disk goes by: its file system label, as the application's volume
+ * naming reads it, or "System Disk" for a root without one; nil for
+ * anything that is not a disk. Its name is never a file name, so no
+ * extension is hidden in it. */
+static NSString *volumeNameOfPath(NSString *path)
+{
+  NSString *label = [[FSNodeRep sharedInstance] nameOfVolumeAtPath:path];
+
+  if (label != nil) {
+    return label;
+  }
+  if ([path isEqualToString:@"/"]) {
+    return NSLocalizedStringFromTableInBundle(@"System Disk", nil,
+                                              [NSBundle bundleForClass:[FSNode class]], @"");
+  }
+  return nil;
+}
+
 /** essentially lastPathComponent which might be translated */
 - (NSString *)name
 {
-  if ([[self path] isEqualToString: @"/"]) {
-    return @"System Disk"; // Show this label on desktop
+  NSString *volumeName = volumeNameOfPath(path);
+
+  if (volumeName != nil) {
+    return volumeName;
   }
   return name;
 }
 
 - (NSString *)displayName
 {
-  if ([[self path] isEqualToString: @"/"]) {
-    return @"System Disk";
+  NSString *volumeName = volumeNameOfPath(path);
+
+  if (volumeName != nil) {
+    return volumeName;
   }
   /* The global display mode is the user's "show all filename extensions"
    * choice (GSFilenameExtensionDisplayAll); it already exists as a Workspace
@@ -639,6 +662,10 @@
         }
 	    } else if ([FSNode isPackageDirectoryAtPath: path]) {
         flags.package = 1;
+      } else if ([path isEqualToString: path_separator()]) {
+        /* The root holds the system's own file system, the System Disk,
+         * whether or not the application has listed the disks yet. */
+        flags.mountpoint = 1;
       }
 
     } else if (fileType == NSFileTypeSymbolicLink) {
@@ -723,12 +750,12 @@
   ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"symbolic link", nil, [NSBundle bundleForClass:[self class]], @""));
 }
 
-/* Native GNUstep description of the kind of a plain file, based on the
+/* Native GNUstep description of the kind of a file or package, based on the
    extension map that make_services builds (.GNUstepAppList).  Prefers the
    human-readable type name an application declares for the extension
    (e.g. "Text Document"), then the name of the application that opens the
    file (e.g. "TextEdit document").  Returns nil if nothing is registered. */
-- (NSString *)typeDescriptionForPlainFile
+- (NSString *)typeDescriptionForExtension
 {
   NSString *ext = [[path pathExtension] lowercaseString];
   NSDictionary *apps;
@@ -808,7 +835,7 @@
         }
       else
         {
-          NSString *desc = [self typeDescriptionForPlainFile];
+          NSString *desc = [self typeDescriptionForExtension];
           if (desc != nil)
             {
               ASSIGN (typeDescription, desc);
@@ -822,9 +849,14 @@
       if ([self isApplication]) {
         ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"application", nil, [NSBundle bundleForClass:[self class]], @""));
       } else if ([self isPackage]) {
-        ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"package", nil, [NSBundle bundleForClass:[self class]], @""));
+        /* A document saved as a folder (.rtfd) is named like the flat file
+           of its type; only a type without a name is just a package. */
+        NSString *desc = [self typeDescriptionForExtension];
+
+        ASSIGN (typeDescription, desc != nil ? desc
+          : NSLocalizedStringFromTableInBundle(@"package", nil, [NSBundle bundleForClass:[self class]], @""));
       } else if ([self isMountPoint]) {
-        ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"mount point", nil, [NSBundle bundleForClass:[self class]], @""));
+        ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"Volume", nil, [NSBundle bundleForClass:[self class]], @""));
       } else {
         ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"directory", nil, [NSBundle bundleForClass:[self class]], @""));
       }
@@ -1316,58 +1348,6 @@ finderDateText(NSDate *date)
 @end
 
 
-/* Case-insensitive, digit runs by value ("file2" before "file10"), files and
- * folders mixed.  Written out because GNUstep's localizedStandardCompare:
- * does none of that and its numeric search drops the case folding. */
-static NSComparisonResult
-FSNFinderNameCompare(NSString *n1, NSString *n2)
-{
-  NSCharacterSet *digits = [NSCharacterSet decimalDigitCharacterSet];
-  NSUInteger l1 = [n1 length], l2 = [n2 length], i = 0, j = 0;
-
-  while (i < l1 && j < l2)
-    {
-      BOOL d1 = [digits characterIsMember: [n1 characterAtIndex: i]];
-      BOOL d2 = [digits characterIsMember: [n2 characterAtIndex: j]];
-
-      if (d1 && d2)
-        {
-          NSUInteger si = i, sj = j, zi, zj;
-
-          while (i < l1 && [digits characterIsMember: [n1 characterAtIndex: i]]) i++;
-          while (j < l2 && [digits characterIsMember: [n2 characterAtIndex: j]]) j++;
-          /* Leading zeros do not count; a longer run is the bigger number. */
-          for (zi = si; zi + 1 < i && [n1 characterAtIndex: zi] == '0'; zi++);
-          for (zj = sj; zj + 1 < j && [n2 characterAtIndex: zj] == '0'; zj++);
-          if ((i - zi) != (j - zj))
-            {
-              return (i - zi) < (j - zj) ? NSOrderedAscending : NSOrderedDescending;
-            }
-          {
-            NSComparisonResult r = [[n1 substringWithRange: NSMakeRange (zi, i - zi)]
-                                     compare: [n2 substringWithRange: NSMakeRange (zj, j - zj)]];
-            if (r != NSOrderedSame) return r;
-          }
-        }
-      else
-        {
-          NSString *c1 = [n1 substringWithRange: NSMakeRange (i, 1)];
-          NSString *c2 = [n2 substringWithRange: NSMakeRange (j, 1)];
-          NSComparisonResult r;
-
-          /* A digit sorts before any other character, as in the standard order. */
-          if (d1 != d2) return d1 ? NSOrderedAscending : NSOrderedDescending;
-          r = [c1 caseInsensitiveCompare: c2];
-          if (r != NSOrderedSame) return r;
-          i++;
-          j++;
-        }
-    }
-  if (i < l1) return NSOrderedDescending;
-  if (j < l2) return NSOrderedAscending;
-  return NSOrderedSame;
-}
-
 @implementation FSNode (Comparing)
 
 - (NSComparisonResult)compareAccordingToPath:(FSNode *)aNode
@@ -1378,7 +1358,7 @@ FSNFinderNameCompare(NSString *n1, NSString *n2)
 - (NSComparisonResult)compareAccordingToName:(FSNode *)aNode
 {
   /* Finder orders by the name it shows (an application without .app). */
-  return FSNFinderNameCompare ([self displayName], [aNode displayName]);
+  return FSNCompareNames ([self displayName], [aNode displayName]);
 }
 
 - (NSComparisonResult)compareAccordingToParent:(FSNode *)aNode

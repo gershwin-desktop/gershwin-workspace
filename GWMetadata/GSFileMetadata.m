@@ -8,6 +8,7 @@
 #import "GSFileMetadata.h"
 #import "GSAppleDouble.h"
 #import "GWMetaXattr.h"
+#import "GSIconFamily.h"
 #import <GNUstepBase/GNUstep.h>
 #import <string.h>
 
@@ -984,11 +985,17 @@ static NSMutableDictionary *_metadataCache = nil;
           found = YES;
         }
     }
-  else if (!found)
+  else
     {
-      /* If nothing found via xattrs, try sidecar */
-      if ([md readSidecarForPath: path])
-        found = YES;
+      /* What did not fit in attributes went to the sidecar: ext4 holds about
+       * 4 KiB of them per file, less than most custom icons.  The sidecar
+       * fills what the attributes lack. */
+      GSFileMetadata *sidecar = [[[self alloc] init] autorelease];
+      if ([sidecar readSidecarForPath: path])
+        {
+          [md _takeFieldsMissingFrom: sidecar];
+          found = YES;
+        }
     }
 
   if (!found)
@@ -1008,6 +1015,20 @@ static NSMutableDictionary *_metadataCache = nil;
   if (other->_finderComment)
     self.finderComment = other->_finderComment;
   if (other->_quarantine)
+    self.quarantine = other->_quarantine;
+}
+
+- (void)_takeFieldsMissingFrom:(GSFileMetadata *)other
+{
+  if (_finderInfo == nil && other->_finderInfo)
+    self.finderInfo = other->_finderInfo;
+  if (_resourceFork == nil && other->_resourceFork)
+    self.resourceFork = other->_resourceFork;
+  if (_userTagsData == nil && other->_userTagsData)
+    self.userTagsData = other->_userTagsData;
+  if (_finderComment == nil && other->_finderComment)
+    self.finderComment = other->_finderComment;
+  if (_quarantine == nil && other->_quarantine)
     self.quarantine = other->_quarantine;
 }
 
@@ -1779,24 +1800,8 @@ static NSData *gsLookupResource(NSData *fork, GSOType type, BOOL useID,
 - (NSImage *)customIconAsImage
 {
   NSData *icnsData = [self customIconData];
-  if (!icnsData)
-    return nil;
 
-  /*
-   * On macOS we would use NSImage initWithData: which natively
-   * handles icns. On GNUstep with the icns library, we may need
-   * to convert via libicns. For now we try NSImage directly.
-   */
-  NSImage *image = [[NSImage alloc] initWithData: icnsData];
-  if (image)
-    return [image autorelease];
-
-  /*
-   * If NSImage can't handle icns, we could use the icns library
-   * or a simple PNG decoder for the embedded icon representations.
-   * For initial implementation, fall back gracefully.
-   */
-  return nil;
+  return icnsData ? [GSIconFamily imageWithICNSData: icnsData] : nil;
 }
 
 + (NSData *)customIconDataForPath:(NSString *)path
@@ -1859,6 +1864,10 @@ static NSData *gsLookupResource(NSData *fork, GSOType type, BOOL useID,
   [imd setCustomIconData: icns];
   [imd setCustomIcon: NO];
   [imd setInvisible: YES];
+  /* The type and creator Finder gives the file, so it is taken for an icon
+   * file and not offered to an application. */
+  [imd setTypeCode: [self osTypeFromString: @"icon"]];
+  [imd setCreatorCode: [self osTypeFromString: @"MACS"]];
   if ([imd writeToFileAtPath: file error: error] == NO)
     return NO;
   [self invalidateCachedMetadataForPath: file];
@@ -1912,7 +1921,7 @@ static NSData *gsLookupResource(NSData *fork, GSOType type, BOOL useID,
 {
   NSData *icns = [self customIconDataForPath: path];
 
-  return icns ? [[[NSImage alloc] initWithData: icns] autorelease] : nil;
+  return icns ? [GSIconFamily imageWithICNSData: icns] : nil;
 }
 
 - (void)setCustomIconData:(NSData *)icnsData

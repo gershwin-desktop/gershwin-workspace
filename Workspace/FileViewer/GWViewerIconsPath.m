@@ -846,10 +846,9 @@
 
 - (BOOL)canStartRepNameEditing
 {
-  return (editIcon && ([editIcon isLocked] == NO) 
-                && ([editIcon isShowingSelection] == NO)
-                && ([[editIcon node] isMountPoint] == NO) 
-                && (infoType == FSNInfoNameType));
+  return (editIcon && ([editIcon isLocked] == NO) && ([editIcon isShowingSelection] == NO) &&
+          [[FSNRenameController sharedController] canRenameNode:[editIcon node]] &&
+          (infoType == FSNInfoNameType));
 }
 
 - (void)controlTextDidChange:(NSNotification *)aNotification

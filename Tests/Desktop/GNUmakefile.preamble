@@ -26,3 +26,6 @@ t_PrimaryMonitor_TOOL_LIBS += -lXrandr -lX11
 # GWVolumeRemovalTracker.m is Foundation-only: the test links the shipped
 # decision which vanished volumes get the "not properly ejected" alert.
 t_GWVolumeRemovalTracker_OBJC_FILES += ../../Workspace/Desktop/GWVolumeRemovalTracker.m
+
+# GWDesktopBackImageBitmap.h is header-only and builds an NSBitmapImageRep.
+t_GWDesktopBackImageBitmap_TOOL_LIBS += -lgnustep-gui

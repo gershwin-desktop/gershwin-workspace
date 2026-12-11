@@ -24,8 +24,6 @@ config.h
 
 # Generated GNUmakefiles (created by ./configure from .in templates)
 GNUmakefile
-Inspector/ContentViewers/GNUmakefile
-Inspector/GNUmakefile
 Tools/fswatcher/GNUmakefile
 Workspace/GNUmakefile
 
@@ -34,7 +32,6 @@ obj
 derived_src
 
 # Build results
-*.inspector
 *.app
 *.thumb
 *.mdm

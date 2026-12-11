@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Test 06: Inspector Panel
+Test 06: Info windows
 
-Verifies the Inspector/Info panel for files:
-- Inspector window functionality
+Verifies the Info window for files:
+- Info window functionality
 - File information display
 """
 
@@ -20,7 +20,7 @@ def check_inspector_elements():
     return (client.text_visible("Name") or 
             client.text_visible("Size") or 
             client.text_visible("Modified") or
-            client.text_visible("Inspector"))
+            client.text_visible("Kind"))
 
 def has_file_info_labels():
     """Check for file information labels."""
@@ -33,11 +33,11 @@ def has_file_info_labels():
     return any(label in ' '.join(texts) for label in info_labels)
 
 tests = [
-    # Basic inspector availability
+    # Basic Info window availability
     ("Can query window state",
      lambda: client.query_ui_state() is not None),
     
-    # UI testing works for inspector checks
+    # UI testing works for Info window checks
     ("Element queries work",
      lambda: isinstance(client.get_window_titles(), list)),
 ]

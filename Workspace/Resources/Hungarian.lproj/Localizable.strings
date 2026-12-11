@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = "már foglalt!";
 
 
 
@@ -28,7 +27,6 @@
 
 
 
-"A layer with this name is already present!" = "Már van ilyen nevû munkaasztal!";
 
 
 
@@ -38,22 +36,10 @@
 
 
 
-"Access Control" = "Hozzáférés szabályozása";
 
 
-
-"Add Layer..." = "Munkaasztal hozzáadása...";
-
-
-"Also apply to files inside selection" = "A kiválasztott fájlokon kerül alkalmazásra";
-
-
-
-"App Inspector" = "Alkalmazás-panel";
 
 "Applications" = "Alkalmazások";
-
-"Are you sure that you want to remove this layer?" = "Biztos, hogy meg akarja szüntetni ezt a munkaasztalt?";
 
 
 
@@ -64,13 +50,9 @@
 
 "Attributes" = "Tulajdonságok";
 
-"Attributes Inspector" = "Tulajdonság-panel";
-
 
 "Background" = "Háttér";
 
-
-"Backgrounder connection died!" = "A kapcsolat a háttérfolyamattal megszakadt!";
 
 
 
@@ -92,20 +74,14 @@
 
 
 
-"Cannot rename " = "Nem lehet átnevezni";
-
 "Changed" = "Módosítva";
 
 
 
 
 
-"Choose..." = "Kijelölés...";
 
 
-
-
-"Click 'Set Default' to set default application\nfor all documents with this extension" = "Kattintson az ";
 
 "Close Window" = "Ablak bezárása";
 
@@ -125,15 +101,12 @@
 
 "Contents" = "Tartalom";
 
-"Contents Inspector" = "Tartalom-panel";
 
 "Continue" = "Tovább";
 
 
 "Copy" = "Másolás";
 
-
-"Copy from: " = "Másolás a következ?b?l: ";
 
 "Copying" = "Másolás folyamatban";
 
@@ -153,44 +126,27 @@
 
 "Default Editor" = "Alapértelmezett szerkesztõprogram";
 
-"Default:" = "Alapbeállítás:";
-
 "Delete" = "Törlés";
 
-"Delete the selected objects?" = "Törli a kijelölt elemeket?";
-
-"DeskTop Color" = "Asztal színe";
-
-"DeskTop Shelf" = "Asztali polc";
-
-
-"Destroy" = "Törlés";
-
-"Destroying" = "Törlés folyamatban";
 
 
 
 
 
-"Double-click to open selected document(s)" = "Dupla kattintás a kijelölt dokumentum(ok) megnyitásához";
+
 
 
 "Duplicate" = "Duplikálás";
 
 "Duplicate the selected objects?" = "Duplikálja a kijelölt elemeket?";
 
-"Duplicating" = "Duplikálás folyamatban";
-
 "Edit" = "Szerkesztés";
-
-"Edit File" = "Fájl szerkesztése";
 
 
 
 "Empty Recycler" = "Szemetes ürítése";
 
 
-"Empty the Recycler?" = "Kiürítsük a szemetest?";
 
 
 
@@ -217,22 +173,6 @@
 
 "File" = "Fájl";
 
-"File Operation Completed" = "A fájlm?velet befejez?dött";
-
-"File Operation Error!" = "Hiba a fájlm?velet során!";
-
-
-"File System Watching" = "Fájlrendszer megtekintése";
-
-
-
-"Find items with contents that match" = "Keresés tartalom alapján ";
-
-"Find items with names that match" = "Keresés névegyezés alapján";
-
-"Finder" = "Fájl keresése";
-
-"Folder Inspector" = "Könyvtár-panel";
 
 
 
@@ -242,9 +182,9 @@
 
 
 
-"From:" = "Innen:";
 
-"GNUstep Workspace Manager" = "GNUstep fájlkezel?";
+
+
 
 
 
@@ -261,14 +201,10 @@
 "Group:" = "Csoport:";
 
 
-"Help..." = "Segítség...";
-
 
 
 
 "Hide" = "Elrejtés";
-
-"Hide Fiend" = "Pult elrejtése";
 
 
 
@@ -285,22 +221,13 @@
 "Icon View" = "Ikonnézet";
 
 
-"Image Inspector" = "Kép-panel";
-
 "In" = "Benne";
 
 "In:" = "Ebbe:";
 
 "Info" = "Adatok";
 
-"Info Panel..." = "Névjegy...";
 
-"Inspectors" = "Beállítópanelek";
-
-"Invalid Contents" = "Érvénytelen tartalom";
-
-
-"Invalid char in name" = "A név nem elfogadható írásjelet tartalmaz";
 
 
 "Items" = "Elemek";
@@ -322,10 +249,6 @@
 "Link" = "Lánc létrehozása";
 
 "Link " = "Lánc létrehozása";
-
-"Link To:" = "Láncolva a következõhöz:";
-
-"Linking" = "Láncolás folyamatban";
 
 
 
@@ -349,8 +272,6 @@
 
 "Move from the Recycler " = "Kivétel a szemetesbõl";
 
-"Move from: " = "Áthelyezés a következ?b?l: ";
-
 
 
 "Moving" = "Áthelyezés folyamatban";
@@ -367,31 +288,19 @@
 
 "New Folder" = "Új könyvtár";
 
-"New Layer" = "Új munkaasztal";
 
 
 
 
 
-
-"No Background Process" = "Nincs háttérfolyamat";
-
-"No Contents Inspector" = "Nincs tartalom-panel";
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Nincs tartalom-panel\ntöbbszörös kijelöléshez";
 
 "No Default Editor" = "Nincs alapértelmezett szerkesztõprogram";
 
 
-"No Tools Inspector" = "Nincs eszköz-panel";
-
-"No arguments!" = "Nincs semmi megadva!";
 
 
 
 
-"No selection!" = "Nincs kijelölés!";
 
 
 
@@ -405,8 +314,6 @@
 
 "Open as Folder" = "Megnyitás új ablakban";
 
-
-"Open these kinds of documents:" = "A következõ típusú dokumentum megnyitása:";
 
 
 
@@ -426,10 +333,6 @@
 
 "Path: " = "Teljes elérési út: ";
 
-"Pause" = "Felfüggesztés";
-
-"Permissions" = "Hozzáférés";
-
 
 
 "Preferences..." = "Beállítások...";
@@ -438,14 +341,7 @@
 
 "Processes" = "Folyamatok";
 
-"Processes..." = "Folyamatok...";
 
-
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Nyomja meg a\"Kép alkalmazása\" gombot\naz írasztal háttérképének beállításához.\nA kép méretének meg kell egyeznie a\nképernyõ méretével.";
-
-"Put Away" = "kidobás";
 
 
 "Quit" = "Kilépés";
@@ -465,15 +361,7 @@
 "Released under the GNU General Public License 2.0" = "Terjesztési jog: GNU General Public License 2.0";
 
 
-"Remove Current Layer" = "Jelenlegi munkaasztal megszüntetése";
 
-
-"Remove layer" = "Munkaasztal megszüntetése";
-
-
-"Rename Current Layer" = "Jelenlegi munkaasztal átnevezése";
-
-"Rename Layer" = "Munkaasztal átnevezése";
 
 
 
@@ -488,8 +376,6 @@
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "https://www.gnustep.org/experience/Gworkspace.html";
-
 "Select All" = "Mindent kijelöl";
 
 
@@ -497,8 +383,6 @@
 
 "Set" = "Beállítás";
 
-
-"Set Color" = "Szín alkalmazása";
 
 "Set Default" = "Alapbeállításként elment";
 
@@ -510,11 +394,7 @@
 
 
 
-"Show Fiend" = "Pult megmutatása";
 
-
-
-"Show Inspectors" = "Beállítópanelek megjelenítése";
 
 
 
@@ -528,14 +408,8 @@
 
 "Size:" = "Méret:";
 
-"Some items have the same name;\ndo you want to sobstitute them?"
-  = "Egyes elemeknek azonos a nevük;\nmeg akarja változtatni?";
-
 
 "Sort by" = "Rendezés a következõk alapján";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "A sorbarendezés a\nkijelölt könyvtárak tartalmát érinti,\nNEM pedig magukat a könyvtárakat";
 
 
 
@@ -560,15 +434,6 @@
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 
 
 
@@ -578,27 +443,12 @@
 
 
 
-"The volume at the following path was removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
 
 
 
-"This object is already present in this layer!" = "Ez az elem már szerepel ezen a munkaasztalon!";
-
-
-"Title Width" = "Címszélesség";
-
-"To:" = "Ide:";
 
 "Tools" = "Eszközök";
 
-"Tools Inspector" = "Eszköz-panel";
 
 
 "Type" = "TÃ­pus";
@@ -607,16 +457,12 @@
 
 "Type the name or the path of the application" = "Írja be az aktuális kijelölés megnyitásához";
 
-"UNIX Permissions" = "UNIX jogosultságok";
 
 
 
 
 
 
-
-
-"Unset Image" = "Kép visszavonása";
 
 
 
@@ -626,9 +472,6 @@
 
 
 
-
-"Values will apply to the \nnew watchers from now, \nto the existing ones, after the first timeout"
-  = "A továbbiakban az új elemekre már az új beállítások\nkerülnek alkalmazásra";
 
 
 
@@ -667,12 +510,8 @@
 
 
 
-"You can't dock multiple paths!" = "Nem lehet többféle elérési utat megadni!";
 
 
-
-
-"You can't remove the last layer!" = "Az utolsó munkaasztalt nem lehet megszüntetni!";
 
 
 
@@ -680,15 +519,9 @@
 "You have not write permission\nfor"
   = "Nincs írási jogosultsága \na következ?höz:";
 
-"You have not write permission\nfor "
-  = "Nincs írási jogosultsága\n ";
-
 
 "\nto the Recycler"
   = "\nva szemetesbe";
-
-"\nto: "
-  = "\nide: ";
 
 
 
@@ -799,24 +632,18 @@
 "\"%@\" can no longer be found in \"%@\"." = "A(z) \"%@\" elem már nem található itt: \"%@\".";
 "The operation cannot be undone." = "A művelet nem vonható vissza.";
 "The operation cannot be redone." = "A művelet nem ismételhető meg.";
-" - searching..." = " - keresés...";
 "%@ (attribute not indexed)" = "%@ (a tulajdonság nincs indexelve)";
 "%@ (character not searchable)" = "%@ (a karakter nem kereshető)";
 "%@ (date not understood)" = "%@ (a dátum nem érthető)";
 "%@ (text cannot be ordered)" = "%@ (a szöveg nem rendezhető)";
 "A smart folder cannot express: %@" = "Egy okos mappa nem tudja kifejezni: %@";
 "Approximated: %@" = "Közelítve: %@";
-"Save Search" = "Keresés mentése";
-"Save Search..." = "Keresés mentése...";
-"The smart folder could not be written." = "Az okos mappát nem sikerült megírni.";
-"This smart folder cannot be read: %@" = "Ez az okos mappa nem olvasható: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Ez az okos mappa itt nem kereshető. Nem támogatott: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (ismeretlen fajtacsoport)";
 "a search needs at least one term besides size and dates" = "a kereséshez a méreten és a dátumokon kívül legalább egy feltétel kell";
 "content types are matched by file name extension" = "a tartalomtípusokat a fájlnév kiterjesztése alapján ismeri fel";
 "date" = "dátum";
 "diacritic and word matching modifiers are not applied" = "az ékezet- és szómódosítók nincsenek alkalmazva";
-"kinds other than folder and application" = "a mappától és programtól eltérő fajták";
 "names with *, \" or \\" = "*, \" vagy \\ jelet tartalmazó nevek";
 "query not understood (%@)" = "a lekérdezés nem érthető (%@)";
 "relative dates are resolved when the search is opened" = "a relatív dátumok a keresés megnyitásakor értékelődnek ki";
@@ -841,7 +668,6 @@
 "Mixed" = "Vegyes";
 "Application" = "Alkalmazás";
 "Folder" = "Mappa";
-"%@ file" = "%@ fájl";
 "%lu items" = "%lu elem";
 "Items:" = "Elemek:";
 "Kinds:" = "Típusok:";
@@ -891,7 +717,6 @@
   = "%lu elem áthelyezése a Szemetesből\nide: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Keresési eredmények";
 
 /* Show Original (File menu) */
 "Show Original" = "Eredeti megjelenítése";
@@ -913,6 +738,7 @@
 "as Icons" = "ikonokként";
 "as List" = "listaként";
 "as Columns" = "oszlopokként";
+"as Item Flow" = "Item Flow-ként";
 "Hide Toolbar" = "Eszközsor elrejtése";
 "Show Toolbar" = "Eszközsor megjelenítése";
 "Customize Toolbar..." = "Eszközsor testreszabása...";
@@ -932,3 +758,37 @@
 "Right" = "Jobbra";
 "Keep in Dock" = "Megtartás a Dockban";
 "Remove from Dock" = "Eltávolítás a Dockból";
+
+/* Search in a folder window */
+"Search:" = "Keresés:";
+"This Computer" = "Ez a számítógép";
+"File Name" = "Fájlnév";
+"Save" = "Mentés";
+"Add a search criterion" = "Keresési feltétel hozzáadása";
+"1 item" = "1 elem";
+"“%@”" = "„%@”";
+"Searching “%@”" = "Keresés itt: „%@”";
+"image" = "Kép";
+"movie" = "Film";
+"music" = "Zene";
+"document" = "Szöveges dokumentum";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Ma";
+"Yesterday" = "Tegnap";
+"Past Week" = "Elmúlt hét";
+"All Images" = "Összes kép";
+"All Movies" = "Összes film";
+"All Documents" = "Összes dokumentum";
+"Search For" = "Keresés";
+"Add to Sidebar" = "Hozzáadás az oldalsávhoz";
+"Remove from Sidebar" = "Eltávolítás az oldalsávból";
+"Untitled" = "Névtelen";
+"OK" = "OK";
+"The search could not be saved." = "A keresést nem sikerült menteni.";
+"The smart folder “%@” cannot be opened." = "A(z) „%@” intelligens mappa nem nyitható meg.";
+"It searches by %@, which a search bar cannot show." = "A keresés feltétele (%@) nem jeleníthető meg a keresősávban.";
+"The file could not be written." = "A fájlt nem sikerült írni.";
+"more than an \"and\" of criteria" = "a feltételek \"és\" kapcsolatánál többet";
+"contents that are empty or contain *, \" or \\" = "üres vagy *, \" vagy \\ karaktert tartalmazó tartalom";
+"kinds other than folder, application, image, movie, music and document" = "mappától, alkalmazástól, képtől, filmtől, zenétől és dokumentumtól eltérő típusok";

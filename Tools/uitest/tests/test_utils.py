@@ -109,11 +109,11 @@ def dismiss_all_modals(max_attempts: int = 5) -> int:
 
 
 def close_utility_windows():
-    """Close common utility windows (Info, Finder, Preferences, etc.)."""
+    """Close common utility windows (Info, Preferences, searches, etc.)."""
     user = get_user()
     handler = get_modal_handler()
     
-    windows_to_close = ['Info', 'Finder', 'Workspace Preferences', 'Run', 
+    windows_to_close = ['Info', 'Searching', 'Workspace Preferences', 'Run', 
                         'Open With', 'Go to Folder']
     
     # Use xdotool to check for windows (non-blocking)

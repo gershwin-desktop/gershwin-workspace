@@ -769,42 +769,6 @@ compareCellsForArrangement(id a, id b, void *context)
   return nil;
 }
 
-- (FSNBrowserCell *)selectCellWithPath:(NSString *)path
-                            sendAction:(BOOL)act
-{
-  FSNBrowserCell *cell = [self cellWithPath: path];
-
-  if (cell)
-    {
-      [matrix selectCell: cell];
-      if (act)
-	{
-	  [matrix sendAction];
-	}
-      return cell;
-    }
-
-  return nil;
-}
-
-- (FSNBrowserCell *)selectCellWithName:(NSString *)name
-                            sendAction:(BOOL)act
-{
-  FSNBrowserCell *cell = [self cellWithName: name];
-
-  if (cell)
-    {
-      [matrix selectCell: cell];
-      if (act)
-	{
-	  [matrix sendAction];
-	}
-      return cell;
-    }
-
-  return nil;
-}
-
 - (void)selectCells:(NSArray *)cells
          sendAction:(BOOL)act
 {
@@ -907,53 +871,6 @@ compareCellsForArrangement(id a, id b, void *context)
   return NO;
 }
 
-- (BOOL)selectCellWithPrefix:(NSString *)prefix
-{
-  if ([[matrix cells] count])
-    {
-      NSInteger n = [matrix numberOfRows];
-      NSInteger selRow = [matrix selectedRow];
-      NSString *cellStr = nil;
-      NSInteger i = 0;
-
-      // Nothing selected start from first
-      if (selRow == -1)
-	selRow = 0;
-
-      // look at or after current selection
-      for (i = selRow; i < n; i++)
-	{
-	  cellStr = [[matrix cellAtRow: i column: 0] stringValue];
-
-	  if (([cellStr length] > 0) && ([cellStr rangeOfString: prefix options: NSCaseInsensitiveSearch].location == 0))
-	    {
-	      [matrix deselectAllCells];
-	      [matrix selectCellAtRow: i column: 0];
-	      [matrix scrollCellToVisibleAtRow: i column: 0];
-	      [matrix sendAction];
-	      return YES;
-	    }
-	}
-
-      // look before current selection
-      for (i = 0; i < selRow; i++)
-	{
-	  cellStr = [[matrix cellAtRow: i column: 0] stringValue];
-
-	  if (([cellStr length] > 0) && ([cellStr rangeOfString: prefix options: NSCaseInsensitiveSearch].location == 0))
-	    {
-	      [matrix deselectAllCells];
-	      [matrix selectCellAtRow: i column: 0];
-	      [matrix scrollCellToVisibleAtRow: i column: 0];
-	      [matrix sendAction];
-	      return YES;
-	    }
-	}
-    }
-
-  return NO;
-}
-
 - (void)selectAll
 {
   NSArray *cells = [matrix cells];
@@ -1050,152 +967,6 @@ compareCellsForArrangement(id a, id b, void *context)
   for (i = 0; i < [cells count]; i++)
     {
       [[cells objectAtIndex: i] checkLocked];
-    }
-
-  [matrix setNeedsDisplay: YES];
-}
-
-- (void)lockCellsOfNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [nodes count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellOfNode: [nodes objectAtIndex: i]];
-
-      if (cell && [cell isEnabled])
-	{
-	  [cell setEnabled: NO];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)lockCellsWithPaths:(NSArray *)paths
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [paths count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellWithPath: [paths objectAtIndex: i]];
-
-      if (cell && [cell isEnabled])
-	{
-	  [cell setEnabled: NO];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)lockCellsWithNames:(NSArray *)names
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [names count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellWithName: [names objectAtIndex: i]];
-
-      if (cell && [cell isEnabled])
-	{
-	  [cell setEnabled: NO];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)unLockCellsOfNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [nodes count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellOfNode: [nodes objectAtIndex: i]];
-
-      if (cell && ([cell isEnabled] == NO))
-	{
-	  [cell setEnabled: YES];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)unLockCellsWithPaths:(NSArray *)paths
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [paths count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellWithPath: [paths objectAtIndex: i]];
-
-      if (cell && ([cell isEnabled] == NO))
-	{
-	  [cell setEnabled: YES];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)unLockCellsWithNames:(NSArray *)names
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [names count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellWithName: [names objectAtIndex: i]];
-
-      if (cell && ([cell isEnabled] == NO))
-	{
-	  [cell setEnabled: YES];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)lock
-{
-  NSArray *cells = [matrix cells];
-  NSUInteger i;
-
-  for (i = 0; i < [cells count]; i++)
-    {
-      id cell = [cells objectAtIndex: i];
-
-      if ([cell isEnabled])
-	[cell setEnabled: NO];
-    }
-
-  [matrix setNeedsDisplay: YES];
-}
-
-- (void)unlock
-{
-  NSArray *cells = [matrix cells];
-  NSUInteger i;
-
-  for (i = 0; i < [cells count]; i++)
-    {
-      id cell = [cells objectAtIndex: i];
-
-      if ([cell isEnabled] == NO)
-	[cell setEnabled: YES];
     }
 
   [matrix setNeedsDisplay: YES];
@@ -1544,13 +1315,6 @@ compareCellsForArrangement(id a, id b, void *context)
 
       sourcePaths = [pbDict objectForKey: @"paths"];
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
   else
     {
       return NSDragOperationNone;
@@ -1734,14 +1498,6 @@ compareCellsForArrangement(id a, id b, void *context)
       return;
 
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [shownNode path]];
-      return;
-    }
 
   sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
 
@@ -1830,15 +1586,6 @@ compareCellsForArrangement(id a, id b, void *context)
 
 	  sourcePaths = [pbDict objectForKey: @"paths"];
 	}
-    }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      if ([node isApplication] == NO) {
-	NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-	NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	sourcePaths = [pbDict objectForKey: @"paths"];
-      }
     }
 
   if (sourcePaths == nil)
@@ -1974,14 +1721,6 @@ compareCellsForArrangement(id a, id b, void *context)
 					   atLocalPath: [[cell node] path]];
 	  return;
 
-	}
-      else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-	  [desktopApp lsfolderDragOperation: pbData
-			    concludedAtPath: [[cell node] path]];
-	  return;
 	}
     }
 

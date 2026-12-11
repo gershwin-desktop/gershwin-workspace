@@ -84,6 +84,7 @@
 static FSNodeRep *shared = nil;
 
 NSString * const FSNInfoTypeDefaultsKey = @"fsn_info_type";
+NSString *const FSNVolumeNameDidChangeNotification = @"FSNVolumeNameDidChangeNotification";
 NSString * const FSNExtendedInfoTypeDefaultsKey = @"extended_info_type";
 NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 
@@ -289,11 +290,11 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 {
   /* "Icon\r" holds a folder's custom icon in its resource fork; Finder
    * never lists it, and it must not depend on the hide-system-files
-   * setting that governs the invisible flag. */
-  return ([name isEqualToString: @".DS_Store"]
-          || [name hasPrefix: @"._"]
-          || [name isEqualToString: @"__MACOSX"]
-          || [name isEqualToString: @"Icon\r"]);
+   * setting that governs the invisible flag. ".gwsort" holds the folder's
+   * sort order, which the user changes through the View menu, not as a file. */
+  return ([name isEqualToString:@".DS_Store"] || [name isEqualToString:@".gwsort"] ||
+          [name hasPrefix:@"._"] || [name isEqualToString:@"__MACOSX"] ||
+          [name isEqualToString:@"Icon\r"]);
 }
 
 + (FSNodeRep *)sharedInstance
@@ -551,6 +552,28 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
   return defSortOrder;
 }
 
+- (BOOL)setSortOrder:(FSNInfoType)order forDirectory:(NSString *)dirpath
+{
+  NSDictionary *sortDict;
+
+  if ([fm isWritableFileAtPath:dirpath] == NO) {
+    return NO;
+  }
+
+  sortDict = [NSDictionary dictionaryWithObject:[NSString stringWithFormat:@"%d", (int)order]
+                                         forKey:@"sort"];
+  if ([sortDict writeToFile:[dirpath stringByAppendingPathComponent:@".gwsort"]
+                 atomically:YES] == NO) {
+    return NO;
+  }
+
+  [[NSDistributedNotificationCenter defaultCenter]
+      postNotificationName:@"GWSortTypeDidChangeNotification"
+                    object:dirpath
+                  userInfo:sortDict];
+  return YES;
+}
+
 - (SEL)compareSelectorForDirectory:(NSString *)dirpath
 {
   int order = [self sortOrderForDirectory: dirpath];
@@ -600,39 +623,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
   return hiddenPaths;
 }
 
-- (void)lockNode:(FSNode *)node
-{
-  NSString *path = [node path];
-    
-  if ([lockedPaths containsObject: path] == NO)
-    {
-      [lockedPaths addObject: path];
-    }
-}
-
-- (void)lockPath:(NSString *)path
-{
-  if ([lockedPaths containsObject: path] == NO)
-    {
-      [lockedPaths addObject: path];
-    }
-}
-
-- (void)lockNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-	  
-  for (i = 0; i < [nodes count]; i++)
-    {
-      NSString *path = [[nodes objectAtIndex: i] path];
-    
-      if ([lockedPaths containsObject: path] == NO)
-	{
-	  [lockedPaths addObject: path];
-	}
-    }
-}
-
 - (void)lockPaths:(NSArray *)paths
 {
   NSUInteger i;
@@ -644,39 +634,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
       if ([lockedPaths containsObject: path] == NO)
 	{
 	  [lockedPaths addObject: path];
-	}
-    }
-}
-
-- (void)unlockNode:(FSNode *)node
-{
-  NSString *path = [node path];
-
-  if ([lockedPaths containsObject: path])
-    {
-      [lockedPaths removeObject: path];
-    }
-}
-
-- (void)unlockPath:(NSString *)path
-{
-  if ([lockedPaths containsObject: path])
-    {
-      [lockedPaths removeObject: path];
-    }
-}
-
-- (void)unlockNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-	  
-  for (i = 0; i < [nodes count]; i++)
-    {
-      NSString *path = [[nodes objectAtIndex: i] path];
-	
-      if ([lockedPaths containsObject: path])
-	{
-	  [lockedPaths removeObject: path];
 	}
     }
 }
@@ -711,24 +668,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
       if (isSubpathOfPath(lpath, path)) {
         return YES;
       }
-    }
-  
-  return NO;
-}
-
-- (BOOL)isPathLocked:(NSString *)path
-{
-  NSUInteger i;  
-  
-  if ([lockedPaths containsObject: path])
-    return YES;
-  
-  for (i = 0; i < [lockedPaths count]; i++)
-    {
-      NSString *lpath = [lockedPaths objectAtIndex: i];
-      
-      if (isSubpathOfPath(lpath, path))
-        return YES;
     }
   
   return NO;
@@ -1015,6 +954,21 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 - (id<FSNodeRepDecorationDelegate>)decorationDelegate
 {
   return _decorationDelegate;
+}
+
+- (void)setVolumeNaming:(id<FSNVolumeNaming>)naming
+{
+  _volumeNaming = naming; /* not retained: the app owns its lifetime */
+}
+
+- (NSString *)nameOfVolumeAtPath:(NSString *)path
+{
+  return [_volumeNaming nameOfVolumeAtPath:path];
+}
+
+- (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path
+{
+  return [_volumeNaming fileSystemTypeOfVolumeAtPath:path];
 }
 
 @end

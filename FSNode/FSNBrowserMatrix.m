@@ -87,7 +87,6 @@
 	{
 	  [self registerForDraggedTypes: [NSArray arrayWithObjects:
 						    NSFilenamesPboardType,
-						  @"GWLSFolderPboardType",
 						  @"GWRemoteFilenamesPboardType",
 						  nil]];
 	}
@@ -100,9 +99,14 @@
 
 #pragma mark - Selection
 
+- (FSNSelectionModel *)selectionModel
+{
+  return selectionModel;
+}
+
 - (NSString *)selectionModel:(FSNSelectionModel *)model nameOfItem:(id)item
 {
-  return [[(FSNBrowserCell *)item node] name];
+  return [[(FSNBrowserCell *)item node] displayName];
 }
 
 - (void)syncSelectionModel
@@ -167,6 +171,15 @@
       return;
     }
 
+  /* An empty column keeps the focus when Back or a click left it there,
+     with nothing to act on; the browser hands the key to the column of
+     the selection, or the one showing the folder. */
+  if ([[self cells] count] == 0)
+    {
+      [[column browser] keyDown: theEvent];
+      return;
+    }
+
   if (flags & (NSCommandKeyMask | NSControlKeyMask))
     {
       /* Command-arrows open and go up; NSMatrix would only move the
@@ -197,15 +210,15 @@
       }];
       return;
 
-    /* Home and End only scroll; the selection stays. */
+    /* Paging, Home and End only scroll; the selection stays. */
+    case NSPageUpFunctionKey:
+    case NSPageDownFunctionKey:
+      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
+      return;
+
     case NSHomeFunctionKey:
     case NSEndFunctionKey:
-      {
-        NSRect b = [self bounds];
-        BOOL atMaxY = ((character == NSHomeFunctionKey) != [self isFlipped]);
-
-        [self scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
-      }
+      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
       return;
 
     /* Return renames and Option-Return opens; the browser decides for
@@ -228,8 +241,9 @@
     }
 
   /* Typing selects in the column that has the focus. Space belongs to the
-     window (it looks inside the selection). */
-  if (character > 0x20 && character < 0xF700)
+     window (it looks inside the selection) unless it continues a name. */
+  if ((character > 0x20 && character < 0xF700)
+      || (character == 0x20 && [selectionModel isTypingAtTime: [theEvent timestamp]]))
     {
       NSString *typed = characters;
       NSTimeInterval when = [theEvent timestamp];

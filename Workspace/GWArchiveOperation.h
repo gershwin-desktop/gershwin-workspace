@@ -1,53 +1,40 @@
 /* GWArchiveOperation.h
  *
- * Background archive operation with progress UI.
- *
- * Models the same pattern as FileOpInfo: work runs on a background
- * queue, progress is reported to the main thread which updates a
- * simple progress panel.
+ * Compresses items into a zip archive or expands an archive into a
+ * folder on a thread of its own, shown as a row of the shared progress
+ * window like any other file operation.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
  */
 
-#import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 
-@interface GWArchiveOperation : NSObject
-{
-  /* Operation parameters */
-  NSString      *operationType;   /* "compress" or "extract"    */
-  NSArray       *paths;           /* source paths               */
-  NSString      *outputPath;      /* dest zip / dest directory  */
+#import "GWMetaArchive.h"
+#import "GWProgressPanel.h"
 
-  /* Progress window */
-  NSWindow      *progressWindow;
-  NSProgressIndicator *progressBar;
-  NSTextField   *statusField;
-  NSButton      *cancelButton;
+@class GWProgressEstimate;
 
-  /* State */
-  BOOL           running;
-  BOOL           cancelled;
-  NSError       *error;
-  /* Set by the archive worker's main-thread completion to release the modal
-   * progress loop; only touched on the main thread. */
-  volatile BOOL *doneFlag;
+@interface GWArchiveOperation : NSObject <GWProgressRowDelegate, GWMetaArchiveProgress> {
+  BOOL _compress;
+  NSArray *_paths;
+  NSString *_outputPath;
+  GWProgressRow *_row;
+  GWProgressEstimate *_estimate;
+  /* Written on the main thread, read on the archiving thread. */
+  int _stopped;
+  /* Only touched on the archiving thread. */
+  NSTimeInterval _lastReport;
+  NSError *_error;
 }
 
-/**
- * Convenience: compress file paths into a zip archive with progress.
- * @param paths      Files/directories to compress.
- * @param outputPath Path for the output .zip file.
- * @return YES on success.
- */
-+ (BOOL)compressPaths:(NSArray *)paths toArchive:(NSString *)outputPath;
+/* Both return at once; the output appears when the work is done. A
+ * stopped or failed operation removes what it had written, so outputPath
+ * and destDir must not exist yet. */
++ (void)compressPaths:(NSArray *)paths toArchive:(NSString *)outputPath;
 
-/**
- * Convenience: extract a zip archive with progress.
- * @param archivePath Path to the .zip file.
- * @param destDir     Directory to extract into.
- * @return YES on success.
- */
-+ (BOOL)extractArchive:(NSString *)archivePath toDirectory:(NSString *)destDir;
++ (void)extractArchive:(NSString *)archivePath toDirectory:(NSString *)destDir;
+
+/* The sentence the progress row shows for the operation. */
++ (NSString *)titleForCompressing:(BOOL)compress paths:(NSArray *)paths;
 
 @end

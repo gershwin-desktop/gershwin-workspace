@@ -109,9 +109,9 @@ static NSString *nibName = @"OperationPrefs";
     [[confMatrix cellAtRow:0 column:0] setTitle: NSLocalizedString(@"Move", @"")];
     [[confMatrix cellAtRow:1 column:0] setTitle: NSLocalizedString(@"Copy", @"")];
     [[confMatrix cellAtRow:2 column:0] setTitle: NSLocalizedString(@"Link", @"")];
-    [[confMatrix cellAtRow:3 column:0] setTitle: NSLocalizedString(@"Recycler", @"")];
+    [[confMatrix cellAtRow:3 column:0] setTitle: NSLocalizedString(@"Move to Trash", @"")];
     [[confMatrix cellAtRow:4 column:0] setTitle: NSLocalizedString(@"Duplicate", @"")];
-    [[confMatrix cellAtRow:5 column:0] setTitle: NSLocalizedString(@"Destroy", @"")];
+    [[confMatrix cellAtRow:5 column:0] setTitle: NSLocalizedString(@"Delete Immediately", @"")];
     [labelinfo1 setStringValue: NSLocalizedString(@"Uncheck the buttons to allow automatic confirmation", @"")];
     [labelinfo2 setStringValue: NSLocalizedString(@"of file operations", @"")];    
   }

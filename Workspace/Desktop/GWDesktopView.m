@@ -33,6 +33,7 @@
 #import "FSNMetadataProvider.h"
 #import "FSNIconPositionStore.h"
 #import "GWDesktopView.h"
+#import "GWDesktopBackImageBitmap.h"
 #import "GWDesktopBackImageGeometry.h"
 #import "GWDesktopGridGeometry.h"
 #import "GWVolumeRemovalTracker.h"
@@ -191,6 +192,10 @@ static CGFloat desktopScaleFactor(void)
 {
   FSNode *vnode = [FSNode nodeWithPath: vpath];
 
+  /* Every item for this path is a disk from now on, not only the one shown
+   * here: the path bar, a window of its parent folder and its Info window
+   * make their own, and show it with the disk's icon and kind. */
+  [[FSNodeRep sharedInstance] addVolumeAt: vpath];
   [vnode setMountPoint: YES];
   [self removeRepOfSubnode: vnode];
   [self addRepForSubnode: vnode];
@@ -271,6 +276,7 @@ static CGFloat desktopScaleFactor(void)
    * volumes) since they are added to mountedVolumes there but would
    * otherwise never be cleaned up. */
   [mountedVolumes removeObject: vpath];
+  [[FSNodeRep sharedInstance] removeVolumeAt: vpath];
 
   icon = [self repOfSubnodePath: vpath];
 
@@ -1163,7 +1169,11 @@ static CGFloat desktopScaleFactor(void)
 	    }
 	  return;
 	}
-      if (character == ' ')
+      /* In the middle of typing a name the space is part of it
+	 (FSNIconsView); otherwise it looks inside. */
+      if (character == ' '
+	  && ((flags & (NSCommandKeyMask | NSControlKeyMask | NSAlternateKeyMask)) != 0
+	      || [[self selectionModel] isTypingAtTime: [theEvent timestamp]] == NO))
 	{
 	  /* The shared Space handler of the folder windows (Option included);
 	   * the Desktop has no base folder, so an empty -selectedNodes
@@ -1357,6 +1367,12 @@ static CGFloat desktopScaleFactor(void)
 	{
 	  [icon removeFromSuperview];
 	  [icons removeObject: icon];
+	}
+      else
+	{
+	  /* A disk's icon is kept, not made again, so it reads the label
+	   * it may have been given since. */
+	  [icon reloadLabel];
 	}
       i--;
     }
@@ -1590,12 +1606,6 @@ static CGFloat desktopScaleFactor(void)
       NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
       sourcePaths = [pbDict objectForKey: @"paths"];
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
   else
     {
       return NSDragOperationNone;
@@ -1781,14 +1791,6 @@ static CGFloat desktopScaleFactor(void)
 				       atLocalPath: [node path]];
       return;
     }
-  if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [node path]];
-      return;
-    }
 
   sourcePaths = [[pb propertyListForType: NSFilenamesPboardType] mutableCopy];
   AUTORELEASE (sourcePaths);
@@ -1897,6 +1899,25 @@ static CGFloat desktopScaleFactor(void)
 
 - (void)createBackImage:(NSImage *)image
 {
+  /* Each bitmap in the form the backend draws without converting it. */
+  NSArray *reps = [[image representations] copy];
+  NSEnumerator *e = [reps objectEnumerator];
+  NSImageRep *rep;
+
+  while ((rep = [e nextObject]) != nil)
+    {
+      if ([rep isKindOfClass: [NSBitmapImageRep class]])
+        {
+          NSBitmapImageRep *plain = GWDesktopPlainBitmap((NSBitmapImageRep *)rep);
+
+          if (plain != rep)
+            {
+              [image removeRepresentation: rep];
+              [image addRepresentation: plain];
+            }
+        }
+    }
+  RELEASE (reps);
   /* A cached image is drawn through a hidden backend window the size of the
    * wallpaper, and the X server keeps two pixmaps of that size for it for the
    * whole session. The wallpaper is drawn from its bitmap instead. */
@@ -2048,7 +2069,11 @@ static CGFloat desktopScaleFactor(void)
   [toPixels scaleBy: 1.0 / dsf];
   [toPixels translateXBy: origin.x yBy: origin.y];
   [toPixels concat];
-  [ctx setImageInterpolation: NSImageInterpolationHigh];
+  /* The default filter averages all the pixels a picture is reduced from,
+   * as the highest one does, at a fraction of its cost.  The picture is
+   * rendered before the desktop is first shown, and that cost grows with
+   * the monitor's pixels. */
+  [ctx setImageInterpolation: NSImageInterpolationDefault];
 
   if (style == BackImageTileStyle
       && imagePixels.width < pixels.width && imagePixels.height < pixels.height)

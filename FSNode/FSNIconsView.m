@@ -139,6 +139,20 @@ const int FSNMaxLabelTextSize = 16;
   [super dealloc];
 }
 
+/* The window's first key view loop runs through the icons, so this view's
+ * next key view is an icon.  An icon taken out, when another folder is shown,
+ * can outlive the view in the selection, and is freed only while the clip
+ * view lets go of this view: NSClipView then hands the stale icon on as its
+ * own next key view, and closing the window crashed. */
+- (void)willRemoveSubview:(NSView *)subview
+{
+  if ([self nextKeyView] == subview)
+    {
+      [self setNextKeyView: nil];
+    }
+  [super willRemoveSubview: subview];
+}
+
 - (id)init
 {
   self = [super init];
@@ -219,7 +233,6 @@ const int FSNMaxLabelTextSize = 16;
 
       [self registerForDraggedTypes: [NSArray arrayWithObjects:
 						NSFilenamesPboardType,
-					      @"GWLSFolderPboardType",
 					      @"GWRemoteFilenamesPboardType",
 					      NSURLPboardType,
 					      NSStringPboardType,
@@ -2334,23 +2347,12 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 }
 
-- (void)scrollToEdge:(BOOL)top
-{
-  NSRect b = [self bounds];
-  BOOL atMaxY = (top != [self isFlipped]);
-
-  [self scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
-}
-
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
   NSUInteger flags = [theEvent modifierFlags];
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
   unichar character = 0;
-  NSRect vRect, hiddRect;
-  NSPoint p;
-  float x, y, w, h;
   FSNSelectionDirection direction;
 
   if ([characters length] > 0)
@@ -2358,36 +2360,15 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
   switch (character)
     {
+    /* Paging, Home and End only scroll; the selection stays. */
     case NSPageUpFunctionKey:
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      /* Up is toward smaller y in a flipped view (browser, spatial). */
-      y = [self isFlipped] ? p.y - vRect.size.height : p.y + vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
-      return;
-
     case NSPageDownFunctionKey:
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      y = [self isFlipped] ? p.y + vRect.size.height : p.y - vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
+      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
       return;
 
-    /* Home and End only scroll; the selection stays. */
     case NSHomeFunctionKey:
-      [self scrollToEdge: YES];
-      return;
-
     case NSEndFunctionKey:
-      [self scrollToEdge: NO];
+      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
       return;
 
     case NSUpArrowFunctionKey:
@@ -3602,8 +3583,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
   else
     {
-      NSRect r = [self frame];
-      [self scrollRectToVisible: NSMakeRect(0, r.size.height - 1, 1, 1)];
+      /* The top is the far end only for an unflipped view; viewer windows
+       * use a flipped one, where this showed the last row on opening. */
+      FSNScrollViewToEdge(self, YES);
     }
 }
 
@@ -4082,13 +4064,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
       sourcePaths = [pbDict objectForKey: @"paths"];
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
   else
     {
       return NSDragOperationNone;
@@ -4341,14 +4316,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 				       atLocalPath: [node path]];
       return;
     }
-  if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [node path]];
-      return;
-    }
 
   sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
 
@@ -4549,9 +4516,8 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (BOOL)canStartRepNameEditing
 {
-  return (editIcon && ([editIcon isLocked] == NO)
-	  && ([[editIcon node] isMountPoint] == NO)
-	  && ([[editIcon node] isNameLocked] == NO));
+  return (editIcon && ([editIcon isLocked] == NO) &&
+          [[FSNRenameController sharedController] canRenameNode:[editIcon node]]);
 }
 
 - (void)iconNameEditorMouseDown:(NSEvent *)event

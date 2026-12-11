@@ -149,6 +149,7 @@ columnTypeByColumnId(void)
 - (BOOL)defaultAscendingForColumnType:(NSInteger)type;
 - (BOOL)ascendingForColumnType:(NSInteger)type;
 - (void)sortByColumnType:(NSInteger)type ascending:(NSNumber *)ascending;
+- (NSDictionary *)defaultColumnsInfo;
 - (NSDictionary *)defaultColumnInfoForType:(NSInteger)type;
 - (FSNTextCell *)dataCellForColumnType:(NSInteger)type;
 @end
@@ -165,12 +166,14 @@ columnTypeByColumnId(void)
 
 @interface FSNListViewDataSource (ExpansionPrivate)
 - (void)loadExpandedFoldersReloadingUnder:(NSString *)prefix;
+- (void)reloadRowsKeepingSelection;
 - (void)loadExpandedFolders:(BOOL)reloadAll;
 - (void)watchExpandedFolders;
 - (void)watchFolders:(NSSet *)paths;
 - (NSFont *)effectiveFont;
 - (void)updateSortIndicators;
 - (void)resortPreservingSelection;
+- (void)fitColumnsToView;
 - (void)postOptionChange:(NSString *)option;
 - (NSComparisonResult)compareRep:(FSNListViewNodeRep *)r1
                          withRep:(FSNListViewNodeRep *)r2
@@ -400,6 +403,16 @@ columnTypeByColumnId(void)
     }
 }
 
+/* The text cell's size and the room drawing keeps beside it above. */
+- (NSSize)cellSize
+{
+  NSSize size = [super cellSize];
+
+  size.width += nameCell ? FSNListIconXForDepth (depth) - TEXT_CELL_ICON_MARGIN
+                         : leftInset + rightInset;
+  return size;
+}
+
 @end
 
 
@@ -613,32 +626,6 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
 @end
 
 
-static NSString *defaultColumns = @"{ \
-  <*I0> = { \
-    position = <*I0>; \
-    identifier = <*I0>; \
-    width = <*R260>; \
-    minwidth = <*R100>; \
-  }; \
-  <*I2> = { \
-    position = <*I1>; \
-    identifier = <*I2>; \
-    width = <*R120>; \
-    minwidth = <*R120>; \
-  }; \
-  <*I3> = { \
-    position = <*I2>; \
-    identifier = <*I3>; \
-    width = <*R80>; \
-    minwidth = <*R80>; \
-  }; \
-  <*I1> = { \
-    position = <*I3>; \
-    identifier = <*I1>; \
-    width = <*R90>; \
-    minwidth = <*R80>; \
-  }; \
-}";
 
 
 @implementation FSNListViewDataSource
@@ -947,6 +934,70 @@ static NSString *defaultColumns = @"{ \
   [self addColumn: info];
 }
 
+/* A folder that has no columns of its own shows all of the default ones
+ * when they can fit: they give up width to the view.  Widths the user set
+ * and the folder saved are kept as they are.  Name gives first, being the
+ * column that most often ends up wider than
+ * it needs; the others then give in proportion to what they have above
+ * their minimums.  No column goes below its minimum: a view too narrow for
+ * those scrolls sideways instead. */
+- (void)fitColumnsToView
+{
+  NSView *clip = [listView superview];
+  NSArray *columns = [listView tableColumns];
+  NSUInteger count = [columns count];
+  NSTableColumn *name = [listView tableColumnWithIdentifier:
+                                    [NSNumber numberWithInt: FSNInfoNameType]];
+  CGFloat excess, slack = 0;
+  NSUInteger i;
+
+  if ([clip isKindOfClass: [NSClipView class]] == NO || count == 0)
+    {
+      return;
+    }
+  [listView tile];
+  excess = NSMaxX ([listView rectOfColumn: count - 1]) - NSWidth ([clip bounds]);
+  if (excess <= 0)
+    {
+      return;
+    }
+
+  if (name)
+    {
+      CGFloat give = MIN (excess, [name width] - [name minWidth]);
+
+      if (give > 0)
+        {
+          [name setWidth: [name width] - give];
+          excess -= give;
+        }
+    }
+
+  for (i = 0; i < count; i++)
+    {
+      NSTableColumn *c = [columns objectAtIndex: i];
+
+      if (c != name)
+        {
+          slack += MAX ([c width] - [c minWidth], 0);
+        }
+    }
+  if (excess > 0 && slack > 0)
+    {
+      CGFloat share = MIN (excess / slack, 1.0);
+
+      for (i = 0; i < count; i++)
+        {
+          NSTableColumn *c = [columns objectAtIndex: i];
+
+          if (c != name && [c width] > [c minWidth])
+            {
+              [c setWidth: [c width] - ([c width] - [c minWidth]) * share];
+            }
+        }
+    }
+}
+
 - (void)removeColumnWithIdentifier:(NSNumber *)identifier
 {
   if ([identifier intValue] != FSNInfoNameType)
@@ -1181,6 +1232,25 @@ static NSString *defaultColumns = @"{ \
   sortAscending = [ascending boolValue];
 }
 
+/* Name, Date Modified, Size and Type, at their default widths. */
+- (NSDictionary *)defaultColumnsInfo
+{
+  static const NSInteger order[] = { FSNInfoNameType, FSNInfoDateType,
+                                     FSNInfoSizeType, FSNInfoKindType };
+  NSMutableDictionary *cols = [NSMutableDictionary dictionary];
+  NSUInteger i;
+
+  for (i = 0; i < sizeof(order) / sizeof(order[0]); i++)
+    {
+      NSMutableDictionary *col = [[self defaultColumnInfoForType: order[i]] mutableCopy];
+
+      [col setObject: [NSNumber numberWithUnsignedInteger: i] forKey: @"position"];
+      [cols setObject: col forKey: [NSNumber numberWithInteger: order[i]]];
+      RELEASE (col);
+    }
+  return cols;
+}
+
 - (NSDictionary *)defaultColumnInfoForType:(NSInteger)type
 {
   float width = 80.0, minwidth = 80.0;
@@ -1198,6 +1268,10 @@ static NSString *defaultColumns = @"{ \
       minwidth = 120.0;
       break;
     case FSNInfoKindType:
+      /* Kind names run to "Plain Text Document" and longer. */
+      width = 160.0;
+      minwidth = 80.0;
+      break;
     case FSNInfoParentType:
     case FSNInfoExtendedType:
       width = 90.0;
@@ -2134,7 +2208,9 @@ compareOptional(id a, id b)
   rep = [selected objectAtIndex: 0];
   if (inward)
     {
-      if ([self isRepExpandable: rep] && [self isRepExpanded: rep] == NO)
+      /* Option opens every level below too, even when the folder itself
+         is open already. */
+      if ([self isRepExpandable: rep] && ([self isRepExpanded: rep] == NO || recursively))
         {
           [self setRep: rep expanded: YES recursively: recursively];
           return;
@@ -2489,6 +2565,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   NSDictionary *colsDescr;
   NSArray *nodes;
   BOOL keepinfo;
+  BOOL usesDefaults = NO;
 
   BOOL sameNode = (node && [node isEqual: anode]);
 
@@ -2512,9 +2589,10 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	  colsInfo = [info objectForKey: @"list_view_columns"];
 	}
 
-      if ((colsInfo == nil) || ([colsInfo count] == 0))
+      usesDefaults = ((colsInfo == nil) || ([colsInfo count] == 0));
+      if (usesDefaults)
 	{
-	  colsInfo = [defaultColumns propertyList];
+	  colsInfo = [self defaultColumnsInfo];
 	}
 
       colsDescr = [self columnsDescription];
@@ -2523,6 +2601,10 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	{
       [self createColumns: colsInfo];
       [self addDescriptionColumn];
+      if (usesDefaults)
+        {
+          [self fitColumnsToView];
+        }
 
 	}
       else if ([colsDescr isEqual: colsInfo] == NO)
@@ -2534,12 +2616,16 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 	  [self createColumns: colsInfo];
           [self addDescriptionColumn];
+          if (usesDefaults)
+            {
+              [self fitColumnsToView];
+            }
 	}
     }
 
   [listView deselectAll: self];
 
-  nodes = [anode lazySubNodes];
+  nodes = [self subnodesToShowOfNode:anode];
   [nodeReps removeAllObjects];
   generation++;   /* pending loader items for the old contents are stale */
 
@@ -2555,6 +2641,52 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
   DESTROY (lastSelection);
   [self selectionDidChange];
+}
+
+- (NSArray *)subnodesToShowOfNode:(FSNode *)anode
+{
+  return [anode lazySubNodes];
+}
+
+- (void)addRowsForNodes:(NSArray *)nodes
+{
+  NSString *root = [rowModel rootKey];
+  NSUInteger i;
+
+  if (root == nil || [nodes count] == 0) {
+    return;
+  }
+  for (i = 0; i < [nodes count]; i++) {
+    FSNode *anode = [nodes objectAtIndex:i];
+    FSNListViewNodeRep *rep;
+
+    if ([rowModel itemWithKey:[anode path]] != nil) {
+      continue;
+    }
+    rep = [self newRepForSubnode:anode];
+    if (rep != nil) {
+      [rowModel addChild:rep toKey:root];
+      RELEASE(rep);
+    }
+  }
+  generation++;
+  [self reloadRowsKeepingSelection];
+}
+
+- (void)removeRowsForPaths:(NSArray *)paths
+{
+  BOOL removed = NO;
+  NSUInteger i;
+
+  for (i = 0; i < [paths count]; i++) {
+    if ([rowModel removeItemWithKey:[paths objectAtIndex:i]] != nil) {
+      removed = YES;
+    }
+  }
+  if (removed) {
+    [self reloadRowsKeepingSelection];
+    [self selectionDidChange];
+  }
 }
 
 - (NSDictionary *)readNodeInfo
@@ -3454,8 +3586,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
     {
       FSNListViewNodeRep *rep = [nodeReps objectAtIndex: row];
       FSNode *nd = [rep node];
-      BOOL canedit = (([rep isLocked] == NO) && ([nd isMountPoint] == NO)
-		      && ([nd isNameLocked] == NO));
+      BOOL canedit =
+          (([rep isLocked] == NO) && [[FSNRenameController sharedController] canRenameNode:nd]);
 
       if (canedit)
 	{
@@ -3660,13 +3792,6 @@ doCommandBySelector:(SEL)command
       else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
 	{
 	  NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
-      else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
 	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
 
 	  sourcePaths = [pbDict objectForKey: @"paths"];
@@ -3914,17 +4039,6 @@ doCommandBySelector:(SEL)command
 
           [desktopApp concludeRemoteFilesDragOperation: pbData
                                            atLocalPath: [node path]];
-          isDragTarget = NO;
-          dndTarget = nil;
-          dndValidRect = NSZeroRect;
-          return;
-        }
-      if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-        {
-          NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-          [desktopApp lsfolderDragOperation: pbData
-                            concludedAtPath: [node path]];
           isDragTarget = NO;
           dndTarget = nil;
           dndValidRect = NSZeroRect;
@@ -4525,14 +4639,6 @@ doCommandBySelector:(SEL)command
       sourcePaths = [pbDict objectForKey: @"paths"];
 
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-
-    }
   else
     {
       return NSDragOperationNone;
@@ -4647,14 +4753,6 @@ doCommandBySelector:(SEL)command
 				       atLocalPath: [node path]];
       return;
 
-    }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [node path]];
-      return;
     }
 
   sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
@@ -4914,7 +5012,6 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
       [self registerForDraggedTypes: [NSArray arrayWithObjects:
                                                 NSFilenamesPboardType,
-					      @"GWLSFolderPboardType",
 					      @"GWRemoteFilenamesPboardType",
 					      NSURLPboardType,
 					      NSStringPboardType,
@@ -4966,9 +5063,14 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
 #pragma mark - Selection
 
+- (FSNSelectionModel *)selectionModel
+{
+  return selectionModel;
+}
+
 - (NSString *)selectionModel:(FSNSelectionModel *)model nameOfItem:(id)item
 {
-  return [[(FSNListViewNodeRep *)item node] name];
+  return [[(FSNListViewNodeRep *)item node] displayName];
 }
 
 - (void)syncSelectionModel
@@ -5281,23 +5383,12 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
     }
 }
 
-- (void)scrollToEdge:(BOOL)top
-{
-  NSRect b = [self bounds];
-  BOOL atMaxY = (top != [self isFlipped]);
-
-  [self scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
-}
-
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
   NSUInteger flags = [theEvent modifierFlags];
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
   unichar character = 0;
-  NSRect vRect, hiddRect;
-  NSPoint p;
-  float x, y, w, h;
 
   if ([characters length] > 0)
     {
@@ -5306,37 +5397,16 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
   switch (character)
     {
+    /* Paging, Home and End only scroll; the selection stays. */
     case NSPageUpFunctionKey:
-      [dsource stopRepNameEditing];
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      y = p.y - vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
-      return;
-
     case NSPageDownFunctionKey:
       [dsource stopRepNameEditing];
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      y = p.y + vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
+      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
       return;
 
-    /* Home and End only scroll; the selection stays. */
     case NSHomeFunctionKey:
-      [self scrollToEdge: YES];
-      return;
-
     case NSEndFunctionKey:
-      [self scrollToEdge: NO];
+      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
       return;
 
     case NSUpArrowFunctionKey:
@@ -5363,6 +5433,10 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
      * and collapses them with the left one, the whole tree with option. */
     case NSRightArrowFunctionKey:
     case NSLeftArrowFunctionKey:
+      /* Command- and Control-arrows go back and forward in the window's
+         history, further up. */
+      if (flags & (NSCommandKeyMask | NSControlKeyMask))
+        break;
       [dsource stopRepNameEditing];
       [dsource moveIntoSelection: (character == NSRightArrowFunctionKey)
                      recursively: (([theEvent modifierFlags] & NSAlternateKeyMask) != 0)];

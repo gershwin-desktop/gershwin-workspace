@@ -30,6 +30,7 @@
 #import "Workspace.h"
 #import "GWDesktopManager.h"
 #import "FSNSpringLoader.h"
+#import "FSNSelectionModel.h"
 #import "../LookInside/GWLookInsideController.h"
 
 // Forward declare methods to avoid warnings
@@ -37,6 +38,7 @@
 - (NSArray *)lastSelection;
 - (void)openSelection;
 - (void)openSelectionAsFolder;
+- (id)nodeView;
 @end
 
 
@@ -234,10 +236,19 @@
   if ([characters length] > 0 && [characters characterAtIndex: 0] == ' ')
     {
       /* Same handler as the Desktop's Space bar; Option opens straight
-       * into full screen.  Get Info's Attributes/Contents inspector -
-       * what Space used to open here - stays reachable only from its own
-       * menu item. */
+       * into full screen. */
       id del = [self delegate];
+      id responder = [self firstResponder];
+
+      /* In the middle of typing a name such as "my doc" the space is part
+       * of the name: the item view gets it as a normal key. */
+      if ((flags & (NSCommandKeyMask | NSControlKeyMask | NSAlternateKeyMask)) == 0
+          && [responder conformsToProtocol: @protocol(FSNSelectionModelOwner)]
+          && [[(id<FSNSelectionModelOwner>)responder selectionModel]
+               isTypingAtTime: [theEvent timestamp]])
+        {
+          return NO;
+        }
       NSArray *selection = nil;
       id baseNode = nil;
 
@@ -265,11 +276,43 @@
   return NO;
 }
 
+/* Typing in a folder window selects in its items, whatever has the focus:
+ * a window just opened, or whose sidebar or toolbar was clicked last, has
+ * no focused item view, and the keys would otherwise reach only the window.
+ * Command and Control combinations stay with the window's own shortcuts. */
+- (BOOL)passKeyToNodeView:(NSEvent *)theEvent
+{
+  id delegate = [self delegate];
+  id nodeView;
+
+  if ([theEvent modifierFlags] & (NSCommandKeyMask | NSControlKeyMask))
+    {
+      return NO;
+    }
+  if ([delegate respondsToSelector: @selector(nodeView)] == NO)
+    {
+      return NO;
+    }
+  nodeView = [delegate nodeView];
+  if (nodeView == nil || [self firstResponder] == nodeView
+      || [self makeFirstResponder: nodeView] == NO)
+    {
+      return NO;
+    }
+  [nodeView keyDown: theEvent];
+  return YES;
+}
+
 - (void)keyDown:(NSEvent *)theEvent 
 {
   unsigned flags = [theEvent modifierFlags];
   NSString *characters = [theEvent characters];
   unichar character = 0;
+
+  if ([self passKeyToNodeView: theEvent])
+    {
+      return;
+    }
 		
   if ([characters length] > 0)
     {

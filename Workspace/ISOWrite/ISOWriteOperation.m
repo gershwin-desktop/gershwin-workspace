@@ -7,7 +7,10 @@
 #import "ISOWriteOperation.h"
 #import "BlockDeviceInfo.h"
 #import "DeviceEraseConfirmation.h"
-#import "ISOWriteProgressWindow.h"
+#import "AppearanceMetrics.h"
+#import "FSNode.h"
+#import "FSNodeRep.h"
+#import "GWProgressEstimate.h"
 #import "../GWUnmountHelper.h"
 
 #import <AppKit/AppKit.h>
@@ -175,10 +178,6 @@
     _cancelled = NO;
     _verifyAfterWrite = YES;
     _bytesWritten = 0;
-    
-    /* Create progress window */
-    _progressWindow = [[ISOWriteProgressWindow alloc] init];
-    [_progressWindow setDelegate:self];
   }
   return self;
 }
@@ -192,7 +191,7 @@
   RELEASE(_devicePath);
   RELEASE(_deviceInfo);
   RELEASE(_startTime);
-  RELEASE(_progressWindow);
+  RELEASE(_estimate);
   
   [super dealloc];
 }
@@ -256,26 +255,36 @@
   [self performUnmountAndWrite];
 }
 
-- (IBAction)cancel:(id)sender
+- (void)progressRowDidRequestStop:(GWProgressRow *)row
 {
-  if (_state == ISOWriteStateWriting || _state == ISOWriteStateVerifying) {
+  if (_state == ISOWriteStateWriting) {
     _cancelled = YES;
-    _state = ISOWriteStateCancelled;
-    
-    NSInteger result = NSRunAlertPanel(
-      NSLocalizedString(@"Write Cancelled", @""),
-      NSLocalizedString(@"The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use.", @""),
-      NSLocalizedString(@"OK", @""),
-      nil, nil);
-    (void)result;
+    [row setStopEnabled:NO];
+    [row setStatus:NSLocalizedString(@"Stopping...", @"")];
   }
 }
 
-- (void)showProgressWindow
+/* The row goes when the operation ends, before any alert about how it
+ * ended, so the alert is not shown over a row that still looks busy. */
+- (void)removeProgressRow
 {
-  if (_progressWindow) {
-    [_progressWindow show];
+  if (_row != nil) {
+    [[GWProgressPanel sharedPanel] removeRow:_row];
+    _row = nil;
   }
+}
+
+- (void)showProgressRowWithTitle:(NSString *)format
+{
+  if (_row == nil) {
+    _row = [[GWProgressPanel sharedPanel] addRowWithDelegate:self];
+    [_row setIcon:[[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_PROGRESS_ICON_SIDE
+                                                 forNode:[FSNode nodeWithPath:_isoPath]]];
+  }
+  [_row setTitle:[NSString stringWithFormat:format, [_isoPath lastPathComponent]]];
+  [_row setStatus:nil];
+  [_row setIndeterminate:YES];
+  DESTROY(_estimate);
 }
 
 - (NSString *)stateDescription
@@ -312,14 +321,7 @@
   [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
     _state = ISOWriteStateFailed;
     
-    /* Close progress window FIRST before showing error */
-    if (_progressWindow) {
-      @try {
-        [_progressWindow close];
-        DESTROY(_progressWindow);
-      } @catch (NSException *e) {
-      }
-    }
+    [self removeProgressRow];
     
     @try {
       NSRunAlertPanel(
@@ -343,12 +345,7 @@
 {
   _state = ISOWriteStateUnmounting;
   
-  /* Update status */
-  [_progressWindow setStatus:NSLocalizedString(@"Unmounting partitions...", @"")];
-  [_progressWindow setSourcePath:_isoPath];
-  [_progressWindow setDestinationPath:_devicePath];
-  [_progressWindow setIndeterminate:YES];
-  [self showProgressWindow];
+  [self showProgressRowWithTitle:NSLocalizedString(@"Preparing to write “%@”...", @"")];
   
   /* Unmount all partitions on the device */
   BOOL unmountSuccess = [self unmountAllPartitions];
@@ -786,7 +783,7 @@
   NSString *failureLocation = nil;
   
   /* Verify first 10MB */
-  [self updateVerificationProgress:10.0 status:@"Verifying beginning of image..."];
+  [self updateVerificationProgress:10.0];
   NSData *isoFirst = [isoHandle readDataOfLength:verifyChunkSize];
   /* A failed read must count as a mismatch: a negative length would make
    * NSData read far past the buffer. */
@@ -801,7 +798,7 @@
   
   /* Verify middle 10MB */
   if (allMatch && _isoSize > verifyChunkSize * 2) {
-    [self updateVerificationProgress:50.0 status:@"Verifying middle of image..."];
+    [self updateVerificationProgress:50.0];
     unsigned long long middleOffset = (_isoSize / 2) - (verifyChunkSize / 2);
     
     [isoHandle seekToFileOffset:middleOffset];
@@ -820,7 +817,7 @@
   
   /* Verify last 10MB */
   if (allMatch) {
-    [self updateVerificationProgress:90.0 status:@"Verifying end of image..."];
+    [self updateVerificationProgress:90.0];
     unsigned long long lastOffset = (_isoSize > verifyChunkSize) ? (_isoSize - verifyChunkSize) : 0;
     
     [isoHandle seekToFileOffset:lastOffset];
@@ -865,35 +862,40 @@
     [_delegate isoWriteOperationDidStart:self];
   }
   
-  [_progressWindow setStatus:NSLocalizedString(@"Writing image to device...", @"")];
-  [_progressWindow setSourcePath:_isoPath];
-  [_progressWindow setDestinationPath:_devicePath];
-  [_progressWindow setIndeterminate:NO];
-  [_progressWindow setProgress:0.0];
+  [self showProgressRowWithTitle:NSLocalizedString(@"Writing “%@”", @"")];
+  _estimate = [[GWProgressEstimate alloc]
+      initWithTotal:(double)_isoSize
+          startTime:[NSDate timeIntervalSinceReferenceDate]];
+  [_row setIndeterminate:NO];
+  [_row setMaxValue:(double)_isoSize];
+  [_row setDoubleValue:0.0];
 }
 
 - (void)verifyDidStart
 {
-  [_progressWindow setStatus:NSLocalizedString(@"Verifying...", @"")];
-  [_progressWindow setIndeterminate:NO];
-  [_progressWindow setProgress:0.0];
+  [self showProgressRowWithTitle:NSLocalizedString(@"Verifying “%@”", @"")];
+  /* Verification reads a few samples and cannot be stopped half way. */
+  [_row setStopEnabled:NO];
+  [_row setIndeterminate:NO];
+  [_row setMaxValue:100.0];
+  [_row setDoubleValue:0.0];
 }
 
-- (void)updateVerificationProgress:(double)progress status:(NSString *)status
+- (void)updateVerificationProgress:(double)progress
 {
-  [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-    [_progressWindow setProgress:progress];
-  } waitUntilDone: NO];
-  if (status) {
-    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-      [_progressWindow setStatus:status];
-    } waitUntilDone: NO];
-  }
+  [self performSelectorOnMainThread:@selector(showVerificationProgress:)
+                         withObject:[NSNumber numberWithDouble:progress]
+                      waitUntilDone:NO];
+}
+
+- (void)showVerificationProgress:(NSNumber *)progress
+{
+  [_row setDoubleValue:[progress doubleValue]];
 }
 
 - (void)writeDidComplete
 {
-  [_progressWindow close];
+  [self removeProgressRow];
   
   if ([_delegate respondsToSelector:@selector(isoWriteOperationDidComplete:)]) {
     [_delegate isoWriteOperationDidComplete:self];
@@ -908,11 +910,17 @@
 
 - (void)writeWasCancelled
 {
-  [_progressWindow close];
-  
+  [self removeProgressRow];
+
   if ([_delegate respondsToSelector:@selector(isoWriteOperationWasCancelled:)]) {
     [_delegate isoWriteOperationWasCancelled:self];
   }
+
+  NSRunAlertPanel(
+    NSLocalizedString(@"Write Cancelled", @""),
+    NSLocalizedString(@"The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use.", @""),
+    NSLocalizedString(@"OK", @""),
+    nil, nil);
 }
 
 - (void)startProgressTimer
@@ -942,15 +950,14 @@
   /* Calculate speed and ETA */
   NSTimeInterval elapsed = [[NSDate date] timeIntervalSinceDate:_startTime];
   double bytesPerSecond = (elapsed > 0) ? ((double)_bytesWritten / elapsed) : 0;
-  
-  unsigned long long remaining = _isoSize - _bytesWritten;
-  NSTimeInterval eta = (bytesPerSecond > 0) ? ((double)remaining / bytesPerSecond) : 0;
-  
-  [_progressWindow setProgress:progress
-                  bytesWritten:_bytesWritten
-                    totalBytes:_isoSize
-                  transferRate:bytesPerSecond
-                           eta:eta];
+
+  [_estimate setDone:(double)_bytesWritten atTime:[NSDate timeIntervalSinceReferenceDate]];
+  [_row setDoubleValue:[_estimate done]];
+  if (!_cancelled) {
+    [_row setStatus:[GWProgressEstimate descriptionOfBytes:[_estimate done]
+                                                   ofTotal:(double)_isoSize
+                                          secondsRemaining:[_estimate secondsRemaining]]];
+  }
   
   if ([_delegate respondsToSelector:@selector(isoWriteOperation:didUpdateProgress:bytesWritten:totalBytes:transferRate:)]) {
     [_delegate isoWriteOperation:self
@@ -959,13 +966,6 @@
                      totalBytes:_isoSize
                    transferRate:bytesPerSecond];
   }
-}
-
-#pragma mark - ISOWriteProgressDelegate
-
-- (void)progressWindowDidRequestCancel:(id)sender
-{
-  [self cancel:sender];
 }
 
 /* GNUstep replacement for dispatch_async/sync(main_queue): run a block on

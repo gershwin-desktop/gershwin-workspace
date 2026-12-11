@@ -1143,6 +1143,24 @@ FSNFinderDateDescription(NSDate *date, NSDate *now, BOOL relative, NSDictionary 
                    [day descriptionWithCalendarFormat: word (@"Date format")], time];
 }
 
+void FSNScrollViewByPage(NSView *view, BOOL down)
+{
+  NSRect visible = [view visibleRect];
+  /* On screen down is toward larger y only in a flipped view. */
+  CGFloat step = (down == [view isFlipped]) ? NSHeight(visible) : -NSHeight(visible);
+
+  visible.origin.y += step;
+  [view scrollRectToVisible: visible];
+}
+
+void FSNScrollViewToEdge(NSView *view, BOOL top)
+{
+  NSRect b = [view bounds];
+  BOOL atMaxY = (top != [view isFlipped]);
+
+  [view scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
+}
+
 unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags)
 {
   unsigned modifiers = FSNSelectionModifierNone;

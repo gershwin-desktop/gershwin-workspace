@@ -75,15 +75,54 @@ collect_tree(NSString *root, NSMutableArray *entries, NSFileManager *fm)
     }
 }
 
+/* How far one archive call has got, for its progress observer. */
+typedef struct
+{
+  id<GWMetaArchiveProgress> observer;
+  unsigned long long done;
+  unsigned long long total;
+  BOOL stopped;
+} GWArchiveProgress;
+
+/* Moves the count to done and asks the observer whether to go on. */
+static BOOL
+progress_report(GWArchiveProgress *progress, unsigned long long done)
+{
+  if (progress == NULL || progress->observer == nil)
+    {
+      return YES;
+    }
+  progress->done = done;
+  if (![progress->observer archiveDidProcessBytes: done ofTotal: progress->total])
+    {
+      progress->stopped = YES;
+    }
+  return !progress->stopped;
+}
+
+static NSError *
+stopped_error(void)
+{
+  return [NSError errorWithDomain: NSCocoaErrorDomain
+                             code: NSUserCancelledError
+                         userInfo: nil];
+}
+
 static int
-copy_fd_to_archive(struct archive *a, int fd)
+copy_fd_to_archive(struct archive *a, int fd, GWArchiveProgress *progress)
 {
   char buf[WRITE_BLOCK_SIZE];
   ssize_t n;
   while ((n = read(fd, buf, sizeof(buf))) > 0)
     {
       if (archive_write_data(a, buf, (size_t)n) < 0)
-        return ARCHIVE_FATAL;
+        {
+          return ARCHIVE_FATAL;
+        }
+      if (progress && !progress_report(progress, progress->done + (unsigned long long)n))
+        {
+          return ARCHIVE_FATAL;
+        }
     }
   return (n == 0) ? ARCHIVE_OK : ARCHIVE_FATAL;
 }
@@ -192,7 +231,8 @@ write_macosx_entry(struct archive *a, NSString *arcname, NSData *appleDouble)
  * Add a single file + optional __MACOSX companion to the archive.
  */
 static int
-add_file_to_archive(struct archive *a, NSString *path, NSString *arcname)
+add_file_to_archive(struct archive *a, NSString *path, NSString *arcname,
+                    GWArchiveProgress *progress)
 {
   struct stat st;
   const char *cpath = GW_FSREP(path);
@@ -217,7 +257,7 @@ add_file_to_archive(struct archive *a, NSString *path, NSString *arcname)
       int fd = open(cpath, O_RDONLY);
       if (fd >= 0)
         {
-          r = copy_fd_to_archive(a, fd);
+          r = copy_fd_to_archive(a, fd, progress);
           close(fd);
         }
     }
@@ -264,7 +304,7 @@ add_dir_to_archive(struct archive *a, NSString *path, NSString *arcname)
  * ------------------------------------------------------------------ */
 
 static int
-copy_archive_data_to_fd(struct archive *a, int fd)
+copy_archive_data_to_fd(struct archive *a, int fd, GWArchiveProgress *progress)
 {
   const void *buf;
   size_t size;
@@ -279,6 +319,11 @@ copy_archive_data_to_fd(struct archive *a, int fd)
       ssize_t written = write(fd, buf, size);
       if (written < 0 || (size_t)written != size)
         return ARCHIVE_FATAL;
+      if (progress
+          && !progress_report(progress, (unsigned long long)archive_filter_bytes(a, -1)))
+        {
+          return ARCHIVE_FATAL;
+        }
     }
 }
 
@@ -480,6 +525,16 @@ apply_appledouble(NSData *ad, NSString *destPath, NSString **why)
           toArchiveAt:(NSString *)outputPath
                 error:(NSError **)error
 {
+  return [self compressPaths: filePaths toArchiveAt: outputPath progress: nil error: error];
+}
+
++ (BOOL)compressPaths:(NSArray *)filePaths
+          toArchiveAt:(NSString *)outputPath
+             progress:(id<GWMetaArchiveProgress>)observer
+                error:(NSError **)error
+{
+  GWArchiveProgress progress = { observer, 0, 0, NO };
+
   if (!filePaths || [filePaths count] == 0)
     {
       if (error)
@@ -553,6 +608,18 @@ apply_appledouble(NSData *ad, NSString *destPath, NSString **why)
       return NO;
     }
 
+  if (observer != nil)
+    {
+      for (i = 0; i < [allFiles count]; i++)
+        {
+          struct stat st;
+          if (lstat(GW_FSREP([allFiles objectAtIndex: i]), &st) == 0 && S_ISREG(st.st_mode))
+            {
+              progress.total += (unsigned long long)st.st_size;
+            }
+        }
+    }
+
   BOOL ok = YES;
   NSUInteger prefixLen = [commonParent length];
   if (![commonParent hasSuffix: @"/"]) prefixLen++;
@@ -565,7 +632,16 @@ apply_appledouble(NSData *ad, NSString *destPath, NSString **why)
       [fm fileExistsAtPath: fp isDirectory: &isDir];
 
       int r = isDir ? add_dir_to_archive(a, fp, arcname)
-                     : add_file_to_archive(a, fp, arcname);
+                     : add_file_to_archive(a, fp, arcname, &progress);
+      if (progress.stopped)
+        {
+          if (error)
+            {
+              *error = stopped_error();
+            }
+          ok = NO;
+          break;
+        }
       if (r < ARCHIVE_WARN)
         {
           if (error)
@@ -598,6 +674,15 @@ apply_appledouble(NSData *ad, NSString *destPath, NSString **why)
                   toDir:(NSString *)destDir
                  error:(NSError **)error
 {
+  return [self extractArchive: archivePath toDir: destDir progress: nil error: error];
+}
+
++ (BOOL)extractArchive:(NSString *)archivePath
+                  toDir:(NSString *)destDir
+               progress:(id<GWMetaArchiveProgress>)observer
+                  error:(NSError **)error
+{
+  GWArchiveProgress progress = { observer, 0, 0, NO };
   NSFileManager *fm = [NSFileManager defaultManager];
 
   /* Only a folder this call creates may take the metadata of the archive's
@@ -760,6 +845,14 @@ apply_appledouble(NSData *ad, NSString *destPath, NSString **why)
       return NO;
     }
 
+  /* The second pass reads the whole archive once, so the bytes it has
+   * read measure how far it has got. */
+  if (observer != nil)
+    {
+      progress.total = [[[fm fileAttributesAtPath: archivePath traverseLink: YES]
+                          objectForKey: NSFileSize] unsignedLongLongValue];
+    }
+
   /* Canonical destination used for the per-entry Zip-Slip check below. */
   NSString *canonicalDest = [destDir stringByStandardizingPath];
 
@@ -830,9 +923,18 @@ apply_appledouble(NSData *ad, NSString *destPath, NSString **why)
                         O_WRONLY | O_CREAT | O_TRUNC, openmode);
           if (fd >= 0)
             {
-              if (copy_archive_data_to_fd(a, fd) != ARCHIVE_OK)
+              if (copy_archive_data_to_fd(a, fd, &progress) != ARCHIVE_OK)
                 {
                   close(fd);
+                  if (progress.stopped)
+                    {
+                      if (error)
+                        {
+                          *error = stopped_error();
+                        }
+                      ok = NO;
+                      break;
+                    }
                   if (error)
                     *error = [NSError errorWithDomain: @"GWMetaArchive" code: 16
                       userInfo: @{NSLocalizedDescriptionKey:

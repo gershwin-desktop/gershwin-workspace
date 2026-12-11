@@ -8,6 +8,7 @@
  */
 
 #import "FSNSelectionModel.h"
+#import "FSNNameCompare.h"
 
 const NSTimeInterval FSNTypeSelectTimeout = 1.0;
 
@@ -320,10 +321,17 @@ enum {
 
   if (from == nil)
     {
-      /* The reference selects the first item with Down and the last one
-         with every other arrow. */
-      target = (direction == FSNSelectionDirectionDown)
-        ? [_items objectAtIndex: 0] : [_items lastObject];
+      /* An icon view starts at the top-left icon whichever arrow it is,
+         as the classic desktop does; a list starts at the first row with
+         Down and at the last one with Up. */
+      if (_style == FSNSelectionStyleIcon || direction != FSNSelectionDirectionUp)
+        {
+          target = [_items objectAtIndex: 0];
+        }
+      else
+        {
+          target = [_items lastObject];
+        }
       [self selectOnly: target];
       return YES;
     }
@@ -398,10 +406,19 @@ enum {
   if ([characters length] == 0 || [_items count] == 0)
     return NO;
 
-  if (_typeBuffer != nil && (time - _lastTypeTime) < FSNTypeSelectTimeout)
-    prefix = [_typeBuffer stringByAppendingString: characters];
+  if ([self isTypingAtTime: time])
+    {
+      prefix = [_typeBuffer stringByAppendingString: characters];
+    }
+  else if ([characters hasPrefix: @" "])
+    {
+      /* No name starts with the space bar: it looks inside instead. */
+      return NO;
+    }
   else
-    prefix = characters;
+    {
+      prefix = characters;
+    }
   ASSIGN(_typeBuffer, prefix);
   _lastTypeTime = time;
 
@@ -420,7 +437,7 @@ enum {
         }
       /* Without a match the reference lands on the name that would follow
          the typed text. */
-      if ([name caseInsensitiveCompare: prefix] == NSOrderedDescending)
+      if (FSNCompareNames(name, prefix) == NSOrderedDescending)
         {
           found = item;
           break;
@@ -432,6 +449,11 @@ enum {
 
   [self selectOnly: found];
   return YES;
+}
+
+- (BOOL)isTypingAtTime:(NSTimeInterval)time
+{
+  return (_typeBuffer != nil && (time - _lastTypeTime) < FSNTypeSelectTimeout);
 }
 
 - (void)resetTypeSelect
@@ -499,6 +521,7 @@ enum {
   NSRect from;
   NSUInteger best = NSNotFound;
   CGFloat bestDistance = 0;
+  BOOL bestInLine = NO;
   NSUInteger i;
   BOOL horizontal = (direction == FSNSelectionDirectionLeft
                      || direction == FSNSelectionDirectionRight);
@@ -518,30 +541,56 @@ enum {
   for (i = 0; i < count; i++)
     {
       NSRect r = rects[i];
-      CGFloat delta;
+      CGFloat delta, across, distance;
       BOOL inLine;
 
       if (i == index)
-        continue;
+        {
+          continue;
+        }
 
       if (horizontal)
         {
           inLine = (NSMaxY(r) > NSMinY(from) && NSMinY(r) < NSMaxY(from));
           delta = NSMidX(r) - NSMidX(from);
+          across = fabs(NSMidY(r) - NSMidY(from));
         }
       else
         {
           inLine = (NSMaxX(r) > NSMinX(from) && NSMinX(r) < NSMaxX(from));
           delta = NSMidY(r) - NSMidY(from);
+          across = fabs(NSMidX(r) - NSMidX(from));
+        }
+      delta *= sign;
+
+      if (delta <= 0)
+        {
+          continue;
         }
 
-      if (inLine == NO || delta * sign <= 0)
-        continue;
+      if (inLine)
+        {
+          distance = delta;
+        }
+      else if (across <= delta)
+        {
+          /* Icons placed by hand rarely line up: one within 45 degrees of
+             the arrow still counts, after every lined-up one, and the more
+             off course the further. A grid's next row never qualifies
+             sideways, so moving never wraps. */
+          distance = delta + 2 * across;
+        }
+      else
+        {
+          continue;
+        }
 
-      if (best == NSNotFound || delta * sign < bestDistance)
+      if (best == NSNotFound || (inLine && bestInLine == NO)
+          || (inLine == bestInLine && distance < bestDistance))
         {
           best = i;
-          bestDistance = delta * sign;
+          bestDistance = distance;
+          bestInLine = inLine;
         }
     }
 
@@ -641,8 +690,9 @@ enum {
 
       [pairs addObject: [NSArray arrayWithObjects: (name ? name : @""), item, nil]];
     }
+  /* The order the views sort by name in, so Tab never jumps around. */
   [pairs sortUsingComparator: ^NSComparisonResult(id a, id b) {
-    return [[a objectAtIndex: 0] caseInsensitiveCompare: [b objectAtIndex: 0]];
+    return FSNCompareNames([a objectAtIndex: 0], [b objectAtIndex: 0]);
   }];
   for (i = 0; i < [pairs count]; i++)
     [ordered addObject: [[pairs objectAtIndex: i] objectAtIndex: 1]];

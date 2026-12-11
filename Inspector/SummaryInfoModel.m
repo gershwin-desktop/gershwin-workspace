@@ -12,6 +12,7 @@
 
 @synthesize itemCount = _itemCount;
 @synthesize folderCount = _folderCount;
+@synthesize containedItemCount = _containedCount;
 @synthesize totalBytes = _totalBytes;
 @synthesize finished = _finished;
 @synthesize kinds = _kinds;
@@ -63,6 +64,7 @@
         {
           break;
         }
+      _containedCount++;
       if ([[a fileType] isEqual: NSFileTypeRegular])
         {
           sum += [a fileSize];

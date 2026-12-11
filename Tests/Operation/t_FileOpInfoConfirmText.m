@@ -83,11 +83,18 @@ main(void)
                                     destination: @"/b"],
              @"Move one item from the Recycler\nto: /b?",
              "move out of the Recycler names only the destination");
-  PASS_EQUAL([c confirmationMessageForOperation: NSWorkspaceDestroyOperation
-                                      itemCount: 4
-                                         source: @"/a"
-                                    destination: nil],
-             @"Delete the selected objects?", "delete is unchanged");
+  PASS_EQUAL([[c eraseConfirmationForOperation: NSWorkspaceDestroyOperation
+                                          names: [NSArray arrayWithObject: @"Notes"]]
+                objectAtIndex: 0],
+             @"Are you sure you want to delete “Notes”?",
+             "deleting immediately names the item");
+  PASS_EQUAL([[c eraseConfirmationForOperation: NSWorkspaceDestroyOperation
+                                          names: (@[ @"a", @"b" ])]
+                objectAtIndex: 2],
+             @"Delete", "the button that deletes says so");
+  PASS([c eraseConfirmationForOperation: NSWorkspaceRecycleOperation
+                                  names: [NSArray arrayWithObject: @"a"]] == nil,
+       "moving to the Trash is not an erase");
 
   /* The sentences must be looked up where they live: the table of the
    * application (Workspace/Resources), through the same call the code uses.
@@ -154,6 +161,27 @@ main(void)
                                     destination: @"/b"],
              @"Ein Element verschieben von: /a\nnach: /b?",
              "the German UI shows the German move sentence");
+
+  setLang(@"English");
+  PASS_EQUAL([c replaceQuestionForOperation: NSWorkspaceCopyOperation
+                                      names: [NSArray arrayWithObject: @"Notes"]],
+             @"An item named “Notes” already exists in this location. Do you want to replace it with the one you’re copying?",
+             "a single clash names the item");
+  PASS_EQUAL([c replaceQuestionForOperation: NSWorkspaceMoveOperation
+                                      names: (@[ @"a", @"b" ])],
+             @"2 items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?",
+             "several clashes give their number");
+  setLang(@"German");
+  PASS_EQUAL([c replaceQuestionForOperation: NSWorkspaceCopyOperation
+                                      names: [NSArray arrayWithObject: @"Notes"]],
+             @"Ein Objekt mit dem Namen „Notes“ ist an diesem Ort bereits vorhanden. Möchten Sie es durch das Objekt ersetzen, das Sie kopieren?",
+             "the German UI asks in German");
+
+  PASS_EQUAL([c sentenceForError: @"no such file or directory!"],
+             @"No such file or directory.",
+             "an error reads as a sentence, not a shout");
+  PASS_EQUAL([c sentenceForError: @"Permission denied."], @"Permission denied.",
+             "a sentence stays as it is");
   [arp release];
   return 0;
 }

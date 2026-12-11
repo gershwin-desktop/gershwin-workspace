@@ -73,6 +73,8 @@ extern NSString * const GWFinderInfoErrorDomain;
 
 /** Replace the custom icon with the image, rendered into an icns container. */
 - (BOOL)setCustomIconFromImage:(NSImage *)image;
+/** Replace the custom icon with an icon family as it is; nil clears it. */
+- (void)setCustomIconICNS:(NSData *)icns;
 - (void)clearCustomIcon;
 
 /** Writes every field back to the file.  A locked file is unlocked for the
@@ -81,8 +83,3 @@ extern NSString * const GWFinderInfoErrorDomain;
 
 @end
 
-/** Builders for the on-disk custom icon payload. */
-@interface FinderInfoIconBuilder : NSObject
-/** icns container with PNG elements ic07/ic08/ic09. */
-+ (NSData *)icnsDataFromImage:(NSImage *)image;
-@end

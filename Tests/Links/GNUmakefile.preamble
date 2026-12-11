@@ -9,7 +9,7 @@ ADDITIONAL_LDFLAGS += -Wl,--defsym=__start___objc_constant_string=0 \
 # The fork readers and writers are GSFileMetadata's; it references
 # NSImage/NSColor, hence gnustep-gui.
 GSMETA_OBJS = ../../FSNode/FSNAliasIcon.m \
-              ../../GWMetadata/GSFileMetadata.m \
+              ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
               ../../GWMetadata/GSAppleDouble.m \
               ../../GWMetadata/GWMetaXattr.m
 t_AliasFile_OBJC_FILES += ../../FSNode/FSNAlias.m ../../FSNode/FSNAliasFile.m \

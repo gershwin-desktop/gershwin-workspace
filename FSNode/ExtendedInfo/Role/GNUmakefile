@@ -28,7 +28,6 @@ Role_LANGUAGES = \
 #Role_LOCALIZED_RESOURCE_FILES = Localizable.strings
 
 Role_RESOURCE_FILES = \
-	Resources/Localizable.strings \
 	Resources/*.lproj \
 
 

@@ -1,14 +1,9 @@
 /*
  * GWViewerBrowserPreview.m
  *
- * Rightmost pane of the browser viewer: shows the same information as the
- * Get Info Inspector window, but in a compact fixed-width pane.  A popup
- * button at the top switches between the Info, Contents and Comments
- * inspectors, whose views are swapped in the content box below - exactly
- * like the Inspector window.  The pane reuses the Inspector framework's
- * Attributes (Info), Contents and Annotations (Comments) classes, and acts
- * as the minimal "inspector" adapter they need for watchers, the desktop
- * application and window title updates.
+ * Rightmost pane of a folder window: a picture of the selected item, its
+ * name, what it is, its size and dates, and a button to its Info window,
+ * where everything else about it is.
  *
  * Copyright (C) 2026 Free Software Foundation, Inc.
  *
@@ -22,55 +17,15 @@
 
 #import <AppKit/AppKit.h>
 #import "GWViewerBrowserPreview.h"
-#import "Attributes.h"
-#import "Contents.h"
-#import "Annotations.h"
+#import "AppearanceMetrics.h"
+#import "FSNFunctions.h"
 #import "FSNode.h"
+#import "FSNodeRep.h"
+#import "InfoControls.h"
+#import "InfoModel.h"
 #import "Workspace.h"
 
-#define GW_PREVIEW_POPUP_HEIGHT 24.0
-
 @implementation GWViewerBrowserPreview
-
-- (void)dealloc
-{
-  /* Stop any background work (e.g. the GenericView `file` task, image
-   * loaders) before releasing the inspectors, so no notification observer
-   * is left pointing into freed memory when the window closes. */
-  if (contents && [contents respondsToSelector: @selector(stopTasks)])
-    {
-      [contents stopTasks];
-    }
-  RELEASE (info);
-  RELEASE (contents);
-  RELEASE (comments);
-  RELEASE (inspectorViews);
-  RELEASE (currentPaths);
-  [super dealloc];
-}
-
-- (void)setViewer:(id)aViewer
-{
-  viewer = aViewer;
-}
-
-/* Creates one inspector, keeping its view in the given array slot. */
-- (void)createInspector:(id *)inspector
-              withClass:(Class)cls
-                 inArray:(NSMutableArray *)views
-{
-  *inspector = [[cls alloc] initForInspector: self];
-  if (*inspector)
-    {
-      NSView *iv = [*inspector inspView];
-      [iv setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
-      [views addObject: iv];
-    }
-  else
-    {
-      [views addObject: [NSNull null]];
-    }
-}
 
 - (id)initWithFrame:(NSRect)frameRect
 {
@@ -78,190 +33,135 @@
 
   if (self)
     {
-      NSRect r = [self bounds];
-      CGFloat w = r.size.width;
-      CGFloat h = r.size.height;
-      NSRect popupRect, boxRect;
+      CGFloat width = GW_PREVIEW_PANE_WIDTH;
+      CGFloat y = METRICS_SPACE_16;
+      CGFloat side = METRICS_INFO_PREVIEW_SIDE;
 
-      inspectorViews = [NSMutableArray new];
+      _imageView = [[NSImageView alloc] initWithFrame:
+        NSMakeRect((width - side) / 2, y, side, side)];
+      [_imageView setImageFrameStyle: NSImageFrameNone];
+      [_imageView setImageScaling: NSScaleProportionally];
+      [_imageView setEditable: NO];
+      [self addSubview: _imageView];
+      RELEASE (_imageView);
+      y += side + METRICS_SPACE_12;
 
-      /* Popup at the top to switch between the inspectors. */
-      popupRect = NSMakeRect(0, h - GW_PREVIEW_POPUP_HEIGHT,
-                             w, GW_PREVIEW_POPUP_HEIGHT);
-      popUp = [[NSPopUpButton alloc] initWithFrame: popupRect pullsDown: NO];
-      [popUp setAutoresizingMask: NSViewMinYMargin | NSViewWidthSizable];
+      /* Long names wrap once; the rest of a name is in the Info window. */
+      _nameField = InfoMakeText (METRICS_FONT_SYSTEM_BOLD_13, NSCenterTextAlignment);
+      [_nameField setFrame: NSMakeRect (METRICS_INFO_SIDE_MARGIN, y,
+                                        width - 2 * METRICS_INFO_SIDE_MARGIN,
+                                        2 * METRICS_INFO_LINE_HEIGHT)];
+      [[_nameField cell] setWraps: YES];
+      [self addSubview: _nameField];
+      RELEASE (_nameField);
+      y += 2 * METRICS_INFO_LINE_HEIGHT + METRICS_SPACE_8;
 
-      /* Info */
-      [self createInspector: &info withClass: [Attributes class]
-                    inArray: inspectorViews];
-      [popUp addItemWithTitle: NSLocalizedString(@"Info", @"")];
+      _rows = [[InfoFlippedView alloc] initWithFrame: NSMakeRect (0, y, width, 0)];
+      {
+        CGFloat ry = 0;
 
-      /* Contents */
-      [self createInspector: &contents withClass: [Contents class]
-                    inArray: inspectorViews];
-      [popUp addItemWithTitle: NSLocalizedString(@"Contents", @"")];
+        _kindValue = InfoAddRow (_rows, NSLocalizedString (@"Kind:", @"Info caption"),
+                                 width, 1, &ry);
+        _sizeValue = InfoAddRow (_rows, NSLocalizedString (@"Size:", @"Info caption"),
+                                 width, 1, &ry);
+        _createdValue = InfoAddRow (_rows, NSLocalizedString (@"Created:", @"Info caption"),
+                                    width, 1, &ry);
+        _modifiedValue = InfoAddRow (_rows, NSLocalizedString (@"Modified:", @"Info caption"),
+                                     width, 1, &ry);
+        [_rows setFrameSize: NSMakeSize (width, ry)];
+        y += ry + METRICS_SPACE_12;
+      }
+      [self addSubview: _rows];
+      RELEASE (_rows);
 
-      /* Comments */
-      [self createInspector: &comments withClass: [Annotations class]
-                    inArray: inspectorViews];
-      [popUp addItemWithTitle: NSLocalizedString(@"Comments", @"")];
+      _moreInfoButton = [[NSButton alloc] initWithFrame: NSZeroRect];
+      [_moreInfoButton setButtonType: NSMomentaryPushInButton];
+      [_moreInfoButton setBezelStyle: NSRoundedBezelStyle];
+      [_moreInfoButton setTitle: NSLocalizedString (@"More Info...", @"Preview pane button")];
+      [_moreInfoButton setTarget: self];
+      [_moreInfoButton setAction: @selector(showMoreInfo:)];
+      [_moreInfoButton sizeToFit];
+      [_moreInfoButton setFrameOrigin:
+        NSMakePoint ((width - NSWidth ([_moreInfoButton frame])) / 2, y)];
+      [self addSubview: _moreInfoButton];
+      RELEASE (_moreInfoButton);
 
-      [popUp setTarget: self];
-      [popUp setAction: @selector(switchInspector:)];
-      [self addSubview: popUp];
-      RELEASE (popUp);
-
-      /* Content box below the popup: hosts the selected inspector's view. */
-      boxRect = NSMakeRect(0, 0, w, h - GW_PREVIEW_POPUP_HEIGHT);
-      contentBox = [[NSBox alloc] initWithFrame: boxRect];
-      [contentBox setTitlePosition: NSNoTitle];
-      [contentBox setBorderType: NSNoBorder];
-      [contentBox setContentViewMargins: NSZeroSize];
-      [contentBox setAutoresizingMask: NSViewHeightSizable | NSViewWidthSizable];
-      [self addSubview: contentBox];
-      RELEASE (contentBox);
-
-      /* Show the first inspector (Info) by default. */
-      [popUp selectItemAtIndex: 0];
-      [self switchInspector: popUp];
+      [self showSelection: nil];
     }
 
   return self;
 }
 
-/* Swaps the inspector view shown in the content box to match the popup. */
-- (void)switchInspector:(id)sender
+- (void)dealloc
 {
-  NSInteger index = [sender indexOfSelectedItem];
-  [self selectInspectorAtIndex: index];
-  if (viewer && [viewer respondsToSelector:
-                          @selector(previewPane:didSelectInspectorAtIndex:)])
-    {
-      [viewer previewPane: self didSelectInspectorAtIndex: index];
-    }
+  RELEASE (_paths);
+  [super dealloc];
 }
 
-/* Selects the inspector at the given index, updating the popup and the
- * content box.  Used both by the popup action and to restore a remembered
- * selection for the view type. */
-- (void)selectInspectorAtIndex:(int)index
+/* Laid out from the top, as the Info window is. */
+- (BOOL)isFlipped
 {
-  if (index < 0 || index >= [inspectorViews count])
-    {
-      return;
-    }
-  if (popUp && [popUp indexOfSelectedItem] != index)
-    {
-      [popUp selectItemAtIndex: index];
-    }
-  id view = [inspectorViews objectAtIndex: index];
-  if (view == [NSNull null])
-    {
-      return;
-    }
-  [contentBox setContentView: view];
-
-  /* Refresh the newly selected inspector with the current selection. */
-  if (currentPaths)
-    {
-      [self activateInspectorAtIndex: index];
-    }
-}
-
-/* Activates the inspector at the given popup index with the current paths. */
-- (void)activateInspectorAtIndex:(NSInteger)index
-{
-  if (index == 0 && info)
-    {
-      [info activateForPaths: currentPaths];
-    }
-  else if (index == 1 && contents)
-    {
-      [contents activateForPaths: currentPaths];
-    }
-  else if (index == 2 && comments)
-    {
-      [comments activateForPaths: currentPaths];
-    }
+  return YES;
 }
 
 - (void)showSelection:(NSArray *)selection
 {
-  /* The viewers pass FSNode objects; the inspectors expect path strings.
-   * Convert here so both call sites (GWViewer and GWSpatialViewer) can pass
-   * their node selection unchanged. */
-  if (selection && [selection count])
+  NSMutableArray *paths = [NSMutableArray arrayWithCapacity: [selection count]];
+  NSEnumerator *e = [selection objectEnumerator];
+  id item;
+
+  while ((item = [e nextObject]) != nil)
     {
-      NSMutableArray *paths = [NSMutableArray arrayWithCapacity: [selection count]];
-      for (id obj in selection)
+      [paths addObject: [item isKindOfClass: [FSNode class]] ? [item path] : item];
+    }
+  ASSIGN (_paths, paths);
+
+  [_imageView setImage: nil];
+  [_nameField setStringValue: @""];
+  [_rows setHidden: YES];
+  [_moreInfoButton setHidden: [paths count] == 0];
+
+  if ([paths count] > 1)
+    {
+      [_nameField setStringValue:
+        [NSString stringWithFormat: NSLocalizedString (@"%lu items", @"Preview pane"),
+                                    (unsigned long)[paths count]]];
+    }
+  else if ([paths count] == 1)
+    {
+      NSString *path = [paths objectAtIndex: 0];
+      FSNode *node = [FSNode nodeWithPath: path];
+      InfoModel *info = [InfoModel modelForPath: path];
+      NSImage *thumb = [[FSNodeRep sharedInstance] thumbnailForPath: path];
+
+      if (info == nil)
         {
-          if ([obj isKindOfClass: [FSNode class]])
-            {
-              [paths addObject: [obj path]];
-            }
-          else if ([obj isKindOfClass: [NSString class]])
-            {
-              [paths addObject: obj];
-            }
+          [_moreInfoButton setHidden: YES];
+          return;
         }
-      if ([paths count])
-        {
-          ASSIGN (currentPaths, paths);
-          [self activateInspectorAtIndex: [popUp indexOfSelectedItem]];
-        }
+      [_imageView setImage: thumb ? thumb
+                                  : [[FSNodeRep sharedInstance]
+                                      iconOfSize: (int)METRICS_INFO_PREVIEW_SIDE
+                                         forNode: node]];
+      [_nameField setStringValue:[node name]];
+      [_kindValue setStringValue: [node typeDescription]];
+      /* A folder's size takes a walk through it; the Info window takes it. */
+      [_sizeValue setStringValue: [info isDirectory]
+                                    ? @"--"
+                                    : FSNFinderSizeDescription ([info fileSize], nil)];
+      [_createdValue setStringValue:
+        [info creationDate]
+          ? InfoDateDescription ([info creationDate], NSDateFormatterMediumStyle)
+          : @"--"];
+      [_modifiedValue setStringValue:
+        InfoDateDescription ([info modificationDate], NSDateFormatterMediumStyle)];
+      [_rows setHidden: NO];
     }
-  else
-    {
-      DESTROY (currentPaths);
-    }
 }
 
-- (void)showContentsAt:(NSString *)path
+- (void)showMoreInfo:(id)sender
 {
-  if (contents && [contents respondsToSelector: @selector(showContentsAt:)])
-    {
-      [contents showContentsAt: path];
-    }
-}
-
-/* Minimal inspector adapter used by the Inspector classes and their views. */
-
-- (void)addWatcherForPath:(NSString *)path
-{
-  [[Workspace gworkspace] addWatcherForPath: path];
-}
-
-- (void)removeWatcherForPath:(NSString *)path
-{
-  [[Workspace gworkspace] removeWatcherForPath: path];
-}
-
-- (id)desktopApp
-{
-  return [Workspace gworkspace];
-}
-
-- (NSWindow *)win
-{
-  /* The Contents class sets the inspector window's title on display; the
-   * preview pane must not retitle the viewer window, so return nil. */
-  return nil;
-}
-
-- (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
-                        inIconView:(id)iview
-{
-  return NSDragOperationNone;
-}
-
-- (void)draggingExited:(id <NSDraggingInfo>)sender
-            inIconView:(id)iview
-{
-}
-
-- (void)concludeDragOperation:(id <NSDraggingInfo>)sender
-                    inIconView:(id)iview
-{
+  [[Workspace gworkspace] showInfoForPaths: _paths];
 }
 
 @end

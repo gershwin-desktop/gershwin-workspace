@@ -1,0 +1,20 @@
+GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
+
+# The search model is Foundation only and linked as its own object, so the
+# tests drive the shipped code rather than a copy of it.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder
+t_GWSearchQuery_OBJC_FILES += ../../Workspace/Finder/GWSearchQuery.m
+t_GWSearchResultSet_OBJC_FILES += ../../Workspace/Finder/GWSearchResultSet.m
+
+# Smart folders are written and read through MDKit's saved search and the
+# criteria translation the Find modules share; both are linked as source.
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata -I../../GWMetadata/MDKit \
+                           -I../../Workspace/Finder/SmartFolder
+t_GWSmartFolders_OBJC_FILES += ../../Workspace/Finder/GWSearchQuery.m \
+                               ../../Workspace/Finder/GWSmartFolders.m \
+                               ../../Workspace/Finder/SmartFolder/GWFindCriteria.m \
+                               ../../GWMetadata/MDKit/GWSavedSearch.m \
+                               ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
+                               ../../GWMetadata/GSAppleDouble.m ../../GWMetadata/GWMetaXattr.m
+t_GWSmartFolders_OBJCFLAGS += -DHAVE_MDKIT=1
+t_GWSmartFolders_TOOL_LIBS += -lgnustep-gui

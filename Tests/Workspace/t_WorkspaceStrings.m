@@ -20,6 +20,24 @@ main(void)
                      stringByAppendingPathComponent: @"../../Inspector/Resources"];
   NSArray *names = @[ @"None", @"Red", @"Orange", @"Yellow", @"Green", @"Blue",
                       @"Purple", @"Grey" ];
+  /* What a folder window's search shows; the quotes around a name are the
+   * language's own, which may look like the English ones. */
+  NSArray *search = @[
+    @"Search:", @"This Computer", @"Contents", @"File Name", @"Stop", @"Save",
+    @"Add a search criterion", @"1 item", @"%lu items", @"Searching \u201c%@\u201d", @"image",
+    @"movie", @"music", @"document",
+    /* Smart folders and the searches in the sidebar. */
+    @"Today", @"Yesterday", @"Past Week", @"All Images", @"All Movies", @"All Documents",
+    @"Search For", @"Add to Sidebar", @"Remove from Sidebar", @"Untitled", @"OK", @"Cancel",
+    @"The search could not be saved.", @"The smart folder \u201c%@\u201d cannot be opened.",
+    @"It searches by %@, which a search bar cannot show.", @"The file could not be written.",
+    @"more than an \"and\" of criteria", @"contents that are empty or contain *, \" or \\",
+    @"kinds other than folder, application, image, movie, music and document"
+  ];
+  NSArray *translated = @[
+    @"This Computer", @"File Name", @"Add a search criterion", @"Yesterday", @"All Images",
+    @"Add to Sidebar", @"Remove from Sidebar", @"The search could not be saved."
+  ];
   NSArray *dirs = [fm directoryContentsAtPath: root];
   NSString *dir;
   NSUInteger langs = 0;
@@ -28,7 +46,6 @@ main(void)
     NSString *lang;
     NSDictionary *tbl;
     NSString *name;
-    NSString *en;
 
     if (![dir hasSuffix: @".lproj"]) continue;
     lang = [dir stringByDeletingPathExtension];
@@ -40,11 +57,20 @@ main(void)
       PASS([tbl objectForKey: name] != nil, "%s has the label name %s",
            [lang UTF8String], [name UTF8String]);
     }
-    en = [tbl objectForKey: @"Search Results"];
-    PASS(en != nil, "%s localizes the search results title", [lang UTF8String]);
-    if (![lang isEqual: @"English"]) {
-      PASS(![en isEqual: @"Search Results"], "%s title is translated",
-           [lang UTF8String]);
+    for (name in search) {
+      NSString *value = [tbl objectForKey:name];
+
+      PASS(value != nil, "%s has the search string %s", [lang UTF8String], [name UTF8String]);
+      /* Short words such as "Stop" can be the same in another language;
+       * these cannot. */
+      if (![lang isEqual:@"English"] && [translated containsObject:name]) {
+        PASS(value != nil && ![value isEqual:name], "%s translates %s", [lang UTF8String],
+             [name UTF8String]);
+      }
+    }
+    PASS([tbl objectForKey:@"\u201c%@\u201d"] != nil, "%s quotes a folder name", [lang UTF8String]);
+    if ([lang isEqual:@"English"]) {
+      PASS_EQUAL([tbl objectForKey: @"Grey"], @"Gray", "the label is spelled the US way");
     }
   }
   PASS(langs == 14, "14 languages, found %lu", (unsigned long)langs);

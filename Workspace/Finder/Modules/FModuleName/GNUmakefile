@@ -15,7 +15,6 @@ FModuleName_OBJC_FILES = FModuleName.m
 FModuleName_PRINCIPAL_CLASS = FModuleName
 
 FModuleName_RESOURCE_FILES = \
-    Resources/Images/* \
     Resources/FModuleName.gorm
 
 include GNUmakefile.preamble

@@ -1,366 +1,199 @@
 /* GWArchiveOperation.m
  *
- * Background archive operation with progress panel.
- *
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
  */
 
 #import "GWArchiveOperation.h"
-#import "GWMetaArchive.h"
+#import "AppearanceMetrics.h"
+#import "FSNode.h"
+#import "FSNodeRep.h"
+#import "GWProgressEstimate.h"
 
-#ifndef _WIN32
-#include <dispatch/dispatch.h>
-#endif
+/* The row repaints at this rate at most; libarchive reports every block. */
+static const NSTimeInterval GWArchiveReportInterval = 0.1;
 
-/* =================================================================
- * Private helpers
- * ================================================================= */
-
-static void
-count_items(NSString *path, NSUInteger *total, NSFileManager *fm)
-{
-  BOOL isDir;
-  if (![fm fileExistsAtPath: path isDirectory: &isDir])
-    return;
-
-  (*total)++;
-
-  if (isDir)
-    {
-      NSArray *kids = [fm directoryContentsAtPath: path];
-      for (NSString *name in kids)
-        {
-          if ([name hasPrefix: @"._"])
-            continue;
-          count_items([path stringByAppendingPathComponent: name], total, fm);
-        }
-    }
-}
+@interface GWArchiveOperation (Private)
+- (id)initCompressing:(BOOL)compress paths:(NSArray *)paths output:(NSString *)outputPath;
+- (void)start;
+- (NSImage *)icon;
+- (void)runWorker:(id)unused;
+- (void)showProgress:(NSArray *)doneAndTotal;
+- (void)workerFinished:(NSNumber *)ok;
+@end
 
 @implementation GWArchiveOperation
 
-/* =================================================================
- * Convenience class methods — block until done, show progress
- * ================================================================= */
-
-+ (BOOL)compressPaths:(NSArray *)paths toArchive:(NSString *)outputPath
++ (void)compressPaths:(NSArray *)paths toArchive:(NSString *)outputPath
 {
-  GWArchiveOperation *op = [[self alloc] init];
-  op->operationType = @"compress";
-  op->paths         = paths;
-  op->outputPath    = outputPath;
+  GWArchiveOperation *op = [[self alloc] initCompressing:YES paths:paths output:outputPath];
 
-  BOOL ok = [op run];
+  [op start];
   RELEASE(op);
-  return ok;
 }
 
-+ (BOOL)extractArchive:(NSString *)archivePath toDirectory:(NSString *)destDir
++ (void)extractArchive:(NSString *)archivePath toDirectory:(NSString *)destDir
 {
-  GWArchiveOperation *op = [[self alloc] init];
-  op->operationType = @"extract";
-  op->paths         = @[archivePath];
-  op->outputPath    = destDir;
+  GWArchiveOperation *op = [[self alloc] initCompressing:NO
+                                                   paths:[NSArray arrayWithObject:archivePath]
+                                                  output:destDir];
 
-  BOOL ok = [op run];
+  [op start];
   RELEASE(op);
-  return ok;
 }
 
-/* =================================================================
- * Instance — build the progress window
- * ================================================================= */
-
-- (id)init
++ (NSString *)titleForCompressing:(BOOL)compress paths:(NSArray *)paths
 {
-  self = [super init];
-  if (self)
-    {
-      running   = NO;
-      cancelled = NO;
-      error     = nil;
-    }
-  return self;
+  if ([paths count] != 1) {
+    return [NSString stringWithFormat:NSLocalizedString(@"Compressing %lu items", @""),
+                                      (unsigned long)[paths count]];
+  }
+  return [NSString stringWithFormat:(compress ? NSLocalizedString(@"Compressing “%@”", @"")
+                                              : NSLocalizedString(@"Expanding “%@”", @"")),
+                                    [[paths objectAtIndex:0] lastPathComponent]];
 }
 
 - (void)dealloc
 {
-  RELEASE(error);
-  RELEASE(progressWindow);
+  RELEASE(_paths);
+  RELEASE(_outputPath);
+  RELEASE(_estimate);
+  RELEASE(_error);
   [super dealloc];
 }
 
-- (void)buildProgressWindow
+/* The archiving thread's progress: hand it to the main thread now and
+ * then, and say whether the user has asked to stop. */
+- (BOOL)archiveDidProcessBytes:(unsigned long long)done ofTotal:(unsigned long long)total
 {
-  CGFloat panelWidth  = 400;
-  CGFloat panelHeight = 120;
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
 
-  NSRect panelRect = NSMakeRect(0, 0, panelWidth, panelHeight);
-
-  progressWindow = [[NSWindow alloc]
-    initWithContentRect: panelRect
-              styleMask: NSTitledWindowMask
-                backing: NSBackingStoreBuffered
-                  defer: YES];
-  [progressWindow setTitle: ([operationType isEqual: @"compress"]
-                             ? NSLocalizedString(@"Compressing...", @"")
-                             : NSLocalizedString(@"Extracting...", @""))];
-  [progressWindow center];
-
-  NSView *content = [progressWindow contentView];
-
-  /* Status label */
-  statusField = [[NSTextField alloc] initWithFrame:
-    NSMakeRect(20, panelHeight - 35, panelWidth - 40, 17)];
-  [statusField setEditable: NO];
-  [statusField setBezeled: NO];
-  [statusField setDrawsBackground: NO];
-  [statusField setStringValue: NSLocalizedString(@"Preparing...", @"")];
-  [content addSubview: statusField];
-  RELEASE(statusField);
-
-  /* Progress bar */
-  progressBar = [[NSProgressIndicator alloc] initWithFrame:
-    NSMakeRect(20, panelHeight - 60, panelWidth - 40, 16)];
-  [progressBar setIndeterminate: NO];
-  [progressBar setMinValue: 0.0];
-  [progressBar setMaxValue: 100.0];
-  [content addSubview: progressBar];
-  RELEASE(progressBar);
-
-  /* Cancel button */
-  cancelButton = [[NSButton alloc] initWithFrame:
-    NSMakeRect(panelWidth - 100, 12, 80, 28)];
-  [cancelButton setTitle: NSLocalizedString(@"Cancel", @"")];
-  [cancelButton setTarget: self];
-  [cancelButton setAction: @selector(cancelOperation:)];
-  [cancelButton setBezelStyle: NSRoundedBezelStyle];
-  [content addSubview: cancelButton];
-  RELEASE(cancelButton);
+  if ((now - _lastReport) >= GWArchiveReportInterval || done >= total) {
+    _lastReport = now;
+    [self
+        performSelectorOnMainThread:@selector(showProgress:)
+                         withObject:[NSArray
+                                        arrayWithObjects:[NSNumber numberWithUnsignedLongLong:done],
+                                                         [NSNumber
+                                                             numberWithUnsignedLongLong:total],
+                                                         nil]
+                      waitUntilDone:NO];
+  }
+  return __atomic_load_n(&_stopped, __ATOMIC_RELAXED) == 0;
 }
 
-- (void)cancelOperation:(id)sender
+- (void)progressRowDidRequestStop:(GWProgressRow *)row
 {
-  cancelled = YES;
-  [cancelButton setEnabled: NO];
-  [statusField setStringValue: NSLocalizedString(@"Cancelling...", @"")];
+  __atomic_store_n(&_stopped, 1, __ATOMIC_RELAXED);
+  [row setStopEnabled:NO];
+  [row setStatus:NSLocalizedString(@"Stopping...", @"")];
 }
 
-- (void)updateProgress:(double)value status:(NSString *)status
+@end
+
+@implementation GWArchiveOperation (Private)
+
+- (id)initCompressing:(BOOL)compress paths:(NSArray *)paths output:(NSString *)outputPath
 {
-  [progressBar setDoubleValue: value];
-  if (status)
-    [statusField setStringValue: status];
+  self = [super init];
+  if (self != nil) {
+    _compress = compress;
+    ASSIGN(_paths, paths);
+    ASSIGN(_outputPath, outputPath);
+  }
+  return self;
 }
 
-- (void)doneWithSuccess:(BOOL)ok
+- (void)start
 {
-  running = NO;
-  [progressWindow orderOut: nil];
+  _row = [[GWProgressPanel sharedPanel] addRowWithDelegate:self];
+  [_row setIcon:[self icon]];
+  [_row setTitle:[[self class] titleForCompressing:_compress paths:_paths]];
+  [_row setStatus:NSLocalizedString(@"Preparing...", @"")];
+  [_row setIndeterminate:YES];
 
-  if (!ok && !cancelled && error)
-    {
-      NSRunAlertPanel(NSLocalizedString(@"Operation Failed", @""),
-                      [error localizedDescription],
-                      NSLocalizedString(@"OK", @""), nil, nil);
-    }
+  /* A GNUstep thread, not libdispatch: a GCD worker running Objective-C
+   * can race the main thread's +load and crash. The thread keeps the
+   * operation alive until it has finished. */
+  [NSThread detachNewThreadSelector:@selector(runWorker:) toTarget:self withObject:nil];
 }
 
-/* =================================================================
- * Main entry — build UI, run work on background queue, block
- * ================================================================= */
-
-- (BOOL)run
+- (NSImage *)icon
 {
-  [self buildProgressWindow];
+  FSNodeRep *rep = [FSNodeRep sharedInstance];
 
-  running = YES;
-
-  /* GNUstep-thread worker instead of libdispatch: a GCD worker thread running
-   * ObjC can race the main thread's +load dispatch and crash the app (GPF in
-   * libobjc's load_messages_insert).  The flag is only touched on the main
-   * thread (the worker posts doneWithSuccess: back here), so it needs no
-   * synchronization. */
-  volatile BOOL done = NO;
-  doneFlag = &done;
-
-  [NSThread detachNewThreadSelector: @selector(runArchiveWorker:)
-                           toTarget: self
-                         withObject: nil];
-
-  /* Present the progress panel as a proper modal session so events are
-   * confined to it — the user can no longer trigger menu actions or other
-   * windows mid-operation (the previous hand-pumped NSAnyEventMask loop
-   * dispatched every event and was reentrant).  The archive work runs on a
-   * background thread; each iteration we advance the modal session, then run
-   * the default run-loop mode briefly so the completion posts to the main
-   * thread can fire, and poll the flag for completion. */
-  /* Cancel must end this loop right away rather than waiting for the
-   * archive worker to notice - the worker has no per-item hook into
-   * GWMetaArchive, so it keeps running in the background, but the user
-   * gets their UI back immediately instead of staring at a frozen panel. */
-  NSModalSession session = [NSApp beginModalSessionForWindow: progressWindow];
-  while (!done && !cancelled)
-    {
-      /* Each iteration was autoreleasing the NSDate below into the pool
-       * that surrounds the whole operation, thirty times a second for
-       * however long the archive takes - drain it every iteration instead. */
-      NSAutoreleasePool *iterPool = [[NSAutoreleasePool alloc] init];
-      if ([NSApp runModalSession: session] != NSRunContinuesResponse)
-        {
-          [iterPool release];
-          break;
-        }
-      [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
-                               beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.03]];
-      [iterPool release];
-    }
-  [NSApp endModalSession: session];
-
-  doneFlag = NULL;
-
-  return (error == nil && !cancelled);
+  if ([_paths count] != 1) {
+    return [rep multipleSelectionIconOfSize:(int)METRICS_PROGRESS_ICON_SIDE];
+  }
+  return [rep iconOfSize:(int)METRICS_PROGRESS_ICON_SIDE
+                 forNode:[FSNode nodeWithPath:[_paths objectAtIndex:0]]];
 }
 
-/* Archive worker — runs on a background thread (GNUstep thread, not
- * libdispatch; see the caller).  Posts the result back to the main thread. */
-- (void)runArchiveWorker:(id)unused
+- (void)runWorker:(id)unused
 {
-  @autoreleasepool
-    {
-      BOOL ok;
-      if ([operationType isEqual: @"compress"])
-        ok = [self runCompress];
-      else
-        ok = [self runExtract];
-      NSDictionary *result = [NSDictionary dictionaryWithObjectsAndKeys:
-        [NSNumber numberWithBool: ok], @"ok", nil];
-      [self performSelectorOnMainThread: @selector(archiveWorkerFinished:)
-                             withObject: result
-                          waitUntilDone: NO];
-    }
-}
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSError *error = nil;
+  BOOL ok;
 
-/* Main-thread half of the archive worker: finish the operation and release
- * the modal progress loop. */
-- (void)archiveWorkerFinished:(NSDictionary *)result
-{
-  BOOL ok = [[result objectForKey: @"ok"] boolValue];
-  [self doneWithSuccess: ok];
-  if (doneFlag) *doneFlag = YES;
-}
-
-/* =================================================================
- * Compress worker — runs on background thread
- * ================================================================= */
-
-- (BOOL)runCompress
-{
-  NSFileManager *fm = [NSFileManager defaultManager];
-
-  /* Count total items. GWMetaArchive itself has no per-item cancellation
-   * hook, so this loop over the top-level paths is the only checkpoint
-   * available before the (uninterruptible) archive call below - stop
-   * after the current item rather than counting the whole tree. */
-  NSUInteger totalItems = 0;
-  for (NSString *p in paths)
-    {
-      if (cancelled)
-        return NO;
-      count_items(p, &totalItems, fm);
-    }
-
-  if (totalItems == 0)
-    {
-      ASSIGN(error, [NSError errorWithDomain: @"GWArchiveOperation"
-                                        code: 1
-                                    userInfo: @{NSLocalizedDescriptionKey: @"No files to compress"}]);
-      return NO;
-    }
-
-  if (cancelled)
-    return NO;
-
-  [self performSelectorOnMainThread: @selector(beginCompressProgress:)
-                         withObject: [NSNumber numberWithLongLong: totalItems]
-                      waitUntilDone: NO];
-
-  NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-
-  /* Compress via GWMetaArchive, which enumerates the tree itself. */
-  NSError *compressError = nil;
-  BOOL ok = [GWMetaArchive compressPaths: paths toArchiveAt: outputPath error: &compressError];
-
-  if (!ok)
-    ASSIGN(error, compressError);
-
-  [self performSelectorOnMainThread: @selector(finishCompressProgress:)
-                         withObject: [NSNumber numberWithBool: ok]
-                      waitUntilDone: NO];
-
+  if (_compress) {
+    ok = [GWMetaArchive compressPaths:_paths toArchiveAt:_outputPath progress:self error:&error];
+  }
+  else {
+    ok = [GWMetaArchive extractArchive:[_paths objectAtIndex:0]
+                                 toDir:_outputPath
+                              progress:self
+                                 error:&error];
+  }
+  if (!ok) {
+    ASSIGN(_error, error);
+  }
+  [self performSelectorOnMainThread:@selector(workerFinished:)
+                         withObject:[NSNumber numberWithBool:ok]
+                      waitUntilDone:YES];
   [pool release];
-  return ok;
 }
 
-/* Main-thread halves of the compress progress updates. */
-- (void)beginCompressProgress:(NSNumber *)totalItemsNum
+- (void)showProgress:(NSArray *)doneAndTotal
 {
-  [progressBar setMaxValue: [totalItemsNum doubleValue]];
-  [self updateProgress: 0.0 status: NSLocalizedString(@"Compressing...", @"")];
+  double done = [[doneAndTotal objectAtIndex:0] doubleValue];
+  double total = [[doneAndTotal objectAtIndex:1] doubleValue];
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+
+  if (_row == nil || total <= 0.0) {
+    return;
+  }
+  if (_estimate == nil) {
+    _estimate = [[GWProgressEstimate alloc] initWithTotal:total startTime:now];
+    [_row setIndeterminate:NO];
+    [_row setMaxValue:total];
+  }
+  [_estimate setDone:done atTime:now];
+  [_row setDoubleValue:[_estimate done]];
+  if (__atomic_load_n(&_stopped, __ATOMIC_RELAXED) == 0) {
+    [_row setStatus:[GWProgressEstimate descriptionOfBytes:[_estimate done]
+                                                   ofTotal:total
+                                          secondsRemaining:[_estimate secondsRemaining]]];
+  }
 }
 
-- (void)finishCompressProgress:(NSNumber *)okNum
+- (void)workerFinished:(NSNumber *)ok
 {
-  [self updateProgress: 100.0 status: ([okNum boolValue]
-    ? NSLocalizedString(@"Done.", @"") : NSLocalizedString(@"Failed.", @""))];
-}
+  [[GWProgressPanel sharedPanel] removeRow:_row];
+  _row = nil;
 
-/* =================================================================
- * Extract worker — runs on background thread
- * ================================================================= */
+  if ([ok boolValue]) {
+    return;
+  }
+  /* Half an archive or half a folder is of no use to anyone. */
+  [[NSFileManager defaultManager] removeFileAtPath:_outputPath handler:nil];
 
-- (BOOL)runExtract
-{
-  NSString *archivePath = [paths objectAtIndex: 0];
-
-  /* Extraction is a single archive of one path, so the only checkpoint
-   * before the (uninterruptible) archive call is right before it starts. */
-  if (cancelled)
-    return NO;
-
-  [self performSelectorOnMainThread: @selector(beginExtractProgress)
-                         withObject: nil
-                      waitUntilDone: NO];
-
-  NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-  NSError *extractError = nil;
-  BOOL ok = [GWMetaArchive extractArchive: archivePath toDir: outputPath error: &extractError];
-
-  if (!ok)
-    ASSIGN(error, extractError);
-
-  [self performSelectorOnMainThread: @selector(finishExtractProgress:)
-                         withObject: [NSNumber numberWithBool: ok]
-                      waitUntilDone: NO];
-  [pool release];
-
-  return ok;
-}
-
-/* Main-thread halves of the extract progress updates. */
-- (void)beginExtractProgress
-{
-  [progressBar setIndeterminate: YES];
-  [progressBar startAnimation: nil];
-  [self updateProgress: 0.0 status: NSLocalizedString(@"Extracting...", @"")];
-}
-
-- (void)finishExtractProgress:(NSNumber *)okNum
-{
-  [progressBar setIndeterminate: NO];
-  [progressBar stopAnimation: nil];
-  [self updateProgress: 100.0 status: ([okNum boolValue]
-    ? NSLocalizedString(@"Done.", @"") : NSLocalizedString(@"Failed.", @""))];
+  if ([[_error domain] isEqual:NSCocoaErrorDomain] && [_error code] == NSUserCancelledError) {
+    return;
+  }
+  NSRunAlertPanel(_compress ? NSLocalizedString(@"“%@” could not be created.", @"")
+                            : NSLocalizedString(@"“%@” could not be expanded.", @""),
+                  @"%@", NSLocalizedString(@"OK", @""), nil, nil,
+                  [_compress ? _outputPath : [_paths objectAtIndex:0] lastPathComponent],
+                  [_error localizedDescription]);
 }
 
 @end

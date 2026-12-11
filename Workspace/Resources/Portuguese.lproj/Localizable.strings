@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " ja está sendo utilizado!";
 
 
 
@@ -28,7 +27,6 @@
 
 
 
-"A layer with this name is already present!" = "Já existe uma camada com este nome!";
 
 
 
@@ -36,19 +34,9 @@
 
 
 
-"Access Control" = "Controle de acesso";
 
 
 
-
-"Also apply to files inside selection" = "Aplicar aos arquivos da seleção";
-
-
-
-"App Inspector" = "Inspetor de Aplicações";
-
-
-"Are you sure that you want to remove this layer?" = "Tem certeza de que deseja remover esta camada?";
 
 "Are you sure you want to cancel?
 
@@ -56,10 +44,6 @@ The target device may be left in an inconsistent state and will need to be refor
 
 The target device may be left in an inconsistent state and will need to be reformatted.";
 
-
-"Are you sure you want to quit
-all applications and log out now?" = "Are you sure you want to quit
-all applications and log out now?";
 
 "Are you sure you want to quit
 all applications and restart now?" = "Are you sure you want to quit
@@ -73,13 +57,9 @@ all applications and shut down now?";
 
 "Attributes" = "Atributos";
 
-"Attributes Inspector" = "Inspetor de atributos";
-
 
 "Background" = "Segundo Plano";
 
-
-"Backgrounder connection died!" = "Conexão em segundo plano morreu!";
 
 
 
@@ -101,21 +81,14 @@ all applications and shut down now?";
 
 
 
-"Cannot rename " = "Não é possível renomear ";
-
 "Changed" = "Alterado";
 
 
 
 
 
-"Choose..." = "Escolha...";
 
 
-
-
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "Clique em 'Aceitar como Padrão' para selecionar\na aplicação para abrir todos os arquivos\ncom esta extensão";
 
 
 
@@ -133,14 +106,11 @@ all applications and shut down now?";
 
 
 
-"Contents Inspector" = "Inspetor de Conteúdos";
 
 "Continue" = "Continuar";
 
 
 
-
-"Copy from: " = "Copiar de: ";
 
 "Copying" = "Copiando";
 
@@ -169,33 +139,20 @@ Error: %@";
 
 "Default Editor" = "Editor Padrão";
 
-"Default:" = "Padrão:";
-
 "Delete" = "Apagar";
 
-"Delete the selected objects?" = "Apagar os objetos selecionados?";
-
-"DeskTop Color" = "Cor do Desktop";
-
-
-
-
-"Destroying" = "Destruindo";
 
 
 
 
 
-"Double-click to open selected document(s)" = "Duplo clique para abrir os documentos selecionados";
+
+
 
 
 
 "Duplicate the selected objects?" = "Duplicar os objetos selecionados?";
 
-"Duplicating" = "Duplicando";
-
-
-"Edit File" = "Editar Arquivo";
 
 
 
@@ -227,22 +184,6 @@ Error: %@";
 
 
 
-"File Operation Completed" = "Operação com Arquivo Finalizada";
-
-"File Operation Error!" = "Erro na Operação com Arquivos!";
-
-
-"File System Watching" = "Visualizador do Sistema de Arquivos";
-
-
-
-"Find items with contents that match" = "Localizar item contendo a string";
-
-"Find items with names that match" = "Localizar items com o nome contendo";
-
-"Finder" = "Localizador";
-
-"Folder Inspector" = "Inspetor de Pastas";
 
 
 
@@ -252,9 +193,9 @@ Error: %@";
 
 
 
-"From:" = "De:";
 
-"GNUstep Workspace Manager" = "Gerenciador de Workspace GNUstep";
+
+
 
 
 
@@ -271,13 +212,9 @@ Error: %@";
 "Group:" = "Grupo:";
 
 
-"Help..." = "Ajuda...";
 
 
 
-
-
-"Hide Fiend" = "Ocultar Fiend";
 
 
 
@@ -294,19 +231,11 @@ Error: %@";
 "Icon View" = "Visualização dos Ícones";
 
 
-"Image Inspector" = "Inspetor de Imagens";
-
 "In:" = "Em:";
 
 "Info" = "Informações";
 
-"Info Panel..." = "Painel de Informações...";
 
-
-"Invalid Contents" = "Conteúdo inválido";
-
-
-"Invalid char in name" = "Caractere não válido no nome";
 
 
 "Items" = "Itens";
@@ -326,10 +255,6 @@ Error: %@";
 
 
 
-
-"Link To:" = "Linkar a:";
-
-"Linking" = "Linkando";
 
 
 
@@ -351,8 +276,6 @@ Error: %@";
 
 "Move" = "Mover";
 
-"Move from: " = "Mover de: ";
-
 
 
 "Moving" = "Movendo";
@@ -366,31 +289,15 @@ Error: %@";
 
 
 
-"New Layer" = "Nova Camada";
 
 
 
 
 
-
-"No Background Process" = "Sem processos em segundo plano";
-
-"No Contents Inspector" = "Sem Inspetor de Conteúdos";
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Não há Inspector de\nConteúdos para\nseleções múltiplas";
 
 "No Default Editor" = "Sem Editor Padrão";
 
 
-"No Tools Inspector" = "Sem Inspetor de Ferramentas";
-
-"No arguments!" = "Sem argumentos!";
-
-
-
-
-"No selection!" = "Sem seleção!";
 
 
 
@@ -403,7 +310,9 @@ Error: %@";
 
 
 
-"Open these kinds of documents:" = "Abrir este tipo de documento:";
+
+
+
 
 
 
@@ -421,10 +330,6 @@ Error: %@";
 
 "Path: " = "Caminho: ";
 
-"Pause" = "Pausar";
-
-"Permissions" = "Permissões";
-
 
 
 
@@ -432,12 +337,7 @@ Error: %@";
 
 "Processes" = "Processos";
 
-"Processes..." = "Processos...";
 
-
-
-"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen."
-  = "Clique no botão \"Selecionar Imagem\" para \nselecionar seu papel de parede. A imagem de fundo\ndeve ter o mesmo tamanho da tela.";
 
 "Quit" = "Sair";
 
@@ -451,15 +351,7 @@ Error: %@";
 "Released under the GNU General Public License 2.0" = "Publicado sob a Licença Pública GNU 2.0";
 
 
-"Remove Current Layer" = "Apagar Camada Atual";
 
-
-"Remove layer" = "Remover camada";
-
-
-"Rename Current Layer" = "Renomear Camada Atual";
-
-"Rename Layer" = "Renomear camada";
 
 
 
@@ -474,28 +366,20 @@ Error: %@";
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Veja em https://www.gnustep.org/experience/Gworkspace.html";
-
 
 
 
 "Set" = "Selecionar";
 
 
-"Set Color" = "Selecionar cor";
-
 "Set Default" = "Aceitar como Padrão";
 
-"Set Image" = "Selecionar Imagem";
 
 
 
 
 
 
-
-
-"Show Fiend" = "Mostrar Fiend";
 
 
 
@@ -516,9 +400,6 @@ Error: %@";
 
 
 "Sort by" = "Ordenar por";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "O método de ordenação se\naplica ao contúdo da pasta\nselecionada, NÃO a a sua pasta pai";
 
 
 
@@ -548,15 +429,6 @@ The new volume should appear on your desktop when you plug the device in.";
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 "The fswatcher connection died.
 Do you want to restart it?" = "The fswatcher connection died.
 Do you want to restart it?";
@@ -569,29 +441,6 @@ Do you want to restart it?";
 "The name " = "O nome ";
 
 
-"The volume at the following path was removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
-
-
-"Title Width" = "Tamano do Título";
-
-"To:" = "Para:";
-
-
-"Tools Inspector" = "Inspetor de Ferramentas";
-
-
-
-
-
-"UNIX Permissions" = "Permissões UNIX";
 
 
 
@@ -600,7 +449,13 @@ Do you want to restart it?";
 
 
 
-"Unset Image" = "Remover Imagem";
+
+
+
+
+
+
+
 
 
 
@@ -649,12 +504,8 @@ Do you want to restart it?";
 
 
 
-"You can't dock multiple paths!" = "Você não pode anexar múltiplos caminhos!";
 
 
-
-
-"You can't remove the last layer!" = "Não é possível remover a última camada!";
 
 
 
@@ -665,12 +516,6 @@ for";
 "You have not write permission\nfor"
   = "Você não possui permissão de escrita\npara";
 
-"You have not write permission\nfor "
-  = "Você não tem permissão de escrita\npara ";
-
-
-"\nto: "
-  = "\npara: ";
 
 
 
@@ -729,7 +574,6 @@ for";
 
 "red" = "vermelho";
 
-"New to Gershwin? Get Started" = "Novo no Gershwin? Comece";
 
 "Workspace is logging out!" = "O Workspace está a terminar sessão!";
 
@@ -763,7 +607,6 @@ for";
 
 "Single Click Launch" = "Iniciar com um clique";
 
-"Keyboard Shortcuts" = "Atalhos de teclado";
 
 "Legal & Regulatory" = "Avisos legais";
 
@@ -785,7 +628,6 @@ for";
 
 "Network Location" = "Localização de rede";
 
-"Operation Failed" = "Operação falhou";
 
 "Open in Terminal" = "Abrir no Terminal";
 
@@ -827,11 +669,9 @@ for";
 
 "Format Failed" = "Formatação falhou";
 
-"Cancelling..." = "A cancelar...";
 
 "Date Modified" = "Data de modificação";
 
-"Show Preview" = "Mostrar pré-visualização";
 
 "Show Toolbar" = "Mostrar barra de ferramentas";
 
@@ -849,7 +689,6 @@ for";
 
 "Mount Failed" = "Montagem falhou";
 
-"Verifying..." = "A verificar...";
 
 "Preparing..." = "A preparar...";
 
@@ -868,6 +707,7 @@ for";
 "Empty Trash" = "Esvaziar lixo";
 
 "as Columns" = "como colunas";
+"as Item Flow" = "como Item Flow";
 
 "as Gallery" = "como galeria";
 
@@ -895,13 +735,10 @@ for";
 
 "Position:" = "Posição :";
 
-"recursive" = "recursivo";
 
 "Username:" = "Nome de utilizador :";
 
 "Password:" = "Palavra-passe :";
-
-"starting:" = "a iniciar :";
 
 "Processor" = "Processador";
 
@@ -947,7 +784,6 @@ for";
 
 "Domains" = "Domínios";
 
-"Failed." = "Falhou.";
 
 "Restart" = "Reiniciar";
 
@@ -1038,15 +874,12 @@ for";
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "A operação de gravação foi cancelada. O dispositivo de destino pode estar num estado inconsistente e deve ser reformatado antes de ser utilizado.";
 
-"Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted." = "Tem a certeza de que deseja cancelar?\n\nO dispositivo de destino pode ficar num estado inconsistente e precisará de ser reformatado.";
 
 "Erases all data on %@ and reformats as FAT32.\n\nDevice: %@%@%@\n\nPartitions:\n%@\nThis cannot be undone." = "Apaga todos os dados em %@ e reformata como FAT32.\n\nDispositivo : %@%@%@\n\nPartições :\n%@\nEsta operação é irreversível.";
 
 "Could not find formatdisk-helper. Please reinstall Workspace tools." = "Não foi possível encontrar o formatdisk-helper. Reinstale as ferramentas do Workspace.";
 
 "Are you sure you want to quit\nall applications and shut down now?" = "Tem a certeza de que deseja sair\nde todas as aplicações e desligar agora?";
-
-"Are you sure you want to quit\nall applications and log out now?" = "Tem a certeza de que deseja sair\nde todas as aplicações e terminar sessão agora?";
 
 "Are you sure you want to quit\nall applications and restart now?" = "Tem a certeza de que deseja sair\nde todas as aplicações e reiniciar agora?";
 
@@ -1094,29 +927,24 @@ for";
 
 "Can't create the Desktop directory!" = "Não é possível criar o diretório Ambiente de Trabalho!";
 
-"can't create the Live Search folder" = "não é possível criar a pasta de Pesquisa ao Vivo";
 
 "Could not connect to %@.\n\nError: %@" = "Não foi possível ligar a %@.\n\nErro : %@";
 
 "Failed to execute shutdown command." = "Falha ao executar o comando de desligamento.";
 
-"unable to launch the updater task." = "não é possível iniciar a tarefa de atualização.";
 
 "You can't do this in the Recycler!" = "Não pode fazer isto no Lixo!";
 
 "fswatcher notifications disabled!" = "notificações do fswatcher desativadas!";
 
-"unable to launch the search task." = "não é possível iniciar a tarefa de pesquisa.";
 
 "Wait the operations to terminate!" = "Aguarde o fim das operações!";
 
 "Failed to mount SFTP volume:\n\n%@" = "Falha ao montar o volume SFTP :\n\n%@";
 
-"No Finder modules! Quitting now." = "Nenhum módulo do Finder. A fechar.";
 
 "The disk was formatted as FAT32." = "O disco foi formatado como FAT32.";
 
-"the search tool connection died!" = "a ligação à ferramenta de pesquisa foi interrompida!";
 
 "seems not a valid application!" = "não parece ser uma aplicação válida!";
 
@@ -1140,15 +968,12 @@ for";
 
 "during the file operations" = "durante as operações de ficheiros";
 
-"Writing image to device..." = "A escrever imagem no dispositivo...";
 
 "Enter credentials for %@:" = "Introduza as credenciais para %@ :";
 
 "Failed to unmount %@: %@" = "Falha ao desmontar %@ : %@";
 
-"Unmounting partitions..." = "A desmontar partições...";
 
-"updater connection died!" = "ligação de atualização interrompida!";
 
 "Can't edit a directory!" = "Não é possível editar um diretório!";
 
@@ -1156,7 +981,6 @@ for";
 
 "Move from the Recycler " = "Mover do Lixo ";
 
-"Search for items whose:" = "Procurar itens cujo :";
 
 "ddbd connection died." = "ligação ddbd interrompida.";
 
@@ -1176,7 +1000,6 @@ for";
 
 "Background Color..." = "Cor de fundo...";
 
-"Empty the Recycler?" = "Esvaziar o Lixo?";
 
 "No search criteria!" = "Nenhum critério de pesquisa!";
 
@@ -1194,7 +1017,6 @@ for";
 
 "Write ISO to \u201c%@\u201d?" = "Gravar ISO em \u201c%@\u201d?";
 
-"Current selection" = "Seleção atual";
 
 "Kill applications" = "Forçar fecho das aplicações";
 
@@ -1212,7 +1034,6 @@ for";
 
 "Cannot access %@" = "Não é possível aceder a %@";
 
-"Continue Writing" = "Continuar gravação";
 
 "ISO File Dropped" = "Ficheiro ISO largado";
 
@@ -1232,15 +1053,12 @@ for";
 
 "ISO Write Error" = "Erro de gravação ISO";
 
-"New Live Search" = "Nova Pesquisa ao Vivo";
 
-"Specific places" = "Locais específicos";
 
 "the last 2 days" = "os últimos 2 dias";
 
 "the last 3 days" = "os últimos 3 dias";
 
-"Compressing..." = "A comprimir...";
 
 "Open as Folder" = "Abrir como pasta";
 
@@ -1250,15 +1068,11 @@ for";
 
 "without one of" = "sem um de";
 
-"Cancel Write?" = "Cancelar gravação?";
 
 "date modified" = "data de modificação";
 
-"Extracting..." = "A extrair...";
 
-"no autoupdate" = "sem atualização automática";
 
-"Searching in:" = "A procurar em :";
 
 "Status Window" = "Janela de estado";
 
@@ -1270,7 +1084,6 @@ for";
 
 "Cannot Mount" = "Não é possível montar";
 
-"Cancel Write" = "Cancelar gravação";
 
 "Close Window" = "Fechar janela";
 
@@ -1308,19 +1121,12 @@ for";
 
 "starts with" = "começa com";
 
-"System Disk" = "Disco do sistema";
 
-"10 minutes" = "10 minutos";
 
-"30 minutes" = "30 minutos";
-
-"one minute" = "um minuto";
 
 "is exactly" = "é exatamente";
 
 "Label Size" = "Tamanho da etiqueta";
-
-"Log Out..." = "Terminar sessão...";
 
 "New Folder" = "Nova pasta";
 
@@ -1332,13 +1138,10 @@ for";
 
 "Restart..." = "Reiniciar...";
 
-"Search in:" = "Procurar em :";
 
 "Thumbnails" = "Miniaturas";
 
-"Update now" = "Atualizar agora";
 
-"5 minutes" = "5 minutos";
 
 "arguments" = "argumentos";
 
@@ -1358,15 +1161,12 @@ for";
 
 "Open With" = "Abrir com";
 
-"Recursive" = "Recursivo";
 
 "Recycle: " = "Lixo : ";
 
 "Use image" = "Usar imagem";
 
-"12 hours" = "12 horas";
 
-"one hour" = "uma hora";
 
 "contains" = "contém";
 
@@ -1378,27 +1178,20 @@ for";
 
 "is today" = "é hoje";
 
-"Modules:" = "Módulos :";
 
 "Terminal" = "Terminal";
 
-"2 hours" = "2 horas";
 
-"3 hours" = "3 horas";
 
-"6 hours" = "6 horas";
 
 "Desktop" = "Ambiente de Trabalho";
 
-"Destroy" = "Destruir";
 
 "Folders" = "Pastas";
 
 "General" = "Geral";
 
 "History" = "Histórico";
-
-"Log Out" = "Terminar sessão";
 
 "center" = "centro";
 
@@ -1418,7 +1211,6 @@ for";
 
 "System" = "Sistema";
 
-"a day" = "um dia";
 
 "error" = "erro";
 
@@ -1487,24 +1279,18 @@ for";
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" já não se encontra em \"%@\".";
 "The operation cannot be undone." = "Não é possível desfazer a operação.";
 "The operation cannot be redone." = "Não é possível refazer a operação.";
-" - searching..." = " - a pesquisar...";
 "%@ (attribute not indexed)" = "%@ (atributo não indexado)";
 "%@ (character not searchable)" = "%@ (carácter não pesquisável)";
 "%@ (date not understood)" = "%@ (data não compreendida)";
 "%@ (text cannot be ordered)" = "%@ (o texto não pode ser ordenado)";
 "A smart folder cannot express: %@" = "Uma pasta inteligente não pode exprimir: %@";
 "Approximated: %@" = "Aproximado: %@";
-"Save Search" = "Guardar pesquisa";
-"Save Search..." = "Guardar pesquisa...";
-"The smart folder could not be written." = "Não foi possível escrever a pasta inteligente.";
-"This smart folder cannot be read: %@" = "Não é possível ler esta pasta inteligente: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Esta pasta inteligente não pode ser pesquisada aqui. Não suportado: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (grupo de tipos desconhecido)";
 "a search needs at least one term besides size and dates" = "uma pesquisa precisa de pelo menos um critério além do tamanho e das datas";
 "content types are matched by file name extension" = "os tipos de conteúdo são reconhecidos pela extensão do nome do ficheiro";
 "date" = "data";
 "diacritic and word matching modifiers are not applied" = "os modificadores de acentos e de palavras não são aplicados";
-"kinds other than folder and application" = "tipos diferentes de pasta e aplicação";
 "names with *, \" or \\" = "nomes com *, \" ou \\";
 "query not understood (%@)" = "consulta não compreendida (%@)";
 "relative dates are resolved when the search is opened" = "as datas relativas são resolvidas ao abrir a pesquisa";
@@ -1530,7 +1316,6 @@ for";
 "Application" = "Aplicação";
 "Folder" = "Pasta";
 "File" = "Ficheiro";
-"%@ file" = "Ficheiro %@";
 "%lu items" = "%lu itens";
 "Items:" = "Itens:";
 "Kinds:" = "Tipos:";
@@ -1570,7 +1355,6 @@ for";
   = "Mover %lu itens do Lixo\npara: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Resultados da pesquisa";
 
 /* Show Original (File menu) */
 "Show Original" = "Mostrar original";
@@ -1592,3 +1376,37 @@ for";
 "Turn Magnification Off" = "Desativar ampliação";
 "Position on Screen" = "Posição no ecrã";
 "Dock Preferences..." = "Preferências da Dock...";
+
+/* Search in a folder window */
+"Search:" = "Procurar:";
+"This Computer" = "Este computador";
+"Contents" = "Conteúdo";
+"File Name" = "Nome do ficheiro";
+"Save" = "Guardar";
+"Add a search criterion" = "Adicionar um critério de pesquisa";
+"1 item" = "1 item";
+"“%@”" = "«%@»";
+"Searching “%@”" = "A procurar em «%@»";
+"image" = "Imagem";
+"movie" = "Filme";
+"music" = "Música";
+"document" = "Documento de texto";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Hoje";
+"Yesterday" = "Ontem";
+"Past Week" = "Última semana";
+"All Images" = "Todas as imagens";
+"All Movies" = "Todos os filmes";
+"All Documents" = "Todos os documentos";
+"Search For" = "Procurar";
+"Add to Sidebar" = "Adicionar à barra lateral";
+"Remove from Sidebar" = "Remover da barra lateral";
+"Untitled" = "Sem título";
+"The search could not be saved." = "Não foi possível guardar a pesquisa.";
+"The smart folder “%@” cannot be opened." = "Não é possível abrir a pasta inteligente «%@».";
+"It searches by %@, which a search bar cannot show." = "Pesquisa por %@, que uma barra de pesquisa não consegue mostrar.";
+"The file could not be written." = "Não foi possível escrever o ficheiro.";
+"more than an \"and\" of criteria" = "mais do que um \"e\" de critérios";
+"contents that are empty or contain *, \" or \\" = "conteúdo vazio ou que contém *, \" ou \\";
+"kinds other than folder, application, image, movie, music and document" = "tipos diferentes de pasta, aplicação, imagem, filme, música e documento";

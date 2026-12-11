@@ -68,7 +68,7 @@
 
 "executable" = "ejecutable";
 
-"mount point" = "punto de montaje";
+"Volume" = "Volumen";
 
 "package" = "paquete";
 
@@ -191,3 +191,7 @@
 "Remove" = "Quitar";
 
 "The name \"%@\" is already taken. Please choose a different name." = "El nombre “%@” ya está en uso. Elija otro nombre.";
+
+"System Disk" = "Disco del sistema";
+
+"The disk \"%@\" can't be renamed." = "No se puede renombrar el disco “%@”.";

@@ -174,4 +174,39 @@ static const float METRICS_SPACE_24 = 24.0;
 
 // Must not use horizontal lines in dialogs or alert panels, use spacing only
 
+// Progress window (one window, one row per running operation):
+// - Each row: 32px icon at the side margin, 12px to the text column;
+//   title line (Small System Font), 4px, progress bar
+//   (NSProgressIndicatorPreferredThickness) with the 14px stop button 8px to
+//   its right, 4px, status line (Small System Font); 12px above and below.
+// - Rows are separated by a 1px line: the window is a list, not a dialog.
+// - The window grows with its rows up to 4, then scrolls.
+static const float METRICS_PROGRESS_WIN_WIDTH = 460.0;
+static const float METRICS_PROGRESS_ICON_SIDE = 32.0;
+static const float METRICS_PROGRESS_LINE_GAP = 4.0;
+static const float METRICS_PROGRESS_STOP_SIDE = 14.0;
+static const NSUInteger METRICS_PROGRESS_MAX_VISIBLE_ROWS = 4;
+
+// Info window (File > Get Info, one window per item):
+// - A narrow utility window: 12px side margins, not the 24px of a dialog.
+// - Header: 32px icon, 8px to the name (System Font bold) with the size
+//   right-aligned on its line, the modification date (Small System Font)
+//   below.
+// - Sections open and close with a disclosure triangle; the caption is
+//   Small System Font bold. A section's rows are indented by the triangle.
+// - Rows: caption right-aligned in a fixed column, 8px to the value; Small
+//   System Font; 17px lines, 2px apart. No lines between sections.
+// - The window grows and shrinks with its open sections, keeping its top.
+static const float METRICS_INFO_WIN_WIDTH = 300.0;
+static const float METRICS_INFO_SIDE_MARGIN = 12.0;
+static const float METRICS_INFO_ICON_SIDE = 32.0;
+static const float METRICS_INFO_PREVIEW_SIDE = 128.0;
+static const float METRICS_INFO_CAPTION_WIDTH = 84.0;
+static const float METRICS_INFO_LINE_HEIGHT = 17.0;
+static const float METRICS_INFO_LINE_GAP = 2.0;
+static const float METRICS_INFO_DISCLOSURE_SIDE = 13.0;
+// The header icon is selected by a click; its rounded selection reaches
+// 3px past the icon on every side.
+static const float METRICS_INFO_ICON_WELL_INSET = 3.0;
+
 #endif // APPEARANCE_METRICS_H

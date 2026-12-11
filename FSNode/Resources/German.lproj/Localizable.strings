@@ -43,7 +43,7 @@
 
 "Type" = "Typ";
 
-"You can't rename an object that is in the Recycler" = "Sie k\u00f6nnen kein Objekt umbenennen, das sich im Papierkorb befindet";
+"You can't rename an object that is in the Recycler" = "Objekte im Papierkorb können nicht umbenannt werden.";
 
 "You do not have write permission for" = "Sie haben keine Schreibrechte f\u00fcr";
 
@@ -66,7 +66,7 @@
 
 "executable" = "Ausf\u00fchrbare Datei";
 
-"mount point" = "Einh\u00e4ngepunkt";
+"Volume" = "Volume";
 
 "package" = "Paket";
 
@@ -191,3 +191,7 @@
 "Remove" = "Entfernen";
 
 "The name \"%@\" is already taken. Please choose a different name." = "Der Name \u201e%@\u201c wird bereits verwendet. Bitte w\u00e4hlen Sie einen anderen Namen.";
+
+"System Disk" = "Systemfestplatte";
+
+"The disk \"%@\" can't be renamed." = "Der Datentr\u00e4ger \u201e%@\u201c kann nicht umbenannt werden.";

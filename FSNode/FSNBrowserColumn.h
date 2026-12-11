@@ -123,12 +123,6 @@
 
 - (FSNBrowserCell *)selectCellOfNode:(FSNode *)node
                           sendAction:(BOOL)act;
-                
-- (FSNBrowserCell *)selectCellWithPath:(NSString *)path
-                            sendAction:(BOOL)act;
-                
-- (FSNBrowserCell *)selectCellWithName:(NSString *)name 
-                            sendAction:(BOOL)act;
 
 - (void)selectCells:(NSArray *)cells 
          sendAction:(BOOL)act;
@@ -144,8 +138,6 @@
 
 - (BOOL)selectFirstCell;
 
-- (BOOL)selectCellWithPrefix:(NSString *)prefix;
-
 - (void)selectAll;
 
 - (void)unselectAllCells;
@@ -155,23 +147,7 @@
 - (void)stopCellEditing;
 
 - (void)checkLockedReps;
-           
-- (void)lockCellsOfNodes:(NSArray *)nodes;
 
-- (void)lockCellsWithPaths:(NSArray *)paths;
-
-- (void)lockCellsWithNames:(NSArray *)names;
-           
-- (void)unLockCellsOfNodes:(NSArray *)nodes;
-
-- (void)unLockCellsWithPaths:(NSArray *)paths;
-
-- (void)unLockCellsWithNames:(NSArray *)names;
-
-- (void)lock;
-
-- (void)unlock;
-     
 - (FSNBrowserCell *)cellOfNode:(FSNode *)node;                
 
 - (FSNBrowserCell *)cellWithPath:(NSString *)path;                

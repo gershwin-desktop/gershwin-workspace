@@ -64,10 +64,12 @@ NSString *const GWToolbarConnectItemIdentifier = @"GWToolbarConnectItem";
       /* The same rule as File > Move to Trash. */
       return state.hasSelection && (state.showsTrash == NO);
     case GWToolbarControlNewFolder:
-      return state.folderWritable && (state.showsTrash == NO);
+      return state.folderWritable && (state.showsTrash == NO) && (state.searching == NO);
     case GWToolbarControlEject:
       return state.selectionHasVolume;
     case GWToolbarControlViewMode:
+      /* Results come from many folders, which only a list can show. */
+      return (state.searching == NO);
     case GWToolbarControlAction:
     case GWToolbarControlSearch:
     case GWToolbarControlPath:

@@ -31,11 +31,13 @@
 #import <unistd.h>
 #import <sys/stat.h>
 #import "FSNodeRep.h"
+#import "FSNIconRepForSide.h"
 #import "GWThumbnailStore.h"
 #import "GWThumbnailImage.h"
 #import "GWThumbnailPNG.h"
 #import "FSNFunctions.h"
 #import "FSNMetadataProvider.h"
+#import "GSIconFamily.h"
 
 /*
  *****************************************************************************
@@ -321,7 +323,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	      /* Use the custom volume icon from the mounted image */
 	      key = volumeIconPath;
 	      /* Load the custom volume icon */
-	      icon = [[[NSImage alloc] initWithContentsOfFile: volumeIconPath] autorelease];
+	      icon = [GSIconFamily imageWithICNSData:
+		[NSData dataWithContentsOfFile: volumeIconPath]];
 	      if (icon == nil)
 		{
 		  /* Fallback to disk image check */
@@ -808,7 +811,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 {
   CREATE_AUTORELEASE_POOL(arp);
   NSSize icnsize = [icon size];
-  NSRect srcr = NSMakeRect(0, 0, icnsize.width, icnsize.height);
   float fact = (icnsize.width >= icnsize.height) ? (icnsize.width / size) : (icnsize.height / size);
   NSSize newsize = NSMakeSize(floor(icnsize.width / fact + 0.5), floor(icnsize.height / fact + 0.5));	
   NSRect dstr = NSMakeRect(0, 0, newsize.width, newsize.height);
@@ -817,10 +819,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   
   [newIcon lockFocus];
 
-  [icon drawInRect: dstr 
-          fromRect: srcr 
-         operation: NSCompositeSourceOver 
-          fraction: 1.0];
+  [FSNIconRepForSide([icon representations], MAX(newsize.width, newsize.height))
+      drawInRect: dstr];
 
   rep = [[NSBitmapImageRep alloc] initWithFocusedViewRect: dstr];
   [newIcon addRepresentation: rep];

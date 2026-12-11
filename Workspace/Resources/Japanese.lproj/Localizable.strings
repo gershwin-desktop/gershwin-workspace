@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = "は使用中です!";
 
 
 
@@ -44,11 +43,6 @@
 
 
 
-
-"App Inspector" = "アプリインスペクタ";
-
-
-"Are you sure that you want to remove this layer?" = "Are you sure you want to remove this layer?";
 
 
 "Are you sure you want to open" = "本当に開きますか";
@@ -60,13 +54,9 @@
 
 "Attributes" = "属性";
 
-"Attributes Inspector" = "アトリビュートインスペクタ";
 
 
 
-
-
-"Backgrounder connection died!" = "Background connection died!";
 
 
 
@@ -117,14 +107,11 @@
 
 "Contents" = "コンテンツ";
 
-"Contents Inspector" = "コンテンツインスペクタ";
 
 
 
 "Copy" = "コピー";
 
-
-"Copy from: " = "コピー from: ";
 
 
 
@@ -145,14 +132,8 @@
 
 "Delete" = "削除";
 
-"Delete the selected objects?" = "選択したオブジェクトを削除しますか?";
 
 
-"Destroy" = "削除";
-
-"Destroying" = "削除中";
-
-"Do you really want to quit?" = "終了しますか?";
 
 
 
@@ -163,11 +144,7 @@
 
 "Duplicate the selected objects?" = "選択したオブジェクトを複製しますか?";
 
-"Duplicating" = "複製中";
-
 "Edit" = "編集";
-
-"Edit File" = "編集";
 
 "Editor" = "エディタ";
 
@@ -205,7 +182,6 @@
 
 
 
-"Folder Inspector" = "フォルダインスペクタ";
 
 
 
@@ -228,22 +204,13 @@
 
 
 
-
-
-"Help..." = "ヘルプ...";
 
 
 
 
 "Hide" = "隠す";
 
-"Hide Desktop" = "デスクトップの非表示";
-
-"Hide Fiend" = "Fiendを隠す";
-
 "Hide Others" = "他を隠す";
-
-"Hide Recycler" = "リサイクラの非表示";
 
 
 
@@ -262,17 +229,12 @@
 
 
 
-"Image Inspector" = "イメージインスペクタ";
 
 
 
 
 
-"Inspectors" = "インスペクタ";
 
-
-
-"Invalid char in name" = "名前に使用できない文字が含まれています";
 
 
 "Items" = "箇条";
@@ -292,15 +254,11 @@
 
 
 
-"Link to:" = "Link To:";
-
 
 "List" = "リスト";
 
 
 
-
-"Log Out" = "ログアウト";
 
 
 
@@ -321,8 +279,6 @@
 "Move" = "移動";
 
 
-"Move from: " = "移動 from: ";
-
 "Move to Recycler" = "ごみ箱に捨てる";
 
 
@@ -340,17 +296,12 @@
 
 "New Folder" = "新規フォルダ";
 
-"New Layer" = "新規レイヤ";
-
 
 
 
 
 "No" = "いいえ";
 
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "No Contents Inspector\nfor Multiple Selection";
 
 
 "No Default Editor" = "デフォルトエディタ無し";
@@ -372,8 +323,6 @@
 "Open" = "開く";
 
 
-"Open With..." = "アプリケーションを指定して開く...";
-
 "Open as Folder" = "フォルダを開く";
 
 
@@ -385,8 +334,6 @@
 
 "Owner" = "所有者";
 
-
-"Owner_short" = "Owner";
 
 
 
@@ -409,7 +356,6 @@
 
 "Quit" = "終了";
 
-"Quit!" = "終了";
 
 
 
@@ -419,18 +365,11 @@
 
 
 
-
-
-"Remove Current Layer" = "現レイヤの削除";
 
 
 
 
 "Remove thumbnail(s)" = "サムネイルの削除";
-
-"Rename Current Layer" = "現レイヤの名前変更";
-
-"Rename Current Tab" = "タブの名前変更";
 
 
 
@@ -447,8 +386,6 @@
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "See https://www.gnustep.org/experience/Gworkspace.html";
-
 "Select All" = "すべて選択";
 
 
@@ -464,19 +401,11 @@
 "Show All" = "全て表示";
 
 
-"Show Desktop" = "デスクトップの表示";
-
-
-"Show Fiend" = "Fiendを表示";
 
 "Show History" = "ヒストリの表示";
 
 
-"Show Inspectors" = "インスペクタの表示";
 
-
-
-"Show Recycler" = "リサイクラの表示";
 
 
 
@@ -514,14 +443,6 @@
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
 
 
 
@@ -529,16 +450,6 @@
 
 
 
-
-
-"The volume at the following path was removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
 
 
 
@@ -548,7 +459,6 @@
 
 "Tools" = "ツール";
 
-"Tools Inspector" = "ツールインスペクタ";
 
 
 "Type" = "種類";
@@ -619,14 +529,9 @@
 "You have not write permission\nfor"
   = "You do not have write permission\nfor";
 
-"You have not write permission\nfor "
-  = "You do not have write permission\nfor ";
 
 
 
-
-
-"also apply to files inside selection" = "Apply to subfolders";
 
 "annotations" = "Annotations";
 
@@ -757,24 +662,18 @@
 "\"%@\" can no longer be found in \"%@\"." = "「%@」が「%@」に見つかりません。";
 "The operation cannot be undone." = "操作を取り消せません。";
 "The operation cannot be redone." = "操作をやり直せません。";
-" - searching..." = " - 検索中...";
 "%@ (attribute not indexed)" = "%@(属性が索引化されていません)";
 "%@ (character not searchable)" = "%@(検索できない文字)";
 "%@ (date not understood)" = "%@(日付を解釈できません)";
 "%@ (text cannot be ordered)" = "%@(テキストは並べ替えできません)";
 "A smart folder cannot express: %@" = "スマートフォルダでは表現できません: %@";
 "Approximated: %@" = "近似: %@";
-"Save Search" = "検索を保存";
-"Save Search..." = "検索を保存...";
-"The smart folder could not be written." = "スマートフォルダを書き込めませんでした。";
-"This smart folder cannot be read: %@" = "このスマートフォルダを読み込めません: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "このスマートフォルダはここでは検索できません。未対応: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@(種類グループが不明です)";
 "a search needs at least one term besides size and dates" = "検索にはサイズと日付のほかに少なくとも1つの条件が必要です";
 "content types are matched by file name extension" = "内容の種類はファイル名の拡張子で判定されます";
 "date" = "日付";
 "diacritic and word matching modifiers are not applied" = "アクセントと単語の修飾子は適用されません";
-"kinds other than folder and application" = "フォルダとアプリケーション以外の種類";
 "names with *, \" or \\" = "*、\"、または \\ を含む名前";
 "query not understood (%@)" = "クエリを解釈できません(%@)";
 "relative dates are resolved when the search is opened" = "相対日付は検索を開くときに確定されます";
@@ -801,7 +700,6 @@
 "Application" = "アプリケーション";
 "Folder" = "フォルダ";
 "File" = "ファイル";
-"%@ file" = "%@ ファイル";
 "%lu items" = "%lu 項目";
 "Items:" = "項目:";
 "Size:" = "サイズ:";
@@ -850,7 +748,6 @@
   = "%lu個の項目をゴミ箱から戻しますか?\n先: %@";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "検索結果";
 
 /* Show Original (File menu) */
 "Show Original" = "元のアイテムを表示";
@@ -872,6 +769,7 @@
 "as Icons" = "アイコン";
 "as List" = "リスト";
 "as Columns" = "カラム";
+"as Item Flow" = "Item Flow";
 "Hide Toolbar" = "ツールバーを隠す";
 "Show Toolbar" = "ツールバーを表示";
 "Customize Toolbar..." = "ツールバーをカスタマイズ...";
@@ -888,3 +786,39 @@
 "Dock Preferences..." = "Dock環境設定...";
 "Keep in Dock" = "Dockに追加";
 "Remove from Dock" = "Dockから削除";
+
+/* Search in a folder window */
+"Search:" = "検索:";
+"This Computer" = "このコンピュータ";
+"File Name" = "ファイル名";
+"Stop" = "停止";
+"Save" = "保存";
+"Add a search criterion" = "検索条件を追加";
+"1 item" = "1 項目";
+"“%@”" = "「%@」";
+"Searching “%@”" = "「%@」を検索中";
+"image" = "イメージ";
+"movie" = "ムービー";
+"music" = "ミュージック";
+"document" = "テキスト書類";
+
+/* Smart folders and the sidebar searches */
+"Today" = "今日";
+"Yesterday" = "昨日";
+"Past Week" = "過去1週間";
+"All Images" = "すべてのイメージ";
+"All Movies" = "すべてのムービー";
+"All Documents" = "すべての書類";
+"Search For" = "検索";
+"Add to Sidebar" = "サイドバーに追加";
+"Remove from Sidebar" = "サイドバーから削除";
+"Untitled" = "名称未設定";
+"OK" = "OK";
+"Cancel" = "キャンセル";
+"The search could not be saved." = "検索を保存できませんでした。";
+"The smart folder “%@” cannot be opened." = "スマートフォルダ「%@」を開けません。";
+"It searches by %@, which a search bar cannot show." = "%@ で検索しますが、検索バーでは表示できません。";
+"The file could not be written." = "ファイルを書き込めませんでした。";
+"more than an \"and\" of criteria" = "条件の「かつ」以外の組み合わせ";
+"contents that are empty or contain *, \" or \\" = "空の内容、または *、\"、\\ を含む内容";
+"kinds other than folder, application, image, movie, music and document" = "フォルダ、アプリケーション、イメージ、ムービー、ミュージック、書類以外の種類";

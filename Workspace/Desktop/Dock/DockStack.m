@@ -15,6 +15,7 @@
 #import "FSNode.h"
 #import "FSNodeRep.h"
 #import "FSNFunctions.h"
+#import "FSNNameCompare.h"
 
 /* A fan beyond this many items would reach far up the screen; the rest are
  * in the folder, one click away. */
@@ -83,8 +84,10 @@ static NSArray *DockStackItems(NSString *folder, DockStackSort sort)
           default:
             break;
         }
+      /* The order folder windows use; the localized compare sorts by code
+       * point in the C locale, every capital before every lowercase name. */
       if (r == NSOrderedSame)
-        r = [[na name] localizedCaseInsensitiveCompare: [nb name]];
+        r = FSNCompareNames([na name], [nb name]);
       return r;
     }];
 

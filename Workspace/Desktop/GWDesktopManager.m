@@ -41,6 +41,7 @@
 #import "Thumbnailer/GWThumbnailer.h"
 #import "GWMountWatchState.h"
 #import "../FileViewer/GWVolumeID.h"
+#import "GWVolumeNaming.h"
 #ifndef _WIN32
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -183,6 +184,11 @@ NSString * const GWDockSettingsDidChangeNotification =
                name: @"GWFileSystemWillChangeNotification"
              object: nil];
 
+    [nc addObserver:self
+           selector:@selector(volumeNameDidChange:)
+               name:FSNVolumeNameDidChangeNotification
+             object:nil];
+
     [nc addObserver: self 
            selector: @selector(fileSystemDidChange:) 
                name: @"GWFileSystemDidChangeNotification"
@@ -221,7 +227,7 @@ NSString * const GWDockSettingsDidChangeNotification =
   // Set the menu for the desktop window so it gets exported via DBus/AppMenu
   // This ensures Menu.app can find the menus when the desktop is active
   // We do this after activation to avoid triggering the Menu.app scan loop
-  [win setMenu: [NSApp mainMenu]];
+  [self takeMainMenu];
   
   // Set the desktop window as the X11 active window so Menu.app shows its menus
   // This is needed because the desktop is the first window and should show menus on startup
@@ -322,6 +328,16 @@ NSString * const GWDockSettingsDidChangeNotification =
   [self cancelAwaitingDockItems];
   [dock tile];
   [dockWindow showDock];
+}
+
+- (void)takeMainMenu
+{
+  /* At launch the desktop is activated before the menu exists; a nil menu
+   * would take the desktop window off the menu bar instead. */
+  if ([NSApp mainMenu] != nil)
+    {
+      [win setMenu: [NSApp mainMenu]];
+    }
 }
 
 - (void)deactivateDesktop
@@ -959,6 +975,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
 - (void)removableMediaPathsDidChange
 {
+  [[GWVolumeNaming sharedNaming] mountTableDidChange];
   [[self desktopView] showMountedVolumes];
   [mpointWatcher startWatching];
 }
@@ -1039,8 +1056,15 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   [[self desktopView] reloadFromNode: dskNode];
 }
 
+- (void)volumeNameDidChange:(NSNotification *)notif
+{
+  [[self desktopView] updateIcons];
+}
+
 - (void)newVolumeMounted:(NSNotification *)notif
 {
+  /* Before the new icon asks for the disk's name. */
+  [[GWVolumeNaming sharedNaming] mountTableDidChange];
   if (win && [win isVisible]) {
     NSDictionary *dict = [notif userInfo];  
     NSString *volpath = [dict objectForKey: @"NSDevicePath"];
@@ -1071,6 +1095,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
 - (void)mountedVolumeDidUnmount:(NSNotification *)notif
 {
+  [[GWVolumeNaming sharedNaming] mountTableDidChange];
   if (win && [win isVisible]) {
     NSDictionary *dict = [notif userInfo];  
     NSString *volpath = [dict objectForKey: @"NSDevicePath"];
@@ -1102,6 +1127,8 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
 - (void)mountedVolumesDidChange
 {
+  /* Before the icons of new disks ask for their names. */
+  [[GWVolumeNaming sharedNaming] mountTableDidChange];
   [[self desktopView] showMountedVolumes];
   [[gworkspace viewersManager] mountedVolumesDidChange];
 }
@@ -1189,11 +1216,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
       }
     
       return NO;
-    } else if (sel_isEqual(action, @selector(showAttributesInspector:))) {
-      // Get Info requires at least one selected item (not just the desktop root)
-      NSArray *selection = [desktopView selectedNodes];
-      return (selection && [selection count]
-            && ([selection isEqual: [NSArray arrayWithObject: dskNode]] == NO));
     }
          
     return YES;

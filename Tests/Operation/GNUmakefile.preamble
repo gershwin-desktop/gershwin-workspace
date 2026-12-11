@@ -1,36 +1,41 @@
 GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 
 ADDITIONAL_OBJCFLAGS += -Wno-deprecated
-ADDITIONAL_INCLUDE_DIRS += -I../../Operation -I../../FSNode -I../../GWMetadata -I../../DSStore
+ADDITIONAL_INCLUDE_DIRS += -I../../Operation -I../../FSNode -I../../GWMetadata -I../../DSStore \
+                           -I../../Workspace
 
-# FileOpInfo.m pulls in most of AppKit (nib loading, IBOutlets, NSWorkspace
-# operation constants) plus FSNAlias (from the FSNode framework, used by
-# FileOpExecutor's alias path) and Functions.m (relativePathFittingInField,
-# referenced - even though not called on this test's path - by symbol, so it
-# must link), and the undo history FileOpInfo reports finished operations
-# to.  Link the built FSNode framework by path so the tool exercises what
-# was just built, not the installed copy.
+# FileOpInfo.m pulls in AppKit (the progress window, NSWorkspace operation
+# constants) plus FSNAlias and FSNodeRep (from the FSNode framework, used by
+# FileOpExecutor's alias path and for the progress icon), and the undo
+# history FileOpInfo reports finished operations to.  Link the built FSNode
+# framework by path so the tool exercises what was just built, not the
+# installed copy.
 FILEOP_OBJC_FILES = ../../Operation/FileOpInfo.m \
-                                               ../../Operation/Functions.m \
                                                ../../Operation/GWMetadataCopier.m \
                                                ../../Operation/GWFileUndoStack.m \
                                                ../../Operation/GWFileUndoRecord.m \
                                                ../../GWMetadata/GSAppleDouble.m \
                                                ../../GWMetadata/GWMetaXattr.m \
-                                               ../../GWMetadata/GSFileMetadata.m \
+                                               ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                                                ../../DSStore/DSStore.m ../../DSStore/DSStoreCodecs.m \
                                                ../../DSStore/DSStoreEntry.m ../../DSStore/DSBuddyAllocator.m \
                                                ../../DSStore/SimpleColor.m \
                                                ../../Operation/GWFileDataCopier.m \
                                                ../../Operation/GWDestinationClassifier.m \
                                                ../../Operation/GWDeferredMove.m \
-                                               ../../Operation/GWFileManager.m
+                                               ../../Operation/GWFileManager.m \
+                                               ../../Operation/GWProgressEstimate.m \
+                                               ../../Operation/GWProgressPanel.m
 FILEOP_TOOL_LIBS = -L../../FSNode/FSNode.framework/Versions/Current \
                                               -lFSNode -lgnustep-gui -ldispatch
-t_FileOpInfoRemoveProcessedFiles_OBJC_FILES += $(FILEOP_OBJC_FILES)
-t_FileOpInfoRemoveProcessedFiles_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoConfirmText_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpInfoConfirmText_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_FileOpInfoStopIsPerOperation_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpInfoStopIsPerOperation_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_FileOpInfoProgressTitle_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpInfoProgressTitle_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_GWProgressEstimate_OBJC_FILES += ../../Operation/GWProgressEstimate.m
+t_GWProgressEstimate_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
 
@@ -40,3 +45,10 @@ t_GWFileManager_OBJC_FILES += ../../Operation/GWFileDataCopier.m \
                               ../../Operation/GWDestinationClassifier.m \
                               ../../Operation/GWDeferredMove.m
 t_GWFileDataCopier_TOOL_LIBS += -lpthread
+t_OperationConfirmDefaults_OBJC_FILES += ../../Operation/Operation.m ../../Operation/Functions.m \
+                                         $(FILEOP_OBJC_FILES)
+t_OperationConfirmDefaults_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_FileOpInfoCopyName_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpErrorAnswers_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpErrorAnswers_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_FileOpInfoCopyName_TOOL_LIBS += $(FILEOP_TOOL_LIBS)

@@ -1,6 +1,5 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " e deja în uz!";
 
 
 
@@ -34,18 +33,9 @@
 
 
 
-"Access Control" = "Control Acces";
 
 
 
-"Add Layer..." = "Adaugã un Layer...";
-
-
-"Also apply to files inside selection" = "Aplică și fișierelor dinãuntrul selectării";
-
-
-
-"App Inspector" = "Inspector App";
 
 
 "Are you sure you want to cancel?
@@ -54,10 +44,6 @@ The target device may be left in an inconsistent state and will need to be refor
 
 The target device may be left in an inconsistent state and will need to be reformatted.";
 
-
-"Are you sure you want to quit
-all applications and log out now?" = "Are you sure you want to quit
-all applications and log out now?";
 
 "Are you sure you want to quit
 all applications and restart now?" = "Are you sure you want to quit
@@ -71,12 +57,8 @@ all applications and shut down now?";
 
 "Attributes" = "Atribuþii";
 
-"Attributes Inspector" = "Inspector Atribuþii";
 
 
-
-
-"Backgrounder connection died!" = "Conexiunea cu Backgrounder-ul a cãzut!";
 
 
 
@@ -97,8 +79,6 @@ all applications and shut down now?";
 
 
 
-"Cannot rename " = "Nu pot renumi ";
-
 "Changed" = "Modificat";
 
 
@@ -108,8 +88,6 @@ all applications and shut down now?";
 
 
 
-"Click 'Set Default' to set default application\nfor all documents with this extension"
-  = "'Set Default' pentru a seta app-ul default\npentru toate documentele cu aceastã extensie";
 
 
 
@@ -125,15 +103,11 @@ all applications and shut down now?";
 
 
 
-
-"Contents Inspector" = "Inspector Conþinut";
 
 "Continue" = "Continuã";
 
 
 
-
-"Copy from: " = "Copiez de la: ";
 
 "Copying" = "Copiez";
 
@@ -164,34 +138,24 @@ Error: %@";
 
 "Delete" = "ªterge";
 
-"Delete the selected objects?" = "ªterg obiectele selectate?";
-
-
-
-
-"Destroying" = "ªterg";
 
 
 
 
 
-"Double-click to open selected document(s)" = "Douã-click pentru a deschide documentele selectate";
+
+
 
 
 
 "Duplicate the selected objects?" = "Duplichez obiectele selectate?";
 
-"Duplicating" = "Duplichez";
-
-
-"Edit File" = "Editeazã Fiºier";
 
 
 
 "Empty Recycler" = "Golește Coșul";
 
 
-"Empty the Recycler?" = "Golesc Coșul?";
 
 
 
@@ -218,15 +182,6 @@ Error: %@";
 
 
 
-"File Operation Completed" = "Operazie Terminatã";
-
-"File Operation Error!" = "Eroare în operaþia pe fiºiere!";
-
-
-
-
-
-"Folder Inspector" = "Inspector Dosare";
 
 
 
@@ -236,9 +191,9 @@ Error: %@";
 
 
 
-"From:" = "De la:";
 
-"GNUstep Workspace Manager" = "Workspace Manager-ul pentru GNUstep";
+
+
 
 
 
@@ -255,13 +210,9 @@ Error: %@";
 "Group:" = "Grup:";
 
 
-"Help..." = "Ajutor...";
 
 
 
-
-
-"Hide Fiend" = "Ascunde Fiend-ul";
 
 
 
@@ -276,20 +227,12 @@ Error: %@";
 
 
 
-"Image Inspector" = "Inspector Imagini";
-
 "In" = "În";
 
 "In:" = "În:";
 
 
-"Info Panel..." = "Panou Informaþii...";
 
-
-"Invalid Contents" = "Conþinut invalid";
-
-
-"Invalid char in name" = "Caracter invalid în nume";
 
 
 "Items" = "Elemente";
@@ -306,10 +249,6 @@ Error: %@";
 
 
 "Link" = "Leagã";
-
-"Link To:" = "Link la:";
-
-"Linking" = "Leg";
 
 
 
@@ -333,8 +272,6 @@ Error: %@";
 
 "Move from the Recycler " = "Mut din coș ";
 
-"Move from: " = "Miºc de la: ";
-
 
 
 "Moving" = "Miºc";
@@ -353,14 +290,6 @@ Error: %@";
 
 
 
-"No Contents Inspector" = "Nici un inspector";
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Nici un inspector\npentru o selectare multiplã";
-
-
-
-"No Tools Inspector" = "Nici un inspector";
 
 
 
@@ -377,7 +306,8 @@ Error: %@";
 
 
 
-"Open these kinds of documents:" = "Deschide acest tip de documente:";
+
+
 
 
 
@@ -392,20 +322,12 @@ Error: %@";
 
 
 
-"Pause" = "Pauzã";
-
-"Permissions" = "Permisii";
 
 
 
 
 
 
-"Processes..." = "Procese...";
-
-
-
-"Put Away" = "Pune la loc";
 
 "Quit" = "Ieºi";
 
@@ -424,11 +346,7 @@ Error: %@";
 "Released under the GNU General Public License 2.0" = "Publicat sub GNU General Public License 2.0";
 
 
-"Remove Current Layer" = "Scoate Layer-ul Curent";
 
-
-
-"Rename Current Layer" = "Redenumeºte Layer-ul Curent";
 
 
 
@@ -443,7 +361,6 @@ Error: %@";
 
 
 
-"See https://www.gnustep.org/experience/Workspace.html" = "Vezi https://www.gnustep.org/experience/Gworkspace.html";
 
 
 
@@ -455,9 +372,6 @@ Error: %@";
 
 
 
-
-
-"Show Fiend" = "Aratã Fiend-ul";
 
 
 
@@ -473,14 +387,8 @@ Error: %@";
 
 "Size:" = "Dimensiuni:";
 
-"Some items have the same name;\ndo you want to sobstitute them?"
-  = "Anumite elemente au acelaºi nume;\nvrei sã le înlocuieºti?";
-
 
 "Sort by" = "Ordonare";
-
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "Ordonarea se aplică\nconþinutului dosarului selectat,\nNU directorului care îl conþine";
 
 
 
@@ -507,15 +415,6 @@ The new volume should appear on your desktop when you plug the device in.";
 
 
 
-"The following volumes were removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
 "The fswatcher connection died.
 Do you want to restart it?" = "The fswatcher connection died.
 Do you want to restart it?";
@@ -528,27 +427,14 @@ Do you want to restart it?";
 "The name " = "numele ";
 
 
-"The volume at the following path was removed without being properly ejected:
-
-%@
-
-
-%@
-
-";
-
-
-
-"To:" = "La:";
-
-
-"Tools Inspector" = "Inspector Instrumente";
 
 
 
 
 
-"UNIX Permissions" = "Permisii UNIX";
+
+
+
 
 
 
@@ -613,15 +499,9 @@ for";
 "You have not write permission\nfor"
   = "Nu ai permisie de scriere\npentru";
 
-"You have not write permission\nfor "
-  = "Nu ai permisie de scriere\npentru ";
-
 
 "\nto the Recycler"
   = "\nîn coș";
-
-"\nto: "
-  = "\nla: ";
 
 
 
@@ -708,24 +588,18 @@ for";
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" nu mai poate fi găsit în \"%@\".";
 "The operation cannot be undone." = "Operația nu poate fi anulată.";
 "The operation cannot be redone." = "Operația nu poate fi refăcută.";
-" - searching..." = " - se caută...";
 "%@ (attribute not indexed)" = "%@ (atribut neindexat)";
 "%@ (character not searchable)" = "%@ (caracter care nu poate fi căutat)";
 "%@ (date not understood)" = "%@ (dată neînțeleasă)";
 "%@ (text cannot be ordered)" = "%@ (textul nu poate fi ordonat)";
 "A smart folder cannot express: %@" = "Un dosar inteligent nu poate exprima: %@";
 "Approximated: %@" = "Aproximat: %@";
-"Save Search" = "Salvează căutarea";
-"Save Search..." = "Salvează căutarea...";
-"The smart folder could not be written." = "Dosarul inteligent nu a putut fi scris.";
-"This smart folder cannot be read: %@" = "Acest dosar inteligent nu poate fi citit: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Acest dosar inteligent nu poate fi căutat aici. Neacceptat: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (grup de tipuri necunoscut)";
 "a search needs at least one term besides size and dates" = "o căutare are nevoie de cel puțin un criteriu pe lângă dimensiune și date";
 "content types are matched by file name extension" = "tipurile de conținut sunt recunoscute după extensia numelui de fișier";
 "date" = "dată";
 "diacritic and word matching modifiers are not applied" = "modificatorii pentru diacritice și cuvinte nu sunt aplicați";
-"kinds other than folder and application" = "alte tipuri decât dosar și aplicație";
 "names with *, \" or \\" = "nume cu *, \" sau \\";
 "query not understood (%@)" = "interogare neînțeleasă (%@)";
 "relative dates are resolved when the search is opened" = "datele relative se calculează la deschiderea căutării";
@@ -751,7 +625,6 @@ for";
 "Application" = "Aplicație";
 "Folder" = "Dosar";
 "File" = "Fișier";
-"%@ file" = "Fișier %@";
 "%lu items" = "%lu elemente";
 "Items:" = "Elemente:";
 "Kinds:" = "Tipuri:";
@@ -801,7 +674,6 @@ for";
   = "Mutați %lu elemente din Coș\nîn: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Rezultatele căutării";
 
 /* Show Original (File menu) */
 "Show Original" = "Arată originalul";
@@ -824,6 +696,7 @@ for";
 "as Icons" = "ca pictograme";
 "as List" = "ca listă";
 "as Columns" = "ca coloane";
+"as Item Flow" = "ca Item Flow";
 "Hide Toolbar" = "Ascunde bara de instrumente";
 "Show Toolbar" = "Arată bara de instrumente";
 "Customize Toolbar..." = "Personalizează bara de instrumente...";
@@ -846,3 +719,39 @@ for";
 "Right" = "Dreapta";
 "Keep in Dock" = "Păstrează în Dock";
 "Remove from Dock" = "Elimină din Dock";
+
+/* Search in a folder window */
+"Search:" = "Caută:";
+"This Computer" = "Acest calculator";
+"Contents" = "Conținut";
+"File Name" = "Nume fișier";
+"Stop" = "Oprește";
+"Save" = "Salvează";
+"Add a search criterion" = "Adaugă un criteriu de căutare";
+"1 item" = "1 element";
+"“%@”" = "„%@”";
+"Searching “%@”" = "Căutare în „%@”";
+"image" = "Imagine";
+"movie" = "Film";
+"music" = "Muzică";
+"document" = "Document text";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Astăzi";
+"Yesterday" = "Ieri";
+"Past Week" = "Săptămâna trecută";
+"All Images" = "Toate imaginile";
+"All Movies" = "Toate filmele";
+"All Documents" = "Toate documentele";
+"Search For" = "Caută";
+"Add to Sidebar" = "Adaugă în bara laterală";
+"Remove from Sidebar" = "Elimină din bara laterală";
+"Untitled" = "Fără titlu";
+"OK" = "OK";
+"The search could not be saved." = "Căutarea nu a putut fi salvată.";
+"The smart folder “%@” cannot be opened." = "Dosarul inteligent „%@” nu poate fi deschis.";
+"It searches by %@, which a search bar cannot show." = "Caută după %@, ceea ce bara de căutare nu poate afișa.";
+"The file could not be written." = "Fișierul nu a putut fi scris.";
+"more than an \"and\" of criteria" = "mai mult decât un \"și\" de criterii";
+"contents that are empty or contain *, \" or \\" = "conținut gol sau care conține *, \" sau \\";
+"kinds other than folder, application, image, movie, music and document" = "alte tipuri decât dosar, aplicație, imagine, film, muzică și document";

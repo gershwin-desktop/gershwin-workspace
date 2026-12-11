@@ -41,7 +41,7 @@ WORKSPACE_WM_CLASS = "GNUstep"
 
 # Valid Workspace window instance names (first part of WM_CLASS)
 WORKSPACE_INSTANCE_NAMES = [
-    "Workspace", "Window", "Finder", "Inspector", "Panel",
+    "Workspace", "Window", "Panel",
     "Run", "Open With", "Info", "Preferences", "FileViewer"
 ]
 
@@ -61,8 +61,7 @@ MENU_POSITIONS = {
 WINDOW_TITLES = {
     'about': 'Info',  # About panel is titled "Info"
     'preferences': 'Workspace Preferences',
-    'finder': 'Finder',
-    'inspector': 'Inspector',
+    'search': 'Searching',
     'run': 'Run',
     'open_with': 'Open With',
 }
@@ -729,12 +728,12 @@ def test_shortcut_info():
 
 
 def test_shortcut_find():
-    """Cmd+F opens Finder."""
+    """Cmd+F shows a search in a folder window."""
     r = get_runner()
     
-    # Close any existing finder first
-    if r.window_exists_xdotool(WINDOW_TITLES['finder']):
-        r.user.focus_window_by_name(WINDOW_TITLES['finder'])
+    # Close any window showing a search first
+    if r.window_exists_xdotool(WINDOW_TITLES['search']):
+        r.user.focus_window_by_name(WINDOW_TITLES['search'])
         r.close_window()
         time.sleep(0.3)
     
@@ -742,16 +741,16 @@ def test_shortcut_find():
     r.user.click_smooth(DESKTOP_SAFE_CLICK[0], DESKTOP_SAFE_CLICK[1])
     time.sleep(0.3)
     
-    # Open finder
+    # Search
     r.user.cmd('f')
     time.sleep(0.5)
     
     # Check it opened
-    result = r.window_exists_xdotool(WINDOW_TITLES['finder'])
+    result = r.window_exists_xdotool(WINDOW_TITLES['search'])
     
     # Close it
     if result:
-        r.user.focus_window_by_name(WINDOW_TITLES['finder'])
+        r.user.focus_window_by_name(WINDOW_TITLES['search'])
         r.close_window()
     
     return result
@@ -903,8 +902,8 @@ def test_preferences_panel_opens():
     return result
 
 
-def test_finder_panel_opens():
-    """Finder panel can be opened."""
+def test_search_window_opens():
+    """A search can be shown."""
     r = get_runner()
     
     # Click desktop
@@ -914,10 +913,10 @@ def test_finder_panel_opens():
     r.user.cmd('f')
     time.sleep(0.5)
     
-    result = r.window_exists_xdotool(WINDOW_TITLES['finder'])
+    result = r.window_exists_xdotool(WINDOW_TITLES['search'])
     
     if result:
-        r.user.focus_window_by_name(WINDOW_TITLES['finder'])
+        r.user.focus_window_by_name(WINDOW_TITLES['search'])
         r.close_window()
     
     return result
@@ -1187,7 +1186,7 @@ def get_all_tests():
             ("Cmd+N new viewer", test_shortcut_new_viewer),
             ("Cmd+, preferences", test_shortcut_preferences),
             ("Cmd+I info panel", test_shortcut_info),
-            ("Cmd+F finder", test_shortcut_find),
+            ("Cmd+F search", test_shortcut_find),
             ("Cmd+W close window", test_shortcut_close_window),
         ]),
         
@@ -1206,7 +1205,7 @@ def get_all_tests():
         ("Panels", [
             ("Info panel opens", test_info_panel_opens),
             ("Preferences panel opens", test_preferences_panel_opens),
-            ("Finder panel opens", test_finder_panel_opens),
+            ("Search window opens", test_search_window_opens),
         ]),
         
         # Desktop Tests

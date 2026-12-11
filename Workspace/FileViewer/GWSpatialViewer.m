@@ -42,7 +42,6 @@
 #import "GWViewerIconsView.h"
 #import "GWSpatialIconsView.h"
 #import "GWViewerListView.h"
-#import "GWViewerPathsPopUp.h"
 #import "GWX11SpatialPath.h"
 #import "GWViewer.h"
 #import "Workspace.h"
@@ -171,7 +170,7 @@ static BOOL hasLastExtents_ = NO;
 
       if (defEntry == nil) {
         /* One-shot fallback to the pre-split key shared with the browser,
-         * so existing users keep their shelf/geometry.  Writes always go
+         * so existing users keep their geometry.  Writes always go
          * to the new spatial key. */
         defEntry = [defaults dictionaryForKey:
           GWViewerLegacySharedPrefsKey([node path], rootViewerKey)];
@@ -203,7 +202,7 @@ static BOOL hasLastExtents_ = NO;
 
     /* One-time migration off the legacy per-folder .gwdir: fold its view
      * settings into .DS_Store (the single source of truth now) and keep the
-     * non-DS_Store remainder (shelf, last selection, geometry) in user
+     * non-DS_Store remainder (last selection, geometry) in user
      * defaults, then delete the .gwdir so it is never read or written again. */
     if ([baseNode isWritable] && (rootviewer == NO) && (rootViewerKey == nil)
         && ([[fsnodeRep volumes] containsObject: [baseNode path]] == NO)) {
@@ -231,6 +230,11 @@ static BOOL hasLastExtents_ = NO;
     if (viewType == nil) {
       viewType = @"Icon";
     }
+    /* A spatial window has no Item Flow; it shows the list that Item
+     * Flow has under its carousel. */
+    if ([viewType isEqual: @"ItemFlow"]) {
+      viewType = @"List";
+    }
     if (([viewType isEqual: @"Icon"] == NO)
               && ([viewType isEqual: @"List"] == NO)
               && ([viewType isEqual: @"Browser"] == NO)) {
@@ -239,21 +243,16 @@ static BOOL hasLastExtents_ = NO;
 
     RETAIN (viewType);
 
-    /* The "Show Inspector" toggle and selected pane are remembered per view
-     * type (Icon/List/Columns), so e.g. columns view can show the inspector
-     * while icon view does not.  Keys are <key>_Icon / _List / _Browser. */
+    /* The "Show Preview" toggle is remembered per view type
+     * (Icon/List/Columns), so e.g. columns view can show the preview while
+     * icon view does not.  Keys are <key>_Icon / _List / _Browser. */
     {
       NSString *vtKey = [self _viewTypeKey];
       NSString *shownKey = [@"showInspector_" stringByAppendingString: vtKey];
-      NSString *paneKey = [@"inspectorPane_" stringByAppendingString: vtKey];
 
       showInspector = [defaults boolForKey: shownKey];
       if ((defEntry = [viewerPrefs objectForKey: shownKey])) {
         showInspector = [defEntry boolValue];
-      }
-      inspectorPane = 0;
-      if ((defEntry = [viewerPrefs objectForKey: paneKey])) {
-        inspectorPane = [defEntry intValue];
       }
     }
 
@@ -321,12 +320,7 @@ static BOOL hasLastExtents_ = NO;
     arrangeLogicallyPending = (geometryApplied == NO);
 
     if (rootviewer) {
-      NSString *path = [baseNode path];
-      if ([path isEqual: path_separator()]) {
-        [vwrwin setTitle: NSLocalizedString(@"System Disk", @"")];
-      } else {
-        [vwrwin setTitle: [baseNode name]];
-      }
+      [vwrwin setTitle:[baseNode name]];
     } else {
       /* In spatial mode show only the last path component (node name),
          to be consistent with non-spatial modes. */
@@ -539,7 +533,7 @@ static BOOL hasLastExtents_ = NO;
 }
 
 /* Adds or removes the rightmost "Contents" preview pane according to the
- * "Show Inspector" toggle, and resizes the scroll view accordingly.  When
+ * "Show Preview" toggle, and resizes the scroll view accordingly.  When
  * the toggle is on, the fixed GW_PREVIEW_PANE_WIDTH on the right is reserved
  * for the pane in every view type; when off, the scroll view uses the full
  * width.  Called both at setup and whenever the toggle or view type changes,
@@ -561,13 +555,9 @@ static BOOL hasLastExtents_ = NO;
           pr = NSMakeRect(w - GW_PREVIEW_PANE_WIDTH, 0,
                           GW_PREVIEW_PANE_WIDTH, h - boxh);
           previewPane = [[GWViewerBrowserPreview alloc] initWithFrame: pr];
-          [previewPane setViewer: self];
           [previewPane setAutoresizingMask: NSViewHeightSizable | NSViewMinXMargin];
           [mainView addSubview: previewPane];
         }
-      /* Apply the remembered pane for the current view type (the pane may
-       * persist across view-type switches). */
-      [previewPane selectInspectorAtIndex: inspectorPane];
       sr = NSMakeRect(0, 0, w - GW_PREVIEW_PANE_WIDTH, h - boxh);
     }
   else
@@ -687,14 +677,15 @@ static BOOL hasLastExtents_ = NO;
 }
 
 
-- (id)shelf
-{
-  return nil;
-}
-
 - (GWViewType)viewType
 {
   return [self GWViewTypeFromName: viewType];
+}
+
+/* A spatial window has no room for the Item Flow carousel. */
+- (BOOL)showsViewType:(GWViewType)type
+{
+  return (type != GWViewTypeItemFlow) && [super showsViewType: type];
 }
 
 - (BOOL)isRootViewer
@@ -848,9 +839,8 @@ static BOOL hasLastExtents_ = NO;
   ASSIGN (lastSelection, newsel);
   [self updeateInfoLabels]; 
     
-  /* Show the Contents inspector for the newly selected file in the
-   * rightmost browser preview pane.  Guarded: the inspector machinery must
-   * never break selection or opening of files. */
+  /* Show the newly selected file in the preview pane.  Guarded: the
+   * preview must never break selection or opening of files. */
   if (previewPane) {
     NS_DURING
       {
@@ -953,35 +943,6 @@ static BOOL hasLastExtents_ = NO;
 	}
 
   [spaceLabel setStringValue: labelstr];
-}
-
-- (void)popUpAction:(id)sender
-{
-  NSString *path = [[sender selectedItem] representedObject];
-
-  if ([path isEqual: [baseNode path]] == NO) {
-    FSNode *node = [FSNode nodeWithPath: path];
-    BOOL close = [sender closeViewer];
-    id vwr = nil;
-    
-    if (close) {
-      [pathsPopUp setTarget: nil];
-      vwr = self;
-    }
-  
-    [manager viewerOfType: SPATIAL
-                 showType: nil
-                  forNode: node 
-            showSelection: NO
-           closeOldViewer: vwr
-                 forceNew: NO];
-  } else {
-    [nodeView showContentsOfNode: baseNode]; 
-    [self scrollToBeginning];
-    [vwrwin makeFirstResponder: nodeView];
-    [manager selectedSpatialViewerChanged: self];
-    [manager synchronizeSelectionInParentOfViewer: self];
-  }
 }
 
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo
@@ -1094,18 +1055,6 @@ static BOOL hasLastExtents_ = NO;
       NSString *vtKey = [self _viewTypeKey];
       [updatedprefs setObject: [NSNumber numberWithBool: showInspector]
                        forKey: [@"showInspector_" stringByAppendingString: vtKey]];
-      [updatedprefs setObject: [NSNumber numberWithInt: inspectorPane]
-                       forKey: [@"inspectorPane_" stringByAppendingString: vtKey]];
-    }
-
-    defEntry = [viewerPrefs objectForKey: @"shelfheight"];
-    if (defEntry) {
-      [updatedprefs setObject: defEntry forKey: @"shelfheight"];
-    }
-
-    defEntry = [viewerPrefs objectForKey: @"shelfdicts"];
-    if (defEntry) {
-      [updatedprefs setObject: defEntry forKey: @"shelfdicts"];
     }
 
     defEntry = [nodeView selectedPaths];
@@ -1167,7 +1116,7 @@ static BOOL hasLastExtents_ = NO;
       ASSIGN (dsStoreInfo, [self saveFolderSettingsWithPrefs: updatedprefs]);
     }
 
-    /* Persist the non-DS_Store remainder (shelf, last selection) to user
+    /* Persist the non-DS_Store remainder (last selection) to user
      * defaults; window geometry lives in .DS_Store (interoperable), so it is
      * stripped from the persisted dict (the .DS_Store write above used it). */
     {
@@ -1362,12 +1311,13 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)windowWillClose:(NSNotification *)aNotification
 {
+  /* Resolve the folder's current icon position and tell the WindowManager
+   * to shrink the window into it as it closes, or fade when the folder is
+   * no longer visible.  A window whose folder went away (deleted, hidden,
+   * unmounted) closes the same way, only without its icon to shrink to. */
+  [manager prepareCloseAnimationForViewer: self];
   if (invalidated == NO) {
     closing = YES;
-    /* Resolve the folder's current icon position and tell the WindowManager
-     * to shrink the window into it as it closes (or fade when the folder is
-     * no longer visible). */
-    [manager prepareCloseAnimationForViewer: self];
     [self teardownDSStoreWatcher];
     [self updateDefaults];
     [vwrwin setDelegate: nil];
@@ -1424,8 +1374,7 @@ static BOOL hasLastExtents_ = NO;
   GWViewType requestedEnum = [self GWViewTypeFromSender: sender];
   NSString *requestedType = [self GWViewTypeName: requestedEnum];
 
-
-  if (!requestedType) {
+  if (!requestedType || ![self showsViewType: requestedEnum]) {
     return;
   }
   
@@ -1555,16 +1504,11 @@ static BOOL hasLastExtents_ = NO;
       NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
       NSString *vtKey = [self _viewTypeKey];
       NSString *shownKey = [@"showInspector_" stringByAppendingString: vtKey];
-      NSString *paneKey = [@"inspectorPane_" stringByAppendingString: vtKey];
       id entry;
 
       showInspector = [defs boolForKey: shownKey];
       if ((entry = [viewerPrefs objectForKey: shownKey])) {
         showInspector = [entry boolValue];
-      }
-      inspectorPane = 0;
-      if ((entry = [viewerPrefs objectForKey: paneKey])) {
-        inspectorPane = [entry intValue];
       }
     }
     [self updatePreviewPaneForCurrentType];
@@ -1744,7 +1688,7 @@ static BOOL hasLastExtents_ = NO;
     {
       GWViewType vtype = [self viewType];
       [menuItem setState: ([menuItem tag] == vtype) ? NSOnState : NSOffState];
-      return YES;
+      return [self showsViewType: [menuItem tag]];
     }
   if (sel_isEqual(action, @selector(setViewerBehaviour:)))
     {
@@ -1753,7 +1697,7 @@ static BOOL hasLastExtents_ = NO;
       return YES;
     }
 
-  if ([NSApp keyWindow] == vwrwin) {
+  if ([self isMenuTarget]) {
     SEL action = [menuItem action];
     NSString *itemTitle = [menuItem title];
     NSString *menuTitle = [[menuItem menu] title];
@@ -1822,13 +1766,6 @@ static BOOL hasLastExtents_ = NO;
         return [[nodeView shownNode] isWritable];
       }
 
-      return NO;
-    } else if (sel_isEqual(action, @selector(showAttributesInspector:))) {
-      // Get Info requires at least one selected item (not just the base)
-      if (lastSelection && [lastSelection count]
-            && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        return YES;
-      }
       return NO;
     }
 

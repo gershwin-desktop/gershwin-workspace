@@ -25,44 +25,62 @@
 
 #import <Foundation/Foundation.h>
 #import "GWFileManager.h"
+#import "GWMetadataCopier.h"
+#import "GWProgressPanel.h"
 
 @class FileOpExecutor;
+@class GWProgressEstimate;
 
-@class NSWindow;
-@class NSTextField;
-@class NSButton;
-@class NSProgressIndicator;
+/* Stop requests from the progress window to one operation's executor.
+ * The executor thread is busy with the files and does not serve its
+ * connection meanwhile, so it reads this flag between items instead;
+ * each operation has its own, so stopping one leaves the others running. */
+@interface FileOpControl : NSObject
+{
+  BOOL _stopped;
+}
+
+- (BOOL)isStopped;
+
+- (void)setStopped:(BOOL)flag;
+
+@end
+
+
+/* The user's answer to an error with an item of an operation. */
+typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
+  /* Go on without the item that failed. */
+  FileOpErrorAnswerSkip,
+  /* Go on without it, and without asking about later errors. */
+  FileOpErrorAnswerSkipAll,
+  /* End the whole operation. */
+  FileOpErrorAnswerStop
+};
 
 @protocol FileOpInfoProtocol
 
 - (void)registerExecutor:(id)anObject;
-                            
-- (NSInteger)requestUserConfirmationWithMessage:(NSString *)message 
-                                    title:(NSString *)title;
+
+- (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error;
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
 
-- (void)setNumFiles:(int)n;
+/* What there is to do, counted before the work starts: the items (every
+ * folder entry) and, where the data is what takes the time, its bytes.
+ * No bytes: the operation is measured in items. */
+- (void)setProgressItems:(double)items bytes:(double)bytes;
 
-- (void)setProgIndicatorValue:(int)n;
+- (void)setProgressItemsDone:(double)items bytesDone:(double)bytes;
 
-/* Progress in bytes, for destinations where the bytes on the device are
- * what the user waits for. */
-- (void)setProgressTotal:(double)total;
-
-- (void)setProgressValue:(double)value;
-
-/* Replaces the destination line with what is going on after the copy
- * itself (writing to the device, deleting the originals); nil restores it. */
+/* Replaces the status line with what is going on after the copy itself
+ * (writing to the device, deleting the originals); nil restores it. */
 - (void)setStatusText:(NSString *)text;
 
 /* Stop was pressed while the copied data is still being written: the
- * window goes, the operation finishes behind it. */
-- (void)orderOutProgressWin;
+ * row goes, the operation finishes behind it. */
+- (void)hideProgress;
 
 - (void)sendDidChangeNotification;
-
-- (void)removeProcessedFiles;
 
 - (void)cacheProcessedFiles:(NSData *)data;
 
@@ -77,7 +95,7 @@
 
 @protocol FileOpExecutorProtocol
 
-+ (void)setPorts:(NSArray *)thePorts;
++ (void)setPorts:(NSArray *)thePorts control:(FileOpControl *)theControl;
 
 - (void)setFileop:(NSArray *)thePorts;
 
@@ -87,29 +105,22 @@
 
 - (void)setOnlyOlder:(BOOL)flag;
 
-- (oneway void)calculateNumFiles:(NSUInteger)continueFrom;
+- (oneway void)calculateNumFiles;
 
 - (oneway void)performOperation;
 
 - (NSData *)processedFiles;
 
-- (oneway void)Pause;
-
-- (oneway void)Stop;
-
-- (BOOL)isPaused;
-
 @end
 
 
-@interface FileOpInfo: NSObject
+@interface FileOpInfo: NSObject <GWProgressRowDelegate>
 {
   NSString *type;
   NSString *source;
   NSString *destination;
   NSMutableArray *files;
   NSMutableArray *dupfiles;
-  NSMutableArray *procFiles;
   NSData *cachedProcessedFilesData;
   NSMutableArray *completedItems;
   NSString *undoRole;
@@ -128,18 +139,18 @@
   NSNotificationCenter *nc;
   NSNotificationCenter *dnc;
   NSFileManager *fm;
+  FileOpControl *control;
     
   id controller;  
 
-  IBOutlet NSWindow *win;
-  IBOutlet NSTextField *fromLabel;
-  IBOutlet NSTextField *fromField;
-  IBOutlet NSTextField *toLabel;
-  IBOutlet NSTextField *toField;
-  IBOutlet NSProgressIndicator *progInd;
-  IBOutlet NSButton *pauseButt;
-  IBOutlet NSButton *stopButt;  
-  NSRect toFieldFrame;
+  GWProgressRow *row;
+  GWProgressEstimate *estimate;
+  double itemTotal;
+  double byteTotal;
+  double bytesDone;
+  /* Whether the bar counts bytes rather than items. */
+  BOOL measuresBytes;
+  /* Set while the status line tells what happens after the copy. */
   BOOL showsStatus;
 }
 
@@ -150,7 +161,6 @@
                 files:(NSArray *)fls
          confirmation:(BOOL)conf
             usewindow:(BOOL)uwnd
-              winrect:(NSRect)wrect
            controller:(id)cntrl;
 
 - (id)initWithOperationType:(NSString *)tp
@@ -160,7 +170,6 @@
                       files:(NSArray *)fls
                confirmation:(BOOL)conf
                   usewindow:(BOOL)uwnd
-                    winrect:(NSRect)wrect
                  controller:(id)cntrl;
 
 - (void)startOperation;
@@ -169,36 +178,33 @@
 
 + (void)executorDidFinishWithConnection:(NSConnection *)conn;
 
-- (NSInteger)requestUserConfirmationWithMessage:(NSString *)message 
-                                    title:(NSString *)title;
+/* An error as the file system layers word it ("no such file or
+ * directory!") as a sentence an alert can show. */
++ (NSString *)sentenceForError:(NSString *)error;
+
+/* Asks what to do about an error with an item: Skip, Skip All or Stop. */
+- (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error;
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
 
-- (IBAction)pause:(id)sender;
+- (void)stop;
 
-- (IBAction)stop:(id)sender;
+- (FileOpControl *)control;
 
-- (void)showProgressWin;
+- (void)showProgress;
 
-- (void)setNumFiles:(int)n;
+- (void)setProgressItems:(double)items bytes:(double)bytes;
 
-- (void)setProgIndicatorValue:(int)n;
-
-- (void)setProgressTotal:(double)total;
-
-- (void)setProgressValue:(double)value;
+- (void)setProgressItemsDone:(double)items bytesDone:(double)bytes;
 
 - (void)setStatusText:(NSString *)text;
 
-- (void)orderOutProgressWin;
-
-- (void)removeProcessedFiles;
+- (void)hideProgress;
 
 - (void)cacheProcessedFiles:(NSData *)data;
 
-/* Adds what one executor run did, as an archived array of
- * GWFileUndoRecord item dictionaries (a paused operation runs more than
- * one executor). */
+/* Adds what the executor run did, as an archived array of
+ * GWFileUndoRecord item dictionaries. */
 - (void)cacheCompletedItems:(NSData *)data;
 
 - (NSArray *)completedItems;
@@ -233,9 +239,26 @@
 
 - (BOOL)showsWindow;
 
-- (NSWindow *)win;
+/* The title of the progress row for the given amount done: "Copying 12 of
+ * 340 items to “Documents”". */
++ (NSString *)progressTitleForOperation:(NSString *)op
+                              itemsDone:(NSUInteger)done
+                             itemsTotal:(NSUInteger)total
+                               itemName:(NSString *)name
+                            destination:(NSString *)dst;
 
-- (void)getWinRect: (NSRect*)rptr;
+/* What deleting immediately or emptying the Trash asks before it starts:
+ * the question, the explanation below it and the title of the button that
+ * goes ahead. Nil for an operation the Trash can undo. */
++ (NSArray *)eraseConfirmationForOperation:(NSString *)op names:(NSArray *)names;
+
+/* The question asked when items of the same names are already at the
+ * destination: names lists the ones in the way, by name. */
++ (NSString *)replaceQuestionForOperation:(NSString *)op names:(NSArray *)names;
+
+/* A free name in dir for a copy of name: "name copy.ext", then
+ * "name copy 2.ext" and so on. */
++ (NSString *)nameForCopyOfName:(NSString *)name inDirectory:(NSString *)dir;
 
 /* The bundle whose Localizable table holds the operation strings: the
  * application's own (Workspace.app), where every other string of the
@@ -253,12 +276,11 @@
 @end 
 
 
-@class GWMetadataCopier;
 @class GWFileManager;
 @class GWDestination;
 @class GWDeferredMove;
 
-@interface FileOpExecutor: NSObject <GWFileCopyObserver>
+@interface FileOpExecutor: NSObject <GWFileCopyObserver, GWMoveSourceGuard>
 {
   NSString *operation;
   NSString *source;
@@ -268,15 +290,16 @@
   NSMutableArray *doneitems;
   NSDictionary *fileinfo;
   NSString *filename;
-  int fcount;
-  float progstep;
-  int stepcount;
+  double fcount;
   BOOL canupdate;
   BOOL samename;
   BOOL onlyolder;
   NSFileManager *fm;
   GWMetadataCopier *metaCopier;
   id <FileOpInfoProtocol> fileOp;
+  /* Shared with the FileOpInfo of this operation, not through the
+   * connection: see FileOpControl. */
+  FileOpControl *control;
   /* Copies the data the way the destination needs (see GWFileManager). */
   GWFileManager *copyManager;
   GWDestination *target;
@@ -284,18 +307,25 @@
   GWDeferredMove *deferredMove;
   /* What was copied to a removable device and still needs its flush. */
   NSMutableArray *unflushedItems;
+  /* Whether the data is what takes the time, so the progress counts its
+   * bytes as well as the items. */
   BOOL byteProgress;
   double progressDone;
   NSTimeInterval progressReported;
   NSTimeInterval statusReported;
-  BOOL windowGone;
+  /* The user chose Skip All: later errors are skipped without asking. */
+  BOOL skipsAllErrors;
+  /* Errors skipped so far, and how many of them came before the item now
+   * worked on: a move keeps the source of an item that lost a file. */
+  NSUInteger skippedErrors;
+  NSUInteger skippedBeforeItem;
 }
 
 /* The executor thread's entry point: ports, the operation's connection
  * (not retained) and the thread that made it. */
 + (void)runWithArguments:(NSArray *)args;
 
-+ (void)setPorts:(NSArray *)thePorts;
++ (void)setPorts:(NSArray *)thePorts control:(FileOpControl *)theControl;
 
 - (void)setFileop:(NSArray *)thePorts;
 
@@ -303,9 +333,13 @@
 
 - (BOOL)checkSameName;
 
-- (oneway void)calculateNumFiles:(NSUInteger)continueFrom;
+- (oneway void)calculateNumFiles;
 
 - (oneway void)performOperation;
+
+/* A new item begins: what -metadataCopier:mayRemoveSourceOfPath: answers
+ * concerns the errors from here on. */
+- (void)beginItem;
 
 - (NSData *)processedFiles;
 
@@ -315,7 +349,12 @@
 
 - (BOOL)copyItem:(NSString *)src to:(NSString *)dst;
 
-- (BOOL)continueAfterMetadataError:(NSError *)error;
+/* Asks about an error with the item at path unless the user chose Skip
+ * All or Stop before; YES goes on without the item. */
+- (BOOL)proceedAfterError:(NSString *)error withItemAtPath:(NSString *)path;
+
+/* The metadata of an item did not make it: asked like any error. */
+- (void)continueAfterMetadataError:(NSError *)error;
 
 - (void)doMove;
 
@@ -337,8 +376,6 @@
 - (void)doTrash;
 
 - (BOOL)removeExisting:(NSDictionary *)info;
-
-- (NSDictionary *)infoForFilename:(NSString *)name;
 
 @end 
 

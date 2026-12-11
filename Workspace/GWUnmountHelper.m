@@ -24,6 +24,31 @@ static NSString *GWTrimmedString(NSString *s)
   return @"sudo";
 }
 
++ (NSString *)pathOfHelperTool:(NSString *)name
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *bundled = [[NSBundle mainBundle] pathForResource:name
+                                                      ofType:nil
+                                                 inDirectory:@"../Tools"];
+  NSString *pathValue = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
+
+  if (bundled != nil && [fm isExecutableFileAtPath:bundled]) {
+    return bundled;
+  }
+  for (NSString *dir in [pathValue componentsSeparatedByString:@":"]) {
+    NSString *candidate;
+
+    if ([dir length] == 0) {
+      continue;
+    }
+    candidate = [dir stringByAppendingPathComponent:name];
+    if ([fm isExecutableFileAtPath:candidate]) {
+      return candidate;
+    }
+  }
+  return nil;
+}
+
 + (BOOL)unmountAndEjectPath:(NSString *)mountPoint
 {
   return [self unmountPath:mountPoint devicePath:nil eject:YES];

@@ -17,6 +17,15 @@
  */
 + (NSString *)findSudoPath;
 
+/* Where Workspace's helper tool "name" is: next to the application in its
+ * bundle's Tools, or else in $PATH (the installed tools directory). nil
+ * when it is not installed. */
++ (NSString *)pathOfHelperTool:(NSString *)name;
+
+/* Runs launchPath with arguments and waits for it; YES when it exits with
+ * status 0. "output" gets what it wrote to stdout and stderr together. */
++ (BOOL)runCommand:(NSString *)launchPath arguments:(NSArray *)arguments output:(NSString **)output;
+
 /**
  * Robustly unmount a volume at the given path.
  * Tries multiple methods with increasing force:

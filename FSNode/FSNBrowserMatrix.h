@@ -35,7 +35,7 @@
 @class FSNBrowserColumn;
 @class FSNBrowserCell;
 
-@interface FSNBrowserMatrix : NSMatrix <FSNSelectionModelDelegate>
+@interface FSNBrowserMatrix : NSMatrix <FSNSelectionModelDelegate, FSNSelectionModelOwner>
 {
   /* What clicks and keys do to this column's selection. */
   FSNSelectionModel *selectionModel;

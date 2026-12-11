@@ -6,6 +6,8 @@
 
 #import "GWViewerGeometry.h"
 
+#include <string.h>
+
 const int GWViewerBrowserInitialColumns = 3;
 
 NSSize
@@ -38,4 +40,56 @@ GWViewerBoxLayoutForSize(NSSize size, BOOL showsPathBar, CGFloat pathBarHeight,
   l.inspector = showsInspector
     ? NSMakeRect(size.width - inspW, barH, inspW, contentH) : NSZeroRect;
   return l;
+}
+
+void
+GWViewerItemFlowLayout(NSRect content, NSRect *carousel, NSRect *list)
+{
+  const CGFloat carouselShare = 0.55;
+  const CGFloat minListHeight = 100;
+  const CGFloat minCarouselHeight = 40;
+  CGFloat height = NSHeight(content);
+  CGFloat carouselH = MIN(floor(height * carouselShare), height - minListHeight);
+
+  if (carouselH < minCarouselHeight)
+    carouselH = 0;
+
+  *list = NSMakeRect(NSMinX(content), NSMinY(content), NSWidth(content), height - carouselH);
+  *carousel = NSMakeRect(NSMinX(content), NSMaxY(*list), NSWidth(content), carouselH);
+}
+
+void GWViewerSearchBarLayout(NSRect content, CGFloat barHeight, NSRect *bar, NSRect *list)
+{
+  CGFloat barH = MIN(barHeight, NSHeight(content));
+
+  *list = NSMakeRect(NSMinX(content), NSMinY(content), NSWidth(content), NSHeight(content) - barH);
+  *bar = NSMakeRect(NSMinX(content), NSMaxY(*list), NSWidth(content), barH);
+}
+
+NSUInteger
+GWViewerItemFlowSettlePicture(unsigned char *pixels, NSUInteger height, NSUInteger bytesPerRow,
+                              NSUInteger bytesPerPixel)
+{
+  /* Fainter than this, a row is an icon's soft shadow, not the picture. */
+  const unsigned char visibleAlpha = 64;
+  NSUInteger empty = 0;
+
+  while (empty < height) {
+    const unsigned char *row = pixels + (height - 1 - empty) * bytesPerRow;
+    BOOL visible = NO;
+
+    for (NSUInteger x = bytesPerPixel - 1; x < bytesPerRow && !visible; x += bytesPerPixel) {
+      visible = (row[x] >= visibleAlpha);
+    }
+    if (visible) {
+      break;
+    }
+    empty++;
+  }
+  if (empty == 0 || empty == height) {
+    return 0;
+  }
+  memmove(pixels + empty * bytesPerRow, pixels, (height - empty) * bytesPerRow);
+  memset(pixels, 0, empty * bytesPerRow);
+  return empty;
 }

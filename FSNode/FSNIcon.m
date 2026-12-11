@@ -158,7 +158,6 @@ static void FSNForgetForeignWindowAnswer(void)
   [self stopWatchingCurrentNode];
   [[NSNotificationCenter defaultCenter] removeObserver: self];
   RELEASE (node);
-  RELEASE (hostname);
   RELEASE (selection);
   RELEASE (selectionTitle);
   RELEASE (extInfoType);
@@ -205,51 +204,6 @@ static void FSNForgetForeignWindowAnswer(void)
 + (NSImage *)branchImage
 {
   return branchImage;
-}
-
-/* we try to find a good host name.
- * We try to find something different from localhost, if possibile without dots,
- * else the first part of the qualified hostname gets taken */
-+ (NSString *)getBestHostName
-{
-  NSHost *host = [NSHost currentHost];
-  NSString *hname;
-  NSRange range;
-  NSArray *hnames;
-
-  hnames = [host names];
-  if ([hnames count] > 0)
-    {
-      hname = [hnames objectAtIndex:0];
-
-      if ([hnames count] > 1)
-        {
-          NSUInteger i;
-
-          for (i = 0; i < [hnames count]; i++)
-            {
-              NSString *better;
-
-              better = [hnames objectAtIndex:i];
-              if (![better isEqualToString:@"localhost"])
-                {
-                  if ([hname isEqualToString:@"localhost"] || [hname isEqualToString:@"127.0.0.1"])
-                    hname = better;
-                  else if ([better rangeOfString:@"."].location == NSNotFound)
-                    hname = better;
-                }
-            }
-        }
-
-      range = [hname rangeOfString: @"."];
-      if (range.length != 0)
-        hname = [hname substringToIndex: range.location];
-    }
-  else
-    {
-      hname = @"unknown";
-    }
-  return hname;
 }
 
 - (NSString*) description
@@ -325,11 +279,7 @@ static void FSNForgetForeignWindowAnswer(void)
       _placementData = [[FSNIconItemData alloc] init];
       [_placementData setFilename: [anode name]];
 
-      /* Load Finder label color eagerly from the metadata provider */
-      ASSIGN (tagColor,
-              [[[FSNodeRep sharedInstance] metadataProvider]
-                labelColorForPath: [anode path]]);
-      [self loadLabelIndex];
+      [self reloadLabel];
 
       dndSource = dndsrc;
       acceptDnd = dndaccept;
@@ -343,14 +293,6 @@ static void FSNForgetForeignWindowAnswer(void)
       hlightRect.size.height = hlightRect.size.width;
       hlightRect = NSIntegralRect(hlightRect);
       ASSIGN (highlightPath, [fsnodeRep highlightPathOfSize: hlightRect.size]);
-
-      if ([[node path] isEqual: path_separator()] && ([node isMountPoint] == NO))
-	{
-	  NSString *hname;
-
-	  hname = [FSNIcon getBestHostName];
-	  ASSIGN (hostname, hname);
-	}
 
       label = [FSNTextCell new];
       [label setFont: lfont];
@@ -453,7 +395,6 @@ static void FSNForgetForeignWindowAnswer(void)
       if (acceptDnd)
 	{
 	  NSArray *pbTypes = [NSArray arrayWithObjects: NSFilenamesPboardType,
-				      @"GWLSFolderPboardType",
 				      @"GWRemoteFilenamesPboardType",
 				      NSURLPboardType,
 				      NSStringPboardType,
@@ -976,6 +917,14 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 /* The metadata provider hands out the colour; the number behind it is an
  * optional second question, which a provider that cannot answer leaves as
  * "no label". */
+- (void)reloadLabel
+{
+  ASSIGN (tagColor, [[fsnodeRep metadataProvider] labelColorForPath: [node path]]);
+  labelChecked = YES;
+  [self loadLabelIndex];
+  [self setNeedsDisplay: YES];
+}
+
 - (void)loadLabelIndex
 {
   id<FSNMetadataProvider> provider = [fsnodeRep metadataProvider];
@@ -1586,9 +1535,6 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self stopWatchingCurrentNode];
   DESTROY (selection);
   DESTROY (selectionTitle);
-  DESTROY (hostname);
-  DESTROY (tagColor);
-  labelChecked = NO;
 
   ASSIGN (node, anode);
   if (decorated)
@@ -1600,22 +1546,9 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self updateBadgeCount];
   [self startWatchingCurrentNode];
 
-  if ([[node path] isEqual: path_separator()] && ([node isMountPoint] == NO))
-    {
-      NSString *hname;
-
-      hname = [FSNIcon getBestHostName];
-      ASSIGN (hostname, hname);
-    }
-
-  /* Reload label colour eagerly from the metadata provider,
-   * same as initForNode: does, rather than deferring to
-   * drawRect: — so colour labels survive updateIcons and
-   * other setNode: callers even if the view isn't redrawn. */
-  ASSIGN (tagColor,
-           [[[FSNodeRep sharedInstance] metadataProvider]
-             labelColorForPath: [anode path]]);
-  [self loadLabelIndex];
+  /* Read eagerly rather than at the next draw, so the label survives
+   * updateIcons and other setNode: callers even without a redraw. */
+  [self reloadLabel];
 
   if (showsItemInfo && decorated)
     {
@@ -1935,7 +1868,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
       return;
     }
 
-  [label setStringValue: (hostname ? hostname : [node displayName])];
+  [label setStringValue: [node displayName]];
 
   switch(showType) {
     case FSNInfoNameType:
@@ -3095,16 +3028,6 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	  sourcePaths = [pbDict objectForKey: @"paths"];
 	}
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      if ([node isPackage] == NO)
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
-    }
 
   if (sourcePaths == nil)
     {
@@ -3459,14 +3382,6 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 					   atLocalPath: [node path]];
 	  return;
 
-	}
-      else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-	  [desktopApp lsfolderDragOperation: pbData
-			    concludedAtPath: [node path]];
-	  return;
 	}
     }
 

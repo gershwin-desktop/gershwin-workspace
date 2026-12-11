@@ -41,7 +41,6 @@
 @class FSNodeRep;
 @class GWViewersManager;
 @class GWDesktopManager;
-@class Finder;
 @class Inspector;
 @class Operation;
 @class GWViewer;
@@ -50,7 +49,6 @@
 @class History;
 @class OpenWithController;
 @class RunExternalController;
-@class StartAppWin;
 @class GWLaunchedApp;
 @class GSGlobalShortcutsManager;
 @class LowDiskWarn;
@@ -132,7 +130,6 @@
   GWViewersManager *vwrsManager;
   GWDesktopManager *dtopManager;  
   Inspector *inspector;
-  Finder *finder;
   Operation *fileOpsManager;
   
   BOOL dontWarnOnQuit;
@@ -143,8 +140,6 @@
   OpenWithController *openWithController;
   NSMenu *openWithMenu;
   RunExternalController *runExtController;
-  
-  StartAppWin *startAppWin;
   
   GSGlobalShortcutsManager *globalShortcutsManager;
   
@@ -232,8 +227,6 @@
 
 - (void)setDefaultViewerType:(int)type;
 
-- (StartAppWin *)startAppWin;
-
 - (void)fileSystemWillChange:(NSNotification *)notif;
 
 - (void)fileSystemDidChange:(NSNotification *)notif;
@@ -268,10 +261,6 @@
 
 - (NSArray *)getSelectedPaths;
 
-- (void)showPasteboardData:(NSData *)data 
-                    ofType:(NSString *)type
-                  typeIcon:(NSImage *)icon;
-
 - (void)newObjectAtPath:(NSString *)basePath 
             isDirectory:(BOOL)directory;
 
@@ -279,6 +268,11 @@
 - (void)duplicateFiles;
 - (void)makeAliasFiles:(id)sender;
 - (void)showOriginal:(id)sender;
+
+- (void)deleteFiles:(id)sender;
+
+/* The window the application menu's commands are for. */
+- (NSWindow *)menuTargetWindow;
 
 - (void)deleteFiles;
 
@@ -298,7 +292,7 @@
 
 - (void)hiddenFilesDidChange:(NSArray *)paths;
 
-- (void)customDirectoryIconDidChange:(NSNotification *)notif;
+- (void)customIconDidChange:(NSNotification *)notif;
 
 - (void)applicationForExtensionsDidChange:(NSNotification *)notif;
 
@@ -345,7 +339,7 @@
 
 - (void)setDefaultSpatialBehaviour:(id)sender;
 
-- (void)notImplemented:(id)sender;
+- (void)cycleWindows:(id)sender;
 
 - (void)undo:(id)sender;
 
@@ -404,9 +398,10 @@
 
 - (void)showHistory:(id)sender;
 
-- (void)showInspector:(id)sender;
-
 - (void)showAttributesInspector:(id)sender;
+
+/* An Info window for each path, or one summary for many. */
+- (void)showInfoForPaths:(NSArray *)paths;
 - (void)showSummaryInfo:(id)sender;
 - (NSUInteger)setLabelNumber:(NSInteger)labelNumber
                     forPaths:(NSArray *)paths
@@ -414,13 +409,14 @@
 - (void)openRecentFolder:(id)sender;
 - (void)clearRecentFolders:(id)sender;
 
-- (void)showContentsInspector:(id)sender;
 
-- (void)showToolsInspector:(id)sender;
 
-- (void)showAnnotationsInspector:(id)sender;
 
-- (void)showFinder:(id)sender;
+- (void)find:(id)sender;
+#ifdef HAVE_MDKIT
+/* Shows a smart folder (.savedSearch) in a folder window. */
+- (BOOL)openSmartFolderAtPath:(NSString *)path;
+#endif
 
 - (void)goToNetwork:(id)sender;
 
@@ -449,8 +445,6 @@
 
 - (void)setFilenamesCut:(BOOL)value;
 
-- (void)lsfolderDragOperation:(NSData *)opinfo
-              concludedAtPath:(NSString *)path;
                           
 - (void)concludeRemoteFilesDragOperation:(NSData *)opinfo
                              atLocalPath:(NSString *)localPath;
@@ -460,6 +454,10 @@
 - (void)removeWatcherForPath:(NSString *)path;
 
 - (void)createStandardUserDirectories;
+
+- (BOOL)canRenameVolumeAtPath:(NSString *)path;
+
+- (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
 
 - (NSString *)trashPath;
 
@@ -507,6 +505,8 @@
  * Objects, declared in GWMetadata/MDFinder/MDFinder.h as
  * @protocol WorkspaceAppProtocol (which stays the protocol a client sets on
  * its proxy).  Both are oneway: a caller must never wait on Workspace. */
+
+/* Opens the Info windows of the items another process found. */
 - (oneway void)showExternalSelection:(NSArray *)selection;
 
 /* Moves the given absolute paths to the Trash, the same way the "Move to

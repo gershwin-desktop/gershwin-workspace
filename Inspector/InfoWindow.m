@@ -1,0 +1,906 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+ */
+
+#import "InfoWindow.h"
+#import "AppearanceMetrics.h"
+#import "FSNFunctions.h"
+#import "FSNRenameController.h"
+#import "FSNode.h"
+#import "FSNodeRep.h"
+#import "FinderInfoModel.h"
+#import "InfoControls.h"
+#import "InfoModel.h"
+#import "SummaryInfoModel.h"
+
+/* The sections in the order they are shown; the keys name them in the
+ * defaults and are the English titles. */
+static NSString *const InfoSectionComments = @"Comments";
+static NSString *const InfoSectionGeneral = @"General";
+static NSString *const InfoSectionName = @"Name & Extension";
+static NSString *const InfoSectionPreview = @"Preview";
+static NSString *const InfoSectionPermissions = @"Ownership & Permissions";
+
+/* Which sections are open; one choice for every Info window. */
+static NSString *const InfoOpenSectionsKey = @"InfoWindowOpenSections";
+
+/* Where the next new window goes; each one is cascaded from the last. */
+static NSPoint nextTopLeft = { 0, 0 };
+
+static NSArray *sectionKeys(void)
+{
+  return [NSArray arrayWithObjects:InfoSectionComments, InfoSectionGeneral, InfoSectionName,
+                                   InfoSectionPreview, InfoSectionPermissions, nil];
+}
+
+static NSArray *openSectionKeys(void)
+{
+  NSArray *open = [[NSUserDefaults standardUserDefaults] arrayForKey:InfoOpenSectionsKey];
+
+  /* What the item is comes first; the rest is asked for. */
+  return open ? open : [NSArray arrayWithObject:InfoSectionGeneral];
+}
+
+/* The theme has no disclosure triangle, so one is drawn: pointing right
+ * when the section is closed, down when it is open. */
+static NSImage *disclosureImage(BOOL open)
+{
+  CGFloat side = METRICS_INFO_DISCLOSURE_SIDE;
+  NSImage *image = [[[NSImage alloc] initWithSize:NSMakeSize(side, side)] autorelease];
+  NSBezierPath *p = [NSBezierPath bezierPath];
+  CGFloat inset = 3.0;
+
+  if (open) {
+    [p moveToPoint:NSMakePoint(inset - 1, side - inset - 1)];
+    [p lineToPoint:NSMakePoint(side - inset + 1, side - inset - 1)];
+    [p lineToPoint:NSMakePoint(side / 2, inset)];
+  }
+  else {
+    [p moveToPoint:NSMakePoint(inset + 1, side - inset + 1)];
+    [p lineToPoint:NSMakePoint(side - inset, side / 2)];
+    [p lineToPoint:NSMakePoint(inset + 1, inset - 1)];
+  }
+  [p closePath];
+  [image lockFocus];
+  [[NSColor darkGrayColor] set];
+  [p fill];
+  [image unlockFocus];
+  return image;
+}
+
+static NSString *accessTitle(InfoAccess access)
+{
+  switch (access) {
+    case InfoAccessReadWrite:
+      return NSLocalizedString(@"Read & Write", @"Info access");
+    case InfoAccessReadOnly:
+      return NSLocalizedString(@"Read only", @"Info access");
+    case InfoAccessWriteOnly:
+      return NSLocalizedString(@"Write only (Drop Box)", @"Info access");
+    default:
+      return NSLocalizedString(@"No Access", @"Info access");
+  }
+}
+
+@interface InfoWindow (Private)
+- (void)buildWindow;
+- (void)layoutSections;
+- (void)startSizing;
+- (void)saveComment;
+- (void)fileSystemDidChange:(NSNotification *)notification;
+- (void)volumeNameDidChange:(NSNotification *)notification;
+- (NSString *)editableName;
+@end
+
+@implementation InfoWindow
+
+- (id)initWithPath:(NSString *)path labelWriter:(id)writer
+{
+  self = [super init];
+  if (self) {
+    _info = [[InfoModel modelForPath:path] retain];
+    if (_info == nil) {
+      [self release];
+      return nil;
+    }
+    _path = [path copy];
+    _labelWriter = writer;
+    _disclosures = [NSMutableArray new];
+    _bodies = [NSMutableArray new];
+    [self buildWindow];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(fileSystemDidChange:)
+                                                 name:@"GWFileSystemDidChangeNotification"
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(volumeNameDidChange:)
+                                                 name:FSNVolumeNameDidChangeNotification
+                                               object:nil];
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+  [_sizer cancel];
+  [_sizer release];
+  [_window setDelegate:nil];
+  [_window release];
+  [_path release];
+  [_info release];
+  [_disclosures release];
+  [_bodies release];
+  [super dealloc];
+}
+
+- (NSString *)path
+{
+  return _path;
+}
+
+- (NSWindow *)window
+{
+  return _window;
+}
+
+- (void)show
+{
+  if ([_window isVisible] == NO) {
+    NSRect visible = [[NSScreen mainScreen] visibleFrame];
+    NSRect frame = [_window frame];
+
+    if (NSEqualPoints(nextTopLeft, NSZeroPoint) ||
+        nextTopLeft.y - NSHeight(frame) < NSMinY(visible) ||
+        nextTopLeft.x + NSWidth(frame) > NSMaxX(visible)) {
+      /* Right of the middle, where viewers seldom keep their items. */
+      nextTopLeft = NSMakePoint(NSMidX(visible) + METRICS_INFO_WIN_WIDTH / 2,
+                                NSMaxY(visible) - METRICS_SPACE_24);
+    }
+    nextTopLeft = [_window cascadeTopLeftFromPoint:nextTopLeft];
+  }
+  [self refresh];
+  [self startSizing];
+  [_window makeKeyAndOrderFront:nil];
+  /* Nothing is being edited until the user clicks into a field. */
+  [_window makeFirstResponder:nil];
+}
+
+#pragma mark - Building
+
+- (NSTextField *)addRowTo:(NSView *)body caption:(NSString *)caption y:(CGFloat *)y
+{
+  return [self addRowTo:body caption:caption lines:1 y:y];
+}
+
+- (NSTextField *)addRowTo:(NSView *)body
+                  caption:(NSString *)caption
+                    lines:(NSUInteger)lines
+                        y:(CGFloat *)y
+{
+  return InfoAddRow(body, caption, METRICS_INFO_WIN_WIDTH, lines, y);
+}
+
+- (NSPopUpButton *)addPopUpTo:(NSView *)body
+                      caption:(NSString *)caption
+                            x:(CGFloat)x
+                            y:(CGFloat *)y
+                       action:(SEL)action
+{
+  NSPopUpButton *p = [[NSPopUpButton alloc]
+      initWithFrame:NSMakeRect(x, *y, METRICS_INFO_WIN_WIDTH - x - METRICS_INFO_SIDE_MARGIN,
+                               METRICS_TEXT_INPUT_FIELD_HEIGHT)
+          pullsDown:NO];
+  NSTextField *cap = InfoMakeText(METRICS_FONT_SYSTEM_BOLD_11, NSRightTextAlignment);
+
+  [cap setSelectable:NO];
+  [cap setStringValue:caption];
+  [cap setFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN,
+                           *y + (METRICS_TEXT_INPUT_FIELD_HEIGHT - METRICS_INFO_LINE_HEIGHT) / 2,
+                           METRICS_INFO_CAPTION_WIDTH, METRICS_INFO_LINE_HEIGHT)];
+  [p setTarget:self];
+  [p setAction:action];
+  [body addSubview:cap];
+  [body addSubview:p];
+  [cap release];
+  [p release];
+  *y += METRICS_TEXT_INPUT_FIELD_HEIGHT + METRICS_INFO_LINE_GAP;
+  return p;
+}
+
+- (NSButton *)addCheckBoxTo:(NSView *)body title:(NSString *)title y:(CGFloat *)y action:(SEL)action
+{
+  CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
+  NSButton *b = [[NSButton alloc]
+      initWithFrame:NSMakeRect(valueX, *y,
+                               METRICS_INFO_WIN_WIDTH - valueX - METRICS_INFO_SIDE_MARGIN,
+                               METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP)];
+
+  [b setButtonType:NSSwitchButton];
+  [b setFont:METRICS_FONT_SYSTEM_REGULAR_11];
+  [b setTitle:title];
+  [b setTarget:self];
+  [b setAction:action];
+  [body addSubview:b];
+  [b release];
+  *y += METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP * 2;
+  return b;
+}
+
+- (NSView *)newBodyOfHeight:(CGFloat)height
+{
+  return [[InfoFlippedView alloc] initWithFrame:NSMakeRect(0, 0, METRICS_INFO_WIN_WIDTH, height)];
+}
+
+- (NSView *)buildComments
+{
+  CGFloat w = METRICS_INFO_WIN_WIDTH - 2 * METRICS_INFO_SIDE_MARGIN;
+  CGFloat h = 3 * METRICS_INFO_LINE_HEIGHT + METRICS_SPACE_8;
+  NSView *body = [self newBodyOfHeight:h];
+  NSScrollView *scroll =
+      [[NSScrollView alloc] initWithFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN, 0, w, h)];
+  NSSize content = [NSScrollView contentSizeForFrameSize:NSMakeSize(w, h)
+                                   hasHorizontalScroller:NO
+                                     hasVerticalScroller:YES
+                                              borderType:NSBezelBorder];
+
+  [scroll setBorderType:NSBezelBorder];
+  [scroll setHasVerticalScroller:YES];
+  _commentView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, content.width, content.height)];
+  [_commentView setFont:METRICS_FONT_SYSTEM_REGULAR_11];
+  [_commentView setRichText:NO];
+  [_commentView setVerticallyResizable:YES];
+  [_commentView setHorizontallyResizable:NO];
+  [[_commentView textContainer] setWidthTracksTextView:YES];
+  /* Saved when the user leaves the field or closes the window. */
+  [_commentView setDelegate:(id)self];
+  [scroll setDocumentView:_commentView];
+  [_commentView release];
+  [body addSubview:scroll];
+  [scroll release];
+  return [body autorelease];
+}
+
+- (NSString *)volumeFormat
+{
+  return [InfoModel formatDescriptionForFileSystemType:
+                      [[FSNodeRep sharedInstance] fileSystemTypeOfVolumeAtPath:_path]];
+}
+
+- (NSView *)buildGeneral
+{
+  NSView *body = [self newBodyOfHeight:0];
+  CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
+  CGFloat y = 0;
+
+  _kindValue = [self addRowTo:body caption:NSLocalizedString(@"Kind:", @"Info caption") y:&y];
+  if ([_info isVolumeRoot]) {
+    /* A disk whose format is not known has no Format row, rather than an
+     * empty one. */
+    if ([self volumeFormat] != nil) {
+      _formatValue = [self addRowTo:body
+                            caption:NSLocalizedString(@"Format:", @"Info caption")
+                                  y:&y];
+    }
+    _capacityValue = [self addRowTo:body
+                            caption:NSLocalizedString(@"Capacity:", @"Info caption")
+                                  y:&y];
+    _availableValue = [self addRowTo:body
+                             caption:NSLocalizedString(@"Available:", @"Info caption")
+                                   y:&y];
+    _sizeValue = [self addRowTo:body caption:NSLocalizedString(@"Used:", @"Info caption") y:&y];
+  }
+  else {
+    /* A folder's size is followed by the number of items it holds. */
+    _sizeValue = [self addRowTo:body
+                        caption:NSLocalizedString(@"Size:", @"Info caption")
+                          lines:[_info isDirectory] ? 2 : 1
+                              y:&y];
+  }
+  _whereValue = [self addRowTo:body caption:NSLocalizedString(@"Where:", @"Info caption") y:&y];
+  if ([_info creationDate] != nil) {
+    _createdValue = [self addRowTo:body
+                           caption:NSLocalizedString(@"Created:", @"Info caption")
+                                 y:&y];
+  }
+  _modifiedValue = [self addRowTo:body
+                          caption:NSLocalizedString(@"Modified:", @"Info caption")
+                                y:&y];
+  if ([_info isSymbolicLink]) {
+    _originalValue = [self addRowTo:body
+                            caption:NSLocalizedString(@"Original:", @"Info caption")
+                                  y:&y];
+  }
+  y += METRICS_SPACE_8 - METRICS_INFO_LINE_GAP;
+  _labelPopUp = [self addPopUpTo:body
+                         caption:NSLocalizedString(@"Label:", @"Info caption")
+                               x:valueX
+                               y:&y
+                          action:@selector(labelChanged:)];
+  y += METRICS_INFO_LINE_GAP;
+  /* A folder's FinderInfo has no stationery flag. */
+  if ([_info isDirectory] == NO) {
+    _stationeryBox = [self addCheckBoxTo:body
+                                   title:NSLocalizedString(@"Stationery Pad", @"Info check box")
+                                       y:&y
+                                  action:@selector(stationeryChanged:)];
+  }
+  if ([FinderInfoModel supportsLocking]) {
+    _lockedBox = [self addCheckBoxTo:body
+                               title:NSLocalizedString(@"Locked", @"Info check box")
+                                   y:&y
+                              action:@selector(lockedChanged:)];
+  }
+  [body setFrameSize:NSMakeSize(METRICS_INFO_WIN_WIDTH, y)];
+  return [body autorelease];
+}
+
+- (NSView *)buildName
+{
+  CGFloat w = METRICS_INFO_WIN_WIDTH - 2 * METRICS_INFO_SIDE_MARGIN;
+  NSView *body = [self newBodyOfHeight:0];
+  CGFloat y = 0;
+
+  _nameField = [[NSTextField alloc]
+      initWithFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN, y, w, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
+  [_nameField setFont:METRICS_FONT_SYSTEM_REGULAR_11];
+  [_nameField setTarget:self];
+  [_nameField setAction:@selector(nameChanged:)];
+  [body addSubview:_nameField];
+  [_nameField release];
+  y += METRICS_TEXT_INPUT_FIELD_HEIGHT + METRICS_INFO_LINE_GAP * 2;
+
+  /* A folder's extension is part of what it is (a package), not hidden. */
+  if ([_info isDirectory] == NO) {
+    _hideExtensionBox = [[NSButton alloc]
+        initWithFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN, y, w,
+                                 METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP)];
+    [_hideExtensionBox setButtonType:NSSwitchButton];
+    [_hideExtensionBox setFont:METRICS_FONT_SYSTEM_REGULAR_11];
+    [_hideExtensionBox setTitle:NSLocalizedString(@"Hide extension", @"Info check box")];
+    [_hideExtensionBox setTarget:self];
+    [_hideExtensionBox setAction:@selector(hideExtensionChanged:)];
+    [body addSubview:_hideExtensionBox];
+    [_hideExtensionBox release];
+    y += METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP;
+  }
+  [body setFrameSize:NSMakeSize(METRICS_INFO_WIN_WIDTH, y)];
+  return [body autorelease];
+}
+
+- (NSView *)buildPreview
+{
+  NSView *body = [self newBodyOfHeight:METRICS_INFO_PREVIEW_SIDE];
+
+  _previewView = [[NSImageView alloc]
+      initWithFrame:NSMakeRect((METRICS_INFO_WIN_WIDTH - METRICS_INFO_PREVIEW_SIDE) / 2, 0,
+                               METRICS_INFO_PREVIEW_SIDE, METRICS_INFO_PREVIEW_SIDE)];
+  [_previewView setImageScaling:NSScaleProportionally];
+  [_previewView setImageFrameStyle:NSImageFrameNone];
+  [body addSubview:_previewView];
+  [_previewView release];
+  return [body autorelease];
+}
+
+- (NSView *)buildPermissions
+{
+  CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
+  NSView *body = [self newBodyOfHeight:0];
+  CGFloat y = 0;
+
+  /* Owner and group each get a name row and an access row of their own, so
+     neither a long account name nor a long translated access choice has to
+     share a line with the other. */
+  _youCanValue = [self addRowTo:body caption:NSLocalizedString(@"You can:", @"Info caption") y:&y];
+  y += METRICS_SPACE_8 - METRICS_INFO_LINE_GAP;
+
+  _ownerValue = [self addRowTo:body caption:NSLocalizedString(@"Owner:", @"Info caption") y:&y];
+  _ownerAccess = [self addPopUpTo:body
+                          caption:NSLocalizedString(@"Access:", @"Info caption")
+                                x:valueX
+                                y:&y
+                           action:@selector(accessChanged:)];
+  [_ownerAccess setTag:InfoClassOwner];
+  y += METRICS_SPACE_8 - METRICS_INFO_LINE_GAP;
+
+  _groupValue = [self addRowTo:body caption:NSLocalizedString(@"Group:", @"Info caption") y:&y];
+  _groupAccess = [self addPopUpTo:body
+                          caption:NSLocalizedString(@"Access:", @"Info caption")
+                                x:valueX
+                                y:&y
+                           action:@selector(accessChanged:)];
+  [_groupAccess setTag:InfoClassGroup];
+  y += METRICS_SPACE_8 - METRICS_INFO_LINE_GAP;
+
+  _othersAccess = [self addPopUpTo:body
+                           caption:NSLocalizedString(@"Others:", @"Info caption")
+                                 x:valueX
+                                 y:&y
+                            action:@selector(accessChanged:)];
+  [_othersAccess setTag:InfoClassOthers];
+  [body setFrameSize:NSMakeSize(METRICS_INFO_WIN_WIDTH, y)];
+  return [body autorelease];
+}
+
+- (void)addSection:(NSString *)key body:(NSView *)body open:(BOOL)open
+{
+  NSView *content = [_window contentView];
+  NSButton *b = [[NSButton alloc] initWithFrame:NSZeroRect];
+
+  [b setButtonType:NSToggleButton];
+  [b setBordered:NO];
+  [b setImage:disclosureImage(NO)];
+  [b setAlternateImage:disclosureImage(YES)];
+  [b setImagePosition:NSImageLeft];
+  [b setAlignment:NSLeftTextAlignment];
+  [b setFont:METRICS_FONT_SYSTEM_BOLD_11];
+  [b setTitle:NSLocalizedString(key, @"Info section")];
+  [b setState:open ? NSOnState : NSOffState];
+  [b setTarget:self];
+  [b setAction:@selector(toggleSection:)];
+  [content addSubview:b];
+  [content addSubview:body];
+  [_disclosures addObject:b];
+  [_bodies addObject:body];
+  [b release];
+}
+
+- (void)buildWindow
+{
+  NSArray *open = openSectionKeys();
+  NSEnumerator *e = [sectionKeys() objectEnumerator];
+  CGFloat textX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_ICON_SIDE + METRICS_SPACE_8;
+  CGFloat sizeWidth = 72.0;
+  InfoFlippedView *content;
+  NSString *key;
+
+  _window = [[NSWindow alloc]
+      initWithContentRect:NSMakeRect(0, 0, METRICS_INFO_WIN_WIDTH, 200)
+                styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask
+                  backing:NSBackingStoreBuffered
+                    defer:NO];
+  [_window setReleasedWhenClosed:NO];
+  [_window setDelegate:(id)self];
+  content = [[InfoFlippedView alloc] initWithFrame:NSMakeRect(0, 0, METRICS_INFO_WIN_WIDTH, 200)];
+  [_window setContentView:content];
+  [content release];
+
+  /* The well draws its selection around the icon, so it is that much larger. */
+  _iconView = [[InfoIconWell alloc]
+      initWithFrame:NSInsetRect(NSMakeRect(METRICS_INFO_SIDE_MARGIN, METRICS_INFO_SIDE_MARGIN,
+                                           METRICS_INFO_ICON_SIDE, METRICS_INFO_ICON_SIDE),
+                                -METRICS_INFO_ICON_WELL_INSET, -METRICS_INFO_ICON_WELL_INSET)];
+  [_iconView setOwner:self];
+  [content addSubview:_iconView];
+  [_iconView release];
+
+  _titleField = InfoMakeText(METRICS_FONT_SYSTEM_BOLD_13, NSLeftTextAlignment);
+  /* The name is edited under Name & Extension; here it would take the focus. */
+  [_titleField setSelectable:NO];
+  [_titleField
+      setFrame:NSMakeRect(textX, METRICS_INFO_SIDE_MARGIN,
+                          METRICS_INFO_WIN_WIDTH - textX - sizeWidth - METRICS_INFO_SIDE_MARGIN,
+                          METRICS_INFO_LINE_HEIGHT)];
+  [[_titleField cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
+  [content addSubview:_titleField];
+  [_titleField release];
+
+  _headerSize = InfoMakeText(METRICS_FONT_SYSTEM_REGULAR_11, NSRightTextAlignment);
+  [_headerSize setSelectable:NO];
+  [_headerSize
+      setFrame:NSMakeRect(METRICS_INFO_WIN_WIDTH - METRICS_INFO_SIDE_MARGIN - sizeWidth,
+                          METRICS_INFO_SIDE_MARGIN + 1, sizeWidth, METRICS_INFO_LINE_HEIGHT)];
+  [content addSubview:_headerSize];
+  [_headerSize release];
+
+  _headerDate = InfoMakeText(METRICS_FONT_SYSTEM_REGULAR_11, NSLeftTextAlignment);
+  [_headerDate setSelectable:NO];
+  [_headerDate setFrame:NSMakeRect(textX, METRICS_INFO_SIDE_MARGIN + METRICS_INFO_LINE_HEIGHT,
+                                   METRICS_INFO_WIN_WIDTH - textX - METRICS_INFO_SIDE_MARGIN,
+                                   METRICS_INFO_LINE_HEIGHT)];
+  [content addSubview:_headerDate];
+  [_headerDate release];
+
+  while ((key = [e nextObject]) != nil) {
+    NSView *body;
+
+    if ([key isEqual:InfoSectionComments]) {
+      body = [self buildComments];
+    }
+    else if ([key isEqual:InfoSectionGeneral]) {
+      body = [self buildGeneral];
+    }
+    else if ([key isEqual:InfoSectionName]) {
+      body = [self buildName];
+    }
+    else if ([key isEqual:InfoSectionPreview]) {
+      body = [self buildPreview];
+    }
+    else {
+      body = [self buildPermissions];
+    }
+    [self addSection:key body:body open:[open containsObject:key]];
+  }
+  [self layoutSections];
+}
+
+/* Stacks the sections under the header and fits the window around them,
+ * keeping its top edge where it is. */
+- (void)layoutSections
+{
+  CGFloat y = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_ICON_SIDE + METRICS_SPACE_12;
+  NSUInteger i;
+  NSRect frame;
+  NSRect newFrame;
+
+  for (i = 0; i < [_disclosures count]; i++) {
+    NSButton *b = [_disclosures objectAtIndex:i];
+    NSView *body = [_bodies objectAtIndex:i];
+    BOOL open = ([b state] == NSOnState);
+
+    [b setFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN - 2, y,
+                           METRICS_INFO_WIN_WIDTH - 2 * METRICS_INFO_SIDE_MARGIN,
+                           METRICS_INFO_LINE_HEIGHT)];
+    y += METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP * 2;
+    [body setHidden:!open];
+    if (open) {
+      [body setFrameOrigin:NSMakePoint(0, y)];
+      y += NSHeight([body frame]) + METRICS_SPACE_8;
+    }
+  }
+  y += METRICS_INFO_SIDE_MARGIN - METRICS_INFO_LINE_GAP * 2;
+
+  frame = [_window frame];
+  newFrame = [_window frameRectForContentRect:NSMakeRect(0, 0, METRICS_INFO_WIN_WIDTH, y)];
+  newFrame.origin.x = NSMinX(frame);
+  newFrame.origin.y = NSMaxY(frame) - NSHeight(newFrame);
+  [_window setFrame:newFrame display:YES];
+  [[_window contentView] setNeedsDisplay:YES];
+}
+
+#pragma mark - Showing
+
+- (void)fillAccessPopUp:(NSPopUpButton *)p access:(InfoAccess)access enabled:(BOOL)enabled
+{
+  static const InfoAccess choices[] = { InfoAccessReadWrite, InfoAccessReadOnly,
+                                        InfoAccessWriteOnly, InfoAccessNone };
+  NSUInteger i;
+
+  [p removeAllItems];
+  for (i = 0; i < sizeof(choices) / sizeof(choices[0]); i++) {
+    [p addItemWithTitle:accessTitle(choices[i])];
+    [[p lastItem] setTag:choices[i]];
+  }
+  [p selectItemAtIndex:[p indexOfItemWithTag:access]];
+  [p setEnabled:enabled];
+}
+
+- (BOOL)isEditing:(NSView *)view
+{
+  id fr = [_window firstResponder];
+
+  return fr == view || ([fr isKindOfClass:[NSText class]] && [fr delegate] == (id)view);
+}
+
+- (void)refresh
+{
+  FSNode *node;
+  FinderInfoModel *finder;
+  NSString *name;
+  BOOL canChange;
+
+  if ([_info reload] == NO) {
+    [_window close];
+    return;
+  }
+  node = [FSNode nodeWithPath:_path];
+  finder = [FinderInfoModel modelForPath:_path];
+  name = [_path lastPathComponent];
+
+  [_window setTitle:[NSString stringWithFormat:NSLocalizedString(@"%@ Info", @"Info window title"),
+                                               [node name]]];
+  [_iconView setPath:_path];
+  [_iconView setImage:[[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_INFO_ICON_SIDE
+                                                     forNode:node]];
+  [_titleField setStringValue:[node name]];
+  [_headerDate
+      setStringValue:[NSString stringWithFormat:NSLocalizedString(@"Modified: %@", @"Info header"),
+                                                InfoDateDescription([_info modificationDate],
+                                                                    NSDateFormatterLongStyle)]];
+
+  [_kindValue setStringValue:[node typeDescription]];
+  [_whereValue setStringValue:[_path stringByDeletingLastPathComponent]];
+  [_createdValue
+      setStringValue:InfoDateDescription([_info creationDate], NSDateFormatterLongStyle)];
+  [_modifiedValue
+      setStringValue:InfoDateDescription([_info modificationDate], NSDateFormatterLongStyle)];
+  [_originalValue setStringValue:[_info linkDestination]];
+  if ([_info isVolumeRoot]) {
+    unsigned long long capacity = [_info volumeCapacity];
+    unsigned long long available = [_info volumeAvailable];
+    unsigned long long used = capacity > available ? capacity - available : 0;
+    NSString *format = [self volumeFormat];
+
+    [_formatValue setStringValue:(format != nil) ? format : @""];
+    [_capacityValue setStringValue:[SummaryInfoModel descriptionForByteCount:capacity]];
+    [_availableValue setStringValue:[SummaryInfoModel descriptionForByteCount:available]];
+    [_sizeValue setStringValue:[SummaryInfoModel descriptionForByteCount:used]];
+    [_headerSize setStringValue:FSNFinderSizeDescription(used, nil)];
+  }
+  else if ([_info isDirectory] == NO) {
+    [_sizeValue setStringValue:[SummaryInfoModel descriptionForByteCount:[_info fileSize]]];
+    [_headerSize setStringValue:FSNFinderSizeDescription([_info fileSize], nil)];
+  }
+
+  [_labelPopUp setLabelItemsSelecting:finder ? [finder labelNumber] : 0];
+  [_labelPopUp setEnabled:finder != nil];
+  [_stationeryBox setState:[finder stationery] ? NSOnState : NSOffState];
+  [_stationeryBox setEnabled:finder != nil];
+  [_lockedBox setState:[finder locked] ? NSOnState : NSOffState];
+  [_lockedBox setEnabled:finder != nil];
+
+  if ([self isEditing:_nameField] == NO) {
+    [_nameField setStringValue:[self editableName]];
+  }
+  /* A disk is named by its file system, not renamed as a file: only where
+   * its label can be written. */
+  [_nameField setEnabled:([_info isVolumeRoot] == NO ||
+                          [[FSNRenameController sharedController] canRenameNode:node])];
+  [_hideExtensionBox setState:[finder hideExtension] ? NSOnState : NSOffState];
+  [_hideExtensionBox setEnabled:finder != nil && [[name pathExtension] length] > 0];
+
+  if ([self isEditing:_commentView] == NO) {
+    [_commentView setString:[finder comment] ? [finder comment] : @""];
+  }
+  [_commentView setEditable:finder != nil];
+
+  {
+    NSImage *thumb = [[FSNodeRep sharedInstance] thumbnailForPath:_path];
+
+    [_previewView
+        setImage:thumb ? thumb
+                       : [[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_INFO_PREVIEW_SIDE
+                                                        forNode:node]];
+  }
+
+  [_youCanValue setStringValue:accessTitle([_info userAccess])];
+  [_ownerValue setStringValue:[_info owner] ? [_info owner] : @""];
+  [_groupValue setStringValue:[_info group] ? [_info group] : @""];
+  canChange = [_info userCanChangePermissions];
+  [self fillAccessPopUp:_ownerAccess
+                 access:[_info accessForClass:InfoClassOwner]
+                enabled:canChange];
+  [self fillAccessPopUp:_groupAccess
+                 access:[_info accessForClass:InfoClassGroup]
+                enabled:canChange];
+  [self fillAccessPopUp:_othersAccess
+                 access:[_info accessForClass:InfoClassOthers]
+                enabled:canChange];
+}
+
+/* A folder has to be walked, which can take long; a file's size is known. */
+- (void)startSizing
+{
+  if ([_info isDirectory] == NO || [_info isVolumeRoot]) {
+    return;
+  }
+  [_sizer cancel];
+  [_sizer release];
+  _sizer = [[SummaryInfoModel alloc] initWithPaths:[NSArray arrayWithObject:_path]];
+  [_sizeValue setStringValue:NSLocalizedString(@"Calculating...", @"Size not known yet")];
+  [_headerSize setStringValue:@"--"];
+  [_sizer startInBackgroundNotifying:self selector:@selector(sizerDidFinish:)];
+}
+
+/* Called on the main thread when the walk is done. */
+- (void)sizerDidFinish:(SummaryInfoModel *)sizer
+{
+  if (sizer != _sizer || [sizer finished] == NO) {
+    return;
+  }
+  [_sizeValue
+      setStringValue:[NSString stringWithFormat:NSLocalizedString(@"%@ for %lu items",
+                                                                  @"Info folder size"),
+                                                [SummaryInfoModel
+                                                    descriptionForByteCount:[sizer totalBytes]],
+                                                (unsigned long)[sizer containedItemCount]]];
+  [_headerSize setStringValue:FSNFinderSizeDescription([sizer totalBytes], nil)];
+}
+
+#pragma mark - Actions
+
+- (void)toggleSection:(id)sender
+{
+  NSMutableArray *open = [NSMutableArray array];
+  NSArray *keys = sectionKeys();
+  NSUInteger i;
+
+  for (i = 0; i < [_disclosures count]; i++) {
+    if ([[_disclosures objectAtIndex:i] state] == NSOnState) {
+      [open addObject:[keys objectAtIndex:i]];
+    }
+  }
+  [[NSUserDefaults standardUserDefaults] setObject:open forKey:InfoOpenSectionsKey];
+  [self layoutSections];
+}
+
+- (void)showFailure:(NSError *)error
+{
+  NSString *reason = [error localizedDescription];
+
+  NSRunAlertPanel([_window title], @"%@", nil, nil, nil,
+                  reason ? reason
+                         : NSLocalizedString(@"The change could not be made.", @"Info alert text"));
+}
+
+- (void)labelChanged:(id)sender
+{
+  NSInteger label = [[_labelPopUp selectedItem] tag];
+
+  if ([_labelWriter setLabelNumber:label forPaths:[NSArray arrayWithObject:_path]
+                          nodeView:nil] > 0) {
+    [self showFailure:nil];
+  }
+  [self refresh];
+}
+
+/* Writes the changed metadata back, or tells why it could not be. */
+- (void)writeFinderInfo:(FinderInfoModel *)finder
+{
+  NSError *error = nil;
+
+  if ([finder write:&error] == NO) {
+    [self showFailure:error];
+  }
+  [self refresh];
+}
+
+#pragma mark - Icon
+
+- (BOOL)iconWellCanChangeIcon:(InfoIconWell *)well
+{
+  /* A folder's icon is a file inside it, so the folder has to be writable
+   * as much as a file has to be. */
+  return [_info isVolumeRoot] == NO && [FinderInfoModel modelForPath:_path] != nil &&
+         [[NSFileManager defaultManager] isWritableFileAtPath:_path];
+}
+
+- (void)iconWell:(InfoIconWell *)well changeIconTo:(NSData *)icns
+{
+  FinderInfoModel *finder = [FinderInfoModel modelForPath:_path];
+  NSError *error = nil;
+
+  [finder setCustomIconICNS:icns];
+  if ([finder write:&error] == NO) {
+    [self showFailure:error];
+  }
+  /* Every window that shows the item draws it anew. */
+  [[NSNotificationCenter defaultCenter] postNotificationName:@"GWCustomIconDidChangeNotification"
+                                                      object:_path];
+  [self refresh];
+}
+
+- (void)stationeryChanged:(id)sender
+{
+  FinderInfoModel *finder = [FinderInfoModel modelForPath:_path];
+
+  [finder setStationery:[_stationeryBox state] == NSOnState];
+  [self writeFinderInfo:finder];
+}
+
+- (void)lockedChanged:(id)sender
+{
+  FinderInfoModel *finder = [FinderInfoModel modelForPath:_path];
+
+  [finder setLocked:[_lockedBox state] == NSOnState];
+  [self writeFinderInfo:finder];
+}
+
+- (void)hideExtensionChanged:(id)sender
+{
+  FinderInfoModel *finder = [FinderInfoModel modelForPath:_path];
+
+  [finder setHideExtension:[_hideExtensionBox state] == NSOnState];
+  [self writeFinderInfo:finder];
+}
+
+- (void)saveComment
+{
+  FinderInfoModel *finder = [FinderInfoModel modelForPath:_path];
+  NSString *text = [_commentView string];
+
+  if (finder == nil || [text isEqualToString:[finder comment] ? [finder comment] : @""]) {
+    return;
+  }
+  [finder setComment:text];
+  [self writeFinderInfo:finder];
+}
+
+- (void)textDidEndEditing:(NSNotification *)notification
+{
+  if ([notification object] == _commentView) {
+    [self saveComment];
+  }
+}
+
+/* The rename controller asks and checks as renaming in a viewer does; the
+ * window follows the item once the rename has gone through. */
+- (void)nameChanged:(id)sender
+{
+  NSString *text = [_nameField stringValue];
+
+  if ([text isEqualToString:[self editableName]]) {
+    return;
+  }
+  /* Ended first, so the refresh after the rename may show the new name. */
+  [_window endEditingFor:_nameField];
+  [[FSNRenameController sharedController] renameNode:[FSNode nodeWithPath:_path] toEditedText:text];
+  [_nameField setStringValue:[self editableName]];
+}
+
+/* What the Name field holds: a file's name as it is on disk, extension
+ * included and never translated; a disk's name is its label. */
+- (NSString *)editableName
+{
+  if ([_info isVolumeRoot]) {
+    return [[FSNode nodeWithPath:_path] name];
+  }
+  return [_path lastPathComponent];
+}
+
+- (void)accessChanged:(id)sender
+{
+  NSError *error = nil;
+
+  if ([_info setAccess:(InfoAccess)[[sender selectedItem] tag]
+              forClass:(InfoClass)[sender tag]
+                 error:&error] == NO) {
+    [self showFailure:error];
+  }
+  [self refresh];
+}
+
+#pragma mark - Window and file system
+
+- (void)windowDidBecomeKey:(NSNotification *)notification
+{
+  [self refresh];
+}
+
+- (void)windowWillClose:(NSNotification *)notification
+{
+  [self saveComment];
+  [_sizer cancel];
+}
+
+- (void)fileSystemDidChange:(NSNotification *)notification
+{
+  NSDictionary *info = [notification object];
+
+  if ([info isKindOfClass:[NSDictionary class]] == NO || [_window isVisible] == NO) {
+    return;
+  }
+  if ([[info objectForKey:@"operation"] isEqual:@"WorkspaceRenameOperation"] &&
+      [[info objectForKey:@"source"] isEqual:_path]) {
+    NSString *destination = [info objectForKey:@"destination"];
+    InfoModel *moved = [InfoModel modelForPath:destination];
+
+    if (moved != nil) {
+      ASSIGN(_path, destination);
+      ASSIGN(_info, moved);
+    }
+  }
+  [self refresh];
+}
+
+/* A disk was renamed: the title, the header and the Name field show it. */
+- (void)volumeNameDidChange:(NSNotification *)notification
+{
+  if ([_window isVisible] && [[notification object] isEqual:_path]) {
+    [self refresh];
+  }
+}
+
+@end

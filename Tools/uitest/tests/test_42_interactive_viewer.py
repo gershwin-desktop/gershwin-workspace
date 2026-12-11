@@ -6,7 +6,6 @@ Tests viewer window functionality:
 - Opening/closing viewer windows
 - View type switching (Icons, List, Columns)
 - Window operations (minimize, zoom, fullscreen)
-- Shelf operations
 - Scroll and resize
 """
 
@@ -308,27 +307,6 @@ def test_drag_selection():
     return True
 
 
-# ============== Shelf Tests ==============
-
-def test_viewer_has_shelf():
-    """Viewer window has shelf area."""
-    ensure_viewer_window()
-    count = client.count_elements_by_class('GWViewerShelf')
-    return count > 0
-
-def test_shelf_drag_drop():
-    """Drag icon to shelf."""
-    activate_workspace()
-    ensure_viewer_window()
-    
-    user.cmd_shift('h')  # Go to Home
-    time.sleep(0.5)
-    
-    # This is a placeholder - actual drag-drop would need
-    # specific icon positions
-    return True
-
-
 # ============== Select All Test ==============
 
 def test_select_all():
@@ -367,10 +345,6 @@ tests = [
     ("Double-click to open", test_double_click_to_open),
     ("Right-click context menu", test_right_click_context_menu),
     ("Drag selection rectangle", test_drag_selection),
-    
-    # Shelf
-    ("Viewer has shelf", test_viewer_has_shelf),
-    ("Shelf drag-drop", test_shelf_drag_drop),
     
     # Selection
     ("Select all (Cmd+A)", test_select_all),

@@ -8,10 +8,9 @@ SUBPROJECTS = \
         dsutil \
         fswatcher \
         searchtool \
-        lsfupdater \
         wopen
 
-# Unix-only tools: ddbd needs libdispatch, uitest needs X11, and the three
+# Unix-only tools: ddbd needs libdispatch, uitest needs X11, and the
 # helpers drive Unix mount/format/block-device machinery.
 ifeq ($(findstring mingw,$(GNUSTEP_TARGET_OS)),mingw)
 else
@@ -20,6 +19,7 @@ SUBPROJECTS += \
         uitest \
         isowrite-helper \
         formatdisk-helper \
+        volume-label-helper \
         gw-unmount
 endif
 

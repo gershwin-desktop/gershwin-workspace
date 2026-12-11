@@ -7,7 +7,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../FSNode -I../../GWMetadata
 # that compiles FSNAlias.m links the Finder-metadata sources with it.  They
 # reference NSImage/NSColor, hence gnustep-gui.
 GSMETA_OBJS = ../../FSNode/FSNAliasIcon.m \
-              ../../GWMetadata/GSFileMetadata.m \
+              ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
               ../../GWMetadata/GSAppleDouble.m \
               ../../GWMetadata/GWMetaXattr.m
 
@@ -34,6 +34,7 @@ t_FSNDirectorySnapshot_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                      ../../FSNode/FSNodeRepIcons.m \
                                      ../../FSNode/FSNBoundedCache.m \
                                      ../../FSNode/FSNKindNames.m \
+                                     ../../FSNode/FSNNameCompare.m \
                                      ../../FSNode/FSNode.m
 t_FSNDirectorySnapshot_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNDirectorySnapshot_TOOL_LIBS += -lgnustep-gui
@@ -44,6 +45,7 @@ t_FSNLazyAttributes_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                   ../../FSNode/FSNodeRepIcons.m \
                                   ../../FSNode/FSNBoundedCache.m \
                                   ../../FSNode/FSNKindNames.m \
+                                  ../../FSNode/FSNNameCompare.m \
                                   ../../FSNode/FSNode.m
 t_FSNLazyAttributes_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNLazyAttributes_TOOL_LIBS += -lgnustep-gui
@@ -62,6 +64,7 @@ t_FSNDisplayName_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                ../../FSNode/FSNodeRepIcons.m \
                                ../../FSNode/FSNBoundedCache.m \
                                ../../FSNode/FSNKindNames.m \
+                               ../../FSNode/FSNNameCompare.m \
                                ../../FSNode/FSNode.m
 t_FSNDisplayName_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNDisplayName_TOOL_LIBS += -lgnustep-gui
@@ -105,6 +108,7 @@ t_FSNSubpath_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                            ../../FSNode/FSNodeRepIcons.m \
                            ../../FSNode/FSNBoundedCache.m \
                            ../../FSNode/FSNKindNames.m \
+                           ../../FSNode/FSNNameCompare.m \
                            ../../FSNode/FSNode.m
 t_FSNSubpath_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNSubpath_TOOL_LIBS += -lgnustep-gui
@@ -119,6 +123,7 @@ t_FSNTextCellLabelLookup_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                        ../../FSNode/FSNodeRepIcons.m \
                                        ../../FSNode/FSNBoundedCache.m \
                                        ../../FSNode/FSNKindNames.m \
+                                       ../../FSNode/FSNNameCompare.m \
                                        ../../FSNode/FSNode.m
 t_FSNTextCellLabelLookup_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNTextCellLabelLookup_TOOL_LIBS += -lgnustep-gui
@@ -138,6 +143,9 @@ t_FSNAliasOwnership_TOOL_LIBS += -lgnustep-gui
 
 t_FSNInternalMetadataName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                        -lFSNode -lgnustep-gui
+# The sort order View > Sort By stores in a folder.
+t_FSNSortOrderForDirectory_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                        -lFSNode -lgnustep-gui
 
 # The rules of Workspace's thumbnail store, Foundation only.
 t_GWThumbnailFormat_OBJC_FILES += ../../FSNode/GWThumbnailFormat.m
@@ -164,3 +172,24 @@ $(foreach t,$(GW_FSNODEREP_TOOLS),$(eval $(t)_TOOL_LIBS += $(GW_PNG_LIBS)))
 t_GWWorkerPool_OBJC_FILES += ../../FSNode/GWWorkerPool.m
 # The bounded dictionary behind the icon caches.
 t_FSNBoundedCache_OBJC_FILES += ../../FSNode/FSNBoundedCache.m
+
+# t_FSNVolumeName asks FSNode for disk names; "System Disk" comes from the
+# framework's own string table, so it links the built framework.
+t_FSNVolumeName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                             -lFSNode -lgnustep-gui
+
+# The page of an icon drawn at a size; the header is included in-process.
+t_FSNIconRepForSide_TOOL_LIBS += -lgnustep-gui
+
+# A real list view in a real scroll view, against the built framework.
+t_FSNListColumnsFit_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                 -lgnustep-gui
+
+# The list view's cells, against the built framework.
+t_FSNListCellSize_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                               -lgnustep-gui
+
+# t_FSNPackageKind asks real FSNode objects for their kind, so it links the
+# built framework like t_FSNDirectoryDescription does.
+t_FSNPackageKind_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                              -lFSNode -lgnustep-gui

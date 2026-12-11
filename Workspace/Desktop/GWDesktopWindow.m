@@ -409,6 +409,14 @@ static Display *GWDesktopXDisplay(void)
   [self setX11DesktopAtoms];
 }
 
+/* A theme that shows menus inside windows makes room for the menu by
+ * growing the window, but the desktop must cover exactly the screen. */
+- (void)setMenu:(NSMenu *)menu
+{
+  [super setMenu: menu];
+  [self setFrame: [GWDesktopWindow desktopPixelFrame] display: NO];
+}
+
 - (BOOL)canBecomeKeyWindow
 {
   return YES;

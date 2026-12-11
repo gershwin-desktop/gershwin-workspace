@@ -9,29 +9,12 @@
 #import "FinderInfoModel.h"
 #import "FSNodeRep.h"
 #import "AppearanceMetrics.h"
+#import "InfoControls.h"
 
 #define WIN_WIDTH 360.0
 #define ICON_SIDE 48.0
 #define CAPTION_WIDTH 72.0
 #define LINE_HEIGHT 17.0
-
-/* Label names are the ones of the Finder Info pane, from the Inspector bundle. */
-#define FI_(s) NSLocalizedStringFromTableInBundle(s, @"FinderInfo", \
-  [NSBundle bundleForClass: [SummaryInfoWindow class]], @"")
-
-/* Returns an owned field; the caller hands it to a superview and releases it. */
-static NSTextField *makeText(NSFont *font, NSTextAlignment align)
-{
-  NSTextField *f = [[NSTextField alloc] initWithFrame: NSZeroRect];
-
-  [f setFont: font];
-  [f setBezeled: NO];
-  [f setDrawsBackground: NO];
-  [f setEditable: NO];
-  [f setSelectable: YES];
-  [f setAlignment: align];
-  return f;
-}
 
 @implementation SummaryInfoWindow
 
@@ -53,33 +36,9 @@ static NSTextField *makeText(NSFont *font, NSTextAlignment align)
   return _panel;
 }
 
-/* Label names as the Label menu and the Find window have them; the tag of a
- * pop-up item is the label number, -1 stands for Mixed. */
-static NSArray *labelNames(void)
-{
-  return [NSArray arrayWithObjects: @"None", @"Red", @"Orange", @"Yellow",
-                  @"Green", @"Blue", @"Purple", @"Grey", nil];
-}
-
 - (void)fillLabelPopUp
 {
-  NSInteger n = [_model commonLabel];
-  NSArray *names = labelNames();
-  NSUInteger i;
-
-  [_labelPopUp removeAllItems];
-  if (n < 0)
-    {
-      /* Mixed is shown, not offered: it is not a label to give. */
-      [_labelPopUp addItemWithTitle: NSLocalizedString(@"Mixed", @"Value differs between the items")];
-      [[_labelPopUp lastItem] setTag: -1];
-    }
-  for (i = 0; i < [names count]; i++)
-    {
-      [_labelPopUp addItemWithTitle: NSLocalizedString([names objectAtIndex: i], @"")];
-      [[_labelPopUp lastItem] setTag: i];
-    }
-  [_labelPopUp selectItemAtIndex: n < 0 ? 0 : MIN(n, 7)];
+  [_labelPopUp setLabelItemsSelecting: [_model commonLabel]];
 }
 
 - (void)labelChanged:(id)sender
@@ -151,8 +110,8 @@ static NSArray *labelNames(void)
                                   y:(CGFloat *)y
                              height:(CGFloat)h
 {
-  NSTextField *cap = makeText(METRICS_FONT_SYSTEM_BOLD_11, NSRightTextAlignment);
-  NSTextField *val = makeText(METRICS_FONT_SYSTEM_REGULAR_11, NSLeftTextAlignment);
+  NSTextField *cap = InfoMakeText(METRICS_FONT_SYSTEM_BOLD_11, NSRightTextAlignment);
+  NSTextField *val = InfoMakeText(METRICS_FONT_SYSTEM_REGULAR_11, NSLeftTextAlignment);
   NSView *content = [_panel contentView];
   CGFloat valueX = METRICS_CONTENT_SIDE_MARGIN + CAPTION_WIDTH + METRICS_SPACE_8;
 
@@ -175,7 +134,7 @@ static NSArray *labelNames(void)
 
 - (void)addControl:(NSControl *)control withCaption:(NSString *)caption y:(CGFloat *)y
 {
-  NSTextField *cap = makeText(METRICS_FONT_SYSTEM_BOLD_11, NSRightTextAlignment);
+  NSTextField *cap = InfoMakeText(METRICS_FONT_SYSTEM_BOLD_11, NSRightTextAlignment);
   NSView *content = [_panel contentView];
   CGFloat valueX = METRICS_CONTENT_SIDE_MARGIN + CAPTION_WIDTH + METRICS_SPACE_8;
   CGFloat h = METRICS_TEXT_INPUT_FIELD_HEIGHT;
@@ -254,7 +213,7 @@ static NSArray *labelNames(void)
   [content addSubview: _iconView];
   [_iconView release];
 
-  _titleField = makeText(METRICS_FONT_SYSTEM_BOLD_13, NSLeftTextAlignment);
+  _titleField = InfoMakeText(METRICS_FONT_SYSTEM_BOLD_13, NSLeftTextAlignment);
   [_titleField setSelectable: NO];
   [_titleField setStringValue: itemsText];
   [_titleField setFrame: NSMakeRect(textX, y - ICON_SIDE / 2 - LINE_HEIGHT / 2,

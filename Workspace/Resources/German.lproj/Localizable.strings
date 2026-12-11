@@ -1,10 +1,6 @@
 /*** deduplicated by dedup-strings.py ***/
 
-" is already in use!" = " wird bereits verwendet!";
 
-"%d:%02d remaining" = "%d:%02d verbleibend";
-
-"%d:%02d:%02d remaining" = "%d:%02d:%02d verbleibend";
 
 "(failed to launch)" = "(konnte nicht starten)";
 
@@ -12,13 +8,11 @@
 
 "10" = "10";
 
-"10 minutes" = "10 Minuten";
 
 "11" = "11";
 
 "12" = "12";
 
-"12 hours" = "12 Stunden";
 
 "13" = "13";
 
@@ -28,15 +22,12 @@
 
 "16" = "16";
 
-"2 hours" = "2 Stunden";
 
 "24" = "24";
 
 "28" = "28";
 
-"3 hours" = "3 Stunden";
 
-"30 minutes" = "30 Minuten";
 
 "32" = "32";
 
@@ -46,19 +37,15 @@
 
 "48" = "48";
 
-"5 minutes" = "5 Minuten";
 
-"6 hours" = "6 Stunden";
 
 "64" = "64";
 
 ": no such file or directory!" = ": Datei oder Verzeichnis nicht gefunden!";
 
-"A layer with this name is already present!" = "Eine Schicht mit diesem Namen existiert bereits!";
-
 "AFP Server" = "AFP-Server";
 
-"AFP volume mounting is not yet implemented." = "AFP volume mounting is not yet implemented.";
+"AFP volume mounting is not yet implemented." = "Das Aktivieren von AFP-Volumes ist noch nicht verfügbar.";
 
 "AVFS (A Virtual File System) is required to browse archive contents but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install avfs\n• On Fedora/RHEL: sudo dnf install avfs\n• On Arch: sudo pacman -S avfs\n• From source: https://avf.sourceforge.net/"
   = "AVFS (A Virtual File System) is required to browse archive contents but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install avfs\n• On Fedora/RHEL: sudo dnf install avfs\n• On Arch: sudo pacman -S avfs\n• From source: https://avf.sourceforge.net/";
@@ -67,7 +54,7 @@
 
 "AVFS Not Installed" = "AVFS nicht installiert";
 
-"About %@" = "About %@";
+"About %@" = "Über %@";
 
 "About This Computer" = "\u00dcber diesen Computer";
 
@@ -79,25 +66,15 @@
 
 "Add" = "Hinzufügen ";
 
-"Add Layer..." = "Schicht hinzufügen...";
-
-"Add Tab..." = "Lasche hinzufügen...";
-
 "Already at the root directory" = "Bereits im Wurzelverzeichnis";
 
 "An ISO write operation is already in progress for this device." = "Ein ISO-Schreibvorgang ist f\u00fcr dieses Ger\u00e4t bereits in Bearbeitung.";
 
 "Annotations" = "Notizen";
 
-"App Inspector" = "Applikations-Inspektor";
-
 "Applications" = "Anwendungen";
 
-"Applications..." = "Anwendungen...";
-
 "Arrange Logically" = "Logisch anordnen";
-
-"Are you sure that you want to remove this layer?" = "Sie sind sicher, dass Sie diese Schicht entfernen wollen?";
 
 "Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted."
   = "Sind Sie sicher, dass Sie abbrechen m\u00f6chten?\n\nDas Zielger\u00e4t k\u00f6nnte in einem inkonsistenten Zustand zur\u00fcckgelassen werden und muss neu formatiert werden.";
@@ -110,8 +87,6 @@
 
 "Attributes" = "Attribute";
 
-"Attributes Inspector" = "Attribut-Inspektor";
-
 "Autohide Tabbed Shelf" = "Fach selbstätig einfahren";
 
 "Back" = "R\u00fcckw\u00e4rts";
@@ -119,8 +94,6 @@
 "Background" = "Hintergrund";
 
 "Background Color..." = "Hintergrundfarbe...";
-
-"Backgrounder connection died!" = "Backgrounder-Verbindung gestorben!";
 
 "Blue" = "Blau";
 
@@ -144,11 +117,8 @@
 
 "Cancel" = "Abbrechen";
 
-"Cancel Write" = "Schreiben abbrechen";
 
-"Cancel Write?" = "Schreiben abbrechen?";
 
-"Cancelling..." = "Breche ab...";
 
 "Cannot Mount" = "Kann nicht einh\u00e4ngen";
 
@@ -159,8 +129,6 @@
 "Cannot determine device information for the selected mount point." = "Kann Ger\u00e4teinformationen f\u00fcr den ausgew\u00e4hlten Einh\u00e4ngepunkt nicht bestimmen.";
 
 "Cannot read information for the selected device." = "Kann Informationen f\u00fcr das ausgew\u00e4hlte Ger\u00e4t nicht lesen.";
-
-"Cannot rename " = "Kann folgende Datei nicht umbenennen: ";
 
 "Changed" = "Geändert";
 
@@ -188,7 +156,6 @@
 
 "Compress" = "Packen";
 
-"Compressing..." = "Packe...";
 
 "Computer" = "Computer";
 
@@ -208,17 +175,13 @@
 
 "Contents" = "Inhalt";
 
-"Contents Inspector" = "Inhalts-Inspektor";
 
 "Continue" = "Fortfahren";
 
-"Continue Writing" = "Weiterschreiben";
 
 "Copy" = "Kopieren";
 
 "Copy File" = "Datei kopieren";
-
-"Copy from: " = "Kopieren von: ";
 
 "Copying" = "Kopiere";
 
@@ -235,7 +198,6 @@
 "Could not open URL:\n\n%@"
   = "Konnte URL nicht \u00f6ffnen:\n\n%@";
 
-"Current selection" = "Aktuelle Auswahl";
 
 "Customize Toolbar..." = "Werkzeugleiste anpassen...";
 
@@ -253,17 +215,9 @@
 
 "Delete" = "Löschen";
 
-"Delete the selected objects?" = "Die ausgewählten Objekte löschen?";
 
 "Desktop" = "Schreibtisch";
 
-"Destroy" = "Vernichten";
-
-"Destroying" = "Vernichte";
-
-"Disk Format..." = "Datentr\u00e4ger formatieren...";
-
-"Do you really want to quit?" = "Wollen Sie Workspace wirklich beenden?";
 
 "Dock" = "Dock";
 
@@ -271,7 +225,6 @@
 
 "Domains" = "Dom\u00e4nen";
 
-"Done." = "Fertig.";
 
 "Downloads" = "Downloads";
 
@@ -279,11 +232,7 @@
 
 "Duplicate the selected objects?" = "Die ausgewählten Objekte duplizieren?";
 
-"Duplicating" = "Dupliziere";
-
 "Edit" = "Bearbeiten";
-
-"Edit File" = "Datei bearbeiten";
 
 "Editor" = "Editor";
 
@@ -293,7 +242,6 @@
 
 "Empty Trash" = "Papierkorb leeren";
 
-"Empty the Recycler?" = "Papierkorb leeren?";
 
 "Enclosing Folder" = "\u00dcbergeordneter Ordner";
 
@@ -302,7 +250,7 @@
 "Enter credentials for %@:" = "Anmeldedaten f\u00fcr %@ eingeben:";
 
 "Erases all data on %@ and reformats as FAT32.\n\nDevice: %@%@%@\n\nPartitions:\n%@\nThis cannot be undone."
-  = "Erases all data on %@ and reformats as FAT32.\n\nDevice: %@%@%@\n\nPartitions:\n%@\nThis cannot be undone.";
+  = "Löscht alle Daten auf %@ und formatiert neu als FAT32.\n\nGerät: %@%@%@\n\nPartitionen:\n%@\nDies kann nicht widerrufen werden.";
 
 "Error" = "Fehler";
 
@@ -310,18 +258,16 @@
 
 "Extract" = "Entpacken";
 
-"Extracting..." = "Entpacke...";
 
 "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs"
   = "FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs";
 
-"Failed to start the AVFS daemon. Please check that AVFS is properly installed." = "Failed to start the AVFS daemon. Please check that AVFS is properly installed.";
+"Failed to start the AVFS daemon. Please check that AVFS is properly installed." = "Der AVFS-Dienst konnte nicht gestartet werden. Prüfen Sie, ob AVFS richtig installiert ist.";
 
 "Failed to unmount %@." = "Auswerfen von %@ fehlgeschlagen.";
 
 "Failed to unmount %@: %@" = "Auswerfen von %@ fehlgeschlagen: %@";
 
-"Failed." = "Fehlgeschlagen.";
 
 "Feedback" = "R\u00fcckmeldung";
 
@@ -329,13 +275,7 @@
 
 "File" = "Ablage";
 
-"File Operation Completed" = "Dateioperation vollständig";
-
-"File Operation Error!" = "Fehler bei Dateioperation!";
-
 "File Operations" = "Dateioperationen";
-
-"File Operations..." = "Dateioperationen...";
 
 "File Viewer" = "Dateibetrachter";
 
@@ -343,9 +283,6 @@
 
 "Find" = "Suchen";
 
-"Finder" = "Dateisuche";
-
-"Folder Inspector" = "Verzeichnis-Inspektor";
 
 "Folders" = "Ordner";
 
@@ -359,15 +296,11 @@
 
 "Format \u201c%@\u201d?" = "\u201e%@\u201c formatieren?";
 
-"Format “%@”?" = "Format “%@”?";
 
 "Formatting failed." = "Formatierung fehlgeschlagen.";
 
 "Forward" = "Vorw\u00e4rts";
 
-"From:" = "Von:";
-
-"GNUstep Workspace Manager" = "GNUstep Workspace Manager";
 
 "General" = "Generell";
 
@@ -395,8 +328,6 @@
 
 "Help" = "Hilfe";
 
-"Help..." = "Hilfe...";
-
 "Hidden Files" = "Versteckte Dateien";
 
 "Hidden directories" = "Versteckte Ordner";
@@ -405,17 +336,9 @@
 
 "Hide" = "Ausblenden";
 
-"Hide Desktop" = "Arbeitsfläche ausblenden";
-
-"Hide Fiend" = "Fiend ausblenden";
-
 "Hide Others" = "Andere ausblenden";
 
-"Hide Recycler" = "Papierkorb ausblenden";
-
 "Hide Sidebar" = "Seitenleiste ausblenden";
-
-"Hide Tabbed Shelf" = "Fach ausblenden";
 
 "Hide Toolbar" = "Werkzeugleiste ausblenden";
 
@@ -437,11 +360,6 @@
 
 "Icons" = "Symbole";
 
-"If you do nothing, the system will log out\nautomatically in "
-  = "Falls Sie nichts tun, wird das System\nautomatisch nach ";
-
-"Image Inspector" = "Bild-Inspektor";
-
 "In" = "In";
 
 "In:" = "In:";
@@ -450,15 +368,8 @@
 
 "Comments" = "Kommentare";
 
-"Info Panel..." = "Info Panel...";
-
-"Inspectors" = "Inspektoren";
-
-"Invalid Contents" = "Ungültiger Inhalt";
 
 "Invalid URL format" = "Ung\u00fcltiges URL-Format";
-
-"Invalid char in name" = "Ungültiges Zeichen im Namen";
 
 "Invalid mount point." = "Ung\u00fcltiger Einh\u00e4ngepunkt.";
 
@@ -468,7 +379,6 @@
 
 "Kernel" = "Kernel";
 
-"Keyboard Shortcuts" = "Tastaturk\u00fcrzel";
 
 "Label" = "Etikett";
 
@@ -485,10 +395,6 @@
 "Link" = "Link";
 
 "Link " = "Link ";
-
-"Link to:" = "Verweis zu:";
-
-"Linking" = "Linke";
 
 "List" = "Liste";
 
@@ -517,7 +423,6 @@
 
 "Modification date" = "Änderungsdatum";
 
-"Modules:" = "Module:";
 
 "More Info..." = "Mehr Informationen...";
 
@@ -526,8 +431,6 @@
 "Move" = "Verschieben";
 
 "Move from the Recycler " = "Aus dem Papierkorb verschieben ";
-
-"Move from: " = "Verschieben von: ";
 
 "Move to Recycler" = "In den Papierkorb";
 
@@ -555,40 +458,26 @@
 
 "New Folder" = "Neuer Ordner";
 
-"New Layer" = "Neue Schicht";
-
-"New Live Search" = "Neue Live-Suche";
 
 "New Viewer" = "Neuer Betrachter";
 
 "New Workspace Window" = "Neues Workspace-Fenster";
 
-"New to Gershwin? Get Started" = "Neu bei Gershwin? Erste Schritte";
 
 "No" = "Nein";
 
-"No Contents Inspector" = "Kein Inhalts-Inspektor";
-
-"No Contents Inspector\nFor Multiple Selection"
-  = "Kein Inhalts-Inspektor\nfür mehrfache Auswahl";
 
 "No Contents Inspectors found!" = "Keine Inhalts-Inspektoren gefunden!";
 
 "No Default Editor" = "Kein Standard-Editor";
 
-"No Finder modules! Quitting now." = "Keine Finder-Module! Beende jetzt.";
 
-"No Tools Inspector" = "Kein Werkzeug-Inspektor";
-
-"No arguments!" = "Keine Argumente!";
 
 "No executable found!" = "Keine ausf\u00fchrbare Datei gefunden!";
 
-"No name supplied!" = "Kein Name angegeben!";
 
 "No search criteria!" = "Keine Suchkriterien!";
 
-"No selection!" = "Keine Auswahl!";
 
 "None" = "Keine";
 
@@ -608,15 +497,10 @@
 
 "Open With" = "Öffnen mit";
 
-"Open With..." = "Öffnen mit";
-
 "Open as Folder" = "Als Ordner öffnen";
 
 "Open in Terminal" = "Im Terminal \u00f6ffnen";
 
-"Open these kinds of documents:" = "Öffne diese Dokumenttypen:";
-
-"Operation Failed" = "Vorgang fehlgeschlagen";
 
 "Operation In Progress" = "Vorgang l\u00e4uft";
 
@@ -626,13 +510,9 @@
 
 "Other" = "Andere";
 
-"Others" = "Andere";
-
 "Owner" = "Besitzer";
 
 "Owner:" = "Besitzer:";
-
-"Owner_short" = "Besitzer";
 
 "Parent" = "\u00dcbergeordnet";
 
@@ -641,10 +521,6 @@
 "Paste" = "Einfügen";
 
 "Path:" = "Pfad:";
-
-"Pause" = "Pause";
-
-"Permissions" = "Zugriffsrechte";
 
 "Pictures" = "Bilder";
 
@@ -664,19 +540,14 @@
 
 "Purple" = "Lila";
 
-"Put Away" = "Wiederherstellen";
-
 "Look Inside" = "Hineinsehen";
 
 "Quit" = "Beenden";
-
-"Quit!" = "Beenden";
 
 "Read" = "Lesen";
 
 "Recents" = "Letzte";
 
-"Recursive" = "Rekursiv";
 
 "Recycle: " = "Papierkorb leeren: ";
 
@@ -692,21 +563,9 @@
 
 "Remove" = "Entfernen";
 
-"Remove Current Layer" = "Aktuelle Schicht entfernen";
-
-"Remove Current Tab" = "Aktuelle Lasche entfernen";
-
 "Remove from Dock" = "Aus Dock entfernen";
 
-"Remove layer" = "Schicht entfernen";
-
 "Remove thumbnail(s)" = "Vorschaubild(er) entfernen";
-
-"Rename Current Layer" = "Aktuelle Schicht umbenennen";
-
-"Rename Current Tab" = "Aktuelle Lascheumbenennen";
-
-"Rename Layer" = "Schicht umbenennen";
 
 "Revert" = "Zurücksetzen";
 
@@ -724,13 +583,8 @@
 
 "Search" = "Suche";
 
-"Search for items whose:" = "Suche für Elemente welche:";
 
-"Search in:" = "Suche in:";
 
-"Searching in:" = "Suche in:";
-
-"See https://www.gnustep.org/experience/Workspace.html" = "Siehe https://www.gnustep.org/experience/Gworkspace.html";
 
 "Select All" = "Alles auswählen";
 
@@ -754,31 +608,19 @@
 
 "Show Clipboard" = "Zwischenablage zeigen";
 
-"Show Desktop" = "Arbeitsfläche anzeigen";
-
 "Show Dock" = "Dock anzeigen";
-
-"Show Fiend" = "Fiend anzeigen";
 
 "Show History" = "Verlauf anzeigen";
 
 "Show In File Viewer" = "Im Dateibetrachter zeigen";
 
-"Show Inspectors" = "Inspektoren anzeigen";
+"Show Preview" = "Vorschau einblenden";
 
-"Show Inspector" = "Inspektor zeigen";
 
-"Show Preview" = "Vorschau zeigen";
-
-"Show Preview Options" = "Vorschauoptionen";
-
-"Show Recycler" = "Papierkorb anzeigen";
 
 "Show Sidebar" = "Seitenleiste zeigen";
 "Show Path Bar" = "Pfadleiste zeigen";
 "Show Status Bar" = "Statusleiste zeigen";
-
-"Show Tabbed Shelf" = "Fach anzeigen";
 
 "Show Toolbar" = "Werkzeugleiste zeigen";
 
@@ -801,14 +643,10 @@
 
 "Sort by" = "Sortieren nach:";
 
-"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder"
-  = "Sortier-Methode trifft auf die\nInhalte des ausgewählten Ordners zu,\nNICHT auf dessen übergerordneten Ordner";
-
 "Sorting Order" = "Sortierreihenfolge";
 
 "Spatial" = "R\u00e4umliche Ansicht";
 
-"Specific places" = "Bestimmte Orte";
 
 "Start Dictation" = "Diktat beginnen";
 
@@ -823,8 +661,6 @@
 "Symbols" = "Symbole";
 
 "System" = "System";
-
-"System Disk" = "Systemfestplatte";
 
 "Tabbed Shelf" = "Fach";
 
@@ -852,7 +688,7 @@
   = "Die folgenden Volumes wurden ohne ordnungsgem\u00e4\u00dfes Auswerfen entfernt:\n\n%@\n\n";
 
 "The following volumes were removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes."
-  = "The following volumes were removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes.";
+  = "Die folgenden Volumes wurden ohne ordnungsgemäßes Auswerfen entfernt:\n\n%@\n\nWerfen Sie Wechseldatenträger immer aus, bevor Sie sie abziehen, um Datenverlust und Abstürze zu vermeiden.";
 
 "The fswatcher connection died.\nDo you want to restart it?"
   = "Die fswatcher-Verbindung wurde unterbrochen.\nM\u00f6chten Sie sie neu starten?";
@@ -864,7 +700,7 @@
 
 "The name " = "Der Name ";
 
-"The network service does not have a valid hostname." = "The network service does not have a valid hostname.";
+"The network service does not have a valid hostname." = "Der Netzwerkdienst hat keinen gültigen Hostnamen.";
 
 "The startup disk has less than 3%% free space.\n\n"
   = "Der Startdatentr\u00e4ger hat weniger als 3%% freien Speicher.\n\n";
@@ -876,21 +712,15 @@
   = "Das Volume am folgenden Pfad wurde ohne ordnungsgem\u00e4\u00dfes Auswerfen entfernt:\n\n%@\n\n";
 
 "The volume at the following path was removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes."
-  = "The volume at the following path was removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes.";
+  = "Das Volume am folgenden Pfad wurde ohne ordnungsgemäßes Auswerfen entfernt:\n\n%@\n\nWerfen Sie Wechseldatenträger immer aus, bevor Sie sie abziehen, um Datenverlust und Abstürze zu vermeiden.";
 
 "The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "Der Schreibvorgang wurde abgebrochen. Das Zielger\u00e4t k\u00f6nnte in einem inkonsistenten Zustand sein und sollte vor der Verwendung neu formatiert werden.";
 
-"This object is already present in this layer!" = "Dieses Objekt existiert bereits in dieser Schicht!";
+"Thumbnails" = "Miniaturen";
 
-"Thumbnails" = "Thumbnails";
-
-"Title Width" = "Titelbreite";
-
-"To:" = "Nach:";
 
 "Tools" = "Werkzeuge";
 
-"Tools Inspector" = "Werkzeug-Inspektor";
 
 "Transfer" = "\u00dcbertragung";
 
@@ -912,15 +742,12 @@
 
 "Unmount failed." = "Auswerfen fehlgeschlagen.";
 
-"Unmounting partitions..." = "H\u00e4nge Partitionen aus...";
 
 "Up" = "Oben";
 
-"Update now" = "Jetzt aktualisieren";
 
 "Use Default Settings" = "Standards benutzen";
 
-"Use Stacks" = "Stapel verwenden";
 
 "Use Terminal service" = "Terminal-Service verwenden";
 
@@ -930,7 +757,6 @@
 
 "Utilities" = "Dienstprogramme";
 
-"Verifying..." = "\u00dcberpr\u00fcfe...";
 
 "Videos" = "Filme";
 
@@ -966,13 +792,11 @@
 
 "Write ISO to \u201c%@\u201d?" = "ISO auf \u201e%@\u201c schreiben?";
 
-"Write ISO to “%@”?" = "Write ISO to “%@”?";
 
 "Write to Device" = "Auf Ger\u00e4t schreiben";
 
 "Writing image" = "Schreibe Abbild";
 
-"Writing image to device..." = "Schreibe Abbild auf Ger\u00e4t...";
 
 "X11 Server" = "X11-Server";
 
@@ -985,21 +809,17 @@
 
 "You can get help by pressing the Option key (the mouse cursor becomes a question mark) and then clicking on any user interface element." = "Sie erhalten Hilfe, indem Sie die Wahltaste dr\u00fccken (der Mauszeiger wird zu einem Fragezeichen) und dann auf ein beliebiges Benutzeroberfl\u00e4chenelement klicken.";
 
-"You can't create a new file in the Recycler!" = "Sie k\u00f6nnen keine neue Datei im Papierkorb erstellen!";
+"You can't create a new file in the Recycler!" = "Im Papierkorb kann keine neue Datei erstellt werden.";
 
-"You can't create a new folder in the Recycler!" = "Sie k\u00f6nnen keinen neuen Ordner im Papierkorb erstellen!";
+"You can't create a new folder in the Recycler!" = "Im Papierkorb kann kein neuer Ordner erstellt werden.";
 
-"You can't do this in the Recycler!" = "Sie k\u00f6nnen dies nicht im Papierkorb tun!";
+"You can't do this in the Recycler!" = "Dies ist im Papierkorb nicht möglich.";
 
-"You can't dock multiple paths!" = "Sie können keine mehrfachen Pfade andocken!";
-
-"You can't duplicate files in the Recycler!" = "Sie k\u00f6nnen keine Dateien im Papierkorb duplizieren!";
+"You can't duplicate files in the Recycler!" = "Objekte im Papierkorb können nicht dupliziert werden.";
 
 "You can't move objects with multiple parent paths!" = "Sie k\u00f6nnen Objekte mit mehreren \u00fcbergeordneten Pfaden nicht verschieben!";
 
-"You can't open a document that is in the Recycler!" = "Sie k\u00f6nnen kein Dokument \u00f6ffnen, das sich im Papierkorb befindet!";
-
-"You can't remove the last layer!" = "Sie können die letzte Schicht nicht entfernen!";
+"You can't open a document that is in the Recycler!" = "Das Dokument kann nicht geöffnet werden, weil es sich im Papierkorb befindet. Ziehen Sie es zuerst aus dem Papierkorb.";
 
 "You cannot eject the root filesystem" = "Sie k\u00f6nnen das Root-Dateisystem nicht auswerfen";
 
@@ -1011,20 +831,11 @@
 "You have not write permission\nfor"
   = "Sie haben keine Schreibrechte\nfür";
 
-"You have not write permission\nfor "
-  = "Sie haben keine Schreibrechte\nfür ";
-
 "Zoom" = "Zoomen";
 
 "\nto the Recycler"
   = "\nin den Papierkorb";
 
-"\nto: "
-  = "\nnach: ";
-
-"a day" = "einem Tag";
-
-"also apply to files inside selection" = "Auch in Unterordner setzen";
 
 "annotations" = "Anmerkungen";
 
@@ -1033,6 +844,7 @@
 "arguments" = "Argumente";
 
 "as Columns" = "als Spalten";
+"as Item Flow" = "als Item Flow";
 
 "as Gallery" = "als Galerie";
 
@@ -1042,7 +854,6 @@
 
 "available" = "verf\u00fcgbar";
 
-"can't create the Live Search folder" = "Kann Live-Suche-Ordner nicht erstellen";
 
 "center" = "Zentriert";
 
@@ -1106,13 +917,10 @@
 
 "name" = "Name";
 
-"no autoupdate" = "keine automatische Aktualisierung";
 
 "of file operations" = "Bestätigung von Dateioperationen zu erlauben";
 
-"one hour" = "einer Stunde";
 
-"one minute" = "einer Minute";
 
 "open" = "\u00f6ffnen";
 
@@ -1120,9 +928,6 @@
 
 "plain file" = "Dokument";
 
-"recursive" = "rekursiv";
-
-"seconds." = "Sekunden ausloggen.";
 
 "seems not a valid application!" = "scheint keine g\u00fcltige Anwendung zu sein!";
 
@@ -1132,8 +937,6 @@
 
 "sshpass is required for password-based SFTP authentication but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshpass\n• On Fedora/RHEL: sudo dnf install sshpass\n• On Arch: sudo pacman -S sshpass\n\nAlternatively, you can set up SSH key authentication to connect without a password."
   = "sshpass is required for password-based SFTP authentication but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshpass\n• On Fedora/RHEL: sudo dnf install sshpass\n• On Arch: sudo pacman -S sshpass\n\nAlternatively, you can set up SSH key authentication to connect without a password.";
-
-"starting:" = "Starte:";
 
 "starts with" = "beginnt mit";
 
@@ -1163,7 +966,6 @@
 
 "the last week" = "die letzte Woche";
 
-"the search tool connection died!" = "Die Suchwerkzeug-Verbindung wurde unterbrochen!";
 
 "tile" = "Gekachelt";
 
@@ -1175,15 +977,12 @@
 
 "type" = "Typ";
 
-"unable to launch the search task." = "Suchaufgabe konnte nicht gestartet werden.";
 
-"unable to launch the updater task." = "Aktualisierungsaufgabe konnte nicht gestartet werden.";
 
 "unknown" = "unbekannt";
 
 "unknown volume size" = "unbekannte Volumegr\u00f6\u00dfe";
 
-"updater connection died!" = "Aktualisierungsverbindung unterbrochen!";
 
 "use thumbnails" = "Thumbnails verwenden";
 
@@ -1230,24 +1029,18 @@
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" ist in \"%@\" nicht mehr vorhanden.";
 "The operation cannot be undone." = "Der Vorgang kann nicht widerrufen werden.";
 "The operation cannot be redone." = "Der Vorgang kann nicht wiederholt werden.";
-" - searching..." = " - suche läuft...";
 "%@ (attribute not indexed)" = "%@ (Attribut nicht indiziert)";
 "%@ (character not searchable)" = "%@ (Zeichen nicht durchsuchbar)";
 "%@ (date not understood)" = "%@ (Datum nicht verstanden)";
 "%@ (text cannot be ordered)" = "%@ (Text lässt sich nicht ordnen)";
 "A smart folder cannot express: %@" = "Ein intelligenter Ordner kann nicht ausdrücken: %@";
 "Approximated: %@" = "Angenähert: %@";
-"Save Search" = "Suche sichern";
-"Save Search..." = "Suche sichern...";
-"The smart folder could not be written." = "Der intelligente Ordner konnte nicht geschrieben werden.";
-"This smart folder cannot be read: %@" = "Dieser intelligente Ordner kann nicht gelesen werden: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Dieser intelligente Ordner kann hier nicht durchsucht werden. Nicht unterstützt: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (Artengruppe unbekannt)";
 "a search needs at least one term besides size and dates" = "eine Suche braucht mindestens einen Begriff außer Größe und Datum";
 "content types are matched by file name extension" = "Inhaltstypen werden über die Dateinamenendung zugeordnet";
 "date" = "Datum";
 "diacritic and word matching modifiers are not applied" = "Modifikatoren für Akzente und Wortvergleich werden nicht angewendet";
-"kinds other than folder and application" = "andere Arten als Ordner und Programm";
 "names with *, \" or \\" = "Namen mit *, \" oder \\";
 "query not understood (%@)" = "Abfrage nicht verstanden (%@)";
 "relative dates are resolved when the search is opened" = "relative Daten werden beim Öffnen der Suche aufgelöst";
@@ -1272,7 +1065,6 @@
 "Mixed" = "Gemischt";
 "Application" = "Programm";
 "Folder" = "Ordner";
-"%@ file" = "%@-Datei";
 "%lu items" = "%lu Objekte";
 "Items:" = "Objekte:";
 "Kinds:" = "Arten:";
@@ -1312,7 +1104,6 @@
   = "%lu Elemente aus dem Papierkorb\nnach %@ bewegen?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Suchergebnisse";
 
 /* Show Original (File menu) */
 "Show Original" = "Original zeigen";
@@ -1339,3 +1130,154 @@
 "These originals changed after they were copied and were kept:\n%@" = "Diese Originale wurden nach dem Kopieren ver\u00e4ndert und daher behalten:\n%@";
 "The copied data could not be written to the device: %@\nThe originals were kept." = "Die kopierten Daten konnten nicht auf das Ger\u00e4t geschrieben werden: %@\nDie Originale wurden behalten.";
 "The copied data could not be written to the device: %@" = "Die kopierten Daten konnten nicht auf das Ger\u00e4t geschrieben werden: %@";
+
+/* The progress window */
+"About %lu seconds" = "Noch etwa %lu Sekunden";
+"About a minute" = "Noch etwa eine Minute";
+"About %lu minutes" = "Noch etwa %lu Minuten";
+"About an hour" = "Noch etwa eine Stunde";
+"About %lu hours" = "Noch etwa %lu Stunden";
+"%@ of %@" = "%@ von %@";
+"Progress" = "Fortschritt";
+"Stopping..." = "Wird gestoppt ...";
+"Preparing to copy..." = "Kopieren wird vorbereitet ...";
+"Copying “%@” to “%@”" = "„%@“ wird nach „%@“ kopiert";
+"Copying %lu of %lu items to “%@”" = "%lu von %lu Objekten werden nach „%@“ kopiert";
+"Preparing to move..." = "Verschieben wird vorbereitet ...";
+"Moving “%@” to “%@”" = "„%@“ wird nach „%@“ verschoben";
+"Moving %lu of %lu items to “%@”" = "%lu von %lu Objekten werden nach „%@“ verschoben";
+"Preparing to move to the Trash..." = "Verschieben in den Papierkorb wird vorbereitet ...";
+"Moving “%@” to the Trash" = "„%@“ wird in den Papierkorb verschoben";
+"Moving %lu of %lu items to the Trash" = "%lu von %lu Objekten werden in den Papierkorb verschoben";
+"Preparing to duplicate..." = "Duplizieren wird vorbereitet ...";
+"Duplicating “%@”" = "„%@“ wird dupliziert";
+"Duplicating %lu of %lu items" = "%lu von %lu Objekten werden dupliziert";
+"Preparing to link..." = "Verknüpfen wird vorbereitet ...";
+"Linking “%@” into “%@”" = "„%@“ wird in „%@“ verknüpft";
+"Linking %lu of %lu items into “%@”" = "%lu von %lu Objekten werden in „%@“ verknüpft";
+"Preparing to make aliases..." = "Aliasse werden vorbereitet ...";
+"Making an alias of “%@”" = "Alias von „%@“ wird erstellt";
+"Making aliases of %lu of %lu items" = "Aliasse von %lu von %lu Objekten werden erstellt";
+"Preparing to delete..." = "Löschen wird vorbereitet ...";
+"Deleting “%@”" = "„%@“ wird gelöscht";
+"Deleting %lu of %lu items" = "%lu von %lu Objekten werden gelöscht";
+"Preparing to empty the Trash..." = "Entleeren des Papierkorbs wird vorbereitet ...";
+"Emptying the Trash" = "Papierkorb wird entleert";
+"Emptying the Trash: %lu of %lu items" = "Papierkorb wird entleert: %lu von %lu Objekten";
+
+/* Compressing and expanding archives */
+"Compressing “%@”" = "„%@“ wird komprimiert";
+"Compressing %lu items" = "%lu Objekte werden komprimiert";
+"Expanding “%@”" = "„%@“ wird entpackt";
+"“%@” could not be created." = "„%@“ konnte nicht erstellt werden.";
+"“%@” could not be expanded." = "„%@“ konnte nicht entpackt werden.";
+
+/* Writing disk images and erasing disks */
+"Preparing to write “%@”..." = "Schreiben von „%@“ wird vorbereitet ...";
+"Writing “%@”" = "„%@“ wird geschrieben";
+"Verifying “%@”" = "„%@“ wird überprüft";
+"Erasing “%@”" = "„%@“ wird gelöscht";
+
+/* Replacing items of the same name */
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?" = "Ein Objekt mit dem Namen „%@“ ist an diesem Ort bereits vorhanden. Möchten Sie es durch das Objekt ersetzen, das Sie verschieben?";
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?" = "Ein Objekt mit dem Namen „%@“ ist an diesem Ort bereits vorhanden. Möchten Sie es durch das Objekt ersetzen, das Sie kopieren?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?" = "%lu Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie durch die Objekte ersetzen, die Sie verschieben?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?" = "%lu Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie durch die Objekte ersetzen, die Sie kopieren?";
+"Some items with the same names already exist in this location. Do you want to replace them?" = "Einige Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie ersetzen?";
+"Replace" = "Ersetzen";
+"Replace Only Older Items" = "Nur ältere Objekte ersetzen";
+
+/* Trash and deleting */
+"You can't create aliases in the Recycler!" = "Von Objekten im Papierkorb können keine Aliasse erstellt werden.";
+"Empty Trash..." = "Papierkorb leeren ...";
+"Delete Immediately..." = "Sofort löschen ...";
+"Delete Immediately" = "Sofort löschen";
+
+/* File operation errors */
+"The operation can’t be completed because of a problem with “%@”." = "Der Vorgang kann wegen eines Problems mit „%@“ nicht abgeschlossen werden.";
+"The operation can’t be completed." = "Der Vorgang kann nicht abgeschlossen werden.";
+"Skip" = "Überspringen";
+"Skip All" = "Alle überspringen";
+
+/* Erasing for good */
+"Are you sure you want to permanently erase the items in the Trash?" = "Möchten Sie die Objekte im Papierkorb wirklich endgültig löschen?";
+"You can’t undo this action." = "Dieser Vorgang kann nicht widerrufen werden.";
+"Are you sure you want to delete “%@”?" = "Möchten Sie „%@“ wirklich löschen?";
+"Are you sure you want to delete these %lu items?" = "Möchten Sie diese %lu Objekte wirklich löschen?";
+"This item will be deleted immediately. You can’t undo this action." = "Das Objekt wird sofort gelöscht. Dieser Vorgang kann nicht widerrufen werden.";
+"These items will be deleted immediately. You can’t undo this action." = "Die Objekte werden sofort gelöscht. Dieser Vorgang kann nicht widerrufen werden.";
+"Compress “%@”" = "„%@“ komprimieren";
+"Compress %lu Items" = "%lu Objekte komprimieren";
+
+/* The name of a duplicate, then of further ones. */
+"%@ copy" = "%@ Kopie";
+"%@ copy %lu" = "%@ Kopie %lu";
+
+/* The Info window of one item. */
+"Name & Extension" = "Name & Suffix";
+"Preview" = "Vorschau";
+"Ownership & Permissions" = "Eigentümer & Zugriffsrechte";
+"Kind:" = "Art:";
+"Format:" = "Format:";
+"Capacity:" = "Kapazität:";
+"Available:" = "Verfügbar:";
+"Used:" = "Belegt:";
+"Where:" = "Ort:";
+"Created:" = "Erstellt:";
+"Modified:" = "Geändert:";
+"Original:" = "Original:";
+"Locked" = "Geschützt";
+"Hide extension" = "Suffix ausblenden";
+"You can:" = "Sie dürfen:";
+"Others:" = "Jeder:";
+"Access:" = "Zugriff:";
+"Read & Write" = "Lesen & Schreiben";
+"Read only" = "Nur lesen";
+"Write only (Drop Box)" = "Nur schreiben (Briefkasten)";
+"No Access" = "Keine Rechte";
+"%@ Info" = "Info zu „%@“";
+"Modified: %@" = "Geändert: %@";
+"%@ for %lu items" = "%@ für %lu Objekte";
+"The change could not be made." = "Die Änderung konnte nicht vorgenommen werden.";
+"More Info..." = "Weitere Informationen...";
+"Stationery Pad" = "Formularblock";
+"Stationery Pad" = "Formularblock";
+
+"Disks of this kind cannot be renamed." = "Datentr\u00e4ger dieser Art k\u00f6nnen nicht umbenannt werden.";
+
+"The name is too long for this disk." = "Der Name ist f\u00fcr diesen Datentr\u00e4ger zu lang.";
+
+"The disk could not be renamed." = "Der Datentr\u00e4ger konnte nicht umbenannt werden.";
+
+/* Search in a folder window */
+"Search:" = "Suchen:";
+"This Computer" = "Dieser Computer";
+"File Name" = "Dateiname";
+"Save" = "Sichern";
+"Add a search criterion" = "Suchkriterium hinzufügen";
+"1 item" = "1 Objekt";
+"“%@”" = "„%@“";
+"Searching “%@”" = "Suche in „%@“";
+"image" = "Bild";
+"movie" = "Film";
+"music" = "Musik";
+"document" = "Textdokument";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Heute";
+"Yesterday" = "Gestern";
+"Past Week" = "Letzte Woche";
+"All Images" = "Alle Bilder";
+"All Movies" = "Alle Filme";
+"All Documents" = "Alle Dokumente";
+"Search For" = "Suchen nach";
+"Add to Sidebar" = "Zur Seitenleiste hinzufügen";
+"Remove from Sidebar" = "Aus der Seitenleiste entfernen";
+"Untitled" = "Ohne Titel";
+"The search could not be saved." = "Die Suche konnte nicht gesichert werden.";
+"The smart folder “%@” cannot be opened." = "Der intelligente Ordner „%@“ kann nicht geöffnet werden.";
+"It searches by %@, which a search bar cannot show." = "Er sucht nach %@, was eine Suchleiste nicht anzeigen kann.";
+"The file could not be written." = "Die Datei konnte nicht geschrieben werden.";
+"more than an \"and\" of criteria" = "mehr als eine \"und\"-Verknüpfung von Kriterien";
+"contents that are empty or contain *, \" or \\" = "Inhalte, die leer sind oder *, \" oder \\ enthalten";
+"kinds other than folder, application, image, movie, music and document" = "andere Arten als Ordner, Programm, Bild, Film, Musik und Dokument";

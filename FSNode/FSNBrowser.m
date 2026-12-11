@@ -1069,35 +1069,51 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
 - (void)moveRight
 {
-	FSNBrowserColumn *selCol = [self selectedColumn];
-  			
-	if (selCol == nil) {
-		selCol = [columns objectAtIndex: 0];
-    
-    if ([selCol selectFirstCell]) {
-      [[self window] makeFirstResponder: [selCol cmatrix]];
-    }
-	} else {
-    NSMatrix *matrix = [selCol cmatrix];
-    
-    if ([[matrix cells] count]) {
-      NSInteger index = [selCol index];
-      
-      [matrix sendAction];
-      
-      if (index < ([columns count] - 1)) {
-        selCol = [columns objectAtIndex: index + 1];
-        matrix = [selCol cmatrix];
-        
-        if ([[matrix cells] count]) {
-          if ([selCol selectFirstCell]) {
-            [matrix sendAction];  
-            [[self window] makeFirstResponder: matrix];
-          }
+  FSNBrowserColumn *selCol = [self selectedColumn];
+  NSArray *selection;
+  FSNBrowserColumn *nextCol;
+  NSMatrix *matrix;
+  NSInteger index;
+
+  if (selCol == nil)
+    {
+      selCol = [columns objectAtIndex: 0];
+      if ([selCol selectFirstCell])
+        {
+          [[self window] makeFirstResponder: [selCol cmatrix]];
         }
-      }
+      return;
     }
-  }
+
+  /* Only a single selected folder has a column to move into. */
+  selection = [selCol selectedNodes];
+  index = [selCol index];
+  if ([selection count] != 1 || index + 1 >= (NSInteger)[columns count])
+    {
+      return;
+    }
+
+  matrix = [selCol cmatrix];
+  nextCol = [columns objectAtIndex: index + 1];
+
+  /* Showing the folder again would scroll the columns although nothing
+     changed, so only when the next column does not show it yet. */
+  if ([nextCol isLoaded] == NO
+      || [[nextCol shownNode] isEqual: [selection objectAtIndex: 0]] == NO)
+    {
+      [matrix sendAction];
+      nextCol = [columns objectAtIndex: index + 1];
+    }
+
+  /* A file or an empty folder: the selection stays where it is, as in the
+     classic browser. */
+  matrix = [nextCol cmatrix];
+  if ([[matrix cells] count] == 0 || [nextCol selectFirstCell] == NO)
+    {
+      return;
+    }
+  [matrix sendAction];
+  [[self window] makeFirstResponder: matrix];
 }
 
 - (void)setShift:(int)s
@@ -1452,10 +1468,17 @@ static id<FSNPreviewProvider> previewProvider = nil;
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
+  NSUInteger flags = [theEvent modifierFlags];
   unichar character = 0;
   FSNBrowserColumn *column = [self selectedColumn];
   NSMatrix *matrix;
 
+  if (column == nil)
+    {
+      /* Nothing selected yet: the keys act in the column that shows the
+         folder, so typing, Tab and paging work from the start. */
+      column = [self lastLoadedColumn];
+    }
   if (column == nil)
     {
       [super keyDown: theEvent];
@@ -1464,7 +1487,8 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
   matrix = [column cmatrix];
 
-  if (matrix == nil)
+  /* An empty column has nothing to act on (and hands its keys here). */
+  if (matrix == nil || [[matrix cells] count] == 0)
     {
       [super keyDown: theEvent];
       return;
@@ -1479,7 +1503,13 @@ static id<FSNPreviewProvider> previewProvider = nil;
     {
     case NSUpArrowFunctionKey:
     case NSDownArrowFunctionKey:
-      if (([theEvent modifierFlags] & (NSCommandKeyMask | NSControlKeyMask)) == 0)
+    case NSTabCharacter:
+    case NSBackTabCharacter:
+    case NSPageUpFunctionKey:
+    case NSPageDownFunctionKey:
+    case NSHomeFunctionKey:
+    case NSEndFunctionKey:
+      if ((flags & (NSCommandKeyMask | NSControlKeyMask)) == 0)
         {
           /* The column's matrix decides, as when it has the focus. */
           [[self window] makeFirstResponder: matrix];
@@ -1488,31 +1518,29 @@ static id<FSNPreviewProvider> previewProvider = nil;
         }
       [super keyDown: theEvent];
       return;
-	
+
+    /* Command- and Control-arrows go back and forward in the window's
+       history, further up. */
     case NSLeftArrowFunctionKey:
-      {
-	if ([theEvent modifierFlags] & NSControlKeyMask)
-	  {
-	    [super keyDown: theEvent];
-	  }
-	else
-	  {
-	    [self moveLeft];
-	  }
-      }
+      if (flags & (NSCommandKeyMask | NSControlKeyMask))
+        {
+          [super keyDown: theEvent];
+        }
+      else
+        {
+          [self moveLeft];
+        }
       return;
 
     case NSRightArrowFunctionKey:
-      {
-	if ([theEvent modifierFlags] & NSControlKeyMask)
-	  {
-	    [super keyDown: theEvent];
-	  }
-	else
-	  {
-	    [self moveRight];
-	  }
-      }
+      if (flags & (NSCommandKeyMask | NSControlKeyMask))
+        {
+          [super keyDown: theEvent];
+        }
+      else
+        {
+          [self moveRight];
+        }
       return;
 
     case NSCarriageReturnCharacter:
@@ -2435,10 +2463,9 @@ static id<FSNPreviewProvider> previewProvider = nil;
 {
   if (nameEditor) {
     FSNode *cellnode = [cell node];
-    BOOL canedit = (([cell isLocked] == NO) 
-                        && ([cellnode isMountPoint] == NO)
-                        && ([cellnode isNameLocked] == NO));
-    
+    BOOL canedit = (([cell isLocked] == NO) &&
+                    [[FSNRenameController sharedController] canRenameNode:cellnode]);
+
     [self stopCellEditing];
 
     if (canedit) {   
