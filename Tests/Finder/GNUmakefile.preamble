@@ -23,9 +23,20 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder/Modules
 # one tool with AddressSanitizer makes the over-read fail deterministically
 # (a heap-buffer-overflow abort) instead of depending on heap layout.
 # Only this one tool, and not on OpenBSD, whose toolchain ships no ASan runtime.
+#
+# The tool is linked as a fixed-address (non-PIE) executable.  The ASan
+# runtime of LLVM before 18 (Debian bookworm ships clang 14) reserves its
+# heap at the fixed range 0x600000000000-0x640000000000 with MAP_FIXED while
+# it initialises, before main().  A PIE executable is loaded at
+# 0x555555554000 plus a random offset; with vm.mmap_rnd_bits=32, the default
+# on current kernels and on the CI runner image, that offset spans 16 TiB and
+# lands the executable inside the reserved range about one run in four.  The
+# reservation then maps over the running code and the tool dies with SIGSEGV
+# before printing anything.  A non-PIE executable sits at 0x400000, far
+# below that range, so every run starts.
 ifeq ($(findstring openbsd,$(GNUSTEP_TARGET_OS)),)
 t_FModuleContentsSearch_OBJCFLAGS += -fsanitize=address -fno-omit-frame-pointer
-t_FModuleContentsSearch_LDFLAGS += -fsanitize=address
+t_FModuleContentsSearch_LDFLAGS += -fsanitize=address -no-pie
 endif
 
 # t_FinderGeometry links the Foundation-only helper Finder -tile uses to
