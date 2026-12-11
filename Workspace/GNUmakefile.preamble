@@ -3,6 +3,13 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 # Additional flags to pass to the preprocessor
 ADDITIONAL_CPPFLAGS += 
 
+# gnustep-make built with CPPFLAGS=-I/System/Library/Headers puts the
+# installed headers ahead of every directory of this tree, so the installed
+# copy of a framework header built here (<MDKit/GWSavedSearch.h>) shadowed
+# the tree's own, and a build against an older install failed.  The
+# installed headers are still searched, after the tree's directories.
+CPPFLAGS := $(filter-out -I$(GNUSTEP_SYSTEM_HEADERS),$(CPPFLAGS))
+
 # Conditional DBus support - add DBus flags if available
 ifneq ($(with_dbus),no)
   ADDITIONAL_CPPFLAGS += $(DBUS_CFLAGS)
