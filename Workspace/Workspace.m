@@ -174,6 +174,10 @@ static Workspace *gworkspace = nil;
            confirmed:(BOOL)confirmed;
 - (void)setTrashFlightSources:(NSArray *)sources hidden:(BOOL)hidden;
 - (void)startTrashFlightForFilePaths:(NSArray *)filePaths;
+
+/* The Preferences window, built the first time it is asked for: building
+ * it and all its panes took a tenth of the time to the visible desktop. */
+- (PrefController *)preferencesController;
 @end
 
 /* Watches for the ONE GWFileSystemWillChangeNotification that means "this
@@ -1045,8 +1049,6 @@ static Workspace *gworkspace = nil;
 
   }
 
-  prefController = [PrefController new];  
-  
   history = [[History alloc] init];
   
   openWithController = [[OpenWithController alloc] init];
@@ -1557,11 +1559,8 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   help = @"RunExternal.rtfd";
   [manager setContextHelp: (NSAttributedString *)help 
                 forObject: [[runExtController win] contentView]];
-
-  help = @"Preferences.rtfd";
-  [manager setContextHelp: (NSAttributedString *)help 
-                forObject: [[prefController myWin] contentView]];
 }
+
 
 - (NSAttributedString *)contextHelpFromName:(NSString *)fileName
 {
@@ -3829,13 +3828,13 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)showPreferences:(id)sender
 {
-  [prefController activate]; 
+  [[self preferencesController] activate];
 }
 
 - (void)showDockPreferences:(id)sender
 {
   /* The Dock settings live in the Desktop pane. */
-  [(DesktopPref *)[prefController activatePreferenceOfClass: [DesktopPref class]]
+  [(DesktopPref *)[[self preferencesController] activatePreferenceOfClass: [DesktopPref class]]
                     showDockSettings];
 }
 
@@ -6365,6 +6364,18 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 
 @implementation	Workspace (PrivateMethods)
+
+- (PrefController *)preferencesController
+{
+  if (prefController == nil)
+    {
+      prefController = [PrefController new];
+      [[NSHelpManager sharedHelpManager]
+        setContextHelp: (NSAttributedString *)@"Preferences.rtfd"
+             forObject: [[prefController myWin] contentView]];
+    }
+  return prefController;
+}
 
 - (void)trashExternalPathsOnMainThread:(NSDictionary *)request
 {
