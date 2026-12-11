@@ -147,7 +147,6 @@
 
 #if HAVE_DBUS
   id fileManagerDBusInterface;
-  NSFileHandle *dbusFileHandle;
 #endif
   
   NSString *gwProcessName;  	      

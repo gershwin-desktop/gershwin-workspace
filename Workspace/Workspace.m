@@ -377,7 +377,6 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 
 #if HAVE_DBUS
   DESTROY (fileManagerDBusInterface);
-  DESTROY (dbusFileHandle);
 #endif
     
   [super dealloc];
@@ -1301,21 +1300,9 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     DESTROY(fileManagerDBusInterface);
   } else {
     
-    // Set up D-Bus file descriptor monitoring for asynchronous message handling
-    // This ensures FileManager1 receives messages immediately without blocking
-    int dbusFd = [[fileManagerDBusInterface dbusConnection] getFileDescriptor];
-    if (dbusFd >= 0) {
-      dbusFileHandle = [[NSFileHandle alloc] initWithFileDescriptor:dbusFd closeOnDealloc:NO];
-      if (dbusFileHandle) {
-        [[NSNotificationCenter defaultCenter] addObserver:self
-                                               selector:@selector(processDBusMessages:)
-                                                   name:NSFileHandleDataAvailableNotification
-                                                 object:dbusFileHandle];
-        [dbusFileHandle waitForDataInBackgroundAndNotify];
-      } else {
-      }
-    } else {
-    }
+    /* Messages are handled as they arrive; the Dock's service on the same
+     * bus relies on this as well. */
+    [[fileManagerDBusInterface dbusConnection] watchForMessages];
   }
 #endif
 
@@ -6345,23 +6332,6 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 {
   [self emptyTrash:nil];
 }
-
-#if HAVE_DBUS
-- (void)processDBusMessages:(NSNotification *)notification
-{
-  // Process D-Bus messages for FileManager1 service
-  // This is called automatically when data is available on the D-Bus file descriptor
-  if (fileManagerDBusInterface && [fileManagerDBusInterface dbusConnection]) {
-    [[fileManagerDBusInterface dbusConnection] processMessages];
-  }
-  
-  // Re-arm the notification for next message
-  NSFileHandle *fileHandle = [notification object];
-  if (fileHandle) {
-    [fileHandle waitForDataInBackgroundAndNotify];
-  }
-}
-#endif
 
 @end
 

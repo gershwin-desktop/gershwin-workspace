@@ -134,6 +134,12 @@ static DBusHandlerResult dbusObjectPathMessageHandler(DBusConnection *connection
 
 - (void)disconnect
 {
+    if (self.messageHandle != nil) {
+        [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                        name:NSFileHandleDataAvailableNotification
+                                                      object:self.messageHandle];
+        self.messageHandle = nil;
+    }
     if (self.connection) {
         dbus_connection_unref((DBusConnectionStruct *)self.connection);
         self.connection = NULL;
@@ -736,8 +742,43 @@ static DBusHandlerResult dbusObjectPathMessageHandler(DBusConnection *connection
             [self handleIncomingMessage:message];
             dbus_message_unref(message);
         }
+        /* The replies are only queued: with nothing polling, they would
+         * otherwise wait for the next message to arrive. */
+        if (self.connected && self.connection) {
+            dbus_connection_flush((DBusConnectionStruct *)self.connection);
+        }
     }
     @catch (NSException *exception) {
+    }
+}
+
+- (void)watchForMessages
+{
+    int fd;
+
+    if (self.messageHandle != nil) {
+        return;
+    }
+    fd = [self getFileDescriptor];
+    if (fd < 0) {
+        return;
+    }
+    self.messageHandle = [[[NSFileHandle alloc] initWithFileDescriptor:fd
+                                                         closeOnDealloc:NO] autorelease];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(messagesDidArrive:)
+                                                 name:NSFileHandleDataAvailableNotification
+                                               object:self.messageHandle];
+    [self.messageHandle waitForDataInBackgroundAndNotify];
+    /* What arrived before the watch began. */
+    [self processMessages];
+}
+
+- (void)messagesDidArrive:(NSNotification *)notification
+{
+    [self processMessages];
+    if (self.connected) {
+        [self.messageHandle waitForDataInBackgroundAndNotify];
     }
 }
 

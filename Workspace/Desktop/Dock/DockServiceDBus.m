@@ -11,7 +11,6 @@
 #import "DockIcon.h"
 #import "DBusConnection.h"
 #import <dbus/dbus.h>
-#import <dispatch/dispatch.h>
 
 typedef struct DBusConnection DBusConnectionStruct;
 
@@ -32,8 +31,6 @@ static DockServiceDBus *sharedDBusService = nil;
 
 - (void)dealloc
 {
-  [processTimer invalidate];
-  processTimer = nil;
   self.dock = nil;
   self.dbusConnection = nil;
   [super dealloc];
@@ -61,20 +58,11 @@ static DockServiceDBus *sharedDBusService = nil;
       return NO;
     }
 
-  /* Start a 100ms timer to process incoming D-Bus messages independently
-     of FileManagerDBusInterface's file descriptor monitoring. */
-  processTimer = [NSTimer scheduledTimerWithTimeInterval:0.1
-                                                  target:self
-                                                selector:@selector(processDBusMessages:)
-                                                userInfo:nil
-                                                 repeats:YES];
+  /* The session bus is shared with the FileManager1 interface; whichever
+     registers first makes it wake the run loop as messages arrive. */
+  [self.dbusConnection watchForMessages];
 
   return YES;
-}
-
-- (void)processDBusMessages:(NSTimer *)timer
-{
-  [self.dbusConnection processMessages];
 }
 
 - (void)handleDBusMethodCall:(NSDictionary *)callInfo
@@ -144,13 +132,12 @@ static DockServiceDBus *sharedDBusService = nil;
       return;
     }
 
-  dispatch_async(dispatch_get_main_queue(), ^{
-    DockIcon *icon = [self.dock iconForApplicationPath:appName];
-    if (icon)
-      {
-        DockServiceApplyProperties(properties, icon);
-      }
-  });
+  /* Messages are handled on the main thread, where the Dock lives. */
+  DockIcon *icon = [self.dock iconForApplicationPath:appName];
+  if (icon)
+    {
+      DockServiceApplyProperties(properties, icon);
+    }
 
   [self sendEmptyReply:message];
 }
