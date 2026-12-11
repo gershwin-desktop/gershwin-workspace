@@ -1478,8 +1478,9 @@ static BOOL hasLastExtents_ = NO;
 {
   /* The results list is no folder's view; the folder searched in keeps
    * the settings it had. */
-  if (search != nil)
+  if (search != nil) {
     return;
+  }
   if ([baseNode isValid])
     {
       NSMutableDictionary *updatedprefs = [nodeView updateNodeInfo: NO];

@@ -504,8 +504,9 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
   NSToolbarItem *item;
 
   for (item in [toolbar items]) {
-    if ([[item itemIdentifier] isEqual:GWToolbarSearchItemIdentifier])
+    if ([[item itemIdentifier] isEqual:GWToolbarSearchItemIdentifier]) {
       return (NSSearchField *)[item view];
+    }
   }
   return nil;
 }
@@ -519,12 +520,19 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
   NSSearchField *field = [self searchField];
   NSText *editor = [field currentEditor];
 
-  if (text == nil)
+  if (text == nil) {
     text = @"";
-  /* The field's own value can lag behind what it shows, so both are set
-   * rather than compared. */
-  if (editor != nil && [[editor string] isEqual:text] == NO)
+  }
+  /* While the field is edited, setting its value ends the editing and
+   * drops the key typed next; when it already shows the text, as when
+   * the search was started by typing in it, it is left alone. */
+  if (editor != nil && [[editor string] isEqual:text]) {
+    return;
+  }
+  /* The field's own value can lag behind what it shows, so both are set. */
+  if (editor != nil) {
     [editor setString:text];
+  }
   [field setStringValue:text];
   [field setNeedsDisplay:YES];
 }
@@ -533,8 +541,9 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 {
   NSSearchField *field = [self searchField];
 
-  if (field != nil && [toolbar isVisible])
+  if (field != nil && [toolbar isVisible]) {
     [[field window] makeFirstResponder:field];
+  }
 }
 
 @end
