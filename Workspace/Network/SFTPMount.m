@@ -177,14 +177,16 @@
   @try {
     [dnsTask launch];
 
-#ifndef _WIN32
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-      if ([dnsTask isRunning]) {
-        [dnsTask terminate];
-      }
-    });
-#endif
-
+    /* dns-sd -q keeps listening after it has answered, so it gets three
+     * seconds. A deadline poll rather than a delayed block: the block would
+     * outlive dnsTask, which is released as soon as this method returns. */
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:3.0];
+    while ([dnsTask isRunning] && [deadline timeIntervalSinceNow] > 0) {
+      [NSThread sleepForTimeInterval:0.05];
+    }
+    if ([dnsTask isRunning]) {
+      [dnsTask terminate];
+    }
     [dnsTask waitUntilExit];
 
     NSData *outputData = [readHandle readDataToEndOfFile];
