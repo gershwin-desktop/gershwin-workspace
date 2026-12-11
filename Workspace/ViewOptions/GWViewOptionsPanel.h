@@ -77,4 +77,9 @@
 
 - (NSPanel *)panel;
 
+/* Whether the window has been built.  It is built when it is first shown
+ * or asked for, not with the controller, which Workspace makes while it
+ * launches. */
+- (BOOL)isPanelLoaded;
+
 @end

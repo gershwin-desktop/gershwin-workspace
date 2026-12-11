@@ -157,7 +157,6 @@ static GWViewOptionsPanel *sharedPanel = nil;
     {
       model = [[GWViewOptionsModel alloc] init];
       columnButtons = [[NSMutableDictionary alloc] init];
-      [self buildPanel];
       [[NSNotificationCenter defaultCenter]
         addObserver: self
            selector: @selector(mainWindowChanged:)
@@ -178,7 +177,16 @@ static GWViewOptionsPanel *sharedPanel = nil;
 
 - (NSPanel *)panel
 {
+  if (panel == nil)
+    {
+      [self buildPanel];
+    }
   return panel;
+}
+
+- (BOOL)isPanelLoaded
+{
+  return panel != nil;
 }
 
 - (void)setViewersManager:(GWViewersManager *)manager
@@ -482,6 +490,7 @@ columnTitle (NSString *columnId)
 {
   [self flushPendingPersist];
   viewer = aviewer;
+  [self panel];
   [self reloadFromViewer];
   [panel orderFront: nil];
   if (placementRestored == NO)
