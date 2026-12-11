@@ -30,14 +30,18 @@ Operation_OBJC_FILES = \
                  GWDeferredMove.m \
                  GWFileManager.m \
                  GWProgressEstimate.m \
-                 GWProgressPanel.m
+                 GWProgressPanel.m \
+                 GWPrivilegedChannel.m \
+                 GWPrivilegedExecutor.m \
+                 GWFileOperationHelper.m
 
 Operation_HEADER_FILES = \
          Operation.h \
          GWFileUndoRecord.h \
          GWFileUndoStack.h \
          GWProgressEstimate.h \
-         GWProgressPanel.h
+         GWProgressPanel.h \
+         GWFileOperationHelper.h
 
 LIBRARIES_DEPEND_UPON += $(GUI_LIBS) $(FND_LIBS) $(OBJC_LIBS) $(SYSTEM_LIBS)
 

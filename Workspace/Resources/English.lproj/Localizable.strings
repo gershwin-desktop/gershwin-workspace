@@ -1164,6 +1164,13 @@
 "Skip" = "Skip";
 "Skip All" = "Skip All";
 
+/* Operations only an administrator may do */
+"You don’t have permission to change “%@”." = "You don’t have permission to change “%@”.";
+"To go on, authenticate as an administrator." = "To go on, authenticate as an administrator.";
+"Authenticate" = "Authenticate";
+"The administrator password can’t be asked for." = "The administrator password can’t be asked for.";
+"The operation as administrator ended unexpectedly." = "The operation as administrator ended unexpectedly.";
+
 /* Erasing for good */
 "Are you sure you want to permanently erase the items in the Trash?" = "Are you sure you want to permanently erase the items in the Trash?";
 "You can’t undo this action." = "You can’t undo this action.";

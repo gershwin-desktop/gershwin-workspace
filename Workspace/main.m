@@ -41,6 +41,8 @@
 #include "FinderInfoLocker.h"
 #include "GWThumbnailStore.h"
 #include "GWSingleInstance.h"
+#import "GWFileOperationHelper.h"
+#import "GWPrivilegedChannel.h"
 
 /* Forward declaration of UI testing enable function */
 extern void WorkspaceUITestingSetEnabled(BOOL enabled);
@@ -52,6 +54,12 @@ int main(int argc, char **argv, char **env)
      * the single-instance check would kill the user's own Workspace. */
     if (argc >= 3 && strcmp(argv[1], FinderInfoLockHelperFlag) == 0)
         return FinderInfoLockHelperMain(argv[2]);
+
+    /* The root side of a file operation the user authorized (sudo -A
+     * <Workspace> --file-operation): it talks to the Workspace that started
+     * it over its standard input and output, for the same reason. */
+    if (argc >= 2 && strcmp(argv[1], GWFileOperationHelperFlag) == 0)
+        return GWFileOperationHelperMain(STDIN_FILENO, STDOUT_FILENO);
 
 #ifndef _WIN32
     /* A DO write to a dead peer (an app the user closed, a crashed connection)

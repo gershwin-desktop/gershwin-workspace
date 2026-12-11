@@ -22,7 +22,10 @@ UNDO_SOURCES = ../../Operation/GWFileUndoRecord.m \
                ../../Operation/GWDestinationClassifier.m \
                ../../Operation/GWDeferredMove.m \
                ../../Operation/GWProgressEstimate.m \
-               ../../Operation/GWProgressPanel.m
+               ../../Operation/GWProgressPanel.m \
+               ../../Operation/GWPrivilegedChannel.m \
+               ../../Operation/GWPrivilegedExecutor.m \
+               ../../Operation/GWFileOperationHelper.m
 UNDO_LIB_DIRS = $(CURDIR)/../../FSNode/FSNode.framework/Versions/Current \
                 $(CURDIR)/../../GSMetadata/obj \
                 $(CURDIR)/../../DSStore/obj

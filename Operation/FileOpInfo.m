@@ -44,6 +44,9 @@
 #import "AppearanceMetrics.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
+#import "FSNAuthorization.h"
+#import "FSNFunctions.h"
+#import "GWPrivilegedExecutor.h"
 
 
 /* On a bar that counts bytes every folder entry weighs like a small file,
@@ -66,8 +69,21 @@
 - (void)setStopped:(BOOL)flag
 {
   __atomic_store_n(&_stopped, flag, __ATOMIC_RELEASE);
+  [_observer controlDidChangeStopped: self];
 }
 
+- (void)setObserver:(id <FileOpControlObserver>)observer
+{
+  _observer = observer;
+}
+
+@end
+
+/* How many entries below an item to look at for one the user may not
+ * remove before the operation starts; past them its errors tell. */
+static const NSUInteger AuthorizationScanLimit = 20000;
+
+@interface FileOpInfo () <GWPrivilegedExecutorOwner>
 @end
 
 @implementation FileOpInfo
@@ -96,7 +112,9 @@
   
   DESTROY (executor);
   DESTROY (execconn);
-  
+  [privilegedExecutor close];
+  DESTROY (privilegedExecutor);
+
   [super dealloc];
 }
 
@@ -385,7 +403,149 @@ static NSBundle *stringsBundle = nil;
         return;
       }
     }
-  [self detachOperationThread];
+  if ([self needsAuthorization])
+    {
+      [self launchPrivilegedExecutor];
+    }
+  else
+    {
+      [self detachOperationThread];
+    }
+}
+
+- (NSString *)pathNeedingAuthorization
+{
+  NSString *addedTo = nil;
+  NSString *removedFrom = nil;
+  BOOL removesTrees = NO;
+  NSUInteger i;
+
+  if ([type isEqual: NSWorkspaceMoveOperation]
+      || [type isEqual: @"WorkspaceRecycleOutOperation"])
+    {
+      addedTo = destination;
+      removedFrom = source;
+      /* From one volume to another the items are copied, and then every
+       * file in them is removed. */
+      removesTrees = pathsAreOnSameVolume(source, destination) == NO;
+    }
+  else if ([type isEqual: NSWorkspaceRecycleOperation])
+    {
+      addedTo = destination;
+      removedFrom = source;
+    }
+  else if ([type isEqual: NSWorkspaceDestroyOperation]
+           || [type isEqual: @"WorkspaceemptyTrashOperation"])
+    {
+      removedFrom = source;
+      removesTrees = YES;
+    }
+  else if ([type isEqual: @"WorkspaceRenameOperation"])
+    {
+      /* Source and destination are the item's old and new paths. */
+      if (FSNUserCanRemoveItem(source) == NO)
+        {
+          return source;
+        }
+      addedTo = [destination stringByDeletingLastPathComponent];
+    }
+  else
+    {
+      /* Copy, link, alias, duplicate, new folder and new file only add. */
+      addedTo = destination;
+    }
+
+  if (addedTo != nil && FSNUserCanChangeDirectory(addedTo) == NO)
+    {
+      return addedTo;
+    }
+  for (i = 0; removedFrom != nil && i < [files count]; i++)
+    {
+      NSString *name = [[files objectAtIndex: i] objectForKey: @"name"];
+      NSString *path = [removedFrom stringByAppendingPathComponent: name];
+
+      if (removesTrees ? FSNUserCanRemoveTree(path, AuthorizationScanLimit) == NO
+                       : FSNUserCanRemoveItem(path) == NO)
+        {
+          return path;
+        }
+    }
+  return nil;
+}
+
+/* Asks to go on as an administrator where the user may not do the
+ * operation: YES once they want to. Where nobody may (a read-only volume)
+ * or nobody can ask (no sudo), the operation runs as the user and tells
+ * item by item what failed. */
+- (BOOL)needsAuthorization
+{
+  NSString *path = [self pathNeedingAuthorization];
+  NSString *name;
+
+  if (path == nil || FSNAdministratorCanChangePath(path) == NO)
+    {
+      return NO;
+    }
+  name = [path isEqual: path_separator()] ? path : [path lastPathComponent];
+  return NSRunAlertPanel([NSString stringWithFormat:
+                                     FOString(@"You don’t have permission to change “%@”."),
+                                   name],
+                         @"%@", FOString(@"Authenticate"), FOString(@"Cancel"), nil,
+                         FOString(@"To go on, authenticate as an administrator."))
+           == NSAlertDefaultReturn;
+}
+
+/* Runs the operation as root: Workspace again, through sudo. */
+- (void)launchPrivilegedExecutor
+{
+  NSMutableDictionary *env = [[[[NSProcessInfo processInfo] environment] mutableCopy]
+                               autorelease];
+  NSString *executable = [[NSBundle mainBundle] executablePath];
+
+  /* The same password dialog as the Locked checkbox of Get Info. */
+  [env setObject: @"/System/Library/Tools/SudoAskPass" forKey: @"SUDO_ASKPASS"];
+  [env setObject: @"Workspace" forKey: @"ASKPASS_REQUESTER"];
+  privilegedExecutor = [[GWPrivilegedExecutor alloc] initWithOwner: self control: control];
+  if (executable == nil
+      || [privilegedExecutor launchCommand: [GWPrivilegedExecutor commandForHelperExecutable: executable]
+                               environment: env
+                                 operation: [NSArchiver archivedDataWithRootObject: operationDict]]
+           == NO)
+    {
+      DESTROY (privilegedExecutor);
+      NSRunAlertPanel(FOString(@"The operation can’t be completed."), @"%@",
+                      FOString(@"OK"), nil, nil,
+                      FOString(@"The administrator password can’t be asked for."));
+      [self endOperation];
+    }
+}
+
+- (void)privilegedExecutor:(GWPrivilegedExecutor *)ex
+    didEndUnexpectedlyWhenAuthorized:(BOOL)authorized
+                               errorText:(NSString *)errorText
+{
+  /* Kept until the end of this method: the operation may go with it. */
+  [[self retain] autorelease];
+  DESTROY (privilegedExecutor);
+  if (authorized == NO)
+    {
+      /* No password, or the wrong one three times: sudo has said so in
+       * its dialog, there is nothing more to tell. */
+      [self endOperation];
+      return;
+    }
+  NSRunAlertPanel(FOString(@"The operation can’t be completed."), @"%@",
+                  FOString(@"OK"), nil, nil,
+                  [errorText length] > 0
+                    ? errorText
+                    : FOString(@"The operation as administrator ended unexpectedly."));
+  [self cleanUpExecutor];
+  /* Only an operation that announced its change ends it. */
+  if (notifNames != nil)
+    {
+      [self sendDidChangeNotification];
+    }
+  [self endOperation];
 }
 
 + (void)executorDidFinishWithConnection:(NSConnection *)conn
@@ -679,6 +839,8 @@ static NSBundle *stringsBundle = nil;
       DESTROY (executor);
       DESTROY (execconn);
     }
+  [privilegedExecutor close];
+  DESTROY (privilegedExecutor);
 }
 
 - (void)endOperation
@@ -761,7 +923,10 @@ static NSBundle *stringsBundle = nil;
   NSData *opinfo = [NSArchiver archivedDataWithRootObject: operationDict];
   BOOL samename;
 
-  [anObject setProtocolForProxy: @protocol(FileOpExecutorProtocol)];
+  if ([anObject isProxy])
+    {
+      [anObject setProtocolForProxy: @protocol(FileOpExecutorProtocol)];
+    }
   executor = (id <FileOpExecutorProtocol>)[anObject retain];
   
   [executor setOperation: opinfo];
@@ -993,8 +1158,7 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   conn = [NSConnection connectionWithReceivePort: (NSPort *)port[0]
                                         sendPort: (NSPort *)port[1]];
   
-  executor = [[self alloc] init];
-  ASSIGN (executor->control, theControl);
+  executor = [[self alloc] initWithFileOp: nil control: theControl];
   [executor setFileop: thePorts];
   [(id)[conn rootProxy] registerExecutor: executor];
   RELEASE (executor);
@@ -1021,15 +1185,19 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
 
 - (id)init
 {
+  return [self initWithFileOp: nil control: nil];
+}
+
+- (id)initWithFileOp:(id <FileOpInfoProtocol>)op control:(FileOpControl *)theControl
+{
   self = [super init];
-  
-  if (self) {
-    fm = [NSFileManager defaultManager];
-    metaCopier = [GWMetadataCopier new];
-		samename = NO;
-    onlyolder = NO;
-  }
-  
+  if (self != nil)
+    {
+      fm = [NSFileManager defaultManager];
+      metaCopier = [GWMetadataCopier new];
+      fileOp = op;
+      ASSIGN (control, theControl);
+    }
   return self;
 }
 

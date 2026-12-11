@@ -1199,6 +1199,13 @@
 "Skip" = "Überspringen";
 "Skip All" = "Alle überspringen";
 
+/* Operations only an administrator may do */
+"You don’t have permission to change “%@”." = "Sie haben keine Berechtigung, „%@“ zu ändern.";
+"To go on, authenticate as an administrator." = "Melden Sie sich als Administrator an, um fortzufahren.";
+"Authenticate" = "Anmelden";
+"The administrator password can’t be asked for." = "Das Administratorpasswort kann nicht abgefragt werden.";
+"The operation as administrator ended unexpectedly." = "Der Vorgang als Administrator wurde unerwartet beendet.";
+
 /* Erasing for good */
 "Are you sure you want to permanently erase the items in the Trash?" = "Möchten Sie die Objekte im Papierkorb wirklich endgültig löschen?";
 "You can’t undo this action." = "Dieser Vorgang kann nicht widerrufen werden.";

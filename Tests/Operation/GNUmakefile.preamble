@@ -25,7 +25,10 @@ FILEOP_OBJC_FILES = ../../Operation/FileOpInfo.m \
                                                ../../Operation/GWDeferredMove.m \
                                                ../../Operation/GWFileManager.m \
                                                ../../Operation/GWProgressEstimate.m \
-                                               ../../Operation/GWProgressPanel.m
+                                               ../../Operation/GWProgressPanel.m \
+                                               ../../Operation/GWPrivilegedChannel.m \
+                                               ../../Operation/GWPrivilegedExecutor.m \
+                                               ../../Operation/GWFileOperationHelper.m
 FILEOP_TOOL_LIBS = -L../../FSNode/FSNode.framework/Versions/Current \
                                               -lFSNode -lgnustep-gui -ldispatch
 t_FileOpInfoConfirmText_OBJC_FILES += $(FILEOP_OBJC_FILES)
@@ -52,3 +55,9 @@ t_FileOpInfoCopyName_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpErrorAnswers_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpErrorAnswers_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoCopyName_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+
+# The file operation run as root: the channel alone, and the stand-in
+# executor with this test's own binary as the root side.
+t_GWPrivilegedExecutor_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_GWPrivilegedExecutor_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_GWPrivilegedChannel_OBJC_FILES += ../../Operation/GWPrivilegedChannel.m

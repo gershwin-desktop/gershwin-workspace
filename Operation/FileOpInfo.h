@@ -30,19 +30,32 @@
 
 @class FileOpExecutor;
 @class GWProgressEstimate;
+@class GWPrivilegedExecutor;
 
 /* Stop requests from the progress window to one operation's executor.
  * The executor thread is busy with the files and does not serve its
  * connection meanwhile, so it reads this flag between items instead;
  * each operation has its own, so stopping one leaves the others running. */
+@class FileOpControl;
+
+/* Passes Stop on where the executor does not share the flag: to an
+ * executor in another process. */
+@protocol FileOpControlObserver
+- (void)controlDidChangeStopped:(FileOpControl *)control;
+@end
+
 @interface FileOpControl : NSObject
 {
   BOOL _stopped;
+  id <FileOpControlObserver> _observer;
 }
 
 - (BOOL)isStopped;
 
 - (void)setStopped:(BOOL)flag;
+
+/* Told on the thread that sets the flag; not retained. */
+- (void)setObserver:(id <FileOpControlObserver>)observer;
 
 @end
 
@@ -93,11 +106,9 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
 @end
 
 
+/* What the operation asks of its executor, an executor thread's proxy or
+ * the stand-in for one running as root (GWPrivilegedExecutor.h). */
 @protocol FileOpExecutorProtocol
-
-+ (void)setPorts:(NSArray *)thePorts control:(FileOpControl *)theControl;
-
-- (void)setFileop:(NSArray *)thePorts;
 
 - (BOOL)setOperation:(NSData *)opinfo;
 
@@ -106,10 +117,6 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
 - (void)setOnlyOlder:(BOOL)flag;
 
 - (oneway void)calculateNumFiles;
-
-- (oneway void)performOperation;
-
-- (NSData *)processedFiles;
 
 @end
 
@@ -136,6 +143,8 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
   BOOL onlyOlder;
   NSConnection *execconn;
   id <FileOpExecutorProtocol> executor;
+  /* The stand-in executor while the operation runs as root. */
+  GWPrivilegedExecutor *privilegedExecutor;
   NSNotificationCenter *nc;
   NSNotificationCenter *dnc;
   NSFileManager *fm;
@@ -173,6 +182,10 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
                  controller:(id)cntrl;
 
 - (void)startOperation;
+
+/* The item or folder of the operation the user may not change, or nil
+ * when they may do all of it themselves. */
+- (NSString *)pathNeedingAuthorization;
 
 - (void)detachOperationThread;
 
@@ -327,11 +340,18 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
 
 + (void)setPorts:(NSArray *)thePorts control:(FileOpControl *)theControl;
 
+/* An executor that reports to op, which it does not retain (it is the
+ * proxy of the connection or outlives the executor), and stops when
+ * theControl says so. */
+- (id)initWithFileOp:(id <FileOpInfoProtocol>)op control:(FileOpControl *)theControl;
+
 - (void)setFileop:(NSArray *)thePorts;
 
 - (BOOL)setOperation:(NSData *)opinfo;
 
 - (BOOL)checkSameName;
+
+- (void)setOnlyOlder:(BOOL)flag;
 
 - (oneway void)calculateNumFiles;
 

@@ -13,6 +13,7 @@ FSNode_OBJC_FILES = \
          FSNodeRep.m \
          FSNodeRepIcons.m \
          FSNBoundedCache.m \
+         FSNAuthorization.m \
          FSNFunctions.m \
          FSNKindNames.m \
          FSNTextCell.m \
@@ -57,6 +58,7 @@ FSNode_HEADER_FILES = \
          FSNIconLoader.h \
          FSNodeRep.h \
          FSNBoundedCache.h \
+         FSNAuthorization.h \
          FSNFunctions.h \
          FSNKindNames.h \
          FSNTextCell.h \
