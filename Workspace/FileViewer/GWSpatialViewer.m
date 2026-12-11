@@ -1763,7 +1763,7 @@ static BOOL hasLastExtents_ = NO;
     } else if (sel_isEqual(action, @selector(newFolder:))
                                 || sel_isEqual(action, @selector(newFile:))) {
       if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-        return [[nodeView shownNode] isWritable];
+        return [[nodeView shownNode] isWritableWithAuthorization];
       }
 
       return NO;

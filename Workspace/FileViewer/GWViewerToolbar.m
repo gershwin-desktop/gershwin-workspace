@@ -501,7 +501,7 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
   state.searching = [viewer isSearching];
   state.canGoForward = [history canGoForward];
   state.showsTrash = [[folder path] isEqual:[gw trashPath]];
-  state.folderWritable = [folder isWritable];
+  state.folderWritable = [folder isWritableWithAuthorization];
   /* With nothing selected the viewer reports the shown folder itself. */
   state.hasSelection = ([selection count] > 0) &&
                        !([selection count] == 1 && [[selection objectAtIndex:0] isEqual:folder]);

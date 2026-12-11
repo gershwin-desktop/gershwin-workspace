@@ -2379,7 +2379,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
     {
       return YES;
     }
-  if (([nd isDirectory] == NO) || [nd isLocked] || ([nd isWritable] == NO))
+  if (([nd isDirectory] == NO) || [nd isLocked] || ([nd isWritableWithAuthorization] == NO))
     return NO;
   if ([nd isPackage] && ([nd isApplication] == NO))
     return NO;
@@ -2945,7 +2945,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   if ([FSNLocationFile URLForPasteboard: pb] != nil)
     {
       if (selection || isLocked || [node isDirectory] == NO
-	  || [node isPackage] || [node isWritable] == NO
+	  || [node isPackage] || [node isWritableWithAuthorization] == NO
 	  || [node isSubnodeOfPath: [desktopApp trashPath]])
 	{
 	  return NSDragOperationNone;
@@ -2986,7 +2986,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
     }
 
   if (selection || isLocked || ([node isDirectory] == NO)
-      || (([node isWritable] == NO) && ([node isApplication] == NO)))
+      || (([node isWritableWithAuthorization] == NO) && ([node isApplication] == NO)))
     {
       return NSDragOperationNone;
     }

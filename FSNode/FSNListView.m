@@ -3520,7 +3520,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
       return NO;
     }
 
-  if ([node isWritable] == NO)
+  if ([node isWritableWithAuthorization] == NO)
     {
       return NO;
     }
@@ -3806,7 +3806,7 @@ doCommandBySelector:(SEL)command
 	return NSDragOperationNone;
       }
 
-      if ([node isWritable] == NO)
+      if ([node isWritableWithAuthorization] == NO)
 	{
 	  return NSDragOperationNone;
 	}
@@ -4603,7 +4603,7 @@ doCommandBySelector:(SEL)command
   isDragTarget = NO;
 
   if (isLocked || ([node isDirectory] == NO)
-      || [node isPackage] || ([node isWritable] == NO))
+      || [node isPackage] || ([node isWritableWithAuthorization] == NO))
     {
       return NSDragOperationNone;
     }

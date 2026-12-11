@@ -2496,7 +2496,7 @@ constrainMinCoordinate:(CGFloat)proposedMin
         return NO;
       }
       if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-        return [[nodeView shownNode] isWritable];
+        return [[nodeView shownNode] isWritableWithAuthorization];
       }
 
       return NO;

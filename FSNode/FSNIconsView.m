@@ -3933,7 +3933,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       return NO;
     }
 
-  if ([node isWritable] == NO)
+  if ([node isWritableWithAuthorization] == NO)
     {
       return NO;
     }
@@ -4086,7 +4086,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       return NSDragOperationMove;
     }
 
-  if ([node isWritable] == NO)
+  if ([node isWritableWithAuthorization] == NO)
     {
       return NSDragOperationNone;
     }

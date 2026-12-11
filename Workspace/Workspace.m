@@ -50,6 +50,7 @@
 #import "FSNodeRep.h"
 #import "FSNSpringLoader.h"
 #import "FSNFunctions.h"
+#import "FSNAuthorization.h"
 #import "FSNAlias.h"
 #import "FSNAliasFile.h"
 #import "FSNLocationFile.h"
@@ -138,6 +139,19 @@ static NSString *defaulteditor = @"nedit.app";
 static NSString *defaultxterm = @"xterm";
 
 static Workspace *gworkspace = nil;
+
+/* Whether items may be added to or taken from the folder at path, by the
+ * user or once they authenticate (the file operation asks for that); the
+ * user is told when not. */
+static BOOL folderTakesChanges(Class c, NSString *path)
+{
+  if (FSNCanChangeDirectoryWithAuthorization(path))
+    {
+      return YES;
+    }
+  showAlertNoPermission(c, path);
+  return NO;
+}
 
 /* Forward declarations for methods resolved at runtime on container/view objects.
  * Avoids method-not-found warnings when calling on `id` typed objects. */
@@ -2798,13 +2812,10 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 		return;
 	}
 	
-	if ([fm isWritableFileAtPath: basePath] == NO) {
-		NSString *err = NSLocalizedString(@"Error", @"");
-		NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-		NSString *buttstr = NSLocalizedString(@"Continue", @"");
-    NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, basePath], buttstr, nil, nil);   
-		return;
-	}
+  if (folderTakesChanges([self class], basePath) == NO)
+    {
+      return;
+    }
 
   if (directory) {
     fileName = @"New Folder";
@@ -2856,9 +2867,8 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
   basePath = [basePath stringByDeletingLastPathComponent];
 
-  if ([fm isWritableFileAtPath: basePath] == NO)
+  if (folderTakesChanges([self class], basePath) == NO)
     {
-      showAlertNoPermission([self class], basePath);
       return;
     }
 
@@ -2939,13 +2949,10 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
   basePath = [basePath stringByDeletingLastPathComponent];
 
-	if ([fm isWritableFileAtPath: basePath] == NO) {
-		NSString *err = NSLocalizedString(@"Error", @"");
-		NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-		NSString *buttstr = NSLocalizedString(@"Continue", @"");
-    NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, basePath], buttstr, nil, nil);   
-		return;
-	}
+  if (folderTakesChanges([self class], basePath) == NO)
+    {
+      return;
+    }
 
   files = [NSMutableArray array];
   for (i = 0; i < [selectedPaths count]; i++) {
@@ -2975,13 +2982,10 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
   basePath = [basePath stringByDeletingLastPathComponent];
 
-	if ([fm isWritableFileAtPath: basePath] == NO) {
-		NSString *err = NSLocalizedString(@"Error", @"");
-		NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-		NSString *buttstr = NSLocalizedString(@"Continue", @"");
-    NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, basePath], buttstr, nil, nil);   
-		return;
-	}
+  if (folderTakesChanges([self class], basePath) == NO)
+    {
+      return;
+    }
 
   files = [NSMutableArray array];
   for (i = 0; i < [selectedPaths count]; i++) {
@@ -3106,12 +3110,8 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
       basePath = [basePath stringByDeletingLastPathComponent];
 
-      if ([fm isWritableFileAtPath: basePath] == NO)
+      if (folderTakesChanges([self class], basePath) == NO)
         {
-          NSString *err = NSLocalizedString(@"Error", @"");
-          NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-          NSString *buttstr = NSLocalizedString(@"Continue", @"");
-          NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, basePath], buttstr, nil, nil);
           return;
         }
 
@@ -4647,7 +4647,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   /* Copies pasted where they came from are duplicates beside the
    * originals; the views refuse a paste onto the items themselves. */
   if (cut == NO && [source isEqual:[[nodeView shownNode] path]] &&
-      [[nodeView shownNode] isWritable]) {
+      [[nodeView shownNode] isWritableWithAuthorization]) {
     NSInteger tag;
 
     [self performFileOperation:NSWorkspaceDuplicateOperation
@@ -5331,8 +5331,9 @@ static BOOL GWIsAppImageAtPath(NSString *path)
         break;
       }
       
-      // Disable if item is not writable
-      if ([node isWritable] == NO) {
+      /* Its folder decides, not the item: a read-only file in a folder
+       * of the user's goes to the Trash. */
+      if (FSNCanRemoveItemWithAuthorization(nodePath) == NO) {
         canRecycle = NO;
         break;
       }

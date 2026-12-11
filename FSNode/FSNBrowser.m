@@ -2412,7 +2412,7 @@ static id<FSNPreviewProvider> previewProvider = nil;
 		return NO;
   } 
 
-  if ([node isWritable] == NO) {
+  if ([node isWritableWithAuthorization] == NO) {
     return NO;
   }
     

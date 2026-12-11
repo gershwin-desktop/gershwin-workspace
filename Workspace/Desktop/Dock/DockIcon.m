@@ -34,6 +34,7 @@
 #import "GWDesktopManager.h"
 #import "Workspace.h"
 #import "FSNFunctions.h"
+#import "FSNAuthorization.h"
 #import "X11AppSupport.h"
 #import "GWProcessMonitor.h"
 #ifdef _WIN32
@@ -2098,7 +2099,7 @@ x += 6; \
   NSString *target = [node path];
   NSUInteger i;
 
-  if ([paths count] == 0 || [node isWritable] == NO)
+  if ([paths count] == 0 || [node isWritableWithAuthorization] == NO)
     return NO;
   if ([[[paths objectAtIndex: 0] stringByDeletingLastPathComponent] isEqual: target])
     return NO;
@@ -2176,7 +2177,7 @@ x += 6; \
         NSString *path = [paths objectAtIndex: i];
 
         if (([vpaths containsObject: path] == NO)
-                          && ([fm isWritableFileAtPath: path] == NO)) {
+                          && (FSNCanRemoveItemWithAuthorization(path) == NO)) {
           accept = NO;
           break;
         }
@@ -2268,11 +2269,8 @@ x += 6; \
       {
         NSString *fromPath = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
         
-        if ([fm isWritableFileAtPath: fromPath] == NO) {
-          NSString *err = NSLocalizedString(@"Error", @"");
-          NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-          NSString *buttstr = NSLocalizedString(@"Continue", @"");
-          NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, fromPath], buttstr, nil, nil);   
+        if (FSNCanChangeDirectoryWithAuthorization(fromPath) == NO) {
+          showAlertNoPermission([self class], fromPath);
           return;
         }
         

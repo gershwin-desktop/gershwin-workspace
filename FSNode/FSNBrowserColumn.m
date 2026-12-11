@@ -1324,7 +1324,7 @@ compareCellsForArrangement(id a, id b, void *context)
   if (count == 0)
     return NSDragOperationNone;
 
-  if ([shownNode isWritable] == NO)
+  if ([shownNode isWritableWithAuthorization] == NO)
     {
       return NSDragOperationNone;
     }
@@ -1558,7 +1558,7 @@ compareCellsForArrangement(id a, id b, void *context)
 
   if (([cell isEnabled] == NO) || ([node isDirectory] == NO)
       || ([node isPackage] && ([node isApplication] == NO))
-      || (([node isWritable] == NO) && ([node isApplication] == NO)))
+      || (([node isWritableWithAuthorization] == NO) && ([node isApplication] == NO)))
     {
       return NSDragOperationNone;
     }

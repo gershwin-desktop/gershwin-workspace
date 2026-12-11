@@ -32,6 +32,7 @@
 #import "GSFileMetadata.h"
 #import "FSNodeRep.h"
 #import "FSNFunctions.h"
+#import "FSNAuthorization.h"
 #import "FSNMetadataProvider.h"
 #import "FSNDirEntry.h"
 
@@ -1128,6 +1129,11 @@ finderDateText(NSDate *date)
 - (BOOL)isParentWritable
 {
   return [fm isWritableFileAtPath: [self parentPath]];
+}
+
+- (BOOL)isWritableWithAuthorization
+{
+  return [self isWritable] || FSNAdministratorCanChangePath(path);
 }
 
 - (BOOL)isExecutable

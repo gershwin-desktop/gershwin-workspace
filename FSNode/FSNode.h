@@ -241,6 +241,12 @@
 
 - (BOOL)isParentWritable;
 
+/* Whether items may go into this folder: the user may write it, or an
+ * administrator may once the user authenticates (FSNAuthorization.h).
+ * Drops and pastes accept such a folder; the file operation asks for the
+ * password before it starts. */
+- (BOOL)isWritableWithAuthorization;
+
 - (BOOL)isExecutable;
 
 - (BOOL)isDeletable;

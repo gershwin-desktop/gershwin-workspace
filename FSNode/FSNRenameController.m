@@ -13,6 +13,7 @@
 #import "FSNodeRep.h"
 #import "FSNode.h"
 #import "FSNFunctions.h"
+#import "FSNAuthorization.h"
 
 static FSNRenameController *sharedController = nil;
 
@@ -280,7 +281,7 @@ doCommandBySelector:(SEL)command
       return;
     }
 
-  if ([node isParentWritable] == NO)
+  if (FSNCanRemoveItemWithAuthorization([node path]) == NO)
     {
       NSRunAlertPanel([NSString stringWithFormat:
                                   FSNRenameText(@"You don't have the necessary permission to rename \"%@\"."),
