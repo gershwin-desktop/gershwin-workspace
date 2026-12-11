@@ -149,6 +149,7 @@ columnTypeByColumnId(void)
 - (BOOL)defaultAscendingForColumnType:(NSInteger)type;
 - (BOOL)ascendingForColumnType:(NSInteger)type;
 - (void)sortByColumnType:(NSInteger)type ascending:(NSNumber *)ascending;
+- (NSDictionary *)defaultColumnsInfo;
 - (NSDictionary *)defaultColumnInfoForType:(NSInteger)type;
 - (FSNTextCell *)dataCellForColumnType:(NSInteger)type;
 @end
@@ -625,32 +626,6 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
 @end
 
 
-static NSString *defaultColumns = @"{ \
-  <*I0> = { \
-    position = <*I0>; \
-    identifier = <*I0>; \
-    width = <*R260>; \
-    minwidth = <*R100>; \
-  }; \
-  <*I2> = { \
-    position = <*I1>; \
-    identifier = <*I2>; \
-    width = <*R120>; \
-    minwidth = <*R120>; \
-  }; \
-  <*I3> = { \
-    position = <*I2>; \
-    identifier = <*I3>; \
-    width = <*R80>; \
-    minwidth = <*R80>; \
-  }; \
-  <*I1> = { \
-    position = <*I3>; \
-    identifier = <*I1>; \
-    width = <*R90>; \
-    minwidth = <*R80>; \
-  }; \
-}";
 
 
 @implementation FSNListViewDataSource
@@ -1257,6 +1232,25 @@ static NSString *defaultColumns = @"{ \
   sortAscending = [ascending boolValue];
 }
 
+/* Name, Date Modified, Size and Type, at their default widths. */
+- (NSDictionary *)defaultColumnsInfo
+{
+  static const NSInteger order[] = { FSNInfoNameType, FSNInfoDateType,
+                                     FSNInfoSizeType, FSNInfoKindType };
+  NSMutableDictionary *cols = [NSMutableDictionary dictionary];
+  NSUInteger i;
+
+  for (i = 0; i < sizeof(order) / sizeof(order[0]); i++)
+    {
+      NSMutableDictionary *col = [[self defaultColumnInfoForType: order[i]] mutableCopy];
+
+      [col setObject: [NSNumber numberWithUnsignedInteger: i] forKey: @"position"];
+      [cols setObject: col forKey: [NSNumber numberWithInteger: order[i]]];
+      RELEASE (col);
+    }
+  return cols;
+}
+
 - (NSDictionary *)defaultColumnInfoForType:(NSInteger)type
 {
   float width = 80.0, minwidth = 80.0;
@@ -1274,6 +1268,10 @@ static NSString *defaultColumns = @"{ \
       minwidth = 120.0;
       break;
     case FSNInfoKindType:
+      /* Kind names run to "Plain Text Document" and longer. */
+      width = 160.0;
+      minwidth = 80.0;
+      break;
     case FSNInfoParentType:
     case FSNInfoExtendedType:
       width = 90.0;
@@ -2594,7 +2592,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
       usesDefaults = ((colsInfo == nil) || ([colsInfo count] == 0));
       if (usesDefaults)
 	{
-	  colsInfo = [defaultColumns propertyList];
+	  colsInfo = [self defaultColumnsInfo];
 	}
 
       colsDescr = [self columnsDescription];

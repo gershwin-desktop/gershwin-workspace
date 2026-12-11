@@ -40,6 +40,23 @@ static CGFloat columnsEnd(FSNListView *view)
   return NSMaxX([view rectOfColumn:[view numberOfColumns] - 1]);
 }
 
+/* Whether the Type column shows a common kind name uncut. */
+static BOOL kindFits(FSNListView *view, NSString *kind)
+{
+  NSEnumerator *e = [[view tableColumns] objectEnumerator];
+  NSTableColumn *c;
+
+  while ((c = [e nextObject]) != nil) {
+    if ([[c identifier] intValue] == FSNInfoKindType) {
+      NSCell *cell = [[[c dataCell] copy] autorelease];
+
+      [cell setStringValue:kind];
+      return [c width] >= [cell cellSize].width;
+    }
+  }
+  return NO;
+}
+
 static BOOL noneUnderMinimum(FSNListView *view)
 {
   NSEnumerator *e = [[view tableColumns] objectEnumerator];
@@ -114,6 +131,8 @@ int main(void)
        "Name keeps its own width instead of taking the whole view");
   PASS(columnsEnd(view) <= visible + 0.5, "the last column ends inside the view");
   PASS([last width] >= [last minWidth], "the last column is at least as wide as it must be");
+  PASS(kindFits(view, @"Plain Text Document") && kindFits(view, @"Rich Text Document"),
+       "the Type column shows a document kind uncut");
   RELEASE(view);
   RELEASE(scroll);
   END_SET("a wide view")
