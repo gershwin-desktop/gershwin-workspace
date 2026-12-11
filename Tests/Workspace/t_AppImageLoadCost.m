@@ -12,6 +12,19 @@
  * FSNodeRep's shared instance loads the .extinfo bundles, so a loaded one
  * before main is the trace of an early +initialize. */
 
+#if defined(GW_NO_SQUASHFS)
+#import <Foundation/Foundation.h>
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+
+  NSLog(@"libsquashfs is not installed, so Workspace is built without "
+        @"AppImage support and there is nothing to test");
+  [arp release];
+  return 0;
+}
+#else
 /* dladdr() and Dl_info are GNU extensions in glibc's dlfcn.h. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
@@ -76,3 +89,4 @@ int main(void)
   [arp release];
   return 0;
 }
+#endif /* GW_NO_SQUASHFS */
