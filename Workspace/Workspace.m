@@ -1052,11 +1052,24 @@ static void GWEndMenuBuilding(NSMenu *menu)
     
   dtopManager = [GWDesktopManager desktopManager];
     
+  storedAppinfoPath = [NSTemporaryDirectory() stringByAppendingPathComponent: @"GSLaunchedApplications"];
+  RETAIN (storedAppinfoPath); 
+  lockpath = [storedAppinfoPath stringByAppendingPathExtension: @"lock"];   
+  storedAppinfoLock = [[NSDistributedLock alloc] initWithPath: lockpath];
+
+  launchedApps = [NSMutableArray new];   
+  activeApplication = nil;   
+
   if ([defaults boolForKey: @"no_desktop"] == NO)
   { 
     [dtopManager activateDesktop];
 
   }
+
+  /* The Dock shows once it knows the applications that are running; asked
+   * for now, the window scan runs on its thread while the menu is built,
+   * and the Dock comes up right after the desktop. */
+  [self initializeWorkspace];
 
   /* The menu is built once the desktop is on screen, which is what the
    * user waits for at login; the menu bar shows the menu as soon as the
@@ -1109,14 +1122,6 @@ static void GWEndMenuBuilding(NSMenu *menu)
   terminating = NO;
   
   [self setContextHelp];
-  
-  storedAppinfoPath = [NSTemporaryDirectory() stringByAppendingPathComponent: @"GSLaunchedApplications"];
-  RETAIN (storedAppinfoPath); 
-  lockpath = [storedAppinfoPath stringByAppendingPathExtension: @"lock"];   
-  storedAppinfoLock = [[NSDistributedLock alloc] initWithPath: lockpath];
-
-  launchedApps = [NSMutableArray new];   
-  activeApplication = nil;   
 }
 
 static BOOL (*orig_getInfoForFile)(id, SEL, NSString*, NSString**, NSString**);
@@ -1249,8 +1254,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
           selector: @selector(workspaceDidUnmountFromCLI:)
               name: @"GWWorkspaceDidUnmountNotification"
             object: nil];
-
-  [self initializeWorkspace];
 
   lowDiskWarn = [[LowDiskWarn alloc] init];
   [lowDiskWarn startMonitoring];
