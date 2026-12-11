@@ -49,7 +49,6 @@
 @class History;
 @class OpenWithController;
 @class RunExternalController;
-@class StartAppWin;
 @class GWLaunchedApp;
 @class GSGlobalShortcutsManager;
 @class LowDiskWarn;
@@ -142,8 +141,6 @@
   NSMenu *openWithMenu;
   RunExternalController *runExtController;
   
-  StartAppWin *startAppWin;
-  
   GSGlobalShortcutsManager *globalShortcutsManager;
   
   GWFontWatcher *fontWatcher;
@@ -229,8 +226,6 @@
 - (int)defaultViewerType;
 
 - (void)setDefaultViewerType:(int)type;
-
-- (StartAppWin *)startAppWin;
 
 - (void)fileSystemWillChange:(NSNotification *)notif;
 

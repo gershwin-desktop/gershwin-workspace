@@ -202,7 +202,6 @@ Dialogs/ExecuteController.m \
 Dialogs/OpenWithController.m \
 Dialogs/RunExternalController.m \
 Dialogs/CompletionField.m \
-Dialogs/StartAppWin.m \
 Thumbnailer/GWThumbnailer.m \
 Network/NetworkServiceItem.m \
 Network/NetworkServiceManager.m \

@@ -44,7 +44,6 @@
 #import "DockAdoption.h"
 #import "GWViewersManager.h"
 #import "Operation.h"
-#import "StartAppWin.h"
 #import "X11AppSupport.h"
 #import "GWApplicationLauncher.h"
 #import "GWProcessOwnership.h"

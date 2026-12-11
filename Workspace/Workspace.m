@@ -68,7 +68,6 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
 #import "AboutController.h"
 #import "OpenWithController.h"
 #import "RunExternalController.h"
-#import "StartAppWin.h"
 #import "Preferences/PrefController.h"
 #import "Preferences/DesktopPref.h"
 #import "GWApplicationLauncher.h"
@@ -1055,8 +1054,6 @@ static void GWEndMenuBuilding(NSMenu *menu)
   ASSIGN (trashPath, [self trashPath]);
   [self _updateTrashContents];
   
-  startAppWin = [[StartAppWin alloc] init];
-  
   // Create standard user directories in $HOME if they don't exist
   [self createStandardUserDirectories];
   
@@ -1359,7 +1356,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   
   TEST_CLOSE (prefController, [prefController myWin]);
   TEST_CLOSE (history, [history myWin]); 
-  TEST_CLOSE (startAppWin, [startAppWin win]);
 
   if (fswatcher)
     {
@@ -1678,11 +1674,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   [defaults setObject: [NSNumber numberWithInt: type] forKey: @"defaultViewerType"];
   [defaults synchronize];
 
-}
-
-- (StartAppWin *)startAppWin
-{
-  return startAppWin;
 }
 
 - (BOOL)validateMenuItem:(id <NSMenuItem>)anItem
