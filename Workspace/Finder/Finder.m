@@ -106,7 +106,7 @@ static Finder *finder = nil;
     ws = [NSWorkspace sharedWorkspace];
     gworkspace = [Workspace gworkspace];
 
-    [win setTitle: NSLocalizedString(@"Finder", @"")];
+    [win setTitle: NSLocalizedString(@"Search", @"")];
     [win setDelegate: self];
   
     [win setFrameUsingName: @"finder" force: YES];
