@@ -1236,7 +1236,6 @@ DockLipLightGradient(void)
   if (progressValue != value)
     {
       progressValue = value;
-      NSWarnMLog(@"DockIcon[%@] progressValue -> %.3f", appName, progressValue);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
@@ -1252,7 +1251,6 @@ DockLipLightGradient(void)
   if (progressVisible != visible)
     {
       progressVisible = visible;
-      NSWarnMLog(@"DockIcon[%@] progressVisible -> %d", appName, progressVisible);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
