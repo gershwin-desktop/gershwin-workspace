@@ -947,8 +947,6 @@ static void GWEndMenuBuilding(NSMenu *menu)
   NSUInteger i;
   
   GWInstallX11IOErrorLogger();
-
-  [self createMenu];
     
   [[self class] registerForServices];
   
@@ -971,16 +969,6 @@ static void GWEndMenuBuilding(NSMenu *menu)
   [[GWExtensionsManager defaultManager] loadExtensions];
 
 
-  extendedInfo = [fsnodeRep availableExtendedInfoNames];
-  menu = [[[NSApp mainMenu] itemWithTitle: NSLocalizedString(@"View", @"")] submenu];
-  menu = [[menu itemWithTitle: NSLocalizedString(@"Show", @"")] submenu];
-
-  for (i = 0; i < [extendedInfo count]; i++)
-    {
-      [menu addItemWithTitle: [extendedInfo objectAtIndex: i] 
-                      action: @selector(setExtendedShownType:) 
-               keyEquivalent: @""];
-    }
 	    
   defaults = [NSUserDefaults standardUserDefaults];
   [defaults setObject: gwProcessName forKey: @"GSWorkspaceApplication"];
@@ -1069,6 +1057,22 @@ static void GWEndMenuBuilding(NSMenu *menu)
     [dtopManager activateDesktop];
 
   }
+
+  /* The menu is built once the desktop is on screen, which is what the
+   * user waits for at login; the menu bar shows the menu as soon as the
+   * desktop window has it. */
+  [self createMenu];
+  extendedInfo = [fsnodeRep availableExtendedInfoNames];
+  menu = [[[NSApp mainMenu] itemWithTitle: NSLocalizedString(@"View", @"")] submenu];
+  menu = [[menu itemWithTitle: NSLocalizedString(@"Show", @"")] submenu];
+
+  for (i = 0; i < [extendedInfo count]; i++)
+    {
+      [menu addItemWithTitle: [extendedInfo objectAtIndex: i] 
+                      action: @selector(setExtendedShownType:) 
+               keyEquivalent: @""];
+    }
+  [dtopManager takeMainMenu];
 
   history = [[History alloc] init];
   

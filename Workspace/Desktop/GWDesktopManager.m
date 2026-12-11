@@ -227,7 +227,7 @@ NSString * const GWDockSettingsDidChangeNotification =
   // Set the menu for the desktop window so it gets exported via DBus/AppMenu
   // This ensures Menu.app can find the menus when the desktop is active
   // We do this after activation to avoid triggering the Menu.app scan loop
-  [win setMenu: [NSApp mainMenu]];
+  [self takeMainMenu];
   
   // Set the desktop window as the X11 active window so Menu.app shows its menus
   // This is needed because the desktop is the first window and should show menus on startup
@@ -328,6 +328,16 @@ NSString * const GWDockSettingsDidChangeNotification =
   [self cancelAwaitingDockItems];
   [dock tile];
   [dockWindow showDock];
+}
+
+- (void)takeMainMenu
+{
+  /* At launch the desktop is activated before the menu exists; a nil menu
+   * would take the desktop window off the menu bar instead. */
+  if ([NSApp mainMenu] != nil)
+    {
+      [win setMenu: [NSApp mainMenu]];
+    }
 }
 
 - (void)deactivateDesktop

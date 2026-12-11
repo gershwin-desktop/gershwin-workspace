@@ -82,6 +82,11 @@ extern NSString * const GWDockSettingsDidChangeNotification;
 
 - (BOOL)isActive;
 
+/* Gives the desktop window the application's current main menu, so the
+ * menu bar shows it while the desktop is the active window.  Workspace
+ * builds its menu after the desktop is on screen and calls this then. */
+- (void)takeMainMenu;
+
 - (void)checkDesktopDirs;
 
 - (void)setUsesXBundle:(BOOL)value;
