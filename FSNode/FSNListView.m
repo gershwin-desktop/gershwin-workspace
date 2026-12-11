@@ -402,6 +402,16 @@ columnTypeByColumnId(void)
     }
 }
 
+/* The text cell's size and the room drawing keeps beside it above. */
+- (NSSize)cellSize
+{
+  NSSize size = [super cellSize];
+
+  size.width += nameCell ? FSNListIconXForDepth (depth) - TEXT_CELL_ICON_MARGIN
+                         : leftInset + rightInset;
+  return size;
+}
+
 @end
 
 

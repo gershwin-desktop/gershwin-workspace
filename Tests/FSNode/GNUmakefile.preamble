@@ -184,3 +184,7 @@ t_FSNIconRepForSide_TOOL_LIBS += -lgnustep-gui
 # A real list view in a real scroll view, against the built framework.
 t_FSNListColumnsFit_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                  -lgnustep-gui
+
+# The list view's cells, against the built framework.
+t_FSNListCellSize_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                               -lgnustep-gui

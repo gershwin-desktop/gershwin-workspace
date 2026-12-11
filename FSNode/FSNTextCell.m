@@ -30,6 +30,9 @@
 #import "FSNMetadataProvider.h"
 #import "FSNodeRep.h"
 
+/* The room kept before the title, which a title must leave free or it is
+ * shortened. */
+#define LEFT_MARGIN (2.0)
 
 @implementation FSNTextCell
 
@@ -330,8 +333,6 @@ dateWithShortYear(NSString *date)
   CGFloat textlength;
   NSString *cutTitle;
 
-#define LEFT_MARGIN (2.0)
-
   textlength = title_rect.size.width - LEFT_MARGIN;
   if (icon)
     textlength -= ([icon size].width + iconTextSpacing);
@@ -411,6 +412,22 @@ dateWithShortYear(NSString *date)
   /* we reset the title to the orginal string */
   if (cutTitle)
     [super setStringValue: uncutTitle];
+}
+
+/* The width that draws the whole title uncut: what
+ * -drawInteriorWithFrame:inView: takes from the frame before it decides to
+ * shorten the title, as a table fitting a column to its cells asks for it. */
+- (NSSize)cellSize
+{
+  NSSize size = [super cellSize];
+  CGFloat title = [[self stringValue] sizeWithAttributes: fontAttr].width + LEFT_MARGIN;
+
+  size.width = MAX(size.width, title);
+  if (icon)
+    {
+      size.width += [icon size].width + iconTextSpacing;
+    }
+  return size;
 }
 
 - (BOOL)startTrackingAt:(NSPoint)startPoint inView:(NSView *)controlView
