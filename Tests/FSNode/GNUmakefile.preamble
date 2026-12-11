@@ -177,3 +177,6 @@ t_FSNBoundedCache_OBJC_FILES += ../../FSNode/FSNBoundedCache.m
 # framework's own string table, so it links the built framework.
 t_FSNVolumeName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                              -lFSNode -lgnustep-gui
+
+# The page of an icon drawn at a size; the header is included in-process.
+t_FSNIconRepForSide_TOOL_LIBS += -lgnustep-gui
