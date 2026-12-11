@@ -172,6 +172,7 @@ columnTypeByColumnId(void)
 - (NSFont *)effectiveFont;
 - (void)updateSortIndicators;
 - (void)resortPreservingSelection;
+- (void)fitColumnsToView;
 - (void)postOptionChange:(NSString *)option;
 - (NSComparisonResult)compareRep:(FSNListViewNodeRep *)r1
                          withRep:(FSNListViewNodeRep *)r2
@@ -946,6 +947,70 @@ static NSString *defaultColumns = @"{ \
   [info setObject: [NSNumber numberWithFloat: 200] forKey: @"width"];
   [info setObject: [NSNumber numberWithFloat: 50] forKey: @"minwidth"];
   [self addColumn: info];
+}
+
+/* A folder that has no columns of its own shows all of the default ones
+ * when they can fit: they give up width to the view.  Widths the user set
+ * and the folder saved are kept as they are.  Name gives first, being the
+ * column that most often ends up wider than
+ * it needs; the others then give in proportion to what they have above
+ * their minimums.  No column goes below its minimum: a view too narrow for
+ * those scrolls sideways instead. */
+- (void)fitColumnsToView
+{
+  NSView *clip = [listView superview];
+  NSArray *columns = [listView tableColumns];
+  NSUInteger count = [columns count];
+  NSTableColumn *name = [listView tableColumnWithIdentifier:
+                                    [NSNumber numberWithInt: FSNInfoNameType]];
+  CGFloat excess, slack = 0;
+  NSUInteger i;
+
+  if ([clip isKindOfClass: [NSClipView class]] == NO || count == 0)
+    {
+      return;
+    }
+  [listView tile];
+  excess = NSMaxX ([listView rectOfColumn: count - 1]) - NSWidth ([clip bounds]);
+  if (excess <= 0)
+    {
+      return;
+    }
+
+  if (name)
+    {
+      CGFloat give = MIN (excess, [name width] - [name minWidth]);
+
+      if (give > 0)
+        {
+          [name setWidth: [name width] - give];
+          excess -= give;
+        }
+    }
+
+  for (i = 0; i < count; i++)
+    {
+      NSTableColumn *c = [columns objectAtIndex: i];
+
+      if (c != name)
+        {
+          slack += MAX ([c width] - [c minWidth], 0);
+        }
+    }
+  if (excess > 0 && slack > 0)
+    {
+      CGFloat share = MIN (excess / slack, 1.0);
+
+      for (i = 0; i < count; i++)
+        {
+          NSTableColumn *c = [columns objectAtIndex: i];
+
+          if (c != name && [c width] > [c minWidth])
+            {
+              [c setWidth: [c width] - ([c width] - [c minWidth]) * share];
+            }
+        }
+    }
 }
 
 - (void)removeColumnWithIdentifier:(NSNumber *)identifier
@@ -2492,6 +2557,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   NSDictionary *colsDescr;
   NSArray *nodes;
   BOOL keepinfo;
+  BOOL usesDefaults = NO;
 
   BOOL sameNode = (node && [node isEqual: anode]);
 
@@ -2515,7 +2581,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	  colsInfo = [info objectForKey: @"list_view_columns"];
 	}
 
-      if ((colsInfo == nil) || ([colsInfo count] == 0))
+      usesDefaults = ((colsInfo == nil) || ([colsInfo count] == 0));
+      if (usesDefaults)
 	{
 	  colsInfo = [defaultColumns propertyList];
 	}
@@ -2526,6 +2593,10 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	{
       [self createColumns: colsInfo];
       [self addDescriptionColumn];
+      if (usesDefaults)
+        {
+          [self fitColumnsToView];
+        }
 
 	}
       else if ([colsDescr isEqual: colsInfo] == NO)
@@ -2537,6 +2608,10 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 	  [self createColumns: colsInfo];
           [self addDescriptionColumn];
+          if (usesDefaults)
+            {
+              [self fitColumnsToView];
+            }
 	}
     }
 
