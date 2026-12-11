@@ -188,3 +188,8 @@ t_FSNListColumnsFit_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curren
 # The list view's cells, against the built framework.
 t_FSNListCellSize_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                -lgnustep-gui
+
+# t_FSNPackageKind asks real FSNode objects for their kind, so it links the
+# built framework like t_FSNDirectoryDescription does.
+t_FSNPackageKind_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                              -lFSNode -lgnustep-gui

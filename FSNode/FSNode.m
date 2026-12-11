@@ -750,12 +750,12 @@ static NSString *volumeNameOfPath(NSString *path)
   ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"symbolic link", nil, [NSBundle bundleForClass:[self class]], @""));
 }
 
-/* Native GNUstep description of the kind of a plain file, based on the
+/* Native GNUstep description of the kind of a file or package, based on the
    extension map that make_services builds (.GNUstepAppList).  Prefers the
    human-readable type name an application declares for the extension
    (e.g. "Text Document"), then the name of the application that opens the
    file (e.g. "TextEdit document").  Returns nil if nothing is registered. */
-- (NSString *)typeDescriptionForPlainFile
+- (NSString *)typeDescriptionForExtension
 {
   NSString *ext = [[path pathExtension] lowercaseString];
   NSDictionary *apps;
@@ -835,7 +835,7 @@ static NSString *volumeNameOfPath(NSString *path)
         }
       else
         {
-          NSString *desc = [self typeDescriptionForPlainFile];
+          NSString *desc = [self typeDescriptionForExtension];
           if (desc != nil)
             {
               ASSIGN (typeDescription, desc);
@@ -849,7 +849,12 @@ static NSString *volumeNameOfPath(NSString *path)
       if ([self isApplication]) {
         ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"application", nil, [NSBundle bundleForClass:[self class]], @""));
       } else if ([self isPackage]) {
-        ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"package", nil, [NSBundle bundleForClass:[self class]], @""));
+        /* A document saved as a folder (.rtfd) is named like the flat file
+           of its type; only a type without a name is just a package. */
+        NSString *desc = [self typeDescriptionForExtension];
+
+        ASSIGN (typeDescription, desc != nil ? desc
+          : NSLocalizedStringFromTableInBundle(@"package", nil, [NSBundle bundleForClass:[self class]], @""));
       } else if ([self isMountPoint]) {
         ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"Volume", nil, [NSBundle bundleForClass:[self class]], @""));
       } else {
