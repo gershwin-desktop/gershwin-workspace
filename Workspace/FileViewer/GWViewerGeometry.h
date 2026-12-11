@@ -43,6 +43,11 @@ GWViewerBoxLayout GWViewerBoxLayoutForSize(NSSize size,
  * rows; a carousel too low to show anything is left out. */
 void GWViewerItemFlowLayout(NSRect content, NSRect *carousel, NSRect *list);
 
+/* How a searching window shares the content: the search bar across the
+ * top at its own height, the results under it.  A content lower than the
+ * bar gives the bar all of it and the results none. */
+void GWViewerSearchBarLayout(NSRect content, CGFloat barHeight, NSRect *bar, NSRect *list);
+
 /* Moves the picture in a top-down bitmap of 8-bit samples, alpha last in
  * each pixel, down until its lowest visible row is the bitmap's last row,
  * and clears the rows freed at the top.  Item Flow mirrors a picture at its

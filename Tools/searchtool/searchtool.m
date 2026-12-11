@@ -151,6 +151,9 @@
   id recursionObj = [srcdict objectForKey: @"recursion"];
   BOOL recursion;
   NSDictionary *criteria = [srcdict objectForKey: @"criteria"];
+  /* Folders the search does not enter, such as the kernel's virtual file
+   * systems when the whole computer is searched. */
+  NSSet *excluded = [NSSet setWithArray:[srcdict objectForKey:@"excluded"]];
   NSArray *classNames = [criteria allKeys];
   NSMutableArray *modules = [NSMutableArray array];
   NSString *bundlesDir;
@@ -217,7 +220,13 @@
           NSString *fullPath = [path stringByAppendingPathComponent: currentPath];
           NSDictionary *attrs = [enumerator fileAttributes];
           BOOL found = YES;
-        
+
+          if ([excluded containsObject:fullPath]) {
+            [enumerator skipDescendents];
+            RELEASE(arp2);
+            continue;
+          }
+
           for (j = 0; j < [modules count]; j++) {
             id module = [modules objectAtIndex: j];
 

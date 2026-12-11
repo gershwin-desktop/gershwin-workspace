@@ -20,6 +20,13 @@ main(void)
                      stringByAppendingPathComponent: @"../../Inspector/Resources"];
   NSArray *names = @[ @"None", @"Red", @"Orange", @"Yellow", @"Green", @"Blue",
                       @"Purple", @"Grey" ];
+  /* What a folder window's search shows; the quotes around a name are the
+   * language's own, which may look like the English ones. */
+  NSArray *search = @[
+    @"Search:", @"This Computer", @"Contents", @"File Name", @"Stop", @"Save",
+    @"Add a search criterion", @"1 item", @"%lu items", @"Searching \u201c%@\u201d", @"image",
+    @"movie", @"music", @"document"
+  ];
   NSArray *dirs = [fm directoryContentsAtPath: root];
   NSString *dir;
   NSUInteger langs = 0;
@@ -40,6 +47,19 @@ main(void)
       PASS([tbl objectForKey: name] != nil, "%s has the label name %s",
            [lang UTF8String], [name UTF8String]);
     }
+    for (name in search) {
+      NSString *value = [tbl objectForKey:name];
+
+      PASS(value != nil, "%s has the search string %s", [lang UTF8String], [name UTF8String]);
+      /* Short words such as "Stop" can be the same in another language;
+       * these cannot. */
+      if (![lang isEqual:@"English"] &&
+          [@[ @"This Computer", @"File Name", @"Add a search criterion" ] containsObject:name]) {
+        PASS(value != nil && ![value isEqual:name], "%s translates %s", [lang UTF8String],
+             [name UTF8String]);
+      }
+    }
+    PASS([tbl objectForKey:@"\u201c%@\u201d"] != nil, "%s quotes a folder name", [lang UTF8String]);
     en = [tbl objectForKey: @"Search Results"];
     PASS(en != nil, "%s localizes the search results title", [lang UTF8String]);
     if (![lang isEqual: @"English"]) {

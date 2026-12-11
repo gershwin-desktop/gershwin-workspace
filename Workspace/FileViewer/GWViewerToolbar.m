@@ -8,7 +8,6 @@
 #import "AppearanceMetrics.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
-#import "Finder.h"
 #import "GWNavigationHistory.h"
 #import "GWViewer.h"
 #import "GWViewerToolbarModel.h"
@@ -136,6 +135,10 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 
 @interface GWViewerToolbar (Validation)
 - (void)validateViewerToolbarItem:(NSToolbarItem *)item;
+@end
+
+@interface GWViewerToolbar (SearchField)
+- (NSSearchField *)searchField;
 @end
 
 @implementation GWViewerToolbarItem
@@ -374,9 +377,9 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
       initWithFrame:NSMakeRect(0, 0, kSearchWidth, METRICS_TEXT_INPUT_FIELD_HEIGHT)] autorelease];
   NSToolbarItem *item;
 
-  /* The search tool walks the whole folder tree, so it starts on Return
-   * rather than on every key typed. */
-  [[field cell] setSendsWholeSearchString:YES];
+  /* Results follow the typing; the window's search waits for a pause
+   * before it walks the disk again. */
+  [[field cell] setSendsWholeSearchString:NO];
   [[field cell] setPlaceholderString:NSLocalizedString(@"Search", @"")];
   [field setTarget:self];
   [field setAction:@selector(search:)];
@@ -474,12 +477,14 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 
 - (void)search:(id)sender
 {
-  NSString *text = [sender stringValue];
-  FSNode *folder = [viewer shownFolderNode];
+  /* The cell sends its change from no control at times, and while the
+   * field is edited the cell can lag behind the text typed: the text is
+   * read from the window's field itself. */
+  NSSearchField *field = [sender isKindOfClass:[NSSearchField class]] ? sender : [self searchField];
+  NSText *editor = [field currentEditor];
+  NSString *text = (editor != nil) ? [editor string] : [field stringValue];
 
-  if ([text length] == 0 || folder == nil)
-    return;
-  [[Finder finder] findItemsNamed:text inFolder:[folder path]];
+  [viewer searchForText:(text ? [[text copy] autorelease] : @"")];
 }
 
 - (void)openPathMenuItem:(id)sender
@@ -488,6 +493,48 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 
   if ([node isValid])
     [viewer navigateToNode:node];
+}
+
+@end
+
+@implementation GWViewerToolbar (SearchField)
+
+- (NSSearchField *)searchField
+{
+  NSToolbarItem *item;
+
+  for (item in [toolbar items]) {
+    if ([[item itemIdentifier] isEqual:GWToolbarSearchItemIdentifier])
+      return (NSSearchField *)[item view];
+  }
+  return nil;
+}
+
+@end
+
+@implementation GWViewerToolbar (Search)
+
+- (void)setSearchText:(NSString *)text
+{
+  NSSearchField *field = [self searchField];
+  NSText *editor = [field currentEditor];
+
+  if (text == nil)
+    text = @"";
+  /* The field's own value can lag behind what it shows, so both are set
+   * rather than compared. */
+  if (editor != nil && [[editor string] isEqual:text] == NO)
+    [editor setString:text];
+  [field setStringValue:text];
+  [field setNeedsDisplay:YES];
+}
+
+- (void)focusSearchField
+{
+  NSSearchField *field = [self searchField];
+
+  if (field != nil && [toolbar isVisible])
+    [[field window] makeFirstResponder:field];
 }
 
 @end
@@ -504,7 +551,8 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
   NSUInteger i;
 
   memset(&state, 0, sizeof(state));
-  state.canGoBack = [history canGoBack];
+  state.canGoBack = [history canGoBack] || [viewer canLeaveSearchBackward];
+  state.searching = [viewer isSearching];
   state.canGoForward = [history canGoForward];
   state.showsTrash = [[folder path] isEqual:[gw trashPath]];
   state.folderWritable = [folder isWritable];
@@ -586,8 +634,13 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
   }
   else if ([identifier isEqual:GWToolbarViewModeItemIdentifier]) {
     NSUInteger count = sizeof(kViewModeSegments) / sizeof(kViewModeSegments[0]);
+    BOOL enabled = [GWViewerToolbarModel isControl:GWToolbarControlViewMode enabledInState:state];
     NSUInteger i;
 
+    if (enabled != [view isEnabled]) {
+      [view setEnabled:enabled];
+      [view setNeedsDisplay:YES];
+    }
     for (i = 0; i < count; i++) {
       if (kViewModeSegments[i] == [viewer viewType] && [view selectedSegment] != (NSInteger)i)
         [view setSelectedSegment:i];

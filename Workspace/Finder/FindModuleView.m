@@ -25,8 +25,6 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FindModuleView.h"
-#import "Finder.h"
-#import "LSFEditor.h"
 #import "FinderModulesProtocol.h"
 
 static NSString *nibName = @"FindModuleView";

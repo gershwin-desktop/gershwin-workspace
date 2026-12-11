@@ -154,6 +154,7 @@ FileViewer/GWViewerBrowser.m \
 FileViewer/GWViewerBrowserPreview.m \
 FileViewer/GWViewerIconsView.m \
 FileViewer/GWViewerListView.m \
+FileViewer/GWSearchResultsView.m \
 FileViewer/NSTableView+DragFix.m \
 FileViewer/GWViewerSidebar.m \
 FileViewer/GWViewerSplit.m \
@@ -179,6 +180,11 @@ Finder/Finder.m \
 Finder/GWChangePaths.m \
 Finder/GWFinderGeometry.m \
 Finder/FindModuleView.m \
+Finder/GWSearchBar.m \
+Finder/GWSearchController.m \
+Finder/GWSearchEngine.m \
+Finder/GWSearchQuery.m \
+Finder/GWSearchResultSet.m \
 Finder/SearchPlacesBox.m \
 Finder/SearchPlacesCell.m \
 Finder/SearchResults/SearchResults.m \

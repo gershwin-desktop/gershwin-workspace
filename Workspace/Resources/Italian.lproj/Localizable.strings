@@ -1351,3 +1351,18 @@
 "The name is too long for this disk." = "Il nome è troppo lungo per questo disco.";
 
 "The disk could not be renamed." = "Impossibile rinominare il disco.";
+
+/* Search in a folder window */
+"Search:" = "Cerca:";
+"This Computer" = "Questo computer";
+"File Name" = "Nome file";
+"Stop" = "Interrompi";
+"Save" = "Salva";
+"Add a search criterion" = "Aggiungi un criterio di ricerca";
+"1 item" = "1 elemento";
+"“%@”" = "«%@»";
+"Searching “%@”" = "Ricerca in «%@»";
+"image" = "Immagine";
+"movie" = "Filmato";
+"music" = "Musica";
+"document" = "Documento di testo";

@@ -58,6 +58,14 @@ GWViewerItemFlowLayout(NSRect content, NSRect *carousel, NSRect *list)
   *carousel = NSMakeRect(NSMinX(content), NSMaxY(*list), NSWidth(content), carouselH);
 }
 
+void GWViewerSearchBarLayout(NSRect content, CGFloat barHeight, NSRect *bar, NSRect *list)
+{
+  CGFloat barH = MIN(barHeight, NSHeight(content));
+
+  *list = NSMakeRect(NSMinX(content), NSMinY(content), NSWidth(content), NSHeight(content) - barH);
+  *bar = NSMakeRect(NSMinX(content), NSMaxY(*list), NSWidth(content), barH);
+}
+
 NSUInteger
 GWViewerItemFlowSettlePicture(unsigned char *pixels, NSUInteger height, NSUInteger bytesPerRow,
                               NSUInteger bytesPerPixel)

@@ -1413,3 +1413,18 @@ for";
 "Turn Magnification Off" = "Desativar ampliação";
 "Position on Screen" = "Posição no ecrã";
 "Dock Preferences..." = "Preferências da Dock...";
+
+/* Search in a folder window */
+"Search:" = "Procurar:";
+"This Computer" = "Este computador";
+"Contents" = "Conteúdo";
+"File Name" = "Nome do ficheiro";
+"Save" = "Guardar";
+"Add a search criterion" = "Adicionar um critério de pesquisa";
+"1 item" = "1 item";
+"“%@”" = "«%@»";
+"Searching “%@”" = "A procurar em «%@»";
+"image" = "Imagem";
+"movie" = "Filme";
+"music" = "Música";
+"document" = "Documento de texto";

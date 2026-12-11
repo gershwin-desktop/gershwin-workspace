@@ -28,3 +28,8 @@ t_FindModuleTags_TOOL_LIBS += -lgnustep-gui
 # t_FindModuleName #includes the name module, which builds its view with
 # AppKit classes.
 t_FindModuleName_TOOL_LIBS += -lgnustep-gui
+
+# t_FindModuleKind #includes the kind module, which builds its view with
+# AppKit classes and takes its kind groups from Workspace/Finder.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder
+t_FindModuleKind_TOOL_LIBS += -lgnustep-gui

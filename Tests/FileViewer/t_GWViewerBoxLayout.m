@@ -70,6 +70,21 @@ main(void)
          "a window too low for both shows only the list");
   }
 
+  {
+    NSRect bar;
+    NSRect list;
+
+    GWViewerSearchBarLayout(NSMakeRect(0, 30, 500, 400), 60, &bar, &list);
+    PASS(NSEqualRects(bar, NSMakeRect(0, 370, 500, 60)),
+         "the search bar sits on top of the content");
+    PASS(NSEqualRects(list, NSMakeRect(0, 30, 500, 340)),
+         "the results take the rest, right under the search bar");
+
+    GWViewerSearchBarLayout(NSMakeRect(0, 0, 500, 40), 60, &bar, &list);
+    PASS(NSHeight(bar) == 40 && NSHeight(list) == 0 && NSMinY(bar) == 0,
+         "a window lower than the search bar gives the results no room, never less");
+  }
+
   RELEASE(arp);
   return 0;
 }

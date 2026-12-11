@@ -371,6 +371,17 @@ extern NSString * const FSNListViewOptionColumnOrder;
 @interface FSNListViewDataSource (NodeRepContainer)
 
 - (void)showContentsOfNode:(FSNode *)anode;
+
+/* The items -showContentsOfNode: lists: the folder's own, here.  A
+ * subclass listing something else, such as the results of a search from
+ * many folders, returns those. */
+- (NSArray *)subnodesToShowOfNode:(FSNode *)anode;
+
+/* Rows added to and removed from the top level of the list while it is
+ * shown, kept sorted, with the selection kept; for a list whose items do
+ * not come from one folder.  Nodes already listed are skipped. */
+- (void)addRowsForNodes:(NSArray *)nodes;
+- (void)removeRowsForPaths:(NSArray *)paths;
 - (NSDictionary *)readNodeInfo;
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk;
 - (void)reloadContents;

@@ -1,0 +1,7 @@
+GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
+
+# The search model is Foundation only and linked as its own object, so the
+# tests drive the shipped code rather than a copy of it.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder
+t_GWSearchQuery_OBJC_FILES += ../../Workspace/Finder/GWSearchQuery.m
+t_GWSearchResultSet_OBJC_FILES += ../../Workspace/Finder/GWSearchResultSet.m

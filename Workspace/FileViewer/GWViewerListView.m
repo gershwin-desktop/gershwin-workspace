@@ -93,9 +93,13 @@
 - (id)initWithFrame:(NSRect)rect 
           forViewer:(id)vwr
 {
-  self = [super initWithFrame: rect 
-              dataSourceClass: [GWViewerListViewDataSource class]];
-  
+  return [self initWithFrame:rect forViewer:vwr dataSourceClass:[GWViewerListViewDataSource class]];
+}
+
+- (id)initWithFrame:(NSRect)rect forViewer:(id)vwr dataSourceClass:(Class)dsclass
+{
+  self = [super initWithFrame:rect dataSourceClass:dsclass];
+
   if (self) {
 		viewer = vwr;
     manager = [GWViewersManager viewersManager];

@@ -878,3 +878,19 @@ for";
 "Left" = "Lewo";
 "Keep in Dock" = "Zachowaj w Docku";
 "Remove from Dock" = "Usuń z Docka";
+
+/* Search in a folder window */
+"Search:" = "Szukaj:";
+"This Computer" = "Ten komputer";
+"Contents" = "Zawartość";
+"File Name" = "Nazwa pliku";
+"Stop" = "Zatrzymaj";
+"Save" = "Zapisz";
+"Add a search criterion" = "Dodaj kryterium wyszukiwania";
+"1 item" = "1 element";
+"“%@”" = "„%@”";
+"Searching “%@”" = "Wyszukiwanie w „%@”";
+"image" = "Obraz";
+"movie" = "Film";
+"music" = "Muzyka";
+"document" = "Dokument tekstowy";

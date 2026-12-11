@@ -1251,3 +1251,17 @@
 "The name is too long for this disk." = "The name is too long for this disk.";
 
 "The disk could not be renamed." = "The disk could not be renamed.";
+
+/* Search in a folder window */
+"Search:" = "Search:";
+"This Computer" = "This Computer";
+"File Name" = "File Name";
+"Save" = "Save";
+"Add a search criterion" = "Add a search criterion";
+"1 item" = "1 item";
+"“%@”" = "“%@”";
+"Searching “%@”" = "Searching “%@”";
+"image" = "Image";
+"movie" = "Movie";
+"music" = "Music";
+"document" = "Text Document";

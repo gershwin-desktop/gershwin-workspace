@@ -1307,3 +1307,18 @@ for";
 "The name is too long for this disk." = "El nombre es demasiado largo para este disco.";
 
 "The disk could not be renamed." = "No se ha podido renombrar el disco.";
+
+/* Search in a folder window */
+"Search:" = "Buscar:";
+"This Computer" = "Este ordenador";
+"Contents" = "Contenido";
+"File Name" = "Nombre de archivo";
+"Save" = "Guardar";
+"Add a search criterion" = "Añadir un criterio de búsqueda";
+"1 item" = "1 elemento";
+"“%@”" = "«%@»";
+"Searching “%@”" = "Buscando en «%@»";
+"image" = "Imagen";
+"movie" = "Película";
+"music" = "Música";
+"document" = "Documento de texto";

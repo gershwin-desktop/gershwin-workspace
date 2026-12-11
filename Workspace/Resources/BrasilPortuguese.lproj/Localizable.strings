@@ -724,3 +724,17 @@
 "Right" = "Direita";
 "Keep in Dock" = "Manter no Dock";
 "Remove from Dock" = "Remover do Dock";
+
+/* Search in a folder window */
+"Search:" = "Buscar:";
+"This Computer" = "Este Computador";
+"File Name" = "Nome do Arquivo";
+"Save" = "Salvar";
+"Add a search criterion" = "Adicionar um critério de busca";
+"1 item" = "1 item";
+"“%@”" = "“%@”";
+"Searching “%@”" = "Buscando “%@”";
+"image" = "Imagem";
+"movie" = "Filme";
+"music" = "Música";
+"document" = "Documento de Texto";

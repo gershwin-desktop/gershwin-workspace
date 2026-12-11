@@ -4484,9 +4484,38 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     }
 }
 
+/* Find searches in the front folder window.  A spatial window shows one
+ * folder only, so its search opens a browsing window on that folder; with
+ * no folder window, one opens on the home folder. */
 - (void)showFinder:(id)sender
 {
-  [[Finder finder] activate];
+  NSString *folder = NSHomeDirectory();
+  NSWindow *win;
+  GWViewer *viewer = nil;
+
+  for (win in [NSApp orderedWindows]) {
+    id candidate = [vwrsManager viewerWithWindow:win];
+
+    if (candidate == nil || [win isVisible] == NO) {
+      continue;
+    }
+    if ([candidate isKindOfClass:[GWViewer class]]) {
+      viewer = candidate;
+    }
+    else {
+      folder = [[candidate shownFolderNode] path];
+    }
+    break;
+  }
+  if (viewer == nil) {
+    viewer = [vwrsManager viewerOfType:BROWSING
+                              showType:nil
+                               forNode:[FSNode nodeWithPath:folder]
+                         showSelection:NO
+                        closeOldViewer:nil
+                              forceNew:YES];
+  }
+  [viewer beginFind];
 }
 
 /* The key window's first responder takes an Edit menu command itself when

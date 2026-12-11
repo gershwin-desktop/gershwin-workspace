@@ -1388,3 +1388,18 @@
 "Turn Magnification Off" = "Vergroting uit";
 "Position on Screen" = "Positie op scherm";
 "Dock Preferences..." = "Dock-voorkeuren...";
+
+/* Search in a folder window */
+"Search:" = "Zoek:";
+"This Computer" = "Deze computer";
+"File Name" = "Bestandsnaam";
+"Stop" = "Stop";
+"Save" = "Bewaar";
+"Add a search criterion" = "Voeg een zoekcriterium toe";
+"1 item" = "1 onderdeel";
+"“%@”" = "“%@”";
+"Searching “%@”" = "Zoeken in “%@”";
+"image" = "Afbeelding";
+"movie" = "Film";
+"music" = "Muziek";
+"document" = "Tekstdocument";

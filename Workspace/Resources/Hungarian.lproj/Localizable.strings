@@ -766,3 +766,17 @@
 "Right" = "Jobbra";
 "Keep in Dock" = "Megtartás a Dockban";
 "Remove from Dock" = "Eltávolítás a Dockból";
+
+/* Search in a folder window */
+"Search:" = "Keresés:";
+"This Computer" = "Ez a számítógép";
+"File Name" = "Fájlnév";
+"Save" = "Mentés";
+"Add a search criterion" = "Keresési feltétel hozzáadása";
+"1 item" = "1 elem";
+"“%@”" = "„%@”";
+"Searching “%@”" = "Keresés itt: „%@”";
+"image" = "Kép";
+"movie" = "Film";
+"music" = "Zene";
+"document" = "Szöveges dokumentum";

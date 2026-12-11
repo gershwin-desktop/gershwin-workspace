@@ -726,3 +726,19 @@ for";
 "Right" = "Dreapta";
 "Keep in Dock" = "Păstrează în Dock";
 "Remove from Dock" = "Elimină din Dock";
+
+/* Search in a folder window */
+"Search:" = "Caută:";
+"This Computer" = "Acest calculator";
+"Contents" = "Conținut";
+"File Name" = "Nume fișier";
+"Stop" = "Oprește";
+"Save" = "Salvează";
+"Add a search criterion" = "Adaugă un criteriu de căutare";
+"1 item" = "1 element";
+"“%@”" = "„%@”";
+"Searching “%@”" = "Căutare în „%@”";
+"image" = "Imagine";
+"movie" = "Film";
+"music" = "Muzică";
+"document" = "Document text";

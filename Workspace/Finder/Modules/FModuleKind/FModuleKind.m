@@ -24,7 +24,9 @@
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
+
 #import "FinderModulesProtocol.h"
+#import "GWSearchKinds.h"
 
 static NSString *nibName = @"FModuleKind";
 
@@ -50,13 +52,13 @@ static NSString *nibName = @"FModuleKind";
 @implementation FModuleKind
 
 #define IS     0               
-#define IS_NOT 1         
+#define IS_NOT 1
 
-#define PLAIN 0         
-#define DIR   1         
-#define EXEC  2       
-#define LINK  3        
-#define APP   4        
+#define PLAIN GWSearchKindPlain
+#define DIR GWSearchKindFolder
+#define EXEC GWSearchKindTool
+#define LINK GWSearchKindLink
+#define APP GWSearchKindApplication
 
 - (void)dealloc
 {
@@ -92,6 +94,11 @@ static NSString *nibName = @"FModuleKind";
     [typePopUp insertItemWithTitle: NSLocalizedString(@"tool", @"") atIndex: 2];
     [typePopUp insertItemWithTitle: NSLocalizedString(@"symbolic link", @"") atIndex: 3];
     [typePopUp insertItemWithTitle: NSLocalizedString(@"application", @"") atIndex: 4];
+    [typePopUp insertItemWithTitle:NSLocalizedString(@"image", @"") atIndex:GWSearchKindImage];
+    [typePopUp insertItemWithTitle:NSLocalizedString(@"movie", @"") atIndex:GWSearchKindMovie];
+    [typePopUp insertItemWithTitle:NSLocalizedString(@"music", @"") atIndex:GWSearchKindMusic];
+    [typePopUp insertItemWithTitle:NSLocalizedString(@"document", @"")
+                           atIndex:GWSearchKindDocument];
     [typePopUp selectItemAtIndex: 0]; 
   }
   
@@ -181,14 +188,21 @@ static NSString *nibName = @"FModuleKind";
 {
   NSString *fileType = [attributes fileType];
   BOOL found = NO;
-  
-  if (fileType == NSFileTypeRegular) {
+
+  if (kind >= GWSearchKindImage) {
+    /* What a file holds is told by its name, as the file managers that
+     * write smart folders tell it; a folder holds no picture. */
+    found = ([fileType isEqual:NSFileTypeDirectory] == NO) &&
+            (GWSearchKindForExtension([path pathExtension]) == kind);
+  }
+  else if (fileType == NSFileTypeRegular) {
     if ([attributes filePosixPermissions] & PosixExecutePermission) {  
       found = (kind == EXEC);
     } else {
       found = (kind == PLAIN);
     }
-  } else if (fileType == NSFileTypeDirectory) {
+  }
+  else if (fileType == NSFileTypeDirectory) {
     CREATE_AUTORELEASE_POOL(arp);
 	  NSString *defApp = nil, *type = nil;
 		
@@ -202,10 +216,12 @@ static NSString *nibName = @"FModuleKind";
       found = (kind == DIR);  
 	  }
     RELEASE (arp);
-  } else if (fileType == NSFileTypeSymbolicLink) {
-    found = (kind == LINK);  
-  } else {
-    found = (kind == PLAIN);  
+  }
+  else if (fileType == NSFileTypeSymbolicLink) {
+    found = (kind == LINK);
+  }
+  else {
+    found = (kind == PLAIN);
   }
 
   return (how == IS) ? found : !found;

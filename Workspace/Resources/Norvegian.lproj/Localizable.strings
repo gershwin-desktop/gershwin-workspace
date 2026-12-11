@@ -764,3 +764,17 @@
 "Right" = "Høyre";
 "Keep in Dock" = "Behold i Dock";
 "Remove from Dock" = "Fjern fra Dock";
+
+/* Search in a folder window */
+"Search:" = "Søk:";
+"This Computer" = "Denne datamaskinen";
+"File Name" = "Filnavn";
+"Save" = "Lagre";
+"Add a search criterion" = "Legg til et søkekriterium";
+"1 item" = "1 objekt";
+"“%@”" = "«%@»";
+"Searching “%@”" = "Søker i «%@»";
+"image" = "Bilde";
+"movie" = "Film";
+"music" = "Musikk";
+"document" = "Tekstdokument";

@@ -62,9 +62,15 @@
 #import "GWViewSettingsManager.h"
 #import "GSFileMetadata.h"
 #import "GWViewerPrefs.h"
+#import "GWSearchController.h"
+#import "GWSearchResultsView.h"
 #if HAVE_ITEMFLOW
 #import "GWViewerItemFlow.h"
 #endif
+
+/* The search a window shows reports to the window. */
+@interface GWViewer () <GWSearchControllerWindow>
+@end
 
 #define DEFAULT_INCR 150
 #define MIN_WIN_H 300
@@ -179,7 +185,10 @@ static BOOL hasLastExtents_ = NO;
   RELEASE (itemFlow);
   RELEASE (vwrwin);
   RELEASE (viewerPrefs);
-  
+  [search invalidate];
+  RELEASE(search);
+  RELEASE(folderBeforeSearch);
+
   [super dealloc];
 }
 
@@ -678,6 +687,14 @@ static BOOL hasLastExtents_ = NO;
     l.content = list;
   }
 #endif
+  if (search != nil) {
+    NSRect bar;
+    NSRect list;
+
+    GWViewerSearchBarLayout(l.content, [[search bar] preferredHeight], &bar, &list);
+    [[search bar] setFrame:bar];
+    l.content = list;
+  }
   [nviewScroll setFrame: l.content];
   /* Without the path bar or the preview pane the content reaches the
    * window's corner, and so the grow box. */
@@ -685,23 +702,12 @@ static BOOL hasLastExtents_ = NO;
   [nviewScroll setNeedsDisplay: YES];
 }
 
-/* Makes a node view of the given type the window's content.  The scroll
- * view around it is set up for the type first: the column view scrolls
- * each column itself and moves sideways in the window's scroller, the
- * other views scroll in the window and leave the path bar its own. */
+/* Makes a node view of the given type the window's content. */
 - (void)installNodeViewOfType:(GWViewType)type
 {
   BOOL columns = (type == GWViewTypeBrowser);
 
-  [pathsView setOwnsScroller: (columns == NO)];
-  [pathsScroll setDelegate: (columns ? nil : pathsView)];
-
-  [nviewScroll setAutohidesScrollers: (columns == NO)];
-  [nviewScroll setHasHorizontalScroller: YES];
-  [nviewScroll setHasVerticalScroller: (columns == NO)];
-  [nviewScroll setBorderType: ((type == GWViewTypeIcon) ? NSNoBorder : NSBezelBorder)];
-  [nviewScroll setDrawsTopSeparator: NO];
-
+  [self prepareScrollForViewType:type];
   if (columns) {
     nodeView = [[GWViewerBrowser alloc] initWithBaseNode: baseNode
                                                 inViewer: self
@@ -718,6 +724,31 @@ static BOOL hasLastExtents_ = NO;
     nodeView = [[GWViewerListView alloc] initWithFrame: [[nviewScroll contentView] bounds]
                                              forViewer: self];
   }
+  [self takeNodeViewOfType:type];
+}
+
+/* The scroll view around a node view is set up for the view's type: the
+ * column view scrolls each column itself and moves sideways in the
+ * window's scroller, the other views scroll in the window and leave the
+ * path bar its own. */
+- (void)prepareScrollForViewType:(GWViewType)type
+{
+  BOOL columns = (type == GWViewTypeBrowser);
+
+  [pathsView setOwnsScroller:(columns == NO)];
+  [pathsScroll setDelegate:(columns ? nil : pathsView)];
+
+  [nviewScroll setAutohidesScrollers:(columns == NO)];
+  [nviewScroll setHasHorizontalScroller:YES];
+  [nviewScroll setHasVerticalScroller:(columns == NO)];
+  [nviewScroll setBorderType:((type == GWViewTypeIcon) ? NSNoBorder : NSBezelBorder)];
+  [nviewScroll setDrawsTopSeparator:NO];
+}
+
+/* Makes the node view just made, and owned by the caller, the window's
+ * content. */
+- (void)takeNodeViewOfType:(GWViewType)type
+{
   viewType = type;
 
   [nviewScroll setDocumentView: nodeView];
@@ -1135,8 +1166,20 @@ static BOOL hasLastExtents_ = NO;
     NS_ENDHANDLER
   }
 
-  node = [newsel objectAtIndex: 0];   
-     
+  node = [newsel objectAtIndex: 0];
+
+  if (search != nil) {
+    /* Results come from many folders: the path bar shows where the
+     * selected one is.  The folders shown are not the window's, so they
+     * are neither watched nor added to its history. */
+    if ([node isDirectory] == NO || [node isPackage] || [newsel count] > 1) {
+      node = [FSNode nodeWithPath:[node parentPath]];
+    }
+    [pathsView showPathComponents:pathBarComponents(baseNode, node) selection:newsel];
+    [[vwrwin toolbar] validateVisibleItems];
+    return;
+  }
+
   if (([node isDirectory] == NO) || [node isPackage] || ([newsel count] > 1)) {
     if ([node isEqual: baseNode] == NO) { // if baseNode is a package 
       node = [FSNode nodeWithPath: [node parentPath]];
@@ -1205,6 +1248,8 @@ static BOOL hasLastExtents_ = NO;
   if ([node isPackage] && ([node isEqual: baseNode] == NO)) {
     return;
   }
+  /* A folder in the path of a result is opened as the window's folder. */
+  [self endSearch];
 
   if (([node isEqual: baseNode] == NO) && ([node isSubnodeOfNode: baseNode] == NO)) {
     /* An item above the window's base leaves the folder the window was
@@ -1299,7 +1344,12 @@ static BOOL hasLastExtents_ = NO;
 - (void)nodeContentsDidChange:(NSDictionary *)info
 {
   NSString *operation = [info objectForKey: @"operation"];
-  
+
+  if (search != nil) {
+    [search resultsDidChange];
+    return;
+  }
+
   if ([nodeView isSingleNode]) {  
     NSString *source = [info objectForKey: @"source"];
     NSString *destination = [info objectForKey: @"destination"];
@@ -1335,6 +1385,10 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)watchedPathChanged:(NSDictionary *)info
 {
+  if (search != nil) {
+    [search resultsDidChange];
+    return;
+  }
   if (invalidated == NO) {
     if ([nodeView isSingleNode]) {
       NSString *path = [info objectForKey: @"path"];
@@ -1421,6 +1475,10 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)updateDefaults
 {
+  /* The results list is no folder's view; the folder searched in keeps
+   * the settings it had. */
+  if (search != nil)
+    return;
   if ([baseNode isValid])
     {
       NSMutableDictionary *updatedprefs = [nodeView updateNodeInfo: NO];
@@ -1529,6 +1587,7 @@ static BOOL hasLastExtents_ = NO;
   if (node == nil || [node isValid] == NO)
     return;
 
+  [self endSearch];
   [nodeView showContentsOfNode: node];
   [self scrollToBeginning];
   [self applySettingsOfShownFolder];
@@ -1577,6 +1636,7 @@ static BOOL hasLastExtents_ = NO;
   if (newBase == nil) {
     return;
   }
+  [self endSearch];
   if ([baseNode isEqual: newBase]) {
     [self activate];
     return;
@@ -1589,10 +1649,10 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)rebaseOnNode:(FSNode *)newBase
 {
-
-  /* Tear down watchers for the old base */
   NSUInteger i;
-  for (i = 0; i < [watchedNodes count]; i++) {
+
+  [self endSearch];
+  /* Tear down watchers for the old base */ for (i = 0; i < [watchedNodes count]; i++) {
     [gworkspace removeWatcherForPath: [[watchedNodes objectAtIndex: i] path]];
   }
   [watchedNodes removeAllObjects];
@@ -1635,6 +1695,188 @@ static BOOL hasLastExtents_ = NO;
   /* After the scroll to the top, which would drop a restored position. */
   [self applySettingsOfShownFolder];
   [self activate];
+}
+
+/* ---------------------------------------------------------------- search */
+
+- (BOOL)isSearching
+{
+  return (search != nil);
+}
+
+- (GWSearchController *)searchController
+{
+  return search;
+}
+
+/* The results list takes the folder view's place; it is a list in any
+ * view type, as results come from many folders. */
+- (void)installSearchResultsView
+{
+  if ([nodeView respondsToSelector:@selector(releaseScroller)]) {
+    [nodeView releaseScroller];
+  }
+  [nviewScroll setDocumentView:nil];
+  [self prepareScrollForViewType:GWViewTypeList];
+  nodeView = [[GWSearchResultsView alloc] initWithFrame:[[nviewScroll contentView] bounds]
+                                              forViewer:self];
+  [self takeNodeViewOfType:GWViewTypeList];
+  [vwrwin setResizeIncrements:GWViewerResizeIncrements(viewType, resizeIncrement)];
+}
+
+- (void)showSearchQuery:(GWSearchQuery *)query
+{
+  FSNode *folder;
+
+  if (search == nil) {
+    [nodeView stopRepNameEditing];
+    ASSIGN(folderBeforeSearch, [self shownFolderNode]);
+    viewTypeBeforeSearch = viewType;
+    [self installSearchResultsView];
+  }
+  else {
+    [search invalidate];
+    [[search bar] removeFromSuperview];
+    DESTROY(search);
+  }
+  folder = [FSNode nodeWithPath:[query folderPath]];
+  if ([folder isValid] == NO) {
+    folder = folderBeforeSearch;
+  }
+
+  search = [[GWSearchController alloc] initWithQuery:query window:self];
+  [[search bar] setAutoresizingMask:(NSViewWidthSizable | NSViewMinYMargin)];
+  [lowBox addSubview:[search bar]];
+  [nodeView showResultsOfSearchInNode:folder];
+  [search setResultsView:nodeView];
+  [self updatePreviewPaneForCurrentType];
+
+  DESTROY(lastSelection);
+  [self selectionChanged:[NSArray arrayWithObject:[nodeView shownNode]]];
+  [self setWindowTitleForNode:[nodeView shownNode]];
+  [toolbarController setSearchText:[query text]];
+  [search restart];
+}
+
+- (void)beginFind
+{
+  if (search == nil) {
+    [self showSearchQuery:[GWSearchQuery queryInFolder:[[self shownFolderNode] path]]];
+  }
+  [self activate];
+  [toolbarController focusSearchField];
+}
+
+- (void)searchForText:(NSString *)text
+{
+  if (search == nil) {
+    GWSearchQuery *query;
+
+    if ([text length] == 0) {
+      return;
+    }
+    query = [GWSearchQuery queryInFolder:[[self shownFolderNode] path]];
+    [query setText:text];
+    [self showSearchQuery:query];
+    return;
+  }
+  /* Clearing the field of a search typed in it shows the folder again;
+   * one with criteria of its own, or a smart folder, keeps searching. */
+  if ([text length] == 0 && [search smartFolderPath] == nil && [[[search query] rows] count] == 0) {
+    [self endSearch];
+    return;
+  }
+  [search setText:text];
+  [self setWindowTitleForNode:[nodeView shownNode]];
+}
+
+- (void)endSearch
+{
+  FSNode *folder = folderBeforeSearch;
+
+  if (search == nil) {
+    return;
+  }
+  [search invalidate];
+  [[search bar] removeFromSuperview];
+  DESTROY(search);
+
+  if ([folder isValid] == NO) {
+    folder = baseNode;
+  }
+  [nviewScroll setDocumentView:nil];
+  [self installNodeViewOfType:viewTypeBeforeSearch];
+  [vwrwin setResizeIncrements:GWViewerResizeIncrements(viewType, resizeIncrement)];
+  [nodeView showContentsOfNode:folder];
+  [self updatePreviewPaneForCurrentType];
+  [self scrollToBeginning];
+  [self applySettingsOfShownFolder];
+
+  DESTROY(lastSelection);
+  [self selectionChanged:[NSArray arrayWithObject:folder]];
+  [self setWindowTitleForNode:folder];
+  [toolbarController setSearchText:@""];
+  DESTROY(folderBeforeSearch);
+  [vwrwin makeFirstResponder:nodeView];
+}
+
+- (NSString *)titleForNode:(FSNode *)node
+{
+  if (search != nil) {
+    return [search title];
+  }
+  return [super titleForNode:node];
+}
+
+/* Results are shown as a list only. */
+- (BOOL)showsViewType:(GWViewType)type
+{
+  if (search != nil) {
+    return NO;
+  }
+  return [super showsViewType:type];
+}
+
+/* Back from a search typed in the window is the folder searched in. */
+- (void)goBackwardInHistory
+{
+  if (search != nil && [search smartFolderPath] == nil) {
+    [self endSearch];
+    return;
+  }
+  [super goBackwardInHistory];
+}
+
+- (BOOL)canLeaveSearchBackward
+{
+  return (search != nil && [search smartFolderPath] == nil);
+}
+
+/* The results list's columns are its own, not the folder's. */
+- (void)listViewOptionsDidChange:(NSNotification *)notification
+{
+  if (search != nil) {
+    return;
+  }
+  [super listViewOptionsDidChange:notification];
+}
+
+- (void)searchControllerNeedsLayout:(GWSearchController *)controller
+{
+  if (controller == search) {
+    [self updatePreviewPaneForCurrentType];
+  }
+}
+
+- (void)searchControllerDidChangeTitle:(GWSearchController *)controller
+{
+  if (controller == search) {
+    [self setWindowTitleForNode:[nodeView shownNode]];
+  }
+}
+
+- (void)searchControllerSave:(GWSearchController *)controller
+{
 }
 
 //
@@ -1749,6 +1991,8 @@ constrainMinCoordinate:(CGFloat)proposedMin
    * unmounted) closes the same way, only without its icon to shrink to. */
   [manager prepareCloseAnimationForViewer: self];
   if (invalidated == NO) {
+    /* The folder searched in is what the window keeps settings for. */
+    [self endSearch];
     closing = YES;
     [self updateDefaults];
     [toolbarController invalidate];
@@ -1784,6 +2028,19 @@ constrainMinCoordinate:(CGFloat)proposedMin
        * the same window. */
       if ((count == 1) && (newv == NO)) {
         FSNode *node = [selection objectAtIndex: 0];
+
+        /* A folder found opens as the window's folder, and Back returns
+         * to the folder searched in. */
+        if (search != nil && [node isDirectory] && ([node isPackage] == NO)) {
+          [self endSearch];
+          if ([node isEqual:baseNode] || [node isSubnodeOfNode:baseNode]) {
+            [self navigateToNode:node];
+          }
+          else {
+            [self openNodeInPlace:node];
+          }
+          return;
+        }
         if ([node isDirectory] && ([node isPackage] == NO)
             && [nodeView respondsToSelector: @selector(showContentsOfNode:)]) {
           [nodeView showContentsOfNode: node];
@@ -2123,6 +2380,12 @@ constrainMinCoordinate:(CGFloat)proposedMin
                     || sel_isEqual(action, @selector(makeAliasFiles:))
                     || sel_isEqual(action, @selector(recycleFiles:))
                         || sel_isEqual(action, @selector(deleteFiles:))) {
+      /* With no result selected, the selection is the folder searched in,
+       * which is not shown and so not what these act on. */
+      if (search != nil && [lastSelection count] == 1 &&
+          [[lastSelection objectAtIndex:0] isEqual:[nodeView shownNode]]) {
+        return NO;
+      }
       if (lastSelection && [lastSelection count]
               && ([lastSelection isEqual: baseNodeArray] == NO)) {
         return ([[baseNode path] isEqual: [gworkspace trashPath]] == NO);
@@ -2177,6 +2440,10 @@ constrainMinCoordinate:(CGFloat)proposedMin
 
     } else if (sel_isEqual(action, @selector(newFolder:))
                                   || sel_isEqual(action, @selector(newFile:))) {
+      /* Search results are no folder to make anything in. */
+      if (search != nil) {
+        return NO;
+      }
       if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
         return [[nodeView shownNode] isWritable];
       }

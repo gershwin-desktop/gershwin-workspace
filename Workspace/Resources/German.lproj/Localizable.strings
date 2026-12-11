@@ -1286,3 +1286,17 @@
 "The name is too long for this disk." = "Der Name ist f\u00fcr diesen Datentr\u00e4ger zu lang.";
 
 "The disk could not be renamed." = "Der Datentr\u00e4ger konnte nicht umbenannt werden.";
+
+/* Search in a folder window */
+"Search:" = "Suchen:";
+"This Computer" = "Dieser Computer";
+"File Name" = "Dateiname";
+"Save" = "Sichern";
+"Add a search criterion" = "Suchkriterium hinzufügen";
+"1 item" = "1 Objekt";
+"“%@”" = "„%@“";
+"Searching “%@”" = "Suche in „%@“";
+"image" = "Bild";
+"movie" = "Film";
+"music" = "Musik";
+"document" = "Textdokument";

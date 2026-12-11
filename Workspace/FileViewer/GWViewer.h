@@ -40,11 +40,12 @@
 @class GWViewerBrowserPreview;
 @class GWViewerToolbar;
 @class GWViewerItemFlow;
+@class GWSearchController;
+@class GWSearchQuery;
 @class NSView;
 @class Workspace;
 
-@interface GWViewer : GWViewerBase
-{
+@interface GWViewer : GWViewerBase {
   GWViewerSplit *split;
   GWViewerSidebar *sidebar;
   float sidebarWidth;
@@ -76,6 +77,11 @@
   /* Set when the folder opened without stored geometry: it is then arranged
    * once, before it is first shown. */
   BOOL arrangeLogicallyPending;
+  /* Set while the window shows search results in place of a folder; the
+   * folder and its view come back when the search ends. */
+  GWSearchController *search;
+  FSNode *folderBeforeSearch;
+  GWViewType viewTypeBeforeSearch;
 }
 
 - (id)initForNode:(FSNode *)node
@@ -139,6 +145,23 @@
 - (void)columnsWidthChanged:(NSNotification *)notification;
 
 - (void)updateDefaults;
+
+/* Search in the window: the results take the folder's place under a
+ * search bar until the search ends. */
+- (BOOL)isSearching;
+- (GWSearchController *)searchController;
+/* Shows the results of a query, in place of the folder or the search the
+ * window shows. */
+- (void)showSearchQuery:(GWSearchQuery *)query;
+/* What File > Find does: a search in the shown folder, typed in the
+ * window's search field. */
+- (void)beginFind;
+/* The text typed in the window's search field. */
+- (void)searchForText:(NSString *)text;
+/* Shows the folder the window showed before the search. */
+- (void)endSearch;
+/* Back ends the search rather than stepping in the history. */
+- (BOOL)canLeaveSearchBackward;
 
 @end
 

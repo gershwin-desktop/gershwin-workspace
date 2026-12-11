@@ -793,3 +793,18 @@
 "Dock Preferences..." = "Dock環境設定...";
 "Keep in Dock" = "Dockに追加";
 "Remove from Dock" = "Dockから削除";
+
+/* Search in a folder window */
+"Search:" = "検索:";
+"This Computer" = "このコンピュータ";
+"File Name" = "ファイル名";
+"Stop" = "停止";
+"Save" = "保存";
+"Add a search criterion" = "検索条件を追加";
+"1 item" = "1 項目";
+"“%@”" = "「%@」";
+"Searching “%@”" = "「%@」を検索中";
+"image" = "イメージ";
+"movie" = "ムービー";
+"music" = "ミュージック";
+"document" = "テキスト書類";

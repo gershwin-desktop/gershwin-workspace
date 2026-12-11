@@ -869,3 +869,17 @@
 "Dock Preferences..." = "Agordoj de la Doko...";
 "Keep in Dock" = "Teni en la Doko";
 "Remove from Dock" = "Forigi el la Doko";
+
+/* Search in a folder window */
+"Search:" = "Serĉi:";
+"This Computer" = "Ĉi tiu komputilo";
+"File Name" = "Dosiernomo";
+"Save" = "Konservi";
+"Add a search criterion" = "Aldoni serĉkriterion";
+"1 item" = "1 ero";
+"“%@”" = "“%@”";
+"Searching “%@”" = "Serĉante en “%@”";
+"image" = "Bildo";
+"movie" = "Filmo";
+"music" = "Muziko";
+"document" = "Teksta dokumento";

@@ -165,6 +165,7 @@ columnTypeByColumnId(void)
 
 @interface FSNListViewDataSource (ExpansionPrivate)
 - (void)loadExpandedFoldersReloadingUnder:(NSString *)prefix;
+- (void)reloadRowsKeepingSelection;
 - (void)loadExpandedFolders:(BOOL)reloadAll;
 - (void)watchExpandedFolders;
 - (void)watchFolders:(NSSet *)paths;
@@ -2541,7 +2542,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
   [listView deselectAll: self];
 
-  nodes = [anode lazySubNodes];
+  nodes = [self subnodesToShowOfNode:anode];
   [nodeReps removeAllObjects];
   generation++;   /* pending loader items for the old contents are stale */
 
@@ -2557,6 +2558,52 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
   DESTROY (lastSelection);
   [self selectionDidChange];
+}
+
+- (NSArray *)subnodesToShowOfNode:(FSNode *)anode
+{
+  return [anode lazySubNodes];
+}
+
+- (void)addRowsForNodes:(NSArray *)nodes
+{
+  NSString *root = [rowModel rootKey];
+  NSUInteger i;
+
+  if (root == nil || [nodes count] == 0) {
+    return;
+  }
+  for (i = 0; i < [nodes count]; i++) {
+    FSNode *anode = [nodes objectAtIndex:i];
+    FSNListViewNodeRep *rep;
+
+    if ([rowModel itemWithKey:[anode path]] != nil) {
+      continue;
+    }
+    rep = [self newRepForSubnode:anode];
+    if (rep != nil) {
+      [rowModel addChild:rep toKey:root];
+      RELEASE(rep);
+    }
+  }
+  generation++;
+  [self reloadRowsKeepingSelection];
+}
+
+- (void)removeRowsForPaths:(NSArray *)paths
+{
+  BOOL removed = NO;
+  NSUInteger i;
+
+  for (i = 0; i < [paths count]; i++) {
+    if ([rowModel removeItemWithKey:[paths objectAtIndex:i]] != nil) {
+      removed = YES;
+    }
+  }
+  if (removed) {
+    [self reloadRowsKeepingSelection];
+    [self selectionDidChange];
+  }
 }
 
 - (NSDictionary *)readNodeInfo
