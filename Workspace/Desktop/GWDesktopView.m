@@ -2083,7 +2083,11 @@ static CGFloat desktopScaleFactor(void)
   [toPixels scaleBy: 1.0 / dsf];
   [toPixels translateXBy: origin.x yBy: origin.y];
   [toPixels concat];
-  [ctx setImageInterpolation: NSImageInterpolationHigh];
+  /* The default filter averages all the pixels a picture is reduced from,
+   * as the highest one does, at a fraction of its cost.  The picture is
+   * rendered before the desktop is first shown, and that cost grows with
+   * the monitor's pixels. */
+  [ctx setImageInterpolation: NSImageInterpolationDefault];
 
   if (style == BackImageTileStyle
       && imagePixels.width < pixels.width && imagePixels.height < pixels.height)
