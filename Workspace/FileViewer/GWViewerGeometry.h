@@ -42,3 +42,13 @@ GWViewerBoxLayout GWViewerBoxLayoutForSize(NSSize size,
  * more than half, the list under it the rest, but always room for a few
  * rows; a carousel too low to show anything is left out. */
 void GWViewerItemFlowLayout(NSRect content, NSRect *carousel, NSRect *list);
+
+/* Moves the picture in a top-down bitmap of 8-bit samples, alpha last in
+ * each pixel, down until its lowest visible row is the bitmap's last row,
+ * and clears the rows freed at the top.  Item Flow mirrors a picture at its
+ * bottom edge, so an icon with transparent space under it would float above
+ * its reflection.  Rows only a quarter opaque or less, such as an icon's
+ * soft shadow, count as empty and fall off the bottom.  Returns how many
+ * rows it moved; a picture with nothing visible is not moved. */
+NSUInteger GWViewerItemFlowSettlePicture(unsigned char *pixels, NSUInteger height,
+                                         NSUInteger bytesPerRow, NSUInteger bytesPerPixel);

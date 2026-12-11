@@ -7,6 +7,7 @@
  */
 
 #import "GWViewerItemFlow.h"
+#import "GWViewerGeometry.h"
 #import "FSNListView.h"
 #import "FSNSelectionModel.h"
 #import "FSNode.h"
@@ -278,6 +279,11 @@ static const CGFloat GWItemFlowCaptionHeight = 38;
       initWithFocusedViewRect:NSMakeRect(0, 0, GWItemFlowPictureSide, GWItemFlowPictureSide)];
   [picture unlockFocus];
   RELEASE(picture);
+  if ([bitmap bitsPerSample] == 8 && [bitmap hasAlpha] && ![bitmap isPlanar] &&
+      ([bitmap bitmapFormat] & NSAlphaFirstBitmapFormat) == 0) {
+    GWViewerItemFlowSettlePicture([bitmap bitmapData], [bitmap pixelsHigh], [bitmap bytesPerRow],
+                                  [bitmap bitsPerPixel] / 8);
+  }
 
   picture = [[NSImage alloc] initWithSize:NSMakeSize(GWItemFlowPictureSide, GWItemFlowPictureSide)];
   [picture addRepresentation:bitmap];

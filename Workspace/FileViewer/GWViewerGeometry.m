@@ -6,6 +6,8 @@
 
 #import "GWViewerGeometry.h"
 
+#include <string.h>
+
 const int GWViewerBrowserInitialColumns = 3;
 
 NSSize
@@ -54,4 +56,32 @@ GWViewerItemFlowLayout(NSRect content, NSRect *carousel, NSRect *list)
 
   *list = NSMakeRect(NSMinX(content), NSMinY(content), NSWidth(content), height - carouselH);
   *carousel = NSMakeRect(NSMinX(content), NSMaxY(*list), NSWidth(content), carouselH);
+}
+
+NSUInteger
+GWViewerItemFlowSettlePicture(unsigned char *pixels, NSUInteger height, NSUInteger bytesPerRow,
+                              NSUInteger bytesPerPixel)
+{
+  /* Fainter than this, a row is an icon's soft shadow, not the picture. */
+  const unsigned char visibleAlpha = 64;
+  NSUInteger empty = 0;
+
+  while (empty < height) {
+    const unsigned char *row = pixels + (height - 1 - empty) * bytesPerRow;
+    BOOL visible = NO;
+
+    for (NSUInteger x = bytesPerPixel - 1; x < bytesPerRow && !visible; x += bytesPerPixel) {
+      visible = (row[x] >= visibleAlpha);
+    }
+    if (visible) {
+      break;
+    }
+    empty++;
+  }
+  if (empty == 0 || empty == height) {
+    return 0;
+  }
+  memmove(pixels + empty * bytesPerRow, pixels, (height - empty) * bytesPerRow);
+  memset(pixels, 0, empty * bytesPerRow);
+  return empty;
 }
