@@ -132,3 +132,8 @@ t_GWVolumeNaming_INCLUDE_DIRS += -I../../Workspace/FileViewer -I../../Tools/volu
 t_GWVolumeNaming_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
                                ../../Workspace/GWUnmountHelper.m
 t_GWVolumeNaming_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui
+
+# t_AppImageLoadCost #includes AppImageIconProvider.m like the tests above,
+# to see what its +load leaves done before main.
+t_AppImageLoadCost_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui $(GW_SQUASHFS_LIBS)
+t_AppImageLoadCost_OBJCFLAGS += $(GW_SQUASHFS_FLAGS)
