@@ -9,6 +9,7 @@
 #import "FSNode.h"
 #import "FSNodeRep.h"
 #import "GWNavigationHistory.h"
+#import "GWToolbarButton.h"
 #import "GWViewer.h"
 #import "GWViewerToolbarModel.h"
 #import "GWViewerWindow.h"
@@ -16,7 +17,6 @@
 
 /* Bordered controls that look alike next to each other; the search field
  * keeps the text field height. */
-static const CGFloat kControlHeight = METRICS_BUTTON_HEIGHT;
 static const CGFloat kButtonWidth = 36.0;
 static const CGFloat kPullDownWidth = 44.0;
 static const CGFloat kSegmentWidth = 28.0;
@@ -90,42 +90,6 @@ static NSString *const kViewModeToolTips[] = {
 };
 
 enum { kBackSegment = 0, kForwardSegment = 1 };
-
-/* A bordered button that drops its menu below itself on a press.  A
- * GNUstep pull-down lists its title item as an empty first entry, which a
- * toolbar menu of commands has no use for. */
-@interface GWToolbarMenuButton : NSButton
-@end
-
-@implementation GWToolbarMenuButton
-
-- (void)mouseDown:(NSEvent *)event
-{
-  NSRect bounds = [self bounds];
-  NSPoint corner;
-  NSEvent *at;
-
-  if ([self isEnabled] == NO || [self menu] == nil)
-    return;
-
-  corner = NSMakePoint(NSMinX(bounds), [self isFlipped] ? NSMaxY(bounds) : NSMinY(bounds));
-  corner = [self convertPoint:corner toView:nil];
-  at = [NSEvent mouseEventWithType:NSLeftMouseDown
-                          location:corner
-                     modifierFlags:0
-                         timestamp:[event timestamp]
-                      windowNumber:[[self window] windowNumber]
-                           context:nil
-                       eventNumber:[event eventNumber]
-                        clickCount:1
-                          pressure:1.0];
-
-  [self highlight:YES];
-  [NSMenu popUpContextMenu:[self menu] withEvent:at forView:self];
-  [self highlight:NO];
-}
-
-@end
 
 /* NSToolbarItem leaves items with a view of their own unvalidated, but the
  * segments, buttons and menus here must follow the window, so every item
@@ -208,33 +172,6 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 
 /* ---------------------------------------------------------------- items */
 
-- (NSButton *)buttonWithImage:(NSString *)imageName
-{
-  NSButton *button =
-      [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, kButtonWidth, kControlHeight)];
-
-  [button setButtonType:NSMomentaryPushInButton];
-  [button setBezelStyle:NSTexturedRoundedBezelStyle];
-  [button setImagePosition:NSImageOnly];
-  [button setImage:[NSImage imageNamed:imageName]];
-  [button setRefusesFirstResponder:YES];
-  return [button autorelease];
-}
-
-- (GWToolbarMenuButton *)menuButtonWithImage:(NSString *)imageName
-{
-  GWToolbarMenuButton *button =
-      [[GWToolbarMenuButton alloc] initWithFrame:NSMakeRect(0, 0, kPullDownWidth, kControlHeight)];
-
-  [button setButtonType:NSMomentaryPushInButton];
-  [button setBezelStyle:NSTexturedRoundedBezelStyle];
-  [button setImagePosition:NSImageOnly];
-  [button setImage:[NSImage imageNamed:imageName]];
-  [button setRefusesFirstResponder:YES];
-  [button setMenu:[[[NSMenu alloc] initWithTitle:@""] autorelease]];
-  return [button autorelease];
-}
-
 /* GSToolbarView makes an item at least 60 points and its label wide, even
  * when only icons are shown, but shares out the flexible space by the
  * items' minimum sizes; a minimum below the width the item really gets
@@ -282,7 +219,7 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 - (NSToolbarItem *)backForwardItem
 {
   NSSegmentedControl *control = [[[NSSegmentedControl alloc]
-      initWithFrame:NSMakeRect(0, 0, kSegmentWidth * 2, kControlHeight)] autorelease];
+      initWithFrame:NSMakeRect(0, 0, kSegmentWidth * 2, GWToolbarControlHeight())] autorelease];
   NSToolbarItem *item;
 
   [control setSegmentCount:2];
@@ -307,7 +244,7 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 {
   NSUInteger count = sizeof(kViewModeSegments) / sizeof(kViewModeSegments[0]);
   NSSegmentedControl *control = [[[NSSegmentedControl alloc]
-      initWithFrame:NSMakeRect(0, 0, kSegmentWidth * count, kControlHeight)] autorelease];
+      initWithFrame:NSMakeRect(0, 0, kSegmentWidth * count, GWToolbarControlHeight())] autorelease];
   NSUInteger i;
 
   [control setSegmentCount:count];
@@ -327,11 +264,11 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 
 - (NSToolbarItem *)actionItem
 {
-  GWToolbarMenuButton *button = [self menuButtonWithImage:@"GWToolbarAction"];
+  GWToolbarMenuButton *button = [GWToolbarMenuButton buttonWithImageNamed:@"GWToolbarAction" width:kPullDownWidth];
   NSMenu *menu = [button menu];
   NSMenuItem *menuItem;
 
-  [button setFrameSize:NSMakeSize([self lookInsideAndActionWidth], kControlHeight)];
+  [button setFrameSize:NSMakeSize([self lookInsideAndActionWidth], GWToolbarControlHeight())];
 
   /* The same actions as the menu bar, sent along the responder chain so
    * they reach the window or Workspace exactly as the menu items do and
@@ -368,7 +305,7 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 {
   return [self itemWithIdentifier:GWToolbarPathItemIdentifier
                             label:NSLocalizedString(@"Path", @"")
-                             view:[self menuButtonWithImage:@"GWToolbarPath"]];
+                             view:[GWToolbarMenuButton buttonWithImageNamed:@"GWToolbarPath" width:kPullDownWidth]];
 }
 
 - (NSToolbarItem *)searchItem
@@ -395,10 +332,10 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 
 - (NSToolbarItem *)buttonItemForSpec:(const GWToolbarButtonSpec *)spec
 {
-  NSButton *button = [self buttonWithImage:spec->imageName];
+  NSButton *button = [GWToolbarButton buttonWithImageNamed:spec->imageName width:kButtonWidth];
 
   if (*spec->identifier == GWToolbarLookInsideItemIdentifier)
-    [button setFrameSize:NSMakeSize([self lookInsideAndActionWidth], kControlHeight)];
+    [button setFrameSize:NSMakeSize([self lookInsideAndActionWidth], GWToolbarControlHeight())];
   [button setAction:sel_registerName(spec->action)];
   /* The window forwards to its viewer as it does for the menus; the
    * application-wide actions go to Workspace. */

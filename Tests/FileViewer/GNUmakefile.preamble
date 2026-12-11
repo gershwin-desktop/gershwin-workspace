@@ -108,3 +108,6 @@ t_GWViewerIconsViewResize_TOOL_LIBS += -lFSNode -lgnustep-gui
 # and drives them together, like t_GWViewerIconsViewResize.
 t_GWSpatialScrollResize_INCLUDE_DIRS += -I../../Workspace/Desktop
 t_GWSpatialScrollResize_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# t_GWToolbarButton includes GWToolbarButton.m and fits real buttons.
+t_GWToolbarButton_TOOL_LIBS += -lgnustep-gui
