@@ -33,6 +33,7 @@
 #import "FSNMetadataProvider.h"
 #import "FSNIconPositionStore.h"
 #import "GWDesktopView.h"
+#import "GWDesktopBackImageBitmap.h"
 #import "GWDesktopBackImageGeometry.h"
 #import "GWDesktopGridGeometry.h"
 #import "GWVolumeRemovalTracker.h"
@@ -1912,6 +1913,25 @@ static CGFloat desktopScaleFactor(void)
 
 - (void)createBackImage:(NSImage *)image
 {
+  /* Each bitmap in the form the backend draws without converting it. */
+  NSArray *reps = [[image representations] copy];
+  NSEnumerator *e = [reps objectEnumerator];
+  NSImageRep *rep;
+
+  while ((rep = [e nextObject]) != nil)
+    {
+      if ([rep isKindOfClass: [NSBitmapImageRep class]])
+        {
+          NSBitmapImageRep *plain = GWDesktopPlainBitmap((NSBitmapImageRep *)rep);
+
+          if (plain != rep)
+            {
+              [image removeRepresentation: rep];
+              [image addRepresentation: plain];
+            }
+        }
+    }
+  RELEASE (reps);
   /* A cached image is drawn through a hidden backend window the size of the
    * wallpaper, and the X server keeps two pixmaps of that size for it for the
    * whole session. The wallpaper is drawn from its bitmap instead. */
