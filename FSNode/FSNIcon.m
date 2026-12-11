@@ -279,11 +279,7 @@ static void FSNForgetForeignWindowAnswer(void)
       _placementData = [[FSNIconItemData alloc] init];
       [_placementData setFilename: [anode name]];
 
-      /* Load Finder label color eagerly from the metadata provider */
-      ASSIGN (tagColor,
-              [[[FSNodeRep sharedInstance] metadataProvider]
-                labelColorForPath: [anode path]]);
-      [self loadLabelIndex];
+      [self reloadLabel];
 
       dndSource = dndsrc;
       acceptDnd = dndaccept;
@@ -922,6 +918,14 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 /* The metadata provider hands out the colour; the number behind it is an
  * optional second question, which a provider that cannot answer leaves as
  * "no label". */
+- (void)reloadLabel
+{
+  ASSIGN (tagColor, [[fsnodeRep metadataProvider] labelColorForPath: [node path]]);
+  labelChecked = YES;
+  [self loadLabelIndex];
+  [self setNeedsDisplay: YES];
+}
+
 - (void)loadLabelIndex
 {
   id<FSNMetadataProvider> provider = [fsnodeRep metadataProvider];
@@ -1532,8 +1536,6 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self stopWatchingCurrentNode];
   DESTROY (selection);
   DESTROY (selectionTitle);
-  DESTROY (tagColor);
-  labelChecked = NO;
 
   ASSIGN (node, anode);
   if (decorated)
@@ -1545,14 +1547,9 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self updateBadgeCount];
   [self startWatchingCurrentNode];
 
-  /* Reload label colour eagerly from the metadata provider,
-   * same as initForNode: does, rather than deferring to
-   * drawRect: — so colour labels survive updateIcons and
-   * other setNode: callers even if the view isn't redrawn. */
-  ASSIGN (tagColor,
-           [[[FSNodeRep sharedInstance] metadataProvider]
-             labelColorForPath: [anode path]]);
-  [self loadLabelIndex];
+  /* Read eagerly rather than at the next draw, so the label survives
+   * updateIcons and other setNode: callers even without a redraw. */
+  [self reloadLabel];
 
   if (showsItemInfo && decorated)
     {

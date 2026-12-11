@@ -225,6 +225,10 @@
 - (void)setLabelIndex:(NSInteger)index;
 - (NSInteger)labelIndex;
 
+/* Reads the item's label again: for an icon that outlives a reload, such
+ * as a disk's on the Desktop, after its label changed. */
+- (void)reloadLabel;
+
 - (int)compareAccordingToCrDate:(id)aIcon;
 
 /* Labelled items before unlabelled ones, by label index. */

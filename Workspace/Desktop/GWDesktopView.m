@@ -1367,6 +1367,12 @@ static CGFloat desktopScaleFactor(void)
 	  [icon removeFromSuperview];
 	  [icons removeObject: icon];
 	}
+      else
+	{
+	  /* A disk's icon is kept, not made again, so it reads the label
+	   * it may have been given since. */
+	  [icon reloadLabel];
+	}
       i--;
     }
 

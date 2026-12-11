@@ -16,17 +16,24 @@
 #import "FSNMetadataProvider.h"
 
 @interface LabelProvider : NSObject <FSNMetadataProvider>
+{
+@public
+  NSInteger label;
+}
 @end
 
 @implementation LabelProvider
-- (NSColor *)labelColorForPath:(NSString *)path { return nil; }
+- (NSColor *)labelColorForPath:(NSString *)path
+{
+  return (label != 0) ? [NSColor redColor] : nil;
+}
 - (BOOL)isInvisibleAtPath:(NSString *)path { return NO; }
 - (NSImage *)customIconForPath:(NSString *)path { return nil; }
 - (NSPoint)iconPositionForPath:(NSString *)path { return NSMakePoint(-1, -1); }
 - (void)invalidateCaches { }
 - (NSInteger)labelIndexForPath:(NSString *)path
 {
-  return 3;
+  return label;
 }
 @end
 
@@ -51,6 +58,7 @@ main(void)
   path = [NSTemporaryDirectory () stringByAppendingPathComponent:
            [NSString stringWithFormat: @"t_FSNIconLabelIndex_%d", (int)getpid ()]];
   [@"x" writeToFile: path atomically: YES];
+  provider->label = 3;
   [rep setMetadataProvider: provider];
 
   icon = [[FSNIcon alloc] initForNode: [FSNode nodeWithPath: path]
@@ -67,6 +75,17 @@ main(void)
 
   PASS ([icon labelIndex] == 3,
         "MI-FSN-70 the icon takes the provider's scalar label number as is");
+
+  /* An icon kept across a reload (a disk's on the Desktop) is told to read
+   * its label again after the label changed. */
+  provider->label = 0;
+  [icon reloadLabel];
+  PASS ([icon labelIndex] == 0 && [icon tagColor] == nil,
+        "an icon that reads its label again loses a label taken away");
+  provider->label = 2;
+  [icon reloadLabel];
+  PASS ([icon labelIndex] == 2 && [icon tagColor] != nil,
+        "an icon that reads its label again shows a label given since");
 
   [rep setMetadataProvider: nil];
   [icon release];
