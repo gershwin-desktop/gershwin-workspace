@@ -33,3 +33,10 @@ t_TransportCopier_OBJC_FILES += ../../Operation/GWMetadataCopier.m \
                                 ../../GWMetadata/GWMetaXattr.m \
                                 ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m $(DSSTORE_SRC)
 t_TransportCopier_TOOL_LIBS += -lgnustep-gui
+
+# A move across filesystems that skipped a file keeps its source.
+t_MoveKeepsSkippedSource_OBJC_FILES += ../../Operation/GWMetadataCopier.m \
+                                       ../../GWMetadata/GSAppleDouble.m \
+                                       ../../GWMetadata/GWMetaXattr.m \
+                                       ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m $(DSSTORE_SRC)
+t_MoveKeepsSkippedSource_TOOL_LIBS += -lgnustep-gui

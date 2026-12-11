@@ -530,6 +530,11 @@ warnAboutCommentRecord(NSString *path, NSError *error)
         *metadataError = error;
       return NO;
     }
+  if ([handler conformsToProtocol: @protocol(GWMoveSourceGuard)]
+      && ![handler metadataCopier: self mayRemoveSourceOfPath: srcPath])
+    {
+      return NO;
+    }
   if (![fm removeFileAtPath: srcPath handler: handler])
     return NO;
   [self finishMoveOfItemAtPath: srcPath

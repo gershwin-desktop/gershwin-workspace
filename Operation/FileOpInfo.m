@@ -482,14 +482,24 @@ static NSBundle *stringsBundle = nil;
   return s;
 }
 
-- (NSInteger)askToSkipItem:(NSString *)name afterError:(NSString *)error
+- (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error
 {
   NSString *title = [NSString stringWithFormat:
     FOString(@"The operation can’t be completed because of a problem with “%@”."), name];
 
-  return NSRunAlertPanel(title, @"%@",
-                         FOString(@"Skip"), FOString(@"Stop"), nil,
-                         [FileOpInfo sentenceForError: error]);
+  NSInteger result = NSRunAlertPanel(title, @"%@",
+                                     FOString(@"Skip"), FOString(@"Skip All"), FOString(@"Stop"),
+                                     [FileOpInfo sentenceForError: error]);
+
+  if (result == NSAlertDefaultReturn)
+    {
+      return FileOpErrorAnswerSkip;
+    }
+  if (result == NSAlertAlternateReturn)
+    {
+      return FileOpErrorAnswerSkipAll;
+    }
+  return FileOpErrorAnswerStop;
 }
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message
@@ -1306,6 +1316,11 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
     }
 }
 
+- (void)beginItem
+{
+  skippedBeforeItem = skippedErrors;
+}
+
 - (NSData *)processedFiles
 {
   return [NSArchiver archivedDataWithRootObject: procfiles];
@@ -1671,13 +1686,17 @@ filename = [fileinfo objectForKey: @"name"];
 - (BOOL)moveItem:(NSString *)src to:(NSString *)dst
 {
   NSError *error = nil;
-  BOOL moved = [metaCopier moveItemAtPath: src
-                                   toPath: dst
-                                  handler: self
-                            metadataError: &error];
+  BOOL moved;
 
-  if (error != nil && ![self continueAfterMetadataError: error])
-    [control setStopped: YES];
+  [self beginItem];
+  moved = [metaCopier moveItemAtPath: src
+                              toPath: dst
+                             handler: self
+                       metadataError: &error];
+  if (error != nil)
+    {
+      [self continueAfterMetadataError: error];
+    }
   return moved;
 }
 
@@ -1689,30 +1708,32 @@ filename = [fileinfo objectForKey: @"name"];
                                    handler: self
                              metadataError: &error];
 
-  if (error != nil && ![self continueAfterMetadataError: error])
-    [control setStopped: YES];
+  if (error != nil)
+    {
+      [self continueAfterMetadataError: error];
+    }
   return copied;
 }
 
 /* As -moveItem:to: decides for a move across filesystems: an item whose
- * metadata did not make it keeps its source. */
+ * metadata did not make it, or that lost a file to a skipped error, keeps
+ * its source. */
 - (BOOL)copyItemForMove:(NSString *)src to:(NSString *)dst
 {
   NSError *error = nil;
-  BOOL copied = [metaCopier copyItemAtPath: src
-                                    toPath: dst
-                                   handler: self
-                             metadataError: &error];
+  BOOL copied;
 
+  [self beginItem];
+  copied = [metaCopier copyItemAtPath: src
+                               toPath: dst
+                              handler: self
+                        metadataError: &error];
   if (error != nil)
     {
-      if (![self continueAfterMetadataError: error])
-        {
-          [control setStopped: YES];
-        }
+      [self continueAfterMetadataError: error];
       return NO;
     }
-  return copied;
+  return copied && [self metadataCopier: metaCopier mayRemoveSourceOfPath: src];
 }
 
 - (BOOL)hasDeviceWork
@@ -1849,13 +1870,48 @@ filename = [fileinfo objectForKey: @"name"];
   [self reportProgressNow: NO];
 }
 
-- (BOOL)continueAfterMetadataError:(NSError *)error
+/* What the user wants done about an error with the item at path: YES goes
+ * on without it. Stop ends the whole operation, so the file manager may
+ * not go on with the rest of the item either, and nothing is asked any
+ * more. */
+- (BOOL)proceedAfterError:(NSString *)error withItemAtPath:(NSString *)path
 {
-  NSString *path = [[error userInfo] objectForKey: NSFilePathErrorKey];
+  FileOpErrorAnswer answer;
 
-  return [fileOp askToSkipItem: [path lastPathComponent]
-                    afterError: [error localizedDescription]]
-           == NSAlertDefaultReturn;
+  if ([control isStopped])
+    {
+      return NO;
+    }
+  if (skipsAllErrors == NO)
+    {
+      /* What was copied so far goes onto the device before the user is
+       * asked: the user may pull the stick at the alert. */
+      if ([self hasDeviceWork])
+        {
+          [self flushDevice: NULL];
+          [self showStatus: nil force: YES];
+        }
+      answer = [fileOp askToSkipItem: [path lastPathComponent] afterError: error];
+      if (answer == FileOpErrorAnswerStop)
+        {
+          [control setStopped: YES];
+          return NO;
+        }
+      skipsAllErrors = (answer == FileOpErrorAnswerSkipAll);
+    }
+  skippedErrors++;
+  return YES;
+}
+
+- (void)continueAfterMetadataError:(NSError *)error
+{
+  [self proceedAfterError: [error localizedDescription]
+           withItemAtPath: [[error userInfo] objectForKey: NSFilePathErrorKey]];
+}
+
+- (BOOL)metadataCopier:(GWMetadataCopier *)copier mayRemoveSourceOfPath:(NSString *)path
+{
+  return skippedErrors == skippedBeforeItem;
 }
 
 - (BOOL)removeExisting:(NSDictionary *)info
@@ -1897,30 +1953,10 @@ filename = [fileinfo objectForKey: @"name"];
   return YES;
 }
 
-- (NSDictionary *)infoForFilename:(NSString *)name
+- (BOOL)fileManager:(NSFileManager *)manager
+    shouldProceedAfterError:(NSDictionary *)errorDict
 {
-  int i;
-
-  for (i = 0; i < [files count]; i++) {
-    NSDictionary *info = [files objectAtIndex: i];
-
-    if ([[info objectForKey: @"name"] isEqual: name]) {
-      return info;
-    }
-  }
-  
-  return nil;
-}
-
-
-- (BOOL)fileManager:(NSFileManager *)manager 
-              shouldProceedAfterError:(NSDictionary *)errorDict
-{  
-  NSString *path;
-  NSString *error;
-  int result;
-
-  error = [errorDict objectForKey: @"Error"];
+  NSString *error = [errorDict objectForKey: @"Error"];
 
   if ([error hasPrefix: @"Unable to change NSFileOwnerAccountID to to"]
         || [error hasPrefix: @"Unable to change NSFileOwnerAccountName to"]
@@ -1931,69 +1967,8 @@ filename = [fileinfo objectForKey: @"name"];
     return YES;
   }
 
-  path = [NSString stringWithString: [errorDict objectForKey: @"NSFilePath"]];
-  
-  /* Whatever went wrong, what was copied so far goes onto the device
-   * before the user is asked: the user may pull the stick at the alert. */
-  if ([self hasDeviceWork])
-    {
-      [self flushDevice: NULL];
-      [self showStatus: nil force: YES];
-    }
-
-  result = [fileOp askToSkipItem: [path lastPathComponent] afterError: error];
-    
-  if (result != NSAlertDefaultReturn)
-    {
-      /* The items moved completely so far lose their sources now; the
-       * rest stays where it was. */
-      [self completeDeviceWork];
-      [fileOp endOperation];
-      [fileOp cleanUpExecutor];
-    }
-  else
-    {  
-      BOOL found = NO;
-    
-      while (1)
-	{ 
-	  NSDictionary *info = [self infoForFilename: [path lastPathComponent]];
-          
-	  if ([path isEqual: source])
-	    break;      
-     
-	  if (info)
-	    {
-	      [files removeObject: info];
-	      found = YES;
-	      break;
-	    }
-         
-	  path = [path stringByDeletingLastPathComponent];
-	}   
-    
-    if ([files count])
-      {
-        if (found)
-          {
-            [self performOperation]; 
-          }
-        else
-          {
-            [fileOp showErrorAlertWithMessage:
-              FOString(@"The item that failed is not one of the items of the operation.")];
-            [fileOp endOperation];
-            [fileOp cleanUpExecutor];
-          }
-      }
-    else
-      {
-        [fileOp endOperation];
-        [fileOp cleanUpExecutor];
-    }
-  }
-  
-  return YES;
+  return [self proceedAfterError: error
+                  withItemAtPath: [errorDict objectForKey: @"NSFilePath"]];
 }
 
 - (void)fileManager:(NSFileManager *)manager willProcessPath:(NSString *)path

@@ -25,6 +25,7 @@
 
 #import <Foundation/Foundation.h>
 #import "GWFileManager.h"
+#import "GWMetadataCopier.h"
 #import "GWProgressPanel.h"
 
 @class FileOpExecutor;
@@ -46,13 +47,21 @@
 @end
 
 
+/* The user's answer to an error with an item of an operation. */
+typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
+  /* Go on without the item that failed. */
+  FileOpErrorAnswerSkip,
+  /* Go on without it, and without asking about later errors. */
+  FileOpErrorAnswerSkipAll,
+  /* End the whole operation. */
+  FileOpErrorAnswerStop
+};
+
 @protocol FileOpInfoProtocol
 
 - (void)registerExecutor:(id)anObject;
-                            
-/* Asks whether to go on without the item that failed: NSAlertDefaultReturn
- * means skip it, anything else stop the operation. */
-- (NSInteger)askToSkipItem:(NSString *)name afterError:(NSString *)error;
+
+- (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error;
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
 
@@ -173,9 +182,8 @@
  * directory!") as a sentence an alert can show. */
 + (NSString *)sentenceForError:(NSString *)error;
 
-/* Asks whether to go on without the item that failed: NSAlertDefaultReturn
- * means skip it, anything else stop the operation. */
-- (NSInteger)askToSkipItem:(NSString *)name afterError:(NSString *)error;
+/* Asks what to do about an error with an item: Skip, Skip All or Stop. */
+- (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error;
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
 
@@ -268,12 +276,11 @@
 @end 
 
 
-@class GWMetadataCopier;
 @class GWFileManager;
 @class GWDestination;
 @class GWDeferredMove;
 
-@interface FileOpExecutor: NSObject <GWFileCopyObserver>
+@interface FileOpExecutor: NSObject <GWFileCopyObserver, GWMoveSourceGuard>
 {
   NSString *operation;
   NSString *source;
@@ -306,6 +313,12 @@
   double progressDone;
   NSTimeInterval progressReported;
   NSTimeInterval statusReported;
+  /* The user chose Skip All: later errors are skipped without asking. */
+  BOOL skipsAllErrors;
+  /* Errors skipped so far, and how many of them came before the item now
+   * worked on: a move keeps the source of an item that lost a file. */
+  NSUInteger skippedErrors;
+  NSUInteger skippedBeforeItem;
 }
 
 /* The executor thread's entry point: ports, the operation's connection
@@ -324,6 +337,10 @@
 
 - (oneway void)performOperation;
 
+/* A new item begins: what -metadataCopier:mayRemoveSourceOfPath: answers
+ * concerns the errors from here on. */
+- (void)beginItem;
+
 - (NSData *)processedFiles;
 
 - (NSData *)completedItemsData;
@@ -332,7 +349,12 @@
 
 - (BOOL)copyItem:(NSString *)src to:(NSString *)dst;
 
-- (BOOL)continueAfterMetadataError:(NSError *)error;
+/* Asks about an error with the item at path unless the user chose Skip
+ * All or Stop before; YES goes on without the item. */
+- (BOOL)proceedAfterError:(NSString *)error withItemAtPath:(NSString *)path;
+
+/* The metadata of an item did not make it: asked like any error. */
+- (void)continueAfterMetadataError:(NSError *)error;
 
 - (void)doMove;
 
@@ -354,8 +376,6 @@
 - (void)doTrash;
 
 - (BOOL)removeExisting:(NSDictionary *)info;
-
-- (NSDictionary *)infoForFilename:(NSString *)name;
 
 @end 
 

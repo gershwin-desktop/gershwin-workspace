@@ -49,4 +49,6 @@ t_OperationConfirmDefaults_OBJC_FILES += ../../Operation/Operation.m ../../Opera
                                          $(FILEOP_OBJC_FILES)
 t_OperationConfirmDefaults_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoCopyName_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpErrorAnswers_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpErrorAnswers_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoCopyName_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
