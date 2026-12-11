@@ -1435,8 +1435,7 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
             NSString *resName = rec->instanceName;
             rec->workspaceWindow = [resName isEqualToString:@"Workspace"]
                                    || [resName isEqualToString:@"FileViewer"]
-                                   || [resName isEqualToString:@"Window"]
-                                   || [resName isEqualToString:@"Finder"];
+                                   || [resName isEqualToString:@"Window"];
         }
         if (hint.res_name != NULL) {
             XFree(hint.res_name);

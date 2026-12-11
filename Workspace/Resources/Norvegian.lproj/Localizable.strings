@@ -303,7 +303,6 @@
 
 
 
-"No selection!" = "Ingen utvalg.";
 
 
 
@@ -631,17 +630,12 @@
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" finnes ikke lenger i \"%@\".";
 "The operation cannot be undone." = "Handlingen kan ikke angres.";
 "The operation cannot be redone." = "Handlingen kan ikke gjøres om.";
-" - searching..." = " - søker...";
 "%@ (attribute not indexed)" = "%@ (attributtet er ikke indeksert)";
 "%@ (character not searchable)" = "%@ (tegnet kan ikke søkes etter)";
 "%@ (date not understood)" = "%@ (datoen er ikke forstått)";
 "%@ (text cannot be ordered)" = "%@ (teksten kan ikke sorteres)";
 "A smart folder cannot express: %@" = "En smart mappe kan ikke uttrykke: %@";
 "Approximated: %@" = "Tilnærmet: %@";
-"Save Search" = "Arkiver søk";
-"Save Search..." = "Arkiver søk...";
-"The smart folder could not be written." = "Den smarte mappen kunne ikke skrives.";
-"This smart folder cannot be read: %@" = "Denne smarte mappen kan ikke leses: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Denne smarte mappen kan ikke søkes i her. Støttes ikke: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (ukjent typegruppe)";
 "a search needs at least one term besides size and dates" = "et søk trenger minst ett vilkår i tillegg til størrelse og datoer";
@@ -721,7 +715,6 @@
   = "Flytte %lu elementer fra papirkurven\ntil: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Søkeresultater";
 
 /* Show Original (File menu) */
 "Show Original" = "Vis original";

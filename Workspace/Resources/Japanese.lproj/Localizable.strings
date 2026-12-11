@@ -662,17 +662,12 @@
 "\"%@\" can no longer be found in \"%@\"." = "「%@」が「%@」に見つかりません。";
 "The operation cannot be undone." = "操作を取り消せません。";
 "The operation cannot be redone." = "操作をやり直せません。";
-" - searching..." = " - 検索中...";
 "%@ (attribute not indexed)" = "%@(属性が索引化されていません)";
 "%@ (character not searchable)" = "%@(検索できない文字)";
 "%@ (date not understood)" = "%@(日付を解釈できません)";
 "%@ (text cannot be ordered)" = "%@(テキストは並べ替えできません)";
 "A smart folder cannot express: %@" = "スマートフォルダでは表現できません: %@";
 "Approximated: %@" = "近似: %@";
-"Save Search" = "検索を保存";
-"Save Search..." = "検索を保存...";
-"The smart folder could not be written." = "スマートフォルダを書き込めませんでした。";
-"This smart folder cannot be read: %@" = "このスマートフォルダを読み込めません: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "このスマートフォルダはここでは検索できません。未対応: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@(種類グループが不明です)";
 "a search needs at least one term besides size and dates" = "検索にはサイズと日付のほかに少なくとも1つの条件が必要です";
@@ -753,7 +748,6 @@
   = "%lu個の項目をゴミ箱から戻しますか?\n先: %@";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "検索結果";
 
 /* Show Original (File menu) */
 "Show Original" = "元のアイテムを表示";

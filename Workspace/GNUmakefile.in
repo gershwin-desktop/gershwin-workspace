@@ -176,9 +176,6 @@ LookInside/GWLookInsideOverviewView.m \
 LookInside/GWLookInsideColumnPreviewProvider.m \
 LookInside/GWLookInsidePanel.m \
 ../GWMetadata/GWMetaArchive.m \
-Finder/Finder.m \
-Finder/GWChangePaths.m \
-Finder/GWFinderGeometry.m \
 Finder/FindModuleView.m \
 Finder/GWSearchBar.m \
 Finder/GWSearchController.m \
@@ -186,12 +183,6 @@ Finder/GWSearchEngine.m \
 Finder/GWSearchQuery.m \
 Finder/GWSearchResultSet.m \
 Finder/GWSmartFolders.m \
-Finder/SearchPlacesBox.m \
-Finder/SearchPlacesCell.m \
-Finder/SearchResults/SearchResults.m \
-Finder/SearchResults/ResultsTableView.m \
-Finder/LiveSearch/LSFolder.m \
-Finder/LiveSearch/LSFEditor.m \
 Preferences/PrefController.m \
 Preferences/DefEditorPref.m \
 Preferences/XTermPref.m \

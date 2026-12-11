@@ -46,7 +46,6 @@ main(void)
     NSString *lang;
     NSDictionary *tbl;
     NSString *name;
-    NSString *en;
 
     if (![dir hasSuffix: @".lproj"]) continue;
     lang = [dir stringByDeletingPathExtension];
@@ -70,12 +69,7 @@ main(void)
       }
     }
     PASS([tbl objectForKey:@"\u201c%@\u201d"] != nil, "%s quotes a folder name", [lang UTF8String]);
-    en = [tbl objectForKey: @"Search Results"];
-    PASS(en != nil, "%s localizes the search results title", [lang UTF8String]);
-    if (![lang isEqual: @"English"]) {
-      PASS(![en isEqual: @"Search Results"], "%s title is translated",
-           [lang UTF8String]);
-    } else {
+    if ([lang isEqual:@"English"]) {
       PASS_EQUAL([tbl objectForKey: @"Grey"], @"Gray", "the label is spelled the US way");
     }
   }

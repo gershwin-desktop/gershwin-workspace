@@ -88,7 +88,6 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
 #import "GWNavigationHistory.h"
 #import "ViewOptions/GWViewOptionsPanel.h"
 #import "GWViewer.h"
-#import "Finder.h"
 #import "GWSearchController.h"
 #import "GWSmartFolders.h"
 #import "Inspector.h"
@@ -177,7 +176,6 @@ static Workspace *gworkspace = nil;
 /* The Preferences window, built the first time it is asked for rather than
  * before the desktop is shown. */
 - (PrefController *)preferencesController;
-- (void)startFinder;
 @end
 
 /* Watches for the ONE GWFileSystemWillChangeNotification that means "this
@@ -348,7 +346,6 @@ static Workspace *gworkspace = nil;
   RELEASE (dtopManager);
   DESTROY (inspector);
   DESTROY (fileOpsManager);
-  RELEASE (finder);
   RELEASE (launchedApps);
   if (launchDotFallbacks) {
     // Invalidate any pending timers and release the dictionary
@@ -517,7 +514,7 @@ static void GWEndMenuBuilding(NSMenu *menu)
   
   [menu addItem:[NSMenuItem separatorItem]];
   
-  menuItem = [menu addItemWithTitle:_(@"Find") action:@selector(showFinder:) keyEquivalent:@"f"];
+  menuItem = [menu addItemWithTitle:_(@"Find") action:@selector(find:) keyEquivalent:@"f"];
   [menuItem setTarget:self];
   // Label submenu
   menuItem = [menu addItemWithTitle:_(@"Label") action:NULL keyEquivalent:@""];
@@ -1165,10 +1162,10 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 
   [self _swizzleGetInfoForFileForNoExtensionFiles];
 
-  /* The Finder keeps the saved live search folders in step with the file
-   * system, so it runs from the start, but nothing of it is shown at
-   * launch: it is built once the desktop is on screen. */
-  [self performSelector: @selector(startFinder) withObject: nil afterDelay: 0.0];
+#ifdef HAVE_MDKIT
+  /* Live search folders made by earlier versions become smart folders. */
+  [GWSmartFolders migrateLiveSearchFolders];
+#endif
 
   /* The manager starts its mDNS and SMB discovery when it is created and
    * keeps it up to date from then on; created here, the Network entries are
@@ -1381,8 +1378,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
         }
     }
 
-  [finder stopAllSearchs];
-  
   if (ddbd)
     {
       NSConnection *conn = [(NSDistantObject *)ddbd connectionForProxy];
@@ -1557,8 +1552,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   [vwrsManager updateDefaults];
 
   [dtopManager updateDefaults];
-
-  [finder updateDefaults];
 
   [defaults setObject: defEditor forKey: @"defaulteditor"];
   [defaults setObject: defXterm forKey: @"defxterm"];
@@ -1829,7 +1822,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   // Always-enabled app-level commands
   if (sel_isEqual(action, @selector(showViewer:))
       || sel_isEqual(action, @selector(runCommand:))
-      || sel_isEqual(action, @selector(showFinder:))
+      || sel_isEqual(action, @selector(find:))
       || sel_isEqual(action, @selector(showPreferences:))
       || sel_isEqual(action, @selector(terminate:))
       || sel_isEqual(action, @selector(hide:))
@@ -2012,30 +2005,10 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
  
   if (paths && ([selectedPaths isEqualToArray: paths] == NO))
     {
-      NSUInteger i;
-      NSMutableArray *onlyDirPaths;
-      NSFileManager *fileMgr;
-
       ASSIGN (selectedPaths, paths);
       
       [self updateOpenWithMenu];
       
-      /* we extract from the selection only valid directories */
-      onlyDirPaths = [[NSMutableArray arrayWithCapacity:1] retain];
-      fileMgr = [NSFileManager defaultManager];
-      for (i = 0; i < [paths count]; i++)
-        {
-          NSString *p;
-          BOOL isDir;
-          p = [paths objectAtIndex:i];
-          if([fileMgr fileExistsAtPath:p isDirectory:&isDir])
-            if (isDir)
-              [onlyDirPaths addObject:p];
-        }
-      if ([onlyDirPaths count] > 0)
-        [[Finder finder] setCurrentSelection: onlyDirPaths];
-      [onlyDirPaths release];
-    
       [[NSNotificationCenter defaultCenter]
  				 postNotificationName: @"GWCurrentSelectionChangedNotification"
                                                object: nil];      
@@ -2667,13 +2640,9 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     NSString *appName;
 
     [ws getInfoForFile: filename application: &appName type: &type];
-    if (isDir) {
-      if ([[filename pathExtension] isEqual: @"lsf"]) {
-        return [[Finder finder] openLiveSearchFolderAtPath: filename];
-      } else if (type == NSDirectoryFileType) {
-        [self newViewerAtPath: filename];
-        return YES;
-      }
+    if (isDir && type == NSDirectoryFileType) {
+      [self newViewerAtPath: filename];
+      return YES;
     }
 
     // it is a direcotry or a bundle, which is a NSFilePlainType
@@ -4521,7 +4490,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 /* Find searches in the front folder window.  A spatial window shows one
  * folder only, so its search opens a browsing window on that folder; with
  * no folder window, one opens on the home folder. */
-- (void)showFinder:(id)sender
+- (void)find:(id)sender
 {
   NSString *folder = NSHomeDirectory();
   NSWindow *win;
@@ -4891,11 +4860,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [fileOpsManager setFilenamesCut: value];
 }
 
-- (void)lsfolderDragOperation:(NSData *)opinfo
-              concludedAtPath:(NSString *)path
-{
-  [[Finder finder] lsfolderDragOperation: opinfo concludedAtPath: path];
-}     
                           
 - (void)concludeRemoteFilesDragOperation:(NSData *)opinfo
                              atLocalPath:(NSString *)localPath
@@ -6470,11 +6434,6 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
              forObject: [[prefController myWin] contentView]];
     }
   return prefController;
-}
-
-- (void)startFinder
-{
-  finder = [Finder finder];
 }
 
 - (void)trashExternalPathsOnMainThread:(NSDictionary *)request

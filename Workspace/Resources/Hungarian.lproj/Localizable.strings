@@ -301,7 +301,6 @@
 
 
 
-"No selection!" = "Nincs kijelölés!";
 
 
 
@@ -633,17 +632,12 @@
 "\"%@\" can no longer be found in \"%@\"." = "A(z) \"%@\" elem már nem található itt: \"%@\".";
 "The operation cannot be undone." = "A művelet nem vonható vissza.";
 "The operation cannot be redone." = "A művelet nem ismételhető meg.";
-" - searching..." = " - keresés...";
 "%@ (attribute not indexed)" = "%@ (a tulajdonság nincs indexelve)";
 "%@ (character not searchable)" = "%@ (a karakter nem kereshető)";
 "%@ (date not understood)" = "%@ (a dátum nem érthető)";
 "%@ (text cannot be ordered)" = "%@ (a szöveg nem rendezhető)";
 "A smart folder cannot express: %@" = "Egy okos mappa nem tudja kifejezni: %@";
 "Approximated: %@" = "Közelítve: %@";
-"Save Search" = "Keresés mentése";
-"Save Search..." = "Keresés mentése...";
-"The smart folder could not be written." = "Az okos mappát nem sikerült megírni.";
-"This smart folder cannot be read: %@" = "Ez az okos mappa nem olvasható: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Ez az okos mappa itt nem kereshető. Nem támogatott: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (ismeretlen fajtacsoport)";
 "a search needs at least one term besides size and dates" = "a kereséshez a méreten és a dátumokon kívül legalább egy feltétel kell";
@@ -723,7 +717,6 @@
   = "%lu elem áthelyezése a Szemetesből\nide: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Keresési eredmények";
 
 /* Show Original (File menu) */
 "Show Original" = "Eredeti megjelenítése";

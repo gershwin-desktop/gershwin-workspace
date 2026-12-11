@@ -143,7 +143,6 @@ Error: %@";
 
 
 
-"Current selection" = "Obecne zaznaczenie";
 
 
 
@@ -337,7 +336,6 @@ Error: %@";
 
 
 
-"No selection!" = "Brak zaznaczenia!";
 
 
 
@@ -381,7 +379,6 @@ Error: %@";
 "Read" = "Odczyt";
 
 
-"Recursive" = "Rekursywnie";
 
 "Recycle: " = "Usuń: ";
 
@@ -410,9 +407,7 @@ Error: %@";
 
 "Search" = "Szukaj";
 
-"Search for items whose:" = "Szukaj przedmiotów, które:";
 
-"Search in:" = "Szukaj w:";
 
 
 
@@ -457,7 +452,6 @@ Error: %@";
 "Sorting Order" = "Kolejność sortowania";
 
 
-"Specific places" = "Specyficzne miejsca";
 
 
 "Status Window" = "Okno statusu";
@@ -744,17 +738,12 @@ for";
 "\"%@\" can no longer be found in \"%@\"." = "Nie można już znaleźć \"%@\" w \"%@\".";
 "The operation cannot be undone." = "Nie można cofnąć operacji.";
 "The operation cannot be redone." = "Nie można powtórzyć operacji.";
-" - searching..." = " - wyszukiwanie...";
 "%@ (attribute not indexed)" = "%@ (atrybut nie jest indeksowany)";
 "%@ (character not searchable)" = "%@ (znak nie podlega wyszukiwaniu)";
 "%@ (date not understood)" = "%@ (data niezrozumiała)";
 "%@ (text cannot be ordered)" = "%@ (tekstu nie można porządkować)";
 "A smart folder cannot express: %@" = "Inteligentny folder nie może wyrazić: %@";
 "Approximated: %@" = "Przybliżono: %@";
-"Save Search" = "Zapisz wyszukiwanie";
-"Save Search..." = "Zapisz wyszukiwanie...";
-"The smart folder could not be written." = "Nie udało się zapisać inteligentnego folderu.";
-"This smart folder cannot be read: %@" = "Nie można odczytać tego inteligentnego folderu: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Tego inteligentnego folderu nie można tu przeszukać. Nieobsługiwane: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (nieznana grupa rodzajów)";
 "a search needs at least one term besides size and dates" = "wyszukiwanie wymaga co najmniej jednego warunku poza rozmiarem i datami";
@@ -834,7 +823,6 @@ for";
   = "Przenieść elementy (%lu) z Kosza\ndo: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Wyniki wyszukiwania";
 
 /* Show Original (File menu) */
 "Show Original" = "Pokaż oryginał";

@@ -379,13 +379,6 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     }
     [self setDragHighlightRow: row];
     return NSDragOperationCopy;
-  } else if ([[pb types] containsObject: @"GWLSFolderPboardType"]) {
-    if ([targetNode isWritable] == NO) {
-      [self setDragHighlightRow: -1];
-      return NSDragOperationNone;
-    }
-    [self setDragHighlightRow: row];
-    return NSDragOperationCopy;
   }
 
   if (sourcePaths == nil || [sourcePaths count] == 0) {
@@ -537,13 +530,6 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
     [[Workspace gworkspace] concludeRemoteFilesDragOperation: pbData
                                                  atLocalPath: targetPath];
-    return;
-  }
-
-  if ([[pb types] containsObject: @"GWLSFolderPboardType"]) {
-    NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-    [[Workspace gworkspace] lsfolderDragOperation: pbData
-                                  concludedAtPath: targetPath];
     return;
   }
 
@@ -896,7 +882,6 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     [outlineView registerForDraggedTypes:
         [NSArray arrayWithObjects:
             NSFilenamesPboardType,
-            @"GWLSFolderPboardType",
             @"GWRemoteFilenamesPboardType",
             nil]];
 

@@ -8,7 +8,6 @@ SUBPROJECTS = \
         dsutil \
         fswatcher \
         searchtool \
-        lsfupdater \
         wopen
 
 # Unix-only tools: ddbd needs libdispatch, uitest needs X11, and the

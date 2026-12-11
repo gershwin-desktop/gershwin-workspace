@@ -381,15 +381,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'python'))
 
 from uitest import WorkspaceTestClient, AssertionFailedError
 
-def test_finder_operations():
+def test_search_operations():
     client = WorkspaceTestClient()
     
-    # Test Finder window
+    # A folder window showing a search is named after it
     state = client.query_ui_state()
-    finder_windows = [w for w in state['windows'] if 'Finder' in w.get('title', '')]
-    assert len(finder_windows) > 0, "Finder window not found"
+    search_windows = [w for w in state['windows'] if w.get('title', '').startswith('Searching')]
+    assert len(search_windows) > 0, "No window shows a search"
     
-    print("✓ Finder window found")
+    print("✓ Search window found")
 
 def test_window_properties():
     client = WorkspaceTestClient()
@@ -403,7 +403,7 @@ def test_window_properties():
 
 if __name__ == '__main__':
     try:
-        test_finder_operations()
+        test_search_operations()
         test_window_properties()
         print("\nAll custom tests passed!")
     except AssertionFailedError as e:

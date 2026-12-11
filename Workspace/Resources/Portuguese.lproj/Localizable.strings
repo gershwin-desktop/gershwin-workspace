@@ -302,7 +302,6 @@ Error: %@";
 
 
 
-"No selection!" = "Sem seleção!";
 
 
 
@@ -736,7 +735,6 @@ for";
 
 "Position:" = "Posição :";
 
-"recursive" = "recursivo";
 
 "Username:" = "Nome de utilizador :";
 
@@ -931,29 +929,24 @@ for";
 
 "Can't create the Desktop directory!" = "Não é possível criar o diretório Ambiente de Trabalho!";
 
-"can't create the Live Search folder" = "não é possível criar a pasta de Pesquisa ao Vivo";
 
 "Could not connect to %@.\n\nError: %@" = "Não foi possível ligar a %@.\n\nErro : %@";
 
 "Failed to execute shutdown command." = "Falha ao executar o comando de desligamento.";
 
-"unable to launch the updater task." = "não é possível iniciar a tarefa de atualização.";
 
 "You can't do this in the Recycler!" = "Não pode fazer isto no Lixo!";
 
 "fswatcher notifications disabled!" = "notificações do fswatcher desativadas!";
 
-"unable to launch the search task." = "não é possível iniciar a tarefa de pesquisa.";
 
 "Wait the operations to terminate!" = "Aguarde o fim das operações!";
 
 "Failed to mount SFTP volume:\n\n%@" = "Falha ao montar o volume SFTP :\n\n%@";
 
-"No Finder modules! Quitting now." = "Nenhum módulo do Finder. A fechar.";
 
 "The disk was formatted as FAT32." = "O disco foi formatado como FAT32.";
 
-"the search tool connection died!" = "a ligação à ferramenta de pesquisa foi interrompida!";
 
 "seems not a valid application!" = "não parece ser uma aplicação válida!";
 
@@ -983,7 +976,6 @@ for";
 "Failed to unmount %@: %@" = "Falha ao desmontar %@ : %@";
 
 
-"updater connection died!" = "ligação de atualização interrompida!";
 
 "Can't edit a directory!" = "Não é possível editar um diretório!";
 
@@ -991,7 +983,6 @@ for";
 
 "Move from the Recycler " = "Mover do Lixo ";
 
-"Search for items whose:" = "Procurar itens cujo :";
 
 "ddbd connection died." = "ligação ddbd interrompida.";
 
@@ -1028,7 +1019,6 @@ for";
 
 "Write ISO to \u201c%@\u201d?" = "Gravar ISO em \u201c%@\u201d?";
 
-"Current selection" = "Seleção atual";
 
 "Kill applications" = "Forçar fecho das aplicações";
 
@@ -1065,9 +1055,7 @@ for";
 
 "ISO Write Error" = "Erro de gravação ISO";
 
-"New Live Search" = "Nova Pesquisa ao Vivo";
 
-"Specific places" = "Locais específicos";
 
 "the last 2 days" = "os últimos 2 dias";
 
@@ -1086,9 +1074,7 @@ for";
 "date modified" = "data de modificação";
 
 
-"no autoupdate" = "sem atualização automática";
 
-"Searching in:" = "A procurar em :";
 
 "Status Window" = "Janela de estado";
 
@@ -1137,11 +1123,8 @@ for";
 
 "starts with" = "começa com";
 
-"10 minutes" = "10 minutos";
 
-"30 minutes" = "30 minutos";
 
-"one minute" = "um minuto";
 
 "is exactly" = "é exatamente";
 
@@ -1157,13 +1140,10 @@ for";
 
 "Restart..." = "Reiniciar...";
 
-"Search in:" = "Procurar em :";
 
 "Thumbnails" = "Miniaturas";
 
-"Update now" = "Atualizar agora";
 
-"5 minutes" = "5 minutos";
 
 "arguments" = "argumentos";
 
@@ -1183,15 +1163,12 @@ for";
 
 "Open With" = "Abrir com";
 
-"Recursive" = "Recursivo";
 
 "Recycle: " = "Lixo : ";
 
 "Use image" = "Usar imagem";
 
-"12 hours" = "12 horas";
 
-"one hour" = "uma hora";
 
 "contains" = "contém";
 
@@ -1203,15 +1180,11 @@ for";
 
 "is today" = "é hoje";
 
-"Modules:" = "Módulos :";
 
 "Terminal" = "Terminal";
 
-"2 hours" = "2 horas";
 
-"3 hours" = "3 horas";
 
-"6 hours" = "6 horas";
 
 "Desktop" = "Ambiente de Trabalho";
 
@@ -1240,7 +1213,6 @@ for";
 
 "System" = "Sistema";
 
-"a day" = "um dia";
 
 "error" = "erro";
 
@@ -1309,17 +1281,12 @@ for";
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" já não se encontra em \"%@\".";
 "The operation cannot be undone." = "Não é possível desfazer a operação.";
 "The operation cannot be redone." = "Não é possível refazer a operação.";
-" - searching..." = " - a pesquisar...";
 "%@ (attribute not indexed)" = "%@ (atributo não indexado)";
 "%@ (character not searchable)" = "%@ (carácter não pesquisável)";
 "%@ (date not understood)" = "%@ (data não compreendida)";
 "%@ (text cannot be ordered)" = "%@ (o texto não pode ser ordenado)";
 "A smart folder cannot express: %@" = "Uma pasta inteligente não pode exprimir: %@";
 "Approximated: %@" = "Aproximado: %@";
-"Save Search" = "Guardar pesquisa";
-"Save Search..." = "Guardar pesquisa...";
-"The smart folder could not be written." = "Não foi possível escrever a pasta inteligente.";
-"This smart folder cannot be read: %@" = "Não é possível ler esta pasta inteligente: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Esta pasta inteligente não pode ser pesquisada aqui. Não suportado: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (grupo de tipos desconhecido)";
 "a search needs at least one term besides size and dates" = "uma pesquisa precisa de pelo menos um critério além do tamanho e das datas";
@@ -1390,7 +1357,6 @@ for";
   = "Mover %lu itens do Lixo\npara: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Resultados da pesquisa";
 
 /* Show Original (File menu) */
 "Show Original" = "Mostrar original";

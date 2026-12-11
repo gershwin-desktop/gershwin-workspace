@@ -129,7 +129,6 @@
 
 
 
-"Current selection" = "Selection courante";
 
 
 "Cut" = "Couper";
@@ -338,7 +337,6 @@
 
 
 
-"No selection!" = "Pas de sélection!";
 
 
 
@@ -391,7 +389,6 @@
 "Read" = "Lire";
 
 
-"Recursive" = "Recursivement";
 
 "Recycle: " = "Envoyer dans la Corbeille: ";
 
@@ -422,9 +419,7 @@
 
 "Search" = "Chercher";
 
-"Search for items whose:" = "Recherche de fichiers à partir des critères ci-dessous :";
 
-"Search in:" = "Dans :";
 
 
 "Select All" = "Tout sélectionner";
@@ -470,7 +465,6 @@
 "Sorting Order" = "Ordre de tri";
 
 
-"Specific places" = "Choix de l'utilisateur";
 
 
 "Status Window" = "Fenêtre de progression";
@@ -816,15 +810,12 @@
 
 "Failed to execute shutdown command." = "Échec de l'exécution de la commande d'extinction.";
 
-"can't create the Live Search folder" = "Impossible de créer le dossier de recherche live";
 
 "Can't create the Desktop directory!" = "Impossible de créer le dossier Bureau !";
 
-"unable to launch the updater task." = "impossible de lancer la tâche de mise à jour.";
 
 "You can't do this in the Recycler!" = "Vous ne pouvez pas faire cela dans la Corbeille !";
 
-"unable to launch the search task." = "impossible de lancer la tâche de recherche.";
 
 "fswatcher notifications disabled!" = "notifications fswatcher désactivées !";
 
@@ -834,9 +825,7 @@
 
 "The disk was formatted as FAT32." = "Le disque a été formaté en FAT32.";
 
-"the search tool connection died!" = "la connexion à l'outil de recherche a été interrompue !";
 
-"No Finder modules! Quitting now." = "Aucun module Finder. Fermeture.";
 
 "seems not a valid application!" = "ne semble pas être une application valide !";
 
@@ -867,7 +856,6 @@
 "Failed to unmount %@: %@" = "Échec du démontage de %@ : %@";
 
 
-"updater connection died!" = "connexion du service de mise à jour interrompue !";
 
 "Set Browsing as Default" = "Navigation par défaut";
 
@@ -936,7 +924,6 @@
 
 "Kill applications" = "Forcer la fermeture des applications";
 
-"No name supplied!" = "Aucun nom fourni !";
 
 
 "Enclosing Folder" = "Dossier parent";
@@ -969,7 +956,6 @@
 
 "Write to Device" = "Écrire sur le périphérique";
 
-"New Live Search" = "Nouvelle recherche live";
 
 "Not Implemented" = "Non implémenté";
 
@@ -1011,9 +997,7 @@
 "Date Modified" = "Date de modification";
 
 
-"Searching in:" = "Recherche dans :";
 
-"no autoupdate" = "pas de mise à jour automatique";
 
 
 "Show Toolbar" = "Afficher la barre d'outils";
@@ -1078,13 +1062,9 @@
 
 "New Viewer" = "Nouveau visionneur";
 
-"Update now" = "Mettre à jour maintenant";
 
-"one minute" = "une minute";
 
-"10 minutes" = "10 minutes";
 
-"30 minutes" = "30 minutes";
 
 "X11 Server" = "Serveur X11";
 
@@ -1100,9 +1080,7 @@
 
 "Downloads" = "Téléchargements";
 
-"5 minutes" = "5 minutes";
 
-"recursive" = "récursif";
 
 "Username:" = "Nom d'utilisateur :";
 
@@ -1132,11 +1110,8 @@
 
 "Get Info" = "Lire les informations";
 
-"Modules:" = "Modules :";
 
-"one hour" = "une heure";
 
-"12 hours" = "12 heures";
 
 "elements" = "éléments";
 
@@ -1167,11 +1142,8 @@
 
 "Extract" = "Extraire";
 
-"2 hours" = "2 heures";
 
-"3 hours" = "3 heures";
 
-"6 hours" = "6 heures";
 
 "unknown" = "inconnu";
 
@@ -1212,7 +1184,6 @@
 
 "Green" = "Vert";
 
-"a day" = "un jour";
 
 "total" = "total";
 
@@ -1272,17 +1243,12 @@
 "\"%@\" can no longer be found in \"%@\"." = "« %@ » est introuvable dans « %@ ».";
 "The operation cannot be undone." = "L'opération ne peut pas être annulée.";
 "The operation cannot be redone." = "L'opération ne peut pas être rétablie.";
-" - searching..." = " - recherche en cours...";
 "%@ (attribute not indexed)" = "%@ (attribut non indexé)";
 "%@ (character not searchable)" = "%@ (caractère non recherchable)";
 "%@ (date not understood)" = "%@ (date non comprise)";
 "%@ (text cannot be ordered)" = "%@ (le texte ne peut pas être ordonné)";
 "A smart folder cannot express: %@" = "Un dossier dynamique ne peut pas exprimer : %@";
 "Approximated: %@" = "Approximé : %@";
-"Save Search" = "Enregistrer la recherche";
-"Save Search..." = "Enregistrer la recherche...";
-"The smart folder could not be written." = "Le dossier dynamique n'a pas pu être écrit.";
-"This smart folder cannot be read: %@" = "Ce dossier dynamique ne peut pas être lu : %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Ce dossier dynamique ne peut pas être exploré ici. Non pris en charge : %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (groupe de types inconnu)";
 "a search needs at least one term besides size and dates" = "une recherche exige au moins un critère en plus de la taille et des dates";
@@ -1352,7 +1318,6 @@
   = "Déplacer %lu éléments de la corbeille\nvers : %@ ?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Résultats de la recherche";
 
 /* Show Original (File menu) */
 "Show Original" = "Afficher l’original";

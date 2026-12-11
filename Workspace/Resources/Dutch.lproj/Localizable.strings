@@ -295,7 +295,6 @@
 
 
 
-"No selection!" = "Geen selectie!";
 
 
 
@@ -740,7 +739,6 @@
 
 "Position:" = "Positie :";
 
-"recursive" = "recursief";
 
 "Username:" = "Gebruikersnaam :";
 
@@ -935,29 +933,24 @@
 
 "Can't create the Desktop directory!" = "Kan de map Bureaublad niet aanmaken!";
 
-"can't create the Live Search folder" = "kan de map Live Zoeken niet aanmaken";
 
 "Could not connect to %@.\n\nError: %@" = "Kan geen verbinding maken met %@.\n\nFout : %@";
 
 "Failed to execute shutdown command." = "Uitvoeren van afsluitopdracht mislukt.";
 
-"unable to launch the updater task." = "kan de updatetaak niet starten.";
 
 "You can't do this in the Recycler!" = "U kunt dit niet doen in de Prullenmand!";
 
 "fswatcher notifications disabled!" = "fswatcher-meldingen uitgeschakeld!";
 
-"unable to launch the search task." = "kan de zoektaak niet starten.";
 
 "Wait the operations to terminate!" = "Wacht tot de bewerkingen zijn voltooid!";
 
 "Failed to mount SFTP volume:\n\n%@" = "Koppelen van SFTP-volume mislukt :\n\n%@";
 
-"No Finder modules! Quitting now." = "Geen Finder-modules. Nu afsluiten.";
 
 "The disk was formatted as FAT32." = "De schijf is geformatteerd als FAT32.";
 
-"the search tool connection died!" = "de verbinding met het zoekprogramma is verbroken!";
 
 "seems not a valid application!" = "lijkt geen geldige toepassing!";
 
@@ -989,13 +982,11 @@
 "Failed to unmount %@: %@" = "Ontkoppelen van %@ mislukt : %@";
 
 
-"updater connection died!" = "updater-verbinding verbroken!";
 
 "Can't edit a directory!" = "Kan een map niet bewerken!";
 
 "Could not open URL:\n\n%@" = "Kan URL niet openen :\n\n%@";
 
-"Search for items whose:" = "Zoek items waarvan :";
 
 "ddbd connection died." = "ddbd-verbinding verbroken.";
 
@@ -1031,7 +1022,6 @@
 
 "Write ISO to \u201c%@\u201d?" = "ISO schrijven naar \u201c%@\u201d?";
 
-"Current selection" = "Huidige selectie";
 
 "Kill applications" = "Toepassingen beëindigen";
 
@@ -1068,9 +1058,7 @@
 
 "ISO Write Error" = "ISO-schrijffout";
 
-"New Live Search" = "Nieuw Live Zoeken";
 
-"Specific places" = "Specifieke locaties";
 
 "the last 2 days" = "de afgelopen 2 dagen";
 
@@ -1087,9 +1075,7 @@
 "date modified" = "wijzigingsdatum";
 
 
-"no autoupdate" = "geen automatische update";
 
-"Searching in:" = "Bezig met zoeken in :";
 
 "Status Window" = "Statusvenster";
 
@@ -1132,11 +1118,8 @@
 
 "starts with" = "begint met";
 
-"10 minutes" = "10 minuten";
 
-"30 minutes" = "30 minuten";
 
-"one minute" = "een minuut";
 
 "is exactly" = "is exact";
 
@@ -1146,13 +1129,10 @@
 
 "plain file" = "document";
 
-"Search in:" = "Zoeken in :";
 
 "Thumbnails" = "Miniaturen";
 
-"Update now" = "Nu bijwerken";
 
-"5 minutes" = "5 minuten";
 
 "arguments" = "argumenten";
 
@@ -1172,13 +1152,10 @@
 
 "Open With" = "Openen met";
 
-"Recursive" = "Recursief";
 
 "Use image" = "Afbeelding gebruiken";
 
-"12 hours" = "12 uur";
 
-"one hour" = "een uur";
 
 "contains" = "bevat";
 
@@ -1190,13 +1167,9 @@
 
 "is today" = "is vandaag";
 
-"Modules:" = "Modules :";
 
-"2 hours" = "2 uur";
 
-"3 hours" = "3 uur";
 
-"6 hours" = "6 uur";
 
 "Folders" = "Mappen";
 
@@ -1222,7 +1195,6 @@
 
 "Style:" = "Stijl :";
 
-"a day" = "een dag";
 
 "error" = "fout";
 
@@ -1289,17 +1261,12 @@
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" is niet meer te vinden in \"%@\".";
 "The operation cannot be undone." = "De bewerking kan niet worden hersteld.";
 "The operation cannot be redone." = "De bewerking kan niet opnieuw worden uitgevoerd.";
-" - searching..." = " - zoeken...";
 "%@ (attribute not indexed)" = "%@ (attribuut niet geïndexeerd)";
 "%@ (character not searchable)" = "%@ (teken niet doorzoekbaar)";
 "%@ (date not understood)" = "%@ (datum niet begrepen)";
 "%@ (text cannot be ordered)" = "%@ (tekst kan niet worden gesorteerd)";
 "A smart folder cannot express: %@" = "Een slimme map kan niet uitdrukken: %@";
 "Approximated: %@" = "Benaderd: %@";
-"Save Search" = "Zoekopdracht bewaren";
-"Save Search..." = "Zoekopdracht bewaren...";
-"The smart folder could not be written." = "De slimme map kon niet worden geschreven.";
-"This smart folder cannot be read: %@" = "Deze slimme map kan niet worden gelezen: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Deze slimme map kan hier niet worden doorzocht. Niet ondersteund: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (soortgroep onbekend)";
 "a search needs at least one term besides size and dates" = "een zoekopdracht heeft minstens één voorwaarde nodig naast grootte en datums";
@@ -1369,7 +1336,6 @@
   = "%lu onderdelen uit de Prullenmand\nnaar %@ verplaatsen?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Zoekresultaten";
 
 /* Show Original (File menu) */
 "Show Original" = "Toon origineel";

@@ -8,13 +8,11 @@
 
 "10" = "10";
 
-"10 minutes" = "10 Minuten";
 
 "11" = "11";
 
 "12" = "12";
 
-"12 hours" = "12 Stunden";
 
 "13" = "13";
 
@@ -24,15 +22,12 @@
 
 "16" = "16";
 
-"2 hours" = "2 Stunden";
 
 "24" = "24";
 
 "28" = "28";
 
-"3 hours" = "3 Stunden";
 
-"30 minutes" = "30 Minuten";
 
 "32" = "32";
 
@@ -42,9 +37,7 @@
 
 "48" = "48";
 
-"5 minutes" = "5 Minuten";
 
-"6 hours" = "6 Stunden";
 
 "64" = "64";
 
@@ -205,7 +198,6 @@
 "Could not open URL:\n\n%@"
   = "Konnte URL nicht \u00f6ffnen:\n\n%@";
 
-"Current selection" = "Aktuelle Auswahl";
 
 "Customize Toolbar..." = "Werkzeugleiste anpassen...";
 
@@ -431,7 +423,6 @@
 
 "Modification date" = "Änderungsdatum";
 
-"Modules:" = "Module:";
 
 "More Info..." = "Mehr Informationen...";
 
@@ -467,7 +458,6 @@
 
 "New Folder" = "Neuer Ordner";
 
-"New Live Search" = "Neue Live-Suche";
 
 "New Viewer" = "Neuer Betrachter";
 
@@ -481,16 +471,13 @@
 
 "No Default Editor" = "Kein Standard-Editor";
 
-"No Finder modules! Quitting now." = "Keine Finder-Module! Beende jetzt.";
 
 
 "No executable found!" = "Keine ausf\u00fchrbare Datei gefunden!";
 
-"No name supplied!" = "Kein Name angegeben!";
 
 "No search criteria!" = "Keine Suchkriterien!";
 
-"No selection!" = "Keine Auswahl!";
 
 "None" = "Keine";
 
@@ -561,7 +548,6 @@
 
 "Recents" = "Letzte";
 
-"Recursive" = "Rekursiv";
 
 "Recycle: " = "Papierkorb leeren: ";
 
@@ -597,11 +583,8 @@
 
 "Search" = "Suche";
 
-"Search for items whose:" = "Suche für Elemente welche:";
 
-"Search in:" = "Suche in:";
 
-"Searching in:" = "Suche in:";
 
 "Select All" = "Alles auswählen";
 
@@ -664,7 +647,6 @@
 
 "Spatial" = "R\u00e4umliche Ansicht";
 
-"Specific places" = "Bestimmte Orte";
 
 "Start Dictation" = "Diktat beginnen";
 
@@ -763,7 +745,6 @@
 
 "Up" = "Oben";
 
-"Update now" = "Jetzt aktualisieren";
 
 "Use Default Settings" = "Standards benutzen";
 
@@ -855,7 +836,6 @@
 "\nto the Recycler"
   = "\nin den Papierkorb";
 
-"a day" = "einem Tag";
 
 "annotations" = "Anmerkungen";
 
@@ -874,7 +854,6 @@
 
 "available" = "verf\u00fcgbar";
 
-"can't create the Live Search folder" = "Kann Live-Suche-Ordner nicht erstellen";
 
 "center" = "Zentriert";
 
@@ -938,13 +917,10 @@
 
 "name" = "Name";
 
-"no autoupdate" = "keine automatische Aktualisierung";
 
 "of file operations" = "Bestätigung von Dateioperationen zu erlauben";
 
-"one hour" = "einer Stunde";
 
-"one minute" = "einer Minute";
 
 "open" = "\u00f6ffnen";
 
@@ -952,7 +928,6 @@
 
 "plain file" = "Dokument";
 
-"recursive" = "rekursiv";
 
 "seems not a valid application!" = "scheint keine g\u00fcltige Anwendung zu sein!";
 
@@ -993,7 +968,6 @@
 
 "the last week" = "die letzte Woche";
 
-"the search tool connection died!" = "Die Suchwerkzeug-Verbindung wurde unterbrochen!";
 
 "tile" = "Gekachelt";
 
@@ -1005,15 +979,12 @@
 
 "type" = "Typ";
 
-"unable to launch the search task." = "Suchaufgabe konnte nicht gestartet werden.";
 
-"unable to launch the updater task." = "Aktualisierungsaufgabe konnte nicht gestartet werden.";
 
 "unknown" = "unbekannt";
 
 "unknown volume size" = "unbekannte Volumegr\u00f6\u00dfe";
 
-"updater connection died!" = "Aktualisierungsverbindung unterbrochen!";
 
 "use thumbnails" = "Thumbnails verwenden";
 
@@ -1060,17 +1031,12 @@
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" ist in \"%@\" nicht mehr vorhanden.";
 "The operation cannot be undone." = "Der Vorgang kann nicht widerrufen werden.";
 "The operation cannot be redone." = "Der Vorgang kann nicht wiederholt werden.";
-" - searching..." = " - suche läuft...";
 "%@ (attribute not indexed)" = "%@ (Attribut nicht indiziert)";
 "%@ (character not searchable)" = "%@ (Zeichen nicht durchsuchbar)";
 "%@ (date not understood)" = "%@ (Datum nicht verstanden)";
 "%@ (text cannot be ordered)" = "%@ (Text lässt sich nicht ordnen)";
 "A smart folder cannot express: %@" = "Ein intelligenter Ordner kann nicht ausdrücken: %@";
 "Approximated: %@" = "Angenähert: %@";
-"Save Search" = "Suche sichern";
-"Save Search..." = "Suche sichern...";
-"The smart folder could not be written." = "Der intelligente Ordner konnte nicht geschrieben werden.";
-"This smart folder cannot be read: %@" = "Dieser intelligente Ordner kann nicht gelesen werden: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Dieser intelligente Ordner kann hier nicht durchsucht werden. Nicht unterstützt: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (Artengruppe unbekannt)";
 "a search needs at least one term besides size and dates" = "eine Suche braucht mindestens einen Begriff außer Größe und Datum";
@@ -1140,7 +1106,6 @@
   = "%lu Elemente aus dem Papierkorb\nnach %@ bewegen?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Suchergebnisse";
 
 /* Show Original (File menu) */
 "Show Original" = "Original zeigen";

@@ -41,7 +41,6 @@
 @class FSNodeRep;
 @class GWViewersManager;
 @class GWDesktopManager;
-@class Finder;
 @class Inspector;
 @class Operation;
 @class GWViewer;
@@ -132,7 +131,6 @@
   GWViewersManager *vwrsManager;
   GWDesktopManager *dtopManager;  
   Inspector *inspector;
-  Finder *finder;
   Operation *fileOpsManager;
   
   BOOL dontWarnOnQuit;
@@ -419,7 +417,7 @@
 
 
 
-- (void)showFinder:(id)sender;
+- (void)find:(id)sender;
 #ifdef HAVE_MDKIT
 /* Shows a smart folder (.savedSearch) in a folder window. */
 - (BOOL)openSmartFolderAtPath:(NSString *)path;
@@ -452,8 +450,6 @@
 
 - (void)setFilenamesCut:(BOOL)value;
 
-- (void)lsfolderDragOperation:(NSData *)opinfo
-              concludedAtPath:(NSString *)path;
                           
 - (void)concludeRemoteFilesDragOperation:(NSData *)opinfo
                              atLocalPath:(NSString *)localPath;

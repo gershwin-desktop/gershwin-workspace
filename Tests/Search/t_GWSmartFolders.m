@@ -88,6 +88,50 @@ int main(void)
   }
   END_SET("the sidebar's smart folders");
 
+  START_SET("live search folders of earlier versions");
+  {
+    NSString *saved = [tmp stringByAppendingPathComponent:@"Saved Searches"];
+    NSString *taxes = [tmp stringByAppendingPathComponent:@"Taxes.lsf"];
+    NSString *flat = [tmp stringByAppendingPathComponent:@"Flat.lsf"];
+    NSDictionary *name = [NSDictionary
+        dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:0], @"how", @"tax", @"what", nil];
+    NSArray *made;
+    GWSearchQuery *q;
+
+    [fm createDirectoryAtPath:saved withIntermediateDirectories:YES attributes:nil error:NULL];
+    [fm createDirectoryAtPath:taxes withIntermediateDirectories:YES attributes:nil error:NULL];
+    [fm createDirectoryAtPath:flat withIntermediateDirectories:YES attributes:nil error:NULL];
+    [[NSDictionary
+        dictionaryWithObjectsAndKeys:[NSArray arrayWithObject:tmp], @"searchpaths",
+                                     [NSDictionary dictionaryWithObject:name forKey:@"FModuleName"],
+                                     @"criteria", [NSNumber numberWithBool:YES], @"recursion", nil]
+        writeToFile:[taxes stringByAppendingPathComponent:@"lsf.info"]
+         atomically:YES];
+    [[NSDictionary
+        dictionaryWithObjectsAndKeys:[NSArray arrayWithObject:tmp], @"searchpaths",
+                                     [NSDictionary dictionaryWithObject:name forKey:@"FModuleName"],
+                                     @"criteria", [NSNumber numberWithBool:NO], @"recursion", nil]
+        writeToFile:[flat stringByAppendingPathComponent:@"lsf.info"]
+         atomically:YES];
+
+    made = [GWSmartFolders
+        convertLiveSearchFolders:[NSArray arrayWithObjects:taxes, flat, @"/nonexistent.lsf", nil]
+                   intoDirectory:saved];
+    PASS_EQUAL(
+        made, [NSArray arrayWithObject:[saved stringByAppendingPathComponent:@"Taxes.savedSearch"]],
+        "one that a smart folder can hold becomes one, named after it");
+    q = [GWSmartFolders queryOfSmartFolderAtPath:[made lastObject] error:&err];
+    PASS_EQUAL([q folderPath], tmp, "it searches the same folder");
+    PASS([[q rows] count] == 1 &&
+             [[[[q rows] lastObject] objectForKey:GWSearchRowCriteriaKey] isEqual:name],
+         "for the same name");
+    made = [GWSmartFolders convertLiveSearchFolders:[NSArray arrayWithObject:taxes]
+                                      intoDirectory:saved];
+    PASS_EQUAL([[made lastObject] lastPathComponent], @"Taxes 2.savedSearch",
+               "a smart folder of the same name is kept");
+  }
+  END_SET("live search folders of earlier versions");
+
   [fm removeItemAtPath:tmp error:NULL];
   RELEASE(arp);
   return 0;

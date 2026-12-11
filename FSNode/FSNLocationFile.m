@@ -286,8 +286,7 @@ storeForks(NSString *path, NSString *type, NSURL *url)
   NSURL *url = nil;
 
   if ([types containsObject: NSFilenamesPboardType]
-      || [types containsObject: @"GWRemoteFilenamesPboardType"]
-      || [types containsObject: @"GWLSFolderPboardType"])
+      || [types containsObject: @"GWRemoteFilenamesPboardType"])
     {
       return nil;
     }

@@ -395,7 +395,6 @@ static void FSNForgetForeignWindowAnswer(void)
       if (acceptDnd)
 	{
 	  NSArray *pbTypes = [NSArray arrayWithObjects: NSFilenamesPboardType,
-				      @"GWLSFolderPboardType",
 				      @"GWRemoteFilenamesPboardType",
 				      NSURLPboardType,
 				      NSStringPboardType,
@@ -3029,16 +3028,6 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	  sourcePaths = [pbDict objectForKey: @"paths"];
 	}
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      if ([node isPackage] == NO)
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
-    }
 
   if (sourcePaths == nil)
     {
@@ -3393,14 +3382,6 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 					   atLocalPath: [node path]];
 	  return;
 
-	}
-      else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-	  [desktopApp lsfolderDragOperation: pbData
-			    concludedAtPath: [node path]];
-	  return;
 	}
     }
 

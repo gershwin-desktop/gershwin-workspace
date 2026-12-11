@@ -588,17 +588,12 @@ for";
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" nu mai poate fi găsit în \"%@\".";
 "The operation cannot be undone." = "Operația nu poate fi anulată.";
 "The operation cannot be redone." = "Operația nu poate fi refăcută.";
-" - searching..." = " - se caută...";
 "%@ (attribute not indexed)" = "%@ (atribut neindexat)";
 "%@ (character not searchable)" = "%@ (caracter care nu poate fi căutat)";
 "%@ (date not understood)" = "%@ (dată neînțeleasă)";
 "%@ (text cannot be ordered)" = "%@ (textul nu poate fi ordonat)";
 "A smart folder cannot express: %@" = "Un dosar inteligent nu poate exprima: %@";
 "Approximated: %@" = "Aproximat: %@";
-"Save Search" = "Salvează căutarea";
-"Save Search..." = "Salvează căutarea...";
-"The smart folder could not be written." = "Dosarul inteligent nu a putut fi scris.";
-"This smart folder cannot be read: %@" = "Acest dosar inteligent nu poate fi citit: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Acest dosar inteligent nu poate fi căutat aici. Neacceptat: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (grup de tipuri necunoscut)";
 "a search needs at least one term besides size and dates" = "o căutare are nevoie de cel puțin un criteriu pe lângă dimensiune și date";
@@ -679,7 +674,6 @@ for";
   = "Mutați %lu elemente din Coș\nîn: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Rezultatele căutării";
 
 /* Show Original (File menu) */
 "Show Original" = "Arată originalul";

@@ -311,9 +311,6 @@ typedef enum FSNSelectionMask {
 		             destination:(NSString *)destination
 		                   files:(NSArray *)files;
 
-- (void)lsfolderDragOperation:(NSData *)opinfo
-              concludedAtPath:(NSString *)path;
-
 - (void)concludeRemoteFilesDragOperation:(NSData *)opinfo
                              atLocalPath:(NSString *)localdest;
 

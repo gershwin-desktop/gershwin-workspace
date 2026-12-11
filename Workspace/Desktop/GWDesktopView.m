@@ -1606,12 +1606,6 @@ static CGFloat desktopScaleFactor(void)
       NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
       sourcePaths = [pbDict objectForKey: @"paths"];
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
   else
     {
       return NSDragOperationNone;
@@ -1795,14 +1789,6 @@ static CGFloat desktopScaleFactor(void)
 
       [desktopApp concludeRemoteFilesDragOperation: pbData
 				       atLocalPath: [node path]];
-      return;
-    }
-  if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [node path]];
       return;
     }
 

@@ -87,7 +87,6 @@
 	{
 	  [self registerForDraggedTypes: [NSArray arrayWithObjects:
 						    NSFilenamesPboardType,
-						  @"GWLSFolderPboardType",
 						  @"GWRemoteFilenamesPboardType",
 						  nil]];
 	}

@@ -143,7 +143,6 @@ Error: %@";
 
 
 
-"Current selection" = "Selección actual";
 
 
 
@@ -334,7 +333,6 @@ Error: %@";
 
 
 
-"No selection!" = "¡Ninguna selección!";
 
 
 
@@ -378,7 +376,6 @@ Error: %@";
 "Read" = "Leer";
 
 
-"Recursive" = "Recursivo";
 
 "Recycle: " = "Enviar a la papelera: ";
 
@@ -407,9 +404,7 @@ Error: %@";
 
 "Search" = "Buscar";
 
-"Search for items whose:" = "Buscar items con:";
 
-"Search in:" = "Buscar en:";
 
 
 
@@ -453,7 +448,6 @@ Error: %@";
 "Sorting Order" = "Orden de clasificación";
 
 
-"Specific places" = "Lugares específicos";
 
 
 "Status Window" = "Ventana de estatus";
@@ -746,15 +740,12 @@ for";
 
 "Could not connect to %@.\n\nError: %@" = "No se pudo conectar a %@.\n\nError : %@";
 
-"can't create the Live Search folder" = "no se puede crear la carpeta de búsqueda en vivo";
 
 "Can't create the Desktop directory!" = "¡No se puede crear el directorio Escritorio!";
 
-"unable to launch the updater task." = "no se puede lanzar la tarea de actualización.";
 
 "You can't do this in the Recycler!" = "¡No se puede hacer esto en la Papelera!";
 
-"unable to launch the search task." = "no se puede lanzar la tarea de búsqueda.";
 
 "fswatcher notifications disabled!" = "notificaciones de fswatcher desactivadas";
 
@@ -764,9 +755,7 @@ for";
 
 "The disk was formatted as FAT32." = "El disco fue formateado como FAT32.";
 
-"the search tool connection died!" = "conexión con la herramienta de búsqueda interrumpida";
 
-"No Finder modules! Quitting now." = "No hay módulos de Finder. Cerrando.";
 
 "seems not a valid application!" = "¡no parece una aplicación válida!";
 
@@ -793,7 +782,6 @@ for";
 "Failed to unmount %@: %@" = "Error al desmontar %@ : %@";
 
 
-"updater connection died!" = "conexión de actualización interrumpida";
 
 "Set Browsing as Default" = "Establecer navegación como predeterminada";
 
@@ -860,7 +848,6 @@ for";
 
 "Connection Failed" = "Conexión fallida";
 
-"No name supplied!" = "¡No se proporcionó ningún nombre!";
 
 
 "Enclosing Folder" = "Carpeta contenedora";
@@ -893,7 +880,6 @@ for";
 
 "Write to Device" = "Escribir en el dispositivo";
 
-"New Live Search" = "Nueva búsqueda en vivo";
 
 "Not Implemented" = "No implementado";
 
@@ -935,9 +921,7 @@ for";
 "Date Modified" = "Fecha de modificación";
 
 
-"Searching in:" = "Buscando en :";
 
-"no autoupdate" = "sin actualización automática";
 
 
 "Show Toolbar" = "Mostrar barra de herramientas";
@@ -998,13 +982,9 @@ for";
 
 "New Viewer" = "Nuevo visor";
 
-"Update now" = "Actualizar ahora";
 
-"one minute" = "un minuto";
 
-"10 minutes" = "10 minutos";
 
-"30 minutes" = "30 minutos";
 
 "X11 Server" = "Servidor X11";
 
@@ -1020,9 +1000,7 @@ for";
 
 "Downloads" = "Descargas";
 
-"5 minutes" = "5 minutos";
 
-"recursive" = "recursivo";
 
 "Username:" = "Nombre de usuario :";
 
@@ -1052,11 +1030,8 @@ for";
 
 "Get Info" = "Obtener información";
 
-"Modules:" = "Módulos :";
 
-"one hour" = "una hora";
 
-"12 hours" = "12 horas";
 
 "elements" = "elementos";
 
@@ -1087,11 +1062,8 @@ for";
 
 "Extract" = "Extraer";
 
-"2 hours" = "2 horas";
 
-"3 hours" = "3 horas";
 
-"6 hours" = "6 horas";
 
 "unknown" = "desconocido";
 
@@ -1134,7 +1106,6 @@ for";
 
 "Green" = "Verde";
 
-"a day" = "un día";
 
 "total" = "total";
 
@@ -1195,17 +1166,12 @@ for";
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" ya no se encuentra en \"%@\".";
 "The operation cannot be undone." = "No se puede deshacer la operación.";
 "The operation cannot be redone." = "No se puede rehacer la operación.";
-" - searching..." = " - buscando...";
 "%@ (attribute not indexed)" = "%@ (atributo no indexado)";
 "%@ (character not searchable)" = "%@ (carácter no buscable)";
 "%@ (date not understood)" = "%@ (fecha no comprendida)";
 "%@ (text cannot be ordered)" = "%@ (el texto no se puede ordenar)";
 "A smart folder cannot express: %@" = "Una carpeta inteligente no puede expresar: %@";
 "Approximated: %@" = "Aproximado: %@";
-"Save Search" = "Guardar búsqueda";
-"Save Search..." = "Guardar búsqueda...";
-"The smart folder could not be written." = "No se pudo escribir la carpeta inteligente.";
-"This smart folder cannot be read: %@" = "No se puede leer esta carpeta inteligente: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Esta carpeta inteligente no se puede buscar aquí. No admitido: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (grupo de tipos desconocido)";
 "a search needs at least one term besides size and dates" = "una búsqueda necesita al menos un criterio además del tamaño y las fechas";
@@ -1277,7 +1243,6 @@ for";
   = "¿Mover %lu elementos de la Papelera\na: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Resultados de la búsqueda";
 
 /* Show Original (File menu) */
 "Show Original" = "Mostrar original";

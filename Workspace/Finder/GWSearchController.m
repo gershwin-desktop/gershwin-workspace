@@ -4,6 +4,9 @@
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
  */
 
+#import <AppKit/AppKit.h>
+
+#import "FSNodeRep.h"
 #import "GWSearchController.h"
 #import "GWSearchResultSet.h"
 #import "GWSearchResultsView.h"
@@ -212,7 +215,17 @@ static const NSTimeInterval kTypingDelay = 0.4;
 
 - (void)searchEngine:(GWSearchEngine *)anEngine didFindPaths:(NSArray *)paths
 {
-  NSArray *added = [found addPaths:paths];
+  NSMutableArray *shown = [NSMutableArray arrayWithCapacity:[paths count]];
+  NSString *path;
+  NSArray *added;
+
+  /* The list leaves internal metadata files out, so the count must too. */
+  for (path in paths) {
+    if ([FSNodeRep isInternalMetadataName:[path lastPathComponent]] == NO) {
+      [shown addObject:path];
+    }
+  }
+  added = [found addPaths:shown];
 
   if ([added count] > 0) {
     [resultsView addResultPaths:added];

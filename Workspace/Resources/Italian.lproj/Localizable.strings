@@ -127,7 +127,6 @@
 
 
 
-"Current selection" = "Selezione corrente";
 
 
 "Cut" = "Taglia";
@@ -335,7 +334,6 @@
 
 
 
-"No selection!" = "Nessuna selezione!";
 
 
 
@@ -386,7 +384,6 @@
 "Read" = "Lettura";
 
 
-"Recursive" = "Ricorsivamente";
 
 "Recycle: " = "Cestinare: ";
 
@@ -417,9 +414,7 @@
 
 "Search" = "Cerca";
 
-"Search for items whose:" = "Cerca per elementi che:";
 
-"Search in:" = "Cerca in:";
 
 
 "Select All" = "Seleziona tutto";
@@ -466,7 +461,6 @@
 "Sorting Order" = "Ordinamento";
 
 
-"Specific places" = "Posti specifici";
 
 
 "Status Window" = "Finestra di Stato";
@@ -785,15 +779,12 @@
 
 "Failed to execute shutdown command." = "Esecuzione del comando di spegnimento fallita.";
 
-"can't create the Live Search folder" = "impossibile creare la cartella di ricerca live";
 
 "Can't create the Desktop directory!" = "Impossibile creare la cartella Scrivania!";
 
-"unable to launch the updater task." = "impossibile avviare l'attività di aggiornamento.";
 
 "You can't do this in the Recycler!" = "Non puoi farlo nel Cestino!";
 
-"unable to launch the search task." = "impossibile avviare l'attività di ricerca.";
 
 "fswatcher notifications disabled!" = "notifiche fswatcher disabilitate!";
 
@@ -803,9 +794,7 @@
 
 "The disk was formatted as FAT32." = "Il disco è stato formattato come FAT32.";
 
-"the search tool connection died!" = "connessione allo strumento di ricerca interrotta!";
 
-"No Finder modules! Quitting now." = "Nessun modulo Finder. Chiusura.";
 
 "seems not a valid application!" = "non sembra un'applicazione valida!";
 
@@ -836,7 +825,6 @@
 "Failed to unmount %@: %@" = "Smontaggio di %@ fallito : %@";
 
 
-"updater connection died!" = "connessione aggiornamento interrotta!";
 
 "Set Browsing as Default" = "Imposta navigazione come predefinita";
 
@@ -907,7 +895,6 @@
 
 "Kill applications" = "Termina applicazioni";
 
-"No name supplied!" = "Nessun nome fornito!";
 
 
 "Enclosing Folder" = "Cartella superiore";
@@ -940,7 +927,6 @@
 
 "Write to Device" = "Scrivi sul dispositivo";
 
-"New Live Search" = "Nuova ricerca live";
 
 "Not Implemented" = "Non implementato";
 
@@ -982,9 +968,7 @@
 "Date Modified" = "Data modifica";
 
 
-"Searching in:" = "Cerca in :";
 
-"no autoupdate" = "nessun aggiornamento automatico";
 
 
 "Show Toolbar" = "Mostra barra strumenti";
@@ -1047,13 +1031,9 @@
 
 "New Viewer" = "Nuovo visualizzatore";
 
-"Update now" = "Aggiorna ora";
 
-"one minute" = "un minuto";
 
-"10 minutes" = "10 minuti";
 
-"30 minutes" = "30 minuti";
 
 "X11 Server" = "Server X11";
 
@@ -1069,9 +1049,7 @@
 
 "Downloads" = "Download";
 
-"5 minutes" = "5 minuti";
 
-"recursive" = "ricorsivo";
 
 "Username:" = "Nome utente :";
 
@@ -1101,11 +1079,8 @@
 
 "Get Info" = "Informazioni";
 
-"Modules:" = "Moduli :";
 
-"one hour" = "un'ora";
 
-"12 hours" = "12 ore";
 
 "elements" = "elementi";
 
@@ -1136,11 +1111,8 @@
 
 "Extract" = "Estrai";
 
-"2 hours" = "2 ore";
 
-"3 hours" = "3 ore";
 
-"6 hours" = "6 ore";
 
 "unknown" = "sconosciuto";
 
@@ -1183,7 +1155,6 @@
 
 "Green" = "Verde";
 
-"a day" = "un giorno";
 
 "total" = "totale";
 
@@ -1245,17 +1216,12 @@
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" non si trova più in \"%@\".";
 "The operation cannot be undone." = "Impossibile annullare l'operazione.";
 "The operation cannot be redone." = "Impossibile ripetere l'operazione.";
-" - searching..." = " - ricerca in corso...";
 "%@ (attribute not indexed)" = "%@ (attributo non indicizzato)";
 "%@ (character not searchable)" = "%@ (carattere non ricercabile)";
 "%@ (date not understood)" = "%@ (data non compresa)";
 "%@ (text cannot be ordered)" = "%@ (il testo non può essere ordinato)";
 "A smart folder cannot express: %@" = "Una cartella smart non può esprimere: %@";
 "Approximated: %@" = "Approssimato: %@";
-"Save Search" = "Salva ricerca";
-"Save Search..." = "Salva ricerca...";
-"The smart folder could not be written." = "Impossibile scrivere la cartella smart.";
-"This smart folder cannot be read: %@" = "Impossibile leggere questa cartella smart: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "Questa cartella smart non può essere cercata qui. Non supportato: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (gruppo di tipi sconosciuto)";
 "a search needs at least one term besides size and dates" = "una ricerca richiede almeno un criterio oltre a dimensione e date";
@@ -1326,7 +1292,6 @@
   = "Spostare %lu elementi dal Cestino\na: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Risultati della ricerca";
 
 /* Show Original (File menu) */
 "Show Original" = "Mostra originale";

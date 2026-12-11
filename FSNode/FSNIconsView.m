@@ -233,7 +233,6 @@ const int FSNMaxLabelTextSize = 16;
 
       [self registerForDraggedTypes: [NSArray arrayWithObjects:
 						NSFilenamesPboardType,
-					      @"GWLSFolderPboardType",
 					      @"GWRemoteFilenamesPboardType",
 					      NSURLPboardType,
 					      NSStringPboardType,
@@ -4065,13 +4064,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
       sourcePaths = [pbDict objectForKey: @"paths"];
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
   else
     {
       return NSDragOperationNone;
@@ -4322,14 +4314,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
       [desktopApp concludeRemoteFilesDragOperation: pbData
 				       atLocalPath: [node path]];
-      return;
-    }
-  if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [node path]];
       return;
     }
 

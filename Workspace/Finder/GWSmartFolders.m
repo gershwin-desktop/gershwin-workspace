@@ -194,6 +194,86 @@ static void moveRowToSearchField(GWSearchQuery *query, NSMutableArray *rows)
       @"%@", NSLocalizedString(@"OK", @""), nil, nil, reason ? reason : @"");
 }
 
+/* A file name in dir not taken yet: "name", else "name 2" and on. */
+static NSString *freePath(NSString *dir, NSString *name)
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *path =
+      [dir stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"savedSearch"]];
+  int n = 2;
+
+  while ([fm fileExistsAtPath:path]) {
+    path = [dir stringByAppendingPathComponent:[[NSString stringWithFormat:@"%@ %d", name, n++]
+                                                   stringByAppendingPathExtension:@"savedSearch"]];
+  }
+  return path;
+}
+
++ (NSArray *)convertLiveSearchFolders:(NSArray *)paths intoDirectory:(NSString *)dir
+{
+  NSMutableArray *made = [NSMutableArray array];
+  NSString *lsf;
+
+  for (lsf in paths) {
+    NSDictionary *info = [NSDictionary
+        dictionaryWithContentsOfFile:[lsf stringByAppendingPathComponent:@"lsf.info"]];
+    NSArray *folders = [info objectForKey:@"searchpaths"];
+    NSDictionary *criteria = [info objectForKey:@"criteria"];
+    id recursion = [info objectForKey:@"recursion"];
+    NSMutableArray *rows = [NSMutableArray array];
+    NSString *module;
+    NSString *path;
+    NSString *why = nil;
+    GWSearchQuery *query;
+
+    /* A search bar looks through one folder and all folders in it. */
+    if ([folders isKindOfClass:[NSArray class]] == NO || [folders count] != 1 ||
+        [criteria isKindOfClass:[NSDictionary class]] == NO || [criteria count] == 0 ||
+        (recursion != nil && [recursion boolValue] == NO)) {
+      NSLog(@"The live search folder %@ is not made a smart folder: a search bar cannot show it",
+            lsf);
+      continue;
+    }
+    for (module in [[criteria allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+      [rows addObject:[NSDictionary dictionaryWithObjectsAndKeys:module, GWSearchRowModuleKey,
+                                                                 [criteria objectForKey:module],
+                                                                 GWSearchRowCriteriaKey, nil]];
+    }
+    query = [GWSearchQuery queryInFolder:[folders lastObject]];
+    moveRowToSearchField(query, rows);
+    [query setRows:rows];
+    path = freePath(dir, [[lsf lastPathComponent] stringByDeletingPathExtension]);
+    if ([self writeQuery:query toPath:path error:&why] == NO) {
+      NSLog(@"The live search folder %@ is not made a smart folder: %@", lsf, why);
+      continue;
+    }
+    [made addObject:path];
+  }
+  return made;
+}
+
++ (void)migrateLiveSearchFolders
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSArray *lsfs = [defaults arrayForKey:@"lsfolders_paths"];
+  NSString *dir = [self savedSearchesDirectory];
+  NSString *path;
+
+  if (lsfs == nil) {
+    return;
+  }
+  [[NSFileManager defaultManager] createDirectoryAtPath:dir
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  for (path in [self convertLiveSearchFolders:lsfs intoDirectory:dir]) {
+    [self setPath:path shownInSidebar:YES];
+  }
+  /* Done once: the list belonged to the live search folders. */
+  [defaults removeObjectForKey:@"lsfolders_paths"];
+  [defaults synchronize];
+}
+
 + (NSString *)saveQueryWithPanel:(GWSearchQuery *)query suggestedName:(NSString *)name
 {
   NSSavePanel *panel = [NSSavePanel savePanel];

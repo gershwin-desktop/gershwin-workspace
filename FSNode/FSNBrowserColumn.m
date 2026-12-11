@@ -1315,13 +1315,6 @@ compareCellsForArrangement(id a, id b, void *context)
 
       sourcePaths = [pbDict objectForKey: @"paths"];
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
   else
     {
       return NSDragOperationNone;
@@ -1505,14 +1498,6 @@ compareCellsForArrangement(id a, id b, void *context)
       return;
 
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [shownNode path]];
-      return;
-    }
 
   sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
 
@@ -1601,15 +1586,6 @@ compareCellsForArrangement(id a, id b, void *context)
 
 	  sourcePaths = [pbDict objectForKey: @"paths"];
 	}
-    }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      if ([node isApplication] == NO) {
-	NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-	NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	sourcePaths = [pbDict objectForKey: @"paths"];
-      }
     }
 
   if (sourcePaths == nil)
@@ -1745,14 +1721,6 @@ compareCellsForArrangement(id a, id b, void *context)
 					   atLocalPath: [[cell node] path]];
 	  return;
 
-	}
-      else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-	  [desktopApp lsfolderDragOperation: pbData
-			    concludedAtPath: [[cell node] path]];
-	  return;
 	}
     }
 

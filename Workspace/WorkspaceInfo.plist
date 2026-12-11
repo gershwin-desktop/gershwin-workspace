@@ -37,10 +37,6 @@
     );
     NSTypes = (
       {
-        NSUnixExtensions = ( "lsf" );
-        NSIcon = "LiveSearchFolder.tiff";
-      },
-      {
         NSUnixExtensions = ( "savedSearch" );
         NSIcon = "LiveSearchFolder.tiff";
       },

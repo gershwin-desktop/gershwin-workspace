@@ -42,6 +42,15 @@ NSArray *GWSmartFoldersSidebarPaths(NSArray *paths, NSString *path, BOOL shown);
 /* Tells that a smart folder cannot be shown, and why. */
 + (void)reportSmartFolderAtPath:(NSString *)path cannotBeShown:(NSString *)reason;
 
+/* Turns live search folders (.lsf) of earlier versions into smart folders
+ * in dir; the paths of those written.  One a smart folder cannot hold is
+ * left as it is. */
++ (NSArray *)convertLiveSearchFolders:(NSArray *)paths intoDirectory:(NSString *)dir;
+
+/* Does that once for the live search folders earlier versions kept a list
+ * of, and lists the smart folders in the sidebar as those were. */
++ (void)migrateLiveSearchFolders;
+
 /* Asks where to save the search, and whether to list it in the sidebar,
  * and saves it there; the file's path, or nil when nothing was saved. */
 + (NSString *)saveQueryWithPanel:(GWSearchQuery *)query suggestedName:(NSString *)name;

@@ -3713,13 +3713,6 @@ doCommandBySelector:(SEL)command
 
 	  sourcePaths = [pbDict objectForKey: @"paths"];
 	}
-      else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
       else
 	{
 	  return NSDragOperationNone;
@@ -3963,17 +3956,6 @@ doCommandBySelector:(SEL)command
 
           [desktopApp concludeRemoteFilesDragOperation: pbData
                                            atLocalPath: [node path]];
-          isDragTarget = NO;
-          dndTarget = nil;
-          dndValidRect = NSZeroRect;
-          return;
-        }
-      if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-        {
-          NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-          [desktopApp lsfolderDragOperation: pbData
-                            concludedAtPath: [node path]];
           isDragTarget = NO;
           dndTarget = nil;
           dndValidRect = NSZeroRect;
@@ -4574,14 +4556,6 @@ doCommandBySelector:(SEL)command
       sourcePaths = [pbDict objectForKey: @"paths"];
 
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-
-    }
   else
     {
       return NSDragOperationNone;
@@ -4696,14 +4670,6 @@ doCommandBySelector:(SEL)command
 				       atLocalPath: [node path]];
       return;
 
-    }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [node path]];
-      return;
     }
 
   sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
@@ -4963,7 +4929,6 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
       [self registerForDraggedTypes: [NSArray arrayWithObjects:
                                                 NSFilenamesPboardType,
-					      @"GWLSFolderPboardType",
 					      @"GWRemoteFilenamesPboardType",
 					      NSURLPboardType,
 					      NSStringPboardType,

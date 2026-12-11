@@ -8,13 +8,11 @@
 
 "10" = "10";
 
-"10 minutes" = "10 minutes";
 
 "11" = "11";
 
 "12" = "12";
 
-"12 hours" = "12 hours";
 
 "13" = "13";
 
@@ -24,15 +22,12 @@
 
 "16" = "16";
 
-"2 hours" = "2 hours";
 
 "24" = "24";
 
 "28" = "28";
 
-"3 hours" = "3 hours";
 
-"30 minutes" = "30 minutes";
 
 "32" = "32";
 
@@ -42,9 +37,7 @@
 
 "48" = "48";
 
-"5 minutes" = "5 minutes";
 
-"6 hours" = "6 hours";
 
 "64" = "64";
 
@@ -203,7 +196,6 @@
 "Could not open URL:\n\n%@"
   = "Could not open URL:\n\n%@";
 
-"Current selection" = "Current selection";
 
 "Customize Toolbar..." = "Customize Toolbar...";
 
@@ -428,7 +420,6 @@
 
 "Modification date" = "Modification date";
 
-"Modules:" = "Modules:";
 
 "More Info..." = "More Info...";
 
@@ -462,7 +453,6 @@
 
 "New Folder" = "New Folder";
 
-"New Live Search" = "New Live Search";
 
 "New Viewer" = "New Viewer";
 
@@ -476,16 +466,13 @@
 
 "No Default Editor" = "No Default Editor";
 
-"No Finder modules! Quitting now." = "No Finder modules! Quitting now.";
 
 
 "No executable found!" = "No executable found!";
 
-"No name supplied!" = "No name supplied!";
 
 "No search criteria!" = "No search criteria!";
 
-"No selection!" = "No selection!";
 
 "None" = "None";
 
@@ -554,7 +541,6 @@
 
 "Recents" = "Recents";
 
-"Recursive" = "Recursive";
 
 "Recycle: " = "Empty Trash: ";
 
@@ -588,11 +574,8 @@
 
 "Search" = "Search";
 
-"Search for items whose:" = "Search for items whose:";
 
-"Search in:" = "Search in:";
 
-"Searching in:" = "Searching in:";
 
 "Select All" = "Select All";
 
@@ -649,7 +632,6 @@
 
 "Spatial" = "Spatial";
 
-"Specific places" = "Specific places";
 
 "Start Dictation" = "Start Dictation";
 
@@ -742,7 +724,6 @@
 
 "Up" = "Up";
 
-"Update now" = "Update now";
 
 "Use Default Settings" = "Use Default Settings";
 
@@ -833,7 +814,6 @@
 "\nto the Recycler"
   = "\nto the Trash";
 
-"a day" = "a day";
 
 "annotations" = "Annotations";
 
@@ -852,7 +832,6 @@
 
 "available" = "available";
 
-"can't create the Live Search folder" = "can't create the Live Search folder";
 
 "center" = "Center";
 
@@ -916,13 +895,10 @@
 
 "name" = "Name";
 
-"no autoupdate" = "no autoupdate";
 
 "of file operations" = "of file operations";
 
-"one hour" = "one hour";
 
-"one minute" = "one minute";
 
 "open" = "open";
 
@@ -930,7 +906,6 @@
 
 "plain file" = "Document";
 
-"recursive" = "recursive";
 
 "seems not a valid application!" = "seems not a valid application!";
 
@@ -971,7 +946,6 @@
 
 "the last week" = "the last week";
 
-"the search tool connection died!" = "the search tool connection died!";
 
 "tile" = "Tile";
 
@@ -983,15 +957,12 @@
 
 "type" = "Type";
 
-"unable to launch the search task." = "unable to launch the search task.";
 
-"unable to launch the updater task." = "unable to launch the updater task.";
 
 "unknown" = "unknown";
 
 "unknown volume size" = "unknown volume size";
 
-"updater connection died!" = "updater connection died!";
 
 "use thumbnails" = "Use thumbnails";
 
@@ -1024,17 +995,12 @@
 "\"%@\" can no longer be found in \"%@\"." = "\"%@\" can no longer be found in \"%@\".";
 "The operation cannot be undone." = "The operation cannot be undone.";
 "The operation cannot be redone." = "The operation cannot be redone.";
-" - searching..." = " - searching...";
 "%@ (attribute not indexed)" = "%@ (attribute not indexed)";
 "%@ (character not searchable)" = "%@ (character not searchable)";
 "%@ (date not understood)" = "%@ (date not understood)";
 "%@ (text cannot be ordered)" = "%@ (text cannot be ordered)";
 "A smart folder cannot express: %@" = "A smart folder cannot express: %@";
 "Approximated: %@" = "Approximated: %@";
-"Save Search" = "Save Search";
-"Save Search..." = "Save Search...";
-"The smart folder could not be written." = "The smart folder could not be written.";
-"This smart folder cannot be read: %@" = "This smart folder cannot be read: %@";
 "This smart folder cannot be searched here. Not supported: %@" = "This smart folder cannot be searched here. Not supported: %@";
 "_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (kind group not known)";
 "a search needs at least one term besides size and dates" = "a search needs at least one term besides size and dates";
@@ -1104,7 +1070,6 @@
   = "Move %lu items from the Trash\nto: %@?";
 
 /* Title of the window listing what a search found. */
-"Search Results" = "Search Results";
 
 /* Show Original (File menu) */
 "Show Original" = "Show Original";
