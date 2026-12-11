@@ -38,7 +38,7 @@
     NSTypes = (
       {
         NSUnixExtensions = ( "savedSearch" );
-        NSIcon = "LiveSearchFolder.tiff";
+        NSIcon = "SmartFolder.tiff";
       },
       {
 	NSUnixExtensions = ( "webloc" );

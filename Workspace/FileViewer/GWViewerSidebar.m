@@ -781,7 +781,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   }
 
   if (kind == GWSidebarItemSearch) {
-    NSImage *copy = [[[NSImage imageNamed:@"LiveSearchFolder"] copy] autorelease];
+    NSImage *copy = [[[NSImage imageNamed:@"SmartFolder"] copy] autorelease];
 
     [copy setScalesWhenResized:YES];
     [copy setSize:NSMakeSize(ICON_SIZE, ICON_SIZE)];
