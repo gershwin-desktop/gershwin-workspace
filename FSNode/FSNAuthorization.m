@@ -8,11 +8,41 @@
 
 #import "FSNAuthorization.h"
 
-#include <fts.h>
+#ifdef _WIN32
+
+/* Windows has neither sudo nor Unix permission bits: what the file manager
+ * reports is all there is, and nobody is asked for a password. */
+
+BOOL FSNUserCanChangeDirectory(NSString *dir)
+{
+  return [dir length] > 0 && [[NSFileManager defaultManager] isWritableFileAtPath:dir];
+}
+
+BOOL FSNUserCanRemoveItem(NSString *path)
+{
+  return FSNUserCanChangeDirectory([path stringByDeletingLastPathComponent]);
+}
+
+BOOL FSNUserCanRemoveTree(NSString *path, NSUInteger limit)
+{
+  return FSNUserCanRemoveItem(path);
+}
+
+BOOL FSNAdministratorCanChangePath(NSString *path)
+{
+  return NO;
+}
+
+#else
+
+/* sys/types.h comes first on the BSDs. */
+/* clang-format off */
+#include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
-#include <sys/types.h>
+#include <fts.h>
 #include <unistd.h>
+/* clang-format on */
 
 BOOL FSNUserCanChangeDirectory(NSString *dir)
 {
@@ -111,6 +141,8 @@ BOOL FSNAdministratorCanChangePath(NSString *path)
   }
   return (volume.f_flag & ST_RDONLY) == 0;
 }
+
+#endif
 
 BOOL FSNCanChangeDirectoryWithAuthorization(NSString *dir)
 {
