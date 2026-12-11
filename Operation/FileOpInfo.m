@@ -400,13 +400,17 @@ static NSBundle *stringsBundle = nil;
         return;
       }
     }
-  if ([self needsAuthorization])
+  switch ([self askForAuthorization])
     {
-      [self launchPrivilegedExecutor];
-    }
-  else
-    {
+    case FileOpAuthorizationNotNeeded:
       [self detachOperationThread];
+      break;
+    case FileOpAuthorizationGranted:
+      [self launchPrivilegedExecutor];
+      break;
+    case FileOpAuthorizationRefused:
+      [self endOperation];
+      break;
     }
 }
 
@@ -474,22 +478,28 @@ static NSBundle *stringsBundle = nil;
  * operation: YES once they want to. Where nobody may (a read-only volume)
  * or nobody can ask (no sudo), the operation runs as the user and tells
  * item by item what failed. */
-- (BOOL)needsAuthorization
+- (FileOpAuthorization)askForAuthorization
 {
   NSString *path = [self pathNeedingAuthorization];
   NSString *name;
 
+  /* With no way to become the administrator the user's own attempt is
+   * all there is, and it reports what it cannot do item by item. */
   if (path == nil || FSNAdministratorCanChangePath(path) == NO)
     {
-      return NO;
+      return FileOpAuthorizationNotNeeded;
     }
   name = [path isEqual: path_separator()] ? path : [path lastPathComponent];
-  return NSRunAlertPanel([NSString stringWithFormat:
-                                     FOString(@"You don’t have permission to change “%@”."),
-                                   name],
-                         @"%@", FOString(@"Authenticate"), FOString(@"Cancel"), nil,
-                         FOString(@"To go on, authenticate as an administrator."))
-           == NSAlertDefaultReturn;
+  if (NSRunAlertPanel([NSString stringWithFormat:
+                                  FOString(@"You don’t have permission to change “%@”."),
+                                name],
+                      @"%@", FOString(@"Authenticate"), FOString(@"Cancel"), nil,
+                      FOString(@"To go on, authenticate as an administrator."))
+      == NSAlertDefaultReturn)
+    {
+      return FileOpAuthorizationGranted;
+    }
+  return FileOpAuthorizationRefused;
 }
 
 /* Runs the operation as root: Workspace again, through sudo. */

@@ -183,6 +183,19 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
 
 - (void)startOperation;
 
+typedef enum {
+  FileOpAuthorizationNotNeeded,
+  FileOpAuthorizationGranted,
+  FileOpAuthorizationRefused
+} FileOpAuthorization;
+
+/* Whether the operation runs as the user, as the administrator after
+ * they agreed to give the password, or not at all. */
+- (FileOpAuthorization)askForAuthorization;
+
+/* Runs the operation as root: Workspace again, through sudo. */
+- (void)launchPrivilegedExecutor;
+
 /* The item or folder of the operation the user may not change, or nil
  * when they may do all of it themselves. */
 - (NSString *)pathNeedingAuthorization;
