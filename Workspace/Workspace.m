@@ -175,8 +175,8 @@ static Workspace *gworkspace = nil;
 - (void)setTrashFlightSources:(NSArray *)sources hidden:(BOOL)hidden;
 - (void)startTrashFlightForFilePaths:(NSArray *)filePaths;
 
-/* The Preferences window, built the first time it is asked for: building
- * it and all its panes took a tenth of the time to the visible desktop. */
+/* The Preferences window, built the first time it is asked for rather than
+ * before the desktop is shown. */
 - (PrefController *)preferencesController;
 - (void)startFinder;
 @end
@@ -374,9 +374,36 @@ static Workspace *gworkspace = nil;
   [super dealloc];
 }
 
+/* GNUstep validates and lays out a whole menu again on every change to one
+ * of its items unless the menu's change messages are off, so the menus are
+ * built with them off and validated once when they are complete. */
+static NSMenu *GWNewMenuBeingBuilt(void)
+{
+  NSMenu *menu = AUTORELEASE ([NSMenu new]);
+
+  [menu setMenuChangedMessagesEnabled: NO];
+  return menu;
+}
+
+/* Turns the change messages of menu and its submenus back on. */
+static void GWEndMenuBuilding(NSMenu *menu)
+{
+  NSEnumerator *e = [[menu itemArray] objectEnumerator];
+  NSMenuItem *item;
+
+  while ((item = [e nextObject]) != nil)
+    {
+      if ([item hasSubmenu])
+        {
+          GWEndMenuBuilding ([item submenu]);
+        }
+    }
+  [menu setMenuChangedMessagesEnabled: YES];
+}
+
 - (void)createMenu
 {
-  NSMenu *mainMenu = [NSMenu new];
+  NSMenu *mainMenu = RETAIN (GWNewMenuBeingBuilt ());
   NSMenu *menu;
   NSMenu *subMenu;
   NSMenu *windows, *services;  
@@ -404,7 +431,7 @@ static Workspace *gworkspace = nil;
   
   // Services submenu
   menuItem = [mainMenu addItemWithTitle:_(@"Services") action:NULL keyEquivalent:@""];
-  services = AUTORELEASE ([NSMenu new]);
+  services = GWNewMenuBeingBuilt ();
   [mainMenu setSubmenu: services forItem: menuItem];
   
   [mainMenu addItem:[NSMenuItem separatorItem]];
@@ -418,7 +445,7 @@ static Workspace *gworkspace = nil;
   
   // File menu
   menuItem = [mainMenu addItemWithTitle:_(@"File") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
+  menu = GWNewMenuBeingBuilt ();
   [mainMenu setSubmenu: menu forItem: menuItem];
   
   menuItem = [menu addItemWithTitle:_(@"New Workspace Window") action:@selector(showViewer:) keyEquivalent:@"n"];
@@ -438,7 +465,7 @@ static Workspace *gworkspace = nil;
   
   // Open With submenu
   menuItem = [menu addItemWithTitle:_(@"Open With") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   ASSIGN (openWithMenu, subMenu);
   /* Cmd-Shift-O belongs to Go > Documents, as in Finder. Open as Folder has
@@ -477,7 +504,7 @@ static Workspace *gworkspace = nil;
   
   // Share submenu
   menuItem = [menu addItemWithTitle:_(@"Share") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   
   [menu addItem:[NSMenuItem separatorItem]];
@@ -500,7 +527,7 @@ static Workspace *gworkspace = nil;
 
   // Edit menu
   menuItem = [mainMenu addItemWithTitle:_(@"Edit") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
+  menu = GWNewMenuBeingBuilt ();
   [mainMenu setSubmenu: menu forItem: menuItem];
   
   [menu addItemWithTitle:_(@"Undo") action:@selector(undo:) keyEquivalent:@"z"];
@@ -522,7 +549,7 @@ static Workspace *gworkspace = nil;
   
   // View menu
   menuItem = [mainMenu addItemWithTitle:_(@"View") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
+  menu = GWNewMenuBeingBuilt ();
   [mainMenu setSubmenu: menu forItem: menuItem];
   
   menuItem = [[NSMenuItem alloc] initWithTitle:_(@"as Icons") action:@selector(setViewerType:) keyEquivalent:@"1"];
@@ -562,7 +589,7 @@ static Workspace *gworkspace = nil;
   [menu addItem:[NSMenuItem separatorItem]];
   
   menuItem = [menu addItemWithTitle:_(@"View Behavior") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   
   menuItem = [[NSMenuItem alloc] initWithTitle:_(@"Browsing") action:@selector(setViewerBehaviour:) keyEquivalent:@"b"];
@@ -592,7 +619,7 @@ static Workspace *gworkspace = nil;
   [menu addItem:[NSMenuItem separatorItem]];
   
   menuItem = [menu addItemWithTitle:_(@"Show") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   menuItem = [subMenu addItemWithTitle:_(@"Name only") action:@selector(setShownType:) keyEquivalent:@""];
   [menuItem setTarget:self];
@@ -606,7 +633,7 @@ static Workspace *gworkspace = nil;
   [menuItem setTarget:self];
   
   menuItem = [menu addItemWithTitle:_(@"Icon Size") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   menuItem = [subMenu addItemWithTitle:_(@"24") action:@selector(setIconsSize:) keyEquivalent:@""];
   [menuItem setTarget:self];
@@ -624,7 +651,7 @@ static Workspace *gworkspace = nil;
   [menuItem setTarget:self];
   
   menuItem = [menu addItemWithTitle:_(@"Icon Position") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   menuItem = [subMenu addItemWithTitle:_(@"Up") action:@selector(setIconsPosition:) keyEquivalent:@""];
   [menuItem setTarget:self];
@@ -632,7 +659,7 @@ static Workspace *gworkspace = nil;
   [menuItem setTarget:self];
   
   menuItem = [menu addItemWithTitle:_(@"Thumbnails") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   menuItem = [subMenu addItemWithTitle:_(@"Make thumbnail(s)") action:@selector(makeThumbnails:) keyEquivalent:@""];
   [menuItem setTarget:self];
@@ -640,7 +667,7 @@ static Workspace *gworkspace = nil;
   [menuItem setTarget:self];
   
   menuItem = [menu addItemWithTitle:_(@"Label Size") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   menuItem = [subMenu addItemWithTitle:_(@"10") action:@selector(setLabelSize:) keyEquivalent:@""];
   [menuItem setTarget:self];
@@ -661,7 +688,7 @@ static Workspace *gworkspace = nil;
   
   // Sort By submenu
   menuItem = [menu addItemWithTitle:_(@"Sort By") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   menuItem = [subMenu addItemWithTitle:_(@"Name") action:@selector(sortBy:) keyEquivalent:@""];
   [menuItem setTarget:self];
@@ -685,7 +712,7 @@ static Workspace *gworkspace = nil;
 
   // Clean Up By submenu
   menuItem = [menu addItemWithTitle:_(@"Clean Up By") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   menuItem = [subMenu addItemWithTitle:_(@"Name") action:@selector(cleanUpBy:) keyEquivalent:@""];
   [menuItem setTarget:self]; [menuItem setTag: 0];
@@ -736,7 +763,7 @@ static Workspace *gworkspace = nil;
 
   // Go menu
   menuItem = [mainMenu addItemWithTitle:_(@"Go") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
+  menu = GWNewMenuBeingBuilt ();
   [mainMenu setSubmenu: menu forItem: menuItem];
   
   menuItem = [menu addItemWithTitle:_(@"Back") action:@selector(goBackwardInHistory:) keyEquivalent:@"["];
@@ -797,7 +824,7 @@ static Workspace *gworkspace = nil;
   [menu addItem:[NSMenuItem separatorItem]];
   
   menuItem = [menu addItemWithTitle:_(@"Recent Folders") action:NULL keyEquivalent:@""];
-  recentFoldersMenu = AUTORELEASE ([NSMenu new]);
+  recentFoldersMenu = GWNewMenuBeingBuilt ();
   [recentFoldersMenu setDelegate: self];
   [menu setSubmenu: recentFoldersMenu forItem: menuItem];
 
@@ -810,7 +837,7 @@ static Workspace *gworkspace = nil;
 
   // Tools menu
   menuItem = [mainMenu addItemWithTitle:_(@"Tools") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
+  menu = GWNewMenuBeingBuilt ();
   [mainMenu setSubmenu: menu forItem: menuItem];
 
   menuItem = [menu addItemWithTitle:_(@"Run...") action:@selector(runCommand:) keyEquivalent:@"R"];
@@ -821,7 +848,7 @@ static Workspace *gworkspace = nil;
   [menu addItem:[NSMenuItem separatorItem]];
 
   menuItem = [menu addItemWithTitle:_(@"History") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
+  subMenu = GWNewMenuBeingBuilt ();
   [menu setSubmenu: subMenu forItem: menuItem];
   menuItem = [subMenu addItemWithTitle:_(@"Show History") action:@selector(showHistory:) keyEquivalent:@""];
   [menuItem setTarget:self];
@@ -838,7 +865,7 @@ static Workspace *gworkspace = nil;
 
   // Window menu
   menuItem = [mainMenu addItemWithTitle:_(@"Window") action:NULL keyEquivalent:@""];
-  windows = AUTORELEASE ([NSMenu new]);
+  windows = GWNewMenuBeingBuilt ();
   [mainMenu setSubmenu: windows forItem: menuItem];
   
   [windows addItemWithTitle:_(@"Minimize") action:@selector(performMiniaturize:) keyEquivalent:@"m"];
@@ -858,7 +885,7 @@ static Workspace *gworkspace = nil;
   
   // Help menu
   menuItem = [mainMenu addItemWithTitle:_(@"Help") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
+  menu = GWNewMenuBeingBuilt ();
   [mainMenu setSubmenu: menu forItem: menuItem];
   
   menuItem = [menu addItemWithTitle:_(@"Workspace Help") action:@selector(workspaceHelp:) keyEquivalent:@""];
@@ -874,10 +901,10 @@ static Workspace *gworkspace = nil;
   [menuItem setTarget:self];
   
 
+  [self fixSubmenuContainerItems: mainMenu];
+  GWEndMenuBuilding (mainMenu);
   [mainMenu update];
   [mainMenu setDelegate: self];
-
-  [self fixSubmenuContainerItems: mainMenu];
 
   [NSApp setServicesMenu: services];
   [NSApp setWindowsMenu: windows];
