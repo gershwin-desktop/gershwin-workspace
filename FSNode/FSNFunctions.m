@@ -760,13 +760,16 @@ NSString *FSNBadgeCountDidChangeNotification = @"FSNBadgeCountDidChangeNotificat
 
 void showAlertNoPermission(Class c, NSString *name)
 {
-  NSRunAlertPanel(
-                  NSLocalizedStringFromTableInBundle(@"Error", nil, [NSBundle bundleForClass:c], @""), 
-                  [NSString stringWithFormat: @"%@ \"%@\"!\n", 
-                            NSLocalizedStringFromTableInBundle(@"You do not have write permission for", nil, [NSBundle bundleForClass:c], @""), 
-                            name],
-                  NSLocalizedStringFromTableInBundle(@"Continue", nil, [NSBundle bundleForClass:c], @""),
-                  nil, nil);   
+  NSBundle *bundle = [NSBundle bundleForClass: c];
+
+  /* The name may hold a "%": it is an argument, never part of a format. */
+  NSRunAlertPanel(NSLocalizedStringFromTableInBundle(@"Error", nil, bundle, @""),
+                  @"%@ \"%@\"!",
+                  NSLocalizedStringFromTableInBundle(@"Continue", nil, bundle, @""),
+                  nil, nil,
+                  NSLocalizedStringFromTableInBundle(@"You do not have write permission for",
+                                                     nil, bundle, @""),
+                  name);
 }
 
 void FSNShowCannotOpenAlert(NSString *name)
