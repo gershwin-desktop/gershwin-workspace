@@ -23,7 +23,20 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder/Modules
 # one tool with AddressSanitizer makes the over-read fail deterministically
 # (a heap-buffer-overflow abort) instead of depending on heap layout.
 # Only this one tool, and not on OpenBSD, whose toolchain ships no ASan runtime.
-ifeq ($(findstring openbsd,$(GNUSTEP_TARGET_OS)),)
+# On Linux the ASan runtime of clang before 19 crashes at random while it
+# starts when the kernel places mappings with more random bits than it
+# expects, as on current CI hosts; from 19 on it restarts the tool without
+# address randomization instead.
+GW_ASAN = yes
+ifneq ($(findstring openbsd,$(GNUSTEP_TARGET_OS)),)
+GW_ASAN = no
+endif
+ifneq ($(findstring linux,$(GNUSTEP_TARGET_OS)),)
+ifneq ($(shell test "0$$($(CC) -dumpversion | cut -d. -f1)" -ge 19 && echo yes),yes)
+GW_ASAN = no
+endif
+endif
+ifeq ($(GW_ASAN),yes)
 t_FModuleContentsSearch_OBJCFLAGS += -fsanitize=address -fno-omit-frame-pointer
 t_FModuleContentsSearch_LDFLAGS += -fsanitize=address
 endif
