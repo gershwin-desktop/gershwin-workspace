@@ -30,6 +30,8 @@
 #import "NetworkVolumeManager.h"
 #import "GWVolumeID.h"
 #import "Workspace.h"
+#import "GWSearchQuery.h"
+#import "GWSmartFolders.h"
 
 /* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
    library calls here take narrow strings, so use the UTF-8 form there. On
@@ -49,7 +51,8 @@
 typedef enum {
   GWSidebarItemHeader = 0,
   GWSidebarItemPath,
-  GWSidebarItemNetwork
+  GWSidebarItemNetwork,
+  GWSidebarItemSearch
 } GWSidebarItemKind;
 
 #define EJECT_ICON_SIZE 12.0
@@ -611,6 +614,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 - (id)initHeaderWithTitle:(NSString *)aTitle;
 - (id)initPathItemWithTitle:(NSString *)aTitle path:(NSString *)aPath;
 - (id)initNetworkItemWithTitle:(NSString *)aTitle;
+- (id)initSearchItemWithTitle:(NSString *)aTitle path:(NSString *)aPath;
 - (void)addChild:(GWSidebarItem *)child;
 - (NSString *)title;
 - (NSString *)path;
@@ -653,6 +657,18 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   if (self) {
     title = [aTitle copy];
     kind = GWSidebarItemNetwork;
+    children = nil;
+  }
+  return self;
+}
+
+- (id)initSearchItemWithTitle:(NSString *)aTitle path:(NSString *)aPath
+{
+  self = [super init];
+  if (self) {
+    title = [aTitle copy];
+    path = [aPath copy];
+    kind = GWSidebarItemSearch;
     children = nil;
   }
   return self;
@@ -775,6 +791,15 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
       [copy setSize: NSMakeSize(ICON_SIZE, ICON_SIZE)];
       ASSIGN (icon, copy);
     }
+    return icon;
+  }
+
+  if (kind == GWSidebarItemSearch) {
+    NSImage *copy = [[[NSImage imageNamed:@"LiveSearchFolder"] copy] autorelease];
+
+    [copy setScalesWhenResized:YES];
+    [copy setSize:NSMakeSize(ICON_SIZE, ICON_SIZE)];
+    ASSIGN(icon, copy);
     return icon;
   }
 
@@ -917,6 +942,10 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
              selector: @selector(networkServicesDidChange:)
                  name: NetworkServicesDidChangeNotification
                object: nil];
+      [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(smartFoldersDidChange:)
+                                                   name:GWSmartFoldersSidebarDidChangeNotification
+                                                 object:nil];
     }
   }
 
@@ -1152,6 +1181,46 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     [rootItems addObject: networkGroup];
     RELEASE (networkGroup);
   }
+
+  [self addSearchSection];
+}
+
+/* The searches a person runs again and again: the built-in ones, then
+   the smart folders they chose to keep here.  A built-in item has no
+   path; its userInfo names which one it is. */
+- (void)addSearchSection
+{
+  GWSidebarItem *group =
+      [[GWSidebarItem alloc] initHeaderWithTitle:NSLocalizedString(@"Search For", @"")];
+  int which;
+
+  for (which = 0; which < GWSearchBuiltInCount; which++) {
+    NSString *t = NSLocalizedString([GWSearchQuery titleOfBuiltIn:which], @"");
+    GWSidebarItem *it = [[GWSidebarItem alloc] initSearchItemWithTitle:t path:nil];
+
+    [it setUserInfo:[NSNumber numberWithInt:which]];
+    [group addChild:it];
+    RELEASE(it);
+  }
+
+#ifdef HAVE_MDKIT
+  /* Without MDKit smart folders can be neither saved nor read. */
+  for (NSString *p in [GWSmartFolders sidebarPaths]) {
+    NSString *t = [[p lastPathComponent] stringByDeletingPathExtension];
+    GWSidebarItem *it = [[GWSidebarItem alloc] initSearchItemWithTitle:t path:p];
+
+    [group addChild:it];
+    RELEASE(it);
+  }
+#endif
+
+  [rootItems addObject:group];
+  RELEASE(group);
+}
+
+- (void)smartFoldersDidChange:(NSNotification *)notif
+{
+  [self rebuildModelPreservingExpansion];
 }
 
 - (void)reloadData
@@ -1248,6 +1317,19 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     }
   }
 
+  if ([item itemKind] == GWSidebarItemSearch && [item path] != nil) {
+    NSMenu *menu = [[[NSMenu alloc] initWithTitle:@""] autorelease];
+    NSMenuItem *remove =
+        [[[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Remove from Sidebar", @"")
+                                    action:@selector(removeSmartFolderMenuAction:)
+                             keyEquivalent:@""] autorelease];
+
+    [remove setTarget:self];
+    [remove setRepresentedObject:[item path]];
+    [menu addItem:remove];
+    return menu;
+  }
+
   if (ejectPath == nil) {
     return nil;
   }
@@ -1261,6 +1343,12 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   [eject setRepresentedObject: ejectPath];
   [menu addItem: eject];
   return menu;
+}
+
+- (void)removeSmartFolderMenuAction:(id)sender
+{
+  /* Only the sidebar entry goes; the file stays where it was saved. */
+  [GWSmartFolders setPath:[sender representedObject] shownInSidebar:NO];
 }
 
 - (void)ejectVolumeMenuAction:(id)sender
@@ -1399,6 +1487,11 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 {
   FSNode *target = nil;
 
+  if ([item itemKind] == GWSidebarItemSearch) {
+    [self openSearchItem:item];
+    return;
+  }
+
   if ([item itemKind] == GWSidebarItemNetwork) {
     id svc = [item userInfo];
     if (svc && [svc isKindOfClass: [NetworkServiceItem class]]) {
@@ -1463,6 +1556,21 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
            showSelection: NO
                 forceNew: NO
                  withKey: nil];
+}
+
+/* A search shows its results in this window, like a folder picked in
+   the sidebar does. */
+- (void)openSearchItem:(GWSidebarItem *)item
+{
+  if (viewer == nil || ![viewer isKindOfClass:[GWViewer class]]) {
+    return;
+  }
+  if ([item path] == nil) {
+    [(GWViewer *)viewer showBuiltInSearch:[[item userInfo] intValue]];
+  }
+  else {
+    [(GWViewer *)viewer showSmartFolderAtPath:[item path]];
+  }
 }
 
 /**

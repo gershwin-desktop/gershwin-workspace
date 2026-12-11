@@ -1077,7 +1077,6 @@
 "content types are matched by file name extension" = "Inhaltstypen werden über die Dateinamenendung zugeordnet";
 "date" = "Datum";
 "diacritic and word matching modifiers are not applied" = "Modifikatoren für Akzente und Wortvergleich werden nicht angewendet";
-"kinds other than folder and application" = "andere Arten als Ordner und Programm";
 "names with *, \" or \\" = "Namen mit *, \" oder \\";
 "query not understood (%@)" = "Abfrage nicht verstanden (%@)";
 "relative dates are resolved when the search is opened" = "relative Daten werden beim Öffnen der Suche aufgelöst";
@@ -1300,3 +1299,22 @@
 "movie" = "Film";
 "music" = "Musik";
 "document" = "Textdokument";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Heute";
+"Yesterday" = "Gestern";
+"Past Week" = "Letzte Woche";
+"All Images" = "Alle Bilder";
+"All Movies" = "Alle Filme";
+"All Documents" = "Alle Dokumente";
+"Search For" = "Suchen nach";
+"Add to Sidebar" = "Zur Seitenleiste hinzufügen";
+"Remove from Sidebar" = "Aus der Seitenleiste entfernen";
+"Untitled" = "Ohne Titel";
+"The search could not be saved." = "Die Suche konnte nicht gesichert werden.";
+"The smart folder “%@” cannot be opened." = "Der intelligente Ordner „%@“ kann nicht geöffnet werden.";
+"It searches by %@, which a search bar cannot show." = "Er sucht nach %@, was eine Suchleiste nicht anzeigen kann.";
+"The file could not be written." = "Die Datei konnte nicht geschrieben werden.";
+"more than an \"and\" of criteria" = "mehr als eine \"und\"-Verknüpfung von Kriterien";
+"contents that are empty or contain *, \" or \\" = "Inhalte, die leer sind oder *, \" oder \\ enthalten";
+"kinds other than folder, application, image, movie, music and document" = "andere Arten als Ordner, Programm, Bild, Film, Musik und Dokument";

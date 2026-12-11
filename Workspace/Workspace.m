@@ -89,9 +89,8 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
 #import "ViewOptions/GWViewOptionsPanel.h"
 #import "GWViewer.h"
 #import "Finder.h"
-#ifdef HAVE_MDKIT
-#import "GWSmartFolder.h"
-#endif
+#import "GWSearchController.h"
+#import "GWSmartFolders.h"
 #import "Inspector.h"
 #import "LookInside/GWLookInsideController.h"
 #import "Operation.h"
@@ -2209,10 +2208,10 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 
 
 #ifdef HAVE_MDKIT
-  /* A Spotlight smart folder opens a window with what it finds, not the
-     file in an editor. */
+  /* A smart folder opens as a folder window showing what it finds, not
+     as a file in an editor. */
   if ([[fullPath pathExtension] isEqualToString: @"savedSearch"]) {
-    return [GWSmartFolder openSavedSearchAtPath: fullPath];
+    return [self openSmartFolderAtPath:fullPath];
   }
 #endif
 
@@ -4483,6 +4482,41 @@ static BOOL GWIsAppImageAtPath(NSString *path)
       [self showAttributesInspector: nil];
     }
 }
+
+#ifdef HAVE_MDKIT
+/* A smart folder open in a window is brought to the front; otherwise a
+ * new window opens on it, over the folder it searches. */
+- (BOOL)openSmartFolderAtPath:(NSString *)path
+{
+  NSString *why = nil;
+  GWSearchQuery *query;
+  GWViewer *viewer;
+  id candidate;
+
+  for (candidate in [vwrsManager allViewers]) {
+    if ([candidate isKindOfClass:[GWViewer class]] &&
+        [[[candidate searchController] smartFolderPath] isEqual:path]) {
+      [candidate activate];
+      return YES;
+    }
+  }
+  query = [GWSmartFolders queryOfSmartFolderAtPath:path error:&why];
+  if (query == nil) {
+    [GWSmartFolders reportSmartFolderAtPath:path cannotBeShown:why];
+    return NO;
+  }
+  viewer = [vwrsManager viewerOfType:BROWSING
+                            showType:nil
+                             forNode:[FSNode nodeWithPath:[query folderPath]]
+                       showSelection:NO
+                      closeOldViewer:nil
+                            forceNew:YES];
+  [viewer showSearchQuery:query];
+  [[viewer searchController] setSmartFolderPath:path];
+  [viewer activate];
+  return YES;
+}
+#endif
 
 /* Find searches in the front folder window.  A spatial window shows one
  * folder only, so its search opens a browsing window on that folder; with

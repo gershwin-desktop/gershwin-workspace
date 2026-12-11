@@ -62,6 +62,11 @@
 - (NSString *)smartFolderPath;
 - (void)setSmartFolderPath:(NSString *)path;
 
+/* The name of a search shown by name, such as one in the sidebar; nil
+ * for one that is called after where it looks. */
+- (NSString *)name;
+- (void)setName:(NSString *)name;
+
 /* What the window is called while it shows the search. */
 - (NSString *)title;
 

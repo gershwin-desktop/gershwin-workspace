@@ -679,7 +679,6 @@
 "content types are matched by file name extension" = "内容の種類はファイル名の拡張子で判定されます";
 "date" = "日付";
 "diacritic and word matching modifiers are not applied" = "アクセントと単語の修飾子は適用されません";
-"kinds other than folder and application" = "フォルダとアプリケーション以外の種類";
 "names with *, \" or \\" = "*、\"、または \\ を含む名前";
 "query not understood (%@)" = "クエリを解釈できません(%@)";
 "relative dates are resolved when the search is opened" = "相対日付は検索を開くときに確定されます";
@@ -808,3 +807,24 @@
 "movie" = "ムービー";
 "music" = "ミュージック";
 "document" = "テキスト書類";
+
+/* Smart folders and the sidebar searches */
+"Today" = "今日";
+"Yesterday" = "昨日";
+"Past Week" = "過去1週間";
+"All Images" = "すべてのイメージ";
+"All Movies" = "すべてのムービー";
+"All Documents" = "すべての書類";
+"Search For" = "検索";
+"Add to Sidebar" = "サイドバーに追加";
+"Remove from Sidebar" = "サイドバーから削除";
+"Untitled" = "名称未設定";
+"OK" = "OK";
+"Cancel" = "キャンセル";
+"The search could not be saved." = "検索を保存できませんでした。";
+"The smart folder “%@” cannot be opened." = "スマートフォルダ「%@」を開けません。";
+"It searches by %@, which a search bar cannot show." = "%@ で検索しますが、検索バーでは表示できません。";
+"The file could not be written." = "ファイルを書き込めませんでした。";
+"more than an \"and\" of criteria" = "条件の「かつ」以外の組み合わせ";
+"contents that are empty or contain *, \" or \\" = "空の内容、または *、\"、\\ を含む内容";
+"kinds other than folder, application, image, movie, music and document" = "フォルダ、アプリケーション、イメージ、ムービー、ミュージック、書類以外の種類";

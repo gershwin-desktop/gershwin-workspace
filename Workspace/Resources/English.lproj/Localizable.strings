@@ -1041,7 +1041,6 @@
 "content types are matched by file name extension" = "content types are matched by file name extension";
 "date" = "date";
 "diacritic and word matching modifiers are not applied" = "diacritic and word matching modifiers are not applied";
-"kinds other than folder and application" = "kinds other than folder and application";
 "names with *, \" or \\" = "names with *, \" or \\";
 "query not understood (%@)" = "query not understood (%@)";
 "relative dates are resolved when the search is opened" = "relative dates are resolved when the search is opened";
@@ -1265,3 +1264,22 @@
 "movie" = "Movie";
 "music" = "Music";
 "document" = "Text Document";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Today";
+"Yesterday" = "Yesterday";
+"Past Week" = "Past Week";
+"All Images" = "All Images";
+"All Movies" = "All Movies";
+"All Documents" = "All Documents";
+"Search For" = "Search For";
+"Add to Sidebar" = "Add to Sidebar";
+"Remove from Sidebar" = "Remove from Sidebar";
+"Untitled" = "Untitled";
+"The search could not be saved." = "The search could not be saved.";
+"The smart folder “%@” cannot be opened." = "The smart folder “%@” cannot be opened.";
+"It searches by %@, which a search bar cannot show." = "It searches by %@, which a search bar cannot show.";
+"The file could not be written." = "The file could not be written.";
+"more than an \"and\" of criteria" = "more than an \"and\" of criteria";
+"contents that are empty or contain *, \" or \\" = "contents that are empty or contain *, \" or \\";
+"kinds other than folder, application, image, movie, music and document" = "kinds other than folder, application, image, movie, music and document";

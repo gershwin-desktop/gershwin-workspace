@@ -420,6 +420,10 @@
 
 
 - (void)showFinder:(id)sender;
+#ifdef HAVE_MDKIT
+/* Shows a smart folder (.savedSearch) in a folder window. */
+- (BOOL)openSmartFolderAtPath:(NSString *)path;
+#endif
 
 - (void)goToNetwork:(id)sender;
 

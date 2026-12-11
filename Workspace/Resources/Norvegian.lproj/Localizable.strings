@@ -648,7 +648,6 @@
 "content types are matched by file name extension" = "innholdstyper gjenkjennes på filnavnsendelsen";
 "date" = "dato";
 "diacritic and word matching modifiers are not applied" = "modifikatorer for aksenter og ord brukes ikke";
-"kinds other than folder and application" = "andre typer enn mappe og program";
 "names with *, \" or \\" = "navn med *, \" eller \\";
 "query not understood (%@)" = "spørringen er ikke forstått (%@)";
 "relative dates are resolved when the search is opened" = "relative datoer løses når søket åpnes";
@@ -778,3 +777,23 @@
 "movie" = "Film";
 "music" = "Musikk";
 "document" = "Tekstdokument";
+
+/* Smart folders and the sidebar searches */
+"Today" = "I dag";
+"Yesterday" = "I går";
+"Past Week" = "Siste uke";
+"All Images" = "Alle bilder";
+"All Movies" = "Alle filmer";
+"All Documents" = "Alle dokumenter";
+"Search For" = "Søk etter";
+"Add to Sidebar" = "Legg til i sidepanelet";
+"Remove from Sidebar" = "Fjern fra sidepanelet";
+"Untitled" = "Uten navn";
+"OK" = "OK";
+"The search could not be saved." = "Søket kunne ikke lagres.";
+"The smart folder “%@” cannot be opened." = "Den smarte mappen «%@» kan ikke åpnes.";
+"It searches by %@, which a search bar cannot show." = "Den søker etter %@, som et søkefelt ikke kan vise.";
+"The file could not be written." = "Filen kunne ikke skrives.";
+"more than an \"and\" of criteria" = "mer enn et \"og\" av kriterier";
+"contents that are empty or contain *, \" or \\" = "innhold som er tomt eller inneholder *, \" eller \\";
+"kinds other than folder, application, image, movie, music and document" = "andre typer enn mappe, program, bilde, film, musikk og dokument";

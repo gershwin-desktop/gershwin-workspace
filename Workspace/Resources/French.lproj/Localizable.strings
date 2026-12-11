@@ -1289,7 +1289,6 @@
 "content types are matched by file name extension" = "les types de contenu sont reconnus par l'extension du nom de fichier";
 "date" = "date";
 "diacritic and word matching modifiers are not applied" = "les modificateurs d'accents et de mots ne sont pas appliqués";
-"kinds other than folder and application" = "types autres que dossier et application";
 "names with *, \" or \\" = "noms contenant *, \" ou \\";
 "query not understood (%@)" = "requête non comprise (%@)";
 "relative dates are resolved when the search is opened" = "les dates relatives sont résolues à l'ouverture de la recherche";
@@ -1392,3 +1391,23 @@
 "movie" = "Vidéo";
 "music" = "Musique";
 "document" = "Document texte";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Aujourd'hui";
+"Yesterday" = "Hier";
+"Past Week" = "Semaine passée";
+"All Images" = "Toutes les images";
+"All Movies" = "Toutes les vidéos";
+"All Documents" = "Tous les documents";
+"Search For" = "Rechercher";
+"Add to Sidebar" = "Ajouter à la barre latérale";
+"Remove from Sidebar" = "Supprimer de la barre latérale";
+"Untitled" = "Sans titre";
+"OK" = "OK";
+"The search could not be saved." = "La recherche n'a pas pu être enregistrée.";
+"The smart folder “%@” cannot be opened." = "Impossible d'ouvrir le dossier intelligent « %@ ».";
+"It searches by %@, which a search bar cannot show." = "Elle recherche par %@, ce que la barre de recherche ne peut pas afficher.";
+"The file could not be written." = "Le fichier n'a pas pu être écrit.";
+"more than an \"and\" of criteria" = "plus qu'un « et » de critères";
+"contents that are empty or contain *, \" or \\" = "contenu vide ou contenant *, \" ou \\";
+"kinds other than folder, application, image, movie, music and document" = "types autres que dossier, application, image, vidéo, musique et document";

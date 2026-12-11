@@ -160,6 +160,11 @@
 - (void)searchForText:(NSString *)text;
 /* Shows the folder the window showed before the search. */
 - (void)endSearch;
+/* Shows one of the searches the sidebar lists under Search For. */
+- (void)showBuiltInSearch:(int)which;
+/* Shows what a smart folder finds; NO, after telling why, for one that
+ * cannot be shown. */
+- (BOOL)showSmartFolderAtPath:(NSString *)path;
 /* Back ends the search rather than stepping in the history. */
 - (BOOL)canLeaveSearchBackward;
 

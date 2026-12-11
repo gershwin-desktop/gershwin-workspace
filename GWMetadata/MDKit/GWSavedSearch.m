@@ -11,6 +11,14 @@
 #include <string.h>
 #include <time.h>
 
+NSString *const GWSavedSearchWorkspaceQueryKey = @"io.github.gershwin-desktop.Query";
+NSString *const GWSavedSearchAttributeKey = @"attribute";
+NSString *const GWSavedSearchOperatorKey = @"operator";
+NSString *const GWSavedSearchValueKey = @"value";
+NSString *const GWSavedSearchModifiersKey = @"modifiers";
+NSString *const GWSavedSearchTimeKey = @"time";
+NSString *const GWSavedSearchArgumentKey = @"argument";
+
 enum { NodeAnd, NodeOr, NodeNot, NodeCompare, NodeRange, NodeTrue };
 enum { ValString, ValNumber, ValTime };
 enum { AttrString, AttrNumber, AttrDate, AttrLabel };
@@ -399,14 +407,14 @@ enum { AttrString, AttrNumber, AttrDate, AttrLabel };
 /* ---- attribute tables ------------------------------------------------- */
 
 typedef struct {
-  const char *spotlight;
+  const char *raw;
   const char *mdk;
   int type;
   const char *note;
   /* Not in the metadata index: MDKit checks it on the file (see below). */
   int fs;
   /* One index row per value: "is not" would match a file that has another
-   * value as well, which Spotlight does not. */
+   * value as well, which a saved search does not. */
   int multi;
 } AttrMap;
 
@@ -443,20 +451,19 @@ static const AttrMap attrMap[] = {
 
 #define ATTR_COUNT (sizeof(attrMap) / sizeof(attrMap[0]))
 
-static const AttrMap *
-attrForSpotlight(NSString *name)
+static const AttrMap *attrForRawName(NSString *name)
 {
   unsigned i;
 
   for (i = 0; i < ATTR_COUNT; i++) {
-    if (strcmp(attrMap[i].spotlight, [name UTF8String]) == 0) {
+    if (strcmp(attrMap[i].raw, [name UTF8String]) == 0) {
       return &attrMap[i];
     }
   }
   return NULL;
 }
 
-/* First row per MDKit name is the canonical Spotlight spelling. */
+/* First row per MDKit name is the canonical saved search spelling. */
 static const AttrMap *
 attrForMDK(NSString *name)
 {
@@ -489,17 +496,18 @@ static const UTIMap utiMap[] = {
   { "public.tiff", NO, NULL, "tif tiff" },
   { "com.compuserve.gif", NO, NULL, "gif" },
   { "com.microsoft.bmp", NO, NULL, "bmp" },
-  { "public.audio", YES, NULL,
-    "mp3 m4a aac wav aif aiff aifc flac ogg oga opus wma mid midi" },
+  { "public.audio", YES, NULL, "mp3 m4a aac wav aif aiff aifc flac ogg oga opus wma mid midi" },
   { "public.mp3", NO, NULL, "mp3" },
-  { "public.movie", YES, NULL,
-    "mov mp4 m4v avi mkv mpg mpeg webm ogv wmv flv 3gp" },
+  { "public.movie", YES, NULL, "mov mp4 m4v avi mkv mpg mpeg webm ogv wmv flv 3gp" },
   { "public.mpeg-4", NO, NULL, "mp4 m4v" },
   { "com.apple.quicktime-movie", NO, NULL, "mov" },
   { "com.adobe.pdf", NO, NULL, "pdf" },
   { "public.plain-text", YES, NULL, "txt text" },
-  { "public.source-code", YES, NULL,
-    "c h m mm cpp cc cxx hpp java py rb pl sh js ts swift go rs" },
+  /* What a folder window's "document" kind writes, with its extensions. */
+  { "public.text", YES, NULL, "txt text rtf rtfd md csv tex html htm" },
+  { "public.composite-content", YES, NULL,
+    "doc docx odt ott ods ots odp otp odg xls xlsx ppt pptx pages numbers key epub ps djvu" },
+  { "public.source-code", YES, NULL, "c h m mm cpp cc cxx hpp java py rb pl sh js ts swift go rs" },
 };
 
 #define UTI_COUNT (sizeof(utiMap) / sizeof(utiMap[0]))
@@ -857,7 +865,7 @@ inverseOp(NSString *op)
                                   v->string]
           : v->type == ValNumber ? numberText(v->number)
           : [NSString stringWithFormat: @"$time.%@", v->string]];
-  m = attrForSpotlight(n->attr);
+  m = attrForRawName(n->attr);
   if (m == NULL) {
     [self refuse: [NSString stringWithFormat:
                    NSLocalizedString(@"%@ (attribute not indexed)", @""), desc]];
@@ -906,7 +914,7 @@ inverseOp(NSString *op)
     }
     insens = ([v->mods rangeOfString: @"c"].location != NSNotFound);
     /* MDKit hands the text to SQLite LIKE/GLOB, where these are wildcards
-     * of their own that Spotlight does not have. */
+     * of their own that a saved search does not have. */
     if ([s rangeOfString: @"\""].location != NSNotFound
         || [s rangeOfString: @"%"].location != NSNotFound
         || [s rangeOfString: @"?"].location != NSNotFound
@@ -976,8 +984,7 @@ inverseOp(NSString *op)
 
 /* ---- writing ---------------------------------------------------------- */
 
-static NSString *
-spotlightValue(GWSSValue *v, const AttrMap *m, NSString **why)
+static NSString *rawQueryValue(GWSSValue *v, const AttrMap *m, NSString **why)
 {
   if (m->type == AttrLabel) {
     NSString *t = v->string;
@@ -1010,8 +1017,7 @@ spotlightValue(GWSSValue *v, const AttrMap *m, NSString **why)
   return [NSString stringWithFormat: @"%.6f", v->number];
 }
 
-static NSString *
-spotlightForNode(GWSSNode *n, NSString **why)
+static NSString *rawQueryForNode(GWSSNode *n, NSString **why)
 {
   const AttrMap *m;
   NSString *val;
@@ -1021,7 +1027,7 @@ spotlightForNode(GWSSNode *n, NSString **why)
     GWSSNode *k;
 
     for (k in n->kids) {
-      NSString *s = spotlightForNode(k, why);
+      NSString *s = rawQueryForNode(k, why);
 
       if (s == nil) {
         return nil;
@@ -1066,14 +1072,17 @@ spotlightForNode(GWSSNode *n, NSString **why)
             n->attr];
     return nil;
   }
-  val = spotlightValue(n->value, m, why);
+  val = rawQueryValue(n->value, m, why);
   if (val == nil) {
     *why = [NSString stringWithFormat: @"%@: %@", n->attr, *why];
     return nil;
   }
-  return [NSString stringWithFormat: @"%s %@ %@",
-          m->type == AttrString && strcmp(m->spotlight, "kMDItemDisplayName") == 0
-          ? "kMDItemFSName" : m->spotlight, n->op, val];
+  return
+      [NSString stringWithFormat:@"%s %@ %@",
+                                 m->type == AttrString && strcmp(m->raw, "kMDItemDisplayName") == 0
+                                     ? "kMDItemFSName"
+                                     : m->raw,
+                                 n->op, val];
 }
 
 /* ---- scopes ----------------------------------------------------------- */
@@ -1088,6 +1097,7 @@ spotlightForNode(GWSSNode *n, NSString **why)
   [notes release];
   [paths release];
   [fileTerms release];
+  [workspaceQuery release];
   [super dealloc];
 }
 
@@ -1161,10 +1171,70 @@ spotlightForNode(GWSSNode *n, NSString **why)
   s = [self savedSearchWithRawQuery: raw scopes: sc];
   s->finderFilesOnly = [[rqd objectForKey: @"FinderFilesOnly"] boolValue];
   s->userFilesOnly = [[rqd objectForKey: @"UserFilesOnly"] boolValue];
+  if ([[plist objectForKey:GWSavedSearchWorkspaceQueryKey] isKindOfClass:[NSDictionary class]]) {
+    [s setWorkspaceQuery:[plist objectForKey:GWSavedSearchWorkspaceQueryKey]];
+  }
   return s;
 }
 
 - (NSString *)rawQuery { return rawQuery; }
+
+- (NSArray *)comparisons
+{
+  GWSSParser *p = [[[GWSSParser alloc] initWithString:rawQuery] autorelease];
+  GWSSNode *root = [p parse];
+  NSMutableArray *conj = [NSMutableArray array];
+  NSMutableArray *out = [NSMutableArray array];
+  NSArray *pair;
+
+  if (root == nil) {
+    return nil;
+  }
+  flattenAnd(root, NO, conj);
+  for (pair in conj) {
+    GWSSNode *n = [pair objectAtIndex:0];
+    BOOL neg = [[pair objectAtIndex:1] boolValue];
+    NSMutableDictionary *c;
+    GWSSValue *v;
+
+    if (n->kind == NodeTrue && neg == NO) {
+      continue;
+    }
+    if (n->kind != NodeCompare) {
+      return nil;
+    }
+    v = n->value;
+    c = [NSMutableDictionary dictionary];
+    [c setObject:n->attr forKey:GWSavedSearchAttributeKey];
+    [c setObject:(neg ? inverseOp(n->op) : n->op) forKey:GWSavedSearchOperatorKey];
+    if (v->type == ValString) {
+      [c setObject:v->string forKey:GWSavedSearchValueKey];
+      [c setObject:(v->mods ? v->mods : @"") forKey:GWSavedSearchModifiersKey];
+    }
+    else if (v->type == ValNumber) {
+      [c setObject:[NSNumber numberWithDouble:v->number] forKey:GWSavedSearchValueKey];
+    }
+    else {
+      [c setObject:v->string forKey:GWSavedSearchTimeKey];
+      if (v->arg != nil) {
+        [c setObject:v->arg forKey:GWSavedSearchArgumentKey];
+      }
+    }
+    [out addObject:c];
+  }
+  return out;
+}
+
+- (NSDictionary *)workspaceQuery
+{
+  return workspaceQuery;
+}
+
+- (void)setWorkspaceQuery:(NSDictionary *)query
+{
+  [workspaceQuery release];
+  workspaceQuery = [query copy];
+}
 - (NSArray *)scopes { return scopes; }
 - (BOOL)finderFilesOnly { return finderFilesOnly; }
 - (BOOL)userFilesOnly { return userFilesOnly; }
@@ -1364,11 +1434,10 @@ spotlightForNode(GWSSNode *n, NSString **why)
     }
     return nil;
   }
-  raw = spotlightForNode(root, &why);
+  raw = rawQueryForNode(root, &why);
   if (raw == nil) {
     if (error) {
-      *error = [NSString stringWithFormat:
-                @"no Spotlight equivalent for %@", why];
+      *error = [NSString stringWithFormat:@"no saved search equivalent for %@", why];
     }
     return nil;
   }
@@ -1384,11 +1453,11 @@ spotlightForNode(GWSSNode *n, NSString **why)
                                    @"kMDQueryScopeComputer"]];
 }
 
-/* Finder 10.6 crashes on a file without SearchCriteria (E36), and opens one
+/* Other file managers crash on a file without SearchCriteria (E36), and open one
  * that has FXScope, FXScopeArrayOfPaths and CurrentFolderPath without any
  * criteria rows. The codes are four character codes read as integers:
- * 'SCev' this Mac, 'SCcf' the current folder. */
-enum { ScopeThisMac = 1396925814, ScopeFolder = 1396925286 };
+ * 'SCev' this computer, 'SCcf' the current folder. */
+enum { ScopeThisComputer = 1396925814, ScopeFolder = 1396925286 };
 
 - (NSDictionary *)propertyList
 {
@@ -1403,8 +1472,7 @@ enum { ScopeThisMac = 1396925814, ScopeFolder = 1396925286 };
   } else if ([scopes count] == 1
              && [[scopes objectAtIndex: 0]
                  isEqualToString: @"kMDQueryScopeComputer"]) {
-    [crit setObject: [NSNumber numberWithInt: ScopeThisMac]
-             forKey: @"FXScope"];
+    [crit setObject:[NSNumber numberWithInt:ScopeThisComputer] forKey:@"FXScope"];
   } else {
     /* Which FXScope the Finder wants for several folders is not known. */
     return nil;
@@ -1417,22 +1485,31 @@ enum { ScopeThisMac = 1396925814, ScopeFolder = 1396925286 };
   if (userFilesOnly) {
     [inner setObject: [NSNumber numberWithBool: YES] forKey: @"UserFilesOnly"];
   }
-  return [NSDictionary dictionaryWithObjectsAndKeys:
-    [NSNumber numberWithInt: 1], @"CompatibleVersion",
-    rawQuery, @"RawQuery",
-    inner, @"RawQueryDict",
-    crit, @"SearchCriteria", nil];
+  return [NSDictionary
+      dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:1], @"CompatibleVersion", rawQuery,
+                                   @"RawQuery", inner, @"RawQueryDict", crit, @"SearchCriteria",
+                                   /* Last: a nil one ends the list here. */
+                                   workspaceQuery, GWSavedSearchWorkspaceQueryKey, nil];
 }
 
 - (BOOL)writeToFile:(NSString *)path atomically:(BOOL)flag
 {
   NSDictionary *pl = [self propertyList];
+  NSData *data;
   GSFileMetadata *md;
 
-  if (pl == nil || [pl writeToFile: path atomically: flag] == NO) {
+  if (pl == nil) {
     return NO;
   }
-  /* The Finder hides the extension of the smart folders it saves (E36). */
+  /* GNUstep writes its own text format by default, which other file
+   * managers cannot read; XML is what they write and read. */
+  data = [NSPropertyListSerialization dataFromPropertyList:pl
+                                                    format:NSPropertyListXMLFormat_v1_0
+                                          errorDescription:NULL];
+  if (data == nil || [data writeToFile:path atomically:flag] == NO) {
+    return NO;
+  }
+  /* Other file managers hide the extension of the smart folders they save (E36). */
   [GSFileMetadata invalidateCachedMetadataForPath: path];
   md = [GSFileMetadata metadataForFileAtPath: path];
   if (md == nil) {

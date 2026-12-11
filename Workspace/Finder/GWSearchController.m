@@ -22,6 +22,7 @@ static const NSTimeInterval kTypingDelay = 0.4;
   RELEASE(found);
   RELEASE(bar);
   RELEASE(smartFolderPath);
+  RELEASE(smartFolderName);
   [super dealloc];
 }
 
@@ -39,8 +40,10 @@ static const NSTimeInterval kTypingDelay = 0.4;
     [bar setMatch:[query match]];
     [bar setRows:[query rows]];
     [bar setResultCount:0];
-    /* Saving a search as a smart folder comes with the smart folders. */
+#ifndef HAVE_MDKIT
+    /* Smart folders are written through MDKit, which this build has not. */
     [bar setSaveEnabled:NO];
+#endif
   }
   return self;
 }
@@ -110,6 +113,17 @@ static const NSTimeInterval kTypingDelay = 0.4;
   [window searchControllerDidChangeTitle:self];
 }
 
+- (NSString *)name
+{
+  return smartFolderName;
+}
+
+- (void)setName:(NSString *)name
+{
+  ASSIGN(smartFolderName, name);
+  [window searchControllerDidChangeTitle:self];
+}
+
 - (NSString *)title
 {
   NSString *where;
@@ -117,6 +131,9 @@ static const NSTimeInterval kTypingDelay = 0.4;
   if (smartFolderPath != nil) {
     return [[[NSFileManager defaultManager] displayNameAtPath:smartFolderPath]
         stringByDeletingPathExtension];
+  }
+  if (smartFolderName != nil) {
+    return smartFolderName;
   }
   if ([query scope] == GWSearchScopeComputer) {
     where = NSLocalizedString(@"This Computer", @"");

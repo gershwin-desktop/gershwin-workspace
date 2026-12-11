@@ -185,6 +185,7 @@ Finder/GWSearchController.m \
 Finder/GWSearchEngine.m \
 Finder/GWSearchQuery.m \
 Finder/GWSearchResultSet.m \
+Finder/GWSmartFolders.m \
 Finder/SearchPlacesBox.m \
 Finder/SearchPlacesCell.m \
 Finder/SearchResults/SearchResults.m \
@@ -256,7 +257,6 @@ ifeq ($(BUILD_GWMETADATA), 1)
   # config.h for every "config.h" include (HAVE_DBUS in the Dock).
   ADDITIONAL_INCLUDE_DIRS += -I../GWMetadata/MDKit/derived_src -IFinder/SmartFolder
   ADDITIONAL_CPPFLAGS += -DHAVE_MDKIT=1
-  Workspace_OBJC_FILES += Finder/SmartFolder/GWSmartFolder.m
   Workspace_OBJC_FILES += Finder/SmartFolder/GWFindCriteria.m
 endif
 

@@ -64,6 +64,7 @@
 #import "GWViewerPrefs.h"
 #import "GWSearchController.h"
 #import "GWSearchResultsView.h"
+#import "GWSmartFolders.h"
 #if HAVE_ITEMFLOW
 #import "GWViewerItemFlow.h"
 #endif
@@ -1837,10 +1838,10 @@ static BOOL hasLastExtents_ = NO;
   return [super showsViewType:type];
 }
 
-/* Back from a search typed in the window is the folder searched in. */
+/* Back from a search is the folder the window showed before it. */
 - (void)goBackwardInHistory
 {
-  if (search != nil && [search smartFolderPath] == nil) {
+  if (search != nil) {
     [self endSearch];
     return;
   }
@@ -1849,7 +1850,7 @@ static BOOL hasLastExtents_ = NO;
 
 - (BOOL)canLeaveSearchBackward
 {
-  return (search != nil && [search smartFolderPath] == nil);
+  return (search != nil);
 }
 
 /* The results list's columns are its own, not the folder's. */
@@ -1877,6 +1878,55 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)searchControllerSave:(GWSearchController *)controller
 {
+#ifdef HAVE_MDKIT
+  NSString *path = [controller smartFolderPath];
+  NSString *why = nil;
+
+  /* A smart folder shown is saved again in its own file. */
+  if (path != nil) {
+    if ([GWSmartFolders writeQuery:[controller query] toPath:path error:&why] == NO) {
+      NSRunAlertPanel(NSLocalizedString(@"The search could not be saved.", @""), @"%@",
+                      NSLocalizedString(@"OK", @""), nil, nil, why);
+    }
+    return;
+  }
+  /* A search from the sidebar is offered under its own name. */
+  path = [GWSmartFolders
+      saveQueryWithPanel:[controller query]
+           suggestedName:([controller name] ? [controller name] : [[controller query] text])];
+  if (path != nil && controller == search) {
+    [controller setSmartFolderPath:path];
+  }
+#endif
+}
+
+- (void)showBuiltInSearch:(int)which
+{
+  GWSearchQuery *query = [GWSearchQuery builtInQuery:(GWSearchBuiltIn)which];
+
+  if (query == nil) {
+    return;
+  }
+  [self showSearchQuery:query];
+  [search setName:NSLocalizedString([GWSearchQuery titleOfBuiltIn:(GWSearchBuiltIn)which], @"")];
+}
+
+- (BOOL)showSmartFolderAtPath:(NSString *)path
+{
+#ifdef HAVE_MDKIT
+  NSString *why = nil;
+  GWSearchQuery *query = [GWSmartFolders queryOfSmartFolderAtPath:path error:&why];
+
+  if (query == nil) {
+    [GWSmartFolders reportSmartFolderAtPath:path cannotBeShown:why];
+    return NO;
+  }
+  [self showSearchQuery:query];
+  [search setSmartFolderPath:path];
+  return YES;
+#else
+  return NO;
+#endif
 }
 
 //

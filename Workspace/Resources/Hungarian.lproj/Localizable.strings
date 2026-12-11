@@ -650,7 +650,6 @@
 "content types are matched by file name extension" = "a tartalomtípusokat a fájlnév kiterjesztése alapján ismeri fel";
 "date" = "dátum";
 "diacritic and word matching modifiers are not applied" = "az ékezet- és szómódosítók nincsenek alkalmazva";
-"kinds other than folder and application" = "a mappától és programtól eltérő fajták";
 "names with *, \" or \\" = "*, \" vagy \\ jelet tartalmazó nevek";
 "query not understood (%@)" = "a lekérdezés nem érthető (%@)";
 "relative dates are resolved when the search is opened" = "a relatív dátumok a keresés megnyitásakor értékelődnek ki";
@@ -780,3 +779,23 @@
 "movie" = "Film";
 "music" = "Zene";
 "document" = "Szöveges dokumentum";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Ma";
+"Yesterday" = "Tegnap";
+"Past Week" = "Elmúlt hét";
+"All Images" = "Összes kép";
+"All Movies" = "Összes film";
+"All Documents" = "Összes dokumentum";
+"Search For" = "Keresés";
+"Add to Sidebar" = "Hozzáadás az oldalsávhoz";
+"Remove from Sidebar" = "Eltávolítás az oldalsávból";
+"Untitled" = "Névtelen";
+"OK" = "OK";
+"The search could not be saved." = "A keresést nem sikerült menteni.";
+"The smart folder “%@” cannot be opened." = "A(z) „%@” intelligens mappa nem nyitható meg.";
+"It searches by %@, which a search bar cannot show." = "A keresés feltétele (%@) nem jeleníthető meg a keresősávban.";
+"The file could not be written." = "A fájlt nem sikerült írni.";
+"more than an \"and\" of criteria" = "a feltételek \"és\" kapcsolatánál többet";
+"contents that are empty or contain *, \" or \\" = "üres vagy *, \" vagy \\ karaktert tartalmazó tartalom";
+"kinds other than folder, application, image, movie, music and document" = "mappától, alkalmazástól, képtől, filmtől, zenétől és dokumentumtól eltérő típusok";

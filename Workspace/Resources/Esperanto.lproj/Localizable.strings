@@ -757,7 +757,6 @@
 "content types are matched by file name extension" = "enhavtipoj estas rekonataj laŭ la finaĵo de la dosiernomo";
 "date" = "dato";
 "diacritic and word matching modifiers are not applied" = "modifiloj pri supersignoj kaj vortoj ne estas aplikataj";
-"kinds other than folder and application" = "aliaj tipoj ol dosierujo kaj aplikaĵo";
 "names with *, \" or \\" = "nomoj kun *, \" aŭ \\";
 "query not understood (%@)" = "demando ne komprenita (%@)";
 "relative dates are resolved when the search is opened" = "relativaj datoj estas kalkulataj kiam la serĉo malfermiĝas";
@@ -883,3 +882,22 @@
 "movie" = "Filmo";
 "music" = "Muziko";
 "document" = "Teksta dokumento";
+
+/* Smart folders and the sidebar searches */
+"Today" = "Hodiaŭ";
+"Yesterday" = "Hieraŭ";
+"Past Week" = "Pasinta semajno";
+"All Images" = "Ĉiuj bildoj";
+"All Movies" = "Ĉiuj filmoj";
+"All Documents" = "Ĉiuj dokumentoj";
+"Search For" = "Serĉi";
+"Add to Sidebar" = "Aldoni al flanka breto";
+"Remove from Sidebar" = "Forigi el la flanka breto";
+"Untitled" = "Sentitola";
+"The search could not be saved." = "La serĉo ne povis esti konservita.";
+"The smart folder “%@” cannot be opened." = "La inteligenta dosierujo “%@” ne malfermeblas.";
+"It searches by %@, which a search bar cannot show." = "Ĝi serĉas laŭ %@, kion serĉbreto ne povas montri.";
+"The file could not be written." = "La dosiero ne povis esti skribita.";
+"more than an \"and\" of criteria" = "pli ol \"kaj\" de kriterioj";
+"contents that are empty or contain *, \" or \\" = "enhavo malplena aŭ kun *, \" aŭ \\";
+"kinds other than folder, application, image, movie, music and document" = "specoj krom dosierujo, aplikaĵo, bildo, filmo, muziko kaj dokumento";
