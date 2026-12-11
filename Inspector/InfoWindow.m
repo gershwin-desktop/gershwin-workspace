@@ -263,6 +263,12 @@ static NSString *accessTitle(InfoAccess access)
   return [body autorelease];
 }
 
+- (NSString *)volumeFormat
+{
+  return [InfoModel formatDescriptionForFileSystemType:
+                      [[FSNodeRep sharedInstance] fileSystemTypeOfVolumeAtPath:_path]];
+}
+
 - (NSView *)buildGeneral
 {
   NSView *body = [self newBodyOfHeight:0];
@@ -271,9 +277,13 @@ static NSString *accessTitle(InfoAccess access)
 
   _kindValue = [self addRowTo:body caption:NSLocalizedString(@"Kind:", @"Info caption") y:&y];
   if ([_info isVolumeRoot]) {
-    _formatValue = [self addRowTo:body
-                          caption:NSLocalizedString(@"Format:", @"Info caption")
-                                y:&y];
+    /* A disk whose format is not known has no Format row, rather than an
+     * empty one. */
+    if ([self volumeFormat] != nil) {
+      _formatValue = [self addRowTo:body
+                            caption:NSLocalizedString(@"Format:", @"Info caption")
+                                  y:&y];
+    }
     _capacityValue = [self addRowTo:body
                             caption:NSLocalizedString(@"Capacity:", @"Info caption")
                                   y:&y];
@@ -611,9 +621,7 @@ static NSString *accessTitle(InfoAccess access)
     unsigned long long capacity = [_info volumeCapacity];
     unsigned long long available = [_info volumeAvailable];
     unsigned long long used = capacity > available ? capacity - available : 0;
-    NSString *format = [InfoModel
-        formatDescriptionForFileSystemType:[[FSNodeRep sharedInstance]
-                                               fileSystemTypeOfVolumeAtPath:_path]];
+    NSString *format = [self volumeFormat];
 
     [_formatValue setStringValue:(format != nil) ? format : @""];
     [_capacityValue setStringValue:[SummaryInfoModel descriptionForByteCount:capacity]];
