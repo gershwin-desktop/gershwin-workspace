@@ -229,8 +229,9 @@ int main(int argc, char **argv)
   PASS([fm fileExistsAtPath:[dst stringByAppendingPathComponent:@"a"]] == NO,
        "Stop keeps it from copying");
 
-  /* sudo refused: the process ends before it ran. */
-  owner = run([NSArray arrayWithObject:@"/bin/false"],
+  /* sudo refused: the process ends before it ran.  /bin/sh, as false is
+   * in /usr/bin on FreeBSD. */
+  owner = run([NSArray arrayWithObjects:@"/bin/sh", @"-c", @"exit 1", nil],
               operationData(NSWorkspaceCopyOperation, src, dst, [NSArray arrayWithObject:@"a"]),
               [[RecordingOwner new] autorelease]);
   PASS(owner != nil && owner->endedUnexpectedly && owner->authorized == NO,
