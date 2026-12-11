@@ -26,9 +26,6 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
-#ifndef _WIN32
-#import <dispatch/dispatch.h>
-#endif
 
 #import "FSNAlias.h"
 
@@ -597,15 +594,12 @@ static NSBundle *stringsBundle = nil;
 
   NS_DURING
     {
-#ifdef _WIN32
+      /* A thread of its own, not libdispatch: the executor runs its
+       * connection's run loop for as long as the operation takes, and
+       * GNUstep's libdispatch is not dependable on every system. */
       [NSThread detachNewThreadSelector: @selector(runWithArguments:)
                                toTarget: [FileOpExecutor class]
                              withObject: args];
-#else
-      dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        [FileOpExecutor runWithArguments: args];
-      });
-#endif
     }
   NS_HANDLER
     {
