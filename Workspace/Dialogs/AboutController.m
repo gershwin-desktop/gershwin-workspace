@@ -5,6 +5,7 @@
 
 #import "AboutController.h"
 #import "Workspace.h"
+#import "../GWToolPath.h"
 #import <GNUstepBase/GNUstep.h>
 #ifndef _WIN32
 #include <sys/utsname.h>
@@ -290,10 +291,17 @@ static AboutController *sharedController = nil;
 
 - (NSString *)runCommand:(NSString *)command withArguments:(NSArray *)args
 {
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:command];
+  NSString *toolPath = GWPathOfTool(command);
+  NSTask *task;
+  NSPipe *pipe;
+
+  if (toolPath == nil) {
+    return nil;
+  }
+  task = [[NSTask alloc] init];
+  [task setLaunchPath:toolPath];
   [task setArguments:args];
-  NSPipe *pipe = [NSPipe pipe];
+  pipe = [NSPipe pipe];
   [task setStandardOutput:pipe];
   [task setStandardError:[NSPipe pipe]]; // Silence errors
 

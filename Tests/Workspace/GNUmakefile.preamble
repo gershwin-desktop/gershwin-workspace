@@ -132,11 +132,12 @@ t_GWOpenAnimationGate_OBJC_FILES += ../../Workspace/GWOpenAnimationGate.m
 # GWOOMProtection.m: Workspace's children leave the session's OOM protection.
 t_GWOOMProtection_OBJC_FILES += ../../Workspace/GWOOMProtection.m
 # t_GWVolumeNaming #includes GWVolumeNaming.m; the mount table reader and
-# the privileged command runner are linked as separate objects, and FSNode
-# gives the name of the notification it posts.
+# the privileged command runner (with its tool lookup) are linked as
+# separate objects, and FSNode gives the name of the notification it posts.
 t_GWVolumeNaming_INCLUDE_DIRS += -I../../Workspace/FileViewer -I../../Tools/volume-label-helper
 t_GWVolumeNaming_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
-                               ../../Workspace/GWUnmountHelper.m
+                               ../../Workspace/GWUnmountHelper.m \
+                               ../../Workspace/GWToolPath.m
 t_GWVolumeNaming_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # t_AppImageLoadCost #includes AppImageIconProvider.m like the tests above,
@@ -161,10 +162,14 @@ t_GWImageFileWell_TOOL_LIBS += -lgnustep-gui
 
 # GWUnmountHelper.m posts NSWorkspaceWillUnmountNotification (AppKit).
 t_GWUnmountForce_TOOL_LIBS += -lgnustep-gui
+# and finds umount and sudo through GWToolPath.m.
+t_GWUnmountForce_OBJC_FILES += ../../Workspace/GWToolPath.m
 # GWHelperTask.m runs the privileged ISO write helper.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/ISOWrite
 # GWFontWatcher.m announces new fonts to AppKit applications.
 t_GWFontCacheUpdate_TOOL_LIBS += -lgnustep-gui
+# and finds fc-cache through GWToolPath.m.
+t_GWFontCacheUpdate_OBJC_FILES += ../../Workspace/GWToolPath.m
 
 # The window a View command works on.
 t_GWCommandWindow_OBJC_FILES += ../../Workspace/GWCommandWindow.m

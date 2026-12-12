@@ -46,6 +46,7 @@
 #import <GNUstepBase/GNUstep.h>
 
 #import "GWFunctions.h"
+#import "GWToolPath.h"
 #import "FSNodeRep.h"
 #import "FSNSpringLoader.h"
 #import "FSNFunctions.h"
@@ -2139,7 +2140,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   NSTask *task = [NSTask new];
   NSError *error = nil;
 
-  [task setLaunchPath: @"/usr/bin/xdg-open"];
+  [task setLaunchPath: GWPathOfTool(@"xdg-open")];
   [task setArguments: [NSArray arrayWithObject: url]];
   [task setEnvironment: GWEnvironmentWithScaleFactor(nil)];
   if (![task launchAndReturnError: &error]) {

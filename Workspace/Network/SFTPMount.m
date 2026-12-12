@@ -6,6 +6,8 @@
 
 #import "SFTPMount.h"
 #import "NetworkServiceItem.h"
+#import "../GWToolPath.h"
+#import "../GWUnmountHelper.h"
 #import <GNUstepBase/GNUstep.h>
 #include <unistd.h>
 #if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__DragonFly__) || defined(__APPLE__)
@@ -112,56 +114,21 @@
 
 - (BOOL)isSshfsAvailable
 {
-  /* Check if sshfs command exists in PATH */
-  NSTask *checkTask = [[NSTask alloc] init];
-  @try {
-    [checkTask setLaunchPath:@"/usr/bin/which"];
-    [checkTask setArguments:@[@"sshfs"]];
-    [checkTask launch];
-    [checkTask waitUntilExit];
-    
-    if ([checkTask terminationStatus] == 0) {
-      return YES;
-    } else {
-      return NO;
-    }
-  }
-  @catch (NSException *exception) {
-    return NO;
-  }
-  @finally {
-    [checkTask release];
-  }
+  return GWPathOfTool(@"sshfs") != nil;
 }
 
 - (BOOL)isSshpassAvailable
 {
-  NSTask *checkTask = [[NSTask alloc] init];
-  @try {
-    [checkTask setLaunchPath:@"/usr/bin/which"];
-    [checkTask setArguments:@[@"sshpass"]];
-    [checkTask launch];
-    [checkTask waitUntilExit];
-    
-    BOOL available = ([checkTask terminationStatus] == 0);
-    if (available) {
-    } else {
-    }
-    return available;
-  }
-  @catch (NSException *exception) {
-    return NO;
-  }
-  @finally {
-    [checkTask release];
-  }
+  return GWPathOfTool(@"sshpass") != nil;
 }
 
 
 - (NSString *)resolveMdnsHostname:(NSString *)aHostname
 {
 #if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__DragonFly__) || defined(__APPLE__)
-  if (!aHostname || ![aHostname hasSuffix:@".local"]) {
+  NSString *dnsSd = GWPathOfTool(@"dns-sd");
+
+  if (!aHostname || ![aHostname hasSuffix:@".local"] || dnsSd == nil) {
     return nil;
   }
 
@@ -169,7 +136,7 @@
   NSPipe *outputPipe = [NSPipe pipe];
   NSFileHandle *readHandle = [outputPipe fileHandleForReading];
 
-  [dnsTask setLaunchPath:@"/usr/bin/dns-sd"];
+  [dnsTask setLaunchPath:dnsSd];
   [dnsTask setArguments:@[@"-q", aHostname]];
   [dnsTask setStandardOutput:outputPipe];
   [dnsTask setStandardError:outputPipe];
@@ -590,18 +557,7 @@
                                                               encoding:NSUTF8StringEncoding 
                                                                  error:nil];
           if ([mountsContent rangeOfString:mountPoint].location != NSNotFound) {
-            NSTask *umountTask = [[NSTask alloc] init];
-            [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-            [umountTask setArguments:@[@"-u", mountPoint]];
-            @try {
-              [umountTask launch];
-              [umountTask waitUntilExit];
-              if ([umountTask terminationStatus] == 0) {
-              } else {
-              }
-            } @catch (NSException *e) {
-            }
-            [umountTask release];
+            [GWUnmountHelper unmountFUSEPath:mountPoint];
             /* Wait a moment for unmount to complete */
             usleep(500000); // 0.5 seconds
           }
@@ -686,15 +642,7 @@
     }
     
     /* Cleanup on failure - unmount the mount point */
-    NSTask *umountTask = [[NSTask alloc] init];
-    [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-    [umountTask setArguments:@[@"-u", mountPoint]];
-    @try {
-      [umountTask launch];
-      [umountTask waitUntilExit];
-    } @catch (NSException *e) {
-    }
-    [umountTask release];
+    [GWUnmountHelper unmountFUSEPath:mountPoint];
     
     /* Remove the mount point directory */
     [fm removeItemAtPath:mountPoint error:nil];
@@ -714,27 +662,11 @@
 
 - (BOOL)unmountPath:(NSString *)path
 {
-  
-  NSTask *umountTask = [[NSTask alloc] init];
-  @try {
-    [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-    [umountTask setArguments:@[@"-u", path]];
-    [umountTask launch];
-    [umountTask waitUntilExit];
-    
-    if ([umountTask terminationStatus] == 0) {
-      [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
-      return YES;
-    } else {
-      return NO;
-    }
-  }
-  @catch (NSException *exception) {
+  if ([GWUnmountHelper unmountFUSEPath:path] == NO) {
     return NO;
   }
-  @finally {
-    [umountTask release];
-  }
+  [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+  return YES;
 }
 
 @end

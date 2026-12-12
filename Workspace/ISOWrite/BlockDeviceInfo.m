@@ -5,6 +5,7 @@
  */
 
 #import "BlockDeviceInfo.h"
+#import "../GWToolPath.h"
 #import <sys/stat.h>
 #import <sys/param.h>
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
@@ -611,7 +612,7 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 #ifdef __linux__
   /* Use lsblk to get partition table type and partitions */
   NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:@"/bin/lsblk"];
+  [task setLaunchPath:GWPathOfTool(@"lsblk")];
   [task setArguments:@[@"-J", @"-o", @"NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINT,PTTYPE", _devicePath]];
   
   NSPipe *outPipe = [NSPipe pipe];

@@ -11,10 +11,7 @@
 
 @interface GWUnmountHelper : NSObject
 
-/**
- * Returns the sudo executable name to be resolved via $PATH.
- * We intentionally avoid hardcoding absolute binary paths.
- */
+/* Where sudo is installed (GWPathOfTool), nil without it. */
 + (NSString *)findSudoPath;
 
 /* Where Workspace's helper tool "name" is: next to the application in its
@@ -25,6 +22,12 @@
 /* Runs launchPath with arguments and waits for it; YES when it exits with
  * status 0. "output" gets what it wrote to stdout and stderr together. */
 + (BOOL)runCommand:(NSString *)launchPath arguments:(NSArray *)arguments output:(NSString **)output;
+
+/* Unmounts a FUSE volume (sshfs, smbnetfs, fuseiso) as the user who
+ * mounted it: with fusermount where FUSE ships it (Linux), else with
+ * umount, which is how the BSDs let a user unmount their own FUSE mount.
+ * YES when it is unmounted. */
++ (BOOL)unmountFUSEPath:(NSString *)path;
 
 /**
  * Robustly unmount a volume at the given path.

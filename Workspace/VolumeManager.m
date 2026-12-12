@@ -15,6 +15,7 @@
 #import "FSNodeRep.h"
 #import "Desktop/GWDesktopManager.h"
 #import "Desktop/GWDesktopView.h"
+#import "GWToolPath.h"
 #import "GWUnmountHelper.h"
 #import "FileViewer/GWVolumeID.h"
 
@@ -121,69 +122,19 @@ static VolumeManager *sharedInstance = nil;
   [super dealloc];
 }
 
-- (NSString *)findToolInPath:(NSString *)toolName alternativeNames:(NSArray *)altNames
-{
-  /* Build list of all names to try */
-  NSMutableArray *allNames = [NSMutableArray arrayWithObject:toolName];
-  if (altNames) {
-    [allNames addObjectsFromArray:altNames];
-  }
-  
-  /* Try each name using 'which' to search actual PATH */
-  for (NSString *name in allNames) {
-    @try {
-      NSTask *whichTask = [[NSTask alloc] init];
-      [whichTask setLaunchPath:@"/usr/bin/which"];
-      [whichTask setArguments:@[name]];
-      
-      NSPipe *outPipe = [NSPipe pipe];
-      [whichTask setStandardOutput:outPipe];
-      [whichTask setStandardError:[NSPipe pipe]];
-      
-      [whichTask launch];
-      [whichTask waitUntilExit];
-      
-      if ([whichTask terminationStatus] == 0) {
-        NSData *data = [[outPipe fileHandleForReading] availableData];
-        NSString *result = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
-        result = [result stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        [whichTask release];
-        if ([result length] > 0 && [fm fileExistsAtPath:result]) {
-          return result;
-        }
-      }
-      [whichTask release];
-    } @catch (NSException *e) {
-    }
-  }
-  
-  /* Fallback: try standard locations if which failed */
-  NSArray *searchPaths = @[@"/usr/bin", @"/bin", @"/usr/local/bin", @"/opt/local/bin"];
-  for (NSString *name in allNames) {
-    for (NSString *path in searchPaths) {
-      NSString *toolPath = [path stringByAppendingPathComponent:name];
-      if ([fm fileExistsAtPath:toolPath]) {
-        return toolPath;
-      }
-    }
-  }
-  
-  return nil;
-}
-
 - (BOOL)isDarlingDmgAvailable
 {
-  return [self findToolInPath:@"darling-dmg" alternativeNames:nil] != nil;
+  return GWPathOfTool(@"darling-dmg") != nil;
 }
 
 - (BOOL)isApfsFuseAvailable
 {
-  return [self findToolInPath:@"apfs-fuse" alternativeNames:nil] != nil;
+  return GWPathOfTool(@"apfs-fuse") != nil;
 }
 
 - (BOOL)isFuseisoAvailable
 {
-  return [self findToolInPath:@"fuseiso" alternativeNames:nil] != nil;
+  return GWPathOfTool(@"fuseiso") != nil;
 }
 
 /* DMG mounting is provided by darling-dmg (HFS+/HFSX images) with apfs-fuse
@@ -677,11 +628,11 @@ static VolumeManager *sharedInstance = nil;
    * HFS+/HFSX; apfs-fuse is the fallback for APFS images. We only give up
    * (with a single combined alert) once both have failed or neither exists. */
   NSMutableArray *toolPaths = [NSMutableArray array];
-  NSString *darlingDmgPath = [self findToolInPath:@"darling-dmg" alternativeNames:nil];
+  NSString *darlingDmgPath = GWPathOfTool(@"darling-dmg");
   if (darlingDmgPath) {
     [toolPaths addObject:darlingDmgPath];
   }
-  NSString *apfsFusePath = [self findToolInPath:@"apfs-fuse" alternativeNames:nil];
+  NSString *apfsFusePath = GWPathOfTool(@"apfs-fuse");
   if (apfsFusePath) {
     [toolPaths addObject:apfsFusePath];
   }
@@ -742,7 +693,7 @@ static VolumeManager *sharedInstance = nil;
   
   
   NSTask *isoTask = [[NSTask alloc] init];
-  NSString *fuseisoPath = [self findToolInPath:@"fuseiso" alternativeNames:nil];
+  NSString *fuseisoPath = GWPathOfTool(@"fuseiso");
   if (!fuseisoPath) {
     [isoTask release];
     [self showErrorAlert:@"fuseiso tool not found"];
@@ -880,7 +831,7 @@ static VolumeManager *sharedInstance = nil;
   }
 
   if (isSquashFS) {
-    if (![self findToolInPath:@"squashfuse" alternativeNames:nil]) {
+    if (!GWPathOfTool(@"squashfuse")) {
       [self showErrorAlert:@"squashfuse is not installed.\n\nInstall it with:\n  apt install squashfuse"];
       return nil;
     }
@@ -900,8 +851,8 @@ static VolumeManager *sharedInstance = nil;
 
   NSTask *fuseTask = [[NSTask alloc] init];
   NSString *toolPath = isSquashFS
-    ? [self findToolInPath:@"squashfuse" alternativeNames:nil]
-    : [self findToolInPath:@"fuseiso" alternativeNames:nil];
+    ? GWPathOfTool(@"squashfuse")
+    : GWPathOfTool(@"fuseiso");
   if (!toolPath) {
     [fuseTask release];
     [self showErrorAlert:isSquashFS ? @"squashfuse not found" : @"fuseiso not found"];

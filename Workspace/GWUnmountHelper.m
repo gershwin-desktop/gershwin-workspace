@@ -6,6 +6,7 @@
  */
 
 #import "GWUnmountHelper.h"
+#import "GWToolPath.h"
 #import <AppKit/AppKit.h>
 
 static NSString *GWTrimmedString(NSString *s)
@@ -20,33 +21,29 @@ static NSString *GWTrimmedString(NSString *s)
 
 + (NSString *)findSudoPath
 {
-  /* Resolve via PATH; do not hardcode absolute paths to binaries. */
-  return @"sudo";
+  return GWPathOfTool(@"sudo");
 }
 
 + (NSString *)pathOfHelperTool:(NSString *)name
 {
-  NSFileManager *fm = [NSFileManager defaultManager];
   NSString *bundled = [[NSBundle mainBundle] pathForResource:name
                                                       ofType:nil
                                                  inDirectory:@"../Tools"];
-  NSString *pathValue = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
 
-  if (bundled != nil && [fm isExecutableFileAtPath:bundled]) {
+  if (bundled != nil && [[NSFileManager defaultManager] isExecutableFileAtPath:bundled]) {
     return bundled;
   }
-  for (NSString *dir in [pathValue componentsSeparatedByString:@":"]) {
-    NSString *candidate;
+  return GWPathOfTool(name);
+}
 
-    if ([dir length] == 0) {
-      continue;
-    }
-    candidate = [dir stringByAppendingPathComponent:name];
-    if ([fm isExecutableFileAtPath:candidate]) {
-      return candidate;
-    }
++ (BOOL)unmountFUSEPath:(NSString *)path
+{
+  NSString *fusermount = GWPathOfTool(@"fusermount");
+
+  if (fusermount != nil) {
+    return [self runCommand:fusermount arguments:@[ @"-u", path ] output:NULL];
   }
-  return nil;
+  return [self runCommand:GWPathOfTool(@"umount") arguments:@[ path ] output:NULL];
 }
 
 + (BOOL)unmountAndEjectPath:(NSString *)mountPoint
@@ -114,7 +111,7 @@ static NSString *GWTrimmedString(NSString *s)
 
   /* First try unmount without sudo (works for user-mounted volumes). */
   NSString *lastOutput = nil;
-  unmounted = [self runCommand:@"umount" arguments:@[mountPoint] output:&lastOutput];
+  unmounted = [self runCommand:GWPathOfTool(@"umount") arguments:@[mountPoint] output:&lastOutput];
   if (unmounted) {
     return YES;
   }

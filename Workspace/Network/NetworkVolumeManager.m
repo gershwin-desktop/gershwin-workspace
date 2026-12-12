@@ -26,6 +26,8 @@
 #import "../Desktop/GWDesktopManager.h"
 #import "../Desktop/GWDesktopView.h"
 #import "../FileViewer/GWVolumeID.h"
+#import "../GWToolPath.h"
+#import "../GWUnmountHelper.h"
 
 /* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
    library calls here take narrow strings, so use the UTF-8 form there. On
@@ -116,28 +118,7 @@ static NetworkVolumeManager *sharedInstance = nil;
 
 - (BOOL)isSshfsAvailable
 {
-  /* Check if sshfs command exists in PATH */
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:@"/usr/bin/which"];
-  [task setArguments:@[@"sshfs"]];
-  [task setStandardOutput:[NSPipe pipe]];
-  [task setStandardError:[NSPipe pipe]];
-  
-  @try {
-    [task launch];
-    [task waitUntilExit];
-    int status = [task terminationStatus];
-    [task release];
-    
-    if (status == 0) {
-      return YES;
-    } else {
-      return NO;
-    }
-  } @catch (NSException *exception) {
-    [task release];
-    return NO;
-  }
+  return GWPathOfTool(@"sshfs") != nil;
 }
 
 /* The alert of a failed mount.  Mounts run on a worker as well as on the
@@ -171,28 +152,7 @@ static NetworkVolumeManager *sharedInstance = nil;
 
 - (BOOL)isSshpassAvailable
 {
-  /* Check if sshpass command exists in PATH */
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:@"/usr/bin/which"];
-  [task setArguments:@[@"sshpass"]];
-  [task setStandardOutput:[NSPipe pipe]];
-  [task setStandardError:[NSPipe pipe]];
-  
-  @try {
-    [task launch];
-    [task waitUntilExit];
-    int status = [task terminationStatus];
-    [task release];
-    
-    if (status == 0) {
-      return YES;
-    } else {
-      return NO;
-    }
-  } @catch (NSException *exception) {
-    [task release];
-    return NO;
-  }
+  return GWPathOfTool(@"sshpass") != nil;
 }
 
 - (void)showSshpassNotInstalledAlert
@@ -428,19 +388,9 @@ static NetworkVolumeManager *sharedInstance = nil;
       return existingSystemMount;
     } else {
       /* Mount exists but is not working - clean it up */
-      NSTask *umountTask = [[NSTask alloc] init];
-      [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-      [umountTask setArguments:@[@"-u", existingSystemMount]];
-      @try {
-        [umountTask launch];
-        [umountTask waitUntilExit];
-        if ([umountTask terminationStatus] == 0) {
-          /* Also try to remove the directory */
-          [fm removeItemAtPath:existingSystemMount error:nil];
-        }
-      } @catch (NSException *e) {
+      if ([GWUnmountHelper unmountFUSEPath:existingSystemMount]) {
+        [fm removeItemAtPath:existingSystemMount error:nil];
       }
-      [umountTask release];
       /* Wait a moment for cleanup to complete */
       usleep(500000); // 0.5 seconds
     }
@@ -620,41 +570,7 @@ static NetworkVolumeManager *sharedInstance = nil;
 
   /* An unmount the process did not do itself, or a volume it does not serve */
   if (!unmountSuccess) {
-    NSTask *task = [[NSTask alloc] init];
-    [task setLaunchPath:@"/usr/bin/fusermount"];
-    [task setArguments:@[@"-u", path]];
-
-    @try {
-      [task launch];
-      [task waitUntilExit];
-
-      int status = [task terminationStatus];
-      [task release];
-
-      if (status == 0) {
-        unmountSuccess = YES;
-      } else {
-        
-        /* Try umount as alternative */
-        NSTask *umountTask = [[NSTask alloc] init];
-        [umountTask setLaunchPath:@"/usr/bin/umount"];
-        [umountTask setArguments:@[path]];
-        
-        @try {
-          [umountTask launch];
-          [umountTask waitUntilExit];
-          
-          if ([umountTask terminationStatus] == 0) {
-            unmountSuccess = YES;
-          } else {
-          }
-        } @catch (NSException *e) {
-        }
-        [umountTask release];
-      }
-    } @catch (NSException *exception) {
-      [task release];
-    }
+    unmountSuccess = [GWUnmountHelper unmountFUSEPath:path];
   }
   /* Note: if the process kill succeeded, the FUSE mount is already gone
    * from the kernel.  We do NOT attempt a cleanup fusermount here because
@@ -726,20 +642,7 @@ static NetworkVolumeManager *sharedInstance = nil;
 
 - (BOOL)isCommandAvailable:(NSString *)command
 {
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:@"/usr/bin/which"];
-  [task setArguments:@[command]];
-  [task setStandardOutput:[NSPipe pipe]];
-  [task setStandardError:[NSPipe pipe]];
-  BOOL found = NO;
-  @try {
-    [task launch];
-    [task waitUntilExit];
-    found = ([task terminationStatus] == 0);
-  } @catch (NSException *exception) {
-  }
-  [task release];
-  return found;
+  return GWPathOfTool(command) != nil;
 }
 
 - (void)showSmbnetfsNotInstalledAlert
@@ -1201,21 +1104,8 @@ withIntermediateDirectories:YES
   for (NSString *identifier in volumes) {
     NSString *mountPoint = [volumes objectForKey:identifier];
 
-    
-    NSTask *task = [[NSTask alloc] init];
-    [task setLaunchPath:@"/usr/bin/fusermount"];
-    [task setArguments:@[@"-u", mountPoint]];
-    
-    @try {
-      [task launch];
-      [task waitUntilExit];
-      [task release];
-      
-      /* Remove the mount point directory */
-      [fm removeItemAtPath:mountPoint error:nil];
-    } @catch (NSException *exception) {
-      [task release];
-    }
+    [GWUnmountHelper unmountFUSEPath:mountPoint];
+    [fm removeItemAtPath:mountPoint error:nil];
   }
 }
 

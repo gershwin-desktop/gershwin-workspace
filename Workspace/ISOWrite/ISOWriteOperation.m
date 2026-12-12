@@ -416,32 +416,10 @@
   } waitUntilDone: NO];
   
   /* Use helper tool with sudo -A -E for privileged device access */
-  NSString *helperPath = [[NSBundle mainBundle] pathForResource:@"isowrite-helper" 
-                                                         ofType:nil
-                                                    inDirectory:@"../Tools"];
+  NSString *helperPath = [GWUnmountHelper pathOfHelperTool:@"isowrite-helper"];
+
   if (!helperPath) {
-    /* Try GNUstep Tools directory (installed location) */
-    helperPath = @"/System/Library/Tools/isowrite-helper";
-    if (![[NSFileManager defaultManager] fileExistsAtPath:helperPath]) {
-      /* Try system location */
-      helperPath = @"/usr/local/bin/isowrite-helper";
-      if (![[NSFileManager defaultManager] fileExistsAtPath:helperPath]) {
-        helperPath = [[NSString stringWithFormat:@"%@/Tools/isowrite-helper", 
-                       NSHomeDirectory()] stringByExpandingTildeInPath];
-        if (![[NSFileManager defaultManager] fileExistsAtPath:helperPath]) {
-          NSString *errorMsg = @"Could not find isowrite-helper tool. Please reinstall Workspace.";
-          [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-            [self failWithError:errorMsg];
-          } waitUntilDone: NO];
-          DESTROY(pool);
-          return;
-        }
-      }
-    }
-  }
-  
-  if (!helperPath) {
-    NSString *errorMsg = @"Internal error: helper path is nil";
+    NSString *errorMsg = @"Could not find isowrite-helper tool. Please reinstall Workspace.";
     [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
       [self failWithError:errorMsg];
     } waitUntilDone: NO];
