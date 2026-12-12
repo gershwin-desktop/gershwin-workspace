@@ -945,6 +945,22 @@ withIntermediateDirectories: YES attributes: nil error: NULL];
           && ![lds isRepExpanded: [lds repOfSubnodePath: sub]],
           "MI-LST-145 on a collapsed folder at the top it stays where it is");
 
+    /* under an Item Flow carousel the side arrows go through the items */
+    [lv setSideArrowsMoveSelection: YES];
+    [lds selectReps: [NSArray arrayWithObject: [[lds reps] objectAtIndex: 0]]];
+    [lv keyDown: arrowKey (win, right, 0)];
+    PASS ([[lds selectedReps] lastObject] == [[lds reps] objectAtIndex: 1],
+          "MI-LST-149 under a carousel the right arrow goes to the next item");
+    [lv keyDown: arrowKey (win, left, 0)];
+    PASS ([[lds selectedReps] lastObject] == [[lds reps] objectAtIndex: 0],
+          "MI-LST-150 and the left arrow back to the one before");
+    [lv setSideArrowsMoveSelection: NO];
+    [lds selectReps: [NSArray arrayWithObject: [lds repOfSubnodePath: sub]]];
+    [lv keyDown: arrowKey (win, right, 0)];
+    PASS ([lds isRepExpanded: [lds repOfSubnodePath: sub]],
+          "MI-LST-151 without one the right arrow expands a folder again");
+    [lv keyDown: arrowKey (win, left, 0)];
+
     /* option expands and collapses the whole tree */
     {
       NSString *t1 = [sub stringByAppendingPathComponent: @"t1"];

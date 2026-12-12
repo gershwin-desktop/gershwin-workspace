@@ -613,6 +613,7 @@ extern NSString * const FSNListViewOptionColumnOrder;
   BOOL _hasSavedScroll;
   BOOL _applyingScroll;
   NSClipView *_observedClip;   /* not retained */
+  BOOL _sideArrowsMoveSelection;
 }
 
 /* The scrolled position as Finder keeps it per folder (lsvp scrollPositionX/Y,
@@ -627,6 +628,12 @@ extern NSString * const FSNListViewOptionColumnOrder;
     dataSourceClass:(Class)dsclass;
 
 - (void)checkSize;
+
+/* Under an Item Flow carousel the left and right arrows go to the item
+ * before and after, as the carousel turns, rather than closing and opening
+ * folders in the list. */
+- (void)setSideArrowsMoveSelection:(BOOL)flag;
+- (BOOL)sideArrowsMoveSelection;
 
 @end
 

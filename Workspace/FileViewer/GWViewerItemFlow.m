@@ -101,6 +101,8 @@ static const CGFloat GWItemFlowCaptionHeight = 38;
    * this controller; it must not call back into a freed one. */
   [_flowView setDataSource:nil];
   [_flowView setDelegate:nil];
+  /* The window can go on showing the same list in List view. */
+  [_listView setSideArrowsMoveSelection:NO];
   RELEASE(_listView);
   RELEASE(_view);
   RELEASE(_nodes);
@@ -132,6 +134,8 @@ static const CGFloat GWItemFlowCaptionHeight = 38;
     CGFloat captionLine = GWItemFlowCaptionHeight / 2;
 
     ASSIGN(_listView, listView);
+    /* The left and right arrows turn the carousel, as a click on it does. */
+    [_listView setSideArrowsMoveSelection:YES];
     _nodes = [NSArray new];
     _pictures = [NSMutableArray new];
 

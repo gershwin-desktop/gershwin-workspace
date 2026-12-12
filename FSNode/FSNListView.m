@@ -5181,6 +5181,16 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
   return self;
 }
 
+- (void)setSideArrowsMoveSelection:(BOOL)flag
+{
+  _sideArrowsMoveSelection = flag;
+}
+
+- (BOOL)sideArrowsMoveSelection
+{
+  return _sideArrowsMoveSelection;
+}
+
 - (void)checkSize
 {
   id sview = [self superview];
@@ -5598,6 +5608,16 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
       if (flags & (NSCommandKeyMask | NSControlKeyMask))
         break;
       [dsource stopRepNameEditing];
+      if (_sideArrowsMoveSelection)
+        {
+          [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
+            return [model moveInDirection: (character == NSLeftArrowFunctionKey)
+                                           ? FSNSelectionDirectionUp
+                                           : FSNSelectionDirectionDown
+                                   extend: extend];
+          }];
+          return;
+        }
       [dsource moveIntoSelection: (character == NSRightArrowFunctionKey)
                      recursively: (([theEvent modifierFlags] & NSAlternateKeyMask) != 0)];
       return;
