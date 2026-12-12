@@ -4,6 +4,8 @@
 
 #import "GWViewerStatusBar.h"
 #import "../AppearanceMetrics.h"
+#import <GNUstepGUI/GSTheme.h>
+#import <GNUstepGUI/GSToolbarView.h>
 
 @implementation GWViewerStatusBar
 
@@ -42,8 +44,10 @@
   NSSize size;
   NSRect line;
 
-  [[NSColor windowBackgroundColor] set];
-  NSRectFill(rect);
+  /* The theme's toolbar surface, so the window's bottom edge matches its
+   * top; the hairline sets it off from the content above, as the
+   * toolbar's sets it off from the content below. */
+  [[GSTheme theme] drawToolbarRect:rect frame:bounds borderMask:GSToolbarViewTopBorder];
 
   [style setAlignment:NSCenterTextAlignment];
   [style setLineBreakMode:NSLineBreakByTruncatingTail];
