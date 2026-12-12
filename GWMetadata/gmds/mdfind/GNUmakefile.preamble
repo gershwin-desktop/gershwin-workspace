@@ -23,6 +23,12 @@ ADDITIONAL_LIB_DIRS += -L../../../FSNode/FSNode.framework/Versions/Current/$(GNU
 # libFSNode needs libGSMetadata, which is not installed yet in a from-source
 # build; naming it directly makes every linker resolve it from the tree.
 ADDITIONAL_LIB_DIRS += -L../../../GSMetadata/obj
+
+# tools-make's config.make puts the installed libraries' directory first on
+# the link line, ahead of ADDITIONAL_LIB_DIRS, so a library built here that is
+# also installed would be linked from the older installed copy, and any symbol
+# added since would be missing.  Search the tree's own directories first.
+LDFLAGS := $(ADDITIONAL_LIB_DIRS) $(LDFLAGS)
                       
 
 ADDITIONAL_TOOL_LIBS += -lDBKit -lFSNode -lGSMetadata
