@@ -361,6 +361,7 @@
 
 - (void)checkRemovableMedia:(id)sender;
 
+- (NSWindow *)windowToClose;
 - (void)performClose:(id)sender;
 
 - (void)emptyTrash:(id)sender;

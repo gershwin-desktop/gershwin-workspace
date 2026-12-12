@@ -265,6 +265,15 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 
 /* NSMenu -update checks only the submenus it shows itself, and the menu
  * bar shows them all elsewhere: every menu is checked. */
+/* A window Close Window may close: one with a close button that is
+ * neither the Desktop nor the Dock. */
+static BOOL isClosableWindow(NSWindow *win)
+{
+  return win != nil && ([win styleMask] & NSClosableWindowMask)
+         && [win isKindOfClass: [GWDesktopWindow class]] == NO
+         && [win isKindOfClass: [GWDockWindow class]] == NO;
+}
+
 static void updateMenuTree(NSMenu *menu)
 {
   NSEnumerator *e = [[menu itemArray] objectEnumerator];
@@ -1348,8 +1357,11 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     }
 
   // === Window-level standard operations — forward to key window ===
-  if (sel_isEqual(action, @selector(performClose:))
-      || sel_isEqual(action, @selector(performMiniaturize:))
+  if (sel_isEqual(action, @selector(performClose:)))
+    {
+      return [self windowToClose] != nil;
+    }
+  if (sel_isEqual(action, @selector(performMiniaturize:))
       || sel_isEqual(action, @selector(performZoom:)))
     {
       NSWindow *keyWindow = [NSApp keyWindow];
@@ -1739,40 +1751,31 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   }
 }
 
-- (void)performClose:(id)sender
+/* The window File > Close Window closes: the key window, or when none is
+ * key - the window manager has not given one the focus yet - the frontmost
+ * window that has a close button.  Never the Desktop or the Dock. */
+- (NSWindow *)windowToClose
 {
   NSWindow *kwin = [NSApp keyWindow];
-  
-  NSLog(@"Workspace performClose: called, keyWindow=%@ (class=%@), sender=%@", 
-        kwin, (kwin ? [kwin className] : @"nil"), sender);
-  
-  // Don't close the desktop or dock window. If either is the key window (or
-  // there is no key window), find the first visible non-persistent window.
-  if (kwin == nil || [kwin isKindOfClass: [GWDesktopWindow class]]
-      || [kwin isKindOfClass: [GWDockWindow class]]) {
-    NSLog(@"Workspace performClose: desktop/dock is key or no key window, searching for another window");
-    NSArray *windows = [NSApp windows];
-    for (NSWindow *win in windows) {
-      if (![win isKindOfClass: [GWDesktopWindow class]]
-          && ![win isKindOfClass: [GWDockWindow class]]
-          && [win isVisible]) {
-        kwin = win;
-        break;
-      }
+  NSWindow *win;
+
+  if (isClosableWindow (kwin))
+    {
+      return kwin;
     }
-    // If we still have no suitable window, do nothing
-    if (kwin == nil || [kwin isKindOfClass: [GWDesktopWindow class]]
-        || [kwin isKindOfClass: [GWDockWindow class]]) {
-      NSLog(@"Workspace performClose: no suitable window to close");
-      return;
+  for (win in [NSApp orderedWindows])
+    {
+      if ([win isVisible] && isClosableWindow (win))
+        {
+          return win;
+        }
     }
-  }
-  
-  if (kwin) {
-    NSLog(@"Workspace performClose: closing window: %@ (class=%@)", 
-          [kwin title], [kwin className]);
-    [kwin close];
-  }
+  return nil;
+}
+
+- (void)performClose:(id)sender
+{
+  [[self windowToClose] performClose: sender];
 }
 
 - (void)recycleFiles:(id)sender
