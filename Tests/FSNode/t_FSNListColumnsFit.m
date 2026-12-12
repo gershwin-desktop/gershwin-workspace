@@ -155,6 +155,7 @@ int main(void)
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   NSFileManager *fm = [NSFileManager defaultManager];
   NSString *dir, *saved;
+  NSTableColumn *date;
   NSScrollView *scroll;
   FSNListView *view;
   NSArray *columns;
@@ -244,7 +245,11 @@ int main(void)
   PASS([[[view tableColumns] objectAtIndex:0] width] == 638,
        "Name keeps the width the user gave it (%.0f)",
        [[[view tableColumns] objectAtIndex:0] width]);
-  PASS([[[view tableColumns] objectAtIndex:1] width] == 120, "and so do the other columns");
+  /* A saved width narrower than the column's title gives way to the title,
+   * which takes more room in some fonts than in others. */
+  date = [[view tableColumns] objectAtIndex:1];
+  PASS([date width] == MAX(120, ceil([[date headerCell] cellSize].width)),
+       "and so do the other columns, as far as their titles allow (%.0f)", [date width]);
   RELEASE(view);
   RELEASE(scroll);
   END_SET("a folder that saved a wide Name")
