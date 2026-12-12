@@ -301,7 +301,6 @@
   
     sqlite3_finalize(stmt);
     
-  } else {
   }
   
   return lines;

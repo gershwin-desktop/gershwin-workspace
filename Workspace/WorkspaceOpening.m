@@ -392,9 +392,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
         /* This is the /Network root - just open a viewer */
         [self newViewerAtPath:fullPath];
         return YES;
-      } else {
       }
-  } else {
   }
 
   /* Check if this is a disk image file */

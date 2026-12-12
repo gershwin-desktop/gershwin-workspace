@@ -106,7 +106,6 @@ static NSString *GWTrimmedString(NSString *s)
     if (unmounted) {
       return YES;
     }
-  } else {
   }
 
   /* First try unmount without sudo (works for user-mounted volumes). */
@@ -114,8 +113,6 @@ static NSString *GWTrimmedString(NSString *s)
   unmounted = [self runCommand:GWPathOfTool(@"umount") arguments:@[mountPoint] output:&lastOutput];
   if (unmounted) {
     return YES;
-  }
-  if (GWTrimmedString(lastOutput)) {
   }
 
   /* Try with sudo umount command (askpass if configured via env). */

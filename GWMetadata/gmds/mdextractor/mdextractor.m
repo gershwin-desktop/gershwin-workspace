@@ -897,7 +897,6 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
 
         if (attributes) {
           BOOL failed = NO;
-          BOOL hasextractor = NO;
         
           if (skip == NO) {
             NSString *app = nil;
@@ -917,8 +916,6 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
                                   withAttributes: attributes];
 
               if (extractor) {
-                hasextractor = YES;
-                
                 if ([extractor extractMetadataAtPath: subpath
                                               withID: path_id
                                           attributes: attributes] == NO) {
@@ -955,8 +952,6 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
           } else {
             if (failed) {
               [self logError: [NSString stringWithFormat: @"EXTRACT %@", subpath]];
-            } else if (hasextractor == NO) {
-            } else {
             }
           }
         }
@@ -1338,7 +1333,6 @@ do { \
     if (newdb) {
       if ([sqlite executeSimpleQuery: db_schema] == NO) {
         return NO;
-      } else {
       }
     } 
   } else {
@@ -1394,10 +1388,6 @@ do { \
   }
   [sqlite executeQuery: @"PRAGMA user_version = 1"];
 
-  /* only to avoid a compiler warning */
-  if (0) {
-  }
-
   return YES;
 }
 
@@ -1439,7 +1429,6 @@ do { \
   if (connection == conn) {
     [sqlite closeDb];
     exit(EXIT_FAILURE);
-  } else {
   }
 }
 

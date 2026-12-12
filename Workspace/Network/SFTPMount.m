@@ -571,7 +571,6 @@
         if (!listError) {
           mounted = YES;
           status = 0;
-        } else {
         }
       }
       

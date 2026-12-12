@@ -864,14 +864,10 @@ static NSData *AppImageExtractIconData(NSString *appImagePath, off_t offset)
 
   if ((super.flags & SQFS_FLAG_COMPRESSOR_OPTIONS)) {
     if (meta_compressor->read_options != NULL) {
-      int opt_status = meta_compressor->read_options(meta_compressor, file);
-      if (opt_status != 0) {
-      }
+      meta_compressor->read_options(meta_compressor, file);
     }
     if (data_compressor->read_options != NULL) {
-      int opt_status = data_compressor->read_options(data_compressor, file);
-      if (opt_status != 0) {
-      }
+      data_compressor->read_options(data_compressor, file);
     }
   }
 
@@ -889,20 +885,12 @@ static NSData *AppImageExtractIconData(NSString *appImagePath, off_t offset)
   }
 
   if (super.fragment_entry_count > 0 && !fragmentTableReady) {
-    int frag_status = sqfs_data_reader_load_fragment_table(data_reader, &super);
-    if (frag_status != 0) {
-    } else {
-      fragmentTableReady = YES;
-    }
+    fragmentTableReady = (sqfs_data_reader_load_fragment_table(data_reader, &super) == 0);
   }
 
   if (sqfs_dir_reader_find_by_path(dir_reader, NULL, ".DirIcon", &inode) == 0) {
     if (AppImageInodeNeedsFragmentTable(inode) && !fragmentTableReady) {
-      int frag_status = sqfs_data_reader_load_fragment_table(data_reader, &super);
-      if (frag_status != 0) {
-      } else {
-        fragmentTableReady = YES;
-      }
+      fragmentTableReady = (sqfs_data_reader_load_fragment_table(data_reader, &super) == 0);
     }
     iconData = AppImageReadFileDataFromInode(data_reader, dir_reader, inode, fragmentTableReady, 0);
     sqfs_free(inode);
@@ -1439,11 +1427,8 @@ static void GWExchangeInstanceMethods(const char *className, SEL original, SEL r
               return image;
             }
           }
-        } else if (GWAppImagePathLooksLikeAppImage(resolvedPath)) {
         }
-      } else if (GWAppImagePathLooksLikeAppImage(resolvedPath)) {
       }
-    } else if (GWAppImagePathLooksLikeAppImage(resolvedPath)) {
     }
   }
 

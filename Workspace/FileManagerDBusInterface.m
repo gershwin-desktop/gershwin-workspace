@@ -391,10 +391,8 @@ typedef struct DBusConnection DBusConnectionStruct;
         if (conn) {
             dbus_connection_send((DBusConnectionStruct *)conn, reply, NULL);
             dbus_connection_flush((DBusConnectionStruct *)conn);
-        } else {
         }
         dbus_message_unref(reply);
-    } else {
     }
 }
 
@@ -408,10 +406,8 @@ typedef struct DBusConnection DBusConnectionStruct;
         if (conn) {
             dbus_connection_send((DBusConnectionStruct *)conn, reply, NULL);
             dbus_connection_flush((DBusConnectionStruct *)conn);
-        } else {
         }
         dbus_message_unref(reply);
-    } else {
     }
 }
 

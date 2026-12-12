@@ -532,10 +532,6 @@
   @try {
     [task launch];
     [task waitUntilExit];
-    int status = [task terminationStatus];
-    if (status == 0) {
-    } else {
-    }
   } @catch (NSException *e) {
   } @finally {
     DESTROY(task);
@@ -605,7 +601,6 @@
   if (![isoFirst isEqualToData:devFirst]) {
     allMatch = NO;
     failureLocation = @"beginning";
-  } else {
   }
   
   /* Verify middle 10MB */
@@ -623,7 +618,6 @@
     if (![isoMiddle isEqualToData:devMiddle]) {
       allMatch = NO;
       failureLocation = @"middle";
-    } else {
     }
   }
   
@@ -642,7 +636,6 @@
     if (![isoLast isEqualToData:devLast]) {
       allMatch = NO;
       failureLocation = @"end";
-    } else {
     }
   }
   

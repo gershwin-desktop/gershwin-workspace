@@ -177,10 +177,6 @@ static MDKQueryManager *queryManager = nil;
   MDKQuery *query = [self queryWithNumber: qnum];
     
   if (query) {
-    if ([query isUpdating]) {    
-    } else {    
-    }
-
     if ([query isUpdating]) {
       [query updatingDone];
     }  
@@ -274,7 +270,6 @@ static MDKQueryManager *queryManager = nil;
 
       [gmds registerClient: self];                              
                        
-    } else {
     }
   }  
 }

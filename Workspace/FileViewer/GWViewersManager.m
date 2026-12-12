@@ -1569,12 +1569,6 @@ GWViewersKeptAlive(NSArray *viewers)
                            * mounted volume, which is still a valid location. */
                         }
                     }
-                  else
-                    {
-                    }
-                }
-              else
-                {
                 }
             }
         }

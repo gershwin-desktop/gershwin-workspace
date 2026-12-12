@@ -912,12 +912,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
         {
           [[self desktopView] watchedPathChanged: info];
         }
-      else
-        {
-        }
-    }
-  else
-    {
     }
   /* update the dock, if active */
   if ([self dockActive])
@@ -1006,7 +1000,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     [self performSelectorOnMainThread: @selector(removableMediaPathsDidChange)
                            withObject: nil
                         waitUntilDone: NO];
-  } else {
   }
 
   [pool release];
@@ -1036,7 +1029,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     NSString *volpath = [dict objectForKey: @"NSDevicePath"];
 
     [[self desktopView] newVolumeMountedAtPath: volpath];
-  } else {
   }
 }
 
@@ -1081,7 +1073,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
       
       [[NSNotificationCenter defaultCenter] postNotificationName:@"GWFileSystemDidChangeNotification" object:opinfo];
     }
-  } else {
   }
 }
 

@@ -1460,8 +1460,6 @@ static NSString *nibName = @"MDKWindow";
       
     if (aTableColumn == nameColumn) {    
       [aCell setIcon: [fsnodeRep iconOfSize: ICNSIZE forNode: nd]];    
-    } else if (aTableColumn == attrColumn) {
-   
     }
   } else {
     MDKResultsCategory *rescat = [nd objectForKey: @"category"];

@@ -110,7 +110,6 @@ static NSString *nibName = @"MDKAttributeView";
   if (editor) {
     [editorBox setContentView: [editor editorView]];
     [mdkwindow editorStateDidChange: editor];
-  } else {
   }
     
   [popUp selectItemWithTitle: [attribute menuName]];

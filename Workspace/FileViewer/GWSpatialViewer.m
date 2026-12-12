@@ -1450,7 +1450,6 @@ static BOOL hasLastExtents_ = NO;
     [self updatePreviewPaneForCurrentType];
     [vwrwin display];
 
-  } else {
   }
 }
 

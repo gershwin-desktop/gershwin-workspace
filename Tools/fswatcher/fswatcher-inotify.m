@@ -533,7 +533,6 @@ static NSString *GWWatchedPathRenamed = @"GWWatchedPathRenamed";
         NSMapInsert (watchDescrMap, (void *)(intptr_t)wd, (void *)watcher);      
         RELEASE (watcher);       
         
-      } else {
       }    
     }
   }
@@ -580,8 +579,7 @@ static NSString *GWWatchedPathRenamed = @"GWWatchedPathRenamed";
   int wd = [watcher watchDescriptor];
   
   if (wd != -1) {      
-    if (inotify_rm_watch([inotifyHandle fileDescriptor], wd) != 0) {
-    }    
+    inotify_rm_watch([inotifyHandle fileDescriptor], wd);    
     NSMapRemove(watchDescrMap, (void *)(intptr_t)wd);      
   }
 

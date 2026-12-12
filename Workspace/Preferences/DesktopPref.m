@@ -58,10 +58,7 @@ static NSString *nibName = @"DesktopPref";
 
   if (self)
     {
-      if ([NSBundle loadNibNamed: nibName owner: self] == NO)
-	{
-	}
-      else
+      if ([NSBundle loadNibNamed: nibName owner: self])
 	{
 	  NSString *impath;
 	  id cell;

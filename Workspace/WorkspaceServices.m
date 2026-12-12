@@ -157,9 +157,6 @@
 						       name: NSConnectionDidDieNotification
 						     object: [ddbd connectionForProxy]];
 	}
-      else
-	{
-	}
     }
 }  
 
@@ -251,7 +248,6 @@
 	                   selector: @selector(mdextractorConnectionDidDie:)
 		                     name: NSConnectionDidDieNotification
 		                   object: [mdextractor connectionForProxy]];
-    } else {
     }
   }
 }

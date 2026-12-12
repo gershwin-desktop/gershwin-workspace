@@ -417,7 +417,6 @@ static NetworkVolumeManager *sharedInstance = nil;
       [password release];
       password = nil;
     }
-  } else {
   }
   
   /* Create mount point */
@@ -596,7 +595,6 @@ static NetworkVolumeManager *sharedInstance = nil;
           [[desktopManager desktopView] workspaceDidUnmountVolumeAtPath: path];
         }
       }
-    } else {
     }
                     
 
@@ -1033,10 +1031,6 @@ withIntermediateDirectories:YES
     NSString *davCtlDir = [davCtlPath stringByDeletingLastPathComponent];
     if ([fm fileExistsAtPath:davCtlDir]) {
       [credentials writeToFile:davCtlPath atomically:NO encoding:NSUTF8StringEncoding error:&writeError];
-      if (writeError) {
-      } else {
-      }
-    } else {
     }
   }
   

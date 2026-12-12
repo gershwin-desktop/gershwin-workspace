@@ -248,19 +248,12 @@ static inline CGFloat _dockScaleFactor(void)
 		        [icon setDocked: YES];
 		        /* Keep this entry in the updated dict */
 		        [updatedDict setObject: appEntry forKey: index];
-		      } else {
 		      }
 		    }
 		  NS_HANDLER
 		    {
 		    }
 		  NS_ENDHANDLER
-		}
-	      else
-		{
-		  /* Application no longer exists - remove it from preferences */
-		  if (name) {
-		  }
 		}
 	    }
 	  
@@ -746,11 +739,9 @@ static inline CGFloat _dockScaleFactor(void)
              appName:(NSString *)appName
                  pid:(pid_t)pid
 {
-  if (appName != nil) {
-  } else
-    {
-      return;
-    }
+  if (appName == nil) {
+    return;
+  }
   if ([appName isEqual: [gw gworkspaceProcessName]] == NO) {
     /* Honor GSSuppressAppIcon — skip apps that declare they should not
      * appear in the Dock (e.g. WindowManager). */

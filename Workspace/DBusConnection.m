@@ -214,7 +214,6 @@ static DBusHandlerResult dbusObjectPathMessageHandler(DBusConnection *connection
                                                    &error)) {
         if (dbus_error_is_set(&error)) {
             dbus_error_free(&error);
-        } else {
         }
         return NO;
     }

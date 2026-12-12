@@ -58,8 +58,7 @@ static NSString *nibName = @"DefEditorPref";
     ASSIGN (font, [NSFont systemFontOfSize: 12]);
     ASSIGN (noEditorStr, NSLocalizedString(@"No Default Editor", @""));
   
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
-    } else {
+		if ([NSBundle loadNibNamed: nibName owner: self]) {
 	    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];   
       NSString *editor = [defaults stringForKey: @"defaulteditor"];
       

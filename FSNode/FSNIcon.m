@@ -3146,21 +3146,17 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       Class handlerClass = NSClassFromString(@"ISOWriteHandler");
 
 
-      if (!handlerClass) {
-      } else if ([handlerClass respondsToSelector:@selector(validationMessageForISODrop:ontoNode:)]) {
+      if ([handlerClass respondsToSelector:@selector(validationMessageForISODrop:ontoNode:)]) {
         NSString *diag = [handlerClass validationMessageForISODrop:droppedPath ontoNode:node];
         if (diag == nil) {
           isDragTarget = YES;
           return NSDragOperationCopy;
-        } else {
         }
       } else if ([handlerClass respondsToSelector: @selector(canHandleISODrop:ontoNode:)]) {
         if ([handlerClass canHandleISODrop: droppedPath ontoNode: node]) {
           isDragTarget = YES;
           return NSDragOperationCopy;
-        } else {
         }
-      } else {
       }
     }
 

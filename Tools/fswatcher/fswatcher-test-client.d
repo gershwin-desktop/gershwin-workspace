@@ -1,10 +1,8 @@
-fswatcher-test-client: fswatcher-test-client.m \
+fswatcher-test-client.o: fswatcher-test-client.m \
   /System/Library/Headers/Foundation/Foundation.h \
   /System/Library/Headers/GNUstepBase/GSVersionMacros.h \
   /System/Library/Headers/GNUstepBase/GSConfig.h \
-  /System/Library/Headers/Block.h \
-  /System/Library/Headers/objc/blocks_runtime.h \
-  /System/Library/Headers/objc/objc.h \
+  /System/Library/Headers/Block.h /System/Library/Headers/objc/objc.h \
   /System/Library/Headers/objc/runtime.h \
   /System/Library/Headers/Foundation/FoundationErrors.h \
   /System/Library/Headers/Foundation/NSObject.h \
@@ -111,6 +109,21 @@ fswatcher-test-client: fswatcher-test-client.m \
   /System/Library/Headers/Foundation/NSMethodSignature.h \
   /System/Library/Headers/Foundation/NSInvocationOperation.h \
   /System/Library/Headers/Foundation/NSOperation.h \
+  /System/Library/Headers/dispatch/dispatch.h \
+  /System/Library/Headers/os/generic_unix_base.h \
+  /System/Library/Headers/os/generic_base.h \
+  /System/Library/Headers/os/object.h \
+  /System/Library/Headers/dispatch/base.h \
+  /System/Library/Headers/dispatch/time.h \
+  /System/Library/Headers/dispatch/object.h \
+  /System/Library/Headers/dispatch/queue.h \
+  /System/Library/Headers/dispatch/block.h \
+  /System/Library/Headers/dispatch/source.h \
+  /System/Library/Headers/dispatch/group.h \
+  /System/Library/Headers/dispatch/semaphore.h \
+  /System/Library/Headers/dispatch/once.h \
+  /System/Library/Headers/dispatch/data.h \
+  /System/Library/Headers/dispatch/io.h \
   /System/Library/Headers/Foundation/NSISO8601DateFormatter.h \
   /System/Library/Headers/Foundation/NSItemProvider.h \
   /System/Library/Headers/Foundation/NSItemProviderReadingWriting.h \
@@ -122,6 +135,7 @@ fswatcher-test-client: fswatcher-test-client.m \
   /System/Library/Headers/Foundation/NSLengthFormatter.h \
   /System/Library/Headers/Foundation/NSLinguisticTagger.h \
   /System/Library/Headers/Foundation/NSLocale.h \
+  /System/Library/Headers/Foundation/NSMassFormatter.h \
   /System/Library/Headers/Foundation/NSMeasurement.h \
   /System/Library/Headers/Foundation/NSMeasurementFormatter.h \
   /System/Library/Headers/Foundation/NSMetadata.h \
@@ -197,7 +211,6 @@ fswatcher-test-client: fswatcher-test-client.m \
 /System/Library/Headers/GNUstepBase/GSVersionMacros.h:
 /System/Library/Headers/GNUstepBase/GSConfig.h:
 /System/Library/Headers/Block.h:
-/System/Library/Headers/objc/blocks_runtime.h:
 /System/Library/Headers/objc/objc.h:
 /System/Library/Headers/objc/runtime.h:
 /System/Library/Headers/Foundation/FoundationErrors.h:
@@ -305,6 +318,21 @@ fswatcher-test-client: fswatcher-test-client.m \
 /System/Library/Headers/Foundation/NSMethodSignature.h:
 /System/Library/Headers/Foundation/NSInvocationOperation.h:
 /System/Library/Headers/Foundation/NSOperation.h:
+/System/Library/Headers/dispatch/dispatch.h:
+/System/Library/Headers/os/generic_unix_base.h:
+/System/Library/Headers/os/generic_base.h:
+/System/Library/Headers/os/object.h:
+/System/Library/Headers/dispatch/base.h:
+/System/Library/Headers/dispatch/time.h:
+/System/Library/Headers/dispatch/object.h:
+/System/Library/Headers/dispatch/queue.h:
+/System/Library/Headers/dispatch/block.h:
+/System/Library/Headers/dispatch/source.h:
+/System/Library/Headers/dispatch/group.h:
+/System/Library/Headers/dispatch/semaphore.h:
+/System/Library/Headers/dispatch/once.h:
+/System/Library/Headers/dispatch/data.h:
+/System/Library/Headers/dispatch/io.h:
 /System/Library/Headers/Foundation/NSISO8601DateFormatter.h:
 /System/Library/Headers/Foundation/NSItemProvider.h:
 /System/Library/Headers/Foundation/NSItemProviderReadingWriting.h:
@@ -316,6 +344,7 @@ fswatcher-test-client: fswatcher-test-client.m \
 /System/Library/Headers/Foundation/NSLengthFormatter.h:
 /System/Library/Headers/Foundation/NSLinguisticTagger.h:
 /System/Library/Headers/Foundation/NSLocale.h:
+/System/Library/Headers/Foundation/NSMassFormatter.h:
 /System/Library/Headers/Foundation/NSMeasurement.h:
 /System/Library/Headers/Foundation/NSMeasurementFormatter.h:
 /System/Library/Headers/Foundation/NSMetadata.h:

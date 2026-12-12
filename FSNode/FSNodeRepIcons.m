@@ -635,9 +635,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	}      
     }      
 
-  if (icon == nil)
-    {
-    }
 
   /* Overlay a git-repository badge (the git logo) when the decoration
    * delegate supplies one.  This covers every icon size and every view

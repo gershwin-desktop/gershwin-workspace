@@ -454,19 +454,9 @@ static VolumeManager *sharedInstance = nil;
     [[FSNodeRep sharedInstance] addVolumeAt:mountPoint isDiskImage:isDiskImage];
     
     /* Notify the desktop view directly (critical for volume to appear on desktop) */
-    id gworkspace = [Workspace gworkspace];
-    if (!gworkspace) {
-    } else {
-      id desktopManager = [gworkspace desktopManager];
-      if (!desktopManager) {
-      } else {
-        id desktopView = [desktopManager desktopView];
-        if (!desktopView) {
-        } else if (![desktopView respondsToSelector:@selector(newVolumeMountedAtPath:)]) {
-        } else {
-          [desktopView newVolumeMountedAtPath: mountPoint];
-        }
-      }
+    id desktopView = [[[Workspace gworkspace] desktopManager] desktopView];
+    if ([desktopView respondsToSelector:@selector(newVolumeMountedAtPath:)]) {
+      [desktopView newVolumeMountedAtPath: mountPoint];
     }
   } @catch (NSException *e) {
   }
@@ -1168,7 +1158,6 @@ static VolumeManager *sharedInstance = nil;
           }
         }
       }
-    } else {
     }
     
     if (directoryRemoved) {
@@ -1176,7 +1165,6 @@ static VolumeManager *sharedInstance = nil;
     } else {
       return NO;
     }
-  } else {
   }
   
   return NO;

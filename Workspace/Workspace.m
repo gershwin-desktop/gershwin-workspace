@@ -755,9 +755,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     globalShortcutsManager = [[GSGlobalShortcutsManager sharedManager] retain];
     if (![globalShortcutsManager startWithVerbose:YES]) {  // Enable verbose for debugging
       DESTROY(globalShortcutsManager);
-    } else {
     }
-  } else {
   }
   
 #if HAVE_DBUS
@@ -1782,7 +1780,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     NSLog(@"Workspace performClose: closing window: %@ (class=%@)", 
           [kwin title], [kwin className]);
     [kwin close];
-  } else {
   }
 }
 
@@ -4101,16 +4098,13 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
     if (![fileManager fileExistsAtPath:dirPath isDirectory:&isDirectory]) {
       NS_DURING
         {
-          if ([fileManager createDirectoryAtPath:dirPath 
-                                       attributes:nil]) {
-          } else {
-          }
+          [fileManager createDirectoryAtPath:dirPath 
+                                       attributes:nil];
         }
       NS_HANDLER
         {
         }
       NS_ENDHANDLER
-    } else if (!isDirectory) {
     }
   }
 }
@@ -4148,7 +4142,6 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   if (newViewer) {
     /* viewerOfType:… already activates the new viewer; activating again here
      * would, for spatial, re-run viewer:didShowNode:. */
-  } else {
   }
 
 }

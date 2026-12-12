@@ -199,14 +199,8 @@ static char *style = "<xsl:stylesheet "
           [attributes setObject: [contrs description]
                          forKey: @"GSMDItemContributors"];
 
-        } else if ([attrname isEqual: @"dc.subject"]) {
-
-
         } else if ([attrname isEqual: @"dc.creator"]) {
           [attributes setObject: ndcont forKey: @"GSMDItemCreator"];
-
-        } else if ([attrname isEqual: @"dc.type"]) {
-
 
         } else if ([attrname isEqual: @"dc.language"]) {
           NSArray *langs = [ndcont componentsSeparatedByString: @" "];

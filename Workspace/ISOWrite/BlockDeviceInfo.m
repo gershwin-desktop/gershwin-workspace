@@ -517,7 +517,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
         size_t len = sizeof(mediasize);
         if (sysctlbyname([oid UTF8String], &mediasize, &len, NULL, 0) == 0 && len == sizeof(mediasize)) {
           _size = (unsigned long long)mediasize;
-        } else {
         }
       }
     }
@@ -529,7 +528,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
   unsigned long long size = 0;
   if (ioctl(fd, BLKGETSIZE64, &size) == 0) {
     _size = size;
-  } else {
   }
 #else
   /* BSD: Use DIOCGMEDIASIZE or fall back to stat */
@@ -541,7 +539,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
     struct stat st;
     if (fstat(fd, &st) == 0) {
       _size = st.st_size;
-    } else {
     }
   }
   #else
