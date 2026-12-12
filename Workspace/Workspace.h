@@ -704,8 +704,6 @@
 @end
 
 
-#endif // GWORKSPACE_H
-
 /* The helper processes reached over distributed objects: fswatcher,
  * ddbd and mdextractor (WorkspaceServices.m). */
 @interface Workspace (Services)
@@ -757,3 +755,5 @@
 - (NSMenu *)labelColorSubmenuForWindow:(NSWindow *)window;
 
 @end
+
+#endif // WORKSPACE_H
