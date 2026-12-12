@@ -624,74 +624,6 @@ static void GWEndMenuBuilding(NSMenu *menu)
   
   [menu addItem:[NSMenuItem separatorItem]];
   
-  menuItem = [menu addItemWithTitle:_(@"Show") action:NULL keyEquivalent:@""];
-  subMenu = GWNewMenuBeingBuilt ();
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Name only") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Type") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Size") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Modification date") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Owner") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  menuItem = [menu addItemWithTitle:_(@"Icon Size") action:NULL keyEquivalent:@""];
-  subMenu = GWNewMenuBeingBuilt ();
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"24") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"28") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"32") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"36") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"40") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"48") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"64") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  menuItem = [menu addItemWithTitle:_(@"Icon Position") action:NULL keyEquivalent:@""];
-  subMenu = GWNewMenuBeingBuilt ();
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Up") action:@selector(setIconsPosition:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Left") action:@selector(setIconsPosition:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  menuItem = [menu addItemWithTitle:_(@"Thumbnails") action:NULL keyEquivalent:@""];
-  subMenu = GWNewMenuBeingBuilt ();
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Make thumbnail(s)") action:@selector(makeThumbnails:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Remove thumbnail(s)") action:@selector(removeThumbnails:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  menuItem = [menu addItemWithTitle:_(@"Label Size") action:NULL keyEquivalent:@""];
-  subMenu = GWNewMenuBeingBuilt ();
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"10") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"11") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"12") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"13") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"14") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"15") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"16") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
   // Sort By submenu
   menuItem = [menu addItemWithTitle:_(@"Sort By") action:NULL keyEquivalent:@""];
   subMenu = GWNewMenuBeingBuilt ();
@@ -1086,15 +1018,27 @@ static void GWEndMenuBuilding(NSMenu *menu)
    * user waits for at login; the menu bar shows the menu as soon as the
    * desktop window has it. */
   [self createMenu];
+  /* The information the installed modules add under icons, offered only
+   * when there is one. */
   extendedInfo = [fsnodeRep availableExtendedInfoNames];
-  menu = [[[NSApp mainMenu] itemWithTitle: NSLocalizedString(@"View", @"")] submenu];
-  menu = [[menu itemWithTitle: NSLocalizedString(@"Show", @"")] submenu];
-
-  for (i = 0; i < [extendedInfo count]; i++)
+  if ([extendedInfo count] > 0)
     {
-      [menu addItemWithTitle: [extendedInfo objectAtIndex: i] 
-                      action: @selector(setExtendedShownType:) 
-               keyEquivalent: @""];
+      NSMenu *viewMenu = [[[NSApp mainMenu] itemWithTitle: NSLocalizedString(@"View", @"")] submenu];
+      NSInteger index = [viewMenu indexOfItemWithTitle: NSLocalizedString(@"Sort By", @"")];
+      NSMenuItem *showItem = [[[NSMenuItem alloc] initWithTitle: NSLocalizedString(@"Show", @"")
+                                                         action: NULL
+                                                  keyEquivalent: @""] autorelease];
+
+      menu = AUTORELEASE ([NSMenu new]);
+      for (i = 0; i < [extendedInfo count]; i++)
+        {
+          [menu addItemWithTitle: [extendedInfo objectAtIndex: i]
+                          action: @selector(setExtendedShownType:)
+                   keyEquivalent: @""];
+        }
+      [showItem setSubmenu: menu];
+      [viewMenu insertItem: [NSMenuItem separatorItem] atIndex: index];
+      [viewMenu insertItem: showItem atIndex: index];
     }
   [dtopManager takeMainMenu];
 
@@ -1834,8 +1778,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       || sel_isEqual(action, @selector(openGershwinHelp:))
       || sel_isEqual(action, @selector(openFeedback:))
       || sel_isEqual(action, @selector(openLegal:))
-      || sel_isEqual(action, @selector(makeThumbnails:))
-      || sel_isEqual(action, @selector(removeThumbnails:))
       || sel_isEqual(action, @selector(lookInside:))
       || sel_isEqual(action, @selector(cleanUp:))
       || sel_isEqual(action, @selector(cleanUpBy:)))

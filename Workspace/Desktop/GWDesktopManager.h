@@ -211,11 +211,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 - (void)recycleFiles;
 - (void)emptyTrash;
 - (void)deleteFiles;
-- (void)setShownType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
-- (void)setIconsSize:(id)sender;
-- (void)setIconsPosition:(id)sender;
-- (void)setLabelSize:(id)sender;
 - (void)selectAllInViewer;
 - (void)showTerminal;
 

@@ -847,38 +847,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   NS_ENDHANDLER
 }
 
-- (void)makeThumbnails:(id)sender
-{
-  NSString *path;
-
-  path = [dskNode path];
-  path = [path stringByResolvingSymlinksInPath];
-  if (path)
-    {
-      Thumbnailer *t;
-      
-      t = [Thumbnailer sharedThumbnailer];
-      [t makeThumbnails:path];
-      [t release];
-    }
-}
-
-- (void)removeThumbnails:(id)sender
-{
-  NSString *path;
-
-  path = [dskNode path];
-  path = [path stringByResolvingSymlinksInPath];
-  if (path)
-    {
-      Thumbnailer *t;
-      
-      t = [Thumbnailer sharedThumbnailer];
-      [t removeThumbnails:path];
-      [t release];
-    }
-}
-
 - (void)fileSystemWillChange:(NSNotification *)notif
 {
   NSDictionary *opinfo = (NSDictionary *)[notif object];  
@@ -1286,52 +1254,9 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   }
 }
 
-- (void)setShownType:(id)sender
-{
-  NSString *title = [sender title];
-  FSNInfoType type = FSNInfoNameType;
-
-  if ([title isEqual: NSLocalizedString(@"Name", @"")]) {
-    type = FSNInfoNameType;
-  } else if ([title isEqual: NSLocalizedString(@"Type", @"")]) {
-    type = FSNInfoKindType;
-  } else if ([title isEqual: NSLocalizedString(@"Size", @"")]) {
-    type = FSNInfoSizeType;
-  } else if ([title isEqual: NSLocalizedString(@"Modification date", @"")]) {
-    type = FSNInfoDateType;
-  } else if ([title isEqual: NSLocalizedString(@"Owner", @"")]) {
-    type = FSNInfoOwnerType;
-  } else {
-    type = FSNInfoNameType;
-  } 
-
-  [desktopView setShowType: type];  
-}
-
 - (void)setExtendedShownType:(id)sender
 {
   [desktopView setExtendedShowType: [sender title]]; 
-}
-
-- (void)setIconsSize:(id)sender
-{
-  [desktopView setIconSize: [[sender title] intValue]];
-}
-
-- (void)setIconsPosition:(id)sender
-{
-  NSString *title = [sender title];
-
-  if ([title isEqual: NSLocalizedString(@"Left", @"")]) {
-    [desktopView setIconPosition: NSImageLeft];
-  } else {
-    [desktopView setIconPosition: NSImageAbove];
-  }
-}
-
-- (void)setLabelSize:(id)sender
-{
-  [desktopView setLabelTextSize: [[sender title] intValue]];
 }
 
 - (void)selectAllInViewer

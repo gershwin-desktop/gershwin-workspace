@@ -148,39 +148,9 @@
   [delegate deleteFiles];
 }
 
-- (void)setShownType:(id)sender
-{
-  [delegate setShownType: sender];
-}
-
 - (void)setExtendedShownType:(id)sender
 {
   [delegate setExtendedShownType: sender];
-}
-
-- (void)setIconsSize:(id)sender
-{
-  [delegate setIconsSize: sender];
-}
-
-- (void)setIconsPosition:(id)sender
-{
-  [delegate setIconsPosition: sender];
-}
-
-- (void)setLabelSize:(id)sender
-{
-  [delegate setLabelSize: sender];
-}
-
-- (void)chooseLabelColor:(id)sender
-{
-  [delegate chooseLabelColor: sender];
-}
-
-- (void)chooseBackColor:(id)sender
-{
-  [delegate chooseBackColor: sender];
 }
 
 - (void)selectAllInViewer:(id)sender

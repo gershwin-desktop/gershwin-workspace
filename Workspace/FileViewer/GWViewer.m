@@ -2234,30 +2234,6 @@ constrainMinCoordinate:(CGFloat)proposedMin
     }
 }
 
-- (void)setShownType:(id)sender
-{
-  NSString *title = [sender title];
-  FSNInfoType type = FSNInfoNameType;
-
-  if ([title isEqual: NSLocalizedString(@"Name", @"")]) {
-    type = FSNInfoNameType;
-  } else if ([title isEqual: NSLocalizedString(@"Type", @"")]) {
-    type = FSNInfoKindType;
-  } else if ([title isEqual: NSLocalizedString(@"Size", @"")]) {
-    type = FSNInfoSizeType;
-  } else if ([title isEqual: NSLocalizedString(@"Modification date", @"")]) {
-    type = FSNInfoDateType;
-  } else if ([title isEqual: NSLocalizedString(@"Owner", @"")]) {
-    type = FSNInfoOwnerType;
-  } else {
-    type = FSNInfoNameType;
-  } 
-
-  [(id <FSNodeRepContainer>)nodeView setShowType: type]; 
-  [self scrollToBeginning]; 
-  [nodeView updateNodeInfo: YES];
-}
-
 - (void)setExtendedShownType:(id)sender
 {
   [(id <FSNodeRepContainer>)nodeView setExtendedShowType: [sender title]];  
@@ -2267,90 +2243,6 @@ constrainMinCoordinate:(CGFloat)proposedMin
 
 
 
-
-- (void)chooseLabelColor:(id)sender
-{
-  NSInteger tag = [sender tag];
-  if (tag < 0 || tag > 7) return;
-
-  DSStoreLabelColor labelColor = (DSStoreLabelColor)tag;
-
-  NSArray *selection = [nodeView selectedNodes];
-  if (!selection || [selection count] == 0)
-    return;
-
-  NSString *basePath = [baseNode path];
-  if (![basePath hasSuffix: @"/"])
-    {
-      basePath = [basePath stringByAppendingString: @"/"];
-    }
-
-  /* Create a DSStoreInfo to hold the labels */
-  DSStoreInfo *dsInfo = [DSStoreInfo infoForDirectoryPath: [baseNode path]
-                                           loadImmediately: NO];
-  NSMutableDictionary *tagColors = [NSMutableDictionary dictionary];
-
-  for (FSNode *node in selection)
-    {
-      if ([node isEqual: baseNode]) continue;
-
-      NSString *nodePath = [node path];
-      NSString *filename = [node lastPathComponent];  /* on-disk name */
-
-      if ([nodePath hasPrefix: basePath])
-        {
-          filename = [nodePath substringFromIndex: [basePath length]];
-        }
-
-      /* Also write the per-file FinderInfo label + _kMDItemUserTags tag, as
-       * the canonical setLabelForNodes: path does. */
-      {
-        GSFileMetadata *md = [GSFileMetadata metadataForFileAtPath: nodePath];
-        if (md == nil)
-          {
-            md = [[[GSFileMetadata alloc] init] autorelease];
-          }
-        [md setLabelNumber: (GSFileLabel)labelColor];
-        [md writeToFileAtPath: nodePath error: NULL];
-      }
-
-      DSStoreIconInfo *info = [dsInfo iconInfoForFilename: filename];
-      if (!info)
-        {
-          info = [DSStoreIconInfo infoForFilename: filename];
-        }
-      [info setLabelColor: labelColor];
-      [info setHasLabelColor: YES];
-      [dsInfo setIconInfo: info forFilename: filename];
-
-      if (labelColor != DSStoreLabelColorNone)
-        {
-          NSColor *color = [DSStoreIconInfo colorForLabelColor: labelColor];
-          if (color)
-            {
-              [tagColors setObject: color forKey: filename];
-            }
-        }
-    }
-
-  /* Visual feedback */
-  if ([nodeView respondsToSelector: @selector(setTagColorsFromDictionary:)])
-    {
-      [(FSNIconsView *)nodeView setTagColorsFromDictionary: tagColors];
-    }
-
-  /* Persist via settings manager */
-  GWViewSettingsManager *sm;
-  sm = [GWViewSettingsManager managerForDirectoryPath: [baseNode path]];
-  [sm writeSettings: dsInfo];
-}
-
-- (void)chooseBackColor:(id)sender
-{
-  if ([nodeView respondsToSelector: @selector(setBackgroundColor:)]) {
-
-  }
-}
 
 - (void)selectAllInViewer
 {
@@ -2449,10 +2341,6 @@ constrainMinCoordinate:(CGFloat)proposedMin
       }
 
       return NO;
-    } else if (sel_isEqual(action, @selector(makeThumbnails:)) || sel_isEqual(action, @selector(removeThumbnails:)))
-      {
-        /* Make or Remove Thumbnails */
-        return YES;
     } else if (sel_isEqual(action, @selector(openSelection:))) {
       if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
         if (lastSelection && [lastSelection count]
@@ -2525,38 +2413,6 @@ constrainMinCoordinate:(CGFloat)proposedMin
   }
   
   return NO;
-}
-
-- (void)makeThumbnails:(id)sender
-{
-  NSString *path;
-
-  path = [[nodeView shownNode] path];
-  path = [path stringByResolvingSymlinksInPath];
-  if (path)
-    {
-      Thumbnailer *t;
-      
-      t = [Thumbnailer sharedThumbnailer];
-      [t makeThumbnails:path];
-      [t release];
-    }
-}
-
-- (void)removeThumbnails:(id)sender
-{
-  NSString *path;
-
-  path = [[nodeView shownNode] path];
-  path = [path stringByResolvingSymlinksInPath];
-  if (path)
-    {
-      Thumbnailer *t;
-      
-      t = [Thumbnailer sharedThumbnailer];
-      [t removeThumbnails:path];
-      [t release];
-    }
 }
 
 @end

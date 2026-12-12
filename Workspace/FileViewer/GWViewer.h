@@ -182,15 +182,10 @@
 /* The view type picked in the window (menu or toolbar), kept for the
  * folder like any choice the user makes. */
 - (void)showViewType:(GWViewType)type;
-- (void)setShownType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
-- (void)chooseLabelColor:(id)sender;
-- (void)chooseBackColor:(id)sender;
 - (void)selectAllInViewer;
 - (void)showTerminal;
 - (BOOL)validateItem:(id)menuItem;
-- (void)makeThumbnails:(id)sender;
-- (void)removeThumbnails:(id)sender;
 
 @end
 

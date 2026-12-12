@@ -163,39 +163,9 @@
   [[self delegate] setViewerType: sender];
 }
 
-- (void)setShownType:(id)sender
-{
-  [[self delegate] setShownType: sender];
-}
-
 - (void)setExtendedShownType:(id)sender
 {
   [[self delegate] setExtendedShownType: sender];
-}
-
-- (void)setIconsSize:(id)sender
-{
-  [[self delegate] setIconsSize: sender];
-}
-
-- (void)setIconsPosition:(id)sender
-{
-  [[self delegate] setIconsPosition: sender];
-}
-
-- (void)setLabelSize:(id)sender
-{
-  [[self delegate] setLabelSize: sender];
-}
-
-- (void)chooseLabelColor:(id)sender
-{
-  [[self delegate] chooseLabelColor: sender];
-}
-
-- (void)chooseBackColor:(id)sender
-{
-  [[self delegate] chooseBackColor: sender];
 }
 
 - (void)selectAllInViewer:(id)sender
