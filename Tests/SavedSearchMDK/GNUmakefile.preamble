@@ -18,3 +18,6 @@ t_MDKParse_TOOL_LIBS += $(if $(MDKIT_BUILT),$(MDKIT_BUILT),-lMDKit) -lGSMetadata
 # A search limited to folders, whatever their names hold.
 t_MDKSearchPaths_TOOL_LIBS += $(if $(MDKIT_BUILT),$(MDKIT_BUILT),-lMDKit) -lGSMetadata -lFSNode \
                               -lDBKit -lgnustep-gui -lsqlite3
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

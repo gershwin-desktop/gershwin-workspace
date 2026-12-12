@@ -21,4 +21,5 @@ ADDITIONAL_INSTALL_DIRS +=
 
 LIBRARIES_DEPEND_UPON += -lm
 
-
+# Link the in-tree libraries named here, not their installed copies.
+include ../InTreeLibraries.make

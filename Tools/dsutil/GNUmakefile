@@ -31,6 +31,9 @@ ADDITIONAL_TOOL_LIBS += -lFSNode -lGSMetadata -lgnustep-gui
 # Compiler flags
 ADDITIONAL_OBJCFLAGS += -Wall
 
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make
+
 include $(GNUSTEP_MAKEFILES)/tool.make
 
 # Custom man page installation

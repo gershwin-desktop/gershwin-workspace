@@ -65,3 +65,6 @@ t_DiskImageUnmountIsQuick_OBJC_FILES += ../../Workspace/VolumeManager.m \
 t_DiskImageUnmountIsQuick_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
 t_DiskImageUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                        -lFSNode -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

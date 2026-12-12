@@ -34,6 +34,9 @@ appimage-icon-test_TOOL_LIBS += ../../FSNode/FSNode.framework/Versions/Current/l
 # build; naming it directly makes every linker resolve it from the tree.
 appimage-icon-test_TOOL_LIBS += -L../../GSMetadata/obj -lGSMetadata
 
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make
+
 include $(GNUSTEP_MAKEFILES)/tool.make
 endif
 

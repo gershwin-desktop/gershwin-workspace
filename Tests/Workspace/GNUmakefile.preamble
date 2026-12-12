@@ -170,3 +170,6 @@ t_GWFontCacheUpdate_TOOL_LIBS += -lgnustep-gui
 # The window a View command works on.
 t_GWCommandWindow_OBJC_FILES += ../../Workspace/GWCommandWindow.m
 t_GWCommandWindow_TOOL_LIBS += -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

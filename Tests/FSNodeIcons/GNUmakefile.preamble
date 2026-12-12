@@ -32,3 +32,6 @@ t_FSNIconLabelOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curren
 # t_FSNAliasBadge asks the built FSNode for the icon of an alias file.
 t_FSNAliasBadge_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                              -lFSNode -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

@@ -37,4 +37,5 @@ ifeq ($(WITH_INOTIFY),yes)
   endif
 endif
 
-
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

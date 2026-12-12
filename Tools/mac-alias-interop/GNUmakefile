@@ -23,4 +23,7 @@ ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current \
                       -Wl,-rpath,$(CURDIR)/../../GSMetadata/obj
 
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make
+
 include $(GNUSTEP_MAKEFILES)/tool.make

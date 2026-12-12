@@ -94,9 +94,7 @@ t_FSNDirectoryDescription_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/
 t_FSNLayoutWidth_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                               -lFSNode -lgnustep-gui
 
-# t_FSNMouseUpOrder tests a function the installed framework may not have
-# yet; GNUstep's own -L/System/Library/Libraries comes first on the link line,
-# so the built library is named by path.
+# t_FSNMouseUpOrder tests a function the installed framework may not have yet.
 t_FSNMouseUpOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                -lgnustep-gui
 
@@ -223,3 +221,6 @@ t_FSNAliasKind_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lF
 # Names on two lines in an icon view, against the built framework.
 t_FSNIconWrapsLabel_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                  -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

@@ -30,3 +30,5 @@ ADDITIONAL_LIB_DIRS += -L../../DBKit/$(GNUSTEP_OBJ_DIR)
 # Additional directories to be created during installation
 ADDITIONAL_INSTALL_DIRS +=
 
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

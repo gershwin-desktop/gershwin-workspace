@@ -28,3 +28,6 @@ ADDITIONAL_INSTALL_DIRS +=
 # GSFileMetadata lives in libGSMetadata, which is not installed yet in a
 # from-source build; name its build directory so the bundle links there.
 FModuleLabel_BUNDLE_LIBS += -L../../../../GSMetadata/obj -lGSMetadata
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../../../InTreeLibraries.make

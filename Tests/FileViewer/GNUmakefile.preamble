@@ -136,3 +136,6 @@ t_GWViewerPathBarSelection_TOOL_LIBS += -lFSNode -lgnustep-gui
 # t_GWViewerStatusBarKey includes GWViewerStatusBar.m and moves the key
 # window between two real windows.
 t_GWViewerStatusBarKey_TOOL_LIBS += -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

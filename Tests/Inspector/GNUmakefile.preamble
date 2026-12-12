@@ -53,3 +53,6 @@ t_InfoWindowPreview_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
 t_InfoWindowComments_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
 t_InfoWindowCascade_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
 t_InfoWindowFocus_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

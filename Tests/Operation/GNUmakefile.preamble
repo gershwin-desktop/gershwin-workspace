@@ -7,9 +7,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Operation -I../../FSNode -I../../GWMetadata -
 # FileOpInfo.m pulls in AppKit (the progress window, NSWorkspace operation
 # constants) plus FSNAlias and FSNodeRep (from the FSNode framework, used by
 # FileOpExecutor's alias path and for the progress icon), and the undo
-# history FileOpInfo reports finished operations to.  Link the built FSNode
-# framework by path so the tool exercises what was just built, not the
-# installed copy.
+# history FileOpInfo reports finished operations to.
 FILEOP_OBJC_FILES = ../../Operation/FileOpInfo.m \
                                                ../../Operation/GWTrashOrigins.m \
                                                ../../Operation/GWMetadataCopier.m \
@@ -81,3 +79,6 @@ t_FileOpReplaceKeepsOriginal_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_OperationRefusesIntoItself_OBJC_FILES += ../../Operation/Operation.m ../../Operation/Functions.m \
                                            $(FILEOP_OBJC_FILES)
 t_OperationRefusesIntoItself_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make
