@@ -70,6 +70,9 @@ int main(void)
   writeBytes([dir stringByAppendingPathComponent: @"inner.bin"], 5000);
   [fm createSymbolicLinkAtPath: [dir stringByAppendingPathComponent: @"link"]
            withDestinationPath: dir error: NULL];
+  /* Kept by other systems and by the views for themselves: never listed,
+   * so not counted either. */
+  writeBytes([dir stringByAppendingPathComponent: @".DS_Store"], 0);
 
   sel = [NSArray arrayWithObjects: a, b, c, dir, nil];
   m = [[SummaryInfoModel alloc] initWithPaths: sel];

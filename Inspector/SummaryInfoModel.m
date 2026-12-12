@@ -7,6 +7,7 @@
 #import "SummaryInfoModel.h"
 #import "FinderInfoModel.h"
 #import "FSNode.h"
+#import "FSNodeRep.h"
 #import "FSNFunctions.h"
 
 @implementation SummaryInfoModel
@@ -66,7 +67,12 @@
         {
           break;
         }
-      _containedCount++;
+      /* Counted as the folder's window lists them: without the files other
+       * systems and the views keep for themselves. */
+      if ([FSNodeRep isInternalMetadataName: [sub lastPathComponent]] == NO)
+        {
+          _containedCount++;
+        }
       if ([[a fileType] isEqual: NSFileTypeRegular])
         {
           sum += [a fileSize];
