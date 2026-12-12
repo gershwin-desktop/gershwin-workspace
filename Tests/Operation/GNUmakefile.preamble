@@ -75,6 +75,10 @@ t_GWTrashOrigins_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpReplaceKeepsOriginal_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpReplaceKeepsOriginal_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 
+# What an operation made, paired with what each came from.
+t_FileOpProcessedPairs_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpProcessedPairs_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+
 # Copying or moving a folder into itself is refused.
 t_OperationRefusesIntoItself_OBJC_FILES += ../../Operation/Operation.m ../../Operation/Functions.m \
                                            $(FILEOP_OBJC_FILES)

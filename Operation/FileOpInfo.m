@@ -935,11 +935,11 @@ static NSBundle *stringsBundle = nil;
     [notifObj setObject: destination forKey: @"destination"];	
   
   if (cachedProcessedFilesData) {
-    NSData *data = cachedProcessedFilesData;
-    NSArray *processedFiles = [NSUnarchiver unarchiveObjectWithData: data];
-    
-    [notifObj setObject: processedFiles forKey: @"files"];	
-    [notifObj setObject: notifNames forKey: @"origfiles"];	
+    NSDictionary *processed = [NSUnarchiver unarchiveObjectWithData:
+                                              cachedProcessedFilesData];
+
+    [notifObj setObject: [processed objectForKey: @"files"] forKey: @"files"];
+    [notifObj setObject: [processed objectForKey: @"origfiles"] forKey: @"origfiles"];
   } else {
     [notifObj setObject: notifNames forKey: @"files"];
     [notifObj setObject: notifNames forKey: @"origfiles"];	
@@ -1208,6 +1208,7 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   RELEASE (destination);
   RELEASE (files);
   RELEASE (procfiles);
+  RELEASE (procorigfiles);
   RELEASE (doneitems);
   RELEASE (metaCopier);
   RELEASE (copyManager);
@@ -1281,6 +1282,7 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   }		
   
   procfiles = [NSMutableArray new];
+  procorigfiles = [NSMutableArray new];
   doneitems = [NSMutableArray new];
 
   if (destination != nil
@@ -1525,9 +1527,21 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   skippedBeforeItem = skippedErrors;
 }
 
+/* The names made, each with the name it came from: an item that failed
+ * is in neither list, so the pairs stay right after a failure. */
 - (NSData *)processedFiles
 {
-  return [NSArchiver archivedDataWithRootObject: procfiles];
+  return [NSArchiver archivedDataWithRootObject:
+                       [NSDictionary dictionaryWithObjectsAndKeys:
+                                       procfiles, @"files",
+                                       procorigfiles, @"origfiles",
+                                       nil]];
+}
+
+- (void)noteProcessed:(NSString *)name original:(NSString *)orig
+{
+  [procfiles addObject: name];
+  [procorigfiles addObject: orig];
 }
 
 - (NSData *)completedItemsData
@@ -1544,7 +1558,7 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   if (src != nil)
     [item setObject: src forKey: GWFileUndoFromKey];
   [item setObject: dst forKey: GWFileUndoToKey];
-  [procfiles addObject: name];
+  [self noteProcessed: name original: (src ? [src lastPathComponent] : name)];
   [doneitems addObject: item];
 }
 
@@ -1702,7 +1716,7 @@ filename = [fileinfo objectForKey: @"name"];
 
 	  if (done)
 	    {
-	      [procfiles addObject: filename];
+	      [self noteProcessed: filename original: filename];
 	    }
 	  [self finishReplacing: done at: dst];
 	}
@@ -1759,7 +1773,7 @@ filename = [fileinfo objectForKey: @"name"];
           if ([fm fileExistsAtPath: scpath])
             [fm removeFileAtPath: scpath handler: self];
 
-          [procfiles addObject: filename];
+          [self noteProcessed: filename original: filename];
         }
       [files removeObject: fileinfo];
       RELEASE (fileinfo);
@@ -1846,7 +1860,7 @@ filename = [fileinfo objectForKey: @"name"];
   if ([fm createFileAtPath: [destination stringByAppendingPathComponent: filename]
 		  contents: nil
                 attributes: nil]) {
-    [procfiles addObject: filename];
+    [self noteProcessed: filename original: filename];
   }
   [files removeObject: fileinfo];	
   RELEASE (fileinfo);
