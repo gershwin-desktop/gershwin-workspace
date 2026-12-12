@@ -725,6 +725,9 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
       hlighColId = defentry ? [defentry intValue] : FSNInfoNameType;
       sortAscending = [self defaultAscendingForColumnType: hlighColId];
       listIconSize = DEFAULT_LIST_ICON_SIZE;
+      /* A folder with no saved options names today and yesterday, as one
+       * whose options were saved with the defaults does. */
+      usesRelativeDates = YES;
       folderSizes = [NSMutableDictionary new];
       hiddenColumnWidths = [NSMutableDictionary new];
       columnDirections = [NSMutableDictionary new];

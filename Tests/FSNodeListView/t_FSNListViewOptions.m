@@ -562,12 +562,12 @@ withIntermediateDirectories: YES attributes: nil error: NULL];
          ofItemAtPath: [root stringByAppendingPathComponent: @"mid.dat"] error: NULL];
     [view reloadContents];
     row = [shownNames (ds) indexOfObject: @"mid.dat"];
-    PASS (![[ds tableView: view objectValueForTableColumn: dm row: row] hasPrefix: @"Today"],
-          "MI-LST-55 dates are plain by default");
-    [ds setUsesRelativeDates: YES];
     PASS ([[ds tableView: view objectValueForTableColumn: dm row: row] hasPrefix: @"Today "],
-          "MI-LST-56 with relative dates on, today's file reads Today and the time");
+          "MI-LST-55 by default today's file reads Today and the time, as in a new Finder folder");
     [ds setUsesRelativeDates: NO];
+    PASS (![[ds tableView: view objectValueForTableColumn: dm row: row] hasPrefix: @"Today"],
+          "MI-LST-56 with relative dates off, its date is plain");
+    [ds setUsesRelativeDates: YES];
   }
 
   /* text and icon size */
