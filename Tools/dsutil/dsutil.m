@@ -7,6 +7,24 @@
 #import <Foundation/Foundation.h>
 #import "DSStore.h"
 #import "DSStoreEntry.h"
+#import "FSNAlias.h"
+
+/* The picture a folder's background shows: the path Workspace keeps, or
+ * else the file the alias record of a native store points to. */
+static NSString *backgroundImagePath(DSStore *store)
+{
+    NSString *path = [store backgroundImagePathForDirectory];
+    NSData *alias;
+
+    if (path) {
+        return path;
+    }
+    alias = [store backgroundImageAliasForDirectory];
+    if (alias && [FSNAlias isAliasData:alias]) {
+        return [[[[FSNAlias alloc] initWithData:alias] autorelease] resolvePath];
+    }
+    return nil;
+}
 
 void printUsage(void) {
     printf("dsutil - .DS_Store file manipulation tool\n\n");
@@ -453,7 +471,7 @@ int getBackground(NSString *storePath) {
                 return 0;
             } else if (strncmp(bytes, "PctB", 4) == 0) {
                 // Picture background - get path from pict entry
-                NSString *imagePath = [store backgroundImagePathForDirectory];
+                NSString *imagePath = backgroundImagePath(store);
                 if (imagePath) {
                     printf("Background: image %s\n", [imagePath UTF8String]);
                     return 0;
@@ -1422,7 +1440,7 @@ int showInfo(NSString *path) {
         
         // Show background settings
         SimpleColor *bgColor = [store backgroundColorForDirectory];
-        NSString *bgImage = [store backgroundImagePathForDirectory];
+        NSString *bgImage = backgroundImagePath(store);
         if (bgColor) {
             float r, g, b, a;
             [bgColor getRed:&r green:&g blue:&b alpha:&a];
@@ -1522,7 +1540,7 @@ int showSummary(NSString *directoryPath) {
     
     // Get background settings
     SimpleColor *bgColor = [store backgroundColorForDirectory];
-    NSString *bgImage = [store backgroundImagePathForDirectory];
+    NSString *bgImage = backgroundImagePath(store);
     
     if (bgColor) {
         float r, g, b, a;

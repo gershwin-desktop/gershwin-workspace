@@ -695,23 +695,6 @@ static DSStoreEntry *patchedPlistEntry(NSString *filename, NSString *code,
                                alpha:1.0];
 }
 
-- (NSString *)backgroundImagePath {
-    if (![_code isEqualToString:@"BKGD"] || ![_type isEqualToString:@"blob"]) {
-        return nil;
-    }
-    
-    NSData *data = (NSData *)_value;
-    if ([data length] < 4) return nil;
-    
-    char type[5] = {0};
-    [data getBytes:type range:NSMakeRange(0, 4)];
-    
-    if (strcmp(type, "PctB") != 0) return nil;
-    
-    // TODO: Parse alias data to extract image path
-    return @"<background image alias data>";
-}
-
 - (NSString *)viewStyle {
     if (![_code isEqualToString:@"vstl"] || ![_type isEqualToString:@"type"]) {
         return nil;

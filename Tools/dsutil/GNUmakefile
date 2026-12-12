@@ -12,11 +12,17 @@ dsutil_OBJC_FILES = dsutil.m
 MAN1_PAGES = dsutil.1
 
 # Include path for DSStore headers (sibling subproject)
-dsutil_INCLUDE_DIRS += -I../../DSStore
+dsutil_INCLUDE_DIRS += -I../../DSStore -I../../FSNode -I../../GWMetadata
 
 # Link libDSStore instead of recompiling its sources.
 ADDITIONAL_LIB_DIRS += -L../../DSStore/obj
 ADDITIONAL_TOOL_LIBS += -lDSStore
+
+# A native store's background picture is an alias record, which FSNAlias
+# in the FSNode framework built in this tree resolves.
+ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current \
+                       -L../../GSMetadata/obj
+ADDITIONAL_TOOL_LIBS += -lFSNode -lGSMetadata -lgnustep-gui
 
 # Compiler flags
 ADDITIONAL_OBJCFLAGS += -Wall

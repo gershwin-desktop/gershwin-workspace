@@ -31,3 +31,12 @@ t_DSStoreFullNode_OBJC_FILES += ../../DSStore/DSStore.m \
                                 ../../DSStore/DSBuddyAllocator.m \
                                 ../../DSStore/SimpleColor.m
 t_DSStoreFullNode_TOOL_LIBS += -lgnustep-gui
+
+# t_DSStoreBackgroundPicture writes both kinds of "pict" record and reads
+# them back.
+t_DSStoreBackgroundPicture_OBJC_FILES += ../../DSStore/DSStore.m \
+                                         ../../DSStore/DSStoreCodecs.m \
+                                         ../../DSStore/DSStoreEntry.m \
+                                         ../../DSStore/DSBuddyAllocator.m \
+                                         ../../DSStore/SimpleColor.m
+t_DSStoreBackgroundPicture_TOOL_LIBS += -lgnustep-gui

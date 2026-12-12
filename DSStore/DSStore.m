@@ -774,19 +774,18 @@ static NSString *entryKey(NSString *filename, NSString *code)
 }
 
 - (NSString *)backgroundImagePathForDirectory {
-    // Check for pict entry with ustr type (our simplified format)
     DSStoreEntry *entry = [self entryForFilename:@"." code:@"pict"];
     if (entry && [[entry type] isEqualToString:@"ustr"]) {
         return (NSString *)[entry value];
     }
-    
-    // Check for pict entry with blob type (alias record - native format)
+    return nil;
+}
+
+- (NSData *)backgroundImageAliasForDirectory {
+    DSStoreEntry *entry = [self entryForFilename:@"." code:@"pict"];
     if (entry && [[entry type] isEqualToString:@"blob"]) {
-        // For .DS_Store files with alias records, try to extract path
-        // This is a simplified extraction - real alias parsing is complex
-        return [entry backgroundImagePath];
+        return (NSData *)[entry value];
     }
-    
     return nil;
 }
 
