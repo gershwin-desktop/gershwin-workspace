@@ -25,13 +25,13 @@ ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata -I../../Operation
 t_GWArchiveOperationStop_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m \
                                        ../../Operation/GWProgressPanel.m \
                                        ../../Operation/GWProgressEstimate.m
-t_GWArchiveOperationStop_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui -lGSMetadata -larchive
+t_GWArchiveOperationStop_TOOL_LIBS += -lFSNode -lgnustep-gui -lGSMetadata -larchive
 
 # GWThumbnailer.m imports AppKit/AppKit.h (NSBundle/NSImage-adjacent code
 # paths).
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Thumbnailer
-# It keeps thumbnails in FSNode's thumbnail store (GW_FSNODE, below).
-t_GWThumbnailerConcurrency_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui
+# It keeps thumbnails in FSNode's thumbnail store.
+t_GWThumbnailerConcurrency_TOOL_LIBS += -lFSNode -lgnustep-gui
 # X11AppSupport.m needs AppKit and Xlib even when only its thread is exercised.
 t_GWX11ScanThread_TOOL_LIBS += -lgnustep-gui -lX11
 t_GWX11ScanThread_OBJC_FILES += ../../Workspace/GWWindowOwnership.m \
@@ -48,14 +48,9 @@ t_GWX11ScanThread_TOOL_LIBS += -lXrandr
 ADDITIONAL_INCLUDE_DIRS += -I../../FSNode
 ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
-# The provider keeps its icons in FSNode's thumbnail store, which an
-# installed FSNode older than the tree lacks, and the system library
-# directory comes first on the link line: name the built library itself
-# while there is one (CI cleans the tree once it has installed it).
-GW_FSNODE_LIB := $(wildcard $(CURDIR)/../../FSNode/FSNode.framework/Versions/Current/libFSNode.so)
-GW_FSNODE := $(if $(GW_FSNODE_LIB),$(GW_FSNODE_LIB),-lFSNode)
-t_AppImageProbeCache_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui
-t_AppImageDirIconCycle_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui
+ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current
+t_AppImageProbeCache_TOOL_LIBS += -lFSNode -lgnustep-gui
+t_AppImageDirIconCycle_TOOL_LIBS += -lFSNode -lgnustep-gui
 # GWOpenItemAnimation.m asks FSNodeRep for the icon it animates.
 t_GWOpenItemAnimation_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                    -lFSNode -lgnustep-gui
@@ -122,10 +117,10 @@ t_GWStationery_TOOL_LIBS += -lgnustep-gui
 
 # t_AppImageIconDiskCache #includes AppImageIconProvider.m like the two
 # tests above; the thumbnail store it keeps icons in is part of libFSNode.
-t_AppImageIconDiskCache_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui $(GW_SQUASHFS_LIBS)
+t_AppImageIconDiskCache_TOOL_LIBS += -lFSNode -lgnustep-gui $(GW_SQUASHFS_LIBS)
 t_AppImageIconDiskCache_OBJCFLAGS += $(GW_SQUASHFS_FLAGS)
 # The Thumbnailer dropping entries for Workspace's own file operations.
-t_GWThumbnailerFileOps_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui
+t_GWThumbnailerFileOps_TOOL_LIBS += -lFSNode -lgnustep-gui
 # GWWindowAnimationGeometry.m: the birth/close animation rect in X root
 # coordinates, Foundation only.
 t_GWWindowAnimationGeometry_OBJC_FILES += ../../Workspace/GWWindowAnimationGeometry.m
@@ -138,11 +133,11 @@ t_GWOOMProtection_OBJC_FILES += ../../Workspace/GWOOMProtection.m
 t_GWVolumeNaming_INCLUDE_DIRS += -I../../Workspace/FileViewer -I../../Tools/volume-label-helper
 t_GWVolumeNaming_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
                                ../../Workspace/GWUnmountHelper.m
-t_GWVolumeNaming_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui
+t_GWVolumeNaming_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # t_AppImageLoadCost #includes AppImageIconProvider.m like the tests above,
 # to see what its +load leaves done before main.
-t_AppImageLoadCost_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui $(GW_SQUASHFS_LIBS)
+t_AppImageLoadCost_TOOL_LIBS += -lFSNode -lgnustep-gui $(GW_SQUASHFS_LIBS)
 t_AppImageLoadCost_OBJCFLAGS += $(GW_SQUASHFS_FLAGS)
 
 # What the completion field of Go to Folder and Connect to Server suggests.

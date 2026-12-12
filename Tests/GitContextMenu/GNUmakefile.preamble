@@ -3,8 +3,11 @@ ADDITIONAL_INCLUDE_DIRS += -I../../GitContextMenu -I../../Workspace -I../../FSNo
 
 # The extension is compiled into the test; it needs the FSNode framework of
 # this tree (DT_RPATH, so it wins over the installed one in LD_LIBRARY_PATH).
-FSNODELIB := $(wildcard $(CURDIR)/../../FSNode/FSNode.framework/Versions/Current/libFSNode.so)
-t_GitBadgeAsync_TOOL_LIBS += $(if $(FSNODELIB),$(FSNODELIB),-lFSNode) -lgnustep-gui
+ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current
+t_GitBadgeAsync_TOOL_LIBS += -lFSNode -lgnustep-gui
 ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
-t_GitWatchSet_TOOL_LIBS += $(if $(FSNODELIB),$(FSNODELIB),-lFSNode) -lgnustep-gui
+t_GitWatchSet_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make
