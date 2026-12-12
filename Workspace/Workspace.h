@@ -459,6 +459,11 @@
 
 - (void)removeWatcherForPath:(NSString *)path;
 
+/* Stops watching path and every watched path inside it, from the list of
+   what is watched: a volume about to be unmounted is not listed, which
+   would hang on a server that has gone. */
+- (void)removeWatchersInsidePath:(NSString *)path;
+
 - (void)createStandardUserDirectories;
 
 - (BOOL)canRenameVolumeAtPath:(NSString *)path;

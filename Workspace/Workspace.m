@@ -4886,6 +4886,18 @@ static NSString *GWGoToFolderPath(NSString *typed)
   }
 }
 
+- (void)removeWatchersInsidePath:(NSString *)path
+{
+  NSEnumerator *enumerator = [[watchedPaths allObjects] objectEnumerator];
+  NSString *watched;
+
+  while ((watched = [enumerator nextObject]) != nil) {
+    if ([watched isEqualToString: path] || isSubpathOfPath(path, watched)) {
+      [self removeWatcherForPath: watched];
+    }
+  }
+}
+
 - (BOOL)canRenameVolumeAtPath:(NSString *)path
 {
   return [[GWVolumeNaming sharedNaming] canRenameVolumeAtPath:path];

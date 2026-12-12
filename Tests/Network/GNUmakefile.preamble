@@ -25,6 +25,7 @@ t_SMBHostCacheExpiry_OBJC_FILES += ../../Workspace/Network/SMBDiscovery.m \
 
 # A mount made on a worker is recorded on the main thread.
 t_NetworkMountOnMainThread_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManager.m \
+                                         ../../Workspace/FileViewer/GWVolumeID.m \
                                          ../../Workspace/Network/NetworkServiceItem.m \
                                          ../../Workspace/Network/SFTPMount.m \
                                          ../../Workspace/AVFSMount.m \
@@ -43,3 +44,14 @@ t_MDNSDaemonProbe_OBJC_FILES += ../../Workspace/Network/NetworkServiceManager.m 
 # The ssh settings an SFTP mount uses.
 t_SFTPHostKeys_OBJC_FILES += ../../Workspace/Network/SFTPMount.m \
                              ../../Workspace/Network/NetworkServiceItem.m
+
+# Ejecting a network volume is quick.
+t_NetworkUnmountIsQuick_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManager.m \
+                                      ../../Workspace/FileViewer/GWVolumeID.m \
+                                      ../../Workspace/Network/NetworkServiceItem.m \
+                                      ../../Workspace/Network/SFTPMount.m \
+                                      ../../Workspace/AVFSMount.m \
+                                      Stubs/WorkspaceStub.m
+t_NetworkUnmountIsQuick_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
+t_NetworkUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                     -lFSNode -lgnustep-gui

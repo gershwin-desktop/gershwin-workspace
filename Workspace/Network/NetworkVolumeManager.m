@@ -25,6 +25,7 @@
 #import "../FSNode/FSNodeRep.h"
 #import "../Desktop/GWDesktopManager.h"
 #import "../Desktop/GWDesktopView.h"
+#import "../FileViewer/GWVolumeID.h"
 
 /* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
    library calls here take narrow strings, so use the UTF-8 form there. On
@@ -57,6 +58,26 @@ static NSArray *MainThreadModes(void)
 {
   return [NSArray arrayWithObjects:NSDefaultRunLoopMode, NSModalPanelRunLoopMode,
                                    NSEventTrackingRunLoopMode, nil];
+}
+
+/* How long the process serving a volume gets to unmount it once asked to
+ * end; the eject runs on the main thread. */
+static const NSTimeInterval UnmountGrace = 2.0;
+
+/* YES once the mount table no longer lists path, within UnmountGrace. Only
+ * the table is read, which a server that has gone cannot hang. */
+static BOOL WaitUntilUnmounted(NSString *path)
+{
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:UnmountGrace];
+  NSArray *paths = [NSArray arrayWithObject:path];
+
+  while ([[GWVolumeID pathsNoLongerMounted:paths inTable:nil] count] == 0) {
+    if ([limit timeIntervalSinceNow] <= 0) {
+      return NO;
+    }
+    usleep(20000);
+  }
+  return YES;
 }
 
 @interface NetworkVolumeManager (MainThread)
@@ -583,22 +604,7 @@ static NetworkVolumeManager *sharedInstance = nil;
   }
 
   /* Remove filesystem watchers to prevent "target is busy" errors */
-  if (gworkspace) {
-    [gworkspace removeWatcherForPath:path];
-    
-    /* Also try to remove watchers for any subdirectories that might be watched */
-    NSFileManager *fileManager = [NSFileManager defaultManager];
-    NSArray *contents = [fileManager contentsOfDirectoryAtPath:path error:nil];
-    if (contents) {
-      for (NSString *item in contents) {
-        NSString *itemPath = [path stringByAppendingPathComponent:item];
-        BOOL isDirectory;
-        if ([fileManager fileExistsAtPath:itemPath isDirectory:&isDirectory] && isDirectory) {
-          [gworkspace removeWatcherForPath:itemPath];
-        }
-      }
-    }
-  }
+  [gworkspace removeWatchersInsidePath:path];
 
   /* Notify viewers that an unmount is about to occur so they can close windows */
   NSString *parent = [path stringByDeletingLastPathComponent];
@@ -618,45 +624,24 @@ static NetworkVolumeManager *sharedInstance = nil;
     postNotificationName:NSWorkspaceWillUnmountNotification
                   object:[NSWorkspace sharedWorkspace]
                 userInfo:unmountInfo];
-  
 
-  /* Wait for viewers to close and watchers to be removed to prevent "target is busy" */
-  usleep(2000000); // 2.0 seconds
-
+  /* The viewers closed and the watchers went while the notifications above
+     were delivered. */
   BOOL unmountSuccess = NO;
-  
-  /* First try to kill the sshfs process if we have its PID */
-  if (foundId) {
-    if (pidNumber) {
-      int pid = [pidNumber intValue];
-      
-      /* Send SIGTERM first, then SIGKILL if needed */
-      if (kill(pid, SIGTERM) == 0) {
-        /* Wait briefly for graceful shutdown */
-        usleep(500000); /* 0.5 seconds */
-        
-        /* Check if process is still running */
-        if (kill(pid, 0) == 0) {
-          /* Process still exists, force kill */
-          if (kill(pid, SIGKILL) == 0) {
-          }
-        } else {
-        }
-        
-        /* Wait a bit more for the FUSE filesystem to clean up */
-        usleep(1000000); /* 1 second */
-        
-        unmountSuccess = YES;
-      } else {
-        /* Process may already be dead or we don't have permission */
-        if (errno == ESRCH) {
-          unmountSuccess = YES; /* Process is gone, that's what we wanted */
-        }
-      }
+
+  /* The FUSE process serving the volume (sshfs, smbnetfs) unmounts it when
+     asked to end; it is done once the mount table no longer lists it. */
+  if (foundId && pidNumber) {
+    int pid = [pidNumber intValue];
+
+    if (kill(pid, SIGTERM) == 0) {
+      unmountSuccess = WaitUntilUnmounted(path);
+    } else if (errno == ESRCH) {
+      unmountSuccess = YES; /* Process is gone, that's what we wanted */
     }
   }
-  
-  /* Also try fusermount as fallback/cleanup */
+
+  /* An unmount the process did not do itself, or a volume it does not serve */
   if (!unmountSuccess) {
     NSTask *task = [[NSTask alloc] init];
     [task setLaunchPath:@"/usr/bin/fusermount"];
@@ -719,22 +704,9 @@ static NetworkVolumeManager *sharedInstance = nil;
     } @catch (NSException *e) {
     }
 
-    /* Attempt to remove empty mountpoint directory (non-recursively) */
-    BOOL directoryRemoved = NO;
-    @try {
-      NSError *contentsErr = nil;
-      NSArray *contents = [fm contentsOfDirectoryAtPath:path error:&contentsErr];
-      if (contents && ([contents count] == 0)) {
-        // Use rmdir (non-recursive) instead of removeItemAtPath
-        if (rmdir(GW_FSREP(path)) == 0) {
-          directoryRemoved = YES;
-        } else {
-        }
-      } else if (contentsErr) {
-      } else {
-      }
-    } @catch (NSException *e) {
-    }
+    /* The mount point goes if it is empty: rmdir refuses anything else,
+       with no listing that a volume still mounted could hang. */
+    BOOL directoryRemoved = (rmdir(GW_FSREP(path)) == 0);
 
     /* Only remove desktop icon AFTER directory has been successfully removed */
     if (directoryRemoved) {
