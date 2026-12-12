@@ -372,12 +372,20 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
           continue;
         }
 
-      fname = [[NSString alloc] initWithBytes: dent->d_name
-                                       length: strlen(dent->d_name)
-                                     encoding: NSUTF8StringEncoding];
+      /* Decoded as paths are encoded (GW_FSREP): a name that does not
+       * decode, Latin-1 from an old archive say, has no string that leads
+       * back to the file, and the classic listing leaves it out too. */
+#ifdef _WIN32
+      fname = AUTORELEASE([[NSString alloc] initWithBytes: dent->d_name
+                                                   length: strlen(dent->d_name)
+                                                 encoding: NSUTF8StringEncoding]);
+#else
+      fname = [fm stringWithFileSystemRepresentation: dent->d_name
+                                              length: strlen(dent->d_name)];
+#endif
       if (fname == nil)
         {
-          fname = [NSString stringWithCString: dent->d_name];
+          continue;
         }
 
       if ([self isVisibleEntryName: fname
@@ -427,8 +435,6 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
           [entries addObject: dirEntry];
           [dirEntry release];
         }
-
-      [fname release];
     }
 
   closedir(dir);
