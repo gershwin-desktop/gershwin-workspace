@@ -33,7 +33,13 @@
 #define ROW_HEIGHT 20.0
 #define HEADER_HEIGHT 20.0
 #define ICON_SIZE 16
-#define INDENT 0.0
+/* The blank GNUstep leaves in place of a disclosure triangle on a row
+ * that cannot be opened. */
+#define BLANK_TRIANGLE_WIDTH 14.0
+/* How much farther in than a section title's text a place's icon would
+ * start to show: the cell's margin before the icon and the clear edge
+ * around the picture inside a 16 point icon. */
+#define ICON_VISIBLE_INSET 4.0
 
 /* Sidebar item kinds */
 typedef enum {
@@ -849,7 +855,13 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     [outlineView setBackgroundColor: [NSColor windowBackgroundColor]];
     [outlineView setHeaderView: nil];
     [outlineView setRowHeight: ROW_HEIGHT];
-    [outlineView setIndentationPerLevel: INDENT];
+    /* A place has no triangle, and the blank GNUstep leaves in its stead
+     * is wider than the triangle beside a section title: indented back by
+     * the difference and the icon's own inset, what shows of the places'
+     * icons lines up with the titles' text. */
+    [outlineView setIndentationPerLevel:
+        [[NSImage imageNamed: @"common_ArrowRightH"] size].width - BLANK_TRIANGLE_WIDTH
+        - ICON_VISIBLE_INSET];
     [outlineView setIndentationMarkerFollowsCell: YES];
     [outlineView setAutoresizesOutlineColumn: NO];
     [outlineView setAllowsMultipleSelection: NO];
