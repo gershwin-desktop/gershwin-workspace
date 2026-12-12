@@ -181,8 +181,6 @@
 
 + (void)registerForServices;
 
-- (void)createMenu;
-
 - (NSString *)defEditor;
 
 - (NSString *)defXterm;
@@ -743,5 +741,19 @@
    what is watched: a volume about to be unmounted is not listed, which
    would hang on a server that has gone. */
 - (void)removeWatchersInsidePath:(NSString *)path;
+
+@end
+
+/* The main menu and the submenus built on demand (WorkspaceMenus.m). */
+@interface Workspace (Menus)
+
+- (void)createMenu;
+
+/* The orders icons can be cleaned up by, for the View menu and the menu
+ * of a window's empty space alike. */
+- (NSMenu *)cleanUpBySubmenuForWindow:(NSWindow *)window;
+
+/* The Finder label colors, for the File menu and context menus. */
+- (NSMenu *)labelColorSubmenuForWindow:(NSWindow *)window;
 
 @end

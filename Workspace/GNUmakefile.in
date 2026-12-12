@@ -101,6 +101,7 @@ GWRecentFolders.m \
 Workspace.m \
 WorkspaceVolumes.m \
 WorkspaceServices.m \
+WorkspaceMenus.m \
 AppDataTrash.m \
 Workspace+UITesting.m \
 X11AppSupport.m \
