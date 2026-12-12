@@ -149,6 +149,16 @@ NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloa
  * when it is still too wide. */
 NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width);
 
+/* How far below the first line of a name on two lines the second one is:
+ * the font's size and a little, closer than the height a single name is
+ * given, which leaves room for its plate. */
+CGFloat FSNWrappedLinePitch(NSFont *font);
+
+/* The room the selection plate behind a name leaves on either side of the
+ * text, beyond the label's own margin, so the text clears its rounded
+ * ends; for a plate a line of the given height tall. */
+CGFloat FSNNamePlatePadding(CGFloat lineHeight);
+
 /* The colors of a selected row in a list, in the active window or in
  * another one, which a selected icon's name stands on too, and of the
  * text on them. */

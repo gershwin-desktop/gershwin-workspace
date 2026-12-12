@@ -396,7 +396,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
   /* The second line of a long name; see -[FSNIcon setWrapsLabel:]. */
   if ([self iconsWrapLabels])
     {
-      gridSize.height += ceil ([fsnodeRep heightOfFont: labelFont]);
+      gridSize.height += FSNWrappedLinePitch (labelFont);
     }
 
   // Add extra height matching FSNIcon's lblmargin/2 + 2 padding
@@ -4550,6 +4550,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
       edwidth = [[nameEditor font] widthOfString: nodeDescr];
       edwidth += margin;
+      /* The field is the selection plate here; its text clears the
+       * plate's rounded ends as on a plate the icon draws. */
+      edwidth += 2 * FSNNamePlatePadding (NSHeight (labr));
 
       if (ipos == NSImageAbove)
 	{

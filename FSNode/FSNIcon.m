@@ -509,13 +509,14 @@ static void FSNForgetForeignWindowAnswer(void)
       CGFloat lineh = [self labelLineHeight];
       /* With room for two lines kept under every icon, a name on one line
        * sits as high as one on two would. */
-      CGFloat spare = [label wrapsTitle] ? (2 - [lines count]) * lineh : 0;
+      CGFloat pitch = FSNWrappedLinePitch ([label font]);
+      CGFloat spare = ([label wrapsTitle] && [lines count] == 1) ? pitch : 0;
 
       labelRect.size.width = [label uncutTitleLenght] + lblmargin;
       if ([lines count] == 2)
         {
           labelRect.size.width = [self widestLabelLine: lines] + lblmargin;
-          labelRect.size.height = 2 * lineh;
+          labelRect.size.height = lineh + pitch;
         }
       else if ([label wrapsTitle])
         {
@@ -920,11 +921,13 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 }
 
 /* The rects the lines of the name take within labelRect, the first on
- * top, each as wide as its own text. */
+ * top, each as wide as its own text; the plates of the two lines overlap,
+ * the second line following at the pitch of FSNWrappedLinePitch(). */
 - (NSArray *)labelLineRects
 {
   NSArray *lines = [label titleLinesForWidth:NSWidth([self bounds])];
-  CGFloat lineh = NSHeight(labelRect) / [lines count];
+  CGFloat lineh = [self labelLineHeight];
+  CGFloat pitch = FSNWrappedLinePitch([label font]);
   NSMutableArray *rects = [NSMutableArray array];
   NSUInteger i;
 
@@ -934,7 +937,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   for (i = 0; i < [lines count]; i++) {
     CGFloat w = [self widthOfLabelLine:[lines objectAtIndex:i]] + [fsnodeRep labelMargin];
     NSRect r =
-        NSMakeRect(0, NSMaxY(labelRect) - (i + 1) * lineh, MIN(w, NSWidth(labelRect)), lineh);
+        NSMakeRect(0, NSMaxY(labelRect) - lineh - i * pitch, MIN(w, NSWidth(labelRect)), lineh);
 
     r.origin.x = myrintf(NSMidX(labelRect) - r.size.width / 2);
     [rects addObject:[NSValue valueWithRect:r]];
@@ -1403,6 +1406,53 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self tile];
 }
 
+/* A plate with fully rounded ends, its top or bottom corners left square
+ * where another plate meets it (top is the larger y). */
+static NSBezierPath *
+FSNPlatePath(NSRect r, BOOL roundTop, BOOL roundBottom)
+{
+  CGFloat radius = MIN(NSHeight(r), NSWidth(r)) / 2;
+  NSBezierPath *path = [NSBezierPath bezierPath];
+
+  if (roundBottom) {
+    [path moveToPoint:NSMakePoint(NSMinX(r) + radius, NSMinY(r))];
+    [path lineToPoint:NSMakePoint(NSMaxX(r) - radius, NSMinY(r))];
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(r) - radius, NSMinY(r) + radius)
+                                     radius:radius
+                                 startAngle:270
+                                   endAngle:360];
+  }
+  else {
+    [path moveToPoint:NSMakePoint(NSMinX(r), NSMinY(r))];
+    [path lineToPoint:NSMakePoint(NSMaxX(r), NSMinY(r))];
+  }
+  if (roundTop) {
+    [path lineToPoint:NSMakePoint(NSMaxX(r), NSMaxY(r) - radius)];
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(r) - radius, NSMaxY(r) - radius)
+                                     radius:radius
+                                 startAngle:0
+                                   endAngle:90];
+    [path lineToPoint:NSMakePoint(NSMinX(r) + radius, NSMaxY(r))];
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(r) + radius, NSMaxY(r) - radius)
+                                     radius:radius
+                                 startAngle:90
+                                   endAngle:180];
+  }
+  else {
+    [path lineToPoint:NSMakePoint(NSMaxX(r), NSMaxY(r))];
+    [path lineToPoint:NSMakePoint(NSMinX(r), NSMaxY(r))];
+  }
+  if (roundBottom) {
+    [path lineToPoint:NSMakePoint(NSMinX(r), NSMinY(r) + radius)];
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(r) + radius, NSMinY(r) + radius)
+                                     radius:radius
+                                 startAngle:180
+                                   endAngle:270];
+  }
+  [path closePath];
+  return path;
+}
+
 - (void)drawRect:(NSRect)rect
 {
   [self updateLabelColorForSelectionState];
@@ -1418,16 +1468,18 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
           NSArray *plates = [self labelLineRects];
           NSUInteger i;
 
-          /* A plate for each line of the name, as wide as its text. */
+          /* A plate for each line of the name, as wide as its text and
+           * some, within the icon; where the two lines meet the plates
+           * have square corners, so they read as one. */
           [[self selectionHighlightColor] set];
           for (i = 0; i < [plates count]; i++)
             {
-              NSRect plate = [[plates objectAtIndex: i] rectValue];
-              CGFloat radius = NSHeight (plate) / 2;
+              NSRect line = [[plates objectAtIndex: i] rectValue];
+              NSRect plate = NSIntersectionRect (NSInsetRect (line,
+                                                  -FSNNamePlatePadding (NSHeight (line)), 0),
+                                                 [self bounds]);
 
-              [[NSBezierPath bezierPathWithRoundedRect: plate
-                                               xRadius: radius
-                                               yRadius: radius] fill];
+              [FSNPlatePath (plate, (i == 0), (i + 1 == [plates count])) fill];
             }
         }
     }

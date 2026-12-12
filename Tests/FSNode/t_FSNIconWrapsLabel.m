@@ -8,6 +8,7 @@
  * on two under its icon, the icons of a row staying level; a preference
  * turns it off, and a two-line name can still be renamed. */
 
+#import "FSNFunctions.h"
 #import "FSNIcon.h"
 #import "FSNIconsView.h"
 #import "FSNRenameController.h"
@@ -48,6 +49,7 @@ int main(void)
   NSScrollView *scroll;
   FSNIconsView *view;
   CGFloat oneLineGrid;
+  CGFloat pitch;
   NSRect shortLabel, longLabel;
   NSView *field;
 
@@ -87,7 +89,12 @@ int main(void)
        "a long name takes two lines, a short one one");
   shortLabel = [shortIcon labelRect];
   longLabel = [longIcon labelRect];
-  PASS(NSHeight(longLabel) == 2 * NSHeight(shortLabel), "the two lines are as tall as two names");
+  pitch = FSNWrappedLinePitch([longIcon labelFont]);
+  PASS(pitch < NSHeight(shortLabel) && NSHeight(longLabel) == NSHeight(shortLabel) + pitch,
+       "the second line follows the first closer than a name's own height");
+  PASS(oneLineGrid + pitch == [view gridCellSize].height || [view gridCellSize].height ==
+           [view gridSpacing],
+       "the grid keeps room for just that much more");
   PASS(NSMaxY(shortLabel) == NSMaxY(longLabel) &&
            NSMinY([shortIcon iconBounds]) == NSMinY([longIcon iconBounds]),
        "the icons and the tops of their names stay level");

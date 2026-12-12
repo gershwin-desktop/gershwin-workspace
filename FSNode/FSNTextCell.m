@@ -328,16 +328,20 @@ dateWithShortYear(NSString *date)
   return [self cutTitle: (shorter ? shorter : candidate) toFitWidth: width];
 }
 
-/* Each line in its half of the frame, the first on top, through NSCell
- * so it has the cell's color and alignment. */
+/* Each line through NSCell, so it has the cell's color and alignment: the
+ * first at the top of the frame, the second at its bottom, the frame being
+ * a line's height and FSNWrappedLinePitch() tall. */
 - (void)drawLines:(NSArray *)lines withFrame:(NSRect)cellFrame inView:(NSView *)controlView
 {
   NSString *title = [[[self stringValue] retain] autorelease];
+  CGFloat lineh = cellFrame.size.height - FSNWrappedLinePitch([self font]);
   NSRect top;
   NSRect bottom;
+  NSRect rest;
 
-  NSDivideRect(cellFrame, &top, &bottom, floor(cellFrame.size.height / 2),
-               [controlView isFlipped] ? NSMinYEdge : NSMaxYEdge);
+  NSDivideRect(cellFrame, &top, &rest, lineh, [controlView isFlipped] ? NSMinYEdge : NSMaxYEdge);
+  NSDivideRect(cellFrame, &bottom, &rest, lineh,
+               [controlView isFlipped] ? NSMaxYEdge : NSMinYEdge);
   [super setStringValue:[lines objectAtIndex:0]];
   [super drawInteriorWithFrame:top inView:controlView];
   [super setStringValue:[lines objectAtIndex:1]];

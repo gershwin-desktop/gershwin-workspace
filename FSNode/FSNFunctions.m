@@ -608,6 +608,16 @@ NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width
   return [NSArray arrayWithObjects:first, FSNMiddleTruncatedString(second, attributes, width), nil];
 }
 
+CGFloat FSNNamePlatePadding(CGFloat lineHeight)
+{
+  return floor(lineHeight * 0.3);
+}
+
+CGFloat FSNWrappedLinePitch(NSFont *font)
+{
+  return ceil([font pointSize] * 1.2);
+}
+
 NSString *FSNGroupedInteger(long long number, NSString *groupingSeparator)
 {
   NSMutableString *digits = [[[NSString stringWithFormat: @"%lld", number < 0 ? -number : number]
