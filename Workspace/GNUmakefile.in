@@ -159,6 +159,7 @@ FileViewer/GWSearchResultsView.m \
 FileViewer/NSTableView+DragFix.m \
 FileViewer/GWViewerSidebar.m \
 FileViewer/GWSidebarCell.m \
+FileViewer/GWSidebarPlaces.m \
 FileViewer/GWSidebarVolumes.m \
 FileViewer/GWFolderTitle.m \
 FileViewer/GWTrashBar.m \

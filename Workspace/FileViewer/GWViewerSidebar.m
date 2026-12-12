@@ -13,6 +13,7 @@
 #import <AppKit/AppKit.h>
 #import "GWViewerSidebar.h"
 #import "GWSidebarCell.h"
+#import "GWSidebarPlaces.h"
 #import "GWSidebarVolumes.h"
 #import "GWViewer.h"
 #import "GWViewersManager.h"
@@ -931,8 +932,6 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   GWSidebarItem *volumesGroup;
   NSString *home;
   NSFileManager *fm;
-  NSArray *favs;
-  NSUInteger i;
 
   [rootItems removeAllObjects];
 
@@ -950,44 +949,17 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   }
 
   {
-    GWSidebarItem *it = [[GWSidebarItem alloc]
-        initPathItemWithTitle: NSUserName()
-                         path: home];
-    [userDomain addChild: it];
-    RELEASE (it);
-  }
+    NSEnumerator *e = [GWSidebarPlacePaths (home) objectEnumerator];
+    NSString *path;
 
-  /* Applications: per-user ~/Applications under the User Domain group. */
-  {
-    NSString *appsPath = [home stringByAppendingPathComponent: @"Applications"];
-    BOOL isDir = NO;
-    if ([fm fileExistsAtPath: appsPath isDirectory: &isDir] && isDir) {
-      GWSidebarItem *it = [[GWSidebarItem alloc]
-          initPathItemWithTitle: NSLocalizedString(@"Applications", @"")
-                           path: appsPath];
-      [userDomain addChild: it];
-      RELEASE (it);
-    }
-  }
+    while ((path = [e nextObject]) != nil) {
+      /* The folder names are the keys of their localized titles. */
+      NSString *title = [path isEqual: home]
+                          ? NSUserName ()
+                          : NSLocalizedString ([path lastPathComponent], @"");
+      GWSidebarItem *it = [[GWSidebarItem alloc] initPathItemWithTitle: title
+                                                                  path: path];
 
-  favs = [NSArray arrayWithObjects:
-            [NSArray arrayWithObjects: NSLocalizedString(@"Documents", @""), @"Documents", nil],
-            [NSArray arrayWithObjects: NSLocalizedString(@"Downloads", @""), @"Downloads", nil],
-            [NSArray arrayWithObjects: NSLocalizedString(@"Music", @""), @"Music", nil],
-            [NSArray arrayWithObjects: NSLocalizedString(@"Pictures", @""), @"Pictures", nil],
-            [NSArray arrayWithObjects: NSLocalizedString(@"Videos", @""), @"Videos", nil],
-            nil];
-
-  for (i = 0; i < [favs count]; i++) {
-    NSArray *pair = [favs objectAtIndex: i];
-    NSString *title = [pair objectAtIndex: 0];
-    NSString *folder = [pair objectAtIndex: 1];
-    NSString *full = [home stringByAppendingPathComponent: folder];
-
-    BOOL isDir = NO;
-    if ([fm fileExistsAtPath: full isDirectory: &isDir] && isDir) {
-      GWSidebarItem *it = [[GWSidebarItem alloc]
-          initPathItemWithTitle: title path: full];
       [userDomain addChild: it];
       RELEASE (it);
     }

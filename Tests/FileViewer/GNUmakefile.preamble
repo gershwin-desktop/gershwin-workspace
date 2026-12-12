@@ -130,3 +130,5 @@ t_GWTrashBar_TOOL_LIBS += -lgnustep-gui
 # path bar.
 t_GWViewerPathBarSelection_INCLUDE_DIRS += -I../../Workspace/Desktop
 t_GWViewerPathBarSelection_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# t_GWSidebarPlaces includes GWSidebarPlaces.m; Foundation only.
