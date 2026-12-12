@@ -935,11 +935,34 @@ static inline BOOL isDotFile(NSString *path)
   }
 }
 
+/* Sends the names gathered by -inotifyDataReady: and empties the list. */
+- (void)sendBatchedFiles:(NSMutableArray *)files
+             inDirectory:(NSString *)path
+                   event:(NSString *)event
+{
+  if ([files count] == 0) {
+    return;
+  }
+  [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                       path, @"path",
+                                       event, @"event",
+                                       [NSArray arrayWithArray: files], @"files",
+                                       nil]];
+  [files removeAllObjects];
+}
+
 - (void)inotifyDataReady:(NSNotification *)notif
 {
   NSDictionary *info = [notif userInfo];
   NSData *data = [info objectForKey: NSFileHandleNotificationDataItem];
   unsigned evsize = sizeof(struct inotify_event);
+  /* Names created, or deleted, in one folder one after the other are sent
+   * as one notification, so a viewer adds thousands of new files with one
+   * layout pass instead of one each.  A run ends at any other event, which
+   * keeps every viewer's order of events. */
+  NSMutableArray *batchFiles = [NSMutableArray array];
+  NSString *batchPath = nil;
+  NSString *batchEvent = nil;
 
   if (data && [data length] > 0) {
     [inotifyPendingData appendData: data];
@@ -974,6 +997,7 @@ static inline BOOL isDotFile(NSString *path)
      * no name either, so those must pass; for a folder such an event
      * describes the folder itself and is dropped below. */
     if ((eventp->mask & IN_Q_OVERFLOW) == IN_Q_OVERFLOW) {
+      [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
       [self recoverLostEvents];
 
     } else if (type != IN_IGNORED
@@ -1058,7 +1082,22 @@ static inline BOOL isDotFile(NSString *path)
         }
 
         if (notify) {
-          [self notifyClients: notifdict];
+          NSString *event = [notifdict objectForKey: @"event"];
+          BOOL batchable = (dirwatch && eventp->len
+                            && (event == GWFileCreatedInWatchedDirectory
+                                || event == GWFileDeletedInWatchedDirectory));
+
+          if (batchable == NO || [basepath isEqual: batchPath] == NO
+              || event != batchEvent) {
+            [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
+            ASSIGN (batchPath, basepath);
+            batchEvent = event;
+          }
+          if (batchable) {
+            [batchFiles addObject: fname];
+          } else {
+            [self notifyClients: notifdict];
+          }
         }
 
         if (watchedObjectGone) {
@@ -1126,6 +1165,9 @@ static inline BOOL isDotFile(NSString *path)
     
     bytes += recordSize;
   }
+
+  [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
+  RELEASE (batchPath);
 
   /* Remove processed bytes from the pending buffer, keep incomplete tail. */
   {

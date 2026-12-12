@@ -28,6 +28,8 @@ t_FSWatcherInotifyDealloc_TOOL_LIBS += -lDBKit
 
 t_FSWatcherInotifyAttrib_TOOL_LIBS += -lDBKit
 
+t_FSWatcherInotifyBatch_TOOL_LIBS += -lDBKit
+
 t_FSWatcherInotifyLostEvents_TOOL_LIBS += -lDBKit
 
 # Link the in-tree libraries named here, not their installed copies.
