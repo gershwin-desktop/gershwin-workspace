@@ -52,6 +52,8 @@ typedef enum {
 #define EJECT_ICON_SIZE 12.0
 #define EJECT_ICON_RIGHT_PADDING 6.0
 #define EJECT_ICON_LEFT_PADDING 10.0
+/* The disc of the eject button, around its glyph. */
+#define EJECT_BUTTON_SIZE 18.0
 
 static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 {
@@ -76,9 +78,15 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   NSInteger springRow;
   BOOL springFlashing;
   BOOL springRestingLit;
+  /* The row whose eject button is under the pointer, or -1. */
+  NSInteger ejectHoverRow;
+  NSTrackingRectTag hoverTag;
 }
 - (NSRect)ejectRectForRow:(NSInteger)row;
-- (void)drawEjectGlyphInRect:(NSRect)r;
+- (NSRect)ejectButtonRectForRow:(NSInteger)row;
+- (BOOL)rowHasEjectButton:(NSInteger)row;
+- (void)drawEjectGlyphInRect:(NSRect)r hovered:(BOOL)hovered;
+- (void)setEjectHoverRow:(NSInteger)row;
 @end
 
 @implementation GWSidebarOutlineView
@@ -89,8 +97,93 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   if (self) {
     dragHighlightRow = -1;
     springRow = -1;
+    ejectHoverRow = -1;
   }
   return self;
+}
+
+/* Viewer windows take no mouse moves; the sidebar asks for them while the
+ * pointer is over it, to light up the eject button under it. */
+- (void)resetHoverTracking
+{
+  if (hoverTag != 0) {
+    [self removeTrackingRect: hoverTag];
+    hoverTag = 0;
+  }
+  if ([self window] != nil) {
+    hoverTag = [self addTrackingRect: [self bounds] owner: self userData: NULL
+                        assumeInside: NO];
+  }
+}
+
+- (void)viewWillMoveToWindow:(NSWindow *)newWindow
+{
+  if (hoverTag != 0) {
+    [self removeTrackingRect: hoverTag];
+    hoverTag = 0;
+  }
+  [super viewWillMoveToWindow: newWindow];
+}
+
+- (void)viewDidMoveToWindow
+{
+  [super viewDidMoveToWindow];
+  [self resetHoverTracking];
+}
+
+- (void)setFrameSize:(NSSize)newSize
+{
+  [super setFrameSize: newSize];
+  [self resetHoverTracking];
+}
+
+- (void)mouseEntered:(NSEvent *)event
+{
+  [[self window] setAcceptsMouseMovedEvents: YES];
+}
+
+- (void)mouseExited:(NSEvent *)event
+{
+  [[self window] setAcceptsMouseMovedEvents: NO];
+  [self setEjectHoverRow: -1];
+}
+
+- (void)mouseMoved:(NSEvent *)event
+{
+  NSPoint p = [self convertPoint: [event locationInWindow] fromView: nil];
+  NSInteger row = [self rowAtPoint: p];
+
+  if (row >= 0 && [self rowHasEjectButton: row]
+      && NSPointInRect(p, [self ejectButtonRectForRow: row])) {
+    [self setEjectHoverRow: row];
+  } else {
+    [self setEjectHoverRow: -1];
+  }
+}
+
+- (void)setEjectHoverRow:(NSInteger)row
+{
+  if (row == ejectHoverRow) {
+    return;
+  }
+  if (ejectHoverRow >= 0 && ejectHoverRow < [self numberOfRows]) {
+    [self setNeedsDisplayInRect: [self ejectButtonRectForRow: ejectHoverRow]];
+  }
+  ejectHoverRow = row;
+  if (ejectHoverRow >= 0) {
+    [self setNeedsDisplayInRect: [self ejectButtonRectForRow: ejectHoverRow]];
+  }
+}
+
+- (BOOL)rowHasEjectButton:(NSInteger)row
+{
+  id ds = [self dataSource];
+
+  if (![ds respondsToSelector: @selector(itemAtRowIsVolume:)]) {
+    return NO;
+  }
+  return [[ds performSelector: @selector(itemAtRowIsVolume:)
+                   withObject: [NSNumber numberWithInteger: row]] boolValue];
 }
 
 - (void)drawBackgroundInClipRect:(NSRect)clipRect
@@ -131,7 +224,17 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   return NSMakeRect(x, y, EJECT_ICON_SIZE, EJECT_ICON_SIZE);
 }
 
-- (void)drawEjectGlyphInRect:(NSRect)r
+/* The round button around the glyph, which takes the click and is shown
+ * while the pointer is over it. */
+- (NSRect)ejectButtonRectForRow:(NSInteger)row
+{
+  NSRect glyph = [self ejectRectForRow: row];
+  CGFloat side = MIN (EJECT_BUTTON_SIZE, NSHeight([self rectOfRow: row]));
+
+  return NSMakeRect(NSMidX(glyph) - side / 2, NSMidY(glyph) - side / 2, side, side);
+}
+
+- (void)drawEjectGlyphInRect:(NSRect)r hovered:(BOOL)hovered
 {
   CGFloat triH = r.size.height * 0.55;
   CGFloat barH = 1.5;
@@ -141,7 +244,17 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   CGFloat midX = NSMidX(r);
   CGFloat triHalfW = r.size.width / 2.0;
 
-  [[NSColor darkGrayColor] set];
+  /* Under the pointer the glyph turns light on a grey disc. */
+  if (hovered) {
+    CGFloat side = EJECT_BUTTON_SIZE;
+    NSRect disc = NSMakeRect(NSMidX(r) - side / 2, NSMidY(r) - side / 2, side, side);
+
+    [[NSColor colorWithCalibratedWhite: 0.45 alpha: 1.0] set];
+    [[NSBezierPath bezierPathWithOvalInRect: disc] fill];
+    [[NSColor whiteColor] set];
+  } else {
+    [[NSColor darkGrayColor] set];
+  }
 
   NSBezierPath *tri = [NSBezierPath bezierPath];
   [tri moveToPoint: NSMakePoint(midX - triHalfW, triBaseY)];
@@ -171,17 +284,13 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     }
   }
 
-  id ds = [self dataSource];
-  if (![ds respondsToSelector: @selector(itemAtRowIsVolume:)]) return;
-
   NSRange visible = [self rowsInRect: rect];
   NSUInteger end = visible.location + visible.length;
   NSUInteger i;
   for (i = visible.location; i < end; i++) {
-    NSNumber *isVol = [ds performSelector: @selector(itemAtRowIsVolume:)
-                              withObject: [NSNumber numberWithInteger: (NSInteger)i]];
-    if ([isVol boolValue]) {
-      [self drawEjectGlyphInRect: [self ejectRectForRow: (NSInteger)i]];
+    if ([self rowHasEjectButton: (NSInteger)i]) {
+      [self drawEjectGlyphInRect: [self ejectRectForRow: (NSInteger)i]
+                         hovered: ((NSInteger)i == ejectHoverRow)];
     }
   }
 }
@@ -198,7 +307,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     NSNumber *isVol = [ds performSelector: @selector(itemAtRowIsVolume:)
                               withObject: [NSNumber numberWithInteger: row]];
     if ([isVol boolValue]
-        && NSPointInRect(p, [self ejectRectForRow: row])) {
+        && NSPointInRect(p, [self ejectButtonRectForRow: row])) {
       [ds performSelector: @selector(ejectVolumeAtRow:)
               withObject: [NSNumber numberWithInteger: row]];
       return;
