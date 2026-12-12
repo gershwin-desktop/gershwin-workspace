@@ -24,9 +24,6 @@
  */
 
 #include <math.h>
-#ifndef _WIN32
-#include <sys/statvfs.h>
-#endif
 #include <string.h>
 
 #import <AppKit/AppKit.h>
@@ -60,7 +57,6 @@
 #import "GWViewerChrome.h"
 #import "GWViewerGeometry.h"
 #import "GWViewerStatusBar.h"
-#import "GWStatusBarText.h"
 #import "GWViewSettingsManager.h"
 #import "GSFileMetadata.h"
 #import "GWViewerPrefs.h"
@@ -108,56 +104,6 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
 
   return [FSNode nodeComponentsFromNode: volume toNode: node];
 }
-
-/* Helper function to get volume information using statvfs */
-#ifdef _WIN32
-static BOOL getVolumeInfo(const char *path, unsigned long long *total,
-                          unsigned long long *free_space,
-                          unsigned long long *available_space)
-{
-  NSString *nspath = (path != NULL) ? [NSString stringWithUTF8String: path] : nil;
-  NSDictionary *attrs = (nspath != nil)
-    ? [[NSFileManager defaultManager] fileSystemAttributesAtPath: nspath] : nil;
-  NSNumber *sizeNum = [attrs objectForKey: NSFileSystemSize];
-  NSNumber *freeNum = [attrs objectForKey: NSFileSystemFreeSize];
-
-  if (sizeNum == nil || freeNum == nil) {
-    return NO;
-  }
-  if (total) {
-    *total = [sizeNum unsignedLongLongValue];
-  }
-  if (free_space) {
-    *free_space = [freeNum unsignedLongLongValue];
-  }
-  if (available_space) {
-    *available_space = [freeNum unsignedLongLongValue];
-  }
-  return YES;
-}
-#else
-static BOOL getVolumeInfo(const char *path, unsigned long long *total, 
-                          unsigned long long *free_space, 
-                          unsigned long long *available_space)
-{
-  struct statvfs buf;
-  
-  if (statvfs(path, &buf) == 0) {
-    if (total) {
-      *total = (unsigned long long)buf.f_blocks * (unsigned long long)buf.f_frsize;
-    }
-    if (free_space) {
-      *free_space = (unsigned long long)buf.f_bfree * (unsigned long long)buf.f_frsize;
-    }
-    if (available_space) {
-      *available_space = (unsigned long long)buf.f_bavail * (unsigned long long)buf.f_frsize;
-    }
-    return YES;
-  }
-  return NO;
-}
-#endif
-
 
 @implementation GWViewer
 
@@ -1306,28 +1252,11 @@ static BOOL hasLastExtents_ = NO;
   [pathsView setSelectableIconsRange: range];
 }
 
-/* The status bar: how many items the folder shown holds, or how many of
- * them are selected, and the room left on its disk. */
 - (void)updeateInfoLabels
 {
-  FSNode *shownNode = [nodeView shownNode];
-  NSUInteger selected = 0;
-  unsigned long long available = 0;
-  NSString *room = nil;
-
-  if (showStatusBar == NO || shownNode == nil) {
-    return;
+  if (showStatusBar) {
+    [statusBar setText: [self statusBarText]];
   }
-  for (FSNode *node in [nodeView selectedNodes]) {
-    /* The column view gives the folder itself when nothing in it is chosen. */
-    if ([node isEqual: shownNode] == NO) {
-      selected++;
-    }
-  }
-  if (getVolumeInfo([[shownNode path] fileSystemRepresentation], NULL, NULL, &available)) {
-    room = FSNFinderSizeDescription(available, nil);
-  }
-  [statusBar setText: GWStatusBarText([[nodeView reps] count], selected, room)];
 }
 
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo

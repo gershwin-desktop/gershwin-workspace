@@ -29,6 +29,7 @@
 #import "GWFolderViewOptions.h"
 #import "GWViewSettingsManager.h"
 #import "GWNavigationHistory.h"
+#import "GWStatusBarText.h"
 
 @implementation GWViewerBase
 
@@ -72,6 +73,24 @@
   ASSIGN (appliedViewState, [self currentViewState]);
   [[NSNotificationCenter defaultCenter]
     postNotificationName: GWViewerDidShowFolderOptionsNotification object: self];
+}
+
+- (NSString *)statusBarText
+{
+  FSNode *shownNode = [nodeView shownNode];
+  NSUInteger selected = 0;
+  NSNumber *room;
+
+  for (FSNode *node in [nodeView selectedNodes]) {
+    /* The column view gives the folder itself when nothing in it is chosen. */
+    if ([node isEqual: shownNode] == NO) {
+      selected++;
+    }
+  }
+  room = [[[NSFileManager defaultManager] fileSystemAttributesAtPath: [shownNode path]]
+           objectForKey: NSFileSystemFreeSize];
+  return GWStatusBarText([[nodeView reps] count], selected,
+                         room ? FSNFinderSizeDescription([room unsignedLongLongValue], nil) : nil);
 }
 
 - (NSDictionary *)currentViewState

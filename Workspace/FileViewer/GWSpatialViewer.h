@@ -38,13 +38,13 @@
 @class DSStoreInfo;
 @class GWViewSettingsManager;
 
+@class GWViewerStatusBar;
+
 @interface GWSpatialViewer : GWViewerBase
 {
   NSView *mainView;
-  NSView *topBox;
+  GWViewerStatusBar *statusBar;
   BOOL showStatusBar; /* the item count line (bwsp ShowStatusBar) */
-  NSTextField *elementsLabel;
-  NSTextField *spaceLabel;
   GWViewerScrollView *scroll;
 
   NSString *viewType;

@@ -162,6 +162,9 @@ typedef enum
 - (void)setOpened:(BOOL)opened repOfNode:(FSNode *)anode;
 - (void)showAttributesInspector:(id)sender;
 - (void)toggleInspector:(id)sender;
+/* The status bar's line: how many items the folder shown holds, or how
+ * many of them are selected, and the room left on its disk. */
+- (NSString *)statusBarText;
 /* Hide Toolbar turns a browsing window into a spatial one for the same
  * folder, Show Toolbar a spatial window into a browsing one: the windows
  * without a toolbar are the spatial ones. */

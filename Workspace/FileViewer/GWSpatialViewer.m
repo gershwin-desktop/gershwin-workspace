@@ -34,6 +34,7 @@
 #import "GSFileMetadata.h"
 #import "GWViewerPrefs.h"
 #import "GWSpatialViewer.h"
+#import "GWViewerStatusBar.h"
 #import "GWViewersManager.h"
 #import "GWViewerWindow.h"
 #import "GWViewerScrollView.h"
@@ -451,9 +452,7 @@ static BOOL hasLastExtents_ = NO;
   NSRect r = [[vwrwin contentView] bounds];
   float w = r.size.width;  // Width of the window's content view bounds, used for calculating subview positions and sizes
   float h = r.size.height; // Height of the window's content view bounds, used for layout calculations
-  int boxh = 16;           // Height of the top box containing the info labels
-  int labelw = 106;        // Width of the elements and space labels, determines their horizontal extent
-  int labelh = 12;         // Height of the labels, vertically centered within boxh
+  int boxh = [GWViewerStatusBar preferredHeight]; // Height of the status bar along the top
   int margin = 0;          // Margin spacing around elements (currently zero), controls padding
   unsigned int resizeMask; // Bitmask for autoresizing behavior of subviews, controls how they resize with the window
   BOOL hasScroller;        // Flag indicating if the scroll view should have a vertical scroller, based on view type (Icon/List have it, Browser does not)
@@ -461,48 +460,16 @@ static BOOL hasLastExtents_ = NO;
   mainView = [[NSView alloc] initWithFrame: r];
   [mainView setAutoresizingMask: (NSViewWidthSizable | NSViewHeightSizable)];
 
-  r = NSMakeRect(0, h - boxh, w, boxh);
-  topBox = [[NSView alloc] initWithFrame: r];
-  resizeMask = NSViewNotSizable | NSViewWidthSizable | NSViewMinYMargin;
-  [topBox setAutoresizingMask: resizeMask];
-  [topBox setAutoresizesSubviews: YES];
-  [topBox setHidden: !showStatusBar];
-  [mainView addSubview: topBox];
-  RELEASE (topBox);
-
-  // Elements label on the left, vertically centered
-  r = NSMakeRect(margin + 4, (boxh - labelh) / 2, labelw, labelh);
-  elementsLabel = [[NSTextField alloc] initWithFrame: r];
-  [elementsLabel setFont: [NSFont systemFontOfSize: 10]];
-  [elementsLabel setAlignment: NSLeftTextAlignment];
-  [elementsLabel setDrawsBackground: NO];
-  [elementsLabel setTextColor: [NSColor controlShadowColor]];
-  [elementsLabel setBezeled: NO]; 
-  [elementsLabel setEditable: NO]; 
-  [elementsLabel setSelectable: NO];
-  resizeMask = NSViewNotSizable | NSViewMaxXMargin;
-  [elementsLabel setAutoresizingMask: resizeMask];
-  [topBox addSubview: elementsLabel];
-  RELEASE (elementsLabel);
-
   /* The path-component popup has been moved to the window titlebar.
    * The WindowManager reads _GW_SPATIAL_PATH atom and shows the popup
    * when the user modifier-clicks on the title. */
-
-  // Space label on the right, same vertical position as elements label
-  r = NSMakeRect(w - labelw - margin - 2 - 4, (boxh - labelh) / 2, labelw, labelh);
-  spaceLabel = [[NSTextField alloc] initWithFrame: r];
-  [spaceLabel setFont: [NSFont systemFontOfSize: 10]];
-  [spaceLabel setAlignment: NSRightTextAlignment];
-  [spaceLabel setDrawsBackground: NO];
-  [spaceLabel setTextColor: [NSColor controlShadowColor]];
-  [spaceLabel setBezeled: NO]; 
-  [spaceLabel setEditable: NO]; 
-  [spaceLabel setSelectable: NO];
-  resizeMask = NSViewNotSizable | NSViewMinXMargin;
-  [spaceLabel setAutoresizingMask: resizeMask];
-  [topBox addSubview: spaceLabel];
-  RELEASE (spaceLabel);
+  r = NSMakeRect(0, h - boxh, w, boxh);
+  statusBar = [[GWViewerStatusBar alloc] initWithFrame: r];
+  resizeMask = NSViewNotSizable | NSViewWidthSizable | NSViewMinYMargin;
+  [statusBar setAutoresizingMask: resizeMask];
+  [statusBar setHidden: !showStatusBar];
+  [mainView addSubview: statusBar];
+  RELEASE (statusBar);
 
   r = NSMakeRect(margin, 0, w - (margin * 2), h - boxh);
   scroll = [[GWViewerScrollView alloc] initWithFrame: r inViewer: self];
@@ -545,7 +512,7 @@ static BOOL hasLastExtents_ = NO;
   NSRect r = [mainView bounds];
   CGFloat w = r.size.width;
   CGFloat h = r.size.height;
-  int boxh = showStatusBar ? 16 : 0;
+  int boxh = showStatusBar ? [GWViewerStatusBar preferredHeight] : 0;
   NSRect sr, pr;
 
   if (showInspector)
@@ -586,7 +553,8 @@ static BOOL hasLastExtents_ = NO;
   if (showStatusBar == shown)
     return;
   showStatusBar = shown;
-  [topBox setHidden: !shown];
+  [statusBar setHidden: !shown];
+  [self updeateInfoLabels];
   [self updatePreviewPaneForCurrentType];
   /* The icons keep their distance from the top edge, which just moved. */
   [nodeView resizeWithOldSuperviewSize: [nodeView bounds].size];
@@ -914,35 +882,9 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)updeateInfoLabels
 {
-  NSArray *reps;
-  NSString *labelstr;
-  NSDictionary *attributes;
-  NSNumber *freefs;
-
-  reps = [nodeView reps];
-  labelstr = [NSString stringWithFormat: @"%lu ", (reps ? [reps count] : 0)];
-  labelstr = [labelstr stringByAppendingString: NSLocalizedString(@"elements", @"")];
-
-  [elementsLabel setStringValue: labelstr];
-
-  attributes = [[NSFileManager defaultManager] fileSystemAttributesAtPath: [[nodeView shownNode] path]];
-	freefs = [attributes objectForKey: NSFileSystemFreeSize];
-
-	if (freefs == nil) {  
-		labelstr = @"";
-	} else {
-    unsigned long long freeSize = [freefs unsignedLongLongValue];
-
-    // Remove systemType check as method doesn't exist
-    // Default behavior without system-specific adjustments
-    // Note: Original code had system-specific size adjustments
-    
-		labelstr = [NSString stringWithFormat: @"%@ %@", 
-                                      sizeDescription(freeSize),
-                                            NSLocalizedString(@"free", @"")];
-	}
-
-  [spaceLabel setStringValue: labelstr];
+  if (showStatusBar) {
+    [statusBar setText: [self statusBarText]];
+  }
 }
 
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo
