@@ -126,3 +126,8 @@ t_DockBounceLiveness_OBJC_FILES += ../../Workspace/GWProcessMonitor.m \
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
+
+# t_DockServiceConnection compiles DockService.m in-process to see which
+# connection the Dock service is vended on.
+t_DockServiceConnection_OBJC_FILES += ../../Workspace/GWProcessOwnership.m
+t_DockServiceConnection_TOOL_LIBS += -lgnustep-gui
