@@ -89,7 +89,6 @@
 @end
 
 
-BOOL subpath(NSString *p1, NSString *p2);
 NSString *pathsep(void);
 NSString *removePrefix(NSString *path, NSString *prefix);
 

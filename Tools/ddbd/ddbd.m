@@ -409,22 +409,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
 @end
 
 
-BOOL subpath(NSString *p1, NSString *p2)
-{
-  NSUInteger l1 = [p1 length];
-  NSUInteger l2 = [p2 length];  
-
-  if ((l1 > l2) || ([p1 isEqualToString: p2])) {
-    return NO;
-  } else if ([[p2 substringToIndex: l1] isEqualToString: p1]) {
-    if ([[p2 pathComponents] containsObject: [p1 lastPathComponent]]) {
-      return YES;
-    }
-  }
-
-  return NO;
-}
-
 NSString *pathsep(void)
 {
   static NSString *separator = nil;

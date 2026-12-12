@@ -22,12 +22,6 @@ pathsep(void)
   return @"/";
 }
 
-BOOL
-subpath(NSString *p1, NSString *p2)
-{
-  return NO;
-}
-
 NSString *
 removePrefix(NSString *path, NSString *prefix)
 {

@@ -23,7 +23,19 @@
  */
 
 #include "DDBMDStorage.h"
-#include "ddbd.h"
+
+/* Whether fullpath names a file inside the storage at base. The path is
+ * standardized first, so ".." cannot lead out of the storage, and base must
+ * end at a separator in it: a sibling whose name starts with the storage's
+ * name (".../store2") is not inside it. */
+static BOOL isInsideStorage(NSString *base, NSString *fullpath)
+{
+  NSString *path = [fullpath stringByStandardizingPath];
+  NSString *prefix = [[base stringByStandardizingPath] stringByAppendingString: @"/"];
+
+  return [path length] > [prefix length] && [path hasPrefix: prefix];
+}
+
 
 @implementation	DDBMDStorage
 
@@ -270,7 +282,7 @@
 
   exists = [fm fileExistsAtPath: fullpath isDirectory: &isdir];
 
-  if ((exists && (isdir == NO)) && subpath(basePath, fullpath)) {
+  if ((exists && (isdir == NO)) && isInsideStorage(basePath, fullpath)) {
     [fm removeFileAtPath: fullpath handler: nil];
   } else {
     [NSException raise: NSInvalidArgumentException
