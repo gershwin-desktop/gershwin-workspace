@@ -987,6 +987,14 @@ FSNDrawLabelDot(NSRect dotRect, NSColor *color)
   [dp stroke];
 }
 
+NSRect
+FSNLabelDotRect(NSRect iconFrame, CGFloat size, CGFloat margin, BOOL flipped)
+{
+  CGFloat y = flipped ? (NSMaxY(iconFrame) - margin - size) : (NSMinY(iconFrame) + margin);
+
+  return NSMakeRect(NSMaxX(iconFrame) - margin - size, y, size, size);
+}
+
 /* The dot in front of a label's name in a menu: the size of a small
  * menu icon, the dot standing clear of the shadow drawn under it.  None
  * gets an image as large with nothing in it, so all the names line up. */

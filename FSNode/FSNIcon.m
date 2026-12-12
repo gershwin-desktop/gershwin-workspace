@@ -1403,12 +1403,8 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
       if (tagColor)
         {
-          // Small colored dot in the bottom-right corner of the icon
-          CGFloat dotSize = 10.0;
-          CGFloat dotMargin = 2.0;
-          NSRect dotRect = NSMakeRect(icnBounds.origin.x + icnBounds.size.width - dotSize - dotMargin,
-                                      icnBounds.origin.y + dotMargin,
-                                      dotSize, dotSize);
+          NSRect dotRect = FSNLabelDotRect(icnBounds, 10.0, 2.0, [self isFlipped]);
+
           FSNDrawLabelDot(dotRect, tagColor);
         }
 

@@ -28,3 +28,7 @@ t_FSNBrowserCellFocus_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curr
 ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata
 t_FSNLabelMenuItems_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                  -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui
+
+# Where a label's dot goes on an icon, from the built framework.
+t_FSNLabelDotRect_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                               -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui

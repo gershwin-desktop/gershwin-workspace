@@ -425,18 +425,20 @@ static id <DesktopApplication> desktopApp = nil;
        * in the column with the keys: it gets no dotted frame. */
       [self setShowsFirstResponder: showsFirstResponder];
 
-      /* Draw tag color dot (Finder label) - drawn last so it's on top */
+      /* The label's dot, last so it is on top. In a flipped column
+       * icon_rect's origin is the icon's bottom edge, where it is
+       * composited from, so the frame starts one height above it. */
       if (tagColor && !NSIsEmptyRect(icon_rect))
         {
-          CGFloat dotSize = 8.0;
-          CGFloat dotMarginX = 1.0;
-          CGFloat dotMarginY = 12.0;
-          NSRect dotRect = NSMakeRect(
-            icon_rect.origin.x + icon_rect.size.width - dotSize - dotMarginX,
-            icon_rect.origin.y + dotMarginY,
-            dotSize, dotSize);
+          BOOL flipped = [controlView isFlipped];
+          NSRect iconFrame = icon_rect;
+
+          if (flipped)
+            {
+              iconFrame.origin.y -= NSHeight(icon_rect);
+            }
           [controlView lockFocus];
-          FSNDrawLabelDot(dotRect, tagColor);
+          FSNDrawLabelDot(FSNLabelDotRect(iconFrame, 8.0, 1.0, flipped), tagColor);
           [controlView unlockFocus];
         }
 

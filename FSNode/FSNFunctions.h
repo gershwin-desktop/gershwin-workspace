@@ -196,6 +196,11 @@ void FSNScrollViewToEdge(NSView *view, BOOL top);
  * unchanged.  No-op when color is nil. */
 void FSNDrawLabelDot(NSRect dotRect, NSColor *color);
 
+/* Where a label's dot of "size" goes on an icon drawn in "iconFrame": in
+ * its lower right corner, "margin" in from both edges. "flipped" is the
+ * drawing view's, so the bottom edge is found either way. */
+NSRect FSNLabelDotRect(NSRect iconFrame, CGFloat size, CGFloat margin, BOOL flipped);
+
 /* The items of a menu that sets a file's label: None, then the seven
  * colors, in the order of the label numbers, each with its number as its
  * tag and a dot of its color in front of its name (None has an empty
