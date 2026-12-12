@@ -1853,13 +1853,11 @@ static id<FSNPreviewProvider> previewProvider = nil;
       [self reloadFromColumn: bc];     
       
       if ([[self window] isKeyWindow]) {
-        BOOL selectCell = NO;
-      
-        if ([operation isEqual: @"WorkspaceCreateFileOperation"]
-                || [operation isEqual: @"WorkspaceCreateDirOperation"]) {  
-          selectCell = YES;
-          
-        } else if ([operation isEqual: @"WorkspaceRenameOperation"]) { 
+        /* What was pasted, dropped, duplicated, put back or made comes
+         * up selected, as in the other views. */
+        BOOL selectCell = FSNOperationSelectsArrivals (operation);
+
+        if ([operation isEqual: @"WorkspaceRenameOperation"]) { 
           NSString *newname = [files objectAtIndex: 0];
           NSString *newpath = [destination stringByAppendingPathComponent: newname];
           

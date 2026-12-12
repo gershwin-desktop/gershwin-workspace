@@ -136,6 +136,14 @@ int main(void)
     PASS([[FSNRenameController sharedController] isEditing],
          "column view: with its name open for typing");
     [[FSNRenameController sharedController] commitActiveEditing];
+
+    /* A duplicate comes up selected in columns as in the other views. */
+    [@"x" writeToFile:[dir stringByAppendingPathComponent:@"old copy.txt"] atomically:NO];
+    [browser nodeContentsDidChange:operation(NSWorkspaceDuplicateOperation, dir,
+                                             [NSArray arrayWithObject:@"old copy.txt"])];
+    PASS_EQUAL([browser selectedPaths],
+               [NSArray arrayWithObject:[dir stringByAppendingPathComponent:@"old copy.txt"]],
+               "column view: a duplicate comes up selected");
     [browser removeFromSuperview];
     [browser release];
   }
