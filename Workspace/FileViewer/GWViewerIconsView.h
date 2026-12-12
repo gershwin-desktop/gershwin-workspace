@@ -36,5 +36,9 @@
 
 - (id)initForViewer:(id)vwr;
 
+/* The viewer is going away: the view can outlive it in its closed window,
+ * and must not message it any more. */
+- (void)viewerWillDeallocate;
+
 @end
 

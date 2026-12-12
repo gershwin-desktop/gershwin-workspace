@@ -123,6 +123,9 @@ static BOOL hasLastExtents_ = NO;
      notification (network services arrive from a background thread) would
      otherwise make it message this freed viewer. */
   [sidebar viewerWillDeallocate];
+  /* So does the node view, which a defaults change still reloads, and its
+     reload reports to the viewer. */
+  [nodeView viewerWillDeallocate];
   [toolbarController invalidate];
   RELEASE (toolbarController);
 

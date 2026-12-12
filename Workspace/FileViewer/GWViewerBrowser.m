@@ -60,6 +60,11 @@
   return self;
 }
 
+- (void)viewerWillDeallocate
+{
+  viewer = nil;
+}
+
 - (void)notifySelectionChange:(NSArray *)newsel
 {
   if (newsel)

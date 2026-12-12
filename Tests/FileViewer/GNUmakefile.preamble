@@ -146,5 +146,10 @@ t_GWViewerStatusBarKey_TOOL_LIBS += -lgnustep-gui
 # t_GWVolumeID includes GWVolumeID.m, which reads mount tables through FSNode.
 t_GWVolumeID_OBJC_FILES += ../../FSNode/FSNMountTable.m
 
+# t_GWViewerListViewViewer includes GWViewerListView.m and reloads a real
+# list view.
+t_GWViewerListViewViewer_INCLUDE_DIRS += -I../../Workspace/Desktop
+t_GWViewerListViewViewer_TOOL_LIBS += -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
