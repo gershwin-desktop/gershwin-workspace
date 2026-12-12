@@ -8,14 +8,13 @@
  * released. */
 
 #import <Foundation/Foundation.h>
+#import <Foundation/NSDebug.h>
 #import "Testing.h"
 #import "MDKQuery.h"
 #include <stdlib.h>
 #include <sys/resource.h>
 
-#ifndef GW_LEAK_ROUNDS
-#define GW_LEAK_ROUNDS 20000
-#endif
+static const int Rounds = 20000;
 
 static long maxRSSKB(void)
 {
@@ -34,6 +33,10 @@ int main(void)
   long after;
   int i;
 
+  /* gnustep-tests keeps every freed object as a zombie, which would grow
+   * the process here; what this test measures is what is never freed. */
+  NSZombieEnabled = NO;
+
   /* MDKQuery writes its attribute defaults on first use. */
   setenv("GNUSTEP_USER_DEFAULTS_DIR", [tmp fileSystemRepresentation], 1);
   [[NSFileManager defaultManager] createDirectoryAtPath: tmp
@@ -48,7 +51,7 @@ int main(void)
   }
 
   before = maxRSSKB();
-  for (i = 0; i < GW_LEAK_ROUNDS; i++) {
+  for (i = 0; i < Rounds; i++) {
     CREATE_AUTORELEASE_POOL(inner);
     MDKQuery *q = [MDKQuery queryFromString:
       @"GSMDItemFSSize >= 5 && GSMDItemTextContent == \"hello\"cd" inDirectories: nil];
@@ -59,7 +62,7 @@ int main(void)
     RELEASE(inner);
   }
   after = maxRSSKB();
-  PASS(i == GW_LEAK_ROUNDS, "the query is built");
+  PASS(i == Rounds, "the query is built");
   /* Four statements of some 200 bytes each leaked per query came to more
    * than 15 MB over 20000 queries. */
   PASS(after - before < 4096, "building 20000 queries does not grow the process (%ld KB)",
