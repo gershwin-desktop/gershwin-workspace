@@ -30,8 +30,15 @@
 #import "Workspace.h"
 #import "GWDesktopView.h"
 #import "Dock.h"
+#import "GWImageFileWell.h"
 
 static NSString *nibName = @"DesktopPref";
+
+@interface DesktopPref ()
+- (void)takeImageFileDrops;
+- (void)useImageAtPath:(NSString *)path;
+- (void)setImageControlsEnabled:(BOOL)enabled;
+@end
 
 @implementation DesktopPref
 
@@ -73,8 +80,7 @@ static NSString *nibName = @"DesktopPref";
 	  [colorWell setColor: [[manager desktopView] currentColor]];
 
 	  // Background image
-	  [imageView setEditable: NO];
-	  [imageView setImageScaling: NSScaleProportionally];
+	  [self takeImageFileDrops];
 
 	  impath = [[manager desktopView] backImagePath];
 	  if (impath) {
@@ -88,9 +94,7 @@ static NSString *nibName = @"DesktopPref";
 	  [imagePosMatrix selectCellAtRow: [[manager desktopView] backImageStyle] column: 0];
 
 	  BOOL useImage = [[manager desktopView] useBackImage];
-	  [imageView setEnabled: useImage];
-	  [chooseImageButt setEnabled: useImage];
-	  [imagePosMatrix setEnabled: useImage];
+	  [self setImageControlsEnabled: useImage];
 	  [useImageSwitch setState: useImage ? NSOnState : NSOffState];
 
 	  // General
@@ -210,30 +214,49 @@ static NSString *nibName = @"DesktopPref";
                                      types: [NSImage imageFileTypes]];
                                      
   if (result == NSOKButton) {
-    CREATE_AUTORELEASE_POOL (pool);
-    NSString *impath = [openPanel filename];
-    NSImage *image = [[NSImage alloc] initWithContentsOfFile: impath];
-
-    if (image) {
-      [imageView setImage: image];
-      ASSIGN (imagePath, impath);
-      ASSIGN (imagesDir, [imagePath stringByDeletingLastPathComponent]);
-      RELEASE (image);
-    }
-    
-    RELEASE (pool);
-  }
-
-  if (imagePath) {  
-    [[manager desktopView] setBackImageAtPath: imagePath];
-    [imagePosMatrix selectCellAtRow: [[manager desktopView] backImageStyle] 
-                             column: 0];
+    [self useImageAtPath: [openPanel filename]];
   }
 }
 
+- (void)useImageAtPath:(NSString *)path
+{
+  CREATE_AUTORELEASE_POOL (pool);
+  NSImage *image = [[NSImage alloc] initWithContentsOfFile: path];
+
+  if (image) {
+    [imageView setImage: image];
+    ASSIGN (imagePath, path);
+    ASSIGN (imagesDir, [imagePath stringByDeletingLastPathComponent]);
+    RELEASE (image);
+    [[manager desktopView] setBackImageAtPath: imagePath];
+    [imagePosMatrix selectCellAtRow: [[manager desktopView] backImageStyle]
+                             column: 0];
+  }
+  RELEASE (pool);
+}
+
+/* Sent by the preview when an image file is dropped on it. */
 - (IBAction)setImage:(id)sender
 {
-  // FIXME: Handle image dropped on image view?
+  [self useImageAtPath: [sender droppedPath]];
+}
+
+/* The nib's preview is a plain image view, which takes only picture data;
+ * one that takes image files stands in its place. */
+- (void)takeImageFileDrops
+{
+  GWImageFileWell *well = [[GWImageFileWell alloc] initWithFrame: [imageView frame]];
+
+  [well setAutoresizingMask: [imageView autoresizingMask]];
+  [well setImageFrameStyle: [imageView imageFrameStyle]];
+  [well setImageScaling: NSScaleProportionally];
+  /* Taking the preview away would leave the desktop as it is. */
+  [well setAllowsCutCopyPaste: NO];
+  [well setTarget: self];
+  [well setAction: @selector(setImage:)];
+  [[imageView superview] replaceSubview: imageView with: well];
+  imageView = well;
+  RELEASE (well);
 }
 
 - (IBAction)setImageStyle:(id)sender
@@ -249,9 +272,17 @@ static NSString *nibName = @"DesktopPref";
 {
   BOOL useImage = ([sender state] == NSOnState);
   [[manager desktopView] setUseBackImage: useImage];
-  [imageView setEnabled: useImage];
-  [chooseImageButt setEnabled: useImage];
-  [imagePosMatrix setEnabled: useImage];
+  [self setImageControlsEnabled: useImage];
+}
+
+/* The preview takes dropped images only while a picture is in use, as the
+ * Choose button does. */
+- (void)setImageControlsEnabled:(BOOL)enabled
+{
+  [imageView setEnabled: enabled];
+  [imageView setEditable: enabled];
+  [chooseImageButt setEnabled: enabled];
+  [imagePosMatrix setEnabled: enabled];
 }
 
 

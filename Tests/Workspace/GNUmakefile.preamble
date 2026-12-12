@@ -154,3 +154,8 @@ t_CompletionFieldFolders_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/C
 # What the menu bar leaves on while a dialog runs: editing its text.
 t_GWModalEditMenu_OBJC_FILES += ../../Workspace/GWModalEditMenu.m
 t_GWModalEditMenu_TOOL_LIBS += -lgnustep-gui
+
+# The desktop picture's preview, which takes an image file dropped on it.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Preferences
+t_GWImageFileWell_OBJC_FILES += ../../Workspace/Preferences/GWImageFileWell.m
+t_GWImageFileWell_TOOL_LIBS += -lgnustep-gui
