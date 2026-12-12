@@ -46,7 +46,9 @@
 @private
   NSMutableArray	*_urgentQueue;	/* FSNIconLoaderItem, FIFO */
   NSMutableArray	*_bulkQueue;	/* FSNIconLoaderItem, FIFO */
-  NSMutableSet		*_pendingKeys;	/* "client|path" dedup */
+  NSMutableDictionary	*_itemsByKey;	/* "client|path" -> pending item */
+  NSMutableDictionary	*_itemsByClient; /* client pointer -> its items */
+  NSUInteger		_pendingCount;
   NSTimer		*_timer;
 }
 
@@ -54,14 +56,17 @@
 
 /* Queue a decoration pass for the node.  Urgent items are processed before
  * all bulk items.  A (client, node) pair already queued is not queued
- * again.  The client is retained until the item is processed or cancelled;
- * clients must -cancelClient: themselves in -dealloc. */
+ * again, but an urgent request moves a bulk one ahead.  The client is not
+ * retained, so a closed window's icons go away with it: clients must
+ * -cancelClient: themselves in -dealloc. */
 - (void)enqueueNode:(FSNode *)node
              client:(id <FSNDecorationClient>)client
              urgent:(BOOL)urgent;
 
 /* Drop every pending item of the client (call from -dealloc and whenever
- * the client's whole contents are replaced without a generation change). */
+ * the client's whole contents are replaced without a generation change).
+ * Costs as much as the client has items, not the whole queue: a window of
+ * thousands of icons cancels each of them as it closes. */
 - (void)cancelClient:(id <FSNDecorationClient>)client;
 
 /* Number of queued items (urgent + bulk). */
