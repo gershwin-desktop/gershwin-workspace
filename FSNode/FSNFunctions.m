@@ -1004,6 +1004,15 @@ void showAlertNoPermission(Class c, NSString *name)
                   name);
 }
 
+BOOL FSNOpensContentsAtPath(NSString *path)
+{
+  NSString *type = [[[NSFileManager defaultManager] fileAttributesAtPath: path
+                                                            traverseLink: YES] fileType];
+
+  return [type isEqualToString: NSFileTypeRegular]
+         || [type isEqualToString: NSFileTypeDirectory];
+}
+
 void FSNShowCannotOpenAlert(NSString *name)
 {
   NSRunAlertPanel(NSLocalizedString(@"Error", @""),

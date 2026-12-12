@@ -179,6 +179,10 @@ main(void)
     PASS(![fm _copyFile: at(@"links/swapped") toFile: at(@"links/out") handler: nil]
          && ![plain fileExistsAtPath: at(@"links/out")],
          "a source that became a link meanwhile is not read through");
+    mkfifo([at(@"links/fifo") fileSystemRepresentation], 0600);
+    PASS(![fm _copyFile: at(@"links/fifo") toFile: at(@"links/fifo-copy") handler: nil]
+         && ![plain fileExistsAtPath: at(@"links/fifo-copy")],
+         "a source that became a FIFO meanwhile is refused without waiting for a writer");
   END_SET("links in the way")
 
   /* A set-user-ID program must not exist, still owned by whoever copies

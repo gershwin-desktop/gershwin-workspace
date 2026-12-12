@@ -2157,6 +2157,15 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   BOOL success;
   NSURL *aURL;
 
+  /* Everything below reads the item to tell what it is, which a FIFO
+     would block on for good. */
+  if ([fm fileExistsAtPath: fullPath] && !FSNOpensContentsAtPath(fullPath)) {
+    NSRunAlertPanel(nil,
+                    NSLocalizedString(@"\"%@\" is a special file, not a document, and cannot be opened.", @""),
+                    NSLocalizedString(@"OK", @""),
+                    nil, nil, [fm displayNameAtPath: fullPath]);
+    return NO;
+  }
 
 #ifdef HAVE_MDKIT
   /* A smart folder opens as a folder window showing what it finds, not

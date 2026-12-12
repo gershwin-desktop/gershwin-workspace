@@ -192,6 +192,11 @@ NSArray *makePathsSelection(NSArray *selnodes);
 
 double myrintf(double a);
 
+/* YES when what path leads to, through links, is a file or a folder.
+ * Anything else is not opened: reading a FIFO waits for a writer that may
+ * never come, and a device or a socket is no document. */
+BOOL FSNOpensContentsAtPath(NSString *path);
+
 /* The one place that tells the user an item could not be opened. */
 void FSNShowCannotOpenAlert(NSString *name);
 
