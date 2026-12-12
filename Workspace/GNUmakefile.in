@@ -233,6 +233,7 @@ VolumeManager.m \
 LowDiskWarn.m \
 GWUnmountHelper.m \
 GWToolPath.m \
+GWTerminationSignal.m \
 GWVolumeNaming.m \
 GWArchiveOperation.m \
 GWFontWatcher.m \

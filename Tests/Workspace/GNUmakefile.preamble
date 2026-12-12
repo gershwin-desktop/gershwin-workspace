@@ -177,3 +177,6 @@ t_GWCommandWindow_TOOL_LIBS += -lgnustep-gui
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
+# GWTerminationSignal.m sends -terminate: to NSApp.
+t_GWTerminationSignal_TOOL_LIBS += -lgnustep-gui
+t_GWTerminationSignal_OBJC_FILES += ../../Workspace/GWTerminationSignal.m

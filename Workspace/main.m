@@ -29,6 +29,7 @@
 #import <GNUstepBase/GNUstep.h>
 #include <unistd.h>
 #import "GWOOMProtection.h"
+#import "GWTerminationSignal.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,7 +111,11 @@ int main(int argc, char **argv, char **env)
   }
   
 	NSApplication *app = [NSApplication sharedApplication];
-  
+
+  /* After the backend has installed its own handler, which would end
+   * Workspace from inside the signal handler (GWTerminationSignal.h). */
+  GWTerminateOnSignalsFromRunLoop();
+
   [app setDelegate: gw];    
 	[app run];
 	RELEASE (pool);
