@@ -43,7 +43,7 @@
 
 "Tools" = "Outils";
 
-"Type" = "Type";
+"Kind" = "Type";
 
 "You can't rename an object that is in the Recycler" = "Vous ne pouvez renommer un objet dans la corbeille";
 

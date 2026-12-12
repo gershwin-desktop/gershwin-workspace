@@ -43,7 +43,7 @@
 
 "Tools" = "Tools";
 
-"Type" = "Type";
+"Kind" = "Kind";
 
 "You can't rename an object that is in the Recycler" = "Items in the Trash can’t be renamed.";
 

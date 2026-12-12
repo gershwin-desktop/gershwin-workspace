@@ -41,7 +41,7 @@
 
 "Tools" = "Werkzeuge";
 
-"Type" = "Typ";
+"Kind" = "Typ";
 
 "You can't rename an object that is in the Recycler" = "Objekte im Papierkorb können nicht umbenannt werden.";
 

@@ -193,6 +193,9 @@ int main(void)
   PASS(textFits(view, FSNInfoKindType, @"Plain Text Document") &&
            textFits(view, FSNInfoKindType, @"Rich Text Document"),
        "the Type column shows a document kind uncut");
+  PASS([[[[view tableColumnWithIdentifier:[NSNumber numberWithInt:FSNInfoKindType]] headerCell]
+           stringValue] isEqual:@"Kind"],
+       "the kind column is titled Kind, as View Options and Get Info name it");
   PASS(datesFit(view), "the Date Modified column shows a date with its time");
   PASS(sizesFit(view), "the Size column shows every size uncut");
   PASS([(FSNTextCell *)[[view tableColumnWithIdentifier:[NSNumber numberWithInt:FSNInfoKindType]]

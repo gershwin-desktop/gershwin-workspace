@@ -883,7 +883,7 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
       [[column headerCell] setStringValue: NSLocalizedStringFromTableInBundle(@"Name", nil, [NSBundle bundleForClass:[FSNode class]], @"")];
       break;
     case FSNInfoKindType:
-      [[column headerCell] setStringValue: NSLocalizedStringFromTableInBundle(@"Type", nil, [NSBundle bundleForClass:[FSNode class]], @"")];
+      [[column headerCell] setStringValue: NSLocalizedStringFromTableInBundle(@"Kind", nil, [NSBundle bundleForClass:[FSNode class]], @"")];
       break;
     case FSNInfoDateType:
       [[column headerCell] setStringValue: NSLocalizedStringFromTableInBundle(@"Date Modified", nil, [NSBundle bundleForClass:[FSNode class]], @"")];

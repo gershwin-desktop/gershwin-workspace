@@ -43,7 +43,7 @@
 
 "Tools" = "Herramientas";
 
-"Type" = "Tipo";
+"Kind" = "Tipo";
 
 "You can't rename an object that is in the Recycler" = "No se puede cambiar el nombre de un objeto que se encuentra en la papelera";
 
