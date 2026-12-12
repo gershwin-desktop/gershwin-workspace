@@ -170,11 +170,11 @@
 "OpenDocument Text" = "OpenDocument Text";
 "Spreadsheet" = "Spreadsheet";
 
-"The name \"%@\" can't be used." = "The name \"%@\" can't be used.";
+"The name \"%@\" can't be used." = "The name “%@” can't be used.";
 
 "Try using a name with fewer characters or no punctuation marks." = "Try using a name with fewer characters or no punctuation marks.";
 
-"You don't have the necessary permission to rename \"%@\"." = "You don't have the necessary permission to rename \"%@\".";
+"You don't have the necessary permission to rename \"%@\"." = "You don't have the necessary permission to rename “%@”.";
 
 "Are you sure you want to use a name that begins with a dot \".\"?" = "Are you sure you want to use a name that begins with a dot \".\"?";
 
@@ -192,9 +192,9 @@
 
 "Remove" = "Remove";
 
-"The name \"%@\" is already taken. Please choose a different name." = "The name \"%@\" is already taken. Please choose a different name.";
+"The name \"%@\" is already taken. Please choose a different name." = "The name “%@” is already taken. Please choose a different name.";
 
 "System Disk" = "System Disk";
 "Trash" = "Trash";
 
-"The disk \"%@\" can't be renamed." = "The disk \"%@\" can't be renamed.";
+"The disk \"%@\" can't be renamed." = "The disk “%@” can't be renamed.";
