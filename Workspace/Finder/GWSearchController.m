@@ -83,7 +83,7 @@ static const NSTimeInterval kTypingDelay = 0.4;
   [engine stop];
   [resultsView removeResultPaths:[found paths]];
   [found removeAllPaths];
-  [bar setResultCount:0];
+  [self showResultCount];
   /* A search with nothing to look for would list every file. */
   if ([query hasCriteria]) {
     [engine searchPaths:[query searchPaths]
@@ -147,6 +147,14 @@ static const NSTimeInterval kTypingDelay = 0.4;
   return [NSString stringWithFormat:NSLocalizedString(@"Searching “%@”", @""), where];
 }
 
+/* The bar shows how many results there are, and the window is told so its
+ * status line can show the same. */
+- (void)showResultCount
+{
+  [bar setResultCount:[found count]];
+  [window searchControllerDidChangeResults:self];
+}
+
 - (void)resultsDidChange
 {
   NSMutableArray *gone = [NSMutableArray array];
@@ -163,7 +171,7 @@ static const NSTimeInterval kTypingDelay = 0.4;
       [found removePathsAtOrBelow:path];
     }
     [resultsView removeResultPaths:gone];
-    [bar setResultCount:[found count]];
+    [self showResultCount];
   }
 }
 
@@ -229,7 +237,7 @@ static const NSTimeInterval kTypingDelay = 0.4;
 
   if ([added count] > 0) {
     [resultsView addResultPaths:added];
-    [bar setResultCount:[found count]];
+    [self showResultCount];
   }
 }
 

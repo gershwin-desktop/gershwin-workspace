@@ -79,7 +79,6 @@
 {
   FSNode *shownNode = [nodeView shownNode];
   NSUInteger selected = 0;
-  NSNumber *room;
 
   for (FSNode *node in [nodeView selectedNodes]) {
     /* The column view gives the folder itself when nothing in it is chosen. */
@@ -87,10 +86,15 @@
       selected++;
     }
   }
-  room = [[[NSFileManager defaultManager] fileSystemAttributesAtPath: [shownNode path]]
-           objectForKey: NSFileSystemFreeSize];
-  return GWStatusBarText([[nodeView reps] count], selected,
-                         room ? FSNFinderSizeDescription([room unsignedLongLongValue], nil) : nil);
+  return GWStatusBarText([[nodeView reps] count], selected, [self statusBarRoomLeft]);
+}
+
+- (NSString *)statusBarRoomLeft
+{
+  NSNumber *room = [[[NSFileManager defaultManager]
+    fileSystemAttributesAtPath: [[nodeView shownNode] path]] objectForKey: NSFileSystemFreeSize];
+
+  return room ? FSNFinderSizeDescription([room unsignedLongLongValue], nil) : nil;
 }
 
 - (NSDictionary *)currentViewState

@@ -1806,6 +1806,19 @@ static BOOL hasLastExtents_ = NO;
   }
 }
 
+- (void)searchControllerDidChangeResults:(GWSearchController *)controller
+{
+  if (controller == search) {
+    [self updeateInfoLabels];
+  }
+}
+
+/* Search results can lie on any disk, so no room left is told for them. */
+- (NSString *)statusBarRoomLeft
+{
+  return search ? nil : [super statusBarRoomLeft];
+}
+
 - (void)searchControllerDidChangeTitle:(GWSearchController *)controller
 {
   if (controller == search) {

@@ -29,6 +29,8 @@
 - (void)searchControllerDidChangeTitle:(GWSearchController *)controller;
 /* The search bar's Save button was pressed. */
 - (void)searchControllerSave:(GWSearchController *)controller;
+/* The number of results changed. */
+- (void)searchControllerDidChangeResults:(GWSearchController *)controller;
 @end
 
 @interface GWSearchController : NSObject <GWSearchBarDelegate, GWSearchEngineDelegate> {
