@@ -3017,59 +3017,21 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)moveToTrash
 {
-  NSArray *vpaths = [ws mountedLocalVolumePaths];
-  NSMutableArray *umountPaths = [NSMutableArray array];
-  NSMutableArray *files = [NSMutableArray array];
-  NSMutableArray *filePaths = [NSMutableArray array];
-  NSUInteger i;
+  NSArray *filePaths = [self pathsLeftAfterEjectingVolumesInPaths: selectedPaths];
+  NSString *basePath;
 
-  for (i = 0; i < [selectedPaths count]; i++) {
-    NSString *path = [selectedPaths objectAtIndex: i];
-
-    if ([vpaths containsObject: path]) {
-      [umountPaths addObject: path];
-    } else {
-      [files addObject: [path lastPathComponent]];
-      [filePaths addObject: path];
-    }
-  }
-
-  for (i = 0; i < [umountPaths count]; i++) {
-    NSString *umpath = [umountPaths objectAtIndex: i];
-
-    // Don't allow ejecting root filesystem
-    if ([self isRootFilesystem: umpath]) {
-      NSString *err = NSLocalizedString(@"Error", @"");
-      NSString *msg = NSLocalizedString(@"You cannot eject the root filesystem", @"");
-      NSString *buttstr = NSLocalizedString(@"OK", @"");
-      NSRunAlertPanel(err, msg, buttstr, nil, nil);
-      continue;
-    }
-
-    /* Mark as expected unmount so the desktop does not show a spurious
-       "Volume Removed Unexpectedly" warning. */
-    [self noteUserInitiatedUnmountAtPath: umpath];
-    NSDictionary *unmountInfo = @{ @"NSDevicePath": umpath };
-    [[NSNotificationCenter defaultCenter]
-      postNotificationName:NSWorkspaceWillUnmountNotification
-                    object:ws
-                  userInfo:unmountInfo];
-    [ws unmountAndEjectDeviceAtPath: umpath];
-  }
-
-  if ([files count])
+  if ([filePaths count] == 0)
     {
-      NSString *basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
-
-      basePath = [basePath stringByDeletingLastPathComponent];
-
-      if (folderTakesChanges([self class], basePath) == NO)
-        {
-          return;
-        }
-
-      [self recycleFiles: files fromBasePath: basePath filePaths: filePaths];
+      return;
     }
+  basePath = [[filePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  if (folderTakesChanges([self class], basePath) == NO)
+    {
+      return;
+    }
+  [self recycleFiles: [filePaths valueForKey: @"lastPathComponent"]
+        fromBasePath: basePath
+           filePaths: filePaths];
 }
 
 - (void)noteUserInitiatedUnmountAtPath:(NSString *)path
@@ -6225,25 +6187,48 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   return roots;
 }
 
+/* The one place a user's eject request is carried out, so every way of
+ * asking for it refuses the root file system alike. */
+- (void)ejectVolumeAtPath:(NSString *)path
+{
+  if ([self isRootFilesystem: path]) {
+    NSRunAlertPanel(NSLocalizedString(@"Error", @""),
+                    NSLocalizedString(@"You cannot eject the root filesystem", @""),
+                    NSLocalizedString(@"OK", @""), nil, nil);
+    return;
+  }
+  [self unmountVolumeAtPath: path];
+}
+
 - (void)ejectVolumesAmongNodes:(NSArray *)nodes
 {
   NSUInteger i;
 
   for (i = 0; i < [nodes count]; i++) {
     FSNode *node = [nodes objectAtIndex: i];
-    NSString *path = [node path];
 
-    if ([node isMountPoint] == NO) {
-      continue;
+    if ([node isMountPoint]) {
+      [self ejectVolumeAtPath: [node path]];
     }
-    if ([self isRootFilesystem: path]) {
-      NSRunAlertPanel(NSLocalizedString(@"Error", @""),
-                      NSLocalizedString(@"You cannot eject the root filesystem", @""),
-                      NSLocalizedString(@"OK", @""), nil, nil);
-      continue;
-    }
-    [self unmountVolumeAtPath: path];
   }
+}
+
+- (NSArray *)pathsLeftAfterEjectingVolumesInPaths:(NSArray *)paths
+{
+  NSArray *vpaths = [ws mountedLocalVolumePaths];
+  NSMutableArray *others = [NSMutableArray arrayWithCapacity: [paths count]];
+  NSUInteger i;
+
+  for (i = 0; i < [paths count]; i++) {
+    NSString *path = [paths objectAtIndex: i];
+
+    if ([vpaths containsObject: path]) {
+      [self ejectVolumeAtPath: path];
+    } else {
+      [others addObject: path];
+    }
+  }
+  return others;
 }
 
 - (BOOL)unmountVolumeAtPath:(NSString *)path

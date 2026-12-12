@@ -357,6 +357,11 @@
  * alone. */
 - (void)ejectVolumesAmongNodes:(NSArray *)nodes;
 
+/* Moving a mounted volume to the Trash ejects it: ejects the volumes among
+ * paths, refusing the root file system as above, and returns the other
+ * paths, which are the ones to recycle. */
+- (NSArray *)pathsLeftAfterEjectingVolumesInPaths:(NSArray *)paths;
+
 /* Directories under which removable / user-mounted volumes appear.
    Returns the per-user-resolved list in priority order:
    /media, /Volumes, /run/media/$user, /media/$user. */

@@ -2227,60 +2227,31 @@ x += 6; \
              }
         } 
     }
-  else if (isTrashIcon) // FIXME this is largely similar to RecyclerIcon ####
+  else if (isTrashIcon)
     {
-      NSArray *vpaths = [ws mountedLocalVolumePaths];
-      NSMutableArray *files = [NSMutableArray array];
-      NSMutableArray *umountPaths = [NSMutableArray array];
-      NSMutableDictionary *opinfo = [NSMutableDictionary dictionary];
-      
-      for (i = 0; i < [paths count]; i++)
+      NSArray *filePaths = [[Workspace gworkspace] pathsLeftAfterEjectingVolumesInPaths: paths];
+      NSMutableDictionary *opinfo;
+      NSString *fromPath;
+
+      if ([filePaths count] == 0)
         {
-          NSString *srcpath = [paths objectAtIndex: i];
-          
-          if ([vpaths containsObject: srcpath])
-            {
-              [umountPaths addObject: srcpath];
-            }
-          else
-            {
-              [files addObject: [srcpath lastPathComponent]];
-            }
+          return;
         }
-      
-    for (i = 0; i < [umountPaths count]; i++)
-      {
-        NSString *umpath = [umountPaths objectAtIndex: i];
-        
-        // Don't allow ejecting root filesystem
-        if ([[Workspace gworkspace] isRootFilesystem: umpath]) {
-          NSString *err = NSLocalizedString(@"Error", @"");
-          NSString *msg = NSLocalizedString(@"You cannot eject the root filesystem", @"");
-          NSString *buttstr = NSLocalizedString(@"OK", @"");
-          NSRunAlertPanel(err, msg, buttstr, nil, nil);
-          continue;
-        }
-        
-        // Use unified unmount method
-        [[Workspace gworkspace] unmountVolumeAtPath: umpath];
-      }
-    
-    if ([files count])
-      {
-        NSString *fromPath = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
-        
-        if (FSNCanChangeDirectoryWithAuthorization(fromPath) == NO) {
+      fromPath = [[filePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
+      if (FSNCanChangeDirectoryWithAuthorization(fromPath) == NO)
+        {
           showAlertNoPermission([self class], fromPath);
           return;
         }
-        
-        [opinfo setObject: NSWorkspaceRecycleOperation forKey: @"operation"];
-        [opinfo setObject: fromPath forKey: @"source"];
-        [opinfo setObject: [node path] forKey: @"destination"];
-        [opinfo setObject: files forKey: @"files"];
-        
-        [[GWDesktopManager desktopManager] performFileOperation: opinfo];
-      }
+
+      /* A plain recycle rather than Move to Trash's: the dragged icons
+       * have already been carried to the Trash, so none fly there. */
+      opinfo = [NSMutableDictionary dictionary];
+      [opinfo setObject: NSWorkspaceRecycleOperation forKey: @"operation"];
+      [opinfo setObject: fromPath forKey: @"source"];
+      [opinfo setObject: [node path] forKey: @"destination"];
+      [opinfo setObject: [filePaths valueForKey: @"lastPathComponent"] forKey: @"files"];
+      [[GWDesktopManager desktopManager] performFileOperation: opinfo];
     }
 }
 
