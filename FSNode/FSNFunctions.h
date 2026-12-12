@@ -120,6 +120,11 @@ NSString *FSNGroupedInteger(long long number, NSString *groupingSeparator);
  * as its size), 0 when there is no such file.  Symbolic links are not followed. */
 unsigned long long FSNAllocatedSizeOfPath(NSString *path);
 
+/* Whether a file operation brings items into its destination that the
+ * user then wants to see selected there: those pasted, dropped, duplicated
+ * or put back. */
+BOOL FSNOperationSelectsArrivals(NSString *operation);
+
 NSArray *makePathsSelection(NSArray *selnodes);
 
 double myrintf(double a);

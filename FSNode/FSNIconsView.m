@@ -3130,8 +3130,24 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   [self tile];
   /* Persist positions of any items added to this open window (honor views). */
   [self persistStoredPositionsForIcons: newlyAdded];
+  [self selectItemsBroughtInBy: info];
   [self setNeedsDisplay: YES];
   [self selectionDidChange];
+}
+
+/* Items pasted, dropped, duplicated or put back into the folder shown come
+ * up selected, so the user sees at once what arrived. */
+- (void)selectItemsBroughtInBy:(NSDictionary *)opinfo
+{
+  NSString *destination = [opinfo objectForKey: @"destination"];
+
+  if ([destination isEqual: [node path]]
+      && FSNOperationSelectsArrivals ([opinfo objectForKey: @"operation"]))
+    {
+      [self selectRepsOfPaths:
+              [destination stringsByAppendingPaths: [opinfo objectForKey: @"files"]]];
+      [self scrollSelectionToVisible];
+    }
 }
 
 - (void)watchedPathChanged:(NSDictionary *)info

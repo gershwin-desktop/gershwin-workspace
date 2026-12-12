@@ -185,6 +185,10 @@ t_FSNIconRepForSide_TOOL_LIBS += -lgnustep-gui
 t_FSNListColumnsFit_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                  -lgnustep-gui
 
+# The list and icon views selecting what arrives, against the built framework.
+t_FSNSelectAfterCopy_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                  -lgnustep-gui
+
 # The list view's cells, against the built framework.
 t_FSNListCellSize_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                -lgnustep-gui

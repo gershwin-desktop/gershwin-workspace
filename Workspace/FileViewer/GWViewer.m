@@ -1381,7 +1381,7 @@ static BOOL hasLastExtents_ = NO;
 				  || [operation isEqual: @"WorkspaceemptyTrashOperation"]) {
       [nodeView reloadFromNode: [FSNode nodeWithPath: source]];
     }
-    
+    [nodeView selectItemsBroughtInBy: info];
   } else {
     [nodeView nodeContentsDidChange: info];
   }

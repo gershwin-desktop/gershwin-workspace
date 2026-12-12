@@ -468,6 +468,15 @@ unsigned long long FSNAllocatedSizeOfPath(NSString *path)
 #endif
 }
 
+BOOL FSNOperationSelectsArrivals(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceCopyOperation]
+         || [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceLinkOperation]
+         || [operation isEqual: NSWorkspaceDuplicateOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"];
+}
+
 NSArray *makePathsSelection(NSArray *selnodes)
 {
   NSMutableArray *selpaths = [NSMutableArray array]; 

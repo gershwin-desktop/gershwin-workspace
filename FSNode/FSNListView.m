@@ -3081,8 +3081,25 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	}
     }
 
+  [self selectItemsBroughtInBy: info];
+
   [listView setNeedsDisplay: YES];
   [self selectionDidChange];
+}
+
+/* Items pasted, dropped, duplicated or put back into the folder shown come
+ * up selected, so the user sees at once what arrived. */
+- (void)selectItemsBroughtInBy:(NSDictionary *)opinfo
+{
+  NSString *destination = [opinfo objectForKey: @"destination"];
+
+  if ([destination isEqual: [node path]]
+      && FSNOperationSelectsArrivals ([opinfo objectForKey: @"operation"]))
+    {
+      [self selectRepsOfPaths:
+              [destination stringsByAppendingPaths: [opinfo objectForKey: @"files"]]];
+      [self scrollSelectionToVisible];
+    }
 }
 
 - (void)watchedPathChanged:(NSDictionary *)info
@@ -5740,6 +5757,11 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 - (void)watchedPathChanged:(NSDictionary *)info
 {
   [dsource watchedPathChanged: info];
+}
+
+- (void)selectItemsBroughtInBy:(NSDictionary *)opinfo
+{
+  [dsource selectItemsBroughtInBy: opinfo];
 }
 
 - (void)setShowType:(FSNInfoType)type

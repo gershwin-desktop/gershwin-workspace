@@ -367,6 +367,8 @@ extern const int FSNMaxLabelTextSize;
 - (void)nodeContentsWillChange:(NSDictionary *)info;
 - (void)nodeContentsDidChange:(NSDictionary *)info;
 - (void)watchedPathChanged:(NSDictionary *)info;
+/* Selects the items a file operation brought into the folder shown. */
+- (void)selectItemsBroughtInBy:(NSDictionary *)opinfo;
 - (void)setShowType:(FSNInfoType)type;
 - (void)setExtendedShowType:(NSString *)type;
 - (FSNInfoType)showType;
