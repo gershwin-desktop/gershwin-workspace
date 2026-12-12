@@ -3240,83 +3240,47 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (void)nodeContentsDidChange:(NSDictionary *)info
 {
-  NSString *operation = [info objectForKey: @"operation"];
-  NSString *source = [info objectForKey: @"source"];
-  NSString *destination = [info objectForKey: @"destination"];
-  NSArray *files = [info objectForKey: @"files"];
   NSString *ndpath = [node path];
   NSMutableArray *newlyAdded = nil;
+  NSArray *removed, *arrived;
   NSUInteger i;
 
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
-    {
-      files = [NSArray arrayWithObject: [source lastPathComponent]];
-      source = [source stringByDeletingLastPathComponent];
-    }
-
-  if (([ndpath isEqual: source] == NO) && ([ndpath isEqual: destination] == NO))
+  if (FSNOperationChangesInFolder (info, ndpath, &removed, &arrived) == NO)
     {
       [self reloadContents];
       return;
     }
 
-  if ([ndpath isEqual: source])
+  [self removeRepsOfSubnodePaths: [ndpath stringsByAppendingPaths: removed]];
+
+  if ([arrived count] > 0)
     {
-      if ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceDestroyOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]) {
-
-	if ([operation isEqual: NSWorkspaceRecycleOperation]) {
-	  files = [info objectForKey: @"origfiles"];
-	}
-
-	[self removeRepsOfSubnodePaths: [ndpath stringsByAppendingPaths: files]];
-      }
-    }
-
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
-    {
-      files = [NSArray arrayWithObject: [destination lastPathComponent]];
-      destination = [destination stringByDeletingLastPathComponent];
-    }
-
-  if ([ndpath isEqual: destination]
-      && ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceCopyOperation]
-	  || [operation isEqual: NSWorkspaceLinkOperation]
-	  || [operation isEqual: NSWorkspaceDuplicateOperation]
-	  || [operation isEqual: @"WorkspaceCreateDirOperation"]
-	  || [operation isEqual: @"WorkspaceCreateFileOperation"]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]))
-    {
-      if ([operation isEqual: NSWorkspaceRecycleOperation])
-	{
-	  files = [info objectForKey: @"files"];
-	}
-
       NSMutableDictionary *byPath = [self iconsByPath];
 
-      for (i = 0; i < [files count]; i++)
+      for (i = 0; i < [arrived count]; i++)
 	{
-	  NSString *fname = [files objectAtIndex: i];
-	  FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
+	  FSNode *subnode = [FSNode nodeWithRelativePath: [arrived objectAtIndex: i]
+                                                  parent: node];
 	  FSNIcon *icon = [byPath objectForKey: [subnode path]];
 
-	  if (icon){
-	    [icon setNode: subnode];
-	  } else {
-	    FSNIcon *added = [self addRepForSubnode: subnode];
-	    if (added)
-	      {
-		if (!newlyAdded) newlyAdded = [NSMutableArray array];
-		[newlyAdded addObject: added];
-		[byPath setObject: added forKey: [subnode path]];
-	      }
-	  }
+	  if (icon)
+	    {
+	      [icon setNode: subnode];
+	    }
+	  else
+	    {
+	      FSNIcon *added = [self addRepForSubnode: subnode];
+
+	      if (added)
+		{
+		  if (!newlyAdded)
+		    {
+		      newlyAdded = [NSMutableArray array];
+		    }
+		  [newlyAdded addObject: added];
+		  [byPath setObject: added forKey: [subnode path]];
+		}
+	    }
 	}
 
       [self sortIcons];

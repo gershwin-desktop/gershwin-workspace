@@ -730,6 +730,60 @@ BOOL FSNOperationNamesArrival(NSString *operation)
          || [operation isEqual: @"WorkspaceCreateFileOperation"];
 }
 
+BOOL FSNOperationRemovesFromSource(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceDestroyOperation]
+         || [operation isEqual: NSWorkspaceRecycleOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || [operation isEqual: @"WorkspaceRenameOperation"]
+         || [operation isEqual: @"WorkspaceemptyTrashOperation"];
+}
+
+BOOL FSNOperationAddsToDestination(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceCopyOperation]
+         || [operation isEqual: NSWorkspaceLinkOperation]
+         || [operation isEqual: NSWorkspaceDuplicateOperation]
+         || [operation isEqual: FSNWorkspaceCreateAliasOperation]
+         || [operation isEqual: NSWorkspaceRecycleOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || [operation isEqual: @"WorkspaceRenameOperation"]
+         || [operation isEqual: @"WorkspaceCreateDirOperation"]
+         || [operation isEqual: @"WorkspaceCreateFileOperation"];
+}
+
+BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
+                                 NSArray **removed, NSArray **arrived)
+{
+  NSString *operation = [info objectForKey: @"operation"];
+  NSString *source = [info objectForKey: @"source"];
+  NSString *destination = [info objectForKey: @"destination"];
+  NSArray *files = [info objectForKey: @"files"];
+  NSArray *removedFiles = files;
+  NSArray *arrivedFiles = files;
+
+  if ([operation isEqual: @"WorkspaceRenameOperation"])
+    {
+      removedFiles = [NSArray arrayWithObject: [source lastPathComponent]];
+      arrivedFiles = [NSArray arrayWithObject: [destination lastPathComponent]];
+      source = [source stringByDeletingLastPathComponent];
+      destination = [destination stringByDeletingLastPathComponent];
+    }
+  else if ([operation isEqual: NSWorkspaceRecycleOperation])
+    {
+      /* The trash can give an item a new name; "files" has those. */
+      removedFiles = [info objectForKey: @"origfiles"];
+    }
+
+  *removed = ([folder isEqual: source] && FSNOperationRemovesFromSource (operation)
+              && removedFiles != nil) ? removedFiles : [NSArray array];
+  *arrived = ([folder isEqual: destination] && FSNOperationAddsToDestination (operation)
+              && arrivedFiles != nil) ? arrivedFiles : [NSArray array];
+  return [folder isEqual: source] || [folder isEqual: destination];
+}
+
 NSString *FSNUnusedName(NSString *name, NSString *folder)
 {
   NSFileManager *fm = [NSFileManager defaultManager];

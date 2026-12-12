@@ -1827,43 +1827,35 @@ static id<FSNPreviewProvider> previewProvider = nil;
   NSString *operation = [info objectForKey: @"operation"];
   NSString *source = [info objectForKey: @"source"];
   NSString *destination = [info objectForKey: @"destination"];
-  NSArray *files = [info objectForKey: @"files"];
-  
+  NSArray *removed, *files;
+  BOOL reloadedDestination = NO;
+
+  /* A rename names the item's paths; the columns show their folders. */
   if ([operation isEqual: @"WorkspaceRenameOperation"]) {
-    files = [NSArray arrayWithObject: [destination lastPathComponent]];
-    destination = [destination stringByDeletingLastPathComponent]; 
+    source = [source stringByDeletingLastPathComponent];
+    destination = [destination stringByDeletingLastPathComponent];
   }
+  FSNOperationChangesInFolder (info, destination, &removed, &files);
 
-  if ([operation isEqual: NSWorkspaceRecycleOperation]) {
-		files = [info objectForKey: @"origfiles"];
-  }	
+  if ([files count] > 0) {
+    FSNBrowserColumn *bc = [self columnWithPath: destination];
 
-  if ([operation isEqual: NSWorkspaceMoveOperation] 
-        || [operation isEqual: NSWorkspaceCopyOperation]
-        || [operation isEqual: NSWorkspaceLinkOperation]
-        || [operation isEqual: NSWorkspaceDuplicateOperation]
-        || [operation isEqual: @"WorkspaceCreateDirOperation"]
-        || [operation isEqual: @"WorkspaceCreateFileOperation"]
-        || [operation isEqual: NSWorkspaceRecycleOperation]
-        || [operation isEqual: @"WorkspaceRenameOperation"]
-			  || [operation isEqual: @"WorkspaceRecycleOutOperation"]) { 
-    FSNBrowserColumn *bc = [self columnWithPath: destination];        
-   
     if (bc) {
-      [self reloadFromColumn: bc];     
-      
+      [self reloadFromColumn: bc];
+      reloadedDestination = YES;
+
       if ([[self window] isKeyWindow]) {
         /* What was pasted, dropped, duplicated, put back or made comes
          * up selected, as in the other views. */
         BOOL selectCell = FSNOperationSelectsArrivals (operation);
 
-        if ([operation isEqual: @"WorkspaceRenameOperation"]) { 
+        if ([operation isEqual: @"WorkspaceRenameOperation"]) {
           NSString *newname = [files objectAtIndex: 0];
           NSString *newpath = [destination stringByAppendingPathComponent: newname];
-          
+
           selectCell = ([bc cellWithPath: newpath] != nil);
         }
-        
+
         if (selectCell) {
           [self selectCellsWithNames: files
                     inColumnWithPath: destination
@@ -1880,14 +1872,12 @@ static id<FSNPreviewProvider> previewProvider = nil;
     }
   }
 
-  if ([operation isEqual: NSWorkspaceMoveOperation]
-        || [operation isEqual: NSWorkspaceDestroyOperation]
-				|| [operation isEqual: NSWorkspaceRecycleOperation]
-				|| [operation isEqual: @"WorkspaceRecycleOutOperation"]
-				|| [operation isEqual: @"WorkspaceemptyTrashOperation"]) {
-    if ([self isShowingPath: source]) {
-      [self reloadFromColumnWithPath: source]; 
-    }
+  /* The source column needs its own reload only when it is not the one
+   * just reloaded, which would also drop the selection made there. */
+  if ((reloadedDestination == NO || [source isEqual: destination] == NO)
+      && FSNOperationRemovesFromSource (operation)
+      && [self isShowingPath: source]) {
+    [self reloadFromColumnWithPath: source];
   }
 }
 

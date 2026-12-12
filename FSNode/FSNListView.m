@@ -3080,114 +3080,59 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 - (void)nodeContentsDidChange:(NSDictionary *)info
 {
   NSString *operation = [info objectForKey: @"operation"];
-  NSString *source = [info objectForKey: @"source"];
-  NSString *destination = [info objectForKey: @"destination"];
-  NSArray *files = [info objectForKey: @"files"];
   NSString *ndpath = [node path];
-  BOOL needsreload = NO;
+  NSArray *removed, *arrived;
   NSUInteger i;
 
   [self stopRepNameEditing];
 
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
-    {
-      files = [NSArray arrayWithObject: [source lastPathComponent]];
-      source = [source stringByDeletingLastPathComponent];
-    }
-
-  if (([ndpath isEqual: source] == NO) && ([ndpath isEqual: destination] == NO))
+  if (FSNOperationChangesInFolder (info, ndpath, &removed, &arrived) == NO)
     {
       [self reloadContents];
       return;
     }
 
-  if ([ndpath isEqual: source])
+  for (i = 0; i < [removed count]; i++)
     {
-      if ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceDestroyOperation]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]) {
-
-	if ([operation isEqual: NSWorkspaceRecycleOperation]) {
-	  files = [info objectForKey: @"origfiles"];
-	}
-
-	for (i = 0; i < [files count]; i++)
-	  {
-	    NSString *fname = [files objectAtIndex: i];
-	    FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	    [self removeRepOfSubnode: subnode];
-	  }
-	needsreload = YES;
-      }
+      [self removeRepOfSubnode: [FSNode nodeWithRelativePath: [removed objectAtIndex: i]
+                                                       parent: node]];
     }
 
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
+  for (i = 0; i < [arrived count]; i++)
     {
-      files = [NSArray arrayWithObject: [destination lastPathComponent]];
-      destination = [destination stringByDeletingLastPathComponent];
-    }
+      FSNode *subnode = [FSNode nodeWithRelativePath: [arrived objectAtIndex: i] parent: node];
+      FSNListViewNodeRep *rep = [self repOfSubnode: subnode];
 
-  if ([ndpath isEqual: destination]
-      && ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceCopyOperation]
-	  || [operation isEqual: NSWorkspaceLinkOperation]
-	  || [operation isEqual: NSWorkspaceDuplicateOperation]
-	  || [operation isEqual: @"WorkspaceCreateDirOperation"]
-	  || [operation isEqual: @"WorkspaceCreateFileOperation"]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]))
-    {
-
-      if ([operation isEqual: NSWorkspaceRecycleOperation])
+      if (rep)
 	{
-	  files = [info objectForKey: @"files"];
+	  [rep setNode: subnode];
 	}
-
-      for (i = 0; i < [files count]; i++)
+      else
 	{
-	  NSString *fname = [files objectAtIndex: i];
-	  FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	  FSNListViewNodeRep *rep = [self repOfSubnode: subnode];
-
-	  if (rep)
-	    {
-	      [rep setNode: subnode];
-	    }
-	  else
-	    {
-	      [self addRepForSubnode: subnode];
-	    }
+	  [self addRepForSubnode: subnode];
 	}
-      needsreload = YES;
     }
 
   [self checkLockedReps];
 
-  if (needsreload)
+  if ([removed count] > 0 || [arrived count] > 0)
     {
       [self sortNodeReps];
       [listView reloadData];
 
-      if ([[listView window] isKeyWindow])
+      if ([[listView window] isKeyWindow] && [arrived count] > 0
+          && ([operation isEqual: @"WorkspaceRenameOperation"]
+              || FSNOperationNamesArrival (operation)))
 	{
-	  if ([operation isEqual: @"WorkspaceRenameOperation"]
-	      || [operation isEqual: @"WorkspaceCreateDirOperation"]
-	      || [operation isEqual: @"WorkspaceCreateFileOperation"])
+	  NSString *fpath = [ndpath stringByAppendingPathComponent: [arrived objectAtIndex: 0]];
+	  FSNListViewNodeRep *rep = [self repOfSubnodePath: fpath];
+
+	  if (rep)
 	    {
-	      NSString *fname = [files objectAtIndex: 0];
-	      NSString *fpath = [destination stringByAppendingPathComponent: fname];
-	      FSNListViewNodeRep *rep = [self repOfSubnodePath: fpath];
+	      NSUInteger index = [nodeReps indexOfObjectIdenticalTo: rep];
 
-	      if (rep)
-		{
-		  NSUInteger index = [nodeReps indexOfObjectIdenticalTo: rep];
-
-		  [self selectReps: [NSArray arrayWithObject: rep]];
-		  [listView scrollRowToVisible: index];
-		}
+	      [self selectReps: [NSArray arrayWithObject: rep]];
+	      [listView scrollRowToVisible: index];
 	    }
 	}
     }

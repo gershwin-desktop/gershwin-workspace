@@ -131,6 +131,20 @@ BOOL FSNOperationSelectsArrivals(NSString *operation);
  * typing. */
 BOOL FSNOperationNamesArrival(NSString *operation);
 
+/* Whether an operation takes its items out of its source folder. */
+BOOL FSNOperationRemovesFromSource(NSString *operation);
+
+/* Whether an operation puts items into its destination folder. */
+BOOL FSNOperationAddsToDestination(NSString *operation);
+
+/* What the operation of a file operation's info took out of the folder
+ * and brought into it, as names in that folder; empty arrays when it did
+ * neither. Returns whether the folder is the operation's source or
+ * destination at all. A rename gives the item's old and new paths, and
+ * items moved to the trash leave with the names in "origfiles". */
+BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
+                                 NSArray **removed, NSArray **arrived);
+
 /* A name no item in the folder has: the name itself, else the name with
  * " 2", " 3" and so on after it, as copies are numbered.  For names
  * without an extension, such as a new folder's. */
