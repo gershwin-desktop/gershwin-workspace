@@ -5,6 +5,7 @@
  */
 
 #import "InfoModel.h"
+#import "FSNAliasFile.h"
 
 /* Read and write bits of the owner class; shifted down for the others. */
 #define INFO_READ_BIT 0400
@@ -188,6 +189,24 @@
     return nil;
   }
   return [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:_path];
+}
+
+- (BOOL)isAlias
+{
+  return [self isSymbolicLink] || [FSNAlias isAliasFileAtPath:_path];
+}
+
+- (NSString *)originalPath
+{
+  if ([self isSymbolicLink]) {
+    /* As written, so a link whose original is gone still says where it
+     * pointed. */
+    return [self linkDestination];
+  }
+  if ([FSNAlias isAliasFileAtPath:_path]) {
+    return [FSNAlias originalOfItemAtPath:_path];
+  }
+  return nil;
 }
 
 - (NSString *)applicationVersion

@@ -5,6 +5,7 @@
  */
 
 #include "../../Inspector/InfoModel.m"
+#import "FSNAlias.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 
@@ -121,6 +122,19 @@ int main(void)
     PASS_EQUAL([[InfoModel modelForPath:old] applicationVersion], @"20260101",
                "or else the release it was built as");
     PASS([[InfoModel modelForPath:dir] applicationVersion] == nil, "a folder has no version");
+  }
+
+  /* An alias file is an alias, as a link is, and leads to its original. */
+  {
+    NSString *alias = [FSNAlias writeAliasFileForPath:file inDirectory:root];
+
+    PASS([[InfoModel modelForPath:alias] isAlias], "an alias file is an alias");
+    PASS([[InfoModel modelForPath:link] isAlias], "so is a symbolic link");
+    PASS([[InfoModel modelForPath:file] isAlias] == NO, "a plain file is not");
+    PASS_EQUAL([[InfoModel modelForPath:alias] originalPath], file,
+               "an alias file leads to its original");
+    PASS_EQUAL([[InfoModel modelForPath:link] originalPath], @"a.txt", "a link to where it points");
+    PASS([[InfoModel modelForPath:file] originalPath] == nil, "a plain file has no original");
   }
 
   [fm removeFileAtPath:file handler:nil];

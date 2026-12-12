@@ -69,6 +69,11 @@ typedef enum { InfoClassOthers = 0, InfoClassGroup = 3, InfoClassOwner = 6 } Inf
 @property (nonatomic, readonly) NSDate *modificationDate;
 @property (nonatomic, readonly) unsigned long permissions;
 @property (nonatomic, readonly) NSString *linkDestination;
+/* A symbolic link or a Finder alias file. */
+@property (nonatomic, readonly) BOOL isAlias;
+/* Where an alias leads: a link's destination as written, an alias file's
+ * original; nil for anything else or an alias file whose original is gone. */
+@property (nonatomic, readonly) NSString *originalPath;
 /* The version an application gives (its short version, else the release
  * it was built as); nil for anything else. */
 @property (nonatomic, readonly) NSString *applicationVersion;

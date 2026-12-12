@@ -35,6 +35,8 @@ ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current \
                       -L$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
 t_SummaryInfoModel_TOOL_LIBS += -lFSNode
+# InfoModel tells alias files from others through FSNode.
+t_InfoModel_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # The icon of the Info window reads files' icons through FSNode and makes
 # families through GSIconFamily.

@@ -331,7 +331,7 @@ static NSString *accessTitle(InfoAccess access)
                            caption:NSLocalizedString(@"Version:", @"Info caption")
                                  y:&y];
   }
-  if ([_info isSymbolicLink]) {
+  if ([_info isAlias]) {
     _originalValue = [self addRowTo:body
                             caption:NSLocalizedString(@"Original:", @"Info caption")
                                   y:&y];
@@ -671,13 +671,15 @@ static NSString *accessTitle(InfoAccess access)
                                                 InfoDateDescription([_info modificationDate],
                                                                     NSDateFormatterLongStyle)]];
 
-  [_kindValue setStringValue:[node typeDescription]];
+  /* An alias is named as one, whatever kind of item it leads to. */
+  [_kindValue setStringValue:[_info isAlias] ? NSLocalizedString(@"Alias", @"Info kind")
+                                             : [node typeDescription]];
   [_whereValue setStringValue:[_path stringByDeletingLastPathComponent]];
   [_createdValue
       setStringValue:InfoDateDescription([_info creationDate], NSDateFormatterLongStyle)];
   [_modifiedValue
       setStringValue:InfoDateDescription([_info modificationDate], NSDateFormatterLongStyle)];
-  [_originalValue setStringValue:[_info linkDestination]];
+  [_originalValue setStringValue:[_info originalPath] ? [_info originalPath] : @""];
   [_versionValue setStringValue:[_info applicationVersion]];
   if ([_info isVolumeRoot]) {
     unsigned long long capacity = [_info volumeCapacity];
