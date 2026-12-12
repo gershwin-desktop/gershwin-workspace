@@ -1603,6 +1603,7 @@ static CGFloat desktopScaleFactor(void)
   [self tile];
   /* Persist positions of any items added to the desktop (honor view). */
   [self persistStoredPositionsForIcons: newlyAdded];
+  [self selectItemsBroughtInBy: info];
   [self setNeedsDisplay: YES];
   [self selectionDidChange];
 }
