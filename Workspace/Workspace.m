@@ -1778,11 +1778,17 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       || sel_isEqual(action, @selector(openGershwinHelp:))
       || sel_isEqual(action, @selector(openFeedback:))
       || sel_isEqual(action, @selector(openLegal:))
-      || sel_isEqual(action, @selector(lookInside:))
-      || sel_isEqual(action, @selector(cleanUp:))
-      || sel_isEqual(action, @selector(cleanUpBy:)))
+      || sel_isEqual(action, @selector(lookInside:)))
     {
       return YES;
+    }
+
+  /* Only icons have places to tidy: a folder window in list, column or
+   * Item Flow view has none. */
+  if (sel_isEqual(action, @selector(cleanUp:))
+      || sel_isEqual(action, @selector(cleanUpBy:)))
+    {
+      return ([self activeIconView] != nil);
     }
 
   /* Arranging needs a folder window - it is not offered for the Desktop.
@@ -5523,9 +5529,13 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   NSWindow *kwin = [NSApp keyWindow];
 
   if (kwin != nil && [vwrsManager hasViewerWithWindow: kwin])
-    return [[vwrsManager viewerWithWindow: kwin] nodeView];
-  /* Clean Up is always enabled; with no folder window in front it tidies
-   * the Desktop, which is what is on the screen then. */
+    {
+      id nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
+
+      return [nodeView isKindOfClass: [FSNIconsView class]] ? nodeView : nil;
+    }
+  /* With no folder window in front Clean Up tidies the Desktop, which is
+   * what is on the screen then. */
   return [dtopManager desktopView];
 }
 
