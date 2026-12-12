@@ -30,6 +30,11 @@ static const NSUInteger GWItemFlowPicturesAhead = 6;
 /* The height of the name and kind lines under the carousel. */
 static const CGFloat GWItemFlowCaptionHeight = 38;
 
+/* The height of the row under the captions that holds the slider, and of
+ * the slider's track in it. */
+static const CGFloat GWItemFlowSliderRowHeight = 20;
+static const CGFloat GWItemFlowSliderTrackHeight = 11;
+
 /* The black the carousel is drawn on, carried on under the captions. */
 @interface GWItemFlowBackdrop : NSView
 @end
@@ -91,6 +96,122 @@ static const CGFloat GWItemFlowCaptionHeight = 38;
 @end
 
 @interface GWViewerItemFlow () <ItemFlowViewDataSource, ItemFlowViewDelegate>
+- (void)sliderMovedToIndex:(NSUInteger)index;
+@end
+
+/* The slider under the carousel: its knob shows where the front item is
+ * among all of them, and dragging it, or clicking the track, runs the
+ * carousel there.  Drawn in greys on the black around it. */
+@interface GWItemFlowSlider : NSView {
+  GWViewerItemFlow *_owner; /* not retained, it owns the slider */
+  NSUInteger _count;
+  NSUInteger _index;
+}
+
+- (id)initWithFrame:(NSRect)frame owner:(GWViewerItemFlow *)owner;
+- (void)setCount:(NSUInteger)count index:(NSUInteger)index;
+
+@end
+
+@implementation GWItemFlowSlider
+
+- (id)initWithFrame:(NSRect)frame owner:(GWViewerItemFlow *)owner
+{
+  self = [super initWithFrame:frame];
+  if (self) {
+    _owner = owner;
+  }
+  return self;
+}
+
+- (void)setCount:(NSUInteger)count index:(NSUInteger)index
+{
+  if (count != _count || index != _index) {
+    _count = count;
+    _index = index;
+    [self setNeedsDisplay:YES];
+  }
+}
+
+/* The track runs under the middle of the carousel, as wide as its middle
+ * part, and leaves the sides black. */
+- (NSRect)track
+{
+  NSRect bounds = [self bounds];
+  CGFloat inset = floor(MAX(24, NSWidth(bounds) * 0.18));
+
+  return NSMakeRect(inset, floor((NSHeight(bounds) - GWItemFlowSliderTrackHeight) / 2),
+                    MAX(0, NSWidth(bounds) - 2 * inset), GWItemFlowSliderTrackHeight);
+}
+
+/* The keyboard stays with the list. */
+- (BOOL)acceptsFirstResponder
+{
+  return NO;
+}
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event
+{
+  return YES;
+}
+
+- (void)drawRect:(NSRect)rect
+{
+  NSRect track = [self track];
+  NSRect knob = GWItemFlowSliderKnob(track, _count, _index);
+  CGFloat radius = GWItemFlowSliderTrackHeight / 2;
+  NSBezierPath *path;
+
+  if (NSIsEmptyRect(track)) {
+    return;
+  }
+  path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(track, 0.5, 0.5)
+                                         xRadius:radius
+                                         yRadius:radius];
+  [[NSColor colorWithCalibratedWhite:0.12 alpha:1] set];
+  [path fill];
+  [[NSColor colorWithCalibratedWhite:0.38 alpha:1] set];
+  [path stroke];
+  if (NSIsEmptyRect(knob)) {
+    return;
+  }
+  path = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(knob, 1.5, 1.5)
+                                         xRadius:radius - 1.5
+                                         yRadius:radius - 1.5];
+  [[NSColor colorWithCalibratedWhite:0.52 alpha:1] set];
+  [path fill];
+  [[NSColor colorWithCalibratedWhite:0.72 alpha:1] set];
+  [path stroke];
+}
+
+/* A press on the knob holds it where it was taken; a press beside it
+ * brings its middle under the pointer first.  Every item the knob passes
+ * comes to the front of the carousel. */
+- (void)mouseDown:(NSEvent *)event
+{
+  NSRect track = [self track];
+  NSRect knob = GWItemFlowSliderKnob(track, _count, _index);
+  NSPoint p = [self convertPoint:[event locationInWindow] fromView:nil];
+  CGFloat grip;
+  NSUInteger mask = NSLeftMouseDraggedMask | NSLeftMouseUpMask;
+
+  if (NSIsEmptyRect(knob)) {
+    return;
+  }
+  grip = NSPointInRect(p, knob) ? p.x - NSMinX(knob) : NSWidth(knob) / 2;
+  while (event != nil && [event type] != NSLeftMouseUp) {
+    NSUInteger index;
+
+    p = [self convertPoint:[event locationInWindow] fromView:nil];
+    index = GWItemFlowSliderIndexAt(track, _count, p.x - grip);
+    if (index != _index) {
+      [self setCount:_count index:index];
+      [_owner sliderMovedToIndex:index];
+    }
+    event = [[self window] nextEventMatchingMask:mask];
+  }
+}
+
 @end
 
 @implementation GWViewerItemFlow
@@ -143,9 +264,12 @@ static const CGFloat GWItemFlowCaptionHeight = 38;
     [_view setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
     [_view setAutoresizesSubviews:YES];
 
+    CGFloat captionsBottom = GWItemFlowSliderRowHeight;
+    CGFloat carouselBottom = captionsBottom + GWItemFlowCaptionHeight;
+
     _flowView = [[GWItemFlowCarousel alloc]
-        initWithFrame:NSMakeRect(0, GWItemFlowCaptionHeight, NSWidth(frame),
-                                 NSHeight(frame) - GWItemFlowCaptionHeight)];
+        initWithFrame:NSMakeRect(0, carouselBottom, NSWidth(frame),
+                                 NSHeight(frame) - carouselBottom)];
     [(GWItemFlowCarousel *)_flowView setKeyView:listView];
     [_flowView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
     [_flowView setDataSource:self];
@@ -155,13 +279,21 @@ static const CGFloat GWItemFlowCaptionHeight = 38;
 
     _nameField = [self captionFieldWithFont:[NSFont boldSystemFontOfSize:12]
                                       color:[NSColor whiteColor]];
-    [_nameField setFrame:NSMakeRect(8, captionLine, NSWidth(frame) - 16, captionLine)];
+    [_nameField setFrame:NSMakeRect(8, captionsBottom + captionLine, NSWidth(frame) - 16,
+                                    captionLine)];
     [_view addSubview:_nameField];
 
     _kindField = [self captionFieldWithFont:[NSFont systemFontOfSize:11]
                                       color:[NSColor lightGrayColor]];
-    [_kindField setFrame:NSMakeRect(8, 2, NSWidth(frame) - 16, captionLine)];
+    [_kindField setFrame:NSMakeRect(8, captionsBottom + 2, NSWidth(frame) - 16, captionLine)];
     [_view addSubview:_kindField];
+
+    _slider = [[GWItemFlowSlider alloc]
+        initWithFrame:NSMakeRect(0, 0, NSWidth(frame), GWItemFlowSliderRowHeight)
+                owner:self];
+    [_slider setAutoresizingMask:NSViewWidthSizable | NSViewMaxYMargin];
+    [_view addSubview:_slider];
+    RELEASE(_slider);
   }
   return self;
 }
@@ -187,6 +319,14 @@ static const CGFloat GWItemFlowCaptionHeight = 38;
 
   [_nameField setStringValue:(node ? [node displayName] : @"")];
   [_kindField setStringValue:(node ? [node typeDescription] : @"")];
+  [(GWItemFlowSlider *)_slider setCount:[_nodes count] index:index];
+}
+
+- (void)sliderMovedToIndex:(NSUInteger)index
+{
+  /* The carousel tells -itemFlowView:didSelectItemAtIndex:, which selects
+   * the item in the list as a click on the carousel does. */
+  [_flowView setSelectedIndex:index];
 }
 
 /* Asks the carousel for the pictures around the front item; it takes the

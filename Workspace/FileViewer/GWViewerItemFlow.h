@@ -23,6 +23,8 @@
   ItemFlowView *_flowView;
   NSTextField *_nameField;
   NSTextField *_kindField;
+  /* The slider under the captions, to run through the items quickly. */
+  NSView *_slider;
   /* The nodes of the list's rows, and the picture made for each so far
    * (NSNull until it is needed). */
   NSArray *_nodes;

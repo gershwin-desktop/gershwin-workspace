@@ -48,6 +48,17 @@ GWViewerBoxLayout GWViewerBoxLayoutForSize(NSSize size,
  * rows; a carousel too low to show anything is left out. */
 void GWViewerItemFlowLayout(NSRect content, NSRect *carousel, NSRect *list);
 
+/* The knob of the slider under the Item Flow carousel, in its track: it
+ * takes a share of the track for each item, but no less than can be
+ * grabbed, and stands at the left end for the first item and at the right
+ * end for the last.  With fewer than two items there is nothing to move
+ * to, and no knob. */
+NSRect GWItemFlowSliderKnob(NSRect track, NSUInteger count, NSUInteger index);
+
+/* The item a knob whose left edge is at x stands on, the nearest when it
+ * is between two, the first or last when x is past an end. */
+NSUInteger GWItemFlowSliderIndexAt(NSRect track, NSUInteger count, CGFloat x);
+
 /* How a searching window shares the content: the search bar across the
  * top at its own height, the results under it.  A content lower than the
  * bar gives the bar all of it and the results none. */

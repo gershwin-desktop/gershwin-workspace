@@ -97,3 +97,35 @@ GWViewerItemFlowSettlePicture(unsigned char *pixels, NSUInteger height, NSUInteg
   memset(pixels, 0, empty * bytesPerRow);
   return empty;
 }
+
+/* The narrowest knob a pointer can still hold on to. */
+static const CGFloat GWItemFlowSliderMinKnobWidth = 24;
+
+NSRect GWItemFlowSliderKnob(NSRect track, NSUInteger count, NSUInteger index)
+{
+  CGFloat width;
+
+  if (count < 2) {
+    return NSZeroRect;
+  }
+  width = MIN(NSWidth(track), MAX(GWItemFlowSliderMinKnobWidth, floor(NSWidth(track) / count)));
+  index = MIN(index, count - 1);
+  return NSMakeRect(NSMinX(track) + floor((NSWidth(track) - width) * index / (count - 1)),
+                    NSMinY(track), width, NSHeight(track));
+}
+
+NSUInteger GWItemFlowSliderIndexAt(NSRect track, NSUInteger count, CGFloat x)
+{
+  CGFloat travel;
+  CGFloat share;
+
+  if (count < 2) {
+    return 0;
+  }
+  travel = NSWidth(track) - NSWidth(GWItemFlowSliderKnob(track, count, 0));
+  if (travel <= 0) {
+    return 0;
+  }
+  share = MAX(0, MIN(1, (x - NSMinX(track)) / travel));
+  return (NSUInteger)floor(share * (count - 1) + 0.5);
+}
