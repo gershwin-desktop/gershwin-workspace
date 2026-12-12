@@ -151,6 +151,7 @@ columnTypeByColumnId(void)
 - (void)sortByColumnType:(NSInteger)type ascending:(NSNumber *)ascending;
 - (NSDictionary *)defaultColumnsInfo;
 - (NSDictionary *)defaultColumnInfoForType:(NSInteger)type;
+- (CGFloat)widestDateWidthForColumnType:(NSInteger)type;
 - (FSNTextCell *)dataCellForColumnType:(NSInteger)type;
 @end
 
@@ -1278,8 +1279,8 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
     case FSNInfoDateType:
     case FSNListColumnTypeDateCreated:
     case FSNListColumnTypeDateLastOpened:
-      width = 120.0;
       minwidth = 120.0;
+      width = MAX (minwidth, [self widestDateWidthForColumnType: type]);
       break;
     case FSNInfoKindType:
       /* Kind names run to "Plain Text Document" and longer. */
@@ -1319,6 +1320,36 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
 - (NSFont *)effectiveFont
 {
   return listFont ? listFont : [NSFont systemFontOfSize: DEFAULT_LIST_TEXT_SIZE];
+}
+
+/* A date column wide enough for its longest dates, those of a two digit
+ * afternoon hour, named or numeric, so a new list does not drop the time
+ * of some dates and not others.  Measured, as the wording, the clock and
+ * the font are the language's and the user's. */
+- (CGFloat)widestDateWidthForColumnType:(NSInteger)type
+{
+  NSTimeZone *zone = [NSTimeZone localTimeZone];
+  NSCalendarDate *now = [NSCalendarDate calendarDate];
+  NSCalendarDate *before = [now dateByAddingYears: 0 months: 0 days: -1
+                                            hours: 0 minutes: 0 seconds: 0];
+  NSArray *samples = [NSArray arrayWithObjects:
+    [NSCalendarDate dateWithYear: [before yearOfCommonEra] month: [before monthOfYear]
+                             day: [before dayOfMonth] hour: 12 minute: 58 second: 0
+                        timeZone: zone],
+    [NSCalendarDate dateWithYear: 2026 month: 12 day: 28 hour: 12 minute: 58 second: 0
+                        timeZone: zone],
+    nil];
+  FSNTextCell *cell = [self dataCellForColumnType: type];
+  CGFloat widest = 0;
+
+  for (NSDate *date in samples)
+    {
+      [cell setStringValue: [[self class] descriptionOfDate: date
+                                                 relativeTo: now
+                                              relativeNames: YES]];
+      widest = MAX (widest, [cell cellSize].width);
+    }
+  return ceil (widest);
 }
 
 - (FSNTextCell *)dataCellForColumnType:(NSInteger)type

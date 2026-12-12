@@ -6,8 +6,8 @@
  * they can fit: Name keeps its width and every other column stays in sight,
  * instead of Name taking the whole width and the rest moving out of view.
  * Default columns wider than the view give up width, Description first
- * and Name next, but never below their minimum widths.  Widths a folder saved are the user's and stay
- * as they are. */
+ * and Name next, but never below their minimum widths.  Widths a folder saved are the user's and
+ * stay as they are. */
 
 #import "FSNListView.h"
 #import "FSNode.h"
@@ -40,21 +40,49 @@ static CGFloat columnsEnd(FSNListView *view)
   return NSMaxX([view rectOfColumn:[view numberOfColumns] - 1]);
 }
 
-/* Whether the Type column shows a common kind name uncut. */
-static BOOL kindFits(FSNListView *view, NSString *kind)
+/* Whether the column of the given type shows text uncut. */
+static BOOL textFits(FSNListView *view, int type, NSString *text)
 {
   NSEnumerator *e = [[view tableColumns] objectEnumerator];
   NSTableColumn *c;
 
   while ((c = [e nextObject]) != nil) {
-    if ([[c identifier] intValue] == FSNInfoKindType) {
+    if ([[c identifier] intValue] == type) {
       NSCell *cell = [[[c dataCell] copy] autorelease];
 
-      [cell setStringValue:kind];
+      [cell setStringValue:text];
       return [c width] >= [cell cellSize].width;
     }
   }
   return NO;
+}
+
+/* The longest a date gets in a list: a two digit hour of a past afternoon,
+ * named or numeric. */
+static BOOL datesFit(FSNListView *view)
+{
+  NSCalendarDate *now = [NSCalendarDate calendarDate];
+  NSCalendarDate *before = [now dateByAddingYears:0 months:0 days:-1 hours:0 minutes:0 seconds:0];
+  NSCalendarDate *yesterday = [NSCalendarDate dateWithYear:[before yearOfCommonEra]
+                                                     month:[before monthOfYear]
+                                                       day:[before dayOfMonth]
+                                                      hour:12
+                                                    minute:58
+                                                    second:0
+                                                  timeZone:[NSTimeZone localTimeZone]];
+  NSCalendarDate *older = [NSCalendarDate dateWithYear:2026
+                                                 month:12
+                                                   day:28
+                                                  hour:12
+                                                minute:58
+                                                second:0
+                                              timeZone:[NSTimeZone localTimeZone]];
+  Class ds = [FSNListViewDataSource class];
+
+  return textFits(view, FSNInfoDateType,
+                  [ds descriptionOfDate:yesterday relativeTo:now relativeNames:YES]) &&
+         textFits(view, FSNInfoDateType,
+                  [ds descriptionOfDate:older relativeTo:now relativeNames:YES]);
 }
 
 static BOOL noneUnderMinimum(FSNListView *view)
@@ -99,7 +127,7 @@ int main(void)
   NSScrollView *scroll;
   FSNListView *view;
   NSArray *columns;
-  NSTableColumn *last;
+  NSTableColumn *last, *name, *description;
   CGFloat visible;
 
   /* Views and a scroll view are all this needs, but AppKit wants a display
@@ -131,8 +159,10 @@ int main(void)
        "Name keeps its own width instead of taking the whole view");
   PASS(columnsEnd(view) <= visible + 0.5, "the last column ends inside the view");
   PASS([last width] >= [last minWidth], "the last column is at least as wide as it must be");
-  PASS(kindFits(view, @"Plain Text Document") && kindFits(view, @"Rich Text Document"),
+  PASS(textFits(view, FSNInfoKindType, @"Plain Text Document") &&
+           textFits(view, FSNInfoKindType, @"Rich Text Document"),
        "the Type column shows a document kind uncut");
+  PASS(datesFit(view), "the Date Modified column shows a date with its time");
   RELEASE(view);
   RELEASE(scroll);
   END_SET("a wide view")
@@ -148,14 +178,17 @@ int main(void)
   END_SET("a view narrower than the default columns")
 
   START_SET("a view a little narrower than the default columns")
-  /* The size of a new window: the default columns fit once Description,
-   * which most items leave empty, gives up its width; Name keeps all of
-   * its own, so names are not cut while space is left under Description. */
+  /* The size of a new window: Description, which most items leave empty,
+   * gives up its width before Name gives any, so names are not cut while
+   * space is left under Description. */
   view = listIn(&scroll, 700, dir);
+  name = [[view tableColumns] objectAtIndex:0];
+  description = [view tableColumnWithIdentifier:[NSNumber numberWithInt:FSNInfoDescriptionType]];
   PASS(columnsEnd(view) <= visibleWidth(scroll) + 0.5, "every column is in sight");
-  PASS([[[view tableColumns] objectAtIndex:0] width] >= 260 - 0.5,
-       "Name keeps its width (%.0f) while Description can give",
-       [[[view tableColumns] objectAtIndex:0] width]);
+  PASS([name width] >= 260 - 0.5 || [description width] <= [description minWidth] + 0.5,
+       "Name (%.0f) gives only once Description (%.0f) is at its minimum", [name width],
+       [description width]);
+  PASS([name width] >= 200, "and Name keeps most of its width (%.0f)", [name width]);
   RELEASE(view);
   RELEASE(scroll);
   END_SET("a view a little narrower than the default columns")
