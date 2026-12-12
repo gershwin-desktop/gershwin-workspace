@@ -13,6 +13,7 @@
 #import <AppKit/AppKit.h>
 #import "GWViewerSidebar.h"
 #import "GWSidebarCell.h"
+#import "GWSidebarChanges.h"
 #import "GWSidebarPlaces.h"
 #import "GWSidebarVolumes.h"
 #import "GWViewer.h"
@@ -1022,7 +1023,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
                object: nil];
       [[NSNotificationCenter defaultCenter]
           addObserver: self
-             selector: @selector(rebuildVolumesSection)
+             selector: @selector(fileSystemDidChange:)
                  name: @"GWFileSystemDidChangeNotification"
                object: nil];
       [[NSNotificationCenter defaultCenter] addObserver:self
@@ -1302,6 +1303,30 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
       [self rebuildModelPreservingExpansion];
       return;
     }
+  }
+}
+
+/* Every file operation is announced to every window; most of them copy,
+   move or remove files the sidebar never lists. */
+- (void)fileSystemDidChange:(NSNotification *)notif
+{
+  NSMutableArray *shown = [NSMutableArray array];
+  NSUInteger i, j;
+
+  for (i = 0; i < [rootItems count]; i++) {
+    NSArray *items = [[rootItems objectAtIndex: i] children];
+
+    for (j = 0; j < [items count]; j++) {
+      NSString *path = [[items objectAtIndex: j] path];
+
+      if (path != nil) {
+        [shown addObject: path];
+      }
+    }
+  }
+
+  if (GWSidebarChangeAffects ([notif object], shown, [Workspace volumeMountRoots])) {
+    [self rebuildModelPreservingExpansion];
   }
 }
 

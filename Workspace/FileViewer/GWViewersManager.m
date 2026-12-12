@@ -1619,19 +1619,8 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
                                @"files": @[name],
                                @"unmounted": volpath };
     
+    /* The sidebars take the ejected disk out on this notification. */
     [[NSNotificationCenter defaultCenter] postNotificationName:@"GWFileSystemDidChangeNotification" object:didInfo];
-    
-    /* Update the Volumes section in all open viewer windows' sidebars. */
-    NSArray *viewersCopy2 = [viewers copy];
-    for (id viewer in viewersCopy2)
-      {
-        if ([viewer invalidated] == NO)
-          {
-            [viewer reloadSidebar];
-          }
-      }
-    [viewersCopy2 release];
-  } else {
   }
 }
 
