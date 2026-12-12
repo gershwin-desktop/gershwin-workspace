@@ -111,6 +111,21 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     return (modifierMaskFromParts(parts) & Mod1Mask) != 0;
 }
 
+/* The Alt-Space shortcut must survive a reload, so the callers keep the
+ * first one they find.  Only one is ever kept: retaining every match would
+ * leak all but the last when two spellings of the combo are bound. */
+static NSString *firstAltSpaceCombo(NSDictionary *shortcuts)
+{
+    NSEnumerator *ke = [shortcuts keyEnumerator];
+    NSString *k;
+    while ((k = [ke nextObject])) {
+        if (isAltSpaceCombo(k)) {
+            return k;
+        }
+    }
+    return nil;
+}
+
 @implementation GSGlobalShortcutsManager
 
 + (GSGlobalShortcutsManager *)sharedManager
@@ -270,19 +285,8 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
 - (BOOL)loadShortcuts
 {
     // Preserve any existing Alt-Space shortcut so it survives a reload
-    NSString *protectedKey = nil;
-    NSDictionary *protectedShortcut = nil;
-    if (shortcuts && [shortcuts count] > 0) {
-        NSEnumerator *ke = [shortcuts keyEnumerator];
-        NSString *k;
-        while ((k = [ke nextObject])) {
-            if (isAltSpaceCombo(k)) {
-                protectedKey = [k retain];
-                protectedShortcut = [[shortcuts objectForKey:k] retain];
-                if (verbose) break;
-            }
-        }
-    }
+    NSString *protectedKey = [firstAltSpaceCombo(shortcuts) retain];
+    NSDictionary *protectedShortcut = [[shortcuts objectForKey:protectedKey] retain];
 
     // Create a completely fresh NSUserDefaults instance to avoid caching issues
     NSUserDefaults *defaults = [[NSUserDefaults alloc] init];
@@ -704,19 +708,8 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
 {
 
     // Preserve any existing Alt-Space shortcut so it is not lost during reconfiguration
-    NSString *protectedKey = nil;
-    NSDictionary *protectedShortcut = nil;
-    if (shortcuts && [shortcuts count] > 0) {
-        NSEnumerator *ke = [shortcuts keyEnumerator];
-        NSString *k;
-        while ((k = [ke nextObject])) {
-            if (isAltSpaceCombo(k)) {
-                protectedKey = [k retain];
-                protectedShortcut = [[shortcuts objectForKey:k] retain];
-                if (verbose) break;
-            }
-        }
-    }
+    NSString *protectedKey = [firstAltSpaceCombo(shortcuts) retain];
+    NSDictionary *protectedShortcut = [[shortcuts objectForKey:protectedKey] retain];
 
     // Ungrab current keys first (we will skip actually ungrabbing Alt-Space in ungrabAllKeys)
     [self ungrabAllKeys];
