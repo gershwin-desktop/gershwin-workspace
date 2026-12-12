@@ -44,6 +44,27 @@ GWLookInsideContentRectForVisibleFrame(NSRect visibleFrame, CGFloat scale)
   return contentRect;
 }
 
+NSRect GWLookInsidePageRect(NSRect room)
+{
+  const CGFloat aspect = 8.5 / 11.0;
+  CGFloat w, h;
+
+  /* Whichever side of the room is the tighter one for the page sets its
+     size; the other is rounded down so it still fits. */
+  if (NSWidth(room) < NSHeight(room) * aspect)
+    {
+      w = NSWidth(room);
+      h = floor(w / aspect);
+    }
+  else
+    {
+      h = NSHeight(room);
+      w = floor(h * aspect);
+    }
+
+  return NSMakeRect(floor(NSMidX(room) - w / 2), floor(NSMidY(room) - h / 2), w, h);
+}
+
 const NSSize GWLookInsideMinimumFrameSize = {420.0, 300.0};
 const CGFloat GWLookInsideIconMaximumSide = 128.0;
 

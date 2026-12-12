@@ -695,6 +695,40 @@ DecodeText(NSData *data)
   return YES;
 }
 
+/* Small, a text is a page on its own, framed and shadowed like the pages
+ * of a PDF, so that it reads as a document and not as loose words on the
+ * column; room is left around it for the shadow. */
+- (BOOL)showsTextPage
+{
+  return (_style == GWLookInsidePreviewStyleCompact
+          && [_content isKindOfClass: [NSScrollView class]]
+          && [[(NSScrollView *)_content documentView] isKindOfClass: [NSTextView class]]);
+}
+
+- (NSRect)textPageFrame
+{
+  return GWLookInsidePageRect(NSInsetRect([self bounds], METRICS_SPACE_8, METRICS_SPACE_8));
+}
+
+- (void)drawRect:(NSRect)rect
+{
+  NSRect page;
+
+  if ([self showsTextPage] == NO)
+    {
+      return;
+    }
+  page = [_content frame];
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.08] set];
+  NSRectFillUsingOperation(NSOffsetRect(NSInsetRect(page, -2, -2), 0, -1),
+                           NSCompositeSourceOver);
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.12] set];
+  NSRectFillUsingOperation(NSOffsetRect(NSInsetRect(page, -1, -1), 0, -1),
+                           NSCompositeSourceOver);
+  [[NSColor colorWithCalibratedWhite: 0.72 alpha: 1.0] set];
+  NSFrameRect(NSInsetRect(page, -1, -1));
+}
+
 - (NSTextView *)showTextScroller
 {
   NSScrollView *scroll = [[[NSScrollView alloc] initWithFrame: [self bounds]] autorelease];
@@ -708,7 +742,15 @@ DecodeText(NSData *data)
   [scroll setHasHorizontalScroller: NO];
   [scroll setBorderType: NSNoBorder];
   [self setContent: scroll];
-  contentSize = [scroll contentSize];
+  if (_style == GWLookInsidePreviewStyleCompact)
+    {
+      [scroll setAutoresizingMask: NSViewNotSizable];
+      [scroll setFrame: [self textPageFrame]];
+      /* Shown at half size, a page holds the lines of a page, not a few
+         words wrapped to the column's width. */
+      [[scroll contentView] scaleUnitSquareToSize: NSMakeSize(0.5, 0.5)];
+    }
+  contentSize = [[scroll contentView] bounds].size;
 
   textView = [[[NSTextView alloc] initWithFrame:
     NSMakeRect(0, 0, contentSize.width, contentSize.height)] autorelease];
@@ -1124,6 +1166,11 @@ WidestString(NSArray *fields)
   else if ([_content isKindOfClass: [NSImageView class]])
     {
       [self updateImageScaling];
+    }
+  else if ([self showsTextPage])
+    {
+      [_content setFrame: [self textPageFrame]];
+      [self setNeedsDisplay: YES];
     }
   else if ([_content isKindOfClass: [NSScrollView class]]
            && [[(NSScrollView *)_content documentView]

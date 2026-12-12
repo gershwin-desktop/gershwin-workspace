@@ -44,5 +44,10 @@ NSRect GWLookInsideOverviewCellRect(NSRect bounds, NSUInteger count, NSUInteger 
 /* The item whose cell contains `point`, or -1 for the margins and gaps. */
 NSInteger GWLookInsideOverviewIndexAtPoint(NSRect bounds, NSUInteger count, NSPoint point);
 
+/* The page a text is shown on where it is small, as in a browsing
+ * window's column: upright in the shape of a letter page, as large as
+ * "room" allows, centered in it. */
+NSRect GWLookInsidePageRect(NSRect room);
+
 /* Icons come in at most this size; drawn larger they only turn blurry. */
 extern const CGFloat GWLookInsideIconMaximumSide;
