@@ -49,3 +49,53 @@ void FSNReloadShownNodeFrom(id host, FSNode *shown, FSNode *changed)
     }
   }
 }
+
+static NSString *viewSettingsKey(FSNode *folder)
+{
+  return [@"viewer_at_" stringByAppendingString:[folder path]];
+}
+
+NSDictionary *FSNFolderViewSettings(FSNode *folder)
+{
+  return [[NSUserDefaults standardUserDefaults] dictionaryForKey:viewSettingsKey(folder)];
+}
+
+NSMutableDictionary *FSNFolderViewSettingsToChange(FSNode *folder)
+{
+  NSDictionary *saved;
+
+  if ([folder isValid] == NO) {
+    return nil;
+  }
+  saved = FSNFolderViewSettings(folder);
+  return saved ? [[saved mutableCopy] autorelease] : [NSMutableDictionary dictionary];
+}
+
+void FSNSaveFolderViewSettings(NSDictionary *settings, FSNode *folder)
+{
+  [[NSUserDefaults standardUserDefaults] setObject:settings forKey:viewSettingsKey(folder)];
+}
+
+void FSNReadFolderInfoType(NSDictionary *settings, FSNInfoType *type, NSString **extType)
+{
+  id entry = [settings objectForKey:@"fsn_info_type"];
+
+  if (entry) {
+    *type = [entry intValue];
+  }
+  if (*type == FSNInfoExtendedType) {
+    *extType =
+        [[FSNodeRep sharedInstance] validExtendedInfoName:[settings objectForKey:@"ext_info_type"]];
+    if (*extType == nil) {
+      *type = FSNInfoNameType;
+    }
+  }
+}
+
+void FSNWriteFolderInfoType(NSMutableDictionary *settings, FSNInfoType type, NSString *extType)
+{
+  [settings setObject:[NSNumber numberWithInt:type] forKey:@"fsn_info_type"];
+  if (type == FSNInfoExtendedType) {
+    [settings setObject:extType forKey:@"ext_info_type"];
+  }
+}

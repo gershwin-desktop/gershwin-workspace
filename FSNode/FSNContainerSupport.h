@@ -10,6 +10,7 @@
 #ifndef FSN_CONTAINER_SUPPORT_H
 #define FSN_CONTAINER_SUPPORT_H
 
+#import "FSNodeRep.h"
 #import <Foundation/Foundation.h>
 
 @class FSNode;
@@ -25,5 +26,24 @@ void FSNSelectItemsBroughtIn(id host, NSString *folder, NSDictionary *opinfo);
  * changed and shown has gone, it shows the folder that holds the first one
  * missing.  The host is the view's FSNodeRepContainer. */
 void FSNReloadShownNodeFrom(id host, FSNode *shown, FSNode *changed);
+
+/* The view settings saved for a folder, which its icon, list and column
+ * views share: nil when none were saved. */
+NSDictionary *FSNFolderViewSettings(FSNode *folder);
+
+/* A copy of a folder's saved view settings for a view to put its own in,
+ * empty when none were saved; nil when the folder is gone. */
+NSMutableDictionary *FSNFolderViewSettingsToChange(FSNode *folder);
+
+/* Saves settings as the view settings of folder. */
+void FSNSaveFolderViewSettings(NSDictionary *settings, FSNode *folder);
+
+/* The info a view shows under its names, from a folder's view settings.
+ * What the settings do not hold stays as it is, and an extended info no
+ * module gives turns into the plain names. */
+void FSNReadFolderInfoType(NSDictionary *settings, FSNInfoType *type, NSString **extType);
+
+/* Puts the info a view shows under its names into a folder's settings. */
+void FSNWriteFolderInfoType(NSMutableDictionary *settings, FSNInfoType type, NSString *extType);
 
 #endif

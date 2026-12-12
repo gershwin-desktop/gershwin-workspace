@@ -2877,30 +2877,26 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (NSDictionary *)readNodeInfo
 {
-  FSNode *infoNode = [self infoNode];
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [infoNode path]];
-  NSDictionary *nodeDict = [defaults dictionaryForKey: prefsname];
+  NSDictionary *nodeDict = FSNFolderViewSettings ([self infoNode]);
+  id entry;
 
-  if (nodeDict)
+  if (nodeDict == nil)
     {
-      id entry = [nodeDict objectForKey: @"hligh_table_col"];
-      hlighColId = entry ? [entry intValue] : hlighColId;
+      return nil;
+    }
 
-      entry = [nodeDict objectForKey: @"hligh_table_asc"];
-      sortAscending = entry ? [entry boolValue]
-                            : [self defaultAscendingForColumnType: hlighColId];
+  entry = [nodeDict objectForKey: @"hligh_table_col"];
+  hlighColId = entry ? [entry intValue] : hlighColId;
 
-      entry = [nodeDict objectForKey: @"ext_info_type"];
+  entry = [nodeDict objectForKey: @"hligh_table_asc"];
+  sortAscending = entry ? [entry boolValue]
+                        : [self defaultAscendingForColumnType: hlighColId];
 
-      if (entry)
-	{
-	  NSArray *availableTypes = [[FSNodeRep sharedInstance] availableExtendedInfoNames];
-
-	  if ([availableTypes containsObject: entry]) {
-	    ASSIGN (extInfoType, entry);
-	  }
-	}
+  entry = [[FSNodeRep sharedInstance]
+            validExtendedInfoName: [nodeDict objectForKey: @"ext_info_type"]];
+  if (entry)
+    {
+      ASSIGN (extInfoType, entry);
     }
 
   return nodeDict;
@@ -2908,51 +2904,38 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk
 {
-  CREATE_AUTORELEASE_POOL(arp);
   FSNode *infoNode = [self infoNode];
-  NSMutableDictionary *updatedInfo = nil;
+  NSMutableDictionary *updatedInfo = FSNFolderViewSettingsToChange (infoNode);
 
-  if ([infoNode isValid])
+  if (updatedInfo == nil)
     {
-      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [infoNode path]];
-
-      NSDictionary *prefs = [defaults dictionaryForKey: prefsname];
-      if (prefs)
-        updatedInfo = [prefs mutableCopy];
-      else
-        updatedInfo = [NSMutableDictionary new];
-
-      /* Widths the view fitted to its window are not the user's: kept,
-       * they would hold the folder at them in a window of any width. */
-      if ([self columnsAreAsFitted])
-        {
-          [updatedInfo removeObjectForKey: @"list_view_columns"];
-        }
-      else
-        {
-          [updatedInfo setObject: [self columnsDescription]
-                          forKey: @"list_view_columns"];
-        }
-
-      [updatedInfo setObject: [NSNumber numberWithInt: hlighColId]
-		      forKey: @"hligh_table_col"];
-
-      [updatedInfo setObject: [NSNumber numberWithBool: sortAscending]
-		      forKey: @"hligh_table_asc"];
-
-      if (extInfoType)
-	{
-	  [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
-	}
-
-      if (ondisk)
-        [defaults setObject: updatedInfo forKey: prefsname];
+      return nil;
     }
 
-  RELEASE (arp);
+  /* Widths the view fitted to its window are not the user's: kept,
+   * they would hold the folder at them in a window of any width. */
+  if ([self columnsAreAsFitted])
+    {
+      [updatedInfo removeObjectForKey: @"list_view_columns"];
+    }
+  else
+    {
+      [updatedInfo setObject: [self columnsDescription] forKey: @"list_view_columns"];
+    }
 
-  return (AUTORELEASE (updatedInfo));
+  [updatedInfo setObject: [NSNumber numberWithInt: hlighColId] forKey: @"hligh_table_col"];
+  [updatedInfo setObject: [NSNumber numberWithBool: sortAscending] forKey: @"hligh_table_asc"];
+
+  if (extInfoType)
+    {
+      [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
+    }
+
+  if (ondisk)
+    {
+      FSNSaveFolderViewSettings (updatedInfo, infoNode);
+    }
+  return updatedInfo;
 }
 
 - (void)reloadContents

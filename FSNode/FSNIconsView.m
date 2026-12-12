@@ -3056,81 +3056,55 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (NSDictionary *)readNodeInfo
 {
-  /* Read per-folder view settings from user defaults only.
-   * Icon positions are restored separately from DS_Store / fdLocation. */
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [node path]];
-  NSDictionary *nodeDict = [defaults dictionaryForKey: prefsname];
+  /* Icon positions are restored separately from DS_Store / fdLocation. */
+  NSDictionary *nodeDict = FSNFolderViewSettings (node);
+  NSString *ext = extInfoType;
+  id entry;
 
-  if (nodeDict)
+  if (nodeDict == nil)
     {
-      id entry = [nodeDict objectForKey: @"iconsize"];
-      iconSize = entry ? [entry intValue] : iconSize;
-
-      entry = [nodeDict objectForKey: @"labeltxtsize"];
-      if (entry)
-	{
-	  labelTextSize = [entry intValue];
-	  ASSIGN (labelFont, [NSFont systemFontOfSize: labelTextSize]);
-	}
-
-      entry = [nodeDict objectForKey: @"iconposition"];
-      iconPosition = entry ? [entry intValue] : iconPosition;
-
-      entry = [nodeDict objectForKey: @"fsn_info_type"];
-      infoType = entry ? [entry intValue] : infoType;
-
-      if (infoType == FSNInfoExtendedType)
-	{
-	  DESTROY (extInfoType);
-	  entry = [nodeDict objectForKey: @"ext_info_type"];
-
-	  ASSIGN (extInfoType, [fsnodeRep validExtendedInfoName: entry]);
-
-	  if (extInfoType == nil)
-	    infoType = FSNInfoNameType;
-	}
+      return nil;
     }
+
+  entry = [nodeDict objectForKey: @"iconsize"];
+  iconSize = entry ? [entry intValue] : iconSize;
+
+  entry = [nodeDict objectForKey: @"labeltxtsize"];
+  if (entry)
+    {
+      labelTextSize = [entry intValue];
+      ASSIGN (labelFont, [NSFont systemFontOfSize: labelTextSize]);
+    }
+
+  entry = [nodeDict objectForKey: @"iconposition"];
+  iconPosition = entry ? [entry intValue] : iconPosition;
+
+  FSNReadFolderInfoType (nodeDict, &infoType, &ext);
+  ASSIGN (extInfoType, ext);
 
   return nodeDict;
 }
 
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk
 {
-  /* Persist per-folder view settings to user defaults only.
-   * Icon positions are stored via DS_Store / fdLocation, not here. */
-  CREATE_AUTORELEASE_POOL(arp);
-  NSMutableDictionary *updatedInfo = nil;
+  /* Icon positions are stored via DS_Store / fdLocation, not here. */
+  NSMutableDictionary *updatedInfo = FSNFolderViewSettingsToChange (node);
 
-  if ([node isValid])
+  if (updatedInfo == nil)
     {
-      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [node path]];
-
-      NSDictionary *prefs = [defaults dictionaryForKey: prefsname];
-      if (prefs)
-        updatedInfo = [prefs mutableCopy];
-      else
-        updatedInfo = [NSMutableDictionary new];
-
-      [updatedInfo setObject: [NSNumber numberWithInt: iconSize]
-                      forKey: @"iconsize"];
-      [updatedInfo setObject: [NSNumber numberWithInt: labelTextSize]
-                      forKey: @"labeltxtsize"];
-      [updatedInfo setObject: [NSNumber numberWithInt: iconPosition]
-                      forKey: @"iconposition"];
-      [updatedInfo setObject: [NSNumber numberWithInt: infoType]
-                      forKey: @"fsn_info_type"];
-
-      if (infoType == FSNInfoExtendedType)
-        [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
-
-      if (ondisk)
-        [defaults setObject: updatedInfo forKey: prefsname];
+      return nil;
     }
 
-  RELEASE (arp);
-  return (AUTORELEASE (updatedInfo));
+  [updatedInfo setObject: [NSNumber numberWithInt: iconSize] forKey: @"iconsize"];
+  [updatedInfo setObject: [NSNumber numberWithInt: labelTextSize] forKey: @"labeltxtsize"];
+  [updatedInfo setObject: [NSNumber numberWithInt: iconPosition] forKey: @"iconposition"];
+  FSNWriteFolderInfoType (updatedInfo, infoType, extInfoType);
+
+  if (ondisk)
+    {
+      FSNSaveFolderViewSettings (updatedInfo, node);
+    }
+  return updatedInfo;
 }
 
 - (void)reloadContents

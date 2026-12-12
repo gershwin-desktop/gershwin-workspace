@@ -37,6 +37,7 @@
 #import "FSNBrowserCell.h"
 #import "FSNIcon.h"
 #import "FSNIconLoader.h"
+#import "FSNContainerSupport.h"
 #import "FSNFunctions.h"
 #import "FSNBrowserLayout.h"
 #import "FSNIconsView.h"
@@ -1710,57 +1711,28 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
 - (NSDictionary *)readNodeInfo
 {
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [baseNode path]];
-  NSDictionary *nodeDict = [defaults dictionaryForKey: prefsname];
+  NSDictionary *nodeDict = FSNFolderViewSettings (baseNode);
+  NSString *ext = extInfoType;
 
   if (nodeDict) {
-    id entry = [nodeDict objectForKey: @"fsn_info_type"];
-    infoType = entry ? [entry intValue] : infoType;
-
-    if (infoType == FSNInfoExtendedType) {
-      DESTROY (extInfoType);
-      entry = [nodeDict objectForKey: @"ext_info_type"];
-
-      ASSIGN (extInfoType, [fsnodeRep validExtendedInfoName: entry]);
-
-      if (extInfoType == nil) {
-        infoType = FSNInfoNameType;
-      }
-    }
+    FSNReadFolderInfoType (nodeDict, &infoType, &ext);
+    ASSIGN (extInfoType, ext);
   }
-        
   return nodeDict;
 }
 
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk
 {
-  CREATE_AUTORELEASE_POOL(arp);
-  NSMutableDictionary *updatedInfo = nil;
+  NSMutableDictionary *updatedInfo = FSNFolderViewSettingsToChange (baseNode);
 
-  if ([baseNode isValid]) {
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [baseNode path]];
-
-    NSDictionary *prefs = [defaults dictionaryForKey: prefsname];
-    if (prefs)
-      updatedInfo = [prefs mutableCopy];
-    else
-      updatedInfo = [NSMutableDictionary new];
-
-    [updatedInfo setObject: [NSNumber numberWithInt: infoType]
-                    forKey: @"fsn_info_type"];
-
-    if (infoType == FSNInfoExtendedType)
-      [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
-
-    if (ondisk)
-      [defaults setObject: updatedInfo forKey: prefsname];
+  if (updatedInfo == nil) {
+    return nil;
   }
-      
-  RELEASE (arp);
-  
-  return (AUTORELEASE (updatedInfo));
+  FSNWriteFolderInfoType (updatedInfo, infoType, extInfoType);
+  if (ondisk) {
+    FSNSaveFolderViewSettings (updatedInfo, baseNode);
+  }
+  return updatedInfo;
 }
 
 - (void)reloadContents
