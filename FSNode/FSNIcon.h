@@ -156,6 +156,13 @@
  * directory fills lazily).  No-op when already decorated. */
 - (void)decorate;
 
+/* Draws the name or the info line under the icon; a subclass can draw more
+ * around them, as the Desktop does a shadow. */
+- (void)drawLabelCell:(FSNTextCell *)cell inFrame:(NSRect)frame;
+
+/* Whether the name stands on the selection's plate. */
+- (BOOL)drawsSelectionPlate;
+
 - (BOOL)isDecorated;
 
 - (NSRect)iconBounds;

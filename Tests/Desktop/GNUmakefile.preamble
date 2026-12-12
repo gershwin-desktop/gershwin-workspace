@@ -29,3 +29,11 @@ t_GWVolumeRemovalTracker_OBJC_FILES += ../../Workspace/Desktop/GWVolumeRemovalTr
 
 # GWDesktopBackImageBitmap.h is header-only and builds an NSBitmapImageRep.
 t_GWDesktopBackImageBitmap_TOOL_LIBS += -lgnustep-gui
+
+# GWDesktopIcon.m stands on FSNIcon alone: the test draws the shipped icon.
+t_GWDesktopIconLabel_OBJC_FILES += ../../Workspace/Desktop/GWDesktopIcon.m
+ADDITIONAL_INCLUDE_DIRS += -I../../FSNode -I../../GWMetadata -I../../DSStore
+t_GWDesktopIconLabel_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                  -lFSNode -lgnustep-gui
+t_GWDesktopIconLabel_LDFLAGS += -Wl,--disable-new-dtags \
+    -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current

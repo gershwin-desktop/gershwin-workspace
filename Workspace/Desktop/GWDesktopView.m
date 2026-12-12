@@ -160,6 +160,9 @@ static CGFloat desktopScaleFactor(void)
       RELEASE (rep);
 
       ASSIGN (backColor, DEF_COLOR);
+      /* Names are light on the picture, each with its shadow
+       * (GWDesktopIcon), as the desktop's own names always were. */
+      ASSIGN (textColor, [NSColor whiteColor]);
 
       backImageStyle = BackImageCenterStyle;
       _scaledBackImageCache = [NSMutableDictionary new];

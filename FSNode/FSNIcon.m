@@ -1360,12 +1360,12 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
               [label setDrawsBackground: drawLabelBackground];
             }
 
-          [label drawWithFrame: labelRect inView: self];
+          [self drawLabelCell: label inFrame: labelRect];
         }
 
       if ([self hasInfoLine] && [[infolabel stringValue] length])
         {
-          [infolabel drawWithFrame: infoRect inView: self];
+          [self drawLabelCell: infolabel inFrame: infoRect];
         }
     }
 
@@ -1725,6 +1725,16 @@ static NSMutableDictionary *badgeIconsByPath = nil;
   [infolabel setTextColor: acolor];
   /* The next draw puts the inactive color back on top if it is still needed. */
   labelColorOverridden = NO;
+}
+
+- (void)drawLabelCell:(FSNTextCell *)cell inFrame:(NSRect)frame
+{
+  [cell drawWithFrame: frame inView: self];
+}
+
+- (BOOL)drawsSelectionPlate
+{
+  return isSelected && !suppressSelectionDrawing;
 }
 
 /* The color of the highlight around the icon, and of the plate behind its name:
