@@ -69,6 +69,10 @@ int main(void)
   PASS_EQUAL(selectedNames(view), [NSArray arrayWithObject:@"c.txt"],
              "a selected item that goes leaves the rest selected");
 
+  [fm removeItemAtPath:[dir stringByAppendingPathComponent:@"c.txt"] error:NULL];
+  [view watchedPathChanged:event(dir, @"GWFileDeletedInWatchedDirectory", @"c.txt")];
+  PASS([[view selectedPaths] count] == 0, "when the only selected item goes nothing is selected");
+
   [view release];
   [scroll release];
   [fm removeItemAtPath:dir error:NULL];

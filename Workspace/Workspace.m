@@ -277,6 +277,23 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 
 @end
 
+/* NSMenu -update checks only the submenus it shows itself, and the menu
+ * bar shows them all elsewhere: every menu is checked. */
+static void updateMenuTree(NSMenu *menu)
+{
+  NSEnumerator *e = [[menu itemArray] objectEnumerator];
+  NSMenuItem *item;
+
+  [menu update];
+  while ((item = [e nextObject]) != nil)
+    {
+      if ([item hasSubmenu])
+        {
+          updateMenuTree([item submenu]);
+        }
+    }
+}
+
 @implementation Workspace
 
 #ifndef byname
@@ -4695,6 +4712,10 @@ static NSString *GWGoToFolderPath(NSString *typed)
     [self setSelectedPaths: [FSNode pathsOfNodes: newsel]];
     /* An open Look Inside panel shows whatever is selected now. */
     [[GWLookInsideController sharedController] selectionDidChange: selectedPaths];
+    /* Menus are checked after each event; a selection that changes without
+     * one, as when another program removes the selected item, would leave
+     * them acting on what is gone. */
+    updateMenuTree([NSApp mainMenu]);
   }
 }
 
