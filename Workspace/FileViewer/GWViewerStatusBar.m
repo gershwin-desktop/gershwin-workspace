@@ -18,8 +18,35 @@
 
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
   [_text release];
   [super dealloc];
+}
+
+/* The theme may draw a toolbar differently in the key window, so the bar
+ * follows its window's key state as the window's toolbar does. */
+- (void)viewWillMoveToWindow:(NSWindow *)newWindow
+{
+  NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+
+  [super viewWillMoveToWindow:newWindow];
+  [nc removeObserver:self name:NSWindowDidBecomeKeyNotification object:nil];
+  [nc removeObserver:self name:NSWindowDidResignKeyNotification object:nil];
+  if (newWindow != nil) {
+    [nc addObserver:self
+           selector:@selector(windowKeyStateChanged:)
+               name:NSWindowDidBecomeKeyNotification
+             object:newWindow];
+    [nc addObserver:self
+           selector:@selector(windowKeyStateChanged:)
+               name:NSWindowDidResignKeyNotification
+             object:newWindow];
+  }
+}
+
+- (void)windowKeyStateChanged:(NSNotification *)notification
+{
+  [self setNeedsDisplay:YES];
 }
 
 - (void)setText:(NSString *)text
