@@ -936,11 +936,11 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
 
 /* A folder that has no columns of its own shows all of the default ones
  * when they can fit: they give up width to the view.  Widths the user set
- * and the folder saved are kept as they are.  Name gives first, being the
- * column that most often ends up wider than
- * it needs; the others then give in proportion to what they have above
- * their minimums.  No column goes below its minimum: a view too narrow for
- * those scrolls sideways instead. */
+ * and the folder saved are kept as they are.  Description gives first, being
+ * empty for most items; Name next, being the column that most often ends up
+ * wider than it needs; the others then give in proportion to what they have
+ * above their minimums.  No column goes below its minimum: a view too narrow
+ * for those scrolls sideways instead. */
 - (void)fitColumnsToView
 {
   NSView *clip = [listView superview];
@@ -948,6 +948,9 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
   NSUInteger count = [columns count];
   NSTableColumn *name = [listView tableColumnWithIdentifier:
                                     [NSNumber numberWithInt: FSNInfoNameType]];
+  NSTableColumn *description = [listView tableColumnWithIdentifier:
+                                  [NSNumber numberWithInt: FSNInfoDescriptionType]];
+  NSMutableArray *givingFirst = [NSMutableArray array];
   CGFloat excess, slack = 0;
   NSUInteger i;
 
@@ -962,13 +965,21 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
       return;
     }
 
+  if (description)
+    {
+      [givingFirst addObject: description];
+    }
   if (name)
     {
-      CGFloat give = MIN (excess, [name width] - [name minWidth]);
+      [givingFirst addObject: name];
+    }
+  for (NSTableColumn *first in givingFirst)
+    {
+      CGFloat give = MIN (excess, [first width] - [first minWidth]);
 
       if (give > 0)
         {
-          [name setWidth: [name width] - give];
+          [first setWidth: [first width] - give];
           excess -= give;
         }
     }

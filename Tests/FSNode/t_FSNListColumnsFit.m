@@ -5,8 +5,8 @@
 /* t_FSNListColumnsFit.m - a list view shows all of its columns whenever
  * they can fit: Name keeps its width and every other column stays in sight,
  * instead of Name taking the whole width and the rest moving out of view.
- * Default columns wider than the view give up width, Name first, but never
- * below their minimum widths.  Widths a folder saved are the user's and stay
+ * Default columns wider than the view give up width, Description first
+ * and Name next, but never below their minimum widths.  Widths a folder saved are the user's and stay
  * as they are. */
 
 #import "FSNListView.h"
@@ -146,6 +146,19 @@ int main(void)
   RELEASE(view);
   RELEASE(scroll);
   END_SET("a view narrower than the default columns")
+
+  START_SET("a view a little narrower than the default columns")
+  /* The size of a new window: the default columns fit once Description,
+   * which most items leave empty, gives up its width; Name keeps all of
+   * its own, so names are not cut while space is left under Description. */
+  view = listIn(&scroll, 700, dir);
+  PASS(columnsEnd(view) <= visibleWidth(scroll) + 0.5, "every column is in sight");
+  PASS([[[view tableColumns] objectAtIndex:0] width] >= 260 - 0.5,
+       "Name keeps its width (%.0f) while Description can give",
+       [[[view tableColumns] objectAtIndex:0] width]);
+  RELEASE(view);
+  RELEASE(scroll);
+  END_SET("a view a little narrower than the default columns")
 
   START_SET("a folder that saved a wide Name")
   [[NSUserDefaults standardUserDefaults]
