@@ -39,3 +39,7 @@ t_MDNSDaemonProbe_OBJC_FILES += ../../Workspace/Network/NetworkServiceManager.m 
                                 ../../Workspace/Network/SMBDiscovery.m \
                                 ../../Workspace/Network/WSDiscoveryProbe.m \
                                 ../../Workspace/Network/NBNSProbe.m
+
+# The ssh settings an SFTP mount uses.
+t_SFTPHostKeys_OBJC_FILES += ../../Workspace/Network/SFTPMount.m \
+                             ../../Workspace/Network/NetworkServiceItem.m

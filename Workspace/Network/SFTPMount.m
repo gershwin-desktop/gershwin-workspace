@@ -220,95 +220,19 @@
   return nil;
 }
 
-- (NSString *)detectHostKeyAlgorithmsForHost:(NSString *)host port:(int)p
+/* sshfs splits every -o value at its commas, so these reach ssh through a
+ * configuration file of their own (ssh -F). */
++ (NSString *)sshConfiguration
 {
-  if (!host || [host length] == 0) return nil;
-
-  NSString *sshKeyscan = @"/usr/bin/ssh-keyscan";
-  NSFileManager *fm = [NSFileManager defaultManager];
-  if (![fm isExecutableFileAtPath:sshKeyscan]) {
-    return nil;
-  }
-
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:sshKeyscan];
-
-  NSMutableArray *args = [NSMutableArray array];
-  /* Add timeout to prevent hanging on unreachable hosts */
-  [args addObject:@"-T"];
-  [args addObject:@"5"];  /* 5 second timeout */
-  if (p > 0 && p != 22) {
-    [args addObject:@"-p"];
-    [args addObject:[NSString stringWithFormat:@"%d", p]];
-  }
-  /* Ask for a broad set of key types (exclude dsa, removed in OpenSSH 10+) */
-  [args addObject:@"-t"];
-  [args addObject:@"rsa,ecdsa,ed25519"]; 
-  [args addObject:host];
-  [task setArguments:args];
-
-  NSPipe *outPipe = [NSPipe pipe];
-  [task setStandardOutput:outPipe];
-  [task setStandardError:[NSPipe pipe]];
-
-  @try {
-    [task launch];
-    [task waitUntilExit];
-
-    NSData *outData = [[outPipe fileHandleForReading] readDataToEndOfFile];
-    if (!outData || [outData length] == 0) {
-      [task release];
-      return nil;
-    }
-
-    NSString *outString = [[[NSString alloc] initWithData:outData encoding:NSUTF8StringEncoding] autorelease];
-    NSMutableSet *foundTypes = [NSMutableSet set];
-    NSArray *lines = [outString componentsSeparatedByString:@"\n"];
-    for (NSString *line in lines) {
-      if ([line length] == 0) continue;
-      NSArray *parts = [line componentsSeparatedByString:@" "];
-      if ([parts count] < 2) continue;
-      NSString *type = [parts objectAtIndex:1];
-      if (type && [type length] > 0) {
-        [foundTypes addObject:type];
-      }
-    }
-
-    if ([foundTypes count] == 0) {
-      [task release];
-      return nil;
-    }
-
-    /* Prefer modern algorithms first when building list */
-    NSArray *preferredOrder = @[ @"ssh-ed25519",
-                                 @"ecdsa-sha2-nistp521",
-                                 @"ecdsa-sha2-nistp384",
-                                 @"ecdsa-sha2-nistp256",
-                                 @"ssh-rsa",
-                                 @"ssh-dss" ];
-
-    NSMutableArray *result = [NSMutableArray array];
-    for (NSString *alg in preferredOrder) {
-      if ([foundTypes containsObject:alg]) {
-        [result addObject:alg];
-      }
-    }
-
-    /* If none of the preferred names matched (older ssh-keyscan variants), append whatever we found */
-    if ([result count] == 0) {
-      for (NSString *alg in foundTypes) {
-        [result addObject:alg];
-      }
-    }
-
-    NSString *joined = [result componentsJoinedByString:@","];
-    [task release];
-    return joined;
-  }
-  @catch (NSException *e) {
-    [task release];
-    return nil;
-  }
+  return @"Host *\n"
+         /* A password goes only to the server that had this key before; a
+          * server never seen is remembered as it is now. */
+         @"    StrictHostKeyChecking accept-new\n"
+         @"    ConnectTimeout 10\n"
+         @"    ServerAliveInterval 15\n"
+         @"    ServerAliveCountMax 3\n"
+         /* keyboard-interactive is how FreeBSD and others ask for a password */
+         @"    PreferredAuthentications keyboard-interactive,password,publickey\n";
 }
 
 - (NSString *)improveErrorMessage:(NSString *)rawError 
@@ -340,11 +264,9 @@
   /* Host key errors */
   if ([lowerError containsString:@"host key verification failed"]) {
     return [NSString stringWithFormat:
-      @"Host key verification failed for %@.\n\n"
-      @"This could be due to:\n"
-      @"• First connection to this host (run 'ssh -o StrictHostKeyChecking=accept-new %@@%@' to accept)\n"
-      @"• Host key has changed (possible security issue!)\n"
-      @"• DNS or IP address mismatch", host, user, host];
+      @"%@ no longer shows the host key it showed before, so no password was sent.\n\n"
+      @"If the server was reinstalled, remove its old key from ~/.ssh/known_hosts "
+      @"(ssh-keygen -R %@). Otherwise someone may be posing as it.", host, host];
   }
   
   if ([lowerError containsString:@"key_type_mismatch"] || 
@@ -567,77 +489,22 @@
   [args addObject:@"-v"];
 #endif
   
-  /* Build SSH options via a temporary SSH config file.
-     sshfs splits ALL -o values on commas, which breaks SSH options that
-     contain comma-separated lists (PreferredAuthentications, Ciphers,
-     KexAlgorithms, MACs, HostKeyAlgorithms, etc.).
-      The reliable solution is to write options to a temp SSH config file
-     and use ssh_command to point ssh at it. */
-
-  /* Detect server host key algorithms - use resolved IP if available,
-     since .local hostnames may not be resolvable by system's standard resolver */
-  NSString *keyscanHost = (resolvedIP != nil) ? resolvedIP : hostname;
-  NSString *detectedAlgs = [self detectHostKeyAlgorithmsForHost:keyscanHost port:port];
-  NSString *hostKeyAlgs;
-  if (detectedAlgs && [detectedAlgs length] > 0) {
-    hostKeyAlgs = [NSString stringWithFormat:@"+%@", detectedAlgs];
-  } else {
-    hostKeyAlgs = @"+ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,rsa-sha2-512,rsa-sha2-256,ssh-rsa";
-  }
-
-  /* Create temp SSH config file */
+  /* The ssh settings (sshConfiguration) go in a file of their own. */
   NSString *sshConfigFileName = [NSString stringWithFormat:@"sshfs_config_%@",
                                  [[NSProcessInfo processInfo] globallyUniqueString]];
   tempSSHConfigFile = [[NSTemporaryDirectory() stringByAppendingPathComponent:sshConfigFileName] copy];
 
-  NSMutableString *sshConfig = [NSMutableString string];
-  [sshConfig appendString:@"Host *\n"];
-  [sshConfig appendString:@"    StrictHostKeyChecking no\n"];
-  [sshConfig appendString:@"    ConnectTimeout 10\n"];
-  [sshConfig appendString:@"    ServerAliveInterval 15\n"];
-  [sshConfig appendString:@"    ServerAliveCountMax 3\n"];
-  /* Support keyboard-interactive (FreeBSD etc.), password, and publickey auth */
-  [sshConfig appendString:@"    PreferredAuthentications keyboard-interactive,password,publickey\n"];
-  /* Host key algorithms */
-  [sshConfig appendFormat:@"    HostKeyAlgorithms %@\n", hostKeyAlgs];
-  [sshConfig appendFormat:@"    PubkeyAcceptedAlgorithms %@\n", hostKeyAlgs];
-  /* Enable ALL ciphers for maximum compatibility with any server */
-  [sshConfig appendString:@"    Ciphers +aes128-ctr,aes192-ctr,aes256-ctr,"
-    @"aes128-gcm@openssh.com,aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,"
-    @"aes128-cbc,aes192-cbc,aes256-cbc,3des-cbc\n"];
-  /* Enable ALL key exchange methods */
-  [sshConfig appendString:@"    KexAlgorithms +curve25519-sha256,curve25519-sha256@libssh.org,"
-    @"ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,"
-    @"diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,"
-    @"diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,"
-    @"diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,"
-    @"diffie-hellman-group1-sha1\n"];
-  /* Enable ALL MAC algorithms */
-  [sshConfig appendString:@"    MACs +hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,"
-    @"umac-128-etm@openssh.com,hmac-sha2-256,hmac-sha2-512,umac-128@openssh.com,"
-    @"hmac-sha1,hmac-sha1-etm@openssh.com,umac-64-etm@openssh.com,"
-    @"umac-64@openssh.com,hmac-md5,hmac-md5-etm@openssh.com\n"];
-
   NSError *configWriteError = nil;
-  [sshConfig writeToFile:tempSSHConfigFile
-              atomically:YES
-                encoding:NSUTF8StringEncoding
-                   error:&configWriteError];
-  if (configWriteError) {
-    /* Fall back to basic options without comma-containing values */
-    [args addObject:@"-o"];
-    [args addObject:@"StrictHostKeyChecking=no"];
-    [args addObject:@"-o"];
-    [args addObject:@"ConnectTimeout=10"];
-  } else {
-    /* Set permissions on config file */
-    [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @0600}
-                                     ofItemAtPath:tempSSHConfigFile
-                                            error:nil];
-    /* Use ssh_command to pass the config file to ssh */
-    [args addObject:@"-o"];
-    [args addObject:[NSString stringWithFormat:@"ssh_command=ssh -F %@", tempSSHConfigFile]];
+  if (![[SFTPMount sshConfiguration] writeToFile:tempSSHConfigFile
+                                      atomically:YES
+                                        encoding:NSUTF8StringEncoding
+                                           error:&configWriteError]) {
+    return [SFTPMountResult failureWithError:
+      [NSString stringWithFormat:@"Could not write the ssh settings: %@",
+                                 [configWriteError localizedDescription]]];
   }
+  [args addObject:@"-o"];
+  [args addObject:[NSString stringWithFormat:@"ssh_command=ssh -F %@", tempSSHConfigFile]];
   
   
   /* Set up task */
