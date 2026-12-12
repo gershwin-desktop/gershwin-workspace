@@ -33,6 +33,7 @@
 #import "FSNMetadataProvider.h"
 #import "FSNIconPositionStore.h"
 #import "GWDesktopView.h"
+#import "GWPreferencePane.h"
 #import "GWDesktopBackImageBitmap.h"
 #import "GWDesktopBackImageGeometry.h"
 #import "GWDesktopGridGeometry.h"
@@ -1327,6 +1328,16 @@ static CGFloat desktopScaleFactor(void)
       // Add Workspace Preferences (desktop-specific)
       [menu addItem: [NSMenuItem separatorItem]];
 
+      /* The picture is chosen in its System Preferences pane, where there
+       * is one. */
+      if (GWPreferencePanePath (GWDesktopBackgroundPaneName, GWLibraryDirectories ()))
+        {
+          [menu addItemWithTitle: NSLocalizedString(@"Change Desktop Background...", @"")
+                          action: @selector(changeDesktopBackground:)
+                   keyEquivalent: @""];
+          [[[menu itemArray] lastObject] setTarget: self];
+        }
+
       NSMenuItem *menuItem = [NSMenuItem new];
       [menuItem setTitle: NSLocalizedString(@"Workspace Preferences", @"")];
       [menuItem setTarget: [Workspace gworkspace]];
@@ -1339,6 +1350,17 @@ static CGFloat desktopScaleFactor(void)
   }
 
   return [super menuForEvent: theEvent];
+}
+
+- (void)changeDesktopBackground:(id)sender
+{
+  NSString *pane = GWPreferencePanePath (GWDesktopBackgroundPaneName,
+                                         GWLibraryDirectories ());
+
+  if (pane)
+    {
+      [[Workspace gworkspace] openFile: pane withApplication: @"SystemPreferences"];
+    }
 }
 
 - (void)ejectSelection:(id)sender

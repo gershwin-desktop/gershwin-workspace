@@ -68,6 +68,13 @@ main(void)
              [name UTF8String]);
       }
     }
+    {
+      NSString *change = [tbl objectForKey:@"Change Desktop Background..."];
+
+      PASS(change != nil && ([lang isEqual:@"English"] ||
+                             ![change isEqual:@"Change Desktop Background..."]),
+           "%s names the Desktop's picture command in its own words", [lang UTF8String]);
+    }
     PASS([tbl objectForKey:@"\u201c%@\u201d"] != nil, "%s quotes a folder name", [lang UTF8String]);
     if ([lang isEqual:@"English"]) {
       PASS_EQUAL([tbl objectForKey: @"Grey"], @"Gray", "the label is spelled the US way");

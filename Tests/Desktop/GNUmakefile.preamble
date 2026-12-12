@@ -37,3 +37,6 @@ t_GWDesktopIconLabel_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curre
                                   -lFSNode -lgnustep-gui
 t_GWDesktopIconLabel_LDFLAGS += -Wl,--disable-new-dtags \
     -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
+
+# GWPreferencePane.m is Foundation-only.
+t_GWPreferencePane_OBJC_FILES += ../../Workspace/Desktop/GWPreferencePane.m

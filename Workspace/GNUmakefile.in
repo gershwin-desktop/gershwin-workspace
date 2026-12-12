@@ -122,6 +122,7 @@ Desktop/GWMountWatchState.m \
 Desktop/GWVolumeRemovalTracker.m \
 Desktop/GWDesktopWindow.m \
 Desktop/GWDesktopView.m \
+Desktop/GWPreferencePane.m \
 Desktop/GWDesktopIcon.m \
 Desktop/Dock/Dock.m \
 Desktop/Dock/DockIcon.m \
