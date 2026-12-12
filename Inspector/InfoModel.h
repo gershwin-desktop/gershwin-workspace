@@ -69,6 +69,9 @@ typedef enum { InfoClassOthers = 0, InfoClassGroup = 3, InfoClassOwner = 6 } Inf
 @property (nonatomic, readonly) NSDate *modificationDate;
 @property (nonatomic, readonly) unsigned long permissions;
 @property (nonatomic, readonly) NSString *linkDestination;
+/* The version an application gives (its short version, else the release
+ * it was built as); nil for anything else. */
+@property (nonatomic, readonly) NSString *applicationVersion;
 
 - (InfoAccess)accessForClass:(InfoClass)c;
 /* What the user running Workspace can do, whatever class grants it. */

@@ -190,6 +190,23 @@
   return [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:_path];
 }
 
+- (NSString *)applicationVersion
+{
+  NSDictionary *info;
+  id version;
+
+  if ([[_path pathExtension] isEqual:@"app"] == NO) {
+    return nil;
+  }
+  info = [[NSBundle bundleWithPath:_path] infoDictionary];
+  version = [info objectForKey:@"CFBundleShortVersionString"];
+  if (version == nil) {
+    /* GNUstep applications name their build by the date it was made. */
+    version = [info objectForKey:@"ApplicationRelease"];
+  }
+  return (version != nil) ? [version description] : nil;
+}
+
 - (InfoAccess)accessForClass:(InfoClass)c
 {
   return [[self class] accessInPermissions:[self permissions] forClass:c];

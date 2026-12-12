@@ -98,6 +98,31 @@ int main(void)
   PASS([InfoModel formatDescriptionForFileSystemType:nil] == nil,
        "nothing mounted has no format");
 
+  /* An application says which version it is: the short version when it
+   * gives one, else the release it was built as. */
+  {
+    NSString *app = [root stringByAppendingPathComponent:@"Writer.app"];
+    NSString *old = [root stringByAppendingPathComponent:@"Old.app"];
+    NSString *res;
+
+    res = [app stringByAppendingPathComponent:@"Resources"];
+    [fm createDirectoryAtPath:res withIntermediateDirectories:YES attributes:nil error:NULL];
+    [@"{ CFBundleShortVersionString = \"2.1\"; ApplicationRelease = 20260101; }"
+        writeToFile:[res stringByAppendingPathComponent:@"Info-gnustep.plist"]
+         atomically:NO];
+    res = [old stringByAppendingPathComponent:@"Resources"];
+    [fm createDirectoryAtPath:res withIntermediateDirectories:YES attributes:nil error:NULL];
+    [@"{ ApplicationRelease = 20260101; }"
+        writeToFile:[res stringByAppendingPathComponent:@"Info-gnustep.plist"]
+         atomically:NO];
+
+    PASS_EQUAL([[InfoModel modelForPath:app] applicationVersion], @"2.1",
+               "an application gives its short version");
+    PASS_EQUAL([[InfoModel modelForPath:old] applicationVersion], @"20260101",
+               "or else the release it was built as");
+    PASS([[InfoModel modelForPath:dir] applicationVersion] == nil, "a folder has no version");
+  }
+
   [fm removeFileAtPath:file handler:nil];
   m = [InfoModel modelForPath:dir];
   PASS([[InfoModel modelForPath:root] reload], "reload succeeds while the item is there");

@@ -326,6 +326,11 @@ static NSString *accessTitle(InfoAccess access)
   _modifiedValue = [self addRowTo:body
                           caption:NSLocalizedString(@"Modified:", @"Info caption")
                                 y:&y];
+  if ([_info applicationVersion] != nil) {
+    _versionValue = [self addRowTo:body
+                           caption:NSLocalizedString(@"Version:", @"Info caption")
+                                 y:&y];
+  }
   if ([_info isSymbolicLink]) {
     _originalValue = [self addRowTo:body
                             caption:NSLocalizedString(@"Original:", @"Info caption")
@@ -673,6 +678,7 @@ static NSString *accessTitle(InfoAccess access)
   [_modifiedValue
       setStringValue:InfoDateDescription([_info modificationDate], NSDateFormatterLongStyle)];
   [_originalValue setStringValue:[_info linkDestination]];
+  [_versionValue setStringValue:[_info applicationVersion]];
   if ([_info isVolumeRoot]) {
     unsigned long long capacity = [_info volumeCapacity];
     unsigned long long available = [_info volumeAvailable];
