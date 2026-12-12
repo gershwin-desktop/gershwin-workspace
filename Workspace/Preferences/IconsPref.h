@@ -37,11 +37,18 @@
   IBOutlet id prefbox;
   IBOutlet id thumbbox; 
   IBOutlet id thumbCheck; 
-  
+  /* Made in code below the Thumbnails box, which the nib has alone. */
+  NSBox *namesBox;
+  NSButton *wrapCheck;
+
   Workspace *gw;  
 }
 
 - (IBAction)setUnsetThumbnails:(id)sender;
+
+/* Names too long for one line go on two under their icons, in the icon
+ * views and on the desktop. */
+- (IBAction)setWrapsLabels:(id)sender;
 
 @end
 

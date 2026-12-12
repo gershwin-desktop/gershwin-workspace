@@ -26,8 +26,10 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 
+#import "AppearanceMetrics.h"
 #import "IconsPref.h"
 #import "Workspace.h"
+#import <FSNode/FSNodeRep.h>
 
 static NSString *nibName = @"IconsPref";
 
@@ -35,6 +37,8 @@ static NSString *nibName = @"IconsPref";
 
 - (void)dealloc
 {
+  RELEASE(namesBox);
+  RELEASE(wrapCheck);
   RELEASE (prefbox);
   [super dealloc];
 }
@@ -59,10 +63,62 @@ static NSString *nibName = @"IconsPref";
       /* Internationalization */
       [thumbbox setTitle: NSLocalizedString(@"Thumbnails", @"")];
       [thumbCheck setTitle: NSLocalizedString(@"use thumbnails", @"")];
+
+      [self makeNamesBox];
     }  
   }
   
   return self;
+}
+
+/* A box like the Thumbnails one, the space between buttons below it, its
+ * check box where that box has its own; both boxes are widened alike when
+ * the title needs it. */
+- (void)makeNamesBox
+{
+  NSRect boxFrame = [thumbbox frame];
+  NSRect checkFrame = [thumbCheck frame];
+  CGFloat chrome = NSWidth(boxFrame) - NSWidth([[thumbbox contentView] frame]);
+  CGFloat needed;
+  id value = [[NSUserDefaults standardUserDefaults] objectForKey:FSNWrapsIconLabelsDefaultsKey];
+
+  wrapCheck = [[NSButton alloc] initWithFrame:checkFrame];
+  [wrapCheck setButtonType:NSSwitchButton];
+  [wrapCheck setFont:[thumbCheck font]];
+  [wrapCheck setTitle:NSLocalizedString(@"Show long names on two lines", @"")];
+  [wrapCheck sizeToFit];
+  checkFrame.size.width = NSWidth([wrapCheck frame]);
+  [wrapCheck setFrame:checkFrame];
+  [wrapCheck setState:(value == nil || [value boolValue]) ? NSOnState : NSOffState];
+  [wrapCheck setTarget:self];
+  [wrapCheck setAction:@selector(setWrapsLabels:)];
+
+  needed = NSMaxX(checkFrame) + NSMinX(checkFrame) + chrome;
+  if (needed > NSWidth(boxFrame)) {
+    boxFrame.origin.x = floor(NSMinX(boxFrame) - (needed - NSWidth(boxFrame)) / 2);
+    boxFrame.size.width = ceil(needed);
+    [thumbbox setFrame:boxFrame];
+  }
+
+  boxFrame.origin.y -= NSHeight(boxFrame) + METRICS_BUTTON_VERT_INTERSPACE;
+  namesBox = [[NSBox alloc] initWithFrame:boxFrame];
+  [namesBox setTitle:NSLocalizedString(@"Names", @"")];
+  [namesBox setTitlePosition:[thumbbox titlePosition]];
+  [namesBox setBorderType:[thumbbox borderType]];
+  [namesBox setTitleFont:[thumbbox titleFont]];
+  [namesBox setContentViewMargins:[thumbbox contentViewMargins]];
+  [namesBox setAutoresizingMask:[thumbbox autoresizingMask]];
+  [[namesBox contentView] addSubview:wrapCheck];
+  [prefbox addSubview:namesBox];
+}
+
+- (IBAction)setWrapsLabels:(id)sender
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+
+  /* Every icon view takes it up from the defaults (FSNIconsView). */
+  [defaults setBool:([sender state] == NSOnState) forKey:FSNWrapsIconLabelsDefaultsKey];
+  [defaults synchronize];
 }
 
 - (NSView *)prefView
