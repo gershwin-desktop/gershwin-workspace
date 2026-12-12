@@ -922,7 +922,10 @@ static inline BOOL isDotFile(NSString *path)
         [notifdict setObject: basepath forKey: @"path"];
 
         if (dirwatch) {
-          if (type == IN_DELETE_SELF) {
+          /* A moved folder is gone from the path its viewers show, as
+           * fswatcher-kqueue.m reports NOTE_RENAME; the watch follows the
+           * folder, so it is dropped to let the path be watched again. */
+          if (type == IN_DELETE_SELF || type == IN_MOVE_SELF) {
             [notifdict setObject: GWWatchedPathDeleted forKey: @"event"];
             watchedObjectGone = YES;
 
