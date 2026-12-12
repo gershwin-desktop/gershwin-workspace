@@ -236,28 +236,6 @@
 
 - (NSArray *)selectedPaths;
 
-- (void)openSelectedPaths:(NSArray *)paths 
-                newViewer:(BOOL)newv;
-
-- (void)openSelectedPathsWith;
-
-- (BOOL)openFile:(NSString *)fullPath;
-
-/* Open With: opens fullPath in appName, its icon growing out of its place
- * like on any other open. */
-- (BOOL)openFile:(NSString *)fullPath withApplication:(NSString *)appName;
-
-/* Files dropped onto an application's icon: the application's icon grows
- * out of its place and the application opens them. */
-- (void)openPaths:(NSArray *)paths withApplicationNode:(FSNode *)app;
-
-/** Opens a URL with the application registered for its scheme; asks the
- * user only when nothing is registered. */
-- (BOOL)openURL:(NSURL *)url;
-
-- (BOOL)application:(NSApplication *)theApplication 
-           openFile:(NSString *)filename;
-
 - (NSArray *)getSelectedPaths;
 
 - (void)newObjectAtPath:(NSString *)basePath 
@@ -375,10 +353,6 @@
 
 
 - (void)find:(id)sender;
-#ifdef HAVE_MDKIT
-/* Shows a smart folder (.savedSearch) in a folder window. */
-- (BOOL)openSmartFolderAtPath:(NSString *)path;
-#endif
 
 - (void)goToNetwork:(id)sender;
 
@@ -753,6 +727,43 @@
 
 /* The Finder label colors, for the File menu and context menus. */
 - (NSMenu *)labelColorSubmenuForWindow:(NSWindow *)window;
+
+@end
+
+/* Opening files, folders, applications, URLs and smart folders
+ * (WorkspaceOpening.m). */
+@interface Workspace (Opening)
+
+- (void)openSelectedPaths:(NSArray *)paths 
+                newViewer:(BOOL)newv;
+
+- (void)openSelectedPathsWith;
+
+- (BOOL)openFile:(NSString *)fullPath;
+
+/* Open With: opens fullPath in appName, its icon growing out of its place
+ * like on any other open. */
+- (BOOL)openFile:(NSString *)fullPath withApplication:(NSString *)appName;
+
+/* Files dropped onto an application's icon: the application's icon grows
+ * out of its place and the application opens them. */
+- (void)openPaths:(NSArray *)paths withApplicationNode:(FSNode *)app;
+
+/** Opens a URL with the application registered for its scheme; asks the
+ * user only when nothing is registered. */
+- (BOOL)openURL:(NSURL *)url;
+
+- (BOOL)application:(NSApplication *)theApplication 
+           openFile:(NSString *)filename;
+
+- (void)openSelection:(id)sender;
+
+- (void)openSelectionAsFolder:(id)sender;
+
+#ifdef HAVE_MDKIT
+/* Shows a smart folder (.savedSearch) in a folder window. */
+- (BOOL)openSmartFolderAtPath:(NSString *)path;
+#endif
 
 @end
 

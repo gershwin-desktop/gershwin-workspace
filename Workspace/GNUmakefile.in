@@ -102,6 +102,7 @@ Workspace.m \
 WorkspaceVolumes.m \
 WorkspaceServices.m \
 WorkspaceMenus.m \
+WorkspaceOpening.m \
 AppDataTrash.m \
 Workspace+UITesting.m \
 X11AppSupport.m \
