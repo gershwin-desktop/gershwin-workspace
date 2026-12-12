@@ -111,3 +111,6 @@ t_GWSpatialScrollResize_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # t_GWToolbarButton includes GWToolbarButton.m and fits real buttons.
 t_GWToolbarButton_TOOL_LIBS += -lgnustep-gui
+
+# t_GWSidebarCell includes GWSidebarCell.m and draws a real cell.
+t_GWSidebarCell_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui

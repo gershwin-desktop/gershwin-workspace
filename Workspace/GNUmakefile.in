@@ -156,6 +156,7 @@ FileViewer/GWViewerListView.m \
 FileViewer/GWSearchResultsView.m \
 FileViewer/NSTableView+DragFix.m \
 FileViewer/GWViewerSidebar.m \
+FileViewer/GWSidebarCell.m \
 FileViewer/GWViewerSplit.m \
 FileViewer/GWViewerScrollView.m \
 FileViewer/GWViewerIconsPath.m \

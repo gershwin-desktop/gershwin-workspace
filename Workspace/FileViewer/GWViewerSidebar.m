@@ -18,6 +18,7 @@
 # define lstat stat
 #endif
 #import "GWViewerSidebar.h"
+#import "GWSidebarCell.h"
 #import "GWViewer.h"
 #import "GWViewersManager.h"
 #import "FSNFunctions.h"
@@ -1629,16 +1630,7 @@ objectValueForTableColumn:(NSTableColumn *)tableColumn
  dataCellForTableColumn:(NSTableColumn *)tableColumn
                    item:(id)item
 {
-  NSBrowserCell *cell = [[[NSBrowserCell alloc] init] autorelease];
-  [cell setLeaf: YES];
-  [cell setEditable: NO];
-
-  if (item != nil && [item isHeader]) {
-    [cell setFont: [NSFont boldSystemFontOfSize: 11]];
-  } else {
-    [cell setFont: [NSFont systemFontOfSize: 11]];
-  }
-  return cell;
+  return [[[GWSidebarCell alloc] initAsHeader: (item != nil && [item isHeader])] autorelease];
 }
 
 - (void)outlineView:(NSOutlineView *)ov
@@ -1650,22 +1642,15 @@ objectValueForTableColumn:(NSTableColumn *)tableColumn
     return;
   }
 
+  [cell takeTextColorForHeader: [item isHeader]
+                       selected: [ov isRowSelected: [ov rowForItem: item]]
+                         inView: ov];
   if ([item isHeader]) {
-    if ([cell respondsToSelector: @selector(setStringValue:)]) {
-      [cell setStringValue: [[item title] uppercaseString]];
-    }
-    if ([cell respondsToSelector: @selector(setTextColor:)]) {
-      [cell setTextColor: [NSColor controlShadowColor]];
-    }
+    [cell setStringValue: [[item title] uppercaseString]];
     return;
   }
-
-  if ([cell respondsToSelector: @selector(setStringValue:)]) {
-    [cell setStringValue: [item title]];
-  }
-  if ([cell respondsToSelector: @selector(setImage:)]) {
-    [cell setImage: [item icon]];
-  }
+  [cell setStringValue: [item title]];
+  [cell setImage: [item icon]];
 }
 
 - (CGFloat)outlineView:(NSOutlineView *)ov
