@@ -29,7 +29,7 @@
 #import "AppearanceMetrics.h"
 #import "IconsPref.h"
 #import "Workspace.h"
-#import <FSNode/FSNodeRep.h>
+#import "FSNodeRep.h"
 
 static NSString *nibName = @"IconsPref";
 
