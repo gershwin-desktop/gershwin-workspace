@@ -9,11 +9,11 @@
 
 @implementation GWViewerStatusBar
 
+/* As tall as the resize corner's grow box, so the bar's top edge meets
+ * the box's top edge instead of running past it. */
 + (CGFloat)preferredHeight
 {
-  NSFont *font = METRICS_FONT_SYSTEM_REGULAR_11;
-
-  return ceil([font ascender] - [font descender]) + 6;
+  return METRICS_GROW_BOX_SIZE;
 }
 
 - (void)dealloc

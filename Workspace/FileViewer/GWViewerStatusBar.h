@@ -11,7 +11,7 @@
   NSString *_text;
 }
 
-/* The height that fits one line of its text with room above and below. */
+/* The height of the resize corner's grow box, which fits a line of text. */
 + (CGFloat)preferredHeight;
 
 - (void)setText:(NSString *)text;
