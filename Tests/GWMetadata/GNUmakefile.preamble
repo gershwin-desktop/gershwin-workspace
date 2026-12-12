@@ -31,3 +31,9 @@ t_GSFileMetadata_OBJC_FILES += ../../GWMetadata/GSIconFamily.m
 
 # The icon family codec; its images need gnustep-gui.
 t_GSIconFamily_TOOL_LIBS += -lgnustep-gui
+
+# Which cached metadata a change drops.
+t_MetadataCacheScope_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
+                                   ../../GWMetadata/GSAppleDouble.m \
+                                   ../../GWMetadata/GWMetaXattr.m
+t_MetadataCacheScope_TOOL_LIBS += -lgnustep-gui

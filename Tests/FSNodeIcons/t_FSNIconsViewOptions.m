@@ -150,7 +150,7 @@ centerColor(NSImage *image)
 - (BOOL)isInvisibleAtPath:(NSString *)path { return NO; }
 - (NSImage *)customIconForPath:(NSString *)path { return nil; }
 - (NSPoint)iconPositionForPath:(NSString *)path { return NSZeroPoint; }
-- (void)invalidateCaches {}
+- (void)invalidateCachesInDirectory:(NSString *)directory names:(NSArray *)names {}
 - (NSInteger)labelIndexForPath:(NSString *)path
 {
   return [path hasSuffix: @"/b.txt"] ? 2 : ([path hasSuffix: @"/c.txt"] ? 1 : 0);

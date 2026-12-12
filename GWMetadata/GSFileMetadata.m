@@ -845,6 +845,39 @@ static NSMutableDictionary *_metadataCache = nil;
     [_metadataCache removeObjectForKey: path];
 }
 
++ (void)invalidateCachedMetadataInDirectory:(NSString *)directory
+                                      names:(NSArray *)names
+{
+  if (directory == nil)
+    {
+      return;
+    }
+
+  if (names == nil)
+    {
+      NSString *prefix = [directory hasSuffix: @"/"]
+        ? directory : [directory stringByAppendingString: @"/"];
+
+      for (NSString *key in [_metadataCache allKeys])
+        {
+          if ([key hasPrefix: prefix])
+            {
+              [_metadataCache removeObjectForKey: key];
+            }
+        }
+      return;
+    }
+
+  for (NSString *name in names)
+    {
+      NSString *item = [self isSidecarPath: name] ? [name substringFromIndex: 2] : name;
+      NSString *path = [directory stringByAppendingPathComponent: item];
+
+      [_metadataCache removeObjectForKey: path];
+      [_metadataCache removeObjectForKey: [path stringByAppendingPathComponent: @"Icon\r"]];
+    }
+}
+
 + (GSFileMetadata *)metadataForFileAtPath:(NSString *)path
 {
   if (!path || [path length] == 0)
@@ -1117,7 +1150,25 @@ static NSMutableDictionary *_metadataCache = nil;
   return YES;
 }
 
+/* What was cached for the item is out of date once anything was written,
+ * even when only part of it was. */
 - (BOOL)writeToFileAtPath:(NSString *)path error:(NSError **)error
+{
+  BOOL written = [self writeAttributesToFileAtPath: path error: error];
+
+  [GSFileMetadata invalidateCachedMetadataForPath: path];
+  return written;
+}
+
+- (BOOL)writeSidecarToFileAtPath:(NSString *)path error:(NSError **)error
+{
+  BOOL written = [self writeSidecarFileForPath: path error: error];
+
+  [GSFileMetadata invalidateCachedMetadataForPath: path];
+  return written;
+}
+
+- (BOOL)writeAttributesToFileAtPath:(NSString *)path error:(NSError **)error
 {
   if (!path || [path length] == 0)
     {
@@ -1267,7 +1318,7 @@ static NSMutableDictionary *_metadataCache = nil;
   return success;
 }
 
-- (BOOL)writeSidecarToFileAtPath:(NSString *)path error:(NSError **)error
+- (BOOL)writeSidecarFileForPath:(NSString *)path error:(NSError **)error
 {
   if (![self _divertFolderIconAtPath: path error: error])
     return NO;

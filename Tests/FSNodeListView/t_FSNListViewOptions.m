@@ -50,7 +50,7 @@
 - (BOOL)isInvisibleAtPath:(NSString *)path { return NO; }
 - (NSImage *)customIconForPath:(NSString *)path { return nil; }
 - (NSPoint)iconPositionForPath:(NSString *)path { return NSZeroPoint; }
-- (void)invalidateCaches {}
+- (void)invalidateCachesInDirectory:(NSString *)directory names:(NSArray *)names {}
 - (NSString *)commentForPath:(NSString *)path
 {
   return [path hasSuffix: @"/small.txt"] ? @"hello" : nil;

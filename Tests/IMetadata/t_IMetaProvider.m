@@ -38,7 +38,7 @@ int main(void)
   [md setExtensionHidden: YES];
   [md setNameLocked: YES];
   [md writeToFileAtPath: f error: NULL];
-  [p invalidateCaches];
+  [p invalidateCachesInDirectory: dir names: nil];
 
   PASS([p labelIndexForPath: f] == GSFileLabelGreen,
        "MI-META-7 label index");
@@ -60,9 +60,9 @@ int main(void)
   [md writeToFileAtPath: f error: NULL];
   PASS_EQUAL([p commentForPath: f], @"a comment",
              "MI-META-8 answers come from the provider cache until invalidated");
-  [p invalidateCaches];
+  [p invalidateCachesInDirectory: dir names: nil];
   PASS_EQUAL([p commentForPath: f], @"changed",
-             "MI-META-8 invalidateCaches refreshes them");
+             "MI-META-8 invalidating the folder refreshes them");
 
   [fm removeFileAtPath: dir handler: nil];
   [arp release];

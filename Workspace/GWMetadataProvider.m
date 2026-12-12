@@ -76,7 +76,7 @@
 }
 
 /* All of these read through +metadataForFileAtPath:, which already keeps a
- * path-keyed cache that -invalidateCaches clears, so a list view asking for
+ * path-keyed cache that -invalidateCachesInDirectory:names: clears, so a list view asking for
  * every row costs no extra syscalls. */
 
 - (NSInteger)labelIndexForPath:(NSString *)path
@@ -108,9 +108,9 @@
   return [[GSFileMetadata metadataForFileAtPath: path] isNameLocked];
 }
 
-- (void)invalidateCaches
+- (void)invalidateCachesInDirectory:(NSString *)directory names:(NSArray *)names
 {
-  [GSFileMetadata invalidateAllCachedMetadata];
+  [GSFileMetadata invalidateCachedMetadataInDirectory: directory names: names];
 }
 
 @end

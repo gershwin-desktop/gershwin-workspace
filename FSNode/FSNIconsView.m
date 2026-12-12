@@ -2904,9 +2904,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   NSMutableArray *opennodes = [NSMutableArray array];
   NSUInteger i;
 
-  /* A reload re-reads the directory from disk; drop cached file metadata
-   * so labels/positions reflect any external change. */
-  [[fsnodeRep metadataProvider] invalidateCaches];
+  /* A reload re-reads the directory from disk; drop its cached file
+   * metadata so labels/positions reflect any external change. */
+  [[fsnodeRep metadataProvider] invalidateCachesInDirectory: [node path] names: nil];
 
   RETAIN (selection);
 
@@ -3142,9 +3142,10 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   NSMutableArray *newlyAdded = nil;
   NSUInteger i;
 
-  /* Files under the watched directory changed on disk — drop cached
-   * metadata so re-read reflects the new state. */
-  [[fsnodeRep metadataProvider] invalidateCaches];
+  /* Files under the watched directory changed on disk: drop their cached
+   * metadata (all of the folder's when the event names none) so the
+   * re-read reflects the new state. */
+  [[fsnodeRep metadataProvider] invalidateCachesInDirectory: ndpath names: files];
 
   if ([event isEqual: @"GWFileDeletedInWatchedDirectory"])
     {
