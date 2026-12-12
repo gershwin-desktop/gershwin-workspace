@@ -322,7 +322,8 @@ do { \
 
 int escapeChar(char *buf, NSMutableString *str) 
 {
-  char token[9];
+  /* Up to nine characters and the ";" that ends them. */
+  char token[10];
   unichar c = 0x26;
   int len = 0;
   int i = 0;
@@ -333,7 +334,7 @@ int escapeChar(char *buf, NSMutableString *str)
     i++;
   }
   
-  if (strncmp(buf + i, ";\0", 2) == 0) {
+  if (buf[i] == ';') {
     strncpy(token + i, buf + i, 1);   
   
   } else { /* if it does not seem to be a token, result is '&' */
