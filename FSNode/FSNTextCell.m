@@ -117,6 +117,7 @@
   c->dots = [dots copyWithZone: zone];
 
   c->dateCell = dateCell;
+  c->cutsAtEnd = cutsAtEnd;
   c->iconTextSpacing = iconTextSpacing;
 
   if (uncutTitle) {
@@ -201,10 +202,46 @@
   return dateCell;
 }
 
+- (void)setCutsAtEnd:(BOOL)flag
+{
+  cutsAtEnd = flag;
+}
+
+- (BOOL)cutsAtEnd
+{
+  return cutsAtEnd;
+}
+
+- (NSString *)cutTitleAtEnd:(NSString *)title
+                 toFitWidth:(float)width
+{
+  NSUInteger kept = [title length];
+
+  while (kept > 0)
+    {
+      NSString *start = [[title substringToIndex: kept]
+                          stringByTrimmingCharactersInSet:
+                            [NSCharacterSet whitespaceCharacterSet]];
+      NSString *dotted = [start stringByAppendingString: dots];
+
+      if ([dotted sizeWithAttributes: fontAttr].width <= width)
+        {
+          return dotted;
+        }
+      kept--;
+    }
+  return dots;
+}
+
 - (NSString *)cutTitle:(NSString *)title
             toFitWidth:(float)width
 {
   int tl = [title length];
+
+  if (cutsAtEnd)
+    {
+      return [self cutTitleAtEnd: title toFitWidth: width];
+    }
 
   if (tl <= 5)
     {

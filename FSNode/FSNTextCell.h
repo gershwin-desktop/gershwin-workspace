@@ -38,6 +38,8 @@
   NSString *dots;
   NSSize titlesize;
   BOOL dateCell;
+  /* Shortened at the end, not in the middle as a name is. */
+  BOOL cutsAtEnd;
   NSString *uncutTitle;
   /* The title and width a label was last shortened for, with the result:
    * nil when the title fitted. */
@@ -74,6 +76,11 @@
 - (void)setDateCell:(BOOL)value;
 
 - (BOOL)isDateCell;
+
+/* Text other than a name, such as a kind or a comment, reads from its
+ * start, so it is shortened at the end. */
+- (void)setCutsAtEnd:(BOOL)flag;
+- (BOOL)cutsAtEnd;
 
 - (NSString *)cutTitle:(NSString *)title 
             toFitWidth:(float)width;

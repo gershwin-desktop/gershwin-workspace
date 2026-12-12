@@ -10,6 +10,7 @@
  * stay as they are. */
 
 #import "FSNListView.h"
+#import "FSNTextCell.h"
 #import "FSNode.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
@@ -163,6 +164,10 @@ int main(void)
            textFits(view, FSNInfoKindType, @"Rich Text Document"),
        "the Type column shows a document kind uncut");
   PASS(datesFit(view), "the Date Modified column shows a date with its time");
+  PASS([(FSNTextCell *)[[view tableColumnWithIdentifier:[NSNumber numberWithInt:FSNInfoKindType]]
+           dataCell] cutsAtEnd] &&
+           ![(FSNTextCell *)[[columns objectAtIndex:0] dataCell] cutsAtEnd],
+       "a kind too long is shortened at its end, a name in its middle");
   RELEASE(view);
   RELEASE(scroll);
   END_SET("a wide view")

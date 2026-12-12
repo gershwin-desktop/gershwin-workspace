@@ -1406,6 +1406,12 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
         {
           [cell setAlignment: NSRightTextAlignment];
         }
+      /* A kind, a comment or a description reads from its start; dates
+       * and sizes are shortened in their own way. */
+      else if (COLUMN_TYPE_IS_DATE (type) == NO)
+        {
+          [cell setCutsAtEnd: YES];
+        }
     }
   return cell;
 }
