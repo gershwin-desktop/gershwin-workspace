@@ -21,7 +21,8 @@ MDIndexing_RESOURCE_FILES = \
 MDIndexing.tiff \
 Resources/categories.plist \
 Resources/Images/* \
-Resources/English.lproj 
+Resources/English.lproj \
+Resources/Japanese.lproj
 
 ifeq ($(findstring darwin, $(GNUSTEP_TARGET_OS)), darwin)
   ADDITIONAL_GUI_LIBS += -lGSPreferencePanes
