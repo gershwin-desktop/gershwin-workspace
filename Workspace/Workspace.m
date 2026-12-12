@@ -27,6 +27,7 @@
 
 #import <objc/runtime.h>
 #import "GWRecentFolders.h"
+#import "GWCommandWindow.h"
 #import "CompletionField.h"
 
 /* the following for getrlimit */
@@ -194,7 +195,8 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 @interface Workspace ()
 - (void)goToFolderAtPath:(NSString *)path;
 - (id)_frontFolderViewer;
-- (NSMenu *)cleanUpBySubmenu;
+- (NSMenu *)cleanUpBySubmenuForWindow:(NSWindow *)window;
+- (id)iconViewForCommand:(id)sender;
 - (NSString *)shownFolderPathOfWindow:(id)window;
 - (void)showInfoOfShownFolder:(id)sender;
 - (BOOL)pathsAreInTrash:(NSArray *)paths;
@@ -559,7 +561,7 @@ static void GWEndMenuBuilding(NSMenu *menu)
   [menuItem setTarget:self];
   // Label submenu
   menuItem = [menu addItemWithTitle:_(@"Label") action:NULL keyEquivalent:@""];
-  subMenu = [self labelColorSubmenu];
+  subMenu = [self labelColorSubmenuForWindow: nil];
   [menu setSubmenu: subMenu forItem: menuItem];
 
   // Edit menu
@@ -680,7 +682,7 @@ static void GWEndMenuBuilding(NSMenu *menu)
   [menuItem setTarget:self];
 
   menuItem = [menu addItemWithTitle:_(@"Clean Up By") action:NULL keyEquivalent:@""];
-  [menu setSubmenu: [self cleanUpBySubmenu] forItem: menuItem];
+  [menu setSubmenu: [self cleanUpBySubmenuForWindow: nil] forItem: menuItem];
 
   menuItem = [menu addItemWithTitle:_(@"Arrange Logically") action:@selector(alignLogically:) keyEquivalent:@""];
   [menuItem setTarget:self];
@@ -1821,7 +1823,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   if (sel_isEqual(action, @selector(cleanUp:))
       || sel_isEqual(action, @selector(cleanUpBy:)))
     {
-      return ([self activeIconView] != nil);
+      return ([self iconViewForCommand: anItem] != nil);
     }
 
   /* Arranging needs a folder window - it is not offered for the Desktop.
@@ -4932,8 +4934,9 @@ static NSString *GWGoToFolderPath(NSString *typed)
 }
 
 /* The orders icons can be cleaned up by, for the View menu and the menu
- * of a window's empty space alike. The tags are -cleanUpBy:'s. */
-- (NSMenu *)cleanUpBySubmenu
+ * of a window's empty space alike. The tags are -cleanUpBy:'s.  The items
+ * of a context menu name its window; the View menu's pass nil. */
+- (NSMenu *)cleanUpBySubmenuForWindow:(NSWindow *)window
 {
   NSArray *titles = [NSArray arrayWithObjects: @"Name", @"Kind", @"Date Modified",
                              @"Date Created", @"Size", @"Label", nil];
@@ -4949,6 +4952,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
 
       [item setTarget: self];
       [item setTag: tags[i]];
+      [item setRepresentedObject: window];
     }
   GWEndMenuBuilding (submenu);
   return submenu;
@@ -5017,12 +5021,13 @@ static NSString *GWGoToFolderPath(NSString *typed)
   [menuItem setTitle: NSLocalizedString(@"Clean Up", @"")];
   [menuItem setTarget: self];
   [menuItem setAction: @selector(cleanUp:)];
+  [menuItem setRepresentedObject: viewer];
   [menu addItem: menuItem];
   RELEASE (menuItem);
 
   menuItem = [NSMenuItem new];
   [menuItem setTitle: NSLocalizedString(@"Clean Up By", @"")];
-  [menuItem setSubmenu: [self cleanUpBySubmenu]];
+  [menuItem setSubmenu: [self cleanUpBySubmenuForWindow: viewer]];
   [menu addItem: menuItem];
   RELEASE (menuItem);
 
@@ -5033,6 +5038,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
       [menuItem setTitle: NSLocalizedString(@"Arrange Logically", @"")];
       [menuItem setTarget: self];
       [menuItem setAction: @selector(alignLogically:)];
+      [menuItem setRepresentedObject: viewer];
       [menu addItem: menuItem];
       RELEASE (menuItem);
     }
@@ -5403,7 +5409,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
     menuItem = [NSMenuItem new];
     [menuItem setTitle: NSLocalizedString(@"Label", @"")];
     [menuItem setEnabled: YES];
-    [menuItem setSubmenu: [self labelColorSubmenu]];
+    [menuItem setSubmenu: [self labelColorSubmenuForWindow:
+                                  ([openTarget isKindOfClass: [NSWindow class]] ? openTarget : nil)]];
     [menu addItem: menuItem];
     RELEASE (menuItem);
   }
@@ -5432,14 +5439,16 @@ static NSString *GWGoToFolderPath(NSString *typed)
  * Build and return a "Label" submenu with items for each Finder label
  * colour (None + 7 colours). Each item's tag is set to the GSFileLabel
  * value (0-7), target is [Workspace gworkspace], and action is
- * setLabelForNodes:.
+ * setLabelForNodes:.  The items of a context menu name its window, those
+ * of the menu bar pass nil.
  */
-- (NSMenu *)labelColorSubmenu
+- (NSMenu *)labelColorSubmenuForWindow:(NSWindow *)window
 {
   NSMenu *labelMenu = [[NSMenu alloc] initWithTitle: @""];
 
   for (NSMenuItem *item in FSNLabelMenuItems (@selector(setLabelForNodes:), self))
     {
+      [item setRepresentedObject: window];
       [labelMenu addItem: item];
     }
   return AUTORELEASE(labelMenu);
@@ -5466,7 +5475,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 - (void)setLabelForNodes:(id)sender
 {
   NSInteger labelNumber = [sender tag];
-  NSWindow *kwin = [NSApp keyWindow];
+  NSWindow *kwin = GWWindowForCommand(sender, [self menuTargetWindow]);
 
   if (!kwin)
     return;
@@ -5617,13 +5626,15 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
  * Action: compress selected files into a .zip archive, preserving
  * macOS metadata (FinderInfo, ResourceFork, etc.) via AppleDouble.
  */
-- (id)activeIconView
+/* The icon view a Clean Up command tidies: that of the folder window it is
+ * about, nil when that window shows no icons. */
+- (id)iconViewForCommand:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
+  NSWindow *win = GWWindowForCommand(sender, [self menuTargetWindow]);
 
-  if (kwin != nil && [vwrsManager hasViewerWithWindow: kwin])
+  if (win != nil && [vwrsManager hasViewerWithWindow: win])
     {
-      id nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
+      id nodeView = [[vwrsManager viewerWithWindow: win] nodeView];
 
       return [nodeView isKindOfClass: [FSNIconsView class]] ? nodeView : nil;
     }
@@ -5634,7 +5645,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 - (void)cleanUp:(id)sender
 {
-  id iconView = [self activeIconView];
+  id iconView = [self iconViewForCommand: sender];
   if (!iconView) return;
   [self cleanUpWithSort: FSNInfoNameType iconView: iconView
            sortSelector: @selector(compareAccordingToName:)];
@@ -5642,7 +5653,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 - (void)cleanUpBy:(id)sender
 {
-  id iconView = [self activeIconView];
+  id iconView = [self iconViewForCommand: sender];
   if (!iconView) return;
 
   NSInteger tag = [sender tag];
@@ -5694,7 +5705,12 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 - (void)alignLogically:(id)sender
 {
-  id viewer = [self _viewerForKeyWindow];
+  id viewer = [vwrsManager viewerWithWindow: GWWindowForCommand(sender, nil)];
+
+  if (viewer == nil)
+    {
+      viewer = [self _viewerForKeyWindow];
+    }
   id iconView = viewer ? [viewer nodeView] : nil;
 
   if (!iconView) return;
