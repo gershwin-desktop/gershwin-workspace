@@ -5140,109 +5140,11 @@ static NSString *GWGoToFolderPath(NSString *typed)
     }
   }
   
+  /* The items come in groups, as in the reference: opening; putting
+   * away; what is shown of the items and what is made of them; the
+   * clipboard; the label. */
   [menu addItem: [NSMenuItem separatorItem]];
-  
-  // Copy
-  menuItem = [NSMenuItem new];
-  [menuItem setTitle: NSLocalizedString(@"Copy", @"")];
-  [menuItem setTarget: [Workspace gworkspace]];
-  [menuItem setAction: @selector(copy:)];
-  [menuItem setEnabled: YES];
-  [menu addItem: menuItem];
-  RELEASE (menuItem);
 
-  [menu addItem: [NSMenuItem separatorItem]];
-  
-  // Get Info
-  menuItem = [NSMenuItem new];
-  [menuItem setTitle: NSLocalizedString(@"Get Info", @"")];
-  [menuItem setTarget: infoTarget];
-  [menuItem setAction: @selector(showAttributesInspector:)];
-  [menuItem setEnabled: YES];
-  [menu addItem: menuItem];
-  RELEASE (menuItem);
-
-  /* Every view builds its context menu here, so this is the one place that
-   * offers the totals of a selection.  Finder 10.6 shows the item only while
-   * Option is held; an alternate item is not reliable in a GNUstep pop-up, so
-   * a plain item is always shown for several items. */
-  if ([nodes count] > 1) {
-    menuItem = [NSMenuItem new];
-    [menuItem setTitle: NSLocalizedString(@"Get Summary Info", @"")];
-    [menuItem setTarget: [Workspace gworkspace]];
-    [menuItem setAction: @selector(showSummaryInfo:)];
-    [menuItem setEnabled: YES];
-    [menu addItem: menuItem];
-    RELEASE (menuItem);
-  }
-
-  // Label submenu + Compress or Extract — only for non-mount-points
-  if (!isMountPoint) {
-    [menu addItem: [NSMenuItem separatorItem]];
-    menuItem = [NSMenuItem new];
-    [menuItem setTitle: NSLocalizedString(@"Label", @"")];
-    [menuItem setEnabled: YES];
-    [menuItem setSubmenu: [self labelColorSubmenu]];
-    [menu addItem: menuItem];
-    RELEASE (menuItem);
-
-    // Check if the single selected item is an archive supported by libarchive
-    BOOL isArchiveFile = NO;
-    if ([nodes count] == 1) {
-      FSNode *singleNode = [nodes objectAtIndex: 0];
-      NSString *ext = [[[singleNode path] pathExtension] lowercaseString];
-      if ([GWMetaArchive isArchiveExtension: ext])
-        isArchiveFile = YES;
-    }
-
-    if (isArchiveFile) {
-      // Extract — single archive selected
-      [menu addItem: [NSMenuItem separatorItem]];
-      menuItem = [NSMenuItem new];
-      [menuItem setTitle: NSLocalizedString(@"Extract", @"")];
-      [menuItem setTarget: [Workspace gworkspace]];
-      [menuItem setAction: @selector(extractArchive:)];
-      [menuItem setEnabled: YES];
-      [menu addItem: menuItem];
-      RELEASE (menuItem);
-    } else {
-      // Compress — any non-zip selection
-      [menu addItem: [NSMenuItem separatorItem]];
-      menuItem = [NSMenuItem new];
-      [menuItem setTitle: NSLocalizedString(@"Compress", @"")];
-      [menuItem setTarget: [Workspace gworkspace]];
-      [menuItem setAction: @selector(compressFiles:)];
-      [menuItem setEnabled: YES];
-      [menu addItem: menuItem];
-      RELEASE (menuItem);
-    }
-  }
-
-  // Only show Duplicate if not all mount points
-  if (!allMountPoints) {
-    [menu addItem: [NSMenuItem separatorItem]];
-
-    // Duplicate
-    menuItem = [NSMenuItem new];
-    [menuItem setTitle: NSLocalizedString(@"Duplicate", @"")];
-    [menuItem setTarget: duplicateTarget];
-    [menuItem setAction: duplicateAction];
-    [menuItem setEnabled: YES];
-    [menu addItem: menuItem];
-    RELEASE (menuItem);
-
-    // Make Alias (issue #71)
-    menuItem = [NSMenuItem new];
-    [menuItem setTitle: NSLocalizedString(@"Make Alias", @"")];
-    [menuItem setTarget: aliasTarget];
-    [menuItem setAction: aliasAction];
-    [menuItem setEnabled: YES];
-    [menu addItem: menuItem];
-    RELEASE (menuItem);
-
-    [menu addItem: [NSMenuItem separatorItem]];
-  }
-  
   // Show Eject for mount points, Move to Recycler for regular files
   if (isMountPoint) {
     BOOL hasRootFS = NO;
@@ -5311,7 +5213,116 @@ static NSString *GWGoToFolderPath(NSString *typed)
     [menu addItem: menuItem];
     RELEASE (menuItem);
   }
-  
+
+  [menu addItem: [NSMenuItem separatorItem]];
+
+  // Get Info
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Get Info", @"")];
+  [menuItem setTarget: infoTarget];
+  [menuItem setAction: @selector(showAttributesInspector:)];
+  [menuItem setEnabled: YES];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
+
+  /* Every view builds its context menu here, so this is the one place that
+   * offers the totals of a selection.  Finder 10.6 shows the item only while
+   * Option is held; an alternate item is not reliable in a GNUstep pop-up, so
+   * a plain item is always shown for several items. */
+  if ([nodes count] > 1) {
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Get Summary Info", @"")];
+    [menuItem setTarget: [Workspace gworkspace]];
+    [menuItem setAction: @selector(showSummaryInfo:)];
+    [menuItem setEnabled: YES];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
+  }
+
+  // Compress or Extract - not for disks
+  if (!isMountPoint) {
+    // Check if the single selected item is an archive supported by libarchive
+    BOOL isArchiveFile = NO;
+    if ([nodes count] == 1) {
+      FSNode *singleNode = [nodes objectAtIndex: 0];
+      NSString *ext = [[[singleNode path] pathExtension] lowercaseString];
+      if ([GWMetaArchive isArchiveExtension: ext])
+        isArchiveFile = YES;
+    }
+
+    if (isArchiveFile) {
+      // Extract - single archive selected
+      menuItem = [NSMenuItem new];
+      [menuItem setTitle: NSLocalizedString(@"Extract", @"")];
+      [menuItem setTarget: [Workspace gworkspace]];
+      [menuItem setAction: @selector(extractArchive:)];
+      [menuItem setEnabled: YES];
+      [menu addItem: menuItem];
+      RELEASE (menuItem);
+    } else {
+      // Compress - any non-zip selection
+      menuItem = [NSMenuItem new];
+      [menuItem setTitle: NSLocalizedString(@"Compress", @"")];
+      [menuItem setTarget: [Workspace gworkspace]];
+      [menuItem setAction: @selector(compressFiles:)];
+      [menuItem setEnabled: YES];
+      [menu addItem: menuItem];
+      RELEASE (menuItem);
+    }
+  }
+
+  // Only show Duplicate if not all mount points
+  if (!allMountPoints) {
+    // Duplicate
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Duplicate", @"")];
+    [menuItem setTarget: duplicateTarget];
+    [menuItem setAction: duplicateAction];
+    [menuItem setEnabled: YES];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
+
+    // Make Alias (issue #71)
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Make Alias", @"")];
+    [menuItem setTarget: aliasTarget];
+    [menuItem setAction: aliasAction];
+    [menuItem setEnabled: YES];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
+  }
+
+  // Look Inside, as the Space bar does
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Look Inside", @"")];
+  [menuItem setTarget: [Workspace gworkspace]];
+  [menuItem setAction: @selector(lookInside:)];
+  [menuItem setEnabled: YES];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
+
+  [menu addItem: [NSMenuItem separatorItem]];
+
+  // Copy
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Copy", @"")];
+  [menuItem setTarget: [Workspace gworkspace]];
+  [menuItem setAction: @selector(copy:)];
+  [menuItem setEnabled: YES];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
+
+  // Label - not for disks
+  if (!isMountPoint) {
+    [menu addItem: [NSMenuItem separatorItem]];
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Label", @"")];
+    [menuItem setEnabled: YES];
+    [menuItem setSubmenu: [self labelColorSubmenu]];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
+  }
+
   /* Hand the assembled menu to any loaded extensions so they can append their
    * own items (e.g. a git-repo bundle).  Extensions decide themselves whether
    * they apply to the current selection. */
