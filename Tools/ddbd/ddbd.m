@@ -24,27 +24,21 @@
  */
 
 #import <AppKit/AppKit.h>
-#import "DBKBTreeNode.h"
 #import "DBKVarLenRecordsFile.h"
 #import "ddbd.h"
 #import "DDBPathsManager.h"
-#import "DDBDirsManager.h"
 #import "DDBUpdateQueue.h"
 #include "config.h"
 
 
     
 enum {   
-  DDBdInsertTreeUpdate,
-  DDBdRemoveTreeUpdate,
   DDBdFileOperationUpdate
 };
 
 static DDBPathsManager *pathsManager = nil; 
 static NSRecursiveLock *pathslock = nil; 
-static DDBDirsManager *dirsManager = nil; 
-static NSRecursiveLock *dirslock = nil; 
-/* Tree inserts and removals and file operations, applied in the order
+/* File operations, applied in the order
  * they came. */
 static DDBUpdateQueue *updates = nil;
 
@@ -107,8 +101,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     
     pathsManager = [[DDBPathsManager alloc] initWithBasePath: dbdir];
     pathslock = [NSRecursiveLock new];
-    dirsManager = [[DDBDirsManager alloc] initWithBasePath: dbdir];
-    dirslock = [NSRecursiveLock new];
     updates = [[DDBUpdateQueue alloc] initWithTarget: [DBUpdater class]
                                             selector: @selector(updaterForTask:)];
   }
@@ -129,12 +121,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     [pathslock lock];
     [pathsManager addPath: path];
     [pathslock unlock];
-    
-    if ([attributes fileType] == NSFileTypeDirectory) {
-      [dirslock lock];
-      [dirsManager addDirectory: path];
-      [dirslock unlock];
-    }
   }
 }
 
@@ -143,54 +129,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
   [pathslock lock];
   [pathsManager removePath: path];
   [pathslock unlock];
-  
-  [dirslock lock];
-  [dirsManager removeDirectory: path];
-  [dirslock unlock];
-}
-
-- (void)insertDirectoryTreesFromPaths:(NSData *)info
-{
-  NSArray *paths = [NSUnarchiver unarchiveObjectWithData: info];
-  NSMutableDictionary *updaterInfo = [NSMutableDictionary dictionary];
-  NSDictionary *dict = [NSDictionary dictionaryWithObject: paths 
-                                                   forKey: @"paths"];
-    
-  [updaterInfo setObject: [NSNumber numberWithInt: DDBdInsertTreeUpdate] 
-                  forKey: @"type"];
-  [updaterInfo setObject: dict forKey: @"taskdict"];
-
-  [updates addUpdate: updaterInfo];
-}
-
-- (void)removeTreesFromPaths:(NSData *)info
-{
-  NSArray *paths = [NSUnarchiver unarchiveObjectWithData: info];
-  NSMutableDictionary *updaterInfo = [NSMutableDictionary dictionary];
-  NSDictionary *dict = [NSDictionary dictionaryWithObject: paths 
-                                                   forKey: @"paths"];
-
-  [updaterInfo setObject: [NSNumber numberWithInt: DDBdRemoveTreeUpdate] 
-                  forKey: @"type"];
-  [updaterInfo setObject: dict forKey: @"taskdict"];
-
-  [updates addUpdate: updaterInfo];
-}
-
-- (NSData *)directoryTreeFromPath:(NSString *)apath
-{  
-  NSArray *directories;  
-  NSData *data = nil;
-  
-  [dirslock lock];
-  directories = [dirsManager dirsFromPath: apath];
-  [dirslock unlock];
-    
-  if ([directories count]) { 
-    data = [NSArchiver archivedDataWithRootObject: directories]; 
-  } 
-  
-  return data;
 }
 
 - (NSArray *)userMetadataForPath:(NSString *)apath
@@ -254,10 +192,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
   [pathslock lock];
   [pathsManager synchronize];
   [pathslock unlock];
-  
-  [dirslock lock];
-  [dirsManager synchronize];
-  [dirslock unlock];
 }
 
 - (void)connectionBecameInvalid:(NSNotification *)notification
@@ -326,14 +260,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     
 
   switch(type) {
-    case DDBdInsertTreeUpdate:
-      [self insertTrees];
-      break;
-
-    case DDBdRemoveTreeUpdate:
-      [self removeTrees];
-      break;
-
     case DDBdFileOperationUpdate:
       [self fileSystemDidChange];
       break;
@@ -341,24 +267,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     default:
       break;
   }
-}
-
-- (void)insertTrees
-{
-  NSArray *paths = [updinfo objectForKey: @"paths"];
-  
-  [dirslock lock];
-  [dirsManager insertDirsFromPaths: paths];
-  [dirslock unlock];
-}
-
-- (void)removeTrees
-{
-  NSArray *paths = [updinfo objectForKey: @"paths"];
-  
-  [dirslock lock];
-  [dirsManager removeDirsFromPaths: paths];
-  [dirslock unlock];
 }
 
 - (void)fileSystemDidChange

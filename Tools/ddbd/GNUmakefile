@@ -12,7 +12,6 @@ TOOL_NAME = ddbd
 
 ddbd_OBJC_FILES = ddbd.m \
 DDBPathsManager.m \
-DDBDirsManager.m \
 DDBMDStorage.m \
 DDBUpdateQueue.m
 

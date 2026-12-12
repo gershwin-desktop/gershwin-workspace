@@ -35,12 +35,6 @@
 
 - (oneway void)removePath:(NSString *)path;
 
-- (void)insertDirectoryTreesFromPaths:(NSData *)info;
-
-- (void)removeTreesFromPaths:(NSData *)info;
-
-- (NSData *)directoryTreeFromPath:(NSString *)apath;
-
 - (NSArray *)userMetadataForPath:(NSString *)apath;
 
 - (NSString *)annotationsForPath:(NSString *)path;
@@ -79,10 +73,6 @@
 + (void)updaterForTask:(NSDictionary *)info;
 
 - (void)setUpdaterTask:(NSDictionary *)info;
-
-- (void)insertTrees;
-
-- (void)removeTrees;
 
 - (void)fileSystemDidChange;
 
