@@ -166,6 +166,10 @@
 
 - (BOOL)isLoaded;                
 
+/* Whether the column shows a folder or a preview, and not just its
+ * background as the columns past the last one do. */
+- (BOOL)showsContents;
+
 - (BOOL)isSelected;
 
 - (void)setBackgroundColor:(NSColor *)acolor;

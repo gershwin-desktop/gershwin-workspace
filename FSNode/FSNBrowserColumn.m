@@ -53,6 +53,10 @@ if (sz.height < 0) sz.height = 0
 
 static id <DesktopApplication> desktopApp = nil;
 
+@interface FSNBrowserColumn ()
+- (void)updateScrollVisibility;
+@end
+
 @implementation FSNBrowserColumn
 
 - (void)dealloc
@@ -167,6 +171,7 @@ static id <DesktopApplication> desktopApp = nil;
       [matrix setDoubleAction: @selector(doDoubleClick:)];
       [scroll setDocumentView: matrix];
       RELEASE (matrix);
+      [self updateScrollVisibility];
     }
 
   return self;
@@ -310,6 +315,7 @@ static id <DesktopApplication> desktopApp = nil;
 
       isLoaded = YES;
     }
+  [self updateScrollVisibility];
 
   RELEASE (savedSelection);
   RELEASE (visibleNodes);
@@ -328,7 +334,7 @@ static id <DesktopApplication> desktopApp = nil;
         {
           [previewView removeFromSuperview];
           DESTROY (previewView);
-          [scroll setHidden: NO];
+          [self updateScrollVisibility];
           [self setNeedsDisplay: YES];
         }
       return;
@@ -342,6 +348,18 @@ static id <DesktopApplication> desktopApp = nil;
       [scroll setHidden: YES];
     }
   [previewView showNode: anode];
+}
+
+/* A column past the last one shows only its background, without the
+ * scroller and resize handle of a list that is not there. */
+- (void)updateScrollVisibility
+{
+  [scroll setHidden: [self showsContents] == NO || previewView != nil];
+}
+
+- (BOOL)showsContents
+{
+  return isLoaded || previewView != nil;
 }
 
 - (FSNode *)previewNode
@@ -1114,7 +1132,10 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   [super drawRect: rect];
 
-  if (index != [browser firstVisibleColumn])
+  /* The line is the right edge of the column before, which a column past
+   * the last one does not have. */
+  if (index != [browser firstVisibleColumn]
+      && ([self showsContents] || [[browser columnBeforeColumn: self] showsContents]))
     {
       [[NSColor blackColor] set];
       [NSBezierPath strokeLineFromPoint: NSMakePoint(0, 0)

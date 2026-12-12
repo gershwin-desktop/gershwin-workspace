@@ -172,6 +172,22 @@ cellNamed(FSNBrowserColumn *col, NSString *name)
   return nil;
 }
 
+/* Whether the column shows a scroll view of its own, with its scroller and
+ * resize handle. */
+static BOOL
+hasVisibleScroll(FSNBrowserColumn *col)
+{
+  NSEnumerator *e = [[col subviews] objectEnumerator];
+  NSView *v;
+
+  while ((v = [e nextObject]) != nil)
+    {
+      if ([v isKindOfClass: [NSScrollView class]] && [v isHiddenOrHasHiddenAncestor] == NO)
+        return YES;
+    }
+  return NO;
+}
+
 #define NAMES(...) [NSArray arrayWithObjects: __VA_ARGS__, nil]
 
 int
@@ -331,6 +347,16 @@ main(void)
   [browser removeCellsWithNames: NAMES (@"aaa") inColumnWithPath: root];
   [browser setArrangement: FSNIconsArrangeNone];
   PASS_EQUAL (namesOf (col0), before, "MI-CLM-53 not arranged: the folder's own sort order again");
+
+  /* --- columns with nothing to show ------------------------------------- */
+  {
+    FSNBrowserColumn *empty = [browser columnAfterColumn: [browser lastLoadedColumn]];
+
+    PASS (empty != nil && [empty showsContents] == NO && hasVisibleScroll (empty) == NO,
+          "MI-CLM-97 a column with nothing in it shows no scroller and no resize handle");
+    PASS ([col0 showsContents] && hasVisibleScroll (col0),
+          "MI-CLM-98 a column showing a folder has them");
+  }
 
   /* --- column widths ------------------------------------------------------ */
   [browser tile];
