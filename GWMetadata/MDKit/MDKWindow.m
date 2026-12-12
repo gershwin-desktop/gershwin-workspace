@@ -1250,9 +1250,12 @@ static NSString *nibName = @"MDKWindow";
     [currentQuery setSearchPaths: searchPaths];
   }    
   
+  /* A search that cannot be made shows no results and is not started;
+   * the window stays for the next one. */
   if ([currentQuery buildQuery] == NO) {
-    [NSApp terminate: self];
-  } 
+    RELEASE (arp);
+    return;
+  }
 
   [currentQuery setFSFilters: fsfilters];    
     
