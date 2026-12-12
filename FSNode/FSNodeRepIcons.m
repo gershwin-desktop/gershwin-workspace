@@ -140,6 +140,10 @@ static unsigned char darkerLUT[256] = {
 
 @implementation FSNodeRep (Icons)
 
+/* The image an iconsCache entry's sizes are made from, kept as it came:
+ * made from a small copy, a large size would be blurred. */
+static NSString *const FSNIconBaseKey = @"base";
+
 static BOOL FSNodeRepHasAppImageMagic(NSString *path)
 {
   unsigned char ident[16];
@@ -355,11 +359,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 		}
 	      else
 		{
-		  /* Cache the custom volume icon so cached lookups return it and we use it as base */
-		  NSMutableDictionary *dict = [NSMutableDictionary dictionary];
-		  [dict setObject: icon forKey: [NSNumber numberWithInt: 48]];
-		  [iconsCache setObject: dict forKey: key];
-		  /* Use cached/resized icon with proper sizing for the requested size */
+		  /* Cached as the base of every size of the volume's icon. */
 		  baseIcon = icon;
 		  icon = [self cachedIconOfSize: size forKey: key addBaseIcon: baseIcon];
 		}
@@ -386,12 +386,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 			}
 		      else
 			{
-			  /* Cache the base CD icon so cached lookups return it and we use it as base */
-			  NSMutableDictionary *dict = [NSMutableDictionary dictionary];
-			  [dict setObject: icon forKey: [NSNumber numberWithInt: 48]];
-			  [iconsCache setObject: dict forKey: key];
-			  /* Use cached/resized icon immediately for the requested size */
-			  icon = [self cachedIconOfSize: size forKey: key];
+			  /* Cached as the base of every size of the CD icon. */
+			  icon = [self cachedIconOfSize: size forKey: key addBaseIcon: icon];
 			}
 		    }
 		  else
@@ -602,7 +598,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	  if (icon == nil)
 	    {
               // we look up the cache, but only in the full size to composite later
-              baseIcon = [self cachedIconOfSize: 48 forKey: key];
+              baseIcon = [self cachedBaseIconForKey: key];
               if (baseIcon == nil)
                 baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: nodepath];
 
@@ -664,9 +660,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
     NSImage *icon = [dict objectForKey: num];
   
     if (icon == nil) {
-      NSImage *baseIcon = [dict objectForKey: [NSNumber numberWithInt: 48]];
-    
-      icon = [self resizedIcon: baseIcon ofSize: size];
+      icon = [self resizedIcon: [self cachedBaseIconForKey: key] ofSize: size];
       [dict setObject: icon forKey: num];
     }
 
@@ -676,6 +670,16 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   return nil;
 }
 
+/* What the sizes of a cache entry are made from: its base image, or for an
+ * entry the thumbnail store filled, its 48 point icon. */
+- (NSImage *)cachedBaseIconForKey:(NSString *)key
+{
+  NSDictionary *dict = [iconsCache objectForKey: key];
+  NSImage *base = [dict objectForKey: FSNIconBaseKey];
+
+  return base ? base : [dict objectForKey: [NSNumber numberWithInt: 48]];
+}
+
 - (NSImage *)cachedIconOfSize:(int)size
                        forKey:(NSString *)key
                   addBaseIcon:(NSImage *)baseIcon
@@ -683,14 +687,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 {
   NSMutableDictionary *dict = [NSMutableDictionary dictionary];
   if (baseIcon == nil) return nil;
-  NSSize icnsize = [baseIcon size];
-  int basesize = 48;
-  
-  if ((icnsize.width > basesize) || (icnsize.height > basesize)) {
-    baseIcon = [self resizedIcon: baseIcon ofSize: basesize];
-  }  
 
-  [dict setObject: baseIcon forKey: [NSNumber numberWithInt: basesize]];
+  [dict setObject: baseIcon forKey: FSNIconBaseKey];
   [iconsCache setObject: dict forKey: key];
   
   return [self cachedIconOfSize: size forKey: key];

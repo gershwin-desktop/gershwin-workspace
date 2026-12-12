@@ -604,6 +604,10 @@ enum
                        forKey:(NSString *)key
                   addBaseIcon:(NSImage *)baseIcon;
 
+/* The image every size of the cache entry for key is made from; nil when
+ * there is no entry. */
+- (NSImage *)cachedBaseIconForKey:(NSString *)key;
+
 - (void)removeCachedIconsForKey:(NSString *)key;
 
 - (NSImage *)multipleSelectionIconOfSize:(int)size;
