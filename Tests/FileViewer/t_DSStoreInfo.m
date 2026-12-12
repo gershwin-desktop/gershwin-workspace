@@ -452,17 +452,20 @@ main(void)
      linear time to write: the per-file loop used to ask for a copy of the
      whole position dictionary once per file --- */
   {
-    double small = cpuSecondsToSave(1000);
-    double large = cpuSecondsToSave(3000);
+    double small = cpuSecondsToSave(2000);
+    double large = cpuSecondsToSave(8000);
 
-    printf("writing 1000 / 3000 icon positions took %.0f / %.0f ms of CPU\n",
+    printf("writing 2000 / 8000 icon positions took %.1f / %.1f ms of CPU\n",
            small * 1000.0, large * 1000.0);
     /* Process CPU time and a ratio rather than a wall-clock limit: the suite
        runs next to builds and other suites, which made a fixed limit fail on
-       a loaded machine.  Three times the icons take about three times as
-       long; fetching the dictionary per file made it nine. */
-    PASS(small > 0 && large < small * 6.0,
-         "writing three thousand icon positions stays linear");
+       a loaded machine.  Four times the icons take about four times as long;
+       fetching the dictionary per file made it sixteen.  Both counts fill a
+       store of more than one level: from a thousand icons, which fit one
+       node, to more, the deeper tree alone made a slow machine seem to go
+       past linear. */
+    PASS(small > 0 && large < small * 8.0,
+         "writing eight thousand icon positions stays linear");
   }
 
   [arp release];
