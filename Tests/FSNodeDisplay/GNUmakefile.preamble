@@ -22,3 +22,4 @@ t_FSNFinderSize_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -l
 
 # The build's own FSNode before the installed one in /System, for -lFSNode too.
 ADDITIONAL_LDFLAGS += -L$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
+t_FSNIconBadgeRelay_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui

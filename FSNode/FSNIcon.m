@@ -151,12 +151,9 @@ static void FSNForgetForeignWindowAnswer(void)
     {
       [self removeTrackingRect: trectTag];
     }
-  /* Stop watching and drop the badge observer BEFORE releasing node: both
-   * stopWatchingCurrentNode and gitBadgeCountChanged: dereference self.node,
-   * so releasing it first would be a use-after-free on every git-repo icon's
-   * deallocation (i.e. when a viewer showing such icons is closed). */
+  /* Stop watching BEFORE releasing node: stopWatchingCurrentNode reads it
+   * to find what to stop watching. */
   [self stopWatchingCurrentNode];
-  [[NSNotificationCenter defaultCenter] removeObserver: self];
   RELEASE (node);
   RELEASE (selection);
   RELEASE (selectionTitle);
@@ -267,11 +264,6 @@ static void FSNForgetForeignWindowAnswer(void)
       decorated = NO;
       selectedicon = nil;
 
-      [[NSNotificationCenter defaultCenter]
-        addObserver: self
-           selector: @selector (gitBadgeCountChanged:)
-               name: FSNBadgeCountDidChangeNotification
-             object: nil];
       [self updateBadgeCount];
       [self startWatchingCurrentNode];
 
@@ -1466,7 +1458,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 /* Query the decoration delegate for the git change-count of this node.  Returns
  * immediately: a known count (possibly 0) is stored, while an in-flight
  * computation yields -1 and the badge is filled in later when
- * gitBadgeCountChanged: fires.  Non-directories are skipped. */
+ * +badgeCountDidChange: passes the count on.  Non-directories are skipped. */
 - (void)updateBadgeCount
 {
   gitBadgeCount = 0;
@@ -1485,29 +1477,55 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
     }
 }
 
-/* A background git count finished; if it was for this node, store it and
- * redraw so the red badge appears without re-blocking the UI. */
-- (void)gitBadgeCountChanged:(NSNotification *)note
+/* Folder icons by path, not retained: each icon takes itself out when it
+ * stops showing the folder.  One observer for all of them, as thousands of
+ * observers would each cost time to remove when a window closes. */
+static NSMutableDictionary *badgeIconsByPath = nil;
+
+/* A background git count finished: the icons of that folder show it,
+ * without blocking the UI to count again. */
++ (void)badgeCountDidChange:(NSNotification *)note
 {
-  NSString *path = [note object];
-  if (path == nil || node == nil || [[node path] isEqual: path] == NO)
+  NSArray *icons = [[badgeIconsByPath objectForKey: [note object]] allObjects];
+
+  for (NSValue *value in icons)
     {
-      return;
+      FSNIcon *icon = [value pointerValue];
+
+      [icon updateBadgeCount];
+      [icon setNeedsDisplay: YES];
     }
-  [self updateBadgeCount];
-  [self setNeedsDisplay: YES];
 }
 
-/* Ask the decoration delegate to begin/end watching this node's backing
- * repository, so the count badge can refresh on external changes.  Guarded by
- * respondsToSelector because not every decoration delegate implements watching
- * (and the delegate may be nil while extensions are still loading). */
+/* Follows the badge count of the folder shown, and asks the decoration
+ * delegate to watch its backing repository so the count can refresh on
+ * external changes.  Guarded by respondsToSelector because not every
+ * decoration delegate implements watching (and the delegate may be nil
+ * while extensions are still loading). */
 - (void)startWatchingCurrentNode
 {
+  NSMutableSet *icons;
+
   if (node == nil || [node isDirectory] == NO)
     {
       return;
     }
+  if (badgeIconsByPath == nil)
+    {
+      badgeIconsByPath = [NSMutableDictionary new];
+      [[NSNotificationCenter defaultCenter] addObserver: [FSNIcon class]
+                                               selector: @selector (badgeCountDidChange:)
+                                                   name: FSNBadgeCountDidChangeNotification
+                                                 object: nil];
+    }
+  icons = [badgeIconsByPath objectForKey: [node path]];
+  if (icons == nil)
+    {
+      icons = [NSMutableSet set];
+      [badgeIconsByPath setObject: icons forKey: [node path]];
+    }
+  [icons addObject: [NSValue valueWithPointer: self]];
+
   id dd = [fsnodeRep decorationDelegate];
   if (dd != nil && [dd respondsToSelector: @selector (startWatchingNode:)])
     {
@@ -1518,10 +1536,19 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
 - (void)stopWatchingCurrentNode
 {
+  NSMutableSet *icons;
+
   if (node == nil || [node isDirectory] == NO)
     {
       return;
     }
+  icons = [badgeIconsByPath objectForKey: [node path]];
+  [icons removeObject: [NSValue valueWithPointer: self]];
+  if (icons != nil && [icons count] == 0)
+    {
+      [badgeIconsByPath removeObjectForKey: [node path]];
+    }
+
   id dd = [fsnodeRep decorationDelegate];
   if (dd != nil && [dd respondsToSelector: @selector (stopWatchingNode:)])
     {
