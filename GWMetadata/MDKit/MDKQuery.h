@@ -272,6 +272,10 @@ typedef enum _MDKCompoundOperator
 
 @end
 
+/* SQL that keeps the rows whose path column is one of paths or lies
+ * inside one of them, whatever characters their names hold. */
+NSString *MDKSQLForPathsInside(NSString *column, NSArray *paths);
+
 #endif // MDK_QUERY_H
 
 

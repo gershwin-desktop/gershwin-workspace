@@ -225,8 +225,7 @@
 
 - (void)checkLostPaths:(id)sender;
 
-- (NSArray *)filteredDirectoryContentsAtPath:(NSString *)path
-                               escapeEntries:(BOOL)escape;
+- (NSArray *)filteredDirectoryContentsAtPath:(NSString *)path;
 
 @end
 

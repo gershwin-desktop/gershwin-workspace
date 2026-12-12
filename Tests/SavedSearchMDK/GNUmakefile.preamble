@@ -14,3 +14,7 @@ COMMA = ,
 # build, so -lMDKit is right there.
 MDKIT_BUILT := $(wildcard $(CURDIR)/../../GWMetadata/MDKit/MDKit.framework/Versions/Current/libMDKit.so)
 t_MDKParse_TOOL_LIBS += $(if $(MDKIT_BUILT),$(MDKIT_BUILT),-lMDKit) -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
+
+# A search limited to folders, whatever their names hold.
+t_MDKSearchPaths_TOOL_LIBS += $(if $(MDKIT_BUILT),$(MDKIT_BUILT),-lMDKit) -lGSMetadata -lFSNode \
+                              -lDBKit -lgnustep-gui -lsqlite3

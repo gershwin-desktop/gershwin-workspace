@@ -993,9 +993,8 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
 {
   NSTimeInterval interval = [[attributes fileModificationDate] timeIntervalSinceReferenceDate];
   NSMutableArray *mdattributes = [NSMutableArray array];  
-  NSString *qpath = stringForQuery(path);
-  NSString *qname = stringForQuery([path lastPathComponent]);
-  NSString *qext = stringForQuery([[path pathExtension] lowercaseString]);  
+  NSString *fsname = [path lastPathComponent];
+  NSString *fsext = [[path pathExtension] lowercaseString];
   SQLitePreparedStatement *statement;
   NSString *query;
   int path_id;
@@ -1015,7 +1014,7 @@ do { \
     
   statement = [sqlite statementForQuery: query 
                          withIdentifier: @"insert_or_update_1"
-                               bindings: SQLITE_TEXT, @":path", qpath, 0];
+                               bindings: SQLITE_TEXT, @":path", path, 0];
                              
   path_id = [sqlite getIntEntryWithStatement: statement];
   
@@ -1034,7 +1033,7 @@ do { \
 
     statement = [sqlite statementForQuery: query 
                            withIdentifier: @"insert_or_update_2"
-                                 bindings: SQLITE_TEXT, @":path", qpath, 
+                                 bindings: SQLITE_TEXT, @":path", path, 
                                            SQLITE_FLOAT, @":moddate", interval, 
                                            SQLITE_INTEGER, @":isdir", isdir, 0];
 
@@ -1071,8 +1070,8 @@ do { \
     STATEMENT_EXECUTE_QUERY (statement, -1);
   }
 
-  KEY_AND_ATTRIBUTE (@"GSMDItemFSName", qname);  
-  KEY_AND_ATTRIBUTE (@"GSMDItemFSExtension", qext);  
+  KEY_AND_ATTRIBUTE (@"GSMDItemFSName", fsname);  
+  KEY_AND_ATTRIBUTE (@"GSMDItemFSExtension", fsext);  
   KEY_AND_ATTRIBUTE (@"GSMDItemFSType", type);  
 
   /* Every (re)index of a path goes through here, so a changed label or tag
@@ -1137,7 +1136,6 @@ do { \
     STATEMENT_EXECUTE_QUERY (statement, NO);
 
     while ((word = [enumerator nextObject])) {
-      NSString *qword = stringForQuery(word);
       unsigned word_count = [wordset countForObject: word];
       int word_id;
       
@@ -1145,7 +1143,7 @@ do { \
 
       statement = [sqlite statementForQuery: query 
                              withIdentifier: @"set_metadata_2"
-                                   bindings: SQLITE_TEXT, @":word", qword, 0];
+                                   bindings: SQLITE_TEXT, @":word", word, 0];
       
       word_id = [sqlite getIntEntryWithStatement: statement];
       
@@ -1154,7 +1152,7 @@ do { \
 
         statement = [sqlite statementForQuery: query 
                                withIdentifier: @"set_metadata_3"
-                                     bindings: SQLITE_TEXT, @":word", qword, 0];
+                                     bindings: SQLITE_TEXT, @":word", word, 0];
       
         STATEMENT_EXECUTE_QUERY (statement, NO);
       
@@ -1372,6 +1370,29 @@ do { \
     [sqlite closeDb];
     return NO;    
   }
+
+  /* Up to format 1 the paths, the words and the names were stored with
+   * each quote doubled, as for a literal, though they are bound: halved
+   * once, the doubling being undone exactly by halving each pair. */
+  if (newdb == NO && [sqlite getIntEntry: @"PRAGMA user_version"] < 1) {
+    if ([sqlite executeSimpleQuery:
+           @"BEGIN; "
+           @"UPDATE paths SET path = replace(path, '''''', '''') "
+           @"WHERE instr(path, ''''); "
+           @"UPDATE words SET word = replace(word, '''''', '''') "
+           @"WHERE instr(word, ''''); "
+           @"UPDATE attributes SET attribute = replace(attribute, '''''', '''') "
+           @"WHERE key IN ('GSMDItemFSName', 'GSMDItemFSExtension') "
+           @"AND instr(attribute, ''''); "
+           @"DELETE FROM updated_paths; "
+           @"DELETE FROM removed_paths; "
+           @"COMMIT;"] == NO) {
+      [sqlite executeQuery: @"ROLLBACK"];
+      [sqlite closeDb];
+      return NO;
+    }
+  }
+  [sqlite executeQuery: @"PRAGMA user_version = 1"];
 
   /* only to avoid a compiler warning */
   if (0) {

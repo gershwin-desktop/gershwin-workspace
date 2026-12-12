@@ -141,7 +141,13 @@
 @end
 
 
+/* str as the text of an SQL string literal: each quote doubled.  For
+ * SQL put together as text; a value bound to a statement needs none. */
 NSString *stringForQuery(NSString *str);
+
+/* A GLOB pattern that matches str alone: its "*", "?" and "[" each in a
+ * bracket of their own. */
+NSString *stringForGlob(NSString *str);
 
 #endif // SQLITE_H
 
