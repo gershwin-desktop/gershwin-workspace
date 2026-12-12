@@ -100,6 +100,8 @@ t_GWLookInsideInfo_OBJC_FILES += ../../Workspace/LookInside/GWLookInsidePreviewK
                                  ../../Workspace/LookInside/GWLookInsideColumnPreviewProvider.m
 t_GWLookInsideInfo_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                 -lFSNode -lgnustep-gui
+t_GWLookInsideTextPage_OBJC_FILES += $(t_GWLookInsideInfo_OBJC_FILES)
+t_GWLookInsideTextPage_TOOL_LIBS += $(t_GWLookInsideInfo_TOOL_LIBS)
 
 # t_GWStationery includes GWStationery.m; the copier and the Finder metadata
 # library it uses are linked as separate objects, as in Tests/Preserve.
