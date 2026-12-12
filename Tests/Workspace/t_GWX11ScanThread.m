@@ -68,7 +68,17 @@ int main(void)
     }
   PASS([counter hits] == 5,
        "every scan handed to the persistent thread is delivered");
+  [thread retain];
   [manager stopScanThread];
+  /* The worker notices the stop within its one-second run loop timeout.
+   * Returning from main while it still runs races the process teardown. */
+  deadline = [NSDate dateWithTimeIntervalSinceNow: 3.0];
+  while ([thread isFinished] == NO && [deadline timeIntervalSinceNow] > 0)
+    {
+      [NSThread sleepForTimeInterval: 0.05];
+    }
+  PASS([thread isFinished], "a stopped scan thread ends on its own");
+  [thread release];
   END_SET("X11 app monitor scan thread")
 
   [counter release];
