@@ -24,12 +24,12 @@
  */
 
 #import <AppKit/AppKit.h>
-#import <dispatch/dispatch.h>
 #import "DBKBTreeNode.h"
 #import "DBKVarLenRecordsFile.h"
 #import "ddbd.h"
 #import "DDBPathsManager.h"
 #import "DDBDirsManager.h"
+#import "DDBUpdateQueue.h"
 #include "config.h"
 
 
@@ -44,6 +44,9 @@ static DDBPathsManager *pathsManager = nil;
 static NSRecursiveLock *pathslock = nil; 
 static DDBDirsManager *dirsManager = nil; 
 static NSRecursiveLock *dirslock = nil; 
+/* Tree inserts and removals and file operations, applied in the order
+ * they came. */
+static DDBUpdateQueue *updates = nil;
 
 static NSFileManager *fm = nil;
 
@@ -106,7 +109,8 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     pathslock = [NSRecursiveLock new];
     dirsManager = [[DDBDirsManager alloc] initWithBasePath: dbdir];
     dirslock = [NSRecursiveLock new];
-        
+    updates = [[DDBUpdateQueue alloc] initWithTarget: [DBUpdater class]
+                                            selector: @selector(updaterForTask:)];
   }
   
   return self;    
@@ -156,16 +160,7 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
                   forKey: @"type"];
   [updaterInfo setObject: dict forKey: @"taskdict"];
 
-  NS_DURING
-    {
-      dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        [DBUpdater updaterForTask:updaterInfo];
-      });
-    }
-  NS_HANDLER
-    {
-    }
-  NS_ENDHANDLER
+  [updates addUpdate: updaterInfo];
 }
 
 - (void)removeTreesFromPaths:(NSData *)info
@@ -179,16 +174,7 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
                   forKey: @"type"];
   [updaterInfo setObject: dict forKey: @"taskdict"];
 
-  NS_DURING
-    {
-      dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        [DBUpdater updaterForTask:updaterInfo];
-      });
-    }
-  NS_HANDLER
-    {
-    }
-  NS_ENDHANDLER
+  [updates addUpdate: updaterInfo];
 }
 
 - (NSData *)directoryTreeFromPath:(NSString *)apath
@@ -260,16 +246,7 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
                   forKey: @"type"];
   [updaterInfo setObject: dict forKey: @"taskdict"];
 
-  NS_DURING
-    {
-      dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        [DBUpdater updaterForTask:updaterInfo];
-      });
-    }
-  NS_HANDLER
-    {
-    }
-  NS_ENDHANDLER
+  [updates addUpdate: updaterInfo];
 }
 
 - (oneway void)synchronize
