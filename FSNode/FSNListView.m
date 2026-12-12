@@ -170,6 +170,7 @@ columnTypeByColumnId(void)
 @interface FSNListViewDataSource (ExpansionPrivate)
 - (void)loadExpandedFoldersReloadingUnder:(NSString *)prefix;
 - (void)reloadRowsKeepingSelection;
+- (void)sortRowsKeepingSelection;
 - (void)loadExpandedFolders:(BOOL)reloadAll;
 - (void)watchExpandedFolders;
 - (void)watchFolders:(NSSet *)paths;
@@ -2290,13 +2291,20 @@ compareOptional(id a, id b)
  * keep selected what still is a row. */
 - (void)reloadRowsKeepingSelection
 {
+  [self sortRowsKeepingSelection];
+  [self enqueueUndecoratedReps];
+}
+
+/* The table shows the rows in order, with the same ones selected: read
+ * before the sort, as the table's selection is by row number. */
+- (void)sortRowsKeepingSelection
+{
   NSArray *selected = [self selectedReps];
 
   [self sortNodeReps];
   [listView deselectAll: self];
   [listView reloadData];
   [self selectReps: selected];
-  [self enqueueUndecoratedReps];
 }
 
 - (void)setRep:(FSNListViewNodeRep *)rep expanded:(BOOL)flag
@@ -2831,6 +2839,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 - (void)addRowsForNodes:(NSArray *)nodes
 {
   NSString *root = [rowModel rootKey];
+  FSNIconLoader *loader = [FSNIconLoader sharedLoader];
   NSUInteger i;
 
   if (root == nil || [nodes count] == 0) {
@@ -2846,11 +2855,14 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
     rep = [self newRepForSubnode:anode];
     if (rep != nil) {
       [rowModel addChild:rep toKey:root];
+      [loader enqueueNode:anode client:self urgent:NO];
       RELEASE(rep);
     }
   }
-  generation++;
-  [self reloadRowsKeepingSelection];
+  /* The rows shown already stay what they were, and so do their icons
+   * still loading: only the new rows are queued, not every row again for
+   * each batch of a search. */
+  [self sortRowsKeepingSelection];
   [self refitColumnsIfUntouched];
 }
 
