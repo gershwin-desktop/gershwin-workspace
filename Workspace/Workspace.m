@@ -192,6 +192,9 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 @interface Workspace ()
 - (void)goToFolderAtPath:(NSString *)path;
 - (id)_frontFolderViewer;
+- (NSMenu *)cleanUpBySubmenu;
+- (NSString *)shownFolderPathOfWindow:(id)window;
+- (void)showInfoOfShownFolder:(id)sender;
 @end
 
 /* Watches for the ONE GWFileSystemWillChangeNotification that means "this
@@ -653,23 +656,9 @@ static void GWEndMenuBuilding(NSMenu *menu)
   menuItem = [menu addItemWithTitle:_(@"Clean Up") action:@selector(cleanUp:) keyEquivalent:@""];
   [menuItem setTarget:self];
 
-  // Clean Up By submenu
   menuItem = [menu addItemWithTitle:_(@"Clean Up By") action:NULL keyEquivalent:@""];
-  subMenu = GWNewMenuBeingBuilt ();
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Name") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 0];
-  menuItem = [subMenu addItemWithTitle:_(@"Kind") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 1];
-  menuItem = [subMenu addItemWithTitle:_(@"Date Modified") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 2];
-  menuItem = [subMenu addItemWithTitle:_(@"Date Created") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 5];
-  menuItem = [subMenu addItemWithTitle:_(@"Size") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 3];
-  menuItem = [subMenu addItemWithTitle:_(@"Label") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 6];
-  
+  [menu setSubmenu: [self cleanUpBySubmenu] forItem: menuItem];
+
   menuItem = [menu addItemWithTitle:_(@"Arrange Logically") action:@selector(alignLogically:) keyEquivalent:@""];
   [menuItem setTarget:self];
   
@@ -4932,6 +4921,49 @@ static NSString *GWGoToFolderPath(NSString *typed)
   return ([[pb types] containsObject: NSFilenamesPboardType]);
 }
 
+/* The orders icons can be cleaned up by, for the View menu and the menu
+ * of a window's empty space alike. The tags are -cleanUpBy:'s. */
+- (NSMenu *)cleanUpBySubmenu
+{
+  NSArray *titles = [NSArray arrayWithObjects: @"Name", @"Kind", @"Date Modified",
+                             @"Date Created", @"Size", @"Label", nil];
+  static const NSInteger tags[] = {0, 1, 2, 5, 3, 6};
+  NSMenu *submenu = GWNewMenuBeingBuilt ();
+  NSUInteger i;
+
+  for (i = 0; i < [titles count]; i++)
+    {
+      id<NSMenuItem> item = [submenu addItemWithTitle: NSLocalizedString([titles objectAtIndex: i], @"")
+                                            action: @selector(cleanUpBy:)
+                                     keyEquivalent: @""];
+
+      [item setTarget: self];
+      [item setTag: tags[i]];
+    }
+  GWEndMenuBuilding (submenu);
+  return submenu;
+}
+
+/* The folder a window shows: the Desktop's, or a folder window's. */
+- (NSString *)shownFolderPathOfWindow:(id)window
+{
+  if ([dtopManager hasWindow: window])
+    {
+      return [[dtopManager desktopNode] path];
+    }
+  return [[[vwrsManager viewerWithWindow: window] shownNode] path];
+}
+
+- (void)showInfoOfShownFolder:(id)sender
+{
+  NSString *path = [sender representedObject];
+
+  if (path != nil)
+    {
+      [self showInfoForPaths: [NSArray arrayWithObject: path]];
+    }
+}
+
 - (NSMenu *)emptySpaceContextMenuForViewer:(id)viewer
 {
   NSMenu *menu;
@@ -4944,6 +4976,15 @@ static NSString *GWGoToFolderPath(NSString *typed)
   [menuItem setTitle: NSLocalizedString(@"New Folder", @"")];
   [menuItem setTarget: viewer];
   [menuItem setAction: @selector(newFolder:)];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
+
+  // Get Info, on the folder the window shows
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Get Info", @"")];
+  [menuItem setTarget: self];
+  [menuItem setAction: @selector(showInfoOfShownFolder:)];
+  [menuItem setRepresentedObject: [self shownFolderPathOfWindow: viewer]];
   [menu addItem: menuItem];
   RELEASE (menuItem);
 
@@ -4969,29 +5010,11 @@ static NSString *GWGoToFolderPath(NSString *typed)
   [menu addItem: menuItem];
   RELEASE (menuItem);
 
-  // Clean Up By submenu
-  {
-    NSMenuItem *cleanUpByItem = [NSMenuItem new];
-    [cleanUpByItem setTitle: NSLocalizedString(@"Clean Up By", @"")];
-    NSMenu *submenu = [[NSMenu alloc] initWithTitle: @""];
-    NSArray *opts = @[@"Name", @"Kind", @"Date Modified", @"Size"];
-    NSArray *tags = @[@0, @1, @2, @3];
-    NSUInteger oi;
-    for (oi = 0; oi < [opts count]; oi++)
-      {
-        NSMenuItem *it = [NSMenuItem new];
-        [it setTitle: NSLocalizedString([opts objectAtIndex: oi], @"")];
-        [it setTarget: self];
-        [it setAction: @selector(cleanUpBy:)];
-        [it setTag: [[tags objectAtIndex: oi] integerValue]];
-        [submenu addItem: it];
-        RELEASE (it);
-      }
-    [cleanUpByItem setSubmenu: submenu];
-    RELEASE (submenu);
-    [menu addItem: cleanUpByItem];
-    RELEASE (cleanUpByItem);
-  }
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Clean Up By", @"")];
+  [menuItem setSubmenu: [self cleanUpBySubmenu]];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
 
   // Arrange Logically - only for folder windows, not the Desktop
   if ([dtopManager hasWindow: viewer] == NO)
@@ -5000,6 +5023,19 @@ static NSString *GWGoToFolderPath(NSString *typed)
       [menuItem setTitle: NSLocalizedString(@"Arrange Logically", @"")];
       [menuItem setTarget: self];
       [menuItem setAction: @selector(alignLogically:)];
+      [menu addItem: menuItem];
+      RELEASE (menuItem);
+    }
+
+  /* The options are a folder window's; the Desktop has its own settings,
+     which its view adds to the menu. */
+  if ([dtopManager hasWindow: viewer] == NO)
+    {
+      [menu addItem: [NSMenuItem separatorItem]];
+      menuItem = [NSMenuItem new];
+      [menuItem setTitle: NSLocalizedString(@"Show View Options", @"")];
+      [menuItem setTarget: self];
+      [menuItem setAction: @selector(showViewOptions:)];
       [menu addItem: menuItem];
       RELEASE (menuItem);
     }
