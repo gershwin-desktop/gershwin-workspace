@@ -20,7 +20,11 @@ ADDITIONAL_TOOL_LIBS += -lDSStore
 
 # A native store's background picture is an alias record, which FSNAlias
 # in the FSNode framework built in this tree resolves.
+# Where the framework's library is depends on the platform: Windows keeps
+# its import library apart, as Workspace's preamble notes.
 ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current \
+                       -L../../FSNode/FSNode.framework/Versions/Current/$(GNUSTEP_TARGET_LDIR) \
+                       -L../../FSNode/FSNode.framework \
                        -L../../GSMetadata/obj
 ADDITIONAL_TOOL_LIBS += -lFSNode -lGSMetadata -lgnustep-gui
 
