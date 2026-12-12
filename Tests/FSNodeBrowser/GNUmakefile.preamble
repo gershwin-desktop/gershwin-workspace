@@ -25,3 +25,6 @@ t_FSNBrowserCellSelection_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/
                                        -lFSNode -lgnustep-gui
 t_FSNBrowserCellFocus_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                    -lFSNode -lgnustep-gui
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata
+t_FSNLabelMenuItems_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                 -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui

@@ -191,6 +191,14 @@ void FSNScrollViewToEdge(NSView *view, BOOL top);
  * unchanged.  No-op when color is nil. */
 void FSNDrawLabelDot(NSRect dotRect, NSColor *color);
 
+/* The items of a menu that sets a file's label: None, then the seven
+ * colors, in the order of the label numbers, each with its number as its
+ * tag and a dot of its color in front of its name (None has an empty
+ * space there).  The names
+ * come from the application's strings table.  Every menu and pop-up that
+ * sets a label lists these, so they all look and read the same. */
+NSArray *FSNLabelMenuItems(SEL action, id target);
+
 /* Hand the pages of freed heap memory back to the system.  Call it after
  * work that allocates a lot and frees it again (launch, walking a big
  * directory tree); it costs a few milliseconds, so not per event. */

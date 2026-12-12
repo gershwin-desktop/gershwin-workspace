@@ -6,6 +6,7 @@
 
 #import "InfoControls.h"
 #import "AppearanceMetrics.h"
+#import "FSNFunctions.h"
 
 @implementation InfoFlippedView
 - (BOOL)isFlipped
@@ -69,19 +70,16 @@ NSString *InfoDateDescription(NSDate *date, NSDateFormatterStyle dateStyle)
 
 - (void)setLabelItemsSelecting:(NSInteger)label
 {
-  /* Looked up in the application table, where the Label menu gets them. */
-  NSArray *names = [NSArray arrayWithObjects:@"None", @"Red", @"Orange", @"Yellow", @"Green",
-                                             @"Blue", @"Purple", @"Grey", nil];
-  NSUInteger i;
-
   [self removeAllItems];
   if (label < 0) {
     [self addItemWithTitle:NSLocalizedString(@"Mixed", @"Value differs between the items")];
     [[self lastItem] setTag:-1];
   }
-  for (i = 0; i < [names count]; i++) {
-    [self addItemWithTitle:NSLocalizedString([names objectAtIndex:i], @"")];
-    [[self lastItem] setTag:i];
+  /* The same names as the Label menus.  Only the names: a pop-up shows
+   * an item's picture in place of its arrows. */
+  for (NSMenuItem *item in FSNLabelMenuItems(NULL, nil)) {
+    [self addItemWithTitle:[item title]];
+    [[self lastItem] setTag:[item tag]];
   }
   [self selectItemAtIndex:label < 0 ? 0 : MIN(label, 7)];
 }

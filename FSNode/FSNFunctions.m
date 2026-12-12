@@ -33,6 +33,7 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import "FSNFunctions.h"
+#import "GSFileMetadata.h"
 #import <GNUstepGUI/GSTheme.h>
 #import "FSNSelectionModel.h"
 #import "FSNAlias.h"
@@ -977,6 +978,52 @@ FSNDrawLabelDot(NSRect dotRect, NSColor *color)
   [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.4] set];
   [dp setLineWidth: 0.5];
   [dp stroke];
+}
+
+/* The dot in front of a label's name in a menu: the size of a small
+ * menu icon, the dot standing clear of the shadow drawn under it.  None
+ * gets an image as large with nothing in it, so all the names line up. */
+static NSImage *labelDotImage(NSColor *color)
+{
+  NSImage *image = [[NSImage alloc] initWithSize: NSMakeSize(12, 12)];
+
+  [image lockFocus];
+  [[NSColor clearColor] set];
+  NSRectFillUsingOperation (NSMakeRect(0, 0, 12, 12), NSCompositeCopy);
+  FSNDrawLabelDot(NSMakeRect(1, 2, 9, 9), color);
+  [image unlockFocus];
+  return AUTORELEASE (image);
+}
+
+NSArray *
+FSNLabelMenuItems(SEL action, id target)
+{
+  /* In the order of the label numbers, 0 None to 7 Gray; the strings
+   * table says Gray for the key Grey. */
+  static NSString *const names[] = {
+    @"None", @"Red", @"Orange", @"Yellow", @"Green", @"Blue", @"Purple", @"Grey"
+  };
+  NSMutableArray *items = [NSMutableArray arrayWithCapacity: 8];
+  NSInteger label;
+
+  for (label = 0; label < 8; label++)
+    {
+      NSColor *color = [GSFileMetadata colorForLabel: (GSFileLabel)label];
+      NSMenuItem *item = [[NSMenuItem alloc]
+                           initWithTitle: [[NSBundle mainBundle]
+                                            localizedStringForKey: names[label]
+                                                            value: names[label]
+                                                            table: nil]
+                                  action: action
+                           keyEquivalent: @""];
+
+      [item setTarget: target];
+      [item setTag: label];
+      [item setImage: labelDotImage (color)];
+      [items addObject: item];
+      RELEASE (item);
+    }
+  return items;
 }
 
 NSString *GSDirectoryDescriptionForPath(NSString *path);

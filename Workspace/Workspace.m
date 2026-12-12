@@ -5342,31 +5342,10 @@ static NSString *GWGoToFolderPath(NSString *typed)
 {
   NSMenu *labelMenu = [[NSMenu alloc] initWithTitle: @""];
 
-  /* Label names in the shared GSFileLabel / DSStoreLabelColor order:
-   * 0=None, 1=Red, 2=Orange, 3=Yellow, 4=Green, 5=Blue, 6=Purple, 7=Grey. */
-  NSString *labelNames[] = {
-    NSLocalizedString(@"None", @""),
-    NSLocalizedString(@"Red", @""),
-    NSLocalizedString(@"Orange", @""),
-    NSLocalizedString(@"Yellow", @""),
-    NSLocalizedString(@"Green", @""),
-    NSLocalizedString(@"Blue", @""),
-    NSLocalizedString(@"Purple", @""),
-    NSLocalizedString(@"Grey", @""),
-  };
-
-  for (NSInteger i = 0; i < 8; i++)
+  for (NSMenuItem *item in FSNLabelMenuItems (@selector(setLabelForNodes:), self))
     {
-      NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: labelNames[i]
-                                                     action: @selector(setLabelForNodes:)
-                                              keyEquivalent: @""];
-      [item setTarget: [Workspace gworkspace]];
-      [item setTag: i];  /* tag holds the GSFileLabel value */
-      [item setEnabled: YES];
       [labelMenu addItem: item];
-      RELEASE(item);
     }
-
   return AUTORELEASE(labelMenu);
 }
 
