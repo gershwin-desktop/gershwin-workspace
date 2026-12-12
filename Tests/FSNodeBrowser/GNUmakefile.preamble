@@ -23,3 +23,5 @@ t_FSNColumnViewOptions_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cur
                                     -lFSNode -lgnustep-gui
 t_FSNBrowserCellSelection_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                        -lFSNode -lgnustep-gui
+t_FSNBrowserCellFocus_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                   -lFSNode -lgnustep-gui

@@ -421,11 +421,9 @@ static id <DesktopApplication> desktopApp = nil;
           [controlView unlockFocus];
         }
 
-      if (showsFirstResponder)
-        {
-          [self setShowsFirstResponder: showsFirstResponder];
-          NSDottedFrameRect(cellFrame);
-        }
+      /* The item the keys move from is told by its plate alone, blue
+       * in the column with the keys: it gets no dotted frame. */
+      [self setShowsFirstResponder: showsFirstResponder];
 
       /* Draw tag color dot (Finder label) - drawn last so it's on top */
       if (tagColor && !NSIsEmptyRect(icon_rect))
