@@ -29,3 +29,6 @@ t_FSNIconSelectionLook_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cur
                                     -lFSNode -lgnustep-gui
 t_FSNIconLabelOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                  -lFSNode -lgnustep-gui
+# t_FSNAliasBadge asks the built FSNode for the icon of an alias file.
+t_FSNAliasBadge_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                             -lFSNode -lgnustep-gui

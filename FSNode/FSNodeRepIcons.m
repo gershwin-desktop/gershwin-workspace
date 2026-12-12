@@ -38,6 +38,8 @@
 #import "FSNFunctions.h"
 #import "FSNMetadataProvider.h"
 #import "GSIconFamily.h"
+#import "FSNAliasFile.h"
+#import "FSNAliasIcon.h"
 
 /*
  *****************************************************************************
@@ -283,6 +285,22 @@ FSNodeRepApplicationIconSource(NSString *appPath)
                          source: source watchCTime: watchCTime] : nil;
 }
 
+/* An alias file shows the icon of its original, with the alias arrow; one
+ * whose original is gone keeps the arrow on the icon its name gives it. */
+- (NSImage *)aliasIconOfSize:(int)size forPath:(NSString *)path
+{
+  NSString *original = [FSNAlias originalOfItemAtPath:path];
+  NSImage *base;
+
+  if (original != nil) {
+    base = [self iconOfSize:size forNode:[FSNode nodeWithPath:original]];
+  }
+  else {
+    base = [self resizedIcon:[[NSWorkspace sharedWorkspace] iconForFile:path] ofSize:size];
+  }
+  return [FSNAliasIcon badgedImage:base];
+}
+
 - (NSImage *)iconOfSize:(int)size 
                 forNode:(FSNode *)node
 {
@@ -508,6 +526,13 @@ FSNodeRepApplicationIconSource(NSString *appPath)
     }  
   else
     { // NOT DIRECTORY
+    /* Only an empty file can be an alias file (see -[FSNode
+     * typeDescription]), so other files never have their metadata read
+     * here. */
+    if ([node isLink] == NO && [node fileSize] == 0 && [FSNAlias isAliasFileAtPath:nodepath]) {
+      return [self aliasIconOfSize:size forPath:nodepath];
+    }
+
       /* Resolving symlinks costs a realpath() syscall per file; only pay
        * it for links, where the target path is what thumbnails and custom
        * icons are keyed by. */

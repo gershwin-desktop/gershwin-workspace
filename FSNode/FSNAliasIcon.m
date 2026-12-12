@@ -90,31 +90,24 @@ arrowPoints(float *out, float cx, float cy)
     }
 }
 
-static NSData *
-pngForSize(int size, BOOL isDirectory)
+/* The round badge with the arrow, on the lower left of the artwork; adds
+ * its shapes after the n already in shapes and returns the new count. */
+static int addBadge(Shape *shapes, int n, float *arrow)
 {
-  NSBitmapImageRep *rep;
-  Shape shapes[MAX_SHAPES];
-  float arrow[14];
-  int n = 0;
-  int x;
-  int y;
-
-  if (isDirectory)
-    {
-      setPoly(&shapes[n++], folderOuter, 6, 70, 100, 150);
-      setPoly(&shapes[n++], folderInner, 6, 120, 170, 225);
-    }
-  else
-    {
-      setPoly(&shapes[n++], pageOuter, 5, 110, 110, 110);
-      setPoly(&shapes[n++], pageInner, 5, 245, 245, 245);
-      setPoly(&shapes[n++], pageFold, 3, 200, 200, 200);
-    }
   setCircle(&shapes[n++], .27, .74, .24, 60, 60, 60);
   setCircle(&shapes[n++], .27, .74, .215, 255, 255, 255);
   arrowPoints(arrow, .27, .74);
   setPoly(&shapes[n++], arrow, 7, 30, 30, 30);
+  return n;
+}
+
+/* The shapes drawn into a size by size bitmap, transparent where none
+ * covers it. */
+static NSBitmapImageRep *render(const Shape *shapes, int n, int size)
+{
+  NSBitmapImageRep *rep;
+  int x;
+  int y;
 
   rep = [[[NSBitmapImageRep alloc]
 	   initWithBitmapDataPlanes: NULL
@@ -174,7 +167,26 @@ pngForSize(int size, BOOL isDirectory)
 	  row[4 * x + 3] = covered * 255 / (SAMPLES * SAMPLES);
 	}
     }
-  return [rep representationUsingType: NSPNGFileType properties: nil];
+    return rep;
+}
+
+static NSData *pngForSize(int size, BOOL isDirectory)
+{
+  Shape shapes[MAX_SHAPES];
+  float arrow[14];
+  int n = 0;
+
+  if (isDirectory) {
+    setPoly(&shapes[n++], folderOuter, 6, 70, 100, 150);
+    setPoly(&shapes[n++], folderInner, 6, 120, 170, 225);
+  }
+  else {
+    setPoly(&shapes[n++], pageOuter, 5, 110, 110, 110);
+    setPoly(&shapes[n++], pageInner, 5, 245, 245, 245);
+    setPoly(&shapes[n++], pageFold, 3, 200, 200, 200);
+  }
+  n = addBadge(shapes, n, arrow);
+  return [render(shapes, n, size) representationUsingType:NSPNGFileType properties:nil];
 }
 
 static void
@@ -194,6 +206,24 @@ appendChunk(NSMutableData *icns, const char *type, NSData *png)
 }
 
 @implementation FSNAliasIcon
+
++ (NSImage *)badgedImage:(NSImage *)image
+{
+  NSSize size = [image size];
+  Shape shapes[MAX_SHAPES];
+  float arrow[14];
+  int n = addBadge(shapes, 0, arrow);
+  NSImage *badge = [[[NSImage alloc] initWithSize:size] autorelease];
+  NSImage *badged = [[[NSImage alloc] initWithSize:size] autorelease];
+  NSRect r = NSMakeRect(0, 0, size.width, size.height);
+
+  [badge addRepresentation:render(shapes, n, (int)ceil(MAX(size.width, size.height)))];
+  [badged lockFocus];
+  [image drawInRect:r fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
+  [badge drawInRect:r fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
+  [badged unlockFocus];
+  return badged;
+}
 
 + (NSData *)icnsDataForDirectory:(BOOL)isDirectory
 {
