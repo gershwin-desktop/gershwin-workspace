@@ -5,11 +5,11 @@
  * a grey box, its name in white on a rounded plate of the selection color,
  * as the classic desktop showed them.
  */
-#import <AppKit/AppKit.h>
 #import "FSNFunctions.h"
 #import "FSNIcon.h"
 #import "FSNode.h"
 #import "Testing.h"
+#import <AppKit/AppKit.h>
 
 /* The icon view the icon asks for its colors. */
 @interface TestContainer : NSView
@@ -62,6 +62,7 @@ int main(void)
   NSRect lr;
   NSRect ib;
   NSColor *plate;
+  NSColor *edge;
   NSColor *selection;
   BOOL white = NO;
   NSInteger x, y;
@@ -106,8 +107,14 @@ int main(void)
            fabs([plate redComponent] - [selection redComponent]) < 0.05,
        "the name stands on the color of a selected list row (%.2f %.2f %.2f)", [plate redComponent],
        [plate greenComponent], [plate blueComponent]);
-  PASS([pixel(rep, icon, NSMinX(lr), NSMinY(lr)) redComponent] > 0.95,
+  /* The plate reaches past the label by its padding, its corner too. */
+  PASS([pixel(rep, icon, NSMinX(lr) - FSNNamePlatePadding(NSHeight(lr)), NSMinY(lr)) redComponent] >
+           0.95,
        "the plate is rounded, its corners left out");
+  edge = pixel(rep, icon, NSMinX(lr) - 1, NSMidY(lr));
+  PASS(fabs([edge blueComponent] - [selection blueComponent]) < 0.05 &&
+           fabs([edge redComponent] - [selection redComponent]) < 0.05,
+       "and wider than the name, leaving room left and right of it");
   for (y = (NSInteger)NSMinY(lr); y < (NSInteger)NSMaxY(lr); y++) {
     for (x = (NSInteger)(NSMinX(lr) + NSHeight(lr)); x < (NSInteger)(NSMaxX(lr) - NSHeight(lr));
          x++) {
