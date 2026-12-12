@@ -112,6 +112,8 @@
   NSArray *selectedPaths;
   NSMutableArray *trashContents;
   NSString *trashPath;
+  /* File > Move to Trash, which is Put Back for items in the Trash. */
+  id trashMenuItem;
   
   id fswatcher;
   BOOL fswnotifications;

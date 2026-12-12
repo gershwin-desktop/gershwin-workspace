@@ -196,8 +196,9 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 - (NSMenu *)cleanUpBySubmenu;
 - (NSString *)shownFolderPathOfWindow:(id)window;
 - (void)showInfoOfShownFolder:(id)sender;
-- (BOOL)nodesAreInTrash:(NSArray *)nodes;
+- (BOOL)pathsAreInTrash:(NSArray *)paths;
 - (void)putBack:(id)sender;
+- (void)putBackItems:(NSArray *)putBackOps;
 @end
 
 /* Watches for the ONE GWFileSystemWillChangeNotification that means "this
@@ -527,6 +528,7 @@ static void GWEndMenuBuilding(NSMenu *menu)
   [menu addItem:[NSMenuItem separatorItem]];
   
   menuItem = [menu addItemWithTitle:_(@"Move to Trash") action:@selector(recycleFiles:) keyEquivalent:@""];
+  trashMenuItem = menuItem;
   [menuItem setKeyEquivalent:@"\x7f"]; // Backspace
   [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask];
   [menuItem setTarget:self];
@@ -1654,6 +1656,16 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 
   if (sel_isEqual(action, @selector(emptyTrash:))) {
     return ([trashContents count] != 0);
+  }
+  /* What is in the Trash can only go back where it came from. */
+  if (anItem == trashMenuItem) {
+    BOOL inTrash = [self pathsAreInTrash:selectedPaths];
+
+    [anItem setTitle:inTrash ? NSLocalizedString(@"Put Back", @"")
+                             : NSLocalizedString(@"Move to Trash", @"")];
+    if (inTrash) {
+      return [GWTrashOrigins putBackOperationsForPaths:selectedPaths] != nil;
+    }
   }
   if (sel_isEqual(action, @selector(activateContextHelp:))) {
     return ([NSHelpManager isContextHelpModeActive] == NO);
@@ -2987,7 +2999,9 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)recycleFiles:(id)sender
 {
-  if (selectedPaths && [selectedPaths count] > 0) {
+  if ([self pathsAreInTrash:selectedPaths]) {
+    [self putBackItems:[GWTrashOrigins putBackOperationsForPaths:selectedPaths]];
+  } else if (selectedPaths && [selectedPaths count] > 0) {
     [self moveToTrash];
   }
 }
@@ -5046,11 +5060,14 @@ static NSString *GWGoToFolderPath(NSString *typed)
   return [menu autorelease];
 }
 
-/* Whether every one of the nodes lies right in the Trash. */
-- (BOOL)nodesAreInTrash:(NSArray *)nodes
+/* Whether there are paths and every one lies right in the Trash. */
+- (BOOL)pathsAreInTrash:(NSArray *)paths
 {
-  for (FSNode *node in nodes) {
-    if ([[node parentPath] isEqual:trashPath] == NO) {
+  if ([paths count] == 0) {
+    return NO;
+  }
+  for (NSString *path in paths) {
+    if ([[path stringByDeletingLastPathComponent] isEqual:trashPath] == NO) {
       return NO;
     }
   }
@@ -5059,7 +5076,12 @@ static NSString *GWGoToFolderPath(NSString *typed)
 
 - (void)putBack:(id)sender
 {
-  for (NSDictionary *op in [sender representedObject]) {
+  [self putBackItems:[sender representedObject]];
+}
+
+- (void)putBackItems:(NSArray *)putBackOps
+{
+  for (NSDictionary *op in putBackOps) {
     [self performFileOperation:op];
   }
 }
@@ -5239,7 +5261,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
       [menu addItem: menuItem];
       RELEASE (menuItem);
     }
-  } else if ([self nodesAreInTrash:nodes]) {
+  } else if ([self pathsAreInTrash:[nodes valueForKey:@"path"]]) {
     /* What is in the Trash goes back where it came from; nothing goes
      * back when that place is gone or taken. */
     NSArray *putBackOps = [GWTrashOrigins putBackOperationsForPaths:[nodes valueForKey:@"path"]];
