@@ -1204,7 +1204,6 @@ DockLipLightGradient(void)
   if (badgeCount != count)
     {
       badgeCount = count;
-      NSWarnMLog(@"DockIcon[%@] badgeCount -> %lld", appName, (long long)badgeCount);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
@@ -1220,7 +1219,6 @@ DockLipLightGradient(void)
   if (countVisible != visible)
     {
       countVisible = visible;
-      NSWarnMLog(@"DockIcon[%@] countVisible -> %d", appName, countVisible);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
@@ -1266,7 +1264,6 @@ DockLipLightGradient(void)
   if (urgent != value)
     {
       urgent = value;
-      NSWarnMLog(@"DockIcon[%@] urgent -> %d", appName, urgent);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
