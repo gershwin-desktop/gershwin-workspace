@@ -59,6 +59,18 @@ do { \
 
 static BOOL updating = NO;
 
+/* Whether path is folder or inside it. */
+static BOOL pathIsAtOrUnder(NSString *path, NSString *folder)
+{
+  if ([path isEqual: folder]) {
+    return YES;
+  }
+  if ([folder hasSuffix: @"/"] == NO) {
+    folder = [folder stringByAppendingString: @"/"];
+  }
+  return [path hasPrefix: folder];
+}
+
 static void check_updating(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
   sqlite3_result_int(context, (int)updating);
@@ -312,14 +324,17 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
     GMDSIndexablePath *indpath = [indexablePaths objectAtIndex: i];
 
     if ([indexable containsObject: [indpath path]] == NO) {
+      NSString *dropped = [NSString stringWithString: [indpath path]];
+
+      /* Extraction checks after each file whether its path is still
+         here, so removing it also stops indexing it. */
       [indexablePaths removeObject: indpath];
       count--;
       i--;
-      
-      /* FIXME 
-      - remove the path from the db?
-      - stop indexing if the current indexed path == indpath?
-      */
+
+      if ([self isInIndexablePath: dropped] == NO) {
+        [self forgetPath: dropped];
+      }
     }
   }  
 
@@ -335,12 +350,10 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
     
       if (ancestor) {
         [ancestor removeSubpath: path];
-                  
-        /* FIXME 
-        - remove the path from the db?
-        - stop indexing if the current indexed path == path?
-        */
       }
+      /* Extraction skips what the excluded tree holds from its next file
+         on, so what it indexed before is all there is to take out. */
+      [self forgetPath: path];
     }
   }
 
@@ -653,9 +666,69 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   return nil;
 }
 
+- (BOOL)isInIndexablePath:(NSString *)path
+{
+  unsigned i;
+
+  for (i = 0; i < [indexablePaths count]; i++) {
+    if (pathIsAtOrUnder(path, [[indexablePaths objectAtIndex: i] path])) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)forgetPath:(NSString *)path
+{
+  unsigned i;
+
+  [self removePath: path];
+
+  /* The scheduled update rescans the folders indexing met and adds back
+     what it does not find in the database, so these go with path. */
+  for (i = 0; i < [directories count]; i++) {
+    if (pathIsAtOrUnder([directories objectAtIndex: i], path)) {
+      [directories removeObjectAtIndex: i];
+      if (dirpos > (int)i) {
+        dirpos--;
+      }
+      i--;
+    }
+  }
+
+  /* An indexed folder inside path lost its entries with it. */
+  for (i = 0; i < [indexablePaths count]; i++) {
+    GMDSIndexablePath *indpath = [indexablePaths objectAtIndex: i];
+    NSArray *subpaths = [indpath subpaths];
+    unsigned j;
+
+    if (pathIsAtOrUnder([indpath path], path)) {
+      [indpath setIndexed: NO];
+    }
+    for (j = 0; j < [subpaths count]; j++) {
+      GMDSIndexablePath *subpath = [subpaths objectAtIndex: j];
+
+      if (pathIsAtOrUnder([subpath path], path)) {
+        [subpath setIndexed: NO];
+      }
+    }
+  }
+}
+
+- (BOOL)isTracked:(GMDSIndexablePath *)indpath
+{
+  GMDSIndexablePath *ancestor = [indpath ancestor];
+
+  if (ancestor == nil) {
+    return [indexablePaths containsObject: indpath];
+  }
+  return [[ancestor subpaths] containsObject: indpath] && [self isTracked: ancestor];
+}
+
 - (void)startExtracting
 {
   unsigned index = 0;
+  GMDSIndexablePath *current = nil;
     
   extracting = YES;
 
@@ -677,6 +750,7 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
       NSArray *subpaths = [indpath subpaths];
       BOOL indexed = [indpath indexed];
       
+      current = indpath;
       RETAIN (indpath);
       
       if (indexed == NO) {
@@ -714,8 +788,15 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
     if (extracting == NO) {
       break;
     }
-    
-    index++;
+
+    /* Paths taken out of the list meanwhile move the others up; looking
+       from the start again only passes over those already indexed. */
+    if (index < [indexablePaths count]
+        && [indexablePaths objectAtIndex: index] == current) {
+      index++;
+    } else {
+      index = 0;
+    }
   }
   
   if (statusTimer && [statusTimer isValid]) {
@@ -797,6 +878,12 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
       BOOL skip = NO;
 
       [[NSRunLoop currentRunLoop] runUntilDate: date];
+
+      /* The run loop may just have taken this folder out of the index. */
+      if ([self isTracked: indpath] == NO) {
+        RELEASE (arp);
+        break;
+      }
 
       if (entry) {
         NSString *subpath = [path stringByAppendingPathComponent: entry];
