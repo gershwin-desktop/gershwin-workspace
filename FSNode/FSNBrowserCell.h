@@ -58,6 +58,8 @@
   BOOL isOpened;
 
   BOOL nameEdited;
+  /* While a lit title is drawn: the color its text takes on the light. */
+  NSColor *litTextColor;
 
   /* NO between -setNodeBasic: and -decorate (lazy-filled columns). */
   BOOL decorated;
