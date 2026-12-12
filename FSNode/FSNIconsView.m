@@ -3006,7 +3006,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       }
   }
 
-  [icons sortUsingSelector: [fsnodeRep compareSelectorForDirectory: [node path]]];
+  [self sortIcons];
   [self tile];
   [self decorateVisibleIcons];
 
