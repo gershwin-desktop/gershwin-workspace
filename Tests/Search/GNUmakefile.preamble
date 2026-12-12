@@ -26,7 +26,8 @@ t_GWSearchControllerResults_OBJC_FILES += ../../Workspace/Finder/GWSearchControl
                                           ../../Workspace/Finder/GWSearchEngine.m \
                                           ../../Workspace/Finder/GWSearchQuery.m \
                                           ../../Workspace/Finder/GWSearchResultSet.m \
-                                          ../../Workspace/Finder/FindModuleView.m
+                                          ../../Workspace/Finder/FindModuleView.m \
+                                          ../../Workspace/FileViewer/GWViewerChrome.m
 t_GWSearchControllerResults_INCLUDE_DIRS += -I../../Workspace -I../../Workspace/FileViewer \
                                             -I../../FSNode -I../../GWMetadata \
                                             -I../../Workspace/Finder/Modules
