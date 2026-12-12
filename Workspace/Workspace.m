@@ -3385,9 +3385,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
     if ([event isEqual: @"GWFileCreatedInWatchedDirectory"]
         && [fsnodeRep usesThumbnails]) {
-      Thumbnailer *t = [Thumbnailer sharedThumbnailer];
-      [t makeThumbnails: path];
-      [t release];
+      [[Thumbnailer sharedThumbnailer] makeThumbnails: path];
     }
 
     // Check if a font was added or removed in a font directory

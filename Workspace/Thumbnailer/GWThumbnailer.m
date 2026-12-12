@@ -31,8 +31,6 @@
 #import "GWThumbnailer.h"
 #import "GWThumbnailStore.h"
 
-static Thumbnailer *sharedThumbnailerInstance = nil;
-static NSInteger countInstances = 0;
 
 /* The automatic cleanup waits until startup is long over, then repeats at
  * most daily: the store only has to keep up with files that came and went,
@@ -50,13 +48,7 @@ static NSString * const OldCacheSoftware = @"Gershwin Workspace";
 
 @implementation Thumbnailer
 
-/* Immortal singleton — one Thumbnailer for the lifetime of the process.
-   retain/release/autorelease are no-ops (overridden below) so callers
-   like Workspace.m:2595 that do `[t release]` after sharedThumbnailer
-   don't trip the legacy release-counted dealloc whose partial-cleanup
-   branch left the singleton in a half-dead zombie state under
-   concurrent file-watch storms (e.g. pasting many files at once). */
-
+/* One Thumbnailer for the life of the process; callers do not own it. */
 + (Thumbnailer *)sharedThumbnailer
 {
   static Thumbnailer *instance = nil;
@@ -69,35 +61,6 @@ static NSString * const OldCacheSoftware = @"Gershwin Workspace";
         }
     }
   return instance;
-}
-
-- (id)retain                  { return self; }
-- (oneway void)release        { /* no-op: immortal singleton */ }
-- (id)autorelease             { return self; }
-- (NSUInteger)retainCount     { return NSUIntegerMax; }
-
-- (void)dealloc
-{
-  countInstances--;
-
-  if (countInstances < 0)
-  if (countInstances == 0)
-    {
-      [[NSNotificationCenter defaultCenter] removeObserver: self];
-
-      if (timer && [timer isValid])
-        [timer invalidate];
-  
-      RELEASE (thumbnailers);
-      RELEASE (extProviders);
-      RELEASE (store);
-      DESTROY (conn);
-      DESTROY (dictLock);
-      RELEASE (pathsInProcessing);
-      RELEASE (queuedRequests);
-      sharedThumbnailerInstance = nil;
-      [super dealloc];
-    }
 }
 
 - (id)init
