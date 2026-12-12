@@ -147,6 +147,8 @@ extern NSString * const FSNListViewOptionColumnOrder;
   NSMutableDictionary *columnDirections;   /* identifier -> BOOL ascending of the columns left */
   NSMutableDictionary *hiddenColumnWidths;  /* identifier -> width, to restore */
   NSArray *fittedWidths;  /* the widths the last fit left, while nobody changed them */
+  CGFloat fittedClipWidth; /* the width of the view they were fitted to */
+  BOOL fittingColumns;
   NSUInteger programmaticChanges;
 
   /* The rows with folders expanded inline; nodeReps is its flat row order. */

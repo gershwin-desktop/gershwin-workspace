@@ -178,7 +178,9 @@ columnTypeByColumnId(void)
 - (void)resortPreservingSelection;
 - (void)fitColumnsToView;
 - (NSArray *)columnWidths;
+- (BOOL)columnsAreAsFitted;
 - (void)refitColumnsIfUntouched;
+- (void)refitColumnsToNewWidth;
 - (void)postOptionChange:(NSString *)option;
 - (NSComparisonResult)compareRep:(FSNListViewNodeRep *)r1
                          withRep:(FSNListViewNodeRep *)r2
@@ -1007,6 +1009,7 @@ narrowColumn(NSTableColumn *column, CGFloat floor, CGFloat excess)
   if (excess <= 0)
     {
       ASSIGN (fittedWidths, [self columnWidths]);
+      fittedClipWidth = NSWidth ([clip bounds]);
       return;
     }
 
@@ -1039,21 +1042,36 @@ narrowColumn(NSTableColumn *column, CGFloat floor, CGFloat excess)
     }
   narrowColumn (name, 0, excess);
   ASSIGN (fittedWidths, [self columnWidths]);
+  fittedClipWidth = NSWidth ([clip bounds]);
 }
 
-/* The widths of all columns but the last, which the table itself sizes to
- * the view (-sizeLastColumnToFit) and so tells nothing of the user. */
+/* The columns in their order, with the widths of all but the last, which
+ * the table itself sizes to the view (-sizeLastColumnToFit) and so tells
+ * nothing of the user. */
 - (NSArray *)columnWidths
 {
   NSArray *columns = [listView tableColumns];
   NSMutableArray *widths = [NSMutableArray array];
   NSUInteger i;
 
-  for (i = 0; i + 1 < [columns count]; i++)
+  for (i = 0; i < [columns count]; i++)
     {
-      [widths addObject: [NSNumber numberWithFloat: [[columns objectAtIndex: i] width]]];
+      NSTableColumn *column = [columns objectAtIndex: i];
+
+      [widths addObject: [column identifier]];
+      if (i + 1 < [columns count])
+        {
+          [widths addObject: [NSNumber numberWithFloat: [column width]]];
+        }
     }
   return widths;
+}
+
+/* Whether the columns are still as the last fit left them: nobody moved
+ * or resized them since. */
+- (BOOL)columnsAreAsFitted
+{
+  return fittedWidths != nil && [fittedWidths isEqual: [self columnWidths]];
 }
 
 /* Rows that come in later, as search results do, can make the list scroll
@@ -1061,10 +1079,34 @@ narrowColumn(NSTableColumn *column, CGFloat floor, CGFloat excess)
  * fit left them are fitted again.  Ones the user resized are left alone. */
 - (void)refitColumnsIfUntouched
 {
-  if (fittedWidths != nil && [fittedWidths isEqual: [self columnWidths]])
+  if ([self columnsAreAsFitted])
     {
       [self fitColumnsToView];
     }
+}
+
+/* A view that changes width fits columns the user did not resize afresh,
+ * from their default widths: the room a growing window gains goes back to
+ * the columns that gave it up, not all to the last one. */
+- (void)refitColumnsToNewWidth
+{
+  NSTableColumn *column;
+
+  /* Fitting tiles the scroll view, which tells of a change of size too. */
+  if (fittingColumns || [self columnsAreAsFitted] == NO
+      || NSWidth ([[listView superview] bounds]) == fittedClipWidth)
+    {
+      return;
+    }
+  fittingColumns = YES;
+  for (column in [listView tableColumns])
+    {
+      NSDictionary *info = [self defaultColumnInfoForType: [[column identifier] intValue]];
+
+      [column setWidth: [[info objectForKey: @"width"] floatValue]];
+    }
+  [self fitColumnsToView];
+  fittingColumns = NO;
 }
 
 - (void)removeColumnWithIdentifier:(NSNumber *)identifier
@@ -2880,8 +2922,17 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
       else
         updatedInfo = [NSMutableDictionary new];
 
-      [updatedInfo setObject: [self columnsDescription]
-		      forKey: @"list_view_columns"];
+      /* Widths the view fitted to its window are not the user's: kept,
+       * they would hold the folder at them in a window of any width. */
+      if ([self columnsAreAsFitted])
+        {
+          [updatedInfo removeObjectForKey: @"list_view_columns"];
+        }
+      else
+        {
+          [updatedInfo setObject: [self columnsDescription]
+                          forKey: @"list_view_columns"];
+        }
 
       [updatedInfo setObject: [NSNumber numberWithInt: hlighColId]
 		      forKey: @"hligh_table_col"];
@@ -5030,7 +5081,18 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 @end
 
 
+/* Sent by NSTableView itself when the clip view it is in changes size. */
+@interface NSTableView (FSNSuperviewFrame)
+- (void)superviewFrameChanged:(NSNotification *)notification;
+@end
+
 @implementation FSNListView
+
+- (void)superviewFrameChanged:(NSNotification *)notification
+{
+  [super superviewFrameChanged: notification];
+  [dsource refitColumnsToNewWidth];
+}
 
 /* The row height depends on the window's scale factor (see -rowHeight):
  * it is applied again when the view gets a window and when that window

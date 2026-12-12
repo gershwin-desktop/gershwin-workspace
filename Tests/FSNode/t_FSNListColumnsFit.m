@@ -340,6 +340,34 @@ int main(void)
   }
   END_SET("rows that come in after the list is shown")
 
+  START_SET("columns as fitted")
+  /* Widths the view chose are not the user's: a folder keeps none of them,
+   * and is fitted afresh to the window it is next shown in. */
+  view = listIn(&scroll, 500, dir);
+  PASS([[view updateNodeInfo:NO] objectForKey:@"list_view_columns"] == nil,
+       "a folder does not keep the widths its columns were fitted to");
+  [[[view tableColumns] objectAtIndex:1] setWidth:200];
+  PASS([[view updateNodeInfo:NO] objectForKey:@"list_view_columns"] != nil,
+       "it keeps the widths the user gave them");
+  RELEASE(view);
+  RELEASE(scroll);
+  END_SET("columns as fitted")
+
+  START_SET("a view that grows")
+  /* A window opens small and is then made larger: the room it gains goes
+   * back to the columns that gave it up, Name first, not to the empty
+   * Description at the end. */
+  view = listIn(&scroll, 500, dir);
+  [scroll setFrameSize:NSMakeSize(900, 400)];
+  [scroll tile];
+  name = [[view tableColumns] objectAtIndex:0];
+  PASS([name width] >= 260 - 0.5, "Name is as wide again as it would be in a wide view (%.0f)",
+       [name width]);
+  PASS(columnsEnd(view) <= visibleWidth(scroll) + 0.5, "every column is still in sight");
+  RELEASE(view);
+  RELEASE(scroll);
+  END_SET("a view that grows")
+
   START_SET("a view too narrow for every column")
   view = listIn(&scroll, 300, dir);
   PASS(noneUnderMinimum(view), "no column goes under its minimum; the list scrolls instead");
