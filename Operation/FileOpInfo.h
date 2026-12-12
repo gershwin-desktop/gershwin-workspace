@@ -345,6 +345,9 @@ typedef enum {
    * worked on: a move keeps the source of an item that lost a file. */
   NSUInteger skippedErrors;
   NSUInteger skippedBeforeItem;
+  /* Where the item being replaced waits until its replacement is in
+   * place, nil when nothing is replaced. */
+  NSString *replacedPath;
 }
 
 /* The executor thread's entry point: ports, the operation's connection
@@ -409,6 +412,8 @@ typedef enum {
 - (void)doTrash;
 
 - (BOOL)removeExisting:(NSDictionary *)info;
+
+- (void)finishReplacing:(BOOL)done at:(NSString *)dst;
 
 @end 
 

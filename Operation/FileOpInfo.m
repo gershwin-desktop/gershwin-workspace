@@ -27,6 +27,10 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+
 #import "FSNAlias.h"
 
 #import "FileOpInfo.h"
@@ -1211,6 +1215,7 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   RELEASE (deferredMove);
   RELEASE (unflushedItems);
   RELEASE (control);
+  RELEASE (replacedPath);
   [super dealloc];
 }
 
@@ -1612,12 +1617,14 @@ filename = [fileinfo objectForKey: @"name"];
 	{
 	  NSString *src = [source stringByAppendingPathComponent: filename];
 	  NSString *dst = [destination stringByAppendingPathComponent: filename];
+	  BOOL done = NO;
 	  
 	  if (deferredMove != nil
 	      && [metaCopier isRenameFromPath: src toPath: dst] == NO)
 	    {
 	      /* Copied now, deleted once the copy is on the device. */
-	      if ([self copyItemForMove: src to: dst])
+	      done = [self copyItemForMove: src to: dst];
+	      if (done)
 		{
 		  [deferredMove addItemFrom: src to: dst name: filename];
 		  [unflushedItems addObject: dst];
@@ -1625,6 +1632,7 @@ filename = [fileinfo objectForKey: @"name"];
 	    }
 	  else if ([self moveItem: src to: dst])
 	    {
+	      done = YES;
 	      [self noteDone: filename from: src to: dst];
 	    }
 	  else
@@ -1636,10 +1644,12 @@ filename = [fileinfo objectForKey: @"name"];
 		{
 		  if ([fm copyPath: src toPath: dst handler: self] && [fm removeFileAtPath: src handler: self])
 		    {
+		      done = YES;
 		      [self noteDone: filename from: src to: dst];
 		    }
 		}
 	    }
+	  [self finishReplacing: done at: dst];
 	}
       
       [files removeObject: fileinfo];	
@@ -1660,12 +1670,14 @@ filename = [fileinfo objectForKey: @"name"];
         {
           NSString *src = [source stringByAppendingPathComponent: filename];
           NSString *dst = [destination stringByAppendingPathComponent: filename];
+          BOOL done = [self copyItem: src to: dst];
 
-          if ([self copyItem: src to: dst])
+          if (done)
             {
               [self noteDone: filename from: src to: dst];
               [unflushedItems addObject: dst];
             }
+          [self finishReplacing: done at: dst];
         }
       [files removeObject: fileinfo];
       RELEASE (fileinfo); 
@@ -1686,10 +1698,13 @@ filename = [fileinfo objectForKey: @"name"];
 	  NSString *dst = [destination stringByAppendingPathComponent: filename];
 	  NSString *src = [source stringByAppendingPathComponent: filename];
 
-	  if ([fm createSymbolicLinkAtPath: dst pathContent: src])
+	  BOOL done = [fm createSymbolicLinkAtPath: dst pathContent: src];
+
+	  if (done)
 	    {
 	      [procfiles addObject: filename];
 	    }
+	  [self finishReplacing: done at: dst];
 	}
       [files removeObject: fileinfo];
       RELEASE (fileinfo);
@@ -1718,6 +1733,8 @@ filename = [fileinfo objectForKey: @"name"];
 	    {
 	      [self noteDone: [aliasPath lastPathComponent] from: src to: aliasPath];
 	    }
+	  [self finishReplacing: (aliasPath != nil)
+			     at: [destination stringByAppendingPathComponent: filename]];
 	}
       [files removeObject: fileinfo];
       RELEASE (fileinfo);
@@ -2113,15 +2130,22 @@ filename = [fileinfo objectForKey: @"name"];
   return skippedErrors == skippedBeforeItem;
 }
 
+/* Makes way for the item named in info: the item there now is renamed
+ * to a hidden name beside it, to be deleted by -finishReplacing:at: once
+ * the new item is in place, or put back if it never gets there.  NO when
+ * the item stays as it is: it is not older than the new one and only
+ * older ones are replaced, or it cannot be set aside. */
 - (BOOL)removeExisting:(NSDictionary *)info
 {
   NSString *fname =  [info objectForKey: @"name"];
   NSString *destpath = [destination stringByAppendingPathComponent: fname]; 
+  NSString *aside;
   BOOL isdir;
     
   canupdate = NO; 
   
-  if ([fm fileExistsAtPath: destpath isDirectory: &isdir])
+  if ([fm fileExistsAtPath: destpath isDirectory: &isdir]
+      || [fm fileAttributesAtPath: destpath traverseLink: NO] != nil)
     {
       if (onlyolder)
 	{
@@ -2143,13 +2167,63 @@ filename = [fileinfo objectForKey: @"name"];
 	      return NO;
 	    }
 	}
-  
-      [fm removeFileAtPath: destpath handler: self]; 
+
+      /* rename(2) itself, not a move that may fall back to copying: the
+       * item stays on its filesystem and is never half there. */
+      aside = [destination stringByAppendingPathComponent:
+	[NSString stringWithFormat: @".%@.replaced-%@", fname,
+		  [[NSProcessInfo processInfo] globallyUniqueString]]];
+      if (rename ([fm fileSystemRepresentationWithPath: destpath],
+		  [fm fileSystemRepresentationWithPath: aside]) != 0)
+	{
+	  canupdate = YES;
+	  [self proceedAfterError: [NSString stringWithFormat:
+	    @"Cannot replace the item: %s", strerror (errno)]
+		   withItemAtPath: destpath];
+	  return NO;
+	}
+      ASSIGN (replacedPath, aside);
     }
   
   canupdate = YES;
   
   return YES;
+}
+
+/* The item replaced at dst goes for good once its replacement is there
+ * (done), or comes back in place of whatever of the replacement got
+ * there. */
+- (void)finishReplacing:(BOOL)done at:(NSString *)dst
+{
+  NSString *aside = replacedPath;
+
+  if (aside == nil)
+    {
+      return;
+    }
+  AUTORELEASE (replacedPath);
+  replacedPath = nil;
+  if (done)
+    {
+      if ([fm removeFileAtPath: aside handler: self] == NO)
+	{
+	  [self proceedAfterError: @"Cannot delete the replaced item"
+		   withItemAtPath: dst];
+	}
+      return;
+    }
+  if ([fm fileAttributesAtPath: dst traverseLink: NO] != nil)
+    {
+      [fm removeFileAtPath: dst handler: self];
+    }
+  if (rename ([fm fileSystemRepresentationWithPath: aside],
+	      [fm fileSystemRepresentationWithPath: dst]) != 0)
+    {
+      [self proceedAfterError: [NSString stringWithFormat:
+	@"Cannot put the replaced item back from %@: %s",
+	[aside lastPathComponent], strerror (errno)]
+	       withItemAtPath: dst];
+    }
 }
 
 - (BOOL)fileManager:(NSFileManager *)manager

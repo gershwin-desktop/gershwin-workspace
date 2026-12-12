@@ -72,3 +72,7 @@ t_GWTrashOrigins_OBJC_FILES += ../../Operation/GWTrashOrigins.m \
                                ../../DSStore/DSStoreEntry.m ../../DSStore/DSBuddyAllocator.m \
                                ../../DSStore/SimpleColor.m
 t_GWTrashOrigins_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+
+# Replace keeps the replaced item until the new one is in place.
+t_FileOpReplaceKeepsOriginal_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpReplaceKeepsOriginal_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
