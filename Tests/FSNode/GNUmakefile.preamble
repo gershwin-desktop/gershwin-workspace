@@ -32,6 +32,7 @@ t_FSNDirectorySnapshot_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                      ../../FSNode/FSNAlias.m \
                                      ../../FSNode/FSNodeRep.m \
                                      ../../FSNode/FSNodeRepIcons.m \
+                                     ../../FSNode/FSNMountTable.m \
                                      ../../FSNode/FSNBoundedCache.m \
                                      ../../FSNode/FSNKindNames.m \
                                      ../../FSNode/FSNNameCompare.m \
@@ -43,6 +44,7 @@ t_FSNLazyAttributes_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                   ../../FSNode/FSNAlias.m \
                                   ../../FSNode/FSNodeRep.m \
                                   ../../FSNode/FSNodeRepIcons.m \
+                                  ../../FSNode/FSNMountTable.m \
                                   ../../FSNode/FSNBoundedCache.m \
                                   ../../FSNode/FSNKindNames.m \
                                   ../../FSNode/FSNNameCompare.m \
@@ -62,6 +64,7 @@ t_FSNDisplayName_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                ../../FSNode/FSNAlias.m \
                                ../../FSNode/FSNodeRep.m \
                                ../../FSNode/FSNodeRepIcons.m \
+                               ../../FSNode/FSNMountTable.m \
                                ../../FSNode/FSNBoundedCache.m \
                                ../../FSNode/FSNKindNames.m \
                                ../../FSNode/FSNNameCompare.m \
@@ -104,6 +107,7 @@ t_FSNSubpath_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                            ../../FSNode/FSNAlias.m \
                            ../../FSNode/FSNodeRep.m \
                            ../../FSNode/FSNodeRepIcons.m \
+                           ../../FSNode/FSNMountTable.m \
                            ../../FSNode/FSNBoundedCache.m \
                            ../../FSNode/FSNKindNames.m \
                            ../../FSNode/FSNNameCompare.m \
@@ -119,6 +123,7 @@ t_FSNTextCellLabelLookup_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                        ../../FSNode/FSNAlias.m \
                                        ../../FSNode/FSNodeRep.m \
                                        ../../FSNode/FSNodeRepIcons.m \
+                                       ../../FSNode/FSNMountTable.m \
                                        ../../FSNode/FSNBoundedCache.m \
                                        ../../FSNode/FSNKindNames.m \
                                        ../../FSNode/FSNNameCompare.m \
@@ -224,6 +229,9 @@ t_FSNAliasKind_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lF
 # Names on two lines in an icon view, against the built framework.
 t_FSNIconWrapsLabel_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                  -lgnustep-gui
+
+# t_FSNMountTable reads mount tables given as text.
+t_FSNMountTable_OBJC_FILES += ../../FSNode/FSNMountTable.m
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

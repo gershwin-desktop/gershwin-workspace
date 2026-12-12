@@ -39,6 +39,7 @@
 #import "FSNMetadataProvider.h"
 #import "GSIconFamily.h"
 #import "FSNAliasFile.h"
+#import "FSNMountTable.h"
 
 /*
  *****************************************************************************
@@ -1235,43 +1236,22 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 
 /**
  * Returns a Network icon if the given path is a FUSE network filesystem mount
- * (sshfs, etc.), or nil otherwise. Checks /proc/mounts for the filesystem type.
+ * (sshfs, etc.), or nil otherwise.
  */
 - (NSImage *)networkIconForPath:(NSString *)path
 {
-  if (path == nil) return nil;
+  NSImage *ic;
 
-  NSString *procMounts = @"/proc/mounts";
-  NSString *mountsContent;
-  mountsContent = [NSString stringWithContentsOfFile: procMounts
-                                             encoding: NSUTF8StringEncoding
-                                                error: NULL];
-  if (mountsContent == nil) return nil;
-
-  NSArray *lines = [mountsContent componentsSeparatedByString: @"\n"];
-  for (NSString *line in lines) {
-    if ([line length] == 0) continue;
-    NSArray *parts = [line componentsSeparatedByString: @" "];
-    if ([parts count] < 3) continue;
-    NSString *target = [parts objectAtIndex: 1];
-    if ([target isEqualToString: path]) {
-      NSString *fstype = [parts objectAtIndex: 2];
-      if ([fstype hasPrefix: @"fuse."]) {
-        NSImage *ic = [NSImage imageNamed: @"Network"];
-        if (ic == nil) {
-          ic = [NSImage imageNamed: @"Computer"];
-        }
-        if (ic) {
-          [ic setScalesWhenResized: YES];
-          [ic setSize: NSMakeSize(48, 48)];
-          return ic;
-        }
-      }
-      break;
-    }
+  if (FSNIsNetworkFUSEMount(path, FSNCurrentMountTable()) == NO) {
+    return nil;
   }
-
-  return nil;
+  ic = [NSImage imageNamed: @"Network"];
+  if (ic == nil) {
+    ic = [NSImage imageNamed: @"Computer"];
+  }
+  [ic setScalesWhenResized: YES];
+  [ic setSize: NSMakeSize(48, 48)];
+  return ic;
 }
 
 @end

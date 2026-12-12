@@ -40,6 +40,7 @@
 #import "config.h"
 #import "FSNMetadataProvider.h"
 #import "FSNDirEntry.h"
+#import "FSNMountTable.h"
 
 
 #ifdef HAVE_GETMNTINFO
@@ -754,38 +755,19 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
     }
   }
 
-  /* Check if the path is under /Volumes — these are always disk image
-   * or removable media mounts and should use the CD icon.
-   * Exception: network filesystem mounts (fuse.sshfs, fuse.*) which
-   * are also placed under /Volumes but are not disk images. */
-  if ([path hasPrefix: @"/Volumes/"]) {
-    NSString *procMounts = @"/proc/mounts";
-    NSString *mountsContent;
-    mountsContent = [NSString stringWithContentsOfFile: procMounts
-                                             encoding: NSUTF8StringEncoding
-                                                error: NULL];
-    if (mountsContent) {
-      BOOL isNetworkMount = NO;
-      NSArray *lines = [mountsContent componentsSeparatedByString: @"\n"];
-      for (NSString *line in lines) {
-        if ([line length] == 0) continue;
-        NSArray *parts = [line componentsSeparatedByString: @" "];
-        if ([parts count] < 3) continue;
-        NSString *target = [parts objectAtIndex: 1];
-        if ([target isEqualToString: path]) {
-          NSString *fstype = [parts objectAtIndex: 2];
-          if ([fstype hasPrefix: @"fuse."]) {
-            isNetworkMount = YES;
-            break;
-          }
-        }
-      }
-      if (!isNetworkMount) {
-        return YES;
-      }
-    } else {
-      return YES;
-    }
+  /* A disk image that a FUSE program mounted shows as a disc wherever it
+   * sits, also when it was mounted before Workspace started and never
+   * registered as one. */
+  NSString *mounts = FSNCurrentMountTable();
+
+  if (FSNIsDiskImageFUSESubtype(FSNFUSESubtypeOfMountPoint(path, mounts))) {
+    return YES;
+  }
+
+  /* Whatever else is mounted under /Volumes is a disk image or removable
+   * media, except for the network shares that FUSE places there too. */
+  if ([path hasPrefix: @"/Volumes/"] && FSNIsNetworkFUSEMount(path, mounts) == NO) {
+    return YES;
   }
 
   return NO;

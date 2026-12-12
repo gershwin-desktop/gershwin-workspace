@@ -12,6 +12,7 @@ FSNode_OBJC_FILES = \
          FSNIconLoader.m \
          FSNodeRep.m \
          FSNodeRepIcons.m \
+         FSNMountTable.m \
          FSNBoundedCache.m \
          FSNAuthorization.m \
          FSNFunctions.m \
