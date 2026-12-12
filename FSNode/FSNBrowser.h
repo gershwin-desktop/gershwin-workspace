@@ -161,6 +161,10 @@
 - (NSInteger)lastColumnLoaded;
 - (NSInteger)lastVisibleColumn;
 - (FSNBrowserColumn *)selectedColumn;
+/* The column the keys act in: the one with the selection, else the last
+ * one shown. */
+- (FSNBrowserColumn *)focusColumn;
+
 - (FSNBrowserColumn *)lastLoadedColumn;
 - (FSNBrowserColumn *)columnWithNode:(FSNode *)anode;
 - (FSNBrowserColumn *)columnWithPath:(NSString *)cpath;

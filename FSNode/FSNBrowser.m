@@ -688,12 +688,19 @@ static id<FSNPreviewProvider> previewProvider = nil;
   if (col) {
     NSArray *selection = [col selectedNodes];
     int index = [col index];
+    NSResponder *focus = [[self window] firstResponder];
 
     if (index < firstVisibleColumn) {
       [self scrollColumnToVisible: index];      
     }
-    
-    [[self window] makeFirstResponder: [col cmatrix]];
+
+    /* The focus stays where the user has it: with the selection when it
+     * is in the columns, such as the column of a renamed folder rather
+     * than the folder's empty one, and in any field outside them. */
+    if ([focus isKindOfClass: [NSView class]]
+        && [(NSView *)focus isDescendantOf: self]) {
+      [[self window] makeFirstResponder: [[self focusColumn] cmatrix]];
+    }
 
     if (selection) {
       if (index == lastColumnLoaded) {
@@ -1254,6 +1261,15 @@ static id<FSNPreviewProvider> previewProvider = nil;
     }
   
   return nil;
+}
+
+- (FSNBrowserColumn *)focusColumn
+{
+  FSNBrowserColumn *col = [self selectedColumn];
+
+  /* Not a selected folder's column beside it, which is empty or not
+   * where the user is. */
+  return col ? col : [self lastLoadedColumn];
 }
 
 - (FSNBrowserColumn *)lastLoadedColumn
@@ -2154,7 +2170,7 @@ static id<FSNPreviewProvider> previewProvider = nil;
         [self showSelection: nodes];
       }
       
-      bc = [self lastLoadedColumn];
+      bc = [self focusColumn];
       if (bc) {
         [[self window] makeFirstResponder: [bc cmatrix]];
       }  
@@ -2176,7 +2192,7 @@ static id<FSNPreviewProvider> previewProvider = nil;
         [self showPathsSelection: paths];
       }
       
-      bc = [self lastLoadedColumn];
+      bc = [self focusColumn];
       if (bc) {
         [[self window] makeFirstResponder: [bc cmatrix]];
       }  

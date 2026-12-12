@@ -36,3 +36,8 @@ t_FSNLabelDotRect_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current 
 # The name editor of a column cell, from the built framework.
 t_FSNBrowserEditorClearsIcon_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                           -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui
+
+# The focus coming back to the columns, from the built framework.
+t_FSNBrowserFocusAfterRename_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                          -lFSNode -L../../GSMetadata/obj -lGSMetadata \
+                                          -lgnustep-gui
