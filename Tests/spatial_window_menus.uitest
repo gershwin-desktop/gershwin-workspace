@@ -1,0 +1,35 @@
+#!/usr/bin/env run_uitest
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# The menus that act on the folder a window shows work for a spatial window
+# as they do for a browsing one: View > Sort By changes the order of a folder
+# the user may write, whichever kind of window shows it.
+#
+# Leaves the computer as it was found: the window is closed and the scratch
+# folder removed.
+#
+# Run with: run_uitest Tests/spatial_window_menus.uitest
+activate application "Workspace"
+
+# Self-healing start: a run that stopped half way leaves its window open.
+if window "uitest-spatial-${home}"
+  close window "uitest-spatial-${home}"
+  wait until not exists window "uitest-spatial-${home}"
+end
+
+shell "rm -rf /tmp/uitest-spatial-${home} && mkdir -p /tmp/uitest-spatial-${home} && touch /tmp/uitest-spatial-${home}/Alpha.txt"
+
+select menu "Go/Go to Folder..."
+wait until modal
+type "/tmp/uitest-spatial-${home}"
+press Return
+wait until window "uitest-spatial-${home}" timeout 15s
+select menu "View/View Behavior/Spatial"
+wait until "Alpha.txt" in window "uitest-spatial-${home}"
+
+assert menu item "View/Sort By/Name" enabled
+assert menu item "View/Sort By/Size" enabled
+
+close window "uitest-spatial-${home}"
+wait until not exists window "uitest-spatial-${home}"
+shell "rm -rf /tmp/uitest-spatial-${home}"

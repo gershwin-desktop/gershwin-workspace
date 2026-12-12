@@ -2147,14 +2147,8 @@ typedef enum
 
   /* The folder the window shows already - the last part of its path bar,
    * its own entry in the sidebar - would only flash. */
-  if (shownBy != nil)
-    {
-      FSNode *shown = [shownBy respondsToSelector: @selector(shownNode)]
-        ? [shownBy shownNode] : [shownBy baseNode];
-
-      if ([[shown path] isEqual: path])
-        return NO;
-    }
+  if ([[[shownBy shownNode] path] isEqual: path])
+    return NO;
 
   return YES;
 }

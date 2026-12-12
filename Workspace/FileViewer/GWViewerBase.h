@@ -145,6 +145,9 @@ typedef enum
 - (void)newFolder;
 - (void)nodeContentsWillChange:(NSDictionary *)info;
 - (id)nodeView;
+/* The folder or file the node view shows; spatial and browsing windows
+ * alike. */
+- (FSNode *)shownNode;
 - (FSNode *)shownFolderNode;
 - (FSNode *)enclosingFolderNode;
 - (void)openEnclosingFolderClosingViewer:(BOOL)close;

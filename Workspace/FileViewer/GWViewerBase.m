@@ -386,6 +386,11 @@
   return nodeView;
 }
 
+- (FSNode *)shownNode
+{
+  return [nodeView shownNode];
+}
+
 /* A view that shows one folder at a time (icons, list) moves away from
  * baseNode when the user opens a subfolder in place, so baseNode is only
  * where the window started.  Everything the user reads as "this window's

@@ -104,7 +104,6 @@
 - (CGFloat)pathBarHeight;
 - (void)unloadFromNode:(FSNode *)anode;
 - (void)updateShownSelection;
-- (FSNode *)shownNode;
 - (void)showNodeWithoutHistory:(FSNode *)node;
 - (void)navigateToNode:(FSNode *)node;
 

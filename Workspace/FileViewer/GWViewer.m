@@ -1565,11 +1565,6 @@ static BOOL hasLastExtents_ = NO;
 }
 
 
-- (FSNode *)shownNode
-{
-  return [nodeView shownNode];
-}
-
 /* Spring-loaded folders move a browsing window along with a drag and back
  * again afterwards; none of that belongs in its history. */
 - (void)showNodeWithoutHistory:(FSNode *)node
