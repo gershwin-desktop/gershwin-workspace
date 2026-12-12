@@ -234,20 +234,27 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   return NSMakeRect(NSMidX(glyph) - side / 2, NSMidY(glyph) - side / 2, side, side);
 }
 
-- (void)drawEjectGlyphInRect:(NSRect)r hovered:(BOOL)hovered
+- (void)drawEjectGlyphInRect:(NSRect)button hovered:(BOOL)hovered
 {
+  /* Clear of the edge of the disc it sits on while hovered. */
+  NSRect r = NSInsetRect(button, 1.0, 1.0);
   CGFloat triH = r.size.height * 0.55;
   CGFloat barH = 1.5;
   CGFloat gap = 1.5;
-  CGFloat triBaseY = NSMinY(r) + barH + gap;
-  CGFloat triTipY = triBaseY + triH;
+  /* The bar below, the triangle pointing up from it; the sidebar is
+   * flipped, its y growing downwards. */
+  CGFloat up = [self isFlipped] ? -1.0 : 1.0;
+  CGFloat margin = (r.size.height - barH - gap - triH) / 2.0;
+  CGFloat barY = [self isFlipped] ? NSMaxY(r) - margin - barH : NSMinY(r) + margin;
+  CGFloat triBaseY = [self isFlipped] ? barY - gap : barY + barH + gap;
+  CGFloat triTipY = triBaseY + up * triH;
   CGFloat midX = NSMidX(r);
   CGFloat triHalfW = r.size.width / 2.0;
 
   /* Under the pointer the glyph turns light on a grey disc. */
   if (hovered) {
     CGFloat side = EJECT_BUTTON_SIZE;
-    NSRect disc = NSMakeRect(NSMidX(r) - side / 2, NSMidY(r) - side / 2, side, side);
+    NSRect disc = NSMakeRect(NSMidX(button) - side / 2, NSMidY(button) - side / 2, side, side);
 
     [[NSColor colorWithCalibratedWhite: 0.45 alpha: 1.0] set];
     [[NSBezierPath bezierPathWithOvalInRect: disc] fill];
@@ -263,7 +270,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   [tri closePath];
   [tri fill];
 
-  NSRect bar = NSMakeRect(NSMinX(r), NSMinY(r), r.size.width, barH);
+  NSRect bar = NSMakeRect(NSMinX(r), barY, r.size.width, barH);
   NSRectFill(bar);
 }
 
