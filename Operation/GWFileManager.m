@@ -107,7 +107,10 @@ sameState(const struct stat *a, const struct stat *b)
   __block unsigned long long shown = 0;
   id <GWFileCopyObserver> observer = _observer;
 
-  in = open([source fileSystemRepresentation], O_RDONLY | O_BINARY);
+  /* NSFileManager saw a regular file here; a link put in its place since
+   * then is not followed, which would let whoever owns the folder have
+   * root copy any file. */
+  in = open([source fileSystemRepresentation], O_RDONLY | O_BINARY | O_NOFOLLOW);
   if (in < 0 || fstat(in, &before) != 0)
     {
       err = errno;
@@ -122,8 +125,12 @@ sameState(const struct stat *a, const struct stat *b)
                      fromPath: source
                        toPath: destination];
     }
+  /* A new file, never one already there or a link someone put in its
+   * place, and private until NSFileManager gives it its owner and then
+   * its permissions: set-user-ID while still owned by the one copying
+   * it, it would run as them. */
   out = open([destination fileSystemRepresentation],
-             O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, before.st_mode & 07777);
+             O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_BINARY, 0600);
   if (out < 0)
     {
       err = errno;

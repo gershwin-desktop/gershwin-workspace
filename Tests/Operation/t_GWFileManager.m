@@ -22,12 +22,21 @@
   unsigned long long bytes;
   int stopAfter;
   int asked;
+  NSString *watched;
+  mode_t modeWhileCopying;
 }
 @end
 
 @implementation Observer
 - (BOOL)fileCopyShouldStop
 {
+  struct stat st;
+
+  /* What anyone can see of the file while its data is still coming. */
+  if (watched != nil && lstat([watched fileSystemRepresentation], &st) == 0)
+    {
+      modeWhileCopying = st.st_mode & 07777;
+    }
   asked++;
   return stopAfter > 0 && asked > stopAfter;
 }
@@ -151,6 +160,44 @@ main(void)
               isEqual: [NSData dataWithContentsOfFile: at(@"src3/large")]],
          "a file larger than any window is copied in windows and flushed");
   END_SET("removable destination")
+
+  /* Running as root, a copy must not be steered into another file by a
+   * link someone put where the copy goes, or where its source was. */
+  START_SET("links in the way")
+    GWFileManager *fm = AUTORELEASE([GWFileManager new]);
+    NSString *victim = put(@"links/victim", 100);
+    NSData *kept = [NSData dataWithContentsOfFile: victim];
+    NSString *secret = put(@"links/secret", 10);
+
+    put(@"links/src", 50);
+    symlink([victim fileSystemRepresentation], [at(@"links/dst") fileSystemRepresentation]);
+    PASS(![fm _copyFile: at(@"links/src") toFile: at(@"links/dst") handler: nil],
+         "a link where the copy goes is not written through");
+    PASS([[NSData dataWithContentsOfFile: victim] isEqual: kept], "the file it names is untouched");
+
+    symlink([secret fileSystemRepresentation], [at(@"links/swapped") fileSystemRepresentation]);
+    PASS(![fm _copyFile: at(@"links/swapped") toFile: at(@"links/out") handler: nil]
+         && ![plain fileExistsAtPath: at(@"links/out")],
+         "a source that became a link meanwhile is not read through");
+  END_SET("links in the way")
+
+  /* A set-user-ID program must not exist, still owned by whoever copies
+   * it, before it is complete and has its owner. */
+  START_SET("a set-user-ID file")
+    GWFileManager *fm = AUTORELEASE([GWFileManager new]);
+    Observer *obs = AUTORELEASE([Observer new]);
+    NSDictionary *attrs;
+
+    put(@"suid/prog", 3 * 1024 * 1024);
+    chmod([at(@"suid/prog") fileSystemRepresentation], 04755);
+    obs->watched = at(@"suid-copy");
+    obs->modeWhileCopying = 07777;
+    [fm setObserver: obs];
+    PASS([fm copyPath: at(@"suid/prog") toPath: at(@"suid-copy") handler: nil], "it is copied");
+    PASS(obs->modeWhileCopying == 0600, "only its owner may use it while it is copied");
+    attrs = [plain fileAttributesAtPath: at(@"suid-copy") traverseLink: NO];
+    PASS([attrs filePosixPermissions] == 04755, "and it has its permissions once done");
+  END_SET("a set-user-ID file")
 
   [plain removeFileAtPath: base handler: nil];
   [arp release];

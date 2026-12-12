@@ -33,13 +33,15 @@ static NSString *base;
   [super dealloc];
 }
 
-- (int)removeSourceAtPath:(NSString *)path directory:(BOOL)isDirectory
+- (int)removeSourceAtPath:(NSString *)path
+                 inFolder:(int)folder
+                directory:(BOOL)isDirectory
 {
   if ([path isEqual: failing])
     {
       return EACCES;
     }
-  return [super removeSourceAtPath: path directory: isDirectory];
+  return [super removeSourceAtPath: path inFolder: folder directory: isDirectory];
 }
 @end
 
@@ -200,6 +202,52 @@ main(void)
     PASS(exists(@"src2/C/x") && exists(@"src2/D") && [moved count] == 0,
          "and everything not deleted yet stays");
   END_SET("a failing delete")
+
+  /* Whoever owns the source folder may swap a folder in it for a link
+   * while the sources are deleted, with root deleting them: the deleting
+   * must stay inside the folder that was copied, not follow the link to
+   * files that merely look the same. */
+  START_SET("a folder swapped for a link")
+    GWDeferredMove *mv = AUTORELEASE([GWDeferredMove new]);
+    NSMutableArray *moved = [NSMutableArray array];
+    NSMutableArray *changed = [NSMutableArray array];
+    NSString *srcE = [base stringByAppendingPathComponent: @"src3/E"];
+    NSString *sub = [srcE stringByAppendingPathComponent: @"sub"];
+    NSString *victim = [base stringByAppendingPathComponent: @"victim"];
+    __block BOOL swapped = NO;
+    NSError *err = nil;
+
+    put(@"src3/E/sub/f1", @"one");
+    put(@"src3/E/sub/f2", @"two");
+    [fm createDirectoryAtPath: [base stringByAppendingPathComponent: @"dst3"]
+                   attributes: nil];
+    [fm copyPath: srcE toPath: [base stringByAppendingPathComponent: @"dst3/E"]
+         handler: nil];
+    journalTree(mv, srcE);
+    [mv addItemFrom: srcE to: [base stringByAppendingPathComponent: @"dst3/E"]
+               name: @"E"];
+    /* The same names, sizes and dates as the copied files. */
+    [fm copyPath: sub toPath: victim handler: nil];
+
+    [mv deleteSourcesReporting: ^(NSString *name) {
+      if (!swapped)
+        {
+          swapped = YES;
+          rename([sub fileSystemRepresentation],
+                 [[srcE stringByAppendingPathComponent: @"moved-away"]
+                   fileSystemRepresentation]);
+          symlink([victim fileSystemRepresentation], [sub fileSystemRepresentation]);
+        }
+    }
+                         moved: moved
+                       changed: changed
+                         error: &err];
+    PASS(swapped, "the folder was swapped while its files were deleted");
+    PASS(exists(@"victim/f1") && exists(@"victim/f2"),
+         "nothing outside the copied folder is deleted");
+    PASS(!exists(@"src3/E/moved-away/f1") || !exists(@"src3/E/moved-away/f2"),
+         "the deleting goes on in the folder that was copied");
+  END_SET("a folder swapped for a link")
 
   [fm removeFileAtPath: base handler: nil];
   [arp release];
