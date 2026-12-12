@@ -465,6 +465,22 @@ NSColor *FSNSelectionPlateTextColor(BOOL active)
   return color;
 }
 
+BOOL FSNSelectionIsActive(NSView *view)
+{
+  NSWindow *window = [view window];
+  NSResponder *responder = [window firstResponder];
+
+  if ([window isKeyWindow] == NO) {
+    return NO;
+  }
+  /* While a row is renamed the field editor has the keys on the view's
+   * behalf, and the view is its delegate. */
+  if ([responder isKindOfClass: [NSText class]]) {
+    return [(NSText *)responder delegate] == (id)view;
+  }
+  return responder == view;
+}
+
 /* One ellipsis character, as the classic desktop marks shortened text;
  * three periods would take more room and read as part of the name. */
 static NSString *const FSNEllipsis = @"\u2026";

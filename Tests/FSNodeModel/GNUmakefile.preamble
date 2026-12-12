@@ -12,6 +12,7 @@ t_FSNodeDates_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFS
 t_FSNodeNameOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 t_FSNodeDateCell_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 t_FSNTextCellCutsAtEnd_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+t_FSNSelectionIsActive_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 
 # clang 19 / binutils 2.44: see Tests/FSNode/GNUmakefile.preamble.
 ADDITIONAL_LDFLAGS += -Wl,--defsym=__start___objc_constant_string=0 \

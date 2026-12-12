@@ -138,6 +138,11 @@ NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloa
 NSColor *FSNSelectionPlateColor(BOOL active);
 NSColor *FSNSelectionPlateTextColor(BOOL active);
 
+/* Whether the selection of a table, matrix or other view is lit in the
+ * selection color rather than in grey: its window has the keys and the
+ * view has them, or the field editing one of its items does. */
+BOOL FSNSelectionIsActive(NSView *view);
+
 NSArray *makePathsSelection(NSArray *selnodes);
 
 double myrintf(double a);

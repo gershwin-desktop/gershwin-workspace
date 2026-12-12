@@ -213,20 +213,9 @@ static id <DesktopApplication> desktopApp = nil;
   return FSNMiddleTruncatedString (title, fontAttr, width);
 }
 
-/* Whether the column the cell is in has the keys of the active window:
- * its chosen item is lit like a selected list row, those of the columns
- * before it, the path to it, in grey. */
-static BOOL
-columnHasKeys(NSView *controlView)
-{
-  NSWindow *window = [controlView window];
-
-  return [window isKeyWindow] && [window firstResponder] == controlView;
-}
-
 - (NSColor *)highlightColorInView:(NSView *)controlView
 {
-  return FSNSelectionPlateColor (columnHasKeys (controlView));
+  return FSNSelectionPlateColor (FSNSelectionIsActive (controlView));
 }
 
 /* The title of a lit item has the text color of a selected list row. */
@@ -240,7 +229,7 @@ columnHasKeys(NSView *controlView)
 {
   BOOL lit = ([self isHighlighted] || [self state]) && nameEdited == NO;
 
-  litTextColor = lit ? FSNSelectionPlateTextColor (columnHasKeys (controlView)) : nil;
+  litTextColor = lit ? FSNSelectionPlateTextColor (FSNSelectionIsActive (controlView)) : nil;
   [self drawTitleAndIconWithFrame: cellFrame inView: controlView];
   litTextColor = nil;
 }
