@@ -988,8 +988,11 @@ FSNDrawLabelDot(NSRect dotRect, NSColor *color)
 }
 
 NSRect
-FSNLabelDotRect(NSRect iconFrame, CGFloat size, CGFloat margin, BOOL flipped)
+FSNLabelDotRect(NSRect iconFrame, BOOL flipped)
 {
+  CGFloat side = MIN(NSWidth(iconFrame), NSHeight(iconFrame));
+  CGFloat size = MAX(6.0, MIN(10.0, floor(side / 2)));
+  CGFloat margin = (side >= 32.0) ? 2.0 : 1.0;
   CGFloat y = flipped ? (NSMaxY(iconFrame) - margin - size) : (NSMinY(iconFrame) + margin);
 
   return NSMakeRect(NSMaxX(iconFrame) - margin - size, y, size, size);

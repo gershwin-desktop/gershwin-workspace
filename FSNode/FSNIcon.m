@@ -1403,7 +1403,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
       if (tagColor)
         {
-          NSRect dotRect = FSNLabelDotRect(icnBounds, 10.0, 2.0, [self isFlipped]);
+          NSRect dotRect = FSNLabelDotRect([self iconImageRect], [self isFlipped]);
 
           FSNDrawLabelDot(dotRect, tagColor);
         }

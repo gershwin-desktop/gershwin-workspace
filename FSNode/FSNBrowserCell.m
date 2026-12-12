@@ -438,7 +438,7 @@ static id <DesktopApplication> desktopApp = nil;
               iconFrame.origin.y -= NSHeight(icon_rect);
             }
           [controlView lockFocus];
-          FSNDrawLabelDot(FSNLabelDotRect(iconFrame, 8.0, 1.0, flipped), tagColor);
+          FSNDrawLabelDot(FSNLabelDotRect(iconFrame, flipped), tagColor);
           [controlView unlockFocus];
         }
 
