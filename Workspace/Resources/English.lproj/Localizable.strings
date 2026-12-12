@@ -1134,6 +1134,7 @@
 /* Compressing and expanding archives */
 "Compressing “%@”" = "Compressing “%@”";
 "Compressing %lu items" = "Compressing %lu items";
+"Archive" = "Archive";
 "Expanding “%@”" = "Expanding “%@”";
 "“%@” could not be created." = "“%@” could not be created.";
 "“%@” could not be expanded." = "“%@” could not be expanded.";

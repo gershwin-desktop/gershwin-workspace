@@ -5819,30 +5819,8 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   if ([selection count] == 0)
     return;
 
-  /* Build a default output name from the first item */
-  NSString *firstName = [[selection objectAtIndex: 0] lastPathComponent];
-  NSString *baseName  = [firstName stringByDeletingPathExtension];
-  if ([baseName length] == 0)
-    baseName = firstName;
-
-  NSString *parentDir = [[selection objectAtIndex: 0] stringByDeletingLastPathComponent];
-  NSString *outputPath = [parentDir stringByAppendingPathComponent:
-                           [baseName stringByAppendingPathExtension: @"zip"]];
-
-  /* If the default name already exists, append a number */
-  NSFileManager *fileMgr = [NSFileManager defaultManager];
-  if ([fileMgr fileExistsAtPath: outputPath])
-    {
-      NSUInteger n = 1;
-      do {
-        NSString *tryName = [NSString stringWithFormat: @"%@ %lu", baseName, (unsigned long)n];
-        outputPath = [parentDir stringByAppendingPathComponent:
-                       [tryName stringByAppendingPathExtension: @"zip"]];
-        n++;
-      } while ([fileMgr fileExistsAtPath: outputPath]);
-    }
-
-  [GWArchiveOperation compressPaths: selection toArchive: outputPath];
+  [GWArchiveOperation compressPaths: selection
+                          toArchive: [GWArchiveOperation archivePathForPaths: selection]];
 }
 
 /**

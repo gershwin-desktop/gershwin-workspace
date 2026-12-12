@@ -1169,6 +1169,7 @@
 /* Compressing and expanding archives */
 "Compressing “%@”" = "„%@“ wird komprimiert";
 "Compressing %lu items" = "%lu Objekte werden komprimiert";
+"Archive" = "Archiv";
 "Expanding “%@”" = "„%@“ wird entpackt";
 "“%@” could not be created." = "„%@“ konnte nicht erstellt werden.";
 "“%@” could not be expanded." = "„%@“ konnte nicht entpackt werden.";

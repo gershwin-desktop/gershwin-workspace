@@ -34,6 +34,10 @@
 
 + (void)extractArchive:(NSString *)archivePath toDirectory:(NSString *)destDir;
 
+/* Where Compress puts the archive of paths: beside them, named after the
+ * one item or "Archive" for several, numbered from 2 when that is taken. */
++ (NSString *)archivePathForPaths:(NSArray *)paths;
+
 /* The sentence the progress row shows for the operation. */
 + (NSString *)titleForCompressing:(BOOL)compress paths:(NSArray *)paths;
 

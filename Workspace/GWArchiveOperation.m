@@ -41,6 +41,32 @@ static const NSTimeInterval GWArchiveReportInterval = 0.1;
   RELEASE(op);
 }
 
++ (NSString *)archivePathForPaths:(NSArray *)paths
+{
+  NSString *first = [paths objectAtIndex:0];
+  NSString *folder = [first stringByDeletingLastPathComponent];
+  NSString *base = NSLocalizedString(@"Archive", @"Name of an archive of several items");
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *path;
+  NSUInteger number = 1;
+
+  if ([paths count] == 1) {
+    base = [[first lastPathComponent] stringByDeletingPathExtension];
+    if ([base length] == 0) {
+      /* A dot file has only an extension. */
+      base = [first lastPathComponent];
+    }
+  }
+  path = [folder stringByAppendingPathComponent:[base stringByAppendingPathExtension:@"zip"]];
+  while ([fm fileExistsAtPath:path]) {
+    number++;
+    path = [folder stringByAppendingPathComponent:[[NSString stringWithFormat:@"%@ %lu", base,
+                                                                              (unsigned long)number]
+                                                      stringByAppendingPathExtension:@"zip"]];
+  }
+  return path;
+}
+
 + (NSString *)titleForCompressing:(BOOL)compress paths:(NSArray *)paths
 {
   if ([paths count] != 1) {

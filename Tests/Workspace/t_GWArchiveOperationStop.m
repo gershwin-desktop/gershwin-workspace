@@ -57,6 +57,25 @@ int main(void)
                                                paths:[NSArray arrayWithObject:srcDir]],
              @"Compressing “src”", "the row names the item it compresses");
 
+  /* The archive is named after the one item compressed, or Archive for
+   * several, and takes the next number when the name is taken. */
+  {
+    NSString *one = [tmpDir stringByAppendingPathComponent:@"Report.txt"];
+    NSString *two = [tmpDir stringByAppendingPathComponent:@"Notes.txt"];
+    NSArray *both = [NSArray arrayWithObjects:one, two, nil];
+
+    PASS_EQUAL([GWArchiveOperation archivePathForPaths:[NSArray arrayWithObject:one]],
+               [tmpDir stringByAppendingPathComponent:@"Report.zip"],
+               "one item gives the archive its name");
+    PASS_EQUAL([GWArchiveOperation archivePathForPaths:both],
+               [tmpDir stringByAppendingPathComponent:@"Archive.zip"],
+               "several items make an Archive");
+    [@"x" writeToFile:[tmpDir stringByAppendingPathComponent:@"Archive.zip"] atomically:NO];
+    PASS_EQUAL([GWArchiveOperation archivePathForPaths:both],
+               [tmpDir stringByAppendingPathComponent:@"Archive 2.zip"],
+               "a taken name is followed by number 2");
+  }
+
   RELEASE(op);
   [fm removeItemAtPath:tmpDir error:NULL];
   [arp release];
