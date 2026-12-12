@@ -175,7 +175,8 @@ static NSArray *moduleClasses(void)
   return c;
 }
 
-/* Every segment as wide as its label needs. */
+/* Every segment as wide as its label needs, and the control as wide as its
+ * segments: slack would go to the last segment and push its label off center. */
 - (void)sizeSegments:(NSSegmentedControl *)c
 {
   NSDictionary *attrs = [NSDictionary dictionaryWithObject:METRICS_FONT_SYSTEM_REGULAR_11
@@ -189,7 +190,7 @@ static NSArray *moduleClasses(void)
     [c setWidth:w forSegment:i];
     total += w;
   }
-  [c setFrameSize:NSMakeSize(total + 4, METRICS_BUTTON_HEIGHT)];
+  [c setFrameSize:NSMakeSize(total, METRICS_BUTTON_HEIGHT)];
 }
 
 - (id)initWithFrame:(NSRect)frame delegate:(id<GWSearchBarDelegate>)aDelegate

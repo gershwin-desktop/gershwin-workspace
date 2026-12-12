@@ -32,3 +32,14 @@ t_GWSearchControllerResults_INCLUDE_DIRS += -I../../Workspace -I../../Workspace/
                                             -I../../FSNode -I../../GWMetadata \
                                             -I../../Workspace/Finder/Modules
 t_GWSearchControllerResults_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# The search bar's segmented controls are sized to their segments; it is
+# linked with the views it builds.
+t_GWSearchBarSegments_OBJC_FILES += ../../Workspace/Finder/GWSearchBar.m \
+                                    ../../Workspace/Finder/GWSearchQuery.m \
+                                    ../../Workspace/Finder/FindModuleView.m \
+                                    ../../Workspace/FileViewer/GWViewerChrome.m
+t_GWSearchBarSegments_INCLUDE_DIRS += -I../../Workspace -I../../Workspace/FileViewer \
+                                      -I../../FSNode -I../../GWMetadata \
+                                      -I../../Workspace/Finder/Modules
+t_GWSearchBarSegments_TOOL_LIBS += -lFSNode -lgnustep-gui
