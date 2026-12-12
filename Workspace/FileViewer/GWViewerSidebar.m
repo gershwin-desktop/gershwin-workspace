@@ -11,14 +11,9 @@
  */
 
 #import <AppKit/AppKit.h>
-#import <sys/stat.h>
-#import <sys/types.h>
-#ifdef _WIN32
-/* MinGW has no lstat(); plain stat() is what we want there anyway. */
-# define lstat stat
-#endif
 #import "GWViewerSidebar.h"
 #import "GWSidebarCell.h"
+#import "GWSidebarVolumes.h"
 #import "GWViewer.h"
 #import "GWViewersManager.h"
 #import "FSNFunctions.h"
@@ -33,15 +28,6 @@
 #import "Workspace.h"
 #import "GWSearchQuery.h"
 #import "GWSmartFolders.h"
-
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
 
 #define ROW_HEIGHT 20.0
 #define HEADER_HEIGHT 20.0
@@ -1049,58 +1035,14 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 
   volumesGroup = [[GWSidebarItem alloc] initHeaderWithTitle:
                     NSLocalizedString(@"Volumes", @"")];
-  {
-    NetworkVolumeManager *nvm = [NetworkVolumeManager sharedManager];
-    NSSet *networkMountPaths = [nvm allMountedPaths];
-    NSArray *roots = [Workspace volumeMountRoots];
-    NSMutableSet *seen = [NSMutableSet set];
-    NSMutableArray *vols = [NSMutableArray array];
-
-    for (NSString *root in roots) {
-      struct stat parentSt;
-      const char *rootC = GW_FSREP(root);
-      if (lstat(rootC, &parentSt) != 0) continue;
-      if (!S_ISDIR(parentSt.st_mode)) continue;
-
-      NSArray *entries = [fm contentsOfDirectoryAtPath: root error: NULL];
-      for (NSString *name in entries) {
-        if ([name hasPrefix: @"."]) continue;
-
-        NSString *full = [root stringByAppendingPathComponent: name];
-        if ([seen containsObject: full]) continue;
-
-        /* Skip paths that are network volume mount points (shown under Network) */
-        if ([networkMountPaths containsObject: full]) continue;
-
-        struct stat childSt;
-        if (lstat(GW_FSREP(full), &childSt) != 0) continue;
-        if (!S_ISDIR(childSt.st_mode)) continue;
-        /* Same device as parent = directory exists but nothing is
-           mounted there; skip so we don't list stale stub dirs. */
-        if (childSt.st_dev == parentSt.st_dev) continue;
-
-        [seen addObject: full];
-        /* The disk's name, as the desktop shows it, not its folder's. */
-        [vols
-            addObject:[NSDictionary dictionaryWithObjectsAndKeys:[[FSNode nodeWithPath:full] name],
-                                                                 @"name", full, @"path", nil]];
-      }
-    }
-
-    [vols sortUsingDescriptors:
-        [NSArray arrayWithObject:
-            [[[NSSortDescriptor alloc] initWithKey: @"name"
-                                          ascending: YES
-                                          selector: @selector(caseInsensitiveCompare:)]
-                autorelease]]];
-
-    for (NSDictionary *vol in vols) {
-      GWSidebarItem *it = [[GWSidebarItem alloc]
-          initPathItemWithTitle: [vol objectForKey: @"name"]
-                           path: [vol objectForKey: @"path"]];
-      [volumesGroup addChild: it];
-      RELEASE (it);
-    }
+  for (NSString *path in GWSidebarVolumePaths ([Workspace volumeMountRoots],
+                                               [[NetworkVolumeManager sharedManager]
+                                                 allMountedPaths])) {
+    GWSidebarItem *it = [[GWSidebarItem alloc]
+        initPathItemWithTitle: [[FSNode nodeWithPath: path] name]
+                         path: path];
+    [volumesGroup addChild: it];
+    RELEASE (it);
   }
   [rootItems addObject: volumesGroup];
   RELEASE (volumesGroup);
