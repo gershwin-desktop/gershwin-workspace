@@ -74,14 +74,8 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
   [[dtopManager desktopView] workspaceDidUnmountVolumeAtPath: path];
 
   /* Also clear FSNode mount state */
-  @try {
-    FSNode *vnode = [FSNode nodeWithPath: path];
-    if (vnode) {
-      [vnode setMountPoint: NO];
-    }
-    [[FSNodeRep sharedInstance] removeVolumeAt: path];
-  } @catch (NSException *e) {
-  }
+  [[FSNode nodeWithPath: path] setMountPoint: NO];
+  [[FSNodeRep sharedInstance] removeVolumeAt: path];
 }
 
 - (BOOL)isRecentUserUnmount:(NSString *)path
