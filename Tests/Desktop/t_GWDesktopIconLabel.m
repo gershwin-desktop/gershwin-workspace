@@ -72,6 +72,7 @@ int main(void)
   CGFloat alpha, white;
   BOOL light = NO, dark = NO;
   NSInteger x, y;
+  NSInteger clear = 0, total = 0;
 
   [NSApplication sharedApplication];
   [@"x" writeToFile:path atomically:NO];
@@ -100,9 +101,11 @@ int main(void)
   lr = [icon testLabelRect];
   rep = render(icon);
 
-  sample(rep, icon, NSMakePoint(NSMinX(lr) + 1, NSMidY(lr)), &alpha, &white);
-  PASS(fabs(white - 0.5) < 0.02, "no box is drawn behind a name on the Desktop (%.2f)", white);
-
+  /* Between and around the letters the picture shows through: a box
+   * behind the name would cover all of it.  How much of the name's room
+   * the letters and their shadow take depends on the font and on the
+   * name, which carries the process number, so no one pixel is sure to
+   * be clear of them. */
   for (y = (NSInteger)NSMinY(lr); y < (NSInteger)NSMaxY(lr); y++) {
     for (x = (NSInteger)NSMinX(lr); x < (NSInteger)NSMaxX(lr); x++) {
       sample(rep, icon, NSMakePoint(x, y), &alpha, &white);
@@ -112,8 +115,15 @@ int main(void)
       if (white < 0.3) {
         dark = YES;
       }
+      if (fabs(white - 0.5) < 0.02) {
+        clear++;
+      }
+      total++;
     }
   }
+  PASS(total > 0 && clear * 4 > total,
+       "no box is drawn behind a name on the Desktop (%ld of %ld points show the picture)",
+       (long)clear, (long)total);
   PASS(light, "the name is light");
   PASS(dark, "with a dark shadow under it");
 
