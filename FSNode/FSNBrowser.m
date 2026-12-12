@@ -1854,6 +1854,13 @@ static id<FSNPreviewProvider> previewProvider = nil;
           [self selectCellsWithNames: files
                     inColumnWithPath: destination
                           sendAction: YES];
+          /* As in the other views, a new folder or file is named at once. */
+          if ([files count] == 1 && FSNOperationNamesArrival (operation)) {
+            id cell = [bc cellWithPath: [destination stringByAppendingPathComponent:
+                                                       [files objectAtIndex: 0]]];
+
+            [[FSNRenameController sharedController] beginRenameOfRep: cell inHost: self];
+          }
         }
       }
     }

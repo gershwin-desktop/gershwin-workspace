@@ -6,6 +6,7 @@
  * a folder come up selected in the list and icon views showing it, so the
  * user sees at once what arrived. */
 
+#import "FSNBrowser.h"
 #import "FSNIconsView.h"
 #import "FSNListView.h"
 #import "FSNRenameController.h"
@@ -108,6 +109,35 @@ int main(void)
     [scroll removeFromSuperview];
     [scroll release];
     [view release];
+  }
+
+  /* In columns too: the new folder is selected in the column of the
+   * folder it was made in, with its name open for typing. */
+  {
+    FSNBrowser *browser = [[FSNBrowser alloc] initWithBaseNode:[FSNode nodeWithPath:dir]
+                                                visibleColumns:3
+                                                      scroller:nil
+                                                    cellsIcons:YES
+                                                    acceptsDnd:NO
+                                                 editableCells:YES
+                                               selectionColumn:NO];
+    NSString *made = [dir stringByAppendingPathComponent:@"New Folder"];
+
+    [browser setFrame:NSMakeRect(0, 0, 600, 300)];
+    [[win contentView] addSubview:browser];
+    [browser loadColumnZero];
+    /* Arrivals are selected only in the window the user works in. */
+    [win becomeKeyWindow];
+    [fm createDirectoryAtPath:made withIntermediateDirectories:NO attributes:nil error:NULL];
+    [browser nodeContentsDidChange:operation(@"WorkspaceCreateDirOperation", dir,
+                                             [NSArray arrayWithObject:@"New Folder"])];
+    PASS_EQUAL([browser selectedPaths], [NSArray arrayWithObject:made],
+               "column view: a new folder comes up selected");
+    PASS([[FSNRenameController sharedController] isEditing],
+         "column view: with its name open for typing");
+    [[FSNRenameController sharedController] commitActiveEditing];
+    [browser removeFromSuperview];
+    [browser release];
   }
   [win release];
 
