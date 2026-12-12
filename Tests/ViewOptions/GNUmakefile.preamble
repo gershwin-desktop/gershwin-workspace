@@ -40,3 +40,8 @@ t_ViewOptionsPanelLazy_OBJC_FILES += ../../Workspace/ViewOptions/GWViewOptionsPa
                                      ../../Workspace/ViewOptions/GWViewOptionsModel.m \
                                      $(SETTINGS_SOURCES)
 t_ViewOptionsPanelLazy_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+t_ViewOptionsPanelFits_OBJC_FILES += ../../Workspace/ViewOptions/GWViewOptionsPanel.m \
+                                     ../../Workspace/ViewOptions/GWViewOptionsModel.m \
+                                     $(SETTINGS_SOURCES)
+t_ViewOptionsPanelFits_TOOL_LIBS += -lFSNode -lgnustep-gui

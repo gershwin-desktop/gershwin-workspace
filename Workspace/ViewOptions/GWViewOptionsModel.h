@@ -154,15 +154,17 @@ typedef NS_ENUM (NSInteger, GWViewOptionsKind) {
 /* Both kinds. */
 - (void)putIntoInfo:(DSStoreInfo *)info;
 
-/* Where the panel comes back: the lower left corner of its frame in screen
- * pixels and its width in points, as one string for the defaults.
+/* Where the panel comes back: the upper left corner of its frame in screen
+ * pixels and its width in points, as one string for the defaults.  The
+ * upper corner, because the panel is as tall as the options of the view it
+ * edits and grows or shrinks at its bottom edge.
  * The window system's own frame autosave stores the frame, which loses the
  * theme's border (8 pixels of width, 4 of position) each time the panel is
  * reopened, so what is kept here is what stays the same across a restart. */
-+ (NSString *)placementStringWithOrigin:(NSPoint)origin width:(CGFloat)width;
++ (NSString *)placementStringWithCorner:(NSPoint)corner width:(CGFloat)width;
 /* NO for a string that is not one; the width is brought into the limits the
  * panel can have, 520 to 800. */
-+ (BOOL)getPlacement:(NSString *)string origin:(NSPoint *)origin width:(CGFloat *)width;
++ (BOOL)getPlacement:(NSString *)string corner:(NSPoint *)corner width:(CGFloat *)width;
 + (CGFloat)minimumPanelWidth;
 + (CGFloat)maximumPanelWidth;
 

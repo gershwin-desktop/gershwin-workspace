@@ -129,6 +129,7 @@ static GWViewOptionsPanel *sharedPanel = nil;
 - (NSSlider *)sliderFrom:(double)low to:(double)high inView:(NSView *)pane y:(CGFloat)y;
 - (void)reloadFromViewer;
 - (void)controlsFromModel;
+- (void)fitPanelToShownOptions;
 - (void)modelFromControls;
 - (void)controlsChanged:(id)sender;
 - (void)pictureDropped:(id)sender;
@@ -294,14 +295,16 @@ columnTitle (NSString *columnId)
 {
   CGFloat width = PanelMinWidth;
   CGFloat paneHeight = 0;
-  CGFloat bottomHeight = METRICS_CONTENT_BOTTOM_MARGIN + 18 + METRICS_SPACE_12;
+  /* "Always open in ... view" comes first, as it decides more than the
+   * options below it; the options of the window's kind of view follow. */
+  CGFloat paneTop = METRICS_CONTENT_TOP_MARGIN + 18 + METRICS_SPACE_12;
   CGFloat y;
   NSView *content;
   NSString *columnId;
 
   /* Icon pane, rows from the top. */
   iconPane = [[GWViewOptionsFlippedView alloc] initWithFrame: NSMakeRect (0, 0, width, 10)];
-  y = METRICS_CONTENT_TOP_MARGIN;
+  y = 0;
 
   iconSizeLabel = [self labelWithTitle: @"" inView: iconPane y: y];
   iconSizeSlider = [self sliderFrom: 16 to: GWThumbnailMaximumPoints inView: iconPane y: y];
@@ -364,7 +367,7 @@ columnTitle (NSString *columnId)
 
   /* List pane. */
   listPane = [[GWViewOptionsFlippedView alloc] initWithFrame: NSMakeRect (0, 0, width, 10)];
-  y = METRICS_CONTENT_TOP_MARGIN;
+  y = 0;
 
   [self labelWithTitle: VOStr (@"Text size:") inView: listPane y: y];
   listTextSizePopUp = [self popUpWithTitles: [self textSizeTitles] inView: listPane y: y];
@@ -397,7 +400,7 @@ columnTitle (NSString *columnId)
 
   /* Column pane: the options are the same for all folders [O:E30]. */
   columnPane = [[GWViewOptionsFlippedView alloc] initWithFrame: NSMakeRect (0, 0, width, 10)];
-  y = METRICS_CONTENT_TOP_MARGIN;
+  y = 0;
 
   [self labelWithTitle: VOStr (@"Text size:") inView: columnPane y: y];
   columnTextSizePopUp = [self popUpWithTitles: [self textSizeTitles] inView: columnPane y: y];
@@ -423,10 +426,10 @@ columnTitle (NSString *columnId)
     paneHeight = y;
 
   content = [[[GWViewOptionsFlippedView alloc] initWithFrame:
-    NSMakeRect (0, 0, width, paneHeight + bottomHeight)] autorelease];
-  [iconPane setFrame: NSMakeRect (0, 0, width, paneHeight)];
-  [listPane setFrame: NSMakeRect (0, 0, width, paneHeight)];
-  [columnPane setFrame: NSMakeRect (0, 0, width, paneHeight)];
+    NSMakeRect (0, 0, width, paneTop + paneHeight + METRICS_CONTENT_BOTTOM_MARGIN)] autorelease];
+  [iconPane setFrame: NSMakeRect (0, paneTop, width, paneHeight)];
+  [listPane setFrame: NSMakeRect (0, paneTop, width, paneHeight)];
+  [columnPane setFrame: NSMakeRect (0, paneTop, width, paneHeight)];
   [columnPane setAutoresizingMask: NSViewWidthSizable];
   [content addSubview: columnPane];
   RELEASE (columnPane);
@@ -449,7 +452,7 @@ columnTitle (NSString *columnId)
   [content addSubview: emptyLabel];
 
   alwaysOpenButton = [[[NSButton alloc] initWithFrame:
-    NSMakeRect (METRICS_CONTENT_SIDE_MARGIN, paneHeight + METRICS_SPACE_12,
+    NSMakeRect (METRICS_CONTENT_SIDE_MARGIN, METRICS_CONTENT_TOP_MARGIN,
                 width - 2 * METRICS_CONTENT_SIDE_MARGIN, 18)] autorelease];
   [alwaysOpenButton setButtonType: NSSwitchButton];
   [alwaysOpenButton setAutoresizingMask: NSViewWidthSizable];
@@ -506,10 +509,10 @@ columnTitle (NSString *columnId)
 - (void)restorePlacement
 {
   NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey: PlacementDefaultsKey];
-  NSPoint origin;
+  NSPoint corner;
   CGFloat width;
 
-  if (saved && [GWViewOptionsModel getPlacement: saved origin: &origin width: &width])
+  if (saved && [GWViewOptionsModel getPlacement: saved corner: &corner width: &width])
     {
       NSRect frame = [panel frame];
 
@@ -519,7 +522,8 @@ columnTitle (NSString *columnId)
       [panel setMinSize: NSMakeSize ([panel minSize].width, frame.size.height)];
       [panel setMaxSize: NSMakeSize ([panel maxSize].width, frame.size.height)];
       frame.size.width = width * [panel userSpaceScaleFactor];
-      frame.origin = origin;
+      frame.origin.x = corner.x;
+      frame.origin.y = corner.y - frame.size.height;
       [panel setFrame: frame display: YES];
     }
   placementSaving = YES;
@@ -533,7 +537,8 @@ columnTitle (NSString *columnId)
   if (placementSaving == NO)
     return;
   [[NSUserDefaults standardUserDefaults]
-    setObject: [GWViewOptionsModel placementStringWithOrigin: frame.origin
+    setObject: [GWViewOptionsModel placementStringWithCorner: NSMakePoint (NSMinX (frame),
+                                                                           NSMaxY (frame))
                                                   width: frame.size.width / [panel userSpaceScaleFactor]]
        forKey: PlacementDefaultsKey];
   /* The panel is moved or resized by hand rarely, and the application may
@@ -699,6 +704,62 @@ columnTitle (NSString *columnId)
   [allSizesButton setState: [model calculatesAllSizes] ? NSOnState : NSOffState];
   [alwaysOpenButton setState: [model alwaysOpen] ? NSOnState : NSOffState];
   loading = NO;
+  [self fitPanelToShownOptions];
+}
+
+/* The lowest edge of the views in sight among the given ones and those in
+ * them, in the coordinates of the view they are in moved down by offset.
+ * Only the panel's own views: the theme puts some of its own in the
+ * content view, the size of the content view itself. */
+static CGFloat
+lowestShownEdge (NSArray *views, CGFloat offset)
+{
+  CGFloat bottom = 0;
+  NSView *view;
+
+  for (view in views)
+    {
+      if ([view isHidden])
+        {
+          continue;
+        }
+      if ([view isKindOfClass: [GWViewOptionsFlippedView class]])
+        {
+          bottom = MAX (bottom, lowestShownEdge ([view subviews], offset + NSMinY ([view frame])));
+        }
+      else
+        {
+          bottom = MAX (bottom, offset + NSMaxY ([view frame]));
+        }
+    }
+  return bottom;
+}
+
+/* The panel is as tall as the options it shows: those of the window's
+ * kind of view, down to the last control in sight, as the background's
+ * color or picture well comes and goes with its choice.  It grows and
+ * shrinks at its bottom edge, so its title bar stays where the user put it. */
+- (void)fitPanelToShownOptions
+{
+  NSView *content = [panel contentView];
+  NSArray *views = [NSArray arrayWithObjects: alwaysOpenButton, emptyLabel,
+                                              iconPane, listPane, columnPane, nil];
+  CGFloat height = lowestShownEdge (views, 0) + METRICS_CONTENT_BOTTOM_MARGIN;
+  NSRect frame = [panel frame];
+  NSRect contentRect = [panel contentRectForFrameRect: frame];
+  CGFloat top = NSMaxY (frame);
+
+  if (fabs (NSHeight ([content frame]) - height) < 0.5)
+    {
+      return;
+    }
+  contentRect.size.height = height;
+  frame = [panel frameRectForContentRect: contentRect];
+  frame.origin.y = top - frame.size.height;
+  /* Only the width is the user's to change. */
+  [panel setMinSize: NSMakeSize ([panel minSize].width, frame.size.height)];
+  [panel setMaxSize: NSMakeSize ([panel maxSize].width, frame.size.height)];
+  [panel setFrame: frame display: YES];
 }
 
 - (void)modelFromControls
