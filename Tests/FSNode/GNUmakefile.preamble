@@ -206,4 +206,8 @@ t_FSNPathTrashName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current
 
 # FSNUnusedName, from the built framework.
 t_FSNUnusedName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
-                             -lgnustep-gui
+                           -lgnustep-gui
+
+# t_FSNArrivals asks FSNode which operations select what they made.
+t_FSNArrivals_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                           -lgnustep-gui

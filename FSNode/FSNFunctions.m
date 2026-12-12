@@ -603,6 +603,7 @@ BOOL FSNOperationSelectsArrivals(NSString *operation)
          || [operation isEqual: NSWorkspaceMoveOperation]
          || [operation isEqual: NSWorkspaceLinkOperation]
          || [operation isEqual: NSWorkspaceDuplicateOperation]
+         || [operation isEqual: FSNWorkspaceCreateAliasOperation]
          || [operation isEqual: @"WorkspaceRecycleOutOperation"]
          || FSNOperationNamesArrival (operation);
 }
