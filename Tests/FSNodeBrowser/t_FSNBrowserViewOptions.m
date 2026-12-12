@@ -268,6 +268,9 @@ main(void)
   PASS ([browser defaultColumnWidth] == 205 && [browser labelTextSize] == 12,
         "MI-CLM-34 by default columns are 205 points wide, names 12 points");
 
+  PASS ([[browser backgroundColor] isEqual: [NSColor controlBackgroundColor]],
+        "MI-CLM-100 the columns and the preview column are white, as a list is");
+
   /* --- plain rows ------------------------------------------------------ */
   {
     NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect (0, 0, 602, 300)

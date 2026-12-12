@@ -128,7 +128,7 @@ static id<FSNPreviewProvider> previewProvider = nil;
       desktopApp = [desktopAppClass performSelector: sel];
     }
     
-    ASSIGN (backColor, [NSColor windowBackgroundColor]);
+    ASSIGN (backColor, [NSColor controlBackgroundColor]);
   
     {
       NSString *ext = nil;
