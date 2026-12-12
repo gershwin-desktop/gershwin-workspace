@@ -8,6 +8,7 @@
 #import "Testing.h"
 #import "GSFileMetadata.h"
 #import "GWMetadataProvider.h"
+#import "GWMetaXattr.h"
 #include <unistd.h>
 
 int main(void)
@@ -55,14 +56,19 @@ int main(void)
   PASS(![p isExtensionHiddenForPath: plain], "extension shown on a plain file");
   PASS(![p isNameLockedForPath: plain], "name unlocked on a plain file");
 
-  /* Same cache as the existing queries: a second ask must not re-read. */
+  /* What Workspace writes it reads back at once. */
   [md setFinderComment: @"changed"];
   [md writeToFileAtPath: f error: NULL];
-  PASS_EQUAL([p commentForPath: f], @"a comment",
+  PASS_EQUAL([p commentForPath: f], @"changed",
+             "MI-META-8 a written comment is answered at once");
+
+  /* Same cache as the existing queries: a change made behind Workspace's
+   * back is seen only once the folder is invalidated. */
+  gs_removexattr([f fileSystemRepresentation], [GSXATTR_FINDERCOMMENT UTF8String]);
+  PASS_EQUAL([p commentForPath: f], @"changed",
              "MI-META-8 answers come from the provider cache until invalidated");
   [p invalidateCachesInDirectory: dir names: nil];
-  PASS_EQUAL([p commentForPath: f], @"changed",
-             "MI-META-8 invalidating the folder refreshes them");
+  PASS([p commentForPath: f] == nil, "MI-META-8 invalidating the folder refreshes them");
 
   [fm removeFileAtPath: dir handler: nil];
   [arp release];
