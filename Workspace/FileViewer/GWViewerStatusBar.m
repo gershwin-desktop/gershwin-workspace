@@ -23,24 +23,25 @@
   [super dealloc];
 }
 
-/* The theme may draw a toolbar differently in the key window, so the bar
- * follows its window's key state as the window's toolbar does. */
+/* The theme may draw a toolbar differently in the key or main window, so
+ * the bar follows its window's key and main state as the window's toolbar
+ * does. */
 - (void)viewWillMoveToWindow:(NSWindow *)newWindow
 {
   NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
+  NSString *names[] = { NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification,
+                        NSWindowDidBecomeMainNotification, NSWindowDidResignMainNotification };
+  NSUInteger i;
 
   [super viewWillMoveToWindow:newWindow];
-  [nc removeObserver:self name:NSWindowDidBecomeKeyNotification object:nil];
-  [nc removeObserver:self name:NSWindowDidResignKeyNotification object:nil];
-  if (newWindow != nil) {
-    [nc addObserver:self
-           selector:@selector(windowKeyStateChanged:)
-               name:NSWindowDidBecomeKeyNotification
-             object:newWindow];
-    [nc addObserver:self
-           selector:@selector(windowKeyStateChanged:)
-               name:NSWindowDidResignKeyNotification
-             object:newWindow];
+  for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    [nc removeObserver:self name:names[i] object:nil];
+    if (newWindow != nil) {
+      [nc addObserver:self
+             selector:@selector(windowKeyStateChanged:)
+                 name:names[i]
+               object:newWindow];
+    }
   }
 }
 
