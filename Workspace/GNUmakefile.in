@@ -99,6 +99,7 @@ GWWindowAnimationGeometry.m \
 GWOpenAnimationGate.m \
 GWRecentFolders.m \
 Workspace.m \
+WorkspaceVolumes.m \
 AppDataTrash.m \
 Workspace+UITesting.m \
 X11AppSupport.m \

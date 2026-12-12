@@ -350,25 +350,6 @@
 
 - (void)lookInside:(id)sender;
 
-- (BOOL)unmountVolumeAtPath:(NSString *)path;
-
-/* Ejects the volumes among nodes (desktop, viewer windows, their toolbar);
- * the root file system is refused with an alert, other items are left
- * alone. */
-- (void)ejectVolumesAmongNodes:(NSArray *)nodes;
-
-/* Moving a mounted volume to the Trash ejects it: ejects the volumes among
- * paths, refusing the root file system as above, and returns the other
- * paths, which are the ones to recycle. */
-- (NSArray *)pathsLeftAfterEjectingVolumesInPaths:(NSArray *)paths;
-
-/* Directories under which removable / user-mounted volumes appear.
-   Returns the per-user-resolved list in priority order:
-   /media, /Volumes, /run/media/$user, /media/$user. */
-+ (NSArray *)volumeMountRoots;
-
-- (void)formatSelectedMountPoints:(id)sender;
-
 - (void)emptyTrash;
 
 //
@@ -466,10 +447,6 @@
 
 - (void)createStandardUserDirectories;
 
-- (BOOL)canRenameVolumeAtPath:(NSString *)path;
-
-- (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
-
 - (NSString *)trashPath;
 
 - (BOOL)isRootFilesystem:(NSString *)path;
@@ -497,15 +474,6 @@
 
 - (BOOL)terminating;
 
-/*
- * User-initiated unmount tracking.
- * Records paths that the user intentionally unmounts via the GUI,
- * so showMountedVolumes in GWDesktopView can reliably suppress the
- * "Volume Removed Unexpectedly" dialog regardless of how the
- * unmount is performed.
- */
-- (void)noteUserInitiatedUnmountAtPath:(NSString *)path;
-- (BOOL)isRecentUserUnmount:(NSString *)path;
 
 @end
 
@@ -729,5 +697,45 @@
 - (id)_workspaceApplication;
 
 @end
+
+/* Mounting, unmounting, ejecting, formatting and renaming volumes
+ * (WorkspaceVolumes.m). */
+@interface Workspace (Volumes)
+
+- (BOOL)unmountVolumeAtPath:(NSString *)path;
+
+/* Ejects the volumes among nodes (desktop, viewer windows, their toolbar);
+ * the root file system is refused with an alert, other items are left
+ * alone. */
+- (void)ejectVolumesAmongNodes:(NSArray *)nodes;
+
+/* Moving a mounted volume to the Trash ejects it: ejects the volumes among
+ * paths, refusing the root file system as above, and returns the other
+ * paths, which are the ones to recycle. */
+- (NSArray *)pathsLeftAfterEjectingVolumesInPaths:(NSArray *)paths;
+
+/* Directories under which removable / user-mounted volumes appear.
+   Returns the per-user-resolved list in priority order:
+   /media, /Volumes, /run/media/$user, /media/$user. */
++ (NSArray *)volumeMountRoots;
+
+- (void)formatSelectedMountPoints:(id)sender;
+
+- (BOOL)canRenameVolumeAtPath:(NSString *)path;
+
+- (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
+
+/*
+ * User-initiated unmount tracking.
+ * Records paths that the user intentionally unmounts via the GUI,
+ * so showMountedVolumes in GWDesktopView can reliably suppress the
+ * "Volume Removed Unexpectedly" dialog regardless of how the
+ * unmount is performed.
+ */
+- (void)noteUserInitiatedUnmountAtPath:(NSString *)path;
+- (BOOL)isRecentUserUnmount:(NSString *)path;
+
+@end
+
 
 #endif // GWORKSPACE_H
