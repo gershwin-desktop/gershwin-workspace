@@ -270,7 +270,8 @@ do { \
       if (isTitle) {
         [metadict setObject: [mdbuff makeImmutableCopyOnFail: NO]
                      forKey: @"GSMDItemTitle"];
-        i += 8;
+        /* To the end tag's last character: the loop steps past it. */
+        i += strlen(endstr) - 1;
       } else {
         /* TODO - extract metadata from <meta> */
               
