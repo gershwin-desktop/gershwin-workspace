@@ -166,6 +166,11 @@ enum {
   return [_items objectsAtIndexes: _selection];
 }
 
+- (NSIndexSet *)selectedIndexes
+{
+  return AUTORELEASE([_selection copy]);
+}
+
 - (BOOL)isItemSelected:(id)item
 {
   NSUInteger at = [self indexOfItem: item];

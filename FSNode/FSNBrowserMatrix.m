@@ -124,14 +124,14 @@
   NSUInteger i;
   id cursor;
 
+  /* Both lists are in row order, so equal selections are equal pairwise. */
   for (i = 0; same && i < [want count]; i++)
-    same = ([have indexOfObjectIdenticalTo: [want objectAtIndex: i]] != NSNotFound);
+    same = ([have objectAtIndex: i] == [want objectAtIndex: i]);
 
   if (same == NO)
     {
-      [self deselectAllCells];
-      for (i = 0; i < [want count]; i++)
-        [self selectCell: [want objectAtIndex: i]];
+      /* The model's items are this matrix's cells, row by row. */
+      [self selectCellsInRows: [selectionModel selectedIndexes]];
     }
 
   cursor = [selectionModel cursor];
@@ -349,6 +349,30 @@
     }
 
   return range;
+}
+
+- (void)selectCellsInRows:(NSIndexSet *)rows
+{
+  NSUInteger first = [rows firstIndex];
+
+  [self deselectAllCells];
+  while (first != NSNotFound)
+    {
+      NSUInteger last = first;
+
+      while ([rows containsIndex: last + 1])
+        {
+          last++;
+        }
+      [self setSelectionFrom: first to: last anchor: first highlight: YES];
+      first = [rows indexGreaterThanIndex: last];
+    }
+  /* A range leaves the matrix without a selected cell of its own; the last
+     row takes that part, as it would after selecting cell by cell. */
+  if ([rows count] > 0)
+    {
+      [self selectCell: [self cellAtRow: [rows lastIndex] column: 0]];
+    }
 }
 
 - (void)scrollToFirstPositionCell:(id)aCell withScrollTune:(float)vtune

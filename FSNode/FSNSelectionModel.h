@@ -96,6 +96,8 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 
 /* In item order. */
 - (NSArray *)selectedItems;
+/* The positions of the selected items in -items. */
+- (NSIndexSet *)selectedIndexes;
 - (BOOL)isItemSelected:(id)item;
 
 /* Where a Shift range starts from, and where arrow keys move from. */

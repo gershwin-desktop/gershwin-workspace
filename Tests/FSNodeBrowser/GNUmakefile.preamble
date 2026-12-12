@@ -41,3 +41,7 @@ t_FSNBrowserEditorClearsIcon_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versio
 t_FSNBrowserFocusAfterRename_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                           -lFSNode -L../../GSMetadata/obj -lGSMetadata \
                                           -lgnustep-gui
+
+# A column of thousands of rows, from the built framework.
+t_FSNBrowserColumnScale_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                     -lFSNode -lgnustep-gui
