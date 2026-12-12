@@ -240,6 +240,9 @@ columnTypeByColumnId(void)
 #define SORT_ARROW_WIDTH (8.0)
 #define SORT_ARROW_HEIGHT (5.0)
 #define SORT_ARROW_MARGIN (6.0)
+/* Name gives width before the other columns only down to this, which still
+ * shows most names whole. */
+#define LIST_NAME_COMFORTABLE_WIDTH (200.0)
 
 @implementation FSNListHeaderCell
 
@@ -257,6 +260,16 @@ columnTypeByColumnId(void)
 {
   leadingInset = leading;
   trailingInset = trailing;
+}
+
+/* The room the title needs with its padding and the sort arrow, which any
+ * column shows once the list is sorted by it. */
+- (NSSize)cellSize
+{
+  NSSize size = [super cellSize];
+
+  size.width += leadingInset + SORT_ARROW_WIDTH + 2 * SORT_ARROW_MARGIN;
+  return size;
 }
 
 /* The reference separates its column titles with a 1 point line at the
@@ -863,8 +876,6 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
                                       ? NSRightTextAlignment : NSLeftTextAlignment];
   [(FSNListHeaderCell *)[column headerCell] setLeadingInset: LIST_HEADER_INSET_LEFT
                                               trailingInset: LIST_HEADER_INSET_RIGHT];
-  [column setMinWidth: minwidth];
-  [column setWidth: width];
 
   switch(type)
     {
@@ -912,6 +923,12 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
       break;
     }
 
+  /* No column gets so narrow that its title is cut, whatever the
+   * language makes of it. */
+  minwidth = MAX (minwidth, ceil ([[column headerCell] cellSize].width));
+  [column setMinWidth: minwidth];
+  [column setWidth: MAX (width, minwidth)];
+
   [listView addTableColumn: column];
   RELEASE (column);
   [self updateNameHeaderInset];
@@ -936,20 +953,37 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
   if ([listView tableColumnWithIdentifier: descId] != nil)
     return;
 
-  NSMutableDictionary *info = [NSMutableDictionary dictionary];
-  [info setObject: descId forKey: @"identifier"];
-  [info setObject: [NSNumber numberWithFloat: 200] forKey: @"width"];
-  [info setObject: [NSNumber numberWithFloat: 50] forKey: @"minwidth"];
-  [self addColumn: info];
+  [self addColumn: [self defaultColumnInfoForType: FSNInfoDescriptionType]];
+}
+
+/* Takes up to excess off the column's width, not below floor; returns what
+ * is left to take. */
+static CGFloat
+narrowColumn(NSTableColumn *column, CGFloat floor, CGFloat excess)
+{
+  CGFloat give;
+
+  if (column == nil)
+    {
+      return excess;
+    }
+  give = MIN (excess, [column width] - MAX (floor, [column minWidth]));
+  if (give <= 0)
+    {
+      return excess;
+    }
+  [column setWidth: [column width] - give];
+  return excess - give;
 }
 
 /* A folder that has no columns of its own shows all of the default ones
  * when they can fit: they give up width to the view.  Widths the user set
  * and the folder saved are kept as they are.  Description gives first, being
  * empty for most items; Name next, being the column that most often ends up
- * wider than it needs; the others then give in proportion to what they have
- * above their minimums.  No column goes below its minimum: a view too narrow
- * for those scrolls sideways instead. */
+ * wider than it needs, but only down to a width that still shows most
+ * names; the others then give in proportion to what they have above their
+ * minimums, and only after them Name gives the rest.  No column goes below
+ * its minimum: a view too narrow for those scrolls sideways instead. */
 - (void)fitColumnsToView
 {
   NSView *clip = [listView superview];
@@ -959,7 +993,6 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
                                     [NSNumber numberWithInt: FSNInfoNameType]];
   NSTableColumn *description = [listView tableColumnWithIdentifier:
                                   [NSNumber numberWithInt: FSNInfoDescriptionType]];
-  NSMutableArray *givingFirst = [NSMutableArray array];
   CGFloat excess, slack = 0;
   NSUInteger i;
 
@@ -977,24 +1010,8 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
       return;
     }
 
-  if (description)
-    {
-      [givingFirst addObject: description];
-    }
-  if (name)
-    {
-      [givingFirst addObject: name];
-    }
-  for (NSTableColumn *first in givingFirst)
-    {
-      CGFloat give = MIN (excess, [first width] - [first minWidth]);
-
-      if (give > 0)
-        {
-          [first setWidth: [first width] - give];
-          excess -= give;
-        }
-    }
+  excess = narrowColumn (description, 0, excess);
+  excess = narrowColumn (name, LIST_NAME_COMFORTABLE_WIDTH, excess);
 
   for (i = 0; i < count; i++)
     {
@@ -1018,7 +1035,9 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
               [c setWidth: [c width] - ([c width] - [c minWidth]) * share];
             }
         }
+      excess -= slack * share;
     }
+  narrowColumn (name, 0, excess);
   ASSIGN (fittedWidths, [self columnWidths]);
 }
 

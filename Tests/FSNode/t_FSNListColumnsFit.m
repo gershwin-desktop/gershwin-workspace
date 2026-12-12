@@ -102,6 +102,20 @@ static BOOL sizesFit(FSNListView *view)
   return YES;
 }
 
+/* Whether every column is wide enough for its title. */
+static BOOL titlesFit(FSNListView *view)
+{
+  NSEnumerator *e = [[view tableColumns] objectEnumerator];
+  NSTableColumn *c;
+
+  while ((c = [e nextObject]) != nil) {
+    if ([c width] < [[c headerCell] cellSize].width - 0.5) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 static BOOL noneUnderMinimum(FSNListView *view)
 {
   NSEnumerator *e = [[view tableColumns] objectEnumerator];
@@ -212,6 +226,7 @@ int main(void)
        [description width]);
   PASS([name width] >= 200, "and Name keeps most of its width (%.0f)", [name width]);
   PASS(sizesFit(view), "and Size still shows every size uncut, \"Zero bytes\" too");
+  PASS(titlesFit(view), "and every column shows its whole title, Description too");
   RELEASE(view);
   RELEASE(scroll);
   END_SET("a view a little narrower than the default columns")
