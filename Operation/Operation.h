@@ -50,6 +50,14 @@ enum {
 
 - (BOOL)filenamesWasCut;
 
+/* Why operation may not put files from source into destination, nil
+ * when it may: a folder cannot go into itself or a folder inside it, an
+ * item not onto itself. */
++ (NSString *)refusalForOperation:(NSString *)operation
+                           source:(NSString *)source
+                      destination:(NSString *)destination
+                            files:(NSArray *)files;
+
 - (void)performOperation:(NSDictionary *)opdict;
 
 - (BOOL)isLockedAction:(int)action

@@ -30,6 +30,7 @@
 #import "FileOpInfo.h"
 #import "Functions.h"
 #import "FSNAlias.h"
+#import "FSNFunctions.h"
 
 
 @implementation Operation
@@ -92,6 +93,46 @@
   return filenamesCut;
 }
 
++ (NSString *)refusalForOperation:(NSString *)operation
+                           source:(NSString *)source
+                      destination:(NSString *)destination
+                            files:(NSArray *)files
+{
+  NSString *dst;
+  NSString *base;
+  NSUInteger i;
+
+  if (([operation isEqual: NSWorkspaceMoveOperation]
+       || [operation isEqual: NSWorkspaceCopyOperation]
+       || [operation isEqual: NSWorkspaceLinkOperation]
+       || [operation isEqual: @"WorkspaceRecycleOutOperation"]) == NO)
+    {
+      return nil;
+    }
+
+  /* Compared where the files really are: a link to a folder inside the
+   * item leads into the item all the same.  The items themselves are not
+   * resolved, a link is copied or moved as the link. */
+  dst = [destination stringByResolvingSymlinksInPath];
+  base = [source stringByResolvingSymlinksInPath];
+  if ([dst isEqual: base])
+    {
+      return NSLocalizedString(@"The items are already in this folder.", @"");
+    }
+  for (i = 0; i < [files count]; i++)
+    {
+      NSString *item = [base stringByAppendingPathComponent: [files objectAtIndex: i]];
+
+      if ([dst isEqual: item] || isSubpathOfPath (item, dst))
+        {
+          return [NSString stringWithFormat:
+            NSLocalizedString(@"\"%@\" cannot be put into itself.", @""),
+            [files objectAtIndex: i]];
+        }
+    }
+  return nil;
+}
+
 - (void)performOperation:(NSDictionary *)opdict
 {
   NSString *operation = [opdict objectForKey: @"operation"];
@@ -123,6 +164,19 @@
     }
 
   opfiles = files;
+
+  {
+    NSString *refusal = [Operation refusalForOperation: operation
+                                                source: source
+                                           destination: destination
+                                                 files: files];
+
+    if (refusal != nil)
+      {
+        NSRunAlertPanel(nil, @"%@", NSLocalizedString(@"OK", @""), nil, nil, refusal);
+        return;
+      }
+  }
 
   if ([operation isEqual: @"WorkspaceRenameOperation"]
       || [operation isEqual: @"WorkspaceCreateDirOperation"]
