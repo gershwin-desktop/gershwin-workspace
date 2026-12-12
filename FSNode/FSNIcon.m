@@ -1406,53 +1406,6 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self tile];
 }
 
-/* A plate with fully rounded ends, its top or bottom corners left square
- * where another plate meets it (top is the larger y). */
-static NSBezierPath *
-FSNPlatePath(NSRect r, BOOL roundTop, BOOL roundBottom)
-{
-  CGFloat radius = MIN(NSHeight(r), NSWidth(r)) / 2;
-  NSBezierPath *path = [NSBezierPath bezierPath];
-
-  if (roundBottom) {
-    [path moveToPoint:NSMakePoint(NSMinX(r) + radius, NSMinY(r))];
-    [path lineToPoint:NSMakePoint(NSMaxX(r) - radius, NSMinY(r))];
-    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(r) - radius, NSMinY(r) + radius)
-                                     radius:radius
-                                 startAngle:270
-                                   endAngle:360];
-  }
-  else {
-    [path moveToPoint:NSMakePoint(NSMinX(r), NSMinY(r))];
-    [path lineToPoint:NSMakePoint(NSMaxX(r), NSMinY(r))];
-  }
-  if (roundTop) {
-    [path lineToPoint:NSMakePoint(NSMaxX(r), NSMaxY(r) - radius)];
-    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(r) - radius, NSMaxY(r) - radius)
-                                     radius:radius
-                                 startAngle:0
-                                   endAngle:90];
-    [path lineToPoint:NSMakePoint(NSMinX(r) + radius, NSMaxY(r))];
-    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(r) + radius, NSMaxY(r) - radius)
-                                     radius:radius
-                                 startAngle:90
-                                   endAngle:180];
-  }
-  else {
-    [path lineToPoint:NSMakePoint(NSMaxX(r), NSMaxY(r))];
-    [path lineToPoint:NSMakePoint(NSMinX(r), NSMaxY(r))];
-  }
-  if (roundBottom) {
-    [path lineToPoint:NSMakePoint(NSMinX(r), NSMinY(r) + radius)];
-    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(r) + radius, NSMinY(r) + radius)
-                                     radius:radius
-                                 startAngle:180
-                                   endAngle:270];
-  }
-  [path closePath];
-  return path;
-}
-
 - (void)drawRect:(NSRect)rect
 {
   [self updateLabelColorForSelectionState];
@@ -1469,17 +1422,29 @@ FSNPlatePath(NSRect r, BOOL roundTop, BOOL roundBottom)
           NSUInteger i;
 
           /* A plate for each line of the name, as wide as its text and
-           * some, within the icon; where the two lines meet the plates
-           * have square corners, so they read as one. */
+           * some, within the icon; corners where the two plates meet are
+           * square, so they read as one. */
+          NSRect padded[2];
+          NSUInteger count = MIN ([plates count], 2);
+
           [[self selectionHighlightColor] set];
-          for (i = 0; i < [plates count]; i++)
+          for (i = 0; i < count; i++)
             {
               NSRect line = [[plates objectAtIndex: i] rectValue];
-              NSRect plate = NSIntersectionRect (NSInsetRect (line,
-                                                  -FSNNamePlatePadding (NSHeight (line)), 0),
-                                                 [self bounds]);
 
-              [FSNPlatePath (plate, (i == 0), (i + 1 == [plates count])) fill];
+              padded[i] = NSIntersectionRect (NSInsetRect (line,
+                                               -FSNNamePlatePadding (NSHeight (line)), 0),
+                                              [self bounds]);
+            }
+          for (i = 0; i < count; i++)
+            {
+              NSUInteger square = 0;
+
+              if (count == 2)
+                {
+                  square = FSNPlateSquareCorners (padded[i], padded[1 - i], (i == 0));
+                }
+              [FSNPlatePath (padded[i], square) fill];
             }
         }
     }

@@ -159,6 +159,23 @@ CGFloat FSNWrappedLinePitch(NSFont *font);
  * ends; for a plate a line of the given height tall. */
 CGFloat FSNNamePlatePadding(CGFloat lineHeight);
 
+/* Corners of a selection plate, top being the larger y. */
+enum {
+  FSNPlateTopLeft = 1,
+  FSNPlateTopRight = 2,
+  FSNPlateBottomLeft = 4,
+  FSNPlateBottomRight = 8
+};
+
+/* A plate with fully rounded ends, the corners in square left square. */
+NSBezierPath *FSNPlatePath(NSRect plate, NSUInteger square);
+
+/* The corners of a plate, along the edge where it meets the plate of the
+ * other line of a name (below it or above it), that are left square: those
+ * that lie on the other plate, or reach past it by less than a rounded end
+ * would take, so the two read as one, whichever line is the shorter. */
+NSUInteger FSNPlateSquareCorners(NSRect plate, NSRect other, BOOL otherIsBelow);
+
 /* The colors of a selected row in a list, in the active window or in
  * another one, which a selected icon's name stands on too, and of the
  * text on them. */

@@ -608,6 +608,64 @@ NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width
   return [NSArray arrayWithObjects:first, FSNMiddleTruncatedString(second, attributes, width), nil];
 }
 
+NSBezierPath *FSNPlatePath(NSRect r, NSUInteger square)
+{
+  CGFloat radius = MIN(NSHeight(r), NSWidth(r)) / 2;
+  CGFloat bl = (square & FSNPlateBottomLeft) ? 0 : radius;
+  CGFloat br = (square & FSNPlateBottomRight) ? 0 : radius;
+  CGFloat tr = (square & FSNPlateTopRight) ? 0 : radius;
+  CGFloat tl = (square & FSNPlateTopLeft) ? 0 : radius;
+  NSBezierPath *path = [NSBezierPath bezierPath];
+
+  [path moveToPoint:NSMakePoint(NSMinX(r) + bl, NSMinY(r))];
+  [path lineToPoint:NSMakePoint(NSMaxX(r) - br, NSMinY(r))];
+  if (br > 0) {
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(r) - br, NSMinY(r) + br)
+                                     radius:br
+                                 startAngle:270
+                                   endAngle:360];
+  }
+  [path lineToPoint:NSMakePoint(NSMaxX(r), NSMaxY(r) - tr)];
+  if (tr > 0) {
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(r) - tr, NSMaxY(r) - tr)
+                                     radius:tr
+                                 startAngle:0
+                                   endAngle:90];
+  }
+  [path lineToPoint:NSMakePoint(NSMinX(r) + tl, NSMaxY(r))];
+  if (tl > 0) {
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(r) + tl, NSMaxY(r) - tl)
+                                     radius:tl
+                                 startAngle:90
+                                   endAngle:180];
+  }
+  [path lineToPoint:NSMakePoint(NSMinX(r), NSMinY(r) + bl)];
+  if (bl > 0) {
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(r) + bl, NSMinY(r) + bl)
+                                     radius:bl
+                                 startAngle:180
+                                   endAngle:270];
+  }
+  [path closePath];
+  return path;
+}
+
+NSUInteger FSNPlateSquareCorners(NSRect plate, NSRect other, BOOL otherIsBelow)
+{
+  /* Past the other plate by less than a rounded end, a round corner would
+   * leave a notch where the two meet. */
+  CGFloat reach = MIN(NSHeight(plate), NSWidth(plate)) / 2;
+  NSUInteger square = 0;
+
+  if (NSMinX(plate) > NSMinX(other) - reach && NSMinX(plate) < NSMaxX(other)) {
+    square |= otherIsBelow ? FSNPlateBottomLeft : FSNPlateTopLeft;
+  }
+  if (NSMaxX(plate) < NSMaxX(other) + reach && NSMaxX(plate) > NSMinX(other)) {
+    square |= otherIsBelow ? FSNPlateBottomRight : FSNPlateTopRight;
+  }
+  return square;
+}
+
 CGFloat FSNNamePlatePadding(CGFloat lineHeight)
 {
   return floor(lineHeight * 0.3);
