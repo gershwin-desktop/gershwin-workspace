@@ -147,6 +147,8 @@ extern const int FSNMaxLabelTextSize;
   NSPoint _savedScroll;
   BOOL _hasSavedScroll;
   BOOL _applyingScroll;
+  // A folder shown anew starts at its selection or top, until the user scrolls
+  BOOL _scrollsToStart;
 }
 
 /* The text size forced into the range Finder offers (10 to 16 points). */

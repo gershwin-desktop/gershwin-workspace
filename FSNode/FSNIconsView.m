@@ -720,13 +720,15 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
   for (i = 0; i < count; i++)
     [[icons objectAtIndex: i] tile];
 
-  /* Every layout scrolls to the selection or the top, which would undo a
-   * position the owner restored; that one holds until the user scrolls. */
+  /* A position the owner restored holds until the user scrolls; so does the
+   * start of a folder just shown, which the first layouts move as the view
+   * finds its size.  Past that, a layout - a file created, a window resized -
+   * leaves the scroll position to the user. */
   if (_hasSavedScroll)
     {
       [self applySavedScroll];
     }
-  else
+  else if (_scrollsToStart)
   {
     NSArray *selection = [self selectedReps];
     _applyingScroll = YES;
@@ -2692,7 +2694,10 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   /* Scrolling by the user (or by anything but this view's own layout) means
    * the restored position is no longer wanted. */
   if (_applyingScroll == NO)
-    _hasSavedScroll = NO;
+    {
+      _hasSavedScroll = NO;
+      _scrollsToStart = NO;
+    }
   [self decorateVisibleIcons];
 }
 
@@ -2905,8 +2910,14 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   [icons removeAllObjects];
   editIcon = nil;
 
+  /* Another folder starts at its top; the same one read again stays where
+   * the user has it. */
+  if ([anode isEqual: node] == NO)
+    {
+      _hasSavedScroll = NO;   /* the position belonged to the old folder */
+      _scrollsToStart = YES;
+    }
   ASSIGN (node, anode);
-  _hasSavedScroll = NO;   /* the position belonged to the old folder */
   generation++;   /* pending loader items for the old contents are stale */
   [self readNodeInfo];
   _gridCached = NO; /* icon properties may have changed */
