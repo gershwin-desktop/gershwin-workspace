@@ -100,4 +100,9 @@
 /** Convenience for +mountedFilesystemsFromTable: against the live table. */
 + (NSArray *)mountedFilesystems;
 
+/** Of @p paths, the ones the mount table at @p tablePath (nil: the live
+ * one, as for +mountedFilesystemsFromTable:) no longer lists as mount
+ * points. Reads the table only, so a hung mount cannot block it. */
++ (NSArray *)pathsNoLongerMounted:(NSArray *)paths inTable:(NSString *)tablePath;
+
 @end

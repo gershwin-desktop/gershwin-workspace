@@ -32,7 +32,7 @@ int main(void)
 
   NSArray *entries = [GWVolumeID mountedFilesystemsFromTable: fixture];
 
-  PASS(entries != nil && [entries count] == 6,
+  PASS(entries != nil && [entries count] == 7,
        "every line of the fixture mount table comes back, none skipped");
 
   {
@@ -60,6 +60,17 @@ int main(void)
          "an NFS mount at a nonexistent path is listed from table text alone");
     PASS(foundRoot, "the real root filesystem is listed alongside the others");
   }
+
+  /* The desktop asks which of the volumes that vanished from its list
+   * are really unmounted, before it says one was removed unexpectedly. A
+   * name with a space is written "\040" in the table. */
+  PASS(([[GWVolumeID pathsNoLongerMounted: [NSArray arrayWithObjects:
+                                             @"/media/tester/My Disk",
+                                             @"/nonexistent/mnt/remote",
+                                             @"/media/tester/Gone", nil]
+                                  inTable: fixture]
+          isEqual: [NSArray arrayWithObject: @"/media/tester/Gone"]]),
+       "only a volume the table no longer lists is gone, a name with a space included");
 
   PASS([GWVolumeID mountedFilesystemsFromTable: @"/nonexistent-table-path"] != nil,
        "an unreadable table path returns an empty array, not a crash");

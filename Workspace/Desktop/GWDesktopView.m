@@ -48,6 +48,7 @@
 #import "GWViewersManager.h"
 #import "../Network/NetworkVolumeManager.h"
 #import "Thumbnailer/GWThumbnailer.h"
+#import "FileViewer/GWVolumeID.h"
 #import "X11AppSupport.h"
 #import "../LookInside/GWLookInsideController.h"
 
@@ -394,35 +395,11 @@ static CGFloat desktopScaleFactor(void)
 
   added = NO;
 
-  /*
-   * mountedRemovableMedia relies on getmntent + sysfs which is Linux-only.
-   * On FreeBSD (and other BSDs) removability detection does not work, so
-   * mountedRemovableMedia returns an empty array.  We augment it with any
-   * volumes from mountedLocalVolumePaths that live under well-known mount
-   * root directories (/media, /Volumes, /run/media/<user>).
-   */
-  NSWorkspace *ws = [NSWorkspace sharedWorkspace];
-  NSMutableSet *volumeSet = [NSMutableSet setWithArray:[ws mountedRemovableMedia]];
-
-  NSArray *mountRoots = [NSArray arrayWithObjects:
-    @"/media",
-    @"/Volumes",
-    [@"/run/media" stringByAppendingPathComponent: NSUserName()],
-    [@"/media" stringByAppendingPathComponent: NSUserName()],
-    nil];
-
-  NSArray *allLocal = [ws mountedLocalVolumePaths];
-  for (NSString *vol in allLocal) {
-    for (NSString *root in mountRoots) {
-      if ([vol hasPrefix: [root stringByAppendingString: @"/"]]
-          && ![vol isEqualToString: @"/"]) {
-        [volumeSet addObject: vol];
-        break;
-      }
-    }
-  }
-
-  rvPaths = [[NSArray arrayWithObject: @"/"] arrayByAddingObjectsFromArray: [volumeSet allObjects]];
+  /* From the mount table alone: asking each mount whether it is removable
+   * (NSWorkspace's mountedRemovableMedia) statfs()es every one of them, and
+   * a single hung network or FUSE mount then freezes the desktop. */
+  rvPaths = [[NSArray arrayWithObject: @"/"]
+              arrayByAddingObjectsFromArray: [MPointWatcher effectiveDesktopVolumes]];
   newVolumes = [NSMutableArray arrayWithCapacity:1];
   volumesToRemove = [NSMutableArray arrayWithCapacity:1];
 
@@ -438,45 +415,14 @@ static CGFloat desktopScaleFactor(void)
 	}
     }
 
-  /* Verify volumes-to-remove against /proc/mounts as a reliability check.
-   * This catches transient disconnections (e.g. sshfs reconnecting) where
-   * the volume temporarily vanishes from mountedLocalVolumePaths but is
-   * actually still mounted.  Without this, such transient events would
-   * trigger a false "Volume Removed Unexpectedly" dialog. */
+  /* Only what the mount table no longer lists is gone. This catches
+   * transient disconnections (e.g. sshfs reconnecting) where the volume
+   * vanishes from the desktop's list for a moment but is still mounted,
+   * which would otherwise bring up a false "Volume Removed Unexpectedly". */
   if ([volumesToRemove count] > 0)
     {
-      NSSet *procMounted = nil;
-      NSString *procContent = [NSString stringWithContentsOfFile: @"/proc/mounts"
-                                                       encoding: NSUTF8StringEncoding
-                                                          error: NULL];
-      if (procContent)
-        {
-          NSMutableSet *mounts = [NSMutableSet set];
-          NSArray *lines = [procContent componentsSeparatedByString: @"\n"];
-          for (NSString *line in lines)
-            {
-              if ([line length] == 0) continue;
-              NSArray *parts = [line componentsSeparatedByString: @" "];
-              if ([parts count] >= 2)
-                {
-                  [mounts addObject: [parts objectAtIndex: 1]];
-                }
-            }
-          procMounted = mounts;
-        }
-
-      if (procMounted)
-        {
-          /* Iterate backwards to safely remove while enumerating */
-          for (NSInteger j = [volumesToRemove count] - 1; j >= 0; j--)
-            {
-              NSString *v = [volumesToRemove objectAtIndex: j];
-              if ([procMounted containsObject: v])
-                {
-                  [volumesToRemove removeObjectAtIndex: j];
-                }
-            }
-        }
+      [volumesToRemove setArray: [GWVolumeID pathsNoLongerMounted: volumesToRemove
+                                                          inTable: nil]];
     }
 
   /* Check for CLI-triggered unmount flag file.  The eject(1) and umount(1)

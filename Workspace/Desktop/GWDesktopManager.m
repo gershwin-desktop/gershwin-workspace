@@ -1368,7 +1368,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   }
 
   [mountedRemovableVolumes release];
-  mountedRemovableVolumes = [[self effectiveDesktopVolumes] retain];
+  mountedRemovableVolumes = [[MPointWatcher effectiveDesktopVolumes] retain];
   active = YES;
 
 #if !defined(__OpenBSD__) && !defined(_WIN32)
@@ -1397,7 +1397,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 {
   if (active)
     {
-      [self applyWatcherVolumes: [self effectiveDesktopVolumes]];
+      [self applyWatcherVolumes: [MPointWatcher effectiveDesktopVolumes]];
     }
 }
 
@@ -1517,7 +1517,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 	  if (fds[1].revents & POLLIN) break;   /* -stopWatching asked us to exit */
 	  if (fds[0].revents & (POLLPRI | POLLERR))
 	    {
-	      NSArray *newVolumes = [self effectiveDesktopVolumes];
+	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
 	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
 				     withObject: newVolumes
 				  waitUntilDone: NO];
@@ -1560,7 +1560,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 	      if (rc == 0) continue;
 	      if ((int)ev.ident == watcherStopPipe[0]) break;   /* stop requested */
 
-	      NSArray *newVolumes = [self effectiveDesktopVolumes];
+	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
 	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
 				     withObject: newVolumes
 				  waitUntilDone: NO];
@@ -1598,7 +1598,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
  * or FUSE helper hangs statfs() forever, and there was one such call per
  * mount point on every 1.5s tick).
  */
-- (NSArray *)effectiveDesktopVolumes
++ (NSArray *)effectiveDesktopVolumes
 {
   NSArray *entries = [GWVolumeID mountedFilesystems];
   NSArray *mountRoots = [Workspace volumeMountRoots];

@@ -534,4 +534,20 @@ static NSString *resolvedPath(NSString *path)
   return [self mountedFilesystemsFromTable: nil];
 }
 
++ (NSArray *)pathsNoLongerMounted:(NSArray *)paths inTable:(NSString *)tablePath
+{
+  NSSet *mounted = [NSSet setWithArray:
+    [[self mountedFilesystemsFromTable: tablePath] valueForKey: @"mountPoint"]];
+  NSMutableArray *gone = [NSMutableArray array];
+
+  for (NSString *path in paths)
+    {
+      if (![mounted containsObject: path])
+        {
+          [gone addObject: path];
+        }
+    }
+  return gone;
+}
+
 @end

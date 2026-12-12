@@ -250,7 +250,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 
 - (void)watchMountPoints:(id)sender;
 
-- (NSArray *)effectiveDesktopVolumes;
++ (NSArray *)effectiveDesktopVolumes;
 
 - (BOOL)isWatchingPath:(NSString *)path;
 
