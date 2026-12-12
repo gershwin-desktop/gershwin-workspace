@@ -55,3 +55,13 @@ t_NetworkUnmountIsQuick_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManag
 t_NetworkUnmountIsQuick_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
 t_NetworkUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                      -lFSNode -lgnustep-gui
+
+# Ejecting a disk image is quick.
+t_DiskImageUnmountIsQuick_OBJC_FILES += ../../Workspace/VolumeManager.m \
+                                        ../../Workspace/GWUnmountHelper.m \
+                                        ../../Workspace/FileViewer/GWVolumeID.m \
+                                        ../../Workspace/AVFSMount.m \
+                                        Stubs/WorkspaceStub.m
+t_DiskImageUnmountIsQuick_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
+t_DiskImageUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                       -lFSNode -lgnustep-gui

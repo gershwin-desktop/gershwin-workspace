@@ -64,22 +64,6 @@ static NSArray *MainThreadModes(void)
  * end; the eject runs on the main thread. */
 static const NSTimeInterval UnmountGrace = 2.0;
 
-/* YES once the mount table no longer lists path, within UnmountGrace. Only
- * the table is read, which a server that has gone cannot hang. */
-static BOOL WaitUntilUnmounted(NSString *path)
-{
-  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:UnmountGrace];
-  NSArray *paths = [NSArray arrayWithObject:path];
-
-  while ([[GWVolumeID pathsNoLongerMounted:paths inTable:nil] count] == 0) {
-    if ([limit timeIntervalSinceNow] <= 0) {
-      return NO;
-    }
-    usleep(20000);
-  }
-  return YES;
-}
-
 @interface NetworkVolumeManager (MainThread)
 - (void)publishMount:(NSDictionary *)info;
 + (void)runCredentialsPanel:(NSMutableDictionary *)request;
@@ -635,7 +619,7 @@ static NetworkVolumeManager *sharedInstance = nil;
     int pid = [pidNumber intValue];
 
     if (kill(pid, SIGTERM) == 0) {
-      unmountSuccess = WaitUntilUnmounted(path);
+      unmountSuccess = [GWVolumeID waitUntilUnmounted:path within:UnmountGrace];
     } else if (errno == ESRCH) {
       unmountSuccess = YES; /* Process is gone, that's what we wanted */
     }

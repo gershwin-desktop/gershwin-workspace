@@ -105,4 +105,9 @@
  * points. Reads the table only, so a hung mount cannot block it. */
 + (NSArray *)pathsNoLongerMounted:(NSArray *)paths inTable:(NSString *)tablePath;
 
+/** Waits up to @p limit seconds for the live mount table to stop listing
+ * @p path; YES once it does. Reads the table only, so a mount whose server
+ * has gone cannot hang it. */
++ (BOOL)waitUntilUnmounted:(NSString *)path within:(NSTimeInterval)limit;
+
 @end

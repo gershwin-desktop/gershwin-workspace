@@ -16,6 +16,11 @@
 #import "Desktop/GWDesktopManager.h"
 #import "Desktop/GWDesktopView.h"
 #import "GWUnmountHelper.h"
+#import "FileViewer/GWVolumeID.h"
+
+/* How long the process serving a disk image gets to unmount it once asked
+ * to end; the eject runs on the main thread. */
+static const NSTimeInterval UnmountGrace = 2.0;
 
 /* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
    library calls here take narrow strings, so use the UTF-8 form there. On
@@ -1134,13 +1139,6 @@ static VolumeManager *sharedInstance = nil;
                 userInfo:unmountInfo];
   
   
-  /* Use GWUnmountHelper which properly handles sudo for unmounting */
-  BOOL unmountSuccess = [GWUnmountHelper unmountPath:mountPath eject:NO];
-  
-  if (unmountSuccess) {
-  } else {
-  }
-  
   /* Find the tracked volume for cleanup - the dictionaries can now also be
    * written by an async mount finishing on a background thread, so take a
    * consistent snapshot instead of iterating live state. */
@@ -1154,41 +1152,21 @@ static VolumeManager *sharedInstance = nil;
       }
     }
     if (foundKey) {
-      pidNumber = [mountedVolumesPIDs objectForKey:foundKey];
+      pidNumber = [[[mountedVolumesPIDs objectForKey:foundKey] retain] autorelease];
     }
   }
 
-  /* Kill process as last resort if proper unmount failed */
-  if (!unmountSuccess && foundKey) {
-    if (pidNumber) {
-      int pid = [pidNumber intValue];
-      
-      if (kill(pid, SIGKILL) == 0) {
-        /* Brief wait for process to die, but non-blocking approach */
-        int waitCount = 0;
-        while (waitCount < 20 && kill(pid, 0) == 0) {
-          usleep(100000); /* 0.1 seconds */
-          waitCount++;
-        }
-        if (kill(pid, 0) != 0) {
-          unmountSuccess = YES;
-        } else {
-        }
-      } else {
-        int killError = errno;
-        if (killError == ESRCH) {
-          unmountSuccess = YES;
-        } else {
-        }
-      }
-    } else {
-    }
-  } else if (!foundKey) {
+  /* The FUSE process serving the image unmounts it when asked to end; it
+   * is done once the mount table no longer lists it. Anything else is
+   * unmounted with umount, through sudo where needed. */
+  BOOL unmountSuccess = NO;
+  if (pidNumber && kill([pidNumber intValue], SIGTERM) == 0) {
+    unmountSuccess = [GWVolumeID waitUntilUnmounted:mountPath within:UnmountGrace];
   }
-  
   if (!unmountSuccess) {
+    unmountSuccess = [GWUnmountHelper unmountPath:mountPath eject:NO];
   }
-  
+
   if (unmountSuccess) {
     /* Clean up tracking data */
     @synchronized(self) {
@@ -1209,26 +1187,9 @@ static VolumeManager *sharedInstance = nil;
     } @catch (NSException *e) {
     }
     
-    /* Attempt to remove empty mount directory (non-recursively) */
-    BOOL directoryRemoved = NO;
-    @try {
-      NSError *contentsErr = nil;
-      NSArray *contents = [fm contentsOfDirectoryAtPath:mountPath error:&contentsErr];
-      
-      if (contentsErr) {
-        /* Try to remove anyway - might be already unmounted */
-        if (rmdir(GW_FSREP(mountPath)) == 0) {
-          directoryRemoved = YES;
-        }
-      } else if (contents && [contents count] == 0) {
-        if (rmdir(GW_FSREP(mountPath)) == 0) {
-          directoryRemoved = YES;
-        } else {
-        }
-      } else {
-      }
-    } @catch (NSException *e) {
-    }
+    /* The mount point goes if it is empty: rmdir refuses anything else,
+     * with no listing that a volume still mounted could hang. */
+    BOOL directoryRemoved = (rmdir(GW_FSREP(mountPath)) == 0);
     
     /* Only remove desktop icon AFTER directory successfully removed */
     if (directoryRemoved) {

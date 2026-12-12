@@ -550,4 +550,20 @@ static NSString *resolvedPath(NSString *path)
   return gone;
 }
 
++ (BOOL)waitUntilUnmounted:(NSString *)path within:(NSTimeInterval)limit
+{
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: limit];
+  NSArray *paths = [NSArray arrayWithObject: path];
+
+  while ([[self pathsNoLongerMounted: paths inTable: nil] count] == 0)
+    {
+      if ([end timeIntervalSinceNow] <= 0)
+        {
+          return NO;
+        }
+      usleep(20000);
+    }
+  return YES;
+}
+
 @end
