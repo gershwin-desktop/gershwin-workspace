@@ -30,5 +30,5 @@ UNDO_LIB_DIRS = $(CURDIR)/../../FSNode/FSNode.framework/Versions/Current \
                 $(CURDIR)/../../GSMetadata/obj \
                 $(CURDIR)/../../DSStore/obj
 $(foreach t,$(TEST_TOOL_NAME),$(eval $(t)_OBJC_FILES += $(UNDO_SOURCES)))
-$(foreach t,$(TEST_TOOL_NAME),$(eval $(t)_TOOL_LIBS += $(addprefix -L,$(UNDO_LIB_DIRS)) -lFSNode -lGSMetadata -lDSStore -lgnustep-gui -ldispatch))
+$(foreach t,$(TEST_TOOL_NAME),$(eval $(t)_TOOL_LIBS += $(addprefix -L,$(UNDO_LIB_DIRS)) -lFSNode -lGSMetadata -lDSStore -lgnustep-gui))
 ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags $(addprefix -Wl$(comma)-rpath$(comma),$(UNDO_LIB_DIRS))

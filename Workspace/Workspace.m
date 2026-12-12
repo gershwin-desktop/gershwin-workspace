@@ -42,9 +42,6 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepGUI/GSInfoPanel.h>
 #import <GNUstepBase/GNUstep.h>
-#ifndef _WIN32
-#import <dispatch/dispatch.h>
-#endif
 
 #import "GWFunctions.h"
 #import "FSNodeRep.h"

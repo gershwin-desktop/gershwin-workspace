@@ -43,9 +43,6 @@ Workspace_HAS_RESOURCE_BUNDLE = yes
 ADDITIONAL_GUI_LIBS += -lFSNode
 ADDITIONAL_GUI_LIBS += -lInspector
 ADDITIONAL_GUI_LIBS += -lOperation
-ifneq ($(findstring mingw,$(GNUSTEP_TARGET_OS)),mingw)
-  ADDITIONAL_GUI_LIBS += -ldispatch
-endif
 ADDITIONAL_GUI_LIBS += -lDSStore
 ADDITIONAL_GUI_LIBS += -lGSMetadata
 ADDITIONAL_GUI_LIBS += -larchive

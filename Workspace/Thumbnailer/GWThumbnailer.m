@@ -28,9 +28,6 @@
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
-#ifndef _WIN32
-#import <dispatch/dispatch.h>
-#endif
 #import "GWThumbnailer.h"
 #import "GWThumbnailStore.h"
 

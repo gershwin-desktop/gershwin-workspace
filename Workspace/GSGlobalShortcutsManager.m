@@ -10,7 +10,6 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSAlert.h>
 #ifndef _WIN32
-#import <dispatch/dispatch.h>
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
 #include <X11/XKBlib.h>

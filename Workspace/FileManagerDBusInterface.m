@@ -11,7 +11,6 @@
 #import "../FSNode/FSNode.h"
 #import "FileViewer/GWViewersManager.h"
 #import "Desktop/GWDesktopManager.h"
-#import <dispatch/dispatch.h>
 #include <unistd.h>
 #include <string.h>
 #include <stdlib.h>

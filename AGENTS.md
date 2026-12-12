@@ -7,7 +7,7 @@ GNUstep Objective-C aggregate project: Gershwin's Workspace Manager / file manag
 - `make` at the repo root aggregates SUBPROJECTS in order (DSStore, GSMetadata, FSNode, DBKit, Tools, Inspector, Operation, Workspace; `GWMetadata` is appended only when `BUILD_GWMETADATA=1`, from configure). `PACKAGE_NEEDS_CONFIGURE=YES` reruns `./configure` as needed. `configure.ac` is the source; the root `configure`, root `GNUmakefile`, `Workspace/GNUmakefile` and `Tools/fswatcher/GNUmakefile` are generated and gitignored - edit the `GNUmakefile.in`/`configure.ac` templates instead.
 - Install is SYSTEM-domain only (`GNUSTEP_INSTALLATION_DOMAIN = SYSTEM` in every GNUmakefile): `sudo make install`. Never to LOCAL. After install, have the user restart Workspace, and verify nothing landed in `/Local`.
 - Zero build warnings is the bar (`-Wall`); run `make clean && make` before finishing. Must build on Linux, FreeBSD and OpenBSD.
-- libdispatch/GCD is unreliable - do not add new usage (existing use: `Workspace/AppImageIconProvider.m`).
+- libdispatch/GCD is unreliable - do not add new usage (only `Tools/ddbd` still uses it; Workspace and its frameworks no longer link it).
 
 ## Formatting and static analysis
 

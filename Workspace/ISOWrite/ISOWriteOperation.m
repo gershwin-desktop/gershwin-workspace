@@ -15,9 +15,6 @@
 
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
-#ifndef _WIN32
-#import <dispatch/dispatch.h>
-#endif
 
 #import <sys/stat.h>
 #ifndef _WIN32

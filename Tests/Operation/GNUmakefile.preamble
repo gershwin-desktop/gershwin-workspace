@@ -30,7 +30,7 @@ FILEOP_OBJC_FILES = ../../Operation/FileOpInfo.m \
                                                ../../Operation/GWPrivilegedExecutor.m \
                                                ../../Operation/GWFileOperationHelper.m
 FILEOP_TOOL_LIBS = -L../../FSNode/FSNode.framework/Versions/Current \
-                                              -lFSNode -lgnustep-gui -ldispatch
+                                              -lFSNode -lgnustep-gui
 t_FileOpInfoConfirmText_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpInfoConfirmText_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoStopIsPerOperation_OBJC_FILES += $(FILEOP_OBJC_FILES)

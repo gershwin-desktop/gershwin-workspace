@@ -26,9 +26,6 @@
 
 #import <AppKit/AppKit.h>
 #include <GNUstepGUI/GSDisplayServer.h>
-#ifndef _WIN32
-#import <dispatch/dispatch.h>
-#endif
 #import "GWDesktopManager.h"
 #import "GWDesktopWindow.h"
 #import "GWDesktopView.h"
