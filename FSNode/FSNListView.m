@@ -175,6 +175,8 @@ columnTypeByColumnId(void)
 - (void)updateSortIndicators;
 - (void)resortPreservingSelection;
 - (void)fitColumnsToView;
+- (NSArray *)columnWidths;
+- (void)refitColumnsIfUntouched;
 - (void)postOptionChange:(NSString *)option;
 - (NSComparisonResult)compareRep:(FSNListViewNodeRep *)r1
                          withRep:(FSNListViewNodeRep *)r2
@@ -655,6 +657,7 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
   RELEASE (sizeCalculator);
   RELEASE (columnDirections);
   RELEASE (hiddenColumnWidths);
+  RELEASE (fittedWidths);
 
   [super dealloc];
 }
@@ -968,6 +971,7 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
   excess = NSMaxX ([listView rectOfColumn: count - 1]) - NSWidth ([clip bounds]);
   if (excess <= 0)
     {
+      ASSIGN (fittedWidths, [self columnWidths]);
       return;
     }
 
@@ -1012,6 +1016,33 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
               [c setWidth: [c width] - ([c width] - [c minWidth]) * share];
             }
         }
+    }
+  ASSIGN (fittedWidths, [self columnWidths]);
+}
+
+/* The widths of all columns but the last, which the table itself sizes to
+ * the view (-sizeLastColumnToFit) and so tells nothing of the user. */
+- (NSArray *)columnWidths
+{
+  NSArray *columns = [listView tableColumns];
+  NSMutableArray *widths = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i + 1 < [columns count]; i++)
+    {
+      [widths addObject: [NSNumber numberWithFloat: [[columns objectAtIndex: i] width]]];
+    }
+  return widths;
+}
+
+/* Rows that come in later, as search results do, can make the list scroll
+ * and take the width of the scroller: columns that are still as the last
+ * fit left them are fitted again.  Ones the user resized are left alone. */
+- (void)refitColumnsIfUntouched
+{
+  if (fittedWidths != nil && [fittedWidths isEqual: [self columnWidths]])
+    {
+      [self fitColumnsToView];
     }
 }
 
@@ -2683,6 +2714,10 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
     {
       [self fitColumnsToView];
     }
+  else if (keepinfo == NO)
+    {
+      DESTROY (fittedWidths);
+    }
   [self enqueueUndecoratedReps];
   [self startSizeCalculation];
 
@@ -2718,6 +2753,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   }
   generation++;
   [self reloadRowsKeepingSelection];
+  [self refitColumnsIfUntouched];
 }
 
 - (void)removeRowsForPaths:(NSArray *)paths

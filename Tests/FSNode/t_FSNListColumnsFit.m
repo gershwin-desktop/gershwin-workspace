@@ -239,6 +239,61 @@ int main(void)
   }
   END_SET("a folder with more items than the view shows")
 
+  START_SET("rows that come in after the list is shown")
+  /* Search results arrive after the list is up: once they make it scroll,
+   * the columns are fitted again, unless the user has resized them. */
+  {
+    NSString *empty = [dir stringByAppendingPathComponent:@"empty"];
+    NSString *many = [dir stringByAppendingPathComponent:@"many"];
+    NSMutableArray *nodes = [NSMutableArray array];
+    FSNListViewDataSource *ds;
+    int i;
+
+    [fm createDirectoryAtPath:empty withIntermediateDirectories:YES attributes:nil error:NULL];
+    for (i = 0; i < 60; i++) {
+      [nodes
+          addObject:[FSNode
+                        nodeWithPath:[many
+                                         stringByAppendingPathComponent:[NSString
+                                                                            stringWithFormat:@"f%d",
+                                                                                             i]]]];
+    }
+    scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 700, 400)];
+    [scroll setHasVerticalScroller:YES];
+    [scroll setHasHorizontalScroller:YES];
+    [scroll setAutohidesScrollers:YES];
+    view = [[FSNListView alloc] initWithFrame:[[scroll contentView] bounds]
+                              dataSourceClass:[FSNListViewDataSource class]];
+    [scroll setDocumentView:view];
+    [view showContentsOfNode:[FSNode nodeWithPath:empty]];
+    ds = (FSNListViewDataSource *)[view dataSource];
+    [ds addRowsForNodes:[nodes subarrayWithRange:NSMakeRange(0, 30)]];
+    [ds addRowsForNodes:[nodes subarrayWithRange:NSMakeRange(30, 30)]];
+    [scroll tile];
+    PASS(columnsEnd(view) <= visibleWidth(scroll) + 0.5,
+         "every column is in sight beside the scroller (%.0f of %.0f)", columnsEnd(view),
+         visibleWidth(scroll));
+    RELEASE(view);
+    RELEASE(scroll);
+
+    scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 700, 400)];
+    [scroll setHasVerticalScroller:YES];
+    [scroll setHasHorizontalScroller:YES];
+    [scroll setAutohidesScrollers:YES];
+    view = [[FSNListView alloc] initWithFrame:[[scroll contentView] bounds]
+                              dataSourceClass:[FSNListViewDataSource class]];
+    [scroll setDocumentView:view];
+    [view showContentsOfNode:[FSNode nodeWithPath:empty]];
+    ds = (FSNListViewDataSource *)[view dataSource];
+    [[[view tableColumns] objectAtIndex:0] setWidth:400];
+    [ds addRowsForNodes:nodes];
+    PASS([[[view tableColumns] objectAtIndex:0] width] == 400,
+         "a width the user set stays as it is");
+    RELEASE(view);
+    RELEASE(scroll);
+  }
+  END_SET("rows that come in after the list is shown")
+
   START_SET("a view too narrow for every column")
   view = listIn(&scroll, 300, dir);
   PASS(noneUnderMinimum(view), "no column goes under its minimum; the list scrolls instead");
