@@ -397,10 +397,10 @@ static NSBundle *stringsBundle = nil;
                                                            source: source
                                                       destination: destination];
 
-      if (NSRunAlertPanel(title, msg, 
+      if (NSRunAlertPanel(title, @"%@", 
                           NSLocalizedString(@"OK", @""), 
                           NSLocalizedString(@"Cancel", @""), 
-                          nil) != NSAlertDefaultReturn) {
+                          nil, msg) != NSAlertDefaultReturn) {
         [self endOperation];
         return;
       }

@@ -1007,9 +1007,9 @@ void showAlertNoPermission(Class c, NSString *name)
 void FSNShowCannotOpenAlert(NSString *name)
 {
   NSRunAlertPanel(NSLocalizedString(@"Error", @""),
-                  [NSString stringWithFormat: NSLocalizedString(@"Can't open %@!", @""), name],
+                  NSLocalizedString(@"Can't open %@!", @""),
                   NSLocalizedString(@"OK", @""),
-                  nil, nil);
+                  nil, nil, name);
 }
 
 NSRect FSNIconRectInCellFrame(NSRect cellFrame, NSSize iconSize)

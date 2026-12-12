@@ -2021,10 +2021,10 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     NSString *msg2 = NSLocalizedString(@"items?", @"");
   
     if (NSRunAlertPanel(nil,
-                        [NSString stringWithFormat: @"%@ %lu %@", msg1, (unsigned long)count, msg2],
+                        @"%@ %lu %@",
                 NSLocalizedString(@"Cancel", @""),
                 NSLocalizedString(@"Yes", @""),
-                nil)) {
+                nil, msg1, (unsigned long)count, msg2)) {
       return;
     }
   }
@@ -2316,11 +2316,10 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       NS_HANDLER
         {
           NSRunAlertPanel(NSLocalizedString(@"error", @""), 
-              [NSString stringWithFormat: @"Error mounting network service: %@", 
-               [localException reason]],
+              @"Error mounting network service: %@",
                                             NSLocalizedString(@"OK", @""), 
                                             nil, 
-                                            nil);
+                                            nil, [localException reason]);
           return NO;
         }
       NS_ENDHANDLER
@@ -3111,7 +3110,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
       NSMutableDictionary *notifObj = [NSMutableDictionary dictionaryWithCapacity: 1];		
       NSString *basePath = [path stringByDeletingLastPathComponent];
 		
-      NSRunAlertPanel(err, [NSString stringWithFormat: @"%@%@", path, msg], buttstr, nil, nil);   
+      NSRunAlertPanel(err, @"%@%@", buttstr, nil, nil, path, msg);   
 
       [notifObj setObject: NSWorkspaceDestroyOperation forKey: @"operation"];	
       [notifObj setObject: basePath forKey: @"source"];	
@@ -3791,8 +3790,8 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [task setEnvironment: GWEnvironmentWithScaleFactor(nil)];
   if (![task launchAndReturnError: &error]) {
     NSRunAlertPanel(NSLocalizedString(@"Error", @""),
-                    [NSString stringWithFormat: _(@"Could not open URL:\n\n%@"), url],
-                    _(@"OK"), nil, nil);
+                    _(@"Could not open URL:\n\n%@"),
+                    _(@"OK"), nil, nil, url);
   }
   RELEASE (task);
 }
@@ -4099,10 +4098,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
                       errorMessage);
     } else {
       NSRunAlertPanel(NSLocalizedString(@"Connection Failed", @""),
-                      [NSString stringWithFormat:
-                       NSLocalizedString(@"Could not connect to %@\n\nCheck the hostname and try again.", @""),
-                       hostname],
-                      _(@"OK"), nil, nil);
+                      NSLocalizedString(@"Could not connect to %@\n\nCheck the hostname and try again.", @""),
+                      _(@"OK"), nil, nil, hostname);
     }
   }
 }
@@ -4281,8 +4278,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
     [self openSelectedPaths: [NSArray arrayWithObject: utilitiesPath] newViewer: YES];
   } else {
     NSRunAlertPanel(NSLocalizedString(@"Error", @""), 
-                    [NSString stringWithFormat: _(@"The Utilities folder could not be found at:\n\n%@"), utilitiesPath], 
-                    _(@"OK"), nil, nil);
+                    _(@"The Utilities folder could not be found at:\n\n%@"), 
+                    _(@"OK"), nil, nil, utilitiesPath);
   }
 }
 
@@ -4754,10 +4751,10 @@ static NSString *GWGoToFolderPath(NSString *typed)
       NSString *msg2 = NSLocalizedString(@"items?", @"");
 
       if (NSRunAlertPanel(nil,
-                          [NSString stringWithFormat: @"%@ %lu %@", msg1, (unsigned long)count, msg2],
+                          @"%@ %lu %@",
                   NSLocalizedString(@"Cancel", @""),
                   NSLocalizedString(@"Yes", @""),
-                  nil)) {
+                  nil, msg1, (unsigned long)count, msg2)) {
         return;
       }
     }
@@ -6292,7 +6289,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
     NSString *err = NSLocalizedString(@"Error", @"");
     NSString *msg = NSLocalizedString(@"You are not allowed to umount\n", @"");
     NSString *buttstr = NSLocalizedString(@"Continue", @"");
-    NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, path], buttstr, nil, nil);
+    NSRunAlertPanel(err, @"%@ \"%@\"!\n", buttstr, nil, nil, msg, path);
   }
   
   [dtopManager unlockVolumeAtPath: path];

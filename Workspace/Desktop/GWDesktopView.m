@@ -380,8 +380,8 @@ static CGFloat desktopScaleFactor(void)
     }
 
   NSRunAlertPanel(NSLocalizedString(@"Volume Removed Unexpectedly", @""),
-                  message,
-                  NSLocalizedString(@"OK", @""), nil, nil);
+                  @"%@",
+                  NSLocalizedString(@"OK", @""), nil, nil, message);
 }
 
 - (void)showMountedVolumes

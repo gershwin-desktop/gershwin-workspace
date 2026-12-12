@@ -36,8 +36,9 @@ static void showInvalidNameAlert(NSString *newName)
 {
   NSRunAlertPanel(
       [NSString stringWithFormat:FSNRenameText(@"The name \"%@\" can't be used."), newName],
-      FSNRenameText(@"Try using a name with fewer characters or no punctuation marks."),
-      FSNRenameText(@"OK"), nil, nil);
+      @"%@",
+      FSNRenameText(@"OK"), nil, nil,
+      FSNRenameText(@"Try using a name with fewer characters or no punctuation marks."));
 }
 
 @interface FSNRenameController (Private)
@@ -300,8 +301,9 @@ doCommandBySelector:(SEL)command
   if ([FSNRenamePolicy needsHiddenNameConfirmation: newName oldName: oldName])
     {
       if (NSRunAlertPanel(FSNRenameText(@"Are you sure you want to use a name that begins with a dot \".\"?"),
-                          FSNRenameText(@"These names are reserved for the system. If you continue, the item will be hidden."),
-                          FSNRenameText(@"OK"), FSNRenameText(@"Cancel"), nil) != NSAlertDefaultReturn)
+                          @"%@",
+                          FSNRenameText(@"OK"), FSNRenameText(@"Cancel"), nil,
+                          FSNRenameText(@"These names are reserved for the system. If you continue, the item will be hidden.")) != NSAlertDefaultReturn)
         return;
     }
 
@@ -329,9 +331,10 @@ doCommandBySelector:(SEL)command
 
       /* Keeping is the default, as in the reference. */
       if (NSRunAlertPanel(question,
-                          FSNRenameText(@"If you make this change, your document may open in a different application."),
+                          @"%@",
                           [NSString stringWithFormat: FSNRenameText(@"Keep .%@"), oldExt],
-                          useButton, nil) == NSAlertDefaultReturn)
+                          useButton, nil,
+                          FSNRenameText(@"If you make this change, your document may open in a different application.")) == NSAlertDefaultReturn)
         {
           newName = [FSNRenamePolicy name: newName keepingExtensionOf: oldName];
           if ([newName isEqualToString: oldName])
@@ -344,12 +347,12 @@ doCommandBySelector:(SEL)command
       /* Some extensions turn a folder into a package that shows as one
          file; the user is asked before that happens. */
       if (NSRunAlertPanel(@"",
-                          [NSString stringWithFormat: @"%@\"%@\" %@%@",
-                                    FSNRenameText(@"Are you sure you want to add the extension"),
-                                    [newName pathExtension],
-                                    FSNRenameText(@"to the end of the name?"),
-                                    FSNRenameText(@"\nif you make this change, your folder may appear as a single file.")],
-                          FSNRenameText(@"Cancel"), FSNRenameText(@"OK"), nil) == NSAlertDefaultReturn)
+                          @"%@\"%@\" %@%@",
+                          FSNRenameText(@"Cancel"), FSNRenameText(@"OK"), nil,
+                          FSNRenameText(@"Are you sure you want to add the extension"),
+                          [newName pathExtension],
+                          FSNRenameText(@"to the end of the name?"),
+                          FSNRenameText(@"\nif you make this change, your folder may appear as a single file.")) == NSAlertDefaultReturn)
         return;
     }
 

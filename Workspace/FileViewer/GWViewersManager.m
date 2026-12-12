@@ -961,10 +961,10 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
       NSString *msg2 = NSLocalizedString(@"items?", @"");
 
       if (NSRunAlertPanel(nil,
-                          [NSString stringWithFormat: @"%@ %"PRIuPTR" %@", msg1, count, msg2],
+                          @"%@ %"PRIuPTR" %@",
                           NSLocalizedString(@"Cancel", @""),
                           NSLocalizedString(@"Yes", @""),
-                          nil))
+                          nil, msg1, count, msg2))
         {
           return;
         }

@@ -2066,10 +2066,10 @@ constrainMinCoordinate:(CGFloat)proposedMin
         NSString *msg2 = NSLocalizedString(@"items?", @"");
 
         if (NSRunAlertPanel(nil,
-                            [NSString stringWithFormat: @"%@ %lu %@", msg1, (unsigned long)count, msg2],
+                            @"%@ %lu %@",
                     NSLocalizedString(@"Cancel", @""),
                     NSLocalizedString(@"Yes", @""),
-                    nil)) {
+                    nil, msg1, (unsigned long)count, msg2)) {
           return;
         }
       }

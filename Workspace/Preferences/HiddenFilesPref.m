@@ -439,9 +439,9 @@ if (sz.height < 0) sz.height = 0
       message = [message stringByAppendingString: [currentNode name]]; 
       
       NSRunAlertPanel(NSLocalizedString(@"Error", @""), 
-                      message, 
+                      @"%@", 
                       NSLocalizedString(@"Continue", @""), 
-                      nil, nil);
+                      nil, nil, message);
       return;
     }
   else {

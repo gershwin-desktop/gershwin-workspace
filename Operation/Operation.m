@@ -477,7 +477,7 @@
       NSMutableDictionary *notifObj = [NSMutableDictionary dictionaryWithCapacity: 1];		
       NSString *basePath = [chpath stringByDeletingLastPathComponent];
       
-      NSRunAlertPanel(err, [NSString stringWithFormat: @"%@%@", chpath, msg], buttstr, nil, nil);   
+      NSRunAlertPanel(err, @"%@%@", buttstr, nil, nil, chpath, msg);   
       
       [notifObj setObject: NSWorkspaceDestroyOperation forKey: @"operation"];	
       [notifObj setObject: basePath forKey: @"source"];	
@@ -542,7 +542,7 @@
 
               if (protected)
                 {
-                  NSRunAlertPanel(err, [NSString stringWithFormat: @"%@%@", path, msg], buttstr, nil, nil);
+                  NSRunAlertPanel(err, @"%@%@", buttstr, nil, nil, path, msg);
                   return NO;
                 }
             }        

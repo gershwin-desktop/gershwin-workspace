@@ -136,11 +136,10 @@ static NSString *nibName = @"DefEditorPref";
   
   if (([node isValid] == NO) || ([node isApplication] == NO)) {
     NSRunAlertPanel(nil, 
-        [NSString stringWithFormat: @"%@ %@", 
-                [node name], NSLocalizedString(@"is not a valid application!", @"")], 
+        @"%@ %@", 
                             @"Continue", 
                             nil, 
-                            nil);  
+                            nil, [node name], NSLocalizedString(@"is not a valid application!", @""));  
     return;
   }	
       
@@ -176,11 +175,10 @@ static NSString *nibName = @"DefEditorPref";
                       userInfo: nil];
   } else {
     NSRunAlertPanel(nil, 
-        [NSString stringWithFormat: @"%@ %@", 
-                editor, NSLocalizedString(@"seems not a valid application!", @"")], 
+        @"%@ %@", 
                             @"Continue", 
                             nil, 
-                            nil);    
+                            nil, editor, NSLocalizedString(@"seems not a valid application!", @""));    
   }
 }
 
