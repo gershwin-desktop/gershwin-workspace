@@ -1353,3 +1353,4 @@
 /* The status bar under a folder's contents. */
 "%lu of %lu selected" = "%lu di %lu selezionati";
 "%@, %@ available" = "%@, %@ disponibili";
+"Empty" = "Svuota";

@@ -39,6 +39,7 @@
 #import "GWViewerSidebar.h"
 #import "GWViewerIconsPath.h"
 #import "GWViewerToolbar.h"
+#import "GWTrashBar.h"
 #import "Workspace.h"
 #import "GWFunctions.h"
 #import "GWAlignLogically.h"
@@ -658,6 +659,14 @@ static BOOL hasLastExtents_ = NO;
     [[search bar] setFrame:bar];
     l.content = list;
   }
+  if (trashBar != nil) {
+    NSRect bar;
+    NSRect list;
+
+    GWViewerSearchBarLayout(l.content, [GWTrashBar preferredHeight], &bar, &list);
+    [trashBar setFrame:bar];
+    l.content = list;
+  }
   [nviewScroll setFrame: l.content];
   /* Without the bars or the preview pane the content reaches the window's
    * corner, and so the grow box. */
@@ -1257,6 +1266,41 @@ static BOOL hasLastExtents_ = NO;
   if (showStatusBar) {
     [statusBar setText: [self statusBarText]];
   }
+  [trashBar setCanEmpty: [[nodeView reps] count] > 0];
+}
+
+/* A window showing the Trash has a bar over its items with a button that
+ * empties it, as long as it is not showing search results. */
+- (void)updateTrashBar
+{
+  BOOL inTrash = (search == nil
+                  && [[[nodeView shownNode] path] isEqual: [gworkspace trashPath]]);
+
+  if (inTrash == (trashBar != nil)) {
+    return;
+  }
+  if (inTrash) {
+    trashBar = [[GWTrashBar alloc] initWithFrame: NSMakeRect(0, 0, NSWidth([lowBox bounds]),
+                                                             [GWTrashBar preferredHeight])
+                                          target: gworkspace
+                                          action: @selector(emptyTrash:)];
+    [lowBox addSubview: trashBar];
+    [trashBar release];
+  }
+  else {
+    [trashBar removeFromSuperview];
+    trashBar = nil;
+  }
+  [self updatePreviewPaneForCurrentType];
+  [self updeateInfoLabels];
+}
+
+/* Every change of the folder shown retitles the window, so the Trash's
+ * bar follows it here. */
+- (void)setWindowTitleForNode:(FSNode *)node
+{
+  [super setWindowTitleForNode: node];
+  [self updateTrashBar];
 }
 
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: BSD-2-Clause OR GPL-3.0-or-later
  */
 
+#import <AppKit/AppKit.h>
 #import "GWViewerChrome.h"
 
 NSString *const GWViewerChromeDidChangeNotification = @"GWViewerChromeDidChangeNotification";
@@ -48,6 +49,14 @@ setShownForKey(NSString *key, BOOL flag)
 + (void)setShowsStatusBar:(BOOL)flag
 {
   setShownForKey(GWShowStatusBarKey, flag);
+}
+
++ (void)drawBarInBounds:(NSRect)bounds dirtyRect:(NSRect)rect
+{
+  [[NSColor windowBackgroundColor] set];
+  NSRectFill(rect);
+  [[NSColor controlShadowColor] set];
+  NSRectFill(NSMakeRect(NSMinX(bounds), NSMaxY(bounds) - 1, NSWidth(bounds), 1));
 }
 
 @end

@@ -1390,3 +1390,4 @@
 /* The status bar under a folder's contents. */
 "%lu of %lu selected" = "%lu van %lu geselecteerd";
 "%@, %@ available" = "%@, %@ beschikbaar";
+"Empty" = "Legen";

@@ -122,3 +122,6 @@ t_GWSidebarVolumes_TOOL_LIBS += -lFSNode -lgnustep-gui
 # t_GWFolderTitle compiles GWFolderTitle.m in-process; it names folders
 # through FSNode.
 t_GWFolderTitle_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# t_GWTrashBar compiles GWTrashBar.m and GWViewerChrome.m in-process.
+t_GWTrashBar_TOOL_LIBS += -lgnustep-gui

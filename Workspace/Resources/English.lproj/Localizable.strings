@@ -1258,3 +1258,4 @@
 /* The status bar under a folder's contents. */
 "%lu of %lu selected" = "%lu of %lu selected";
 "%@, %@ available" = "%@, %@ available";
+"Empty" = "Empty";

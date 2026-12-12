@@ -161,6 +161,7 @@ FileViewer/GWViewerSidebar.m \
 FileViewer/GWSidebarCell.m \
 FileViewer/GWSidebarVolumes.m \
 FileViewer/GWFolderTitle.m \
+FileViewer/GWTrashBar.m \
 FileViewer/GWViewerSplit.m \
 FileViewer/GWViewerScrollView.m \
 FileViewer/GWViewerIconsPath.m \

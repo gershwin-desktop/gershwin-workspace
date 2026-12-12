@@ -6,6 +6,7 @@
 
 #import "GWSearchBar.h"
 #import "AppearanceMetrics.h"
+#import "GWViewerChrome.h"
 #import "FindModuleView.h"
 #import "FinderModulesProtocol.h"
 
@@ -275,13 +276,7 @@ static NSArray *moduleClasses(void)
 
 - (void)drawRect:(NSRect)rect
 {
-  NSRect b = [self bounds];
-
-  [[NSColor windowBackgroundColor] set];
-  NSRectFill(rect);
-  /* A line under the bar parts it from the list, as under a toolbar. */
-  [[NSColor controlShadowColor] set];
-  NSRectFill(NSMakeRect(NSMinX(b), NSMaxY(b) - 1, NSWidth(b), 1));
+  [GWViewerChrome drawBarInBounds:[self bounds] dirtyRect:rect];
 }
 
 - (CGFloat)rowHeight

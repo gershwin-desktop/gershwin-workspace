@@ -21,4 +21,9 @@ extern NSString *const GWViewerChromeDidChangeNotification;
 + (BOOL)showsStatusBar;
 + (void)setShowsStatusBar:(BOOL)flag;
 
+/* The face of a bar across the top of a window's contents, as the search
+ * bar and the Trash's: the window's background, and a line along its
+ * lower edge to part it from the items. For flipped views. */
++ (void)drawBarInBounds:(NSRect)bounds dirtyRect:(NSRect)rect;
+
 @end

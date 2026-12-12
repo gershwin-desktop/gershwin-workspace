@@ -42,6 +42,7 @@
 @class GWViewerToolbar;
 @class GWViewerItemFlow;
 @class GWSearchController;
+@class GWTrashBar;
 @class GWSearchQuery;
 @class NSView;
 @class Workspace;
@@ -83,6 +84,8 @@
   /* Set while the window shows search results in place of a folder; the
    * folder and its view come back when the search ends. */
   GWSearchController *search;
+  /* Over the items while the window shows the Trash; lowBox holds it. */
+  GWTrashBar *trashBar;
   FSNode *folderBeforeSearch;
   GWViewType viewTypeBeforeSearch;
 }

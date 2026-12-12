@@ -1415,3 +1415,4 @@ for";
 /* The status bar under a folder's contents. */
 "%lu of %lu selected" = "%lu de %lu selecionados";
 "%@, %@ available" = "%@, %@ disponíveis";
+"Empty" = "Esvaziar";
