@@ -238,7 +238,7 @@
 
 - (int)compareAccordingToCrDate:(id)aIcon;
 
-/* Labelled items before unlabelled ones, by label index. */
+/* In the order of FSNCompareLabels (unlabeled items first), then by name. */
 - (int)compareAccordingToLabel:(id)aIcon;
 
 /* The localized name of the icon's label, nil without one. */

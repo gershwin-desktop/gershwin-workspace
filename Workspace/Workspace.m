@@ -667,8 +667,8 @@ static void GWEndMenuBuilding(NSMenu *menu)
   [menuItem setTarget:self]; [menuItem setTag: 5];
   menuItem = [subMenu addItemWithTitle:_(@"Size") action:@selector(cleanUpBy:) keyEquivalent:@""];
   [menuItem setTarget:self]; [menuItem setTag: 3];
-  menuItem = [subMenu addItemWithTitle:_(@"Tags") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 0];
+  menuItem = [subMenu addItemWithTitle:_(@"Label") action:@selector(cleanUpBy:) keyEquivalent:@""];
+  [menuItem setTarget:self]; [menuItem setTag: 6];
   
   menuItem = [menu addItemWithTitle:_(@"Arrange Logically") action:@selector(alignLogically:) keyEquivalent:@""];
   [menuItem setTarget:self];
@@ -5576,6 +5576,9 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
             sortSel = @selector(compareAccordingToSize:); break;
     case 5: sortType = FSNInfoDateType;  /* creation date */
             sortSel = @selector(compareAccordingToCrDate:); break;
+    /* The label is no order a folder keeps, so its own order stays by name. */
+    case 6: sortType = FSNInfoNameType;
+            sortSel = @selector(compareAccordingToLabel:); break;
     default: sortType = FSNInfoNameType; break;
     }
 

@@ -2130,8 +2130,12 @@ static NSMutableDictionary *badgeIconsByPath = nil;
  * which is not the order of the label numbers. */
 - (int)compareAccordingToLabel:(id)aIcon
 {
-  return FSNCompareLabels ([self labelIndex], [self labelName],
-                           [aIcon labelIndex], [aIcon labelName]);
+  int result = FSNCompareLabels ([self labelIndex], [self labelName],
+                                 [aIcon labelIndex], [aIcon labelName]);
+
+  /* Among items of one label the name decides, as everywhere items are put
+     in order, so the same items always come out in the same order. */
+  return (result != NSOrderedSame) ? result : [self compareAccordingToName: aIcon];
 }
 
 - (int)compareAccordingToOwner:(id)aIcon
