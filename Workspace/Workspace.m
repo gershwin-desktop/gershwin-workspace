@@ -47,6 +47,7 @@
 
 #import "GWFunctions.h"
 #import "GWToolPath.h"
+#import "GWDetachedCommand.h"
 #import "FSNodeRep.h"
 #import "FSNSpringLoader.h"
 #import "FSNFunctions.h"
@@ -1102,19 +1103,19 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
                     
     NSPerformService(@"Terminal/Open shell here", pboard);  
                       
-  } else {  
-	  NSTask *task = [NSTask new];
+  } else {
+    /* The preference may name the terminal by itself or by full path. */
+    NSString *xterm = [defXterm isAbsolutePath] ? defXterm : GWPathOfTool(defXterm);
+    NSMutableArray *argv = [NSMutableArray array];
 
-	  AUTORELEASE (task);
-	  [task setCurrentDirectoryPath: dirPath];			
-	  [task setLaunchPath: defXterm];
-
-    if (defXtermArgs) {
-	    NSArray *args = [defXtermArgs componentsSeparatedByString: @" "];
-	    [task setArguments: args];
+    if (xterm == nil) {
+      return;
     }
-
-	  [task launch];
+    [argv addObject: xterm];
+    if (defXtermArgs) {
+      [argv addObjectsFromArray: [defXtermArgs componentsSeparatedByString: @" "]];
+    }
+    [GWDetachedCommand launchArguments: argv inDirectory: dirPath];
   }
 }
 
@@ -2129,23 +2130,20 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   RELEASE (alert);
 }
 
-/* The browser comes up through xdg-open; it gets QT_SCALE_FACTOR like any
- * application launched from the desktop, so a Qt browser is drawn at the
- * desktop's scale. */
+/* The browser comes up through xdg-open, started like any application
+ * launched from the desktop, so a Qt browser is drawn at the desktop's
+ * scale. */
 - (void)openURLInBrowser:(NSString *)url
 {
-  NSTask *task = [NSTask new];
-  NSError *error = nil;
+  NSString *xdgOpen = GWPathOfTool(@"xdg-open");
 
-  [task setLaunchPath: GWPathOfTool(@"xdg-open")];
-  [task setArguments: [NSArray arrayWithObject: url]];
-  [task setEnvironment: GWEnvironmentWithScaleFactor(nil)];
-  if (![task launchAndReturnError: &error]) {
+  if (xdgOpen == nil
+      || [GWDetachedCommand launchArguments: [NSArray arrayWithObjects:
+                                                       xdgOpen, url, nil]] == NO) {
     NSRunAlertPanel(NSLocalizedString(@"Error", @""),
                     _(@"Could not open URL:\n\n%@"),
                     _(@"OK"), nil, nil, url);
   }
-  RELEASE (task);
 }
 
 - (void)openGershwinHelp:(id)sender
