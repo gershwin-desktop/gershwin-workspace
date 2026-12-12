@@ -253,7 +253,12 @@ static NSString *accessTitle(InfoAccess access)
 
   [scroll setBorderType:NSBezelBorder];
   [scroll setHasVerticalScroller:YES];
+  /* A field until the comment outgrows it, without an empty scroller. */
+  [scroll setAutohidesScrollers:YES];
   _commentView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, content.width, content.height)];
+  [_commentView setAutoresizingMask:NSViewWidthSizable];
+  [_commentView setMinSize:NSMakeSize(0, content.height)];
+  [_commentView setMaxSize:NSMakeSize(1.0e7, 1.0e7)];
   [_commentView setFont:METRICS_FONT_SYSTEM_REGULAR_11];
   [_commentView setRichText:NO];
   [_commentView setVerticallyResizable:YES];

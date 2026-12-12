@@ -48,3 +48,4 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
 ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Inspector/Inspector.framework/Versions/Current \
                       -L$(CURDIR)/../../Inspector/Inspector.framework/Versions/Current
 t_InfoWindowPreview_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
+t_InfoWindowComments_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
