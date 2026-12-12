@@ -3838,24 +3838,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 - (NSArray *)flightSourcesForPaths:(NSArray *)paths
 {
   NSArray *reps = [self reps];
-  NSMutableArray *matched = [NSMutableArray arrayWithCapacity: [paths count]];
-  NSSet *wanted;
-  NSUInteger i;
 
-  if (paths == nil)
-    return matched;
-
-  wanted = [NSSet setWithArray: paths];
-  for (i = 0; i < [reps count]; i++)
-    {
-      FSNIcon *icon = [reps objectAtIndex: i];
-      NSString *path = [[icon node] path];
-
-      if (path != nil && [wanted containsObject: path])
-        [matched addObject: icon];
-    }
-
-  return [self flightSourcesForReps: matched];
+  return [self flightSourcesForReps:
+                 [reps objectsAtIndexes: FSNIndexesOfRepsAtPaths (reps, paths)]];
 }
 
 - (NSArray *)flightSourcesForReps:(NSArray *)reps

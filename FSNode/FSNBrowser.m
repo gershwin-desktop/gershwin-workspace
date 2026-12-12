@@ -2252,23 +2252,15 @@ static id<FSNPreviewProvider> previewProvider = nil;
    resolved is. */
 - (NSArray *)flightSourcesForPaths:(NSArray *)paths
 {
-  NSMutableArray *matched = [NSMutableArray arrayWithCapacity: [paths count]];
-  NSUInteger i, j;
-
-  if (paths == nil)
-    return matched;
+  NSMutableArray *matched = [NSMutableArray array];
+  NSUInteger i;
 
   for (i = 0; i < [columns count]; i++)
     {
       NSArray *cells = [[[columns objectAtIndex: i] cmatrix] cells];
 
-      for (j = 0; j < [cells count]; j++)
-        {
-          NSString *path = [[[cells objectAtIndex: j] node] path];
-
-          if (path != nil && [paths containsObject: path])
-            [matched addObject: [cells objectAtIndex: j]];
-        }
+      [matched addObjectsFromArray:
+                 [cells objectsAtIndexes: FSNIndexesOfRepsAtPaths (cells, paths)]];
     }
 
   return [self flightSourcesForCells: matched];

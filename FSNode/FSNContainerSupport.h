@@ -46,4 +46,8 @@ void FSNReadFolderInfoType(NSDictionary *settings, FSNInfoType *type, NSString *
 /* Puts the info a view shows under its names into a folder's settings. */
 void FSNWriteFolderInfoType(NSMutableDictionary *settings, FSNInfoType type, NSString *extType);
 
+/* The indexes of the items in reps, each answering -node, whose node is
+ * at one of paths. */
+NSIndexSet *FSNIndexesOfRepsAtPaths(NSArray *reps, NSArray *paths);
+
 #endif

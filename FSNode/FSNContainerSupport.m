@@ -99,3 +99,23 @@ void FSNWriteFolderInfoType(NSMutableDictionary *settings, FSNInfoType type, NSS
     [settings setObject:extType forKey:@"ext_info_type"];
   }
 }
+
+NSIndexSet *FSNIndexesOfRepsAtPaths(NSArray *reps, NSArray *paths)
+{
+  NSMutableIndexSet *found = [NSMutableIndexSet indexSet];
+  NSSet *wanted;
+  NSUInteger i, count = [reps count];
+
+  if ([paths count] == 0) {
+    return found;
+  }
+  wanted = [NSSet setWithArray:paths];
+  for (i = 0; i < count; i++) {
+    NSString *path = [[[reps objectAtIndex:i] node] path];
+
+    if (path != nil && [wanted containsObject:path]) {
+      [found addIndex:i];
+    }
+  }
+  return found;
+}

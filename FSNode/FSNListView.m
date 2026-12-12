@@ -3395,18 +3395,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (void)selectRepsOfPaths:(NSArray *)paths
 {
-  NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
-  NSUInteger i;
-
-  for (i = 0; i < [nodeReps count]; i++)
-    {
-      FSNListViewNodeRep *rep = [nodeReps objectAtIndex: i];
-
-      if ([paths containsObject: [[rep node] path]])
-	{
-	  [set addIndex: i];
-	}
-    }
+  NSIndexSet *set = FSNIndexesOfRepsAtPaths (nodeReps, paths);
 
   if ([set count])
     {
@@ -3513,22 +3502,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
    actually showing can fly: an item in another folder has no rect here. */
 - (NSArray *)flightSourcesForPaths:(NSArray *)paths
 {
-  NSMutableArray *matched = [NSMutableArray arrayWithCapacity: [paths count]];
-  NSUInteger i;
-
-  if (paths == nil)
-    return matched;
-
-  for (i = 0; i < [nodeReps count]; i++)
-    {
-      FSNListViewNodeRep *rep = [nodeReps objectAtIndex: i];
-      NSString *path = [[rep node] path];
-
-      if (path != nil && [paths containsObject: path])
-        [matched addObject: rep];
-    }
-
-  return [self flightSourcesForReps: matched];
+  return [self flightSourcesForReps:
+                 [nodeReps objectsAtIndexes: FSNIndexesOfRepsAtPaths (nodeReps, paths)]];
 }
 
 - (NSArray *)flightSourcesForReps:(NSArray *)reps
