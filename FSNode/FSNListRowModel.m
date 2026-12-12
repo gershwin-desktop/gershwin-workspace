@@ -54,6 +54,7 @@ NSRect FSNListDisclosureHitRectForDepth (NSUInteger depth, CGFloat rowHeight)
       keyOfItem = [block copy];
       children = [NSMutableDictionary new];
       parents = [NSMutableDictionary new];
+      itemsByKey = [NSMutableDictionary new];
       expanded = [NSMutableSet new];
       rows = [NSMutableArray new];
       depths = [NSMutableArray new];
@@ -68,6 +69,7 @@ NSRect FSNListDisclosureHitRectForDepth (NSUInteger depth, CGFloat rowHeight)
   [rootKey release];
   [children release];
   [parents release];
+  [itemsByKey release];
   [expanded release];
   [rows release];
   [depths release];
@@ -83,6 +85,7 @@ NSRect FSNListDisclosureHitRectForDepth (NSUInteger depth, CGFloat rowHeight)
     }
   [children removeAllObjects];
   [parents removeAllObjects];
+  [itemsByKey removeAllObjects];
   [rows removeAllObjects];
   [depths removeAllObjects];
   [rowIndex removeAllObjects];
@@ -95,34 +98,40 @@ NSRect FSNListDisclosureHitRectForDepth (NSUInteger depth, CGFloat rowHeight)
   return rootKey;
 }
 
+- (void)forgetKey:(NSString *)key
+{
+  [self forgetChildrenOfKey: key];
+  [parents removeObjectForKey: key];
+  [itemsByKey removeObjectForKey: key];
+  [expanded removeObject: key];
+}
+
 - (void)forgetChildrenOfKey:(NSString *)key
 {
-  NSArray *items = [children objectForKey: key];
+  NSArray *kids = [children objectForKey: key];
   NSUInteger i;
 
-  for (i = 0; i < [items count]; i++)
+  for (i = 0; i < [kids count]; i++)
     {
-      NSString *itemKey = keyOfItem ([items objectAtIndex: i]);
-
-      [self forgetChildrenOfKey: itemKey];
-      [parents removeObjectForKey: itemKey];
-      [expanded removeObject: itemKey];
+      [self forgetKey: keyOfItem ([kids objectAtIndex: i])];
     }
   [children removeObjectForKey: key];
 }
 
-- (void)setChildren:(NSArray *)items ofKey:(NSString *)key
+- (void)setChildren:(NSArray *)newItems ofKey:(NSString *)key
 {
   NSArray *old = [children objectForKey: key];
   NSMutableSet *kept = [NSMutableSet set];
   NSUInteger i;
 
-  for (i = 0; i < [items count]; i++)
+  for (i = 0; i < [newItems count]; i++)
     {
-      NSString *itemKey = keyOfItem ([items objectAtIndex: i]);
+      id item = [newItems objectAtIndex: i];
+      NSString *itemKey = keyOfItem (item);
 
       [kept addObject: itemKey];
       [parents setObject: key forKey: itemKey];
+      [itemsByKey setObject: item forKey: itemKey];
     }
   /* What is not listed any more takes its own items with it. */
   for (i = 0; i < [old count]; i++)
@@ -131,12 +140,10 @@ NSRect FSNListDisclosureHitRectForDepth (NSUInteger depth, CGFloat rowHeight)
 
       if ([kept containsObject: itemKey] == NO)
         {
-          [self forgetChildrenOfKey: itemKey];
-          [parents removeObjectForKey: itemKey];
-          [expanded removeObject: itemKey];
+          [self forgetKey: itemKey];
         }
     }
-  [children setObject: [NSMutableArray arrayWithArray: items] forKey: key];
+  [children setObject: [NSMutableArray arrayWithArray: newItems] forKey: key];
 }
 
 - (NSArray *)childrenOfKey:(NSString *)key
@@ -144,69 +151,86 @@ NSRect FSNListDisclosureHitRectForDepth (NSUInteger depth, CGFloat rowHeight)
   return [children objectForKey: key];
 }
 
-- (NSUInteger)indexOfKey:(NSString *)key inItems:(NSArray *)items
-{
-  NSUInteger i;
-
-  for (i = 0; i < [items count]; i++)
-    {
-      if ([keyOfItem ([items objectAtIndex: i]) isEqual: key])
-        {
-          return i;
-        }
-    }
-  return NSNotFound;
-}
-
+/* The table of items by key answers whether an item is there; its place
+ * among its siblings is found by identity, without asking every sibling for
+ * its key.  With every search result a sibling of all the others, asking
+ * took 20 s to add 40000 of them. */
 - (void)addChild:(id)item toKey:(NSString *)key
 {
-  NSMutableArray *items = [children objectForKey: key];
+  NSMutableArray *kids = [children objectForKey: key];
   NSString *itemKey = keyOfItem (item);
-  NSUInteger index;
+  id old = [itemsByKey objectForKey: itemKey];
+  NSUInteger index = NSNotFound;
 
-  if (items == nil)
+  if (kids == nil)
     {
-      items = [NSMutableArray array];
-      [children setObject: items forKey: key];
+      kids = [NSMutableArray array];
+      [children setObject: kids forKey: key];
     }
-  index = [self indexOfKey: itemKey inItems: items];
+  if (old != nil && [[parents objectForKey: itemKey] isEqual: key])
+    {
+      index = [kids indexOfObjectIdenticalTo: old];
+    }
   if (index != NSNotFound)
     {
-      [items replaceObjectAtIndex: index withObject: item];
+      [kids replaceObjectAtIndex: index withObject: item];
     }
   else
     {
-      [items addObject: item];
+      [kids addObject: item];
     }
   [parents setObject: key forKey: itemKey];
+  [itemsByKey setObject: item forKey: itemKey];
 }
 
 - (id)removeItemWithKey:(NSString *)key
 {
-  NSString *parentKey = [parents objectForKey: key];
-  NSMutableArray *items = parentKey ? [children objectForKey: parentKey] : nil;
-  NSUInteger index = [self indexOfKey: key inItems: items];
-  id item;
+  NSArray *removed = [self removeItemsWithKeys: [NSArray arrayWithObject: key]];
 
-  if (index == NSNotFound)
+  return [removed count] > 0 ? [removed objectAtIndex: 0] : nil;
+}
+
+- (NSArray *)removeItemsWithKeys:(NSArray *)keys
+{
+  NSMutableArray *removed = [NSMutableArray array];
+  NSHashTable *gone = [NSHashTable hashTableWithOptions:
+                                     NSPointerFunctionsObjectPointerPersonality];
+  NSMutableSet *folders = [NSMutableSet set];
+  NSUInteger i;
+
+  for (i = 0; i < [keys count]; i++)
     {
-      return nil;
+      NSString *key = [keys objectAtIndex: i];
+      id item = [itemsByKey objectForKey: key];
+
+      if (item != nil && [gone containsObject: item] == NO)
+        {
+          [gone addObject: item];
+          [removed addObject: item];
+          [folders addObject: [parents objectForKey: key]];
+          [self forgetKey: key];
+        }
     }
-  item = [[[items objectAtIndex: index] retain] autorelease];
-  [items removeObjectAtIndex: index];
-  [self forgetChildrenOfKey: key];
-  [parents removeObjectForKey: key];
-  [expanded removeObject: key];
-  return item;
+  for (NSString *folder in folders)
+    {
+      NSMutableArray *kids = [children objectForKey: folder];
+      NSMutableIndexSet *indexes = [NSMutableIndexSet indexSet];
+
+      for (i = 0; i < [kids count]; i++)
+        {
+          if ([gone containsObject: [kids objectAtIndex: i]])
+            {
+              [indexes addIndex: i];
+            }
+        }
+      [kids removeObjectsAtIndexes: indexes];
+    }
+  return removed;
 }
 
 - (id)itemWithKey:(NSString *)key
 {
-  NSString *parentKey = [parents objectForKey: key];
-  NSArray *items = parentKey ? [children objectForKey: parentKey] : nil;
-  NSUInteger index = [self indexOfKey: key inItems: items];
-
-  return (index == NSNotFound) ? nil : [items objectAtIndex: index];
+  return [itemsByKey objectForKey: key];
 }
 
 - (NSString *)parentKeyOfKey:(NSString *)key

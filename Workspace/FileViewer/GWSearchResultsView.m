@@ -50,10 +50,11 @@
 - (void)removeResultPaths:(NSArray *)paths
 {
   NSMutableArray *kept = [NSMutableArray arrayWithCapacity:[results count]];
+  NSSet *gone = [NSSet setWithArray:paths];
   FSNode *found;
 
   for (found in results) {
-    if ([paths containsObject:[found path]] == NO) {
+    if ([gone containsObject:[found path]] == NO) {
       [kept addObject:found];
     }
   }

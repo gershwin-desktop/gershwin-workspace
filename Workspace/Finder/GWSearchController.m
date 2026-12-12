@@ -167,9 +167,7 @@ static const NSTimeInterval kTypingDelay = 0.4;
     }
   }
   if ([gone count] > 0) {
-    for (path in gone) {
-      [found removePathsAtOrBelow:path];
-    }
+    [found removePathsAtOrBelow:gone];
     [resultsView removeResultPaths:gone];
     [self showResultCount];
   }

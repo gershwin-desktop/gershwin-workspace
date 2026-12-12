@@ -21,6 +21,7 @@
   NSString *rootKey;
   NSMutableDictionary *children;   /* folder key -> NSMutableArray of items */
   NSMutableDictionary *parents;    /* item key -> folder key */
+  NSMutableDictionary *itemsByKey; /* item key -> item, for every key in parents */
   NSMutableSet *expanded;
   NSMutableArray *rows;
   NSMutableArray *depths;
@@ -40,6 +41,9 @@
 - (void)addChild:(id)item toKey:(NSString *)key;
 /* Removes the item and everything listed below it; nil if unknown. */
 - (id)removeItemWithKey:(NSString *)key;
+/* Removes the items of all the keys at once, each folder's list gone through
+ * once; returns the items removed. */
+- (NSArray *)removeItemsWithKeys:(NSArray *)keys;
 - (id)itemWithKey:(NSString *)key;
 - (NSString *)parentKeyOfKey:(NSString *)key;
 

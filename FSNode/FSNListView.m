@@ -2442,11 +2442,7 @@ compareOptional(id a, id b)
     }
   else if ([event isEqual: @"GWFileDeletedInWatchedDirectory"])
     {
-      for (i = 0; i < [files count]; i++)
-        {
-          [rowModel removeItemWithKey:
-                      [path stringByAppendingPathComponent: [files objectAtIndex: i]]];
-        }
+      [rowModel removeItemsWithKeys: [path stringsByAppendingPaths: files]];
     }
   else if ([event isEqual: @"GWFileCreatedInWatchedDirectory"])
     {
@@ -2860,15 +2856,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (void)removeRowsForPaths:(NSArray *)paths
 {
-  BOOL removed = NO;
-  NSUInteger i;
-
-  for (i = 0; i < [paths count]; i++) {
-    if ([rowModel removeItemWithKey:[paths objectAtIndex:i]] != nil) {
-      removed = YES;
-    }
-  }
-  if (removed) {
+  if ([[rowModel removeItemsWithKeys:paths] count] > 0) {
     [self reloadRowsKeepingSelection];
     [self selectionDidChange];
   }

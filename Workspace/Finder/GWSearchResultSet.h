@@ -18,8 +18,9 @@
 /* Adds the paths not found before; returns those, in order. */
 - (NSArray *)addPaths:(NSArray *)somePaths;
 
-/* Removes path and everything below it; returns what was removed. */
-- (NSArray *)removePathsAtOrBelow:(NSString *)path;
+/* Removes the paths given and everything below them; returns what was
+ * removed, in order. */
+- (NSArray *)removePathsAtOrBelow:(NSArray *)gonePaths;
 
 - (BOOL)containsPath:(NSString *)path;
 - (NSArray *)paths;
