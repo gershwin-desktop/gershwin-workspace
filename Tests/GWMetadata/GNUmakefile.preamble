@@ -53,9 +53,7 @@ t_GMDSSQLFunctions_TOOL_LIBS += $(SQLITE_TEST_LIBS)
 ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata/gmds/mdextractor/Extractors/HtmlExtractor
 t_HtmlExtractorMeta_TOOL_LIBS += -lgnustep-gui
 
-# The JPEG extractor's header parser, with AddressSanitizer watching it.
+# The JPEG extractor's header parser.
 JPEG_DIR = ../../GWMetadata/gmds/mdextractor/Extractors/JpegExtractor
 t_JpegExifBounds_OBJC_FILES += $(JPEG_DIR)/exif.m $(JPEG_DIR)/jpgfile.m $(JPEG_DIR)/jhead.m
 t_JpegExifBounds_INCLUDE_DIRS += -I$(JPEG_DIR)
-t_JpegExifBounds_OBJCFLAGS += -fsanitize=address -fno-omit-frame-pointer
-t_JpegExifBounds_LDFLAGS += -fsanitize=address

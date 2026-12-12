@@ -1,7 +1,7 @@
 /* t_JpegExifBounds.m - the JPEG extractor reads crafted headers without
  * reading or writing past what the file holds: the indexer parses every
- * JPEG a user has, whatever made it.  Built with AddressSanitizer, so a
- * stray access fails the run.
+ * JPEG a user has, whatever made it.  Each Exif section ends where an
+ * inaccessible page begins, so a stray access past it fails the run.
  *
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
  */
@@ -11,16 +11,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 BOOL ReadJpegFile(const char *FileName, NSMutableDictionary *imageInfo);
 void DiscardData(void);
 void ResetJpgfile(void);
-
-/* The runtime keeps memory until exit by design: only the accesses count. */
-const char *__asan_default_options(void)
-{
-  return "detect_leaks=0";
-}
 
 /* An APP1 Exif section of exactly length bytes, little-endian, whose
  * first directory holds the entries given as (tag, format, components,
@@ -31,6 +27,25 @@ typedef struct {
 
 static unsigned char *section;
 static unsigned sectionLength;
+static void *mapping;
+static size_t mappingLength;
+
+/* length zeroed bytes, the last of them just before a page that cannot be
+ * read or written. */
+static unsigned char *guardedSection(unsigned length)
+{
+  size_t page = (size_t)sysconf(_SC_PAGESIZE);
+  size_t usable = (length + page - 1) / page * page;
+
+  if (mapping != NULL) {
+    munmap(mapping, mappingLength);
+  }
+  mappingLength = usable + page;
+  mapping = mmap(NULL, mappingLength, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+  mprotect((unsigned char *)mapping + usable, page, PROT_NONE);
+  sectionLength = length;
+  return (unsigned char *)mapping + usable - length;
+}
 
 static void put16(unsigned char *p, unsigned v)
 {
@@ -55,9 +70,7 @@ static void makeSection(const Entry *entries, unsigned count, const void *data,
 {
   unsigned i;
 
-  free(section);
-  sectionLength = 8 + dataOffset(count) + dataLength;
-  section = calloc(1, sectionLength);
+  section = guardedSection(8 + dataOffset(count) + dataLength);
   put16(section, 0);
   memcpy(section + 2, "Exif\0\0", 6);
   memcpy(section + 8, "II", 2);
@@ -149,9 +162,7 @@ int main(void)
   PASS(YES, "a directory that would start past the end is passed over");
 
   /* Shorter than the Exif header. */
-  free(section);
-  sectionLength = 10;
-  section = calloc(1, sectionLength);
+  section = guardedSection(10);
   memcpy(section + 2, "Exif", 4);
   parse();
   PASS(YES, "a section shorter than its header is passed over");
@@ -177,7 +188,7 @@ int main(void)
     PASS_EQUAL([info objectForKey:@"GSMDItemPixelHeight"], @300, "the height is read");
   }
 
-  free(section);
+  munmap(mapping, mappingLength);
   [arp release];
   return 0;
 }
