@@ -21,7 +21,11 @@ enum {
 
 @interface FSNSelectionModel (Private)
 - (NSUInteger)indexOfItem:(id)item;
-- (void)sortSelection;
+- (void)indexItems;
+- (void)selectItems:(NSArray *)items;
+- (void)toggleItem:(id)item;
+- (id)firstSelectedItem;
+- (id)lastSelectedItem;
 - (void)setAnchor:(id)anchor;
 - (void)setCursor:(id)cursor;
 - (void)setShiftRange:(NSArray *)range;
@@ -36,7 +40,11 @@ enum {
 - (void)dealloc
 {
   RELEASE(_items);
-  RELEASE(_selected);
+  if (_itemIndexes != NULL)
+    {
+      NSFreeMapTable(_itemIndexes);
+    }
+  RELEASE(_selection);
   RELEASE(_anchor);
   RELEASE(_cursor);
   RELEASE(_shiftRange);
@@ -53,7 +61,8 @@ enum {
     {
       _style = style;
       _items = [NSArray new];
-      _selected = [NSMutableArray new];
+      _selection = [NSMutableIndexSet new];
+      [self indexItems];
     }
   return self;
 }
@@ -81,6 +90,8 @@ enum {
 
 - (void)setItems:(NSArray *)items
 {
+  NSArray *selected;
+  NSArray *bandBase;
   NSUInteger i;
   BOOL same = ([items count] == [_items count]);
 
@@ -91,14 +102,30 @@ enum {
   if (same)
     return;
 
-  ASSIGNCOPY(_items, (items != nil) ? items : [NSArray array]);
+  selected = [self selectedItems];
+  bandBase = (_bandBase != nil) ? [_items objectsAtIndexes: _bandBase] : nil;
 
-  for (i = [_selected count]; i > 0; i--)
+  ASSIGNCOPY(_items, (items != nil) ? items : [NSArray array]);
+  [self indexItems];
+
+  /* Positions mean nothing in the new order: carry the items over. */
+  [_selection removeAllIndexes];
+  [self selectItems: selected];
+  if (bandBase != nil)
     {
-      if ([self indexOfItem: [_selected objectAtIndex: i - 1]] == NSNotFound)
-        [_selected removeObjectAtIndex: i - 1];
+      NSMutableIndexSet *base = [NSMutableIndexSet indexSet];
+
+      for (i = 0; i < [bandBase count]; i++)
+        {
+          NSUInteger at = [self indexOfItem: [bandBase objectAtIndex: i]];
+
+          if (at != NSNotFound)
+            {
+              [base addIndex: at];
+            }
+        }
+      ASSIGNCOPY(_bandBase, base);
     }
-  [self sortSelection];
 
   if (_anchor && [self indexOfItem: _anchor] == NSNotFound)
     [self setAnchor: nil];
@@ -124,19 +151,11 @@ enum {
      the model already has, the Shift range must survive it. */
   for (i = 0; same && i < [items count]; i++)
     same = [self isItemSelected: [items objectAtIndex: i]];
-  if (same && [items count] == [_selected count])
+  if (same && [items count] == [_selection count])
     return;
 
-  [_selected removeAllObjects];
-  for (i = 0; i < [items count]; i++)
-    {
-      id item = [items objectAtIndex: i];
-
-      if ([self indexOfItem: item] != NSNotFound
-          && [_selected indexOfObjectIdenticalTo: item] == NSNotFound)
-        [_selected addObject: item];
-    }
-  [self sortSelection];
+  [_selection removeAllIndexes];
+  [self selectItems: items];
   /* A selection made elsewhere is not the result of the last Shift-click,
      so that range must not be taken out of it again. */
   [self setShiftRange: nil];
@@ -144,12 +163,14 @@ enum {
 
 - (NSArray *)selectedItems
 {
-  return [NSArray arrayWithArray: _selected];
+  return [_items objectsAtIndexes: _selection];
 }
 
 - (BOOL)isItemSelected:(id)item
 {
-  return ([_selected indexOfObjectIdenticalTo: item] != NSNotFound);
+  NSUInteger at = [self indexOfItem: item];
+
+  return (at != NSNotFound && [_selection containsIndex: at]);
 }
 
 - (id)anchor
@@ -164,9 +185,13 @@ enum {
 
 - (void)selectOnly:(id)item
 {
-  [_selected removeAllObjects];
-  if (item != nil && [self indexOfItem: item] != NSNotFound)
-    [_selected addObject: item];
+  NSUInteger at = [self indexOfItem: item];
+
+  [_selection removeAllIndexes];
+  if (at != NSNotFound)
+    {
+      [_selection addIndex: at];
+    }
   [self setAnchor: item];
   [self setCursor: item];
   [self setShiftRange: nil];
@@ -186,11 +211,7 @@ enum {
 
   if (modifiers & FSNSelectionModifierCommand)
     {
-      if ([self isItemSelected: item])
-        [_selected removeObjectIdenticalTo: item];
-      else
-        [_selected addObject: item];
-      [self sortSelection];
+      [self toggleItem: item];
       /* Even a Command-click that deselects moves the anchor there: the
          reference's next Shift range starts from it. */
       [self setAnchor: item];
@@ -203,11 +224,7 @@ enum {
     {
       if (_style == FSNSelectionStyleIcon)
         {
-          if ([self isItemSelected: item])
-            [_selected removeObjectIdenticalTo: item];
-          else
-            [_selected addObject: item];
-          [self sortSelection];
+          [self toggleItem: item];
           [self setAnchor: item];
           [self setCursor: item];
         }
@@ -219,7 +236,7 @@ enum {
     }
 
   /* Option-click is a plain click. */
-  if ([self isItemSelected: item] && [_selected count] > 1)
+  if ([self isItemSelected: item] && [_selection count] > 1)
     {
       /* Keep the whole selection so it can be dragged; a list gives it up
          when the button comes up without a drag. */
@@ -251,7 +268,7 @@ enum {
 
 - (void)beginBandWithModifiers:(unsigned)modifiers
 {
-  ASSIGN(_bandBase, [NSArray arrayWithArray: _selected]);
+  ASSIGNCOPY(_bandBase, _selection);
 
   if ((modifiers & (FSNSelectionModifierShift | FSNSelectionModifierCommand)) == 0)
     _bandMode = FSNBandReplace;
@@ -264,42 +281,41 @@ enum {
 
 - (void)updateBandWithItems:(NSArray *)items
 {
-  NSMutableArray *sel;
+  NSMutableIndexSet *sel;
   NSUInteger i;
 
   if (_bandBase == nil)
     return;
 
-  sel = [NSMutableArray array];
+  sel = [NSMutableIndexSet indexSet];
   if (_bandMode != FSNBandReplace)
-    [sel addObjectsFromArray: _bandBase];
+    [sel addIndexes: _bandBase];
 
   for (i = 0; i < [items count]; i++)
     {
-      id item = [items objectAtIndex: i];
-      NSUInteger at = [sel indexOfObjectIdenticalTo: item];
+      NSUInteger at = [self indexOfItem: [items objectAtIndex: i]];
 
-      if ([self indexOfItem: item] == NSNotFound)
-        continue;
       if (at == NSNotFound)
-        [sel addObject: item];
-      else if (_bandMode == FSNBandToggle && [_bandBase indexOfObjectIdenticalTo: item] != NSNotFound)
-        [sel removeObjectAtIndex: at];
+        continue;
+      if ([sel containsIndex: at] == NO)
+        [sel addIndex: at];
+      else if (_bandMode == FSNBandToggle && [_bandBase containsIndex: at])
+        [sel removeIndex: at];
     }
 
-  [_selected setArray: sel];
-  [self sortSelection];
+  [_selection removeAllIndexes];
+  [_selection addIndexes: sel];
 }
 
 - (void)endBand
 {
   DESTROY(_bandBase);
   /* The next arrow key starts from what the band left selected. */
-  if ([_selected count] > 0)
+  if ([_selection count] > 0)
     {
-      [self setCursor: [_selected lastObject]];
+      [self setCursor: [self lastSelectedItem]];
       if (_anchor == nil || [self isItemSelected: _anchor] == NO)
-        [self setAnchor: [_selected objectAtIndex: 0]];
+        [self setAnchor: [self firstSelectedItem]];
     }
 }
 
@@ -313,10 +329,10 @@ enum {
   if ([_items count] == 0)
     return NO;
 
-  if (from == nil && [_selected count] > 0)
+  if (from == nil && [_selection count] > 0)
     {
       from = (direction == FSNSelectionDirectionUp || direction == FSNSelectionDirectionLeft)
-        ? [_selected objectAtIndex: 0] : [_selected lastObject];
+        ? [self firstSelectedItem] : [self lastSelectedItem];
     }
 
   if (from == nil)
@@ -342,7 +358,7 @@ enum {
     {
       /* At an edge a plain arrow still collapses a multiple selection
          onto the item it would move from. */
-      if (extend == NO && ([_selected count] != 1 || [self isItemSelected: from] == NO))
+      if (extend == NO && ([_selection count] != 1 || [self isItemSelected: from] == NO))
         {
           [self selectOnly: from];
           return YES;
@@ -361,8 +377,7 @@ enum {
       /* An icon view only ever adds the item moved to. */
       if ([self isItemSelected: target] == NO)
         {
-          [_selected addObject: target];
-          [self sortSelection];
+          [self toggleItem: target];
         }
       [self setCursor: target];
       return YES;
@@ -472,8 +487,8 @@ enum {
   if (count == 0)
     return NO;
 
-  if (from == nil && [_selected count] > 0)
-    from = [_selected lastObject];
+  if (from == nil && [_selection count] > 0)
+    from = [self lastSelectedItem];
 
   if (from == nil)
     {
@@ -492,18 +507,18 @@ enum {
 
 - (BOOL)selectAllItems
 {
-  if ([_selected count] == [_items count])
+  if ([_selection count] == [_items count])
     return NO;
-  [_selected setArray: _items];
+  [_selection addIndexesInRange: NSMakeRange(0, [_items count])];
   [self setShiftRange: nil];
   return YES;
 }
 
 - (BOOL)deselectAllItems
 {
-  BOOL changed = ([_selected count] > 0);
+  BOOL changed = ([_selection count] > 0);
 
-  [_selected removeAllObjects];
+  [_selection removeAllIndexes];
   [self setAnchor: nil];
   [self setCursor: nil];
   [self setShiftRange: nil];
@@ -603,24 +618,72 @@ enum {
 
 - (NSUInteger)indexOfItem:(id)item
 {
-  return [_items indexOfObjectIdenticalTo: item];
+  /* The table holds position + 1, so an item it does not know reads 0. */
+  uintptr_t stored = (item != nil) ? (uintptr_t)NSMapGet(_itemIndexes, item) : 0;
+
+  return (stored == 0) ? NSNotFound : (NSUInteger)(stored - 1);
 }
 
-- (void)sortSelection
+- (void)indexItems
 {
-  NSMutableArray *sorted = [NSMutableArray arrayWithCapacity: [_selected count]];
+  NSUInteger count = [_items count];
   NSUInteger i;
 
-  if ([_selected count] < 2)
-    return;
-  for (i = 0; i < [_items count]; i++)
+  if (_itemIndexes != NULL)
     {
-      id item = [_items objectAtIndex: i];
-
-      if ([_selected indexOfObjectIdenticalTo: item] != NSNotFound)
-        [sorted addObject: item];
+      NSFreeMapTable(_itemIndexes);
     }
-  [_selected setArray: sorted];
+  /* Keyed by pointer: two items with equal names are still two items. */
+  _itemIndexes = NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,
+                                  NSIntegerMapValueCallBacks, count);
+  for (i = count; i > 0; i--)
+    {
+      /* Backwards, so an item listed twice reads as its first position. */
+      NSMapInsert(_itemIndexes, [_items objectAtIndex: i - 1], (void *)(uintptr_t)i);
+    }
+}
+
+- (void)selectItems:(NSArray *)items
+{
+  NSUInteger i;
+
+  for (i = 0; i < [items count]; i++)
+    {
+      NSUInteger at = [self indexOfItem: [items objectAtIndex: i]];
+
+      if (at != NSNotFound)
+        {
+          [_selection addIndex: at];
+        }
+    }
+}
+
+- (void)toggleItem:(id)item
+{
+  NSUInteger at = [self indexOfItem: item];
+
+  if (at == NSNotFound)
+    {
+      return;
+    }
+  if ([_selection containsIndex: at])
+    {
+      [_selection removeIndex: at];
+    }
+  else
+    {
+      [_selection addIndex: at];
+    }
+}
+
+- (id)firstSelectedItem
+{
+  return ([_selection count] > 0) ? [_items objectAtIndex: [_selection firstIndex]] : nil;
+}
+
+- (id)lastSelectedItem
+{
+  return ([_selection count] > 0) ? [_items objectAtIndex: [_selection lastIndex]] : nil;
 }
 
 - (void)setAnchor:(id)anchor
@@ -664,15 +727,15 @@ enum {
   range = [self itemsFrom: _anchor to: item];
 
   for (i = 0; i < [_shiftRange count]; i++)
-    [_selected removeObjectIdenticalTo: [_shiftRange objectAtIndex: i]];
-  for (i = 0; i < [range count]; i++)
     {
-      id r = [range objectAtIndex: i];
+      NSUInteger at = [self indexOfItem: [_shiftRange objectAtIndex: i]];
 
-      if ([_selected indexOfObjectIdenticalTo: r] == NSNotFound)
-        [_selected addObject: r];
+      if (at != NSNotFound)
+        {
+          [_selection removeIndex: at];
+        }
     }
-  [self sortSelection];
+  [self selectItems: range];
   [self setShiftRange: range];
   [self setCursor: item];
 }

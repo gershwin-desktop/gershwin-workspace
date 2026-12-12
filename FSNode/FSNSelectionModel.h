@@ -59,12 +59,16 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
   FSNSelectionStyle _style;
   id<FSNSelectionModelDelegate> _delegate;
   NSArray *_items;
-  NSMutableArray *_selected;
+  /* Where each item is in _items, by identity, so a folder of thousands
+     of items never has to be searched item by item. */
+  NSMapTable *_itemIndexes;
+  /* The selection as positions in _items, which keeps it in item order. */
+  NSMutableIndexSet *_selection;
   id _anchor;
   id _cursor;
   NSArray *_shiftRange;
   id _pendingReduce;
-  NSArray *_bandBase;
+  NSIndexSet *_bandBase;
   int _bandMode;
   NSString *_typeBuffer;
   NSTimeInterval _lastTypeTime;
