@@ -34,6 +34,7 @@
   BOOL drawsTopSeparator;
   NSView *topSeparator;
   BOOL holdsScrollerDecision;
+  int scrollerDecisionDepth;
   BOOL clearsGrowBox;
 }
 

@@ -235,7 +235,18 @@
   /* See -tile: the clip view's frame is not final yet. */
   if (holdsScrollerDecision)
     return;
+  /* Deciding the scrollers retiles, which resizes the clip view, which asks
+   * again.  A list view that fills its clip view's width (the theme's column
+   * fit) changes the document at each step: a table a point or two wider than
+   * the clip with the vertical scroller, and as high as the clip, made the
+   * scrollers swap with every pass until the stack was gone - dragging a list
+   * view's column crashed Workspace.  A few nested passes settle any real
+   * change; past that the outer pass keeps what it has. */
+  if (scrollerDecisionDepth >= 4)
+    return;
+  scrollerDecisionDepth++;
   [super reflectScrolledClipView: aClipView];
+  scrollerDecisionDepth--;
 }
 
 - (BOOL)drawsTopSeparator
