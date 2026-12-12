@@ -32,3 +32,10 @@ t_NetworkMountOnMainThread_OBJC_FILES += ../../Workspace/Network/NetworkVolumeMa
 t_NetworkMountOnMainThread_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
 t_NetworkMountOnMainThread_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                         -lFSNode -lgnustep-gui
+
+# Browsing starts only when the mDNS daemon answers.
+t_MDNSDaemonProbe_OBJC_FILES += ../../Workspace/Network/NetworkServiceManager.m \
+                                ../../Workspace/Network/NetworkServiceItem.m \
+                                ../../Workspace/Network/SMBDiscovery.m \
+                                ../../Workspace/Network/WSDiscoveryProbe.m \
+                                ../../Workspace/Network/NBNSProbe.m
