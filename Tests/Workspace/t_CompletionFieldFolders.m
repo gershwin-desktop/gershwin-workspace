@@ -34,6 +34,17 @@ int main(void)
                        attributes:nil
                             error:NULL];
 
+  /* More folders of the same prefix, so a completion that went by the
+   * order the directory lists them in would pick one of these. */
+  for (int i = 0; i < 30; i++) {
+    [fm createDirectoryAtPath:[home stringByAppendingPathComponent:[NSString
+                                                                       stringWithFormat:@"zqc%02d",
+                                                                                        i]]
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+  }
+
   field = [[[CompletionField alloc] initWithFrame:NSMakeRect(0, 0, 200, 20)] autorelease];
   [field setCompletionKind:CompletionFieldFolders];
 
@@ -48,7 +59,8 @@ int main(void)
   PASS_EQUAL([field completionForText:[base stringByAppendingPathComponent:@"zqa"]], nil,
              "a file is never suggested");
   PASS_EQUAL([field completionForText:[home stringByAppendingPathComponent:@"zq"]],
-             [home stringByAppendingString:@"/zqFolder/"], "a path completes to a folder");
+             [home stringByAppendingString:@"/zqFolder/"],
+             "a path completes to the first folder by name");
   PASS_EQUAL([field completionForText:[home stringByAppendingPathComponent:@"zqa"]], nil,
              "a path never completes to a file");
   PASS_EQUAL([field completionForText:[home stringByAppendingPathComponent:@"zqb"]],

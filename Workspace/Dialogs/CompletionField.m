@@ -142,29 +142,44 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
   if (contents == nil || [contents count] == 0)
     return nil;
 
+  /* The first match by name, not by the order the directory lists them in,
+   * which differs between file systems and would make the same text
+   * complete differently from one folder to the next. */
   NSString *candidate = nil;
+  NSString *exactFolder = nil;
   for (NSString *name in contents)
     {
-      if ([name hasPrefix: prefix] && ![name isEqualToString: prefix])
-        {
-          BOOL isDir = NO;
+      BOOL isDir = NO;
 
-          if (foldersOnly
-              && !([fm fileExistsAtPath: [dir stringByAppendingPathComponent: name]
-                            isDirectory: &isDir] && isDir))
-            {
-              continue;
-            }
-          candidate = name;
-          break;
+      if ([name hasPrefix: prefix] == NO)
+        {
+          continue;
         }
       if ([name isEqualToString: prefix])
         {
-          BOOL isDir = NO;
-          NSString *full = [dir stringByAppendingPathComponent: name];
-          if ([fm fileExistsAtPath: full isDirectory: &isDir] && isDir)
-            candidate = name; /* exact dir: keep to append separator */
+          /* Kept to add the separator when nothing longer matches. */
+          if ([fm fileExistsAtPath: [dir stringByAppendingPathComponent: name]
+                       isDirectory: &isDir] && isDir)
+            {
+              exactFolder = name;
+            }
+          continue;
         }
+      if (candidate != nil && [name compare: candidate] != NSOrderedAscending)
+        {
+          continue;
+        }
+      if (foldersOnly
+          && !([fm fileExistsAtPath: [dir stringByAppendingPathComponent: name]
+                        isDirectory: &isDir] && isDir))
+        {
+          continue;
+        }
+      candidate = name;
+    }
+  if (candidate == nil)
+    {
+      candidate = exactFolder;
     }
 
   if (candidate == nil)
