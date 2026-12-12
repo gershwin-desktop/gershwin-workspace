@@ -2130,6 +2130,20 @@ filename = [fileinfo objectForKey: @"name"];
   return skippedErrors == skippedBeforeItem;
 }
 
+/* rename(2) itself, not a move that may fall back to copying: the item
+ * stays on its filesystem and is never half there.  0 or an errno. */
+static int
+renameItem (NSString *from, NSString *to)
+{
+#if defined(_WIN32)
+  int r = _wrename ([from fileSystemRepresentation], [to fileSystemRepresentation]);
+#else
+  int r = rename ([from fileSystemRepresentation], [to fileSystemRepresentation]);
+#endif
+
+  return (r == 0) ? 0 : errno;
+}
+
 /* Makes way for the item named in info: the item there now is renamed
  * to a hidden name beside it, to be deleted by -finishReplacing:at: once
  * the new item is in place, or put back if it never gets there.  NO when
@@ -2141,6 +2155,7 @@ filename = [fileinfo objectForKey: @"name"];
   NSString *destpath = [destination stringByAppendingPathComponent: fname]; 
   NSString *aside;
   BOOL isdir;
+  int code;
     
   canupdate = NO; 
   
@@ -2168,17 +2183,15 @@ filename = [fileinfo objectForKey: @"name"];
 	    }
 	}
 
-      /* rename(2) itself, not a move that may fall back to copying: the
-       * item stays on its filesystem and is never half there. */
       aside = [destination stringByAppendingPathComponent:
 	[NSString stringWithFormat: @".%@.replaced-%@", fname,
 		  [[NSProcessInfo processInfo] globallyUniqueString]]];
-      if (rename ([fm fileSystemRepresentationWithPath: destpath],
-		  [fm fileSystemRepresentationWithPath: aside]) != 0)
+      code = renameItem (destpath, aside);
+      if (code != 0)
 	{
 	  canupdate = YES;
 	  [self proceedAfterError: [NSString stringWithFormat:
-	    @"Cannot replace the item: %s", strerror (errno)]
+	    @"Cannot replace the item: %s", strerror (code)]
 		   withItemAtPath: destpath];
 	  return NO;
 	}
@@ -2196,6 +2209,7 @@ filename = [fileinfo objectForKey: @"name"];
 - (void)finishReplacing:(BOOL)done at:(NSString *)dst
 {
   NSString *aside = replacedPath;
+  int code;
 
   if (aside == nil)
     {
@@ -2216,12 +2230,12 @@ filename = [fileinfo objectForKey: @"name"];
     {
       [fm removeFileAtPath: dst handler: self];
     }
-  if (rename ([fm fileSystemRepresentationWithPath: aside],
-	      [fm fileSystemRepresentationWithPath: dst]) != 0)
+  code = renameItem (aside, dst);
+  if (code != 0)
     {
       [self proceedAfterError: [NSString stringWithFormat:
 	@"Cannot put the replaced item back from %@: %s",
-	[aside lastPathComponent], strerror (errno)]
+	[aside lastPathComponent], strerror (code)]
 	       withItemAtPath: dst];
     }
 }
