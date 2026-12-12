@@ -164,3 +164,5 @@ t_GWImageFileWell_TOOL_LIBS += -lgnustep-gui
 t_GWUnmountForce_TOOL_LIBS += -lgnustep-gui
 # GWHelperTask.m runs the privileged ISO write helper.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/ISOWrite
+# GWFontWatcher.m announces new fonts to AppKit applications.
+t_GWFontCacheUpdate_TOOL_LIBS += -lgnustep-gui
