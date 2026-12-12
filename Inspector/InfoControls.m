@@ -28,6 +28,16 @@ NSTextField *InfoMakeText(NSFont *font, NSTextAlignment align)
   return f;
 }
 
+void InfoStartUnfocused(NSWindow *window)
+{
+  /* A window that becomes key with nothing focused would focus the first
+   * view of its key loop, and show it selected.  The content view starts
+   * the loop instead: it takes no focus, and Tab goes on from it into the
+   * controls. */
+  [window recalculateKeyViewLoop];
+  [window setInitialFirstResponder:[window contentView]];
+}
+
 NSTextField *InfoAddRow(NSView *body, NSString *caption, CGFloat width, NSUInteger lines,
                         CGFloat *y)
 {

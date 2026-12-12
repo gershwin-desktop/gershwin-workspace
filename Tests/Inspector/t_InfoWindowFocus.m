@@ -9,6 +9,7 @@
  * clicks one.  Tab still moves into its controls. */
 
 #import "InfoWindow.h"
+#import "SummaryInfoWindow.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
 
@@ -43,6 +44,20 @@ int main(void)
   PASS([[window firstResponder] isKindOfClass:[NSView class]], "Tab moves into its controls");
 
   END_SET("focus of a new Info window")
+
+  START_SET("focus of a new Summary Info window")
+  {
+    SummaryInfoWindow *summary = [SummaryInfoWindow new];
+    NSWindow *panel;
+
+    [summary showForPaths:[NSArray arrayWithObjects:file, NSTemporaryDirectory(), nil]];
+    panel = [summary window];
+    [panel resignKeyWindow];
+    [panel becomeKeyWindow];
+    PASS([panel firstResponder] == panel, "nothing in a new Summary Info window has the focus");
+    [summary release];
+  }
+  END_SET("focus of a new Summary Info window")
 
   [info release];
   [[NSFileManager defaultManager] removeItemAtPath:file error:NULL];

@@ -21,6 +21,10 @@ NSTextField *InfoMakeText(NSFont *font, NSTextAlignment align);
 NSTextField *InfoAddRow(NSView *body, NSString *caption, CGFloat width, NSUInteger lines,
                         CGFloat *y);
 
+/* Makes the window come up with nothing focused; Tab still moves into its
+ * controls.  Called once its views are in place. */
+void InfoStartUnfocused(NSWindow *window);
+
 /* A date and time as the Info windows show them; narrow places use
  * NSDateFormatterMediumStyle, the windows themselves the long style. */
 NSString *InfoDateDescription(NSDate *date, NSDateFormatterStyle dateStyle);

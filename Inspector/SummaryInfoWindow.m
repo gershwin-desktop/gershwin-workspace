@@ -117,6 +117,8 @@
   CGFloat valueX = METRICS_CONTENT_SIDE_MARGIN + CAPTION_WIDTH + METRICS_SPACE_8;
 
   *y -= h;
+  /* Values can be copied; captions, as in the Info window, cannot. */
+  [cap setSelectable: NO];
   [cap setStringValue: caption];
   [cap setFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, *y + h - LINE_HEIGHT, CAPTION_WIDTH, LINE_HEIGHT)];
   [val setStringValue: value];
@@ -141,6 +143,7 @@
   CGFloat h = METRICS_TEXT_INPUT_FIELD_HEIGHT;
 
   *y -= h;
+  [cap setSelectable: NO];
   [cap setStringValue: caption];
   [cap setFrame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, *y + (h - LINE_HEIGHT) / 2 - 1,
                             CAPTION_WIDTH, LINE_HEIGHT)];
@@ -247,6 +250,7 @@
                                        value: @"" y: &y height: LINE_HEIGHT];
     }
 
+  InfoStartUnfocused(_panel);
   [_panel center];
   [_panel makeKeyAndOrderFront: nil];
   [_model startInBackgroundNotifying: self selector: @selector(modelDidFinish:)];
