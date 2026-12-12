@@ -27,6 +27,8 @@
 #define FSNODE_REP_H
 
 #import <Foundation/Foundation.h>
+/* Icons and cell positions are AppKit types. */
+#import <AppKit/AppKit.h>
 #import "FSNode.h"
 #import "FSNBoundedCache.h"
 
