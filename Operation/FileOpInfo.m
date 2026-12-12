@@ -34,6 +34,7 @@
 #import "GWMetadataCopier.h"
 #import "GWFileUndoRecord.h"
 #import "GWFileUndoStack.h"
+#import "GWTrashOrigins.h"
 #import "GWFileManager.h"
 #import "GWDestinationClassifier.h"
 #import "GWDeferredMove.h"
@@ -847,6 +848,28 @@ static NSBundle *stringsBundle = nil;
   DESTROY (privilegedExecutor);
 }
 
+/* Notes where what went to the Trash came from, for Put Back. */
+- (void)recordTrashOrigins
+{
+  NSMutableDictionary *origins = [NSMutableDictionary dictionary];
+  NSDictionary *item;
+
+  for (item in completedItems)
+    {
+      NSString *from = [item objectForKey: GWFileUndoFromKey];
+      NSString *to = [item objectForKey: GWFileUndoToKey];
+
+      if (from != nil && to != nil)
+        {
+          [origins setObject: from forKey: to];
+        }
+    }
+  if ([origins count] > 0)
+    {
+      [GWTrashOrigins recordOrigins: origins];
+    }
+}
+
 - (void)endOperation
 {
   [self hideProgress];
@@ -860,6 +883,10 @@ static NSBundle *stringsBundle = nil;
       [[GWFileUndoStack sharedStack] fileOperation: type
                                 didFinishWithItems: completedItems
                                               role: undoRole];
+      if ([type isEqual: NSWorkspaceRecycleOperation])
+        {
+          [self recordTrashOrigins];
+        }
     }
 
   [controller endOfFileOperation: self];

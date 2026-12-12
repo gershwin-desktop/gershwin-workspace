@@ -11,6 +11,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Operation -I../../FSNode -I../../GWMetadata -
 # framework by path so the tool exercises what was just built, not the
 # installed copy.
 FILEOP_OBJC_FILES = ../../Operation/FileOpInfo.m \
+                                               ../../Operation/GWTrashOrigins.m \
                                                ../../Operation/GWMetadataCopier.m \
                                                ../../Operation/GWFileUndoStack.m \
                                                ../../Operation/GWFileUndoRecord.m \
@@ -63,3 +64,11 @@ t_FileOpInfoCopyName_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_GWPrivilegedExecutor_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_GWPrivilegedExecutor_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_GWPrivilegedChannel_OBJC_FILES += ../../Operation/GWPrivilegedChannel.m
+
+# Where trashed items came from, kept in the Trash's .DS_Store.
+t_GWTrashOrigins_OBJC_FILES += ../../Operation/GWTrashOrigins.m \
+                               ../../Operation/GWFileUndoRecord.m \
+                               ../../DSStore/DSStore.m ../../DSStore/DSStoreCodecs.m \
+                               ../../DSStore/DSStoreEntry.m ../../DSStore/DSBuddyAllocator.m \
+                               ../../DSStore/SimpleColor.m
+t_GWTrashOrigins_TOOL_LIBS += $(FILEOP_TOOL_LIBS)

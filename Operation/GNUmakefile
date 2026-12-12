@@ -25,6 +25,7 @@ Operation_OBJC_FILES = \
                  GWMetadataCopier.m \
                  GWFileUndoRecord.m \
                  GWFileUndoStack.m \
+                 GWTrashOrigins.m \
                  GWFileDataCopier.m \
                  GWDestinationClassifier.m \
                  GWDeferredMove.m \
@@ -39,6 +40,7 @@ Operation_HEADER_FILES = \
          Operation.h \
          GWFileUndoRecord.h \
          GWFileUndoStack.h \
+         GWTrashOrigins.h \
          GWProgressEstimate.h \
          GWProgressPanel.h \
          GWFileOperationHelper.h

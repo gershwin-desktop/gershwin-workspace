@@ -91,6 +91,7 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
 #import "Inspector.h"
 #import "LookInside/GWLookInsideController.h"
 #import "Operation.h"
+#import "GWTrashOrigins.h"
 #import "History/History.h"
 #import "X11AppSupport.h"
 #import "Thumbnailer/GWThumbnailer.h"
@@ -195,6 +196,8 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 - (NSMenu *)cleanUpBySubmenu;
 - (NSString *)shownFolderPathOfWindow:(id)window;
 - (void)showInfoOfShownFolder:(id)sender;
+- (BOOL)nodesAreInTrash:(NSArray *)nodes;
+- (void)putBack:(id)sender;
 @end
 
 /* Watches for the ONE GWFileSystemWillChangeNotification that means "this
@@ -5043,6 +5046,24 @@ static NSString *GWGoToFolderPath(NSString *typed)
   return [menu autorelease];
 }
 
+/* Whether every one of the nodes lies right in the Trash. */
+- (BOOL)nodesAreInTrash:(NSArray *)nodes
+{
+  for (FSNode *node in nodes) {
+    if ([[node parentPath] isEqual:trashPath] == NO) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+- (void)putBack:(id)sender
+{
+  for (NSDictionary *op in [sender representedObject]) {
+    [self performFileOperation:op];
+  }
+}
+
 - (NSMenu *)contextMenuForNodes:(NSArray *)nodes
                      openTarget:(id)openTarget
                   openWithTarget:(id)openWithTarget
@@ -5218,6 +5239,19 @@ static NSString *GWGoToFolderPath(NSString *typed)
       [menu addItem: menuItem];
       RELEASE (menuItem);
     }
+  } else if ([self nodesAreInTrash:nodes]) {
+    /* What is in the Trash goes back where it came from; nothing goes
+     * back when that place is gone or taken. */
+    NSArray *putBackOps = [GWTrashOrigins putBackOperationsForPaths:[nodes valueForKey:@"path"]];
+
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Put Back", @"")];
+    [menuItem setTarget: self];
+    [menuItem setAction: @selector(putBack:)];
+    [menuItem setRepresentedObject: putBackOps];
+    [menuItem setEnabled: putBackOps != nil];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
   } else {
     // Move to Recycler
     BOOL canRecycle = YES;
