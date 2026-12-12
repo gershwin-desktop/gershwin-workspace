@@ -2479,8 +2479,12 @@ static id<FSNPreviewProvider> previewProvider = nil;
       NSMatrix *matrix = [col cmatrix];
       NSFont *edfont = [nameEditor font];
       float fnheight = [fsnodeRep heightOfFont: edfont];
-      NSRect r = [cell labelRect];
-      
+      NSInteger row, column;
+      NSRect r;
+
+      [matrix getRow: &row column: &column ofCell: cell];
+      r = [cell nameRectInFrame: [matrix cellFrameAtRow: row column: column]
+                         inView: matrix];
       r = [matrix convertRect: r toView: self];
       r.origin.y += ((r.size.height - fnheight) / 2);
       r.size.height = fnheight;

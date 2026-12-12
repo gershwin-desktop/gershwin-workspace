@@ -104,6 +104,10 @@
 
 - (BOOL)isDecorated;
 
+/* Where the cell draws its name when it fills the frame in the view: past
+ * its icon and above its info line. */
+- (NSRect)nameRectInFrame:(NSRect)cellFrame inView:(NSView *)controlView;
+
 /* Finder's column view options "Show icons" (without, the row shows the
  * name alone) and "Show icon preview" (an image file shows its own picture
  * rather than the icon of its type).  Both are on by default and are copied

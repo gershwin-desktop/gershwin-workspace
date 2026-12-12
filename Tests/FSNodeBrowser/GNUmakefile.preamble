@@ -32,3 +32,7 @@ t_FSNLabelMenuItems_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curren
 # Where a label's dot goes on an icon, from the built framework.
 t_FSNLabelDotRect_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui
+
+# The name editor of a column cell, from the built framework.
+t_FSNBrowserEditorClearsIcon_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                          -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui

@@ -642,6 +642,30 @@ static id <DesktopApplication> desktopApp = nil;
   return titleRect;
 }
 
+- (NSRect)nameRectInFrame:(NSRect)cellFrame inView:(NSView *)controlView
+{
+  NSRect r = cellFrame;
+
+  /* The icon's place, not its image, which a cell not drawn yet has not
+   * loaded. */
+  if (showsIcon)
+    {
+      r.origin.x += icnsize + (MARGIN * 2);
+      r.size.width -= icnsize + (MARGIN * 2);
+    }
+  if (infoCell)
+    {
+      CGFloat infoheight = floor([[FSNodeRep sharedInstance] heightOfFont: [infoCell font]]);
+
+      r.size.height -= infoheight;
+      if ([controlView isFlipped] == NO)
+        {
+          r.origin.y += infoheight;
+        }
+    }
+  return r;
+}
+
 - (void)setNodeInfoShowType:(FSNInfoType)type
 {
   showType = type;
