@@ -118,3 +118,7 @@ t_GWSidebarCell_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -l
 # t_GWSidebarVolumes compiles GWSidebarVolumes.m in-process; it names the
 # disks through FSNode.
 t_GWSidebarVolumes_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# t_GWFolderTitle compiles GWFolderTitle.m in-process; it names folders
+# through FSNode.
+t_GWFolderTitle_TOOL_LIBS += -lFSNode -lgnustep-gui

@@ -15,6 +15,7 @@
 
 #import <AppKit/AppKit.h>
 #import "GWViewerBase.h"
+#import "GWFolderTitle.h"
 #import "GWViewer.h"
 #import "GWViewerWindow.h"
 #import "GWViewersManager.h"
@@ -436,7 +437,7 @@
 
 - (NSString *)titleForNode:(FSNode *)node
 {
-  return [node name];
+  return GWFolderTitle(node, [gworkspace trashPath]);
 }
 
 - (void)setWindowTitleForNode:(FSNode *)node

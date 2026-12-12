@@ -320,13 +320,7 @@ static BOOL hasLastExtents_ = NO;
      * time; activate arranges it before it appears. */
     arrangeLogicallyPending = (geometryApplied == NO);
 
-    if (rootviewer) {
-      [vwrwin setTitle:[baseNode name]];
-    } else {
-      /* In spatial mode show only the last path component (node name),
-         to be consistent with non-spatial modes. */
-      [vwrwin setTitle: [node name]];   
-    }
+    [self setWindowTitleForNode: rootviewer ? baseNode : node];
 
     showStatusBar = [GWViewerChrome showsStatusBar];
     [self createSubviews];
