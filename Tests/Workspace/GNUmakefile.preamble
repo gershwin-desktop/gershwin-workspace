@@ -32,6 +32,7 @@ t_GWArchiveOperationStop_TOOL_LIBS += -lFSNode -lgnustep-gui -lGSMetadata -larch
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Thumbnailer
 # It keeps thumbnails in FSNode's thumbnail store.
 t_GWThumbnailerConcurrency_TOOL_LIBS += -lFSNode -lgnustep-gui
+t_GWThumbnailerQueuedRequests_TOOL_LIBS += -lFSNode -lgnustep-gui
 # X11AppSupport.m needs AppKit and Xlib even when only its thread is exercised.
 t_GWX11ScanThread_TOOL_LIBS += -lgnustep-gui -lX11
 t_GWX11ScanThread_OBJC_FILES += ../../Workspace/GWWindowOwnership.m \

@@ -55,6 +55,8 @@
   NSFileManager *fm;
   NSLock *dictLock;
   NSMutableArray *pathsInProcessing;
+  /* Folder path -> worker selector name asked for while it was busy. */
+  NSMutableDictionary *queuedRequests;
 }
 
 + (Thumbnailer *)sharedThumbnailer;
