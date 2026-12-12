@@ -5113,35 +5113,14 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
 - (NSPoint)scrollPosition
 {
-  NSRect visible = [self visibleRect];
-  NSRect all = [self bounds];
-
-  return NSMakePoint(NSMinX(visible) - NSMinX(all),
-                     [self isFlipped] ? NSMinY(visible) - NSMinY(all)
-                                      : NSMaxY(all) - NSMaxY(visible));
+  return FSNScrollPositionOfView (self);
 }
 
 - (void)applySavedScroll
 {
-  NSScrollView *scroll = [self enclosingScrollView];
-  NSClipView *clip = [scroll contentView];
-  NSRect all = [self bounds];
-  NSSize visible = [clip bounds].size;
-  CGFloat x, top, y;
-
-  if (clip == nil)
-    {
-      return;
-    }
-
-  x = MIN (MAX (_savedScroll.x, 0), MAX (NSWidth (all) - visible.width, 0));
-  top = MIN (MAX (_savedScroll.y, 0), MAX (NSHeight (all) - visible.height, 0));
-  y = [self isFlipped] ? NSMinY (all) + top : NSMaxY (all) - top - visible.height;
-
   /* Not the user scrolling, so it must not end the hold on the position. */
   _applyingScroll = YES;
-  [clip scrollToPoint: [clip constrainScrollPoint: NSMakePoint (NSMinX (all) + x, y)]];
-  [scroll reflectScrolledClipView: clip];
+  FSNScrollViewToPosition (self, _savedScroll);
   _applyingScroll = NO;
 }
 

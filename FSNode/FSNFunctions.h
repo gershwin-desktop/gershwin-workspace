@@ -145,6 +145,15 @@ BOOL FSNOperationAddsToDestination(NSString *operation);
 BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
                                  NSArray **removed, NSArray **arrived);
 
+/* How far a document view inside a scroll view is scrolled: the distance of
+ * the visible part's top left corner from the document's, whichever way the
+ * view is flipped. */
+NSPoint FSNScrollPositionOfView(NSView *view);
+
+/* Scroll a document view so that its visible part starts at a position
+ * FSNScrollPositionOfView gave, held inside the document. */
+void FSNScrollViewToPosition(NSView *view, NSPoint position);
+
 /* A name no item in the folder has: the name itself, else the name with
  * " 2", " 3" and so on after it, as copies are numbered.  For names
  * without an extension, such as a new folder's. */

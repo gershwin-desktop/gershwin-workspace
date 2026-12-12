@@ -784,6 +784,35 @@ BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
   return [folder isEqual: source] || [folder isEqual: destination];
 }
 
+NSPoint FSNScrollPositionOfView(NSView *view)
+{
+  NSRect visible = [view visibleRect];
+  NSRect all = [view bounds];
+
+  return NSMakePoint (NSMinX (visible) - NSMinX (all),
+                      [view isFlipped] ? NSMinY (visible) - NSMinY (all)
+                                       : NSMaxY (all) - NSMaxY (visible));
+}
+
+void FSNScrollViewToPosition(NSView *view, NSPoint position)
+{
+  NSScrollView *scroll = [view enclosingScrollView];
+  NSClipView *clip = [scroll contentView];
+  NSRect all = [view bounds];
+  NSSize visible = [clip bounds].size;
+  CGFloat x, top, y;
+
+  if (clip == nil)
+    {
+      return;
+    }
+  x = MIN (MAX (position.x, 0), MAX (NSWidth (all) - visible.width, 0));
+  top = MIN (MAX (position.y, 0), MAX (NSHeight (all) - visible.height, 0));
+  y = [view isFlipped] ? NSMinY (all) + top : NSMaxY (all) - top - visible.height;
+  [clip scrollToPoint: [clip constrainScrollPoint: NSMakePoint (NSMinX (all) + x, y)]];
+  [scroll reflectScrolledClipView: clip];
+}
+
 NSString *FSNUnusedName(NSString *name, NSString *folder)
 {
   NSFileManager *fm = [NSFileManager defaultManager];
