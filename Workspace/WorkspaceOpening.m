@@ -7,6 +7,19 @@
 
 #include "config.h"
 
+#include <sys/stat.h>
+#include <unistd.h>
+
+#ifdef _WIN32
+/* MinGW's sys/stat.h has no group/other execute bits. */
+# ifndef S_IXGRP
+#  define S_IXGRP 0
+# endif
+# ifndef S_IXOTH
+#  define S_IXOTH 0
+# endif
+#endif
+
 #import <AppKit/AppKit.h>
 #import "Workspace.h"
 #import "FSNodeRep.h"
