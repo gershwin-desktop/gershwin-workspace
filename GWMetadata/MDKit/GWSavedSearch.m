@@ -76,6 +76,7 @@ enum { AttrString, AttrNumber, AttrDate, AttrLabel };
 {
   NSString *text;
   NSUInteger pos;
+  NSUInteger depth;
   NSString *error;
 }
 - (id)initWithString:(NSString *)s;
@@ -190,7 +191,25 @@ enum { AttrString, AttrNumber, AttrDate, AttrLabel };
   return [self parseList: NodeAnd separator: @"&&"];
 }
 
+/* Each "(" and "!" recurses once more; real queries nest a few levels,
+ * and a crafted file nesting thousands deep would run the stack out. */
+#define GWSSMaxDepth 64
+
 - (GWSSNode *)parseUnary
+{
+  GWSSNode *n;
+
+  if (depth >= GWSSMaxDepth) {
+    [self fail: @"nested too deeply"];
+    return nil;
+  }
+  depth++;
+  n = [self parseUnaryAtDepth];
+  depth--;
+  return n;
+}
+
+- (GWSSNode *)parseUnaryAtDepth
 {
   [self skipSpace];
   if ([self peek] == '!' && pos + 1 < [text length]
