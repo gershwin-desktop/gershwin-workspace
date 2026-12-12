@@ -11,9 +11,16 @@
 #define FSN_CONTAINER_SUPPORT_H
 
 #import "FSNodeRep.h"
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 
 @class FSNode;
+@class FSNSelectionModel;
+
+/* A view whose keys move a selection model, as the icon and list views. */
+@protocol FSNSelectionKeyView
+/* Runs step on the view's selection model and shows what it selected. */
+- (void)performSelectionKey:(BOOL (^)(FSNSelectionModel *model))step;
+@end
 
 /* What a view showing the contents of folder does after a file operation
  * of its info: it selects what the operation brought in and scrolls to it,
@@ -49,5 +56,12 @@ void FSNWriteFolderInfoType(NSMutableDictionary *settings, FSNInfoType type, NSS
 /* The indexes of the items in reps, each answering -node, whose node is
  * at one of paths. */
 NSIndexSet *FSNIndexesOfRepsAtPaths(NSArray *reps, NSArray *paths);
+
+/* The keys the icon and list views take alike: paging, Home and End
+ * scroll; Return renames; Tab walks the names; Escape deselects; any other
+ * character selects by name.  The host is the view's FSNodeRepContainer
+ * and FSNRenameHost.  Returns NO for a key left to the view itself, such
+ * as an arrow. */
+BOOL FSNHandleContainerKey(NSView<FSNSelectionKeyView> *view, id host, NSEvent *event);
 
 #endif

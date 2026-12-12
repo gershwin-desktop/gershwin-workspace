@@ -4973,6 +4973,9 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 - (void)superviewFrameChanged:(NSNotification *)notification;
 @end
 
+@interface FSNListView () <FSNSelectionKeyView>
+@end
+
 @implementation FSNListView
 
 - (void)superviewFrameChanged:(NSNotification *)notification
@@ -5493,32 +5496,17 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
   NSString *characters = [theEvent characters];
   NSUInteger flags = [theEvent modifierFlags];
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
-  unichar character = 0;
-
-  if ([characters length] > 0)
-    {
-      character = [characters characterAtIndex: 0];
-    }
+  unichar character = [characters length] ? [characters characterAtIndex: 0] : 0;
 
   switch (character)
     {
-    /* Paging, Home and End only scroll; the selection stays. */
-    case NSPageUpFunctionKey:
-    case NSPageDownFunctionKey:
-      [dsource stopRepNameEditing];
-      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
-      return;
-
-    case NSHomeFunctionKey:
-    case NSEndFunctionKey:
-      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
-      return;
-
     case NSUpArrowFunctionKey:
     case NSDownArrowFunctionKey:
       /* Command-Up and Command-Down open things, further up. */
       if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
+        {
+          break;
+        }
       if (flags & NSAlternateKeyMask)
         {
           [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
@@ -5541,7 +5529,9 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
       /* Command- and Control-arrows go back and forward in the window's
          history, further up. */
       if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
+        {
+          break;
+        }
       [dsource stopRepNameEditing];
       if (_sideArrowsMoveSelection)
         {
@@ -5557,59 +5547,12 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
                      recursively: (([theEvent modifierFlags] & NSAlternateKeyMask) != 0)];
       return;
 
-    case NSCarriageReturnCharacter:
-    case NSEnterCharacter:
-      {
-	NSArray *selected = [dsource selectedReps];
-
-	/* Return renames, as in the reference; opening is Command-Down and
-	   Command-O. */
-	if ([FSNRenamePolicy keyStartsRenaming: character
-				     modifiers: FSNSelectionModifiersFromEventFlags(flags)
-				selectionCount: [selected count]])
-	  {
-	    if ([[FSNRenameController sharedController]
-		  beginRenameOfRep: [selected lastObject] inHost: dsource] == NO)
-	      NSBeep();
-	    return;
-	  }
-	if (flags & (NSAlternateKeyMask | NSControlKeyMask))
-	  [dsource openSelectionInNewViewer: YES];
-	return;
-      }
-
-    /* Tab walks the names instead of leaving the view, as in the
-       reference, whose sidebar never takes the focus. */
-    case NSTabCharacter:
-    case NSBackTabCharacter:
-      if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model selectNextInNameOrder: (character == NSTabCharacter && extend == NO)];
-      }];
-      return;
-
-    case 0x01B: // Escape
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        [model resetTypeSelect];
-        return [model deselectAllItems];
-      }];
-      return;
-
     default:
+      if (FSNHandleContainerKey (self, dsource, theEvent))
+        {
+          return;
+        }
       break;
-    }
-
-  if (character >= 0x20 && character < 0xF700
-      && (flags & (NSCommandKeyMask | NSControlKeyMask)) == 0)
-    {
-      NSString *typed = characters;
-      NSTimeInterval when = [theEvent timestamp];
-
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model typeSelect: typed atTime: when];
-      }];
-      return;
     }
 
   [super keyDown: theEvent];

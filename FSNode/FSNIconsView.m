@@ -100,7 +100,7 @@ static void GWHighlightFrameRect(NSRect aRect)
 const int FSNMinLabelTextSize = 10;
 const int FSNMaxLabelTextSize = 16;
 
-@interface FSNIconsView ()
+@interface FSNIconsView () <FSNSelectionKeyView>
 - (NSMutableDictionary *)iconsByPath;
 - (void)selectRepsWithPaths:(NSSet *)paths;
 - (void)removeRepsOfSubnodePaths:(NSArray *)paths;
@@ -2486,99 +2486,48 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   NSString *characters = [theEvent characters];
   NSUInteger flags = [theEvent modifierFlags];
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
-  unichar character = 0;
+  unichar character = [characters length] ? [characters characterAtIndex: 0] : 0;
   FSNSelectionDirection direction;
-
-  if ([characters length] > 0)
-    character = [characters characterAtIndex: 0];
 
   switch (character)
     {
-    /* Paging, Home and End only scroll; the selection stays. */
-    case NSPageUpFunctionKey:
-    case NSPageDownFunctionKey:
-      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
-      return;
-
-    case NSHomeFunctionKey:
-    case NSEndFunctionKey:
-      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
-      return;
-
     case NSUpArrowFunctionKey:
     case NSDownArrowFunctionKey:
     case NSLeftArrowFunctionKey:
     case NSRightArrowFunctionKey:
       /* Command-Up and Command-Down open things, Control-arrows scroll:
-	 both belong to whoever handles them further up. */
+         both belong to whoever handles them further up. */
       if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
+        {
+          break;
+        }
       if (character == NSUpArrowFunctionKey)
-        direction = FSNSelectionDirectionUp;
+        {
+          direction = FSNSelectionDirectionUp;
+        }
       else if (character == NSDownArrowFunctionKey)
-        direction = FSNSelectionDirectionDown;
+        {
+          direction = FSNSelectionDirectionDown;
+        }
       else if (character == NSLeftArrowFunctionKey)
-        direction = FSNSelectionDirectionLeft;
+        {
+          direction = FSNSelectionDirectionLeft;
+        }
       else
-        direction = FSNSelectionDirectionRight;
+        {
+          direction = FSNSelectionDirectionRight;
+        }
       [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
         return [model moveInDirection: direction extend: extend];
       }];
       return;
 
-    case NSCarriageReturnCharacter:
-    case NSEnterCharacter:
-      {
-	NSArray *selected = [self selectedReps];
-
-	/* Return renames, as in the reference; opening is Command-Down and
-	   Command-O. */
-	if ([FSNRenamePolicy keyStartsRenaming: character
-				     modifiers: FSNSelectionModifiersFromEventFlags(flags)
-				selectionCount: [selected count]])
-	  {
-	    if ([[FSNRenameController sharedController]
-		  beginRenameOfRep: [selected lastObject] inHost: self] == NO)
-	      NSBeep();
-	    return;
-	  }
-	if (flags & (NSAlternateKeyMask | NSControlKeyMask))
-	  [self openSelectionInNewViewer: YES];
-	return;
-      }
-
-    /* Tab walks the names instead of leaving the view, as in the
-       reference, whose sidebar never takes the focus. */
-    case NSTabCharacter:
-    case NSBackTabCharacter:
-      if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model selectNextInNameOrder: (character == NSTabCharacter && extend == NO)];
-      }];
-      return;
-
-    case 0x01B: // Escape
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        [model resetTypeSelect];
-        return [model deselectAllItems];
-      }];
-      return;
-
     default:
+      if (FSNHandleContainerKey (self, self, theEvent))
+        {
+          return;
+        }
       break;
-    }
-
-  if (character >= 0x20 && character < 0xF700
-      && (flags & (NSCommandKeyMask | NSControlKeyMask)) == 0)
-    {
-      NSString *typed = characters;
-      NSTimeInterval when = [theEvent timestamp];
-
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model typeSelect: typed atTime: when];
-      }];
-      return;
     }
 
   [super keyDown: theEvent];
