@@ -53,6 +53,7 @@ GWMetadata/gmds/mdextractor/Extractors/extractors.h
 # GNUstep test-suite output (gnustep-tests regenerates the GNUmakefile)
 tests.log
 tests.sum
+tests.sum.tmp
 Tests/*/GNUmakefile
 Tests/*/obj/
 
