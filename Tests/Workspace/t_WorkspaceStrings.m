@@ -76,6 +76,20 @@ main(void)
            "%s names the Desktop's picture command in its own words", [lang UTF8String]);
     }
     PASS([tbl objectForKey:@"\u201c%@\u201d"] != nil, "%s quotes a folder name", [lang UTF8String]);
+    /* The status bar under a folder's contents: the selection and the room
+     * left, each with its two values in the order the window gives them. */
+    {
+      NSString *selected = [tbl objectForKey:@"%lu of %lu selected"];
+      NSString *available = [tbl objectForKey:@"%@, %@ available"];
+
+      PASS(selected != nil && [[selected componentsSeparatedByString:@"%lu"] count] == 3,
+           "%s tells how many of the items are selected", [lang UTF8String]);
+      PASS(available != nil && [[available componentsSeparatedByString:@"%@"] count] == 3,
+           "%s tells the room left", [lang UTF8String]);
+      PASS([lang isEqual:@"English"] || (![selected isEqual:@"%lu of %lu selected"]
+                                         && ![available isEqual:@"%@, %@ available"]),
+           "%s says them in its own words", [lang UTF8String]);
+    }
     if ([lang isEqual:@"English"]) {
       PASS_EQUAL([tbl objectForKey: @"Grey"], @"Gray", "the label is spelled the US way");
     }

@@ -895,3 +895,7 @@
 "contents that are empty or contain *, \" or \\" = "enhavo malplena aŭ kun *, \" aŭ \\";
 "kinds other than folder, application, image, movie, music and document" = "specoj krom dosierujo, aplikaĵo, bildo, filmo, muziko kaj dokumento";
 "Change Desktop Background..." = "Ŝanĝi la fonon de la labortablo...";
+
+/* The status bar under a folder's contents. */
+"%lu of %lu selected" = "%lu el %lu elektitaj";
+"%@, %@ available" = "%@, %@ disponeblaj";

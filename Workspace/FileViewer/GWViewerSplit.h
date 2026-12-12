@@ -22,21 +22,9 @@
  * Foundation, Inc., 31 Milk Street #960789 Boston, MA 02196 USA.
  */
 
-#
-
 #import <AppKit/NSSplitView.h>
 
-@class NSString;
-@class NSMutableArray;
-@class NSTextFieldCell;
-
-@interface GWViewerSplit : NSSplitView 
-{
-  NSTextFieldCell *diskInfoField;
-  NSString *diskInfoString;
-  NSRect diskInfoRect;
-}
-
-- (void)updateDiskSpaceInfo:(NSString *)info;
-
+/* The browsing window's split between its sidebar and its contents: no
+ * divider to see or to drag. */
+@interface GWViewerSplit : NSSplitView
 @end

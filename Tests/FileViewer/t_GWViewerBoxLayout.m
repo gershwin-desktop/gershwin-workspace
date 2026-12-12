@@ -20,7 +20,7 @@ main(void)
   NSSize size = NSMakeSize(500, 300);
   GWViewerBoxLayout l;
 
-  l = GWViewerBoxLayoutForSize(size, YES, 30, NO, 288);
+  l = GWViewerBoxLayoutForSize(size, NO, 20, YES, 30, NO, 288);
   PASS(NSEqualRects(l.pathBar, NSMakeRect(0, 0, 500, 30)),
        "path bar is the bottom strip over the full width");
   PASS(NSEqualRects(l.content, NSMakeRect(0, 30, 500, 270)),
@@ -29,12 +29,12 @@ main(void)
        "the content's bottom edge (its horizontal scroller) touches the path bar's top");
   PASS(NSIsEmptyRect(l.inspector), "no inspector without the toggle");
 
-  l = GWViewerBoxLayoutForSize(size, NO, 30, NO, 288);
+  l = GWViewerBoxLayoutForSize(size, NO, 20, NO, 30, NO, 288);
   PASS(NSEqualRects(l.content, NSMakeRect(0, 0, 500, 300)),
        "hidden path bar gives its height back to the content");
   PASS(NSIsEmptyRect(l.pathBar), "hidden path bar has no frame");
 
-  l = GWViewerBoxLayoutForSize(size, YES, 30, YES, 288);
+  l = GWViewerBoxLayoutForSize(size, NO, 20, YES, 30, YES, 288);
   PASS(NSEqualRects(l.content, NSMakeRect(0, 30, 212, 270)),
        "content gives the inspector's width away on the right");
   PASS(NSEqualRects(l.inspector, NSMakeRect(212, 30, 288, 270)),
@@ -42,14 +42,29 @@ main(void)
   PASS(NSEqualRects(l.pathBar, NSMakeRect(0, 0, 500, 30)),
        "path bar spans under the inspector too");
 
-  l = GWViewerBoxLayoutForSize(size, NO, 30, YES, 288);
+  l = GWViewerBoxLayoutForSize(size, NO, 20, NO, 30, YES, 288);
   PASS(NSEqualRects(l.inspector, NSMakeRect(212, 0, 288, 300)),
        "inspector fills the full height without a path bar");
 
-  l = GWViewerBoxLayoutForSize(NSMakeSize(200, 20), YES, 30, YES, 288);
+  l = GWViewerBoxLayoutForSize(NSMakeSize(200, 20), NO, 20, YES, 30, YES, 288);
   PASS(NSWidth(l.content) == 0 && NSHeight(l.content) == 0
        && NSWidth(l.inspector) == 200,
        "a box smaller than path bar and inspector gives empty, never negative, sizes");
+
+  l = GWViewerBoxLayoutForSize(size, YES, 20, YES, 30, YES, 288);
+  PASS(NSEqualRects(l.statusBar, NSMakeRect(0, 0, 500, 20)),
+       "the status bar is the lowest strip, over the full width");
+  PASS(NSEqualRects(l.pathBar, NSMakeRect(0, 20, 500, 30)),
+       "the path bar sits right on top of it");
+  PASS(NSEqualRects(l.content, NSMakeRect(0, 50, 212, 250))
+           && NSEqualRects(l.inspector, NSMakeRect(212, 50, 288, 250)),
+       "content and inspector start above both bars");
+
+  l = GWViewerBoxLayoutForSize(size, YES, 20, NO, 30, NO, 288);
+  PASS(NSEqualRects(l.content, NSMakeRect(0, 20, 500, 280)),
+       "without the path bar the content starts right on the status bar");
+  l = GWViewerBoxLayoutForSize(size, NO, 20, YES, 30, NO, 288);
+  PASS(NSIsEmptyRect(l.statusBar), "a hidden status bar has no frame");
 
   {
     NSRect carousel;

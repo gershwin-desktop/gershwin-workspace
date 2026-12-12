@@ -145,6 +145,8 @@ ViewOptions/GWViewOptionsPanel.m \
  FileViewer/GWToolbarButton.m \
  FileViewer/GWViewerToolbar.m \
  FileViewer/GWViewerGeometry.m \
+ FileViewer/GWViewerStatusBar.m \
+ FileViewer/GWStatusBarText.m \
  FileViewer/GWViewer.m \
 FileViewer/GWViewTypeHelpers.m \
 FileViewer/GWSpatialViewer.m \

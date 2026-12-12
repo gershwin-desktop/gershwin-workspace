@@ -37,6 +37,7 @@
 @class GWViewerScrollView;
 @class GWViewerIconsPath;
 @class GWViewerPathsScroll;
+@class GWViewerStatusBar;
 @class GWViewerBrowserPreview;
 @class GWViewerToolbar;
 @class GWViewerItemFlow;
@@ -51,8 +52,10 @@
   float sidebarWidth;
   BOOL showSidebar; /* sidebar visible in this browsing viewer */
   BOOL showPathbar; /* path bar under the contents (bwsp ShowPathbar) */
+  BOOL showStatusBar; /* item count and room left, under the path bar */
   NSView *lowBox;
   GWViewerPathsScroll *pathsScroll;
+  GWViewerStatusBar *statusBar;
   GWViewerIconsPath *pathsView;
   GWViewerScrollView *nviewScroll;
   GWViewerToolbar *toolbarController;
@@ -131,6 +134,7 @@
 - (void)setSidebarShown:(BOOL)shown;
 - (BOOL)isPathBarShown;
 - (void)setPathBarShown:(BOOL)shown;
+- (void)setStatusBarShown:(BOOL)shown;
 - (void)reloadSidebar;
 - (void)invalidate;
 - (void)unselectAllReps;

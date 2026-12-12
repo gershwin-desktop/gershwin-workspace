@@ -59,6 +59,8 @@
 #import "FSNListView.h"
 #import "GWViewerChrome.h"
 #import "GWViewerGeometry.h"
+#import "GWViewerStatusBar.h"
+#import "GWStatusBarText.h"
 #import "GWViewSettingsManager.h"
 #import "GSFileMetadata.h"
 #import "GWViewerPrefs.h"
@@ -331,6 +333,7 @@ static BOOL hasLastExtents_ = NO;
       }
     }
     showPathbar = [GWViewerChrome showsPathBar];
+    showStatusBar = [GWViewerChrome showsStatusBar];
 
     if (dsInfo.loaded && dsInfo.hasSidebarWidth)
       {
@@ -587,6 +590,12 @@ static BOOL hasLastExtents_ = NO;
   [lowBox addSubview: pathsScroll];
   RELEASE (pathsScroll);
 
+  statusBar = [[GWViewerStatusBar alloc] initWithFrame:
+                 NSMakeRect(0, 0, w, [GWViewerStatusBar preferredHeight])];
+  [statusBar setAutoresizingMask: NSViewWidthSizable | NSViewMaxYMargin];
+  [lowBox addSubview: statusBar];
+  RELEASE (statusBar);
+
   /* The path bar's icons still step by the configured width; the column
    * view's 205 point columns lay themselves out. */
   visibleCols = myrintf(r.size.width / resizeIncrement);
@@ -645,11 +654,18 @@ static BOOL hasLastExtents_ = NO;
 - (void)updatePreviewPaneForCurrentType
 {
   GWViewerBoxLayout l = GWViewerBoxLayoutForSize([lowBox bounds].size,
+                                                 showStatusBar,
+                                                 [GWViewerStatusBar preferredHeight],
                                                  showPathbar,
                                                  [self pathBarHeight],
                                                  showInspector,
                                                  GW_PREVIEW_PANE_WIDTH);
 
+  [statusBar setHidden: !showStatusBar];
+  if (showStatusBar)
+    {
+      [statusBar setFrame: l.statusBar];
+    }
   [pathsScroll setHidden: !showPathbar];
   if (showPathbar)
     {
@@ -697,9 +713,10 @@ static BOOL hasLastExtents_ = NO;
     l.content = list;
   }
   [nviewScroll setFrame: l.content];
-  /* Without the path bar or the preview pane the content reaches the
-   * window's corner, and so the grow box. */
-  [nviewScroll setClearsGrowBox: (showPathbar == NO && showInspector == NO)];
+  /* Without the bars or the preview pane the content reaches the window's
+   * corner, and so the grow box. */
+  [nviewScroll setClearsGrowBox: (showPathbar == NO && showStatusBar == NO
+                                  && showInspector == NO)];
   [nviewScroll setNeedsDisplay: YES];
 }
 
@@ -1065,14 +1082,26 @@ static BOOL hasLastExtents_ = NO;
   [vwrwin display];
 }
 
+- (void)setStatusBarShown:(BOOL)shown
+{
+  if (showStatusBar == shown) return;
+  showStatusBar = shown;
+  [self updeateInfoLabels];
+  [self updatePreviewPaneForCurrentType];
+  [nodeView resizeWithOldSuperviewSize: [nodeView bounds].size];
+  [vwrwin display];
+}
+
 - (void)windowChromeDidChange:(NSNotification *)notification
 {
   [self setPathBarShown: [GWViewerChrome showsPathBar]];
+  [self setStatusBarShown: [GWViewerChrome showsStatusBar]];
 }
 
-/* The browsing window has a sidebar and a path bar, no toolbar or status
- * bar of the kind Finder's ShowToolbar / ShowStatusBar mean, so those keys
- * are left as stored. */
+/* The browsing window has a sidebar and a path bar of its own; it has no
+ * toolbar of the kind Finder's ShowToolbar means, and its status bar
+ * follows the setting all windows share, so those keys are left as
+ * stored. */
 - (void)takeWindowChromeInto:(DSStoreInfo *)info
 {
   [info setShowSidebar: showSidebar];
@@ -1277,56 +1306,28 @@ static BOOL hasLastExtents_ = NO;
   [pathsView setSelectableIconsRange: range];
 }
 
+/* The status bar: how many items the folder shown holds, or how many of
+ * them are selected, and the room left on its disk. */
 - (void)updeateInfoLabels
 {
   FSNode *shownNode = [nodeView shownNode];
-  const char *path = [[shownNode path] UTF8String];
-  unsigned long long totalSize = 0;
-  unsigned long long freeSize = 0;
-  unsigned long long availableSize = 0;
-  NSString *labelstr;
-  
-  /* Try to get volume information using statvfs */
-  if (getVolumeInfo(path, &totalSize, &freeSize, &availableSize)) {
-    NSUInteger systemType = [[NSProcessInfo processInfo] operatingSystem];
-    
-    /* Adjust for MACH systems if needed */
-    if (systemType == NSMACHOperatingSystem) {
-      totalSize = (totalSize >> 8);
-      freeSize = (freeSize >> 8);
-      availableSize = (availableSize >> 8);
-    }
-    
-    /* Format the label with total, available, and free space */
-    labelstr = [NSString stringWithFormat: @"%@ %@ | %@ %@ | %@ %@",
-               sizeDescription(totalSize),
-               NSLocalizedString(@"total", @""),
-               sizeDescription(availableSize),
-               NSLocalizedString(@"available", @""),
-               sizeDescription(freeSize),
-               NSLocalizedString(@"free", @"")];
-  } else {
-    /* Fallback to the old method if statvfs fails */
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSDictionary *attributes = [fm fileSystemAttributesAtPath: [shownNode path]];
-    NSNumber *freefs = [attributes objectForKey: NSFileSystemFreeSize];
-    
-    if (freefs == nil) {
-      labelstr = NSLocalizedString(@"unknown volume size", @"");
-    } else {
-      unsigned long long fallbackFreeSize = [freefs unsignedLongLongValue];
-      NSUInteger systemType = [[NSProcessInfo processInfo] operatingSystem];
-      
-      if (systemType == NSMACHOperatingSystem) {
-        fallbackFreeSize = (fallbackFreeSize >> 8);
-      }
-      labelstr = [NSString stringWithFormat: @"%@ %@",
-                 sizeDescription(fallbackFreeSize),
-                 NSLocalizedString(@"free", @"")];
+  NSUInteger selected = 0;
+  unsigned long long available = 0;
+  NSString *room = nil;
+
+  if (showStatusBar == NO || shownNode == nil) {
+    return;
+  }
+  for (FSNode *node in [nodeView selectedNodes]) {
+    /* The column view gives the folder itself when nothing in it is chosen. */
+    if ([node isEqual: shownNode] == NO) {
+      selected++;
     }
   }
-  
-  [split updateDiskSpaceInfo: labelstr];
+  if (getVolumeInfo([[shownNode path] fileSystemRepresentation], NULL, NULL, &available)) {
+    room = FSNFinderSizeDescription(available, nil);
+  }
+  [statusBar setText: GWStatusBarText([[nodeView reps] count], selected, room)];
 }
 
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo

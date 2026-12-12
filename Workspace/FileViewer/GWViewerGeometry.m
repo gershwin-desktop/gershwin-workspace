@@ -22,23 +22,27 @@ GWViewerResizeIncrements(GWViewType type, int legacyIncrement)
 }
 
 GWViewerBoxLayout
-GWViewerBoxLayoutForSize(NSSize size, BOOL showsPathBar, CGFloat pathBarHeight,
+GWViewerBoxLayoutForSize(NSSize size, BOOL showsStatusBar, CGFloat statusBarHeight,
+                         BOOL showsPathBar, CGFloat pathBarHeight,
                          BOOL showsInspector, CGFloat inspectorWidth)
 {
   GWViewerBoxLayout l;
+  CGFloat statusH = showsStatusBar ? statusBarHeight : 0;
   CGFloat barH = showsPathBar ? pathBarHeight : 0;
   CGFloat inspW = showsInspector ? inspectorWidth : 0;
-  CGFloat contentH = size.height - barH;
+  CGFloat contentY = statusH + barH;
+  CGFloat contentH = size.height - contentY;
 
   if (contentH < 0)
     contentH = 0;
   if (inspW > size.width)
     inspW = size.width;
 
-  l.pathBar = showsPathBar ? NSMakeRect(0, 0, size.width, barH) : NSZeroRect;
-  l.content = NSMakeRect(0, barH, size.width - inspW, contentH);
+  l.statusBar = showsStatusBar ? NSMakeRect(0, 0, size.width, statusH) : NSZeroRect;
+  l.pathBar = showsPathBar ? NSMakeRect(0, statusH, size.width, barH) : NSZeroRect;
+  l.content = NSMakeRect(0, contentY, size.width - inspW, contentH);
   l.inspector = showsInspector
-    ? NSMakeRect(size.width - inspW, barH, inspW, contentH) : NSZeroRect;
+    ? NSMakeRect(size.width - inspW, contentY, inspW, contentH) : NSZeroRect;
   return l;
 }
 

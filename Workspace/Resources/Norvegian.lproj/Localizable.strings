@@ -791,3 +791,7 @@
 "contents that are empty or contain *, \" or \\" = "innhold som er tomt eller inneholder *, \" eller \\";
 "kinds other than folder, application, image, movie, music and document" = "andre typer enn mappe, program, bilde, film, musikk og dokument";
 "Change Desktop Background..." = "Endre skrivebordsbakgrunn...";
+
+/* The status bar under a folder's contents. */
+"%lu of %lu selected" = "%lu av %lu valgt";
+"%@, %@ available" = "%@, %@ tilgjengelig";

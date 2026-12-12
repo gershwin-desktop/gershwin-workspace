@@ -1386,3 +1386,7 @@
 "contents that are empty or contain *, \" or \\" = "inhoud die leeg is of *, \" of \\ bevat";
 "kinds other than folder, application, image, movie, music and document" = "andere soorten dan map, programma, afbeelding, film, muziek en document";
 "Change Desktop Background..." = "Wijzig bureaubladachtergrond...";
+
+/* The status bar under a folder's contents. */
+"%lu of %lu selected" = "%lu van %lu geselecteerd";
+"%@, %@ available" = "%@, %@ beschikbaar";

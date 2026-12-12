@@ -1254,3 +1254,7 @@
 "contents that are empty or contain *, \" or \\" = "contents that are empty or contain *, \" or \\";
 "kinds other than folder, application, image, movie, music and document" = "kinds other than folder, application, image, movie, music and document";
 "Change Desktop Background..." = "Change Desktop Background...";
+
+/* The status bar under a folder's contents. */
+"%lu of %lu selected" = "%lu of %lu selected";
+"%@, %@ available" = "%@, %@ available";

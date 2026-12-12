@@ -1,0 +1,62 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+ */
+
+#import "GWViewerStatusBar.h"
+#import "../AppearanceMetrics.h"
+
+@implementation GWViewerStatusBar
+
++ (CGFloat)preferredHeight
+{
+  NSFont *font = METRICS_FONT_SYSTEM_REGULAR_11;
+
+  return ceil([font ascender] - [font descender]) + 6;
+}
+
+- (void)dealloc
+{
+  [_text release];
+  [super dealloc];
+}
+
+- (void)setText:(NSString *)text
+{
+  if ([text isEqual:_text]) {
+    return;
+  }
+  ASSIGN(_text, text);
+  [self setNeedsDisplay:YES];
+}
+
+- (NSString *)text
+{
+  return _text;
+}
+
+- (void)drawRect:(NSRect)rect
+{
+  NSRect bounds = [self bounds];
+  NSMutableParagraphStyle *style = [[[NSMutableParagraphStyle alloc] init] autorelease];
+  NSDictionary *attrs;
+  NSSize size;
+  NSRect line;
+
+  [[NSColor windowBackgroundColor] set];
+  NSRectFill(rect);
+
+  [style setAlignment:NSCenterTextAlignment];
+  [style setLineBreakMode:NSLineBreakByTruncatingTail];
+  attrs = [NSDictionary
+      dictionaryWithObjectsAndKeys:METRICS_FONT_SYSTEM_REGULAR_11, NSFontAttributeName,
+                                   [NSColor controlTextColor], NSForegroundColorAttributeName,
+                                   style, NSParagraphStyleAttributeName, nil];
+  size = [_text sizeWithAttributes:attrs];
+  /* Centered both ways; the corner's resize handle keeps its room on the
+   * right, so the line stays clear of it as it does of the left edge. */
+  line = NSMakeRect(NSMinX(bounds) + 16, floor(NSMidY(bounds) - size.height / 2),
+                    NSWidth(bounds) - 32, size.height);
+  [_text drawInRect:line withAttributes:attrs];
+}
+
+@end

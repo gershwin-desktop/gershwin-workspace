@@ -1305,3 +1305,7 @@ for";
 "contents that are empty or contain *, \" or \\" = "contenido vacío o que contiene *, \" o \\";
 "kinds other than folder, application, image, movie, music and document" = "tipos distintos de carpeta, aplicación, imagen, película, música y documento";
 "Change Desktop Background..." = "Cambiar fondo de escritorio...";
+
+/* The status bar under a folder's contents. */
+"%lu of %lu selected" = "%lu de %lu seleccionados";
+"%@, %@ available" = "%@, %@ disponibles";

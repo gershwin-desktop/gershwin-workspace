@@ -823,3 +823,7 @@
 "contents that are empty or contain *, \" or \\" = "空の内容、または *、\"、\\ を含む内容";
 "kinds other than folder, application, image, movie, music and document" = "フォルダ、アプリケーション、イメージ、ムービー、ミュージック、書類以外の種類";
 "Change Desktop Background..." = "デスクトップの背景を変更...";
+
+/* The status bar under a folder's contents. */
+"%lu of %lu selected" = "%lu 個を選択（全 %lu 個）";
+"%@, %@ available" = "%@、%@ 使用可能";
