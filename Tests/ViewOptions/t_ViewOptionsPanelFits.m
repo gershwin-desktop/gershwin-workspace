@@ -9,6 +9,7 @@
 #import "FSNIconsView.h"
 #import "FSNListView.h"
 #import "FSNode.h"
+#import "GWFolderViewOptions.h"
 #import "GWViewOptionsPanel.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
@@ -19,6 +20,7 @@
 }
 - (id)initWithView:(id)aview;
 - (id)nodeView;
+- (void)setNodeView:(id)aview;
 @end
 
 @implementation FakeViewer
@@ -36,6 +38,11 @@
 - (id)nodeView
 {
   return view;
+}
+- (void)setNodeView:(id)aview
+{
+  [view autorelease];
+  view = [aview retain];
 }
 @end
 
@@ -131,6 +138,17 @@ int main(void)
   [options showForViewer:listViewer];
   PASS(fabs(NSHeight([[[options panel] contentView] frame]) - listHeight) < 1,
        "back on the list the panel is as tall as before");
+
+  /* The window turns to another view, or another folder, and says so. */
+  [listViewer setNodeView:icons];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWViewerDidShowFolderOptionsNotification
+                    object:listViewer];
+  PASS(
+      [[alwaysOpenButton([[options panel] contentView]) title] isEqual:@"Always open in icon view"],
+      "the panel follows its window to the icon view");
+  PASS(fabs(NSHeight([[[options panel] contentView] frame]) - iconsHeight) < 1,
+       "and is as tall as the icon options");
 
   [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
   [pool release];

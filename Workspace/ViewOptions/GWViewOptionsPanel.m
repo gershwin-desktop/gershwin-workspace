@@ -138,6 +138,7 @@ static GWViewOptionsPanel *sharedPanel = nil;
 - (void)persist;
 - (void)flushPendingPersist;
 - (void)mainWindowChanged:(NSNotification *)notification;
+- (void)viewerShowedFolderOptions:(NSNotification *)notification;
 - (void)viewerWindowWillClose:(NSNotification *)notification;
 - (id)nodeView;
 @end
@@ -162,6 +163,11 @@ static GWViewOptionsPanel *sharedPanel = nil;
         addObserver: self
            selector: @selector(mainWindowChanged:)
                name: NSWindowDidBecomeMainNotification
+             object: nil];
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector(viewerShowedFolderOptions:)
+               name: GWViewerDidShowFolderOptionsNotification
              object: nil];
     }
   return self;
@@ -586,6 +592,18 @@ columnTitle (NSString *columnId)
 
   [self flushPendingPersist];
   viewer = [viewersManager viewerWithWindow: window];
+  [self reloadFromViewer];
+}
+
+/* The window edited went to another folder or turned to another kind of
+ * view: the panel shows that one's options. */
+- (void)viewerShowedFolderOptions:(NSNotification *)notification
+{
+  if ([notification object] != viewer || [panel isVisible] == NO)
+    {
+      return;
+    }
+  [self flushPendingPersist];
   [self reloadFromViewer];
 }
 

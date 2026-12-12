@@ -70,6 +70,8 @@
         }
     }
   ASSIGN (appliedViewState, [self currentViewState]);
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: GWViewerDidShowFolderOptionsNotification object: self];
 }
 
 - (NSDictionary *)currentViewState
