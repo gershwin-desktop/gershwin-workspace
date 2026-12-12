@@ -8,7 +8,7 @@ TOOL_NAME = searchtool
 
 # The Objective-C source files to be compiled
 
-searchtool_OBJC_FILES = searchtool.m 
+searchtool_OBJC_FILES = searchtool.m SearchModuleOrder.m
 
 ADDITIONAL_TOOL_LIBS += -lgnustep-gui $(SYSTEM_LIBS)
 

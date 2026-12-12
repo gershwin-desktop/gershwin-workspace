@@ -201,6 +201,11 @@ static NSString *nibName = @"FModuleContents";
   return contains;
 }
 
+- (BOOL)readsFileContents
+{
+  return YES;
+}
+
 - (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module
 {
   NSInteger i1 = [self index];

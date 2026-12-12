@@ -57,6 +57,12 @@
 
 - (BOOL)metadataModule;
 
+@optional
+
+/* YES when checkPath:withAttributes: reads the file itself, the costliest
+ * check, which the search tool then asks last. */
+- (BOOL)readsFileContents;
+
 @end 
 
 

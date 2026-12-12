@@ -25,6 +25,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "SearchModuleOrder.h"
 #import "config.h"
 
 
@@ -155,7 +156,8 @@
    * systems when the whole computer is searched. */
   NSSet *excluded = [NSSet setWithArray:[srcdict objectForKey:@"excluded"]];
   NSArray *classNames = [criteria allKeys];
-  NSMutableArray *modules = [NSMutableArray array];
+  NSMutableArray *found = [NSMutableArray array];
+  NSArray *modules;
   NSString *bundlesDir;
   BOOL isdir;
   NSMutableArray *bundlesPaths;
@@ -196,11 +198,13 @@
         NSDictionary *moduleCriteria = [criteria objectForKey: className];
         id module = [[principalClass alloc] initWithSearchCriteria: moduleCriteria
                                                         searchTool: self];
-        [modules addObject: module];
+        [found addObject: module];
         RELEASE (module);  
       }
     }
   }
+  /* A file that fails a cheap check is never opened. */
+  modules = GWSearchModulesCheapestFirst(found);
 
   for (i = 0; i < [paths count]; i++) {
     NSString *path = [paths objectAtIndex: i];

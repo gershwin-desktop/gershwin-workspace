@@ -5,6 +5,9 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder
 # directory up from where it lives.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder/Modules
 
+# t_SearchModuleOrder includes SearchModuleOrder.m; Foundation only.
+ADDITIONAL_INCLUDE_DIRS += -I../../Tools/searchtool
+
 # t_FModuleContentsSearch proves the fix for the strstr() over-read on
 # NSData's non-NUL-terminated bytes (FModuleContents.m checkPath:with
 # Attributes:): a plain pass/fail on the returned BOOL cannot tell the
