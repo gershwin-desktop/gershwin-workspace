@@ -159,3 +159,6 @@ t_GWModalEditMenu_TOOL_LIBS += -lgnustep-gui
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Preferences
 t_GWImageFileWell_OBJC_FILES += ../../Workspace/Preferences/GWImageFileWell.m
 t_GWImageFileWell_TOOL_LIBS += -lgnustep-gui
+
+# GWUnmountHelper.m posts NSWorkspaceWillUnmountNotification (AppKit).
+t_GWUnmountForce_TOOL_LIBS += -lgnustep-gui

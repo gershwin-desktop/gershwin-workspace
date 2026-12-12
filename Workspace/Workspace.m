@@ -6283,13 +6283,29 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   }
   
   // Use standard system unmount+eject for regular volumes (drag to trash)
-  BOOL result = [GWUnmountHelper unmountAndEjectPath:path];
-  
+  NSString *error = nil;
+  BOOL result = [GWUnmountHelper unmountPath:path devicePath:nil eject:YES error:&error];
+
+  /* A volume in use is forced only once the person agreed: what the open
+     files still hold is lost. */
   if (!result) {
-    NSString *err = NSLocalizedString(@"Error", @"");
-    NSString *msg = NSLocalizedString(@"You are not allowed to umount\n", @"");
-    NSString *buttstr = NSLocalizedString(@"Continue", @"");
-    NSRunAlertPanel(err, @"%@ \"%@\"!\n", buttstr, nil, nil, msg, path);
+    NSString *title = NSLocalizedString(@"The volume could not be ejected.", @"");
+    NSString *name = [[NSFileManager defaultManager] displayNameAtPath:path];
+
+    if (NSRunAlertPanel(title,
+                        NSLocalizedString(@"\"%@\" may be in use: %@\n\nForce Eject closes what is "
+                                          @"still open on it, and unsaved changes are lost.", @""),
+                        NSLocalizedString(@"Cancel", @""),
+                        NSLocalizedString(@"Force Eject", @""),
+                        nil,
+                        name,
+                        error)
+        == NSAlertAlternateReturn) {
+      result = [GWUnmountHelper unmountPath:path devicePath:nil eject:YES force:YES error:&error];
+      if (!result) {
+        NSRunAlertPanel(title, @"%@", NSLocalizedString(@"OK", @""), nil, nil, error);
+      }
+    }
   }
   
   [dtopManager unlockVolumeAtPath: path];

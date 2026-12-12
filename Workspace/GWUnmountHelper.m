@@ -74,6 +74,19 @@ static NSString *GWTrimmedString(NSString *s)
                eject:(BOOL)shouldEject
                error:(NSString **)errorString
 {
+  return [self unmountPath:mountPoint
+                devicePath:devicePath
+                     eject:shouldEject
+                     force:NO
+                     error:errorString];
+}
+
++ (BOOL)unmountPath:(NSString *)mountPoint
+         devicePath:(NSString *)devicePath
+              eject:(BOOL)shouldEject
+              force:(BOOL)force
+              error:(NSString **)errorString
+{
   if (!mountPoint || [mountPoint length] == 0) {
     if (errorString) {
       *errorString = NSLocalizedString(@"Invalid mount point.", @"");
@@ -123,26 +136,18 @@ static NSString *GWTrimmedString(NSString *s)
     return YES;
   }
   
-  /* Try force unmount */
-  unmounted = [self runCommand:sudoPath arguments:@[@"-A", @"-E", @"umount", @"-f", mountPoint] output:&lastOutput];
-  
-  if (unmounted) {
-    return YES;
+  /* A busy volume is forced only on request: forcing drops what open files
+   * still hold. A lazy unmount ("-l") is never used, since it only hides a
+   * volume that stays in use, and the medium could be pulled while written. */
+  if (force) {
+    unmounted = [self runCommand:sudoPath
+                       arguments:@[ @"-A", @"-E", @"umount", @"-f", mountPoint ]
+                          output:&lastOutput];
+    if (unmounted) {
+      return YES;
+    }
   }
-  
 
-#if defined(__linux__)
-  /* Last resort: lazy unmount (Linux only) */
-  unmounted = [self runCommand:sudoPath arguments:@[@"-A", @"-E", @"umount", @"-l", mountPoint] output:&lastOutput];
-
-  if (unmounted) {
-    return YES;
-  }
-#endif
-  
-  if (GWTrimmedString(lastOutput)) {
-  } else {
-  }
   if (errorString) {
     if (GWTrimmedString(lastOutput)) {
       *errorString = lastOutput;
