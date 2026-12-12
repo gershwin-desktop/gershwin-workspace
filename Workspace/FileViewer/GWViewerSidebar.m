@@ -1405,6 +1405,9 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 
   id item = [outlineView itemAtRow: row];
   if (item == nil || [item isHeader]) {
+    /* The table selects the row it was clicked on without asking the
+       delegate, so the highlight goes back to the place shown. */
+    [self highlightShownPlace];
     return;
   }
 

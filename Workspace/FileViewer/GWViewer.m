@@ -1301,7 +1301,11 @@ static BOOL hasLastExtents_ = NO;
 {
   [super setWindowTitleForNode: node];
   [self updateTrashBar];
-  [sidebar showFolderAtPath: [node path]];
+  /* Results are no folder of the sidebar's: the search picked there, if
+   * any, stays highlighted. */
+  if (search == nil) {
+    [sidebar showFolderAtPath: [node path]];
+  }
 }
 
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo
