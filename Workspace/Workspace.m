@@ -189,6 +189,11 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 - (PrefController *)preferencesController;
 @end
 
+@interface Workspace ()
+- (void)goToFolderAtPath:(NSString *)path;
+- (id)_frontFolderViewer;
+@end
+
 /* Watches for the ONE GWFileSystemWillChangeNotification that means "this
  * particular recycle was actually confirmed" (matched on operation type and
  * source path).
@@ -3830,23 +3835,38 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [self openURLInBrowser: @"https://raw.githubusercontent.com/gershwin-desktop/gershwin-workspace/refs/heads/main/COPYING"];
 }
 
+/* Where the Go menu takes the user: a browsing window in front goes there
+ * itself, as its sidebar and path bar take it; with none in front, the
+ * folder opens in a window of its own. */
+- (void)goToFolderAtPath:(NSString *)path
+{
+  id viewer = [self _frontFolderViewer];
+  FSNode *node = [FSNode nodeWithPath: path];
+
+  if ([viewer respondsToSelector: @selector(openNodeInPlace:)] && [node isDirectory])
+    {
+      [viewer openNodeInPlace: node];
+      [[viewer win] makeKeyAndOrderFront: nil];
+      return;
+    }
+  [self openSelectedPaths: [NSArray arrayWithObject: path] newViewer: YES];
+}
+
 - (void)goToComputer:(id)sender
 {
-  // Go to /
-  [self openSelectedPaths: [NSArray arrayWithObject: path_separator()] newViewer: YES];
+  [self goToFolderAtPath: path_separator()];
 }
 
 - (void)goToHome:(id)sender
 {
-  NSString *homePath = NSHomeDirectory();
-  [self openSelectedPaths: [NSArray arrayWithObject: homePath] newViewer: YES];
+  [self goToFolderAtPath: NSHomeDirectory()];
 }
 
 - (void)goToApplications:(id)sender
 {
   NSArray *appPaths = NSSearchPathForDirectoriesInDomains(NSApplicationDirectory, NSSystemDomainMask, YES);
   if ([appPaths count] > 0) {
-    [self openSelectedPaths: [NSArray arrayWithObject: [appPaths objectAtIndex: 0]] newViewer: YES];
+    [self goToFolderAtPath: [appPaths objectAtIndex: 0]];
   }
 }
 
@@ -3866,8 +3886,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     }
   }
   
-  // Navigate to the directory
-  [self openSelectedPaths: [NSArray arrayWithObject: dirPath] newViewer: YES];
+  [self goToFolderAtPath: dirPath];
 }
 
 /* The submenu is rebuilt when it opens, so folders deleted meanwhile are
@@ -4027,8 +4046,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
   if ([dialog runModal] == NSAlertDefaultReturn) {
     NSString *path = [dialog getEditFieldText];
     if ([path length] > 0) {
-      [self openSelectedPaths: [NSArray arrayWithObject: GWGoToFolderPath(path)]
-                    newViewer: YES];
+      [self goToFolderAtPath: GWGoToFolderPath(path)];
     }
   }
 
@@ -5932,12 +5950,19 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
  * a toolbar command must never land on some other window. */
 - (NSWindow *)_folderWindowForToolbarCommand
 {
+  return [[self _frontFolderViewer] win];
+}
+
+/* The viewer of the folder window in front, the key one or else the main
+ * one, never some other window behind it. */
+- (id)_frontFolderViewer
+{
   id viewer = [vwrsManager viewerWithWindow: [NSApp keyWindow]];
 
   if (viewer == nil) {
     viewer = [vwrsManager viewerWithWindow: [NSApp mainWindow]];
   }
-  return [viewer win];
+  return viewer;
 }
 
 - (void)toggleToolbarShown:(id)sender
