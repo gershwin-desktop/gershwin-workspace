@@ -130,6 +130,11 @@ BOOL FSNOperationSelectsArrivals(NSString *operation);
  * typing. */
 BOOL FSNOperationNamesArrival(NSString *operation);
 
+/* A name no item in the folder has: the name itself, else the name with
+ * " 2", " 3" and so on after it, as copies are numbered.  For names
+ * without an extension, such as a new folder's. */
+NSString *FSNUnusedName(NSString *name, NSString *folder);
+
 /* Text shortened to fit a width in the given attributes, an ellipsis in
  * place of what is left out: from its middle, so a name keeps its start and
  * its extension, or from its end, for text that reads from its start.  Text

@@ -2745,11 +2745,9 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 - (void)newObjectAtPath:(NSString *)basePath 
             isDirectory:(BOOL)directory
 {
-  NSString *fullPath;
   NSString *fileName;
   NSString *operation;
   NSMutableDictionary *notifObj;  
-  unsigned suff;
     
 	if ([self verifyFileAtPath: basePath] == NO) {
 		return;
@@ -2768,20 +2766,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     operation = @"WorkspaceCreateFileOperation";
   }
 
-  fullPath = [basePath stringByAppendingPathComponent: fileName];
-  	
-  if ([fm fileExistsAtPath: fullPath]) {    
-    suff = 1;
-    while (1) {    
-      NSString *s = [fileName stringByAppendingFormat: @"-%i", suff];
-      fullPath = [basePath stringByAppendingPathComponent: s];
-      if ([fm fileExistsAtPath: fullPath] == NO) {
-        fileName = [NSString stringWithString: s];
-        break;      
-      }      
-      suff++;
-    }     
-  }
+  fileName = FSNUnusedName(fileName, basePath);
 
   notifObj = [NSMutableDictionary dictionaryWithCapacity: 1];		
   [notifObj setObject: operation forKey: @"operation"];	

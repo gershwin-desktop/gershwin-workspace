@@ -203,3 +203,7 @@ t_FSNRenameKeepsName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curre
                                   -lgnustep-gui
 t_FSNPathTrashName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                 -lgnustep-gui
+
+# FSNUnusedName, from the built framework.
+t_FSNUnusedName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                             -lgnustep-gui

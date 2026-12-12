@@ -613,6 +613,22 @@ BOOL FSNOperationNamesArrival(NSString *operation)
          || [operation isEqual: @"WorkspaceCreateFileOperation"];
 }
 
+NSString *FSNUnusedName(NSString *name, NSString *folder)
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *candidate = name;
+  NSUInteger number = 1;
+
+  /* Not following links: a dangling one still takes its name. */
+  while ([fm fileAttributesAtPath: [folder stringByAppendingPathComponent: candidate]
+                     traverseLink: NO] != nil)
+    {
+      number++;
+      candidate = [NSString stringWithFormat: @"%@ %lu", name, (unsigned long)number];
+    }
+  return candidate;
+}
+
 NSArray *makePathsSelection(NSArray *selnodes)
 {
   NSMutableArray *selpaths = [NSMutableArray array]; 
