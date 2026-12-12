@@ -978,20 +978,20 @@
 /* Edit > Undo and Redo of file operations */
 "Undo %@" = "Undo %@";
 "Redo %@" = "Redo %@";
-"Move of \"%@\"" = "Move of \"%@\"";
+"Move of \"%@\"" = "Move of “%@”";
 "Move of %lu Items" = "Move of %lu Items";
-"Copy of \"%@\"" = "Copy of \"%@\"";
+"Copy of \"%@\"" = "Copy of “%@”";
 "Copy of %lu Items" = "Copy of %lu Items";
-"Duplicate of \"%@\"" = "Duplicate of \"%@\"";
+"Duplicate of \"%@\"" = "Duplicate of “%@”";
 "Duplicate of %lu Items" = "Duplicate of %lu Items";
-"Move of \"%@\" to Trash" = "Move of \"%@\" to Trash";
+"Move of \"%@\" to Trash" = "Move of “%@” to Trash";
 "Move of %lu Items to Trash" = "Move of %lu Items to Trash";
-"Make Alias of \"%@\"" = "Make Alias of \"%@\"";
+"Make Alias of \"%@\"" = "Make Alias of “%@”";
 "Make Alias of %lu Items" = "Make Alias of %lu Items";
-"Rename of \"%@\"" = "Rename of \"%@\"";
-"An item named \"%@\" already exists in \"%@\"." = "An item named \"%@\" already exists in \"%@\".";
-"\"%@\" in \"%@\" has been replaced by another item." = "\"%@\" in \"%@\" has been replaced by another item.";
-"\"%@\" can no longer be found in \"%@\"." = "\"%@\" can no longer be found in \"%@\".";
+"Rename of \"%@\"" = "Rename of “%@”";
+"An item named \"%@\" already exists in \"%@\"." = "An item named “%@” already exists in “%@”.";
+"\"%@\" in \"%@\" has been replaced by another item." = "“%@” in “%@” has been replaced by another item.";
+"\"%@\" can no longer be found in \"%@\"." = "“%@” can no longer be found in “%@”.";
 "The operation cannot be undone." = "The operation cannot be undone.";
 "The operation cannot be redone." = "The operation cannot be redone.";
 "%@ (attribute not indexed)" = "%@ (attribute not indexed)";
@@ -1021,7 +1021,7 @@
 "the query matches nothing" = "the query matches nothing";
 "the user-files-only option is not applied" = "the user-files-only option is not applied";
 
-"There is no application set to open \"%@\"." = "There is no application set to open \"%@\".";
+"There is no application set to open \"%@\"." = "There is no application set to open “%@”.";
 "Use Open as Folder to look inside it." = "Use Open as Folder to look inside it.";
 "Recent Folders" = "Recent Folders";
 "Clear Menu" = "Clear Menu";
@@ -1072,7 +1072,7 @@
 
 /* Show Original (File menu) */
 "Show Original" = "Show Original";
-"The original of \"%@\" cannot be found." = "The original of \"%@\" cannot be found.";
+"The original of \"%@\" cannot be found." = "The original of “%@” cannot be found.";
 "It may have been moved, renamed or deleted." = "It may have been moved, renamed or deleted.";
 "Delete Alias" = "Delete Alias";
 
