@@ -132,6 +132,7 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
   NSMutableArray *completedItems;
   NSString *undoRole;
   BOOL undoReported;
+  BOOL operationEnded;
   int ref;
   
   NSMutableDictionary *operationDict;

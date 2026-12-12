@@ -876,8 +876,6 @@ static NSBundle *stringsBundle = nil;
 
 - (void)endOperation
 {
-  [self hideProgress];
-
   /* The executor's error handlers end an operation early, before its run
    * has reported what it did, and the run ends it again afterwards: the
    * history gets the first end that has something to undo, once. */
@@ -893,6 +891,15 @@ static NSBundle *stringsBundle = nil;
         }
     }
 
+  /* After Stop the executor ends the operation for every path its run
+   * still passes and again when the run is over: the row goes, and the
+   * controller hears of the end, once. */
+  if (operationEnded)
+    {
+      return;
+    }
+  operationEnded = YES;
+  [self hideProgress];
   [controller endOfFileOperation: self];
   [execconn setRootObject:nil];
 }
