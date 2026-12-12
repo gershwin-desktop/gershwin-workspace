@@ -5,6 +5,7 @@
 
 #import "AVFSMount.h"
 #import "GWToolPath.h"
+#import "FileViewer/GWVolumeID.h"
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import <unistd.h>
@@ -101,35 +102,10 @@ static AVFSMount *sharedInstance = nil;
 
 - (BOOL)isAvfsDaemonRunning
 {
-  /* Check if ~/.avfs is mounted by looking at /proc/mounts */
-  NSString *procMounts = @"/proc/mounts";
-  NSFileManager *fm = [NSFileManager defaultManager];
-  
-  if (![fm fileExistsAtPath:procMounts]) {
-    /* Not on Linux, try checking if the special avfsstat file exists */
-    NSString *avfsstatPath = [avfsBasePath stringByAppendingPathComponent:@"#avfsstat/version"];
-    return [fm fileExistsAtPath:avfsstatPath];
-  }
-  
-  NSError *readError = nil;
-  NSString *mountsContent = [NSString stringWithContentsOfFile:procMounts 
-                                                      encoding:NSUTF8StringEncoding 
-                                                         error:&readError];
-  if (!mountsContent) {
-    return NO;
-  }
-  
-  /* Look for a line containing "avfsd" and our mount path */
-  NSArray *lines = [mountsContent componentsSeparatedByString:@"\n"];
-  for (NSString *line in lines) {
-    if ([line containsString:@"avfsd"] && [line containsString:avfsBasePath]) {
-      avfsDaemonRunning = YES;
-      return YES;
-    }
-  }
-  
-  avfsDaemonRunning = NO;
-  return NO;
+  /* avfsd serves ~/.avfs for as long as the mount table lists it there. */
+  avfsDaemonRunning = [GWVolumeID mountEntryAtPath:avfsBasePath
+                                          inMounts:[GWVolumeID mountedFilesystems]] != nil;
+  return avfsDaemonRunning;
 }
 
 - (BOOL)ensureAvfsDaemonRunning

@@ -110,4 +110,13 @@
  * has gone cannot hang it. */
 + (BOOL)waitUntilUnmounted:(NSString *)path within:(NSTimeInterval)limit;
 
+/** The entry of @p mounts (as +mountedFilesystems gives them) whose mount
+ * point is @p path, nil when @p path is not a mount point there. */
++ (NSDictionary *)mountEntryAtPath:(NSString *)path inMounts:(NSArray *)mounts;
+
+/** Whether a mount table's file system type is FUSE serving @p subtype
+ * ("sshfs"): "fuse.sshfs" on Linux, "fusefs.sshfs" on FreeBSD. With a nil
+ * subtype, any FUSE file system that names what serves it. */
++ (BOOL)isFUSEFilesystemType:(NSString *)fsType subtype:(NSString *)subtype;
+
 @end

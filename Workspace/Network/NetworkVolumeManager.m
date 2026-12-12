@@ -189,26 +189,11 @@ static NetworkVolumeManager *sharedInstance = nil;
     paths = [NSMutableSet setWithArray: [mountedVolumes allValues]];
   }
 
-  /* Also scan /proc/mounts for fuse.sshfs mounts that may have survived
-     from a previous session and aren't in our tracked dictionary yet. */
-  NSString *procMounts = @"/proc/mounts";
-  NSString *mountsContent = [NSString stringWithContentsOfFile: procMounts
-                                                     encoding: NSUTF8StringEncoding
-                                                        error: NULL];
-  if (mountsContent) {
-    NSArray *lines = [mountsContent componentsSeparatedByString: @"\n"];
-    for (NSString *line in lines) {
-      if ([line length] == 0) continue;
-      NSArray *parts = [line componentsSeparatedByString: @" "];
-      if ([parts count] < 3) continue;
-      NSString *fstype = [parts objectAtIndex: 2];
-      /* Match any FUSE-based network filesystem type */
-      if ([fstype hasPrefix: @"fuse."]) {
-        NSString *target = [parts objectAtIndex: 1];
-        if (target) {
-          [paths addObject: target];
-        }
-      }
+  /* FUSE mounts that survived an earlier session are not tracked yet;
+     the mount table still lists them. */
+  for (NSDictionary *entry in [GWVolumeID mountedFilesystems]) {
+    if ([GWVolumeID isFUSEFilesystemType:[entry objectForKey:@"fsType"] subtype:nil]) {
+      [paths addObject:[entry objectForKey:@"mountPoint"]];
     }
   }
 
@@ -220,39 +205,27 @@ static NetworkVolumeManager *sharedInstance = nil;
   return [[recentlyUnmountedPaths copy] autorelease];
 }
 
-- (NSString *)findExistingMountForHost:(NSString *)hostname username:(NSString *)username
++ (NSString *)sshfsMountPointForHost:(NSString *)hostname
+                            username:(NSString *)username
+                            inMounts:(NSArray *)mounts
 {
-  /* Check /proc/mounts to see if this server is already mounted */
-  NSString *procMounts = @"/proc/mounts";
-  NSError *readError = nil;
-  NSString *mountsContent = [NSString stringWithContentsOfFile:procMounts 
-                                                      encoding:NSUTF8StringEncoding 
-                                                         error:&readError];
-  if (!mountsContent) {
-    return nil;
-  }
-  
-  /* Look for a line that matches: user@hostname:... on <mountpoint> type fuse.sshfs */
-  NSArray *lines = [mountsContent componentsSeparatedByString:@"\n"];
-  NSString *expectedPrefix = [NSString stringWithFormat:@"%@@%@:", username, hostname];
-  
-  for (NSString *line in lines) {
-    if ([line length] == 0) continue;
-    
-    NSArray *parts = [line componentsSeparatedByString:@" "];
-    if ([parts count] < 3) continue;
-    
-    NSString *source = [parts objectAtIndex:0];  /* e.g., user@hostname:/path */
-    NSString *target = [parts objectAtIndex:1];  /* mount point */
-    NSString *fstype = [parts objectAtIndex:2];  /* filesystem type */
-    
-    /* Check if this is an sshfs mount to our target server */
-    if ([fstype isEqual:@"fuse.sshfs"] && [source hasPrefix:expectedPrefix]) {
-      return target;
+  NSString *sourcePrefix = [NSString stringWithFormat:@"%@@%@:", username, hostname];
+  NSDictionary *entry;
+
+  for (entry in mounts) {
+    if ([GWVolumeID isFUSEFilesystemType:[entry objectForKey:@"fsType"] subtype:@"sshfs"]
+        && [[entry objectForKey:@"source"] hasPrefix:sourcePrefix]) {
+      return [entry objectForKey:@"mountPoint"];
     }
   }
-  
   return nil;
+}
+
+- (NSString *)findExistingMountForHost:(NSString *)hostname username:(NSString *)username
+{
+  return [[self class] sshfsMountPointForHost:hostname
+                                     username:username
+                                     inMounts:[GWVolumeID mountedFilesystems]];
 }
 
 - (NSString *)createMountPointForService:(NetworkServiceItem *)serviceItem

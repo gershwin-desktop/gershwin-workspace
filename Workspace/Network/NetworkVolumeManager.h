@@ -162,6 +162,13 @@
  */
 - (NSSet *)recentlyUnmountedPaths;
 
+/* The mount point of an sshfs mount of username@hostname among mounts (as
+ * GWVolumeID's +mountedFilesystems gives them), nil when there is none:
+ * a volume left mounted by an earlier session is used again. */
++ (NSString *)sshfsMountPointForHost:(NSString *)hostname
+                            username:(NSString *)username
+                            inMounts:(NSArray *)mounts;
+
 /**
  * Runs a modal credentials panel (username/password) for a network service.
  * Returns a dictionary with keys @"username" and @"password" on success,

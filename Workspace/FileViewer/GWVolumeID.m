@@ -550,6 +550,36 @@ static NSString *resolvedPath(NSString *path)
   return gone;
 }
 
++ (NSDictionary *)mountEntryAtPath:(NSString *)path inMounts:(NSArray *)mounts
+{
+  NSDictionary *entry;
+
+  for (entry in mounts) {
+    if ([[entry objectForKey: @"mountPoint"] isEqualToString: path]) {
+      return entry;
+    }
+  }
+  return nil;
+}
+
++ (BOOL)isFUSEFilesystemType:(NSString *)fsType subtype:(NSString *)subtype
+{
+  NSRange dot = [fsType rangeOfString: @"."];
+  NSString *kind;
+  NSString *served;
+
+  if (dot.location == NSNotFound) {
+    return NO;
+  }
+  kind = [fsType substringToIndex: dot.location];
+  served = [fsType substringFromIndex: NSMaxRange(dot)];
+  if (([kind isEqualToString: @"fuse"] || [kind isEqualToString: @"fusefs"]) == NO
+      || [served length] == 0) {
+    return NO;
+  }
+  return subtype == nil || [served isEqualToString: subtype];
+}
+
 + (BOOL)waitUntilUnmounted:(NSString *)path within:(NSTimeInterval)limit
 {
   NSDate *end = [NSDate dateWithTimeIntervalSinceNow: limit];
