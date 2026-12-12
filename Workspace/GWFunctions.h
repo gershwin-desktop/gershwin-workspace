@@ -70,8 +70,6 @@ toPoint: NSMakePoint(x2, y2)]; \
 #define ICNMAX 48
 #endif
 
-NSString *systemRoot(void);
-
 BOOL subPathOfPath(NSString *p1, NSString *p2);
 
 NSString *pathRemovingPrefix(NSString *path, NSString *prefix);

@@ -60,24 +60,6 @@ i = 0; \
 
 @end 
 
-NSString *systemRoot()
-{
-  static NSString *root = nil;
-
-  if (root == nil) {
-    #if defined(__MINGW32__)
-    /* FIXME !!!!!! */
-      root = @"\\";	
-    #else
-      root = @"/";	
-    #endif
-
-    RETAIN (root);
-  }
-
-  return root;
-}
-
 BOOL subPathOfPath(NSString *p1, NSString *p2)
 {
   int l1 = [p1 length];
