@@ -3675,6 +3675,10 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 {
   if (plate)
     {
+      /* The plate is the field's background. Set it every time: the theme
+         takes the background from a field made read-only while it is
+         still white, as it is when renaming ends. */
+      [nameEditor setDrawsBackground: YES];
       [nameEditor setBackgroundColor: [self selectionPlateColor]];
       [nameEditor setTextColor: [editIcon isLocked]
                     ? [NSColor disabledControlTextColor]

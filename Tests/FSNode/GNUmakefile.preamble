@@ -197,3 +197,7 @@ t_FSNListCellSize_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current 
 # built framework like t_FSNDirectoryDescription does.
 t_FSNPackageKind_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                               -lFSNode -lgnustep-gui
+
+# An icon view's name plate survives a rename, against the built framework.
+t_FSNRenameKeepsName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                  -lgnustep-gui
