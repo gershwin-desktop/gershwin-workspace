@@ -99,3 +99,10 @@ t_DockDragRemoval_OBJC_FILES += ../../Workspace/GWProcessOwnership.m \
 t_DockDragRemoval_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                -lFSNode -lgnustep-gui -lX11
 t_DockDragRemoval_LDFLAGS += -Wl,--unresolved-symbols=ignore-all
+
+# t_DockStackPointer compiles DockStack.m in-process for the real
+# DockStackWindow and -showWithEvent:, and asks the X server from a second
+# connection whether the pointer is held.  Only Workspace is a stand-in,
+# in the test itself.
+t_DockStackPointer_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                -lFSNode -lgnustep-gui -lX11
