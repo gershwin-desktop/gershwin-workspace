@@ -47,6 +47,7 @@
 
 #import "GWFunctions.h"
 #import "GWToolPath.h"
+#import "ISOWrite/BlockDeviceInfo.h"
 #import "GWDetachedCommand.h"
 #import "FSNodeRep.h"
 #import "FSNSpringLoader.h"
@@ -3464,7 +3465,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
         break;
       }
 
-      if (allMountPoints && [node isMountPoint]) {
+      if (allMountPoints && [node isMountPoint]
+          && [BlockDeviceInfo isFormattableMountPoint: [node path]]) {
         [formatCandidates addObject:[node path]];
       }
     }
