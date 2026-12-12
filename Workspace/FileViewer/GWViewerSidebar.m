@@ -840,7 +840,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     scrollView = [[NSScrollView alloc] initWithFrame: [self bounds]];
     [scrollView setHasVerticalScroller: NO];
     [scrollView setHasHorizontalScroller: NO];
-    [scrollView setBorderType: NSBezelBorder];
+    [scrollView setBorderType: NSNoBorder];
     [scrollView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
     [scrollView setBackgroundColor: [NSColor windowBackgroundColor]];
     [scrollView setDrawsBackground: YES];
