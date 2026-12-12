@@ -972,6 +972,7 @@ static NSString *DockStackOpenFolderTitle(void)
   DockStackViewStyle style = [icon stackViewStyle];
   BOOL bottom = ([[icon dock] position] == DockPositionBottom);
   NSArray *nodes = DockStackItems(folder, sort);
+  GSDisplayServer *server;
 
   /* A list closes the stack before this returns. */
   AUTORELEASE (RETAIN (self));
@@ -1006,8 +1007,15 @@ static NSString *DockStackOpenFolderTitle(void)
 
       case DockStackViewList:
         ASSIGN (menu, [self listMenuForFolder: folder]);
-        /* Runs until the menu is done with; the stack is then over. */
+        /* Runs until the menu is done with; the stack is then over.  The
+         * menu only sees Workspace's own events: a click into another
+         * application's window left it and its submenus up, and the next
+         * click on the folder, beneath the list, chose the item over it.
+         * Holding the pointer brings every click here. */
+        server = GSServerForWindow([icon window]);
+        [server capturemouse: [[icon window] windowNumber]];
         [NSMenu popUpContextMenu: menu withEvent: event forView: icon];
+        [server releasemouse];
         /* The menu is gone again by now.  Left registered as shown, the
          * stack took the next click on the folder for one that puts it
          * away, and nothing opened. */
