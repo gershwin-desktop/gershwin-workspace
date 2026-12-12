@@ -151,19 +151,27 @@ static NSString *accessTitle(InfoAccess access)
   return _window;
 }
 
++ (NSPoint)cascadeStartAfter:(NSPoint)last forSize:(NSSize)size inArea:(NSRect)visible
+{
+  /* A window taller than the screen loses its bottom wherever it goes;
+   * it is placed well while its upper half shows. */
+  CGFloat shownHeight = MIN(size.height, NSHeight(visible) / 2);
+
+  if (NSEqualPoints(last, NSZeroPoint) || last.y - shownHeight < NSMinY(visible) ||
+      last.x + size.width > NSMaxX(visible)) {
+    /* Right of the middle, where viewers seldom keep their items. */
+    return NSMakePoint(NSMidX(visible) + METRICS_INFO_WIN_WIDTH / 2,
+                       NSMaxY(visible) - METRICS_SPACE_24);
+  }
+  return last;
+}
+
 - (void)show
 {
   if ([_window isVisible] == NO) {
-    NSRect visible = [[NSScreen mainScreen] visibleFrame];
-    NSRect frame = [_window frame];
-
-    if (NSEqualPoints(nextTopLeft, NSZeroPoint) ||
-        nextTopLeft.y - NSHeight(frame) < NSMinY(visible) ||
-        nextTopLeft.x + NSWidth(frame) > NSMaxX(visible)) {
-      /* Right of the middle, where viewers seldom keep their items. */
-      nextTopLeft = NSMakePoint(NSMidX(visible) + METRICS_INFO_WIN_WIDTH / 2,
-                                NSMaxY(visible) - METRICS_SPACE_24);
-    }
+    nextTopLeft = [InfoWindow cascadeStartAfter:nextTopLeft
+                                        forSize:[_window frame].size
+                                         inArea:[[NSScreen mainScreen] visibleFrame]];
     nextTopLeft = [_window cascadeTopLeftFromPoint:nextTopLeft];
   }
   [self refresh];

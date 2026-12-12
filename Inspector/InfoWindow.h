@@ -69,6 +69,10 @@
 - (NSString *)path;
 - (NSWindow *)window;
 
+/* The top-left point a new window cascades from: the last one's, or the
+ * top of the area when the window would not show well from there. */
++ (NSPoint)cascadeStartAfter:(NSPoint)last forSize:(NSSize)size inArea:(NSRect)visible;
+
 /* Shows the window, cascaded from the last one when it is new. */
 - (void)show;
 
