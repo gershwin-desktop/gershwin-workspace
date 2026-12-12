@@ -1296,11 +1296,12 @@ static BOOL hasLastExtents_ = NO;
 }
 
 /* Every change of the folder shown retitles the window, so the Trash's
- * bar follows it here. */
+ * bar and the sidebar's highlight follow it here. */
 - (void)setWindowTitleForNode:(FSNode *)node
 {
   [super setWindowTitleForNode: node];
   [self updateTrashBar];
+  [sidebar showFolderAtPath: [node path]];
 }
 
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo

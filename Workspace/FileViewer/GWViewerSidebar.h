@@ -23,6 +23,7 @@
   NSOutlineView *outlineView;
   NSMutableArray *rootItems;
   NSMutableSet *collapsedGroupTitles;
+  NSString *shownPath;
   id viewer;
 }
 
@@ -31,6 +32,10 @@
 
 - (void)reloadData;
 - (void)rebuildVolumesSection;
+
+/* Highlights the place the window shows, or none when it shows a folder
+   the sidebar does not list. */
+- (void)showFolderAtPath:(NSString *)path;
 
 /* Called by the owning viewer as it goes away: the window, and with it the
    sidebar, can outlive the viewer, so the sidebar must stop reacting to

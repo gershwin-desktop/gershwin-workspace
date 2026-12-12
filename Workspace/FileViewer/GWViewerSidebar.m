@@ -812,6 +812,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   }
   RELEASE (rootItems);
   RELEASE (collapsedGroupTitles);
+  RELEASE (shownPath);
   RELEASE (scrollView);
   [super dealloc];
 }
@@ -1126,6 +1127,32 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 - (void)reloadData
 {
   [outlineView reloadData];
+  [self highlightShownPlace];
+}
+
+- (void)showFolderAtPath:(NSString *)path
+{
+  ASSIGN (shownPath, path);
+  [self highlightShownPlace];
+}
+
+/* Saved searches are not folders: what they find is never the window's
+   folder, so only places and disks are matched. */
+- (void)highlightShownPlace
+{
+  NSInteger row;
+
+  for (row = 0; row < [outlineView numberOfRows]; row++) {
+    id item = [outlineView itemAtRow: row];
+
+    if ([item isHeader] == NO && [item itemKind] != GWSidebarItemSearch
+        && [[item path] isEqual: shownPath]) {
+      [outlineView selectRowIndexes: [NSIndexSet indexSetWithIndex: row]
+               byExtendingSelection: NO];
+      return;
+    }
+  }
+  [outlineView deselectAll: nil];
 }
 
 - (void)volumesWatcherNotification:(NSNotification *)notif
@@ -1166,6 +1193,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   [outlineView reloadData];
   [self expandGroupsRespectingCollapsedSet];
   [self applySidebarWidthIfNeeded];
+  [self highlightShownPlace];
 }
 
 - (void)expandGroupsRespectingCollapsedSet
