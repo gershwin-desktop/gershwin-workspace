@@ -32,6 +32,7 @@
 #import "FSNListRowModel.h"
 #import "FSNTextCell.h"
 #import "FSNFunctions.h"
+#import "FSNContainerSupport.h"
 #import "FSNMetadataProvider.h"
 #import "FSNLocationFile.h"
 #import "FSNIconLoader.h"
@@ -3020,28 +3021,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (void)reloadFromNode:(FSNode *)anode
 {
-  if ([node isEqual: anode])
-    {
-      [self reloadContents];
-
-    }
-  else if ([node isSubnodeOfNode: anode])
-    {
-      NSArray *components = [FSNode nodeComponentsFromNode: anode toNode: node];
-      NSUInteger i;
-
-      for (i = 0; i < [components count]; i++)
-	{
-	  FSNode *component = [components objectAtIndex: i];
-
-	  if ([component isValid] == NO)
-	    {
-	      component = [FSNode nodeWithPath: [component parentPath]];
-	      [self showContentsOfNode: component];
-	      break;
-	    }
-	}
-    }
+  FSNReloadShownNodeFrom (self, node, anode);
 }
 
 - (FSNode *)baseNode
@@ -3147,22 +3127,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
  * up selected, so the user sees at once what arrived. */
 - (void)selectItemsBroughtInBy:(NSDictionary *)opinfo
 {
-  NSString *destination = [opinfo objectForKey: @"destination"];
-
-  if ([destination isEqual: [node path]]
-      && FSNOperationSelectsArrivals ([opinfo objectForKey: @"operation"]))
-    {
-      NSArray *files = [opinfo objectForKey: @"files"];
-
-      [self selectRepsOfPaths: [destination stringsByAppendingPaths: files]];
-      [self scrollSelectionToVisible];
-      if ([files count] == 1
-          && FSNOperationNamesArrival ([opinfo objectForKey: @"operation"]))
-        {
-          [[FSNRenameController sharedController]
-            beginRenameOfRep: [[self selectedReps] lastObject] inHost: self];
-        }
-    }
+  FSNSelectItemsBroughtIn (self, [node path], opinfo);
 }
 
 - (void)watchedPathChanged:(NSDictionary *)info
