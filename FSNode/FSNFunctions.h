@@ -26,6 +26,9 @@
 #ifndef FSN_FUNCTIONS_H
 #define FSN_FUNCTIONS_H
 
+/* Some of the functions take or answer views and drag operations. */
+#import <AppKit/AppKit.h>
+
 enum GSFilenameExtensionDisplayMode {
     GSFilenameExtensionDisplayAll = 0,
     GSFilenameExtensionHidePackageExtensions = 1,
