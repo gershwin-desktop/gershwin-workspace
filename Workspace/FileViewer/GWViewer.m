@@ -2146,7 +2146,21 @@ constrainMinCoordinate:(CGFloat)proposedMin
         selection = [NSArray arrayWithObject: [nodeView shownNode]];
  
       RETAIN (selection);
-    
+
+      /* Icons and list walk in place to folders outside the one the window
+       * was opened on, while columns grow from baseNode; without moving the
+       * base along, the columns would go back to that first folder. */
+      if ([nodeView isSingleNode])
+        {
+          FSNode *shown = [nodeView shownNode];
+
+          if (([shown isEqual: baseNode] == NO) && ([shown isSubnodeOfNode: baseNode] == NO))
+            {
+              ASSIGN (baseNode, shown);
+              ASSIGN (baseNodeArray, [NSArray arrayWithObject: baseNode]);
+            }
+        }
+
       if ([nodeView respondsToSelector: @selector(releaseScroller)])
         [nodeView releaseScroller];
       [nviewScroll setDocumentView: nil];
