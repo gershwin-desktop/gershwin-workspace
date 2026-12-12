@@ -348,20 +348,41 @@ typedef NS_ENUM(NSInteger, GWAttrStore) {
                           toPath:(NSString *)dstPath
                            error:(NSError **)error
 {
+  return [self _copyMetadataOfTreeAtPath: srcPath
+                                  toPath: dstPath
+                       recordingComments: NO
+                                   error: error];
+}
+
+/* With recordComments, each item copied gets its comment record in the
+ * .DS_Store of the folder it now sits in, in the same walk: a copied folder
+ * holds more items than the one dropped, and the copied store, if any, only
+ * has the records its source folder had. */
+- (BOOL)_copyMetadataOfTreeAtPath:(NSString *)srcPath
+                           toPath:(NSString *)dstPath
+                recordingComments:(BOOL)recordComments
+                            error:(NSError **)error
+{
   NSFileManager *fm = [NSFileManager defaultManager];
   NSDirectoryEnumerator *en;
   NSString *rel;
 
   if (![self copyMetadataFromPath: srcPath toPath: dstPath error: error])
     return NO;
+  if (recordComments)
+    [self _storeCommentRecordForItemAtPath: dstPath];
 
   en = [fm enumeratorAtPath: srcPath];
   while ((rel = [en nextObject]) != nil)
     {
+      NSString *dst = [dstPath stringByAppendingPathComponent: rel];
+
       if (![self copyMetadataFromPath: [srcPath stringByAppendingPathComponent: rel]
-                               toPath: [dstPath stringByAppendingPathComponent: rel]
+                               toPath: dst
                                 error: error])
         return NO;
+      if (recordComments && ![[rel lastPathComponent] isEqual: @".DS_Store"])
+        [self _storeCommentRecordForItemAtPath: dst];
     }
   return YES;
 }
@@ -437,27 +458,6 @@ warnAboutCommentRecord(NSString *path, NSError *error)
   return written;
 }
 
-/* A copied folder holds more items than the one dropped: each needs its
- * record in the .DS_Store of the folder it now sits in (the copied store, if
- * any, only has the records its source folder had). */
-- (void)_storeCommentRecordsOfTreeAtPath:(NSString *)path
-{
-  NSDirectoryEnumerator *en;
-  NSString *rel;
-
-  [self _storeCommentRecordForItemAtPath: path];
-  en = [[NSFileManager defaultManager] enumeratorAtPath: path];
-  while ((rel = [en nextObject]) != nil)
-    {
-      if ([[rel lastPathComponent] isEqual: @".DS_Store"])
-        {
-          continue;
-        }
-      [self _storeCommentRecordForItemAtPath:
-              [path stringByAppendingPathComponent: rel]];
-    }
-}
-
 /* The record is keyed by the old name in the old folder; left behind it
  * would show the comment again on any new item of that name.  Only an item
  * with a comment has such a record, so for any other the old folder's store
@@ -486,12 +486,10 @@ warnAboutCommentRecord(NSString *path, NSError *error)
 {
   if (![_fileManager copyPath: srcPath toPath: dstPath handler: handler])
     return NO;
-  if ([self copyMetadataOfTreeAtPath: srcPath
-                              toPath: dstPath
-                               error: metadataError])
-    {
-      [self _storeCommentRecordsOfTreeAtPath: dstPath];
-    }
+  [self _copyMetadataOfTreeAtPath: srcPath
+                           toPath: dstPath
+                recordingComments: YES
+                            error: metadataError];
   return YES;
 }
 
