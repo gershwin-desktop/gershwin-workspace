@@ -32,6 +32,7 @@
 #import "GSFileMetadata.h"
 #import "FSNodeRep.h"
 #import "FSNFunctions.h"
+#import "FSNAliasFile.h"
 #import "FSNAuthorization.h"
 #import "FSNMetadataProvider.h"
 #import "FSNDirEntry.h"
@@ -838,6 +839,13 @@ static NSString *volumeNameOfPath(NSString *path)
           /* Files with the execute bit set are executables, regardless of
              what application would open them. */
           ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"executable", nil, [NSBundle bundleForClass:[self class]], @""));
+        }
+      /* An alias file keeps its record in its Finder Info and resource
+         fork, so its data fork is empty: only an empty file can be one,
+         which spares every other file the look at its metadata. */
+      else if ([self fileSize] == 0 && [FSNAlias isAliasFileAtPath: path])
+        {
+          ASSIGN (typeDescription, NSLocalizedStringFromTableInBundle(@"alias", nil, [NSBundle bundleForClass:[self class]], @""));
         }
       else
         {

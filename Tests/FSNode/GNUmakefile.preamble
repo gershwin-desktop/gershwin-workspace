@@ -211,3 +211,7 @@ t_FSNUnusedName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -l
 # t_FSNArrivals asks FSNode which operations select what they made.
 t_FSNArrivals_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                            -lgnustep-gui
+
+# t_FSNAliasKind writes an alias file and asks FSNode for its kind.
+t_FSNAliasKind_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                            -lgnustep-gui

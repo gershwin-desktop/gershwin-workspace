@@ -79,6 +79,7 @@
 "socket" = "socket";
 
 "symbolic link" = "collegamento simbolico";
+"alias" = "Alias";
 
 "to the end of the name?" = "al alla fine del nome?";
 
