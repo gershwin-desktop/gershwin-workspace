@@ -1,5 +1,6 @@
 /* t_FSWatcherInotifyLostEvents.m - ObjectTesting coverage for fswatcher-inotify.m
- * events that left viewers stale: a watched folder that is moved away.
+ * events that left viewers stale: a watched folder that is moved away, and
+ * changes the kernel dropped when its event queue overflowed.
  *
  * Linux-only; on other platforms this tool records a stub pass.
  *
@@ -14,6 +15,7 @@
 #include <unistd.h>
 #include <poll.h>
 #include <stdio.h>
+#include <string.h>
 #include <objc/runtime.h>
 
 #define main fswatcher_inotify_unused_main
@@ -83,6 +85,43 @@ hasEvent(NSString *event, NSString *path)
   return NO;
 }
 
+static BOOL
+hasFiles(NSString *event, NSString *path, NSArray *files)
+{
+  NSDictionary *d;
+
+  for (d in clientEvents)
+    {
+      if ([[d objectForKey: @"path"] isEqual: path]
+          && [[d objectForKey: @"event"] isEqual: event])
+        {
+          NSSet *got = [NSSet setWithArray: [d objectForKey: @"files"]];
+
+          return [got isEqual: [NSSet setWithArray: files]];
+        }
+    }
+  return NO;
+}
+
+/* What the kernel queues when it had to drop events. */
+static NSData *
+overflowEvent(void)
+{
+  struct inotify_event ev;
+
+  memset(&ev, 0, sizeof(ev));
+  ev.wd = -1;
+  ev.mask = IN_Q_OVERFLOW;
+  return [NSData dataWithBytes: &ev length: sizeof(ev)];
+}
+
+static void
+touch(NSString *path)
+{
+  [[NSFileManager defaultManager] createFileAtPath: path contents: [NSData data]
+                                        attributes: nil];
+}
+
 static Watcher *
 watchFolder(FSWatcher *fsw, int ifd, NSString *dir)
 {
@@ -126,6 +165,32 @@ main(void)
        "its viewers are told the folder is no longer at its path");
   PASS([fsw test_hasWatcherForPath: dir] == NO,
        "its watch is dropped, so a new folder at that path can be watched");
+
+  /* --- after an overflow, the changes whose events were lost are told --- */
+  {
+    NSString *busy = [top stringByAppendingPathComponent: @"busy"];
+
+    [fm createDirectoryAtPath: busy withIntermediateDirectories: YES attributes: nil
+                        error: NULL];
+    touch([busy stringByAppendingPathComponent: @"gone"]);
+    touch([busy stringByAppendingPathComponent: @"kept"]);
+    watchFolder(fsw, ifd, busy);
+
+    touch([busy stringByAppendingPathComponent: @"seen"]);
+    deliver(fsw, handle, queuedEvents(ifd));
+
+    touch([busy stringByAppendingPathComponent: @"a"]);
+    touch([busy stringByAppendingPathComponent: @"b"]);
+    [fm removeItemAtPath: [busy stringByAppendingPathComponent: @"gone"] error: NULL];
+    queuedEvents(ifd);
+    [clientEvents removeAllObjects];
+    deliver(fsw, handle, overflowEvent());
+
+    PASS(hasFiles(GWFileCreatedInWatchedDirectory, busy, @[ @"a", @"b" ]),
+         "the files made while events were lost are told as created, and only they");
+    PASS(hasFiles(GWFileDeletedInWatchedDirectory, busy, @[ @"gone" ]),
+         "the file removed while events were lost is told as deleted");
+  }
 
   [fm removeItemAtPath: top error: NULL];
   RELEASE(handle);

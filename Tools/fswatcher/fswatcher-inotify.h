@@ -148,6 +148,15 @@
 
 - (void)checkLastMovedPath:(id)sender;
 
+- (void)recoverLostEvents;
+
+- (BOOL)isGlobalValidPath:(NSString *)path;
+
+- (void)deliverFiles:(NSArray *)files
+         inDirectory:(NSString *)path
+               event:(NSString *)event
+         globalEvent:(NSString *)globalEvent;
+
 - (void)inotifyDataReady:(NSNotification *)notif;
 
 @end
@@ -160,6 +169,9 @@
   BOOL isdir;  
   int listeners;
   FSWatcher *fswatcher;
+  /* A folder's entry names as its events left them; read again after the
+   * kernel dropped events, the difference is what those events said. */
+  NSMutableSet *contents;
 }
 
 - (id)initWithWatchedPath:(NSString *)path
@@ -177,6 +189,14 @@
 - (int)watchDescriptor;
 
 - (BOOL)isDirWatcher;
+
+- (void)noteEntryAdded:(NSString *)name;
+
+- (void)noteEntryRemoved:(NSString *)name;
+
+/* Reads the folder again: NO when it cannot be read. */
+- (BOOL)getCreatedFiles:(NSArray **)created
+           deletedFiles:(NSArray **)deleted;
 
 @end
 

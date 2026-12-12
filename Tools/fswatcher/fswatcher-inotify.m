@@ -855,6 +855,88 @@ static inline BOOL isDotFile(NSString *path)
 */
 
 
+/* The kernel dropped events when its queue overflowed. What changed in
+ * each watched folder is found by reading it again; a watched file may
+ * have changed, so it is told so. */
+- (void)recoverLostEvents
+{
+  NSArray *all = NSAllMapTableValues(watchers);
+  Watcher *watcher;
+
+  DESTROY (lastMovedPath);
+  moveCookie = 0;
+
+  for (watcher in all) {
+    NSString *path = [watcher watchedPath];
+    NSArray *created = nil;
+    NSArray *deleted = nil;
+
+    if ([watcher isDirWatcher] == NO) {
+      [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                           path, @"path",
+                                           GWWatchedFileModified, @"event",
+                                           nil]];
+    } else if ([watcher getCreatedFiles: &created deletedFiles: &deleted]) {
+      [self deliverFiles: deleted
+             inDirectory: path
+                   event: GWFileDeletedInWatchedDirectory
+             globalEvent: GWWatchedPathDeleted];
+      [self deliverFiles: created
+             inDirectory: path
+                   event: GWFileCreatedInWatchedDirectory
+             globalEvent: GWFileCreatedInWatchedDirectory];
+    } else {
+      /* The folder went away with the lost events. */
+      [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                           path, @"path",
+                                           GWWatchedPathDeleted, @"event",
+                                           nil]];
+      [self removeWatcher: watcher];
+    }
+  }
+}
+
+- (BOOL)isGlobalValidPath:(NSString *)path
+{
+  return (([excludedSuffixes containsObject:
+             [[path pathExtension] lowercaseString]] == NO)
+          && (isDotFile(path) == NO)
+          && inTreeFirstPartOfPath(path, includePathsTree)
+          && (inTreeFirstPartOfPath(path, excludePathsTree) == NO));
+}
+
+/* Directory watchers get one notification naming all files; global
+ * watchers (the metadata indexer) want one per full path. */
+- (void)deliverFiles:(NSArray *)files
+         inDirectory:(NSString *)path
+               event:(NSString *)event
+         globalEvent:(NSString *)globalEvent
+{
+  NSString *name;
+
+  if ([files count] == 0) {
+    return;
+  }
+
+  [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                       path, @"path",
+                                       event, @"event",
+                                       files, @"files",
+                                       nil]];
+
+  for (name in files) {
+    NSString *fullpath = [path stringByAppendingPathComponent: name];
+
+    if ([self isGlobalValidPath: fullpath]) {
+      [self notifyGlobalWatchingClients:
+              [NSDictionary dictionaryWithObjectsAndKeys:
+                              fullpath, @"path",
+                              globalEvent, @"event",
+                              nil]];
+    }
+  }
+}
+
 - (void)inotifyDataReady:(NSNotification *)notif
 {
   NSDictionary *info = [notif userInfo];
@@ -893,7 +975,10 @@ static inline BOOL isDotFile(NSString *path)
     /* A watch on a file (not a folder) reports changes of that file with
      * no name either, so those must pass; for a folder such an event
      * describes the folder itself and is dropped below. */
-    if (type != IN_IGNORED
+    if ((eventp->mask & IN_Q_OVERFLOW) == IN_Q_OVERFLOW) {
+      [self recoverLostEvents];
+
+    } else if (type != IN_IGNORED
           && (eventp->len || type == IN_DELETE_SELF || type == IN_MOVE_SELF
               || type == IN_MODIFY || type == IN_CLOSE_WRITE
               || type == IN_ATTRIB)) {
@@ -909,7 +994,6 @@ static inline BOOL isDotFile(NSString *path)
         NSString *fname = (eventp->len
                               ? [NSString stringWithUTF8String: eventp->name]
                               : @"");
-        NSString *ext = [[fname pathExtension] lowercaseString];
         BOOL dirwatch = [watcher isDirWatcher];
         BOOL notify = (eventp->len || [watcher isDirWatcher] == NO
                         || type == IN_DELETE_SELF || type == IN_MOVE_SELF);
@@ -935,6 +1019,7 @@ static inline BOOL isDotFile(NSString *path)
             [notifdict setObject: GWFileDeletedInWatchedDirectory 
                           forKey: @"event"];
             fullpath = [basepath stringByAppendingPathComponent: fname];
+            [watcher noteEntryRemoved: fname];
                            
           } else if (type == IN_CREATE || type == IN_MOVED_TO) {
             [notifdict setObject: [NSArray arrayWithObject: fname] 
@@ -942,6 +1027,7 @@ static inline BOOL isDotFile(NSString *path)
             [notifdict setObject: GWFileCreatedInWatchedDirectory 
                           forKey: @"event"];
             fullpath = [basepath stringByAppendingPathComponent: fname];
+            [watcher noteEntryAdded: fname];
               
           } else if (type == IN_MODIFY || type == IN_ATTRIB) {
             [notifdict setObject: GWWatchedFileModified forKey: @"event"];
@@ -985,10 +1071,7 @@ static inline BOOL isDotFile(NSString *path)
           [self removeWatcher: watcher];
         }         
                 
-        notify = (notify && ([excludedSuffixes containsObject: ext] == NO)
-                   && (isDotFile(fullpath) == NO) 
-                   && inTreeFirstPartOfPath(fullpath, includePathsTree)
-                   && (inTreeFirstPartOfPath(fullpath, excludePathsTree) == NO));
+        notify = (notify && [self isGlobalValidPath: fullpath]);
         
         if (notify) {
           [notifdict removeAllObjects]; 
@@ -1065,6 +1148,7 @@ static inline BOOL isDotFile(NSString *path)
 - (void)dealloc
 { 
   RELEASE (watchedPath);  
+  RELEASE (contents);
   [super dealloc];
 }
 
@@ -1081,6 +1165,10 @@ static inline BOOL isDotFile(NSString *path)
     ASSIGN (watchedPath, path); 
     watchDescriptor = wdesc;    
     isdir = ([attributes fileType] == NSFileTypeDirectory);        
+    if (isdir) {
+      contents = [[NSMutableSet alloc] initWithArray:
+                                         [fm directoryContentsAtPath: path]];
+    }
     listeners = 1;
     fswatcher = fsw;
   }
@@ -1119,6 +1207,38 @@ static inline BOOL isDotFile(NSString *path)
 - (BOOL)isDirWatcher
 {
   return isdir;
+}
+
+- (void)noteEntryAdded:(NSString *)name
+{
+  [contents addObject: name];
+}
+
+- (void)noteEntryRemoved:(NSString *)name
+{
+  [contents removeObject: name];
+}
+
+- (BOOL)getCreatedFiles:(NSArray **)created
+           deletedFiles:(NSArray **)deleted
+{
+  NSArray *names = [[NSFileManager defaultManager] directoryContentsAtPath: watchedPath];
+  NSMutableSet *now;
+  NSMutableSet *added;
+  NSMutableSet *removed;
+
+  if (names == nil) {
+    return NO;
+  }
+  now = [NSMutableSet setWithArray: names];
+  added = [NSMutableSet setWithSet: now];
+  removed = [NSMutableSet setWithSet: contents];
+  [added minusSet: contents];
+  [removed minusSet: now];
+  *created = [added allObjects];
+  *deleted = [removed allObjects];
+  ASSIGN (contents, now);
+  return YES;
 }
 
 @end
