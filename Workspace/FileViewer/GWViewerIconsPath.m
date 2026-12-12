@@ -248,19 +248,11 @@
     [icon setGridIndex: i];
   }
 
-  if ([node isEqual: [components objectAtIndex: (count -1)]] == NO) {
-    icon = [self addRepForSubnode: node];
-  
-    if ([selection count] > 1) {
-      NSMutableArray *selnodes = [NSMutableArray array];
-    
-      for (i = 0; i < [selection count]; i++) {
-        FSNode *selnode = [selection objectAtIndex: i];
-        [selnodes addObject: selnode];
-      }
-      
-      [icon showSelection: selnodes];
-    } 
+  /* Several selected items have no one path: the bar ends at their
+   * folder, which the components already end with. */
+  if ([selection count] == 1
+      && [node isEqual: [components objectAtIndex: (count -1)]] == NO) {
+    [self addRepForSubnode: node];
   }
   
   icon = [self lastIcon];
