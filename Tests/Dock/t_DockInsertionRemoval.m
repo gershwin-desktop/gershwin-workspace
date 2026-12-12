@@ -7,7 +7,7 @@
  * in that bookkeeping, so the next tick sent -superview to a freed object
  * (Workspace SIGBUS in -[Dock(Insertion) insertionTick:] in CI).
  *
- * Compiles Dock.m in-process, linked like t_DockLaunchRefreshThread (see
+ * Compiles Dock.m and its Dock+*.m categories in-process, linked like t_DockLaunchRefreshThread (see
  * GNUmakefile.preamble), so the real -growIn:, -insertionTick: and NSView's
  * own removal path run, and the tick fires from its own timer.  The item is owned only by the Dock, as icons and
  * tiles are in production, so removing it frees it.  A freed object is not
@@ -24,6 +24,10 @@
 #import "Testing.h"
 #include <unistd.h>
 #include "../../Workspace/Desktop/Dock/Dock.m"
+#include "../../Workspace/Desktop/Dock/Dock+NodeRepContainer.m"
+#include "../../Workspace/Desktop/Dock/Dock+Dragging.m"
+#include "../../Workspace/Desktop/Dock/Dock+Miniatures.m"
+#include "../../Workspace/Desktop/Dock/Dock+Insertion.m"
 
 /* -growIn: only animates while the Dock is on the screen; a real window
  * would need a display, and nothing else of it is used here. */

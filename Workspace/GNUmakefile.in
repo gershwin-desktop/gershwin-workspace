@@ -131,6 +131,10 @@ Desktop/GWDesktopView.m \
 Desktop/GWPreferencePane.m \
 Desktop/GWDesktopIcon.m \
 Desktop/Dock/Dock.m \
+Desktop/Dock/Dock+NodeRepContainer.m \
+Desktop/Dock/Dock+Dragging.m \
+Desktop/Dock/Dock+Miniatures.m \
+Desktop/Dock/Dock+Insertion.m \
 Desktop/Dock/DockIcon.m \
 Desktop/Dock/DockStack.m \
 Desktop/Dock/DockLabel.m \
