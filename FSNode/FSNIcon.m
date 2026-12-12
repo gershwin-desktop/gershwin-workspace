@@ -3279,7 +3279,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	      for (j = 0; j < count; j++) {
 		NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		if ([[nd name] isEqual: fname])
+		if ([[nd lastPathComponent] isEqual: fname])
 		  {
 		    return NSDragOperationNone;
 		  }

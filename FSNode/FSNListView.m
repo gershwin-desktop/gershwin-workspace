@@ -4082,7 +4082,7 @@ doCommandBySelector:(SEL)command
 		    {
 		      NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		      if ([[nd name] isEqual: fname]) {
+		      if ([[nd lastPathComponent] isEqual: fname]) {
 			return NSDragOperationNone;
 		      }
 		    }
@@ -4932,7 +4932,7 @@ doCommandBySelector:(SEL)command
 	      {
 		NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		if ([[nd name] isEqual: fname])
+		if ([[nd lastPathComponent] isEqual: fname])
 		  {
 		    return NSDragOperationNone;
 		  }

@@ -436,7 +436,7 @@
   for (i = 0; i < [subnodes count]; i++) {
     FSNode *node = [subnodes objectAtIndex: i];
 
-    if ([node isValid] && [[node name] isEqual: aname]) {
+    if ([node isValid] && [[node lastPathComponent] isEqual: aname]) {
       return node;
     }
   }

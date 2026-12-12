@@ -46,5 +46,9 @@ t_FSNBrowserFocusAfterRename_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versio
 t_FSNBrowserColumnScale_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                      -lFSNode -lgnustep-gui
 
+# Rows found by the names files have on disk, not their translated names.
+t_FSNBrowserOnDiskNames_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                     -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
