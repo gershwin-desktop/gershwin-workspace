@@ -55,6 +55,9 @@
  * Matches the 128px column spacing (96px icon + 32px gap) used by DS_Store.
  * Must be separate from X_MARGIN — see above. */
 #define COLUMN_GAP_X (32)
+/* Between the names of two neighbouring icons with the names under them:
+ * the names take the rest of the room between the columns. */
+#define LABEL_GAP_X (4)
 #define Y_MARGIN (12)
 
 #define EDIT_MARGIN (4)
@@ -375,6 +378,17 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 	}
     }
 
+  /* A name under its icon may be as wide as the columns are apart, less a
+   * small gap, so two word names such as "System Preferences" fit whole;
+   * the icons stand where they did. */
+  if (iconPosition == NSImageAbove)
+    {
+      CGFloat pitch = (gridSpacing > gridSize.width) ? gridSpacing
+                                                      : gridSize.width + COLUMN_GAP_X;
+
+      gridSize.width = MAX (gridSize.width, pitch - LABEL_GAP_X);
+    }
+
   // Add extra height matching FSNIcon's lblmargin/2 + 2 padding
   gridSize.height += lblmargin / 2 + 2;
 
@@ -402,7 +416,11 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 {
   CGFloat width = [self gridCellSize].width;
 
-  return (gridSpacing > width) ? gridSpacing - width : (CGFloat)COLUMN_GAP_X;
+  if (gridSpacing > width)
+    {
+      return gridSpacing - width;
+    }
+  return (iconPosition == NSImageAbove) ? (CGFloat)LABEL_GAP_X : (CGFloat)COLUMN_GAP_X;
 }
 
 - (void)setGridSpacing:(CGFloat)spacing

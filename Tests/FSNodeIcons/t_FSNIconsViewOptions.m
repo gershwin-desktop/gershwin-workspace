@@ -311,6 +311,24 @@ main(void)
     [view setLabelTextSize: 12];
   }
 
+  /* --- names under icons get the room between the columns --- */
+  {
+    NSFont *font;
+    CGFloat pitch;
+
+    [view setLabelTextSize: 12];
+    font = [NSFont systemFontOfSize: 12];
+    pitch = [view gridCellSize].width + [view gridColumnGap];
+    PASS([@"System Preferences" sizeWithAttributes:
+            [NSDictionary dictionaryWithObject: font forKey: NSFontAttributeName]].width
+           + [[FSNodeRep sharedInstance] labelMargin] <= [view gridCellSize].width,
+         "MI-ICN-60 a two word name such as System Preferences fits under its icon (%.0f + %d in %.0f)", [@"System Preferences" sizeWithAttributes: [NSDictionary dictionaryWithObject: font forKey: NSFontAttributeName]].width, [[FSNodeRep sharedInstance] labelMargin], [view gridCellSize].width);
+    PASS([view gridColumnGap] <= 8,
+         "MI-ICN-61 the names of neighbouring icons keep only a small gap between them");
+    PASS(fabs(pitch - (12 * [[FSNodeRep sharedInstance] labelWFactor] + 32)) < 0.5,
+         "MI-ICN-62 and the icons stand as far apart as before (%.0f)", pitch);
+  }
+
   /* --- grid spacing (icvp gridSpacing) --- */
   {
     NSSize cell = [view gridCellSize];
