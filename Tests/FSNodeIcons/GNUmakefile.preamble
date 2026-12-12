@@ -27,6 +27,8 @@ t_FSNIconCacheWindows_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curr
                                    -lFSNode -lgnustep-gui
 t_FSNIconCacheSharp_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                  -lFSNode -lgnustep-gui
+t_FSNIconCacheFolders_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                   -lFSNode -lgnustep-gui
 t_FSNIconSelectionLook_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                     -lFSNode -lgnustep-gui
 t_FSNIconLabelOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \

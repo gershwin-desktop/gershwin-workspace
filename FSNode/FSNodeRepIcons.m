@@ -304,6 +304,39 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   return FSNLinkBadgedImage(base);
 }
 
+/* For .app directories that aren't valid applications (missing
+ * Resources/Info.plist or Resources/Info-gnustep.plist, or containing a
+ * GNUmakefile), a folder icon instead of the application icon that
+ * NSWorkspace would return. */
+- (NSImage *)plainFolderIconForPath:(NSString *)path
+{
+  NSWorkspace *ws = [NSWorkspace sharedWorkspace];
+
+  if ([[path pathExtension] isEqualToString: @"app"])
+    {
+      return [ws iconForFile: [path stringByDeletingLastPathComponent]];
+    }
+  return [ws iconForFile: path];
+}
+
+/* NSWorkspace gives plain folders one of a few named images, the same one
+ * for most of them. Keyed by that name they share one cache entry; keyed
+ * by path, a folder of many folders filled the cache with copies of one
+ * icon and pushed out every other. An unnamed image, such as one for the
+ * folder's extension, is keyed by the folder's path. */
+- (NSString *)cacheKeyForFolderIcon:(NSImage *)icon
+                               path:(NSString *)path
+                             isLink:(BOOL)isLink
+{
+  NSString *name = [icon name];
+
+  if (name == nil)
+    {
+      return path;
+    }
+  return [NSString stringWithFormat: @"folder:%@%@", name, isLink ? @":link" : @""];
+}
+
 - (NSImage *)iconOfSize:(int)size 
                 forNode:(FSNode *)node
 {
@@ -424,8 +457,9 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	    }
 	  else
 	    {
-	      /* we may have more than one folder icon */
-	      key = nodepath;
+	      baseIcon = [self plainFolderIconForPath: nodepath];
+	      key = [self cacheKeyForFolderIcon: baseIcon path: nodepath
+                                         isLink: [node isLink]];
 	    }
 	}
       else
@@ -471,24 +505,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	    {
               if (baseIcon == nil)
                 {
-                  /* For .app directories that aren't valid applications
-                   * (missing Resources/Info.plist or
-                   * Resources/Info-gnustep.plist, or containing a
-                   * GNUmakefile), use a folder icon instead of the
-                   * application icon that NSWorkspace would return. */
-                  if ([[nodepath pathExtension] isEqualToString: @"app"] && ![node isApplication])
-                    {
-                      NSString *parentPath = [nodepath stringByDeletingLastPathComponent];
-                      baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: parentPath];
-                    }
-                  else
-                    {
-                      baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: nodepath];
-                    }
-                }
-
-              if (baseIcon == nil)
-                {
+                  baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: nodepath];
                 }
 
               if (baseIcon != nil)
