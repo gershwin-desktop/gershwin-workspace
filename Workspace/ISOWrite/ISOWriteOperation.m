@@ -12,6 +12,7 @@
 #import "FSNodeRep.h"
 #import "GWProgressEstimate.h"
 #import "../GWUnmountHelper.h"
+#import "GWHelperTask.h"
 
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
@@ -19,7 +20,6 @@
 #import <sys/stat.h>
 #ifndef _WIN32
 #import <sys/ioctl.h>
-#import <sys/select.h>
 #endif
 #import <sys/time.h>
 #ifdef __linux__
@@ -463,204 +463,41 @@
   /* env(1) sets the library path after sudo has cleaned the environment;
    * the image and device paths reach the helper as plain arguments, so a
    * quote in a file name cannot turn into a shell command running as root. */
-  NSTask *task = [[NSTask alloc] init];
+  NSTask *task = [[[NSTask alloc] init] autorelease];
   [task setLaunchPath:sudoPath];
   [task setArguments:@[@"-A", @"-E", @"/usr/bin/env",
                        [NSString stringWithFormat:@"LD_LIBRARY_PATH=%@", ldPath],
                        helperPath, _isoPath, _devicePath]];
-  
-  /* Set up pipes for monitoring output - explicitly retain to prevent premature deallocation */
-  NSPipe *outputPipe = [[NSPipe pipe] retain];
-  NSPipe *errorPipe = [[NSPipe pipe] retain];
-  
-  if (!outputPipe || !errorPipe) {
-    NSString *errorMsg = @"Failed to create communication pipes for write operation";
-    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-      [self failWithError:errorMsg];
-    } waitUntilDone: NO];
-    DESTROY(outputPipe);
-    DESTROY(errorPipe);
-    DESTROY(task);
-    DESTROY(pool);
-    return;
-  }
-  
-  [task setStandardOutput:outputPipe];
-  [task setStandardError:errorPipe];
-  
-  NSFileHandle *errorHandle = [[errorPipe fileHandleForReading] retain];
-  
-  if (!errorHandle) {
-    NSString *errorMsg = @"Failed to create pipe for monitoring write progress";
-    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-      [self failWithError:errorMsg];
-    } waitUntilDone: NO];
-    DESTROY(outputPipe);
-    DESTROY(errorPipe);
-    DESTROY(task);
-    DESTROY(pool);
-    return;
-  }
-  
-  BOOL success = YES;
+
+  /* The write worked when the helper exited with 0: sudo refusing the
+   * password, or a helper that was killed, reports no error line. Stop
+   * ends the helper, which otherwise goes on writing as root. */
   NSString *errorMessage = nil;
-  volatile BOOL taskLaunched = NO;
-  
-  @try {
-    
-    /* Get the file descriptor BEFORE launching task */
-    int fd = [errorHandle fileDescriptor];
-    
-    [task launch];
-    taskLaunched = YES;
-    
-    /* DO NOT ACCESS TASK OBJECT AGAIN - it can cause crashes */
-    /* Just monitor the pipe until it closes */
-    
-    /* Monitor stderr for progress - loop until pipe closes or we're cancelled */
-    int loopCount = 0;
-    int consecutiveEmptyReads = 0;
-    while (!_cancelled) {
-      NSData *data = nil;
-      
-      /* Drain autorelease pool periodically */
-      if (++loopCount % 50 == 0) {
-        DESTROY(pool);
-        pool = [[NSAutoreleasePool alloc] init];
-      }
-      
-#ifndef _WIN32
-      /* Use select() to check if data is available with timeout */
-      fd_set readfds;
-      struct timeval timeout;
-      FD_ZERO(&readfds);
-      FD_SET(fd, &readfds);
-      timeout.tv_sec = 0;
-      timeout.tv_usec = 100000; /* 100ms */
-      
-      int selectResult = select(fd + 1, &readfds, NULL, NULL, &timeout);
-      
-      if (selectResult < 0) {
-        if (errno == EINTR) continue; /* Interrupted, retry */
-        break;
-      }
-      
-      if (selectResult == 0) {
-        /* Timeout - just continue waiting */
-        continue;
-      }
-#else
-      /* No select() on pipes on Windows: availableData blocks instead. */
-      (void)fd;
-#endif
-      
-      /* Data is available - read it safely */
-      @try {
-        data = [errorHandle availableData];
-        if (!data || [data length] == 0) {
-          /* Empty read might mean EOF - wait a bit to confirm */
-          if (++consecutiveEmptyReads > 3) {
-            break;
-          }
-          usleep(50000); /* Wait 50ms */
-          continue;
-        }
-        consecutiveEmptyReads = 0; /* Reset on successful read */
-      } @catch (NSException *readEx) {
-        break;
-      }
-      
-      if ([data length] > 0) {
-        NSString *output = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-        NSArray *lines = [output componentsSeparatedByString:@"\n"];
-        
-        for (NSString *line in lines) {
-          if ([line length] == 0) continue;
-          
-          
-          /* Parse progress updates: "PROGRESS: 45.2% (1234567 / 2700000 bytes)" */
-          if ([line hasPrefix:@"PROGRESS:"]) {
-            NSScanner *scanner = [NSScanner scannerWithString:line];
-            [scanner scanString:@"PROGRESS:" intoString:NULL];
-            double percent;
-            long long bytes;
-            if ([scanner scanDouble:&percent] && 
-                [scanner scanString:@"%" intoString:NULL] &&
-                [scanner scanString:@"(" intoString:NULL] &&
-                [scanner scanLongLong:&bytes]) {
-              _bytesWritten = (unsigned long long)bytes;
-            }
-          }
-          else if ([line hasPrefix:@"ERROR:"]) {
-            if (!errorMessage) {
-              errorMessage = [[line substringFromIndex:7] retain];
-            }
-          }
-        }
-        [output release];
-      }
-      
-      usleep(100000); /* Check every 100ms */
-    }
-    
-    
-    /* DO NOT access task object - causes crashes. Just wait a moment for process to finish */
-    if (taskLaunched) {
-      /* Give the process time to exit cleanly */
-      int waitCount = 0;
-      while (waitCount < 50) { /* Wait up to 5 seconds */
-        usleep(100000); /* 100ms */
-        waitCount++;
-        
-        /* Check if we got an error message - if so, stop waiting */
-        if (errorMessage) break;
-      }
-    }
-    
-    if (_cancelled) {
-      success = NO;
-    } else if (errorMessage) {
-      success = NO;
-    } else {
-      /* No error message means success */
-      _bytesWritten = _isoSize; /* Ensure we show 100% */
-    }
-    
-    /* Read any remaining output - pipe might still have buffered data */
-    @try {
-      NSData *remainingData = [errorHandle readDataToEndOfFile];
-      if ([remainingData length] > 0) {
-        NSString *output = [[NSString alloc] initWithData:remainingData 
-                                                  encoding:NSUTF8StringEncoding];
-        if (output) {
-          [output release];
-        }
-      }
-    } @catch (NSException *readException) {
-    }
+  BOOL success = [GWHelperTask runTask:task
+                           lineHandler:^(NSString *line) {
+                             /* "PROGRESS: 45.2% (1234567 / 2700000 bytes)" */
+                             if ([line hasPrefix:@"PROGRESS:"]) {
+                               NSScanner *scanner = [NSScanner scannerWithString:line];
+                               double percent;
+                               long long bytes;
+
+                               if ([scanner scanString:@"PROGRESS:" intoString:NULL] &&
+                                   [scanner scanDouble:&percent] &&
+                                   [scanner scanString:@"%" intoString:NULL] &&
+                                   [scanner scanString:@"(" intoString:NULL] &&
+                                   [scanner scanLongLong:&bytes]) {
+                                 _bytesWritten = (unsigned long long)bytes;
+                               }
+                             }
+                           }
+                            shouldStop:^BOOL(void) {
+                              return _cancelled;
+                            }
+                                 error:&errorMessage];
+  if (success) {
+    _bytesWritten = _isoSize; /* Ensure we show 100% */
   }
-  @catch (NSException *exception) {
-    success = NO;
-    if (!errorMessage) {
-      errorMessage = [[NSString stringWithFormat:@"Failed to launch helper tool: %@", 
-                      [exception reason]] retain];
-    }
-  }
-  @finally {
-    /* Clean up retained objects to prevent leaks */
-    
-    DESTROY(errorHandle);
-    DESTROY(errorPipe);
-    DESTROY(outputPipe);
-    
-    /* Just release task - don't access it at all to avoid crashes */
-    if (task) {
-      DESTROY(task);
-    }
-    
-  }
-  
-  
+
   /* Stop progress timer */
   [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
     [self stopProgressTimer];
@@ -672,11 +509,11 @@
       [self writeWasCancelled];
     } waitUntilDone: NO];
   } else if (!success) {
-    NSString *errorMsg = errorMessage ? errorMessage : @"Error writing to device.";
+    NSString *errorMsg = [errorMessage retain];
     [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
       [self failWithError:errorMsg];
+      [errorMsg release];
     } waitUntilDone: NO];
-    DESTROY(errorMessage);
   } else {
     /* Trigger partition table rescan before verification/completion */
     [self rescanPartitionTable];

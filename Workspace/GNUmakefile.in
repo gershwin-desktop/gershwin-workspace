@@ -227,6 +227,7 @@ GWArchiveOperation.m \
 GWFontWatcher.m \
 ISOWrite/ISOWriteHandler.m \
 ISOWrite/ISOWriteOperation.m \
+ISOWrite/GWHelperTask.m \
 ISOWrite/BlockDeviceInfo.m \
 ISOWrite/DiskFormatOperation.m \
 ISOWrite/DeviceEraseConfirmation.m \
