@@ -53,10 +53,6 @@ i = 0; \
 #define bysize 3
 #define byowner 4
 
-static NSString *dots = @"...";
-static float dtslenght = 0.0;  
-static NSFont *lablfont = nil;
-static NSDictionary *fontAttr = nil;
 
 @protocol IconsProtocol
 
@@ -80,62 +76,6 @@ NSString *systemRoot()
   }
 
   return root;
-}
-
-NSString *cutFileLabelText(NSString *filename, id label, int lenght)
-{
-	if (lenght > 0) {
-	  NSFont *font = [label font];
-  
-    if ((lablfont == nil) || ([lablfont isEqual: font] == NO)) {
-      ASSIGN (lablfont, font);
-      ASSIGN (fontAttr, [NSDictionary dictionaryWithObject: lablfont 
-                                                    forKey: NSFontAttributeName]);
-      dtslenght = [dots sizeWithAttributes: fontAttr].width;     
-    }
-
-    if ([filename sizeWithAttributes: fontAttr].width > lenght) {
-      int tl = [filename length];
-
-      if (tl <= 5) {
-        return dots;
-      } else {
-        int fpto = (tl / 2) - 2;
-        int spfr = fpto + 3;
-        NSString *fp = [filename substringToIndex: fpto];
-        NSString *sp = [filename substringFromIndex: spfr];
-        NSString *dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-        int dl = [dotted length];
-        float dotl = [dotted sizeWithAttributes: fontAttr].width;
-        int p = 0;
-
-        while (dotl > lenght) {
-          if (dl <= 5) {
-            return dots;
-          }        
-
-          if (p) {
-            fpto--;
-          } else {
-            spfr++;
-          }
-          p = !p;
-
-          fp = [filename substringToIndex: fpto];
-          sp = [filename substringFromIndex: spfr];
-          dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-          dotl = [dotted sizeWithAttributes: fontAttr].width;
-          dl = [dotted length];
-        }      
-
-        return dotted;
-      }
-    }
-
-    return filename;
-	}
-  
-	return filename;
 }
 
 BOOL subPathOfPath(NSString *p1, NSString *p2)

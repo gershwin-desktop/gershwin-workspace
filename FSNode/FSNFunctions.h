@@ -125,6 +125,13 @@ unsigned long long FSNAllocatedSizeOfPath(NSString *path);
  * or put back. */
 BOOL FSNOperationSelectsArrivals(NSString *operation);
 
+/* Text shortened to fit a width in the given attributes, an ellipsis in
+ * place of what is left out: from its middle, so a name keeps its start and
+ * its extension, or from its end, for text that reads from its start.  Text
+ * that fits is returned as it is; with no room left at all, the ellipsis. */
+NSString *FSNMiddleTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width);
+NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width);
+
 NSArray *makePathsSelection(NSArray *selnodes);
 
 double myrintf(double a);

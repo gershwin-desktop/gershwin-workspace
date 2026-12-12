@@ -35,7 +35,6 @@
 @interface FSNTextCell : NSTextFieldCell
 {
   NSDictionary *fontAttr;
-  NSString *dots;
   NSSize titlesize;
   BOOL dateCell;
   /* Shortened at the end, not in the middle as a name is. */

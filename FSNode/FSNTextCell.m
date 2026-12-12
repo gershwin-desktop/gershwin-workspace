@@ -42,7 +42,6 @@
   RELEASE (fittedTitle);
   RELEASE (fittedResult);
   RELEASE (fontAttr);
-  RELEASE (dots);
   RELEASE (icon);
   RELEASE (displayIcon);
   RELEASE (tagColor);
@@ -93,7 +92,6 @@
     {
       ASSIGN (fontAttr, [NSDictionary dictionaryWithObject: [self font]
 					      forKey: NSFontAttributeName]);
-      ASSIGN (dots, @"...");
       titlesize = NSMakeSize(0, 0);
       icon = nil;
       displayIcon = nil;
@@ -114,7 +112,6 @@
   FSNTextCell *c = [super copyWithZone: zone];
 
   c->fontAttr = [fontAttr copyWithZone: zone];
-  c->dots = [dots copyWithZone: zone];
 
   c->dateCell = dateCell;
   c->cutsAtEnd = cutsAtEnd;
@@ -212,75 +209,14 @@
   return cutsAtEnd;
 }
 
-- (NSString *)cutTitleAtEnd:(NSString *)title
-                 toFitWidth:(float)width
-{
-  NSUInteger kept = [title length];
-
-  while (kept > 0)
-    {
-      NSString *start = [[title substringToIndex: kept]
-                          stringByTrimmingCharactersInSet:
-                            [NSCharacterSet whitespaceCharacterSet]];
-      NSString *dotted = [start stringByAppendingString: dots];
-
-      if ([dotted sizeWithAttributes: fontAttr].width <= width)
-        {
-          return dotted;
-        }
-      kept--;
-    }
-  return dots;
-}
-
 - (NSString *)cutTitle:(NSString *)title
             toFitWidth:(float)width
 {
-  int tl = [title length];
-
   if (cutsAtEnd)
     {
-      return [self cutTitleAtEnd: title toFitWidth: width];
+      return FSNEndTruncatedString (title, fontAttr, width);
     }
-
-  if (tl <= 5)
-    {
-      return dots;
-    }
-  else
-    {
-      int fpto = (tl / 2) - 2;
-      int spfr = fpto + 3;
-      NSString *fp = [title substringToIndex: fpto];
-      NSString *sp = [title substringFromIndex: spfr];
-      NSString *dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-      int dl = [dotted length];
-      float dotl = [dotted sizeWithAttributes: fontAttr].width;
-      int p = 0;
-
-      while (dotl > width) {
-        if (dl <= 5) {
-          return dots;
-        }
-
-        if (p) {
-          fpto--;
-        } else {
-          spfr++;
-        }
-        p = !p;
-
-        fp = [title substringToIndex: fpto];
-        sp = [title substringFromIndex: spfr];
-        dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-        dotl = [dotted sizeWithAttributes: fontAttr].width;
-        dl = [dotted length];
-      }
-
-      return dotted;
-    }
-
-  return title;
+  return FSNMiddleTruncatedString (title, fontAttr, width);
 }
 
 /* The date text without its time: "08.10.2026 09:30" -> "08.10.2026",

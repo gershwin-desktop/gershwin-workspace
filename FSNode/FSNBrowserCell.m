@@ -38,8 +38,6 @@
 
 static id <DesktopApplication> desktopApp = nil;
 
-static NSString *dots = @"...";
-
 @implementation FSNBrowserCell
 
 - (void)dealloc
@@ -204,53 +202,15 @@ static NSString *dots = @"...";
   return YES;
 }
 
-- (NSString *)cutTitle:(NSString *)title 
+- (NSString *)cutTitle:(NSString *)title
             toFitWidth:(float)width
 {
-  NSDictionary *fontAttr;
+  /* Measured in the font the cell draws in, so the cut is just short
+   * enough for the column at any text size. */
+  NSDictionary *fontAttr = [NSDictionary dictionaryWithObject: [self font]
+                                                       forKey: NSFontAttributeName];
 
-  fontAttr = [NSDictionary dictionaryWithObject: [NSFont systemFontOfSize: 12]
-			   forKey: NSFontAttributeName];
-
-  if ([title sizeWithAttributes: fontAttr].width > width) {
-    int tl = [title length];
-  
-    if (tl <= 5) {
-      return dots;
-    } else {
-      int fpto = (tl / 2) - 2;
-      int spfr = fpto + 3;
-      NSString *fp = [title substringToIndex: fpto];
-      NSString *sp = [title substringFromIndex: spfr];
-      NSString *dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-      int dl = [dotted length];
-      float dotl = [dotted sizeWithAttributes: fontAttr].width;
-      int p = 0;
-
-      while (dotl > width) {
-        if (dl <= 5) {
-          return dots;
-        }        
-
-        if (p) {
-          fpto--;
-        } else {
-          spfr++;
-        }
-        p = !p;
-
-        fp = [title substringToIndex: fpto];
-        sp = [title substringFromIndex: spfr];
-        dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-        dotl = [dotted sizeWithAttributes: fontAttr].width;
-        dl = [dotted length];
-      }      
-      
-      return dotted;
-    }
-  }
-  
-  return title;
+  return FSNMiddleTruncatedString (title, fontAttr, width);
 }
 
 - (void)drawInteriorWithFrame:(NSRect)cellFrame

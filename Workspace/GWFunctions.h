@@ -72,8 +72,6 @@ toPoint: NSMakePoint(x2, y2)]; \
 
 NSString *systemRoot(void);
 
-NSString *cutFileLabelText(NSString *filename, id label, int lenght);
-
 BOOL subPathOfPath(NSString *p1, NSString *p2);
 
 NSString *pathRemovingPrefix(NSString *path, NSString *prefix);

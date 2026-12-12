@@ -432,6 +432,85 @@ NSString *FSNFinderSizeDescription(unsigned long long bytes, NSString *decimalSe
   return [NSString stringWithFormat: @"%@ %@", text, units[unit]];
 }
 
+/* One ellipsis character, as the classic desktop marks shortened text;
+ * three periods would take more room and read as part of the name. */
+static NSString *const FSNEllipsis = @"\u2026";
+
+static BOOL
+textFits(NSString *text, NSDictionary *attributes, CGFloat width)
+{
+  return [text sizeWithAttributes: attributes].width <= width;
+}
+
+NSString *FSNMiddleTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width)
+{
+  NSUInteger length = [text length];
+  NSUInteger headEnd;
+  NSUInteger tailStart;
+  BOOL fromTail = YES;
+
+  if (length == 0 || textFits(text, attributes, width))
+    {
+      return text;
+    }
+
+  /* Characters go from both sides of the middle in turn, a composed
+   * character (an accented letter, an emoji) always as a whole. */
+  headEnd = [text rangeOfComposedCharacterSequenceAtIndex: length / 2].location;
+  tailStart = headEnd;
+
+  while (headEnd > 0 || tailStart < length)
+    {
+      NSString *cut;
+
+      if ((fromTail && tailStart < length) || headEnd == 0)
+        {
+          tailStart = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex: tailStart]);
+        }
+      else
+        {
+          headEnd = [text rangeOfComposedCharacterSequenceAtIndex: headEnd - 1].location;
+        }
+      fromTail = !fromTail;
+
+      cut = [NSString stringWithFormat: @"%@%@%@", [text substringToIndex: headEnd],
+                      FSNEllipsis, [text substringFromIndex: tailStart]];
+      if (textFits(cut, attributes, width))
+        {
+          return cut;
+        }
+    }
+
+  return FSNEllipsis;
+}
+
+NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width)
+{
+  NSUInteger kept = [text length];
+
+  if (kept == 0 || textFits(text, attributes, width))
+    {
+      return text;
+    }
+
+  while (kept > 0)
+    {
+      NSString *cut;
+
+      kept = [text rangeOfComposedCharacterSequenceAtIndex: kept - 1].location;
+      /* No space is left hanging before the ellipsis. */
+      cut = [[[text substringToIndex: kept]
+               stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]]
+              stringByAppendingString: FSNEllipsis];
+      if (textFits(cut, attributes, width))
+        {
+          return cut;
+        }
+    }
+
+  return FSNEllipsis;
+}
+
 NSString *FSNGroupedInteger(long long number, NSString *groupingSeparator)
 {
   NSMutableString *digits = [[[NSString stringWithFormat: @"%lld", number < 0 ? -number : number]

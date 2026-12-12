@@ -30,13 +30,17 @@ int main(void)
   PASS([cut hasPrefix:@"Plain"] && [cut hasSuffix:@"ment"],
        "a name is shortened in the middle (%s)", [cut UTF8String]);
 
+  PASS([cut rangeOfString:@"\u2026"].length == 1 && [cut rangeOfString:@"..."].length == 0,
+       "the cut is marked with one ellipsis character, not three periods (%s)",
+       [cut UTF8String]);
+
   [cell setCutsAtEnd:YES];
   cut = [cell cutTitle:@"Plain Text Document" toFitWidth:wide(cell, @"Plain Text Docu")];
   PASS([cut hasPrefix:@"Plain Text"] && [cut hasSuffix:@"ment"] == NO &&
            wide(cell, cut) <= wide(cell, @"Plain Text Docu"),
        "other text keeps its start and is shortened at the end (%s)", [cut UTF8String]);
   cut = [cell cutTitle:@"Plain Text Document" toFitWidth:1];
-  PASS([cut length] <= 3, "text with no room left at all is only the ellipsis (%s)",
+  PASS([cut isEqualToString:@"\u2026"], "text with no room left at all is only the ellipsis (%s)",
        [cut UTF8String]);
 
   [cell release];
