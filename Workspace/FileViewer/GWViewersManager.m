@@ -117,6 +117,17 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   return result;
 }
 
+/* The viewers to walk for a change notification, each kept alive until the
+ * notification is handled. A viewer can call out to another process while
+ * it updates, and the next file system message is handled meanwhile: when
+ * that one closes the viewer, the manager's array, its only owner, would
+ * free it in the middle of the update. */
+static NSArray *
+GWViewersKeptAlive(NSArray *viewers)
+{
+  return [NSArray arrayWithArray: viewers];
+}
+
 @implementation GWViewersManager
 {
   NSRect pendingOpenAnimationRect;
@@ -1048,14 +1059,15 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   NSDictionary *opinfo = (NSDictionary *)[notif object];  
   NSMutableArray *viewersToClose = [NSMutableArray array];
   NSString *operation = [opinfo objectForKey: @"operation"];
-  int i;
+  NSArray *current = GWViewersKeptAlive(viewers);
+  NSUInteger i;
 
   /* Handle unmount operations: close all viewers on the unmounted volume */
   if ([operation isEqual: @"UnmountOperation"]) {
     NSString *unmountedPath = [opinfo objectForKey: @"unmounted"];
     if (unmountedPath) {
-      for (i = 0; i < [viewers count]; i++) {
-        id viewer = [viewers objectAtIndex: i];
+      for (i = 0; i < [current count]; i++) {
+        id viewer = [current objectAtIndex: i];
         if ([viewer invalidated] == NO) {
           NSString *viewerPath = [[viewer baseNode] path];
           if ([viewerPath isEqual: unmountedPath] || isSubpathOfPath(unmountedPath, viewerPath)) {
@@ -1069,8 +1081,8 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
     }
   }
 
-  for (i = 0; i < [viewers count]; i++) {
-    id viewer = [viewers objectAtIndex: i];
+  for (i = 0; i < [current count]; i++) {
+    id viewer = [current objectAtIndex: i];
     
     if ([viewer involvedByFileOperation: opinfo]) {
       if ([[viewer baseNode] willBeValidAfterFileOperation: opinfo] == NO) {
@@ -1091,7 +1103,8 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   NSDictionary *opinfo = (NSDictionary *)[notif object];  
   NSMutableArray *viewersToClose = [NSMutableArray array];
   NSString *operation = [opinfo objectForKey: @"operation"];
-  int i;
+  NSArray *current;
+  NSUInteger i;
 
   /* Handle unmount operations: close all viewers on the unmounted volume. */
   if ([operation isEqual: @"UnmountOperation"]) {
@@ -1102,8 +1115,9 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
     }
   }
     
-  for (i = 0; i < [viewers count]; i++) {
-    id viewer = [viewers objectAtIndex: i];
+  current = GWViewersKeptAlive(viewers);
+  for (i = 0; i < [current count]; i++) {
+    id viewer = [current objectAtIndex: i];
     FSNode *vnode = [viewer baseNode];
 
     if (([vnode isValid] == NO) && ([viewer invalidated] == NO)) {
@@ -1126,10 +1140,11 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   NSString *event = [info objectForKey: @"event"];
   NSString *path = [info objectForKey: @"path"];
   NSMutableArray *viewersToClose = [NSMutableArray array];
-  int i, j;
+  NSArray *current = GWViewersKeptAlive(viewers);
+  NSUInteger i, j;
 
-  for (i = 0; i < [viewers count]; i++) {
-    id viewer = [viewers objectAtIndex: i];
+  for (i = 0; i < [current count]; i++) {
+    id viewer = [current objectAtIndex: i];
     FSNode *node = [viewer baseNode];
     NSArray *watchedNodes = [viewer watchedNodes];
     
