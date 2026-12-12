@@ -1387,6 +1387,9 @@ static BOOL hasLastExtents_ = NO;
     } else {
       [nodeView watchedPathChanged: info];
     }
+    /* Items that come or go without a change of selection, such as an
+     * archive another program makes, are counted too. */
+    [self updeateInfoLabels];
   }
 }
 
