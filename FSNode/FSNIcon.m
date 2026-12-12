@@ -505,7 +505,8 @@ static void FSNForgetForeignWindowAnswer(void)
     {
       float hlx, hly;
 
-      NSArray *lines = [label titleLinesForWidth: frameRect.size.width];
+      CGFloat room = [self labelRoom];
+      NSArray *lines = [label titleLinesForWidth: room];
       CGFloat lineh = [self labelLineHeight];
       /* With room for two lines kept under every icon, a name on one line
        * sits as high as one on two would. */
@@ -523,15 +524,11 @@ static void FSNForgetForeignWindowAnswer(void)
           labelRect.size.height = lineh;
         }
 
-      if (labelRect.size.width >= frameRect.size.width)
+      if (labelRect.size.width > room)
 	{
-	  labelRect.size.width = frameRect.size.width;
-	  labelRect.origin.x = 0;
+	  labelRect.size.width = room;
 	}
-      else
-	{
-	  labelRect.origin.x = (frameRect.size.width - labelRect.size.width) / 2;
-	}
+      labelRect.origin.x = (frameRect.size.width - labelRect.size.width) / 2;
 
       if ([self hasInfoLine])
 	{
@@ -902,6 +899,14 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   return ceil([fsnodeRep heightOfFont:[label font]]);
 }
 
+/* The width the name may take: the icon's, less the room its selection
+ * plate leaves on either side of the text, which would otherwise be cut
+ * off at the icon's edges for a name as wide as the icon. */
+- (CGFloat)labelRoom
+{
+  return NSWidth([self bounds]) - 2 * FSNNamePlatePadding([self labelLineHeight]);
+}
+
 - (CGFloat)widthOfLabelLine:(NSString *)line
 {
   NSDictionary *attrs = [NSDictionary dictionaryWithObject:[label font] forKey:NSFontAttributeName];
@@ -925,7 +930,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
  * the second line following at the pitch of FSNWrappedLinePitch(). */
 - (NSArray *)labelLineRects
 {
-  NSArray *lines = [label titleLinesForWidth:NSWidth([self bounds])];
+  NSArray *lines = [label titleLinesForWidth:[self labelRoom]];
   CGFloat lineh = [self labelLineHeight];
   CGFloat pitch = FSNWrappedLinePitch([label font]);
   NSMutableArray *rects = [NSMutableArray array];

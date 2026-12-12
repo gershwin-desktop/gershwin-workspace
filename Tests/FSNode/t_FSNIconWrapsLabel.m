@@ -24,6 +24,24 @@ static FSNIcon *iconNamed(FSNIconsView *view, NSString *name)
   return [view repOfSubnode:[FSNode nodeWithPath:[dir stringByAppendingPathComponent:name]]];
 }
 
+/* Whether the selection plate of each line of the icon's name, padded on
+ * either side of the text, is whole within the icon. */
+static BOOL platesFitIcon(FSNIcon *icon)
+{
+  NSArray *lines = [icon labelLineRects];
+  NSUInteger i;
+
+  for (i = 0; i < [lines count]; i++) {
+    NSRect line = [[lines objectAtIndex:i] rectValue];
+    CGFloat pad = FSNNamePlatePadding(NSHeight(line));
+
+    if (NSMinX(line) - pad < 0 || NSMaxX(line) + pad > NSWidth([icon bounds])) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 static void setDefault(id value)
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -43,8 +61,9 @@ int main(void)
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
   NSFileManager *fm = [NSFileManager defaultManager];
   NSString *longName = @"Minutes of the annual meeting.txt";
+  NSString *unbrokenName = @"Recording-2026-12-11-234524";
   FSNRenameController *renamer;
-  FSNIcon *shortIcon, *longIcon;
+  FSNIcon *shortIcon, *longIcon, *unbrokenIcon;
   NSWindow *win;
   NSScrollView *scroll;
   FSNIconsView *view;
@@ -64,6 +83,7 @@ int main(void)
   [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
   [@"x" writeToFile:[dir stringByAppendingPathComponent:@"Budget"] atomically:NO];
   [@"x" writeToFile:[dir stringByAppendingPathComponent:longName] atomically:NO];
+  [@"x" writeToFile:[dir stringByAppendingPathComponent:unbrokenName] atomically:NO];
 
   setDefault(nil);
   win = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 300)
@@ -98,6 +118,10 @@ int main(void)
   PASS(NSMaxY(shortLabel) == NSMaxY(longLabel) &&
            NSMinY([shortIcon iconBounds]) == NSMinY([longIcon iconBounds]),
        "the icons and the tops of their names stay level");
+
+  unbrokenIcon = iconNamed(view, unbrokenName);
+  PASS(platesFitIcon(longIcon) && platesFitIcon(unbrokenIcon),
+       "a selected name as wide as its icon keeps its padding on both sides");
 
   [view selectRepsOfPaths:[NSArray arrayWithObject:[[longIcon node] path]]];
   PASS([longIcon isSelected] && [[view subviews] count] == [[view reps] count],
