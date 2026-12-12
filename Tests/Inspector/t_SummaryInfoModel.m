@@ -151,6 +151,8 @@ int main(void)
   PASS_EQUAL([SummaryInfoModel descriptionForByteCount: 2 onDisk: 4096],
              ([NSString stringWithFormat: @"%@ on disk (2 bytes)", FSNFinderSizeDescription(4096, nil)]),
              "a size is the space on disk, as in the list, then the exact byte count");
+  PASS_EQUAL([SummaryInfoModel descriptionForByteCount: 0 onDisk: 0], FSNFinderSizeDescription(0, nil),
+             "an empty file is only Zero bytes, with nothing on disk to tell apart");
   /* the grouping separator follows the user's locale */
   {
     NSString *big = [SummaryInfoModel descriptionForByteCount: 1500000];

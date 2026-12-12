@@ -228,8 +228,14 @@
 
 + (NSString *)descriptionForByteCount:(unsigned long long)bytes onDisk:(unsigned long long)onDisk
 {
-  NSNumberFormatter *nf = [[NSNumberFormatter new] autorelease];
+  NSNumberFormatter *nf;
 
+  /* "Zero bytes on disk (0 bytes)" would say the same thing twice. */
+  if (bytes == 0 && onDisk == 0)
+    {
+      return FSNFinderSizeDescription (0, nil);
+    }
+  nf = [[NSNumberFormatter new] autorelease];
   [nf setNumberStyle: NSNumberFormatterDecimalStyle];
   return [NSString stringWithFormat: NSLocalizedString(@"%@ on disk (%@ bytes)",
                                                        @"Size on disk and exact"),
