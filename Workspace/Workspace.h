@@ -301,29 +301,6 @@
 
 - (void)setMaxHistoryCache:(int)value;
 
-- (void)connectFSWatcher;
-
-- (void)fswatcherConnectionDidDie:(NSNotification *)notif;
-
-- (void)connectDDBd;
-
-- (void)ddbdConnectionDidDie:(NSNotification *)notif;
-
-- (BOOL)ddbdactive;
-
-- (void)ddbdInsertPath:(NSString *)path;
-
-- (void)ddbdRemovePath:(NSString *)path;
-
-- (NSString *)ddbdGetAnnotationsForPath:(NSString *)path;
-
-- (void)ddbdSetAnnotations:(NSString *)annotations
-                   forPath:(NSString *)path;
-
-- (void)connectMDExtractor;
-
-- (void)mdextractorConnectionDidDie:(NSNotification *)notif;
-
 - (void)slideImage:(NSImage *)image
 							from:(NSPoint)fromPoint
 								to:(NSPoint)toPoint;
@@ -435,15 +412,6 @@
                           
 - (void)concludeRemoteFilesDragOperation:(NSData *)opinfo
                              atLocalPath:(NSString *)localPath;
-
-- (void)addWatcherForPath:(NSString *)path;
-
-- (void)removeWatcherForPath:(NSString *)path;
-
-/* Stops watching path and every watched path inside it, from the list of
-   what is watched: a volume about to be unmounted is not listed, which
-   would hang on a server that has gone. */
-- (void)removeWatchersInsidePath:(NSString *)path;
 
 - (void)createStandardUserDirectories;
 
@@ -739,3 +707,41 @@
 
 
 #endif // GWORKSPACE_H
+
+/* The helper processes reached over distributed objects: fswatcher,
+ * ddbd and mdextractor (WorkspaceServices.m). */
+@interface Workspace (Services)
+
+- (void)connectFSWatcher;
+
+- (void)fswatcherConnectionDidDie:(NSNotification *)notif;
+
+- (void)connectDDBd;
+
+- (void)ddbdConnectionDidDie:(NSNotification *)notif;
+
+- (BOOL)ddbdactive;
+
+- (void)ddbdInsertPath:(NSString *)path;
+
+- (void)ddbdRemovePath:(NSString *)path;
+
+- (NSString *)ddbdGetAnnotationsForPath:(NSString *)path;
+
+- (void)ddbdSetAnnotations:(NSString *)annotations
+                   forPath:(NSString *)path;
+
+- (void)connectMDExtractor;
+
+- (void)mdextractorConnectionDidDie:(NSNotification *)notif;
+
+- (void)addWatcherForPath:(NSString *)path;
+
+- (void)removeWatcherForPath:(NSString *)path;
+
+/* Stops watching path and every watched path inside it, from the list of
+   what is watched: a volume about to be unmounted is not listed, which
+   would hang on a server that has gone. */
+- (void)removeWatchersInsidePath:(NSString *)path;
+
+@end
