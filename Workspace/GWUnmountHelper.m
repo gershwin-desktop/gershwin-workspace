@@ -94,17 +94,10 @@ static NSString *GWTrimmedString(NSString *s)
     return NO;
   }
   
-  if (devicePath) {
-  } else {
-  }
-
-  /* Tell interested views (Desktop) that this unmount is expected. */
-  NSDictionary *unmountInfo = [NSDictionary dictionaryWithObject:mountPoint forKey:@"NSDevicePath"];
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:NSWorkspaceWillUnmountNotification
-                  object:[NSWorkspace sharedWorkspace]
-                userInfo:unmountInfo];
-  
+  /* No will-unmount notice is posted here: the desktop and the viewers
+   * observe the workspace's own notification center, so a post on the
+   * default center reached nobody, and Workspace's callers tell the desktop
+   * view directly (workspaceWillUnmountVolumeAtPath:). */
   BOOL unmounted = NO;
   
   /* For eject, try NSWorkspace unmountAndEjectDeviceAtPath first */

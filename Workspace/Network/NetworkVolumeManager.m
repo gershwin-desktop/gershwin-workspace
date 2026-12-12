@@ -602,15 +602,8 @@ static NetworkVolumeManager *sharedInstance = nil;
     postNotificationName:@"GWFileSystemWillChangeNotification"
                   object:willInfo];
   
-  /* Also send NSWorkspaceWillUnmountNotification to grey out desktop icon */
-  NSDictionary *unmountInfo = @{ @"NSDevicePath": path };
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:NSWorkspaceWillUnmountNotification
-                  object:[NSWorkspace sharedWorkspace]
-                userInfo:unmountInfo];
-
-  /* The viewers closed and the watchers went while the notifications above
-     were delivered. */
+  /* The viewers closed and the watchers went while the notification above
+     was delivered. */
   BOOL unmountSuccess = NO;
 
   /* The FUSE process serving the volume (sshfs, smbnetfs) unmounts it when

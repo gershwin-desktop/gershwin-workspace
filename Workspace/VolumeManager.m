@@ -1129,16 +1129,9 @@ static VolumeManager *sharedInstance = nil;
   }
   
   
-  /* Send will-unmount notification to grey out desktop icon */
   NSString *parent = [mountPath stringByDeletingLastPathComponent];
   NSString *name = [mountPath lastPathComponent];
-  NSDictionary *unmountInfo = @{ @"NSDevicePath": mountPath };
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:NSWorkspaceWillUnmountNotification
-                  object:[NSWorkspace sharedWorkspace]
-                userInfo:unmountInfo];
-  
-  
+
   /* Find the tracked volume for cleanup - the dictionaries can now also be
    * written by an async mount finishing on a background thread, so take a
    * consistent snapshot instead of iterating live state. */
