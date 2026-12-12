@@ -271,7 +271,8 @@ static void FSNForgetForeignWindowAnswer(void)
       _placementData = [[FSNIconItemData alloc] init];
       [_placementData setFilename: [anode name]];
 
-      [self reloadLabel];
+      /* The label is read when the icon is decorated: a folder makes all
+       * its icons at once, and each label is a metadata read. */
 
       dndSource = dndsrc;
       acceptDnd = dndaccept;
@@ -989,12 +990,17 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
 - (NSInteger)labelIndex
 {
+  if (labelIndexLoaded == NO)
+    {
+      [self loadLabelIndex];
+    }
   return labelIndex;
 }
 
 - (void)setLabelIndex:(NSInteger)index
 {
   labelIndex = index;
+  labelIndexLoaded = YES;
 }
 
 /* The metadata provider hands out the colour; the number behind it is an
@@ -1013,6 +1019,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   id<FSNMetadataProvider> provider = [fsnodeRep metadataProvider];
 
   labelIndex = 0;
+  labelIndexLoaded = YES;
   /* The method returns a scalar, so it must be sent directly:
    * performSelector: would treat the integer as an object pointer. */
   if ([provider respondsToSelector: @selector(labelIndexForPath:)])
@@ -1686,8 +1693,18 @@ static NSMutableDictionary *badgeIconsByPath = nil;
   [self startWatchingCurrentNode];
 
   /* Read eagerly rather than at the next draw, so the label survives
-   * updateIcons and other setNode: callers even without a redraw. */
-  [self reloadLabel];
+   * updateIcons and other setNode: callers even without a redraw; an icon
+   * not decorated yet reads it when it is. */
+  if (decorated)
+    {
+      [self reloadLabel];
+    }
+  else
+    {
+      DESTROY (tagColor);
+      labelChecked = NO;
+      labelIndexLoaded = NO;
+    }
 
   if (showsItemInfo && decorated)
     {
@@ -1943,6 +1960,9 @@ static NSMutableDictionary *badgeIconsByPath = nil;
   ASSIGN (icon, [self loadedIconImage]);
   drawicon = icon;
   decorated = YES;
+  /* A label the view settings gave already (setTagColor:) is kept; the
+   * label number is read when asked for. */
+  [self loadLabelColorFromMetadata];
 
   if (showsItemInfo)
     {

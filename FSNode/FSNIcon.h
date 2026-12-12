@@ -129,6 +129,7 @@
   BOOL showsItemInfo;
   BOOL showsPreview;
   NSInteger labelIndex;
+  BOOL labelIndexLoaded;     // labelIndex was read (or set) for this node
   NSString *itemInfoText;
 }
 
