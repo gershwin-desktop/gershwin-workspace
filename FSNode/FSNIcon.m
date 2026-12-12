@@ -1325,16 +1325,19 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self updateLabelColorForSelectionState];
   if (isSelected && !suppressSelectionDrawing)
     {
-      NSColor *selectionColor = [self selectionHighlightColor];
-
-      [selectionColor set];
+      /* The icon on a grey box that darkens what is behind it, and the
+       * name on a rounded plate of the selection color. */
+      [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.18] set];
       [highlightPath fill];
 
-      // Draw the text label background with the selection color
       if (nameEdited == NO)
         {
-          [selectionColor set];
-          NSRectFill(labelRect);
+          CGFloat radius = NSHeight (labelRect) / 2;
+
+          [[self selectionHighlightColor] set];
+          [[NSBezierPath bezierPathWithRoundedRect: labelRect
+                                           xRadius: radius
+                                           yRadius: radius] fill];
         }
     }
   else
@@ -1737,32 +1740,44 @@ static NSMutableDictionary *badgeIconsByPath = nil;
   return isSelected && !suppressSelectionDrawing;
 }
 
-/* The color of the highlight around the icon, and of the plate behind its name:
- * grey for a selection that is kept while another window has the focus. */
-- (NSColor *)selectionHighlightColor
+/* Whether the selection is kept while another window has the focus. */
+- (BOOL)selectionIsInactive
 {
-  return ([container respondsToSelector: @selector(drawsSelectionInactive)]
-          && [container drawsSelectionInactive])
-    ? [NSColor secondarySelectedControlColor] : [NSColor selectedControlColor];
+  return [container respondsToSelector: @selector(drawsSelectionInactive)]
+         && [container drawsSelectionInactive];
 }
 
-/* The text follows the highlight: dark on the grey of a selection that is kept
- * while another window has the focus, the container's color otherwise. */
+/* The color of the plate behind a selected icon's name: grey for a
+ * selection that is kept while another window has the focus. */
+- (NSColor *)selectionHighlightColor
+{
+  return FSNSelectionPlateColor (![self selectionIsInactive]);
+}
+
+/* The name on the plate is white on the selection color and dark on the
+ * grey of an inactive selection; off the plate it has the container's
+ * color, kept aside meanwhile. */
 - (void)updateLabelColorForSelectionState
 {
-  BOOL inactive = isSelected && !suppressSelectionDrawing
-    && [container respondsToSelector: @selector(drawsSelectionInactive)]
-    && [container drawsSelectionInactive];
+  NSColor *onPlate = nil;
 
-  if (inactive && !labelColorOverridden)
+  if (isSelected && !suppressSelectionDrawing && nameEdited == NO)
     {
-      ASSIGN (savedLabelColor, [label textColor]);
-      ASSIGN (savedInfoLabelColor, [infolabel textColor]);
-      [label setTextColor: [NSColor controlTextColor]];
-      [infolabel setTextColor: [NSColor controlTextColor]];
-      labelColorOverridden = YES;
+      onPlate = FSNSelectionPlateTextColor (![self selectionIsInactive]);
     }
-  else if (!inactive && labelColorOverridden)
+
+  if (onPlate)
+    {
+      if (!labelColorOverridden)
+        {
+          ASSIGN (savedLabelColor, [label textColor]);
+          ASSIGN (savedInfoLabelColor, [infolabel textColor]);
+          labelColorOverridden = YES;
+        }
+      [label setTextColor: onPlate];
+      [infolabel setTextColor: onPlate];
+    }
+  else if (labelColorOverridden)
     {
       [label setTextColor: savedLabelColor];
       [infolabel setTextColor: savedInfoLabelColor];
@@ -1772,7 +1787,7 @@ static NSMutableDictionary *badgeIconsByPath = nil;
 
 - (NSColor *)labelTextColor
 {
-  return [label textColor];
+  return labelColorOverridden ? savedLabelColor : [label textColor];
 }
 
 - (void)setIconSize:(int)isize
@@ -3544,6 +3559,27 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
     {
       [super mouseDown: theEvent];
     }
+}
+
+/* Until renaming starts the field is the selected icon's name, on the
+ * same rounded plate the icon draws. */
+- (void)drawRect:(NSRect)rect
+{
+  NSCell *cell = [self cell];
+  CGFloat radius = NSHeight ([self bounds]) / 2;
+
+  if ([self isEditable] || [self drawsBackground] == NO)
+    {
+      [super drawRect: rect];
+      return;
+    }
+  [[self backgroundColor] set];
+  [[NSBezierPath bezierPathWithRoundedRect: [self bounds]
+                                   xRadius: radius
+                                   yRadius: radius] fill];
+  [(NSTextFieldCell *)cell setDrawsBackground: NO];
+  [cell drawWithFrame: [self bounds] inView: self];
+  [(NSTextFieldCell *)cell setDrawsBackground: YES];
 }
 
 - (void)viewDidMoveToWindow

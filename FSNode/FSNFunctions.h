@@ -132,6 +132,12 @@ BOOL FSNOperationSelectsArrivals(NSString *operation);
 NSString *FSNMiddleTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width);
 NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width);
 
+/* The colors of a selected row in a list, in the active window or in
+ * another one, which a selected icon's name stands on too, and of the
+ * text on them. */
+NSColor *FSNSelectionPlateColor(BOOL active);
+NSColor *FSNSelectionPlateTextColor(BOOL active);
+
 NSArray *makePathsSelection(NSArray *selnodes);
 
 double myrintf(double a);

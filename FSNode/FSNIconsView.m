@@ -3654,22 +3654,37 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   [super viewWillMoveToWindow: newWindow];
 }
 
-/* The name editor lies over the label of the selected icon, so its color is
- * the plate that the icon itself would draw: the same as the highlight around
- * the icon. */
+/* Until renaming starts the name editor lies over the label of the
+ * selected icon, so it has the plate that the icon itself would draw. */
 - (NSColor *)selectionPlateColor
 {
-  return [self drawsSelectionInactive]
-    ? [NSColor secondarySelectedControlColor] : [NSColor selectedControlColor];
+  return FSNSelectionPlateColor (![self drawsSelectionInactive]);
+}
+
+/* A renamed name is typed in black on white, whatever the selection. */
+- (void)styleNameEditorAsPlate:(BOOL)plate
+{
+  if (plate)
+    {
+      [nameEditor setBackgroundColor: [self selectionPlateColor]];
+      [nameEditor setTextColor: [editIcon isLocked]
+                    ? [NSColor disabledControlTextColor]
+                    : FSNSelectionPlateTextColor (![self drawsSelectionInactive])];
+    }
+  else
+    {
+      [nameEditor setBackgroundColor: [NSColor textBackgroundColor]];
+      [nameEditor setTextColor: [NSColor textColor]];
+    }
 }
 
 - (void)keyStateDidChange:(NSNotification *)notification
 {
   NSUInteger i;
 
-  if ([nameEditor superview] == self)
+  if ([nameEditor superview] == self && [nameEditor isEditable] == NO)
     {
-      [nameEditor setBackgroundColor: [self selectionPlateColor]];
+      [self styleNameEditorAsPlate: YES];
       [nameEditor setNeedsDisplay: YES];
     }
 
@@ -4492,16 +4507,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       [nameEditor setNode: ednode
 	      stringValue: nodeDescr];
 
-      [nameEditor setBackgroundColor: [self selectionPlateColor]];
-
-      if ([editIcon isLocked] == NO)
-	{
-	  [nameEditor setTextColor: [NSColor controlTextColor]];
-	}
-      else
-	{
-	  [nameEditor setTextColor: [NSColor disabledControlTextColor]];
-	}
+      [self styleNameEditorAsPlate: YES];
 
       [nameEditor setEditable: NO];
       [nameEditor setSelectable: NO];
@@ -4582,6 +4588,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   /* The editor holds the whole name, extension included, as the
      reference's does; the label above showed the shortened one. */
   [nameEditor setNode: [editIcon node] stringValue: [[editIcon node] name]];
+  [self styleNameEditorAsPlate: NO];
   [self controlTextDidChange: nil];
   /* Larger by the field's bezel and by room for typing, as the frame
      follows the text once editing has begun (-controlTextDidChange:). */

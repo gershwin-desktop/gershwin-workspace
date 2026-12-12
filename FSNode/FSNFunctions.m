@@ -33,6 +33,7 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import "FSNFunctions.h"
+#import <GNUstepGUI/GSTheme.h>
 #import "FSNSelectionModel.h"
 #import "FSNAlias.h"
 #import "FSNodeRep.h"
@@ -430,6 +431,38 @@ NSString *FSNFinderSizeDescription(unsigned long long bytes, NSString *decimalSe
     text = [text stringByReplacingOccurrencesOfString: @"." withString: decimalSeparator];
 
   return [NSString stringWithFormat: @"%@ %@", text, units[unit]];
+}
+
+NSColor *FSNSelectionPlateColor(BOOL active)
+{
+  NSColor *color = [[GSTheme theme]
+      colorNamed: (active ? @"highlightedTableRowBackgroundColor"
+                          : @"inactiveHighlightedTableRowBackgroundColor")
+           state: GSThemeNormalState];
+
+  /* A theme without table colors has the system's selection colors. */
+  if (color == nil)
+    {
+      color = active ? [NSColor selectedControlColor]
+                     : [NSColor secondarySelectedControlColor];
+    }
+  return color;
+}
+
+NSColor *FSNSelectionPlateTextColor(BOOL active)
+{
+  NSColor *color = nil;
+
+  if (active)
+    {
+      color = [[GSTheme theme] colorNamed: @"highlightedTableRowTextColor"
+                                    state: GSThemeNormalState];
+    }
+  if (color == nil)
+    {
+      color = active ? [NSColor alternateSelectedControlTextColor] : [NSColor controlTextColor];
+    }
+  return color;
 }
 
 /* One ellipsis character, as the classic desktop marks shortened text;

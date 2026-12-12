@@ -11,11 +11,24 @@
 #import <AppKit/AppKit.h>
 #import <sys/stat.h>
 #import "Testing.h"
+#import "FSNFunctions.h"
 #import "FSNIconsView.h"
 #import "FSNIcon.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
 #import "FSNMetadataProvider.h"
+
+/* The field that stands for the selected icon's name. */
+@interface FSNIconsView (TestNameEditor)
+- (NSTextField *)testNameEditor;
+@end
+
+@implementation FSNIconsView (TestNameEditor)
+- (NSTextField *)testNameEditor
+{
+  return (NSTextField *)nameEditor;
+}
+@end
 
 /* A view that keeps saved positions, like the spatial one. */
 @interface PositionedIconsView : FSNIconsView
@@ -309,6 +322,21 @@ main(void)
     PASS(fits, "MI-ICN-55 the grid cell is tall enough for name and info line at every text size");
     [view setShowsItemInfo: NO];
     [view setLabelTextSize: 12];
+  }
+
+  /* --- the name of the one selected icon --- */
+  {
+    NSTextField *editor = [view testNameEditor];
+
+    [view selectReps: [NSArray arrayWithObject: iconNamed(view, @"Folder")]];
+    [view selectionDidChange];
+    PASS([editor superview] == view
+             && [[editor textColor] isEqual: FSNSelectionPlateTextColor(YES)],
+         "MI-ICN-63 the selected icon's name is in the text color of a selected list row");
+    PASS([[editor backgroundColor] isEqual: FSNSelectionPlateColor(YES)],
+         "MI-ICN-64 on that row's color");
+    [view selectReps: [NSArray array]];
+    [view selectionDidChange];
   }
 
   /* --- names under icons get the room between the columns --- */
