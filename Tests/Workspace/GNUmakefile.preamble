@@ -33,6 +33,9 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Thumbnailer
 # It keeps thumbnails in FSNode's thumbnail store.
 t_GWThumbnailerConcurrency_TOOL_LIBS += -lFSNode -lgnustep-gui
 t_GWThumbnailerQueuedRequests_TOOL_LIBS += -lFSNode -lgnustep-gui
+# The thumbnailer bundles, called in-process; the audio one reads tags
+# through AVFoundation.
+t_GWThumbnailBundlesFullSize_TOOL_LIBS += -lFSNode -lgnustep-gui -lAVFoundation
 # X11AppSupport.m needs AppKit and Xlib even when only its thread is exercised.
 t_GWX11ScanThread_TOOL_LIBS += -lgnustep-gui -lX11
 t_GWX11ScanThread_OBJC_FILES += ../../Workspace/GWWindowOwnership.m \

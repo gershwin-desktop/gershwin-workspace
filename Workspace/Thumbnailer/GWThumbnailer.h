@@ -23,8 +23,6 @@
  * Foundation, Inc., 31 Milk Street #960789 Boston, MA 02196 USA.
  */
 
-#define TMBMAX (64.0)
-#define RESZLIM 4
 
 @protocol TMBProtocol
 
