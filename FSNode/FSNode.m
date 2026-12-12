@@ -583,6 +583,11 @@ static NSString *volumeNameOfPath(NSString *path)
   if (volumeName != nil) {
     return volumeName;
   }
+  /* Shown as the Trash, not as the hidden folder that holds it. */
+  if ([fsnodeRep isTrashPath: path]) {
+    return NSLocalizedStringFromTableInBundle(@"Trash", nil,
+                                              [NSBundle bundleForClass:[FSNode class]], @"");
+  }
   /* The global display mode is the user's "show all filename extensions"
    * choice (GSFilenameExtensionDisplayAll); it already exists as a Workspace
    * preference, so the file's own bit is combined with it rather than with

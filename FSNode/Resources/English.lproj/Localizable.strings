@@ -195,5 +195,6 @@
 "The name \"%@\" is already taken. Please choose a different name." = "The name \"%@\" is already taken. Please choose a different name.";
 
 "System Disk" = "System Disk";
+"Trash" = "Trash";
 
 "The disk \"%@\" can't be renamed." = "The disk \"%@\" can't be renamed.";

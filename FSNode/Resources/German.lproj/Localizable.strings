@@ -193,5 +193,6 @@
 "The name \"%@\" is already taken. Please choose a different name." = "Der Name \u201e%@\u201c wird bereits verwendet. Bitte w\u00e4hlen Sie einen anderen Namen.";
 
 "System Disk" = "Systemfestplatte";
+"Trash" = "Papierkorb";
 
 "The disk \"%@\" can't be renamed." = "Der Datentr\u00e4ger \u201e%@\u201c kann nicht umbenannt werden.";

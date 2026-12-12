@@ -281,6 +281,7 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
   RELEASE (hardDiskIcon);
   RELEASE (openHardDiskIcon);
   RELEASE (trashIcon);
+  RELEASE (_trashPath);
   RELEASE (trashFullIcon);
         
   [super dealloc];
@@ -969,6 +970,16 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 - (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path
 {
   return [_volumeNaming fileSystemTypeOfVolumeAtPath:path];
+}
+
+- (void)setTrashPath:(NSString *)path
+{
+  ASSIGNCOPY (_trashPath, path);
+}
+
+- (BOOL)isTrashPath:(NSString *)path
+{
+  return _trashPath != nil && [path isEqualToString:_trashPath];
 }
 
 @end

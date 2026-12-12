@@ -308,6 +308,12 @@ FSNodeRepApplicationIconSource(NSString *appPath)
     }
   }
 
+  if ([self isTrashPath: nodepath])
+    {
+      return ([[self directoryContentsAtPath: nodepath] count] == 0)
+               ? [self trashIconOfSize: size] : [self trashFullIconOfSize: size];
+    }
+
   if ([node isDirectory])
     {  
       if ([node isApplication])

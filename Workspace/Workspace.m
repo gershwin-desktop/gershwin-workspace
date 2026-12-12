@@ -1063,6 +1063,7 @@ static void GWEndMenuBuilding(NSMenu *menu)
    * notifications. */
   [[GWFileUndoStack sharedStack] setPerformer: fileOpsManager];
   [[GWFileUndoStack sharedStack] setTrashPath: trashPath];
+  [fsnodeRep setTrashPath: trashPath];
   
   ddbd = nil;
   [self connectDDBd];

@@ -460,6 +460,7 @@ enum
   id _iconPositionStore;  /* id <FSNIconPositionStore>, set by the application */
   id _decorationDelegate; /* id <FSNodeRepDecorationDelegate>, set by the application */
   id _volumeNaming;       /* id <FSNVolumeNaming>, set by the application */
+  NSString *_trashPath;   /* set by the application */
 }
 
 + (FSNodeRep *)sharedInstance;
@@ -491,6 +492,11 @@ enum
 - (void)setVolumeNaming:(id<FSNVolumeNaming>)naming;
 - (NSString *)nameOfVolumeAtPath:(NSString *)path;
 - (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path;
+
+/* The user's Trash, so that views can show it as the Trash rather than as
+ * the hidden folder it is. Set by the application. */
+- (void)setTrashPath:(NSString *)path;
+- (BOOL)isTrashPath:(NSString *)path;
 
 - (NSArray *)directoryContentsAtPath:(NSString *)path;
 
