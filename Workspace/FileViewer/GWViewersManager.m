@@ -41,6 +41,7 @@
 #import "GWRecentFolders.h"
 #import "GWFolderViewOptions.h"
 #import "GWViewersManager.h"
+#import "GWCloseAnimationHold.h"
 #import "GWViewer.h"
 #import "GWSpatialViewer.h"
 #import "GWViewerWindow.h"
@@ -1965,6 +1966,7 @@ GWViewersKeptAlive(NSArray *viewers)
   if (windowID != 0) {
     [[GWX11WindowManager sharedManager] animateWindowClose: windowID
                                                 targetRect: target];
+    GWHoldWindowThroughCloseAnimation(window);
   }
 }
 

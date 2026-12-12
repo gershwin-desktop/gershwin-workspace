@@ -5,6 +5,7 @@
  */
 
 #import "GWViewerToolbar.h"
+#import "GWCloseAnimationHold.h"
 #import "AppearanceMetrics.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
@@ -162,8 +163,10 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
     NSWindow *window = [viewer win];
 
     toolbar = nil;
+    /* Only a closing window's toolbar is dropped, after its close animation
+     * has played: off the window now, it would resize the window first. */
     if ([window toolbar] == tb)
-      [window setToolbar:nil];
+      GWRemoveToolbarAfterCloseAnimation(window);
     viewer = nil;
     [tb setDelegate:nil];
     [tb release];
