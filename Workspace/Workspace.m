@@ -1689,7 +1689,11 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     return ([NSHelpManager isContextHelpModeActive] == NO);
   }
   if (sel_isEqual(action, @selector(showViewOptions:))) {
-    return [[GWViewOptionsPanel sharedPanel] hasViewerToEdit];
+    GWViewOptionsPanel *viewOptions = [GWViewOptionsPanel sharedPanel];
+
+    [anItem setTitle: [viewOptions isShown] ? NSLocalizedString(@"Hide View Options", @"")
+                                            : NSLocalizedString(@"Show View Options", @"")];
+    return [viewOptions isShown] || [viewOptions hasViewerToEdit];
   }
 
   // Cut/copy/paste act on text being edited or an Info window's icon, if
@@ -6151,7 +6155,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   GWViewOptionsPanel *viewOptions = [GWViewOptionsPanel sharedPanel];
 
   [viewOptions setViewersManager: vwrsManager];
-  [viewOptions showForMainWindow];
+  [viewOptions toggleForMainWindow];
 }
 
 /* Front to back, the windows a person can switch to; the Desktop sits

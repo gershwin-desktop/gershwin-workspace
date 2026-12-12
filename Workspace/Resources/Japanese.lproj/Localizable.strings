@@ -778,6 +778,7 @@
 "Make Alias" = "エイリアスを作成";
 "Clean Up" = "整頓";
 "Show View Options" = "表示オプションを表示";
+"Hide View Options" = "表示オプションを隠す";
 
 /* Dock separator menu */
 "Turn Magnification On" = "拡大をオン";

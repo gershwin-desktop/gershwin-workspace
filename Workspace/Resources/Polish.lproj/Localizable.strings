@@ -856,6 +856,7 @@ for";
 "Copy" = "Kopiuj";
 "Clean Up" = "Uporządkuj";
 "Show View Options" = "Pokaż opcje widoku";
+"Hide View Options" = "Ukryj opcje widoku";
 
 /* Dock separator menu */
 "Turn Magnification On" = "Włącz powiększanie";

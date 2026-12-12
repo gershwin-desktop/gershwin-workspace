@@ -745,6 +745,7 @@
 "Make Alias" = "Lag alias";
 "Clean Up" = "Rydd opp";
 "Show View Options" = "Vis visningsvalg";
+"Hide View Options" = "Skjul visningsvalg";
 
 /* Dock separator menu */
 "Turn Magnification On" = "Slå på forstørring";

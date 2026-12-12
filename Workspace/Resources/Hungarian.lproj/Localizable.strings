@@ -747,6 +747,7 @@
 "Make Alias" = "Álnév létrehozása";
 "Clean Up" = "Rendezés";
 "Show View Options" = "Nézetbeállítások megjelenítése";
+"Hide View Options" = "Nézetbeállítások elrejtése";
 
 /* Dock separator menu */
 "Turn Magnification On" = "Nagyítás bekapcsolása";

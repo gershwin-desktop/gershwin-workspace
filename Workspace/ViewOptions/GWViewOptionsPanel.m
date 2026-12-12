@@ -578,6 +578,23 @@ columnTitle (NSString *columnId)
   [self showForViewer: window ? [viewersManager viewerWithWindow: window] : nil];
 }
 
+- (BOOL)isShown
+{
+  return panel != nil && [panel isVisible];
+}
+
+- (void)toggleForMainWindow
+{
+  if ([self isShown])
+    {
+      [panel close];
+    }
+  else
+    {
+      [self showForMainWindow];
+    }
+}
+
 - (void)mainWindowChanged:(NSNotification *)notification
 {
   NSWindow *window = [notification object];

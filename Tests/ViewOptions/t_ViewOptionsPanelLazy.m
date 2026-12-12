@@ -28,6 +28,13 @@ int main(void)
        "showing the controller builds and shows its window");
   PASS([[[options panel] title] length] > 0, "the shown window has its title");
 
+  /* Show View Options turns into Hide View Options while it is shown. */
+  PASS([options isShown], "the shown window counts as shown");
+  [options toggleForMainWindow];
+  PASS([options isShown] == NO, "the same command hides it again");
+  [options toggleForMainWindow];
+  PASS([options isShown], "and shows it once more");
+
   [pool release];
   return 0;
 }

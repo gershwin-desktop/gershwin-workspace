@@ -708,6 +708,7 @@ for";
 "Copy" = "Copiază";
 "Clean Up" = "Aranjează";
 "Show View Options" = "Arată opțiunile de vizualizare";
+"Hide View Options" = "Ascunde opțiunile de vizualizare";
 
 /* Dock separator menu */
 "Turn Magnification On" = "Activează mărirea";
