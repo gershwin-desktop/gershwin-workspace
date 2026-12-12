@@ -268,6 +268,39 @@ main(void)
   PASS ([browser defaultColumnWidth] == 205 && [browser labelTextSize] == 12,
         "MI-CLM-34 by default columns are 205 points wide, names 12 points");
 
+  /* --- plain rows ------------------------------------------------------ */
+  {
+    NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect (0, 0, 602, 300)
+                                              styleMask: NSBorderlessWindowMask
+                                                backing: NSBackingStoreBuffered
+                                                  defer: NO];
+    NSMatrix *m;
+    NSBitmapImageRep *shot;
+    NSRect r0, r1;
+    NSColor *c0, *c1;
+
+    [[w contentView] addSubview: browser];
+    m = [[browser columnWithPath: root] cmatrix];
+    r0 = [m cellFrameAtRow: 0 column: 0];
+    r1 = [m cellFrameAtRow: 1 column: 0];
+    [m lockFocus];
+    [[NSColor whiteColor] set];
+    NSRectFill ([m bounds]);
+    [m drawRect: [m bounds]];
+    shot = [[[NSBitmapImageRep alloc] initWithFocusedViewRect: [m bounds]] autorelease];
+    [m unlockFocus];
+    /* The bitmap's rows run from the top; the matrix is flipped too. */
+    c0 = [[shot colorAtX: (NSInteger)(NSMaxX (r0) - 25) y: (NSInteger)NSMidY (r0)]
+           colorUsingColorSpaceName: NSCalibratedWhiteColorSpace];
+    c1 = [[shot colorAtX: (NSInteger)(NSMaxX (r1) - 25) y: (NSInteger)NSMidY (r1)]
+           colorUsingColorSpaceName: NSCalibratedWhiteColorSpace];
+    PASS ([m isFlipped] && fabs ([c0 whiteComponent] - 1.0) < 0.01
+          && fabs ([c1 whiteComponent] - 1.0) < 0.01,
+          "MI-CLM-99 a column's rows are plain, not striped as a list's are (%.2f / %.2f)", [c0 whiteComponent], [c1 whiteComponent]);
+    [browser removeFromSuperview];
+    [w release];
+  }
+
   /* --- text size ------------------------------------------------------- */
   PASS ([FSNBrowser clampedLabelTextSize: 20] == 16 && [FSNBrowser clampedLabelTextSize: 4] == 10,
         "MI-CLM-35 text sizes are held to Finder's 10 to 16");
