@@ -9,11 +9,11 @@
 
 @implementation GWViewerStatusBar
 
-/* As tall as the resize corner's grow box, so the bar's top edge meets
- * the box's top edge instead of running past it. */
+/* The resize corner's grow box plus the hairline on top, so the box sits
+ * just below the line instead of covering its end. */
 + (CGFloat)preferredHeight
 {
-  return METRICS_GROW_BOX_SIZE;
+  return METRICS_GROW_BOX_SIZE + 1;
 }
 
 - (void)dealloc

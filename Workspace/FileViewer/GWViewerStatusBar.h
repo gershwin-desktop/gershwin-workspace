@@ -11,7 +11,7 @@
   NSString *_text;
 }
 
-/* The height of the resize corner's grow box, which fits a line of text. */
+/* The resize corner's grow box plus the hairline above it. */
 + (CGFloat)preferredHeight;
 
 - (void)setText:(NSString *)text;
