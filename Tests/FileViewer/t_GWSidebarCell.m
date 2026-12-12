@@ -37,6 +37,38 @@ static BOOL drawsRedText(GWSidebarCell *cell, NSView *view)
   return found;
 }
 
+/* The room between the cell's icon, solid black, and its name, drawn in
+ * red: from the icon's last column to the first red one. */
+static NSInteger iconTextGap(GWSidebarCell *cell, NSView *view)
+{
+  NSRect frame = NSMakeRect(0, 0, 160, 20);
+  NSBitmapImageRep *rep;
+  NSInteger iconEnd = -1;
+  NSInteger textStart = -1;
+  NSInteger x;
+  NSInteger y;
+
+  [view lockFocus];
+  [[NSColor whiteColor] set];
+  NSRectFill(frame);
+  [cell drawInteriorWithFrame:frame inView:view];
+  rep = [[[NSBitmapImageRep alloc] initWithFocusedViewRect:frame] autorelease];
+  [view unlockFocus];
+  for (x = 0; x < [rep pixelsWide]; x++) {
+    for (y = 0; y < [rep pixelsHigh]; y++) {
+      NSColor *c = [[rep colorAtX:x y:y] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+
+      if ([c redComponent] < 0.1 && [c greenComponent] < 0.1 && [c blueComponent] < 0.1) {
+        iconEnd = x;
+      }
+      if (textStart < 0 && [c redComponent] > 0.7 && [c greenComponent] < 0.3) {
+        textStart = x;
+      }
+    }
+  }
+  return textStart - iconEnd - 1;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -79,6 +111,20 @@ int main(void)
   PASS(drawsRedText(place, [win contentView]), "the cell draws its name in the color it took");
   [place setTextColor:[NSColor blackColor]];
   PASS(drawsRedText(place, [win contentView]) == NO, "and not in red when it took black");
+
+  {
+    NSImage *icon = [[[NSImage alloc] initWithSize:NSMakeSize(16, 16)] autorelease];
+    NSInteger gap;
+
+    [icon lockFocus];
+    [[NSColor blackColor] set];
+    NSRectFill(NSMakeRect(0, 0, 16, 16));
+    [icon unlockFocus];
+    [place setImage:icon];
+    [place setTextColor:[NSColor redColor]];
+    gap = iconTextGap(place, [win contentView]);
+    PASS(gap >= 7, "a place's name keeps clear of its icon");
+  }
 
   [win release];
   [arp release];
