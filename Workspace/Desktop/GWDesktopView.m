@@ -1802,7 +1802,7 @@ static CGFloat desktopScaleFactor(void)
   NSMutableArray *files;
   NSMutableDictionary *opDict;
   NSString *trashPath;
-  NSInteger i; // FIXME see if it can be made unsigned
+  NSUInteger i;
 
   DESTROY (dragIcon);
   [self setNeedsDisplay: YES];
