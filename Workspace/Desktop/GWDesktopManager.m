@@ -1276,7 +1276,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 @interface MPointWatcher (GWMountWatcherThread)
 - (void)startWatcherThreadIfNeeded;
 - (void)stopWatcherThread;
-- (void)watcherThreadMain;
+- (void)watcherThreadMain:(NSNumber *)stopFd;
 @end
 #endif
 
@@ -1440,21 +1440,28 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
   watcherThreadDone = NO;
   watcherThreadRunning = YES;
-  [NSThread detachNewThreadSelector: @selector(watcherThreadMain)
+  /* The thread gets the read end and closes it itself; see
+   * -stopWatcherThread. */
+  [NSThread detachNewThreadSelector: @selector(watcherThreadMain:)
                            toTarget: self
-                         withObject: nil];
+                         withObject: [NSNumber numberWithInt: watcherStopPipe[0]]];
 }
 
 - (void)stopWatcherThread
 {
   if (!watcherThreadRunning) return;
 
+  /* Closing the write end wakes poll()/kevent() in -watcherThreadMain:
+   * out of its indefinite wait, however busy the thread is now: the read
+   * end reports end of file from then on. The read end is the thread's to
+   * close. Closing it here, after a wait that timed out because the thread
+   * was still scanning the mount table, left the thread polling a closed
+   * descriptor, which returns at once: it spun at full speed for the rest
+   * of the session, or listened on an unrelated file that reused the
+   * number. */
   if (watcherStopPipe[1] >= 0)
     {
-      char b = 1;
-      /* Wakes poll()/kevent() in -watcherThreadMain out of its indefinite
-       * wait; this is one byte written to a pipe, never a filesystem call. */
-      write(watcherStopPipe[1], &b, 1);
+      close(watcherStopPipe[1]);
     }
 
   [watcherDoneCondition lock];
@@ -1468,14 +1475,12 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     }
   [watcherDoneCondition unlock];
 
-  if (watcherStopPipe[0] >= 0) close(watcherStopPipe[0]);
-  if (watcherStopPipe[1] >= 0) close(watcherStopPipe[1]);
   watcherStopPipe[0] = -1;
   watcherStopPipe[1] = -1;
   watcherThreadRunning = NO;
 }
 
-- (void)watcherThreadMain
+- (void)watcherThreadMain:(NSNumber *)stopFd
 {
   /* Everything here runs off the main thread. Its only job is to block
    * until the kernel says the mount table changed, so the main thread
@@ -1484,6 +1489,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
    * counts, including a hung FUSE helper that put every Workspace into
    * uninterruptible sleep from its very first tick). */
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  int stopRead = [stopFd intValue];
 
 #if defined(__linux__)
   int fd = open("/proc/self/mounts", O_RDONLY);
@@ -1495,7 +1501,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   else
     {
       struct pollfd fds[2];
-      fds[1].fd = watcherStopPipe[0];
+      fds[1].fd = stopRead;
       fds[1].events = POLLIN;
 
       for (;;)
@@ -1514,7 +1520,13 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 	      if (errno == EINTR) continue;
 	      break;
 	    }
-	  if (fds[1].revents & POLLIN) break;   /* -stopWatching asked us to exit */
+	  /* Any event on the stop pipe, end of file included, asks us to
+	   * exit; so does a mount-table descriptor the kernel calls invalid,
+	   * which poll() would otherwise report again at once, forever. */
+	  if (fds[1].revents != 0 || (fds[0].revents & POLLNVAL))
+	    {
+	      break;
+	    }
 	  if (fds[0].revents & (POLLPRI | POLLERR))
 	    {
 	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
@@ -1539,7 +1551,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     {
       struct kevent changes[2];
       EV_SET(&changes[0], 0, EVFILT_FS, EV_ADD | EV_CLEAR, 0, 0, NULL);
-      EV_SET(&changes[1], watcherStopPipe[0], EVFILT_READ, EV_ADD, 0, 0, NULL);
+      EV_SET(&changes[1], stopRead, EVFILT_READ, EV_ADD, 0, 0, NULL);
 
       if (kevent(kq, changes, 2, NULL, 0, NULL) < 0)
 	{
@@ -1558,7 +1570,10 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 		  break;
 		}
 	      if (rc == 0) continue;
-	      if ((int)ev.ident == watcherStopPipe[0]) break;   /* stop requested */
+	      if (ev.filter == EVFILT_READ && (int)ev.ident == stopRead)
+		{
+		  break;   /* stop requested, by end of file on the pipe */
+		}
 
 	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
 	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
@@ -1571,6 +1586,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     }
 #endif
 
+  close(stopRead);
   [watcherDoneCondition lock];
   watcherThreadDone = YES;
   [watcherDoneCondition signal];
