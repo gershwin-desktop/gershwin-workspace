@@ -5848,19 +5848,8 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
       baseName = [baseName stringByDeletingPathExtension];
     }
   NSString *parentDir = [archivePath stringByDeletingLastPathComponent];
-  NSString *destDir   = [parentDir stringByAppendingPathComponent: baseName];
-
-  /* If the destination already exists, append a number */
-  NSFileManager *fileMgr = [NSFileManager defaultManager];
-  if ([fileMgr fileExistsAtPath: destDir])
-    {
-      NSUInteger n = 1;
-      do {
-        NSString *tryName = [NSString stringWithFormat: @"%@ %lu", baseName, (unsigned long)n];
-        destDir = [parentDir stringByAppendingPathComponent: tryName];
-        n++;
-      } while ([fileMgr fileExistsAtPath: destDir]);
-    }
+  NSString *destDir = [parentDir stringByAppendingPathComponent:
+                                   FSNUnusedName (baseName, parentDir)];
 
   [GWArchiveOperation extractArchive: archivePath toDirectory: destDir];
 }
