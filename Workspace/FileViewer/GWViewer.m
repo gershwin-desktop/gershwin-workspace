@@ -754,6 +754,9 @@ static BOOL hasLastExtents_ = NO;
 
   [nviewScroll setDocumentView: nodeView];
   RELEASE (nodeView);
+  /* A new window takes keys in its items, not in the sidebar or the
+   * toolbar the window would otherwise start in. */
+  [vwrwin setInitialFirstResponder: nodeView];
   [self applyContentBackgroundColor];
   [self updateItemFlow];
 }
@@ -1460,6 +1463,9 @@ static BOOL hasLastExtents_ = NO;
 
   [nviewScroll setDocumentView: nodeView];
   RELEASE (nodeView);
+  /* A new window takes keys in its items, not in the sidebar or the
+   * toolbar the window would otherwise start in. */
+  [vwrwin setInitialFirstResponder: nodeView];
   [self applyContentBackgroundColor];
   [nodeView resizeWithOldSuperviewSize: [nodeView bounds].size];
 
