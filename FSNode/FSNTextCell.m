@@ -46,6 +46,8 @@
   RELEASE (displayIcon);
   RELEASE (tagColor);
   RELEASE (nodePath);
+  RELEASE (wrappedTitle);
+  RELEASE (wrappedLines);
   [super dealloc];
 }
 
@@ -121,6 +123,9 @@
   /* The copy shares the pointers without owning them. */
   c->fittedTitle = nil;
   c->fittedResult = nil;
+  c->wrapsTitle = wrapsTitle;
+  c->wrappedTitle = nil;
+  c->wrappedLines = nil;
 
   c->icon = [icon retain];
   c->displayIcon = [displayIcon retain];
@@ -143,6 +148,7 @@
   ASSIGN (fontAttr, [NSDictionary dictionaryWithObject: [self font]
                                                 forKey: NSFontAttributeName]);
   titlesize = [[self stringValue] sizeWithAttributes: fontAttr];
+  DESTROY (wrappedLines);
   DESTROY (fittedTitle);
 }
 
@@ -202,6 +208,34 @@
 - (BOOL)cutsAtEnd
 {
   return cutsAtEnd;
+}
+
+- (void)setWrapsTitle:(BOOL)flag
+{
+  wrapsTitle = flag;
+  DESTROY (wrappedLines);
+}
+
+- (BOOL)wrapsTitle
+{
+  return wrapsTitle;
+}
+
+- (NSArray *)titleLinesForWidth:(CGFloat)width
+{
+  NSString *title = [self stringValue];
+
+  if (wrapsTitle == NO || icon != nil) {
+    return [NSArray arrayWithObject:title];
+  }
+  /* Laying a title out measures it once per character, and an icon view
+   * redraws its names many times a second while icons are dragged. */
+  if (wrappedLines == nil || wrappedWidth != width || [wrappedTitle isEqualToString:title] == NO) {
+    ASSIGN(wrappedTitle, title);
+    ASSIGN(wrappedLines, FSNTwoLineTitle(title, fontAttr, width - LEFT_MARGIN));
+    wrappedWidth = width;
+  }
+  return wrappedLines;
 }
 
 - (NSString *)cutTitle:(NSString *)title
@@ -294,12 +328,44 @@ dateWithShortYear(NSString *date)
   return [self cutTitle: (shorter ? shorter : candidate) toFitWidth: width];
 }
 
+/* Each line in its half of the frame, the first on top, through NSCell
+ * so it has the cell's color and alignment. */
+- (void)drawLines:(NSArray *)lines withFrame:(NSRect)cellFrame inView:(NSView *)controlView
+{
+  NSString *title = [[[self stringValue] retain] autorelease];
+  NSRect top;
+  NSRect bottom;
+
+  NSDivideRect(cellFrame, &top, &bottom, floor(cellFrame.size.height / 2),
+               [controlView isFlipped] ? NSMinYEdge : NSMaxYEdge);
+  [super setStringValue:[lines objectAtIndex:0]];
+  [super drawInteriorWithFrame:top inView:controlView];
+  [super setStringValue:[lines objectAtIndex:1]];
+  [super drawInteriorWithFrame:bottom inView:controlView];
+  [super setStringValue:title];
+}
+
 - (void)drawInteriorWithFrame:(NSRect)cellFrame
                        inView:(NSView *)controlView
 {
   NSRect title_rect = cellFrame;
   CGFloat textlength;
   NSString *cutTitle;
+
+  if (wrapsTitle && icon == nil) {
+    /* The lines the owner laid the title out in, for the width its name
+     * may take; the frame it is drawn in is only as wide as the widest
+     * line. */
+    NSArray *lines = wrappedLines;
+
+    if (lines == nil || [wrappedTitle isEqualToString:[self stringValue]] == NO) {
+      lines = [self titleLinesForWidth:cellFrame.size.width];
+    }
+    if ([lines count] == 2) {
+      [self drawLines:lines withFrame:cellFrame inView:controlView];
+      return;
+    }
+  }
 
   textlength = title_rect.size.width - LEFT_MARGIN;
   if (icon)

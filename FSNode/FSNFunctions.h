@@ -142,6 +142,13 @@ NSString *FSNUnusedName(NSString *name, NSString *folder);
 NSString *FSNMiddleTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width);
 NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width);
 
+/* A name as it is laid out under an icon on at most two lines: one line
+ * when it fits the width, else broken after the last space, hyphen or
+ * underscore that keeps the first line within the width (where the first
+ * line is full when there is none), the second line shortened in its middle
+ * when it is still too wide. */
+NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width);
+
 /* The colors of a selected row in a list, in the active window or in
  * another one, which a selected icon's name stands on too, and of the
  * text on them. */

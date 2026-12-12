@@ -197,6 +197,8 @@ const int FSNMaxLabelTextSize = 16;
       defentry = [defaults objectForKey: @"iconposition"];
       iconPosition = defentry ? [defentry intValue] : DEF_ICN_POS;
 
+      wrapsLabels = [self wrapsLabelsDefault];
+
       /* Baseline for defaultsChanged: - only a real change of the extension
        * display mode warrants relabeling every icon. */
       lastDisplayMode = GSCurrentExtensionDisplayMode();
@@ -257,8 +259,9 @@ const int FSNMaxLabelTextSize = 16;
 
 - (void)defaultsChanged:(NSNotification *)not
 {
-  /* Only the filename-extension display mode changes what the icons show
-   * here (display names); icon size, label size and position are applied
+  /* Only the filename-extension display mode and whether long names go on
+   * two lines (each a no-op while unchanged) change what the icons show
+   * here; icon size, label size and position are applied
    * through their targeted setters.  Unrelated defaults writes - viewer
    * windows persisting per-folder state on open, navigation and close,
    * window geometry saves - land on this notification too, and re-tiling
@@ -266,6 +269,7 @@ const int FSNMaxLabelTextSize = 16;
    * made it flicker for nothing. */
   GSFilenameExtensionDisplayMode mode = GSCurrentExtensionDisplayMode();
 
+  [self setWrapsLabels: [self wrapsLabelsDefault]];
   if (mode == lastDisplayMode)
     {
       return;
@@ -389,6 +393,12 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
       gridSize.width = MAX (gridSize.width, pitch - LABEL_GAP_X);
     }
 
+  /* The second line of a long name; see -[FSNIcon setWrapsLabel:]. */
+  if ([self iconsWrapLabels])
+    {
+      gridSize.height += ceil ([fsnodeRep heightOfFont: labelFont]);
+    }
+
   // Add extra height matching FSNIcon's lblmargin/2 + 2 padding
   gridSize.height += lblmargin / 2 + 2;
 
@@ -445,6 +455,55 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 {
   [icon setShowsItemInfo: showsItemInfo];
   [icon setShowsPreview: showsIconPreview];
+  [icon setWrapsLabel: [self iconsWrapLabels]];
+}
+
+/* The width an icon's name takes on one line; a name that goes on two
+ * when it is too wide never takes more than its cell. */
+- (CGFloat)labelWidthOfIcon:(FSNIcon *)icon inCellOfWidth:(CGFloat)cellWidth
+{
+  CGFloat width = [icon labelTextWidth];
+
+  return [icon wrapsLabel] ? MIN(width, cellWidth) : width;
+}
+
+- (BOOL)wrapsLabelsDefault
+{
+  id value = [[NSUserDefaults standardUserDefaults] objectForKey:FSNWrapsIconLabelsDefaultsKey];
+
+  return (value == nil) || [value boolValue];
+}
+
+/* Only a name under its icon has the room of a second line. */
+- (BOOL)iconsWrapLabels
+{
+  return wrapsLabels && iconPosition == NSImageAbove;
+}
+
+- (void)applyWrapsLabelsToIcons
+{
+  NSUInteger i;
+
+  _gridCached = NO;
+  [self calculateGridSize];
+  for (i = 0; i < [icons count]; i++) {
+    [[icons objectAtIndex:i] setWrapsLabel:[self iconsWrapLabels]];
+  }
+  [self tile];
+}
+
+- (void)setWrapsLabels:(BOOL)flag
+{
+  if (wrapsLabels == flag) {
+    return;
+  }
+  wrapsLabels = flag;
+  [self applyWrapsLabelsToIcons];
+}
+
+- (BOOL)wrapsLabels
+{
+  return wrapsLabels;
 }
 
 - (void)setShowsItemInfo:(BOOL)flag
@@ -769,7 +828,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
       if (data.placementMode == FSNIconPlacementModeManual
           && [icon respondsToSelector: @selector(labelTextWidth)])
         {
-          float labelW = [icon labelTextWidth];
+        float labelW = [self labelWidthOfIcon:icon inCellOfWidth:frameW];
           float maxW = _cachedCellSize.width * 2;
           if (labelW > frameW)
             frameW = (labelW < maxW) ? labelW : maxW;
@@ -2125,7 +2184,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
         CGFloat fw = cellW;
         if ([icon respondsToSelector: @selector(labelTextWidth)])
           {
-            CGFloat lw = [icon labelTextWidth];
+          CGFloat lw = [self labelWidthOfIcon:icon inCellOfWidth:cellW];
             CGFloat maxW = cellW * 2;
             fw = (lw < maxW) ? lw : maxW;
           }
@@ -3351,7 +3410,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       [icon setIconPosition: iconPosition];
     }
 
-  [self tile];
+    [self applyWrapsLabelsToIcons];
 }
 
 - (NSCellImagePosition)iconPosition
@@ -4451,7 +4510,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   if ([[FSNRenameController sharedController] isEditingInHost: self]
       && editIcon != nil && [icons containsObject: editIcon])
     {
-      NSRect labr = [self convertRect: [editIcon labelRect] fromView: editIcon];
+      NSRect labr = [self convertRect: [editIcon nameFieldRect] fromView: editIcon];
       NSRect edrect = [nameEditor frame];
       CGFloat dx = ([editIcon iconPosition] == NSImageAbove)
                      ? NSMidX(labr) - NSMidX(edrect)
@@ -4477,14 +4536,17 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	 so it shows what the label shows. */
       NSString *nodeDescr = [editIcon shownInfo];
       NSRect icnr = [editIcon frame];
-      NSRect labr = [editIcon labelRect];
+      NSRect labr = [editIcon nameFieldRect];
       NSCellImagePosition ipos = [editIcon iconPosition];
+      /* A name on two lines has a plate on each, which the icon draws;
+       * the field waits unseen until the name is renamed. */
+      BOOL iconDrawsPlate = [[editIcon labelLineRects] count] > 1;
       int margin = [fsnodeRep labelMargin];
       float bw = [self bounds].size.width - EDIT_MARGIN;
       float edwidth = 0.0;
       NSRect edrect;
 
-      [editIcon setNameEdited: YES];
+      [editIcon setNameEdited: (iconDrawsPlate == NO)];
 
       edwidth = [[nameEditor font] widthOfString: nodeDescr];
       edwidth += margin;
@@ -4547,7 +4609,10 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
        * through - always show it again here, whatever it was doing
        * before, since it is about to represent a brand new selection. */
       [nameEditor setHidden: NO];
-      [self addSubview: nameEditor];
+      if (iconDrawsPlate == NO)
+        {
+          [self addSubview: nameEditor];
+        }
     }
 }
 
@@ -4573,10 +4638,11 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       [nameEditor abortEditing];
       [nameEditor setEditable: NO];
       [nameEditor setSelectable: NO];
-      [nameEditor setNode: nil stringValue: @""];
       [nameEditor removeFromSuperview];
       [self setNeedsDisplayInRect: edrect];
     }
+  /* Also when it waited unseen for a name on two lines. */
+  [nameEditor setNode: nil stringValue: @""];
 
   for (i = 0; i < [icons count]; i++)
     {
@@ -4603,7 +4669,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   if ([[self selectedReps] count] != 1 || [[self selectedReps] lastObject] != rep)
     return nil;
 
-  if (editIcon != rep || [[self subviews] containsObject: nameEditor] == NO)
+  if (editIcon != rep || [nameEditor node] == nil)
     {
       DESTROY (lastSelection);
       [self selectionDidChange];
@@ -4615,6 +4681,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
      adds them anew), or they draw over the field. */
   [nameEditor removeFromSuperview];
   [self addSubview: nameEditor];
+  [editIcon setNameEdited: YES];
 
   /* The editor holds the whole name, extension included, as the
      reference's does; the label above showed the shortened one. */

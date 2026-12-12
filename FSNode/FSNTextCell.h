@@ -55,6 +55,12 @@
   /* From the icon's left edge plus 2 to the title, so 8 leaves 6 points
    * between icon and title. */
   CGFloat iconTextSpacing;
+  /* A name under an icon goes on two lines when it is too wide for one;
+   * the lines last laid out, for the title and width they were for. */
+  BOOL wrapsTitle;
+  NSString *wrappedTitle;
+  CGFloat wrappedWidth;
+  NSArray *wrappedLines;
 }
 
 - (void)setIcon:(NSImage *)icn;
@@ -83,6 +89,16 @@
 
 - (NSString *)cutTitle:(NSString *)title 
             toFitWidth:(float)width;
+
+/* A title too wide for its frame is drawn on two lines, as
+ * FSNTwoLineTitle() lays it out, rather than shortened on one; only a cell
+ * without an icon wraps. */
+- (void)setWrapsTitle:(BOOL)flag;
+- (BOOL)wrapsTitle;
+
+/* The lines the title is drawn on in a frame of the given width: one, or
+ * two when the cell wraps and the title does not fit. */
+- (NSArray *)titleLinesForWidth:(CGFloat)width;
 
 - (NSString *)cutDateTitle:(NSString *)title 
                 toFitWidth:(float)width;

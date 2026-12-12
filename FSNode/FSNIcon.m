@@ -505,7 +505,22 @@ static void FSNForgetForeignWindowAnswer(void)
     {
       float hlx, hly;
 
+      NSArray *lines = [label titleLinesForWidth: frameRect.size.width];
+      CGFloat lineh = [self labelLineHeight];
+      /* With room for two lines kept under every icon, a name on one line
+       * sits as high as one on two would. */
+      CGFloat spare = [label wrapsTitle] ? (2 - [lines count]) * lineh : 0;
+
       labelRect.size.width = [label uncutTitleLenght] + lblmargin;
+      if ([lines count] == 2)
+        {
+          labelRect.size.width = [self widestLabelLine: lines] + lblmargin;
+          labelRect.size.height = 2 * lineh;
+        }
+      else if ([label wrapsTitle])
+        {
+          labelRect.size.height = lineh;
+        }
 
       if (labelRect.size.width >= frameRect.size.width)
 	{
@@ -541,14 +556,14 @@ static void FSNForgetForeignWindowAnswer(void)
 
       if (![self hasInfoLine])
 	{
-	  labelRect.origin.y = 0;
+	  labelRect.origin.y = spare;
 	  labelRect.origin.y += lblmargin / 2;
 	  labelRect = NSIntegralRect(labelRect);
 	  infoRect = labelRect;
 	}
       else
 	{
-	  infoRect.origin.y = 0;
+	  infoRect.origin.y = spare;
 	  infoRect.origin.y += lblmargin / 2;
 	  infoRect = NSIntegralRect(infoRect);
 
@@ -862,6 +877,74 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   /* Counting a folder reads it, so the text waits for -decorate. */
   ASSIGN (itemInfoText, (flag && decorated) ? [self computeItemInfo] : nil);
   [self refreshInfoLine];
+}
+
+- (void)setWrapsLabel:(BOOL)flag
+{
+  if ([label wrapsTitle] == flag) {
+    return;
+  }
+  [label setWrapsTitle:flag];
+  labelRect.size.height = [self labelLineHeight];
+  [self tile];
+  [self setNeedsDisplay:YES];
+}
+
+- (BOOL)wrapsLabel
+{
+  return [label wrapsTitle];
+}
+
+/* As the container sizes a line of the name in its grid. */
+- (CGFloat)labelLineHeight
+{
+  return ceil([fsnodeRep heightOfFont:[label font]]);
+}
+
+- (CGFloat)widthOfLabelLine:(NSString *)line
+{
+  NSDictionary *attrs = [NSDictionary dictionaryWithObject:[label font] forKey:NSFontAttributeName];
+
+  return ceil([line sizeWithAttributes:attrs].width);
+}
+
+- (CGFloat)widestLabelLine:(NSArray *)lines
+{
+  CGFloat widest = 0;
+  NSUInteger i;
+
+  for (i = 0; i < [lines count]; i++) {
+    widest = MAX(widest, [self widthOfLabelLine:[lines objectAtIndex:i]]);
+  }
+  return widest;
+}
+
+/* The rects the lines of the name take within labelRect, the first on
+ * top, each as wide as its own text. */
+- (NSArray *)labelLineRects
+{
+  NSArray *lines = [label titleLinesForWidth:NSWidth([self bounds])];
+  CGFloat lineh = NSHeight(labelRect) / [lines count];
+  NSMutableArray *rects = [NSMutableArray array];
+  NSUInteger i;
+
+  if ([lines count] == 1) {
+    return [NSArray arrayWithObject:[NSValue valueWithRect:labelRect]];
+  }
+  for (i = 0; i < [lines count]; i++) {
+    CGFloat w = [self widthOfLabelLine:[lines objectAtIndex:i]] + [fsnodeRep labelMargin];
+    NSRect r =
+        NSMakeRect(0, NSMaxY(labelRect) - (i + 1) * lineh, MIN(w, NSWidth(labelRect)), lineh);
+
+    r.origin.x = myrintf(NSMidX(labelRect) - r.size.width / 2);
+    [rects addObject:[NSValue valueWithRect:r]];
+  }
+  return rects;
+}
+
+- (NSRect)nameFieldRect
+{
+  return [[[self labelLineRects] objectAtIndex:0] rectValue];
 }
 
 - (BOOL)showsPreview
@@ -1332,12 +1415,20 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
       if (nameEdited == NO)
         {
-          CGFloat radius = NSHeight (labelRect) / 2;
+          NSArray *plates = [self labelLineRects];
+          NSUInteger i;
 
+          /* A plate for each line of the name, as wide as its text. */
           [[self selectionHighlightColor] set];
-          [[NSBezierPath bezierPathWithRoundedRect: labelRect
-                                           xRadius: radius
-                                           yRadius: radius] fill];
+          for (i = 0; i < [plates count]; i++)
+            {
+              NSRect plate = [[plates objectAtIndex: i] rectValue];
+              CGFloat radius = NSHeight (plate) / 2;
+
+              [[NSBezierPath bezierPathWithRoundedRect: plate
+                                               xRadius: radius
+                                               yRadius: radius] fill];
+            }
         }
     }
   else

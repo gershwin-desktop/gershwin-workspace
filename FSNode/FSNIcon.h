@@ -214,6 +214,21 @@
 - (void)setShowsItemInfo:(BOOL)flag;
 - (BOOL)showsItemInfo;
 
+/* A name under the icon too wide for one line goes on two.  Room for both
+ * is kept under every icon, so the icons of a row stay level; the frame
+ * the container gives the icon has to have it (see -[FSNIconsView
+ * setWrapsLabels:]). */
+- (void)setWrapsLabel:(BOOL)flag;
+- (BOOL)wrapsLabel;
+
+/* The rects the lines of the name take, the first on top, each as wide as
+ * its text: the selection plates. */
+- (NSArray *)labelLineRects;
+
+/* Where a field showing or renaming the whole name goes: over the first
+ * line of the name. */
+- (NSRect)nameFieldRect;
+
 /* The text of that line; empty while the option is off, the icon is not yet
  * decorated, or the item has nothing to report (a package). */
 - (NSString *)itemInfo;

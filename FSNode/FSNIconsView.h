@@ -141,6 +141,7 @@ extern const int FSNMaxLabelTextSize;
   CGFloat gridSpacing;
   BOOL showsItemInfo;
   BOOL showsIconPreview;
+  BOOL wrapsLabels;
 
   // Scroll position asked for by the owner, kept until the user scrolls
   NSPoint _savedScroll;
@@ -169,6 +170,16 @@ extern const int FSNMaxLabelTextSize;
  * setShowsItemInfo:]. */
 - (void)setShowsItemInfo:(BOOL)flag;
 - (BOOL)showsItemInfo;
+
+/* Names too wide for one line on two under the icons, from
+ * FSNWrapsIconLabelsDefaultsKey and kept up with it; the grid keeps room
+ * for two lines.  Names beside their icons stay on one line. */
+- (void)setWrapsLabels:(BOOL)flag;
+- (BOOL)wrapsLabels;
+
+/* Gives an icon made after these options were set the view's options; for
+ * subclasses that make their icons themselves. */
+- (void)applyOptionsToIcon:(FSNIcon *)icon;
 
 /* Show Icon Preview: image files drawn as a thumbnail, on by default. */
 - (void)setShowsIconPreview:(BOOL)flag;

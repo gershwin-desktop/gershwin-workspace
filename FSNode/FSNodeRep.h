@@ -36,6 +36,9 @@
 extern NSString * const FSNInfoTypeDefaultsKey;
 extern NSString * const FSNExtendedInfoTypeDefaultsKey;
 extern NSString * const FSNLabelTextSizeDefaultsKey;
+/* Whether a name under an icon too wide for one line goes on two (YES when
+ * unset); a Workspace preference, see -[FSNIconsView setWrapsLabels:]. */
+extern NSString *const FSNWrapsIconLabelsDefaultsKey;
 
 /* Posted by the application when the name its volume naming gives a disk
  * has changed (the disk was renamed); the object is the mount point. */

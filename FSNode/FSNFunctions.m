@@ -561,6 +561,53 @@ NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloa
   return FSNEllipsis;
 }
 
+NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width)
+{
+  NSCharacterSet *breaks = [NSCharacterSet characterSetWithCharactersInString:@" -_"];
+  NSCharacterSet *spaces = [NSCharacterSet whitespaceCharacterSet];
+  NSUInteger length = [text length];
+  NSUInteger full = 0;
+  NSUInteger cut = 0;
+  NSUInteger i = 0;
+  NSString *first;
+  NSString *second;
+
+  if (length == 0 || textFits(text, attributes, width)) {
+    return [NSArray arrayWithObject:text];
+  }
+
+  /* How much of the name fills the first line, and the last break within
+   * it; a space ends the line, a hyphen or an underscore stays on it. */
+  while (i < length) {
+    NSUInteger next = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:i]);
+    unichar c = [text characterAtIndex:i];
+    BOOL isBreak = (i > 0 && [breaks characterIsMember:c]);
+    BOOL isSpace = [spaces characterIsMember:c];
+
+    /* All before this character has been seen to fit. */
+    if (isBreak && isSpace) {
+      cut = i;
+    }
+    if (textFits([text substringToIndex:next], attributes, width) == NO) {
+      break;
+    }
+    full = next;
+    if (isBreak && isSpace == NO) {
+      cut = next;
+    }
+    i = next;
+  }
+
+  /* A first line that does not fit even one character still takes one,
+   * so the name moves on. */
+  if (cut == 0) {
+    cut = (full > 0) ? full : NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]);
+  }
+  first = [[text substringToIndex:cut] stringByTrimmingCharactersInSet:spaces];
+  second = [[text substringFromIndex:cut] stringByTrimmingCharactersInSet:spaces];
+  return [NSArray arrayWithObjects:first, FSNMiddleTruncatedString(second, attributes, width), nil];
+}
+
 NSString *FSNGroupedInteger(long long number, NSString *groupingSeparator)
 {
   NSMutableString *digits = [[[NSString stringWithFormat: @"%lld", number < 0 ? -number : number]

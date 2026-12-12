@@ -1451,6 +1451,7 @@ static CGFloat desktopScaleFactor(void)
 						     dndSource: YES
 						     acceptDnd: YES
 						     slideBack: YES];
+      [self applyOptionsToIcon: icon];
       [unsorted addObject: icon];
       RELEASE (icon);
     }
@@ -2157,6 +2158,7 @@ static CGFloat desktopScaleFactor(void)
                                                  dndSource: YES
                                                  acceptDnd: YES
                                                  slideBack: YES];
+  [self applyOptionsToIcon: icon];
   [icons addObject: icon];
   [self addSubview: icon];
   RELEASE (icon);

@@ -87,6 +87,7 @@ NSString * const FSNInfoTypeDefaultsKey = @"fsn_info_type";
 NSString *const FSNVolumeNameDidChangeNotification = @"FSNVolumeNameDidChangeNotification";
 NSString * const FSNExtendedInfoTypeDefaultsKey = @"extended_info_type";
 NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
+NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
 
 @implementation FSNodeRep (PrivateMethods)
 
