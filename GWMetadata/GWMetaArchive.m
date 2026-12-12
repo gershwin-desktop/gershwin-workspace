@@ -50,6 +50,13 @@
  * at full size in metadataDict).  1 MB is a generous ceiling. */
 #define MAX_METADATA_ENTRY_SIZE  (1024 * 1024)
 
+/* Upper bound for all the metadata buffered in pass 1 together: the
+ * per-entry cap alone let an archive of thousands of well-compressed
+ * entries take as much memory as it liked. Real archives keep a few KB
+ * per item, so 32 MB covers thousands of items; past it, items are
+ * extracted without their metadata. */
+#define MAX_METADATA_TOTAL_SIZE  (32 * 1024 * 1024)
+
 /* ------------------------------------------------------------------
  * Helpers
  * ------------------------------------------------------------------ */
@@ -734,6 +741,7 @@ apply_appledouble(NSData *ad, NSString *destPath, NSString **why)
   NSMutableDictionary *metadataDict = [NSMutableDictionary dictionary];
   NSMutableArray *entryPaths = [NSMutableArray array];
   NSMutableSet *companions = [NSMutableSet set];
+  NSUInteger metadataBytes = 0;
   BOOL ok = YES;
   struct archive_entry *entry;
 
@@ -759,22 +767,26 @@ apply_appledouble(NSData *ad, NSString *destPath, NSString **why)
 
       NSString *lastName = [epath lastPathComponent];
       int64_t esize = archive_entry_size(entry);
+      BOOL fitsBudget = (esize > 0 && esize <= MAX_METADATA_ENTRY_SIZE
+                         && metadataBytes + esize <= MAX_METADATA_TOTAL_SIZE);
 
       if ([epath hasPrefix: @"__MACOSX/"])
         {
           /* Finder's "Compress": metadata in a tree of its own. */
           NSString *real = real_path_from_macosx(epath);
-          if (real && esize > 0 && esize <= MAX_METADATA_ENTRY_SIZE)
+          if (real && fitsBudget)
             {
               NSMutableData *ad = [NSMutableData dataWithLength: (NSUInteger)esize];
               ssize_t nread = archive_read_data(a, [ad mutableBytes], [ad length]);
               if (nread == esize && is_appledouble(ad))
-                [metadataDict setObject: ad forKey: real];
+                {
+                  [metadataDict setObject: ad forKey: real];
+                  metadataBytes += (NSUInteger)esize;
+                }
             }
           archive_read_data_skip(a);
         }
-      else if ([lastName hasPrefix: @"._"] && [lastName length] > 2
-               && esize > 0 && esize <= MAX_METADATA_ENTRY_SIZE)
+      else if ([lastName hasPrefix: @"._"] && [lastName length] > 2 && fitsBudget)
         {
           /* tar, ditto -c and cpio: the companion sits beside its item. */
           NSMutableData *ad = [NSMutableData dataWithLength: (NSUInteger)esize];
@@ -783,6 +795,7 @@ apply_appledouble(NSData *ad, NSString *destPath, NSString **why)
             {
               [metadataDict setObject: ad forKey: real_path_from_companion(epath)];
               [companions addObject: epath];
+              metadataBytes += (NSUInteger)esize;
             }
           else
             [entryPaths addObject: epath];
