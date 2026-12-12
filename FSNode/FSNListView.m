@@ -3822,9 +3822,11 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	  float fnheight = [fsnodeRep heightOfFont: edfont];
 
 	  /* Over the name: past the row's indent and icon, as the cell
-	   * draws them (FSNListCell, FSNTextCell). */
+	   * draws them (FSNListCell, FSNTextCell).  The icon's place, not
+	   * its image: a row not drawn yet, such as a new folder's, has no
+	   * image loaded. */
 	  float xshift = FSNListIconXForDepth ([self depthOfRep: rep])
-	    + [[rep icon] size].width + 2;
+	    + listIconSize + 2;
 
 	  r.origin.y += ((r.size.height - fnheight) / 2);
 	  r.size.height = fnheight;

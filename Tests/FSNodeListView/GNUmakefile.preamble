@@ -25,3 +25,6 @@ t_FSNListRowModel_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current 
 
 t_FSNListKeepsSelection_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                      -lgnustep-gui
+
+t_FSNListEditorClearsIcon_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                       -lgnustep-gui
