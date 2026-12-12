@@ -1603,9 +1603,11 @@ static CGFloat desktopScaleFactor(void)
   [self tile];
   /* Persist positions of any items added to the desktop (honor view). */
   [self persistStoredPositionsForIcons: newlyAdded];
-  [self selectItemsBroughtInBy: info];
   [self setNeedsDisplay: YES];
   [self selectionDidChange];
+  /* Last: a selection change ends a rename, and a new folder's starts
+   * here. */
+  [self selectItemsBroughtInBy: info];
 }
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender

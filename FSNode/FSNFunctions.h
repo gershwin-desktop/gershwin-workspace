@@ -122,8 +122,13 @@ unsigned long long FSNAllocatedSizeOfPath(NSString *path);
 
 /* Whether a file operation brings items into its destination that the
  * user then wants to see selected there: those pasted, dropped, duplicated
- * or put back. */
+ * or put back, and the folder or file the user just made. */
 BOOL FSNOperationSelectsArrivals(NSString *operation);
+
+/* Whether the item an operation brings in is one the user just made and
+ * names next: a new folder or file comes up with its name open for
+ * typing. */
+BOOL FSNOperationNamesArrival(NSString *operation);
 
 /* Text shortened to fit a width in the given attributes, an ellipsis in
  * place of what is left out: from its middle, so a name keeps its start and

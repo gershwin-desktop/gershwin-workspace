@@ -8,6 +8,7 @@
 
 #import "FSNIconsView.h"
 #import "FSNListView.h"
+#import "FSNRenameController.h"
 #import "FSNode.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
@@ -27,6 +28,8 @@ int main(void)
   NSArray *arrived;
   NSArray *paths;
   id views[2];
+  NSWindow *win;
+  NSScrollView *scroll;
   int v;
 
   if (getenv("DISPLAY") == NULL) {
@@ -47,9 +50,20 @@ int main(void)
   views[1] = [[FSNIconsView alloc] init];
   [views[1] setFrame:NSMakeRect(0, 0, 600, 300)];
 
+  /* Names are edited in a window, as in a folder window. */
+  win = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 600, 300)
+                                    styleMask:NSTitledWindowMask
+                                      backing:NSBackingStoreBuffered
+                                        defer:NO];
+
   for (v = 0; v < 2; v++) {
     id view = views[v];
     NSString *kind = (v == 0) ? @"list" : @"icons";
+
+    /* A list sits in a scroll view, which carries its column titles. */
+    scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 600, 300)];
+    [scroll setDocumentView:view];
+    [[win contentView] addSubview:scroll];
 
     [view showContentsOfNode:[FSNode nodeWithPath:dir]];
     [view selectRepsOfPaths:[NSArray
@@ -75,8 +89,27 @@ int main(void)
     [fm removeItemAtPath:[dir stringByAppendingPathComponent:@"moved.txt"] error:NULL];
     [view nodeContentsDidChange:operation(NSWorkspaceMoveOperation, @"/elsewhere",
                                           [NSArray arrayWithObject:@"moved.txt"])];
+
+    /* A folder the user just made comes up selected with its name open for
+     * typing, so it can be named at once. */
+    [fm createDirectoryAtPath:[dir stringByAppendingPathComponent:@"New Folder"]
+        withIntermediateDirectories:NO
+                         attributes:nil
+                              error:NULL];
+    [view nodeContentsDidChange:operation(@"WorkspaceCreateDirOperation", dir,
+                                          [NSArray arrayWithObject:@"New Folder"])];
+    PASS_EQUAL([view selectedPaths],
+               [NSArray arrayWithObject:[dir stringByAppendingPathComponent:@"New Folder"]],
+               "%s view: a new folder comes up selected", [kind UTF8String]);
+    PASS([[FSNRenameController sharedController] isEditing],
+         "%s view: with its name open for typing", [kind UTF8String]);
+    [[FSNRenameController sharedController] commitActiveEditing];
+    [fm removeItemAtPath:[dir stringByAppendingPathComponent:@"New Folder"] error:NULL];
+    [scroll removeFromSuperview];
+    [scroll release];
     [view release];
   }
+  [win release];
 
   [fm removeItemAtPath:dir error:NULL];
   [arp release];

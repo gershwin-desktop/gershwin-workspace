@@ -603,7 +603,14 @@ BOOL FSNOperationSelectsArrivals(NSString *operation)
          || [operation isEqual: NSWorkspaceMoveOperation]
          || [operation isEqual: NSWorkspaceLinkOperation]
          || [operation isEqual: NSWorkspaceDuplicateOperation]
-         || [operation isEqual: @"WorkspaceRecycleOutOperation"];
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || FSNOperationNamesArrival (operation);
+}
+
+BOOL FSNOperationNamesArrival(NSString *operation)
+{
+  return [operation isEqual: @"WorkspaceCreateDirOperation"]
+         || [operation isEqual: @"WorkspaceCreateFileOperation"];
 }
 
 NSArray *makePathsSelection(NSArray *selnodes)

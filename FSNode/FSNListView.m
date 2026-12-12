@@ -3156,9 +3156,16 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   if ([destination isEqual: [node path]]
       && FSNOperationSelectsArrivals ([opinfo objectForKey: @"operation"]))
     {
-      [self selectRepsOfPaths:
-              [destination stringsByAppendingPaths: [opinfo objectForKey: @"files"]]];
+      NSArray *files = [opinfo objectForKey: @"files"];
+
+      [self selectRepsOfPaths: [destination stringsByAppendingPaths: files]];
       [self scrollSelectionToVisible];
+      if ([files count] == 1
+          && FSNOperationNamesArrival ([opinfo objectForKey: @"operation"]))
+        {
+          [[FSNRenameController sharedController]
+            beginRenameOfRep: [[self selectedReps] lastObject] inHost: self];
+        }
     }
 }
 

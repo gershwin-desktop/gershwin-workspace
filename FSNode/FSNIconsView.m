@@ -3148,9 +3148,11 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   [self tile];
   /* Persist positions of any items added to this open window (honor views). */
   [self persistStoredPositionsForIcons: newlyAdded];
-  [self selectItemsBroughtInBy: info];
   [self setNeedsDisplay: YES];
   [self selectionDidChange];
+  /* Last: a selection change ends a rename, and a new folder's starts
+   * here. */
+  [self selectItemsBroughtInBy: info];
 }
 
 /* Items pasted, dropped, duplicated or put back into the folder shown come
@@ -3162,9 +3164,16 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   if ([destination isEqual: [node path]]
       && FSNOperationSelectsArrivals ([opinfo objectForKey: @"operation"]))
     {
-      [self selectRepsOfPaths:
-              [destination stringsByAppendingPaths: [opinfo objectForKey: @"files"]]];
+      NSArray *files = [opinfo objectForKey: @"files"];
+
+      [self selectRepsOfPaths: [destination stringsByAppendingPaths: files]];
       [self scrollSelectionToVisible];
+      if ([files count] == 1
+          && FSNOperationNamesArrival ([opinfo objectForKey: @"operation"]))
+        {
+          [[FSNRenameController sharedController]
+            beginRenameOfRep: [[self selectedReps] lastObject] inHost: self];
+        }
     }
 }
 
