@@ -56,6 +56,7 @@
 #import "GWStationery.h"
 #import "Workspace.h"
 #import "GWScaleFactor.h"
+#import "GWModalEditMenu.h"
 
 /* Set of paths the user has recently unmounted via the GUI.
  * Used by showMountedVolumes to suppress the "Unexpectedly" dialog.
@@ -1647,9 +1648,10 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 {
   SEL action = [anItem action];
 
-  // CRITICAL: Disable ALL menu items when a modal window is active
+  /* While a dialog runs, only editing the text typed in it is on; Cut,
+   * Copy, Paste and Select All reach that text (-performEditAction:). */
   if ([NSApp modalWindow] != nil) {
-    return NO;
+    return GWModalEditItemIsEnabled(anItem, [[NSApp keyWindow] firstResponder]);
   }
 
   // "Set Browsing/Spatial as Default" are always available: they change the

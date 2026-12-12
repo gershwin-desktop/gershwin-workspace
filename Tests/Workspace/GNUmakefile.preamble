@@ -150,3 +150,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Dialogs
 t_CompletionFieldFolders_OBJC_FILES += ../../Workspace/Dialogs/CompletionField.m
 t_CompletionFieldFolders_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                       -lFSNode -lgnustep-gui
+
+# What the menu bar leaves on while a dialog runs: editing its text.
+t_GWModalEditMenu_OBJC_FILES += ../../Workspace/GWModalEditMenu.m
+t_GWModalEditMenu_TOOL_LIBS += -lgnustep-gui
