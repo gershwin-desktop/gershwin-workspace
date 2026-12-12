@@ -701,7 +701,10 @@ DecodeText(NSData *data)
   NSSize contentSize;
   NSTextView *textView;
 
-  [scroll setHasVerticalScroller: YES];
+  /* The compact preview of a column is a picture of the text, not a
+   * reader, so it has no scroller to stand empty beside a short text; the
+   * wheel still scrolls a long one. */
+  [scroll setHasVerticalScroller: _style != GWLookInsidePreviewStyleCompact];
   [scroll setHasHorizontalScroller: NO];
   [scroll setBorderType: NSNoBorder];
   [self setContent: scroll];
