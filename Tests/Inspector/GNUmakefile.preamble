@@ -43,3 +43,8 @@ t_InfoIconWell_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/
                              ../../GWMetadata/GWMetaXattr.m
 t_InfoIconWell_TOOL_LIBS += -lgnustep-gui -lFSNode
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
+
+# The Info window itself, from the built Inspector framework.
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Inspector/Inspector.framework/Versions/Current \
+                      -L$(CURDIR)/../../Inspector/Inspector.framework/Versions/Current
+t_InfoWindowPreview_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui

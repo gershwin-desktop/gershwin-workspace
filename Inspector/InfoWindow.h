@@ -49,6 +49,10 @@
   NSButton *_hideExtensionBox;
 
   NSImageView *_previewView;
+  /* The provider's view of the contents, in place of the icon. */
+  NSView *_providedPreview;
+  /* The item and modification date _providedPreview was made for. */
+  NSString *_previewStamp;
 
   NSTextField *_youCanValue;
   NSTextField *_ownerValue;

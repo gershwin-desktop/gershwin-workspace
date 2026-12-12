@@ -6,6 +6,8 @@
 
 #import "InfoWindow.h"
 #import "AppearanceMetrics.h"
+#import "FSNBrowser.h"
+#import "FSNPreviewProvider.h"
 #import "FSNFunctions.h"
 #import "FSNRenameController.h"
 #import "FSNode.h"
@@ -92,6 +94,7 @@ static NSString *accessTitle(InfoAccess access)
 - (void)fileSystemDidChange:(NSNotification *)notification;
 - (void)volumeNameDidChange:(NSNotification *)notification;
 - (NSString *)editableName;
+- (void)updatePreviewOfNode:(FSNode *)node;
 @end
 
 @implementation InfoWindow
@@ -133,6 +136,8 @@ static NSString *accessTitle(InfoAccess access)
   [_info release];
   [_disclosures release];
   [_bodies release];
+  [_providedPreview release];
+  [_previewStamp release];
   [super dealloc];
 }
 
@@ -382,6 +387,42 @@ static NSString *accessTitle(InfoAccess access)
   [body addSubview:_previewView];
   [_previewView release];
   return [body autorelease];
+}
+
+/* The contents as the column view's preview column shows them, from the
+ * same provider; the icon, or the picture's thumbnail, for what it cannot
+ * show. Made again only when the item or its contents changed, so a
+ * refresh for anything else leaves it be. */
+- (void)updatePreviewOfNode:(FSNode *)node
+{
+  id<FSNPreviewProvider> provider = [FSNBrowser previewProvider];
+  NSString *stamp = [NSString stringWithFormat:@"%@ %@", _path, [node modificationDate]];
+  NSView *provided = nil;
+
+  if ([stamp isEqual:_previewStamp]) {
+    return;
+  }
+  ASSIGN(_previewStamp, stamp);
+
+  [_providedPreview removeFromSuperview];
+  DESTROY(_providedPreview);
+  if (provider != nil) {
+    provided = [provider previewViewForPath:_path frame:[_previewView frame]];
+  }
+  if (provided != nil) {
+    ASSIGN(_providedPreview, provided);
+    [[_previewView superview] addSubview:provided];
+    [_previewView setHidden:YES];
+  }
+  else {
+    NSImage *thumb = [[FSNodeRep sharedInstance] thumbnailForPath:_path];
+
+    [_previewView
+        setImage:thumb ? thumb
+                       : [[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_INFO_PREVIEW_SIDE
+                                                        forNode:node]];
+    [_previewView setHidden:NO];
+  }
 }
 
 - (NSView *)buildPermissions
@@ -660,14 +701,7 @@ static NSString *accessTitle(InfoAccess access)
   }
   [_commentView setEditable:finder != nil];
 
-  {
-    NSImage *thumb = [[FSNodeRep sharedInstance] thumbnailForPath:_path];
-
-    [_previewView
-        setImage:thumb ? thumb
-                       : [[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_INFO_PREVIEW_SIDE
-                                                        forNode:node]];
-  }
+  [self updatePreviewOfNode:node];
 
   [_youCanValue setStringValue:accessTitle([_info userAccess])];
   [_ownerValue setStringValue:[_info owner] ? [_info owner] : @""];
