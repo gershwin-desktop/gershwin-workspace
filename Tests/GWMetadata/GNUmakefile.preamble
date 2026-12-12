@@ -48,3 +48,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata/gmds
 t_GMDSSQLFunctions_OBJC_FILES += ../../GWMetadata/gmds/GMDSSQLFunctions.m
 t_GMDSSQLFunctions_OBJCFLAGS += $(SQLITE_TEST_CFLAGS)
 t_GMDSSQLFunctions_TOOL_LIBS += $(SQLITE_TEST_LIBS)
+
+# The HTML extractor's parser, compiled in-process.
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata/gmds/mdextractor/Extractors/HtmlExtractor
+t_HtmlExtractorMeta_TOOL_LIBS += -lgnustep-gui

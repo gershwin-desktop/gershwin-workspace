@@ -31,6 +31,7 @@
 
 void strip(const char *inbuf, NSMutableString *outstr, NSMutableDictionary *metadict);
 int escapeChar(char *buf, NSMutableString *str);
+static void addMetaTag(NSString *tag, NSMutableDictionary *metadict);
 
 
 @implementation HtmlExtractor
@@ -249,10 +250,11 @@ do { \
         CHK_POS (i, len);
       }
       
+      /* A <meta> tag ends at ">", which "/>" ends in as well. */
       if (isTitle) {
         strcpy(endstr, "</title>");
       } else {
-        strcpy(endstr, "/>");
+        strcpy(endstr, ">");
       }
             
       while (strncmp(inbuf + i, endstr, strlen(endstr)) != 0) {
@@ -267,15 +269,13 @@ do { \
         CHK_POS (i, len);
       }
 
+      /* To the end tag's last character: the loop steps past it. */
       if (isTitle) {
         [metadict setObject: [mdbuff makeImmutableCopyOnFail: NO]
                      forKey: @"GSMDItemTitle"];
-        /* To the end tag's last character: the loop steps past it. */
         i += strlen(endstr) - 1;
       } else {
-        /* TODO - extract metadata from <meta> */
-              
-        i += 2;
+        addMetaTag(mdbuff, metadict);
       }
 
       isTitle = NO;
@@ -318,6 +318,83 @@ do { \
         [outstr appendFormat: @"%C", 0x20]; 
       }
     }
+  }
+}
+
+/* The attributes of a tag's text, by lower case name: name="value",
+ * name='value' or name=value.  A lone "/", as in "/>", is no attribute. */
+static NSDictionary *tagAttributes(NSString *tag)
+{
+  NSMutableDictionary *attrs = [NSMutableDictionary dictionary];
+  NSScanner *scanner = [NSScanner scannerWithString: tag];
+  NSCharacterSet *space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+  NSMutableCharacterSet *nameEnd = [NSMutableCharacterSet characterSetWithCharactersInString: @"=/"];
+
+  [nameEnd formUnionWithCharacterSet: space];
+  [scanner setCharactersToBeSkipped: space];
+
+  while ([scanner isAtEnd] == NO) {
+    NSString *name = nil;
+    NSString *value = @"";
+
+    if ([scanner scanString: @"/" intoString: NULL]) {
+      continue;
+    }
+    if ([scanner scanUpToCharactersFromSet: nameEnd intoString: &name] == NO) {
+      break;
+    }
+    if ([scanner scanString: @"=" intoString: NULL]) {
+      NSString *quote = nil;
+
+      if ([scanner scanString: @"\"" intoString: &quote]
+          || [scanner scanString: @"'" intoString: &quote]) {
+        [scanner scanUpToString: quote intoString: &value];
+        [scanner scanString: quote intoString: NULL];
+      } else {
+        [scanner scanUpToCharactersFromSet: space intoString: &value];
+      }
+    }
+    [attrs setObject: value forKey: [name lowercaseString]];
+  }
+  return attrs;
+}
+
+/* What a <meta> tag tells of the page, kept as the other extractors keep
+ * it: lists as the description of an array. */
+static void addMetaTag(NSString *tag, NSMutableDictionary *metadict)
+{
+  NSDictionary *attrs = tagAttributes(tag);
+  NSString *name = [[attrs objectForKey: @"name"] lowercaseString];
+  NSString *content = [[attrs objectForKey: @"content"]
+    stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+
+  if ([content length] == 0) {
+    return;
+  }
+
+  if ([name isEqual: @"description"]) {
+    [metadict setObject: content forKey: @"GSMDItemDescription"];
+
+  } else if ([name isEqual: @"keywords"]) {
+    NSArray *parts = [content componentsSeparatedByString: @","];
+    NSMutableArray *words = [NSMutableArray arrayWithCapacity: [parts count]];
+    NSUInteger i;
+
+    for (i = 0; i < [parts count]; i++) {
+      NSString *word = [[parts objectAtIndex: i]
+        stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+
+      if ([word length]) {
+        [words addObject: word];
+      }
+    }
+    if ([words count]) {
+      [metadict setObject: [words description] forKey: @"GSMDItemKeywords"];
+    }
+
+  } else if ([name isEqual: @"author"]) {
+    [metadict setObject: [[NSArray arrayWithObject: content] description]
+                 forKey: @"GSMDItemAuthors"];
   }
 }
 
