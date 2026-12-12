@@ -3225,6 +3225,9 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   NSString *event = [info objectForKey: @"event"];
   NSArray *files = [info objectForKey: @"files"];
   NSString *ndpath = [node path];
+  /* Taken before rows go: the table's selected rows are counted in the
+   * rows as they were. */
+  NSArray *selected = [self selectedReps];
   BOOL needsreload = NO;
   int i;
 
@@ -3267,8 +3270,11 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   [self sortNodeReps];
   if (needsreload)
     {
+      /* What comes and goes beside the selection, a folder's settings
+       * written when its view changes too, leaves it as it is. */
       [listView deselectAll: self];
       [listView reloadData];
+      [self selectReps: selected];
     }
   [listView setNeedsDisplay: YES];
   [self selectionDidChange];
