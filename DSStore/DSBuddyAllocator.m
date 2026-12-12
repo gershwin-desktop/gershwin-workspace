@@ -304,8 +304,17 @@ static const uint8_t kHeaderTrailer[16] = {
 
 #pragma mark - Blocks
 
+/* A block is read no further than the file holds: its size comes from the
+ * file, which can claim up to two gigabytes, and a value as long as the
+ * block claims would be made up of that many zero bytes. */
 - (DSBuddyBlock *)blockAtOffset:(NSUInteger)offset size:(NSUInteger)size
 {
+    NSUInteger length = [_data length];
+
+    if (offset >= length) {
+        return nil;
+    }
+    size = MIN(size, length - offset);
     return [[[DSBuddyBlock alloc] initWithAllocator:self
                                      contentOffset:offset
                                                size:size] autorelease];
