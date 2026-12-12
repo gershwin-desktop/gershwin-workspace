@@ -9,6 +9,7 @@
  * and Name next, but never below their minimum widths.  Widths a folder saved are the user's and
  * stay as they are. */
 
+#import "FSNFunctions.h"
 #import "FSNListView.h"
 #import "FSNTextCell.h"
 #import "FSNode.h"
@@ -84,6 +85,21 @@ static BOOL datesFit(FSNListView *view)
                   [ds descriptionOfDate:yesterday relativeTo:now relativeNames:YES]) &&
          textFits(view, FSNInfoDateType,
                   [ds descriptionOfDate:older relativeTo:now relativeNames:YES]);
+}
+
+/* The longest sizes: an empty file, a few hundred bytes, three digits of a
+ * unit and a fraction of one. */
+static BOOL sizesFit(FSNListView *view)
+{
+  unsigned long long sizes[] = {0, 999, 999000, 99900000};
+  NSUInteger i;
+
+  for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+    if (!textFits(view, FSNInfoSizeType, FSNFinderSizeDescription(sizes[i], nil))) {
+      return NO;
+    }
+  }
+  return YES;
 }
 
 static BOOL noneUnderMinimum(FSNListView *view)
@@ -164,6 +180,7 @@ int main(void)
            textFits(view, FSNInfoKindType, @"Rich Text Document"),
        "the Type column shows a document kind uncut");
   PASS(datesFit(view), "the Date Modified column shows a date with its time");
+  PASS(sizesFit(view), "the Size column shows every size uncut");
   PASS([(FSNTextCell *)[[view tableColumnWithIdentifier:[NSNumber numberWithInt:FSNInfoKindType]]
            dataCell] cutsAtEnd] &&
            ![(FSNTextCell *)[[columns objectAtIndex:0] dataCell] cutsAtEnd],
@@ -194,6 +211,7 @@ int main(void)
        "Name (%.0f) gives only once Description (%.0f) is at its minimum", [name width],
        [description width]);
   PASS([name width] >= 200, "and Name keeps most of its width (%.0f)", [name width]);
+  PASS(sizesFit(view), "and Size still shows every size uncut, \"Zero bytes\" too");
   RELEASE(view);
   RELEASE(scroll);
   END_SET("a view a little narrower than the default columns")

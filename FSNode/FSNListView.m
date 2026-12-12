@@ -152,6 +152,8 @@ columnTypeByColumnId(void)
 - (NSDictionary *)defaultColumnsInfo;
 - (NSDictionary *)defaultColumnInfoForType:(NSInteger)type;
 - (CGFloat)widestDateWidthForColumnType:(NSInteger)type;
+- (CGFloat)widestSizeWidth;
+- (CGFloat)widthOfWidestText:(NSArray *)texts forColumnType:(NSInteger)type;
 - (FSNTextCell *)dataCellForColumnType:(NSInteger)type;
 @end
 
@@ -1315,6 +1317,11 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
       minwidth = 120.0;
       width = MAX (minwidth, [self widestDateWidthForColumnType: type]);
       break;
+    case FSNInfoSizeType:
+      /* A size is never cut, so the column keeps room for the longest. */
+      minwidth = MAX (minwidth, [self widestSizeWidth]);
+      width = minwidth;
+      break;
     case FSNInfoKindType:
       /* Kind names run to "Plain Text Document" and longer. */
       width = 160.0;
@@ -1372,14 +1379,42 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
     [NSCalendarDate dateWithYear: 2026 month: 12 day: 28 hour: 12 minute: 58 second: 0
                         timeZone: zone],
     nil];
-  FSNTextCell *cell = [self dataCellForColumnType: type];
-  CGFloat widest = 0;
+  NSMutableArray *texts = [NSMutableArray array];
 
   for (NSDate *date in samples)
     {
-      [cell setStringValue: [[self class] descriptionOfDate: date
-                                                 relativeTo: now
-                                              relativeNames: YES]];
+      [texts addObject: [[self class] descriptionOfDate: date
+                                             relativeTo: now
+                                          relativeNames: YES]];
+    }
+  return [self widthOfWidestText: texts forColumnType: type];
+}
+
+/* A size column wide enough for the longest sizes in the language: an
+ * empty file ("Zero bytes"), a few hundred bytes, and three digits or a
+ * fraction of a unit. */
+- (CGFloat)widestSizeWidth
+{
+  static const unsigned long long sizes[] = { 0, 999, 999000, 99900000 };
+  NSMutableArray *texts = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++)
+    {
+      [texts addObject: FSNFinderSizeDescription (sizes[i], nil)];
+    }
+  return [self widthOfWidestText: texts forColumnType: FSNInfoSizeType];
+}
+
+/* The width the column's cells need to show the longest of the texts uncut. */
+- (CGFloat)widthOfWidestText:(NSArray *)texts forColumnType:(NSInteger)type
+{
+  FSNTextCell *cell = [self dataCellForColumnType: type];
+  CGFloat widest = 0;
+
+  for (NSString *text in texts)
+    {
+      [cell setStringValue: text];
       widest = MAX (widest, [cell cellSize].width);
     }
   return ceil (widest);
