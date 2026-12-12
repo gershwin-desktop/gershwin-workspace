@@ -462,6 +462,30 @@ static VolumeManager *sharedInstance = nil;
   }
 }
 
+/* Shows a disk image just mounted and tells the viewers.  Mounts finish on
+ * a worker thread, but the notice goes to observers on the main thread:
+ * one of them forwards it to another process through a proxy that only
+ * the main thread may use. */
+- (void)announceDiskImageMountedAt:(NSString *)mountPoint
+{
+  NSString *parent = [mountPoint stringByDeletingLastPathComponent];
+
+  if (![NSThread isMainThread]) {
+    [self performSelectorOnMainThread:@selector(announceDiskImageMountedAt:)
+                           withObject:mountPoint
+                        waitUntilDone:NO];
+    return;
+  }
+
+  [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName:@"GWFileSystemDidChangeNotification"
+                  object:@{@"operation": @"MountOperation",
+                           @"source": parent,
+                           @"destination": parent,
+                           @"files": @[[mountPoint lastPathComponent]]}];
+}
+
 /* performSelectorOnMainThread: target for the hop above - performSelector
  * only carries a single object argument, so the two real arguments travel
  * boxed in a dictionary. */
@@ -589,17 +613,7 @@ static VolumeManager *sharedInstance = nil;
   [self recordMount:mountPoint pid:taskPid forImage:dmgPath];
 
   /* Register with desktop to show on desktop and in viewers */
-  [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-  /* Notify filesystem observers */
-  NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-  NSString *name = [mountPoint lastPathComponent];
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:@"GWFileSystemDidChangeNotification"
-                  object:@{@"operation": @"MountOperation",
-                          @"source": parent,
-                          @"destination": parent,
-                          @"files": @[name]}];
+  [self announceDiskImageMountedAt:mountPoint];
 }
 
 - (NSString *)mountDMGFile:(NSString *)dmgPath
@@ -727,16 +741,7 @@ static VolumeManager *sharedInstance = nil;
 
       [self recordMount:mountPoint pid:taskPid forImage:isoPath];
 
-      [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-      NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-      NSString *name = [mountPoint lastPathComponent];
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:@{@"operation": @"MountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name]}];
+      [self announceDiskImageMountedAt:mountPoint];
 
       return mountPoint;
     } else {
@@ -765,16 +770,7 @@ static VolumeManager *sharedInstance = nil;
 
         [self recordMount:mountPoint pid:taskPid forImage:isoPath];
 
-        [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-        NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-        NSString *name = [mountPoint lastPathComponent];
-        [[NSNotificationCenter defaultCenter]
-          postNotificationName:@"GWFileSystemDidChangeNotification"
-                        object:@{@"operation": @"MountOperation",
-                                @"source": parent,
-                                @"destination": parent,
-                                @"files": @[name]}];
+        [self announceDiskImageMountedAt:mountPoint];
 
         [isoTask release];
         return mountPoint;
@@ -886,16 +882,7 @@ static VolumeManager *sharedInstance = nil;
 
       [self recordMount:mountPoint pid:taskPid forImage:imagePath];
 
-      [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-      NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-      NSString *name = [mountPoint lastPathComponent];
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:@{@"operation": @"MountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name]}];
+      [self announceDiskImageMountedAt:mountPoint];
 
       [fuseTask release];
       return mountPoint;
@@ -926,16 +913,7 @@ static VolumeManager *sharedInstance = nil;
 
       [self recordMount:mountPoint pid:taskPid forImage:imagePath];
 
-      [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-      NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-      NSString *name = [mountPoint lastPathComponent];
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:@{@"operation": @"MountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name]}];
+      [self announceDiskImageMountedAt:mountPoint];
 
       [fuseTask release];
       return mountPoint;

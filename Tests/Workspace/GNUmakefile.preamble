@@ -183,5 +183,11 @@ t_GWTerminationSignal_OBJC_FILES += ../../Workspace/GWTerminationSignal.m
 t_BlockDeviceFormattable_OBJC_FILES += ../../Workspace/ISOWrite/BlockDeviceInfo.m \
 	../../Workspace/GWToolPath.m
 
+# VolumeManager.m is included whole; what it calls lives in these.
+t_VolumeManagerMountNotice_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
+	../../Workspace/GWToolPath.m ../../Workspace/AVFSMount.m \
+	../../Workspace/GWUnmountHelper.m
+t_VolumeManagerMountNotice_TOOL_LIBS += -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

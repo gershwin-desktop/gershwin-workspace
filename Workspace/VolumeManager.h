@@ -87,6 +87,13 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
 + (BOOL)isDiskImageMount:(NSString *)path;
 
 /**
+ * Shows a disk image just mounted at mountPoint on the desktop and posts
+ * its MountOperation change notice, both on the main thread whatever
+ * thread calls.
+ */
+- (void)announceDiskImageMountedAt:(NSString *)mountPoint;
+
+/**
  * Mount a DMG file and return the mount point path
  */
 - (NSString *)mountDMGFile:(NSString *)dmgPath;
