@@ -37,3 +37,14 @@ t_MetadataCacheScope_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMet
                                    ../../GWMetadata/GSAppleDouble.m \
                                    ../../GWMetadata/GWMetaXattr.m
 t_MetadataCacheScope_TOOL_LIBS += -lgnustep-gui
+
+# The SQL functions gmds and mdextractor share, called through SQLite.
+SQLITE_TEST_CFLAGS := $(shell pkg-config --cflags sqlite3 2>/dev/null)
+SQLITE_TEST_LIBS := $(shell pkg-config --libs sqlite3 2>/dev/null)
+ifeq ($(SQLITE_TEST_LIBS),)
+SQLITE_TEST_LIBS := -lsqlite3
+endif
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata/gmds
+t_GMDSSQLFunctions_OBJC_FILES += ../../GWMetadata/gmds/GMDSSQLFunctions.m
+t_GMDSSQLFunctions_OBJCFLAGS += $(SQLITE_TEST_CFLAGS)
+t_GMDSSQLFunctions_TOOL_LIBS += $(SQLITE_TEST_LIBS)

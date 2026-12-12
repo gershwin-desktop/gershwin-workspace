@@ -34,6 +34,7 @@
 #import "mdextractor.h"
 #import "GMDSFinderAttributes.h"
 #import "dbschema.h"
+#include "GMDSSQLFunctions.h"
 #include "config.h"
 
 #define DLENGTH 256
@@ -62,78 +63,6 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
 {
   sqlite3_result_int(context, (int)updating);
 }
-
-static void path_exists(sqlite3_context *context, int argc, sqlite3_value **argv)
-{
-  const unsigned char *path = sqlite3_value_text(argv[0]);
-  int exists = 0;
-  
-  if (path) {
-    struct stat statbuf;  
-    exists = (stat((const char *)path, &statbuf) == 0);
-  }
-     
-  sqlite3_result_int(context, exists);
-}
-
-static void path_moved(sqlite3_context *context, int argc, sqlite3_value **argv)
-{
-  // FIXME: This code also exists in GWMetadata/gmds/gmds/gmds.m.
-  // It may be useful to move it to a library.
-
-  // old dirname, and its length
-  const unsigned char *oldbase = sqlite3_value_text(argv[0]);
-  int oldblen = strlen((const char *)oldbase);
-
-  // new dirname, and its length
-  const unsigned char *newbase = sqlite3_value_text(argv[1]);
-  int newblen = strlen((const char *)newbase);
-
-  // old full path, and its length
-  const unsigned char *oldpath = sqlite3_value_text(argv[2]);
-  int oldplen = strlen((const char *)oldpath);
-
-  // new full path, and its length
-  char *newpath = NULL;
-  int newplen = newblen + (oldplen - oldblen);
-
-  int i = newblen;
-  int j;
-
-  /////
-
-  // allocate space for new path + nul terminator
-  newpath = malloc(newplen + 1);
-
-  // copy the new dirname over, but restrict up to allocated space.
-  // add a null terminator in case the newbase is exactly newplen
-  // in size.
-  strncpy(newpath, (const char *)newbase, newplen);
-  newpath[newplen] = '\0';
-
-  // concatenate the new pathname.
-  // equivalent of: strncat(newpath, oldpath+oldblen, newplen),
-  // which may be safer as it will also add a nul terminator at
-  // newpath[newplen].
-  for (j = oldblen; j < oldplen; j++) {
-    newpath[i] = oldpath[j];
-    i++;
-  }
-  newpath[i] = '\0';
-
-  // return the path.
-  sqlite3_result_text(context, newpath, strlen(newpath), SQLITE_TRANSIENT);
-
-  free(newpath);
-}
-
-static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
-{
-  NSTimeInterval interval = [[NSDate date] timeIntervalSinceReferenceDate];
-
-  sqlite3_result_double(context, interval);
-}
-
 
 @implementation	GMDSExtractor
 
@@ -1327,15 +1256,15 @@ do { \
 
   [sqlite createFunctionWithName: @"pathExists"
                   argumentsCount: 1
-                    userFunction: path_exists];
+                    userFunction: GMDSPathExists];
 
   [sqlite createFunctionWithName: @"pathMoved"
                   argumentsCount: 3
-                    userFunction: path_moved];
+                    userFunction: GMDSPathMoved];
 
   [sqlite createFunctionWithName: @"timeStamp"
                   argumentsCount: 0
-                    userFunction: time_stamp];
+                    userFunction: GMDSTimeStamp];
 
   [sqlite executeQuery: @"PRAGMA cache_size = 20000"];
   [sqlite executeQuery: @"PRAGMA count_changes = 0"];
