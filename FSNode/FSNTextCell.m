@@ -73,13 +73,8 @@
   [displayIcon lockFocus];
   [icon compositeToPoint: NSZeroPoint operation: NSCompositeSourceOver];
 
-  CGFloat dotSize = (sz.width >= 48) ? 10.0 : 8.0;
-  CGFloat dotMargin = 2.0;
-  CGFloat dotTop = (sz.width >= 48) ? dotMargin : 12.0;
-  NSRect dotRect = NSMakeRect(sz.width - dotSize - dotMargin,
-                               dotTop, dotSize, dotSize);
-
-  FSNDrawLabelDot(dotRect, tagColor);
+  /* An image is drawn into unflipped, whatever view shows it later. */
+  FSNDrawLabelDot(FSNLabelDotRect(NSMakeRect(0, 0, sz.width, sz.height), NO), tagColor);
 
   [displayIcon unlockFocus];
 }
