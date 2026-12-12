@@ -963,6 +963,8 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
       return;
     }
   [listView tile];
+  /* Shows or hides the vertical scroller for the rows there are now. */
+  [[listView enclosingScrollView] tile];
   excess = NSMaxX ([listView rectOfColumn: count - 1]) - NSWidth ([clip bounds]);
   if (excess <= 0)
     {
@@ -2611,6 +2613,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   NSArray *nodes;
   BOOL keepinfo;
   BOOL usesDefaults = NO;
+  BOOL fitsColumns = NO;
 
   BOOL sameNode = (node && [node isEqual: anode]);
 
@@ -2646,11 +2649,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	{
       [self createColumns: colsInfo];
       [self addDescriptionColumn];
-      if (usesDefaults)
-        {
-          [self fitColumnsToView];
-        }
-
+      fitsColumns = usesDefaults;
 	}
       else if ([colsDescr isEqual: colsInfo] == NO)
 	{
@@ -2661,10 +2660,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 	  [self createColumns: colsInfo];
           [self addDescriptionColumn];
-          if (usesDefaults)
-            {
-              [self fitColumnsToView];
-            }
+          fitsColumns = usesDefaults;
 	}
     }
 
@@ -2681,6 +2677,12 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   [self sortNodeReps];
   [self watchExpandedFolders];
   [listView reloadData];
+  /* Fitted with the rows in: a list taller than the view loses the width
+   * of its vertical scroller. */
+  if (fitsColumns)
+    {
+      [self fitColumnsToView];
+    }
   [self enqueueUndecoratedReps];
   [self startSizeCalculation];
 

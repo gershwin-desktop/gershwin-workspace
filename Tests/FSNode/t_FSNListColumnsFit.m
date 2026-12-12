@@ -208,6 +208,37 @@ int main(void)
   RELEASE(scroll);
   END_SET("a folder that saved a wide Name")
 
+  START_SET("a folder with more items than the view shows")
+  /* The list scrolls, so the view loses the width of its vertical scroller
+   * once the rows are in: the columns are fitted to what is left, and no
+   * horizontal scroller is needed. */
+  {
+    NSString *many = [dir stringByAppendingPathComponent:@"many"];
+    int i;
+
+    [fm createDirectoryAtPath:many withIntermediateDirectories:YES attributes:nil error:NULL];
+    for (i = 0; i < 60; i++) {
+      [@"x" writeToFile:[many stringByAppendingPathComponent:[NSString stringWithFormat:@"f%d", i]]
+             atomically:NO];
+    }
+    scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 700, 400)];
+    [scroll setHasVerticalScroller:YES];
+    [scroll setHasHorizontalScroller:YES];
+    [scroll setAutohidesScrollers:YES];
+    view = [[FSNListView alloc] initWithFrame:[[scroll contentView] bounds]
+                              dataSourceClass:[FSNListViewDataSource class]];
+    [scroll setDocumentView:view];
+    [view showContentsOfNode:[FSNode nodeWithPath:many]];
+    [scroll tile];
+    PASS([[scroll verticalScroller] isHidden] == NO, "the list scrolls");
+    PASS(columnsEnd(view) <= visibleWidth(scroll) + 0.5,
+         "every column is in sight beside the scroller (%.0f of %.0f)", columnsEnd(view),
+         visibleWidth(scroll));
+    RELEASE(view);
+    RELEASE(scroll);
+  }
+  END_SET("a folder with more items than the view shows")
+
   START_SET("a view too narrow for every column")
   view = listIn(&scroll, 300, dir);
   PASS(noneUnderMinimum(view), "no column goes under its minimum; the list scrolls instead");
