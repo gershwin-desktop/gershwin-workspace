@@ -4,24 +4,38 @@
 
 #import "GWToolPath.h"
 
-#include <paths.h>
 #include <stdlib.h>
+
+#if defined(_WIN32)
+/* Windows separates PATH with semicolons and has no standard directories
+ * of its own outside PATH; its programs carry the .exe suffix. */
+static NSString *const GWPathSeparator = @";";
+static NSString *const GWStandardPath = @"";
+static NSString *const GWExecutableSuffix = @".exe";
+#else
+#include <paths.h>
+static NSString *const GWPathSeparator = @":";
+static NSString *const GWStandardPath = @_PATH_STDPATH;
+static NSString *const GWExecutableSuffix = @"";
+#endif
 
 NSString *GWPathOfTool(NSString *name)
 {
   NSFileManager *fm = [NSFileManager defaultManager];
   const char *pathValue = getenv("PATH");
   NSMutableArray *dirs = [NSMutableArray array];
+  NSString *file;
   NSString *dir;
 
   if ([name length] == 0 || [name rangeOfString: @"/"].location != NSNotFound) {
     return nil;
   }
+  file = [name stringByAppendingString: GWExecutableSuffix];
   if (pathValue != NULL) {
     [dirs addObjectsFromArray: [[NSString stringWithUTF8String: pathValue]
-                                componentsSeparatedByString: @":"]];
+                                componentsSeparatedByString: GWPathSeparator]];
   }
-  [dirs addObjectsFromArray: [@_PATH_STDPATH componentsSeparatedByString: @":"]];
+  [dirs addObjectsFromArray: [GWStandardPath componentsSeparatedByString: GWPathSeparator]];
   for (dir in dirs) {
     NSString *candidate;
 
@@ -30,7 +44,7 @@ NSString *GWPathOfTool(NSString *name)
     if ([dir isAbsolutePath] == NO) {
       continue;
     }
-    candidate = [dir stringByAppendingPathComponent: name];
+    candidate = [dir stringByAppendingPathComponent: file];
     if ([fm isExecutableFileAtPath: candidate]) {
       return candidate;
     }
