@@ -99,6 +99,12 @@ static void GWHighlightFrameRect(NSRect aRect)
 const int FSNMinLabelTextSize = 10;
 const int FSNMaxLabelTextSize = 16;
 
+@interface FSNIconsView ()
+- (NSMutableDictionary *)iconsByPath;
+- (void)selectRepsWithPaths:(NSSet *)paths;
+- (void)removeRepsOfSubnodePaths:(NSArray *)paths;
+@end
+
 @implementation FSNIconsView
 
 - (void)dealloc
@@ -1734,14 +1740,22 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (BOOL)pathsAreAllOurIcons:(NSArray *)paths
 {
+  NSDictionary *byPath;
   NSUInteger i;
 
   if ([paths count] == 0)
-    return NO;
-
-  for (i = 0; i < [paths count]; i++)
-    if ([self repOfSubnodePath: [paths objectAtIndex: i]] == nil)
+    {
       return NO;
+    }
+
+  byPath = [self iconsByPath];
+  for (i = 0; i < [paths count]; i++)
+    {
+      if ([byPath objectForKey: [paths objectAtIndex: i]] == nil)
+        {
+          return NO;
+        }
+    }
 
   return YES;
 }
@@ -1756,6 +1770,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
  * while the spatial view refused it and left the icons where they were. */
 - (BOOL)repositionIconsOfPaths:(NSArray *)paths atDropPoint:(NSPoint)winPoint
 {
+  NSDictionary *byPath;
   NSMutableArray *dropped;
   NSMutableArray *centers;
   NSRect group = NSZeroRect;
@@ -1766,10 +1781,11 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   if ([self honorsSavedPositions] == NO || [self pathsAreAllOurIcons: paths] == NO)
     return NO;
 
+  byPath = [self iconsByPath];
   dropped = [NSMutableArray arrayWithCapacity: [paths count]];
   for (i = 0; i < [paths count]; i++)
     {
-      FSNIcon *icon = [self repOfSubnodePath: [paths objectAtIndex: i]];
+      FSNIcon *icon = [byPath objectForKey: [paths objectAtIndex: i]];
 
       group = (i == 0) ? [icon frame] : NSUnionRect(group, [icon frame]);
       [dropped addObject: icon];
@@ -2779,6 +2795,98 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   return YES;
 }
 
+
+/* Operations on many items look each one up in a table built once.  Asking
+ * -repOfSubnode: for every item compares it with all the icons, which in a
+ * folder of thousands of files took seconds for one reload or selection. */
+- (NSMutableDictionary *)iconsByPath
+{
+  NSMutableDictionary *byPath = [NSMutableDictionary dictionaryWithCapacity: [icons count]];
+  NSUInteger i = [icons count];
+
+  /* Backwards, so that of two icons for one path the first wins, as it does
+   * for -repOfSubnodePath:. */
+  while (i-- > 0)
+    {
+      FSNIcon *icon = [icons objectAtIndex: i];
+      NSString *path = [[icon node] path];
+
+      if (path != nil)
+        {
+          [byPath setObject: icon forKey: path];
+        }
+    }
+  return byPath;
+}
+
+/* Selects exactly the icons whose paths are in the set. */
+- (void)selectRepsWithPaths:(NSSet *)paths
+{
+  NSUInteger i;
+
+  selectionMask = NSSingleSelectionMask;
+  selectionMask |= FSNCreatingSelectionMask;
+
+  [self unselectOtherReps: nil];
+
+  selectionMask = FSNMultipleSelectionMask;
+  selectionMask |= FSNCreatingSelectionMask;
+
+  for (i = 0; i < [icons count]; i++)
+    {
+      FSNIcon *icon = [icons objectAtIndex: i];
+
+      if ([paths containsObject: [[icon node] path]])
+        {
+          [icon select];
+        }
+    }
+
+  selectionMask = NSSingleSelectionMask;
+
+  [self selectionDidChange];
+}
+
+/* -removeRepOfSubnodePath: for many paths: the icons are found in one pass
+ * and taken out of the icon list in another, rather than each search and
+ * each removal going through the whole list again. */
+- (void)removeRepsOfSubnodePaths:(NSArray *)paths
+{
+  NSDictionary *byPath = [self iconsByPath];
+  NSHashTable *removed = [NSHashTable hashTableWithOptions:
+                                        NSPointerFunctionsObjectPointerPersonality];
+  NSMutableIndexSet *indexes = [NSMutableIndexSet indexSet];
+  NSUInteger i;
+
+  for (i = 0; i < [paths count]; i++)
+    {
+      NSString *path = [paths objectAtIndex: i];
+      FSNIcon *icon = [byPath objectForKey: path];
+
+      if (icon == nil || [removed containsObject: icon])
+        {
+          continue;
+        }
+      /* As in -removeRepOfSubnode:, a file recreated under the same name
+       * this session is placed afresh. */
+      [customIconPositions removeObjectForKey: [path lastPathComponent]];
+      if (icon == editIcon)
+        {
+          editIcon = nil;
+        }
+      [icon removeFromSuperview];
+      [removed addObject: icon];
+    }
+
+  for (i = 0; i < [icons count]; i++)
+    {
+      if ([removed containsObject: [icons objectAtIndex: i]])
+        {
+          [indexes addIndex: i];
+        }
+    }
+  [icons removeObjectsAtIndexes: indexes];
+}
 @end
 
 
@@ -2979,6 +3087,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 {
   NSArray *selection = [self selectedNodes];
   NSMutableArray *opennodes = [NSMutableArray array];
+  NSDictionary *byPath;
   NSUInteger i;
 
   /* A reload re-reads the directory from disk; drop its cached file
@@ -3004,13 +3113,14 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   selectionMask = FSNMultipleSelectionMask;
   selectionMask |= FSNCreatingSelectionMask;
 
+  byPath = [self iconsByPath];
   for (i = 0; i < [selection count]; i++)
     {
       FSNode *nd = [selection objectAtIndex: i];
 
       if ([nd isValid])
 	{
-	  FSNIcon *icon = [self repOfSubnode: nd];
+	  FSNIcon *icon = [byPath objectForKey: [nd path]];
 
 	  if (icon)
 	    {
@@ -3029,7 +3139,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
       if ([nd isValid])
 	{
-	  FSNIcon *icon = [self repOfSubnode: nd];
+	  FSNIcon *icon = [byPath objectForKey: [nd path]];
 
 	  if (icon)
 	    {
@@ -3151,12 +3261,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	  files = [info objectForKey: @"origfiles"];
 	}
 
-	for (i = 0; i < [files count]; i++)
-	  {
-	    NSString *fname = [files objectAtIndex: i];
-	    FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	    [self removeRepOfSubnode: subnode];
-	  }
+	[self removeRepsOfSubnodePaths: [ndpath stringsByAppendingPaths: files]];
       }
     }
 
@@ -3182,11 +3287,13 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	  files = [info objectForKey: @"files"];
 	}
 
+      NSMutableDictionary *byPath = [self iconsByPath];
+
       for (i = 0; i < [files count]; i++)
 	{
 	  NSString *fname = [files objectAtIndex: i];
 	  FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	  FSNIcon *icon = [self repOfSubnode: subnode];
+	  FSNIcon *icon = [byPath objectForKey: [subnode path]];
 
 	  if (icon){
 	    [icon setNode: subnode];
@@ -3196,6 +3303,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	      {
 		if (!newlyAdded) newlyAdded = [NSMutableArray array];
 		[newlyAdded addObject: added];
+		[byPath setObject: added forKey: [subnode path]];
 	      }
 	  }
 	}
@@ -3251,15 +3359,12 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
   if ([event isEqual: @"GWFileDeletedInWatchedDirectory"])
     {
-      for (i = 0; i < [files count]; i++)
-	{
-	  NSString *fname = [files objectAtIndex: i];
-	  NSString *fpath = [ndpath stringByAppendingPathComponent: fname];
-	  [self removeRepOfSubnodePath: fpath];
-	}
+      [self removeRepsOfSubnodePaths: [ndpath stringsByAppendingPaths: files]];
     }
   else if ([event isEqual: @"GWFileCreatedInWatchedDirectory"])
     {
+      NSMutableDictionary *byPath = [self iconsByPath];
+
       for (i = 0; i < [files count]; i++)
 	{
 	  NSString *fname = [files objectAtIndex: i];
@@ -3267,7 +3372,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 	  if (subnode && [subnode isValid])
 	    {
-	      FSNIcon *icon = [self repOfSubnode: subnode];
+	      FSNIcon *icon = [byPath objectForKey: [subnode path]];
 
 	      if (icon)
 		{
@@ -3280,6 +3385,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 		    {
 		      if (!newlyAdded) newlyAdded = [NSMutableArray array];
 		      [newlyAdded addObject: added];
+		      [byPath setObject: added forKey: [subnode path]];
 		    }
 		}
 	    }
@@ -3592,56 +3698,12 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (void)selectRepsOfSubnodes:(NSArray *)nodes
 {
-  NSUInteger i;
-
-  selectionMask = NSSingleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  [self unselectOtherReps: nil];
-
-  selectionMask = FSNMultipleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  for (i = 0; i < [icons count]; i++)
-    {
-      FSNIcon *icon = [icons objectAtIndex: i];
-
-      if ([nodes containsObject: [icon node]])
-	{
-	  [icon select];
-	}
-    }
-
-  selectionMask = NSSingleSelectionMask;
-
-  [self selectionDidChange];
+  [self selectRepsWithPaths: [NSSet setWithArray: [nodes valueForKey: @"path"]]];
 }
 
 - (void)selectRepsOfPaths:(NSArray *)paths
 {
-  NSUInteger i;
-
-  selectionMask = NSSingleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  [self unselectOtherReps: nil];
-
-  selectionMask = FSNMultipleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  for (i = 0; i < [icons count]; i++)
-    {
-      FSNIcon *icon = [icons objectAtIndex: i];
-
-      if ([paths containsObject: [[icon node] path]])
-	{
-	  [icon select];
-	}
-    }
-
-  selectionMask = NSSingleSelectionMask;
-
-  [self selectionDidChange];
+  [self selectRepsWithPaths: [NSSet setWithArray: paths]];
 }
 
 - (void)selectAll
@@ -3825,17 +3887,19 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 {
   NSArray *reps = [self reps];
   NSMutableArray *matched = [NSMutableArray arrayWithCapacity: [paths count]];
+  NSSet *wanted;
   NSUInteger i;
 
   if (paths == nil)
     return matched;
 
+  wanted = [NSSet setWithArray: paths];
   for (i = 0; i < [reps count]; i++)
     {
       FSNIcon *icon = [reps objectAtIndex: i];
       NSString *path = [[icon node] path];
 
-      if (path != nil && [paths containsObject: path])
+      if (path != nil && [wanted containsObject: path])
         [matched addObject: icon];
     }
 
