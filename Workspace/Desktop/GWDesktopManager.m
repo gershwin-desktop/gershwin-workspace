@@ -83,6 +83,7 @@ NSString * const GWDockSettingsDidChangeNotification =
   [nc removeObserver: self];
   RELEASE (dskNode);
   RELEASE (win);
+  [dock invalidate];
   RELEASE (dock);
   [dockStartupTimer invalidate];
   RELEASE (dockWindow);

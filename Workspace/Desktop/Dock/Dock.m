@@ -106,22 +106,10 @@ static inline CGFloat _dockScaleFactor(void)
 
 - (void)dealloc
 {
-  [[NSNotificationCenter defaultCenter] removeObserver: self];
-  [launchRefreshTimer invalidate];
-  launchRefreshTimer = nil;
-  [launchScanTimer invalidate];
-  launchScanTimer = nil;
-  [self stopLaunchRefreshThread];
-  [magnifyTimer invalidate];
-  magnifyTimer = nil;
-  DockServiceStop();
-#if HAVE_DBUS
-  DockServiceDBusStop();
-#endif
-  [insertionTimer invalidate];
-  insertionTimer = nil;
+  /* A Dock freed without -invalidate (one that never ran) has its
+   * observers and services to stop all the same. */
+  [self invalidate];
   RELEASE (insertions);
-  [miniatureWatcher stop];
   RELEASE (miniatureWatcher);
   RELEASE (miniatureTiles);
   RELEASE (refusedMiniatures);
@@ -129,6 +117,25 @@ static inline CGFloat _dockScaleFactor(void)
   RELEASE (backColor);
   
   [super dealloc];
+}
+
+- (void)invalidate
+{
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
+  [launchRefreshTimer invalidate];
+  launchRefreshTimer = nil;
+  [launchScanTimer invalidate];
+  launchScanTimer = nil;
+  [magnifyTimer invalidate];
+  magnifyTimer = nil;
+  [insertionTimer invalidate];
+  insertionTimer = nil;
+  [self stopLaunchRefreshThread];
+  [miniatureWatcher stop];
+  DockServiceStop();
+#if HAVE_DBUS
+  DockServiceDBusStop();
+#endif
 }
 
 - (id)initForManager:(id)mngr

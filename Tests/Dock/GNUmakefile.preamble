@@ -77,6 +77,18 @@ t_DockInsertionRemoval_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cur
                                     -lFSNode -lgnustep-gui -lX11
 t_DockInsertionRemoval_LDFLAGS += -Wl,--unresolved-symbols=ignore-all
 
+# t_DockTeardown compiles Dock.m in-process as well, to see a Dock freed
+# once its timers and thread are stopped; it needs the same link.
+t_DockTeardown_OBJC_FILES += ../../Workspace/GWProcessOwnership.m \
+                             ../../Workspace/GWWindowOwnership.m \
+                             ../../Workspace/X11AppSupport.m \
+                             ../../Workspace/Desktop/Dock/DockMiniatureTile.m \
+                             ../../Workspace/Desktop/Dock/DockMiniatureWatcher.m \
+                             Collab/DockLaunchRefreshThreadStubs.m
+t_DockTeardown_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                            -lFSNode -lgnustep-gui -lX11
+t_DockTeardown_LDFLAGS += -Wl,--unresolved-symbols=ignore-all
+
 # t_DockAdoption: the Foundation-only decision which running applications
 # the Dock adopts at startup.
 t_DockAdoption_OBJC_FILES += ../../Workspace/Desktop/Dock/DockAdoption.m \
