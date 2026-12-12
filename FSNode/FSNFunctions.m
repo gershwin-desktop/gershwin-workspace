@@ -853,6 +853,50 @@ static NSString *GSDirectoryDescriptionExactMatch(NSDictionary *cached,
 static NSArray *directoryDescriptionGlobKeys = nil;
 static BOOL GSDirectoryGlobMatch(NSString *pattern, NSString *string);
 
+static BOOL isSymbolicLink(NSString *path)
+{
+#ifdef _WIN32
+  return [[[[NSFileManager defaultManager] attributesOfItemAtPath: path error: NULL] fileType]
+           isEqualToString: NSFileTypeSymbolicLink];
+#else
+  struct stat st;
+
+  return lstat(GW_FSREP(path), &st) == 0 && S_ISLNK(st.st_mode);
+#endif
+}
+
+/* The path with every link in it followed.  The entries of a folder are
+ * asked for one after another, and resolving each from the root took a
+ * system call per folder above it, per entry: the folder is resolved once,
+ * and only an entry that is a link itself is followed on its own.  The
+ * folder is resolved again after a second, in case a link above it was
+ * changed. */
+static NSString *resolvedPathForDescription(NSString *path)
+{
+  static NSString *lastParent = nil;
+  static NSString *lastResolvedParent = nil;
+  static NSTimeInterval lastResolved = 0.0;
+  NSString *parent = [path stringByDeletingLastPathComponent];
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  NSString *resolvedParent;
+
+  if (isSymbolicLink(path) || [parent isEqualToString: path])
+    {
+      return [path stringByResolvingSymlinksInPath];
+    }
+  @synchronized ([FSNodeRep class])
+    {
+      if ([parent isEqualToString: lastParent] == NO || now - lastResolved > 1.0)
+        {
+          ASSIGN (lastParent, parent);
+          ASSIGN (lastResolvedParent, [parent stringByResolvingSymlinksInPath]);
+          lastResolved = now;
+        }
+      resolvedParent = AUTORELEASE (RETAIN (lastResolvedParent));
+    }
+  return [resolvedParent stringByAppendingPathComponent: [path lastPathComponent]];
+}
+
 NSString *
 GSDirectoryDescriptionForPath(NSString *path)
 {
@@ -927,7 +971,7 @@ GSDirectoryDescriptionForPath(NSString *path)
   if (direct)
     return direct;
 
-  NSString *resolved = [path stringByResolvingSymlinksInPath];
+  NSString *resolved = resolvedPathForDescription(path);
   if (resolved && [resolved isEqualToString: path] == NO)
     {
       NSString *targetDesc = GSDirectoryDescriptionExactMatch(cached, resolved);

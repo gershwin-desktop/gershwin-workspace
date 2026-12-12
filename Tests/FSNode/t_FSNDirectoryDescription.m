@@ -35,6 +35,31 @@ main(void)
   PASS(GSDirectoryDescriptionForPath(@"") == nil,
        "an empty path has no description");
 
+  /* Entries of a folder reached through a link are described as their
+   * targets are, and a link itself as what it points to. */
+  {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *dir = [NSTemporaryDirectory ()
+      stringByAppendingPathComponent: [NSString stringWithFormat: @"t_FSNDirDesc_%d",
+                                                                  (int)getpid ()]];
+    NSString *rootLink = [dir stringByAppendingPathComponent: @"top"];
+    NSString *etcLink = [dir stringByAppendingPathComponent: @"settings"];
+
+    [fm createDirectoryAtPath: dir withIntermediateDirectories: YES
+                   attributes: nil error: NULL];
+    [fm createSymbolicLinkAtPath: rootLink withDestinationPath: @"/" error: NULL];
+    [fm createSymbolicLinkAtPath: etcLink withDestinationPath: @"/etc" error: NULL];
+    PASS_EQUAL(GSDirectoryDescriptionForPath([rootLink stringByAppendingPathComponent: @"etc"]),
+               @"Host-specific system configuration",
+               "an entry under a linked folder is described as its target");
+    PASS_EQUAL(GSDirectoryDescriptionForPath(etcLink),
+               @"Host-specific system configuration",
+               "a link is described as what it points to");
+    PASS(GSDirectoryDescriptionForPath([dir stringByAppendingPathComponent: @"plain"]) == nil,
+         "a plain entry next to them is not");
+    [fm removeItemAtPath: dir error: NULL];
+  }
+
   /* A folder of a few thousand entries asks this once per entry. */
   start = [NSDate date];
   for (i = 0; i < 3000; i++)
