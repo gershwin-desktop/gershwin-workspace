@@ -751,6 +751,28 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
   RELEASE (pool);
 }
 
+/* The key a grid cell has in the sets of taken cells -layoutIcons keeps. */
+static NSString *
+FSNGridCellKey(FSNGridCell cell)
+{
+  return [NSString stringWithFormat: @"%lu:%lu", (unsigned long)cell.col, (unsigned long)cell.row];
+}
+
+/* The key of the grid cell a center falls in; nil off the grid. */
+- (NSString *)cellKeyForCenter:(NSPoint)center cellSize:(NSSize)cellSize origin:(NSPoint)origin
+{
+  FSNGridCell cell = [self gridCellForCenter: center
+                                    cellSize: cellSize
+                                        gapX: _cachedGapX
+                                      origin: origin];
+
+  if (FSNGridCellsEqual(cell, FSNGridCellNone))
+    {
+      return nil;
+    }
+  return FSNGridCellKey(cell);
+}
+
 /* Layout policy for every view: honored icons (desktop, spatial) are placed
  * at their saved iloc mapped through -viewCenterForIlocCenter:; unhonored
  * icons (browser) and any unplaced icon flow into the next free grid cell and
@@ -812,6 +834,36 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
   BOOL scrollHosted = ([self enclosingScrollView] != nil);
   NSRect usableRect = [self usableContentRect];
 
+  /* The cells of icons whose position was saved (by the user, or read from
+   * disk).  A position the view only recorded for an icon it placed itself
+   * gives way to them: a disk shown on the desktop before the desktop's
+   * files were read took the first free cell, and the file saved in that
+   * cell then came up on top of it. */
+  NSMutableSet *savedCells = [NSMutableSet set];
+  NSSize layoutCellSize = _cachedCellSize;
+  NSPoint layoutOrigin = [self gridOriginForLayout];
+  if (useSaved)
+    {
+      for (i = 0; i < count; i++)
+        {
+          FSNIcon *icon = [icons objectAtIndex: i];
+          FSNIconItemData *data = [icon placementData];
+
+          if (data.placementMode == FSNIconPlacementModeManual && data.ilocPosition.x >= 0)
+            {
+              NSPoint center = [self viewCenterForIlocCenter: data.ilocPosition];
+              NSValue *snap = [snappedCenters objectForKey: [[icon node] lastPathComponent]];
+              NSString *key;
+
+              if (snap)
+                center = [snap pointValue];
+              key = [self cellKeyForCenter: center cellSize: layoutCellSize origin: layoutOrigin];
+              if (key != nil)
+                [savedCells addObject: key];
+            }
+        }
+    }
+
   for (i = 0; i < count; i++)
     {
       FSNIcon *icon = [icons objectAtIndex: i];
@@ -857,6 +909,16 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
           cellOrigin.y = center.y - (_cachedCellSize.height / 2);
           placedCenter = center;
           placed = YES;
+
+          NSString *key = [self cellKeyForCenter: center
+                                        cellSize: layoutCellSize
+                                          origin: layoutOrigin];
+          if (data.placementMode != FSNIconPlacementModeManual && key != nil
+              && [savedCells containsObject: key])
+            {
+              placed = NO;
+              [customIconPositions removeObjectForKey: filename];
+            }
         }
       else if (useSaved && data.placementMode == FSNIconPlacementModeManual
                && data.ilocPosition.x >= 0)
@@ -1010,10 +1072,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
                       if (!FSNGridCellsEqual(ocell, FSNGridCellNone)
                           && ocell.col < nCols && ocell.row < nRows)
                         {
-                          [occupiedCells addObject:
-                            [NSString stringWithFormat: @"%lu:%lu",
-                                       (unsigned long)ocell.col,
-                                       (unsigned long)ocell.row]];
+                          [occupiedCells addObject: FSNGridCellKey(ocell)];
                         }
                     }
                 }
@@ -1028,9 +1087,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
             BOOL found = NO;
             while ([autoEnumerator nextCell: &cell])
               {
-                NSString *cellKey = [NSString stringWithFormat: @"%lu:%lu",
-                                              (unsigned long)cell.col,
-                                              (unsigned long)cell.row];
+                NSString *cellKey = FSNGridCellKey(cell);
                 if ([occupiedCells containsObject: cellKey])
                   continue;
 
