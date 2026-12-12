@@ -745,6 +745,14 @@ GWViewersKeptAlive(NSArray *viewers)
 
 - (void)closeInvalidViewers:(NSArray *)vwrs
 {
+  [self closeViewers: vwrs forgetSettings: YES];
+}
+
+/* A folder that is gone takes its window settings with it. One on a volume
+ * that was ejected keeps them for when the volume comes back: a read-only
+ * disk has them nowhere else. */
+- (void)closeViewers:(NSArray *)vwrs forgetSettings:(BOOL)forget
+{
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   NSUInteger i, j;
 
@@ -753,13 +761,13 @@ GWViewersKeptAlive(NSArray *viewers)
       id viewer = [vwrs objectAtIndex: i];
       NSString *vpath = [[viewer baseNode] path];
       NSArray *watchedNodes = [viewer watchedNodes];
-      /* The node is gone: purge the prefs of both window kinds for the path
-       * (browser and spatial keys are separate since the key split). */
+      /* Both window kinds' prefs for the path (browser and spatial keys are
+       * separate since the key split). */
       NSString *keys[2] = { GWViewerPrefsKey(vpath, NO, nil, NO),
                             GWViewerPrefsKey(vpath, YES, nil, NO) };
       NSUInteger k;
 
-      for (k = 0; k < 2; k++)
+      for (k = 0; forget && k < 2; k++)
         {
           if ([defaults dictionaryForKey: keys[k]])
             [defaults removeObjectForKey: keys[k]];
@@ -1076,7 +1084,7 @@ GWViewersKeptAlive(NSArray *viewers)
           }
         }
       }
-      [self closeInvalidViewers: viewersToClose];
+      [self closeViewers: viewersToClose forgetSettings: NO];
       return;
     }
   }
@@ -1398,7 +1406,7 @@ GWViewersKeptAlive(NSArray *viewers)
 
   if ([viewersToClose count] > 0)
     {
-      [self closeInvalidViewers: viewersToClose];
+      [self closeViewers: viewersToClose forgetSettings: NO];
     }
 
   [vwCopy release];
@@ -1572,7 +1580,7 @@ GWViewersKeptAlive(NSArray *viewers)
         }
     }
 
-  [self closeInvalidViewers: viewersToClose];
+  [self closeViewers: viewersToClose forgetSettings: NO];
 
   /* Then reload sidebars for remaining viewers (use the same copy) */
   for (id viewer in viewersCopy)
