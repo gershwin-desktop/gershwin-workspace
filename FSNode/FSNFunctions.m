@@ -33,6 +33,7 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import "FSNFunctions.h"
+#import "FSNAliasIcon.h"
 #import "GSFileMetadata.h"
 #import <GNUstepGUI/GSTheme.h>
 #import "FSNSelectionModel.h"
@@ -809,53 +810,7 @@ NSDragOperation dragOperationForCurrentModifierFlags(void)
 NSImage *
 FSNLinkBadgedImage(NSImage *image)
 {
-  NSSize size = [image size];
-  CGFloat badge = MAX(16.0, MIN(size.width, size.height) * 0.4);
-  NSImage *badged;
-
-  badged = [[NSImage alloc] initWithSize: size];
-  [badged lockFocus];
-  [image drawAtPoint: NSMakePoint(0, 0)
-	     fromRect: NSMakeRect(0, 0, size.width, size.height)
-	    operation: NSCompositeSourceOver
-	     fraction: 1.0];
-
-  /* Classic alias arrow in the lower-left corner: white outline,
-   * black shaft, pointing to the upper left. */
-  {
-    CGFloat x = badge * 0.15;
-    CGFloat y = x;
-    NSBezierPath *shaft = [NSBezierPath bezierPath];
-    NSBezierPath *arrowhead = [NSBezierPath bezierPath];
-    NSPoint head[3] = { NSMakePoint(x + badge * 0.0, y + badge * 0.9),
-			NSMakePoint(x + badge * 0.55, y + badge * 0.62),
-			NSMakePoint(x + badge * 0.28, y + badge * 0.35) };
-
-    /* Shaft: diagonal bar from lower right of the badge area up-left. */
-    [shaft moveToPoint: NSMakePoint(x + badge * 0.85, y + badge * 0.15)];
-    [shaft lineToPoint: NSMakePoint(x + badge * 0.25, y + badge * 0.75)];
-    [shaft setLineCapStyle: NSRoundLineCapStyle];
-
-    [[NSColor whiteColor] setStroke];
-    [shaft setLineWidth: badge * 0.34];
-    [shaft stroke];
-
-    [[NSColor blackColor] setStroke];
-    [shaft setLineWidth: badge * 0.2];
-    [shaft stroke];
-
-    /* Head: solid triangle at the upper-left end of the shaft. */
-    [arrowhead appendBezierPathWithPoints: head count: 3];
-    [arrowhead closePath];
-    [[NSColor whiteColor] setStroke];
-    [arrowhead setLineWidth: badge * 0.12];
-    [arrowhead stroke];
-    [[NSColor blackColor] setFill];
-    [arrowhead fill];
-  }
-
-  [badged unlockFocus];
-  return [badged autorelease];
+  return [FSNAliasIcon badgedImage: image];
 }
 
 NSImage *

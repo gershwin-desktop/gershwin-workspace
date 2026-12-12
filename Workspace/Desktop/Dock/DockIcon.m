@@ -34,6 +34,7 @@
 #import "GWDesktopManager.h"
 #import "Workspace.h"
 #import "FSNFunctions.h"
+#import "FSNAliasIcon.h"
 #import "FSNAuthorization.h"
 #import "X11AppSupport.h"
 #import "GWProcessMonitor.h"
@@ -225,16 +226,20 @@
 /* The arrow on a link's icon, on its artwork's lower left corner. */
 - (void)drawLinkArrowOnImageIn:(NSRect)rect image:(NSImage *)image
 {
-  NSImage *arrow = [NSImage imageNamed: @"common_linkCursor"];
+  NSRect badgeRect;
 
-  if (arrow == nil || [self showsLinkArrow] == NO)
+  if ([self showsLinkArrow] == NO)
     return;
-  [arrow drawInRect: DockBadgeRect(rect, [self artBoxOfImage: image],
-                                   [arrow size], NSWidth([self iconSquare]),
-                                   [self scaleFactor])
-           fromRect: NSZeroRect
-          operation: NSCompositeSourceOver
-           fraction: 1.0];
+  /* The badge folder windows show, as large as it is on a 48 point icon
+   * there. */
+  badgeRect = DockBadgeRect(rect, [self artBoxOfImage: image],
+                            [FSNAliasIcon badgeRectInRect: NSMakeRect(0, 0, DOCK_BADGE_BASE,
+                                                                      DOCK_BADGE_BASE)].size,
+                            NSWidth([self iconSquare]), [self scaleFactor]);
+  [[FSNAliasIcon badgeOfSide: NSWidth(badgeRect)] drawInRect: badgeRect
+                                                    fromRect: NSZeroRect
+                                                   operation: NSCompositeSourceOver
+                                                    fraction: 1.0];
 }
 
 /* The image the icon shows now. */

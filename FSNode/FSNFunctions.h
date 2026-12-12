@@ -74,8 +74,9 @@ NSString *FSNLinkDropOperation(void);
 /* YES while Command+Alternate are held - the "make alias" drop modifier. */
 BOOL FSNLinkDropCreatesAlias(void);
 
-/* Copy of image with the alias/link arrow badge in the lower-left
- * corner; used as drag image for alias-creating drags. */
+/* Copy of image with the link badge in the lower-left corner, as alias
+ * files and symbolic links show it (+[FSNAliasIcon badgedImage:]); also
+ * the drag image of drags that make an alias. */
 NSImage *FSNLinkBadgedImage(NSImage *image);
 
 /* Copy of image marked as a git repository.  The logo is drawn at half the

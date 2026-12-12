@@ -39,7 +39,6 @@
 #import "FSNMetadataProvider.h"
 #import "GSIconFamily.h"
 #import "FSNAliasFile.h"
-#import "FSNAliasIcon.h"
 
 /*
  *****************************************************************************
@@ -298,7 +297,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   else {
     base = [self resizedIcon:[[NSWorkspace sharedWorkspace] iconForFile:path] ofSize:size];
   }
-  return [FSNAliasIcon badgedImage:base];
+  return FSNLinkBadgedImage(base);
 }
 
 - (NSImage *)iconOfSize:(int)size 
@@ -500,14 +499,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
                 {
                   if ([node isLink])
                     {
-                      NSImage *linkIcon;
-
-                      linkIcon = [NSImage imageNamed:@"common_linkCursor"];
-                      baseIcon = [baseIcon copy];
-                      [baseIcon lockFocus];
-                      [linkIcon compositeToPoint:NSMakePoint(0,0) operation:NSCompositeSourceOver];
-                      [baseIcon unlockFocus];
-                      [baseIcon autorelease];
+                      baseIcon = FSNLinkBadgedImage (baseIcon);
                     }
 
                   if (appIconSource != nil)
@@ -549,14 +541,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 
 	    if ([node isLink])
 	      {
-		NSImage *linkIcon;
-
-		linkIcon = [NSImage imageNamed:@"common_linkCursor"];
-		icon = [icon copy];
-		[icon lockFocus];
-		[linkIcon compositeToPoint:NSMakePoint(0,0) operation:NSCompositeSourceOver];
-		[icon unlockFocus];
-		[icon autorelease];
+		icon = FSNLinkBadgedImage (icon);
 	      }
 
 	    if ((icnsize.width > size) || (icnsize.height > size))
@@ -625,14 +610,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 		{
 		  if ([node isLink])
 		    {
-		      NSImage *linkIcon;
-
-		      linkIcon = [NSImage imageNamed:@"common_linkCursor"];
-		      baseIcon = [baseIcon copy];
-		      [baseIcon lockFocus];
-		      [linkIcon compositeToPoint:NSMakePoint(0,0) operation:NSCompositeSourceOver];
-		      [baseIcon unlockFocus];
-		      [baseIcon autorelease];
+		      baseIcon = FSNLinkBadgedImage (baseIcon);
 		      icon = [self cachedIconOfSize: size forKey: linkKey addBaseIcon: baseIcon];
 		    }
 		  else

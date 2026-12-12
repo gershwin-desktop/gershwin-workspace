@@ -51,9 +51,11 @@ int main(void)
   NSImage *plain;
   NSImage *badged;
   NSImage *white;
-  /* The middle of the badge, and a point of the icon far from it. */
-  int bx = (int)(0.27 * 48);
-  int by = (int)(0.74 * 48);
+  /* The middle of the badge, a point near its lower left corner that a
+   * round badge would not cover, and one just above it. */
+  int bx = 9;
+  int by = 37;
+  NSString *link;
 
   [NSApplication sharedApplication];
   [fm createDirectoryAtPath:root withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -73,6 +75,10 @@ int main(void)
        "the arrow sits on the lower left");
   PASS(sameColor(pixel(badged, 48, 44, 4), pixel(white, 48, 44, 4)),
        "the rest of the image is left as it is");
+  PASS(sameColor(pixel(badged, 48, 3, 43), pixel(white, 48, 3, 43)) == NO,
+       "the badge is square, reaching into its corners");
+  PASS(sameColor(pixel(badged, 48, bx, 26), pixel(white, 48, bx, 26)),
+       "and small: a third of the icon's side at most");
   END_SET("the badge");
 
   START_SET("the icon of an alias file");
@@ -85,6 +91,19 @@ int main(void)
   PASS(sameColor(pixel(badged, 48, 30, 10), pixel(plain, 48, 30, 10)),
        "on the icon of its original");
   END_SET("the icon of an alias file");
+
+  START_SET("the icon of a symbolic link");
+  link = [root stringByAppendingPathComponent:@"Notes link"];
+  [fm createSymbolicLinkAtPath:link withDestinationPath:original error:NULL];
+  badged = [rep iconOfSize:48 forNode:[FSNode nodeWithPath:link]];
+  PASS(sameColor(pixel(badged, 48, bx, by), pixel(plain, 48, bx, by)) == NO,
+       "a link carries the badge too");
+  PASS(sameColor(pixel(badged, 48, bx, by),
+                 pixel([rep iconOfSize:48 forNode:[FSNode nodeWithPath:alias]], 48, bx, by)) &&
+           sameColor(pixel(badged, 48, 3, 43),
+                     pixel([rep iconOfSize:48 forNode:[FSNode nodeWithPath:alias]], 48, 3, 43)),
+       "the very badge an alias carries");
+  END_SET("the icon of a symbolic link");
 
   [fm removeItemAtPath:root error:NULL];
   [arp release];

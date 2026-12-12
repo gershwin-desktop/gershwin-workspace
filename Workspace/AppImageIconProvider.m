@@ -30,6 +30,7 @@
 
 #import "FSNodeRep.h"
 #import "FSNIcon.h"
+#import "FSNFunctions.h"
 #import "GWThumbnailStore.h"
 #import "GWWorkerPool.h"
 
@@ -1232,12 +1233,7 @@ static BOOL AppImageKnownToStore(NSString *realPath)
 
   if ([node isLink])
     {
-      NSImage *linkIcon = [NSImage imageNamed: @"common_linkCursor"];
-
-      icon = [[icon copy] autorelease];
-      [icon lockFocus];
-      [linkIcon compositeToPoint: NSMakePoint(0, 0) operation: NSCompositeSourceOver];
-      [icon unlockFocus];
+      icon = FSNLinkBadgedImage (icon);
     }
   icnsize = [icon size];
   if ((icnsize.width > size) || (icnsize.height > size))

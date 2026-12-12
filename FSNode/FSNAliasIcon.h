@@ -9,6 +9,8 @@
 
 #import <Foundation/Foundation.h>
 
+#import <Foundation/NSGeometry.h>
+
 @class NSImage;
 
 /* The icon an alias file carries in its resource fork as 'icns' -16496, drawn
@@ -19,9 +21,15 @@
 /* icns container with 128 and 256 pixel PNG images ('ic07', 'ic08'). */
 + (NSData *)icnsDataForDirectory:(BOOL)isDirectory;
 
-/* A copy of image with the alias arrow on its lower left corner, as the
- * views show an alias file: the icon of its original, marked. */
+/* A copy of image with the link badge on its lower left corner, as the
+ * views show an alias file or a symbolic link: the icon of its original,
+ * marked. */
 + (NSImage *)badgedImage:(NSImage *)image;
+
+/* The badge alone, side pixels square, and where it goes on an icon drawn
+ * in r, for drawing it over an icon (the Dock). */
++ (NSImage *)badgeOfSide:(CGFloat)side;
++ (NSRect)badgeRectInRect:(NSRect)r;
 
 @end
 
