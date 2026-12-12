@@ -495,6 +495,57 @@ warnAboutCommentRecord(NSString *path, NSError *error)
   return YES;
 }
 
+/* Deletes what of the source of a move made it to the destination: an
+ * entry goes when its counterpart is there and of the same type, a regular
+ * file when it also has the same size, and a folder once it is empty.  The
+ * copy passes over some entries without a word to the handler (a named
+ * pipe, a socket, a device), and those exist nowhere else.  NO when
+ * something stayed. */
+- (BOOL)_removeSourceAtPath:(NSString *)src
+                   copiedTo:(NSString *)dst
+                    handler:(id)handler
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSDictionary *srcAttrs = [fm fileAttributesAtPath: src traverseLink: NO];
+  NSDictionary *dstAttrs = [fm fileAttributesAtPath: dst traverseLink: NO];
+  NSString *type = [srcAttrs fileType];
+
+  if (srcAttrs == nil)
+    {
+      return YES;
+    }
+  if (dstAttrs == nil || [type isEqual: [dstAttrs fileType]] == NO)
+    {
+      return NO;
+    }
+  if ([type isEqual: NSFileTypeDirectory])
+    {
+      NSEnumerator *en = [[fm directoryContentsAtPath: src] objectEnumerator];
+      NSString *name;
+      BOOL all = YES;
+
+      while ((name = [en nextObject]) != nil)
+        {
+          if (![self _removeSourceAtPath: [src stringByAppendingPathComponent: name]
+                                copiedTo: [dst stringByAppendingPathComponent: name]
+                                 handler: handler])
+            {
+              all = NO;
+            }
+        }
+      if (all == NO)
+        {
+          return NO;
+        }
+    }
+  else if ([type isEqual: NSFileTypeRegular]
+           && [srcAttrs fileSize] != [dstAttrs fileSize])
+    {
+      return NO;
+    }
+  return [fm removeFileAtPath: src handler: handler];
+}
+
 - (BOOL)moveItemAtPath:(NSString *)srcPath
                 toPath:(NSString *)dstPath
                handler:(id)handler
@@ -535,8 +586,18 @@ warnAboutCommentRecord(NSString *path, NSError *error)
     {
       return NO;
     }
-  if (![fm removeFileAtPath: srcPath handler: handler])
-    return NO;
+  if (![self _removeSourceAtPath: srcPath copiedTo: dstPath handler: handler])
+    {
+      /* The item is in place, what stayed behind is all that was not
+       * copied: the move is done, the user hears about the rest. */
+      if ([handler respondsToSelector: @selector(fileManager:shouldProceedAfterError:)])
+        {
+          [handler fileManager: fm shouldProceedAfterError: @{
+              @"Path": srcPath, NSFilePathErrorKey: srcPath,
+              @"Error": @"Some items could not be moved and were left at the original place" }];
+        }
+      return YES;
+    }
   [self finishMoveOfItemAtPath: srcPath
                         toPath: dstPath
                        handler: handler
