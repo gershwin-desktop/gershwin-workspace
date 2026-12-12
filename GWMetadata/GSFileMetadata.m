@@ -11,6 +11,7 @@
 #import "GSIconFamily.h"
 #import <GNUstepBase/GNUstep.h>
 #import <string.h>
+#import <errno.h>
 
 /*
  * Marker used for "no position" in FinderInfo fdLocation.
@@ -914,98 +915,61 @@ static NSMutableDictionary *_metadataCache = nil;
   if (appleDouble < 0)
     return nil;
 
-  /* Try xattrs first */
+  /* Try xattrs first, reading only those the item carries: most carry
+   * none, and asking for each by name costs a call apiece, five per item
+   * of every folder shown. */
+  NSSet *present = [self _xattrNamesAtPath: path];
   BOOL found = NO;
+  NSData *data;
 
-  /* Read FinderInfo via xattr */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_FINDERINFO UTF8String],
-                                NULL, 0);
-    if (size >= 32)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_FINDERINFO UTF8String],
-                    [data mutableBytes], size);
-        md.finderInfo = data;
-        found = YES;
-      }
-  }
+  data = [md _xattrData: GSXATTR_FINDERINFO atPath: path among: present];
+  if ([data length] >= 32)
+    {
+      md.finderInfo = data;
+      found = YES;
+    }
 
-  /* Read ResourceFork via xattr */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_RESOURCEFORK UTF8String],
-                                NULL, 0);
-    if (size > 0)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_RESOURCEFORK UTF8String],
-                    [data mutableBytes], size);
-        md.resourceFork = data;
-        found = YES;
-      }
-  }
+  data = [md _xattrData: GSXATTR_RESOURCEFORK atPath: path among: present];
+  if (data != nil)
+    {
+      md.resourceFork = data;
+      found = YES;
+    }
 
-  /* Read Finder comment via xattr (binary plist, like macOS/Finder) */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_FINDERCOMMENT UTF8String],
-                                NULL, 0);
-    if (size > 0)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String],
-                    [data mutableBytes], size);
-        NSString *comment = [GSFileMetadata _commentFromXattrData: data];
-        if (comment)
-          {
-            md.finderComment = comment;
-          }
-        found = YES;
-      }
-  }
+  /* The Finder comment is a binary plist, as the Finder writes it. */
+  data = [md _xattrData: GSXATTR_FINDERCOMMENT atPath: path among: present];
+  if (data != nil)
+    {
+      NSString *comment = [GSFileMetadata _commentFromXattrData: data];
 
-  /* Read user tags (_kMDItemUserTags) via xattr */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_USERTAGS UTF8String],
-                                NULL, 0);
-    if (size > 0)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_USERTAGS UTF8String],
-                    [data mutableBytes], size);
-        md.userTagsData = data;
-        found = YES;
-      }
-  }
+      if (comment != nil)
+        {
+          md.finderComment = comment;
+        }
+      found = YES;
+    }
 
-  /* Read quarantine record via xattr (plain UTF-8 string) */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_QUARANTINE UTF8String],
-                                NULL, 0);
-    if (size > 0)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_QUARANTINE UTF8String],
-                    [data mutableBytes], size);
-        NSString *q = [[NSString alloc] initWithData: data
-                                            encoding: NSUTF8StringEncoding];
-        if (q)
-          {
-            md.quarantine = q;
-            RELEASE(q);
-            found = YES;
-          }
-      }
-  }
+  data = [md _xattrData: GSXATTR_USERTAGS atPath: path among: present];
+  if (data != nil)
+    {
+      md.userTagsData = data;
+      found = YES;
+    }
+
+  /* The quarantine record is a plain UTF-8 string. */
+  data = [md _xattrData: GSXATTR_QUARANTINE atPath: path among: present];
+  if (data != nil)
+    {
+      NSString *q = [[NSString alloc] initWithData: data
+                                          encoding: NSUTF8StringEncoding];
+
+      if (q != nil)
+        {
+          md.quarantine = q;
+          RELEASE(q);
+          found = YES;
+        }
+    }
 
   if (appleDouble == 1)
     {
@@ -1068,6 +1032,57 @@ static NSMutableDictionary *_metadataCache = nil;
 /* =================================================================
  * Write to file
  * ================================================================= */
+
+/* The names of the extended attributes of the item at path, empty when it
+ * has none or the file system keeps none. */
++ (NSSet *)_xattrNamesAtPath:(NSString *)path
+{
+  const char *cpath = GW_FSREP(path);
+  NSMutableSet *names = [NSMutableSet set];
+  NSMutableData *list = nil;
+  ssize_t size = gs_listxattr(cpath, NULL, 0);
+  int attempt;
+
+  /* An attribute added between asking for the size and reading the list
+   * makes it too long for the buffer: ask for the size again. */
+  for (attempt = 0; size > 0 && attempt < 3; attempt++)
+    {
+      list = [NSMutableData dataWithLength: size];
+      size = gs_listxattr(cpath, [list mutableBytes], size);
+      if (size >= 0)
+        {
+          break;
+        }
+      size = (errno == ERANGE) ? gs_listxattr(cpath, NULL, 0) : -1;
+    }
+
+  if (size > 0 && list != nil)
+    {
+      const char *bytes = [list bytes];
+      ssize_t offset = 0;
+
+      while (offset < size)
+        {
+          size_t length = strnlen(bytes + offset, size - offset);
+          NSString *name = [[NSString alloc] initWithBytes: bytes + offset
+                                                    length: length
+                                                  encoding: NSUTF8StringEncoding];
+
+          if (name != nil)
+            {
+              [names addObject: name];
+              RELEASE(name);
+            }
+          offset += length + 1;
+        }
+    }
+  return names;
+}
+
+- (NSData *)_xattrData:(NSString *)name atPath:(NSString *)path among:(NSSet *)names
+{
+  return [names containsObject: name] ? [self _xattrData: name atPath: path] : nil;
+}
 
 - (NSData *)_xattrData:(NSString *)name atPath:(NSString *)path
 {
