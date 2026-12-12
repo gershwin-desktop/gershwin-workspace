@@ -95,13 +95,18 @@ t_GWSingleInstance_TOOL_LIBS += -lX11
 # gives the item's facts and the icons, linked from the build tree like the
 # AppImage tests above.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/LookInside
-t_GWLookInsideInfo_OBJC_FILES += ../../Workspace/LookInside/GWLookInsidePreviewKind.m \
-                                 ../../Workspace/LookInside/GWLookInsideGeometry.m \
-                                 ../../Workspace/LookInside/GWLookInsideColumnPreviewProvider.m
-t_GWLookInsideInfo_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
-                                -lFSNode -lgnustep-gui
-t_GWLookInsideTextPage_OBJC_FILES += $(t_GWLookInsideInfo_OBJC_FILES)
-t_GWLookInsideTextPage_TOOL_LIBS += $(t_GWLookInsideInfo_TOOL_LIBS)
+# A run over the whole directory gives every test its own .m in its
+# OBJC_FILES first, so the shared objects live in their own variables rather
+# than being copied from t_GWLookInsideInfo_OBJC_FILES.
+LOOK_INSIDE_TEST_OBJC_FILES = ../../Workspace/LookInside/GWLookInsidePreviewKind.m \
+                              ../../Workspace/LookInside/GWLookInsideGeometry.m \
+                              ../../Workspace/LookInside/GWLookInsideColumnPreviewProvider.m
+LOOK_INSIDE_TEST_TOOL_LIBS = -L../../FSNode/FSNode.framework/Versions/Current \
+                             -lFSNode -lgnustep-gui
+t_GWLookInsideInfo_OBJC_FILES += $(LOOK_INSIDE_TEST_OBJC_FILES)
+t_GWLookInsideInfo_TOOL_LIBS += $(LOOK_INSIDE_TEST_TOOL_LIBS)
+t_GWLookInsideTextPage_OBJC_FILES += $(LOOK_INSIDE_TEST_OBJC_FILES)
+t_GWLookInsideTextPage_TOOL_LIBS += $(LOOK_INSIDE_TEST_TOOL_LIBS)
 
 # t_GWStationery includes GWStationery.m; the copier and the Finder metadata
 # library it uses are linked as separate objects, as in Tests/Preserve.
