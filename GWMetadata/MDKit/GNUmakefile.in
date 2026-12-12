@@ -40,6 +40,7 @@ MDKAttribute.m \
 MDKAttributeView.m \
 MDKAttributeEditor.m \
 MDKFSFilter.m \
+MDKIndexStatus.m \
 GWSavedSearch.m \
 GWSavedSearchRunner.m
 
@@ -54,7 +55,8 @@ MDKAttribute.h \
 MDKAttributeView.h \
 MDKAttributeEditor.h \
 GWSavedSearch.h \
-GWSavedSearchRunner.h
+GWSavedSearchRunner.h \
+MDKIndexStatus.h
 
 ifeq ($(findstring darwin, $(GNUSTEP_TARGET_OS)), darwin)
   ifeq ($(OBJC_RUNTIME_LIB), gnu)

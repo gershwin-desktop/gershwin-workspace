@@ -11,6 +11,7 @@
 #import <Foundation/Foundation.h>
 
 @class GWSearchEngine;
+@class GWSavedSearchRunner;
 
 @protocol GWSearchEngineDelegate
 - (void)searchEngine:(GWSearchEngine *)engine didFindPaths:(NSArray *)paths;
@@ -33,6 +34,9 @@
   NSMutableArray *pending;
   NSTimer *flushTimer;
   NSTimer *launchTimer;
+  /* A search the metadata index answers instead of the tool. */
+  GWSavedSearchRunner *indexRunner;
+  NSUInteger indexReported;
   BOOL searching;
 }
 

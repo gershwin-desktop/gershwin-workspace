@@ -5,6 +5,12 @@
  */
 
 #import "GWSearchEngine.h"
+#ifdef HAVE_MDKIT
+#import "GWFindCriteria.h"
+#import <MDKit/GWSavedSearch.h>
+#import <MDKit/GWSavedSearchRunner.h>
+#import <MDKit/MDKIndexStatus.h>
+#endif
 
 /* Results come one message per file; the window takes them a few times a
  * second, which keeps the list moving without redrawing it per file. */
@@ -64,11 +70,69 @@ static const NSTimeInterval kLaunchTimeout = 10.0;
   [conn registerName:[self connectionName]];
 }
 
+#ifdef HAVE_MDKIT
+/* Reading every file for its contents is what makes a search slow, and the
+ * index already holds the words of the files it covers, including those
+ * of documents only an extractor can read.  The index answers when the
+ * search looks for contents, the folders are all indexed, and every other
+ * criterion means the same to the index. */
+- (BOOL)searchIndexForPaths:(NSArray *)paths criteria:(NSDictionary *)criteria
+{
+  GWSavedSearch *search;
+
+  if ([criteria objectForKey:@"FModuleContents"] == nil || MDKUserIndexCoversPaths(paths) == NO) {
+    return NO;
+  }
+  search = [GWFindCriteria savedSearchForCriteria:criteria
+                                      searchPaths:paths
+                                        recursive:YES
+                                            error:NULL];
+  if (search == nil) {
+    return NO;
+  }
+  indexRunner = [[GWSavedSearchRunner alloc] initWithSavedSearch:search delegate:self];
+  indexReported = 0;
+  if ([indexRunner start] == NO) {
+    DESTROY(indexRunner);
+    return NO;
+  }
+  searching = YES;
+  return YES;
+}
+
+- (void)savedSearchRunnerDidChangeResults:(GWSavedSearchRunner *)runner
+{
+  NSArray *all = [runner resultPaths];
+  NSRange fresh = NSMakeRange(indexReported, [all count] - indexReported);
+
+  indexReported = [all count];
+  [delegate searchEngine:self didFindPaths:[all subarrayWithRange:fresh]];
+}
+
+- (void)savedSearchRunnerDidFinish:(GWSavedSearchRunner *)runner
+{
+  [self performSelector:@selector(finish) withObject:nil afterDelay:0.0];
+}
+#endif
+
+- (void)dropIndexRunner
+{
+#ifdef HAVE_MDKIT
+  [indexRunner stop];
+  DESTROY(indexRunner);
+#endif
+}
+
 - (void)searchPaths:(NSArray *)paths excluding:(NSArray *)excluded criteria:(NSDictionary *)criteria
 {
   NSString *tool = [NSTask launchPathForTool:@"searchtool"];
 
   [self stop];
+#ifdef HAVE_MDKIT
+  if ([self searchIndexForPaths:paths criteria:criteria]) {
+    return;
+  }
+#endif
   [self listen];
   ASSIGN(searchInfo,
          ([NSDictionary dictionaryWithObjectsAndKeys:paths, @"paths", criteria, @"criteria",
@@ -119,6 +183,7 @@ static const NSTimeInterval kLaunchTimeout = 10.0;
   /* A finish already on its way belongs to the search stopped here, not
    * to one that starts next. */
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(finish) object:nil];
+  [self dropIndexRunner];
   [self dropTool];
   [flushTimer invalidate];
   DESTROY(flushTimer);
@@ -133,6 +198,7 @@ static const NSTimeInterval kLaunchTimeout = 10.0;
     return;
   }
   [self flush:nil];
+  [self dropIndexRunner];
   [self dropTool];
   [flushTimer invalidate];
   DESTROY(flushTimer);
