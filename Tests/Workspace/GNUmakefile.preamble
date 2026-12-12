@@ -137,3 +137,9 @@ t_GWVolumeNaming_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui
 # to see what its +load leaves done before main.
 t_AppImageLoadCost_TOOL_LIBS += $(GW_FSNODE) -lgnustep-gui $(GW_SQUASHFS_LIBS)
 t_AppImageLoadCost_OBJCFLAGS += $(GW_SQUASHFS_FLAGS)
+
+# What the completion field of Go to Folder and Connect to Server suggests.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Dialogs
+t_CompletionFieldFolders_OBJC_FILES += ../../Workspace/Dialogs/CompletionField.m
+t_CompletionFieldFolders_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                      -lFSNode -lgnustep-gui

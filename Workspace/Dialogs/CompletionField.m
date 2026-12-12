@@ -94,6 +94,11 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
   controller = aController;
 }
 
+- (void)setCompletionKind:(CompletionFieldKind)kind
+{
+  completionKind = kind;
+}
+
 - (id)initWithCoder: (NSCoder *) coder
 {
   self = [super initWithCoder: coder];  
@@ -126,10 +131,12 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
 }
 
 /* Finds the first directory entry under parent that begins with prefix
- * (ignoring exact matches), or the exact name when it is a directory. */
+ * (ignoring exact matches), or the exact name when it is a directory.
+ * With foldersOnly, entries that are not folders are passed over. */
 - (NSString *)firstPathCompletionForPrefix:(NSString *)prefix
                                      inDir:(NSString *)dir
                             pathSeparator:(NSString *)sep
+                               foldersOnly:(BOOL)foldersOnly
 {
   NSArray *contents = CompletionCachedContents(fm, dir);
   if (contents == nil || [contents count] == 0)
@@ -140,6 +147,14 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
     {
       if ([name hasPrefix: prefix] && ![name isEqualToString: prefix])
         {
+          BOOL isDir = NO;
+
+          if (foldersOnly
+              && !([fm fileExistsAtPath: [dir stringByAppendingPathComponent: name]
+                            isDirectory: &isDir] && isDir))
+            {
+              continue;
+            }
           candidate = name;
           break;
         }
@@ -168,10 +183,21 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
  * Returns the full completed text (user text + suffix), or nil. */
 - (NSString *)completionForText:(NSString *)text
 {
-  if (text == nil || [text length] == 0)
+  if (text == nil || [text length] == 0 || completionKind == CompletionFieldNothing)
     return nil;
 
   NSString *sep = path_separator();
+  BOOL foldersOnly = (completionKind == CompletionFieldFolders);
+
+  /* Go to Folder looks for a relative path in the home folder, so that is
+   * where it is completed. */
+  if (foldersOnly && ![text hasPrefix: sep] && ![text hasPrefix: @"~"])
+    {
+      NSString *home = [NSHomeDirectory() stringByAppendingString: sep];
+      NSString *full = [self completionForText: [home stringByAppendingString: text]];
+
+      return [full hasPrefix: home] ? [full substringFromIndex: [home length]] : nil;
+    }
 
   if ([text hasPrefix: sep] || [text hasPrefix: @"~"] ||
       [text hasPrefix: @"."] || [text rangeOfString: sep].location != NSNotFound)
@@ -187,13 +213,19 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
 
       completed = [self firstPathCompletionForPrefix: last
                                                inDir: parent
-                                      pathSeparator: sep];
+                                      pathSeparator: sep
+                                         foldersOnly: foldersOnly];
       if (completed == nil)
         return nil;
 
       /* Rebuild the path from the expanded parent and the completed name,
        * collapsing the tilde back if we started with one. */
-      NSString *full = [parent stringByAppendingPathComponent: completed];
+      /* Joined by hand: -stringByAppendingPathComponent: would drop the
+       * separator that tells a folder from a file and lets the user go on
+       * typing inside it. */
+      NSString *full = [parent hasSuffix: sep]
+        ? [parent stringByAppendingString: completed]
+        : [NSString stringWithFormat: @"%@%@%@", parent, sep, completed];
       if ([full hasPrefix: NSHomeDirectory()] && [text hasPrefix: @"~"])
         {
           NSString *rest = [full substringFromIndex: [NSHomeDirectory() length]];
@@ -254,7 +286,7 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
 - (NSString *)completionForTextIncludingPath:(NSString *)text
 {
   NSString *completed = [self completionForText: text];
-  if (completed)
+  if (completed || completionKind != CompletionFieldCommands)
     return completed;
 
   NSString *pathEnv = [[[NSProcessInfo processInfo] environment] objectForKey: @"PATH"];

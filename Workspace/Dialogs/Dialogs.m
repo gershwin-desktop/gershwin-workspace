@@ -190,6 +190,11 @@
   return [editField typedText];
 }
 
+- (void)setCompletionKind:(NSInteger)kind
+{
+  [editField setCompletionKind: (CompletionFieldKind)kind];
+}
+
 - (NSControlStateValue)switchButtonState
 {
   if (useSwitch)

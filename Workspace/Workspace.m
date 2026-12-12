@@ -27,6 +27,7 @@
 
 #import <objc/runtime.h>
 #import "GWRecentFolders.h"
+#import "CompletionField.h"
 
 /* the following for getrlimit */
 #include <sys/types.h>
@@ -4049,6 +4050,18 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 }
 
 
+/* The folder a path typed in Go to Folder names: a relative one is in the
+ * home folder, where its typeahead completes it. */
+static NSString *GWGoToFolderPath(NSString *typed)
+{
+  NSString *path = [typed stringByExpandingTildeInPath];
+
+  if ([path isAbsolutePath] == NO) {
+    path = [NSHomeDirectory() stringByAppendingPathComponent: path];
+  }
+  return [path stringByStandardizingPath];
+}
+
 - (void)goToFolder:(id)sender
 {
   /* Start with an empty field so the user types the path (or relies on the
@@ -4056,17 +4069,17 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   GWDialog *dialog = [[GWDialog alloc] initWithTitle: _(@"Go to Folder:")
                                              editText: @""
                                           switchTitle: nil];
+  [dialog setCompletionKind: CompletionFieldFolders];
   [dialog setValidator: ^BOOL(NSString *path) {
     if ([path length] == 0) return NO;
     BOOL isDir = NO;
-    return ([fm fileExistsAtPath: [path stringByExpandingTildeInPath]
-                     isDirectory: &isDir] && isDir);
+    return ([fm fileExistsAtPath: GWGoToFolderPath(path) isDirectory: &isDir] && isDir);
   }];
 
   if ([dialog runModal] == NSAlertDefaultReturn) {
     NSString *path = [dialog getEditFieldText];
     if ([path length] > 0) {
-      [self openSelectedPaths: [NSArray arrayWithObject: [path stringByExpandingTildeInPath]]
+      [self openSelectedPaths: [NSArray arrayWithObject: GWGoToFolderPath(path)]
                     newViewer: YES];
     }
   }
@@ -4156,6 +4169,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   GWDialog *dialog = [[GWDialog alloc] initWithTitle: _(@"Connect to Server:") 
                                              editText: @"sftp://"
                                           switchTitle: nil];
+  [dialog setCompletionKind: CompletionFieldNothing];
   NSModalResponse response = [dialog runModal];
   
   if (response == NSAlertDefaultReturn) {
