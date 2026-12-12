@@ -141,6 +141,10 @@
 
 - (void)indexedDirectoriesChanged:(NSNotification *)notification;
 
+/** Applies the indexed and excluded folders and the indexing switch
+    that GSMetadataIndexedDirectoriesChanged carried in info. */
+- (void)applyIndexedDirectories:(NSDictionary *)info;
+
 - (BOOL)synchronizePathsStatus:(BOOL)onstart;
 
 - (NSArray *)readPathsStatus;

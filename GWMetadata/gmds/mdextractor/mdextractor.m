@@ -271,8 +271,18 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
 
 - (void)indexedDirectoriesChanged:(NSNotification *)notification
 {
+  /* The notification also arrives while a database transaction waits
+     for Workspace to name a file type. Applied there, the removal of a
+     folder fails and lists are changed while being walked, so wait for
+     the run loop to be back in the default mode. */
+  [self performSelector: @selector(applyIndexedDirectories:)
+             withObject: [notification userInfo]
+             afterDelay: 0.0];
+}
+
+- (void)applyIndexedDirectories:(NSDictionary *)info
+{
   CREATE_AUTORELEASE_POOL(arp);
-  NSDictionary *info = [notification userInfo];
   NSArray *indexable = [info objectForKey: @"GSMetadataIndexablePaths"];
   NSArray *excluded = [info objectForKey: @"GSMetadataExcludedPaths"];
   NSArray *suffixes = [info objectForKey: @"GSMetadataExcludedSuffixes"];
