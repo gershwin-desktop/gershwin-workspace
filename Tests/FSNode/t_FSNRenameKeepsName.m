@@ -72,6 +72,10 @@ int main(void)
   renamer = [FSNRenameController sharedController];
   PASS([renamer beginRenameOfRep:[[view selectedReps] lastObject] inHost:view],
        "renaming the selected icon begins");
+  /* A folder watcher reporting the item just created lays the view out
+   * again a moment after its name was opened for typing. */
+  [view tile];
+  PASS([renamer isEditingInHost:view], "laying the view out again leaves the name open for typing");
   [renamer commitActiveEditing];
 
   [view selectRepsOfPaths:[NSArray arrayWithObject:[dir stringByAppendingPathComponent:@"Letter"]]];

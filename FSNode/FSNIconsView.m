@@ -4445,6 +4445,24 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (void)updateNameEditor
 {
+  /* A layout pass while a name is being typed (a folder watcher reporting
+   * the item just created, say) moves the field along with its icon and
+   * keeps what was typed. */
+  if ([[FSNRenameController sharedController] isEditingInHost: self]
+      && editIcon != nil && [icons containsObject: editIcon])
+    {
+      NSRect labr = [self convertRect: [editIcon labelRect] fromView: editIcon];
+      NSRect edrect = [nameEditor frame];
+      CGFloat dx = ([editIcon iconPosition] == NSImageAbove)
+                     ? NSMidX(labr) - NSMidX(edrect)
+                     : NSMinX(labr) - NSMinX(edrect);
+
+      edrect.origin.x += dx;
+      edrect.origin.y += NSMidY(labr) - NSMidY(edrect);
+      [nameEditor setFrame: NSIntegralRect(edrect)];
+      return;
+    }
+
   [self stopRepNameEditing];
 
   if (lastSelection && ([lastSelection count] == 1))
