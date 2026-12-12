@@ -115,6 +115,7 @@
   float bounceGravity;
   int pauseCounter;  /* Tracks pause between bounces (counts down in timer frames) */
   NSTimeInterval bounceStart;  /* When the bounce began, for the launch timeout */
+  NSTimeInterval lastLivenessCheck;  /* When the bounce last asked for the process */
 
   /* Unity Launcher API state */
   int64_t badgeCount;

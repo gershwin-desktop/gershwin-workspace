@@ -106,3 +106,8 @@ t_DockDragRemoval_LDFLAGS += -Wl,--unresolved-symbols=ignore-all
 # in the test itself.
 t_DockStackPointer_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                 -lFSNode -lgnustep-gui -lX11
+
+# t_DockBounceLiveness: the throttle of the bounce's process check (Dock.h)
+# and the process name match of GWProcessMonitor.
+t_DockBounceLiveness_OBJC_FILES += ../../Workspace/GWProcessMonitor.m \
+                                   ../../Workspace/GWProcessOwnership.m

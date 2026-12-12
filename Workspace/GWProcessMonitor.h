@@ -21,6 +21,16 @@
  * (which only fire for GNUstep apps cleanly launched via NSWorkspace)
  * and avoids the PID-reuse race inherent to kill(pid,0) polling.
  */
+/**
+ * Whether a process name as the kernel reports it names the application
+ * appName, ignoring case.  The kernel keeps at most nameLimit characters of
+ * a name, so a process name of exactly that length matches an application
+ * whose name starts with it.  A part of the name is not enough: the process
+ * "sh" is not the application "Finish".
+ */
+BOOL GWProcessNameMatches(NSString *processName, NSString *appName,
+                          NSUInteger nameLimit);
+
 @interface GWProcessMonitor : NSObject
 
 + (instancetype)sharedMonitor;
@@ -42,7 +52,7 @@
 
 /**
  * Synchronously check whether a process or any direct child of it is still
- * running.  Used as a lightweight poll (e.g. once per dock bounce iteration)
+ * running.  Used as a lightweight poll (e.g. by the Dock while an icon bounces)
  * as a complement to the event-driven addPID: monitoring, so a process that
  * dies while an animation is in flight can be detected immediately.
  */

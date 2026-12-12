@@ -1181,6 +1181,7 @@ DockLipLightGradient(void)
   bounceVelocity = 6.32;  /* Initial upward velocity for 20px bounce height */
   bounceOffset = 0.0;
   bounceStart = [NSDate timeIntervalSinceReferenceDate];
+  lastLivenessCheck = 0.0;
   
   /* Create a timer to update the animation 30 times per second (half as fast) */
   if (!bounceTimer) {
@@ -1291,7 +1292,16 @@ DockLipLightGradient(void)
    * normally removes the icon the instant the exact PID exits, but that only
    * covers the registered PID; this poll covers launcher chains where the
    * dock PID is a wrapper. */
-  if (appPID > 0
+  /* Both checks below walk the process table, so they run a few times a
+   * second rather than on every animation frame. */
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  BOOL checkLiveness = DockBounceShouldCheckLiveness(now, lastLivenessCheck);
+  if (checkLiveness)
+    {
+      lastLivenessCheck = now;
+    }
+
+  if (checkLiveness && appPID > 0
       && [[GWProcessMonitor sharedMonitor] processOrChildrenAlive: appPID] == NO)
     {
       [self handleLaunchEvent: DockLaunchEventEnded];
@@ -1309,11 +1319,11 @@ DockLipLightGradient(void)
   /* A launch that fails leaves no process to watch: the launch notification
    * fires before NSWorkspace checks the binary, appPID stays 0, and the
    * dead-process check above is skipped - so the icon would bounce forever.
-   * Give the app a short grace period to spawn a process, then check by name
-   * on every iteration: a missing binary never spawns one, so the bounce
-   * stops a moment after the grace period instead of hopping indefinitely. */
-  if (appPID <= 0
-      && ([NSDate timeIntervalSinceReferenceDate] - bounceStart) > 2.0
+   * Give the app a short grace period to spawn a process, then check by name:
+   * a missing binary never spawns one, so the bounce stops a moment after the
+   * grace period instead of hopping indefinitely. */
+  if (checkLiveness && appPID <= 0
+      && (now - bounceStart) > 2.0
       && [[GWProcessMonitor sharedMonitor] processNamedAlive: appName] == NO)
     {
       [self handleLaunchEvent: DockLaunchEventEnded];
