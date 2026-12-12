@@ -63,24 +63,54 @@ static const float folderInner[] = { .085,.245, .37,.245, .45,.325, .915,.325,
 #define BADGE_TOP 0.62f
 #define BADGE_SIDE 0.30f
 
-/* The arrow points up and to the right: drawn pointing right with its
- * middle at the origin, a unit long, then turned by 45 degrees, scaled
- * and moved to cx, cy. */
+/* The arrow leaves the lower left of the badge to the right and bows up
+ * to point at its upper right: a shaft along a curve and a head on its
+ * end, in the unit badge with y pointing down. */
+#define SHAFT_STEPS 9
+
+/* The point of the shaft's curve at t from 0 to 1, and its direction
+ * there as a unit vector: a quadratic curve from the tail through a
+ * control point below the head, so it first runs right, then turns up. */
 static void
-arrowPoints(float *out, float cx, float cy, float scale)
+curvePoint(float t, float *x, float *y, float *dx, float *dy)
 {
-  static const float local[] = { -.5,-.12, .1,-.12, .1,-.32, .5,0,
-				 .1,.32, .1,.12, -.5,.12 };
-  const float c = 0.70710678f * scale;
+  static const float p0[2] = { .14, .84 }, p1[2] = { .44, .84 }, p2[2] = { .60, .50 };
+  float u = 1 - t;
+  float len;
+
+  *x = u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0];
+  *y = u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1];
+  *dx = u * (p1[0] - p0[0]) + t * (p2[0] - p1[0]);
+  *dy = u * (p1[1] - p0[1]) + t * (p2[1] - p1[1]);
+  len = sqrtf(*dx * *dx + *dy * *dy);
+  *dx /= len;
+  *dy /= len;
+}
+
+static void
+arrowPoints(float *shaft, float *head, float left, float top, float side)
+{
+  const float half = .07f;
+  float x, y, dx, dy;
   int i;
 
-  for (i = 0; i < 7; i++)
+  for (i = 0; i < SHAFT_STEPS; i++)
     {
-      float x = local[2 * i], y = local[2 * i + 1];
+      int back = 2 * SHAFT_STEPS - 1 - i;
 
-      out[2 * i] = cx + c * x + c * y;
-      out[2 * i + 1] = cy - c * x + c * y;
+      curvePoint((float)i / (SHAFT_STEPS - 1), &x, &y, &dx, &dy);
+      shaft[2 * i] = left + side * (x - dy * half);
+      shaft[2 * i + 1] = top + side * (y + dx * half);
+      shaft[2 * back] = left + side * (x + dy * half);
+      shaft[2 * back + 1] = top + side * (y - dx * half);
     }
+  /* The head: a triangle on the end of the shaft, along its direction. */
+  head[0] = left + side * (x + dx * .34f);
+  head[1] = top + side * (y + dy * .34f);
+  head[2] = left + side * (x - dy * .24f);
+  head[3] = top + side * (y + dx * .24f);
+  head[4] = left + side * (x + dy * .24f);
+  head[5] = top + side * (y - dx * .24f);
 }
 
 static void
@@ -96,10 +126,11 @@ squarePoints(float *out, float left, float top, float side)
 typedef struct {
   float frame[8];
   float paper[8];
-  float arrow[14];
+  float shaft[4 * SHAFT_STEPS];
+  float head[6];
 } BadgePoints;
 
-/* The badge - a grey framed white square with a black arrow - with its
+/* The badge - a grey framed white square with a grey arrow - with its
  * top left corner at left, top and the given side, in the unit square;
  * adds its shapes after the n already in shapes and returns the new
  * count. */
@@ -109,10 +140,11 @@ static int addBadge(Shape *shapes, int n, BadgePoints *pts, float left, float to
 
   squarePoints(pts->frame, left, top, side);
   squarePoints(pts->paper, left + inset, top + inset, side - 2 * inset);
-  arrowPoints(pts->arrow, left + side / 2, top + side / 2, side * 0.78f);
+  arrowPoints(pts->shaft, pts->head, left, top, side);
   setPoly(&shapes[n++], pts->frame, 4, 110, 110, 110);
   setPoly(&shapes[n++], pts->paper, 4, 255, 255, 255);
-  setPoly(&shapes[n++], pts->arrow, 7, 20, 20, 20);
+  setPoly(&shapes[n++], pts->shaft, 2 * SHAFT_STEPS, 90, 90, 90);
+  setPoly(&shapes[n++], pts->head, 3, 90, 90, 90);
   return n;
 }
 
