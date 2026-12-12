@@ -4,10 +4,11 @@
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
  */
 
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "FSNode.h"
 #import "FSNKindNames.h"
+#import "FSNFunctions.h"
 #include "../../Inspector/SummaryInfoModel.m"
 
 /* Stands for Workspace: records what it was asked and labels like it does. */
@@ -76,6 +77,17 @@ int main(void)
   PASS([m itemCount] == 4 && [m folderCount] == 1, "counts items and folders");
   PASS([m containedItemCount] == 2, "counts what the folders hold, links included");
   PASS([m totalBytes] == 6300, "total size includes the content of folders, not links");
+  {
+    NSArray *files = [NSArray arrayWithObjects: a, b, c, [dir stringByAppendingPathComponent: @"inner.bin"],
+                              [dir stringByAppendingPathComponent: @"link"], nil];
+    unsigned long long onDisk = 0;
+    NSUInteger i;
+
+    for (i = 0; i < [files count]; i++)
+      onDisk += FSNAllocatedSizeOfPath([files objectAtIndex: i]);
+    PASS([m allocatedBytes] == onDisk,
+         "the size on disk counts every item that is not a folder, as the list view's folder sizes do");
+  }
   /* The kinds are the ones the list view's Kind column shows. */
   {
     NSString *txt = [[FSNode nodeWithPath: a] typeDescription];
@@ -133,6 +145,9 @@ int main(void)
   [m release];
 
   PASS_EQUAL([SummaryInfoModel descriptionForByteCount: 12], @"12 bytes", "small size");
+  PASS_EQUAL([SummaryInfoModel descriptionForByteCount: 2 onDisk: 4096],
+             ([NSString stringWithFormat: @"%@ on disk (2 bytes)", FSNFinderSizeDescription(4096, nil)]),
+             "a size is the space on disk, as in the list, then the exact byte count");
   /* the grouping separator follows the user's locale */
   {
     NSString *big = [SummaryInfoModel descriptionForByteCount: 1500000];

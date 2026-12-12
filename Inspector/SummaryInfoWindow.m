@@ -85,7 +85,8 @@
       return;
     }
   [_sizeValue setStringValue:
-     [SummaryInfoModel descriptionForByteCount: [model totalBytes]]];
+     [SummaryInfoModel descriptionForByteCount: [model totalBytes]
+                                        onDisk: [model allocatedBytes]]];
   [_kindsValue setStringValue: [self kindsDescription]];
   [self fillLabelPopUp];
   [_labelPopUp setEnabled: YES];

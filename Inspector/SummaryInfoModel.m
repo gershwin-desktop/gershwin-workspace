@@ -7,6 +7,7 @@
 #import "SummaryInfoModel.h"
 #import "FinderInfoModel.h"
 #import "FSNode.h"
+#import "FSNFunctions.h"
 
 @implementation SummaryInfoModel
 
@@ -14,6 +15,7 @@
 @synthesize folderCount = _folderCount;
 @synthesize containedItemCount = _containedCount;
 @synthesize totalBytes = _totalBytes;
+@synthesize allocatedBytes = _allocatedBytes;
 @synthesize finished = _finished;
 @synthesize kinds = _kinds;
 @synthesize commonLabel = _commonLabel;
@@ -69,6 +71,10 @@
         {
           sum += [a fileSize];
         }
+      if ([[a fileType] isEqual: NSFileTypeDirectory] == NO)
+        {
+          _allocatedBytes += FSNAllocatedSizeOfPath ([path stringByAppendingPathComponent: sub]);
+        }
     }
   return sum;
 }
@@ -98,9 +104,13 @@
           _folderCount++;
           _totalBytes += [self bytesBelow: path];
         }
-      else if ([type isEqual: NSFileTypeRegular])
+      else
         {
-          _totalBytes += [a fileSize];
+          if ([type isEqual: NSFileTypeRegular])
+            {
+              _totalBytes += [a fileSize];
+            }
+          _allocatedBytes += FSNAllocatedSizeOfPath (path);
         }
       n = [_kinds objectForKey: kind];
       [_kinds setObject: [NSNumber numberWithUnsignedInteger: [n unsignedIntegerValue] + 1]
@@ -208,6 +218,17 @@
   return [NSString stringWithFormat:
             NSLocalizedString(@"%.1f %s (%@ bytes)", @"Size, human readable and exact"),
             v, units[u], exact];
+}
+
++ (NSString *)descriptionForByteCount:(unsigned long long)bytes onDisk:(unsigned long long)onDisk
+{
+  NSNumberFormatter *nf = [[NSNumberFormatter new] autorelease];
+
+  [nf setNumberStyle: NSNumberFormatterDecimalStyle];
+  return [NSString stringWithFormat: NSLocalizedString(@"%@ on disk (%@ bytes)",
+                                                       @"Size on disk and exact"),
+            FSNFinderSizeDescription (onDisk, nil),
+            [nf stringFromNumber: [NSNumber numberWithUnsignedLongLong: bytes]]];
 }
 
 @end

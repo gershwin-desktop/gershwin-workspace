@@ -630,8 +630,12 @@ static NSString *accessTitle(InfoAccess access)
     [_headerSize setStringValue:FSNFinderSizeDescription(used, nil)];
   }
   else if ([_info isDirectory] == NO) {
-    [_sizeValue setStringValue:[SummaryInfoModel descriptionForByteCount:[_info fileSize]]];
-    [_headerSize setStringValue:FSNFinderSizeDescription([_info fileSize], nil)];
+    /* The header gives the size the list view's Size column does. */
+    unsigned long long onDisk = FSNAllocatedSizeOfPath(_path);
+
+    [_sizeValue setStringValue:[SummaryInfoModel descriptionForByteCount:[_info fileSize]
+                                                                  onDisk:onDisk]];
+    [_headerSize setStringValue:FSNFinderSizeDescription(onDisk, nil)];
   }
 
   [_labelPopUp setLabelItemsSelecting:finder ? [finder labelNumber] : 0];
@@ -704,9 +708,10 @@ static NSString *accessTitle(InfoAccess access)
       setStringValue:[NSString stringWithFormat:NSLocalizedString(@"%@ for %lu items",
                                                                   @"Info folder size"),
                                                 [SummaryInfoModel
-                                                    descriptionForByteCount:[sizer totalBytes]],
+                                                    descriptionForByteCount:[sizer totalBytes]
+                                                                     onDisk:[sizer allocatedBytes]],
                                                 (unsigned long)[sizer containedItemCount]]];
-  [_headerSize setStringValue:FSNFinderSizeDescription([sizer totalBytes], nil)];
+  [_headerSize setStringValue:FSNFinderSizeDescription([sizer allocatedBytes], nil)];
 }
 
 #pragma mark - Actions
