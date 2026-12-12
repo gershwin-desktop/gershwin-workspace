@@ -45,22 +45,46 @@ static NSString *unescapedMountField(NSString *field)
   return out;
 }
 
-NSString *FSNFUSESubtypeOfMountPoint(NSString *mountPoint, NSString *mounts)
+NSArray *FSNMountEntriesInTable(NSString *mounts)
 {
+  NSMutableArray *entries = [NSMutableArray array];
   NSString *line;
 
-  if (mountPoint == nil || mounts == nil) {
-    return nil;
-  }
   for (line in [mounts componentsSeparatedByString:@"\n"]) {
-    NSArray *fields = [line componentsSeparatedByString:@" "];
-    NSString *type;
+    NSMutableArray *fields =
+        [[[line componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]
+            mutableCopy] autorelease];
 
-    if ([fields count] < 3 ||
-        [unescapedMountField([fields objectAtIndex:1]) isEqual:mountPoint] == NO) {
+    [fields removeObject:@""];
+    if ([fields count] < 3 || [line hasPrefix:@"#"]) {
       continue;
     }
-    type = [fields objectAtIndex:2];
+    [entries
+        addObject:[NSDictionary
+                      dictionaryWithObjectsAndKeys:unescapedMountField([fields objectAtIndex:1]),
+                                                   @"mountPoint",
+                                                   unescapedMountField([fields objectAtIndex:0]),
+                                                   @"source",
+                                                   unescapedMountField([fields objectAtIndex:2]),
+                                                   @"fsType", nil]];
+  }
+  return entries;
+}
+
+NSString *FSNFUSESubtypeOfMountPoint(NSString *mountPoint, NSString *mounts)
+{
+  NSDictionary *entry;
+
+  if (mountPoint == nil) {
+    return nil;
+  }
+  for (entry in FSNMountEntriesInTable(mounts)) {
+    NSString *type;
+
+    if ([[entry objectForKey:@"mountPoint"] isEqual:mountPoint] == NO) {
+      continue;
+    }
+    type = [entry objectForKey:@"fsType"];
     if ([type isEqual:@"fuse"] || [type isEqual:@"fuseblk"]) {
       return @"";
     }

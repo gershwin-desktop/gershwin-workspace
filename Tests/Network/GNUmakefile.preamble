@@ -26,6 +26,7 @@ t_SMBHostCacheExpiry_OBJC_FILES += ../../Workspace/Network/SMBDiscovery.m \
 # A mount made on a worker is recorded on the main thread.
 t_NetworkMountOnMainThread_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManager.m \
                                          ../../Workspace/FileViewer/GWVolumeID.m \
+                                         ../../FSNode/FSNMountTable.m \
                                          ../../Workspace/Network/NetworkServiceItem.m \
                                          ../../Workspace/Network/SFTPMount.m \
                                          ../../Workspace/AVFSMount.m \
@@ -48,13 +49,15 @@ t_SFTPHostKeys_OBJC_FILES += ../../Workspace/Network/SFTPMount.m \
                              ../../Workspace/Network/NetworkServiceItem.m \
                              ../../Workspace/GWToolPath.m \
                              ../../Workspace/GWUnmountHelper.m \
-                             ../../Workspace/FileViewer/GWVolumeID.m
+                             ../../Workspace/FileViewer/GWVolumeID.m \
+                             ../../FSNode/FSNMountTable.m
 # GWUnmountHelper.m ejects through AppKit's NSWorkspace.
 t_SFTPHostKeys_TOOL_LIBS += -lgnustep-gui
 
 # The network volumes read the mount table GWVolumeID reads.
 t_NetworkMountTable_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManager.m \
                                   ../../Workspace/FileViewer/GWVolumeID.m \
+                                  ../../FSNode/FSNMountTable.m \
                                   ../../Workspace/Network/NetworkServiceItem.m \
                                   ../../Workspace/Network/SFTPMount.m \
                                   ../../Workspace/AVFSMount.m \
@@ -68,6 +71,7 @@ t_NetworkMountTable_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curren
 # Ejecting a network volume is quick.
 t_NetworkUnmountIsQuick_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManager.m \
                                       ../../Workspace/FileViewer/GWVolumeID.m \
+                                      ../../FSNode/FSNMountTable.m \
                                       ../../Workspace/Network/NetworkServiceItem.m \
                                       ../../Workspace/Network/SFTPMount.m \
                                       ../../Workspace/AVFSMount.m \
@@ -82,6 +86,7 @@ t_NetworkUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cu
 t_DiskImageUnmountIsQuick_OBJC_FILES += ../../Workspace/VolumeManager.m \
                                         ../../Workspace/GWUnmountHelper.m \
                                         ../../Workspace/FileViewer/GWVolumeID.m \
+                                        ../../FSNode/FSNMountTable.m \
                                         ../../Workspace/AVFSMount.m \
                                         ../../Workspace/GWToolPath.m \
                                         Stubs/WorkspaceStub.m

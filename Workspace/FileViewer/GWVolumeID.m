@@ -8,6 +8,7 @@
  */
 
 #import "GWVolumeID.h"
+#import "FSNMountTable.h"
 /* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
    library calls here take narrow strings, so use the UTF-8 form there. On
    the other platforms this is the plain -fileSystemRepresentation call. */
@@ -48,9 +49,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 #elif defined(__linux__)
 #import <sys/statfs.h>
 #import <mntent.h>       /* getmntent / setmntent — portable mount table */
-#ifndef _PATH_MOUNTED
-#define _PATH_MOUNTED "/etc/mtab"
-#endif
 #else
 /* BSDs and macOS: struct statfs via <sys/param.h> + <sys/mount.h>;
  * getmntinfo() enumerates the mount table. */
@@ -109,19 +107,28 @@ static NSMutableDictionary *sVolumeIDCache = nil;
 /* ------------------------------------------------------------------ */
 
 /**
- * Read every entry of the mount table at @p tablePath (Linux: getmntent;
- * nil means the live table, GW_LIVE_MOUNT_TABLE) or of the live kernel
- * table (BSDs: getmntinfo, @p tablePath ignored - there is no on-disk file
- * to point it at there). Returns one { mountPoint, source, fsType }
+ * Read every entry of the mount table in the file at @p tablePath, or with
+ * NULL of the live table (getmntent on GW_LIVE_MOUNT_TABLE on Linux,
+ * getmntinfo on the BSDs). Returns one { mountPoint, source, fsType }
  * dictionary per entry, or nil if the table could not be opened. Never
  * calls statfs/statvfs/stat/access on any of the mount points it lists -
  * it only reads the table itself.
  */
 static NSArray *allMountEntries(const char *tablePath)
 {
+  /* A table given as a file reads the same on every system; the BSDs have
+   * none of their own, only getmntinfo below. */
+  if (tablePath != NULL)
+    {
+      NSString *text = [NSString stringWithContentsOfFile:
+                                   [NSString stringWithUTF8String: tablePath]
+                                                 encoding: NSUTF8StringEncoding
+                                                    error: NULL];
+
+      return text ? FSNMountEntriesInTable (text) : nil;
+    }
 #if defined(__linux__)
-  const char *path = tablePath ? tablePath : GW_LIVE_MOUNT_TABLE;
-  FILE *mt = setmntent(path, "r");
+  FILE *mt = setmntent(GW_LIVE_MOUNT_TABLE, "r");
   if (mt == NULL) return nil;
 
   NSMutableArray *entries = [NSMutableArray array];
@@ -171,16 +178,7 @@ static NSDictionary *mountInfoForPath(NSString *path)
   if (cpath == NULL) return nil;
   size_t plen = strlen(cpath);
 
-  /* Existing per-path lookups have always read /etc/mtab (_PATH_MOUNTED) on
-   * Linux; kept exactly as before so this refactor changes no behavior
-   * here, only removes the duplicated getmntent loop. */
-  NSArray *entries = allMountEntries(
-#if defined(__linux__)
-    _PATH_MOUNTED
-#else
-    NULL
-#endif
-  );
+  NSArray *entries = allMountEntries(NULL);
   if (entries == nil) return nil;
 
   NSString *bestMount = nil, *bestSource = nil, *bestType = nil;

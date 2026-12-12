@@ -23,6 +23,18 @@ int main(void)
                      @"/dev/fuse /Volumes/Plain fuse rw 0 0\n"
                      @"proc /proc proc rw 0 0\n";
 
+  {
+    NSArray *entries = FSNMountEntriesInTable(mounts);
+    NSDictionary *sftp = [entries objectAtIndex:2];
+
+    PASS([entries count] == 6, "every line of the table is an entry");
+    PASS_EQUAL([sftp objectForKey:@"mountPoint"], @"/Volumes/SFTP Server",
+               "an entry's mount point has its escaped space back");
+    PASS_EQUAL([sftp objectForKey:@"source"], @"user@host:/", "and its source");
+    PASS_EQUAL([sftp objectForKey:@"fsType"], @"fuse.sshfs", "and its type");
+    PASS([FSNMountEntriesInTable(nil) count] == 0, "no table has no entries");
+  }
+
   PASS_EQUAL(FSNFUSESubtypeOfMountPoint(@"/Volumes/disc", mounts), @"fuseiso",
              "a fuseiso mount names its helper");
   PASS_EQUAL(FSNFUSESubtypeOfMountPoint(@"/Volumes/SFTP Server", mounts), @"sshfs",

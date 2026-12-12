@@ -13,6 +13,11 @@
  * system has none (the BSDs). */
 NSString *FSNCurrentMountTable(void);
 
+/** The entries of a mount table in the /proc/mounts and fstab format, one
+ * { mountPoint, source, fsType } dictionary per line, with the escapes the
+ * table writes for spaces and the like undone; empty for no table. */
+NSArray *FSNMountEntriesInTable(NSString *mounts);
+
 /** For a FUSE mount at mountPoint in mounts (the /proc/mounts format), the
  * name of the program behind it ("sshfs" for "fuse.sshfs"); an empty
  * string for a FUSE mount that names none; nil when mountPoint is not a
