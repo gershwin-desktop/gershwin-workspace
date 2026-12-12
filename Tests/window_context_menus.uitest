@@ -1,0 +1,84 @@
+#!/usr/bin/env run_uitest
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# The context menus of a folder window must act on that window, and one click
+# on an item of one of their submenus must carry it out.
+#
+# Both menus are driven with real pointer events: `rightclick` opens the menu,
+# `hover` opens a submenu and `click menuitem` presses on the item where it is
+# drawn.  That matters here.  While a context menu is open no window of the
+# application is key, so a command that looks for "the key window" finds
+# none; dispatching the item in-process would run it in a state no user ever
+# sees, and the bug would go unnoticed.
+#
+# Checked from the outside, on the files themselves:
+# 1. Label > Green on a file's icon stores the green label with the file
+#    (label 2 in bits 1-3 of byte 9 of its Finder info).
+# 2. Clean Up By on the window's empty area rearranges that window: by Name
+#    the file Alpha.txt comes first, by Kind the folder Zeta does.
+#
+# Leaves the computer as it was found: the window is closed and the scratch
+# folder removed.
+#
+# Run with: run_uitest Tests/window_context_menus.uitest
+activate application "Workspace"
+
+# Self-healing start: a run that stopped half way leaves its window open.
+if window "uitest-menus-${home}"
+  close window "uitest-menus-${home}"
+  wait until not exists window "uitest-menus-${home}"
+end
+
+# Fixture: a folder holding a subfolder and two files, unique per user.
+shell "rm -rf /tmp/uitest-menus-${home} && mkdir -p /tmp/uitest-menus-${home}/Zeta && touch /tmp/uitest-menus-${home}/Alpha.txt /tmp/uitest-menus-${home}/Labelled.txt"
+
+select menu "Go/Go to Folder..."
+wait until modal
+type "/tmp/uitest-menus-${home}"
+press Return
+wait until window "uitest-menus-${home}" timeout 15s
+select menu "View/as Icons"
+wait until "Labelled.txt" in window "uitest-menus-${home}"
+wait until "Zeta" in window "uitest-menus-${home}"
+
+# 1. The label chosen from an icon's context menu is stored with the file.
+rightclick "Labelled.txt" in window "uitest-menus-${home}"
+wait until menuitem "Label"
+hover menuitem "Label"
+wait until menuitem "Green"
+click menuitem "Green"
+wait until not exists menuitem "Label"
+shell "python3 -c 'import os,sys; d=os.getxattr(sys.argv[1], sys.argv[2]); sys.exit(0 if ((d[9] >> 1) & 7) == 2 else 1)' /tmp/uitest-menus-${home}/Labelled.txt user.com.apple.FinderInfo"
+
+# 2. Clean Up By from the window's own context menu acts on this window.
+#    The order is read from the icons' places on screen.
+
+rightclick window "uitest-menus-${home}"
+wait until menuitem "Clean Up By"
+hover menuitem "Clean Up By"
+wait until menuitem "Name"
+click menuitem "Name"
+wait until not exists menuitem "Clean Up By"
+shell "sh ${testdir}/Fixtures/icon_ahead_of.sh uitest-menus-${home} Alpha.txt Zeta"
+
+rightclick window "uitest-menus-${home}"
+wait until menuitem "Clean Up By"
+hover menuitem "Clean Up By"
+wait until menuitem "Kind"
+click menuitem "Kind"
+wait until not exists menuitem "Clean Up By"
+shell "sh ${testdir}/Fixtures/icon_ahead_of.sh uitest-menus-${home} Zeta Alpha.txt"
+
+# Clean Up By also sets the order new windows use; put back the usual one.
+rightclick window "uitest-menus-${home}"
+wait until menuitem "Clean Up By"
+hover menuitem "Clean Up By"
+wait until menuitem "Name"
+click menuitem "Name"
+wait until not exists menuitem "Clean Up By"
+
+close window "uitest-menus-${home}"
+wait until not exists window "uitest-menus-${home}"
+shell "rm -rf /tmp/uitest-menus-${home}"
+
+log "folder window context menus act on that window with a single click"
