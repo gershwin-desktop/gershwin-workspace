@@ -50,3 +50,4 @@ ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Inspector/Inspector.framework/V
 t_InfoWindowPreview_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
 t_InfoWindowComments_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
 t_InfoWindowCascade_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
+t_InfoWindowFocus_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui

@@ -578,6 +578,12 @@ static NSString *accessTitle(InfoAccess access)
     [self addSection:key body:body open:[open containsObject:key]];
   }
   [self layoutSections];
+  /* A window that becomes key with nothing focused would focus the first
+   * view of its key loop, the icon well, and show it highlighted.  The
+   * content view starts the loop instead: it takes no focus, and Tab goes
+   * on from it into the controls. */
+  [_window recalculateKeyViewLoop];
+  [_window setInitialFirstResponder:content];
 }
 
 /* Stacks the sections under the header and fits the window around them,
