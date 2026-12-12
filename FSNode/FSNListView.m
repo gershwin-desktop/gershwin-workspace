@@ -1586,7 +1586,7 @@ compareOptional(id a, id b)
     {
       return [[folderSizes objectForKey: [nd path]] unsignedLongLongValue];
     }
-  return FSNAllocatedSizeOfPath ([nd path]);
+  return [rep allocatedSize];
 }
 
 - (NSComparisonResult)compareRep:(FSNListViewNodeRep *)r1
@@ -1667,7 +1667,7 @@ compareOptional(id a, id b)
 
   if ([nd isDirectory] == NO)
     {
-      return FSNFinderSizeDescription (FSNAllocatedSizeOfPath ([nd path]), nil);
+      return FSNFinderSizeDescription ([rep allocatedSize], nil);
     }
   /* A package is one thing to the user, so Finder sizes it without being
    * asked to size every folder. */
@@ -4486,6 +4486,16 @@ doCommandBySelector:(SEL)command
   return (value == [NSNull null]) ? nil : value;
 }
 
+- (unsigned long long)allocatedSize
+{
+  if (hasAllocatedSize == NO)
+    {
+      allocatedSize = FSNAllocatedSizeOfPath ([node path]);
+      hasAllocatedSize = YES;
+    }
+  return allocatedSize;
+}
+
 - (NSImage *)icon
 {
   return icon;
@@ -4568,6 +4578,7 @@ doCommandBySelector:(SEL)command
     }
   DESTROY (tagColor);
   [lazyValues removeAllObjects];
+  hasAllocatedSize = NO;
   [self setLocked: [node isLocked]];
 }
 

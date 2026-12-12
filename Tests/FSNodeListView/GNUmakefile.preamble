@@ -32,5 +32,8 @@ t_FSNListEditorClearsIcon_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/
 t_FSNListRowModelScale_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                     -lFSNode -lgnustep-gui
 
+t_FSNListSizeSort_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

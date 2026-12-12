@@ -534,6 +534,11 @@ extern NSString * const FSNListViewOptionColumnOrder;
    * provider, read when first asked for; NSNull for "none". */
   NSMutableDictionary *lazyValues;
 
+  /* What the file takes on disk, read when first asked for: a sort by size
+   * compares each row many times. */
+  unsigned long long allocatedSize;
+  BOOL hasAllocatedSize;
+
   FSNListViewDataSource *dataSource;
   FSNodeRep *fsnodeRep;
 }
@@ -548,6 +553,9 @@ extern NSString * const FSNListViewOptionColumnOrder;
 - (void)decorate;
 
 - (BOOL)isDecorated;
+
+/* The on-disk size of a file, read once per node. */
+- (unsigned long long)allocatedSize;
 
 /* Forget the icons so that -decorate loads them again, at the size the data
  * source has by now. */
