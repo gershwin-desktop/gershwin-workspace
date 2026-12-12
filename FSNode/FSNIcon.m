@@ -1598,15 +1598,9 @@ static NSMutableDictionary *badgeIconsByPath = nil;
   [self setLocked: [node isLocked]];
   [self tile];
 
-  /* Set tooltip to well-known directory description if applicable */
-  if (node)
-    {
-      NSString *desc = GSDirectoryDescriptionForPath([node path]);
-      if (desc)
-        {
-          [self setToolTip: desc];
-        }
-    }
+  /* The well-known directory description of the new node, or none: the
+   * old node's tip must not stay. */
+  [self setToolTip: (node != nil) ? GSDirectoryDescriptionForPath([node path]) : nil];
 }
 
 - (void)setNode:(FSNode *)anode
@@ -3545,13 +3539,11 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 - (void)viewDidMoveToWindow
 {
   [super viewDidMoveToWindow];
-  if ([self window] && node)
+  /* The tip set before the icon had a window needs its tracking rect now;
+   * it is the one already looked up, not looked up again. */
+  if ([self window] && [self toolTip] != nil)
     {
-      NSString *desc = GSDirectoryDescriptionForPath([node path]);
-      if (desc)
-        {
-          [self setToolTip: desc];
-        }
+      [self setToolTip: [self toolTip]];
     }
 }
 
