@@ -108,29 +108,33 @@ static NSString *GWTrimmedString(NSString *s)
     }
   }
 
-  /* First try unmount without sudo (works for user-mounted volumes). */
+  /* First without sudo, which works for volumes the user mounted, then
+   * through sudo (askpass if configured via env) where it is installed. */
   NSString *lastOutput = nil;
-  unmounted = [self runCommand:GWPathOfTool(@"umount") arguments:@[mountPoint] output:&lastOutput];
-  if (unmounted) {
+  NSString *umountPath = GWPathOfTool(@"umount");
+  NSString *sudoPath = [self findSudoPath];
+
+  if ([self runCommand:umountPath arguments:@[ mountPoint ] output:&lastOutput]) {
+    return YES;
+  }
+  if (sudoPath != nil
+      && [self runCommand:sudoPath
+                arguments:@[ @"-A", @"-E", @"umount", mountPoint ]
+                   output:&lastOutput]) {
     return YES;
   }
 
-  /* Try with sudo umount command (askpass if configured via env). */
-  NSString *sudoPath = [self findSudoPath];
-  unmounted = [self runCommand:sudoPath arguments:@[@"-A", @"-E", @"umount", mountPoint] output:&lastOutput];
-  
-  if (unmounted) {
-    return YES;
-  }
-  
   /* A busy volume is forced only on request: forcing drops what open files
    * still hold. A lazy unmount ("-l") is never used, since it only hides a
    * volume that stays in use, and the medium could be pulled while written. */
   if (force) {
-    unmounted = [self runCommand:sudoPath
-                       arguments:@[ @"-A", @"-E", @"umount", @"-f", mountPoint ]
-                          output:&lastOutput];
-    if (unmounted) {
+    if ([self runCommand:umountPath arguments:@[ @"-f", mountPoint ] output:&lastOutput]) {
+      return YES;
+    }
+    if (sudoPath != nil
+        && [self runCommand:sudoPath
+                  arguments:@[ @"-A", @"-E", @"umount", @"-f", mountPoint ]
+                     output:&lastOutput]) {
       return YES;
     }
   }
