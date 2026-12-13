@@ -23,6 +23,10 @@
  * status 0. "output" gets what it wrote to stdout and stderr together. */
 + (BOOL)runCommand:(NSString *)launchPath arguments:(NSArray *)arguments output:(NSString **)output;
 
+/* Like runCommand:arguments:output:, but gives the exit status, or -1 when
+ * launchPath could not be run. */
++ (int)statusOfCommand:(NSString *)launchPath arguments:(NSArray *)arguments output:(NSString **)output;
+
 /* Unmounts a FUSE volume (sshfs, smbnetfs, fuseiso) as the user who
  * mounted it: with fusermount where FUSE ships it (Linux), else with
  * umount, which is how the BSDs let a user unmount their own FUSE mount.
@@ -31,7 +35,9 @@
 
 /**
  * Robustly unmount a volume at the given path.
- * Tries, in turn:
+ * Where DiskArbitration is built in (NextBSD), a volume diskarbitrationd
+ * manages is unmounted or ejected through it (gw-diskarb) and nothing else;
+ * any other volume, and every volume elsewhere, tries, in turn:
  * 1. NSWorkspace unmountAndEjectDeviceAtPath (only if shouldEject=YES)
  * 2. umount <path>
  * 3. sudo -A -E umount <path>

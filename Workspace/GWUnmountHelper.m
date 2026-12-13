@@ -91,6 +91,43 @@ static NSString *GWTrimmedString(NSString *s)
     return NO;
   }
   
+#ifdef GW_HAVE_DISKARBITRATION
+  {
+    /* diskarbitrationd mounts removable media for the user at the console
+     * and lets that user unmount and eject them, so umount(8) and its sudo
+     * password prompt are not used for its volumes. Status 3 means it does
+     * not manage this one, which then goes the way of any other mount. */
+    NSString *tool = [self pathOfHelperTool:@"gw-diskarb"];
+    NSMutableArray *args = [NSMutableArray array];
+    NSString *daOutput = nil;
+    int status;
+
+    if (tool == nil) {
+      NSLog(@"GWUnmountHelper: gw-diskarb is not installed");
+      if (errorString) {
+        *errorString = NSLocalizedString(@"The disk helper gw-diskarb is not installed.", @"");
+      }
+      return NO;
+    }
+    [args addObject:shouldEject ? @"eject" : @"unmount"];
+    if (force) {
+      [args addObject:@"-f"];
+    }
+    [args addObject:mountPoint];
+    status = [self statusOfCommand:tool arguments:args output:&daOutput];
+    if (status == 0) {
+      return YES;
+    }
+    if (status != 3) {
+      if (errorString) {
+        *errorString = GWTrimmedString(daOutput) ? daOutput
+          : NSLocalizedString(@"Unmount failed.", @"");
+      }
+      return NO;
+    }
+  }
+#endif
+
   /* No will-unmount notice is posted here: the desktop and the viewers
    * observe the workspace's own notification center, so a post on the
    * default center reached nobody, and Workspace's callers tell the desktop
@@ -151,11 +188,17 @@ static NSString *GWTrimmedString(NSString *s)
 
 + (BOOL)runCommand:(NSString *)launchPath arguments:(NSArray *)arguments output:(NSString **)output
 {
+  return [self statusOfCommand:launchPath arguments:arguments output:output] == 0;
+}
+
++ (int)statusOfCommand:(NSString *)launchPath arguments:(NSArray *)arguments output:(NSString **)output
+{
   if (output) {
     *output = nil;
   }
+  /* -1 stands for "did not run", which no exit status can be. */
   if (!launchPath || [launchPath length] == 0 || !arguments) {
-    return NO;
+    return -1;
   }
   
   NSTask *task = [[NSTask alloc] init];
@@ -173,16 +216,16 @@ static NSString *GWTrimmedString(NSString *s)
     [task setEnvironment:env];
   }
   
-  BOOL success = NO;
+  int status = -1;
   NSData *data = nil;
   
   @try {
     [task launch];
     [task waitUntilExit];
     data = [[pipe fileHandleForReading] readDataToEndOfFile];
-    success = ([task terminationStatus] == 0);
+    status = [task terminationStatus];
   } @catch (NSException *e) {
-    success = NO;
+    status = -1;
   } @finally {
     /* Ensure task is always released to prevent segfault */
     DESTROY(task);
@@ -199,7 +242,7 @@ static NSString *GWTrimmedString(NSString *s)
     DESTROY(s);
   }
   
-  return success;
+  return status;
 }
 
 @end

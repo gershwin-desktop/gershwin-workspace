@@ -23,6 +23,12 @@ SUBPROJECTS += \
         gw-unmount
 endif
 
+# Only NextBSD ships DiskArbitration; elsewhere volumes are unmounted with
+# umount(8) and disks are watched by other means.
+ifneq ($(wildcard /usr/include/DiskArbitration/DiskArbitration.h),)
+SUBPROJECTS += gw-diskarb
+endif
+
 ifeq ($(with_squashfs),yes)
 SUBPROJECTS += appimage-icon-test
 endif
