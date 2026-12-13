@@ -7,12 +7,14 @@ TOOL_NAME = fswatcher
 WITH_INOTIFY=@with_inotify@
 WITH_KQUEUE=@with_kqueue@
 
+# fswatcher.m serves the clients; the backend watches the paths.
+fswatcher_OBJC_FILES = fswatcher.m
 ifeq ($(WITH_INOTIFY),yes)
-  fswatcher_OBJC_FILES = fswatcher-inotify.m
+  fswatcher_OBJC_FILES += fswatcher-inotify.m
 else ifeq ($(WITH_KQUEUE),yes)
-  fswatcher_OBJC_FILES = fswatcher-kqueue.m
+  fswatcher_OBJC_FILES += fswatcher-kqueue.m
 else
-  fswatcher_OBJC_FILES = fswatcher.m
+  fswatcher_OBJC_FILES += fswatcher-polling.m
 endif
 
 fswatcher_TOOL_LIBS += -lDBKit
