@@ -47,23 +47,46 @@
    missing when the AppImage cannot run. */
 static NSString *const GWRunAppImagePath = @"/usr/bin/runappimage";
 
+/* The first bytes of a regular file, or nil for anything else: opening a
+   directory as a file throws. */
+static NSData *GWHeaderOfFileAtPath(NSString *path, NSUInteger length)
+{
+  BOOL isDir = NO;
+  NSFileHandle *fh;
+  NSData *hdr;
+
+  if ([[NSFileManager defaultManager] fileExistsAtPath: path isDirectory: &isDir] == NO || isDir) {
+    return nil;
+  }
+  fh = [NSFileHandle fileHandleForReadingAtPath: path];
+  if (fh == nil) {
+    return nil;
+  }
+  hdr = [fh readDataOfLength: length];
+  [fh closeFile];
+  return ([hdr length] < length) ? nil : hdr;
+}
+
+static BOOL GWIsELFHeader(const unsigned char *b)
+{
+  return b[0] == 0x7f && b[1] == 'E' && b[2] == 'L' && b[3] == 'F';
+}
+
+static BOOL GWIsELFAtPath(NSString *path)
+{
+  NSData *hdr = GWHeaderOfFileAtPath(path, 4);
+
+  return hdr != nil && GWIsELFHeader([hdr bytes]);
+}
+
 /* An AppImage is an ELF executable with the type 2 marker 'A' 'I' 0x02 at
    offset 8 (the AppImage specification). */
 static BOOL GWIsAppImageAtPath(NSString *path)
 {
-  NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath: path];
-  NSData *hdr;
-  const unsigned char *b;
+  NSData *hdr = GWHeaderOfFileAtPath(path, 11);
+  const unsigned char *b = [hdr bytes];
 
-  if (fh == nil)
-    return NO;
-  hdr = [fh readDataOfLength: 11];
-  [fh closeFile];
-  if ([hdr length] < 11)
-    return NO;
-  b = (const unsigned char *)[hdr bytes];
-  return b[0] == 0x7f && b[1] == 'E' && b[2] == 'L' && b[3] == 'F'
-    && b[8] == 'A' && b[9] == 'I' && b[10] == 0x02;
+  return hdr != nil && GWIsELFHeader(b) && b[8] == 'A' && b[9] == 'I' && b[10] == 0x02;
 }
 
 
@@ -258,63 +281,10 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     }
   }
 
-/* Early ELF detection: catch executables regardless of the reported type
-      so we can prompt the user before any external app (like TextEdit)
-      opens the file. This mirrors the later ELF handling but runs first.
-      Only sniff regular files - opening a directory throws and would
-      abort the open. */
-   {
-     BOOL isDir = NO;
-     if ([fm fileExistsAtPath: fullPath isDirectory: &isDir] && isDir == NO) {
-     NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath: fullPath];
-     if (fh) {
-      NSData *hdr = [fh readDataOfLength:4];
-      [fh closeFile];
-      const unsigned char *bytes = (const unsigned char *)[hdr bytes];
-      if ([hdr length] >= 4 && bytes[0] == 0x7f && bytes[1] == 'E' && bytes[2] == 'L' && bytes[3] == 'F') {
-        NSError *err = nil;
-        NSDictionary *attrs = [fm attributesOfItemAtPath: fullPath error: &err];
-        if (attrs) {
-          NSNumber *permNum = [attrs objectForKey: NSFilePosixPermissions];
-          unsigned short perms = [permNum unsignedShortValue];
-          if ((perms & S_IXUSR) != 0) {
-            /* Already executable - launch directly without prompting */
-            [self launchElfAndMonitor: fullPath];
-            return YES;
-          } else {
-            /* Not executable - ask user to trust */
-            NSAlert *alert = [[[NSAlert alloc] init] autorelease];
-            [alert setMessageText: @"Trust This Application?"];
-            [alert setInformativeText: [NSString stringWithFormat: @"Do you want to trust and run the application \"%@\"?", [fullPath lastPathComponent]]];
-            [alert addButtonWithTitle: @"Cancel"];
-            [alert addButtonWithTitle: @"Trust and Run"];
-            NSInteger resp = [alert runModal];
-            if (resp == NSAlertSecondButtonReturn) {
-              unsigned short newPerms = perms | S_IXUSR | S_IXGRP | S_IXOTH;
-              NSDictionary *newAttrs = [NSDictionary dictionaryWithObject: [NSNumber numberWithUnsignedShort: newPerms]
-                                                                   forKey: NSFilePosixPermissions];
-              NSError *err2 = nil;
-              BOOL ok = [fm setAttributes: newAttrs ofItemAtPath: fullPath error: &err2];
-              if (!ok) {
-                NSAlert *errAlert = [[[NSAlert alloc] init] autorelease];
-                [errAlert setMessageText: @"Error"];
-                [errAlert setInformativeText: [NSString stringWithFormat: @"Could not set executable permissions on \"%@\": %@", [fullPath lastPathComponent], [err2 localizedDescription]]];
-                [errAlert addButtonWithTitle: @"OK"];
-                [errAlert runModal];
-                return NO;
-              }
-
-              [vwrsManager openAnimationFollowsSheet];
-              [self launchElfAndMonitor: fullPath];
-              return YES;
-            } else {
-              return NO;
-            }
-          }
-        }
-      }
-    }
-    }
+  /* Programs are caught before the reported type sends them to an
+     application such as TextEdit. */
+  if (GWIsELFAtPath(fullPath)) {
+    return [self runProgramAtPath: fullPath];
   }
 
   /* Check if this is a network virtual path first.
@@ -518,70 +488,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
       }
   }
 
-  /* If file is a plain file, check for ELF magic and handle executable prompting.
-
-   * This mirrors how archives are intercepted earlier: special-case before
-   * falling through to the generic "open with application" handler.
-   * Only sniff regular files - packages (application bundles etc.) are
-   * directories, and opening them as a file throws.
-   */
-  if (type == NSPlainFileType) {
-    BOOL isDir = NO;
-    if ([fm fileExistsAtPath: fullPath isDirectory: &isDir] && isDir == NO) {
-    NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath: fullPath];
-    if (fh) {
-      NSData *hdr = [fh readDataOfLength:4];
-      [fh closeFile];
-      const unsigned char *bytes = (const unsigned char *)[hdr bytes];
-      if ([hdr length] >= 4 && bytes[0] == 0x7f && bytes[1] == 'E' && bytes[2] == 'L' && bytes[3] == 'F') {
-        /* Looks like an ELF binary. Check executable bit. */
-        NSError *err = nil;
-        NSDictionary *attrs = [fm attributesOfItemAtPath: fullPath error: &err];
-        if (attrs) {
-          NSNumber *permNum = [attrs objectForKey: NSFilePosixPermissions];
-          unsigned short perms = [permNum unsignedShortValue];
-          /* If owner execute is set, launch directly without prompting. */
-          if ((perms & S_IXUSR) != 0) {
-            [self launchElfAndMonitor: fullPath];
-            return YES;
-          } else {
-            /* Owner execute not set, ask the user whether to trust and set it. */
-            NSAlert *alert = [[[NSAlert alloc] init] autorelease];
-            [alert setMessageText: @"Trust This Application?"];
-            [alert setInformativeText: [NSString stringWithFormat: @"Do you want to trust and run the application \"%@\"?", [fullPath lastPathComponent]]];
-            [alert addButtonWithTitle: @"Cancel"];
-            [alert addButtonWithTitle: @"Trust and Run"];
-            NSInteger resp = [alert runModal];
-            if (resp == NSAlertSecondButtonReturn) {
-              unsigned short newPerms = perms | S_IXUSR | S_IXGRP | S_IXOTH;
-              NSDictionary *newAttrs = [NSDictionary dictionaryWithObject: [NSNumber numberWithUnsignedShort: newPerms]
-                                                                   forKey: NSFilePosixPermissions];
-              NSError *err2 = nil;
-              BOOL ok = [fm setAttributes: newAttrs ofItemAtPath: fullPath error: &err2];
-              if (!ok) {
-                NSAlert *errAlert = [[[NSAlert alloc] init] autorelease];
-                [errAlert setMessageText: @"Error"];
-                [errAlert setInformativeText: [NSString stringWithFormat: @"Could not set executable permissions on \"%@\": %@", [fullPath lastPathComponent], [err2 localizedDescription]]];
-                [errAlert addButtonWithTitle: @"OK"];
-                [errAlert runModal];
-                return NO;
-              }
-
-              /* Launch and monitor the program in background; return YES since we handled it. */
-              [vwrsManager openAnimationFollowsSheet];
-              [self launchElfAndMonitor: fullPath];
-              return YES;
-            } else {
-              /* User declined - do not open */
-              return NO;
-            }
-          }
-        }
-      }
-    }
-    }
-  }
-
   if (type == NSDirectoryFileType)
     {
       [self newViewerAtPath: fullPath];
@@ -746,6 +652,54 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     }
 
   return nil;
+}
+
+/* Runs a program, asking first to trust one that is not executable yet and
+   making it executable when the user agrees. */
+- (BOOL)runProgramAtPath:(NSString *)path
+{
+  NSDictionary *attrs = [fm attributesOfItemAtPath: path error: NULL];
+  unsigned short perms = [[attrs objectForKey: NSFilePosixPermissions] unsignedShortValue];
+  NSAlert *alert;
+  NSDictionary *newAttrs;
+  NSError *err = nil;
+
+  if (attrs == nil) {
+    return NO;
+  }
+  if ((perms & S_IXUSR) != 0) {
+    [self launchElfAndMonitor: path];
+    return YES;
+  }
+
+  alert = [[[NSAlert alloc] init] autorelease];
+  [alert setMessageText: @"Trust This Application?"];
+  [alert setInformativeText: [NSString stringWithFormat:
+    @"Do you want to trust and run the application \"%@\"?", [path lastPathComponent]]];
+  [alert addButtonWithTitle: @"Cancel"];
+  [alert addButtonWithTitle: @"Trust and Run"];
+  if ([alert runModal] != NSAlertSecondButtonReturn) {
+    return NO;
+  }
+
+  newAttrs = [NSDictionary
+    dictionaryWithObject: [NSNumber numberWithUnsignedShort: perms | S_IXUSR | S_IXGRP | S_IXOTH]
+                  forKey: NSFilePosixPermissions];
+  if ([fm setAttributes: newAttrs ofItemAtPath: path error: &err] == NO) {
+    NSAlert *errAlert = [[[NSAlert alloc] init] autorelease];
+
+    [errAlert setMessageText: @"Error"];
+    [errAlert setInformativeText: [NSString stringWithFormat:
+      @"Could not set executable permissions on \"%@\": %@",
+      [path lastPathComponent], [err localizedDescription]]];
+    [errAlert addButtonWithTitle: @"OK"];
+    [errAlert runModal];
+    return NO;
+  }
+
+  [vwrsManager openAnimationFollowsSheet];
+  [self launchElfAndMonitor: path];
+  return YES;
 }
 
 - (void)launchElfAndMonitor:(NSString *)path
