@@ -3818,7 +3818,6 @@ doCommandBySelector:(SEL)command
   if (dragOperation == NSDragOperationNone)
     {
       NSPasteboard *pb;
-      NSDragOperation sourceDragMask;
       NSArray *sourcePaths;
       NSString *basePath;
       NSString *nodePath;
@@ -3881,32 +3880,9 @@ doCommandBySelector:(SEL)command
     }
 
       isDragTarget = YES;
-      forceCopy = NO;
-
-      sourceDragMask = dragOperationForCurrentModifierFlags();
-
-      if (sourceDragMask & NSDragOperationMove)
-	{
-	  if ([[NSFileManager defaultManager] isWritableFileAtPath: basePath]
-	      && pathsAreOnSameVolume(basePath, nodePath))
-	    {
-	      negotiatedDragOp = NSDragOperationMove;
-	      return NSDragOperationMove;
-	    }
-	  forceCopy = YES;
-	  negotiatedDragOp = NSDragOperationCopy;
-	  return NSDragOperationCopy;
-	}
-      if (sourceDragMask & NSDragOperationCopy)
-	{
-	  negotiatedDragOp = NSDragOperationCopy;
-	  return NSDragOperationCopy;
-	}
-      if (sourceDragMask & NSDragOperationLink)
-	{
-	  negotiatedDragOp = NSDragOperationLink;
-	  return NSDragOperationLink;
-	}
+      forceCopy = FSNDropMustCopy(basePath, nodePath);
+      negotiatedDragOp = FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), forceCopy);
+      return negotiatedDragOp;
     }
 
   return dragOperation;
@@ -3968,21 +3944,8 @@ doCommandBySelector:(SEL)command
 	  return NSDragOperationNone;
 	}
 
-      if (sourceDragMask & NSDragOperationMove)
-	{
-	  negotiatedDragOp = forceCopy ? NSDragOperationCopy : NSDragOperationMove;
-	  return negotiatedDragOp;
-	}
-      if (sourceDragMask & NSDragOperationCopy)
-	{
-	  negotiatedDragOp = NSDragOperationCopy;
-	  return NSDragOperationCopy;
-	}
-      if (sourceDragMask & NSDragOperationLink)
-	{
-	  negotiatedDragOp = NSDragOperationLink;
-	  return NSDragOperationLink;
-	}
+      negotiatedDragOp = FSNDropOperationForKeys(sourceDragMask, forceCopy);
+      return negotiatedDragOp;
     }
 
   return dragOperation;
@@ -4610,7 +4573,6 @@ doCommandBySelector:(SEL)command
 - (NSDragOperation)repDraggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSArray *sourcePaths;
   NSString *fromPath;
   NSString *nodePath;
@@ -4681,33 +4643,9 @@ doCommandBySelector:(SEL)command
     }
 
   isDragTarget = YES;
-  forceCopy = NO;
-
-  sourceDragMask = dragOperationForCurrentModifierFlags();
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      if ([[NSFileManager defaultManager] isWritableFileAtPath: fromPath]
-	  && pathsAreOnSameVolume(fromPath, nodePath))
-	{
-	  negotiatedDragOp = NSDragOperationMove;
-	  return NSDragOperationMove;
-	}
-      forceCopy = YES;
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      negotiatedDragOp = NSDragOperationLink;
-      return NSDragOperationLink;
-    }
-
-  return NSDragOperationNone;
+  forceCopy = FSNDropMustCopy(fromPath, nodePath);
+  negotiatedDragOp = FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), forceCopy);
+  return negotiatedDragOp;
 }
 
 - (void)repConcludeDragOperation:(id <NSDraggingInfo>)sender

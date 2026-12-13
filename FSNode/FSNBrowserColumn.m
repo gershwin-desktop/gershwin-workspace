@@ -1337,7 +1337,6 @@ compareCellsForArrangement(id a, id b, void *context)
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSArray *sourcePaths;
   NSString *basePath;
   NSString *nodePath;
@@ -1399,35 +1398,9 @@ compareCellsForArrangement(id a, id b, void *context)
     }
 
   isDragTarget = YES;
-  forceCopy = NO;
-
-  sourceDragMask = dragOperationForCurrentModifierFlags();
-
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      if ([[NSFileManager defaultManager] isWritableFileAtPath: basePath]
-	  && pathsAreOnSameVolume(basePath, nodePath))
-	{
-	  negotiatedDragOp = NSDragOperationMove;
-	  return NSDragOperationMove;
-	}
-      forceCopy = YES;
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      negotiatedDragOp = NSDragOperationLink;
-      return NSDragOperationLink;
-    }
-
-  isDragTarget = NO;
-  return NSDragOperationNone;
+  forceCopy = FSNDropMustCopy(basePath, nodePath);
+  negotiatedDragOp = FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), forceCopy);
+  return negotiatedDragOp;
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
@@ -1453,23 +1426,8 @@ compareCellsForArrangement(id a, id b, void *context)
       return NSDragOperationNone;
     }
 
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      negotiatedDragOp = forceCopy ? NSDragOperationCopy : NSDragOperationMove;
-      return negotiatedDragOp;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      negotiatedDragOp = NSDragOperationLink;
-      return NSDragOperationLink;
-    }
-
-  return NSDragOperationNone;
+  negotiatedDragOp = FSNDropOperationForKeys(sourceDragMask, forceCopy);
+  return negotiatedDragOp;
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender
