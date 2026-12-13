@@ -59,5 +59,9 @@ t_FSNIconsViewResizeCost_TOOL_LIBS += \
 t_FSNIconsViewDropOperation_TOOL_LIBS += \
   -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 
+# t_FSNDragPointer compares the drag pointers with the cursor theme's.
+t_FSNDragPointer_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui -lXcursor -lX11
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

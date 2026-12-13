@@ -48,6 +48,7 @@ FSNode_OBJC_FILES = \
           FSNLocationFile.m \
           FSNSpringLoader.m \
           FSNIconDragSession.m \
+          FSNDragPointer.m \
           GWThumbnailFormat.m \
           GWThumbnailPNG.m \
           GWThumbnailImage.m \
@@ -97,6 +98,7 @@ FSNode_HEADER_FILES = \
           FSNLocationFile.h \
           FSNSpringLoader.h \
           FSNIconDragSession.h \
+          FSNDragPointer.h \
           GWThumbnailFormat.h \
           GWThumbnailPNG.h \
           GWThumbnailImage.h \

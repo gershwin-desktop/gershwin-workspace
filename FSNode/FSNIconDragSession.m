@@ -7,6 +7,7 @@
 #import <GNUstepGUI/GSDisplayServer.h>
 
 #import "FSNIconDragSession.h"
+#import "FSNDragPointer.h"
 #import "FSNSpringLoader.h"
 #import "FSNIcon.h"
 #import "FSNode.h"
@@ -28,51 +29,6 @@ static NSInteger FSNIconDragSequence = 0;
 - (void)leaveTarget;
 @end
 
-
-/* The pointer with a badge at its foot saying what a drop there does:
- * a plus for a copy, a bent arrow for a link.  A move shows the bare
- * pointer.  The stock drag cursors are the badge alone, and the user loses
- * the tip of the pointer just when aiming at a target matters most. */
-static NSCursor *FSNDragCursorNamed(NSString *name)
-{
-  NSBundle *bundle = [NSBundle bundleForClass: [FSNIconDragSession class]];
-  NSImage *picture = AUTORELEASE ([[NSImage alloc]
-    initWithContentsOfFile: [bundle pathForImageResource: name]]);
-
-  /* The hot spot is the pointer's tip, counted from the top left.  The
-   * cursor is returned retained: each is made once and kept. */
-  return [[NSCursor alloc] initWithImage: picture hotSpot: NSMakePoint(1, 1)];
-}
-
-static NSCursor *FSNCursorForDragOperation(NSDragOperation operation)
-{
-  static NSCursor *copyCursor = nil;
-  static NSCursor *linkCursor = nil;
-
-  /* The checks run in the order a drop picks its operation: a view that
-   * allows several does what the held keys ask for first. */
-  if (operation & NSDragOperationMove)
-    {
-      return [NSCursor arrowCursor];
-    }
-  if (operation & NSDragOperationCopy)
-    {
-      if (copyCursor == nil)
-        {
-          copyCursor = FSNDragCursorNamed(@"DragCopyCursor");
-        }
-      return copyCursor;
-    }
-  if (operation & NSDragOperationLink)
-    {
-      if (linkCursor == nil)
-        {
-          linkCursor = FSNDragCursorNamed(@"DragLinkCursor");
-        }
-      return linkCursor;
-    }
-  return [NSCursor arrowCursor];
-}
 
 /* What FSNDrawIconsInPicture needs to draw the icons where they stand. */
 typedef struct
@@ -362,7 +318,7 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
 
 - (void)showOperation:(NSDragOperation)operation
 {
-  NSCursor *cursor = FSNCursorForDragOperation(operation);
+  NSCursor *cursor = FSNDragPointerForOperation(operation);
 
   if (cursor != shownCursor)
     {
