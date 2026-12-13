@@ -275,8 +275,12 @@ static NSString *appNameForPID(pid_t pid)
 {
   Dock *_dock;
   NSMutableDictionary *_connections;
+  /* The icon each client shows a progress bar on, so the bar can be taken
+   * down when the client dies before hiding it itself. */
+  NSMutableDictionary *_progressIcons;
 }
 - (id)initWithDock:(Dock *)dock;
+- (void)setProgressIcon:(DockIcon *)icon visible:(BOOL)visible;
 @end
 
 @implementation DockServiceImplementation
@@ -288,6 +292,7 @@ static NSString *appNameForPID(pid_t pid)
     {
       _dock = dock;
       _connections = [NSMutableDictionary new];
+      _progressIcons = [NSMutableDictionary new];
       [[NSNotificationCenter defaultCenter] addObserver:self
                                                selector:@selector(connectionDidDie:)
                                                    name:NSConnectionDidDieNotification
@@ -300,6 +305,7 @@ static NSString *appNameForPID(pid_t pid)
 {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   RELEASE(_connections);
+  RELEASE(_progressIcons);
   [super dealloc];
 }
 
@@ -308,6 +314,11 @@ static NSString *appNameForPID(pid_t pid)
   NSConnection *deadConn = [notif object];
   if (deadConn)
     {
+      /* A client that crashed or was killed mid-operation never sends its
+       * hide; its process is gone, so nothing else would clear the bar. */
+      DockIcon *icon = [_progressIcons objectForKey:connKey(deadConn)];
+      [icon setProgressVisible:NO];
+      [_progressIcons removeObjectForKey:connKey(deadConn)];
       [_connections removeObjectForKey:connKey(deadConn)];
     }
 }
@@ -399,7 +410,7 @@ static NSString *appNameForPID(pid_t pid)
   if (icon)
     {
       [icon setProgressValue:fmax(-1.0, fmin(1.0, value))];
-      [icon setProgressVisible:YES];
+      [self setProgressIcon:icon visible:YES];
     }
 }
 
@@ -408,7 +419,23 @@ static NSString *appNameForPID(pid_t pid)
   DockIcon *icon = [self iconForCaller];
   if (icon)
     {
-      [icon setProgressVisible:visible];
+      [self setProgressIcon:icon visible:visible];
+    }
+}
+
+- (void)setProgressIcon:(DockIcon *)icon visible:(BOOL)visible
+{
+  NSConnection *conn;
+  conn = [[[NSThread currentThread] threadDictionary] objectForKey:@"DockServiceCallingConnection"];
+
+  [icon setProgressVisible:visible];
+  if (visible)
+    {
+      [_progressIcons setObject:icon forKey:connKey(conn)];
+    }
+  else
+    {
+      [_progressIcons removeObjectForKey:connKey(conn)];
     }
 }
 
@@ -427,7 +454,7 @@ static NSString *appNameForPID(pid_t pid)
   if (icon)
     {
       [icon setCountVisible:NO];
-      [icon setProgressVisible:NO];
+      [self setProgressIcon:icon visible:NO];
       [icon setUrgent:NO];
     }
 }
