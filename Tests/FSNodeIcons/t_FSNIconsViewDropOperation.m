@@ -14,6 +14,7 @@
 #import "FSNAlias.h"
 #import "FSNIconsView.h"
 #import "FSNode.h"
+#import "OtherVolume.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
 
@@ -124,15 +125,21 @@ int main(void)
   PASS([view negotiateDropFromPath:from] == NSDragOperationCopy,
        "Option held as the drag comes in copies from the start");
 
-  /* /proc is a volume of its own wherever the test runs. */
+  START_SET("another volume")
+  NSString *other = OtherVolumeThan(into);
+
+  if (other == nil) {
+    SKIP("the machine has a single volume")
+  }
   holdKeys(0);
-  PASS([view negotiateDropFromPath:@"/proc"] == NSDragOperationCopy,
+  PASS([view negotiateDropFromPath:other] == NSDragOperationCopy,
        "files from another volume are copied");
   PASS([view renegotiateDrop] == NSDragOperationCopy, "and stay copied while the drag goes on");
-  PASS([[view fileOperationForDropFromPath:@"/proc"] isEqual:NSWorkspaceCopyOperation],
+  PASS([[view fileOperationForDropFromPath:other] isEqual:NSWorkspaceCopyOperation],
        "and the drop copies them");
   holdKeys(NSCommandKeyMask);
   PASS([view renegotiateDrop] == NSDragOperationLink, "unless Command asks for a link");
+  END_SET("another volume")
 
   PASS([[view fileOperationForDropFromPath:@"/nonexistent/trash"]
            isEqual:@"WorkspaceRecycleOutOperation"],

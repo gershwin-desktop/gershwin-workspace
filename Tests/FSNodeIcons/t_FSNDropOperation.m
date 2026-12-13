@@ -11,6 +11,7 @@
  * rule, and the drag pointer's badge shows its answer. */
 
 #import "FSNFunctions.h"
+#import "OtherVolume.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
 
@@ -37,9 +38,15 @@ int main(void)
        "Command links files that have to stay");
 
   PASS(FSNDropMustCopy(dir, sub) == NO, "files may move into a folder on their volume");
-  /* /proc is a volume of its own wherever the test runs. */
-  PASS(FSNDropMustCopy(dir, @"/proc") == YES, "but have to stay when going to another volume");
-  PASS(FSNDropMustCopy(@"/proc", sub) == YES, "or coming from one");
+  START_SET("another volume")
+  NSString *other = OtherVolumeThan(dir);
+
+  if (other == nil) {
+    SKIP("the machine has a single volume")
+  }
+  PASS(FSNDropMustCopy(dir, other) == YES, "but have to stay when going to another volume");
+  PASS(FSNDropMustCopy(other, sub) == YES, "or coming from one");
+  END_SET("another volume")
 
   [fm removeFileAtPath:dir handler:nil];
   [arp release];
