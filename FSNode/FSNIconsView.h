@@ -319,6 +319,11 @@ extern const int FSNMaxLabelTextSize;
    operation has run and the watcher reports them. */
 - (void)recordDropPositionsForFiles:(NSArray *)names atPoint:(NSPoint)winPoint;
 
+/* Duplicate the files of icons in this view's folder, each copy placed at
+   the view center in points with the same index - an Option-drag let go in
+   the icons' own window.  The originals stay where they are. */
+- (void)duplicateIcons:(NSArray *)icons toCenterPoints:(NSArray *)points;
+
 /* Whether a window of another application lies under the pointer, which ends
    a free-position icon move the same way one of our own windows does.  AppKit
    cannot tell ([NSApp windows] knows only our own windows, and the X11

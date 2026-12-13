@@ -210,30 +210,7 @@ static NSBundle *stringsBundle = nil;
 
 + (NSString *)nameForCopyOfName:(NSString *)name inDirectory:(NSString *)dir
 {
-  NSFileManager *mgr = [NSFileManager defaultManager];
-  NSString *ext = [name pathExtension];
-  NSString *base = [name stringByDeletingPathExtension];
-  NSString *candidate;
-  NSUInteger count = 1;
-
-  /* ".profile" is all name: its "extension" would leave nothing before it. */
-  if ([base length] == 0) {
-    base = name;
-    ext = @"";
-  }
-  while (1) {
-    candidate = (count == 1)
-                    ? [NSString stringWithFormat:FOString(@"%@ copy"), base]
-                    : [NSString stringWithFormat:FOString(@"%@ copy %lu"), base,
-                                                 (unsigned long)count];
-    if ([ext length]) {
-      candidate = [candidate stringByAppendingPathExtension:ext];
-    }
-    if ([mgr fileExistsAtPath:[dir stringByAppendingPathComponent:candidate]] == NO) {
-      return candidate;
-    }
-    count++;
-  }
+  return FSNNameForCopyOfName(name, dir, [self stringsBundle]);
 }
 
 /* Each sentence is one localizable string: the order of the words, and the

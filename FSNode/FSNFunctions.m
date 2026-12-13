@@ -946,6 +946,39 @@ NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy)
   return NSDragOperationLink;
 }
 
+NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings)
+{
+  NSFileManager *mgr = [NSFileManager defaultManager];
+  NSString *ext = [name pathExtension];
+  NSString *base = [name stringByDeletingPathExtension];
+  NSString *first = [strings localizedStringForKey: @"%@ copy" value: @"" table: nil];
+  NSString *numbered = [strings localizedStringForKey: @"%@ copy %lu" value: @"" table: nil];
+  NSString *candidate;
+  NSUInteger count = 1;
+
+  /* ".profile" is all name: its "extension" would leave nothing before it. */
+  if ([base length] == 0)
+    {
+      base = name;
+      ext = @"";
+    }
+  while (1)
+    {
+      candidate = (count == 1)
+        ? [NSString stringWithFormat: first, base]
+        : [NSString stringWithFormat: numbered, base, (unsigned long)count];
+      if ([ext length])
+        {
+          candidate = [candidate stringByAppendingPathExtension: ext];
+        }
+      if ([mgr fileExistsAtPath: [dir stringByAppendingPathComponent: candidate]] == NO)
+        {
+          return candidate;
+        }
+      count++;
+    }
+}
+
 NSImage *
 FSNLinkBadgedImage(NSImage *image)
 {

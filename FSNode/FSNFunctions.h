@@ -86,6 +86,12 @@ BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath);
  * in any case; no key moves, or copies when mustCopy. */
 NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy);
 
+/* The name a duplicate of name in dir gets: "name copy.ext", then
+ * "name copy 2.ext" and on, never one taken in dir.  The words come from
+ * the "%@ copy" and "%@ copy %lu" entries of strings, the bundle of the
+ * application that shows the names. */
+NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings);
+
 /* The file operation a link-flavoured drop should perform: a plain
  * Command drag creates a Unix symlink, Command+Alternate creates an
  * Alias record (issue #71). */

@@ -51,6 +51,7 @@
 /* Forward declaration for batch repositioning called on container (FSNIconsView) */
 @interface NSView (FSNIconContainerMethods)
 - (void)batchRepositionIcons:(NSArray *)icons toCenterPoints:(NSArray *)points;
+- (void)duplicateIcons:(NSArray *)icons toCenterPoints:(NSArray *)points;
 - (BOOL)foreignWindowIsUnderPointer;
 @end
 
@@ -2458,8 +2459,49 @@ static void FSNRedrawContainerRects(NSView *container, NSMutableArray *rects)
                                                 [[rects objectAtIndex: i] rectValue])];
 }
 
-/* Moves the dragged icons to their original frames offset by (dx, dy), as
- * far as FSNClampedGroupDelta lets the group leave the container.
+/* Where the icons dragged from frames by (dx, dy) come to rest: as far as
+ * FSNClampedGroupDelta lets the group leave the container. */
+static NSArray *FSNDroppedFrames(NSView *container, NSArray *frames, CGFloat dx, CGFloat dy)
+{
+  NSMutableArray *dropped = [NSMutableArray arrayWithCapacity: [frames count]];
+  NSRect group = NSZeroRect;
+  NSSize delta;
+  NSUInteger i;
+
+  for (i = 0; i < [frames count]; i++)
+    {
+      NSRect orig = [[frames objectAtIndex: i] rectValue];
+      group = (i == 0) ? orig : NSUnionRect(group, orig);
+    }
+  delta = FSNClampedGroupDelta(group, [container bounds], NSMakeSize(dx, dy));
+
+  for (i = 0; i < [frames count]; i++)
+    {
+      NSRect orig = [[frames objectAtIndex: i] rectValue];
+
+      [dropped addObject: [NSValue valueWithRect: NSOffsetRect(orig, delta.width, delta.height)]];
+    }
+  return dropped;
+}
+
+/* The centers of the frames FSNDroppedFrames gives: where the icons of a
+ * drop are placed, or their copies are. */
+static NSArray *FSNDroppedCenters(NSView *container, NSArray *frames, CGFloat dx, CGFloat dy)
+{
+  NSArray *dropped = FSNDroppedFrames(container, frames, dx, dy);
+  NSMutableArray *centers = [NSMutableArray arrayWithCapacity: [dropped count]];
+  NSUInteger i;
+
+  for (i = 0; i < [dropped count]; i++)
+    {
+      NSRect frm = [[dropped objectAtIndex: i] rectValue];
+
+      [centers addObject: [NSValue valueWithPoint: NSMakePoint(NSMidX(frm), NSMidY(frm))]];
+    }
+  return centers;
+}
+
+/* Moves the dragged icons to where FSNDroppedFrames puts them.
  *
  * Only the area each icon is leaving and the one it now covers is redrawn;
  * redisplaying the window would redraw every icon in it.
@@ -2467,33 +2509,34 @@ static void FSNRedrawContainerRects(NSView *container, NSMutableArray *rects)
 static void FSNMoveDraggedIcons(NSView *container, NSArray *dragged,
                                 NSArray *frames, CGFloat dx, CGFloat dy)
 {
+  NSArray *dropped;
   NSMutableArray *dirty;
-  NSRect group = NSZeroRect;
-  NSSize delta;
   NSUInteger i, count = [dragged count];
 
   if (count == 0 || container == nil)
     return;
 
-  for (i = 0; i < count; i++)
-    {
-      NSRect orig = [[frames objectAtIndex: i] rectValue];
-      group = (i == 0) ? orig : NSUnionRect(group, orig);
-    }
-  delta = FSNClampedGroupDelta(group, [container bounds], NSMakeSize(dx, dy));
-
+  dropped = FSNDroppedFrames(container, frames, dx, dy);
   dirty = [NSMutableArray arrayWithCapacity: count];
   for (i = 0; i < count; i++)
     {
       FSNIcon *ic = [dragged objectAtIndex: i];
-      NSRect orig = [[frames objectAtIndex: i] rectValue];
       NSRect was = [ic frame];
 
-      [ic setFrame: NSOffsetRect(orig, delta.width, delta.height)];
+      [ic setFrame: [[dropped objectAtIndex: i] rectValue]];
       [dirty addObject: [NSValue valueWithRect: NSUnionRect(was, [ic frame])]];
     }
 
   FSNRedrawContainerRects(container, dirty);
+}
+
+/* Icons let go in their own window, on no folder, are moved there - or,
+ * with Option alone held, duplicated there, as Duplicate would, with the
+ * copies at the drop point. */
+static NSDragOperation FSNRearrangeOperation(void)
+{
+  return (dragOperationForCurrentModifierFlags() == NSDragOperationCopy)
+    ? NSDragOperationCopy : NSDragOperationMove;
 }
 
 typedef struct
@@ -2971,11 +3014,12 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
                           draggedPaths: [session paths]];
 
           [session followPointerAtScreenPoint: screen];
-          /* Rearranging moves the icons; filing them into a folder does
-           * what the held keys ask for, or copies to another volume. */
+          /* Rearranging moves the icons, or duplicates them; filing them
+           * into a folder does what the held keys ask for, or copies to
+           * another volume. */
           [session showOperation: (dropTarget != nil)
                                     ? [self localDropOperationOnIcon: dropTarget]
-                                    : NSDragOperationMove];
+                                    : FSNRearrangeOperation()];
           delta = NSMakeSize(localInContainer.x - startLocal.x,
                              localInContainer.y - startLocal.y);
           didMove = YES;
@@ -3034,23 +3078,22 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       return;
     }
 
-  if (didMove && [container respondsToSelector: @selector(batchRepositionIcons:toCenterPoints:)])
+  if (didMove && FSNRearrangeOperation() == NSDragOperationCopy
+      && [container respondsToSelector: @selector(duplicateIcons:toCenterPoints:)])
+    {
+      [container duplicateIcons: allIcons
+                 toCenterPoints: FSNDroppedCenters(container, origFrames,
+                                                   delta.width, delta.height)];
+    }
+  else if (didMove
+           && [container respondsToSelector: @selector(batchRepositionIcons:toCenterPoints:)])
     {
       FSNMoveDraggedIcons(container, allIcons, origFrames,
                           delta.width, delta.height);
-      /* Batch-reposition all moved icons — tiles once, persists once.
-       * No legacy fallback: batchReposition is the only code path. */
-      NSUInteger i;
-      NSMutableArray *centers = [NSMutableArray arrayWithCapacity: [allIcons count]];
-      for (i = 0; i < [allIcons count]; i++)
-        {
-          FSNIcon *ic = [allIcons objectAtIndex: i];
-          NSRect frm = [ic frame];
-          NSPoint center = NSMakePoint(frm.origin.x + frm.size.width / 2.0,
-                                        frm.origin.y + frm.size.height / 2.0);
-          [centers addObject: [NSValue valueWithPoint: center]];
-        }
-      [container batchRepositionIcons: allIcons toCenterPoints: centers];
+      /* Tiles once and stores the positions once for all moved icons. */
+      [container batchRepositionIcons: allIcons
+                       toCenterPoints: FSNDroppedCenters(container, origFrames,
+                                                         delta.width, delta.height)];
     }
   [session showIcons];
 }

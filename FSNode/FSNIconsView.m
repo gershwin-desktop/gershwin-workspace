@@ -104,6 +104,7 @@ const int FSNMaxLabelTextSize = 16;
 - (NSMutableDictionary *)iconsByPath;
 - (void)selectRepsWithPaths:(NSSet *)paths;
 - (void)removeRepsOfSubnodePaths:(NSArray *)paths;
+- (void)rememberPosition:(NSPoint)viewCenter forFile:(NSString *)name;
 @end
 
 @implementation FSNIconsView
@@ -1573,15 +1574,10 @@ FSNGridCellKey(FSNGridCell cell)
        * canonical iloc representation (view coords mapped through the
        * overridable conversion) and sync customIconPositions so the next
        * tile uses the dragged position, not a stale one. */
-      NSPoint ilocPoint = [self ilocCenterForViewCenter: point];
-      data.ilocPosition = ilocPoint;
+      data.ilocPosition = [self ilocCenterForViewCenter: point];
       data.placementMode = FSNIconPlacementModeManual;
 
-      NSString *name = [[icon node] lastPathComponent];
-      if (!customIconPositions)
-        customIconPositions = [[NSMutableDictionary alloc] init];
-      [customIconPositions setObject: [NSValue valueWithPoint: ilocPoint]
-                              forKey: name];
+      [self rememberPosition: point forFile: [[icon node] lastPathComponent]];
     }
 
   /* ---- Pass 2: single tile ---- */
@@ -1646,9 +1642,6 @@ FSNGridCellKey(FSNGridCell cell)
   if ([self honorsSavedPositions] == NO || [names count] == 0)
     return;
 
-  if (customIconPositions == nil)
-    customIconPositions = [[NSMutableDictionary alloc] init];
-
   /* The same area -layoutIcons measures a stored position against: a view
      that cannot scroll drops positions outside it and falls back to the
      grid, so placing one there would be pointless. */
@@ -1669,9 +1662,7 @@ FSNGridCellKey(FSNGridCell cell)
       NSSize adjust = FSNClampedGroupDelta(cell, area, NSZeroSize);
       NSPoint center = NSMakePoint(x + adjust.width, y + adjust.height);
 
-      [customIconPositions setObject:
-	 [NSValue valueWithPoint: [self ilocCenterForViewCenter: center]]
-			      forKey: [names objectAtIndex: i]];
+      [self rememberPosition: center forFile: [names objectAtIndex: i]];
 
       x += cellW + _cachedGapX;
       if ((x + cellW / 2) > NSMaxX(area))
@@ -1680,6 +1671,50 @@ FSNGridCellKey(FSNGridCell cell)
 	  y += [self isFlipped] ? cellH : -cellH;
 	}
     }
+}
+
+/* The one place a view center becomes the stored position of a file, for
+ * an icon placed now or one a file operation is about to bring in. */
+- (void)rememberPosition:(NSPoint)viewCenter forFile:(NSString *)name
+{
+  if (customIconPositions == nil)
+    customIconPositions = [[NSMutableDictionary alloc] init];
+  [customIconPositions setObject: [NSValue valueWithPoint: [self ilocCenterForViewCenter: viewCenter]]
+                          forKey: name];
+}
+
+/* The copies are named before the operation makes them, the same way it
+ * will (FSNNameForCopyOfName), so that each is known by name when the
+ * watcher reports it and lands where its icon was let go.  The originals are
+ * left alone. */
+- (void)duplicateIcons:(NSArray *)iconList toCenterPoints:(NSArray *)points
+{
+  NSString *folder = [node path];
+  NSBundle *strings = [NSBundle mainBundle];
+  NSMutableArray *files = [NSMutableArray arrayWithCapacity: [iconList count]];
+  NSMutableDictionary *opDict = [NSMutableDictionary dictionaryWithCapacity: 4];
+  NSUInteger i;
+
+  if ([iconList count] == 0 || [points count] != [iconList count])
+    return;
+
+  for (i = 0; i < [iconList count]; i++)
+    {
+      NSString *name = [[[iconList objectAtIndex: i] node] name];
+
+      [files addObject: name];
+      if ([self honorsSavedPositions])
+        {
+          [self rememberPosition: [[points objectAtIndex: i] pointValue]
+                         forFile: FSNNameForCopyOfName(name, folder, strings)];
+        }
+    }
+
+  [opDict setObject: NSWorkspaceDuplicateOperation forKey: @"operation"];
+  [opDict setObject: folder forKey: @"source"];
+  [opDict setObject: folder forKey: @"destination"];
+  [opDict setObject: files forKey: @"files"];
+  [desktopApp performFileOperation: opDict];
 }
 
 /* The part of "a" that "b" does not cover, as up to four rects. */

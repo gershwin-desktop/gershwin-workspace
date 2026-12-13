@@ -67,5 +67,9 @@ t_FSNDragPointer_TOOL_LIBS += \
 t_FSNDropOperation_TOOL_LIBS += \
   -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 
+# t_FSNIconsViewDuplicateDrop duplicates icons in a real icon view.
+t_FSNIconsViewDuplicateDrop_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
