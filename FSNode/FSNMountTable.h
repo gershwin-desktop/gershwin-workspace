@@ -33,4 +33,15 @@ BOOL FSNIsDiskImageFUSESubtype(NSString *subtype);
  * names no program (ntfs-3g shows up as plain "fuseblk") is no share. */
 BOOL FSNIsNetworkFUSEMount(NSString *mountPoint, NSString *mounts);
 
+/** Where the file system mounted at mountPoint comes from ("/dev/da0s1",
+ * "user@host:/"): read from mounts (the /proc/mounts format) when given,
+ * else from the system (the BSDs, which have no such table). nil when
+ * nothing is mounted there. */
+NSString *FSNMountSourceOfMountPoint(NSString *mountPoint, NSString *mounts);
+
+/** YES when source names a disk device (a USB stick, an SD card, a hard
+ * disk); NO for the devices that hold disk images (md, loop, vnd), for
+ * FUSE and for anything that is no device at all. */
+BOOL FSNIsDiskDeviceSource(NSString *source);
+
 #endif

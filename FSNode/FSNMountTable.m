@@ -6,6 +6,15 @@
 
 #import "FSNMountTable.h"
 
+#include <string.h>
+
+#if defined(__NetBSD__)
+#include <sys/statvfs.h>
+#elif !defined(__linux__) && !defined(_WIN32)
+#include <sys/param.h>
+#include <sys/mount.h>
+#endif
+
 NSString *FSNCurrentMountTable(void)
 {
   return [NSString stringWithContentsOfFile:@"/proc/mounts"
@@ -112,4 +121,69 @@ BOOL FSNIsNetworkFUSEMount(NSString *mountPoint, NSString *mounts)
   NSString *subtype = FSNFUSESubtypeOfMountPoint(mountPoint, mounts);
 
   return [subtype length] > 0 && FSNIsDiskImageFUSESubtype(subtype) == NO;
+}
+
+NSString *FSNMountSourceOfMountPoint(NSString *mountPoint, NSString *mounts)
+{
+  NSDictionary *entry;
+
+  if (mountPoint == nil) {
+    return nil;
+  }
+  if (mounts != nil) {
+    for (entry in FSNMountEntriesInTable(mounts)) {
+      if ([[entry objectForKey:@"mountPoint"] isEqual:mountPoint]) {
+        return [entry objectForKey:@"source"];
+      }
+    }
+    return nil;
+  }
+#if defined(__linux__) || defined(_WIN32)
+  return nil;
+#else
+  {
+#if defined(__NetBSD__)
+    struct statvfs info;
+
+    if (statvfs([mountPoint fileSystemRepresentation], &info) != 0) {
+      return nil;
+    }
+#else
+    struct statfs info;
+
+    if (statfs([mountPoint fileSystemRepresentation], &info) != 0) {
+      return nil;
+    }
+#endif
+    /* statfs answers for the file system a path is on, so a path that is
+     * no mount point of its own reports its parent's. */
+    if (strcmp(info.f_mntonname, [mountPoint fileSystemRepresentation]) != 0) {
+      return nil;
+    }
+    return [NSString stringWithUTF8String:info.f_mntfromname];
+  }
+#endif
+}
+
+BOOL FSNIsDiskDeviceSource(NSString *source)
+{
+  NSString *name;
+
+  if ([source hasPrefix:@"/dev/"] == NO) {
+    return NO;
+  }
+  name = [source substringFromIndex:5];
+  if ([name length] == 0 || [name isEqual:@"fuse"]) {
+    return NO;
+  }
+#if defined(__linux__)
+  /* loop is where Linux attaches disk image files; its md is software
+   * RAID, a disk. */
+  return [name hasPrefix:@"loop"] == NO;
+#else
+  /* md (FreeBSD, NextBSD, DragonFly) and vnd/svnd (NetBSD, OpenBSD) are
+   * where the BSDs attach disk image files. */
+  return [name hasPrefix:@"md"] == NO && [name hasPrefix:@"vnd"] == NO
+         && [name hasPrefix:@"svnd"] == NO;
+#endif
 }

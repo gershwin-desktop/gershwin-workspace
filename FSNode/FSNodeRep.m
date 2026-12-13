@@ -764,9 +764,12 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
     return YES;
   }
 
-  /* Whatever else is mounted under /Volumes is a disk image or removable
-   * media, except for the network shares that FUSE places there too. */
-  if ([path hasPrefix: @"/Volumes/"] && FSNIsNetworkFUSEMount(path, mounts) == NO) {
+  /* Whatever else is mounted under /Volumes is a disk image, except for
+   * the network shares that FUSE places there too and the disks that
+   * NextBSD's diskarbitrationd mounts there (a USB stick showed as a
+   * disc). */
+  if ([path hasPrefix: @"/Volumes/"] && FSNIsNetworkFUSEMount(path, mounts) == NO
+      && FSNIsDiskDeviceSource(FSNMountSourceOfMountPoint(path, mounts)) == NO) {
     return YES;
   }
 

@@ -59,6 +59,28 @@ int main(void)
        "a FUSE mount that names no program is not taken for a network share");
   PASS(FSNIsNetworkFUSEMount(@"/", mounts) == NO, "a disk is no network share");
 
+  /* NextBSD's diskarbitrationd mounts USB sticks and other disks under
+   * /Volumes, where Workspace took every mount for a disc image and gave
+   * a FAT stick the disc icon. */
+  PASS_EQUAL(FSNMountSourceOfMountPoint(@"/Volumes/disc", mounts), @"fuseiso",
+             "a mount point's source comes from the table");
+  PASS(FSNMountSourceOfMountPoint(@"/Volumes/none", mounts) == nil,
+       "a path that is not mounted has no source");
+  PASS(FSNIsDiskDeviceSource(@"/dev/da0s1"), "a USB stick partition is a disk");
+  PASS(FSNIsDiskDeviceSource(@"/dev/sdb1"), "a Linux disk partition is a disk");
+  PASS(FSNIsDiskDeviceSource(@"/dev/mmcsd0s1"), "an SD card is a disk");
+#if defined(__linux__)
+  PASS(FSNIsDiskDeviceSource(@"/dev/loop3") == NO, "a loop device holds an image");
+  PASS(FSNIsDiskDeviceSource(@"/dev/md0"), "Linux software RAID is a disk");
+#else
+  PASS(FSNIsDiskDeviceSource(@"/dev/md0") == NO, "a memory disk holds an image");
+  PASS(FSNIsDiskDeviceSource(@"/dev/md12.uzip") == NO, "so does a compressed one");
+  PASS(FSNIsDiskDeviceSource(@"/dev/vnd0a") == NO, "a vnode disk holds an image");
+#endif
+  PASS(FSNIsDiskDeviceSource(@"/dev/fuse") == NO, "FUSE is no disk");
+  PASS(FSNIsDiskDeviceSource(@"fuseiso") == NO, "a source outside /dev is no disk");
+  PASS(FSNIsDiskDeviceSource(nil) == NO, "no source is no disk");
+
   [arp release];
   return 0;
 }
