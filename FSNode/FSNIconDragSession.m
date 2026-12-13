@@ -468,6 +468,8 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
       /* Carried along under the pointer: whatever lies beneath is what the
        * pointer is over, also when another application's window is. */
       [overlay setIgnoresMouseEvents: YES];
+      /* No window manager or shadow for it; see FSNMakeDragImageWindow. */
+      FSNMakeDragImageWindow (overlay);
 
       view = AUTORELEASE ([[NSImageView alloc] initWithFrame:
         NSMakeRect(0, 0, frame.size.width, frame.size.height)]);

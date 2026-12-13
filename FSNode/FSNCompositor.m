@@ -33,3 +33,31 @@ BOOL FSNCompositingManagerRunning(void)
   return XGetSelectionOwner(dpy, XInternAtom(dpy, name, False)) != None;
 #endif
 }
+
+void FSNMakeDragImageWindow(NSWindow *window)
+{
+#ifndef _WIN32
+  GSDisplayServer *server = GSServerForWindow(window);
+  Display *dpy;
+  Window w;
+  XSetWindowAttributes attributes;
+
+  if ([server isKindOfClass: NSClassFromString(@"XGServer")] == NO)
+    {
+      return;
+    }
+  dpy = (Display *)[server serverDevice];
+  w = (Window)[server windowDevice: [window windowNumber]];
+
+  /* A window manager that takes the window over makes it a client window:
+   * its compositor draws a shadow around the whole rectangle unless it
+   * finds the edges transparent, and it looks before the window has drawn
+   * anything, when the X server has filled it with the screen beneath (the
+   * X11 backend leaves new windows without a background). On a slow
+   * machine it found that, and the icons cut to their shape floated in the
+   * shadow of a rectangle. Override-redirect windows get no shadow, and a
+   * drag image has no use for a window manager anyway. */
+  attributes.override_redirect = True;
+  XChangeWindowAttributes(dpy, w, CWOverrideRedirect, &attributes);
+#endif
+}

@@ -132,6 +132,12 @@ NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), vo
  * opaque shows its own alpha rather than a shape mask. */
 BOOL FSNCompositingManagerRunning(void);
 
+/* Makes window, a borderless window not yet shown, override-redirect, as a
+ * drag image is: no window manager takes it over, and its compositor draws
+ * no shadow around the whole rectangle while the icons in it are cut to
+ * their shape. */
+void FSNMakeDragImageWindow(NSWindow *window);
+
 /* Posted (object = the node's path, an NSString) by a decoration delegate when
  * an asynchronously-computed badge count becomes available.  Icon views
  * observe this to refresh the red count badge without blocking on the work. */
