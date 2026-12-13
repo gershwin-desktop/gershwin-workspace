@@ -8,7 +8,11 @@
 # Both switches pop a confirmation alert, which the script dismisses
 # explicitly with `invoke default button`. Runs on a scratch folder of its
 # own, so that what earlier windows on a shared folder (such as the home
-# folder) left behind cannot decide the kind of window it opens in.
+# folder) left behind cannot decide the kind of window it opens in.  The
+# folder sits in a scratch parent made afresh too: a folder's window kind is
+# kept in its parent's .DS_Store, which outlives the folder, so a run that
+# stopped with the window spatial would otherwise open it spatial in every
+# run after.
 #
 # View-mode switching (as Icons/List/Columns) is exercised by navigation.uitest
 # on spatial viewers; switching view modes inside a browsing viewer
@@ -30,11 +34,11 @@ if window "uitest-views-${home}"
   close window "uitest-views-${home}"
   wait until not exists window "uitest-views-${home}"
 end
-shell "rm -rf /tmp/uitest-views-${home} && mkdir -p /tmp/uitest-views-${home}/Folder && touch /tmp/uitest-views-${home}/file.txt"
+shell "rm -rf /tmp/uitest-views-${home}.d && mkdir -p /tmp/uitest-views-${home}.d/uitest-views-${home}/Folder && touch /tmp/uitest-views-${home}.d/uitest-views-${home}/file.txt"
 
 select menu "Go/Go to Folder..."
 wait until modal
-type "/tmp/uitest-views-${home}"
+type "/tmp/uitest-views-${home}.d/uitest-views-${home}"
 press Return
 wait until window "uitest-views-${home}" timeout 15s
 assert window "uitest-views-${home}"
@@ -71,6 +75,6 @@ select menu "View/View Behavior/Set Spatial as Default"
 
 close window "uitest-views-${home}"
 wait until not exists window "uitest-views-${home}"
-shell "rm -rf /tmp/uitest-views-${home}"
+shell "rm -rf /tmp/uitest-views-${home}.d"
 
 log "sidebar toggling stable"
