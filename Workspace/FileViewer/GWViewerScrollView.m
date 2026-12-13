@@ -240,13 +240,33 @@
    * fit) changes the document at each step: a table a point or two wider than
    * the clip with the vertical scroller, and as high as the clip, made the
    * scrollers swap with every pass until the stack was gone - dragging a list
-   * view's column crashed Workspace.  A few nested passes settle any real
-   * change; past that the outer pass keeps what it has. */
-  if (scrollerDecisionDepth >= 4)
-    return;
-  scrollerDecisionDepth++;
-  [super reflectScrolledClipView: aClipView];
-  scrollerDecisionDepth--;
+   * view's column crashed Workspace.  So the outer pass decides, once, from
+   * what it sees; the passes its retiling sets off keep that decision and
+   * only bring the knobs up to date. */
+  if (decidingScrollers)
+    {
+      BOOL autohides = [self autohidesScrollers];
+
+      [self setAutohidesScrollers: NO];
+      @try
+        {
+          [super reflectScrolledClipView: aClipView];
+        }
+      @finally
+        {
+          [self setAutohidesScrollers: autohides];
+        }
+      return;
+    }
+  decidingScrollers = YES;
+  @try
+    {
+      [super reflectScrolledClipView: aClipView];
+    }
+  @finally
+    {
+      decidingScrollers = NO;
+    }
 }
 
 - (BOOL)drawsTopSeparator
