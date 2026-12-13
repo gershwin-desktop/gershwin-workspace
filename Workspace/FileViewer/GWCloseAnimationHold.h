@@ -11,13 +11,10 @@
 /* How long the WindowManager's close animation runs, with room to spare. */
 extern const NSTimeInterval GWCloseAnimationHoldTime;
 
-/* Keeps a closing window alive until its close animation has played.  The
- * WindowManager animates the closed window's own picture and ends the
- * animation when the window is destroyed, which a window freed as it closes
- * is at once. */
-void GWHoldWindowThroughCloseAnimation(id window);
-
-/* Takes a closing window's toolbar off once its close animation has played.
- * Taking it off resizes the window, and the WindowManager drops the close
- * animation of a window that changes size before it is ordered out. */
-void GWRemoveToolbarAfterCloseAnimation(NSWindow *window);
+/* Keeps a closing window alive, toolbar and all, until its close animation
+ * has played, then takes its toolbar off and lets it go.  The WindowManager
+ * animates the closed window's own picture, drops the animation of a window
+ * that changes size before it is ordered out (as taking the toolbar off
+ * does), and ends it when the window is destroyed, which a window freed as
+ * it closes is at once. */
+void GWHoldWindowThroughCloseAnimation(NSWindow *window);

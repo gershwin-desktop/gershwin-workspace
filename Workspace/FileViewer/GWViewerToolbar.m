@@ -163,10 +163,10 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
     NSWindow *window = [viewer win];
 
     toolbar = nil;
-    /* Only a closing window's toolbar is dropped, after its close animation
-     * has played: off the window now, it would resize the window first. */
+    /* Off the window now, it would resize the window just before its close
+     * animation; the hold takes it off once the animation has played. */
     if ([window toolbar] == tb)
-      GWRemoveToolbarAfterCloseAnimation(window);
+      GWHoldWindowThroughCloseAnimation(window);
     viewer = nil;
     [tb setDelegate:nil];
     [tb release];
