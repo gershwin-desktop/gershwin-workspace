@@ -124,7 +124,6 @@
 - (void)setViewerType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer;
-- (void)showTerminal;
 - (BOOL)validateItem:(id)menuItem;
 
 @end

@@ -108,17 +108,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
   return self;    
 }
 
-- (oneway void)insertPath:(NSString *)path
-{
-  NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: NO];
-
-  if (attributes) {
-    [pathslock lock];
-    [pathsManager addPath: path];
-    [pathslock unlock];
-  }
-}
-
 - (oneway void)removePath:(NSString *)path
 {
   [pathslock lock];

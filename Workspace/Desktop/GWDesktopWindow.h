@@ -80,7 +80,6 @@
 - (void)deleteFiles;
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer;
-- (void)showTerminal;
 
 @end
 

@@ -1250,11 +1250,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   [desktopView selectAll];
 }
 
-- (void)showTerminal
-{
-  [gworkspace startXTermOnDirectory: [dskNode path]];
-}
-
 @end
 
 

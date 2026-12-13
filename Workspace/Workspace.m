@@ -1093,34 +1093,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   return nil;
 }
 
-- (void)startXTermOnDirectory:(NSString *)dirPath
-{
-  if (teminalService) {
-    NSPasteboard *pboard = [NSPasteboard pasteboardWithUniqueName];
-    NSArray *types = [NSArray arrayWithObject: NSFilenamesPboardType];
-
-    [pboard declareTypes: types owner: self];
-    [pboard setPropertyList: [NSArray arrayWithObject: dirPath]
-									  forType: NSFilenamesPboardType];
-                    
-    NSPerformService(@"Terminal/Open shell here", pboard);  
-                      
-  } else {
-    /* The preference may name the terminal by itself or by full path. */
-    NSString *xterm = [defXterm isAbsolutePath] ? defXterm : GWPathOfTool(defXterm);
-    NSMutableArray *argv = [NSMutableArray array];
-
-    if (xterm == nil) {
-      return;
-    }
-    [argv addObject: xterm];
-    if (defXtermArgs) {
-      [argv addObjectsFromArray: [defXtermArgs componentsSeparatedByString: @" "]];
-    }
-    [GWDetachedCommand launchArguments: argv inDirectory: dirPath];
-  }
-}
-
 - (int)defaultViewerType
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];

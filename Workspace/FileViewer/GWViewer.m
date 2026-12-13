@@ -2247,47 +2247,6 @@ constrainMinCoordinate:(CGFloat)proposedMin
   [nodeView selectAll];
 }
 
-- (void)showTerminal
-{
-  NSString *path;
-
-  if ([nodeView isSingleNode])
-    {
-      path = [[nodeView shownNode] path];
-    }
-  else
-    {
-      NSArray *selection = [nodeView selectedNodes];
-
-      if (selection)
-	{
-	  FSNode *node = [selection objectAtIndex: 0];
-
-	  if ([selection count] > 1)
-	    {
-	      path = [node parentPath];
-	    }
-	  else
-	    {
-	      if ([node isDirectory] && ([node isPackage] == NO))
-		{
-		  path = [node path];
-		}
-	      else
-		{
-		  path = [node parentPath];
-		}
-	    }
-	}
-      else
-	{
-	  path = [[nodeView shownNode] path];
-	}
-    }
-
-  [gworkspace startXTermOnDirectory: path];
-}
-
 
 - (BOOL)validateItem:(id)menuItem
 {

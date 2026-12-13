@@ -48,25 +48,6 @@
   [super dealloc];
 }
 
-- (id)initForDbAtPath:(NSString *)path
-                isNew:(BOOL *)isnew
-{
-  self = [super init];
-  
-  if (self) {
-    preparedStatements = [NSMutableDictionary new];
-    db = NULL;
-    fm = [NSFileManager defaultManager];
-
-    if ([self opendbAtPath: path isNew: isnew] == NO) {
-      DESTROY (self);
-      return self;
-    }
-  }
-  
-  return self;
-}
-
 - (id)init
 {
   self = [super init];

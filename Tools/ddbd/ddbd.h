@@ -29,8 +29,6 @@
 
 @protocol	DDBdProtocol
 
-- (oneway void)insertPath:(NSString *)path;
-
 - (oneway void)removePath:(NSString *)path;
 
 - (NSArray *)userMetadataForPath:(NSString *)apath;

@@ -81,8 +81,6 @@
 
 @protocol	DDBdProtocol
 
-- (oneway void)insertPath:(NSString *)path;
-
 - (oneway void)removePath:(NSString *)path;
 
 - (NSString *)annotationsForPath:(NSString *)path;
@@ -216,8 +214,6 @@
 - (void)setContextHelp;
 
 - (NSAttributedString *)contextHelpFromName:(NSString *)fileName;
-					 
-- (void)startXTermOnDirectory:(NSString *)dirPath;
 
 - (int)defaultViewerType;
 

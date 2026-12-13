@@ -40,9 +40,6 @@
   NSFileManager *fm;   
 }
 
-- (id)initForDbAtPath:(NSString *)path
-                isNew:(BOOL *)isnew;
-
 - (BOOL)opendbAtPath:(NSString *)path
                isNew:(BOOL *)isnew;
 

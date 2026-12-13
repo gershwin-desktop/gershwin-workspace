@@ -79,7 +79,6 @@
 - (void)setViewerType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer;
-- (void)showTerminal;
 - (void)toggleHiddenFiles;
 - (void)lookInside:(id)sender;
 - (NSArray *)lastSelection;

@@ -65,7 +65,6 @@
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer;
 - (void)showAnnotationWindows;
-- (void)showTerminal;
 
 @end
 

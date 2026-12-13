@@ -378,26 +378,6 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     return name;
 }
 
-- (NSString *)getWindowClass:(Display *)dpy window:(Window)win
-{
-    if (!dpy || !win) return nil;
-    
-    XClassHint classHint;
-    NSString *className = nil;
-    
-    if (XGetClassHint(dpy, win, &classHint)) {
-        if (classHint.res_class) {
-            className = [NSString stringWithCString:classHint.res_class encoding:NSUTF8StringEncoding];
-            XFree(classHint.res_class);
-        }
-        if (classHint.res_name) {
-            XFree(classHint.res_name);
-        }
-    }
-    
-    return className;
-}
-
 - (BOOL)isWindowHidden:(Display *)dpy window:(Window)win
 {
     if (!dpy || !win) return NO;
@@ -476,17 +456,6 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     }
     
     return iconified;
-}
-
-- (GWX11WindowInfo *)infoForWindow:(Display *)dpy window:(Window)win
-{
-    GWX11WindowInfo *info = [GWX11WindowInfo infoWithWindowID:win];
-    info.windowName = [self getWindowName:dpy window:win];
-    info.windowClass = [self getWindowClass:dpy window:win];
-    info.ownerPID = [self getPIDForWindow:dpy window:win];
-    info.isHidden = [self isWindowHidden:dpy window:win];
-    info.isIconified = [self checkWindowIconified:dpy window:win];
-    return info;
 }
 
 #pragma mark Window Discovery
