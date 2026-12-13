@@ -192,5 +192,11 @@ t_VolumeManagerMountNotice_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m
 	../../Workspace/GWUnmountHelper.m
 t_VolumeManagerMountNotice_TOOL_LIBS += -lFSNode -lgnustep-gui
 
+# t_GWTrashFlightWindow reads the X attributes of the flight's window.
+t_GWTrashFlightWindow_TOOL_LIBS += -lFSNode -lgnustep-gui -lX11
+
+# t_GWTrashFlightFrame draws frames of the flight with FSNode's pictures.
+t_GWTrashFlightFrame_TOOL_LIBS += -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
