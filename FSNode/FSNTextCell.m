@@ -195,11 +195,6 @@
   dateCell = value;
 }
 
-- (BOOL)isDateCell
-{
-  return dateCell;
-}
-
 - (void)setCutsAtEnd:(BOOL)flag
 {
   cutsAtEnd = flag;

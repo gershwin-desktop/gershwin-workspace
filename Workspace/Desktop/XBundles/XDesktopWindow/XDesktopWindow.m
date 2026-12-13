@@ -158,16 +158,6 @@
   [delegate selectAllInViewer];
 }
 
-- (void)showAnnotationWindows:(id)sender
-{
-  [delegate showAnnotationWindows];
-}
-
-- (void)showTerminal:(id)sender
-{
-  [delegate showTerminal];
-}
-
 - (void)keyDown:(NSEvent *)theEvent 
 {	
 	[super keyDown: theEvent];

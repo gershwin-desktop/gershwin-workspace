@@ -59,12 +59,6 @@
     return copy;
 }
 
-- (NSPoint)gnustepPositionForViewHeight:(CGFloat)viewHeight iconHeight:(CGFloat)iconHeight
-{
-    // Delegate to DSStore class method for .DS_Store interoperability coordinate conversion
-    return [DSStore gnustepPointFromDSStorePoint:_position viewHeight:viewHeight iconHeight:iconHeight];
-}
-
 + (NSColor *)colorForLabelColor:(DSStoreLabelColor)labelColor
 {
     // macOS Finder label colors (approximate values)
@@ -177,23 +171,9 @@ const CGFloat DSStoreInfoFinderTitleBarHeight = 22.0;
                                                 : DSStoreIconArrangementNone;
 }
 
-- (void)setIconArrangement:(DSStoreIconArrangement)arrangement
-{
-    [self setArrangeBy:(arrangement == DSStoreIconArrangementGrid) ? @"grid" : @"none"];
-}
-
 - (BOOL)hasIconArrangement
 {
     return _arrangeBy != nil;
-}
-
-- (void)setHasIconArrangement:(BOOL)flag
-{
-    if (flag == NO) {
-        [self setArrangeBy:nil];
-    } else if (_arrangeBy == nil) {
-        [self setArrangeBy:@"none"];
-    }
 }
 
 - (BOOL)sortAscending
@@ -284,11 +264,6 @@ const CGFloat DSStoreInfoFinderTitleBarHeight = 22.0;
            || _hasGridSpacing || _hasShowItemInfo || _hasShowIconPreview || _hasScrollPosition
            || (_backgroundType == DSStoreBackgroundColor && _backgroundColor != nil)
            || (_backgroundType == DSStoreBackgroundPicture && _backgroundImageAlias != nil);
-}
-
-- (BOOL)hasWindowChrome
-{
-    return _hasShowToolbar || _hasShowStatusBar || _hasShowPathbar || _hasShowSidebar;
 }
 
 - (BOOL)hasFinderViewRecords
@@ -1633,14 +1608,6 @@ static NSDictionary *finderWindowDefaults(void)
   } @catch (NSException *e) {
     return nil;
   }
-}
-
-- (NSPoint)gnustepPositionForDSStorePoint:(NSPoint)dsPoint 
-                           viewHeight:(CGFloat)viewHeight 
-                           iconHeight:(CGFloat)iconHeight
-{
-    // Delegate to DSStore class method for .DS_Store interoperability coordinate conversion
-    return [DSStore gnustepPointFromDSStorePoint:dsPoint viewHeight:viewHeight iconHeight:iconHeight];
 }
 
 #pragma mark - Writing / Saving

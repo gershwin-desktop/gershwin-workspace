@@ -302,32 +302,6 @@ static NSArray *MDNSDaemonSocketPaths(void)
   }
 }
 
-- (NSArray *)sftpServices
-{
-  @synchronized(services) {
-    NSMutableArray *result = [NSMutableArray array];
-    for (NetworkServiceItem *item in services) {
-      if ([item isSFTPService]) {
-        [result addObject:item];
-      }
-    }
-    return result;
-  }
-}
-
-- (NSArray *)afpServices
-{
-  @synchronized(services) {
-    NSMutableArray *result = [NSMutableArray array];
-    for (NetworkServiceItem *item in services) {
-      if ([item isAFPService]) {
-        [result addObject:item];
-      }
-    }
-    return result;
-  }
-}
-
 - (NSArray *)smbServices
 {
   @synchronized(services) {
@@ -341,45 +315,10 @@ static NSArray *MDNSDaemonSocketPaths(void)
   }
 }
 
-- (NSArray *)webdavServices
-{
-  @synchronized(services) {
-    NSMutableArray *result = [NSMutableArray array];
-    for (NetworkServiceItem *item in services) {
-      if ([item isWebDAVService]) {
-        [result addObject:item];
-      }
-    }
-    return result;
-  }
-}
-
 - (NSUInteger)serviceCount
 {
   @synchronized(services) {
     return [services count];
-  }
-}
-
-- (NetworkServiceItem *)serviceAtIndex:(NSUInteger)index
-{
-  @synchronized(services) {
-    if (index < [services count]) {
-      return [[[services objectAtIndex:index] retain] autorelease];
-    }
-    return nil;
-  }
-}
-
-- (NetworkServiceItem *)serviceWithIdentifier:(NSString *)identifier
-{
-  @synchronized(services) {
-    for (NetworkServiceItem *item in services) {
-      if ([[item identifier] isEqual:identifier]) {
-        return [[[item retain] autorelease] retain];
-      }
-    }
-    return nil;
   }
 }
 

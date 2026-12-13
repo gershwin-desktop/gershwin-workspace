@@ -51,10 +51,6 @@
 - (BOOL)checkPath:(NSString *)path 
    withAttributes:(NSDictionary *)attributes;
 
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module;
-
-- (BOOL)reliesOnModDate;
-
 - (BOOL)metadataModule;
 
 @optional

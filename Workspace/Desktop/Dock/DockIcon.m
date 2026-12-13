@@ -856,15 +856,6 @@ DockLipLightGradient(void)
   return windowCheckResult;
 }
 
-- (void)refreshLaunchedState
-{
-  /* Runs on the main thread.  The X scans themselves run on a worker thread
-   * (see refreshLaunchedStateAsync) so the main thread never blocks in a
-   * synchronous X round-trip; that is what wedges the app under window churn
-   * (the X server gets stuck writing accumulated events to the app's own
-   * connection while the main thread waits for a reply on a scan connection). */
-}
-
 /* What the worker needs to know, read on the main thread where it is safe
    to read it. The Dock collects these for every icon before handing the
    whole lot to one worker thread. */
@@ -1166,11 +1157,6 @@ DockLipLightGradient(void)
   [container setNeedsDisplayInRect: [self frame]];
 }
 
-- (BOOL)isAppHidden
-{
-  return apphidden;
-}
-
 - (void)animateLaunch
 {
   [self handleLaunchEvent: DockLaunchEventRequested];
@@ -1230,11 +1216,6 @@ DockLipLightGradient(void)
     }
 }
 
-- (BOOL)isCountVisible
-{
-  return countVisible;
-}
-
 - (void)setProgressValue:(double)value
 {
   if (progressValue != value)
@@ -1260,11 +1241,6 @@ DockLipLightGradient(void)
     }
 }
 
-- (BOOL)isProgressVisible
-{
-  return progressVisible;
-}
-
 - (void)setUrgent:(BOOL)value
 {
   if (urgent != value)
@@ -1273,11 +1249,6 @@ DockLipLightGradient(void)
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
-}
-
-- (BOOL)isUrgent
-{
-  return urgent;
 }
 
 - (void)_bounceTimerFired:(NSTimer *)timer
@@ -1390,27 +1361,6 @@ DockLipLightGradient(void)
 {
   ASSIGN (highlightColor, [color highlightWithLevel: 0.2]);
   ASSIGN (darkerColor, [color shadowWithLevel: 0.4]);
-}
-
-- (void)setHighlightImage:(NSImage *)image
-{
-  DESTROY (highlightImage);
-  
-  if (image) {
-    NSSize size = [self frame].size;
-    
-    highlightImage = [[NSImage alloc] initWithSize: size];
-    [highlightImage lockFocus]; 
-    [image compositeToPoint: NSZeroPoint 
-                   fromRect: [self frame]
-                  operation: NSCompositeCopy];
-    [highlightImage unlockFocus];
-  }
-}
-
-- (void)setUseHlightImage:(BOOL)value
-{
-  useHligtImage = value;
 }
 
 - (void)setIsDndSourceIcon:(BOOL)value
@@ -1780,11 +1730,6 @@ DockLipLightGradient(void)
   /* -setFrame: lays the icon out, so the size is in place before it. */
   magnifiedSize = size;
   [self setFrame: frame];
-}
-
-- (CGFloat)magnifiedIconSize
-{
-  return magnifiedSize;
 }
 
 /* The Dock gives a magnified icon a tile as large as the icon grew, so the

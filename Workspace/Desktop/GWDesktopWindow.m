@@ -345,11 +345,6 @@ static Display *GWDesktopXDisplay(void)
   [delegate selectAllInViewer];
 }
 
-- (void)showTerminal:(id)sender
-{
-  [delegate showTerminal];
-}
-
 - (void)keyDown:(NSEvent *)theEvent
 {	
   [super keyDown: theEvent];

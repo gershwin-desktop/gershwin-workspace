@@ -230,25 +230,6 @@ static NSString *nibName = @"FModuleAnnotations";
   return found;
 }
 
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module
-{
-  NSInteger i1 = [self index];
-  NSInteger i2 = [module index];
-
-  if (i1 < i2) {
-    return NSOrderedAscending;
-  } else if (i1 > i2) {
-    return NSOrderedDescending;
-  } 
-
-  return NSOrderedSame;
-}
-
-- (BOOL)reliesOnModDate
-{
-  return NO;
-}
-
 - (BOOL)metadataModule
 {
   return YES;

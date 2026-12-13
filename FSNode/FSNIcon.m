@@ -1830,24 +1830,6 @@ static NSMutableDictionary *badgeIconsByPath = nil;
   return selection;
 }
 
-- (NSArray *)pathsSelection
-{
-  if (selection)
-    {
-      NSMutableArray *selpaths = [NSMutableArray array];
-      NSUInteger i;
-
-      for (i = 0; i < [selection count]; i++)
-	{
-	  [selpaths addObject: [[selection objectAtIndex: i] path]];
-	}
-
-      return [NSArray arrayWithArray: selpaths];
-    }
-
-  return nil;
-}
-
 - (void)setFont:(NSFont *)fontObj
 {
   NSFontManager *fmanager = [NSFontManager sharedFontManager];
@@ -1951,11 +1933,6 @@ static NSMutableDictionary *badgeIconsByPath = nil;
       [infolabel setTextColor: savedInfoLabelColor];
       labelColorOverridden = NO;
     }
-}
-
-- (NSColor *)labelTextColor
-{
-  return labelColorOverridden ? savedLabelColor : [label textColor];
 }
 
 - (void)setIconSize:(int)isize

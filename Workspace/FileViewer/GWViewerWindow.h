@@ -47,7 +47,6 @@
 - (void)setViewerType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer:(id)sender;
-- (void)showTerminal:(id)sender;
 - (void)openParentFolder:(id)sender;
 - (void)openParentFolder;
 - (void)performClose:(id)sender;

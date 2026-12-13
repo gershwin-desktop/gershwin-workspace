@@ -57,9 +57,6 @@
 
 - (id)showRootViewer;
 
-- (void)selectRepOfNode:(FSNode *)node
-          inViewerWithBaseNode:(FSNode *)base;
-
 - (void)selectRepsOfNodes:(NSArray *)nodes
           inViewerWithBaseNode:(FSNode *)base;
             
@@ -101,10 +98,6 @@
 - (id)rootViewer;
 
 - (NSNumber *)nextRootViewerKey;
-
-- (int)typeOfViewerForNode:(FSNode *)node;
-
-- (id)parentOfSpatialViewer:(id)aviewer;
 
 - (void)closeViewersForUnmountedPath:(NSString *)unmountedPath;
 

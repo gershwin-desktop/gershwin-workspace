@@ -428,21 +428,6 @@
   [fileOperations removeObject: op];
 }
 
-- (FileOpInfo *)fileOpWithRef:(NSUInteger)ref
-{
-  NSUInteger i;
-  
-  for (i = 0; i < [fileOperations count]; i++) {
-    FileOpInfo *op = [fileOperations objectAtIndex: i];
-  
-    if ([op ref] == ref) {
-      return op;
-    }
-  }
-
-  return nil;
-}
-
 - (NSUInteger)fileOpRef
 {
   return fopRef++;

@@ -577,22 +577,6 @@ static id <DesktopApplication> desktopApp = nil;
   return selection;
 }
 
-- (NSArray *)pathsSelection
-{
-  if (selection) {
-    NSMutableArray *selpaths = [NSMutableArray array];
-    NSUInteger i;
-
-    for (i = 0; i < [selection count]; i++) {
-      [selpaths addObject: [[selection objectAtIndex: i] path]];
-    }
-
-    return [NSArray arrayWithArray: selpaths];
-  }
-
-  return nil;
-}
-
 - (void)setFont:(NSFont *)fontObj
 {
   [super setFont: fontObj];
@@ -606,11 +590,6 @@ static id <DesktopApplication> desktopApp = nil;
 
 - (void)setLabelTextColor:(NSColor *)acolor
 {
-}
-
-- (NSColor *)labelTextColor
-{
-  return [NSColor controlTextColor];
 }
 
 - (void)setIconSize:(int)isize

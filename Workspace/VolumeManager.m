@@ -122,16 +122,6 @@ static VolumeManager *sharedInstance = nil;
   [super dealloc];
 }
 
-- (BOOL)isDarlingDmgAvailable
-{
-  return GWPathOfTool(@"darling-dmg") != nil;
-}
-
-- (BOOL)isApfsFuseAvailable
-{
-  return GWPathOfTool(@"apfs-fuse") != nil;
-}
-
 - (BOOL)isFuseisoAvailable
 {
   return GWPathOfTool(@"fuseiso") != nil;
@@ -1161,11 +1151,6 @@ static VolumeManager *sharedInstance = nil;
     return NO;
   }
   return [[AVFSMount sharedInstance] canHandleFile:path];
-}
-
-- (NSArray *)avfsSupportedExtensions
-{
-  return [[AVFSMount sharedInstance] supportedExtensions];
 }
 
 - (NSString *)openAvfsArchive:(NSString *)archivePath

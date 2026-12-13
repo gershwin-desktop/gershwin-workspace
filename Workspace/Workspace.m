@@ -1121,16 +1121,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   }
 }
 
-- (int)defaultSortType
-{
-  return [fsnodeRep defaultSortOrder];
-}
-
-- (void)setDefaultSortType:(int)type
-{
-  [fsnodeRep setDefaultSortOrder: type];
-}
-
 - (int)defaultViewerType
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -1525,15 +1515,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 }
 
 - (NSArray *)selectedPaths
-{
-  return selectedPaths;
-}
-
-
-
-
-
-- (NSArray *)getSelectedPaths
 {
   return selectedPaths;
 }
@@ -3726,11 +3707,6 @@ static NSString *GWGoToFolderPath(NSString *typed)
                                                     forNodes: nodes];
 
   return AUTORELEASE (menu);
-}
-
-- (id)workspaceApplication
-{
-  return [Workspace gworkspace];
 }
 
 /*

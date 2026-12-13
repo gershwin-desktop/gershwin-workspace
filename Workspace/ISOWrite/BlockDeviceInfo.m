@@ -422,55 +422,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
   return nil; /* Already a raw device */
 }
 
-+ (BOOL)isRawBlockDevice:(NSString *)devicePath
-{
-  if (!devicePath || ![devicePath hasPrefix:@"/dev/"]) {
-    return NO;
-  }
-  
-  struct stat st;
-  if (stat([devicePath UTF8String], &st) != 0) {
-    return NO;
-  }
-  
-  #ifdef __linux__
-  if (!S_ISBLK(st.st_mode)) {
-    return NO;
-  }
-  #else
-  if (!S_ISBLK(st.st_mode) && !S_ISCHR(st.st_mode)) {
-    return NO;
-  }
-  #endif
-  
-  /* Check if this is a partition or raw device */
-  return [self parentDeviceForPartition:devicePath] == nil;
-}
-
-+ (BOOL)isPartition:(NSString *)devicePath
-{
-  if (!devicePath || ![devicePath hasPrefix:@"/dev/"]) {
-    return NO;
-  }
-  
-  struct stat st;
-  if (stat([devicePath UTF8String], &st) != 0) {
-    return NO;
-  }
-  
-  #ifdef __linux__
-  if (!S_ISBLK(st.st_mode)) {
-    return NO;
-  }
-  #else
-  if (!S_ISBLK(st.st_mode) && !S_ISCHR(st.st_mode)) {
-    return NO;
-  }
-  #endif
-  
-  return [self parentDeviceForPartition:devicePath] != nil;
-}
-
 - (id)init
 {
   self = [super init];
@@ -1064,46 +1015,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
     default:
       return @"Unknown";
   }
-}
-
-- (NSString *)deviceSummary
-{
-  NSMutableString *summary = [NSMutableString string];
-  
-  [summary appendFormat:@"Device: %@\n", _devicePath];
-  
-  if (_vendor && [_vendor length] > 0) {
-    [summary appendFormat:@"Vendor: %@\n", _vendor];
-  }
-  if (_model && [_model length] > 0) {
-    [summary appendFormat:@"Model: %@\n", _model];
-  }
-  
-  [summary appendFormat:@"Size: %@\n", [self sizeDescription]];
-  [summary appendFormat:@"Partition Table: %@\n", [self partitionTableDescription]];
-  [summary appendFormat:@"Partitions: %lu\n", (unsigned long)[_partitions count]];
-  
-  if (_isRemovable) {
-    [summary appendString:@"Type: Removable\n"];
-  }
-  if (_isReadOnly) {
-    [summary appendString:@"Status: Read-Only\n"];
-  }
-  if (_isSystemDisk) {
-    [summary appendString:@"⚠️ Contains system partitions!\n"];
-  }
-  
-  return [[summary copy] autorelease];
-}
-
-- (BOOL)hasPartitionsInUse
-{
-  for (PartitionInfo *part in _partitions) {
-    if (part.isMounted) {
-      return YES;
-    }
-  }
-  return NO;
 }
 
 - (NSString *)safetyCheckForWriting

@@ -274,16 +274,6 @@ static id<FSNPreviewProvider> previewProvider = nil;
   [self notifySelectionChange: [NSArray arrayWithObject: node]];
 }
 
-- (void)setUsesCellsIcons:(BOOL)cicns
-{
-  cellsIcon = cicns;
-}
-
-- (void)setUsesSelectionColumn:(BOOL)selcol
-{
-  selColumn = selcol;
-}
-
 - (void)setVisibleColumns:(NSInteger)vcols
 {
   FSNBrowserColumn *bc = [self lastLoadedColumn];
@@ -602,15 +592,6 @@ static id<FSNPreviewProvider> previewProvider = nil;
 	
   updateViewsLock--;
   [self tile];
-}
-
-- (void)reloadColumnWithNode:(FSNode *)anode
-{
-  FSNBrowserColumn *col = [self columnWithNode: anode];
-  
-  if (col) {
-    [col showContentsOfNode: anode];    
-  }
 }
 
 - (void)reloadColumnWithPath:(NSString *)path
@@ -1147,16 +1128,6 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
   if (col)
     return [col shownNode];
-  
-  return nil;
-}
-
-- (NSString *)pathToLastColumn
-{
-  FSNode *node = [self nodeOfLastColumn];
-
-  if (node)
-    return [node path];
   
   return nil;
 }

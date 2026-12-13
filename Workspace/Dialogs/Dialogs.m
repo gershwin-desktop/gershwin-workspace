@@ -195,15 +195,6 @@
   [editField setCompletionKind: (CompletionFieldKind)kind];
 }
 
-- (NSControlStateValue)switchButtonState
-{
-  if (useSwitch)
-    {
-      return [switchButt state];
-    }
-  return NSOffState;
-}
-
 - (void)setValidator:(GWDialogValidator)aValidator
 {
   if (validator != aValidator)

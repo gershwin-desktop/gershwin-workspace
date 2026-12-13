@@ -180,25 +180,6 @@
                   nil);                
 }
 
-- (BOOL)ddbdactive
-{
-  return ((terminating == NO) && (ddbd != nil));
-}
-
-- (void)ddbdInsertPath:(NSString *)path
-{
-  if (ddbd != nil && [[(NSDistantObject *)ddbd connectionForProxy] isValid]) {
-    [ddbd insertPath: path];
-  }
-}
-
-- (void)ddbdRemovePath:(NSString *)path
-{
-  if (ddbd != nil && [[(NSDistantObject *)ddbd connectionForProxy] isValid]) {
-    [ddbd removePath: path];
-  }
-}
-
 - (NSString *)ddbdGetAnnotationsForPath:(NSString *)path
 {
   if (ddbd != nil && [[(NSDistantObject *)ddbd connectionForProxy] isValid]) {
@@ -206,14 +187,6 @@
   }
   
   return nil;
-}
-
-- (void)ddbdSetAnnotations:(NSString *)annotations
-                   forPath:(NSString *)path
-{
-  if (ddbd != nil && [[(NSDistantObject *)ddbd connectionForProxy] isValid]) {
-    [ddbd setAnnotations: annotations forPath: path];
-  }
 }
 
 - (void)connectMDExtractor

@@ -145,12 +145,6 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
 - (GWX11ClientSnapshot *)clientSnapshot;
 
 /**
- * Returns all client windows from the window manager's client list.
- * @return Array of GWX11WindowInfo objects
- */
-- (NSArray *)allClientWindows;
-
-/**
  * Finds windows owned by a specific process.
  * @param pid The process ID to search for
  * @return Array of GWX11WindowInfo objects
@@ -163,13 +157,6 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
  * @return Array of GWX11WindowInfo objects
  */
 - (NSArray *)windowsOfApplication:(GWWindowOwnership *)app;
-
-/**
- * Finds the first window owned by a specific process.
- * @param pid The process ID
- * @return Window ID or 0 if not found
- */
-- (unsigned long)findWindowByPID:(pid_t)pid;
 
 #pragma mark Window Activation
 
@@ -291,20 +278,6 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
 - (BOOL)setIconGeometry:(NSRect)rect forApplication:(GWWindowOwnership *)app;
 
 #pragma mark Window State Queries
-
-/**
- * Checks if a window is currently iconified (minimized).
- * @param windowID The X11 window ID
- * @return YES if iconified
- */
-- (BOOL)isWindowIconified:(unsigned long)windowID;
-
-/**
- * Checks if a window is currently visible (mapped and not iconified).
- * @param windowID The X11 window ID
- * @return YES if visible
- */
-- (BOOL)isWindowVisible:(unsigned long)windowID;
 
 /**
  * Checks if any window exists for a process.
@@ -448,13 +421,6 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
  * @param appName The application name
  */
 - (void)unregisterX11App:(NSString *)appName;
-
-/**
- * Checks if an application is registered as X11.
- * @param appName The application name
- * @return YES if registered
- */
-- (BOOL)isX11App:(NSString *)appName;
 
 /**
  * Activates an X11 application's windows.

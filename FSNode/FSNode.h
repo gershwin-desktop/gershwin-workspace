@@ -116,8 +116,6 @@
 
 - (NSArray *)subNodeNames;
 
-- (NSArray *)subNodesOfParent;
-
 - (NSArray *)subNodeNamesOfParent;
 
 + (NSArray *)nodeComponentsToNode:(FSNode *)anode;
@@ -127,26 +125,10 @@
 + (NSArray *)nodeComponentsFromNode:(FSNode *)firstNode 
                              toNode:(FSNode *)secondNode;
 
-+ (NSArray *)pathComponentsFromNode:(FSNode *)firstNode 
-                             toNode:(FSNode *)secondNode;
-
 + (NSArray *)pathsOfNodes:(NSArray *)nodes;
-
-+ (NSUInteger)indexOfNode:(FSNode *)anode 
-               inComponents:(NSArray *)nodes;
-
-+ (NSUInteger)indexOfNodeWithPath:(NSString *)apath 
-                       inComponents:(NSArray *)nodes;
 
 + (FSNode *)subnodeWithName:(NSString *)aname 
                  inSubnodes:(NSArray *)subnodes;
-
-+ (FSNode *)subnodeWithPath:(NSString *)apath 
-                 inSubnodes:(NSArray *)subnodes;
-
-+ (BOOL)pathOfNode:(FSNode *)anode
-        isEqualOrDescendentOfPath:(NSString *)apath
-                  containingFiles:(NSArray *)files;
 
 - (FSNode *)parent;
 
@@ -157,8 +139,6 @@
 - (BOOL)isSubnodeOfNode:(FSNode *)anode;
 
 - (BOOL)isSubnodeOfPath:(NSString *)apath;
-
-- (BOOL)isParentOfNode:(FSNode *)anode;
 
 - (BOOL)isParentOfPath:(NSString *)apath;
 
@@ -233,13 +213,9 @@
 + (BOOL)isPackageExtension:(NSString *)ext;
 + (BOOL)isPackageDirectoryAtPath:(NSString *)path;
 
-- (BOOL)isReadable;
-
 - (BOOL)isWritable;
 
 - (void)checkWritable;
-
-- (BOOL)isParentWritable;
 
 /* Whether items may go into this folder: the user may write it, or an
  * administrator may once the user authenticates (FSNAuthorization.h).
@@ -248,8 +224,6 @@
 - (BOOL)isWritableWithAuthorization;
 
 - (BOOL)isExecutable;
-
-- (BOOL)isDeletable;
 
 - (BOOL)isLocked;
 
@@ -267,8 +241,6 @@
 
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
 
-- (BOOL)isFinderInvisible;
-
 @end
 
 
@@ -277,8 +249,6 @@
 - (NSComparisonResult)compareAccordingToPath:(FSNode *)aNode;
 
 - (NSComparisonResult)compareAccordingToName:(FSNode *)aNode;
-
-- (NSComparisonResult)compareAccordingToParent:(FSNode *)aNode;
 
 - (NSComparisonResult)compareAccordingToKind:(FSNode *)aNode;
 

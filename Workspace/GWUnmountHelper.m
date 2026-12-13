@@ -46,11 +46,6 @@ static NSString *GWTrimmedString(NSString *s)
   return [self runCommand:GWPathOfTool(@"umount") arguments:@[ path ] output:NULL];
 }
 
-+ (BOOL)unmountAndEjectPath:(NSString *)mountPoint
-{
-  return [self unmountPath:mountPoint devicePath:nil eject:YES];
-}
-
 + (BOOL)unmountPath:(NSString *)mountPoint
 {
   return [self unmountPath:mountPoint devicePath:nil eject:NO];

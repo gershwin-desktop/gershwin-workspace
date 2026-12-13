@@ -261,8 +261,6 @@ DockStyleFromValue(NSInteger value)
                 forPath:(NSString *)path
                    name:(NSString *)name;
 
-- (DockIcon *)workspaceAppIcon;
-
 - (DockIcon *)trashIcon;
 
 /* The Trash icon's current on-screen rect, in AppKit screen coordinates

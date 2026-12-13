@@ -85,14 +85,12 @@
 - (void)unloadFromNode:(FSNode *)anode;
 - (GWViewerWindow *)win;
 - (GWViewType)viewType;
-- (BOOL)isRootViewer;
 - (NSNumber *)rootViewerKey;
 - (BOOL)isSpatial;
 - (int)vtype;
 
 - (void)activate;
 - (void)invalidate;
-- (void)unselectAllReps;
 - (void)selectionChanged:(NSArray *)newsel;
 - (void)multipleNodeViewDidSelectSubNode:(FSNode *)node;
 - (void)setSelectableNodesRange:(NSRange)range;
@@ -110,10 +108,8 @@
 - (void)teardownDSStoreWatcher;
 - (void)reapplyDSStoreSettings;
 - (void)applyDSStoreSettingsIncludingScrollPosition:(BOOL)restoreScroll;
-- (BOOL)isStatusBarShown;
 - (void)setStatusBarShown:(BOOL)shown;
 - (DSStoreInfo *)dsStoreInfo;
-- (GWViewSettingsManager *)settingsManager;
 
 @end
 

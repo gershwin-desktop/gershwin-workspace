@@ -308,35 +308,6 @@
     @"SSH error:\n%@", host, user, rawError];
 }
 
-- (BOOL)isMountedCorrectly:(NSString *)mpath 
-                 toHostname:(NSString *)expectedHostname 
-                   username:(NSString *)user
-{
-  NSFileManager *fm = [NSFileManager defaultManager];
-  
-  /* Check if mount point exists and is a directory */
-  BOOL isDir = NO;
-  if (![fm fileExistsAtPath:mpath isDirectory:&isDir] || !isDir) {
-    return NO;
-  }
-  
-  /* Try to access the mount point - if it's not mounted, this will fail */
-  NSError *listError = nil;
-  [fm contentsOfDirectoryAtPath:mpath error:&listError];
-  if (listError) {
-    return NO;
-  }
-  
-  /* It is the sshfs mount of user@expectedHostname that the table lists
-     at mpath, and not another file system mounted there. */
-  NSDictionary *entry = [GWVolumeID mountEntryAtPath:mpath inMounts:[GWVolumeID mountedFilesystems]];
-  NSString *sourcePrefix = [NSString stringWithFormat:@"%@@%@:", user, expectedHostname];
-
-  return entry != nil
-    && [GWVolumeID isFUSEFilesystemType:[entry objectForKey:@"fsType"] subtype:@"sshfs"]
-    && [[entry objectForKey:@"source"] hasPrefix:sourcePrefix];
-}
-
 - (SFTPMountResult *)mountService:(NetworkServiceItem *)serviceItem
                          username:(NSString *)user
                          password:(NSString *)pass

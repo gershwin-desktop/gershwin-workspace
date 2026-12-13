@@ -333,11 +333,6 @@
   return invalidated;
 }
 
-- (BOOL)isClosing
-{
-  return closing;
-}
-
 - (BOOL)isInspectorShown
 {
   return showInspector;

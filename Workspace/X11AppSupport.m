@@ -491,40 +491,6 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 
 #pragma mark Window Discovery
 
-- (NSArray *)allClientWindows
-{
-    NSMutableArray *windows = [NSMutableArray array];
-    Display *dpy = [self openDisplay];
-    if (!dpy) return windows;
-    
-    @try {
-        unsigned long count = 0;
-        Window *clients = [self getClientList:dpy count:&count];
-        
-        if (clients) {
-            for (unsigned long i = 0; i < count; i++) {
-                /* Skip windows with no PID (WM root/decoration windows) or
-                 * _NET_WM_STATE_SKIP_TASKBAR (dock panels, desktop, etc.). */
-                pid_t winPID = [self getPIDForWindow:dpy window:clients[i]];
-                if (winPID <= 0) {
-                    continue;
-                }
-                if ([self hasNetWmStateSkipTaskbar:dpy window:clients[i]]) {
-                    continue;
-                }
-                GWX11WindowInfo *info = [self infoForWindow:dpy window:clients[i]];
-                [windows addObject:info];
-            }
-            XFree(clients);
-        }
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-    
-    return windows;
-}
-
 - (GWX11ClientSnapshot *)clientSnapshot
 {
     return AUTORELEASE([[GWX11ClientSnapshot alloc] initWithManager: self]);
@@ -538,15 +504,6 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 - (NSArray *)windowsOfApplication:(GWWindowOwnership *)app
 {
     return [[self clientSnapshot] windowsOfApplication:app];
-}
-
-- (unsigned long)findWindowByPID:(pid_t)pid
-{
-    NSArray *windows = [self windowsForPID:pid];
-    if ([windows count] > 0) {
-        return [[windows objectAtIndex:0] windowID];
-    }
-    return 0;
 }
 
 #pragma mark Window Activation
@@ -975,47 +932,6 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 }
 
 #pragma mark Window State Queries
-
-- (BOOL)isWindowIconified:(unsigned long)windowID
-{
-    if (windowID == 0) return NO;
-    
-    Display *dpy = [self openDisplay];
-    if (!dpy) return NO;
-    
-    BOOL iconified = NO;
-    
-    @try {
-        iconified = [self checkWindowIconified:dpy window:(Window)windowID];
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-    
-    return iconified;
-}
-
-- (BOOL)isWindowVisible:(unsigned long)windowID
-{
-    if (windowID == 0) return NO;
-    
-    Display *dpy = [self openDisplay];
-    if (!dpy) return NO;
-    
-    BOOL visible = NO;
-    
-    @try {
-        XWindowAttributes attrs;
-        if (XGetWindowAttributes(dpy, (Window)windowID, &attrs)) {
-            visible = (attrs.map_state == IsViewable);
-        }
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-    
-    return visible;
-}
 
 - (BOOL)hasWindowsForPID:(pid_t)pid
 {
@@ -1994,11 +1910,6 @@ static GWX11AppManager *sharedX11AppManager = nil;
     [self stopMonitorTimer];
 }
 
-- (BOOL)isX11App:(NSString *)appName
-{
-    return appName && [x11Apps objectForKey:appName] != nil;
-}
-
 - (BOOL)activateX11App:(NSString *)appName
 {
     GWX11AppInfo *info = [x11Apps objectForKey:appName];
@@ -2263,11 +2174,6 @@ static GWX11WindowManager *sharedWindowManager = nil;
 {
 }
 
-- (NSArray *)allClientWindows
-{
-    return [NSArray array];
-}
-
 - (NSArray *)windowsForPID:(pid_t)pid
 {
     return [NSArray array];
@@ -2276,11 +2182,6 @@ static GWX11WindowManager *sharedWindowManager = nil;
 - (NSArray *)windowsOfApplication:(GWWindowOwnership *)app
 {
     return [NSArray array];
-}
-
-- (unsigned long)findWindowByPID:(pid_t)pid
-{
-    return 0;
 }
 
 - (BOOL)activateWindow:(unsigned long)windowID
@@ -2353,16 +2254,6 @@ static GWX11WindowManager *sharedWindowManager = nil;
 }
 
 - (BOOL)setIconGeometry:(NSRect)rect forApplication:(GWWindowOwnership *)app
-{
-    return NO;
-}
-
-- (BOOL)isWindowIconified:(unsigned long)windowID
-{
-    return NO;
-}
-
-- (BOOL)isWindowVisible:(unsigned long)windowID
 {
     return NO;
 }
@@ -2490,11 +2381,6 @@ static GWX11AppManager *sharedX11AppManager = nil;
     if (appName != nil) {
         [x11Apps removeObjectForKey: appName];
     }
-}
-
-- (BOOL)isX11App:(NSString *)appName
-{
-    return (appName != nil && [x11Apps objectForKey: appName] != nil);
 }
 
 - (BOOL)activateX11App:(NSString *)appName

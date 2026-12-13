@@ -1056,28 +1056,6 @@ static NSMutableDictionary* _buildWindowDict(NSWindow *window)
 }
 
 /**
- * NEW: Oneway void version to clear highlights (avoids DO crashes)
- */
-- (oneway void)clearFailureHighlights
-{
-  if (!isUITestingEnabled()) {
-    return;
-  }
-  
-  @try {
-    if (activeHighlightOverlays) {
-      for (NSView *overlay in activeHighlightOverlays) {
-        [overlay removeFromSuperview];
-      }
-      [activeHighlightOverlays removeAllObjects];
-    }
-    UITestLog(@"UITesting: Cleared all failure highlights");
-  } @catch (NSException *e) {
-    UITestLog(@"UITesting: Error clearing highlights: %@", [e reason]);
-  }
-}
-
-/**
  * Clear all failure highlights from all windows
  */
 - (NSDictionary *)clearAllHighlights
@@ -1309,22 +1287,6 @@ static NSMutableDictionary* _buildWindowDict(NSWindow *window)
   } NS_ENDHANDLER
   
   return @"{\"success\":false,\"error\":\"Unexpected end\"}";
-}
-
-/* Keep old method for compatibility, but delegate to JSON version */
-- (bycopy NSDictionary *)allMenuItemsWithState
-{
-  NSString *json = [self allMenuItemsWithStateAsJSON];
-  NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding];
-  NSError *error = nil;
-  NSDictionary *dict = [NSJSONSerialization JSONObjectWithData:data options:0 error:&error];
-  if (error) {
-    return [NSDictionary dictionaryWithObjectsAndKeys:
-            @NO, @"success",
-            @"JSON parse error", @"error",
-            nil];
-  }
-  return dict;
 }
 
 @end

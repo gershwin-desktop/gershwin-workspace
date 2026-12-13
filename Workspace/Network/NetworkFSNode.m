@@ -273,11 +273,6 @@ NSString * const NetworkVirtualPath = @"/Network";
   return NO;  /* Service items are treated as files when not mounted */
 } 
 
-- (BOOL)isReadable
-{
-  return YES;
-}
-
 - (BOOL)isWritable
 {
   return NO;
@@ -290,11 +285,6 @@ NSString * const NetworkVirtualPath = @"/Network";
     return YES;  /* The network root is executable/traversable */
   }
   return YES;  /* Service items are executable/openable */
-}
-
-- (BOOL)isDeletable
-{
-  return NO;
 }
 
 - (BOOL)isMountPoint

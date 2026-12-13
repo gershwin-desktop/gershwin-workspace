@@ -132,16 +132,6 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
 - (BOOL)unmountPath:(NSString *)mountPath;
 
 /**
- * Returns YES if darling-dmg is available
- */
-- (BOOL)isDarlingDmgAvailable;
-
-/**
- * Returns YES if apfs-fuse is available
- */
-- (BOOL)isApfsFuseAvailable;
-
-/**
  * Returns YES if fuseiso is available
  */
 - (BOOL)isFuseisoAvailable;
@@ -167,11 +157,6 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
  * - Combined: tar.gz, tar.bz2, tar.xz, tgz, tbz2, txz, etc.
  */
 - (NSString *)openAvfsArchive:(NSString *)archivePath;
-
-/**
- * Get an array of all file extensions supported by AVFS
- */
-- (NSArray *)avfsSupportedExtensions;
 
 /**
  * Unmount all mounted images on shutdown

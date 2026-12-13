@@ -41,31 +41,6 @@
 #import "FSNAliasFile.h"
 #import "FSNMountTable.h"
 
-/*
- *****************************************************************************
- * lighter icons lookup table
- *****************************************************************************
-  
-  to regenerate it, define the gamma (HLGH) and put this somewere:
-  
-  {
-    #define HLGH 1.5
-    unsigned i, line = 1;
-
-    printf("static unsigned char lighterLUT[256] = { \n");
-     
-    for (i = 1; i <= 256; i++) {
-      printf("%d", (unsigned)floor(255 * pow(((float)i / 256.0f), 1 / HLGH)));
-      if (i < 256) printf(", ");
-      if (!(line % 16)) printf("\n  ");
-      line++;
-    }
-    
-    printf("};\n");
-    fflush(stdout);       
-  }  
-*/
-
 /* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
    library calls here take narrow strings, so use the UTF-8 form there. On
    the other platforms this is the plain -fileSystemRepresentation call. */
@@ -74,25 +49,6 @@
 #else
 #define GW_FSREP(path) [(path) fileSystemRepresentation]
 #endif
-
-static unsigned char lighterLUT[256] = { 
-  6, 10, 13, 15, 18, 20, 23, 25, 27, 29, 31, 33, 34, 36, 38, 40, 
-  41, 43, 45, 46, 48, 49, 51, 52, 54, 55, 56, 58, 59, 61, 62, 63, 
-  65, 66, 67, 68, 70, 71, 72, 73, 75, 76, 77, 78, 80, 81, 82, 83, 
-  84, 85, 86, 88, 89, 90, 91, 92, 93, 94, 95, 96, 98, 99, 100, 101, 
-  102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 
-  118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 127, 128, 129, 130, 131, 132, 
-  133, 134, 135, 136, 137, 138, 138, 139, 140, 141, 142, 143, 144, 145, 146, 146, 
-  147, 148, 149, 150, 151, 152, 153, 153, 154, 155, 156, 157, 158, 158, 159, 160, 
-  161, 162, 163, 163, 164, 165, 166, 167, 168, 168, 169, 170, 171, 172, 172, 173, 
-  174, 175, 176, 176, 177, 178, 179, 180, 180, 181, 182, 183, 184, 184, 185, 186, 
-  187, 187, 188, 189, 190, 191, 191, 192, 193, 194, 194, 195, 196, 197, 197, 198, 
-  199, 200, 200, 201, 202, 203, 203, 204, 205, 206, 206, 207, 208, 209, 209, 210, 
-  211, 211, 212, 213, 214, 214, 215, 216, 217, 217, 218, 219, 219, 220, 221, 222, 
-  222, 223, 224, 224, 225, 226, 226, 227, 228, 229, 229, 230, 231, 231, 232, 233, 
-  233, 234, 235, 236, 236, 237, 238, 238, 239, 240, 240, 241, 242, 242, 243, 244, 
-  244, 245, 246, 246, 247, 248, 248, 249, 250, 250, 251, 252, 253, 253, 254, 255
-  };
 
 /*
  *****************************************************************************
@@ -659,12 +615,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   return icon;
 }
 
-- (NSImage *)selectedIconOfSize:(int)size 
-                        forNode:(FSNode *)node
-{
-  return [self darkerIcon: [self iconOfSize: size forNode: node]];
-}
-
 - (NSImage *)cachedIconOfSize:(int)size 
                        forKey:(NSString *)key
 {
@@ -707,11 +657,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   [iconsCache setObject: dict forKey: key];
   
   return [self cachedIconOfSize: size forKey: key];
-}
-
-- (void)removeCachedIconsForKey:(NSString *)key
-{
-  [iconsCache removeObjectForKey: key];
 }
 
 - (NSImage *)multipleSelectionIconOfSize:(int)size
@@ -1002,67 +947,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   return AUTORELEASE (newIcon);  
 }
 */
-
-- (NSImage *)lighterIcon:(NSImage *)icon
-{
-  CREATE_AUTORELEASE_POOL(arp);
-  NSData *tiffdata = [icon TIFFRepresentation];
-  NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData: tiffdata];
-  int samplesPerPixel = [rep samplesPerPixel];
-  int bitsPerPixel = [rep bitsPerPixel];
-  NSImage *newIcon;
-
-	if (((samplesPerPixel == 3) && (bitsPerPixel == 24)) 
-              || ((samplesPerPixel == 4) && (bitsPerPixel == 32))) {
-    int pixelsWide = [rep pixelsWide];
-    int pixelsHigh = [rep pixelsHigh];
-    int bytesPerRow = [rep bytesPerRow];
-    NSBitmapImageRep *newrep;
-    unsigned char *srcData;
-    unsigned char *dstData;
-    unsigned char *psrc;
-    unsigned char *pdst;
-    unsigned char *limit;
-
-    newIcon = [[NSImage alloc] initWithSize: NSMakeSize(pixelsWide, pixelsHigh)];
-
-    newrep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                pixelsWide: pixelsWide
-                                pixelsHigh: pixelsHigh
-                                bitsPerSample: 8
-                                samplesPerPixel: 4
-                                hasAlpha: YES
-                                isPlanar: NO
-                                colorSpaceName: NSDeviceRGBColorSpace
-                                bytesPerRow: 0
-                                bitsPerPixel: 0];
-
-    [newIcon addRepresentation: newrep];
-    RELEASE (newrep); 
-
-    srcData = [rep bitmapData];
-    dstData = [newrep bitmapData];
-    psrc = srcData;
-    pdst = dstData;
-
-    limit = srcData + pixelsHigh * bytesPerRow;
-
-    while (psrc < limit) {
-      *pdst++ = lighterLUT[*(psrc+0)];  
-      *pdst++ = lighterLUT[*(psrc+1)];  
-      *pdst++ = lighterLUT[*(psrc+2)];  
-      *pdst++ = (bitsPerPixel == 32) ? *(psrc+3) : 255;
-      psrc += (bitsPerPixel == 32) ? 4 : 3;
-    }
-
-  } else {
-    newIcon = [icon copy];
-  }
-
-  RELEASE (arp);
-
-  return [newIcon autorelease];  
-}
 
 - (NSImage *)darkerIcon:(NSImage *)icon
 {

@@ -211,20 +211,6 @@ enum {
   return attrInfo;
 }
 
-+ (void)updateUserAttributes:(NSArray *)userattrs
-{
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];  
-  NSMutableDictionary *domain;
-  
-  [defaults synchronize];
-  domain = [[defaults persistentDomainForName: @"MDKQuery"] mutableCopy];
-  [domain setObject: userattrs forKey: @"user-attributes"];
-  [defaults setPersistentDomain: domain forName: @"MDKQuery"];
-  [defaults synchronize];
-  
-  RELEASE (domain);
-}
-
 + (NSString *)attributeDescription:(NSString *)attrname
 {
   NSDictionary *dict = [attrInfo objectForKey: attrname];
@@ -292,20 +278,6 @@ enum {
   return [domain objectForKey: @"categories"];
 }
 
-+ (void)updateCategoryInfo:(NSDictionary *)info
-{
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];  
-  NSMutableDictionary *domain;
-  
-  [defaults synchronize];
-  domain = [[defaults persistentDomainForName: @"MDKQuery"] mutableCopy];
-  [domain setObject: info forKey: @"categories"];
-  [defaults setPersistentDomain: domain forName: @"MDKQuery"];
-  [defaults synchronize];
-  
-  RELEASE (domain);
-}
-
 + (id)query
 {
   return AUTORELEASE ([MDKQuery new]);
@@ -334,22 +306,6 @@ enum {
   [scanner parseQuery];
   
   return query;
-}
-
-+ (MDKQuery *)queryWithContentsOfFile:(NSString *)path
-{
-  NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile: path];
-  
-  if (dict) {
-    id descr = [dict objectForKey: @"description"];
-    id paths = [dict objectForKey: @"searchpaths"];
-    
-    if (descr && [descr isKindOfClass: [NSString class]]) {
-      return [self queryFromString: descr inDirectories: paths];
-    }
-  }
-  
-  return nil;
 }
 
 - (id)init
@@ -720,30 +676,6 @@ enum {
   } else {
     [NSException raise: NSInternalInconsistencyException
 		            format: @"trying to append to a closed query."];     
-  }
-}
-
-- (void)appendSubqueriesFromString:(NSString *)qstr
-{
-  if ([self isRoot]) {
-    NSMutableString *mqstr = [[qstr mutableCopy] autorelease];
-    MDKQueryScanner *scanner;
-  
-    [mqstr replaceOccurrencesOfString: @"(" 
-                           withString: @" ( " 
-                              options: NSLiteralSearch
-                                range: NSMakeRange(0, [mqstr length])];
-
-    [mqstr replaceOccurrencesOfString: @")" 
-                           withString: @" ) " 
-                              options: NSLiteralSearch
-                                range: NSMakeRange(0, [mqstr length])];
-  
-    scanner = [MDKQueryScanner scannerWithString: mqstr forRootQuery: self];
-    [scanner parseQuery];    
-  } else {
-    [NSException raise: NSInternalInconsistencyException
-		            format: @"%@ is not the root query.", [self description]];     
   }
 }
 
@@ -1834,55 +1766,6 @@ enum {
   RELEASE (arp);
 }
 
-- (void)removeNode:(FSNode *)node
-{  
-  NSString *catname;
-  NSDictionary *catdict;
-  NSMutableArray *catnodes;
-  NSMutableArray *catscores;
-  NSUInteger index;
-
-  index = NSNotFound;
-  if ([node isValid])
-    {
-      catname = [qmanager categoryNameForNode: node];
-      catdict = [groupedResults objectForKey: catname];        
-      catnodes = [catdict objectForKey: @"nodes"];
-      catscores = [catdict objectForKey: @"scores"];
-
-      index = [catnodes indexOfObject: node];
-    }
-  else
-    {
-      NSUInteger i;
-
-      for (i = 0; i < [categoryNames count]; i++)
-        {
-          catname = [categoryNames objectAtIndex: i];
-          catdict = [groupedResults objectForKey: catname];
-          catnodes = [catdict objectForKey: @"nodes"];
-          catscores = [catdict objectForKey: @"scores"];
-
-          index = [catnodes indexOfObject: node];
-
-          if (index != NSNotFound)
-            break;
-        }              
-    }
-
-  if (index != NSNotFound)
-    {
-      [catnodes removeObjectAtIndex: index];
-      [catscores removeObjectAtIndex: index];      
-
-      if (CHECKDELEGATE (queryDidUpdateResults:forCategories:))
-        {        
-          [delegate queryDidUpdateResults: self 
-                            forCategories: [NSArray arrayWithObject: catname]];
-        }      
-    }  
-}
-
 - (NSDictionary *)groupedResults
 {
   return groupedResults;
@@ -1897,12 +1780,6 @@ enum {
   }
   
   return nil;
-}
-
-- (int)resultsCountForCategory:(NSString *)catname
-{
-  NSArray *catdnodes = [self resultNodesForCategory: catname];
-  return (catdnodes ? [catdnodes count] : 0);
 }
 
 - (void)setReportRawResults:(BOOL)value

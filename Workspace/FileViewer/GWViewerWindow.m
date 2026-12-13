@@ -178,11 +178,6 @@
   [[self delegate] selectAllInViewer];
 }
 
-- (void)showTerminal:(id)sender
-{
-  [[self delegate] showTerminal];
-}
-
 - (void)openParentFolder:(id)sender
 {
   [[self delegate] openParentFolder];

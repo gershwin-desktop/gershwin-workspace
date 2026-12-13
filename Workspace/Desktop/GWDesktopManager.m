@@ -786,13 +786,6 @@ static int desktopReframeGeneration = 0;
   return dockReservedFrame;
 }
 
-- (void)deselectAllIcons
-{
-  [desktopView unselectOtherReps: nil];
-  [desktopView selectionDidChange];
-  [desktopView stopRepNameEditing];
-}
-
 - (void)deselectInSpatialViewers
 {
   [[gworkspace viewersManager] selectedSpatialViewerChanged: nil];

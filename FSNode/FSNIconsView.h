@@ -245,7 +245,6 @@ extern const int FSNMaxLabelTextSize;
 
 /* Placement direction access (used by Clean Up virtual grid) */
 - (void)setPlacementDirection:(FSNPlacementDirection)direction;
-- (FSNPlacementDirection)placementDirection;
 
 /* Override point for subclasses to provide a custom grid origin.
  * Default: (X_MARGIN, viewHeight - Y_MARGIN).  The desktop subclass

@@ -605,21 +605,6 @@ static inline CGFloat _dockScaleFactor(void)
   [[self iconForApplicationPath: path name: name] setIsX11OnlyApp: value];
 }
 
-- (DockIcon *)workspaceAppIcon
-{
-  NSUInteger i;
-  
-  for (i = 0; i < [icons count]; i++) {
-    DockIcon *icon = [icons objectAtIndex: i];
-    
-    if ([icon isWsIcon]) {
-      return icon;
-    }
-  }
-  
-  return nil;
-}
-
 - (DockIcon *)trashIcon
 {
   NSUInteger i;

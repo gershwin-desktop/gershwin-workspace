@@ -4488,11 +4488,6 @@ doCommandBySelector:(SEL)command
   return nil;
 }
 
-- (NSArray *)pathsSelection
-{
-  return nil;
-}
-
 - (void)setFont:(NSFont *)fontObj
 {
 }
@@ -4504,11 +4499,6 @@ doCommandBySelector:(SEL)command
 
 - (void)setLabelTextColor:(NSColor *)acolor
 {
-}
-
-- (NSColor *)labelTextColor
-{
-  return nil;
 }
 
 - (void)setIconSize:(int)isize
@@ -5122,11 +5112,6 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 - (void)setSideArrowsMoveSelection:(BOOL)flag
 {
   _sideArrowsMoveSelection = flag;
-}
-
-- (BOOL)sideArrowsMoveSelection
-{
-  return _sideArrowsMoveSelection;
 }
 
 - (void)checkSize

@@ -80,8 +80,6 @@
 
 - (void)setDateCell:(BOOL)value;
 
-- (BOOL)isDateCell;
-
 /* Text other than a name, such as a kind or a comment, reads from its
  * start, so it is shortened at the end. */
 - (void)setCutsAtEnd:(BOOL)flag;

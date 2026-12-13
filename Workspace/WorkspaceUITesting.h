@@ -111,31 +111,6 @@
                                    duration:(CGFloat)duration;
 
 /**
- * Clear all failure highlight overlays
- */
-- (oneway void)clearFailureHighlights;
-
-/**
- * Returns all menus and menu items with their enabled/disabled state.
- * 
- * The returned dictionary should contain:
- * - menus: Array of menu dictionaries
- * 
- * Each menu contains:
- * - title: Menu title (e.g., "File", "Edit")
- * - items: Array of menu item dictionaries
- * 
- * Each menu item contains:
- * - title: Item title
- * - enabled: Boolean indicating if item is enabled
- * - shortcut: Key equivalent string (e.g., "⌘N")
- * - hasSubmenu: Boolean indicating if item has a submenu
- * 
- * @return NSDictionary with menu structure, JSON-serializable (bycopy for DO)
- */
-- (bycopy NSDictionary *)allMenuItemsWithState;
-
-/**
  * Returns all menus and menu items as a JSON string.
  * This method is more reliable for distributed objects.
  * 

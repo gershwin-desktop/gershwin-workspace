@@ -108,11 +108,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
   return self;    
 }
 
-- (BOOL)dbactive
-{
-  return YES;
-}
-
 - (oneway void)insertPath:(NSString *)path
 {
   NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: NO];
@@ -223,10 +218,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
   [newConn setDelegate: self];
   
   return YES;
-}
-
-- (void)threadWillExit:(NSNotification *)notification
-{
 }
 
 @end

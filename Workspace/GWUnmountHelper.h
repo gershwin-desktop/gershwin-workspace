@@ -82,11 +82,6 @@
               error:(NSString **)errorString;
 
 /**
- * Convenience method: unmount and eject (default behavior for Workspace)
- */
-+ (BOOL)unmountAndEjectPath:(NSString *)mountPoint;
-
-/**
  * Convenience method: unmount without ejecting (for ISO writing, CDROM burning)
  */
 + (BOOL)unmountPath:(NSString *)mountPoint;

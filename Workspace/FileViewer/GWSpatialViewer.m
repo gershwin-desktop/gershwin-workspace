@@ -536,12 +536,6 @@ static BOOL hasLastExtents_ = NO;
   [scroll setNeedsDisplay: YES];
 }
 
-
-- (BOOL)isStatusBarShown
-{
-  return showStatusBar;
-}
-
 - (void)setStatusBarShown:(BOOL)shown
 {
   if (showStatusBar == shown)
@@ -648,11 +642,6 @@ static BOOL hasLastExtents_ = NO;
 - (BOOL)showsViewType:(GWViewType)type
 {
   return (type != GWViewTypeItemFlow) && [super showsViewType: type];
-}
-
-- (BOOL)isRootViewer
-{
-  return rootviewer;
 }
 
 - (NSNumber *)rootViewerKey
@@ -771,16 +760,6 @@ static BOOL hasLastExtents_ = NO;
 {
   invalidated = YES;
   [self teardownDSStoreWatcher];
-}
-
-
-
-
-- (void)unselectAllReps
-{
-  [nodeView stopRepNameEditing];
-  [nodeView unselectOtherReps: nil];
-  [nodeView selectionDidChange];
 }
 
 - (void)selectionChanged:(NSArray *)newsel
@@ -1181,14 +1160,6 @@ static BOOL hasLastExtents_ = NO;
 }
 
 #pragma mark - History Support
-
-
-
-
-- (GWViewSettingsManager *)settingsManager
-{
-  return _settingsManager;
-}
 
 @end
 

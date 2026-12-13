@@ -71,8 +71,6 @@
 
 - (NSString *)typeDescription;
 
-- (BOOL)isSearchable;
-
 - (BOOL)isFsattribute;
 
 - (NSString *)fsFilterClassName;

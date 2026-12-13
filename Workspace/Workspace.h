@@ -219,10 +219,6 @@
 					 
 - (void)startXTermOnDirectory:(NSString *)dirPath;
 
-- (int)defaultSortType;
-
-- (void)setDefaultSortType:(int)type;
-
 - (int)defaultViewerType;
 
 - (void)setDefaultViewerType:(int)type;
@@ -236,8 +232,6 @@
 - (void)resetSelectedPaths;
 
 - (NSArray *)selectedPaths;
-
-- (NSArray *)getSelectedPaths;
 
 - (void)newObjectAtPath:(NSString *)basePath 
             isDirectory:(BOOL)directory;
@@ -411,8 +405,6 @@
                recycleAction:(SEL)recycleAction
                  ejectAction:(SEL)ejectAction
             includeOpenWith:(BOOL)includeOpenWith;
-
-- (id)workspaceApplication;
 
 - (BOOL)terminating;
 
@@ -615,13 +607,9 @@
 
 - (BOOL)isApplicationHidden;
 
-- (BOOL)gwlaunched;
-
 - (BOOL)isRunning;
 
 - (void)terminateApplication;
-
-- (void)terminateTask;
 
 - (void)connectApplication:(BOOL)showProgress;
 
@@ -675,7 +663,6 @@
  * unmount is performed.
  */
 - (void)noteUserInitiatedUnmountAtPath:(NSString *)path;
-- (BOOL)isRecentUserUnmount:(NSString *)path;
 
 @end
 
@@ -692,16 +679,7 @@
 
 - (void)ddbdConnectionDidDie:(NSNotification *)notif;
 
-- (BOOL)ddbdactive;
-
-- (void)ddbdInsertPath:(NSString *)path;
-
-- (void)ddbdRemovePath:(NSString *)path;
-
 - (NSString *)ddbdGetAnnotationsForPath:(NSString *)path;
-
-- (void)ddbdSetAnnotations:(NSString *)annotations
-                   forPath:(NSString *)path;
 
 - (void)connectMDExtractor;
 

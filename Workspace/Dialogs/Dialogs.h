@@ -68,8 +68,6 @@ typedef BOOL (^GWDialogValidator)(NSString *editText);
 /* What the field suggests while the user types (see CompletionField.h). */
 - (void)setCompletionKind:(NSInteger)kind;
 
-- (NSControlStateValue)switchButtonState;
-
 - (void)setValidator:(GWDialogValidator)aValidator;
 
 - (void)shakeWindow;

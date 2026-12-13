@@ -56,12 +56,6 @@
 + (BOOL)isNetworkMount:(NSString *)path;
 
 /**
- * Return YES if @p path resides on a read-only volume.
- * Checks statfs f_flags & MS_RDONLY (Linux) or MNT_RDONLY (BSD).
- */
-+ (BOOL)isReadOnlyVolume:(NSString *)path;
-
-/**
  * Return the filesystem type name (e.g. @"ext4", @"nfs", @"fuseblk").
  * Uses statfs f_type mapped to well-known magic numbers.
  */
@@ -77,11 +71,6 @@
  * Return the mount point for the volume containing @p path.
  */
 + (NSString *)mountPointForPath:(NSString *)path;
-
-/**
- * Flush the in-process volume-ID cache (useful when volumes change).
- */
-+ (void)flushCache;
 
 /**
  * Enumerate the whole mount table without statting any mount point: one

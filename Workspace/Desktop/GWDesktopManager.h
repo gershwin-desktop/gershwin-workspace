@@ -143,8 +143,6 @@ extern NSString * const GWDockSettingsDidChangeNotification;
 
 - (NSRect)dockReservedFrame;
 
-- (void)deselectAllIcons;
-
 - (void)deselectInSpatialViewers;
 
 - (void)addWatcherForPath:(NSString *)path;

@@ -109,8 +109,6 @@ typedef enum _MDKCompoundOperator
 
 + (NSDictionary *)attributesInfo;
 
-+ (void)updateUserAttributes:(NSArray *)userattrs;
-
 + (NSString *)attributeDescription:(NSString *)attrname;
 
 + (NSDictionary *)attributeWithName:(NSString *)name;
@@ -121,14 +119,10 @@ typedef enum _MDKCompoundOperator
 
 + (NSDictionary *)categoryInfo;
 
-+ (void)updateCategoryInfo:(NSDictionary *)info;
-
 + (id)query;
 
 + (MDKQuery *)queryFromString:(NSString *)qstr
                 inDirectories:(NSArray *)searchdirs;
-
-+ (MDKQuery *)queryWithContentsOfFile:(NSString *)path;
 
 - (id)initForAttribute:(NSString *)attr
            searchValue:(NSString *)value
@@ -177,8 +171,6 @@ typedef enum _MDKCompoundOperator
                                searchValue:(NSString *)value
                               operatorType:(MDKOperatorType)optype        
                              caseSensitive:(BOOL)csens;
-
-- (void)appendSubqueriesFromString:(NSString *)qstr;
 
 - (void)closeSubqueries;
 
@@ -235,13 +227,9 @@ typedef enum _MDKCompoundOperator
 
 - (void)removePaths:(NSArray *)paths;
 
-- (void)removeNode:(FSNode *)node;
-
 - (NSDictionary *)groupedResults;
 
 - (NSArray *)resultNodesForCategory:(NSString *)catname;
-
-- (int)resultsCountForCategory:(NSString *)catname;
 
 - (void)setReportRawResults:(BOOL)value;
 

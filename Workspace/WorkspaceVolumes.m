@@ -78,11 +78,6 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
   [[FSNodeRep sharedInstance] removeVolumeAt: path];
 }
 
-- (BOOL)isRecentUserUnmount:(NSString *)path
-{
-  return [recentUserUnmounts containsObject: path];
-}
-
 - (void)_cleanupRecentUnmount:(NSString *)path
 {
   [recentUserUnmounts removeObject: path];

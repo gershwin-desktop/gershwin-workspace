@@ -633,54 +633,6 @@ static CGFloat desktopScaleFactor(void)
   [self updateNameEditor];
 }
 
-- (NSArray *)iconsWithGridOriginX:(float)x
-{
-  NSMutableArray *icns = [NSMutableArray array];
-  NSUInteger i;
-
-  for (i = 0; i < [icons count]; i++)
-    {
-      FSNIcon *icon = [icons objectAtIndex: i];
-      NSPoint p = [icon frame].origin;
-
-      if (p.x == x)
-	{
-	  [icns addObject: icon];
-	}
-    }
-
-  if ([icns count])
-    {
-      return icns;
-    }
-
-  return nil;
-}
-
-- (NSArray *)iconsWithGridOriginY:(float)y
-{
-  NSMutableArray *icns = [NSMutableArray array];
-  NSUInteger i;
-
-  for (i = 0; i < [icons count]; i++)
-    {
-      FSNIcon *icon = [icons objectAtIndex: i];
-      NSPoint p = [icon frame].origin;
-
-      if (p.y == y)
-	{
-	  [icns addObject: icon];
-	}
-    }
-
-  if ([icns count])
-    {
-      return icns;
-    }
-
-  return nil;
-}
-
 
 
 

@@ -147,11 +147,6 @@
   return typeDescription;
 }
 
-- (BOOL)isSearchable
-{
-  return searchable;
-}
-
 - (BOOL)isFsattribute
 {
   return fsattribute;

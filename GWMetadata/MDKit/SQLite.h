@@ -40,18 +40,11 @@
   NSFileManager *fm;   
 }
 
-+ (id)handlerForDbAtPath:(NSString *)path
-                   isNew:(BOOL *)isnew;
-
 - (id)initForDbAtPath:(NSString *)path
                 isNew:(BOOL *)isnew;
 
 - (BOOL)opendbAtPath:(NSString *)path
                isNew:(BOOL *)isnew;
-
-- (BOOL)attachDbAtPath:(NSString *)path
-              withName:(NSString *)name
-                 isNew:(BOOL *)isnew;
 
 - (void)closeDb;
 
@@ -64,12 +57,6 @@
 - (NSArray *)resultsOfQuery:(NSString *)query;
 
 - (int)getIntEntry:(NSString *)query;
-
-- (float)getFloatEntry:(NSString *)query;
-
-- (NSString *)getStringEntry:(NSString *)query;
-
-- (NSData *)getBlobEntry:(NSString *)query;
 
 - (BOOL)createFunctionWithName:(NSString *)fname
                 argumentsCount:(int)nargs
@@ -91,12 +78,6 @@
 - (NSArray *)resultsOfQueryWithStatement:(SQLitePreparedStatement *)statement;
 
 - (int)getIntEntryWithStatement:(SQLitePreparedStatement *)statement;
-
-- (float)getFloatEntryWithStatement:(SQLitePreparedStatement *)statement;
-
-- (NSString *)getStringEntryWithStatement:(SQLitePreparedStatement *)statement;
-
-- (NSData *)getBlobEntryWithStatement:(SQLitePreparedStatement *)statement;
 
 @end
 

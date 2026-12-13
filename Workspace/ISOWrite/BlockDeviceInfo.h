@@ -111,16 +111,6 @@ typedef NS_ENUM(NSInteger, PartitionTableType) {
 + (NSString *)parentDeviceForPartition:(NSString *)partitionPath;
 
 /**
- * Check if a path represents a raw block device (not a partition)
- */
-+ (BOOL)isRawBlockDevice:(NSString *)devicePath;
-
-/**
- * Check if a path represents a partition
- */
-+ (BOOL)isPartition:(NSString *)devicePath;
-
-/**
  * Get all mounted partitions for this device
  */
 - (NSArray *)mountedPartitions;
@@ -134,16 +124,6 @@ typedef NS_ENUM(NSInteger, PartitionTableType) {
  * Description of partition table type
  */
 - (NSString *)partitionTableDescription;
-
-/**
- * Summary for confirmation dialog
- */
-- (NSString *)deviceSummary;
-
-/**
- * Check if any partition is currently in use (mounted, swap, etc.)
- */
-- (BOOL)hasPartitionsInUse;
 
 /**
  * Check if device can be safely written to

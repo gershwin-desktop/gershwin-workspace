@@ -460,20 +460,6 @@ static NSString *resolvedPath(NSString *path)
   return NO;
 }
 
-+ (BOOL)isReadOnlyVolume:(NSString *)path
-{
-  if (!path) return NO;
-
-  NSString *resolved = [[path stringByStandardizingPath] stringByResolvingSymlinksInPath];
-  if (!resolved) resolved = path;
-
-  struct statfs buf;
-  if (statfs([resolved UTF8String], &buf) != 0) return NO;
-
-  /* On Linux, MS_RDONLY is bit 0 of f_flags */
-  return (buf.f_flags & 1) != 0;
-}
-
 + (NSString *)filesystemTypeForPath:(NSString *)path
 {
   if (!path) return nil;
@@ -513,11 +499,6 @@ static NSString *resolvedPath(NSString *path)
 
   NSDictionary *mi = mountInfoForPath(resolved);
   return [mi objectForKey:@"mountPoint"];
-}
-
-+ (void)flushCache
-{
-  [sVolumeIDCache removeAllObjects];
 }
 
 + (NSArray *)mountedFilesystemsFromTable:(NSString *)tablePath

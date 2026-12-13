@@ -31,9 +31,7 @@
 
 - (instancetype)initWithColumns:(NSUInteger)cols rows:(NSUInteger)rows;
 - (BOOL)nextCell:(FSNGridCell *)cellOut;
-- (NSArray *)allCells;
 - (void)reset;
-- (NSUInteger)totalCells;
 
 @end
 

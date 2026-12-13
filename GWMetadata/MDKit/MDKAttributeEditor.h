@@ -139,8 +139,6 @@
 
 - (NSCalendarDate *)midnight;
 
-- (NSTimeInterval)midnightStamp;
-
 @end
 
 

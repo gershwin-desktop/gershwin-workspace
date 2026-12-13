@@ -294,13 +294,6 @@ GWViewersKeptAlive(NSArray *viewers)
   return viewer;
 }
 
-- (void)selectRepOfNode:(FSNode *)node
-   inViewerWithBaseNode:(FSNode *)base
-{
-  [self selectRepsOfNodes: [NSArray arrayWithObject: node]
-     inViewerWithBaseNode: base];
-}
-
 - (void)selectRepsOfNodes:(NSArray *)nodes
    inViewerWithBaseNode:(FSNode *)base
 {
@@ -1794,18 +1787,6 @@ GWViewersKeptAlive(NSArray *viewers)
 {
   // Return a unique key for root viewers
   return [NSNumber numberWithUnsignedLong:(unsigned long)[[NSDate date] timeIntervalSince1970]];
-}
-
-- (int)typeOfViewerForNode:(FSNode *)node
-{
-  // Default to browsing behavior
-  return BROWSING;
-}
-
-- (id)parentOfSpatialViewer:(id)aviewer
-{
-  // Spatial viewers don't have parents in browsing mode
-  return nil;
 }
 
 - (void)selectedSpatialViewerChanged:(id)aviewer

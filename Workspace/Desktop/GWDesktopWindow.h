@@ -62,7 +62,6 @@
 - (void)deleteFiles:(id)sender;
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer:(id)sender;
-- (void)showTerminal:(id)sender;
 
 @end
 

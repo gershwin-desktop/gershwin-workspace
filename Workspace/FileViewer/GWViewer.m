@@ -1031,11 +1031,6 @@ static BOOL hasLastExtents_ = NO;
   [self updateDefaults];
 }
 
-- (BOOL)isPathBarShown
-{
-  return showPathbar;
-}
-
 - (void)setPathBarShown:(BOOL)shown
 {
   if (showPathbar == shown) return;
@@ -1108,15 +1103,6 @@ static BOOL hasLastExtents_ = NO;
 - (void)invalidate
 {
   invalidated = YES;
-}
-
-
-
-
-- (void)unselectAllReps
-{
-  [nodeView unselectOtherReps: nil];
-  [nodeView selectionDidChange];
 }
 
 - (void)selectionChanged:(NSArray *)newsel

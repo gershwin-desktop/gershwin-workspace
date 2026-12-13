@@ -643,7 +643,6 @@ extern NSString * const FSNListViewOptionColumnOrder;
  * before and after, as the carousel turns, rather than closing and opening
  * folders in the list. */
 - (void)setSideArrowsMoveSelection:(BOOL)flag;
-- (BOOL)sideArrowsMoveSelection;
 
 @end
 

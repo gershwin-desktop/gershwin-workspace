@@ -65,14 +65,6 @@
                         mountPath:(NSString *)mpath;
 
 /**
- * Check if a mount point is mounted to the correct server
- * Returns YES if the path is mounted and appears to be the correct remote server
- */
-- (BOOL)isMountedCorrectly:(NSString *)mpath 
-                 toHostname:(NSString *)expectedHostname 
-                   username:(NSString *)user;
-
-/**
  * Unmount an SFTP mount point
  */
 - (BOOL)unmountPath:(NSString *)path;

@@ -84,15 +84,11 @@ typedef enum FSNSelectionMask {
 
 - (NSArray *)selection;
 
-- (NSArray *)pathsSelection;
-
 - (void)setFont:(NSFont *)fontObj;
 
 - (NSFont *)labelFont;
 
 - (void)setLabelTextColor:(NSColor *)acolor;
-
-- (NSColor *)labelTextColor;
 
 - (void)setIconSize:(int)isize;
 
@@ -325,16 +321,7 @@ typedef enum FSNSelectionMask {
 
 - (void)connectDDBd;
 
-- (BOOL)ddbdactive;
-
-- (void)ddbdInsertPath:(NSString *)path;
-
-- (void)ddbdRemovePath:(NSString *)path;
-
 - (NSString *)ddbdGetAnnotationsForPath:(NSString *)path;
-
-- (void)ddbdSetAnnotations:(NSString *)annotations
-                   forPath:(NSString *)path;
 
 - (NSString *)trashPath;
 
@@ -345,8 +332,6 @@ typedef enum FSNSelectionMask {
 /* Gives the disk mounted at "path" the file system label "name"; on
  * failure "message" says why, in words for the user. */
 - (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
-
-- (id)workspaceApplication;
 
 - (oneway void)terminateApplication;
 
@@ -516,13 +501,9 @@ enum
 
 - (float)heightOfFont:(NSFont *)font;
 
-- (int)defaultIconBaseShift;
-
 - (void)setDefaultSortOrder:(int)order;
 
 - (unsigned int)defaultSortOrder;
-
-- (SEL)defaultCompareSelector;
 
 - (unsigned int)sortOrderForDirectory:(NSString *)dirpath;
 
@@ -594,9 +575,6 @@ enum
 - (NSImage *)iconOfSize:(int)size 
                 forNode:(FSNode *)node;
 
-- (NSImage *)selectedIconOfSize:(int)size 
-                        forNode:(FSNode *)node;
-
 - (NSImage *)cachedIconOfSize:(int)size 
                        forKey:(NSString *)key;
 
@@ -607,8 +585,6 @@ enum
 /* The image every size of the cache entry for key is made from; nil when
  * there is no entry. */
 - (NSImage *)cachedBaseIconForKey:(NSString *)key;
-
-- (void)removeCachedIconsForKey:(NSString *)key;
 
 - (NSImage *)multipleSelectionIconOfSize:(int)size;
 
@@ -625,8 +601,6 @@ enum
 
 - (NSImage *)resizedIcon:(NSImage *)icon 
                   ofSize:(int)size;
-
-- (NSImage *)lighterIcon:(NSImage *)icon;
 
 - (NSImage *)darkerIcon:(NSImage *)icon;
 

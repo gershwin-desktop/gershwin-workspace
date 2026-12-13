@@ -501,11 +501,6 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
   return ([font pointSize] * FONT_H_FACT);
 }
 
-- (int)defaultIconBaseShift
-{
-  return 12;
-}
-
 - (void)setDefaultSortOrder:(int)order
 {
   defSortOrder = order;
@@ -514,34 +509,6 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
 - (unsigned int)defaultSortOrder
 {
   return defSortOrder;
-}
-
-- (SEL)defaultCompareSelector
-{
-  SEL compareSel;
-
-  switch(defSortOrder) {
-    case FSNInfoNameType:
-      compareSel = @selector(compareAccordingToName:);
-      break;
-    case FSNInfoKindType:
-      compareSel = @selector(compareAccordingToKind:);
-      break;
-    case FSNInfoDateType:
-      compareSel = @selector(compareAccordingToDate:);
-      break;
-    case FSNInfoSizeType:
-      compareSel = @selector(compareAccordingToSize:);
-      break;
-    case FSNInfoOwnerType:
-      compareSel = @selector(compareAccordingToOwner:);
-      break;
-    default:
-      compareSel = @selector(compareAccordingToName:);
-      break;
-  }
-
-  return compareSel;
 }
 
 - (unsigned int)sortOrderForDirectory:(NSString *)dirpath

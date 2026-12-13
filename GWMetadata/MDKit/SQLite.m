@@ -48,12 +48,6 @@
   [super dealloc];
 }
 
-+ (id)handlerForDbAtPath:(NSString *)path
-                   isNew:(BOOL *)isnew
-{
-  return TEST_AUTORELEASE ([[self alloc] initForDbAtPath: path isNew: isnew]);
-}
-
 - (id)initForDbAtPath:(NSString *)path
                 isNew:(BOOL *)isnew
 {
@@ -118,43 +112,6 @@
     }
   
     return YES;
-  }
-  
-  return NO;
-}
-
-- (BOOL)attachDbAtPath:(NSString *)path
-              withName:(NSString *)name
-                 isNew:(BOOL *)isnew
-{
-  *isnew = ([fm fileExistsAtPath: path] == NO);
-
-  if (db != NULL) {
-    NSArray *components = [path pathComponents];
-    unsigned count = [components count];
-    NSString *dbname = [components objectAtIndex: count - 1];
-    NSString *dbpath = [NSString string];
-    NSString *query;
-    unsigned i;
-
-    for (i = 0; i < (count - 1); i++) {
-      NSString *dir = [components objectAtIndex: i];
-      BOOL isdir;    
-      
-      dbpath = [dbpath stringByAppendingPathComponent: dir];
-      
-      if (([fm fileExistsAtPath: dbpath isDirectory: &isdir] &isdir) == NO) {
-        if ([fm createDirectoryAtPath: dbpath attributes: nil] == NO) { 
-          return NO;
-        }
-      }
-    }
-
-    dbpath = [dbpath stringByAppendingPathComponent: dbname];
-    query = [NSString stringWithFormat: @"ATTACH DATABASE '%@' AS %@",
-                      stringForQuery(dbpath), name];
-    
-    return [self executeSimpleQuery: query];
   }
   
   return NO;
@@ -315,39 +272,6 @@
   }
 
   return INT_MAX;
-}
-
-- (float)getFloatEntry:(NSString *)query
-{
-  NSArray *result = [self resultsOfQuery: query];
-
-  if ([result count]) {
-    return [[[[result objectAtIndex: 0] allValues] objectAtIndex: 0] floatValue];
-  }
-
-  return FLT_MAX;
-}
-
-- (NSString *)getStringEntry:(NSString *)query
-{
-  NSArray *result = [self resultsOfQuery: query];
-
-  if ([result count]) {
-    return [[[result objectAtIndex: 0] allValues] objectAtIndex: 0];
-  }
-
-  return nil;
-}
-
-- (NSData *)getBlobEntry:(NSString *)query
-{
-  NSArray *result = [self resultsOfQuery: query];
-
-  if ([result count]) {
-    return [[[result objectAtIndex: 0] allValues] objectAtIndex: 0];
-  }
-
-  return nil;
 }
 
 - (BOOL)createFunctionWithName:(NSString *)fname
@@ -564,39 +488,6 @@
   }
 
   return INT_MAX;
-}
-
-- (float)getFloatEntryWithStatement:(SQLitePreparedStatement *)statement
-{
-  NSArray *result = [self resultsOfQueryWithStatement: statement];
-
-  if ([result count]) {
-    return [[[[result objectAtIndex: 0] allValues] objectAtIndex: 0] floatValue];
-  }
-
-  return FLT_MAX;
-}
-
-- (NSString *)getStringEntryWithStatement:(SQLitePreparedStatement *)statement
-{
-  NSArray *result = [self resultsOfQueryWithStatement: statement];
-
-  if ([result count]) {
-    return [[[result objectAtIndex: 0] allValues] objectAtIndex: 0];
-  }
-
-  return nil;
-}
-
-- (NSData *)getBlobEntryWithStatement:(SQLitePreparedStatement *)statement
-{
-  NSArray *result = [self resultsOfQueryWithStatement: statement];
-
-  if ([result count]) {
-    return [[[result objectAtIndex: 0] allValues] objectAtIndex: 0];
-  }
-
-  return nil;
 }
 
 @end

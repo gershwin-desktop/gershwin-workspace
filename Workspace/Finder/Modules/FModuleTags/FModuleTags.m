@@ -171,26 +171,6 @@ enum { IS, CONTAINS };
   return NO;
 }
 
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module
-{
-  NSInteger i1 = [self index];
-  NSInteger i2 = [module index];
-
-  if (i1 < i2) {
-    return NSOrderedAscending;
-  } else if (i1 > i2) {
-    return NSOrderedDescending;
-  } 
-
-  return NSOrderedSame;
-}
-
-/* A tag change does not change the modification date. */
-- (BOOL)reliesOnModDate
-{
-  return NO;
-}
-
 - (BOOL)metadataModule
 {
   return NO;

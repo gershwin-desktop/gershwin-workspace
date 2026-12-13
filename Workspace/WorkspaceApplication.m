@@ -2032,11 +2032,6 @@
   return apphidden;
 }
 
-- (BOOL)gwlaunched
-{
-  return (task != nil);
-}
-
 - (BOOL)isRunning
 {
   /* For X11 apps, check if the process still exists by PID */
@@ -2105,33 +2100,6 @@
   } else { 
     /* if the app has no DO connection */
     [gw applicationTerminated: self];
-  }
-}
-
-- (void)terminateTask 
-{
-  if (isX11App && identifier) {
-    /* For X11 apps, send SIGTERM to the process */
-    pid_t pid = (pid_t)[identifier intValue];
-    if (pid > 0) {
-#ifdef _WIN32
-      GWWin32TerminateProcess(pid);
-#else
-      kill(pid, SIGTERM);
-#endif
-    }
-    return;
-  }
-  
-  if (task && [task isRunning]) {
-    NS_DURING
-      {
-    [task terminate];      
-      }
-    NS_HANDLER
-      {
-      }
-    NS_ENDHANDLER
   }
 }
 

@@ -2190,11 +2190,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   _placementDirection = direction;
 }
 
-- (FSNPlacementDirection)placementDirection
-{
-  return _placementDirection;
-}
-
 #pragma mark - Cleanup and Sort Operations
 
 - (void)cleanupIconPositions

@@ -32,27 +32,10 @@
   return NO;
 }
 
-- (NSArray *)allCells
-{
-  NSMutableArray *cells = [NSMutableArray arrayWithCapacity: _totalCells];
-  FSNGridCell cell;
-  [self reset];
-  while ([self nextCell: &cell])
-    {
-      [cells addObject: [NSValue valueWithPoint: NSMakePoint(cell.col, cell.row)]];
-    }
-  return cells;
-}
-
 - (void)reset
 {
   _index = 0;
   _exhausted = (_totalCells == 0);
-}
-
-- (NSUInteger)totalCells
-{
-  return _totalCells;
 }
 
 @end

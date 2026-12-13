@@ -79,11 +79,6 @@
 + (BOOL)handleISODrop:(NSString *)isoPath ontoNode:(FSNode *)targetNode;
 
 /**
- * Check if any ISO write operation is currently in progress
- */
-+ (BOOL)isOperationInProgress;
-
-/**
  * Get the shared list of active operations
  */
 + (NSArray *)activeOperations;

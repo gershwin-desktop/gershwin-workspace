@@ -675,27 +675,6 @@ static NSString *entryKey(NSString *filename, NSString *code)
 
 // CRUD methods for all DS_Store field types
 
-- (NSDictionary *)backgroundPictureForDirectory {
-    DSStoreEntry *entry = [self entryForFilename:@"." code:@"bwsp"];
-    if (!entry) {
-        entry = [self entryForFilename:@"." code:@"pBBk"];
-    }
-    
-    if (entry && ([[entry code] isEqualToString:@"bwsp"] || [[entry code] isEqualToString:@"pBBk"])) {
-        return (NSDictionary *)[entry value];
-    }
-    return nil;
-}
-
-- (void)setBackgroundPicture:(NSDictionary *)pictureInfo {
-    DSStoreEntry *entry = [[DSStoreEntry alloc] initWithFilename:@"." 
-                                                            code:@"bwsp" 
-                                                            type:@"blob"
-                                                           value:pictureInfo];
-    [self setEntry:entry];
-    [entry release];
-}
-
 - (NSDictionary *)listViewSettingsForDirectory {
     DSStoreEntry *entry = [self entryForFilename:@"." code:@"lsvp"];
     if (!entry) {
@@ -1261,23 +1240,6 @@ static NSString *entryKey(NSString *filename, NSString *code)
 }
 
 // Directory entry management methods
-
-- (BOOL)saveChanges {
-    if (!_dirty) {
-        return YES; // No changes to save
-    }
-    
-    @try {
-        // Save changes back to file
-        if (![self save]) {
-            return NO;
-        }
-        _dirty = NO;
-        return YES;
-    } @catch (NSException *exception) {
-        return NO;
-    }
-}
 
 - (void)removeAllEntriesForFilename:(NSString *)filename {
     NSMutableArray *toRemove = [NSMutableArray array];

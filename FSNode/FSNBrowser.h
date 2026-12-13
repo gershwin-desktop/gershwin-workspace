@@ -108,8 +108,6 @@
 
 - (void)setBaseNode:(FSNode *)node;
 
-- (void)setUsesCellsIcons:(BOOL)cicns;
-- (void)setUsesSelectionColumn:(BOOL)selcol;
 - (void)setVisibleColumns:(NSInteger)vcols;
 - (NSInteger)visibleColumns;
 
@@ -122,7 +120,6 @@
 - (void)addAndLoadColumnForNode:(FSNode *)node;
 - (void)addFillingColumn;
 - (void)unloadFromColumn:(NSInteger)column;
-- (void)reloadColumnWithNode:(FSNode *)anode;
 - (void)reloadColumnWithPath:(NSString *)cpath;
 - (void)reloadFromColumn:(FSNBrowserColumn *)col;
 - (void)reloadFromColumnWithNode:(FSNode *)anode;
@@ -143,7 +140,6 @@
 - (void)setShift:(int)s;
 
 - (FSNode *)nodeOfLastColumn;
-- (NSString *)pathToLastColumn;
 - (NSArray *)selectionInColumnBeforeColumn:(FSNBrowserColumn *)col;
 - (void)selectCellsWithNames:(NSArray *)names 
             inColumnWithPath:(NSString *)cpath

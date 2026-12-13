@@ -543,15 +543,6 @@ static NSBundle *stringsBundle = nil;
   RELEASE (conn);
 }
 
-- (void) threadWillExit: (NSNotification *)notification
-{
-  [nc removeObserver: self
-                name: NSConnectionDidDieNotification 
-              object: execconn];
-
-  executor = nil;
-}
-
 -(void)detachOperationThread
 {
   NSPort *port[2];
@@ -1060,11 +1051,6 @@ shouldMakeNewConnection:(NSConnection*)newConn
 - (int)ref
 {
   return ref;
-}
-
-- (BOOL)showsWindow
-{
-  return showwin;
 }
 
 /* The three sentences of each operation's progress title: while the

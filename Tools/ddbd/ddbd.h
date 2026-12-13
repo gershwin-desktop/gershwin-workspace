@@ -29,8 +29,6 @@
 
 @protocol	DDBdProtocol
 
-- (BOOL)dbactive;
-
 - (oneway void)insertPath:(NSString *)path;
 
 - (oneway void)removePath:(NSString *)path;
@@ -59,8 +57,6 @@
 }
                                                      
 - (void)connectionBecameInvalid:(NSNotification *)notification;
-
-- (void)threadWillExit:(NSNotification *)notification;
             
 @end
 

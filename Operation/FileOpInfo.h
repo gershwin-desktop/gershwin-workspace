@@ -264,8 +264,6 @@ typedef enum {
 
 - (int)ref;
 
-- (BOOL)showsWindow;
-
 /* The title of the progress row for the given amount done: "Copying 12 of
  * 340 items to “Documents”". */
 + (NSString *)progressTitleForOperation:(NSString *)op

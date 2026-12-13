@@ -296,13 +296,6 @@ static NSMutableArray *activeOperations = nil;
   return YES;
 }
 
-+ (BOOL)isOperationInProgress
-{
-  @synchronized(activeOperations) {
-    return [activeOperations count] > 0;
-  }
-}
-
 + (NSArray *)activeOperations
 {
   @synchronized(activeOperations) {

@@ -138,7 +138,6 @@ typedef enum
 - (NSMutableArray *)history;
 - (int)historyPosition;
 - (BOOL)invalidated;
-- (BOOL)isClosing;
 - (BOOL)isInspectorShown;
 - (NSArray *)lastSelection;
 - (void)newFile;

@@ -275,32 +275,6 @@
   return [fsnodeRep directoryContentsAtPath: path];
 }
 
-- (NSArray *)subNodesOfParent
-{
-  CREATE_AUTORELEASE_POOL(arp);
-  NSMutableArray *nodes = [NSMutableArray array];
-  NSArray *fnames = [fsnodeRep directoryContentsAtPath: [self parentPath]];
-  FSNode *pnd = nil;
-  NSUInteger i;
-  
-  if (parent != nil) {
-    pnd = [parent parent];
-  }
-  
-  for (i = 0; i < [fnames count]; i++) {
-    NSString *fname = [fnames objectAtIndex: i];
-    FSNode *node = [[FSNode alloc] initWithRelativePath: fname parent: pnd];
-
-    [nodes addObject: node];
-    RELEASE (node);
-  }
-  
-  RETAIN (nodes);
-  RELEASE (arp);
-    
-  return [[nodes autorelease] makeImmutableCopyOnFail: NO];
-}
-
 - (NSArray *)subNodeNamesOfParent
 {
   return [fsnodeRep directoryContentsAtPath: [self parentPath]];
@@ -371,25 +345,6 @@
   return nil;
 }
 
-+ (NSArray *)pathComponentsFromNode:(FSNode *)firstNode 
-                             toNode:(FSNode *)secondNode
-{
-  if ([secondNode isSubnodeOfNode: firstNode])
-    {
-      NSString *p1 = [firstNode path];
-      NSString *p2 = [secondNode path];
-      int index = ([p1 isEqual: path_separator()]) ? [p1 length] : ([p1 length] +1);
-    
-      return [[p2 substringFromIndex: index] pathComponents];
-    }
-  else if ([secondNode isEqual: firstNode])
-    {
-      return [NSArray arrayWithObject: [firstNode name]];
-    }
-
-  return nil;
-}
-
 + (NSArray *)pathsOfNodes:(NSArray *)nodes
 {
   CREATE_AUTORELEASE_POOL(arp);
@@ -406,28 +361,6 @@
   return [[paths autorelease] makeImmutableCopyOnFail: NO];
 }
 
-+ (NSUInteger)indexOfNode:(FSNode *)anode 
-               inComponents:(NSArray *)nodes
-{
-  return [nodes indexOfObject: anode];
-}
-
-+ (NSUInteger)indexOfNodeWithPath:(NSString *)apath 
-                       inComponents:(NSArray *)nodes
-{
-  NSUInteger i;
-
-  for (i = 0; i < [nodes count]; i++) {
-    FSNode *node = [nodes objectAtIndex: i];
-
-    if ([[node path] isEqual: apath]) {
-      return i;
-    }
-  }
-  
-  return NSNotFound;
-}
-
 + (FSNode *)subnodeWithName:(NSString *)aname 
                  inSubnodes:(NSArray *)subnodes
 {
@@ -442,59 +375,6 @@
   }
   
   return nil;
-}
-
-+ (FSNode *)subnodeWithPath:(NSString *)apath 
-                 inSubnodes:(NSArray *)subnodes
-{
-  NSUInteger i;
-
-  for (i = 0; i < [subnodes count]; i++)
-    {
-      FSNode *node = [subnodes objectAtIndex: i];
-
-      if ([node isValid] && [[node path] isEqual: apath])
-        {
-          return node;
-        }
-    }
-  
-  return nil;
-}
-
-+ (BOOL)pathOfNode:(FSNode *)anode
-        isEqualOrDescendentOfPath:(NSString *)apath
-                  containingFiles:(NSArray *)files
-{
-  NSString *nodepath = [anode path];
-  
-  if ([nodepath isEqual: apath])
-    return YES;
-
-  if (isSubpathOfPath(apath, nodepath))
-    {
-      NSUInteger i;
-
-      if (files == nil)
-        {
-          return YES;
-        }
-      else
-        {
-          for (i = 0; i < [files count]; i++)
-            {
-              NSString *fname = [files objectAtIndex: i];
-              NSString *fpath = [apath stringByAppendingPathComponent: fname];
-
-              if (([fpath isEqual: nodepath]) || (isSubpathOfPath(fpath, nodepath)))
-                {
-                  return YES;
-                }
-            }
-        }
-    }
-
-  return NO;
 }
 
 - (FSNode *)parent
@@ -520,11 +400,6 @@
 - (BOOL)isSubnodeOfPath:(NSString *)apath
 {
   return isSubpathOfPath(apath, path);
-}
-
-- (BOOL)isParentOfNode:(FSNode *)anode
-{
-  return isSubpathOfPath(path, [anode path]);
 }
 
 - (BOOL)isParentOfPath:(NSString *)apath
@@ -1118,14 +993,6 @@ finderDateText(NSDate *date)
   return (flags.package ? YES : NO);
 }
 
-- (BOOL)isReadable 
-{
-  if (flags.readable == -1) {
-    flags.readable = [fm isReadableFileAtPath: path];
-  }
-  return (flags.readable ? YES : NO);
-}
-
 - (BOOL)isWritable 
 {
   if (flags.writable == -1) {
@@ -1137,11 +1004,6 @@ finderDateText(NSDate *date)
 - (void)checkWritable
 {
   flags.writable = [fm isWritableFileAtPath: path];
-}
-
-- (BOOL)isParentWritable
-{
-  return [fm isWritableFileAtPath: [self parentPath]];
 }
 
 - (BOOL)isWritableWithAuthorization
@@ -1157,14 +1019,6 @@ finderDateText(NSDate *date)
   return (flags.executable ? YES : NO);
 }
 
-- (BOOL)isDeletable
-{
-  if (flags.deletable == -1) {
-    flags.deletable = [fm isDeletableFileAtPath: path];
-  }
-  return (flags.deletable ? YES : NO);
-}
-
 - (BOOL)isLocked
 {
   return [fsnodeRep isNodeLocked: self];
@@ -1173,13 +1027,6 @@ finderDateText(NSDate *date)
 - (BOOL)isNameLocked
 {
   return [fsnodeRep isNameLockedForPath: path];
-}
-
-- (BOOL)isFinderInvisible
-{
-    if ([self isPlain] || [self isDirectory])
-        return [[fsnodeRep metadataProvider] isInvisibleAtPath: path];
-    return NO;
 }
 
 - (BOOL)isValid
@@ -1378,16 +1225,6 @@ finderDateText(NSDate *date)
 {
   /* Finder orders by the name it shows (an application without .app). */
   return FSNCompareNames ([self displayName], [aNode displayName]);
-}
-
-- (NSComparisonResult)compareAccordingToParent:(FSNode *)aNode
-{
-  CREATE_AUTORELEASE_POOL(pool);
-  NSString *p1 = [self parentPath];
-  NSString *p2 = [aNode parentPath];
-  NSComparisonResult result = [p1 compare: p2];
-  RELEASE (pool);
-  return result;
 }
 
 - (NSComparisonResult)compareAccordingToKind:(FSNode *)aNode

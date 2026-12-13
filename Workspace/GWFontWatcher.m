@@ -115,11 +115,6 @@ NSString * const GWFontCacheDidChangeNotification = @"GWFontCacheDidChangeNotifi
   return [_fontDirectoryPaths allObjects];
 }
 
-- (BOOL)isCacheUpdatePending
-{
-  return _cacheUpdatePending;
-}
-
 - (void)fontDirectoryDidChange:(NSString *)path
 {
   if (![self isFontDirectoryPath: path])

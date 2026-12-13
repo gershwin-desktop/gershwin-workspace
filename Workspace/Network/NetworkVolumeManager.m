@@ -155,18 +155,6 @@ static NetworkVolumeManager *sharedInstance = nil;
   return GWPathOfTool(@"sshpass") != nil;
 }
 
-- (void)showSshpassNotInstalledAlert
-{
-  [self failMountWithTitle:NSLocalizedString(@"sshpass Not Installed", @"")
-                   message:NSLocalizedString(
-    @"sshpass is required for password-based SFTP authentication but is not installed on your system.\n\n"
-    @"To install it:\n"
-    @"• On Debian/Ubuntu: sudo apt-get install sshpass\n"
-    @"• On Fedora/RHEL: sudo dnf install sshpass\n"
-    @"• On Arch: sudo pacman -S sshpass\n\n"
-    @"Alternatively, you can set up SSH key authentication to connect without a password.", @"")];
-}
-
 - (NSString *)mountPointForService:(NetworkServiceItem *)serviceItem
 {
   @synchronized (self) {

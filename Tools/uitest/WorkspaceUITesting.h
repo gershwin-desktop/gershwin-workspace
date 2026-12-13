@@ -110,11 +110,6 @@
                                    withText:(NSString *)elementText
                                    duration:(CGFloat)duration;
 
-/**
- * Clear all failure highlight overlays
- */
-- (oneway void)clearFailureHighlights;
-
 @end
 
 #endif /* WORKSPACE_UI_TESTING_H */

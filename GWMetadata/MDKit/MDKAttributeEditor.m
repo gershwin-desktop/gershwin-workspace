@@ -1169,11 +1169,6 @@ static NSString *calformat = @"%m %d %Y";
   return midnight;
 }
 
-- (NSTimeInterval)midnightStamp
-{
-  return [[self midnight] timeIntervalSinceReferenceDate];
-}
-
 @end
 
 
