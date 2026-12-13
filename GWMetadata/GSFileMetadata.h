@@ -307,6 +307,14 @@ typedef NS_ENUM(NSInteger, GSFileLabel) {
 + (void)invalidateCachedMetadataForPath:(NSString *)path;
 
 /**
+ * Drops what is cached for the named entries of a folder, or for all of
+ * the folder when names is nil.  A sidecar name ("._x") stands for its
+ * item, and a folder's custom icon file goes with the folder.
+ */
++ (void)invalidateCachedMetadataInDirectory:(NSString *)directory
+                                      names:(NSArray *)names;
+
+/**
  * Write metadata to a file path.
  * Tries xattrs first; falls back to creating/updating a ._ sidecar file.
  * Returns YES on success, NO on failure (error is set if provided).

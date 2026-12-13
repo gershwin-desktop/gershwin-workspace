@@ -11,17 +11,49 @@ t_GSFileMetadata_TOOL_LIBS += -lgnustep-gui
 
 # The sidecar export is checked through the public API against the E28
 # fixtures, so the units are linked as objects rather than #included.
-t_SidecarExport_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m \
+t_SidecarExport_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                               ../../GWMetadata/GSAppleDouble.m \
                               ../../GWMetadata/GWMetaXattr.m
 t_SidecarExport_TOOL_LIBS += -lgnustep-gui
 
 # Where metadata goes per filesystem type, through the public API with an
 # injected type probe.
-t_TransportPolicy_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m \
+t_TransportPolicy_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                                 ../../GWMetadata/GSAppleDouble.m \
                                 ../../GWMetadata/GWMetaXattr.m
 t_TransportPolicy_TOOL_LIBS += -lgnustep-gui
 
 # The Mac kernel's "._" layout, compared byte for byte with the E35 files.
 t_VolumeLayout_OBJC_FILES += ../../GWMetadata/GSAppleDouble.m
+
+# GSFileMetadata decodes custom icons through GSIconFamily.
+t_GSFileMetadata_OBJC_FILES += ../../GWMetadata/GSIconFamily.m
+
+# The icon family codec; its images need gnustep-gui.
+t_GSIconFamily_TOOL_LIBS += -lgnustep-gui
+
+# Which cached metadata a change drops.
+t_MetadataCacheScope_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
+                                   ../../GWMetadata/GSAppleDouble.m \
+                                   ../../GWMetadata/GWMetaXattr.m
+t_MetadataCacheScope_TOOL_LIBS += -lgnustep-gui
+
+# The SQL functions gmds and mdextractor share, called through SQLite.
+SQLITE_TEST_CFLAGS := $(shell pkg-config --cflags sqlite3 2>/dev/null)
+SQLITE_TEST_LIBS := $(shell pkg-config --libs sqlite3 2>/dev/null)
+ifeq ($(SQLITE_TEST_LIBS),)
+SQLITE_TEST_LIBS := -lsqlite3
+endif
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata/gmds
+t_GMDSSQLFunctions_OBJC_FILES += ../../GWMetadata/gmds/GMDSSQLFunctions.m
+t_GMDSSQLFunctions_OBJCFLAGS += $(SQLITE_TEST_CFLAGS)
+t_GMDSSQLFunctions_TOOL_LIBS += $(SQLITE_TEST_LIBS)
+
+# The HTML extractor's parser, compiled in-process.
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata/gmds/mdextractor/Extractors/HtmlExtractor
+t_HtmlExtractorMeta_TOOL_LIBS += -lgnustep-gui
+
+# The JPEG extractor's header parser.
+JPEG_DIR = ../../GWMetadata/gmds/mdextractor/Extractors/JpegExtractor
+t_JpegExifBounds_OBJC_FILES += $(JPEG_DIR)/exif.m $(JPEG_DIR)/jpgfile.m $(JPEG_DIR)/jhead.m
+t_JpegExifBounds_INCLUDE_DIRS += -I$(JPEG_DIR)

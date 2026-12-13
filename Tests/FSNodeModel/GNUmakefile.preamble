@@ -11,6 +11,10 @@ ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
 t_FSNodeDates_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 t_FSNodeNameOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 t_FSNodeDateCell_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+t_FSNTextCellCutsAtEnd_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+t_FSNTwoLineTitle_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+t_FSNPlateCorners_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+t_FSNSelectionIsActive_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 
 # clang 19 / binutils 2.44: see Tests/FSNode/GNUmakefile.preamble.
 ADDITIONAL_LDFLAGS += -Wl,--defsym=__start___objc_constant_string=0 \
@@ -22,3 +26,6 @@ ADDITIONAL_LDFLAGS += -L$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
 # t_FSNodePackages sets the bundle bit through GSFileMetadata.
 ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata
 t_FSNodePackages_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

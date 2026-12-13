@@ -15,7 +15,6 @@ FModuleKind_OBJC_FILES = FModuleKind.m
 FModuleKind_PRINCIPAL_CLASS = FModuleKind
 
 FModuleKind_RESOURCE_FILES = \
-    Resources/Images/* \
     Resources/FModuleKind.gorm
 
 include GNUmakefile.preamble

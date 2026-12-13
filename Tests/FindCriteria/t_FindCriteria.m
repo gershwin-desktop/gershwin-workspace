@@ -112,11 +112,44 @@ int main(void)
              @"GSMDItemFSLabel == \"6\"", "the label search reads back");
 
   /* what cannot be expressed is named */
-  s = [GWFindCriteria savedSearchForCriteria:
-       d(@"FModuleContents", [NSDictionary dictionaryWithObject: @"x" forKey: @"what"])
-                                 searchPaths: one recursive: YES error: &err];
-  PASS(s == nil && [err rangeOfString: @"FModuleContents"].location != NSNotFound,
-       "contents are refused by name");
+  s = [GWFindCriteria
+      savedSearchForCriteria:d(@"FModuleOwner", [NSDictionary dictionaryWithObject:@"x"
+                                                                            forKey:@"what"])
+                 searchPaths:one
+                   recursive:YES
+                       error:&err];
+  PASS(s == nil && [err rangeOfString:@"FModuleOwner"].location != NSNotFound,
+       "the owner is refused by name");
+
+  /* what a folder window's search adds */
+  PASS_EQUAL(raw(d(@"FModuleContents", [NSDictionary dictionaryWithObject:@"tax" forKey:@"what"])),
+             @"kMDItemTextContent == \"*tax*\"cd", "contents, as a search field means them");
+  PASS_EQUAL(
+      raw(d(@"FModuleName",
+            [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:0], @"how", @"foo",
+                                                       @"what", [NSNumber numberWithBool:YES],
+                                                       @"caseInsensitive", nil])),
+      @"kMDItemFSName == \"*foo*\"cd", "a name without case");
+#define K(what)                                                                                    \
+  d(@"FModuleKind",                                                                                \
+    [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:0], @"how",                 \
+                                               [NSNumber numberWithInt:what], @"what", nil])
+  PASS_EQUAL(raw(K(5)), @"kMDItemContentTypeTree == 'public.image'", "images");
+  PASS_EQUAL(raw(K(6)), @"kMDItemContentTypeTree == 'public.movie'", "movies");
+  PASS_EQUAL(raw(K(7)), @"kMDItemContentTypeTree == 'public.audio'", "music");
+  PASS_EQUAL(raw(K(8)),
+             @"(kMDItemContentTypeTree == 'public.text' || kMDItemContentTypeTree == "
+             @"'com.adobe.pdf' || kMDItemContentTypeTree == 'public.composite-content')",
+             "documents");
+  PASS_EQUAL(raw(d(@"FModuleModDate",
+                   [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:4], @"how",
+                                                              [NSNumber numberWithInt:1],
+                                                              @"daysAgo", nil])),
+             @"(kMDItemContentModificationDate >= $time.today(-1) && "
+             @"kMDItemContentModificationDate < $time.today(0))",
+             "a day some days ago stays relative");
+  s = [GWFindCriteria savedSearchForCriteria:K(8) searchPaths:one recursive:YES error:&err];
+  PASS([s mdkQueryStringAtDate:[NSDate date]] != nil, "the documents query reads back");
   na = N(0, @"a");
   PASS([GWFindCriteria savedSearchForCriteria: na searchPaths: one
                                     recursive: NO error: &err] == nil
@@ -152,6 +185,104 @@ int main(void)
        "what the Find window writes, the reader understands");
   PASS([[[s propertyList] objectForKey: @"SearchCriteria"]
         objectForKey: @"CurrentFolderPath"] != nil, "Finder's mandatory criteria");
+  /* a smart folder read back into the rows of a search bar */
+  {
+    NSArray *cases = [NSArray
+        arrayWithObjects:
+            d(@"FModuleName",
+              [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:0], @"how", @"foo",
+                                                         @"what", [NSNumber numberWithBool:YES],
+                                                         @"caseInsensitive", nil]),
+            d(@"FModuleName",
+              [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:3], @"how", @"ab",
+                                                         @"what", nil]),
+            d(@"FModuleContents", [NSDictionary dictionaryWithObject:@"tax" forKey:@"what"]), K(5),
+            K(1),
+            d(@"FModuleKind",
+              [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:1], @"how",
+                                                         [NSNumber numberWithInt:4], @"what", nil]),
+            d(@"FModuleSize",
+              [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:0], @"how",
+                                                         [NSNumber numberWithLongLong:10], @"what",
+                                                         nil]),
+            d(@"FModuleSize",
+              [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:1], @"how",
+                                                         [NSNumber numberWithLongLong:7], @"what",
+                                                         nil]),
+            d(@"FModuleModDate", [NSDictionary dictionaryWithObject:[NSNumber numberWithInt:0]
+                                                             forKey:@"how"]),
+            d(@"FModuleModDate",
+              [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:4], @"how",
+                                                         [NSNumber numberWithInt:1], @"daysAgo",
+                                                         nil]),
+            d(@"FModuleCrDate",
+              [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:1], @"how",
+                                                         [NSNumber numberWithDouble:604800],
+                                                         @"limit", nil]),
+            d(@"FModuleLabel",
+              [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:0], @"how",
+                                                         [NSNumber numberWithInt:6], @"what", nil]),
+            d(@"FModuleTags",
+              [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:1], @"how",
+                                                         @"work", @"what", nil]),
+            nil];
+    NSDictionary *criteria;
+
+    for (criteria in cases) {
+      NSString *module = [[criteria allKeys] lastObject];
+      GWSavedSearch *back = [GWFindCriteria savedSearchForCriteria:criteria
+                                                       searchPaths:one
+                                                         recursive:YES
+                                                             error:&err];
+      NSArray *rows = [GWFindCriteria rowsForSavedSearch:back error:&err];
+      NSDictionary *row = [rows lastObject];
+      NSMutableDictionary *want = [[[criteria objectForKey:module] mutableCopy] autorelease];
+
+      if ([module isEqual:@"FModuleName"] && [want objectForKey:@"caseInsensitive"] == nil) {
+        [want setObject:[NSNumber numberWithBool:NO] forKey:@"caseInsensitive"];
+      }
+      PASS([rows count] == 1 && [[row objectForKey:@"module"] isEqual:module] &&
+               [[row objectForKey:@"criteria"] isEqual:want],
+           "%s reads back as %s", [[back rawQuery] UTF8String], [[want description] UTF8String]);
+    }
+  }
+  {
+    NSCalendarDate *day = [NSCalendarDate dateWithYear:2026
+                                                 month:3
+                                                   day:4
+                                                  hour:0
+                                                minute:0
+                                                second:0
+                                              timeZone:nil];
+    NSDictionary *c =
+        d(@"FModuleModDate", [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:2],
+                                                                        @"how", day, @"date", nil]);
+    GWSavedSearch *back = [GWFindCriteria savedSearchForCriteria:c
+                                                     searchPaths:one
+                                                       recursive:YES
+                                                           error:&err];
+    NSDictionary *row = [[GWFindCriteria rowsForSavedSearch:back error:&err] lastObject];
+    NSDictionary *got = [row objectForKey:@"criteria"];
+
+    PASS([[got objectForKey:@"how"] intValue] == 2 &&
+             [[got objectForKey:@"date"] timeIntervalSinceDate:day] == 0,
+         "a day before reads back as that day");
+  }
+  s = [GWSavedSearch savedSearchWithRawQuery:@"(true) && (kMDItemDisplayName = \"*tax*\"cdw) && "
+                                             @"(kMDItemContentTypeTree = \"public.image\")"
+                                      scopes:nil];
+  PASS([[GWFindCriteria rowsForSavedSearch:s error:&err] count] == 2,
+       "a smart folder another file manager wrote reads back");
+  err = nil;
+  s = [GWSavedSearch savedSearchWithRawQuery:@"kMDItemAuthors == \"x\"" scopes:nil];
+  PASS([GWFindCriteria rowsForSavedSearch:s error:&err] == nil &&
+           [err rangeOfString:@"kMDItemAuthors"].location != NSNotFound,
+       "an attribute no row can show is named");
+  s = [GWSavedSearch savedSearchWithRawQuery:@"kMDItemFSName == \"a*\" && kMDItemFSName == \"*b\""
+                                      scopes:nil];
+  PASS([GWFindCriteria rowsForSavedSearch:s error:&err] == nil,
+       "two names need two rows of one kind, which a search bar has not");
+
   RELEASE(arp);
   return 0;
 }

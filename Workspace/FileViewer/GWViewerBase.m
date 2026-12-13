@@ -15,6 +15,8 @@
 
 #import <AppKit/AppKit.h>
 #import "GWViewerBase.h"
+#import "GWFolderTitle.h"
+#import "GWViewer.h"
 #import "GWViewerWindow.h"
 #import "GWViewersManager.h"
 #import "GWViewerBrowserPreview.h"
@@ -28,6 +30,7 @@
 #import "GWFolderViewOptions.h"
 #import "GWViewSettingsManager.h"
 #import "GWNavigationHistory.h"
+#import "GWStatusBarText.h"
 
 @implementation GWViewerBase
 
@@ -69,6 +72,30 @@
         }
     }
   ASSIGN (appliedViewState, [self currentViewState]);
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName: GWViewerDidShowFolderOptionsNotification object: self];
+}
+
+- (NSString *)statusBarText
+{
+  FSNode *shownNode = [nodeView shownNode];
+  NSUInteger selected = 0;
+
+  for (FSNode *node in [nodeView selectedNodes]) {
+    /* The column view gives the folder itself when nothing in it is chosen. */
+    if ([node isEqual: shownNode] == NO) {
+      selected++;
+    }
+  }
+  return GWStatusBarText([[nodeView reps] count], selected, [self statusBarRoomLeft]);
+}
+
+- (NSString *)statusBarRoomLeft
+{
+  NSNumber *room = [[[NSFileManager defaultManager]
+    fileSystemAttributesAtPath: [[nodeView shownNode] path]] objectForKey: NSFileSystemFreeSize];
+
+  return room ? FSNFinderSizeDescription([room unsignedLongLongValue], nil) : nil;
 }
 
 - (NSDictionary *)currentViewState
@@ -82,6 +109,11 @@
 
 - (void)takeWindowChromeInto:(DSStoreInfo *)info
 {
+}
+
+- (BOOL)isMenuTarget
+{
+  return [gworkspace menuTargetWindow] == vwrwin;
 }
 
 - (BOOL)isSpatial
@@ -170,6 +202,15 @@
   [GWFolderViewOptions takeListViewOptionsOf: [nodeView dataSource] into: info];
   [GWFolderViewOptions takeListScrollPositionOf: nodeView into: info];
   [sm writeSettings: info];
+}
+
+- (void)listViewDidReloadData
+{
+}
+
+- (BOOL)showsViewType:(GWViewType)type
+{
+  return ([self GWViewTypeName: type] != nil);
 }
 
 - (void)updatePreviewPaneForCurrentType
@@ -287,11 +328,6 @@
   return (int)[[self navigationHistory] position];
 }
 
-- (int)inspectorPaneIndex
-{
-  return inspectorPane;
-}
-
 - (BOOL)invalidated
 {
   return invalidated;
@@ -350,6 +386,11 @@
   return nodeView;
 }
 
+- (FSNode *)shownNode
+{
+  return [nodeView shownNode];
+}
+
 /* A view that shows one folder at a time (icons, list) moves away from
  * baseNode when the user opens a subfolder in place, so baseNode is only
  * where the window started.  Everything the user reads as "this window's
@@ -401,11 +442,7 @@
 
 - (NSString *)titleForNode:(FSNode *)node
 {
-  if ([[node path] isEqual: path_separator()])
-    {
-      return NSLocalizedString(@"System Disk", @"");
-    }
-  return [node name];
+  return GWFolderTitle(node, [gworkspace trashPath]);
 }
 
 - (void)setWindowTitleForNode:(FSNode *)node
@@ -437,16 +474,6 @@
                   nil, 
                   nil);  
   }
-}
-
-- (void)previewPane:(GWViewerBrowserPreview *)pane
-  didSelectInspectorAtIndex:(int)index
-{
-  if (inspectorPane != index)
-    {
-      inspectorPane = index;
-      [self updateDefaults];
-    }
 }
 
 - (void)recycleFiles
@@ -488,43 +515,6 @@
   [[vwrwin toolbar] validateVisibleItems];
 }
 
-- (void)setIconsPosition:(id)sender
-{
-  if ([nodeView respondsToSelector: @selector(setIconPosition:)]) {
-    NSString *title = [sender title];
-    
-    if ([title isEqual: NSLocalizedString(@"Left", @"")]) {
-      [(id <FSNodeRepContainer>)nodeView setIconPosition: NSImageLeft];
-    } else {
-      [(id <FSNodeRepContainer>)nodeView setIconPosition: NSImageAbove];
-    }
-    
-    [self scrollToBeginning];
-    [nodeView updateNodeInfo: YES];
-  }
-}
-
-- (void)setIconsSize:(id)sender
-{
-  if ([nodeView respondsToSelector: @selector(setIconSize:)]) {
-    [(id <FSNodeRepContainer>)nodeView setIconSize: [[sender title] intValue]];
-    [self scrollToBeginning];
-    [nodeView updateNodeInfo: YES];
-  }
-}
-
-- (void)setInspectorPaneIndex:(int)index
-{
-  if (inspectorPane != index)
-    {
-      inspectorPane = index;
-      if (previewPane && [previewPane respondsToSelector: @selector(selectInspectorAtIndex:)])
-        {
-          [previewPane selectInspectorAtIndex: index];
-        }
-    }
-}
-
 - (void)setInspectorShown:(BOOL)shown
 {
   if (showInspector != shown)
@@ -534,15 +524,6 @@
       [vwrwin display];
       [self updateDefaults];
     }
-}
-
-- (void)setLabelSize:(id)sender
-{
-  if ([nodeView respondsToSelector: @selector(setLabelTextSize:)]) {
-    [nodeView setLabelTextSize: [[sender title] intValue]];
-    [self scrollToBeginning];
-    [nodeView updateNodeInfo: YES];
-  }
 }
 
 - (void)setOpened:(BOOL)opened 
@@ -582,7 +563,7 @@
 
 - (void)updateWindowTitle
 {
-  /* Intentionally empty - declared in header but not used in this implementation */
+  [self setWindowTitleForNode:[self shownFolderNode]];
 }
 
 - (NSArray *)watchedNodes

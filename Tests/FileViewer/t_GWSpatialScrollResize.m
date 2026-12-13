@@ -15,13 +15,13 @@
  * taken away, so the vertical scroller came and went for ever.
  *
  * The test resizes a real GWViewerScrollView with the separator around a
- * real GWSpatialIconsView in small fractional steps and checks that tiling
+ * real GWViewerIconsView in small fractional steps and checks that tiling
  * never nests more than a few levels deep. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #import "GWViewerScrollView.h"
-#import "GWSpatialIconsView.h"
+#import "GWViewerIconsView.h"
 #import "GWViewersManager.h"
 #import "Workspace.h"
 #import "FSNIcon.h"
@@ -53,7 +53,6 @@ BOOL GWForeignWindowIsUnderPointer(void)
 }
 
 #include "../../Workspace/FileViewer/GWViewerIconsView.m"
-#include "../../Workspace/FileViewer/GWSpatialIconsView.m"
 #include "../../Workspace/FileViewer/GWViewerScrollView.m"
 
 /* What GWViewerScrollView asks its viewer. */
@@ -107,7 +106,7 @@ main(void)
   NSString *dir;
   NSWindow *window;
   CountingScrollView *scroll;
-  GWSpatialIconsView *view;
+  GWViewerIconsView *view;
   NSUInteger i, deepAt = 0;
   NSSize deepSize = NSZeroSize;
 
@@ -146,7 +145,7 @@ main(void)
   [scroll setAutohidesScrollers: YES];
   [[window contentView] addSubview: scroll];
 
-  view = [[GWSpatialIconsView alloc] initForViewer: viewer];
+  view = [[GWViewerIconsView alloc] initForViewer: viewer];
   viewer->view = view;
   [scroll setDocumentView: view];
   [view showContentsOfNode: [FSNode nodeWithPath: dir]];

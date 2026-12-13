@@ -25,3 +25,5 @@ ADDITIONAL_LIB_DIRS += -L../../DBKit/$(GNUSTEP_OBJ_DIR)
 
 ADDITIONAL_GUI_LIBS += -lFSNode -lGSMetadata -lMDKit -lDBKit
 
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

@@ -30,36 +30,6 @@
 
 
 
-static NSString *fix_path(NSString *s, const char *c)
-{
-  static NSFileManager *mgr = nil;
-  const char *ptr = c;
-  unsigned len;
-
-  if (mgr == nil) {
-    mgr = [NSFileManager defaultManager];
-    RETAIN (mgr);
-  }
-  
-  if (ptr == 0) {
-    if (s == nil) {
-	    return nil;
-	  }
-    ptr = [s cString];
-  }
-  
-  len = strlen(ptr);
-
-#ifdef _WIN32
-  /* -stringWithFileSystemRepresentation:length: takes UTF-16 on Windows;
-     ptr is a narrow string here. */
-  (void)len;
-  return [NSString stringWithUTF8String: ptr];
-#else
-  return [mgr stringWithFileSystemRepresentation: ptr length: len]; 
-#endif
-}
-
 BOOL isSubpath(NSString *p1, NSString *p2)
 {
   int l1 = [p1 length];
@@ -75,41 +45,3 @@ BOOL isSubpath(NSString *p1, NSString *p2)
 
   return NO;
 }
-
-NSString *relativePathFittingInField(id field, NSString *fullPath)
-{
-	NSArray *pathcomps;
-	float cntwidth;
-	NSFont *font;	
-	NSString *path;
-  NSString *relpath = nil;		
-	int i;
-						
-	cntwidth = [field bounds].size.width;
-	font = [field font];
-
-	if ([font widthOfString: fullPath] < cntwidth) {
-		return fullPath;
-	}
-  	
-	cntwidth = cntwidth - [font widthOfString: fix_path(@"../", 0)];
-		
-	pathcomps = [fullPath pathComponents];
-	i = [pathcomps count] - 1;
-	path = [NSString stringWithString: [pathcomps objectAtIndex: i]];
-	
-	while (i > 0) {
-		i--;		
-		if ([font widthOfString: path] < cntwidth) {
-			relpath = [NSString stringWithString: path];
-		} else {
-			break;
-    }						
-		path = [NSString stringWithFormat: @"%@%@%@", [pathcomps objectAtIndex: i], fix_path(@"/", 0), path];
-	}
-	
-	relpath = [NSString stringWithFormat: @"%@%@", fix_path(@"../", 0), relpath];
-	
-	return relpath;
-}
-

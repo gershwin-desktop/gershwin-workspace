@@ -83,6 +83,61 @@ main(void)
     [fm removeFileAtPath: path handler: nil];
   }
 
+  /* --- a search field ignores case, and so does the Contents search --- */
+  {
+    NSString *path = writeFixture(@"some text with xyzzy_plugh_needle in it");
+    NSDictionary *attrs = [fm attributesOfItemAtPath: path error: NULL];
+
+    PASS([module checkPath: path withAttributes: attrs] == YES,
+         "the term matches in another case");
+    [fm removeFileAtPath: path handler: nil];
+  }
+
+  /* --- letters outside ASCII are compared without case too --- */
+  {
+    FModuleContents *accented = [[FModuleContents alloc]
+        initWithSearchCriteria:
+            [NSDictionary dictionaryWithObject: @"\u00e9t\u00e9" forKey: @"what"]
+                     searchTool: nil];
+    NSString *path = writeFixture(@"");
+    NSDictionary *attrs;
+
+    [@"Un \u00c9T\u00c9 chaud" writeToFile: path
+                                 atomically: NO
+                                   encoding: NSUTF8StringEncoding
+                                      error: NULL];
+    attrs = [fm attributesOfItemAtPath: path error: NULL];
+    PASS([accented checkPath: path withAttributes: attrs] == YES,
+         "an accented term matches its capitals in a UTF-8 file");
+    [fm removeFileAtPath: path handler: nil];
+    RELEASE (accented);
+  }
+
+  /* --- a large file is searched to its end, and a term that straddles
+   * two of the reads it is searched in is found --- */
+  {
+    NSMutableData *big = [NSMutableData dataWithLength: 2 * 1024 * 1024];
+    NSData *term = [needle dataUsingEncoding: NSUTF8StringEncoding];
+    NSString *path = writeFixture(@"");
+    NSDictionary *attrs;
+    BOOL atEnd;
+    BOOL straddling;
+
+    memset([big mutableBytes], 'B', [big length]);
+    memcpy((char *)[big mutableBytes] + [big length] - [term length], [term bytes], [term length]);
+    [big writeToFile: path atomically: NO];
+    attrs = [fm attributesOfItemAtPath: path error: NULL];
+    atEnd = [module checkPath: path withAttributes: attrs];
+    PASS(atEnd, "a term at the end of a 2 MB file is found");
+
+    memset([big mutableBytes], 'B', [big length]);
+    memcpy((char *)[big mutableBytes] + GWContentsReadSize - 5, [term bytes], [term length]);
+    [big writeToFile: path atomically: NO];
+    straddling = [module checkPath: path withAttributes: attrs];
+    PASS(straddling, "a term across the boundary of two reads is found");
+    [fm removeFileAtPath: path handler: nil];
+  }
+
   RELEASE (module);
   [arp release];
   return 0;

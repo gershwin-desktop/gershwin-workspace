@@ -81,7 +81,6 @@
 // Value extraction methods
 - (NSPoint)iconLocation;
 - (SimpleColor *)backgroundColor;
-- (NSString *)backgroundImagePath;
 - (NSString *)viewStyle;
 - (int)iconSize;
 - (NSString *)comments;

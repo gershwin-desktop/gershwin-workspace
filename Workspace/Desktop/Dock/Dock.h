@@ -89,6 +89,21 @@ DockIconNeedsLaunchedStateScan(BOOL isX11OnlyApp, BOOL isLaunched,
   return isX11OnlyApp || isLaunching || (isLaunched && (appPID <= 0));
 }
 
+/* How long a bouncing icon trusts its last answer to "is the application
+ * still running?".  The bounce redraws 30 times a second, but each answer
+ * walks the process table, and a launch that failed only has to be noticed
+ * within a moment, not within a frame. */
+#define DOCK_BOUNCE_LIVENESS_INTERVAL 0.5
+
+/* Whether the bounce frame at `now` asks again, the last answer having come
+ * at `lastCheck` (0 before the first).  Foundation-only so it can be tested
+ * headless. */
+static inline BOOL
+DockBounceShouldCheckLiveness(NSTimeInterval now, NSTimeInterval lastCheck)
+{
+  return (now - lastCheck) >= DOCK_BOUNCE_LIVENESS_INTERVAL;
+}
+
 typedef enum DockStyle
 {   
   DockStyleClassic = 0,
@@ -360,6 +375,11 @@ DockStyleFromValue(NSInteger value)
  * from -dealloc; exposed so Tests/Dock can prove the thread does not
  * outlive the object without building a whole Dock. */
 - (void)stopLaunchRefreshThread;
+
+/* Stops the Dock's timers, its launch refresh thread and its services.
+ * They retain the Dock, so its -dealloc cannot be where they stop: the
+ * owner calls this before releasing it. */
+- (void)invalidate;
 
 /* Called by an icon that starts bouncing, so its app's first window is
  * looked for often enough to end the bounce right away. */

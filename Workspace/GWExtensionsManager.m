@@ -38,8 +38,7 @@
   [super dealloc];
 }
 
-/* Discover .gwext bundles across all domains, exactly like the Inspector loads
- * its .inspector viewers (Inspector/Contents.m). */
+/* Discover .gwext bundles in the Library/Bundles folder of every domain. */
 - (void)loadExtensions
 {
   NSFileManager *fm = [NSFileManager defaultManager];

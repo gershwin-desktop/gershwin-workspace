@@ -2,7 +2,7 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 # The model is compiled in-process; GSFileMetadata and its helpers are linked
 # as separate objects.  They reference NSImage/NSColor, hence gnustep-gui.
 ADDITIONAL_INCLUDE_DIRS += -I../../Inspector -I../../GWMetadata
-t_FinderInfoModel_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m \
+t_FinderInfoModel_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                                 ../../GWMetadata/GSAppleDouble.m \
                                 ../../GWMetadata/GWMetaXattr.m
 t_FinderInfoModel_TOOL_LIBS += -lgnustep-gui
@@ -20,7 +20,7 @@ t_FinderInfoModel_OBJC_FILES += ../../DSStore/DSStore.m ../../DSStore/DSStoreCod
 # SummaryInfoModel reads label and lock state through FinderInfoModel.
 t_SummaryInfoModel_OBJC_FILES += ../../Inspector/FinderInfoModel.m \
                                  ../../Inspector/FinderInfoLocker.m \
-                                 ../../GWMetadata/GSFileMetadata.m \
+                                 ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                                  ../../GWMetadata/GSAppleDouble.m \
                                  ../../GWMetadata/GWMetaXattr.m \
                                  ../../DSStore/DSStore.m ../../DSStore/DSStoreCodecs.m \
@@ -35,3 +35,24 @@ ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current \
                       -L$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
 t_SummaryInfoModel_TOOL_LIBS += -lFSNode
+# InfoModel tells alias files from others through FSNode.
+t_InfoModel_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# The icon of the Info window reads files' icons through FSNode and makes
+# families through GSIconFamily.
+t_InfoIconWell_OBJC_FILES += ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
+                             ../../GWMetadata/GSAppleDouble.m \
+                             ../../GWMetadata/GWMetaXattr.m
+t_InfoIconWell_TOOL_LIBS += -lgnustep-gui -lFSNode
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
+
+# The Info window itself, from the built Inspector framework.
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Inspector/Inspector.framework/Versions/Current \
+                      -L$(CURDIR)/../../Inspector/Inspector.framework/Versions/Current
+t_InfoWindowPreview_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
+t_InfoWindowComments_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
+t_InfoWindowCascade_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
+t_InfoWindowFocus_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

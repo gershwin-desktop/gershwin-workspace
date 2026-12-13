@@ -8,11 +8,10 @@
 #import <AppKit/AppKit.h>
 #include <math.h>
 
-/* One filled shape of the artwork, in a unit square with y pointing down. */
+/* One filled polygon of the artwork, in a unit square with y pointing down. */
 typedef struct {
-  const float *pts;	/* x, y pairs; NULL for a circle */
-  int count;		/* points; unused for a circle */
-  float cx, cy, r;	/* circle */
+  const float *pts;	/* x, y pairs */
+  int count;		/* points */
   uint8_t rgb[3];
 } Shape;
 
@@ -26,11 +25,6 @@ shapeCovers(const Shape *s, float x, float y)
   int j;
   BOOL in = NO;
 
-  if (s->pts == NULL)
-    {
-      return (x - s->cx) * (x - s->cx) + (y - s->cy) * (y - s->cy)
-	<= s->r * s->r;
-    }
   for (i = 0, j = s->count - 1; i < s->count; j = i++)
     {
       float xi = s->pts[2 * i], yi = s->pts[2 * i + 1];
@@ -53,15 +47,6 @@ setPoly(Shape *s, const float *pts, int count, uint8_t r, uint8_t g, uint8_t b)
   s->rgb[0] = r; s->rgb[1] = g; s->rgb[2] = b;
 }
 
-static void
-setCircle(Shape *s, float cx, float cy, float r, uint8_t red, uint8_t g,
-	  uint8_t b)
-{
-  s->pts = NULL;
-  s->cx = cx; s->cy = cy; s->r = r;
-  s->rgb[0] = red; s->rgb[1] = g; s->rgb[2] = b;
-}
-
 static const float pageOuter[] = { .20,.06, .62,.06, .82,.26, .82,.94, .20,.94 };
 static const float pageInner[] = { .225,.085, .605,.085, .795,.275, .795,.915,
 				   .225,.915 };
@@ -71,50 +56,105 @@ static const float folderOuter[] = { .06,.22, .38,.22, .46,.30, .94,.30,
 static const float folderInner[] = { .085,.245, .37,.245, .45,.325, .915,.325,
 				     .915,.835, .085,.835 };
 
-/* The arrow points up and to the right, as the alias arrow does: drawn
- * pointing right, then turned by 45 degrees around the badge centre. */
+/* Where the badge sits on an icon, in the unit square with y pointing
+ * down: a small square on the lower left, as link and shortcut badges are
+ * drawn elsewhere. */
+#define BADGE_LEFT 0.04f
+#define BADGE_TOP 0.62f
+#define BADGE_SIDE 0.30f
+
+/* The arrow leaves the lower left of the badge to the right and bows up
+ * to point at its upper right: a shaft along a curve and a head on its
+ * end, in the unit badge with y pointing down. */
+#define SHAFT_STEPS 9
+
+/* The point of the shaft's curve at t from 0 to 1, and its direction
+ * there as a unit vector: a quadratic curve from the tail through a
+ * control point below the head, so it first runs right, then turns up. */
 static void
-arrowPoints(float *out, float cx, float cy)
+curvePoint(float t, float *x, float *y, float *dx, float *dy)
 {
-  static const float local[] = { -.11,-.025, .03,-.025, .03,-.075, .11,0,
-				 .03,.075, .03,.025, -.11,.025 };
-  const float c = 0.70710678f;
-  int i;
+  static const float p0[2] = { .14, .84 }, p1[2] = { .44, .84 }, p2[2] = { .60, .50 };
+  float u = 1 - t;
+  float len;
 
-  for (i = 0; i < 7; i++)
-    {
-      float x = local[2 * i], y = local[2 * i + 1];
-
-      out[2 * i] = cx + c * x + c * y;
-      out[2 * i + 1] = cy - c * x + c * y;
-    }
+  *x = u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0];
+  *y = u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1];
+  *dx = u * (p1[0] - p0[0]) + t * (p2[0] - p1[0]);
+  *dy = u * (p1[1] - p0[1]) + t * (p2[1] - p1[1]);
+  len = sqrtf(*dx * *dx + *dy * *dy);
+  *dx /= len;
+  *dy /= len;
 }
 
-static NSData *
-pngForSize(int size, BOOL isDirectory)
+static void
+arrowPoints(float *shaft, float *head, float left, float top, float side)
+{
+  const float half = .07f;
+  float x, y, dx, dy;
+  int i;
+
+  for (i = 0; i < SHAFT_STEPS; i++)
+    {
+      int back = 2 * SHAFT_STEPS - 1 - i;
+
+      curvePoint((float)i / (SHAFT_STEPS - 1), &x, &y, &dx, &dy);
+      shaft[2 * i] = left + side * (x - dy * half);
+      shaft[2 * i + 1] = top + side * (y + dx * half);
+      shaft[2 * back] = left + side * (x + dy * half);
+      shaft[2 * back + 1] = top + side * (y - dx * half);
+    }
+  /* The head: a triangle on the end of the shaft, along its direction. */
+  head[0] = left + side * (x + dx * .34f);
+  head[1] = top + side * (y + dy * .34f);
+  head[2] = left + side * (x - dy * .24f);
+  head[3] = top + side * (y + dx * .24f);
+  head[4] = left + side * (x + dy * .24f);
+  head[5] = top + side * (y - dx * .24f);
+}
+
+static void
+squarePoints(float *out, float left, float top, float side)
+{
+  out[0] = left; out[1] = top;
+  out[2] = left + side; out[3] = top;
+  out[4] = left + side; out[5] = top + side;
+  out[6] = left; out[7] = top + side;
+}
+
+/* Room for the points of the badge's shapes. */
+typedef struct {
+  float frame[8];
+  float paper[8];
+  float shaft[4 * SHAFT_STEPS];
+  float head[6];
+} BadgePoints;
+
+/* The badge - a grey framed white square with a grey arrow - with its
+ * top left corner at left, top and the given side, in the unit square;
+ * adds its shapes after the n already in shapes and returns the new
+ * count. */
+static int addBadge(Shape *shapes, int n, BadgePoints *pts, float left, float top, float side)
+{
+  float inset = side * 0.09f;
+
+  squarePoints(pts->frame, left, top, side);
+  squarePoints(pts->paper, left + inset, top + inset, side - 2 * inset);
+  arrowPoints(pts->shaft, pts->head, left, top, side);
+  setPoly(&shapes[n++], pts->frame, 4, 110, 110, 110);
+  setPoly(&shapes[n++], pts->paper, 4, 255, 255, 255);
+  setPoly(&shapes[n++], pts->shaft, 2 * SHAFT_STEPS, 90, 90, 90);
+  setPoly(&shapes[n++], pts->head, 3, 90, 90, 90);
+  return n;
+}
+
+/* The shapes drawn into a size by size bitmap, transparent where none
+ * covers it. */
+static NSBitmapImageRep *render(const Shape *shapes, int n, int size)
 {
   NSBitmapImageRep *rep;
-  Shape shapes[MAX_SHAPES];
-  float arrow[14];
-  int n = 0;
   int x;
   int y;
-
-  if (isDirectory)
-    {
-      setPoly(&shapes[n++], folderOuter, 6, 70, 100, 150);
-      setPoly(&shapes[n++], folderInner, 6, 120, 170, 225);
-    }
-  else
-    {
-      setPoly(&shapes[n++], pageOuter, 5, 110, 110, 110);
-      setPoly(&shapes[n++], pageInner, 5, 245, 245, 245);
-      setPoly(&shapes[n++], pageFold, 3, 200, 200, 200);
-    }
-  setCircle(&shapes[n++], .27, .74, .24, 60, 60, 60);
-  setCircle(&shapes[n++], .27, .74, .215, 255, 255, 255);
-  arrowPoints(arrow, .27, .74);
-  setPoly(&shapes[n++], arrow, 7, 30, 30, 30);
 
   rep = [[[NSBitmapImageRep alloc]
 	   initWithBitmapDataPlanes: NULL
@@ -174,7 +214,26 @@ pngForSize(int size, BOOL isDirectory)
 	  row[4 * x + 3] = covered * 255 / (SAMPLES * SAMPLES);
 	}
     }
-  return [rep representationUsingType: NSPNGFileType properties: nil];
+    return rep;
+}
+
+static NSData *pngForSize(int size, BOOL isDirectory)
+{
+  Shape shapes[MAX_SHAPES];
+  BadgePoints pts;
+  int n = 0;
+
+  if (isDirectory) {
+    setPoly(&shapes[n++], folderOuter, 6, 70, 100, 150);
+    setPoly(&shapes[n++], folderInner, 6, 120, 170, 225);
+  }
+  else {
+    setPoly(&shapes[n++], pageOuter, 5, 110, 110, 110);
+    setPoly(&shapes[n++], pageInner, 5, 245, 245, 245);
+    setPoly(&shapes[n++], pageFold, 3, 200, 200, 200);
+  }
+  n = addBadge(shapes, n, &pts, BADGE_LEFT, BADGE_TOP, BADGE_SIDE);
+  return [render(shapes, n, size) representationUsingType:NSPNGFileType properties:nil];
 }
 
 static void
@@ -194,6 +253,44 @@ appendChunk(NSMutableData *icns, const char *type, NSData *png)
 }
 
 @implementation FSNAliasIcon
+
++ (NSImage *)badgeOfSide:(CGFloat)side
+{
+  Shape shapes[MAX_SHAPES];
+  BadgePoints pts;
+  int n = addBadge(shapes, 0, &pts, 0, 0, 1);
+  int pixels = (int)ceil(side);
+  NSImage *badge = [[[NSImage alloc] initWithSize:NSMakeSize(pixels, pixels)] autorelease];
+
+  [badge addRepresentation:render(shapes, n, pixels)];
+  return badge;
+}
+
++ (NSRect)badgeRectInRect:(NSRect)r
+{
+  /* Not so small at list sizes that the arrow is lost. */
+  CGFloat side = MAX(7, round(MIN(NSWidth(r), NSHeight(r)) * BADGE_SIDE));
+
+  return NSMakeRect(NSMinX(r) + round(NSWidth(r) * BADGE_LEFT),
+                    NSMinY(r) + round(NSHeight(r) * (1 - BADGE_TOP - BADGE_SIDE)), side, side);
+}
+
++ (NSImage *)badgedImage:(NSImage *)image
+{
+  NSSize size = [image size];
+  NSRect r = NSMakeRect(0, 0, size.width, size.height);
+  NSRect badgeRect = [self badgeRectInRect:r];
+  NSImage *badged = [[[NSImage alloc] initWithSize:size] autorelease];
+
+  [badged lockFocus];
+  [image drawInRect:r fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
+  [[self badgeOfSide:NSWidth(badgeRect)] drawInRect:badgeRect
+                                           fromRect:NSZeroRect
+                                          operation:NSCompositeSourceOver
+                                           fraction:1.0];
+  [badged unlockFocus];
+  return badged;
+}
 
 + (NSData *)icnsDataForDirectory:(BOOL)isDirectory
 {

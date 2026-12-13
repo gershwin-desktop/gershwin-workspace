@@ -21,7 +21,8 @@ SETTINGS_SOURCES = ../../Workspace/FileViewer/DSStoreInfo.m \
                    ../../Workspace/FileViewer/GWViewSettingsManager.m \
                    ../../Workspace/FileViewer/GWVolumeCache.m \
                    ../../Workspace/FileViewer/GWVolumeID.m \
-                   ../../GWMetadata/GSFileMetadata.m \
+                   ../../FSNode/FSNMountTable.m \
+                   ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
                    ../../GWMetadata/GSAppleDouble.m \
                    ../../GWMetadata/GWMetaXattr.m \
                    $(DSSTORE_SOURCES)
@@ -40,8 +41,8 @@ ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
 t_FolderViewOptions_OBJC_FILES += ../../Workspace/FileViewer/GWFolderViewOptions.m \
                                   ../../Workspace/FileViewer/GWViewerGeometry.m \
                                   $(SETTINGS_SOURCES)
-# gnustep-make puts -L/System/Library/Libraries into the flags ahead of
-# every lib dir; only ADDITIONAL_LDFLAGS come before it, and without this
-# the installed FSNode is linked instead of the one just built.
-ADDITIONAL_LDFLAGS += -L$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
+ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current
 t_FolderViewOptions_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

@@ -26,6 +26,9 @@
 #ifndef FSN_FUNCTIONS_H
 #define FSN_FUNCTIONS_H
 
+/* Some of the functions take or answer views and drag operations. */
+#import <AppKit/AppKit.h>
+
 enum GSFilenameExtensionDisplayMode {
     GSFilenameExtensionDisplayAll = 0,
     GSFilenameExtensionHidePackageExtensions = 1,
@@ -63,6 +66,32 @@ BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2);
 
 NSDragOperation dragOperationForCurrentModifierFlags(void);
 
+/* The keys held with @p event, or @p previous for an event that carries
+ * none (a timer tick, a window server notice).  +[NSEvent modifierFlags]
+ * cannot tell: this AppKit leaves it at 0. */
+NSUInteger FSNModifierFlagsAfterEvent(NSEvent *event, NSUInteger previous);
+
+/* What a drop does for the held keys: Alternate copies, Command links, both
+ * make an alias (a link, see FSNLinkDropCreatesAlias), none moves - unless
+ * the destination decides otherwise, as across volumes. */
+NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags);
+
+/* Whether files dropped from fromPath into toPath have to stay where they
+ * are: they cannot leave fromPath, or would go to another volume.  A drop
+ * the keys ask nothing of copies them then, as it moves them otherwise. */
+BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath);
+
+/* What a drop does that the held keys ask keysAsk of
+ * (dragOperationForCurrentModifierFlags()): Option copies and Command links
+ * in any case; no key moves, or copies when mustCopy. */
+NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy);
+
+/* The name a duplicate of name in dir gets: "name copy.ext", then
+ * "name copy 2.ext" and on, never one taken in dir.  The words come from
+ * the "%@ copy" and "%@ copy %lu" entries of strings, the bundle of the
+ * application that shows the names. */
+NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings);
+
 /* The file operation a link-flavoured drop should perform: a plain
  * Command drag creates a Unix symlink, Command+Alternate creates an
  * Alias record (issue #71). */
@@ -71,8 +100,9 @@ NSString *FSNLinkDropOperation(void);
 /* YES while Command+Alternate are held - the "make alias" drop modifier. */
 BOOL FSNLinkDropCreatesAlias(void);
 
-/* Copy of image with the alias/link arrow badge in the lower-left
- * corner; used as drag image for alias-creating drags. */
+/* Copy of image with the link badge in the lower-left corner, as alias
+ * files and symbolic links show it (+[FSNAliasIcon badgedImage:]); also
+ * the drag image of drags that make an alias. */
 NSImage *FSNLinkBadgedImage(NSImage *image);
 
 /* Copy of image marked as a git repository.  The logo is drawn at half the
@@ -91,6 +121,16 @@ NSImage *FSNGitBadgedImage(NSImage *image, NSImage *logo);
  * compositor cannot show anything half transparent.  picture is drawn in
  * points; the result has the same size in points. */
 NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale);
+
+/* A picture size points big, drawn by draw(info) in points at scale device
+ * pixels per point, as a bitmap of the window's pixels in which every pixel
+ * keeps its alpha: for a window that is not opaque and that a compositor
+ * blends, so round edges stay smooth instead of being cut by a shape mask. */
+NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), void *info);
+
+/* YES while a compositing manager blends windows, so a window that is not
+ * opaque shows its own alpha rather than a shape mask. */
+BOOL FSNCompositingManagerRunning(void);
 
 /* Posted (object = the node's path, an NSString) by a decoration delegate when
  * an asynchronously-computed badge count becomes available.  Icon views
@@ -117,9 +157,104 @@ NSString *FSNGroupedInteger(long long number, NSString *groupingSeparator);
  * as its size), 0 when there is no such file.  Symbolic links are not followed. */
 unsigned long long FSNAllocatedSizeOfPath(NSString *path);
 
+/* Whether a file operation brings items into its destination that the
+ * user then wants to see selected there: those pasted, dropped, duplicated
+ * or put back, and the folder or file the user just made. */
+BOOL FSNOperationSelectsArrivals(NSString *operation);
+
+/* Whether the item an operation brings in is one the user just made and
+ * names next: a new folder or file comes up with its name open for
+ * typing. */
+BOOL FSNOperationNamesArrival(NSString *operation);
+
+/* Whether an operation takes its items out of its source folder. */
+BOOL FSNOperationRemovesFromSource(NSString *operation);
+
+/* Whether an operation puts items into its destination folder. */
+BOOL FSNOperationAddsToDestination(NSString *operation);
+
+/* What the operation of a file operation's info took out of the folder
+ * and brought into it, as names in that folder; empty arrays when it did
+ * neither. Returns whether the folder is the operation's source or
+ * destination at all. A rename gives the item's old and new paths, and
+ * items moved to the trash leave with the names in "origfiles". */
+BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
+                                 NSArray **removed, NSArray **arrived);
+
+/* How far a document view inside a scroll view is scrolled: the distance of
+ * the visible part's top left corner from the document's, whichever way the
+ * view is flipped. */
+NSPoint FSNScrollPositionOfView(NSView *view);
+
+/* Scroll a document view so that its visible part starts at a position
+ * FSNScrollPositionOfView gave, held inside the document. */
+void FSNScrollViewToPosition(NSView *view, NSPoint position);
+
+/* A name no item in the folder has: the name itself, else the name with
+ * " 2", " 3" and so on after it, as copies are numbered.  For names
+ * without an extension, such as a new folder's. */
+NSString *FSNUnusedName(NSString *name, NSString *folder);
+
+/* Text shortened to fit a width in the given attributes, an ellipsis in
+ * place of what is left out: from its middle, so a name keeps its start and
+ * its extension, or from its end, for text that reads from its start.  Text
+ * that fits is returned as it is; with no room left at all, the ellipsis. */
+NSString *FSNMiddleTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width);
+NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width);
+
+/* A name as it is laid out under an icon on at most two lines: one line
+ * when it fits the width, else broken after the last space, hyphen or
+ * underscore that keeps the first line within the width (where the first
+ * line is full when there is none), the second line shortened in its middle
+ * when it is still too wide. */
+NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width);
+
+/* How far below the first line of a name on two lines the second one is:
+ * the font's size and a little, closer than the height a single name is
+ * given, which leaves room for its plate. */
+CGFloat FSNWrappedLinePitch(NSFont *font);
+
+/* The room the selection plate behind a name leaves on either side of the
+ * text, beyond the label's own margin, so the text clears its rounded
+ * ends; for a plate a line of the given height tall. */
+CGFloat FSNNamePlatePadding(CGFloat lineHeight);
+
+/* Corners of a selection plate, top being the larger y. */
+enum {
+  FSNPlateTopLeft = 1,
+  FSNPlateTopRight = 2,
+  FSNPlateBottomLeft = 4,
+  FSNPlateBottomRight = 8
+};
+
+/* A plate with fully rounded ends, the corners in square left square. */
+NSBezierPath *FSNPlatePath(NSRect plate, NSUInteger square);
+
+/* The corners of a plate, along the edge where it meets the plate of the
+ * other line of a name (below it or above it), that are left square: those
+ * that lie on the other plate, or reach past it by less than a rounded end
+ * would take, so the two read as one, whichever line is the shorter. */
+NSUInteger FSNPlateSquareCorners(NSRect plate, NSRect other, BOOL otherIsBelow);
+
+/* The colors of a selected row in a list, in the active window or in
+ * another one, which a selected icon's name stands on too, and of the
+ * text on them. */
+NSColor *FSNSelectionPlateColor(BOOL active);
+NSColor *FSNSelectionPlateTextColor(BOOL active);
+
+/* Whether the selection of a table, matrix or other view is lit in the
+ * selection color rather than in grey: its window has the keys and the
+ * view has them, or the field editing one of its items does. */
+BOOL FSNSelectionIsActive(NSView *view);
+
 NSArray *makePathsSelection(NSArray *selnodes);
 
 double myrintf(double a);
+
+/* YES when what path leads to, through links, is a file or a folder.
+ * Anything else is not opened: reading a FIFO waits for a writer that may
+ * never come, and a device or a socket is no document. */
+BOOL FSNOpensContentsAtPath(NSString *path);
 
 /* The one place that tells the user an item could not be opened. */
 void FSNShowCannotOpenAlert(NSString *name);
@@ -139,6 +274,13 @@ void showAlertNoPermission(Class c, NSString *name);
  * so every view reads Shift, Command, Option and Control the same way. */
 unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags);
 
+/* Page Up and Page Down: scrolls "view" in its scroll view by one visible
+ * height, up or down on screen whether or not it is flipped. Home and End:
+ * scrolls to its top or bottom edge. Neither changes the selection, in
+ * every kind of file view. */
+void FSNScrollViewByPage(NSView *view, BOOL down);
+void FSNScrollViewToEdge(NSView *view, BOOL top);
+
 /* Icon-position coordinate conversion (single source of truth).
  *
  * DS_Store Iloc / FinderInfo fdLocation use top-left origin (y grows down);
@@ -157,6 +299,20 @@ unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags);
  * cells; each caller still computes its own dotRect so placement/size are
  * unchanged.  No-op when color is nil. */
 void FSNDrawLabelDot(NSRect dotRect, NSColor *color);
+
+/* Where a label's dot goes on an icon drawn in "iconFrame": in its lower
+ * right corner, half as large as a small icon so it does not hide it, and
+ * at most ten points on a large one. "flipped" is the drawing view's, so
+ * the bottom edge is found either way. */
+NSRect FSNLabelDotRect(NSRect iconFrame, BOOL flipped);
+
+/* The items of a menu that sets a file's label: None, then the seven
+ * colors, in the order of the label numbers, each with its number as its
+ * tag and a dot of its color in front of its name (None has an empty
+ * space there).  The names
+ * come from the application's strings table.  Every menu and pop-up that
+ * sets a label lists these, so they all look and read the same. */
+NSArray *FSNLabelMenuItems(SEL action, id target);
 
 /* Hand the pages of freed heap memory back to the system.  Call it after
  * work that allocates a lot and frees it again (launch, walking a big

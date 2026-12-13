@@ -26,5 +26,3 @@
 #import <Foundation/Foundation.h>
 
 BOOL isSubpath(NSString *p1, NSString *p2);
-
-NSString *relativePathFittingInField(id field, NSString *fullPath);

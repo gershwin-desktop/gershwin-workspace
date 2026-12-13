@@ -30,6 +30,9 @@
 #import "FSNMetadataProvider.h"
 #import "FSNodeRep.h"
 
+/* The room kept before the title, which a title must leave free or it is
+ * shortened. */
+#define LEFT_MARGIN (2.0)
 
 @implementation FSNTextCell
 
@@ -39,11 +42,12 @@
   RELEASE (fittedTitle);
   RELEASE (fittedResult);
   RELEASE (fontAttr);
-  RELEASE (dots);
   RELEASE (icon);
   RELEASE (displayIcon);
   RELEASE (tagColor);
   RELEASE (nodePath);
+  RELEASE (wrappedTitle);
+  RELEASE (wrappedLines);
   [super dealloc];
 }
 
@@ -71,13 +75,8 @@
   [displayIcon lockFocus];
   [icon compositeToPoint: NSZeroPoint operation: NSCompositeSourceOver];
 
-  CGFloat dotSize = (sz.width >= 48) ? 10.0 : 8.0;
-  CGFloat dotMargin = 2.0;
-  CGFloat dotTop = (sz.width >= 48) ? dotMargin : 12.0;
-  NSRect dotRect = NSMakeRect(sz.width - dotSize - dotMargin,
-                               dotTop, dotSize, dotSize);
-
-  FSNDrawLabelDot(dotRect, tagColor);
+  /* An image is drawn into unflipped, whatever view shows it later. */
+  FSNDrawLabelDot(FSNLabelDotRect(NSMakeRect(0, 0, sz.width, sz.height), NO), tagColor);
 
   [displayIcon unlockFocus];
 }
@@ -90,7 +89,6 @@
     {
       ASSIGN (fontAttr, [NSDictionary dictionaryWithObject: [self font]
 					      forKey: NSFontAttributeName]);
-      ASSIGN (dots, @"...");
       titlesize = NSMakeSize(0, 0);
       icon = nil;
       displayIcon = nil;
@@ -111,9 +109,9 @@
   FSNTextCell *c = [super copyWithZone: zone];
 
   c->fontAttr = [fontAttr copyWithZone: zone];
-  c->dots = [dots copyWithZone: zone];
 
   c->dateCell = dateCell;
+  c->cutsAtEnd = cutsAtEnd;
   c->iconTextSpacing = iconTextSpacing;
 
   if (uncutTitle) {
@@ -125,6 +123,9 @@
   /* The copy shares the pointers without owning them. */
   c->fittedTitle = nil;
   c->fittedResult = nil;
+  c->wrapsTitle = wrapsTitle;
+  c->wrappedTitle = nil;
+  c->wrappedLines = nil;
 
   c->icon = [icon retain];
   c->displayIcon = [displayIcon retain];
@@ -147,6 +148,7 @@
   ASSIGN (fontAttr, [NSDictionary dictionaryWithObject: [self font]
                                                 forKey: NSFontAttributeName]);
   titlesize = [[self stringValue] sizeWithAttributes: fontAttr];
+  DESTROY (wrappedLines);
   DESTROY (fittedTitle);
 }
 
@@ -198,49 +200,52 @@
   return dateCell;
 }
 
+- (void)setCutsAtEnd:(BOOL)flag
+{
+  cutsAtEnd = flag;
+}
+
+- (BOOL)cutsAtEnd
+{
+  return cutsAtEnd;
+}
+
+- (void)setWrapsTitle:(BOOL)flag
+{
+  wrapsTitle = flag;
+  DESTROY (wrappedLines);
+}
+
+- (BOOL)wrapsTitle
+{
+  return wrapsTitle;
+}
+
+- (NSArray *)titleLinesForWidth:(CGFloat)width
+{
+  NSString *title = [self stringValue];
+
+  if (wrapsTitle == NO || icon != nil) {
+    return [NSArray arrayWithObject:title];
+  }
+  /* Laying a title out measures it once per character, and an icon view
+   * redraws its names many times a second while icons are dragged. */
+  if (wrappedLines == nil || wrappedWidth != width || [wrappedTitle isEqualToString:title] == NO) {
+    ASSIGN(wrappedTitle, title);
+    ASSIGN(wrappedLines, FSNTwoLineTitle(title, fontAttr, width - LEFT_MARGIN));
+    wrappedWidth = width;
+  }
+  return wrappedLines;
+}
+
 - (NSString *)cutTitle:(NSString *)title
             toFitWidth:(float)width
 {
-  int tl = [title length];
-
-  if (tl <= 5)
+  if (cutsAtEnd)
     {
-      return dots;
+      return FSNEndTruncatedString (title, fontAttr, width);
     }
-  else
-    {
-      int fpto = (tl / 2) - 2;
-      int spfr = fpto + 3;
-      NSString *fp = [title substringToIndex: fpto];
-      NSString *sp = [title substringFromIndex: spfr];
-      NSString *dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-      int dl = [dotted length];
-      float dotl = [dotted sizeWithAttributes: fontAttr].width;
-      int p = 0;
-
-      while (dotl > width) {
-        if (dl <= 5) {
-          return dots;
-        }
-
-        if (p) {
-          fpto--;
-        } else {
-          spfr++;
-        }
-        p = !p;
-
-        fp = [title substringToIndex: fpto];
-        sp = [title substringFromIndex: spfr];
-        dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-        dotl = [dotted sizeWithAttributes: fontAttr].width;
-        dl = [dotted length];
-      }
-
-      return dotted;
-    }
-
-  return title;
+  return FSNMiddleTruncatedString (title, fontAttr, width);
 }
 
 /* The date text without its time: "08.10.2026 09:30" -> "08.10.2026",
@@ -323,6 +328,27 @@ dateWithShortYear(NSString *date)
   return [self cutTitle: (shorter ? shorter : candidate) toFitWidth: width];
 }
 
+/* Each line through NSCell, so it has the cell's color and alignment: the
+ * first at the top of the frame, the second at its bottom, the frame being
+ * a line's height and FSNWrappedLinePitch() tall. */
+- (void)drawLines:(NSArray *)lines withFrame:(NSRect)cellFrame inView:(NSView *)controlView
+{
+  NSString *title = [[[self stringValue] retain] autorelease];
+  CGFloat lineh = cellFrame.size.height - FSNWrappedLinePitch([self font]);
+  NSRect top;
+  NSRect bottom;
+  NSRect rest;
+
+  NSDivideRect(cellFrame, &top, &rest, lineh, [controlView isFlipped] ? NSMinYEdge : NSMaxYEdge);
+  NSDivideRect(cellFrame, &bottom, &rest, lineh,
+               [controlView isFlipped] ? NSMaxYEdge : NSMinYEdge);
+  [super setStringValue:[lines objectAtIndex:0]];
+  [super drawInteriorWithFrame:top inView:controlView];
+  [super setStringValue:[lines objectAtIndex:1]];
+  [super drawInteriorWithFrame:bottom inView:controlView];
+  [super setStringValue:title];
+}
+
 - (void)drawInteriorWithFrame:(NSRect)cellFrame
                        inView:(NSView *)controlView
 {
@@ -330,7 +356,20 @@ dateWithShortYear(NSString *date)
   CGFloat textlength;
   NSString *cutTitle;
 
-#define LEFT_MARGIN (2.0)
+  if (wrapsTitle && icon == nil) {
+    /* The lines the owner laid the title out in, for the width its name
+     * may take; the frame it is drawn in is only as wide as the widest
+     * line. */
+    NSArray *lines = wrappedLines;
+
+    if (lines == nil || [wrappedTitle isEqualToString:[self stringValue]] == NO) {
+      lines = [self titleLinesForWidth:cellFrame.size.width];
+    }
+    if ([lines count] == 2) {
+      [self drawLines:lines withFrame:cellFrame inView:controlView];
+      return;
+    }
+  }
 
   textlength = title_rect.size.width - LEFT_MARGIN;
   if (icon)
@@ -411,6 +450,22 @@ dateWithShortYear(NSString *date)
   /* we reset the title to the orginal string */
   if (cutTitle)
     [super setStringValue: uncutTitle];
+}
+
+/* The width that draws the whole title uncut: what
+ * -drawInteriorWithFrame:inView: takes from the frame before it decides to
+ * shorten the title, as a table fitting a column to its cells asks for it. */
+- (NSSize)cellSize
+{
+  NSSize size = [super cellSize];
+  CGFloat title = [[self stringValue] sizeWithAttributes: fontAttr].width + LEFT_MARGIN;
+
+  size.width = MAX(size.width, title);
+  if (icon)
+    {
+      size.width += [icon size].width + iconTextSpacing;
+    }
+  return size;
 }
 
 - (BOOL)startTrackingAt:(NSPoint)startPoint inView:(NSView *)controlView

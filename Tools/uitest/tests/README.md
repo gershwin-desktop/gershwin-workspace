@@ -12,7 +12,7 @@ A comprehensive test suite for automated testing of the Workspace file manager G
 | `test_03_ui_elements.py` | UI widget detection | 5 tests |
 | `test_04_desktop.py` | Desktop window testing | 5 tests |
 | `test_05_preferences.py` | Preferences panel | 3 tests |
-| `test_06_inspector.py` | Inspector panel | 2 tests |
+| `test_06_inspector.py` | Info windows | 2 tests |
 | `test_07_finder.py` | Finder/search functionality | 2 tests |
 | `test_08_highlight.py` | Failure highlighting system | 4 tests |
 | `test_09_file_browser.py` | File browser windows | 4 tests |

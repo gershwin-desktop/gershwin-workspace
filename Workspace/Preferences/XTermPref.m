@@ -47,10 +47,7 @@ static NSString *nibName = @"XTermPref";
 
   if (self)
     {  
-      if ([NSBundle loadNibNamed: nibName owner: self] == NO)
-	{
-	}
-      else
+      if ([NSBundle loadNibNamed: nibName owner: self])
 	{
 	  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];      
 	  id entry;

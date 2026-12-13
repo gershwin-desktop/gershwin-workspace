@@ -152,11 +152,19 @@ int main(int argc, const char *argv[]) {
   
   /* Sync to ensure all data is written */
   fprintf(stderr, "INFO: Syncing device...\n");
-  fsync(device_fd);
+  /* A write the device could not complete shows up only here, or when the
+   * device is closed: either one failing means the image is not on it. */
+  if (fsync(device_fd) != 0) {
+    fprintf(stderr, "ERROR: Sync failed: %s\n", strerror(errno));
+    exit(1);
+  }
   
   /* Clean up */
   free(buffer);
-  close(device_fd);
+  if (close(device_fd) != 0) {
+    fprintf(stderr, "ERROR: Closing the device failed: %s\n", strerror(errno));
+    exit(1);
+  }
   close(iso_fd);
   
   fprintf(stderr, "SUCCESS: Wrote %llu bytes to %s\n", total_written, device_path);

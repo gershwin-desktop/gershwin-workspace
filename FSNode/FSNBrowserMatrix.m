@@ -87,7 +87,6 @@
 	{
 	  [self registerForDraggedTypes: [NSArray arrayWithObjects:
 						    NSFilenamesPboardType,
-						  @"GWLSFolderPboardType",
 						  @"GWRemoteFilenamesPboardType",
 						  nil]];
 	}
@@ -100,9 +99,14 @@
 
 #pragma mark - Selection
 
+- (FSNSelectionModel *)selectionModel
+{
+  return selectionModel;
+}
+
 - (NSString *)selectionModel:(FSNSelectionModel *)model nameOfItem:(id)item
 {
-  return [[(FSNBrowserCell *)item node] name];
+  return [[(FSNBrowserCell *)item node] displayName];
 }
 
 - (void)syncSelectionModel
@@ -120,14 +124,14 @@
   NSUInteger i;
   id cursor;
 
+  /* Both lists are in row order, so equal selections are equal pairwise. */
   for (i = 0; same && i < [want count]; i++)
-    same = ([have indexOfObjectIdenticalTo: [want objectAtIndex: i]] != NSNotFound);
+    same = ([have objectAtIndex: i] == [want objectAtIndex: i]);
 
   if (same == NO)
     {
-      [self deselectAllCells];
-      for (i = 0; i < [want count]; i++)
-        [self selectCell: [want objectAtIndex: i]];
+      /* The model's items are this matrix's cells, row by row. */
+      [self selectCellsInRows: [selectionModel selectedIndexes]];
     }
 
   cursor = [selectionModel cursor];
@@ -167,6 +171,15 @@
       return;
     }
 
+  /* An empty column keeps the focus when Back or a click left it there,
+     with nothing to act on; the browser hands the key to the column of
+     the selection, or the one showing the folder. */
+  if ([[self cells] count] == 0)
+    {
+      [[column browser] keyDown: theEvent];
+      return;
+    }
+
   if (flags & (NSCommandKeyMask | NSControlKeyMask))
     {
       /* Command-arrows open and go up; NSMatrix would only move the
@@ -197,15 +210,15 @@
       }];
       return;
 
-    /* Home and End only scroll; the selection stays. */
+    /* Paging, Home and End only scroll; the selection stays. */
+    case NSPageUpFunctionKey:
+    case NSPageDownFunctionKey:
+      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
+      return;
+
     case NSHomeFunctionKey:
     case NSEndFunctionKey:
-      {
-        NSRect b = [self bounds];
-        BOOL atMaxY = ((character == NSHomeFunctionKey) != [self isFlipped]);
-
-        [self scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
-      }
+      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
       return;
 
     /* Return renames and Option-Return opens; the browser decides for
@@ -228,8 +241,9 @@
     }
 
   /* Typing selects in the column that has the focus. Space belongs to the
-     window (it looks inside the selection). */
-  if (character > 0x20 && character < 0xF700)
+     window (it looks inside the selection) unless it continues a name. */
+  if ((character > 0x20 && character < 0xF700)
+      || (character == 0x20 && [selectionModel isTypingAtTime: [theEvent timestamp]]))
     {
       NSString *typed = characters;
       NSTimeInterval when = [theEvent timestamp];
@@ -282,9 +296,7 @@
   NSRange range = NSMakeRange(0, 0);
   /* -cells copies every cell into a fresh NSArray, which is disproportionate
    * just to learn the row count; -numberOfRows reads the same ivar -cells
-   * would have counted, without the O(rows) allocation. This method is now
-   * on the drawRect: hot path (see -[FSNBrowserMatrix drawRect:]), so that
-   * allocation would otherwise run on every single-row redraw. */
+   * would have counted, without the O(rows) allocation. */
   NSInteger rows = [self numberOfRows];
 
   if (rows > 0)
@@ -337,6 +349,30 @@
     }
 
   return range;
+}
+
+- (void)selectCellsInRows:(NSIndexSet *)rows
+{
+  NSUInteger first = [rows firstIndex];
+
+  [self deselectAllCells];
+  while (first != NSNotFound)
+    {
+      NSUInteger last = first;
+
+      while ([rows containsIndex: last + 1])
+        {
+          last++;
+        }
+      [self setSelectionFrom: first to: last anchor: first highlight: YES];
+      first = [rows indexGreaterThanIndex: last];
+    }
+  /* A range leaves the matrix without a selected cell of its own; the last
+     row takes that part, as it would after selecting cell by cell. */
+  if ([rows count] > 0)
+    {
+      [self selectCell: [self cellAtRow: [rows lastIndex] column: 0]];
+    }
 }
 
 - (void)scrollToFirstPositionCell:(id)aCell withScrollTune:(float)vtune
@@ -520,55 +556,6 @@
 - (BOOL)acceptsFirstResponder
 {
   return YES;
-}
-
-- (void)drawRect:(NSRect)rect
-{
-  NSInteger rows = [self numberOfRows];
-
-  if (rows > 0)
-    {
-      NSColor *evenColor = [NSColor colorWithCalibratedWhite: 0.92 alpha: 1.0];
-      NSRange visRows = [self visibleRowRange];
-      NSInteger first = (NSInteger)visRows.location;
-      NSInteger count = (NSInteger)visRows.length;
-
-      /* A big directory decorates one row at a time as its icons load, each
-       * invalidating only that row's rect; walking every row of the whole
-       * matrix to find which ones fall in it turned that into an O(rows)
-       * scan per redraw, O(rows^2) overall. Only the rows the clip view can
-       * actually show need to be walked at all. */
-      if (count > 0)
-        {
-          NSInteger last = first + count;
-          NSInteger i;
-
-          if (first % 2 != 0)
-            {
-              first--;
-            }
-
-          for (i = first; i < last; i += 2)
-            {
-              NSRect cellFrame;
-
-              if (i < 0 || i >= rows)
-                {
-                  continue;
-                }
-
-              cellFrame = [self cellFrameAtRow: i column: 0];
-
-              if (NSIntersectsRect(cellFrame, rect))
-                {
-                  [evenColor set];
-                  NSRectFill(cellFrame);
-                }
-            }
-        }
-    }
-
-  [super drawRect: rect];
 }
 
 - (NSMenu *)menuForEvent:(NSEvent *)theEvent

@@ -27,6 +27,8 @@
 #define FSNODE_REP_H
 
 #import <Foundation/Foundation.h>
+/* Icons and cell positions are AppKit types. */
+#import <AppKit/AppKit.h>
 #import "FSNode.h"
 #import "FSNBoundedCache.h"
 
@@ -34,6 +36,13 @@
 extern NSString * const FSNInfoTypeDefaultsKey;
 extern NSString * const FSNExtendedInfoTypeDefaultsKey;
 extern NSString * const FSNLabelTextSizeDefaultsKey;
+/* Whether a name under an icon too wide for one line goes on two (YES when
+ * unset); a Workspace preference, see -[FSNIconsView setWrapsLabels:]. */
+extern NSString *const FSNWrapsIconLabelsDefaultsKey;
+
+/* Posted by the application when the name its volume naming gives a disk
+ * has changed (the disk was renamed); the object is the mount point. */
+extern NSString *const FSNVolumeNameDidChangeNotification;
 
 typedef enum FSNInfoType {   
   FSNInfoNameType = 0,
@@ -307,9 +316,6 @@ typedef enum FSNSelectionMask {
 		             destination:(NSString *)destination
 		                   files:(NSArray *)files;
 
-- (void)lsfolderDragOperation:(NSData *)opinfo
-              concludedAtPath:(NSString *)path;
-
 - (void)concludeRemoteFilesDragOperation:(NSData *)opinfo
                              atLocalPath:(NSString *)localdest;
 
@@ -331,6 +337,14 @@ typedef enum FSNSelectionMask {
                    forPath:(NSString *)path;
 
 - (NSString *)trashPath;
+
+/* Whether the disk mounted at "path" can be given a new name: its file
+ * system type has a labeling program installed on this system. */
+- (BOOL)canRenameVolumeAtPath:(NSString *)path;
+
+/* Gives the disk mounted at "path" the file system label "name"; on
+ * failure "message" says why, in words for the user. */
+- (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
 
 - (id)workspaceApplication;
 
@@ -389,6 +403,22 @@ typedef enum FSNSelectionMask {
 
 @end
 
+/* Names disks by their file system label. FSNode cannot read labels
+ * itself: that takes the mount table and the system's device directories,
+ * which the application knows about, so the application supplies them. */
+@protocol FSNVolumeNaming <NSObject>
+
+/* The label of the file system mounted at "path"; nil when nothing is
+ * mounted there or the file system has no label. Called for every path
+ * whose name is shown, possibly off the main thread, so it must be cheap
+ * and thread-safe. */
+- (NSString *)nameOfVolumeAtPath:(NSString *)path;
+
+/* The type of the file system mounted at "path" as the mount table names
+ * it ("ext4", "vfat"); nil when nothing is mounted there. */
+- (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path;
+
+@end
 
 /* How many entries the icon caches keep (types, applications and custom
  * icons; thumbnails per file).  Every image kept there holds a hidden X
@@ -432,6 +462,8 @@ enum
   id _metadataProvider;   /* id <FSNMetadataProvider>, set by the application */
   id _iconPositionStore;  /* id <FSNIconPositionStore>, set by the application */
   id _decorationDelegate; /* id <FSNodeRepDecorationDelegate>, set by the application */
+  id _volumeNaming;       /* id <FSNVolumeNaming>, set by the application */
+  NSString *_trashPath;   /* set by the application */
 }
 
 + (FSNodeRep *)sharedInstance;
@@ -458,6 +490,17 @@ enum
 - (void)setDecorationDelegate:(id<FSNodeRepDecorationDelegate>)delegate;
 - (id<FSNodeRepDecorationDelegate>)decorationDelegate;
 
+/* Volume naming (disk names from file system labels). Injected by the
+ * application; without one, disks go by their mount point's name. */
+- (void)setVolumeNaming:(id<FSNVolumeNaming>)naming;
+- (NSString *)nameOfVolumeAtPath:(NSString *)path;
+- (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path;
+
+/* The user's Trash, so that views can show it as the Trash rather than as
+ * the hidden folder it is. Set by the application. */
+- (void)setTrashPath:(NSString *)path;
+- (BOOL)isTrashPath:(NSString *)path;
+
 - (NSArray *)directoryContentsAtPath:(NSString *)path;
 
 /* One readdir(3) pass returning FSNDirEntry objects (name + d_type kind),
@@ -483,6 +526,11 @@ enum
 
 - (unsigned int)sortOrderForDirectory:(NSString *)dirpath;
 
+/* Stores the order in the folder itself, so every window showing it and the
+ * folder Inspector agree, and tells them to re-sort. Returns NO for a folder
+ * the user cannot write, which keeps the default order. */
+- (BOOL)setSortOrder:(FSNInfoType)order forDirectory:(NSString *)dirpath;
+
 - (SEL)compareSelectorForDirectory:(NSString *)dirpath;
 
 - (void)setHideSysFiles:(BOOL)value;
@@ -493,25 +541,11 @@ enum
 
 - (NSArray *)hiddenPaths;
 
-- (void)lockNode:(FSNode *)node;
-
-- (void)lockPath:(NSString *)path;
-
-- (void)lockNodes:(NSArray *)nodes;
-
 - (void)lockPaths:(NSArray *)paths;
-
-- (void)unlockNode:(FSNode *)node;
-
-- (void)unlockPath:(NSString *)path;
-
-- (void)unlockNodes:(NSArray *)nodes;
 
 - (void)unlockPaths:(NSArray *)paths;
 
 - (BOOL)isNodeLocked:(FSNode *)node;
-
-- (BOOL)isPathLocked:(NSString *)path;
 
 - (void)setVolumes:(NSArray *)vls;
 
@@ -569,6 +603,10 @@ enum
 - (NSImage *)cachedIconOfSize:(int)size
                        forKey:(NSString *)key
                   addBaseIcon:(NSImage *)baseIcon;
+
+/* The image every size of the cache entry for key is made from; nil when
+ * there is no entry. */
+- (NSImage *)cachedBaseIconForKey:(NSString *)key;
 
 - (void)removeCachedIconsForKey:(NSString *)key;
 

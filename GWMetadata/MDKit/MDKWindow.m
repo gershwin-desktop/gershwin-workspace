@@ -1250,9 +1250,12 @@ static NSString *nibName = @"MDKWindow";
     [currentQuery setSearchPaths: searchPaths];
   }    
   
+  /* A search that cannot be made shows no results and is not started;
+   * the window stays for the next one. */
   if ([currentQuery buildQuery] == NO) {
-    [NSApp terminate: self];
-  } 
+    RELEASE (arp);
+    return;
+  }
 
   [currentQuery setFSFilters: fsfilters];    
     
@@ -1411,7 +1414,7 @@ static NSString *nibName = @"MDKWindow";
       
       if (([parentPaths containsObject: parentPath] == NO) && (i != 0)) {
         NSString *msg = NSLocalizedString(@"You can't move objects with multiple parent paths!", @"");
-        NSRunAlertPanel(nil, msg, NSLocalizedString(@"Continue", @""), nil, nil);
+        NSRunAlertPanel(nil, @"%@", NSLocalizedString(@"Continue", @""), nil, nil, msg);
         return NO;
       }
 
@@ -1457,8 +1460,6 @@ static NSString *nibName = @"MDKWindow";
       
     if (aTableColumn == nameColumn) {    
       [aCell setIcon: [fsnodeRep iconOfSize: ICNSIZE forNode: nd]];    
-    } else if (aTableColumn == attrColumn) {
-   
     }
   } else {
     MDKResultsCategory *rescat = [nd objectForKey: @"category"];
@@ -1547,11 +1548,10 @@ static NSString *nibName = @"MDKWindow";
     NSString *msg2 = NSLocalizedString(@"items?", @"");
   
     if (NSRunAlertPanel(nil,
-                [NSString stringWithFormat: @"%@ %lu %@",
-                          msg1, (unsigned long) count, msg2],
+                @"%@ %lu %@",
                 NSLocalizedString(@"Cancel", @""),
                 NSLocalizedString(@"Yes", @""),
-                nil)) {
+                nil, msg1, (unsigned long) count, msg2)) {
       return;
     }
   }

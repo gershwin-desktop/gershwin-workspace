@@ -15,7 +15,6 @@ FModuleAnnotations_OBJC_FILES = FModuleAnnotations.m
 FModuleAnnotations_PRINCIPAL_CLASS = FModuleAnnotations
 
 FModuleAnnotations_RESOURCE_FILES = \
-    Resources/Images/* \
     Resources/FModuleAnnotations.gorm
 
 include GNUmakefile.preamble

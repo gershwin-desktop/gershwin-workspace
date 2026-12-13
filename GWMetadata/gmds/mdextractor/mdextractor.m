@@ -34,6 +34,7 @@
 #import "mdextractor.h"
 #import "GMDSFinderAttributes.h"
 #import "dbschema.h"
+#include "GMDSSQLFunctions.h"
 #include "config.h"
 
 #define DLENGTH 256
@@ -58,82 +59,22 @@ do { \
 
 static BOOL updating = NO;
 
+/* Whether path is folder or inside it. */
+static BOOL pathIsAtOrUnder(NSString *path, NSString *folder)
+{
+  if ([path isEqual: folder]) {
+    return YES;
+  }
+  if ([folder hasSuffix: @"/"] == NO) {
+    folder = [folder stringByAppendingString: @"/"];
+  }
+  return [path hasPrefix: folder];
+}
+
 static void check_updating(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
   sqlite3_result_int(context, (int)updating);
 }
-
-static void path_exists(sqlite3_context *context, int argc, sqlite3_value **argv)
-{
-  const unsigned char *path = sqlite3_value_text(argv[0]);
-  int exists = 0;
-  
-  if (path) {
-    struct stat statbuf;  
-    exists = (stat((const char *)path, &statbuf) == 0);
-  }
-     
-  sqlite3_result_int(context, exists);
-}
-
-static void path_moved(sqlite3_context *context, int argc, sqlite3_value **argv)
-{
-  // FIXME: This code also exists in GWMetadata/gmds/gmds/gmds.m.
-  // It may be useful to move it to a library.
-
-  // old dirname, and its length
-  const unsigned char *oldbase = sqlite3_value_text(argv[0]);
-  int oldblen = strlen((const char *)oldbase);
-
-  // new dirname, and its length
-  const unsigned char *newbase = sqlite3_value_text(argv[1]);
-  int newblen = strlen((const char *)newbase);
-
-  // old full path, and its length
-  const unsigned char *oldpath = sqlite3_value_text(argv[2]);
-  int oldplen = strlen((const char *)oldpath);
-
-  // new full path, and its length
-  char *newpath = NULL;
-  int newplen = newblen + (oldplen - oldblen);
-
-  int i = newblen;
-  int j;
-
-  /////
-
-  // allocate space for new path + nul terminator
-  newpath = malloc(newplen + 1);
-
-  // copy the new dirname over, but restrict up to allocated space.
-  // add a null terminator in case the newbase is exactly newplen
-  // in size.
-  strncpy(newpath, (const char *)newbase, newplen);
-  newpath[newplen] = '\0';
-
-  // concatenate the new pathname.
-  // equivalent of: strncat(newpath, oldpath+oldblen, newplen),
-  // which may be safer as it will also add a nul terminator at
-  // newpath[newplen].
-  for (j = oldblen; j < oldplen; j++) {
-    newpath[i] = oldpath[j];
-    i++;
-  }
-  newpath[i] = '\0';
-
-  // return the path.
-  sqlite3_result_text(context, newpath, strlen(newpath), SQLITE_TRANSIENT);
-
-  free(newpath);
-}
-
-static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
-{
-  NSTimeInterval interval = [[NSDate date] timeIntervalSinceReferenceDate];
-
-  sqlite3_result_double(context, interval);
-}
-
 
 @implementation	GMDSExtractor
 
@@ -342,8 +283,18 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
 
 - (void)indexedDirectoriesChanged:(NSNotification *)notification
 {
+  /* The notification also arrives while a database transaction waits
+     for Workspace to name a file type. Applied there, the removal of a
+     folder fails and lists are changed while being walked, so wait for
+     the run loop to be back in the default mode. */
+  [self performSelector: @selector(applyIndexedDirectories:)
+             withObject: [notification userInfo]
+             afterDelay: 0.0];
+}
+
+- (void)applyIndexedDirectories:(NSDictionary *)info
+{
   CREATE_AUTORELEASE_POOL(arp);
-  NSDictionary *info = [notification userInfo];
   NSArray *indexable = [info objectForKey: @"GSMetadataIndexablePaths"];
   NSArray *excluded = [info objectForKey: @"GSMetadataExcludedPaths"];
   NSArray *suffixes = [info objectForKey: @"GSMetadataExcludedSuffixes"];
@@ -373,14 +324,17 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
     GMDSIndexablePath *indpath = [indexablePaths objectAtIndex: i];
 
     if ([indexable containsObject: [indpath path]] == NO) {
+      NSString *dropped = [NSString stringWithString: [indpath path]];
+
+      /* Extraction checks after each file whether its path is still
+         here, so removing it also stops indexing it. */
       [indexablePaths removeObject: indpath];
       count--;
       i--;
-      
-      /* FIXME 
-      - remove the path from the db?
-      - stop indexing if the current indexed path == indpath?
-      */
+
+      if ([self isInIndexablePath: dropped] == NO) {
+        [self forgetPath: dropped];
+      }
     }
   }  
 
@@ -396,12 +350,10 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
     
       if (ancestor) {
         [ancestor removeSubpath: path];
-                  
-        /* FIXME 
-        - remove the path from the db?
-        - stop indexing if the current indexed path == path?
-        */
       }
+      /* Extraction skips what the excluded tree holds from its next file
+         on, so what it indexed before is all there is to take out. */
+      [self forgetPath: path];
     }
   }
 
@@ -714,9 +666,69 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
   return nil;
 }
 
+- (BOOL)isInIndexablePath:(NSString *)path
+{
+  unsigned i;
+
+  for (i = 0; i < [indexablePaths count]; i++) {
+    if (pathIsAtOrUnder(path, [[indexablePaths objectAtIndex: i] path])) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)forgetPath:(NSString *)path
+{
+  unsigned i;
+
+  [self removePath: path];
+
+  /* The scheduled update rescans the folders indexing met and adds back
+     what it does not find in the database, so these go with path. */
+  for (i = 0; i < [directories count]; i++) {
+    if (pathIsAtOrUnder([directories objectAtIndex: i], path)) {
+      [directories removeObjectAtIndex: i];
+      if (dirpos > (int)i) {
+        dirpos--;
+      }
+      i--;
+    }
+  }
+
+  /* An indexed folder inside path lost its entries with it. */
+  for (i = 0; i < [indexablePaths count]; i++) {
+    GMDSIndexablePath *indpath = [indexablePaths objectAtIndex: i];
+    NSArray *subpaths = [indpath subpaths];
+    unsigned j;
+
+    if (pathIsAtOrUnder([indpath path], path)) {
+      [indpath setIndexed: NO];
+    }
+    for (j = 0; j < [subpaths count]; j++) {
+      GMDSIndexablePath *subpath = [subpaths objectAtIndex: j];
+
+      if (pathIsAtOrUnder([subpath path], path)) {
+        [subpath setIndexed: NO];
+      }
+    }
+  }
+}
+
+- (BOOL)isTracked:(GMDSIndexablePath *)indpath
+{
+  GMDSIndexablePath *ancestor = [indpath ancestor];
+
+  if (ancestor == nil) {
+    return [indexablePaths containsObject: indpath];
+  }
+  return [[ancestor subpaths] containsObject: indpath] && [self isTracked: ancestor];
+}
+
 - (void)startExtracting
 {
   unsigned index = 0;
+  GMDSIndexablePath *current = nil;
     
   extracting = YES;
 
@@ -738,6 +750,7 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
       NSArray *subpaths = [indpath subpaths];
       BOOL indexed = [indpath indexed];
       
+      current = indpath;
       RETAIN (indpath);
       
       if (indexed == NO) {
@@ -775,8 +788,15 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
     if (extracting == NO) {
       break;
     }
-    
-    index++;
+
+    /* Paths taken out of the list meanwhile move the others up; looking
+       from the start again only passes over those already indexed. */
+    if (index < [indexablePaths count]
+        && [indexablePaths objectAtIndex: index] == current) {
+      index++;
+    } else {
+      index = 0;
+    }
   }
   
   if (statusTimer && [statusTimer isValid]) {
@@ -859,6 +879,12 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
 
       [[NSRunLoop currentRunLoop] runUntilDate: date];
 
+      /* The run loop may just have taken this folder out of the index. */
+      if ([self isTracked: indpath] == NO) {
+        RELEASE (arp);
+        break;
+      }
+
       if (entry) {
         NSString *subpath = [path stringByAppendingPathComponent: entry];
         NSString *ext = [[subpath pathExtension] lowercaseString];
@@ -871,7 +897,6 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
 
         if (attributes) {
           BOOL failed = NO;
-          BOOL hasextractor = NO;
         
           if (skip == NO) {
             NSString *app = nil;
@@ -891,8 +916,6 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
                                   withAttributes: attributes];
 
               if (extractor) {
-                hasextractor = YES;
-                
                 if ([extractor extractMetadataAtPath: subpath
                                               withID: path_id
                                           attributes: attributes] == NO) {
@@ -929,8 +952,6 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
           } else {
             if (failed) {
               [self logError: [NSString stringWithFormat: @"EXTRACT %@", subpath]];
-            } else if (hasextractor == NO) {
-            } else {
             }
           }
         }
@@ -967,9 +988,8 @@ static void time_stamp(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
   NSTimeInterval interval = [[attributes fileModificationDate] timeIntervalSinceReferenceDate];
   NSMutableArray *mdattributes = [NSMutableArray array];  
-  NSString *qpath = stringForQuery(path);
-  NSString *qname = stringForQuery([path lastPathComponent]);
-  NSString *qext = stringForQuery([[path pathExtension] lowercaseString]);  
+  NSString *fsname = [path lastPathComponent];
+  NSString *fsext = [[path pathExtension] lowercaseString];
   SQLitePreparedStatement *statement;
   NSString *query;
   int path_id;
@@ -989,7 +1009,7 @@ do { \
     
   statement = [sqlite statementForQuery: query 
                          withIdentifier: @"insert_or_update_1"
-                               bindings: SQLITE_TEXT, @":path", qpath, 0];
+                               bindings: SQLITE_TEXT, @":path", path, 0];
                              
   path_id = [sqlite getIntEntryWithStatement: statement];
   
@@ -1008,7 +1028,7 @@ do { \
 
     statement = [sqlite statementForQuery: query 
                            withIdentifier: @"insert_or_update_2"
-                                 bindings: SQLITE_TEXT, @":path", qpath, 
+                                 bindings: SQLITE_TEXT, @":path", path, 
                                            SQLITE_FLOAT, @":moddate", interval, 
                                            SQLITE_INTEGER, @":isdir", isdir, 0];
 
@@ -1045,8 +1065,8 @@ do { \
     STATEMENT_EXECUTE_QUERY (statement, -1);
   }
 
-  KEY_AND_ATTRIBUTE (@"GSMDItemFSName", qname);  
-  KEY_AND_ATTRIBUTE (@"GSMDItemFSExtension", qext);  
+  KEY_AND_ATTRIBUTE (@"GSMDItemFSName", fsname);  
+  KEY_AND_ATTRIBUTE (@"GSMDItemFSExtension", fsext);  
   KEY_AND_ATTRIBUTE (@"GSMDItemFSType", type);  
 
   /* Every (re)index of a path goes through here, so a changed label or tag
@@ -1111,7 +1131,6 @@ do { \
     STATEMENT_EXECUTE_QUERY (statement, NO);
 
     while ((word = [enumerator nextObject])) {
-      NSString *qword = stringForQuery(word);
       unsigned word_count = [wordset countForObject: word];
       int word_id;
       
@@ -1119,7 +1138,7 @@ do { \
 
       statement = [sqlite statementForQuery: query 
                              withIdentifier: @"set_metadata_2"
-                                   bindings: SQLITE_TEXT, @":word", qword, 0];
+                                   bindings: SQLITE_TEXT, @":word", word, 0];
       
       word_id = [sqlite getIntEntryWithStatement: statement];
       
@@ -1128,7 +1147,7 @@ do { \
 
         statement = [sqlite statementForQuery: query 
                                withIdentifier: @"set_metadata_3"
-                                     bindings: SQLITE_TEXT, @":word", qword, 0];
+                                     bindings: SQLITE_TEXT, @":word", word, 0];
       
         STATEMENT_EXECUTE_QUERY (statement, NO);
       
@@ -1314,7 +1333,6 @@ do { \
     if (newdb) {
       if ([sqlite executeSimpleQuery: db_schema] == NO) {
         return NO;
-      } else {
       }
     } 
   } else {
@@ -1327,15 +1345,15 @@ do { \
 
   [sqlite createFunctionWithName: @"pathExists"
                   argumentsCount: 1
-                    userFunction: path_exists];
+                    userFunction: GMDSPathExists];
 
   [sqlite createFunctionWithName: @"pathMoved"
                   argumentsCount: 3
-                    userFunction: path_moved];
+                    userFunction: GMDSPathMoved];
 
   [sqlite createFunctionWithName: @"timeStamp"
                   argumentsCount: 0
-                    userFunction: time_stamp];
+                    userFunction: GMDSTimeStamp];
 
   [sqlite executeQuery: @"PRAGMA cache_size = 20000"];
   [sqlite executeQuery: @"PRAGMA count_changes = 0"];
@@ -1347,9 +1365,28 @@ do { \
     return NO;    
   }
 
-  /* only to avoid a compiler warning */
-  if (0) {
+  /* Up to format 1 the paths, the words and the names were stored with
+   * each quote doubled, as for a literal, though they are bound: halved
+   * once, the doubling being undone exactly by halving each pair. */
+  if (newdb == NO && [sqlite getIntEntry: @"PRAGMA user_version"] < 1) {
+    if ([sqlite executeSimpleQuery:
+           @"BEGIN; "
+           @"UPDATE paths SET path = replace(path, '''''', '''') "
+           @"WHERE instr(path, ''''); "
+           @"UPDATE words SET word = replace(word, '''''', '''') "
+           @"WHERE instr(word, ''''); "
+           @"UPDATE attributes SET attribute = replace(attribute, '''''', '''') "
+           @"WHERE key IN ('GSMDItemFSName', 'GSMDItemFSExtension') "
+           @"AND instr(attribute, ''''); "
+           @"DELETE FROM updated_paths; "
+           @"DELETE FROM removed_paths; "
+           @"COMMIT;"] == NO) {
+      [sqlite executeQuery: @"ROLLBACK"];
+      [sqlite closeDb];
+      return NO;
+    }
   }
+  [sqlite executeQuery: @"PRAGMA user_version = 1"];
 
   return YES;
 }
@@ -1392,7 +1429,6 @@ do { \
   if (connection == conn) {
     [sqlite closeDb];
     exit(EXIT_FAILURE);
-  } else {
   }
 }
 

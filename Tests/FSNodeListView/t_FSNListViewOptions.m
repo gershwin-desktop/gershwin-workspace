@@ -50,7 +50,7 @@
 - (BOOL)isInvisibleAtPath:(NSString *)path { return NO; }
 - (NSImage *)customIconForPath:(NSString *)path { return nil; }
 - (NSPoint)iconPositionForPath:(NSString *)path { return NSZeroPoint; }
-- (void)invalidateCaches {}
+- (void)invalidateCachesInDirectory:(NSString *)directory names:(NSArray *)names {}
 - (NSString *)commentForPath:(NSString *)path
 {
   return [path hasSuffix: @"/small.txt"] ? @"hello" : nil;
@@ -562,12 +562,12 @@ withIntermediateDirectories: YES attributes: nil error: NULL];
          ofItemAtPath: [root stringByAppendingPathComponent: @"mid.dat"] error: NULL];
     [view reloadContents];
     row = [shownNames (ds) indexOfObject: @"mid.dat"];
-    PASS (![[ds tableView: view objectValueForTableColumn: dm row: row] hasPrefix: @"Today"],
-          "MI-LST-55 dates are plain by default");
-    [ds setUsesRelativeDates: YES];
     PASS ([[ds tableView: view objectValueForTableColumn: dm row: row] hasPrefix: @"Today "],
-          "MI-LST-56 with relative dates on, today's file reads Today and the time");
+          "MI-LST-55 by default today's file reads Today and the time, as in a new Finder folder");
     [ds setUsesRelativeDates: NO];
+    PASS (![[ds tableView: view objectValueForTableColumn: dm row: row] hasPrefix: @"Today"],
+          "MI-LST-56 with relative dates off, its date is plain");
+    [ds setUsesRelativeDates: YES];
   }
 
   /* text and icon size */
@@ -944,6 +944,22 @@ withIntermediateDirectories: YES attributes: nil error: NULL];
     PASS ([[lds selectedReps] lastObject] == [lds repOfSubnodePath: sub]
           && ![lds isRepExpanded: [lds repOfSubnodePath: sub]],
           "MI-LST-145 on a collapsed folder at the top it stays where it is");
+
+    /* under an Item Flow carousel the side arrows go through the items */
+    [lv setSideArrowsMoveSelection: YES];
+    [lds selectReps: [NSArray arrayWithObject: [[lds reps] objectAtIndex: 0]]];
+    [lv keyDown: arrowKey (win, right, 0)];
+    PASS ([[lds selectedReps] lastObject] == [[lds reps] objectAtIndex: 1],
+          "MI-LST-149 under a carousel the right arrow goes to the next item");
+    [lv keyDown: arrowKey (win, left, 0)];
+    PASS ([[lds selectedReps] lastObject] == [[lds reps] objectAtIndex: 0],
+          "MI-LST-150 and the left arrow back to the one before");
+    [lv setSideArrowsMoveSelection: NO];
+    [lds selectReps: [NSArray arrayWithObject: [lds repOfSubnodePath: sub]]];
+    [lv keyDown: arrowKey (win, right, 0)];
+    PASS ([lds isRepExpanded: [lds repOfSubnodePath: sub]],
+          "MI-LST-151 without one the right arrow expands a folder again");
+    [lv keyDown: arrowKey (win, left, 0)];
 
     /* option expands and collapses the whole tree */
     {

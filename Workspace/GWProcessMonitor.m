@@ -684,7 +684,6 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
     return NO;
 
 #if defined(__linux__)
-  NSString *want = [name lowercaseString];
   DIR *proc = opendir("/proc");
   if (proc == NULL)
     return NO;
@@ -736,12 +735,10 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
             }
         }
 
-      NSString *lower = [[NSString stringWithUTF8String: comm] lowercaseString];
-      /* Match the comm either exactly or as a substring of the app name
-       * (e.g. comm "chrome" for the app "Google Chrome").  A same-named
+      /* The kernel keeps 15 characters of a name in comm.  A same-named
        * process of another user or X display must not keep this session's
        * icon bouncing. */
-      if ([want rangeOfString: lower].location != NSNotFound
+      if (GWProcessNameMatches([NSString stringWithUTF8String: comm], name, 15)
           && [GWProcessOwnership isProcessInCurrentSession: (pid_t)atoi(entry->d_name)])
         {
           found = YES;
@@ -752,18 +749,21 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
   return found;
 #else
   /* Only this user's processes can belong to this session, so let the kernel
-   * filter by uid; the process name must match exactly, case-insensitively. */
+   * filter by uid.  nameLimit is how much of a name the kernel keeps. */
 #if defined(__FreeBSD__)
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_UID, (int)getuid()};
   typedef struct kinfo_proc GWKProc;
+  const NSUInteger nameLimit = MAXCOMLEN;
 #elif defined(__OpenBSD__)
   int mib[6] = {CTL_KERN, KERN_PROC, KERN_PROC_UID, (int)getuid(),
                 sizeof(struct kinfo_proc), 0};
   typedef struct kinfo_proc GWKProc;
+  const NSUInteger nameLimit = _MAXCOMLEN - 1;
 #elif defined(__NetBSD__)
   int mib[6] = {CTL_KERN, KERN_PROC2, KERN_PROC_UID, (int)getuid(),
                 sizeof(struct kinfo_proc2), 0};
   typedef struct kinfo_proc2 GWKProc;
+  const NSUInteger nameLimit = MAXCOMLEN;
 #endif
   u_int miblen = sizeof(mib) / sizeof(mib[0]);
   size_t len = 0;
@@ -798,7 +798,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
       BOOL zombie = (kp[i].p_stat == SZOMB);
 #endif
       if (zombie == NO
-          && [[NSString stringWithUTF8String: comm] caseInsensitiveCompare: name] == NSOrderedSame
+          && GWProcessNameMatches([NSString stringWithUTF8String: comm], name, nameLimit)
           && [GWProcessOwnership isProcessInCurrentSession: pid])
         found = YES;
     }
@@ -980,3 +980,21 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
 @end
 
 #endif /* _WIN32 */
+
+BOOL
+GWProcessNameMatches(NSString *processName, NSString *appName, NSUInteger nameLimit)
+{
+  NSUInteger length = [processName length];
+
+  if (length == 0 || [appName length] < length)
+    {
+      return NO;
+    }
+  if (length < nameLimit && [appName length] != length)
+    {
+      return NO;
+    }
+  return [appName compare: processName
+                  options: NSCaseInsensitiveSearch
+                    range: NSMakeRange(0, length)] == NSOrderedSame;
+}

@@ -141,6 +141,10 @@
 
 - (void)indexedDirectoriesChanged:(NSNotification *)notification;
 
+/** Applies the indexed and excluded folders and the indexing switch
+    that GSMetadataIndexedDirectoriesChanged carried in info. */
+- (void)applyIndexedDirectories:(NSDictionary *)info;
+
 - (BOOL)synchronizePathsStatus:(BOOL)onstart;
 
 - (NSArray *)readPathsStatus;
@@ -159,6 +163,17 @@
 - (GMDSIndexablePath *)indexablePathWithPath:(NSString *)path;
 
 - (GMDSIndexablePath *)ancestorOfAddedPath:(NSString *)path;
+
+/* Whether path is one of the indexed folders or inside one. */
+- (BOOL)isInIndexablePath:(NSString *)path;
+
+/* Takes path and what is inside it out of the database; an indexed folder
+   inside it is indexed again. */
+- (void)forgetPath:(NSString *)path;
+
+/* Whether indpath is still to be indexed: on the list, or a subpath of a
+   path on it. */
+- (BOOL)isTracked:(GMDSIndexablePath *)indpath;
 
 - (GMDSIndexablePath *)ancestorForAddingPath:(NSString *)path;
 
@@ -210,8 +225,7 @@
 
 - (void)checkLostPaths:(id)sender;
 
-- (NSArray *)filteredDirectoryContentsAtPath:(NSString *)path
-                               escapeEntries:(BOOL)escape;
+- (NSArray *)filteredDirectoryContentsAtPath:(NSString *)path;
 
 @end
 

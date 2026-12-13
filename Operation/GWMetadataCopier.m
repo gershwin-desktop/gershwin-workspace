@@ -348,20 +348,41 @@ typedef NS_ENUM(NSInteger, GWAttrStore) {
                           toPath:(NSString *)dstPath
                            error:(NSError **)error
 {
+  return [self _copyMetadataOfTreeAtPath: srcPath
+                                  toPath: dstPath
+                       recordingComments: NO
+                                   error: error];
+}
+
+/* With recordComments, each item copied gets its comment record in the
+ * .DS_Store of the folder it now sits in, in the same walk: a copied folder
+ * holds more items than the one dropped, and the copied store, if any, only
+ * has the records its source folder had. */
+- (BOOL)_copyMetadataOfTreeAtPath:(NSString *)srcPath
+                           toPath:(NSString *)dstPath
+                recordingComments:(BOOL)recordComments
+                            error:(NSError **)error
+{
   NSFileManager *fm = [NSFileManager defaultManager];
   NSDirectoryEnumerator *en;
   NSString *rel;
 
   if (![self copyMetadataFromPath: srcPath toPath: dstPath error: error])
     return NO;
+  if (recordComments)
+    [self _storeCommentRecordForItemAtPath: dstPath];
 
   en = [fm enumeratorAtPath: srcPath];
   while ((rel = [en nextObject]) != nil)
     {
+      NSString *dst = [dstPath stringByAppendingPathComponent: rel];
+
       if (![self copyMetadataFromPath: [srcPath stringByAppendingPathComponent: rel]
-                               toPath: [dstPath stringByAppendingPathComponent: rel]
+                               toPath: dst
                                 error: error])
         return NO;
+      if (recordComments && ![[rel lastPathComponent] isEqual: @".DS_Store"])
+        [self _storeCommentRecordForItemAtPath: dst];
     }
   return YES;
 }
@@ -437,27 +458,6 @@ warnAboutCommentRecord(NSString *path, NSError *error)
   return written;
 }
 
-/* A copied folder holds more items than the one dropped: each needs its
- * record in the .DS_Store of the folder it now sits in (the copied store, if
- * any, only has the records its source folder had). */
-- (void)_storeCommentRecordsOfTreeAtPath:(NSString *)path
-{
-  NSDirectoryEnumerator *en;
-  NSString *rel;
-
-  [self _storeCommentRecordForItemAtPath: path];
-  en = [[NSFileManager defaultManager] enumeratorAtPath: path];
-  while ((rel = [en nextObject]) != nil)
-    {
-      if ([[rel lastPathComponent] isEqual: @".DS_Store"])
-        {
-          continue;
-        }
-      [self _storeCommentRecordForItemAtPath:
-              [path stringByAppendingPathComponent: rel]];
-    }
-}
-
 /* The record is keyed by the old name in the old folder; left behind it
  * would show the comment again on any new item of that name.  Only an item
  * with a comment has such a record, so for any other the old folder's store
@@ -486,13 +486,62 @@ warnAboutCommentRecord(NSString *path, NSError *error)
 {
   if (![_fileManager copyPath: srcPath toPath: dstPath handler: handler])
     return NO;
-  if ([self copyMetadataOfTreeAtPath: srcPath
-                              toPath: dstPath
-                               error: metadataError])
-    {
-      [self _storeCommentRecordsOfTreeAtPath: dstPath];
-    }
+  [self _copyMetadataOfTreeAtPath: srcPath
+                           toPath: dstPath
+                recordingComments: YES
+                            error: metadataError];
   return YES;
+}
+
+/* Deletes what of the source of a move made it to the destination: an
+ * entry goes when its counterpart is there and of the same type, a regular
+ * file when it also has the same size, and a folder once it is empty.  The
+ * copy passes over some entries without a word to the handler (a named
+ * pipe, a socket, a device), and those exist nowhere else.  NO when
+ * something stayed. */
+- (BOOL)_removeSourceAtPath:(NSString *)src
+                   copiedTo:(NSString *)dst
+                    handler:(id)handler
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSDictionary *srcAttrs = [fm fileAttributesAtPath: src traverseLink: NO];
+  NSDictionary *dstAttrs = [fm fileAttributesAtPath: dst traverseLink: NO];
+  NSString *type = [srcAttrs fileType];
+
+  if (srcAttrs == nil)
+    {
+      return YES;
+    }
+  if (dstAttrs == nil || [type isEqual: [dstAttrs fileType]] == NO)
+    {
+      return NO;
+    }
+  if ([type isEqual: NSFileTypeDirectory])
+    {
+      NSEnumerator *en = [[fm directoryContentsAtPath: src] objectEnumerator];
+      NSString *name;
+      BOOL all = YES;
+
+      while ((name = [en nextObject]) != nil)
+        {
+          if (![self _removeSourceAtPath: [src stringByAppendingPathComponent: name]
+                                copiedTo: [dst stringByAppendingPathComponent: name]
+                                 handler: handler])
+            {
+              all = NO;
+            }
+        }
+      if (all == NO)
+        {
+          return NO;
+        }
+    }
+  else if ([type isEqual: NSFileTypeRegular]
+           && [srcAttrs fileSize] != [dstAttrs fileSize])
+    {
+      return NO;
+    }
+  return [fm removeFileAtPath: src handler: handler];
 }
 
 - (BOOL)moveItemAtPath:(NSString *)srcPath
@@ -530,8 +579,23 @@ warnAboutCommentRecord(NSString *path, NSError *error)
         *metadataError = error;
       return NO;
     }
-  if (![fm removeFileAtPath: srcPath handler: handler])
-    return NO;
+  if ([handler conformsToProtocol: @protocol(GWMoveSourceGuard)]
+      && ![handler metadataCopier: self mayRemoveSourceOfPath: srcPath])
+    {
+      return NO;
+    }
+  if (![self _removeSourceAtPath: srcPath copiedTo: dstPath handler: handler])
+    {
+      /* The item is in place, what stayed behind is all that was not
+       * copied: the move is done, the user hears about the rest. */
+      if ([handler respondsToSelector: @selector(fileManager:shouldProceedAfterError:)])
+        {
+          [handler fileManager: fm shouldProceedAfterError: @{
+              @"Path": srcPath, NSFilePathErrorKey: srcPath,
+              @"Error": @"Some items could not be moved and were left at the original place" }];
+        }
+      return YES;
+    }
   [self finishMoveOfItemAtPath: srcPath
                         toPath: dstPath
                        handler: handler

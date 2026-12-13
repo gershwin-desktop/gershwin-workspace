@@ -8,6 +8,7 @@
  */
 
 #import "GWVolumeID.h"
+#import "FSNMountTable.h"
 /* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
    library calls here take narrow strings, so use the UTF-8 form there. On
    the other platforms this is the plain -fileSystemRepresentation call. */
@@ -48,9 +49,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 #elif defined(__linux__)
 #import <sys/statfs.h>
 #import <mntent.h>       /* getmntent / setmntent — portable mount table */
-#ifndef _PATH_MOUNTED
-#define _PATH_MOUNTED "/etc/mtab"
-#endif
 #else
 /* BSDs and macOS: struct statfs via <sys/param.h> + <sys/mount.h>;
  * getmntinfo() enumerates the mount table. */
@@ -58,6 +56,7 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 #import <sys/mount.h>
 #endif
 #import <sys/stat.h>
+#import <dirent.h>
 #import <string.h>
 #import <unistd.h>
 
@@ -108,19 +107,28 @@ static NSMutableDictionary *sVolumeIDCache = nil;
 /* ------------------------------------------------------------------ */
 
 /**
- * Read every entry of the mount table at @p tablePath (Linux: getmntent;
- * nil means the live table, GW_LIVE_MOUNT_TABLE) or of the live kernel
- * table (BSDs: getmntinfo, @p tablePath ignored - there is no on-disk file
- * to point it at there). Returns one { mountPoint, source, fsType }
+ * Read every entry of the mount table in the file at @p tablePath, or with
+ * NULL of the live table (getmntent on GW_LIVE_MOUNT_TABLE on Linux,
+ * getmntinfo on the BSDs). Returns one { mountPoint, source, fsType }
  * dictionary per entry, or nil if the table could not be opened. Never
  * calls statfs/statvfs/stat/access on any of the mount points it lists -
  * it only reads the table itself.
  */
 static NSArray *allMountEntries(const char *tablePath)
 {
+  /* A table given as a file reads the same on every system; the BSDs have
+   * none of their own, only getmntinfo below. */
+  if (tablePath != NULL)
+    {
+      NSString *text = [NSString stringWithContentsOfFile:
+                                   [NSString stringWithUTF8String: tablePath]
+                                                 encoding: NSUTF8StringEncoding
+                                                    error: NULL];
+
+      return text ? FSNMountEntriesInTable (text) : nil;
+    }
 #if defined(__linux__)
-  const char *path = tablePath ? tablePath : GW_LIVE_MOUNT_TABLE;
-  FILE *mt = setmntent(path, "r");
+  FILE *mt = setmntent(GW_LIVE_MOUNT_TABLE, "r");
   if (mt == NULL) return nil;
 
   NSMutableArray *entries = [NSMutableArray array];
@@ -170,16 +178,7 @@ static NSDictionary *mountInfoForPath(NSString *path)
   if (cpath == NULL) return nil;
   size_t plen = strlen(cpath);
 
-  /* Existing per-path lookups have always read /etc/mtab (_PATH_MOUNTED) on
-   * Linux; kept exactly as before so this refactor changes no behavior
-   * here, only removes the duplicated getmntent loop. */
-  NSArray *entries = allMountEntries(
-#if defined(__linux__)
-    _PATH_MOUNTED
-#else
-    NULL
-#endif
-  );
+  NSArray *entries = allMountEntries(NULL);
   if (entries == nil) return nil;
 
   NSString *bestMount = nil, *bestSource = nil, *bestType = nil;
@@ -322,13 +321,32 @@ static NSString *resolvedPath(NSString *path)
     return nil;
   }
   for (NSString *dir in directories) {
-    NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir error:NULL];
+    /* Read with readdir and joined by hand: GNUstep takes a backslash in a
+     * file name for a path separator, and udev writes a space in a label
+     * as "\x20", so its directory listing and path joining would name
+     * another file. */
+    NSMutableArray *names = [NSMutableArray array];
+    DIR *d = opendir(GW_FSREP(dir));
+    struct dirent *de;
+
+    if (d == NULL) {
+      continue;
+    }
+    while ((de = readdir(d)) != NULL) {
+      NSString *name = [NSString stringWithUTF8String:de->d_name];
+
+      if (name != nil && [name hasPrefix:@"."] == NO) {
+        [names addObject:name];
+      }
+    }
+    closedir(d);
     for (NSString *name in [names sortedArrayUsingSelector:@selector(compare:)]) {
       struct stat entry;
-      NSString *path = [dir stringByAppendingPathComponent:name];
-      if (stat(GW_FSREP(path), &entry) == 0
-          && (entry.st_mode & S_IFMT) == (device.st_mode & S_IFMT)
-          && entry.st_rdev == device.st_rdev) {
+      NSString *path = [NSString stringWithFormat:@"%@/%@", dir, name];
+
+      if (stat([path UTF8String], &entry) == 0 &&
+          (entry.st_mode & S_IFMT) == (device.st_mode & S_IFMT) &&
+          entry.st_rdev == device.st_rdev) {
         return name;
       }
     }
@@ -512,6 +530,68 @@ static NSString *resolvedPath(NSString *path)
 + (NSArray *)mountedFilesystems
 {
   return [self mountedFilesystemsFromTable: nil];
+}
+
++ (NSArray *)pathsNoLongerMounted:(NSArray *)paths inTable:(NSString *)tablePath
+{
+  NSSet *mounted = [NSSet setWithArray:
+    [[self mountedFilesystemsFromTable: tablePath] valueForKey: @"mountPoint"]];
+  NSMutableArray *gone = [NSMutableArray array];
+
+  for (NSString *path in paths)
+    {
+      if (![mounted containsObject: path])
+        {
+          [gone addObject: path];
+        }
+    }
+  return gone;
+}
+
++ (NSDictionary *)mountEntryAtPath:(NSString *)path inMounts:(NSArray *)mounts
+{
+  NSDictionary *entry;
+
+  for (entry in mounts) {
+    if ([[entry objectForKey: @"mountPoint"] isEqualToString: path]) {
+      return entry;
+    }
+  }
+  return nil;
+}
+
++ (BOOL)isFUSEFilesystemType:(NSString *)fsType subtype:(NSString *)subtype
+{
+  NSRange dot = [fsType rangeOfString: @"."];
+  NSString *kind;
+  NSString *served;
+
+  if (dot.location == NSNotFound) {
+    return NO;
+  }
+  kind = [fsType substringToIndex: dot.location];
+  served = [fsType substringFromIndex: NSMaxRange(dot)];
+  if (([kind isEqualToString: @"fuse"] || [kind isEqualToString: @"fusefs"]) == NO
+      || [served length] == 0) {
+    return NO;
+  }
+  return subtype == nil || [served isEqualToString: subtype];
+}
+
++ (BOOL)waitUntilUnmounted:(NSString *)path within:(NSTimeInterval)limit
+{
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow: limit];
+  NSArray *paths = [NSArray arrayWithObject: path];
+
+  while ([[self pathsNoLongerMounted: paths inTable: nil] count] == 0)
+    {
+      if ([end timeIntervalSinceNow] <= 0)
+        {
+          return NO;
+        }
+      usleep(20000);
+    }
+  return YES;
 }
 
 @end

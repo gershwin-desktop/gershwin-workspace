@@ -51,6 +51,7 @@
 /* Forward declaration for batch repositioning called on container (FSNIconsView) */
 @interface NSView (FSNIconContainerMethods)
 - (void)batchRepositionIcons:(NSArray *)icons toCenterPoints:(NSArray *)points;
+- (void)duplicateIcons:(NSArray *)icons toCenterPoints:(NSArray *)points;
 - (BOOL)foreignWindowIsUnderPointer;
 @end
 
@@ -151,14 +152,10 @@ static void FSNForgetForeignWindowAnswer(void)
     {
       [self removeTrackingRect: trectTag];
     }
-  /* Stop watching and drop the badge observer BEFORE releasing node: both
-   * stopWatchingCurrentNode and gitBadgeCountChanged: dereference self.node,
-   * so releasing it first would be a use-after-free on every git-repo icon's
-   * deallocation (i.e. when a viewer showing such icons is closed). */
+  /* Stop watching BEFORE releasing node: stopWatchingCurrentNode reads it
+   * to find what to stop watching. */
   [self stopWatchingCurrentNode];
-  [[NSNotificationCenter defaultCenter] removeObserver: self];
   RELEASE (node);
-  RELEASE (hostname);
   RELEASE (selection);
   RELEASE (selectionTitle);
   RELEASE (extInfoType);
@@ -205,51 +202,6 @@ static void FSNForgetForeignWindowAnswer(void)
 + (NSImage *)branchImage
 {
   return branchImage;
-}
-
-/* we try to find a good host name.
- * We try to find something different from localhost, if possibile without dots,
- * else the first part of the qualified hostname gets taken */
-+ (NSString *)getBestHostName
-{
-  NSHost *host = [NSHost currentHost];
-  NSString *hname;
-  NSRange range;
-  NSArray *hnames;
-
-  hnames = [host names];
-  if ([hnames count] > 0)
-    {
-      hname = [hnames objectAtIndex:0];
-
-      if ([hnames count] > 1)
-        {
-          NSUInteger i;
-
-          for (i = 0; i < [hnames count]; i++)
-            {
-              NSString *better;
-
-              better = [hnames objectAtIndex:i];
-              if (![better isEqualToString:@"localhost"])
-                {
-                  if ([hname isEqualToString:@"localhost"] || [hname isEqualToString:@"127.0.0.1"])
-                    hname = better;
-                  else if ([better rangeOfString:@"."].location == NSNotFound)
-                    hname = better;
-                }
-            }
-        }
-
-      range = [hname rangeOfString: @"."];
-      if (range.length != 0)
-        hname = [hname substringToIndex: range.location];
-    }
-  else
-    {
-      hname = @"unknown";
-    }
-  return hname;
 }
 
 - (NSString*) description
@@ -313,11 +265,6 @@ static void FSNForgetForeignWindowAnswer(void)
       decorated = NO;
       selectedicon = nil;
 
-      [[NSNotificationCenter defaultCenter]
-        addObserver: self
-           selector: @selector (gitBadgeCountChanged:)
-               name: FSNBadgeCountDidChangeNotification
-             object: nil];
       [self updateBadgeCount];
       [self startWatchingCurrentNode];
 
@@ -325,11 +272,8 @@ static void FSNForgetForeignWindowAnswer(void)
       _placementData = [[FSNIconItemData alloc] init];
       [_placementData setFilename: [anode name]];
 
-      /* Load Finder label color eagerly from the metadata provider */
-      ASSIGN (tagColor,
-              [[[FSNodeRep sharedInstance] metadataProvider]
-                labelColorForPath: [anode path]]);
-      [self loadLabelIndex];
+      /* The label is read when the icon is decorated: a folder makes all
+       * its icons at once, and each label is a metadata read. */
 
       dndSource = dndsrc;
       acceptDnd = dndaccept;
@@ -343,14 +287,6 @@ static void FSNForgetForeignWindowAnswer(void)
       hlightRect.size.height = hlightRect.size.width;
       hlightRect = NSIntegralRect(hlightRect);
       ASSIGN (highlightPath, [fsnodeRep highlightPathOfSize: hlightRect.size]);
-
-      if ([[node path] isEqual: path_separator()] && ([node isMountPoint] == NO))
-	{
-	  NSString *hname;
-
-	  hname = [FSNIcon getBestHostName];
-	  ASSIGN (hostname, hname);
-	}
 
       label = [FSNTextCell new];
       [label setFont: lfont];
@@ -453,7 +389,6 @@ static void FSNForgetForeignWindowAnswer(void)
       if (acceptDnd)
 	{
 	  NSArray *pbTypes = [NSArray arrayWithObjects: NSFilenamesPboardType,
-				      @"GWLSFolderPboardType",
 				      @"GWRemoteFilenamesPboardType",
 				      NSURLPboardType,
 				      NSStringPboardType,
@@ -572,17 +507,30 @@ static void FSNForgetForeignWindowAnswer(void)
     {
       float hlx, hly;
 
-      labelRect.size.width = [label uncutTitleLenght] + lblmargin;
+      CGFloat room = [self labelRoom];
+      NSArray *lines = [label titleLinesForWidth: room];
+      CGFloat lineh = [self labelLineHeight];
+      /* With room for two lines kept under every icon, a name on one line
+       * sits as high as one on two would. */
+      CGFloat pitch = FSNWrappedLinePitch ([label font]);
+      CGFloat spare = ([label wrapsTitle] && [lines count] == 1) ? pitch : 0;
 
-      if (labelRect.size.width >= frameRect.size.width)
+      labelRect.size.width = [label uncutTitleLenght] + lblmargin;
+      if ([lines count] == 2)
+        {
+          labelRect.size.width = [self widestLabelLine: lines] + lblmargin;
+          labelRect.size.height = lineh + pitch;
+        }
+      else if ([label wrapsTitle])
+        {
+          labelRect.size.height = lineh;
+        }
+
+      if (labelRect.size.width > room)
 	{
-	  labelRect.size.width = frameRect.size.width;
-	  labelRect.origin.x = 0;
+	  labelRect.size.width = room;
 	}
-      else
-	{
-	  labelRect.origin.x = (frameRect.size.width - labelRect.size.width) / 2;
-	}
+      labelRect.origin.x = (frameRect.size.width - labelRect.size.width) / 2;
 
       if ([self hasInfoLine])
 	{
@@ -608,14 +556,14 @@ static void FSNForgetForeignWindowAnswer(void)
 
       if (![self hasInfoLine])
 	{
-	  labelRect.origin.y = 0;
+	  labelRect.origin.y = spare;
 	  labelRect.origin.y += lblmargin / 2;
 	  labelRect = NSIntegralRect(labelRect);
 	  infoRect = labelRect;
 	}
       else
 	{
-	  infoRect.origin.y = 0;
+	  infoRect.origin.y = spare;
 	  infoRect.origin.y += lblmargin / 2;
 	  infoRect = NSIntegralRect(infoRect);
 
@@ -931,6 +879,84 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self refreshInfoLine];
 }
 
+- (void)setWrapsLabel:(BOOL)flag
+{
+  if ([label wrapsTitle] == flag) {
+    return;
+  }
+  [label setWrapsTitle:flag];
+  labelRect.size.height = [self labelLineHeight];
+  [self tile];
+  [self setNeedsDisplay:YES];
+}
+
+- (BOOL)wrapsLabel
+{
+  return [label wrapsTitle];
+}
+
+/* As the container sizes a line of the name in its grid. */
+- (CGFloat)labelLineHeight
+{
+  return ceil([fsnodeRep heightOfFont:[label font]]);
+}
+
+/* The width the name may take: the icon's, less the room its selection
+ * plate leaves on either side of the text, which would otherwise be cut
+ * off at the icon's edges for a name as wide as the icon. */
+- (CGFloat)labelRoom
+{
+  return NSWidth([self bounds]) - 2 * FSNNamePlatePadding([self labelLineHeight]);
+}
+
+- (CGFloat)widthOfLabelLine:(NSString *)line
+{
+  NSDictionary *attrs = [NSDictionary dictionaryWithObject:[label font] forKey:NSFontAttributeName];
+
+  return ceil([line sizeWithAttributes:attrs].width);
+}
+
+- (CGFloat)widestLabelLine:(NSArray *)lines
+{
+  CGFloat widest = 0;
+  NSUInteger i;
+
+  for (i = 0; i < [lines count]; i++) {
+    widest = MAX(widest, [self widthOfLabelLine:[lines objectAtIndex:i]]);
+  }
+  return widest;
+}
+
+/* The rects the lines of the name take within labelRect, the first on
+ * top, each as wide as its own text; the plates of the two lines overlap,
+ * the second line following at the pitch of FSNWrappedLinePitch(). */
+- (NSArray *)labelLineRects
+{
+  NSArray *lines = [label titleLinesForWidth:[self labelRoom]];
+  CGFloat lineh = [self labelLineHeight];
+  CGFloat pitch = FSNWrappedLinePitch([label font]);
+  NSMutableArray *rects = [NSMutableArray array];
+  NSUInteger i;
+
+  if ([lines count] == 1) {
+    return [NSArray arrayWithObject:[NSValue valueWithRect:labelRect]];
+  }
+  for (i = 0; i < [lines count]; i++) {
+    CGFloat w = [self widthOfLabelLine:[lines objectAtIndex:i]] + [fsnodeRep labelMargin];
+    NSRect r =
+        NSMakeRect(0, NSMaxY(labelRect) - lineh - i * pitch, MIN(w, NSWidth(labelRect)), lineh);
+
+    r.origin.x = myrintf(NSMidX(labelRect) - r.size.width / 2);
+    [rects addObject:[NSValue valueWithRect:r]];
+  }
+  return rects;
+}
+
+- (NSRect)nameFieldRect
+{
+  return [[[self labelLineRects] objectAtIndex:0] rectValue];
+}
+
 - (BOOL)showsPreview
 {
   return showsPreview;
@@ -965,22 +991,36 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
 - (NSInteger)labelIndex
 {
+  if (labelIndexLoaded == NO)
+    {
+      [self loadLabelIndex];
+    }
   return labelIndex;
 }
 
 - (void)setLabelIndex:(NSInteger)index
 {
   labelIndex = index;
+  labelIndexLoaded = YES;
 }
 
 /* The metadata provider hands out the colour; the number behind it is an
  * optional second question, which a provider that cannot answer leaves as
  * "no label". */
+- (void)reloadLabel
+{
+  ASSIGN (tagColor, [[fsnodeRep metadataProvider] labelColorForPath: [node path]]);
+  labelChecked = YES;
+  [self loadLabelIndex];
+  [self setNeedsDisplay: YES];
+}
+
 - (void)loadLabelIndex
 {
   id<FSNMetadataProvider> provider = [fsnodeRep metadataProvider];
 
   labelIndex = 0;
+  labelIndexLoaded = YES;
   /* The method returns a scalar, so it must be sent directly:
    * performSelector: would treat the integer as an object pointer. */
   if ([provider respondsToSelector: @selector(labelIndexForPath:)])
@@ -1368,6 +1408,18 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   return YES;
 }
 
+/* A press on the image or the name may become a drag into the window in
+ * front; raised on the press, this window would cover the place the icon is
+ * dragged to.  It waits for the release instead, and a drag keeps it behind
+ * (see FSNIconDragSession).  The padding around the node is empty space to
+ * the user, so a press there raises the window at once. */
+- (BOOL)shouldDelayWindowOrderingForEvent:(NSEvent *)theEvent
+{
+  NSPoint selfloc = [self convertPoint: [theEvent locationInWindow] fromView: nil];
+
+  return [self pointIsOnNode: selfloc];
+}
+
 - (void)setFrame:(NSRect)frameRect
 {
   [super setFrame: frameRect];
@@ -1384,16 +1436,46 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self updateLabelColorForSelectionState];
   if (isSelected && !suppressSelectionDrawing)
     {
-      NSColor *selectionColor = [self selectionHighlightColor];
+      /* The icon on a grey box that darkens what is behind it, and the
+       * name on a rounded plate of the selection color.  The box belongs
+       * to the window the icon stands in: carried along, the icon is
+       * picked up from it. */
+      if (drawsDragLook == NO)
+        {
+          [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.18] set];
+          [highlightPath fill];
+        }
 
-      [selectionColor set];
-      [highlightPath fill];
-
-      // Draw the text label background with the selection color
       if (nameEdited == NO)
         {
-          [selectionColor set];
-          NSRectFill(labelRect);
+          NSArray *plates = [self labelLineRects];
+          NSUInteger i;
+
+          /* A plate for each line of the name, as wide as its text and
+           * some, within the icon; corners where the two plates meet are
+           * square, so they read as one. */
+          NSRect padded[2];
+          NSUInteger count = MIN ([plates count], 2);
+
+          [[self selectionHighlightColor] set];
+          for (i = 0; i < count; i++)
+            {
+              NSRect line = [[plates objectAtIndex: i] rectValue];
+
+              padded[i] = NSIntersectionRect (NSInsetRect (line,
+                                               -FSNNamePlatePadding (NSHeight (line)), 0),
+                                              [self bounds]);
+            }
+          for (i = 0; i < count; i++)
+            {
+              NSUInteger square = 0;
+
+              if (count == 2)
+                {
+                  square = FSNPlateSquareCorners (padded[i], padded[1 - i], (i == 0));
+                }
+              [FSNPlatePath (padded[i], square) fill];
+            }
         }
     }
   else
@@ -1419,16 +1501,28 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
               [label setDrawsBackground: drawLabelBackground];
             }
 
-          [label drawWithFrame: labelRect inView: self];
+          [self drawLabelCell: label inFrame: labelRect];
         }
 
       if ([self hasInfoLine] && [[infolabel stringValue] length])
         {
-          [infolabel drawWithFrame: infoRect inView: self];
+          [self drawLabelCell: infolabel inFrame: infoRect];
         }
     }
 
-  if (isLocked == NO)
+  if (drawsDragLook)
+    {
+      /* The drag picture may be drawn at the window's pixel density
+       * (FSNDeviceImage), where compositing would copy the icon's pixels
+       * one to one and leave it that much too small. */
+      CGFloat fraction = isLocked ? 0.3 : (isOpened ? 0.5 : 1.0);
+
+      [drawicon drawAtPoint: icnPoint
+                   fromRect: NSZeroRect
+                  operation: NSCompositeSourceOver
+                   fraction: fraction];
+    }
+  else if (isLocked == NO)
     {
       if (isOpened == NO)
         {
@@ -1448,9 +1542,18 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
    * icon image, matching the label gating above. */
   if (decorated)
     {
-      if (isLeaf == NO)
-        [[object_getClass(self) branchImage] compositeToPoint: brImgBounds.origin
-                                                    operation: NSCompositeSourceOver];
+      if (isLeaf == NO && drawsDragLook)
+        {
+          [[object_getClass(self) branchImage] drawAtPoint: brImgBounds.origin
+                                                  fromRect: NSZeroRect
+                                                 operation: NSCompositeSourceOver
+                                                  fraction: 1.0];
+        }
+      else if (isLeaf == NO)
+        {
+          [[object_getClass(self) branchImage] compositeToPoint: brImgBounds.origin
+                                                      operation: NSCompositeSourceOver];
+        }
 
       // Draw tag color indicator (from DS_Store lclr or FinderInfo fdFlags).
       // Lazily check the metadata provider if no colour has been set yet.
@@ -1459,12 +1562,8 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
       if (tagColor)
         {
-          // Small colored dot in the bottom-right corner of the icon
-          CGFloat dotSize = 10.0;
-          CGFloat dotMargin = 2.0;
-          NSRect dotRect = NSMakeRect(icnBounds.origin.x + icnBounds.size.width - dotSize - dotMargin,
-                                      icnBounds.origin.y + dotMargin,
-                                      dotSize, dotSize);
+          NSRect dotRect = FSNLabelDotRect([self iconImageRect], [self isFlipped]);
+
           FSNDrawLabelDot(dotRect, tagColor);
         }
 
@@ -1517,7 +1616,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 /* Query the decoration delegate for the git change-count of this node.  Returns
  * immediately: a known count (possibly 0) is stored, while an in-flight
  * computation yields -1 and the badge is filled in later when
- * gitBadgeCountChanged: fires.  Non-directories are skipped. */
+ * +badgeCountDidChange: passes the count on.  Non-directories are skipped. */
 - (void)updateBadgeCount
 {
   gitBadgeCount = 0;
@@ -1536,29 +1635,55 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
     }
 }
 
-/* A background git count finished; if it was for this node, store it and
- * redraw so the red badge appears without re-blocking the UI. */
-- (void)gitBadgeCountChanged:(NSNotification *)note
+/* Folder icons by path, not retained: each icon takes itself out when it
+ * stops showing the folder.  One observer for all of them, as thousands of
+ * observers would each cost time to remove when a window closes. */
+static NSMutableDictionary *badgeIconsByPath = nil;
+
+/* A background git count finished: the icons of that folder show it,
+ * without blocking the UI to count again. */
++ (void)badgeCountDidChange:(NSNotification *)note
 {
-  NSString *path = [note object];
-  if (path == nil || node == nil || [[node path] isEqual: path] == NO)
+  NSArray *icons = [[badgeIconsByPath objectForKey: [note object]] allObjects];
+
+  for (NSValue *value in icons)
     {
-      return;
+      FSNIcon *icon = [value pointerValue];
+
+      [icon updateBadgeCount];
+      [icon setNeedsDisplay: YES];
     }
-  [self updateBadgeCount];
-  [self setNeedsDisplay: YES];
 }
 
-/* Ask the decoration delegate to begin/end watching this node's backing
- * repository, so the count badge can refresh on external changes.  Guarded by
- * respondsToSelector because not every decoration delegate implements watching
- * (and the delegate may be nil while extensions are still loading). */
+/* Follows the badge count of the folder shown, and asks the decoration
+ * delegate to watch its backing repository so the count can refresh on
+ * external changes.  Guarded by respondsToSelector because not every
+ * decoration delegate implements watching (and the delegate may be nil
+ * while extensions are still loading). */
 - (void)startWatchingCurrentNode
 {
+  NSMutableSet *icons;
+
   if (node == nil || [node isDirectory] == NO)
     {
       return;
     }
+  if (badgeIconsByPath == nil)
+    {
+      badgeIconsByPath = [NSMutableDictionary new];
+      [[NSNotificationCenter defaultCenter] addObserver: [FSNIcon class]
+                                               selector: @selector (badgeCountDidChange:)
+                                                   name: FSNBadgeCountDidChangeNotification
+                                                 object: nil];
+    }
+  icons = [badgeIconsByPath objectForKey: [node path]];
+  if (icons == nil)
+    {
+      icons = [NSMutableSet set];
+      [badgeIconsByPath setObject: icons forKey: [node path]];
+    }
+  [icons addObject: [NSValue valueWithPointer: self]];
+
   id dd = [fsnodeRep decorationDelegate];
   if (dd != nil && [dd respondsToSelector: @selector (startWatchingNode:)])
     {
@@ -1569,10 +1694,19 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
 - (void)stopWatchingCurrentNode
 {
+  NSMutableSet *icons;
+
   if (node == nil || [node isDirectory] == NO)
     {
       return;
     }
+  icons = [badgeIconsByPath objectForKey: [node path]];
+  [icons removeObject: [NSValue valueWithPointer: self]];
+  if (icons != nil && [icons count] == 0)
+    {
+      [badgeIconsByPath removeObjectForKey: [node path]];
+    }
+
   id dd = [fsnodeRep decorationDelegate];
   if (dd != nil && [dd respondsToSelector: @selector (stopWatchingNode:)])
     {
@@ -1586,9 +1720,6 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self stopWatchingCurrentNode];
   DESTROY (selection);
   DESTROY (selectionTitle);
-  DESTROY (hostname);
-  DESTROY (tagColor);
-  labelChecked = NO;
 
   ASSIGN (node, anode);
   if (decorated)
@@ -1600,22 +1731,19 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self updateBadgeCount];
   [self startWatchingCurrentNode];
 
-  if ([[node path] isEqual: path_separator()] && ([node isMountPoint] == NO))
+  /* Read eagerly rather than at the next draw, so the label survives
+   * updateIcons and other setNode: callers even without a redraw; an icon
+   * not decorated yet reads it when it is. */
+  if (decorated)
     {
-      NSString *hname;
-
-      hname = [FSNIcon getBestHostName];
-      ASSIGN (hostname, hname);
+      [self reloadLabel];
     }
-
-  /* Reload label colour eagerly from the metadata provider,
-   * same as initForNode: does, rather than deferring to
-   * drawRect: — so colour labels survive updateIcons and
-   * other setNode: callers even if the view isn't redrawn. */
-  ASSIGN (tagColor,
-           [[[FSNodeRep sharedInstance] metadataProvider]
-             labelColorForPath: [anode path]]);
-  [self loadLabelIndex];
+  else
+    {
+      DESTROY (tagColor);
+      labelChecked = NO;
+      labelIndexLoaded = NO;
+    }
 
   if (showsItemInfo && decorated)
     {
@@ -1638,15 +1766,9 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   [self setLocked: [node isLocked]];
   [self tile];
 
-  /* Set tooltip to well-known directory description if applicable */
-  if (node)
-    {
-      NSString *desc = GSDirectoryDescriptionForPath([node path]);
-      if (desc)
-        {
-          [self setToolTip: desc];
-        }
-    }
+  /* The well-known directory description of the new node, or none: the
+   * old node's tip must not stay. */
+  [self setToolTip: (node != nil) ? GSDirectoryDescriptionForPath([node path]) : nil];
 }
 
 - (void)setNode:(FSNode *)anode
@@ -1773,32 +1895,57 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   labelColorOverridden = NO;
 }
 
-/* The color of the highlight around the icon, and of the plate behind its name:
- * grey for a selection that is kept while another window has the focus. */
-- (NSColor *)selectionHighlightColor
+- (void)drawLabelCell:(FSNTextCell *)cell inFrame:(NSRect)frame
 {
-  return ([container respondsToSelector: @selector(drawsSelectionInactive)]
-          && [container drawsSelectionInactive])
-    ? [NSColor secondarySelectedControlColor] : [NSColor selectedControlColor];
+  [cell drawWithFrame: frame inView: self];
 }
 
-/* The text follows the highlight: dark on the grey of a selection that is kept
- * while another window has the focus, the container's color otherwise. */
+- (BOOL)drawsSelectionPlate
+{
+  return isSelected && !suppressSelectionDrawing;
+}
+
+/* Whether the selection is kept while another window has the focus. */
+- (BOOL)selectionIsInactive
+{
+  /* Picked up, the icon is in the hand, whichever window has the focus. */
+  if (drawsDragLook)
+    return NO;
+  return [container respondsToSelector: @selector(drawsSelectionInactive)]
+         && [container drawsSelectionInactive];
+}
+
+/* The color of the plate behind a selected icon's name: grey for a
+ * selection that is kept while another window has the focus. */
+- (NSColor *)selectionHighlightColor
+{
+  return FSNSelectionPlateColor (![self selectionIsInactive]);
+}
+
+/* The name on the plate is white on the selection color and dark on the
+ * grey of an inactive selection; off the plate it has the container's
+ * color, kept aside meanwhile. */
 - (void)updateLabelColorForSelectionState
 {
-  BOOL inactive = isSelected && !suppressSelectionDrawing
-    && [container respondsToSelector: @selector(drawsSelectionInactive)]
-    && [container drawsSelectionInactive];
+  NSColor *onPlate = nil;
 
-  if (inactive && !labelColorOverridden)
+  if (isSelected && !suppressSelectionDrawing && nameEdited == NO)
     {
-      ASSIGN (savedLabelColor, [label textColor]);
-      ASSIGN (savedInfoLabelColor, [infolabel textColor]);
-      [label setTextColor: [NSColor controlTextColor]];
-      [infolabel setTextColor: [NSColor controlTextColor]];
-      labelColorOverridden = YES;
+      onPlate = FSNSelectionPlateTextColor (![self selectionIsInactive]);
     }
-  else if (!inactive && labelColorOverridden)
+
+  if (onPlate)
+    {
+      if (!labelColorOverridden)
+        {
+          ASSIGN (savedLabelColor, [label textColor]);
+          ASSIGN (savedInfoLabelColor, [infolabel textColor]);
+          labelColorOverridden = YES;
+        }
+      [label setTextColor: onPlate];
+      [infolabel setTextColor: onPlate];
+    }
+  else if (labelColorOverridden)
     {
       [label setTextColor: savedLabelColor];
       [infolabel setTextColor: savedInfoLabelColor];
@@ -1808,7 +1955,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 
 - (NSColor *)labelTextColor
 {
-  return [label textColor];
+  return labelColorOverridden ? savedLabelColor : [label textColor];
 }
 
 - (void)setIconSize:(int)isize
@@ -1855,6 +2002,9 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   ASSIGN (icon, [self loadedIconImage]);
   drawicon = icon;
   decorated = YES;
+  /* A label the view settings gave already (setTagColor:) is kept; the
+   * label number is read when asked for. */
+  [self loadLabelColorFromMetadata];
 
   if (showsItemInfo)
     {
@@ -1935,7 +2085,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
       return;
     }
 
-  [label setStringValue: (hostname ? hostname : [node displayName])];
+  [label setStringValue: [node displayName]];
 
   switch(showType) {
     case FSNInfoNameType:
@@ -2155,8 +2305,12 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
  * which is not the order of the label numbers. */
 - (int)compareAccordingToLabel:(id)aIcon
 {
-  return FSNCompareLabels ([self labelIndex], [self labelName],
-                           [aIcon labelIndex], [aIcon labelName]);
+  int result = FSNCompareLabels ([self labelIndex], [self labelName],
+                                 [aIcon labelIndex], [aIcon labelName]);
+
+  /* Among items of one label the name decides, as everywhere items are put
+     in order, so the same items always come out in the same order. */
+  return (result != NSOrderedSame) ? result : [self compareAccordingToName: aIcon];
 }
 
 - (int)compareAccordingToOwner:(id)aIcon
@@ -2183,14 +2337,33 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 	  || [self mouse: selfPoint inRect: labelRect]);
 }
 
-/* The icon as it draws itself now, on a transparent picture of its bounds. */
-- (NSImage *)imageOfCurrentLook
+- (NSImage *)dragLookImage
 {
-  NSRect b = [self bounds];
-  NSImage *image = AUTORELEASE ([[NSImage alloc] initWithSize: b.size]);
+  NSImage *image = AUTORELEASE ([[NSImage alloc] initWithSize: [self bounds].size]);
 
   [image setBackgroundColor: [NSColor clearColor]];
   [image lockFocus];
+  [self drawDragLook];
+  [image unlockFocus];
+
+  return image;
+}
+
+- (void)drawDragLook
+{
+  BOOL wasSelected = isSelected;
+  BOOL wasSuppressed = suppressSelectionDrawing;
+  NSRect b = [self bounds];
+
+  /* The flags are changed only around this one drawing, without asking for
+   * a redisplay: the icon on screen must not flicker.  What is dragged is
+   * selected, and its name keeps the selection plate: the solid plate also
+   * keeps the name legible over whatever the picture passes, where the
+   * window it travels in cannot blend the edges of bare letters. */
+  isSelected = YES;
+  suppressSelectionDrawing = NO;
+  drawsDragLook = YES;
+  [NSGraphicsContext saveGraphicsState];
   if ([self isFlipped])
     {
       NSAffineTransform *flip = [NSAffineTransform transform];
@@ -2200,30 +2373,10 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
       [flip concat];
     }
   [self drawRect: b];
-  [image unlockFocus];
-
-  return image;
-}
-
-- (NSImage *)dragLookImage
-{
-  BOOL wasSuppressed = suppressSelectionDrawing;
-  NSColor *plate = RETAIN (labelFrameColor);
-  NSImage *image;
-
-  /* The flags are changed only around this one drawing, without asking for
-   * a redisplay: the icon on screen must not flicker.  The name's plate is
-   * made solid: the picture travels in a window of its own, which without a
-   * compositor cannot show anything half transparent. */
-  suppressSelectionDrawing = YES;
-  ASSIGN (labelFrameColor, [[plate colorUsingColorSpaceName: NSCalibratedRGBColorSpace]
-                             colorWithAlphaComponent: 1.0]);
-  image = [self imageOfCurrentLook];
-  ASSIGN (labelFrameColor, plate);
-  RELEASE (plate);
+  [NSGraphicsContext restoreGraphicsState];
+  drawsDragLook = NO;
   suppressSelectionDrawing = wasSuppressed;
-
-  return image;
+  isSelected = wasSelected;
 }
 
 /* The flash before a folder springs open inverts the look it rests in - lit
@@ -2306,8 +2459,49 @@ static void FSNRedrawContainerRects(NSView *container, NSMutableArray *rects)
                                                 [[rects objectAtIndex: i] rectValue])];
 }
 
-/* Moves the dragged icons to their original frames offset by (dx, dy), as
- * far as FSNClampedGroupDelta lets the group leave the container.
+/* Where the icons dragged from frames by (dx, dy) come to rest: as far as
+ * FSNClampedGroupDelta lets the group leave the container. */
+static NSArray *FSNDroppedFrames(NSView *container, NSArray *frames, CGFloat dx, CGFloat dy)
+{
+  NSMutableArray *dropped = [NSMutableArray arrayWithCapacity: [frames count]];
+  NSRect group = NSZeroRect;
+  NSSize delta;
+  NSUInteger i;
+
+  for (i = 0; i < [frames count]; i++)
+    {
+      NSRect orig = [[frames objectAtIndex: i] rectValue];
+      group = (i == 0) ? orig : NSUnionRect(group, orig);
+    }
+  delta = FSNClampedGroupDelta(group, [container bounds], NSMakeSize(dx, dy));
+
+  for (i = 0; i < [frames count]; i++)
+    {
+      NSRect orig = [[frames objectAtIndex: i] rectValue];
+
+      [dropped addObject: [NSValue valueWithRect: NSOffsetRect(orig, delta.width, delta.height)]];
+    }
+  return dropped;
+}
+
+/* The centers of the frames FSNDroppedFrames gives: where the icons of a
+ * drop are placed, or their copies are. */
+static NSArray *FSNDroppedCenters(NSView *container, NSArray *frames, CGFloat dx, CGFloat dy)
+{
+  NSArray *dropped = FSNDroppedFrames(container, frames, dx, dy);
+  NSMutableArray *centers = [NSMutableArray arrayWithCapacity: [dropped count]];
+  NSUInteger i;
+
+  for (i = 0; i < [dropped count]; i++)
+    {
+      NSRect frm = [[dropped objectAtIndex: i] rectValue];
+
+      [centers addObject: [NSValue valueWithPoint: NSMakePoint(NSMidX(frm), NSMidY(frm))]];
+    }
+  return centers;
+}
+
+/* Moves the dragged icons to where FSNDroppedFrames puts them.
  *
  * Only the area each icon is leaving and the one it now covers is redrawn;
  * redisplaying the window would redraw every icon in it.
@@ -2315,33 +2509,34 @@ static void FSNRedrawContainerRects(NSView *container, NSMutableArray *rects)
 static void FSNMoveDraggedIcons(NSView *container, NSArray *dragged,
                                 NSArray *frames, CGFloat dx, CGFloat dy)
 {
+  NSArray *dropped;
   NSMutableArray *dirty;
-  NSRect group = NSZeroRect;
-  NSSize delta;
   NSUInteger i, count = [dragged count];
 
   if (count == 0 || container == nil)
     return;
 
-  for (i = 0; i < count; i++)
-    {
-      NSRect orig = [[frames objectAtIndex: i] rectValue];
-      group = (i == 0) ? orig : NSUnionRect(group, orig);
-    }
-  delta = FSNClampedGroupDelta(group, [container bounds], NSMakeSize(dx, dy));
-
+  dropped = FSNDroppedFrames(container, frames, dx, dy);
   dirty = [NSMutableArray arrayWithCapacity: count];
   for (i = 0; i < count; i++)
     {
       FSNIcon *ic = [dragged objectAtIndex: i];
-      NSRect orig = [[frames objectAtIndex: i] rectValue];
       NSRect was = [ic frame];
 
-      [ic setFrame: NSOffsetRect(orig, delta.width, delta.height)];
+      [ic setFrame: [[dropped objectAtIndex: i] rectValue]];
       [dirty addObject: [NSValue valueWithRect: NSUnionRect(was, [ic frame])]];
     }
 
   FSNRedrawContainerRects(container, dirty);
+}
+
+/* Icons let go in their own window, on no folder, are moved there - or,
+ * with Option alone held, duplicated there, as Duplicate would, with the
+ * copies at the drop point. */
+static NSDragOperation FSNRearrangeOperation(void)
+{
+  return (dragOperationForCurrentModifierFlags() == NSDragOperationCopy)
+    ? NSDragOperationCopy : NSDragOperationMove;
 }
 
 typedef struct
@@ -2446,7 +2641,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
     {
       return YES;
     }
-  if (([nd isDirectory] == NO) || [nd isLocked] || ([nd isWritable] == NO))
+  if (([nd isDirectory] == NO) || [nd isLocked] || ([nd isWritableWithAuthorization] == NO))
     return NO;
   if ([nd isPackage] && ([nd isApplication] == NO))
     return NO;
@@ -2454,10 +2649,26 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   return YES;
 }
 
+/* What letting go of the dragged icons on target does with the keys held
+ * now.  A folder of the same window can still be on another volume - a
+ * mount point, a volume on the desktop - and files that cannot go there are
+ * copied, as anywhere else they are dropped.  An application opens them. */
+- (NSDragOperation)localDropOperationOnIcon:(FSNIcon *)target
+{
+  NSDragOperation keysAsk = dragOperationForCurrentModifierFlags();
+
+  if ([[target node] isApplication])
+    {
+      return keysAsk;
+    }
+  return FSNDropOperationForKeys(keysAsk,
+                                 FSNDropMustCopy([[node path] stringByDeletingLastPathComponent],
+                                                 [[target node] path]));
+}
+
 /* File the dragged icons into the icon they were dropped on: hand them to it
- * if it is an application, otherwise run the operation the held modifiers
- * ask for.  Source and destination are in one folder, hence one volume, so a
- * plain drag always moves. */
+ * if it is an application, otherwise run what -localDropOperationOnIcon:
+ * says. */
 - (void)finishLocalDrop:(NSArray *)dragged onIcon:(FSNIcon *)target
 {
   NSMutableArray *paths = [NSMutableArray arrayWithCapacity: [dragged count]];
@@ -2470,19 +2681,18 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
     [target openDroppedPaths: paths];
   else
     [target fileDroppedPaths: paths
-		   operation: FSNOperationForDragMask(dragOperationForCurrentModifierFlags())];
+		   operation: FSNOperationForDragMask([self localDropOperationOnIcon: target])];
 }
 
 /* Icons dropped into another window stay hidden while their files move
  * away: showing them back at the old place first would look like the drop
  * had failed.  A copy or link leaves the originals, so they come back at
  * once; a move that did not happen - cancelled in its confirmation, or
- * refused - brings them back once there has been time for it. */
-- (void)revealIconsAfterDrop:(NSArray *)dragged accepted:(BOOL)accepted
+ * refused - brings them back once there has been time for it.  op is what
+ * the drop did, NSDragOperationNone when nothing took it. */
+- (void)revealIconsAfterDrop:(NSArray *)dragged operation:(NSDragOperation)op
 {
-  NSDragOperation op = dragOperationForCurrentModifierFlags();
-
-  if (accepted == NO || (op & (NSDragOperationCopy | NSDragOperationLink)))
+  if (op == NSDragOperationNone || (op & (NSDragOperationCopy | NSDragOperationLink)))
     {
       [self revealIconsStillPresent: dragged];
       return;
@@ -2504,8 +2714,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
       if ([fm fileExistsAtPath: [[ic node] path]] && [ic isHidden])
 	{
-	  [ic setHidden: NO];
-	  [[ic superview] setNeedsDisplayInRect: [ic frame]];
+	  FSNIconSetHidden (ic, NO);
 	}
     }
 }
@@ -2532,7 +2741,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
    * left in the queue until the drag ends, every window the dragged icons
    * passed over kept whatever had been on the screen there. */
   NSUInteger mask = NSLeftMouseDraggedMask | NSLeftMouseUpMask | NSPeriodicMask
-    | NSAppKitDefinedMask;
+    | NSAppKitDefinedMask | NSFlagsChangedMask | NSKeyDownMask;
   FSNSpringLoader *loader = [FSNSpringLoader sharedLoader];
   FSNIconDragSession *session;
   NSView *home;
@@ -2586,11 +2795,12 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
   /* The icons travel in a window of their own from the start, over their
    * own view as over any other: drawn two ways - in the view here, in the
-   * window elsewhere - they changed looks on the way.  They themselves stay
-   * put until they are let go.  The first drag event is consumed by
-   * mouseDown's while-loop before we're called, so the picture is placed
-   * here. */
+   * window elsewhere - they changed looks on the way.  They leave their
+   * places meanwhile, so it is they that are carried and not a copy of
+   * them.  The first drag event is consumed by mouseDown's while-loop
+   * before we're called, so the picture is placed here. */
   [session followPointerAtScreenPoint: [win convertBaseToScreen: curLoc]];
+  [session hideIcons];
   {
     NSPoint seedEndLocal = [container convertPoint: curLoc fromView: nil];
 
@@ -2623,6 +2833,27 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
           [NSApp sendEvent: event];
           continue;
         }
+      /* Escape takes the drag back: the icons stay where they were. */
+      if ([event type] == NSKeyDown)
+        {
+          if ([[event charactersIgnoringModifiers] isEqualToString: @"\e"])
+            {
+              [NSEvent stopPeriodicEvents];
+              [session finish];
+              [session showIcons];
+              [dropTarget setDropHighlighted: NO];
+              [loader pointerLeftView: springIcon];
+              [loader dragEnded];
+              return;
+            }
+          continue;
+        }
+      /* A key that changes what letting go does is shown at once, with the
+       * pointer where it is. */
+      if ([event type] == NSFlagsChanged)
+        {
+          lastLoc = NSMakePoint(-1, -1);
+        }
 
       /* X11 delivers motion faster than it can be followed, so only the
        * newest position is acted on - but it is always acted on, even when the
@@ -2650,6 +2881,12 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
           if ([queued type] == NSLeftMouseUp)
             {
               pendingUp = queued;
+              break;
+            }
+          /* A key is dealt with on the next turn, after this position. */
+          if ([queued type] == NSKeyDown || [queued type] == NSFlagsChanged)
+            {
+              [NSApp postEvent: queued atStart: YES];
               break;
             }
           event = queued;
@@ -2709,6 +2946,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
         {
           [NSEvent stopPeriodicEvents];
           [session finish];
+          [session showIcons];
           [dropTarget setDropHighlighted: NO];
           [loader pointerLeftView: springIcon];
           [self startExternalDragOnEvent: firstEvent withMouseOffset: initialOffset];
@@ -2775,6 +3013,12 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
                           draggedPaths: [session paths]];
 
           [session followPointerAtScreenPoint: screen];
+          /* Rearranging moves the icons, or duplicates them; filing them
+           * into a folder does what the held keys ask for, or copies to
+           * another volume. */
+          [session showOperation: (dropTarget != nil)
+                                    ? [self localDropOperationOnIcon: dropTarget]
+                                    : FSNRearrangeOperation()];
           delta = NSMakeSize(localInContainer.x - startLocal.x,
                              localInContainer.y - startLocal.y);
           didMove = YES;
@@ -2800,12 +3044,15 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
   if ([session isAway])
     {
-      BOOL accepted;
+      NSDragOperation op = [session operation];
 
       /* Gone from here while their files move away; back if they do not. */
       [session hideIcons];
-      accepted = [session dropAtScreenPoint: [win convertBaseToScreen: curLoc]];
-      [self revealIconsAfterDrop: allIcons accepted: accepted];
+      if ([session dropAtScreenPoint: [win convertBaseToScreen: curLoc]] == NO)
+        {
+          op = NSDragOperationNone;
+        }
+      [self revealIconsAfterDrop: allIcons operation: op];
       return;
     }
 
@@ -2815,34 +3062,39 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
    * folder sprang open in stays open. */
   [loader dragDroppedInWindow: win];
 
-  /* Let go over a folder: the icons go back where they were and the files
-   * move into it.  A free-position drag never reaches the drag machinery, so
-   * this is the only place such a drop can be recognised. */
+  /* Let go over a folder: the files go into it, and the icons stay away
+   * while they do.  A free-position drag never reaches the drag machinery,
+   * so this is the only place such a drop can be recognised. */
   if (dropTarget)
     {
       [dropTarget setDropHighlighted: NO];
       [self finishLocalDrop: allIcons onIcon: dropTarget];
+      /* An application opens the files and leaves them where they are. */
+      [self revealIconsAfterDrop: allIcons
+                       operation: ([[dropTarget node] isApplication]
+                                   ? NSDragOperationNone
+                                   : [self localDropOperationOnIcon: dropTarget])];
       return;
     }
 
-  if (didMove && [container respondsToSelector: @selector(batchRepositionIcons:toCenterPoints:)])
+  if (didMove && FSNRearrangeOperation() == NSDragOperationCopy
+      && [container respondsToSelector: @selector(duplicateIcons:toCenterPoints:)])
+    {
+      [container duplicateIcons: allIcons
+                 toCenterPoints: FSNDroppedCenters(container, origFrames,
+                                                   delta.width, delta.height)];
+    }
+  else if (didMove
+           && [container respondsToSelector: @selector(batchRepositionIcons:toCenterPoints:)])
     {
       FSNMoveDraggedIcons(container, allIcons, origFrames,
                           delta.width, delta.height);
-      /* Batch-reposition all moved icons — tiles once, persists once.
-       * No legacy fallback: batchReposition is the only code path. */
-      NSUInteger i;
-      NSMutableArray *centers = [NSMutableArray arrayWithCapacity: [allIcons count]];
-      for (i = 0; i < [allIcons count]; i++)
-        {
-          FSNIcon *ic = [allIcons objectAtIndex: i];
-          NSRect frm = [ic frame];
-          NSPoint center = NSMakePoint(frm.origin.x + frm.size.width / 2.0,
-                                        frm.origin.y + frm.size.height / 2.0);
-          [centers addObject: [NSValue valueWithPoint: center]];
-        }
-      [container batchRepositionIcons: allIcons toCenterPoints: centers];
+      /* Tiles once and stores the positions once for all moved icons. */
+      [container batchRepositionIcons: allIcons
+                       toCenterPoints: FSNDroppedCenters(container, origFrames,
+                                                         delta.width, delta.height)];
     }
+  [session showIcons];
 }
 
 @end
@@ -2863,16 +3115,32 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
       if ([pb setPropertyList: selectedPaths forType: NSFilenamesPboardType])
 	{
+	  NSMutableArray *dragged = [NSMutableArray arrayWithObject: self];
 	  NSImage *dragIcon;
+	  NSRect group;
+	  NSPoint corner;
+	  NSUInteger i;
 
-	  if ([selectedPaths count] == 1)
+	  /* The icons themselves travel, with their names, as they stand in
+	   * the view - one or many. */
+	  if ([container respondsToSelector: @selector(selectedReps)])
 	    {
-	      dragIcon = icon;
+	      NSArray *sel = [container selectedReps];
+
+	      for (i = 0; i < [sel count]; i++)
+		{
+		  id rep = [sel objectAtIndex: i];
+
+		  if (rep != self && [rep isKindOfClass: [FSNIcon class]])
+		    {
+		      [dragged addObject: rep];
+		    }
+		}
 	    }
-	  else
-	    {
-	      dragIcon = [fsnodeRep multipleSelectionIconOfSize: iconSize];
-	    }
+	  dragIcon = FSNDragImageOfIcons(dragged, &group);
+	  /* The image is placed by its lower left corner in the window. */
+	  corner = NSMakePoint(NSMinX(group),
+			       [container isFlipped] ? NSMaxY(group) : NSMinY(group));
 
 	  /* Command+Alternate drags create Alias records - mark the drag
 	   * with the alias arrow so the user can tell it from a copy or
@@ -2885,13 +3153,13 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	  /* Check if all selected paths are mountpoints and notify the Dock */
 	  [self notifyDockAboutDragWithPaths: selectedPaths];
 
-	  [self dragImage: dragIcon
-		       at: icnPoint
-		   offset: offset
-		    event: event
-	       pasteboard: pb
-		   source: self
-		slideBack: slideBack];
+	  [[self window] dragImage: dragIcon
+				at: [container convertPoint: corner toView: nil]
+			    offset: offset
+			     event: event
+			pasteboard: pb
+			    source: self
+			 slideBack: slideBack];
 	}
     }
 }
@@ -3012,7 +3280,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   if ([FSNLocationFile URLForPasteboard: pb] != nil)
     {
       if (selection || isLocked || [node isDirectory] == NO
-	  || [node isPackage] || [node isWritable] == NO
+	  || [node isPackage] || [node isWritableWithAuthorization] == NO
 	  || [node isSubnodeOfPath: [desktopApp trashPath]])
 	{
 	  return NSDragOperationNone;
@@ -3034,26 +3302,22 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       Class handlerClass = NSClassFromString(@"ISOWriteHandler");
 
 
-      if (!handlerClass) {
-      } else if ([handlerClass respondsToSelector:@selector(validationMessageForISODrop:ontoNode:)]) {
+      if ([handlerClass respondsToSelector:@selector(validationMessageForISODrop:ontoNode:)]) {
         NSString *diag = [handlerClass validationMessageForISODrop:droppedPath ontoNode:node];
         if (diag == nil) {
           isDragTarget = YES;
           return NSDragOperationCopy;
-        } else {
         }
       } else if ([handlerClass respondsToSelector: @selector(canHandleISODrop:ontoNode:)]) {
         if ([handlerClass canHandleISODrop: droppedPath ontoNode: node]) {
           isDragTarget = YES;
           return NSDragOperationCopy;
-        } else {
         }
-      } else {
       }
     }
 
   if (selection || isLocked || ([node isDirectory] == NO)
-      || (([node isWritable] == NO) && ([node isApplication] == NO)))
+      || (([node isWritableWithAuthorization] == NO) && ([node isApplication] == NO)))
     {
       return NSDragOperationNone;
     }
@@ -3090,16 +3354,6 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       if ([node isPackage] == NO)
 	{
 	  NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
-    }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      if ([node isPackage] == NO)
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
 	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
 
 	  sourcePaths = [pbDict objectForKey: @"paths"];
@@ -3177,7 +3431,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	      for (j = 0; j < count; j++) {
 		NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		if ([[nd name] isEqual: fname])
+		if ([[nd lastPathComponent] isEqual: fname])
 		  {
 		    return NSDragOperationNone;
 		  }
@@ -3460,14 +3714,6 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	  return;
 
 	}
-      else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-	  [desktopApp lsfolderDragOperation: pbData
-			    concludedAtPath: [node path]];
-	  return;
-	}
     }
 
   sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
@@ -3600,17 +3846,51 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
     }
 }
 
+/* Until renaming starts the field is the selected icon's name, on the
+ * same rounded plate the icon draws. */
+- (void)drawRect:(NSRect)rect
+{
+  NSCell *cell = [self cell];
+  CGFloat radius = NSHeight ([self bounds]) / 2;
+
+  if ([self isEditable] || [self drawsBackground] == NO)
+    {
+      [super drawRect: rect];
+      return;
+    }
+  [[self backgroundColor] set];
+  [[NSBezierPath bezierPathWithRoundedRect: [self bounds]
+                                   xRadius: radius
+                                   yRadius: radius] fill];
+  [(NSTextFieldCell *)cell setDrawsBackground: NO];
+  [cell drawWithFrame: [self bounds] inView: self];
+  [(NSTextFieldCell *)cell setDrawsBackground: YES];
+}
+
 - (void)viewDidMoveToWindow
 {
   [super viewDidMoveToWindow];
-  if ([self window] && node)
+  /* The tip set before the icon had a window needs its tracking rect now;
+   * it is the one already looked up, not looked up again. */
+  if ([self window] && [self toolTip] != nil)
     {
-      NSString *desc = GSDirectoryDescriptionForPath([node path]);
-      if (desc)
-        {
-          [self setToolTip: desc];
-        }
+      [self setToolTip: [self toolTip]];
     }
 }
 
 @end
+
+
+void FSNIconSetHidden(FSNIcon *icon, BOOL hidden)
+{
+  NSView *container = [icon superview];
+
+  if ([container respondsToSelector: @selector(setRep:hiddenForFlight:)])
+    {
+      [(id)container setRep: icon hiddenForFlight: hidden];
+      return;
+    }
+  /* A container without a label view of its own. */
+  [icon setHidden: hidden];
+  [container setNeedsDisplayInRect: [icon frame]];
+}

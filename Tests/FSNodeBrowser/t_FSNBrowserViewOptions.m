@@ -29,7 +29,7 @@
 - (BOOL)isInvisibleAtPath:(NSString *)path { return NO; }
 - (NSImage *)customIconForPath:(NSString *)path { return nil; }
 - (NSPoint)iconPositionForPath:(NSString *)path { return NSZeroPoint; }
-- (void)invalidateCaches {}
+- (void)invalidateCachesInDirectory:(NSString *)directory names:(NSArray *)names {}
 - (NSInteger)labelIndexForPath:(NSString *)path
 {
   if ([path hasSuffix: @"/big.bin"]) return 7;    /* Orange */
@@ -172,6 +172,22 @@ cellNamed(FSNBrowserColumn *col, NSString *name)
   return nil;
 }
 
+/* Whether the column shows a scroll view of its own, with its scroller and
+ * resize handle. */
+static BOOL
+hasVisibleScroll(FSNBrowserColumn *col)
+{
+  NSEnumerator *e = [[col subviews] objectEnumerator];
+  NSView *v;
+
+  while ((v = [e nextObject]) != nil)
+    {
+      if ([v isKindOfClass: [NSScrollView class]] && [v isHiddenOrHasHiddenAncestor] == NO)
+        return YES;
+    }
+  return NO;
+}
+
 #define NAMES(...) [NSArray arrayWithObjects: __VA_ARGS__, nil]
 
 int
@@ -252,6 +268,42 @@ main(void)
   PASS ([browser defaultColumnWidth] == 205 && [browser labelTextSize] == 12,
         "MI-CLM-34 by default columns are 205 points wide, names 12 points");
 
+  PASS ([[browser backgroundColor] isEqual: [NSColor controlBackgroundColor]],
+        "MI-CLM-100 the columns and the preview column are white, as a list is");
+
+  /* --- plain rows ------------------------------------------------------ */
+  {
+    NSWindow *w = [[NSWindow alloc] initWithContentRect: NSMakeRect (0, 0, 602, 300)
+                                              styleMask: NSBorderlessWindowMask
+                                                backing: NSBackingStoreBuffered
+                                                  defer: NO];
+    NSMatrix *m;
+    NSBitmapImageRep *shot;
+    NSRect r0, r1;
+    NSColor *c0, *c1;
+
+    [[w contentView] addSubview: browser];
+    m = [[browser columnWithPath: root] cmatrix];
+    r0 = [m cellFrameAtRow: 0 column: 0];
+    r1 = [m cellFrameAtRow: 1 column: 0];
+    [m lockFocus];
+    [[NSColor whiteColor] set];
+    NSRectFill ([m bounds]);
+    [m drawRect: [m bounds]];
+    shot = [[[NSBitmapImageRep alloc] initWithFocusedViewRect: [m bounds]] autorelease];
+    [m unlockFocus];
+    /* The bitmap's rows run from the top; the matrix is flipped too. */
+    c0 = [[shot colorAtX: (NSInteger)(NSMaxX (r0) - 25) y: (NSInteger)NSMidY (r0)]
+           colorUsingColorSpaceName: NSCalibratedWhiteColorSpace];
+    c1 = [[shot colorAtX: (NSInteger)(NSMaxX (r1) - 25) y: (NSInteger)NSMidY (r1)]
+           colorUsingColorSpaceName: NSCalibratedWhiteColorSpace];
+    PASS ([m isFlipped] && fabs ([c0 whiteComponent] - 1.0) < 0.01
+          && fabs ([c1 whiteComponent] - 1.0) < 0.01,
+          "MI-CLM-99 a column's rows are plain, not striped as a list's are (%.2f / %.2f)", [c0 whiteComponent], [c1 whiteComponent]);
+    [browser removeFromSuperview];
+    [w release];
+  }
+
   /* --- text size ------------------------------------------------------- */
   PASS ([FSNBrowser clampedLabelTextSize: 20] == 16 && [FSNBrowser clampedLabelTextSize: 4] == 10,
         "MI-CLM-35 text sizes are held to Finder's 10 to 16");
@@ -331,6 +383,16 @@ main(void)
   [browser removeCellsWithNames: NAMES (@"aaa") inColumnWithPath: root];
   [browser setArrangement: FSNIconsArrangeNone];
   PASS_EQUAL (namesOf (col0), before, "MI-CLM-53 not arranged: the folder's own sort order again");
+
+  /* --- columns with nothing to show ------------------------------------- */
+  {
+    FSNBrowserColumn *empty = [browser columnAfterColumn: [browser lastLoadedColumn]];
+
+    PASS (empty != nil && [empty showsContents] == NO && hasVisibleScroll (empty) == NO,
+          "MI-CLM-97 a column with nothing in it shows no scroller and no resize handle");
+    PASS ([col0 showsContents] && hasVisibleScroll (col0),
+          "MI-CLM-98 a column showing a folder has them");
+  }
 
   /* --- column widths ------------------------------------------------------ */
   [browser tile];

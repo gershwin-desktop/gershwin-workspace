@@ -27,6 +27,7 @@
 #include <Foundation/Foundation.h>
 #include <AppKit/AppKit.h>
 #include "GWDesktopIcon.h"
+#include "FSNTextCell.h"
 
 @implementation GWDesktopIcon
 
@@ -56,10 +57,29 @@
 
   if (self)
     {
-      drawLabelBackground = YES;
+      /* The name stands on the picture, lifted off it by its shadow. */
+      drawLabelBackground = NO;
     }
 
   return self;
+}
+
+/* A light name with a dark shadow a point below it reads on a light and
+ * on a dark picture alike; on the selection's plate it needs none. */
+- (void)drawLabelCell:(FSNTextCell *)cell inFrame:(NSRect)frame
+{
+  if ([self drawsSelectionPlate] == NO)
+    {
+      NSColor *color = RETAIN ([cell textColor]);
+      NSRect below = NSOffsetRect (frame, 0, [self isFlipped] ? 1.0 : -1.0);
+
+      [cell setTextColor:
+                       [NSColor colorWithCalibratedWhite: 0.0 alpha: 0.75]];
+      [cell drawWithFrame: below inView: self];
+      [cell setTextColor: color];
+      RELEASE (color);
+    }
+  [super drawLabelCell: cell inFrame: frame];
 }
 
 - (void)mouseUp:(NSEvent *)theEvent

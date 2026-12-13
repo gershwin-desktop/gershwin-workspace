@@ -85,6 +85,8 @@ FSNCompareNodesForArrangement(FSNode *a, FSNode *b,
         break;
     }
 
+  /* By the name shown and digit runs by value, like the unarranged
+     order, so arranging by name never puts "file10" before "file2". */
   return (result != NSOrderedSame) ? result
-    : [[a name] caseInsensitiveCompare: [b name]];
+    : [a compareAccordingToName: b];
 }

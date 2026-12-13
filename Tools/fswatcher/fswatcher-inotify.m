@@ -533,7 +533,6 @@ static NSString *GWWatchedPathRenamed = @"GWWatchedPathRenamed";
         NSMapInsert (watchDescrMap, (void *)(intptr_t)wd, (void *)watcher);      
         RELEASE (watcher);       
         
-      } else {
       }    
     }
   }
@@ -580,8 +579,7 @@ static NSString *GWWatchedPathRenamed = @"GWWatchedPathRenamed";
   int wd = [watcher watchDescriptor];
   
   if (wd != -1) {      
-    if (inotify_rm_watch([inotifyHandle fileDescriptor], wd) != 0) {
-    }    
+    inotify_rm_watch([inotifyHandle fileDescriptor], wd);    
     NSMapRemove(watchDescrMap, (void *)(intptr_t)wd);      
   }
 
@@ -691,175 +689,118 @@ static inline BOOL isDotFile(NSString *path)
 }
 
 
-/*
-#define EV_GRAIN (0.2)
-#define EV_TIMEOUT (0.5)
 
-- (void)queueEvent:(NSString *)event
-            atPath:(NSString *)path
-           forFile:(NSString *)fname
+
+/* The kernel dropped events when its queue overflowed. What changed in
+ * each watched folder is found by reading it again; a watched file may
+ * have changed, so it is told so. */
+- (void)recoverLostEvents
 {
-  NSMutableDictionary *dict = nil;
-  NSString *fullpath = path;
-  NSDate *now = [NSDate date];
-  BOOL exists = (event == GWFileCreatedInWatchedDirectory
-                            || event == GWWatchedFileModified 
-                              || event == GWWatchedPathRenamed);
-  
-  if (event == GWFileCreatedInWatchedDirectory
-          || event == GWFileDeletedInWatchedDirectory) {
-    fullpath = [path stringByAppendingPathComponent: fname];
-  }
-  
-  dict = [eventsQueue objectForKey: fullpath];
-  
-  if (dict) {
-    NSDate *stamp = [dict objectForKey: @"stamp"];
-    NSTimeInterval interval = [now timeIntervalSinceDate: stamp];
-    NSString *lastevent = [dict objectForKey: @"event"];
-    BOOL didexist = (lastevent == GWFileCreatedInWatchedDirectory
-                              || lastevent == GWWatchedFileModified 
-                                  || lastevent == GWWatchedPathRenamed);
-    
-    if (exists == didexist) {
-      [dict setObject: event forKey: @"event"];
+  NSArray *all = NSAllMapTableValues(watchers);
+  Watcher *watcher;
+
+  DESTROY (lastMovedPath);
+  moveCookie = 0;
+
+  for (watcher in all) {
+    NSString *path = [watcher watchedPath];
+    NSArray *created = nil;
+    NSArray *deleted = nil;
+
+    if ([watcher isDirWatcher] == NO) {
+      [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                           path, @"path",
+                                           GWWatchedFileModified, @"event",
+                                           nil]];
+    } else if ([watcher getCreatedFiles: &created deletedFiles: &deleted]) {
+      [self deliverFiles: deleted
+             inDirectory: path
+                   event: GWFileDeletedInWatchedDirectory
+             globalEvent: GWWatchedPathDeleted];
+      [self deliverFiles: created
+             inDirectory: path
+                   event: GWFileCreatedInWatchedDirectory
+             globalEvent: GWFileCreatedInWatchedDirectory];
     } else {
-      if (interval < EV_GRAIN) {
-        [eventsQueue removeObjectForKey: fullpath];
-      } else {
-        [dict setObject: event forKey: @"event"];
-        [dict setObject: now forKey: @"stamp"];
-      }
-    }  
-      
-  } else {
-    dict = [NSMutableDictionary dictionary];
-    
-    [dict setObject: event forKey: @"event"];
-    [dict setObject: now forKey: @"stamp"];
-    
-    [eventsQueue setObject: dict forKey: fullpath];
+      /* The folder went away with the lost events. */
+      [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                           path, @"path",
+                                           GWWatchedPathDeleted, @"event",
+                                           nil]];
+      [self removeWatcher: watcher];
+    }
   }
 }
 
-- (void)queueGlobalEvent:(NSString *)event
-                 forPath:(NSString *)path
-                 oldPath:(NSString *)oldpath
+- (BOOL)isGlobalValidPath:(NSString *)path
 {
-  NSMutableDictionary *dict = [globalEventsQueue objectForKey: path];
-  NSDate *now = [NSDate date];
-  BOOL exists = (event == GWFileCreatedInWatchedDirectory
-                            || event == GWWatchedFileModified 
-                              || event == GWWatchedPathRenamed);
-  
-  if (dict) {
-    NSDate *stamp = [dict objectForKey: @"stamp"];
-    NSTimeInterval interval = [now timeIntervalSinceDate: stamp];
-    NSString *lastevent = [dict objectForKey: @"event"];
-    BOOL didexist = (lastevent == GWFileCreatedInWatchedDirectory
-                              || lastevent == GWWatchedFileModified 
-                                  || lastevent == GWWatchedPathRenamed);
-  
-    if (exists == didexist) {
-      [dict setObject: event forKey: @"event"];
-    } else {
-      if (interval < EV_GRAIN) {
-        [eventsQueue removeObjectForKey: fullpath];
-      } else {
-        [dict setObject: event forKey: @"event"];
-        [dict setObject: now forKey: @"stamp"];
-      }
-    }  
-  
-  } else {
-    dict = [NSMutableDictionary dictionary];
-    
-    [dict setObject: event forKey: @"event"];
-    [dict setObject: now forKey: @"stamp"];    
-    if (event == GWWatchedPathRenamed) {
-      [dict setObject: oldpath forKey: @"oldpath"]; 
-    }
-    
-    [globalEventsQueue setObject: dict forKey: fullpath];
-  }
+  return (([excludedSuffixes containsObject:
+             [[path pathExtension] lowercaseString]] == NO)
+          && (isDotFile(path) == NO)
+          && inTreeFirstPartOfPath(path, includePathsTree)
+          && (inTreeFirstPartOfPath(path, excludePathsTree) == NO));
 }
 
-- (void)processPendingEvents:(id)sender
+/* Directory watchers get one notification naming all files; global
+ * watchers (the metadata indexer) want one per full path. */
+- (void)deliverFiles:(NSArray *)files
+         inDirectory:(NSString *)path
+               event:(NSString *)event
+         globalEvent:(NSString *)globalEvent
 {
-  NSArray *paths = [eventsQueue allKeys];
-  NSDate *now = [NSDate date];
-  int i;
-  
-  RETAIN (paths);
-  
-  for (i = 0; i < [paths count]; i++) {
-    NSString *path = [paths objectAtIndex: i];
-    NSDictionary *dict = [eventsQueue objectForKey: path];
-    NSDate *stamp = [dict objectForKey: @"stamp"];
+  NSString *name;
 
-    if ([now timeIntervalSinceDate: stamp] >= EV_TIMEOUT) {
-      NSMutableDictionary *notifdict = [NSMutableDictionary dictionary];
-      NSString *event = [dict objectForKey: @"event"];
-      NSString *basepath = path;
-      
-      [notifdict setObject: event forKey: @"event"];
-      
-      if (event == GWFileCreatedInWatchedDirectory
-          || event == GWFileDeletedInWatchedDirectory) {
-        NSString *fname = [path lastPathComponent];    
-        
-        [notifdict setObject: [NSArray arrayWithObject: fname] 
-                      forKey: @"files"];
-        
-        basepath = [path stringByDeletingLastPathComponent];          
-      }
-      
-      [notifdict setObject: basepath forKey: @"path"];
-      
-      [self notifyClients: notifdict];
-      
-      [eventsQueue removeObjectForKey: path];
-    }
+  if ([files count] == 0) {
+    return;
   }
 
-  RELEASE (paths);
+  [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                       path, @"path",
+                                       event, @"event",
+                                       files, @"files",
+                                       nil]];
 
-  paths = [globalEventsQueue allKeys];
-  
-  for (i = 0; i < [paths count]; i++) {
-    NSString *path = [paths objectAtIndex: i];
-    NSDictionary *dict = [eventsQueue objectForKey: path];
-    NSDate *stamp = [dict objectForKey: @"stamp"];
+  for (name in files) {
+    NSString *fullpath = [path stringByAppendingPathComponent: name];
 
-    if ([now timeIntervalSinceDate: stamp] >= EV_TIMEOUT) {
-      NSMutableDictionary *notifdict = [NSMutableDictionary dictionary];
-      NSString *event = [dict objectForKey: @"event"];
-      
-      [notifdict setObject: event forKey: @"event"];
-      [notifdict setObject: path forKey: @"path"];
-  
-      if (event == GWWatchedPathRenamed) {
-        [notifdict setObject: [dict objectForKey: @"oldpath"] 
-                      forKey: @"oldpath"]; 
-      }
-    
-      [self notifyGlobalWatchingClients: notifdict];
-      
-      [globalEventsQueue removeObjectForKey: path];
+    if ([self isGlobalValidPath: fullpath]) {
+      [self notifyGlobalWatchingClients:
+              [NSDictionary dictionaryWithObjectsAndKeys:
+                              fullpath, @"path",
+                              globalEvent, @"event",
+                              nil]];
     }
   }
-  
-  RELEASE (paths);
 }
 
-*/
-
+/* Sends the names gathered by -inotifyDataReady: and empties the list. */
+- (void)sendBatchedFiles:(NSMutableArray *)files
+             inDirectory:(NSString *)path
+                   event:(NSString *)event
+{
+  if ([files count] == 0) {
+    return;
+  }
+  [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                       path, @"path",
+                                       event, @"event",
+                                       [NSArray arrayWithArray: files], @"files",
+                                       nil]];
+  [files removeAllObjects];
+}
 
 - (void)inotifyDataReady:(NSNotification *)notif
 {
   NSDictionary *info = [notif userInfo];
   NSData *data = [info objectForKey: NSFileHandleNotificationDataItem];
   unsigned evsize = sizeof(struct inotify_event);
+  /* Names created, or deleted, in one folder one after the other are sent
+   * as one notification, so a viewer adds thousands of new files with one
+   * layout pass instead of one each.  A run ends at any other event, which
+   * keeps every viewer's order of events. */
+  NSMutableArray *batchFiles = [NSMutableArray array];
+  NSString *batchPath = nil;
+  NSString *batchEvent = nil;
 
   if (data && [data length] > 0) {
     [inotifyPendingData appendData: data];
@@ -893,7 +834,11 @@ static inline BOOL isDotFile(NSString *path)
     /* A watch on a file (not a folder) reports changes of that file with
      * no name either, so those must pass; for a folder such an event
      * describes the folder itself and is dropped below. */
-    if (type != IN_IGNORED
+    if ((eventp->mask & IN_Q_OVERFLOW) == IN_Q_OVERFLOW) {
+      [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
+      [self recoverLostEvents];
+
+    } else if (type != IN_IGNORED
           && (eventp->len || type == IN_DELETE_SELF || type == IN_MOVE_SELF
               || type == IN_MODIFY || type == IN_CLOSE_WRITE
               || type == IN_ATTRIB)) {
@@ -909,7 +854,6 @@ static inline BOOL isDotFile(NSString *path)
         NSString *fname = (eventp->len
                               ? [NSString stringWithUTF8String: eventp->name]
                               : @"");
-        NSString *ext = [[fname pathExtension] lowercaseString];
         BOOL dirwatch = [watcher isDirWatcher];
         BOOL notify = (eventp->len || [watcher isDirWatcher] == NO
                         || type == IN_DELETE_SELF || type == IN_MOVE_SELF);
@@ -922,7 +866,10 @@ static inline BOOL isDotFile(NSString *path)
         [notifdict setObject: basepath forKey: @"path"];
 
         if (dirwatch) {
-          if (type == IN_DELETE_SELF) {
+          /* A moved folder is gone from the path its viewers show, as
+           * fswatcher-kqueue.m reports NOTE_RENAME; the watch follows the
+           * folder, so it is dropped to let the path be watched again. */
+          if (type == IN_DELETE_SELF || type == IN_MOVE_SELF) {
             [notifdict setObject: GWWatchedPathDeleted forKey: @"event"];
             watchedObjectGone = YES;
 
@@ -932,6 +879,7 @@ static inline BOOL isDotFile(NSString *path)
             [notifdict setObject: GWFileDeletedInWatchedDirectory 
                           forKey: @"event"];
             fullpath = [basepath stringByAppendingPathComponent: fname];
+            [watcher noteEntryRemoved: fname];
                            
           } else if (type == IN_CREATE || type == IN_MOVED_TO) {
             [notifdict setObject: [NSArray arrayWithObject: fname] 
@@ -939,6 +887,7 @@ static inline BOOL isDotFile(NSString *path)
             [notifdict setObject: GWFileCreatedInWatchedDirectory 
                           forKey: @"event"];
             fullpath = [basepath stringByAppendingPathComponent: fname];
+            [watcher noteEntryAdded: fname];
               
           } else if (type == IN_MODIFY || type == IN_ATTRIB) {
             [notifdict setObject: GWWatchedFileModified forKey: @"event"];
@@ -971,7 +920,22 @@ static inline BOOL isDotFile(NSString *path)
         }
 
         if (notify) {
-          [self notifyClients: notifdict];
+          NSString *event = [notifdict objectForKey: @"event"];
+          BOOL batchable = (dirwatch && eventp->len
+                            && (event == GWFileCreatedInWatchedDirectory
+                                || event == GWFileDeletedInWatchedDirectory));
+
+          if (batchable == NO || [basepath isEqual: batchPath] == NO
+              || event != batchEvent) {
+            [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
+            ASSIGN (batchPath, basepath);
+            batchEvent = event;
+          }
+          if (batchable) {
+            [batchFiles addObject: fname];
+          } else {
+            [self notifyClients: notifdict];
+          }
         }
 
         if (watchedObjectGone) {
@@ -982,10 +946,7 @@ static inline BOOL isDotFile(NSString *path)
           [self removeWatcher: watcher];
         }         
                 
-        notify = (notify && ([excludedSuffixes containsObject: ext] == NO)
-                   && (isDotFile(fullpath) == NO) 
-                   && inTreeFirstPartOfPath(fullpath, includePathsTree)
-                   && (inTreeFirstPartOfPath(fullpath, excludePathsTree) == NO));
+        notify = (notify && [self isGlobalValidPath: fullpath]);
         
         if (notify) {
           [notifdict removeAllObjects]; 
@@ -1043,6 +1004,9 @@ static inline BOOL isDotFile(NSString *path)
     bytes += recordSize;
   }
 
+  [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
+  RELEASE (batchPath);
+
   /* Remove processed bytes from the pending buffer, keep incomplete tail. */
   {
     NSUInteger processed = (NSUInteger)(bytes - (const uint8_t *)[inotifyPendingData bytes]);
@@ -1062,6 +1026,7 @@ static inline BOOL isDotFile(NSString *path)
 - (void)dealloc
 { 
   RELEASE (watchedPath);  
+  RELEASE (contents);
   [super dealloc];
 }
 
@@ -1078,6 +1043,10 @@ static inline BOOL isDotFile(NSString *path)
     ASSIGN (watchedPath, path); 
     watchDescriptor = wdesc;    
     isdir = ([attributes fileType] == NSFileTypeDirectory);        
+    if (isdir) {
+      contents = [[NSMutableSet alloc] initWithArray:
+                                         [fm directoryContentsAtPath: path]];
+    }
     listeners = 1;
     fswatcher = fsw;
   }
@@ -1116,6 +1085,38 @@ static inline BOOL isDotFile(NSString *path)
 - (BOOL)isDirWatcher
 {
   return isdir;
+}
+
+- (void)noteEntryAdded:(NSString *)name
+{
+  [contents addObject: name];
+}
+
+- (void)noteEntryRemoved:(NSString *)name
+{
+  [contents removeObject: name];
+}
+
+- (BOOL)getCreatedFiles:(NSArray **)created
+           deletedFiles:(NSArray **)deleted
+{
+  NSArray *names = [[NSFileManager defaultManager] directoryContentsAtPath: watchedPath];
+  NSMutableSet *now;
+  NSMutableSet *added;
+  NSMutableSet *removed;
+
+  if (names == nil) {
+    return NO;
+  }
+  now = [NSMutableSet setWithArray: names];
+  added = [NSMutableSet setWithSet: now];
+  removed = [NSMutableSet setWithSet: contents];
+  [added minusSet: contents];
+  [removed minusSet: now];
+  *created = [added allObjects];
+  *deleted = [removed allObjects];
+  ASSIGN (contents, now);
+  return YES;
 }
 
 @end

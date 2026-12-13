@@ -1,0 +1,45 @@
+GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
+
+# The search model is Foundation only and linked as its own object, so the
+# tests drive the shipped code rather than a copy of it.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder
+t_GWSearchQuery_OBJC_FILES += ../../Workspace/Finder/GWSearchQuery.m
+t_GWSearchResultSet_OBJC_FILES += ../../Workspace/Finder/GWSearchResultSet.m
+
+# Smart folders are written and read through MDKit's saved search and the
+# criteria translation the Find modules share; both are linked as source.
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata -I../../GWMetadata/MDKit \
+                           -I../../Workspace/Finder/SmartFolder
+t_GWSmartFolders_OBJC_FILES += ../../Workspace/Finder/GWSearchQuery.m \
+                               ../../Workspace/Finder/GWSmartFolders.m \
+                               ../../Workspace/Finder/SmartFolder/GWFindCriteria.m \
+                               ../../GWMetadata/MDKit/GWSavedSearch.m \
+                               ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
+                               ../../GWMetadata/GSAppleDouble.m ../../GWMetadata/GWMetaXattr.m
+t_GWSmartFolders_OBJCFLAGS += -DHAVE_MDKIT=1
+t_GWSmartFolders_TOOL_LIBS += -lgnustep-gui
+
+# The controller tells the window showing a search when its results change;
+# it is linked with the search bar and engine it drives.
+t_GWSearchControllerResults_OBJC_FILES += ../../Workspace/Finder/GWSearchController.m \
+                                          ../../Workspace/Finder/GWSearchBar.m \
+                                          ../../Workspace/Finder/GWSearchEngine.m \
+                                          ../../Workspace/Finder/GWSearchQuery.m \
+                                          ../../Workspace/Finder/GWSearchResultSet.m \
+                                          ../../Workspace/Finder/FindModuleView.m \
+                                          ../../Workspace/FileViewer/GWViewerChrome.m
+t_GWSearchControllerResults_INCLUDE_DIRS += -I../../Workspace -I../../Workspace/FileViewer \
+                                            -I../../FSNode -I../../GWMetadata \
+                                            -I../../Workspace/Finder/Modules
+t_GWSearchControllerResults_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# The search bar's segmented controls are sized to their segments; it is
+# linked with the views it builds.
+t_GWSearchBarSegments_OBJC_FILES += ../../Workspace/Finder/GWSearchBar.m \
+                                    ../../Workspace/Finder/GWSearchQuery.m \
+                                    ../../Workspace/Finder/FindModuleView.m \
+                                    ../../Workspace/FileViewer/GWViewerChrome.m
+t_GWSearchBarSegments_INCLUDE_DIRS += -I../../Workspace -I../../Workspace/FileViewer \
+                                      -I../../FSNode -I../../GWMetadata \
+                                      -I../../Workspace/Finder/Modules
+t_GWSearchBarSegments_TOOL_LIBS += -lFSNode -lgnustep-gui

@@ -8,8 +8,11 @@
 #import "DiskFormatOperation.h"
 #import "BlockDeviceInfo.h"
 #import "../GWUnmountHelper.h"
+#import "AppearanceMetrics.h"
+#import "FSNode.h"
+#import "FSNodeRep.h"
 
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 
 @implementation DiskFormatOperation
 
@@ -59,45 +62,6 @@
 
   NSString *trimmed = [value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
   return [trimmed length] > 0 ? trimmed : nil;
-}
-
-+ (NSString *)findExecutableInPATH:(NSString *)name
-{
-  if (!name || [name length] == 0) {
-    return nil;
-  }
-
-  NSFileManager *fm = [NSFileManager defaultManager];
-  NSDictionary *env = [[NSProcessInfo processInfo] environment];
-  NSString *pathValue = [env objectForKey:@"PATH"];
-  if (!pathValue || [pathValue length] == 0) {
-    return nil;
-  }
-
-  NSArray *parts = [pathValue componentsSeparatedByString:@":"];
-  for (NSString *dirPath in parts) {
-    if ([dirPath length] == 0) {
-      continue;
-    }
-    NSString *candidate = [dirPath stringByAppendingPathComponent:name];
-    if ([fm isExecutableFileAtPath:candidate]) {
-      return candidate;
-    }
-  }
-
-  return nil;
-}
-
-+ (NSString *)helperPath
-{
-  NSString *bundleHelper = [[NSBundle mainBundle] pathForResource:@"formatdisk-helper"
-                                                           ofType:nil
-                                                      inDirectory:@"../Tools"];
-  if (bundleHelper && [[NSFileManager defaultManager] isExecutableFileAtPath:bundleHelper]) {
-    return bundleHelper;
-  }
-
-  return [self findExecutableInPATH:@"formatdisk-helper"];
 }
 
 + (BOOL)runTaskWithLaunchPath:(NSString *)launchPath
@@ -203,7 +167,12 @@
   return YES;
 }
 
-+ (BOOL)formatMountPoint:(NSString *)mountPoint error:(NSString **)errorMessage
+/* Everything before the helper runs: checks and unmounting, which post
+ * notifications the desktop's views observe, so on the main thread. */
++ (BOOL)prepareMountPoint:(NSString *)mountPoint
+               launchPath:(NSString **)launchPath
+                arguments:(NSArray **)arguments
+                    error:(NSString **)errorMessage
 {
   if (errorMessage) {
     *errorMessage = nil;
@@ -259,7 +228,7 @@
     return NO;
   }
 
-  NSString *helperPath = [self helperPath];
+  NSString *helperPath = [GWUnmountHelper pathOfHelperTool:@"formatdisk-helper"];
   if (!helperPath) {
     if (errorMessage) {
       *errorMessage = NSLocalizedString(@"Could not find formatdisk-helper. Please reinstall Workspace tools.", @"");
@@ -270,7 +239,7 @@
   /* Use sudo -A -E and explicitly set LD_LIBRARY_PATH via a shell wrapper so the
      helper can find libgnustep and other runtime libraries even when sudo
      sanitizes the environment. This mirrors ISOWriteOperation's approach. */
-  NSString *sudoPath = [GWUnmountHelper findSudoPath];
+  *launchPath = [GWUnmountHelper findSudoPath];
   NSString *label = [mountPoint lastPathComponent];
   if (!label || [label length] == 0) {
     label = @"UNTITLED";
@@ -285,24 +254,97 @@
    * the device path and the label (a volume name from the media itself)
    * reach the helper as plain arguments, so a quote in either cannot turn
    * into a shell command running as root. */
-  NSArray *arguments = [NSArray arrayWithObjects:@"-A", @"-E", @"/usr/bin/env",
-                        [NSString stringWithFormat:@"LD_LIBRARY_PATH=%@", ldPath],
-                        helperPath, devicePath, label, nil];
-  NSString *taskOutput = nil;
-  BOOL formatted = [self runTaskWithLaunchPath:sudoPath arguments:arguments output:&taskOutput];
-
-  if (!formatted) {
-    if (errorMessage) {
-      if (taskOutput && [taskOutput length] > 0) {
-        *errorMessage = taskOutput;
-      } else {
-        *errorMessage = NSLocalizedString(@"Formatting failed.", @"");
-      }
-    }
-    return NO;
-  }
-
+  *arguments = [NSArray arrayWithObjects:@"-A", @"-E", @"/usr/bin/env",
+                         [NSString stringWithFormat:@"LD_LIBRARY_PATH=%@", ldPath],
+                         helperPath, devicePath, label, nil];
   return YES;
+}
+
++ (void)formatMountPoint:(NSString *)mountPoint
+{
+  NSString *launchPath = nil;
+  NSArray *arguments = nil;
+  NSString *errorMessage = nil;
+  DiskFormatOperation *op;
+
+  if (![self prepareMountPoint:mountPoint
+                    launchPath:&launchPath
+                     arguments:&arguments
+                         error:&errorMessage]) {
+    [self showFailure:errorMessage];
+    return;
+  }
+  op = [[self alloc] init];
+  ASSIGN(op->_mountPoint, mountPoint);
+  ASSIGN(op->_launchPath, launchPath);
+  ASSIGN(op->_arguments, arguments);
+  op->_row = [[GWProgressPanel sharedPanel] addRowWithDelegate:op];
+  [op->_row setIcon:[[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_PROGRESS_ICON_SIDE
+                                                   forNode:[FSNode nodeWithPath:mountPoint]]];
+  [op->_row setTitle:[NSString stringWithFormat:NSLocalizedString(@"Erasing “%@”", @""),
+                                                [mountPoint lastPathComponent]]];
+  [op->_row setIndeterminate:YES];
+  /* A file system is written in one go by the helper; there is no point
+   * at which stopping would leave anything usable. */
+  [op->_row setStopEnabled:NO];
+
+  /* The helper takes a while on a large or slow disk; the desktop stays
+   * usable meanwhile. The thread keeps the operation alive. */
+  [NSThread detachNewThreadSelector:@selector(runHelper:) toTarget:op withObject:nil];
+  RELEASE(op);
+}
+
++ (void)showFailure:(NSString *)errorMessage
+{
+  NSRunAlertPanel(NSLocalizedString(@"Format Failed", @""), @"%@", NSLocalizedString(@"OK", @""),
+                  nil, nil,
+                  [errorMessage length] > 0 ? errorMessage
+                                            : NSLocalizedString(@"Formatting failed.", @""));
+}
+
+- (void)dealloc
+{
+  RELEASE(_mountPoint);
+  RELEASE(_launchPath);
+  RELEASE(_arguments);
+  RELEASE(_error);
+  [super dealloc];
+}
+
+- (void)runHelper:(id)unused
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSString *output = nil;
+  BOOL ok = [[self class] runTaskWithLaunchPath:_launchPath
+                                      arguments:_arguments
+                                         output:&output];
+
+  if (!ok) {
+    ASSIGN(_error, output);
+  }
+  [self performSelectorOnMainThread:@selector(helperFinished:)
+                         withObject:[NSNumber numberWithBool:ok]
+                      waitUntilDone:YES];
+  [pool release];
+}
+
+- (void)helperFinished:(NSNumber *)ok
+{
+  [[GWProgressPanel sharedPanel] removeRow:_row];
+  _row = nil;
+
+  if (![ok boolValue]) {
+    [[self class] showFailure:_error];
+    return;
+  }
+  NSRunAlertPanel(NSLocalizedString(@"Format Complete", @""),
+                  NSLocalizedString(@"The disk was formatted as FAT32.", @""),
+                  NSLocalizedString(@"OK", @""), nil, nil);
+}
+
+/* Never sent: the row's stop button is disabled. */
+- (void)progressRowDidRequestStop:(GWProgressRow *)row
+{
 }
 
 @end

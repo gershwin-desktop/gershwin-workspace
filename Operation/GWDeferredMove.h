@@ -58,9 +58,12 @@ GWSourceDecision GWDecideSourceDeletion(NSDictionary *recorded,
                          error:(NSError **)error;
 
 /* The one place a source is removed (a folder only when empty); 0 or the
- * errno.  A subclass can make it fail where no permission can, as for
- * root. */
-- (int)removeSourceAtPath:(NSString *)path directory:(BOOL)isDirectory;
+ * errno.  It removes the last component of path from folder, the open
+ * folder that holds it (unused on Windows).  A subclass can make it fail
+ * where no permission can, as for root. */
+- (int)removeSourceAtPath:(NSString *)path
+                 inFolder:(int)folder
+                directory:(BOOL)isDirectory;
 
 @end
 

@@ -17,13 +17,18 @@
 #define FSN_LOADER_BUDGET (0.02)
 #define FSN_LOADER_MAX_ITEMS (128)
 
+/* One request to decorate a node for a client.  It stays in its queue
+ * after it is done or cancelled, and is skipped when its turn comes:
+ * taking it out at once would mean searching the queue for it. */
 @interface FSNIconLoaderItem : NSObject
 {
 @private
-  id _client;             /* retained; clients cancel in -dealloc */
+  id _client;             /* not retained: clients cancel in -dealloc */
   FSNode *_node;
   NSInteger _generation;
   NSString *_key;
+  BOOL _finished;
+  BOOL _promoted;
 }
 
 - (instancetype)initWithClient:(id <FSNDecorationClient>)client
@@ -35,6 +40,10 @@
 - (FSNode *)node;
 - (NSInteger)generation;
 - (NSString *)key;
+- (BOOL)isFinished;
+- (void)setFinished;
+- (BOOL)isPromoted;
+- (void)setPromoted;
 
 @end
 
@@ -49,7 +58,7 @@
 
   if (self)
     {
-      _client = [client retain];
+      _client = client;
       _node = [node retain];
       _generation = generation;
       _key = [key copy];
@@ -60,7 +69,6 @@
 
 - (void)dealloc
 {
-  RELEASE (_client);
   RELEASE (_node);
   RELEASE (_key);
   [super dealloc];
@@ -86,6 +94,58 @@
   return _key;
 }
 
+- (BOOL)isFinished
+{
+  return _finished;
+}
+
+/* Once finished the client may be gone: it is never messaged again. */
+- (void)setFinished
+{
+  _finished = YES;
+  _client = nil;
+}
+
+- (BOOL)isPromoted
+{
+  return _promoted;
+}
+
+- (void)setPromoted
+{
+  _promoted = YES;
+}
+
+@end
+
+/* The pending items of one client, so cancelling it does not search the
+ * queues. */
+@interface FSNIconLoaderClientItems : NSObject
+{
+@public
+  NSMutableArray *items;
+  NSUInteger pending;
+}
+@end
+
+@implementation FSNIconLoaderClientItems
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self)
+    {
+      items = [NSMutableArray new];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  RELEASE (items);
+  [super dealloc];
+}
+
 @end
 
 @implementation FSNIconLoader
@@ -109,7 +169,9 @@ static FSNIconLoader *_sharedLoader = nil;
     {
       _urgentQueue = [NSMutableArray new];
       _bulkQueue = [NSMutableArray new];
-      _pendingKeys = [NSMutableSet new];
+      _itemsByKey = [NSMutableDictionary new];
+      _itemsByClient = [NSMutableDictionary new];
+      _pendingCount = 0;
       _timer = nil;
     }
 
@@ -122,8 +184,29 @@ static FSNIconLoader *_sharedLoader = nil;
   RELEASE (_timer);
   RELEASE (_urgentQueue);
   RELEASE (_bulkQueue);
-  RELEASE (_pendingKeys);
+  RELEASE (_itemsByKey);
+  RELEASE (_itemsByClient);
   [super dealloc];
+}
+
+static NSValue *clientKey(id client)
+{
+  return [NSValue valueWithPointer: client];
+}
+
+/* Marks a pending item done, processed or cancelled, and forgets it. */
+- (void)finishItem:(FSNIconLoaderItem *)item
+{
+  NSValue *ckey = clientKey([item client]);
+  FSNIconLoaderClientItems *entry = [_itemsByClient objectForKey: ckey];
+
+  [_itemsByKey removeObjectForKey: [item key]];
+  [item setFinished];
+  _pendingCount--;
+  if (entry != nil && --entry->pending == 0)
+    {
+      [_itemsByClient removeObjectForKey: ckey];
+    }
 }
 
 /* Main-thread only: the decoration callbacks touch AppKit views. */
@@ -131,105 +214,95 @@ static FSNIconLoader *_sharedLoader = nil;
              client:(id <FSNDecorationClient>)client
              urgent:(BOOL)urgent
 {
+  NSString *key;
+  FSNIconLoaderItem *item;
+  FSNIconLoaderClientItems *entry;
+  NSInteger generation = 0;
+
   if (node == nil || client == nil)
     {
       return;
     }
 
-  NSString *key = [NSString stringWithFormat: @"%p|%@", client, [node path]];
-
-  if ([_pendingKeys containsObject: key])
+  key = [NSString stringWithFormat: @"%p|%@", client, [node path]];
+  item = [_itemsByKey objectForKey: key];
+  if (item != nil)
     {
-      /* Already queued: honor an urgent re-request by promoting the item.
-       * Its stored generation is kept - if the client reloaded since, the
-       * stale check drops it at fire time. */
-      if (urgent)
+      /* Already queued: an urgent re-request puts it in the urgent queue
+       * as well; whichever copy comes first does the work.  Its stored
+       * generation is kept - if the client reloaded since, the stale check
+       * drops it at fire time. */
+      if (urgent && [item isPromoted] == NO)
         {
-          FSNIconLoaderItem *promoted = nil;
-
-          for (FSNIconLoaderItem *item in _bulkQueue)
-            {
-              if ([[item key] isEqual: key])
-                {
-                  promoted = item;
-                  break;
-                }
-            }
-
-          if (promoted != nil)
-            {
-              /* The bulk queue holds the only reference: keep the item
-               * alive across the move. */
-              [promoted retain];
-              [_bulkQueue removeObject: promoted];
-              [_urgentQueue addObject: promoted];
-              [promoted release];
-              [self _startTimerIfNeeded];
-            }
+          [item setPromoted];
+          [_urgentQueue addObject: item];
+          [self _startTimerIfNeeded];
         }
       return;
     }
-
-  NSInteger generation = 0;
 
   if ([client respondsToSelector: @selector(fsnDecorationGeneration)])
     {
       generation = [client fsnDecorationGeneration];
     }
 
-  FSNIconLoaderItem *item = [[FSNIconLoaderItem alloc]
-                               initWithClient: client
-                                         node: node
-                                   generation: generation
-                                          key: key];
-
-  [_pendingKeys addObject: key];
-
+  item = [[FSNIconLoaderItem alloc] initWithClient: client
+                                              node: node
+                                        generation: generation
+                                               key: key];
+  [_itemsByKey setObject: item forKey: key];
+  entry = [_itemsByClient objectForKey: clientKey(client)];
+  if (entry == nil)
+    {
+      entry = [FSNIconLoaderClientItems new];
+      [_itemsByClient setObject: entry forKey: clientKey(client)];
+      RELEASE (entry);
+    }
+  [entry->items addObject: item];
+  entry->pending++;
+  _pendingCount++;
   if (urgent)
     {
+      [item setPromoted];
       [_urgentQueue addObject: item];
     }
   else
     {
       [_bulkQueue addObject: item];
     }
-
   RELEASE (item);
   [self _startTimerIfNeeded];
 }
 
 - (void)cancelClient:(id <FSNDecorationClient>)client
 {
+  FSNIconLoaderClientItems *entry;
+
   if (client == nil)
     {
       return;
     }
-
-  /* Iterate a copy: the queue is edited underneath. */
-  for (FSNIconLoaderItem *item in AUTORELEASE([_urgentQueue copy]))
+  entry = [_itemsByClient objectForKey: clientKey(client)];
+  if (entry == nil)
     {
-      if ([item client] == client)
+      return;
+    }
+  /* -finishItem: drops the entry with its last pending item. */
+  RETAIN (entry);
+  for (FSNIconLoaderItem *item in entry->items)
+    {
+      if ([item isFinished] == NO)
         {
-          [_pendingKeys removeObject: [item key]];
-          [_urgentQueue removeObject: item];
+          [self finishItem: item];
         }
     }
-
-  for (FSNIconLoaderItem *item in AUTORELEASE([_bulkQueue copy]))
-    {
-      if ([item client] == client)
-        {
-          [_pendingKeys removeObject: [item key]];
-          [_bulkQueue removeObject: item];
-        }
-    }
-
+  RELEASE (entry);
   [self _stopTimerIfIdle];
 }
 
 - (NSUInteger)pendingCount
 {
-  return [_urgentQueue count] + [_bulkQueue count];
+  return _pendingCount;
 }
 
 - (void)processNow
@@ -260,11 +333,13 @@ static FSNIconLoader *_sharedLoader = nil;
 
 - (void)_stopTimerIfIdle
 {
-  if (_timer != nil && [_urgentQueue count] == 0 && [_bulkQueue count] == 0)
+  if (_pendingCount == 0)
     {
+      /* Only finished items are left in the queues. */
+      [_urgentQueue removeAllObjects];
+      [_bulkQueue removeAllObjects];
       [_timer invalidate];
-      RELEASE (_timer);
-      _timer = nil;
+      DESTROY (_timer);
     }
 }
 
@@ -274,49 +349,45 @@ static FSNIconLoader *_sharedLoader = nil;
 }
 
 /* Process items until the per-fire time budget or item cap is reached.
- * Urgent items always go first.  Stale items (cancelled or generation
- * bumped) are dropped without invoking the client. */
+ * Urgent items always go first.  Stale items (generation bumped) are
+ * dropped without invoking the client; finished ones are skipped. */
 - (void)_processQueue
 {
-  if ([_urgentQueue count] == 0 && [_bulkQueue count] == 0)
-    {
-      [self _stopTimerIfIdle];
-      return;
-    }
-
   NSTimeInterval start = [NSDate timeIntervalSinceReferenceDate];
   NSUInteger processed = 0;
 
-  while ([_urgentQueue count] > 0 || [_bulkQueue count] > 0)
+  while (_pendingCount > 0)
     {
-      NSMutableArray *queue = ([_urgentQueue count] > 0) ? _urgentQueue
-                                                         : _bulkQueue;
-      FSNIconLoaderItem *item = [queue objectAtIndex: 0];
+      NSMutableArray *queue = ([_urgentQueue count] > 0) ? _urgentQueue : _bulkQueue;
+      FSNIconLoaderItem *item = RETAIN ([queue objectAtIndex: 0]);
+      id <FSNDecorationClient> client;
+      FSNode *node;
+      NSInteger generation;
 
-      /* The queue holds the only reference: pull the item's fields before
-       * removing it, or the item dies underneath us. */
-      NSString *key = [[item key] retain];
-      id <FSNDecorationClient> client = [[item client] retain];
-      FSNode *node = [[item node] retain];
-      NSInteger generation = [item generation];
+      [queue removeObjectAtIndex: 0];
+      if ([item isFinished])
+        {
+          RELEASE (item);
+          continue;
+        }
 
-      [queue removeObject: item];
-      [_pendingKeys removeObject: key];
+      /* The client is alive while its item is pending: it cancels in
+       * -dealloc.  It is held across the call, which may release it. */
+      client = RETAIN ([item client]);
+      node = RETAIN ([item node]);
+      generation = [item generation];
+      [self finishItem: item];
+      RELEASE (item);
 
-      BOOL stale = ([client respondsToSelector: @selector(fsnDecorationGeneration)]
-                      && [client fsnDecorationGeneration] != generation);
-
-      if (stale == NO)
+      if ([client respondsToSelector: @selector(fsnDecorationGeneration)] == NO
+          || [client fsnDecorationGeneration] == generation)
         {
           [client fsnLoaderDecorateNode: node];
         }
-
-      [key release];
-      [client release];
-      [node release];
+      RELEASE (client);
+      RELEASE (node);
 
       processed++;
-
       if (([NSDate timeIntervalSinceReferenceDate] - start) >= FSN_LOADER_BUDGET
           || processed >= FSN_LOADER_MAX_ITEMS)
         {

@@ -43,7 +43,7 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 @class FSNSelectionModel;
 
 @protocol FSNSelectionModelDelegate <NSObject>
-/* The name type-select and Tab compare against. */
+/* The name type-select and Tab compare against: the one the view shows. */
 - (NSString *)selectionModel:(FSNSelectionModel *)model nameOfItem:(id)item;
 @optional
 /* The item an arrow key moves to from "item", nil at an edge. Without this
@@ -59,12 +59,16 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
   FSNSelectionStyle _style;
   id<FSNSelectionModelDelegate> _delegate;
   NSArray *_items;
-  NSMutableArray *_selected;
+  /* Where each item is in _items, by identity, so a folder of thousands
+     of items never has to be searched item by item. */
+  NSMapTable *_itemIndexes;
+  /* The selection as positions in _items, which keeps it in item order. */
+  NSMutableIndexSet *_selection;
   id _anchor;
   id _cursor;
   NSArray *_shiftRange;
   id _pendingReduce;
-  NSArray *_bandBase;
+  NSIndexSet *_bandBase;
   int _bandMode;
   NSString *_typeBuffer;
   NSTimeInterval _lastTypeTime;
@@ -92,6 +96,8 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 
 /* In item order. */
 - (NSArray *)selectedItems;
+/* The positions of the selected items in -items. */
+- (NSIndexSet *)selectedIndexes;
 - (BOOL)isItemSelected:(id)item;
 
 /* Where a Shift range starts from, and where arrow keys move from. */
@@ -117,7 +123,10 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 - (void)updateBandWithItems:(NSArray *)items;
 - (void)endBand;
 
-/* Arrow keys. "extend" is Shift. Returns NO when nothing changed. */
+/* Arrow keys. "extend" is Shift. Returns NO when nothing changed. With
+ * nothing selected an icon view selects its first item (the top-left
+ * icon, items being in reading order) with any arrow, a list its first
+ * row with Down and its last row with Up. */
 - (BOOL)moveInDirection:(FSNSelectionDirection)direction extend:(BOOL)extend;
 
 /* Option-Up and Option-Down in a list. */
@@ -130,7 +139,14 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 - (BOOL)typeSelect:(NSString *)characters atTime:(NSTimeInterval)time;
 - (void)resetTypeSelect;
 
-/* Tab and Shift-Tab: the next or previous item in name order. */
+/* YES while a key typed at "time" would extend the name being typed.
+ * Space only types then, as part of a name like "my doc"; on its own it
+ * stays the key that looks inside the selection, and typeSelect: ignores
+ * a space that would start a name. */
+- (BOOL)isTypingAtTime:(NSTimeInterval)time;
+
+/* Tab and Shift-Tab: the next or previous item in name order, which is
+ * FSNCompareNames, the order the views sort by name in. */
 - (BOOL)selectNextInNameOrder:(BOOL)forward;
 
 - (BOOL)selectAllItems;
@@ -140,15 +156,24 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
 - (void)selectOnly:(id)item;
 
 /* The neighbor of rects[index] in "direction" among "count" item rects,
- * or NSNotFound. Only items in the same row (Left, Right) or the same
- * column (Up, Down) count, so moving never wraps; rows and columns are
- * matched by overlapping rects. "flipped" is the view's -isFlipped. */
+ * or NSNotFound. The nearest item in the same row (Left, Right) or the
+ * same column (Up, Down) wins, rows and columns matched by overlapping
+ * rects; without one, the nearest item within 45 degrees of the arrow, for
+ * icons placed by hand. Nothing further aside counts, so moving never
+ * wraps. "flipped" is the view's -isFlipped. */
 + (NSUInteger)indexOfNeighborOfRect:(NSUInteger)index
                             inRects:(const NSRect *)rects
                               count:(NSUInteger)count
                           direction:(FSNSelectionDirection)direction
                             flipped:(BOOL)flipped;
 
+@end
+
+/* A view whose clicks and keys go through a selection model. The window
+ * asks its focused view, whatever kind it is, whether a name is being typed
+ * before the Space bar looks inside. */
+@protocol FSNSelectionModelOwner
+- (FSNSelectionModel *)selectionModel;
 @end
 
 #endif

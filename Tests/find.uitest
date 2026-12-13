@@ -1,21 +1,23 @@
 #!/usr/bin/env run_uitest
-# Search: the File > Find command must open the search window ("Dateisuche" on
-# a German Workspace, matched through the localized "Suche") and close it
-# again.
+# Search: File > Find must show the search bar in the front folder window,
+# and closing that window must end the search with it.
 #
-# Leaves the computer as it was found: the search window is closed at the end.
+# Leaves the computer as it was found: the window it opens is closed again.
 #
 # Run with: run_uitest Tests/find.uitest
 activate application "Workspace"
 
+select menu "Go/Documents"
+wait until window "Documents"
+
 select menu "File/Find"
-# The window-list match is transient on slow/loaded VMs (the find window
-# appears then vanishes again within ~70ms).  Wait on the widget tree - the
-# Search button inside the window - so we only succeed once the window is
-# actually built and stable, not merely mapped.
-wait until button "Search" in window "Finder" timeout 20s
-assert button "Search" in window "Finder"
-close window "Finder"
-wait until not exists window "Finder"
+# The bar is built in the window that was in front; its Save button shows
+# that the search is on.
+wait until button "Save" timeout 20s
+assert button "Stop"
+# The window is now named after the search, which a script cannot spell in
+# every language, so it is closed as the front window.
+select menu "File/Close Window"
+wait until not exists button "Save"
 
 log "find stable"

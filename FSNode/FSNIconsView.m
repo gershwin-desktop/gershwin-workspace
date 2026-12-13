@@ -35,6 +35,7 @@
 #import "FSNIcon.h"
 #import "FSNArrangement.h"
 #import "FSNFunctions.h"
+#import "FSNContainerSupport.h"
 #import "FSNMetadataProvider.h"
 #import "FSNLocationFile.h"
 #import "FSNIconPositionStore.h"
@@ -55,6 +56,9 @@
  * Matches the 128px column spacing (96px icon + 32px gap) used by DS_Store.
  * Must be separate from X_MARGIN — see above. */
 #define COLUMN_GAP_X (32)
+/* Between the names of two neighbouring icons with the names under them:
+ * the names take the rest of the room between the columns. */
+#define LABEL_GAP_X (4)
 #define Y_MARGIN (12)
 
 #define EDIT_MARGIN (4)
@@ -95,6 +99,13 @@ static void GWHighlightFrameRect(NSRect aRect)
 
 const int FSNMinLabelTextSize = 10;
 const int FSNMaxLabelTextSize = 16;
+
+@interface FSNIconsView () <FSNSelectionKeyView>
+- (NSMutableDictionary *)iconsByPath;
+- (void)selectRepsWithPaths:(NSSet *)paths;
+- (void)removeRepsOfSubnodePaths:(NSArray *)paths;
+- (void)rememberPosition:(NSPoint)viewCenter forFile:(NSString *)name;
+@end
 
 @implementation FSNIconsView
 
@@ -139,6 +150,20 @@ const int FSNMaxLabelTextSize = 16;
   [super dealloc];
 }
 
+/* The window's first key view loop runs through the icons, so this view's
+ * next key view is an icon.  An icon taken out, when another folder is shown,
+ * can outlive the view in the selection, and is freed only while the clip
+ * view lets go of this view: NSClipView then hands the stale icon on as its
+ * own next key view, and closing the window crashed. */
+- (void)willRemoveSubview:(NSView *)subview
+{
+  if ([self nextKeyView] == subview)
+    {
+      [self setNextKeyView: nil];
+    }
+  [super willRemoveSubview: subview];
+}
+
 - (id)init
 {
   self = [super init];
@@ -180,6 +205,8 @@ const int FSNMaxLabelTextSize = 16;
       defentry = [defaults objectForKey: @"iconposition"];
       iconPosition = defentry ? [defentry intValue] : DEF_ICN_POS;
 
+      wrapsLabels = [self wrapsLabelsDefault];
+
       /* Baseline for defaultsChanged: - only a real change of the extension
        * display mode warrants relabeling every icon. */
       lastDisplayMode = GSCurrentExtensionDisplayMode();
@@ -219,7 +246,6 @@ const int FSNMaxLabelTextSize = 16;
 
       [self registerForDraggedTypes: [NSArray arrayWithObjects:
 						NSFilenamesPboardType,
-					      @"GWLSFolderPboardType",
 					      @"GWRemoteFilenamesPboardType",
 					      NSURLPboardType,
 					      NSStringPboardType,
@@ -228,6 +254,11 @@ const int FSNMaxLabelTextSize = 16;
       /* Enable resize notification so resizeWithOldSuperviewSize:
        * (which calls tile) is actually invoked. */
       [self setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+      /* Every layout pass places the icons itself.  Resized along with
+       * this view as well, each icon laid itself out again for nothing on
+       * every step of a window resize, thousands of times over in a big
+       * folder. */
+      [self setAutoresizesSubviews: NO];
 
       [[NSNotificationCenter defaultCenter]
         addObserver: self
@@ -241,8 +272,9 @@ const int FSNMaxLabelTextSize = 16;
 
 - (void)defaultsChanged:(NSNotification *)not
 {
-  /* Only the filename-extension display mode changes what the icons show
-   * here (display names); icon size, label size and position are applied
+  /* Only the filename-extension display mode and whether long names go on
+   * two lines (each a no-op while unchanged) change what the icons show
+   * here; icon size, label size and position are applied
    * through their targeted setters.  Unrelated defaults writes - viewer
    * windows persisting per-folder state on open, navigation and close,
    * window geometry saves - land on this notification too, and re-tiling
@@ -250,6 +282,7 @@ const int FSNMaxLabelTextSize = 16;
    * made it flicker for nothing. */
   GSFilenameExtensionDisplayMode mode = GSCurrentExtensionDisplayMode();
 
+  [self setWrapsLabels: [self wrapsLabelsDefault]];
   if (mode == lastDisplayMode)
     {
       return;
@@ -362,6 +395,23 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 	}
     }
 
+  /* A name under its icon may be as wide as the columns are apart, less a
+   * small gap, so two word names such as "System Preferences" fit whole;
+   * the icons stand where they did. */
+  if (iconPosition == NSImageAbove)
+    {
+      CGFloat pitch = (gridSpacing > gridSize.width) ? gridSpacing
+                                                      : gridSize.width + COLUMN_GAP_X;
+
+      gridSize.width = MAX (gridSize.width, pitch - LABEL_GAP_X);
+    }
+
+  /* The second line of a long name; see -[FSNIcon setWrapsLabel:]. */
+  if ([self iconsWrapLabels])
+    {
+      gridSize.height += FSNWrappedLinePitch (labelFont);
+    }
+
   // Add extra height matching FSNIcon's lblmargin/2 + 2 padding
   gridSize.height += lblmargin / 2 + 2;
 
@@ -389,7 +439,11 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 {
   CGFloat width = [self gridCellSize].width;
 
-  return (gridSpacing > width) ? gridSpacing - width : (CGFloat)COLUMN_GAP_X;
+  if (gridSpacing > width)
+    {
+      return gridSpacing - width;
+    }
+  return (iconPosition == NSImageAbove) ? (CGFloat)LABEL_GAP_X : (CGFloat)COLUMN_GAP_X;
 }
 
 - (void)setGridSpacing:(CGFloat)spacing
@@ -414,6 +468,55 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 {
   [icon setShowsItemInfo: showsItemInfo];
   [icon setShowsPreview: showsIconPreview];
+  [icon setWrapsLabel: [self iconsWrapLabels]];
+}
+
+/* The width an icon's name takes on one line; a name that goes on two
+ * when it is too wide never takes more than its cell. */
+- (CGFloat)labelWidthOfIcon:(FSNIcon *)icon inCellOfWidth:(CGFloat)cellWidth
+{
+  CGFloat width = [icon labelTextWidth];
+
+  return [icon wrapsLabel] ? MIN(width, cellWidth) : width;
+}
+
+- (BOOL)wrapsLabelsDefault
+{
+  id value = [[NSUserDefaults standardUserDefaults] objectForKey:FSNWrapsIconLabelsDefaultsKey];
+
+  return (value == nil) || [value boolValue];
+}
+
+/* Only a name under its icon has the room of a second line. */
+- (BOOL)iconsWrapLabels
+{
+  return wrapsLabels && iconPosition == NSImageAbove;
+}
+
+- (void)applyWrapsLabelsToIcons
+{
+  NSUInteger i;
+
+  _gridCached = NO;
+  [self calculateGridSize];
+  for (i = 0; i < [icons count]; i++) {
+    [[icons objectAtIndex:i] setWrapsLabel:[self iconsWrapLabels]];
+  }
+  [self tile];
+}
+
+- (void)setWrapsLabels:(BOOL)flag
+{
+  if (wrapsLabels == flag) {
+    return;
+  }
+  wrapsLabels = flag;
+  [self applyWrapsLabelsToIcons];
+}
+
+- (BOOL)wrapsLabels
+{
+  return wrapsLabels;
 }
 
 - (void)setShowsItemInfo:(BOOL)flag
@@ -490,35 +593,16 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 
 - (NSPoint)scrollPosition
 {
-  NSRect visible = [self visibleRect];
-  NSRect all = [self bounds];
-
-  return NSMakePoint(NSMinX(visible) - NSMinX(all),
-                     [self isFlipped] ? NSMinY(visible) - NSMinY(all)
-                                      : NSMaxY(all) - NSMaxY(visible));
+  return FSNScrollPositionOfView (self);
 }
 
 /* Scroll so that _savedScroll is the corner of the visible part, held inside
  * the content. */
 - (void)applySavedScroll
 {
-  NSScrollView *scroll = [self enclosingScrollView];
-  NSClipView *clip = [scroll contentView];
-  NSRect all = [self bounds];
-  NSSize visible = [clip bounds].size;
-  CGFloat x, top, y;
-
-  if (clip == nil)
-    return;
-
-  x = MIN (MAX (_savedScroll.x, 0), MAX (NSWidth(all) - visible.width, 0));
-  top = MIN (MAX (_savedScroll.y, 0), MAX (NSHeight(all) - visible.height, 0));
-  y = [self isFlipped] ? NSMinY(all) + top : NSMaxY(all) - top - visible.height;
-
   /* Not the user scrolling, so it must not end the hold on the position. */
   _applyingScroll = YES;
-  [clip scrollToPoint: [clip constrainScrollPoint: NSMakePoint(NSMinX(all) + x, y)]];
-  [scroll reflectScrolledClipView: clip];
+  FSNScrollViewToPosition (self, _savedScroll);
   _applyingScroll = NO;
 }
 
@@ -551,14 +635,13 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 - (void)tilePass
 {
   CREATE_AUTORELEASE_POOL (pool);
-  NSUInteger count = [icons count];
-  NSUInteger i;
   /* The area of the superview, in the coordinates this view's frame is
    * given in - used to fill the parent on the desktop (no scroll view).  Not
    * its frame: at a scale factor other than 1 that is in the window's
    * pixels, and the desktop came out taller than the screen. */
   NSRect svr = [[self superview] bounds];
 
+  _tiledVisibleSize = [self visibleSizeForLayout];
   [self calculateGridSize];
 
   /* Cache grid cell dimensions on the first call so they stay consistent
@@ -620,17 +703,15 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
     SETRECT (self, 0, 0, maxX, fh);
   }
 
-  /* Tile each icon's internal layout (highlight, label, icon image). */
-  for (i = 0; i < count; i++)
-    [[icons objectAtIndex: i] tile];
-
-  /* Every layout scrolls to the selection or the top, which would undo a
-   * position the owner restored; that one holds until the user scrolls. */
+  /* A position the owner restored holds until the user scrolls; so does the
+   * start of a folder just shown, which the first layouts move as the view
+   * finds its size.  Past that, a layout - a file created, a window resized -
+   * leaves the scroll position to the user. */
   if (_hasSavedScroll)
     {
       [self applySavedScroll];
     }
-  else
+  else if (_scrollsToStart)
   {
     NSArray *selection = [self selectedReps];
     _applyingScroll = YES;
@@ -653,10 +734,36 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
   RELEASE (pool);
 }
 
-/* Layout policy for every view: honored icons (desktop, spatial) are placed
- * at their saved iloc mapped through -viewCenterForIlocCenter:; unhonored
- * icons (browser) and any unplaced icon flow into the next free grid cell and
- * reflow to the width.  Subclasses pick their behavior via -isFlipped,
+/* The key a grid cell has in the sets of taken cells -layoutIcons keeps:
+ * the cell itself as a number, so the sets hold no objects.  Every layout
+ * looks up two of them per icon; as objects they were allocated anew each
+ * time, thousands per step of a window resize in a big folder.  0 stands
+ * for no cell, which an integer hash table cannot hold. */
+static uintptr_t
+FSNGridCellKey(FSNGridCell cell)
+{
+  return (((uintptr_t)(uint32_t)cell.col << 32) | (uint32_t)cell.row) + 1;
+}
+
+/* The key of the grid cell a center falls in; 0 off the grid. */
+- (uintptr_t)cellKeyForCenter:(NSPoint)center cellSize:(NSSize)cellSize origin:(NSPoint)origin
+{
+  FSNGridCell cell = [self gridCellForCenter: center
+                                    cellSize: cellSize
+                                        gapX: _cachedGapX
+                                      origin: origin];
+
+  if (FSNGridCellsEqual(cell, FSNGridCellNone))
+    {
+      return 0;
+    }
+  return FSNGridCellKey(cell);
+}
+
+/* Layout policy for every view: honored icons (desktop, folder windows) are
+ * placed at their saved iloc mapped through -viewCenterForIlocCenter:;
+ * arranged icons, the icons of a view that honors no positions and any
+ * unplaced icon flow into the next free grid cell and reflow to the width.  Subclasses pick their behavior via -isFlipped,
  * -honorsSavedPositions, the iloc<->view mapping and -gridOriginForLayout —
  * none override this method.  Sets each icon's frame and reports the content
  * extent in _contentExtent. */
@@ -670,9 +777,9 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
    * rather than the superview frame which can lag. */
   CGFloat visibleWidth = [self windowContentWidthForLayout];
 
-  /* Browser icon views do not honor saved positions — they always auto-grid
-   * and reflow to the current width.  Position-honoring views (desktop, and
-   * the spatial view via its own override) keep their icons put. */
+  /* A view that honors no saved positions always auto-grids and reflows to
+   * the current width.  Position-honoring views (the desktop and folder
+   * windows of either kind) keep their icons put. */
   BOOL honor = [self honorsSavedPositions];
 
   /* An arrangement owns the order of the icons, so what the user dragged
@@ -694,7 +801,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
   FSNPlacementEnumerator *autoEnumerator = nil;
   FSNPlacementEnumerator *overflowEnumerator = nil;
   NSUInteger autoCols = 0, autoRows = 0;
-  NSMutableSet *occupiedCells = nil;
+  NSHashTable *occupiedCells = NULL;
   NSPoint autoGOrigin = NSZeroPoint;
   CGFloat autoCellW = 0, autoCellH = 0, autoGapX = 0;
   BOOL autoInitDone = NO;
@@ -713,6 +820,36 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
    * placement, guaranteeing it stays visible. */
   BOOL scrollHosted = ([self enclosingScrollView] != nil);
   NSRect usableRect = [self usableContentRect];
+
+  /* The cells of icons whose position was saved (by the user, or read from
+   * disk).  A position the view only recorded for an icon it placed itself
+   * gives way to them: a disk shown on the desktop before the desktop's
+   * files were read took the first free cell, and the file saved in that
+   * cell then came up on top of it. */
+  NSHashTable *savedCells = NSCreateHashTable (NSIntegerHashCallBacks, count);
+  NSSize layoutCellSize = _cachedCellSize;
+  NSPoint layoutOrigin = [self gridOriginForLayout];
+  if (useSaved)
+    {
+      for (i = 0; i < count; i++)
+        {
+          FSNIcon *icon = [icons objectAtIndex: i];
+          FSNIconItemData *data = [icon placementData];
+
+          if (data.placementMode == FSNIconPlacementModeManual && data.ilocPosition.x >= 0)
+            {
+              NSPoint center = [self viewCenterForIlocCenter: data.ilocPosition];
+              NSValue *snap = [snappedCenters objectForKey: [[icon node] lastPathComponent]];
+              uintptr_t key;
+
+              if (snap)
+                center = [snap pointValue];
+              key = [self cellKeyForCenter: center cellSize: layoutCellSize origin: layoutOrigin];
+              if (key != 0)
+                NSHashInsert (savedCells, (void *)key);
+            }
+        }
+    }
 
   for (i = 0; i < count; i++)
     {
@@ -738,7 +875,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
       if (data.placementMode == FSNIconPlacementModeManual
           && [icon respondsToSelector: @selector(labelTextWidth)])
         {
-          float labelW = [icon labelTextWidth];
+        float labelW = [self labelWidthOfIcon:icon inCellOfWidth:frameW];
           float maxW = _cachedCellSize.width * 2;
           if (labelW > frameW)
             frameW = (labelW < maxW) ? labelW : maxW;
@@ -759,6 +896,16 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
           cellOrigin.y = center.y - (_cachedCellSize.height / 2);
           placedCenter = center;
           placed = YES;
+
+          uintptr_t key = [self cellKeyForCenter: center
+                                        cellSize: layoutCellSize
+                                          origin: layoutOrigin];
+          if (data.placementMode != FSNIconPlacementModeManual && key != 0
+              && NSHashGet (savedCells, (void *)key) != NULL)
+            {
+              placed = NO;
+              [customIconPositions removeObjectForKey: filename];
+            }
         }
       else if (useSaved && data.placementMode == FSNIconPlacementModeManual
                && data.ilocPosition.x >= 0)
@@ -875,7 +1022,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
                * position is honored, so no cell is occupied by one (stale
                * MANUAL flags or customIconPositions entries must not punch
                * phantom holes in the reflow grid). */
-              occupiedCells = [[NSMutableSet alloc] init];
+              occupiedCells = NSCreateHashTable (NSIntegerHashCallBacks, count);
               if (useSaved)
                 {
               NSUInteger j;
@@ -912,10 +1059,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
                       if (!FSNGridCellsEqual(ocell, FSNGridCellNone)
                           && ocell.col < nCols && ocell.row < nRows)
                         {
-                          [occupiedCells addObject:
-                            [NSString stringWithFormat: @"%lu:%lu",
-                                       (unsigned long)ocell.col,
-                                       (unsigned long)ocell.row]];
+                          NSHashInsert (occupiedCells, (void *)FSNGridCellKey(ocell));
                         }
                     }
                 }
@@ -930,14 +1074,12 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
             BOOL found = NO;
             while ([autoEnumerator nextCell: &cell])
               {
-                NSString *cellKey = [NSString stringWithFormat: @"%lu:%lu",
-                                              (unsigned long)cell.col,
-                                              (unsigned long)cell.row];
-                if ([occupiedCells containsObject: cellKey])
+                void *cellKey = (void *)FSNGridCellKey(cell);
+                if (NSHashGet (occupiedCells, cellKey) != NULL)
                   continue;
 
                 /* Mark this cell as taken for subsequent AUTO-mode icons. */
-                [occupiedCells addObject: cellKey];
+                NSHashInsert (occupiedCells, cellKey);
 
                 NSPoint center = [self centerForGridCell: cell
                                                 cellSize: NSMakeSize(autoCellW, autoCellH)
@@ -1036,7 +1178,9 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 
   [autoEnumerator release];
   [overflowEnumerator release];
-  [occupiedCells release];
+  if (occupiedCells != NULL)
+    NSFreeHashTable (occupiedCells);
+  NSFreeHashTable (savedCells);
 
   if (irects)
     NSZoneFree (NSDefaultMallocZone(), irects);
@@ -1107,11 +1251,18 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
   return result;
 }
 
+/* An icon in full view stays where it is: scrolling the window under it
+ * would move what the user is looking at.  One partly hidden is brought in
+ * with some room beyond it, so it does not end on the edge. */
 - (void)scrollIconToVisible:(FSNIcon *)icon
 {
   NSRect irect = [icon frame];
   float border = floor(irect.size.height * 0.2);
 
+  if (NSContainsRect([self visibleRect], irect))
+    {
+      return;
+    }
   irect.origin.y -= border;
   irect.size.height += border * 2;
   [self scrollRectToVisible: irect];
@@ -1336,8 +1487,8 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 {
   /* Persist the auto-assigned positions of icons just added to an already-open
    * window, so a newly created/dropped file keeps its spot on reopen.  Only
-   * position-honoring views (spatial, desktop) persist; the browser reflows
-   * and stores nothing.  The iloc was recorded into customIconPositions during
+   * position-honoring views (folder windows, desktop) persist; a view that
+   * reflows stores nothing.  The iloc was recorded into customIconPositions during
    * the preceding tile's layout; group by folder and hand off to the injected
    * store (same write home as drags).  A no-op when nothing was placed, so the
    * common bulk case (folder open) writes nothing here. */
@@ -1393,7 +1544,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 /* Both directions go through the single canonical transform (FSNFunctions).
  * refHeight is this view's own content height and the flip is its own, so the
  * mapping is fully determined by the view — no window/host dependency.  A
- * flipped subclass (GWSpatialIconsView) needs no override: the flip branch is
+ * flipped subclass (GWViewerIconsView) needs no override: the flip branch is
  * the identity it used to hard-code. */
 - (NSPoint)ilocCenterForViewCenter:(NSPoint)center
 {
@@ -1430,15 +1581,10 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
        * canonical iloc representation (view coords mapped through the
        * overridable conversion) and sync customIconPositions so the next
        * tile uses the dragged position, not a stale one. */
-      NSPoint ilocPoint = [self ilocCenterForViewCenter: point];
-      data.ilocPosition = ilocPoint;
+      data.ilocPosition = [self ilocCenterForViewCenter: point];
       data.placementMode = FSNIconPlacementModeManual;
 
-      NSString *name = [[icon node] lastPathComponent];
-      if (!customIconPositions)
-        customIconPositions = [[NSMutableDictionary alloc] init];
-      [customIconPositions setObject: [NSValue valueWithPoint: ilocPoint]
-                              forKey: name];
+      [self rememberPosition: point forFile: [[icon node] lastPathComponent]];
     }
 
   /* ---- Pass 2: single tile ---- */
@@ -1503,9 +1649,6 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
   if ([self honorsSavedPositions] == NO || [names count] == 0)
     return;
 
-  if (customIconPositions == nil)
-    customIconPositions = [[NSMutableDictionary alloc] init];
-
   /* The same area -layoutIcons measures a stored position against: a view
      that cannot scroll drops positions outside it and falls back to the
      grid, so placing one there would be pointless. */
@@ -1526,9 +1669,7 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
       NSSize adjust = FSNClampedGroupDelta(cell, area, NSZeroSize);
       NSPoint center = NSMakePoint(x + adjust.width, y + adjust.height);
 
-      [customIconPositions setObject:
-	 [NSValue valueWithPoint: [self ilocCenterForViewCenter: center]]
-			      forKey: [names objectAtIndex: i]];
+      [self rememberPosition: center forFile: [names objectAtIndex: i]];
 
       x += cellW + _cachedGapX;
       if ((x + cellW / 2) > NSMaxX(area))
@@ -1537,6 +1678,50 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 	  y += [self isFlipped] ? cellH : -cellH;
 	}
     }
+}
+
+/* The one place a view center becomes the stored position of a file, for
+ * an icon placed now or one a file operation is about to bring in. */
+- (void)rememberPosition:(NSPoint)viewCenter forFile:(NSString *)name
+{
+  if (customIconPositions == nil)
+    customIconPositions = [[NSMutableDictionary alloc] init];
+  [customIconPositions setObject: [NSValue valueWithPoint: [self ilocCenterForViewCenter: viewCenter]]
+                          forKey: name];
+}
+
+/* The copies are named before the operation makes them, the same way it
+ * will (FSNNameForCopyOfName), so that each is known by name when the
+ * watcher reports it and lands where its icon was let go.  The originals are
+ * left alone. */
+- (void)duplicateIcons:(NSArray *)iconList toCenterPoints:(NSArray *)points
+{
+  NSString *folder = [node path];
+  NSBundle *strings = [NSBundle mainBundle];
+  NSMutableArray *files = [NSMutableArray arrayWithCapacity: [iconList count]];
+  NSMutableDictionary *opDict = [NSMutableDictionary dictionaryWithCapacity: 4];
+  NSUInteger i;
+
+  if ([iconList count] == 0 || [points count] != [iconList count])
+    return;
+
+  for (i = 0; i < [iconList count]; i++)
+    {
+      NSString *name = [[[iconList objectAtIndex: i] node] name];
+
+      [files addObject: name];
+      if ([self honorsSavedPositions])
+        {
+          [self rememberPosition: [[points objectAtIndex: i] pointValue]
+                         forFile: FSNNameForCopyOfName(name, folder, strings)];
+        }
+    }
+
+  [opDict setObject: NSWorkspaceDuplicateOperation forKey: @"operation"];
+  [opDict setObject: folder forKey: @"source"];
+  [opDict setObject: folder forKey: @"destination"];
+  [opDict setObject: files forKey: @"files"];
+  [desktopApp performFileOperation: opDict];
 }
 
 /* The part of "a" that "b" does not cover, as up to four rects. */
@@ -1644,14 +1829,22 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (BOOL)pathsAreAllOurIcons:(NSArray *)paths
 {
+  NSDictionary *byPath;
   NSUInteger i;
 
   if ([paths count] == 0)
-    return NO;
-
-  for (i = 0; i < [paths count]; i++)
-    if ([self repOfSubnodePath: [paths objectAtIndex: i]] == nil)
+    {
       return NO;
+    }
+
+  byPath = [self iconsByPath];
+  for (i = 0; i < [paths count]; i++)
+    {
+      if ([byPath objectForKey: [paths objectAtIndex: i]] == nil)
+        {
+          return NO;
+        }
+    }
 
   return YES;
 }
@@ -1666,6 +1859,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
  * while the spatial view refused it and left the icons where they were. */
 - (BOOL)repositionIconsOfPaths:(NSArray *)paths atDropPoint:(NSPoint)winPoint
 {
+  NSDictionary *byPath;
   NSMutableArray *dropped;
   NSMutableArray *centers;
   NSRect group = NSZeroRect;
@@ -1676,10 +1870,11 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   if ([self honorsSavedPositions] == NO || [self pathsAreAllOurIcons: paths] == NO)
     return NO;
 
+  byPath = [self iconsByPath];
   dropped = [NSMutableArray arrayWithCapacity: [paths count]];
   for (i = 0; i < [paths count]; i++)
     {
-      FSNIcon *icon = [self repOfSubnodePath: [paths objectAtIndex: i]];
+      FSNIcon *icon = [byPath objectForKey: [paths objectAtIndex: i]];
 
       group = (i == 0) ? [icon frame] : NSUnionRect(group, [icon frame]);
       [dropped addObject: icon];
@@ -2094,7 +2289,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
         CGFloat fw = cellW;
         if ([icon respondsToSelector: @selector(labelTextWidth)])
           {
-            CGFloat lw = [icon labelTextWidth];
+          CGFloat lw = [self labelWidthOfIcon:icon inCellOfWidth:cellW];
             CGFloat maxW = cellW * 2;
             fw = (lw < maxW) ? lw : maxW;
           }
@@ -2334,136 +2529,53 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 }
 
-- (void)scrollToEdge:(BOOL)top
-{
-  NSRect b = [self bounds];
-  BOOL atMaxY = (top != [self isFlipped]);
-
-  [self scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
-}
-
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
   NSUInteger flags = [theEvent modifierFlags];
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
-  unichar character = 0;
-  NSRect vRect, hiddRect;
-  NSPoint p;
-  float x, y, w, h;
+  unichar character = [characters length] ? [characters characterAtIndex: 0] : 0;
   FSNSelectionDirection direction;
-
-  if ([characters length] > 0)
-    character = [characters characterAtIndex: 0];
 
   switch (character)
     {
-    case NSPageUpFunctionKey:
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      /* Up is toward smaller y in a flipped view (browser, spatial). */
-      y = [self isFlipped] ? p.y - vRect.size.height : p.y + vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
-      return;
-
-    case NSPageDownFunctionKey:
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      y = [self isFlipped] ? p.y + vRect.size.height : p.y - vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
-      return;
-
-    /* Home and End only scroll; the selection stays. */
-    case NSHomeFunctionKey:
-      [self scrollToEdge: YES];
-      return;
-
-    case NSEndFunctionKey:
-      [self scrollToEdge: NO];
-      return;
-
     case NSUpArrowFunctionKey:
     case NSDownArrowFunctionKey:
     case NSLeftArrowFunctionKey:
     case NSRightArrowFunctionKey:
       /* Command-Up and Command-Down open things, Control-arrows scroll:
-	 both belong to whoever handles them further up. */
+         both belong to whoever handles them further up. */
       if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
+        {
+          break;
+        }
       if (character == NSUpArrowFunctionKey)
-        direction = FSNSelectionDirectionUp;
+        {
+          direction = FSNSelectionDirectionUp;
+        }
       else if (character == NSDownArrowFunctionKey)
-        direction = FSNSelectionDirectionDown;
+        {
+          direction = FSNSelectionDirectionDown;
+        }
       else if (character == NSLeftArrowFunctionKey)
-        direction = FSNSelectionDirectionLeft;
+        {
+          direction = FSNSelectionDirectionLeft;
+        }
       else
-        direction = FSNSelectionDirectionRight;
+        {
+          direction = FSNSelectionDirectionRight;
+        }
       [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
         return [model moveInDirection: direction extend: extend];
       }];
       return;
 
-    case NSCarriageReturnCharacter:
-    case NSEnterCharacter:
-      {
-	NSArray *selected = [self selectedReps];
-
-	/* Return renames, as in the reference; opening is Command-Down and
-	   Command-O. */
-	if ([FSNRenamePolicy keyStartsRenaming: character
-				     modifiers: FSNSelectionModifiersFromEventFlags(flags)
-				selectionCount: [selected count]])
-	  {
-	    if ([[FSNRenameController sharedController]
-		  beginRenameOfRep: [selected lastObject] inHost: self] == NO)
-	      NSBeep();
-	    return;
-	  }
-	if (flags & (NSAlternateKeyMask | NSControlKeyMask))
-	  [self openSelectionInNewViewer: YES];
-	return;
-      }
-
-    /* Tab walks the names instead of leaving the view, as in the
-       reference, whose sidebar never takes the focus. */
-    case NSTabCharacter:
-    case NSBackTabCharacter:
-      if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model selectNextInNameOrder: (character == NSTabCharacter && extend == NO)];
-      }];
-      return;
-
-    case 0x01B: // Escape
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        [model resetTypeSelect];
-        return [model deselectAllItems];
-      }];
-      return;
-
     default:
+      if (FSNHandleContainerKey (self, self, theEvent))
+        {
+          return;
+        }
       break;
-    }
-
-  if (character >= 0x20 && character < 0xF700
-      && (flags & (NSCommandKeyMask | NSControlKeyMask)) == 0)
-    {
-      NSString *typed = characters;
-      NSTimeInterval when = [theEvent timestamp];
-
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model typeSelect: typed atTime: when];
-      }];
-      return;
     }
 
   [super keyDown: theEvent];
@@ -2608,7 +2720,20 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
  * and content positioning are correct for the new visible area. */
 - (void)clipViewFrameDidChange:(NSNotification *)notif
 {
+  /* The clip view has resized this view already, which laid it out for
+   * the new size; a second pass for the same size would only double what
+   * every step of a window resize costs. */
+  if (NSEqualSizes([self visibleSizeForLayout], _tiledVisibleSize))
+    {
+      return;
+    }
   [self tile];
+}
+
+/* What a layout pass depends on of the space it is shown in. */
+- (NSSize)visibleSizeForLayout
+{
+  return NSMakeSize([self windowContentWidthForLayout], [self visibleContentHeightForLayout]);
 }
 
 /* Called when the enclosing NSClipView scrolls: decorate icons that just
@@ -2618,7 +2743,10 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   /* Scrolling by the user (or by anything but this view's own layout) means
    * the restored position is no longer wanted. */
   if (_applyingScroll == NO)
-    _hasSavedScroll = NO;
+    {
+      _hasSavedScroll = NO;
+      _scrollsToStart = NO;
+    }
   [self decorateVisibleIcons];
 }
 
@@ -2721,6 +2849,98 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   return YES;
 }
 
+
+/* Operations on many items look each one up in a table built once.  Asking
+ * -repOfSubnode: for every item compares it with all the icons, which in a
+ * folder of thousands of files took seconds for one reload or selection. */
+- (NSMutableDictionary *)iconsByPath
+{
+  NSMutableDictionary *byPath = [NSMutableDictionary dictionaryWithCapacity: [icons count]];
+  NSUInteger i = [icons count];
+
+  /* Backwards, so that of two icons for one path the first wins, as it does
+   * for -repOfSubnodePath:. */
+  while (i-- > 0)
+    {
+      FSNIcon *icon = [icons objectAtIndex: i];
+      NSString *path = [[icon node] path];
+
+      if (path != nil)
+        {
+          [byPath setObject: icon forKey: path];
+        }
+    }
+  return byPath;
+}
+
+/* Selects exactly the icons whose paths are in the set. */
+- (void)selectRepsWithPaths:(NSSet *)paths
+{
+  NSUInteger i;
+
+  selectionMask = NSSingleSelectionMask;
+  selectionMask |= FSNCreatingSelectionMask;
+
+  [self unselectOtherReps: nil];
+
+  selectionMask = FSNMultipleSelectionMask;
+  selectionMask |= FSNCreatingSelectionMask;
+
+  for (i = 0; i < [icons count]; i++)
+    {
+      FSNIcon *icon = [icons objectAtIndex: i];
+
+      if ([paths containsObject: [[icon node] path]])
+        {
+          [icon select];
+        }
+    }
+
+  selectionMask = NSSingleSelectionMask;
+
+  [self selectionDidChange];
+}
+
+/* -removeRepOfSubnodePath: for many paths: the icons are found in one pass
+ * and taken out of the icon list in another, rather than each search and
+ * each removal going through the whole list again. */
+- (void)removeRepsOfSubnodePaths:(NSArray *)paths
+{
+  NSDictionary *byPath = [self iconsByPath];
+  NSHashTable *removed = [NSHashTable hashTableWithOptions:
+                                        NSPointerFunctionsObjectPointerPersonality];
+  NSMutableIndexSet *indexes = [NSMutableIndexSet indexSet];
+  NSUInteger i;
+
+  for (i = 0; i < [paths count]; i++)
+    {
+      NSString *path = [paths objectAtIndex: i];
+      FSNIcon *icon = [byPath objectForKey: path];
+
+      if (icon == nil || [removed containsObject: icon])
+        {
+          continue;
+        }
+      /* As in -removeRepOfSubnode:, a file recreated under the same name
+       * this session is placed afresh. */
+      [customIconPositions removeObjectForKey: [path lastPathComponent]];
+      if (icon == editIcon)
+        {
+          editIcon = nil;
+        }
+      [icon removeFromSuperview];
+      [removed addObject: icon];
+    }
+
+  for (i = 0; i < [icons count]; i++)
+    {
+      if ([removed containsObject: [icons objectAtIndex: i]])
+        {
+          [indexes addIndex: i];
+        }
+    }
+  [icons removeObjectsAtIndexes: indexes];
+}
 @end
 
 
@@ -2739,8 +2959,14 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   [icons removeAllObjects];
   editIcon = nil;
 
+  /* Another folder starts at its top; the same one read again stays where
+   * the user has it. */
+  if ([anode isEqual: node] == NO)
+    {
+      _hasSavedScroll = NO;   /* the position belonged to the old folder */
+      _scrollsToStart = YES;
+    }
   ASSIGN (node, anode);
-  _hasSavedScroll = NO;   /* the position belonged to the old folder */
   generation++;   /* pending loader items for the old contents are stale */
   [self readNodeInfo];
   _gridCached = NO; /* icon properties may have changed */
@@ -2767,8 +2993,8 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 
   /* Restore icon positions from fdLocation xattr and DS_Store Iloc — only for
-   * position-honoring views (desktop, spatial).  Browser icon views auto-grid
-   * and reflow, so they neither read nor apply saved positions.
+   * position-honoring views (the desktop and folder windows).  A view that
+   * honors none auto-grids and reflows, so it neither reads nor applies them.
    * fdLocation (per-file extended attribute) is checked first since it
    * follows the file even when moved; DS_Store is the folder-level fallback.
    * Icons with saved positions get MANUAL placement mode. */
@@ -2829,7 +3055,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       }
   }
 
-  [icons sortUsingSelector: [fsnodeRep compareSelectorForDirectory: [node path]]];
+  [self sortIcons];
   [self tile];
   [self decorateVisibleIcons];
 
@@ -2840,92 +3066,67 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (NSDictionary *)readNodeInfo
 {
-  /* Read per-folder view settings from user defaults only.
-   * Icon positions are restored separately from DS_Store / fdLocation. */
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [node path]];
-  NSDictionary *nodeDict = [defaults dictionaryForKey: prefsname];
+  /* Icon positions are restored separately from DS_Store / fdLocation. */
+  NSDictionary *nodeDict = FSNFolderViewSettings (node);
+  NSString *ext = extInfoType;
+  id entry;
 
-  if (nodeDict)
+  if (nodeDict == nil)
     {
-      id entry = [nodeDict objectForKey: @"iconsize"];
-      iconSize = entry ? [entry intValue] : iconSize;
-
-      entry = [nodeDict objectForKey: @"labeltxtsize"];
-      if (entry)
-	{
-	  labelTextSize = [entry intValue];
-	  ASSIGN (labelFont, [NSFont systemFontOfSize: labelTextSize]);
-	}
-
-      entry = [nodeDict objectForKey: @"iconposition"];
-      iconPosition = entry ? [entry intValue] : iconPosition;
-
-      entry = [nodeDict objectForKey: @"fsn_info_type"];
-      infoType = entry ? [entry intValue] : infoType;
-
-      if (infoType == FSNInfoExtendedType)
-	{
-	  DESTROY (extInfoType);
-	  entry = [nodeDict objectForKey: @"ext_info_type"];
-
-	  ASSIGN (extInfoType, [fsnodeRep validExtendedInfoName: entry]);
-
-	  if (extInfoType == nil)
-	    infoType = FSNInfoNameType;
-	}
+      return nil;
     }
+
+  entry = [nodeDict objectForKey: @"iconsize"];
+  iconSize = entry ? [entry intValue] : iconSize;
+
+  entry = [nodeDict objectForKey: @"labeltxtsize"];
+  if (entry)
+    {
+      labelTextSize = [entry intValue];
+      ASSIGN (labelFont, [NSFont systemFontOfSize: labelTextSize]);
+    }
+
+  entry = [nodeDict objectForKey: @"iconposition"];
+  iconPosition = entry ? [entry intValue] : iconPosition;
+
+  FSNReadFolderInfoType (nodeDict, &infoType, &ext);
+  ASSIGN (extInfoType, ext);
 
   return nodeDict;
 }
 
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk
 {
-  /* Persist per-folder view settings to user defaults only.
-   * Icon positions are stored via DS_Store / fdLocation, not here. */
-  CREATE_AUTORELEASE_POOL(arp);
-  NSMutableDictionary *updatedInfo = nil;
+  /* Icon positions are stored via DS_Store / fdLocation, not here. */
+  NSMutableDictionary *updatedInfo = FSNFolderViewSettingsToChange (node);
 
-  if ([node isValid])
+  if (updatedInfo == nil)
     {
-      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [node path]];
-
-      NSDictionary *prefs = [defaults dictionaryForKey: prefsname];
-      if (prefs)
-        updatedInfo = [prefs mutableCopy];
-      else
-        updatedInfo = [NSMutableDictionary new];
-
-      [updatedInfo setObject: [NSNumber numberWithInt: iconSize]
-                      forKey: @"iconsize"];
-      [updatedInfo setObject: [NSNumber numberWithInt: labelTextSize]
-                      forKey: @"labeltxtsize"];
-      [updatedInfo setObject: [NSNumber numberWithInt: iconPosition]
-                      forKey: @"iconposition"];
-      [updatedInfo setObject: [NSNumber numberWithInt: infoType]
-                      forKey: @"fsn_info_type"];
-
-      if (infoType == FSNInfoExtendedType)
-        [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
-
-      if (ondisk)
-        [defaults setObject: updatedInfo forKey: prefsname];
+      return nil;
     }
 
-  RELEASE (arp);
-  return (AUTORELEASE (updatedInfo));
+  [updatedInfo setObject: [NSNumber numberWithInt: iconSize] forKey: @"iconsize"];
+  [updatedInfo setObject: [NSNumber numberWithInt: labelTextSize] forKey: @"labeltxtsize"];
+  [updatedInfo setObject: [NSNumber numberWithInt: iconPosition] forKey: @"iconposition"];
+  FSNWriteFolderInfoType (updatedInfo, infoType, extInfoType);
+
+  if (ondisk)
+    {
+      FSNSaveFolderViewSettings (updatedInfo, node);
+    }
+  return updatedInfo;
 }
 
 - (void)reloadContents
 {
   NSArray *selection = [self selectedNodes];
   NSMutableArray *opennodes = [NSMutableArray array];
+  NSDictionary *byPath;
   NSUInteger i;
 
-  /* A reload re-reads the directory from disk; drop cached file metadata
-   * so labels/positions reflect any external change. */
-  [[fsnodeRep metadataProvider] invalidateCaches];
+  /* A reload re-reads the directory from disk; drop its cached file
+   * metadata so labels/positions reflect any external change. */
+  [[fsnodeRep metadataProvider] invalidateCachesInDirectory: [node path] names: nil];
 
   RETAIN (selection);
 
@@ -2946,13 +3147,14 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   selectionMask = FSNMultipleSelectionMask;
   selectionMask |= FSNCreatingSelectionMask;
 
+  byPath = [self iconsByPath];
   for (i = 0; i < [selection count]; i++)
     {
       FSNode *nd = [selection objectAtIndex: i];
 
       if ([nd isValid])
 	{
-	  FSNIcon *icon = [self repOfSubnode: nd];
+	  FSNIcon *icon = [byPath objectForKey: [nd path]];
 
 	  if (icon)
 	    {
@@ -2971,7 +3173,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
       if ([nd isValid])
 	{
-	  FSNIcon *icon = [self repOfSubnode: nd];
+	  FSNIcon *icon = [byPath objectForKey: [nd path]];
 
 	  if (icon)
 	    {
@@ -2997,28 +3199,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (void)reloadFromNode:(FSNode *)anode
 {
-  if ([node isEqual: anode])
-    {
-      [self reloadContents];
-
-    }
-  else if ([node isSubnodeOfNode: anode])
-    {
-      NSArray *components = [FSNode nodeComponentsFromNode: anode toNode: node];
-      int i;
-
-      for (i = 0; i < [components count]; i++)
-	{
-	  FSNode *component = [components objectAtIndex: i];
-
-	  if ([component isValid] == NO)
-	    {
-	      component = [FSNode nodeWithPath: [component parentPath]];
-	      [self showContentsOfNode: component];
-	      break;
-	    }
-	}
-    }
+  FSNReloadShownNodeFrom (self, node, anode);
 }
 
 - (FSNode *)baseNode
@@ -3061,85 +3242,47 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (void)nodeContentsDidChange:(NSDictionary *)info
 {
-  NSString *operation = [info objectForKey: @"operation"];
-  NSString *source = [info objectForKey: @"source"];
-  NSString *destination = [info objectForKey: @"destination"];
-  NSArray *files = [info objectForKey: @"files"];
   NSString *ndpath = [node path];
   NSMutableArray *newlyAdded = nil;
+  NSArray *removed, *arrived;
   NSUInteger i;
 
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
-    {
-      files = [NSArray arrayWithObject: [source lastPathComponent]];
-      source = [source stringByDeletingLastPathComponent];
-    }
-
-  if (([ndpath isEqual: source] == NO) && ([ndpath isEqual: destination] == NO))
+  if (FSNOperationChangesInFolder (info, ndpath, &removed, &arrived) == NO)
     {
       [self reloadContents];
       return;
     }
 
-  if ([ndpath isEqual: source])
+  [self removeRepsOfSubnodePaths: [ndpath stringsByAppendingPaths: removed]];
+
+  if ([arrived count] > 0)
     {
-      if ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceDestroyOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]) {
+      NSMutableDictionary *byPath = [self iconsByPath];
 
-	if ([operation isEqual: NSWorkspaceRecycleOperation]) {
-	  files = [info objectForKey: @"origfiles"];
-	}
-
-	for (i = 0; i < [files count]; i++)
-	  {
-	    NSString *fname = [files objectAtIndex: i];
-	    FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	    [self removeRepOfSubnode: subnode];
-	  }
-      }
-    }
-
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
-    {
-      files = [NSArray arrayWithObject: [destination lastPathComponent]];
-      destination = [destination stringByDeletingLastPathComponent];
-    }
-
-  if ([ndpath isEqual: destination]
-      && ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceCopyOperation]
-	  || [operation isEqual: NSWorkspaceLinkOperation]
-	  || [operation isEqual: NSWorkspaceDuplicateOperation]
-	  || [operation isEqual: @"WorkspaceCreateDirOperation"]
-	  || [operation isEqual: @"WorkspaceCreateFileOperation"]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]))
-    {
-      if ([operation isEqual: NSWorkspaceRecycleOperation])
+      for (i = 0; i < [arrived count]; i++)
 	{
-	  files = [info objectForKey: @"files"];
-	}
+	  FSNode *subnode = [FSNode nodeWithRelativePath: [arrived objectAtIndex: i]
+                                                  parent: node];
+	  FSNIcon *icon = [byPath objectForKey: [subnode path]];
 
-      for (i = 0; i < [files count]; i++)
-	{
-	  NSString *fname = [files objectAtIndex: i];
-	  FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	  FSNIcon *icon = [self repOfSubnode: subnode];
+	  if (icon)
+	    {
+	      [icon setNode: subnode];
+	    }
+	  else
+	    {
+	      FSNIcon *added = [self addRepForSubnode: subnode];
 
-	  if (icon){
-	    [icon setNode: subnode];
-	  } else {
-	    FSNIcon *added = [self addRepForSubnode: subnode];
-	    if (added)
-	      {
-		if (!newlyAdded) newlyAdded = [NSMutableArray array];
-		[newlyAdded addObject: added];
-	      }
-	  }
+	      if (added)
+		{
+		  if (!newlyAdded)
+		    {
+		      newlyAdded = [NSMutableArray array];
+		    }
+		  [newlyAdded addObject: added];
+		  [byPath setObject: added forKey: [subnode path]];
+		}
+	    }
 	}
 
       [self sortIcons];
@@ -3151,6 +3294,16 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   [self persistStoredPositionsForIcons: newlyAdded];
   [self setNeedsDisplay: YES];
   [self selectionDidChange];
+  /* Last: a selection change ends a rename, and a new folder's starts
+   * here. */
+  [self selectItemsBroughtInBy: info];
+}
+
+/* Items pasted, dropped, duplicated or put back into the folder shown come
+ * up selected, so the user sees at once what arrived. */
+- (void)selectItemsBroughtInBy:(NSDictionary *)opinfo
+{
+  FSNSelectItemsBroughtIn (self, [node path], opinfo);
 }
 
 - (void)watchedPathChanged:(NSDictionary *)info
@@ -3161,21 +3314,19 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   NSMutableArray *newlyAdded = nil;
   NSUInteger i;
 
-  /* Files under the watched directory changed on disk — drop cached
-   * metadata so re-read reflects the new state. */
-  [[fsnodeRep metadataProvider] invalidateCaches];
+  /* Files under the watched directory changed on disk: drop their cached
+   * metadata (all of the folder's when the event names none) so the
+   * re-read reflects the new state. */
+  [[fsnodeRep metadataProvider] invalidateCachesInDirectory: ndpath names: files];
 
   if ([event isEqual: @"GWFileDeletedInWatchedDirectory"])
     {
-      for (i = 0; i < [files count]; i++)
-	{
-	  NSString *fname = [files objectAtIndex: i];
-	  NSString *fpath = [ndpath stringByAppendingPathComponent: fname];
-	  [self removeRepOfSubnodePath: fpath];
-	}
+      [self removeRepsOfSubnodePaths: [ndpath stringsByAppendingPaths: files]];
     }
   else if ([event isEqual: @"GWFileCreatedInWatchedDirectory"])
     {
+      NSMutableDictionary *byPath = [self iconsByPath];
+
       for (i = 0; i < [files count]; i++)
 	{
 	  NSString *fname = [files objectAtIndex: i];
@@ -3183,7 +3334,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 	  if (subnode && [subnode isValid])
 	    {
-	      FSNIcon *icon = [self repOfSubnode: subnode];
+	      FSNIcon *icon = [byPath objectForKey: [subnode path]];
 
 	      if (icon)
 		{
@@ -3196,6 +3347,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 		    {
 		      if (!newlyAdded) newlyAdded = [NSMutableArray array];
 		      [newlyAdded addObject: added];
+		      [byPath setObject: added forKey: [subnode path]];
 		    }
 		}
 	    }
@@ -3326,7 +3478,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       [icon setIconPosition: iconPosition];
     }
 
-  [self tile];
+    [self applyWrapsLabelsToIcons];
 }
 
 - (NSCellImagePosition)iconPosition
@@ -3508,56 +3660,12 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (void)selectRepsOfSubnodes:(NSArray *)nodes
 {
-  NSUInteger i;
-
-  selectionMask = NSSingleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  [self unselectOtherReps: nil];
-
-  selectionMask = FSNMultipleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  for (i = 0; i < [icons count]; i++)
-    {
-      FSNIcon *icon = [icons objectAtIndex: i];
-
-      if ([nodes containsObject: [icon node]])
-	{
-	  [icon select];
-	}
-    }
-
-  selectionMask = NSSingleSelectionMask;
-
-  [self selectionDidChange];
+  [self selectRepsWithPaths: [NSSet setWithArray: [nodes valueForKey: @"path"]]];
 }
 
 - (void)selectRepsOfPaths:(NSArray *)paths
 {
-  NSUInteger i;
-
-  selectionMask = NSSingleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  [self unselectOtherReps: nil];
-
-  selectionMask = FSNMultipleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  for (i = 0; i < [icons count]; i++)
-    {
-      FSNIcon *icon = [icons objectAtIndex: i];
-
-      if ([paths containsObject: [[icon node] path]])
-	{
-	  [icon select];
-	}
-    }
-
-  selectionMask = NSSingleSelectionMask;
-
-  [self selectionDidChange];
+  [self selectRepsWithPaths: [NSSet setWithArray: paths]];
 }
 
 - (void)selectAll
@@ -3602,8 +3710,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
   else
     {
-      NSRect r = [self frame];
-      [self scrollRectToVisible: NSMakeRect(0, r.size.height - 1, 1, 1)];
+      /* The top is the far end only for an unflipped view; viewer windows
+       * use a flipped one, where this showed the last row on opening. */
+      FSNScrollViewToEdge(self, YES);
     }
 }
 
@@ -3637,22 +3746,41 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   [super viewWillMoveToWindow: newWindow];
 }
 
-/* The name editor lies over the label of the selected icon, so its color is
- * the plate that the icon itself would draw: the same as the highlight around
- * the icon. */
+/* Until renaming starts the name editor lies over the label of the
+ * selected icon, so it has the plate that the icon itself would draw. */
 - (NSColor *)selectionPlateColor
 {
-  return [self drawsSelectionInactive]
-    ? [NSColor secondarySelectedControlColor] : [NSColor selectedControlColor];
+  return FSNSelectionPlateColor (![self drawsSelectionInactive]);
+}
+
+/* A renamed name is typed in black on white, whatever the selection. */
+- (void)styleNameEditorAsPlate:(BOOL)plate
+{
+  if (plate)
+    {
+      /* The plate is the field's background. Set it every time: the theme
+         takes the background from a field made read-only while it is
+         still white, as it is when renaming ends. */
+      [nameEditor setDrawsBackground: YES];
+      [nameEditor setBackgroundColor: [self selectionPlateColor]];
+      [nameEditor setTextColor: [editIcon isLocked]
+                    ? [NSColor disabledControlTextColor]
+                    : FSNSelectionPlateTextColor (![self drawsSelectionInactive])];
+    }
+  else
+    {
+      [nameEditor setBackgroundColor: [NSColor textBackgroundColor]];
+      [nameEditor setTextColor: [NSColor textColor]];
+    }
 }
 
 - (void)keyStateDidChange:(NSNotification *)notification
 {
   NSUInteger i;
 
-  if ([nameEditor superview] == self)
+  if ([nameEditor superview] == self && [nameEditor isEditable] == NO)
     {
-      [nameEditor setBackgroundColor: [self selectionPlateColor]];
+      [self styleNameEditorAsPlate: YES];
       [nameEditor setNeedsDisplay: YES];
     }
 
@@ -3694,7 +3822,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
    every later frame only ever downsamples, which stays sharp, but nothing
    recovers detail a low-resolution source never had.  -dragLookImage is
    the wrong source for that: it is a lockFocus snapshot of the icon's own
-   view (-imageOfCurrentLook), rasterized at whatever pixel density that
+   view (-drawDragLook), rasterized at whatever pixel density that
    lockFocus happened to use, not necessarily this window's real backing
    scale - flying it looked pixelated at GSScaleFactor 1.5 even on the very
    first frame.  A real drag does not make this mistake (FSNIconDragSession.m,
@@ -3720,22 +3848,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 - (NSArray *)flightSourcesForPaths:(NSArray *)paths
 {
   NSArray *reps = [self reps];
-  NSMutableArray *matched = [NSMutableArray arrayWithCapacity: [paths count]];
-  NSUInteger i;
 
-  if (paths == nil)
-    return matched;
-
-  for (i = 0; i < [reps count]; i++)
-    {
-      FSNIcon *icon = [reps objectAtIndex: i];
-      NSString *path = [[icon node] path];
-
-      if (path != nil && [paths containsObject: path])
-        [matched addObject: icon];
-    }
-
-  return [self flightSourcesForReps: matched];
+  return [self flightSourcesForReps:
+                 [reps objectsAtIndexes: FSNIndexesOfRepsAtPaths (reps, paths)]];
 }
 
 - (NSArray *)flightSourcesForReps:(NSArray *)reps
@@ -3951,7 +4066,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       return NO;
     }
 
-  if ([node isWritable] == NO)
+  if ([node isWritableWithAuthorization] == NO)
     {
       return NO;
     }
@@ -4048,7 +4163,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSArray *sourcePaths;
   NSString *basePath;
   NSString *nodePath;
@@ -4082,13 +4196,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
       sourcePaths = [pbDict objectForKey: @"paths"];
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
   else
     {
       return NSDragOperationNone;
@@ -4111,7 +4218,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       return NSDragOperationMove;
     }
 
-  if ([node isWritable] == NO)
+  if ([node isWritableWithAuthorization] == NO)
     {
       return NSDragOperationNone;
     }
@@ -4169,41 +4276,45 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	}
     }
 
+  return [self negotiateDropFromPath: basePath];
+}
+
+- (NSDragOperation)negotiateDropFromPath:(NSString *)basePath
+{
   isDragTarget = YES;
-  forceCopy = NO;
+  forceCopy = FSNDropMustCopy(basePath, [node path]);
+  return [self renegotiateDrop];
+}
 
-  sourceDragMask = dragOperationForCurrentModifierFlags();
+- (NSDragOperation)renegotiateDrop
+{
+  if (isDragTarget == NO)
+    {
+      return NSDragOperationNone;
+    }
+  negotiatedDragOp = FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), forceCopy);
+  return negotiatedDragOp;
+}
 
-  if (sourceDragMask & NSDragOperationMove)
+- (NSString *)fileOperationForDropFromPath:(NSString *)source
+{
+  if ([source isEqual: [desktopApp trashPath]])
     {
-      if ([[NSFileManager defaultManager] isWritableFileAtPath: basePath]
-	  && pathsAreOnSameVolume(basePath, nodePath))
-	{
-	  negotiatedDragOp = NSDragOperationMove;
-	  return NSDragOperationMove;
-	}
-      forceCopy = YES;
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
+      return @"WorkspaceRecycleOutOperation";
     }
-  if (sourceDragMask & NSDragOperationCopy)
+  switch (negotiatedDragOp)
     {
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
+      case NSDragOperationMove:
+        return NSWorkspaceMoveOperation;
+      case NSDragOperationLink:
+        return FSNLinkDropOperation();
+      default:
+        return NSWorkspaceCopyOperation;
     }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      negotiatedDragOp = NSDragOperationLink;
-      return NSDragOperationLink;
-    }
-
-  isDragTarget = NO;
-  return NSDragOperationNone;
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
-  NSDragOperation sourceDragMask = dragOperationForCurrentModifierFlags();
   NSRect vr = [self visibleRect];
   NSRect scr = vr;
   int xsc = 0.0;
@@ -4265,27 +4376,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	}
     }
 
-  if (isDragTarget == NO)
-    {
-      return NSDragOperationNone;
-    }
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      negotiatedDragOp = forceCopy ? NSDragOperationCopy : NSDragOperationMove;
-      return negotiatedDragOp;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      negotiatedDragOp = NSDragOperationLink;
-      return NSDragOperationLink;
-    }
-
-  return NSDragOperationNone;
+  return [self renegotiateDrop];
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender
@@ -4320,11 +4411,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   NSString *source;
   NSMutableArray *files;
   NSMutableDictionary *opDict;
-  NSString *trashPath;
   NSUInteger i;
 
   isDragTarget = NO;
-  operation = nil;
 
   pb = [sender draggingPasteboard];
 
@@ -4339,14 +4428,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
       [desktopApp concludeRemoteFilesDragOperation: pbData
 				       atLocalPath: [node path]];
-      return;
-    }
-  if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [node path]];
       return;
     }
 
@@ -4364,31 +4445,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 
   source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-
-  trashPath = [desktopApp trashPath];
-
-  if ([source isEqual: trashPath])
-    {
-      operation = @"WorkspaceRecycleOutOperation";
-    }
-  else
-    {
-      switch (negotiatedDragOp)
-	{
-	  case NSDragOperationMove:
-	    operation = NSWorkspaceMoveOperation;
-	    break;
-	  case NSDragOperationCopy:
-	    operation = NSWorkspaceCopyOperation;
-	    break;
-	  case NSDragOperationLink:
-	    operation = FSNLinkDropOperation();
-	    break;
-	  default:
-	    operation = NSWorkspaceCopyOperation;
-	    break;
-	}
-    }
+  operation = [self fileOperationForDropFromPath: source];
 
   files = [NSMutableArray array];
   for(i = 0; i < [sourcePaths count]; i++)
@@ -4415,6 +4472,24 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (void)updateNameEditor
 {
+  /* A layout pass while a name is being typed (a folder watcher reporting
+   * the item just created, say) moves the field along with its icon and
+   * keeps what was typed. */
+  if ([[FSNRenameController sharedController] isEditingInHost: self]
+      && editIcon != nil && [icons containsObject: editIcon])
+    {
+      NSRect labr = [self convertRect: [editIcon nameFieldRect] fromView: editIcon];
+      NSRect edrect = [nameEditor frame];
+      CGFloat dx = ([editIcon iconPosition] == NSImageAbove)
+                     ? NSMidX(labr) - NSMidX(edrect)
+                     : NSMinX(labr) - NSMinX(edrect);
+
+      edrect.origin.x += dx;
+      edrect.origin.y += NSMidY(labr) - NSMidY(edrect);
+      [nameEditor setFrame: NSIntegralRect(edrect)];
+      return;
+    }
+
   [self stopRepNameEditing];
 
   if (lastSelection && ([lastSelection count] == 1))
@@ -4429,17 +4504,23 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	 so it shows what the label shows. */
       NSString *nodeDescr = [editIcon shownInfo];
       NSRect icnr = [editIcon frame];
-      NSRect labr = [editIcon labelRect];
+      NSRect labr = [editIcon nameFieldRect];
       NSCellImagePosition ipos = [editIcon iconPosition];
+      /* A name on two lines has a plate on each, which the icon draws;
+       * the field waits unseen until the name is renamed. */
+      BOOL iconDrawsPlate = [[editIcon labelLineRects] count] > 1;
       int margin = [fsnodeRep labelMargin];
       float bw = [self bounds].size.width - EDIT_MARGIN;
       float edwidth = 0.0;
       NSRect edrect;
 
-      [editIcon setNameEdited: YES];
+      [editIcon setNameEdited: (iconDrawsPlate == NO)];
 
       edwidth = [[nameEditor font] widthOfString: nodeDescr];
       edwidth += margin;
+      /* The field is the selection plate here; its text clears the
+       * plate's rounded ends as on a plate the icon draws. */
+      edwidth += 2 * FSNNamePlatePadding (NSHeight (labr));
 
       if (ipos == NSImageAbove)
 	{
@@ -4490,25 +4571,21 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       [nameEditor setNode: ednode
 	      stringValue: nodeDescr];
 
-      [nameEditor setBackgroundColor: [self selectionPlateColor]];
-
-      if ([editIcon isLocked] == NO)
-	{
-	  [nameEditor setTextColor: [NSColor controlTextColor]];
-	}
-      else
-	{
-	  [nameEditor setTextColor: [NSColor disabledControlTextColor]];
-	}
+      [self styleNameEditorAsPlate: YES];
 
       [nameEditor setEditable: NO];
       [nameEditor setSelectable: NO];
       /* A previous selection's flight (-setRep:hiddenForFlight:) can have
        * left this shared editor hidden with no rep left to un-hide it
-       * through - always show it again here, whatever it was doing
-       * before, since it is about to represent a brand new selection. */
-      [nameEditor setHidden: NO];
-      [self addSubview: nameEditor];
+       * through, so it is set afresh here - and shown only when its icon
+       * is: one still hidden while its file moves away, or waits for the
+       * user to authenticate, would leave its name standing alone.
+       * -setRep:hiddenForFlight: shows both again. */
+      [nameEditor setHidden: [editIcon isHidden]];
+      if (iconDrawsPlate == NO)
+        {
+          [self addSubview: nameEditor];
+        }
     }
 }
 
@@ -4534,10 +4611,11 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       [nameEditor abortEditing];
       [nameEditor setEditable: NO];
       [nameEditor setSelectable: NO];
-      [nameEditor setNode: nil stringValue: @""];
       [nameEditor removeFromSuperview];
       [self setNeedsDisplayInRect: edrect];
     }
+  /* Also when it waited unseen for a name on two lines. */
+  [nameEditor setNode: nil stringValue: @""];
 
   for (i = 0; i < [icons count]; i++)
     {
@@ -4549,9 +4627,8 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (BOOL)canStartRepNameEditing
 {
-  return (editIcon && ([editIcon isLocked] == NO)
-	  && ([[editIcon node] isMountPoint] == NO)
-	  && ([[editIcon node] isNameLocked] == NO));
+  return (editIcon && ([editIcon isLocked] == NO) &&
+          [[FSNRenameController sharedController] canRenameNode:[editIcon node]]);
 }
 
 - (void)iconNameEditorMouseDown:(NSEvent *)event
@@ -4565,7 +4642,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   if ([[self selectedReps] count] != 1 || [[self selectedReps] lastObject] != rep)
     return nil;
 
-  if (editIcon != rep || [[self subviews] containsObject: nameEditor] == NO)
+  if (editIcon != rep || [nameEditor node] == nil)
     {
       DESTROY (lastSelection);
       [self selectionDidChange];
@@ -4577,10 +4654,12 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
      adds them anew), or they draw over the field. */
   [nameEditor removeFromSuperview];
   [self addSubview: nameEditor];
+  [editIcon setNameEdited: YES];
 
   /* The editor holds the whole name, extension included, as the
      reference's does; the label above showed the shortened one. */
   [nameEditor setNode: [editIcon node] stringValue: [[editIcon node] name]];
+  [self styleNameEditorAsPlate: NO];
   [self controlTextDidChange: nil];
   /* Larger by the field's bezel and by room for typing, as the frame
      follows the text once editing has begun (-controlTextDidChange:). */

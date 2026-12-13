@@ -49,7 +49,7 @@
   return NSMakePoint(-1, -1);
 }
 
-- (void)invalidateCaches
+- (void)invalidateCachesInDirectory:(NSString *)directory names:(NSArray *)names
 {
 }
 

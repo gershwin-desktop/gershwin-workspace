@@ -32,6 +32,8 @@
 #import "CompletionField.h"
 #import "AppearanceMetrics.h"
 #import "Workspace.h"
+#import "GWDetachedCommand.h"
+#import "GWToolPath.h"
 
 
 @implementation RunExternalController
@@ -141,20 +143,16 @@
   [super activate];
 }
 
-- (NSString *)findExecutableInPATH:(NSString *)executableName
+/* A command, unlike an application, is started detached from Workspace so
+ * it keeps none of Workspace's descriptors and outlives it. */
+- (BOOL)launchCommand:(NSString *)command arguments:(NSArray *)args
 {
-  NSString *pathEnv = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
-  NSArray *paths = [pathEnv componentsSeparatedByString:@":"];
-  NSFileManager *fileManager = [NSFileManager defaultManager];
-  for (NSString *dir in paths)
+  if ([command hasSuffix: @".app"])
     {
-      NSString *fullPath = [dir stringByAppendingPathComponent:executableName];
-      if ([fileManager isExecutableFileAtPath:fullPath])
-        {
-          return fullPath;
-        }
+      return [[NSWorkspace sharedWorkspace] launchApplication: command];
     }
-  return nil;
+  return [GWDetachedCommand launchArguments:
+    [[NSArray arrayWithObject: command] arrayByAddingObjectsFromArray: args]];
 }
 
 - (NSArray *)parseArgumentsRespectingQuotes:(NSString *)argsString
@@ -221,7 +219,7 @@
             }
           else
             {
-              checkedCommand = [self findExecutableInPATH:command];
+              checkedCommand = GWPathOfTool(command);
             }
         }
       /* The user may have typed an unquoted path containing spaces (e.g.
@@ -244,7 +242,7 @@
                   && [[NSFileManager defaultManager] isExecutableFileAtPath: candidate])
                 resolved = candidate;
               if (!resolved)
-                resolved = [self findExecutableInPATH: candidate];
+                resolved = GWPathOfTool(candidate);
               if (resolved)
                 {
                   checkedCommand = resolved;
@@ -254,12 +252,8 @@
                 }
             }
         }
-      if (checkedCommand)
+      if (checkedCommand && [self launchCommand: checkedCommand arguments: args])
         {
-          if ([checkedCommand hasSuffix:@".app"])
-            [[NSWorkspace sharedWorkspace] launchApplication: checkedCommand];
-          else
-            [NSTask launchedTaskWithLaunchPath: checkedCommand arguments: args];
           [win close];
         }
       else

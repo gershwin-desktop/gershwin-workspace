@@ -35,6 +35,15 @@
  */
 - (NSString *)lastErrorMessage;
 
+/* Records a volume mounted at mountPoint for the service identifier and
+ * shows it in the viewers and on the desktop; pid is the process serving
+ * it, 0 for none, configDir what to remove with it.  Called from a worker,
+ * the main thread does it and the worker waits. */
+- (void)publishMountAtPath:(NSString *)mountPoint
+                identifier:(NSString *)identifier
+                       pid:(int)pid
+                 configDir:(NSString *)configDir;
+
 /**
  * Returns the shared singleton instance.
  */
@@ -152,6 +161,13 @@
  * @return NSSet of NSString paths unmounted within the last few seconds
  */
 - (NSSet *)recentlyUnmountedPaths;
+
+/* The mount point of an sshfs mount of username@hostname among mounts (as
+ * GWVolumeID's +mountedFilesystems gives them), nil when there is none:
+ * a volume left mounted by an earlier session is used again. */
++ (NSString *)sshfsMountPointForHost:(NSString *)hostname
+                            username:(NSString *)username
+                            inMounts:(NSArray *)mounts;
 
 /**
  * Runs a modal credentials panel (username/password) for a network service.

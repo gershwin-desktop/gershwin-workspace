@@ -7,12 +7,16 @@
 #import "SummaryInfoModel.h"
 #import "FinderInfoModel.h"
 #import "FSNode.h"
+#import "FSNodeRep.h"
+#import "FSNFunctions.h"
 
 @implementation SummaryInfoModel
 
 @synthesize itemCount = _itemCount;
 @synthesize folderCount = _folderCount;
+@synthesize containedItemCount = _containedCount;
 @synthesize totalBytes = _totalBytes;
+@synthesize allocatedBytes = _allocatedBytes;
 @synthesize finished = _finished;
 @synthesize kinds = _kinds;
 @synthesize commonLabel = _commonLabel;
@@ -63,9 +67,19 @@
         {
           break;
         }
+      /* Counted as the folder's window lists them: without the files other
+       * systems and the views keep for themselves. */
+      if ([FSNodeRep isInternalMetadataName: [sub lastPathComponent]] == NO)
+        {
+          _containedCount++;
+        }
       if ([[a fileType] isEqual: NSFileTypeRegular])
         {
           sum += [a fileSize];
+        }
+      if ([[a fileType] isEqual: NSFileTypeDirectory] == NO)
+        {
+          _allocatedBytes += FSNAllocatedSizeOfPath ([path stringByAppendingPathComponent: sub]);
         }
     }
   return sum;
@@ -96,9 +110,13 @@
           _folderCount++;
           _totalBytes += [self bytesBelow: path];
         }
-      else if ([type isEqual: NSFileTypeRegular])
+      else
         {
-          _totalBytes += [a fileSize];
+          if ([type isEqual: NSFileTypeRegular])
+            {
+              _totalBytes += [a fileSize];
+            }
+          _allocatedBytes += FSNAllocatedSizeOfPath (path);
         }
       n = [_kinds objectForKey: kind];
       [_kinds setObject: [NSNumber numberWithUnsignedInteger: [n unsignedIntegerValue] + 1]
@@ -206,6 +224,23 @@
   return [NSString stringWithFormat:
             NSLocalizedString(@"%.1f %s (%@ bytes)", @"Size, human readable and exact"),
             v, units[u], exact];
+}
+
++ (NSString *)descriptionForByteCount:(unsigned long long)bytes onDisk:(unsigned long long)onDisk
+{
+  NSNumberFormatter *nf;
+
+  /* "Zero bytes on disk (0 bytes)" would say the same thing twice. */
+  if (bytes == 0 && onDisk == 0)
+    {
+      return FSNFinderSizeDescription (0, nil);
+    }
+  nf = [[NSNumberFormatter new] autorelease];
+  [nf setNumberStyle: NSNumberFormatterDecimalStyle];
+  return [NSString stringWithFormat: NSLocalizedString(@"%@ on disk (%@ bytes)",
+                                                       @"Size on disk and exact"),
+            FSNFinderSizeDescription (onDisk, nil),
+            [nf stringFromNumber: [NSNumber numberWithUnsignedLongLong: bytes]]];
 }
 
 @end

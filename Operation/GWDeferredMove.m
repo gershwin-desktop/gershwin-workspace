@@ -11,6 +11,10 @@
 #include <errno.h>
 #include <string.h>
 #include <unistd.h>
+#if !defined(_WIN32)
+#include <dirent.h>
+#include <fcntl.h>
+#endif
 
 #if defined(__APPLE__)
 #define GW_MTIME_NSEC(st) ((st)->st_mtimespec.tv_nsec)
@@ -25,11 +29,6 @@
  * POSIX counterparts. */
 #if defined(_WIN32)
 #include <wchar.h>
-#define gw_rmdir(p) _wrmdir(p)
-#define gw_unlink(p) _wunlink(p)
-#else
-#define gw_rmdir(p) rmdir(p)
-#define gw_unlink(p) unlink(p)
 #endif
 
 typedef enum
@@ -80,6 +79,26 @@ GWDecideSourceDeletion(NSDictionary *recorded, NSDictionary *current,
   return GWSourceDelete;
 }
 
+#if !defined(_WIN32)
+static GWItemKind
+kindOfStat(const struct stat *st, NSDictionary **snapshot)
+{
+  if (S_ISDIR(st->st_mode))
+    {
+      return GWItemDirectory;
+    }
+  if (S_ISREG(st->st_mode))
+    {
+      if (snapshot != NULL)
+        {
+          *snapshot = GWSourceSnapshotOfStat(st);
+        }
+      return GWItemFile;
+    }
+  return GWItemOther;
+}
+#endif
+
 /* What is at path, without following a link, plus the snapshot of a
  * regular file to compare with the one taken when it was copied. */
 static GWItemKind
@@ -121,19 +140,106 @@ itemAtPath(NSString *path, NSDictionary **snapshot)
     {
       return GWItemMissing;
     }
-  if (S_ISDIR(st.st_mode))
+  return kindOfStat(&st, snapshot);
+#endif
+}
+
+/* The sources are deleted through the folders that hold them, opened one
+ * inside the other without following links: whoever owns a source folder
+ * could otherwise swap a folder in it for a link while root deletes, and
+ * have files elsewhere deleted that look like the copied ones.  Windows
+ * has no such links, and goes by path. */
+
+/* What is at path, the last component of which is in folder. */
+static GWItemKind
+itemInFolder(int folder, NSString *path, NSDictionary **snapshot)
+{
+#if defined(_WIN32)
+  return itemAtPath(path, snapshot);
+#else
+  struct stat st;
+
+  if (fstatat(folder, [[path lastPathComponent] fileSystemRepresentation],
+              &st, AT_SYMLINK_NOFOLLOW) != 0)
     {
-      return GWItemDirectory;
+      return GWItemMissing;
     }
-  if (S_ISREG(st.st_mode))
+  return kindOfStat(&st, snapshot);
+#endif
+}
+
+/* Opens the folder path, in folder; -1 with errno when it is no longer a
+ * folder there. */
+static int
+openFolderInFolder(int folder, NSString *path)
+{
+#if defined(_WIN32)
+  return 0;
+#else
+  return openat(folder, [[path lastPathComponent] fileSystemRepresentation],
+                O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+#endif
+}
+
+/* Opens the folder holding path, the item the person chose to move. */
+static int
+openFolderHolding(NSString *path)
+{
+#if defined(_WIN32)
+  return 0;
+#else
+  return open([[path stringByDeletingLastPathComponent]
+                fileSystemRepresentation], O_RDONLY | O_DIRECTORY);
+#endif
+}
+
+static void
+closeFolder(int folder)
+{
+#if !defined(_WIN32)
+  close(folder);
+#endif
+}
+
+/* The names in the open folder at path.  A name that does not decode is
+ * left out, and so its folder stays. */
+static NSArray *
+namesInFolder(int folder, NSString *path)
+{
+#if defined(_WIN32)
+  return [[NSFileManager defaultManager] directoryContentsAtPath: path];
+#else
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSMutableArray *names = [NSMutableArray array];
+  int listed = dup(folder);
+  DIR *dir = (listed < 0) ? NULL : fdopendir(listed);
+  struct dirent *entry;
+
+  if (dir == NULL)
     {
-      if (snapshot != NULL)
+      if (listed >= 0)
         {
-          *snapshot = GWSourceSnapshotOfStat(&st);
+          close(listed);
         }
-      return GWItemFile;
+      return nil;
     }
-  return GWItemOther;
+  while ((entry = readdir(dir)) != NULL)
+    {
+      NSString *name;
+
+      if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+        {
+          continue;
+        }
+      name = [fm stringWithFileSystemRepresentation: entry->d_name
+                                             length: strlen(entry->d_name)];
+      if (name != nil)
+        {
+          [names addObject: name];
+        }
+    }
+  closedir(dir);
+  return names;
 #endif
 }
 
@@ -207,29 +313,37 @@ deleteError(NSString *path, int code)
   return [[self items] count] == 0;
 }
 
-- (int)removeSourceAtPath:(NSString *)path directory:(BOOL)isDirectory
+- (int)removeSourceAtPath:(NSString *)path
+                 inFolder:(int)folder
+                directory:(BOOL)isDirectory
 {
   int r;
 
+#if defined(_WIN32)
   if (isDirectory)
     {
-      r = gw_rmdir([path fileSystemRepresentation]);
+      r = _wrmdir([path fileSystemRepresentation]);
     }
   else
     {
-      r = gw_unlink([path fileSystemRepresentation]);
+      r = _wunlink([path fileSystemRepresentation]);
     }
+#else
+  r = unlinkat(folder, [[path lastPathComponent] fileSystemRepresentation],
+               isDirectory ? AT_REMOVEDIR : 0);
+#endif
   return (r == 0) ? 0 : errno;
 }
 
 - (GWTreeResult)_deleteSource:(NSString *)src
+                     inFolder:(int)folder
                   destination:(NSString *)dst
                        report:(void (^)(NSString *))report
                       changed:(NSMutableArray *)changed
                         error:(NSError **)error
 {
   NSDictionary *current = nil;
-  GWItemKind kind = itemAtPath(src, &current);
+  GWItemKind kind = itemInFolder(folder, src, &current);
   GWItemKind dstKind = itemAtPath(dst, NULL);
   BOOL dstPresent = (dstKind != GWItemMissing);
   int code;
@@ -240,23 +354,30 @@ deleteError(NSString *path, int code)
     }
   if (kind == GWItemDirectory)
     {
-      NSArray *names = [[NSFileManager defaultManager]
-                         directoryContentsAtPath: src];
-      NSEnumerator *en = [names objectEnumerator];
+      int inside = openFolderInFolder(folder, src);
+      NSEnumerator *en;
       NSString *name;
       BOOL kept = NO;
 
+      if (inside < 0)
+        {
+          /* Gone, or no longer a folder: what is there now was not copied. */
+          return (errno == ENOENT) ? GWTreeGone : GWTreeKept;
+        }
+      en = [namesInFolder(inside, src) objectEnumerator];
       while ((name = [en nextObject]) != nil)
         {
           GWTreeResult r;
 
           r = [self _deleteSource: [src stringByAppendingPathComponent: name]
+                         inFolder: inside
                       destination: [dst stringByAppendingPathComponent: name]
                            report: report
                           changed: changed
                             error: error];
           if (r == GWTreeFailed)
             {
+              closeFolder(inside);
               return GWTreeFailed;
             }
           if (r == GWTreeKept)
@@ -264,16 +385,17 @@ deleteError(NSString *path, int code)
               kept = YES;
             }
         }
+      closeFolder(inside);
       if (kept)
         {
           return GWTreeKept;
         }
-      code = [self removeSourceAtPath: src directory: YES];
+      code = [self removeSourceAtPath: src inFolder: folder directory: YES];
       if (code != 0)
         {
-          if (code == ENOTEMPTY || code == EEXIST)
+          if (code == ENOTEMPTY || code == EEXIST || code == ENOTDIR)
             {
-              /* Something new appeared in it meanwhile. */
+              /* Something new appeared in it meanwhile, or took its place. */
               return GWTreeKept;
             }
           if (error)
@@ -317,7 +439,7 @@ deleteError(NSString *path, int code)
     {
       report([src lastPathComponent]);
     }
-  code = [self removeSourceAtPath: src directory: NO];
+  code = [self removeSourceAtPath: src inFolder: folder directory: NO];
   if (code != 0 && code != ENOENT)
     {
       if (error)
@@ -339,13 +461,25 @@ deleteError(NSString *path, int code)
 
   while ((item = [en nextObject]) != nil)
     {
+      NSString *source = [item objectForKey: @"source"];
+      int folder = openFolderHolding(source);
       GWTreeResult r;
 
-      r = [self _deleteSource: [item objectForKey: @"source"]
+      if (folder < 0)
+        {
+          if (error)
+            {
+              *error = deleteError(source, errno);
+            }
+          return NO;
+        }
+      r = [self _deleteSource: source
+                     inFolder: folder
                   destination: [item objectForKey: @"destination"]
                        report: report
                       changed: changed
                         error: error];
+      closeFolder(folder);
       if (r == GWTreeFailed)
         {
           return NO;

@@ -151,7 +151,8 @@
     }
 
     dbpath = [dbpath stringByAppendingPathComponent: dbname];
-    query = [NSString stringWithFormat: @"ATTACH DATABASE '%@' AS %@", dbpath, name]; 
+    query = [NSString stringWithFormat: @"ATTACH DATABASE '%@' AS %@",
+                      stringForQuery(dbpath), name];
     
     return [self executeSimpleQuery: query];
   }
@@ -300,7 +301,6 @@
   
     sqlite3_finalize(stmt);
     
-  } else {
   }
   
   return lines;
@@ -625,7 +625,8 @@
   self = [super init];
 
   if (self) {
-    ASSIGN (query, stringForQuery(aquery));
+    /* The values are bound, the text is SQL as it stands. */
+    ASSIGN (query, aquery);
     db = dbptr;
     handle = NULL;
     
@@ -763,6 +764,24 @@ NSString *stringForQuery(NSString *str)
   }
   
 	return querystr;
+}
+
+NSString *stringForGlob(NSString *str)
+{
+  NSMutableString *pattern = [NSMutableString stringWithCapacity: [str length]];
+  NSUInteger i;
+
+  for (i = 0; i < [str length]; i++) {
+    unichar c = [str characterAtIndex: i];
+
+    if (c == '*' || c == '?' || c == '[') {
+      [pattern appendFormat: @"[%C]", c];
+    } else {
+      [pattern appendFormat: @"%C", c];
+    }
+  }
+
+  return pattern;
 }
 
 

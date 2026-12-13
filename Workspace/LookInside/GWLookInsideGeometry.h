@@ -7,8 +7,7 @@
 /* GWLookInsideGeometry.h - the Look Inside window's frame: 80% of a given
  * visible frame, centered in it.  Pulled out of GWLookInsidePanel as a
  * plain Foundation function so a headless red/green test can #include it
- * without pulling in the NSWindow subclass, the ContentViewers bundle
- * loader, or any AppKit linking.
+ * without pulling in the NSWindow subclass or any AppKit linking.
  */
 
 #import <Foundation/NSGeometry.h>
@@ -44,6 +43,11 @@ NSRect GWLookInsideOverviewCellRect(NSRect bounds, NSUInteger count, NSUInteger 
 
 /* The item whose cell contains `point`, or -1 for the margins and gaps. */
 NSInteger GWLookInsideOverviewIndexAtPoint(NSRect bounds, NSUInteger count, NSPoint point);
+
+/* The page a text is shown on where it is small, as in a browsing
+ * window's column: upright in the shape of a letter page, as large as
+ * "room" allows, centered in it. */
+NSRect GWLookInsidePageRect(NSRect room);
 
 /* Icons come in at most this size; drawn larger they only turn blurry. */
 extern const CGFloat GWLookInsideIconMaximumSide;

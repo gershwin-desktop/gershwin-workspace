@@ -420,13 +420,7 @@ static NSImage *branchImage;
   /* Draw tag color dot (Finder label) - drawn last so it's on top */
   if (tagColor)
     {
-      CGFloat dotSize = 6.0;
-      CGFloat dotMargin = 1.0;
-      NSRect dotRect = NSMakeRect(
-        iconRect.origin.x + iconRect.size.width - dotSize - dotMargin,
-        iconRect.origin.y + dotMargin,
-        dotSize, dotSize);
-      FSNDrawLabelDot(dotRect, tagColor);
+      FSNDrawLabelDot(FSNLabelDotRect(iconRect, [self isFlipped]), tagColor);
     }
 }
 

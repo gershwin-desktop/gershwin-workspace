@@ -11,13 +11,11 @@
  */
 
 #import <AppKit/AppKit.h>
-#import <sys/stat.h>
-#import <sys/types.h>
-#ifdef _WIN32
-/* MinGW has no lstat(); plain stat() is what we want there anyway. */
-# define lstat stat
-#endif
 #import "GWViewerSidebar.h"
+#import "GWSidebarCell.h"
+#import "GWSidebarChanges.h"
+#import "GWSidebarPlaces.h"
+#import "GWSidebarVolumes.h"
 #import "GWViewer.h"
 #import "GWViewersManager.h"
 #import "FSNFunctions.h"
@@ -30,31 +28,33 @@
 #import "NetworkVolumeManager.h"
 #import "GWVolumeID.h"
 #import "Workspace.h"
-
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
+#import "GWSearchQuery.h"
+#import "GWSmartFolders.h"
 
 #define ROW_HEIGHT 20.0
 #define HEADER_HEIGHT 20.0
 #define ICON_SIZE 16
-#define INDENT 0.0
+/* The blank GNUstep leaves in place of a disclosure triangle on a row
+ * that cannot be opened. */
+#define BLANK_TRIANGLE_WIDTH 14.0
+/* How much farther in than a section title's text a place's icon would
+ * start to show: the cell's margin before the icon and the clear edge
+ * around the picture inside a 16 point icon. */
+#define ICON_VISIBLE_INSET 4.0
 
 /* Sidebar item kinds */
 typedef enum {
   GWSidebarItemHeader = 0,
   GWSidebarItemPath,
-  GWSidebarItemNetwork
+  GWSidebarItemNetwork,
+  GWSidebarItemSearch
 } GWSidebarItemKind;
 
 #define EJECT_ICON_SIZE 12.0
 #define EJECT_ICON_RIGHT_PADDING 6.0
 #define EJECT_ICON_LEFT_PADDING 10.0
+/* The disc of the eject button, around its glyph. */
+#define EJECT_BUTTON_SIZE 18.0
 
 static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 {
@@ -79,9 +79,15 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   NSInteger springRow;
   BOOL springFlashing;
   BOOL springRestingLit;
+  /* The row whose eject button is under the pointer, or -1. */
+  NSInteger ejectHoverRow;
+  NSTrackingRectTag hoverTag;
 }
 - (NSRect)ejectRectForRow:(NSInteger)row;
-- (void)drawEjectGlyphInRect:(NSRect)r;
+- (NSRect)ejectButtonRectForRow:(NSInteger)row;
+- (BOOL)rowHasEjectButton:(NSInteger)row;
+- (void)drawEjectGlyphInRect:(NSRect)r hovered:(BOOL)hovered;
+- (void)setEjectHoverRow:(NSInteger)row;
 @end
 
 @implementation GWSidebarOutlineView
@@ -92,8 +98,93 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   if (self) {
     dragHighlightRow = -1;
     springRow = -1;
+    ejectHoverRow = -1;
   }
   return self;
+}
+
+/* Viewer windows take no mouse moves; the sidebar asks for them while the
+ * pointer is over it, to light up the eject button under it. */
+- (void)resetHoverTracking
+{
+  if (hoverTag != 0) {
+    [self removeTrackingRect: hoverTag];
+    hoverTag = 0;
+  }
+  if ([self window] != nil) {
+    hoverTag = [self addTrackingRect: [self bounds] owner: self userData: NULL
+                        assumeInside: NO];
+  }
+}
+
+- (void)viewWillMoveToWindow:(NSWindow *)newWindow
+{
+  if (hoverTag != 0) {
+    [self removeTrackingRect: hoverTag];
+    hoverTag = 0;
+  }
+  [super viewWillMoveToWindow: newWindow];
+}
+
+- (void)viewDidMoveToWindow
+{
+  [super viewDidMoveToWindow];
+  [self resetHoverTracking];
+}
+
+- (void)setFrameSize:(NSSize)newSize
+{
+  [super setFrameSize: newSize];
+  [self resetHoverTracking];
+}
+
+- (void)mouseEntered:(NSEvent *)event
+{
+  [[self window] setAcceptsMouseMovedEvents: YES];
+}
+
+- (void)mouseExited:(NSEvent *)event
+{
+  [[self window] setAcceptsMouseMovedEvents: NO];
+  [self setEjectHoverRow: -1];
+}
+
+- (void)mouseMoved:(NSEvent *)event
+{
+  NSPoint p = [self convertPoint: [event locationInWindow] fromView: nil];
+  NSInteger row = [self rowAtPoint: p];
+
+  if (row >= 0 && [self rowHasEjectButton: row]
+      && NSPointInRect(p, [self ejectButtonRectForRow: row])) {
+    [self setEjectHoverRow: row];
+  } else {
+    [self setEjectHoverRow: -1];
+  }
+}
+
+- (void)setEjectHoverRow:(NSInteger)row
+{
+  if (row == ejectHoverRow) {
+    return;
+  }
+  if (ejectHoverRow >= 0 && ejectHoverRow < [self numberOfRows]) {
+    [self setNeedsDisplayInRect: [self ejectButtonRectForRow: ejectHoverRow]];
+  }
+  ejectHoverRow = row;
+  if (ejectHoverRow >= 0) {
+    [self setNeedsDisplayInRect: [self ejectButtonRectForRow: ejectHoverRow]];
+  }
+}
+
+- (BOOL)rowHasEjectButton:(NSInteger)row
+{
+  id ds = [self dataSource];
+
+  if (![ds respondsToSelector: @selector(itemAtRowIsVolume:)]) {
+    return NO;
+  }
+  return [[ds performSelector: @selector(itemAtRowIsVolume:)
+                   withObject: [NSNumber numberWithInteger: row]] boolValue];
 }
 
 - (void)drawBackgroundInClipRect:(NSRect)clipRect
@@ -134,17 +225,44 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   return NSMakeRect(x, y, EJECT_ICON_SIZE, EJECT_ICON_SIZE);
 }
 
-- (void)drawEjectGlyphInRect:(NSRect)r
+/* The round button around the glyph, which takes the click and is shown
+ * while the pointer is over it. */
+- (NSRect)ejectButtonRectForRow:(NSInteger)row
 {
+  NSRect glyph = [self ejectRectForRow: row];
+  CGFloat side = MIN (EJECT_BUTTON_SIZE, NSHeight([self rectOfRow: row]));
+
+  return NSMakeRect(NSMidX(glyph) - side / 2, NSMidY(glyph) - side / 2, side, side);
+}
+
+- (void)drawEjectGlyphInRect:(NSRect)button hovered:(BOOL)hovered
+{
+  /* Clear of the edge of the disc it sits on while hovered. */
+  NSRect r = NSInsetRect(button, 1.0, 1.0);
   CGFloat triH = r.size.height * 0.55;
   CGFloat barH = 1.5;
   CGFloat gap = 1.5;
-  CGFloat triBaseY = NSMinY(r) + barH + gap;
-  CGFloat triTipY = triBaseY + triH;
+  /* The bar below, the triangle pointing up from it; the sidebar is
+   * flipped, its y growing downwards. */
+  CGFloat up = [self isFlipped] ? -1.0 : 1.0;
+  CGFloat margin = (r.size.height - barH - gap - triH) / 2.0;
+  CGFloat barY = [self isFlipped] ? NSMaxY(r) - margin - barH : NSMinY(r) + margin;
+  CGFloat triBaseY = [self isFlipped] ? barY - gap : barY + barH + gap;
+  CGFloat triTipY = triBaseY + up * triH;
   CGFloat midX = NSMidX(r);
   CGFloat triHalfW = r.size.width / 2.0;
 
-  [[NSColor darkGrayColor] set];
+  /* Under the pointer the glyph turns light on a grey disc. */
+  if (hovered) {
+    CGFloat side = EJECT_BUTTON_SIZE;
+    NSRect disc = NSMakeRect(NSMidX(button) - side / 2, NSMidY(button) - side / 2, side, side);
+
+    [[NSColor colorWithCalibratedWhite: 0.45 alpha: 1.0] set];
+    [[NSBezierPath bezierPathWithOvalInRect: disc] fill];
+    [[NSColor whiteColor] set];
+  } else {
+    [[NSColor darkGrayColor] set];
+  }
 
   NSBezierPath *tri = [NSBezierPath bezierPath];
   [tri moveToPoint: NSMakePoint(midX - triHalfW, triBaseY)];
@@ -153,7 +271,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   [tri closePath];
   [tri fill];
 
-  NSRect bar = NSMakeRect(NSMinX(r), NSMinY(r), r.size.width, barH);
+  NSRect bar = NSMakeRect(NSMinX(r), barY, r.size.width, barH);
   NSRectFill(bar);
 }
 
@@ -174,17 +292,13 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     }
   }
 
-  id ds = [self dataSource];
-  if (![ds respondsToSelector: @selector(itemAtRowIsVolume:)]) return;
-
   NSRange visible = [self rowsInRect: rect];
   NSUInteger end = visible.location + visible.length;
   NSUInteger i;
   for (i = visible.location; i < end; i++) {
-    NSNumber *isVol = [ds performSelector: @selector(itemAtRowIsVolume:)
-                              withObject: [NSNumber numberWithInteger: (NSInteger)i]];
-    if ([isVol boolValue]) {
-      [self drawEjectGlyphInRect: [self ejectRectForRow: (NSInteger)i]];
+    if ([self rowHasEjectButton: (NSInteger)i]) {
+      [self drawEjectGlyphInRect: [self ejectRectForRow: (NSInteger)i]
+                         hovered: ((NSInteger)i == ejectHoverRow)];
     }
   }
 }
@@ -201,7 +315,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     NSNumber *isVol = [ds performSelector: @selector(itemAtRowIsVolume:)
                               withObject: [NSNumber numberWithInteger: row]];
     if ([isVol boolValue]
-        && NSPointInRect(p, [self ejectRectForRow: row])) {
+        && NSPointInRect(p, [self ejectButtonRectForRow: row])) {
       [ds performSelector: @selector(ejectVolumeAtRow:)
               withObject: [NSNumber numberWithInteger: row]];
       return;
@@ -376,13 +490,6 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     }
     [self setDragHighlightRow: row];
     return NSDragOperationCopy;
-  } else if ([[pb types] containsObject: @"GWLSFolderPboardType"]) {
-    if ([targetNode isWritable] == NO) {
-      [self setDragHighlightRow: -1];
-      return NSDragOperationNone;
-    }
-    [self setDragHighlightRow: row];
-    return NSDragOperationCopy;
   }
 
   if (sourcePaths == nil || [sourcePaths count] == 0) {
@@ -537,13 +644,6 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     return;
   }
 
-  if ([[pb types] containsObject: @"GWLSFolderPboardType"]) {
-    NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-    [[Workspace gworkspace] lsfolderDragOperation: pbData
-                                  concludedAtPath: targetPath];
-    return;
-  }
-
   NSArray *sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
   if (sourcePaths == nil || [sourcePaths count] == 0) {
     return;
@@ -611,6 +711,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 - (id)initHeaderWithTitle:(NSString *)aTitle;
 - (id)initPathItemWithTitle:(NSString *)aTitle path:(NSString *)aPath;
 - (id)initNetworkItemWithTitle:(NSString *)aTitle;
+- (id)initSearchItemWithTitle:(NSString *)aTitle path:(NSString *)aPath;
 - (void)addChild:(GWSidebarItem *)child;
 - (NSString *)title;
 - (NSString *)path;
@@ -653,6 +754,18 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   if (self) {
     title = [aTitle copy];
     kind = GWSidebarItemNetwork;
+    children = nil;
+  }
+  return self;
+}
+
+- (id)initSearchItemWithTitle:(NSString *)aTitle path:(NSString *)aPath
+{
+  self = [super init];
+  if (self) {
+    title = [aTitle copy];
+    path = [aPath copy];
+    kind = GWSidebarItemSearch;
     children = nil;
   }
   return self;
@@ -778,6 +891,15 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     return icon;
   }
 
+  if (kind == GWSidebarItemSearch) {
+    NSImage *copy = [[[NSImage imageNamed:@"SmartFolder"] copy] autorelease];
+
+    [copy setScalesWhenResized:YES];
+    [copy setSize:NSMakeSize(ICON_SIZE, ICON_SIZE)];
+    ASSIGN(icon, copy);
+    return icon;
+  }
+
   if (kind == GWSidebarItemNetwork) {
     NSImage *ic = [NSImage imageNamed: @"Network"];
     if (ic == nil) {
@@ -813,6 +935,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   }
   RELEASE (rootItems);
   RELEASE (collapsedGroupTitles);
+  RELEASE (shownPath);
   RELEASE (scrollView);
   [super dealloc];
 }
@@ -840,7 +963,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     scrollView = [[NSScrollView alloc] initWithFrame: [self bounds]];
     [scrollView setHasVerticalScroller: NO];
     [scrollView setHasHorizontalScroller: NO];
-    [scrollView setBorderType: NSBezelBorder];
+    [scrollView setBorderType: NSNoBorder];
     [scrollView setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
     [scrollView setBackgroundColor: [NSColor windowBackgroundColor]];
     [scrollView setDrawsBackground: YES];
@@ -849,7 +972,13 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     [outlineView setBackgroundColor: [NSColor windowBackgroundColor]];
     [outlineView setHeaderView: nil];
     [outlineView setRowHeight: ROW_HEIGHT];
-    [outlineView setIndentationPerLevel: INDENT];
+    /* A place has no triangle, and the blank GNUstep leaves in its stead
+     * is wider than the triangle beside a section title: indented back by
+     * the difference and the icon's own inset, what shows of the places'
+     * icons lines up with the titles' text. */
+    [outlineView setIndentationPerLevel:
+        [[NSImage imageNamed: @"common_ArrowRightH"] size].width - BLANK_TRIANGLE_WIDTH
+        - ICON_VISIBLE_INSET];
     [outlineView setIndentationMarkerFollowsCell: YES];
     [outlineView setAutoresizesOutlineColumn: NO];
     [outlineView setAllowsMultipleSelection: NO];
@@ -871,7 +1000,6 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     [outlineView registerForDraggedTypes:
         [NSArray arrayWithObjects:
             NSFilenamesPboardType,
-            @"GWLSFolderPboardType",
             @"GWRemoteFilenamesPboardType",
             nil]];
 
@@ -895,9 +1023,13 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
                object: nil];
       [[NSNotificationCenter defaultCenter]
           addObserver: self
-             selector: @selector(rebuildVolumesSection)
+             selector: @selector(fileSystemDidChange:)
                  name: @"GWFileSystemDidChangeNotification"
                object: nil];
+      [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(rebuildVolumesSection)
+                                                   name:FSNVolumeNameDidChangeNotification
+                                                 object:nil];
       [[NSNotificationCenter defaultCenter]
           addObserver: self
              selector: @selector(groupDidExpand:)
@@ -913,6 +1045,10 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
              selector: @selector(networkServicesDidChange:)
                  name: NetworkServicesDidChangeNotification
                object: nil];
+      [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(smartFoldersDidChange:)
+                                                   name:GWSmartFoldersSidebarDidChangeNotification
+                                                 object:nil];
     }
   }
 
@@ -926,8 +1062,6 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   GWSidebarItem *volumesGroup;
   NSString *home;
   NSFileManager *fm;
-  NSArray *favs;
-  NSUInteger i;
 
   [rootItems removeAllObjects];
 
@@ -945,44 +1079,17 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   }
 
   {
-    GWSidebarItem *it = [[GWSidebarItem alloc]
-        initPathItemWithTitle: NSUserName()
-                         path: home];
-    [userDomain addChild: it];
-    RELEASE (it);
-  }
+    NSEnumerator *e = [GWSidebarPlacePaths (home) objectEnumerator];
+    NSString *path;
 
-  /* Applications: per-user ~/Applications under the User Domain group. */
-  {
-    NSString *appsPath = [home stringByAppendingPathComponent: @"Applications"];
-    BOOL isDir = NO;
-    if ([fm fileExistsAtPath: appsPath isDirectory: &isDir] && isDir) {
-      GWSidebarItem *it = [[GWSidebarItem alloc]
-          initPathItemWithTitle: NSLocalizedString(@"Applications", @"")
-                           path: appsPath];
-      [userDomain addChild: it];
-      RELEASE (it);
-    }
-  }
+    while ((path = [e nextObject]) != nil) {
+      /* The folder names are the keys of their localized titles. */
+      NSString *title = [path isEqual: home]
+                          ? NSUserName ()
+                          : NSLocalizedString ([path lastPathComponent], @"");
+      GWSidebarItem *it = [[GWSidebarItem alloc] initPathItemWithTitle: title
+                                                                  path: path];
 
-  favs = [NSArray arrayWithObjects:
-            [NSArray arrayWithObjects: NSLocalizedString(@"Documents", @""), @"Documents", nil],
-            [NSArray arrayWithObjects: NSLocalizedString(@"Downloads", @""), @"Downloads", nil],
-            [NSArray arrayWithObjects: NSLocalizedString(@"Music", @""), @"Music", nil],
-            [NSArray arrayWithObjects: NSLocalizedString(@"Pictures", @""), @"Pictures", nil],
-            [NSArray arrayWithObjects: NSLocalizedString(@"Videos", @""), @"Videos", nil],
-            nil];
-
-  for (i = 0; i < [favs count]; i++) {
-    NSArray *pair = [favs objectAtIndex: i];
-    NSString *title = [pair objectAtIndex: 0];
-    NSString *folder = [pair objectAtIndex: 1];
-    NSString *full = [home stringByAppendingPathComponent: folder];
-
-    BOOL isDir = NO;
-    if ([fm fileExistsAtPath: full isDirectory: &isDir] && isDir) {
-      GWSidebarItem *it = [[GWSidebarItem alloc]
-          initPathItemWithTitle: title path: full];
       [userDomain addChild: it];
       RELEASE (it);
     }
@@ -1030,56 +1137,14 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 
   volumesGroup = [[GWSidebarItem alloc] initHeaderWithTitle:
                     NSLocalizedString(@"Volumes", @"")];
-  {
-    NetworkVolumeManager *nvm = [NetworkVolumeManager sharedManager];
-    NSSet *networkMountPaths = [nvm allMountedPaths];
-    NSArray *roots = [Workspace volumeMountRoots];
-    NSMutableSet *seen = [NSMutableSet set];
-    NSMutableArray *vols = [NSMutableArray array];
-
-    for (NSString *root in roots) {
-      struct stat parentSt;
-      const char *rootC = GW_FSREP(root);
-      if (lstat(rootC, &parentSt) != 0) continue;
-      if (!S_ISDIR(parentSt.st_mode)) continue;
-
-      NSArray *entries = [fm contentsOfDirectoryAtPath: root error: NULL];
-      for (NSString *name in entries) {
-        if ([name hasPrefix: @"."]) continue;
-
-        NSString *full = [root stringByAppendingPathComponent: name];
-        if ([seen containsObject: full]) continue;
-
-        /* Skip paths that are network volume mount points (shown under Network) */
-        if ([networkMountPaths containsObject: full]) continue;
-
-        struct stat childSt;
-        if (lstat(GW_FSREP(full), &childSt) != 0) continue;
-        if (!S_ISDIR(childSt.st_mode)) continue;
-        /* Same device as parent = directory exists but nothing is
-           mounted there; skip so we don't list stale stub dirs. */
-        if (childSt.st_dev == parentSt.st_dev) continue;
-
-        [seen addObject: full];
-        [vols addObject: [NSDictionary dictionaryWithObjectsAndKeys:
-                          name, @"name", full, @"path", nil]];
-      }
-    }
-
-    [vols sortUsingDescriptors:
-        [NSArray arrayWithObject:
-            [[[NSSortDescriptor alloc] initWithKey: @"name"
-                                          ascending: YES
-                                          selector: @selector(caseInsensitiveCompare:)]
-                autorelease]]];
-
-    for (NSDictionary *vol in vols) {
-      GWSidebarItem *it = [[GWSidebarItem alloc]
-          initPathItemWithTitle: [vol objectForKey: @"name"]
-                           path: [vol objectForKey: @"path"]];
-      [volumesGroup addChild: it];
-      RELEASE (it);
-    }
+  for (NSString *path in GWSidebarVolumePaths ([Workspace volumeMountRoots],
+                                               [[NetworkVolumeManager sharedManager]
+                                                 allMountedPaths])) {
+    GWSidebarItem *it = [[GWSidebarItem alloc]
+        initPathItemWithTitle: [[FSNode nodeWithPath: path] name]
+                         path: path];
+    [volumesGroup addChild: it];
+    RELEASE (it);
   }
   [rootItems addObject: volumesGroup];
   RELEASE (volumesGroup);
@@ -1146,11 +1211,77 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     [rootItems addObject: networkGroup];
     RELEASE (networkGroup);
   }
+
+  [self addSearchSection];
+}
+
+/* The searches a person runs again and again: the built-in ones, then
+   the smart folders they chose to keep here.  A built-in item has no
+   path; its userInfo names which one it is. */
+- (void)addSearchSection
+{
+  GWSidebarItem *group =
+      [[GWSidebarItem alloc] initHeaderWithTitle:NSLocalizedString(@"Search For", @"")];
+  int which;
+
+  for (which = 0; which < GWSearchBuiltInCount; which++) {
+    NSString *t = NSLocalizedString([GWSearchQuery titleOfBuiltIn:which], @"");
+    GWSidebarItem *it = [[GWSidebarItem alloc] initSearchItemWithTitle:t path:nil];
+
+    [it setUserInfo:[NSNumber numberWithInt:which]];
+    [group addChild:it];
+    RELEASE(it);
+  }
+
+#ifdef HAVE_MDKIT
+  /* Without MDKit smart folders can be neither saved nor read. */
+  for (NSString *p in [GWSmartFolders sidebarPaths]) {
+    NSString *t = [[p lastPathComponent] stringByDeletingPathExtension];
+    GWSidebarItem *it = [[GWSidebarItem alloc] initSearchItemWithTitle:t path:p];
+
+    [group addChild:it];
+    RELEASE(it);
+  }
+#endif
+
+  [rootItems addObject:group];
+  RELEASE(group);
+}
+
+- (void)smartFoldersDidChange:(NSNotification *)notif
+{
+  [self rebuildModelPreservingExpansion];
 }
 
 - (void)reloadData
 {
   [outlineView reloadData];
+  [self highlightShownPlace];
+}
+
+- (void)showFolderAtPath:(NSString *)path
+{
+  ASSIGN (shownPath, path);
+  [self highlightShownPlace];
+}
+
+/* Saved searches are not folders: what they find is never the window's
+   folder, so only places and disks are matched. */
+- (void)highlightShownPlace
+{
+  NSInteger row;
+
+  for (row = 0; row < [outlineView numberOfRows]; row++) {
+    id item = [outlineView itemAtRow: row];
+
+    if ([item isHeader] == NO && [item itemKind] != GWSidebarItemSearch
+        && [[item path] isEqual: shownPath]) {
+      [outlineView selectRowIndexes: [NSIndexSet indexSetWithIndex: row]
+               byExtendingSelection: NO];
+      return;
+    }
+  }
+  [outlineView deselectAll: nil];
 }
 
 - (void)volumesWatcherNotification:(NSNotification *)notif
@@ -1175,6 +1306,30 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   }
 }
 
+/* Every file operation is announced to every window; most of them copy,
+   move or remove files the sidebar never lists. */
+- (void)fileSystemDidChange:(NSNotification *)notif
+{
+  NSMutableArray *shown = [NSMutableArray array];
+  NSUInteger i, j;
+
+  for (i = 0; i < [rootItems count]; i++) {
+    NSArray *items = [[rootItems objectAtIndex: i] children];
+
+    for (j = 0; j < [items count]; j++) {
+      NSString *path = [[items objectAtIndex: j] path];
+
+      if (path != nil) {
+        [shown addObject: path];
+      }
+    }
+  }
+
+  if (GWSidebarChangeAffects ([notif object], shown, [Workspace volumeMountRoots])) {
+    [self rebuildModelPreservingExpansion];
+  }
+}
+
 - (void)networkServicesDidChange:(NSNotification *)notif
 {
   [self rebuildModelPreservingExpansion];
@@ -1191,6 +1346,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   [outlineView reloadData];
   [self expandGroupsRespectingCollapsedSet];
   [self applySidebarWidthIfNeeded];
+  [self highlightShownPlace];
 }
 
 - (void)expandGroupsRespectingCollapsedSet
@@ -1242,6 +1398,19 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     }
   }
 
+  if ([item itemKind] == GWSidebarItemSearch && [item path] != nil) {
+    NSMenu *menu = [[[NSMenu alloc] initWithTitle:@""] autorelease];
+    NSMenuItem *remove =
+        [[[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Remove from Sidebar", @"")
+                                    action:@selector(removeSmartFolderMenuAction:)
+                             keyEquivalent:@""] autorelease];
+
+    [remove setTarget:self];
+    [remove setRepresentedObject:[item path]];
+    [menu addItem:remove];
+    return menu;
+  }
+
   if (ejectPath == nil) {
     return nil;
   }
@@ -1255,6 +1424,12 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   [eject setRepresentedObject: ejectPath];
   [menu addItem: eject];
   return menu;
+}
+
+- (void)removeSmartFolderMenuAction:(id)sender
+{
+  /* Only the sidebar entry goes; the file stays where it was saved. */
+  [GWSmartFolders setPath:[sender representedObject] shownInSidebar:NO];
 }
 
 - (void)ejectVolumeMenuAction:(id)sender
@@ -1383,6 +1558,9 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 
   id item = [outlineView itemAtRow: row];
   if (item == nil || [item isHeader]) {
+    /* The table selects the row it was clicked on without asking the
+       delegate, so the highlight goes back to the place shown. */
+    [self highlightShownPlace];
     return;
   }
 
@@ -1392,6 +1570,11 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 - (void)openItem:(GWSidebarItem *)item
 {
   FSNode *target = nil;
+
+  if ([item itemKind] == GWSidebarItemSearch) {
+    [self openSearchItem:item];
+    return;
+  }
 
   if ([item itemKind] == GWSidebarItemNetwork) {
     id svc = [item userInfo];
@@ -1457,6 +1640,21 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
            showSelection: NO
                 forceNew: NO
                  withKey: nil];
+}
+
+/* A search shows its results in this window, like a folder picked in
+   the sidebar does. */
+- (void)openSearchItem:(GWSidebarItem *)item
+{
+  if (viewer == nil || ![viewer isKindOfClass:[GWViewer class]]) {
+    return;
+  }
+  if ([item path] == nil) {
+    [(GWViewer *)viewer showBuiltInSearch:[[item userInfo] intValue]];
+  }
+  else {
+    [(GWViewer *)viewer showSmartFolderAtPath:[item path]];
+  }
 }
 
 /**
@@ -1530,16 +1728,7 @@ objectValueForTableColumn:(NSTableColumn *)tableColumn
  dataCellForTableColumn:(NSTableColumn *)tableColumn
                    item:(id)item
 {
-  NSBrowserCell *cell = [[[NSBrowserCell alloc] init] autorelease];
-  [cell setLeaf: YES];
-  [cell setEditable: NO];
-
-  if (item != nil && [item isHeader]) {
-    [cell setFont: [NSFont boldSystemFontOfSize: 11]];
-  } else {
-    [cell setFont: [NSFont systemFontOfSize: 11]];
-  }
-  return cell;
+  return [[[GWSidebarCell alloc] initAsHeader: (item != nil && [item isHeader])] autorelease];
 }
 
 - (void)outlineView:(NSOutlineView *)ov
@@ -1551,22 +1740,15 @@ objectValueForTableColumn:(NSTableColumn *)tableColumn
     return;
   }
 
+  [cell takeTextColorForHeader: [item isHeader]
+                       selected: [ov isRowSelected: [ov rowForItem: item]]
+                         inView: ov];
   if ([item isHeader]) {
-    if ([cell respondsToSelector: @selector(setStringValue:)]) {
-      [cell setStringValue: [[item title] uppercaseString]];
-    }
-    if ([cell respondsToSelector: @selector(setTextColor:)]) {
-      [cell setTextColor: [NSColor controlShadowColor]];
-    }
+    [cell setStringValue: [[item title] uppercaseString]];
     return;
   }
-
-  if ([cell respondsToSelector: @selector(setStringValue:)]) {
-    [cell setStringValue: [item title]];
-  }
-  if ([cell respondsToSelector: @selector(setImage:)]) {
-    [cell setImage: [item icon]];
-  }
+  [cell setStringValue: [item title]];
+  [cell setImage: [item icon]];
 }
 
 - (CGFloat)outlineView:(NSOutlineView *)ov

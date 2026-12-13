@@ -29,6 +29,14 @@
 
 @class NSBox;
 
+/* What a criterion row asks of the view that holds the rows. */
+@interface NSObject (FindModuleViewDelegate)
+- (NSArray *)modules;
+- (void)addModule:(id)aview;
+- (void)removeModule:(id)aview;
+- (void)findModuleView:(id)aview changeModuleTo:(NSString *)mname;
+@end
+
 @interface FindModuleView : NSObject 
 {
   IBOutlet id win;

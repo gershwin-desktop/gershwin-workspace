@@ -43,7 +43,7 @@
 
 "Tools" = "Outils";
 
-"Type" = "Type";
+"Kind" = "Type";
 
 "You can't rename an object that is in the Recycler" = "Vous ne pouvez renommer un objet dans la corbeille";
 
@@ -68,7 +68,7 @@
 
 "executable" = "exécutable";
 
-"mount point" = "point de montage";
+"Volume" = "Volume";
 
 "package" = "paquet";
 
@@ -77,6 +77,7 @@
 "socket" = "socket";
 
 "symbolic link" = "lien symbolique";
+"alias" = "Alias";
 
 "to the end of the name?" = "à la fin du nom ?";
 
@@ -193,3 +194,8 @@
 "Remove" = "Supprimer";
 
 "The name \"%@\" is already taken. Please choose a different name." = "Le nom « %@ » est déjà utilisé. Choisissez un autre nom.";
+
+"System Disk" = "Disque système";
+"Trash" = "Corbeille";
+
+"The disk \"%@\" can't be renamed." = "Le disque « %@ » ne peut pas être renommé.";

@@ -15,6 +15,7 @@
 #import "FSNode.h"
 #import "FSNodeRep.h"
 #import "FSNFunctions.h"
+#import "FSNNameCompare.h"
 
 /* A fan beyond this many items would reach far up the screen; the rest are
  * in the folder, one click away. */
@@ -83,8 +84,10 @@ static NSArray *DockStackItems(NSString *folder, DockStackSort sort)
           default:
             break;
         }
+      /* The order folder windows use; the localized compare sorts by code
+       * point in the C locale, every capital before every lowercase name. */
       if (r == NSOrderedSame)
-        r = [[na name] localizedCaseInsensitiveCompare: [nb name]];
+        r = FSNCompareNames([na name], [nb name]);
       return r;
     }];
 
@@ -128,9 +131,82 @@ static NSString *DockStackOpenFolderTitle(void)
 /* Borderless, yet takes the keyboard when the window manager lets it:
  * Escape closes it. */
 @interface DockStackWindow : NSWindow
+{
+  BOOL holdsPointer;
+  BOOL heldPointer;
+  BOOL pressedOutside;
+}
+- (void)holdPointer;
+- (void)releasePointer;
 @end
 
 @implementation DockStackWindow
+
+/* A click into another application's window reaches Workspace only while
+ * it is the active application, and the window manager does not always
+ * let the stack make it so: the stack then stayed up through such clicks.
+ * Held, the pointer brings them here.  The pointer can only be held once
+ * the window is on the screen, which can be after it was ordered front. */
+- (void)holdPointer
+{
+  holdsPointer = YES;
+  heldPointer = [GSServerForWindow(self) capturemouse: [self windowNumber]];
+}
+
+- (void)releasePointer
+{
+  if (heldPointer)
+    [GSServerForWindow(self) releasemouse];
+  holdsPointer = NO;
+  heldPointer = NO;
+}
+
+/* The stack holds the pointer while it is up, so every click on the
+ * screen comes here.  One outside the stack puts it away, as a click
+ * outside a menu does, and goes no further: let through, its press on the
+ * folder's icon would have opened the stack again on release. */
+- (void)sendEvent:(NSEvent *)event
+{
+  switch ([event type])
+    {
+      case NSLeftMouseDown:
+      case NSRightMouseDown:
+      case NSOtherMouseDown:
+        if (NSPointInRect([event locationInWindow], [[self contentView] frame]) == NO)
+          {
+            pressedOutside = YES;
+            return;
+          }
+        break;
+
+      case NSLeftMouseDragged:
+      case NSRightMouseDragged:
+      case NSOtherMouseDragged:
+        if (pressedOutside)
+          return;
+        break;
+
+      case NSLeftMouseUp:
+      case NSRightMouseUp:
+      case NSOtherMouseUp:
+        if (pressedOutside)
+          {
+            pressedOutside = NO;
+            [DockStack close];
+            return;
+          }
+        break;
+
+      case NSAppKitDefined:
+        if ([event subtype] == GSAppKitRegionExposed && holdsPointer && heldPointer == NO)
+          [self holdPointer];
+        break;
+
+      default:
+        break;
+    }
+  [super sendEvent: event];
+}
 
 - (BOOL)canBecomeKeyWindow
 {
@@ -969,6 +1045,7 @@ static NSString *DockStackOpenFolderTitle(void)
   DockStackViewStyle style = [icon stackViewStyle];
   BOOL bottom = ([[icon dock] position] == DockPositionBottom);
   NSArray *nodes = DockStackItems(folder, sort);
+  GSDisplayServer *server;
 
   /* A list closes the stack before this returns. */
   AUTORELEASE (RETAIN (self));
@@ -998,13 +1075,21 @@ static NSString *DockStackOpenFolderTitle(void)
           /* Shown from inside the Dock's mouse handling, it would wait for
            * the run loop to draw it; the shape is already on screen. */
           [window display];
+          [(DockStackWindow *)window holdPointer];
         }
         break;
 
       case DockStackViewList:
         ASSIGN (menu, [self listMenuForFolder: folder]);
-        /* Runs until the menu is done with; the stack is then over. */
+        /* Runs until the menu is done with; the stack is then over.  The
+         * menu only sees Workspace's own events: a click into another
+         * application's window left it and its submenus up, and the next
+         * click on the folder, beneath the list, chose the item over it.
+         * Holding the pointer brings every click here. */
+        server = GSServerForWindow([icon window]);
+        [server capturemouse: [[icon window] windowNumber]];
         [NSMenu popUpContextMenu: menu withEvent: event forView: icon];
+        [server releasemouse];
         /* The menu is gone again by now.  Left registered as shown, the
          * stack took the next click on the folder for one that puts it
          * away, and nothing opened. */
@@ -1036,6 +1121,7 @@ static NSString *DockStackOpenFolderTitle(void)
               toImage: FSNShapeableImage(outline, [[icon window] userSpaceScaleFactor])];
           [window makeKeyAndOrderFront: nil];
           [window display];
+          [(DockStackWindow *)window holdPointer];
         }
         break;
     }
@@ -1135,6 +1221,7 @@ static NSString *DockStackOpenFolderTitle(void)
   NSValue *key;
 
   [[NSNotificationCenter defaultCenter] removeObserver: self];
+  [(DockStackWindow *)window releasePointer];
   [window orderOut: nil];
   [window close];
 

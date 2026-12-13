@@ -213,6 +213,31 @@ NSString *removeUnprintables(unsigned char *valuePtr, int byteCount)
   return str;  
 }
 
+/* The text of a string value: up to its first NUL, never past its count.
+ * Cameras write ASCII; anything else is taken as Latin-1. */
+static NSString *exifString(const unsigned char *valuePtr, int byteCount)
+{
+  int length = 0;
+  NSString *str;
+
+  while (length < byteCount && valuePtr[length] != '\0') {
+    length++;
+  }
+  while (length > 0 && valuePtr[length - 1] == ' ') {
+    length--;
+  }
+  if (length == 0) {
+    return nil;
+  }
+  str = [[NSString alloc] initWithBytes: valuePtr length: length
+                               encoding: NSUTF8StringEncoding];
+  if (str == nil) {
+    str = [[NSString alloc] initWithBytes: valuePtr length: length
+                                 encoding: NSISOLatin1StringEncoding];
+  }
+  return AUTORELEASE (str);
+}
+
 //--------------------------------------------------------------------------
 // Process one of the nested EXIF directories.
 //--------------------------------------------------------------------------
@@ -220,7 +245,6 @@ static void ProcessExifDir(unsigned char *DirStart, unsigned char *OffsetBase,
         unsigned ExifLength, int NestingLevel, NSMutableDictionary *imageInfo)
 {
   int de;
-  int a;
   int NumDirEntries;
   char IndentString[25];
 
@@ -234,6 +258,13 @@ static void ProcessExifDir(unsigned char *DirStart, unsigned char *OffsetBase,
 
   memset(IndentString, ' ', 25);
   IndentString[NestingLevel * 4] = '\0';
+
+  /* A link may point anywhere: the count must lie inside the header. */
+  if (DirStart < OffsetBase || ExifLength < 2
+      || DirStart > OffsetBase + ExifLength - 2) {
+    ErrNonfatal("Directory start outside the exif header", 0, 0);
+    return;
+  }
 
   NumDirEntries = Get16u(DirStart);
   #define DIR_ENTRY_ADDR(Start, Entry) (Start+2+12*(Entry))
@@ -257,8 +288,9 @@ static void ProcessExifDir(unsigned char *DirStart, unsigned char *OffsetBase,
   }
 
   for (de = 0; de < NumDirEntries; de++) {
-    char buff[255];
-    int Tag, Format, Components;
+    int Tag, Format;
+    unsigned Components;
+    unsigned long long Size;
     unsigned char *ValuePtr;
     int ByteCount;
     unsigned char *DirEntry;
@@ -276,13 +308,19 @@ static void ProcessExifDir(unsigned char *DirStart, unsigned char *OffsetBase,
       continue;
     }
 
-    ByteCount = Components * BytesPerFormat[Format];
+    /* Computed wide: a crafted count must not wrap to a small size. */
+    Size = (unsigned long long)Components * BytesPerFormat[Format];
+    if (Size == 0 || Size > ExifLength) {
+      ErrNonfatal("Illegal value size for tag %04x", Tag, 0);
+      continue;
+    }
+    ByteCount = (int)Size;
 
     if (ByteCount > 4){
       unsigned OffsetVal;
       OffsetVal = Get32u(DirEntry+8);
       // If its bigger than 4 bytes, the dir entry contains an offset.
-      if (OffsetVal+ByteCount > ExifLength){
+      if ((unsigned long long)OffsetVal + ByteCount > ExifLength){
         // Bogus pointer offset and / or bytecount value
         ErrNonfatal("Illegal value pointer for tag %04x", Tag,0);
         continue;
@@ -377,82 +415,42 @@ static void ProcessExifDir(unsigned char *DirStart, unsigned char *OffsetBase,
       /*********************************************/
 
       case TAG_MAKE:
-        strncpy(buff, (char *)ValuePtr, ByteCount < 31 ? ByteCount : 31);
-        
-        SET_IF_EXISTS ([NSString stringWithCString: buff],
-                                            @"GSMDItemAcquisitionMake");          
+        SET_IF_EXISTS (exifString(ValuePtr, ByteCount), @"GSMDItemAcquisitionMake");
         break;
 
       case TAG_MODEL:
-        strncpy(buff, (char *)ValuePtr, ByteCount < 39 ? ByteCount : 39);
-        
-        SET_IF_EXISTS ([NSString stringWithCString: buff],
-                                            @"GSMDItemAcquisitionModel");          
+        SET_IF_EXISTS (exifString(ValuePtr, ByteCount), @"GSMDItemAcquisitionModel");
         break;
 
       case TAG_DATETIME_ORIGINAL:
         // If we get a DATETIME_ORIGINAL, we use that one.
-        strncpy(buff, (char *)ValuePtr, strlen((char *)ValuePtr) + 1);
-        
-        SET_IF_EXISTS ([NSString stringWithCString: buff],
-                                            @"GSMDItemExposureTimeString");          
+        SET_IF_EXISTS (exifString(ValuePtr, ByteCount), @"GSMDItemExposureTimeString");
+        break;
 
       case TAG_DATETIME_DIGITIZED:
       case TAG_DATETIME:
         if ([imageInfo objectForKey: @"GSMDItemExposureTimeString"] == nil) {
-          strncpy(buff, (char *)ValuePtr, strlen((char *)ValuePtr) + 1);
-          
-          SET_IF_EXISTS ([NSString stringWithCString: buff],
-                                            @"GSMDItemExposureTimeString");          
+          SET_IF_EXISTS (exifString(ValuePtr, ByteCount), @"GSMDItemExposureTimeString");
         }
-       
         break;
 
       case TAG_USERCOMMENT:
         {
+          /* Eight bytes name the character code, the text follows: ASCII,
+           * or all zero for undefined, are read; other codes are not. */
           NSString *comments = [imageInfo objectForKey: @"GSMDItemComment"];
-        
-          if (comments == nil) {
-            comments = [NSString string];
-          }
-          
-          // Olympus has this padded with trailing spaces. Remove these first.
-          for (a = ByteCount;;) {
-            a--;
-            if ((ValuePtr)[a] == ' ') {
-              (ValuePtr)[a] = '\0';
-            } else {
-              break;
-            }
-            if (a == 0) {
-              break;
-            }
-          }
+          NSString *text;
 
-          // Copy the comment
-          if (memcmp(ValuePtr, "ASCII", 5) == 0) {
-            for (a = 5; a < 10; a++) {
-              int c;
-              c = (ValuePtr)[a];
-              if (c != '\0' && c != ' ') {
-                strncpy(buff, (char *)ValuePtr + a, 199);
-                comments = [comments stringByAppendingString: [NSString stringWithCString: buff]];
-                break;
-              }
-            }
-
-          } else {
-            strncpy(buff, (char *)ValuePtr + a, 199);
-            
-            value = [NSString stringWithCString: buff];
-            
-            if (value) {
-              comments = [comments stringByAppendingString: value];
-            }
+          if (ByteCount <= 8
+              || (memcmp(ValuePtr, "ASCII\0\0\0", 8) != 0
+                  && memcmp(ValuePtr, "\0\0\0\0\0\0\0\0", 8) != 0)) {
+            break;
           }
-          
-          [imageInfo setObject: comments forKey: @"GSMDItemComment"];      
-          
+          text = exifString(ValuePtr + 8, ByteCount - 8);
+          if (text != nil) {
+            [imageInfo setObject: (comments ? [comments stringByAppendingString: text] : text)
+                          forKey: @"GSMDItemComment"];
+          }
           break;
         }
         
@@ -783,7 +781,13 @@ void process_EXIF (unsigned char * ExifSection, unsigned int length,
                                         NSMutableDictionary *imageInfo)
 {
   static uchar ExifHeader[] = "Exif\0\0";
-  int FirstOffset;
+  unsigned FirstOffset;
+
+  // The section length, the header and the first directory offset.
+  if (length < 16) {
+    ErrNonfatal("Exif section too short", 0, 0);
+    return;
+  }
 
   // Check the EXIF header component      
   if (memcmp(ExifSection+2, ExifHeader,6)){
@@ -818,6 +822,11 @@ void process_EXIF (unsigned char * ExifSection, unsigned int length,
   LastExifRefd = ExifSection;
 
   // First directory starts 16 bytes in.  All offset are relative to 8 bytes in.
-  ProcessExifDir(ExifSection+8+FirstOffset, ExifSection+8, length-6, 0, imageInfo);
+  // Offsets count from the TIFF header, 8 bytes into the section.
+  if (FirstOffset > length - 8) {
+    ErrNonfatal("First directory outside the exif header", 0, 0);
+    return;
+  }
+  ProcessExifDir(ExifSection+8+FirstOffset, ExifSection+8, length-8, 0, imageInfo);
 }
 

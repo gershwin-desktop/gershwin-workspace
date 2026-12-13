@@ -25,6 +25,16 @@
 
 #import <AppKit/NSTextView.h>
 
+/* What the field suggests while the user types. */
+typedef NS_ENUM(NSInteger, CompletionFieldKind) {
+  /* Applications and commands, and paths (Run). */
+  CompletionFieldCommands = 0,
+  /* Folders only; a bare name is one in the home folder (Go to Folder). */
+  CompletionFieldFolders,
+  /* Nothing (Connect to Server). */
+  CompletionFieldNothing
+};
+
 @interface CompletionField : NSTextView
 {
   id fm;
@@ -42,9 +52,13 @@
   /* Set while an updateTypeahead has been deferred to the run loop, so rapid
    * typing coalesces into a single grey-suffix update. */
   BOOL typeaheadPending;
+
+  CompletionFieldKind completionKind;
 }
 
 - (void)setController:(id)aController;
+
+- (void)setCompletionKind:(CompletionFieldKind)kind;
 
 /* Returns the full completion for the given (user-typed) text, or nil when
  * there is no unique completion.  Subclasses/controllers may override to

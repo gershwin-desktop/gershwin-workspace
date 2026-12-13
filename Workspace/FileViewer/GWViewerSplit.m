@@ -25,83 +25,24 @@
 #import <AppKit/AppKit.h>
 #import "GWViewerSplit.h"
 
-@implementation GWViewerSplit 
-
-- (void)dealloc
-{
-  RELEASE (diskInfoField);
-  [super dealloc];
-}
-
-- (id)initWithFrame:(NSRect)frameRect
-{
-  self = [super initWithFrame: frameRect]; 
- 		
-  diskInfoField = [NSTextFieldCell new];
-  [diskInfoField setFont: [NSFont systemFontOfSize: 10]];
-  [diskInfoField setBordered: NO];
-  [diskInfoField setAlignment: NSLeftTextAlignment];
-  [diskInfoField setTextColor: [NSColor controlShadowColor]];		
-  
-  diskInfoRect = NSZeroRect;
-      
-  return self;
-}
-
-- (void)updateDiskSpaceInfo:(NSString *)info
-{
-	if (info) {
-  	[diskInfoField setStringValue: info];
-	} else {
-  	[diskInfoField setStringValue: @""];
-  }
-
-  if ([self isVertical] == NO
-      && NSEqualRects(diskInfoRect, NSZeroRect) == NO) {
-    [diskInfoField drawWithFrame: diskInfoRect inView: self];
-  }
-}
+@implementation GWViewerSplit
 
 - (CGFloat)dividerThickness
 {
-  if ([self isVertical]) {
-    /* Sidebar layout: no visible/draggable divider */
-    return 0;
-  }
-  return 11;
+  return 0;
 }
 
 - (void)drawDividerInRect:(NSRect)aRect
 {
-  if ([self isVertical]) {
-    /* No divider in sidebar layout */
-    diskInfoRect = NSZeroRect;
-    return;
-  }
-
-  diskInfoRect = NSMakeRect(8, aRect.origin.y, 200, 10);
-
-  [super drawDividerInRect: aRect];
-  [diskInfoField setBackgroundColor: [self backgroundColor]];
-  [diskInfoField drawWithFrame: diskInfoRect inView: self];
 }
 
+/* With no divider there is nothing to drag, and no resize cursor to show. */
 - (void)mouseDown:(NSEvent *)event
 {
-  /* Suppress drag-to-resize when there is no visible divider */
-  if ([self isVertical]) {
-    return;
-  }
-  [super mouseDown: event];
 }
 
 - (void)resetCursorRects
 {
-  /* Suppress the resize cursor for the vertical (sidebar) divider. */
-  if ([self isVertical]) {
-    return;
-  }
-  [super resetCursorRects];
 }
 
 @end

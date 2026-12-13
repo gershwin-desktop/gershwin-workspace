@@ -35,7 +35,7 @@
 @class FSNBrowserColumn;
 @class FSNBrowserCell;
 
-@interface FSNBrowserMatrix : NSMatrix <FSNSelectionModelDelegate>
+@interface FSNBrowserMatrix : NSMatrix <FSNSelectionModelDelegate, FSNSelectionModelOwner>
 {
   /* What clicks and keys do to this column's selection. */
   FSNSelectionModel *selectionModel;
@@ -67,6 +67,11 @@
 - (NSRange)visibleRowRange;
 
 - (void)scrollToFirstPositionCell:(id)aCell withScrollTune:(float)vtune;
+
+/* Selects exactly the cells in these rows.  Unlike one -selectCell: per
+ * cell, which searches the whole matrix for each, this costs as much as
+ * the rows it selects. */
+- (void)selectCellsInRows:(NSIndexSet *)rows;
 
 - (void)selectIconOfCell:(id)aCell;
 

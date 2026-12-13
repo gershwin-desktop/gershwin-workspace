@@ -235,10 +235,7 @@ DSStore 'shor' decode bug reported (E10).
 - P-inspector (Locked helper): Workspace/main.m: `#include "FinderInfoLocker.h"`
   and at the top of main(), before killOtherInstances:
   `if (argc >= 3 && strcmp(argv[1], FinderInfoLockHelperFlag) == 0) return FinderInfoLockHelperMain(argv[2]);`
-  Re-run ./configure after GNUmakefile.in change. Drop Inspector's
-  FinderInfoIconBuilder +resourceForkWithICNS: and the redundant
-  -setResourceFork: at FinderInfoModel.m:453-454 (I-metadata's
-  -setCustomIconData: now writes the fork). Sudo round trip UNTESTED.
+  Re-run ./configure after GNUmakefile.in change. Sudo round trip UNTESTED.
 - P-links: FSNode/GNUmakefile(+.in?) add FSNMacFork/FSNAliasFile/
   FSNLocationFile; Workspace.m openFile: (~2060) use
   +[FSNAlias aliasWithContentsOfFile:]; ~2422 use FSNLocationFile for

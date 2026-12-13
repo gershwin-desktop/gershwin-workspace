@@ -236,10 +236,11 @@ static NSMutableArray *activeOperations = nil;
     /* Offer both options, but make Cancel the default (third button) */
     choice = NSRunAlertPanel(
       NSLocalizedString(@"ISO File Dropped", @""),
-      message,
+      @"%@",
       NSLocalizedString(@"Cancel", @""),           /* Default button */
       NSLocalizedString(@"Copy File", @""),        /* Alternate */
-      NSLocalizedString(@"Write to Device", @"")); /* Other */
+      NSLocalizedString(@"Write to Device", @""),  /* Other */
+      message);
     
     if (choice == NSAlertDefaultReturn) {
       /* User cancelled */
@@ -256,10 +257,11 @@ static NSMutableArray *activeOperations = nil;
     /* Only offer Write or Cancel since filesystem is not writable */
     choice = NSRunAlertPanel(
       NSLocalizedString(@"ISO File Dropped", @""),
-      message,
+      @"%@",
       NSLocalizedString(@"Cancel", @""),           /* Default button */
       NSLocalizedString(@"Write to Device", @""),  /* Alternate */
-      nil);                                         /* No third button */
+      nil,                                          /* No third button */
+      message);
     
     if (choice == NSAlertDefaultReturn) {
       /* User cancelled */

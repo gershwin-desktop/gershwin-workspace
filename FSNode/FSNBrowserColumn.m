@@ -53,6 +53,12 @@ if (sz.height < 0) sz.height = 0
 
 static id <DesktopApplication> desktopApp = nil;
 
+@interface FSNBrowserColumn ()
+- (void)updateScrollVisibility;
+- (NSMutableDictionary *)cellsByName;
+- (NSIndexSet *)rowsOfCellsPassingTest:(BOOL (^)(FSNBrowserCell *cell))test;
+@end
+
 @implementation FSNBrowserColumn
 
 - (void)dealloc
@@ -167,6 +173,7 @@ static id <DesktopApplication> desktopApp = nil;
       [matrix setDoubleAction: @selector(doDoubleClick:)];
       [scroll setDocumentView: matrix];
       RELEASE (matrix);
+      [self updateScrollVisibility];
     }
 
   return self;
@@ -310,6 +317,7 @@ static id <DesktopApplication> desktopApp = nil;
 
       isLoaded = YES;
     }
+  [self updateScrollVisibility];
 
   RELEASE (savedSelection);
   RELEASE (visibleNodes);
@@ -328,7 +336,7 @@ static id <DesktopApplication> desktopApp = nil;
         {
           [previewView removeFromSuperview];
           DESTROY (previewView);
-          [scroll setHidden: NO];
+          [self updateScrollVisibility];
           [self setNeedsDisplay: YES];
         }
       return;
@@ -342,6 +350,18 @@ static id <DesktopApplication> desktopApp = nil;
       [scroll setHidden: YES];
     }
   [previewView showNode: anode];
+}
+
+/* A column past the last one shows only its background, without the
+ * scroller and resize handle of a list that is not there. */
+- (void)updateScrollVisibility
+{
+  [scroll setHidden: [self showsContents] == NO || previewView != nil];
+}
+
+- (BOOL)showsContents
+{
+  return isLoaded || previewView != nil;
 }
 
 - (FSNode *)previewNode
@@ -473,13 +493,34 @@ compareCellsForArrangement(id a, id b, void *context)
   [self decorateVisibleCells];
 }
 
+/* Every cell of the column by its file's name on disk, which file
+   operations and the watcher report (a special folder shows a translated
+   name), so a batch of names is looked up without searching the rows once
+   per name. */
+- (NSMutableDictionary *)cellsByName
+{
+  NSArray *cells = [matrix cells];
+  NSMutableDictionary *byName = [NSMutableDictionary dictionaryWithCapacity: [cells count]];
+  NSUInteger i;
+
+  /* Backwards, so a name shown twice finds its first row. */
+  for (i = [cells count]; i > 0; i--)
+    {
+      FSNBrowserCell *cell = [cells objectAtIndex: i - 1];
+
+      [byName setObject: cell forKey: [[cell node] lastPathComponent]];
+    }
+  return byName;
+}
+
 - (void)addCellsWithNames:(NSArray *)names
 {
   NSString *dirpath = [shownNode path];
   CREATE_AUTORELEASE_POOL(arp);
   /* One readdir pass keeps the old "only names present in the (filtered)
    * directory listing" semantics without listing nodes for the whole dir. */
-  NSArray *listing = [fsnodeRep directoryContentsAtPath: dirpath];
+  NSSet *listing = [NSSet setWithArray: [fsnodeRep directoryContentsAtPath: dirpath]];
+  NSMutableDictionary *byName = [self cellsByName];
   NSArray *selectedNodes = [self selectedNodes];
   SEL compSel = [fsnodeRep compareSelectorForDirectory: dirpath];
   NSUInteger i;
@@ -502,12 +543,14 @@ compareCellsForArrangement(id a, id b, void *context)
 
       if ([node isValid])
         {
-          cell = [self cellWithPath: fpath];
+          cell = [byName objectForKey: name];
 
           if (cell == nil)
             {
               [matrix addRow];
-              cell = [matrix cellAtRow: [[matrix cells] count] -1 column: 0];
+              cell = [matrix cellAtRow: [matrix numberOfRows] - 1 column: 0];
+              /* A name listed twice gets one row. */
+              [byName setObject: cell forKey: name];
 
               [cell setLoaded: YES];
               [cell setEnabled: YES];
@@ -541,50 +584,64 @@ compareCellsForArrangement(id a, id b, void *context)
 - (void)removeCellsWithNames:(NSArray *)names
 {
   CREATE_AUTORELEASE_POOL(arp);
+  NSDictionary *byName = [self cellsByName];
+  NSHashTable *removed = NSCreateHashTable(NSNonOwnedPointerHashCallBacks, [names count]);
+  NSMutableSet *removedNodes = [NSMutableSet set];
   NSArray *selcells = nil;
   NSMutableArray *selectedCells = nil;
   NSArray *vnodes = nil;
   NSMutableArray *visibleNodes = nil;
+  NSIndexSet *rows;
+  NSUInteger row;
   FSNBrowserColumn *col = nil;
   id cell = nil;
   float scrollTune = 0;
   BOOL updated = NO;
   NSUInteger i;
 
+  for (i = 0; i < [names count]; i++)
+    {
+      cell = [byName objectForKey: [names objectAtIndex: i]];
+
+      if (cell)
+        {
+          NSHashInsertIfAbsent(removed, cell);
+          [removedNodes addObject: [cell node]];
+        }
+    }
+
   selcells = [matrix selectedCells];
 
   if (selcells && [selcells count])
     {
-      selectedCells = [selcells mutableCopy];
+      selectedCells = [NSMutableArray new];
+      for (i = 0; i < [selcells count]; i++)
+        {
+          if (NSHashGet(removed, [selcells objectAtIndex: i]) == NULL)
+            {
+              [selectedCells addObject: [selcells objectAtIndex: i]];
+            }
+        }
     }
 
   [matrix visibleCellsNodes: &vnodes scrollTuneSpace: &scrollTune];
 
   if (vnodes && [vnodes count])
-    visibleNodes = [vnodes mutableCopy];
-
-  for (i = 0; i < [names count]; i++)
     {
-      NSString *cname = [names objectAtIndex: i];
-
-      cell = [self cellWithName: cname];
-
-      if (cell)
-	{
-	  FSNode *node = [cell node];
-	  NSInteger row, col;
-
-	  if (visibleNodes && [visibleNodes containsObject: node])
-	    [visibleNodes removeObject: node];
-
-	  if (selectedCells && [selectedCells containsObject: cell])
-	    [selectedCells removeObject: cell];
-
-	  [matrix getRow: &row column: &col ofCell: cell];
-	  [matrix removeRow: row];
-	  updated = YES;
-	}
+      visibleNodes = [vnodes mutableCopy];
+      [visibleNodes removeObjectsInArray: [removedNodes allObjects]];
     }
+
+  rows = [self rowsOfCellsPassingTest: ^BOOL(FSNBrowserCell *c) {
+    return NSHashGet(removed, c) != NULL;
+  }];
+  updated = ([rows count] > 0);
+  /* From the bottom up, so the rows still to go keep their numbers. */
+  for (row = [rows lastIndex]; row != NSNotFound; row = [rows indexLessThanIndex: row])
+    {
+      [matrix removeRow: row];
+    }
+  NSFreeHashTable(removed);
 
   [matrix sizeToCells];
   [matrix setNeedsDisplay: YES];
@@ -769,40 +826,21 @@ compareCellsForArrangement(id a, id b, void *context)
   return nil;
 }
 
-- (FSNBrowserCell *)selectCellWithPath:(NSString *)path
-                            sendAction:(BOOL)act
+/* The rows of the cells that pass the test, found in one pass. */
+- (NSIndexSet *)rowsOfCellsPassingTest:(BOOL (^)(FSNBrowserCell *cell))test
 {
-  FSNBrowserCell *cell = [self cellWithPath: path];
+  NSArray *cells = [matrix cells];
+  NSMutableIndexSet *rows = [NSMutableIndexSet indexSet];
+  NSUInteger i;
 
-  if (cell)
+  for (i = 0; i < [cells count]; i++)
     {
-      [matrix selectCell: cell];
-      if (act)
-	{
-	  [matrix sendAction];
-	}
-      return cell;
+      if (test([cells objectAtIndex: i]))
+        {
+          [rows addIndex: i];
+        }
     }
-
-  return nil;
-}
-
-- (FSNBrowserCell *)selectCellWithName:(NSString *)name
-                            sendAction:(BOOL)act
-{
-  FSNBrowserCell *cell = [self cellWithName: name];
-
-  if (cell)
-    {
-      [matrix selectCell: cell];
-      if (act)
-	{
-	  [matrix sendAction];
-	}
-      return cell;
-    }
-
-  return nil;
+  return rows;
 }
 
 - (void)selectCells:(NSArray *)cells
@@ -810,14 +848,17 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   if (cells && [cells count])
     {
+      NSHashTable *wanted = NSCreateHashTable(NSNonOwnedPointerHashCallBacks, [cells count]);
       NSUInteger i;
 
-      [matrix deselectAllCells];
-
       for (i = 0; i < [cells count]; i++)
-	{
-	  [matrix selectCell: [cells objectAtIndex: i]];
-	}
+        {
+          NSHashInsertIfAbsent(wanted, [cells objectAtIndex: i]);
+        }
+      [matrix selectCellsInRows: [self rowsOfCellsPassingTest: ^BOOL(FSNBrowserCell *cell) {
+        return NSHashGet(wanted, cell) != NULL;
+      }]];
+      NSFreeHashTable(wanted);
 
       if (act)
 	[matrix sendAction];
@@ -829,20 +870,13 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   if (nodes && [nodes count])
     {
-      NSArray *cells = [matrix cells];
-      NSUInteger i;
+      NSSet *wanted = [NSSet setWithArray: nodes];
 
-      [matrix deselectAllCells];
+      [matrix selectCellsInRows: [self rowsOfCellsPassingTest: ^BOOL(FSNBrowserCell *cell) {
+        return [wanted containsObject: [cell node]];
+      }]];
 
-      for (i = 0; i < [cells count]; i++)
-	{
-	  FSNBrowserCell *cell = [cells objectAtIndex: i];
-
-	  if ([nodes containsObject: [cell node]])
-	    [matrix selectCell: cell];
-	}
-
-      if ([cells count] && act)
+      if ([[matrix cells] count] && act)
 	[matrix sendAction];
     }
 }
@@ -852,20 +886,11 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   if (paths && [paths count])
     {
-      NSArray *cells = [matrix cells];
-      NSUInteger i;
+      NSSet *wanted = [NSSet setWithArray: paths];
 
-      [matrix deselectAllCells];
-
-      for (i = 0; i < [cells count]; i++)
-	{
-	  FSNBrowserCell *cell = [cells objectAtIndex: i];
-
-	  if ([paths containsObject: [[cell node] path]])
-	    {
-	      [matrix selectCell: cell];
-	    }
-	}
+      [matrix selectCellsInRows: [self rowsOfCellsPassingTest: ^BOOL(FSNBrowserCell *cell) {
+        return [wanted containsObject: [[cell node] path]];
+      }]];
 
       if (act)
 	[matrix sendAction];
@@ -877,18 +902,11 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   if (names && [names count])
     {
-      NSArray *cells = [matrix cells];
-      NSUInteger i;
+      NSSet *wanted = [NSSet setWithArray: names];
 
-      [matrix deselectAllCells];
-
-      for (i = 0; i < [cells count]; i++)
-	{
-	  FSNBrowserCell *cell = [cells objectAtIndex: i];
-
-	  if ([names containsObject: [[cell node] name]])
-	    [matrix selectCell: cell];
-	}
+      [matrix selectCellsInRows: [self rowsOfCellsPassingTest: ^BOOL(FSNBrowserCell *cell) {
+        return [wanted containsObject: [[cell node] lastPathComponent]];
+      }]];
 
       if (act)
 	[matrix sendAction];
@@ -902,53 +920,6 @@ compareCellsForArrangement(id a, id b, void *context)
       [matrix selectCellAtRow: 0 column: 0];
       [matrix sendAction];
       return YES;
-    }
-
-  return NO;
-}
-
-- (BOOL)selectCellWithPrefix:(NSString *)prefix
-{
-  if ([[matrix cells] count])
-    {
-      NSInteger n = [matrix numberOfRows];
-      NSInteger selRow = [matrix selectedRow];
-      NSString *cellStr = nil;
-      NSInteger i = 0;
-
-      // Nothing selected start from first
-      if (selRow == -1)
-	selRow = 0;
-
-      // look at or after current selection
-      for (i = selRow; i < n; i++)
-	{
-	  cellStr = [[matrix cellAtRow: i column: 0] stringValue];
-
-	  if (([cellStr length] > 0) && ([cellStr rangeOfString: prefix options: NSCaseInsensitiveSearch].location == 0))
-	    {
-	      [matrix deselectAllCells];
-	      [matrix selectCellAtRow: i column: 0];
-	      [matrix scrollCellToVisibleAtRow: i column: 0];
-	      [matrix sendAction];
-	      return YES;
-	    }
-	}
-
-      // look before current selection
-      for (i = 0; i < selRow; i++)
-	{
-	  cellStr = [[matrix cellAtRow: i column: 0] stringValue];
-
-	  if (([cellStr length] > 0) && ([cellStr rangeOfString: prefix options: NSCaseInsensitiveSearch].location == 0))
-	    {
-	      [matrix deselectAllCells];
-	      [matrix selectCellAtRow: i column: 0];
-	      [matrix scrollCellToVisibleAtRow: i column: 0];
-	      [matrix sendAction];
-	      return YES;
-	    }
-	}
     }
 
   return NO;
@@ -1055,152 +1026,6 @@ compareCellsForArrangement(id a, id b, void *context)
   [matrix setNeedsDisplay: YES];
 }
 
-- (void)lockCellsOfNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [nodes count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellOfNode: [nodes objectAtIndex: i]];
-
-      if (cell && [cell isEnabled])
-	{
-	  [cell setEnabled: NO];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)lockCellsWithPaths:(NSArray *)paths
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [paths count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellWithPath: [paths objectAtIndex: i]];
-
-      if (cell && [cell isEnabled])
-	{
-	  [cell setEnabled: NO];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)lockCellsWithNames:(NSArray *)names
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [names count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellWithName: [names objectAtIndex: i]];
-
-      if (cell && [cell isEnabled])
-	{
-	  [cell setEnabled: NO];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)unLockCellsOfNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [nodes count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellOfNode: [nodes objectAtIndex: i]];
-
-      if (cell && ([cell isEnabled] == NO))
-	{
-	  [cell setEnabled: YES];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)unLockCellsWithPaths:(NSArray *)paths
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [paths count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellWithPath: [paths objectAtIndex: i]];
-
-      if (cell && ([cell isEnabled] == NO))
-	{
-	  [cell setEnabled: YES];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)unLockCellsWithNames:(NSArray *)names
-{
-  NSUInteger i;
-  BOOL found = NO;
-
-  for (i = 0; i < [names count]; i++)
-    {
-      FSNBrowserCell *cell = [self cellWithName: [names objectAtIndex: i]];
-
-      if (cell && ([cell isEnabled] == NO))
-	{
-	  [cell setEnabled: YES];
-	  found = YES;
-	}
-    }
-
-  [matrix setNeedsDisplay: found];
-}
-
-- (void)lock
-{
-  NSArray *cells = [matrix cells];
-  NSUInteger i;
-
-  for (i = 0; i < [cells count]; i++)
-    {
-      id cell = [cells objectAtIndex: i];
-
-      if ([cell isEnabled])
-	[cell setEnabled: NO];
-    }
-
-  [matrix setNeedsDisplay: YES];
-}
-
-- (void)unlock
-{
-  NSArray *cells = [matrix cells];
-  NSUInteger i;
-
-  for (i = 0; i < [cells count]; i++)
-    {
-      id cell = [cells objectAtIndex: i];
-
-      if ([cell isEnabled] == NO)
-	[cell setEnabled: YES];
-    }
-
-  [matrix setNeedsDisplay: YES];
-}
-
 - (FSNBrowserCell *)cellOfNode:(FSNode *)node
 {
   NSArray *cells = [matrix cells];
@@ -1242,7 +1067,7 @@ compareCellsForArrangement(id a, id b, void *context)
     {
       FSNBrowserCell *cell = [cells objectAtIndex: i];
 
-      if ([[[cell node] name] isEqual: name])
+      if ([[[cell node] lastPathComponent] isEqual: name])
 	return cell;
     }
 
@@ -1343,7 +1168,10 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   [super drawRect: rect];
 
-  if (index != [browser firstVisibleColumn])
+  /* The line is the right edge of the column before, which a column past
+   * the last one does not have. */
+  if (index != [browser firstVisibleColumn]
+      && ([self showsContents] || [[browser columnBeforeColumn: self] showsContents]))
     {
       [[NSColor blackColor] set];
       [NSBezierPath strokeLineFromPoint: NSMakePoint(0, 0)
@@ -1544,13 +1372,6 @@ compareCellsForArrangement(id a, id b, void *context)
 
       sourcePaths = [pbDict objectForKey: @"paths"];
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
   else
     {
       return NSDragOperationNone;
@@ -1560,7 +1381,7 @@ compareCellsForArrangement(id a, id b, void *context)
   if (count == 0)
     return NSDragOperationNone;
 
-  if ([shownNode isWritable] == NO)
+  if ([shownNode isWritableWithAuthorization] == NO)
     {
       return NSDragOperationNone;
     }
@@ -1610,7 +1431,7 @@ compareCellsForArrangement(id a, id b, void *context)
 		{
 		  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		  if ([[nd name] isEqual: fname])
+		  if ([[nd lastPathComponent] isEqual: fname])
 		    {
 		      return NSDragOperationNone;
 		    }
@@ -1734,14 +1555,6 @@ compareCellsForArrangement(id a, id b, void *context)
       return;
 
     }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [shownNode path]];
-      return;
-    }
 
   sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
 
@@ -1802,7 +1615,7 @@ compareCellsForArrangement(id a, id b, void *context)
 
   if (([cell isEnabled] == NO) || ([node isDirectory] == NO)
       || ([node isPackage] && ([node isApplication] == NO))
-      || (([node isWritable] == NO) && ([node isApplication] == NO)))
+      || (([node isWritableWithAuthorization] == NO) && ([node isApplication] == NO)))
     {
       return NSDragOperationNone;
     }
@@ -1830,15 +1643,6 @@ compareCellsForArrangement(id a, id b, void *context)
 
 	  sourcePaths = [pbDict objectForKey: @"paths"];
 	}
-    }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      if ([node isApplication] == NO) {
-	NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-	NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	sourcePaths = [pbDict objectForKey: @"paths"];
-      }
     }
 
   if (sourcePaths == nil)
@@ -1908,7 +1712,7 @@ compareCellsForArrangement(id a, id b, void *context)
 		{
 		  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		  if ([[nd name] isEqual: fname])
+		  if ([[nd lastPathComponent] isEqual: fname])
 		    {
 		      return NSDragOperationNone;
 		    }
@@ -1974,14 +1778,6 @@ compareCellsForArrangement(id a, id b, void *context)
 					   atLocalPath: [[cell node] path]];
 	  return;
 
-	}
-      else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-	  [desktopApp lsfolderDragOperation: pbData
-			    concludedAtPath: [[cell node] path]];
-	  return;
 	}
     }
 

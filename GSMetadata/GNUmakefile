@@ -15,12 +15,14 @@ LIBRARY_NAME = libGSMetadata
 libGSMetadata_OBJC_FILES = \
     ../GWMetadata/GWMetaXattr.m \
     ../GWMetadata/GSAppleDouble.m \
-    ../GWMetadata/GSFileMetadata.m
+    ../GWMetadata/GSFileMetadata.m \
+    ../GWMetadata/GSIconFamily.m
 
 libGSMetadata_HEADER_FILES = \
     GWMetaXattr.h \
     GSAppleDouble.h \
-    GSFileMetadata.h
+    GSFileMetadata.h \
+    GSIconFamily.h
 
 libGSMetadata_HEADER_FILES_DIR = ../GWMetadata
 libGSMetadata_HEADER_FILES_INSTALL_DIR = GWMetadata

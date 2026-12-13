@@ -43,7 +43,7 @@
 
 "Tools" = "Herramientas";
 
-"Type" = "Tipo";
+"Kind" = "Tipo";
 
 "You can't rename an object that is in the Recycler" = "No se puede cambiar el nombre de un objeto que se encuentra en la papelera";
 
@@ -68,9 +68,10 @@
 
 "executable" = "ejecutable";
 
-"mount point" = "punto de montaje";
+"Volume" = "Volumen";
 
 "package" = "paquete";
+"alias" = "Alias";
 
 "plain file" = "documento";
 
@@ -191,3 +192,8 @@
 "Remove" = "Quitar";
 
 "The name \"%@\" is already taken. Please choose a different name." = "El nombre “%@” ya está en uso. Elija otro nombre.";
+
+"System Disk" = "Disco del sistema";
+"Trash" = "Papelera";
+
+"The disk \"%@\" can't be renamed." = "No se puede renombrar el disco “%@”.";

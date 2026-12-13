@@ -49,8 +49,7 @@ static NSString *nibName = @"HistoryPref";
 {
 	self = [super init];
 	if(self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
-    } else {
+		if ([NSBundle loadNibNamed: nibName owner: self]) {
       int cachemax;
     
       RETAIN (prefbox);

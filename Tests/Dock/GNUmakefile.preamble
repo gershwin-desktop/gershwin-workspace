@@ -77,6 +77,18 @@ t_DockInsertionRemoval_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cur
                                     -lFSNode -lgnustep-gui -lX11
 t_DockInsertionRemoval_LDFLAGS += -Wl,--unresolved-symbols=ignore-all
 
+# t_DockTeardown compiles Dock.m in-process as well, to see a Dock freed
+# once its timers and thread are stopped; it needs the same link.
+t_DockTeardown_OBJC_FILES += ../../Workspace/GWProcessOwnership.m \
+                             ../../Workspace/GWWindowOwnership.m \
+                             ../../Workspace/X11AppSupport.m \
+                             ../../Workspace/Desktop/Dock/DockMiniatureTile.m \
+                             ../../Workspace/Desktop/Dock/DockMiniatureWatcher.m \
+                             Collab/DockLaunchRefreshThreadStubs.m
+t_DockTeardown_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                            -lFSNode -lgnustep-gui -lX11
+t_DockTeardown_LDFLAGS += -Wl,--unresolved-symbols=ignore-all
+
 # t_DockAdoption: the Foundation-only decision which running applications
 # the Dock adopts at startup.
 t_DockAdoption_OBJC_FILES += ../../Workspace/Desktop/Dock/DockAdoption.m \
@@ -99,3 +111,23 @@ t_DockDragRemoval_OBJC_FILES += ../../Workspace/GWProcessOwnership.m \
 t_DockDragRemoval_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                -lFSNode -lgnustep-gui -lX11
 t_DockDragRemoval_LDFLAGS += -Wl,--unresolved-symbols=ignore-all
+
+# t_DockStackPointer compiles DockStack.m in-process for the real
+# DockStackWindow and -showWithEvent:, and asks the X server from a second
+# connection whether the pointer is held.  Only Workspace is a stand-in,
+# in the test itself.
+t_DockStackPointer_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                -lFSNode -lgnustep-gui -lX11
+
+# t_DockBounceLiveness: the throttle of the bounce's process check (Dock.h)
+# and the process name match of GWProcessMonitor.
+t_DockBounceLiveness_OBJC_FILES += ../../Workspace/GWProcessMonitor.m \
+                                   ../../Workspace/GWProcessOwnership.m
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make
+
+# t_DockServiceConnection compiles DockService.m in-process to see which
+# connection the Dock service is vended on.
+t_DockServiceConnection_OBJC_FILES += ../../Workspace/GWProcessOwnership.m
+t_DockServiceConnection_TOOL_LIBS += -lgnustep-gui

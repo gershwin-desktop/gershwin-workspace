@@ -53,6 +53,7 @@ typedef struct {
   BOOL showsTrash;         /* the window shows the trash */
   BOOL folderWritable;     /* the shown folder can take a new folder */
   BOOL selectionHasVolume; /* a selected item is an ejectable volume */
+  BOOL searching;          /* the window shows search results */
 } GWViewerToolbarState;
 
 @interface GWViewerToolbarModel : NSObject

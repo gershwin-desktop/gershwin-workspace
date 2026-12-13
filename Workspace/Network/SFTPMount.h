@@ -50,6 +50,11 @@
   NSString *tempSSHConfigFile;
 }
 
+/* The ssh settings a mount uses: a server's host key is remembered when
+ * first seen and must match later on, and ssh offers only the algorithms
+ * it deems safe. */
++ (NSString *)sshConfiguration;
+
 /**
  * Mount an SFTP service with the given credentials
  * Returns SFTPMountResult with success status and mount path or error

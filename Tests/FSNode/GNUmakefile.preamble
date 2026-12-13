@@ -7,7 +7,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../FSNode -I../../GWMetadata
 # that compiles FSNAlias.m links the Finder-metadata sources with it.  They
 # reference NSImage/NSColor, hence gnustep-gui.
 GSMETA_OBJS = ../../FSNode/FSNAliasIcon.m \
-              ../../GWMetadata/GSFileMetadata.m \
+              ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
               ../../GWMetadata/GSAppleDouble.m \
               ../../GWMetadata/GWMetaXattr.m
 
@@ -32,9 +32,11 @@ t_FSNDirectorySnapshot_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                      ../../FSNode/FSNAlias.m \
                                      ../../FSNode/FSNodeRep.m \
                                      ../../FSNode/FSNodeRepIcons.m \
+                                     ../../FSNode/FSNMountTable.m \
                                      ../../FSNode/FSNBoundedCache.m \
                                      ../../FSNode/FSNKindNames.m \
-                                     ../../FSNode/FSNode.m
+                                     ../../FSNode/FSNNameCompare.m \
+                                     ../../FSNode/FSNode.m ../../FSNode/FSNAuthorization.m
 t_FSNDirectorySnapshot_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNDirectorySnapshot_TOOL_LIBS += -lgnustep-gui
 t_FSNLazyAttributes_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
@@ -42,9 +44,11 @@ t_FSNLazyAttributes_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                   ../../FSNode/FSNAlias.m \
                                   ../../FSNode/FSNodeRep.m \
                                   ../../FSNode/FSNodeRepIcons.m \
+                                  ../../FSNode/FSNMountTable.m \
                                   ../../FSNode/FSNBoundedCache.m \
                                   ../../FSNode/FSNKindNames.m \
-                                  ../../FSNode/FSNode.m
+                                  ../../FSNode/FSNNameCompare.m \
+                                  ../../FSNode/FSNode.m ../../FSNode/FSNAuthorization.m
 t_FSNLazyAttributes_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNLazyAttributes_TOOL_LIBS += -lgnustep-gui
 
@@ -60,9 +64,11 @@ t_FSNDisplayName_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                ../../FSNode/FSNAlias.m \
                                ../../FSNode/FSNodeRep.m \
                                ../../FSNode/FSNodeRepIcons.m \
+                               ../../FSNode/FSNMountTable.m \
                                ../../FSNode/FSNBoundedCache.m \
                                ../../FSNode/FSNKindNames.m \
-                               ../../FSNode/FSNode.m
+                               ../../FSNode/FSNNameCompare.m \
+                               ../../FSNode/FSNode.m ../../FSNode/FSNAuthorization.m
 t_FSNDisplayName_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNDisplayName_TOOL_LIBS += -lgnustep-gui
 
@@ -75,6 +81,11 @@ t_FSNIconsViewTile_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current
 # framework too.
 t_FSNIconsViewFlightLabel_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                        -lFSNode -lgnustep-gui
+# t_FSNIconDelaysWindowOrdering asks the icons of a real FSNIconsView in a
+# window whether a press waits for the release, so it links the built
+# framework too.
+t_FSNIconDelaysWindowOrdering_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                           -lFSNode -lgnustep-gui
 # Without this the tool runs against the installed framework and would report
 # on /System rather than on what was just built.  It has to be the old DT_RPATH
 # tag: GNUstep.sh puts the installed libraries in LD_LIBRARY_PATH, which the
@@ -91,9 +102,7 @@ t_FSNDirectoryDescription_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/
 t_FSNLayoutWidth_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                               -lFSNode -lgnustep-gui
 
-# t_FSNMouseUpOrder tests a function the installed framework may not have
-# yet; GNUstep's own -L/System/Library/Libraries comes first on the link line,
-# so the built library is named by path.
+# t_FSNMouseUpOrder tests a function the installed framework may not have yet.
 t_FSNMouseUpOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
                                -lgnustep-gui
 
@@ -103,9 +112,11 @@ t_FSNSubpath_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                            ../../FSNode/FSNAlias.m \
                            ../../FSNode/FSNodeRep.m \
                            ../../FSNode/FSNodeRepIcons.m \
+                           ../../FSNode/FSNMountTable.m \
                            ../../FSNode/FSNBoundedCache.m \
                            ../../FSNode/FSNKindNames.m \
-                           ../../FSNode/FSNode.m
+                           ../../FSNode/FSNNameCompare.m \
+                           ../../FSNode/FSNode.m ../../FSNode/FSNAuthorization.m
 t_FSNSubpath_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNSubpath_TOOL_LIBS += -lgnustep-gui
 
@@ -117,9 +128,11 @@ t_FSNTextCellLabelLookup_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                        ../../FSNode/FSNAlias.m \
                                        ../../FSNode/FSNodeRep.m \
                                        ../../FSNode/FSNodeRepIcons.m \
+                                       ../../FSNode/FSNMountTable.m \
                                        ../../FSNode/FSNBoundedCache.m \
                                        ../../FSNode/FSNKindNames.m \
-                                       ../../FSNode/FSNode.m
+                                       ../../FSNode/FSNNameCompare.m \
+                                       ../../FSNode/FSNode.m ../../FSNode/FSNAuthorization.m
 t_FSNTextCellLabelLookup_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNTextCellLabelLookup_TOOL_LIBS += -lgnustep-gui
 
@@ -138,6 +151,9 @@ t_FSNAliasOwnership_TOOL_LIBS += -lgnustep-gui
 
 t_FSNInternalMetadataName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                        -lFSNode -lgnustep-gui
+# The sort order View > Sort By stores in a folder.
+t_FSNSortOrderForDirectory_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                        -lFSNode -lgnustep-gui
 
 # The rules of Workspace's thumbnail store, Foundation only.
 t_GWThumbnailFormat_OBJC_FILES += ../../FSNode/GWThumbnailFormat.m
@@ -164,3 +180,79 @@ $(foreach t,$(GW_FSNODEREP_TOOLS),$(eval $(t)_TOOL_LIBS += $(GW_PNG_LIBS)))
 t_GWWorkerPool_OBJC_FILES += ../../FSNode/GWWorkerPool.m
 # The bounded dictionary behind the icon caches.
 t_FSNBoundedCache_OBJC_FILES += ../../FSNode/FSNBoundedCache.m
+
+# t_FSNVolumeName asks FSNode for disk names; "System Disk" comes from the
+# framework's own string table, so it links the built framework.
+t_FSNVolumeName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                             -lFSNode -lgnustep-gui
+
+# The page of an icon drawn at a size; the header is included in-process.
+t_FSNIconRepForSide_TOOL_LIBS += -lgnustep-gui
+
+# A real list view in a real scroll view, against the built framework.
+t_FSNListColumnsFit_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                 -lgnustep-gui
+
+# The list and icon views selecting what arrives, against the built framework.
+t_FSNSelectAfterCopy_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                  -lgnustep-gui
+
+# The list view's cells, against the built framework.
+t_FSNListCellSize_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                               -lgnustep-gui
+
+# t_FSNPackageKind asks real FSNode objects for their kind, so it links the
+# built framework like t_FSNDirectoryDescription does.
+t_FSNPackageKind_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                              -lFSNode -lgnustep-gui
+
+# An icon view's name plate survives a rename, against the built framework.
+t_FSNRenameKeepsName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                  -lgnustep-gui
+t_FSNPathTrashName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                -lgnustep-gui
+
+# FSNOpensContentsAtPath, from the built framework.
+t_FSNOpensContents_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                -lgnustep-gui
+
+# FSNUnusedName, from the built framework.
+t_FSNUnusedName_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                           -lgnustep-gui
+
+# t_FSNArrivals asks FSNode which operations select what they made.
+t_FSNArrivals_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                           -lgnustep-gui
+# t_FSNFolderViewSettings keeps a folder's view settings through FSNode.
+t_FSNFolderViewSettings_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                     -lgnustep-gui
+# t_FSNRepsAtPaths finds shown items by path through FSNode.
+t_FSNRepsAtPaths_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                              -lgnustep-gui
+# t_FSNOperationChanges asks FSNode what an operation did to a folder.
+t_FSNOperationChanges_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                   -lgnustep-gui
+
+# t_FSNAliasKind writes an alias file and asks FSNode for its kind.
+t_FSNAliasKind_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                            -lgnustep-gui
+
+# Names on two lines in an icon view, against the built framework.
+t_FSNIconWrapsLabel_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                 -lgnustep-gui
+
+# t_FSNMountTable reads mount tables given as text.
+t_FSNMountTable_OBJC_FILES += ../../FSNode/FSNMountTable.m
+
+# t_FSNDragModifierFlags reads the keys held during a drag through the
+# framework's functions.
+t_FSNDragModifierFlags_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                    -lFSNode -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make
+
+# t_FSNDeviceImage draws drag pictures with FSNode's functions, so
+# it links the built framework.
+t_FSNDeviceImage_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                   -lFSNode -lgnustep-gui

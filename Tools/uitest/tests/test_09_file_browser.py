@@ -25,7 +25,7 @@ def find_browser_windows():
         if cls in ['NSWindow'] and w.get('visibility') == 'visible':
             title = w.get('title', '')
             # Filter out known non-browser windows
-            if title not in ['Info', 'Workspace Preferences', 'Finder', 'Run', 'Open With']:
+            if title not in ['Info', 'Workspace Preferences', 'Run', 'Open With']:
                 browsers.append(w)
     return browsers
 

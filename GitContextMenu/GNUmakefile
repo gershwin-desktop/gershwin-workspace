@@ -29,4 +29,7 @@ BUNDLE_INSTALL_DIR = $(GNUSTEP_SYSTEM_LIBRARY)/Bundles
 -include GNUmakefile.preamble
 -include GNUmakefile.local
 
+# Link the in-tree libraries named here, not their installed copies.
+include ../InTreeLibraries.make
+
 include $(GNUSTEP_MAKEFILES)/bundle.make

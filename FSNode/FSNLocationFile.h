@@ -36,7 +36,7 @@
 
 /* The URL a drag or paste carries when it carries no files: NSURLPboardType,
  * else an absolute URL in NSStringPboardType.  A pasteboard that also holds
- * files (Filenames, GWRemoteFilenames, GWLSFolder) is a file drop and gives
+ * files (Filenames, GWRemoteFilenames) is a file drop and gives
  * nil, as does any string that is not an absolute URL.  The argument is
  * anything that answers -types, -propertyListForType: and -stringForType:
  * as NSPasteboard does. */

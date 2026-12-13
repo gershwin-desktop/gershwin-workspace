@@ -8,14 +8,14 @@
 #define ISOWRITEOPERATION_H
 
 #import <Foundation/Foundation.h>
-#import "ISOWriteProgressWindow.h"
+#import "GWProgressPanel.h"
 
 @class NSWindow;
 @class NSTextField;
 @class NSButton;
 @class NSProgressIndicator;
 @class BlockDeviceInfo;
-@class ISOWriteProgressWindow;
+@class GWProgressEstimate;
 
 /**
  * Operation states for the ISO write process
@@ -61,7 +61,7 @@ typedef NS_ENUM(NSInteger, ISOWriteState) {
  * - Provides cancellation support
  * - Performs optional verification after write
  */
-@interface ISOWriteOperation : NSObject <ISOWriteProgressDelegate>
+@interface ISOWriteOperation : NSObject <GWProgressRowDelegate>
 {
   NSString *_isoPath;
   NSString *_devicePath;
@@ -79,8 +79,9 @@ typedef NS_ENUM(NSInteger, ISOWriteState) {
   
   id<ISOWriteOperationDelegate> _delegate;
   
-  /* Progress window */
-  ISOWriteProgressWindow *_progressWindow;
+  /* The operation's row in the shared progress window */
+  GWProgressRow *_row;
+  GWProgressEstimate *_estimate;
 }
 
 @property (nonatomic, copy, readonly) NSString *isoPath;
@@ -121,17 +122,6 @@ typedef NS_ENUM(NSInteger, ISOWriteState) {
  * This shows the confirmation dialog and, if confirmed, begins writing.
  */
 - (void)startWithConfirmation;
-
-/**
- * Cancel the operation if in progress.
- * The device may be left in an inconsistent state.
- */
-- (IBAction)cancel:(id)sender;
-
-/**
- * Show the progress window
- */
-- (void)showProgressWindow;
 
 /**
  * Human-readable state description

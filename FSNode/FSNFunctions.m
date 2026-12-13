@@ -33,6 +33,9 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import "FSNFunctions.h"
+#import "FSNAliasIcon.h"
+#import "GSFileMetadata.h"
+#import <GNUstepGUI/GSTheme.h>
 #import "FSNSelectionModel.h"
 #import "FSNAlias.h"
 #import "FSNodeRep.h"
@@ -432,6 +435,248 @@ NSString *FSNFinderSizeDescription(unsigned long long bytes, NSString *decimalSe
   return [NSString stringWithFormat: @"%@ %@", text, units[unit]];
 }
 
+NSColor *FSNSelectionPlateColor(BOOL active)
+{
+  NSColor *color = [[GSTheme theme]
+      colorNamed: (active ? @"highlightedTableRowBackgroundColor"
+                          : @"inactiveHighlightedTableRowBackgroundColor")
+           state: GSThemeNormalState];
+
+  /* A theme without table colors has the system's selection colors. */
+  if (color == nil)
+    {
+      color = active ? [NSColor selectedControlColor]
+                     : [NSColor secondarySelectedControlColor];
+    }
+  return color;
+}
+
+NSColor *FSNSelectionPlateTextColor(BOOL active)
+{
+  NSColor *color = nil;
+
+  if (active)
+    {
+      color = [[GSTheme theme] colorNamed: @"highlightedTableRowTextColor"
+                                    state: GSThemeNormalState];
+    }
+  if (color == nil)
+    {
+      color = active ? [NSColor alternateSelectedControlTextColor] : [NSColor controlTextColor];
+    }
+  return color;
+}
+
+BOOL FSNSelectionIsActive(NSView *view)
+{
+  NSWindow *window = [view window];
+  NSResponder *responder = [window firstResponder];
+
+  if ([window isKeyWindow] == NO) {
+    return NO;
+  }
+  /* While a row is renamed the field editor has the keys on the view's
+   * behalf, and the view is its delegate. */
+  if ([responder isKindOfClass: [NSText class]]) {
+    return [(NSText *)responder delegate] == (id)view;
+  }
+  return responder == view;
+}
+
+/* One ellipsis character, as the classic desktop marks shortened text;
+ * three periods would take more room and read as part of the name. */
+static NSString *const FSNEllipsis = @"\u2026";
+
+static BOOL
+textFits(NSString *text, NSDictionary *attributes, CGFloat width)
+{
+  return [text sizeWithAttributes: attributes].width <= width;
+}
+
+NSString *FSNMiddleTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width)
+{
+  NSUInteger length = [text length];
+  NSUInteger headEnd;
+  NSUInteger tailStart;
+  BOOL fromTail = YES;
+
+  if (length == 0 || textFits(text, attributes, width))
+    {
+      return text;
+    }
+
+  /* Characters go from both sides of the middle in turn, a composed
+   * character (an accented letter, an emoji) always as a whole. */
+  headEnd = [text rangeOfComposedCharacterSequenceAtIndex: length / 2].location;
+  tailStart = headEnd;
+
+  while (headEnd > 0 || tailStart < length)
+    {
+      NSString *cut;
+
+      if ((fromTail && tailStart < length) || headEnd == 0)
+        {
+          tailStart = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex: tailStart]);
+        }
+      else
+        {
+          headEnd = [text rangeOfComposedCharacterSequenceAtIndex: headEnd - 1].location;
+        }
+      fromTail = !fromTail;
+
+      cut = [NSString stringWithFormat: @"%@%@%@", [text substringToIndex: headEnd],
+                      FSNEllipsis, [text substringFromIndex: tailStart]];
+      if (textFits(cut, attributes, width))
+        {
+          return cut;
+        }
+    }
+
+  return FSNEllipsis;
+}
+
+NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloat width)
+{
+  NSUInteger kept = [text length];
+
+  if (kept == 0 || textFits(text, attributes, width))
+    {
+      return text;
+    }
+
+  while (kept > 0)
+    {
+      NSString *cut;
+
+      kept = [text rangeOfComposedCharacterSequenceAtIndex: kept - 1].location;
+      /* No space is left hanging before the ellipsis. */
+      cut = [[[text substringToIndex: kept]
+               stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]]
+              stringByAppendingString: FSNEllipsis];
+      if (textFits(cut, attributes, width))
+        {
+          return cut;
+        }
+    }
+
+  return FSNEllipsis;
+}
+
+NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width)
+{
+  NSCharacterSet *breaks = [NSCharacterSet characterSetWithCharactersInString:@" -_"];
+  NSCharacterSet *spaces = [NSCharacterSet whitespaceCharacterSet];
+  NSUInteger length = [text length];
+  NSUInteger full = 0;
+  NSUInteger cut = 0;
+  NSUInteger i = 0;
+  NSString *first;
+  NSString *second;
+
+  if (length == 0 || textFits(text, attributes, width)) {
+    return [NSArray arrayWithObject:text];
+  }
+
+  /* How much of the name fills the first line, and the last break within
+   * it; a space ends the line, a hyphen or an underscore stays on it. */
+  while (i < length) {
+    NSUInteger next = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:i]);
+    unichar c = [text characterAtIndex:i];
+    BOOL isBreak = (i > 0 && [breaks characterIsMember:c]);
+    BOOL isSpace = [spaces characterIsMember:c];
+
+    /* All before this character has been seen to fit. */
+    if (isBreak && isSpace) {
+      cut = i;
+    }
+    if (textFits([text substringToIndex:next], attributes, width) == NO) {
+      break;
+    }
+    full = next;
+    if (isBreak && isSpace == NO) {
+      cut = next;
+    }
+    i = next;
+  }
+
+  /* A first line that does not fit even one character still takes one,
+   * so the name moves on. */
+  if (cut == 0) {
+    cut = (full > 0) ? full : NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:0]);
+  }
+  first = [[text substringToIndex:cut] stringByTrimmingCharactersInSet:spaces];
+  second = [[text substringFromIndex:cut] stringByTrimmingCharactersInSet:spaces];
+  return [NSArray arrayWithObjects:first, FSNMiddleTruncatedString(second, attributes, width), nil];
+}
+
+NSBezierPath *FSNPlatePath(NSRect r, NSUInteger square)
+{
+  CGFloat radius = MIN(NSHeight(r), NSWidth(r)) / 2;
+  CGFloat bl = (square & FSNPlateBottomLeft) ? 0 : radius;
+  CGFloat br = (square & FSNPlateBottomRight) ? 0 : radius;
+  CGFloat tr = (square & FSNPlateTopRight) ? 0 : radius;
+  CGFloat tl = (square & FSNPlateTopLeft) ? 0 : radius;
+  NSBezierPath *path = [NSBezierPath bezierPath];
+
+  [path moveToPoint:NSMakePoint(NSMinX(r) + bl, NSMinY(r))];
+  [path lineToPoint:NSMakePoint(NSMaxX(r) - br, NSMinY(r))];
+  if (br > 0) {
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(r) - br, NSMinY(r) + br)
+                                     radius:br
+                                 startAngle:270
+                                   endAngle:360];
+  }
+  [path lineToPoint:NSMakePoint(NSMaxX(r), NSMaxY(r) - tr)];
+  if (tr > 0) {
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMaxX(r) - tr, NSMaxY(r) - tr)
+                                     radius:tr
+                                 startAngle:0
+                                   endAngle:90];
+  }
+  [path lineToPoint:NSMakePoint(NSMinX(r) + tl, NSMaxY(r))];
+  if (tl > 0) {
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(r) + tl, NSMaxY(r) - tl)
+                                     radius:tl
+                                 startAngle:90
+                                   endAngle:180];
+  }
+  [path lineToPoint:NSMakePoint(NSMinX(r), NSMinY(r) + bl)];
+  if (bl > 0) {
+    [path appendBezierPathWithArcWithCenter:NSMakePoint(NSMinX(r) + bl, NSMinY(r) + bl)
+                                     radius:bl
+                                 startAngle:180
+                                   endAngle:270];
+  }
+  [path closePath];
+  return path;
+}
+
+NSUInteger FSNPlateSquareCorners(NSRect plate, NSRect other, BOOL otherIsBelow)
+{
+  /* Past the other plate by less than a rounded end, a round corner would
+   * leave a notch where the two meet. */
+  CGFloat reach = MIN(NSHeight(plate), NSWidth(plate)) / 2;
+  NSUInteger square = 0;
+
+  if (NSMinX(plate) > NSMinX(other) - reach && NSMinX(plate) < NSMaxX(other)) {
+    square |= otherIsBelow ? FSNPlateBottomLeft : FSNPlateTopLeft;
+  }
+  if (NSMaxX(plate) < NSMaxX(other) + reach && NSMaxX(plate) > NSMinX(other)) {
+    square |= otherIsBelow ? FSNPlateBottomRight : FSNPlateTopRight;
+  }
+  return square;
+}
+
+CGFloat FSNNamePlatePadding(CGFloat lineHeight)
+{
+  return floor(lineHeight * 0.3);
+}
+
+CGFloat FSNWrappedLinePitch(NSFont *font)
+{
+  return ceil([font pointSize] * 1.2);
+}
+
 NSString *FSNGroupedInteger(long long number, NSString *groupingSeparator)
 {
   NSMutableString *digits = [[[NSString stringWithFormat: @"%lld", number < 0 ? -number : number]
@@ -468,6 +713,122 @@ unsigned long long FSNAllocatedSizeOfPath(NSString *path)
 #endif
 }
 
+BOOL FSNOperationSelectsArrivals(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceCopyOperation]
+         || [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceLinkOperation]
+         || [operation isEqual: NSWorkspaceDuplicateOperation]
+         || [operation isEqual: FSNWorkspaceCreateAliasOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || FSNOperationNamesArrival (operation);
+}
+
+BOOL FSNOperationNamesArrival(NSString *operation)
+{
+  return [operation isEqual: @"WorkspaceCreateDirOperation"]
+         || [operation isEqual: @"WorkspaceCreateFileOperation"];
+}
+
+BOOL FSNOperationRemovesFromSource(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceDestroyOperation]
+         || [operation isEqual: NSWorkspaceRecycleOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || [operation isEqual: @"WorkspaceRenameOperation"]
+         || [operation isEqual: @"WorkspaceemptyTrashOperation"];
+}
+
+BOOL FSNOperationAddsToDestination(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceCopyOperation]
+         || [operation isEqual: NSWorkspaceLinkOperation]
+         || [operation isEqual: NSWorkspaceDuplicateOperation]
+         || [operation isEqual: FSNWorkspaceCreateAliasOperation]
+         || [operation isEqual: NSWorkspaceRecycleOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || [operation isEqual: @"WorkspaceRenameOperation"]
+         || [operation isEqual: @"WorkspaceCreateDirOperation"]
+         || [operation isEqual: @"WorkspaceCreateFileOperation"];
+}
+
+BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
+                                 NSArray **removed, NSArray **arrived)
+{
+  NSString *operation = [info objectForKey: @"operation"];
+  NSString *source = [info objectForKey: @"source"];
+  NSString *destination = [info objectForKey: @"destination"];
+  NSArray *files = [info objectForKey: @"files"];
+  NSArray *removedFiles = files;
+  NSArray *arrivedFiles = files;
+
+  if ([operation isEqual: @"WorkspaceRenameOperation"])
+    {
+      removedFiles = [NSArray arrayWithObject: [source lastPathComponent]];
+      arrivedFiles = [NSArray arrayWithObject: [destination lastPathComponent]];
+      source = [source stringByDeletingLastPathComponent];
+      destination = [destination stringByDeletingLastPathComponent];
+    }
+  else if ([operation isEqual: NSWorkspaceRecycleOperation])
+    {
+      /* The trash can give an item a new name; "files" has those. */
+      removedFiles = [info objectForKey: @"origfiles"];
+    }
+
+  *removed = ([folder isEqual: source] && FSNOperationRemovesFromSource (operation)
+              && removedFiles != nil) ? removedFiles : [NSArray array];
+  *arrived = ([folder isEqual: destination] && FSNOperationAddsToDestination (operation)
+              && arrivedFiles != nil) ? arrivedFiles : [NSArray array];
+  return [folder isEqual: source] || [folder isEqual: destination];
+}
+
+NSPoint FSNScrollPositionOfView(NSView *view)
+{
+  NSRect visible = [view visibleRect];
+  NSRect all = [view bounds];
+
+  return NSMakePoint (NSMinX (visible) - NSMinX (all),
+                      [view isFlipped] ? NSMinY (visible) - NSMinY (all)
+                                       : NSMaxY (all) - NSMaxY (visible));
+}
+
+void FSNScrollViewToPosition(NSView *view, NSPoint position)
+{
+  NSScrollView *scroll = [view enclosingScrollView];
+  NSClipView *clip = [scroll contentView];
+  NSRect all = [view bounds];
+  NSSize visible = [clip bounds].size;
+  CGFloat x, top, y;
+
+  if (clip == nil)
+    {
+      return;
+    }
+  x = MIN (MAX (position.x, 0), MAX (NSWidth (all) - visible.width, 0));
+  top = MIN (MAX (position.y, 0), MAX (NSHeight (all) - visible.height, 0));
+  y = [view isFlipped] ? NSMinY (all) + top : NSMaxY (all) - top - visible.height;
+  [clip scrollToPoint: [clip constrainScrollPoint: NSMakePoint (NSMinX (all) + x, y)]];
+  [scroll reflectScrolledClipView: clip];
+}
+
+NSString *FSNUnusedName(NSString *name, NSString *folder)
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *candidate = name;
+  NSUInteger number = 1;
+
+  /* Not following links: a dangling one still takes its name. */
+  while ([fm fileAttributesAtPath: [folder stringByAppendingPathComponent: candidate]
+                     traverseLink: NO] != nil)
+    {
+      number++;
+      candidate = [NSString stringWithFormat: @"%@ %lu", name, (unsigned long)number];
+    }
+  return candidate;
+}
+
 NSArray *makePathsSelection(NSArray *selnodes)
 {
   NSMutableArray *selpaths = [NSMutableArray array]; 
@@ -486,10 +847,44 @@ double myrintf(double a)
 }
 
 
+NSUInteger
+FSNModifierFlagsAfterEvent(NSEvent *event, NSUInteger previous)
+{
+  switch ([event type])
+    {
+      case NSLeftMouseDown:
+      case NSLeftMouseUp:
+      case NSLeftMouseDragged:
+      case NSRightMouseDown:
+      case NSRightMouseUp:
+      case NSRightMouseDragged:
+      case NSOtherMouseDown:
+      case NSOtherMouseUp:
+      case NSOtherMouseDragged:
+      case NSMouseMoved:
+      case NSKeyDown:
+      case NSKeyUp:
+      case NSFlagsChanged:
+        return [event modifierFlags] & NSDeviceIndependentModifierFlagsMask;
+      default:
+        return previous;
+    }
+}
+
+/* The keys held now, as the last event that carried them told. */
+static NSUInteger
+FSNCurrentModifierFlags(void)
+{
+  static NSUInteger flags = 0;
+
+  flags = FSNModifierFlagsAfterEvent([NSApp currentEvent], flags);
+  return flags;
+}
+
 BOOL
 FSNLinkDropCreatesAlias(void)
 {
-  NSUInteger flags = [NSEvent modifierFlags];
+  NSUInteger flags = FSNCurrentModifierFlags();
 
   return (flags & NSCommandKeyMask) && (flags & NSAlternateKeyMask);
 }
@@ -506,8 +901,11 @@ FSNLinkDropOperation(void)
 
 NSDragOperation dragOperationForCurrentModifierFlags(void)
 {
-  NSUInteger flags = [NSEvent modifierFlags];
+  return FSNDragOperationForModifierFlags(FSNCurrentModifierFlags());
+}
 
+NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags)
+{
   /* Command+Alternate → Alias drop; the destination still negotiates
    * NSDragOperationLink, FSNLinkDropOperation() tells the two apart. */
   if ((flags & NSCommandKeyMask) && (flags & NSAlternateKeyMask))
@@ -529,56 +927,62 @@ NSDragOperation dragOperationForCurrentModifierFlags(void)
   return NSDragOperationMove;
 }
 
+BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath)
+{
+  return ([[NSFileManager defaultManager] isWritableFileAtPath: fromPath] == NO
+          || pathsAreOnSameVolume(fromPath, toPath) == NO);
+}
+
+NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy)
+{
+  if (keysAsk & NSDragOperationMove)
+    {
+      return mustCopy ? NSDragOperationCopy : NSDragOperationMove;
+    }
+  if (keysAsk & NSDragOperationCopy)
+    {
+      return NSDragOperationCopy;
+    }
+  return NSDragOperationLink;
+}
+
+NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings)
+{
+  NSFileManager *mgr = [NSFileManager defaultManager];
+  NSString *ext = [name pathExtension];
+  NSString *base = [name stringByDeletingPathExtension];
+  NSString *first = [strings localizedStringForKey: @"%@ copy" value: @"" table: nil];
+  NSString *numbered = [strings localizedStringForKey: @"%@ copy %lu" value: @"" table: nil];
+  NSString *candidate;
+  NSUInteger count = 1;
+
+  /* ".profile" is all name: its "extension" would leave nothing before it. */
+  if ([base length] == 0)
+    {
+      base = name;
+      ext = @"";
+    }
+  while (1)
+    {
+      candidate = (count == 1)
+        ? [NSString stringWithFormat: first, base]
+        : [NSString stringWithFormat: numbered, base, (unsigned long)count];
+      if ([ext length])
+        {
+          candidate = [candidate stringByAppendingPathExtension: ext];
+        }
+      if ([mgr fileExistsAtPath: [dir stringByAppendingPathComponent: candidate]] == NO)
+        {
+          return candidate;
+        }
+      count++;
+    }
+}
+
 NSImage *
 FSNLinkBadgedImage(NSImage *image)
 {
-  NSSize size = [image size];
-  CGFloat badge = MAX(16.0, MIN(size.width, size.height) * 0.4);
-  NSImage *badged;
-
-  badged = [[NSImage alloc] initWithSize: size];
-  [badged lockFocus];
-  [image drawAtPoint: NSMakePoint(0, 0)
-	     fromRect: NSMakeRect(0, 0, size.width, size.height)
-	    operation: NSCompositeSourceOver
-	     fraction: 1.0];
-
-  /* Classic alias arrow in the lower-left corner: white outline,
-   * black shaft, pointing to the upper left. */
-  {
-    CGFloat x = badge * 0.15;
-    CGFloat y = x;
-    NSBezierPath *shaft = [NSBezierPath bezierPath];
-    NSBezierPath *arrowhead = [NSBezierPath bezierPath];
-    NSPoint head[3] = { NSMakePoint(x + badge * 0.0, y + badge * 0.9),
-			NSMakePoint(x + badge * 0.55, y + badge * 0.62),
-			NSMakePoint(x + badge * 0.28, y + badge * 0.35) };
-
-    /* Shaft: diagonal bar from lower right of the badge area up-left. */
-    [shaft moveToPoint: NSMakePoint(x + badge * 0.85, y + badge * 0.15)];
-    [shaft lineToPoint: NSMakePoint(x + badge * 0.25, y + badge * 0.75)];
-    [shaft setLineCapStyle: NSRoundLineCapStyle];
-
-    [[NSColor whiteColor] setStroke];
-    [shaft setLineWidth: badge * 0.34];
-    [shaft stroke];
-
-    [[NSColor blackColor] setStroke];
-    [shaft setLineWidth: badge * 0.2];
-    [shaft stroke];
-
-    /* Head: solid triangle at the upper-left end of the shaft. */
-    [arrowhead appendBezierPathWithPoints: head count: 3];
-    [arrowhead closePath];
-    [[NSColor whiteColor] setStroke];
-    [arrowhead setLineWidth: badge * 0.12];
-    [arrowhead stroke];
-    [[NSColor blackColor] setFill];
-    [arrowhead fill];
-  }
-
-  [badged unlockFocus];
-  return [badged autorelease];
+  return [FSNAliasIcon badgedImage: image];
 }
 
 NSImage *
@@ -760,21 +1164,33 @@ NSString *FSNBadgeCountDidChangeNotification = @"FSNBadgeCountDidChangeNotificat
 
 void showAlertNoPermission(Class c, NSString *name)
 {
-  NSRunAlertPanel(
-                  NSLocalizedStringFromTableInBundle(@"Error", nil, [NSBundle bundleForClass:c], @""), 
-                  [NSString stringWithFormat: @"%@ \"%@\"!\n", 
-                            NSLocalizedStringFromTableInBundle(@"You do not have write permission for", nil, [NSBundle bundleForClass:c], @""), 
-                            name],
-                  NSLocalizedStringFromTableInBundle(@"Continue", nil, [NSBundle bundleForClass:c], @""),
-                  nil, nil);   
+  NSBundle *bundle = [NSBundle bundleForClass: c];
+
+  /* The name may hold a "%": it is an argument, never part of a format. */
+  NSRunAlertPanel(NSLocalizedStringFromTableInBundle(@"Error", nil, bundle, @""),
+                  @"%@ \"%@\"!",
+                  NSLocalizedStringFromTableInBundle(@"Continue", nil, bundle, @""),
+                  nil, nil,
+                  NSLocalizedStringFromTableInBundle(@"You do not have write permission for",
+                                                     nil, bundle, @""),
+                  name);
+}
+
+BOOL FSNOpensContentsAtPath(NSString *path)
+{
+  NSString *type = [[[NSFileManager defaultManager] fileAttributesAtPath: path
+                                                            traverseLink: YES] fileType];
+
+  return [type isEqualToString: NSFileTypeRegular]
+         || [type isEqualToString: NSFileTypeDirectory];
 }
 
 void FSNShowCannotOpenAlert(NSString *name)
 {
   NSRunAlertPanel(NSLocalizedString(@"Error", @""),
-                  [NSString stringWithFormat: NSLocalizedString(@"Can't open %@!", @""), name],
+                  NSLocalizedString(@"Can't open %@!", @""),
                   NSLocalizedString(@"OK", @""),
-                  nil, nil);
+                  nil, nil, name);
 }
 
 NSRect FSNIconRectInCellFrame(NSRect cellFrame, NSSize iconSize)
@@ -839,6 +1255,63 @@ FSNDrawLabelDot(NSRect dotRect, NSColor *color)
   [dp stroke];
 }
 
+NSRect
+FSNLabelDotRect(NSRect iconFrame, BOOL flipped)
+{
+  CGFloat side = MIN(NSWidth(iconFrame), NSHeight(iconFrame));
+  CGFloat size = MAX(6.0, MIN(10.0, floor(side / 2)));
+  CGFloat margin = (side >= 32.0) ? 2.0 : 1.0;
+  CGFloat y = flipped ? (NSMaxY(iconFrame) - margin - size) : (NSMinY(iconFrame) + margin);
+
+  return NSMakeRect(NSMaxX(iconFrame) - margin - size, y, size, size);
+}
+
+/* The dot in front of a label's name in a menu: the size of a small
+ * menu icon, the dot standing clear of the shadow drawn under it.  None
+ * gets an image as large with nothing in it, so all the names line up. */
+static NSImage *labelDotImage(NSColor *color)
+{
+  NSImage *image = [[NSImage alloc] initWithSize: NSMakeSize(12, 12)];
+
+  [image lockFocus];
+  [[NSColor clearColor] set];
+  NSRectFillUsingOperation (NSMakeRect(0, 0, 12, 12), NSCompositeCopy);
+  FSNDrawLabelDot(NSMakeRect(1, 2, 9, 9), color);
+  [image unlockFocus];
+  return AUTORELEASE (image);
+}
+
+NSArray *
+FSNLabelMenuItems(SEL action, id target)
+{
+  /* In the order of the label numbers, 0 None to 7 Gray; the strings
+   * table says Gray for the key Grey. */
+  static NSString *const names[] = {
+    @"None", @"Red", @"Orange", @"Yellow", @"Green", @"Blue", @"Purple", @"Grey"
+  };
+  NSMutableArray *items = [NSMutableArray arrayWithCapacity: 8];
+  NSInteger label;
+
+  for (label = 0; label < 8; label++)
+    {
+      NSColor *color = [GSFileMetadata colorForLabel: (GSFileLabel)label];
+      NSMenuItem *item = [[NSMenuItem alloc]
+                           initWithTitle: [[NSBundle mainBundle]
+                                            localizedStringForKey: names[label]
+                                                            value: names[label]
+                                                            table: nil]
+                                  action: action
+                           keyEquivalent: @""];
+
+      [item setTarget: target];
+      [item setTag: label];
+      [item setImage: labelDotImage (color)];
+      [items addObject: item];
+      RELEASE (item);
+    }
+  return items;
+}
+
 NSString *GSDirectoryDescriptionForPath(NSString *path);
 static NSString *GSDirectoryDescriptionExactMatch(NSDictionary *cached,
                                                   NSString *path);
@@ -849,6 +1322,50 @@ static NSString *GSDirectoryDescriptionExactMatch(NSDictionary *cached,
  * opening a folder. */
 static NSArray *directoryDescriptionGlobKeys = nil;
 static BOOL GSDirectoryGlobMatch(NSString *pattern, NSString *string);
+
+static BOOL isSymbolicLink(NSString *path)
+{
+#ifdef _WIN32
+  return [[[[NSFileManager defaultManager] attributesOfItemAtPath: path error: NULL] fileType]
+           isEqualToString: NSFileTypeSymbolicLink];
+#else
+  struct stat st;
+
+  return lstat(GW_FSREP(path), &st) == 0 && S_ISLNK(st.st_mode);
+#endif
+}
+
+/* The path with every link in it followed.  The entries of a folder are
+ * asked for one after another, and resolving each from the root took a
+ * system call per folder above it, per entry: the folder is resolved once,
+ * and only an entry that is a link itself is followed on its own.  The
+ * folder is resolved again after a second, in case a link above it was
+ * changed. */
+static NSString *resolvedPathForDescription(NSString *path)
+{
+  static NSString *lastParent = nil;
+  static NSString *lastResolvedParent = nil;
+  static NSTimeInterval lastResolved = 0.0;
+  NSString *parent = [path stringByDeletingLastPathComponent];
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  NSString *resolvedParent;
+
+  if (isSymbolicLink(path) || [parent isEqualToString: path])
+    {
+      return [path stringByResolvingSymlinksInPath];
+    }
+  @synchronized ([FSNodeRep class])
+    {
+      if ([parent isEqualToString: lastParent] == NO || now - lastResolved > 1.0)
+        {
+          ASSIGN (lastParent, parent);
+          ASSIGN (lastResolvedParent, [parent stringByResolvingSymlinksInPath]);
+          lastResolved = now;
+        }
+      resolvedParent = AUTORELEASE (RETAIN (lastResolvedParent));
+    }
+  return [resolvedParent stringByAppendingPathComponent: [path lastPathComponent]];
+}
 
 NSString *
 GSDirectoryDescriptionForPath(NSString *path)
@@ -924,7 +1441,7 @@ GSDirectoryDescriptionForPath(NSString *path)
   if (direct)
     return direct;
 
-  NSString *resolved = [path stringByResolvingSymlinksInPath];
+  NSString *resolved = resolvedPathForDescription(path);
   if (resolved && [resolved isEqualToString: path] == NO)
     {
       NSString *targetDesc = GSDirectoryDescriptionExactMatch(cached, resolved);
@@ -1069,6 +1586,39 @@ NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale)
   return image;
 }
 
+NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), void *info)
+{
+  NSInteger w = MAX (1, (NSInteger)lrint(size.width * scale));
+  NSInteger h = MAX (1, (NSInteger)lrint(size.height * scale));
+  NSImage *canvas;
+  NSImage *image;
+  NSBitmapImageRep *bitmap;
+  NSAffineTransform *zoom = [NSAffineTransform transform];
+
+  /* An image locked for focus has one pixel per point here, so a canvas
+   * as many points big as the window has pixels gets the window's pixel
+   * density; drawing into a bitmap graphics context drew nothing. */
+  canvas = AUTORELEASE ([[NSImage alloc] initWithSize: NSMakeSize(w, h)]);
+  [canvas setBackgroundColor: [NSColor clearColor]];
+  [canvas lockFocus];
+  [NSGraphicsContext saveGraphicsState];
+  [zoom scaleXBy: w / size.width yBy: h / size.height];
+  [zoom concat];
+  draw(info);
+  [NSGraphicsContext restoreGraphicsState];
+  bitmap = AUTORELEASE ([[NSBitmapImageRep alloc] initWithFocusedViewRect:
+    NSMakeRect(0, 0, w, h)]);
+  [canvas unlockFocus];
+
+  /* Its size in points, so that it covers its window exactly. */
+  [bitmap setSize: size];
+  image = AUTORELEASE ([[NSImage alloc] initWithSize: size]);
+  [image setBackgroundColor: [NSColor clearColor]];
+  [image addRepresentation: bitmap];
+
+  return image;
+}
+
 void FSNReleaseFreedHeapMemory(void)
 {
 #ifdef __GLIBC__
@@ -1141,6 +1691,24 @@ FSNFinderDateDescription(NSDate *date, NSDate *now, BOOL relative, NSDictionary 
 
   return [NSString stringWithFormat: @"%@ %@",
                    [day descriptionWithCalendarFormat: word (@"Date format")], time];
+}
+
+void FSNScrollViewByPage(NSView *view, BOOL down)
+{
+  NSRect visible = [view visibleRect];
+  /* On screen down is toward larger y only in a flipped view. */
+  CGFloat step = (down == [view isFlipped]) ? NSHeight(visible) : -NSHeight(visible);
+
+  visible.origin.y += step;
+  [view scrollRectToVisible: visible];
+}
+
+void FSNScrollViewToEdge(NSView *view, BOOL top)
+{
+  NSRect b = [view bounds];
+  BOOL atMaxY = (top != [view isFlipped]);
+
+  [view scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
 }
 
 unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags)

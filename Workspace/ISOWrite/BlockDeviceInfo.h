@@ -97,6 +97,14 @@ typedef NS_ENUM(NSInteger, PartitionTableType) {
 + (NSString *)devicePathForMountPoint:(NSString *)mountPoint;
 
 /**
+ * YES when mountPoint is a volume on a block device that is mounted
+ * writable: only then is there a disk Format can work on.  A disk image
+ * mounted through FUSE, a network share, a kernel filesystem, a CD or a
+ * read-only image has none.  Reads the mount table only; starts no process.
+ */
++ (BOOL)isFormattableMountPoint:(NSString *)mountPoint;
+
+/**
  * Get the parent block device path from a partition path.
  * e.g., /dev/sdb1 -> /dev/sdb, /dev/nvme0n1p1 -> /dev/nvme0n1
  */

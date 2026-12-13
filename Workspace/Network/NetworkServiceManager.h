@@ -31,6 +31,9 @@ extern NSString * const NetworkServiceDidResolveNotification;
  * This class can be used throughout Workspace to access the current list
  * of available network services.
  */
+/* Whether an mDNS daemon accepts connections at one of the socket paths. */
+BOOL GWMDNSDaemonListensAt(NSArray *paths);
+
 @interface NetworkServiceManager : NSObject <NSNetServiceBrowserDelegate, NSNetServiceDelegate>
 {
   NSNetServiceBrowser *sftpBrowser;

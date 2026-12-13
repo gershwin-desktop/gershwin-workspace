@@ -27,6 +27,8 @@
 
 #import <objc/runtime.h>
 #import "GWRecentFolders.h"
+#import "GWCommandWindow.h"
+#import "CompletionField.h"
 
 /* the following for getrlimit */
 #include <sys/types.h>
@@ -42,14 +44,15 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepGUI/GSInfoPanel.h>
 #import <GNUstepBase/GNUstep.h>
-#ifndef _WIN32
-#import <dispatch/dispatch.h>
-#endif
 
 #import "GWFunctions.h"
+#import "GWToolPath.h"
+#import "ISOWrite/BlockDeviceInfo.h"
+#import "GWDetachedCommand.h"
 #import "FSNodeRep.h"
 #import "FSNSpringLoader.h"
 #import "FSNFunctions.h"
+#import "FSNAuthorization.h"
 #import "FSNAlias.h"
 #import "FSNAliasFile.h"
 #import "FSNLocationFile.h"
@@ -57,28 +60,20 @@
 #import "GWStationery.h"
 #import "Workspace.h"
 #import "GWScaleFactor.h"
+#import "GWModalEditMenu.h"
 
-/* Set of paths the user has recently unmounted via the GUI.
- * Used by showMountedVolumes to suppress the "Unexpectedly" dialog.
- * Paths are removed after a short timeout. */
-static NSMutableSet *recentUserUnmounts = nil;
-static NSTimeInterval recentUserUnmountTimeout = 2.0;
 #import "Dialogs.h"
 #import "AppDataTrash.h"
 #import "AboutController.h"
 #import "OpenWithController.h"
 #import "RunExternalController.h"
-#import "StartAppWin.h"
 #import "Preferences/PrefController.h"
 #import "Preferences/DesktopPref.h"
 #import "GWApplicationLauncher.h"
 #import "GWURLOpener.h"
-#import "GWUnmountHelper.h"
+#import "GWVolumeNaming.h"
 #import "GWDesktopManager.h"
 #import "VolumeManager.h"
-#import "ISOWrite/DiskFormatOperation.h"
-#import "ISOWrite/BlockDeviceInfo.h"
-#import "ISOWrite/DeviceEraseConfirmation.h"
 #import "GWDesktopWindow.h"
 #import "GWDockWindow.h"
 #import "Dock.h"
@@ -87,13 +82,12 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
 #import "GWNavigationHistory.h"
 #import "ViewOptions/GWViewOptionsPanel.h"
 #import "GWViewer.h"
-#import "Finder.h"
-#ifdef HAVE_MDKIT
-#import "GWSmartFolder.h"
-#endif
+#import "GWSearchController.h"
+#import "GWSmartFolders.h"
 #import "Inspector.h"
 #import "LookInside/GWLookInsideController.h"
 #import "Operation.h"
+#import "GWTrashOrigins.h"
 #import "History/History.h"
 #import "X11AppSupport.h"
 #import "Thumbnailer/GWThumbnailer.h"
@@ -125,21 +119,24 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
 #import "FileManagerDBusInterface.h"
 #endif
 
-#ifdef _WIN32
-/* MinGW's sys/stat.h has no group/other execute bits. */
-# ifndef S_IXGRP
-#  define S_IXGRP 0
-# endif
-# ifndef S_IXOTH
-#  define S_IXOTH 0
-# endif
-#endif
-
 
 static NSString *defaulteditor = @"nedit.app";
 static NSString *defaultxterm = @"xterm";
 
 static Workspace *gworkspace = nil;
+
+/* Whether items may be added to or taken from the folder at path, by the
+ * user or once they authenticate (the file operation asks for that); the
+ * user is told when not. */
+static BOOL folderTakesChanges(Class c, NSString *path)
+{
+  if (FSNCanChangeDirectoryWithAuthorization(path))
+    {
+      return YES;
+    }
+  showAlertNoPermission(c, path);
+  return NO;
+}
 
 /* Forward declarations for methods resolved at runtime on container/view objects.
  * Avoids method-not-found warnings when calling on `id` typed objects. */
@@ -173,6 +170,21 @@ static Workspace *gworkspace = nil;
            confirmed:(BOOL)confirmed;
 - (void)setTrashFlightSources:(NSArray *)sources hidden:(BOOL)hidden;
 - (void)startTrashFlightForFilePaths:(NSArray *)filePaths;
+
+/* The Preferences window, built the first time it is asked for rather than
+ * before the desktop is shown. */
+- (PrefController *)preferencesController;
+@end
+
+@interface Workspace ()
+- (void)goToFolderAtPath:(NSString *)path;
+- (id)_frontFolderViewer;
+- (id)iconViewForCommand:(id)sender;
+- (NSString *)shownFolderPathOfWindow:(id)window;
+- (void)showInfoOfShownFolder:(id)sender;
+- (BOOL)pathsAreInTrash:(NSArray *)paths;
+- (void)putBack:(id)sender;
+- (void)putBackItems:(NSArray *)putBackOps;
 @end
 
 /* Watches for the ONE GWFileSystemWillChangeNotification that means "this
@@ -250,6 +262,32 @@ static Workspace *gworkspace = nil;
 }
 
 @end
+
+/* NSMenu -update checks only the submenus it shows itself, and the menu
+ * bar shows them all elsewhere: every menu is checked. */
+/* A window Close Window may close: one with a close button that is
+ * neither the Desktop nor the Dock. */
+static BOOL isClosableWindow(NSWindow *win)
+{
+  return win != nil && ([win styleMask] & NSClosableWindowMask)
+         && [win isKindOfClass: [GWDesktopWindow class]] == NO
+         && [win isKindOfClass: [GWDockWindow class]] == NO;
+}
+
+static void updateMenuTree(NSMenu *menu)
+{
+  NSEnumerator *e = [[menu itemArray] objectEnumerator];
+  NSMenuItem *item;
+
+  [menu update];
+  while ((item = [e nextObject]) != nil)
+    {
+      if ([item hasSubmenu])
+        {
+          updateMenuTree([item submenu]);
+        }
+    }
+}
 
 @implementation Workspace
 
@@ -343,7 +381,6 @@ static Workspace *gworkspace = nil;
   RELEASE (dtopManager);
   DESTROY (inspector);
   DESTROY (fileOpsManager);
-  RELEASE (finder);
   RELEASE (launchedApps);
   if (launchDotFallbacks) {
     // Invalidate any pending timers and release the dictionary
@@ -362,572 +399,9 @@ static Workspace *gworkspace = nil;
 
 #if HAVE_DBUS
   DESTROY (fileManagerDBusInterface);
-  DESTROY (dbusFileHandle);
 #endif
     
   [super dealloc];
-}
-
-- (void)createMenu
-{
-  NSMenu *mainMenu = [NSMenu new];
-  NSMenu *menu;
-  NSMenu *subMenu;
-  NSMenu *windows, *services;  
-  id<NSMenuItem> menuItem;
-  
-  // Workspace menu (main application menu)
-  menuItem = [mainMenu addItemWithTitle:_(@"About This Computer") action:@selector(showAboutThisComputer:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-
-  menuItem = [mainMenu addItemWithTitle:_(@"About Workspace") action:@selector(showInfo:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [mainMenu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [mainMenu addItemWithTitle:_(@"Preferences...") action:@selector(showPreferences:) keyEquivalent:@","];
-  [menuItem setTarget:self];
-  
-  [mainMenu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [mainMenu addItemWithTitle:_(@"Empty Trash") action:@selector(emptyTrash:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [mainMenu addItem:[NSMenuItem separatorItem]];
-  
-  // Services submenu
-  menuItem = [mainMenu addItemWithTitle:_(@"Services") action:NULL keyEquivalent:@""];
-  services = AUTORELEASE ([NSMenu new]);
-  [mainMenu setSubmenu: services forItem: menuItem];
-  
-  [mainMenu addItem:[NSMenuItem separatorItem]];
-  
-  [mainMenu addItemWithTitle:_(@"Hide Workspace") action:@selector(hide:) keyEquivalent:@"h"];
-  [mainMenu addItemWithTitle:_(@"Hide Others") action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
-  [[mainMenu itemWithTitle:_(@"Hide Others")] setKeyEquivalentModifierMask:NSCommandKeyMask | NSAlternateKeyMask];
-  [mainMenu addItemWithTitle:_(@"Show All") action:@selector(unhideAllApplications:) keyEquivalent:@""];
-  
-  [mainMenu addItem:[NSMenuItem separatorItem]];
-  
-  // File menu
-  menuItem = [mainMenu addItemWithTitle:_(@"File") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
-  [mainMenu setSubmenu: menu forItem: menuItem];
-  
-  menuItem = [menu addItemWithTitle:_(@"New Workspace Window") action:@selector(showViewer:) keyEquivalent:@"n"];
-  [menuItem setTarget:self];
-  
-  [menu addItemWithTitle:_(@"New Folder") action:@selector(newFolder:) keyEquivalent:@"N"];
-  [[menu itemWithTitle:_(@"New Folder")] setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [[menu itemWithTitle:_(@"New Folder")] setTarget:self];
-  
-  // menuItem = [menu addItemWithTitle:_(@"New File") action:@selector(newFile:) keyEquivalent:@""];
-  // [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Open") action:@selector(openSelection:) keyEquivalent:@"o"];
-  [menuItem setTarget:self];
-  
-  // Open With submenu
-  menuItem = [menu addItemWithTitle:_(@"Open With") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  ASSIGN (openWithMenu, subMenu);
-  /* Cmd-Shift-O belongs to Go > Documents, as in Finder. Open as Folder has
-   * no Finder counterpart, so it takes Cmd-Ctrl-O, which nothing else in
-   * the menu bar uses. */
-  menuItem = [menu addItemWithTitle:_(@"Open as Folder") action:@selector(openSelectionAsFolder:) keyEquivalent:@"o"];
-  [[menu itemWithTitle:_(@"Open as Folder")] setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
-
-
-  menuItem = [menu addItemWithTitle:_(@"Print") action:@selector(print:) keyEquivalent:@"p"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Close Window") action:@selector(performClose:) keyEquivalent:@"w"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Get Info") action:@selector(showAttributesInspector:) keyEquivalent:@"i"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Get Summary Info") action:@selector(showSummaryInfo:) keyEquivalent:@"i"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Compress") action:@selector(compressFiles:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Duplicate") action:@selector(duplicateFiles:) keyEquivalent:@"d"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Make Alias") action:@selector(makeAliasFiles:) keyEquivalent:@"l"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Show Original") action:@selector(showOriginal:) keyEquivalent:@"r"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Look Inside") action:@selector(lookInside:) keyEquivalent:@"y"];
-  [menuItem setTarget:self];
-  
-  // Share submenu
-  menuItem = [menu addItemWithTitle:_(@"Share") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Move to Trash") action:@selector(recycleFiles:) keyEquivalent:@""];
-  [menuItem setKeyEquivalent:@"\x7f"]; // Backspace
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Destroy") action:@selector(deleteFiles:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Find") action:@selector(showFinder:) keyEquivalent:@"f"];
-  [menuItem setTarget:self];
-  // Label submenu
-  menuItem = [menu addItemWithTitle:_(@"Label") action:NULL keyEquivalent:@""];
-  subMenu = [self labelColorSubmenu];
-  [menu setSubmenu: subMenu forItem: menuItem];
-
-  // Edit menu
-  menuItem = [mainMenu addItemWithTitle:_(@"Edit") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
-  [mainMenu setSubmenu: menu forItem: menuItem];
-  
-  [menu addItemWithTitle:_(@"Undo") action:@selector(undo:) keyEquivalent:@"z"];
-  [[menu itemWithTitle:_(@"Undo")] setTarget:self];
-  [menu addItemWithTitle:_(@"Redo") action:@selector(redo:) keyEquivalent:@"Z"];
-  [[menu itemWithTitle:_(@"Redo")] setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [[menu itemWithTitle:_(@"Redo")] setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Cut") action:@selector(cut:) keyEquivalent:@"x"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Copy") action:@selector(copy:) keyEquivalent:@"c"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Paste") action:@selector(paste:) keyEquivalent:@"v"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Select All") action:@selector(selectAllInViewer:) keyEquivalent:@"a"];
-  [menuItem setTarget:self];
-  
-  //menuItem = [menu addItemWithTitle:_(@"Show Clipboard") action:@selector(notImplemented:) keyEquivalent:@""];
-  //[menuItem setTarget:self];
-
-
-  // menuItem = [menu addItemWithTitle:_(@"Start Dictation") action:@selector(notImplemented:) keyEquivalent:@""];
-  // [menuItem setTarget:self];
-  //menuItem = [menu addItemWithTitle:_(@"Symbols") action:@selector(notImplemented:) keyEquivalent:@""];
-  //[menuItem setTarget:self];
-
-  // View menu
-  menuItem = [mainMenu addItemWithTitle:_(@"View") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
-  [mainMenu setSubmenu: menu forItem: menuItem];
-  
-  menuItem = [[NSMenuItem alloc] initWithTitle:_(@"as Icons") action:@selector(setViewerType:) keyEquivalent:@"1"];
-  [menuItem setTarget:self];
-  [menuItem setTag:GWViewTypeIcon];
-  [menuItem autorelease];
-  [menu addItem:menuItem];
-  
-  menuItem = [[NSMenuItem alloc] initWithTitle:_(@"as List") action:@selector(setViewerType:) keyEquivalent:@"2"];
-  [menuItem setTarget:self];
-  [menuItem setTag:GWViewTypeList];
-  [menuItem autorelease];
-  [menu addItem:menuItem];
-
-  menuItem = [[NSMenuItem alloc] initWithTitle:_(@"as Columns") action:@selector(setViewerType:) keyEquivalent:@"3"];
-  [menuItem setTarget:self];
-  [menuItem setTag:GWViewTypeBrowser];
-  [menuItem autorelease];
-  [menu addItem:menuItem];
-  
-  //menuItem = [menu addItemWithTitle:_(@"as Gallery") action:@selector(notImplemented:) keyEquivalent:@"4"];
-  //[menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-
-  /* Toggle the rightmost "Contents" inspector pane in every view type. */
-  menuItem = [menu addItemWithTitle:_(@"Show Inspector") action:@selector(toggleInspector:) keyEquivalent:@"i"];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Use Stacks") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  menuItem = [menu addItemWithTitle:_(@"View Behavior") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  
-  menuItem = [[NSMenuItem alloc] initWithTitle:_(@"Browsing") action:@selector(setViewerBehaviour:) keyEquivalent:@"b"];
-  [menuItem setTarget:self];
-  [menuItem setTag:BROWSING];   /* read by -setViewerBehaviour: (locale-safe) */
-  [subMenu addItem:menuItem];
-  [menuItem release];
-
-  menuItem = [[NSMenuItem alloc] initWithTitle:_(@"Spatial") action:@selector(setViewerBehaviour:) keyEquivalent:@"s"];
-  [menuItem setTarget:self];
-  [menuItem setTag:SPATIAL];
-  [subMenu addItem:menuItem];
-  [menuItem release];
-  
-  [subMenu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [[NSMenuItem alloc] initWithTitle:_(@"Set Browsing as Default") action:@selector(setDefaultBrowsingBehaviour:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  [subMenu addItem:menuItem];
-  [menuItem release];
-  
-  menuItem = [[NSMenuItem alloc] initWithTitle:_(@"Set Spatial as Default") action:@selector(setDefaultSpatialBehaviour:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  [subMenu addItem:menuItem];
-  [menuItem release];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Show") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Name only") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Type") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Size") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Modification date") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Owner") action:@selector(setShownType:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  menuItem = [menu addItemWithTitle:_(@"Icon Size") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"24") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"28") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"32") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"36") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"40") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"48") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"64") action:@selector(setIconsSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  menuItem = [menu addItemWithTitle:_(@"Icon Position") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Up") action:@selector(setIconsPosition:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Left") action:@selector(setIconsPosition:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  menuItem = [menu addItemWithTitle:_(@"Thumbnails") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Make thumbnail(s)") action:@selector(makeThumbnails:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Remove thumbnail(s)") action:@selector(removeThumbnails:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  menuItem = [menu addItemWithTitle:_(@"Label Size") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"10") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"11") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"12") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"13") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"14") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"15") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"16") action:@selector(setLabelSize:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  // Sort By submenu
-  menuItem = [menu addItemWithTitle:_(@"Sort By") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Name") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Kind") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Date Modified") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Date Created") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Size") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Tags") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Clean Up") action:@selector(cleanUp:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-
-  // Clean Up By submenu
-  menuItem = [menu addItemWithTitle:_(@"Clean Up By") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Name") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 0];
-  menuItem = [subMenu addItemWithTitle:_(@"Kind") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 1];
-  menuItem = [subMenu addItemWithTitle:_(@"Date Modified") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 2];
-  menuItem = [subMenu addItemWithTitle:_(@"Date Created") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 5];
-  menuItem = [subMenu addItemWithTitle:_(@"Size") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 3];
-  menuItem = [subMenu addItemWithTitle:_(@"Tags") action:@selector(cleanUpBy:) keyEquivalent:@""];
-  [menuItem setTarget:self]; [menuItem setTag: 0];
-  
-  menuItem = [menu addItemWithTitle:_(@"Arrange Logically") action:@selector(alignLogically:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Show Sidebar") action:@selector(toggleSidebar:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  [menuItem setState: NSOnState];
-  menuItem = [menu addItemWithTitle:_(@"Show Preview") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Show Path Bar") action:@selector(togglePathBar:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  [menuItem setState: [GWViewerChrome showsPathBar] ? NSOnState : NSOffState];
-  menuItem = [menu addItemWithTitle:_(@"Show Status Bar") action:@selector(toggleStatusBar:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  [menuItem setState: [GWViewerChrome showsStatusBar] ? NSOnState : NSOffState];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Hide Toolbar") action:@selector(toggleToolbarShown:) keyEquivalent:@"t"];
-  [menuItem setKeyEquivalentModifierMask: NSCommandKeyMask | NSAlternateKeyMask];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Customize Toolbar...") action:@selector(runToolbarCustomizationPalette:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Show View Options") action:@selector(showViewOptions:) keyEquivalent:@"j"];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Show Preview Options") action:@selector(notImplemented:) keyEquivalent:@"J"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Enter Full Screen") action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
-  [menuItem setTarget:self];
-
-  // Go menu
-  menuItem = [mainMenu addItemWithTitle:_(@"Go") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
-  [mainMenu setSubmenu: menu forItem: menuItem];
-  
-  menuItem = [menu addItemWithTitle:_(@"Back") action:@selector(goBackwardInHistory:) keyEquivalent:@"["];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Forward") action:@selector(goForwardInHistory:) keyEquivalent:@"]"];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Enclosing Folder") action:@selector(openParentFolder:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalent:@""];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Recents") action:@selector(showHistory:) keyEquivalent:@"F"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Documents") action:@selector(goToDocuments:) keyEquivalent:@"O"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Desktop") action:@selector(goToDesktop:) keyEquivalent:@"D"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Downloads") action:@selector(goToDownloads:) keyEquivalent:@"L"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Music") action:@selector(goToMusic:) keyEquivalent:@"M"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Pictures") action:@selector(goToPictures:) keyEquivalent:@"P"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Videos") action:@selector(goToVideos:) keyEquivalent:@"V"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Home") action:@selector(goToHome:) keyEquivalent:@"H"];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  menuItem = [menu addItemWithTitle:_(@"Computer") action:@selector(goToComputer:) keyEquivalent:@"C"];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  menuItem = [menu addItemWithTitle:_(@"Transfer") action:NULL keyEquivalent:@""];
-  [menuItem setEnabled:NO];
-  menuItem = [menu addItemWithTitle:_(@"Network") action:@selector(goToNetwork:) keyEquivalent:@"K"];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  // menuItem = [menu addItemWithTitle:_(@"Cloud Drive") action:NULL keyEquivalent:@""];
-  // [menuItem setEnabled:NO];
-  menuItem = [menu addItemWithTitle:_(@"Applications") action:@selector(goToApplications:) keyEquivalent:@"A"];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  menuItem = [menu addItemWithTitle:_(@"Utilities") action:@selector(goToUtilities:) keyEquivalent:@"U"];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Recent Folders") action:NULL keyEquivalent:@""];
-  recentFoldersMenu = AUTORELEASE ([NSMenu new]);
-  [recentFoldersMenu setDelegate: self];
-  [menu setSubmenu: recentFoldersMenu forItem: menuItem];
-
-  menuItem = [menu addItemWithTitle:_(@"Go to Folder...") action:@selector(goToFolder:) keyEquivalent:@"G"];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  menuItem = [menu addItemWithTitle:_(@"Connect to Server...") action:@selector(connectToServer:) keyEquivalent:@"K"];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask];
-
-  // Tools menu
-  menuItem = [mainMenu addItemWithTitle:_(@"Tools") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
-  [mainMenu setSubmenu: menu forItem: menuItem];
-
-  menuItem = [menu addItemWithTitle:_(@"Run...") action:@selector(runCommand:) keyEquivalent:@"R"];
-  [menuItem setTarget:self];
-  [menuItem setKeyEquivalentModifierMask: NSCommandKeyMask | NSShiftKeyMask];
-
-  /*
-  [menu addItem:[NSMenuItem separatorItem]];
-
-  menuItem = [menu addItemWithTitle:_(@"History") action:NULL keyEquivalent:@""];
-  subMenu = AUTORELEASE ([NSMenu new]);
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Show History") action:@selector(showHistory:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Go backward") action:@selector(goBackwardInHistory:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Go forward") action:@selector(goForwardInHistory:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-
-  menuItem = [menu addItemWithTitle:_(@"Check for disks") action:@selector(checkRemovableMedia:) keyEquivalent:@"E"];
-  [menuItem setTarget:self];
-  */
-
-  // Window menu
-  menuItem = [mainMenu addItemWithTitle:_(@"Window") action:NULL keyEquivalent:@""];
-  windows = AUTORELEASE ([NSMenu new]);
-  [mainMenu setSubmenu: windows forItem: menuItem];
-  
-  [windows addItemWithTitle:_(@"Minimize") action:@selector(performMiniaturize:) keyEquivalent:@"m"];
-  [windows addItemWithTitle:_(@"Zoom") action:@selector(performZoom:) keyEquivalent:@""];
-  
-  [windows addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [windows addItemWithTitle:_(@"Cycle Through Windows") action:@selector(notImplemented:) keyEquivalent:@"`"];
-  [menuItem setTarget:self];
-  
-  [windows addItem:[NSMenuItem separatorItem]];
-  
-  [windows addItemWithTitle:_(@"Bring All to Front") action:@selector(arrangeInFront:) keyEquivalent:@""];
-  
-  [windows addItem:[NSMenuItem separatorItem]];
-  // Window list will be added here dynamically
-  
-  // Help menu
-  menuItem = [mainMenu addItemWithTitle:_(@"Help") action:NULL keyEquivalent:@""];
-  menu = AUTORELEASE ([NSMenu new]);
-  [mainMenu setSubmenu: menu forItem: menuItem];
-  
-  menuItem = [menu addItemWithTitle:_(@"Workspace Help") action:@selector(workspaceHelp:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Gershwin Help") action:@selector(openGershwinHelp:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  // NOTE: Instead of implementing this in Workspace, we should implement this in Menu.app
-  // so that it works system-wide. Menu.app can inspect the frontmost application and show
-  // its keyboard shortcuts, and insert them into the Help menu dynamically or create one if needed.
-  menuItem = [menu addItemWithTitle:_(@"Keyboard Shortcuts") action:@selector(notImplemented:) keyEquivalent:@"/"];
-  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"New to Gershwin? Get Started") action:@selector(notImplemented:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-  
-  menuItem = [menu addItemWithTitle:_(@"Feedback") action:@selector(openFeedback:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [menu addItemWithTitle:_(@"Legal & Regulatory") action:@selector(openLegal:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-
-  [mainMenu update];
-  [mainMenu setDelegate: self];
-
-  [self fixSubmenuContainerItems: mainMenu];
-
-  [NSApp setServicesMenu: services];
-  [NSApp setWindowsMenu: windows];
-  [NSApp setMainMenu: mainMenu];    
-  
-  RELEASE (mainMenu);
-}
-
-/* GNUstep's menu auto-enabling disables items whose action resolves to no
- * target.  Submenu container items ("Tools", "View", ...) have no action, so
- * the whole menu title gets greyed out.  Give every container a real no-op
- * action handled by Workspace so the title itself is never disabled; the
- * individual items inside are still validated as usual. */
-- (void)fixSubmenuContainerItems:(NSMenu *)menu
-{
-  NSArray *items = [menu itemArray];
-  NSUInteger i;
-
-  for (i = 0; i < [items count]; i++) {
-    NSMenuItem *item = [items objectAtIndex: i];
-    NSMenu *submenu = [item submenu];
-
-    if (submenu) {
-      [item setAction: @selector(submenuAction:)];
-      [item setTarget: self];
-      [item setEnabled: YES];
-      [self fixSubmenuContainerItems: submenu];
-    }
-  }
-}
-
-/* No-op action for submenu container items (see fixSubmenuContainerItems:). */
-- (void)submenuAction:(id)sender
-{
 }
 
 - (void)applicationWillFinishLaunching:(NSNotification *)aNotification
@@ -941,8 +415,6 @@ static Workspace *gworkspace = nil;
   NSUInteger i;
   
   GWInstallX11IOErrorLogger();
-
-  [self createMenu];
     
   [[self class] registerForServices];
   
@@ -960,19 +432,11 @@ static Workspace *gworkspace = nil;
   [fsnodeRep setIconPositionStore: [GWIconPositionStore sharedStore]];
   /* Let external .gwext bundles decorate nodes and extend the context menu. */
   [fsnodeRep setDecorationDelegate: [GWExtensionsManager defaultManager]];
+  /* Disks go by their file system label wherever a name is shown. */
+  [fsnodeRep setVolumeNaming:[GWVolumeNaming sharedNaming]];
   [[GWExtensionsManager defaultManager] loadExtensions];
 
 
-  extendedInfo = [fsnodeRep availableExtendedInfoNames];
-  menu = [[[NSApp mainMenu] itemWithTitle: NSLocalizedString(@"View", @"")] submenu];
-  menu = [[menu itemWithTitle: NSLocalizedString(@"Show", @"")] submenu];
-
-  for (i = 0; i < [extendedInfo count]; i++)
-    {
-      [menu addItemWithTitle: [extendedInfo objectAtIndex: i] 
-                      action: @selector(setExtendedShownType:) 
-               keyEquivalent: @""];
-    }
 	    
   defaults = [NSUserDefaults standardUserDefaults];
   [defaults setObject: gwProcessName forKey: @"GSWorkspaceApplication"];
@@ -1046,8 +510,6 @@ static Workspace *gworkspace = nil;
   ASSIGN (trashPath, [self trashPath]);
   [self _updateTrashContents];
   
-  startAppWin = [[StartAppWin alloc] init];
-  
   // Create standard user directories in $HOME if they don't exist
   [self createStandardUserDirectories];
   
@@ -1058,20 +520,58 @@ static Workspace *gworkspace = nil;
     
   dtopManager = [GWDesktopManager desktopManager];
     
+  storedAppinfoPath = [NSTemporaryDirectory() stringByAppendingPathComponent: @"GSLaunchedApplications"];
+  RETAIN (storedAppinfoPath); 
+  lockpath = [storedAppinfoPath stringByAppendingPathExtension: @"lock"];   
+  storedAppinfoLock = [[NSDistributedLock alloc] initWithPath: lockpath];
+
+  launchedApps = [NSMutableArray new];   
+  activeApplication = nil;   
+
   if ([defaults boolForKey: @"no_desktop"] == NO)
   { 
     [dtopManager activateDesktop];
 
   }
 
-  prefController = [PrefController new];  
-  
+  /* The Dock shows once it knows the applications that are running; asked
+   * for now, the window scan runs on its thread while the menu is built,
+   * and the Dock comes up right after the desktop. */
+  [self initializeWorkspace];
+
+  /* The menu is built once the desktop is on screen, which is what the
+   * user waits for at login; the menu bar shows the menu as soon as the
+   * desktop window has it. */
+  [self createMenu];
+  /* The information the installed modules add under icons, offered only
+   * when there is one. */
+  extendedInfo = [fsnodeRep availableExtendedInfoNames];
+  if ([extendedInfo count] > 0)
+    {
+      NSMenu *viewMenu = [[[NSApp mainMenu] itemWithTitle: NSLocalizedString(@"View", @"")] submenu];
+      NSInteger index = [viewMenu indexOfItemWithTitle: NSLocalizedString(@"Sort By", @"")];
+      NSMenuItem *showItem = [[[NSMenuItem alloc] initWithTitle: NSLocalizedString(@"Show", @"")
+                                                         action: NULL
+                                                  keyEquivalent: @""] autorelease];
+
+      menu = AUTORELEASE ([NSMenu new]);
+      for (i = 0; i < [extendedInfo count]; i++)
+        {
+          [menu addItemWithTitle: [extendedInfo objectAtIndex: i]
+                          action: @selector(setExtendedShownType:)
+                   keyEquivalent: @""];
+        }
+      [showItem setSubmenu: menu];
+      [viewMenu insertItem: [NSMenuItem separatorItem] atIndex: index];
+      [viewMenu insertItem: showItem atIndex: index];
+    }
+  [dtopManager takeMainMenu];
+
   history = [[History alloc] init];
   
   openWithController = [[OpenWithController alloc] init];
   runExtController = [[RunExternalController alloc] init];
   	    
-  finder = [Finder finder];
   
   vwrsManager = [GWViewersManager viewersManager];
   [[GWViewOptionsPanel sharedPanel] setViewersManager: vwrsManager];
@@ -1082,9 +582,6 @@ static Workspace *gworkspace = nil;
   // [vwrsManager showViewers];
   
   inspector = [Inspector new];
-  if ([defaults boolForKey: @"uses_inspector"]) {  
-    [self showInspector: nil]; 
-  }
   
   fileOpsManager = [Operation new];
   /* Undo and Redo run through the same controller as every file
@@ -1092,6 +589,7 @@ static Workspace *gworkspace = nil;
    * notifications. */
   [[GWFileUndoStack sharedStack] setPerformer: fileOpsManager];
   [[GWFileUndoStack sharedStack] setTrashPath: trashPath];
+  [fsnodeRep setTrashPath: trashPath];
   
   ddbd = nil;
   [self connectDDBd];
@@ -1105,14 +603,6 @@ static Workspace *gworkspace = nil;
   terminating = NO;
   
   [self setContextHelp];
-  
-  storedAppinfoPath = [NSTemporaryDirectory() stringByAppendingPathComponent: @"GSLaunchedApplications"];
-  RETAIN (storedAppinfoPath); 
-  lockpath = [storedAppinfoPath stringByAppendingPathExtension: @"lock"];   
-  storedAppinfoLock = [[NSDistributedLock alloc] initWithPath: lockpath];
-
-  launchedApps = [NSMutableArray new];   
-  activeApplication = nil;   
 }
 
 static BOOL (*orig_getInfoForFile)(id, SEL, NSString*, NSString**, NSString**);
@@ -1159,6 +649,11 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 
   [self _swizzleGetInfoForFileForNoExtensionFiles];
 
+#ifdef HAVE_MDKIT
+  /* Live search folders made by earlier versions become smart folders. */
+  [GWSmartFolders migrateLiveSearchFolders];
+#endif
+
   /* The manager starts its mDNS and SMB discovery when it is created and
    * keeps it up to date from then on; created here, the Network entries are
    * already known by the time the first window or the Network folder shows
@@ -1185,6 +680,11 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   [nc addObserver: self 
          selector: @selector(fileSystemDidChange:) 
              name: @"GWFileSystemDidChangeNotification"
+           object: nil];
+
+  [nc addObserver: self
+         selector: @selector(customIconDidChange:)
+             name: @"GWCustomIconDidChangeNotification"
            object: nil];
 
   [dnc addObserver: self 
@@ -1215,11 +715,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
               name: @"GSHideDotFilesDidChangeNotification"
             object: nil];
 
-  [dnc addObserver: self 
-          selector: @selector(customDirectoryIconDidChange:) 
-              name: @"GWCustomDirectoryIconDidChangeNotification"
-            object: nil];
-
   [dnc addObserver: self
           selector: @selector(applicationForExtensionsDidChange:)
               name: @"GWAppForExtensionDidChangeNotification"
@@ -1241,8 +736,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
               name: @"GWWorkspaceDidUnmountNotification"
             object: nil];
 
-  [self initializeWorkspace];
-
   lowDiskWarn = [[LowDiskWarn alloc] init];
   [lowDiskWarn startMonitoring];
 
@@ -1263,9 +756,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     globalShortcutsManager = [[GSGlobalShortcutsManager sharedManager] retain];
     if (![globalShortcutsManager startWithVerbose:YES]) {  // Enable verbose for debugging
       DESTROY(globalShortcutsManager);
-    } else {
     }
-  } else {
   }
   
 #if HAVE_DBUS
@@ -1275,21 +766,9 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     DESTROY(fileManagerDBusInterface);
   } else {
     
-    // Set up D-Bus file descriptor monitoring for asynchronous message handling
-    // This ensures FileManager1 receives messages immediately without blocking
-    int dbusFd = [[fileManagerDBusInterface dbusConnection] getFileDescriptor];
-    if (dbusFd >= 0) {
-      dbusFileHandle = [[NSFileHandle alloc] initWithFileDescriptor:dbusFd closeOnDealloc:NO];
-      if (dbusFileHandle) {
-        [[NSNotificationCenter defaultCenter] addObserver:self
-                                               selector:@selector(processDBusMessages:)
-                                                   name:NSFileHandleDataAvailableNotification
-                                                 object:dbusFileHandle];
-        [dbusFileHandle waitForDataInBackgroundAndNotify];
-      } else {
-      }
-    } else {
-    }
+    /* Messages are handled as they arrive; the Dock's service on the same
+     * bus relies on this as well. */
+    [[fileManagerDBusInterface dbusConnection] watchForMessages];
   }
 #endif
 
@@ -1351,7 +830,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   
   TEST_CLOSE (prefController, [prefController myWin]);
   TEST_CLOSE (history, [history myWin]); 
-  TEST_CLOSE (startAppWin, [startAppWin win]);
 
   if (fswatcher)
     {
@@ -1370,10 +848,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
         }
     }
 
-  [inspector updateDefaults];
-
-  [finder stopAllSearchs];
-  
   if (ddbd)
     {
       NSConnection *conn = [(NSDistantObject *)ddbd connectionForProxy];
@@ -1549,8 +1023,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 
   [dtopManager updateDefaults];
 
-  [finder updateDefaults];
-
   [defaults setObject: defEditor forKey: @"defaulteditor"];
   [defaults setObject: defXterm forKey: @"defxterm"];
   if (defXtermArgs != nil)
@@ -1565,8 +1037,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 
   entry = [NSNumber numberWithInt: maxHistoryCache];
   [defaults setObject: entry forKey: @"history_cache"];
-
-  [defaults setBool: [[inspector win] isVisible] forKey: @"uses_inspector"];
 
 	[defaults synchronize];
 }
@@ -1583,15 +1053,8 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   help = @"RunExternal.rtfd";
   [manager setContextHelp: (NSAttributedString *)help 
                 forObject: [[runExtController win] contentView]];
-
-  help = @"Preferences.rtfd";
-  [manager setContextHelp: (NSAttributedString *)help 
-                forObject: [[prefController myWin] contentView]];
-
-  help = @"Inspector.rtfd";
-  [manager setContextHelp: (NSAttributedString *)help 
-                forObject: [[inspector win] contentView]];
 }
+
 
 - (NSAttributedString *)contextHelpFromName:(NSString *)fileName
 {
@@ -1640,19 +1103,19 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
                     
     NSPerformService(@"Terminal/Open shell here", pboard);  
                       
-  } else {  
-	  NSTask *task = [NSTask new];
+  } else {
+    /* The preference may name the terminal by itself or by full path. */
+    NSString *xterm = [defXterm isAbsolutePath] ? defXterm : GWPathOfTool(defXterm);
+    NSMutableArray *argv = [NSMutableArray array];
 
-	  AUTORELEASE (task);
-	  [task setCurrentDirectoryPath: dirPath];			
-	  [task setLaunchPath: defXterm];
-
-    if (defXtermArgs) {
-	    NSArray *args = [defXtermArgs componentsSeparatedByString: @" "];
-	    [task setArguments: args];
+    if (xterm == nil) {
+      return;
     }
-
-	  [task launch];
+    [argv addObject: xterm];
+    if (defXtermArgs) {
+      [argv addObjectsFromArray: [defXtermArgs componentsSeparatedByString: @" "]];
+    }
+    [GWDetachedCommand launchArguments: argv inDirectory: dirPath];
   }
 }
 
@@ -1687,18 +1150,14 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 
 }
 
-- (StartAppWin *)startAppWin
-{
-  return startAppWin;
-}
-
 - (BOOL)validateMenuItem:(id <NSMenuItem>)anItem
 {
   SEL action = [anItem action];
 
-  // CRITICAL: Disable ALL menu items when a modal window is active
+  /* While a dialog runs, only editing the text typed in it is on; Cut,
+   * Copy, Paste and Select All reach that text (-performEditAction:). */
   if ([NSApp modalWindow] != nil) {
-    return NO;
+    return GWModalEditItemIsEnabled(anItem, [[NSApp keyWindow] firstResponder]);
   }
 
   // "Set Browsing/Spatial as Default" are always available: they change the
@@ -1724,33 +1183,47 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   if (sel_isEqual(action, @selector(emptyTrash:))) {
     return ([trashContents count] != 0);
   }
+  /* What is in the Trash can only go back where it came from. */
+  if (anItem == trashMenuItem) {
+    BOOL inTrash = [self pathsAreInTrash:selectedPaths];
+
+    [anItem setTitle:inTrash ? NSLocalizedString(@"Put Back", @"")
+                             : NSLocalizedString(@"Move to Trash", @"")];
+    if (inTrash) {
+      return [GWTrashOrigins putBackOperationsForPaths:selectedPaths] != nil;
+    }
+  }
   if (sel_isEqual(action, @selector(activateContextHelp:))) {
     return ([NSHelpManager isContextHelpModeActive] == NO);
   }
   if (sel_isEqual(action, @selector(showViewOptions:))) {
-    return [[GWViewOptionsPanel sharedPanel] hasViewerToEdit];
+    GWViewOptionsPanel *viewOptions = [GWViewOptionsPanel sharedPanel];
+
+    [anItem setTitle: [viewOptions isShown] ? NSLocalizedString(@"Hide View Options", @"")
+                                            : NSLocalizedString(@"Show View Options", @"")];
+    return [viewOptions isShown] || [viewOptions hasViewerToEdit];
   }
 
-  // Cut/copy/paste for file operations
+  // Cut/copy/paste act on text being edited or an Info window's icon, if
+  // either is in front, and on the selected items otherwise.
+  if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:))
+      || sel_isEqual(action, @selector(paste:)))
+    {
+      NSResponder *editResponder = [self editResponderForAction: action];
+
+      if (editResponder != nil)
+        {
+          if ([editResponder respondsToSelector: @selector(validateMenuItem:)])
+            {
+              return [(id)editResponder validateMenuItem: anItem];
+            }
+          return [editResponder respondsToSelector: action];
+        }
+    }
   if (sel_isEqual(action, @selector(cut:))
       || sel_isEqual(action, @selector(copy:)))
     {
-      // Enable if there's a file selection in the current viewer/desktop
-      NSWindow *kwin = [NSApp keyWindow];
-      if (kwin && ([vwrsManager hasViewerWithWindow: kwin]
-                   || [dtopManager hasWindow: kwin]))
-        {
-          id nodeView;
-          if ([vwrsManager hasViewerWithWindow: kwin])
-            nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
-          else
-            nodeView = [dtopManager desktopView];
-          NSArray *selection = [nodeView selectedPaths];
-          NSArray *basesel = [NSArray arrayWithObject: [[nodeView baseNode] path]];
-          return ([selection count] > 0
-                  && [selection isEqual: basesel] == NO);
-        }
-      return NO;
+      return ([self _selectedItemPathsForMenuCommand] != nil);
     }
   if (sel_isEqual(action, @selector(paste:))) {
     return [self pasteboardHasValidContent];
@@ -1783,15 +1256,53 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       return [selectedPaths count] > 0;
     }
 
+  /* Named after what it compresses, as the archive will be. */
+  if (sel_isEqual(action, @selector(compressFiles:)))
+    {
+      NSArray *items = [self _selectedItemPathsForMenuCommand];
+      NSUInteger count = [items count];
+
+      if (count == 1)
+        {
+          [anItem setTitle: [NSString stringWithFormat: NSLocalizedString(@"Compress “%@”", @""),
+                                      [[items objectAtIndex: 0] lastPathComponent]]];
+        }
+      else if (count > 1)
+        {
+          [anItem setTitle: [NSString stringWithFormat: NSLocalizedString(@"Compress %lu Items", @""),
+                                      (unsigned long)count]];
+        }
+      else
+        {
+          [anItem setTitle: NSLocalizedString(@"Compress", @"")];
+        }
+      return count > 0;
+    }
+
   if (sel_isEqual(action, @selector(showOriginal:)))
     {
       return [FSNAlias canShowOriginalForPaths: selectedPaths];
     }
 
+  if (sel_isEqual(action, @selector(cycleWindows:))) {
+    return ([[self _cyclableWindows] count] > 1);
+  }
+
+  /* The order belongs to the folder, so it can only change where the user
+   * may write; the check mark shows the order the front window uses. */
+  if (sel_isEqual(action, @selector(sortBy:))) {
+    NSString *dir = [self _sortableDirectoryForMenu];
+    BOOL current = (dir != nil && [[FSNodeRep sharedInstance] sortOrderForDirectory:dir] ==
+                                      (unsigned int)[anItem tag]);
+
+    [anItem setState:current ? NSOnState : NSOffState];
+    return (dir != nil);
+  }
+
   // Always-enabled app-level commands
   if (sel_isEqual(action, @selector(showViewer:))
       || sel_isEqual(action, @selector(runCommand:))
-      || sel_isEqual(action, @selector(showFinder:))
+      || sel_isEqual(action, @selector(find:))
       || sel_isEqual(action, @selector(showPreferences:))
       || sel_isEqual(action, @selector(terminate:))
       || sel_isEqual(action, @selector(hide:))
@@ -1806,14 +1317,17 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       || sel_isEqual(action, @selector(openGershwinHelp:))
       || sel_isEqual(action, @selector(openFeedback:))
       || sel_isEqual(action, @selector(openLegal:))
-      || sel_isEqual(action, @selector(makeThumbnails:))
-      || sel_isEqual(action, @selector(removeThumbnails:))
-      || sel_isEqual(action, @selector(notImplemented:))
-      || sel_isEqual(action, @selector(lookInside:))
-      || sel_isEqual(action, @selector(cleanUp:))
-      || sel_isEqual(action, @selector(cleanUpBy:)))
+      || sel_isEqual(action, @selector(lookInside:)))
     {
       return YES;
+    }
+
+  /* Only icons have places to tidy: a folder window in list, column or
+   * Item Flow view has none. */
+  if (sel_isEqual(action, @selector(cleanUp:))
+      || sel_isEqual(action, @selector(cleanUpBy:)))
+    {
+      return ([self iconViewForCommand: anItem] != nil);
     }
 
   /* Arranging needs a folder window - it is not offered for the Desktop.
@@ -1843,8 +1357,11 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     }
 
   // === Window-level standard operations — forward to key window ===
-  if (sel_isEqual(action, @selector(performClose:))
-      || sel_isEqual(action, @selector(performMiniaturize:))
+  if (sel_isEqual(action, @selector(performClose:)))
+    {
+      return [self windowToClose] != nil;
+    }
+  if (sel_isEqual(action, @selector(performMiniaturize:))
       || sel_isEqual(action, @selector(performZoom:)))
     {
       NSWindow *keyWindow = [NSApp keyWindow];
@@ -1914,7 +1431,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
             {
               GWViewType vtype = [viewer viewType];
               [anItem setState: ([anItem tag] == vtype) ? NSOnState : NSOffState];
-              return YES;
+              return [viewer showsViewType: [anItem tag]];
             }
         }
       else if (sel_isEqual(action, @selector(setViewerBehaviour:)))
@@ -1934,8 +1451,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   // Forward to the key window's delegate (GWViewer, GWSpatialViewer,
   // GWDesktopManager) via validateItem: which checks selection state,
   // writability, trash path, etc.
-  NSWindow *keyWindow = [NSApp keyWindow];
-  id delegate = [keyWindow delegate];
+  id delegate = [[self menuTargetWindow] delegate];
   if ([delegate respondsToSelector:@selector(validateItem:)])
     {
       return [delegate validateItem:anItem];
@@ -1976,35 +1492,10 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
  
   if (paths && ([selectedPaths isEqualToArray: paths] == NO))
     {
-      NSUInteger i;
-      NSMutableArray *onlyDirPaths;
-      NSFileManager *fileMgr;
-
       ASSIGN (selectedPaths, paths);
-    
-      if ([[inspector win] isVisible])
-        {
-          [inspector setCurrentSelection: paths];
-        }
       
       [self updateOpenWithMenu];
       
-      /* we extract from the selection only valid directories */
-      onlyDirPaths = [[NSMutableArray arrayWithCapacity:1] retain];
-      fileMgr = [NSFileManager defaultManager];
-      for (i = 0; i < [paths count]; i++)
-        {
-          NSString *p;
-          BOOL isDir;
-          p = [paths objectAtIndex:i];
-          if([fileMgr fileExistsAtPath:p isDirectory:&isDir])
-            if (isDir)
-              [onlyDirPaths addObject:p];
-        }
-      if ([onlyDirPaths count] > 0)
-        [finder setCurrentSelection: onlyDirPaths];
-      [onlyDirPaths release];
-    
       [[NSNotificationCenter defaultCenter]
  				 postNotificationName: @"GWCurrentSelectionChangedNotification"
                                                object: nil];      
@@ -2015,10 +1506,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 {
   if (selectedPaths == nil) {
     return;
-  }
-  
-  if ([[inspector win] isVisible]) {
-    [inspector setCurrentSelection: selectedPaths];
   }
 				
   [[NSNotificationCenter defaultCenter]
@@ -2031,724 +1518,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   return selectedPaths;
 }
 
-- (void)openSelectedPaths:(NSArray *)paths newViewer:(BOOL)newv
-{
-  NSUInteger count = [paths count];
-  NSUInteger i;
-  
-  [self setSelectedPaths: paths];      
-
-  if (count > MAX_FILES_TO_OPEN_DIALOG) {
-    NSString *msg1 = NSLocalizedString(@"Are you sure you want to open", @"");
-    NSString *msg2 = NSLocalizedString(@"items?", @"");
-  
-    if (NSRunAlertPanel(nil,
-                        [NSString stringWithFormat: @"%@ %lu %@", msg1, (unsigned long)count, msg2],
-                NSLocalizedString(@"Cancel", @""),
-                NSLocalizedString(@"Yes", @""),
-                nil)) {
-      return;
-    }
-  }
-  
-  for (i = 0; i < count; i++) {
-    NSString *apath = [paths objectAtIndex: i];
-
-    /* Check if this is a network virtual path */
-    if ([NetworkFSNode isNetworkPath:apath]) {
-      FSNode *node = [FSNode nodeWithPath:apath];
-
-      if ([node isKindOfClass:[NetworkFSNode class]]) {
-        NetworkFSNode *networkNode = (NetworkFSNode *)node;
-
-        if ([networkNode isNetworkService]) {
-          /* This is a network service item - try to open/mount it */
-          NSString *mountPoint = [networkNode openNetworkService];
-
-          if (mountPoint && newv) {
-            /* Successfully mounted or opened - show viewer at mount point */
-            FSNode *target = [FSNode nodeWithPath: mountPoint];
-            if (target) {
-              [vwrsManager openNode: target fromViewer: nil];
-            }
-          }
-          /* If mount failed, openNetworkService already showed an error */
-          continue;
-        } else if ([networkNode isNetworkRoot]) {
-          /* This is the /Network root - just open a viewer */
-          if (newv) {
-            [vwrsManager openNode: node fromViewer: nil];
-          }
-          continue;
-        }
-      }
-    }
-
-    /* "Open in Workspace" on a selected link hands over a URL string, not
-     * a path. */
-    if ([apath isAbsolutePath] == NO) {
-      NSURL *url = [NSURL URLWithString: apath];
-
-      if ([[url scheme] length] > 0) {
-        [self openURL: url];
-      }
-      continue;
-    }
-
-    if ([fm fileExistsAtPath: apath]) {
-      FSNode *node = [FSNode nodeWithPath: apath];
-      if (node == nil || [node hasValidPath] == NO) {
-        continue;
-      }
-
-      NS_DURING
-        {
-          /* The canonical open: folders open a viewer (growing from the
-           * focused viewer's icon), everything else launches its app, its
-           * icon growing out of its place (in -openNode:fromViewer:, so a
-           * double-click plays it as well as Open).  When newv is NO,
-           * directories are not opened at all. */
-          if (newv || [node isDirectory] == NO) {
-            [vwrsManager openNode: node fromViewer: nil];
-          }
-        }
-      NS_HANDLER
-        {
-          FSNShowCannotOpenAlert([apath lastPathComponent]);
-        }
-      NS_ENDHANDLER
-    }
-  }
-}
-
-- (BOOL)openFile:(NSString *)fullPath withApplication:(NSString *)appName
-{
-  /* The user named the application: nothing is left to ask. */
-  [vwrsManager armOpenAnimationForNode: [FSNode nodeWithPath: fullPath]
-                            fromViewer: nil];
-  [vwrsManager fireOpenAnimation];
-  return [ws openFile: fullPath withApplication: appName];
-}
-
-- (void)openPaths:(NSArray *)paths withApplicationNode:(FSNode *)app
-{
-  NSUInteger i;
-
-  /* The application is what opens, and its icon is where the user let go. */
-  [vwrsManager armOpenAnimationForNode: app fromViewer: nil];
-  [vwrsManager fireOpenAnimation];
-  for (i = 0; i < [paths count]; i++) {
-    NSString *path = [paths objectAtIndex: i];
-
-    NS_DURING
-      {
-        [ws openFile: path withApplication: [app name]];
-      }
-    NS_HANDLER
-      {
-        FSNShowCannotOpenAlert([app name]);
-      }
-    NS_ENDHANDLER
-  }
-}
-
-- (void)openSelectedPathsWith
-{
-  BOOL canopen = YES;
-  NSUInteger i;
-
-  for (i = 0; i < [selectedPaths count]; i++) {
-    FSNode *node = [FSNode nodeWithPath: [selectedPaths objectAtIndex: i]];
-
-    if (([node isPlain] == NO) 
-          && (([node isPackage] == NO) || [node isApplication])) {
-      canopen = NO;
-      break;
-    }
-  }
-  
-  if (canopen) {
-    [openWithController activate];
-  }
-}
-
-- (BOOL)openFile:(NSString *)fullPath
-{
-  NSString *appName = nil;
-  NSString *type = nil;
-  BOOL success;
-  NSURL *aURL;
-
-
-#ifdef HAVE_MDKIT
-  /* A Spotlight smart folder opens a window with what it finds, not the
-     file in an editor. */
-  if ([[fullPath pathExtension] isEqualToString: @"savedSearch"]) {
-    return [GWSmartFolder openSavedSearchAtPath: fullPath];
-  }
-#endif
-
-/* Alias files (issue #71): opening an alias opens the target the record
-   resolves to, not the file itself.  Only a file the Finder Info marks as an
-   alias counts, so a text file that merely starts with "book" stays a file. */
-  {
-    FSNAlias *alias = [FSNAlias aliasWithContentsOfFile: fullPath];
-
-    if (alias != nil) {
-      NSString *target = [alias resolvePath];
-
-      if (target == nil) {
-        NSAlert *alert = [[[NSAlert alloc] init] autorelease];
-        [alert setMessageText: @"Broken Alias"];
-        [alert setInformativeText: [NSString stringWithFormat:
-          @"The original of \"%@\" could not be found.",
-          [fullPath lastPathComponent]]];
-        [alert addButtonWithTitle: @"OK"];
-        [alert runModal];
-        return NO;
-      }
-      return [self openFile: target];
-    }
-  }
-
-/* Early ELF detection: catch executables regardless of the reported type
-      so we can prompt the user before any external app (like TextEdit)
-      opens the file. This mirrors the later ELF handling but runs first.
-      Only sniff regular files - opening a directory throws and would
-      abort the open. */
-   {
-     BOOL isDir = NO;
-     if ([fm fileExistsAtPath: fullPath isDirectory: &isDir] && isDir == NO) {
-     NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath: fullPath];
-     if (fh) {
-      NSData *hdr = [fh readDataOfLength:4];
-      [fh closeFile];
-      const unsigned char *bytes = (const unsigned char *)[hdr bytes];
-      if ([hdr length] >= 4 && bytes[0] == 0x7f && bytes[1] == 'E' && bytes[2] == 'L' && bytes[3] == 'F') {
-        NSError *err = nil;
-        NSDictionary *attrs = [fm attributesOfItemAtPath: fullPath error: &err];
-        if (attrs) {
-          NSNumber *permNum = [attrs objectForKey: NSFilePosixPermissions];
-          unsigned short perms = [permNum unsignedShortValue];
-          if ((perms & S_IXUSR) != 0) {
-            /* Already executable - launch directly without prompting */
-            [self launchElfAndMonitor: fullPath];
-            return YES;
-          } else {
-            /* Not executable - ask user to trust */
-            NSAlert *alert = [[[NSAlert alloc] init] autorelease];
-            [alert setMessageText: @"Trust This Application?"];
-            [alert setInformativeText: [NSString stringWithFormat: @"Do you want to trust and run the application \"%@\"?", [fullPath lastPathComponent]]];
-            [alert addButtonWithTitle: @"Cancel"];
-            [alert addButtonWithTitle: @"Trust and Run"];
-            NSInteger resp = [alert runModal];
-            if (resp == NSAlertSecondButtonReturn) {
-              unsigned short newPerms = perms | S_IXUSR | S_IXGRP | S_IXOTH;
-              NSDictionary *newAttrs = [NSDictionary dictionaryWithObject: [NSNumber numberWithUnsignedShort: newPerms]
-                                                                   forKey: NSFilePosixPermissions];
-              NSError *err2 = nil;
-              BOOL ok = [fm setAttributes: newAttrs ofItemAtPath: fullPath error: &err2];
-              if (!ok) {
-                NSAlert *errAlert = [[[NSAlert alloc] init] autorelease];
-                [errAlert setMessageText: @"Error"];
-                [errAlert setInformativeText: [NSString stringWithFormat: @"Could not set executable permissions on \"%@\": %@", [fullPath lastPathComponent], [err2 localizedDescription]]];
-                [errAlert addButtonWithTitle: @"OK"];
-                [errAlert runModal];
-                return NO;
-              }
-
-              [vwrsManager openAnimationFollowsSheet];
-              [self launchElfAndMonitor: fullPath];
-              return YES;
-            } else {
-              return NO;
-            }
-          }
-        }
-      }
-    }
-    }
-  }
-
-  /* Check if this is a network virtual path first.
-   *
-   * The network branch should only handle (a) the /Network root itself, or
-   * (b) a direct child of /Network that matches a known, unmounted network
-   * service.  Deeper paths — i.e. real files and directories on an
-   * already-mounted share — must fall through to regular file handling
-   * (disk images, AVFS archives, application dispatch, etc.).  Otherwise
-   * double-clicking e.g. /Network/host/images/foo.squashfs would dead-end
-   * here instead of reaching the squashfs mounter below. */
-  BOOL handleAsNetwork = NO;
-  if ([NetworkFSNode isNetworkPath:fullPath]) {
-    if ([fullPath isEqualToString:NetworkVirtualPath]) {
-      handleAsNetwork = YES;
-    } else {
-      /* Only direct children of /Network are candidates for service dispatch. */
-      NSArray *comps = [fullPath pathComponents];
-      if ([comps count] == 3) {
-        NSString *directChild = [fullPath lastPathComponent];
-        NetworkServiceManager *mgr = [NetworkServiceManager sharedManager];
-        for (NetworkServiceItem *it in [mgr allServices]) {
-          if ([[it displayName] isEqualToString:directChild]) {
-            handleAsNetwork = YES;
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  if (handleAsNetwork) {
-
-    /* For network paths, we need to create the appropriate NetworkFSNode */
-    NetworkFSNode *networkNode = nil;
-
-    if ([fullPath isEqualToString:NetworkVirtualPath]) {
-      /* This is the /Network root */
-      networkNode = [NetworkFSNode networkRootNode];
-    } else {
-      /* This is a service under /Network - need to find the service item */
-      NSString *serviceName = [fullPath lastPathComponent];
-      
-      NetworkServiceManager *manager = [NetworkServiceManager sharedManager];
-      NSArray *services = [manager allServices];
-      
-      for (NetworkServiceItem *item in services) {
-        if ([[item displayName] isEqualToString:serviceName]) {
-          networkNode = [NetworkFSNode nodeWithServiceItem:item];
-          break;
-        }
-      }
-      
-      if (!networkNode) {
-        return NO;
-      }
-    }
-    
-    
-    if ([networkNode isNetworkService]) {
-      /* This is a network service item - try to open/mount it */
-      NSString *mountPoint = nil;
-      
-      NS_DURING
-        {
-          mountPoint = [networkNode openNetworkService];
-        }
-      NS_HANDLER
-        {
-          NSRunAlertPanel(NSLocalizedString(@"error", @""), 
-              [NSString stringWithFormat: @"Error mounting network service: %@", 
-               [localException reason]],
-                                            NSLocalizedString(@"OK", @""), 
-                                            nil, 
-                                            nil);
-          return NO;
-        }
-      NS_ENDHANDLER
-      
-        
-        if (mountPoint) {
-          /* Successfully mounted - show viewer at mount point */
-          [self newViewerAtPath:mountPoint];
-          return YES;
-        }
-        /* If mount failed, openNetworkService already showed an error */
-        return NO;
-      } else if ([networkNode isNetworkRoot]) {
-        /* This is the /Network root - just open a viewer */
-        [self newViewerAtPath:fullPath];
-        return YES;
-      } else {
-      }
-  } else {
-  }
-
-  /* Check if this is a disk image file */
-  NSString *ext = [[fullPath pathExtension] lowercaseString];
-  if ([ext isEqualToString:@"dmg"]) {
-    /* Mounting a DMG can block for several seconds (the helper tool
-     * launching, then -verifyMountPoint:pid:error: retrying up to ~10s
-     * waiting for its contents to appear) - run it on a background thread
-     * so this double-click does not freeze the whole desktop while it
-     * waits. -diskImageMountCompleted: opens the viewer once it is really
-     * there, on the main thread, same as the synchronous call used to. */
-    VolumeManager *volMgr = [VolumeManager sharedManager];
-    [volMgr mountDMGFile:fullPath
-             onMainThread:self
-                 selector:@selector(diskImageMountCompleted:)];
-    return YES;
-  } else if ([ext isEqualToString:@"iso"] || [ext isEqualToString:@"bin"] ||
-             [ext isEqualToString:@"nrg"] || [ext isEqualToString:@"img"] ||
-             [ext isEqualToString:@"mdf"] ||
-             [ext isEqualToString:@"squashfs"] || [ext isEqualToString:@"sqsh"] ||
-             [ext isEqualToString:@"sfs"]) {
-    /* Same reasoning as the DMG case above. */
-    VolumeManager *volMgr = [VolumeManager sharedManager];
-    [volMgr mountFuseisoImage:fullPath
-                  onMainThread:self
-                      selector:@selector(diskImageMountCompleted:)];
-    return YES;
-  }
-  
-  /* Check if this is an archive file that AVFS can handle.
-   * Note: sshfs is given precedence for SSH/SFTP - those are handled
-   * by the Network subsystem above. AVFS handles:
-   * - Archives: tar, zip, rar, 7z, ar, cpio, lha, zoo, rpm, deb, jar, etc.
-   * - Compressed: gz, bz2, xz, lzma, zstd, lzip
-   * - Compressed archives: tar.gz, tar.bz2, tar.xz, tgz, tbz2, etc.
-   */
-  VolumeManager *volMgr = [VolumeManager sharedManager];
-  if ([volMgr isAvfsSupportedFile:fullPath]) {
-    NSString *virtualPath = [volMgr openAvfsArchive:fullPath];
-    if (virtualPath) {
-      /* Wait briefly for AVFS to process the archive */
-      usleep(300000);  /* 0.3 second delay */
-      [self newViewerAtPath:virtualPath];
-      return YES;
-    }
-    /* If AVFS failed, fall through to try opening with an application */
-  }
-
-  aURL = nil;
-
-  /* Stationery first: a pad with a creator code still opens as a new copy
-   * in that application, never as the pad itself. */
-  {
-    GSFileMetadata *md = [GSFileMetadata metadataForFileAtPath: fullPath];
-
-    if ([md isStationery])
-      {
-        NSError *error = nil;
-        NSString *copyPath = [GWStationery makeCopyOfStationeryAtPath: fullPath
-                                                                 error: &error];
-
-        if (copyPath == nil)
-          {
-            NSRunAlertPanel(nil, @"%@", _(@"OK"), nil, nil,
-                            [error localizedDescription]);
-            return NO;
-          }
-        return [self openFile: copyPath];
-      }
-    if ([md creatorCode] != 0)
-      {
-        NSString *appPath = [self applicationForCreatorCode: [md creatorCode]];
-
-        if (appPath)
-          {
-            [vwrsManager fireOpenAnimation];
-            return [[NSWorkspace sharedWorkspace] openFile: fullPath withApplication: appPath];
-          }
-      }
-  }
-
-  [ws getInfoForFile: fullPath application: &appName type: &type];
-
-  /* A document package (x.pages, x.rtfd, ...) that no application claims
-   * would go to NSWorkspace with no application, which hands it back to
-   * Workspace itself as the folder handler and lands here again, forever.
-   * Finder says there is no application for it; offer Open as Folder. */
-  {
-    FSNode *node = [FSNode nodeWithPath: fullPath];
-
-    if ([node isDirectory] && [node isPackage] && ([node isApplication] == NO)
-        && (appName == nil
-            || [[[appName lastPathComponent] stringByDeletingPathExtension]
-                 isEqualToString: [[NSProcessInfo processInfo] processName]]))
-      {
-        NSInteger choice = NSRunAlertPanel(
-          [NSString stringWithFormat: _(@"There is no application set to open \"%@\"."),
-                    [fullPath lastPathComponent]],
-          _(@"Use Open as Folder to look inside it."),
-          _(@"Open as Folder"), _(@"Cancel"), nil);
-
-        if (choice == NSAlertDefaultReturn)
-          {
-            /* asFolder: newViewerAtPath: would route the package through
-             * this method again and show the alert once more. */
-            [vwrsManager openNode: node fromViewer: nil asFolder: YES];
-            return YES;
-          }
-        return NO;
-      }
-  }
-
-  /* If file is a plain file, check for ELF magic and handle executable prompting.
-
-   * This mirrors how archives are intercepted earlier: special-case before
-   * falling through to the generic "open with application" handler.
-   * Only sniff regular files - packages (application bundles etc.) are
-   * directories, and opening them as a file throws.
-   */
-  if (type == NSPlainFileType) {
-    BOOL isDir = NO;
-    if ([fm fileExistsAtPath: fullPath isDirectory: &isDir] && isDir == NO) {
-    NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath: fullPath];
-    if (fh) {
-      NSData *hdr = [fh readDataOfLength:4];
-      [fh closeFile];
-      const unsigned char *bytes = (const unsigned char *)[hdr bytes];
-      if ([hdr length] >= 4 && bytes[0] == 0x7f && bytes[1] == 'E' && bytes[2] == 'L' && bytes[3] == 'F') {
-        /* Looks like an ELF binary. Check executable bit. */
-        NSError *err = nil;
-        NSDictionary *attrs = [fm attributesOfItemAtPath: fullPath error: &err];
-        if (attrs) {
-          NSNumber *permNum = [attrs objectForKey: NSFilePosixPermissions];
-          unsigned short perms = [permNum unsignedShortValue];
-          /* If owner execute is set, launch directly without prompting. */
-          if ((perms & S_IXUSR) != 0) {
-            [self launchElfAndMonitor: fullPath];
-            return YES;
-          } else {
-            /* Owner execute not set, ask the user whether to trust and set it. */
-            NSAlert *alert = [[[NSAlert alloc] init] autorelease];
-            [alert setMessageText: @"Trust This Application?"];
-            [alert setInformativeText: [NSString stringWithFormat: @"Do you want to trust and run the application \"%@\"?", [fullPath lastPathComponent]]];
-            [alert addButtonWithTitle: @"Cancel"];
-            [alert addButtonWithTitle: @"Trust and Run"];
-            NSInteger resp = [alert runModal];
-            if (resp == NSAlertSecondButtonReturn) {
-              unsigned short newPerms = perms | S_IXUSR | S_IXGRP | S_IXOTH;
-              NSDictionary *newAttrs = [NSDictionary dictionaryWithObject: [NSNumber numberWithUnsignedShort: newPerms]
-                                                                   forKey: NSFilePosixPermissions];
-              NSError *err2 = nil;
-              BOOL ok = [fm setAttributes: newAttrs ofItemAtPath: fullPath error: &err2];
-              if (!ok) {
-                NSAlert *errAlert = [[[NSAlert alloc] init] autorelease];
-                [errAlert setMessageText: @"Error"];
-                [errAlert setInformativeText: [NSString stringWithFormat: @"Could not set executable permissions on \"%@\": %@", [fullPath lastPathComponent], [err2 localizedDescription]]];
-                [errAlert addButtonWithTitle: @"OK"];
-                [errAlert runModal];
-                return NO;
-              }
-
-              /* Launch and monitor the program in background; return YES since we handled it. */
-              [vwrsManager openAnimationFollowsSheet];
-              [self launchElfAndMonitor: fullPath];
-              return YES;
-            } else {
-              /* User declined - do not open */
-              return NO;
-            }
-          }
-        }
-      }
-    }
-    }
-  }
-
-  if (type == NSDirectoryFileType)
-    {
-      [self newViewerAtPath: fullPath];
-      return YES;
-    }
-  else if (type == NSPlainFileType)
-    {
-      if ([FSNLocationFile isLocationFilePath: fullPath])
-	{
-	  aURL = [FSNLocationFile URLForLocationFileAtPath: fullPath];
-	  if (aURL == nil)
-	    {
-	      /* Never hand a location file we cannot read to another
-	       * application as if it were a document. */
-	      FSNShowCannotOpenAlert([fullPath lastPathComponent]);
-	      return NO;
-	    }
-        }
-    }
-  
-  NS_DURING
-    {
-      if (aURL == nil)
-        {
-          /* Without an application NSWorkspace only says that there is
-           * none: nothing opens, so nothing animates. */
-          if (appName != nil)
-            {
-              [vwrsManager fireOpenAnimation];
-            }
-          success = [ws openFile: fullPath withApplication: appName];
-        }
-      else
-        {
-          /* A link may still end in a question or an error; animate only
-           * what did open. */
-          success = [self openURL: aURL];
-          if (success)
-            {
-              [vwrsManager fireOpenAnimation];
-            }
-        }
-    }
-  NS_HANDLER
-    {
-      FSNShowCannotOpenAlert([fullPath lastPathComponent]);                                     
-      success = NO;
-    }
-  NS_ENDHANDLER  
-  
-    return success;
-}
-
-/* Main-thread completion for the async disk-image/ISO mounts -openFile:
- * kicks off above: opens the viewer once the mount is really there, or
- * does nothing on failure (mountDMGFile:/mountFuseisoImage: already showed
- * an alert before delivering nil here) - the same two outcomes the old
- * synchronous call produced, just arriving later instead of blocking for
- * them. */
-- (void)diskImageMountCompleted:(NSString *)mountPoint
-{
-  if (mountPoint) {
-    [self newViewerAtPath:mountPoint];
-  }
-}
-
-- (BOOL)openURL:(NSURL *)url
-{
-  GWURLOpener *opener;
-  NSError *error = nil;
-
-  if ([url isFileURL]) {
-    return [ws openURL: url];
-  }
-
-  opener = AUTORELEASE ([GWURLOpener new]);
-  if ([opener openURL: url error: &error]) {
-    return YES;
-  }
-  if (error != nil) {
-    NSRunAlertPanel(NSLocalizedString(@"error", @""),
-                    @"%@",
-                    NSLocalizedString(@"OK", @""), nil, nil,
-                    [error localizedDescription]);
-    return NO;
-  }
-  /* Asking is the last resort: a site handing a login result back to an
-   * installed application must reach it without the user's help. */
-  return [openWithController activateForURL: url];
-}
-
-- (BOOL)application:(NSApplication *)theApplication 
-           openFile:(NSString *)filename
-{
-  BOOL isDir;
-
-  if ([filename isAbsolutePath] 
-                    && [fm fileExistsAtPath: filename isDirectory: &isDir]) {
-    NSString *type = nil;
-    NSString *appName;
-
-    [ws getInfoForFile: filename application: &appName type: &type];
-    if (isDir) {
-      if ([[filename pathExtension] isEqual: @"lsf"]) {
-        return [finder openLiveSearchFolderAtPath: filename];
-      } else if (type == NSDirectoryFileType) {
-        [self newViewerAtPath: filename];
-        return YES;
-      }
-    }
-
-    // it is a direcotry or a bundle, which is a NSFilePlainType
-    [self openFile: filename];
-    return YES;
-  } 
-
-  return NO;
-}
-
-
-/**
- * Return the full path of the application to use for a given Mac
- * creator code (FourCharCode), or nil if no mapping is known.
- *
- * Uses a hardcoded dictionary of known creator code -> app name
- * mappings, then looks up the app via NSWorkspace. If no app is
- * found, returns nil so the caller falls through to extension-based
- * lookup.
- */
-- (NSString *)applicationForCreatorCode:(GSOType)creatorCode
-{
-  static NSDictionary *creatorMap = nil;
-  if (!creatorMap)
-    {
-      creatorMap = [[NSDictionary alloc] initWithObjectsAndKeys:
-        @"TextEdit",                 @"ttxt",       // SimpleText / plain text
-        @"LibreOffice",              @"MSWD",       // Microsoft Word
-        @"LibreOffice",              @"exel",       // Microsoft Excel
-        @"LibreOffice",              @"PPT3",       // Microsoft PowerPoint
-        @"Preview",                  @"prvw",       // Preview (images / PDF)
-        @"Preview",                  @"pdf ",       // PDF
-        @"GV",                       @"xviz",       // GraphicConverter (XV preview)
-        @"ImageMagick",              @"PNGf",       // PNG image
-        @"ImageMagick",              @"JPEG",       // JPEG image
-        @"ImageMagick",              @"GIFf",       // GIF image
-        @"Terminal",                 @"trmx",       // Terminal
-        @"TextEdit",                 @"R*ch",       // Rich text
-        @"GWorkspace",               @"GWSP",       // GWorkspace itself
-        nil];
-    }
-
-  /* Convert GSOType (32-bit FourCharCode) to a 4-character NSString. */
-  char code[5] = {
-    (char)((creatorCode >> 24) & 0xFF),
-    (char)((creatorCode >> 16) & 0xFF),
-    (char)((creatorCode >> 8) & 0xFF),
-    (char)(creatorCode) & 0xFF,
-    0
-  };
-  NSString *codeStr = [NSString stringWithCString: code encoding: NSASCIIStringEncoding];
-  NSString *appName = [creatorMap objectForKey: codeStr];
-
-  if (appName)
-    {
-      NSString *fullPath = [[NSWorkspace sharedWorkspace] fullPathForApplication: appName];
-      return fullPath;
-    }
-
-  return nil;
-}
-
-/* Where a system provides runappimage (NextBSD does), AppImages are run
-   through it: it runs the AppImage with the system's Linux userland, cleans
-   up the environment and the payload mount, and explains on stderr what is
-   missing when the AppImage cannot run. */
-static NSString *const GWRunAppImagePath = @"/usr/bin/runappimage";
-
-/* An AppImage is an ELF executable with the type 2 marker 'A' 'I' 0x02 at
-   offset 8 (the AppImage specification). */
-static BOOL GWIsAppImageAtPath(NSString *path)
-{
-  NSFileHandle *fh = [NSFileHandle fileHandleForReadingAtPath: path];
-  NSData *hdr;
-  const unsigned char *b;
-
-  if (fh == nil)
-    return NO;
-  hdr = [fh readDataOfLength: 11];
-  [fh closeFile];
-  if ([hdr length] < 11)
-    return NO;
-  b = (const unsigned char *)[hdr bytes];
-  return b[0] == 0x7f && b[1] == 'E' && b[2] == 'L' && b[3] == 'F'
-    && b[8] == 'A' && b[9] == 'I' && b[10] == 0x02;
-}
-
-- (void)launchElfAndMonitor:(NSString *)path
-{
-  /* Every question about the program ("Trust This Application?") has been
-   * answered by now: the open is committed. */
-  [vwrsManager fireOpenAnimation];
-  /* Launch and monitor in background thread to avoid blocking UI. */
-  if (GWIsAppImageAtPath(path)
-      && [[NSFileManager defaultManager] isExecutableFileAtPath: GWRunAppImagePath])
-    {
-      [GWApplicationLauncher launchAndMonitor: GWRunAppImagePath
-                                withArguments: [NSArray arrayWithObject: path]];
-      return;
-    }
-  [GWApplicationLauncher launchAndMonitor:path withArguments:nil];
-}
 
 
 
@@ -2756,17 +1525,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 - (NSArray *)getSelectedPaths
 {
   return selectedPaths;
-}
-
-- (void)showPasteboardData:(NSData *)data 
-                    ofType:(NSString *)type
-                  typeIcon:(NSImage *)icon
-{
-  if ([[inspector win] isVisible]) {
-    if ([inspector canDisplayDataOfType: type]) {
-      [inspector showData: data ofType: type];
-    }
-  }
 }
 
 - (void)newFolder:(id)sender
@@ -2805,23 +1563,18 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 - (void)newObjectAtPath:(NSString *)basePath 
             isDirectory:(BOOL)directory
 {
-  NSString *fullPath;
   NSString *fileName;
   NSString *operation;
   NSMutableDictionary *notifObj;  
-  unsigned suff;
     
 	if ([self verifyFileAtPath: basePath] == NO) {
 		return;
 	}
 	
-	if ([fm isWritableFileAtPath: basePath] == NO) {
-		NSString *err = NSLocalizedString(@"Error", @"");
-		NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-		NSString *buttstr = NSLocalizedString(@"Continue", @"");
-    NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, basePath], buttstr, nil, nil);   
-		return;
-	}
+  if (folderTakesChanges([self class], basePath) == NO)
+    {
+      return;
+    }
 
   if (directory) {
     fileName = @"New Folder";
@@ -2831,20 +1584,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     operation = @"WorkspaceCreateFileOperation";
   }
 
-  fullPath = [basePath stringByAppendingPathComponent: fileName];
-  	
-  if ([fm fileExistsAtPath: fullPath]) {    
-    suff = 1;
-    while (1) {    
-      NSString *s = [fileName stringByAppendingFormat: @"-%i", suff];
-      fullPath = [basePath stringByAppendingPathComponent: s];
-      if ([fm fileExistsAtPath: fullPath] == NO) {
-        fileName = [NSString stringWithString: s];
-        break;      
-      }      
-      suff++;
-    }     
-  }
+  fileName = FSNUnusedName(fileName, basePath);
 
   notifObj = [NSMutableDictionary dictionaryWithCapacity: 1];		
   [notifObj setObject: operation forKey: @"operation"];	
@@ -2873,9 +1613,8 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
   basePath = [basePath stringByDeletingLastPathComponent];
 
-  if ([fm isWritableFileAtPath: basePath] == NO)
+  if (folderTakesChanges([self class], basePath) == NO)
     {
-      showAlertNoPermission([self class], basePath);
       return;
     }
 
@@ -2956,13 +1695,10 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
   basePath = [basePath stringByDeletingLastPathComponent];
 
-	if ([fm isWritableFileAtPath: basePath] == NO) {
-		NSString *err = NSLocalizedString(@"Error", @"");
-		NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-		NSString *buttstr = NSLocalizedString(@"Continue", @"");
-    NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, basePath], buttstr, nil, nil);   
-		return;
-	}
+  if (folderTakesChanges([self class], basePath) == NO)
+    {
+      return;
+    }
 
   files = [NSMutableArray array];
   for (i = 0; i < [selectedPaths count]; i++) {
@@ -2971,6 +1707,15 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
   [self performFileOperation: NSWorkspaceDuplicateOperation 
               source: basePath destination: basePath files: files tag: &tag];
+}
+
+- (void)deleteFiles:(id)sender
+{
+  if ([selectedPaths count] == 0)
+    {
+      return;
+    }
+  [self deleteFiles];
 }
 
 - (void)deleteFiles
@@ -2983,13 +1728,10 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
   basePath = [basePath stringByDeletingLastPathComponent];
 
-	if ([fm isWritableFileAtPath: basePath] == NO) {
-		NSString *err = NSLocalizedString(@"Error", @"");
-		NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-		NSString *buttstr = NSLocalizedString(@"Continue", @"");
-    NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, basePath], buttstr, nil, nil);   
-		return;
-	}
+  if (folderTakesChanges([self class], basePath) == NO)
+    {
+      return;
+    }
 
   files = [NSMutableArray array];
   for (i = 0; i < [selectedPaths count]; i++) {
@@ -2998,19 +1740,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
   [self performFileOperation: NSWorkspaceDestroyOperation 
               source: basePath destination: basePath files: files tag: &tag];
-}
-
-- (void)openSelection:(id)sender
-{
-  [self openSelectionInNewViewer: YES];
-}
-
-- (void)openSelectionAsFolder:(id)sender
-{
-  if (selectedPaths && [selectedPaths count] == 1) {
-    NSString *path = [selectedPaths objectAtIndex: 0];
-    [self openSelectedPaths: [NSArray arrayWithObject: path] newViewer: YES];
-  }
 }
 
 - (void)print:(id)sender
@@ -3022,176 +1751,59 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   }
 }
 
-- (void)performClose:(id)sender
+/* The window File > Close Window closes: the key window, or when none is
+ * key - the window manager has not given one the focus yet - the frontmost
+ * window that has a close button.  Never the Desktop or the Dock. */
+- (NSWindow *)windowToClose
 {
   NSWindow *kwin = [NSApp keyWindow];
-  
-  NSLog(@"Workspace performClose: called, keyWindow=%@ (class=%@), sender=%@", 
-        kwin, (kwin ? [kwin className] : @"nil"), sender);
-  
-  // Don't close the desktop or dock window. If either is the key window (or
-  // there is no key window), find the first visible non-persistent window.
-  if (kwin == nil || [kwin isKindOfClass: [GWDesktopWindow class]]
-      || [kwin isKindOfClass: [GWDockWindow class]]) {
-    NSLog(@"Workspace performClose: desktop/dock is key or no key window, searching for another window");
-    NSArray *windows = [NSApp windows];
-    for (NSWindow *win in windows) {
-      if (![win isKindOfClass: [GWDesktopWindow class]]
-          && ![win isKindOfClass: [GWDockWindow class]]
-          && [win isVisible]) {
-        kwin = win;
-        break;
-      }
+  NSWindow *win;
+
+  if (isClosableWindow (kwin))
+    {
+      return kwin;
     }
-    // If we still have no suitable window, do nothing
-    if (kwin == nil || [kwin isKindOfClass: [GWDesktopWindow class]]
-        || [kwin isKindOfClass: [GWDockWindow class]]) {
-      NSLog(@"Workspace performClose: no suitable window to close");
-      return;
+  for (win in [NSApp orderedWindows])
+    {
+      if ([win isVisible] && isClosableWindow (win))
+        {
+          return win;
+        }
     }
-  }
-  
-  if (kwin) {
-    NSLog(@"Workspace performClose: closing window: %@ (class=%@)", 
-          [kwin title], [kwin className]);
-    [kwin close];
-  } else {
-  }
+  return nil;
+}
+
+- (void)performClose:(id)sender
+{
+  [[self windowToClose] performClose: sender];
 }
 
 - (void)recycleFiles:(id)sender
 {
-  if (selectedPaths && [selectedPaths count] > 0) {
+  if ([self pathsAreInTrash:selectedPaths]) {
+    [self putBackItems:[GWTrashOrigins putBackOperationsForPaths:selectedPaths]];
+  } else if (selectedPaths && [selectedPaths count] > 0) {
     [self moveToTrash];
   }
 }
 
 - (void)moveToTrash
 {
-  NSArray *vpaths = [ws mountedLocalVolumePaths];
-  NSMutableArray *umountPaths = [NSMutableArray array];
-  NSMutableArray *files = [NSMutableArray array];
-  NSMutableArray *filePaths = [NSMutableArray array];
-  NSUInteger i;
+  NSArray *filePaths = [self pathsLeftAfterEjectingVolumesInPaths: selectedPaths];
+  NSString *basePath;
 
-  for (i = 0; i < [selectedPaths count]; i++) {
-    NSString *path = [selectedPaths objectAtIndex: i];
-
-    if ([vpaths containsObject: path]) {
-      [umountPaths addObject: path];
-    } else {
-      [files addObject: [path lastPathComponent]];
-      [filePaths addObject: path];
-    }
-  }
-
-  for (i = 0; i < [umountPaths count]; i++) {
-    NSString *umpath = [umountPaths objectAtIndex: i];
-
-    // Don't allow ejecting root filesystem
-    if ([self isRootFilesystem: umpath]) {
-      NSString *err = NSLocalizedString(@"Error", @"");
-      NSString *msg = NSLocalizedString(@"You cannot eject the root filesystem", @"");
-      NSString *buttstr = NSLocalizedString(@"OK", @"");
-      NSRunAlertPanel(err, msg, buttstr, nil, nil);
-      continue;
-    }
-
-    /* Mark as expected unmount so the desktop does not show a spurious
-       "Volume Removed Unexpectedly" warning. */
-    [self noteUserInitiatedUnmountAtPath: umpath];
-    NSDictionary *unmountInfo = @{ @"NSDevicePath": umpath };
-    [[NSNotificationCenter defaultCenter]
-      postNotificationName:NSWorkspaceWillUnmountNotification
-                    object:ws
-                  userInfo:unmountInfo];
-    [ws unmountAndEjectDeviceAtPath: umpath];
-  }
-
-  if ([files count])
+  if ([filePaths count] == 0)
     {
-      NSString *basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
-
-      basePath = [basePath stringByDeletingLastPathComponent];
-
-      if ([fm isWritableFileAtPath: basePath] == NO)
-        {
-          NSString *err = NSLocalizedString(@"Error", @"");
-          NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-          NSString *buttstr = NSLocalizedString(@"Continue", @"");
-          NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, basePath], buttstr, nil, nil);
-          return;
-        }
-
-      [self recycleFiles: files fromBasePath: basePath filePaths: filePaths];
+      return;
     }
-}
-
-- (void)noteUserInitiatedUnmountAtPath:(NSString *)path
-{
-  if (!path) return;
-  if (recentUserUnmounts == nil) {
-    recentUserUnmounts = [[NSMutableSet alloc] init];
-  }
-  [recentUserUnmounts addObject: path];
-  
-  /* Also mark on the desktop view directly, providing redundancy.
-   * Use the class method to ensure we always get the valid singleton. */
-  id deskMgr = [GWDesktopManager desktopManager];
-  id deskView = [deskMgr desktopView];
-  if ([deskView respondsToSelector: @selector(workspaceWillUnmountVolumeAtPath:)]) {
-    [deskView workspaceWillUnmountVolumeAtPath: path];
-  }
-  
-  /* Schedule cleanup after timeout */
-  [self performSelector: @selector(_cleanupRecentUnmount:)
-             withObject: path
-             afterDelay: recentUserUnmountTimeout];
-}
-
-- (void)workspaceWillUnmountFromCLI:(NSNotification *)notif
-{
-  NSDictionary *userInfo = [notif userInfo];
-  if (!userInfo) return;
-  
-  NSString *path = [userInfo objectForKey: @"GWUnmountPath"];
-  if (!path) return;
-  
-  [self noteUserInitiatedUnmountAtPath: path];
-}
-
-- (void)workspaceDidUnmountFromCLI:(NSNotification *)notif
-{
-  NSDictionary *userInfo = [notif userInfo];
-  if (!userInfo) return;
-
-  NSString *path = [userInfo objectForKey: @"GWUnmountPath"];
-  if (!path) return;
-
-  [self noteUserInitiatedUnmountAtPath: path];
-
-  /* Remove the desktop icon and update volumes list */
-  [[dtopManager desktopView] workspaceDidUnmountVolumeAtPath: path];
-
-  /* Also clear FSNode mount state */
-  @try {
-    FSNode *vnode = [FSNode nodeWithPath: path];
-    if (vnode) {
-      [vnode setMountPoint: NO];
+  basePath = [[filePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  if (folderTakesChanges([self class], basePath) == NO)
+    {
+      return;
     }
-    [[FSNodeRep sharedInstance] removeVolumeAt: path];
-  } @catch (NSException *e) {
-  }
-}
-
-- (BOOL)isRecentUserUnmount:(NSString *)path
-{
-  return [recentUserUnmounts containsObject: path];
-}
-
-- (void)_cleanupRecentUnmount:(NSString *)path
-{
-  [recentUserUnmounts removeObject: path];
+  [self recycleFiles: [filePaths valueForKey: @"lastPathComponent"]
+        fromBasePath: basePath
+           filePaths: filePaths];
 }
 
 - (BOOL)verifyFileAtPath:(NSString *)path
@@ -3204,7 +1816,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
       NSMutableDictionary *notifObj = [NSMutableDictionary dictionaryWithCapacity: 1];		
       NSString *basePath = [path stringByDeletingLastPathComponent];
 		
-      NSRunAlertPanel(err, [NSString stringWithFormat: @"%@%@", path, msg], buttstr, nil, nil);   
+      NSRunAlertPanel(err, @"%@%@", buttstr, nil, nil, path, msg);   
 
       [notifObj setObject: NSWorkspaceDestroyOperation forKey: @"operation"];	
       [notifObj setObject: basePath forKey: @"source"];	
@@ -3314,21 +1926,13 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [dtopManager hiddenFilesDidChange: paths];
 }
 
-- (void)customDirectoryIconDidChange:(NSNotification *)notif
+/* An Info window gave the item another icon: the views showing its folder
+   draw it again. */
+- (void)customIconDidChange:(NSNotification *)notif
 {
-  NSDictionary *info = [notif userInfo];
-  NSString *dirpath = [info objectForKey: @"path"];
-  NSString *imgpath = [info objectForKey: @"icon_path"];  
-  NSArray *paths;	
+  NSArray *paths = [NSArray arrayWithObject:
+                              [[notif object] stringByDeletingLastPathComponent]];
 
-  [fsnodeRep removeCachedIconsForKey: imgpath];
-  
-  if ([dirpath isEqual: path_separator()] == NO) {
-    dirpath = [dirpath stringByDeletingLastPathComponent];
-  }
-  
-  paths = [NSArray arrayWithObject: dirpath];
-  
   [vwrsManager thumbnailsDidChangeInPaths: paths];
   [dtopManager thumbnailsDidChangeInPaths: paths];
 }
@@ -3357,108 +1961,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   maxHistoryCache = value;
 }
 
-- (void)connectFSWatcher
-{
-  if (fswatcher == nil)
-  {
-    fswatcher = [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher" 
-                                                                  host: @""];
-
-    if (fswatcher == nil)
-    {
-      NSString *cmd;
-      NSMutableArray *arguments;
-      
-      cmd = [NSTask launchPathForTool: @"fswatcher"];
-      if (cmd == nil) {
-        NSLog(@"fswatcher tool not found; file system watching is unavailable");
-        return;
-      }
-      arguments = [NSMutableArray arrayWithCapacity:2];
-      [arguments addObject:@"--daemon"];
-      [arguments addObject:@"--auto"];  
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: arguments];
-
-      // Start a timer to poll for fswatcher availability
-      NSDictionary *info = [NSDictionary dictionaryWithObject:[NSDate dateWithTimeIntervalSinceNow: 6.0]
-                                                       forKey:@"deadline"];
-      [NSTimer scheduledTimerWithTimeInterval:0.2
-                                       target:self
-                                     selector:@selector(_probeFSWatcherTimer:)
-                                     userInfo:info
-                                      repeats:YES];
-    }
-    
-    if (fswatcher)
-    {
-      RETAIN (fswatcher);
-      [fswatcher setProtocolForProxy: @protocol(FSWatcherProtocol)];
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(fswatcherConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [fswatcher connectionForProxy]];
-                       
-	    [fswatcher registerClient: (id <FSWClientProtocol>)self 
-                isGlobalWatcher: NO];
-    } else {
-      fswnotifications = NO;
-    }
-  }
-}
-
-- (void)fswatcherConnectionDidDie:(NSNotification *)notif
-{
-  id connection = [notif object];
-
-  [[NSNotificationCenter defaultCenter] removeObserver: self
-	                    name: NSConnectionDidDieNotification
-	                  object: connection];
-
-  /* Defensive: only assert match if fswatcher is still valid */
-  if (fswatcher && [fswatcher connectionForProxy] == connection) {
-    RELEASE (fswatcher);
-    fswatcher = nil;
-  } else if (fswatcher) {
-    /* Mismatch or fswatcher already released; clean up anyway */
-    RELEASE (fswatcher);
-    fswatcher = nil;
-  } else {
-    /* fswatcher already nil; connection died notification is stale */
-    return;
-  }
-
-  if (NSRunAlertPanel(nil,
-                    NSLocalizedString(@"The fswatcher connection died.\nDo you want to restart it?", @""),
-                    NSLocalizedString(@"Yes", @""),
-                    NSLocalizedString(@"No", @""),
-                    nil)) {
-    [self connectFSWatcher]; 
-    
-    if (fswatcher != nil) {
-      NSEnumerator *enumerator = [watchedPaths objectEnumerator];
-      NSString *path;
-      
-      while ((path = [enumerator nextObject])) {
-        unsigned count = [watchedPaths countForObject: path];
-        unsigned i;
-      
-        for (i = 0; i < count; i++) {
-          [fswatcher client: (id <FSWClientProtocol>)self addWatcherForPath: path];
-        }
-      }
-    }
-                   
-  } else {
-    fswnotifications = NO;
-    NSRunAlertPanel(nil,
-                    NSLocalizedString(@"fswatcher notifications disabled!", @""),
-                    NSLocalizedString(@"OK", @""),
-                    nil, 
-                    nil);  
-  }
-}
-
 - (oneway void)watchedPathDidChange:(NSData *)dirinfo
 {
   CREATE_AUTORELEASE_POOL(arp);
@@ -3476,9 +1978,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
     if ([event isEqual: @"GWFileCreatedInWatchedDirectory"]
         && [fsnodeRep usesThumbnails]) {
-      Thumbnailer *t = [Thumbnailer sharedThumbnailer];
-      [t makeThumbnails: path];
-      [t release];
+      [[Thumbnailer sharedThumbnailer] makeThumbnails: path];
     }
 
     // Check if a font was added or removed in a font directory
@@ -3497,262 +1997,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 {
 }
 
-- (void)connectDDBd
-{
-  if (ddbd == nil)
-    {
-      ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-							       host: @""];
-
-      if (ddbd == nil)
-	{
-    NSString *cmd;
-    NSMutableArray *arguments;
-    cmd = [NSTask launchPathForTool: @"ddbd"];    
-    if (cmd == nil)
-      {
-        NSLog(@"ddbd tool not found; the desktop database is unavailable");
-        return;
-      }
-
-    arguments = [NSMutableArray arrayWithCapacity:2];
-    [arguments addObject:@"--daemon"];
-    [arguments addObject:@"--auto"];  
-    [NSTask launchedTaskWithLaunchPath: cmd arguments: arguments];
-
-    NSDictionary *info = [NSDictionary dictionaryWithObject:[NSDate dateWithTimeIntervalSinceNow: 6.0]
-                                                     forKey:@"deadline"];
-    [NSTimer scheduledTimerWithTimeInterval:0.2
-                                     target:self
-                                   selector:@selector(_probeDDBdTimer:)
-                                   userInfo:info
-                                    repeats:YES];
-	}
-    
-      if (ddbd)
-	{
-	  RETAIN (ddbd);
-	  [ddbd setProtocolForProxy: @protocol(DDBdProtocol)];
-    
-	  [[NSNotificationCenter defaultCenter] addObserver: self
-						   selector: @selector(ddbdConnectionDidDie:)
-						       name: NSConnectionDidDieNotification
-						     object: [ddbd connectionForProxy]];
-	}
-      else
-	{
-	}
-    }
-}  
-  
-- (void)ddbdConnectionDidDie:(NSNotification *)notif
-{
-  id connection = [notif object];
-
-  [[NSNotificationCenter defaultCenter] removeObserver: self
-						  name: NSConnectionDidDieNotification
-						object: connection];
-
-  // Don't access [ddbd connectionForProxy] here - the connection is already dead
-  // and accessing the proxy can cause a segfault
-  RELEASE (ddbd);
-  ddbd = nil;
-  
-  NSRunAlertPanel(nil,
-                  NSLocalizedString(@"ddbd connection died.", @""),
-                  NSLocalizedString(@"OK", @""),
-                  nil,
-                  nil);                
-}
-
-- (BOOL)ddbdactive
-{
-  return ((terminating == NO) && (ddbd != nil));
-}
-
-- (void)ddbdInsertPath:(NSString *)path
-{
-  if (ddbd != nil && [[(NSDistantObject *)ddbd connectionForProxy] isValid]) {
-    [ddbd insertPath: path];
-  }
-}
-
-- (void)ddbdRemovePath:(NSString *)path
-{
-  if (ddbd != nil && [[(NSDistantObject *)ddbd connectionForProxy] isValid]) {
-    [ddbd removePath: path];
-  }
-}
-
-- (NSString *)ddbdGetAnnotationsForPath:(NSString *)path
-{
-  if (ddbd != nil && [[(NSDistantObject *)ddbd connectionForProxy] isValid]) {
-    return [ddbd annotationsForPath: path];
-  }
-  
-  return nil;
-}
-
-- (void)ddbdSetAnnotations:(NSString *)annotations
-                   forPath:(NSString *)path
-{
-  if (ddbd != nil && [[(NSDistantObject *)ddbd connectionForProxy] isValid]) {
-    [ddbd setAnnotations: annotations forPath: path];
-  }
-}
-
-- (void)connectMDExtractor
-{
-  if (mdextractor == nil) {
-    mdextractor = [NSConnection rootProxyForConnectionWithRegisteredName: @"mdextractor" 
-                                                                    host: @""];
-
-    if (mdextractor == nil) {
-	    NSString *cmd;
-      cmd = [NSTask launchPathForTool: @"mdextractor"];    
-      if (cmd == nil) {
-        NSLog(@"mdextractor tool not found; metadata extraction is unavailable");
-        return;
-      }
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: nil];
-
-      NSDictionary *info = [NSDictionary dictionaryWithObject:[NSDate dateWithTimeIntervalSinceNow: 8.0]
-                                                       forKey:@"deadline"];
-      [NSTimer scheduledTimerWithTimeInterval:0.2
-                                       target:self
-                                     selector:@selector(_probeMDExtractorTimer:)
-                                     userInfo:info
-                                      repeats:YES];
-    }
-    
-    if (mdextractor) {
-      [mdextractor setProtocolForProxy: @protocol(MDExtractorProtocol)];
-      RETAIN (mdextractor);
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(mdextractorConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [mdextractor connectionForProxy]];
-    } else {
-    }
-  }
-}
-
 // MARK: - Async probe timers
-
-- (void)_probeFSWatcherTimer:(NSTimer *)timer
-{
-  if (fswatcher) {
-    [timer invalidate];
-    return;
-  }
-  
-  NSDate *deadline = [[timer userInfo] objectForKey:@"deadline"];
-  fswatcher = [NSConnection rootProxyForConnectionWithRegisteredName:@"fswatcher" host:@""];
-  
-  if (fswatcher) {
-    [timer invalidate];
-    RETAIN(fswatcher);
-    [fswatcher setProtocolForProxy:@protocol(FSWatcherProtocol)];
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(fswatcherConnectionDidDie:)
-                                                 name:NSConnectionDidDieNotification
-                                               object:[fswatcher connectionForProxy]];
-    [fswatcher registerClient:(id <FSWClientProtocol>)self isGlobalWatcher:NO];
-    fswnotifications = YES;
-    
-    // Register all queued watchers
-    if ([watchedPaths count] > 0) {
-      NSEnumerator *enumerator = [watchedPaths objectEnumerator];
-      NSString *path;
-      
-      while ((path = [enumerator nextObject])) {
-        unsigned count = [watchedPaths countForObject: path];
-        unsigned i;
-      
-        for (i = 0; i < count; i++) {
-          [fswatcher client: (id <FSWClientProtocol>)self addWatcherForPath: path];
-        }
-      }
-    }
-    
-    return;
-  }
-  
-  if ([[NSDate date] compare:deadline] != NSOrderedAscending) {
-    [timer invalidate];
-    fswnotifications = NO;
-  }
-}
-
-- (void)_probeDDBdTimer:(NSTimer *)timer
-{
-  if (ddbd) {
-    [timer invalidate];
-    return;
-  }
-  NSDate *deadline = [[timer userInfo] objectForKey:@"deadline"];
-  ddbd = [NSConnection rootProxyForConnectionWithRegisteredName:@"ddbd" host:@""];
-  if (ddbd) {
-    [timer invalidate];
-    RETAIN(ddbd);
-    [ddbd setProtocolForProxy:@protocol(DDBdProtocol)];
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(ddbdConnectionDidDie:)
-                                                 name:NSConnectionDidDieNotification
-                                               object:[ddbd connectionForProxy]];
-    return;
-  }
-  if ([[NSDate date] compare:deadline] != NSOrderedAscending) {
-    [timer invalidate];
-  }
-}
-
-- (void)_probeMDExtractorTimer:(NSTimer *)timer
-{
-  if (mdextractor) {
-    [timer invalidate];
-    return;
-  }
-  NSDate *deadline = [[timer userInfo] objectForKey:@"deadline"];
-  mdextractor = [NSConnection rootProxyForConnectionWithRegisteredName:@"mdextractor" host:@""];
-  if (mdextractor) {
-    [timer invalidate];
-    [mdextractor setProtocolForProxy:@protocol(MDExtractorProtocol)];
-    RETAIN(mdextractor);
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(mdextractorConnectionDidDie:)
-                                                 name:NSConnectionDidDieNotification
-                                               object:[mdextractor connectionForProxy]];
-    return;
-  }
-  if ([[NSDate date] compare:deadline] != NSOrderedAscending) {
-    [timer invalidate];
-  }
-}
-
-- (void)mdextractorConnectionDidDie:(NSNotification *)notif
-{
-  id connection = [notif object];
-
-  [[NSNotificationCenter defaultCenter] removeObserver: self
-						  name: NSConnectionDidDieNotification
-						object: connection];
-
-  // Don't access [mdextractor connectionForProxy] here - the connection is already dead
-  // and accessing the proxy can cause a segfault
-  RELEASE (mdextractor);
-  mdextractor = nil;
-
-  if (NSRunAlertPanel(nil,
-		      NSLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?", @""),
-		      NSLocalizedString(@"Yes", @""),
-		      NSLocalizedString(@"No", @""),
-		      nil))
-       {
-      [self connectMDExtractor];
-    }
-}
 
 - (void)slideImage:(NSImage *)image 
 	      from:(NSPoint)fromPoint
@@ -3842,13 +2087,13 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)showPreferences:(id)sender
 {
-  [prefController activate]; 
+  [[self preferencesController] activate];
 }
 
 - (void)showDockPreferences:(id)sender
 {
   /* The Dock settings live in the Desktop pane. */
-  [(DesktopPref *)[prefController activatePreferenceOfClass: [DesktopPref class]]
+  [(DesktopPref *)[[self preferencesController] activatePreferenceOfClass: [DesktopPref class]]
                     showDockSettings];
 }
 
@@ -3879,23 +2124,20 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   RELEASE (alert);
 }
 
-/* The browser comes up through xdg-open; it gets QT_SCALE_FACTOR like any
- * application launched from the desktop, so a Qt browser is drawn at the
- * desktop's scale. */
+/* The browser comes up through xdg-open, started like any application
+ * launched from the desktop, so a Qt browser is drawn at the desktop's
+ * scale. */
 - (void)openURLInBrowser:(NSString *)url
 {
-  NSTask *task = [NSTask new];
-  NSError *error = nil;
+  NSString *xdgOpen = GWPathOfTool(@"xdg-open");
 
-  [task setLaunchPath: @"/usr/bin/xdg-open"];
-  [task setArguments: [NSArray arrayWithObject: url]];
-  [task setEnvironment: GWEnvironmentWithScaleFactor(nil)];
-  if (![task launchAndReturnError: &error]) {
+  if (xdgOpen == nil
+      || [GWDetachedCommand launchArguments: [NSArray arrayWithObjects:
+                                                       xdgOpen, url, nil]] == NO) {
     NSRunAlertPanel(NSLocalizedString(@"Error", @""),
-                    [NSString stringWithFormat: _(@"Could not open URL:\n\n%@"), url],
-                    _(@"OK"), nil, nil);
+                    _(@"Could not open URL:\n\n%@"),
+                    _(@"OK"), nil, nil, url);
   }
-  RELEASE (task);
 }
 
 - (void)openGershwinHelp:(id)sender
@@ -3913,23 +2155,38 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [self openURLInBrowser: @"https://raw.githubusercontent.com/gershwin-desktop/gershwin-workspace/refs/heads/main/COPYING"];
 }
 
+/* Where the Go menu takes the user: a browsing window in front goes there
+ * itself, as its sidebar and path bar take it; with none in front, the
+ * folder opens in a window of its own. */
+- (void)goToFolderAtPath:(NSString *)path
+{
+  id viewer = [self _frontFolderViewer];
+  FSNode *node = [FSNode nodeWithPath: path];
+
+  if ([viewer respondsToSelector: @selector(openNodeInPlace:)] && [node isDirectory])
+    {
+      [viewer openNodeInPlace: node];
+      [[viewer win] makeKeyAndOrderFront: nil];
+      return;
+    }
+  [self openSelectedPaths: [NSArray arrayWithObject: path] newViewer: YES];
+}
+
 - (void)goToComputer:(id)sender
 {
-  // Go to /
-  [self openSelectedPaths: [NSArray arrayWithObject: path_separator()] newViewer: YES];
+  [self goToFolderAtPath: path_separator()];
 }
 
 - (void)goToHome:(id)sender
 {
-  NSString *homePath = NSHomeDirectory();
-  [self openSelectedPaths: [NSArray arrayWithObject: homePath] newViewer: YES];
+  [self goToFolderAtPath: NSHomeDirectory()];
 }
 
 - (void)goToApplications:(id)sender
 {
   NSArray *appPaths = NSSearchPathForDirectoriesInDomains(NSApplicationDirectory, NSSystemDomainMask, YES);
   if ([appPaths count] > 0) {
-    [self openSelectedPaths: [NSArray arrayWithObject: [appPaths objectAtIndex: 0]] newViewer: YES];
+    [self goToFolderAtPath: [appPaths objectAtIndex: 0]];
   }
 }
 
@@ -3949,8 +2206,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     }
   }
   
-  // Navigate to the directory
-  [self openSelectedPaths: [NSArray arrayWithObject: dirPath] newViewer: YES];
+  [self goToFolderAtPath: dirPath];
 }
 
 /* The submenu is rebuilt when it opens, so folders deleted meanwhile are
@@ -4081,6 +2337,18 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 }
 
 
+/* The folder a path typed in Go to Folder names: a relative one is in the
+ * home folder, where its typeahead completes it. */
+static NSString *GWGoToFolderPath(NSString *typed)
+{
+  NSString *path = [typed stringByExpandingTildeInPath];
+
+  if ([path isAbsolutePath] == NO) {
+    path = [NSHomeDirectory() stringByAppendingPathComponent: path];
+  }
+  return [path stringByStandardizingPath];
+}
+
 - (void)goToFolder:(id)sender
 {
   /* Start with an empty field so the user types the path (or relies on the
@@ -4088,18 +2356,17 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   GWDialog *dialog = [[GWDialog alloc] initWithTitle: _(@"Go to Folder:")
                                              editText: @""
                                           switchTitle: nil];
+  [dialog setCompletionKind: CompletionFieldFolders];
   [dialog setValidator: ^BOOL(NSString *path) {
     if ([path length] == 0) return NO;
     BOOL isDir = NO;
-    return ([fm fileExistsAtPath: [path stringByExpandingTildeInPath]
-                     isDirectory: &isDir] && isDir);
+    return ([fm fileExistsAtPath: GWGoToFolderPath(path) isDirectory: &isDir] && isDir);
   }];
 
   if ([dialog runModal] == NSAlertDefaultReturn) {
     NSString *path = [dialog getEditFieldText];
     if ([path length] > 0) {
-      [self openSelectedPaths: [NSArray arrayWithObject: [path stringByExpandingTildeInPath]]
-                    newViewer: YES];
+      [self goToFolderAtPath: GWGoToFolderPath(path)];
     }
   }
 
@@ -4175,10 +2442,8 @@ static BOOL GWIsAppImageAtPath(NSString *path)
                       errorMessage);
     } else {
       NSRunAlertPanel(NSLocalizedString(@"Connection Failed", @""),
-                      [NSString stringWithFormat:
-                       NSLocalizedString(@"Could not connect to %@\n\nCheck the hostname and try again.", @""),
-                       hostname],
-                      _(@"OK"), nil, nil);
+                      NSLocalizedString(@"Could not connect to %@\n\nCheck the hostname and try again.", @""),
+                      _(@"OK"), nil, nil, hostname);
     }
   }
 }
@@ -4188,6 +2453,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   GWDialog *dialog = [[GWDialog alloc] initWithTitle: _(@"Connect to Server:") 
                                              editText: @"sftp://"
                                           switchTitle: nil];
+  [dialog setCompletionKind: CompletionFieldNothing];
   NSModalResponse response = [dialog runModal];
   
   if (response == NSAlertDefaultReturn) {
@@ -4356,8 +2622,8 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     [self openSelectedPaths: [NSArray arrayWithObject: utilitiesPath] newViewer: YES];
   } else {
     NSRunAlertPanel(NSLocalizedString(@"Error", @""), 
-                    [NSString stringWithFormat: _(@"The Utilities folder could not be found at:\n\n%@"), utilitiesPath], 
-                    _(@"OK"), nil, nil);
+                    _(@"The Utilities folder could not be found at:\n\n%@"), 
+                    _(@"OK"), nil, nil, utilitiesPath);
   }
 }
 
@@ -4389,7 +2655,7 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 {
   NSWindow *kwin = [NSApp keyWindow];
 
-  if (kwin && [self performEditAction: @selector(selectAll:) onTextOfWindow: kwin sender: sender])
+  if ([self performEditAction:@selector(selectAll:) sender:sender])
     return;
 
   if (kwin && [vwrsManager hasViewerWithWindow: kwin])
@@ -4444,16 +2710,14 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 }
 
 
-- (void)showInspector:(id)sender
-{
-  [inspector activate];
-  [inspector setCurrentSelection: selectedPaths];
-}
-
 - (void)showAttributesInspector:(id)sender
 {
-  [self showInspector: nil]; 
-  [inspector showAttributes];
+  [self showInfoForPaths: selectedPaths];
+}
+
+- (void)showInfoForPaths:(NSArray *)paths
+{
+  [inspector showInfoForPaths: paths];
 }
 
 - (void)showSummaryInfo:(id)sender
@@ -4468,183 +2732,196 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     }
 }
 
-- (void)showContentsInspector:(id)sender
+/* Find searches in the front folder window.  A spatial window shows one
+ * folder only, so its search opens a browsing window on that folder; with
+ * no folder window, one opens on the home folder. */
+- (void)find:(id)sender
 {
-  [self showInspector: nil];  
-  [inspector showContents];
+  NSString *folder = NSHomeDirectory();
+  NSWindow *win;
+  GWViewer *viewer = nil;
+
+  for (win in [NSApp orderedWindows]) {
+    id candidate = [vwrsManager viewerWithWindow:win];
+
+    if (candidate == nil || [win isVisible] == NO) {
+      continue;
+    }
+    if ([candidate isKindOfClass:[GWViewer class]]) {
+      viewer = candidate;
+    }
+    else {
+      folder = [[candidate shownFolderNode] path];
+    }
+    break;
+  }
+  if (viewer == nil) {
+    viewer = [vwrsManager viewerOfType:BROWSING
+                              showType:nil
+                               forNode:[FSNode nodeWithPath:folder]
+                         showSelection:NO
+                        closeOldViewer:nil
+                              forceNew:YES];
+  }
+  [viewer beginFind];
 }
 
-- (void)showToolsInspector:(id)sender
+/* The key window's first responder takes an Edit menu command itself when
+   it is text being edited, as in any text field, or when it answers the
+   command in a window other than a folder window or the Desktop, as the
+   icon of an Info window does. nil when the command is for the selected
+   items. */
+- (NSResponder *)editResponderForAction:(SEL)action
 {
-  [self showInspector: nil]; 
-  [inspector showTools];
-}
-
-- (void)showAnnotationsInspector:(id)sender
-{
-  [self showInspector: nil]; 
-  [inspector showAnnotations];
-}
-
-- (void)showFinder:(id)sender
-{
-  [finder activate];   
-}
-
-/* While a name is being edited, the Edit menu works on its text, as in
-   any text field, and not on the selected items. YES when it did. */
-- (BOOL)performEditAction:(SEL)action onTextOfWindow:(NSWindow *)kwin sender:(id)sender
-{
+  NSWindow *kwin = [NSApp keyWindow];
   NSResponder *fr = [kwin firstResponder];
 
-  if ([fr isKindOfClass: [NSText class]] == NO)
+  if (fr == nil) {
+    return nil;
+  }
+  if ([fr isKindOfClass:[NSText class]]) {
+    return fr;
+  }
+  if ([fr respondsToSelector:action] && [vwrsManager hasViewerWithWindow:kwin] == NO
+      && [dtopManager hasWindow:kwin] == NO) {
+    return fr;
+  }
+  return nil;
+}
+
+/* YES when the key window's first responder took the command. */
+- (BOOL)performEditAction:(SEL)action sender:(id)sender
+{
+  NSResponder *fr = [self editResponderForAction:action];
+
+  if (fr == nil) {
     return NO;
-  if ([fr respondsToSelector: action])
-    [fr performSelector: action withObject: sender];
+  }
+  if ([fr respondsToSelector:action]) {
+    [fr performSelector:action withObject:sender];
+  }
   return YES;
+}
+
+/* The view of the window a menu command is meant for: the front folder
+ * window or the Desktop. Menu.app sends commands while no window of ours
+ * is key, so the key window alone would often name none. */
+- (id)_nodeViewForMenuCommand
+{
+  NSWindow *win = [self menuTargetWindow];
+
+  if ([vwrsManager hasViewerWithWindow:win]) {
+    return [[vwrsManager viewerWithWindow:win] nodeView];
+  }
+  if ([dtopManager hasWindow:win]) {
+    return [dtopManager desktopView];
+  }
+  return nil;
+}
+
+/* With nothing selected a view reports its own folder, which commands on
+ * the selection must not act on. */
+- (NSArray *)_selectedItemPathsForMenuCommand
+{
+  id nodeView = [self _nodeViewForMenuCommand];
+  NSArray *selection = [nodeView selectedPaths];
+
+  if ([selection count] == 0 ||
+      [selection isEqual:[NSArray arrayWithObject:[[nodeView baseNode] path]]]) {
+    return nil;
+  }
+  return selection;
+}
+
+- (void)_putSelectedItemsOnPasteboardCut:(BOOL)cut
+{
+  NSArray *selection = [self _selectedItemPathsForMenuCommand];
+  NSPasteboard *pb = [NSPasteboard generalPasteboard];
+
+  if (selection == nil) {
+    return;
+  }
+  [pb declareTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil];
+  if ([pb setPropertyList:selection forType:NSFilenamesPboardType]) {
+    [fileOpsManager setFilenamesCut:cut];
+  }
 }
 
 - (void)cut:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
-
-  if (kwin && [self performEditAction: @selector(cut:) onTextOfWindow: kwin sender: sender])
+  if ([self performEditAction:@selector(cut:) sender:sender]) {
     return;
-
-  if (kwin)
-    {
-      if ([vwrsManager hasViewerWithWindow: kwin]
-                                  || [dtopManager hasWindow: kwin])
-	{
-	  id nodeView;
-	  NSArray *selection;
-	  NSArray *basesel;
-
-	  if ([vwrsManager hasViewerWithWindow: kwin])
-	    {
-	      nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
-	    }
-	  else
-	    {
-	      nodeView = [dtopManager desktopView];
-	    }
-
-	  selection = [nodeView selectedPaths];
-	  basesel = [NSArray arrayWithObject: [[nodeView baseNode] path]];
-
-	  if ([selection count] && ([selection isEqual: basesel] == NO))
-	    {
-	      NSPasteboard *pb = [NSPasteboard generalPasteboard];
-
-	      [pb declareTypes: [NSArray arrayWithObject: NSFilenamesPboardType]
-			 owner: nil];
-
-	      if ([pb setPropertyList: selection forType: NSFilenamesPboardType])
-		{
-		  [fileOpsManager setFilenamesCut: YES];
-		}
-	    }
-	}
-    }
+  }
+  [self _putSelectedItemsOnPasteboardCut:YES];
 }
 
 - (void)copy:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
-
-  if (kwin && [self performEditAction: @selector(copy:) onTextOfWindow: kwin sender: sender])
+  if ([self performEditAction:@selector(copy:) sender:sender]) {
     return;
-
-  if (kwin) {
-    if ([vwrsManager hasViewerWithWindow: kwin]
-                                  || [dtopManager hasWindow: kwin]) {
-      id nodeView;
-      NSArray *selection;
-      NSArray *basesel;
-      
-      if ([vwrsManager hasViewerWithWindow: kwin]) {
-        nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
-      } else {
-        nodeView = [dtopManager desktopView];
-      }
-    
-      selection = [nodeView selectedPaths];  
-      basesel = [NSArray arrayWithObject: [[nodeView baseNode] path]];
-      
-      if ([selection count] && ([selection isEqual: basesel] == NO)) {
-        NSPasteboard *pb = [NSPasteboard generalPasteboard];
-
-        [pb declareTypes: [NSArray arrayWithObject: NSFilenamesPboardType]
-                   owner: nil];
-
-        if ([pb setPropertyList: selection forType: NSFilenamesPboardType]) {
-          [fileOpsManager setFilenamesCut: NO];
-        }
-      }
-    }
   }
+  [self _putSelectedItemsOnPasteboardCut:NO];
 }
 
 - (void)paste:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
+  NSPasteboard *pb = [NSPasteboard generalPasteboard];
+  id nodeView = [self _nodeViewForMenuCommand];
+  NSArray *sourcePaths;
+  BOOL cut;
+  NSMutableDictionary *opDict;
+  NSMutableArray *files;
+  NSString *source;
+  NSString *operation;
 
-  if (kwin && [self performEditAction: @selector(paste:) onTextOfWindow: kwin sender: sender])
+  if ([self performEditAction:@selector(paste:) sender:sender]) {
     return;
-
-  if (kwin) {
-    if ([vwrsManager hasViewerWithWindow: kwin]
-                                  || [dtopManager hasWindow: kwin]) {
-      NSPasteboard *pb = [NSPasteboard generalPasteboard];
-
-      if ([[pb types] containsObject: NSFilenamesPboardType]) {
-        NSArray *sourcePaths = [pb propertyListForType: NSFilenamesPboardType];   
-
-        if (sourcePaths) {
-          BOOL cut = [fileOpsManager filenamesWasCut];
-          id nodeView;
-
-          if ([vwrsManager hasViewerWithWindow: kwin]) {
-            nodeView = [[vwrsManager viewerWithWindow: kwin] nodeView];
-          } else {
-            nodeView = [dtopManager desktopView];
-          }
-
-          if ([nodeView validatePasteOfFilenames: sourcePaths
-                                       wasCut: cut]) {
-            NSMutableDictionary *opDict = [NSMutableDictionary dictionary];
-            NSString *source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-            NSString *destination = [[nodeView shownNode] path];
-            NSMutableArray *files = [NSMutableArray array];
-            NSString *operation;
-            int i;
-
-            for (i = 0; i < [sourcePaths count]; i++) {  
-              NSString *spath = [sourcePaths objectAtIndex: i];
-              [files addObject: [spath lastPathComponent]];
-            }  
-
-            if (cut) {
-              if ([source isEqual: trashPath]) {
-                operation = @"WorkspaceRecycleOutOperation";
-              } else {
-		            operation = NSWorkspaceMoveOperation;
-              }
-            } else {
-		          operation = NSWorkspaceCopyOperation;
-            }
-
-	          [opDict setObject: operation forKey: @"operation"];
-	          [opDict setObject: source forKey: @"source"];
-	          [opDict setObject: destination forKey: @"destination"];
-	          [opDict setObject: files forKey: @"files"];
-
-	          [self performFileOperation: opDict];	
-          }
-        }
-      }
-    }    
   }
+  if (nodeView == nil || [[pb types] containsObject:NSFilenamesPboardType] == NO) {
+    return;
+  }
+  sourcePaths = [pb propertyListForType:NSFilenamesPboardType];
+  cut = [fileOpsManager filenamesWasCut];
+  if ([sourcePaths count] == 0) {
+    return;
+  }
+  source = [[sourcePaths objectAtIndex:0] stringByDeletingLastPathComponent];
+  files = [NSMutableArray array];
+  for (NSString *spath in sourcePaths) {
+    [files addObject:[spath lastPathComponent]];
+  }
+
+  /* Copies pasted where they came from are duplicates beside the
+   * originals; the views refuse a paste onto the items themselves. */
+  if (cut == NO && [source isEqual:[[nodeView shownNode] path]] &&
+      [[nodeView shownNode] isWritableWithAuthorization]) {
+    NSInteger tag;
+
+    [self performFileOperation:NSWorkspaceDuplicateOperation
+                        source:source
+                   destination:source
+                         files:files
+                           tag:&tag];
+    return;
+  }
+  if ([nodeView validatePasteOfFilenames:sourcePaths wasCut:cut] == NO) {
+    return;
+  }
+
+  if (cut == NO) {
+    operation = NSWorkspaceCopyOperation;
+  } else if ([source isEqual:trashPath]) {
+    operation = @"WorkspaceRecycleOutOperation";
+  } else {
+    operation = NSWorkspaceMoveOperation;
+  }
+
+  opDict = [NSMutableDictionary dictionary];
+  [opDict setObject:operation forKey:@"operation"];
+  [opDict setObject:source forKey:@"source"];
+  [opDict setObject:[[nodeView shownNode] path] forKey:@"destination"];
+  [opDict setObject:files forKey:@"files"];
+  [self performFileOperation:opDict];
 }
 
 - (void)runCommand:(id)sender
@@ -4709,6 +2986,10 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     [self setSelectedPaths: [FSNode pathsOfNodes: newsel]];
     /* An open Look Inside panel shows whatever is selected now. */
     [[GWLookInsideController sharedController] selectionDidChange: selectedPaths];
+    /* Menus are checked after each event; a selection that changes without
+     * one, as when another program removes the selected item, would leave
+     * them acting on what is gone. */
+    updateMenuTree([NSApp mainMenu]);
   }
 }
 
@@ -4779,10 +3060,10 @@ static BOOL GWIsAppImageAtPath(NSString *path)
       NSString *msg2 = NSLocalizedString(@"items?", @"");
 
       if (NSRunAlertPanel(nil,
-                          [NSString stringWithFormat: @"%@ %lu %@", msg1, (unsigned long)count, msg2],
+                          @"%@ %lu %@",
                   NSLocalizedString(@"Cancel", @""),
                   NSLocalizedString(@"Yes", @""),
-                  nil)) {
+                  nil, msg1, (unsigned long)count, msg2)) {
         return;
       }
     }
@@ -4828,11 +3109,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [fileOpsManager setFilenamesCut: value];
 }
 
-- (void)lsfolderDragOperation:(NSData *)opinfo
-              concludedAtPath:(NSString *)path
-{
-  [finder lsfolderDragOperation: opinfo concludedAtPath: path];
-}     
                           
 - (void)concludeRemoteFilesDragOperation:(NSData *)opinfo
                              atLocalPath:(NSString *)localPath
@@ -4882,34 +3158,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   }
 }
 
-- (void)addWatcherForPath:(NSString *)path
-{
-  // Always add to watchedPaths first - this queues it for later registration if fswatcher isn't available yet
-  [watchedPaths addObject: path];
-  
-  // Only attempt to register with fswatcher if notifications are enabled
-  if (fswnotifications) {
-    [self connectFSWatcher];
-    if (fswatcher && [[(NSDistantObject *)fswatcher connectionForProxy] isValid]) {
-      [fswatcher client: (id <FSWClientProtocol>)self addWatcherForPath: path];
-    }
-  }
-  // If fswnotifications is NO, the path is queued in watchedPaths and will be 
-  // registered when fswatcher becomes available via _probeFSWatcherTimer
-}
-
-- (void)removeWatcherForPath:(NSString *)path
-{
-  [watchedPaths removeObject: path];
-
-  if (fswnotifications) {
-    [self connectFSWatcher];
-    if (fswatcher && [[(NSDistantObject *)fswatcher connectionForProxy] isValid]) {
-      [fswatcher client: (id <FSWClientProtocol>)self removeWatcherForPath: path];
-    }
-  }
-}
-
 - (NSString *)trashPath
 {
   static NSString *tpath = nil;
@@ -4933,6 +3181,26 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   return ([[pb types] containsObject: NSFilenamesPboardType]);
 }
 
+/* The folder a window shows: the Desktop's, or a folder window's. */
+- (NSString *)shownFolderPathOfWindow:(id)window
+{
+  if ([dtopManager hasWindow: window])
+    {
+      return [[dtopManager desktopNode] path];
+    }
+  return [[[vwrsManager viewerWithWindow: window] shownNode] path];
+}
+
+- (void)showInfoOfShownFolder:(id)sender
+{
+  NSString *path = [sender representedObject];
+
+  if (path != nil)
+    {
+      [self showInfoForPaths: [NSArray arrayWithObject: path]];
+    }
+}
+
 - (NSMenu *)emptySpaceContextMenuForViewer:(id)viewer
 {
   NSMenu *menu;
@@ -4945,6 +3213,15 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [menuItem setTitle: NSLocalizedString(@"New Folder", @"")];
   [menuItem setTarget: viewer];
   [menuItem setAction: @selector(newFolder:)];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
+
+  // Get Info, on the folder the window shows
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Get Info", @"")];
+  [menuItem setTarget: self];
+  [menuItem setAction: @selector(showInfoOfShownFolder:)];
+  [menuItem setRepresentedObject: [self shownFolderPathOfWindow: viewer]];
   [menu addItem: menuItem];
   RELEASE (menuItem);
 
@@ -4967,32 +3244,15 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   [menuItem setTitle: NSLocalizedString(@"Clean Up", @"")];
   [menuItem setTarget: self];
   [menuItem setAction: @selector(cleanUp:)];
+  [menuItem setRepresentedObject: viewer];
   [menu addItem: menuItem];
   RELEASE (menuItem);
 
-  // Clean Up By submenu
-  {
-    NSMenuItem *cleanUpByItem = [NSMenuItem new];
-    [cleanUpByItem setTitle: NSLocalizedString(@"Clean Up By", @"")];
-    NSMenu *submenu = [[NSMenu alloc] initWithTitle: @""];
-    NSArray *opts = @[@"Name", @"Kind", @"Date Modified", @"Size"];
-    NSArray *tags = @[@0, @1, @2, @3];
-    NSUInteger oi;
-    for (oi = 0; oi < [opts count]; oi++)
-      {
-        NSMenuItem *it = [NSMenuItem new];
-        [it setTitle: NSLocalizedString([opts objectAtIndex: oi], @"")];
-        [it setTarget: self];
-        [it setAction: @selector(cleanUpBy:)];
-        [it setTag: [[tags objectAtIndex: oi] integerValue]];
-        [submenu addItem: it];
-        RELEASE (it);
-      }
-    [cleanUpByItem setSubmenu: submenu];
-    RELEASE (submenu);
-    [menu addItem: cleanUpByItem];
-    RELEASE (cleanUpByItem);
-  }
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Clean Up By", @"")];
+  [menuItem setSubmenu: [self cleanUpBySubmenuForWindow: viewer]];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
 
   // Arrange Logically - only for folder windows, not the Desktop
   if ([dtopManager hasWindow: viewer] == NO)
@@ -5001,11 +3261,51 @@ static BOOL GWIsAppImageAtPath(NSString *path)
       [menuItem setTitle: NSLocalizedString(@"Arrange Logically", @"")];
       [menuItem setTarget: self];
       [menuItem setAction: @selector(alignLogically:)];
+      [menuItem setRepresentedObject: viewer];
+      [menu addItem: menuItem];
+      RELEASE (menuItem);
+    }
+
+  /* The options are a folder window's; the Desktop has its own settings,
+     which its view adds to the menu. */
+  if ([dtopManager hasWindow: viewer] == NO)
+    {
+      [menu addItem: [NSMenuItem separatorItem]];
+      menuItem = [NSMenuItem new];
+      [menuItem setTitle: NSLocalizedString(@"Show View Options", @"")];
+      [menuItem setTarget: self];
+      [menuItem setAction: @selector(showViewOptions:)];
       [menu addItem: menuItem];
       RELEASE (menuItem);
     }
 
   return [menu autorelease];
+}
+
+/* Whether there are paths and every one lies right in the Trash. */
+- (BOOL)pathsAreInTrash:(NSArray *)paths
+{
+  if ([paths count] == 0) {
+    return NO;
+  }
+  for (NSString *path in paths) {
+    if ([[path stringByDeletingLastPathComponent] isEqual:trashPath] == NO) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+- (void)putBack:(id)sender
+{
+  [self putBackItems:[sender representedObject]];
+}
+
+- (void)putBackItems:(NSArray *)putBackOps
+{
+  for (NSDictionary *op in putBackOps) {
+    [self performFileOperation:op];
+  }
 }
 
 - (NSMenu *)contextMenuForNodes:(NSArray *)nodes
@@ -5141,109 +3441,11 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     }
   }
   
+  /* The items come in groups, as in the reference: opening; putting
+   * away; what is shown of the items and what is made of them; the
+   * clipboard; the label. */
   [menu addItem: [NSMenuItem separatorItem]];
-  
-  // Copy
-  menuItem = [NSMenuItem new];
-  [menuItem setTitle: NSLocalizedString(@"Copy", @"")];
-  [menuItem setTarget: [Workspace gworkspace]];
-  [menuItem setAction: @selector(copy:)];
-  [menuItem setEnabled: YES];
-  [menu addItem: menuItem];
-  RELEASE (menuItem);
 
-  [menu addItem: [NSMenuItem separatorItem]];
-  
-  // Get Info
-  menuItem = [NSMenuItem new];
-  [menuItem setTitle: NSLocalizedString(@"Get Info", @"")];
-  [menuItem setTarget: infoTarget];
-  [menuItem setAction: @selector(showAttributesInspector:)];
-  [menuItem setEnabled: YES];
-  [menu addItem: menuItem];
-  RELEASE (menuItem);
-
-  /* Every view builds its context menu here, so this is the one place that
-   * offers the totals of a selection.  Finder 10.6 shows the item only while
-   * Option is held; an alternate item is not reliable in a GNUstep pop-up, so
-   * a plain item is always shown for several items. */
-  if ([nodes count] > 1) {
-    menuItem = [NSMenuItem new];
-    [menuItem setTitle: NSLocalizedString(@"Get Summary Info", @"")];
-    [menuItem setTarget: [Workspace gworkspace]];
-    [menuItem setAction: @selector(showSummaryInfo:)];
-    [menuItem setEnabled: YES];
-    [menu addItem: menuItem];
-    RELEASE (menuItem);
-  }
-
-  // Label submenu + Compress or Extract — only for non-mount-points
-  if (!isMountPoint) {
-    [menu addItem: [NSMenuItem separatorItem]];
-    menuItem = [NSMenuItem new];
-    [menuItem setTitle: NSLocalizedString(@"Label", @"")];
-    [menuItem setEnabled: YES];
-    [menuItem setSubmenu: [self labelColorSubmenu]];
-    [menu addItem: menuItem];
-    RELEASE (menuItem);
-
-    // Check if the single selected item is an archive supported by libarchive
-    BOOL isArchiveFile = NO;
-    if ([nodes count] == 1) {
-      FSNode *singleNode = [nodes objectAtIndex: 0];
-      NSString *ext = [[[singleNode path] pathExtension] lowercaseString];
-      if ([GWMetaArchive isArchiveExtension: ext])
-        isArchiveFile = YES;
-    }
-
-    if (isArchiveFile) {
-      // Extract — single archive selected
-      [menu addItem: [NSMenuItem separatorItem]];
-      menuItem = [NSMenuItem new];
-      [menuItem setTitle: NSLocalizedString(@"Extract", @"")];
-      [menuItem setTarget: [Workspace gworkspace]];
-      [menuItem setAction: @selector(extractArchive:)];
-      [menuItem setEnabled: YES];
-      [menu addItem: menuItem];
-      RELEASE (menuItem);
-    } else {
-      // Compress — any non-zip selection
-      [menu addItem: [NSMenuItem separatorItem]];
-      menuItem = [NSMenuItem new];
-      [menuItem setTitle: NSLocalizedString(@"Compress", @"")];
-      [menuItem setTarget: [Workspace gworkspace]];
-      [menuItem setAction: @selector(compressFiles:)];
-      [menuItem setEnabled: YES];
-      [menu addItem: menuItem];
-      RELEASE (menuItem);
-    }
-  }
-
-  // Only show Duplicate if not all mount points
-  if (!allMountPoints) {
-    [menu addItem: [NSMenuItem separatorItem]];
-
-    // Duplicate
-    menuItem = [NSMenuItem new];
-    [menuItem setTitle: NSLocalizedString(@"Duplicate", @"")];
-    [menuItem setTarget: duplicateTarget];
-    [menuItem setAction: duplicateAction];
-    [menuItem setEnabled: YES];
-    [menu addItem: menuItem];
-    RELEASE (menuItem);
-
-    // Make Alias (issue #71)
-    menuItem = [NSMenuItem new];
-    [menuItem setTitle: NSLocalizedString(@"Make Alias", @"")];
-    [menuItem setTarget: aliasTarget];
-    [menuItem setAction: aliasAction];
-    [menuItem setEnabled: YES];
-    [menu addItem: menuItem];
-    RELEASE (menuItem);
-
-    [menu addItem: [NSMenuItem separatorItem]];
-  }
-  
   // Show Eject for mount points, Move to Recycler for regular files
   if (isMountPoint) {
     BOOL hasRootFS = NO;
@@ -5256,7 +3458,8 @@ static BOOL GWIsAppImageAtPath(NSString *path)
         break;
       }
 
-      if (allMountPoints && [node isMountPoint]) {
+      if (allMountPoints && [node isMountPoint]
+          && [BlockDeviceInfo isFormattableMountPoint: [node path]]) {
         [formatCandidates addObject:[node path]];
       }
     }
@@ -5281,6 +3484,19 @@ static BOOL GWIsAppImageAtPath(NSString *path)
       [menu addItem: menuItem];
       RELEASE (menuItem);
     }
+  } else if ([self pathsAreInTrash:[nodes valueForKey:@"path"]]) {
+    /* What is in the Trash goes back where it came from; nothing goes
+     * back when that place is gone or taken. */
+    NSArray *putBackOps = [GWTrashOrigins putBackOperationsForPaths:[nodes valueForKey:@"path"]];
+
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Put Back", @"")];
+    [menuItem setTarget: self];
+    [menuItem setAction: @selector(putBack:)];
+    [menuItem setRepresentedObject: putBackOps];
+    [menuItem setEnabled: putBackOps != nil];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
   } else {
     // Move to Recycler
     BOOL canRecycle = YES;
@@ -5296,8 +3512,9 @@ static BOOL GWIsAppImageAtPath(NSString *path)
         break;
       }
       
-      // Disable if item is not writable
-      if ([node isWritable] == NO) {
+      /* Its folder decides, not the item: a read-only file in a folder
+       * of the user's goes to the Trash. */
+      if (FSNCanRemoveItemWithAuthorization(nodePath) == NO) {
         canRecycle = NO;
         break;
       }
@@ -5311,7 +3528,117 @@ static BOOL GWIsAppImageAtPath(NSString *path)
     [menu addItem: menuItem];
     RELEASE (menuItem);
   }
-  
+
+  [menu addItem: [NSMenuItem separatorItem]];
+
+  // Get Info
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Get Info", @"")];
+  [menuItem setTarget: infoTarget];
+  [menuItem setAction: @selector(showAttributesInspector:)];
+  [menuItem setEnabled: YES];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
+
+  /* Every view builds its context menu here, so this is the one place that
+   * offers the totals of a selection.  Finder 10.6 shows the item only while
+   * Option is held; an alternate item is not reliable in a GNUstep pop-up, so
+   * a plain item is always shown for several items. */
+  if ([nodes count] > 1) {
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Get Summary Info", @"")];
+    [menuItem setTarget: [Workspace gworkspace]];
+    [menuItem setAction: @selector(showSummaryInfo:)];
+    [menuItem setEnabled: YES];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
+  }
+
+  // Compress or Extract - not for disks
+  if (!isMountPoint) {
+    // Check if the single selected item is an archive supported by libarchive
+    BOOL isArchiveFile = NO;
+    if ([nodes count] == 1) {
+      FSNode *singleNode = [nodes objectAtIndex: 0];
+      NSString *ext = [[[singleNode path] pathExtension] lowercaseString];
+      if ([GWMetaArchive isArchiveExtension: ext])
+        isArchiveFile = YES;
+    }
+
+    if (isArchiveFile) {
+      // Extract - single archive selected
+      menuItem = [NSMenuItem new];
+      [menuItem setTitle: NSLocalizedString(@"Extract", @"")];
+      [menuItem setTarget: [Workspace gworkspace]];
+      [menuItem setAction: @selector(extractArchive:)];
+      [menuItem setEnabled: YES];
+      [menu addItem: menuItem];
+      RELEASE (menuItem);
+    } else {
+      // Compress - any non-zip selection
+      menuItem = [NSMenuItem new];
+      [menuItem setTitle: NSLocalizedString(@"Compress", @"")];
+      [menuItem setTarget: [Workspace gworkspace]];
+      [menuItem setAction: @selector(compressFiles:)];
+      [menuItem setEnabled: YES];
+      [menu addItem: menuItem];
+      RELEASE (menuItem);
+    }
+  }
+
+  // Only show Duplicate if not all mount points
+  if (!allMountPoints) {
+    // Duplicate
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Duplicate", @"")];
+    [menuItem setTarget: duplicateTarget];
+    [menuItem setAction: duplicateAction];
+    [menuItem setEnabled: YES];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
+
+    // Make Alias (issue #71)
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Make Alias", @"")];
+    [menuItem setTarget: aliasTarget];
+    [menuItem setAction: aliasAction];
+    [menuItem setEnabled: YES];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
+  }
+
+  // Look Inside, as the Space bar does
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Look Inside", @"")];
+  [menuItem setTarget: [Workspace gworkspace]];
+  [menuItem setAction: @selector(lookInside:)];
+  [menuItem setEnabled: YES];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
+
+  [menu addItem: [NSMenuItem separatorItem]];
+
+  // Copy
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Copy", @"")];
+  [menuItem setTarget: [Workspace gworkspace]];
+  [menuItem setAction: @selector(copy:)];
+  [menuItem setEnabled: YES];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
+
+  // Label - not for disks
+  if (!isMountPoint) {
+    [menu addItem: [NSMenuItem separatorItem]];
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Label", @"")];
+    [menuItem setEnabled: YES];
+    [menuItem setSubmenu: [self labelColorSubmenuForWindow:
+                                  ([openTarget isKindOfClass: [NSWindow class]] ? openTarget : nil)]];
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
+  }
+
   /* Hand the assembled menu to any loaded extensions so they can append their
    * own items (e.g. a git-repo bundle).  Extensions decide themselves whether
    * they apply to the current selection. */
@@ -5331,44 +3658,6 @@ static BOOL GWIsAppImageAtPath(NSString *path)
  * Label Color support
  * =================================================================
  */
-
-/**
- * Build and return a "Label" submenu with items for each Finder label
- * colour (None + 7 colours). Each item's tag is set to the GSFileLabel
- * value (0-7), target is [Workspace gworkspace], and action is
- * setLabelForNodes:.
- */
-- (NSMenu *)labelColorSubmenu
-{
-  NSMenu *labelMenu = [[NSMenu alloc] initWithTitle: @""];
-
-  /* Label names in the shared GSFileLabel / DSStoreLabelColor order:
-   * 0=None, 1=Red, 2=Orange, 3=Yellow, 4=Green, 5=Blue, 6=Purple, 7=Grey. */
-  NSString *labelNames[] = {
-    NSLocalizedString(@"None", @""),
-    NSLocalizedString(@"Red", @""),
-    NSLocalizedString(@"Orange", @""),
-    NSLocalizedString(@"Yellow", @""),
-    NSLocalizedString(@"Green", @""),
-    NSLocalizedString(@"Blue", @""),
-    NSLocalizedString(@"Purple", @""),
-    NSLocalizedString(@"Grey", @""),
-  };
-
-  for (NSInteger i = 0; i < 8; i++)
-    {
-      NSMenuItem *item = [[NSMenuItem alloc] initWithTitle: labelNames[i]
-                                                     action: @selector(setLabelForNodes:)
-                                              keyEquivalent: @""];
-      [item setTarget: [Workspace gworkspace]];
-      [item setTag: i];  /* tag holds the GSFileLabel value */
-      [item setEnabled: YES];
-      [labelMenu addItem: item];
-      RELEASE(item);
-    }
-
-  return AUTORELEASE(labelMenu);
-}
 
 /**
  * Action for label colour menu items.
@@ -5391,7 +3680,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 - (void)setLabelForNodes:(id)sender
 {
   NSInteger labelNumber = [sender tag];
-  NSWindow *kwin = [NSApp keyWindow];
+  NSWindow *kwin = GWWindowForCommand(sender, [self menuTargetWindow]);
 
   if (!kwin)
     return;
@@ -5542,20 +3831,26 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
  * Action: compress selected files into a .zip archive, preserving
  * macOS metadata (FinderInfo, ResourceFork, etc.) via AppleDouble.
  */
-- (id)activeIconView
+/* The icon view a Clean Up command tidies: that of the folder window it is
+ * about, nil when that window shows no icons. */
+- (id)iconViewForCommand:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
+  NSWindow *win = GWWindowForCommand(sender, [self menuTargetWindow]);
 
-  if (kwin != nil && [vwrsManager hasViewerWithWindow: kwin])
-    return [[vwrsManager viewerWithWindow: kwin] nodeView];
-  /* Clean Up is always enabled; with no folder window in front it tidies
-   * the Desktop, which is what is on the screen then. */
+  if (win != nil && [vwrsManager hasViewerWithWindow: win])
+    {
+      id nodeView = [[vwrsManager viewerWithWindow: win] nodeView];
+
+      return [nodeView isKindOfClass: [FSNIconsView class]] ? nodeView : nil;
+    }
+  /* With no folder window in front Clean Up tidies the Desktop, which is
+   * what is on the screen then. */
   return [dtopManager desktopView];
 }
 
 - (void)cleanUp:(id)sender
 {
-  id iconView = [self activeIconView];
+  id iconView = [self iconViewForCommand: sender];
   if (!iconView) return;
   [self cleanUpWithSort: FSNInfoNameType iconView: iconView
            sortSelector: @selector(compareAccordingToName:)];
@@ -5563,7 +3858,7 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 - (void)cleanUpBy:(id)sender
 {
-  id iconView = [self activeIconView];
+  id iconView = [self iconViewForCommand: sender];
   if (!iconView) return;
 
   NSInteger tag = [sender tag];
@@ -5582,6 +3877,9 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
             sortSel = @selector(compareAccordingToSize:); break;
     case 5: sortType = FSNInfoDateType;  /* creation date */
             sortSel = @selector(compareAccordingToCrDate:); break;
+    /* The label is no order a folder keeps, so its own order stays by name. */
+    case 6: sortType = FSNInfoNameType;
+            sortSel = @selector(compareAccordingToLabel:); break;
     default: sortType = FSNInfoNameType; break;
     }
 
@@ -5591,9 +3889,33 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   [self cleanUpWithSort: sortType iconView: iconView sortSelector: sortSel];
 }
 
+- (NSString *)_sortableDirectoryForMenu
+{
+  NSString *dir = [[[self _viewerForKeyWindow] shownNode] path];
+
+  if (dir == nil || [fm isWritableFileAtPath:dir] == NO) {
+    return nil;
+  }
+  return dir;
+}
+
+- (void)sortBy:(id)sender
+{
+  NSString *dir = [self _sortableDirectoryForMenu];
+
+  if (dir != nil) {
+    [[FSNodeRep sharedInstance] setSortOrder:(FSNInfoType)[sender tag] forDirectory:dir];
+  }
+}
+
 - (void)alignLogically:(id)sender
 {
-  id viewer = [self _viewerForKeyWindow];
+  id viewer = [vwrsManager viewerWithWindow: GWWindowForCommand(sender, nil)];
+
+  if (viewer == nil)
+    {
+      viewer = [self _viewerForKeyWindow];
+    }
   id iconView = viewer ? [viewer nodeView] : nil;
 
   if (!iconView) return;
@@ -5695,51 +4017,13 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 - (void)compressFiles:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
-  NSArray *selection = nil;
+  NSArray *selection = [self _selectedItemPathsForMenuCommand];
 
-  if (!kwin)
+  if ([selection count] == 0)
     return;
 
-  if ([vwrsManager hasViewerWithWindow: kwin])
-    selection = [[[vwrsManager viewerWithWindow: kwin] nodeView] selectedPaths];
-  else if ([dtopManager hasWindow: kwin])
-    selection = [[dtopManager desktopView] selectedPaths];
-
-  if (!selection || [selection count] == 0)
-    return;
-
-  /* Build a default output name from the first item */
-  NSString *firstName = [[selection objectAtIndex: 0] lastPathComponent];
-  NSString *baseName  = [firstName stringByDeletingPathExtension];
-  if ([baseName length] == 0)
-    baseName = firstName;
-
-  NSString *parentDir = [[selection objectAtIndex: 0] stringByDeletingLastPathComponent];
-  NSString *outputPath = [parentDir stringByAppendingPathComponent:
-                           [baseName stringByAppendingPathExtension: @"zip"]];
-
-  /* If the default name already exists, append a number */
-  NSFileManager *fileMgr = [NSFileManager defaultManager];
-  if ([fileMgr fileExistsAtPath: outputPath])
-    {
-      NSUInteger n = 1;
-      do {
-        NSString *tryName = [NSString stringWithFormat: @"%@ %lu", baseName, (unsigned long)n];
-        outputPath = [parentDir stringByAppendingPathComponent:
-                       [tryName stringByAppendingPathExtension: @"zip"]];
-        n++;
-      } while ([fileMgr fileExistsAtPath: outputPath]);
-    }
-
-  /* Run with progress panel */
-  [GWArchiveOperation compressPaths: selection toArchive: outputPath];
-
-  /* Refresh the viewer so the new .zip appears */
-  if ([vwrsManager hasViewerWithWindow: kwin])
-    [[vwrsManager viewerWithWindow: kwin] reloadNodeContents];
-  else if ([dtopManager hasWindow: kwin])
-    [[dtopManager desktopView] reloadContents];
+  [GWArchiveOperation compressPaths: selection
+                          toArchive: [GWArchiveOperation archivePathForPaths: selection]];
 }
 
 /**
@@ -5749,18 +4033,9 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
  */
 - (void)extractArchive:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
-  NSArray *selection = nil;
+  NSArray *selection = selectedPaths;
 
-  if (!kwin)
-    return;
-
-  if ([vwrsManager hasViewerWithWindow: kwin])
-    selection = [[[vwrsManager viewerWithWindow: kwin] nodeView] selectedPaths];
-  else if ([dtopManager hasWindow: kwin])
-    selection = [[dtopManager desktopView] selectedPaths];
-
-  if (!selection || [selection count] != 1)
+  if ([selection count] != 1)
     return;
 
   NSString *archivePath = [selection objectAtIndex: 0];
@@ -5776,28 +4051,10 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
       baseName = [baseName stringByDeletingPathExtension];
     }
   NSString *parentDir = [archivePath stringByDeletingLastPathComponent];
-  NSString *destDir   = [parentDir stringByAppendingPathComponent: baseName];
+  NSString *destDir = [parentDir stringByAppendingPathComponent:
+                                   FSNUnusedName (baseName, parentDir)];
 
-  /* If the destination already exists, append a number */
-  NSFileManager *fileMgr = [NSFileManager defaultManager];
-  if ([fileMgr fileExistsAtPath: destDir])
-    {
-      NSUInteger n = 1;
-      do {
-        NSString *tryName = [NSString stringWithFormat: @"%@ %lu", baseName, (unsigned long)n];
-        destDir = [parentDir stringByAppendingPathComponent: tryName];
-        n++;
-      } while ([fileMgr fileExistsAtPath: destDir]);
-    }
-
-  /* Run with progress panel */
   [GWArchiveOperation extractArchive: archivePath toDirectory: destDir];
-
-  /* Refresh the viewer so the new folder appears */
-  if ([vwrsManager hasViewerWithWindow: kwin])
-    [[vwrsManager viewerWithWindow: kwin] reloadNodeContents];
-  else if ([dtopManager hasWindow: kwin])
-    [[dtopManager desktopView] reloadContents];
 }
 
 - (oneway void)terminateApplication
@@ -5834,16 +4091,13 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
     if (![fileManager fileExistsAtPath:dirPath isDirectory:&isDirectory]) {
       NS_DURING
         {
-          if ([fileManager createDirectoryAtPath:dirPath 
-                                       attributes:nil]) {
-          } else {
-          }
+          [fileManager createDirectoryAtPath:dirPath 
+                                       attributes:nil];
         }
       NS_HANDLER
         {
         }
       NS_ENDHANDLER
-    } else if (!isDirectory) {
     }
   }
 }
@@ -5881,7 +4135,6 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   if (newViewer) {
     /* viewerOfType:… already activates the new viewer; activating again here
      * would, for spatial, re-run viewer:didShowNode:. */
-  } else {
   }
 
 }
@@ -5911,6 +4164,35 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 /* Resolves the target viewer the same way setViewerType: does, so menu
  * actions and their validation agree on which viewer window is meant. */
+/* With the menu bar in Menu.app, choosing an item activates Menu.app, and
+ * the item is validated once more after Workspace has lost its key and main
+ * windows. The window in front is then still the one the user worked in. */
+- (NSWindow *)menuTargetWindow
+{
+  NSWindow *win = [NSApp keyWindow];
+  NSEnumerator *e;
+
+  if (win == nil)
+    {
+      win = [NSApp mainWindow];
+    }
+  if (win != nil)
+    {
+      return win;
+    }
+  /* The Dock is in front of every window and holds no items to act on. */
+  e = [[NSApp orderedWindows] objectEnumerator];
+  while ((win = [e nextObject]) != nil)
+    {
+      if ([win isVisible]
+          && ([vwrsManager hasViewerWithWindow: win] || [dtopManager hasWindow: win]))
+        {
+          return win;
+        }
+    }
+  return nil;
+}
+
 - (id)_viewerForKeyWindow
 {
   id viewer = [vwrsManager viewerWithWindow: [NSApp keyWindow]];
@@ -5930,12 +4212,19 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
  * a toolbar command must never land on some other window. */
 - (NSWindow *)_folderWindowForToolbarCommand
 {
+  return [[self _frontFolderViewer] win];
+}
+
+/* The viewer of the folder window in front, the key one or else the main
+ * one, never some other window behind it. */
+- (id)_frontFolderViewer
+{
   id viewer = [vwrsManager viewerWithWindow: [NSApp keyWindow]];
 
   if (viewer == nil) {
     viewer = [vwrsManager viewerWithWindow: [NSApp mainWindow]];
   }
-  return [viewer win];
+  return viewer;
 }
 
 - (void)toggleToolbarShown:(id)sender
@@ -6032,30 +4321,33 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
   GWViewOptionsPanel *viewOptions = [GWViewOptionsPanel sharedPanel];
 
   [viewOptions setViewersManager: vwrsManager];
-  [viewOptions showForMainWindow];
+  [viewOptions toggleForMainWindow];
 }
 
-- (void)notImplemented:(id)sender
+/* Front to back, the windows a person can switch to; the Desktop sits
+ * below them and panels come and go with their own commands. */
+- (NSArray *)_cyclableWindows
 {
-  NSString *title = nil;
-  NSString *message;
-  
-  if ([sender respondsToSelector:@selector(title)]) {
-    title = [sender title];
-  }
-  
-  if (title) {
-    message = [NSString stringWithFormat:@"The \"%@\" feature is not yet implemented.", title];
-  } else {
-    message = @"This feature is not yet implemented.";
-  }
+  NSMutableArray *wins = [NSMutableArray array];
 
-  /* Informational only.  A blocking NSRunAlertPanel here would sit up
-   * forever on a headless/CI session (freezing the DriveUI server and every
-   * UI test) and dismissing it with a real X11 click can crash the app;
-   * log it instead. */
-  NSLog(@"Not implemented: %@", message);
-  return;  // Explicit return to avoid noreturn inference
+  for (NSWindow *win in [NSApp orderedWindows]) {
+    if ([win isVisible] && [win isMiniaturized] == NO && [win level] == NSNormalWindowLevel &&
+        [win canBecomeKeyWindow] && [win isKindOfClass:[NSPanel class]] == NO) {
+      [wins addObject:win];
+    }
+  }
+  return wins;
+}
+
+/* Raising the backmost window, rather than the second one, walks through
+ * every window in turn instead of swapping the front two. */
+- (void)cycleWindows:(id)sender
+{
+  NSArray *wins = [self _cyclableWindows];
+
+  if ([wins count] > 1) {
+    [[wins lastObject] makeKeyAndOrderFront:sender];
+  }
 }
 
 - (void)undo:(id)sender
@@ -6116,218 +4408,10 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
                   sourceWindow: [NSApp keyWindow]];
 }
 
-+ (NSArray *)volumeMountRoots
-{
-  NSString *user = NSUserName();
-  NSMutableArray *roots = [NSMutableArray arrayWithObjects:
-                           @"/media",
-                           @"/Volumes",
-                           nil];
-  if ([user length] > 0) {
-    [roots addObject: [@"/run/media" stringByAppendingPathComponent: user]];
-    [roots addObject: [@"/media" stringByAppendingPathComponent: user]];
-  }
-  return roots;
-}
-
-- (void)ejectVolumesAmongNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-
-  for (i = 0; i < [nodes count]; i++) {
-    FSNode *node = [nodes objectAtIndex: i];
-    NSString *path = [node path];
-
-    if ([node isMountPoint] == NO) {
-      continue;
-    }
-    if ([self isRootFilesystem: path]) {
-      NSRunAlertPanel(NSLocalizedString(@"Error", @""),
-                      NSLocalizedString(@"You cannot eject the root filesystem", @""),
-                      NSLocalizedString(@"OK", @""), nil, nil);
-      continue;
-    }
-    [self unmountVolumeAtPath: path];
-  }
-}
-
-- (BOOL)unmountVolumeAtPath:(NSString *)path
-{
-  if (!path) {
-    return NO;
-  }
-  
-
-  /* Record this as a user-initiated unmount BEFORE doing anything else.
-   * This is the authoritative record that showMountedVolumes checks to
-   * suppress the "Volume Removed Unexpectedly" dialog.
-   * Multiple covering mechanisms (expectedUnmountPaths in GWDesktopView,
-   * NSWorkspaceWillUnmountNotification) also exist, but this direct
-   * tracking is the guaranteed fallback that works on all platforms. */
-  [self noteUserInitiatedUnmountAtPath: path];
-  {
-    id deskMgr = [GWDesktopManager desktopManager];
-    id deskView = [deskMgr desktopView];
-    if ([deskView respondsToSelector: @selector(workspaceWillUnmountVolumeAtPath:)]) {
-      [deskView workspaceWillUnmountVolumeAtPath: path];
-    }
-  }
-  
-  // Check if this is a disk image mount managed by VolumeManager
-  BOOL isDiskImageVolume = NO;
-  id volumeManager = nil;
-  
-  Class VolumeManagerClass = NSClassFromString(@"VolumeManager");
-  if (VolumeManagerClass) {
-    if ([VolumeManagerClass respondsToSelector:@selector(isDiskImageMount:)]) {
-      isDiskImageVolume = [VolumeManagerClass isDiskImageMount:path];
-      if (isDiskImageVolume) {
-        volumeManager = [VolumeManagerClass sharedManager];
-      }
-    }
-  }
-  
-  if (isDiskImageVolume && volumeManager) {
-    return [volumeManager unmountPath: path];
-  }
-  
-  // Check if this is a network volume managed by NetworkVolumeManager
-  id networkVolumeManager = nil;
-  
-  Class NetworkVolumeManagerClass = NSClassFromString(@"NetworkVolumeManager");
-  if (NetworkVolumeManagerClass) {
-    networkVolumeManager = [NetworkVolumeManagerClass sharedManager];
-    if (networkVolumeManager && [networkVolumeManager respondsToSelector:@selector(unmountPath:)]) {
-      NSSet *netPaths = [networkVolumeManager allMountedPaths];
-      if ([netPaths containsObject: path]) {
-        return [networkVolumeManager unmountPath: path];
-      }
-    }
-  }
-  
-  // Use standard system unmount+eject for regular volumes (drag to trash)
-  BOOL result = [GWUnmountHelper unmountAndEjectPath:path];
-  
-  if (!result) {
-    NSString *err = NSLocalizedString(@"Error", @"");
-    NSString *msg = NSLocalizedString(@"You are not allowed to umount\n", @"");
-    NSString *buttstr = NSLocalizedString(@"Continue", @"");
-    NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, path], buttstr, nil, nil);
-  }
-  
-  [dtopManager unlockVolumeAtPath: path];
-  return result;
-}
-
-- (void)formatSelectedMountPoints:(id)sender
-{
-  id representedObject = nil;
-  NSArray *mountPoints = nil;
-
-  if (sender && [sender respondsToSelector:@selector(representedObject)]) {
-    representedObject = [sender representedObject];
-  }
-
-  if ([representedObject isKindOfClass:[NSArray class]]) {
-    mountPoints = representedObject;
-  } else if ([selectedPaths count] > 0) {
-    mountPoints = selectedPaths;
-  }
-
-  if (!mountPoints || [mountPoints count] == 0) {
-    return;
-  }
-
-  for (NSString *mountPoint in mountPoints) {
-    if ([self isRootFilesystem:mountPoint]) {
-      NSRunAlertPanel(NSLocalizedString(@"Error", @""),
-                      NSLocalizedString(@"You cannot format the root filesystem.", @""),
-                      NSLocalizedString(@"OK", @""),
-                      nil,
-                      nil);
-      continue;
-    }
-
-    NSString *resolveError = nil;
-    BlockDeviceInfo *info = [DiskFormatOperation deviceInfoForMountPoint:mountPoint error:&resolveError];
-    if (!info || !info.isValid) {
-      NSString *errText = resolveError;
-      if (!errText || [errText length] == 0) {
-        errText = NSLocalizedString(@"Cannot determine device information for the selected mount point.", @"");
-      }
-      NSRunAlertPanel(NSLocalizedString(@"Format Failed", @""),
-                      @"%@",
-                      NSLocalizedString(@"OK", @""),
-                      nil,
-                      nil,
-                      errText);
-      continue;
-    }
-
-    NSString *safetyError = [info safetyCheckForWriting];
-    if (safetyError) {
-      NSRunAlertPanel(NSLocalizedString(@"Format Failed", @""),
-                      @"%@",
-                      NSLocalizedString(@"OK", @""),
-                      nil,
-                      nil,
-                      safetyError);
-      continue;
-    }
-
-    DeviceEraseConfirmation *confirmation = [DeviceEraseConfirmation confirmationForDiskFormatWithMountPoint:mountPoint
-                                                                                                   deviceInfo:info];
-    NSInteger result = [confirmation runModal];
-    if (result != NSModalResponseOK) {
-      continue;
-    }
-
-    NSString *errorMessage = nil;
-    BOOL ok = [DiskFormatOperation formatMountPoint:mountPoint error:&errorMessage];
-    if (!ok) {
-      NSString *errorText = errorMessage;
-      if (!errorText || [errorText length] == 0) {
-        errorText = NSLocalizedString(@"Formatting failed.", @"");
-      }
-
-      NSRunAlertPanel(NSLocalizedString(@"Format Failed", @""),
-                      @"%@",
-                      NSLocalizedString(@"OK", @""),
-                      nil,
-                      nil,
-                      errorText);
-      continue;
-    }
-
-    NSRunAlertPanel(NSLocalizedString(@"Format Complete", @""),
-                    NSLocalizedString(@"The disk was formatted as FAT32.", @""),
-                    NSLocalizedString(@"OK", @""),
-                    nil,
-                    nil);
-  }
-}
-
 - (void)emptyTrash
 {
   [self emptyTrash:nil];
 }
-
-#if HAVE_DBUS
-- (void)processDBusMessages:(NSNotification *)notification
-{
-  // Process D-Bus messages for FileManager1 service
-  // This is called automatically when data is available on the D-Bus file descriptor
-  if (fileManagerDBusInterface && [fileManagerDBusInterface dbusConnection]) {
-    [[fileManagerDBusInterface dbusConnection] processMessages];
-  }
-  
-  // Re-arm the notification for next message
-  NSFileHandle *fileHandle = [notification object];
-  if (fileHandle) {
-    [fileHandle waitForDataInBackgroundAndNotify];
-  }
-}
-#endif
 
 @end
 
@@ -6336,15 +4420,10 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 - (oneway void)showExternalSelection:(NSArray *)selection
 {
-  if ([[inspector win] isVisible] == NO) {
-    [self showContentsInspector: nil];    
-  }  
-  
-  if (selection) {
-    [inspector setCurrentSelection: selection];
-  } else {
-    [self resetSelectedPaths];
-  }
+  if ([selection count] > 0)
+    {
+      [self showInfoForPaths: selection];
+    }
 }
 
 /* Move the given absolute paths to the Trash, at the request of another
@@ -6393,6 +4472,18 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 
 
 @implementation	Workspace (PrivateMethods)
+
+- (PrefController *)preferencesController
+{
+  if (prefController == nil)
+    {
+      prefController = [PrefController new];
+      [[NSHelpManager sharedHelpManager]
+        setContextHelp: (NSAttributedString *)@"Preferences.rtfd"
+             forObject: [[prefController myWin] contentView]];
+    }
+  return prefController;
+}
 
 - (void)trashExternalPathsOnMainThread:(NSDictionary *)request
 {

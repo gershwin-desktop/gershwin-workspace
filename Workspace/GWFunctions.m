@@ -28,6 +28,9 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "GWFunctions.h"
+#import "GWWindowCascade.h"
+#import "FileViewer/GWViewerGeometry.h"
+#import "X11AppSupport.h"
 
 
 
@@ -53,90 +56,12 @@ i = 0; \
 #define bysize 3
 #define byowner 4
 
-static NSString *dots = @"...";
-static float dtslenght = 0.0;  
-static NSFont *lablfont = nil;
-static NSDictionary *fontAttr = nil;
 
 @protocol IconsProtocol
 
 - (NSString *)myName;
 
 @end 
-
-NSString *systemRoot()
-{
-  static NSString *root = nil;
-
-  if (root == nil) {
-    #if defined(__MINGW32__)
-    /* FIXME !!!!!! */
-      root = @"\\";	
-    #else
-      root = @"/";	
-    #endif
-
-    RETAIN (root);
-  }
-
-  return root;
-}
-
-NSString *cutFileLabelText(NSString *filename, id label, int lenght)
-{
-	if (lenght > 0) {
-	  NSFont *font = [label font];
-  
-    if ((lablfont == nil) || ([lablfont isEqual: font] == NO)) {
-      ASSIGN (lablfont, font);
-      ASSIGN (fontAttr, [NSDictionary dictionaryWithObject: lablfont 
-                                                    forKey: NSFontAttributeName]);
-      dtslenght = [dots sizeWithAttributes: fontAttr].width;     
-    }
-
-    if ([filename sizeWithAttributes: fontAttr].width > lenght) {
-      int tl = [filename length];
-
-      if (tl <= 5) {
-        return dots;
-      } else {
-        int fpto = (tl / 2) - 2;
-        int spfr = fpto + 3;
-        NSString *fp = [filename substringToIndex: fpto];
-        NSString *sp = [filename substringFromIndex: spfr];
-        NSString *dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-        int dl = [dotted length];
-        float dotl = [dotted sizeWithAttributes: fontAttr].width;
-        int p = 0;
-
-        while (dotl > lenght) {
-          if (dl <= 5) {
-            return dots;
-          }        
-
-          if (p) {
-            fpto--;
-          } else {
-            spfr++;
-          }
-          p = !p;
-
-          fp = [filename substringToIndex: fpto];
-          sp = [filename substringFromIndex: spfr];
-          dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-          dotl = [dotted sizeWithAttributes: fontAttr].width;
-          dl = [dotted length];
-        }      
-
-        return dotted;
-      }
-    }
-
-    return filename;
-	}
-  
-	return filename;
-}
 
 BOOL subPathOfPath(NSString *p1, NSString *p2)
 {
@@ -228,50 +153,38 @@ NSString *commonPrefixInArray(NSArray *a)
   return nil;
 }
 
-NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, BOOL checkKey)
+NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, CGFloat scale)
 {
-  NSRect scr = [[NSScreen mainScreen] visibleFrame];
-  NSRect wr = proposedRect;
-  int margin = 50;
-  int shift = 100;
-  NSPoint p = wr.origin;
-  int i;  
+  NSMutableArray *open = [NSMutableArray arrayWithCapacity: [otherwins count]];
+  NSUInteger keyIndex = NSNotFound;
+  NSRect proposed = proposedRect;
+  NSRect placed;
+  NSUInteger i;
 
-	for (i = [otherwins count] - 1; i >= 0; i--) {
-    NSWindow *window = [otherwins objectAtIndex: i];
+  /* The rule works in points; the proposed size is in pixels. */
+  proposed.size.width /= scale;
+  proposed.size.height /= scale;
 
-    if ([window isKeyWindow] || (checkKey == NO)) {
-      p = [window frame].origin;
-      p.x += shift;
-      p.y -= shift;
-      p.y = (p.y < margin) ? margin : p.y;
-      if ((p.x + proposedRect.size.width) > (scr.size.width - margin)) {
-        p.x -= (shift * 2);
-      }
-      wr.origin = p;
+  for (i = 0; i < [otherwins count]; i++)
+    {
+      NSWindow *window = [otherwins objectAtIndex: i];
+
+      if ([window isVisible] == NO)
+        {
+          continue;
+        }
+      if ([window isKeyWindow])
+        {
+          keyIndex = [open count];
+        }
+      [open addObject: [NSValue valueWithRect:
+                                  [window contentRectForFrameRect: [window frame]]]];
     }
-  }
 
-	for (i = 0; i < [otherwins count]; i++) {
-    NSRect r = [[otherwins objectAtIndex: i] frame];
-
-    if (NSEqualRects(wr, r)) {
-      p.x += shift;
-      p.y -= shift;
-      p.y = (p.y < margin) ? margin : p.y;
-      if ((p.x + proposedRect.size.width) > (scr.size.width - margin)) {
-        p.x -= (shift * 2);
-      }
-      wr.origin = p;
-    }
-  }
-  
-  if (NSEqualRects(wr, proposedRect)) {
-    wr.origin.x = scr.origin.x + shift;
-    wr.origin.y = scr.size.height - wr.size.height - shift;
-  }  
-  
-  return NSIntegralRect(wr);
+  placed = GWCascadedWindowRect(proposed, open, keyIndex,
+                                [[NSScreen mainScreen] visibleFrame]);
+  placed.size = proposedRect.size;
+  return NSIntegralRect(placed);
 }
 
 NSRect frameRectForScreenContentRect(NSWindow *window, NSRect content)
@@ -283,6 +196,19 @@ NSRect frameRectForScreenContentRect(NSWindow *window, NSRect content)
   content.size.width /= scale;
   content.size.height /= scale;
   return [window frameRectForContentRect: content];
+}
+
+NSRect contentRectFittingWorkArea(NSWindow *window, NSRect content)
+{
+  NSScreen *screen = [NSScreen mainScreen];
+  NSRect area = [screen visibleFrame];
+
+  /* Without a published work area the screen less the menu bar is what
+   * there is to go by. */
+  [[GWX11WindowManager sharedManager] workAreaForScreenHeight: NSHeight([screen frame])
+                                                      outRect: &area];
+  return GWViewerContentRectFittingArea(
+      content, NSHeight(frameRectForScreenContentRect(window, content)) - NSHeight(content), area);
 }
 
 void GWProcessStartupRunLoop(NSTimeInterval delay)

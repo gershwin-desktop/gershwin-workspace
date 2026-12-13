@@ -6,6 +6,9 @@
 
 #import "SFTPMount.h"
 #import "NetworkServiceItem.h"
+#import "../GWToolPath.h"
+#import "../GWUnmountHelper.h"
+#import "../FileViewer/GWVolumeID.h"
 #import <GNUstepBase/GNUstep.h>
 #include <unistd.h>
 #if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__DragonFly__) || defined(__APPLE__)
@@ -112,56 +115,21 @@
 
 - (BOOL)isSshfsAvailable
 {
-  /* Check if sshfs command exists in PATH */
-  NSTask *checkTask = [[NSTask alloc] init];
-  @try {
-    [checkTask setLaunchPath:@"/usr/bin/which"];
-    [checkTask setArguments:@[@"sshfs"]];
-    [checkTask launch];
-    [checkTask waitUntilExit];
-    
-    if ([checkTask terminationStatus] == 0) {
-      return YES;
-    } else {
-      return NO;
-    }
-  }
-  @catch (NSException *exception) {
-    return NO;
-  }
-  @finally {
-    [checkTask release];
-  }
+  return GWPathOfTool(@"sshfs") != nil;
 }
 
 - (BOOL)isSshpassAvailable
 {
-  NSTask *checkTask = [[NSTask alloc] init];
-  @try {
-    [checkTask setLaunchPath:@"/usr/bin/which"];
-    [checkTask setArguments:@[@"sshpass"]];
-    [checkTask launch];
-    [checkTask waitUntilExit];
-    
-    BOOL available = ([checkTask terminationStatus] == 0);
-    if (available) {
-    } else {
-    }
-    return available;
-  }
-  @catch (NSException *exception) {
-    return NO;
-  }
-  @finally {
-    [checkTask release];
-  }
+  return GWPathOfTool(@"sshpass") != nil;
 }
 
 
 - (NSString *)resolveMdnsHostname:(NSString *)aHostname
 {
 #if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__DragonFly__) || defined(__APPLE__)
-  if (!aHostname || ![aHostname hasSuffix:@".local"]) {
+  NSString *dnsSd = GWPathOfTool(@"dns-sd");
+
+  if (!aHostname || ![aHostname hasSuffix:@".local"] || dnsSd == nil) {
     return nil;
   }
 
@@ -169,7 +137,7 @@
   NSPipe *outputPipe = [NSPipe pipe];
   NSFileHandle *readHandle = [outputPipe fileHandleForReading];
 
-  [dnsTask setLaunchPath:@"/usr/bin/dns-sd"];
+  [dnsTask setLaunchPath:dnsSd];
   [dnsTask setArguments:@[@"-q", aHostname]];
   [dnsTask setStandardOutput:outputPipe];
   [dnsTask setStandardError:outputPipe];
@@ -177,14 +145,16 @@
   @try {
     [dnsTask launch];
 
-#ifndef _WIN32
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-      if ([dnsTask isRunning]) {
-        [dnsTask terminate];
-      }
-    });
-#endif
-
+    /* dns-sd -q keeps listening after it has answered, so it gets three
+     * seconds. A deadline poll rather than a delayed block: the block would
+     * outlive dnsTask, which is released as soon as this method returns. */
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:3.0];
+    while ([dnsTask isRunning] && [deadline timeIntervalSinceNow] > 0) {
+      [NSThread sleepForTimeInterval:0.05];
+    }
+    if ([dnsTask isRunning]) {
+      [dnsTask terminate];
+    }
     [dnsTask waitUntilExit];
 
     NSData *outputData = [readHandle readDataToEndOfFile];
@@ -218,95 +188,19 @@
   return nil;
 }
 
-- (NSString *)detectHostKeyAlgorithmsForHost:(NSString *)host port:(int)p
+/* sshfs splits every -o value at its commas, so these reach ssh through a
+ * configuration file of their own (ssh -F). */
++ (NSString *)sshConfiguration
 {
-  if (!host || [host length] == 0) return nil;
-
-  NSString *sshKeyscan = @"/usr/bin/ssh-keyscan";
-  NSFileManager *fm = [NSFileManager defaultManager];
-  if (![fm isExecutableFileAtPath:sshKeyscan]) {
-    return nil;
-  }
-
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:sshKeyscan];
-
-  NSMutableArray *args = [NSMutableArray array];
-  /* Add timeout to prevent hanging on unreachable hosts */
-  [args addObject:@"-T"];
-  [args addObject:@"5"];  /* 5 second timeout */
-  if (p > 0 && p != 22) {
-    [args addObject:@"-p"];
-    [args addObject:[NSString stringWithFormat:@"%d", p]];
-  }
-  /* Ask for a broad set of key types (exclude dsa, removed in OpenSSH 10+) */
-  [args addObject:@"-t"];
-  [args addObject:@"rsa,ecdsa,ed25519"]; 
-  [args addObject:host];
-  [task setArguments:args];
-
-  NSPipe *outPipe = [NSPipe pipe];
-  [task setStandardOutput:outPipe];
-  [task setStandardError:[NSPipe pipe]];
-
-  @try {
-    [task launch];
-    [task waitUntilExit];
-
-    NSData *outData = [[outPipe fileHandleForReading] readDataToEndOfFile];
-    if (!outData || [outData length] == 0) {
-      [task release];
-      return nil;
-    }
-
-    NSString *outString = [[[NSString alloc] initWithData:outData encoding:NSUTF8StringEncoding] autorelease];
-    NSMutableSet *foundTypes = [NSMutableSet set];
-    NSArray *lines = [outString componentsSeparatedByString:@"\n"];
-    for (NSString *line in lines) {
-      if ([line length] == 0) continue;
-      NSArray *parts = [line componentsSeparatedByString:@" "];
-      if ([parts count] < 2) continue;
-      NSString *type = [parts objectAtIndex:1];
-      if (type && [type length] > 0) {
-        [foundTypes addObject:type];
-      }
-    }
-
-    if ([foundTypes count] == 0) {
-      [task release];
-      return nil;
-    }
-
-    /* Prefer modern algorithms first when building list */
-    NSArray *preferredOrder = @[ @"ssh-ed25519",
-                                 @"ecdsa-sha2-nistp521",
-                                 @"ecdsa-sha2-nistp384",
-                                 @"ecdsa-sha2-nistp256",
-                                 @"ssh-rsa",
-                                 @"ssh-dss" ];
-
-    NSMutableArray *result = [NSMutableArray array];
-    for (NSString *alg in preferredOrder) {
-      if ([foundTypes containsObject:alg]) {
-        [result addObject:alg];
-      }
-    }
-
-    /* If none of the preferred names matched (older ssh-keyscan variants), append whatever we found */
-    if ([result count] == 0) {
-      for (NSString *alg in foundTypes) {
-        [result addObject:alg];
-      }
-    }
-
-    NSString *joined = [result componentsJoinedByString:@","];
-    [task release];
-    return joined;
-  }
-  @catch (NSException *e) {
-    [task release];
-    return nil;
-  }
+  return @"Host *\n"
+         /* A password goes only to the server that had this key before; a
+          * server never seen is remembered as it is now. */
+         @"    StrictHostKeyChecking accept-new\n"
+         @"    ConnectTimeout 10\n"
+         @"    ServerAliveInterval 15\n"
+         @"    ServerAliveCountMax 3\n"
+         /* keyboard-interactive is how FreeBSD and others ask for a password */
+         @"    PreferredAuthentications keyboard-interactive,password,publickey\n";
 }
 
 - (NSString *)improveErrorMessage:(NSString *)rawError 
@@ -338,11 +232,9 @@
   /* Host key errors */
   if ([lowerError containsString:@"host key verification failed"]) {
     return [NSString stringWithFormat:
-      @"Host key verification failed for %@.\n\n"
-      @"This could be due to:\n"
-      @"• First connection to this host (run 'ssh -o StrictHostKeyChecking=accept-new %@@%@' to accept)\n"
-      @"• Host key has changed (possible security issue!)\n"
-      @"• DNS or IP address mismatch", host, user, host];
+      @"%@ no longer shows the host key it showed before, so no password was sent.\n\n"
+      @"If the server was reinstalled, remove its old key from ~/.ssh/known_hosts "
+      @"(ssh-keygen -R %@). Otherwise someone may be posing as it.", host, host];
   }
   
   if ([lowerError containsString:@"key_type_mismatch"] || 
@@ -435,48 +327,14 @@
     return NO;
   }
   
-  /* Check /proc/mounts to verify it's actually an sshfs mount */
-  NSString *procMounts = @"/proc/mounts";
-  NSError *readError = nil;
-  NSString *mountsContent = [NSString stringWithContentsOfFile:procMounts 
-                                                       encoding:NSUTF8StringEncoding 
-                                                          error:&readError];
-  if (!mountsContent) {
-    /* If we can access the mount point, assume it's correct even if we can't check /proc/mounts */
-    return YES;
-  }
-  
-  /* Look for a line that matches: user@hostname:... on mpath type fuse.sshfs */
-  NSArray *lines = [mountsContent componentsSeparatedByString:@"\n"];
-  for (NSString *line in lines) {
-    if ([line length] == 0) continue;
-    
-    NSArray *parts = [line componentsSeparatedByString:@" "];
-    if ([parts count] < 3) continue;
-    
-    NSString *source = [parts objectAtIndex:0];  /* e.g., user@hostname:/path */
-    NSString *target = [parts objectAtIndex:1];  /* mount point */
-    NSString *fstype = [parts objectAtIndex:2];  /* filesystem type */
-    
-    /* Check if this is the mount point we're looking for */
-    if ([target isEqual:mpath]) {
-      /* Verify it's an sshfs mount */
-      if ([fstype isEqual:@"fuse.sshfs"]) {
-        /* Verify the source contains the right hostname and username */
-        NSString *expectedSourcePattern = [NSString stringWithFormat:@"%@@%@:", user, expectedHostname];
-        if ([source hasPrefix:expectedSourcePattern]) {
-          return YES;
-        } else {
-          return NO;
-        }
-      } else {
-        return NO;
-      }
-    }
-  }
-  
-  /* Mount point not found in /proc/mounts - it's not actually mounted */
-  return NO;
+  /* It is the sshfs mount of user@expectedHostname that the table lists
+     at mpath, and not another file system mounted there. */
+  NSDictionary *entry = [GWVolumeID mountEntryAtPath:mpath inMounts:[GWVolumeID mountedFilesystems]];
+  NSString *sourcePrefix = [NSString stringWithFormat:@"%@@%@:", user, expectedHostname];
+
+  return entry != nil
+    && [GWVolumeID isFUSEFilesystemType:[entry objectForKey:@"fsType"] subtype:@"sshfs"]
+    && [[entry objectForKey:@"source"] hasPrefix:sourcePrefix];
 }
 
 - (SFTPMountResult *)mountService:(NetworkServiceItem *)serviceItem
@@ -565,77 +423,22 @@
   [args addObject:@"-v"];
 #endif
   
-  /* Build SSH options via a temporary SSH config file.
-     sshfs splits ALL -o values on commas, which breaks SSH options that
-     contain comma-separated lists (PreferredAuthentications, Ciphers,
-     KexAlgorithms, MACs, HostKeyAlgorithms, etc.).
-      The reliable solution is to write options to a temp SSH config file
-     and use ssh_command to point ssh at it. */
-
-  /* Detect server host key algorithms - use resolved IP if available,
-     since .local hostnames may not be resolvable by system's standard resolver */
-  NSString *keyscanHost = (resolvedIP != nil) ? resolvedIP : hostname;
-  NSString *detectedAlgs = [self detectHostKeyAlgorithmsForHost:keyscanHost port:port];
-  NSString *hostKeyAlgs;
-  if (detectedAlgs && [detectedAlgs length] > 0) {
-    hostKeyAlgs = [NSString stringWithFormat:@"+%@", detectedAlgs];
-  } else {
-    hostKeyAlgs = @"+ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,rsa-sha2-512,rsa-sha2-256,ssh-rsa";
-  }
-
-  /* Create temp SSH config file */
+  /* The ssh settings (sshConfiguration) go in a file of their own. */
   NSString *sshConfigFileName = [NSString stringWithFormat:@"sshfs_config_%@",
                                  [[NSProcessInfo processInfo] globallyUniqueString]];
   tempSSHConfigFile = [[NSTemporaryDirectory() stringByAppendingPathComponent:sshConfigFileName] copy];
 
-  NSMutableString *sshConfig = [NSMutableString string];
-  [sshConfig appendString:@"Host *\n"];
-  [sshConfig appendString:@"    StrictHostKeyChecking no\n"];
-  [sshConfig appendString:@"    ConnectTimeout 10\n"];
-  [sshConfig appendString:@"    ServerAliveInterval 15\n"];
-  [sshConfig appendString:@"    ServerAliveCountMax 3\n"];
-  /* Support keyboard-interactive (FreeBSD etc.), password, and publickey auth */
-  [sshConfig appendString:@"    PreferredAuthentications keyboard-interactive,password,publickey\n"];
-  /* Host key algorithms */
-  [sshConfig appendFormat:@"    HostKeyAlgorithms %@\n", hostKeyAlgs];
-  [sshConfig appendFormat:@"    PubkeyAcceptedAlgorithms %@\n", hostKeyAlgs];
-  /* Enable ALL ciphers for maximum compatibility with any server */
-  [sshConfig appendString:@"    Ciphers +aes128-ctr,aes192-ctr,aes256-ctr,"
-    @"aes128-gcm@openssh.com,aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,"
-    @"aes128-cbc,aes192-cbc,aes256-cbc,3des-cbc\n"];
-  /* Enable ALL key exchange methods */
-  [sshConfig appendString:@"    KexAlgorithms +curve25519-sha256,curve25519-sha256@libssh.org,"
-    @"ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,"
-    @"diffie-hellman-group-exchange-sha256,diffie-hellman-group14-sha256,"
-    @"diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,"
-    @"diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha1,"
-    @"diffie-hellman-group1-sha1\n"];
-  /* Enable ALL MAC algorithms */
-  [sshConfig appendString:@"    MACs +hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,"
-    @"umac-128-etm@openssh.com,hmac-sha2-256,hmac-sha2-512,umac-128@openssh.com,"
-    @"hmac-sha1,hmac-sha1-etm@openssh.com,umac-64-etm@openssh.com,"
-    @"umac-64@openssh.com,hmac-md5,hmac-md5-etm@openssh.com\n"];
-
   NSError *configWriteError = nil;
-  [sshConfig writeToFile:tempSSHConfigFile
-              atomically:YES
-                encoding:NSUTF8StringEncoding
-                   error:&configWriteError];
-  if (configWriteError) {
-    /* Fall back to basic options without comma-containing values */
-    [args addObject:@"-o"];
-    [args addObject:@"StrictHostKeyChecking=no"];
-    [args addObject:@"-o"];
-    [args addObject:@"ConnectTimeout=10"];
-  } else {
-    /* Set permissions on config file */
-    [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @0600}
-                                     ofItemAtPath:tempSSHConfigFile
-                                            error:nil];
-    /* Use ssh_command to pass the config file to ssh */
-    [args addObject:@"-o"];
-    [args addObject:[NSString stringWithFormat:@"ssh_command=ssh -F %@", tempSSHConfigFile]];
+  if (![[SFTPMount sshConfiguration] writeToFile:tempSSHConfigFile
+                                      atomically:YES
+                                        encoding:NSUTF8StringEncoding
+                                           error:&configWriteError]) {
+    return [SFTPMountResult failureWithError:
+      [NSString stringWithFormat:@"Could not write the ssh settings: %@",
+                                 [configWriteError localizedDescription]]];
   }
+  [args addObject:@"-o"];
+  [args addObject:[NSString stringWithFormat:@"ssh_command=ssh -F %@", tempSSHConfigFile]];
   
   
   /* Set up task */
@@ -715,24 +518,10 @@
         /* Try to list - if it works, something might be mounted there */
         [fm contentsOfDirectoryAtPath:mountPoint error:&testError];
         if (!testError) {
-          /* Directory is accessible - check /proc/mounts to see if there's a mount */
-          NSString *procMounts = @"/proc/mounts";
-          NSString *mountsContent = [NSString stringWithContentsOfFile:procMounts 
-                                                              encoding:NSUTF8StringEncoding 
-                                                                 error:nil];
-          if ([mountsContent rangeOfString:mountPoint].location != NSNotFound) {
-            NSTask *umountTask = [[NSTask alloc] init];
-            [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-            [umountTask setArguments:@[@"-u", mountPoint]];
-            @try {
-              [umountTask launch];
-              [umountTask waitUntilExit];
-              if ([umountTask terminationStatus] == 0) {
-              } else {
-              }
-            } @catch (NSException *e) {
-            }
-            [umountTask release];
+          /* Something is mounted there when the mount table lists it */
+          if ([GWVolumeID mountEntryAtPath:mountPoint
+                                  inMounts:[GWVolumeID mountedFilesystems]] != nil) {
+            [GWUnmountHelper unmountFUSEPath:mountPoint];
             /* Wait a moment for unmount to complete */
             usleep(500000); // 0.5 seconds
           }
@@ -782,7 +571,6 @@
         if (!listError) {
           mounted = YES;
           status = 0;
-        } else {
         }
       }
       
@@ -817,15 +605,7 @@
     }
     
     /* Cleanup on failure - unmount the mount point */
-    NSTask *umountTask = [[NSTask alloc] init];
-    [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-    [umountTask setArguments:@[@"-u", mountPoint]];
-    @try {
-      [umountTask launch];
-      [umountTask waitUntilExit];
-    } @catch (NSException *e) {
-    }
-    [umountTask release];
+    [GWUnmountHelper unmountFUSEPath:mountPoint];
     
     /* Remove the mount point directory */
     [fm removeItemAtPath:mountPoint error:nil];
@@ -845,27 +625,11 @@
 
 - (BOOL)unmountPath:(NSString *)path
 {
-  
-  NSTask *umountTask = [[NSTask alloc] init];
-  @try {
-    [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-    [umountTask setArguments:@[@"-u", path]];
-    [umountTask launch];
-    [umountTask waitUntilExit];
-    
-    if ([umountTask terminationStatus] == 0) {
-      [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
-      return YES;
-    } else {
-      return NO;
-    }
-  }
-  @catch (NSException *exception) {
+  if ([GWUnmountHelper unmountFUSEPath:path] == NO) {
     return NO;
   }
-  @finally {
-    [umountTask release];
-  }
+  [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+  return YES;
 }
 
 @end

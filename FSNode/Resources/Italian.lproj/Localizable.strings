@@ -43,7 +43,7 @@
 
 "Tools" = "Strumenti";
 
-"Type" = "Tipo";
+"Kind" = "Tipo";
 
 "Videos" = "Filmati";
 
@@ -70,7 +70,7 @@
 
 "executable" = "eseguibile";
 
-"mount point" = "mount point";
+"Volume" = "Volume";
 
 "package" = "Pacchetto";
 
@@ -79,6 +79,7 @@
 "socket" = "socket";
 
 "symbolic link" = "collegamento simbolico";
+"alias" = "Alias";
 
 "to the end of the name?" = "al alla fine del nome?";
 
@@ -195,3 +196,8 @@
 "Remove" = "Rimuovi";
 
 "The name \"%@\" is already taken. Please choose a different name." = "Il nome “%@” è già in uso. Scegli un altro nome.";
+
+"System Disk" = "Disco di sistema";
+"Trash" = "Cestino";
+
+"The disk \"%@\" can't be renamed." = "Impossibile rinominare il disco “%@”.";

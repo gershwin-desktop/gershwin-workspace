@@ -146,6 +146,9 @@ extern NSString * const FSNListViewOptionColumnOrder;
   FSNFolderSizeCalculator *sizeCalculator;
   NSMutableDictionary *columnDirections;   /* identifier -> BOOL ascending of the columns left */
   NSMutableDictionary *hiddenColumnWidths;  /* identifier -> width, to restore */
+  NSArray *fittedWidths;  /* the widths the last fit left, while nobody changed them */
+  CGFloat fittedClipWidth; /* the width of the view they were fitted to */
+  BOOL fittingColumns;
   NSUInteger programmaticChanges;
 
   /* The rows with folders expanded inline; nodeReps is its flat row order. */
@@ -371,6 +374,17 @@ extern NSString * const FSNListViewOptionColumnOrder;
 @interface FSNListViewDataSource (NodeRepContainer)
 
 - (void)showContentsOfNode:(FSNode *)anode;
+
+/* The items -showContentsOfNode: lists: the folder's own, here.  A
+ * subclass listing something else, such as the results of a search from
+ * many folders, returns those. */
+- (NSArray *)subnodesToShowOfNode:(FSNode *)anode;
+
+/* Rows added to and removed from the top level of the list while it is
+ * shown, kept sorted, with the selection kept; for a list whose items do
+ * not come from one folder.  Nodes already listed are skipped. */
+- (void)addRowsForNodes:(NSArray *)nodes;
+- (void)removeRowsForPaths:(NSArray *)paths;
 - (NSDictionary *)readNodeInfo;
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk;
 - (void)reloadContents;
@@ -383,6 +397,8 @@ extern NSString * const FSNListViewOptionColumnOrder;
 - (void)nodeContentsWillChange:(NSDictionary *)info;
 - (void)nodeContentsDidChange:(NSDictionary *)info;
 - (void)watchedPathChanged:(NSDictionary *)info;
+/* Selects the items a file operation brought into the folder shown. */
+- (void)selectItemsBroughtInBy:(NSDictionary *)opinfo;
 - (void)setShowType:(FSNInfoType)type;
 - (void)setExtendedShowType:(NSString *)type;
 - (FSNInfoType)showType;
@@ -518,6 +534,11 @@ extern NSString * const FSNListViewOptionColumnOrder;
    * provider, read when first asked for; NSNull for "none". */
   NSMutableDictionary *lazyValues;
 
+  /* What the file takes on disk, read when first asked for: a sort by size
+   * compares each row many times. */
+  unsigned long long allocatedSize;
+  BOOL hasAllocatedSize;
+
   FSNListViewDataSource *dataSource;
   FSNodeRep *fsnodeRep;
 }
@@ -532,6 +553,9 @@ extern NSString * const FSNListViewOptionColumnOrder;
 - (void)decorate;
 
 - (BOOL)isDecorated;
+
+/* The on-disk size of a file, read once per node. */
+- (unsigned long long)allocatedSize;
 
 /* Forget the icons so that -decorate loads them again, at the size the data
  * source has by now. */
@@ -585,7 +609,7 @@ extern NSString * const FSNListViewOptionColumnOrder;
 @end
 
 
-@interface FSNListView : NSTableView <FSNSelectionModelDelegate>
+@interface FSNListView : NSTableView <FSNSelectionModelDelegate, FSNSelectionModelOwner>
 {
   id dsource;
   /* What clicks, bands and keys do to the selection (FSNSelectionModel). */
@@ -599,6 +623,7 @@ extern NSString * const FSNListViewOptionColumnOrder;
   BOOL _hasSavedScroll;
   BOOL _applyingScroll;
   NSClipView *_observedClip;   /* not retained */
+  BOOL _sideArrowsMoveSelection;
 }
 
 /* The scrolled position as Finder keeps it per folder (lsvp scrollPositionX/Y,
@@ -613,6 +638,12 @@ extern NSString * const FSNListViewOptionColumnOrder;
     dataSourceClass:(Class)dsclass;
 
 - (void)checkSize;
+
+/* Under an Item Flow carousel the left and right arrows go to the item
+ * before and after, as the carousel turns, rather than closing and opening
+ * folders in the list. */
+- (void)setSideArrowsMoveSelection:(BOOL)flag;
+- (BOOL)sideArrowsMoveSelection;
 
 @end
 
@@ -641,6 +672,8 @@ extern NSString * const FSNListViewOptionColumnOrder;
 - (void)nodeContentsWillChange:(NSDictionary *)info;
 - (void)nodeContentsDidChange:(NSDictionary *)info;
 - (void)watchedPathChanged:(NSDictionary *)info;
+/* Selects the items a file operation brought into the folder shown. */
+- (void)selectItemsBroughtInBy:(NSDictionary *)opinfo;
 - (void)setShowType:(FSNInfoType)type;
 - (void)setExtendedShowType:(NSString *)type;
 - (FSNInfoType)showType;

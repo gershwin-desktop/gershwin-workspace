@@ -25,7 +25,9 @@ typedef enum
   {
     GWViewTypeBrowser = 1,
     GWViewTypeIcon,
-    GWViewTypeList
+    GWViewTypeList,
+    /* Only in a build configured with --enable-itemflow. */
+    GWViewTypeItemFlow
   } GWViewType;
 
 @class GWViewerWindow;
@@ -45,7 +47,6 @@ typedef enum
    * "Show Inspector" toggle, in any view type. */
   GWViewerBrowserPreview *previewPane;
   BOOL showInspector;
-  int inspectorPane;
 
   NSDictionary *viewerPrefs;
 
@@ -94,6 +95,13 @@ typedef enum
 /* Implemented by the concrete viewers. */
 - (BOOL)isSpatial;
 
+/* Whether the window can show its folder in a view type: every type this
+ * build has, by default. */
+- (BOOL)showsViewType:(GWViewType)type;
+
+/* Whether the application menu's commands are for this window. */
+- (BOOL)isMenuTarget;
+
 /* "Always open in" was unticked: the view type is no longer kept for the
  * folder, until the user picks one again. */
 - (void)forgetChosenViewType;
@@ -106,6 +114,10 @@ typedef enum
 /* FSNListViewOptionsDidChangeNotification: the user sorted or moved a
  * column, so the list options of the folder shown are written. */
 - (void)listViewOptionsDidChange:(NSNotification *)notification;
+
+/* Sent by the window's list view after it reloaded its rows, for a view
+ * that follows them.  Nothing follows them by default. */
+- (void)listViewDidReloadData;
 
 /* Mode-specific hooks called from shared base methods; implemented by the
  * concrete viewer classes. */
@@ -125,7 +137,6 @@ typedef enum
 - (GWNavigationHistory *)navigationHistory;
 - (NSMutableArray *)history;
 - (int)historyPosition;
-- (int)inspectorPaneIndex;
 - (BOOL)invalidated;
 - (BOOL)isClosing;
 - (BOOL)isInspectorShown;
@@ -134,6 +145,9 @@ typedef enum
 - (void)newFolder;
 - (void)nodeContentsWillChange:(NSDictionary *)info;
 - (id)nodeView;
+/* The folder or file the node view shows; spatial and browsing windows
+ * alike. */
+- (FSNode *)shownNode;
 - (FSNode *)shownFolderNode;
 - (FSNode *)enclosingFolderNode;
 - (void)openEnclosingFolderClosingViewer:(BOOL)close;
@@ -143,19 +157,20 @@ typedef enum
 - (void)setWindowTitleForNode:(FSNode *)node;
 - (void)openSelectionAsFolder;
 - (void)openSelectionWith;
-- (void)previewPane:(GWViewerBrowserPreview *)pane didSelectInspectorAtIndex:(int)index;
 - (void)recycleFiles;
 - (void)reloadNodeContents;
 - (void)scrollToBeginning;
 - (void)setHistoryPosition:(int)pos;
-- (void)setIconsPosition:(id)sender;
-- (void)setIconsSize:(id)sender;
-- (void)setInspectorPaneIndex:(int)index;
 - (void)setInspectorShown:(BOOL)shown;
-- (void)setLabelSize:(id)sender;
 - (void)setOpened:(BOOL)opened repOfNode:(FSNode *)anode;
 - (void)showAttributesInspector:(id)sender;
 - (void)toggleInspector:(id)sender;
+/* The status bar's line: how many items the folder shown holds, or how
+ * many of them are selected, and the room left on its disk. */
+- (NSString *)statusBarText;
+/* The room left on the disk of the folder shown, as the status bar words
+ * it; nil when no one disk holds what the window shows. */
+- (NSString *)statusBarRoomLeft;
 /* Hide Toolbar turns a browsing window into a spatial one for the same
  * folder, Show Toolbar a spatial window into a browsing one: the windows
  * without a toolbar are the spatial ones. */

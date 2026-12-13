@@ -9,7 +9,8 @@ TOOL_NAME = mdextractor
 
 mdextractor_OBJC_FILES = mdextractor.m \
                   updater.m \
-                  GMDSFinderAttributes.m 
+                  GMDSFinderAttributes.m \
+                  ../GMDSSQLFunctions.m
 
 mdextractor_TOOL_LIBS += -lgnustep-gui
 mdextractor_TOOL_LIBS += -L../../../GWMetadata/MDKit/MDKit.framework -lMDKit

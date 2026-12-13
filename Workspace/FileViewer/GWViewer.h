@@ -31,30 +31,37 @@
 @class FSNodeRep;
 @class GWViewerWindow;
 @class GWViewerSplit;
-@class GWViewerShelf;
 #import "GWViewerBase.h"
 
 @class GWViewerSidebar;
 @class GWViewerScrollView;
 @class GWViewerIconsPath;
 @class GWViewerPathsScroll;
+@class GWViewerStatusBar;
 @class GWViewerBrowserPreview;
 @class GWViewerToolbar;
+@class GWViewerItemFlow;
+@class GWSearchController;
+@class GWTrashBar;
+@class GWSearchQuery;
 @class NSView;
 @class Workspace;
 
-@interface GWViewer : GWViewerBase
-{
+@interface GWViewer : GWViewerBase {
   GWViewerSplit *split;
   GWViewerSidebar *sidebar;
   float sidebarWidth;
   BOOL showSidebar; /* sidebar visible in this browsing viewer */
   BOOL showPathbar; /* path bar under the contents (bwsp ShowPathbar) */
+  BOOL showStatusBar; /* item count and room left, under the path bar */
   NSView *lowBox;
   GWViewerPathsScroll *pathsScroll;
+  GWViewerStatusBar *statusBar;
   GWViewerIconsPath *pathsView;
   GWViewerScrollView *nviewScroll;
   GWViewerToolbar *toolbarController;
+  /* The carousel above the list in Item Flow view, nil in other views. */
+  GWViewerItemFlow *itemFlow;
 
   GWViewType viewType;
 
@@ -74,6 +81,13 @@
   /* Set when the folder opened without stored geometry: it is then arranged
    * once, before it is first shown. */
   BOOL arrangeLogicallyPending;
+  /* Set while the window shows search results in place of a folder; the
+   * folder and its view come back when the search ends. */
+  GWSearchController *search;
+  /* Over the items while the window shows the Trash; lowBox holds it. */
+  GWTrashBar *trashBar;
+  FSNode *folderBeforeSearch;
+  GWViewType viewTypeBeforeSearch;
 }
 
 - (id)initForNode:(FSNode *)node
@@ -90,7 +104,6 @@
 - (CGFloat)pathBarHeight;
 - (void)unloadFromNode:(FSNode *)anode;
 - (void)updateShownSelection;
-- (FSNode *)shownNode;
 - (void)showNodeWithoutHistory:(FSNode *)node;
 - (void)navigateToNode:(FSNode *)node;
 
@@ -104,7 +117,6 @@
 - (void)rebaseOnNode:(FSNode *)newBase;
 
 - (GWViewerWindow *)win;
-- (id)shelf;
 - (GWViewType)viewType;
 - (BOOL)isSpatial;
 - (int)vtype;
@@ -124,13 +136,13 @@
 - (void)setSidebarShown:(BOOL)shown;
 - (BOOL)isPathBarShown;
 - (void)setPathBarShown:(BOOL)shown;
+- (void)setStatusBarShown:(BOOL)shown;
 - (void)reloadSidebar;
 - (void)invalidate;
 - (void)unselectAllReps;
 - (void)selectionChanged:(NSArray *)newsel;
 - (void)multipleNodeViewDidSelectSubNode:(FSNode *)node;
 - (void)pathsViewDidSelectIcon:(id)icon;
-- (void)shelfDidSelectIcon:(id)icon;
 - (void)setSelectableNodesRange:(NSRange)range;
 - (void)updeateInfoLabels;
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
@@ -139,6 +151,28 @@
 - (void)columnsWidthChanged:(NSNotification *)notification;
 
 - (void)updateDefaults;
+
+/* Search in the window: the results take the folder's place under a
+ * search bar until the search ends. */
+- (BOOL)isSearching;
+- (GWSearchController *)searchController;
+/* Shows the results of a query, in place of the folder or the search the
+ * window shows. */
+- (void)showSearchQuery:(GWSearchQuery *)query;
+/* What File > Find does: a search in the shown folder, typed in the
+ * window's search field. */
+- (void)beginFind;
+/* The text typed in the window's search field. */
+- (void)searchForText:(NSString *)text;
+/* Shows the folder the window showed before the search. */
+- (void)endSearch;
+/* Shows one of the searches the sidebar lists under Search For. */
+- (void)showBuiltInSearch:(int)which;
+/* Shows what a smart folder finds; NO, after telling why, for one that
+ * cannot be shown. */
+- (BOOL)showSmartFolderAtPath:(NSString *)path;
+/* Back ends the search rather than stepping in the history. */
+- (BOOL)canLeaveSearchBackward;
 
 @end
 
@@ -154,15 +188,10 @@
 /* The view type picked in the window (menu or toolbar), kept for the
  * folder like any choice the user makes. */
 - (void)showViewType:(GWViewType)type;
-- (void)setShownType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
-- (void)chooseLabelColor:(id)sender;
-- (void)chooseBackColor:(id)sender;
 - (void)selectAllInViewer;
 - (void)showTerminal;
 - (BOOL)validateItem:(id)menuItem;
-- (void)makeThumbnails:(id)sender;
-- (void)removeThumbnails:(id)sender;
 
 @end
 

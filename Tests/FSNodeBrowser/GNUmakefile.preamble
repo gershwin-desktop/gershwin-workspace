@@ -21,3 +21,34 @@ t_FSNBrowserViewOptions_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cu
 ADDITIONAL_LDFLAGS += -L$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
 t_FSNColumnViewOptions_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                     -lFSNode -lgnustep-gui
+t_FSNBrowserCellSelection_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                       -lFSNode -lgnustep-gui
+t_FSNBrowserCellFocus_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                   -lFSNode -lgnustep-gui
+ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata
+t_FSNLabelMenuItems_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                 -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui
+
+# Where a label's dot goes on an icon, from the built framework.
+t_FSNLabelDotRect_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                               -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui
+
+# The name editor of a column cell, from the built framework.
+t_FSNBrowserEditorClearsIcon_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                          -lFSNode -L../../GSMetadata/obj -lGSMetadata -lgnustep-gui
+
+# The focus coming back to the columns, from the built framework.
+t_FSNBrowserFocusAfterRename_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                          -lFSNode -L../../GSMetadata/obj -lGSMetadata \
+                                          -lgnustep-gui
+
+# A column of thousands of rows, from the built framework.
+t_FSNBrowserColumnScale_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                     -lFSNode -lgnustep-gui
+
+# Rows found by the names files have on disk, not their translated names.
+t_FSNBrowserOnDiskNames_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                     -lFSNode -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

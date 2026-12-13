@@ -15,7 +15,6 @@ FModuleOwner_OBJC_FILES = FModuleOwner.m
 FModuleOwner_PRINCIPAL_CLASS = FModuleOwner
 
 FModuleOwner_RESOURCE_FILES = \
-    Resources/Images/* \
     Resources/FModuleOwner.gorm
 
 include GNUmakefile.preamble

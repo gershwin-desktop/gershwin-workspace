@@ -38,5 +38,9 @@
          editableCells:(BOOL)edcells
        selectionColumn:(BOOL)selcol;
 
+/* The viewer is going away: the view can outlive it in its closed window,
+ * and must not message it any more. */
+- (void)viewerWillDeallocate;
+
 @end
 

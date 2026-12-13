@@ -12,8 +12,12 @@ FSNode_OBJC_FILES = \
          FSNIconLoader.m \
          FSNodeRep.m \
          FSNodeRepIcons.m \
+         FSNMountTable.m \
+         FSNContainerSupport.m \
          FSNBoundedCache.m \
+         FSNAuthorization.m \
          FSNFunctions.m \
+         FSNCompositor.m \
          FSNKindNames.m \
          FSNTextCell.m \
          FSNBrowserCell.m \
@@ -31,6 +35,7 @@ FSNode_OBJC_FILES = \
          FSNIconsView.m \
          FSNListView.m \
          FSNListRowModel.m \
+         FSNNameCompare.m \
          FSNSelectionModel.m \
          FSNRenamePolicy.m \
          FSNRenameController.m \
@@ -43,6 +48,7 @@ FSNode_OBJC_FILES = \
           FSNLocationFile.m \
           FSNSpringLoader.m \
           FSNIconDragSession.m \
+          FSNDragPointer.m \
           GWThumbnailFormat.m \
           GWThumbnailPNG.m \
           GWThumbnailImage.m \
@@ -56,7 +62,9 @@ FSNode_HEADER_FILES = \
          FSNIconLoader.h \
          FSNodeRep.h \
          FSNBoundedCache.h \
+         FSNAuthorization.h \
          FSNFunctions.h \
+         FSNMountTable.h \
          FSNKindNames.h \
          FSNTextCell.h \
          FSNBrowserCell.h \
@@ -75,6 +83,7 @@ FSNode_HEADER_FILES = \
          FSNIconsView.h \
          FSNListView.h \
          FSNListRowModel.h \
+         FSNNameCompare.h \
          FSNSelectionModel.h \
          FSNRenamePolicy.h \
          FSNRenameController.h \
@@ -89,6 +98,7 @@ FSNode_HEADER_FILES = \
           FSNLocationFile.h \
           FSNSpringLoader.h \
           FSNIconDragSession.h \
+          FSNDragPointer.h \
           GWThumbnailFormat.h \
           GWThumbnailPNG.h \
           GWThumbnailImage.h \

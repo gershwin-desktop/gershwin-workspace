@@ -6,6 +6,7 @@
  */
 
 #import "GWUnmountHelper.h"
+#import "GWToolPath.h"
 #import <AppKit/AppKit.h>
 
 static NSString *GWTrimmedString(NSString *s)
@@ -20,8 +21,29 @@ static NSString *GWTrimmedString(NSString *s)
 
 + (NSString *)findSudoPath
 {
-  /* Resolve via PATH; do not hardcode absolute paths to binaries. */
-  return @"sudo";
+  return GWPathOfTool(@"sudo");
+}
+
++ (NSString *)pathOfHelperTool:(NSString *)name
+{
+  NSString *bundled = [[NSBundle mainBundle] pathForResource:name
+                                                      ofType:nil
+                                                 inDirectory:@"../Tools"];
+
+  if (bundled != nil && [[NSFileManager defaultManager] isExecutableFileAtPath:bundled]) {
+    return bundled;
+  }
+  return GWPathOfTool(name);
+}
+
++ (BOOL)unmountFUSEPath:(NSString *)path
+{
+  NSString *fusermount = GWPathOfTool(@"fusermount");
+
+  if (fusermount != nil) {
+    return [self runCommand:fusermount arguments:@[ @"-u", path ] output:NULL];
+  }
+  return [self runCommand:GWPathOfTool(@"umount") arguments:@[ path ] output:NULL];
 }
 
 + (BOOL)unmountAndEjectPath:(NSString *)mountPoint
@@ -49,6 +71,19 @@ static NSString *GWTrimmedString(NSString *s)
                eject:(BOOL)shouldEject
                error:(NSString **)errorString
 {
+  return [self unmountPath:mountPoint
+                devicePath:devicePath
+                     eject:shouldEject
+                     force:NO
+                     error:errorString];
+}
+
++ (BOOL)unmountPath:(NSString *)mountPoint
+         devicePath:(NSString *)devicePath
+              eject:(BOOL)shouldEject
+              force:(BOOL)force
+              error:(NSString **)errorString
+{
   if (!mountPoint || [mountPoint length] == 0) {
     if (errorString) {
       *errorString = NSLocalizedString(@"Invalid mount point.", @"");
@@ -56,17 +91,10 @@ static NSString *GWTrimmedString(NSString *s)
     return NO;
   }
   
-  if (devicePath) {
-  } else {
-  }
-
-  /* Tell interested views (Desktop) that this unmount is expected. */
-  NSDictionary *unmountInfo = [NSDictionary dictionaryWithObject:mountPoint forKey:@"NSDevicePath"];
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:NSWorkspaceWillUnmountNotification
-                  object:[NSWorkspace sharedWorkspace]
-                userInfo:unmountInfo];
-  
+  /* No will-unmount notice is posted here: the desktop and the viewers
+   * observe the workspace's own notification center, so a post on the
+   * default center reached nobody, and Workspace's callers tell the desktop
+   * view directly (workspaceWillUnmountVolumeAtPath:). */
   BOOL unmounted = NO;
   
   /* For eject, try NSWorkspace unmountAndEjectDeviceAtPath first */
@@ -78,46 +106,39 @@ static NSString *GWTrimmedString(NSString *s)
     if (unmounted) {
       return YES;
     }
-  } else {
   }
 
-  /* First try unmount without sudo (works for user-mounted volumes). */
+  /* First without sudo, which works for volumes the user mounted, then
+   * through sudo (askpass if configured via env) where it is installed. */
   NSString *lastOutput = nil;
-  unmounted = [self runCommand:@"umount" arguments:@[mountPoint] output:&lastOutput];
-  if (unmounted) {
-    return YES;
-  }
-  if (GWTrimmedString(lastOutput)) {
-  }
-
-  /* Try with sudo umount command (askpass if configured via env). */
+  NSString *umountPath = GWPathOfTool(@"umount");
   NSString *sudoPath = [self findSudoPath];
-  unmounted = [self runCommand:sudoPath arguments:@[@"-A", @"-E", @"umount", mountPoint] output:&lastOutput];
-  
-  if (unmounted) {
-    return YES;
-  }
-  
-  /* Try force unmount */
-  unmounted = [self runCommand:sudoPath arguments:@[@"-A", @"-E", @"umount", @"-f", mountPoint] output:&lastOutput];
-  
-  if (unmounted) {
-    return YES;
-  }
-  
 
-#if defined(__linux__)
-  /* Last resort: lazy unmount (Linux only) */
-  unmounted = [self runCommand:sudoPath arguments:@[@"-A", @"-E", @"umount", @"-l", mountPoint] output:&lastOutput];
-
-  if (unmounted) {
+  if ([self runCommand:umountPath arguments:@[ mountPoint ] output:&lastOutput]) {
     return YES;
   }
-#endif
-  
-  if (GWTrimmedString(lastOutput)) {
-  } else {
+  if (sudoPath != nil
+      && [self runCommand:sudoPath
+                arguments:@[ @"-A", @"-E", @"umount", mountPoint ]
+                   output:&lastOutput]) {
+    return YES;
   }
+
+  /* A busy volume is forced only on request: forcing drops what open files
+   * still hold. A lazy unmount ("-l") is never used, since it only hides a
+   * volume that stays in use, and the medium could be pulled while written. */
+  if (force) {
+    if ([self runCommand:umountPath arguments:@[ @"-f", mountPoint ] output:&lastOutput]) {
+      return YES;
+    }
+    if (sudoPath != nil
+        && [self runCommand:sudoPath
+                  arguments:@[ @"-A", @"-E", @"umount", @"-f", mountPoint ]
+                     output:&lastOutput]) {
+      return YES;
+    }
+  }
+
   if (errorString) {
     if (GWTrimmedString(lastOutput)) {
       *errorString = lastOutput;

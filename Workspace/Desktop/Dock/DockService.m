@@ -436,20 +436,26 @@ static NSString *appNameForPID(pid_t pid)
 
 static DockServiceImplementation *sharedService = nil;
 
+/* Not the default connection: every connection Workspace opens to another
+ * process's service is made a child of that one and is vetted by its
+ * delegate, which would refuse Workspace's own connections to daemons
+ * outside the session. */
+static NSConnection *serviceConnection = nil;
+
 void DockServiceStart(id dock)
 {
   if (sharedService == nil)
     {
       sharedService = [[DockServiceImplementation alloc] initWithDock:dock];
-      NSConnection *conn = [NSConnection defaultConnection];
-      [conn setRootObject:sharedService];
-      [conn setDelegate:sharedService];
+      serviceConnection = [[NSConnection alloc] initWithReceivePort:[NSPort port] sendPort:nil];
+      [serviceConnection setRootObject:sharedService];
+      [serviceConnection setDelegate:sharedService];
       /* Only serving the default mode left clients unanswered while a menu
        * or modal panel was open in Workspace.  The connections made for new
        * clients copy these modes from this one. */
-      [conn addRequestMode:NSEventTrackingRunLoopMode];
-      [conn addRequestMode:NSModalPanelRunLoopMode];
-      [conn registerName:kDockServiceName];
+      [serviceConnection addRequestMode:NSEventTrackingRunLoopMode];
+      [serviceConnection addRequestMode:NSModalPanelRunLoopMode];
+      [serviceConnection registerName:kDockServiceName];
     }
 }
 
@@ -457,6 +463,10 @@ void DockServiceStop(void)
 {
   if (sharedService)
     {
+      [serviceConnection registerName:nil];
+      [serviceConnection setDelegate:nil];
+      [serviceConnection invalidate];
+      DESTROY(serviceConnection);
       DESTROY(sharedService);
     }
 }

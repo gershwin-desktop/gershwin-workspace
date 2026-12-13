@@ -177,10 +177,6 @@ static MDKQueryManager *queryManager = nil;
   MDKQuery *query = [self queryWithNumber: qnum];
     
   if (query) {
-    if ([query isUpdating]) {    
-    } else {    
-    }
-
     if ([query isUpdating]) {
       [query updatingDone];
     }  
@@ -188,7 +184,12 @@ static MDKQueryManager *queryManager = nil;
     [queries removeObject: query];
   }
 
-  query = [self nextQuery];
+  [self performNextQuery];
+}
+
+- (void)performNextQuery
+{
+  MDKQuery *query = [self nextQuery];
 
   if (query && ([query isGathering] == NO)) {
     if ([query isStopped] == NO) {
@@ -204,6 +205,21 @@ static MDKQueryManager *queryManager = nil;
     } else {
       [queries removeObject: query];
     }
+  }
+}
+
+/* Ends queries no gmds will answer: their clients would otherwise wait for
+ * an end that never comes. */
+- (void)endQueries:(NSArray *)ended
+{
+  MDKQuery *query;
+
+  for (query in ended) {
+    [queries removeObject: query];
+    if ([query isUpdating]) {
+      [query updatingDone];
+    }
+    [query gatheringDone];
   }
 }
 
@@ -274,20 +290,35 @@ static MDKQueryManager *queryManager = nil;
 
       [gmds registerClient: self];                              
                        
-    } else {
     }
   }  
 }
 
 - (void)gmdsConnectionDidDie:(NSNotification *)notif
 {
+  NSMutableArray *answering = [NSMutableArray array];
+  MDKQuery *query;
+
   [nc removeObserver: self
 	                    name: NSConnectionDidDieNotification
 	                  object: [notif object]];
   DESTROY (gmds);
+  /* The query being answered died with that gmds, and the queries queued
+   * behind it start only once it ends. */
+  for (query in queries) {
+    if ([query isGathering]) {
+      [answering addObject: query];
+    }
+  }
+  [self endQueries: answering];
   [[NSRunLoop currentRunLoop] runUntilDate:
 		                    [NSDate dateWithTimeIntervalSinceNow: 1.0]];
   [self connectGMDs];
+  if (gmds) {
+    [self performNextQuery];
+  } else {
+    [self endQueries: [NSArray arrayWithArray: queries]];
+  }
 }
 
 @end

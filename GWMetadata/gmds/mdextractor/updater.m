@@ -267,8 +267,6 @@ do { \
                   oldPath:(NSString *)oldpath
               isDirectory:(BOOL)isdir
 {
-  NSString *qpath = stringForQuery(path);
-  NSString *qoldpath = stringForQuery(oldpath);
   SQLitePreparedStatement *statement;
   NSString *query;
         
@@ -293,8 +291,8 @@ do { \
 
   statement = [sqlite statementForQuery: query 
                          withIdentifier: @"update_renamed_3"
-                               bindings: SQLITE_TEXT, @":path", qpath, 
-                                         SQLITE_TEXT, @":oldpath", qoldpath, 0];
+                               bindings: SQLITE_TEXT, @":path", path, 
+                                         SQLITE_TEXT, @":oldpath", oldpath, 0];
 
   STATEMENT_EXECUTE_OR_ROLLBACK (statement, YES, NO);
   
@@ -309,9 +307,9 @@ do { \
 
     statement = [sqlite statementForQuery: query 
                            withIdentifier: @"update_renamed_4"
-                                 bindings: SQLITE_TEXT, @":oldpath", qoldpath,
+                                 bindings: SQLITE_TEXT, @":oldpath", oldpath,
                                            SQLITE_TEXT, @":minpath", 
-          [NSString stringWithFormat: @"%@%@*", qoldpath, path_separator()], 0];
+          [NSString stringWithFormat: @"%@%@*", stringForGlob(oldpath), path_separator()], 0];
   } else {
     query = @"INSERT INTO renamed_paths "
             @"(id, path, base, oldbase) "
@@ -322,7 +320,7 @@ do { \
 
     statement = [sqlite statementForQuery: query 
                            withIdentifier: @"update_renamed_5"
-                                 bindings: SQLITE_TEXT, @":oldpath", qoldpath, 0];
+                                 bindings: SQLITE_TEXT, @":oldpath", oldpath, 0];
   }
   
   STATEMENT_EXECUTE_OR_ROLLBACK (statement, YES, NO);
@@ -335,7 +333,6 @@ do { \
 
 - (BOOL)removePath:(NSString *)path
 {
-  NSString *qpath = stringForQuery(path);
   SQLitePreparedStatement *statement;
   NSString *query;
       
@@ -355,9 +352,9 @@ do { \
           
   statement = [sqlite statementForQuery: query 
                          withIdentifier: @"remove_path_2"
-                               bindings: SQLITE_TEXT, @":path", qpath,
+                               bindings: SQLITE_TEXT, @":path", path,
                                          SQLITE_TEXT, @":minpath", 
-          [NSString stringWithFormat: @"%@%@*", qpath, path_separator()], 0];
+          [NSString stringWithFormat: @"%@%@*", stringForGlob(path), path_separator()], 0];
       
   STATEMENT_EXECUTE_OR_ROLLBACK (statement, YES, NO);
 
@@ -410,7 +407,6 @@ do { \
 }
 
 - (NSArray *)filteredDirectoryContentsAtPath:(NSString *)path
-                               escapeEntries:(BOOL)escape
 {
   NSMutableArray *contents = [NSMutableArray array];
   NSEnumerator *enumerator = [[fm directoryContentsAtPath: path] objectEnumerator];
@@ -423,7 +419,7 @@ do { \
     if (([excludedSuffixes containsObject: ext] == NO)
             && (isDotFile(subpath) == NO)
             && (inTreeFirstPartOfPath(subpath, excludedPathsTree) == NO)) {
-      [contents addObject: (escape ? stringForQuery(subpath) : subpath)];
+      [contents addObject: subpath];
     }
   }
 
@@ -854,11 +850,10 @@ do { \
     dirok = (attributes && ([attributes fileType] == NSFileTypeDirectory));
   
     if (dirok) {
-      NSArray *contents = [self filteredDirectoryContentsAtPath: dir escapeEntries: YES];
+      NSArray *contents = [self filteredDirectoryContentsAtPath: dir];
       NSMutableDictionary *dbcontents = [NSMutableDictionary dictionary];
       NSMutableDictionary *indexedFinder = [NSMutableDictionary dictionary];
       NSArray *dbpaths = nil;
-      NSString *qdir = stringForQuery(dir);
       NSString *sep = path_separator();
       NSString *query;
       SQLitePreparedStatement *statement;
@@ -873,13 +868,13 @@ do { \
                              withIdentifier: @"check_next_dir"
                                    bindings: SQLITE_TEXT,
                                              @":minpath",
-                      [NSString stringWithFormat: @"%@%@", qdir, sep],                   
+                      [NSString stringWithFormat: @"%@%@", dir, sep],                   
                                              SQLITE_TEXT,
                                              @":maxpath",                             
-                      [NSString stringWithFormat: @"%@0", qdir],
+                      [NSString stringWithFormat: @"%@0", dir],
                                              SQLITE_TEXT,
                                              @":limit",                             
-                [NSString stringWithFormat: @"%@%@*%@*", qdir, sep, sep], 0];
+                [NSString stringWithFormat: @"%@%@*%@*", stringForGlob(dir), sep, sep], 0];
       
       results = [sqlite resultsOfQueryWithStatement: statement];
 
@@ -910,13 +905,13 @@ do { \
                                              @":tagskey", GMDSUserTagsKey,
                                              SQLITE_TEXT,
                                              @":minpath",
-                      [NSString stringWithFormat: @"%@%@", qdir, sep],                   
+                      [NSString stringWithFormat: @"%@%@", dir, sep],                   
                                              SQLITE_TEXT,
                                              @":maxpath",                             
-                      [NSString stringWithFormat: @"%@0", qdir],
+                      [NSString stringWithFormat: @"%@0", dir],
                                              SQLITE_TEXT,
                                              @":limit",                             
-                [NSString stringWithFormat: @"%@%@*%@*", qdir, sep, sep], 0];
+                [NSString stringWithFormat: @"%@%@*%@*", stringForGlob(dir), sep, sep], 0];
 
       results = [sqlite resultsOfQueryWithStatement: statement];
 

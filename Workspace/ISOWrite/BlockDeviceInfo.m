@@ -5,7 +5,11 @@
  */
 
 #import "BlockDeviceInfo.h"
+#import "../GWToolPath.h"
 #import <sys/stat.h>
+#ifndef _WIN32
+#import <sys/statvfs.h>
+#endif
 #import <sys/param.h>
 #if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
 #import <sys/mount.h>
@@ -301,6 +305,23 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
   return nil;
 }
 
++ (BOOL)isFormattableMountPoint:(NSString *)mountPoint
+{
+#ifdef _WIN32
+  return NO;
+#else
+  struct statvfs fs;
+
+  if ([self devicePathForMountPoint:mountPoint] == nil) {
+    return NO;
+  }
+  if (statvfs([mountPoint fileSystemRepresentation], &fs) != 0) {
+    return NO;
+  }
+  return (fs.f_flag & ST_RDONLY) == 0;
+#endif
+}
+
 + (NSString *)parentDeviceForPartition:(NSString *)partitionPath
 {
   if (!partitionPath || ![partitionPath hasPrefix:@"/dev/"]) {
@@ -516,7 +537,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
         size_t len = sizeof(mediasize);
         if (sysctlbyname([oid UTF8String], &mediasize, &len, NULL, 0) == 0 && len == sizeof(mediasize)) {
           _size = (unsigned long long)mediasize;
-        } else {
         }
       }
     }
@@ -528,7 +548,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
   unsigned long long size = 0;
   if (ioctl(fd, BLKGETSIZE64, &size) == 0) {
     _size = size;
-  } else {
   }
 #else
   /* BSD: Use DIOCGMEDIASIZE or fall back to stat */
@@ -540,7 +559,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
     struct stat st;
     if (fstat(fd, &st) == 0) {
       _size = st.st_size;
-    } else {
     }
   }
   #else
@@ -611,7 +629,7 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 #ifdef __linux__
   /* Use lsblk to get partition table type and partitions */
   NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:@"/bin/lsblk"];
+  [task setLaunchPath:GWPathOfTool(@"lsblk")];
   [task setArguments:@[@"-J", @"-o", @"NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINT,PTTYPE", _devicePath]];
   
   NSPipe *outPipe = [NSPipe pipe];

@@ -37,6 +37,7 @@
 #endif
 #import "GWDesktopManager.h"
 #import "FSNSpringLoader.h"
+#import "GWKeyHandover.h"
 #import "Dock/DockStack.h"
 #import "X11AppSupport.h"
 #include <unistd.h>
@@ -50,6 +51,10 @@
  * away a Dock stack that is open. */
 - (void)sendEvent:(NSEvent *)theEvent
 {
+  /* The window manager falls back to the desktop when a folder window that
+   * had the focus goes away, also when it is replaced by another one. */
+  if (GWKeyHandoverRefusesEvent(self, theEvent))
+    return;
   [[FSNSpringLoader sharedLoader] noteEvent: theEvent inWindow: self];
   [DockStack noteEvent: theEvent inWindow: self];
   /* A click on the desktop makes Workspace the frontmost application.  The
@@ -330,39 +335,9 @@ static Display *GWDesktopXDisplay(void)
   [delegate deleteFiles];
 }
 
-- (void)setShownType:(id)sender
-{
-  [delegate setShownType: sender];
-}
-
 - (void)setExtendedShownType:(id)sender
 {
   [delegate setExtendedShownType: sender];
-}
-
-- (void)setIconsSize:(id)sender
-{
-  [delegate setIconsSize: sender];
-}
-
-- (void)setIconsPosition:(id)sender
-{
-  [delegate setIconsPosition: sender];
-}
-
-- (void)setLabelSize:(id)sender
-{
-  [delegate setLabelSize: sender];
-}
-
-- (void)chooseLabelColor:(id)sender
-{
-  [delegate chooseLabelColor: sender];
-}
-
-- (void)chooseBackColor:(id)sender
-{
-  [delegate chooseBackColor: sender];
 }
 
 - (void)selectAllInViewer:(id)sender
@@ -407,6 +382,14 @@ static Display *GWDesktopXDisplay(void)
   [super orderWindow: place relativeTo: otherWin];
   [self setLevel: NSDesktopWindowLevel];
   [self setX11DesktopAtoms];
+}
+
+/* A theme that shows menus inside windows makes room for the menu by
+ * growing the window, but the desktop must cover exactly the screen. */
+- (void)setMenu:(NSMenu *)menu
+{
+  [super setMenu: menu];
+  [self setFrame: [GWDesktopWindow desktopPixelFrame] display: NO];
 }
 
 - (BOOL)canBecomeKeyWindow

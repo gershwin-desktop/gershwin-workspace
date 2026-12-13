@@ -82,6 +82,31 @@ int main(void)
       "MI-LI-23 audio and video keep the icon in the column");
   }
 
+  /* A column preview is a picture of the text, not a reader: it has no
+   * scroller, which would stand empty beside a short text. */
+  {
+    NSString *text = [dir stringByAppendingPathComponent: @"short.txt"];
+    NSView *preview;
+    NSEnumerator *e;
+    NSView *sub;
+    BOOL scrollers = NO;
+
+    [NSApplication sharedApplication];
+    [@"x\n" writeToFile: text atomically: NO];
+    preview = [[GWLookInsideColumnPreviewProvider sharedProvider]
+                previewViewForPath: text frame: NSMakeRect(0, 0, 180, 180)];
+    e = [[preview subviews] objectEnumerator];
+    while ((sub = [e nextObject]) != nil)
+      {
+        if ([sub isKindOfClass: [NSScrollView class]]
+            && [(NSScrollView *)sub hasVerticalScroller])
+          {
+            scrollers = YES;
+          }
+      }
+    PASS(preview != nil && !scrollers, "MI-LI-24 a column preview of a text has no scroller");
+  }
+
   [fm removeFileAtPath: dir handler: nil];
   [arp release];
   return 0;

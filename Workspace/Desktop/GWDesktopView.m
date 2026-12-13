@@ -33,6 +33,8 @@
 #import "FSNMetadataProvider.h"
 #import "FSNIconPositionStore.h"
 #import "GWDesktopView.h"
+#import "GWPreferencePane.h"
+#import "GWDesktopBackImageBitmap.h"
 #import "GWDesktopBackImageGeometry.h"
 #import "GWDesktopGridGeometry.h"
 #import "GWVolumeRemovalTracker.h"
@@ -46,6 +48,7 @@
 #import "GWViewersManager.h"
 #import "../Network/NetworkVolumeManager.h"
 #import "Thumbnailer/GWThumbnailer.h"
+#import "FileViewer/GWVolumeID.h"
 #import "X11AppSupport.h"
 #import "../LookInside/GWLookInsideController.h"
 
@@ -159,6 +162,9 @@ static CGFloat desktopScaleFactor(void)
       RELEASE (rep);
 
       ASSIGN (backColor, DEF_COLOR);
+      /* Names are light on the picture, each with its shadow
+       * (GWDesktopIcon), as the desktop's own names always were. */
+      ASSIGN (textColor, [NSColor whiteColor]);
 
       backImageStyle = BackImageCenterStyle;
       _scaledBackImageCache = [NSMutableDictionary new];
@@ -191,6 +197,10 @@ static CGFloat desktopScaleFactor(void)
 {
   FSNode *vnode = [FSNode nodeWithPath: vpath];
 
+  /* Every item for this path is a disk from now on, not only the one shown
+   * here: the path bar, a window of its parent folder and its Info window
+   * make their own, and show it with the disk's icon and kind. */
+  [[FSNodeRep sharedInstance] addVolumeAt: vpath];
   [vnode setMountPoint: YES];
   [self removeRepOfSubnode: vnode];
   [self addRepForSubnode: vnode];
@@ -271,6 +281,7 @@ static CGFloat desktopScaleFactor(void)
    * volumes) since they are added to mountedVolumes there but would
    * otherwise never be cleaned up. */
   [mountedVolumes removeObject: vpath];
+  [[FSNodeRep sharedInstance] removeVolumeAt: vpath];
 
   icon = [self repOfSubnodePath: vpath];
 
@@ -370,8 +381,8 @@ static CGFloat desktopScaleFactor(void)
     }
 
   NSRunAlertPanel(NSLocalizedString(@"Volume Removed Unexpectedly", @""),
-                  message,
-                  NSLocalizedString(@"OK", @""), nil, nil);
+                  @"%@",
+                  NSLocalizedString(@"OK", @""), nil, nil, message);
 }
 
 - (void)showMountedVolumes
@@ -384,35 +395,11 @@ static CGFloat desktopScaleFactor(void)
 
   added = NO;
 
-  /*
-   * mountedRemovableMedia relies on getmntent + sysfs which is Linux-only.
-   * On FreeBSD (and other BSDs) removability detection does not work, so
-   * mountedRemovableMedia returns an empty array.  We augment it with any
-   * volumes from mountedLocalVolumePaths that live under well-known mount
-   * root directories (/media, /Volumes, /run/media/<user>).
-   */
-  NSWorkspace *ws = [NSWorkspace sharedWorkspace];
-  NSMutableSet *volumeSet = [NSMutableSet setWithArray:[ws mountedRemovableMedia]];
-
-  NSArray *mountRoots = [NSArray arrayWithObjects:
-    @"/media",
-    @"/Volumes",
-    [@"/run/media" stringByAppendingPathComponent: NSUserName()],
-    [@"/media" stringByAppendingPathComponent: NSUserName()],
-    nil];
-
-  NSArray *allLocal = [ws mountedLocalVolumePaths];
-  for (NSString *vol in allLocal) {
-    for (NSString *root in mountRoots) {
-      if ([vol hasPrefix: [root stringByAppendingString: @"/"]]
-          && ![vol isEqualToString: @"/"]) {
-        [volumeSet addObject: vol];
-        break;
-      }
-    }
-  }
-
-  rvPaths = [[NSArray arrayWithObject: @"/"] arrayByAddingObjectsFromArray: [volumeSet allObjects]];
+  /* From the mount table alone: asking each mount whether it is removable
+   * (NSWorkspace's mountedRemovableMedia) statfs()es every one of them, and
+   * a single hung network or FUSE mount then freezes the desktop. */
+  rvPaths = [[NSArray arrayWithObject: @"/"]
+              arrayByAddingObjectsFromArray: [MPointWatcher effectiveDesktopVolumes]];
   newVolumes = [NSMutableArray arrayWithCapacity:1];
   volumesToRemove = [NSMutableArray arrayWithCapacity:1];
 
@@ -428,45 +415,14 @@ static CGFloat desktopScaleFactor(void)
 	}
     }
 
-  /* Verify volumes-to-remove against /proc/mounts as a reliability check.
-   * This catches transient disconnections (e.g. sshfs reconnecting) where
-   * the volume temporarily vanishes from mountedLocalVolumePaths but is
-   * actually still mounted.  Without this, such transient events would
-   * trigger a false "Volume Removed Unexpectedly" dialog. */
+  /* Only what the mount table no longer lists is gone. This catches
+   * transient disconnections (e.g. sshfs reconnecting) where the volume
+   * vanishes from the desktop's list for a moment but is still mounted,
+   * which would otherwise bring up a false "Volume Removed Unexpectedly". */
   if ([volumesToRemove count] > 0)
     {
-      NSSet *procMounted = nil;
-      NSString *procContent = [NSString stringWithContentsOfFile: @"/proc/mounts"
-                                                       encoding: NSUTF8StringEncoding
-                                                          error: NULL];
-      if (procContent)
-        {
-          NSMutableSet *mounts = [NSMutableSet set];
-          NSArray *lines = [procContent componentsSeparatedByString: @"\n"];
-          for (NSString *line in lines)
-            {
-              if ([line length] == 0) continue;
-              NSArray *parts = [line componentsSeparatedByString: @" "];
-              if ([parts count] >= 2)
-                {
-                  [mounts addObject: [parts objectAtIndex: 1]];
-                }
-            }
-          procMounted = mounts;
-        }
-
-      if (procMounted)
-        {
-          /* Iterate backwards to safely remove while enumerating */
-          for (NSInteger j = [volumesToRemove count] - 1; j >= 0; j--)
-            {
-              NSString *v = [volumesToRemove objectAtIndex: j];
-              if ([procMounted containsObject: v])
-                {
-                  [volumesToRemove removeObjectAtIndex: j];
-                }
-            }
-        }
+      [volumesToRemove setArray: [GWVolumeID pathsNoLongerMounted: volumesToRemove
+                                                          inTable: nil]];
     }
 
   /* Check for CLI-triggered unmount flag file.  The eject(1) and umount(1)
@@ -1163,7 +1119,11 @@ static CGFloat desktopScaleFactor(void)
 	    }
 	  return;
 	}
-      if (character == ' ')
+      /* In the middle of typing a name the space is part of it
+	 (FSNIconsView); otherwise it looks inside. */
+      if (character == ' '
+	  && ((flags & (NSCommandKeyMask | NSControlKeyMask | NSAlternateKeyMask)) != 0
+	      || [[self selectionModel] isTypingAtTime: [theEvent timestamp]] == NO))
 	{
 	  /* The shared Space handler of the folder windows (Option included);
 	   * the Desktop has no base folder, so an empty -selectedNodes
@@ -1314,6 +1274,16 @@ static CGFloat desktopScaleFactor(void)
       // Add Workspace Preferences (desktop-specific)
       [menu addItem: [NSMenuItem separatorItem]];
 
+      /* The picture is chosen in its System Preferences pane, where there
+       * is one. */
+      if (GWPreferencePanePath (GWDesktopBackgroundPaneName, GWLibraryDirectories ()))
+        {
+          [menu addItemWithTitle: NSLocalizedString(@"Change Desktop Background...", @"")
+                          action: @selector(changeDesktopBackground:)
+                   keyEquivalent: @""];
+          [[[menu itemArray] lastObject] setTarget: self];
+        }
+
       NSMenuItem *menuItem = [NSMenuItem new];
       [menuItem setTitle: NSLocalizedString(@"Workspace Preferences", @"")];
       [menuItem setTarget: [Workspace gworkspace]];
@@ -1326,6 +1296,17 @@ static CGFloat desktopScaleFactor(void)
   }
 
   return [super menuForEvent: theEvent];
+}
+
+- (void)changeDesktopBackground:(id)sender
+{
+  NSString *pane = GWPreferencePanePath (GWDesktopBackgroundPaneName,
+                                         GWLibraryDirectories ());
+
+  if (pane)
+    {
+      [[Workspace gworkspace] openFile: pane withApplication: @"SystemPreferences"];
+    }
 }
 
 - (void)ejectSelection:(id)sender
@@ -1357,6 +1338,12 @@ static CGFloat desktopScaleFactor(void)
 	{
 	  [icon removeFromSuperview];
 	  [icons removeObject: icon];
+	}
+      else
+	{
+	  /* A disk's icon is kept, not made again, so it reads the label
+	   * it may have been given since. */
+	  [icon reloadLabel];
 	}
       i--;
     }
@@ -1410,6 +1397,7 @@ static CGFloat desktopScaleFactor(void)
 						     dndSource: YES
 						     acceptDnd: YES
 						     slideBack: YES];
+      [self applyOptionsToIcon: icon];
       [unsorted addObject: icon];
       RELEASE (icon);
     }
@@ -1564,12 +1552,14 @@ static CGFloat desktopScaleFactor(void)
   [self persistStoredPositionsForIcons: newlyAdded];
   [self setNeedsDisplay: YES];
   [self selectionDidChange];
+  /* Last: a selection change ends a rename, and a new folder's starts
+   * here. */
+  [self selectItemsBroughtInBy: info];
 }
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSArray *sourcePaths;
   NSString *basePath;
   NSString *nodePath;
@@ -1587,12 +1577,6 @@ static CGFloat desktopScaleFactor(void)
   else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
     {
       NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
       NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
       sourcePaths = [pbDict objectForKey: @"paths"];
     }
@@ -1619,7 +1603,7 @@ static CGFloat desktopScaleFactor(void)
       isDragTarget = YES;
       dragPoint = NSZeroPoint;
       DESTROY (dragIcon);
-      return NSDragOperationEvery;
+      return NSDragOperationMove;
     }
   if ([node isWritable] == NO)
     {
@@ -1667,38 +1651,14 @@ static CGFloat desktopScaleFactor(void)
             }
         }
     }
-  isDragTarget = YES;
-  forceCopy = NO;
   dragPoint = NSZeroPoint;
   DESTROY (dragIcon);
 
-  sourceDragMask = [sender draggingSourceOperationMask];
-
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      if ([[NSFileManager defaultManager] isWritableFileAtPath: basePath])
-	{
-	  return NSDragOperationMove;
-	}
-      forceCopy = YES;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      return NSDragOperationLink;
-    }
-
-  isDragTarget = NO;
-  return NSDragOperationNone;
+  return [self negotiateDropFromPath: basePath];
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
-  NSDragOperation sourceDragMask = [sender draggingSourceOperationMask];
   NSPoint dpoint = [sender draggingLocation];
 
   if (isDragTarget == NO)
@@ -1715,24 +1675,12 @@ static CGFloat desktopScaleFactor(void)
         ASSIGN (dragIcon, img);
     }
 
-  if (sourceDragMask & NSDragOperationMove)
+  /* Icons of the desktop dropped back on it are only put down elsewhere. */
+  if (dragLocalIcon)
     {
-      if (forceCopy)
-	{
-	  return NSDragOperationCopy;
-	}
       return NSDragOperationMove;
     }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      return NSDragOperationLink;
-    }
-
-  return NSDragOperationNone;
+  return [self renegotiateDrop];
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender
@@ -1757,20 +1705,17 @@ static CGFloat desktopScaleFactor(void)
 - (void)concludeDragOperation:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSMutableArray *sourcePaths;
   NSString *operation, *source;
   NSMutableArray *files;
   NSMutableDictionary *opDict;
-  NSString *trashPath;
-  NSInteger i; // FIXME see if it can be made unsigned
+  NSUInteger i;
 
   DESTROY (dragIcon);
   [self setNeedsDisplay: YES];
 
   isDragTarget = NO;
 
-  sourceDragMask = [sender draggingSourceOperationMask];
   pb = [sender draggingPasteboard];
 
   if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
@@ -1779,14 +1724,6 @@ static CGFloat desktopScaleFactor(void)
 
       [desktopApp concludeRemoteFilesDragOperation: pbData
 				       atLocalPath: [node path]];
-      return;
-    }
-  if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [node path]];
       return;
     }
 
@@ -1826,39 +1763,7 @@ static CGFloat desktopScaleFactor(void)
     }
 
   source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-
-  trashPath = [desktopApp trashPath];
-
-  if ([source isEqual: trashPath])
-    {
-      operation = @"WorkspaceRecycleOutOperation";
-    }
-  else
-    {
-      if (sourceDragMask & NSDragOperationMove)
-	{
-	  operation = NSWorkspaceMoveOperation;
-	}
-      else if (sourceDragMask & NSDragOperationCopy)
-	{
-	  operation = NSWorkspaceCopyOperation;
-	}
-      else if (sourceDragMask & NSDragOperationLink)
-	{
-	  operation = FSNLinkDropOperation();
-	}
-      else
-	{
-	  if ([[NSFileManager defaultManager] isWritableFileAtPath: source])
-	    {
-	      operation = NSWorkspaceMoveOperation;
-	    }
-	  else
-	    {
-	      operation = NSWorkspaceCopyOperation;
-	    }
-	}
-    }
+  operation = [self fileOperationForDropFromPath: source];
 
   files = [NSMutableArray array];
   for(i = 0; i < [sourcePaths count]; i++)
@@ -1897,6 +1802,25 @@ static CGFloat desktopScaleFactor(void)
 
 - (void)createBackImage:(NSImage *)image
 {
+  /* Each bitmap in the form the backend draws without converting it. */
+  NSArray *reps = [[image representations] copy];
+  NSEnumerator *e = [reps objectEnumerator];
+  NSImageRep *rep;
+
+  while ((rep = [e nextObject]) != nil)
+    {
+      if ([rep isKindOfClass: [NSBitmapImageRep class]])
+        {
+          NSBitmapImageRep *plain = GWDesktopPlainBitmap((NSBitmapImageRep *)rep);
+
+          if (plain != rep)
+            {
+              [image removeRepresentation: rep];
+              [image addRepresentation: plain];
+            }
+        }
+    }
+  RELEASE (reps);
   /* A cached image is drawn through a hidden backend window the size of the
    * wallpaper, and the X server keeps two pixmaps of that size for it for the
    * whole session. The wallpaper is drawn from its bitmap instead. */
@@ -2048,7 +1972,11 @@ static CGFloat desktopScaleFactor(void)
   [toPixels scaleBy: 1.0 / dsf];
   [toPixels translateXBy: origin.x yBy: origin.y];
   [toPixels concat];
-  [ctx setImageInterpolation: NSImageInterpolationHigh];
+  /* The default filter averages all the pixels a picture is reduced from,
+   * as the highest one does, at a fraction of its cost.  The picture is
+   * rendered before the desktop is first shown, and that cost grows with
+   * the monitor's pixels. */
+  [ctx setImageInterpolation: NSImageInterpolationDefault];
 
   if (style == BackImageTileStyle
       && imagePixels.width < pixels.width && imagePixels.height < pixels.height)
@@ -2104,6 +2032,7 @@ static CGFloat desktopScaleFactor(void)
                                                  dndSource: YES
                                                  acceptDnd: YES
                                                  slideBack: YES];
+  [self applyOptionsToIcon: icon];
   [icons addObject: icon];
   [self addSubview: icon];
   RELEASE (icon);

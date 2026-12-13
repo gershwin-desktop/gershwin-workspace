@@ -33,6 +33,9 @@ static NSDictionary *arrangementsByName(void)
   return map;
 }
 
+NSString *const GWViewerDidShowFolderOptionsNotification =
+  @"GWViewerDidShowFolderOptionsNotification";
+
 @implementation GWFolderViewOptions
 
 + (FSNIconsArrangement)arrangementForArrangeBy:(NSString *)arrangeBy

@@ -15,7 +15,6 @@ FModuleCrDate_OBJC_FILES = FModuleCrDate.m
 FModuleCrDate_PRINCIPAL_CLASS = FModuleCrDate
 
 FModuleCrDate_RESOURCE_FILES = \
-    Resources/Images/* \
     Resources/FModuleCrDate.gorm
 
 -include GNUmakefile.preamble

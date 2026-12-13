@@ -10,6 +10,7 @@
 #import "Testing.h"
 #import "FSNode.h"
 #import "FSNFunctions.h"
+#import "FSNArrangement.h"
 
 static FSNode *
 make(NSString *dir, NSString *name, BOOL isDir)
@@ -61,6 +62,9 @@ main(void)
   PASS (before (apple, banana) && before (banana, make (dir, @"Cherry", NO)),
         "MI-FSN-82 [O:2026-10-11 E20] case does not decide the order");
   PASS (before (f2, f10), "MI-FSN-83 [G: Finder's standard compare] numbers compare by value");
+  PASS (FSNCompareNodesForArrangement (f2, f10, FSNIconsArrangeName) == NSOrderedAscending
+        && FSNCompareNodesForArrangement (f10, f2, FSNIconsArrangeName) == NSOrderedDescending,
+        "arranging by name orders numbers by value too, as the column view lists them");
   PASS_EQUAL ([app displayName], @"Foo", "MI-FSN-84 [O:2026-10-11 E22] an application shows without .app");
   PASS (before (app, foobar), "MI-FSN-85 [G: Finder orders by the shown name] an application sorts by its name without .app");
 

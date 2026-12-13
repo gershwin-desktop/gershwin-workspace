@@ -44,7 +44,7 @@ Gershwin encodes these records correctly and they round-trip hermetically, but
 on macOS 10.6.8 the Finder neither writes nor reads them per-folder:
 
 - A Gershwin-written `.DS_Store` with `vstl=Nlsv/clmv/glyv/Flwv` shows **"icon
-  view"** for all when opened in Finder (should switch). `Flwv` (cover flow) is
+  view"** for all when opened in Finder (should switch). `Flwv` (flow view) is
   visually unmistakable from icon view and still shows icon.
 - A Gershwin-written `bwsp` `WindowBounds = {100,120,480,360}` is ignored;
   Finder opens the window at its default `{247,225,1017,640}`.

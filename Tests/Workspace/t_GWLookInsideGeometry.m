@@ -181,6 +181,24 @@ int main(void)
     }
   }
 
+  /* A text shown small is a page: upright, letter-shaped, centered, and as
+   * large as the room allows. */
+  {
+    NSRect wide = GWLookInsidePageRect(NSMakeRect(0, 0, 200, 150));
+    NSRect tall = GWLookInsidePageRect(NSMakeRect(10, 20, 100, 400));
+
+    PASS(NSContainsRect(NSMakeRect(0, 0, 200, 150), wide)
+         && NSContainsRect(NSMakeRect(10, 20, 100, 400), tall),
+      "a text's page lies inside its room");
+    PASS(NSHeight(wide) == 150 && NSWidth(tall) == 100,
+      "and fills the room's height or its width");
+    PASS(fabs(NSWidth(wide) / NSHeight(wide) - 8.5 / 11.0) < 0.01
+         && fabs(NSWidth(tall) / NSHeight(tall) - 8.5 / 11.0) < 0.01,
+      "in the shape of a letter page");
+    PASS(fabs(NSMidX(wide) - 100) <= 0.5 && fabs(NSMidY(tall) - 220) <= 0.5, "centered");
+    PASS(NSEqualRects(wide, NSIntegralRect(wide)), "on whole pixels");
+  }
+
   [arp release];
   return 0;
 }

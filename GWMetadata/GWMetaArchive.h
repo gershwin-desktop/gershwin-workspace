@@ -18,6 +18,16 @@
 
 #import <Foundation/Foundation.h>
 
+/* Told on the archiving thread how far an archive call has got. */
+@protocol GWMetaArchiveProgress <NSObject>
+/* done and total count file data written into the archive when
+ * compressing and archive data read when extracting. Answering NO stops
+ * the call, which then fails with NSUserCancelledError and leaves its
+ * partial output for the caller to remove. */
+- (BOOL)archiveDidProcessBytes:(unsigned long long)done
+                       ofTotal:(unsigned long long)total;
+@end
+
 @interface GWMetaArchive : NSObject
 
 /**
@@ -38,6 +48,11 @@
  * Compress a single directory tree preserving relative structure
  * and macOS metadata.
  */
++ (BOOL)compressPaths:(NSArray *)filePaths
+          toArchiveAt:(NSString *)outputPath
+             progress:(id<GWMetaArchiveProgress>)progress
+                error:(NSError **)error;
+
 + (BOOL)compressDirectory:(NSString *)dirPath
               toArchiveAt:(NSString *)outputPath
                     error:(NSError **)error;
@@ -60,6 +75,11 @@
  * Returns YES if the given file extension corresponds to an archive
  * format that libarchive can read (zip, tar, 7z, rar, iso, ...).
  */
++ (BOOL)extractArchive:(NSString *)archivePath
+                  toDir:(NSString *)destDir
+               progress:(id<GWMetaArchiveProgress>)progress
+                  error:(NSError **)error;
+
 + (BOOL)isArchiveExtension:(NSString *)ext;
 
 @end

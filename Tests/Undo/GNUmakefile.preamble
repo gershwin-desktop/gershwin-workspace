@@ -2,6 +2,8 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 
 ADDITIONAL_OBJCFLAGS += -Wno-deprecated
 ADDITIONAL_INCLUDE_DIRS += -I../../Operation -I../../FSNode -I../../GWMetadata -I../../DSStore
+# FileOpInfo lays out its progress row with the application's metrics.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
 
 # The undo model and the operation pipeline it drives, linked as sources so
 # the tools run what was just built.  The metadata and .DS_Store libraries
@@ -11,6 +13,7 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Operation -I../../FSNode -I../../GWMetadata -
 comma := ,
 UNDO_SOURCES = ../../Operation/GWFileUndoRecord.m \
                ../../Operation/GWFileUndoStack.m \
+               ../../Operation/GWTrashOrigins.m \
                ../../Operation/Operation.m \
                ../../Operation/FileOpInfo.m \
                ../../Operation/Functions.m \
@@ -18,10 +21,18 @@ UNDO_SOURCES = ../../Operation/GWFileUndoRecord.m \
                ../../Operation/GWFileManager.m \
                ../../Operation/GWFileDataCopier.m \
                ../../Operation/GWDestinationClassifier.m \
-               ../../Operation/GWDeferredMove.m
+               ../../Operation/GWDeferredMove.m \
+               ../../Operation/GWProgressEstimate.m \
+               ../../Operation/GWProgressPanel.m \
+               ../../Operation/GWPrivilegedChannel.m \
+               ../../Operation/GWPrivilegedExecutor.m \
+               ../../Operation/GWFileOperationHelper.m
 UNDO_LIB_DIRS = $(CURDIR)/../../FSNode/FSNode.framework/Versions/Current \
                 $(CURDIR)/../../GSMetadata/obj \
                 $(CURDIR)/../../DSStore/obj
 $(foreach t,$(TEST_TOOL_NAME),$(eval $(t)_OBJC_FILES += $(UNDO_SOURCES)))
-$(foreach t,$(TEST_TOOL_NAME),$(eval $(t)_TOOL_LIBS += $(addprefix -L,$(UNDO_LIB_DIRS)) -lFSNode -lGSMetadata -lDSStore -lgnustep-gui -ldispatch))
+$(foreach t,$(TEST_TOOL_NAME),$(eval $(t)_TOOL_LIBS += $(addprefix -L,$(UNDO_LIB_DIRS)) -lFSNode -lGSMetadata -lDSStore -lgnustep-gui))
 ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags $(addprefix -Wl$(comma)-rpath$(comma),$(UNDO_LIB_DIRS))
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

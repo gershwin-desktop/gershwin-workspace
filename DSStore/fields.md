@@ -85,7 +85,7 @@ Complete reference for .DS_Store file field codes, data types, and coordinate sy
 | `clmv` | Column view |
 | `glyv` | Gallery view |
 | `Nlsv` | List view |
-| `Flwv` | Coverflow view |
+| `Flwv` | Flow view |
 
 ### Background Type Codes (BKGD field)
 

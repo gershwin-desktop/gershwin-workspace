@@ -72,9 +72,21 @@
 /* Shows the panel for the viewer of the main window, if there is one. */
 - (void)showForMainWindow;
 
+/* Whether the panel is on screen; asking builds no window. */
+- (BOOL)isShown;
+
+/* Show View Options and Hide View Options, one command: hides the panel
+ * when it is shown, else shows it for the viewer of the main window. */
+- (void)toggleForMainWindow;
+
 /* Whether a viewer window is there to edit the options of. */
 - (BOOL)hasViewerToEdit;
 
 - (NSPanel *)panel;
+
+/* Whether the window has been built.  It is built when it is first shown
+ * or asked for, not with the controller, which Workspace makes while it
+ * launches. */
+- (BOOL)isPanelLoaded;
 
 @end

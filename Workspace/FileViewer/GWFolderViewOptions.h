@@ -15,6 +15,11 @@
 @class FSNListViewDataSource;
 @class FSNListView;
 
+/* Posted by a viewer, as the object, once it has put a folder's options on
+ * the view it shows: it opened or went to a folder, or turned to another
+ * kind of view.  What edits those options follows the window with it. */
+extern NSString *const GWViewerDidShowFolderOptionsNotification;
+
 @interface GWFolderViewOptions : NSObject
 
 /* icvp arrangeBy -> Arrange By and Snap to Grid.  "grid" is snap to grid

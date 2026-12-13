@@ -260,11 +260,11 @@ BOOL isDotFile(NSString *path);
 
 #define IND_ERR_RETURN(x) \
 do { \
-NSRunAlertPanel(nil, \
-NSLocalizedString(x, @""), \
+NSRunAlertPanel(nil, @"%@", \
 NSLocalizedString(@"OK", @""), \
 nil, \
-nil); \
+nil, \
+NSLocalizedString(x, @"")); \
 pathsUnselReply = oldReply; \
 return; \
 } while (0)
@@ -355,11 +355,11 @@ return; \
 
 #define EXCL_ERR_RETURN(x) \
 do { \
-NSRunAlertPanel(nil, \
-NSLocalizedString(x, @""), \
+NSRunAlertPanel(nil, @"%@", \
 NSLocalizedString(@"OK", @""), \
 nil, \
-nil); \
+nil, \
+NSLocalizedString(x, @"")); \
 pathsUnselReply = oldReply; \
 return; \
 } while (0)
@@ -462,11 +462,11 @@ return; \
 
 #define SUFF_ERR_RETURN(x) \
 do { \
-NSRunAlertPanel(nil, \
-NSLocalizedString(x, @""), \
+NSRunAlertPanel(nil, @"%@", \
 NSLocalizedString(@"OK", @""), \
 nil, \
-nil); \
+nil, \
+NSLocalizedString(x, @"")); \
 pathsUnselReply = oldReply; \
 [suffixField setStringValue: @""]; \
 return; \

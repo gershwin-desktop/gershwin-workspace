@@ -1115,10 +1115,10 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 /* Ask the WindowManager to play the close animation for @p windowID: a
  * shrink+fade toward the folder icon's current position, or a plain fade
  * when no target is available.  Sends a _WINDOW_CLOSE_ANIMATION client
- * message to the WM while the window is still mapped; the WM unmaps the
- * window itself when the animation completes, so the app's later orderOut is
- * a harmless no-op.  The message name is vendor-neutral (like the
- * _WINDOW_BIRTH_ANIMATION atoms) so the protocol could be standardized. */
+ * message to the WM while the window is still mapped; the WM only prepares
+ * the animation then, and plays it when the window's unmap arrives.  The
+ * message name is vendor-neutral (like the _WINDOW_BIRTH_ANIMATION atoms) so
+ * the protocol could be standardized. */
 - (BOOL)animateWindowClose:(unsigned long)windowID
                targetRect:(NSRect)targetRect
 {
@@ -1168,7 +1168,12 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
         XSendEvent(dpy, root, False,
                    SubstructureRedirectMask | SubstructureNotifyMask,
                    &event);
-        XFlush(dpy);
+        /* This connection is not the one GNUstep unmaps the window on, and
+         * the server keeps no order between two connections: after a mere
+         * flush the unmap could reach the WM first, and the window vanished
+         * without its animation.  Waiting until the server has handled the
+         * message puts it ahead of the unmap. */
+        XSync(dpy, False);
         success = YES;
     }
     @finally {
@@ -1293,6 +1298,40 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
                 if (r) *r = vals[1];
                 if (t) *t = vals[2];
                 if (b) *b = vals[3];
+                ok = YES;
+            }
+        }
+        if (data) XFree(data);
+    }
+    @finally {
+        [self releaseDisplay:dpy];
+    }
+    return ok;
+}
+
+- (BOOL)workAreaForScreenHeight:(CGFloat)screenHeight outRect:(NSRect *)outRect
+{
+    Display *dpy = [self openDisplay];
+    if (!dpy) return NO;
+    BOOL ok = NO;
+    @try {
+        Atom workarea = XInternAtom(dpy, "_NET_WORKAREA", False);
+        Atom actual_type;
+        int actual_format;
+        unsigned long nitems, bytes_after;
+        unsigned char *data = NULL;
+        /* One x, y, width, height per desktop; the first is the current one
+         * on a WM without virtual desktops. */
+        if (XGetWindowProperty(dpy, DefaultRootWindow(dpy), workarea, 0, 4, False,
+                               XA_CARDINAL, &actual_type, &actual_format, &nitems,
+                               &bytes_after, &data) == Success
+            && data && nitems >= 4) {
+            long *vals = (long *)data;
+            if (vals[2] > 0 && vals[3] > 0) {
+                if (outRect) {
+                    *outRect = NSMakeRect(vals[0], screenHeight - vals[1] - vals[3],
+                                          vals[2], vals[3]);
+                }
                 ok = YES;
             }
         }
@@ -1430,8 +1469,7 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
             NSString *resName = rec->instanceName;
             rec->workspaceWindow = [resName isEqualToString:@"Workspace"]
                                    || [resName isEqualToString:@"FileViewer"]
-                                   || [resName isEqualToString:@"Window"]
-                                   || [resName isEqualToString:@"Finder"];
+                                   || [resName isEqualToString:@"Window"];
         }
         if (hint.res_name != NULL) {
             XFree(hint.res_name);
@@ -2377,6 +2415,11 @@ static GWX11WindowManager *sharedWindowManager = nil;
 }
 
 - (BOOL)windowIsMappedAndFramed:(GWNativeWindowID)xwindow
+{
+    return NO;
+}
+
+- (BOOL)workAreaForScreenHeight:(CGFloat)screenHeight outRect:(NSRect *)outRect
 {
     return NO;
 }

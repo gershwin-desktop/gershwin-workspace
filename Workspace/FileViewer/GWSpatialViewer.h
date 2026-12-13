@@ -26,7 +26,6 @@
 #import "GWViewerBase.h"
 
 @class GWViewersManager;
-@class GWViewerPathsPopUp;
 @class GWX11SpatialPath;
 @class FSNode;
 @class FSNodeRep;
@@ -39,14 +38,13 @@
 @class DSStoreInfo;
 @class GWViewSettingsManager;
 
+@class GWViewerStatusBar;
+
 @interface GWSpatialViewer : GWViewerBase
 {
   NSView *mainView;
-  NSView *topBox;
+  GWViewerStatusBar *statusBar;
   BOOL showStatusBar; /* the item count line (bwsp ShowStatusBar) */
-  NSTextField *elementsLabel;
-  NSTextField *spaceLabel;
-  GWViewerPathsPopUp *pathsPopUp;
   GWViewerScrollView *scroll;
 
   NSString *viewType;
@@ -86,7 +84,6 @@
 - (void)createSubviews;
 - (void)unloadFromNode:(FSNode *)anode;
 - (GWViewerWindow *)win;
-- (id)shelf;
 - (GWViewType)viewType;
 - (BOOL)isRootViewer;
 - (NSNumber *)rootViewerKey;
@@ -100,7 +97,6 @@
 - (void)multipleNodeViewDidSelectSubNode:(FSNode *)node;
 - (void)setSelectableNodesRange:(NSRange)range;
 - (void)updeateInfoLabels;
-- (void)popUpAction:(id)sender;
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
 - (void)nodeContentsDidChange:(NSDictionary *)info;
 - (void)watchedPathChanged:(NSDictionary *)info;
@@ -130,10 +126,7 @@
 - (void)openSelectionInNewViewer:(BOOL)newv;
 - (void)setViewerBehaviour:(id)sender;
 - (void)setViewerType:(id)sender;
-- (void)setShownType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
-- (void)chooseLabelColor:(id)sender;
-- (void)chooseBackColor:(id)sender;
 - (void)selectAllInViewer;
 - (void)showTerminal;
 - (BOOL)validateItem:(id)menuItem;

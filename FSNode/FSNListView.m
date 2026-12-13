@@ -32,6 +32,7 @@
 #import "FSNListRowModel.h"
 #import "FSNTextCell.h"
 #import "FSNFunctions.h"
+#import "FSNContainerSupport.h"
 #import "FSNMetadataProvider.h"
 #import "FSNLocationFile.h"
 #import "FSNIconLoader.h"
@@ -149,7 +150,11 @@ columnTypeByColumnId(void)
 - (BOOL)defaultAscendingForColumnType:(NSInteger)type;
 - (BOOL)ascendingForColumnType:(NSInteger)type;
 - (void)sortByColumnType:(NSInteger)type ascending:(NSNumber *)ascending;
+- (NSDictionary *)defaultColumnsInfo;
 - (NSDictionary *)defaultColumnInfoForType:(NSInteger)type;
+- (CGFloat)widestDateWidthForColumnType:(NSInteger)type;
+- (CGFloat)widestSizeWidth;
+- (CGFloat)widthOfWidestText:(NSArray *)texts forColumnType:(NSInteger)type;
 - (FSNTextCell *)dataCellForColumnType:(NSInteger)type;
 @end
 
@@ -165,12 +170,19 @@ columnTypeByColumnId(void)
 
 @interface FSNListViewDataSource (ExpansionPrivate)
 - (void)loadExpandedFoldersReloadingUnder:(NSString *)prefix;
+- (void)reloadRowsKeepingSelection;
+- (void)sortRowsKeepingSelection;
 - (void)loadExpandedFolders:(BOOL)reloadAll;
 - (void)watchExpandedFolders;
 - (void)watchFolders:(NSSet *)paths;
 - (NSFont *)effectiveFont;
 - (void)updateSortIndicators;
 - (void)resortPreservingSelection;
+- (void)fitColumnsToView;
+- (NSArray *)columnWidths;
+- (BOOL)columnsAreAsFitted;
+- (void)refitColumnsIfUntouched;
+- (void)refitColumnsToNewWidth;
 - (void)postOptionChange:(NSString *)option;
 - (NSComparisonResult)compareRep:(FSNListViewNodeRep *)r1
                          withRep:(FSNListViewNodeRep *)r2
@@ -232,6 +244,9 @@ columnTypeByColumnId(void)
 #define SORT_ARROW_WIDTH (8.0)
 #define SORT_ARROW_HEIGHT (5.0)
 #define SORT_ARROW_MARGIN (6.0)
+/* Name gives width before the other columns only down to this, which still
+ * shows most names whole. */
+#define LIST_NAME_COMFORTABLE_WIDTH (200.0)
 
 @implementation FSNListHeaderCell
 
@@ -249,6 +264,16 @@ columnTypeByColumnId(void)
 {
   leadingInset = leading;
   trailingInset = trailing;
+}
+
+/* The room the title needs with its padding and the sort arrow, which any
+ * column shows once the list is sorted by it. */
+- (NSSize)cellSize
+{
+  NSSize size = [super cellSize];
+
+  size.width += leadingInset + SORT_ARROW_WIDTH + 2 * SORT_ARROW_MARGIN;
+  return size;
 }
 
 /* The reference separates its column titles with a 1 point line at the
@@ -398,6 +423,16 @@ columnTypeByColumnId(void)
     {
       [super drawInteriorWithFrame: frame inView: controlView];
     }
+}
+
+/* The text cell's size and the room drawing keeps beside it above. */
+- (NSSize)cellSize
+{
+  NSSize size = [super cellSize];
+
+  size.width += nameCell ? FSNListIconXForDepth (depth) - TEXT_CELL_ICON_MARGIN
+                         : leftInset + rightInset;
+  return size;
 }
 
 @end
@@ -613,32 +648,6 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
 @end
 
 
-static NSString *defaultColumns = @"{ \
-  <*I0> = { \
-    position = <*I0>; \
-    identifier = <*I0>; \
-    width = <*R260>; \
-    minwidth = <*R100>; \
-  }; \
-  <*I2> = { \
-    position = <*I1>; \
-    identifier = <*I2>; \
-    width = <*R120>; \
-    minwidth = <*R120>; \
-  }; \
-  <*I3> = { \
-    position = <*I2>; \
-    identifier = <*I3>; \
-    width = <*R80>; \
-    minwidth = <*R80>; \
-  }; \
-  <*I1> = { \
-    position = <*I3>; \
-    identifier = <*I1>; \
-    width = <*R90>; \
-    minwidth = <*R80>; \
-  }; \
-}";
 
 
 @implementation FSNListViewDataSource
@@ -667,6 +676,7 @@ static NSString *defaultColumns = @"{ \
   RELEASE (sizeCalculator);
   RELEASE (columnDirections);
   RELEASE (hiddenColumnWidths);
+  RELEASE (fittedWidths);
 
   [super dealloc];
 }
@@ -738,6 +748,9 @@ static NSString *defaultColumns = @"{ \
       hlighColId = defentry ? [defentry intValue] : FSNInfoNameType;
       sortAscending = [self defaultAscendingForColumnType: hlighColId];
       listIconSize = DEFAULT_LIST_ICON_SIZE;
+      /* A folder with no saved options names today and yesterday, as one
+       * whose options were saved with the defaults does. */
+      usesRelativeDates = YES;
       folderSizes = [NSMutableDictionary new];
       hiddenColumnWidths = [NSMutableDictionary new];
       columnDirections = [NSMutableDictionary new];
@@ -867,8 +880,6 @@ static NSString *defaultColumns = @"{ \
                                       ? NSRightTextAlignment : NSLeftTextAlignment];
   [(FSNListHeaderCell *)[column headerCell] setLeadingInset: LIST_HEADER_INSET_LEFT
                                               trailingInset: LIST_HEADER_INSET_RIGHT];
-  [column setMinWidth: minwidth];
-  [column setWidth: width];
 
   switch(type)
     {
@@ -876,7 +887,7 @@ static NSString *defaultColumns = @"{ \
       [[column headerCell] setStringValue: NSLocalizedStringFromTableInBundle(@"Name", nil, [NSBundle bundleForClass:[FSNode class]], @"")];
       break;
     case FSNInfoKindType:
-      [[column headerCell] setStringValue: NSLocalizedStringFromTableInBundle(@"Type", nil, [NSBundle bundleForClass:[FSNode class]], @"")];
+      [[column headerCell] setStringValue: NSLocalizedStringFromTableInBundle(@"Kind", nil, [NSBundle bundleForClass:[FSNode class]], @"")];
       break;
     case FSNInfoDateType:
       [[column headerCell] setStringValue: NSLocalizedStringFromTableInBundle(@"Date Modified", nil, [NSBundle bundleForClass:[FSNode class]], @"")];
@@ -916,6 +927,12 @@ static NSString *defaultColumns = @"{ \
       break;
     }
 
+  /* No column gets so narrow that its title is cut, whatever the
+   * language makes of it. */
+  minwidth = MAX (minwidth, ceil ([[column headerCell] cellSize].width));
+  [column setMinWidth: minwidth];
+  [column setWidth: MAX (width, minwidth)];
+
   [listView addTableColumn: column];
   RELEASE (column);
   [self updateNameHeaderInset];
@@ -940,11 +957,158 @@ static NSString *defaultColumns = @"{ \
   if ([listView tableColumnWithIdentifier: descId] != nil)
     return;
 
-  NSMutableDictionary *info = [NSMutableDictionary dictionary];
-  [info setObject: descId forKey: @"identifier"];
-  [info setObject: [NSNumber numberWithFloat: 200] forKey: @"width"];
-  [info setObject: [NSNumber numberWithFloat: 50] forKey: @"minwidth"];
-  [self addColumn: info];
+  [self addColumn: [self defaultColumnInfoForType: FSNInfoDescriptionType]];
+}
+
+/* Takes up to excess off the column's width, not below floor; returns what
+ * is left to take. */
+static CGFloat
+narrowColumn(NSTableColumn *column, CGFloat floor, CGFloat excess)
+{
+  CGFloat give;
+
+  if (column == nil)
+    {
+      return excess;
+    }
+  give = MIN (excess, [column width] - MAX (floor, [column minWidth]));
+  if (give <= 0)
+    {
+      return excess;
+    }
+  [column setWidth: [column width] - give];
+  return excess - give;
+}
+
+/* A folder that has no columns of its own shows all of the default ones
+ * when they can fit: they give up width to the view.  Widths the user set
+ * and the folder saved are kept as they are.  Description gives first, being
+ * empty for most items; Name next, being the column that most often ends up
+ * wider than it needs, but only down to a width that still shows most
+ * names; the others then give in proportion to what they have above their
+ * minimums, and only after them Name gives the rest.  No column goes below
+ * its minimum: a view too narrow for those scrolls sideways instead. */
+- (void)fitColumnsToView
+{
+  NSView *clip = [listView superview];
+  NSArray *columns = [listView tableColumns];
+  NSUInteger count = [columns count];
+  NSTableColumn *name = [listView tableColumnWithIdentifier:
+                                    [NSNumber numberWithInt: FSNInfoNameType]];
+  NSTableColumn *description = [listView tableColumnWithIdentifier:
+                                  [NSNumber numberWithInt: FSNInfoDescriptionType]];
+  CGFloat excess, slack = 0;
+  NSUInteger i;
+
+  if ([clip isKindOfClass: [NSClipView class]] == NO || count == 0)
+    {
+      return;
+    }
+  [listView tile];
+  /* Shows or hides the vertical scroller for the rows there are now. */
+  [[listView enclosingScrollView] tile];
+  excess = NSMaxX ([listView rectOfColumn: count - 1]) - NSWidth ([clip bounds]);
+  if (excess <= 0)
+    {
+      ASSIGN (fittedWidths, [self columnWidths]);
+      fittedClipWidth = NSWidth ([clip bounds]);
+      return;
+    }
+
+  excess = narrowColumn (description, 0, excess);
+  excess = narrowColumn (name, LIST_NAME_COMFORTABLE_WIDTH, excess);
+
+  for (i = 0; i < count; i++)
+    {
+      NSTableColumn *c = [columns objectAtIndex: i];
+
+      if (c != name)
+        {
+          slack += MAX ([c width] - [c minWidth], 0);
+        }
+    }
+  if (excess > 0 && slack > 0)
+    {
+      CGFloat share = MIN (excess / slack, 1.0);
+
+      for (i = 0; i < count; i++)
+        {
+          NSTableColumn *c = [columns objectAtIndex: i];
+
+          if (c != name && [c width] > [c minWidth])
+            {
+              [c setWidth: [c width] - ([c width] - [c minWidth]) * share];
+            }
+        }
+      excess -= slack * share;
+    }
+  narrowColumn (name, 0, excess);
+  ASSIGN (fittedWidths, [self columnWidths]);
+  fittedClipWidth = NSWidth ([clip bounds]);
+}
+
+/* The columns in their order, with the widths of all but the last, which
+ * the table itself sizes to the view (-sizeLastColumnToFit) and so tells
+ * nothing of the user. */
+- (NSArray *)columnWidths
+{
+  NSArray *columns = [listView tableColumns];
+  NSMutableArray *widths = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [columns count]; i++)
+    {
+      NSTableColumn *column = [columns objectAtIndex: i];
+
+      [widths addObject: [column identifier]];
+      if (i + 1 < [columns count])
+        {
+          [widths addObject: [NSNumber numberWithFloat: [column width]]];
+        }
+    }
+  return widths;
+}
+
+/* Whether the columns are still as the last fit left them: nobody moved
+ * or resized them since. */
+- (BOOL)columnsAreAsFitted
+{
+  return fittedWidths != nil && [fittedWidths isEqual: [self columnWidths]];
+}
+
+/* Rows that come in later, as search results do, can make the list scroll
+ * and take the width of the scroller: columns that are still as the last
+ * fit left them are fitted again.  Ones the user resized are left alone. */
+- (void)refitColumnsIfUntouched
+{
+  if ([self columnsAreAsFitted])
+    {
+      [self fitColumnsToView];
+    }
+}
+
+/* A view that changes width fits columns the user did not resize afresh,
+ * from their default widths: the room a growing window gains goes back to
+ * the columns that gave it up, not all to the last one. */
+- (void)refitColumnsToNewWidth
+{
+  NSTableColumn *column;
+
+  /* Fitting tiles the scroll view, which tells of a change of size too. */
+  if (fittingColumns || [self columnsAreAsFitted] == NO
+      || NSWidth ([[listView superview] bounds]) == fittedClipWidth)
+    {
+      return;
+    }
+  fittingColumns = YES;
+  for (column in [listView tableColumns])
+    {
+      NSDictionary *info = [self defaultColumnInfoForType: [[column identifier] intValue]];
+
+      [column setWidth: [[info objectForKey: @"width"] floatValue]];
+    }
+  [self fitColumnsToView];
+  fittingColumns = NO;
 }
 
 - (void)removeColumnWithIdentifier:(NSNumber *)identifier
@@ -1181,6 +1345,25 @@ static NSString *defaultColumns = @"{ \
   sortAscending = [ascending boolValue];
 }
 
+/* Name, Date Modified, Size and Type, at their default widths. */
+- (NSDictionary *)defaultColumnsInfo
+{
+  static const NSInteger order[] = { FSNInfoNameType, FSNInfoDateType,
+                                     FSNInfoSizeType, FSNInfoKindType };
+  NSMutableDictionary *cols = [NSMutableDictionary dictionary];
+  NSUInteger i;
+
+  for (i = 0; i < sizeof(order) / sizeof(order[0]); i++)
+    {
+      NSMutableDictionary *col = [[self defaultColumnInfoForType: order[i]] mutableCopy];
+
+      [col setObject: [NSNumber numberWithUnsignedInteger: i] forKey: @"position"];
+      [cols setObject: col forKey: [NSNumber numberWithInteger: order[i]]];
+      RELEASE (col);
+    }
+  return cols;
+}
+
 - (NSDictionary *)defaultColumnInfoForType:(NSInteger)type
 {
   float width = 80.0, minwidth = 80.0;
@@ -1194,10 +1377,19 @@ static NSString *defaultColumns = @"{ \
     case FSNInfoDateType:
     case FSNListColumnTypeDateCreated:
     case FSNListColumnTypeDateLastOpened:
-      width = 120.0;
       minwidth = 120.0;
+      width = MAX (minwidth, [self widestDateWidthForColumnType: type]);
+      break;
+    case FSNInfoSizeType:
+      /* A size is never cut, so the column keeps room for the longest. */
+      minwidth = MAX (minwidth, [self widestSizeWidth]);
+      width = minwidth;
       break;
     case FSNInfoKindType:
+      /* Kind names run to "Plain Text Document" and longer. */
+      width = 160.0;
+      minwidth = 80.0;
+      break;
     case FSNInfoParentType:
     case FSNInfoExtendedType:
       width = 90.0;
@@ -1233,6 +1425,64 @@ static NSString *defaultColumns = @"{ \
   return listFont ? listFont : [NSFont systemFontOfSize: DEFAULT_LIST_TEXT_SIZE];
 }
 
+/* A date column wide enough for its longest dates, those of a two digit
+ * afternoon hour, named or numeric, so a new list does not drop the time
+ * of some dates and not others.  Measured, as the wording, the clock and
+ * the font are the language's and the user's. */
+- (CGFloat)widestDateWidthForColumnType:(NSInteger)type
+{
+  NSTimeZone *zone = [NSTimeZone localTimeZone];
+  NSCalendarDate *now = [NSCalendarDate calendarDate];
+  NSCalendarDate *before = [now dateByAddingYears: 0 months: 0 days: -1
+                                            hours: 0 minutes: 0 seconds: 0];
+  NSArray *samples = [NSArray arrayWithObjects:
+    [NSCalendarDate dateWithYear: [before yearOfCommonEra] month: [before monthOfYear]
+                             day: [before dayOfMonth] hour: 12 minute: 58 second: 0
+                        timeZone: zone],
+    [NSCalendarDate dateWithYear: 2026 month: 12 day: 28 hour: 12 minute: 58 second: 0
+                        timeZone: zone],
+    nil];
+  NSMutableArray *texts = [NSMutableArray array];
+
+  for (NSDate *date in samples)
+    {
+      [texts addObject: [[self class] descriptionOfDate: date
+                                             relativeTo: now
+                                          relativeNames: YES]];
+    }
+  return [self widthOfWidestText: texts forColumnType: type];
+}
+
+/* A size column wide enough for the longest sizes in the language: an
+ * empty file ("Zero bytes"), a few hundred bytes, and three digits or a
+ * fraction of a unit. */
+- (CGFloat)widestSizeWidth
+{
+  static const unsigned long long sizes[] = { 0, 999, 999000, 99900000 };
+  NSMutableArray *texts = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++)
+    {
+      [texts addObject: FSNFinderSizeDescription (sizes[i], nil)];
+    }
+  return [self widthOfWidestText: texts forColumnType: FSNInfoSizeType];
+}
+
+/* The width the column's cells need to show the longest of the texts uncut. */
+- (CGFloat)widthOfWidestText:(NSArray *)texts forColumnType:(NSInteger)type
+{
+  FSNTextCell *cell = [self dataCellForColumnType: type];
+  CGFloat widest = 0;
+
+  for (NSString *text in texts)
+    {
+      [cell setStringValue: text];
+      widest = MAX (widest, [cell cellSize].width);
+    }
+  return ceil (widest);
+}
+
 - (FSNTextCell *)dataCellForColumnType:(NSInteger)type
 {
   FSNListCell *cell = AUTORELEASE ([[FSNListCell alloc] init]);
@@ -1253,6 +1503,12 @@ static NSString *defaultColumns = @"{ \
       if (type == FSNInfoSizeType)
         {
           [cell setAlignment: NSRightTextAlignment];
+        }
+      /* A kind, a comment or a description reads from its start; dates
+       * and sizes are shortened in their own way. */
+      else if (COLUMN_TYPE_IS_DATE (type) == NO)
+        {
+          [cell setCutsAtEnd: YES];
         }
     }
   return cell;
@@ -1332,7 +1588,7 @@ compareOptional(id a, id b)
     {
       return [[folderSizes objectForKey: [nd path]] unsignedLongLongValue];
     }
-  return FSNAllocatedSizeOfPath ([nd path]);
+  return [rep allocatedSize];
 }
 
 - (NSComparisonResult)compareRep:(FSNListViewNodeRep *)r1
@@ -1413,7 +1669,7 @@ compareOptional(id a, id b)
 
   if ([nd isDirectory] == NO)
     {
-      return FSNFinderSizeDescription (FSNAllocatedSizeOfPath ([nd path]), nil);
+      return FSNFinderSizeDescription ([rep allocatedSize], nil);
     }
   /* A package is one thing to the user, so Finder sizes it without being
    * asked to size every folder. */
@@ -2036,13 +2292,20 @@ compareOptional(id a, id b)
  * keep selected what still is a row. */
 - (void)reloadRowsKeepingSelection
 {
+  [self sortRowsKeepingSelection];
+  [self enqueueUndecoratedReps];
+}
+
+/* The table shows the rows in order, with the same ones selected: read
+ * before the sort, as the table's selection is by row number. */
+- (void)sortRowsKeepingSelection
+{
   NSArray *selected = [self selectedReps];
 
   [self sortNodeReps];
   [listView deselectAll: self];
   [listView reloadData];
   [self selectReps: selected];
-  [self enqueueUndecoratedReps];
 }
 
 - (void)setRep:(FSNListViewNodeRep *)rep expanded:(BOOL)flag
@@ -2134,7 +2397,9 @@ compareOptional(id a, id b)
   rep = [selected objectAtIndex: 0];
   if (inward)
     {
-      if ([self isRepExpandable: rep] && [self isRepExpanded: rep] == NO)
+      /* Option opens every level below too, even when the folder itself
+         is open already. */
+      if ([self isRepExpandable: rep] && ([self isRepExpanded: rep] == NO || recursively))
         {
           [self setRep: rep expanded: YES recursively: recursively];
           return;
@@ -2186,11 +2451,7 @@ compareOptional(id a, id b)
     }
   else if ([event isEqual: @"GWFileDeletedInWatchedDirectory"])
     {
-      for (i = 0; i < [files count]; i++)
-        {
-          [rowModel removeItemWithKey:
-                      [path stringByAppendingPathComponent: [files objectAtIndex: i]]];
-        }
+      [rowModel removeItemsWithKeys: [path stringsByAppendingPaths: files]];
     }
   else if ([event isEqual: @"GWFileCreatedInWatchedDirectory"])
     {
@@ -2489,6 +2750,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   NSDictionary *colsDescr;
   NSArray *nodes;
   BOOL keepinfo;
+  BOOL usesDefaults = NO;
+  BOOL fitsColumns = NO;
 
   BOOL sameNode = (node && [node isEqual: anode]);
 
@@ -2512,9 +2775,10 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	  colsInfo = [info objectForKey: @"list_view_columns"];
 	}
 
-      if ((colsInfo == nil) || ([colsInfo count] == 0))
+      usesDefaults = ((colsInfo == nil) || ([colsInfo count] == 0));
+      if (usesDefaults)
 	{
-	  colsInfo = [defaultColumns propertyList];
+	  colsInfo = [self defaultColumnsInfo];
 	}
 
       colsDescr = [self columnsDescription];
@@ -2523,7 +2787,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	{
       [self createColumns: colsInfo];
       [self addDescriptionColumn];
-
+      fitsColumns = usesDefaults;
 	}
       else if ([colsDescr isEqual: colsInfo] == NO)
 	{
@@ -2534,12 +2798,13 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 	  [self createColumns: colsInfo];
           [self addDescriptionColumn];
+          fitsColumns = usesDefaults;
 	}
     }
 
   [listView deselectAll: self];
 
-  nodes = [anode lazySubNodes];
+  nodes = [self subnodesToShowOfNode:anode];
   [nodeReps removeAllObjects];
   generation++;   /* pending loader items for the old contents are stale */
 
@@ -2550,6 +2815,16 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   [self sortNodeReps];
   [self watchExpandedFolders];
   [listView reloadData];
+  /* Fitted with the rows in: a list taller than the view loses the width
+   * of its vertical scroller. */
+  if (fitsColumns)
+    {
+      [self fitColumnsToView];
+    }
+  else if (keepinfo == NO)
+    {
+      DESTROY (fittedWidths);
+    }
   [self enqueueUndecoratedReps];
   [self startSizeCalculation];
 
@@ -2557,32 +2832,71 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   [self selectionDidChange];
 }
 
+- (NSArray *)subnodesToShowOfNode:(FSNode *)anode
+{
+  return [anode lazySubNodes];
+}
+
+- (void)addRowsForNodes:(NSArray *)nodes
+{
+  NSString *root = [rowModel rootKey];
+  FSNIconLoader *loader = [FSNIconLoader sharedLoader];
+  NSUInteger i;
+
+  if (root == nil || [nodes count] == 0) {
+    return;
+  }
+  for (i = 0; i < [nodes count]; i++) {
+    FSNode *anode = [nodes objectAtIndex:i];
+    FSNListViewNodeRep *rep;
+
+    if ([rowModel itemWithKey:[anode path]] != nil) {
+      continue;
+    }
+    rep = [self newRepForSubnode:anode];
+    if (rep != nil) {
+      [rowModel addChild:rep toKey:root];
+      [loader enqueueNode:anode client:self urgent:NO];
+      RELEASE(rep);
+    }
+  }
+  /* The rows shown already stay what they were, and so do their icons
+   * still loading: only the new rows are queued, not every row again for
+   * each batch of a search. */
+  [self sortRowsKeepingSelection];
+  [self refitColumnsIfUntouched];
+}
+
+- (void)removeRowsForPaths:(NSArray *)paths
+{
+  if ([[rowModel removeItemsWithKeys:paths] count] > 0) {
+    [self reloadRowsKeepingSelection];
+    [self selectionDidChange];
+  }
+}
+
 - (NSDictionary *)readNodeInfo
 {
-  FSNode *infoNode = [self infoNode];
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [infoNode path]];
-  NSDictionary *nodeDict = [defaults dictionaryForKey: prefsname];
+  NSDictionary *nodeDict = FSNFolderViewSettings ([self infoNode]);
+  id entry;
 
-  if (nodeDict)
+  if (nodeDict == nil)
     {
-      id entry = [nodeDict objectForKey: @"hligh_table_col"];
-      hlighColId = entry ? [entry intValue] : hlighColId;
+      return nil;
+    }
 
-      entry = [nodeDict objectForKey: @"hligh_table_asc"];
-      sortAscending = entry ? [entry boolValue]
-                            : [self defaultAscendingForColumnType: hlighColId];
+  entry = [nodeDict objectForKey: @"hligh_table_col"];
+  hlighColId = entry ? [entry intValue] : hlighColId;
 
-      entry = [nodeDict objectForKey: @"ext_info_type"];
+  entry = [nodeDict objectForKey: @"hligh_table_asc"];
+  sortAscending = entry ? [entry boolValue]
+                        : [self defaultAscendingForColumnType: hlighColId];
 
-      if (entry)
-	{
-	  NSArray *availableTypes = [[FSNodeRep sharedInstance] availableExtendedInfoNames];
-
-	  if ([availableTypes containsObject: entry]) {
-	    ASSIGN (extInfoType, entry);
-	  }
-	}
+  entry = [[FSNodeRep sharedInstance]
+            validExtendedInfoName: [nodeDict objectForKey: @"ext_info_type"]];
+  if (entry)
+    {
+      ASSIGN (extInfoType, entry);
     }
 
   return nodeDict;
@@ -2590,42 +2904,38 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk
 {
-  CREATE_AUTORELEASE_POOL(arp);
   FSNode *infoNode = [self infoNode];
-  NSMutableDictionary *updatedInfo = nil;
+  NSMutableDictionary *updatedInfo = FSNFolderViewSettingsToChange (infoNode);
 
-  if ([infoNode isValid])
+  if (updatedInfo == nil)
     {
-      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [infoNode path]];
-
-      NSDictionary *prefs = [defaults dictionaryForKey: prefsname];
-      if (prefs)
-        updatedInfo = [prefs mutableCopy];
-      else
-        updatedInfo = [NSMutableDictionary new];
-
-      [updatedInfo setObject: [self columnsDescription]
-		      forKey: @"list_view_columns"];
-
-      [updatedInfo setObject: [NSNumber numberWithInt: hlighColId]
-		      forKey: @"hligh_table_col"];
-
-      [updatedInfo setObject: [NSNumber numberWithBool: sortAscending]
-		      forKey: @"hligh_table_asc"];
-
-      if (extInfoType)
-	{
-	  [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
-	}
-
-      if (ondisk)
-        [defaults setObject: updatedInfo forKey: prefsname];
+      return nil;
     }
 
-  RELEASE (arp);
+  /* Widths the view fitted to its window are not the user's: kept,
+   * they would hold the folder at them in a window of any width. */
+  if ([self columnsAreAsFitted])
+    {
+      [updatedInfo removeObjectForKey: @"list_view_columns"];
+    }
+  else
+    {
+      [updatedInfo setObject: [self columnsDescription] forKey: @"list_view_columns"];
+    }
 
-  return (AUTORELEASE (updatedInfo));
+  [updatedInfo setObject: [NSNumber numberWithInt: hlighColId] forKey: @"hligh_table_col"];
+  [updatedInfo setObject: [NSNumber numberWithBool: sortAscending] forKey: @"hligh_table_asc"];
+
+  if (extInfoType)
+    {
+      [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
+    }
+
+  if (ondisk)
+    {
+      FSNSaveFolderViewSettings (updatedInfo, infoNode);
+    }
+  return updatedInfo;
 }
 
 - (void)reloadContents
@@ -2694,28 +3004,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (void)reloadFromNode:(FSNode *)anode
 {
-  if ([node isEqual: anode])
-    {
-      [self reloadContents];
-
-    }
-  else if ([node isSubnodeOfNode: anode])
-    {
-      NSArray *components = [FSNode nodeComponentsFromNode: anode toNode: node];
-      NSUInteger i;
-
-      for (i = 0; i < [components count]; i++)
-	{
-	  FSNode *component = [components objectAtIndex: i];
-
-	  if ([component isValid] == NO)
-	    {
-	      component = [FSNode nodeWithPath: [component parentPath]];
-	      [self showContentsOfNode: component];
-	      break;
-	    }
-	}
-    }
+  FSNReloadShownNodeFrom (self, node, anode);
 }
 
 - (FSNode *)baseNode
@@ -2754,120 +3043,74 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 - (void)nodeContentsDidChange:(NSDictionary *)info
 {
   NSString *operation = [info objectForKey: @"operation"];
-  NSString *source = [info objectForKey: @"source"];
-  NSString *destination = [info objectForKey: @"destination"];
-  NSArray *files = [info objectForKey: @"files"];
   NSString *ndpath = [node path];
-  BOOL needsreload = NO;
+  NSArray *removed, *arrived;
   NSUInteger i;
 
   [self stopRepNameEditing];
 
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
-    {
-      files = [NSArray arrayWithObject: [source lastPathComponent]];
-      source = [source stringByDeletingLastPathComponent];
-    }
-
-  if (([ndpath isEqual: source] == NO) && ([ndpath isEqual: destination] == NO))
+  if (FSNOperationChangesInFolder (info, ndpath, &removed, &arrived) == NO)
     {
       [self reloadContents];
       return;
     }
 
-  if ([ndpath isEqual: source])
+  for (i = 0; i < [removed count]; i++)
     {
-      if ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceDestroyOperation]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]) {
-
-	if ([operation isEqual: NSWorkspaceRecycleOperation]) {
-	  files = [info objectForKey: @"origfiles"];
-	}
-
-	for (i = 0; i < [files count]; i++)
-	  {
-	    NSString *fname = [files objectAtIndex: i];
-	    FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	    [self removeRepOfSubnode: subnode];
-	  }
-	needsreload = YES;
-      }
+      [self removeRepOfSubnode: [FSNode nodeWithRelativePath: [removed objectAtIndex: i]
+                                                       parent: node]];
     }
 
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
+  for (i = 0; i < [arrived count]; i++)
     {
-      files = [NSArray arrayWithObject: [destination lastPathComponent]];
-      destination = [destination stringByDeletingLastPathComponent];
-    }
+      FSNode *subnode = [FSNode nodeWithRelativePath: [arrived objectAtIndex: i] parent: node];
+      FSNListViewNodeRep *rep = [self repOfSubnode: subnode];
 
-  if ([ndpath isEqual: destination]
-      && ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceCopyOperation]
-	  || [operation isEqual: NSWorkspaceLinkOperation]
-	  || [operation isEqual: NSWorkspaceDuplicateOperation]
-	  || [operation isEqual: @"WorkspaceCreateDirOperation"]
-	  || [operation isEqual: @"WorkspaceCreateFileOperation"]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]))
-    {
-
-      if ([operation isEqual: NSWorkspaceRecycleOperation])
+      if (rep)
 	{
-	  files = [info objectForKey: @"files"];
+	  [rep setNode: subnode];
 	}
-
-      for (i = 0; i < [files count]; i++)
+      else
 	{
-	  NSString *fname = [files objectAtIndex: i];
-	  FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	  FSNListViewNodeRep *rep = [self repOfSubnode: subnode];
-
-	  if (rep)
-	    {
-	      [rep setNode: subnode];
-	    }
-	  else
-	    {
-	      [self addRepForSubnode: subnode];
-	    }
+	  [self addRepForSubnode: subnode];
 	}
-      needsreload = YES;
     }
 
   [self checkLockedReps];
 
-  if (needsreload)
+  if ([removed count] > 0 || [arrived count] > 0)
     {
       [self sortNodeReps];
       [listView reloadData];
 
-      if ([[listView window] isKeyWindow])
+      if ([[listView window] isKeyWindow] && [arrived count] > 0
+          && ([operation isEqual: @"WorkspaceRenameOperation"]
+              || FSNOperationNamesArrival (operation)))
 	{
-	  if ([operation isEqual: @"WorkspaceRenameOperation"]
-	      || [operation isEqual: @"WorkspaceCreateDirOperation"]
-	      || [operation isEqual: @"WorkspaceCreateFileOperation"])
+	  NSString *fpath = [ndpath stringByAppendingPathComponent: [arrived objectAtIndex: 0]];
+	  FSNListViewNodeRep *rep = [self repOfSubnodePath: fpath];
+
+	  if (rep)
 	    {
-	      NSString *fname = [files objectAtIndex: 0];
-	      NSString *fpath = [destination stringByAppendingPathComponent: fname];
-	      FSNListViewNodeRep *rep = [self repOfSubnodePath: fpath];
+	      NSUInteger index = [nodeReps indexOfObjectIdenticalTo: rep];
 
-	      if (rep)
-		{
-		  NSUInteger index = [nodeReps indexOfObjectIdenticalTo: rep];
-
-		  [self selectReps: [NSArray arrayWithObject: rep]];
-		  [listView scrollRowToVisible: index];
-		}
+	      [self selectReps: [NSArray arrayWithObject: rep]];
+	      [listView scrollRowToVisible: index];
 	    }
 	}
     }
 
+  [self selectItemsBroughtInBy: info];
+
   [listView setNeedsDisplay: YES];
   [self selectionDidChange];
+}
+
+/* Items pasted, dropped, duplicated or put back into the folder shown come
+ * up selected, so the user sees at once what arrived. */
+- (void)selectItemsBroughtInBy:(NSDictionary *)opinfo
+{
+  FSNSelectItemsBroughtIn (self, [node path], opinfo);
 }
 
 - (void)watchedPathChanged:(NSDictionary *)info
@@ -2875,6 +3118,9 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   NSString *event = [info objectForKey: @"event"];
   NSArray *files = [info objectForKey: @"files"];
   NSString *ndpath = [node path];
+  /* Taken before rows go: the table's selected rows are counted in the
+   * rows as they were. */
+  NSArray *selected = [self selectedReps];
   BOOL needsreload = NO;
   int i;
 
@@ -2917,8 +3163,11 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
   [self sortNodeReps];
   if (needsreload)
     {
+      /* What comes and goes beside the selection, a folder's settings
+       * written when its view changes too, leaves it as it is. */
       [listView deselectAll: self];
       [listView reloadData];
+      [self selectReps: selected];
     }
   [listView setNeedsDisplay: YES];
   [self selectionDidChange];
@@ -3146,18 +3395,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (void)selectRepsOfPaths:(NSArray *)paths
 {
-  NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
-  NSUInteger i;
-
-  for (i = 0; i < [nodeReps count]; i++)
-    {
-      FSNListViewNodeRep *rep = [nodeReps objectAtIndex: i];
-
-      if ([paths containsObject: [[rep node] path]])
-	{
-	  [set addIndex: i];
-	}
-    }
+  NSIndexSet *set = FSNIndexesOfRepsAtPaths (nodeReps, paths);
 
   if ([set count])
     {
@@ -3264,22 +3502,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
    actually showing can fly: an item in another folder has no rect here. */
 - (NSArray *)flightSourcesForPaths:(NSArray *)paths
 {
-  NSMutableArray *matched = [NSMutableArray arrayWithCapacity: [paths count]];
-  NSUInteger i;
-
-  if (paths == nil)
-    return matched;
-
-  for (i = 0; i < [nodeReps count]; i++)
-    {
-      FSNListViewNodeRep *rep = [nodeReps objectAtIndex: i];
-      NSString *path = [[rep node] path];
-
-      if (path != nil && [paths containsObject: path])
-        [matched addObject: rep];
-    }
-
-  return [self flightSourcesForReps: matched];
+  return [self flightSourcesForReps:
+                 [nodeReps objectsAtIndexes: FSNIndexesOfRepsAtPaths (nodeReps, paths)]];
 }
 
 - (NSArray *)flightSourcesForReps:(NSArray *)reps
@@ -3388,7 +3612,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
       return NO;
     }
 
-  if ([node isWritable] == NO)
+  if ([node isWritableWithAuthorization] == NO)
     {
       return NO;
     }
@@ -3454,8 +3678,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
     {
       FSNListViewNodeRep *rep = [nodeReps objectAtIndex: row];
       FSNode *nd = [rep node];
-      BOOL canedit = (([rep isLocked] == NO) && ([nd isMountPoint] == NO)
-		      && ([nd isNameLocked] == NO));
+      BOOL canedit =
+          (([rep isLocked] == NO) && [[FSNRenameController sharedController] canRenameNode:nd]);
 
       if (canedit)
 	{
@@ -3466,9 +3690,11 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 	  float fnheight = [fsnodeRep heightOfFont: edfont];
 
 	  /* Over the name: past the row's indent and icon, as the cell
-	   * draws them (FSNListCell, FSNTextCell). */
+	   * draws them (FSNListCell, FSNTextCell).  The icon's place, not
+	   * its image: a row not drawn yet, such as a new folder's, has no
+	   * image loaded. */
 	  float xshift = FSNListIconXForDepth ([self depthOfRep: rep])
-	    + [[rep icon] size].width + 2;
+	    + listIconSize + 2;
 
 	  r.origin.y += ((r.size.height - fnheight) / 2);
 	  r.size.height = fnheight;
@@ -3664,13 +3890,6 @@ doCommandBySelector:(SEL)command
 
 	  sourcePaths = [pbDict objectForKey: @"paths"];
 	}
-      else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
       else
 	{
 	  return NSDragOperationNone;
@@ -3681,7 +3900,7 @@ doCommandBySelector:(SEL)command
 	return NSDragOperationNone;
       }
 
-      if ([node isWritable] == NO)
+      if ([node isWritableWithAuthorization] == NO)
 	{
 	  return NSDragOperationNone;
 	}
@@ -3731,7 +3950,7 @@ doCommandBySelector:(SEL)command
 		    {
 		      NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		      if ([[nd name] isEqual: fname]) {
+		      if ([[nd lastPathComponent] isEqual: fname]) {
 			return NSDragOperationNone;
 		      }
 		    }
@@ -3914,17 +4133,6 @@ doCommandBySelector:(SEL)command
 
           [desktopApp concludeRemoteFilesDragOperation: pbData
                                            atLocalPath: [node path]];
-          isDragTarget = NO;
-          dndTarget = nil;
-          dndValidRect = NSZeroRect;
-          return;
-        }
-      if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-        {
-          NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-          [desktopApp lsfolderDragOperation: pbData
-                            concludedAtPath: [node path]];
           isDragTarget = NO;
           dndTarget = nil;
           dndValidRect = NSZeroRect;
@@ -4158,6 +4366,16 @@ doCommandBySelector:(SEL)command
   return (value == [NSNull null]) ? nil : value;
 }
 
+- (unsigned long long)allocatedSize
+{
+  if (hasAllocatedSize == NO)
+    {
+      allocatedSize = FSNAllocatedSizeOfPath ([node path]);
+      hasAllocatedSize = YES;
+    }
+  return allocatedSize;
+}
+
 - (NSImage *)icon
 {
   return icon;
@@ -4240,6 +4458,7 @@ doCommandBySelector:(SEL)command
     }
   DESTROY (tagColor);
   [lazyValues removeAllObjects];
+  hasAllocatedSize = NO;
   [self setLocked: [node isLocked]];
 }
 
@@ -4489,7 +4708,7 @@ doCommandBySelector:(SEL)command
   isDragTarget = NO;
 
   if (isLocked || ([node isDirectory] == NO)
-      || [node isPackage] || ([node isWritable] == NO))
+      || [node isPackage] || ([node isWritableWithAuthorization] == NO))
     {
       return NSDragOperationNone;
     }
@@ -4520,14 +4739,6 @@ doCommandBySelector:(SEL)command
   else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
     {
       NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-
-    }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
       NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
 
       sourcePaths = [pbDict objectForKey: @"paths"];
@@ -4589,7 +4800,7 @@ doCommandBySelector:(SEL)command
 	      {
 		NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		if ([[nd name] isEqual: fname])
+		if ([[nd lastPathComponent] isEqual: fname])
 		  {
 		    return NSDragOperationNone;
 		  }
@@ -4647,14 +4858,6 @@ doCommandBySelector:(SEL)command
 				       atLocalPath: [node path]];
       return;
 
-    }
-  else if ([[pb types] containsObject: @"GWLSFolderPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWLSFolderPboardType"];
-
-      [desktopApp lsfolderDragOperation: pbData
-			concludedAtPath: [node path]];
-      return;
     }
 
   sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
@@ -4765,7 +4968,21 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 @end
 
 
+/* Sent by NSTableView itself when the clip view it is in changes size. */
+@interface NSTableView (FSNSuperviewFrame)
+- (void)superviewFrameChanged:(NSNotification *)notification;
+@end
+
+@interface FSNListView () <FSNSelectionKeyView>
+@end
+
 @implementation FSNListView
+
+- (void)superviewFrameChanged:(NSNotification *)notification
+{
+  [super superviewFrameChanged: notification];
+  [dsource refitColumnsToNewWidth];
+}
 
 /* The row height depends on the window's scale factor (see -rowHeight):
  * it is applied again when the view gets a window and when that window
@@ -4822,35 +5039,14 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
 - (NSPoint)scrollPosition
 {
-  NSRect visible = [self visibleRect];
-  NSRect all = [self bounds];
-
-  return NSMakePoint(NSMinX(visible) - NSMinX(all),
-                     [self isFlipped] ? NSMinY(visible) - NSMinY(all)
-                                      : NSMaxY(all) - NSMaxY(visible));
+  return FSNScrollPositionOfView (self);
 }
 
 - (void)applySavedScroll
 {
-  NSScrollView *scroll = [self enclosingScrollView];
-  NSClipView *clip = [scroll contentView];
-  NSRect all = [self bounds];
-  NSSize visible = [clip bounds].size;
-  CGFloat x, top, y;
-
-  if (clip == nil)
-    {
-      return;
-    }
-
-  x = MIN (MAX (_savedScroll.x, 0), MAX (NSWidth (all) - visible.width, 0));
-  top = MIN (MAX (_savedScroll.y, 0), MAX (NSHeight (all) - visible.height, 0));
-  y = [self isFlipped] ? NSMinY (all) + top : NSMaxY (all) - top - visible.height;
-
   /* Not the user scrolling, so it must not end the hold on the position. */
   _applyingScroll = YES;
-  [clip scrollToPoint: [clip constrainScrollPoint: NSMakePoint (NSMinX (all) + x, y)]];
-  [scroll reflectScrolledClipView: clip];
+  FSNScrollViewToPosition (self, _savedScroll);
   _applyingScroll = NO;
 }
 
@@ -4914,7 +5110,6 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
       [self registerForDraggedTypes: [NSArray arrayWithObjects:
                                                 NSFilenamesPboardType,
-					      @"GWLSFolderPboardType",
 					      @"GWRemoteFilenamesPboardType",
 					      NSURLPboardType,
 					      NSStringPboardType,
@@ -4922,6 +5117,16 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
     }
 
   return self;
+}
+
+- (void)setSideArrowsMoveSelection:(BOOL)flag
+{
+  _sideArrowsMoveSelection = flag;
+}
+
+- (BOOL)sideArrowsMoveSelection
+{
+  return _sideArrowsMoveSelection;
 }
 
 - (void)checkSize
@@ -4966,9 +5171,14 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
 #pragma mark - Selection
 
+- (FSNSelectionModel *)selectionModel
+{
+  return selectionModel;
+}
+
 - (NSString *)selectionModel:(FSNSelectionModel *)model nameOfItem:(id)item
 {
-  return [[(FSNListViewNodeRep *)item node] name];
+  return [[(FSNListViewNodeRep *)item node] displayName];
 }
 
 - (void)syncSelectionModel
@@ -5281,69 +5491,22 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
     }
 }
 
-- (void)scrollToEdge:(BOOL)top
-{
-  NSRect b = [self bounds];
-  BOOL atMaxY = (top != [self isFlipped]);
-
-  [self scrollRectToVisible: NSMakeRect(NSMinX(b), atMaxY ? NSMaxY(b) - 1 : NSMinY(b), 1, 1)];
-}
-
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
   NSUInteger flags = [theEvent modifierFlags];
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
-  unichar character = 0;
-  NSRect vRect, hiddRect;
-  NSPoint p;
-  float x, y, w, h;
-
-  if ([characters length] > 0)
-    {
-      character = [characters characterAtIndex: 0];
-    }
+  unichar character = [characters length] ? [characters characterAtIndex: 0] : 0;
 
   switch (character)
     {
-    case NSPageUpFunctionKey:
-      [dsource stopRepNameEditing];
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      y = p.y - vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
-      return;
-
-    case NSPageDownFunctionKey:
-      [dsource stopRepNameEditing];
-      vRect = [self visibleRect];
-      p = vRect.origin;
-      x = p.x;
-      y = p.y + vRect.size.height;
-      w = vRect.size.width;
-      h = vRect.size.height;
-      hiddRect = NSMakeRect(x, y, w, h);
-      [self scrollRectToVisible: hiddRect];
-      return;
-
-    /* Home and End only scroll; the selection stays. */
-    case NSHomeFunctionKey:
-      [self scrollToEdge: YES];
-      return;
-
-    case NSEndFunctionKey:
-      [self scrollToEdge: NO];
-      return;
-
     case NSUpArrowFunctionKey:
     case NSDownArrowFunctionKey:
       /* Command-Up and Command-Down open things, further up. */
       if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
+        {
+          break;
+        }
       if (flags & NSAlternateKeyMask)
         {
           [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
@@ -5363,64 +5526,33 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
      * and collapses them with the left one, the whole tree with option. */
     case NSRightArrowFunctionKey:
     case NSLeftArrowFunctionKey:
+      /* Command- and Control-arrows go back and forward in the window's
+         history, further up. */
+      if (flags & (NSCommandKeyMask | NSControlKeyMask))
+        {
+          break;
+        }
       [dsource stopRepNameEditing];
+      if (_sideArrowsMoveSelection)
+        {
+          [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
+            return [model moveInDirection: (character == NSLeftArrowFunctionKey)
+                                           ? FSNSelectionDirectionUp
+                                           : FSNSelectionDirectionDown
+                                   extend: extend];
+          }];
+          return;
+        }
       [dsource moveIntoSelection: (character == NSRightArrowFunctionKey)
                      recursively: (([theEvent modifierFlags] & NSAlternateKeyMask) != 0)];
       return;
 
-    case NSCarriageReturnCharacter:
-    case NSEnterCharacter:
-      {
-	NSArray *selected = [dsource selectedReps];
-
-	/* Return renames, as in the reference; opening is Command-Down and
-	   Command-O. */
-	if ([FSNRenamePolicy keyStartsRenaming: character
-				     modifiers: FSNSelectionModifiersFromEventFlags(flags)
-				selectionCount: [selected count]])
-	  {
-	    if ([[FSNRenameController sharedController]
-		  beginRenameOfRep: [selected lastObject] inHost: dsource] == NO)
-	      NSBeep();
-	    return;
-	  }
-	if (flags & (NSAlternateKeyMask | NSControlKeyMask))
-	  [dsource openSelectionInNewViewer: YES];
-	return;
-      }
-
-    /* Tab walks the names instead of leaving the view, as in the
-       reference, whose sidebar never takes the focus. */
-    case NSTabCharacter:
-    case NSBackTabCharacter:
-      if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model selectNextInNameOrder: (character == NSTabCharacter && extend == NO)];
-      }];
-      return;
-
-    case 0x01B: // Escape
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        [model resetTypeSelect];
-        return [model deselectAllItems];
-      }];
-      return;
-
     default:
+      if (FSNHandleContainerKey (self, dsource, theEvent))
+        {
+          return;
+        }
       break;
-    }
-
-  if (character >= 0x20 && character < 0xF700
-      && (flags & (NSCommandKeyMask | NSControlKeyMask)) == 0)
-    {
-      NSString *typed = characters;
-      NSTimeInterval when = [theEvent timestamp];
-
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model typeSelect: typed atTime: when];
-      }];
-      return;
     }
 
   [super keyDown: theEvent];
@@ -5583,6 +5715,11 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 - (void)watchedPathChanged:(NSDictionary *)info
 {
   [dsource watchedPathChanged: info];
+}
+
+- (void)selectItemsBroughtInBy:(NSDictionary *)opinfo
+{
+  [dsource selectItemsBroughtInBy: opinfo];
 }
 
 - (void)setShowType:(FSNInfoType)type

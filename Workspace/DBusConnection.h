@@ -17,6 +17,8 @@ typedef struct DBusMessage DBusMessage;
 @property (nonatomic, assign) void *connection; // DBusConnection pointer (opaque)
 @property (nonatomic, assign) BOOL connected;
 @property (nonatomic, strong) NSMutableDictionary *messageHandlers;
+/* The bus's socket while -watchForMessages waits on it. */
+@property (nonatomic, strong) NSFileHandle *messageHandle;
 
 + (GNUDBusConnection *)sessionBus;
 - (BOOL)connect;
@@ -37,6 +39,9 @@ typedef struct DBusMessage DBusMessage;
                   onService:(NSString *)serviceName
                  objectPath:(NSString *)objectPath;
 - (void)processMessages;
+/* Handles messages as they arrive, from the run loop of the main thread:
+ * the bus's socket wakes it, nothing polls. Calling it again does nothing. */
+- (void)watchForMessages;
 - (void *)rawConnection;
 - (int)getFileDescriptor;
 - (void)handleIncomingMessage:(DBusMessage *)message;

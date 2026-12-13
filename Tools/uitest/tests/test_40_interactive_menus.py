@@ -298,8 +298,12 @@ def test_open_new_viewer_via_menu():
         return True
     return False
 
+def search_shown():
+    """Whether a window shows a search; it is named after the search."""
+    return any(t.startswith('Searching') for t in client.get_window_titles())
+
 def test_open_find_via_menu():
-    """Open Finder via File menu."""
+    """Show a search via the File menu."""
     activate_workspace()
     
     click_menu('File', smooth=True)
@@ -316,7 +320,7 @@ def test_open_find_via_menu():
     user.click_smooth(x, 320)  # Approximate position for Find
     time.sleep(0.5)
     
-    result = client.window_exists('Finder')
+    result = search_shown()
     if result:
         close_current_window()
     return result
@@ -365,12 +369,12 @@ def test_shortcut_about():
     return result
 
 def test_shortcut_find():
-    """Open Finder with Cmd+F."""
+    """Show a search with Cmd+F."""
     activate_workspace()
     user.cmd('f')
     time.sleep(0.5)
     
-    result = client.window_exists('Finder')
+    result = search_shown()
     if result:
         close_current_window()
     return result

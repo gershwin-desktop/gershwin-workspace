@@ -11,7 +11,17 @@
 enum { NameContains, NameIs, NameNotContains, NameStarts, NameEnds };
 enum { SizeGreater, SizeLess };
 enum { KindIs, KindIsNot };
-enum { KindPlain, KindFolder, KindExecutable, KindLink, KindApplication };
+enum {
+  KindPlain,
+  KindFolder,
+  KindExecutable,
+  KindLink,
+  KindApplication,
+  KindImage,
+  KindMovie,
+  KindMusic,
+  KindDocument
+};
 enum { LabelIs, LabelIsNot };
 enum { TagIs, TagContains };
 enum { DateToday, DateWithin, DateBefore, DateAfter, DateExactly };
@@ -25,25 +35,28 @@ nameTerm(NSDictionary *c, NSString **why)
 {
   NSString *s = [c objectForKey: @"what"];
   int how = [[c objectForKey: @"how"] intValue];
+  NSString *mods;
 
-  /* Spotlight wildcards would change what the text means. */
+  /* Saved search wildcards would change what the text means. */
   if ([s rangeOfString: @"*"].location != NSNotFound
       || [s rangeOfString: @"\""].location != NSNotFound
       || [s rangeOfString: @"\\"].location != NSNotFound) {
     *why = NSLocalizedString(@"names with *, \" or \\", @"");
     return nil;
   }
+  /* "cd": without case and diacritics, as a search field matches. */
+  mods = [[c objectForKey:@"caseInsensitive"] boolValue] ? @"cd" : @"";
   switch (how) {
     case NameContains:
-      return [NSString stringWithFormat: @"kMDItemFSName == \"*%@*\"", s];
+      return [NSString stringWithFormat:@"kMDItemFSName == \"*%@*\"%@", s, mods];
     case NameIs:
-      return [NSString stringWithFormat: @"kMDItemFSName == \"%@\"", s];
+      return [NSString stringWithFormat:@"kMDItemFSName == \"%@\"%@", s, mods];
     case NameNotContains:
-      return [NSString stringWithFormat: @"kMDItemFSName != \"*%@*\"", s];
+      return [NSString stringWithFormat:@"kMDItemFSName != \"*%@*\"%@", s, mods];
     case NameStarts:
-      return [NSString stringWithFormat: @"kMDItemFSName == \"%@*\"", s];
+      return [NSString stringWithFormat:@"kMDItemFSName == \"%@*\"%@", s, mods];
     case NameEnds:
-      return [NSString stringWithFormat: @"kMDItemFSName == \"*%@\"", s];
+      return [NSString stringWithFormat:@"kMDItemFSName == \"*%@\"%@", s, mods];
   }
   *why = NSLocalizedString(@"name", @"");
   return nil;
@@ -70,7 +83,7 @@ tagTerm(NSDictionary *c, NSString **why)
 {
   NSString *s = [c objectForKey: @"what"];
 
-  /* Spotlight wildcards would change what the text means. */
+  /* Saved search wildcards would change what the text means. */
   if ([s length] == 0 || [s rangeOfString: @"*"].location != NSNotFound
       || [s rangeOfString: @"\""].location != NSNotFound
       || [s rangeOfString: @"\\"].location != NSNotFound) {
@@ -80,6 +93,19 @@ tagTerm(NSDictionary *c, NSString **why)
   return [NSString stringWithFormat: @"kMDItemUserTags == \"%@%@%@\"",
           [[c objectForKey: @"how"] intValue] == TagContains ? @"*" : @"", s,
           [[c objectForKey: @"how"] intValue] == TagContains ? @"*" : @""];
+}
+
+static NSString *contentsTerm(NSDictionary *c, NSString **why)
+{
+  NSString *s = [c objectForKey:@"what"];
+
+  if ([s length] == 0 || [s rangeOfString:@"*"].location != NSNotFound ||
+      [s rangeOfString:@"\""].location != NSNotFound ||
+      [s rangeOfString:@"\\"].location != NSNotFound) {
+    *why = NSLocalizedString(@"contents that are empty or contain *, \" or \\", @"");
+    return nil;
+  }
+  return [NSString stringWithFormat:@"kMDItemTextContent == \"*%@*\"cd", s];
 }
 
 /* The module compares whole kilobytes (size >> 10). */
@@ -109,7 +135,22 @@ kindTerm(NSDictionary *c, NSString **why)
     return [NSString stringWithFormat:
             @"kMDItemContentTypeTree %@ 'com.apple.application'", op];
   }
-  *why = NSLocalizedString(@"kinds other than folder and application", @"");
+  if (what == KindImage) {
+    return [NSString stringWithFormat:@"kMDItemContentTypeTree %@ 'public.image'", op];
+  }
+  if (what == KindMovie) {
+    return [NSString stringWithFormat:@"kMDItemContentTypeTree %@ 'public.movie'", op];
+  }
+  if (what == KindMusic) {
+    return [NSString stringWithFormat:@"kMDItemContentTypeTree %@ 'public.audio'", op];
+  }
+  if (what == KindDocument && [op isEqual:@"=="]) {
+    return @"(kMDItemContentTypeTree == 'public.text' || kMDItemContentTypeTree == "
+           @"'com.adobe.pdf' || kMDItemContentTypeTree == 'public.composite-content')";
+  }
+  *why = NSLocalizedString(@"kinds other than folder, application, image, movie, music "
+                           @"and document",
+                           @"");
   return nil;
 }
 
@@ -124,6 +165,13 @@ dateTerm(NSDictionary *c, NSString *attr, NSString **why)
 
   if (how == DateToday) {
     return [NSString stringWithFormat: @"%@ >= $time.today", attr];
+  }
+  /* A day some days before the search runs, such as yesterday. */
+  if (how == DateExactly && [c objectForKey:@"daysAgo"] != nil) {
+    int ago = [[c objectForKey:@"daysAgo"] intValue];
+
+    return [NSString stringWithFormat:@"(%@ >= $time.today(%d) && %@ < $time.today(%d))", attr,
+                                      -ago, attr, 1 - ago];
   }
   if (how == DateWithin) {
     return [NSString stringWithFormat: @"%@ >= $time.now(-%.0f)", attr, limit];
@@ -175,9 +223,14 @@ dateTerm(NSDictionary *c, NSString *attr, NSString **why)
       term = tagTerm(c, &why);
     } else if ([module isEqualToString: @"FModuleModDate"]) {
       term = dateTerm(c, @"kMDItemContentModificationDate", &why);
-    } else if ([module isEqualToString: @"FModuleCrDate"]) {
+    }
+    else if ([module isEqualToString:@"FModuleContents"]) {
+      term = contentsTerm(c, &why);
+    }
+    else if ([module isEqualToString:@"FModuleCrDate"]) {
       term = dateTerm(c, @"kMDItemFSCreationDate", &why);
-    } else {
+    }
+    else {
       why = module;
     }
     if (term) {
@@ -212,6 +265,268 @@ dateTerm(NSDictionary *c, NSString *attr, NSString **why)
             ? @"kMDQueryScopeComputer" : [paths objectAtIndex: 0]];
   return [GWSavedSearch savedSearchWithRawQuery:
           [terms componentsJoinedByString: @" && "] scopes: scopes];
+}
+
+/* ---- reading a smart folder back --------------------------------------- */
+
+static NSDictionary *rowOf(NSString *module, NSDictionary *criteria)
+{
+  return [NSDictionary dictionaryWithObjectsAndKeys:module, @"module", criteria, @"criteria", nil];
+}
+
+static NSDictionary *howWhat(int how, id what)
+{
+  return [NSDictionary
+      dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:how], @"how", what, @"what", nil];
+}
+
+/* Text between saved search wildcards, with where the wildcards were; nil
+ * for text with a wildcard inside, which no row can show. */
+static NSString *patternText(NSString *pattern, BOOL *lead, BOOL *trail)
+{
+  NSString *s = pattern;
+
+  *lead = [s hasPrefix:@"*"];
+  if (*lead) {
+    s = [s substringFromIndex:1];
+  }
+  *trail = [s hasSuffix:@"*"];
+  if (*trail) {
+    s = [s substringToIndex:[s length] - 1];
+  }
+  if ([s length] == 0 || [s rangeOfString:@"*"].location != NSNotFound) {
+    return nil;
+  }
+  return s;
+}
+
+static NSDictionary *nameRow(NSString *op, NSString *pattern, NSString *mods)
+{
+  BOOL lead, trail;
+  NSString *s = patternText(pattern, &lead, &trail);
+  NSMutableDictionary *c;
+  int how;
+
+  if (s == nil) {
+    return nil;
+  }
+  if ([op isEqual:@"!="]) {
+    if (!(lead && trail)) {
+      return nil;
+    }
+    how = NameNotContains;
+  }
+  else if (lead && trail) {
+    how = NameContains;
+  }
+  else if (lead) {
+    how = NameEnds;
+  }
+  else if (trail) {
+    how = NameStarts;
+  }
+  else {
+    how = NameIs;
+  }
+  c = [NSMutableDictionary dictionaryWithDictionary:howWhat(how, s)];
+  [c setObject:[NSNumber numberWithBool:([mods rangeOfString:@"c"].location != NSNotFound)]
+        forKey:@"caseInsensitive"];
+  return rowOf(@"FModuleName", c);
+}
+
+static NSDictionary *kindRow(NSString *op, NSString *type)
+{
+  static const struct {
+    const char *uti;
+    int kind;
+  } kinds[] = {
+    { "public.folder", KindFolder },
+    { "com.apple.application", KindApplication },
+    { "com.apple.application-bundle", KindApplication },
+    { "public.image", KindImage },
+    { "public.movie", KindMovie },
+    { "public.audio", KindMusic },
+  };
+  unsigned i;
+
+  for (i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++) {
+    if ([type isEqual:[NSString stringWithUTF8String:kinds[i].uti]]) {
+      return rowOf(@"FModuleKind", howWhat([op isEqual:@"=="] ? KindIs : KindIsNot,
+                                           [NSNumber numberWithInt:kinds[i].kind]));
+    }
+  }
+  return nil;
+}
+
+/* Whole days back from a $time.today argument such as "-3". */
+static BOOL daysBack(NSDictionary *c, NSString *function, int *days)
+{
+  NSString *arg = [c objectForKey:GWSavedSearchArgumentKey];
+
+  if ([[c objectForKey:GWSavedSearchTimeKey] isEqual:function] == NO) {
+    return NO;
+  }
+  *days = (arg == nil) ? 0 : -[arg intValue];
+  return YES;
+}
+
+static NSDictionary *dateRow(NSString *module, NSDictionary *c, NSDictionary *next, BOOL *usedNext)
+{
+  NSString *op = [c objectForKey:GWSavedSearchOperatorKey];
+  NSNumber *seconds = [c objectForKey:GWSavedSearchValueKey];
+  int days, nextDays;
+
+  *usedNext = NO;
+  if ([op isEqual:@">="] && daysBack(c, @"today", &days)) {
+    /* A day some days back is the range from its start to the next. */
+    if (next != nil &&
+        [[next objectForKey:GWSavedSearchAttributeKey]
+            isEqual:[c objectForKey:GWSavedSearchAttributeKey]] &&
+        [[next objectForKey:GWSavedSearchOperatorKey] isEqual:@"<"] &&
+        daysBack(next, @"today", &nextDays) && nextDays == days - 1 && days > 0) {
+      *usedNext = YES;
+      return rowOf(module,
+                   [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:DateExactly],
+                                                              @"how", [NSNumber numberWithInt:days],
+                                                              @"daysAgo", nil]);
+    }
+    if (days == 0) {
+      return rowOf(module, [NSDictionary dictionaryWithObject:[NSNumber numberWithInt:DateToday]
+                                                       forKey:@"how"]);
+    }
+    return rowOf(module,
+                 [NSDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:DateWithin],
+                                                            @"how",
+                                                            [NSNumber numberWithDouble:days * DAY],
+                                                            @"limit", nil]);
+  }
+  if ([op isEqual:@">="] && [[c objectForKey:GWSavedSearchTimeKey] isEqual:@"now"]) {
+    return rowOf(
+        module,
+        [NSDictionary dictionaryWithObjectsAndKeys:
+                          [NSNumber numberWithInt:DateWithin], @"how",
+                          [NSNumber numberWithDouble:-[[c objectForKey:GWSavedSearchArgumentKey]
+                                                         doubleValue]],
+                          @"limit", nil]);
+  }
+  if ([seconds isKindOfClass:[NSNumber class]]) {
+    double t = [seconds doubleValue];
+
+    /* The bounds are the starts of days: after a day starts at the next. */
+    if ([op isEqual:@"<"]) {
+      return rowOf(
+          module,
+          [NSDictionary
+              dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:DateBefore], @"how",
+                                           [NSDate dateWithTimeIntervalSinceReferenceDate:t],
+                                           @"date", nil]);
+    }
+    if ([op isEqual:@">="]) {
+      return rowOf(
+          module,
+          [NSDictionary
+              dictionaryWithObjectsAndKeys:[NSNumber numberWithInt:DateAfter], @"how",
+                                           [NSDate dateWithTimeIntervalSinceReferenceDate:t - DAY],
+                                           @"date", nil]);
+    }
+  }
+  return nil;
+}
+
+static NSDictionary *rowForComparison(NSDictionary *c, NSDictionary *next, BOOL *usedNext)
+{
+  NSString *attr = [c objectForKey:GWSavedSearchAttributeKey];
+  NSString *op = [c objectForKey:GWSavedSearchOperatorKey];
+  id value = [c objectForKey:GWSavedSearchValueKey];
+  BOOL isText = [value isKindOfClass:[NSString class]];
+  BOOL lead, trail;
+
+  *usedNext = NO;
+  if (isText && ([attr isEqual:@"kMDItemFSName"] || [attr isEqual:@"kMDItemDisplayName"])) {
+    return nameRow(op, value, [c objectForKey:GWSavedSearchModifiersKey]);
+  }
+  if (isText && [attr isEqual:@"kMDItemTextContent"] && [op isEqual:@"=="]) {
+    NSString *s = patternText(value, &lead, &trail);
+
+    return s ? rowOf(@"FModuleContents", [NSDictionary dictionaryWithObject:s forKey:@"what"])
+             : nil;
+  }
+  if (isText &&
+      ([attr isEqual:@"kMDItemContentTypeTree"] || [attr isEqual:@"kMDItemContentType"]) &&
+      ([op isEqual:@"=="] || [op isEqual:@"!="])) {
+    return kindRow(op, value);
+  }
+  if ([value isKindOfClass:[NSNumber class]] && [attr isEqual:@"kMDItemFSSize"]) {
+    long long bytes = [value longLongValue];
+
+    /* The module compares whole kilobytes: more than k is from k + 1. */
+    if ([op isEqual:@">="] || [op isEqual:@">"]) {
+      long long kb = bytes / 1024 - ([op isEqual:@">="] ? 1 : 0);
+
+      return rowOf(@"FModuleSize", howWhat(SizeGreater, [NSNumber numberWithLongLong:kb]));
+    }
+    if ([op isEqual:@"<"] || [op isEqual:@"<="]) {
+      return rowOf(@"FModuleSize", howWhat(SizeLess, [NSNumber numberWithLongLong:bytes / 1024]));
+    }
+    return nil;
+  }
+  if ([value isKindOfClass:[NSNumber class]] && [attr isEqual:@"kMDItemFSLabel"] &&
+      ([op isEqual:@"=="] || [op isEqual:@"!="])) {
+    return rowOf(@"FModuleLabel", howWhat([op isEqual:@"=="] ? LabelIs : LabelIsNot,
+                                          [NSNumber numberWithInt:[value intValue]]));
+  }
+  if (isText && [attr isEqual:@"kMDItemUserTags"] && [op isEqual:@"=="]) {
+    NSString *s = patternText(value, &lead, &trail);
+
+    if (s == nil || lead != trail) {
+      return nil;
+    }
+    return rowOf(@"FModuleTags", howWhat(lead ? TagContains : TagIs, s));
+  }
+  if ([attr isEqual:@"kMDItemContentModificationDate"] ||
+      [attr isEqual:@"kMDItemFSContentChangeDate"]) {
+    return dateRow(@"FModuleModDate", c, next, usedNext);
+  }
+  if ([attr isEqual:@"kMDItemFSCreationDate"] || [attr isEqual:@"kMDItemContentCreationDate"]) {
+    return dateRow(@"FModuleCrDate", c, next, usedNext);
+  }
+  return nil;
+}
+
++ (NSArray *)rowsForSavedSearch:(GWSavedSearch *)search error:(NSString **)error
+{
+  NSArray *comparisons = [search comparisons];
+  NSMutableArray *rows = [NSMutableArray array];
+  NSMutableSet *modules = [NSMutableSet set];
+  NSUInteger i;
+
+  if (comparisons == nil) {
+    if (error) {
+      *error = NSLocalizedString(@"more than an \"and\" of criteria", @"");
+    }
+    return nil;
+  }
+  for (i = 0; i < [comparisons count]; i++) {
+    NSDictionary *c = [comparisons objectAtIndex:i];
+    NSDictionary *next = (i + 1 < [comparisons count]) ? [comparisons objectAtIndex:i + 1] : nil;
+    BOOL usedNext = NO;
+    NSDictionary *row = rowForComparison(c, next, &usedNext);
+    NSString *module = [row objectForKey:@"module"];
+
+    /* A search bar has one row of each kind. */
+    if (row == nil || [modules containsObject:module]) {
+      if (error) {
+        *error = [c objectForKey:GWSavedSearchAttributeKey];
+      }
+      return nil;
+    }
+    [modules addObject:module];
+    [rows addObject:row];
+    if (usedNext) {
+      i++;
+    }
+  }
+  return rows;
 }
 
 @end

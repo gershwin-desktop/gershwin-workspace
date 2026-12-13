@@ -14,7 +14,8 @@ t_GWMountWatchStateDiff_OBJC_FILES += ../../Workspace/Desktop/GWMountWatchState.
 
 # GWVolumeID.m is Foundation-only too; link it directly so the test proves
 # the SHIPPED mount-table reader, not a copy of its logic.
-t_GWVolumeIDMountTable_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m
+t_GWVolumeIDMountTable_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
+                                     ../../FSNode/FSNMountTable.m
 
 # PrimaryMonitor.m (the primary-monitor rule shared with Menu) holds the
 # RandR query next to the pure functions under test, so it links libX11 and
@@ -26,3 +27,20 @@ t_PrimaryMonitor_TOOL_LIBS += -lXrandr -lX11
 # GWVolumeRemovalTracker.m is Foundation-only: the test links the shipped
 # decision which vanished volumes get the "not properly ejected" alert.
 t_GWVolumeRemovalTracker_OBJC_FILES += ../../Workspace/Desktop/GWVolumeRemovalTracker.m
+
+# GWDesktopBackImageBitmap.h is header-only and builds an NSBitmapImageRep.
+t_GWDesktopBackImageBitmap_TOOL_LIBS += -lgnustep-gui
+
+# GWDesktopIcon.m stands on FSNIcon alone: the test draws the shipped icon.
+t_GWDesktopIconLabel_OBJC_FILES += ../../Workspace/Desktop/GWDesktopIcon.m
+ADDITIONAL_INCLUDE_DIRS += -I../../FSNode -I../../GWMetadata -I../../DSStore
+t_GWDesktopIconLabel_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                  -lFSNode -lgnustep-gui
+t_GWDesktopIconLabel_LDFLAGS += -Wl,--disable-new-dtags \
+    -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
+
+# GWPreferencePane.m is Foundation-only.
+t_GWPreferencePane_OBJC_FILES += ../../Workspace/Desktop/GWPreferencePane.m
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

@@ -171,10 +171,10 @@ static MDFinder *mdfinder = nil;
     } else {
       NSString *msg = NSLocalizedString(@"Invalid query description.", @"");    
       NSRunAlertPanel(nil, 
-                    [NSString stringWithFormat: @"%@: %@", fileName, msg],
+                    @"%@: %@",
 					          NSLocalizedString(@"OK", @""), 
                     nil, 
-                    nil);  
+                    nil, fileName, msg);  
       return NO;
     }
   }
@@ -387,10 +387,10 @@ static MDFinder *mdfinder = nil;
       } else {
         NSString *msg = NSLocalizedString(@"Invalid query description.", @"");    
         NSRunAlertPanel(nil, 
-                      [NSString stringWithFormat: @"%@: %@", wpath, msg],
+                      @"%@: %@",
 					            NSLocalizedString(@"OK", @""), 
                       nil, 
-                      nil);  
+                      nil, wpath, msg);  
       }
     } else {
       [NSApp activateIgnoringOtherApps: YES];

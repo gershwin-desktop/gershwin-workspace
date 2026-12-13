@@ -65,8 +65,6 @@ extern NSString * const GWDockSettingsDidChangeNotification;
   
   NSRect dockReservedFrame;
   NSRect macmenuReservedFrame;
-  NSRect tshelfReservedFrame;
-  NSRect tshelfActivateFrame;
   
   Workspace *gworkspace;
   FSNodeRep *fsnodeRep;
@@ -83,6 +81,11 @@ extern NSString * const GWDockSettingsDidChangeNotification;
 - (void)deactivateDesktop;
 
 - (BOOL)isActive;
+
+/* Gives the desktop window the application's current main menu, so the
+ * menu bar shows it while the desktop is the active window.  Workspace
+ * builds its menu after the desktop is on screen and calls this then. */
+- (void)takeMainMenu;
 
 - (void)checkDesktopDirs;
 
@@ -208,11 +211,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 - (void)recycleFiles;
 - (void)emptyTrash;
 - (void)deleteFiles;
-- (void)setShownType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
-- (void)setIconsSize:(id)sender;
-- (void)setIconsPosition:(id)sender;
-- (void)setLabelSize:(id)sender;
 - (void)selectAllInViewer;
 - (void)showTerminal;
 
@@ -235,7 +234,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 #else
   /* Linux and the kqueue BSDs react to a real mount-table change instead
    * of ticking: a background NSThread blocks in poll()/kevent() until the
-   * kernel reports one, or until -stopWatching writes to watcherStopPipe. */
+   * kernel reports one, or until -stopWatching closes watcherStopPipe's write end. */
   int watcherStopPipe[2];
   BOOL watcherThreadRunning;
   NSCondition *watcherDoneCondition;
@@ -251,7 +250,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 
 - (void)watchMountPoints:(id)sender;
 
-- (NSArray *)effectiveDesktopVolumes;
++ (NSArray *)effectiveDesktopVolumes;
 
 - (BOOL)isWatchingPath:(NSString *)path;
 

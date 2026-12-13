@@ -14,6 +14,9 @@ DBUS_LIBS = @DBUS_LIBS@
 # GWMetadata (MDKit) is built only when its dependencies are present
 BUILD_GWMETADATA = @BUILD_GWMETADATA@
 
+# The Item Flow view is built only with ./configure --enable-itemflow
+BUILD_ITEMFLOW = @BUILD_ITEMFLOW@
+
 # libsquashfs support variables from configure
 with_squashfs = @with_squashfs@
 SQUASHFS_CFLAGS = @SQUASHFS_CFLAGS@
@@ -40,9 +43,6 @@ Workspace_HAS_RESOURCE_BUNDLE = yes
 ADDITIONAL_GUI_LIBS += -lFSNode
 ADDITIONAL_GUI_LIBS += -lInspector
 ADDITIONAL_GUI_LIBS += -lOperation
-ifneq ($(findstring mingw,$(GNUSTEP_TARGET_OS)),mingw)
-  ADDITIONAL_GUI_LIBS += -ldispatch
-endif
 ADDITIONAL_GUI_LIBS += -lDSStore
 ADDITIONAL_GUI_LIBS += -lGSMetadata
 ADDITIONAL_GUI_LIBS += -larchive
@@ -99,17 +99,23 @@ GWWindowAnimationGeometry.m \
 GWOpenAnimationGate.m \
 GWRecentFolders.m \
 Workspace.m \
+WorkspaceVolumes.m \
+WorkspaceServices.m \
+WorkspaceMenus.m \
+WorkspaceOpening.m \
 AppDataTrash.m \
 Workspace+UITesting.m \
 X11AppSupport.m \
 GWProcessMonitor.m \
 GWProcessOwnership.m \
 GWWindowOwnership.m \
+GWCommandWindow.m \
 GWSingleInstance.m \
 GWStationery.m \
 GWWin32Process.m \
 GWDetachedCommand.m \
 GWOOMProtection.m \
+GWModalEditMenu.m \
 GWURLSchemeRegistry.m \
 GWURLOpener.m \
 WorkspaceApplication.m \
@@ -122,8 +128,13 @@ Desktop/GWMountWatchState.m \
 Desktop/GWVolumeRemovalTracker.m \
 Desktop/GWDesktopWindow.m \
 Desktop/GWDesktopView.m \
+Desktop/GWPreferencePane.m \
 Desktop/GWDesktopIcon.m \
 Desktop/Dock/Dock.m \
+Desktop/Dock/Dock+NodeRepContainer.m \
+Desktop/Dock/Dock+Dragging.m \
+Desktop/Dock/Dock+Miniatures.m \
+Desktop/Dock/Dock+Insertion.m \
 Desktop/Dock/DockIcon.m \
 Desktop/Dock/DockStack.m \
 Desktop/Dock/DockLabel.m \
@@ -134,6 +145,9 @@ Desktop/Dock/GWDockWindow.m \
 Desktop/Dock/DockMiniatureTile.m \
 Desktop/Dock/DockMiniatureWatcher.m \
  FileViewer/GWViewersManager.m \
+ FileViewer/GWCloseAnimationHold.m \
+ FileViewer/GWKeyHandover.m \
+ FileViewer/GWWindowCascade.m \
  FileViewer/GWViewerBase.m \
  FileViewer/GWFolderViewOptions.m \
 ViewOptions/GWViewOptionsModel.m \
@@ -141,8 +155,11 @@ ViewOptions/GWViewOptionsPanel.m \
  FileViewer/GWViewerChrome.m \
  FileViewer/GWNavigationHistory.m \
  FileViewer/GWViewerToolbarModel.m \
+ FileViewer/GWToolbarButton.m \
  FileViewer/GWViewerToolbar.m \
  FileViewer/GWViewerGeometry.m \
+ FileViewer/GWViewerStatusBar.m \
+ FileViewer/GWStatusBarText.m \
  FileViewer/GWViewer.m \
 FileViewer/GWViewTypeHelpers.m \
 FileViewer/GWSpatialViewer.m \
@@ -151,20 +168,24 @@ FileViewer/GWViewerBrowser.m \
 FileViewer/GWViewerBrowserPreview.m \
 FileViewer/GWViewerIconsView.m \
 FileViewer/GWViewerListView.m \
+FileViewer/GWSearchResultsView.m \
 FileViewer/NSTableView+DragFix.m \
-FileViewer/GWViewerShelf.m \
 FileViewer/GWViewerSidebar.m \
+FileViewer/GWSidebarCell.m \
+FileViewer/GWSidebarChanges.m \
+FileViewer/GWSidebarPlaces.m \
+FileViewer/GWSidebarVolumes.m \
+FileViewer/GWFolderTitle.m \
+FileViewer/GWTrashBar.m \
 FileViewer/GWViewerSplit.m \
 FileViewer/GWViewerScrollView.m \
 FileViewer/GWViewerIconsPath.m \
-FileViewer/GWViewerPathsPopUp.m \
 FileViewer/GWX11SpatialPath.m \
 FileViewer/DSStoreInfo.m \
 FileViewer/GWVolumeID.m \
 FileViewer/GWVolumeCache.m \
 FileViewer/GWViewSettingsManager.m \
 FileViewer/GWViewerPrefs.m \
-FileViewer/GWSpatialIconsView.m \
 LookInside/GWLookInsideGeometry.m \
 LookInside/GWLookInsideController.m \
 LookInside/GWLookInsideKeys.m \
@@ -174,21 +195,19 @@ LookInside/GWLookInsideOverviewView.m \
 LookInside/GWLookInsideColumnPreviewProvider.m \
 LookInside/GWLookInsidePanel.m \
 ../GWMetadata/GWMetaArchive.m \
-Finder/Finder.m \
-Finder/GWChangePaths.m \
-Finder/GWFinderGeometry.m \
 Finder/FindModuleView.m \
-Finder/SearchPlacesBox.m \
-Finder/SearchPlacesCell.m \
-Finder/SearchResults/SearchResults.m \
-Finder/SearchResults/ResultsTableView.m \
-Finder/LiveSearch/LSFolder.m \
-Finder/LiveSearch/LSFEditor.m \
+Finder/GWSearchBar.m \
+Finder/GWSearchController.m \
+Finder/GWSearchEngine.m \
+Finder/GWSearchQuery.m \
+Finder/GWSearchResultSet.m \
+Finder/GWSmartFolders.m \
 Preferences/PrefController.m \
 Preferences/DefEditorPref.m \
 Preferences/XTermPref.m \
 Preferences/DefSortOrderPref.m \
 Preferences/IconsPref.m \
+Preferences/GWImageFileWell.m \
 Preferences/SpringLoadingPref.m \
 Preferences/HiddenFilesPref.m \
 Preferences/HistoryPref.m \
@@ -202,7 +221,6 @@ Dialogs/ExecuteController.m \
 Dialogs/OpenWithController.m \
 Dialogs/RunExternalController.m \
 Dialogs/CompletionField.m \
-Dialogs/StartAppWin.m \
 Thumbnailer/GWThumbnailer.m \
 Network/NetworkServiceItem.m \
 Network/NetworkServiceManager.m \
@@ -216,12 +234,15 @@ AVFSMount.m \
 VolumeManager.m \
 LowDiskWarn.m \
 GWUnmountHelper.m \
+GWToolPath.m \
+GWTerminationSignal.m \
+GWVolumeNaming.m \
 GWArchiveOperation.m \
 GWFontWatcher.m \
 ISOWrite/ISOWriteHandler.m \
 ISOWrite/ISOWriteOperation.m \
+ISOWrite/GWHelperTask.m \
 ISOWrite/BlockDeviceInfo.m \
-ISOWrite/ISOWriteProgressWindow.m \
 ISOWrite/DiskFormatOperation.m \
 ISOWrite/DeviceEraseConfirmation.m \
 
@@ -243,14 +264,19 @@ ifeq ($(BUILD_GWMETADATA), 1)
   # MDKit pulls in DBKit's path tree functions; name it so the link does not
   # depend on the linker following MDKit's own dependencies.
   ADDITIONAL_GUI_LIBS += -lMDKit -lDBKit
-  ADDITIONAL_LDFLAGS += -L../DBKit/obj
+  ADDITIONAL_LIB_DIRS += -L../DBKit/obj
   # MDKit headers come from derived_src as <MDKit/...>: the MDKit source
   # directory has its own config.h, which would shadow Workspace's own
   # config.h for every "config.h" include (HAVE_DBUS in the Dock).
   ADDITIONAL_INCLUDE_DIRS += -I../GWMetadata/MDKit/derived_src -IFinder/SmartFolder
   ADDITIONAL_CPPFLAGS += -DHAVE_MDKIT=1
-  Workspace_OBJC_FILES += Finder/SmartFolder/GWSmartFolder.m
   Workspace_OBJC_FILES += Finder/SmartFolder/GWFindCriteria.m
+endif
+
+ifeq ($(BUILD_ITEMFLOW), 1)
+  ADDITIONAL_GUI_LIBS += -lItemFlow
+  ADDITIONAL_CPPFLAGS += -DHAVE_ITEMFLOW=1
+  Workspace_OBJC_FILES += FileViewer/GWViewerItemFlow.m
 endif
 
 # Conditionally add AppImageIconProvider.m if libsquashfs is available

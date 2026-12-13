@@ -48,7 +48,7 @@ static void process_COM (const uchar *Data, int length,
   for (a = 2; a < length; a++) {
     ch = Data[a];
 
-    if (ch == '\r' && Data[a+1] == '\n') {
+    if (ch == '\r' && a + 1 < length && Data[a+1] == '\n') {
       continue; // Remove cr followed by lf.
     }
     
@@ -70,18 +70,23 @@ static void process_COM (const uchar *Data, int length,
 //--------------------------------------------------------------------------
 // Process a SOFn marker.  This is useful for the image dimensions
 //--------------------------------------------------------------------------
-static void process_SOFn (const uchar *Data, int marker,
+static void process_SOFn (const uchar *Data, int length,
                                   NSMutableDictionary *imageInfo)
 {
-  int data_precision = Data[2];
+  int data_precision;
 //  int num_components = Data[7];
 //  BOOL isColor = (num_components >= 3);
   id value;
     
 #define SET_IF_EXISTS(v, k) \
   do { value = v; if (value) [imageInfo setObject: value forKey: k]; } while (0)
-  
-  SET_IF_EXISTS ([NSNumber numberWithInt: Get16m(Data+3)], @"GSMDItemFNumber");
+
+  // Length, precision, height, width and the component count.
+  if (length < 8) {
+    return;
+  }
+  data_precision = Data[2];
+  SET_IF_EXISTS ([NSNumber numberWithInt: Get16m(Data+3)], @"GSMDItemPixelHeight");
   SET_IF_EXISTS ([NSNumber numberWithInt: Get16m(Data+5)], @"GSMDItemPixelWidth");
 //  SET_IF_EXISTS ([NSNumber numberWithUnsignedInt: isColor], @"iscolor");
 //  SET_IF_EXISTS ([NSNumber numberWithInt: marker], @"process");
@@ -198,7 +203,7 @@ BOOL ReadJpegSections(FILE *infile, NSMutableDictionary *imageInfo)
         // Seen files from some 'U-lead' software with Vivitar scanner
         // that uses marker 31 for non exif stuff.  Thus make sure 
         // it says 'Exif' in the section before treating it as exif.
-        if (memcmp(Data+2, "Exif", 4) == 0){
+        if (itemlen >= 6 && memcmp(Data+2, "Exif", 4) == 0){
           process_EXIF(Data, itemlen, imageInfo);
         } else {
           // Discard this section.
@@ -219,7 +224,7 @@ BOOL ReadJpegSections(FILE *infile, NSMutableDictionary *imageInfo)
       case M_SOF13:
       case M_SOF14:
       case M_SOF15:
-        process_SOFn(Data, marker, imageInfo);
+        process_SOFn(Data, itemlen, imageInfo);
         break;
         
       default:

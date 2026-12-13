@@ -36,17 +36,9 @@
       }
     );
     NSTypes = (
-    {
-      NSUnixExtensions = ( "inspector" );
-      NSIcon = "MagnifyGlas.tiff";
-    },
-      {
-        NSUnixExtensions = ( "lsf" );
-        NSIcon = "LiveSearchFolder.tiff";
-      },
       {
         NSUnixExtensions = ( "savedSearch" );
-        NSIcon = "LiveSearchFolder.tiff";
+        NSIcon = "SmartFolder.tiff";
       },
       {
 	NSUnixExtensions = ( "webloc" );

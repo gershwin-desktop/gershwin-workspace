@@ -40,6 +40,12 @@
       case GWViewTypeBrowser: return @"Browser";
       case GWViewTypeIcon:    return @"Icon";
       case GWViewTypeList:    return @"List";
+      case GWViewTypeItemFlow:
+#if HAVE_ITEMFLOW
+        return @"ItemFlow";
+#else
+        return nil;
+#endif
     }
   return nil;
 }
@@ -54,6 +60,16 @@
     return GWViewTypeIcon;
   if ([name isEqualToString: @"List"])
     return GWViewTypeList;
+  if ([name isEqualToString: @"ItemFlow"])
+    {
+      /* A build without Item Flow shows such a folder as the list that
+       * Item Flow has under its carousel. */
+#if HAVE_ITEMFLOW
+      return GWViewTypeItemFlow;
+#else
+      return GWViewTypeList;
+#endif
+    }
   return 0;
 }
 
@@ -61,7 +77,7 @@
 {
   /* Prefer the tag, which the View menu items carry as the GWViewType. */
   NSInteger tag = [sender tag];
-  if (tag == GWViewTypeBrowser || tag == GWViewTypeIcon || tag == GWViewTypeList)
+  if (tag > 0 && [self GWViewTypeName: tag] != nil)
     {
       return tag;
     }

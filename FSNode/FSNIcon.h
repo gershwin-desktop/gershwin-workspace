@@ -43,7 +43,6 @@
 @interface FSNIcon : NSView <FSNodeRep, FSNDecorationClient, FSNSpringFlashing>
 {
   FSNode *node;
-  NSString *hostname;
   NSArray *selection;
   NSString *selectionTitle;
   NSString *extInfoType;
@@ -79,6 +78,8 @@
   BOOL isSelected;
   BOOL selectable;
   BOOL suppressSelectionDrawing;
+  /* Drawing the picture that travels with the pointer (-dragLookImage). */
+  BOOL drawsDragLook;
   /* The label colors in force while the selection is drawn inactive (grey),
    * when the text is drawn dark; saved to put back when it is active again. */
   BOOL labelColorOverridden;
@@ -130,6 +131,7 @@
   BOOL showsItemInfo;
   BOOL showsPreview;
   NSInteger labelIndex;
+  BOOL labelIndexLoaded;     // labelIndex was read (or set) for this node
   NSString *itemInfoText;
 }
 
@@ -157,6 +159,13 @@
  * directory fills lazily).  No-op when already decorated. */
 - (void)decorate;
 
+/* Draws the name or the info line under the icon; a subclass can draw more
+ * around them, as the Desktop does a shadow. */
+- (void)drawLabelCell:(FSNTextCell *)cell inFrame:(NSRect)frame;
+
+/* Whether the name stands on the selection's plate. */
+- (BOOL)drawsSelectionPlate;
+
 - (BOOL)isDecorated;
 
 - (NSRect)iconBounds;
@@ -181,8 +190,12 @@
 - (void)setDropHighlighted:(BOOL)flag;
 
 /* The picture of the icon that travels with the pointer while it is
- * dragged - full image, name on a solid plate, no selection plate. */
+ * dragged: the icon, and its name on the selection plate. */
 - (NSImage *)dragLookImage;
+
+/* Draws that picture into the current context, its bounds at the origin,
+ * at whatever pixel density the context has. */
+- (void)drawDragLook;
 
 - (void)tile;
 
@@ -208,6 +221,21 @@
 - (void)setShowsItemInfo:(BOOL)flag;
 - (BOOL)showsItemInfo;
 
+/* A name under the icon too wide for one line goes on two.  Room for both
+ * is kept under every icon, so the icons of a row stay level; the frame
+ * the container gives the icon has to have it (see -[FSNIconsView
+ * setWrapsLabels:]). */
+- (void)setWrapsLabel:(BOOL)flag;
+- (BOOL)wrapsLabel;
+
+/* The rects the lines of the name take, the first on top, each as wide as
+ * its text: the selection plates. */
+- (NSArray *)labelLineRects;
+
+/* Where a field showing or renaming the whole name goes: over the first
+ * line of the name. */
+- (NSRect)nameFieldRect;
+
 /* The text of that line; empty while the option is off, the icon is not yet
  * decorated, or the item has nothing to report (a package). */
 - (NSString *)itemInfo;
@@ -226,9 +254,13 @@
 - (void)setLabelIndex:(NSInteger)index;
 - (NSInteger)labelIndex;
 
+/* Reads the item's label again: for an icon that outlives a reload, such
+ * as a disk's on the Desktop, after its label changed. */
+- (void)reloadLabel;
+
 - (int)compareAccordingToCrDate:(id)aIcon;
 
-/* Labelled items before unlabelled ones, by label index. */
+/* In the order of FSNCompareLabels (unlabeled items first), then by name. */
 - (int)compareAccordingToLabel:(id)aIcon;
 
 /* The localized name of the icon's label, nil without one. */
@@ -301,5 +333,11 @@
 
 
 @end
+
+/* Hides or shows icon where it stands, with the label view that shows its
+   name when it is the one selected icon (-[FSNIconsView
+   setRep:hiddenForFlight:]): hidden alone, the icon would leave its name
+   behind. */
+void FSNIconSetHidden(FSNIcon *icon, BOOL hidden);
 
 #endif // FSN_ICON_H

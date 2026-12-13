@@ -13,6 +13,7 @@
 #import "FSNodeRep.h"
 #import "FSNode.h"
 #import "FSNFunctions.h"
+#import "FSNAuthorization.h"
 
 static FSNRenameController *sharedController = nil;
 
@@ -31,6 +32,15 @@ static NSString *FSNRenameText(NSString *key)
   return NSLocalizedStringFromTableInBundle(key, nil, [NSBundle bundleForClass: [FSNRenameController class]], @"");
 }
 
+static void showInvalidNameAlert(NSString *newName)
+{
+  NSRunAlertPanel(
+      [NSString stringWithFormat:FSNRenameText(@"The name \"%@\" can't be used."), newName],
+      @"%@",
+      FSNRenameText(@"OK"), nil, nil,
+      FSNRenameText(@"Try using a name with fewer characters or no punctuation marks."));
+}
+
 @interface FSNRenameController (Private)
 - (void)pendingTimerFired:(NSTimer *)timer;
 - (void)windowDidResignKey:(NSNotification *)notification;
@@ -38,6 +48,7 @@ static NSString *FSNRenameText(NSString *key)
 - (void)finishEditingCommitting:(BOOL)commit;
 - (void)fileSystemDidChange:(NSNotification *)notification;
 - (void)selectRenamedItem;
+- (void)renameVolume:(FSNode *)node toEditedText:(NSString *)text;
 @end
 
 @implementation FSNRenameController
@@ -115,6 +126,17 @@ static NSString *FSNRenameText(NSString *key)
   DESTROY(_pendingTimer);
   DESTROY(_pendingRep);
   _pendingHost = nil;
+}
+
+- (BOOL)canRenameNode:(FSNode *)node
+{
+  if ([node isNameLocked]) {
+    return NO;
+  }
+  if ([node isMountPoint]) {
+    return [_desktopApp canRenameVolumeAtPath:[node path]];
+  }
+  return YES;
 }
 
 - (BOOL)beginRenameOfRep:(id)rep inHost:(id<FSNRenameHost>)host
@@ -246,18 +268,21 @@ doCommandBySelector:(SEL)command
   BOOL plainFolder = ([node isDirectory] && [node isPackage] == NO);
   NSMutableDictionary *opinfo;
 
+  if ([node isMountPoint]) {
+    [self renameVolume:node toEditedText:text];
+    return;
+  }
+
   if (newName == nil)
     return;
 
   if ([FSNRenamePolicy isValidName: newName] == NO)
     {
-      NSRunAlertPanel([NSString stringWithFormat: FSNRenameText(@"The name \"%@\" can't be used."), newName],
-                      FSNRenameText(@"Try using a name with fewer characters or no punctuation marks."),
-                      FSNRenameText(@"OK"), nil, nil);
+      showInvalidNameAlert(newName);
       return;
     }
 
-  if ([node isParentWritable] == NO)
+  if (FSNCanRemoveItemWithAuthorization([node path]) == NO)
     {
       NSRunAlertPanel([NSString stringWithFormat:
                                   FSNRenameText(@"You don't have the necessary permission to rename \"%@\"."),
@@ -276,8 +301,9 @@ doCommandBySelector:(SEL)command
   if ([FSNRenamePolicy needsHiddenNameConfirmation: newName oldName: oldName])
     {
       if (NSRunAlertPanel(FSNRenameText(@"Are you sure you want to use a name that begins with a dot \".\"?"),
-                          FSNRenameText(@"These names are reserved for the system. If you continue, the item will be hidden."),
-                          FSNRenameText(@"OK"), FSNRenameText(@"Cancel"), nil) != NSAlertDefaultReturn)
+                          @"%@",
+                          FSNRenameText(@"OK"), FSNRenameText(@"Cancel"), nil,
+                          FSNRenameText(@"These names are reserved for the system. If you continue, the item will be hidden.")) != NSAlertDefaultReturn)
         return;
     }
 
@@ -305,9 +331,10 @@ doCommandBySelector:(SEL)command
 
       /* Keeping is the default, as in the reference. */
       if (NSRunAlertPanel(question,
-                          FSNRenameText(@"If you make this change, your document may open in a different application."),
+                          @"%@",
                           [NSString stringWithFormat: FSNRenameText(@"Keep .%@"), oldExt],
-                          useButton, nil) == NSAlertDefaultReturn)
+                          useButton, nil,
+                          FSNRenameText(@"If you make this change, your document may open in a different application.")) == NSAlertDefaultReturn)
         {
           newName = [FSNRenamePolicy name: newName keepingExtensionOf: oldName];
           if ([newName isEqualToString: oldName])
@@ -320,12 +347,12 @@ doCommandBySelector:(SEL)command
       /* Some extensions turn a folder into a package that shows as one
          file; the user is asked before that happens. */
       if (NSRunAlertPanel(@"",
-                          [NSString stringWithFormat: @"%@\"%@\" %@%@",
-                                    FSNRenameText(@"Are you sure you want to add the extension"),
-                                    [newName pathExtension],
-                                    FSNRenameText(@"to the end of the name?"),
-                                    FSNRenameText(@"\nif you make this change, your folder may appear as a single file.")],
-                          FSNRenameText(@"Cancel"), FSNRenameText(@"OK"), nil) == NSAlertDefaultReturn)
+                          @"%@\"%@\" %@%@",
+                          FSNRenameText(@"Cancel"), FSNRenameText(@"OK"), nil,
+                          FSNRenameText(@"Are you sure you want to add the extension"),
+                          [newName pathExtension],
+                          FSNRenameText(@"to the end of the name?"),
+                          FSNRenameText(@"\nif you make this change, your folder may appear as a single file.")) == NSAlertDefaultReturn)
         return;
     }
 
@@ -366,6 +393,28 @@ doCommandBySelector:(SEL)command
   _pendingHost = nil;
   if (rep != nil && host != nil)
     [self beginRenameOfRep: rep inHost: host];
+}
+
+/* A disk's name is its label, not a file name: no extension is kept or
+   hidden in it, a leading dot hides nothing, and its parent folder has no
+   say. The desktop application writes it and tells every view. */
+- (void)renameVolume:(FSNode *)node toEditedText:(NSString *)text
+{
+  NSString *message = nil;
+
+  if ([text isEqualToString:[node name]]) {
+    return;
+  }
+  if ([FSNRenamePolicy isValidName:text] == NO) {
+    showInvalidNameAlert(text);
+    return;
+  }
+  if ([_desktopApp renameVolumeAtPath:[node path] toName:text error:&message] == NO) {
+    /* The message comes from the labeling program and may hold a "%". */
+    NSRunAlertPanel([NSString stringWithFormat:FSNRenameText(@"The disk \"%@\" can't be renamed."),
+                                               [node name]],
+                    @"%@", FSNRenameText(@"OK"), nil, nil, (message != nil) ? message : @"");
+  }
 }
 
 - (void)windowDidResignKey:(NSNotification *)notification

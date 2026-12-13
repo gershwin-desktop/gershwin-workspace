@@ -415,6 +415,78 @@ ExecutableOnPath(NSString *name)
 
 /* ------------------------------------------------------------------ */
 
+/* A text small in a column: a picture of its first page. Drawn scaled
+ * down, a text view piles its glyphs up, as their hinted advances do not
+ * scale; so the page is laid out at twice its size and the picture of it
+ * is shown at half, as a thumbnail of a page would be. */
+@interface GWLookInsideTextPage : NSView
+{
+  NSAttributedString *_text;
+  NSImage *_picture;
+}
+- (id)initWithFrame:(NSRect)frame text:(NSAttributedString *)text;
+- (NSImage *)picture;
+@end
+
+@implementation GWLookInsideTextPage
+
+/* More than a page holds at the size the column shows it. */
+static const NSUInteger kTextPageLength = 4096;
+
+- (id)initWithFrame:(NSRect)frame text:(NSAttributedString *)text
+{
+  self = [super initWithFrame: frame];
+  if (self != nil)
+    {
+      _text = [[text attributedSubstringFromRange:
+        NSMakeRange(0, MIN([text length], kTextPageLength))] retain];
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_text release];
+  [_picture release];
+  [super dealloc];
+}
+
+- (NSImage *)picture
+{
+  NSSize size = NSMakeSize(NSWidth([self bounds]) * 2, NSHeight([self bounds]) * 2);
+
+  if (_picture == nil || NSEqualSizes([_picture size], size) == NO)
+    {
+      [_picture release];
+      _picture = [[NSImage alloc] initWithSize: size];
+      [_picture lockFocus];
+      [[NSColor textBackgroundColor] set];
+      NSRectFill(NSMakeRect(0, 0, size.width, size.height));
+      [_text drawInRect: NSInsetRect(NSMakeRect(0, 0, size.width, size.height),
+                                     2 * METRICS_SPACE_8, 2 * METRICS_SPACE_8)];
+      [_picture unlockFocus];
+    }
+  return _picture;
+}
+
+- (void)drawRect:(NSRect)rect
+{
+  NSImage *picture = [self picture];
+  NSGraphicsContext *context = [NSGraphicsContext currentContext];
+  NSImageInterpolation interpolation = [context imageInterpolation];
+
+  [context setImageInterpolation: NSImageInterpolationHigh];
+  [picture drawInRect: [self bounds]
+             fromRect: NSMakeRect(0, 0, [picture size].width, [picture size].height)
+            operation: NSCompositeCopy
+             fraction: 1.0];
+  [context setImageInterpolation: interpolation];
+}
+
+@end
+
+/* ------------------------------------------------------------------ */
+
 /* Document view of the PDF pages: flipped so the first page is at the
  * top and the scroll view starts there. */
 @interface GWLookInsidePageStack : NSView
@@ -695,17 +767,62 @@ DecodeText(NSData *data)
   return YES;
 }
 
-- (NSTextView *)showTextScroller
+/* Small, a text is a page on its own, framed and shadowed like the pages
+ * of a PDF, so that it reads as a document and not as loose words on the
+ * column; room is left around it for the shadow. */
+- (BOOL)showsTextPage
 {
-  NSScrollView *scroll = [[[NSScrollView alloc] initWithFrame: [self bounds]] autorelease];
+  return [_content isKindOfClass: [GWLookInsideTextPage class]];
+}
+
+- (NSRect)textPageFrame
+{
+  return GWLookInsidePageRect(NSInsetRect([self bounds], METRICS_SPACE_8, METRICS_SPACE_8));
+}
+
+- (void)drawRect:(NSRect)rect
+{
+  NSRect page;
+
+  if ([self showsTextPage] == NO)
+    {
+      return;
+    }
+  page = [_content frame];
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.08] set];
+  NSRectFillUsingOperation(NSOffsetRect(NSInsetRect(page, -2, -2), 0, -1),
+                           NSCompositeSourceOver);
+  [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.12] set];
+  NSRectFillUsingOperation(NSOffsetRect(NSInsetRect(page, -1, -1), 0, -1),
+                           NSCompositeSourceOver);
+  [[NSColor colorWithCalibratedWhite: 0.72 alpha: 1.0] set];
+  NSFrameRect(NSInsetRect(page, -1, -1));
+}
+
+/* A text is read in a scroller, and in a column seen as a page. */
+- (void)showText:(NSAttributedString *)text
+{
+  NSScrollView *scroll;
   NSSize contentSize;
   NSTextView *textView;
 
+  if (_style == GWLookInsidePreviewStyleCompact)
+    {
+      GWLookInsideTextPage *page =
+        [[[GWLookInsideTextPage alloc] initWithFrame: [self textPageFrame] text: text] autorelease];
+
+      [self setContent: page];
+      [page setAutoresizingMask: NSViewNotSizable];
+      [page setFrame: [self textPageFrame]];
+      return;
+    }
+
+  scroll = [[[NSScrollView alloc] initWithFrame: [self bounds]] autorelease];
   [scroll setHasVerticalScroller: YES];
   [scroll setHasHorizontalScroller: NO];
   [scroll setBorderType: NSNoBorder];
   [self setContent: scroll];
-  contentSize = [scroll contentSize];
+  contentSize = [[scroll contentView] bounds].size;
 
   textView = [[[NSTextView alloc] initWithFrame:
     NSMakeRect(0, 0, contentSize.width, contentSize.height)] autorelease];
@@ -725,7 +842,8 @@ DecodeText(NSData *data)
   [textView setBackgroundColor: [NSColor textBackgroundColor]];
   [textView setTextContainerInset: NSMakeSize(METRICS_SPACE_8, METRICS_SPACE_8)];
   [scroll setDocumentView: textView];
-  return textView;
+  [[textView textStorage] setAttributedString: text];
+  [textView scrollRangeToVisible: NSMakeRange(0, 0)];
 }
 
 - (BOOL)showPlainText
@@ -734,7 +852,6 @@ DecodeText(NSData *data)
   NSData *data = [handle readDataOfLength: kTextPreviewLength];
   NSString *text;
   NSDictionary *attrs;
-  NSTextView *textView;
 
   [handle closeFile];
   text = (data != nil) ? DecodeText(data) : nil;
@@ -747,10 +864,7 @@ DecodeText(NSData *data)
     [NSFont userFixedPitchFontOfSize:
       (_style == GWLookInsidePreviewStyleCompact) ? kCompactTextSize : 0], NSFontAttributeName,
     [NSColor textColor], NSForegroundColorAttributeName, nil];
-  textView = [self showTextScroller];
-  [[textView textStorage] setAttributedString:
-    [[[NSAttributedString alloc] initWithString: text attributes: attrs] autorelease]];
-  [textView scrollRangeToVisible: NSMakeRange(0, 0)];
+  [self showText: [[[NSAttributedString alloc] initWithString: text attributes: attrs] autorelease]];
   return YES;
 }
 
@@ -758,15 +872,12 @@ DecodeText(NSData *data)
 {
   NSAttributedString *text = [[[NSAttributedString alloc] initWithPath: _path
                                                      documentAttributes: NULL] autorelease];
-  NSTextView *textView;
 
   if (text == nil)
     {
       return NO;
     }
-  textView = [self showTextScroller];
-  [[textView textStorage] setAttributedString: text];
-  [textView scrollRangeToVisible: NSMakeRange(0, 0)];
+  [self showText: text];
   return YES;
 }
 
@@ -1121,6 +1232,11 @@ WidestString(NSArray *fields)
   else if ([_content isKindOfClass: [NSImageView class]])
     {
       [self updateImageScaling];
+    }
+  else if ([self showsTextPage])
+    {
+      [_content setFrame: [self textPageFrame]];
+      [self setNeedsDisplay: YES];
     }
   else if ([_content isKindOfClass: [NSScrollView class]]
            && [[(NSScrollView *)_content documentView]

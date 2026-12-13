@@ -86,6 +86,11 @@
  */
 - (void)performFontCacheUpdate;
 
+/* Runs the font cache tool at toolPath without waiting for it; once it
+   succeeded, applications are told to refresh their fonts and
+   GWFontCacheDidChangeNotification is posted. */
+- (void)runFontCacheTool:(NSString *)toolPath;
+
 @end
 
 /**

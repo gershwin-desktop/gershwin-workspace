@@ -60,13 +60,7 @@
 - (void)makeAliasFiles:(id)sender;
 - (void)recycleFiles:(id)sender;
 - (void)deleteFiles:(id)sender;
-- (void)setShownType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
-- (void)setIconsSize:(id)sender;
-- (void)setIconsPosition:(id)sender;
-- (void)setLabelSize:(id)sender;
-- (void)chooseLabelColor:(id)sender;
-- (void)chooseBackColor:(id)sender;
 - (void)selectAllInViewer:(id)sender;
 - (void)showTerminal:(id)sender;
 
@@ -85,13 +79,7 @@
 - (void)recycleFiles;
 - (void)emptyTrash;
 - (void)deleteFiles;
-- (void)setShownType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
-- (void)setIconsSize:(id)sender;
-- (void)setIconsPosition:(id)sender;
-- (void)setLabelSize:(id)sender;
-- (void)chooseLabelColor:(id)sender;
-- (void)chooseBackColor:(id)sender;
 - (void)selectAllInViewer;
 - (void)showTerminal;
 

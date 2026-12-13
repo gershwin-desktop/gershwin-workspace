@@ -42,11 +42,6 @@ def viewer_has_scrollview():
     count = client.count_elements_by_class("NSScrollView")
     return count > 0
 
-def viewer_has_shelf():
-    """Check viewer has shelf area."""
-    count = client.count_elements_by_class("GWViewerShelf")
-    return count > 0
-
 def can_see_applications_folder():
     """Verify Applications folder is visible in System Disk."""
     return client.text_visible("Applications")
@@ -70,9 +65,6 @@ tests = [
     # Structure
     ("Viewer has scroll view",
      viewer_has_scrollview),
-    
-    ("Viewer has shelf",
-     viewer_has_shelf),
     
     # Known folders
     ("Can see Applications folder",

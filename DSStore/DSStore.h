@@ -36,7 +36,7 @@ typedef NS_ENUM(NSInteger, DSStoreViewStyle) {
     DSStoreViewStyleList = 1,       // Nlsv
     DSStoreViewStyleColumn = 2,     // clmv
     DSStoreViewStyleGallery = 3,    // glyv
-    DSStoreViewStyleCoverflow = 4   // Flwv
+    DSStoreViewStyleFlow = 4   // Flwv
 };
 
 // Background type from BKGD field
@@ -153,7 +153,11 @@ extern NSString * const DSStoreCommentErrorDomain;
 // Background
 - (SimpleColor *)backgroundColorForDirectory;
 - (void)setBackgroundColorForDirectory:(SimpleColor *)color;
+// The path Workspace stores as a ustr "pict" record, or nil
 - (NSString *)backgroundImagePathForDirectory;
+// The alias record a native "pict" blob holds, or nil; resolving it takes
+// FSNAlias, which lives above this library
+- (NSData *)backgroundImageAliasForDirectory;
 - (void)setBackgroundImagePathForDirectory:(NSString *)imagePath;
 
 // View settings

@@ -319,6 +319,10 @@ main(void)
     [[NSNotificationCenter defaultCenter] removeObserver: counter];
   END_SET("lsvp onto a list [F:E8]")
 
+  START_SET("a list with no saved options")
+    PASS([listDataSource () usesRelativeDates], "MI-IV-124 names today and yesterday");
+  END_SET("a list with no saved options")
+
   START_SET("a list back into lsvp")
     FSNListViewDataSource *ds = listDataSource();
     DSStoreInfo *info = finderInfo(e8, @"m_lsort");

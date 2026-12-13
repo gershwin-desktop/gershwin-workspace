@@ -38,8 +38,8 @@ main(void)
               @"Heute", "MI-FSN-93 [O:2026-10-11 E22] the comma after the day word goes with the time");
   PASS_EQUAL ([cell cutDateTitle: @"08.10.2026 09:30" toFitWidth: wide (cell, @"08.10.26") + 1],
               @"08.10.26", "MI-FSN-94 [G: Finder shrinks the year] then the year is shortened");
-  PASS_EQUAL ([cell cutDateTitle: @"08.10.2026 09:30" toFitWidth: wide (cell, @"0...6") ],
-              @"0...6", "MI-FSN-95 [G: own fallback] too narrow even for that, the middle is dotted");
+  PASS_EQUAL ([cell cutDateTitle: @"08.10.2026 09:30" toFitWidth: wide (cell, @"0\u20266") ],
+              @"0\u20266", "MI-FSN-95 [G: own fallback] too narrow even for that, the middle is dotted");
 
   [cell release];
   [arp release];

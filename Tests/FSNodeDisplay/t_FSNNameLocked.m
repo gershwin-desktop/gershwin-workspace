@@ -34,7 +34,7 @@
 - (BOOL)isInvisibleAtPath:(NSString *)path { return NO; }
 - (NSImage *)customIconForPath:(NSString *)path { return nil; }
 - (NSPoint)iconPositionForPath:(NSString *)path { return NSMakePoint(-1, -1); }
-- (void)invalidateCaches {}
+- (void)invalidateCachesInDirectory:(NSString *)directory names:(NSArray *)names {}
 - (BOOL)isNameLockedForPath:(NSString *)path { return [path isEqualToString: lockedPath]; }
 - (BOOL)isExtensionHiddenForPath:(NSString *)path { return [path isEqualToString: hiddenPath]; }
 @end

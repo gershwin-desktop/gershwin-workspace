@@ -63,6 +63,12 @@
 - (void)scheduleRenameOfRep:(id)rep inHost:(id<FSNRenameHost>)host;
 - (void)cancelScheduledRename;
 
+/* Whether a view may start renaming "node": not when its name is locked,
+ * and a disk only when the desktop application can give its file system
+ * a new name. The views add what only they know (an item busy in a file
+ * operation). */
+- (BOOL)canRenameNode:(FSNode *)node;
+
 /* Starts at once (Return). NO when the item cannot be renamed. */
 - (BOOL)beginRenameOfRep:(id)rep inHost:(id<FSNRenameHost>)host;
 
@@ -84,8 +90,9 @@ doCommandBySelector:(SEL)command;
 
 /* Renames "node" to what the user typed: checks the name, asks about a
  * leading dot or a changed extension, refuses names in use, and performs
- * the rename. For editors the controller does not run itself (the path
- * bar). */
+ * the rename; a disk gets the name as its file system label instead. For
+ * editors the controller does not run itself (the path bar, the Info
+ * window). */
 - (void)renameNode:(FSNode *)node toEditedText:(NSString *)text;
 
 @end

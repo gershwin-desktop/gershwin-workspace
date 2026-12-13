@@ -30,6 +30,11 @@
  * when the process could not be started. */
 + (BOOL)launchArguments:(NSArray *)arguments;
 
+/** Like +launchArguments:, with the program started in directory; nil
+ * keeps Workspace's own.  Returns NO, starting nothing, when directory
+ * cannot be entered. */
++ (BOOL)launchArguments:(NSArray *)arguments inDirectory:(NSString *)directory;
+
 @end
 
 #endif

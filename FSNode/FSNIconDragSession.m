@@ -7,6 +7,7 @@
 #import <GNUstepGUI/GSDisplayServer.h>
 
 #import "FSNIconDragSession.h"
+#import "FSNDragPointer.h"
 #import "FSNSpringLoader.h"
 #import "FSNIcon.h"
 #import "FSNode.h"
@@ -21,13 +22,100 @@ static NSInteger FSNIconDragSequence = 0;
 
 
 @interface FSNIconDragSession (Private)
-- (void)buildImage;
 - (void)showOverlayAtScreenPoint:(NSPoint)p;
 - (void)hideOverlay;
 - (void)setIconsHidden:(BOOL)hidden;
 - (NSView *)dropViewInWindow:(NSWindow *)window atPoint:(NSPoint)point;
 - (void)leaveTarget;
 @end
+
+
+/* What FSNDrawIconsInPicture needs to draw the icons where they stand. */
+typedef struct
+{
+  NSArray *icons;
+  NSView *container;
+  NSRect covered;
+} FSNIconsPicture;
+
+/* Draws the icons' drag look, in points, as they stand within the rect
+ * they cover. */
+static void FSNDrawIconsInPicture(void *info)
+{
+  FSNIconsPicture *p = info;
+  NSUInteger i;
+
+  for (i = 0; i < [p->icons count]; i++)
+    {
+      FSNIcon *icon = [p->icons objectAtIndex: i];
+      NSRect r = [icon frame];
+      CGFloat bottom = [p->container isFlipped]
+        ? NSMaxY(p->covered) - NSMaxY(r) : r.origin.y - p->covered.origin.y;
+      NSAffineTransform *move = [NSAffineTransform transform];
+
+      [NSGraphicsContext saveGraphicsState];
+      [move translateXBy: r.origin.x - p->covered.origin.x yBy: bottom];
+      [move concat];
+      [icon drawDragLook];
+      [NSGraphicsContext restoreGraphicsState];
+    }
+}
+
+NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
+{
+  NSView *container = [[icons objectAtIndex: 0] superview];
+  NSRect covered = NSZeroRect;
+  NSImage *picture;
+  NSUInteger i;
+
+  /* In the icons' own view, whose units are points: window coordinates are
+   * device pixels, which differ from points at a scale factor other than 1,
+   * and the picture would come out that much too big. */
+  for (i = 0; i < [icons count]; i++)
+    {
+      NSRect r = [[icons objectAtIndex: i] frame];
+
+      covered = (i == 0) ? r : NSUnionRect(covered, r);
+    }
+  if (group != NULL)
+    {
+      *group = covered;
+    }
+
+  /* The overlay is not opaque: under a compositor it shows the icons' soft
+   * edges as they are, drawn at the window's own pixel density; a picture
+   * in points blown up to it would show its round edges as stairs. */
+  if (FSNCompositingManagerRunning())
+    {
+      FSNIconsPicture p = { icons, container, covered };
+
+      return FSNDeviceImage(covered.size, [[container window] userSpaceScaleFactor],
+                            FSNDrawIconsInPicture, &p);
+    }
+
+  /* Without a compositor the window is cut to a shape. */
+  picture = AUTORELEASE ([[NSImage alloc] initWithSize: covered.size]);
+  [picture setBackgroundColor: [NSColor clearColor]];
+
+  /* Each icon's own picture is transparent around it: caching the view
+   * would bring the window background along. */
+  [picture lockFocus];
+  for (i = 0; i < [icons count]; i++)
+    {
+      FSNIcon *icon = [icons objectAtIndex: i];
+      NSRect r = [icon frame];
+      CGFloat bottom = [container isFlipped]
+        ? NSMaxY(covered) - NSMaxY(r) : r.origin.y - covered.origin.y;
+
+      [[icon dragLookImage] drawAtPoint: NSMakePoint(r.origin.x - covered.origin.x, bottom)
+                               fromRect: NSZeroRect
+                              operation: NSCompositeSourceOver
+                               fraction: 1.0];
+    }
+  [picture unlockFocus];
+
+  return FSNShapeableImage(picture, [[container window] userSpaceScaleFactor]);
+}
 
 
 @implementation FSNIconDragSession
@@ -67,6 +155,14 @@ static NSInteger FSNIconDragSequence = 0;
       ASSIGN (paths, p);
 
       sequence = ++FSNIconDragSequence;
+
+      /* A press into a window behind others leaves the window there until
+       * the release (see FSNIcon -shouldDelayWindowOrderingForEvent:).  Now
+       * that the press is a drag, the window stays behind for good: raised,
+       * it would cover the window in front the icons are dragged to.  The
+       * drag that leaves the application goes through NSWindow's
+       * -dragImage:..., which asks for this itself, but this one does not. */
+      [NSApp preventWindowOrdering];
     }
 
   return self;
@@ -78,6 +174,7 @@ static NSInteger FSNIconDragSequence = 0;
    * that is going away. */
   RELEASE (targetView);
   RELEASE (targetWindow);
+  RELEASE (shownCursor);
   [overlay close];
   RELEASE (overlay);
   RELEASE (image);
@@ -127,7 +224,7 @@ static NSInteger FSNIconDragSequence = 0;
 - (void)followPointerAtScreenPoint:(NSPoint)p
 {
   if (image == nil)
-    [self buildImage];
+    ASSIGN (image, FSNDragImageOfIcons(icons, NULL));
 
   [self showOverlayAtScreenPoint: p];
 }
@@ -156,7 +253,10 @@ static NSInteger FSNIconDragSequence = 0;
     }
 
   if (targetWindow == nil)
-    return;
+    {
+      [self showOperation: NSDragOperationNone];
+      return;
+    }
 
   location = [targetWindow convertScreenToBase: p];
   view = [self dropViewInWindow: targetWindow atPoint: location];
@@ -173,6 +273,7 @@ static NSInteger FSNIconDragSequence = 0;
     {
       targetOperation = [view draggingUpdated: self];
     }
+  [self showOperation: targetOperation];
 
   [[FSNSpringLoader sharedLoader] dragIsOverWindow: targetWindow];
 }
@@ -181,6 +282,7 @@ static NSInteger FSNIconDragSequence = 0;
 {
   if (targetView != nil)
     targetOperation = [targetView draggingUpdated: self];
+  [self showOperation: targetOperation];
   if (targetWindow != nil)
     [[FSNSpringLoader sharedLoader] dragIsOverWindow: targetWindow];
 }
@@ -198,12 +300,40 @@ static NSInteger FSNIconDragSequence = 0;
 {
   [self leaveTarget];
   [self hideOverlay];
+  [self showOperation: NSDragOperationMove];
   away = NO;
 }
 
 - (void)hideIcons
 {
+  carried = YES;
   [self setIconsHidden: YES];
+}
+
+- (void)showIcons
+{
+  carried = NO;
+  [self setIconsHidden: NO];
+}
+
+- (void)showOperation:(NSDragOperation)operation
+{
+  NSCursor *cursor = FSNDragPointerForOperation(operation);
+
+  if (cursor != shownCursor)
+    {
+      ASSIGN (shownCursor, cursor);
+      [cursor set];
+      if (carried)
+        {
+          [self setIconsHidden: (cursor == [NSCursor arrowCursor])];
+        }
+    }
+}
+
+- (NSDragOperation)operation
+{
+  return targetOperation;
 }
 
 - (BOOL)dropAtScreenPoint:(NSPoint)p
@@ -215,6 +345,7 @@ static NSInteger FSNIconDragSequence = 0;
   /* The image goes before the views are told: the drop may run a
    * confirmation panel, and the image must not float over it. */
   [self hideOverlay];
+  [self showOperation: NSDragOperationMove];
 
   if (targetWindow != nil)
     location = [targetWindow convertScreenToBase: p];
@@ -308,48 +439,6 @@ static NSInteger FSNIconDragSequence = 0;
 
 @implementation FSNIconDragSession (Private)
 
-/* The icons as they look in their view, side by side as they are placed
- * there. */
-- (void)buildImage
-{
-  NSView *container = [[icons objectAtIndex: 0] superview];
-  NSRect group = NSZeroRect;
-  NSImage *picture;
-  NSUInteger i;
-
-  /* In the icons' own view, whose units are points: window coordinates are
-   * device pixels, which differ from points at a scale factor other than 1,
-   * and the picture would come out that much too big. */
-  for (i = 0; i < [icons count]; i++)
-    {
-      NSRect r = [[icons objectAtIndex: i] frame];
-
-      group = (i == 0) ? r : NSUnionRect(group, r);
-    }
-
-  picture = AUTORELEASE ([[NSImage alloc] initWithSize: group.size]);
-  [picture setBackgroundColor: [NSColor clearColor]];
-
-  /* Each icon's own picture is transparent around it: caching the view
-   * would bring the window background along. */
-  [picture lockFocus];
-  for (i = 0; i < [icons count]; i++)
-    {
-      FSNIcon *icon = [icons objectAtIndex: i];
-      NSRect r = [icon frame];
-      CGFloat top = [container isFlipped]
-        ? NSMaxY(group) - NSMaxY(r) : r.origin.y - group.origin.y;
-
-      [[icon dragLookImage] drawAtPoint: NSMakePoint(r.origin.x - group.origin.x, top)
-                               fromRect: NSZeroRect
-                              operation: NSCompositeSourceOver
-                               fraction: 1.0];
-    }
-  [picture unlockFocus];
-
-  ASSIGN (image, FSNShapeableImage(picture, [[container window] userSpaceScaleFactor]));
-}
-
 - (void)showOverlayAtScreenPoint:(NSPoint)p
 {
   NSPoint origin = NSMakePoint(p.x - grabOffset.x, p.y - grabOffset.y);
@@ -372,6 +461,10 @@ static NSInteger FSNIconDragSequence = 0;
       /* The level GNUstep's own drag image uses, above every window. */
       [overlay setLevel: NSPopUpMenuWindowLevel];
       [overlay setBackgroundColor: [NSColor clearColor]];
+      /* Draws its own transparency, so under a compositor the window server
+       * leaves it unshaped and its edges are blended (see
+       * FSNDragImageOfIcons). */
+      [overlay setOpaque: NO];
       /* Carried along under the pointer: whatever lies beneath is what the
        * pointer is over, also when another application's window is. */
       [overlay setIgnoresMouseEvents: YES];
@@ -405,10 +498,7 @@ static NSInteger FSNIconDragSequence = 0;
 
   for (i = 0; i < [icons count]; i++)
     {
-      NSView *icon = [icons objectAtIndex: i];
-
-      [icon setHidden: hidden];
-      [[icon superview] setNeedsDisplayInRect: [icon frame]];
+      FSNIconSetHidden ([icons objectAtIndex: i], hidden);
     }
   [[[icons lastObject] superview] displayIfNeeded];
 }

@@ -58,6 +58,8 @@
   BOOL isOpened;
 
   BOOL nameEdited;
+  /* While a lit title is drawn: the color its text takes on the light. */
+  NSColor *litTextColor;
 
   /* NO between -setNodeBasic: and -decorate (lazy-filled columns). */
   BOOL decorated;
@@ -101,6 +103,10 @@
 - (void)decorate;
 
 - (BOOL)isDecorated;
+
+/* Where the cell draws its name when it fills the frame in the view: past
+ * its icon and above its info line. */
+- (NSRect)nameRectInFrame:(NSRect)cellFrame inView:(NSView *)controlView;
 
 /* Finder's column view options "Show icons" (without, the row shows the
  * name alone) and "Show icon preview" (an image file shows its own picture

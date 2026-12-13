@@ -31,11 +31,15 @@
 #import <unistd.h>
 #import <sys/stat.h>
 #import "FSNodeRep.h"
+#import "FSNIconRepForSide.h"
 #import "GWThumbnailStore.h"
 #import "GWThumbnailImage.h"
 #import "GWThumbnailPNG.h"
 #import "FSNFunctions.h"
 #import "FSNMetadataProvider.h"
+#import "GSIconFamily.h"
+#import "FSNAliasFile.h"
+#import "FSNMountTable.h"
 
 /*
  *****************************************************************************
@@ -136,6 +140,10 @@ static unsigned char darkerLUT[256] = {
 
 
 @implementation FSNodeRep (Icons)
+
+/* The image an iconsCache entry's sizes are made from, kept as it came:
+ * made from a small copy, a large size would be blurred. */
+static NSString *const FSNIconBaseKey = @"base";
 
 static BOOL FSNodeRepHasAppImageMagic(NSString *path)
 {
@@ -281,6 +289,55 @@ FSNodeRepApplicationIconSource(NSString *appPath)
                          source: source watchCTime: watchCTime] : nil;
 }
 
+/* An alias file shows the icon of its original, with the alias arrow; one
+ * whose original is gone keeps the arrow on the icon its name gives it. */
+- (NSImage *)aliasIconOfSize:(int)size forPath:(NSString *)path
+{
+  NSString *original = [FSNAlias originalOfItemAtPath:path];
+  NSImage *base;
+
+  if (original != nil) {
+    base = [self iconOfSize:size forNode:[FSNode nodeWithPath:original]];
+  }
+  else {
+    base = [self resizedIcon:[[NSWorkspace sharedWorkspace] iconForFile:path] ofSize:size];
+  }
+  return FSNLinkBadgedImage(base);
+}
+
+/* For .app directories that aren't valid applications (missing
+ * Resources/Info.plist or Resources/Info-gnustep.plist, or containing a
+ * GNUmakefile), a folder icon instead of the application icon that
+ * NSWorkspace would return. */
+- (NSImage *)plainFolderIconForPath:(NSString *)path
+{
+  NSWorkspace *ws = [NSWorkspace sharedWorkspace];
+
+  if ([[path pathExtension] isEqualToString: @"app"])
+    {
+      return [ws iconForFile: [path stringByDeletingLastPathComponent]];
+    }
+  return [ws iconForFile: path];
+}
+
+/* NSWorkspace gives plain folders one of a few named images, the same one
+ * for most of them. Keyed by that name they share one cache entry; keyed
+ * by path, a folder of many folders filled the cache with copies of one
+ * icon and pushed out every other. An unnamed image, such as one for the
+ * folder's extension, is keyed by the folder's path. */
+- (NSString *)cacheKeyForFolderIcon:(NSImage *)icon
+                               path:(NSString *)path
+                             isLink:(BOOL)isLink
+{
+  NSString *name = [icon name];
+
+  if (name == nil)
+    {
+      return path;
+    }
+  return [NSString stringWithFormat: @"folder:%@%@", name, isLink ? @":link" : @""];
+}
+
 - (NSImage *)iconOfSize:(int)size 
                 forNode:(FSNode *)node
 {
@@ -306,6 +363,12 @@ FSNodeRepApplicationIconSource(NSString *appPath)
     }
   }
 
+  if ([self isTrashPath: nodepath])
+    {
+      return ([[self directoryContentsAtPath: nodepath] count] == 0)
+               ? [self trashIconOfSize: size] : [self trashFullIconOfSize: size];
+    }
+
   if ([node isDirectory])
     {  
       if ([node isApplication])
@@ -321,7 +384,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	      /* Use the custom volume icon from the mounted image */
 	      key = volumeIconPath;
 	      /* Load the custom volume icon */
-	      icon = [[[NSImage alloc] initWithContentsOfFile: volumeIconPath] autorelease];
+	      icon = [GSIconFamily imageWithICNSData:
+		[NSData dataWithContentsOfFile: volumeIconPath]];
 	      if (icon == nil)
 		{
 		  /* Fallback to disk image check */
@@ -329,11 +393,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 		}
 	      else
 		{
-		  /* Cache the custom volume icon so cached lookups return it and we use it as base */
-		  NSMutableDictionary *dict = [NSMutableDictionary dictionary];
-		  [dict setObject: icon forKey: [NSNumber numberWithInt: 48]];
-		  [iconsCache setObject: dict forKey: key];
-		  /* Use cached/resized icon with proper sizing for the requested size */
+		  /* Cached as the base of every size of the volume's icon. */
 		  baseIcon = icon;
 		  icon = [self cachedIconOfSize: size forKey: key addBaseIcon: baseIcon];
 		}
@@ -360,12 +420,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 			}
 		      else
 			{
-			  /* Cache the base CD icon so cached lookups return it and we use it as base */
-			  NSMutableDictionary *dict = [NSMutableDictionary dictionary];
-			  [dict setObject: icon forKey: [NSNumber numberWithInt: 48]];
-			  [iconsCache setObject: dict forKey: key];
-			  /* Use cached/resized icon immediately for the requested size */
-			  icon = [self cachedIconOfSize: size forKey: key];
+			  /* Cached as the base of every size of the CD icon. */
+			  icon = [self cachedIconOfSize: size forKey: key addBaseIcon: icon];
 			}
 		    }
 		  else
@@ -402,8 +458,9 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	    }
 	  else
 	    {
-	      /* we may have more than one folder icon */
-	      key = nodepath;
+	      baseIcon = [self plainFolderIconForPath: nodepath];
+	      key = [self cacheKeyForFolderIcon: baseIcon path: nodepath
+                                         isLink: [node isLink]];
 	    }
 	}
       else
@@ -449,38 +506,14 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	    {
               if (baseIcon == nil)
                 {
-                  /* For .app directories that aren't valid applications
-                   * (missing Resources/Info.plist or
-                   * Resources/Info-gnustep.plist, or containing a
-                   * GNUmakefile), use a folder icon instead of the
-                   * application icon that NSWorkspace would return. */
-                  if ([[nodepath pathExtension] isEqualToString: @"app"] && ![node isApplication])
-                    {
-                      NSString *parentPath = [nodepath stringByDeletingLastPathComponent];
-                      baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: parentPath];
-                    }
-                  else
-                    {
-                      baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: nodepath];
-                    }
-                }
-
-              if (baseIcon == nil)
-                {
+                  baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: nodepath];
                 }
 
               if (baseIcon != nil)
                 {
                   if ([node isLink])
                     {
-                      NSImage *linkIcon;
-
-                      linkIcon = [NSImage imageNamed:@"common_linkCursor"];
-                      baseIcon = [baseIcon copy];
-                      [baseIcon lockFocus];
-                      [linkIcon compositeToPoint:NSMakePoint(0,0) operation:NSCompositeSourceOver];
-                      [baseIcon unlockFocus];
-                      [baseIcon autorelease];
+                      baseIcon = FSNLinkBadgedImage (baseIcon);
                     }
 
                   if (appIconSource != nil)
@@ -499,6 +532,13 @@ FSNodeRepApplicationIconSource(NSString *appPath)
     }  
   else
     { // NOT DIRECTORY
+    /* Only an empty file can be an alias file (see -[FSNode
+     * typeDescription]), so other files never have their metadata read
+     * here. */
+    if ([node isLink] == NO && [node fileSize] == 0 && [FSNAlias isAliasFileAtPath:nodepath]) {
+      return [self aliasIconOfSize:size forPath:nodepath];
+    }
+
       /* Resolving symlinks costs a realpath() syscall per file; only pay
        * it for links, where the target path is what thumbnails and custom
        * icons are keyed by. */
@@ -515,14 +555,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 
 	    if ([node isLink])
 	      {
-		NSImage *linkIcon;
-
-		linkIcon = [NSImage imageNamed:@"common_linkCursor"];
-		icon = [icon copy];
-		[icon lockFocus];
-		[linkIcon compositeToPoint:NSMakePoint(0,0) operation:NSCompositeSourceOver];
-		[icon unlockFocus];
-		[icon autorelease];
+		icon = FSNLinkBadgedImage (icon);
 	      }
 
 	    if ((icnsize.width > size) || (icnsize.height > size))
@@ -583,7 +616,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	  if (icon == nil)
 	    {
               // we look up the cache, but only in the full size to composite later
-              baseIcon = [self cachedIconOfSize: 48 forKey: key];
+              baseIcon = [self cachedBaseIconForKey: key];
               if (baseIcon == nil)
                 baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: nodepath];
 
@@ -591,14 +624,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 		{
 		  if ([node isLink])
 		    {
-		      NSImage *linkIcon;
-
-		      linkIcon = [NSImage imageNamed:@"common_linkCursor"];
-		      baseIcon = [baseIcon copy];
-		      [baseIcon lockFocus];
-		      [linkIcon compositeToPoint:NSMakePoint(0,0) operation:NSCompositeSourceOver];
-		      [baseIcon unlockFocus];
-		      [baseIcon autorelease];
+		      baseIcon = FSNLinkBadgedImage (baseIcon);
 		      icon = [self cachedIconOfSize: size forKey: linkKey addBaseIcon: baseIcon];
 		    }
 		  else
@@ -610,9 +636,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	}      
     }      
 
-  if (icon == nil)
-    {
-    }
 
   /* Overlay a git-repository badge (the git logo) when the decoration
    * delegate supplies one.  This covers every icon size and every view
@@ -652,9 +675,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
     NSImage *icon = [dict objectForKey: num];
   
     if (icon == nil) {
-      NSImage *baseIcon = [dict objectForKey: [NSNumber numberWithInt: 48]];
-    
-      icon = [self resizedIcon: baseIcon ofSize: size];
+      icon = [self resizedIcon: [self cachedBaseIconForKey: key] ofSize: size];
       [dict setObject: icon forKey: num];
     }
 
@@ -664,6 +685,16 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   return nil;
 }
 
+/* What the sizes of a cache entry are made from: its base image, or for an
+ * entry the thumbnail store filled, its 48 point icon. */
+- (NSImage *)cachedBaseIconForKey:(NSString *)key
+{
+  NSDictionary *dict = [iconsCache objectForKey: key];
+  NSImage *base = [dict objectForKey: FSNIconBaseKey];
+
+  return base ? base : [dict objectForKey: [NSNumber numberWithInt: 48]];
+}
+
 - (NSImage *)cachedIconOfSize:(int)size
                        forKey:(NSString *)key
                   addBaseIcon:(NSImage *)baseIcon
@@ -671,14 +702,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 {
   NSMutableDictionary *dict = [NSMutableDictionary dictionary];
   if (baseIcon == nil) return nil;
-  NSSize icnsize = [baseIcon size];
-  int basesize = 48;
-  
-  if ((icnsize.width > basesize) || (icnsize.height > basesize)) {
-    baseIcon = [self resizedIcon: baseIcon ofSize: basesize];
-  }  
 
-  [dict setObject: baseIcon forKey: [NSNumber numberWithInt: basesize]];
+  [dict setObject: baseIcon forKey: FSNIconBaseKey];
   [iconsCache setObject: dict forKey: key];
   
   return [self cachedIconOfSize: size forKey: key];
@@ -808,7 +833,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 {
   CREATE_AUTORELEASE_POOL(arp);
   NSSize icnsize = [icon size];
-  NSRect srcr = NSMakeRect(0, 0, icnsize.width, icnsize.height);
   float fact = (icnsize.width >= icnsize.height) ? (icnsize.width / size) : (icnsize.height / size);
   NSSize newsize = NSMakeSize(floor(icnsize.width / fact + 0.5), floor(icnsize.height / fact + 0.5));	
   NSRect dstr = NSMakeRect(0, 0, newsize.width, newsize.height);
@@ -817,10 +841,8 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   
   [newIcon lockFocus];
 
-  [icon drawInRect: dstr 
-          fromRect: srcr 
-         operation: NSCompositeSourceOver 
-          fraction: 1.0];
+  [FSNIconRepForSide([icon representations], MAX(newsize.width, newsize.height))
+      drawInRect: dstr];
 
   rep = [[NSBitmapImageRep alloc] initWithFocusedViewRect: dstr];
   [newIcon addRepresentation: rep];
@@ -1214,43 +1236,22 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 
 /**
  * Returns a Network icon if the given path is a FUSE network filesystem mount
- * (sshfs, etc.), or nil otherwise. Checks /proc/mounts for the filesystem type.
+ * (sshfs, etc.), or nil otherwise.
  */
 - (NSImage *)networkIconForPath:(NSString *)path
 {
-  if (path == nil) return nil;
+  NSImage *ic;
 
-  NSString *procMounts = @"/proc/mounts";
-  NSString *mountsContent;
-  mountsContent = [NSString stringWithContentsOfFile: procMounts
-                                             encoding: NSUTF8StringEncoding
-                                                error: NULL];
-  if (mountsContent == nil) return nil;
-
-  NSArray *lines = [mountsContent componentsSeparatedByString: @"\n"];
-  for (NSString *line in lines) {
-    if ([line length] == 0) continue;
-    NSArray *parts = [line componentsSeparatedByString: @" "];
-    if ([parts count] < 3) continue;
-    NSString *target = [parts objectAtIndex: 1];
-    if ([target isEqualToString: path]) {
-      NSString *fstype = [parts objectAtIndex: 2];
-      if ([fstype hasPrefix: @"fuse."]) {
-        NSImage *ic = [NSImage imageNamed: @"Network"];
-        if (ic == nil) {
-          ic = [NSImage imageNamed: @"Computer"];
-        }
-        if (ic) {
-          [ic setScalesWhenResized: YES];
-          [ic setSize: NSMakeSize(48, 48)];
-          return ic;
-        }
-      }
-      break;
-    }
+  if (FSNIsNetworkFUSEMount(path, FSNCurrentMountTable()) == NO) {
+    return nil;
   }
-
-  return nil;
+  ic = [NSImage imageNamed: @"Network"];
+  if (ic == nil) {
+    ic = [NSImage imageNamed: @"Computer"];
+  }
+  [ic setScalesWhenResized: YES];
+  [ic setSize: NSMakeSize(48, 48)];
+  return ic;
 }
 
 @end

@@ -67,7 +67,7 @@
   if (self)
     {
       infoFields = [NSMutableArray new];
-      ASSIGN (backColor, [NSColor windowBackgroundColor]);
+      ASSIGN (backColor, [NSColor controlBackgroundColor]);
       pictureSize = NSZeroSize;
     }
   return self;

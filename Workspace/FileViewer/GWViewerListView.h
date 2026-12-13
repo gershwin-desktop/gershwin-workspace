@@ -48,4 +48,12 @@
 - (id)initWithFrame:(NSRect)rect 
           forViewer:(id)vwr;
 
+/* The same with a data source of a subclass of
+ * GWViewerListViewDataSource, for a list of other items than a folder's. */
+- (id)initWithFrame:(NSRect)rect forViewer:(id)vwr dataSourceClass:(Class)dsclass;
+
+/* The viewer is going away: the view can outlive it in its closed window,
+ * and must not message it any more. */
+- (void)viewerWillDeallocate;
+
 @end

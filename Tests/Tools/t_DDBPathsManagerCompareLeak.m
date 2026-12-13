@@ -22,12 +22,6 @@ pathsep(void)
   return @"/";
 }
 
-BOOL
-subpath(NSString *p1, NSString *p2)
-{
-  return NO;
-}
-
 NSString *
 removePrefix(NSString *path, NSString *prefix)
 {
@@ -42,9 +36,8 @@ removePrefix(NSString *path, NSString *prefix)
  * second (bkey) - confirmed by instrumenting the unpatched method and
  * running a real -addPath: - so ordinary add/lookup/remove traffic never
  * actually reaches the leaking branch. -compareNodeKey:withKey: is
- * still a general two-key comparator (the DBKBTreeDelegate contract, and
- * the sibling DDBDirsManager.m's own implementation treats both argument
- * positions symmetrically), so this exercises the real, reachable-in-
+ * still a general two-key comparator (the DBKBTreeDelegate contract), so
+ * this exercises the real, reachable-in-
  * principle defect directly rather than relying on today's one caller
  * continuing to favor bkey. */
 @interface DDBPathsManager (SprintToolsTesting)

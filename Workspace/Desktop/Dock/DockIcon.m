@@ -34,6 +34,8 @@
 #import "GWDesktopManager.h"
 #import "Workspace.h"
 #import "FSNFunctions.h"
+#import "FSNAliasIcon.h"
+#import "FSNAuthorization.h"
 #import "X11AppSupport.h"
 #import "GWProcessMonitor.h"
 #ifdef _WIN32
@@ -224,16 +226,20 @@
 /* The arrow on a link's icon, on its artwork's lower left corner. */
 - (void)drawLinkArrowOnImageIn:(NSRect)rect image:(NSImage *)image
 {
-  NSImage *arrow = [NSImage imageNamed: @"common_linkCursor"];
+  NSRect badgeRect;
 
-  if (arrow == nil || [self showsLinkArrow] == NO)
+  if ([self showsLinkArrow] == NO)
     return;
-  [arrow drawInRect: DockBadgeRect(rect, [self artBoxOfImage: image],
-                                   [arrow size], NSWidth([self iconSquare]),
-                                   [self scaleFactor])
-           fromRect: NSZeroRect
-          operation: NSCompositeSourceOver
-           fraction: 1.0];
+  /* The badge folder windows show, as large as it is on a 48 point icon
+   * there. */
+  badgeRect = DockBadgeRect(rect, [self artBoxOfImage: image],
+                            [FSNAliasIcon badgeRectInRect: NSMakeRect(0, 0, DOCK_BADGE_BASE,
+                                                                      DOCK_BADGE_BASE)].size,
+                            NSWidth([self iconSquare]), [self scaleFactor]);
+  [[FSNAliasIcon badgeOfSide: NSWidth(badgeRect)] drawInRect: badgeRect
+                                                    fromRect: NSZeroRect
+                                                   operation: NSCompositeSourceOver
+                                                    fraction: 1.0];
 }
 
 /* The image the icon shows now. */
@@ -1175,6 +1181,7 @@ DockLipLightGradient(void)
   bounceVelocity = 6.32;  /* Initial upward velocity for 20px bounce height */
   bounceOffset = 0.0;
   bounceStart = [NSDate timeIntervalSinceReferenceDate];
+  lastLivenessCheck = 0.0;
   
   /* Create a timer to update the animation 30 times per second (half as fast) */
   if (!bounceTimer) {
@@ -1203,7 +1210,6 @@ DockLipLightGradient(void)
   if (badgeCount != count)
     {
       badgeCount = count;
-      NSWarnMLog(@"DockIcon[%@] badgeCount -> %lld", appName, (long long)badgeCount);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
@@ -1219,7 +1225,6 @@ DockLipLightGradient(void)
   if (countVisible != visible)
     {
       countVisible = visible;
-      NSWarnMLog(@"DockIcon[%@] countVisible -> %d", appName, countVisible);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
@@ -1235,7 +1240,6 @@ DockLipLightGradient(void)
   if (progressValue != value)
     {
       progressValue = value;
-      NSWarnMLog(@"DockIcon[%@] progressValue -> %.3f", appName, progressValue);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
@@ -1251,7 +1255,6 @@ DockLipLightGradient(void)
   if (progressVisible != visible)
     {
       progressVisible = visible;
-      NSWarnMLog(@"DockIcon[%@] progressVisible -> %d", appName, progressVisible);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
@@ -1267,7 +1270,6 @@ DockLipLightGradient(void)
   if (urgent != value)
     {
       urgent = value;
-      NSWarnMLog(@"DockIcon[%@] urgent -> %d", appName, urgent);
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
@@ -1290,7 +1292,16 @@ DockLipLightGradient(void)
    * normally removes the icon the instant the exact PID exits, but that only
    * covers the registered PID; this poll covers launcher chains where the
    * dock PID is a wrapper. */
-  if (appPID > 0
+  /* Both checks below walk the process table, so they run a few times a
+   * second rather than on every animation frame. */
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  BOOL checkLiveness = DockBounceShouldCheckLiveness(now, lastLivenessCheck);
+  if (checkLiveness)
+    {
+      lastLivenessCheck = now;
+    }
+
+  if (checkLiveness && appPID > 0
       && [[GWProcessMonitor sharedMonitor] processOrChildrenAlive: appPID] == NO)
     {
       [self handleLaunchEvent: DockLaunchEventEnded];
@@ -1308,11 +1319,11 @@ DockLipLightGradient(void)
   /* A launch that fails leaves no process to watch: the launch notification
    * fires before NSWorkspace checks the binary, appPID stays 0, and the
    * dead-process check above is skipped - so the icon would bounce forever.
-   * Give the app a short grace period to spawn a process, then check by name
-   * on every iteration: a missing binary never spawns one, so the bounce
-   * stops a moment after the grace period instead of hopping indefinitely. */
-  if (appPID <= 0
-      && ([NSDate timeIntervalSinceReferenceDate] - bounceStart) > 2.0
+   * Give the app a short grace period to spawn a process, then check by name:
+   * a missing binary never spawns one, so the bounce stops a moment after the
+   * grace period instead of hopping indefinitely. */
+  if (checkLiveness && appPID <= 0
+      && (now - bounceStart) > 2.0
       && [[GWProcessMonitor sharedMonitor] processNamedAlive: appName] == NO)
     {
       [self handleLaunchEvent: DockLaunchEventEnded];
@@ -2098,7 +2109,7 @@ x += 6; \
   NSString *target = [node path];
   NSUInteger i;
 
-  if ([paths count] == 0 || [node isWritable] == NO)
+  if ([paths count] == 0 || [node isWritableWithAuthorization] == NO)
     return NO;
   if ([[[paths objectAtIndex: 0] stringByDeletingLastPathComponent] isEqual: target])
     return NO;
@@ -2176,7 +2187,7 @@ x += 6; \
         NSString *path = [paths objectAtIndex: i];
 
         if (([vpaths containsObject: path] == NO)
-                          && ([fm isWritableFileAtPath: path] == NO)) {
+                          && (FSNCanRemoveItemWithAuthorization(path) == NO)) {
           accept = NO;
           break;
         }
@@ -2226,63 +2237,31 @@ x += 6; \
              }
         } 
     }
-  else if (isTrashIcon) // FIXME this is largely similar to RecyclerIcon ####
+  else if (isTrashIcon)
     {
-      NSArray *vpaths = [ws mountedLocalVolumePaths];
-      NSMutableArray *files = [NSMutableArray array];
-      NSMutableArray *umountPaths = [NSMutableArray array];
-      NSMutableDictionary *opinfo = [NSMutableDictionary dictionary];
-      
-      for (i = 0; i < [paths count]; i++)
+      NSArray *filePaths = [[Workspace gworkspace] pathsLeftAfterEjectingVolumesInPaths: paths];
+      NSMutableDictionary *opinfo;
+      NSString *fromPath;
+
+      if ([filePaths count] == 0)
         {
-          NSString *srcpath = [paths objectAtIndex: i];
-          
-          if ([vpaths containsObject: srcpath])
-            {
-              [umountPaths addObject: srcpath];
-            }
-          else
-            {
-              [files addObject: [srcpath lastPathComponent]];
-            }
-        }
-      
-    for (i = 0; i < [umountPaths count]; i++)
-      {
-        NSString *umpath = [umountPaths objectAtIndex: i];
-        
-        // Don't allow ejecting root filesystem
-        if ([[Workspace gworkspace] isRootFilesystem: umpath]) {
-          NSString *err = NSLocalizedString(@"Error", @"");
-          NSString *msg = NSLocalizedString(@"You cannot eject the root filesystem", @"");
-          NSString *buttstr = NSLocalizedString(@"OK", @"");
-          NSRunAlertPanel(err, msg, buttstr, nil, nil);
-          continue;
-        }
-        
-        // Use unified unmount method
-        [[Workspace gworkspace] unmountVolumeAtPath: umpath];
-      }
-    
-    if ([files count])
-      {
-        NSString *fromPath = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
-        
-        if ([fm isWritableFileAtPath: fromPath] == NO) {
-          NSString *err = NSLocalizedString(@"Error", @"");
-          NSString *msg = NSLocalizedString(@"You do not have write permission\nfor", @"");
-          NSString *buttstr = NSLocalizedString(@"Continue", @"");
-          NSRunAlertPanel(err, [NSString stringWithFormat: @"%@ \"%@\"!\n", msg, fromPath], buttstr, nil, nil);   
           return;
         }
-        
-        [opinfo setObject: NSWorkspaceRecycleOperation forKey: @"operation"];
-        [opinfo setObject: fromPath forKey: @"source"];
-        [opinfo setObject: [node path] forKey: @"destination"];
-        [opinfo setObject: files forKey: @"files"];
-        
-        [[GWDesktopManager desktopManager] performFileOperation: opinfo];
-      }
+      fromPath = [[filePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
+      if (FSNCanChangeDirectoryWithAuthorization(fromPath) == NO)
+        {
+          showAlertNoPermission([self class], fromPath);
+          return;
+        }
+
+      /* A plain recycle rather than Move to Trash's: the dragged icons
+       * have already been carried to the Trash, so none fly there. */
+      opinfo = [NSMutableDictionary dictionary];
+      [opinfo setObject: NSWorkspaceRecycleOperation forKey: @"operation"];
+      [opinfo setObject: fromPath forKey: @"source"];
+      [opinfo setObject: [node path] forKey: @"destination"];
+      [opinfo setObject: [filePaths valueForKey: @"lastPathComponent"] forKey: @"files"];
+      [[GWDesktopManager desktopManager] performFileOperation: opinfo];
     }
 }
 

@@ -18,6 +18,16 @@
 
 #import <Foundation/Foundation.h>
 
+@class GWMetadataCopier;
+
+/* The handler of a move across filesystems, asked before the source of a
+ * copied item goes. */
+@protocol GWMoveSourceGuard
+/* NO keeps the source: an error the user skipped left part of it behind,
+ * which then exists nowhere else. */
+- (BOOL)metadataCopier:(GWMetadataCopier *)copier mayRemoveSourceOfPath:(NSString *)path;
+@end
+
 @interface GWMetadataCopier : NSObject
 {
   int (^_xattrSupportProbe)(NSString *);
@@ -82,7 +92,8 @@
  * everything travels with the item.  Across filesystems the data is copied
  * with its metadata and the source removed only once all of it arrived; if
  * the metadata did not, the source stays, NO is returned and *metadataError
- * says why.
+ * says why.  A handler conforming to GWMoveSourceGuard can keep the source
+ * too, and NO is returned then as well.
  */
 - (BOOL)moveItemAtPath:(NSString *)srcPath
                 toPath:(NSString *)dstPath

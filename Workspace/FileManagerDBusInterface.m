@@ -11,7 +11,6 @@
 #import "../FSNode/FSNode.h"
 #import "FileViewer/GWViewersManager.h"
 #import "Desktop/GWDesktopManager.h"
-#import <dispatch/dispatch.h>
 #include <unistd.h>
 #include <string.h>
 #include <stdlib.h>
@@ -373,7 +372,7 @@ typedef struct DBusConnection DBusConnectionStruct;
         return;
     }
     
-    // Show properties for the items using the Inspector
+    // Show the Info windows of the items
     [self performSelectorOnMainThread: @selector(showPropertiesOnMainThread:)
                            withObject: paths
                         waitUntilDone: NO];
@@ -381,24 +380,7 @@ typedef struct DBusConnection DBusConnectionStruct;
 
 - (void)showPropertiesOnMainThread:(NSArray *)paths
 {
-    @try {
-        // Set the selection to the items we want to show properties for
-        [self.workspace setSelectedPaths:paths];
-        
-        // Activate the inspector to show properties
-        // The inspector will automatically show info for the selected paths
-        id inspector = [self.workspace valueForKey:@"inspector"];
-        if (inspector && [inspector respondsToSelector:@selector(activate)]) {
-            [inspector performSelector:@selector(activate)];
-            
-            // Show the attributes (properties) panel
-            if ([inspector respondsToSelector:@selector(showAttributes)]) {
-                [inspector performSelector:@selector(showAttributes)];
-            }
-        } else {
-        }
-    } @catch (NSException *exception) {
-    }
+    [self.workspace showInfoForPaths:paths];
 }
 
 - (void)sendEmptyReply:(DBusMessage *)message
@@ -409,10 +391,8 @@ typedef struct DBusConnection DBusConnectionStruct;
         if (conn) {
             dbus_connection_send((DBusConnectionStruct *)conn, reply, NULL);
             dbus_connection_flush((DBusConnectionStruct *)conn);
-        } else {
         }
         dbus_message_unref(reply);
-    } else {
     }
 }
 
@@ -426,10 +406,8 @@ typedef struct DBusConnection DBusConnectionStruct;
         if (conn) {
             dbus_connection_send((DBusConnectionStruct *)conn, reply, NULL);
             dbus_connection_flush((DBusConnectionStruct *)conn);
-        } else {
         }
         dbus_message_unref(reply);
-    } else {
     }
 }
 

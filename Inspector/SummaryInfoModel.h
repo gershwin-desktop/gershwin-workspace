@@ -25,7 +25,9 @@ typedef enum {
   NSArray *_paths;
   NSUInteger _itemCount;
   NSUInteger _folderCount;
+  NSUInteger _containedCount;
   unsigned long long _totalBytes;
+  unsigned long long _allocatedBytes;
   NSMutableDictionary *_kinds;
   NSInteger _commonLabel;      /* label number, or -1 when the items differ */
   SummaryState _lockedState;
@@ -55,7 +57,11 @@ typedef enum {
 
 @property (nonatomic, readonly) NSUInteger itemCount;
 @property (nonatomic, readonly) NSUInteger folderCount;
+/* Items inside the folders, at any depth; the folders are not counted. */
+@property (nonatomic, readonly) NSUInteger containedItemCount;
 @property (nonatomic, readonly) unsigned long long totalBytes;
+/* What the items take on disk, as the list view counts a folder's size. */
+@property (nonatomic, readonly) unsigned long long allocatedBytes;
 @property (nonatomic, readonly) BOOL finished;
 /* Kind description to number of items, e.g. "Folder" = 2. */
 @property (nonatomic, readonly) NSDictionary *kinds;
@@ -65,5 +71,8 @@ typedef enum {
 
 /* "1.5 MB (1,500,000 bytes)" */
 + (NSString *)descriptionForByteCount:(unsigned long long)bytes;
+/* "4 KB on disk (2 bytes)": the space on disk, in the words of the list
+ * view's Size column, then the exact length. */
++ (NSString *)descriptionForByteCount:(unsigned long long)bytes onDisk:(unsigned long long)onDisk;
 
 @end

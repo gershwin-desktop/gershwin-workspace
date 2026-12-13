@@ -38,8 +38,6 @@
 
 static id <DesktopApplication> desktopApp = nil;
 
-static NSString *dots = @"...";
-
 @implementation FSNBrowserCell
 
 - (void)dealloc
@@ -204,57 +202,40 @@ static NSString *dots = @"...";
   return YES;
 }
 
-- (NSString *)cutTitle:(NSString *)title 
+- (NSString *)cutTitle:(NSString *)title
             toFitWidth:(float)width
 {
-  NSDictionary *fontAttr;
+  /* Measured in the font the cell draws in, so the cut is just short
+   * enough for the column at any text size. */
+  NSDictionary *fontAttr = [NSDictionary dictionaryWithObject: [self font]
+                                                       forKey: NSFontAttributeName];
 
-  fontAttr = [NSDictionary dictionaryWithObject: [NSFont systemFontOfSize: 12]
-			   forKey: NSFontAttributeName];
+  return FSNMiddleTruncatedString (title, fontAttr, width);
+}
 
-  if ([title sizeWithAttributes: fontAttr].width > width) {
-    int tl = [title length];
-  
-    if (tl <= 5) {
-      return dots;
-    } else {
-      int fpto = (tl / 2) - 2;
-      int spfr = fpto + 3;
-      NSString *fp = [title substringToIndex: fpto];
-      NSString *sp = [title substringFromIndex: spfr];
-      NSString *dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-      int dl = [dotted length];
-      float dotl = [dotted sizeWithAttributes: fontAttr].width;
-      int p = 0;
+- (NSColor *)highlightColorInView:(NSView *)controlView
+{
+  return FSNSelectionPlateColor (FSNSelectionIsActive (controlView));
+}
 
-      while (dotl > width) {
-        if (dl <= 5) {
-          return dots;
-        }        
-
-        if (p) {
-          fpto--;
-        } else {
-          spfr++;
-        }
-        p = !p;
-
-        fp = [title substringToIndex: fpto];
-        sp = [title substringFromIndex: spfr];
-        dotted = [NSString stringWithFormat: @"%@%@%@", fp, dots, sp];
-        dotl = [dotted sizeWithAttributes: fontAttr].width;
-        dl = [dotted length];
-      }      
-      
-      return dotted;
-    }
-  }
-  
-  return title;
+/* The title of a lit item has the text color of a selected list row. */
+- (NSColor *)textColor
+{
+  return litTextColor ? litTextColor : [super textColor];
 }
 
 - (void)drawInteriorWithFrame:(NSRect)cellFrame
                        inView:(NSView *)controlView
+{
+  BOOL lit = ([self isHighlighted] || [self state]) && nameEdited == NO;
+
+  litTextColor = lit ? FSNSelectionPlateTextColor (FSNSelectionIsActive (controlView)) : nil;
+  [self drawTitleAndIconWithFrame: cellFrame inView: controlView];
+  litTextColor = nil;
+}
+
+- (void)drawTitleAndIconWithFrame:(NSRect)cellFrame
+                           inView:(NSView *)controlView
 {
 #define MARGIN (2.0)
 #define LEAF_MARGIN (5.0)
@@ -440,24 +421,24 @@ static NSString *dots = @"...";
           [controlView unlockFocus];
         }
 
-      if (showsFirstResponder)
-        {
-          [self setShowsFirstResponder: showsFirstResponder];
-          NSDottedFrameRect(cellFrame);
-        }
+      /* The item the keys move from is told by its plate alone, blue
+       * in the column with the keys: it gets no dotted frame. */
+      [self setShowsFirstResponder: showsFirstResponder];
 
-      /* Draw tag color dot (Finder label) - drawn last so it's on top */
+      /* The label's dot, last so it is on top. In a flipped column
+       * icon_rect's origin is the icon's bottom edge, where it is
+       * composited from, so the frame starts one height above it. */
       if (tagColor && !NSIsEmptyRect(icon_rect))
         {
-          CGFloat dotSize = 8.0;
-          CGFloat dotMarginX = 1.0;
-          CGFloat dotMarginY = 12.0;
-          NSRect dotRect = NSMakeRect(
-            icon_rect.origin.x + icon_rect.size.width - dotSize - dotMarginX,
-            icon_rect.origin.y + dotMarginY,
-            dotSize, dotSize);
+          BOOL flipped = [controlView isFlipped];
+          NSRect iconFrame = icon_rect;
+
+          if (flipped)
+            {
+              iconFrame.origin.y -= NSHeight(icon_rect);
+            }
           [controlView lockFocus];
-          FSNDrawLabelDot(dotRect, tagColor);
+          FSNDrawLabelDot(FSNLabelDotRect(iconFrame, flipped), tagColor);
           [controlView unlockFocus];
         }
 
@@ -659,6 +640,30 @@ static NSString *dots = @"...";
 - (NSRect)labelRect
 {
   return titleRect;
+}
+
+- (NSRect)nameRectInFrame:(NSRect)cellFrame inView:(NSView *)controlView
+{
+  NSRect r = cellFrame;
+
+  /* The icon's place, not its image, which a cell not drawn yet has not
+   * loaded. */
+  if (showsIcon)
+    {
+      r.origin.x += icnsize + (MARGIN * 2);
+      r.size.width -= icnsize + (MARGIN * 2);
+    }
+  if (infoCell)
+    {
+      CGFloat infoheight = floor([[FSNodeRep sharedInstance] heightOfFont: [infoCell font]]);
+
+      r.size.height -= infoheight;
+      if ([controlView isFlipped] == NO)
+        {
+          r.origin.y += infoheight;
+        }
+    }
+  return r;
 }
 
 - (void)setNodeInfoShowType:(FSNInfoType)type

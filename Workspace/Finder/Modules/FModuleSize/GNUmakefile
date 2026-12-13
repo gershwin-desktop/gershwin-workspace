@@ -15,7 +15,6 @@ FModuleSize_OBJC_FILES = FModuleSize.m
 FModuleSize_PRINCIPAL_CLASS = FModuleSize
 
 FModuleSize_RESOURCE_FILES = \
-    Resources/Images/* \
     Resources/FModuleSize.gorm
 
 include GNUmakefile.preamble

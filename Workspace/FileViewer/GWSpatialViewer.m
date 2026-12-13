@@ -34,15 +34,14 @@
 #import "GSFileMetadata.h"
 #import "GWViewerPrefs.h"
 #import "GWSpatialViewer.h"
+#import "GWViewerStatusBar.h"
 #import "GWViewersManager.h"
 #import "GWViewerWindow.h"
 #import "GWViewerScrollView.h"
 #import "GWViewerBrowser.h"
 #import "GWViewerBrowserPreview.h"
 #import "GWViewerIconsView.h"
-#import "GWSpatialIconsView.h"
 #import "GWViewerListView.h"
-#import "GWViewerPathsPopUp.h"
 #import "GWX11SpatialPath.h"
 #import "GWViewer.h"
 #import "Workspace.h"
@@ -171,7 +170,7 @@ static BOOL hasLastExtents_ = NO;
 
       if (defEntry == nil) {
         /* One-shot fallback to the pre-split key shared with the browser,
-         * so existing users keep their shelf/geometry.  Writes always go
+         * so existing users keep their geometry.  Writes always go
          * to the new spatial key. */
         defEntry = [defaults dictionaryForKey:
           GWViewerLegacySharedPrefsKey([node path], rootViewerKey)];
@@ -203,7 +202,7 @@ static BOOL hasLastExtents_ = NO;
 
     /* One-time migration off the legacy per-folder .gwdir: fold its view
      * settings into .DS_Store (the single source of truth now) and keep the
-     * non-DS_Store remainder (shelf, last selection, geometry) in user
+     * non-DS_Store remainder (last selection, geometry) in user
      * defaults, then delete the .gwdir so it is never read or written again. */
     if ([baseNode isWritable] && (rootviewer == NO) && (rootViewerKey == nil)
         && ([[fsnodeRep volumes] containsObject: [baseNode path]] == NO)) {
@@ -231,6 +230,11 @@ static BOOL hasLastExtents_ = NO;
     if (viewType == nil) {
       viewType = @"Icon";
     }
+    /* A spatial window has no Item Flow; it shows the list that Item
+     * Flow has under its carousel. */
+    if ([viewType isEqual: @"ItemFlow"]) {
+      viewType = @"List";
+    }
     if (([viewType isEqual: @"Icon"] == NO)
               && ([viewType isEqual: @"List"] == NO)
               && ([viewType isEqual: @"Browser"] == NO)) {
@@ -239,21 +243,16 @@ static BOOL hasLastExtents_ = NO;
 
     RETAIN (viewType);
 
-    /* The "Show Inspector" toggle and selected pane are remembered per view
-     * type (Icon/List/Columns), so e.g. columns view can show the inspector
-     * while icon view does not.  Keys are <key>_Icon / _List / _Browser. */
+    /* The "Show Preview" toggle is remembered per view type
+     * (Icon/List/Columns), so e.g. columns view can show the preview while
+     * icon view does not.  Keys are <key>_Icon / _List / _Browser. */
     {
       NSString *vtKey = [self _viewTypeKey];
       NSString *shownKey = [@"showInspector_" stringByAppendingString: vtKey];
-      NSString *paneKey = [@"inspectorPane_" stringByAppendingString: vtKey];
 
       showInspector = [defaults boolForKey: shownKey];
       if ((defEntry = [viewerPrefs objectForKey: shownKey])) {
         showInspector = [defEntry boolValue];
-      }
-      inspectorPane = 0;
-      if ((defEntry = [viewerPrefs objectForKey: paneKey])) {
-        inspectorPane = [defEntry intValue];
       }
     }
 
@@ -270,7 +269,8 @@ static BOOL hasLastExtents_ = NO;
     NSRect dsGeometry = NSZeroRect;  // Declare outside if block for later reference
     
     if (dsStoreInfo.loaded && dsStoreInfo.hasWindowFrame) {
-      dsGeometry = [dsStoreInfo gnustepWindowFrameForScreen:[NSScreen mainScreen]];
+      dsGeometry = contentRectFittingWorkArea(
+          vwrwin, [dsStoreInfo gnustepWindowFrameForScreen:[NSScreen mainScreen]]);
       
       // Validate geometry
       if (dsGeometry.size.width > 0 && dsGeometry.size.height > 0) {
@@ -302,7 +302,7 @@ static BOOL hasLastExtents_ = NO;
       /* The default size is in points; the viewer's geometry is in pixels. */
       NSRect r = NSMakeRect(200, 200, resizeIncrement * 3 * [vwrwin userSpaceScaleFactor],
                             300 * [vwrwin userSpaceScaleFactor]);
-      NSRect content = rectForWindow([manager viewerWindows], r, YES);
+      NSRect content = rectForWindow([manager viewerWindows], r, [vwrwin userSpaceScaleFactor]);
       /* Route the default through the same exact restore path: activate:
        * reads the WM's live _NET_FRAME_EXTENTS and adds them to the content
        * rect, so the frame includes the title bar exactly.  A bare
@@ -320,25 +320,14 @@ static BOOL hasLastExtents_ = NO;
      * time; activate arranges it before it appears. */
     arrangeLogicallyPending = (geometryApplied == NO);
 
-    if (rootviewer) {
-      NSString *path = [baseNode path];
-      if ([path isEqual: path_separator()]) {
-        [vwrwin setTitle: NSLocalizedString(@"System Disk", @"")];
-      } else {
-        [vwrwin setTitle: [baseNode name]];
-      }
-    } else {
-      /* In spatial mode show only the last path component (node name),
-         to be consistent with non-spatial modes. */
-      [vwrwin setTitle: [node name]];   
-    }
+    [self setWindowTitleForNode: rootviewer ? baseNode : node];
 
     showStatusBar = [GWViewerChrome showsStatusBar];
     [self createSubviews];
 
     if ([viewType isEqual: @"Icon"]) {
       [scroll setHasVerticalScroller: YES];
-      nodeView = [[GWSpatialIconsView alloc] initForViewer: self];
+      nodeView = [[GWViewerIconsView alloc] initForViewer: self];
 
     } else if ([viewType isEqual: @"List"]) {
       NSRect r = [[scroll contentView] bounds];
@@ -457,9 +446,7 @@ static BOOL hasLastExtents_ = NO;
   NSRect r = [[vwrwin contentView] bounds];
   float w = r.size.width;  // Width of the window's content view bounds, used for calculating subview positions and sizes
   float h = r.size.height; // Height of the window's content view bounds, used for layout calculations
-  int boxh = 16;           // Height of the top box containing the info labels
-  int labelw = 106;        // Width of the elements and space labels, determines their horizontal extent
-  int labelh = 12;         // Height of the labels, vertically centered within boxh
+  int boxh = [GWViewerStatusBar preferredHeight]; // Height of the status bar along the top
   int margin = 0;          // Margin spacing around elements (currently zero), controls padding
   unsigned int resizeMask; // Bitmask for autoresizing behavior of subviews, controls how they resize with the window
   BOOL hasScroller;        // Flag indicating if the scroll view should have a vertical scroller, based on view type (Icon/List have it, Browser does not)
@@ -467,48 +454,16 @@ static BOOL hasLastExtents_ = NO;
   mainView = [[NSView alloc] initWithFrame: r];
   [mainView setAutoresizingMask: (NSViewWidthSizable | NSViewHeightSizable)];
 
-  r = NSMakeRect(0, h - boxh, w, boxh);
-  topBox = [[NSView alloc] initWithFrame: r];
-  resizeMask = NSViewNotSizable | NSViewWidthSizable | NSViewMinYMargin;
-  [topBox setAutoresizingMask: resizeMask];
-  [topBox setAutoresizesSubviews: YES];
-  [topBox setHidden: !showStatusBar];
-  [mainView addSubview: topBox];
-  RELEASE (topBox);
-
-  // Elements label on the left, vertically centered
-  r = NSMakeRect(margin + 4, (boxh - labelh) / 2, labelw, labelh);
-  elementsLabel = [[NSTextField alloc] initWithFrame: r];
-  [elementsLabel setFont: [NSFont systemFontOfSize: 10]];
-  [elementsLabel setAlignment: NSLeftTextAlignment];
-  [elementsLabel setDrawsBackground: NO];
-  [elementsLabel setTextColor: [NSColor controlShadowColor]];
-  [elementsLabel setBezeled: NO]; 
-  [elementsLabel setEditable: NO]; 
-  [elementsLabel setSelectable: NO];
-  resizeMask = NSViewNotSizable | NSViewMaxXMargin;
-  [elementsLabel setAutoresizingMask: resizeMask];
-  [topBox addSubview: elementsLabel];
-  RELEASE (elementsLabel);
-
   /* The path-component popup has been moved to the window titlebar.
    * The WindowManager reads _GW_SPATIAL_PATH atom and shows the popup
    * when the user modifier-clicks on the title. */
-
-  // Space label on the right, same vertical position as elements label
-  r = NSMakeRect(w - labelw - margin - 2 - 4, (boxh - labelh) / 2, labelw, labelh);
-  spaceLabel = [[NSTextField alloc] initWithFrame: r];
-  [spaceLabel setFont: [NSFont systemFontOfSize: 10]];
-  [spaceLabel setAlignment: NSRightTextAlignment];
-  [spaceLabel setDrawsBackground: NO];
-  [spaceLabel setTextColor: [NSColor controlShadowColor]];
-  [spaceLabel setBezeled: NO]; 
-  [spaceLabel setEditable: NO]; 
-  [spaceLabel setSelectable: NO];
-  resizeMask = NSViewNotSizable | NSViewMinXMargin;
-  [spaceLabel setAutoresizingMask: resizeMask];
-  [topBox addSubview: spaceLabel];
-  RELEASE (spaceLabel);
+  r = NSMakeRect(0, h - boxh, w, boxh);
+  statusBar = [[GWViewerStatusBar alloc] initWithFrame: r];
+  resizeMask = NSViewNotSizable | NSViewWidthSizable | NSViewMinYMargin;
+  [statusBar setAutoresizingMask: resizeMask];
+  [statusBar setHidden: !showStatusBar];
+  [mainView addSubview: statusBar];
+  RELEASE (statusBar);
 
   r = NSMakeRect(margin, 0, w - (margin * 2), h - boxh);
   scroll = [[GWViewerScrollView alloc] initWithFrame: r inViewer: self];
@@ -539,7 +494,7 @@ static BOOL hasLastExtents_ = NO;
 }
 
 /* Adds or removes the rightmost "Contents" preview pane according to the
- * "Show Inspector" toggle, and resizes the scroll view accordingly.  When
+ * "Show Preview" toggle, and resizes the scroll view accordingly.  When
  * the toggle is on, the fixed GW_PREVIEW_PANE_WIDTH on the right is reserved
  * for the pane in every view type; when off, the scroll view uses the full
  * width.  Called both at setup and whenever the toggle or view type changes,
@@ -551,7 +506,7 @@ static BOOL hasLastExtents_ = NO;
   NSRect r = [mainView bounds];
   CGFloat w = r.size.width;
   CGFloat h = r.size.height;
-  int boxh = showStatusBar ? 16 : 0;
+  int boxh = showStatusBar ? [GWViewerStatusBar preferredHeight] : 0;
   NSRect sr, pr;
 
   if (showInspector)
@@ -561,13 +516,9 @@ static BOOL hasLastExtents_ = NO;
           pr = NSMakeRect(w - GW_PREVIEW_PANE_WIDTH, 0,
                           GW_PREVIEW_PANE_WIDTH, h - boxh);
           previewPane = [[GWViewerBrowserPreview alloc] initWithFrame: pr];
-          [previewPane setViewer: self];
           [previewPane setAutoresizingMask: NSViewHeightSizable | NSViewMinXMargin];
           [mainView addSubview: previewPane];
         }
-      /* Apply the remembered pane for the current view type (the pane may
-       * persist across view-type switches). */
-      [previewPane selectInspectorAtIndex: inspectorPane];
       sr = NSMakeRect(0, 0, w - GW_PREVIEW_PANE_WIDTH, h - boxh);
     }
   else
@@ -596,7 +547,8 @@ static BOOL hasLastExtents_ = NO;
   if (showStatusBar == shown)
     return;
   showStatusBar = shown;
-  [topBox setHidden: !shown];
+  [statusBar setHidden: !shown];
+  [self updeateInfoLabels];
   [self updatePreviewPaneForCurrentType];
   /* The icons keep their distance from the top edge, which just moved. */
   [nodeView resizeWithOldSuperviewSize: [nodeView bounds].size];
@@ -687,14 +639,15 @@ static BOOL hasLastExtents_ = NO;
 }
 
 
-- (id)shelf
-{
-  return nil;
-}
-
 - (GWViewType)viewType
 {
   return [self GWViewTypeFromName: viewType];
+}
+
+/* A spatial window has no room for the Item Flow carousel. */
+- (BOOL)showsViewType:(GWViewType)type
+{
+  return (type != GWViewTypeItemFlow) && [super showsViewType: type];
 }
 
 - (BOOL)isRootViewer
@@ -848,9 +801,8 @@ static BOOL hasLastExtents_ = NO;
   ASSIGN (lastSelection, newsel);
   [self updeateInfoLabels]; 
     
-  /* Show the Contents inspector for the newly selected file in the
-   * rightmost browser preview pane.  Guarded: the inspector machinery must
-   * never break selection or opening of files. */
+  /* Show the newly selected file in the preview pane.  Guarded: the
+   * preview must never break selection or opening of files. */
   if (previewPane) {
     NS_DURING
       {
@@ -924,63 +876,8 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)updeateInfoLabels
 {
-  NSArray *reps;
-  NSString *labelstr;
-  NSDictionary *attributes;
-  NSNumber *freefs;
-
-  reps = [nodeView reps];
-  labelstr = [NSString stringWithFormat: @"%lu ", (reps ? [reps count] : 0)];
-  labelstr = [labelstr stringByAppendingString: NSLocalizedString(@"elements", @"")];
-
-  [elementsLabel setStringValue: labelstr];
-
-  attributes = [[NSFileManager defaultManager] fileSystemAttributesAtPath: [[nodeView shownNode] path]];
-	freefs = [attributes objectForKey: NSFileSystemFreeSize];
-
-	if (freefs == nil) {  
-		labelstr = @"";
-	} else {
-    unsigned long long freeSize = [freefs unsignedLongLongValue];
-
-    // Remove systemType check as method doesn't exist
-    // Default behavior without system-specific adjustments
-    // Note: Original code had system-specific size adjustments
-    
-		labelstr = [NSString stringWithFormat: @"%@ %@", 
-                                      sizeDescription(freeSize),
-                                            NSLocalizedString(@"free", @"")];
-	}
-
-  [spaceLabel setStringValue: labelstr];
-}
-
-- (void)popUpAction:(id)sender
-{
-  NSString *path = [[sender selectedItem] representedObject];
-
-  if ([path isEqual: [baseNode path]] == NO) {
-    FSNode *node = [FSNode nodeWithPath: path];
-    BOOL close = [sender closeViewer];
-    id vwr = nil;
-    
-    if (close) {
-      [pathsPopUp setTarget: nil];
-      vwr = self;
-    }
-  
-    [manager viewerOfType: SPATIAL
-                 showType: nil
-                  forNode: node 
-            showSelection: NO
-           closeOldViewer: vwr
-                 forceNew: NO];
-  } else {
-    [nodeView showContentsOfNode: baseNode]; 
-    [self scrollToBeginning];
-    [vwrwin makeFirstResponder: nodeView];
-    [manager selectedSpatialViewerChanged: self];
-    [manager synchronizeSelectionInParentOfViewer: self];
+  if (showStatusBar) {
+    [statusBar setText: [self statusBarText]];
   }
 }
 
@@ -1094,18 +991,6 @@ static BOOL hasLastExtents_ = NO;
       NSString *vtKey = [self _viewTypeKey];
       [updatedprefs setObject: [NSNumber numberWithBool: showInspector]
                        forKey: [@"showInspector_" stringByAppendingString: vtKey]];
-      [updatedprefs setObject: [NSNumber numberWithInt: inspectorPane]
-                       forKey: [@"inspectorPane_" stringByAppendingString: vtKey]];
-    }
-
-    defEntry = [viewerPrefs objectForKey: @"shelfheight"];
-    if (defEntry) {
-      [updatedprefs setObject: defEntry forKey: @"shelfheight"];
-    }
-
-    defEntry = [viewerPrefs objectForKey: @"shelfdicts"];
-    if (defEntry) {
-      [updatedprefs setObject: defEntry forKey: @"shelfdicts"];
     }
 
     defEntry = [nodeView selectedPaths];
@@ -1167,7 +1052,7 @@ static BOOL hasLastExtents_ = NO;
       ASSIGN (dsStoreInfo, [self saveFolderSettingsWithPrefs: updatedprefs]);
     }
 
-    /* Persist the non-DS_Store remainder (shelf, last selection) to user
+    /* Persist the non-DS_Store remainder (last selection) to user
      * defaults; window geometry lives in .DS_Store (interoperable), so it is
      * stripped from the persisted dict (the .DS_Store write above used it). */
     {
@@ -1362,12 +1247,13 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)windowWillClose:(NSNotification *)aNotification
 {
+  /* Resolve the folder's current icon position and tell the WindowManager
+   * to shrink the window into it as it closes, or fade when the folder is
+   * no longer visible.  A window whose folder went away (deleted, hidden,
+   * unmounted) closes the same way, only without its icon to shrink to. */
+  [manager prepareCloseAnimationForViewer: self];
   if (invalidated == NO) {
     closing = YES;
-    /* Resolve the folder's current icon position and tell the WindowManager
-     * to shrink the window into it as it closes (or fade when the folder is
-     * no longer visible). */
-    [manager prepareCloseAnimationForViewer: self];
     [self teardownDSStoreWatcher];
     [self updateDefaults];
     [vwrwin setDelegate: nil];
@@ -1424,8 +1310,7 @@ static BOOL hasLastExtents_ = NO;
   GWViewType requestedEnum = [self GWViewTypeFromSender: sender];
   NSString *requestedType = [self GWViewTypeName: requestedEnum];
 
-
-  if (!requestedType) {
+  if (!requestedType || ![self showsViewType: requestedEnum]) {
     return;
   }
   
@@ -1477,7 +1362,7 @@ static BOOL hasLastExtents_ = NO;
     } else if ([requestedType isEqualToString:@"Icon"]) {
       [scroll setBorderType: NSNoBorder];
       [scroll setDrawsTopSeparator: YES];
-      nodeView = [[GWSpatialIconsView alloc] initForViewer: self];
+      nodeView = [[GWViewerIconsView alloc] initForViewer: self];
       [scroll setHasVerticalScroller: YES];
       ASSIGN (viewType, @"Icon");
 
@@ -1555,47 +1440,17 @@ static BOOL hasLastExtents_ = NO;
       NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
       NSString *vtKey = [self _viewTypeKey];
       NSString *shownKey = [@"showInspector_" stringByAppendingString: vtKey];
-      NSString *paneKey = [@"inspectorPane_" stringByAppendingString: vtKey];
       id entry;
 
       showInspector = [defs boolForKey: shownKey];
       if ((entry = [viewerPrefs objectForKey: shownKey])) {
         showInspector = [entry boolValue];
       }
-      inspectorPane = 0;
-      if ((entry = [viewerPrefs objectForKey: paneKey])) {
-        inspectorPane = [entry intValue];
-      }
     }
     [self updatePreviewPaneForCurrentType];
     [vwrwin display];
 
-  } else {
   }
-}
-
-- (void)setShownType:(id)sender
-{
-  NSString *title = [sender title];
-  FSNInfoType type = FSNInfoNameType;
-
-  if ([title isEqual: NSLocalizedString(@"Name", @"")]) {
-    type = FSNInfoNameType;
-  } else if ([title isEqual: NSLocalizedString(@"Type", @"")]) {
-    type = FSNInfoKindType;
-  } else if ([title isEqual: NSLocalizedString(@"Size", @"")]) {
-    type = FSNInfoSizeType;
-  } else if ([title isEqual: NSLocalizedString(@"Modification date", @"")]) {
-    type = FSNInfoDateType;
-  } else if ([title isEqual: NSLocalizedString(@"Owner", @"")]) {
-    type = FSNInfoOwnerType;
-  } else {
-    type = FSNInfoNameType;
-  } 
-
-  [(id <FSNodeRepContainer>)nodeView setShowType: type];  
-  [self scrollToBeginning];
-  [nodeView updateNodeInfo: YES];
 }
 
 - (void)setExtendedShownType:(id)sender
@@ -1607,94 +1462,6 @@ static BOOL hasLastExtents_ = NO;
 
 
 
-
-- (void)chooseLabelColor:(id)sender
-{
-  NSInteger tag = [sender tag];
-  if (tag < 0 || tag > 7) return;
-
-  DSStoreLabelColor labelColor = (DSStoreLabelColor)tag;
-
-  NSArray *selection = [nodeView selectedNodes];
-  if (!selection || [selection count] == 0)
-    return;
-
-  /* Ensure dsStoreInfo exists */
-  if (!dsStoreInfo)
-    {
-      ASSIGN(dsStoreInfo, [DSStoreInfo infoForDirectoryPath: [baseNode path]]);
-    }
-
-  NSString *basePath = [baseNode path];
-  if (![basePath hasSuffix: @"/"])
-    {
-      basePath = [basePath stringByAppendingString: @"/"];
-    }
-
-  NSMutableDictionary *tagColors = [NSMutableDictionary dictionary];
-
-  for (FSNode *node in selection)
-    {
-      if ([node isEqual: baseNode]) continue;
-
-      NSString *nodePath = [node path];
-      NSString *filename = [node lastPathComponent];  /* on-disk name */
-
-      /* Get relative path for .DS_Store lookup */
-      if ([nodePath hasPrefix: basePath])
-        {
-          filename = [nodePath substringFromIndex: [basePath length]];
-        }
-
-      /* Also write the per-file FinderInfo label + _kMDItemUserTags tag, as
-       * the canonical setLabelForNodes: path does. */
-      {
-        GSFileMetadata *md = [GSFileMetadata metadataForFileAtPath: nodePath];
-        if (md == nil)
-          {
-            md = [[[GSFileMetadata alloc] init] autorelease];
-          }
-        [md setLabelNumber: (GSFileLabel)labelColor];
-        [md writeToFileAtPath: nodePath error: NULL];
-      }
-
-      DSStoreIconInfo *info = [dsStoreInfo iconInfoForFilename: filename];
-      if (!info)
-        {
-          info = [DSStoreIconInfo infoForFilename: filename];
-        }
-      [info setLabelColor: labelColor];
-      [info setHasLabelColor: YES];  /* Always YES so lclr=0 persists as "None" */
-      [dsStoreInfo setIconInfo: info forFilename: filename];
-
-      if (labelColor != DSStoreLabelColorNone)
-        {
-          NSColor *color = [DSStoreIconInfo colorForLabelColor: labelColor];
-          if (color)
-            {
-              [tagColors setObject: color forKey: filename];
-            }
-        }
-    }
-
-  /* Visual feedback — apply tag colors to the icon view */
-  if ([nodeView respondsToSelector: @selector(setTagColorsFromDictionary:)])
-    {
-      [(FSNIconsView *)nodeView setTagColorsFromDictionary: tagColors];
-    }
-
-  /* Persist via settings manager (writable → .DS_Store, else → cache) */
-  if (_settingsManager)
-    {
-      [_settingsManager writeSettings: dsStoreInfo];
-    }
-}
-
-- (void)chooseBackColor:(id)sender
-{
-  if ([nodeView respondsToSelector: @selector(setBackgroundColor:)]) {
-  }
-}
 
 - (void)selectAllInViewer
 {
@@ -1744,7 +1511,7 @@ static BOOL hasLastExtents_ = NO;
     {
       GWViewType vtype = [self viewType];
       [menuItem setState: ([menuItem tag] == vtype) ? NSOnState : NSOffState];
-      return YES;
+      return [self showsViewType: [menuItem tag]];
     }
   if (sel_isEqual(action, @selector(setViewerBehaviour:)))
     {
@@ -1753,7 +1520,7 @@ static BOOL hasLastExtents_ = NO;
       return YES;
     }
 
-  if ([NSApp keyWindow] == vwrwin) {
+  if ([self isMenuTarget]) {
     SEL action = [menuItem action];
     NSString *itemTitle = [menuItem title];
     NSString *menuTitle = [[menuItem menu] title];
@@ -1819,16 +1586,9 @@ static BOOL hasLastExtents_ = NO;
     } else if (sel_isEqual(action, @selector(newFolder:))
                                 || sel_isEqual(action, @selector(newFile:))) {
       if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-        return [[nodeView shownNode] isWritable];
+        return [[nodeView shownNode] isWritableWithAuthorization];
       }
 
-      return NO;
-    } else if (sel_isEqual(action, @selector(showAttributesInspector:))) {
-      // Get Info requires at least one selected item (not just the base)
-      if (lastSelection && [lastSelection count]
-            && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        return YES;
-      }
       return NO;
     }
 

@@ -43,6 +43,8 @@
 
 @end
 
+static NSUInteger clientsDeallocated = 0;
+
 /* Client recording decorate calls, with a mutable generation. */
 @interface LoaderTestClient : NSObject <FSNDecorationClient>
 {
@@ -69,6 +71,7 @@
 - (void)dealloc
 {
   [[FSNIconLoader sharedLoader] cancelClient: self];
+  clientsDeallocated++;
   [_decorated release];
   [super dealloc];
 }
@@ -215,6 +218,51 @@ main(void)
       [client release];
     }
   END_SET("a queued item does not retain the queue alive after cancel")
+
+  START_SET("a re-request for a visible item moves it ahead of the bulk")
+    {
+      LoaderTestClient *client = [LoaderTestClient new];
+      LoaderTestNode *a = [[LoaderTestNode alloc] initWithPath: @"/first"];
+      LoaderTestNode *b = [[LoaderTestNode alloc] initWithPath: @"/scrolled-to"];
+
+      [[FSNIconLoader sharedLoader] enqueueNode: (FSNode *)a client: client urgent: NO];
+      [[FSNIconLoader sharedLoader] enqueueNode: (FSNode *)b client: client urgent: NO];
+      [[FSNIconLoader sharedLoader] enqueueNode: (FSNode *)b client: client urgent: YES];
+      PASS([[FSNIconLoader sharedLoader] pendingCount] == 2, "the promoted item is counted once");
+      [[FSNIconLoader sharedLoader] processNow];
+      PASS(([[client decorated] isEqual: [NSArray arrayWithObjects: @"/scrolled-to", @"/first", nil]]),
+           "the promoted item comes first and is decorated once");
+
+      [a release];
+      [b release];
+      [client release];
+    }
+  END_SET("a re-request for a visible item moves it ahead of the bulk")
+
+  START_SET("the queue does not keep a client alive")
+    {
+      LoaderTestClient *client = [LoaderTestClient new];
+      LoaderTestClient *other = [LoaderTestClient new];
+      LoaderTestNode *a = [[LoaderTestNode alloc] initWithPath: @"/closed-window"];
+      LoaderTestNode *b = [[LoaderTestNode alloc] initWithPath: @"/open-window"];
+      NSUInteger before = clientsDeallocated;
+
+      [[FSNIconLoader sharedLoader] enqueueNode: (FSNode *)a client: client urgent: NO];
+      [[FSNIconLoader sharedLoader] enqueueNode: (FSNode *)b client: other urgent: NO];
+      [client release];
+      PASS(clientsDeallocated == before + 1,
+           "a client goes away when its owner lets go, queued work or not");
+      PASS([[FSNIconLoader sharedLoader] pendingCount] == 1,
+           "its items leave the queue, another client's stay");
+      [[FSNIconLoader sharedLoader] processNow];
+      PASS([[other decorated] isEqual: [NSArray arrayWithObject: @"/open-window"]],
+           "the other client is still decorated");
+
+      [a release];
+      [b release];
+      [other release];
+    }
+  END_SET("the queue does not keep a client alive")
 
   [arp release];
   return 0;

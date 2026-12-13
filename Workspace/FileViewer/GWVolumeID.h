@@ -100,4 +100,23 @@
 /** Convenience for +mountedFilesystemsFromTable: against the live table. */
 + (NSArray *)mountedFilesystems;
 
+/** Of @p paths, the ones the mount table at @p tablePath (nil: the live
+ * one, as for +mountedFilesystemsFromTable:) no longer lists as mount
+ * points. Reads the table only, so a hung mount cannot block it. */
++ (NSArray *)pathsNoLongerMounted:(NSArray *)paths inTable:(NSString *)tablePath;
+
+/** Waits up to @p limit seconds for the live mount table to stop listing
+ * @p path; YES once it does. Reads the table only, so a mount whose server
+ * has gone cannot hang it. */
++ (BOOL)waitUntilUnmounted:(NSString *)path within:(NSTimeInterval)limit;
+
+/** The entry of @p mounts (as +mountedFilesystems gives them) whose mount
+ * point is @p path, nil when @p path is not a mount point there. */
++ (NSDictionary *)mountEntryAtPath:(NSString *)path inMounts:(NSArray *)mounts;
+
+/** Whether a mount table's file system type is FUSE serving @p subtype
+ * ("sshfs"): "fuse.sshfs" on Linux, "fusefs.sshfs" on FreeBSD. With a nil
+ * subtype, any FUSE file system that names what serves it. */
++ (BOOL)isFUSEFilesystemType:(NSString *)fsType subtype:(NSString *)subtype;
+
 @end

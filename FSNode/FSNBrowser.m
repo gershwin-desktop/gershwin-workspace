@@ -37,6 +37,7 @@
 #import "FSNBrowserCell.h"
 #import "FSNIcon.h"
 #import "FSNIconLoader.h"
+#import "FSNContainerSupport.h"
 #import "FSNFunctions.h"
 #import "FSNBrowserLayout.h"
 #import "FSNIconsView.h"
@@ -128,7 +129,7 @@ static id<FSNPreviewProvider> previewProvider = nil;
       desktopApp = [desktopAppClass performSelector: sel];
     }
     
-    ASSIGN (backColor, [NSColor windowBackgroundColor]);
+    ASSIGN (backColor, [NSColor controlBackgroundColor]);
   
     {
       NSString *ext = nil;
@@ -688,12 +689,19 @@ static id<FSNPreviewProvider> previewProvider = nil;
   if (col) {
     NSArray *selection = [col selectedNodes];
     int index = [col index];
+    NSResponder *focus = [[self window] firstResponder];
 
     if (index < firstVisibleColumn) {
       [self scrollColumnToVisible: index];      
     }
-    
-    [[self window] makeFirstResponder: [col cmatrix]];
+
+    /* The focus stays where the user has it: with the selection when it
+     * is in the columns, such as the column of a renamed folder rather
+     * than the folder's empty one, and in any field outside them. */
+    if ([focus isKindOfClass: [NSView class]]
+        && [(NSView *)focus isDescendantOf: self]) {
+      [[self window] makeFirstResponder: [[self focusColumn] cmatrix]];
+    }
 
     if (selection) {
       if (index == lastColumnLoaded) {
@@ -1069,35 +1077,51 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
 - (void)moveRight
 {
-	FSNBrowserColumn *selCol = [self selectedColumn];
-  			
-	if (selCol == nil) {
-		selCol = [columns objectAtIndex: 0];
-    
-    if ([selCol selectFirstCell]) {
-      [[self window] makeFirstResponder: [selCol cmatrix]];
-    }
-	} else {
-    NSMatrix *matrix = [selCol cmatrix];
-    
-    if ([[matrix cells] count]) {
-      NSInteger index = [selCol index];
-      
-      [matrix sendAction];
-      
-      if (index < ([columns count] - 1)) {
-        selCol = [columns objectAtIndex: index + 1];
-        matrix = [selCol cmatrix];
-        
-        if ([[matrix cells] count]) {
-          if ([selCol selectFirstCell]) {
-            [matrix sendAction];  
-            [[self window] makeFirstResponder: matrix];
-          }
+  FSNBrowserColumn *selCol = [self selectedColumn];
+  NSArray *selection;
+  FSNBrowserColumn *nextCol;
+  NSMatrix *matrix;
+  NSInteger index;
+
+  if (selCol == nil)
+    {
+      selCol = [columns objectAtIndex: 0];
+      if ([selCol selectFirstCell])
+        {
+          [[self window] makeFirstResponder: [selCol cmatrix]];
         }
-      }
+      return;
     }
-  }
+
+  /* Only a single selected folder has a column to move into. */
+  selection = [selCol selectedNodes];
+  index = [selCol index];
+  if ([selection count] != 1 || index + 1 >= (NSInteger)[columns count])
+    {
+      return;
+    }
+
+  matrix = [selCol cmatrix];
+  nextCol = [columns objectAtIndex: index + 1];
+
+  /* Showing the folder again would scroll the columns although nothing
+     changed, so only when the next column does not show it yet. */
+  if ([nextCol isLoaded] == NO
+      || [[nextCol shownNode] isEqual: [selection objectAtIndex: 0]] == NO)
+    {
+      [matrix sendAction];
+      nextCol = [columns objectAtIndex: index + 1];
+    }
+
+  /* A file or an empty folder: the selection stays where it is, as in the
+     classic browser. */
+  matrix = [nextCol cmatrix];
+  if ([[matrix cells] count] == 0 || [nextCol selectFirstCell] == NO)
+    {
+      return;
+    }
+  [matrix sendAction];
+  [[self window] makeFirstResponder: matrix];
 }
 
 - (void)setShift:(int)s
@@ -1238,6 +1262,15 @@ static id<FSNPreviewProvider> previewProvider = nil;
     }
   
   return nil;
+}
+
+- (FSNBrowserColumn *)focusColumn
+{
+  FSNBrowserColumn *col = [self selectedColumn];
+
+  /* Not a selected folder's column beside it, which is empty or not
+   * where the user is. */
+  return col ? col : [self lastLoadedColumn];
 }
 
 - (FSNBrowserColumn *)lastLoadedColumn
@@ -1452,10 +1485,17 @@ static id<FSNPreviewProvider> previewProvider = nil;
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
+  NSUInteger flags = [theEvent modifierFlags];
   unichar character = 0;
   FSNBrowserColumn *column = [self selectedColumn];
   NSMatrix *matrix;
 
+  if (column == nil)
+    {
+      /* Nothing selected yet: the keys act in the column that shows the
+         folder, so typing, Tab and paging work from the start. */
+      column = [self lastLoadedColumn];
+    }
   if (column == nil)
     {
       [super keyDown: theEvent];
@@ -1464,7 +1504,8 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
   matrix = [column cmatrix];
 
-  if (matrix == nil)
+  /* An empty column has nothing to act on (and hands its keys here). */
+  if (matrix == nil || [[matrix cells] count] == 0)
     {
       [super keyDown: theEvent];
       return;
@@ -1479,7 +1520,13 @@ static id<FSNPreviewProvider> previewProvider = nil;
     {
     case NSUpArrowFunctionKey:
     case NSDownArrowFunctionKey:
-      if (([theEvent modifierFlags] & (NSCommandKeyMask | NSControlKeyMask)) == 0)
+    case NSTabCharacter:
+    case NSBackTabCharacter:
+    case NSPageUpFunctionKey:
+    case NSPageDownFunctionKey:
+    case NSHomeFunctionKey:
+    case NSEndFunctionKey:
+      if ((flags & (NSCommandKeyMask | NSControlKeyMask)) == 0)
         {
           /* The column's matrix decides, as when it has the focus. */
           [[self window] makeFirstResponder: matrix];
@@ -1488,31 +1535,29 @@ static id<FSNPreviewProvider> previewProvider = nil;
         }
       [super keyDown: theEvent];
       return;
-	
+
+    /* Command- and Control-arrows go back and forward in the window's
+       history, further up. */
     case NSLeftArrowFunctionKey:
-      {
-	if ([theEvent modifierFlags] & NSControlKeyMask)
-	  {
-	    [super keyDown: theEvent];
-	  }
-	else
-	  {
-	    [self moveLeft];
-	  }
-      }
+      if (flags & (NSCommandKeyMask | NSControlKeyMask))
+        {
+          [super keyDown: theEvent];
+        }
+      else
+        {
+          [self moveLeft];
+        }
       return;
 
     case NSRightArrowFunctionKey:
-      {
-	if ([theEvent modifierFlags] & NSControlKeyMask)
-	  {
-	    [super keyDown: theEvent];
-	  }
-	else
-	  {
-	    [self moveRight];
-	  }
-      }
+      if (flags & (NSCommandKeyMask | NSControlKeyMask))
+        {
+          [super keyDown: theEvent];
+        }
+      else
+        {
+          [self moveRight];
+        }
       return;
 
     case NSCarriageReturnCharacter:
@@ -1666,57 +1711,28 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
 - (NSDictionary *)readNodeInfo
 {
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [baseNode path]];
-  NSDictionary *nodeDict = [defaults dictionaryForKey: prefsname];
+  NSDictionary *nodeDict = FSNFolderViewSettings (baseNode);
+  NSString *ext = extInfoType;
 
   if (nodeDict) {
-    id entry = [nodeDict objectForKey: @"fsn_info_type"];
-    infoType = entry ? [entry intValue] : infoType;
-
-    if (infoType == FSNInfoExtendedType) {
-      DESTROY (extInfoType);
-      entry = [nodeDict objectForKey: @"ext_info_type"];
-
-      ASSIGN (extInfoType, [fsnodeRep validExtendedInfoName: entry]);
-
-      if (extInfoType == nil) {
-        infoType = FSNInfoNameType;
-      }
-    }
+    FSNReadFolderInfoType (nodeDict, &infoType, &ext);
+    ASSIGN (extInfoType, ext);
   }
-        
   return nodeDict;
 }
 
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk
 {
-  CREATE_AUTORELEASE_POOL(arp);
-  NSMutableDictionary *updatedInfo = nil;
+  NSMutableDictionary *updatedInfo = FSNFolderViewSettingsToChange (baseNode);
 
-  if ([baseNode isValid]) {
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [baseNode path]];
-
-    NSDictionary *prefs = [defaults dictionaryForKey: prefsname];
-    if (prefs)
-      updatedInfo = [prefs mutableCopy];
-    else
-      updatedInfo = [NSMutableDictionary new];
-
-    [updatedInfo setObject: [NSNumber numberWithInt: infoType]
-                    forKey: @"fsn_info_type"];
-
-    if (infoType == FSNInfoExtendedType)
-      [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
-
-    if (ondisk)
-      [defaults setObject: updatedInfo forKey: prefsname];
+  if (updatedInfo == nil) {
+    return nil;
   }
-      
-  RELEASE (arp);
-  
-  return (AUTORELEASE (updatedInfo));
+  FSNWriteFolderInfoType (updatedInfo, infoType, extInfoType);
+  if (ondisk) {
+    FSNSaveFolderViewSettings (updatedInfo, baseNode);
+  }
+  return updatedInfo;
 }
 
 - (void)reloadContents
@@ -1783,62 +1799,57 @@ static id<FSNPreviewProvider> previewProvider = nil;
   NSString *operation = [info objectForKey: @"operation"];
   NSString *source = [info objectForKey: @"source"];
   NSString *destination = [info objectForKey: @"destination"];
-  NSArray *files = [info objectForKey: @"files"];
-  
+  NSArray *removed, *files;
+  BOOL reloadedDestination = NO;
+
+  /* A rename names the item's paths; the columns show their folders. */
   if ([operation isEqual: @"WorkspaceRenameOperation"]) {
-    files = [NSArray arrayWithObject: [destination lastPathComponent]];
-    destination = [destination stringByDeletingLastPathComponent]; 
+    source = [source stringByDeletingLastPathComponent];
+    destination = [destination stringByDeletingLastPathComponent];
   }
+  FSNOperationChangesInFolder (info, destination, &removed, &files);
 
-  if ([operation isEqual: NSWorkspaceRecycleOperation]) {
-		files = [info objectForKey: @"origfiles"];
-  }	
+  if ([files count] > 0) {
+    FSNBrowserColumn *bc = [self columnWithPath: destination];
 
-  if ([operation isEqual: NSWorkspaceMoveOperation] 
-        || [operation isEqual: NSWorkspaceCopyOperation]
-        || [operation isEqual: NSWorkspaceLinkOperation]
-        || [operation isEqual: NSWorkspaceDuplicateOperation]
-        || [operation isEqual: @"WorkspaceCreateDirOperation"]
-        || [operation isEqual: @"WorkspaceCreateFileOperation"]
-        || [operation isEqual: NSWorkspaceRecycleOperation]
-        || [operation isEqual: @"WorkspaceRenameOperation"]
-			  || [operation isEqual: @"WorkspaceRecycleOutOperation"]) { 
-    FSNBrowserColumn *bc = [self columnWithPath: destination];        
-   
     if (bc) {
-      [self reloadFromColumn: bc];     
-      
+      [self reloadFromColumn: bc];
+      reloadedDestination = YES;
+
       if ([[self window] isKeyWindow]) {
-        BOOL selectCell = NO;
-      
-        if ([operation isEqual: @"WorkspaceCreateFileOperation"]
-                || [operation isEqual: @"WorkspaceCreateDirOperation"]) {  
-          selectCell = YES;
-          
-        } else if ([operation isEqual: @"WorkspaceRenameOperation"]) { 
+        /* What was pasted, dropped, duplicated, put back or made comes
+         * up selected, as in the other views. */
+        BOOL selectCell = FSNOperationSelectsArrivals (operation);
+
+        if ([operation isEqual: @"WorkspaceRenameOperation"]) {
           NSString *newname = [files objectAtIndex: 0];
           NSString *newpath = [destination stringByAppendingPathComponent: newname];
-          
+
           selectCell = ([bc cellWithPath: newpath] != nil);
         }
-        
+
         if (selectCell) {
           [self selectCellsWithNames: files
                     inColumnWithPath: destination
                           sendAction: YES];
+          /* As in the other views, a new folder or file is named at once. */
+          if ([files count] == 1 && FSNOperationNamesArrival (operation)) {
+            id cell = [bc cellWithPath: [destination stringByAppendingPathComponent:
+                                                       [files objectAtIndex: 0]]];
+
+            [[FSNRenameController sharedController] beginRenameOfRep: cell inHost: self];
+          }
         }
       }
     }
   }
 
-  if ([operation isEqual: NSWorkspaceMoveOperation]
-        || [operation isEqual: NSWorkspaceDestroyOperation]
-				|| [operation isEqual: NSWorkspaceRecycleOperation]
-				|| [operation isEqual: @"WorkspaceRecycleOutOperation"]
-				|| [operation isEqual: @"WorkspaceemptyTrashOperation"]) {
-    if ([self isShowingPath: source]) {
-      [self reloadFromColumnWithPath: source]; 
-    }
+  /* The source column needs its own reload only when it is not the one
+   * just reloaded, which would also drop the selection made there. */
+  if ((reloadedDestination == NO || [source isEqual: destination] == NO)
+      && FSNOperationRemovesFromSource (operation)
+      && [self isShowingPath: source]) {
+    [self reloadFromColumnWithPath: source];
   }
 }
 
@@ -2119,7 +2130,7 @@ static id<FSNPreviewProvider> previewProvider = nil;
         [self showSelection: nodes];
       }
       
-      bc = [self lastLoadedColumn];
+      bc = [self focusColumn];
       if (bc) {
         [[self window] makeFirstResponder: [bc cmatrix]];
       }  
@@ -2141,7 +2152,7 @@ static id<FSNPreviewProvider> previewProvider = nil;
         [self showPathsSelection: paths];
       }
       
-      bc = [self lastLoadedColumn];
+      bc = [self focusColumn];
       if (bc) {
         [[self window] makeFirstResponder: [bc cmatrix]];
       }  
@@ -2241,23 +2252,15 @@ static id<FSNPreviewProvider> previewProvider = nil;
    resolved is. */
 - (NSArray *)flightSourcesForPaths:(NSArray *)paths
 {
-  NSMutableArray *matched = [NSMutableArray arrayWithCapacity: [paths count]];
-  NSUInteger i, j;
-
-  if (paths == nil)
-    return matched;
+  NSMutableArray *matched = [NSMutableArray array];
+  NSUInteger i;
 
   for (i = 0; i < [columns count]; i++)
     {
       NSArray *cells = [[[columns objectAtIndex: i] cmatrix] cells];
 
-      for (j = 0; j < [cells count]; j++)
-        {
-          NSString *path = [[[cells objectAtIndex: j] node] path];
-
-          if (path != nil && [paths containsObject: path])
-            [matched addObject: [cells objectAtIndex: j]];
-        }
+      [matched addObjectsFromArray:
+                 [cells objectsAtIndexes: FSNIndexesOfRepsAtPaths (cells, paths)]];
     }
 
   return [self flightSourcesForCells: matched];
@@ -2384,7 +2387,7 @@ static id<FSNPreviewProvider> previewProvider = nil;
 		return NO;
   } 
 
-  if ([node isWritable] == NO) {
+  if ([node isWritableWithAuthorization] == NO) {
     return NO;
   }
     
@@ -2435,18 +2438,21 @@ static id<FSNPreviewProvider> previewProvider = nil;
 {
   if (nameEditor) {
     FSNode *cellnode = [cell node];
-    BOOL canedit = (([cell isLocked] == NO) 
-                        && ([cellnode isMountPoint] == NO)
-                        && ([cellnode isNameLocked] == NO));
-    
+    BOOL canedit = (([cell isLocked] == NO) &&
+                    [[FSNRenameController sharedController] canRenameNode:cellnode]);
+
     [self stopCellEditing];
 
     if (canedit) {   
       NSMatrix *matrix = [col cmatrix];
       NSFont *edfont = [nameEditor font];
       float fnheight = [fsnodeRep heightOfFont: edfont];
-      NSRect r = [cell labelRect];
-      
+      NSInteger row, column;
+      NSRect r;
+
+      [matrix getRow: &row column: &column ofCell: cell];
+      r = [cell nameRectInFrame: [matrix cellFrameAtRow: row column: column]
+                         inView: matrix];
       r = [matrix convertRect: r toView: self];
       r.origin.y += ((r.size.height - fnheight) / 2);
       r.size.height = fnheight;

@@ -1125,21 +1125,21 @@ enum {
   MDKQuery *leftSibling = [self leftSibling];
   NSMutableString *sqlstr;
   
-  sqlstr = [[NSString stringWithFormat: @"CREATE TEMP TABLE %@ "
+  sqlstr = [NSMutableString stringWithFormat: @"CREATE TEMP TABLE %@ "
                                    @"(id INTEGER UNIQUE ON CONFLICT IGNORE, "
                                    @"path TEXT UNIQUE ON CONFLICT IGNORE, "
                                    @"words_count INTEGER, "
-                                   @"score REAL); ", destTable] mutableCopy];
+                                   @"score REAL); ", destTable];
   
   [root appendSQLToPreStatements: sqlstr checkExisting: YES];
 
-  sqlstr = [[NSString stringWithFormat: @"CREATE TEMP TRIGGER %@_trigger "
+  sqlstr = [NSMutableString stringWithFormat: @"CREATE TEMP TRIGGER %@_trigger "
                @"BEFORE INSERT ON %@ "
                @"BEGIN "
                @"UPDATE %@ "
                @"SET score = (score + new.score) "
                @"WHERE id = new.id; "
-               @"END;", destTable, destTable, destTable] mutableCopy];
+               @"END;", destTable, destTable, destTable];
 
   [root appendSQLToPreStatements: sqlstr checkExisting: YES];
 
@@ -1193,24 +1193,9 @@ enum {
   [sqlstr appendFormat: @"AND attributes.path_id = %@.id ", srcTable];      
 
   if (searchPaths) {
-    NSUInteger count = [searchPaths count];
-    NSUInteger i;
-
-    [sqlstr appendString: @"AND ("];
-
-    for (i = 0; i < count; i++) {
-      NSString *path = [searchPaths objectAtIndex: i];
-      NSString *minpath = [NSString stringWithFormat: @"%@%@*", path, path_sep()];
-
-      [sqlstr appendFormat: @"(%@.path = '%@' OR %@.path GLOB '%@') ",
-                            srcTable, path, srcTable, minpath];    
-
-      if (i != (count - 1)) {
-        [sqlstr appendString: @"OR "];
-      }
-    }
-
-    [sqlstr appendString: @")"];      
+    [sqlstr appendFormat: @"AND %@",
+            MDKSQLForPathsInside([srcTable stringByAppendingString: @".path"],
+                                 searchPaths)];
   }
 
   [sqlstr appendString: @";"];    
@@ -1402,21 +1387,21 @@ enum {
   MDKQuery *leftSibling = [self leftSibling];  
   NSMutableString *sqlstr;
 
-  sqlstr = [[NSString stringWithFormat: @"CREATE TEMP TABLE %@ "
+  sqlstr = [NSMutableString stringWithFormat: @"CREATE TEMP TABLE %@ "
                                    @"(id INTEGER UNIQUE ON CONFLICT IGNORE, "
                                    @"path TEXT UNIQUE ON CONFLICT IGNORE, "
                                    @"words_count INTEGER, "
-                                   @"score REAL); ", destTable] mutableCopy];
+                                   @"score REAL); ", destTable];
   
   [root appendSQLToPreStatements: sqlstr checkExisting: YES];
   
-  sqlstr = [[NSString stringWithFormat: @"CREATE TEMP TRIGGER %@_trigger "
+  sqlstr = [NSMutableString stringWithFormat: @"CREATE TEMP TRIGGER %@_trigger "
                @"BEFORE INSERT ON %@ "
                @"BEGIN "
                @"UPDATE %@ "
                @"SET score = (score + new.score) "
                @"WHERE id = new.id; "
-               @"END;", destTable, destTable, destTable] mutableCopy];
+               @"END;", destTable, destTable, destTable];
 
   [root appendSQLToPreStatements: sqlstr checkExisting: YES];
 
@@ -1465,24 +1450,9 @@ enum {
   }
 
   if (searchPaths) {
-    unsigned count = [searchPaths count];
-    unsigned i;
-
-    [sqlstr appendString: @"AND ("];
-
-    for (i = 0; i < count; i++) {
-      NSString *path = [searchPaths objectAtIndex: i];
-      NSString *minpath = [NSString stringWithFormat: @"%@%@*", path, path_sep()];
-
-      [sqlstr appendFormat: @"(%@.path = '%@' OR %@.path GLOB '%@') ",
-                            srcTable, path, srcTable, minpath];    
-
-      if (i != (count - 1)) {
-        [sqlstr appendString: @"OR "];
-      }
-    }
-
-    [sqlstr appendString: @") "];      
+    [sqlstr appendFormat: @"AND %@ ",
+            MDKSQLForPathsInside([srcTable stringByAppendingString: @".path"],
+                                 searchPaths)];
   }
 
   [sqlstr appendString: @";"];    
@@ -2202,6 +2172,25 @@ static NSString *path_sep(void)
   }
 
   return separator;
+}
+
+NSString *MDKSQLForPathsInside(NSString *column, NSArray *paths)
+{
+  NSMutableString *sql = [NSMutableString stringWithString: @"("];
+  NSUInteger i;
+
+  for (i = 0; i < [paths count]; i++) {
+    NSString *path = [paths objectAtIndex: i];
+    NSString *inside = [stringForGlob(path) stringByAppendingFormat: @"%@*",
+                                                                     stringForGlob(path_sep())];
+
+    [sql appendFormat: @"%@(%@ = '%@' OR %@ GLOB '%@') ",
+         (i > 0) ? @"OR " : @"", column, stringForQuery(path),
+         column, stringForQuery(inside)];
+  }
+  [sql appendString: @")"];
+
+  return sql;
 }
 
 BOOL subPathOfPath(NSString *p1, NSString *p2)

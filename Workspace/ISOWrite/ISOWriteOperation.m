@@ -7,19 +7,19 @@
 #import "ISOWriteOperation.h"
 #import "BlockDeviceInfo.h"
 #import "DeviceEraseConfirmation.h"
-#import "ISOWriteProgressWindow.h"
+#import "AppearanceMetrics.h"
+#import "FSNode.h"
+#import "FSNodeRep.h"
+#import "GWProgressEstimate.h"
 #import "../GWUnmountHelper.h"
+#import "GWHelperTask.h"
 
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
-#ifndef _WIN32
-#import <dispatch/dispatch.h>
-#endif
 
 #import <sys/stat.h>
 #ifndef _WIN32
 #import <sys/ioctl.h>
-#import <sys/select.h>
 #endif
 #import <sys/time.h>
 #ifdef __linux__
@@ -175,10 +175,6 @@
     _cancelled = NO;
     _verifyAfterWrite = YES;
     _bytesWritten = 0;
-    
-    /* Create progress window */
-    _progressWindow = [[ISOWriteProgressWindow alloc] init];
-    [_progressWindow setDelegate:self];
   }
   return self;
 }
@@ -192,7 +188,7 @@
   RELEASE(_devicePath);
   RELEASE(_deviceInfo);
   RELEASE(_startTime);
-  RELEASE(_progressWindow);
+  RELEASE(_estimate);
   
   [super dealloc];
 }
@@ -256,26 +252,36 @@
   [self performUnmountAndWrite];
 }
 
-- (IBAction)cancel:(id)sender
+- (void)progressRowDidRequestStop:(GWProgressRow *)row
 {
-  if (_state == ISOWriteStateWriting || _state == ISOWriteStateVerifying) {
+  if (_state == ISOWriteStateWriting) {
     _cancelled = YES;
-    _state = ISOWriteStateCancelled;
-    
-    NSInteger result = NSRunAlertPanel(
-      NSLocalizedString(@"Write Cancelled", @""),
-      NSLocalizedString(@"The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use.", @""),
-      NSLocalizedString(@"OK", @""),
-      nil, nil);
-    (void)result;
+    [row setStopEnabled:NO];
+    [row setStatus:NSLocalizedString(@"Stopping...", @"")];
   }
 }
 
-- (void)showProgressWindow
+/* The row goes when the operation ends, before any alert about how it
+ * ended, so the alert is not shown over a row that still looks busy. */
+- (void)removeProgressRow
 {
-  if (_progressWindow) {
-    [_progressWindow show];
+  if (_row != nil) {
+    [[GWProgressPanel sharedPanel] removeRow:_row];
+    _row = nil;
   }
+}
+
+- (void)showProgressRowWithTitle:(NSString *)format
+{
+  if (_row == nil) {
+    _row = [[GWProgressPanel sharedPanel] addRowWithDelegate:self];
+    [_row setIcon:[[FSNodeRep sharedInstance] iconOfSize:(int)METRICS_PROGRESS_ICON_SIDE
+                                                 forNode:[FSNode nodeWithPath:_isoPath]]];
+  }
+  [_row setTitle:[NSString stringWithFormat:format, [_isoPath lastPathComponent]]];
+  [_row setStatus:nil];
+  [_row setIndeterminate:YES];
+  DESTROY(_estimate);
 }
 
 - (NSString *)stateDescription
@@ -312,14 +318,7 @@
   [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
     _state = ISOWriteStateFailed;
     
-    /* Close progress window FIRST before showing error */
-    if (_progressWindow) {
-      @try {
-        [_progressWindow close];
-        DESTROY(_progressWindow);
-      } @catch (NSException *e) {
-      }
-    }
+    [self removeProgressRow];
     
     @try {
       NSRunAlertPanel(
@@ -343,12 +342,7 @@
 {
   _state = ISOWriteStateUnmounting;
   
-  /* Update status */
-  [_progressWindow setStatus:NSLocalizedString(@"Unmounting partitions...", @"")];
-  [_progressWindow setSourcePath:_isoPath];
-  [_progressWindow setDestinationPath:_devicePath];
-  [_progressWindow setIndeterminate:YES];
-  [self showProgressWindow];
+  [self showProgressRowWithTitle:NSLocalizedString(@"Preparing to write “%@”...", @"")];
   
   /* Unmount all partitions on the device */
   BOOL unmountSuccess = [self unmountAllPartitions];
@@ -422,32 +416,10 @@
   } waitUntilDone: NO];
   
   /* Use helper tool with sudo -A -E for privileged device access */
-  NSString *helperPath = [[NSBundle mainBundle] pathForResource:@"isowrite-helper" 
-                                                         ofType:nil
-                                                    inDirectory:@"../Tools"];
+  NSString *helperPath = [GWUnmountHelper pathOfHelperTool:@"isowrite-helper"];
+
   if (!helperPath) {
-    /* Try GNUstep Tools directory (installed location) */
-    helperPath = @"/System/Library/Tools/isowrite-helper";
-    if (![[NSFileManager defaultManager] fileExistsAtPath:helperPath]) {
-      /* Try system location */
-      helperPath = @"/usr/local/bin/isowrite-helper";
-      if (![[NSFileManager defaultManager] fileExistsAtPath:helperPath]) {
-        helperPath = [[NSString stringWithFormat:@"%@/Tools/isowrite-helper", 
-                       NSHomeDirectory()] stringByExpandingTildeInPath];
-        if (![[NSFileManager defaultManager] fileExistsAtPath:helperPath]) {
-          NSString *errorMsg = @"Could not find isowrite-helper tool. Please reinstall Workspace.";
-          [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-            [self failWithError:errorMsg];
-          } waitUntilDone: NO];
-          DESTROY(pool);
-          return;
-        }
-      }
-    }
-  }
-  
-  if (!helperPath) {
-    NSString *errorMsg = @"Internal error: helper path is nil";
+    NSString *errorMsg = @"Could not find isowrite-helper tool. Please reinstall Workspace.";
     [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
       [self failWithError:errorMsg];
     } waitUntilDone: NO];
@@ -469,204 +441,41 @@
   /* env(1) sets the library path after sudo has cleaned the environment;
    * the image and device paths reach the helper as plain arguments, so a
    * quote in a file name cannot turn into a shell command running as root. */
-  NSTask *task = [[NSTask alloc] init];
+  NSTask *task = [[[NSTask alloc] init] autorelease];
   [task setLaunchPath:sudoPath];
   [task setArguments:@[@"-A", @"-E", @"/usr/bin/env",
                        [NSString stringWithFormat:@"LD_LIBRARY_PATH=%@", ldPath],
                        helperPath, _isoPath, _devicePath]];
-  
-  /* Set up pipes for monitoring output - explicitly retain to prevent premature deallocation */
-  NSPipe *outputPipe = [[NSPipe pipe] retain];
-  NSPipe *errorPipe = [[NSPipe pipe] retain];
-  
-  if (!outputPipe || !errorPipe) {
-    NSString *errorMsg = @"Failed to create communication pipes for write operation";
-    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-      [self failWithError:errorMsg];
-    } waitUntilDone: NO];
-    DESTROY(outputPipe);
-    DESTROY(errorPipe);
-    DESTROY(task);
-    DESTROY(pool);
-    return;
-  }
-  
-  [task setStandardOutput:outputPipe];
-  [task setStandardError:errorPipe];
-  
-  NSFileHandle *errorHandle = [[errorPipe fileHandleForReading] retain];
-  
-  if (!errorHandle) {
-    NSString *errorMsg = @"Failed to create pipe for monitoring write progress";
-    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-      [self failWithError:errorMsg];
-    } waitUntilDone: NO];
-    DESTROY(outputPipe);
-    DESTROY(errorPipe);
-    DESTROY(task);
-    DESTROY(pool);
-    return;
-  }
-  
-  BOOL success = YES;
+
+  /* The write worked when the helper exited with 0: sudo refusing the
+   * password, or a helper that was killed, reports no error line. Stop
+   * ends the helper, which otherwise goes on writing as root. */
   NSString *errorMessage = nil;
-  volatile BOOL taskLaunched = NO;
-  
-  @try {
-    
-    /* Get the file descriptor BEFORE launching task */
-    int fd = [errorHandle fileDescriptor];
-    
-    [task launch];
-    taskLaunched = YES;
-    
-    /* DO NOT ACCESS TASK OBJECT AGAIN - it can cause crashes */
-    /* Just monitor the pipe until it closes */
-    
-    /* Monitor stderr for progress - loop until pipe closes or we're cancelled */
-    int loopCount = 0;
-    int consecutiveEmptyReads = 0;
-    while (!_cancelled) {
-      NSData *data = nil;
-      
-      /* Drain autorelease pool periodically */
-      if (++loopCount % 50 == 0) {
-        DESTROY(pool);
-        pool = [[NSAutoreleasePool alloc] init];
-      }
-      
-#ifndef _WIN32
-      /* Use select() to check if data is available with timeout */
-      fd_set readfds;
-      struct timeval timeout;
-      FD_ZERO(&readfds);
-      FD_SET(fd, &readfds);
-      timeout.tv_sec = 0;
-      timeout.tv_usec = 100000; /* 100ms */
-      
-      int selectResult = select(fd + 1, &readfds, NULL, NULL, &timeout);
-      
-      if (selectResult < 0) {
-        if (errno == EINTR) continue; /* Interrupted, retry */
-        break;
-      }
-      
-      if (selectResult == 0) {
-        /* Timeout - just continue waiting */
-        continue;
-      }
-#else
-      /* No select() on pipes on Windows: availableData blocks instead. */
-      (void)fd;
-#endif
-      
-      /* Data is available - read it safely */
-      @try {
-        data = [errorHandle availableData];
-        if (!data || [data length] == 0) {
-          /* Empty read might mean EOF - wait a bit to confirm */
-          if (++consecutiveEmptyReads > 3) {
-            break;
-          }
-          usleep(50000); /* Wait 50ms */
-          continue;
-        }
-        consecutiveEmptyReads = 0; /* Reset on successful read */
-      } @catch (NSException *readEx) {
-        break;
-      }
-      
-      if ([data length] > 0) {
-        NSString *output = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
-        NSArray *lines = [output componentsSeparatedByString:@"\n"];
-        
-        for (NSString *line in lines) {
-          if ([line length] == 0) continue;
-          
-          
-          /* Parse progress updates: "PROGRESS: 45.2% (1234567 / 2700000 bytes)" */
-          if ([line hasPrefix:@"PROGRESS:"]) {
-            NSScanner *scanner = [NSScanner scannerWithString:line];
-            [scanner scanString:@"PROGRESS:" intoString:NULL];
-            double percent;
-            long long bytes;
-            if ([scanner scanDouble:&percent] && 
-                [scanner scanString:@"%" intoString:NULL] &&
-                [scanner scanString:@"(" intoString:NULL] &&
-                [scanner scanLongLong:&bytes]) {
-              _bytesWritten = (unsigned long long)bytes;
-            }
-          }
-          else if ([line hasPrefix:@"ERROR:"]) {
-            if (!errorMessage) {
-              errorMessage = [[line substringFromIndex:7] retain];
-            }
-          }
-        }
-        [output release];
-      }
-      
-      usleep(100000); /* Check every 100ms */
-    }
-    
-    
-    /* DO NOT access task object - causes crashes. Just wait a moment for process to finish */
-    if (taskLaunched) {
-      /* Give the process time to exit cleanly */
-      int waitCount = 0;
-      while (waitCount < 50) { /* Wait up to 5 seconds */
-        usleep(100000); /* 100ms */
-        waitCount++;
-        
-        /* Check if we got an error message - if so, stop waiting */
-        if (errorMessage) break;
-      }
-    }
-    
-    if (_cancelled) {
-      success = NO;
-    } else if (errorMessage) {
-      success = NO;
-    } else {
-      /* No error message means success */
-      _bytesWritten = _isoSize; /* Ensure we show 100% */
-    }
-    
-    /* Read any remaining output - pipe might still have buffered data */
-    @try {
-      NSData *remainingData = [errorHandle readDataToEndOfFile];
-      if ([remainingData length] > 0) {
-        NSString *output = [[NSString alloc] initWithData:remainingData 
-                                                  encoding:NSUTF8StringEncoding];
-        if (output) {
-          [output release];
-        }
-      }
-    } @catch (NSException *readException) {
-    }
+  BOOL success = [GWHelperTask runTask:task
+                           lineHandler:^(NSString *line) {
+                             /* "PROGRESS: 45.2% (1234567 / 2700000 bytes)" */
+                             if ([line hasPrefix:@"PROGRESS:"]) {
+                               NSScanner *scanner = [NSScanner scannerWithString:line];
+                               double percent;
+                               long long bytes;
+
+                               if ([scanner scanString:@"PROGRESS:" intoString:NULL] &&
+                                   [scanner scanDouble:&percent] &&
+                                   [scanner scanString:@"%" intoString:NULL] &&
+                                   [scanner scanString:@"(" intoString:NULL] &&
+                                   [scanner scanLongLong:&bytes]) {
+                                 _bytesWritten = (unsigned long long)bytes;
+                               }
+                             }
+                           }
+                            shouldStop:^BOOL(void) {
+                              return _cancelled;
+                            }
+                                 error:&errorMessage];
+  if (success) {
+    _bytesWritten = _isoSize; /* Ensure we show 100% */
   }
-  @catch (NSException *exception) {
-    success = NO;
-    if (!errorMessage) {
-      errorMessage = [[NSString stringWithFormat:@"Failed to launch helper tool: %@", 
-                      [exception reason]] retain];
-    }
-  }
-  @finally {
-    /* Clean up retained objects to prevent leaks */
-    
-    DESTROY(errorHandle);
-    DESTROY(errorPipe);
-    DESTROY(outputPipe);
-    
-    /* Just release task - don't access it at all to avoid crashes */
-    if (task) {
-      DESTROY(task);
-    }
-    
-  }
-  
-  
+
   /* Stop progress timer */
   [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
     [self stopProgressTimer];
@@ -678,11 +487,11 @@
       [self writeWasCancelled];
     } waitUntilDone: NO];
   } else if (!success) {
-    NSString *errorMsg = errorMessage ? errorMessage : @"Error writing to device.";
+    NSString *errorMsg = [errorMessage retain];
     [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
       [self failWithError:errorMsg];
+      [errorMsg release];
     } waitUntilDone: NO];
-    DESTROY(errorMessage);
   } else {
     /* Trigger partition table rescan before verification/completion */
     [self rescanPartitionTable];
@@ -723,10 +532,6 @@
   @try {
     [task launch];
     [task waitUntilExit];
-    int status = [task terminationStatus];
-    if (status == 0) {
-    } else {
-    }
   } @catch (NSException *e) {
   } @finally {
     DESTROY(task);
@@ -786,7 +591,7 @@
   NSString *failureLocation = nil;
   
   /* Verify first 10MB */
-  [self updateVerificationProgress:10.0 status:@"Verifying beginning of image..."];
+  [self updateVerificationProgress:10.0];
   NSData *isoFirst = [isoHandle readDataOfLength:verifyChunkSize];
   /* A failed read must count as a mismatch: a negative length would make
    * NSData read far past the buffer. */
@@ -796,12 +601,11 @@
   if (![isoFirst isEqualToData:devFirst]) {
     allMatch = NO;
     failureLocation = @"beginning";
-  } else {
   }
   
   /* Verify middle 10MB */
   if (allMatch && _isoSize > verifyChunkSize * 2) {
-    [self updateVerificationProgress:50.0 status:@"Verifying middle of image..."];
+    [self updateVerificationProgress:50.0];
     unsigned long long middleOffset = (_isoSize / 2) - (verifyChunkSize / 2);
     
     [isoHandle seekToFileOffset:middleOffset];
@@ -814,13 +618,12 @@
     if (![isoMiddle isEqualToData:devMiddle]) {
       allMatch = NO;
       failureLocation = @"middle";
-    } else {
     }
   }
   
   /* Verify last 10MB */
   if (allMatch) {
-    [self updateVerificationProgress:90.0 status:@"Verifying end of image..."];
+    [self updateVerificationProgress:90.0];
     unsigned long long lastOffset = (_isoSize > verifyChunkSize) ? (_isoSize - verifyChunkSize) : 0;
     
     [isoHandle seekToFileOffset:lastOffset];
@@ -833,7 +636,6 @@
     if (![isoLast isEqualToData:devLast]) {
       allMatch = NO;
       failureLocation = @"end";
-    } else {
     }
   }
   
@@ -865,35 +667,40 @@
     [_delegate isoWriteOperationDidStart:self];
   }
   
-  [_progressWindow setStatus:NSLocalizedString(@"Writing image to device...", @"")];
-  [_progressWindow setSourcePath:_isoPath];
-  [_progressWindow setDestinationPath:_devicePath];
-  [_progressWindow setIndeterminate:NO];
-  [_progressWindow setProgress:0.0];
+  [self showProgressRowWithTitle:NSLocalizedString(@"Writing “%@”", @"")];
+  _estimate = [[GWProgressEstimate alloc]
+      initWithTotal:(double)_isoSize
+          startTime:[NSDate timeIntervalSinceReferenceDate]];
+  [_row setIndeterminate:NO];
+  [_row setMaxValue:(double)_isoSize];
+  [_row setDoubleValue:0.0];
 }
 
 - (void)verifyDidStart
 {
-  [_progressWindow setStatus:NSLocalizedString(@"Verifying...", @"")];
-  [_progressWindow setIndeterminate:NO];
-  [_progressWindow setProgress:0.0];
+  [self showProgressRowWithTitle:NSLocalizedString(@"Verifying “%@”", @"")];
+  /* Verification reads a few samples and cannot be stopped half way. */
+  [_row setStopEnabled:NO];
+  [_row setIndeterminate:NO];
+  [_row setMaxValue:100.0];
+  [_row setDoubleValue:0.0];
 }
 
-- (void)updateVerificationProgress:(double)progress status:(NSString *)status
+- (void)updateVerificationProgress:(double)progress
 {
-  [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-    [_progressWindow setProgress:progress];
-  } waitUntilDone: NO];
-  if (status) {
-    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-      [_progressWindow setStatus:status];
-    } waitUntilDone: NO];
-  }
+  [self performSelectorOnMainThread:@selector(showVerificationProgress:)
+                         withObject:[NSNumber numberWithDouble:progress]
+                      waitUntilDone:NO];
+}
+
+- (void)showVerificationProgress:(NSNumber *)progress
+{
+  [_row setDoubleValue:[progress doubleValue]];
 }
 
 - (void)writeDidComplete
 {
-  [_progressWindow close];
+  [self removeProgressRow];
   
   if ([_delegate respondsToSelector:@selector(isoWriteOperationDidComplete:)]) {
     [_delegate isoWriteOperationDidComplete:self];
@@ -908,11 +715,17 @@
 
 - (void)writeWasCancelled
 {
-  [_progressWindow close];
-  
+  [self removeProgressRow];
+
   if ([_delegate respondsToSelector:@selector(isoWriteOperationWasCancelled:)]) {
     [_delegate isoWriteOperationWasCancelled:self];
   }
+
+  NSRunAlertPanel(
+    NSLocalizedString(@"Write Cancelled", @""),
+    NSLocalizedString(@"The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use.", @""),
+    NSLocalizedString(@"OK", @""),
+    nil, nil);
 }
 
 - (void)startProgressTimer
@@ -942,15 +755,14 @@
   /* Calculate speed and ETA */
   NSTimeInterval elapsed = [[NSDate date] timeIntervalSinceDate:_startTime];
   double bytesPerSecond = (elapsed > 0) ? ((double)_bytesWritten / elapsed) : 0;
-  
-  unsigned long long remaining = _isoSize - _bytesWritten;
-  NSTimeInterval eta = (bytesPerSecond > 0) ? ((double)remaining / bytesPerSecond) : 0;
-  
-  [_progressWindow setProgress:progress
-                  bytesWritten:_bytesWritten
-                    totalBytes:_isoSize
-                  transferRate:bytesPerSecond
-                           eta:eta];
+
+  [_estimate setDone:(double)_bytesWritten atTime:[NSDate timeIntervalSinceReferenceDate]];
+  [_row setDoubleValue:[_estimate done]];
+  if (!_cancelled) {
+    [_row setStatus:[GWProgressEstimate descriptionOfBytes:[_estimate done]
+                                                   ofTotal:(double)_isoSize
+                                          secondsRemaining:[_estimate secondsRemaining]]];
+  }
   
   if ([_delegate respondsToSelector:@selector(isoWriteOperation:didUpdateProgress:bytesWritten:totalBytes:transferRate:)]) {
     [_delegate isoWriteOperation:self
@@ -959,13 +771,6 @@
                      totalBytes:_isoSize
                    transferRate:bytesPerSecond];
   }
-}
-
-#pragma mark - ISOWriteProgressDelegate
-
-- (void)progressWindowDidRequestCancel:(id)sender
-{
-  [self cancel:sender];
 }
 
 /* GNUstep replacement for dispatch_async/sync(main_queue): run a block on

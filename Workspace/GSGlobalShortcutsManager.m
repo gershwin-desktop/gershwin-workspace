@@ -10,7 +10,6 @@
 #import <AppKit/NSEvent.h>
 #import <AppKit/NSAlert.h>
 #ifndef _WIN32
-#import <dispatch/dispatch.h>
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
 #include <X11/XKBlib.h>
@@ -110,6 +109,21 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     if (![keyStr isEqualToString:@"space"] && ![keyStr isEqualToString:@" "]) return NO;
 
     return (modifierMaskFromParts(parts) & Mod1Mask) != 0;
+}
+
+/* The Alt-Space shortcut must survive a reload, so the callers keep the
+ * first one they find.  Only one is ever kept: retaining every match would
+ * leak all but the last when two spellings of the combo are bound. */
+static NSString *firstAltSpaceCombo(NSDictionary *shortcuts)
+{
+    NSEnumerator *ke = [shortcuts keyEnumerator];
+    NSString *k;
+    while ((k = [ke nextObject])) {
+        if (isAltSpaceCombo(k)) {
+            return k;
+        }
+    }
+    return nil;
 }
 
 @implementation GSGlobalShortcutsManager
@@ -264,8 +278,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     
     XAllowEvents(display, AsyncBoth, CurrentTime);
     
-    if (verbose) {
-    }
     
     return YES;
 }
@@ -273,19 +285,8 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
 - (BOOL)loadShortcuts
 {
     // Preserve any existing Alt-Space shortcut so it survives a reload
-    NSString *protectedKey = nil;
-    NSDictionary *protectedShortcut = nil;
-    if (shortcuts && [shortcuts count] > 0) {
-        NSEnumerator *ke = [shortcuts keyEnumerator];
-        NSString *k;
-        while ((k = [ke nextObject])) {
-            if (isAltSpaceCombo(k)) {
-                protectedKey = [k retain];
-                protectedShortcut = [[shortcuts objectForKey:k] retain];
-                if (verbose) break;
-            }
-        }
-    }
+    NSString *protectedKey = [firstAltSpaceCombo(shortcuts) retain];
+    NSDictionary *protectedShortcut = [[shortcuts objectForKey:protectedKey] retain];
 
     // Create a completely fresh NSUserDefaults instance to avoid caching issues
     NSUserDefaults *defaults = [[NSUserDefaults alloc] init];
@@ -406,8 +407,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     NSString *keyCombo;
     while ((keyCombo = [enumerator nextObject])) {
         if (isAltSpaceCombo(keyCombo)) {
-            if (verbose) {
-            }
             continue;
         }
         [self ungrabKeyCombo:keyCombo];
@@ -454,8 +453,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         XGrabKey(display, keycode, modifiers[i], rootWindow, True, GrabModeAsync, GrabModeAsync);
     }
     
-    if (verbose) {
-    }
     
     return YES;
 }
@@ -464,15 +461,11 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
 {
     // Never ungrab the Alt-Space global shortcut once it has been registered
     if (isAltSpaceCombo(keyCombo)) {
-        if (verbose) {
-        }
         return;
     }
 
     NSArray *parts = parseKeyCombo(keyCombo);
     if (!parts || [parts count] < 1) {
-        if (verbose) {
-        }
         return;
     }
     
@@ -485,22 +478,16 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     }
     
     if (!keyString) {
-        if (verbose) {
-        }
         return;
     }
     
     KeySym keysym = keysymFromName(keyString);
     if (keysym == NoSymbol) {
-        if (verbose) {
-        }
         return;
     }
     
     int keycode = XKeysymToKeycode(display, keysym);
     if (keycode == 0) {
-        if (verbose) {
-        }
         return;
     }
     
@@ -520,8 +507,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         XUngrabKey(display, keycode, modifiers[i], rootWindow);
     }
     
-    if (verbose) {
-    }
 }
 
 - (BOOL)matchesEvent:(XKeyEvent *)keyEvent withKeyCombo:(NSString *)keyCombo
@@ -593,8 +578,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         eventsProcessed++;
         
         if (event.type == KeyPress) {
-            if (verbose) {
-            }
 
 
             // Mask out lock keys for normal shortcuts
@@ -653,10 +636,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     
     NSString *executable = [components objectAtIndex:0];
     
-    // Security check - reject commands with dangerous characters
-    NSCharacterSet *dangerousChars = [NSCharacterSet characterSetWithCharactersInString:@"`$;|&<>"];
-    if ([command rangeOfCharacterFromSet:dangerousChars].location != NSNotFound) {
-    }
     
     NSString *fullPath = [self findExecutableInPath:executable];
     
@@ -664,8 +643,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         return NO;
     }
     
-    if (verbose) {
-    }
 
     return [GWDetachedCommand launchShellCommand:command];
 }
@@ -715,19 +692,15 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         // Extract shortcuts data directly from userInfo
         NSDictionary *userInfo = [notification userInfo];
         
-        NSNumber *shortcutCount = [userInfo objectForKey:@"shortcutCount"];
         NSArray *shortcutsArray = [userInfo objectForKey:@"shortcuts"];
         
         
-        if (shortcutCount) {
-        }
         
         if (shortcutsArray) {
             [self processShortcutsData:shortcutsArray];
         } else {
             [self reloadShortcutsIfChanged];
         }
-    } else {
     }
 }
 
@@ -735,19 +708,8 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
 {
 
     // Preserve any existing Alt-Space shortcut so it is not lost during reconfiguration
-    NSString *protectedKey = nil;
-    NSDictionary *protectedShortcut = nil;
-    if (shortcuts && [shortcuts count] > 0) {
-        NSEnumerator *ke = [shortcuts keyEnumerator];
-        NSString *k;
-        while ((k = [ke nextObject])) {
-            if (isAltSpaceCombo(k)) {
-                protectedKey = [k retain];
-                protectedShortcut = [[shortcuts objectForKey:k] retain];
-                if (verbose) break;
-            }
-        }
-    }
+    NSString *protectedKey = [firstAltSpaceCombo(shortcuts) retain];
+    NSDictionary *protectedShortcut = [[shortcuts objectForKey:protectedKey] retain];
 
     // Ungrab current keys first (we will skip actually ungrabbing Alt-Space in ungrabAllKeys)
     [self ungrabAllKeys];
@@ -834,8 +796,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
             }
         }
         
-        if (!needsReload) {
-        }
     }
     
     if (needsReload) {
@@ -846,10 +806,7 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         // Load new configuration
         if ([self loadShortcuts]) {
             // Grab new keys
-            if ([self grabKeys]) {
-            } else {
-            }
-        } else {
+            [self grabKeys];
         }
     }
 }
@@ -865,8 +822,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
 
     while ((keyCombo = [enumerator nextObject])) {
         if (isAltSpaceCombo(keyCombo)) {
-            if (verbose) {
-            }
             continue;
         }
         [self ungrabKeyCombo:keyCombo];
@@ -876,8 +831,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     // polled, so a queued ungrab needs an explicit flush to reach the server.
     XFlush(display);
 
-    if (verbose) {
-    }
 }
 
 
@@ -1037,7 +990,6 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
 {
     if (running && shortcuts && [shortcuts count] > 0) {
         [self ungrabAllKeys];
-    } else {
     }
 }
 
@@ -1045,7 +997,6 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
 {
     if (running) {
         [self grabKeys];
-    } else {
     }
 }
 

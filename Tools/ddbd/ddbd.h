@@ -35,12 +35,6 @@
 
 - (oneway void)removePath:(NSString *)path;
 
-- (void)insertDirectoryTreesFromPaths:(NSData *)info;
-
-- (void)removeTreesFromPaths:(NSData *)info;
-
-- (NSData *)directoryTreeFromPath:(NSString *)apath;
-
 - (NSArray *)userMetadataForPath:(NSString *)apath;
 
 - (NSString *)annotationsForPath:(NSString *)path;
@@ -80,16 +74,11 @@
 
 - (void)setUpdaterTask:(NSDictionary *)info;
 
-- (void)insertTrees;
-
-- (void)removeTrees;
-
 - (void)fileSystemDidChange;
 
 @end
 
 
-BOOL subpath(NSString *p1, NSString *p2);
 NSString *pathsep(void);
 NSString *removePrefix(NSString *path, NSString *prefix);
 

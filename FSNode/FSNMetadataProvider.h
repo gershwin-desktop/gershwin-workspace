@@ -37,9 +37,12 @@
  * or (-1, -1) when no position is stored. */
 - (NSPoint)iconPositionForPath:(NSString *)path;
 
-/* Drop any cached metadata (called by FSNode on directory refresh so the
- * next read reflects external changes). */
-- (void)invalidateCaches;
+/* Drop cached metadata of the named entries of a folder, or of all of it
+ * when names is nil (called by FSNode when a folder is read again or its
+ * entries change, so the next read reflects the change).  Only that
+ * folder's: re-reading every window's items costs a round trip per
+ * attribute on a network volume. */
+- (void)invalidateCachesInDirectory:(NSString *)directory names:(NSArray *)names;
 
 @optional
 

@@ -25,3 +25,11 @@
 - (void)invalidate;
 
 @end
+
+@interface GWViewerToolbar (Search)
+/* The window's search field shows the text of the window's search. */
+- (void)setSearchText:(NSString *)text;
+/* Puts the typing in the window's search field, when the toolbar is
+ * shown with one. */
+- (void)focusSearchField;
+@end

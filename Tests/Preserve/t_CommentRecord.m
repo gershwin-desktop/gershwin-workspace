@@ -11,6 +11,22 @@
 #import "DSStore.h"
 
 #include <unistd.h>
+#include <objc/runtime.h>
+
+/* Counts the walks through a folder: every one reads all its entries. */
+static NSUInteger walks;
+
+@interface NSFileManager (CountedWalks)
+- (NSDirectoryEnumerator *)countedEnumeratorAtPath:(NSString *)path;
+@end
+@implementation NSFileManager (CountedWalks)
+- (NSDirectoryEnumerator *)countedEnumeratorAtPath:(NSString *)path
+{
+  walks++;
+  /* The implementations are exchanged: this calls the original. */
+  return [self countedEnumeratorAtPath: path];
+}
+@end
 
 @interface CrossFSCopier : GWMetadataCopier
 @end
@@ -238,6 +254,35 @@ main(void)
                    handler: nil metadataError: &err];
     PASS(cmmt(l, @"old.txt") == nil && [cmmt(l, @"new.txt") isEqual: text],
          "MI-PRS-32 a rename inside one folder moves the record to the new name");
+  }
+
+  {
+    /* MI-PRS-33 */
+    NSString *o = folder(@"o"), *q = folder(@"q");
+    NSString *tree = [o stringByAppendingPathComponent: @"tree"];
+    Method original = class_getInstanceMethod([NSFileManager class],
+                                              @selector(enumeratorAtPath:));
+    Method counted = class_getInstanceMethod([NSFileManager class],
+                                             @selector(countedEnumeratorAtPath:));
+
+    [fm createDirectoryAtPath: tree attributes: nil];
+    commented(tree, @"one.txt", text);
+    commented(tree, @"two.txt", @"zwei");
+    err = nil;
+    method_exchangeImplementations(original, counted);
+    walks = 0;
+    PASS([copier copyItemAtPath: tree
+                         toPath: [q stringByAppendingPathComponent: @"tree"]
+                        handler: nil metadataError: &err] && err == nil,
+         "MI-PRS-33 a folder is copied");
+    method_exchangeImplementations(original, counted);
+    /* One for the data, by the file manager; one for the metadata and the
+     * comment records together.  It took three, the comment records a walk
+     * of their own. */
+    PASS(walks == 2, "MI-PRS-33 copying a folder walks it once for its data and once for its "
+         "metadata and comment records (took %lu)", (unsigned long)walks);
+    PASS_EQUAL(cmmt([q stringByAppendingPathComponent: @"tree"], @"two.txt"), @"zwei",
+         "MI-PRS-33 and every copied item has its comment record");
   }
 
   [fm removeFileAtPath: root handler: nil];

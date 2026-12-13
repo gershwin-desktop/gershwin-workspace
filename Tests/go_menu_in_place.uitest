@@ -1,0 +1,42 @@
+#!/usr/bin/env run_uitest
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# The Go menu takes a browsing window in front to the folder chosen, as its
+# sidebar and path bar do, rather than opening a second window there.
+#
+# Leaves the computer as it was found: the default viewer type is set back to
+# Spatial, the scratch folders are removed and the window is closed.
+#
+# Run with: run_uitest Tests/go_menu_in_place.uitest
+activate application "Workspace"
+
+# Self-healing start: a run that stopped half way leaves its window open.
+if window "GoFirst"
+  close window "GoFirst"
+  wait until not exists window "GoFirst"
+end
+if window "GoSecond"
+  close window "GoSecond"
+  wait until not exists window "GoSecond"
+end
+
+select menu "View/View Behavior/Set Browsing as Default"
+shell "rm -rf /tmp/uitest-go-${home} && mkdir -p /tmp/uitest-go-${home}/GoFirst /tmp/uitest-go-${home}/GoSecond"
+
+select menu "Go/Go to Folder..."
+wait until modal
+type "/tmp/uitest-go-${home}/GoFirst"
+press Return
+wait until window "GoFirst" timeout 15s
+
+select menu "Go/Go to Folder..."
+wait until modal
+type "/tmp/uitest-go-${home}/GoSecond"
+press Return
+wait until window "GoSecond" timeout 15s
+assert not exists window "GoFirst"
+
+close window "GoSecond"
+wait until not exists window "GoSecond"
+select menu "View/View Behavior/Set Spatial as Default"
+shell "rm -rf /tmp/uitest-go-${home}"

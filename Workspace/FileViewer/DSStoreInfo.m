@@ -304,6 +304,7 @@ const CGFloat DSStoreInfoFinderTitleBarHeight = 22.0;
     switch (style) {
         case DSStoreViewStyleList:   return @"List";
         case DSStoreViewStyleColumn: return @"Browser";
+        case DSStoreViewStyleFlow: return @"ItemFlow";
         case DSStoreViewStyleIcon:
         default:                     return @"Icon";
     }
@@ -534,7 +535,7 @@ const CGFloat DSStoreInfoFinderTitleBarHeight = 22.0;
             _viewStyle = DSStoreViewStyleGallery;
             _hasViewStyle = YES;
         } else if ([style isEqualToString:@"Flwv"]) {
-            _viewStyle = DSStoreViewStyleCoverflow;
+            _viewStyle = DSStoreViewStyleFlow;
             _hasViewStyle = YES;
         }
     }
@@ -695,10 +696,8 @@ static BOOL readFloat(NSDictionary *plist, NSString *key, CGFloat *value)
                         _hasLabelPosition = YES;
                     }
                 }
-            } else {
             }
         }
-    } else {
     }
 }
 
@@ -799,11 +798,9 @@ static BOOL readFloat(NSDictionary *plist, NSString *key, CGFloat *value)
                 if (imagePath && [imagePath length] > 0) {
                     [_backgroundImagePath release];
                     _backgroundImagePath = [imagePath copy];
-                } else {
                 }
             }
         }
-    } else {
     }
 }
 
@@ -959,7 +956,6 @@ static NSString *columnIdForLegacyCode(NSString *code)
     if (entry && [[entry type] isEqualToString:@"long"]) {
         _sidebarWidth = [[entry value] intValue];
         _hasSidebarWidth = YES;
-    } else {
     }
 }
 
@@ -1199,7 +1195,7 @@ static NSString *viewStyleCode(DSStoreViewStyle style)
         case DSStoreViewStyleList:      return @"Nlsv";
         case DSStoreViewStyleColumn:    return @"clmv";
         case DSStoreViewStyleGallery:   return @"glyv";
-        case DSStoreViewStyleCoverflow: return @"Flwv";
+        case DSStoreViewStyleFlow: return @"Flwv";
         case DSStoreViewStyleIcon:
         default:                        return @"icnv";
     }
@@ -1758,6 +1754,8 @@ static NSDictionary *finderWindowDefaults(void)
       _viewStyle = DSStoreViewStyleList;
     } else if ([vt isEqualToString:@"Browser"]) {
       _viewStyle = DSStoreViewStyleColumn;
+    } else if ([vt isEqualToString:@"ItemFlow"]) {
+      _viewStyle = DSStoreViewStyleFlow;
     }
     _hasViewStyle = YES;
   }
@@ -1986,7 +1984,7 @@ static NSDictionary *finderWindowDefaults(void)
             case DSStoreViewStyleList: styleName = @"list"; break;
             case DSStoreViewStyleColumn: styleName = @"column"; break;
             case DSStoreViewStyleGallery: styleName = @"gallery"; break;
-            case DSStoreViewStyleCoverflow: styleName = @"coverflow"; break;
+            case DSStoreViewStyleFlow: styleName = @"flow"; break;
         }
         [desc appendFormat:@"  viewStyle: %@\n", styleName];
     }

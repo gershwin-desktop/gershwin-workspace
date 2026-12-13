@@ -94,6 +94,11 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
   controller = aController;
 }
 
+- (void)setCompletionKind:(CompletionFieldKind)kind
+{
+  completionKind = kind;
+}
+
 - (id)initWithCoder: (NSCoder *) coder
 {
   self = [super initWithCoder: coder];  
@@ -126,30 +131,55 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
 }
 
 /* Finds the first directory entry under parent that begins with prefix
- * (ignoring exact matches), or the exact name when it is a directory. */
+ * (ignoring exact matches), or the exact name when it is a directory.
+ * With foldersOnly, entries that are not folders are passed over. */
 - (NSString *)firstPathCompletionForPrefix:(NSString *)prefix
                                      inDir:(NSString *)dir
                             pathSeparator:(NSString *)sep
+                               foldersOnly:(BOOL)foldersOnly
 {
   NSArray *contents = CompletionCachedContents(fm, dir);
   if (contents == nil || [contents count] == 0)
     return nil;
 
+  /* The first match by name, not by the order the directory lists them in,
+   * which differs between file systems and would make the same text
+   * complete differently from one folder to the next. */
   NSString *candidate = nil;
+  NSString *exactFolder = nil;
   for (NSString *name in contents)
     {
-      if ([name hasPrefix: prefix] && ![name isEqualToString: prefix])
+      BOOL isDir = NO;
+
+      if ([name hasPrefix: prefix] == NO)
         {
-          candidate = name;
-          break;
+          continue;
         }
       if ([name isEqualToString: prefix])
         {
-          BOOL isDir = NO;
-          NSString *full = [dir stringByAppendingPathComponent: name];
-          if ([fm fileExistsAtPath: full isDirectory: &isDir] && isDir)
-            candidate = name; /* exact dir: keep to append separator */
+          /* Kept to add the separator when nothing longer matches. */
+          if ([fm fileExistsAtPath: [dir stringByAppendingPathComponent: name]
+                       isDirectory: &isDir] && isDir)
+            {
+              exactFolder = name;
+            }
+          continue;
         }
+      if (candidate != nil && [name compare: candidate] != NSOrderedAscending)
+        {
+          continue;
+        }
+      if (foldersOnly
+          && !([fm fileExistsAtPath: [dir stringByAppendingPathComponent: name]
+                        isDirectory: &isDir] && isDir))
+        {
+          continue;
+        }
+      candidate = name;
+    }
+  if (candidate == nil)
+    {
+      candidate = exactFolder;
     }
 
   if (candidate == nil)
@@ -168,10 +198,21 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
  * Returns the full completed text (user text + suffix), or nil. */
 - (NSString *)completionForText:(NSString *)text
 {
-  if (text == nil || [text length] == 0)
+  if (text == nil || [text length] == 0 || completionKind == CompletionFieldNothing)
     return nil;
 
   NSString *sep = path_separator();
+  BOOL foldersOnly = (completionKind == CompletionFieldFolders);
+
+  /* Go to Folder looks for a relative path in the home folder, so that is
+   * where it is completed. */
+  if (foldersOnly && ![text hasPrefix: sep] && ![text hasPrefix: @"~"])
+    {
+      NSString *home = [NSHomeDirectory() stringByAppendingString: sep];
+      NSString *full = [self completionForText: [home stringByAppendingString: text]];
+
+      return [full hasPrefix: home] ? [full substringFromIndex: [home length]] : nil;
+    }
 
   if ([text hasPrefix: sep] || [text hasPrefix: @"~"] ||
       [text hasPrefix: @"."] || [text rangeOfString: sep].location != NSNotFound)
@@ -187,13 +228,19 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
 
       completed = [self firstPathCompletionForPrefix: last
                                                inDir: parent
-                                      pathSeparator: sep];
+                                      pathSeparator: sep
+                                         foldersOnly: foldersOnly];
       if (completed == nil)
         return nil;
 
       /* Rebuild the path from the expanded parent and the completed name,
        * collapsing the tilde back if we started with one. */
-      NSString *full = [parent stringByAppendingPathComponent: completed];
+      /* Joined by hand: -stringByAppendingPathComponent: would drop the
+       * separator that tells a folder from a file and lets the user go on
+       * typing inside it. */
+      NSString *full = [parent hasSuffix: sep]
+        ? [parent stringByAppendingString: completed]
+        : [NSString stringWithFormat: @"%@%@%@", parent, sep, completed];
       if ([full hasPrefix: NSHomeDirectory()] && [text hasPrefix: @"~"])
         {
           NSString *rest = [full substringFromIndex: [NSHomeDirectory() length]];
@@ -254,7 +301,7 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
 - (NSString *)completionForTextIncludingPath:(NSString *)text
 {
   NSString *completed = [self completionForText: text];
-  if (completed)
+  if (completed || completionKind != CompletionFieldCommands)
     return completed;
 
   NSString *pathEnv = [[[NSProcessInfo processInfo] environment] objectForKey: @"PATH"];

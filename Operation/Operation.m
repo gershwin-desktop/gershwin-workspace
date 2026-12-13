@@ -30,9 +30,37 @@
 #import "FileOpInfo.h"
 #import "Functions.h"
 #import "FSNAlias.h"
+#import "FSNFunctions.h"
 
 
 @implementation Operation
+
+/* An operation asks before it starts when its "<operation>Confirm" default
+ * is NO. Only the ones that cannot be undone from the Trash ask unless the
+ * user says otherwise: a copy or a move the user just dragged needs no
+ * second thought. */
++ (void)initialize
+{
+  if (self == [Operation class])
+    {
+      NSArray *quiet = [NSArray arrayWithObjects: NSWorkspaceMoveOperation,
+                                NSWorkspaceCopyOperation,
+                                NSWorkspaceLinkOperation,
+                                NSWorkspaceDuplicateOperation,
+                                FSNWorkspaceCreateAliasOperation,
+                                NSWorkspaceRecycleOperation,
+                                @"WorkspaceRecycleOutOperation", nil];
+      NSMutableDictionary *defaults = [NSMutableDictionary dictionary];
+      NSUInteger i;
+
+      for (i = 0; i < [quiet count]; i++)
+        {
+          [defaults setObject: [NSNumber numberWithBool: YES]
+                       forKey: [[quiet objectAtIndex: i] stringByAppendingString: @"Confirm"]];
+        }
+      [[NSUserDefaults standardUserDefaults] registerDefaults: defaults];
+    }
+}
 
 - (void)dealloc
 {
@@ -63,6 +91,46 @@
 - (BOOL)filenamesWasCut
 {
   return filenamesCut;
+}
+
++ (NSString *)refusalForOperation:(NSString *)operation
+                           source:(NSString *)source
+                      destination:(NSString *)destination
+                            files:(NSArray *)files
+{
+  NSString *dst;
+  NSString *base;
+  NSUInteger i;
+
+  if (([operation isEqual: NSWorkspaceMoveOperation]
+       || [operation isEqual: NSWorkspaceCopyOperation]
+       || [operation isEqual: NSWorkspaceLinkOperation]
+       || [operation isEqual: @"WorkspaceRecycleOutOperation"]) == NO)
+    {
+      return nil;
+    }
+
+  /* Compared where the files really are: a link to a folder inside the
+   * item leads into the item all the same.  The items themselves are not
+   * resolved, a link is copied or moved as the link. */
+  dst = [destination stringByResolvingSymlinksInPath];
+  base = [source stringByResolvingSymlinksInPath];
+  if ([dst isEqual: base])
+    {
+      return NSLocalizedString(@"The items are already in this folder.", @"");
+    }
+  for (i = 0; i < [files count]; i++)
+    {
+      NSString *item = [base stringByAppendingPathComponent: [files objectAtIndex: i]];
+
+      if ([dst isEqual: item] || isSubpathOfPath (item, dst))
+        {
+          return [NSString stringWithFormat:
+            NSLocalizedString(@"\"%@\" cannot be put into itself.", @""),
+            [files objectAtIndex: i]];
+        }
+    }
+  return nil;
 }
 
 - (void)performOperation:(NSDictionary *)opdict
@@ -96,6 +164,19 @@
     }
 
   opfiles = files;
+
+  {
+    NSString *refusal = [Operation refusalForOperation: operation
+                                                source: source
+                                           destination: destination
+                                                 files: files];
+
+    if (refusal != nil)
+      {
+        NSRunAlertPanel(nil, @"%@", NSLocalizedString(@"OK", @""), nil, nil, refusal);
+        return;
+      }
+  }
 
   if ([operation isEqual: @"WorkspaceRenameOperation"]
       || [operation isEqual: @"WorkspaceCreateDirOperation"]
@@ -201,7 +282,6 @@
                                files: filesInfo
                         confirmation: confirm
                            usewindow: usewin
-                             winrect: [self rectForFileOpWindow]
                           controller: self];
   [info setUndoRole: [opdict objectForKey: GWFileUndoRoleKey]];
   
@@ -368,55 +448,6 @@
   return fopRef++;
 }
 
-- (NSRect)rectForFileOpWindow
-{
-  NSRect scr = [[NSScreen mainScreen] visibleFrame];
-  NSRect wrect = NSZeroRect;
-  NSUInteger i;  
-  
-#define WMARGIN 40
-#define WSHIFT 40
-  
-  if ([fileOperations count] == 0)
-    return wrect;
-  
-  scr.origin.x += WMARGIN;
-  scr.origin.y += WMARGIN;
-  scr.size.width -= (WMARGIN * 2);
-  scr.size.height -= (WMARGIN * 2);
-  
-  i = [fileOperations count];
-  while (i > 0 && NSEqualRects(wrect, NSZeroRect) == YES)
-    {
-      FileOpInfo *op = [fileOperations objectAtIndex: i-1];
-  
-      if ([op win])
-        {
-          NSRect wr;
-
-          [op getWinRect: &wr];
-          if (NSEqualRects(wr, NSZeroRect) == NO)
-            {
-              wrect = NSMakeRect(wr.origin.x + WSHIFT, 
-                                 wr.origin.y - wr.size.height - WSHIFT,
-                                 wr.size.width,
-                                 wr.size.height);
-              
-              if (NSContainsRect(scr, wrect) == NO)
-                {
-                  wrect = NSMakeRect(scr.origin.x, 
-                                     scr.size.height - wr.size.height,
-                                     wr.size.width, 
-                                     wr.size.height);
-                }
-            }
-        }
-      i--;
-    }
-
-  return wrect;
-}
-
 - (BOOL)verifyFileAtPath:(NSString *)path
             forOperation:(NSString *)operation
 {
@@ -446,7 +477,7 @@
       NSMutableDictionary *notifObj = [NSMutableDictionary dictionaryWithCapacity: 1];		
       NSString *basePath = [chpath stringByDeletingLastPathComponent];
       
-      NSRunAlertPanel(err, [NSString stringWithFormat: @"%@%@", chpath, msg], buttstr, nil, nil);   
+      NSRunAlertPanel(err, @"%@%@", buttstr, nil, nil, chpath, msg);   
       
       [notifObj setObject: NSWorkspaceDestroyOperation forKey: @"operation"];	
       [notifObj setObject: basePath forKey: @"source"];	
@@ -511,7 +542,7 @@
 
               if (protected)
                 {
-                  NSRunAlertPanel(err, [NSString stringWithFormat: @"%@%@", path, msg], buttstr, nil, nil);
+                  NSRunAlertPanel(err, @"%@%@", buttstr, nil, nil, path, msg);
                   return NO;
                 }
             }        

@@ -12,6 +12,8 @@
 #import <Foundation/NSDebug.h>
 #import <AppKit/AppKit.h>
 #import "Testing.h"
+#include <fcntl.h>
+#include <unistd.h>
 #import "FSNodeRep.h"
 #import "FSNDirEntry.h"
 
@@ -144,6 +146,39 @@ main(void)
       PASS([snapshot count] == 0, "missing directory yields an empty snapshot");
     }
   END_SET("snapshot of missing directory")
+
+  START_SET("snapshot of a name that is not UTF-8")
+    {
+      /* "caf\xe9" in Latin-1, as old archives and FAT or SMB shares have
+       * them.  Paths are UTF-8 here, so no string leads back to such a
+       * file: the snapshot leaves it out, as the classic listing does,
+       * instead of listing an entry without a name. */
+      NSString *dir = [root stringByAppendingPathComponent: @"latin1"];
+      char cpath[1024];
+      int fd;
+
+      [fm createDirectoryAtPath: dir
+    withIntermediateDirectories: NO attributes: nil error: NULL];
+      [@"x" writeToFile: [dir stringByAppendingPathComponent: @"plain"]
+             atomically: NO];
+      snprintf(cpath, sizeof(cpath), "%s/caf\xe9 menu of the day.txt",
+               [dir fileSystemRepresentation]);
+      fd = open(cpath, O_CREAT | O_WRONLY, 0644);
+      close(fd);
+
+      {
+        NSAutoreleasePool *inner = [NSAutoreleasePool new];
+        NSArray *snapshot = [rep directorySnapshotAtPath: dir];
+
+        PASS([snapshot count] == [[rep directoryContentsAtPath: dir] count],
+             "the snapshot lists what the classic listing lists");
+        PASS([snapshot count] == 1
+             && [[[snapshot lastObject] name] isEqual: @"plain"],
+             "the entries with a name are in the snapshot");
+        [inner release];
+      }
+    }
+  END_SET("snapshot of a name that is not UTF-8")
 
   [fm removeItemAtPath: root error: NULL];
 

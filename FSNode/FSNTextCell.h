@@ -35,9 +35,10 @@
 @interface FSNTextCell : NSTextFieldCell
 {
   NSDictionary *fontAttr;
-  NSString *dots;
   NSSize titlesize;
   BOOL dateCell;
+  /* Shortened at the end, not in the middle as a name is. */
+  BOOL cutsAtEnd;
   NSString *uncutTitle;
   /* The title and width a label was last shortened for, with the result:
    * nil when the title fitted. */
@@ -54,6 +55,12 @@
   /* From the icon's left edge plus 2 to the title, so 8 leaves 6 points
    * between icon and title. */
   CGFloat iconTextSpacing;
+  /* A name under an icon goes on two lines when it is too wide for one;
+   * the lines last laid out, for the title and width they were for. */
+  BOOL wrapsTitle;
+  NSString *wrappedTitle;
+  CGFloat wrappedWidth;
+  NSArray *wrappedLines;
 }
 
 - (void)setIcon:(NSImage *)icn;
@@ -75,8 +82,23 @@
 
 - (BOOL)isDateCell;
 
+/* Text other than a name, such as a kind or a comment, reads from its
+ * start, so it is shortened at the end. */
+- (void)setCutsAtEnd:(BOOL)flag;
+- (BOOL)cutsAtEnd;
+
 - (NSString *)cutTitle:(NSString *)title 
             toFitWidth:(float)width;
+
+/* A title too wide for its frame is drawn on two lines, as
+ * FSNTwoLineTitle() lays it out, rather than shortened on one; only a cell
+ * without an icon wraps. */
+- (void)setWrapsTitle:(BOOL)flag;
+- (BOOL)wrapsTitle;
+
+/* The lines the title is drawn on in a frame of the given width: one, or
+ * two when the cell wraps and the title does not fit. */
+- (NSArray *)titleLinesForWidth:(CGFloat)width;
 
 - (NSString *)cutDateTitle:(NSString *)title 
                 toFitWidth:(float)width;

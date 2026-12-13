@@ -9,3 +9,5 @@ ADDITIONAL_INCLUDE_DIRS += -I../../../GWMetadata
 t_GSMetaDataInterop_TOOL_LIBS += -lgnustep-gui
 # GWMetaArchive pulls in libarchive for the zip-level interop checks.
 t_GSMetaDataInterop_TOOL_LIBS += -larchive
+# GSFileMetadata decodes custom icons through GSIconFamily.
+t_GSMetaDataInterop_OBJC_FILES += ../../../GWMetadata/GSIconFamily.m

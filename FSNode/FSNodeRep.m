@@ -40,6 +40,7 @@
 #import "config.h"
 #import "FSNMetadataProvider.h"
 #import "FSNDirEntry.h"
+#import "FSNMountTable.h"
 
 
 #ifdef HAVE_GETMNTINFO
@@ -84,8 +85,10 @@
 static FSNodeRep *shared = nil;
 
 NSString * const FSNInfoTypeDefaultsKey = @"fsn_info_type";
+NSString *const FSNVolumeNameDidChangeNotification = @"FSNVolumeNameDidChangeNotification";
 NSString * const FSNExtendedInfoTypeDefaultsKey = @"extended_info_type";
 NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
+NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
 
 @implementation FSNodeRep (PrivateMethods)
 
@@ -280,6 +283,7 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
   RELEASE (hardDiskIcon);
   RELEASE (openHardDiskIcon);
   RELEASE (trashIcon);
+  RELEASE (_trashPath);
   RELEASE (trashFullIcon);
         
   [super dealloc];
@@ -289,11 +293,11 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 {
   /* "Icon\r" holds a folder's custom icon in its resource fork; Finder
    * never lists it, and it must not depend on the hide-system-files
-   * setting that governs the invisible flag. */
-  return ([name isEqualToString: @".DS_Store"]
-          || [name hasPrefix: @"._"]
-          || [name isEqualToString: @"__MACOSX"]
-          || [name isEqualToString: @"Icon\r"]);
+   * setting that governs the invisible flag. ".gwsort" holds the folder's
+   * sort order, which the user changes through the View menu, not as a file. */
+  return ([name isEqualToString:@".DS_Store"] || [name isEqualToString:@".gwsort"] ||
+          [name hasPrefix:@"._"] || [name isEqualToString:@"__MACOSX"] ||
+          [name isEqualToString:@"Icon\r"]);
 }
 
 + (FSNodeRep *)sharedInstance
@@ -369,12 +373,20 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
           continue;
         }
 
-      fname = [[NSString alloc] initWithBytes: dent->d_name
-                                       length: strlen(dent->d_name)
-                                     encoding: NSUTF8StringEncoding];
+      /* Decoded as paths are encoded (GW_FSREP): a name that does not
+       * decode, Latin-1 from an old archive say, has no string that leads
+       * back to the file, and the classic listing leaves it out too. */
+#ifdef _WIN32
+      fname = AUTORELEASE([[NSString alloc] initWithBytes: dent->d_name
+                                                   length: strlen(dent->d_name)
+                                                 encoding: NSUTF8StringEncoding]);
+#else
+      fname = [fm stringWithFileSystemRepresentation: dent->d_name
+                                              length: strlen(dent->d_name)];
+#endif
       if (fname == nil)
         {
-          fname = [NSString stringWithCString: dent->d_name];
+          continue;
         }
 
       if ([self isVisibleEntryName: fname
@@ -424,8 +436,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
           [entries addObject: dirEntry];
           [dirEntry release];
         }
-
-      [fname release];
     }
 
   closedir(dir);
@@ -551,6 +561,28 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
   return defSortOrder;
 }
 
+- (BOOL)setSortOrder:(FSNInfoType)order forDirectory:(NSString *)dirpath
+{
+  NSDictionary *sortDict;
+
+  if ([fm isWritableFileAtPath:dirpath] == NO) {
+    return NO;
+  }
+
+  sortDict = [NSDictionary dictionaryWithObject:[NSString stringWithFormat:@"%d", (int)order]
+                                         forKey:@"sort"];
+  if ([sortDict writeToFile:[dirpath stringByAppendingPathComponent:@".gwsort"]
+                 atomically:YES] == NO) {
+    return NO;
+  }
+
+  [[NSDistributedNotificationCenter defaultCenter]
+      postNotificationName:@"GWSortTypeDidChangeNotification"
+                    object:dirpath
+                  userInfo:sortDict];
+  return YES;
+}
+
 - (SEL)compareSelectorForDirectory:(NSString *)dirpath
 {
   int order = [self sortOrderForDirectory: dirpath];
@@ -600,39 +632,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
   return hiddenPaths;
 }
 
-- (void)lockNode:(FSNode *)node
-{
-  NSString *path = [node path];
-    
-  if ([lockedPaths containsObject: path] == NO)
-    {
-      [lockedPaths addObject: path];
-    }
-}
-
-- (void)lockPath:(NSString *)path
-{
-  if ([lockedPaths containsObject: path] == NO)
-    {
-      [lockedPaths addObject: path];
-    }
-}
-
-- (void)lockNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-	  
-  for (i = 0; i < [nodes count]; i++)
-    {
-      NSString *path = [[nodes objectAtIndex: i] path];
-    
-      if ([lockedPaths containsObject: path] == NO)
-	{
-	  [lockedPaths addObject: path];
-	}
-    }
-}
-
 - (void)lockPaths:(NSArray *)paths
 {
   NSUInteger i;
@@ -644,39 +643,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
       if ([lockedPaths containsObject: path] == NO)
 	{
 	  [lockedPaths addObject: path];
-	}
-    }
-}
-
-- (void)unlockNode:(FSNode *)node
-{
-  NSString *path = [node path];
-
-  if ([lockedPaths containsObject: path])
-    {
-      [lockedPaths removeObject: path];
-    }
-}
-
-- (void)unlockPath:(NSString *)path
-{
-  if ([lockedPaths containsObject: path])
-    {
-      [lockedPaths removeObject: path];
-    }
-}
-
-- (void)unlockNodes:(NSArray *)nodes
-{
-  NSUInteger i;
-	  
-  for (i = 0; i < [nodes count]; i++)
-    {
-      NSString *path = [[nodes objectAtIndex: i] path];
-	
-      if ([lockedPaths containsObject: path])
-	{
-	  [lockedPaths removeObject: path];
 	}
     }
 }
@@ -711,24 +677,6 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
       if (isSubpathOfPath(lpath, path)) {
         return YES;
       }
-    }
-  
-  return NO;
-}
-
-- (BOOL)isPathLocked:(NSString *)path
-{
-  NSUInteger i;  
-  
-  if ([lockedPaths containsObject: path])
-    return YES;
-  
-  for (i = 0; i < [lockedPaths count]; i++)
-    {
-      NSString *lpath = [lockedPaths objectAtIndex: i];
-      
-      if (isSubpathOfPath(lpath, path))
-        return YES;
     }
   
   return NO;
@@ -807,38 +755,19 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
     }
   }
 
-  /* Check if the path is under /Volumes — these are always disk image
-   * or removable media mounts and should use the CD icon.
-   * Exception: network filesystem mounts (fuse.sshfs, fuse.*) which
-   * are also placed under /Volumes but are not disk images. */
-  if ([path hasPrefix: @"/Volumes/"]) {
-    NSString *procMounts = @"/proc/mounts";
-    NSString *mountsContent;
-    mountsContent = [NSString stringWithContentsOfFile: procMounts
-                                             encoding: NSUTF8StringEncoding
-                                                error: NULL];
-    if (mountsContent) {
-      BOOL isNetworkMount = NO;
-      NSArray *lines = [mountsContent componentsSeparatedByString: @"\n"];
-      for (NSString *line in lines) {
-        if ([line length] == 0) continue;
-        NSArray *parts = [line componentsSeparatedByString: @" "];
-        if ([parts count] < 3) continue;
-        NSString *target = [parts objectAtIndex: 1];
-        if ([target isEqualToString: path]) {
-          NSString *fstype = [parts objectAtIndex: 2];
-          if ([fstype hasPrefix: @"fuse."]) {
-            isNetworkMount = YES;
-            break;
-          }
-        }
-      }
-      if (!isNetworkMount) {
-        return YES;
-      }
-    } else {
-      return YES;
-    }
+  /* A disk image that a FUSE program mounted shows as a disc wherever it
+   * sits, also when it was mounted before Workspace started and never
+   * registered as one. */
+  NSString *mounts = FSNCurrentMountTable();
+
+  if (FSNIsDiskImageFUSESubtype(FSNFUSESubtypeOfMountPoint(path, mounts))) {
+    return YES;
+  }
+
+  /* Whatever else is mounted under /Volumes is a disk image or removable
+   * media, except for the network shares that FUSE places there too. */
+  if ([path hasPrefix: @"/Volumes/"] && FSNIsNetworkFUSEMount(path, mounts) == NO) {
+    return YES;
   }
 
   return NO;
@@ -1015,6 +944,31 @@ NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 - (id<FSNodeRepDecorationDelegate>)decorationDelegate
 {
   return _decorationDelegate;
+}
+
+- (void)setVolumeNaming:(id<FSNVolumeNaming>)naming
+{
+  _volumeNaming = naming; /* not retained: the app owns its lifetime */
+}
+
+- (NSString *)nameOfVolumeAtPath:(NSString *)path
+{
+  return [_volumeNaming nameOfVolumeAtPath:path];
+}
+
+- (NSString *)fileSystemTypeOfVolumeAtPath:(NSString *)path
+{
+  return [_volumeNaming fileSystemTypeOfVolumeAtPath:path];
+}
+
+- (void)setTrashPath:(NSString *)path
+{
+  ASSIGNCOPY (_trashPath, path);
+}
+
+- (BOOL)isTrashPath:(NSString *)path
+{
+  return _trashPath != nil && [path isEqualToString:_trashPath];
 }
 
 @end

@@ -8,8 +8,10 @@
 #import "GSFileMetadata.h"
 #import "GSAppleDouble.h"
 #import "GWMetaXattr.h"
+#import "GSIconFamily.h"
 #import <GNUstepBase/GNUstep.h>
 #import <string.h>
+#import <errno.h>
 
 /*
  * Marker used for "no position" in FinderInfo fdLocation.
@@ -844,6 +846,39 @@ static NSMutableDictionary *_metadataCache = nil;
     [_metadataCache removeObjectForKey: path];
 }
 
++ (void)invalidateCachedMetadataInDirectory:(NSString *)directory
+                                      names:(NSArray *)names
+{
+  if (directory == nil)
+    {
+      return;
+    }
+
+  if (names == nil)
+    {
+      NSString *prefix = [directory hasSuffix: @"/"]
+        ? directory : [directory stringByAppendingString: @"/"];
+
+      for (NSString *key in [_metadataCache allKeys])
+        {
+          if ([key hasPrefix: prefix])
+            {
+              [_metadataCache removeObjectForKey: key];
+            }
+        }
+      return;
+    }
+
+  for (NSString *name in names)
+    {
+      NSString *item = [self isSidecarPath: name] ? [name substringFromIndex: 2] : name;
+      NSString *path = [directory stringByAppendingPathComponent: item];
+
+      [_metadataCache removeObjectForKey: path];
+      [_metadataCache removeObjectForKey: [path stringByAppendingPathComponent: @"Icon\r"]];
+    }
+}
+
 + (GSFileMetadata *)metadataForFileAtPath:(NSString *)path
 {
   if (!path || [path length] == 0)
@@ -880,98 +915,61 @@ static NSMutableDictionary *_metadataCache = nil;
   if (appleDouble < 0)
     return nil;
 
-  /* Try xattrs first */
+  /* Try xattrs first, reading only those the item carries: most carry
+   * none, and asking for each by name costs a call apiece, five per item
+   * of every folder shown. */
+  NSSet *present = [self _xattrNamesAtPath: path];
   BOOL found = NO;
+  NSData *data;
 
-  /* Read FinderInfo via xattr */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_FINDERINFO UTF8String],
-                                NULL, 0);
-    if (size >= 32)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_FINDERINFO UTF8String],
-                    [data mutableBytes], size);
-        md.finderInfo = data;
-        found = YES;
-      }
-  }
+  data = [md _xattrData: GSXATTR_FINDERINFO atPath: path among: present];
+  if ([data length] >= 32)
+    {
+      md.finderInfo = data;
+      found = YES;
+    }
 
-  /* Read ResourceFork via xattr */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_RESOURCEFORK UTF8String],
-                                NULL, 0);
-    if (size > 0)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_RESOURCEFORK UTF8String],
-                    [data mutableBytes], size);
-        md.resourceFork = data;
-        found = YES;
-      }
-  }
+  data = [md _xattrData: GSXATTR_RESOURCEFORK atPath: path among: present];
+  if (data != nil)
+    {
+      md.resourceFork = data;
+      found = YES;
+    }
 
-  /* Read Finder comment via xattr (binary plist, like macOS/Finder) */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_FINDERCOMMENT UTF8String],
-                                NULL, 0);
-    if (size > 0)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String],
-                    [data mutableBytes], size);
-        NSString *comment = [GSFileMetadata _commentFromXattrData: data];
-        if (comment)
-          {
-            md.finderComment = comment;
-          }
-        found = YES;
-      }
-  }
+  /* The Finder comment is a binary plist, as the Finder writes it. */
+  data = [md _xattrData: GSXATTR_FINDERCOMMENT atPath: path among: present];
+  if (data != nil)
+    {
+      NSString *comment = [GSFileMetadata _commentFromXattrData: data];
 
-  /* Read user tags (_kMDItemUserTags) via xattr */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_USERTAGS UTF8String],
-                                NULL, 0);
-    if (size > 0)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_USERTAGS UTF8String],
-                    [data mutableBytes], size);
-        md.userTagsData = data;
-        found = YES;
-      }
-  }
+      if (comment != nil)
+        {
+          md.finderComment = comment;
+        }
+      found = YES;
+    }
 
-  /* Read quarantine record via xattr (plain UTF-8 string) */
-  {
-    const char *cpath = GW_FSREP(path);
-    ssize_t size = gs_getxattr(cpath,
-                                [GSXATTR_QUARANTINE UTF8String],
-                                NULL, 0);
-    if (size > 0)
-      {
-        NSMutableData *data = [NSMutableData dataWithLength: size];
-        gs_getxattr(cpath, [GSXATTR_QUARANTINE UTF8String],
-                    [data mutableBytes], size);
-        NSString *q = [[NSString alloc] initWithData: data
-                                            encoding: NSUTF8StringEncoding];
-        if (q)
-          {
-            md.quarantine = q;
-            RELEASE(q);
-            found = YES;
-          }
-      }
-  }
+  data = [md _xattrData: GSXATTR_USERTAGS atPath: path among: present];
+  if (data != nil)
+    {
+      md.userTagsData = data;
+      found = YES;
+    }
+
+  /* The quarantine record is a plain UTF-8 string. */
+  data = [md _xattrData: GSXATTR_QUARANTINE atPath: path among: present];
+  if (data != nil)
+    {
+      NSString *q = [[NSString alloc] initWithData: data
+                                          encoding: NSUTF8StringEncoding];
+
+      if (q != nil)
+        {
+          md.quarantine = q;
+          RELEASE(q);
+          found = YES;
+        }
+    }
 
   if (appleDouble == 1)
     {
@@ -984,11 +982,17 @@ static NSMutableDictionary *_metadataCache = nil;
           found = YES;
         }
     }
-  else if (!found)
+  else
     {
-      /* If nothing found via xattrs, try sidecar */
-      if ([md readSidecarForPath: path])
-        found = YES;
+      /* What did not fit in attributes went to the sidecar: ext4 holds about
+       * 4 KiB of them per file, less than most custom icons.  The sidecar
+       * fills what the attributes lack. */
+      GSFileMetadata *sidecar = [[[self alloc] init] autorelease];
+      if ([sidecar readSidecarForPath: path])
+        {
+          [md _takeFieldsMissingFrom: sidecar];
+          found = YES;
+        }
     }
 
   if (!found)
@@ -1011,9 +1015,74 @@ static NSMutableDictionary *_metadataCache = nil;
     self.quarantine = other->_quarantine;
 }
 
+- (void)_takeFieldsMissingFrom:(GSFileMetadata *)other
+{
+  if (_finderInfo == nil && other->_finderInfo)
+    self.finderInfo = other->_finderInfo;
+  if (_resourceFork == nil && other->_resourceFork)
+    self.resourceFork = other->_resourceFork;
+  if (_userTagsData == nil && other->_userTagsData)
+    self.userTagsData = other->_userTagsData;
+  if (_finderComment == nil && other->_finderComment)
+    self.finderComment = other->_finderComment;
+  if (_quarantine == nil && other->_quarantine)
+    self.quarantine = other->_quarantine;
+}
+
 /* =================================================================
  * Write to file
  * ================================================================= */
+
+/* The names of the extended attributes of the item at path, empty when it
+ * has none or the file system keeps none. */
++ (NSSet *)_xattrNamesAtPath:(NSString *)path
+{
+  const char *cpath = GW_FSREP(path);
+  NSMutableSet *names = [NSMutableSet set];
+  NSMutableData *list = nil;
+  ssize_t size = gs_listxattr(cpath, NULL, 0);
+  int attempt;
+
+  /* An attribute added between asking for the size and reading the list
+   * makes it too long for the buffer: ask for the size again. */
+  for (attempt = 0; size > 0 && attempt < 3; attempt++)
+    {
+      list = [NSMutableData dataWithLength: size];
+      size = gs_listxattr(cpath, [list mutableBytes], size);
+      if (size >= 0)
+        {
+          break;
+        }
+      size = (errno == ERANGE) ? gs_listxattr(cpath, NULL, 0) : -1;
+    }
+
+  if (size > 0 && list != nil)
+    {
+      const char *bytes = [list bytes];
+      ssize_t offset = 0;
+
+      while (offset < size)
+        {
+          size_t length = strnlen(bytes + offset, size - offset);
+          NSString *name = [[NSString alloc] initWithBytes: bytes + offset
+                                                    length: length
+                                                  encoding: NSUTF8StringEncoding];
+
+          if (name != nil)
+            {
+              [names addObject: name];
+              RELEASE(name);
+            }
+          offset += length + 1;
+        }
+    }
+  return names;
+}
+
+- (NSData *)_xattrData:(NSString *)name atPath:(NSString *)path among:(NSSet *)names
+{
+  return [names containsObject: name] ? [self _xattrData: name atPath: path] : nil;
+}
 
 - (NSData *)_xattrData:(NSString *)name atPath:(NSString *)path
 {
@@ -1096,7 +1165,25 @@ static NSMutableDictionary *_metadataCache = nil;
   return YES;
 }
 
+/* What was cached for the item is out of date once anything was written,
+ * even when only part of it was. */
 - (BOOL)writeToFileAtPath:(NSString *)path error:(NSError **)error
+{
+  BOOL written = [self writeAttributesToFileAtPath: path error: error];
+
+  [GSFileMetadata invalidateCachedMetadataForPath: path];
+  return written;
+}
+
+- (BOOL)writeSidecarToFileAtPath:(NSString *)path error:(NSError **)error
+{
+  BOOL written = [self writeSidecarFileForPath: path error: error];
+
+  [GSFileMetadata invalidateCachedMetadataForPath: path];
+  return written;
+}
+
+- (BOOL)writeAttributesToFileAtPath:(NSString *)path error:(NSError **)error
 {
   if (!path || [path length] == 0)
     {
@@ -1158,53 +1245,49 @@ static NSMutableDictionary *_metadataCache = nil;
 
   /* Write ResourceFork.  An emptied fork (after -clearCustomIcon) must go
    * away on disk too, or Finder keeps showing the old icon data. */
-  if (!(_modified & GSFieldResourceFork))
+  if (_modified & GSFieldResourceFork)
     {
-    }
-  else if (_resourceFork && [_resourceFork length] > 0)
-    {
-      if (gs_setxattr(cpath, [GSXATTR_RESOURCEFORK UTF8String],
-                       [_resourceFork bytes], [_resourceFork length],
-                       0) != 0)
+      if (_resourceFork && [_resourceFork length] > 0)
         {
-          /* Clean up the FinderInfo we just wrote */
-          gs_removexattr(cpath, [GSXATTR_FINDERINFO UTF8String]);
-          return [self writeSidecarToFileAtPath: path error: error];
+          if (gs_setxattr(cpath, [GSXATTR_RESOURCEFORK UTF8String],
+                           [_resourceFork bytes], [_resourceFork length],
+                           0) != 0)
+            {
+              /* Clean up the FinderInfo we just wrote */
+              gs_removexattr(cpath, [GSXATTR_FINDERINFO UTF8String]);
+              return [self writeSidecarToFileAtPath: path error: error];
+            }
         }
-    }
-  else
-    {
-      gs_removexattr(cpath, [GSXATTR_RESOURCEFORK UTF8String]);
+      else
+        {
+          gs_removexattr(cpath, [GSXATTR_RESOURCEFORK UTF8String]);
+        }
     }
 
   /* Write Finder comment as a binary plist, matching macOS/Finder's storage
    * of com.apple.metadata:kMDItemFinderComment so 10.6+ Finder displays it. */
-  if (!(_modified & GSFieldComment))
+  if (_modified & GSFieldComment)
     {
-    }
-  else if (_finderComment && [_finderComment length] > 0)
-    {
-      NSData *commentData = [self _finderCommentToPlistData];
-      if (commentData
-          && gs_setxattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String],
-                         [commentData bytes], [commentData length],
-                         0) != 0)
+      if (_finderComment && [_finderComment length] > 0)
         {
-          /* Non-fatal: comment couldn't be written, but main metadata is OK */
+          NSData *commentData = [self _finderCommentToPlistData];
+          /* A failed comment write is not fatal: the main metadata is in. */
+          if (commentData)
+            {
+              gs_setxattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String],
+                          [commentData bytes], [commentData length], 0);
+            }
         }
-    }
-  else
-    {
-      /* A cleared comment must not linger as the old text on disk. */
-      gs_removexattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String]);
+      else
+        {
+          /* A cleared comment must not linger as the old text on disk. */
+          gs_removexattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String]);
+        }
     }
 
   /* Write user tags (_kMDItemUserTags).  Setting tags to nil removes the
    * attribute entirely so a cleared label does not linger. */
-  if (!(_modified & GSFieldUserTags))
-    {
-    }
-  else
+  if (_modified & GSFieldUserTags)
     {
       NSData *tagsOut = [self _userTagsDataToWriteOver:
         [self _xattrData: GSXATTR_USERTAGS atPath: path]];
@@ -1219,18 +1302,18 @@ static NSMutableDictionary *_metadataCache = nil;
         }
     }
 
-  if (!(_modified & GSFieldQuarantine))
+  if (_modified & GSFieldQuarantine)
     {
-    }
-  else if (_quarantine && [_quarantine length] > 0)
-    {
-      NSData *qData = [_quarantine dataUsingEncoding: NSUTF8StringEncoding];
-      gs_setxattr(cpath, [GSXATTR_QUARANTINE UTF8String],
-                   [qData bytes], [qData length], 0);
-    }
-  else
-    {
-      gs_removexattr(cpath, [GSXATTR_QUARANTINE UTF8String]);
+      if (_quarantine && [_quarantine length] > 0)
+        {
+          NSData *qData = [_quarantine dataUsingEncoding: NSUTF8StringEncoding];
+          gs_setxattr(cpath, [GSXATTR_QUARANTINE UTF8String],
+                       [qData bytes], [qData length], 0);
+        }
+      else
+        {
+          gs_removexattr(cpath, [GSXATTR_QUARANTINE UTF8String]);
+        }
     }
 
   /* A sidecar may hold what the xattrs lack (written before xattrs worked,
@@ -1246,7 +1329,7 @@ static NSMutableDictionary *_metadataCache = nil;
   return success;
 }
 
-- (BOOL)writeSidecarToFileAtPath:(NSString *)path error:(NSError **)error
+- (BOOL)writeSidecarFileForPath:(NSString *)path error:(NSError **)error
 {
   if (![self _divertFolderIconAtPath: path error: error])
     return NO;
@@ -1779,24 +1862,8 @@ static NSData *gsLookupResource(NSData *fork, GSOType type, BOOL useID,
 - (NSImage *)customIconAsImage
 {
   NSData *icnsData = [self customIconData];
-  if (!icnsData)
-    return nil;
 
-  /*
-   * On macOS we would use NSImage initWithData: which natively
-   * handles icns. On GNUstep with the icns library, we may need
-   * to convert via libicns. For now we try NSImage directly.
-   */
-  NSImage *image = [[NSImage alloc] initWithData: icnsData];
-  if (image)
-    return [image autorelease];
-
-  /*
-   * If NSImage can't handle icns, we could use the icns library
-   * or a simple PNG decoder for the embedded icon representations.
-   * For initial implementation, fall back gracefully.
-   */
-  return nil;
+  return icnsData ? [GSIconFamily imageWithICNSData: icnsData] : nil;
 }
 
 + (NSData *)customIconDataForPath:(NSString *)path
@@ -1859,6 +1926,10 @@ static NSData *gsLookupResource(NSData *fork, GSOType type, BOOL useID,
   [imd setCustomIconData: icns];
   [imd setCustomIcon: NO];
   [imd setInvisible: YES];
+  /* The type and creator Finder gives the file, so it is taken for an icon
+   * file and not offered to an application. */
+  [imd setTypeCode: [self osTypeFromString: @"icon"]];
+  [imd setCreatorCode: [self osTypeFromString: @"MACS"]];
   if ([imd writeToFileAtPath: file error: error] == NO)
     return NO;
   [self invalidateCachedMetadataForPath: file];
@@ -1912,7 +1983,7 @@ static NSData *gsLookupResource(NSData *fork, GSOType type, BOOL useID,
 {
   NSData *icns = [self customIconDataForPath: path];
 
-  return icns ? [[[NSImage alloc] initWithData: icns] autorelease] : nil;
+  return icns ? [GSIconFamily imageWithICNSData: icns] : nil;
 }
 
 - (void)setCustomIconData:(NSData *)icnsData

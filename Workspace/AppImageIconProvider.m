@@ -8,7 +8,6 @@
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
-#import <dispatch/dispatch.h>
 #import <objc/runtime.h>
 #import <fcntl.h>
 #import <unistd.h>
@@ -31,6 +30,7 @@
 
 #import "FSNodeRep.h"
 #import "FSNIcon.h"
+#import "FSNFunctions.h"
 #import "GWThumbnailStore.h"
 #import "GWWorkerPool.h"
 
@@ -864,14 +864,10 @@ static NSData *AppImageExtractIconData(NSString *appImagePath, off_t offset)
 
   if ((super.flags & SQFS_FLAG_COMPRESSOR_OPTIONS)) {
     if (meta_compressor->read_options != NULL) {
-      int opt_status = meta_compressor->read_options(meta_compressor, file);
-      if (opt_status != 0) {
-      }
+      meta_compressor->read_options(meta_compressor, file);
     }
     if (data_compressor->read_options != NULL) {
-      int opt_status = data_compressor->read_options(data_compressor, file);
-      if (opt_status != 0) {
-      }
+      data_compressor->read_options(data_compressor, file);
     }
   }
 
@@ -889,20 +885,12 @@ static NSData *AppImageExtractIconData(NSString *appImagePath, off_t offset)
   }
 
   if (super.fragment_entry_count > 0 && !fragmentTableReady) {
-    int frag_status = sqfs_data_reader_load_fragment_table(data_reader, &super);
-    if (frag_status != 0) {
-    } else {
-      fragmentTableReady = YES;
-    }
+    fragmentTableReady = (sqfs_data_reader_load_fragment_table(data_reader, &super) == 0);
   }
 
   if (sqfs_dir_reader_find_by_path(dir_reader, NULL, ".DirIcon", &inode) == 0) {
     if (AppImageInodeNeedsFragmentTable(inode) && !fragmentTableReady) {
-      int frag_status = sqfs_data_reader_load_fragment_table(data_reader, &super);
-      if (frag_status != 0) {
-      } else {
-        fragmentTableReady = YES;
-      }
+      fragmentTableReady = (sqfs_data_reader_load_fragment_table(data_reader, &super) == 0);
     }
     iconData = AppImageReadFileDataFromInode(data_reader, dir_reader, inode, fragmentTableReady, 0);
     sqfs_free(inode);
@@ -1161,7 +1149,6 @@ static BOOL AppImageKnownToStore(NSString *realPath)
 }
 
 @interface NSWorkspace (GWAppImageIconProvider)
-+ (void)gw_installAppImageIconProvider;
 - (NSImage *)gw_appImage_iconForFile: (NSString *)fullPath;
 @end
 
@@ -1194,34 +1181,10 @@ static BOOL AppImageKnownToStore(NSString *realPath)
 @end
 
 @interface FSNodeRep (GWAppImageIconProvider)
-+ (void)gw_installAppImageFSNodeSwizzle;
 - (NSImage *)gw_appImage_iconOfSize:(int)size forNode:(FSNode *)node;
 @end
 
 @implementation FSNIcon (GWAppImageIconProvider)
-
-+ (void)gw_installAppImageFSNIconSwizzle
-{
-  static BOOL installed = NO;
-
-  if (installed) {
-    return;
-  }
-  installed = YES;
-
-  Class cls = NSClassFromString(@"FSNIcon");
-  if (cls == Nil) {
-    return;
-  }
-
-  Method original = class_getInstanceMethod(cls, @selector(drawRect:));
-  Method swizzled = class_getInstanceMethod(cls, @selector(gw_appImage_drawRect:));
-
-  if (original && swizzled) {
-    method_exchangeImplementations(original, swizzled);
-  } else {
-  }
-}
 
 - (void)gw_appImage_drawRect:(NSRect)rect
 {
@@ -1250,54 +1213,6 @@ static BOOL AppImageKnownToStore(NSString *realPath)
 
 @implementation FSNodeRep (GWAppImageIconProvider)
 
-+ (void)gw_installAppImageFSNodeSwizzle
-{
-  static BOOL installed = NO;
-
-  if (installed) {
-    return;
-  }
-  installed = YES;
-
-  appImageLoadingState = [[NSMutableDictionary alloc] init];
-
-  Class cls = NSClassFromString(@"FSNodeRep");
-  if (cls == Nil) {
-    return;
-  }
-
-  Method original = class_getInstanceMethod(cls, @selector(iconOfSize:forNode:));
-  Method swizzled = class_getInstanceMethod(cls, @selector(gw_appImage_iconOfSize:forNode:));
-
-  if (original && swizzled) {
-    method_exchangeImplementations(original, swizzled);
-  } else {
-  }
-}
-
-+ (void)gw_installAppImageFSNIconSwizzle
-{
-  static BOOL installed = NO;
-
-  if (installed) {
-    return;
-  }
-  installed = YES;
-
-  Class cls = NSClassFromString(@"FSNIcon");
-  if (cls == Nil) {
-    return;
-  }
-
-  Method original = class_getInstanceMethod(cls, @selector(drawRect:));
-  Method swizzled = class_getInstanceMethod(cls, @selector(gw_appImage_drawRect:));
-
-  if (original && swizzled) {
-    method_exchangeImplementations(original, swizzled);
-  } else {
-  }
-}
-
 /* The icon as a view asks for it: with the link badge for a symlink, and
  * scaled down when larger than size. */
 - (NSImage *)gw_appImage_icon:(NSImage *)icon ofSize:(int)size forNode:(FSNode *)node
@@ -1306,12 +1221,7 @@ static BOOL AppImageKnownToStore(NSString *realPath)
 
   if ([node isLink])
     {
-      NSImage *linkIcon = [NSImage imageNamed: @"common_linkCursor"];
-
-      icon = [[icon copy] autorelease];
-      [icon lockFocus];
-      [linkIcon compositeToPoint: NSMakePoint(0, 0) operation: NSCompositeSourceOver];
-      [icon unlockFocus];
+      icon = FSNLinkBadgedImage (icon);
     }
   icnsize = [icon size];
   if ((icnsize.width > size) || (icnsize.height > size))
@@ -1460,31 +1370,33 @@ static BOOL AppImageKnownToStore(NSString *realPath)
 
 @end
 
+/* Swaps the implementations of two instance methods of the class named
+ * className.  The class is looked up and changed through the runtime
+ * alone: a message to it here, in +load, would run its +initialize before
+ * main, and FSNodeRep's builds its whole shared instance (theme icons,
+ * extended info modules), about 50 ms of work that Workspace could not
+ * order behind putting the desktop on screen. */
+static void GWExchangeInstanceMethods(const char *className, SEL original, SEL replacement)
+{
+  Class cls = objc_getClass(className);
+  Method originalMethod = class_getInstanceMethod(cls, original);
+  Method replacementMethod = class_getInstanceMethod(cls, replacement);
+
+  if (originalMethod != NULL && replacementMethod != NULL) {
+    method_exchangeImplementations(originalMethod, replacementMethod);
+  }
+}
+
 @implementation NSWorkspace (GWAppImageIconProvider)
 
 + (void)load
 {
-  [self gw_installAppImageIconProvider];
-  [FSNodeRep gw_installAppImageFSNodeSwizzle];
-  [FSNIcon gw_installAppImageFSNIconSwizzle];
-}
-
-+ (void)gw_installAppImageIconProvider
-{
-  static BOOL installed = NO;
-
-  if (installed) {
-    return;
-  }
-  installed = YES;
-
-  Method original = class_getInstanceMethod(self, @selector(iconForFile:));
-  Method swizzled = class_getInstanceMethod(self, @selector(gw_appImage_iconForFile:));
-
-  if (original && swizzled) {
-    method_exchangeImplementations(original, swizzled);
-  } else {
-  }
+  appImageLoadingState = [[NSMutableDictionary alloc] init];
+  GWExchangeInstanceMethods("NSWorkspace", @selector(iconForFile:),
+                            @selector(gw_appImage_iconForFile:));
+  GWExchangeInstanceMethods("FSNodeRep", @selector(iconOfSize:forNode:),
+                            @selector(gw_appImage_iconOfSize:forNode:));
+  GWExchangeInstanceMethods("FSNIcon", @selector(drawRect:), @selector(gw_appImage_drawRect:));
 }
 
 - (NSImage *)gw_appImage_iconForFile: (NSString *)fullPath
@@ -1515,11 +1427,8 @@ static BOOL AppImageKnownToStore(NSString *realPath)
               return image;
             }
           }
-        } else if (GWAppImagePathLooksLikeAppImage(resolvedPath)) {
         }
-      } else if (GWAppImagePathLooksLikeAppImage(resolvedPath)) {
       }
-    } else if (GWAppImagePathLooksLikeAppImage(resolvedPath)) {
     }
   }
 
