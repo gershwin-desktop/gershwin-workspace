@@ -4121,7 +4121,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSArray *sourcePaths;
   NSString *basePath;
   NSString *nodePath;
@@ -4235,41 +4234,59 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	}
     }
 
+  return [self negotiateDropFromPath: basePath];
+}
+
+- (NSDragOperation)negotiateDropFromPath:(NSString *)basePath
+{
   isDragTarget = YES;
-  forceCopy = NO;
+  forceCopy = ([[NSFileManager defaultManager] isWritableFileAtPath: basePath] == NO
+               || pathsAreOnSameVolume(basePath, [node path]) == NO);
+  return [self renegotiateDrop];
+}
 
-  sourceDragMask = dragOperationForCurrentModifierFlags();
+- (NSDragOperation)renegotiateDrop
+{
+  NSDragOperation keysAsk = dragOperationForCurrentModifierFlags();
 
-  if (sourceDragMask & NSDragOperationMove)
+  if (isDragTarget == NO)
     {
-      if ([[NSFileManager defaultManager] isWritableFileAtPath: basePath]
-	  && pathsAreOnSameVolume(basePath, nodePath))
-	{
-	  negotiatedDragOp = NSDragOperationMove;
-	  return NSDragOperationMove;
-	}
-      forceCopy = YES;
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
+      return NSDragOperationNone;
     }
-  if (sourceDragMask & NSDragOperationCopy)
+  if (keysAsk & NSDragOperationMove)
+    {
+      negotiatedDragOp = forceCopy ? NSDragOperationCopy : NSDragOperationMove;
+    }
+  else if (keysAsk & NSDragOperationCopy)
     {
       negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
     }
-  if (sourceDragMask & NSDragOperationLink)
+  else
     {
       negotiatedDragOp = NSDragOperationLink;
-      return NSDragOperationLink;
     }
+  return negotiatedDragOp;
+}
 
-  isDragTarget = NO;
-  return NSDragOperationNone;
+- (NSString *)fileOperationForDropFromPath:(NSString *)source
+{
+  if ([source isEqual: [desktopApp trashPath]])
+    {
+      return @"WorkspaceRecycleOutOperation";
+    }
+  switch (negotiatedDragOp)
+    {
+      case NSDragOperationMove:
+        return NSWorkspaceMoveOperation;
+      case NSDragOperationLink:
+        return FSNLinkDropOperation();
+      default:
+        return NSWorkspaceCopyOperation;
+    }
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
-  NSDragOperation sourceDragMask = dragOperationForCurrentModifierFlags();
   NSRect vr = [self visibleRect];
   NSRect scr = vr;
   int xsc = 0.0;
@@ -4331,27 +4348,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	}
     }
 
-  if (isDragTarget == NO)
-    {
-      return NSDragOperationNone;
-    }
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      negotiatedDragOp = forceCopy ? NSDragOperationCopy : NSDragOperationMove;
-      return negotiatedDragOp;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      negotiatedDragOp = NSDragOperationLink;
-      return NSDragOperationLink;
-    }
-
-  return NSDragOperationNone;
+  return [self renegotiateDrop];
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender
@@ -4386,11 +4383,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   NSString *source;
   NSMutableArray *files;
   NSMutableDictionary *opDict;
-  NSString *trashPath;
   NSUInteger i;
 
   isDragTarget = NO;
-  operation = nil;
 
   pb = [sender draggingPasteboard];
 
@@ -4422,31 +4417,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 
   source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-
-  trashPath = [desktopApp trashPath];
-
-  if ([source isEqual: trashPath])
-    {
-      operation = @"WorkspaceRecycleOutOperation";
-    }
-  else
-    {
-      switch (negotiatedDragOp)
-	{
-	  case NSDragOperationMove:
-	    operation = NSWorkspaceMoveOperation;
-	    break;
-	  case NSDragOperationCopy:
-	    operation = NSWorkspaceCopyOperation;
-	    break;
-	  case NSDragOperationLink:
-	    operation = FSNLinkDropOperation();
-	    break;
-	  default:
-	    operation = NSWorkspaceCopyOperation;
-	    break;
-	}
-    }
+  operation = [self fileOperationForDropFromPath: source];
 
   files = [NSMutableArray array];
   for(i = 0; i < [sourcePaths count]; i++)
