@@ -331,6 +331,11 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
     }
 }
 
+- (NSDragOperation)operation
+{
+  return targetOperation;
+}
+
 - (BOOL)dropAtScreenPoint:(NSPoint)p
 {
   BOOL accepted = NO;

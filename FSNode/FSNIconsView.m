@@ -4240,31 +4240,17 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 - (NSDragOperation)negotiateDropFromPath:(NSString *)basePath
 {
   isDragTarget = YES;
-  forceCopy = ([[NSFileManager defaultManager] isWritableFileAtPath: basePath] == NO
-               || pathsAreOnSameVolume(basePath, [node path]) == NO);
+  forceCopy = FSNDropMustCopy(basePath, [node path]);
   return [self renegotiateDrop];
 }
 
 - (NSDragOperation)renegotiateDrop
 {
-  NSDragOperation keysAsk = dragOperationForCurrentModifierFlags();
-
   if (isDragTarget == NO)
     {
       return NSDragOperationNone;
     }
-  if (keysAsk & NSDragOperationMove)
-    {
-      negotiatedDragOp = forceCopy ? NSDragOperationCopy : NSDragOperationMove;
-    }
-  else if (keysAsk & NSDragOperationCopy)
-    {
-      negotiatedDragOp = NSDragOperationCopy;
-    }
-  else
-    {
-      negotiatedDragOp = NSDragOperationLink;
-    }
+  negotiatedDragOp = FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), forceCopy);
   return negotiatedDragOp;
 }
 

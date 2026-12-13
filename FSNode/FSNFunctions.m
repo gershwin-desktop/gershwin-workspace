@@ -927,6 +927,25 @@ NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags)
   return NSDragOperationMove;
 }
 
+BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath)
+{
+  return ([[NSFileManager defaultManager] isWritableFileAtPath: fromPath] == NO
+          || pathsAreOnSameVolume(fromPath, toPath) == NO);
+}
+
+NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy)
+{
+  if (keysAsk & NSDragOperationMove)
+    {
+      return mustCopy ? NSDragOperationCopy : NSDragOperationMove;
+    }
+  if (keysAsk & NSDragOperationCopy)
+    {
+      return NSDragOperationCopy;
+    }
+  return NSDragOperationLink;
+}
+
 NSImage *
 FSNLinkBadgedImage(NSImage *image)
 {

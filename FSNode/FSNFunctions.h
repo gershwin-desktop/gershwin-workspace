@@ -76,6 +76,16 @@ NSUInteger FSNModifierFlagsAfterEvent(NSEvent *event, NSUInteger previous);
  * the destination decides otherwise, as across volumes. */
 NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags);
 
+/* Whether files dropped from fromPath into toPath have to stay where they
+ * are: they cannot leave fromPath, or would go to another volume.  A drop
+ * the keys ask nothing of copies them then, as it moves them otherwise. */
+BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath);
+
+/* What a drop does that the held keys ask keysAsk of
+ * (dragOperationForCurrentModifierFlags()): Option copies and Command links
+ * in any case; no key moves, or copies when mustCopy. */
+NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy);
+
 /* The file operation a link-flavoured drop should perform: a plain
  * Command drag creates a Unix symlink, Command+Alternate creates an
  * Alias record (issue #71). */

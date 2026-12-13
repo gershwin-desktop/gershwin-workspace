@@ -105,6 +105,10 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group);
 
 - (BOOL)isAway;
 
+/* What letting go away from the source view would do, as the view under the
+ * pointer last answered; NSDragOperationNone over nothing that takes it. */
+- (NSDragOperation)operation;
+
 /* Let go away from the source view.  Returns whether the window under the
  * pointer took the drop. */
 - (BOOL)dropAtScreenPoint:(NSPoint)p;

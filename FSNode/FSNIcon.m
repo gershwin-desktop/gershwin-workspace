@@ -2606,10 +2606,26 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   return YES;
 }
 
+/* What letting go of the dragged icons on target does with the keys held
+ * now.  A folder of the same window can still be on another volume - a
+ * mount point, a volume on the desktop - and files that cannot go there are
+ * copied, as anywhere else they are dropped.  An application opens them. */
+- (NSDragOperation)localDropOperationOnIcon:(FSNIcon *)target
+{
+  NSDragOperation keysAsk = dragOperationForCurrentModifierFlags();
+
+  if ([[target node] isApplication])
+    {
+      return keysAsk;
+    }
+  return FSNDropOperationForKeys(keysAsk,
+                                 FSNDropMustCopy([[node path] stringByDeletingLastPathComponent],
+                                                 [[target node] path]));
+}
+
 /* File the dragged icons into the icon they were dropped on: hand them to it
- * if it is an application, otherwise run the operation the held modifiers
- * ask for.  Source and destination are in one folder, hence one volume, so a
- * plain drag always moves. */
+ * if it is an application, otherwise run what -localDropOperationOnIcon:
+ * says. */
 - (void)finishLocalDrop:(NSArray *)dragged onIcon:(FSNIcon *)target
 {
   NSMutableArray *paths = [NSMutableArray arrayWithCapacity: [dragged count]];
@@ -2622,19 +2638,18 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
     [target openDroppedPaths: paths];
   else
     [target fileDroppedPaths: paths
-		   operation: FSNOperationForDragMask(dragOperationForCurrentModifierFlags())];
+		   operation: FSNOperationForDragMask([self localDropOperationOnIcon: target])];
 }
 
 /* Icons dropped into another window stay hidden while their files move
  * away: showing them back at the old place first would look like the drop
  * had failed.  A copy or link leaves the originals, so they come back at
  * once; a move that did not happen - cancelled in its confirmation, or
- * refused - brings them back once there has been time for it. */
-- (void)revealIconsAfterDrop:(NSArray *)dragged accepted:(BOOL)accepted
+ * refused - brings them back once there has been time for it.  op is what
+ * the drop did, NSDragOperationNone when nothing took it. */
+- (void)revealIconsAfterDrop:(NSArray *)dragged operation:(NSDragOperation)op
 {
-  NSDragOperation op = dragOperationForCurrentModifierFlags();
-
-  if (accepted == NO || (op & (NSDragOperationCopy | NSDragOperationLink)))
+  if (op == NSDragOperationNone || (op & (NSDragOperationCopy | NSDragOperationLink)))
     {
       [self revealIconsStillPresent: dragged];
       return;
@@ -2957,9 +2972,9 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
           [session followPointerAtScreenPoint: screen];
           /* Rearranging moves the icons; filing them into a folder does
-           * what the held keys ask for. */
+           * what the held keys ask for, or copies to another volume. */
           [session showOperation: (dropTarget != nil)
-                                    ? dragOperationForCurrentModifierFlags()
+                                    ? [self localDropOperationOnIcon: dropTarget]
                                     : NSDragOperationMove];
           delta = NSMakeSize(localInContainer.x - startLocal.x,
                              localInContainer.y - startLocal.y);
@@ -2986,12 +3001,15 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
   if ([session isAway])
     {
-      BOOL accepted;
+      NSDragOperation op = [session operation];
 
       /* Gone from here while their files move away; back if they do not. */
       [session hideIcons];
-      accepted = [session dropAtScreenPoint: [win convertBaseToScreen: curLoc]];
-      [self revealIconsAfterDrop: allIcons accepted: accepted];
+      if ([session dropAtScreenPoint: [win convertBaseToScreen: curLoc]] == NO)
+        {
+          op = NSDragOperationNone;
+        }
+      [self revealIconsAfterDrop: allIcons operation: op];
       return;
     }
 
@@ -3010,7 +3028,9 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       [self finishLocalDrop: allIcons onIcon: dropTarget];
       /* An application opens the files and leaves them where they are. */
       [self revealIconsAfterDrop: allIcons
-                        accepted: ([[dropTarget node] isApplication] == NO)];
+                       operation: ([[dropTarget node] isApplication]
+                                   ? NSDragOperationNone
+                                   : [self localDropOperationOnIcon: dropTarget])];
       return;
     }
 
