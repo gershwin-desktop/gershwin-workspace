@@ -28,6 +28,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "GWFunctions.h"
+#import "GWWindowCascade.h"
 #import "FileViewer/GWViewerGeometry.h"
 #import "X11AppSupport.h"
 
@@ -152,50 +153,38 @@ NSString *commonPrefixInArray(NSArray *a)
   return nil;
 }
 
-NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, BOOL checkKey)
+NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, CGFloat scale)
 {
-  NSRect scr = [[NSScreen mainScreen] visibleFrame];
-  NSRect wr = proposedRect;
-  int margin = 50;
-  int shift = 100;
-  NSPoint p = wr.origin;
-  int i;  
+  NSMutableArray *open = [NSMutableArray arrayWithCapacity: [otherwins count]];
+  NSUInteger keyIndex = NSNotFound;
+  NSRect proposed = proposedRect;
+  NSRect placed;
+  NSUInteger i;
 
-	for (i = [otherwins count] - 1; i >= 0; i--) {
-    NSWindow *window = [otherwins objectAtIndex: i];
+  /* The rule works in points; the proposed size is in pixels. */
+  proposed.size.width /= scale;
+  proposed.size.height /= scale;
 
-    if ([window isKeyWindow] || (checkKey == NO)) {
-      p = [window frame].origin;
-      p.x += shift;
-      p.y -= shift;
-      p.y = (p.y < margin) ? margin : p.y;
-      if ((p.x + proposedRect.size.width) > (scr.size.width - margin)) {
-        p.x -= (shift * 2);
-      }
-      wr.origin = p;
+  for (i = 0; i < [otherwins count]; i++)
+    {
+      NSWindow *window = [otherwins objectAtIndex: i];
+
+      if ([window isVisible] == NO)
+        {
+          continue;
+        }
+      if ([window isKeyWindow])
+        {
+          keyIndex = [open count];
+        }
+      [open addObject: [NSValue valueWithRect:
+                                  [window contentRectForFrameRect: [window frame]]]];
     }
-  }
 
-	for (i = 0; i < [otherwins count]; i++) {
-    NSRect r = [[otherwins objectAtIndex: i] frame];
-
-    if (NSEqualRects(wr, r)) {
-      p.x += shift;
-      p.y -= shift;
-      p.y = (p.y < margin) ? margin : p.y;
-      if ((p.x + proposedRect.size.width) > (scr.size.width - margin)) {
-        p.x -= (shift * 2);
-      }
-      wr.origin = p;
-    }
-  }
-  
-  if (NSEqualRects(wr, proposedRect)) {
-    wr.origin.x = scr.origin.x + shift;
-    wr.origin.y = scr.size.height - wr.size.height - shift;
-  }  
-  
-  return NSIntegralRect(wr);
+  placed = GWCascadedWindowRect(proposed, open, keyIndex,
+                                [[NSScreen mainScreen] visibleFrame]);
+  placed.size = proposedRect.size;
+  return NSIntegralRect(placed);
 }
 
 NSRect frameRectForScreenContentRect(NSWindow *window, NSRect content)

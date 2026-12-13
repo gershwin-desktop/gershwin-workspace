@@ -302,7 +302,7 @@ static BOOL hasLastExtents_ = NO;
       /* The default size is in points; the viewer's geometry is in pixels. */
       NSRect r = NSMakeRect(200, 200, resizeIncrement * 3 * [vwrwin userSpaceScaleFactor],
                             300 * [vwrwin userSpaceScaleFactor]);
-      NSRect content = rectForWindow([manager viewerWindows], r, YES);
+      NSRect content = rectForWindow([manager viewerWindows], r, [vwrwin userSpaceScaleFactor]);
       /* Route the default through the same exact restore path: activate:
        * reads the WM's live _NET_FRAME_EXTENTS and adds them to the content
        * rect, so the frame includes the title bar exactly.  A bare

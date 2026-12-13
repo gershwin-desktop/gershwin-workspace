@@ -76,7 +76,10 @@ NSString *pathRemovingPrefix(NSString *path, NSString *prefix);
 
 NSString *commonPrefixInArray(NSArray *a);
 
-NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, BOOL checkKey);
+/* The content rect a folder window with no place of its own opens in (see
+ * GWCascadedWindowRect), among the windows otherwins.  proposedRect's size
+ * is in pixels, scale the window's user space scale factor. */
+NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, CGFloat scale);
 
 /* The frame of a window whose content area covers the given rect in screen
  * pixels, the unit X reports and viewer geometry is kept in. */
