@@ -1014,3 +1014,8 @@
 "%lu of %lu selected" = "%2$lu 項目中 %1$lu 項目を選択";
 "%@, %@ available" = "%1$@、空き %2$@";
 "Change Desktop Background..." = "デスクトップのバックグラウンドを変更…";
+"You don’t have permission to change “%@”." = "“%@”を変更するためのアクセス権がありません。";
+"To go on, authenticate as an administrator." = "続けるには、管理者として認証してください。";
+"Authenticate" = "認証";
+"The administrator password can’t be asked for." = "管理者パスワードを求めることができません。";
+"The operation as administrator ended unexpectedly." = "管理者としての操作が予期せず終了しました。";
