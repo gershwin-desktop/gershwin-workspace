@@ -5,8 +5,8 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
  *
- * Usage: gw-diskarb unmount [-f] <mount point>
- *        gw-diskarb eject [-f] <mount point>
+ * Usage: gw-diskarb unmount [-f] <mount point or /dev node>
+ *        gw-diskarb eject [-f] <mount point or /dev node>
  *        gw-diskarb watch
  *
  * NextBSD's diskarbitrationd mounts removable media on /Volumes for the
@@ -23,8 +23,9 @@
  * closing of the pipe) ends it.
  *
  * Exit status: 0 done, 1 refused or failed (the reason on stderr), 2 usage,
- * 3 the path is no volume diskarbitrationd manages, so the caller has to
- * unmount it by the means it uses for any other mount.
+ * 3 the path is no volume or disk diskarbitrationd manages, so the caller
+ * has to unmount it by the means it uses for any other mount, 4 a volume
+ * is still in use, which callers tell apart to say so.
  */
 
 #include <DiskArbitration/DiskArbitration.h>
@@ -42,16 +43,22 @@ static int forced = 0;
 static void printDissenter(const char *what, DADissenterRef dissenter)
 {
   CFStringRef reason = DADissenterGetStatusString(dissenter);
+  const char *busy = "";
   char text[512];
 
+  /* Said in words, for the person and for callers that look for it. */
+  if (DADissenterGetStatus(dissenter) == kDAReturnBusy)
+    {
+      busy = "the volume is busy: ";
+    }
   if (reason != NULL
       && CFStringGetCString(reason, text, sizeof(text), kCFStringEncodingUTF8))
     {
-      fprintf(stderr, "%s failed: %s\n", what, text);
+      fprintf(stderr, "%s failed: %s%s\n", what, busy, text);
     }
   else
     {
-      fprintf(stderr, "%s failed: status 0x%08x\n", what,
+      fprintf(stderr, "%s failed: %sstatus 0x%08x\n", what, busy,
               (unsigned int)DADissenterGetStatus(dissenter));
     }
 }
@@ -70,14 +77,33 @@ static void ejected(DADiskRef disk, DADissenterRef dissenter, void *context)
   exit(0);
 }
 
+static int exitStatusOf(DADissenterRef dissenter)
+{
+  switch (DADissenterGetStatus(dissenter))
+    {
+      case kDAReturnNotFound:
+        return 3;
+      case kDAReturnBusy:
+        return 4;
+      default:
+        return 1;
+    }
+}
+
 static void unmounted(DADiskRef disk, DADissenterRef dissenter, void *context)
 {
   int eject = (context != NULL);
 
+  /* A disk with nothing mounted on it can still be ejected. */
+  if (dissenter != NULL && eject
+      && DADissenterGetStatus(dissenter) == kDAReturnNotMounted)
+    {
+      dissenter = NULL;
+    }
   if (dissenter != NULL)
     {
       printDissenter("Unmount", dissenter);
-      exit(1);
+      exit(exitStatusOf(dissenter));
     }
   if (!eject)
     {
@@ -91,6 +117,12 @@ static DADiskRef copyDiskAtPath(const char *path)
   CFURLRef url;
   DADiskRef disk;
 
+  /* Disk Utility names disks by their device node, also when nothing on
+   * them is mounted. */
+  if (strncmp(path, "/dev/", 5) == 0)
+    {
+      return DADiskCreateFromBSDName(kCFAllocatorDefault, session, path + 5);
+    }
   url = CFURLCreateFromFileSystemRepresentation(kCFAllocatorDefault,
                                                 (const UInt8 *)path,
                                                 (CFIndex)strlen(path), true);
@@ -107,11 +139,13 @@ static int startUnmount(const char *path, int eject)
 {
   DADiskRef volume = copyDiskAtPath(path);
   DADiskRef target;
+  DADiskRef whole;
   DADiskUnmountOptions options = kDADiskUnmountOptionDefault;
 
   if (volume == NULL)
     {
-      fprintf(stderr, "%s is not a volume DiskArbitration manages\n", path);
+      fprintf(stderr, "%s is not a volume or disk DiskArbitration "
+              "manages\n", path);
       return 3;
     }
   if (forced)
@@ -135,6 +169,16 @@ static int startUnmount(const char *path, int eject)
   else
     {
       target = volume;
+      /* A whole disk named by its node stands for every volume on it. */
+      whole = DADiskCopyWholeDisk(volume);
+      if (whole != NULL)
+        {
+          if (CFEqual(whole, volume))
+            {
+              options |= kDADiskUnmountOptionWhole;
+            }
+          CFRelease(whole);
+        }
     }
   DADiskUnmount(target, options, unmounted, eject ? (void *)1 : NULL);
   CFRelease(target);
@@ -200,8 +244,8 @@ static void inputReady(void *context)
 
 static int usage(void)
 {
-  fprintf(stderr, "usage: gw-diskarb unmount [-f] <mount point>\n"
-                  "       gw-diskarb eject [-f] <mount point>\n"
+  fprintf(stderr, "usage: gw-diskarb unmount [-f] <mount point or /dev node>\n"
+                  "       gw-diskarb eject [-f] <mount point or /dev node>\n"
                   "       gw-diskarb watch\n");
   return 2;
 }
