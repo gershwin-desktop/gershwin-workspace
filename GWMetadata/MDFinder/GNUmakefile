@@ -19,7 +19,8 @@ MDFinder_LANGUAGES = Resources/English
 # The Objective-C source files to be compiled
 
 MDFinder_OBJC_FILES = main.m \
-                  MDFinder.m 
+                  MDFinder.m \
+                  ../Preferences/StartAppWin.m
 
 include GNUmakefile.preamble
 

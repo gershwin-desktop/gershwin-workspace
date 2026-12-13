@@ -27,8 +27,8 @@
 
 #import <Foundation/Foundation.h>
 
-@class MDKWindow;
 @class StartAppWin;
+@class MDKWindow;
 
 @protocol	WorkspaceAppProtocol
 
@@ -102,26 +102,6 @@
 - (void)mdkwindowWillClose:(MDKWindow *)window;
 
 @end
-
-
-@interface StartAppWin: NSObject
-{
-  IBOutlet id win;
-  IBOutlet id startLabel;
-  IBOutlet id nameField;
-  IBOutlet id progInd;
-}
-                 
-- (void)showWindowWithTitle:(NSString *)title
-                    appName:(NSString *)appname
-                  operation:(NSString *)operation              
-               maxProgValue:(double)maxvalue;
-
-- (void)updateProgressBy:(double)incr;
-
-- (NSWindow *)win;
-
-@end 
 
 
 id<NSMenuItem> addItemToMenu(NSMenu *menu, NSString *str, 

@@ -25,6 +25,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "MDFinder.h"
+#import "StartAppWin.h"
 #import "MDKWindow.h"
 #import "MDKQuery.h"
 #import "FSNode.h"
@@ -527,78 +528,6 @@ static MDFinder *mdfinder = nil;
 
 @end
 
-
-@implementation StartAppWin
-
-- (void)dealloc
-{
-  TEST_RELEASE (win);
-  [super dealloc];
-}
-
-- (id)init
-{
-	self = [super init];
-
-  if (self) {
-		if ([NSBundle loadNibNamed: @"StartAppWin" owner: self] == NO) {
-      DESTROY (self);
-      return self;
-    } else {
-      NSRect wframe = [win frame];
-      NSRect scrframe = [[NSScreen mainScreen] frame];
-      NSRect winrect = NSMakeRect((scrframe.size.width - wframe.size.width) / 2,
-                              (scrframe.size.height - wframe.size.height) / 2,
-                               wframe.size.width,
-                               wframe.size.height);
-      
-      [win setFrame: winrect display: NO];
-      [win setDelegate: self];  
-         
-      /* Internationalization */
-      [startLabel setStringValue: NSLocalizedString(@"starting:", @"")];      
-	  }			
-  }
-  
-	return self;
-}
-
-- (void)showWindowWithTitle:(NSString *)title
-                    appName:(NSString *)appname
-                  operation:(NSString *)operation
-               maxProgValue:(double)maxvalue
-{
-  if (win) {
-    [win setTitle: title];
-    [startLabel setStringValue: operation];
-    [nameField setStringValue: appname];
-
-    [progInd setMinValue: 0.0];
-    [progInd setMaxValue: maxvalue];
-    [progInd setDoubleValue: 0.0];
-
-    if ([win isVisible] == NO) {
-      [win orderFrontRegardless];
-    }
-  }
-}
-                 
-- (void)updateProgressBy:(double)incr
-{
-  [progInd incrementBy: incr];
-}
-
-- (NSWindow *)win
-{
-  return win;
-}
-
-- (BOOL)windowShouldClose:(id)sender
-{
-	return YES;
-}
-
-@end
 
 
 id<NSMenuItem> addItemToMenu(NSMenu *menu, NSString *str, 
