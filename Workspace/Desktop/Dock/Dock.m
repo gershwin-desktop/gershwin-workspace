@@ -1612,10 +1612,12 @@ separatorMenuFromEntries(NSArray *entries, NSString *title, id target)
                                        selector: @selector(magnifyTick:)
                                        userInfo: nil
                                         repeats: YES];
-  /* Also while a menu or a drag is being tracked: the pointer goes on
-   * moving there, and a Dock left half grown would stay that way. */
+  /* Also while a menu or a drag is being tracked, or a modal alert of
+   * Workspace (a cancelled copy, a replace question) runs: the pointer goes
+   * on moving there, and a Dock left half grown would stay that way. */
   [loop addTimer: magnifyTimer forMode: NSDefaultRunLoopMode];
   [loop addTimer: magnifyTimer forMode: NSEventTrackingRunLoopMode];
+  [loop addTimer: magnifyTimer forMode: NSModalPanelRunLoopMode];
 }
 
 - (void)setMagnificationTracking:(BOOL)value
