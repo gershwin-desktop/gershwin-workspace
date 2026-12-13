@@ -239,5 +239,10 @@ t_FSNIconWrapsLabel_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curren
 # t_FSNMountTable reads mount tables given as text.
 t_FSNMountTable_OBJC_FILES += ../../FSNode/FSNMountTable.m
 
+# t_FSNDragModifierFlags reads the keys held during a drag through the
+# framework's functions.
+t_FSNDragModifierFlags_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                    -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

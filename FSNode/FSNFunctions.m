@@ -847,10 +847,44 @@ double myrintf(double a)
 }
 
 
+NSUInteger
+FSNModifierFlagsAfterEvent(NSEvent *event, NSUInteger previous)
+{
+  switch ([event type])
+    {
+      case NSLeftMouseDown:
+      case NSLeftMouseUp:
+      case NSLeftMouseDragged:
+      case NSRightMouseDown:
+      case NSRightMouseUp:
+      case NSRightMouseDragged:
+      case NSOtherMouseDown:
+      case NSOtherMouseUp:
+      case NSOtherMouseDragged:
+      case NSMouseMoved:
+      case NSKeyDown:
+      case NSKeyUp:
+      case NSFlagsChanged:
+        return [event modifierFlags] & NSDeviceIndependentModifierFlagsMask;
+      default:
+        return previous;
+    }
+}
+
+/* The keys held now, as the last event that carried them told. */
+static NSUInteger
+FSNCurrentModifierFlags(void)
+{
+  static NSUInteger flags = 0;
+
+  flags = FSNModifierFlagsAfterEvent([NSApp currentEvent], flags);
+  return flags;
+}
+
 BOOL
 FSNLinkDropCreatesAlias(void)
 {
-  NSUInteger flags = [NSEvent modifierFlags];
+  NSUInteger flags = FSNCurrentModifierFlags();
 
   return (flags & NSCommandKeyMask) && (flags & NSAlternateKeyMask);
 }
@@ -867,8 +901,11 @@ FSNLinkDropOperation(void)
 
 NSDragOperation dragOperationForCurrentModifierFlags(void)
 {
-  NSUInteger flags = [NSEvent modifierFlags];
+  return FSNDragOperationForModifierFlags(FSNCurrentModifierFlags());
+}
 
+NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags)
+{
   /* Command+Alternate → Alias drop; the destination still negotiates
    * NSDragOperationLink, FSNLinkDropOperation() tells the two apart. */
   if ((flags & NSCommandKeyMask) && (flags & NSAlternateKeyMask))

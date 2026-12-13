@@ -66,6 +66,16 @@ BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2);
 
 NSDragOperation dragOperationForCurrentModifierFlags(void);
 
+/* The keys held with @p event, or @p previous for an event that carries
+ * none (a timer tick, a window server notice).  +[NSEvent modifierFlags]
+ * cannot tell: this AppKit leaves it at 0. */
+NSUInteger FSNModifierFlagsAfterEvent(NSEvent *event, NSUInteger previous);
+
+/* What a drop does for the held keys: Alternate copies, Command links, both
+ * make an alias (a link, see FSNLinkDropCreatesAlias), none moves - unless
+ * the destination decides otherwise, as across volumes. */
+NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags);
+
 /* The file operation a link-flavoured drop should perform: a plain
  * Command drag creates a Unix symlink, Command+Alternate creates an
  * Alias record (issue #71). */
