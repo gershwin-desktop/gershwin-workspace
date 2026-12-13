@@ -225,48 +225,10 @@
 @end
 
 
-@interface FSNBrowser (NodeRepContainer)
+@interface FSNBrowser (NodeRepContainer) <FSNodeRepContainer>
 
-- (void)showContentsOfNode:(FSNode *)anode;
-- (NSDictionary *)readNodeInfo;
-- (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk;
-- (void)reloadContents;
-- (void)reloadFromNode:(FSNode *)anode;
-- (FSNode *)baseNode;
-- (FSNode *)shownNode;
-- (BOOL)isSingleNode;
-- (BOOL)isShowingNode:(FSNode *)anode;
-- (BOOL)isShowingPath:(NSString *)path;
-- (void)sortTypeChangedAtPath:(NSString *)path;
-- (void)nodeContentsWillChange:(NSDictionary *)info;
-- (void)nodeContentsDidChange:(NSDictionary *)info;
-- (void)watchedPathChanged:(NSDictionary *)info;
-- (void)setShowType:(FSNInfoType)type;
-- (void)setExtendedShowType:(NSString *)type;
-- (FSNInfoType)showType;
-- (int)iconSize;
-- (int)labelTextSize;
 - (NSCellImagePosition)iconPosition;
-- (void)updateIcons;
-- (id)repOfSubnode:(FSNode *)anode;
-- (id)repOfSubnodePath:(NSString *)apath;
 - (NSRect)screenRectForCell:(FSNBrowserCell *)aCell;
-- (id)addRepForSubnode:(FSNode *)anode;
-- (id)addRepForSubnodePath:(NSString *)apath;
-- (void)removeRepOfSubnode:(FSNode *)anode;
-- (void)removeRepOfSubnodePath:(NSString *)apath;
-- (void)removeRep:(id)arep;
-- (void)unloadFromNode:(FSNode *)anode;
-- (void)repSelected:(id)arep;
-- (void)unselectOtherReps:(id)arep;
-- (void)selectReps:(NSArray *)reps;
-- (void)selectRepsOfSubnodes:(NSArray *)nodes;
-- (void)selectRepsOfPaths:(NSArray *)paths;
-- (void)selectAll;
-- (NSArray *)reps;
-- (NSArray *)selectedReps;
-- (NSArray *)selectedNodes;
-- (NSArray *)selectedPaths;
 
 /* One NSDictionary per selected cell, each with @"path" (NSString),
    @"rect" (NSValue-wrapped NSRect, from -screenRectForCell:) and @"image"
@@ -285,21 +247,6 @@
 
 /* The implementation both of the above share: one NSDictionary per cell. */
 - (NSArray *)flightSourcesForCells:(NSArray *)reps;
-
-- (void)selectionDidChange;
-- (void)checkLockedReps;
-- (void)setSelectionMask:(FSNSelectionMask)mask;
-- (FSNSelectionMask)selectionMask;
-- (void)openSelectionInNewViewer:(BOOL)newv;
-- (void)restoreLastSelection;
-- (void)setLastShownNode:(FSNode *)anode;
-- (BOOL)needsDndProxy;
-- (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
-- (BOOL)validatePasteOfFilenames:(NSArray *)names
-                       wasCut:(BOOL)cut;
-- (NSColor *)backgroundColor;
-- (NSColor *)textColor;
-- (NSColor *)disabledTextColor;
 
 @end
 

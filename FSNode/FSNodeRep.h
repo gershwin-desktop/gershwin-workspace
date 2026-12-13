@@ -154,133 +154,73 @@ typedef enum FSNSelectionMask {
 @protocol FSNodeRepContainer
 
 - (void)showContentsOfNode:(FSNode *)anode;
-
 - (NSDictionary *)readNodeInfo;
-
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk;
-
 - (void)reloadContents;
-
 - (void)reloadFromNode:(FSNode *)anode;
-
 - (FSNode *)baseNode;
-
 - (FSNode *)shownNode;
-
-- (BOOL)isSingleNode;
-
 - (BOOL)isShowingNode:(FSNode *)anode;
-
 - (BOOL)isShowingPath:(NSString *)path;
-
 - (void)sortTypeChangedAtPath:(NSString *)path;
-
 - (void)nodeContentsWillChange:(NSDictionary *)info;
-
 - (void)nodeContentsDidChange:(NSDictionary *)info;
-
 - (void)watchedPathChanged:(NSDictionary *)info;
-
 - (void)setShowType:(FSNInfoType)type;
-
 - (void)setExtendedShowType:(NSString *)type;
-
 - (FSNInfoType)showType;
-
-- (void)setIconSize:(int)size;
-
-- (int)iconSize;
-
-- (void)setLabelTextSize:(int)size;
-
-- (int)labelTextSize;
-
-- (void)setIconPosition:(int)pos;
-
-- (int)iconPosition;
-
-- (void)updateIcons;
-
 - (id)repOfSubnode:(FSNode *)anode;
-
 - (id)repOfSubnodePath:(NSString *)apath;
-
 - (id)addRepForSubnode:(FSNode *)anode;
-
-- (id)addRepForSubnodePath:(NSString *)apath;
-
 - (void)removeRepOfSubnode:(FSNode *)anode;
-
 - (void)removeRepOfSubnodePath:(NSString *)apath;
-
-- (void)removeRep:(id)arep;
-
-- (void)removeUndepositedRep:(id)arep;
-
 - (void)unloadFromNode:(FSNode *)anode;
-
-- (void)repSelected:(id)arep;
-
 - (void)unselectOtherReps:(id)arep;
-
 - (void)selectReps:(NSArray *)reps;
-
 - (void)selectRepsOfSubnodes:(NSArray *)nodes;
-
 - (void)selectRepsOfPaths:(NSArray *)paths;
-
 - (void)selectAll;
-
-- (void)scrollSelectionToVisible;
-
 - (NSArray *)reps;
-
 - (NSArray *)selectedReps;
-
 - (NSArray *)selectedNodes;
-
 - (NSArray *)selectedPaths;
-
 - (void)selectionDidChange;
-
 - (void)checkLockedReps;
-
-- (void)setSelectionMask:(FSNSelectionMask)mask;
-
-- (FSNSelectionMask)selectionMask;
-
 - (void)openSelectionInNewViewer:(BOOL)newv;
-
-- (void)restoreLastSelection;
-
 - (void)setLastShownNode:(FSNode *)anode;
-
 - (BOOL)needsDndProxy;
-
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
-
 - (BOOL)validatePasteOfFilenames:(NSArray *)names
                        wasCut:(BOOL)cut;
-
-- (void)setNameEditorForRep:(id)arep;
-
 - (void)stopRepNameEditing;
 
-- (BOOL)canStartRepNameEditing;
-
-- (void)setFocusedRep:(id)arep;
-
-- (void)setBackgroundColor:(NSColor *)acolor;
-
-- (NSColor *)backgroundColor;
-
-- (void)setTextColor:(NSColor *)acolor;
-
-- (NSColor *)textColor;
-
-- (NSColor *)disabledTextColor;
-
 @optional
+
+/* What only some containers can do: callers ask respondsToSelector:. */
+- (BOOL)isSingleNode;
+- (void)setIconSize:(int)size;
+- (int)iconSize;
+- (void)setLabelTextSize:(int)size;
+- (int)labelTextSize;
+- (void)setIconPosition:(int)pos;
+- (int)iconPosition;
+- (void)updateIcons;
+- (id)addRepForSubnodePath:(NSString *)apath;
+- (void)removeRep:(id)arep;
+- (void)removeUndepositedRep:(id)arep;
+- (void)repSelected:(id)arep;
+- (void)scrollSelectionToVisible;
+- (void)setSelectionMask:(FSNSelectionMask)mask;
+- (FSNSelectionMask)selectionMask;
+- (void)restoreLastSelection;
+- (void)setNameEditorForRep:(id)arep;
+- (BOOL)canStartRepNameEditing;
+- (void)setFocusedRep:(id)arep;
+- (void)setBackgroundColor:(NSColor *)acolor;
+- (NSColor *)backgroundColor;
+- (void)setTextColor:(NSColor *)acolor;
+- (NSColor *)textColor;
+- (NSColor *)disabledTextColor;
 
 /* YES while a container keeps its selection but another window has the focus:
  * the icons then draw it grey. Containers that do not say are never inactive. */

@@ -372,59 +372,18 @@ extern const int FSNMaxLabelTextSize;
 @end
 
 
-@interface FSNIconsView (NodeRepContainer)
+@interface FSNIconsView (NodeRepContainer) <FSNodeRepContainer>
 
-- (void)showContentsOfNode:(FSNode *)anode;
-- (NSDictionary *)readNodeInfo;
-- (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk;
-- (void)reloadContents;
-- (void)reloadFromNode:(FSNode *)anode;
-- (FSNode *)baseNode;
-- (FSNode *)shownNode;
-- (BOOL)isSingleNode;
-- (BOOL)isShowingNode:(FSNode *)anode;
-- (BOOL)isShowingPath:(NSString *)path;
-- (void)sortTypeChangedAtPath:(NSString *)path;
-- (void)nodeContentsWillChange:(NSDictionary *)info;
-- (void)nodeContentsDidChange:(NSDictionary *)info;
-- (void)watchedPathChanged:(NSDictionary *)info;
 /* Selects the items a file operation brought into the folder shown. */
 - (void)selectItemsBroughtInBy:(NSDictionary *)opinfo;
-- (void)setShowType:(FSNInfoType)type;
-- (void)setExtendedShowType:(NSString *)type;
-- (FSNInfoType)showType;
-- (void)setIconSize:(int)size;
-- (int)iconSize;
-- (void)setLabelTextSize:(int)size;
-- (int)labelTextSize;
 - (void)setIconPosition:(NSCellImagePosition)pos;
 - (NSCellImagePosition)iconPosition;
-- (void)updateIcons;
-- (id)repOfSubnode:(FSNode *)anode;
-- (id)repOfSubnodePath:(NSString *)apath;
-- (id)addRepForSubnode:(FSNode *)anode;
-- (id)addRepForSubnodePath:(NSString *)apath;
-- (void)removeRepOfSubnode:(FSNode *)anode;
-- (void)removeRepOfSubnodePath:(NSString *)apath;
-- (void)removeRep:(id)arep;
-- (void)unloadFromNode:(FSNode *)anode;
-- (void)repSelected:(id)arep;
-- (void)unselectOtherReps:(id)arep;
-- (void)selectReps:(NSArray *)reps;
-- (void)selectRepsOfSubnodes:(NSArray *)nodes;
-- (void)selectRepsOfPaths:(NSArray *)paths;
-- (void)selectAll;
 - (void)selectAll:(id)sender;
-- (void)scrollSelectionToVisible;
-- (NSArray *)reps;
 
 /* YES while the selection is to be drawn in the inactive style, grey instead of
  * the selection color: the view keeps its selection while another window has
  * the focus (the Desktop, once a folder is open). Never, by default. */
 - (BOOL)drawsSelectionInactive;
-- (NSArray *)selectedReps;
-- (NSArray *)selectedNodes;
-- (NSArray *)selectedPaths;
 
 /* One NSDictionary per selected icon, each with @"path" (NSString),
    @"rect" (NSValue-wrapped NSRect, the icon graphic's own on-screen rect -
@@ -464,27 +423,10 @@ extern const int FSNMaxLabelTextSize;
    way of finding the label - may already be gone. */
 - (void)showNameEditor;
 
-- (void)selectionDidChange;
-
-- (void)checkLockedReps;
-- (void)setSelectionMask:(FSNSelectionMask)mask;
-- (FSNSelectionMask)selectionMask;
-- (void)openSelectionInNewViewer:(BOOL)newv;
-- (void)restoreLastSelection;
-- (void)setLastShownNode:(FSNode *)anode;
-- (BOOL)needsDndProxy;
-- (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
-- (BOOL)validatePasteOfFilenames:(NSArray *)names
-                       wasCut:(BOOL)cut;
-- (void)setBackgroundColor:(NSColor *)acolor;
-- (NSColor *)backgroundColor;
 - (void)setBackgroundImage:(NSImage *)image;
 - (NSImage *)backgroundImage;
 /* Where the background picture is drawn: its natural size at the top left. */
 - (NSRect)backgroundImageRect;
-- (void)setTextColor:(NSColor *)acolor;
-- (NSColor *)textColor;
-- (NSColor *)disabledTextColor;
 
 @end
 
