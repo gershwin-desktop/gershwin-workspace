@@ -12,7 +12,8 @@ MDFinder_HAS_RESOURCE_BUNDLE = yes
 
 MDFinder_RESOURCE_FILES = \
     Resources/Images/* \
-    Resources/English.lproj 
+    Resources/English.lproj \
+    Resources/Japanese.lproj
 
 MDFinder_LANGUAGES = Resources/English 
 

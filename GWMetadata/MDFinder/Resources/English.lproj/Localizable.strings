@@ -1,0 +1,471 @@
+/* MDFinder/MDFinder.m:172, MDFinder/MDFinder.m:388 */
+"Invalid query description." = "Invalid query description.";
+
+/* MDFinder/MDFinder.m:175, MDFinder/MDFinder.m:322, MDFinder/MDFinder.m:340, MDFinder/MDFinder.m:391, MDFinder/MDFinder.m:418, MDKit/MDKAttributeChooser.m:112, MDKit/MDKWindow.m:855, MDKit/MDKWindow.m:863 */
+"OK" = "OK";
+
+/* MDFinder/MDFinder.m:212 */
+"You have unsaved queries" = "You have unsaved queries";
+
+/* MDFinder/MDFinder.m:213, MDKit/MDKAttributeChooser.m:111, MDKit/MDKWindow.m:997, MDKit/MDKWindow.m:1547 */
+"Cancel" = "Cancel";
+
+/* MDFinder/MDFinder.m:214 */
+"Quit Anyway" = "Quit Anyway";
+
+/* MDFinder/MDFinder.m:291, MDFinder/MDFinder.m:559 */
+"starting:" = "starting:";
+
+/* MDFinder/MDFinder.m:321 */
+"unable to contact Workspace!" = "unable to contact Workspace!";
+
+/* MDFinder/MDFinder.m:339 */
+"The Workspace connection died." = "The Workspace connection died.";
+
+/* MDFinder/MDFinder.m:366 */
+"Open saved query" = "Open saved query";
+
+/* MDFinder/MDFinder.m:417 */
+"Error saving the query!" = "Error saving the query!";
+
+/* MDFinder/MDFinder.m:432 */
+"Save query" = "Save query";
+
+/* MDKit/GWSavedSearch.m:817 */
+"content types are matched by file name extension" = "content types are matched by file name extension";
+
+/* MDKit/GWSavedSearch.m:843 */
+"_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@ (kind group not known)";
+
+/* MDKit/GWSavedSearch.m:871 */
+"%@ (attribute not indexed)" = "%@ (attribute not indexed)";
+
+/* MDKit/GWSavedSearch.m:891 */
+"%@ (colours cannot be ordered)" = "%@ (colours cannot be ordered)";
+
+/* MDKit/GWSavedSearch.m:898 */
+"%@ (not-equal on a list of values)" = "%@ (not-equal on a list of values)";
+
+/* MDKit/GWSavedSearch.m:912 */
+"%@ (text cannot be ordered)" = "%@ (text cannot be ordered)";
+
+/* MDKit/GWSavedSearch.m:924 */
+"%@ (character not searchable)" = "%@ (character not searchable)";
+
+/* MDKit/GWSavedSearch.m:929 */
+"diacritic and word matching modifiers are not applied" = "diacritic and word matching modifiers are not applied";
+
+/* MDKit/GWSavedSearch.m:952 */
+"%@ (date not understood)" = "%@ (date not understood)";
+
+/* MDKit/GWSavedSearch.m:956 */
+"relative dates are resolved when the search is opened" = "relative dates are resolved when the search is opened";
+
+/* MDKit/GWSavedSearch.m:1258 */
+"search location %@" = "search location %@";
+
+/* MDKit/GWSavedSearch.m:1264 */
+"the Finder-files-only option is not applied" = "the Finder-files-only option is not applied";
+
+/* MDKit/GWSavedSearch.m:1267 */
+"the user-files-only option is not applied" = "the user-files-only option is not applied";
+
+/* MDKit/GWSavedSearch.m:1288 */
+"query not understood (%@)" = "query not understood (%@)";
+
+/* MDKit/GWSavedSearch.m:1312 */
+"the query matches nothing" = "the query matches nothing";
+
+/* MDKit/GWSavedSearch.m:1322 */
+"size and date terms can only be combined with and" = "size and date terms can only be combined with and";
+
+/* MDKit/GWSavedSearch.m:1332 */
+"a search needs at least one term besides size and dates" = "a search needs at least one term besides size and dates";
+
+/* MDKit/GWSavedSearch.m:1333 */
+"the query matches everything" = "the query matches everything";
+
+/* MDKit/GWSavedSearch.m:1337 */
+"size and dates are checked on the files found" = "size and dates are checked on the files found";
+
+/* MDKit/GWSavedSearch.m:1410 */
+"This smart folder cannot be searched here. Not supported: %@" = "This smart folder cannot be searched here. Not supported: %@";
+
+/* MDKit/GWSavedSearch.m:1416 */
+"Approximated: %@" = "Approximated: %@";
+
+/* MDKit/MDKAttributeChooser.m:106 */
+"name" = "name";
+
+/* MDKit/MDKAttributeChooser.m:107 */
+"type" = "type";
+
+/* MDKit/MDKAttributeChooser.m:108 */
+"type description" = "type description";
+
+/* MDKit/MDKAttributeChooser.m:109 */
+"description" = "description";
+
+/* MDKit/MDKAttributeEditor.m:188 */
+"YES" = "YES";
+
+/* MDKit/MDKAttributeEditor.m:191 */
+"NO" = "NO";
+
+/* MDKit/MDKAttributeEditor.m:194 */
+"is" = "is";
+
+/* MDKit/MDKAttributeEditor.m:197 */
+"is not" = "is not";
+
+/* MDKit/MDKAttributeEditor.m:200 */
+"contains" = "contains";
+
+/* MDKit/MDKAttributeEditor.m:203 */
+"contains not" = "contains not";
+
+/* MDKit/MDKAttributeEditor.m:206 */
+"starts with" = "starts with";
+
+/* MDKit/MDKAttributeEditor.m:209 */
+"ends with" = "ends with";
+
+/* MDKit/MDKAttributeEditor.m:212 */
+"less than" = "less than";
+
+/* MDKit/MDKAttributeEditor.m:215 */
+"equal to" = "equal to";
+
+/* MDKit/MDKAttributeEditor.m:218 */
+"greater than" = "greater than";
+
+/* MDKit/MDKAttributeEditor.m:221 */
+"is today" = "is today";
+
+/* MDKit/MDKAttributeEditor.m:224 */
+"is within" = "is within";
+
+/* MDKit/MDKAttributeEditor.m:227 */
+"is before" = "is before";
+
+/* MDKit/MDKAttributeEditor.m:230 */
+"is after" = "is after";
+
+/* MDKit/MDKAttributeEditor.m:233 */
+"is exactly" = "is exactly";
+
+/* MDKit/MDKAttributeEditor.m:473, MDKit/MDKAttributeEditor.m:679, MDKit/MDKWindow.m:328 */
+"Case sensitive switch" = "Case sensitive switch";
+
+/* MDKit/MDKAttributeEditor.m:951 */
+"the last day" = "the last day";
+
+/* MDKit/MDKAttributeEditor.m:952 */
+"the last 2 days" = "the last 2 days";
+
+/* MDKit/MDKAttributeEditor.m:953 */
+"the last 3 days" = "the last 3 days";
+
+/* MDKit/MDKAttributeEditor.m:954 */
+"the last week" = "the last week";
+
+/* MDKit/MDKAttributeEditor.m:955 */
+"the last 2 weeks" = "the last 2 weeks";
+
+/* MDKit/MDKAttributeEditor.m:956 */
+"the last 3 weeks" = "the last 3 weeks";
+
+/* MDKit/MDKAttributeEditor.m:957 */
+"the last month" = "the last month";
+
+/* MDKit/MDKAttributeEditor.m:958 */
+"the last 2 months" = "the last 2 months";
+
+/* MDKit/MDKAttributeEditor.m:959 */
+"the last 3 months" = "the last 3 months";
+
+/* MDKit/MDKAttributeEditor.m:960 */
+"the last 6 months" = "the last 6 months";
+
+/* MDKit/MDKAttributeView.m:91 */
+"Other..." = "Other...";
+
+/* MDKit/MDKResultsCategory.m:48, MDKit/MDKResultsCategory.m:285 */
+"Show top 5" = "Show top 5";
+
+/* MDKit/MDKResultsCategory.m:297 */
+"more..." = "more...";
+
+/* MDKit/MDKWindow.m:149 */
+"Untitled" = "Untitled";
+
+/* MDKit/MDKWindow.m:313 */
+"Restrict the search to chosen places." = "Restrict the search to chosen places.";
+
+/* MDKit/MDKWindow.m:314 */
+"Search in..." = "Search in...";
+
+/* MDKit/MDKWindow.m:330 */
+"Saves the query as a Live Search Folder." = "Saves the query as a Live Search Folder.";
+
+/* MDKit/MDKWindow.m:331 */
+"Save" = "Save";
+
+/* MDKit/MDKWindow.m:334 */
+"Type terms to search into the text contents." = "Type terms to search into the text contents.";
+
+/* MDKit/MDKWindow.m:337 */
+"Starts a search if no term has been\nentered into the search field." = "Starts a search if no term has been\nentered into the search field.";
+
+/* MDKit/MDKWindow.m:340 */
+"Stops a running query." = "Stops a running query.";
+
+/* MDKit/MDKWindow.m:343 */
+"Show a list of attributes to search." = "Show a list of attributes to search.";
+
+/* MDKit/MDKWindow.m:346 */
+"0 elements" = "0 elements";
+
+/* MDKit/MDKWindow.m:822 */
+"Choose search place" = "Choose search place";
+
+/* MDKit/MDKWindow.m:854 */
+"This path is already in the menu!" = "This path is already in the menu!";
+
+/* MDKit/MDKWindow.m:862 */
+"This path is not searchable!" = "This path is not searchable!";
+
+/* MDKit/MDKWindow.m:996 */
+"The query is unsaved" = "The query is unsaved";
+
+/* MDKit/MDKWindow.m:998 */
+"Close Anyway" = "Close Anyway";
+
+/* MDKit/MDKWindow.m:1042 */
+"Computer" = "Computer";
+
+/* MDKit/MDKWindow.m:1045 */
+"Home" = "Home";
+
+/* MDKit/MDKWindow.m:1078 */
+"Add..." = "Add...";
+
+/* MDKit/MDKWindow.m:1351 */
+"%i elements" = "%i elements";
+
+/* MDKit/MDKWindow.m:1412 */
+"You can't move objects with multiple parent paths!" = "You can't move objects with multiple parent paths!";
+
+/* MDKit/MDKWindow.m:1413 */
+"Continue" = "Continue";
+
+/* MDKit/MDKWindow.m:1546 */
+"Are you sure you want to open %lu items?" = "Are you sure you want to open %lu items?";
+
+/* MDKit/MDKWindow.m:1548 */
+"Yes" = "Yes";
+
+/* attributes.plist */
+"Source code" = "Source code";
+"Applications" = "Applications";
+"Documents" = "Documents";
+"Folders" = "Folders";
+"Images" = "Images";
+"PDF Documents" = "PDF Documents";
+"Movies" = "Movies";
+"Music" = "Music";
+"Plain Files" = "Plain Files";
+"Audience" = "Audience";
+"Authors" = "Authors";
+"City" = "City";
+"Comment" = "Comment";
+"Contacts" = "Contacts";
+"Contributors" = "Contributors";
+"Copyright owner" = "Copyright owner";
+"Country" = "Country";
+"Creator" = "Creator";
+"Description" = "Description";
+"Duration" = "Duration";
+"Email addresses" = "Email addresses";
+"Encoding application" = "Encoding application";
+"File Annotations" = "File Annotations";
+"Fonts" = "Fonts";
+"Label" = "Label";
+"Tags" = "Tags";
+"Keywords" = "Keywords";
+"Languages" = "Languages";
+"Number of pages" = "Number of pages";
+"Page height" = "Page height";
+"Page width" = "Page width";
+"Phone numbers" = "Phone numbers";
+"Publishers" = "Publishers";
+"Text content" = "Text content";
+"Title" = "Title";
+"Version number" = "Version number";
+"Acquisition manufacturer" = "Acquisition manufacturer";
+"Acquisition model" = "Acquisition model";
+"Album name" = "Album name";
+"APEX aperture" = "APEX aperture";
+"Bits per sample" = "Bits per sample";
+"Color space" = "Color space";
+"EXIF version" = "EXIF version";
+"Exposure mode" = "Exposure mode";
+"Exposure program" = "Exposure program";
+"Exposure time" = "Exposure time";
+"Exposure date" = "Exposure date";
+"F-number" = "F-number";
+"Flash on" = "Flash on";
+"Focal length" = "Focal length";
+"Has alpha" = "Has alpha";
+"ISO speed" = "ISO speed";
+"Max aperture" = "Max aperture";
+"Metering mode" = "Metering mode";
+"Orientation" = "Orientation";
+"Pixel height" = "Pixel height";
+"Pixel width" = "Pixel width";
+"Red-eye" = "Red-eye";
+"Resolution height" = "Resolution height";
+"Resolution width" = "Resolution width";
+"White balance" = "White balance";
+"Audio bit rate" = "Audio bit rate";
+"Codecs" = "Codecs";
+"Streaming type" = "Streaming type";
+"Media types" = "Media types";
+"Streamable" = "Streamable";
+"Total bit rate" = "Total bit rate";
+"Video bit rate" = "Video bit rate";
+"Audio channel count" = "Audio channel count";
+"Audio sample rate" = "Audio sample rate";
+"Track number" = "Track number";
+"Composer" = "Composer";
+"General MIDI" = "General MIDI";
+"Musical key" = "Musical key";
+"Lyricist" = "Lyricist";
+"Musical genre" = "Musical genre";
+"Recording date" = "Recording date";
+"Recording year" = "Recording year";
+"Tempo" = "Tempo";
+"Time signature" = "Time signature";
+"Application file extensions" = "Application file extensions";
+"Copyright" = "Copyright";
+"Application role" = "Application role";
+"Build version" = "Build version";
+"Application name" = "Application name";
+"Application description" = "Application description";
+"Application release" = "Application release";
+"File name" = "File name";
+"File name extension" = "File name extension";
+"File type" = "File type";
+"Modification date" = "Modification date";
+"Creation date" = "Creation date";
+"Owner group" = "Owner group";
+"Owner group ID" = "Owner group ID";
+"Owner" = "Owner";
+"Owner ID" = "Owner ID";
+"Size" = "Size";
+"Audience for which the document is intended" = "Audience for which the document is intended";
+"Authors of the document or application" = "Authors of the document or application";
+"City of origin" = "City of origin";
+"Comment related to the document" = "Comment related to the document";
+"Contacts associated with the document" = "Contacts associated with the document";
+"Contributors to the contents of the document" = "Contributors to the contents of the document";
+"Owner of the copyright of the document" = "Owner of the copyright of the document";
+"Full name of the country where the item has been created" = "Full name of the country where the item has been created";
+"Application used to create the document" = "Application used to create the document";
+"Description of the document" = "Description of the document";
+"Float value representing the duration in seconds of the content" = "Float value representing the duration in seconds of the content";
+"Email addresses related to the document" = "Email addresses related to the document";
+"Name of the application used to convert the document to its actual form" = "Name of the application used to convert the document to its actual form";
+"File Annotations of the document" = "File Annotations of the document";
+"Fonts used in the document" = "Fonts used in the document";
+"Finder label colour of the document, as Finder's colour number" = "Finder label colour of the document, as Finder's colour number";
+"A tag of the document; the document is found when any of its tags matches" = "A tag of the document; the document is found when any of its tags matches";
+"Keywords associated with the document" = "Keywords associated with the document";
+"Languages used by the item" = "Languages used by the item";
+"Number of pages in the document" = "Number of pages in the document";
+"Height in points of the document page" = "Height in points of the document page";
+"Width in points of the document page" = "Width in points of the document page";
+"Phone numbers related to this document" = "Phone numbers related to this document";
+"Publishers of the document" = "Publishers of the document";
+"Text content of the document. (This value can't be directly read but the attribute name can be used in queries)" = "Text content of the document. (This value can't be directly read but the attribute name can be used in queries)";
+"Title of the document" = "Title of the document";
+"Version number of the document" = "Version number of the document";
+"Manufacturer of the device used to acquire the document" = "Manufacturer of the device used to acquire the document";
+"Model of the device used to acquire the document" = "Model of the device used to acquire the document";
+"Name of the collection containing this document" = "Name of the collection containing this document";
+"APEX value representing the aperture used to aquire the document contents" = "APEX value representing the aperture used to aquire the document contents";
+"Color space model" = "Color space model";
+"Exposure mode used to acquire the document contents" = "Exposure mode used to acquire the document contents";
+"Name of the exposure program used to acquire the contents" = "Name of the exposure program used to acquire the contents";
+"Float value representing the time in seconds used to capture the document contents" = "Float value representing the time in seconds used to capture the document contents";
+"Description of the date-time when the camera has created the document contents" = "Description of the date-time when the camera has created the document contents";
+"F-number of the lens used acquiring the document contents" = "F-number of the lens used acquiring the document contents";
+"Bool value representing if a flash was used aquiring the contents" = "Bool value representing if a flash was used aquiring the contents";
+"Focal length in millimeters of the lens used acquiring the document contents" = "Focal length in millimeters of the lens used acquiring the document contents";
+"Bool value representing if the image has an alpha channel" = "Bool value representing if the image has an alpha channel";
+"ISO speed used to acquire the document contents" = "ISO speed used to acquire the document contents";
+"Smallest F number of the lens" = "Smallest F number of the lens";
+"Metering mode used to acquire the document contents" = "Metering mode used to acquire the document contents";
+"Orientation of the document" = "Orientation of the document";
+"Height, in pixels, of the contents" = "Height, in pixels, of the contents";
+"Width, in pixels, of the contents" = "Width, in pixels, of the contents";
+"Whether red-eye reduction was used to acquire the document contents" = "Whether red-eye reduction was used to acquire the document contents";
+"Resolution height of the document" = "Resolution height of the document";
+"Resolution width of the document" = "Resolution width of the document";
+"White balance settings used when the contents was acquired" = "White balance settings used when the contents was acquired";
+"Bit rate of the audio" = "Bit rate of the audio";
+"Codec used to encode or decode the document" = "Codec used to encode or decode the document";
+"Streaming media deliver type" = "Streaming media deliver type";
+"Media types of the document" = "Media types of the document";
+"Whether the document contents are streamable" = "Whether the document contents are streamable";
+"Total bit rate (audio and video) of the document" = "Total bit rate (audio and video) of the document";
+"Videobit rate of the document" = "Videobit rate of the document";
+"Number of audio channels in the document" = "Number of audio channels in the document";
+"Float value in hz representing the sample rate of the document" = "Float value in hz representing the sample rate of the document";
+"Number of the document if it is part of an album" = "Number of the document if it is part of an album";
+"Composer of the music in the document" = "Composer of the music in the document";
+"Whether the document is set up for use with a General Midi device" = "Whether the document is set up for use with a General Midi device";
+"Musical key of the music in the document" = "Musical key of the music in the document";
+"Lyricist of the music in the document" = "Lyricist of the music in the document";
+"Musical genre of the music in the document" = "Musical genre of the music in the document";
+"Recording date of the music in the document" = "Recording date of the music in the document";
+"Recording year of the music in the document" = "Recording year of the music in the document";
+"Tempo of the music in the document" = "Tempo of the music in the document";
+"Time signature of the music in the document" = "Time signature of the music in the document";
+"File extensions an application can open" = "File extensions an application can open";
+"Description of the copyright (License type, etc.)" = "Description of the copyright (License type, etc.)";
+"Role of the application (Editor, Viewer, etc.)" = "Role of the application (Editor, Viewer, etc.)";
+"Build version of the application" = "Build version of the application";
+"Name of the application" = "Name of the application";
+"Description of the application" = "Description of the application";
+"Full name of the application release" = "Full name of the application release";
+"Name of the document" = "Name of the document";
+"Path extension of the document" = "Path extension of the document";
+"File type of the document" = "File type of the document";
+"Date of the last change of the document content" = "Date of the last change of the document content";
+"Creation date of the document" = "Creation date of the document";
+"Owner group of the file" = "Owner group of the file";
+"Owner group ID of the file" = "Owner group ID of the file";
+"Owner user of the file" = "Owner user of the file";
+"Owner user ID of the file" = "Owner user ID of the file";
+"Size in bytes of the file" = "Size in bytes of the file";
+
+/* menus (addItemToMenu) */
+"Info" = "Info";
+"Activate context help" = "Activate context help";
+"File" = "File";
+"New" = "New";
+"Open..." = "Open...";
+"Save as..." = "Save as...";
+"Edit" = "Edit";
+"Cut" = "Cut";
+"Copy" = "Copy";
+"Paste" = "Paste";
+"Windows" = "Windows";
+"Arrange in Front" = "Arrange in Front";
+"Miniaturize Window" = "Miniaturize Window";
+"Close Window" = "Close Window";
+"Services" = "Services";
+"Hide" = "Hide";
+"Print..." = "Print...";
+"Quit" = "Quit";

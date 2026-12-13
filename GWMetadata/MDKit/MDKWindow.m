@@ -1348,8 +1348,7 @@ static NSString *nibName = @"MDKWindow";
 
 - (void)updateElementsLabel:(int)n
 {
-  NSString *elemstr = NSLocalizedString(@"elements", @"");
-  NSString *str = [NSString stringWithFormat: @"%i %@", n, elemstr];
+  NSString *str = [NSString stringWithFormat: NSLocalizedString(@"%i elements", @""), n];
     
   [elementsLabel setStringValue: str];
 }
@@ -1543,14 +1542,11 @@ static NSString *nibName = @"MDKWindow";
   NSUInteger i;
 
   if (count > MAX_FILES_TO_OPEN_DIALOG) {
-    NSString *msg1 = NSLocalizedString(@"Are you sure you want to open", @"");
-    NSString *msg2 = NSLocalizedString(@"items?", @"");
-  
     if (NSRunAlertPanel(nil,
-                @"%@ %lu %@",
+                NSLocalizedString(@"Are you sure you want to open %lu items?", @""),
                 NSLocalizedString(@"Cancel", @""),
                 NSLocalizedString(@"Yes", @""),
-                nil, msg1, (unsigned long) count, msg2)) {
+                nil, (unsigned long) count)) {
       return;
     }
   }
