@@ -37,6 +37,7 @@
 #endif
 #import "GWDesktopManager.h"
 #import "FSNSpringLoader.h"
+#import "GWKeyHandover.h"
 #import "Dock/DockStack.h"
 #import "X11AppSupport.h"
 #include <unistd.h>
@@ -50,6 +51,10 @@
  * away a Dock stack that is open. */
 - (void)sendEvent:(NSEvent *)theEvent
 {
+  /* The window manager falls back to the desktop when a folder window that
+   * had the focus goes away, also when it is replaced by another one. */
+  if (GWKeyHandoverRefusesEvent(self, theEvent))
+    return;
   [[FSNSpringLoader sharedLoader] noteEvent: theEvent inWindow: self];
   [DockStack noteEvent: theEvent inWindow: self];
   /* A click on the desktop makes Workspace the frontmost application.  The

@@ -30,6 +30,7 @@
 #import "Workspace.h"
 #import "GWDesktopManager.h"
 #import "FSNSpringLoader.h"
+#import "GWKeyHandover.h"
 #import "FSNSelectionModel.h"
 #import "../LookInside/GWLookInsideController.h"
 
@@ -50,6 +51,10 @@
  * know where the drop landed before that. */
 - (void)sendEvent:(NSEvent *)theEvent
 {
+  /* Another folder window is where the window manager may put the focus of
+   * one that is being replaced. */
+  if (GWKeyHandoverRefusesEvent(self, theEvent))
+    return;
   [[FSNSpringLoader sharedLoader] noteEvent: theEvent inWindow: self];
   [super sendEvent: theEvent];
 }
