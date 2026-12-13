@@ -1277,6 +1277,19 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 - (void)applyWatcherVolumes:(NSArray *)newVolumes;
 @end
 
+#if !defined(__OpenBSD__) && !defined(_WIN32)
+/* The modes the watcher thread hands its result over in. The plain
+ * -performSelectorOnMainThread: covers only the default and connection
+ * modes here (NSApplication offers no +allRunLoopModes to libs-base), so
+ * while a modal alert such as "Volume Removed Unexpectedly" was open, a
+ * disk plugged in or mounted got no desktop icon until the alert closed. */
+static NSArray *GWMountWatcherModes(void)
+{
+  return [NSArray arrayWithObjects: NSDefaultRunLoopMode,
+		  NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode, nil];
+}
+#endif
+
 @implementation MPointWatcher
 
 - (void)dealloc
@@ -1525,7 +1538,8 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
 	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
 				     withObject: newVolumes
-				  waitUntilDone: NO];
+				  waitUntilDone: NO
+					  modes: GWMountWatcherModes()];
 	    }
 	}
 
@@ -1606,7 +1620,8 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
 	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
 				     withObject: newVolumes
-				  waitUntilDone: NO];
+				  waitUntilDone: NO
+					  modes: GWMountWatcherModes()];
 	    }
 	}
 
@@ -1654,7 +1669,8 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
 	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
 				     withObject: newVolumes
-				  waitUntilDone: NO];
+				  waitUntilDone: NO
+					  modes: GWMountWatcherModes()];
 	    }
 	}
 
