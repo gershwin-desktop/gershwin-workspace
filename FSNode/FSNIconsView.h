@@ -215,13 +215,14 @@ extern const int FSNMaxLabelTextSize;
 - (void)layoutIcons;
 
 /* Whether this view honors saved (.DS_Store/fdLocation) icon positions.
- * YES for position-honoring views (desktop, spatial); NO for the browser
- * icon view, which always auto-grids and reflows to the current width. */
+ * YES, the default, for the desktop and the icon view of folder windows,
+ * Spatial and Browsing alike, as Finder keeps icon positions per folder.  A
+ * view that answers NO always auto-grids and reflows to the current width. */
 - (BOOL)honorsSavedPositions;
 
 /* Map an icon CENTER in this view's coordinates <-> a DS_Store iloc
  * (top-left) center.  The base view is bottom-left and flips about the
- * reference height; a flipped (spatial) view overrides both to the identity. */
+ * reference height; for a flipped (folder window) view both are the identity. */
 - (NSPoint)ilocCenterForViewCenter:(NSPoint)center;
 - (NSPoint)viewCenterForIlocCenter:(NSPoint)iloc;
 
@@ -354,7 +355,7 @@ extern const int FSNMaxLabelTextSize;
 - (void)animateIconsFromOldFrames:(NSDictionary *)oldFrames;
 
 /* Persist the auto-assigned positions of icons just added to an open window
- * (call after -tile).  Honor-gated and empty-safe; browser views no-op. */
+ * (call after -tile).  Honor-gated and empty-safe; a reflowing view no-ops. */
 - (void)persistStoredPositionsForIcons:(NSArray *)iconList;
 
 // DS_Store tag colors and comments support

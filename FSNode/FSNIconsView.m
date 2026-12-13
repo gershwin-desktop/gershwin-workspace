@@ -755,10 +755,10 @@ FSNGridCellKey(FSNGridCell cell)
   return FSNGridCellKey(cell);
 }
 
-/* Layout policy for every view: honored icons (desktop, spatial) are placed
- * at their saved iloc mapped through -viewCenterForIlocCenter:; unhonored
- * icons (browser) and any unplaced icon flow into the next free grid cell and
- * reflow to the width.  Subclasses pick their behavior via -isFlipped,
+/* Layout policy for every view: honored icons (desktop, folder windows) are
+ * placed at their saved iloc mapped through -viewCenterForIlocCenter:;
+ * arranged icons, the icons of a view that honors no positions and any
+ * unplaced icon flow into the next free grid cell and reflow to the width.  Subclasses pick their behavior via -isFlipped,
  * -honorsSavedPositions, the iloc<->view mapping and -gridOriginForLayout —
  * none override this method.  Sets each icon's frame and reports the content
  * extent in _contentExtent. */
@@ -772,9 +772,9 @@ FSNGridCellKey(FSNGridCell cell)
    * rather than the superview frame which can lag. */
   CGFloat visibleWidth = [self windowContentWidthForLayout];
 
-  /* Browser icon views do not honor saved positions — they always auto-grid
-   * and reflow to the current width.  Position-honoring views (desktop, and
-   * the spatial view via its own override) keep their icons put. */
+  /* A view that honors no saved positions always auto-grids and reflows to
+   * the current width.  Position-honoring views (the desktop and folder
+   * windows of either kind) keep their icons put. */
   BOOL honor = [self honorsSavedPositions];
 
   /* An arrangement owns the order of the icons, so what the user dragged
@@ -1473,8 +1473,8 @@ FSNGridCellKey(FSNGridCell cell)
 {
   /* Persist the auto-assigned positions of icons just added to an already-open
    * window, so a newly created/dropped file keeps its spot on reopen.  Only
-   * position-honoring views (spatial, desktop) persist; the browser reflows
-   * and stores nothing.  The iloc was recorded into customIconPositions during
+   * position-honoring views (folder windows, desktop) persist; a view that
+   * reflows stores nothing.  The iloc was recorded into customIconPositions during
    * the preceding tile's layout; group by folder and hand off to the injected
    * store (same write home as drags).  A no-op when nothing was placed, so the
    * common bulk case (folder open) writes nothing here. */
@@ -1530,7 +1530,7 @@ FSNGridCellKey(FSNGridCell cell)
 /* Both directions go through the single canonical transform (FSNFunctions).
  * refHeight is this view's own content height and the flip is its own, so the
  * mapping is fully determined by the view — no window/host dependency.  A
- * flipped subclass (GWSpatialIconsView) needs no override: the flip branch is
+ * flipped subclass (GWViewerIconsView) needs no override: the flip branch is
  * the identity it used to hard-code. */
 - (NSPoint)ilocCenterForViewCenter:(NSPoint)center
 {
@@ -2932,8 +2932,8 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 
   /* Restore icon positions from fdLocation xattr and DS_Store Iloc — only for
-   * position-honoring views (desktop, spatial).  Browser icon views auto-grid
-   * and reflow, so they neither read nor apply saved positions.
+   * position-honoring views (the desktop and folder windows).  A view that
+   * honors none auto-grids and reflows, so it neither reads nor applies them.
    * fdLocation (per-file extended attribute) is checked first since it
    * follows the file even when moved; DS_Store is the folder-level fallback.
    * Icons with saved positions get MANUAL placement mode. */

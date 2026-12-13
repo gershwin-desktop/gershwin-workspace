@@ -41,7 +41,6 @@
 #import "GWViewerBrowser.h"
 #import "GWViewerBrowserPreview.h"
 #import "GWViewerIconsView.h"
-#import "GWSpatialIconsView.h"
 #import "GWViewerListView.h"
 #import "GWX11SpatialPath.h"
 #import "GWViewer.h"
@@ -328,7 +327,7 @@ static BOOL hasLastExtents_ = NO;
 
     if ([viewType isEqual: @"Icon"]) {
       [scroll setHasVerticalScroller: YES];
-      nodeView = [[GWSpatialIconsView alloc] initForViewer: self];
+      nodeView = [[GWViewerIconsView alloc] initForViewer: self];
 
     } else if ([viewType isEqual: @"List"]) {
       NSRect r = [[scroll contentView] bounds];
@@ -1363,7 +1362,7 @@ static BOOL hasLastExtents_ = NO;
     } else if ([requestedType isEqualToString:@"Icon"]) {
       [scroll setBorderType: NSNoBorder];
       [scroll setDrawsTopSeparator: YES];
-      nodeView = [[GWSpatialIconsView alloc] initForViewer: self];
+      nodeView = [[GWViewerIconsView alloc] initForViewer: self];
       [scroll setHasVerticalScroller: YES];
       ASSIGN (viewType, @"Icon");
 

@@ -5,8 +5,9 @@
  */
 
 /* While a browsing window in icon view is resized, its icons must stay where
- * they are on the screen: they may only move when the number of columns
- * changes.  The browsing view used to lay out from the bottom of its
+ * they are on the screen.  Icons the user places freely do not move at all,
+ * as in a spatial window.  While an arrangement is set the icons fill the
+ * width, so they may only move when the number of columns changes.  The browsing view used to lay out from the bottom of its
  * document, so its top - where the icons are read from - was reached by
  * scrolling, and NSClipView rounds every scroll origin to whole window units.
  * The height of the visible area is fractional at a scale factor such as
@@ -14,10 +15,11 @@
  * below the top: they jumped up and down by one or two pixels all the time.
  *
  * The test resizes a real GWViewerIconsView inside a real scroll view in
- * small fractional steps, larger and then smaller again, and checks that
- * every icon keeps its place relative to the visible top-left corner as long
- * as the column count stays the same, and that the same size gives the same
- * positions again (the layout is a function of the size alone). */
+ * small fractional steps, larger and then smaller again.  Arranged by name,
+ * every icon must keep its place relative to the visible top-left corner as
+ * long as the column count stays the same, and the same size must give the
+ * same positions again (the layout is a function of the size alone).  With
+ * no arrangement, no icon may move at all. */
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
@@ -114,6 +116,74 @@ largestMove(NSDictionary *a, NSDictionary *b)
   return largest;
 }
 
+/* What a live resize larger and then smaller again did to the icons. */
+typedef struct
+{
+  NSUInteger icons;
+  NSUInteger columnChanges;
+  CGFloat worstMove; /* within one column count */
+  CGFloat worstRepeat; /* the same size on the way back */
+  CGFloat anyMove; /* across the whole resize */
+} ResizeResult;
+
+static ResizeResult
+resizeLive(GWViewerIconsView *view, NSScrollView *scroll)
+{
+  ResizeResult result = {0, 0, 0, 0, 0};
+  NSMutableArray *sizes = [NSMutableArray array];
+  NSMutableArray *firstPass = [NSMutableArray array];
+  NSDictionary *first = nil;
+  NSDictionary *previous = nil;
+  NSUInteger steps, i;
+
+  /* A live resize at a scale factor of 1.2: one pixel of the screen is 5/6
+   * of a window unit, so the visible area takes fractional sizes. */
+  steps = 120;
+  for (i = 0; i <= steps; i++)
+    {
+      [sizes addObject: [NSValue valueWithSize:
+                          NSMakeSize(700.0 + i * 3.0 / 1.2, 420.0 + i / 1.2)]];
+    }
+
+  for (i = 0; i < 2 * steps + 1; i++)
+    {
+      NSUInteger k = (i <= steps) ? i : 2 * steps - i;
+      NSDictionary *places;
+
+      [scroll setFrameSize: [[sizes objectAtIndex: k] sizeValue]];
+      places = iconPlaces(view, [scroll contentView]);
+
+      if (first == nil)
+        {
+          first = places;
+        }
+      result.anyMove = MAX(result.anyMove, largestMove(first, places));
+      if (previous != nil)
+        {
+          if (columnCount(places) == columnCount(previous))
+            {
+              result.worstMove = MAX(result.worstMove, largestMove(previous, places));
+            }
+          else
+            {
+              result.columnChanges++;
+            }
+        }
+      if (i <= steps)
+        {
+          [firstPass addObject: places];
+        }
+      else
+        {
+          result.worstRepeat =
+            MAX(result.worstRepeat, largestMove([firstPass objectAtIndex: k], places));
+        }
+      previous = places;
+    }
+  result.icons = [previous count];
+  return result;
+}
+
 int
 main(void)
 {
@@ -123,13 +193,8 @@ main(void)
   NSWindow *window;
   NSScrollView *scroll;
   GWViewerIconsView *view;
-  NSMutableArray *sizes = [NSMutableArray array];
-  NSMutableArray *firstPass = [NSMutableArray array];
-  NSDictionary *previous = nil;
-  CGFloat worstMove = 0;
-  CGFloat worstRepeat = 0;
-  NSUInteger columnChanges = 0;
-  NSUInteger steps, i;
+  ResizeResult arranged, unarranged;
+  NSUInteger i;
 
   /* Views and scroll views need a display server before AppKit makes any. */
   if (getenv("DISPLAY") == NULL)
@@ -167,43 +232,25 @@ main(void)
   [scroll setDocumentView: view];
   [view showContentsOfNode: [FSNode nodeWithPath: dir]];
 
-  /* A live resize at a scale factor of 1.2: one pixel of the screen is 5/6
-   * of a window unit, so the visible area takes fractional sizes. */
-  steps = 120;
-  for (i = 0; i <= steps; i++)
-    [sizes addObject: [NSValue valueWithSize:
-                        NSMakeSize(700.0 + i * 3.0 / 1.2, 420.0 + i / 1.2)]];
+  [view setArrangement: FSNIconsArrangeName];
+  arranged = resizeLive(view, scroll);
+  PASS(arranged.icons == 30, "every file has an icon");
+  PASS(arranged.columnChanges > 0, "arranged icons fill the width as it changes");
+  PASS(arranged.worstMove < 0.001,
+       "arranged icons keep their place while the column count stays the same");
+  PASS(arranged.worstRepeat < 0.001,
+       "arranged icons take the same places at the same size on the way back");
+  printf("arranged: largest move within a column count %.3f, on the way back %.3f, "
+         "%lu column changes\n", arranged.worstMove, arranged.worstRepeat,
+         (unsigned long)arranged.columnChanges);
 
-  for (i = 0; i < 2 * steps + 1; i++)
-    {
-      NSUInteger k = (i <= steps) ? i : 2 * steps - i;
-      NSDictionary *places;
-
-      [scroll setFrameSize: [[sizes objectAtIndex: k] sizeValue]];
-      places = iconPlaces(view, [scroll contentView]);
-
-      if (previous != nil)
-        {
-          if (columnCount(places) == columnCount(previous))
-            worstMove = MAX(worstMove, largestMove(previous, places));
-          else
-            columnChanges++;
-        }
-      if (i <= steps)
-        [firstPass addObject: places];
-      else
-        worstRepeat = MAX(worstRepeat, largestMove([firstPass objectAtIndex: k], places));
-      previous = places;
-    }
-
-  PASS([previous count] == 30, "every file has an icon");
-  PASS(columnChanges > 0, "the resize did cross column boundaries");
-  PASS(worstMove < 0.001,
-       "icons keep their place while the column count stays the same");
-  PASS(worstRepeat < 0.001,
-       "the same size gives the same places on the way back");
-  printf("largest move within a column count %.3f, on the way back %.3f, "
-         "%lu column changes\n", worstMove, worstRepeat, (unsigned long)columnChanges);
+  /* Switching the arrangement off leaves the icons where it put them, and
+   * from then on they are the user's to place. */
+  [view setArrangement: FSNIconsArrangeNone];
+  unarranged = resizeLive(view, scroll);
+  PASS(unarranged.icons == 30, "every file still has an icon");
+  PASS(unarranged.anyMove < 0.001, "icons placed freely stay put while the window is resized");
+  printf("free: largest move %.3f\n", unarranged.anyMove);
 
   [view release];
   [scroll release];

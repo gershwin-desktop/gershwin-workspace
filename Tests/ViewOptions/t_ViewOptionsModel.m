@@ -20,7 +20,7 @@
 #import "GWFolderViewOptions.h"
 #include <unistd.h>
 
-/* What GWSpatialIconsView is to the picture: a flipped icon view. */
+/* What GWViewerIconsView is to the picture: a flipped icon view. */
 @interface FlippedIconsView : FSNIconsView
 @end
 @implementation FlippedIconsView
@@ -304,7 +304,7 @@ main(void)
       [flipped setBackgroundImage: [v backgroundImage]];
       r = [flipped backgroundImageRect];
       PASS (r.size.width == 50 && r.origin.x == 0 && r.origin.y == 0,
-            "MI-VO-42 a flipped (spatial) icon view draws the same picture from its top, by the same code");
+            "MI-VO-42 a flipped (folder window) icon view draws the same picture from its top, by the same code");
     }
 
     seen = [[[GWViewOptionsModel alloc] init] autorelease];
