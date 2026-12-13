@@ -103,6 +103,7 @@ const int FSNMaxLabelTextSize = 16;
 - (NSMutableDictionary *)iconsByPath;
 - (void)selectRepsWithPaths:(NSSet *)paths;
 - (void)removeRepsOfSubnodePaths:(NSArray *)paths;
+- (void)recordAutoPosition:(NSPoint)iloc forName:(NSString *)filename;
 @end
 
 @implementation FSNIconsView
@@ -144,6 +145,7 @@ const int FSNMaxLabelTextSize = 16;
   RELEASE (disabledTextColor);
   RELEASE (backgroundImage);
   RELEASE (customIconPositions);
+  RELEASE (autoIconPositions);
 
   [super dealloc];
 }
@@ -1049,10 +1051,9 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
                  * (reflow) rather than stick to the first assignment. */
                 if (honor)
                   {
-                    [customIconPositions setObject:
-                      [NSValue valueWithPoint:
-                        [self ilocCenterForViewCenter: center]]
-                      forKey: filename];
+                    [self recordAutoPosition:
+                            [self ilocCenterForViewCenter: center]
+                                     forName: filename];
                   }
                 found = YES;
                 break;
@@ -1084,9 +1085,9 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
                 cellOrigin.y = center.y - (_cachedCellSize.height / 2);
                 if (honor)
                   {
-                    [customIconPositions setObject:
-                      [NSValue valueWithPoint: [self ilocCenterForViewCenter: center]]
-                      forKey: filename];
+                    [self recordAutoPosition:
+                            [self ilocCenterForViewCenter: center]
+                                     forName: filename];
                   }
                 found = YES;
               }
@@ -1109,10 +1110,9 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
                   cellOrigin.y + _cachedCellSize.height / 2.0);
                 if (honor)
                   {
-                    [customIconPositions setObject:
-                      [NSValue valueWithPoint:
-                        [self ilocCenterForViewCenter: gsCenter]]
-                      forKey: filename];
+                    [self recordAutoPosition:
+                            [self ilocCenterForViewCenter: gsCenter]
+                                     forName: filename];
                   }
               }
           }
@@ -1370,6 +1370,40 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 }
 
 #pragma mark - DS_Store Free Positioning Support
+
+/* A cell the grid handed out goes into customIconPositions, so the icon keeps
+ * it while other icons come and go; autoIconPositions remembers that the grid,
+ * not the user, chose it. */
+- (void)recordAutoPosition:(NSPoint)iloc forName:(NSString *)filename
+{
+  NSValue *value = [NSValue valueWithPoint: iloc];
+
+  [customIconPositions setObject: value forKey: filename];
+  if (autoIconPositions == nil)
+    {
+      autoIconPositions = [[NSMutableDictionary alloc] init];
+    }
+  [autoIconPositions setObject: value forKey: filename];
+}
+
+- (void)forgetAutoPlacedPositions
+{
+  NSEnumerator *e = [[autoIconPositions allKeys] objectEnumerator];
+  NSString *filename;
+
+  /* An entry that has changed since (a drag, a drop, a restored position)
+   * is the user's: only the grid's own values go. */
+  while ((filename = [e nextObject]) != nil)
+    {
+      NSValue *assigned = [autoIconPositions objectForKey: filename];
+
+      if ([[customIconPositions objectForKey: filename] isEqual: assigned])
+        {
+          [customIconPositions removeObjectForKey: filename];
+        }
+    }
+  [autoIconPositions removeAllObjects];
+}
 
 - (void)setCustomIconPositions:(NSDictionary *)positions
 {
