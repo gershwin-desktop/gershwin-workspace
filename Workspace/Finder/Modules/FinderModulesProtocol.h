@@ -38,14 +38,6 @@
 
 - (NSString *)moduleName;
 
-- (BOOL)used;
-
-- (void)setInUse:(BOOL)value;
-
-- (NSInteger)index;
-
-- (void)setIndex:(NSInteger)idx;
-
 - (NSDictionary *)searchCriteria;
 
 - (BOOL)checkPath:(NSString *)path 

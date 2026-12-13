@@ -207,7 +207,6 @@ static NSArray *moduleClasses(void)
       id m = [[c alloc] initInterface];
 
       if (m != nil) {
-        [m setInUse:NO];
         [modules addObject:m];
         RELEASE(m);
       }
@@ -442,12 +441,25 @@ static NSArray *moduleClasses(void)
   return nil;
 }
 
+/* A module is in use while a row shows it: each criterion once. */
+- (BOOL)isModuleUsed:(id)module
+{
+  FindModuleView *row;
+
+  for (row in rowViews) {
+    if ([row module] == module) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 - (id)firstUnusedModule
 {
   id m;
 
   for (m in modules) {
-    if ([m used] == NO) {
+    if ([self isModuleUsed:m] == NO) {
       return m;
     }
   }
@@ -458,7 +470,6 @@ static NSArray *moduleClasses(void)
 {
   FindModuleView *row = [[FindModuleView alloc] initWithDelegate:self];
 
-  [module setInUse:YES];
   [row setModule:module];
   return row;
 }
@@ -525,7 +536,6 @@ static NSArray *moduleClasses(void)
 
 - (void)removeModule:(id)aview
 {
-  [[aview module] setInUse:NO];
   [[aview mainBox] removeFromSuperview];
   [rowViews removeObjectIdenticalTo:aview];
   [self rowsDidChange];
@@ -545,8 +555,6 @@ static NSArray *moduleClasses(void)
   if (module == nil || module == [aview module]) {
     return;
   }
-  [[aview module] setInUse:NO];
-  [module setInUse:YES];
   [aview setModule:module];
   [self rowsDidChange];
   [self reportCriteria];
@@ -576,7 +584,6 @@ static NSArray *moduleClasses(void)
   FindModuleView *row;
 
   for (row in rowViews) {
-    [[row module] setInUse:NO];
     [[row mainBox] removeFromSuperview];
   }
   [rowViews removeAllObjects];
@@ -584,7 +591,7 @@ static NSArray *moduleClasses(void)
     NSString *name = [r objectForKey:GWSearchRowModuleKey];
     id module = [self moduleOfClass:name];
 
-    if (module == nil || [module used]) {
+    if (module == nil || [self isModuleUsed:module]) {
       continue;
     }
     /* The modules show dates as calendar dates. */

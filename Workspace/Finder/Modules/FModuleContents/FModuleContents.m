@@ -71,8 +71,6 @@ static NSString *nibName = @"FModuleContents";
   IBOutlet id controlsBox;
   IBOutlet id label;
   IBOutlet id textField;
-  NSInteger index;
-  BOOL used;
 
   NSString *searchStr;
 }
@@ -101,8 +99,6 @@ static NSString *nibName = @"FModuleContents";
     RETAIN (controlsBox);
     RELEASE (win);
 
-    used = NO;
-    index = 0;
     
     searchStr = nil;
     
@@ -144,26 +140,6 @@ static NSString *nibName = @"FModuleContents";
 - (NSString *)moduleName
 {
   return NSLocalizedString(@"contents", @"");
-}
-
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
 }
 
 - (NSDictionary *)searchCriteria

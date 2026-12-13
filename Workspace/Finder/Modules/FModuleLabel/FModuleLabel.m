@@ -20,8 +20,6 @@
   NSView *controlsBox;
   NSPopUpButton *isPopUp;
   NSPopUpButton *colorPopUp;
-  NSInteger index;
-  BOOL used;
 
   NSInteger color;
   NSInteger how;
@@ -79,8 +77,6 @@ enum { IS, IS_NOT };
     [controlsBox addSubview: isPopUp];
     [controlsBox addSubview: colorPopUp];
 
-    used = NO;
-    index = 0;
   }
 
   return self;
@@ -122,26 +118,6 @@ enum { IS, IS_NOT };
 - (NSString *)moduleName
 {
   return NSLocalizedString(@"label", @"");
-}
-
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
 }
 
 - (NSDictionary *)searchCriteria

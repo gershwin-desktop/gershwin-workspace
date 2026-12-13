@@ -36,8 +36,6 @@ static NSString *nibName = @"FModuleKind";
   IBOutlet id controlsBox;
   IBOutlet id isPopUp;
   IBOutlet id typePopUp;
-  NSInteger index;
-  BOOL used;
 
   NSFileManager *fm;
   NSWorkspace *ws;
@@ -79,8 +77,6 @@ static NSString *nibName = @"FModuleKind";
     RETAIN (controlsBox);
     RELEASE (win);
 
-    used = NO;
-    index = 0;
     
     /* Internationalization */    
     [isPopUp removeAllItems];
@@ -147,26 +143,6 @@ static NSString *nibName = @"FModuleKind";
 - (NSString *)moduleName
 {
   return NSLocalizedString(@"type", @"");
-}
-
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
 }
 
 - (NSDictionary *)searchCriteria

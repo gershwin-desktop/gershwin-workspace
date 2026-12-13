@@ -68,7 +68,7 @@ static NSString *nibName = @"FindModuleView";
       id mdl = [modules objectAtIndex: i];
       NSString *mname = [mdl moduleName];
       
-      if ([mdl used]) {
+      if ([delegate isModuleUsed: mdl]) {
         [usedModulesNames addObject: mname];
       }
       
@@ -101,7 +101,7 @@ static NSString *nibName = @"FindModuleView";
     id mdl = [modules objectAtIndex: i];
     NSString *mname = [mdl moduleName];
 
-    if ([mdl used] && (mdl != module)) {
+    if ([delegate isModuleUsed: mdl] && (mdl != module)) {
       [usedModulesNames addObject: mname];
     }
   }

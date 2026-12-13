@@ -36,8 +36,6 @@ static NSString *nibName = @"FModuleSize";
   IBOutlet id controlsBox;
   IBOutlet id popUp;
   IBOutlet id textField;
-  NSInteger index;
-  BOOL used;
 
   NSFileManager *fm;
   unsigned long long size;
@@ -72,8 +70,6 @@ static NSString *nibName = @"FModuleSize";
     RETAIN (controlsBox);
     RELEASE (win);
 
-    used = NO;
-    index = 0;
     
     [textField setStringValue: @""];
 
@@ -127,26 +123,6 @@ static NSString *nibName = @"FModuleSize";
 - (NSString *)moduleName
 {
   return NSLocalizedString(@"size", @"");
-}
-
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
 }
 
 - (NSDictionary *)searchCriteria

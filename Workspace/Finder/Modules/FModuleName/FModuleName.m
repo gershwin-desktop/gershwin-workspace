@@ -34,8 +34,6 @@ static NSString *nibName = @"FModuleName";
   IBOutlet id controlsBox;
   IBOutlet id popUp;
   IBOutlet id textField;
-  NSInteger index;
-  BOOL used;
   
   NSString *searchStr;
   NSInteger how;
@@ -78,8 +76,6 @@ static NSString *nibName = @"FModuleName";
       RETAIN (controlsBox);
       RELEASE (win);
 
-      used = NO;
-      index = 0;
     
       searchStr = nil;
     
@@ -145,26 +141,6 @@ static NSString *nibName = @"FModuleName";
 - (NSString *)moduleName
 {
   return NSLocalizedString(@"name", @"");
-}
-
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
 }
 
 - (NSDictionary *)searchCriteria

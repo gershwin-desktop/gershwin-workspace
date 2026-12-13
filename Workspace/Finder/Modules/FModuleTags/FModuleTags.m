@@ -20,8 +20,6 @@
   NSView *controlsBox;
   NSPopUpButton *popUp;
   NSTextField *textField;
-  NSInteger index;
-  BOOL used;
 
   NSString *searchStr;
   NSInteger how;
@@ -62,8 +60,6 @@ enum { IS, CONTAINS };
     [controlsBox addSubview: popUp];
     [controlsBox addSubview: textField];
 
-    used = NO;
-    index = 0;
   }
 
   return self;
@@ -104,26 +100,6 @@ enum { IS, CONTAINS };
 - (NSString *)moduleName
 {
   return NSLocalizedString(@"tags", @"");
-}
-
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
 }
 
 - (NSDictionary *)searchCriteria

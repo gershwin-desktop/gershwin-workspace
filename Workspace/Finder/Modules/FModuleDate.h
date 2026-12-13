@@ -48,8 +48,6 @@
   IBOutlet id dateField;
   IBOutlet id dateStepper;
   double stepperValue;
-  NSInteger index;
-  BOOL used;
 
   NSFileManager *fm;
   NSCalendarDate *date;
@@ -123,8 +121,6 @@
       RETAIN (controlsBox);
       RELEASE (win);
 
-    used = NO;
-    index = 0;
     
     [dateField setStringValue: @""];
     r = [dateField frame];
@@ -339,26 +335,6 @@
 - (NSString *)moduleName
 {
   return FMODULE_DATE_NAME;
-}
-
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
 }
 
 - (NSDictionary *)searchCriteria

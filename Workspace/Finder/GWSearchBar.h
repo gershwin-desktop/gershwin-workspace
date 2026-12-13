@@ -64,6 +64,8 @@
 
 /* Called by FindModuleView. */
 - (NSArray *)modules;
+/* Whether a row shows the module. */
+- (BOOL)isModuleUsed:(id)module;
 - (void)addModule:(id)aview;
 - (void)removeModule:(id)aview;
 - (void)findModuleView:(id)aview changeModuleTo:(NSString *)mname;
