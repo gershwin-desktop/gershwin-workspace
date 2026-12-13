@@ -1,0 +1,20 @@
+#
+# Copyright (c) 2026 Simon Peter
+#
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# Included by the GNUmakefile gnustep-tests generates in every suite
+# directory (its template does "-include ../GNUmakefile.super" before the
+# suite's own GNUmakefile.preamble), so what is set here applies to every
+# test tool of every suite.
+
+GW_TESTS_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+
+# An uncaught exception prints the exception and exits non-zero instead of
+# hanging on the AppKit "Critical Error" alert panel; see GWTestFailFast.h.
+# Only into each tool's main file (<tool>.m): the header defines an ObjC
+# category, which must exist once per tool, and a preamble can add more
+# files to a tool. ADDITIONAL_OBJCFLAGS is expanded when each file is
+# compiled, so $< is the file and TEST_TOOL_NAME (set after this file is
+# included) is known.
+ADDITIONAL_OBJCFLAGS += $(if $(filter $(addsuffix .m,$(TEST_TOOL_NAME)),$<),-include $(GW_TESTS_DIR)/GWTestFailFast.h)
