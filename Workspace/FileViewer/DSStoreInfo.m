@@ -696,10 +696,8 @@ static BOOL readFloat(NSDictionary *plist, NSString *key, CGFloat *value)
                         _hasLabelPosition = YES;
                     }
                 }
-            } else {
             }
         }
-    } else {
     }
 }
 
@@ -800,11 +798,9 @@ static BOOL readFloat(NSDictionary *plist, NSString *key, CGFloat *value)
                 if (imagePath && [imagePath length] > 0) {
                     [_backgroundImagePath release];
                     _backgroundImagePath = [imagePath copy];
-                } else {
                 }
             }
         }
-    } else {
     }
 }
 
@@ -960,7 +956,6 @@ static NSString *columnIdForLegacyCode(NSString *code)
     if (entry && [[entry type] isEqualToString:@"long"]) {
         _sidebarWidth = [[entry value] intValue];
         _hasSidebarWidth = YES;
-    } else {
     }
 }
 

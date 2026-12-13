@@ -730,6 +730,89 @@ BOOL FSNOperationNamesArrival(NSString *operation)
          || [operation isEqual: @"WorkspaceCreateFileOperation"];
 }
 
+BOOL FSNOperationRemovesFromSource(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceDestroyOperation]
+         || [operation isEqual: NSWorkspaceRecycleOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || [operation isEqual: @"WorkspaceRenameOperation"]
+         || [operation isEqual: @"WorkspaceemptyTrashOperation"];
+}
+
+BOOL FSNOperationAddsToDestination(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceCopyOperation]
+         || [operation isEqual: NSWorkspaceLinkOperation]
+         || [operation isEqual: NSWorkspaceDuplicateOperation]
+         || [operation isEqual: FSNWorkspaceCreateAliasOperation]
+         || [operation isEqual: NSWorkspaceRecycleOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || [operation isEqual: @"WorkspaceRenameOperation"]
+         || [operation isEqual: @"WorkspaceCreateDirOperation"]
+         || [operation isEqual: @"WorkspaceCreateFileOperation"];
+}
+
+BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
+                                 NSArray **removed, NSArray **arrived)
+{
+  NSString *operation = [info objectForKey: @"operation"];
+  NSString *source = [info objectForKey: @"source"];
+  NSString *destination = [info objectForKey: @"destination"];
+  NSArray *files = [info objectForKey: @"files"];
+  NSArray *removedFiles = files;
+  NSArray *arrivedFiles = files;
+
+  if ([operation isEqual: @"WorkspaceRenameOperation"])
+    {
+      removedFiles = [NSArray arrayWithObject: [source lastPathComponent]];
+      arrivedFiles = [NSArray arrayWithObject: [destination lastPathComponent]];
+      source = [source stringByDeletingLastPathComponent];
+      destination = [destination stringByDeletingLastPathComponent];
+    }
+  else if ([operation isEqual: NSWorkspaceRecycleOperation])
+    {
+      /* The trash can give an item a new name; "files" has those. */
+      removedFiles = [info objectForKey: @"origfiles"];
+    }
+
+  *removed = ([folder isEqual: source] && FSNOperationRemovesFromSource (operation)
+              && removedFiles != nil) ? removedFiles : [NSArray array];
+  *arrived = ([folder isEqual: destination] && FSNOperationAddsToDestination (operation)
+              && arrivedFiles != nil) ? arrivedFiles : [NSArray array];
+  return [folder isEqual: source] || [folder isEqual: destination];
+}
+
+NSPoint FSNScrollPositionOfView(NSView *view)
+{
+  NSRect visible = [view visibleRect];
+  NSRect all = [view bounds];
+
+  return NSMakePoint (NSMinX (visible) - NSMinX (all),
+                      [view isFlipped] ? NSMinY (visible) - NSMinY (all)
+                                       : NSMaxY (all) - NSMaxY (visible));
+}
+
+void FSNScrollViewToPosition(NSView *view, NSPoint position)
+{
+  NSScrollView *scroll = [view enclosingScrollView];
+  NSClipView *clip = [scroll contentView];
+  NSRect all = [view bounds];
+  NSSize visible = [clip bounds].size;
+  CGFloat x, top, y;
+
+  if (clip == nil)
+    {
+      return;
+    }
+  x = MIN (MAX (position.x, 0), MAX (NSWidth (all) - visible.width, 0));
+  top = MIN (MAX (position.y, 0), MAX (NSHeight (all) - visible.height, 0));
+  y = [view isFlipped] ? NSMinY (all) + top : NSMaxY (all) - top - visible.height;
+  [clip scrollToPoint: [clip constrainScrollPoint: NSMakePoint (NSMinX (all) + x, y)]];
+  [scroll reflectScrolledClipView: clip];
+}
+
 NSString *FSNUnusedName(NSString *name, NSString *folder)
 {
   NSFileManager *fm = [NSFileManager defaultManager];
@@ -764,10 +847,44 @@ double myrintf(double a)
 }
 
 
+NSUInteger
+FSNModifierFlagsAfterEvent(NSEvent *event, NSUInteger previous)
+{
+  switch ([event type])
+    {
+      case NSLeftMouseDown:
+      case NSLeftMouseUp:
+      case NSLeftMouseDragged:
+      case NSRightMouseDown:
+      case NSRightMouseUp:
+      case NSRightMouseDragged:
+      case NSOtherMouseDown:
+      case NSOtherMouseUp:
+      case NSOtherMouseDragged:
+      case NSMouseMoved:
+      case NSKeyDown:
+      case NSKeyUp:
+      case NSFlagsChanged:
+        return [event modifierFlags] & NSDeviceIndependentModifierFlagsMask;
+      default:
+        return previous;
+    }
+}
+
+/* The keys held now, as the last event that carried them told. */
+static NSUInteger
+FSNCurrentModifierFlags(void)
+{
+  static NSUInteger flags = 0;
+
+  flags = FSNModifierFlagsAfterEvent([NSApp currentEvent], flags);
+  return flags;
+}
+
 BOOL
 FSNLinkDropCreatesAlias(void)
 {
-  NSUInteger flags = [NSEvent modifierFlags];
+  NSUInteger flags = FSNCurrentModifierFlags();
 
   return (flags & NSCommandKeyMask) && (flags & NSAlternateKeyMask);
 }
@@ -784,8 +901,11 @@ FSNLinkDropOperation(void)
 
 NSDragOperation dragOperationForCurrentModifierFlags(void)
 {
-  NSUInteger flags = [NSEvent modifierFlags];
+  return FSNDragOperationForModifierFlags(FSNCurrentModifierFlags());
+}
 
+NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags)
+{
   /* Command+Alternate → Alias drop; the destination still negotiates
    * NSDragOperationLink, FSNLinkDropOperation() tells the two apart. */
   if ((flags & NSCommandKeyMask) && (flags & NSAlternateKeyMask))
@@ -805,6 +925,58 @@ NSDragOperation dragOperationForCurrentModifierFlags(void)
 
   /* No relevant modifier → let caller apply volume-based default */
   return NSDragOperationMove;
+}
+
+BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath)
+{
+  return ([[NSFileManager defaultManager] isWritableFileAtPath: fromPath] == NO
+          || pathsAreOnSameVolume(fromPath, toPath) == NO);
+}
+
+NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy)
+{
+  if (keysAsk & NSDragOperationMove)
+    {
+      return mustCopy ? NSDragOperationCopy : NSDragOperationMove;
+    }
+  if (keysAsk & NSDragOperationCopy)
+    {
+      return NSDragOperationCopy;
+    }
+  return NSDragOperationLink;
+}
+
+NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings)
+{
+  NSFileManager *mgr = [NSFileManager defaultManager];
+  NSString *ext = [name pathExtension];
+  NSString *base = [name stringByDeletingPathExtension];
+  NSString *first = [strings localizedStringForKey: @"%@ copy" value: @"" table: nil];
+  NSString *numbered = [strings localizedStringForKey: @"%@ copy %lu" value: @"" table: nil];
+  NSString *candidate;
+  NSUInteger count = 1;
+
+  /* ".profile" is all name: its "extension" would leave nothing before it. */
+  if ([base length] == 0)
+    {
+      base = name;
+      ext = @"";
+    }
+  while (1)
+    {
+      candidate = (count == 1)
+        ? [NSString stringWithFormat: first, base]
+        : [NSString stringWithFormat: numbered, base, (unsigned long)count];
+      if ([ext length])
+        {
+          candidate = [candidate stringByAppendingPathExtension: ext];
+        }
+      if ([mgr fileExistsAtPath: [dir stringByAppendingPathComponent: candidate]] == NO)
+        {
+          return candidate;
+        }
+      count++;
+    }
 }
 
 NSImage *
@@ -1404,6 +1576,39 @@ NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale)
           [bitmap setColor: c atX: x y: y];
         }
     }
+
+  /* Its size in points, so that it covers its window exactly. */
+  [bitmap setSize: size];
+  image = AUTORELEASE ([[NSImage alloc] initWithSize: size]);
+  [image setBackgroundColor: [NSColor clearColor]];
+  [image addRepresentation: bitmap];
+
+  return image;
+}
+
+NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), void *info)
+{
+  NSInteger w = MAX (1, (NSInteger)lrint(size.width * scale));
+  NSInteger h = MAX (1, (NSInteger)lrint(size.height * scale));
+  NSImage *canvas;
+  NSImage *image;
+  NSBitmapImageRep *bitmap;
+  NSAffineTransform *zoom = [NSAffineTransform transform];
+
+  /* An image locked for focus has one pixel per point here, so a canvas
+   * as many points big as the window has pixels gets the window's pixel
+   * density; drawing into a bitmap graphics context drew nothing. */
+  canvas = AUTORELEASE ([[NSImage alloc] initWithSize: NSMakeSize(w, h)]);
+  [canvas setBackgroundColor: [NSColor clearColor]];
+  [canvas lockFocus];
+  [NSGraphicsContext saveGraphicsState];
+  [zoom scaleXBy: w / size.width yBy: h / size.height];
+  [zoom concat];
+  draw(info);
+  [NSGraphicsContext restoreGraphicsState];
+  bitmap = AUTORELEASE ([[NSBitmapImageRep alloc] initWithFocusedViewRect:
+    NSMakeRect(0, 0, w, h)]);
+  [canvas unlockFocus];
 
   /* Its size in points, so that it covers its window exactly. */
   [bitmap setSize: size];

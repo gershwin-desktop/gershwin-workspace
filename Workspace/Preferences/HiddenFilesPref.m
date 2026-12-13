@@ -62,8 +62,7 @@ if (sz.height < 0) sz.height = 0
   self = [super init];
   
   if (self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
-    } else {
+		if ([NSBundle loadNibNamed: nibName owner: self]) {
       NSArray *hpaths;
       NSArray *selection;
       FSNode *node;

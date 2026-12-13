@@ -48,7 +48,7 @@ hover menuitem "Label"
 wait until menuitem "Green"
 click menuitem "Green"
 wait until not exists menuitem "Label"
-shell "python3 -c 'import os,sys; d=os.getxattr(sys.argv[1], sys.argv[2]); sys.exit(0 if ((d[9] >> 1) & 7) == 2 else 1)' /tmp/uitest-menus-${home}/Labelled.txt user.com.apple.FinderInfo"
+shell "sh ${testdir}/Fixtures/finder_label_is.sh /tmp/uitest-menus-${home}/Labelled.txt 2"
 
 # 2. Clean Up By from the window's own context menu acts on this window.
 #    The order is read from the icons' places on screen.

@@ -234,7 +234,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 #else
   /* Linux and the kqueue BSDs react to a real mount-table change instead
    * of ticking: a background NSThread blocks in poll()/kevent() until the
-   * kernel reports one, or until -stopWatching writes to watcherStopPipe. */
+   * kernel reports one, or until -stopWatching closes watcherStopPipe's write end. */
   int watcherStopPipe[2];
   BOOL watcherThreadRunning;
   NSCondition *watcherDoneCondition;

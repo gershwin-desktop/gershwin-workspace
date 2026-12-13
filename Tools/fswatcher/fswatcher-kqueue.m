@@ -570,23 +570,30 @@ static NSString *GWWatchedFileModified = @"GWWatchedFileModified";
   return AUTORELEASE (w);
 }
 
+/* The monitor thread drops a watcher whose path went away while a client
+ * may be dropping the same one. Only the caller that takes it out of the
+ * maps closes its descriptor: closed once already, the number may belong
+ * to a newer watch by then. */
 - (void)removeWatcher:(Watcher *)watcher
 {
-  NSString *path = [watcher watchedPath];
+  NSString *path = RETAIN ([watcher watchedPath]);
   int fd = [watcher watchDescriptor];
+  BOOL owned;
 
-  if (fd != -1) {
+  [watchersLock lock];
+  owned = (NSMapGet(watchDescrMap, (void *)(intptr_t)fd) == watcher);
+  if (owned) {
+    NSMapRemove(watchDescrMap, (void *)(intptr_t)fd);
+    NSMapRemove(watchers, path);
+  }
+  [watchersLock unlock];
+
+  if (owned && fd != -1) {
     struct kevent change;
     EV_SET(&change, fd, EVFILT_VNODE, EV_DELETE, 0, 0, 0);
     kevent(kq, &change, 1, NULL, 0, NULL);
     close(fd);
   }
-
-  RETAIN (path);
-  [watchersLock lock];
-  NSMapRemove(watchDescrMap, (void *)(intptr_t)fd);
-  NSMapRemove(watchers, path);
-  [watchersLock unlock];
   RELEASE (path);
 }
 

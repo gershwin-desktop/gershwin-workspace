@@ -114,6 +114,9 @@ extern const int FSNMaxLabelTextSize;
   // How deep the current layout pass has re-entered itself
   NSUInteger _tileDepth;
 
+  // The visible size the last layout pass was for
+  NSSize _tiledVisibleSize;
+
   NSImage *backgroundImage;  // Background image for spatial views
 
   FSNodeRep *fsnodeRep;
@@ -216,13 +219,14 @@ extern const int FSNMaxLabelTextSize;
 - (void)layoutIcons;
 
 /* Whether this view honors saved (.DS_Store/fdLocation) icon positions.
- * YES for position-honoring views (desktop, spatial); NO for the browser
- * icon view, which always auto-grids and reflows to the current width. */
+ * YES, the default, for the desktop and the icon view of folder windows,
+ * Spatial and Browsing alike, as Finder keeps icon positions per folder.  A
+ * view that answers NO always auto-grids and reflows to the current width. */
 - (BOOL)honorsSavedPositions;
 
 /* Map an icon CENTER in this view's coordinates <-> a DS_Store iloc
  * (top-left) center.  The base view is bottom-left and flips about the
- * reference height; a flipped (spatial) view overrides both to the identity. */
+ * reference height; for a flipped (folder window) view both are the identity. */
 - (NSPoint)ilocCenterForViewCenter:(NSPoint)center;
 - (NSPoint)viewCenterForIlocCenter:(NSPoint)iloc;
 
@@ -322,6 +326,11 @@ extern const int FSNMaxLabelTextSize;
    operation has run and the watcher reports them. */
 - (void)recordDropPositionsForFiles:(NSArray *)names atPoint:(NSPoint)winPoint;
 
+/* Duplicate the files of icons in this view's folder, each copy placed at
+   the view center in points with the same index - an Option-drag let go in
+   the icons' own window.  The originals stay where they are. */
+- (void)duplicateIcons:(NSArray *)icons toCenterPoints:(NSArray *)points;
+
 /* Whether a window of another application lies under the pointer, which ends
    a free-position icon move the same way one of our own windows does.  AppKit
    cannot tell ([NSApp windows] knows only our own windows, and the X11
@@ -361,7 +370,7 @@ extern const int FSNMaxLabelTextSize;
 - (void)animateIconsFromOldFrames:(NSDictionary *)oldFrames;
 
 /* Persist the auto-assigned positions of icons just added to an open window
- * (call after -tile).  Honor-gated and empty-safe; browser views no-op. */
+ * (call after -tile).  Honor-gated and empty-safe; a reflowing view no-ops. */
 - (void)persistStoredPositionsForIcons:(NSArray *)iconList;
 
 // DS_Store tag colors and comments support
@@ -495,6 +504,24 @@ extern const int FSNMaxLabelTextSize;
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender;
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender;
+
+/* What a drop of files from basePath does with the keys held now: Option
+   copies, Command links, both make an alias, none moves - or copies, when
+   the files cannot leave basePath or would change volume.  The view becomes
+   a drag target and remembers the answer for the drop.  A drag between
+   Workspace windows offers every operation, so the keys decide; the desktop
+   asks the same of its own view. */
+- (NSDragOperation)negotiateDropFromPath:(NSString *)basePath;
+
+/* The operation of the drop under way for the keys held now, which may have
+   changed since it was negotiated; NSDragOperationNone when the view is not
+   a drag target. */
+- (NSDragOperation)renegotiateDrop;
+
+/* The file operation the drop of files from source performs, as last
+   negotiated: files from the trash are put back. */
+- (NSString *)fileOperationForDropFromPath:(NSString *)source;
+
 
 - (BOOL)prepareForDragOperation:(id <NSDraggingInfo>)sender;
 

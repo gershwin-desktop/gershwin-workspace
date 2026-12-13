@@ -123,6 +123,13 @@ static BOOL hasLastExtents_ = NO;
      notification (network services arrive from a background thread) would
      otherwise make it message this freed viewer. */
   [sidebar viewerWillDeallocate];
+  /* So does the node view, which a defaults change still reloads, and its
+     reload reports to the viewer. */
+  [nodeView viewerWillDeallocate];
+  /* And the split view, which lays itself out again when the close
+     animation hold takes the toolbar off, or the window manager resizes
+     the closing window, and asks its delegate how. */
+  [split setDelegate: nil];
   [toolbarController invalidate];
   RELEASE (toolbarController);
 
@@ -315,6 +322,7 @@ static BOOL hasLastExtents_ = NO;
         }
       }
       dsGeometry = NSOffsetRect(dsGeometry, step * open, -step * open);
+      dsGeometry = contentRectFittingWorkArea(vwrwin, dsGeometry);
 
       if (dsGeometry.size.width > 0 && dsGeometry.size.height > 0) {
         

@@ -41,7 +41,6 @@
 #import "GWViewerBrowser.h"
 #import "GWViewerBrowserPreview.h"
 #import "GWViewerIconsView.h"
-#import "GWSpatialIconsView.h"
 #import "GWViewerListView.h"
 #import "GWX11SpatialPath.h"
 #import "GWViewer.h"
@@ -270,7 +269,8 @@ static BOOL hasLastExtents_ = NO;
     NSRect dsGeometry = NSZeroRect;  // Declare outside if block for later reference
     
     if (dsStoreInfo.loaded && dsStoreInfo.hasWindowFrame) {
-      dsGeometry = [dsStoreInfo gnustepWindowFrameForScreen:[NSScreen mainScreen]];
+      dsGeometry = contentRectFittingWorkArea(
+          vwrwin, [dsStoreInfo gnustepWindowFrameForScreen:[NSScreen mainScreen]]);
       
       // Validate geometry
       if (dsGeometry.size.width > 0 && dsGeometry.size.height > 0) {
@@ -327,7 +327,7 @@ static BOOL hasLastExtents_ = NO;
 
     if ([viewType isEqual: @"Icon"]) {
       [scroll setHasVerticalScroller: YES];
-      nodeView = [[GWSpatialIconsView alloc] initForViewer: self];
+      nodeView = [[GWViewerIconsView alloc] initForViewer: self];
 
     } else if ([viewType isEqual: @"List"]) {
       NSRect r = [[scroll contentView] bounds];
@@ -1362,7 +1362,7 @@ static BOOL hasLastExtents_ = NO;
     } else if ([requestedType isEqualToString:@"Icon"]) {
       [scroll setBorderType: NSNoBorder];
       [scroll setDrawsTopSeparator: YES];
-      nodeView = [[GWSpatialIconsView alloc] initForViewer: self];
+      nodeView = [[GWViewerIconsView alloc] initForViewer: self];
       [scroll setHasVerticalScroller: YES];
       ASSIGN (viewType, @"Icon");
 
@@ -1450,7 +1450,6 @@ static BOOL hasLastExtents_ = NO;
     [self updatePreviewPaneForCurrentType];
     [vwrwin display];
 
-  } else {
   }
 }
 

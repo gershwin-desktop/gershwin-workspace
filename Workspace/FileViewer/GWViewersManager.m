@@ -41,6 +41,7 @@
 #import "GWRecentFolders.h"
 #import "GWFolderViewOptions.h"
 #import "GWViewersManager.h"
+#import "GWKeyHandover.h"
 #import "GWViewer.h"
 #import "GWSpatialViewer.h"
 #import "GWViewerWindow.h"
@@ -117,10 +118,24 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   return result;
 }
 
+/* The viewers to walk for a change notification, each kept alive until the
+ * notification is handled. A viewer can call out to another process while
+ * it updates, and the next file system message is handled meanwhile: when
+ * that one closes the viewer, the manager's array, its only owner, would
+ * free it in the middle of the update. */
+static NSArray *
+GWViewersKeptAlive(NSArray *viewers)
+{
+  return [NSArray arrayWithArray: viewers];
+}
+
 @implementation GWViewersManager
 {
   NSRect pendingOpenAnimationRect;
   BOOL hasPendingOpenAnimationRect;
+  /* The viewer whose window gives way to one of the other kind: the same
+   * folder in the same place, so neither window animates. */
+  id viewerReplacedInPlace;
   GWOpenAnimationGate *openAnimationGate;
   BOOL openAnimationFollowsSheet;
 }
@@ -734,6 +749,14 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
 
 - (void)closeInvalidViewers:(NSArray *)vwrs
 {
+  [self closeViewers: vwrs forgetSettings: YES];
+}
+
+/* A folder that is gone takes its window settings with it. One on a volume
+ * that was ejected keeps them for when the volume comes back: a read-only
+ * disk has them nowhere else. */
+- (void)closeViewers:(NSArray *)vwrs forgetSettings:(BOOL)forget
+{
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
   NSUInteger i, j;
 
@@ -742,13 +765,13 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
       id viewer = [vwrs objectAtIndex: i];
       NSString *vpath = [[viewer baseNode] path];
       NSArray *watchedNodes = [viewer watchedNodes];
-      /* The node is gone: purge the prefs of both window kinds for the path
-       * (browser and spatial keys are separate since the key split). */
+      /* Both window kinds' prefs for the path (browser and spatial keys are
+       * separate since the key split). */
       NSString *keys[2] = { GWViewerPrefsKey(vpath, NO, nil, NO),
                             GWViewerPrefsKey(vpath, YES, nil, NO) };
       NSUInteger k;
 
-      for (k = 0; k < 2; k++)
+      for (k = 0; forget && k < 2; k++)
         {
           if ([defaults dictionaryForKey: keys[k]])
             [defaults removeObjectForKey: keys[k]];
@@ -1048,14 +1071,15 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   NSDictionary *opinfo = (NSDictionary *)[notif object];  
   NSMutableArray *viewersToClose = [NSMutableArray array];
   NSString *operation = [opinfo objectForKey: @"operation"];
-  int i;
+  NSArray *current = GWViewersKeptAlive(viewers);
+  NSUInteger i;
 
   /* Handle unmount operations: close all viewers on the unmounted volume */
   if ([operation isEqual: @"UnmountOperation"]) {
     NSString *unmountedPath = [opinfo objectForKey: @"unmounted"];
     if (unmountedPath) {
-      for (i = 0; i < [viewers count]; i++) {
-        id viewer = [viewers objectAtIndex: i];
+      for (i = 0; i < [current count]; i++) {
+        id viewer = [current objectAtIndex: i];
         if ([viewer invalidated] == NO) {
           NSString *viewerPath = [[viewer baseNode] path];
           if ([viewerPath isEqual: unmountedPath] || isSubpathOfPath(unmountedPath, viewerPath)) {
@@ -1064,13 +1088,13 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
           }
         }
       }
-      [self closeInvalidViewers: viewersToClose];
+      [self closeViewers: viewersToClose forgetSettings: NO];
       return;
     }
   }
 
-  for (i = 0; i < [viewers count]; i++) {
-    id viewer = [viewers objectAtIndex: i];
+  for (i = 0; i < [current count]; i++) {
+    id viewer = [current objectAtIndex: i];
     
     if ([viewer involvedByFileOperation: opinfo]) {
       if ([[viewer baseNode] willBeValidAfterFileOperation: opinfo] == NO) {
@@ -1091,7 +1115,8 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   NSDictionary *opinfo = (NSDictionary *)[notif object];  
   NSMutableArray *viewersToClose = [NSMutableArray array];
   NSString *operation = [opinfo objectForKey: @"operation"];
-  int i;
+  NSArray *current;
+  NSUInteger i;
 
   /* Handle unmount operations: close all viewers on the unmounted volume. */
   if ([operation isEqual: @"UnmountOperation"]) {
@@ -1102,8 +1127,9 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
     }
   }
     
-  for (i = 0; i < [viewers count]; i++) {
-    id viewer = [viewers objectAtIndex: i];
+  current = GWViewersKeptAlive(viewers);
+  for (i = 0; i < [current count]; i++) {
+    id viewer = [current objectAtIndex: i];
     FSNode *vnode = [viewer baseNode];
 
     if (([vnode isValid] == NO) && ([viewer invalidated] == NO)) {
@@ -1126,10 +1152,11 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   NSString *event = [info objectForKey: @"event"];
   NSString *path = [info objectForKey: @"path"];
   NSMutableArray *viewersToClose = [NSMutableArray array];
-  int i, j;
+  NSArray *current = GWViewersKeptAlive(viewers);
+  NSUInteger i, j;
 
-  for (i = 0; i < [viewers count]; i++) {
-    id viewer = [viewers objectAtIndex: i];
+  for (i = 0; i < [current count]; i++) {
+    id viewer = [current objectAtIndex: i];
     FSNode *node = [viewer baseNode];
     NSArray *watchedNodes = [viewer watchedNodes];
     
@@ -1383,7 +1410,7 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
 
   if ([viewersToClose count] > 0)
     {
-      [self closeInvalidViewers: viewersToClose];
+      [self closeViewers: viewersToClose forgetSettings: NO];
     }
 
   [vwCopy release];
@@ -1546,18 +1573,12 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
                            * mounted volume, which is still a valid location. */
                         }
                     }
-                  else
-                    {
-                    }
-                }
-              else
-                {
                 }
             }
         }
     }
 
-  [self closeInvalidViewers: viewersToClose];
+  [self closeViewers: viewersToClose forgetSettings: NO];
 
   /* Then reload sidebars for remaining viewers (use the same copy) */
   for (id viewer in viewersCopy)
@@ -1636,6 +1657,9 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
 
   id viewer = nil;
   NSRect inheritedFrame = NSZeroRect;
+  /* Read before the successor is made: it is made key as it is shown,
+   * which takes the key from the predecessor at once. */
+  BOOL oldWasFront = NO;
 
   /* Replace semantics: hand the predecessor's identity over BEFORE the
    * successor is created.  Removing it from `viewers` up front (kept alive by
@@ -1651,8 +1675,10 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
     [viewers removeObject: oldvwr];
 
     ow = [oldvwr win];
-    if (ow)
+    if (ow) {
       inheritedFrame = [ow frame];
+      oldWasFront = [ow isKeyWindow] || [ow isMainWindow];
+    }
   }
 
   if (vtype == SPATIAL) {
@@ -1695,6 +1721,13 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   if (oldvwr) {
     [oldvwr deactivate];
     RELEASE (oldvwr);
+    /* The old window takes the keyboard focus away with it: the new one
+     * asked for it before it was on screen, which the X server refuses.  The
+     * window manager then passes the focus to a window of its choosing (the
+     * Desktop), at times after the new window has had it. */
+    if (oldWasFront && [[viewer win] isKeyWindow]) {
+      GWHandKeyTo([viewer win]);
+    }
   }
 
   return viewer;
@@ -1710,12 +1743,19 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
   if (oldvwr == nil)
     return nil;
 
-  return [self viewerOfType: vtype
-                   showType: nil
-                    forNode: [oldvwr baseNode]
-              showSelection: YES
-             closeOldViewer: oldvwr
-                   forceNew: YES];
+  id viewer;
+
+  viewerReplacedInPlace = oldvwr;
+  hasPendingOpenAnimationRect = NO;
+  viewer = [self viewerOfType: vtype
+                     showType: nil
+                      forNode: [oldvwr baseNode]
+                showSelection: YES
+               closeOldViewer: oldvwr
+                     forceNew: YES];
+  viewerReplacedInPlace = nil;
+
+  return viewer;
 }
 
 - (void)setBehaviour:(NSString *)behaviour forViewer:(id)aviewer
@@ -1909,7 +1949,7 @@ static NSRect GWIconRepScreenRect(id rep, id nodeView,
  * rect makes the WindowManager fall back to a plain fade. */
 - (void)prepareCloseAnimationForViewer:(id)aviewer
 {
-  if (aviewer == nil) {
+  if (aviewer == nil || aviewer == viewerReplacedInPlace) {
     return;
   }
   FSNode *node = [aviewer baseNode];

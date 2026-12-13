@@ -458,9 +458,7 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
       } else {
         if (err == SQLITE_DONE) {
 
-          if ([self sendResults: reslines forQueryWithNumber: queryNumber]) {
-          } else {
-          }
+          [self sendResults: reslines forQueryWithNumber: queryNumber];
 
           break;
 
@@ -481,7 +479,6 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
   
     sqlite3_finalize(stmt);
     
-  } else {
   }
   
   if (postqueries) {
@@ -527,7 +524,6 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
         if (sqlite3_exec(db, [db_schema UTF8String], NULL, 0, &err) != SQLITE_OK) {
           sqlite3_free(err); 
           return NO;    
-        } else {
         }
       }
     } else {
@@ -553,10 +549,6 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
     performWriteQuery(db, @"PRAGMA count_changes = 0");
     performWriteQuery(db, @"PRAGMA synchronous = OFF");
     performWriteQuery(db, @"PRAGMA temp_store = MEMORY");
-  }
-
-  /* only to avoid a compiler warning */
-  if (0) {
   }
 
   return YES;

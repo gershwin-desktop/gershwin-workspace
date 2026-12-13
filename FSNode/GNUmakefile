@@ -12,9 +12,12 @@ FSNode_OBJC_FILES = \
          FSNIconLoader.m \
          FSNodeRep.m \
          FSNodeRepIcons.m \
+         FSNMountTable.m \
+         FSNContainerSupport.m \
          FSNBoundedCache.m \
          FSNAuthorization.m \
          FSNFunctions.m \
+         FSNCompositor.m \
          FSNKindNames.m \
          FSNTextCell.m \
          FSNBrowserCell.m \
@@ -45,6 +48,7 @@ FSNode_OBJC_FILES = \
           FSNLocationFile.m \
           FSNSpringLoader.m \
           FSNIconDragSession.m \
+          FSNDragPointer.m \
           GWThumbnailFormat.m \
           GWThumbnailPNG.m \
           GWThumbnailImage.m \
@@ -60,6 +64,7 @@ FSNode_HEADER_FILES = \
          FSNBoundedCache.h \
          FSNAuthorization.h \
          FSNFunctions.h \
+         FSNMountTable.h \
          FSNKindNames.h \
          FSNTextCell.h \
          FSNBrowserCell.h \
@@ -93,6 +98,7 @@ FSNode_HEADER_FILES = \
           FSNLocationFile.h \
           FSNSpringLoader.h \
           FSNIconDragSession.h \
+          FSNDragPointer.h \
           GWThumbnailFormat.h \
           GWThumbnailPNG.h \
           GWThumbnailImage.h \

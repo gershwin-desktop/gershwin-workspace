@@ -14,7 +14,8 @@ t_GWMountWatchStateDiff_OBJC_FILES += ../../Workspace/Desktop/GWMountWatchState.
 
 # GWVolumeID.m is Foundation-only too; link it directly so the test proves
 # the SHIPPED mount-table reader, not a copy of its logic.
-t_GWVolumeIDMountTable_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m
+t_GWVolumeIDMountTable_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
+                                     ../../FSNode/FSNMountTable.m
 
 # PrimaryMonitor.m (the primary-monitor rule shared with Menu) holds the
 # RandR query next to the pure functions under test, so it links libX11 and

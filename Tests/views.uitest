@@ -6,16 +6,21 @@
 # The sidebar exists only in browsing viewers, so the script switches the
 # default viewer type to Browsing, verifies, then restores it to Spatial.
 # Both switches pop a confirmation alert, which the script dismisses
-# explicitly with `invoke default button`. Runs on the home folder (like
-# window_placement.uitest): the root disk's icon layout is too heavy for repeated
-# view operations and can wedge the app.
+# explicitly with `invoke default button`. Runs on a scratch folder of its
+# own, so that what earlier windows on a shared folder (such as the home
+# folder) left behind cannot decide the kind of window it opens in.  The
+# folder sits in a scratch parent made afresh too: a folder's window kind is
+# kept in its parent's .DS_Store, which outlives the folder, so a run that
+# stopped with the window spatial would otherwise open it spatial in every
+# run after.
 #
 # View-mode switching (as Icons/List/Columns) is exercised by navigation.uitest
 # on spatial viewers; switching view modes inside a browsing viewer
 # intermittently wedges the app (pre-existing Workspace issue).
 #
 # Leaves the computer as it was found: the default viewer type is restored,
-# the sidebar is toggled off and back on, and the window is closed.
+# the sidebar is toggled off and back on, the window is closed and the
+# scratch folder removed.
 #
 # Run with: run_uitest Tests/views.uitest
 activate application "Workspace"
@@ -25,12 +30,18 @@ activate application "Workspace"
 # menu checkmark), so there is no alert to dismiss.
 select menu "View/View Behavior/Set Browsing as Default"
 
+if window "uitest-views-${home}"
+  close window "uitest-views-${home}"
+  wait until not exists window "uitest-views-${home}"
+end
+shell "rm -rf /tmp/uitest-views-${home}.d && mkdir -p /tmp/uitest-views-${home}.d/uitest-views-${home}/Folder && touch /tmp/uitest-views-${home}.d/uitest-views-${home}/file.txt"
+
 select menu "Go/Go to Folder..."
 wait until modal
-type "~"
+type "/tmp/uitest-views-${home}.d/uitest-views-${home}"
 press Return
-wait until window "${home}" timeout 15s
-assert window "${home}"
+wait until window "uitest-views-${home}" timeout 15s
+assert window "uitest-views-${home}"
 
 # A browsing window carries a sidebar; make sure it is showing before we test
 # toggling it (a previous run may have left it hidden).
@@ -44,21 +55,26 @@ assert sidebar
 # window must survive both toggles.
 select menu "View/Show Sidebar"
 wait until not sidebar
-assert window "${home}"
+assert window "uitest-views-${home}"
 select menu "View/Show Sidebar"
 wait until sidebar
-assert window "${home}"
+assert window "uitest-views-${home}"
 
 # The toolbar is not implemented yet: the menu item logs a "not implemented"
 # notice (non-blocking), so there is no alert to dismiss.
 select menu "View/Hide Toolbar"
-assert window "${home}"
+assert window "uitest-views-${home}"
+# Shown again before closing: a folder closed without a toolbar opens as a
+# spatial window next time.
+select menu "View/Show Toolbar"
+assert window "uitest-views-${home}"
 
 # Restore the default viewer type, then close the window. The confirmation
 # is non-blocking now, so there is no alert to dismiss.
 select menu "View/View Behavior/Set Spatial as Default"
 
-close window "${home}"
-wait until not exists window "${home}"
+close window "uitest-views-${home}"
+wait until not exists window "uitest-views-${home}"
+shell "rm -rf /tmp/uitest-views-${home}.d"
 
 log "sidebar toggling stable"

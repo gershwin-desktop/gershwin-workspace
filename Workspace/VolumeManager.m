@@ -15,6 +15,7 @@
 #import "FSNodeRep.h"
 #import "Desktop/GWDesktopManager.h"
 #import "Desktop/GWDesktopView.h"
+#import "GWToolPath.h"
 #import "GWUnmountHelper.h"
 #import "FileViewer/GWVolumeID.h"
 
@@ -121,69 +122,19 @@ static VolumeManager *sharedInstance = nil;
   [super dealloc];
 }
 
-- (NSString *)findToolInPath:(NSString *)toolName alternativeNames:(NSArray *)altNames
-{
-  /* Build list of all names to try */
-  NSMutableArray *allNames = [NSMutableArray arrayWithObject:toolName];
-  if (altNames) {
-    [allNames addObjectsFromArray:altNames];
-  }
-  
-  /* Try each name using 'which' to search actual PATH */
-  for (NSString *name in allNames) {
-    @try {
-      NSTask *whichTask = [[NSTask alloc] init];
-      [whichTask setLaunchPath:@"/usr/bin/which"];
-      [whichTask setArguments:@[name]];
-      
-      NSPipe *outPipe = [NSPipe pipe];
-      [whichTask setStandardOutput:outPipe];
-      [whichTask setStandardError:[NSPipe pipe]];
-      
-      [whichTask launch];
-      [whichTask waitUntilExit];
-      
-      if ([whichTask terminationStatus] == 0) {
-        NSData *data = [[outPipe fileHandleForReading] availableData];
-        NSString *result = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
-        result = [result stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        [whichTask release];
-        if ([result length] > 0 && [fm fileExistsAtPath:result]) {
-          return result;
-        }
-      }
-      [whichTask release];
-    } @catch (NSException *e) {
-    }
-  }
-  
-  /* Fallback: try standard locations if which failed */
-  NSArray *searchPaths = @[@"/usr/bin", @"/bin", @"/usr/local/bin", @"/opt/local/bin"];
-  for (NSString *name in allNames) {
-    for (NSString *path in searchPaths) {
-      NSString *toolPath = [path stringByAppendingPathComponent:name];
-      if ([fm fileExistsAtPath:toolPath]) {
-        return toolPath;
-      }
-    }
-  }
-  
-  return nil;
-}
-
 - (BOOL)isDarlingDmgAvailable
 {
-  return [self findToolInPath:@"darling-dmg" alternativeNames:nil] != nil;
+  return GWPathOfTool(@"darling-dmg") != nil;
 }
 
 - (BOOL)isApfsFuseAvailable
 {
-  return [self findToolInPath:@"apfs-fuse" alternativeNames:nil] != nil;
+  return GWPathOfTool(@"apfs-fuse") != nil;
 }
 
 - (BOOL)isFuseisoAvailable
 {
-  return [self findToolInPath:@"fuseiso" alternativeNames:nil] != nil;
+  return GWPathOfTool(@"fuseiso") != nil;
 }
 
 /* DMG mounting is provided by darling-dmg (HFS+/HFSX images) with apfs-fuse
@@ -503,22 +454,36 @@ static VolumeManager *sharedInstance = nil;
     [[FSNodeRep sharedInstance] addVolumeAt:mountPoint isDiskImage:isDiskImage];
     
     /* Notify the desktop view directly (critical for volume to appear on desktop) */
-    id gworkspace = [Workspace gworkspace];
-    if (!gworkspace) {
-    } else {
-      id desktopManager = [gworkspace desktopManager];
-      if (!desktopManager) {
-      } else {
-        id desktopView = [desktopManager desktopView];
-        if (!desktopView) {
-        } else if (![desktopView respondsToSelector:@selector(newVolumeMountedAtPath:)]) {
-        } else {
-          [desktopView newVolumeMountedAtPath: mountPoint];
-        }
-      }
+    id desktopView = [[[Workspace gworkspace] desktopManager] desktopView];
+    if ([desktopView respondsToSelector:@selector(newVolumeMountedAtPath:)]) {
+      [desktopView newVolumeMountedAtPath: mountPoint];
     }
   } @catch (NSException *e) {
   }
+}
+
+/* Shows a disk image just mounted and tells the viewers.  Mounts finish on
+ * a worker thread, but the notice goes to observers on the main thread:
+ * one of them forwards it to another process through a proxy that only
+ * the main thread may use. */
+- (void)announceDiskImageMountedAt:(NSString *)mountPoint
+{
+  NSString *parent = [mountPoint stringByDeletingLastPathComponent];
+
+  if (![NSThread isMainThread]) {
+    [self performSelectorOnMainThread:@selector(announceDiskImageMountedAt:)
+                           withObject:mountPoint
+                        waitUntilDone:NO];
+    return;
+  }
+
+  [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
+  [[NSNotificationCenter defaultCenter]
+    postNotificationName:@"GWFileSystemDidChangeNotification"
+                  object:@{@"operation": @"MountOperation",
+                           @"source": parent,
+                           @"destination": parent,
+                           @"files": @[[mountPoint lastPathComponent]]}];
 }
 
 /* performSelectorOnMainThread: target for the hop above - performSelector
@@ -648,17 +613,7 @@ static VolumeManager *sharedInstance = nil;
   [self recordMount:mountPoint pid:taskPid forImage:dmgPath];
 
   /* Register with desktop to show on desktop and in viewers */
-  [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-  /* Notify filesystem observers */
-  NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-  NSString *name = [mountPoint lastPathComponent];
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:@"GWFileSystemDidChangeNotification"
-                  object:@{@"operation": @"MountOperation",
-                          @"source": parent,
-                          @"destination": parent,
-                          @"files": @[name]}];
+  [self announceDiskImageMountedAt:mountPoint];
 }
 
 - (NSString *)mountDMGFile:(NSString *)dmgPath
@@ -677,11 +632,11 @@ static VolumeManager *sharedInstance = nil;
    * HFS+/HFSX; apfs-fuse is the fallback for APFS images. We only give up
    * (with a single combined alert) once both have failed or neither exists. */
   NSMutableArray *toolPaths = [NSMutableArray array];
-  NSString *darlingDmgPath = [self findToolInPath:@"darling-dmg" alternativeNames:nil];
+  NSString *darlingDmgPath = GWPathOfTool(@"darling-dmg");
   if (darlingDmgPath) {
     [toolPaths addObject:darlingDmgPath];
   }
-  NSString *apfsFusePath = [self findToolInPath:@"apfs-fuse" alternativeNames:nil];
+  NSString *apfsFusePath = GWPathOfTool(@"apfs-fuse");
   if (apfsFusePath) {
     [toolPaths addObject:apfsFusePath];
   }
@@ -742,7 +697,7 @@ static VolumeManager *sharedInstance = nil;
   
   
   NSTask *isoTask = [[NSTask alloc] init];
-  NSString *fuseisoPath = [self findToolInPath:@"fuseiso" alternativeNames:nil];
+  NSString *fuseisoPath = GWPathOfTool(@"fuseiso");
   if (!fuseisoPath) {
     [isoTask release];
     [self showErrorAlert:@"fuseiso tool not found"];
@@ -786,16 +741,7 @@ static VolumeManager *sharedInstance = nil;
 
       [self recordMount:mountPoint pid:taskPid forImage:isoPath];
 
-      [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-      NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-      NSString *name = [mountPoint lastPathComponent];
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:@{@"operation": @"MountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name]}];
+      [self announceDiskImageMountedAt:mountPoint];
 
       return mountPoint;
     } else {
@@ -824,16 +770,7 @@ static VolumeManager *sharedInstance = nil;
 
         [self recordMount:mountPoint pid:taskPid forImage:isoPath];
 
-        [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-        NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-        NSString *name = [mountPoint lastPathComponent];
-        [[NSNotificationCenter defaultCenter]
-          postNotificationName:@"GWFileSystemDidChangeNotification"
-                        object:@{@"operation": @"MountOperation",
-                                @"source": parent,
-                                @"destination": parent,
-                                @"files": @[name]}];
+        [self announceDiskImageMountedAt:mountPoint];
 
         [isoTask release];
         return mountPoint;
@@ -880,7 +817,7 @@ static VolumeManager *sharedInstance = nil;
   }
 
   if (isSquashFS) {
-    if (![self findToolInPath:@"squashfuse" alternativeNames:nil]) {
+    if (!GWPathOfTool(@"squashfuse")) {
       [self showErrorAlert:@"squashfuse is not installed.\n\nInstall it with:\n  apt install squashfuse"];
       return nil;
     }
@@ -900,8 +837,8 @@ static VolumeManager *sharedInstance = nil;
 
   NSTask *fuseTask = [[NSTask alloc] init];
   NSString *toolPath = isSquashFS
-    ? [self findToolInPath:@"squashfuse" alternativeNames:nil]
-    : [self findToolInPath:@"fuseiso" alternativeNames:nil];
+    ? GWPathOfTool(@"squashfuse")
+    : GWPathOfTool(@"fuseiso");
   if (!toolPath) {
     [fuseTask release];
     [self showErrorAlert:isSquashFS ? @"squashfuse not found" : @"fuseiso not found"];
@@ -945,16 +882,7 @@ static VolumeManager *sharedInstance = nil;
 
       [self recordMount:mountPoint pid:taskPid forImage:imagePath];
 
-      [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-      NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-      NSString *name = [mountPoint lastPathComponent];
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:@{@"operation": @"MountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name]}];
+      [self announceDiskImageMountedAt:mountPoint];
 
       [fuseTask release];
       return mountPoint;
@@ -985,16 +913,7 @@ static VolumeManager *sharedInstance = nil;
 
       [self recordMount:mountPoint pid:taskPid forImage:imagePath];
 
-      [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-      NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-      NSString *name = [mountPoint lastPathComponent];
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:@{@"operation": @"MountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name]}];
+      [self announceDiskImageMountedAt:mountPoint];
 
       [fuseTask release];
       return mountPoint;
@@ -1129,16 +1048,9 @@ static VolumeManager *sharedInstance = nil;
   }
   
   
-  /* Send will-unmount notification to grey out desktop icon */
   NSString *parent = [mountPath stringByDeletingLastPathComponent];
   NSString *name = [mountPath lastPathComponent];
-  NSDictionary *unmountInfo = @{ @"NSDevicePath": mountPath };
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:NSWorkspaceWillUnmountNotification
-                  object:[NSWorkspace sharedWorkspace]
-                userInfo:unmountInfo];
-  
-  
+
   /* Find the tracked volume for cleanup - the dictionaries can now also be
    * written by an async mount finishing on a background thread, so take a
    * consistent snapshot instead of iterating live state. */
@@ -1224,7 +1136,6 @@ static VolumeManager *sharedInstance = nil;
           }
         }
       }
-    } else {
     }
     
     if (directoryRemoved) {
@@ -1232,7 +1143,6 @@ static VolumeManager *sharedInstance = nil;
     } else {
       return NO;
     }
-  } else {
   }
   
   return NO;

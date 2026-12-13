@@ -31,8 +31,6 @@
 #import "GWThumbnailer.h"
 #import "GWThumbnailStore.h"
 
-static Thumbnailer *sharedThumbnailerInstance = nil;
-static NSInteger countInstances = 0;
 
 /* The automatic cleanup waits until startup is long over, then repeats at
  * most daily: the store only has to keep up with files that came and went,
@@ -43,17 +41,14 @@ static NSInteger countInstances = 0;
 /* The Software text chunk Workspace's entries carried in ~/.cache/thumbnails. */
 static NSString * const OldCacheSoftware = @"Gershwin Workspace";
 
-
+@interface Thumbnailer (Workers)
+- (void)startWorker:(SEL)worker forPath:(NSString *)path;
+- (void)workerDidFinishPath:(NSString *)path;
+@end
 
 @implementation Thumbnailer
 
-/* Immortal singleton — one Thumbnailer for the lifetime of the process.
-   retain/release/autorelease are no-ops (overridden below) so callers
-   like Workspace.m:2595 that do `[t release]` after sharedThumbnailer
-   don't trip the legacy release-counted dealloc whose partial-cleanup
-   branch left the singleton in a half-dead zombie state under
-   concurrent file-watch storms (e.g. pasting many files at once). */
-
+/* One Thumbnailer for the life of the process; callers do not own it. */
 + (Thumbnailer *)sharedThumbnailer
 {
   static Thumbnailer *instance = nil;
@@ -68,34 +63,6 @@ static NSString * const OldCacheSoftware = @"Gershwin Workspace";
   return instance;
 }
 
-- (id)retain                  { return self; }
-- (oneway void)release        { /* no-op: immortal singleton */ }
-- (id)autorelease             { return self; }
-- (NSUInteger)retainCount     { return NSUIntegerMax; }
-
-- (void)dealloc
-{
-  countInstances--;
-
-  if (countInstances < 0)
-  if (countInstances == 0)
-    {
-      [[NSNotificationCenter defaultCenter] removeObserver: self];
-
-      if (timer && [timer isValid])
-        [timer invalidate];
-  
-      RELEASE (thumbnailers);
-      RELEASE (extProviders);
-      RELEASE (store);
-      DESTROY (conn);
-      DESTROY (dictLock);
-      RELEASE (pathsInProcessing);
-      sharedThumbnailerInstance = nil;
-      [super dealloc];
-    }
-}
-
 - (id)init
 {
   self = [super init];
@@ -105,6 +72,7 @@ static NSString * const OldCacheSoftware = @"Gershwin Workspace";
       dictLock = [[NSLock alloc] init];
 
     pathsInProcessing = [[NSMutableArray alloc] init];
+    queuedRequests = [[NSMutableDictionary alloc] init];
 
     fm = [NSFileManager defaultManager];
     extProviders = [NSMutableDictionary new];
@@ -446,32 +414,13 @@ OldCacheDirectory(void)
 	object: nil
 	userInfo: info];
     }
-  [dictLock lock];
-  [pathsInProcessing removeObject:path];
-  [dictLock unlock];
+  [self workerDidFinishPath: path];
   [arp drain];
 }
 
 - (void)makeThumbnails:(NSString *)path
 {
-  /* Check-and-insert must be one atomic step under dictLock: two threads
-   * racing makeThumbnails: for the same path (several folders opened at
-   * once) must not both pass the containsObject: test and both detach a
-   * worker for it. */
-  [dictLock lock];
-  if ([pathsInProcessing containsObject:path])
-    {
-      [dictLock unlock];
-      return;
-    }
-  [pathsInProcessing addObject:path];
-  [dictLock unlock];
-  /* GNUstep thread, not libdispatch: a GCD worker thread running ObjC races
-   * the main thread's +load dispatch and crashes the app (GPF in libobjc's
-   * load_messages_insert) - the window_placement flake. */
-  [NSThread detachNewThreadSelector: @selector(_makeThumbnails:)
-                           toTarget: self
-                         withObject: path];
+  [self startWorker: @selector(_makeThumbnails:) forPath: path];
 }
 
 - (void)_removeThumbnails:(NSString *)path
@@ -521,32 +470,64 @@ OldCacheDirectory(void)
       }
   }
 
-  /* Always release the in-processing marker, even when there was nothing
-   * to remove - the old early return above left the path in
-   * pathsInProcessing forever, so a later removeThumbnails: for the same
-   * path silently became a permanent no-op. */
-  [dictLock lock];
-  [pathsInProcessing removeObject:path];
-  [dictLock unlock];
+  [self workerDidFinishPath: path];
   [arp drain];
 }
 
 
 - (void)removeThumbnails:(NSString *)path
 {
-  /* Same atomic check-and-insert as makeThumbnails:; see there. */
+  [self startWorker: @selector(_removeThumbnails:) forPath: path];
+}
+
+/* One worker per folder at a time, so a make and a remove of the same
+ * folder never interleave. A request for a busy folder is not dropped:
+ * the busy worker has already listed the folder, so a file created since
+ * would get no thumbnail, and a removal would not happen at all. It is
+ * kept and run when the worker is done; a later request replaces an
+ * earlier one, since only the latest wish for the folder counts. The
+ * check, the insert and the queueing are one step under dictLock. */
+- (void)startWorker:(SEL)worker forPath:(NSString *)path
+{
   [dictLock lock];
-  if ([pathsInProcessing containsObject:path])
+  if ([pathsInProcessing containsObject: path])
     {
+      [queuedRequests setObject: NSStringFromSelector(worker) forKey: path];
       [dictLock unlock];
       return;
     }
-  [pathsInProcessing addObject:path];
+  [pathsInProcessing addObject: path];
   [dictLock unlock];
-  /* GNUstep thread, not libdispatch; see makeThumbnails:. */
-  [NSThread detachNewThreadSelector: @selector(_removeThumbnails:)
-                           toTarget: self
-                         withObject: path];
+  /* GNUstep thread, not libdispatch: a GCD worker thread running ObjC races
+   * the main thread's +load dispatch and crashes the app (GPF in libobjc's
+   * load_messages_insert) - the window_placement flake. */
+  [NSThread detachNewThreadSelector: worker toTarget: self withObject: path];
+}
+
+/* Called by every worker on every way out, so the folder never stays
+ * marked busy and a queued request always gets its turn. */
+- (void)workerDidFinishPath:(NSString *)path
+{
+  NSString *queued;
+
+  [dictLock lock];
+  queued = [[[queuedRequests objectForKey: path] retain] autorelease];
+  if (queued != nil)
+    {
+      /* The folder stays marked busy for the queued worker. */
+      [queuedRequests removeObjectForKey: path];
+    }
+  else
+    {
+      [pathsInProcessing removeObject: path];
+    }
+  [dictLock unlock];
+  if (queued != nil)
+    {
+      [NSThread detachNewThreadSelector: NSSelectorFromString(queued)
+                               toTarget: self
+                             withObject: path];
+    }
 }
 
 - (BOOL)registerThumbnailData:(NSData *)data

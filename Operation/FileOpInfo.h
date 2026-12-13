@@ -132,6 +132,7 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
   NSMutableArray *completedItems;
   NSString *undoRole;
   BOOL undoReported;
+  BOOL operationEnded;
   int ref;
   
   NSMutableDictionary *operationDict;
@@ -313,6 +314,8 @@ typedef enum {
   NSString *destination;
   NSMutableArray *files;
   NSMutableArray *procfiles;
+  /* The name each entry of procfiles came from, at the same index. */
+  NSMutableArray *procorigfiles;
   NSMutableArray *doneitems;
   NSDictionary *fileinfo;
   NSString *filename;

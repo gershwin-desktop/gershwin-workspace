@@ -51,6 +51,7 @@
 /* Forward declaration for batch repositioning called on container (FSNIconsView) */
 @interface NSView (FSNIconContainerMethods)
 - (void)batchRepositionIcons:(NSArray *)icons toCenterPoints:(NSArray *)points;
+- (void)duplicateIcons:(NSArray *)icons toCenterPoints:(NSArray *)points;
 - (BOOL)foreignWindowIsUnderPointer;
 @end
 
@@ -1407,6 +1408,18 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   return YES;
 }
 
+/* A press on the image or the name may become a drag into the window in
+ * front; raised on the press, this window would cover the place the icon is
+ * dragged to.  It waits for the release instead, and a drag keeps it behind
+ * (see FSNIconDragSession).  The padding around the node is empty space to
+ * the user, so a press there raises the window at once. */
+- (BOOL)shouldDelayWindowOrderingForEvent:(NSEvent *)theEvent
+{
+  NSPoint selfloc = [self convertPoint: [theEvent locationInWindow] fromView: nil];
+
+  return [self pointIsOnNode: selfloc];
+}
+
 - (void)setFrame:(NSRect)frameRect
 {
   [super setFrame: frameRect];
@@ -1424,9 +1437,14 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   if (isSelected && !suppressSelectionDrawing)
     {
       /* The icon on a grey box that darkens what is behind it, and the
-       * name on a rounded plate of the selection color. */
-      [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.18] set];
-      [highlightPath fill];
+       * name on a rounded plate of the selection color.  The box belongs
+       * to the window the icon stands in: carried along, the icon is
+       * picked up from it. */
+      if (drawsDragLook == NO)
+        {
+          [[NSColor colorWithCalibratedWhite: 0.0 alpha: 0.18] set];
+          [highlightPath fill];
+        }
 
       if (nameEdited == NO)
         {
@@ -1492,7 +1510,19 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
         }
     }
 
-  if (isLocked == NO)
+  if (drawsDragLook)
+    {
+      /* The drag picture may be drawn at the window's pixel density
+       * (FSNDeviceImage), where compositing would copy the icon's pixels
+       * one to one and leave it that much too small. */
+      CGFloat fraction = isLocked ? 0.3 : (isOpened ? 0.5 : 1.0);
+
+      [drawicon drawAtPoint: icnPoint
+                   fromRect: NSZeroRect
+                  operation: NSCompositeSourceOver
+                   fraction: fraction];
+    }
+  else if (isLocked == NO)
     {
       if (isOpened == NO)
         {
@@ -1512,9 +1542,18 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
    * icon image, matching the label gating above. */
   if (decorated)
     {
-      if (isLeaf == NO)
-        [[object_getClass(self) branchImage] compositeToPoint: brImgBounds.origin
-                                                    operation: NSCompositeSourceOver];
+      if (isLeaf == NO && drawsDragLook)
+        {
+          [[object_getClass(self) branchImage] drawAtPoint: brImgBounds.origin
+                                                  fromRect: NSZeroRect
+                                                 operation: NSCompositeSourceOver
+                                                  fraction: 1.0];
+        }
+      else if (isLeaf == NO)
+        {
+          [[object_getClass(self) branchImage] compositeToPoint: brImgBounds.origin
+                                                      operation: NSCompositeSourceOver];
+        }
 
       // Draw tag color indicator (from DS_Store lclr or FinderInfo fdFlags).
       // Lazily check the metadata provider if no colour has been set yet.
@@ -1869,6 +1908,9 @@ static NSMutableDictionary *badgeIconsByPath = nil;
 /* Whether the selection is kept while another window has the focus. */
 - (BOOL)selectionIsInactive
 {
+  /* Picked up, the icon is in the hand, whichever window has the focus. */
+  if (drawsDragLook)
+    return NO;
   return [container respondsToSelector: @selector(drawsSelectionInactive)]
          && [container drawsSelectionInactive];
 }
@@ -2295,14 +2337,33 @@ static NSMutableDictionary *badgeIconsByPath = nil;
 	  || [self mouse: selfPoint inRect: labelRect]);
 }
 
-/* The icon as it draws itself now, on a transparent picture of its bounds. */
-- (NSImage *)imageOfCurrentLook
+- (NSImage *)dragLookImage
 {
-  NSRect b = [self bounds];
-  NSImage *image = AUTORELEASE ([[NSImage alloc] initWithSize: b.size]);
+  NSImage *image = AUTORELEASE ([[NSImage alloc] initWithSize: [self bounds].size]);
 
   [image setBackgroundColor: [NSColor clearColor]];
   [image lockFocus];
+  [self drawDragLook];
+  [image unlockFocus];
+
+  return image;
+}
+
+- (void)drawDragLook
+{
+  BOOL wasSelected = isSelected;
+  BOOL wasSuppressed = suppressSelectionDrawing;
+  NSRect b = [self bounds];
+
+  /* The flags are changed only around this one drawing, without asking for
+   * a redisplay: the icon on screen must not flicker.  What is dragged is
+   * selected, and its name keeps the selection plate: the solid plate also
+   * keeps the name legible over whatever the picture passes, where the
+   * window it travels in cannot blend the edges of bare letters. */
+  isSelected = YES;
+  suppressSelectionDrawing = NO;
+  drawsDragLook = YES;
+  [NSGraphicsContext saveGraphicsState];
   if ([self isFlipped])
     {
       NSAffineTransform *flip = [NSAffineTransform transform];
@@ -2312,30 +2373,10 @@ static NSMutableDictionary *badgeIconsByPath = nil;
       [flip concat];
     }
   [self drawRect: b];
-  [image unlockFocus];
-
-  return image;
-}
-
-- (NSImage *)dragLookImage
-{
-  BOOL wasSuppressed = suppressSelectionDrawing;
-  NSColor *plate = RETAIN (labelFrameColor);
-  NSImage *image;
-
-  /* The flags are changed only around this one drawing, without asking for
-   * a redisplay: the icon on screen must not flicker.  The name's plate is
-   * made solid: the picture travels in a window of its own, which without a
-   * compositor cannot show anything half transparent. */
-  suppressSelectionDrawing = YES;
-  ASSIGN (labelFrameColor, [[plate colorUsingColorSpaceName: NSCalibratedRGBColorSpace]
-                             colorWithAlphaComponent: 1.0]);
-  image = [self imageOfCurrentLook];
-  ASSIGN (labelFrameColor, plate);
-  RELEASE (plate);
+  [NSGraphicsContext restoreGraphicsState];
+  drawsDragLook = NO;
   suppressSelectionDrawing = wasSuppressed;
-
-  return image;
+  isSelected = wasSelected;
 }
 
 /* The flash before a folder springs open inverts the look it rests in - lit
@@ -2418,8 +2459,49 @@ static void FSNRedrawContainerRects(NSView *container, NSMutableArray *rects)
                                                 [[rects objectAtIndex: i] rectValue])];
 }
 
-/* Moves the dragged icons to their original frames offset by (dx, dy), as
- * far as FSNClampedGroupDelta lets the group leave the container.
+/* Where the icons dragged from frames by (dx, dy) come to rest: as far as
+ * FSNClampedGroupDelta lets the group leave the container. */
+static NSArray *FSNDroppedFrames(NSView *container, NSArray *frames, CGFloat dx, CGFloat dy)
+{
+  NSMutableArray *dropped = [NSMutableArray arrayWithCapacity: [frames count]];
+  NSRect group = NSZeroRect;
+  NSSize delta;
+  NSUInteger i;
+
+  for (i = 0; i < [frames count]; i++)
+    {
+      NSRect orig = [[frames objectAtIndex: i] rectValue];
+      group = (i == 0) ? orig : NSUnionRect(group, orig);
+    }
+  delta = FSNClampedGroupDelta(group, [container bounds], NSMakeSize(dx, dy));
+
+  for (i = 0; i < [frames count]; i++)
+    {
+      NSRect orig = [[frames objectAtIndex: i] rectValue];
+
+      [dropped addObject: [NSValue valueWithRect: NSOffsetRect(orig, delta.width, delta.height)]];
+    }
+  return dropped;
+}
+
+/* The centers of the frames FSNDroppedFrames gives: where the icons of a
+ * drop are placed, or their copies are. */
+static NSArray *FSNDroppedCenters(NSView *container, NSArray *frames, CGFloat dx, CGFloat dy)
+{
+  NSArray *dropped = FSNDroppedFrames(container, frames, dx, dy);
+  NSMutableArray *centers = [NSMutableArray arrayWithCapacity: [dropped count]];
+  NSUInteger i;
+
+  for (i = 0; i < [dropped count]; i++)
+    {
+      NSRect frm = [[dropped objectAtIndex: i] rectValue];
+
+      [centers addObject: [NSValue valueWithPoint: NSMakePoint(NSMidX(frm), NSMidY(frm))]];
+    }
+  return centers;
+}
+
+/* Moves the dragged icons to where FSNDroppedFrames puts them.
  *
  * Only the area each icon is leaving and the one it now covers is redrawn;
  * redisplaying the window would redraw every icon in it.
@@ -2427,33 +2509,34 @@ static void FSNRedrawContainerRects(NSView *container, NSMutableArray *rects)
 static void FSNMoveDraggedIcons(NSView *container, NSArray *dragged,
                                 NSArray *frames, CGFloat dx, CGFloat dy)
 {
+  NSArray *dropped;
   NSMutableArray *dirty;
-  NSRect group = NSZeroRect;
-  NSSize delta;
   NSUInteger i, count = [dragged count];
 
   if (count == 0 || container == nil)
     return;
 
-  for (i = 0; i < count; i++)
-    {
-      NSRect orig = [[frames objectAtIndex: i] rectValue];
-      group = (i == 0) ? orig : NSUnionRect(group, orig);
-    }
-  delta = FSNClampedGroupDelta(group, [container bounds], NSMakeSize(dx, dy));
-
+  dropped = FSNDroppedFrames(container, frames, dx, dy);
   dirty = [NSMutableArray arrayWithCapacity: count];
   for (i = 0; i < count; i++)
     {
       FSNIcon *ic = [dragged objectAtIndex: i];
-      NSRect orig = [[frames objectAtIndex: i] rectValue];
       NSRect was = [ic frame];
 
-      [ic setFrame: NSOffsetRect(orig, delta.width, delta.height)];
+      [ic setFrame: [[dropped objectAtIndex: i] rectValue]];
       [dirty addObject: [NSValue valueWithRect: NSUnionRect(was, [ic frame])]];
     }
 
   FSNRedrawContainerRects(container, dirty);
+}
+
+/* Icons let go in their own window, on no folder, are moved there - or,
+ * with Option alone held, duplicated there, as Duplicate would, with the
+ * copies at the drop point. */
+static NSDragOperation FSNRearrangeOperation(void)
+{
+  return (dragOperationForCurrentModifierFlags() == NSDragOperationCopy)
+    ? NSDragOperationCopy : NSDragOperationMove;
 }
 
 typedef struct
@@ -2566,10 +2649,26 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   return YES;
 }
 
+/* What letting go of the dragged icons on target does with the keys held
+ * now.  A folder of the same window can still be on another volume - a
+ * mount point, a volume on the desktop - and files that cannot go there are
+ * copied, as anywhere else they are dropped.  An application opens them. */
+- (NSDragOperation)localDropOperationOnIcon:(FSNIcon *)target
+{
+  NSDragOperation keysAsk = dragOperationForCurrentModifierFlags();
+
+  if ([[target node] isApplication])
+    {
+      return keysAsk;
+    }
+  return FSNDropOperationForKeys(keysAsk,
+                                 FSNDropMustCopy([[node path] stringByDeletingLastPathComponent],
+                                                 [[target node] path]));
+}
+
 /* File the dragged icons into the icon they were dropped on: hand them to it
- * if it is an application, otherwise run the operation the held modifiers
- * ask for.  Source and destination are in one folder, hence one volume, so a
- * plain drag always moves. */
+ * if it is an application, otherwise run what -localDropOperationOnIcon:
+ * says. */
 - (void)finishLocalDrop:(NSArray *)dragged onIcon:(FSNIcon *)target
 {
   NSMutableArray *paths = [NSMutableArray arrayWithCapacity: [dragged count]];
@@ -2582,19 +2681,18 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
     [target openDroppedPaths: paths];
   else
     [target fileDroppedPaths: paths
-		   operation: FSNOperationForDragMask(dragOperationForCurrentModifierFlags())];
+		   operation: FSNOperationForDragMask([self localDropOperationOnIcon: target])];
 }
 
 /* Icons dropped into another window stay hidden while their files move
  * away: showing them back at the old place first would look like the drop
  * had failed.  A copy or link leaves the originals, so they come back at
  * once; a move that did not happen - cancelled in its confirmation, or
- * refused - brings them back once there has been time for it. */
-- (void)revealIconsAfterDrop:(NSArray *)dragged accepted:(BOOL)accepted
+ * refused - brings them back once there has been time for it.  op is what
+ * the drop did, NSDragOperationNone when nothing took it. */
+- (void)revealIconsAfterDrop:(NSArray *)dragged operation:(NSDragOperation)op
 {
-  NSDragOperation op = dragOperationForCurrentModifierFlags();
-
-  if (accepted == NO || (op & (NSDragOperationCopy | NSDragOperationLink)))
+  if (op == NSDragOperationNone || (op & (NSDragOperationCopy | NSDragOperationLink)))
     {
       [self revealIconsStillPresent: dragged];
       return;
@@ -2644,7 +2742,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
    * left in the queue until the drag ends, every window the dragged icons
    * passed over kept whatever had been on the screen there. */
   NSUInteger mask = NSLeftMouseDraggedMask | NSLeftMouseUpMask | NSPeriodicMask
-    | NSAppKitDefinedMask;
+    | NSAppKitDefinedMask | NSFlagsChangedMask | NSKeyDownMask;
   FSNSpringLoader *loader = [FSNSpringLoader sharedLoader];
   FSNIconDragSession *session;
   NSView *home;
@@ -2698,11 +2796,12 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
   /* The icons travel in a window of their own from the start, over their
    * own view as over any other: drawn two ways - in the view here, in the
-   * window elsewhere - they changed looks on the way.  They themselves stay
-   * put until they are let go.  The first drag event is consumed by
-   * mouseDown's while-loop before we're called, so the picture is placed
-   * here. */
+   * window elsewhere - they changed looks on the way.  They leave their
+   * places meanwhile, so it is they that are carried and not a copy of
+   * them.  The first drag event is consumed by mouseDown's while-loop
+   * before we're called, so the picture is placed here. */
   [session followPointerAtScreenPoint: [win convertBaseToScreen: curLoc]];
+  [session hideIcons];
   {
     NSPoint seedEndLocal = [container convertPoint: curLoc fromView: nil];
 
@@ -2735,6 +2834,27 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
           [NSApp sendEvent: event];
           continue;
         }
+      /* Escape takes the drag back: the icons stay where they were. */
+      if ([event type] == NSKeyDown)
+        {
+          if ([[event charactersIgnoringModifiers] isEqualToString: @"\e"])
+            {
+              [NSEvent stopPeriodicEvents];
+              [session finish];
+              [session showIcons];
+              [dropTarget setDropHighlighted: NO];
+              [loader pointerLeftView: springIcon];
+              [loader dragEnded];
+              return;
+            }
+          continue;
+        }
+      /* A key that changes what letting go does is shown at once, with the
+       * pointer where it is. */
+      if ([event type] == NSFlagsChanged)
+        {
+          lastLoc = NSMakePoint(-1, -1);
+        }
 
       /* X11 delivers motion faster than it can be followed, so only the
        * newest position is acted on - but it is always acted on, even when the
@@ -2762,6 +2882,12 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
           if ([queued type] == NSLeftMouseUp)
             {
               pendingUp = queued;
+              break;
+            }
+          /* A key is dealt with on the next turn, after this position. */
+          if ([queued type] == NSKeyDown || [queued type] == NSFlagsChanged)
+            {
+              [NSApp postEvent: queued atStart: YES];
               break;
             }
           event = queued;
@@ -2821,6 +2947,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
         {
           [NSEvent stopPeriodicEvents];
           [session finish];
+          [session showIcons];
           [dropTarget setDropHighlighted: NO];
           [loader pointerLeftView: springIcon];
           [self startExternalDragOnEvent: firstEvent withMouseOffset: initialOffset];
@@ -2887,6 +3014,12 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
                           draggedPaths: [session paths]];
 
           [session followPointerAtScreenPoint: screen];
+          /* Rearranging moves the icons, or duplicates them; filing them
+           * into a folder does what the held keys ask for, or copies to
+           * another volume. */
+          [session showOperation: (dropTarget != nil)
+                                    ? [self localDropOperationOnIcon: dropTarget]
+                                    : FSNRearrangeOperation()];
           delta = NSMakeSize(localInContainer.x - startLocal.x,
                              localInContainer.y - startLocal.y);
           didMove = YES;
@@ -2912,12 +3045,15 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
   if ([session isAway])
     {
-      BOOL accepted;
+      NSDragOperation op = [session operation];
 
       /* Gone from here while their files move away; back if they do not. */
       [session hideIcons];
-      accepted = [session dropAtScreenPoint: [win convertBaseToScreen: curLoc]];
-      [self revealIconsAfterDrop: allIcons accepted: accepted];
+      if ([session dropAtScreenPoint: [win convertBaseToScreen: curLoc]] == NO)
+        {
+          op = NSDragOperationNone;
+        }
+      [self revealIconsAfterDrop: allIcons operation: op];
       return;
     }
 
@@ -2927,34 +3063,39 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
    * folder sprang open in stays open. */
   [loader dragDroppedInWindow: win];
 
-  /* Let go over a folder: the icons go back where they were and the files
-   * move into it.  A free-position drag never reaches the drag machinery, so
-   * this is the only place such a drop can be recognised. */
+  /* Let go over a folder: the files go into it, and the icons stay away
+   * while they do.  A free-position drag never reaches the drag machinery,
+   * so this is the only place such a drop can be recognised. */
   if (dropTarget)
     {
       [dropTarget setDropHighlighted: NO];
       [self finishLocalDrop: allIcons onIcon: dropTarget];
+      /* An application opens the files and leaves them where they are. */
+      [self revealIconsAfterDrop: allIcons
+                       operation: ([[dropTarget node] isApplication]
+                                   ? NSDragOperationNone
+                                   : [self localDropOperationOnIcon: dropTarget])];
       return;
     }
 
-  if (didMove && [container respondsToSelector: @selector(batchRepositionIcons:toCenterPoints:)])
+  if (didMove && FSNRearrangeOperation() == NSDragOperationCopy
+      && [container respondsToSelector: @selector(duplicateIcons:toCenterPoints:)])
+    {
+      [container duplicateIcons: allIcons
+                 toCenterPoints: FSNDroppedCenters(container, origFrames,
+                                                   delta.width, delta.height)];
+    }
+  else if (didMove
+           && [container respondsToSelector: @selector(batchRepositionIcons:toCenterPoints:)])
     {
       FSNMoveDraggedIcons(container, allIcons, origFrames,
                           delta.width, delta.height);
-      /* Batch-reposition all moved icons — tiles once, persists once.
-       * No legacy fallback: batchReposition is the only code path. */
-      NSUInteger i;
-      NSMutableArray *centers = [NSMutableArray arrayWithCapacity: [allIcons count]];
-      for (i = 0; i < [allIcons count]; i++)
-        {
-          FSNIcon *ic = [allIcons objectAtIndex: i];
-          NSRect frm = [ic frame];
-          NSPoint center = NSMakePoint(frm.origin.x + frm.size.width / 2.0,
-                                        frm.origin.y + frm.size.height / 2.0);
-          [centers addObject: [NSValue valueWithPoint: center]];
-        }
-      [container batchRepositionIcons: allIcons toCenterPoints: centers];
+      /* Tiles once and stores the positions once for all moved icons. */
+      [container batchRepositionIcons: allIcons
+                       toCenterPoints: FSNDroppedCenters(container, origFrames,
+                                                         delta.width, delta.height)];
     }
+  [session showIcons];
 }
 
 @end
@@ -2975,16 +3116,32 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
       if ([pb setPropertyList: selectedPaths forType: NSFilenamesPboardType])
 	{
+	  NSMutableArray *dragged = [NSMutableArray arrayWithObject: self];
 	  NSImage *dragIcon;
+	  NSRect group;
+	  NSPoint corner;
+	  NSUInteger i;
 
-	  if ([selectedPaths count] == 1)
+	  /* The icons themselves travel, with their names, as they stand in
+	   * the view - one or many. */
+	  if ([container respondsToSelector: @selector(selectedReps)])
 	    {
-	      dragIcon = icon;
+	      NSArray *sel = [container selectedReps];
+
+	      for (i = 0; i < [sel count]; i++)
+		{
+		  id rep = [sel objectAtIndex: i];
+
+		  if (rep != self && [rep isKindOfClass: [FSNIcon class]])
+		    {
+		      [dragged addObject: rep];
+		    }
+		}
 	    }
-	  else
-	    {
-	      dragIcon = [fsnodeRep multipleSelectionIconOfSize: iconSize];
-	    }
+	  dragIcon = FSNDragImageOfIcons(dragged, &group);
+	  /* The image is placed by its lower left corner in the window. */
+	  corner = NSMakePoint(NSMinX(group),
+			       [container isFlipped] ? NSMaxY(group) : NSMinY(group));
 
 	  /* Command+Alternate drags create Alias records - mark the drag
 	   * with the alias arrow so the user can tell it from a copy or
@@ -2997,13 +3154,13 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	  /* Check if all selected paths are mountpoints and notify the Dock */
 	  [self notifyDockAboutDragWithPaths: selectedPaths];
 
-	  [self dragImage: dragIcon
-		       at: icnPoint
-		   offset: offset
-		    event: event
-	       pasteboard: pb
-		   source: self
-		slideBack: slideBack];
+	  [[self window] dragImage: dragIcon
+				at: [container convertPoint: corner toView: nil]
+			    offset: offset
+			     event: event
+			pasteboard: pb
+			    source: self
+			 slideBack: slideBack];
 	}
     }
 }
@@ -3146,21 +3303,17 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       Class handlerClass = NSClassFromString(@"ISOWriteHandler");
 
 
-      if (!handlerClass) {
-      } else if ([handlerClass respondsToSelector:@selector(validationMessageForISODrop:ontoNode:)]) {
+      if ([handlerClass respondsToSelector:@selector(validationMessageForISODrop:ontoNode:)]) {
         NSString *diag = [handlerClass validationMessageForISODrop:droppedPath ontoNode:node];
         if (diag == nil) {
           isDragTarget = YES;
           return NSDragOperationCopy;
-        } else {
         }
       } else if ([handlerClass respondsToSelector: @selector(canHandleISODrop:ontoNode:)]) {
         if ([handlerClass canHandleISODrop: droppedPath ontoNode: node]) {
           isDragTarget = YES;
           return NSDragOperationCopy;
-        } else {
         }
-      } else {
       }
     }
 
@@ -3279,7 +3432,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	      for (j = 0; j < count; j++) {
 		NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		if ([[nd name] isEqual: fname])
+		if ([[nd lastPathComponent] isEqual: fname])
 		  {
 		    return NSDragOperationNone;
 		  }

@@ -32,6 +32,7 @@
 #import "FSNListRowModel.h"
 #import "FSNTextCell.h"
 #import "FSNFunctions.h"
+#import "FSNContainerSupport.h"
 #import "FSNMetadataProvider.h"
 #import "FSNLocationFile.h"
 #import "FSNIconLoader.h"
@@ -2876,30 +2877,26 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (NSDictionary *)readNodeInfo
 {
-  FSNode *infoNode = [self infoNode];
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [infoNode path]];
-  NSDictionary *nodeDict = [defaults dictionaryForKey: prefsname];
+  NSDictionary *nodeDict = FSNFolderViewSettings ([self infoNode]);
+  id entry;
 
-  if (nodeDict)
+  if (nodeDict == nil)
     {
-      id entry = [nodeDict objectForKey: @"hligh_table_col"];
-      hlighColId = entry ? [entry intValue] : hlighColId;
+      return nil;
+    }
 
-      entry = [nodeDict objectForKey: @"hligh_table_asc"];
-      sortAscending = entry ? [entry boolValue]
-                            : [self defaultAscendingForColumnType: hlighColId];
+  entry = [nodeDict objectForKey: @"hligh_table_col"];
+  hlighColId = entry ? [entry intValue] : hlighColId;
 
-      entry = [nodeDict objectForKey: @"ext_info_type"];
+  entry = [nodeDict objectForKey: @"hligh_table_asc"];
+  sortAscending = entry ? [entry boolValue]
+                        : [self defaultAscendingForColumnType: hlighColId];
 
-      if (entry)
-	{
-	  NSArray *availableTypes = [[FSNodeRep sharedInstance] availableExtendedInfoNames];
-
-	  if ([availableTypes containsObject: entry]) {
-	    ASSIGN (extInfoType, entry);
-	  }
-	}
+  entry = [[FSNodeRep sharedInstance]
+            validExtendedInfoName: [nodeDict objectForKey: @"ext_info_type"]];
+  if (entry)
+    {
+      ASSIGN (extInfoType, entry);
     }
 
   return nodeDict;
@@ -2907,51 +2904,38 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk
 {
-  CREATE_AUTORELEASE_POOL(arp);
   FSNode *infoNode = [self infoNode];
-  NSMutableDictionary *updatedInfo = nil;
+  NSMutableDictionary *updatedInfo = FSNFolderViewSettingsToChange (infoNode);
 
-  if ([infoNode isValid])
+  if (updatedInfo == nil)
     {
-      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [infoNode path]];
-
-      NSDictionary *prefs = [defaults dictionaryForKey: prefsname];
-      if (prefs)
-        updatedInfo = [prefs mutableCopy];
-      else
-        updatedInfo = [NSMutableDictionary new];
-
-      /* Widths the view fitted to its window are not the user's: kept,
-       * they would hold the folder at them in a window of any width. */
-      if ([self columnsAreAsFitted])
-        {
-          [updatedInfo removeObjectForKey: @"list_view_columns"];
-        }
-      else
-        {
-          [updatedInfo setObject: [self columnsDescription]
-                          forKey: @"list_view_columns"];
-        }
-
-      [updatedInfo setObject: [NSNumber numberWithInt: hlighColId]
-		      forKey: @"hligh_table_col"];
-
-      [updatedInfo setObject: [NSNumber numberWithBool: sortAscending]
-		      forKey: @"hligh_table_asc"];
-
-      if (extInfoType)
-	{
-	  [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
-	}
-
-      if (ondisk)
-        [defaults setObject: updatedInfo forKey: prefsname];
+      return nil;
     }
 
-  RELEASE (arp);
+  /* Widths the view fitted to its window are not the user's: kept,
+   * they would hold the folder at them in a window of any width. */
+  if ([self columnsAreAsFitted])
+    {
+      [updatedInfo removeObjectForKey: @"list_view_columns"];
+    }
+  else
+    {
+      [updatedInfo setObject: [self columnsDescription] forKey: @"list_view_columns"];
+    }
 
-  return (AUTORELEASE (updatedInfo));
+  [updatedInfo setObject: [NSNumber numberWithInt: hlighColId] forKey: @"hligh_table_col"];
+  [updatedInfo setObject: [NSNumber numberWithBool: sortAscending] forKey: @"hligh_table_asc"];
+
+  if (extInfoType)
+    {
+      [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
+    }
+
+  if (ondisk)
+    {
+      FSNSaveFolderViewSettings (updatedInfo, infoNode);
+    }
+  return updatedInfo;
 }
 
 - (void)reloadContents
@@ -3020,28 +3004,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (void)reloadFromNode:(FSNode *)anode
 {
-  if ([node isEqual: anode])
-    {
-      [self reloadContents];
-
-    }
-  else if ([node isSubnodeOfNode: anode])
-    {
-      NSArray *components = [FSNode nodeComponentsFromNode: anode toNode: node];
-      NSUInteger i;
-
-      for (i = 0; i < [components count]; i++)
-	{
-	  FSNode *component = [components objectAtIndex: i];
-
-	  if ([component isValid] == NO)
-	    {
-	      component = [FSNode nodeWithPath: [component parentPath]];
-	      [self showContentsOfNode: component];
-	      break;
-	    }
-	}
-    }
+  FSNReloadShownNodeFrom (self, node, anode);
 }
 
 - (FSNode *)baseNode
@@ -3080,114 +3043,59 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 - (void)nodeContentsDidChange:(NSDictionary *)info
 {
   NSString *operation = [info objectForKey: @"operation"];
-  NSString *source = [info objectForKey: @"source"];
-  NSString *destination = [info objectForKey: @"destination"];
-  NSArray *files = [info objectForKey: @"files"];
   NSString *ndpath = [node path];
-  BOOL needsreload = NO;
+  NSArray *removed, *arrived;
   NSUInteger i;
 
   [self stopRepNameEditing];
 
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
-    {
-      files = [NSArray arrayWithObject: [source lastPathComponent]];
-      source = [source stringByDeletingLastPathComponent];
-    }
-
-  if (([ndpath isEqual: source] == NO) && ([ndpath isEqual: destination] == NO))
+  if (FSNOperationChangesInFolder (info, ndpath, &removed, &arrived) == NO)
     {
       [self reloadContents];
       return;
     }
 
-  if ([ndpath isEqual: source])
+  for (i = 0; i < [removed count]; i++)
     {
-      if ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceDestroyOperation]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]) {
-
-	if ([operation isEqual: NSWorkspaceRecycleOperation]) {
-	  files = [info objectForKey: @"origfiles"];
-	}
-
-	for (i = 0; i < [files count]; i++)
-	  {
-	    NSString *fname = [files objectAtIndex: i];
-	    FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	    [self removeRepOfSubnode: subnode];
-	  }
-	needsreload = YES;
-      }
+      [self removeRepOfSubnode: [FSNode nodeWithRelativePath: [removed objectAtIndex: i]
+                                                       parent: node]];
     }
 
-  if ([operation isEqual: @"WorkspaceRenameOperation"])
+  for (i = 0; i < [arrived count]; i++)
     {
-      files = [NSArray arrayWithObject: [destination lastPathComponent]];
-      destination = [destination stringByDeletingLastPathComponent];
-    }
+      FSNode *subnode = [FSNode nodeWithRelativePath: [arrived objectAtIndex: i] parent: node];
+      FSNListViewNodeRep *rep = [self repOfSubnode: subnode];
 
-  if ([ndpath isEqual: destination]
-      && ([operation isEqual: NSWorkspaceMoveOperation]
-	  || [operation isEqual: NSWorkspaceCopyOperation]
-	  || [operation isEqual: NSWorkspaceLinkOperation]
-	  || [operation isEqual: NSWorkspaceDuplicateOperation]
-	  || [operation isEqual: @"WorkspaceCreateDirOperation"]
-	  || [operation isEqual: @"WorkspaceCreateFileOperation"]
-	  || [operation isEqual: NSWorkspaceRecycleOperation]
-	  || [operation isEqual: @"WorkspaceRenameOperation"]
-	  || [operation isEqual: @"WorkspaceRecycleOutOperation"]))
-    {
-
-      if ([operation isEqual: NSWorkspaceRecycleOperation])
+      if (rep)
 	{
-	  files = [info objectForKey: @"files"];
+	  [rep setNode: subnode];
 	}
-
-      for (i = 0; i < [files count]; i++)
+      else
 	{
-	  NSString *fname = [files objectAtIndex: i];
-	  FSNode *subnode = [FSNode nodeWithRelativePath: fname parent: node];
-	  FSNListViewNodeRep *rep = [self repOfSubnode: subnode];
-
-	  if (rep)
-	    {
-	      [rep setNode: subnode];
-	    }
-	  else
-	    {
-	      [self addRepForSubnode: subnode];
-	    }
+	  [self addRepForSubnode: subnode];
 	}
-      needsreload = YES;
     }
 
   [self checkLockedReps];
 
-  if (needsreload)
+  if ([removed count] > 0 || [arrived count] > 0)
     {
       [self sortNodeReps];
       [listView reloadData];
 
-      if ([[listView window] isKeyWindow])
+      if ([[listView window] isKeyWindow] && [arrived count] > 0
+          && ([operation isEqual: @"WorkspaceRenameOperation"]
+              || FSNOperationNamesArrival (operation)))
 	{
-	  if ([operation isEqual: @"WorkspaceRenameOperation"]
-	      || [operation isEqual: @"WorkspaceCreateDirOperation"]
-	      || [operation isEqual: @"WorkspaceCreateFileOperation"])
+	  NSString *fpath = [ndpath stringByAppendingPathComponent: [arrived objectAtIndex: 0]];
+	  FSNListViewNodeRep *rep = [self repOfSubnodePath: fpath];
+
+	  if (rep)
 	    {
-	      NSString *fname = [files objectAtIndex: 0];
-	      NSString *fpath = [destination stringByAppendingPathComponent: fname];
-	      FSNListViewNodeRep *rep = [self repOfSubnodePath: fpath];
+	      NSUInteger index = [nodeReps indexOfObjectIdenticalTo: rep];
 
-	      if (rep)
-		{
-		  NSUInteger index = [nodeReps indexOfObjectIdenticalTo: rep];
-
-		  [self selectReps: [NSArray arrayWithObject: rep]];
-		  [listView scrollRowToVisible: index];
-		}
+	      [self selectReps: [NSArray arrayWithObject: rep]];
+	      [listView scrollRowToVisible: index];
 	    }
 	}
     }
@@ -3202,22 +3110,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
  * up selected, so the user sees at once what arrived. */
 - (void)selectItemsBroughtInBy:(NSDictionary *)opinfo
 {
-  NSString *destination = [opinfo objectForKey: @"destination"];
-
-  if ([destination isEqual: [node path]]
-      && FSNOperationSelectsArrivals ([opinfo objectForKey: @"operation"]))
-    {
-      NSArray *files = [opinfo objectForKey: @"files"];
-
-      [self selectRepsOfPaths: [destination stringsByAppendingPaths: files]];
-      [self scrollSelectionToVisible];
-      if ([files count] == 1
-          && FSNOperationNamesArrival ([opinfo objectForKey: @"operation"]))
-        {
-          [[FSNRenameController sharedController]
-            beginRenameOfRep: [[self selectedReps] lastObject] inHost: self];
-        }
-    }
+  FSNSelectItemsBroughtIn (self, [node path], opinfo);
 }
 
 - (void)watchedPathChanged:(NSDictionary *)info
@@ -3502,18 +3395,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (void)selectRepsOfPaths:(NSArray *)paths
 {
-  NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
-  NSUInteger i;
-
-  for (i = 0; i < [nodeReps count]; i++)
-    {
-      FSNListViewNodeRep *rep = [nodeReps objectAtIndex: i];
-
-      if ([paths containsObject: [[rep node] path]])
-	{
-	  [set addIndex: i];
-	}
-    }
+  NSIndexSet *set = FSNIndexesOfRepsAtPaths (nodeReps, paths);
 
   if ([set count])
     {
@@ -3620,22 +3502,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
    actually showing can fly: an item in another folder has no rect here. */
 - (NSArray *)flightSourcesForPaths:(NSArray *)paths
 {
-  NSMutableArray *matched = [NSMutableArray arrayWithCapacity: [paths count]];
-  NSUInteger i;
-
-  if (paths == nil)
-    return matched;
-
-  for (i = 0; i < [nodeReps count]; i++)
-    {
-      FSNListViewNodeRep *rep = [nodeReps objectAtIndex: i];
-      NSString *path = [[rep node] path];
-
-      if (path != nil && [paths containsObject: path])
-        [matched addObject: rep];
-    }
-
-  return [self flightSourcesForReps: matched];
+  return [self flightSourcesForReps:
+                 [nodeReps objectsAtIndexes: FSNIndexesOfRepsAtPaths (nodeReps, paths)]];
 }
 
 - (NSArray *)flightSourcesForReps:(NSArray *)reps
@@ -4082,7 +3950,7 @@ doCommandBySelector:(SEL)command
 		    {
 		      NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		      if ([[nd name] isEqual: fname]) {
+		      if ([[nd lastPathComponent] isEqual: fname]) {
 			return NSDragOperationNone;
 		      }
 		    }
@@ -4932,7 +4800,7 @@ doCommandBySelector:(SEL)command
 	      {
 		NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		if ([[nd name] isEqual: fname])
+		if ([[nd lastPathComponent] isEqual: fname])
 		  {
 		    return NSDragOperationNone;
 		  }
@@ -5105,6 +4973,9 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 - (void)superviewFrameChanged:(NSNotification *)notification;
 @end
 
+@interface FSNListView () <FSNSelectionKeyView>
+@end
+
 @implementation FSNListView
 
 - (void)superviewFrameChanged:(NSNotification *)notification
@@ -5168,35 +5039,14 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
 - (NSPoint)scrollPosition
 {
-  NSRect visible = [self visibleRect];
-  NSRect all = [self bounds];
-
-  return NSMakePoint(NSMinX(visible) - NSMinX(all),
-                     [self isFlipped] ? NSMinY(visible) - NSMinY(all)
-                                      : NSMaxY(all) - NSMaxY(visible));
+  return FSNScrollPositionOfView (self);
 }
 
 - (void)applySavedScroll
 {
-  NSScrollView *scroll = [self enclosingScrollView];
-  NSClipView *clip = [scroll contentView];
-  NSRect all = [self bounds];
-  NSSize visible = [clip bounds].size;
-  CGFloat x, top, y;
-
-  if (clip == nil)
-    {
-      return;
-    }
-
-  x = MIN (MAX (_savedScroll.x, 0), MAX (NSWidth (all) - visible.width, 0));
-  top = MIN (MAX (_savedScroll.y, 0), MAX (NSHeight (all) - visible.height, 0));
-  y = [self isFlipped] ? NSMinY (all) + top : NSMaxY (all) - top - visible.height;
-
   /* Not the user scrolling, so it must not end the hold on the position. */
   _applyingScroll = YES;
-  [clip scrollToPoint: [clip constrainScrollPoint: NSMakePoint (NSMinX (all) + x, y)]];
-  [scroll reflectScrolledClipView: clip];
+  FSNScrollViewToPosition (self, _savedScroll);
   _applyingScroll = NO;
 }
 
@@ -5646,32 +5496,17 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
   NSString *characters = [theEvent characters];
   NSUInteger flags = [theEvent modifierFlags];
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
-  unichar character = 0;
-
-  if ([characters length] > 0)
-    {
-      character = [characters characterAtIndex: 0];
-    }
+  unichar character = [characters length] ? [characters characterAtIndex: 0] : 0;
 
   switch (character)
     {
-    /* Paging, Home and End only scroll; the selection stays. */
-    case NSPageUpFunctionKey:
-    case NSPageDownFunctionKey:
-      [dsource stopRepNameEditing];
-      FSNScrollViewByPage(self, character == NSPageDownFunctionKey);
-      return;
-
-    case NSHomeFunctionKey:
-    case NSEndFunctionKey:
-      FSNScrollViewToEdge(self, character == NSHomeFunctionKey);
-      return;
-
     case NSUpArrowFunctionKey:
     case NSDownArrowFunctionKey:
       /* Command-Up and Command-Down open things, further up. */
       if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
+        {
+          break;
+        }
       if (flags & NSAlternateKeyMask)
         {
           [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
@@ -5694,7 +5529,9 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
       /* Command- and Control-arrows go back and forward in the window's
          history, further up. */
       if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
+        {
+          break;
+        }
       [dsource stopRepNameEditing];
       if (_sideArrowsMoveSelection)
         {
@@ -5710,59 +5547,12 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
                      recursively: (([theEvent modifierFlags] & NSAlternateKeyMask) != 0)];
       return;
 
-    case NSCarriageReturnCharacter:
-    case NSEnterCharacter:
-      {
-	NSArray *selected = [dsource selectedReps];
-
-	/* Return renames, as in the reference; opening is Command-Down and
-	   Command-O. */
-	if ([FSNRenamePolicy keyStartsRenaming: character
-				     modifiers: FSNSelectionModifiersFromEventFlags(flags)
-				selectionCount: [selected count]])
-	  {
-	    if ([[FSNRenameController sharedController]
-		  beginRenameOfRep: [selected lastObject] inHost: dsource] == NO)
-	      NSBeep();
-	    return;
-	  }
-	if (flags & (NSAlternateKeyMask | NSControlKeyMask))
-	  [dsource openSelectionInNewViewer: YES];
-	return;
-      }
-
-    /* Tab walks the names instead of leaving the view, as in the
-       reference, whose sidebar never takes the focus. */
-    case NSTabCharacter:
-    case NSBackTabCharacter:
-      if (flags & (NSCommandKeyMask | NSControlKeyMask))
-        break;
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model selectNextInNameOrder: (character == NSTabCharacter && extend == NO)];
-      }];
-      return;
-
-    case 0x01B: // Escape
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        [model resetTypeSelect];
-        return [model deselectAllItems];
-      }];
-      return;
-
     default:
+      if (FSNHandleContainerKey (self, dsource, theEvent))
+        {
+          return;
+        }
       break;
-    }
-
-  if (character >= 0x20 && character < 0xF700
-      && (flags & (NSCommandKeyMask | NSControlKeyMask)) == 0)
-    {
-      NSString *typed = characters;
-      NSTimeInterval when = [theEvent timestamp];
-
-      [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model typeSelect: typed atTime: when];
-      }];
-      return;
     }
 
   [super keyDown: theEvent];

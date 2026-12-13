@@ -224,7 +224,7 @@ FSNPlacementCellsForWidths(NSUInteger count, const CGFloat *fw,
  * view's content area (the DS_Store Iloc / FinderInfo fdLocation convention).
  * A view-center is the same point in the view's own coordinate space:
  *
- *   flipped view (top-left origin, e.g. GWSpatialIconsView): identity.
+ *   flipped view (top-left origin, e.g. GWViewerIconsView): identity.
  *   non-flipped view (bottom-left origin, e.g. the desktop):  (x, refHeight - y)
  *
  * refHeight is the view's own content height ([self bounds].size.height).

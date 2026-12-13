@@ -57,19 +57,16 @@
   return self;
 }
 
-/* The browser icon view auto-grids and reflows to the window width; it does
- * not honor or persist saved .DS_Store positions (those are for the spatial
- * view and the desktop). */
+- (void)viewerWillDeallocate
+{
+  viewer = nil;
+}
+
 /* Another application's window can cover this one, and AppKit does not see
    it; the window server does. */
 - (BOOL)foreignWindowIsUnderPointer
 {
   return GWForeignWindowIsUnderPointer();
-}
-
-- (BOOL)honorsSavedPositions
-{
-  return NO;
 }
 
 /* Laid out from the top, where the icons are read from.  Laid out from the

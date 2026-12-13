@@ -6,6 +6,7 @@
  */
 
 #import "GWUnmountHelper.h"
+#import "GWToolPath.h"
 #import <AppKit/AppKit.h>
 
 static NSString *GWTrimmedString(NSString *s)
@@ -20,33 +21,29 @@ static NSString *GWTrimmedString(NSString *s)
 
 + (NSString *)findSudoPath
 {
-  /* Resolve via PATH; do not hardcode absolute paths to binaries. */
-  return @"sudo";
+  return GWPathOfTool(@"sudo");
 }
 
 + (NSString *)pathOfHelperTool:(NSString *)name
 {
-  NSFileManager *fm = [NSFileManager defaultManager];
   NSString *bundled = [[NSBundle mainBundle] pathForResource:name
                                                       ofType:nil
                                                  inDirectory:@"../Tools"];
-  NSString *pathValue = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
 
-  if (bundled != nil && [fm isExecutableFileAtPath:bundled]) {
+  if (bundled != nil && [[NSFileManager defaultManager] isExecutableFileAtPath:bundled]) {
     return bundled;
   }
-  for (NSString *dir in [pathValue componentsSeparatedByString:@":"]) {
-    NSString *candidate;
+  return GWPathOfTool(name);
+}
 
-    if ([dir length] == 0) {
-      continue;
-    }
-    candidate = [dir stringByAppendingPathComponent:name];
-    if ([fm isExecutableFileAtPath:candidate]) {
-      return candidate;
-    }
++ (BOOL)unmountFUSEPath:(NSString *)path
+{
+  NSString *fusermount = GWPathOfTool(@"fusermount");
+
+  if (fusermount != nil) {
+    return [self runCommand:fusermount arguments:@[ @"-u", path ] output:NULL];
   }
-  return nil;
+  return [self runCommand:GWPathOfTool(@"umount") arguments:@[ path ] output:NULL];
 }
 
 + (BOOL)unmountAndEjectPath:(NSString *)mountPoint
@@ -94,17 +91,10 @@ static NSString *GWTrimmedString(NSString *s)
     return NO;
   }
   
-  if (devicePath) {
-  } else {
-  }
-
-  /* Tell interested views (Desktop) that this unmount is expected. */
-  NSDictionary *unmountInfo = [NSDictionary dictionaryWithObject:mountPoint forKey:@"NSDevicePath"];
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:NSWorkspaceWillUnmountNotification
-                  object:[NSWorkspace sharedWorkspace]
-                userInfo:unmountInfo];
-  
+  /* No will-unmount notice is posted here: the desktop and the viewers
+   * observe the workspace's own notification center, so a post on the
+   * default center reached nobody, and Workspace's callers tell the desktop
+   * view directly (workspaceWillUnmountVolumeAtPath:). */
   BOOL unmounted = NO;
   
   /* For eject, try NSWorkspace unmountAndEjectDeviceAtPath first */
@@ -116,34 +106,35 @@ static NSString *GWTrimmedString(NSString *s)
     if (unmounted) {
       return YES;
     }
-  } else {
   }
 
-  /* First try unmount without sudo (works for user-mounted volumes). */
+  /* First without sudo, which works for volumes the user mounted, then
+   * through sudo (askpass if configured via env) where it is installed. */
   NSString *lastOutput = nil;
-  unmounted = [self runCommand:@"umount" arguments:@[mountPoint] output:&lastOutput];
-  if (unmounted) {
+  NSString *umountPath = GWPathOfTool(@"umount");
+  NSString *sudoPath = [self findSudoPath];
+
+  if ([self runCommand:umountPath arguments:@[ mountPoint ] output:&lastOutput]) {
     return YES;
   }
-  if (GWTrimmedString(lastOutput)) {
+  if (sudoPath != nil
+      && [self runCommand:sudoPath
+                arguments:@[ @"-A", @"-E", @"umount", mountPoint ]
+                   output:&lastOutput]) {
+    return YES;
   }
 
-  /* Try with sudo umount command (askpass if configured via env). */
-  NSString *sudoPath = [self findSudoPath];
-  unmounted = [self runCommand:sudoPath arguments:@[@"-A", @"-E", @"umount", mountPoint] output:&lastOutput];
-  
-  if (unmounted) {
-    return YES;
-  }
-  
   /* A busy volume is forced only on request: forcing drops what open files
    * still hold. A lazy unmount ("-l") is never used, since it only hides a
    * volume that stays in use, and the medium could be pulled while written. */
   if (force) {
-    unmounted = [self runCommand:sudoPath
-                       arguments:@[ @"-A", @"-E", @"umount", @"-f", mountPoint ]
-                          output:&lastOutput];
-    if (unmounted) {
+    if ([self runCommand:umountPath arguments:@[ @"-f", mountPoint ] output:&lastOutput]) {
+      return YES;
+    }
+    if (sudoPath != nil
+        && [self runCommand:sudoPath
+                  arguments:@[ @"-A", @"-E", @"umount", @"-f", mountPoint ]
+                     output:&lastOutput]) {
       return YES;
     }
   }

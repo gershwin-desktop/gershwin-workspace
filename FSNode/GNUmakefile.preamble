@@ -21,5 +21,11 @@ ADDITIONAL_INSTALL_DIRS +=
 
 LIBRARIES_DEPEND_UPON += -lm
 
+# FSNCompositor.m asks the X server whether a compositing manager runs, and
+# FSNDragPointer.m draws the drag badges on the cursor theme's pointer.
+ifneq ($(findstring mingw,$(GNUSTEP_TARGET_OS)),mingw)
+  LIBRARIES_DEPEND_UPON += -lXcursor -lX11
+endif
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../InTreeLibraries.make

@@ -78,6 +78,8 @@
   BOOL isSelected;
   BOOL selectable;
   BOOL suppressSelectionDrawing;
+  /* Drawing the picture that travels with the pointer (-dragLookImage). */
+  BOOL drawsDragLook;
   /* The label colors in force while the selection is drawn inactive (grey),
    * when the text is drawn dark; saved to put back when it is active again. */
   BOOL labelColorOverridden;
@@ -188,8 +190,12 @@
 - (void)setDropHighlighted:(BOOL)flag;
 
 /* The picture of the icon that travels with the pointer while it is
- * dragged - full image, name on a solid plate, no selection plate. */
+ * dragged: the icon, and its name on the selection plate. */
 - (NSImage *)dragLookImage;
+
+/* Draws that picture into the current context, its bounds at the origin,
+ * at whatever pixel density the context has. */
+- (void)drawDragLook;
 
 - (void)tile;
 

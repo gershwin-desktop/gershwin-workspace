@@ -45,8 +45,7 @@ static NSString *nibName = @"DefSortOrderPref";
 {
 	self = [super init];
 	if(self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
-    } else {
+		if ([NSBundle loadNibNamed: nibName owner: self]) {
       RETAIN (prefbox);
       RELEASE (win);
 

@@ -37,6 +37,7 @@
 #import "FSNBrowserCell.h"
 #import "FSNIcon.h"
 #import "FSNIconLoader.h"
+#import "FSNContainerSupport.h"
 #import "FSNFunctions.h"
 #import "FSNBrowserLayout.h"
 #import "FSNIconsView.h"
@@ -1710,57 +1711,28 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
 - (NSDictionary *)readNodeInfo
 {
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [baseNode path]];
-  NSDictionary *nodeDict = [defaults dictionaryForKey: prefsname];
+  NSDictionary *nodeDict = FSNFolderViewSettings (baseNode);
+  NSString *ext = extInfoType;
 
   if (nodeDict) {
-    id entry = [nodeDict objectForKey: @"fsn_info_type"];
-    infoType = entry ? [entry intValue] : infoType;
-
-    if (infoType == FSNInfoExtendedType) {
-      DESTROY (extInfoType);
-      entry = [nodeDict objectForKey: @"ext_info_type"];
-
-      ASSIGN (extInfoType, [fsnodeRep validExtendedInfoName: entry]);
-
-      if (extInfoType == nil) {
-        infoType = FSNInfoNameType;
-      }
-    }
+    FSNReadFolderInfoType (nodeDict, &infoType, &ext);
+    ASSIGN (extInfoType, ext);
   }
-        
   return nodeDict;
 }
 
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk
 {
-  CREATE_AUTORELEASE_POOL(arp);
-  NSMutableDictionary *updatedInfo = nil;
+  NSMutableDictionary *updatedInfo = FSNFolderViewSettingsToChange (baseNode);
 
-  if ([baseNode isValid]) {
-    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-    NSString *prefsname = [NSString stringWithFormat: @"viewer_at_%@", [baseNode path]];
-
-    NSDictionary *prefs = [defaults dictionaryForKey: prefsname];
-    if (prefs)
-      updatedInfo = [prefs mutableCopy];
-    else
-      updatedInfo = [NSMutableDictionary new];
-
-    [updatedInfo setObject: [NSNumber numberWithInt: infoType]
-                    forKey: @"fsn_info_type"];
-
-    if (infoType == FSNInfoExtendedType)
-      [updatedInfo setObject: extInfoType forKey: @"ext_info_type"];
-
-    if (ondisk)
-      [defaults setObject: updatedInfo forKey: prefsname];
+  if (updatedInfo == nil) {
+    return nil;
   }
-      
-  RELEASE (arp);
-  
-  return (AUTORELEASE (updatedInfo));
+  FSNWriteFolderInfoType (updatedInfo, infoType, extInfoType);
+  if (ondisk) {
+    FSNSaveFolderViewSettings (updatedInfo, baseNode);
+  }
+  return updatedInfo;
 }
 
 - (void)reloadContents
@@ -1827,43 +1799,35 @@ static id<FSNPreviewProvider> previewProvider = nil;
   NSString *operation = [info objectForKey: @"operation"];
   NSString *source = [info objectForKey: @"source"];
   NSString *destination = [info objectForKey: @"destination"];
-  NSArray *files = [info objectForKey: @"files"];
-  
+  NSArray *removed, *files;
+  BOOL reloadedDestination = NO;
+
+  /* A rename names the item's paths; the columns show their folders. */
   if ([operation isEqual: @"WorkspaceRenameOperation"]) {
-    files = [NSArray arrayWithObject: [destination lastPathComponent]];
-    destination = [destination stringByDeletingLastPathComponent]; 
+    source = [source stringByDeletingLastPathComponent];
+    destination = [destination stringByDeletingLastPathComponent];
   }
+  FSNOperationChangesInFolder (info, destination, &removed, &files);
 
-  if ([operation isEqual: NSWorkspaceRecycleOperation]) {
-		files = [info objectForKey: @"origfiles"];
-  }	
+  if ([files count] > 0) {
+    FSNBrowserColumn *bc = [self columnWithPath: destination];
 
-  if ([operation isEqual: NSWorkspaceMoveOperation] 
-        || [operation isEqual: NSWorkspaceCopyOperation]
-        || [operation isEqual: NSWorkspaceLinkOperation]
-        || [operation isEqual: NSWorkspaceDuplicateOperation]
-        || [operation isEqual: @"WorkspaceCreateDirOperation"]
-        || [operation isEqual: @"WorkspaceCreateFileOperation"]
-        || [operation isEqual: NSWorkspaceRecycleOperation]
-        || [operation isEqual: @"WorkspaceRenameOperation"]
-			  || [operation isEqual: @"WorkspaceRecycleOutOperation"]) { 
-    FSNBrowserColumn *bc = [self columnWithPath: destination];        
-   
     if (bc) {
-      [self reloadFromColumn: bc];     
-      
+      [self reloadFromColumn: bc];
+      reloadedDestination = YES;
+
       if ([[self window] isKeyWindow]) {
         /* What was pasted, dropped, duplicated, put back or made comes
          * up selected, as in the other views. */
         BOOL selectCell = FSNOperationSelectsArrivals (operation);
 
-        if ([operation isEqual: @"WorkspaceRenameOperation"]) { 
+        if ([operation isEqual: @"WorkspaceRenameOperation"]) {
           NSString *newname = [files objectAtIndex: 0];
           NSString *newpath = [destination stringByAppendingPathComponent: newname];
-          
+
           selectCell = ([bc cellWithPath: newpath] != nil);
         }
-        
+
         if (selectCell) {
           [self selectCellsWithNames: files
                     inColumnWithPath: destination
@@ -1880,14 +1844,12 @@ static id<FSNPreviewProvider> previewProvider = nil;
     }
   }
 
-  if ([operation isEqual: NSWorkspaceMoveOperation]
-        || [operation isEqual: NSWorkspaceDestroyOperation]
-				|| [operation isEqual: NSWorkspaceRecycleOperation]
-				|| [operation isEqual: @"WorkspaceRecycleOutOperation"]
-				|| [operation isEqual: @"WorkspaceemptyTrashOperation"]) {
-    if ([self isShowingPath: source]) {
-      [self reloadFromColumnWithPath: source]; 
-    }
+  /* The source column needs its own reload only when it is not the one
+   * just reloaded, which would also drop the selection made there. */
+  if ((reloadedDestination == NO || [source isEqual: destination] == NO)
+      && FSNOperationRemovesFromSource (operation)
+      && [self isShowingPath: source]) {
+    [self reloadFromColumnWithPath: source];
   }
 }
 
@@ -2290,23 +2252,15 @@ static id<FSNPreviewProvider> previewProvider = nil;
    resolved is. */
 - (NSArray *)flightSourcesForPaths:(NSArray *)paths
 {
-  NSMutableArray *matched = [NSMutableArray arrayWithCapacity: [paths count]];
-  NSUInteger i, j;
-
-  if (paths == nil)
-    return matched;
+  NSMutableArray *matched = [NSMutableArray array];
+  NSUInteger i;
 
   for (i = 0; i < [columns count]; i++)
     {
       NSArray *cells = [[[columns objectAtIndex: i] cmatrix] cells];
 
-      for (j = 0; j < [cells count]; j++)
-        {
-          NSString *path = [[[cells objectAtIndex: j] node] path];
-
-          if (path != nil && [paths containsObject: path])
-            [matched addObject: [cells objectAtIndex: j]];
-        }
+      [matched addObjectsFromArray:
+                 [cells objectsAtIndexes: FSNIndexesOfRepsAtPaths (cells, paths)]];
     }
 
   return [self flightSourcesForCells: matched];

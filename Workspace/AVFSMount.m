@@ -4,6 +4,8 @@
  */
 
 #import "AVFSMount.h"
+#import "GWToolPath.h"
+#import "FileViewer/GWVolumeID.h"
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import <unistd.h>
@@ -91,89 +93,19 @@ static AVFSMount *sharedInstance = nil;
 
 #pragma mark - Tool Detection
 
-- (NSString *)findToolInPath:(NSString *)toolName
-{
-  /* Try using 'which' to find the tool */
-  NSTask *whichTask = [[NSTask alloc] init];
-  @try {
-    [whichTask setLaunchPath:@"/usr/bin/which"];
-    [whichTask setArguments:@[toolName]];
-    
-    NSPipe *outPipe = [NSPipe pipe];
-    [whichTask setStandardOutput:outPipe];
-    [whichTask setStandardError:[NSPipe pipe]];
-    
-    [whichTask launch];
-    [whichTask waitUntilExit];
-    
-    if ([whichTask terminationStatus] == 0) {
-      NSData *data = [[outPipe fileHandleForReading] availableData];
-      NSString *result = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
-      result = [result stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-      [whichTask release];
-      
-      NSFileManager *fm = [NSFileManager defaultManager];
-      if ([result length] > 0 && [fm fileExistsAtPath:result]) {
-        return result;
-      }
-    }
-    [whichTask release];
-  } @catch (NSException *e) {
-    [whichTask release];
-  }
-  
-  /* Fallback: try standard locations */
-  NSArray *searchPaths = @[@"/usr/bin", @"/bin", @"/usr/local/bin", @"/opt/local/bin"];
-  NSFileManager *fm = [NSFileManager defaultManager];
-  
-  for (NSString *path in searchPaths) {
-    NSString *toolPath = [path stringByAppendingPathComponent:toolName];
-    if ([fm fileExistsAtPath:toolPath]) {
-      return toolPath;
-    }
-  }
-  
-  return nil;
-}
-
 - (BOOL)isAvfsAvailable
 {
-  return [self findToolInPath:@"avfsd"] != nil;
+  return GWPathOfTool(@"avfsd") != nil;
 }
 
 #pragma mark - Daemon Management
 
 - (BOOL)isAvfsDaemonRunning
 {
-  /* Check if ~/.avfs is mounted by looking at /proc/mounts */
-  NSString *procMounts = @"/proc/mounts";
-  NSFileManager *fm = [NSFileManager defaultManager];
-  
-  if (![fm fileExistsAtPath:procMounts]) {
-    /* Not on Linux, try checking if the special avfsstat file exists */
-    NSString *avfsstatPath = [avfsBasePath stringByAppendingPathComponent:@"#avfsstat/version"];
-    return [fm fileExistsAtPath:avfsstatPath];
-  }
-  
-  NSError *readError = nil;
-  NSString *mountsContent = [NSString stringWithContentsOfFile:procMounts 
-                                                      encoding:NSUTF8StringEncoding 
-                                                         error:&readError];
-  if (!mountsContent) {
-    return NO;
-  }
-  
-  /* Look for a line containing "avfsd" and our mount path */
-  NSArray *lines = [mountsContent componentsSeparatedByString:@"\n"];
-  for (NSString *line in lines) {
-    if ([line containsString:@"avfsd"] && [line containsString:avfsBasePath]) {
-      avfsDaemonRunning = YES;
-      return YES;
-    }
-  }
-  
-  avfsDaemonRunning = NO;
-  return NO;
+  /* avfsd serves ~/.avfs for as long as the mount table lists it there. */
+  avfsDaemonRunning = [GWVolumeID mountEntryAtPath:avfsBasePath
+                                          inMounts:[GWVolumeID mountedFilesystems]] != nil;
+  return avfsDaemonRunning;
 }
 
 - (BOOL)ensureAvfsDaemonRunning
@@ -184,7 +116,7 @@ static AVFSMount *sharedInstance = nil;
   }
   
   /* Check if avfsd is available */
-  NSString *avfsdPath = [self findToolInPath:@"avfsd"];
+  NSString *avfsdPath = GWPathOfTool(@"avfsd");
   if (!avfsdPath) {
     return NO;
   }
@@ -256,7 +188,7 @@ static AVFSMount *sharedInstance = nil;
   }
   
   /* Try fusermount -u first */
-  NSString *fusermountPath = [self findToolInPath:@"fusermount"];
+  NSString *fusermountPath = GWPathOfTool(@"fusermount");
   if (fusermountPath) {
     NSTask *unmountTask = [[NSTask alloc] init];
     [unmountTask setLaunchPath:fusermountPath];
@@ -279,7 +211,7 @@ static AVFSMount *sharedInstance = nil;
   }
   
   /* Try umountavfs script as fallback */
-  NSString *umountavfsPath = [self findToolInPath:@"umountavfs"];
+  NSString *umountavfsPath = GWPathOfTool(@"umountavfs");
   if (umountavfsPath) {
     NSTask *unmountTask = [[NSTask alloc] init];
     [unmountTask setLaunchPath:umountavfsPath];

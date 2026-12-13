@@ -493,8 +493,10 @@ compareCellsForArrangement(id a, id b, void *context)
   [self decorateVisibleCells];
 }
 
-/* Every cell of the column by the name of its node, so a batch of names
-   is looked up without searching the rows once per name. */
+/* Every cell of the column by its file's name on disk, which file
+   operations and the watcher report (a special folder shows a translated
+   name), so a batch of names is looked up without searching the rows once
+   per name. */
 - (NSMutableDictionary *)cellsByName
 {
   NSArray *cells = [matrix cells];
@@ -506,7 +508,7 @@ compareCellsForArrangement(id a, id b, void *context)
     {
       FSNBrowserCell *cell = [cells objectAtIndex: i - 1];
 
-      [byName setObject: cell forKey: [[cell node] name]];
+      [byName setObject: cell forKey: [[cell node] lastPathComponent]];
     }
   return byName;
 }
@@ -903,7 +905,7 @@ compareCellsForArrangement(id a, id b, void *context)
       NSSet *wanted = [NSSet setWithArray: names];
 
       [matrix selectCellsInRows: [self rowsOfCellsPassingTest: ^BOOL(FSNBrowserCell *cell) {
-        return [wanted containsObject: [[cell node] name]];
+        return [wanted containsObject: [[cell node] lastPathComponent]];
       }]];
 
       if (act)
@@ -1065,7 +1067,7 @@ compareCellsForArrangement(id a, id b, void *context)
     {
       FSNBrowserCell *cell = [cells objectAtIndex: i];
 
-      if ([[[cell node] name] isEqual: name])
+      if ([[[cell node] lastPathComponent] isEqual: name])
 	return cell;
     }
 
@@ -1429,7 +1431,7 @@ compareCellsForArrangement(id a, id b, void *context)
 		{
 		  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		  if ([[nd name] isEqual: fname])
+		  if ([[nd lastPathComponent] isEqual: fname])
 		    {
 		      return NSDragOperationNone;
 		    }
@@ -1710,7 +1712,7 @@ compareCellsForArrangement(id a, id b, void *context)
 		{
 		  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
 
-		  if ([[nd name] isEqual: fname])
+		  if ([[nd lastPathComponent] isEqual: fname])
 		    {
 		      return NSDragOperationNone;
 		    }

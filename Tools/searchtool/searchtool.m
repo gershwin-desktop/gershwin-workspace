@@ -377,7 +377,6 @@
 		                     		   name: NSConnectionDidDieNotification
 		                   		 object: [ddbd connectionForProxy]];
                        
-    } else {
     }
   }
 }
@@ -419,7 +418,6 @@ int main(int argc, char** argv)
     if (srchtool) {
       [[NSRunLoop currentRunLoop] run];
     }
-  } else {
   }
   
   RELEASE (pool);  

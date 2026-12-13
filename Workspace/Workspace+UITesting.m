@@ -525,9 +525,7 @@ static NSMutableDictionary* _buildWindowDict(NSWindow *window)
       timestamp, _windowTitle, _elementText, LOG_BUFFER_SIZE];
     NSString *fullLog = [logHeader stringByAppendingString:logContents];
     
-    if (![fullLog writeToFile:logPath atomically:YES encoding:NSUTF8StringEncoding error:&error]) {
-    } else {
-    }
+    [fullLog writeToFile:logPath atomically:YES encoding:NSUTF8StringEncoding error:&error];
     
     /* Take screenshot */
     NSString *screenshotPath = [failureDir stringByAppendingPathComponent:@"screenshot.png"];

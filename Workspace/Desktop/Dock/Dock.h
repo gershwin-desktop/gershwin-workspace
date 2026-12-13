@@ -376,6 +376,11 @@ DockStyleFromValue(NSInteger value)
  * outlive the object without building a whole Dock. */
 - (void)stopLaunchRefreshThread;
 
+/* Stops the Dock's timers, its launch refresh thread and its services.
+ * They retain the Dock, so its -dealloc cannot be where they stop: the
+ * owner calls this before releasing it. */
+- (void)invalidate;
+
 /* Called by an icon that starts bouncing, so its app's first window is
  * looked for often enough to end the bounce right away. */
 - (void)iconStartedLaunching:(DockIcon *)icon;

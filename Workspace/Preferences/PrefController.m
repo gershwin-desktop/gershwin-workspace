@@ -56,8 +56,7 @@ static NSString *nibName = @"PrefWindow";
   self = [super init];
     
   if(self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
-    } 
+    [NSBundle loadNibNamed: nibName owner: self];
   }
   
   return self;

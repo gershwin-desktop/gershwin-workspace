@@ -332,6 +332,18 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
                                             value:value] autorelease];
 }
 
+/* A node holds at least one byte per record it claims: one that runs out
+ * first is corrupt, and with a count in the billions reading on would spin
+ * for minutes over nothing. */
+static void requireRecordInNode(DSBuddyBlock *block, uint32_t index, uint32_t count)
+{
+    if ([block bytesLeft] == 0) {
+        [NSException raise:NSInternalInconsistencyException
+                    format:@"DSStore: node claims %u records but ends after %u",
+                           count, index];
+    }
+}
+
 - (void)readBTreeNode:(DSBuddyBlock *)block
 {
     uint32_t nextNode = [block readUInt32];
@@ -345,6 +357,7 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
      * real entries and are kept. */
     if (nextNode != 0) {
         for (uint32_t i = 0; i < recordsCount; i++) {
+            requireRecordInNode(block, i, recordsCount);
             uint32_t childNum = [block readUInt32];
             if (childNum != 0) {
                 /* A child that revisits a block already on the path from
@@ -392,6 +405,7 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
         }
     } else {
         for (uint32_t i = 0; i < recordsCount; i++) {
+            requireRecordInNode(block, i, recordsCount);
             DSStoreEntry *entry = [self _readRecord:block];
             if (entry) {
                 [_entries addObject:entry];

@@ -1565,7 +1565,6 @@ static CGFloat desktopScaleFactor(void)
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSArray *sourcePaths;
   NSString *basePath;
   NSString *nodePath;
@@ -1609,7 +1608,7 @@ static CGFloat desktopScaleFactor(void)
       isDragTarget = YES;
       dragPoint = NSZeroPoint;
       DESTROY (dragIcon);
-      return NSDragOperationEvery;
+      return NSDragOperationMove;
     }
   if ([node isWritable] == NO)
     {
@@ -1657,38 +1656,14 @@ static CGFloat desktopScaleFactor(void)
             }
         }
     }
-  isDragTarget = YES;
-  forceCopy = NO;
   dragPoint = NSZeroPoint;
   DESTROY (dragIcon);
 
-  sourceDragMask = [sender draggingSourceOperationMask];
-
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      if ([[NSFileManager defaultManager] isWritableFileAtPath: basePath])
-	{
-	  return NSDragOperationMove;
-	}
-      forceCopy = YES;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      return NSDragOperationLink;
-    }
-
-  isDragTarget = NO;
-  return NSDragOperationNone;
+  return [self negotiateDropFromPath: basePath];
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
-  NSDragOperation sourceDragMask = [sender draggingSourceOperationMask];
   NSPoint dpoint = [sender draggingLocation];
 
   if (isDragTarget == NO)
@@ -1705,24 +1680,12 @@ static CGFloat desktopScaleFactor(void)
         ASSIGN (dragIcon, img);
     }
 
-  if (sourceDragMask & NSDragOperationMove)
+  /* Icons of the desktop dropped back on it are only put down elsewhere. */
+  if (dragLocalIcon)
     {
-      if (forceCopy)
-	{
-	  return NSDragOperationCopy;
-	}
       return NSDragOperationMove;
     }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      return NSDragOperationLink;
-    }
-
-  return NSDragOperationNone;
+  return [self renegotiateDrop];
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender
@@ -1747,12 +1710,10 @@ static CGFloat desktopScaleFactor(void)
 - (void)concludeDragOperation:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSMutableArray *sourcePaths;
   NSString *operation, *source;
   NSMutableArray *files;
   NSMutableDictionary *opDict;
-  NSString *trashPath;
   NSUInteger i;
 
   DESTROY (dragIcon);
@@ -1760,7 +1721,6 @@ static CGFloat desktopScaleFactor(void)
 
   isDragTarget = NO;
 
-  sourceDragMask = [sender draggingSourceOperationMask];
   pb = [sender draggingPasteboard];
 
   if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
@@ -1808,39 +1768,7 @@ static CGFloat desktopScaleFactor(void)
     }
 
   source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-
-  trashPath = [desktopApp trashPath];
-
-  if ([source isEqual: trashPath])
-    {
-      operation = @"WorkspaceRecycleOutOperation";
-    }
-  else
-    {
-      if (sourceDragMask & NSDragOperationMove)
-	{
-	  operation = NSWorkspaceMoveOperation;
-	}
-      else if (sourceDragMask & NSDragOperationCopy)
-	{
-	  operation = NSWorkspaceCopyOperation;
-	}
-      else if (sourceDragMask & NSDragOperationLink)
-	{
-	  operation = FSNLinkDropOperation();
-	}
-      else
-	{
-	  if ([[NSFileManager defaultManager] isWritableFileAtPath: source])
-	    {
-	      operation = NSWorkspaceMoveOperation;
-	    }
-	  else
-	    {
-	      operation = NSWorkspaceCopyOperation;
-	    }
-	}
-    }
+  operation = [self fileOperationForDropFromPath: source];
 
   files = [NSMutableArray array];
   for(i = 0; i < [sourcePaths count]; i++)

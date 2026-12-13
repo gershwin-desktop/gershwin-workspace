@@ -751,7 +751,6 @@
     // Schedule 10s fallback: if no window/connection appears but the
     // process hasn't exited, show the dock dot anyway.
     [self _scheduleLaunchDotFallbackForPath: path name: name];
-  } else {
   }
 }
 
@@ -1146,7 +1145,6 @@
       activeApplication = nil;
     }
     
-  } else {
   }
 }
 
@@ -1270,7 +1268,6 @@
   if (app) {
     [app setHidden: YES];
     [[dtopManager dock] appDidHide: path appName: name];
-  } else {
   }
 }
 
@@ -1324,7 +1321,6 @@
   if (app) {
     [app setHidden: NO];
     [[dtopManager dock] appDidUnhide: path appName: name];
-  } else {
   }
 }
 

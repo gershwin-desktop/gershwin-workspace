@@ -66,6 +66,32 @@ BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2);
 
 NSDragOperation dragOperationForCurrentModifierFlags(void);
 
+/* The keys held with @p event, or @p previous for an event that carries
+ * none (a timer tick, a window server notice).  +[NSEvent modifierFlags]
+ * cannot tell: this AppKit leaves it at 0. */
+NSUInteger FSNModifierFlagsAfterEvent(NSEvent *event, NSUInteger previous);
+
+/* What a drop does for the held keys: Alternate copies, Command links, both
+ * make an alias (a link, see FSNLinkDropCreatesAlias), none moves - unless
+ * the destination decides otherwise, as across volumes. */
+NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags);
+
+/* Whether files dropped from fromPath into toPath have to stay where they
+ * are: they cannot leave fromPath, or would go to another volume.  A drop
+ * the keys ask nothing of copies them then, as it moves them otherwise. */
+BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath);
+
+/* What a drop does that the held keys ask keysAsk of
+ * (dragOperationForCurrentModifierFlags()): Option copies and Command links
+ * in any case; no key moves, or copies when mustCopy. */
+NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy);
+
+/* The name a duplicate of name in dir gets: "name copy.ext", then
+ * "name copy 2.ext" and on, never one taken in dir.  The words come from
+ * the "%@ copy" and "%@ copy %lu" entries of strings, the bundle of the
+ * application that shows the names. */
+NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings);
+
 /* The file operation a link-flavoured drop should perform: a plain
  * Command drag creates a Unix symlink, Command+Alternate creates an
  * Alias record (issue #71). */
@@ -95,6 +121,16 @@ NSImage *FSNGitBadgedImage(NSImage *image, NSImage *logo);
  * compositor cannot show anything half transparent.  picture is drawn in
  * points; the result has the same size in points. */
 NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale);
+
+/* A picture size points big, drawn by draw(info) in points at scale device
+ * pixels per point, as a bitmap of the window's pixels in which every pixel
+ * keeps its alpha: for a window that is not opaque and that a compositor
+ * blends, so round edges stay smooth instead of being cut by a shape mask. */
+NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), void *info);
+
+/* YES while a compositing manager blends windows, so a window that is not
+ * opaque shows its own alpha rather than a shape mask. */
+BOOL FSNCompositingManagerRunning(void);
 
 /* Posted (object = the node's path, an NSString) by a decoration delegate when
  * an asynchronously-computed badge count becomes available.  Icon views
@@ -130,6 +166,29 @@ BOOL FSNOperationSelectsArrivals(NSString *operation);
  * names next: a new folder or file comes up with its name open for
  * typing. */
 BOOL FSNOperationNamesArrival(NSString *operation);
+
+/* Whether an operation takes its items out of its source folder. */
+BOOL FSNOperationRemovesFromSource(NSString *operation);
+
+/* Whether an operation puts items into its destination folder. */
+BOOL FSNOperationAddsToDestination(NSString *operation);
+
+/* What the operation of a file operation's info took out of the folder
+ * and brought into it, as names in that folder; empty arrays when it did
+ * neither. Returns whether the folder is the operation's source or
+ * destination at all. A rename gives the item's old and new paths, and
+ * items moved to the trash leave with the names in "origfiles". */
+BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
+                                 NSArray **removed, NSArray **arrived);
+
+/* How far a document view inside a scroll view is scrolled: the distance of
+ * the visible part's top left corner from the document's, whichever way the
+ * view is flipped. */
+NSPoint FSNScrollPositionOfView(NSView *view);
+
+/* Scroll a document view so that its visible part starts at a position
+ * FSNScrollPositionOfView gave, held inside the document. */
+void FSNScrollViewToPosition(NSView *view, NSPoint position);
 
 /* A name no item in the folder has: the name itself, else the name with
  * " 2", " 3" and so on after it, as copies are numbered.  For names

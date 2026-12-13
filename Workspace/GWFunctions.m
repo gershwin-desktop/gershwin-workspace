@@ -28,6 +28,8 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "GWFunctions.h"
+#import "FileViewer/GWViewerGeometry.h"
+#import "X11AppSupport.h"
 
 
 
@@ -205,6 +207,19 @@ NSRect frameRectForScreenContentRect(NSWindow *window, NSRect content)
   content.size.width /= scale;
   content.size.height /= scale;
   return [window frameRectForContentRect: content];
+}
+
+NSRect contentRectFittingWorkArea(NSWindow *window, NSRect content)
+{
+  NSScreen *screen = [NSScreen mainScreen];
+  NSRect area = [screen visibleFrame];
+
+  /* Without a published work area the screen less the menu bar is what
+   * there is to go by. */
+  [[GWX11WindowManager sharedManager] workAreaForScreenHeight: NSHeight([screen frame])
+                                                      outRect: &area];
+  return GWViewerContentRectFittingArea(
+      content, NSHeight(frameRectForScreenContentRect(window, content)) - NSHeight(content), area);
 }
 
 void GWProcessStartupRunLoop(NSTimeInterval delay)

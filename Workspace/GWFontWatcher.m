@@ -25,6 +25,7 @@
 
 #import <Foundation/Foundation.h>
 #import "GWFontWatcher.h"
+#import "GWToolPath.h"
 #import "Workspace.h"
 
 /* The GNUstep distributed notification that tells all running apps
@@ -155,27 +156,7 @@ NSString * const GWFontCacheDidChangeNotification = @"GWFontCacheDidChangeNotifi
 {
   _cacheUpdatePending = NO;
 
-  NSFileManager *fm = [NSFileManager defaultManager];
-  NSString *fcCachePath = nil;
-
-  /* Locate fc-cache.  Try the GNUstep system tools path first,
-     then fall back to a PATH search. */
-  NSArray *toolPaths = [NSArray arrayWithObjects:
-    @"/usr/bin/fc-cache",
-    @"/usr/local/bin/fc-cache",
-    @"/System/Library/Tools/fc-cache",
-    nil];
-
-  NSEnumerator *e = [toolPaths objectEnumerator];
-  NSString *candidate;
-  while ((candidate = [e nextObject]) != nil)
-    {
-      if ([fm isExecutableFileAtPath: candidate])
-        {
-          fcCachePath = candidate;
-          break;
-        }
-    }
+  NSString *fcCachePath = GWPathOfTool(@"fc-cache");
 
   if (fcCachePath == nil)
     {
