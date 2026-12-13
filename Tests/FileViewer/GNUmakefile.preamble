@@ -149,6 +149,9 @@ t_GWVolumeID_OBJC_FILES += ../../FSNode/FSNMountTable.m
 # t_GWCloseAnimationHold takes a real window's toolbar off.
 t_GWCloseAnimationHold_TOOL_LIBS += -lgnustep-gui
 
+# t_GWKeyHandover moves the key window between real windows.
+t_GWKeyHandover_TOOL_LIBS += -lgnustep-gui
+
 # t_GWViewerListViewViewer includes GWViewerListView.m and reloads a real
 # list view.
 t_GWViewerListViewViewer_INCLUDE_DIRS += -I../../Workspace/Desktop

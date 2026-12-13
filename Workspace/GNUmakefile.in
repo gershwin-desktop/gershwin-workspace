@@ -146,6 +146,7 @@ Desktop/Dock/DockMiniatureTile.m \
 Desktop/Dock/DockMiniatureWatcher.m \
  FileViewer/GWViewersManager.m \
  FileViewer/GWCloseAnimationHold.m \
+ FileViewer/GWKeyHandover.m \
  FileViewer/GWViewerBase.m \
  FileViewer/GWFolderViewOptions.m \
 ViewOptions/GWViewOptionsModel.m \

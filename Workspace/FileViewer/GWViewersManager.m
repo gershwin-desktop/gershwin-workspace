@@ -41,6 +41,7 @@
 #import "GWRecentFolders.h"
 #import "GWFolderViewOptions.h"
 #import "GWViewersManager.h"
+#import "GWKeyHandover.h"
 #import "GWViewer.h"
 #import "GWSpatialViewer.h"
 #import "GWViewerWindow.h"
@@ -1713,8 +1714,16 @@ GWViewersKeptAlive(NSArray *viewers)
   /* Close the predecessor only now that its replacement exists and is
    * shown, so focus hands over cleanly. */
   if (oldvwr) {
+    BOOL wasKey = [[oldvwr win] isKeyWindow];
+
     [oldvwr deactivate];
     RELEASE (oldvwr);
+    /* The old window takes the keyboard focus away with it, and the
+     * window manager may pass it on to another window (the Desktop) before
+     * the new one is on screen to take it. */
+    if (wasKey && [viewer win] != nil) {
+      GWHandKeyTo([viewer win]);
+    }
   }
 
   return viewer;
