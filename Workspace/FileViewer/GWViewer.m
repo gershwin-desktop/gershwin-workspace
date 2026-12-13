@@ -318,6 +318,7 @@ static BOOL hasLastExtents_ = NO;
         }
       }
       dsGeometry = NSOffsetRect(dsGeometry, step * open, -step * open);
+      dsGeometry = contentRectFittingWorkArea(vwrwin, dsGeometry);
 
       if (dsGeometry.size.width > 0 && dsGeometry.size.height > 0) {
         

@@ -270,7 +270,8 @@ static BOOL hasLastExtents_ = NO;
     NSRect dsGeometry = NSZeroRect;  // Declare outside if block for later reference
     
     if (dsStoreInfo.loaded && dsStoreInfo.hasWindowFrame) {
-      dsGeometry = [dsStoreInfo gnustepWindowFrameForScreen:[NSScreen mainScreen]];
+      dsGeometry = contentRectFittingWorkArea(
+          vwrwin, [dsStoreInfo gnustepWindowFrameForScreen:[NSScreen mainScreen]]);
       
       // Validate geometry
       if (dsGeometry.size.width > 0 && dsGeometry.size.height > 0) {

@@ -129,3 +129,15 @@ NSUInteger GWItemFlowSliderIndexAt(NSRect track, NSUInteger count, CGFloat x)
   share = MAX(0, MIN(1, (x - NSMinX(track)) / travel));
   return (NSUInteger)floor(share * (count - 1) + 0.5);
 }
+
+NSRect GWViewerContentRectFittingArea(NSRect content, CGFloat titleHeight, NSRect area)
+{
+  CGFloat maxHeight = NSHeight(area) - titleHeight;
+
+  content.size.width = MIN(NSWidth(content), NSWidth(area));
+  content.size.height = MIN(NSHeight(content), maxHeight);
+  content.origin.x = MAX(NSMinX(area), MIN(NSMinX(content), NSMaxX(area) - NSWidth(content)));
+  content.origin.y =
+      MAX(NSMinY(area), MIN(NSMinY(content), NSMinY(area) + maxHeight - NSHeight(content)));
+  return content;
+}

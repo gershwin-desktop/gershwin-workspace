@@ -82,6 +82,13 @@ NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, BOOL checkKey);
  * pixels, the unit X reports and viewer geometry is kept in. */
 NSRect frameRectForScreenContentRect(NSWindow *window, NSRect content);
 
+/* A viewer's stored content rect (screen pixels) fitted, with the window's
+ * title bar, into the work area the window manager keeps windows in: one
+ * that does not fit it shrinks by its own rule, and the window then fights
+ * it for its size.  A folder's window can have been stored on a larger
+ * screen. */
+NSRect contentRectFittingWorkArea(NSWindow *window, NSRect content);
+
 void GWProcessStartupRunLoop(NSTimeInterval delay);
 
 #endif

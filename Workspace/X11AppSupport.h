@@ -368,6 +368,11 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
 - (BOOL)contentRectFromXGeometry:(GWNativeWindowID)xwindow
                     screenHeight:(CGFloat)screenHeight
                         outRect:(NSRect *)outRect;
+/* The work area the WM keeps windows in (_NET_WORKAREA: the screen less
+ * the menu bar, the Dock and any other panel's strut) in GNUstep screen
+ * coords (bottom-left origin).  NO when the WM does not publish one.  See
+ * X11AppSupport.m. */
+- (BOOL)workAreaForScreenHeight:(CGFloat)screenHeight outRect:(NSRect *)outRect;
 /* Read the WM's real _NET_FRAME_EXTENTS for a client window.  The extents are
  * absent until the WM has framed the window, so callers must retry until this
  * returns YES.  See X11AppSupport.m. */
