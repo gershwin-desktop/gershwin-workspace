@@ -126,6 +126,10 @@ static BOOL hasLastExtents_ = NO;
   /* So does the node view, which a defaults change still reloads, and its
      reload reports to the viewer. */
   [nodeView viewerWillDeallocate];
+  /* And the split view, which lays itself out again when the close
+     animation hold takes the toolbar off, or the window manager resizes
+     the closing window, and asks its delegate how. */
+  [split setDelegate: nil];
   [toolbarController invalidate];
   RELEASE (toolbarController);
 
