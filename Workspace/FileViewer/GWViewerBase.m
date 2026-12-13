@@ -31,6 +31,15 @@
 #import "GWViewSettingsManager.h"
 #import "GWNavigationHistory.h"
 #import "GWStatusBarText.h"
+#import "GWAlignLogically.h"
+#import "GWFunctions.h"
+#import "X11AppSupport.h"
+#include <GNUstepGUI/GSDisplayServer.h>
+
+/* The decoration extents of the last window the WM framed in time: they
+   only change with the theme, so they stand in when the WM is slow. */
+static unsigned long lastExtents[4];
+static BOOL hasLastExtents = NO;
 
 @implementation GWViewerBase
 
@@ -577,6 +586,127 @@
 
   [vwrwin setMiniwindowImage: image];
   [vwrwin setMiniwindowTitle: [baseNode name]];
+}
+
+- (void)setPendingRestoreFrame:(NSRect)content
+{
+  pendingRestoreFrame = content;
+  hasPendingRestoreFrame = YES;
+  [vwrwin setFrame: frameRectForScreenContentRect(vwrwin, content) display: NO];
+}
+
+/* The X window of the viewer window; 0 before it exists and on Windows. */
+- (GWNativeWindowID)nativeWindowID
+{
+#ifndef _WIN32
+  GSDisplayServer *gsrv = GSServerForWindow(vwrwin);
+
+  if (gsrv == nil) {
+    gsrv = GSCurrentServer();
+  }
+  if (gsrv != nil) {
+    return (GWNativeWindowID)(uintptr_t)[gsrv windowDevice: [vwrwin windowNumber]];
+  }
+#endif
+  return 0;
+}
+
+- (BOOL)getMeasuredContentRect:(NSRect *)rect
+{
+  GWNativeWindowID xwin = [self nativeWindowID];
+  GWX11WindowManager *wm = [GWX11WindowManager sharedManager];
+
+  /* Only a mapped, WM-framed client window has a settled position: a ghost
+   * (never mapped) window or one caught mid-framing would otherwise be
+   * saved and poison the .DS_Store for every later open of the folder. */
+  return xwin != 0 && [wm windowIsMappedAndFramed: xwin]
+    && [wm contentRectFromXGeometry: xwin
+                       screenHeight: [[NSScreen mainScreen] frame].size.height
+                            outRect: rect];
+}
+
+/* Re-applies the saved content rect through GNUstep's own setFrame: now that
+ * the WM has framed the window and set _NET_FRAME_EXTENTS on it, GNUstep's
+ * frame math (styleoffsets: reads _NET_FRAME_EXTENTS first) is exact.  The
+ * frame set in init used the cached decoration offsets (correct position,
+ * size within a px) so the window maps and animates at its real geometry;
+ * this second pass corrects any residual offset error so the restore is
+ * pixel-exact, and because it happens while the birth animation is still
+ * playing the tiny correction is not visible.  setFrame: also keeps
+ * GNUstep's internal frame in sync with the real X client - a raw X
+ * placement would leave the two disagreeing. */
+- (void)applyPendingRestoreFrame
+{
+  GWNativeWindowID xwin = [self nativeWindowID];
+  unsigned long l = 0, r = 0, t = 0, b = 0;
+  int attempts = 0;
+  NSRect full = pendingRestoreFrame;
+
+  hasPendingRestoreFrame = NO;
+
+  /* The WM sets _NET_FRAME_EXTENTS asynchronously after framing the window,
+   * and can transiently set all-zero values (borders and titlebar not yet
+   * applied): zero top extents mean "not framed yet", so the retry keeps
+   * polling instead of snapping to a frame without a title bar. */
+  while (xwin != 0 && attempts < 20
+         && !([[GWX11WindowManager sharedManager] frameExtentsForWindow: xwin
+                                                                 outLeft: &l
+                                                                outRight: &r
+                                                                  outTop: &t
+                                                               outBottom: &b]
+              && t > 0)) {
+    [NSThread sleepForTimeInterval: 0.05];
+    attempts++;
+  }
+
+  if (xwin != 0 && attempts < 20 && t > 0) {
+    lastExtents[0] = l;
+    lastExtents[1] = r;
+    lastExtents[2] = t;
+    lastExtents[3] = b;
+    hasLastExtents = YES;
+  } else if (hasLastExtents == NO) {
+    NSLog(@"WARNING: frame extents missing for viewer window %@: "
+          @"xwin=%lu attempts=%d - restore not placed exactly",
+          vwrwin, (unsigned long)xwin, attempts);
+    return;
+  }
+
+  /* Leaving the init frame would vary it by the title bar between opens. */
+  full.origin.x -= (CGFloat)lastExtents[0];
+  full.origin.y -= (CGFloat)lastExtents[3];
+  full.size.width += (CGFloat)lastExtents[0] + (CGFloat)lastExtents[1];
+  full.size.height += (CGFloat)lastExtents[2] + (CGFloat)lastExtents[3];
+  [vwrwin setFrame: full display: YES];
+}
+
+- (void)showWindowAtRestoredFrame
+{
+  if ([vwrwin isMiniaturized]) {
+    [vwrwin deminiaturize: nil];
+  }
+
+  /* Arranged before the window is on screen, so it looks as though it had
+   * been arranged all along. */
+  if (arrangeLogicallyPending) {
+    arrangeLogicallyPending = NO;
+    [[GWAlignLogically sharedAligner] arrangeUnarrangedIconView: (FSNIconsView *)nodeView
+                                                      forFolder: [baseNode path]];
+  }
+
+  [vwrwin makeKeyAndOrderFront: nil];
+
+  /* Draw the content into the mapped window now, synchronously: the
+   * WindowManager starts the birth animation zoom as soon as the window is
+   * mapped and scales the client window's live drawable, and the extents
+   * retry below blocks the main thread, so the regular deferred draw would
+   * only come after the animation.  A draw before the window is mapped is
+   * useless: XGetImage on an unmapped window fails. */
+  [vwrwin display];
+
+  if (hasPendingRestoreFrame) {
+    [self applyPendingRestoreFrame];
+  }
 }
 
 @end

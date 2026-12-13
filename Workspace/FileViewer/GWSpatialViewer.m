@@ -46,9 +46,6 @@
 #import "GWViewer.h"
 #import "Workspace.h"
 #import "GWFunctions.h"
-#import "GWAlignLogically.h"
-#include <GNUstepGUI/GSDisplayServer.h>
-#import "X11AppSupport.h"
 #import "FSNodeRep.h"
 #import "FSNIcon.h"
 #import "FSNIconsView.h"
@@ -62,12 +59,6 @@
 #define MIN_W_HEIGHT 180
 
 @implementation GWSpatialViewer
-
-/* Last-known window decoration extents (left/right/top/bottom), learned from
- * the first window the WM framed, so later windows are corrected to the same
- * frame even when the WM is slow to set _NET_FRAME_EXTENTS. */
-static unsigned long lastExtents_[4];
-static BOOL hasLastExtents_ = NO;
 
 - (void)dealloc
 {
@@ -290,10 +281,7 @@ static BOOL hasLastExtents_ = NO;
          * after that.  Mapping during init would make the WindowManager read
          * the window before the birth property is written (a cross-connection
          * race), so the open animation would never play. */
-        pendingRestoreFrame = dsGeometry;
-        hasPendingRestoreFrame = YES;
-        [vwrwin setFrame: frameRectForScreenContentRect(vwrwin, dsGeometry)
-                 display: NO];
+        [self setPendingRestoreFrame: dsGeometry];
         geometryApplied = YES;
       }
     }
@@ -310,10 +298,7 @@ static BOOL hasLastExtents_ = NO;
        * cached decoration offsets, which are not populated before the first
        * window of a session has been framed, so the first open would lack the
        * title while every reopen had it (a 22px frame-constant failure). */
-      pendingRestoreFrame = content;
-      hasPendingRestoreFrame = YES;
-      [vwrwin setFrame: frameRectForScreenContentRect(vwrwin, content)
-               display: NO];
+      [self setPendingRestoreFrame: content];
     }
 
     /* Nothing stored about this window yet, so it is opened for the first
@@ -661,95 +646,11 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)activate
 {
-  /* Restore delegate — windowWillClose: sets it to nil, so without this
+  /* Restore delegate - windowWillClose: sets it to nil, so without this
    * windowDidBecomeKey: would never fire when the window is reused. */
   [vwrwin setDelegate: self];
 
-  if ([vwrwin isMiniaturized]) {
-    [vwrwin deminiaturize: nil];
-  }
-
-  /* Arranged before the window is on screen, so it looks as though it had
-   * been arranged all along. */
-  if (arrangeLogicallyPending) {
-    arrangeLogicallyPending = NO;
-    [[GWAlignLogically sharedAligner] arrangeUnarrangedIconView: (FSNIconsView *)nodeView
-                                                      forFolder: [baseNode path]];
-  }
-
-  [vwrwin makeKeyAndOrderFront: nil];
-
-  /* Re-apply the saved content rect through GNUstep's own setFrame: now that
-   * the WM has framed the window and set _NET_FRAME_EXTENTS on it, GNUstep's
-   * frame math (styleoffsets: reads _NET_FRAME_EXTENTS first) is exact.  The
-   * frame set in init used the cached decoration offsets (correct position,
-   * size within a px) so the window maps and animates at its real geometry;
-   * this second pass corrects any residual offset error so the restore is
-   * pixel-exact, and because it happens while the birth animation is still
-   * playing the tiny correction is not visible.  setFrame: also keeps
-   * GNUstep's internal frame in sync with the real X client - a raw X
-   * placement would leave the two disagreeing.  The WM sets the extents
-   * asynchronously after mapping, so retry briefly until they appear - never
-   * fall back to a guessed size. */
-  if (hasPendingRestoreFrame) {
-#ifndef _WIN32
-    Window xwin = 0;
-    GSDisplayServer *gsrv = GSServerForWindow(vwrwin);
-    if (!gsrv) gsrv = GSCurrentServer();
-    if (gsrv) {
-      void *winptr = [gsrv windowDevice:[vwrwin windowNumber]];
-      xwin = (Window)(uintptr_t)winptr;
-    }
-#else
-    GWNativeWindowID xwin = 0;
-#endif
-    unsigned long l = 0, r = 0, t = 0, b = 0;
-    int attempts = 0;
-    while (xwin != 0 && attempts < 20
-           && ![[GWX11WindowManager sharedManager] frameExtentsForWindow:xwin
-                                                                 outLeft:&l
-                                                                outRight:&r
-                                                                 outTop:&t
-                                                              outBottom:&b]) {
-      [NSThread sleepForTimeInterval: 0.05];
-      attempts++;
-    }
-    if (xwin != 0 && attempts < 20) {
-      NSRect full = pendingRestoreFrame;
-      full.origin.x -= (CGFloat)l;
-      full.origin.y -= (CGFloat)b;
-      full.size.width += (CGFloat)l + (CGFloat)r;
-      full.size.height += (CGFloat)t + (CGFloat)b;
-      [vwrwin setFrame: full display: YES];
-      /* Remember the decoration extents so later windows can be corrected
-       * deterministically even when the WM is slow to set them. */
-      lastExtents_[0] = l; lastExtents_[1] = r; lastExtents_[2] = t; lastExtents_[3] = b;
-      hasLastExtents_ = YES;
-    } else {
-      /* The WM did not set _NET_FRAME_EXTENTS within the retry window.  Fall
-       * back to the extents learned from an earlier framed window (they only
-       * change on a theme change) so the frame is corrected to the same value
-       * on every open - leaving the init frame made it vary by the title bar
-       * between opens, which the frame-constant uitest caught as a 22px
-       * placement change. */
-      if (hasLastExtents_) {
-        NSRect full = pendingRestoreFrame;
-        full.origin.x -= (CGFloat)lastExtents_[0];
-        full.origin.y -= (CGFloat)lastExtents_[3];
-        full.size.width += (CGFloat)lastExtents_[0] + (CGFloat)lastExtents_[1];
-        full.size.height += (CGFloat)lastExtents_[2] + (CGFloat)lastExtents_[3];
-        [vwrwin setFrame: full display: YES];
-      } else {
-        fprintf(stderr, "WARNING: [GWSpatialViewer] frame extents missing for "
-                "viewer window %p (%s): xwin=%lu attempts=%d - restore not "
-                "placed exactly\n",
-                vwrwin, [[vwrwin title] UTF8String], (unsigned long)xwin,
-                attempts);
-        fflush(stderr);
-      }
-    }
-    hasPendingRestoreFrame = NO;
-  }
+  [self showWindowAtRestoredFrame];
 
   [manager viewer: self didShowNode: baseNode];
 }
@@ -990,33 +891,10 @@ static BOOL hasLastExtents_ = NO;
      * coords (bottom-left origin); the DS_Store coordinate conversion
      * happens in dsStoreWindowFrameForScreen:. */
     NSRect contentRect = NSZeroRect;
-#ifndef _WIN32
-    Window xwin = 0;
-    GSDisplayServer *gsrv = GSServerForWindow(vwrwin);
-    if (!gsrv) gsrv = GSCurrentServer();
-    if (gsrv) {
-        void *winptr = [gsrv windowDevice:[vwrwin windowNumber]];
-        xwin = (Window)(uintptr_t)winptr;
-    }
-#else
-    GWNativeWindowID xwin = 0;
-#endif
-    if (xwin != 0
-        && [[GWX11WindowManager sharedManager] windowIsMappedAndFramed:xwin]
-        && [[GWX11WindowManager sharedManager] contentRectFromXGeometry:xwin
-                                                    screenHeight:[[NSScreen mainScreen] frame].size.height
-                                                        outRect:&contentRect]) {
-        /* Measured from a mapped, WM-framed client window - exact.  Only such
-         * a window has a settled position worth persisting: a ghost (never
-         * mapped) window or one caught mid-framing (extents not yet set)
-         * would otherwise be saved and poison the .DS_Store for every later
-         * open of the folder. */
-        [updatedprefs setObject: NSStringFromRect(contentRect)
-                         forKey: @"geometry"];
-    } else {
-        /* Window not in a persisting state: leave "geometry" out so the write
-         * below keeps the previously stored frame (takeValuesFromViewerPrefs:
-         * only sets the frame when "geometry" is present). */
+    /* Otherwise "geometry" stays out, so the write below keeps the stored
+     * frame (takeValuesFromViewerPrefs: only sets it when it is present). */
+    if ([self getMeasuredContentRect: &contentRect]) {
+      [updatedprefs setObject: NSStringFromRect(contentRect) forKey: @"geometry"];
     }
 
     [baseNode checkWritable];

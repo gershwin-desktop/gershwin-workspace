@@ -82,6 +82,19 @@ typedef enum
   /* The node view's options right after the folder's were applied; the
    * folder's icvp / lsvp is written on close only when they changed. */
   NSDictionary *appliedViewState;
+
+  /* CONTENT rect (GNUstep bottom-left coords) to re-apply after the window is
+   * mapped.  The setFrame: in init runs before the WM has framed the window,
+   * when _NET_FRAME_EXTENTS is not yet available, so GNUstep guesses the
+   * decoration size; activate waits for the WM's real extents, converts to the
+   * full frame with them, and calls setFrame: - which is then exact and keeps
+   * GNUstep's frame bookkeeping in sync with the real X client. */
+  NSRect pendingRestoreFrame;
+  BOOL hasPendingRestoreFrame;
+
+  /* Set when the folder opened without stored geometry: it is then arranged
+   * once, before it is first shown. */
+  BOOL arrangeLogicallyPending;
 }
 
 /* Finder's per-folder options (.DS_Store icvp/lsvp) onto the node view. */
@@ -179,5 +192,16 @@ typedef enum
 - (NSArray *)watchedNodes;
 - (BOOL)windowShouldClose:(id)sender;
 - (void)windowWillMiniaturize:(NSNotification *)aNotification;
+
+/* Places the window at a content rect: roughly now, before it is mapped,
+ * and exactly once the window manager has framed it (see activate). */
+- (void)setPendingRestoreFrame:(NSRect)content;
+/* What every viewer does to come on screen: deminiaturize, arrange a
+ * folder opened for the first time, order front and draw at once, then
+ * place the window exactly at its pending restore frame. */
+- (void)showWindowAtRestoredFrame;
+/* The window's content rect measured from the mapped, framed X window;
+ * NO while the window is not in a state worth persisting. */
+- (BOOL)getMeasuredContentRect:(NSRect *)rect;
 
 @end

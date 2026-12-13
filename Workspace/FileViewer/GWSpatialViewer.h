@@ -59,18 +59,6 @@
   // X11 atom-based spatial path for WM titlebar popup
   GWX11SpatialPath *_x11Path;
 
-  /* CONTENT rect (GNUstep bottom-left coords) to re-apply after the window is
-   * mapped.  The setFrame: in init runs before the WM has framed the window,
-   * when _NET_FRAME_EXTENTS is not yet available, so GNUstep guesses the
-   * decoration size; activate waits for the WM's real extents, converts to the
-   * full frame with them, and calls setFrame: - which is then exact and keeps
-   * GNUstep's frame bookkeeping in sync with the real X client. */
-  NSRect pendingRestoreFrame;
-  BOOL hasPendingRestoreFrame;
-
-  /* Set when the folder opened without stored geometry: it is then arranged
-   * once, before it is first shown. */
-  BOOL arrangeLogicallyPending;
 }
 
 - (id)initForNode:(FSNode *)node
