@@ -1657,6 +1657,9 @@ GWViewersKeptAlive(NSArray *viewers)
 
   id viewer = nil;
   NSRect inheritedFrame = NSZeroRect;
+  /* Read before the successor is made: it is made key as it is shown,
+   * which takes the key from the predecessor at once. */
+  BOOL oldWasFront = NO;
 
   /* Replace semantics: hand the predecessor's identity over BEFORE the
    * successor is created.  Removing it from `viewers` up front (kept alive by
@@ -1672,8 +1675,10 @@ GWViewersKeptAlive(NSArray *viewers)
     [viewers removeObject: oldvwr];
 
     ow = [oldvwr win];
-    if (ow)
+    if (ow) {
       inheritedFrame = [ow frame];
+      oldWasFront = [ow isKeyWindow] || [ow isMainWindow];
+    }
   }
 
   if (vtype == SPATIAL) {
@@ -1714,14 +1719,13 @@ GWViewersKeptAlive(NSArray *viewers)
   /* Close the predecessor only now that its replacement exists and is
    * shown, so focus hands over cleanly. */
   if (oldvwr) {
-    BOOL wasKey = [[oldvwr win] isKeyWindow];
-
     [oldvwr deactivate];
     RELEASE (oldvwr);
-    /* The old window takes the keyboard focus away with it, and the
-     * window manager may pass it on to another window (the Desktop) before
-     * the new one is on screen to take it. */
-    if (wasKey && [viewer win] != nil) {
+    /* The old window takes the keyboard focus away with it: the new one
+     * asked for it before it was on screen, which the X server refuses.  The
+     * window manager then passes the focus to a window of its choosing (the
+     * Desktop), at times after the new window has had it. */
+    if (oldWasFront && [[viewer win] isKeyWindow]) {
       GWHandKeyTo([viewer win]);
     }
   }
