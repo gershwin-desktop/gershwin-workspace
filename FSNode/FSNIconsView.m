@@ -1251,11 +1251,18 @@ FSNGridCellKey(FSNGridCell cell)
   return result;
 }
 
+/* An icon in full view stays where it is: scrolling the window under it
+ * would move what the user is looking at.  One partly hidden is brought in
+ * with some room beyond it, so it does not end on the edge. */
 - (void)scrollIconToVisible:(FSNIcon *)icon
 {
   NSRect irect = [icon frame];
   float border = floor(irect.size.height * 0.2);
 
+  if (NSContainsRect([self visibleRect], irect))
+    {
+      return;
+    }
   irect.origin.y -= border;
   irect.size.height += border * 2;
   [self scrollRectToVisible: irect];
