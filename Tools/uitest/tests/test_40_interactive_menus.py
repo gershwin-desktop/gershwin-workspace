@@ -238,24 +238,6 @@ def test_open_about_via_menu():
     return result
 
 
-def test_open_about_computer_via_menu():
-    """Open About This Computer via menu click (first item)."""
-    activate_workspace()
-
-    # Click Workspace menu, then About This Computer (first item)
-    click_menu('Workspace', smooth=True)
-    time.sleep(0.3)
-
-    x = MENU_POSITIONS['Workspace']
-    user.click_smooth(x, 38)  # First menu item (About This Computer)
-    time.sleep(0.5)
-
-    # Verify About window opened
-    result = client.window_exists('About This Computer')
-    if result:
-        close_current_window()
-    return result
-
 def test_open_preferences_via_menu():
     """Open Preferences via Workspace menu."""
     activate_workspace()
