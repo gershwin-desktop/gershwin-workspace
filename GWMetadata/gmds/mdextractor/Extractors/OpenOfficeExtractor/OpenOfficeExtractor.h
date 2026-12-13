@@ -26,34 +26,8 @@
 #define OPEN_OFFICE_EXTRACTOR_H
 
 #include <Foundation/Foundation.h>
+#include "../ExtractorsProtocol.h"
 #include <GNUstepBase/GSXML.h>
-
-@protocol	GMDSExtractorProtocol
-
-- (BOOL)setMetadata:(NSDictionary *)mddict
-            forPath:(NSString *)path
-             withID:(int)path_id;
-
-@end
-
-
-@protocol	ExtractorsProtocol
-
-- (id)initForExtractor:(id)extr;
-
-- (NSArray *)pathExtensions;
-
-- (BOOL)canExtractFromFileType:(NSString *)type
-                 withExtension:(NSString *)ext
-                    attributes:(NSDictionary *)attributes
-                      testData:(NSData *)testdata;
-
-- (BOOL)extractMetadataAtPath:(NSString *)path
-                       withID:(int)path_id
-                   attributes:(NSDictionary *)attributes;
-
-@end
-
 
 @interface OpenOfficeExtractor: NSObject <ExtractorsProtocol>
 {

@@ -29,6 +29,7 @@
 #include "MDKQuery.h"
 #include "SQLite.h"
 #include "DBKPathsTree.h"
+#include "Extractors/ExtractorsProtocol.h"
 
 @class GMDSIndexablePath;
 
@@ -60,24 +61,6 @@
 @protocol	DDBdProtocol
 
 - (NSArray *)userMetadataForPath:(NSString *)apath;
-
-@end
-
-
-@protocol	ExtractorsProtocol
-
-- (id)initForExtractor:(id)extr;
-
-- (NSArray *)pathExtensions;
-
-- (BOOL)canExtractFromFileType:(NSString *)type
-                 withExtension:(NSString *)ext
-                    attributes:(NSDictionary *)attributes
-                      testData:(NSData *)testdata;
-
-- (BOOL)extractMetadataAtPath:(NSString *)path
-                       withID:(int)path_id
-                   attributes:(NSDictionary *)attributes;
 
 @end
 
