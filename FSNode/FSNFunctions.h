@@ -106,6 +106,16 @@ NSImage *FSNGitBadgedImage(NSImage *image, NSImage *logo);
  * points; the result has the same size in points. */
 NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale);
 
+/* A picture size points big, drawn by draw(info) in points at scale device
+ * pixels per point, as a bitmap of the window's pixels in which every pixel
+ * keeps its alpha: for a window that is not opaque and that a compositor
+ * blends, so round edges stay smooth instead of being cut by a shape mask. */
+NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), void *info);
+
+/* YES while a compositing manager blends windows, so a window that is not
+ * opaque shows its own alpha rather than a shape mask. */
+BOOL FSNCompositingManagerRunning(void);
+
 /* Posted (object = the node's path, an NSString) by a decoration delegate when
  * an asynchronously-computed badge count becomes available.  Icon views
  * observe this to refresh the red count badge without blocking on the work. */

@@ -193,6 +193,10 @@
  * dragged: the icon, and its name on the selection plate. */
 - (NSImage *)dragLookImage;
 
+/* Draws that picture into the current context, its bounds at the origin,
+ * at whatever pixel density the context has. */
+- (void)drawDragLook;
+
 - (void)tile;
 
 /* The width the label would need to draw its full (untruncated) title,

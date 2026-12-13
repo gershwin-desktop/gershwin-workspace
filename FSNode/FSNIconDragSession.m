@@ -74,6 +74,37 @@ static NSCursor *FSNCursorForDragOperation(NSDragOperation operation)
   return [NSCursor arrowCursor];
 }
 
+/* What FSNDrawIconsInPicture needs to draw the icons where they stand. */
+typedef struct
+{
+  NSArray *icons;
+  NSView *container;
+  NSRect covered;
+} FSNIconsPicture;
+
+/* Draws the icons' drag look, in points, as they stand within the rect
+ * they cover. */
+static void FSNDrawIconsInPicture(void *info)
+{
+  FSNIconsPicture *p = info;
+  NSUInteger i;
+
+  for (i = 0; i < [p->icons count]; i++)
+    {
+      FSNIcon *icon = [p->icons objectAtIndex: i];
+      NSRect r = [icon frame];
+      CGFloat bottom = [p->container isFlipped]
+        ? NSMaxY(p->covered) - NSMaxY(r) : r.origin.y - p->covered.origin.y;
+      NSAffineTransform *move = [NSAffineTransform transform];
+
+      [NSGraphicsContext saveGraphicsState];
+      [move translateXBy: r.origin.x - p->covered.origin.x yBy: bottom];
+      [move concat];
+      [icon drawDragLook];
+      [NSGraphicsContext restoreGraphicsState];
+    }
+}
+
 NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
 {
   NSView *container = [[icons objectAtIndex: 0] superview];
@@ -90,7 +121,23 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
 
       covered = (i == 0) ? r : NSUnionRect(covered, r);
     }
+  if (group != NULL)
+    {
+      *group = covered;
+    }
 
+  /* The overlay is not opaque: under a compositor it shows the icons' soft
+   * edges as they are, drawn at the window's own pixel density; a picture
+   * in points blown up to it would show its round edges as stairs. */
+  if (FSNCompositingManagerRunning())
+    {
+      FSNIconsPicture p = { icons, container, covered };
+
+      return FSNDeviceImage(covered.size, [[container window] userSpaceScaleFactor],
+                            FSNDrawIconsInPicture, &p);
+    }
+
+  /* Without a compositor the window is cut to a shape. */
   picture = AUTORELEASE ([[NSImage alloc] initWithSize: covered.size]);
   [picture setBackgroundColor: [NSColor clearColor]];
 
@@ -111,10 +158,6 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
     }
   [picture unlockFocus];
 
-  if (group != NULL)
-    {
-      *group = covered;
-    }
   return FSNShapeableImage(picture, [[container window] userSpaceScaleFactor]);
 }
 
@@ -449,6 +492,10 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
       /* The level GNUstep's own drag image uses, above every window. */
       [overlay setLevel: NSPopUpMenuWindowLevel];
       [overlay setBackgroundColor: [NSColor clearColor]];
+      /* Draws its own transparency, so under a compositor the window server
+       * leaves it unshaped and its edges are blended (see
+       * FSNDragImageOfIcons). */
+      [overlay setOpaque: NO];
       /* Carried along under the pointer: whatever lies beneath is what the
        * pointer is over, also when another application's window is. */
       [overlay setIgnoresMouseEvents: YES];

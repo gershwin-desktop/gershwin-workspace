@@ -3780,7 +3780,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
    every later frame only ever downsamples, which stays sharp, but nothing
    recovers detail a low-resolution source never had.  -dragLookImage is
    the wrong source for that: it is a lockFocus snapshot of the icon's own
-   view (-imageOfCurrentLook), rasterized at whatever pixel density that
+   view (-drawDragLook), rasterized at whatever pixel density that
    lockFocus happened to use, not necessarily this window's real backing
    scale - flying it looked pixelated at GSScaleFactor 1.5 even on the very
    first frame.  A real drag does not make this mistake (FSNIconDragSession.m,

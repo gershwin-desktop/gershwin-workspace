@@ -1534,6 +1534,39 @@ NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale)
   return image;
 }
 
+NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), void *info)
+{
+  NSInteger w = MAX (1, (NSInteger)lrint(size.width * scale));
+  NSInteger h = MAX (1, (NSInteger)lrint(size.height * scale));
+  NSImage *canvas;
+  NSImage *image;
+  NSBitmapImageRep *bitmap;
+  NSAffineTransform *zoom = [NSAffineTransform transform];
+
+  /* An image locked for focus has one pixel per point here, so a canvas
+   * as many points big as the window has pixels gets the window's pixel
+   * density; drawing into a bitmap graphics context drew nothing. */
+  canvas = AUTORELEASE ([[NSImage alloc] initWithSize: NSMakeSize(w, h)]);
+  [canvas setBackgroundColor: [NSColor clearColor]];
+  [canvas lockFocus];
+  [NSGraphicsContext saveGraphicsState];
+  [zoom scaleXBy: w / size.width yBy: h / size.height];
+  [zoom concat];
+  draw(info);
+  [NSGraphicsContext restoreGraphicsState];
+  bitmap = AUTORELEASE ([[NSBitmapImageRep alloc] initWithFocusedViewRect:
+    NSMakeRect(0, 0, w, h)]);
+  [canvas unlockFocus];
+
+  /* Its size in points, so that it covers its window exactly. */
+  [bitmap setSize: size];
+  image = AUTORELEASE ([[NSImage alloc] initWithSize: size]);
+  [image setBackgroundColor: [NSColor clearColor]];
+  [image addRepresentation: bitmap];
+
+  return image;
+}
+
 void FSNReleaseFreedHeapMemory(void)
 {
 #ifdef __GLIBC__

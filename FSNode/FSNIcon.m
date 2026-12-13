@@ -1497,7 +1497,19 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
         }
     }
 
-  if (isLocked == NO)
+  if (drawsDragLook)
+    {
+      /* The drag picture may be drawn at the window's pixel density
+       * (FSNDeviceImage), where compositing would copy the icon's pixels
+       * one to one and leave it that much too small. */
+      CGFloat fraction = isLocked ? 0.3 : (isOpened ? 0.5 : 1.0);
+
+      [drawicon drawAtPoint: icnPoint
+                   fromRect: NSZeroRect
+                  operation: NSCompositeSourceOver
+                   fraction: fraction];
+    }
+  else if (isLocked == NO)
     {
       if (isOpened == NO)
         {
@@ -1517,9 +1529,18 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
    * icon image, matching the label gating above. */
   if (decorated)
     {
-      if (isLeaf == NO)
-        [[object_getClass(self) branchImage] compositeToPoint: brImgBounds.origin
-                                                    operation: NSCompositeSourceOver];
+      if (isLeaf == NO && drawsDragLook)
+        {
+          [[object_getClass(self) branchImage] drawAtPoint: brImgBounds.origin
+                                                  fromRect: NSZeroRect
+                                                 operation: NSCompositeSourceOver
+                                                  fraction: 1.0];
+        }
+      else if (isLeaf == NO)
+        {
+          [[object_getClass(self) branchImage] compositeToPoint: brImgBounds.origin
+                                                      operation: NSCompositeSourceOver];
+        }
 
       // Draw tag color indicator (from DS_Store lclr or FinderInfo fdFlags).
       // Lazily check the metadata provider if no colour has been set yet.
@@ -2303,33 +2324,23 @@ static NSMutableDictionary *badgeIconsByPath = nil;
 	  || [self mouse: selfPoint inRect: labelRect]);
 }
 
-/* The icon as it draws itself now, on a transparent picture of its bounds. */
-- (NSImage *)imageOfCurrentLook
+- (NSImage *)dragLookImage
 {
-  NSRect b = [self bounds];
-  NSImage *image = AUTORELEASE ([[NSImage alloc] initWithSize: b.size]);
+  NSImage *image = AUTORELEASE ([[NSImage alloc] initWithSize: [self bounds].size]);
 
   [image setBackgroundColor: [NSColor clearColor]];
   [image lockFocus];
-  if ([self isFlipped])
-    {
-      NSAffineTransform *flip = [NSAffineTransform transform];
-
-      [flip translateXBy: 0 yBy: b.size.height];
-      [flip scaleXBy: 1 yBy: -1];
-      [flip concat];
-    }
-  [self drawRect: b];
+  [self drawDragLook];
   [image unlockFocus];
 
   return image;
 }
 
-- (NSImage *)dragLookImage
+- (void)drawDragLook
 {
   BOOL wasSelected = isSelected;
   BOOL wasSuppressed = suppressSelectionDrawing;
-  NSImage *image;
+  NSRect b = [self bounds];
 
   /* The flags are changed only around this one drawing, without asking for
    * a redisplay: the icon on screen must not flicker.  What is dragged is
@@ -2339,12 +2350,20 @@ static NSMutableDictionary *badgeIconsByPath = nil;
   isSelected = YES;
   suppressSelectionDrawing = NO;
   drawsDragLook = YES;
-  image = [self imageOfCurrentLook];
+  [NSGraphicsContext saveGraphicsState];
+  if ([self isFlipped])
+    {
+      NSAffineTransform *flip = [NSAffineTransform transform];
+
+      [flip translateXBy: 0 yBy: b.size.height];
+      [flip scaleXBy: 1 yBy: -1];
+      [flip concat];
+    }
+  [self drawRect: b];
+  [NSGraphicsContext restoreGraphicsState];
   drawsDragLook = NO;
   suppressSelectionDrawing = wasSuppressed;
   isSelected = wasSelected;
-
-  return image;
 }
 
 /* The flash before a folder springs open inverts the look it rests in - lit

@@ -246,3 +246,8 @@ t_FSNDragModifierFlags_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cur
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
+
+# t_FSNDeviceImage draws drag pictures with FSNode's functions, so
+# it links the built framework.
+t_FSNDeviceImage_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                   -lFSNode -lgnustep-gui

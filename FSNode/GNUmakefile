@@ -17,6 +17,7 @@ FSNode_OBJC_FILES = \
          FSNBoundedCache.m \
          FSNAuthorization.m \
          FSNFunctions.m \
+         FSNCompositor.m \
          FSNKindNames.m \
          FSNTextCell.m \
          FSNBrowserCell.m \
