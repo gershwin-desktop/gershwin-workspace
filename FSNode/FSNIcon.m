@@ -1407,6 +1407,18 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
   return YES;
 }
 
+/* A press on the image or the name may become a drag into the window in
+ * front; raised on the press, this window would cover the place the icon is
+ * dragged to.  It waits for the release instead, and a drag keeps it behind
+ * (see FSNIconDragSession).  The padding around the node is empty space to
+ * the user, so a press there raises the window at once. */
+- (BOOL)shouldDelayWindowOrderingForEvent:(NSEvent *)theEvent
+{
+  NSPoint selfloc = [self convertPoint: [theEvent locationInWindow] fromView: nil];
+
+  return [self pointIsOnNode: selfloc];
+}
+
 - (void)setFrame:(NSRect)frameRect
 {
   [super setFrame: frameRect];
