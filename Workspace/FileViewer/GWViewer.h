@@ -84,7 +84,6 @@
     showSelection:(BOOL)showsel
 	  withKey:(NSString *)key;
 
-- (FSNode *)baseNode;
 - (BOOL)isShowingNode:(FSNode *)anode;
 - (BOOL)isShowingPath:(NSString *)apath;
 - (void)createSubviews;
@@ -104,7 +103,6 @@
  * folder outside the window's current base. */
 - (void)rebaseOnNode:(FSNode *)newBase;
 
-- (GWViewerWindow *)win;
 - (GWViewType)viewType;
 - (BOOL)isSpatial;
 
@@ -170,8 +168,6 @@
 /* The view type picked in the window (menu or toolbar), kept for the
  * folder like any choice the user makes. */
 - (void)showViewType:(GWViewType)type;
-- (void)setExtendedShownType:(id)sender;
-- (void)selectAllInViewer;
 
 @end
 

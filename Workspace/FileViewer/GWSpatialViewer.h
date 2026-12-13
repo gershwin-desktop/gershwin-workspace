@@ -65,13 +65,11 @@
          inWindow:(GWViewerWindow *)win
          showType:(NSString *)stype
     showSelection:(BOOL)showsel;
-- (FSNode *)baseNode;
 - (NSString *)defaultsKey;
 - (BOOL)isShowingNode:(FSNode *)anode;
 - (BOOL)isShowingPath:(NSString *)apath;
 - (void)createSubviews;
 - (void)unloadFromNode:(FSNode *)anode;
-- (GWViewerWindow *)win;
 - (GWViewType)viewType;
 - (NSNumber *)rootViewerKey;
 - (BOOL)isSpatial;
@@ -109,7 +107,5 @@
 - (void)openSelectionInNewViewer:(BOOL)newv;
 - (void)setViewerBehaviour:(id)sender;
 - (void)setViewerType:(id)sender;
-- (void)setExtendedShownType:(id)sender;
-- (void)selectAllInViewer;
 
 @end

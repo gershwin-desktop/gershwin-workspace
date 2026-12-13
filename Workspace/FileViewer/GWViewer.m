@@ -460,13 +460,12 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
                name: FSNListViewOptionsDidChangeNotification
              object: nil];
 
-    /* If this viewer is showing the Network node, observe service changes */
-    if ([baseNode isKindOfClass:[NetworkFSNode class]]) {
-      [nc addObserver: self
-             selector: @selector(networkServicesDidChange:)
-                 name: NetworkServicesDidChangeNotification
-               object: nil];
-    }
+    /* Whenever the window shows the Network folder, its items follow the
+     * services found. */
+    [nc addObserver: self
+           selector: @selector(networkServicesDidChange:)
+               name: NetworkServicesDidChangeNotification
+             object: nil];
 
     invalidated = NO;
     closing = NO;    
@@ -772,11 +771,6 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
 
 
 
-- (FSNode *)baseNode
-{
-  return baseNode;
-}
-
 - (BOOL)isShowingNode:(FSNode *)anode
 {
   NSArray *comps = [FSNode nodeComponentsFromNode: baseNode 
@@ -810,12 +804,6 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
 {
   [pathsView updateLastIcon];
 }
-
-- (GWViewerWindow *)win
-{
-  return vwrwin;
-}
-
 
 - (GWViewType)viewType
 {
@@ -1326,14 +1314,6 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
   [self windowDidResize: nil];
 }
 
-- (void)networkServicesDidChange:(NSNotification *)notification
-{
-  /* Refresh the network node's subnodes and reload the view */
-  if ([baseNode isKindOfClass:[NetworkFSNode class]]) {
-    [self reloadNodeContents];
-  }
-}
-
 - (void)updateDefaults
 {
   /* The results list is no folder's view; the folder searched in keeps
@@ -1511,17 +1491,6 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
 
   [pathsView showPathComponents: pathBarComponents(baseNode, baseNode)
                        selection: baseNodeArray];
-
-  /* Network observer follows the current base */
-  [nc removeObserver: self
-                name: NetworkServicesDidChangeNotification
-              object: nil];
-  if ([baseNode isKindOfClass: [NetworkFSNode class]]) {
-    [nc addObserver: self
-           selector: @selector(networkServicesDidChange:)
-               name: NetworkServicesDidChangeNotification
-             object: nil];
-  }
 
   [self scrollToBeginning];
   /* After the scroll to the top, which would drop a restored position. */
@@ -2084,21 +2053,5 @@ constrainMinCoordinate:(CGFloat)proposedMin
       [vwrwin display];
     }
 }
-
-- (void)setExtendedShownType:(id)sender
-{
-  [(id <FSNodeRepContainer>)nodeView setExtendedShowType: [sender title]];  
-  [self scrollToBeginning];
-  [nodeView updateNodeInfo: YES];
-}
-
-
-
-
-- (void)selectAllInViewer
-{
-  [nodeView selectAll];
-}
-
 
 @end

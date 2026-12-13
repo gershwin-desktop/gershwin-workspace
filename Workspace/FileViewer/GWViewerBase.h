@@ -108,6 +108,13 @@ typedef enum
 /* Implemented by the concrete viewers. */
 - (BOOL)isSpatial;
 
+- (FSNode *)baseNode;
+- (GWViewerWindow *)win;
+- (void)setExtendedShownType:(id)sender;
+- (void)selectAllInViewer;
+/* A network folder shows the services found, which just changed. */
+- (void)networkServicesDidChange:(NSNotification *)notification;
+
 /* SPATIAL or BROWSING, as the viewers manager names the two kinds. */
 - (int)vtype;
 

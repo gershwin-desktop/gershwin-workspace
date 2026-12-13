@@ -402,13 +402,12 @@
                name: FSNListViewOptionsDidChangeNotification
              object: nil];
 
-    /* If this viewer is showing the Network node, observe service changes */
-    if ([baseNode isKindOfClass:[NetworkFSNode class]]) {
-      [nc addObserver: self
-             selector: @selector(networkServicesDidChange:)
-                 name: NetworkServicesDidChangeNotification
-               object: nil];
-    }
+    /* Whenever the window shows the Network folder, its items follow the
+     * services found. */
+    [nc addObserver: self
+           selector: @selector(networkServicesDidChange:)
+               name: NetworkServicesDidChangeNotification
+             object: nil];
     
     invalidated = NO;
     closing = NO;
@@ -563,11 +562,6 @@
 
 
 
-- (FSNode *)baseNode
-{
-  return baseNode;
-}
-
 /* The manager's viewerWillClose: asks any closing viewer for its defaults key
  * to purge prefs of invalid nodes; GWViewer implements this but the spatial
  * viewer never did (unrecognized selector on that path). */
@@ -587,14 +581,6 @@
 }
 
 
-- (void)networkServicesDidChange:(NSNotification *)notification
-{
-  /* Refresh the network node's subnodes and reload the view */
-  if ([baseNode isKindOfClass:[NetworkFSNode class]]) {
-    [self reloadNodeContents];
-  }
-}
-
 - (void)reloadFromNode:(FSNode *)anode
 {
   if ([nodeView isShowingNode: anode]) {
@@ -611,12 +597,6 @@
     [nodeView unloadFromNode: anode];
   }
 }
-
-- (GWViewerWindow *)win
-{
-  return vwrwin;
-}
-
 
 - (GWViewType)viewType
 {
@@ -1296,23 +1276,6 @@
 
   }
 }
-
-- (void)setExtendedShownType:(id)sender
-{
-  [(id <FSNodeRepContainer>)nodeView setExtendedShowType: [sender title]]; 
-  [self scrollToBeginning]; 
-  [nodeView updateNodeInfo: YES];
-}
-
-
-
-
-- (void)selectAllInViewer
-{
-	[nodeView selectAll];
-}
-
-
 
 @end
 

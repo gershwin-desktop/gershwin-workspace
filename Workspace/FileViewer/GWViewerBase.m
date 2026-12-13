@@ -33,6 +33,7 @@
 #import "GWStatusBarText.h"
 #import "GWAlignLogically.h"
 #import "GWFunctions.h"
+#import "NetworkFSNode.h"
 #import "X11AppSupport.h"
 #include <GNUstepGUI/GSDisplayServer.h>
 
@@ -129,6 +130,36 @@ static BOOL hasLastExtents = NO;
 {
   [self subclassResponsibility: _cmd];
   return NO;
+}
+
+- (FSNode *)baseNode
+{
+  return baseNode;
+}
+
+- (void)networkServicesDidChange:(NSNotification *)notification
+{
+  /* Refresh the network node's subnodes and reload the view */
+  if ([baseNode isKindOfClass:[NetworkFSNode class]]) {
+    [self reloadNodeContents];
+  }
+}
+
+- (GWViewerWindow *)win
+{
+  return vwrwin;
+}
+
+- (void)setExtendedShownType:(id)sender
+{
+  [(id <FSNodeRepContainer>)nodeView setExtendedShowType: [sender title]];
+  [self scrollToBeginning];
+  [nodeView updateNodeInfo: YES];
+}
+
+- (void)selectAllInViewer
+{
+  [nodeView selectAll];
 }
 
 - (int)vtype
