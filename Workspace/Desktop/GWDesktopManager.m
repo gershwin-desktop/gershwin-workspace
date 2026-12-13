@@ -38,6 +38,7 @@
 #import "Thumbnailer/GWThumbnailer.h"
 #import "GWMountWatchState.h"
 #import "../FileViewer/GWVolumeID.h"
+#import "GWUnmountHelper.h"
 #import "GWVolumeNaming.h"
 #ifndef _WIN32
 #include <X11/Xlib.h>
@@ -1529,6 +1530,89 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 	}
 
       close(fd);
+    }
+#elif defined(GW_HAVE_DISKARBITRATION)
+  /* NextBSD delivers no EVFILT_FS to user processes, so a plugged stick
+   * never showed up. Its diskarbitrationd does the mounting and reports
+   * each disk and mount change to a client session, which gw-diskarb
+   * holds (its library cannot be loaded into a GNUstep process) and turns
+   * into one line per change. */
+  NSString *tool = [GWUnmountHelper pathOfHelperTool: @"gw-diskarb"];
+  NSTask *task = nil;
+  NSPipe *input = [NSPipe pipe];
+  NSPipe *output = [NSPipe pipe];
+
+  if (tool == nil)
+    {
+      NSLog(@"MPointWatcher: gw-diskarb is not installed; mount changes "
+            @"will not be detected");
+    }
+  else
+    {
+      task = [NSTask new];
+      [task setLaunchPath: tool];
+      [task setArguments: [NSArray arrayWithObject: @"watch"]];
+      /* Its end of file, when this thread closes it or Workspace dies,
+       * is what makes gw-diskarb exit. */
+      [task setStandardInput: input];
+      [task setStandardOutput: output];
+      NS_DURING
+	{
+	  [task launch];
+	}
+      NS_HANDLER
+	{
+	  NSLog(@"MPointWatcher: cannot run %@ (%@); mount changes will "
+		@"not be detected", tool, [localException reason]);
+	  DESTROY(task);
+	}
+      NS_ENDHANDLER
+    }
+
+  if (task != nil)
+    {
+      struct pollfd fds[2];
+      char buffer[512];
+
+      fds[0].fd = [[output fileHandleForReading] fileDescriptor];
+      fds[0].events = POLLIN;
+      fds[1].fd = stopRead;
+      fds[1].events = POLLIN;
+
+      for (;;)
+	{
+	  fds[0].revents = 0;
+	  fds[1].revents = 0;
+	  int rc = poll(fds, 2, -1);
+	  if (rc < 0)
+	    {
+	      if (errno == EINTR) continue;
+	      break;
+	    }
+	  if (fds[1].revents != 0)
+	    {
+	      break;
+	    }
+	  if (fds[0].revents != 0)
+	    {
+	      /* The lines only say that something changed; the mount
+	       * table says what. */
+	      if (read(fds[0].fd, buffer, sizeof(buffer)) <= 0)
+		{
+		  NSLog(@"MPointWatcher: gw-diskarb exited; mount changes "
+			@"will not be detected");
+		  break;
+		}
+	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
+	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
+				     withObject: newVolumes
+				  waitUntilDone: NO];
+	    }
+	}
+
+      [[input fileHandleForWriting] closeFile];
+      [task waitUntilExit];
+      RELEASE(task);
     }
 #else
   /* FreeBSD, NetBSD, DragonFly: EVFILT_FS wakes on any mount-table change,
