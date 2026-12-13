@@ -49,14 +49,17 @@ void FSNMakeDragImageWindow(NSWindow *window)
   dpy = (Display *)[server serverDevice];
   w = (Window)[server windowDevice: [window windowNumber]];
 
-  /* A window manager that takes the window over makes it a client window:
-   * its compositor draws a shadow around the whole rectangle unless it
-   * finds the edges transparent, and it looks before the window has drawn
-   * anything, when the X server has filled it with the screen beneath (the
-   * X11 backend leaves new windows without a background). On a slow
-   * machine it found that, and the icons cut to their shape floated in the
-   * shadow of a rectangle. Override-redirect windows get no shadow, and a
-   * drag image has no use for a window manager anyway. */
+  /* Without a background of its own, which the X11 backend never gives a
+   * window, a window being shown is filled with a copy of the screen
+   * beneath, opaque, until the application has drawn in it. The window
+   * manager's compositor decides from the window's first pixels whether to
+   * draw a shadow around its whole rectangle, and on a slow machine it saw
+   * that copy: the icons, cut to their shape, floated in the shadow of a
+   * rectangle. A transparent background is what the X server shows it
+   * with instead (pixel 0 is transparent black in a window with alpha). */
+  XSetWindowBackground(dpy, w, 0);
+
+  /* A drag image has no use for a window manager. */
   attributes.override_redirect = True;
   XChangeWindowAttributes(dpy, w, CWOverrideRedirect, &attributes);
 #endif

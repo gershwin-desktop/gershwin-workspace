@@ -5,15 +5,32 @@
  */
 
 /* The window that carries dragged icons under the pointer is
- * override-redirect, so no window manager takes it over and its compositor
- * draws no shadow around the window's whole rectangle. It stays that way
- * once shown, and it goes exactly where it is moved. */
+ * override-redirect, so no window manager takes it over. It stays that way
+ * once shown, and it goes exactly where it is moved. Its X background is
+ * transparent: shown before anything is drawn in it, it is clear, not a
+ * copy of the screen beneath. A compositor that finds it opaque then draws
+ * a shadow around its whole rectangle. */
 
 #import "FSNFunctions.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
 #import <GNUstepGUI/GSDisplayServer.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
+
+/* The window's pixel in the middle, as the X server holds it. */
+static unsigned long middlePixel(Display *dpy, Window w)
+{
+  XWindowAttributes attributes;
+  XImage *image;
+  unsigned long pixel;
+
+  XGetWindowAttributes(dpy, w, &attributes);
+  image = XGetImage(dpy, w, attributes.width / 2, attributes.height / 2, 1, 1, AllPlanes, ZPixmap);
+  pixel = XGetPixel(image, 0, 0);
+  XDestroyImage(image);
+  return pixel;
+}
 
 static Bool overrideRedirect(Display *dpy, Window w)
 {
@@ -48,6 +65,14 @@ int main(void)
   FSNMakeDragImageWindow(window);
   XSync(dpy, False);
   PASS(overrideRedirect(dpy, w) == True, "a drag image window is override-redirect");
+
+  /* Mapped as the X server maps it, before the application draws. */
+  XMapRaised(dpy, w);
+  XSync(dpy, False);
+  PASS(middlePixel(dpy, w) == 0, "shown before it is drawn, it is clear (pixel 0x%lx)",
+       middlePixel(dpy, w));
+  XUnmapWindow(dpy, w);
+  XSync(dpy, False);
 
   [window orderFront:nil];
   XSync(dpy, False);

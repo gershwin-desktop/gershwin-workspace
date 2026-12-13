@@ -132,9 +132,10 @@ NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), vo
  * opaque shows its own alpha rather than a shape mask. */
 BOOL FSNCompositingManagerRunning(void);
 
-/* Makes window, a borderless window not yet shown, override-redirect, as a
- * drag image is: no window manager takes it over, and its compositor draws
- * no shadow around the whole rectangle while the icons in it are cut to
+/* Makes window, a borderless window not yet shown, a drag image to the X
+ * server: override-redirect, so no window manager takes it over, and clear
+ * until it is drawn in, so a compositor does not take it for an opaque
+ * rectangle and draw a shadow around it while the icons in it are cut to
  * their shape. */
 void FSNMakeDragImageWindow(NSWindow *window);
 
