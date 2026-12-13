@@ -22,10 +22,17 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 
-/* The icons as they look in their view, side by side as they stand there:
- * the picture that travels with the pointer when they are dragged, shaped
- * for a window of its own.  @p group, when not NULL, receives the rect they
- * cover in their view. */
+/* The clear border, in points, around the icons in a picture that travels
+ * in a window of its own.  A compositor that finds a window's edges opaque
+ * draws a shadow around its whole rectangle, and an icon that fills its
+ * square reached the edges of a window just as big. */
+extern const CGFloat FSNDragImageMargin;
+
+/* The icons as they look in their view, side by side as they stand there,
+ * with FSNDragImageMargin of clear space around them: the picture that
+ * travels with the pointer when they are dragged, shaped for a window of
+ * its own.  @p group, when not NULL, receives the rect the picture covers
+ * in their view. */
 NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group);
 
 @interface FSNIconDragSession : NSObject <NSDraggingInfo>

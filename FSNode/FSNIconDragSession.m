@@ -30,6 +30,8 @@ static NSInteger FSNIconDragSequence = 0;
 @end
 
 
+const CGFloat FSNDragImageMargin = 4;
+
 /* What FSNDrawIconsInPicture needs to draw the icons where they stand. */
 typedef struct
 {
@@ -61,22 +63,32 @@ static void FSNDrawIconsInPicture(void *info)
     }
 }
 
-NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
+/* The rect the picture of the icons covers in their view: the icons and
+ * FSNDragImageMargin around them.  In the icons' own view, whose units are
+ * points: window coordinates are device pixels, which differ from points at
+ * a scale factor other than 1, and the picture would come out that much too
+ * big. */
+static NSRect FSNDragImageRect(NSArray *icons)
 {
-  NSView *container = [[icons objectAtIndex: 0] superview];
   NSRect covered = NSZeroRect;
-  NSImage *picture;
   NSUInteger i;
 
-  /* In the icons' own view, whose units are points: window coordinates are
-   * device pixels, which differ from points at a scale factor other than 1,
-   * and the picture would come out that much too big. */
   for (i = 0; i < [icons count]; i++)
     {
       NSRect r = [[icons objectAtIndex: i] frame];
 
       covered = (i == 0) ? r : NSUnionRect(covered, r);
     }
+  return NSInsetRect(covered, -FSNDragImageMargin, -FSNDragImageMargin);
+}
+
+NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
+{
+  NSView *container = [[icons objectAtIndex: 0] superview];
+  NSRect covered = FSNDragImageRect(icons);
+  NSImage *picture;
+  NSUInteger i;
+
   if (group != NULL)
     {
       *group = covered;
@@ -130,19 +142,15 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
   if (self)
     {
       NSMutableArray *p = [NSMutableArray arrayWithCapacity: [draggedIcons count]];
-      NSRect group = NSZeroRect;
+      NSView *container = [[draggedIcons objectAtIndex: 0] superview];
+      NSRect group;
       NSUInteger i;
 
       /* Taken now, while the pointer and the icons are where the gesture
        * began: by the time the icons leave their view, the last position
-       * they were drawn at can be a frame behind the pointer. */
-      for (i = 0; i < [draggedIcons count]; i++)
-        {
-          NSView *icon = [draggedIcons objectAtIndex: i];
-          NSRect r = [icon convertRect: [icon bounds] toView: nil];
-
-          group = (i == 0) ? r : NSUnionRect(group, r);
-        }
+       * they were drawn at can be a frame behind the pointer.  The offset
+       * is to the corner of the picture, border included. */
+      group = [container convertRect: FSNDragImageRect(draggedIcons) toView: nil];
       grabOffset = NSMakePoint(grabPoint.x - group.origin.x,
                                grabPoint.y - group.origin.y);
 
