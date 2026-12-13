@@ -2714,8 +2714,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
       if ([fm fileExistsAtPath: [[ic node] path]] && [ic isHidden])
 	{
-	  [ic setHidden: NO];
-	  [[ic superview] setNeedsDisplayInRect: [ic frame]];
+	  FSNIconSetHidden (ic, NO);
 	}
     }
 }
@@ -3880,3 +3879,18 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 }
 
 @end
+
+
+void FSNIconSetHidden(FSNIcon *icon, BOOL hidden)
+{
+  NSView *container = [icon superview];
+
+  if ([container respondsToSelector: @selector(setRep:hiddenForFlight:)])
+    {
+      [(id)container setRep: icon hiddenForFlight: hidden];
+      return;
+    }
+  /* A container without a label view of its own. */
+  [icon setHidden: hidden];
+  [container setNeedsDisplayInRect: [icon frame]];
+}

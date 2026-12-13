@@ -498,10 +498,7 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
 
   for (i = 0; i < [icons count]; i++)
     {
-      NSView *icon = [icons objectAtIndex: i];
-
-      [icon setHidden: hidden];
-      [[icon superview] setNeedsDisplayInRect: [icon frame]];
+      FSNIconSetHidden ([icons objectAtIndex: i], hidden);
     }
   [[[icons lastObject] superview] displayIfNeeded];
 }

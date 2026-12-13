@@ -334,4 +334,10 @@
 
 @end
 
+/* Hides or shows icon where it stands, with the label view that shows its
+   name when it is the one selected icon (-[FSNIconsView
+   setRep:hiddenForFlight:]): hidden alone, the icon would leave its name
+   behind. */
+void FSNIconSetHidden(FSNIcon *icon, BOOL hidden);
+
 #endif // FSN_ICON_H

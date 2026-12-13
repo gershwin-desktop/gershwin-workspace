@@ -4577,9 +4577,11 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       [nameEditor setSelectable: NO];
       /* A previous selection's flight (-setRep:hiddenForFlight:) can have
        * left this shared editor hidden with no rep left to un-hide it
-       * through - always show it again here, whatever it was doing
-       * before, since it is about to represent a brand new selection. */
-      [nameEditor setHidden: NO];
+       * through, so it is set afresh here - and shown only when its icon
+       * is: one still hidden while its file moves away, or waits for the
+       * user to authenticate, would leave its name standing alone.
+       * -setRep:hiddenForFlight: shows both again. */
+      [nameEditor setHidden: [editIcon isHidden]];
       if (iconDrawsPlate == NO)
         {
           [self addSubview: nameEditor];
