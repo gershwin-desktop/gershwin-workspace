@@ -1,0 +1,5 @@
+/* Error texts of the Inspector's Finder Info model. */
+
+"Type and creator codes must be empty or exactly four printable ASCII characters." = "タイプコードとクリエータコードは、空にするか、表示可能なASCII文字ちょうど4文字にしてください。";
+"The .DS_Store of the folder could not be read; the comment was not stored there." = "フォルダの.DS_Storeを読み込めなかったため、コメントは保存されませんでした。";
+"The .DS_Store of the folder could not be written." = "フォルダの.DS_Storeに書き込めませんでした。";

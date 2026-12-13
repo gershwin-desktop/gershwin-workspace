@@ -1,830 +1,1016 @@
-/*** deduplicated by dedup-strings.py ***/
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-"Are you sure you want to open" = "本当に開きますか";
-
-
-
-
-"Arrange in Front" = "全面に表示";
-
+" is already in use!" = " はすでに使われています。";
+"%d:%02d remaining" = "残り %d:%02d";
+"%d:%02d:%02d remaining" = "残り %d:%02d:%02d";
+"(failed to launch)" = "（起動できませんでした）";
+"(unlabeled)" = "（ラベルなし）";
+"10 minutes" = "10分";
+"12 hours" = "12時間";
+"2 hours" = "2時間";
+"3 hours" = "3時間";
+"30 minutes" = "30分";
+"5 minutes" = "5分";
+"6 hours" = "6時間";
+": no such file or directory!" = ":そのようなファイルまたはフォルダはありません。";
+"A layer with this name is already present!" = "この名前のレイヤーはすでにあります。";
+"AFP Server" = "AFPサーバ";
+"AFP volume mounting is not yet implemented." = "AFPボリュームのマウントにはまだ対応していません。";
+"AVFS (A Virtual File System) is required to browse archive contents but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install avfs\n• On Fedora/RHEL: sudo dnf install avfs\n• On Arch: sudo pacman -S avfs\n• From source: https://avf.sourceforge.net/" = "アーカイブの内容を表示するにはAVFS（A Virtual File System）が必要ですが、このシステムにはインストールされていません。\n\nインストールするには:\n• Debian/Ubuntu: sudo apt-get install avfs\n• Fedora/RHEL: sudo dnf install avfs\n• Arch: sudo pacman -S avfs\n• ソースから: https://avf.sourceforge.net/";
+"AVFS Error" = "AVFSエラー";
+"AVFS Not Installed" = "AVFSがインストールされていません";
+"About %@" = "%@について";
+"About This Computer" = "このコンピュータについて";
+"About Workspace" = "Workspaceについて";
+"Activate changes" = "変更を適用";
+"Activate context help" = "コンテキストヘルプを使う";
+"Add" = "追加";
+"Add Layer..." = "レイヤーを追加…";
+"Add Tab..." = "タブを追加…";
+"Already at the root directory" = "すでにルートフォルダです";
+"An ISO write operation is already in progress for this device." = "このデバイスにはすでにISOイメージを書き込み中です。";
+"Annotations" = "注釈";
+"App Inspector" = "アプリケーションインスペクタ";
+"Applications" = "アプリケーション";
+"Are you sure that you want to remove this layer?" = "このレイヤーを削除してもよろしいですか?";
+"Are you sure you want to cancel?\n\nThe target device may be left in an inconsistent state and will need to be reformatted." = "キャンセルしてもよろしいですか?\n\n書き込み先のデバイスが不完全な状態のまま残り、フォーマットし直す必要が生じることがあります。";
+"Are you sure you want to open" = "開いてもよろしいですか:";
+"Arrange in Front" = "すべてを手前に移動";
 "Attributes" = "属性";
-
-
-
-
-
-
-
-
-
+"Autohide Tabbed Shelf" = "タブ付きシェルフを自動的に隠す";
+"Back" = "戻る";
+"Background" = "背景";
+"Background Color..." = "背景色…";
+"Backgrounder connection died!" = "バックグラウンド処理との接続が切れました。";
+"Blue" = "ブルー";
+"Bottom" = "下";
+"Bring All to Front" = "すべてを手前に移動";
+"Bring to Front" = "手前に移動";
 "Browser" = "ブラウザ";
-
-
-
-
-
-"Can't open %@!" = "%@ を開けません。";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+"Browsing" = "ブラウズ";
+"Calculate" = "計算";
+"Can't create the Desktop directory!" = "デスクトップフォルダを作成できません。";
+"Can't edit a directory!" = "フォルダは編集できません。";
+"Can't open %@!" = "%@を開けません。";
+"Cancel" = "キャンセル";
+"Cancel Write" = "書き込みをキャンセル";
+"Cancel Write?" = "書き込みをキャンセルしますか?";
+"Cancelling..." = "キャンセル中…";
+"Cannot Mount" = "マウントできません";
+"Cannot access %@" = "%@にアクセスできません";
+"Cannot determine device for the selected mount point." = "選択したマウントポイントのデバイスを特定できません。";
+"Cannot determine device information for the selected mount point." = "選択したマウントポイントのデバイス情報を取得できません。";
+"Cannot read information for the selected device." = "選択したデバイスの情報を読み込めません。";
+"Cannot rename " = "名称を変更できません:";
+"Changed" = "変更日";
+"Check for disks" = "ディスクを確認";
+"Check this option to show a status window" = "このオプションを選択すると、状況ウインドウを表示します";
 "Choose" = "選択";
-
-
-
-
-
-"Close Window" = "閉じる";
-
-
-
-"Column Width" = "カラム幅";
-
-
-
-
-
-
-
-
-
-
-
-"Contents" = "コンテンツ";
-
-
-
-
+"Choose Image" = "イメージを選択";
+"Classic" = "クラシック";
+"Clean Up" = "整頓";
+"Clean Up By" = "整頓順序";
+"Arrange Logically" = "論理的に整頓";
+"Close Window" = "ウインドウを閉じる";
+"Cloud Drive" = "クラウドドライブ";
+"Color:" = "カラー:";
+"Column Width" = "カラムの幅";
+"Compress" = "圧縮";
+"Compressing..." = "圧縮中…";
+"Computer" = "コンピュータ";
+"Confirmation" = "確認";
+"Connect" = "接続";
+"Connect to SFTP Server" = "SFTPサーバへ接続";
+"Connect to Server..." = "サーバへ接続…";
+"Connect to Server:" = "サーバへ接続:";
+"Connect to WebDAV Server" = "WebDAVサーバへ接続";
+"Connection Failed" = "接続できませんでした";
+"Contents" = "内容";
+"Contents Inspector" = "内容インスペクタ";
+"Continue" = "続ける";
+"Continue Writing" = "書き込みを続ける";
 "Copy" = "コピー";
-
-
-
-
-
-
-
-
-
-
-"Cut" = "切り取り";
-
-
+"Copy File" = "ファイルをコピー";
+"Copy from: " = "コピー元:";
+"Copying" = "コピー中";
+"Could not connect to %@.\n\nError: %@" = "%1$@に接続できませんでした。\n\nエラー: %2$@";
+"Could not connect to %@\n\nCheck the hostname and try again." = "%@に接続できませんでした。\n\nホスト名を確認してから、もう一度試してください。";
+"Could not create or access the %@ folder" = "“%@”フォルダを作成できないか、アクセスできません";
+"Could not find formatdisk-helper. Please reinstall Workspace tools." = "formatdisk-helperが見つかりません。Workspaceのツールをインストールし直してください。";
+"Could not open URL:\n\n%@" = "URLを開けませんでした:\n\n%@";
+"Current selection" = "現在の選択範囲";
+"Customize Toolbar..." = "ツールバーをカスタマイズ…";
+"Cut" = "カット";
+"Cycle Through Windows" = "ウインドウを巡回";
 "Date" = "日付";
-
-
-
-"Default Editor" = "デフォルトエディタ";
-
+"Date Created" = "作成日";
+"Date Modified" = "変更日";
+"Default Editor" = "デフォルトのエディタ";
 "Delete" = "削除";
-
-
-
-
-
-
-
-
-
+"Delete the selected objects?" = "選択した項目を削除しますか?";
+"Desktop" = "デスクトップ";
+"Destroy" = "破棄";
+"Destroying" = "破棄中";
+"Do you really want to quit?" = "本当に終了しますか?";
+"Dock" = "Dock";
+"Documents" = "書類";
+"Domains" = "ドメイン";
+"Done." = "完了しました。";
+"Downloads" = "ダウンロード";
 "Duplicate" = "複製";
-
-"Duplicate the selected objects?" = "選択したオブジェクトを複製しますか?";
-
+"Duplicate the selected objects?" = "選択した項目を複製しますか?";
+"Duplicating" = "複製中";
 "Edit" = "編集";
-
+"Edit File" = "ファイルを編集";
 "Editor" = "エディタ";
-
-
-"Empty Recycler" = "こみ箱を空に";
-
-
-
-
-
-
-"Erases all data on %@ and reformats as FAT32.
-";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-"File Viewer" = "ファイルビューワ";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+"Eject" = "取り出す";
+"Empty Recycler" = "ゴミ箱を空にする";
+"Empty Trash" = "ゴミ箱を空にする";
+"Empty the Recycler?" = "ゴミ箱を空にしますか?";
+"Enclosing Folder" = "内包しているフォルダ";
+"Enter Full Screen" = "フルスクリーンにする";
+"Enter credentials for %@:" = "%@の認証情報を入力してください:";
+"Erases all data on %@ and reformats as FAT32.\n\nDevice: %@%@%@\n\nPartitions:\n%@\nThis cannot be undone." = "%1$@のすべてのデータを消去し、FAT32でフォーマットし直します。\n\nデバイス: %2$@%3$@%4$@\n\nパーティション:\n%5$@\nこの操作は取り消せません。";
+"Error" = "エラー";
+"Execute" = "実行";
+"Extract" = "展開";
+"Extracting..." = "展開中…";
+"FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshfs\n• On Fedora/RHEL: sudo dnf install fuse-sshfs\n• On Arch: sudo pacman -S sshfs" = "SFTPのネットワークボリュームをマウントするにはFUSE sshfsが必要ですが、このシステムにはインストールされていません。\n\nインストールするには:\n• Debian/Ubuntu: sudo apt-get install sshfs\n• Fedora/RHEL: sudo dnf install fuse-sshfs\n• Arch: sudo pacman -S sshfs";
+"Failed to start the AVFS daemon. Please check that AVFS is properly installed." = "AVFSデーモンを起動できませんでした。AVFSが正しくインストールされているか確認してください。";
+"Failed to unmount %@." = "%@をマウント解除できませんでした。";
+"Failed to unmount %@: %@" = "%1$@をマウント解除できませんでした: %2$@";
+"Failed." = "失敗しました。";
+"Feedback" = "フィードバック";
+"Fiend" = "Fiend";
+"File" = "ファイル";
+"File Operation Completed" = "ファイル操作が完了しました";
+"File Operation Error!" = "ファイル操作のエラー";
+"File Operations" = "ファイル操作";
+"File Viewer" = "ファイルビューア";
+"Files" = "ファイル";
+"Find" = "検索";
+"Finder" = "Finder";
+"Folder Inspector" = "フォルダインスペクタ";
+"Folders" = "フォルダ";
+"Format" = "フォーマット";
+"Format Complete" = "フォーマットが完了しました";
+"Format Disk..." = "ディスクをフォーマット…";
+"Format Failed" = "フォーマットできませんでした";
+"Format “%@”?" = "“%@”をフォーマットしますか?";
+"Formatting failed." = "フォーマットできませんでした。";
+"Forward" = "進む";
+"From:" = "移動元:";
+"GNUstep Workspace Manager" = "GNUstepワークスペースマネージャ";
+"General" = "一般";
+"Gershwin Help" = "Gershwinヘルプ";
+"Get Info" = "情報を見る";
+"Go" = "移動";
+"Go backward" = "戻る";
+"Go forward" = "進む";
+"Go to Folder..." = "フォルダへ移動…";
+"Go to Folder:" = "フォルダへ移動:";
+"Green" = "グリーン";
+"Grey" = "グレイ";
+"Group" = "グループ";
+"Group:" = "グループ:";
+"Help" = "ヘルプ";
+"Help..." = "ヘルプ…";
+"Hidden Files" = "非表示のファイル";
+"Hidden directories" = "非表示のフォルダ";
+"Hidden files" = "非表示のファイル";
 "Hide" = "隠す";
-
-"Hide Others" = "他を隠す";
-
-
-
-
-
-"History" = "ヒストリ";
-
-
-
-
+"Hide Desktop" = "デスクトップを隠す";
+"Hide Fiend" = "Fiendを隠す";
+"Hide Others" = "ほかを隠す";
+"Hide Recycler" = "ゴミ箱を隠す";
+"Hide Sidebar" = "サイドバーを隠す";
+"Hide Tabbed Shelf" = "タブ付きシェルフを隠す";
+"Hide Toolbar" = "ツールバーを隠す";
+"Hide Workspace" = "Workspaceを隠す";
+"History" = "履歴";
+"Home" = "ホーム";
+"ISO File Dropped" = "ISOファイルがドロップされました";
+"ISO Write Error" = "ISO書き込みエラー";
 "Icon" = "アイコン";
-
-"Icon Position" = "アイコン位置";
-
-"Icon Size" = "アイコンサイズ";
-
-
-
-
-
-
-
-
-
-
-
-"Items" = "箇条";
-
-
-
-
-
-
-
-
-"Label Size" = "ラベルサイズ";
-
-
+"Icon Position" = "アイコンの位置";
+"Icon Size" = "アイコンのサイズ";
+"Icons" = "アイコン";
+"If you do nothing, the system will log out\nautomatically in " = "何もしなければ、システムは自動的に\nログアウトします。残り時間:";
+"Image Inspector" = "イメージインスペクタ";
+"In" = "場所";
+"In:" = "場所:";
+"Info" = "情報";
+"Comments" = "コメント";
+"Info Panel..." = "情報パネル…";
+"Inspectors" = "インスペクタ";
+"Invalid Contents" = "無効な内容";
+"Invalid URL format" = "URLの形式が正しくありません";
+"Invalid char in name" = "名前に使えない文字が含まれています";
+"Invalid mount point." = "無効なマウントポイントです。";
+"Items" = "項目";
+"Keep in Dock" = "Dockに残す";
+"Kernel" = "カーネル";
+"Keyboard Shortcuts" = "キーボードショートカット";
+"Label" = "ラベル";
+"Label Color..." = "ラベルの色…";
+"Label Size" = "ラベルのサイズ";
+"Layers" = "レイヤー";
 "Left" = "左";
-
-
-
-
-
+"Legal & Regulatory" = "法規制情報";
+"Link" = "リンク";
+"Link " = "リンク";
+"Link to:" = "リンク先:";
+"Linking" = "リンク作成中";
 "List" = "リスト";
-
-
-
-
-
-
-
-"Make thumbnail(s)" = "サムネイルの作成";
-
-
-"Miniaturize Window" = "最小化";
-
-
-
-
-"Modification date" = "更新日";
-
-
-
-
+"Load" = "読み込む";
+"Local" = "ローカル";
+"Local User" = "ローカルユーザ";
+"Low Disk Space" = "ディスクの空き領域が不足しています";
+"Make Alias" = "エイリアスを作成";
+"Make thumbnail(s)" = "サムネールを作成";
+"Memory" = "メモリ";
+"Miniaturize Window" = "しまう";
+"Minimize" = "しまう";
+"Model" = "機種";
+"Modern" = "モダン";
+"3D" = "3D";
+"Modification date" = "変更日";
+"Modules:" = "モジュール:";
+"More Info..." = "詳しい情報…";
+"Mount Failed" = "マウントできませんでした";
 "Move" = "移動";
-
-
-"Move to Recycler" = "ごみ箱に捨てる";
-
-
-
-
+"Move from the Recycler " = "ゴミ箱から移動";
+"Move from: " = "移動元:";
+"Move to Recycler" = "ゴミ箱に入れる";
+"Move to Trash" = "ゴミ箱に入れる";
+"Moving" = "移動中";
+"Music" = "ミュージック";
 "Name" = "名前";
-
 "Name only" = "名前のみ";
-
-
-
-
-
+"Network" = "ネットワーク";
+"Network Location" = "ネットワークの場所";
+"Network Server" = "ネットワークサーバ";
+"Network User" = "ネットワークユーザ";
 "New File" = "新規ファイル";
-
 "New Folder" = "新規フォルダ";
-
-
-
-
-
+"New Layer" = "新規レイヤー";
+"New Live Search" = "新規ライブ検索";
+"New Viewer" = "新規ビューア";
+"New Workspace Window" = "新規Workspaceウインドウ";
+"New to Gershwin? Get Started" = "Gershwinを初めてお使いですか? はじめに";
 "No" = "いいえ";
-
-
-
-"No Default Editor" = "デフォルトエディタ無し";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+"No Contents Inspector" = "内容インスペクタがありません";
+"No Contents Inspector\nFor Multiple Selection" = "複数の項目を選択しているときは\n内容インスペクタを使えません";
+"No Contents Inspectors found!" = "内容インスペクタが見つかりません。";
+"No Default Editor" = "デフォルトのエディタなし";
+"No Finder modules! Quitting now." = "検索モジュールがありません。終了します。";
+"No Tools Inspector" = "ツールインスペクタがありません";
+"No arguments!" = "引数がありません。";
+"No executable found!" = "実行ファイルが見つかりません。";
+"No name supplied!" = "名前が指定されていません。";
+"No search criteria!" = "検索条件がありません。";
+"No selection!" = "何も選択されていません。";
+"None" = "なし";
+"Not Implemented" = "未対応";
+"Not an ISO or supported disk image file." = "ISOイメージまたは対応しているディスクイメージファイルではありません。";
+"Number of saved paths" = "保存するパスの数";
+"OK" = "OK";
+"OS" = "OS";
+"Omnipresent" = "すべての操作スペースに表示";
 "Open" = "開く";
-
-
-"Open as Folder" = "フォルダを開く";
-
-
-
-
-
-
-
-
+"Open With" = "このアプリケーションで開く";
+"Open With..." = "このアプリケーションで開く…";
+"Open as Folder" = "フォルダとして開く";
+"Open in Terminal" = "“ターミナル”で開く";
+"Open these kinds of documents:" = "開く書類の種類:";
+"Operation Failed" = "操作に失敗しました";
+"Operation In Progress" = "操作を実行中";
+"Operation Preferences" = "操作の環境設定";
+"Orange" = "オレンジ";
+"Other" = "その他";
 "Owner" = "所有者";
-
-
-
-
-"Paste" = "貼り付け";
-
-
-
-
-
-
-"Preferences..." = "設定...";
-
-
-
-"Print..." = "印刷...";
-
-
-
-
-
+"Owner:" = "所有者:";
+"Owner_short" = "所有者";
+"Parent" = "親フォルダ";
+"Password:" = "パスワード:";
+"Paste" = "ペースト";
+"Path:" = "パス:";
+"Pause" = "一時停止";
+"Permissions" = "アクセス権";
+"Pictures" = "ピクチャ";
+"Position:" = "位置:";
+"Preferences..." = "環境設定…";
+"Preparing..." = "準備中…";
+"Print" = "プリント";
+"Print..." = "プリント…";
+"Processor" = "プロセッサ";
+"Purple" = "パープル";
+"Put Away" = "取り出す";
+"Look Inside" = "中を見る";
 "Quit" = "終了";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-"Remove thumbnail(s)" = "サムネイルの削除";
-
-
-
-
-
+"Quit!" = "終了";
+"Read" = "読み出し";
+"Recents" = "最近使った項目";
+"Recursive" = "サブフォルダも含める";
+"Recycle: " = "ゴミ箱に入れる:";
+"Recycler" = "ゴミ箱";
+"Recycler: " = "ゴミ箱:";
+"Red" = "レッド";
+"Redo" = "やり直す";
+"Released under the GNU General Public License 2.0" = "GNU General Public License 2.0の下で配布されています";
+"Remove" = "削除";
+"Remove Current Layer" = "現在のレイヤーを削除";
+"Remove Current Tab" = "現在のタブを削除";
+"Remove from Dock" = "Dockから削除";
+"Remove layer" = "レイヤーを削除";
+"Remove thumbnail(s)" = "サムネールを削除";
+"Rename Current Layer" = "現在のレイヤーの名称変更";
+"Rename Current Tab" = "現在のタブの名称変更";
+"Rename Layer" = "レイヤーの名称変更";
+"Revert" = "元に戻す";
 "Right" = "右";
-
-
-"Run..." = "実行...";
-
-
-
-
-
-
-
-"Select All" = "すべて選択";
-
-
+"Run" = "実行";
+"Run..." = "実行…";
+"SFTP Server" = "SFTPサーバ";
+"SSHFS Not Installed" = "SSHFSがインストールされていません";
+"Search" = "検索";
+"Search for items whose:" = "検索条件:";
+"Search in:" = "検索場所:";
+"Searching in:" = "検索中の場所:";
+"See https://www.gnustep.org/experience/Workspace.html" = "https://www.gnustep.org/experience/Workspace.html を参照してください";
+"Select All" = "すべてを選択";
+"Select and move the files to hide or to show" = "隠すファイルまたは表示するファイルを選択して移動してください";
 "Services" = "サービス";
-
-
-
-
-
-
+"Set" = "設定";
+"Set Browsing as Default" = "ブラウズ表示をデフォルトにする";
+"Set Default" = "デフォルトに設定";
+"Set Spatial as Default" = "空間表示をデフォルトにする";
+"Share" = "共有";
 "Show" = "表示";
-
-"Show All" = "全て表示";
-
-
-
-"Show History" = "ヒストリの表示";
-
-
-
-
-
-
-
-
-
-
-
+"Show All" = "すべてを表示";
+"Show Clipboard" = "クリップボードを表示";
+"Show Desktop" = "デスクトップを表示";
+"Show Dock" = "Dockを表示";
+"Show Fiend" = "Fiendを表示";
+"Show History" = "履歴を表示";
+"Show In File Viewer" = "ファイルビューアで表示";
+"Show Inspectors" = "インスペクタを表示";
+"Show Inspector" = "インスペクタを表示";
+"Show Preview" = "プレビューを表示";
+"Show Preview Options" = "プレビューオプションを表示";
+"Show Recycler" = "ゴミ箱を表示";
+"Show Tabbed Shelf" = "タブ付きシェルフを表示";
+"Show View Options" = "表示オプションを表示";
+"Show status window" = "状況ウインドウを表示";
+"Shown files" = "表示するファイル";
+"Single Click Launch" = "シングルクリックで起動";
 "Size" = "サイズ";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+"Size:" = "サイズ:";
+"Some items have the same name;\ndo you want to substitute them?" = "同じ名前の項目があります。\n置き換えますか?";
+"Sort By" = "表示順序";
+"Sort by" = "表示順序";
+"Sort method applies to the\ncontents of the selected folder,\nNOT to its parent folder" = "表示順序は選択したフォルダの\n内容に適用されます。\n親フォルダには適用されません";
+"Sorting Order" = "表示順序";
+"Spatial" = "空間表示";
+"Specific places" = "特定の場所";
+"Start Dictation" = "音声入力を開始";
+"Status Window" = "状況ウインドウ";
+"Stop" = "停止";
+"Style:" = "スタイル:";
+"Supported URL schemes: sftp://, webdav://, webdavs://" = "対応しているURLスキーム: sftp://、webdav://、webdavs://";
+"Symbols" = "記号";
+"System" = "システム";
+"System Disk" = "System Disk";
+"Tabbed Shelf" = "タブ付きシェルフ";
+"Tags" = "タグ";
+"Target is not a physical device mount point." = "対象は物理デバイスのマウントポイントではありません。";
 "Terminal" = "ターミナル";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+"Terminal.app" = "ターミナル";
+"The Desktop directory has been deleted! Quitting now!" = "デスクトップフォルダが削除されました。終了します。";
+"The ISO image has been successfully written to the device.\n\nThe new volume should appear on your desktop when you plug the device in." = "ISOイメージをデバイスに書き込みました。\n\nデバイスを接続すると、新しいボリュームがデスクトップに表示されます。";
+"The Utilities folder could not be found at:\n\n%@" = "ユーティリティフォルダが次の場所に見つかりませんでした:\n\n%@";
+"The disk was formatted as FAT32." = "ディスクをFAT32でフォーマットしました。";
+"The following applications:" = "次のアプリケーション:";
+"The following volumes were removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes." = "次のボリュームが正しく取り出されないまま取り外されました:\n\n%@\n\nデータの損失や異常終了を防ぐため、取り外し可能なボリュームは、必ず取り出してから接続を外してください。";
+"The fswatcher connection died.\nDo you want to restart it?" = "fswatcherとの接続が切れました。\n再起動しますか?";
+"The mdextractor connection died.\nDo you want to restart it?" = "mdextractorとの接続が切れました。\n再起動しますか?";
+"The method will apply to all the folders" = "この方法はすべてのフォルダに適用されます";
+"The name " = "名前";
+"The network service does not have a valid hostname." = "このネットワークサービスには有効なホスト名がありません。";
+"The startup disk has less than 3%% free space.\n\n" = "起動ディスクの空き領域が3%%未満です。\n\n";
+"The startup disk has less than 3%% free space.\n\nOnly %.1f%% (%llu MB) available." = "起動ディスクの空き領域が3%%未満です。\n\n使用可能な領域は%.1f%%（%llu MB）だけです。";
+"The volume at the following path was removed without being properly ejected:\n\n%@\n\nAlways eject removable volumes before unplugging them to prevent data loss and avoid crashes." = "次の場所のボリュームが正しく取り出されないまま取り外されました:\n\n%@\n\nデータの損失や異常終了を防ぐため、取り外し可能なボリュームは、必ず取り出してから接続を外してください。";
+"The write operation was cancelled. The target device may be in an inconsistent state and should be reformatted before use." = "書き込みはキャンセルされました。書き込み先のデバイスが不完全な状態になっている可能性があるため、使う前にフォーマットし直してください。";
+"This object is already present in this layer!" = "この項目はすでにこのレイヤーにあります。";
+"Thumbnails" = "サムネール";
+"Title Width" = "タイトルの幅";
+"To:" = "移動先:";
 "Tools" = "ツール";
-
-
-
+"Tools Inspector" = "ツールインスペクタ";
+"Transfer" = "転送";
 "Type" = "種類";
-
-
-
-
-
-
-
-
-
-
+"Type the command to execute:" = "実行するコマンドを入力してください:";
+"Type the name or the path of the application" = "アプリケーションの名前またはパスを入力してください";
+"URL must include a hostname" = "URLにはホスト名が必要です";
+"URL must include a scheme (sftp://, webdav://, webdavs://)" = "URLにはスキーム（sftp://、webdav://、webdavs://）が必要です";
+"Uncheck the buttons to allow automatic confirmation" = "チェックを外した操作は確認なしで実行します";
+"Undo" = "取り消す";
+"Unhide" = "表示";
+"Unmount failed." = "マウント解除できませんでした。";
+"Unmounting partitions..." = "パーティションをマウント解除中…";
 "Up" = "上";
-
-
-"Use Default Settings" = "デフォルト値を使用";
-
-
-
-
-
-
-
-
+"Update now" = "今すぐアップデート";
+"Use Default Settings" = "デフォルトの設定を使用";
+"Use Stacks" = "スタックを使用";
+"Use Terminal service" = "ターミナルのサービスを使用";
+"Use image" = "イメージを使用";
+"Username:" = "ユーザ名:";
+"Utilities" = "ユーティリティ";
+"Verifying..." = "検証中…";
+"Videos" = "ムービー";
 "View" = "表示";
-
-
-"Viewer" = "ビューワ";
-
-
-
-
-
-
-
-
-"Windows" = "ウィンドウ";
-
-
-"Workspace Preferences" = "Workspaceの設定";
-
-
-
-
-
-
-
-
-
-
-
+"View Behavior" = "表示の動作";
+"Viewer" = "ビューア";
+"Volume Removed Unexpectedly" = "ボリュームが予期せず取り外されました";
+"Volumes" = "ボリューム";
+"Wait the operations to terminate!" = "操作が終わるまでお待ちください。";
+"WebDAV Connection Failed" = "WebDAVに接続できませんでした";
+"WebDAV Server" = "WebDAVサーバ";
+"WebDAV Server (Secure)" = "WebDAVサーバ（セキュア）";
+"Window" = "ウインドウ";
+"Windows" = "ウインドウ";
+"Workspace Help" = "Workspaceヘルプ";
+"Workspace Preferences" = "Workspace環境設定";
+"Write Cancelled" = "書き込みがキャンセルされました";
+"Write Complete" = "書き込みが完了しました";
+"Write ISO to “%@”?" = "ISOイメージを“%@”に書き込みますか?";
+"Write to Device" = "デバイスに書き込む";
+"Writing image" = "イメージを書き込み中";
+"Writing image to device..." = "イメージをデバイスに書き込み中…";
+"X11 Server" = "X11サーバ";
+"Yellow" = "イエロー";
 "Yes" = "はい";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-"You have not write permission\nfor"
-  = "You do not have write permission\nfor";
-
-
-
-
-
-"annotations" = "Annotations";
-
+"You are not allowed to umount\n" = "マウント解除する権限がありません:\n";
+"You can get help by pressing the Option key (the mouse cursor becomes a question mark) and then clicking on any user interface element." = "Optionキーを押すと（マウスポインタが疑問符に変わります）、画面上の要素をクリックしてヘルプを表示できます。";
+"You can't create a new file in the Recycler!" = "ゴミ箱の中に新規ファイルは作成できません。";
+"You can't create a new folder in the Recycler!" = "ゴミ箱の中に新規フォルダは作成できません。";
+"You can't do this in the Recycler!" = "ゴミ箱の中ではこの操作はできません。";
+"You can't dock multiple paths!" = "複数の項目をDockに置くことはできません。";
+"You can't duplicate files in the Recycler!" = "ゴミ箱の中のファイルは複製できません。";
+"You can't move objects with multiple parent paths!" = "異なるフォルダにある項目をまとめて移動することはできません。";
+"You can't open a document that is in the Recycler!" = "ゴミ箱の中の書類は開けません。";
+"You can't remove the last layer!" = "最後のレイヤーは削除できません。";
+"You cannot eject the root filesystem" = "ルートファイルシステムは取り出せません";
+"You cannot format the root filesystem." = "ルートファイルシステムはフォーマットできません。";
+"You do not have write permission\nfor" = "次の項目への書き込み権がありません:\n";
+"You have not write permission\nfor" = "次の項目への書き込み権がありません:\n";
+"You have not write permission\nfor " = "次の項目への書き込み権がありません:\n";
+"Zoom" = "拡大／縮小";
+"\nto the Recycler" = "\nをゴミ箱へ";
+"\nto: " = "\n移動先:";
+"a day" = "1日ごと";
+"also apply to files inside selection" = "選択した項目の中のファイルにも適用";
+"annotations" = "注釈";
 "application" = "アプリケーション";
-
 "arguments" = "引数";
-
-
-
-
-
-
-
-"center" = "Center";
-
-"contains" = "含む";
-
-
-
-
-"contents" = "コンテンツ";
-
+"as Columns" = "カラム";
+"as Gallery" = "ギャラリー";
+"as Icons" = "アイコン";
+"as List" = "リスト";
+"available" = "使用可能";
+"can't create the Live Search folder" = "ライブ検索フォルダを作成できません";
+"center" = "中央";
+"contains" = "次を含む";
+"contains all of" = "次をすべて含む";
+"contains not" = "次を含まない";
+"contains one of" = "次のいずれかを含む";
+"contents" = "内容";
 "date created" = "作成日";
-
-"date modified" = "更新日";
-
-
-
-
-
+"date modified" = "変更日";
+"ddbd connection died." = "ddbdとの接続が切れました。";
+"during the file operations" = "ファイル操作の実行中";
+"elements" = "項目";
+"ends with" = "次で終わる";
 "error" = "エラー";
-
-"fit" = "Fit";
-
+"fit" = "サイズに合わせる";
 "folder" = "フォルダ";
-
-"free" = "フリー";
-
-
-
-
-
-
-
-
-
-
-
-
-"items?" = "箇条?";
-
-
-
-"name" = "Name";
-
-
-
-
-
-
+"free" = "空き";
+"fswatcher notifications disabled!" = "fswatcherの通知が無効です。";
+"greater than" = "次より大きい";
+"includes" = "次を含む";
+"is" = "次と一致";
+"is after" = "次より後";
+"is before" = "次より前";
+"is exactly" = "次と完全に一致";
+"is not" = "次と一致しない";
+"is not a valid application!" = "は有効なアプリケーションではありません。";
+"is today" = "今日";
+"is within" = "次の期間内";
+"items?" = "項目?";
+"kind" = "種類";
+"less than" = "次より小さい";
+"name" = "名前";
+"no autoupdate" = "自動アップデートしない";
+"of file operations" = "ファイル操作の";
+"one hour" = "1時間ごと";
+"one minute" = "1分ごと";
+"open" = "開く";
 "owner" = "所有者";
-
-"plain file" = "\u30c9\u30ad\u30e5\u30e1\u30f3\u30c8";
-
-
-
-"scale" = "Scale";
-
-
-
+"plain file" = "書類";
+"recursive" = "サブフォルダも含める";
+"seconds." = "秒。";
+"seems not a valid application!" = "は有効なアプリケーションではないようです。";
 "size" = "サイズ";
-
-
-
-
-
+"sshpass Not Installed" = "sshpassがインストールされていません";
+"sshpass is required for password-based SFTP authentication but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install sshpass\n• On Fedora/RHEL: sudo dnf install sshpass\n• On Arch: sudo pacman -S sshpass\n\nAlternatively, you can set up SSH key authentication to connect without a password." = "パスワードによるSFTP認証にはsshpassが必要ですが、このシステムにはインストールされていません。\n\nインストールするには:\n• Debian/Ubuntu: sudo apt-get install sshpass\n• Fedora/RHEL: sudo dnf install sshpass\n• Arch: sudo pacman -S sshpass\n\nSSH鍵による認証を設定すれば、パスワードなしで接続することもできます。";
+"starting:" = "開始:";
+"starts with" = "次で始まる";
 "symbolic link" = "シンボリックリンク";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-"tile" = "Tile";
-
-
-"tool" = "Tool";
-
-
-"type" = "Type";
-
-
-
-
-
-
-"use thumbnails" = "Use thumbnails";
-
+"that have no order specified" = "表示順序が指定されていないもの";
+"the Recycler" = "ゴミ箱";
+"the last 2 days" = "過去2日間";
+"the last 2 months" = "過去2か月間";
+"the last 2 weeks" = "過去2週間";
+"the last 3 days" = "過去3日間";
+"the last 3 months" = "過去3か月間";
+"the last 3 weeks" = "過去3週間";
+"the last 6 months" = "過去6か月間";
+"the last day" = "過去1日間";
+"the last month" = "過去1か月間";
+"the last week" = "過去1週間";
+"the search tool connection died!" = "検索ツールとの接続が切れました。";
+"tile" = "並べる";
+"to use to open the current selection" = "（選択した項目を開くアプリケーション）";
+"tool" = "ツール";
+"total" = "合計";
+"type" = "種類";
+"unable to launch the search task." = "検索処理を起動できません。";
+"unable to launch the updater task." = "アップデート処理を起動できません。";
+"unknown" = "不明";
+"unknown volume size" = "ボリュームのサイズが不明";
+"updater connection died!" = "アップデート処理との接続が切れました。";
+"use thumbnails" = "サムネールを使用";
+"with exactly" = "次と完全に一致";
+"without one of" = "次のいずれも含まない";
+"xterm" = "xterm";
 "Show Path Bar" = "パスバーを表示";
 "Show Status Bar" = "ステータスバーを表示";
-
-/* Edit > Undo and Redo of file operations */
-"Undo" = "取り消す";
-"Redo" = "やり直す";
 "Undo %@" = "%@を取り消す";
 "Redo %@" = "%@をやり直す";
-"Move of \"%@\"" = "「%@」の移動";
+"Move of \"%@\"" = "“%@”の移動";
 "Move of %lu Items" = "%lu項目の移動";
-"Copy of \"%@\"" = "「%@」のコピー";
+"Copy of \"%@\"" = "“%@”のコピー";
 "Copy of %lu Items" = "%lu項目のコピー";
-"Duplicate of \"%@\"" = "「%@」の複製";
+"Duplicate of \"%@\"" = "“%@”の複製";
 "Duplicate of %lu Items" = "%lu項目の複製";
-"Move of \"%@\" to Trash" = "「%@」のゴミ箱への移動";
-"Move of %lu Items to Trash" = "%lu項目のゴミ箱への移動";
-"Make Alias of \"%@\"" = "「%@」のエイリアス作成";
-"Make Alias of %lu Items" = "%lu項目のエイリアス作成";
-"Rename of \"%@\"" = "「%@」の名前変更";
-"An item named \"%@\" already exists in \"%@\"." = "「%@」という名前の項目はすでに「%@」にあります。";
-"\"%@\" in \"%@\" has been replaced by another item." = "「%@」（「%@」内）は別の項目に置き換えられました。";
-"\"%@\" can no longer be found in \"%@\"." = "「%@」が「%@」に見つかりません。";
-"The operation cannot be undone." = "操作を取り消せません。";
-"The operation cannot be redone." = "操作をやり直せません。";
-"%@ (attribute not indexed)" = "%@(属性が索引化されていません)";
-"%@ (character not searchable)" = "%@(検索できない文字)";
-"%@ (date not understood)" = "%@(日付を解釈できません)";
-"%@ (text cannot be ordered)" = "%@(テキストは並べ替えできません)";
-"A smart folder cannot express: %@" = "スマートフォルダでは表現できません: %@";
-"Approximated: %@" = "近似: %@";
-"This smart folder cannot be searched here. Not supported: %@" = "このスマートフォルダはここでは検索できません。未対応: %@";
-"_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@(種類グループが不明です)";
-"a search needs at least one term besides size and dates" = "検索にはサイズと日付のほかに少なくとも1つの条件が必要です";
+"Move of \"%@\" to Trash" = "“%@”をゴミ箱に入れる操作";
+"Move of %lu Items to Trash" = "%lu項目をゴミ箱に入れる操作";
+"Make Alias of \"%@\"" = "“%@”のエイリアスの作成";
+"Make Alias of %lu Items" = "%lu項目のエイリアスの作成";
+"Rename of \"%@\"" = "“%@”の名称変更";
+"An item named \"%@\" already exists in \"%@\"." = "“%1$@”という名前の項目は、“%2$@”にすでにあります。";
+"\"%@\" in \"%@\" has been replaced by another item." = "“%2$@”の中の“%1$@”は、別の項目に置き換えられています。";
+"\"%@\" can no longer be found in \"%@\"." = "“%1$@”が“%2$@”に見つかりません。";
+"The operation cannot be undone." = "この操作は取り消せません。";
+"The operation cannot be redone." = "この操作はやり直せません。";
+" - searching..." = " - 検索中…";
+"%@ (attribute not indexed)" = "%@（属性がインデックスされていません）";
+"%@ (character not searchable)" = "%@（検索できない文字です）";
+"%@ (date not understood)" = "%@（日付を解釈できません）";
+"%@ (text cannot be ordered)" = "%@（テキストは大小を比べられません）";
+"A smart folder cannot express: %@" = "スマートフォルダでは表せない条件です: %@";
+"Approximated: %@" = "近似した条件: %@";
+"Save Search" = "検索条件を保存";
+"Save Search..." = "検索条件を保存…";
+"The smart folder could not be written." = "スマートフォルダを書き込めませんでした。";
+"This smart folder cannot be read: %@" = "このスマートフォルダは読み込めません: %@";
+"This smart folder cannot be searched here. Not supported: %@" = "このスマートフォルダはここでは検索できません。未対応の条件: %@";
+"_kMDItemGroupId %@ %@ (kind group not known)" = "_kMDItemGroupId %@ %@（不明な種類のグループです）";
+"a search needs at least one term besides size and dates" = "検索には、サイズと日付以外の条件が少なくとも1つ必要です";
 "content types are matched by file name extension" = "内容の種類はファイル名の拡張子で判定されます";
 "date" = "日付";
-"diacritic and word matching modifiers are not applied" = "アクセントと単語の修飾子は適用されません";
-"names with *, \" or \\" = "*、\"、または \\ を含む名前";
-"query not understood (%@)" = "クエリを解釈できません(%@)";
-"relative dates are resolved when the search is opened" = "相対日付は検索を開くときに確定されます";
+"diacritic and word matching modifiers are not applied" = "アクセント記号と単語単位の指定は適用されません";
+"kinds other than folder and application" = "フォルダとアプリケーション以外の種類";
+"names with *, \" or \\" = "*、\"、\\ を含む名前";
+"query not understood (%@)" = "検索条件を解釈できません（%@）";
+"relative dates are resolved when the search is opened" = "相対的な日付は、検索を開いたときの日付で確定されます";
 "search location %@" = "検索場所 %@";
-"searching one folder level only" = "1階層のフォルダのみの検索";
-"searching several folders" = "複数のフォルダの検索";
-"size and date terms can only be combined with and" = "サイズと日付の条件は「かつ」でのみ組み合わせられます";
+"searching one folder level only" = "1階層のフォルダだけを検索";
+"searching several folders" = "複数のフォルダを検索";
+"size and date terms can only be combined with and" = "サイズと日付の条件は「かつ」でしか組み合わせられません";
 "size and dates are checked on the files found" = "サイズと日付は見つかったファイルで確認されます";
-"the Finder-files-only option is not applied" = "「Finder のファイルのみ」オプションは適用されません";
+"the Finder-files-only option is not applied" = "「Finderのファイルのみ」オプションは適用されません";
 "the content modification date is searched as the file modification date" = "内容の変更日はファイルの変更日として検索されます";
 "the display name is searched as the file name" = "表示名はファイル名として検索されます";
-"the query matches everything" = "クエリはすべてに一致します";
-"the query matches nothing" = "クエリは何にも一致しません";
+"the query matches everything" = "この検索条件はすべての項目に一致します";
+"the query matches nothing" = "この検索条件はどの項目にも一致しません";
 "the user-files-only option is not applied" = "「ユーザのファイルのみ」オプションは適用されません";
-
-"There is no application set to open \"%@\"." = "\"%@\" を開くアプリケーションが設定されていません。";
-"Use Open as Folder to look inside it." = "中身を見るには「フォルダとして開く」を使用してください。";
-"Bottom" = "下";
+"There is no application set to open \"%@\"." = "“%@”を開くアプリケーションが設定されていません。";
+"Use Open as Folder to look inside it." = "中を見るには「フォルダとして開く」を使ってください。";
 "Recent Folders" = "最近使ったフォルダ";
 "Clear Menu" = "メニューを消去";
-"Get Summary Info" = "概要情報を見る";
-"Summary Info" = "概要情報";
-"Mixed" = "複数の値";
+"Get Summary Info" = "概要を見る";
+"Summary Info" = "概要";
+"Mixed" = "混在";
 "Application" = "アプリケーション";
 "Folder" = "フォルダ";
-"File" = "ファイル";
-"%lu items" = "%lu 項目";
+"%@ file" = "%@ファイル";
+"%lu items" = "%lu項目";
 "Items:" = "項目:";
-"Size:" = "サイズ:";
 "Kinds:" = "種類:";
 "Label:" = "ラベル:";
 "Locked:" = "ロック:";
-"Calculating..." = "計算中...";
-"The label could not be set on %lu items." = "%lu 個の項目にラベルを設定できませんでした。";
-"%@ bytes" = "%@ バイト";
-"%.1f %s (%@ bytes)" = "%.1f %s (%@ バイト)";
-
+"Calculating..." = "計算中…";
+"The label could not be set on %lu items." = "%lu項目にラベルを設定できませんでした。";
+"%@ bytes" = "%@バイト";
+"%.1f %s (%@ bytes)" = "%.1f %s（%@バイト）";
 "label" = "ラベル";
 "tags" = "タグ";
-"tags that are empty or contain *, \" or \\" = "空、または *、\"、\\ を含むタグ";
-"%@ (colours cannot be ordered)" = "%@(色は並べ替えできません)";
-"%@ (not-equal on a list of values)" = "%@(値のリストに対する「ではない」)";
-"Red" = "赤";
-"Orange" = "オレンジ";
-"Yellow" = "黄";
-"Green" = "緑";
-"Blue" = "青";
-"Purple" = "紫";
-"Grey" = "グレイ";
-"None" = "なし";
-
-/* Whole confirmation sentences of the file operations; %lu is the item count, %@ the paths. */
-"Move one item from: %@\nto: %@?"
-  = "1個の項目を移動しますか?\n元: %@\n先: %@";
-"Move %lu items from: %@\nto: %@?"
-  = "%lu個の項目を移動しますか?\n元: %@\n先: %@";
-"Copy one item from: %@\nto: %@?"
-  = "1個の項目をコピーしますか?\n元: %@\n先: %@";
-"Copy %lu items from: %@\nto: %@?"
-  = "%lu個の項目をコピーしますか?\n元: %@\n先: %@";
-"Link one item from: %@\nto: %@?"
-  = "1個の項目のリンクを作成しますか?\n元: %@\n先: %@";
-"Link %lu items from: %@\nto: %@?"
-  = "%lu個の項目のリンクを作成しますか?\n元: %@\n先: %@";
-"Move one item from: %@\nto the Recycler?"
-  = "1個の項目をゴミ箱に入れますか?\n元: %@";
-"Move %lu items from: %@\nto the Recycler?"
-  = "%lu個の項目をゴミ箱に入れますか?\n元: %@";
-"Move one item from the Recycler\nto: %@?"
-  = "1個の項目をゴミ箱から戻しますか?\n先: %@";
-"Move %lu items from the Recycler\nto: %@?"
-  = "%lu個の項目をゴミ箱から戻しますか?\n先: %@";
-
-/* Title of the window listing what a search found. */
-
-/* Show Original (File menu) */
-"Show Original" = "元のアイテムを表示";
-"The original of \"%@\" cannot be found." = "「%@」の元のアイテムが見つかりません。";
-"It may have been moved, renamed or deleted." = "移動、名前の変更、または削除された可能性があります。";
+"tags that are empty or contain *, \" or \\" = "空のタグ、または *、\"、\\ を含むタグ";
+"%@ (colours cannot be ordered)" = "%@（色は大小を比べられません）";
+"%@ (not-equal on a list of values)" = "%@（値のリストに対する「一致しない」）";
+"Move one item from: %@\nto: %@?" = "1項目を移動しますか?\n移動元: %1$@\n移動先: %2$@";
+"Move %lu items from: %@\nto: %@?" = "%1$lu項目を移動しますか?\n移動元: %2$@\n移動先: %3$@";
+"Copy one item from: %@\nto: %@?" = "1項目をコピーしますか?\nコピー元: %1$@\nコピー先: %2$@";
+"Copy %lu items from: %@\nto: %@?" = "%1$lu項目をコピーしますか?\nコピー元: %2$@\nコピー先: %3$@";
+"Link one item from: %@\nto: %@?" = "1項目のリンクを作成しますか?\nリンク元: %1$@\n作成先: %2$@";
+"Link %lu items from: %@\nto: %@?" = "%1$lu項目のリンクを作成しますか?\nリンク元: %2$@\n作成先: %3$@";
+"Move one item from: %@\nto the Recycler?" = "1項目をゴミ箱に入れますか?\n場所: %@";
+"Move %lu items from: %@\nto the Recycler?" = "%1$lu項目をゴミ箱に入れますか?\n場所: %2$@";
+"Move one item from the Recycler\nto: %@?" = "1項目をゴミ箱から戻しますか?\n戻し先: %@";
+"Move %lu items from the Recycler\nto: %@?" = "%1$lu項目をゴミ箱から戻しますか?\n戻し先: %2$@";
+"Search Results" = "検索結果";
+"Show Original" = "オリジナルを表示";
+"The original of \"%@\" cannot be found." = "“%@”のオリジナルが見つかりません。";
+"It may have been moved, renamed or deleted." = "移動、名称変更、または削除された可能性があります。";
 "Delete Alias" = "エイリアスを削除";
-
-/* Folder window toolbar */
-"Back" = "戻る";
-"Forward" = "進む";
 "Back/Forward" = "戻る/進む";
-"Look Inside" = "中を見る";
 "Action" = "アクション";
 "Path" = "パス";
-"Search" = "検索";
-"Get Info" = "情報を見る";
-"Eject" = "取り出す";
-"Connect" = "接続";
-"as Icons" = "アイコン";
-"as List" = "リスト";
-"as Columns" = "カラム";
-"as Item Flow" = "Item Flow";
-"Hide Toolbar" = "ツールバーを隠す";
 "Show Toolbar" = "ツールバーを表示";
-"Customize Toolbar..." = "ツールバーをカスタマイズ...";
-"Move to Trash" = "ゴミ箱に入れる";
-"Compress" = "圧縮";
-"Make Alias" = "エイリアスを作成";
-"Clean Up" = "整頓";
-"Show View Options" = "表示オプションを表示";
-"Hide View Options" = "表示オプションを隠す";
-
-/* Dock separator menu */
-"Turn Magnification On" = "拡大をオン";
-"Turn Magnification Off" = "拡大をオフ";
+"Turn Magnification On" = "拡大機能を入にする";
+"Turn Magnification Off" = "拡大機能を切にする";
 "Position on Screen" = "画面上の位置";
-"Dock Preferences..." = "Dock環境設定...";
-"Keep in Dock" = "Dockに追加";
-"Remove from Dock" = "Dockから削除";
-
-/* Search in a folder window */
+"Dock Preferences..." = "Dock環境設定…";
+"Writing the copied data to the device..." = "コピーしたデータをデバイスに書き込み中…";
+"Deleting %@" = "%@を削除中";
+"%@ could not be deleted: %@\nThe originals not deleted yet were kept." = "%1$@を削除できませんでした: %2$@\nまだ削除していないオリジナルはそのまま残してあります。";
+"These originals changed after they were copied and were kept:\n%@" = "次のオリジナルはコピー後に変更されたため、そのまま残してあります:\n%@";
+"The copied data could not be written to the device: %@\nThe originals were kept." = "コピーしたデータをデバイスに書き込めませんでした: %@\nオリジナルはそのまま残してあります。";
+"The copied data could not be written to the device: %@" = "コピーしたデータをデバイスに書き込めませんでした: %@";
+"as Item Flow" = "Item Flow";
+"About %lu seconds" = "約%lu秒";
+"About a minute" = "約1分";
+"About %lu minutes" = "約%lu分";
+"About an hour" = "約1時間";
+"About %lu hours" = "約%lu時間";
+"%@ of %@" = "%1$@ / %2$@";
+"Progress" = "進行状況";
+"Stopping..." = "停止中…";
+"Preparing to copy..." = "コピーの準備中…";
+"Copying “%@” to “%@”" = "“%1$@”を“%2$@”にコピー中";
+"Copying %lu of %lu items to “%@”" = "“%3$@”に%2$lu項目中%1$lu項目をコピー中";
+"Preparing to move..." = "移動の準備中…";
+"Moving “%@” to “%@”" = "“%1$@”を“%2$@”に移動中";
+"Moving %lu of %lu items to “%@”" = "“%3$@”に%2$lu項目中%1$lu項目を移動中";
+"Preparing to move to the Trash..." = "ゴミ箱に入れる準備中…";
+"Moving “%@” to the Trash" = "“%@”をゴミ箱に入れています";
+"Moving %lu of %lu items to the Trash" = "%2$lu項目中%1$lu項目をゴミ箱に入れています";
+"Preparing to duplicate..." = "複製の準備中…";
+"Duplicating “%@”" = "“%@”を複製中";
+"Duplicating %lu of %lu items" = "%2$lu項目中%1$lu項目を複製中";
+"Preparing to link..." = "リンク作成の準備中…";
+"Linking “%@” into “%@”" = "“%2$@”に“%1$@”のリンクを作成中";
+"Linking %lu of %lu items into “%@”" = "“%3$@”に%2$lu項目中%1$lu項目のリンクを作成中";
+"Preparing to make aliases..." = "エイリアス作成の準備中…";
+"Making an alias of “%@”" = "“%@”のエイリアスを作成中";
+"Making aliases of %lu of %lu items" = "%2$lu項目中%1$lu項目のエイリアスを作成中";
+"Preparing to delete..." = "削除の準備中…";
+"Deleting “%@”" = "“%@”を削除中";
+"Deleting %lu of %lu items" = "%2$lu項目中%1$lu項目を削除中";
+"Preparing to empty the Trash..." = "ゴミ箱を空にする準備中…";
+"Emptying the Trash" = "ゴミ箱を空にしています";
+"Emptying the Trash: %lu of %lu items" = "ゴミ箱を空にしています: %2$lu項目中%1$lu項目";
+"Compressing “%@”" = "“%@”を圧縮中";
+"Compressing %lu items" = "%lu項目を圧縮中";
+"Expanding “%@”" = "“%@”を展開中";
+"“%@” could not be created." = "“%@”を作成できませんでした。";
+"“%@” could not be expanded." = "“%@”を展開できませんでした。";
+"Preparing to write “%@”..." = "“%@”の書き込みの準備中…";
+"Writing “%@”" = "“%@”を書き込み中";
+"Verifying “%@”" = "“%@”を検証中";
+"Erasing “%@”" = "“%@”を消去中";
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?" = "“%@”という名前の項目がこの場所にすでにあります。移動している項目で置き換えますか?";
+"An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?" = "“%@”という名前の項目がこの場所にすでにあります。コピーしている項目で置き換えますか?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?" = "同じ名前の項目がこの場所に%lu個あります。移動している項目で置き換えますか?";
+"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?" = "同じ名前の項目がこの場所に%lu個あります。コピーしている項目で置き換えますか?";
+"Some items with the same names already exist in this location. Do you want to replace them?" = "同じ名前の項目がこの場所にいくつかあります。置き換えますか?";
+"Replace" = "置き換える";
+"Replace Only Older Items" = "古い項目だけを置き換える";
+"You can't create aliases in the Recycler!" = "ゴミ箱の中にエイリアスは作成できません。";
+"Empty Trash..." = "ゴミ箱を空にする…";
+"Delete Immediately..." = "すぐに削除…";
+"Delete Immediately" = "すぐに削除";
+"The operation can’t be completed because of a problem with “%@”." = "“%@”に問題があるため、操作を完了できません。";
+"The operation can’t be completed." = "操作を完了できません。";
+"Skip" = "スキップ";
+"Skip All" = "すべてスキップ";
+"Are you sure you want to permanently erase the items in the Trash?" = "ゴミ箱にある項目を完全に消去してもよろしいですか?";
+"You can’t undo this action." = "この操作は取り消せません。";
+"Are you sure you want to delete “%@”?" = "“%@”を削除してもよろしいですか?";
+"Are you sure you want to delete these %lu items?" = "これらの%lu項目を削除してもよろしいですか?";
+"This item will be deleted immediately. You can’t undo this action." = "この項目はすぐに削除されます。この操作は取り消せません。";
+"These items will be deleted immediately. You can’t undo this action." = "これらの項目はすぐに削除されます。この操作は取り消せません。";
+"Compress “%@”" = "“%@”を圧縮";
+"Compress %lu Items" = "%lu項目を圧縮";
+"%@ copy" = "%@のコピー";
+"%@ copy %lu" = "%1$@のコピー%2$lu";
+"Name & Extension" = "名前と拡張子";
+"Preview" = "プレビュー";
+"Ownership & Permissions" = "所有権とアクセス権";
+"Kind:" = "種類:";
+"Format:" = "フォーマット:";
+"Capacity:" = "容量:";
+"Available:" = "使用可能:";
+"Used:" = "使用済み:";
+"Where:" = "場所:";
+"Created:" = "作成日:";
+"Modified:" = "変更日:";
+"Original:" = "オリジナル:";
+"Locked" = "ロック";
+"Hide extension" = "拡張子を隠す";
+"You can:" = "あなたのアクセス権:";
+"Others:" = "その他:";
+"Access:" = "アクセス:";
+"Read & Write" = "読み/書き";
+"Read only" = "読み出しのみ";
+"Write only (Drop Box)" = "書き込みのみ（ドロップボックス）";
+"No Access" = "アクセス不可";
+"%@ Info" = "%@の情報";
+"Modified: %@" = "変更日: %@";
+"%@ for %lu items" = "%2$lu項目の%1$@";
+"The change could not be made." = "変更できませんでした。";
+"Stationery Pad" = "ひな形";
+"Disks of this kind cannot be renamed." = "この種類のディスクの名前は変更できません。";
+"The name is too long for this disk." = "このディスクでは名前が長すぎます。";
+"The disk could not be renamed." = "ディスクの名前を変更できませんでした。";
 "Search:" = "検索:";
 "This Computer" = "このコンピュータ";
 "File Name" = "ファイル名";
-"Stop" = "停止";
 "Save" = "保存";
 "Add a search criterion" = "検索条件を追加";
-"1 item" = "1 項目";
-"“%@”" = "「%@」";
-"Searching “%@”" = "「%@」を検索中";
+"1 item" = "1項目";
+"“%@”" = "“%@”";
+"Searching “%@”" = "“%@”を検索中";
 "image" = "イメージ";
 "movie" = "ムービー";
 "music" = "ミュージック";
-"document" = "テキスト書類";
-
-/* Smart folders and the sidebar searches */
+"document" = "書類";
 "Today" = "今日";
 "Yesterday" = "昨日";
 "Past Week" = "過去1週間";
 "All Images" = "すべてのイメージ";
 "All Movies" = "すべてのムービー";
 "All Documents" = "すべての書類";
-"Search For" = "検索";
+"Search For" = "検索対象";
 "Add to Sidebar" = "サイドバーに追加";
 "Remove from Sidebar" = "サイドバーから削除";
 "Untitled" = "名称未設定";
-"OK" = "OK";
-"Cancel" = "キャンセル";
-"The search could not be saved." = "検索を保存できませんでした。";
-"The smart folder “%@” cannot be opened." = "スマートフォルダ「%@」を開けません。";
-"It searches by %@, which a search bar cannot show." = "%@ で検索しますが、検索バーでは表示できません。";
+"The search could not be saved." = "検索条件を保存できませんでした。";
+"The smart folder “%@” cannot be opened." = "スマートフォルダ“%@”を開けません。";
+"It searches by %@, which a search bar cannot show." = "このフォルダは%@で検索しますが、検索バーではその条件を表示できません。";
 "The file could not be written." = "ファイルを書き込めませんでした。";
-"more than an \"and\" of criteria" = "条件の「かつ」以外の組み合わせ";
+"more than an \"and\" of criteria" = "「かつ」以外の条件の組み合わせ";
 "contents that are empty or contain *, \" or \\" = "空の内容、または *、\"、\\ を含む内容";
 "kinds other than folder, application, image, movie, music and document" = "フォルダ、アプリケーション、イメージ、ムービー、ミュージック、書類以外の種類";
-"Change Desktop Background..." = "デスクトップの背景を変更...";
-
-/* The status bar under a folder's contents. */
-"%lu of %lu selected" = "%lu 個を選択（全 %lu 個）";
-"%@, %@ available" = "%@、%@ 使用可能";
+"Are you sure you want to add the extension" = "次の拡張子を追加してもよろしいですか:";
+"Images" = "イメージ";
+"Open with" = "このアプリケーションで開く";
+"You can't rename an object that is in the Recycler" = "ゴミ箱の中の項目は名称変更できません";
+"You do not have write permission for" = "次の項目への書き込み権がありません:";
+"\nif you make this change, your folder may appear as a single file." = "\nこの変更を行うと、フォルダが1つのファイルとして表示される場合があります。";
+"block special" = "ブロック型特殊ファイル";
+"character special" = "キャラクタ型特殊ファイル";
+"directory" = "フォルダ";
+"executable" = "実行ファイル";
+"mount point" = "マウントポイント";
+"package" = "パッケージ";
+"socket" = "ソケット";
+"to the end of the name?" = "（名前の末尾に追加）";
+"%@ at %@" = "%1$@ %2$@";
+"Date format" = "%Y/%m/%d";
+"Time format" = "%H:%M";
+"Date Last Opened" = "最後に開いた日";
+"Version" = "バージョン";
+"Zero items" = "0項目";
+"Zero bytes" = "0バイト";
+"1 byte" = "1バイト";
+"%lu bytes" = "%luバイト";
+"%@ x %@" = "%1$@×%2$@";
+"Name:" = "名前:";
+"Plain Text Document" = "標準テキスト書類";
+"Markdown Document" = "Markdown書類";
+"Rich Text Document" = "リッチテキスト書類";
+"PDF Document" = "PDF書類";
+"PostScript Document" = "PostScript書類";
+"HTML Document" = "HTML書類";
+"XML Document" = "XML書類";
+"JSON Document" = "JSON書類";
+"Property List" = "プロパティリスト";
+"CSS Stylesheet" = "CSSスタイルシート";
+"JavaScript Source" = "JavaScriptソース";
+"PNG Image" = "PNGイメージ";
+"JPEG Image" = "JPEGイメージ";
+"GIF Image" = "GIFイメージ";
+"TIFF Image" = "TIFFイメージ";
+"BMP Image" = "BMPイメージ";
+"SVG Image" = "SVGイメージ";
+"Icon Image" = "アイコンイメージ";
+"WebP Image" = "WebPイメージ";
+"MP3 Audio" = "MP3オーディオ";
+"WAV Audio" = "WAVオーディオ";
+"Ogg Audio" = "Oggオーディオ";
+"FLAC Audio" = "FLACオーディオ";
+"AAC Audio" = "AACオーディオ";
+"MPEG-4 Movie" = "MPEG-4ムービー";
+"QuickTime Movie" = "QuickTimeムービー";
+"Matroska Movie" = "Matroskaムービー";
+"AVI Movie" = "AVIムービー";
+"WebM Movie" = "WebMムービー";
+"ZIP Archive" = "ZIPアーカイブ";
+"Tar Archive" = "tarアーカイブ";
+"Compressed Archive" = "圧縮アーカイブ";
+"Disk Image" = "ディスクイメージ";
+"C Source" = "Cソース";
+"C Header" = "Cヘッダ";
+"Objective-C Source" = "Objective-Cソース";
+"C++ Source" = "C++ソース";
+"Python Script" = "Pythonスクリプト";
+"Shell Script" = "シェルスクリプト";
+"Microsoft Word Document" = "Microsoft Word書類";
+"Microsoft Excel Spreadsheet" = "Microsoft Excelスプレッドシート";
+"OpenDocument Text" = "OpenDocumentテキスト";
+"Spreadsheet" = "スプレッドシート";
+"The name \"%@\" can't be used." = "“%@”という名前は使えません。";
+"Try using a name with fewer characters or no punctuation marks." = "短い名前や、句読点を含まない名前を使ってみてください。";
+"You don't have the necessary permission to rename \"%@\"." = "“%@”の名称を変更するのに必要なアクセス権がありません。";
+"Are you sure you want to use a name that begins with a dot \".\"?" = "ドット“.”で始まる名前を使用してもよろしいですか?";
+"These names are reserved for the system. If you continue, the item will be hidden." = "このような名前はシステム用に予約されています。続けると、その項目は表示されなくなります。";
+"Are you sure you want to change the extension from \".%@\" to \".%@\"?" = "拡張子を“.%1$@”から“.%2$@”に変更してもよろしいですか?";
+"Are you sure you want to remove the extension \".%@\"?" = "拡張子“.%@”を取り除いてもよろしいですか?";
+"If you make this change, your document may open in a different application." = "変更すると、書類が別のアプリケーションで開かれる場合があります。";
+"Keep .%@" = "“.%@”のままにする";
+"Use .%@" = "“.%@”を使用";
+"The name \"%@\" is already taken. Please choose a different name." = "“%@”という名前はすでに使われています。別の名前を選んでください。";
+": Directory Protected!" = ":フォルダは保護されています。";
+"A fatal error occurred while dispatching the task!" = "処理の実行中に致命的なエラーが起きました。";
+"Access Control" = "アクセス制御";
+"Also apply to files inside selection" = "選択した項目の中のファイルにも適用";
+"Attributes Inspector" = "属性インスペクタ";
+"Choose..." = "選択…";
+"Click 'Set Default' to set default application\nfor all documents with this extension" = "この拡張子のすべての書類を開くデフォルトの\nアプリケーションにするには「デフォルトに設定」をクリック";
+"Default:" = "デフォルト:";
+"DeskTop Color" = "デスクトップの色";
+"DeskTop Shelf" = "デスクトップのシェルフ";
+"Double-click to open selected document(s)" = "ダブルクリックすると選択した書類を開きます";
+"File System Watching" = "ファイルシステムの監視";
+"File operation error:" = "ファイル操作のエラー:";
+"Find items with contents that match" = "内容が一致する項目を検索";
+"Find items with names that match" = "名前が一致する項目を検索";
+"Icon View" = "アイコン表示";
+"Kill" = "強制終了";
+"Link To:" = "リンク先:";
+"No Background Process" = "バックグラウンド処理なし";
+"Only older" = "古い項目のみ";
+"Path: " = "パス:";
+"Processes" = "プロセス";
+"Processes..." = "プロセス…";
+"Push the \"Set Image\" button\nto set your DeskTop image.\nThe image must have the same\nsize of your screen." = "「イメージを設定」ボタンを押して\nデスクトップのイメージを設定します。\nイメージのサイズは画面と\n同じにしてください。";
+"Set Color" = "カラーを設定";
+"Set Image" = "イメージを設定";
+"Shelf" = "シェルフ";
+"Some files are in use by another operation!" = "一部のファイルは別の操作で使用中です。";
+"Status: " = "状況:";
+"UNIX Permissions" = "UNIXアクセス権";
+"Unset Image" = "イメージを解除";
+"Values will apply to the \nnew watchers from now, \nto the existing ones, after the first timeout" = "値は、新しい監視にはすぐに、\n既存の監視には次のタイムアウト後に\n適用されます";
+"Write" = "書き込み";
+"XTerm" = "XTerm";
+"_copy" = "_コピー";
+"blue" = "ブルー";
+"executor connection died!" = "実行処理との接続が切れました。";
+"frequency" = "頻度";
+"green" = "グリーン";
+"red" = "レッド";
+"timeout" = "タイムアウト";
+"with file:" = "ファイル:";
+"Role" = "役割";
+"Would you like to move the auxiliary data also to " = "補助データも次の場所に移動しますか:";
+"%@ has related auxiliary data." = "%@には関連する補助データがあります。";
+"Kind" = "種類";
+"Show Sidebar" = "サイドバーを表示";
+"AVFS (A Virtual File System) is required to browse archive contents but is not installed on your system.\n\n" = "アーカイブの内容を表示するにはAVFS（A Virtual File System）が必要ですが、このシステムにはインストールされていません。\n\n";
+"Spring-loaded folders and windows" = "スプリングロードフォルダとウインドウ";
+"Delay:" = "遅延:";
+"Short" = "短い";
+"Long" = "長い";
+"Spring-loading" = "スプリングロード";
+"scale" = "拡大/縮小";
+"SMB Server" = "SMBサーバ";
+"FUSE sshfs is required to mount SFTP network volumes but is not installed on your system.\n\n" = "SFTPのネットワークボリュームをマウントするにはFUSE sshfsが必要ですが、このシステムにはインストールされていません。\n\n";
+"sshpass is required for password-based SFTP authentication but is not installed on your system.\n\n" = "パスワードによるSFTP認証にはsshpassが必要ですが、このシステムにはインストールされていません。\n\n";
+"Failed to mount SFTP volume:\n\n%@" = "SFTPボリュームをマウントできませんでした:\n\n%@";
+"smbnetfs Not Installed" = "smbnetfsがインストールされていません";
+"FUSE smbnetfs is required to mount SMB network volumes but is not installed on your system.\n\n" = "SMBのネットワークボリュームをマウントするにはFUSE smbnetfsが必要ですが、このシステムにはインストールされていません。\n\n";
+"SMB mounting is not available on this platform." = "このプラットフォームではSMBボリュームをマウントできません。";
+"Connect to SMB Server" = "SMBサーバへ接続";
+"The user name or password contains a character that cannot be passed to smbnetfs." = "ユーザ名またはパスワードに、smbnetfsに渡せない文字が含まれています。";
+"Could not create a mount point in /Volumes." = "/Volumesにマウントポイントを作成できませんでした。";
+"Could not create a private configuration directory." = "専用の設定フォルダを作成できませんでした。";
+"smbnetfs did not start. Is FUSE available to your user?" = "smbnetfsが起動しませんでした。このユーザでFUSEを使えるか確認してください。";
+"Could not connect to %@. Check the user name and password." = "%@に接続できませんでした。ユーザ名とパスワードを確認してください。";
+"The volume at the following path was removed without being properly ejected:\n\n%@\n\n" = "次の場所のボリュームが正しく取り出されないまま取り外されました:\n\n%@\n\n";
+"The following volumes were removed without being properly ejected:\n\n%@\n\n" = "次のボリュームが正しく取り出されないまま取り外されました:\n\n%@\n\n";
+"Open in Workspace" = "Workspaceで開く";
+"No Items" = "項目なし";
+"%lu More in Workspace" = "Workspaceでほかの%lu項目を表示";
+"View Content as" = "内容の表示方法";
+"Fan" = "ファン";
+"Grid" = "グリッド";
+"Automatic" = "自動";
+"Sort Content by" = "内容の表示順序";
+"Date Added" = "追加日";
+"Restore" = "復元";
+"Close" = "閉じる";
+"Saves the search as a smart folder that other file managers open too" = "ほかのファイルマネージャでも開けるスマートフォルダとして検索条件を保存します";
+"Erases all data on %@ and writes “%@” (%@).\n" = "%1$@のすべてのデータを消去し、“%2$@”（%3$@）を書き込みます。\n";
+"Erases all data on %@ and reformats as FAT32.\n" = "%@のすべてのデータを消去し、FAT32でフォーマットし直します。\n";
+"Description" = "説明";
+"alias" = "エイリアス";
+"Text Inspector" = "テキストインスペクタ";
+"Data Inspector" = "データインスペクタ";
+"No Annotations Inspector" = "注釈インスペクタがありません";
+"Annotations Inspector" = "注釈インスペクタ";
+"Application Inspector" = "アプリケーションインスペクタ";
+"Displays info about an application bundle" = "アプリケーションバンドルの情報を表示します";
+"Player" = "プレーヤ";
+"Sound Inspector" = "サウンドインスペクタ";
+"This Inspector allow you to play a sound file" = "サウンドファイルを再生できるインスペクタです";
+"Pdf Inspector" = "PDFインスペクタ";
+"This Inspector allow you View the content of a PDF file" = "PDFファイルの内容を表示できるインスペクタです";
+"Rtf-Txt Inspector" = "RTF/テキストインスペクタ";
+"This Inspector allow you view the content of an Rtf ot txt file" = "RTFファイルまたはテキストファイルの内容を表示できるインスペクタです";
+"IBView data" = "IBViewデータ";
+"IBView Inspector" = "IBViewインスペクタ";
+"This Inspector allow you view IBView pasteboard data" = "IBViewのペーストボードデータを表示できるインスペクタです";
+"Width:" = "幅:";
+"Height:" = "高さ:";
+"This Inspector allow you view the content of an Image file" = "イメージファイルの内容を表示できるインスペクタです";
+"Image data" = "イメージデータ";
+"NSTIFF Inspector" = "NSTIFFインスペクタ";
+"This Inspector allow you view NSTIFF pasteboard data" = "NSTIFFのペーストボードデータを表示できるインスペクタです";
+"This Inspector allow you to sort the contents of a Folder" = "フォルダの内容の表示順序を設定できるインスペクタです";
+"Directory" = "フォルダ";
+"Char Device" = "キャラクタデバイス";
+"Block Device" = "ブロックデバイス";
+"FIFO" = "FIFO";
+"Socket" = "ソケット";
+"Archive Inspector" = "アーカイブインスペクタ";
+"Displays the contents of an archive file" = "アーカイブファイルの内容を表示します";
+"NSColor data" = "NSColorデータ";
+"NSColor Inspector" = "NSColorインスペクタ";
+"This Inspector allow you view NSColor pasteboard data" = "NSColorのペーストボードデータを表示できるインスペクタです";
+"NSString data" = "NSStringデータ";
+"NSRTF data" = "NSRTFデータ";
+"NSRTFD data" = "NSRTFDデータ";
+"Rtf Inspector" = "RTFインスペクタ";
+"This Inspector allow you view NSRTF pasteboard data" = "NSRTFのペーストボードデータを表示できるインスペクタです";
+"Would you like to move the auxiliary data also to the Trash?\nKeeping or removing the auxiliary data is harmless.\nClick on an item to see a description." = "補助データもゴミ箱に入れますか?\n補助データは残しても削除しても問題ありません。\n項目をクリックすると説明が表示されます。";
+"Put Back" = "戻す";
+"Hide View Options" = "表示オプションを隠す";
+"\"%@\" is a special file, not a document, and cannot be opened." = "“%@”は書類ではなく特殊なファイルなので、開けません。";
+"The volume could not be ejected." = "ボリュームを取り出せませんでした。";
+"\"%@\" may be in use: %@\n\nForce Eject closes what is still open on it, and unsaved changes are lost." = "“%1$@”は使用中の可能性があります: %2$@\n\n強制的に取り出すと、開いているものが閉じられ、保存されていない変更は失われます。";
+"Force Eject" = "強制的に取り出す";
+"Archive" = "アーカイブ";
+"Invalid query description." = "検索条件が無効です。";
+"You have unsaved queries" = "保存されていない検索条件があります";
+"Quit Anyway" = "終了";
+"unable to contact Workspace!" = "Workspaceに接続できません!";
+"The Workspace connection died." = "Workspaceとの接続が切れました。";
+"Open saved query" = "保存した検索条件を開く";
+"Error saving the query!" = "検索条件の保存中にエラーが起きました!";
+"Save query" = "検索条件を保存";
+"The items are already in this folder." = "項目はすでにこのフォルダにあります。";
+"\"%@\" cannot be put into itself." = "“%@”をそれ自身の中に入れることはできません。";
+"%@ on disk (%@ bytes)" = "ディスク上 %1$@（%2$@ バイト）";
+"Version:" = "バージョン:";
+"Alias" = "エイリアス";
+"Erases all data on %@ and writes “%@” (%@).\n\nDevice: %@%@%@\n\nPartitions:\n%@\nThis cannot be undone." = "%1$@のすべてのデータを消去し、“%2$@”（%3$@）を書き込みます。\n\nデバイス: %4$@%5$@%6$@\n\nパーティション:\n%7$@\nこの操作は取り消せません。";
+"Show long names on two lines" = "長い名前を2行で表示";
+"Names" = "名前";
+"Unknown error" = "不明なエラー";
+"FUSE smbnetfs is required to mount SMB network volumes but is not installed on your system.\n\nTo install it:\n• On Debian/Ubuntu: sudo apt-get install smbnetfs\n• On Fedora/RHEL: sudo dnf install smbnetfs\n• On FreeBSD: sudo pkg install fusefs-smbnetfs" = "SMBネットワークボリュームをマウントするにはFUSE smbnetfsが必要ですが、このシステムにはインストールされていません。\n\nインストールするには:\n• Debian/Ubuntu: sudo apt-get install smbnetfs\n• Fedora/RHEL: sudo dnf install smbnetfs\n• FreeBSD: sudo pkg install fusefs-smbnetfs";
+"AVFS is required to connect to WebDAV servers but is not installed on your system." = "WebDAVサーバに接続するにはAVFSが必要ですが、このシステムにはインストールされていません。";
+"Empty" = "空";
+"%lu of %lu selected" = "%2$lu 項目中 %1$lu 項目を選択";
+"%@, %@ available" = "%1$@、空き %2$@";
+"Change Desktop Background..." = "デスクトップのバックグラウンドを変更…";
