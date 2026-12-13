@@ -114,6 +114,9 @@ extern const int FSNMaxLabelTextSize;
   // How deep the current layout pass has re-entered itself
   NSUInteger _tileDepth;
 
+  // The visible size the last layout pass was for
+  NSSize _tiledVisibleSize;
+
   NSImage *backgroundImage;  // Background image for spatial views
 
   FSNodeRep *fsnodeRep;

@@ -253,6 +253,11 @@ const int FSNMaxLabelTextSize = 16;
       /* Enable resize notification so resizeWithOldSuperviewSize:
        * (which calls tile) is actually invoked. */
       [self setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable];
+      /* Every layout pass places the icons itself.  Resized along with
+       * this view as well, each icon laid itself out again for nothing on
+       * every step of a window resize, thousands of times over in a big
+       * folder. */
+      [self setAutoresizesSubviews: NO];
 
       [[NSNotificationCenter defaultCenter]
         addObserver: self
@@ -629,14 +634,13 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 - (void)tilePass
 {
   CREATE_AUTORELEASE_POOL (pool);
-  NSUInteger count = [icons count];
-  NSUInteger i;
   /* The area of the superview, in the coordinates this view's frame is
    * given in - used to fill the parent on the desktop (no scroll view).  Not
    * its frame: at a scale factor other than 1 that is in the window's
    * pixels, and the desktop came out taller than the screen. */
   NSRect svr = [[self superview] bounds];
 
+  _tiledVisibleSize = [self visibleSizeForLayout];
   [self calculateGridSize];
 
   /* Cache grid cell dimensions on the first call so they stay consistent
@@ -698,10 +702,6 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
     SETRECT (self, 0, 0, maxX, fh);
   }
 
-  /* Tile each icon's internal layout (highlight, label, icon image). */
-  for (i = 0; i < count; i++)
-    [[icons objectAtIndex: i] tile];
-
   /* A position the owner restored holds until the user scrolls; so does the
    * start of a folder just shown, which the first layouts move as the view
    * finds its size.  Past that, a layout - a file created, a window resized -
@@ -733,15 +733,19 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
   RELEASE (pool);
 }
 
-/* The key a grid cell has in the sets of taken cells -layoutIcons keeps. */
-static NSString *
+/* The key a grid cell has in the sets of taken cells -layoutIcons keeps:
+ * the cell itself as a number, so the sets hold no objects.  Every layout
+ * looks up two of them per icon; as objects they were allocated anew each
+ * time, thousands per step of a window resize in a big folder.  0 stands
+ * for no cell, which an integer hash table cannot hold. */
+static uintptr_t
 FSNGridCellKey(FSNGridCell cell)
 {
-  return [NSString stringWithFormat: @"%lu:%lu", (unsigned long)cell.col, (unsigned long)cell.row];
+  return (((uintptr_t)(uint32_t)cell.col << 32) | (uint32_t)cell.row) + 1;
 }
 
-/* The key of the grid cell a center falls in; nil off the grid. */
-- (NSString *)cellKeyForCenter:(NSPoint)center cellSize:(NSSize)cellSize origin:(NSPoint)origin
+/* The key of the grid cell a center falls in; 0 off the grid. */
+- (uintptr_t)cellKeyForCenter:(NSPoint)center cellSize:(NSSize)cellSize origin:(NSPoint)origin
 {
   FSNGridCell cell = [self gridCellForCenter: center
                                     cellSize: cellSize
@@ -750,7 +754,7 @@ FSNGridCellKey(FSNGridCell cell)
 
   if (FSNGridCellsEqual(cell, FSNGridCellNone))
     {
-      return nil;
+      return 0;
     }
   return FSNGridCellKey(cell);
 }
@@ -796,7 +800,7 @@ FSNGridCellKey(FSNGridCell cell)
   FSNPlacementEnumerator *autoEnumerator = nil;
   FSNPlacementEnumerator *overflowEnumerator = nil;
   NSUInteger autoCols = 0, autoRows = 0;
-  NSMutableSet *occupiedCells = nil;
+  NSHashTable *occupiedCells = NULL;
   NSPoint autoGOrigin = NSZeroPoint;
   CGFloat autoCellW = 0, autoCellH = 0, autoGapX = 0;
   BOOL autoInitDone = NO;
@@ -821,7 +825,7 @@ FSNGridCellKey(FSNGridCell cell)
    * gives way to them: a disk shown on the desktop before the desktop's
    * files were read took the first free cell, and the file saved in that
    * cell then came up on top of it. */
-  NSMutableSet *savedCells = [NSMutableSet set];
+  NSHashTable *savedCells = NSCreateHashTable (NSIntegerHashCallBacks, count);
   NSSize layoutCellSize = _cachedCellSize;
   NSPoint layoutOrigin = [self gridOriginForLayout];
   if (useSaved)
@@ -835,13 +839,13 @@ FSNGridCellKey(FSNGridCell cell)
             {
               NSPoint center = [self viewCenterForIlocCenter: data.ilocPosition];
               NSValue *snap = [snappedCenters objectForKey: [[icon node] lastPathComponent]];
-              NSString *key;
+              uintptr_t key;
 
               if (snap)
                 center = [snap pointValue];
               key = [self cellKeyForCenter: center cellSize: layoutCellSize origin: layoutOrigin];
-              if (key != nil)
-                [savedCells addObject: key];
+              if (key != 0)
+                NSHashInsert (savedCells, (void *)key);
             }
         }
     }
@@ -892,11 +896,11 @@ FSNGridCellKey(FSNGridCell cell)
           placedCenter = center;
           placed = YES;
 
-          NSString *key = [self cellKeyForCenter: center
+          uintptr_t key = [self cellKeyForCenter: center
                                         cellSize: layoutCellSize
                                           origin: layoutOrigin];
-          if (data.placementMode != FSNIconPlacementModeManual && key != nil
-              && [savedCells containsObject: key])
+          if (data.placementMode != FSNIconPlacementModeManual && key != 0
+              && NSHashGet (savedCells, (void *)key) != NULL)
             {
               placed = NO;
               [customIconPositions removeObjectForKey: filename];
@@ -1017,7 +1021,7 @@ FSNGridCellKey(FSNGridCell cell)
                * position is honored, so no cell is occupied by one (stale
                * MANUAL flags or customIconPositions entries must not punch
                * phantom holes in the reflow grid). */
-              occupiedCells = [[NSMutableSet alloc] init];
+              occupiedCells = NSCreateHashTable (NSIntegerHashCallBacks, count);
               if (useSaved)
                 {
               NSUInteger j;
@@ -1054,7 +1058,7 @@ FSNGridCellKey(FSNGridCell cell)
                       if (!FSNGridCellsEqual(ocell, FSNGridCellNone)
                           && ocell.col < nCols && ocell.row < nRows)
                         {
-                          [occupiedCells addObject: FSNGridCellKey(ocell)];
+                          NSHashInsert (occupiedCells, (void *)FSNGridCellKey(ocell));
                         }
                     }
                 }
@@ -1069,12 +1073,12 @@ FSNGridCellKey(FSNGridCell cell)
             BOOL found = NO;
             while ([autoEnumerator nextCell: &cell])
               {
-                NSString *cellKey = FSNGridCellKey(cell);
-                if ([occupiedCells containsObject: cellKey])
+                void *cellKey = (void *)FSNGridCellKey(cell);
+                if (NSHashGet (occupiedCells, cellKey) != NULL)
                   continue;
 
                 /* Mark this cell as taken for subsequent AUTO-mode icons. */
-                [occupiedCells addObject: cellKey];
+                NSHashInsert (occupiedCells, cellKey);
 
                 NSPoint center = [self centerForGridCell: cell
                                                 cellSize: NSMakeSize(autoCellW, autoCellH)
@@ -1173,7 +1177,9 @@ FSNGridCellKey(FSNGridCell cell)
 
   [autoEnumerator release];
   [overflowEnumerator release];
-  [occupiedCells release];
+  if (occupiedCells != NULL)
+    NSFreeHashTable (occupiedCells);
+  NSFreeHashTable (savedCells);
 
   if (irects)
     NSZoneFree (NSDefaultMallocZone(), irects);
@@ -2672,7 +2678,20 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
  * and content positioning are correct for the new visible area. */
 - (void)clipViewFrameDidChange:(NSNotification *)notif
 {
+  /* The clip view has resized this view already, which laid it out for
+   * the new size; a second pass for the same size would only double what
+   * every step of a window resize costs. */
+  if (NSEqualSizes([self visibleSizeForLayout], _tiledVisibleSize))
+    {
+      return;
+    }
   [self tile];
+}
+
+/* What a layout pass depends on of the space it is shown in. */
+- (NSSize)visibleSizeForLayout
+{
+  return NSMakeSize([self windowContentWidthForLayout], [self visibleContentHeightForLayout]);
 }
 
 /* Called when the enclosing NSClipView scrolls: decorate icons that just
