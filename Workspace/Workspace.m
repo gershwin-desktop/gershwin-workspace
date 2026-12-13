@@ -64,7 +64,6 @@
 
 #import "Dialogs.h"
 #import "AppDataTrash.h"
-#import "AboutController.h"
 #import "OpenWithController.h"
 #import "RunExternalController.h"
 #import "Preferences/PrefController.h"
@@ -1312,7 +1311,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       || sel_isEqual(action, @selector(orderFrontStandardInfoPanel:))
       || sel_isEqual(action, @selector(orderFrontStandardInfoPanelWithOptions:))
       || sel_isEqual(action, @selector(showInfo:))
-      || sel_isEqual(action, @selector(showAboutThisComputer:))
       || sel_isEqual(action, @selector(workspaceHelp:))
       || sel_isEqual(action, @selector(openGershwinHelp:))
       || sel_isEqual(action, @selector(openFeedback:))
@@ -2061,11 +2059,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 		     [NSCharacterSet whitespaceAndNewlineCharacterSet]];
       [self openSelectedPaths: [NSArray arrayWithObject: path] newViewer: YES];
     }
-}
-
-- (void)showAboutThisComputer:(id)sender
-{
-  [[AboutController sharedController] showAboutWindow:sender];
 }
 
 - (void)showInfo:(id)sender

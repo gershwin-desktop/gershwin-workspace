@@ -51,9 +51,6 @@ static void GWEndMenuBuilding(NSMenu *menu)
   id<NSMenuItem> menuItem;
   
   // Workspace menu (main application menu)
-  menuItem = [mainMenu addItemWithTitle:_(@"About This Computer") action:@selector(showAboutThisComputer:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-
   menuItem = [mainMenu addItemWithTitle:_(@"About Workspace") action:@selector(showInfo:) keyEquivalent:@""];
   [menuItem setTarget:self];
   

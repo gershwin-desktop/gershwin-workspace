@@ -325,8 +325,6 @@
 - (void)closeMainWin:(id)sender;
 #endif
 
-- (void)showAboutThisComputer:(id)sender;
-
 - (void)showInfo:(id)sender;
 
 - (void)showPreferences:(id)sender;
