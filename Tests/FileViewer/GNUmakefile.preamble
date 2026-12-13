@@ -139,6 +139,9 @@ t_GWViewerPathBarSelection_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # t_GWSidebarChanges includes GWSidebarChanges.m; Foundation only.
 
+# t_GWRewind includes GWRewind.m and works on a fixture tree laid out as
+# ZFS shows a dataset's snapshots; Foundation only.
+
 # t_GWViewerStatusBarKey includes GWViewerStatusBar.m and moves the key
 # window between two real windows.
 t_GWViewerStatusBarKey_TOOL_LIBS += -lgnustep-gui

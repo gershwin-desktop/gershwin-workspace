@@ -27,6 +27,7 @@
 
 #import <objc/runtime.h>
 #import "GWRecentFolders.h"
+#import "FileViewer/GWRewindPanel.h"
 #import "GWCommandWindow.h"
 #import "CompletionField.h"
 
@@ -178,6 +179,8 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 @interface Workspace ()
 - (void)goToFolderAtPath:(NSString *)path;
 - (id)_frontFolderViewer;
+- (NSString *)_rewindFolder;
+- (void)_updateRewindItemsInGoMenu;
 - (id)iconViewForCommand:(id)sender;
 - (NSString *)shownFolderPathOfWindow:(id)window;
 - (void)showInfoOfShownFolder:(id)sender;
@@ -1250,6 +1253,16 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       return YES;
     }
 
+  /* The folder in front can change while the menu stays as it was built. */
+  if (sel_isEqual(action, @selector(showRewind:)))
+    {
+      return [self _rewindFolder] != nil;
+    }
+  if (sel_isEqual(action, @selector(showRewindSchedule:)))
+    {
+      return [GWRewindPanel isScheduleAvailable];
+    }
+
   if (sel_isEqual(action, @selector(showSummaryInfo:)))
     {
       return [selectedPaths count] > 0;
@@ -2214,6 +2227,13 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
    * land here once more without end. */
   static BOOL rebuilding = NO;
 
+  if (menu == goMenu && rebuilding == NO)
+    {
+      rebuilding = YES;
+      [self _updateRewindItemsInGoMenu];
+      rebuilding = NO;
+      return;
+    }
   if (menu != recentFoldersMenu || rebuilding)
     {
       return;
@@ -2245,6 +2265,73 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   [item setTarget: self];
   [item setEnabled: [[[GWRecentFolders sharedRecentFolders] folderPaths] count] > 0];
   rebuilding = NO;
+}
+
+/* Marks the Go menu items Rewind adds, so they can be taken out again. */
+static const NSInteger GWRewindMenuTag = 0x52574e44;
+
+/* The folder of the front folder window, when it has snapshots. */
+- (NSString *)_rewindFolder
+{
+  NSString *folder = [[[self _frontFolderViewer] shownFolderNode] path];
+
+  return [GWRewindPanel isAvailableForFolder: folder] ? folder : nil;
+}
+
+/* Only where there are snapshots, so Go stays as it is on systems and
+ * folders without ZFS. */
+- (void)_updateRewindItemsInGoMenu
+{
+  NSInteger i;
+  BOOL rewind = ([self _rewindFolder] != nil);
+  BOOL schedule = [GWRewindPanel isScheduleAvailable];
+  id <NSMenuItem> item;
+
+  for (i = [goMenu numberOfItems] - 1; i >= 0; i--)
+    {
+      if ([[goMenu itemAtIndex: i] tag] == GWRewindMenuTag)
+        {
+          [goMenu removeItemAtIndex: i];
+        }
+    }
+  if (rewind == NO && schedule == NO)
+    {
+      return;
+    }
+  item = [NSMenuItem separatorItem];
+  [item setTag: GWRewindMenuTag];
+  [goMenu addItem: item];
+  if (rewind)
+    {
+      item = [goMenu addItemWithTitle: _(@"Rewind...")
+                               action: @selector(showRewind:)
+                        keyEquivalent: @""];
+      [item setTarget: self];
+      [item setTag: GWRewindMenuTag];
+    }
+  if (schedule)
+    {
+      item = [goMenu addItemWithTitle: _(@"Rewind Schedule...")
+                               action: @selector(showRewindSchedule:)
+                        keyEquivalent: @""];
+      [item setTarget: self];
+      [item setTag: GWRewindMenuTag];
+    }
+}
+
+- (void)showRewind:(id)sender
+{
+  NSString *folder = [self _rewindFolder];
+
+  if (folder != nil)
+    {
+      [[GWRewindPanel sharedPanel] showForFolder: folder];
+    }
+}
+
+- (void)showRewindSchedule:(id)sender
+{
+  [[GWRewindPanel sharedPanel] showSchedule];
 }
 
 - (void)openRecentFolder:(id)sender

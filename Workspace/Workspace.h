@@ -127,6 +127,7 @@
   
   History *history;
   NSMenu *recentFoldersMenu;
+  NSMenu *goMenu;
   int maxHistoryCache;
     
   GWViewersManager *vwrsManager;
@@ -346,6 +347,8 @@
                     nodeView:(id)nodeView;
 - (void)openRecentFolder:(id)sender;
 - (void)clearRecentFolders:(id)sender;
+- (void)showRewind:(id)sender;
+- (void)showRewindSchedule:(id)sender;
 
 
 

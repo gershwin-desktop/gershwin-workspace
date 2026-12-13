@@ -321,6 +321,9 @@ static void GWEndMenuBuilding(NSMenu *menu)
   // Go menu
   menuItem = [mainMenu addItemWithTitle:_(@"Go") action:NULL keyEquivalent:@""];
   menu = GWNewMenuBeingBuilt ();
+  /* Rewind is added while the menu opens, for folders that have snapshots. */
+  goMenu = menu;
+  [goMenu setDelegate: self];
   [mainMenu setSubmenu: menu forItem: menuItem];
   
   menuItem = [menu addItemWithTitle:_(@"Back") action:@selector(goBackwardInHistory:) keyEquivalent:@"["];
