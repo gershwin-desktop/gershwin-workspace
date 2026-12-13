@@ -132,6 +132,9 @@ GWViewersKeptAlive(NSArray *viewers)
 {
   NSRect pendingOpenAnimationRect;
   BOOL hasPendingOpenAnimationRect;
+  /* The viewer whose window gives way to one of the other kind: the same
+   * folder in the same place, so neither window animates. */
+  id viewerReplacedInPlace;
   GWOpenAnimationGate *openAnimationGate;
   BOOL openAnimationFollowsSheet;
 }
@@ -1727,12 +1730,19 @@ GWViewersKeptAlive(NSArray *viewers)
   if (oldvwr == nil)
     return nil;
 
-  return [self viewerOfType: vtype
-                   showType: nil
-                    forNode: [oldvwr baseNode]
-              showSelection: YES
-             closeOldViewer: oldvwr
-                   forceNew: YES];
+  id viewer;
+
+  viewerReplacedInPlace = oldvwr;
+  hasPendingOpenAnimationRect = NO;
+  viewer = [self viewerOfType: vtype
+                     showType: nil
+                      forNode: [oldvwr baseNode]
+                showSelection: YES
+               closeOldViewer: oldvwr
+                     forceNew: YES];
+  viewerReplacedInPlace = nil;
+
+  return viewer;
 }
 
 - (void)setBehaviour:(NSString *)behaviour forViewer:(id)aviewer
@@ -1926,7 +1936,7 @@ GWViewersKeptAlive(NSArray *viewers)
  * rect makes the WindowManager fall back to a plain fade. */
 - (void)prepareCloseAnimationForViewer:(id)aviewer
 {
-  if (aviewer == nil) {
+  if (aviewer == nil || aviewer == viewerReplacedInPlace) {
     return;
   }
   FSNode *node = [aviewer baseNode];
