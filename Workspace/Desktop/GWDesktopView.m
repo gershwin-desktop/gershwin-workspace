@@ -559,6 +559,23 @@ static CGFloat desktopScaleFactor(void)
   /* The primary may be another monitor now, or have moved. */
   [self updatePrimaryRect];
   _gridCached = NO;
+  /* The grid records the cell it hands an icon like a position the user
+   * chose, so icons it placed stayed in the cells of the old screen: after
+   * the window manager applied the saved resolution at login, System Disk
+   * sat where the right edge of the login screen had been.  Icons nobody
+   * moved go back to the grid, which is laid out for the new screen; icons
+   * the user put somewhere keep their places. */
+  {
+    NSUInteger i;
+
+    for (i = 0; i < [icons count]; i++)
+      {
+        FSNIcon *icon = [icons objectAtIndex: i];
+
+        if ([[icon placementData] placementMode] != FSNIconPlacementModeManual)
+          [customIconPositions removeObjectForKey: [[icon node] lastPathComponent]];
+      }
+  }
   /* Monitor sizes may have changed; a size-keyed cache entry from before
    * would otherwise be reused for an unrelated monitor of the same size. */
   [self invalidateScaledBackImageCache];
