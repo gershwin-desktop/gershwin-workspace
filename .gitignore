@@ -69,3 +69,8 @@ oldtests.log
 
 # Built GitContextMenu bundle output
 GitContextMenu/GitContextMenu.gwext/
+
+# Build outputs that must not be committed
+/staging/
+*.d
+Tools/fswatcher/fswatcher-test-client
