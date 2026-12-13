@@ -24,9 +24,9 @@
 
 #include <AppKit/AppKit.h>
 #include "AppExtractor.h"
+#include "../ExtractorWords.h"
 
 #define MAXFSIZE 600000
-#define WORD_MAX 40
 
 @implementation AppExtractor
 
@@ -154,18 +154,8 @@
          
     [mddict setObject: attrsdict forKey: @"attributes"];
     
-    {
-      /* mdextractor needs this empty "words" dictionary to let 
-         a trigger to fire when updating a path. (see dbschema.h) */
-      NSMutableDictionary *wordsDict = [NSMutableDictionary dictionary];
-      NSCountedSet *wordset = [[[NSCountedSet alloc] initWithCapacity: 1] autorelease];
-
-      [wordsDict setObject: wordset forKey: @"wset"];
-      [wordsDict setObject: [NSNumber numberWithUnsignedLong: 0L] 
-                    forKey: @"wcount"];
-    
-      [mddict setObject: wordsDict forKey: @"words"];
-    }
+    /* An empty word index still fires the update trigger in dbschema.h. */
+    [mddict setObject: ExtractorWordsFromString(@"") forKey: @"words"];
   }  
               
   success = [extractor setMetadata: mddict forPath: path withID: path_id];  

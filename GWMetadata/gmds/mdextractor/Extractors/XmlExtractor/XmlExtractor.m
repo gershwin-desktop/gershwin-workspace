@@ -24,9 +24,9 @@
 
 #include <AppKit/AppKit.h>
 #include "XmlExtractor.h"
+#include "../ExtractorWords.h"
 
 #define MAXFSIZE 600000
-#define WORD_MAX 40
 
 static char *style = "<xsl:stylesheet "
                       "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" "
@@ -40,7 +40,6 @@ static char *style = "<xsl:stylesheet "
 - (void)dealloc
 {
   RELEASE (extensions);
-  RELEASE (skipSet);
   RELEASE (stylesheet);
 
 	[super dealloc];
@@ -61,15 +60,6 @@ static char *style = "<xsl:stylesheet "
     
     ASSIGN (extensions, ([NSArray arrayWithObjects: @"xml", nil]));
 
-    skipSet = [NSMutableCharacterSet new];    
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet controlCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet illegalCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet punctuationCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet symbolCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet decimalDigitCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet characterSetWithCharactersInString: @"+-=<>&@$*%#\"\'^`|~_/\\"]];
-  
     extractor = extr;
   }
 
@@ -111,12 +101,6 @@ static char *style = "<xsl:stylesheet "
 
     if (contents && [contents length]) {
       NSScanner *scanner = [NSScanner scannerWithString: contents];
-      SEL scanSel = @selector(scanUpToCharactersFromSet:intoString:);
-      IMP scanImp = [scanner methodForSelector: scanSel];
-      NSMutableDictionary *wordsDict = [NSMutableDictionary dictionary];
-      NSCountedSet *wordset = [[NSCountedSet alloc] initWithCapacity: 1];
-      unsigned long wcount = 0;
-      NSString *word;
 
       if ([scanner scanString: @"<?xml" intoString: NULL]) {
         if ([scanner scanUpToString: @"?>" intoString: NULL]) {
@@ -124,28 +108,7 @@ static char *style = "<xsl:stylesheet "
         }
       }
 
-      [scanner setCharactersToBeSkipped: skipSet];
-
-      while ([scanner isAtEnd] == NO) {        
-        (*scanImp)(scanner, scanSel, skipSet, &word);
-
-        if (word) {
-          unsigned wl = [word length];
-
-          if ((wl > 3) && (wl < WORD_MAX)) { 
-            [wordset addObject: word];
-          }
-
-          wcount++;
-        }
-      }
-
-      [wordsDict setObject: wordset forKey: @"wset"];
-      RELEASE (wordset);
-      [wordsDict setObject: [NSNumber numberWithUnsignedLong: wcount] 
-                    forKey: @"wcount"];
-
-      [mddict setObject: wordsDict forKey: @"words"];
+      [mddict setObject: ExtractorWordsFromScanner(scanner) forKey: @"words"];
     }
   }
             

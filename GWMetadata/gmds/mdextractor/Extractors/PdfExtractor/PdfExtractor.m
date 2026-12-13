@@ -25,17 +25,16 @@
 #include <AppKit/AppKit.h>
 #include <PDFKit/PDFDocument.h>
 #include "PdfExtractor.h"
+#include "../ExtractorWords.h"
 
 #define MAXFSIZE 600000
 #define DLENGTH 256
-#define WORD_MAX 40
 
 @implementation PdfExtractor
 
 - (void)dealloc
 {
   RELEASE (extensions);
-  RELEASE (skipSet);
 
 	[super dealloc];
 }
@@ -45,31 +44,6 @@
   self = [super init];
   
   if (self) {
-    NSCharacterSet *set;
-
-    skipSet = [NSMutableCharacterSet new];
-    
-    set = [NSCharacterSet controlCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-    
-    set = [NSCharacterSet illegalCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-    
-    set = [NSCharacterSet punctuationCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet symbolCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-    
-    set = [NSCharacterSet decimalDigitCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet characterSetWithCharactersInString: @"+-=<>&@$*%#\"\'^`|~_/\\"];
-    [skipSet formUnionWithCharacterSet: set];  
-  
     ASSIGN (extensions, ([NSArray arrayWithObject: @"pdf"]));  
     extractor = extr;
   }
@@ -108,36 +82,7 @@
     NSDictionary *info = [doc getDocumentInfo];
 
     if (contents && [contents length]) {
-      NSScanner *scanner = [NSScanner scannerWithString: contents];
-      SEL scanSel = @selector(scanUpToCharactersFromSet:intoString:);
-      IMP scanImp = [scanner methodForSelector: scanSel];
-      NSMutableDictionary *wordsDict = [NSMutableDictionary dictionary];
-      NSCountedSet *wordset = [[NSCountedSet alloc] initWithCapacity: 1];
-      unsigned long wcount = 0;
-      NSString *word;
-
-      [scanner setCharactersToBeSkipped: skipSet];
-
-      while ([scanner isAtEnd] == NO) {        
-        (*scanImp)(scanner, scanSel, skipSet, &word);
-
-        if (word) {
-          unsigned wl = [word length];
-
-          if ((wl > 3) && (wl < WORD_MAX)) { 
-            [wordset addObject: word];
-          }
-
-          wcount++;
-        }
-      }
-
-      [wordsDict setObject: wordset forKey: @"wset"];
-      RELEASE (wordset);
-      [wordsDict setObject: [NSNumber numberWithUnsignedLong: wcount] 
-                    forKey: @"wcount"];
-
-      [mddict setObject: wordsDict forKey: @"words"];
+      [mddict setObject: ExtractorWordsFromString(contents) forKey: @"words"];
     }
     
     if (info) {

@@ -32,7 +32,6 @@
 {
   id extractor;
   NSArray *extensions;
-  NSMutableCharacterSet *skipSet;
 }
 
 @end

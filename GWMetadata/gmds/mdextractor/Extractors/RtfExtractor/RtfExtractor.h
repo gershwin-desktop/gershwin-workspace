@@ -31,7 +31,6 @@
 @interface RtfExtractor: NSObject <ExtractorsProtocol>
 {
   NSArray *extensions;
-  NSMutableCharacterSet *skipSet;  
   id extractor;
 }
 

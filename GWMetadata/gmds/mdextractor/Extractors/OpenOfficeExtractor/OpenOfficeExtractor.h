@@ -37,7 +37,6 @@
   
   id extractor;
   NSArray *extensions;
-  NSMutableCharacterSet *skipSet;
   
   NSFileManager *fm;
 }

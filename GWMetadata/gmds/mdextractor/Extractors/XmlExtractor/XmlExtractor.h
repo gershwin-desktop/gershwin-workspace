@@ -33,7 +33,6 @@
 {
   NSArray *extensions;
   GSXMLDocument *stylesheet;  
-  NSMutableCharacterSet *skipSet;  
   id extractor;
   
   NSFileManager *fm;
