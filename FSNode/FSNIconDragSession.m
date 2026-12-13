@@ -199,6 +199,14 @@ NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group)
       ASSIGN (paths, p);
 
       sequence = ++FSNIconDragSequence;
+
+      /* A press into a window behind others leaves the window there until
+       * the release (see FSNIcon -shouldDelayWindowOrderingForEvent:).  Now
+       * that the press is a drag, the window stays behind for good: raised,
+       * it would cover the window in front the icons are dragged to.  The
+       * drag that leaves the application goes through NSWindow's
+       * -dragImage:..., which asks for this itself, but this one does not. */
+      [NSApp preventWindowOrdering];
     }
 
   return self;
