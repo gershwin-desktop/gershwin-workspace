@@ -639,11 +639,6 @@
   return YES;
 }
 
-- (int)vtype
-{
-  return SPATIAL;
-}
-
 - (void)activate
 {
   /* Restore delegate - windowWillClose: sets it to nil, so without this
@@ -1318,107 +1313,6 @@
 }
 
 
-
-- (BOOL)validateItem:(id)menuItem
-{
-  SEL action = [menuItem action];
-
-  // Always enable view type/behaviour items regardless of key window
-  if (sel_isEqual(action, @selector(setViewerType:)))
-    {
-      GWViewType vtype = [self viewType];
-      [menuItem setState: ([menuItem tag] == vtype) ? NSOnState : NSOffState];
-      return [self showsViewType: [menuItem tag]];
-    }
-  if (sel_isEqual(action, @selector(setViewerBehaviour:)))
-    {
-      int vt = [self vtype];
-      [menuItem setState: ([menuItem tag] == vt) ? NSOnState : NSOffState];
-      return YES;
-    }
-
-  if ([self isMenuTarget]) {
-    SEL action = [menuItem action];
-    NSString *itemTitle = [menuItem title];
-    NSString *menuTitle = [[menuItem menu] title];
-
-    if ([menuTitle isEqual: NSLocalizedString(@"Icon Size", @"")]) {
-      return [nodeView respondsToSelector: @selector(setIconSize:)];
-    } else if ([menuTitle isEqual: NSLocalizedString(@"Icon Position", @"")]) {
-      return [nodeView respondsToSelector: @selector(setIconPosition:)];
-    } else if ([menuTitle isEqual: NSLocalizedString(@"Label Size", @"")]) {
-      return [nodeView respondsToSelector: @selector(setLabelTextSize:)];
-    } else if ([itemTitle isEqual: NSLocalizedString(@"Label Color...", @"")]) {
-      return [nodeView respondsToSelector: @selector(setTextColor:)];
-    } else if ([itemTitle isEqual: NSLocalizedString(@"Background Color...", @"")]) {
-      return [nodeView respondsToSelector: @selector(setBackgroundColor:)];
-
-    } else if (sel_isEqual(action, @selector(duplicateFiles:))
-                    || sel_isEqual(action, @selector(makeAliasFiles:))
-                    || sel_isEqual(action, @selector(recycleFiles:))
-                        || sel_isEqual(action, @selector(deleteFiles:))) {
-      if (lastSelection && [lastSelection count]
-              && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        return ([[baseNode path] isEqual: [gworkspace trashPath]] == NO);
-      }
-
-      return NO;
-
-    } else if (sel_isEqual(action, @selector(openSelection:))) {
-      if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-        return (lastSelection && [lastSelection count] 
-                && ([lastSelection isEqual: baseNodeArray] == NO));
-      } 
-
-      return NO;
-
-    } else if (sel_isEqual(action, @selector(openSelectionAsFolder:))) {
-      if (lastSelection && ([lastSelection count] == 1)) {  
-        return [[lastSelection objectAtIndex: 0] isDirectory];
-      }
-
-      return NO;
-
-    } else if (sel_isEqual(action, @selector(openWith:))) {
-      BOOL canopen = YES;
-      int i;
-
-      if (lastSelection && [lastSelection count]
-            && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        for (i = 0; i < [lastSelection count]; i++) {
-          FSNode *node = [lastSelection objectAtIndex: i];
-
-          if (([node isPlain] == NO) 
-                && (([node isPackage] == NO) || [node isApplication])) {
-            canopen = NO;
-            break;
-          }
-        }
-      } else {
-        canopen = NO;
-      }
-
-      return canopen;
-
-    } else if (sel_isEqual(action, @selector(newFolder:))
-                                || sel_isEqual(action, @selector(newFile:))) {
-      if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-        return [[nodeView shownNode] isWritableWithAuthorization];
-      }
-
-      return NO;
-    }
-
-    return YES;
-  } else {
-    SEL action = [menuItem action];
-    if (sel_isEqual(action, @selector(makeKeyAndOrderFront:))) {
-      return YES;
-    }
-  }
-  
-  return NO;
-}
 
 @end
 

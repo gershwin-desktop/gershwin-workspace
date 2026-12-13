@@ -108,6 +108,16 @@ typedef enum
 /* Implemented by the concrete viewers. */
 - (BOOL)isSpatial;
 
+/* SPATIAL or BROWSING, as the viewers manager names the two kinds. */
+- (int)vtype;
+
+/* Search in the window: the results take the folder's place under a
+ * search bar until the search ends.  Only browsing windows search. */
+- (BOOL)isSearching;
+
+/* Enables and checks the viewer's menu items (GWViewerWindow asks). */
+- (BOOL)validateItem:(id)menuItem;
+
 /* Whether the window can show its folder in a view type: every type this
  * build has, by default. */
 - (BOOL)showsViewType:(GWViewType)type;
@@ -204,4 +214,9 @@ typedef enum
  * NO while the window is not in a state worth persisting. */
 - (BOOL)getMeasuredContentRect:(NSRect *)rect;
 
+@end
+
+/* Each kind of viewer keeps its view type in its own way. */
+@interface GWViewerBase (ViewType)
+- (GWViewType)viewType;
 @end

@@ -107,7 +107,6 @@
 - (GWViewerWindow *)win;
 - (GWViewType)viewType;
 - (BOOL)isSpatial;
-- (int)vtype;
 
 /* the first among root viewers, the default Viewer */
 - (BOOL)isFirstRootViewer;
@@ -138,9 +137,6 @@
 
 - (void)updateDefaults;
 
-/* Search in the window: the results take the folder's place under a
- * search bar until the search ends. */
-- (BOOL)isSearching;
 - (GWSearchController *)searchController;
 /* Shows the results of a query, in place of the folder or the search the
  * window shows. */
@@ -176,7 +172,6 @@
 - (void)showViewType:(GWViewType)type;
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer;
-- (BOOL)validateItem:(id)menuItem;
 
 @end
 

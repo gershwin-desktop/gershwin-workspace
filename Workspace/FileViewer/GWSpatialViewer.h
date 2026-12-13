@@ -75,7 +75,6 @@
 - (GWViewType)viewType;
 - (NSNumber *)rootViewerKey;
 - (BOOL)isSpatial;
-- (int)vtype;
 
 - (void)activate;
 - (void)invalidate;
@@ -112,6 +111,5 @@
 - (void)setViewerType:(id)sender;
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer;
-- (BOOL)validateItem:(id)menuItem;
 
 @end
