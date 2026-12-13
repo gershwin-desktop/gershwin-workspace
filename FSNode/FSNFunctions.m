@@ -933,6 +933,52 @@ BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath)
           || pathsAreOnSameVolume(fromPath, toPath) == NO);
 }
 
+BOOL FSNPathsCanGoIntoFolder(NSArray *paths, NSString *folderPath)
+{
+  NSString *path = folderPath;
+
+  if ([paths count] == 0
+      || [[[paths objectAtIndex: 0] stringByDeletingLastPathComponent] isEqual: folderPath])
+    {
+      return NO;
+    }
+  while (YES)
+    {
+      if ([paths containsObject: path])
+        {
+          return NO;
+        }
+      if ([path isEqual: path_separator()])
+        {
+          return YES;
+        }
+      path = [path stringByDeletingLastPathComponent];
+    }
+}
+
+BOOL FSNDropClashesWithSubfolder(FSNode *folder, NSArray *paths)
+{
+  NSString *fromPath = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  NSArray *names;
+  NSEnumerator *e;
+  FSNode *sub;
+
+  if ([folder isDirectory] == NO || [folder isParentOfPath: fromPath] == NO)
+    {
+      return NO;
+    }
+  names = [paths valueForKey: @"lastPathComponent"];
+  e = [[folder subNodes] objectEnumerator];
+  while ((sub = [e nextObject]) != nil)
+    {
+      if ([sub isDirectory] && [names containsObject: [sub lastPathComponent]])
+        {
+          return YES;
+        }
+    }
+  return NO;
+}
+
 NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy)
 {
   if (keysAsk & NSDragOperationMove)

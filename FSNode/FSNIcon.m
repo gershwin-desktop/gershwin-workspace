@@ -3237,7 +3237,6 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   NSArray *sourcePaths;
   NSString *fromPath;
   NSString *nodePath;
-  NSString *prePath;
   NSUInteger i, count;
 
   isDragTarget = NO;
@@ -3373,48 +3372,15 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
   fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
 
-  if ([nodePath isEqual: fromPath])
+  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
     {
       return NSDragOperationNone;
     }
 
-  if ([sourcePaths containsObject: nodePath])
+
+  if (FSNDropClashesWithSubfolder(node, sourcePaths))
     {
       return NSDragOperationNone;
-    }
-
-  prePath = [NSString stringWithString: nodePath];
-
-  while (![prePath isEqual: path_separator()])
-    {
-      if ([sourcePaths containsObject: prePath])
-        return NSDragOperationNone;
-      prePath = [prePath stringByDeletingLastPathComponent];
-    }
-
-
-  if ([node isDirectory] && [node isParentOfPath: fromPath])
-    {
-      NSArray *subNodes = [node subNodes];
-
-      for (i = 0; i < [subNodes count]; i++)
-	{
-	  FSNode *nd = [subNodes objectAtIndex: i];
-
-	  if ([nd isDirectory])
-	    {
-	      NSUInteger j;
-
-	      for (j = 0; j < count; j++) {
-		NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
-
-		if ([[nd lastPathComponent] isEqual: fname])
-		  {
-		    return NSDragOperationNone;
-		  }
-	      }
-	    }
-	}
     }
 
   if ([node isApplication])

@@ -29,6 +29,8 @@
 /* Some of the functions take or answer views and drag operations. */
 #import <AppKit/AppKit.h>
 
+@class FSNode;
+
 enum GSFilenameExtensionDisplayMode {
     GSFilenameExtensionDisplayAll = 0,
     GSFilenameExtensionHidePackageExtensions = 1,
@@ -80,6 +82,15 @@ NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags);
  * are: they cannot leave fromPath, or would go to another volume.  A drop
  * the keys ask nothing of copies them then, as it moves them otherwise. */
 BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath);
+
+/* Whether paths, all from one folder, can be put into the folder at
+   folderPath: not into the folder they already are in, and not into one of
+   them or anything inside one of them. */
+BOOL FSNPathsCanGoIntoFolder(NSArray *paths, NSString *folderPath);
+
+/* Whether paths coming from inside folder would land on a folder in it
+   with the same name as one of them. */
+BOOL FSNDropClashesWithSubfolder(FSNode *folder, NSArray *paths);
 
 /* What a drop does that the held keys ask keysAsk of
  * (dragOperationForCurrentModifierFlags()): Option copies and Command links
@@ -266,7 +277,6 @@ BOOL FSNOpensContentsAtPath(NSString *path);
 /* The one place that tells the user an item could not be opened. */
 void FSNShowCannotOpenAlert(NSString *name);
 
-@class FSNode;
 
 /* Where a list row or a browser cell draws its icon of iconSize: at the
  * left of cellFrame, centered vertically. */

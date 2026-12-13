@@ -2347,41 +2347,12 @@ static id<FSNPreviewProvider> previewProvider = nil;
 }
 
 - (BOOL)validatePasteOfFilenames:(NSArray *)names
-                       wasCut:(BOOL)cut
+                          wasCut:(BOOL)cut
 {
   FSNode *node = [self nodeOfLastColumn];
-  NSString *nodePath = [node path];
-  NSString *prePath = [NSString stringWithString: nodePath];
-  NSString *basePath;
-  
-	if ([names count] == 0) {
-		return NO;
-  } 
 
-  if ([node isWritableWithAuthorization] == NO) {
-    return NO;
-  }
-    
-  basePath = [[names objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if ([basePath isEqual: nodePath]) {
-    return NO;
-  }  
-    
-  if ([names containsObject: nodePath]) {
-    return NO;
-  }
-
-  while (1) {
-    if ([names containsObject: prePath]) {
-      return NO;
-    }
-    if ([prePath isEqual: path_separator()]) {
-      break;
-    }            
-    prePath = [prePath stringByDeletingLastPathComponent];
-  }
-
-  return YES;
+  return [node isWritableWithAuthorization]
+    && FSNPathsCanGoIntoFolder(names, [node path]);
 }
 
 - (NSColor *)backgroundColor

@@ -1515,7 +1515,6 @@ static CGFloat desktopScaleFactor(void)
   NSArray *sourcePaths;
   NSString *basePath;
   NSString *nodePath;
-  NSString *prePath;
   NSUInteger count;
   NSUInteger i;
 
@@ -1563,45 +1562,13 @@ static CGFloat desktopScaleFactor(void)
     }
   nodePath = [node path];
   basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if ([basePath isEqual: nodePath])
+  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
     {
       return NSDragOperationNone;
     }
-  if ([sourcePaths containsObject: nodePath])
+  if (FSNDropClashesWithSubfolder(node, sourcePaths))
     {
       return NSDragOperationNone;
-    }
-  prePath = [NSString stringWithString: nodePath];
-  while (1)
-    {
-      if ([sourcePaths containsObject: prePath])
-        {
-          return NSDragOperationNone;
-        }
-      if ([prePath isEqual: path_separator()])
-        {
-          break;
-        }
-      prePath = [prePath stringByDeletingLastPathComponent];
-    }
-  if ([node isDirectory] && [node isParentOfPath: basePath])
-    {
-      NSArray *subNodes = [node subNodes];
-      for (i = 0; i < [subNodes count]; i++)
-        {
-          FSNode *nd = [subNodes objectAtIndex: i];
-          if ([nd isDirectory])
-            {
-              for (NSUInteger j = 0; j < count; j++)
-                {
-                  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
-                  if ([[nd lastPathComponent] isEqual: fname])
-                    {
-                      return NSDragOperationNone;
-                    }
-                }
-            }
-        }
     }
   dragPoint = NSZeroPoint;
   DESTROY (dragIcon);

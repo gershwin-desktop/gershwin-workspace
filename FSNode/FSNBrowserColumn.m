@@ -1341,7 +1341,6 @@ compareCellsForArrangement(id a, id b, void *context)
   NSArray *sourcePaths;
   NSString *basePath;
   NSString *nodePath;
-  NSString *prePath;
   NSUInteger count;
 
   isDragTarget = NO;
@@ -1389,55 +1388,14 @@ compareCellsForArrangement(id a, id b, void *context)
   nodePath = [shownNode path];
 
   basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if ([basePath isEqual: nodePath])
+  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
     {
       return NSDragOperationNone;
     }
 
-  if ([sourcePaths containsObject: nodePath])
+  if (FSNDropClashesWithSubfolder(shownNode, sourcePaths))
     {
       return NSDragOperationNone;
-    }
-
-  prePath = [NSString stringWithString: nodePath];
-
-  while (1)
-    {
-      if ([sourcePaths containsObject: prePath])
-	{
-	  return NSDragOperationNone;
-	}
-      if ([prePath isEqual: path_separator()])
-	{
-	  break;
-	}
-      prePath = [prePath stringByDeletingLastPathComponent];
-    }
-
-  if ([shownNode isDirectory] && [shownNode isParentOfPath: basePath])
-    {
-      NSArray *subNodes = [shownNode subNodes];
-      NSUInteger i;
-
-      for (i = 0; i < [subNodes count]; i++)
-	{
-	  FSNode *nd = [subNodes objectAtIndex: i];
-
-	  if ([nd isDirectory])
-	    {
-	      NSUInteger j;
-
-	      for (j = 0; j < count; j++)
-		{
-		  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
-
-		  if ([[nd lastPathComponent] isEqual: fname])
-		    {
-		      return NSDragOperationNone;
-		    }
-		}
-	    }
-	}
     }
 
   isDragTarget = YES;
@@ -1610,7 +1568,6 @@ compareCellsForArrangement(id a, id b, void *context)
   NSString *nodePath = [node path];
   NSArray *sourcePaths;
   NSString *fromPath;
-  NSString *prePath;
   NSUInteger i, count;
 
   if (([cell isEnabled] == NO) || ([node isDirectory] == NO)
@@ -1658,27 +1615,10 @@ compareCellsForArrangement(id a, id b, void *context)
 
   fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
 
-  if ([nodePath isEqual: fromPath])
+  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
     {
       return NSDragOperationNone;
     }
-
-  if ([sourcePaths containsObject: nodePath])
-    {
-      return NSDragOperationNone;
-    }
-
-  prePath = [NSString stringWithString: nodePath];
-
-  /* No autorelease pool per step: draining it freed the parent path just
-   * derived, and the next step then read freed memory. */
-  while (1) {
-    if ([sourcePaths containsObject: prePath])
-      return NSDragOperationNone;
-    if ([prePath isEqual: path_separator()])
-      break;
-    prePath = [prePath stringByDeletingLastPathComponent];
-  }
 
   if ([node isApplication])
     {
@@ -1696,29 +1636,9 @@ compareCellsForArrangement(id a, id b, void *context)
 	}
     }
 
-  if ([node isDirectory] && [node isParentOfPath: fromPath])
+  if (FSNDropClashesWithSubfolder(node, sourcePaths))
     {
-      NSArray *subNodes = [node subNodes];
-
-      for (i = 0; i < [subNodes count]; i++)
-	{
-	  FSNode *nd = [subNodes objectAtIndex: i];
-
-	  if ([nd isDirectory])
-	    {
-	      NSUInteger j;
-
-	      for (j = 0; j < count; j++)
-		{
-		  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
-
-		  if ([[nd lastPathComponent] isEqual: fname])
-		    {
-		      return NSDragOperationNone;
-		    }
-		}
-	    }
-	}
+      return NSDragOperationNone;
     }
 
   if (sourceDragMask & NSDragOperationMove)

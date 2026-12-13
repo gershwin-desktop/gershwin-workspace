@@ -3601,47 +3601,10 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 }
 
 - (BOOL)validatePasteOfFilenames:(NSArray *)names
-                       wasCut:(BOOL)cut
+                          wasCut:(BOOL)cut
 {
-  NSString *nodePath = [node path];
-  NSString *prePath = [NSString stringWithString: nodePath];
-  NSString *basePath;
-
-  if ([names count] == 0)
-    {
-      return NO;
-    }
-
-  if ([node isWritableWithAuthorization] == NO)
-    {
-      return NO;
-    }
-
-  basePath = [[names objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if ([basePath isEqual: nodePath])
-    {
-      return NO;
-    }
-
-  if ([names containsObject: nodePath])
-    {
-      return NO;
-    }
-
-  while (1)
-    {
-      if ([names containsObject: prePath])
-	{
-	  return NO;
-	}
-      if ([prePath isEqual: path_separator()])
-	{
-	  break;
-	}
-      prePath = [prePath stringByDeletingLastPathComponent];
-    }
-
-  return YES;
+  return [node isWritableWithAuthorization]
+    && FSNPathsCanGoIntoFolder(names, [node path]);
 }
 
 - (void)stopRepNameEditing
@@ -3859,7 +3822,6 @@ doCommandBySelector:(SEL)command
       NSArray *sourcePaths;
       NSString *basePath;
       NSString *nodePath;
-      NSString *prePath;
       NSUInteger count;
 
       dndTarget = nil;
@@ -3908,55 +3870,15 @@ doCommandBySelector:(SEL)command
       nodePath = [node path];
 
       basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-      if ([basePath isEqual: nodePath])
-	{
-	  return NSDragOperationNone;
-	}
+      if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
+    {
+      return NSDragOperationNone;
+    }
 
-      if ([sourcePaths containsObject: nodePath])
-	{
-	  return NSDragOperationNone;
-	}
-
-      prePath = [NSString stringWithString: nodePath];
-
-      while (1)
-	{
-	  if ([sourcePaths containsObject: prePath])
-	    {
-	      return NSDragOperationNone;
-	    }
-	  if ([prePath isEqual: path_separator()])
-	    {
-	      break;
-	    }
-	  prePath = [prePath stringByDeletingLastPathComponent];
-	}
-
-      if ([node isDirectory] && [node isParentOfPath: basePath])
-	{
-	  NSArray *subNodes = [node subNodes];
-	  NSUInteger i;
-
-	  for (i = 0; i < [subNodes count]; i++)
-	    {
-	      FSNode *nd = [subNodes objectAtIndex: i];
-
-	      if ([nd isDirectory])
-		{
-		  NSUInteger j;
-
-		  for (j = 0; j < count; j++)
-		    {
-		      NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
-
-		      if ([[nd lastPathComponent] isEqual: fname]) {
-			return NSDragOperationNone;
-		      }
-		    }
-		}
-	    }
-	}
+      if (FSNDropClashesWithSubfolder(node, sourcePaths))
+    {
+      return NSDragOperationNone;
+    }
 
       isDragTarget = YES;
       forceCopy = NO;
@@ -4692,7 +4614,6 @@ doCommandBySelector:(SEL)command
   NSArray *sourcePaths;
   NSString *fromPath;
   NSString *nodePath;
-  NSString *prePath;
   int count;
 
   isDragTarget = NO;
@@ -4749,54 +4670,14 @@ doCommandBySelector:(SEL)command
 
   fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
 
-  if ([nodePath isEqual: fromPath])
+  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
     {
       return NSDragOperationNone;
     }
 
-  if ([sourcePaths containsObject: nodePath])
+  if (FSNDropClashesWithSubfolder(node, sourcePaths))
     {
       return NSDragOperationNone;
-    }
-
-  prePath = [NSString stringWithString: nodePath];
-
-  while (1)
-    {
-      if ([sourcePaths containsObject: prePath])
-	{
-	  return NSDragOperationNone;
-	}
-      if ([prePath isEqual: path_separator()])
-	{
-	  break;
-	}
-      prePath = [prePath stringByDeletingLastPathComponent];
-    }
-
-  if ([node isDirectory] && [node isParentOfPath: fromPath])
-    {
-      NSArray *subNodes = [node subNodes];
-      int i;
-
-      for (i = 0; i < [subNodes count]; i++)
-	{
-	  FSNode *nd = [subNodes objectAtIndex: i];
-
-	  if ([nd isDirectory]) {
-	    int j;
-
-	    for (j = 0; j < count; j++)
-	      {
-		NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
-
-		if ([[nd lastPathComponent] isEqual: fname])
-		  {
-		    return NSDragOperationNone;
-		  }
-	      }
-	  }
-	}
     }
 
   isDragTarget = YES;
