@@ -11,6 +11,41 @@
 
 /* The picture a folder's background shows: the path Workspace keeps, or
  * else the file the alias record of a native store points to. */
+/* The store at path, loaded; nil, said on the terminal, when it cannot be. */
+static DSStore *loadedStore(NSString *path)
+{
+    DSStore *store = [[[DSStore alloc] initWithPath:path] autorelease];
+
+    if (![store load]) {
+        printf("Error: Failed to load .DS_Store file\n");
+        return nil;
+    }
+    return store;
+}
+
+/* Saves the store; NO, said on the terminal, when it cannot. */
+static BOOL savedStore(DSStore *store)
+{
+    if (![store save]) {
+        printf("Error: Failed to save .DS_Store file\n");
+        return NO;
+    }
+    return YES;
+}
+
+/* The column settings are those of the icon view (spatial windows). */
+static BOOL inIconView(DSStore *store)
+{
+    NSString *viewStyle = [store viewStyleForDirectory];
+
+    if (viewStyle && ![viewStyle isEqual:@"icnv"]) {
+        printf("Error: Column view settings only available in spatial/icon view mode (current: %s)\n",
+               [viewStyle UTF8String]);
+        return NO;
+    }
+    return YES;
+}
+
 static NSString *backgroundImagePath(DSStore *store)
 {
     NSString *path = [store backgroundImagePathForDirectory];
@@ -141,9 +176,8 @@ int listEntries(NSString *path) {
         return 1;
     }
     
-    DSStore *store = [[[DSStore alloc] initWithPath:path] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(path);
+    if (store == nil) {
         return 1;
     }
     
@@ -165,9 +199,8 @@ int dumpAll(NSString *path) {
         return 1;
     }
     
-    DSStore *store = [[[DSStore alloc] initWithPath:path] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(path);
+    if (store == nil) {
         return 1;
     }
     
@@ -333,8 +366,7 @@ int createStore(NSString *path) {
         return 1;
     }
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -360,8 +392,7 @@ int setIconPosition(NSString *storePath, NSString *filename, int x, int y) {
     // Use the proper API for setting icon position
     [store setIconLocationForFilename:filename x:x y:y];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -388,9 +419,8 @@ int getIconPosition(NSString *storePath, NSString *filename) {
         return 1;
     }
     
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -424,16 +454,14 @@ int removeEntry(NSString *storePath, NSString *filename, NSString *code) {
         return 1;
     }
     
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store removeEntryForFilename:filename code:code];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -443,9 +471,8 @@ int removeEntry(NSString *storePath, NSString *filename, NSString *code) {
 
 // Background management functions
 int getBackground(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -485,9 +512,8 @@ int getBackground(NSString *storePath) {
 }
 
 int setBackgroundColor(NSString *storePath, float r, float g, float b) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -499,8 +525,7 @@ int setBackgroundColor(NSString *storePath, float r, float g, float b) {
     DSStoreEntry *entry = [DSStoreEntry backgroundColorEntryForFile:@"." red:redInt green:greenInt blue:blueInt];
     [store setEntry:entry];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -509,16 +534,14 @@ int setBackgroundColor(NSString *storePath, float r, float g, float b) {
 }
 
 int setBackgroundImage(NSString *storePath, NSString *imagePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setBackgroundImagePathForDirectory:imagePath];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -527,16 +550,14 @@ int setBackgroundImage(NSString *storePath, NSString *imagePath) {
 }
 
 int removeBackground(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store removeEntryForFilename:@"." code:@"BKGD"];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -546,9 +567,8 @@ int removeBackground(NSString *storePath) {
 
 // View management functions
 int getView(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -571,16 +591,14 @@ int getView(NSString *storePath) {
 }
 
 int setViewStyle(NSString *storePath, NSString *style) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setViewStyleForDirectory:style];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -594,16 +612,14 @@ int setIconSize(NSString *storePath, int size) {
         return 1;
     }
     
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setIconSizeForDirectory:size];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -614,16 +630,14 @@ int setIconSize(NSString *storePath, int size) {
 // New view option functions
 
 int setGridSpacing(NSString *storePath, int spacing) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setGridSpacingForDirectory:spacing];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -632,16 +646,14 @@ int setGridSpacing(NSString *storePath, int spacing) {
 }
 
 int setTextSize(NSString *storePath, int size) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setTextSizeForDirectory:size];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -650,9 +662,8 @@ int setTextSize(NSString *storePath, int size) {
 }
 
 int setLabelPosition(NSString *storePath, NSString *position) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -663,8 +674,7 @@ int setLabelPosition(NSString *storePath, NSString *position) {
     
     [store setLabelPositionForDirectory:pos];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -673,9 +683,8 @@ int setLabelPosition(NSString *storePath, NSString *position) {
 }
 
 int setArrangement(NSString *storePath, NSString *arrangement) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -686,8 +695,7 @@ int setArrangement(NSString *storePath, NSString *arrangement) {
     
     [store setIconArrangementForDirectory:arr];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -696,16 +704,14 @@ int setArrangement(NSString *storePath, NSString *arrangement) {
 }
 
 int setSortBy(NSString *storePath, NSString *sortBy) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setSortByForDirectory:sortBy];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -714,16 +720,14 @@ int setSortBy(NSString *storePath, NSString *sortBy) {
 }
 
 int setShowInfo(NSString *storePath, BOOL show) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setShowItemInfoForDirectory:show];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -732,16 +736,14 @@ int setShowInfo(NSString *storePath, BOOL show) {
 }
 
 int setShowPreview(NSString *storePath, BOOL show) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setShowIconPreviewForDirectory:show];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -752,16 +754,14 @@ int setShowPreview(NSString *storePath, BOOL show) {
 // Window chrome functions
 
 int setSidebarWidth(NSString *storePath, int width) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setSidebarWidthForDirectory:width];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -770,16 +770,14 @@ int setSidebarWidth(NSString *storePath, int width) {
 }
 
 int setShowToolbar(NSString *storePath, BOOL show) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setShowToolbarForDirectory:show];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -788,16 +786,14 @@ int setShowToolbar(NSString *storePath, BOOL show) {
 }
 
 int setShowSidebar(NSString *storePath, BOOL show) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setShowSidebarForDirectory:show];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -806,16 +802,14 @@ int setShowSidebar(NSString *storePath, BOOL show) {
 }
 
 int setShowPathBar(NSString *storePath, BOOL show) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setShowPathBarForDirectory:show];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -824,16 +818,14 @@ int setShowPathBar(NSString *storePath, BOOL show) {
 }
 
 int setShowStatusBar(NSString *storePath, BOOL show) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setShowStatusBarForDirectory:show];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -844,9 +836,8 @@ int setShowStatusBar(NSString *storePath, BOOL show) {
 // Get functions for view options
 
 int getIconSize(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -860,9 +851,8 @@ int getIconSize(NSString *storePath) {
 }
 
 int getGridSpacing(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -876,9 +866,8 @@ int getGridSpacing(NSString *storePath) {
 }
 
 int getTextSize(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -892,9 +881,8 @@ int getTextSize(NSString *storePath) {
 }
 
 int getLabelPosition(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -905,9 +893,8 @@ int getLabelPosition(NSString *storePath) {
 }
 
 int getArrangement(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -918,9 +905,8 @@ int getArrangement(NSString *storePath) {
 }
 
 int getSortBy(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -934,9 +920,8 @@ int getSortBy(NSString *storePath) {
 }
 
 int getShowInfo(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -946,9 +931,8 @@ int getShowInfo(NSString *storePath) {
 }
 
 int getShowPreview(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -960,9 +944,8 @@ int getShowPreview(NSString *storePath) {
 // Get functions for window chrome
 
 int getSidebarWidth(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -976,9 +959,8 @@ int getSidebarWidth(NSString *storePath) {
 }
 
 int getShowToolbar(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -988,9 +970,8 @@ int getShowToolbar(NSString *storePath) {
 }
 
 int getShowSidebar(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1000,9 +981,8 @@ int getShowSidebar(NSString *storePath) {
 }
 
 int getShowPathBar(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1012,9 +992,8 @@ int getShowPathBar(NSString *storePath) {
 }
 
 int getShowStatusBar(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1028,9 +1007,8 @@ int getShowStatusBar(NSString *storePath) {
 static const char *labelColorNames[] = {"none", "red", "orange", "yellow", "green", "blue", "purple", "grey"};
 
 int getLabelColor(NSString *storePath, NSString *filename) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1040,9 +1018,8 @@ int getLabelColor(NSString *storePath, NSString *filename) {
 }
 
 int setLabelColor(NSString *storePath, NSString *filename, NSString *colorName) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1057,8 +1034,7 @@ int setLabelColor(NSString *storePath, NSString *filename, NSString *colorName) 
     
     [store setLabelColorForFilename:filename color:color];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -1068,9 +1044,8 @@ int setLabelColor(NSString *storePath, NSString *filename, NSString *colorName) 
 
 // Comment management functions
 int getComment(NSString *storePath, NSString *filename) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1085,16 +1060,14 @@ int getComment(NSString *storePath, NSString *filename) {
 }
 
 int setComment(NSString *storePath, NSString *filename, NSString *comment) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store setCommentsForFilename:filename comments:comment];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -1105,16 +1078,11 @@ int setComment(NSString *storePath, NSString *filename, NSString *comment) {
 // Column view configuration functions (spatial/icon view only)
 
 int getColumnWidth(NSString *storePath, NSString *columnName) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
-    
-    // Check if in spatial mode
-    NSString *viewStyle = [store viewStyleForDirectory];
-    if (viewStyle && ![viewStyle isEqual:@"icnv"]) {
-        printf("Error: Column view settings only available in spatial/icon view mode (current: %s)\n", [viewStyle UTF8String]);
+    if (!inIconView(store)) {
         return 1;
     }
     
@@ -1124,23 +1092,17 @@ int getColumnWidth(NSString *storePath, NSString *columnName) {
 }
 
 int setColumnWidth(NSString *storePath, NSString *columnName, int width) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
-    
-    // Check if in spatial mode
-    NSString *viewStyle = [store viewStyleForDirectory];
-    if (viewStyle && ![viewStyle isEqual:@"icnv"]) {
-        printf("Error: Column view settings only available in spatial/icon view mode (current: %s)\n", [viewStyle UTF8String]);
+    if (!inIconView(store)) {
         return 1;
     }
     
     [store setColumnWidthForDirectory:columnName width:width];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -1149,16 +1111,11 @@ int setColumnWidth(NSString *storePath, NSString *columnName, int width) {
 }
 
 int getColumnVisible(NSString *storePath, NSString *columnName) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
-    
-    // Check if in spatial mode
-    NSString *viewStyle = [store viewStyleForDirectory];
-    if (viewStyle && ![viewStyle isEqual:@"icnv"]) {
-        printf("Error: Column view settings only available in spatial/icon view mode (current: %s)\n", [viewStyle UTF8String]);
+    if (!inIconView(store)) {
         return 1;
     }
     
@@ -1168,23 +1125,17 @@ int getColumnVisible(NSString *storePath, NSString *columnName) {
 }
 
 int setColumnVisible(NSString *storePath, NSString *columnName, BOOL visible) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
-    
-    // Check if in spatial mode
-    NSString *viewStyle = [store viewStyleForDirectory];
-    if (viewStyle && ![viewStyle isEqual:@"icnv"]) {
-        printf("Error: Column view settings only available in spatial/icon view mode (current: %s)\n", [viewStyle UTF8String]);
+    if (!inIconView(store)) {
         return 1;
     }
     
     [store setColumnVisibleForDirectory:columnName visible:visible];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -1193,16 +1144,11 @@ int setColumnVisible(NSString *storePath, NSString *columnName, BOOL visible) {
 }
 
 int getRelativeDates(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
-    
-    // Check if in spatial mode
-    NSString *viewStyle = [store viewStyleForDirectory];
-    if (viewStyle && ![viewStyle isEqual:@"icnv"]) {
-        printf("Error: Column view settings only available in spatial/icon view mode (current: %s)\n", [viewStyle UTF8String]);
+    if (!inIconView(store)) {
         return 1;
     }
     
@@ -1212,23 +1158,17 @@ int getRelativeDates(NSString *storePath) {
 }
 
 int setRelativeDates(NSString *storePath, BOOL show) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
-    
-    // Check if in spatial mode
-    NSString *viewStyle = [store viewStyleForDirectory];
-    if (viewStyle && ![viewStyle isEqual:@"icnv"]) {
-        printf("Error: Column view settings only available in spatial/icon view mode (current: %s)\n", [viewStyle UTF8String]);
+    if (!inIconView(store)) {
         return 1;
     }
     
     [store setShowRelativeDatesForDirectory:show];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -1238,9 +1178,8 @@ int setRelativeDates(NSString *storePath, BOOL show) {
 
 // Generic field management functions
 int getField(NSString *storePath, NSString *filename, NSString *code) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1269,9 +1208,8 @@ int getField(NSString *storePath, NSString *filename, NSString *code) {
 }
 
 int setField(NSString *storePath, NSString *filename, NSString *code, NSString *type, NSString *valueStr) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1308,8 +1246,7 @@ int setField(NSString *storePath, NSString *filename, NSString *code, NSString *
     [store setEntry:entry];
     [entry release];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -1318,16 +1255,14 @@ int setField(NSString *storePath, NSString *filename, NSString *code, NSString *
 }
 
 int removeField(NSString *storePath, NSString *filename, NSString *code) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
     [store removeEntryForFilename:filename code:code];
     
-    if (![store save]) {
-        printf("Error: Failed to save .DS_Store file\n");
+    if (!savedStore(store)) {
         return 1;
     }
     
@@ -1336,9 +1271,8 @@ int removeField(NSString *storePath, NSString *filename, NSString *code) {
 }
 
 int listFields(NSString *storePath, NSString *filename) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1359,9 +1293,8 @@ int listFields(NSString *storePath, NSString *filename) {
 }
 
 int listFiles(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1380,9 +1313,8 @@ int listFiles(NSString *storePath) {
 }
 
 int validateFile(NSString *storePath) {
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
@@ -1479,9 +1411,8 @@ int showSummary(NSString *directoryPath) {
         return 1;
     }
     
-    DSStore *store = [[[DSStore alloc] initWithPath:storePath] autorelease];
-    if (![store load]) {
-        printf("Error: Failed to load .DS_Store file\n");
+    DSStore *store = loadedStore(storePath);
+    if (store == nil) {
         return 1;
     }
     
