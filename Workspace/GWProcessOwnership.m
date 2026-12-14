@@ -133,20 +133,13 @@ static BOOL GWProcessParentPID(pid_t pid, pid_t *ppid)
 
 static NSString *GWProcessDisplay(pid_t pid)
 {
-  char path[64];
-  NSMutableData *env = [NSMutableData data];
-  char chunk[4096];
-  size_t n;
-  FILE *f;
+  /* NSData reads a file that reports a size of 0, as procfs ones do, to
+   * its end. */
+  NSData *env = [NSData dataWithContentsOfFile:
+    [NSString stringWithFormat: @"/proc/%d/environ", (int)pid]];
 
-  snprintf(path, sizeof(path), "/proc/%d/environ", (int)pid);
-  f = fopen(path, "r");
-  if (f == NULL)
+  if (env == nil)
     return nil;
-  /* procfs reports size 0, so read until EOF. */
-  while ((n = fread(chunk, 1, sizeof(chunk), f)) > 0)
-    [env appendBytes: chunk length: n];
-  fclose(f);
   return GWDisplayInEnvironmentBlock([env bytes], [env length]);
 }
 
