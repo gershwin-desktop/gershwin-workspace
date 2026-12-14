@@ -27,7 +27,6 @@
 
 #include <Foundation/Foundation.h>
 #include "MDKQuery.h"
-#include "MDKAttribute.h"
 #include "FSNode.h"
 
 @interface MDKFSFilter : NSObject 
@@ -35,10 +34,6 @@
   id srcvalue;
   MDKOperatorType optype;
 }
-
-+ (id)filterForAttribute:(MDKAttribute *)attr
-            operatorType:(MDKOperatorType)type
-             searchValue:(id)value;
 
 - (id)initWithSearchValue:(id)value
              operatorType:(MDKOperatorType)type;

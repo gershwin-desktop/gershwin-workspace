@@ -351,12 +351,10 @@
 @end
 
 
-@interface Workspace (SharedInspector)
-
 /* The two entry points other Gershwin processes use over Distributed
- * Objects, declared in GWMetadata/MDFinder/MDFinder.h as
- * @protocol WorkspaceAppProtocol (which stays the protocol a client sets on
- * its proxy).  Both are oneway: a caller must never wait on Workspace. */
+ * Objects; a client sets this protocol on its proxy.  Both are oneway: a
+ * caller must never wait on Workspace. */
+@protocol WorkspaceAppProtocol
 
 /* Opens the Info windows of the items another process found. */
 - (oneway void)showExternalSelection:(NSArray *)selection;
@@ -376,6 +374,10 @@
 - (oneway void)trashExternalPaths:(NSArray *)paths
                  alreadyConfirmed:(BOOL)alreadyConfirmed;
 
+@end
+
+
+@interface Workspace (SharedInspector) <WorkspaceAppProtocol>
 @end
 
 

@@ -34,21 +34,6 @@
   [super dealloc];
 }
 
-+ (id)filterForAttribute:(MDKAttribute *)attr
-            operatorType:(MDKOperatorType)type
-             searchValue:(id)value
-{
-  Class filterclass = NSClassFromString([attr fsFilterClassName]);
-  
-  if (filterclass) {
-    id filter = [[filterclass alloc] initWithSearchValue: value 
-                                            operatorType: type];
-    return AUTORELEASE (filter);
-  } else 
-
-  return nil;
-}
-
 - (id)initWithSearchValue:(id)value
              operatorType:(MDKOperatorType)type
 {

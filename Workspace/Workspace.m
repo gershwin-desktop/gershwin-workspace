@@ -4343,8 +4343,8 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
  * only shows and selects, and D-Bus is not where we put this), so this is
  * Workspace's own extension to the same DO surface -showExternalSelection:
  * lives on.  It is declared on @protocol WorkspaceAppProtocol next to that
- * one (GWMetadata/MDFinder/MDFinder.h), which is the protocol a client sets
- * on its proxy; AppGarden is the first caller.
+ * one (Workspace.h), which is the protocol a client sets on its proxy;
+ * AppGarden is the first caller.
  *
  * It deliberately does NOT go through -moveToTrash, which works on
  * selectedPaths and on a single base path: an external caller hands us an

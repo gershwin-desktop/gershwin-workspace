@@ -20,25 +20,12 @@ LIBRARIES_DEPEND_UPON += -lDBKit
 LIBRARIES_DEPEND_UPON += -lGSMetadata
 LIBRARIES_DEPEND_UPON += $(GUI_LIBS) $(FND_LIBS) $(OBJC_LIBS) $(SYSTEM_LIBS)
 
-MDKit_RESOURCE_FILES = \
-    Resources/attributes.plist \
-    Resources/Images/* \
-    Resources/English.lproj
-
-MDKit_LANGUAGES = Resources/English
+MDKit_RESOURCE_FILES = Resources/attributes.plist
 
 MDKit_OBJC_FILES = \
 SQLite.m \
 MDKQuery.m \
 MDKQueryManager.m \
-MDKWindow.m \
-MDKResultsCategory.m \
-MDKTableView.m \
-MDKResultCell.m \
-MDKAttributeChooser.m \
-MDKAttribute.m \
-MDKAttributeView.m \
-MDKAttributeEditor.m \
 MDKFSFilter.m \
 MDKIndexStatus.m \
 GWSavedSearch.m \
@@ -49,11 +36,6 @@ MDKit.h \
 SQLite.h \
 MDKQuery.h \
 MDKQueryManager.h \
-MDKWindow.h \
-MDKAttributeChooser.h \
-MDKAttribute.h \
-MDKAttributeView.h \
-MDKAttributeEditor.h \
 GWSavedSearch.h \
 GWSavedSearchRunner.h \
 MDKIndexStatus.h
