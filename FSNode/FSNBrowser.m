@@ -394,18 +394,17 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
     if ([selection count] > 1) {
       BOOL alldirs = YES;
-      int i;
-      
-      for (i = 0; i < [selection count]; i++) {
-        FSNode *nd = [selection objectAtIndex: i];  
-        
+
+      /* A file in the selection decides the column shown; a selection of
+       * folders only is shown from their parent. */
+      for (FSNode *nd in selection) {
         if ([nd isDirectory] == NO) {
           node = nd;
           alldirs = NO;
           break;
         }
       }
-    
+
       if (alldirs) {
         node = [FSNode nodeWithPath: [node parentPath]];
       }
@@ -430,47 +429,12 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
 - (void)showPathsSelection:(NSArray *)selpaths
 {
-  if (selpaths && [selpaths count]) {
-    FSNode *node = [FSNode nodeWithPath: [selpaths objectAtIndex: 0]];      
-    FSNBrowserColumn *bc;
-    NSArray *selNodes;
+  NSMutableArray *selection = [NSMutableArray array];
 
-    updateViewsLock++;
-
-    if ([selpaths count] > 1) {
-      BOOL alldirs = YES;
-      int i;
-      
-      for (i = 0; i < [selpaths count]; i++) {
-        FSNode *nd = [FSNode nodeWithPath: [selpaths objectAtIndex: i]];
-        
-        if ([nd isDirectory] == NO) {
-          node = nd;
-          alldirs = NO;
-          break;
-        }
-      }
-    
-      if (alldirs) {
-        node = [FSNode nodeWithPath: [node parentPath]];
-      }
-    }
-
-    [self showSubnode: node];
-
-    bc = [self lastLoadedColumn];
-    [bc selectCellsWithPaths: selpaths sendAction: NO];
-    [self addColumnAfterSelection: [bc selectedNodes]];
-
-    updateViewsLock--;
-    [self tile];
-
-    selNodes = [bc selectedNodes];
-    if (selNodes == nil) {
-      selNodes = [NSArray arrayWithObject: [bc shownNode]];
-    }
-    [self notifySelectionChange: selNodes];
+  for (NSString *path in selpaths) {
+    [selection addObject: [FSNode nodeWithPath: path]];
   }
+  [self showSelection: selection];
 }
 
 
