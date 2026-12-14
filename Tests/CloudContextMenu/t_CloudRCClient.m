@@ -48,6 +48,7 @@ int main(void)
   NSDictionary *params;
   NSDictionary *mounts;
   NSString *type = nil;
+  NSArray *calls;
 
   [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
 
@@ -148,7 +149,7 @@ int main(void)
                      user:@"a"
                  password:@"b"
                     error:&error] &&
-           [[error localizedDescription] rangeOfString:@"address"].location != NSNotFound,
+           [[error localizedDescription] isEqual:@"Fill in the server field."],
        "a storage needs a server address");
 
   params = CloudRCRemoteParameters(CloudStorageSFTP, @"sftp://files.example.org:2222/home", @"bob",
@@ -207,6 +208,95 @@ int main(void)
   PASS(![client unmountFolder:@"/home/ann/Cloud/Home" error:&error] &&
            [[error localizedDescription] isEqual:@"device or resource busy"],
        "a busy mount says so");
+
+  /* Kinds. */
+  {
+    const CloudStorageKindInfo *drive = CloudStorageKindInfoFor(CloudStorageGoogleDrive);
+    const CloudStorageKindInfo *dav = CloudStorageKindInfoFor(CloudStorageWebDAV);
+
+    PASS([drive->title isEqual:@"Google Drive"] && [drive->backend isEqual:@"drive"] &&
+             drive->signsIn && drive->serverLabel == nil && drive->userLabel == nil &&
+             drive->passwordLabel == nil,
+         "Google Drive is signed in to in the web browser, with nothing to type");
+    PASS(!dav->signsIn && [dav->serverLabel isEqual:@"Server:"] &&
+             [dav->userLabel isEqual:@"User:"] && [dav->passwordLabel isEqual:@"Password:"],
+         "WebDAV asks for server, user and password");
+  }
+  params = CloudRCRemoteParameters(CloudStorageGoogleDrive, nil, nil, nil, &type);
+  PASS([type isEqual:@"drive"] && [[params objectForKey:@"scope"] isEqual:@"drive"],
+       "Google Drive gets to all files of the account");
+
+  /* What the installed rclone has. */
+  [rc replyTo:@"config/providers"
+       status:200
+         json:Obj([NSArray arrayWithObjects:Obj(@"drive", @"Name", nil),
+                                            Obj(@"webdav", @"Name", nil), nil],
+                  @"providers", nil)];
+  PASS(([[client backends:&error] isEqual:[NSSet setWithObjects:@"drive", @"webdav", nil]]),
+       "the kinds of storage rclone has are known");
+
+  /* rclone asks questions after a sign-in even when told not to. */
+  [rc forgetCalls];
+  [rc replyTo:@"config/listremotes" status:200 json:Obj([NSNull null], @"remotes", nil)];
+  [rc replyTo:@"config/create"
+      withSequence:[NSArray arrayWithObjects:Obj(@"*oauth-confirm,,,", @"State",
+                                                 Obj(@"config_refresh_token", @"Name", @"true",
+                                                     @"ValueStr", nil),
+                                                 @"Option", @"", @"Error", nil),
+                                             Obj(@"choose,,,", @"State",
+                                                 Obj(@"config_type", @"Name", @"onedrive",
+                                                     @"ValueStr", nil),
+                                                 @"Option", @"", @"Error", nil),
+                                             Obj(@"", @"State", nil), nil]];
+  PASS([client addRemote:@"Drive"
+                    kind:CloudStorageGoogleDrive
+                  server:nil
+                    user:nil
+                password:nil
+                settings:Obj(@"{\"access_token\":\"a\"}", @"token", nil)
+                   error:&error],
+       "a signed-in storage is added");
+  calls = [rc callsTo:@"config/create"];
+  PASS([calls count] == 3, "after rclone's two questions are answered");
+  params = [[calls objectAtIndex:0] objectForKey:@"params"];
+  PASS([[params objectForKey:@"type"] isEqual:@"drive"] &&
+           [[[params objectForKey:@"parameters"] objectForKey:@"token"]
+               isEqual:@"{\"access_token\":\"a\"}"] &&
+           [[[params objectForKey:@"parameters"] objectForKey:@"scope"] isEqual:@"drive"],
+       "with the settings of the sign-in");
+  params = [[calls objectAtIndex:1] objectForKey:@"params"];
+  PASS([[[params objectForKey:@"opt"] objectForKey:@"continue"] boolValue] &&
+           [[[params objectForKey:@"opt"] objectForKey:@"state"] isEqual:@"*oauth-confirm,,,"] &&
+           [[[params objectForKey:@"opt"] objectForKey:@"result"] isEqual:@"false"],
+       "the daemon is not let to start a second sign-in");
+  params = [[calls objectAtIndex:2] objectForKey:@"params"];
+  PASS([[[params objectForKey:@"opt"] objectForKey:@"state"] isEqual:@"choose,,,"] &&
+           [[[params objectForKey:@"opt"] objectForKey:@"result"] isEqual:@"onedrive"],
+       "other questions get rclone's own default");
+
+  [rc forgetCalls];
+  [rc replyTo:@"config/delete" status:200 json:[NSDictionary dictionary]];
+  [rc replyTo:@"config/create"
+       status:200
+         json:Obj(@"drives,,,", @"State", Obj(@"config_driveid", @"Name", @"", @"ValueStr", nil),
+                  @"Option", @"no drives found", @"Error", nil)];
+  PASS(![client addRemote:@"Drive"
+                     kind:CloudStorageGoogleDrive
+                   server:nil
+                     user:nil
+                 password:nil
+                 settings:Obj(@"t", @"token", nil)
+                    error:&error] &&
+           [[error localizedDescription] isEqual:@"no drives found"],
+       "rclone's complaint ends the setup, with its reason");
+  PASS([[rc callsTo:@"config/create"] count] < 30 && [[Params(rc, @"config/delete")
+                                                         objectForKey:@"name"] isEqual:@"Drive"],
+       "and the half set up storage is removed");
+
+  [rc forgetCalls];
+  PASS(![client checkNewRemoteName:@"-x" error:&error] &&
+           [[rc callsTo:@"config/listremotes"] count] == 0,
+       "a name is checked before anyone signs in");
 
   /* No daemon. */
   [rc stop];

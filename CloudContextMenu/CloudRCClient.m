@@ -17,11 +17,43 @@ static const NSTimeInterval CloudRCQuickTimeout = 5.0;
 static const NSTimeInterval CloudRCServerTimeout = 60.0;
 static const NSInteger CloudRCStatusOK = 200;
 static const NSInteger CloudRCStatusUnauthorized = 401;
+/* More than any backend asks; a loop beyond would be rclone going round. */
+static const int CloudRCMaxQuestions = 30;
+
+static const CloudStorageKindInfo CloudStorageKindTable[] = {
+  { CloudStorageGoogleDrive, @"Google Drive", @"drive", nil, nil, nil, YES, 0 },
+  { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
+  { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
+  { CloudStorageWebDAV, @"WebDAV", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
+  { CloudStorageSFTP, @"SFTP", @"sftp", @"Server:", @"User:", @"Password:", NO, 2 },
+  { CloudStorageFTP, @"FTP", @"ftp", @"Server:", @"User:", @"Password:", NO, 2 },
+  { CloudStorageS3, @"S3-Compatible", @"s3", @"Server:", @"Access Key:", @"Secret Key:", NO, 3 },
+};
 
 static NSError *CloudRCError(NSInteger code, NSString *message)
 {
   NSDictionary *info = [NSDictionary dictionaryWithObject:message forKey:NSLocalizedDescriptionKey];
   return [NSError errorWithDomain:CloudRCErrorDomain code:code userInfo:info];
+}
+
+const CloudStorageKindInfo *CloudStorageKinds(NSUInteger *count)
+{
+  *count = sizeof(CloudStorageKindTable) / sizeof(CloudStorageKindTable[0]);
+  return CloudStorageKindTable;
+}
+
+const CloudStorageKindInfo *CloudStorageKindInfoFor(CloudStorageKind kind)
+{
+  NSUInteger count;
+  const CloudStorageKindInfo *kinds = CloudStorageKinds(&count);
+  NSUInteger i;
+
+  for (i = 0; i < count; i++) {
+    if (kinds[i].kind == kind) {
+      return &kinds[i];
+    }
+  }
+  return NULL;
 }
 
 BOOL CloudRCIsValidRemoteName(NSString *name)
@@ -69,7 +101,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
 
   server =
       [server stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-  if ([server length] == 0) {
+  if (CloudStorageKindInfoFor(kind)->serverLabel != nil && [server length] == 0) {
     return nil;
   }
 
@@ -138,6 +170,11 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
                  forKey:@"endpoint"];
       [params setObject:user != nil ? user : @"" forKey:@"access_key_id"];
       [params setObject:password != nil ? password : @"" forKey:@"secret_access_key"];
+      break;
+    case CloudStorageGoogleDrive:
+      /* rclone's other scopes see only files it made itself. */
+      *type = @"drive";
+      [params setObject:@"drive" forKey:@"scope"];
       break;
   }
   return params;
@@ -277,28 +314,42 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
   return [remotes sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
 }
 
-- (BOOL)addRemote:(NSString *)name
-             kind:(CloudStorageKind)kind
-           server:(NSString *)server
-             user:(NSString *)user
-         password:(NSString *)password
-            error:(NSError **)error
+- (NSSet *)backends:(NSError **)error
 {
-  NSString *type = nil;
-  NSDictionary *parameters = CloudRCRemoteParameters(kind, server, user, password, &type);
+  NSDictionary *answer = [self call:@"config/providers"
+                             params:nil
+                            timeout:CloudRCQuickTimeout
+                              error:error];
+  NSArray *providers = [answer objectForKey:@"providers"];
+  NSMutableSet *backends = [NSMutableSet set];
+  NSEnumerator *providerEnum;
+  NSDictionary *provider;
+
+  if (answer == nil) {
+    return nil;
+  }
+  if (![providers isKindOfClass:[NSArray class]]) {
+    return backends;
+  }
+  providerEnum = [providers objectEnumerator];
+  while ((provider = [providerEnum nextObject]) != nil) {
+    NSString *backend = [provider objectForKey:@"Name"];
+
+    if ([backend isKindOfClass:[NSString class]]) {
+      [backends addObject:backend];
+    }
+  }
+  return backends;
+}
+
+- (BOOL)checkNewRemoteName:(NSString *)name error:(NSError **)error
+{
   NSArray *existing;
-  NSDictionary *params;
 
   if (!CloudRCIsValidRemoteName(name)) {
     if (error != NULL) {
       *error = CloudRCError(0, @"A name can have letters, digits, spaces and the "
                                @"characters _ . + @ -, and cannot start with a space or a hyphen.");
-    }
-    return NO;
-  }
-  if (parameters == nil) {
-    if (error != NULL) {
-      *error = CloudRCError(0, @"Enter the address of the server.");
     }
     return NO;
   }
@@ -314,16 +365,119 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
     }
     return NO;
   }
+  return YES;
+}
 
-  params = [NSDictionary
-      dictionaryWithObjectsAndKeys:name, @"name", type, @"type", parameters, @"parameters",
-                                   [NSDictionary
-                                       dictionaryWithObjectsAndKeys:[NSNumber numberWithBool:YES],
-                                                                    @"obscure",
-                                                                    [NSNumber numberWithBool:YES],
-                                                                    @"nonInteractive", nil],
-                                   @"opt", nil];
-  return [self call:@"config/create" params:params timeout:CloudRCQuickTimeout error:error] != nil;
+- (BOOL)addRemote:(NSString *)name
+             kind:(CloudStorageKind)kind
+           server:(NSString *)server
+             user:(NSString *)user
+         password:(NSString *)password
+            error:(NSError **)error
+{
+  return [self addRemote:name
+                    kind:kind
+                  server:server
+                    user:user
+                password:password
+                settings:nil
+                   error:error];
+}
+
+- (BOOL)addRemote:(NSString *)name
+             kind:(CloudStorageKind)kind
+           server:(NSString *)server
+             user:(NSString *)user
+         password:(NSString *)password
+         settings:(NSDictionary *)settings
+            error:(NSError **)error
+{
+  NSString *type = nil;
+  NSDictionary *parameters = CloudRCRemoteParameters(kind, server, user, password, &type);
+  NSMutableDictionary *allParameters;
+  NSMutableDictionary *opt;
+  NSDictionary *answer;
+  NSError *problem = nil;
+  int asked;
+
+  if (![self checkNewRemoteName:name error:error]) {
+    return NO;
+  }
+  if (parameters == nil) {
+    if (error != NULL) {
+      NSString *label = CloudStorageKindInfoFor(kind)->serverLabel;
+
+      *error =
+          CloudRCError(0, [NSString stringWithFormat:@"Fill in the %@ field.",
+                                                     [[label substringToIndex:[label length] - 1]
+                                                         lowercaseString]]);
+    }
+    return NO;
+  }
+  allParameters = [NSMutableDictionary dictionaryWithDictionary:parameters];
+  if (settings != nil) {
+    [allParameters addEntriesFromDictionary:settings];
+  }
+  opt = [NSMutableDictionary dictionaryWithObjectsAndKeys:[NSNumber numberWithBool:YES], @"obscure",
+                                                          [NSNumber numberWithBool:YES],
+                                                          @"nonInteractive", nil];
+  answer = [self call:@"config/create"
+               params:[NSDictionary dictionaryWithObjectsAndKeys:name, @"name", type, @"type",
+                                                                 allParameters, @"parameters", opt,
+                                                                 @"opt", nil]
+              timeout:CloudRCServerTimeout
+                error:error];
+  if (answer == nil) {
+    return NO;
+  }
+
+  /* Told not to ask, rclone still stops at each question of its setup and
+   * returns it; after a sign-in, the backends ask some (the first being
+   * whether to sign in again, which the daemon would do in a browser of
+   * its own). */
+  for (asked = 0;; asked++) {
+    NSString *state = [answer objectForKey:@"State"];
+    NSString *complaint = [answer objectForKey:@"Error"];
+    NSDictionary *option = [answer objectForKey:@"Option"];
+    NSString *question;
+    NSString *result;
+
+    if (![state isKindOfClass:[NSString class]] || [state length] == 0) {
+      return YES;
+    }
+    if ([complaint isKindOfClass:[NSString class]] && [complaint length] > 0) {
+      problem = CloudRCError(0, complaint);
+      break;
+    }
+    if (asked == CloudRCMaxQuestions || ![option isKindOfClass:[NSDictionary class]]) {
+      problem = CloudRCError(0, @"rclone did not finish setting up the storage.");
+      break;
+    }
+    question = [option objectForKey:@"Name"];
+    result = [option objectForKey:@"ValueStr"];
+    if ([question isEqual:@"config_refresh_token"]) {
+      result = @"false";
+    }
+    [opt setObject:[NSNumber numberWithBool:YES] forKey:@"continue"];
+    [opt setObject:state forKey:@"state"];
+    [opt setObject:[result isKindOfClass:[NSString class]] ? result : @"" forKey:@"result"];
+    answer = [self call:@"config/create"
+                 params:[NSDictionary dictionaryWithObjectsAndKeys:name, @"name", type, @"type",
+                                                                   [NSDictionary dictionary],
+                                                                   @"parameters", opt, @"opt", nil]
+                timeout:CloudRCServerTimeout
+                  error:&problem];
+    if (answer == nil) {
+      break;
+    }
+  }
+
+  /* The first call stored the storage already. */
+  [self removeRemote:name error:NULL];
+  if (error != NULL) {
+    *error = problem;
+  }
+  return NO;
 }
 
 - (BOOL)removeRemote:(NSString *)name error:(NSError **)error

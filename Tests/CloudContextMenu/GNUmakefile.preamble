@@ -3,8 +3,12 @@ ADDITIONAL_INCLUDE_DIRS += -I../../CloudContextMenu -I../../Workspace -I../../FS
                            -I../../Operation -ISupport
 
 # The rclone daemon is CloudMockRC, an HTTP listener inside the test.
-CLOUD_TEST_OBJC_FILES = Support/CloudMockRC.m ../../CloudContextMenu/CloudRCClient.m
+# "rclone authorize" is CloudFakeRclone, a shell script.
+CLOUD_TEST_OBJC_FILES = Support/CloudMockRC.m Support/CloudFakeRclone.m \
+                        ../../CloudContextMenu/CloudRCClient.m \
+                        ../../CloudContextMenu/CloudSignIn.m
 t_CloudRCClient_OBJC_FILES += $(CLOUD_TEST_OBJC_FILES)
+t_CloudSignIn_OBJC_FILES += $(CLOUD_TEST_OBJC_FILES)
 
 # t_CloudContextMenu includes the extension; it builds menus for FSNodes and
 # shows rows in the progress panel of this tree's FSNode and Operation

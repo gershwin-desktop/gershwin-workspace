@@ -8,10 +8,11 @@
 #import "AppearanceMetrics.h"
 #import "GWToolPath.h"
 
-/* Workspace, the application delegate, opens viewers and runs file
- * operations with its progress, conflict and error panels. */
+/* Workspace, the application delegate, opens viewers and web pages and
+ * runs file operations with its progress, conflict and error panels. */
 @protocol CloudWorkspaceFileOperations
 - (void)newViewerAtPath:(NSString *)path;
+- (BOOL)openURL:(NSURL *)url;
 - (BOOL)performFileOperation:(NSString *)operation
                       source:(NSString *)source
                  destination:(NSString *)destination
@@ -23,8 +24,14 @@
  * within this time would only find the port taken. */
 static const NSTimeInterval CloudDaemonRestartInterval = 30.0;
 
-static NSString *const CloudKindTitles[] = { @"WebDAV", @"Nextcloud", @"ownCloud",
-                                             @"SFTP",   @"FTP",       @"S3-Compatible" };
+/* Tags of the rows of the Add Storage dialog that change with the kind. */
+enum {
+  CloudFieldServerTag = 2,
+  CloudFieldUserTag = 3,
+  CloudFieldPasswordTag = 4,
+  CloudLabelTagOffset = 10,
+  CloudSignInNoteTag = 20
+};
 
 @implementation CloudContextMenu
 
@@ -40,6 +47,7 @@ static NSString *const CloudKindTitles[] = { @"WebDAV", @"Nextcloud", @"ownCloud
   if (self != nil) {
     _settingsPath = [settingsPath copy];
     _cloudFolder = [cloudFolder copy];
+    _signIns = [NSMutableArray new];
     /* Workspace loads its extensions once, at login: the moment the daemon
      * has to come back if Cloud Storage was left turned on. */
     [self startDaemonIfNeeded];
@@ -52,6 +60,7 @@ static NSString *const CloudKindTitles[] = { @"WebDAV", @"Nextcloud", @"ownCloud
   [_settingsPath release];
   [_cloudFolder release];
   [_lastDaemonStart release];
+  [_signIns release];
   [super dealloc];
 }
 
@@ -84,7 +93,7 @@ static NSString *const CloudKindTitles[] = { @"WebDAV", @"Nextcloud", @"ownCloud
       -[_lastDaemonStart timeIntervalSinceNow] < CloudDaemonRestartInterval) {
     return NO;
   }
-  rclone = GWPathOfTool(@"rclone");
+  rclone = [self rclonePath];
   if (rclone == nil) {
     return NO;
   }
@@ -284,6 +293,16 @@ static NSString *const CloudKindTitles[] = { @"WebDAV", @"Nextcloud", @"ownCloud
   [self reportError:[messageAndTitle objectAtIndex:0] title:[messageAndTitle objectAtIndex:1]];
 }
 
+- (NSString *)rclonePath
+{
+  return GWPathOfTool(@"rclone");
+}
+
+- (void)openLink:(NSURL *)link
+{
+  [(id<CloudWorkspaceFileOperations>)[NSApp delegate] openURL:link];
+}
+
 - (void)openFolder:(NSString *)path
 {
   /* NSWorkspace would hand the folder to the file viewer, which is this
@@ -332,9 +351,18 @@ static NSString *const CloudKindTitles[] = { @"WebDAV", @"Nextcloud", @"ownCloud
   [NSThread detachNewThreadSelector:@selector(mountInBackground:) toTarget:self withObject:job];
 }
 
+/* Only sign-in rows can be stopped: rclone cannot be stopped half way
+ * through a mount. */
 - (void)progressRowDidRequestStop:(GWProgressRow *)row
 {
-  /* Never called: the Stop button of a connecting row is disabled. */
+  NSEnumerator *jobEnum = [_signIns objectEnumerator];
+  NSDictionary *job;
+
+  while ((job = [jobEnum nextObject]) != nil) {
+    if ([job objectForKey:@"row"] == row) {
+      [(CloudSignIn *)[job objectForKey:@"signIn"] cancel];
+    }
+  }
 }
 
 - (void)mountInBackground:(NSMutableDictionary *)job
@@ -502,6 +530,110 @@ static NSString *const CloudKindTitles[] = { @"WebDAV", @"Nextcloud", @"ownCloud
   }
 }
 
+- (NSString *)signInAndAddRemote:(NSString *)name
+                            kind:(CloudStorageKind)kind
+                          server:(NSString *)server
+{
+  CloudRCClient *client = [self client];
+  NSString *rclone = [self rclonePath];
+  NSError *error = nil;
+  GWProgressRow *row;
+  NSMutableDictionary *job;
+
+  if (client == nil) {
+    return @"Cloud Storage is turned off.";
+  }
+  if (rclone == nil) {
+    return @"rclone is not installed.";
+  }
+  /* Before the browser opens: a sign-in is not to be wasted on a name that
+   * cannot be used. */
+  if (![client checkNewRemoteName:name error:&error]) {
+    return [error localizedDescription];
+  }
+
+  row = [[GWProgressPanel sharedPanel] addRowWithDelegate:self];
+  [row setTitle:[NSString stringWithFormat:@"Signing in to %@", name]];
+  [row setStatus:@"Sign in on the page in your web browser."];
+  [row setIndeterminate:YES];
+  [row setStopEnabled:YES];
+  job = [NSMutableDictionary
+      dictionaryWithObjectsAndKeys:name, @"name", [NSNumber numberWithInt:kind], @"kind", row,
+                                   @"row",
+                                   [[[CloudSignIn alloc] initWithRclone:rclone] autorelease],
+                                   @"signIn", nil];
+  if (server != nil) {
+    [job setObject:server forKey:@"server"];
+  }
+  [_signIns addObject:job];
+  [NSThread detachNewThreadSelector:@selector(signInInBackground:) toTarget:self withObject:job];
+  return nil;
+}
+
+/* On the sign-in's thread. */
+- (void)linkArrived:(NSURL *)link
+{
+  [self performSelectorOnMainThread:@selector(openLink:) withObject:link waitUntilDone:NO];
+}
+
+- (void)signInInBackground:(NSMutableDictionary *)job
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  CloudStorageKind kind = (CloudStorageKind)[[job objectForKey:@"kind"] intValue];
+  NSString *server = [job objectForKey:@"server"];
+  NSString *type = nil;
+  NSError *error = nil;
+  NSDictionary *settings;
+  BOOL added = NO;
+
+  settings = [[job objectForKey:@"signIn"]
+      settingsForBackend:CloudStorageKindInfoFor(kind)->backend
+                  preset:CloudRCRemoteParameters(kind, server, nil, nil, &type)
+              linkTarget:self
+                selector:@selector(linkArrived:)
+                   error:&error];
+  if (settings != nil) {
+    CloudRCClient *client = [self client];
+
+    added = [client addRemote:[job objectForKey:@"name"]
+                         kind:kind
+                       server:server
+                         user:nil
+                     password:nil
+                     settings:settings
+                        error:&error];
+    if (client == nil) {
+      error = nil;
+    }
+  }
+  if (!added) {
+    if (!([[error domain] isEqual:CloudSignInErrorDomain] &&
+          [error code] == CloudSignInCancelled)) {
+      [job setObject:error != nil ? [error localizedDescription] : @"Cloud Storage is turned off."
+              forKey:@"error"];
+    }
+    [job setObject:[NSNumber numberWithBool:YES] forKey:@"failed"];
+  }
+  [self performSelectorOnMainThread:@selector(signInDidEnd:) withObject:job waitUntilDone:NO];
+  [pool release];
+}
+
+- (void)signInDidEnd:(NSDictionary *)job
+{
+  NSString *name = [job objectForKey:@"name"];
+
+  [[GWProgressPanel sharedPanel] removeRow:[job objectForKey:@"row"]];
+  [[job retain] autorelease];
+  [_signIns removeObject:job];
+  if ([job objectForKey:@"error"] != nil) {
+    [self reportError:[job objectForKey:@"error"]
+                title:[NSString stringWithFormat:@"Could not sign in to %@", name]];
+  }
+  else if ([job objectForKey:@"failed"] == nil) {
+    [NSThread detachNewThreadSelector:@selector(checkInBackground:) toTarget:self withObject:name];
+  }
+}
+
 - (void)confirmRemoval:(NSString *)name
 {
   NSError *error = nil;
@@ -559,52 +691,148 @@ static NSString *const CloudKindTitles[] = { @"WebDAV", @"Nextcloud", @"ownCloud
   return field;
 }
 
-/* Name, kind, server, user and password, laid out by AppearanceMetrics.h;
- * the dialog stays up until the storage was added or Cancel was chosen. */
+/* The rows of the Add Storage dialog, laid out by AppearanceMetrics.h. */
+static const CGFloat CloudDialogLabelWidth = 90.0;
+static const CGFloat CloudDialogFieldWidth = 260.0;
+static const CGFloat CloudDialogRowHeight = METRICS_TEXT_INPUT_FIELD_HEIGHT + 10.0;
+static const int CloudDialogRows = 5;
+
+static CGFloat CloudDialogHeight(void)
+{
+  return METRICS_CONTENT_TOP_MARGIN + CloudDialogRows * CloudDialogRowHeight + 12.0 +
+         METRICS_BUTTON_HEIGHT + METRICS_CONTENT_BOTTOM_MARGIN;
+}
+
+static CGFloat CloudDialogRowY(int row)
+{
+  return CloudDialogHeight() - METRICS_CONTENT_TOP_MARGIN - (row + 1) * CloudDialogRowHeight;
+}
+
+/* Shows the fields the chosen kind takes, under its labels, and for a
+ * kind signed in to in the browser a note where the first unused row is. */
+- (void)kindChanged:(NSPopUpButton *)sender
+{
+  const CloudStorageKindInfo *info =
+      CloudStorageKindInfoFor((CloudStorageKind)[[sender selectedItem] tag]);
+  NSView *view = [sender superview];
+  NSString *labels[3] = { info->serverLabel, info->userLabel, info->passwordLabel };
+  NSView *note = [view viewWithTag:CloudSignInNoteTag];
+  int noteRow = -1;
+  int i;
+
+  for (i = 0; i < 3; i++) {
+    int tag = CloudFieldServerTag + i;
+    NSTextField *label = [view viewWithTag:CloudLabelTagOffset + tag];
+    BOOL unused = labels[i] == nil;
+
+    [label setHidden:unused];
+    [[view viewWithTag:tag] setHidden:unused];
+    if (unused && noteRow < 0) {
+      noteRow = tag;
+    }
+    else if (!unused) {
+      [label setStringValue:labels[i]];
+    }
+  }
+  [note setHidden:!info->signsIn || noteRow < 0];
+  if (noteRow >= 0) {
+    [note setFrameOrigin:NSMakePoint([note frame].origin.x, CloudDialogRowY(noteRow) +
+                                                                METRICS_TEXT_INPUT_FIELD_HEIGHT -
+                                                                [note frame].size.height)];
+  }
+  [view setNeedsDisplay:YES];
+}
+
+/* Name, kind and the fields of the kind; the kinds are those the installed
+ * rclone has.  The dialog stays up until the storage was added (or its
+ * sign-in started) or Cancel was chosen. */
 - (void)runAddDialog
 {
   const CGFloat side = METRICS_CONTENT_SIDE_MARGIN;
-  const CGFloat labelW = 90.0;
-  const CGFloat fieldW = 260.0;
-  const CGFloat rowH = METRICS_TEXT_INPUT_FIELD_HEIGHT + 10.0;
-  const CGFloat width = side + labelW + 8.0 + fieldW + side;
-  const CGFloat height = METRICS_CONTENT_TOP_MARGIN + 5 * rowH + 12.0 + METRICS_BUTTON_HEIGHT +
-                         METRICS_CONTENT_BOTTOM_MARGIN;
-  NSWindow *window = [[[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
-                                                  styleMask:NSTitledWindowMask
-                                                    backing:NSBackingStoreBuffered
-                                                      defer:NO] autorelease];
-  NSView *view = [window contentView];
-  NSString *labels[] = { @"Name:", @"Kind:", @"Server:", @"User:", @"Password:" };
-  NSView *fields[5];
-  NSPopUpButton *kinds = nil;
+  const CGFloat fieldX = side + CloudDialogLabelWidth + 8.0;
+  const CGFloat width = fieldX + CloudDialogFieldWidth + side;
+  const CGFloat height = CloudDialogHeight();
+  NSError *error = nil;
+  NSSet *backends = [[self client] backends:&error];
+  NSWindow *window;
+  NSView *view;
+  NSPopUpButton *kinds;
+  NSTextField *name;
+  NSTextField *note;
   NSButton *add;
   NSButton *cancel;
-  NSInteger i;
+  const CloudStorageKindInfo *table;
+  NSUInteger count;
+  NSUInteger k;
+  int lastGroup = -1;
+  int i;
 
-  [window setTitle:@"Add Cloud Storage"];
-  for (i = 0; i < 5; i++) {
-    CGFloat y = height - METRICS_CONTENT_TOP_MARGIN - (i + 1) * rowH;
-    NSRect fieldFrame = NSMakeRect(side + labelW + 8.0, y, fieldW, METRICS_TEXT_INPUT_FIELD_HEIGHT);
-
-    [self addLabel:labels[i] at:NSMakeRect(side, y - 2.0, labelW, 20.0) toView:view];
-    if (i == 1) {
-      NSUInteger k;
-
-      kinds = [[[NSPopUpButton alloc] initWithFrame:fieldFrame pullsDown:NO] autorelease];
-      for (k = 0; k < sizeof(CloudKindTitles) / sizeof(CloudKindTitles[0]); k++) {
-        [kinds addItemWithTitle:CloudKindTitles[k]];
-        [[kinds lastItem] setTag:k];
-      }
-      [view addSubview:kinds];
-      fields[i] = kinds;
-    }
-    else {
-      fields[i] = [self addField:(i == 4 ? [NSSecureTextField class] : [NSTextField class])
-                              at:fieldFrame
-                          toView:view];
-    }
+  if (backends == nil) {
+    [self reportError:error != nil ? [error localizedDescription] : @"Cloud Storage is turned off."
+                title:@"Could not add a storage"];
+    return;
   }
+
+  window = [[[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
+                                        styleMask:NSTitledWindowMask
+                                          backing:NSBackingStoreBuffered
+                                            defer:NO] autorelease];
+  view = [window contentView];
+  [window setTitle:@"Add Cloud Storage"];
+
+  [self addLabel:@"Name:"
+              at:NSMakeRect(side, CloudDialogRowY(0) - 2.0, CloudDialogLabelWidth, 20.0)
+          toView:view];
+  name = [self addField:[NSTextField class]
+                     at:NSMakeRect(fieldX, CloudDialogRowY(0), CloudDialogFieldWidth,
+                                   METRICS_TEXT_INPUT_FIELD_HEIGHT)
+                 toView:view];
+
+  [self addLabel:@"Kind:"
+              at:NSMakeRect(side, CloudDialogRowY(1) - 2.0, CloudDialogLabelWidth, 20.0)
+          toView:view];
+  kinds = [[[NSPopUpButton alloc]
+      initWithFrame:NSMakeRect(fieldX, CloudDialogRowY(1), CloudDialogFieldWidth,
+                               METRICS_TEXT_INPUT_FIELD_HEIGHT)
+          pullsDown:NO] autorelease];
+  table = CloudStorageKinds(&count);
+  for (k = 0; k < count; k++) {
+    if (![backends containsObject:table[k].backend]) {
+      continue;
+    }
+    if (lastGroup >= 0 && table[k].group != lastGroup) {
+      [[kinds menu] addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+    }
+    lastGroup = table[k].group;
+    [kinds addItemWithTitle:table[k].title];
+    [[kinds lastItem] setTag:table[k].kind];
+  }
+  [kinds setTarget:self];
+  [kinds setAction:@selector(kindChanged:)];
+  [view addSubview:kinds];
+
+  for (i = CloudFieldServerTag; i <= CloudFieldPasswordTag; i++) {
+    NSTextField *label =
+        [self addLabel:@""
+                    at:NSMakeRect(side, CloudDialogRowY(i) - 2.0, CloudDialogLabelWidth, 20.0)
+                toView:view];
+    NSTextField *field = [self
+        addField:(i == CloudFieldPasswordTag ? [NSSecureTextField class] : [NSTextField class])
+              at:NSMakeRect(fieldX, CloudDialogRowY(i), CloudDialogFieldWidth,
+                            METRICS_TEXT_INPUT_FIELD_HEIGHT)
+          toView:view];
+
+    [label setTag:CloudLabelTagOffset + i];
+    [field setTag:i];
+  }
+  note = [self addLabel:@"After Add, sign in on the page that opens in your web browser."
+                     at:NSMakeRect(fieldX, 0, CloudDialogFieldWidth,
+                                   CloudDialogRowHeight + METRICS_TEXT_INPUT_FIELD_HEIGHT)
+                 toView:view];
+  [note setAlignment:NSLeftTextAlignment];
+  [[note cell] setWraps:YES];
+  [note setTag:CloudSignInNoteTag];
+  [self kindChanged:kinds];
 
   add = [[[NSButton alloc]
       initWithFrame:NSMakeRect(width - side - METRICS_BUTTON_MIN_WIDTH,
@@ -628,16 +856,24 @@ static NSString *const CloudKindTitles[] = { @"WebDAV", @"Nextcloud", @"ownCloud
 
   [window center];
   [window makeKeyAndOrderFront:nil];
-  [window makeFirstResponder:fields[0]];
+  [window makeFirstResponder:name];
   while ([NSApp runModalForWindow:window] == NSAlertDefaultReturn) {
-    NSString *problem =
-        [self addRemote:[[(NSTextField *)fields[0] stringValue]
-                            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]
-                   kind:(CloudStorageKind)[[kinds selectedItem] tag]
-                 server:[(NSTextField *)fields[2] stringValue]
-                   user:[(NSTextField *)fields[3] stringValue]
-               password:[(NSTextField *)fields[4] stringValue]];
+    CloudStorageKind kind = (CloudStorageKind)[[kinds selectedItem] tag];
+    NSString *remote = [[name stringValue]
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    NSString *server = [[view viewWithTag:CloudFieldServerTag] stringValue];
+    NSString *problem;
 
+    if (CloudStorageKindInfoFor(kind)->signsIn) {
+      problem = [self signInAndAddRemote:remote kind:kind server:server];
+    }
+    else {
+      problem = [self addRemote:remote
+                           kind:kind
+                         server:server
+                           user:[[view viewWithTag:CloudFieldUserTag] stringValue]
+                       password:[[view viewWithTag:CloudFieldPasswordTag] stringValue]];
+    }
     if (problem == nil) {
       break;
     }

@@ -11,6 +11,7 @@
  * through the daemon, a mock here. */
 
 #include "../../CloudContextMenu/CloudContextMenu.m"
+#import "CloudFakeRclone.h"
 #import "CloudMockRC.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
@@ -21,6 +22,8 @@
   NSMutableArray *errors;
   NSMutableArray *opened;
   NSMutableArray *failedChecks;
+  NSMutableArray *links;
+  NSString *rclone;
 }
 @end
 
@@ -40,6 +43,14 @@
 - (void)checkFailed:(NSArray *)nameAndReason
 {
   [failedChecks addObject:nameAndReason];
+}
+- (void)openLink:(NSURL *)link
+{
+  [links addObject:link];
+}
+- (NSString *)rclonePath
+{
+  return rclone;
 }
 @end
 
@@ -67,6 +78,28 @@ static BOOL WaitForCount(NSArray *array, NSUInteger count)
     [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
   }
   return [array count] >= count;
+}
+
+/* Runs the run loop until the mock got count calls to path, for at most 5 s. */
+static BOOL WaitForCalls(CloudMockRC *rc, NSString *path, NSUInteger count)
+{
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5.0];
+
+  while ([[rc callsTo:path] count] < count && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  }
+  return [[rc callsTo:path] count] >= count;
+}
+
+/* Runs the run loop until the progress panel has no rows, for at most 5 s. */
+static BOOL WaitForNoRows(void)
+{
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5.0];
+
+  while ([[[GWProgressPanel sharedPanel] rows] count] > 0 && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  }
+  return [[[GWProgressPanel sharedPanel] rows] count] == 0;
 }
 
 static NSArray *Titles(NSMenu *menu)
@@ -137,6 +170,7 @@ int main(void)
   cloud->errors = [NSMutableArray new];
   cloud->opened = [NSMutableArray new];
   cloud->failedChecks = [NSMutableArray new];
+  cloud->links = [NSMutableArray new];
 
   /* Off. */
   PASS(![cloud extensionCanHandleNodes:nodes], "with Cloud Storage turned off there is no menu");
@@ -288,6 +322,51 @@ int main(void)
                 password:nil] rangeOfString:@"already"]
                .location != NSNotFound,
        "adding one whose name is taken says so");
+
+  /* Signing in. */
+  [rc replyTo:@"config/create" status:200 json:[NSDictionary dictionary]];
+  [rc replyTo:@"operations/list" status:200 json:Obj([NSArray array], @"list", nil)];
+  [rc forgetCalls];
+  cloud->rclone = [CloudFakeRclone(dir, Obj(@"tok", @"token", nil)) retain];
+  PASS([cloud signInAndAddRemote:@"Drive" kind:CloudStorageGoogleDrive server:nil] == nil,
+       "signing in to a new storage starts");
+  PASS([[[GWProgressPanel sharedPanel] rows] count] == 1 &&
+           [[(GWProgressRow *)[[[GWProgressPanel sharedPanel] rows] lastObject] title]
+               isEqual:@"Signing in to Drive"],
+       "and shows in the progress panel");
+  PASS(WaitForCount(cloud->links, 1) &&
+           [[cloud->links lastObject] isEqual:[NSURL URLWithString:CloudFakeRcloneLink]],
+       "the sign-in page is opened in the web browser");
+  PASS(WaitForCalls(rc, @"config/create", 1) &&
+           [[[[[[rc callsTo:@"config/create"] lastObject] objectForKey:@"params"]
+               objectForKey:@"parameters"] objectForKey:@"token"] isEqual:@"tok"],
+       "the storage is set up with what the sign-in gave");
+  PASS(WaitForNoRows() && WaitForCalls(rc, @"operations/list", 1) && [cloud->errors count] == 1,
+       "then the row goes and the storage is checked");
+  PASS([[cloud signInAndAddRemote:@"Work" kind:CloudStorageGoogleDrive
+                           server:nil] rangeOfString:@"already"]
+                   .location != NSNotFound &&
+           [[[GWProgressPanel sharedPanel] rows] count] == 0,
+       "a name that is taken is refused before the browser opens");
+
+  [rc forgetCalls];
+  [@"" writeToFile:[dir stringByAppendingPathComponent:@"hang"] atomically:NO];
+  [cloud signInAndAddRemote:@"Mine" kind:CloudStorageGoogleDrive server:nil];
+  WaitForCount(cloud->links, 2);
+  [cloud
+      progressRowDidRequestStop:(GWProgressRow *)[[[GWProgressPanel sharedPanel] rows] lastObject]];
+  PASS(WaitForNoRows() && [cloud->errors count] == 1 && [[rc callsTo:@"config/create"] count] == 0,
+       "Stop ends a sign-in quietly, and nothing is set up");
+  [fm removeItemAtPath:[dir stringByAppendingPathComponent:@"hang"] error:NULL];
+
+  [@"" writeToFile:[dir stringByAppendingPathComponent:@"fail"] atomically:NO];
+  [cloud signInAndAddRemote:@"Mine" kind:CloudStorageGoogleDrive server:nil];
+  PASS(WaitForCount(cloud->errors, 2) &&
+           [[cloud->errors lastObject]
+               isEqual:@"Could not sign in to Mine: Failed to authorize: access denied"] &&
+           WaitForNoRows(),
+       "a failed sign-in says why");
+  [fm removeItemAtPath:[dir stringByAppendingPathComponent:@"fail"] error:NULL];
 
   /* Off again. */
   [fm removeItemAtPath:settingsPath error:NULL];

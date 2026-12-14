@@ -29,15 +29,35 @@ extern NSString *const CloudRCSettingsURLKey;
 extern NSString *const CloudRCSettingsUserKey;
 extern NSString *const CloudRCSettingsPasswordKey;
 
-/* The kinds of storage that can be added without a web browser sign-in. */
 typedef enum {
   CloudStorageWebDAV,
   CloudStorageNextcloud,
   CloudStorageOwnCloud,
   CloudStorageSFTP,
   CloudStorageFTP,
-  CloudStorageS3
+  CloudStorageS3,
+  CloudStorageGoogleDrive
 } CloudStorageKind;
+
+/* A kind of storage as the Add Storage dialog offers it: the rclone
+ * backend behind it, the labels of the server, user and password fields it
+ * takes (nil for those it does not), and whether the user signs in to it
+ * in the web browser.  Kinds in the same group are listed together. */
+typedef struct {
+  CloudStorageKind kind;
+  NSString *title;
+  NSString *backend;
+  NSString *serverLabel;
+  NSString *userLabel;
+  NSString *passwordLabel;
+  BOOL signsIn;
+  int group;
+} CloudStorageKindInfo;
+
+/* All kinds, in the order the dialog lists them. */
+const CloudStorageKindInfo *CloudStorageKinds(NSUInteger *count);
+
+const CloudStorageKindInfo *CloudStorageKindInfoFor(CloudStorageKind kind);
 
 @interface CloudRCClient : NSObject {
   NSURL *_baseURL;
@@ -69,7 +89,24 @@ typedef enum {
 /* The names of the storages set up so far, sorted. */
 - (NSArray *)remotes:(NSError **)error;
 
-/* Sets up a storage under name, or explains why the input is not usable. */
+/* The rclone backends the daemon has: a packaged rclone may lack some. */
+- (NSSet *)backends:(NSError **)error;
+
+/* Whether name is usable for a new storage, or why not. */
+- (BOOL)checkNewRemoteName:(NSString *)name error:(NSError **)error;
+
+/* Sets up a storage under name, or explains why the input is not usable.
+ * settings are those a sign-in in the web browser gave (see CloudSignIn);
+ * rclone's questions about them are answered with its own defaults. */
+- (BOOL)addRemote:(NSString *)name
+             kind:(CloudStorageKind)kind
+           server:(NSString *)server
+             user:(NSString *)user
+         password:(NSString *)password
+         settings:(NSDictionary *)settings
+            error:(NSError **)error;
+
+/* The same without a sign-in. */
 - (BOOL)addRemote:(NSString *)name
              kind:(CloudStorageKind)kind
            server:(NSString *)server
@@ -95,6 +132,6 @@ typedef enum {
 BOOL CloudRCIsValidRemoteName(NSString *name);
 
 /* The rclone backend type and its parameters for a storage of this kind;
- * nil when server is empty. */
+ * nil when the kind takes a server and server is empty. */
 NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, NSString *user,
                                       NSString *password, NSString **type);

@@ -12,6 +12,7 @@
  * control daemon through CloudRCClient; nothing of it is in Workspace. */
 
 #import "CloudRCClient.h"
+#import "CloudSignIn.h"
 #import "GWProgressPanel.h"
 #import "GWorkspaceExtension.h"
 #import <AppKit/AppKit.h>
@@ -20,6 +21,7 @@
   NSString *_settingsPath;
   NSString *_cloudFolder;
   NSDate *_lastDaemonStart;
+  NSMutableArray *_signIns;
 }
 
 /* Reads the settings at settingsPath and mounts storages in cloudFolder;
@@ -52,12 +54,23 @@
                    user:(NSString *)user
                password:(NSString *)password;
 
+/* For a kind the user signs in to in the web browser: checks the name,
+ * opens the sign-in page, shows the sign-in as a row in the progress panel
+ * (its Stop ends it), and sets the storage up and checks it once the user
+ * is done.  server is the one field such a kind may take (Zoho's region).
+ * nil when the sign-in started, else why not. */
+- (NSString *)signInAndAddRemote:(NSString *)name
+                            kind:(CloudStorageKind)kind
+                          server:(NSString *)server;
+
 /* Starts the daemon for the stored settings when it is not running, at
  * most every half minute: the Sharing preferences start it when Cloud
  * Storage is turned on, but nothing does after the next login. */
 - (BOOL)startDaemonIfNeeded;
 
-/* Where results go; tests replace these. */
+/* Where results go, and the rclone run for sign-ins; tests replace these. */
+- (NSString *)rclonePath;
+- (void)openLink:(NSURL *)link;
 - (void)reportError:(NSString *)message title:(NSString *)title;
 - (void)openFolder:(NSString *)path;
 - (void)copyFiles:(NSArray *)names from:(NSString *)source to:(NSString *)folder;

@@ -12,7 +12,8 @@ BUNDLE_NAME = CloudContextMenu
 CloudContextMenu_PRINCIPAL_CLASS = CloudContextMenu
 # GWToolPath.m is Workspace's; it is built in again because a bundle cannot
 # take symbols from the application on every system (Windows DLLs).
-CloudContextMenu_OBJC_FILES = CloudContextMenu.m CloudRCClient.m ../Workspace/GWToolPath.m
+CloudContextMenu_OBJC_FILES = CloudContextMenu.m CloudRCClient.m CloudSignIn.m \
+                             ../Workspace/GWToolPath.m
 
 # FSNode for the nodes the context menu is for, Operation for the
 # progress panel shared with Copy, Workspace/ for the
