@@ -102,10 +102,13 @@ RunLoopModes(void)
 
 - (void)run
 {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSAutoreleasePool *outer = [NSAutoreleasePool new];
   /* NSFileManager's shared instance belongs to the main thread. */
   NSFileManager *fm = [[NSFileManager new] autorelease];
+  /* The enumerator lives in the outer pool: the inner one is emptied as
+     the walk goes, and must not take the enumerator with it. */
   NSDirectoryEnumerator *e = [fm enumeratorAtPath: _path];
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
   unsigned long long total = 0;
   NSUInteger n = 0;
 
@@ -123,6 +126,7 @@ RunLoopModes(void)
           pool = [NSAutoreleasePool new];
         }
     }
+  [pool release];
 
   if (!_cancelled)
     {
@@ -131,7 +135,7 @@ RunLoopModes(void)
                           waitUntilDone: NO
                                   modes: RunLoopModes()];
     }
-  [pool release];
+  [outer release];
 }
 
 - (void)finish:(NSNumber *)size
