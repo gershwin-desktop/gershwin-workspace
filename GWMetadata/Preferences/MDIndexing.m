@@ -29,6 +29,7 @@
 #import "StartAppWin.h"
 
 #import "FSNFunctions.h"
+#import "MDIndexingRules.h"
 
 
 @implementation MDIndexing
@@ -251,91 +252,25 @@
 - (IBAction)indexedButtAction:(id)sender
 {
   NSPreferencePaneUnselectReply oldReply = pathsUnselReply;
-  NSArray *cells = [indexedMatrix cells];
-  NSUInteger count = [cells count];
-  id cell;
-  NSUInteger i;
+  BOOL changed;
 
-#define IND_ERR_RETURN(x) \
-do { \
-NSRunAlertPanel(nil, @"%@", \
-NSLocalizedString(@"OK", @""), \
-nil, \
-nil, \
-NSLocalizedString(x, @"")); \
-pathsUnselReply = oldReply; \
-return; \
-} while (0)
+  if (sender == indexedAdd)
+    {
+      NSString *path;
 
-  if (sender == indexedAdd) {
-    NSString *path;
-    
-    pathsUnselReply = NSUnselectCancel; 
-    path = [self chooseNewPath];
-    
-    if (path) {
-      if (isDotFile(path)) {
-        IND_ERR_RETURN (@"Paths containing \'.\' are not indexable!");
-      }
-
-      if ([indexedPaths containsObject: path]) {
-        IND_ERR_RETURN (@"The path is already present!");
-      }
-      
-      for (i = 0; i < [indexedPaths count]; i++) {
-        if (isSubpathOfPath([indexedPaths objectAtIndex: i], path)) {
-          IND_ERR_RETURN (@"This path is a subpath of an already indexable path!");
-        }
-      }
-    
-      for (i = 0; i < [excludedPaths count]; i++) {
-        NSString *exclpath = [excludedPaths objectAtIndex: i];
-        
-        if ([path isEqual: exclpath] || isSubpathOfPath(exclpath, path)) {
-          IND_ERR_RETURN (@"This path is excluded from the indexable paths!");
-        }
-      }
-    
-      [indexedPaths addObject: path];
-      
-      [indexedMatrix insertRow: count];
-      cell = [indexedMatrix cellAtRow: count column: 0];   
-      [cell setStringValue: path];
-      [cell setLeaf: YES];  
-      [self adjustMatrix: indexedMatrix];
-      [indexedMatrix sizeToCells]; 
-      [indexedMatrix selectCellAtRow: count column: 0]; 
-      
-      [indexedMatrix sendAction];  
-          
-    } else {
-      pathsUnselReply = oldReply;
+      /* The open panel must not let the pane be left half edited. */
+      pathsUnselReply = NSUnselectCancel;
+      path = [self chooseNewPath];
+      changed = [self addEntry: path
+                       refusal: MDIndexingRefusalToIndex(path, indexedPaths, excludedPaths)
+                            to: indexedPaths
+                      inMatrix: indexedMatrix];
     }
-
-  } else if (sender == indexedRemove) {
-    cell = [indexedMatrix selectedCell];  
-    
-    if (cell) {  
-      NSInteger row, col;
-      
-      [indexedPaths removeObject: [cell stringValue]];
-
-      [indexedMatrix getRow: &row column: &col ofCell: cell];
-      [indexedMatrix removeRow: row];
-      [self adjustMatrix: indexedMatrix];
-      [indexedMatrix sizeToCells]; 
-      
-      [indexedMatrix sendAction];
-      
-      pathsUnselReply = NSUnselectCancel; 
-    
-    } else {
-      pathsUnselReply = oldReply;
+  else
+    {
+      changed = [self removeSelectedEntryFrom: indexedPaths inMatrix: indexedMatrix];
     }
-  }
-  
-  [revertButton setEnabled: (pathsUnselReply != NSUnselectNow)];   
-  [applyButton setEnabled: (pathsUnselReply != NSUnselectNow)];  
+  [self listEdited: changed previousReply: oldReply];
 }
 
 - (void)excludedMatrixAction:(id)sender
@@ -346,104 +281,24 @@ return; \
 - (IBAction)excludedButtAction:(id)sender
 {
   NSPreferencePaneUnselectReply oldReply = pathsUnselReply;
-  NSArray *cells = [excludedMatrix cells];
-  NSUInteger count = [cells count];
-  id cell;
-  NSUInteger i;
+  BOOL changed;
 
-#define EXCL_ERR_RETURN(x) \
-do { \
-NSRunAlertPanel(nil, @"%@", \
-NSLocalizedString(@"OK", @""), \
-nil, \
-nil, \
-NSLocalizedString(x, @"")); \
-pathsUnselReply = oldReply; \
-return; \
-} while (0)
+  if (sender == excludedAdd)
+    {
+      NSString *path;
 
-  if (sender == excludedAdd) {
-    NSString *path;
-    
-    pathsUnselReply = NSUnselectCancel; 
-    path = [self chooseNewPath];
-    
-    if (path) {
-      BOOL valid = NO;
-
-      if (isDotFile(path)) {
-        IND_ERR_RETURN (@"Paths containing \'.\' are not indexable by default!");
-      }
-    
-      for (i = 0; i < [indexedPaths count]; i++) {
-        if (isSubpathOfPath([indexedPaths objectAtIndex: i], path)) {
-          valid = YES;
-          break;  
-        }
-      }
-    
-      if (valid == NO) {
-        EXCL_ERR_RETURN (@"An excluded path must be a subpath of an indexable path!");
-      }
-    
-      if ([excludedPaths containsObject: path]) {
-        EXCL_ERR_RETURN (@"The path is already present!");
-      }
-      
-      for (i = 0; i < [excludedPaths count]; i++) {
-        if (isSubpathOfPath([excludedPaths objectAtIndex: i], path)) {
-          EXCL_ERR_RETURN (@"This path is a subpath of an already excluded path!");
-        }
-      }
-    
-      for (i = 0; i < [indexedPaths count]; i++) {
-        NSString *idxpath = [indexedPaths objectAtIndex: i];
-        
-        if ([path isEqual: idxpath] || isSubpathOfPath(path, idxpath)) {
-          EXCL_ERR_RETURN (@"This path would exclude a path defined as indexable!");
-        }
-      }
-    
-      [excludedPaths addObject: path];
-      
-      [excludedMatrix insertRow: count];
-      cell = [excludedMatrix cellAtRow: count column: 0];   
-      [cell setStringValue: path];
-      [cell setLeaf: YES];  
-      [self adjustMatrix: excludedMatrix];
-      [excludedMatrix sizeToCells]; 
-      [excludedMatrix selectCellAtRow: count column: 0]; 
-      
-      [excludedMatrix sendAction];  
-          
-    } else {
-      pathsUnselReply = oldReply;
+      pathsUnselReply = NSUnselectCancel;
+      path = [self chooseNewPath];
+      changed = [self addEntry: path
+                       refusal: MDIndexingRefusalToExclude(path, indexedPaths, excludedPaths)
+                            to: excludedPaths
+                      inMatrix: excludedMatrix];
     }
-
-  } else if (sender == excludedRemove) {
-    cell = [excludedMatrix selectedCell];  
-    
-    if (cell) {  
-      NSInteger row, col;
-      
-      [excludedPaths removeObject: [cell stringValue]];
-
-      [excludedMatrix getRow: &row column: &col ofCell: cell];
-      [excludedMatrix removeRow: row];
-      [self adjustMatrix: excludedMatrix];
-      [excludedMatrix sizeToCells]; 
-      
-      [excludedMatrix sendAction];
-      
-      pathsUnselReply = NSUnselectCancel; 
-    
-    } else {
-      pathsUnselReply = oldReply;
+  else
+    {
+      changed = [self removeSelectedEntryFrom: excludedPaths inMatrix: excludedMatrix];
     }
-  }
-  
-  [revertButton setEnabled: (pathsUnselReply != NSUnselectNow)];   
-  [applyButton setEnabled: (pathsUnselReply != NSUnselectNow)];    
+  [self listEdited: changed previousReply: oldReply];
 }
 
 - (void)suffixMatrixAction:(id)sender
@@ -454,80 +309,90 @@ return; \
 - (IBAction)suffixButtAction:(id)sender
 {
   NSPreferencePaneUnselectReply oldReply = pathsUnselReply;
-  NSArray *cells = [suffixMatrix cells];
-  NSUInteger count = [cells count];
+  BOOL changed;
+
+  if (sender == suffixAdd)
+    {
+      NSString *suffix = [suffixField stringValue];
+
+      if ([suffix length] == 0)
+        {
+          suffix = nil;
+        }
+      changed = [self addEntry: suffix
+                       refusal: MDIndexingRefusalOfSuffix(suffix, excludedSuffixes)
+                            to: excludedSuffixes
+                      inMatrix: suffixMatrix];
+    }
+  else
+    {
+      changed = [self removeSelectedEntryFrom: excludedSuffixes inMatrix: suffixMatrix];
+    }
+  [suffixField setStringValue: @""];
+  [self listEdited: changed previousReply: oldReply];
+}
+
+/* Adds entry to entries and as the matrix's last, selected row, unless
+ * there is none or a refusal, which is shown. YES when it was added. */
+- (BOOL)addEntry:(NSString *)entry
+         refusal:(NSString *)refusal
+              to:(NSMutableArray *)entries
+        inMatrix:(NSMatrix *)matrix
+{
+  if (entry == nil)
+    {
+      return NO;
+    }
+  if (refusal != nil)
+    {
+      NSRunAlertPanel(nil, @"%@", NSLocalizedString(@"OK", @""), nil, nil, refusal);
+      return NO;
+    }
+  [entries addObject: entry];
+  [self appendRowForEntry: entry toMatrix: matrix];
+  [self adjustMatrix: matrix];
+  [matrix sizeToCells];
+  [matrix selectCellAtRow: [[matrix cells] count] - 1 column: 0];
+  [matrix sendAction];
+  return YES;
+}
+
+- (BOOL)removeSelectedEntryFrom:(NSMutableArray *)entries inMatrix:(NSMatrix *)matrix
+{
+  id cell = [matrix selectedCell];
+  NSInteger row, col;
+
+  if (cell == nil)
+    {
+      return NO;
+    }
+  [entries removeObject: [cell stringValue]];
+  [matrix getRow: &row column: &col ofCell: cell];
+  [matrix removeRow: row];
+  [self adjustMatrix: matrix];
+  [matrix sizeToCells];
+  [matrix sendAction];
+  return YES;
+}
+
+- (void)appendRowForEntry:(NSString *)entry toMatrix:(NSMatrix *)matrix
+{
+  NSUInteger count = [[matrix cells] count];
   id cell;
 
-#define SUFF_ERR_RETURN(x) \
-do { \
-NSRunAlertPanel(nil, @"%@", \
-NSLocalizedString(@"OK", @""), \
-nil, \
-nil, \
-NSLocalizedString(x, @"")); \
-pathsUnselReply = oldReply; \
-[suffixField setStringValue: @""]; \
-return; \
-} while (0)
+  [matrix insertRow: count];
+  cell = [matrix cellAtRow: count column: 0];
+  [cell setStringValue: entry];
+  [cell setLeaf: YES];
+}
 
-  if (sender == suffixAdd) {
-    NSString *suff = [suffixField stringValue];
-
-    pathsUnselReply = NSUnselectCancel; 
-
-    if ([suff length]) {
-      NSCharacterSet *set = [NSCharacterSet characterSetWithCharactersInString: @". "];
-
-      if ([suff rangeOfCharacterFromSet: set].location != NSNotFound) {
-        SUFF_ERR_RETURN (@"Invalid character in suffix!");
-      }
-      
-      if ([excludedSuffixes containsObject: suff]) {
-        SUFF_ERR_RETURN (@"The suffix is already present!");
-      }
-      
-      [excludedSuffixes addObject: suff];
-      
-      [suffixMatrix insertRow: count];
-      cell = [suffixMatrix cellAtRow: count column: 0];   
-      [cell setStringValue: suff];
-      [cell setLeaf: YES];  
-      [self adjustMatrix: suffixMatrix];
-      [suffixMatrix sizeToCells]; 
-      [suffixMatrix selectCellAtRow: count column: 0]; 
-      
-      [suffixMatrix sendAction];  
-                
-    } else {        
-      pathsUnselReply = oldReply;
-    }
-
-  } else if (sender == suffixRemove) {
-    cell = [suffixMatrix selectedCell];  
-    
-    if (cell) {  
-      NSInteger row, col;
-      
-      [excludedSuffixes removeObject: [cell stringValue]];
-
-      [suffixMatrix getRow: &row column: &col ofCell: cell];
-      [suffixMatrix removeRow: row];
-      [self adjustMatrix: suffixMatrix];
-      [suffixMatrix sizeToCells]; 
-      
-      [suffixMatrix sendAction];
-      
-      pathsUnselReply = NSUnselectCancel; 
-    
-    } else {
-      pathsUnselReply = oldReply;
-    }
-  }
-
-  [suffixField setStringValue: @""];
-  
-  [revertButton setEnabled: (pathsUnselReply != NSUnselectNow)];   
-  [applyButton setEnabled: (pathsUnselReply != NSUnselectNow)];  
+/* An edit the user may still revert or apply, and the pane may not be
+ * left without; one that changed nothing leaves things as they were. */
+- (void)listEdited:(BOOL)changed previousReply:(NSPreferencePaneUnselectReply)oldReply
+{
+  pathsUnselReply = changed ? NSUnselectCancel : oldReply;
+  [revertButton setEnabled: (pathsUnselReply != NSUnselectNow)];
+  [applyButton setEnabled: (pathsUnselReply != NSUnselectNow)];
 }
 
 - (IBAction)enableSwitchAction:(id)sender
@@ -547,9 +412,6 @@ return; \
 
 - (void)showSavedSettings
 {
-  id cell;
-  NSUInteger i;
-
   DESTROY (indexedPaths);
   DESTROY (excludedPaths);
   DESTROY (excludedSuffixes);
@@ -558,68 +420,33 @@ return; \
   excludedPaths = [NSMutableArray new];
   excludedSuffixes = [NSMutableArray new];
   
-  [self readDefaults];  
-  
-  if ([indexedMatrix numberOfColumns] > 0) { 
-    [indexedMatrix removeColumn: 0];
-  }
-  
-  for (i = 0; i < [indexedPaths count]; i++) {
-    NSString *name = [indexedPaths objectAtIndex: i];
-    NSUInteger count = [[indexedMatrix cells] count];
+  [self readDefaults];
+  [self showEntries: indexedPaths inMatrix: indexedMatrix removeButton: indexedRemove];
+  [self showEntries: excludedPaths inMatrix: excludedMatrix removeButton: excludedRemove];
+  [self showEntries: excludedSuffixes inMatrix: suffixMatrix removeButton: suffixRemove];
 
-    [indexedMatrix insertRow: count];
-    cell = [indexedMatrix cellAtRow: count column: 0];   
-    [cell setStringValue: name];
-    [cell setLeaf: YES];  
-  }
-
-  [self adjustMatrix: indexedMatrix];
-  [indexedMatrix sizeToCells]; 
-
-  [indexedRemove setEnabled: ([[indexedMatrix cells] count] > 0)];
-  
-  if ([excludedMatrix numberOfColumns] > 0) {
-    [excludedMatrix removeColumn: 0];
-  }
-
-  for (i = 0; i < [excludedPaths count]; i++) {
-    NSString *path = [excludedPaths objectAtIndex: i];
-    NSUInteger count = [[excludedMatrix cells] count];
-
-    [excludedMatrix insertRow: count];
-    cell = [excludedMatrix cellAtRow: count column: 0];   
-    [cell setStringValue: path];
-    [cell setLeaf: YES];  
-  }
-
-  [self adjustMatrix: excludedMatrix];    
-  [excludedMatrix sizeToCells]; 
-
-  [excludedRemove setEnabled: ([[excludedMatrix cells] count] > 0)];
-
-  if ([suffixMatrix numberOfColumns] > 0) {
-    [suffixMatrix removeColumn: 0];
-  }
-
-  for (i = 0; i < [excludedSuffixes count]; i++) {
-    NSString *suff = [excludedSuffixes objectAtIndex: i];
-    NSUInteger count = [[suffixMatrix cells] count];
-
-    [suffixMatrix insertRow: count];
-    cell = [suffixMatrix cellAtRow: count column: 0];   
-    [cell setStringValue: suff];
-    [cell setLeaf: YES];  
-  }
-
-  [self adjustMatrix: suffixMatrix];    
-  [suffixMatrix sizeToCells]; 
-
-  [suffixRemove setEnabled: ([[suffixMatrix cells] count] > 0)];
-  
   pathsUnselReply = NSUnselectNow;
   [revertButton setEnabled: NO];   
   [applyButton setEnabled: NO];
+}
+
+- (void)showEntries:(NSArray *)entries
+          inMatrix:(NSMatrix *)matrix
+      removeButton:(NSButton *)removeButton
+{
+  NSString *entry;
+
+  if ([matrix numberOfColumns] > 0)
+    {
+      [matrix removeColumn: 0];
+    }
+  for (entry in entries)
+    {
+      [self appendRowForEntry: entry toMatrix: matrix];
+    }
+  [self adjustMatrix: matrix];
+  [matrix sizeToCells];
+  [removeButton setEnabled: ([[matrix cells] count] > 0)];
 }
 
 - (IBAction)applyButtAction:(id)sender
