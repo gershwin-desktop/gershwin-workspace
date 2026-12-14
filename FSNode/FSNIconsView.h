@@ -342,6 +342,10 @@ extern const int FSNMaxLabelTextSize;
    menu opens, so the menu acts on what the user sees selected. */
 - (void)selectNothingForBackgroundEvent:(NSEvent *)theEvent;
 
+/* What else a background click that left nothing selected ends: name
+   editing, here. */
+- (void)backgroundClickClearedSelection;
+
 /* The icon whose image or name is under the point (window coordinates) -
    the part of an icon a click hits - or nil for the background. */
 - (FSNIcon *)iconWithNodeAtWindowPoint:(NSPoint)location;

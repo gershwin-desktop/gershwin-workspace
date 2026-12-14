@@ -2348,8 +2348,13 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   if ([[selectionModel selectedItems] count] == 0)
     {
       [self applySelectionModelNotifying: YES];
-      [self stopRepNameEditing];
+      [self backgroundClickClearedSelection];
     }
+}
+
+- (void)backgroundClickClearedSelection
+{
+  [self stopRepNameEditing];
 }
 
 - (FSNIcon *)iconWithNodeAtWindowPoint:(NSPoint)location

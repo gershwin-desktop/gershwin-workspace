@@ -889,124 +889,16 @@ static CGFloat desktopScaleFactor(void)
 
 /* The Desktop also clears the selection of spatial viewers, and leaves name
  * editing alone, as its clicks always did. */
-- (void)selectNothingForBackgroundEvent:(NSEvent *)theEvent
+- (void)backgroundClickClearedSelection
 {
-  [[FSNRenameController sharedController] cancelScheduledRename];
-  /* The press that ends renaming does only that; the renamed item stays
-     selected, as in the reference. */
-  if ([[FSNRenameController sharedController] commitActiveEditing])
-    return;
-  [self syncSelectionModel];
-  [selectionModel mouseDownOnEmptySpaceWithModifiers:
-                    FSNSelectionModifiersFromEventFlags([theEvent modifierFlags])];
-  if ([[selectionModel selectedItems] count] == 0)
-    {
-      [self applySelectionModelNotifying: YES];
-      [manager deselectInSpatialViewers];
-    }
+  [manager deselectInSpatialViewers];
 }
 
+/* The band is see-through under the modern Dock, as the Dock itself is. */
 - (void)mouseDragged:(NSEvent *)theEvent
 {
-  unsigned int eventMask = NSLeftMouseUpMask | NSLeftMouseDraggedMask;
-  NSPoint	locp;
-  NSPoint	startp;
-  NSRect oldRect;
-  NSRect r;
-  float x, y, w, h;
-
-  transparentSelection = NO;
-  if ([[manager dock] style] == DockStyleModern)
-    transparentSelection = YES;
-
-  locp = [theEvent locationInWindow];
-  locp = [self convertPoint: locp fromView: nil];
-  startp = locp;
-
-  oldRect = NSZeroRect;
-
-  [self beginSelectionBandWithEvent: theEvent];
-
-  [[self window] disableFlushWindow];
-
-  while ([theEvent type] != NSLeftMouseUp)
-    {
-      CREATE_AUTORELEASE_POOL (arp);
-
-      NSEvent *pendingUp = nil;
-
-      theEvent = [[self window] nextEventMatchingMask: eventMask];
-
-      /* X11 delivers motion faster than the band can be redrawn, so only the
-	 newest position is acted on - but it is always acted on, even when the
-	 button has already come up behind it: that last position is the one
-	 the selection is taken from. */
-      while ([theEvent type] != NSLeftMouseUp)
-	{
-	  NSEvent *queued = [NSApp nextEventMatchingMask: eventMask
-					       untilDate: [NSDate distantPast]
-						  inMode: NSEventTrackingRunLoopMode
-						 dequeue: YES];
-	  if (queued == nil)
-	    break;
-	  if ([queued type] == NSLeftMouseUp)
-	    {
-	      pendingUp = queued;
-	      break;
-	    }
-	  theEvent = queued;
-	}
-
-      locp = [theEvent locationInWindow];
-      locp = [self convertPoint: locp fromView: nil];
-
-      if (pendingUp != nil)
-	theEvent = pendingUp;
-
-      x = min(startp.x, locp.x);
-      y = min(startp.y, locp.y);
-      w = max(1, max(locp.x, startp.x) - min(locp.x, startp.x));
-      h = max(1, max(locp.y, startp.y) - min(locp.y, startp.y));
-
-      r = NSMakeRect(x, y, w, h);
-
-      if (NSEqualRects(r, oldRect))
-	{
-	  DESTROY (arp);
-	  continue;
-	}
-
-      /* Select what letting go now would select, before the redraw below
-	 picks the changed icons up together with the old band. */
-      [self updateSelectionBandWithRect: r];
-
-      [self redrawSelectionBandFrom: oldRect to: r];
-
-      oldRect = r;
-
-      [[self window] enableFlushWindow];
-      [[self window] flushWindow];
-      [[self window] disableFlushWindow];
-
-      DESTROY (arp);
-    }
-
-  FSNPutBackDequeuedEvent([self window], theEvent);
-
-  // Erase the final selection rect via normal display
-  [self setNeedsDisplayInRect: oldRect];
-  [[self window] displayIfNeeded];
-
-  [[self window] enableFlushWindow];
-  [[self window] flushWindow];
-
-  x = min(startp.x, locp.x);
-  y = min(startp.y, locp.y);
-  w = max(1, max(locp.x, startp.x) - min(locp.x, startp.x));
-  h = max(1, max(locp.y, startp.y) - min(locp.y, startp.y));
-
-  [self updateSelectionBandWithRect: NSMakeRect(x, y, w, h)];
-  [self endSelectionBand];
+  transparentSelection = ([[manager dock] style] == DockStyleModern);
+  [super mouseDragged: theEvent];
 }
 
 - (void)keyDown:(NSEvent *)theEvent
