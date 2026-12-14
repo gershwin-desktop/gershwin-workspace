@@ -9,8 +9,6 @@
 #import "DSStoreEntry.h"
 #import "FSNAlias.h"
 
-/* The picture a folder's background shows: the path Workspace keeps, or
- * else the file the alias record of a native store points to. */
 /* The store at path, loaded; nil, said on the terminal, when it cannot be. */
 static DSStore *loadedStore(NSString *path)
 {
@@ -33,19 +31,23 @@ static BOOL savedStore(DSStore *store)
     return YES;
 }
 
-/* The column settings are those of the icon view (spatial windows). */
-static BOOL inIconView(DSStore *store)
+/* The store at path when it is in icon view (spatial windows), the only
+ * one whose column settings apply; nil after saying why not. */
+static DSStore *iconViewStore(NSString *path)
 {
+    DSStore *store = loadedStore(path);
     NSString *viewStyle = [store viewStyleForDirectory];
 
     if (viewStyle && ![viewStyle isEqual:@"icnv"]) {
         printf("Error: Column view settings only available in spatial/icon view mode (current: %s)\n",
                [viewStyle UTF8String]);
-        return NO;
+        return nil;
     }
-    return YES;
+    return store;
 }
 
+/* The picture a folder's background shows: the path Workspace keeps, or
+ * else the file the alias record of a native store points to. */
 static NSString *backgroundImagePath(DSStore *store)
 {
     NSString *path = [store backgroundImagePathForDirectory];
@@ -1078,11 +1080,8 @@ int setComment(NSString *storePath, NSString *filename, NSString *comment) {
 // Column view configuration functions (spatial/icon view only)
 
 int getColumnWidth(NSString *storePath, NSString *columnName) {
-    DSStore *store = loadedStore(storePath);
+    DSStore *store = iconViewStore(storePath);
     if (store == nil) {
-        return 1;
-    }
-    if (!inIconView(store)) {
         return 1;
     }
     
@@ -1092,11 +1091,8 @@ int getColumnWidth(NSString *storePath, NSString *columnName) {
 }
 
 int setColumnWidth(NSString *storePath, NSString *columnName, int width) {
-    DSStore *store = loadedStore(storePath);
+    DSStore *store = iconViewStore(storePath);
     if (store == nil) {
-        return 1;
-    }
-    if (!inIconView(store)) {
         return 1;
     }
     
@@ -1111,11 +1107,8 @@ int setColumnWidth(NSString *storePath, NSString *columnName, int width) {
 }
 
 int getColumnVisible(NSString *storePath, NSString *columnName) {
-    DSStore *store = loadedStore(storePath);
+    DSStore *store = iconViewStore(storePath);
     if (store == nil) {
-        return 1;
-    }
-    if (!inIconView(store)) {
         return 1;
     }
     
@@ -1125,11 +1118,8 @@ int getColumnVisible(NSString *storePath, NSString *columnName) {
 }
 
 int setColumnVisible(NSString *storePath, NSString *columnName, BOOL visible) {
-    DSStore *store = loadedStore(storePath);
+    DSStore *store = iconViewStore(storePath);
     if (store == nil) {
-        return 1;
-    }
-    if (!inIconView(store)) {
         return 1;
     }
     
@@ -1144,11 +1134,8 @@ int setColumnVisible(NSString *storePath, NSString *columnName, BOOL visible) {
 }
 
 int getRelativeDates(NSString *storePath) {
-    DSStore *store = loadedStore(storePath);
+    DSStore *store = iconViewStore(storePath);
     if (store == nil) {
-        return 1;
-    }
-    if (!inIconView(store)) {
         return 1;
     }
     
@@ -1158,11 +1145,8 @@ int getRelativeDates(NSString *storePath) {
 }
 
 int setRelativeDates(NSString *storePath, BOOL show) {
-    DSStore *store = loadedStore(storePath);
+    DSStore *store = iconViewStore(storePath);
     if (store == nil) {
-        return 1;
-    }
-    if (!inIconView(store)) {
         return 1;
     }
     
