@@ -423,15 +423,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
     {
       if (_entries[i].pid == pid)
         {
-          if (_entries[i].fd >= 0)
-            close(_entries[i].fd);
-          [_entries[i].token release];
-          [_entries[i].callback release];
-
-          _count--;
-          if (i < _count)
-            _entries[i] = _entries[_count];
-
+          [self _dropEntryAtIndex: i];
           pthread_mutex_unlock(&_mutex);
           [self _wakeup];
           return;
@@ -444,6 +436,57 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
 /* ------------------------------------------------------------------ */
 /* Internal helpers                                                    */
 /* ------------------------------------------------------------------ */
+
+/* The caller holds _mutex. The last entry takes the freed slot. */
+- (void)_dropEntryAtIndex:(NSUInteger)i
+{
+  if (_entries[i].fd >= 0)
+    {
+      close(_entries[i].fd);
+    }
+  [_entries[i].token release];
+  [_entries[i].callback release];
+
+  _count--;
+  if (i < _count)
+    {
+      _entries[i] = _entries[_count];
+    }
+}
+
+/* Stops watching a process that has exited and runs its callback on the
+ * main thread, outside the lock so the callback may add or remove PIDs. */
+- (void)_reportExitOfPID:(pid_t)pid
+{
+  id token = nil;
+  void (^cb)(pid_t, id) = nil;
+
+  pthread_mutex_lock(&_mutex);
+  for (NSUInteger i = 0; i < _count; i++)
+    {
+      if (_entries[i].pid == pid)
+        {
+          token = [_entries[i].token retain];
+          cb = [_entries[i].callback retain];
+          [self _dropEntryAtIndex: i];
+          break;
+        }
+    }
+  pthread_mutex_unlock(&_mutex);
+
+  if (cb)
+    {
+      _GWPMonCallback *wrapper;
+
+      wrapper = [[_GWPMonCallback alloc] initWithBlock: cb pid: pid token: token];
+      [wrapper performSelectorOnMainThread: @selector(invoke)
+                                withObject: nil
+                             waitUntilDone: NO];
+      [wrapper release];
+      [cb release];
+      [token release];
+    }
+}
 
 - (void)_wakeup
 {
@@ -566,39 +609,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
 
             if (revents & (POLLIN | POLLERR | POLLHUP))
               {
-                /* Snapshot and remove entry under the lock */
-                id token = nil;
-                void (^cb)(pid_t, id) = nil;
-
-                pthread_mutex_lock(&_mutex);
-                for (NSUInteger ei = 0; ei < _count; ei++)
-                  {
-                    if (_entries[ei].pid == pids[i])
-                      {
-                        token = [_entries[ei].token retain];
-                        cb = [_entries[ei].callback retain];
-                        if (_entries[ei].fd >= 0) close(_entries[ei].fd);
-                        [_entries[ei].token release];
-                        [_entries[ei].callback release];
-                        _count--;
-                        if (ei < _count)
-                          _entries[ei] = _entries[_count];
-                        break;
-                      }
-                  }
-                pthread_mutex_unlock(&_mutex);
-
-                if (cb)
-                  {
-                    _GWPMonCallback *wrapper;
-                    wrapper = [[_GWPMonCallback alloc] initWithBlock:cb pid:pids[i] token:token];
-                    [wrapper performSelectorOnMainThread:@selector(invoke)
-                                              withObject:nil
-                                           waitUntilDone:NO];
-                    [wrapper release];
-                    [cb release];
-                    [token release];
-                  }
+                [self _reportExitOfPID: pids[i]];
               }
           }
 
@@ -618,38 +629,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
       int result = kill(pids[i], 0);
       if ((result != 0) && (errno != EPERM))
         {
-          id token = nil;
-          void (^cb)(pid_t, id) = nil;
-
-          pthread_mutex_lock(&_mutex);
-          for (NSUInteger ei = 0; ei < _count; ei++)
-            {
-              if (_entries[ei].pid == pids[i])
-                {
-                  token = [_entries[ei].token retain];
-                  cb = [_entries[ei].callback retain];
-                  if (_entries[ei].fd >= 0) close(_entries[ei].fd);
-                  [_entries[ei].token release];
-                  [_entries[ei].callback release];
-                  _count--;
-                  if (ei < _count)
-                    _entries[ei] = _entries[_count];
-                  break;
-                }
-            }
-          pthread_mutex_unlock(&_mutex);
-
-          if (cb)
-            {
-              _GWPMonCallback *wrapper;
-              wrapper = [[_GWPMonCallback alloc] initWithBlock:cb pid:pids[i] token:token];
-              [wrapper performSelectorOnMainThread:@selector(invoke)
-                                        withObject:nil
-                                     waitUntilDone:NO];
-              [wrapper release];
-              [cb release];
-              [token release];
-            }
+          [self _reportExitOfPID: pids[i]];
         }
     }
 }
