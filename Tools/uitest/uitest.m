@@ -36,7 +36,6 @@
 - (NSDictionary *)openMenu:(NSString *)path;
 - (NSDictionary *)sendShortcut:(NSString *)keys;
 - (void)showFailureHighlightInWindow:(NSString *)window withText:(NSString *)text duration:(NSTimeInterval)duration;
-- (NSDictionary *)highlightFailedElementInWindow:(NSString *)window withText:(NSString *)text duration:(NSTimeInterval)duration;
 - (NSDictionary *)clearAllHighlights;
 - (NSDictionary *)waitForWindow:(NSString *)title timeout:(NSTimeInterval)timeout;
 - (NSDictionary *)closeWindow:(NSString *)title;
@@ -633,24 +632,9 @@ int doHighlight(const char *windowTitle, const char *elementText, CGFloat durati
     NSString *window = [NSString stringWithUTF8String:windowTitle];
     NSString *text = [NSString stringWithUTF8String:elementText];
     
-    /* Use the new oneway void method that doesn't return a value */
-    if ([proxy respondsToSelector:@selector(showFailureHighlightInWindow:withText:duration:)]) {
-      [proxy showFailureHighlightInWindow:window withText:text duration:duration];
-      /* Since it's oneway void, we don't wait for a response - just assume success */
-      printf("{\"success\":true,\"highlighted\":\"%s\",\"window\":\"%s\"}\n", elementText, windowTitle);
-    } else if ([proxy respondsToSelector:@selector(highlightFailedElementInWindow:withText:duration:)]) {
-      /* Fallback to old method */
-      NSDictionary *response = [proxy highlightFailedElementInWindow:window withText:text duration:duration];
-      if (response) {
-        printResultAsJSON(response);
-        if (![[response objectForKey:@"success"] boolValue]) {
-          result = 1;
-        }
-      }
-    } else {
-      fprintf(stderr, "Error: Workspace doesn't support highlight command.\n");
-      result = 1;
-    }
+    /* Oneway: there is no answer to wait for. */
+    [proxy showFailureHighlightInWindow:window withText:text duration:duration];
+    printf("{\"success\":true,\"highlighted\":\"%s\",\"window\":\"%s\"}\n", elementText, windowTitle);
   } NS_HANDLER {
     fprintf(stderr, "Error: %s\n", [[localException reason] UTF8String]);
     result = 1;
