@@ -166,16 +166,7 @@ static void FSNForgetForeignWindowAnswer(void)
     {
       if (desktopApp == nil)
         {
-          NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-          NSString *appName = [defaults stringForKey: @"DesktopApplicationName"];
-          NSString *selName = [defaults stringForKey: @"DesktopApplicationSelName"];
-
-          if (appName && selName)
-            {
-              Class desktopAppClass = [[NSBundle mainBundle] classNamed: appName];
-              SEL sel = NSSelectorFromString(selName);
-              desktopApp = [desktopAppClass performSelector: sel];
-            }
+          desktopApp = FSNDesktopApplication();
         }
 
       branchImage = [NSBrowserCell branchImage];

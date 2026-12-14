@@ -729,20 +729,13 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
   if (self)
     {
       NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *appName = [defaults stringForKey: @"DesktopApplicationName"];
-      NSString *selName = [defaults stringForKey: @"DesktopApplicationSelName"];
       id defentry;
 
       listView = aview;
 
       fsnodeRep = [FSNodeRep sharedInstance];
 
-      if (appName && selName)
-	{
-	  Class desktopAppClass = [[NSBundle mainBundle] classNamed: appName];
-	  SEL sel = NSSelectorFromString(selName);
-	  desktopApp = [desktopAppClass performSelector: sel];
-	}
+      desktopApp = FSNDesktopApplication();
 
       defentry = [defaults objectForKey: @"hligh_table_col"];
       hlighColId = defentry ? [defentry intValue] : FSNInfoNameType;

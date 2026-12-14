@@ -24,6 +24,16 @@
 @end
 
 @implementation DropRecorder
++ (id)sharedRecorder
+{
+  static DropRecorder *shared = nil;
+
+  if (shared == nil)
+    {
+      shared = [DropRecorder new];
+    }
+  return shared;
+}
 - (NSString *)trashPath
 {
   return @"/home/u/.Trash";
@@ -142,6 +152,19 @@ int main(void)
     PASS([FSNDraggedPaths(pb, NO) isEqual:[NSArray arrayWithObject:b]],
          "and every view sees local files");
     [pb releaseGlobally];
+  }
+
+  {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+
+    [defaults removeObjectForKey:@"DesktopApplicationName"];
+    PASS(FSNDesktopApplication() == nil, "outside Workspace there is no desktop application");
+    [defaults setObject:@"DropRecorder" forKey:@"DesktopApplicationName"];
+    [defaults setObject:@"sharedRecorder" forKey:@"DesktopApplicationSelName"];
+    PASS(FSNDesktopApplication() == [DropRecorder sharedRecorder],
+         "the views find the desktop application the defaults name");
+    [defaults removeObjectForKey:@"DesktopApplicationName"];
+    [defaults removeObjectForKey:@"DesktopApplicationSelName"];
   }
 
   [fm removeFileAtPath:dir handler:nil];

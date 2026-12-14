@@ -1859,3 +1859,17 @@ unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags)
     modifiers |= FSNSelectionModifierControl;
   return modifiers;
 }
+
+id FSNDesktopApplication(void)
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSString *appName = [defaults stringForKey: @"DesktopApplicationName"];
+  NSString *selName = [defaults stringForKey: @"DesktopApplicationSelName"];
+
+  if (appName == nil || selName == nil)
+    {
+      return nil;
+    }
+  return [[[NSBundle mainBundle] classNamed: appName]
+           performSelector: NSSelectorFromString(selName)];
+}

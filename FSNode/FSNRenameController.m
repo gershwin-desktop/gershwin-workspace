@@ -65,17 +65,7 @@ static void showInvalidNameAlert(NSString *newName)
   self = [super init];
   if (self)
     {
-      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *appName = [defaults stringForKey: @"DesktopApplicationName"];
-      NSString *selName = [defaults stringForKey: @"DesktopApplicationSelName"];
-
-      if (appName && selName)
-        {
-          Class desktopAppClass = [[NSBundle mainBundle] classNamed: appName];
-          SEL sel = NSSelectorFromString(selName);
-
-          _desktopApp = [desktopAppClass performSelector: sel];
-        }
+      _desktopApp = FSNDesktopApplication();
 
       /* Workspace's own notice that a file operation has gone through; the
 	 renamed item is selected again once its view shows the new name. */

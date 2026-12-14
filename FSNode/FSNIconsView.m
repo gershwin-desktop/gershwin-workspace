@@ -171,19 +171,12 @@ const int FSNMaxLabelTextSize = 16;
   if (self)
     {
       NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *appName = [defaults stringForKey: @"DesktopApplicationName"];
-      NSString *selName = [defaults stringForKey: @"DesktopApplicationSelName"];
       id defentry;
 
       fsnodeRep = [FSNodeRep sharedInstance];
       showsIconPreview = YES;
 
-      if (appName && selName)
-	{
-	  Class desktopAppClass = [[NSBundle mainBundle] classNamed: appName];
-	  SEL sel = NSSelectorFromString(selName);
-	  desktopApp = [desktopAppClass performSelector: sel];
-	}
+      desktopApp = FSNDesktopApplication();
 
       /* we tie the transparent selection to the modern dock style */
       transparentSelection = NO;

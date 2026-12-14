@@ -321,11 +321,17 @@ unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags);
  * every kind of file view. */
 void FSNScrollViewByPage(NSView *view, BOOL down);
 
+void FSNScrollViewToEdge(NSView *view, BOOL top);
+
 /* Control-click is the context menu, which a one-button mouse has no other
  * way to ask for: pops up the menu view gives for a right click at the
  * click's place. */
 void FSNPopUpContextMenuForControlClick(NSView *view, NSEvent *click);
-void FSNScrollViewToEdge(NSView *view, BOOL top);
+
+/* The application the views ask about the Trash, disks and file
+ * operations: the object the DesktopApplicationName class gives for the
+ * DesktopApplicationSelName class method, nil outside Workspace. */
+id FSNDesktopApplication(void);
 
 /* Icon-position coordinate conversion (single source of truth).
  *
