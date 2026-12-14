@@ -207,9 +207,15 @@
     
   node = [freeOffsetsTree nodeOfKey: entry getIndex: &index didExist: &exists];
   
+  /* The leaf where a place of this length would go: the smallest free
+   * place that fits is the key there, or after the leaf's last key. */
   if (node && [[node keys] count]) {
-    freeEntry = [node successorKeyInNode: &node forKeyAtIndex: index];
-  } 
+    if (index < [[node keys] count]) {
+      freeEntry = [node keyAtIndex: index];
+    } else {
+      freeEntry = [node successorKeyInNode: &node forKeyAtIndex: index - 1];
+    }
+  }
 
   if (freeEntry) {
     offset = RETAIN ([freeEntry offsetNum]);
