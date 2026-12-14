@@ -8,5 +8,9 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder/Modules
 ADDITIONAL_INCLUDE_DIRS += -I../../DBKit
 ADDITIONAL_LIB_DIRS += -L../../DBKit/$(GNUSTEP_OBJ_DIR)
 
-# Link the in-tree DBKit, not its installed copy.
+# It finds the search modules through FSNode's bundle functions.
+ADDITIONAL_INCLUDE_DIRS += -I../../FSNode
+ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current
+
+# Link the in-tree libraries, not their installed copies.
 include ../../InTreeLibraries.make

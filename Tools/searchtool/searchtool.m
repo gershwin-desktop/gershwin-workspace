@@ -27,6 +27,7 @@
 #import "FinderModulesProtocol.h"
 #import "SearchModuleOrder.h"
 #import "DBKDaemon.h"
+#import "FSNFunctions.h"
 #import "config.h"
 
 
@@ -52,7 +53,6 @@
 @interface SearchTool: NSObject 
 {
   BOOL stopped;  
-  BOOL done;
   id finder;
   id ddbd;
   NSFileManager *fm;
@@ -70,9 +70,6 @@
 - (void)done;
 
 - (void)terminate;
-
-- (NSArray *)bundlesWithExtension:(NSString *)extension 
-													 inPath:(NSString *)path;
       
 @end
 
@@ -124,7 +121,6 @@
     RETAIN (finder);
 
     stopped = NO;    
-    done = NO;
 
     [finder registerSearchTool: self];
   }
@@ -134,15 +130,8 @@
 
 - (void)connectionDidDie:(NSNotification *)notification
 {
-  id conn = [notification object];
-
-  [nc removeObserver: self
-		name: NSConnectionDidDieNotification
-  	      object: conn];
-
-  if (done == NO) {
-    exit(0);
-  }
+  /* The Finder that asked for the search is gone. */
+  exit(0);
 }
 
 - (void)searchWithInfo:(NSData *)srcinfo
@@ -160,32 +149,17 @@
   NSMutableArray *found = [NSMutableArray array];
   NSArray *modules;
   NSString *bundlesDir;
-  BOOL isdir;
   NSMutableArray *bundlesPaths;
-  NSEnumerator *enumerator;
   NSUInteger i;
 
   recursion = NO;
   if (recursionObj)
       recursion = [recursionObj boolValue];
 
-  bundlesPaths = [NSMutableArray array];
-  enumerator = [NSSearchPathForDirectoriesInDomains
-    (NSLibraryDirectory, NSAllDomainsMask, YES) objectEnumerator];
-  while ((bundlesDir = [enumerator nextObject]) != nil)
-    {
-      bundlesDir = [bundlesDir stringByAppendingPathComponent: @"Bundles"];
-      [bundlesPaths addObjectsFromArray:
-	[self bundlesWithExtension: @"finder" inPath: bundlesDir]];
-    }
-
+  bundlesPaths = [NSMutableArray arrayWithArray: FSNLibraryBundlesWithExtension(@"finder")];
   bundlesDir = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) lastObject];
-  bundlesDir = [bundlesDir stringByAppendingPathComponent: @"Workspace"];
-
-  if ([fm fileExistsAtPath: bundlesDir isDirectory: &isdir] && isdir) {
-    [bundlesPaths addObjectsFromArray: [self bundlesWithExtension: @"finder" 
-                                                           inPath: bundlesDir]];
-  }
+  [bundlesPaths addObjectsFromArray:
+    FSNBundlesWithExtension(@"finder", [bundlesDir stringByAppendingPathComponent: @"Workspace"])];
 
   for (i = 0; i < [bundlesPaths count]; i++) {
     NSString *bpath = [bundlesPaths objectAtIndex: i];
@@ -314,28 +288,6 @@
 - (void)terminate
 {
   exit(0);
-}
-
-- (NSArray *)bundlesWithExtension:(NSString *)extension 
-			   inPath:(NSString *)path
-{
-  NSMutableArray *bundleList = [NSMutableArray array];
-  NSEnumerator *enumerator;
-  NSString *dir;
-  BOOL isDir;
-  
-  if ((([fm fileExistsAtPath: path isDirectory: &isDir]) && isDir) == NO) {
-    return nil;
-  }
-	  
-  enumerator = [[fm directoryContentsAtPath: path] objectEnumerator];
-  while ((dir = [enumerator nextObject])) {
-    if ([[dir pathExtension] isEqualToString: extension]) {
-      [bundleList addObject: [path stringByAppendingPathComponent: dir]];
-    }
-  }
-  
-  return bundleList;
 }
 
 @end

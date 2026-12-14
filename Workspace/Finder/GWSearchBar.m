@@ -9,6 +9,7 @@
 #import "GWViewerChrome.h"
 #import "FindModuleView.h"
 #import "FinderModulesProtocol.h"
+#import "FSNFunctions.h"
 
 /* The row with the scope, as high as a small button and its margins. */
 static const CGFloat kScopeRowHeight = 30.0;
@@ -35,7 +36,6 @@ static NSString *const kModuleOrder[] = {
 static NSArray *moduleClasses(void)
 {
   static NSMutableArray *classes = nil;
-  NSFileManager *fm = [NSFileManager defaultManager];
   NSString *dir;
   NSMutableDictionary *byName;
   NSUInteger i;
@@ -45,23 +45,12 @@ static NSArray *moduleClasses(void)
   }
   classes = [NSMutableArray new];
   byName = [NSMutableDictionary dictionary];
-  for (dir in NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSAllDomainsMask, YES)) {
-    NSString *bundles = [dir stringByAppendingPathComponent:@"Bundles"];
-    NSString *entry;
+  for (dir in FSNLibraryBundlesWithExtension(@"finder")) {
+    Class c = [[NSBundle bundleWithPath:dir] principalClass];
 
-    for (entry in [fm directoryContentsAtPath:bundles]) {
-      NSBundle *b;
-      Class c;
-
-      if ([[entry pathExtension] isEqual:@"finder"] == NO) {
-        continue;
-      }
-      b = [NSBundle bundleWithPath:[bundles stringByAppendingPathComponent:entry]];
-      c = [b principalClass];
-      if (c != Nil && [c conformsToProtocol:@protocol(FinderModulesProtocol)] &&
-          [byName objectForKey:NSStringFromClass(c)] == nil) {
-        [byName setObject:c forKey:NSStringFromClass(c)];
-      }
+    if (c != Nil && [c conformsToProtocol:@protocol(FinderModulesProtocol)] &&
+        [byName objectForKey:NSStringFromClass(c)] == nil) {
+      [byName setObject:c forKey:NSStringFromClass(c)];
     }
   }
   for (i = 0; i < sizeof(kModuleOrder) / sizeof(kModuleOrder[0]); i++) {
