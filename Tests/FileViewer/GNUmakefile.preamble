@@ -164,5 +164,9 @@ t_GWKeyHandover_TOOL_LIBS += -lgnustep-gui
 t_GWViewerListViewViewer_INCLUDE_DIRS += -I../../Workspace/Desktop
 t_GWViewerListViewViewer_TOOL_LIBS += -lFSNode -lgnustep-gui
 
+# t_GWX11SpatialPath compiles GWX11SpatialPath.m in-process and talks to the
+# X server on a connection of its own.
+t_GWX11SpatialPath_TOOL_LIBS += -lFSNode -lgnustep-gui -lX11
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
