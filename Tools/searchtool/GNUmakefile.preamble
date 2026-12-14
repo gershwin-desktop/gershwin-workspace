@@ -14,6 +14,7 @@ ADDITIONAL_LIB_DIRS += -L../../DBKit/$(GNUSTEP_OBJ_DIR)
 ADDITIONAL_INCLUDE_DIRS += -I../../FSNode
 ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current \
                        -L../../FSNode/FSNode.framework/Versions/Current/$(GNUSTEP_TARGET_LDIR) \
+                       -L../../FSNode/FSNode.framework \
                        -L../../GSMetadata/obj
 ADDITIONAL_TOOL_LIBS += -lGSMetadata
 
