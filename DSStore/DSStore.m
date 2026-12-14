@@ -985,26 +985,20 @@ static NSString *entryKey(NSString *filename, NSString *code)
 
 // Column view configuration (spatial/icon view only)
 
-- (BOOL)showRelativeDatesForDirectory {
-    // Check if in spatial mode first
+/* List view settings apply only while the folder shows no other view
+ * style than the icon view. */
+- (BOOL)_listSettingsApply {
     NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
-        return NO;
-    }
-    
-    DSStoreEntry *entry = [self entryForFilename:@"." code:@"cvlc"];
-    if (entry) {
-        // clvs is typically stored in a blob; for now return a simple boolean
-        // Real implementation would parse the blob
-        return YES;
-    }
-    return NO;
+    return style == nil || [style isEqual:@"icnv"];
+}
+
+- (BOOL)showRelativeDatesForDirectory {
+    // clvs is typically stored in a blob; its presence alone is read
+    return [self _listSettingsApply] && [self entryForFilename:@"." code:@"cvlc"] != nil;
 }
 
 - (void)setShowRelativeDatesForDirectory:(BOOL)show {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
+    if (![self _listSettingsApply]) {
         return;
     }
     if (show) {
@@ -1033,100 +1027,88 @@ static NSString *entryKey(NSString *filename, NSString *code)
     if (e) [self setEntry:e];
 }
 
-- (int)columnWidthForDirectory:(NSString *)columnName {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
-        return 0;
-    }
-    NSDictionary *d = [self _lsvpDict];
-    for (NSDictionary *c in [d objectForKey:@"columns"]) {
-        if ([[c objectForKey:@"identifier"] isEqual:columnName]) {
-            return [[c objectForKey:@"width"] intValue];
+static NSUInteger indexOfColumn(NSArray *columns, NSString *columnName) {
+    NSUInteger i;
+    for (i = 0; i < [columns count]; i++) {
+        if ([[[columns objectAtIndex:i] objectForKey:@"identifier"] isEqual:columnName]) {
+            return i;
         }
     }
-    return 0;
+    return NSNotFound;
+}
+
+/* The column's record, or nil when the store has none or list view
+ * settings do not apply. */
+- (NSDictionary *)_column:(NSString *)columnName {
+    NSArray *columns;
+    NSUInteger i;
+
+    if (![self _listSettingsApply]) {
+        return nil;
+    }
+    columns = [[self _lsvpDict] objectForKey:@"columns"];
+    i = indexOfColumn(columns, columnName);
+    return (i == NSNotFound) ? nil : [columns objectAtIndex:i];
+}
+
+/* Sets one value of the column's record, adding a visible column when the
+ * store has none.  The records read from the store are immutable, so the
+ * changed one is a copy. */
+- (void)_setColumn:(NSString *)columnName value:(id)value forKey:(NSString *)key {
+    NSMutableDictionary *d;
+    NSMutableArray *columns;
+    NSMutableDictionary *column;
+    NSUInteger i;
+
+    if (![self _listSettingsApply]) {
+        return;
+    }
+    d = [self _lsvpDict];
+    columns = [NSMutableArray arrayWithArray:[d objectForKey:@"columns"]];
+    i = indexOfColumn(columns, columnName);
+    if (i == NSNotFound) {
+        column = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+                    columnName, @"identifier", [NSNumber numberWithBool:YES], @"visible", nil];
+        [columns addObject:column];
+    } else {
+        column = [NSMutableDictionary dictionaryWithDictionary:[columns objectAtIndex:i]];
+        [columns replaceObjectAtIndex:i withObject:column];
+    }
+    [column setObject:value forKey:key];
+    [d setObject:columns forKey:@"columns"];
+    [self _setLsvpDict:d];
+}
+
+- (int)columnWidthForDirectory:(NSString *)columnName {
+    return [[[self _column:columnName] objectForKey:@"width"] intValue];
 }
 
 - (void)setColumnWidthForDirectory:(NSString *)columnName width:(int)width {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
-        return;
-    }
-    NSMutableDictionary *d = [self _lsvpDict];
-    NSMutableArray *cols = [[d objectForKey:@"columns"] mutableCopy];
-    if (cols == nil) cols = [NSMutableArray array];
-    BOOL found = NO;
-    for (NSMutableDictionary *c in cols) {
-        if ([[c objectForKey:@"identifier"] isEqual:columnName]) {
-            [c setObject:[NSNumber numberWithInt:width] forKey:@"width"];
-            found = YES;
-            break;
-        }
-    }
-    if (!found) {
-        NSMutableDictionary *c = [NSMutableDictionary dictionary];
-        [c setObject:columnName forKey:@"identifier"];
-        [c setObject:[NSNumber numberWithInt:width] forKey:@"width"];
-        [c setObject:[NSNumber numberWithBool:YES] forKey:@"visible"];
-        [cols addObject:c];
-    }
-    [d setObject:cols forKey:@"columns"];
-    [self _setLsvpDict:d];
+    [self _setColumn:columnName value:[NSNumber numberWithInt:width] forKey:@"width"];
 }
 
 - (BOOL)columnVisibleForDirectory:(NSString *)columnName {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
+    NSDictionary *column;
+
+    if (![self _listSettingsApply]) {
         return NO;
     }
-    NSDictionary *d = [self _lsvpDict];
-    for (NSDictionary *c in [d objectForKey:@"columns"]) {
-        if ([[c objectForKey:@"identifier"] isEqual:columnName]) {
-            return [[c objectForKey:@"visible"] boolValue];
-        }
-    }
-    return YES;
+    column = [self _column:columnName];
+    return (column == nil) || [[column objectForKey:@"visible"] boolValue];
 }
 
 - (void)setColumnVisibleForDirectory:(NSString *)columnName visible:(BOOL)visible {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
-        return;
-    }
-    NSMutableDictionary *d = [self _lsvpDict];
-    NSMutableArray *cols = [[d objectForKey:@"columns"] mutableCopy];
-    if (cols == nil) cols = [NSMutableArray array];
-    BOOL found = NO;
-    for (NSMutableDictionary *c in cols) {
-        if ([[c objectForKey:@"identifier"] isEqual:columnName]) {
-            [c setObject:[NSNumber numberWithBool:visible] forKey:@"visible"];
-            found = YES;
-            break;
-        }
-    }
-    if (!found) {
-        NSMutableDictionary *c = [NSMutableDictionary dictionary];
-        [c setObject:columnName forKey:@"identifier"];
-        [c setObject:[NSNumber numberWithBool:visible] forKey:@"visible"];
-        [cols addObject:c];
-    }
-    [d setObject:cols forKey:@"columns"];
-    [self _setLsvpDict:d];
+    [self _setColumn:columnName value:[NSNumber numberWithBool:visible] forKey:@"visible"];
 }
 
 - (NSArray *)visibleColumnsForDirectory {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
+    NSMutableArray *visible;
+
+    if (![self _listSettingsApply]) {
         return nil;
     }
-    NSDictionary *d = [self _lsvpDict];
-    NSMutableArray *visible = [NSMutableArray array];
-    for (NSDictionary *c in [d objectForKey:@"columns"]) {
+    visible = [NSMutableArray array];
+    for (NSDictionary *c in [[self _lsvpDict] objectForKey:@"columns"]) {
         if ([[c objectForKey:@"visible"] boolValue]) {
             [visible addObject:[c objectForKey:@"identifier"]];
         }
@@ -1135,18 +1117,17 @@ static NSString *entryKey(NSString *filename, NSString *code)
 }
 
 - (void)setVisibleColumnsForDirectory:(NSArray *)columns {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
+    NSMutableDictionary *d;
+    NSMutableArray *cols;
+
+    if (![self _listSettingsApply]) {
         return;
     }
-    NSMutableDictionary *d = [self _lsvpDict];
-    NSMutableArray *cols = [NSMutableArray array];
+    d = [self _lsvpDict];
+    cols = [NSMutableArray array];
     for (NSString *name in columns) {
-        NSMutableDictionary *c = [NSMutableDictionary dictionary];
-        [c setObject:name forKey:@"identifier"];
-        [c setObject:[NSNumber numberWithBool:YES] forKey:@"visible"];
-        [cols addObject:c];
+        [cols addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                            name, @"identifier", [NSNumber numberWithBool:YES], @"visible", nil]];
     }
     [d setObject:cols forKey:@"columns"];
     [self _setLsvpDict:d];

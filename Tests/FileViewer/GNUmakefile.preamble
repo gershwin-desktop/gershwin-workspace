@@ -92,6 +92,10 @@ t_DSStoreVTypes_TOOL_LIBS += -lgnustep-gui
 t_DSStoreRecordTypes_OBJC_FILES += $(DSSTORE_SOURCES)
 t_DSStoreRecordTypes_TOOL_LIBS += -lgnustep-gui
 
+# t_DSStoreColumns changes list view columns already in the store.
+t_DSStoreColumns_OBJC_FILES += $(DSSTORE_SOURCES)
+t_DSStoreColumns_TOOL_LIBS += -lgnustep-gui
+
 # t_DSStoreViewWindowInterop: every view style (vstl) round-trips, plus the
 # browser window frame (bwsp) and legacy window geometry (fwi0); and a real
 # Mac 10.6 .DS_Store is read without inventing view/window records.  Links the
