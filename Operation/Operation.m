@@ -28,7 +28,6 @@
 
 #import "Operation.h"
 #import "FileOpInfo.h"
-#import "Functions.h"
 #import "FSNAlias.h"
 #import "FSNFunctions.h"
 
@@ -305,122 +304,82 @@
   return NO;
 }
 
+/* Whether path is one of paths or inside one of them. */
+static BOOL pathIsInPaths(NSString *path, NSArray *paths)
+{
+  NSEnumerator *e = [paths objectEnumerator];
+  NSString *p;
+
+  while ((p = [e nextObject]) != nil) {
+    if ([p isEqual: path] || isSubpathOfPath(p, path)) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+/* Whether path is a folder around one of paths. */
+static BOOL pathHoldsPaths(NSString *path, NSArray *paths)
+{
+  NSEnumerator *e = [paths objectEnumerator];
+  NSString *p;
+
+  while ((p = [e nextObject]) != nil) {
+    if (isSubpathOfPath(path, p)) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 - (BOOL)isLockedByOperation:(FileOpInfo *)opinfo
                      action:(int)action
                      onPath:(NSString *)path 
 {
   NSString *optype = [opinfo type];
-  NSString *opsrc = [opinfo source];
-  NSString *opdst = [opinfo destination];
-  NSArray *opfiles = [opinfo files];
-  NSMutableArray *opsrcpaths = [NSMutableArray array];
-  NSMutableArray *opdstpaths = [NSMutableArray array];
+  BOOL takes = ([optype isEqual: NSWorkspaceMoveOperation]
+                || [optype isEqual: NSWorkspaceRecycleOperation]
+                || [optype isEqual: @"WorkspaceRecycleOutOperation"]);
+  BOOL copies = ([optype isEqual: NSWorkspaceCopyOperation]
+                 || [optype isEqual: NSWorkspaceLinkOperation]
+                 || [optype isEqual: NSWorkspaceDuplicateOperation]);
+  BOOL erases = ([optype isEqual: NSWorkspaceDestroyOperation]
+                 || [optype isEqual: @"WorkspaceemptyTrashOperation"]);
+  BOOL changes = (action == MOVE) || (action == RENAME)
+                   || (action == DESTROY) || (action == CREATE);
+  NSArray *dupfiles = [opinfo dupfiles];
+  NSMutableArray *srcpaths = [NSMutableArray array];
+  NSMutableArray *dstpaths = [NSMutableArray array];
   NSUInteger i;
 
-  if ([optype isEqual: NSWorkspaceDuplicateOperation] == NO) {
-    for (i = 0; i < [opfiles count]; i++) {
-      NSDictionary *fdict = [opfiles objectAtIndex: i];
-      NSString *opfile = [fdict objectForKey: @"name"];
-
-      [opsrcpaths addObject: [opsrc stringByAppendingPathComponent: opfile]];
-      [opdstpaths addObject: [opdst stringByAppendingPathComponent: opfile]];
-    }
-  
-  } else {
-    NSArray *dupfiles = [opinfo dupfiles];
-  
-    for (i = 0; i < [opfiles count]; i++) {
-      NSDictionary *fdict = [opfiles objectAtIndex: i];
-      NSString *opfile = [fdict objectForKey: @"name"];
-
-      [opsrcpaths addObject: [opsrc stringByAppendingPathComponent: opfile]];
-    }
-
-    for (i = 0; i < [dupfiles count]; i++) {
-      NSString *dupfile = [dupfiles objectAtIndex: i];
-
-      [opdstpaths addObject: [opdst stringByAppendingPathComponent: dupfile]];
-    }
+  if ((takes || copies || erases) == NO) {
+    return NO;
   }
-    
-  if (action == CREATE) {    
+  for (i = 0; i < [[opinfo files] count]; i++) {
+    NSString *name = [[[opinfo files] objectAtIndex: i] objectForKey: @"name"];
+
+    [srcpaths addObject: [[opinfo source] stringByAppendingPathComponent: name]];
+    /* A duplicate puts its copies next to the originals, under new names. */
+    if ([optype isEqual: NSWorkspaceDuplicateOperation]) {
+      name = [dupfiles objectAtIndex: i];
+    }
+    [dstpaths addObject: [[opinfo destination] stringByAppendingPathComponent: name]];
+  }
+
+  if (action == CREATE) {
     path = [path stringByDeletingLastPathComponent];
   }
 
-  if ([optype isEqual: NSWorkspaceMoveOperation]
-                    || [optype isEqual: NSWorkspaceRecycleOperation]
-                    || [optype isEqual: @"WorkspaceRecycleOutOperation"]) {
-    //
-    // source
-    //
-    if ([opsrcpaths containsObject: path]
-            || [self descendentOfPath: path inPaths: opsrcpaths]
-                  || [self ascendentOfPath: path inPaths: opsrcpaths]) {
-      return YES;
-    }
-     
-    //             
-    // destination
-    //
-    if ((action == MOVE) || (action == RENAME) 
-                              || (action == DESTROY) || (action == CREATE)) {
-      if ([self descendentOfPath: path inPaths: opdstpaths]) {
-        return YES;
-      }
-    }
-    if ([opdstpaths containsObject: path]) {  
-      return YES;
-    }
-    if ([self ascendentOfPath: path inPaths: opdstpaths]) {
-      return YES;
-    }
+  if (erases) {
+    return pathIsInPaths(path, dstpaths) || pathHoldsPaths(path, dstpaths);
   }
-
-  if ([optype isEqual: NSWorkspaceCopyOperation]
-                  || [optype isEqual: NSWorkspaceLinkOperation]
-                  || [optype isEqual: NSWorkspaceDuplicateOperation]) {
-    //
-    // source
-    //    
-    if ((action == MOVE) || (action == RENAME) 
-                              || (action == DESTROY) || (action == CREATE)) {
-      if ([opsrcpaths containsObject: path]
-              || [self descendentOfPath: path inPaths: opsrcpaths]
-                    || [self ascendentOfPath: path inPaths: opsrcpaths]) {
-        return YES;
-      } 
-    }
-
-    //             
-    // destination
-    //
-    if ((action == MOVE) || (action == RENAME) 
-	|| (action == DESTROY) || (action == CREATE)) {
-      if ([self descendentOfPath: path inPaths: opdstpaths]) {
-        return YES;
-      }
-    }
-    if ([opdstpaths containsObject: path]) {  
-      return YES;
-    }
-    if ([self ascendentOfPath: path inPaths: opdstpaths]) {
-      return YES;
-    }
+  /* What is moved away may not be touched at all; a copy's source may
+   * still be read. */
+  if ((takes || changes)
+      && (pathIsInPaths(path, srcpaths) || pathHoldsPaths(path, srcpaths))) {
+    return YES;
   }
-
-  if ([optype isEqual: NSWorkspaceDestroyOperation]
-            || [optype isEqual: @"WorkspaceemptyTrashOperation"]) {
-    //             
-    // destination
-    //
-    if ([opdstpaths containsObject: path]
-            || [self descendentOfPath: path inPaths: opdstpaths]
-                  || [self ascendentOfPath: path inPaths: opdstpaths]) {
-      return YES;
-    }
-  }
-
-  return NO;
+  return pathIsInPaths(path, dstpaths) || (changes && pathHoldsPaths(path, dstpaths));
 }
 
 - (void)endOfFileOperation:(FileOpInfo *)op
@@ -535,34 +494,6 @@
     }
   
   return YES;
-}
-
-- (BOOL)ascendentOfPath:(NSString *)path 
-                inPaths:(NSArray *)paths
-{
-  NSUInteger i;
-
-  for (i = 0; i < [paths count]; i++) {  
-    if (isSubpath([paths objectAtIndex: i], path)) {
-      return YES;
-    }
-  }
-
-  return NO;
-}
-
-- (BOOL)descendentOfPath:(NSString *)path 
-                 inPaths:(NSArray *)paths
-{
-  NSUInteger i;
-
-  for (i = 0; i < [paths count]; i++) {  
-    if (isSubpath(path, [paths objectAtIndex: i])) {
-      return YES;
-    }
-  }
-
-  return NO;
 }
 
 - (BOOL)operationsPending

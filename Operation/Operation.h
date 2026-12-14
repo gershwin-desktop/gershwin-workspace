@@ -74,12 +74,6 @@ enum {
 - (BOOL)verifyFileAtPath:(NSString *)path
             forOperation:(NSString *)operation;
 
-- (BOOL)ascendentOfPath:(NSString *)path 
-                inPaths:(NSArray *)paths;
-
-- (BOOL)descendentOfPath:(NSString *)path 
-                 inPaths:(NSArray *)paths;
-
 - (BOOL)operationsPending;
 
 @end

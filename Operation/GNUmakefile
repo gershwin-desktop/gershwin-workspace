@@ -21,7 +21,6 @@ Operation_LANGUAGES = Resources/English Resources/German
 Operation_OBJC_FILES = \
                  Operation.m \
                  FileOpInfo.m \
-                 Functions.m \
                  GWMetadataCopier.m \
                  GWFileUndoRecord.m \
                  GWFileUndoStack.m \
