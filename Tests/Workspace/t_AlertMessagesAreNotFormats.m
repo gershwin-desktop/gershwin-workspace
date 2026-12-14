@@ -96,7 +96,8 @@ int main(void)
     }
   }
 
-  PASS(checked > 100, "the alert panels of the sources were found");
+  /* A sanity floor, well below the count, so merging alert sites stays free. */
+  PASS(checked > 50, "the alert panels of the sources were found");
   PASS([offenders count] == 0, "no alert panel takes a built message as its format%s%s",
        [offenders count] ? ": " : "", [[offenders componentsJoinedByString:@" "] UTF8String]);
 

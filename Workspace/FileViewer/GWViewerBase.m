@@ -391,7 +391,7 @@ static BOOL hasLastExtents = NO;
   if ([self showsTrash] == NO) {
     return NO;
   }
-  NSRunAlertPanel(nil, refusal, NSLocalizedString(@"OK", @""), nil, nil);
+  NSRunAlertPanel(nil, @"%@", NSLocalizedString(@"OK", @""), nil, nil, refusal);
   return YES;
 }
 
