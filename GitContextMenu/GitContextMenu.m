@@ -60,8 +60,7 @@
       badgeLock = [[NSLock alloc] init];
 
       fswatcher = nil;
-      fswatcherConnected = NO;
-      fswatcherConnecting = NO;
+      watcherState = GitWatcherDisconnected;
       repoRefcounts = [[NSMutableDictionary alloc] init];
       watchedPaths = [[NSMutableDictionary alloc] init];
       dirRepoRoots = [[NSMutableDictionary alloc] init];
@@ -2233,16 +2232,13 @@
 - (void)ensureWatcher
 {
   [watchLock lock];
-  BOOL connected = fswatcherConnected;
-  BOOL connecting = fswatcherConnecting;
-  [watchLock unlock];
-  if (connected || connecting)
+  if (watcherState != GitWatcherDisconnected)
     {
+      [watchLock unlock];
       return;
     }
-
-  [watchLock lock];
-  fswatcherConnecting = YES;
+  watcherState = GitWatcherConnecting;
+  watcherPolls = 0;
   [watchLock unlock];
 
   /* All fswatcher DO use (proxy creation, registerClient, incoming callbacks)
@@ -2253,50 +2249,48 @@
   [self connectFSWatcher];
 }
 
+- (id)fswatcherProxy
+{
+  return [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher" host: nil];
+}
+
+/* Prefers the SYSTEM-domain fswatcher (this repo's build, installed to
+   /System/Library/Tools) over whatever launchPathForTool: resolves first:
+   on the BSDs that is the build carrying the kqueue backend. */
+- (void)launchFSWatcher
+{
+  NSString *tool = @"/System/Library/Tools/fswatcher";
+  NSTask *task;
+
+  if ([[NSFileManager defaultManager] fileExistsAtPath: tool] == NO)
+    {
+      tool = [NSTask launchPathForTool: @"fswatcher"];
+    }
+  if (tool == nil)
+    {
+      return;
+    }
+  task = [[NSTask alloc] init];
+  [task setLaunchPath: tool];
+  [task launch];
+  [spawnedTasks addObject: task];
+  RELEASE (task);
+}
+
 /* One non-blocking attempt to connect to fswatcher, retried via a short delayed
  * perform until the service is reachable or we give up.  Runs on the main
  * thread so the proxy stays thread-affine and callbacks arrive. */
 - (void)connectFSWatcher
 {
-  id fsw =
-    [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher"
-                                                      host: nil];
+  id fsw = [self fswatcherProxy];
+
   if (fsw == nil)
     {
-      [watchLock lock];
-      BOOL launched = fswatcherLaunched;
-      NSInteger attempts = fswatcherAttempts;
-      fswatcherAttempts = attempts + 1;
-      [watchLock unlock];
-
-       if (launched == NO)
-         {
-           /* Prefer the SYSTEM-domain fswatcher (this repo's build, installed
-              to /System/Library/Tools) over whatever launchPathForTool:
-              resolves first - on *BSD that is the build carrying our kqueue
-              backend. Falls back to the generic lookup if absent. */
-           NSString *tool = @"/System/Library/Tools/fswatcher";
-           if ([[NSFileManager defaultManager] fileExistsAtPath: tool] == NO)
-             {
-               tool = [NSTask launchPathForTool: @"fswatcher"];
-             }
-           if (tool != nil)
-            {
-              NSTask *task = [[NSTask alloc] init];
-              [task setLaunchPath: tool];
-              [task launch];
-              if (spawnedTasks != nil)
-                {
-                  [spawnedTasks addObject: task];
-                }
-              RELEASE (task);
-            }
-          [watchLock lock];
-          fswatcherLaunched = YES;
-          [watchLock unlock];
+      if (watcherPolls == 0)
+        {
+          [self launchFSWatcher];
         }
-
-      if (fswatcherAttempts <= 20)
+      if (++watcherPolls <= 20)
         {
           [self performSelector: @selector (connectFSWatcher)
                        withObject: nil
@@ -2305,7 +2299,7 @@
       else
         {
           [watchLock lock];
-          fswatcherConnecting = NO;
+          watcherState = GitWatcherDisconnected;
           [watchLock unlock];
         }
       return;
@@ -2326,7 +2320,7 @@
       [watchLock lock];
       [fswatcher release];
       fswatcher = [fsw retain];
-      fswatcherConnected = YES;
+      watcherState = GitWatcherConnected;
       [watchLock unlock];
 
       /* Add watches for any repositories referenced before we connected.  This
@@ -2339,13 +2333,9 @@
     {
       NSLog (@"GitContextMenu: fswatcher setup failed: %@", e);
       [watchLock lock];
-      fswatcherConnected = NO;
+      watcherState = GitWatcherDisconnected;
       [watchLock unlock];
     }
-
-  [watchLock lock];
-  fswatcherConnecting = NO;
-  [watchLock unlock];
 }
 
 /* Add fswatcher watches for every repository currently referenced.  Called once
@@ -2364,8 +2354,7 @@
 - (void)fswatcherConnectionDidDie:(NSNotification *)note
 {
   [watchLock lock];
-  fswatcherConnected = NO;
-  fswatcherLaunched = NO;
+  watcherState = GitWatcherDisconnected;
   [fswatcher release];
   fswatcher = nil;
   /* The service (and its watches) is gone; drop our view of them.  repoRefcounts
