@@ -607,83 +607,53 @@
 
 - (BOOL)mergeWithBestSibling
 {
-  if (parent) {
-    CREATE_AUTORELEASE_POOL(arp);
-    DBKBTreeNode *lftnd;
-    unsigned lcount = 0;
-    DBKBTreeNode *rgtnd;
-    unsigned rcount = 0;
-    DBKBTreeNode *node;
-    NSArray *ndkeys;
-    NSUInteger index;
-    NSUInteger i;
+  DBKBTreeNode *lftnd = [self leftSibling];
+  DBKBTreeNode *rgtnd = [self rightSibling];
+  DBKBTreeNode *node;
+  NSUInteger index;
+  BOOL right;
+  id separator;
 
-    lftnd = [self leftSibling];
-    
-    if (lftnd) {
-      [lftnd loadNodeData];
-      lcount = [[lftnd keys] count];
-    }
+  if (parent == nil) {
+    return NO;
+  }
+  [lftnd loadNodeData];
+  [rgtnd loadNodeData];
 
-    rgtnd = [self rightSibling];
-    
-    if (rgtnd) {
-      [rgtnd loadNodeData];
-      rcount = [[rgtnd keys] count];
-    }
+  /* The sibling with more keys, the right one when they have as many.  The
+   * parent's key between the two comes down between their keys. */
+  right = ([[lftnd keys] count] <= [[rgtnd keys] count]);
+  node = right ? rgtnd : lftnd;
+  index = [parent indexOfSubnode: self] - (right ? 0 : 1);
+  separator = [[parent keys] objectAtIndex: index];
 
-    node = (lcount > rcount) ? lftnd : rgtnd;
-    ndkeys = [node keys];
-
-    index = [parent indexOfSubnode: self];
-
-    if (node == rgtnd) {
-      [self addKey: [[parent keys] objectAtIndex: index]];
-    } else {
-      index--;
-      [self insertKey: [[parent keys] objectAtIndex: index] atIndex: 0];
-    }
-    
-    if (node == rgtnd)
-      {
-	for (i = 0; i < [ndkeys count]; i++)
-	  [self addKey: [ndkeys objectAtIndex: i]];  
-      }
-    else
-      {
-      for (i = [ndkeys count]; i > 0; i--)
-        [self insertKey: [ndkeys objectAtIndex: i-1] atIndex: 0];
-      }
-
-    if ([self isLeaf] == NO)
-      {  
-	NSArray *ndnodes = [node subnodes];
-	
-	if (node == rgtnd)
-	  {
-	    for (i = 0; i < [ndnodes count]; i++)
-	      [self addSubnode: [ndnodes objectAtIndex: i]];  
-	  }
-	else
-	  {
-	    for (i = [ndnodes count]; i > 0; i--)
-	      [self insertSubnode: [ndnodes objectAtIndex: i-1] atIndex: 0];
-	  }
-      }
-
-    [parent removeKeyAtIndex: index];
-    [tree nodeWillFreeOffset: [node offset]];
-    [parent removeSubnode: node];
-
-    [parent save];
-    [self save];
-    
-    RELEASE (arp);
-    
-    return YES;
+  if (right) {
+    [keys addObject: separator];
+    [keys addObjectsFromArray: [node keys]];
+  } else {
+    [keys insertObject: separator atIndex: 0];
+    [keys replaceObjectsInRange: NSMakeRange(0, 0) withObjectsFromArray: [node keys]];
   }
 
-  return NO;  
+  if ([self isLeaf] == NO) {
+    NSArray *ndnodes = [node subnodes];
+
+    [ndnodes makeObjectsPerformSelector: @selector(setParent:) withObject: self];
+    if (right) {
+      [subnodes addObjectsFromArray: ndnodes];
+    } else {
+      [subnodes replaceObjectsInRange: NSMakeRange(0, 0) withObjectsFromArray: ndnodes];
+    }
+  }
+
+  [parent removeKeyAtIndex: index];
+  [tree nodeWillFreeOffset: [node offset]];
+  [parent removeSubnode: node];
+
+  [parent save];
+  [self save];
+
+  return YES;
 }
 
 - (void)borrowFromRightSibling:(DBKBTreeNode *)sibling  
