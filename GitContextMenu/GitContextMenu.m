@@ -939,89 +939,38 @@
 - (NSArray *)gitBranchesInRepo:(NSString *)repo
                  currentBranch:(NSString **)currentOut
 {
+  NSCharacterSet *space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+  NSString *output = [self gitOutputForArgs: [NSArray arrayWithObjects: @"for-each-ref",
+                                                @"--format=%(refname:short)", @"refs/heads/", nil]
+                                       repo: repo];
+  NSMutableArray *branches = [NSMutableArray array];
+
   if (currentOut != NULL)
     {
       *currentOut = nil;
     }
-  NSString *git = [self gitLaunchPath];
-  if (git == nil)
+  if (output == nil)
     {
       return nil;
     }
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath: git];
-  [task setArguments: [NSArray arrayWithObjects: @"for-each-ref",
-                       @"--format=%(refname:short)", @"refs/heads/", nil]];
-  [task setCurrentDirectoryPath: repo];
-  NSPipe *outPipe = [NSPipe pipe];
-  [task setStandardOutput: outPipe];
-  [task setStandardError: [NSPipe pipe]];
-  @try
+  for (NSString *line in [output componentsSeparatedByString: @"\n"])
     {
-      [task launch];
-    }
-  @catch (NSException *e)
-    {
-      RELEASE (task);
-      return nil;
-    }
-  NSData *data = [[outPipe fileHandleForReading] readDataToEndOfFile];
-  [task waitUntilExit];
-  NSInteger status = [task terminationStatus];
-  RELEASE (task);
-  if (status != 0)
-    {
-      return nil;
-    }
-  NSString *s = [[NSString alloc] initWithData: data encoding: NSUTF8StringEncoding];
-  NSArray *lines = [s componentsSeparatedByString: @"\n"];
-  RELEASE (s);
-  NSMutableArray *branches = [NSMutableArray array];
-  for (NSString *line in lines)
-    {
-      NSString *b = [line stringByTrimmingCharactersInSet:
-                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+      NSString *b = [line stringByTrimmingCharactersInSet: space];
+
       if ([b length] > 0)
         {
           [branches addObject: b];
         }
     }
-
   if (currentOut != NULL)
     {
-      NSTask *t2 = [[NSTask alloc] init];
-      [t2 setLaunchPath: git];
-      [t2 setArguments: [NSArray arrayWithObjects: @"rev-parse",
-                         @"--abbrev-ref", @"HEAD", nil]];
-      [t2 setCurrentDirectoryPath: repo];
-      NSPipe *o2 = [NSPipe pipe];
-      [t2 setStandardOutput: o2];
-      [t2 setStandardError: [NSPipe pipe]];
-      @try
-        {
-          [t2 launch];
-          NSData *d2 = [[o2 fileHandleForReading] readDataToEndOfFile];
-          [t2 waitUntilExit];
-          if ([t2 terminationStatus] == 0)
-            {
-              NSString *raw = [[NSString alloc]
-                initWithData: d2 encoding: NSUTF8StringEncoding];
-              NSString *cur = [raw stringByTrimmingCharactersInSet:
-                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-              RELEASE (raw);
-              if ([cur length] > 0)
-                {
-                  *currentOut = AUTORELEASE ([cur copy]);
-                }
-            }
-        }
-      @catch (NSException *e)
-        {
-          /* leave currentOut as nil */
-        }
-      RELEASE (t2);
-    }
+      NSString *cur = [[self gitOutputForArgs: [NSArray arrayWithObjects: @"rev-parse",
+                                                  @"--abbrev-ref", @"HEAD", nil]
+                                         repo: repo]
+                        stringByTrimmingCharactersInSet: space];
 
+      *currentOut = ([cur length] > 0) ? cur : nil;
+    }
   return branches;
 }
 
