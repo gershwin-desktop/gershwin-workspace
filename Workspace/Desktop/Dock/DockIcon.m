@@ -39,6 +39,7 @@
 #import "FSNAuthorization.h"
 #import "X11AppSupport.h"
 #import "GWProcessMonitor.h"
+#import "GWProcessAlive.h"
 #ifdef _WIN32
 #import "GWWin32Process.h"
 #endif
@@ -1414,12 +1415,7 @@ DockLipLightGradient(void)
 
         /* Verify the stored PID is still alive */
         if (appPID > 0) {
-#ifndef _WIN32
-          int result = kill(appPID, 0);
-          if ((result != 0) && (errno != EPERM)) {
-#else
-          if (GWWin32ProcessIsAlive(appPID) == NO) {
-#endif
+          if (GWProcessIsAlive(appPID) == NO) {
             /* Process is dead - try to rediscover it by its WM_CLASS.
              * Handles sudo re-exec (new PID), crash+restart, etc. */
             GWX11WindowManager *wm = [GWX11WindowManager sharedManager];

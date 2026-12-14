@@ -9,6 +9,7 @@
 #define _GNU_SOURCE
 #import "GWProcessMonitor.h"
 #import "GWProcessOwnership.h"
+#import "GWProcessAlive.h"
 #import <unistd.h>
 #import <fcntl.h>
 #import <poll.h>
@@ -58,15 +59,6 @@
 /* ------------------------------------------------------------------ */
 /* Process-table helpers for the poll-based liveness query.            */
 /* ------------------------------------------------------------------ */
-
-/* Returns YES if the given PID is alive (kill(pid,0) semantics). */
-static BOOL GWPIDAlive(pid_t pid)
-{
-  if (pid <= 0)
-    return NO;
-  int result = kill(pid, 0);
-  return (result == 0) || (errno == EPERM);
-}
 
 #if defined(__linux__)
 /* Returns YES if the given PID has at least one live (non-zombie) direct
@@ -640,7 +632,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
     return NO;
 
   /* The process itself is the common case. */
-  if (GWPIDAlive(pid))
+  if (GWProcessIsAlive(pid))
     return YES;
 
   /* A dock icon is usually bound to a single PID, but some applications

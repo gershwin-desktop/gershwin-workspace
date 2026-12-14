@@ -7,6 +7,7 @@
 #import "X11AppSupport.h"
 #import "GWProcessOwnership.h"
 #import "GWWindowOwnership.h"
+#import "GWProcessAlive.h"
 #import <AppKit/AppKit.h>
 #import <GNUstepGUI/GSDisplayServer.h>
 
@@ -1287,10 +1288,7 @@ static GWX11AppManager *sharedX11AppManager = nil;
 
 - (BOOL)processExists:(pid_t)pid
 {
-    if (pid <= 0) return NO;
-    int result = kill(pid, 0);
-    if (result == 0) return YES;
-    return (errno == EPERM);
+    return GWProcessIsAlive(pid);
 }
 
 - (void)startMonitorTimer
@@ -2012,7 +2010,7 @@ static GWX11AppManager *sharedX11AppManager = nil;
 
 - (BOOL)processExists:(pid_t)pid
 {
-    return GWWin32ProcessIsAlive(pid);
+    return GWProcessIsAlive(pid);
 }
 
 - (void)registerX11App:(NSString *)appName

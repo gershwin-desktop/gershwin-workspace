@@ -48,28 +48,9 @@
 #import "GWApplicationLauncher.h"
 #import "GWProcessOwnership.h"
 #import "GWWindowOwnership.h"
-#ifdef _WIN32
-#import "GWWin32Process.h"
-#endif
-// For checking whether a process identifier still exists
-#include <signal.h>
-#include <errno.h>
+#import "GWProcessAlive.h"
 #include <limits.h>
 #include <unistd.h>
-
-/* Whether a process with this pid exists, whoever owns it. */
-static BOOL GWProcessExists(pid_t pid)
-{
-  if (pid <= 0) {
-    return NO;
-  }
-#ifdef _WIN32
-  return GWWin32ProcessIsAlive(pid);
-#else
-  /* A process of another user answers EPERM. */
-  return (kill(pid, 0) == 0 || errno == EPERM);
-#endif
-}
 
 @implementation Workspace (WorkspaceApplication)
 
@@ -986,7 +967,7 @@ static BOOL GWProcessExists(pid_t pid)
       NSNumber *ident = [app identifier];
       if (ident) {
         appPID = (pid_t)[ident intValue];
-        processRunning = GWProcessExists(appPID);
+        processRunning = GWProcessIsAlive(appPID);
       }
     }
   }
@@ -1001,7 +982,7 @@ static BOOL GWProcessExists(pid_t pid)
     }
   }
   if (appPID > 0 && !processRunning) {
-    processRunning = GWProcessExists(appPID);
+    processRunning = GWProcessIsAlive(appPID);
   }
 
   /* As a last resort, if the app is tracked but we couldn't determine
@@ -1992,7 +1973,7 @@ static BOOL GWProcessExists(pid_t pid)
 {
   /* For X11 apps, check if the process still exists by PID */
   if (isX11App) {
-    return GWProcessExists((pid_t)[identifier intValue]);
+    return GWProcessIsAlive((pid_t)[identifier intValue]);
   }
   
   /* For GNUstep apps, check if we have a DO connection */
@@ -2010,7 +1991,7 @@ static BOOL GWProcessExists(pid_t pid)
   }
   
   /* Check by PID as a last resort */
-  return GWProcessExists((pid_t)[identifier intValue]);
+  return GWProcessIsAlive((pid_t)[identifier intValue]);
 }
 
 - (void)terminateApplication 
