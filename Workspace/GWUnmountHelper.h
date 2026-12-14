@@ -9,6 +9,24 @@
 
 #import <Foundation/Foundation.h>
 
+#ifdef _WIN32
+#include <errno.h>
+/* The processes serving FUSE and disk image mounts are ended with kill().
+ * Windows has no POSIX signals and no such mounts, so kill() only needs to
+ * report "no such process" there. */
+#ifndef SIGKILL
+#define SIGKILL 9
+#endif
+static inline int GWStubKill(int pid, int sig)
+{
+  (void)pid;
+  (void)sig;
+  errno = ESRCH;
+  return -1;
+}
+#define kill(p, s) GWStubKill((p), (s))
+#endif
+
 @interface GWUnmountHelper : NSObject
 
 /* Where sudo is installed (GWPathOfTool), nil without it. */

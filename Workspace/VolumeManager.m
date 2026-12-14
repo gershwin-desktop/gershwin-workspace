@@ -25,22 +25,6 @@ static const NSTimeInterval UnmountGrace = 2.0;
 
 #import "GWFileSystemPath.h"
 
-#ifdef _WIN32
-/* No POSIX signals (and no FUSE) on Windows: disk image mounting is inert
- * here, so kill() only needs to report "no such process". */
-#ifndef SIGKILL
-# define SIGKILL 9
-#endif
-static int gw_stub_kill(int pid, int sig)
-{
-  (void)pid;
-  (void)sig;
-  errno = ESRCH;
-  return -1;
-}
-#define kill(p, s) gw_stub_kill((p), (s))
-#endif
-
 static VolumeManager *sharedInstance = nil;
 
 @implementation VolumeManager

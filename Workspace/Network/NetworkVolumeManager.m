@@ -31,22 +31,6 @@
 
 #import "GWFileSystemPath.h"
 
-#ifdef _WIN32
-/* No POSIX signals (and no sshfs/FUSE) on Windows: kill() only needs to
- * report "no such process" so the unmount paths stay inert. */
-#ifndef SIGKILL
-# define SIGKILL 9
-#endif
-static int gw_stub_kill(int pid, int sig)
-{
-  (void)pid;
-  (void)sig;
-  errno = ESRCH;
-  return -1;
-}
-#define kill(p, s) gw_stub_kill((p), (s))
-#endif
-
 /* A worker waits for the main thread, also while a modal panel or a
  * mouse drag runs there. */
 static NSArray *MainThreadModes(void)
