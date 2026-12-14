@@ -73,8 +73,8 @@ int main(void)
 
   reps = [view reps];
   for (i = 1; i < [reps count]; i++) {
-    if ([[[reps objectAtIndex:i - 1] node] compareAccordingToName:[[reps objectAtIndex:i] node]]
-        == NSOrderedDescending) {
+    if ([[[reps objectAtIndex:i - 1] node] compareAccordingToName:[[reps objectAtIndex:i] node]] ==
+        NSOrderedDescending) {
       ordered = NO;
     }
   }
