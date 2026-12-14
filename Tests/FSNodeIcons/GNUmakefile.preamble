@@ -67,6 +67,10 @@ t_FSNDragPointer_TOOL_LIBS += \
 t_FSNDropOperation_TOOL_LIBS += \
   -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 
+# t_FSNSpringFlash steps the flash before a folder springs open.
+t_FSNSpringFlash_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
 # t_FSNDropTarget asks FSNode which folders files can go into.
 t_FSNDropTarget_TOOL_LIBS += \
   -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui

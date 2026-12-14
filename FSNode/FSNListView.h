@@ -125,8 +125,7 @@ extern NSString * const FSNListViewOptionColumnOrder;
   /* The row a drag rests on, for the flash before it springs open; not
      retained, it is one of nodeReps. */
   FSNListViewNodeRep *springRep;
-  BOOL springFlashing;
-  BOOL springRestingLit;
+  FSNSpringFlash springFlash;
   unsigned int dragOperation;
   NSRect dndValidRect;
 

@@ -88,8 +88,7 @@
 
   /* The flash before springing open inverts the highlight the icon has
    * while the drag rests on it. */
-  BOOL springFlashing;
-  BOOL springRestingLit;
+  FSNSpringFlash springFlash;
 
   /* How a folder kept in the Dock shows its stack. */
   DockStackViewStyle stackViewStyle;

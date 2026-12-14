@@ -77,8 +77,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   NSInteger dragHighlightRow;
   /* The row a drag rests on, which springs its folder open. */
   NSInteger springRow;
-  BOOL springFlashing;
-  BOOL springRestingLit;
+  FSNSpringFlash springFlash;
   /* The row whose eject button is under the pointer, or -1. */
   NSInteger ejectHoverRow;
   NSTrackingRectTag hoverTag;
@@ -369,7 +368,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 {
   /* While a row flashes before springing open, the flash owns the
    * highlight; the drag updates in between would undo each step. */
-  if (springFlashing)
+  if (springFlash != FSNSpringFlashIdle)
     return;
 
   [self showDragHighlightRow: row];
@@ -415,15 +414,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   if (springRow < 0 || springRow >= [self numberOfRows])
     return;
 
-  if (springFlashing == NO)
-    {
-      springRestingLit = (dragHighlightRow == springRow);
-      springFlashing = YES;
-    }
-
-  lit = visible ? springRestingLit : (springRestingLit == NO);
-  if (visible)
-    springFlashing = NO;
+  lit = FSNSpringFlashAdvance(&springFlash, visible, (dragHighlightRow == springRow));
 
   [self showDragHighlightRow: lit ? springRow : -1];
   [self displayIfNeeded];
@@ -558,7 +549,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
   if (springNode != nil) {
     if (row != springRow) {
       springRow = row;
-      springFlashing = NO;
+      springFlash = FSNSpringFlashIdle;
     }
     [[FSNSpringLoader sharedLoader]
       pointerRestsOnNode: springNode
@@ -576,7 +567,7 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
 {
   [[FSNSpringLoader sharedLoader] pointerLeftView: self];
   springRow = -1;
-  springFlashing = NO;
+  springFlash = FSNSpringFlashIdle;
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender

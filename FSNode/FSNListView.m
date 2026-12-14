@@ -1216,15 +1216,7 @@ narrowColumn(NSTableColumn *column, CGFloat floor, CGFloat excess)
   if (springRep == nil || [nodeReps containsObject: springRep] == NO)
     return;
 
-  if (springFlashing == NO)
-    {
-      springRestingLit = (dndTarget == springRep);
-      springFlashing = YES;
-    }
-
-  lit = visible ? springRestingLit : (springRestingLit == NO);
-  if (visible)
-    springFlashing = NO;
+  lit = FSNSpringFlashAdvance(&springFlash, visible, (dndTarget == springRep));
 
   if ([springRep selectIcon: lit])
     [self redisplayRep: springRep];
@@ -3880,7 +3872,7 @@ doCommandBySelector:(SEL)command
 
 	  /* A folder the drag rests on springs open. */
 	  if (rep != springRep)
-	    springFlashing = NO;
+	    springFlash = FSNSpringFlashIdle;
 	  springRep = rep;
 	  [[FSNSpringLoader sharedLoader]
 	    pointerRestsOnNode: [rep node]

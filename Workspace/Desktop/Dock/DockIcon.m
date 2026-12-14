@@ -668,7 +668,7 @@ DockLipLightGradient(void)
 {
   /* While the icon flashes before springing open, the flash owns the
    * highlight; the drag updates in between would undo each step. */
-  if (springFlashing)
+  if (springFlash != FSNSpringFlashIdle)
     return;
 
   if (lit)
@@ -681,15 +681,7 @@ DockLipLightGradient(void)
 {
   BOOL lit;
 
-  if (springFlashing == NO)
-    {
-      springRestingLit = isSelected;
-      springFlashing = YES;
-    }
-
-  lit = visible ? springRestingLit : (springRestingLit == NO);
-  if (visible)
-    springFlashing = NO;
+  lit = FSNSpringFlashAdvance(&springFlash, visible, isSelected);
 
   if (lit)
     [self select];

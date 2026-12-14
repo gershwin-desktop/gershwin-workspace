@@ -46,6 +46,22 @@ static const NSTimeInterval FSNSpringWatchdogPeriod = 0.1;
 }
 @end
 
+BOOL FSNSpringFlashAdvance(FSNSpringFlash *flash, BOOL visible, BOOL restingLit)
+{
+  BOOL wasLit;
+
+  if (*flash == FSNSpringFlashIdle)
+    {
+      *flash = restingLit ? FSNSpringFlashFromLit : FSNSpringFlashFromPlain;
+    }
+  wasLit = (*flash == FSNSpringFlashFromLit);
+  if (visible)
+    {
+      *flash = FSNSpringFlashIdle;
+    }
+  return visible ? wasLit : (wasLit == NO);
+}
+
 @implementation FSNSpringEntry
 
 - (void)dealloc

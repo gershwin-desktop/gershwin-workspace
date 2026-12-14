@@ -801,7 +801,7 @@
            draggingInfo:(id <NSDraggingInfo>)sender
 {
   if (cell != springCell)
-    springFlashing = NO;
+    springFlash = FSNSpringFlashIdle;
   springCell = cell;
 
   [[FSNSpringLoader sharedLoader]
@@ -815,7 +815,7 @@
 {
   [[FSNSpringLoader sharedLoader] pointerLeftView: self];
   springCell = nil;
-  springFlashing = NO;
+  springFlash = FSNSpringFlashIdle;
 }
 
 /* The flash before a folder springs open inverts the look its cell rests
@@ -828,15 +828,7 @@
   if (springCell == nil || [[self cells] containsObject: springCell] == NO)
     return;
 
-  if (springFlashing == NO)
-    {
-      springRestingLit = (dndTarget == springCell);
-      springFlashing = YES;
-    }
-
-  lit = visible ? springRestingLit : (springRestingLit == NO);
-  if (visible)
-    springFlashing = NO;
+  lit = FSNSpringFlashAdvance(&springFlash, visible, (dndTarget == springCell));
 
   if (lit)
     [springCell selectIcon];
