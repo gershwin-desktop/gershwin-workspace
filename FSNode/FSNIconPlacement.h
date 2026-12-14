@@ -213,13 +213,11 @@ FSNPlacementCellsForWidths(NSUInteger count, const CGFloat *fw,
  * --------------------------------------------------------------------- */
 @interface FSNIconItemData : NSObject <NSCopying>
 {
-  NSString *_itemID;
   NSString *_filename;
   FSNIconPlacementMode _placementMode;
   NSPoint _ilocPosition;        /* DS_Store top-left CENTER; (-1,-1) = none */
 }
 
-@property (nonatomic, retain) NSString *itemID;
 @property (nonatomic, retain) NSString *filename;
 @property (nonatomic) FSNIconPlacementMode placementMode;
 @property (nonatomic) NSPoint ilocPosition;
