@@ -40,7 +40,6 @@ static char *style = "<xsl:stylesheet "
 
 - (void)dealloc
 {
-  RELEASE (extensions);
   RELEASE (tempdir);
   RELEASE (unzcomm);
   RELEASE (stylesheet);
@@ -70,10 +69,6 @@ static char *style = "<xsl:stylesheet "
     }
     
     ASSIGN (unzcomm, [NSString stringWithUTF8String: UNZIP_PATH]);
-    
-    ASSIGN (extensions, ([NSArray arrayWithObjects: @"sxw", @"odt", @"odp", 
-                                                    @"sxi", @"ods", @"sxc", 
-                                                    @"odg", @"sxd", nil]));
 
     extractor = extr;
   }
@@ -83,7 +78,7 @@ static char *style = "<xsl:stylesheet "
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObjects: @"sxw", @"odt", @"odp", @"sxi", @"ods", @"sxc", @"odg", @"sxd", nil];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -92,7 +87,7 @@ static char *style = "<xsl:stylesheet "
                       testData:(NSData *)testdata
 {
   if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    return ([extensions containsObject: ext]);  
+    return ([[self pathExtensions] containsObject: ext]);  
   }
   
   return NO;

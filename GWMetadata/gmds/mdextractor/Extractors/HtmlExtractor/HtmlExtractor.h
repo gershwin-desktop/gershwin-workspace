@@ -31,7 +31,6 @@
 @interface HtmlExtractor: NSObject <ExtractorsProtocol>
 {
   id extractor;
-  NSArray *extensions;
 }
 
 @end

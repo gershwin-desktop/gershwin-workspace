@@ -29,18 +29,11 @@
 
 @implementation JpegExtractor
 
-- (void)dealloc
-{
-  RELEASE (extensions);
-	[super dealloc];
-}
-
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {
-    ASSIGN (extensions, ([NSArray arrayWithObjects: @"jpeg", @"jpg", nil]));  
     extractor = extr;
   }
 
@@ -49,7 +42,7 @@
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObjects: @"jpeg", @"jpg", nil];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -57,7 +50,7 @@
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  return (testdata && [testdata length] && [extensions containsObject: ext]);
+  return (testdata && [testdata length] && [[self pathExtensions] containsObject: ext]);
 }
 
 - (BOOL)extractMetadataAtPath:(NSString *)path

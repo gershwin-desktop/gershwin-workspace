@@ -31,7 +31,6 @@
 @interface PdfExtractor: NSObject <ExtractorsProtocol>
 {
   id extractor;
-  NSArray *extensions;
 }
 
 @end

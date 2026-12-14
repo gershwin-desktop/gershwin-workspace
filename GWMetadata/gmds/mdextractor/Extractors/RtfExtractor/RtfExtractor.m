@@ -30,19 +30,11 @@
 
 @implementation RtfExtractor
 
-- (void)dealloc
-{
-  RELEASE (extensions);
-
-	[super dealloc];
-}
-
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {    
-    ASSIGN (extensions, ([NSArray arrayWithObjects: @"rtf", @"rtfd", nil]));
 
     extractor = extr;
   }
@@ -52,7 +44,7 @@
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObjects: @"rtf", @"rtfd", nil];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -61,7 +53,7 @@
                       testData:(NSData *)testdata
 {
   if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    return ([extensions containsObject: ext]);  
+    return ([[self pathExtensions] containsObject: ext]);  
   } else if ([attributes fileType] == NSFileTypeDirectory) {
     return ([ext isEqual: @"rtfd"]); 
   }

@@ -30,7 +30,6 @@
 
 @interface RtfExtractor: NSObject <ExtractorsProtocol>
 {
-  NSArray *extensions;
   id extractor;
 }
 

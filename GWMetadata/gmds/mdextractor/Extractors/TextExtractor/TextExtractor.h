@@ -31,7 +31,6 @@
 @interface TextExtractor: NSObject <ExtractorsProtocol>
 {
   id extractor;
-  NSArray *extensions;
 }
 
 @end

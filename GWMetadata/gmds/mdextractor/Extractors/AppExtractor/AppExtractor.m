@@ -30,19 +30,11 @@
 
 @implementation AppExtractor
 
-- (void)dealloc
-{
-  RELEASE (extensions);
-
-	[super dealloc];
-}
-
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) { 
-    ASSIGN (extensions, ([NSArray arrayWithObjects: @"app", nil]));
     extractor = extr;
   }
 
@@ -51,7 +43,7 @@
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObjects: @"app", nil];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type

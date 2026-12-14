@@ -36,7 +36,6 @@
   NSString *unzcomm;
   
   id extractor;
-  NSArray *extensions;
   
   NSFileManager *fm;
 }

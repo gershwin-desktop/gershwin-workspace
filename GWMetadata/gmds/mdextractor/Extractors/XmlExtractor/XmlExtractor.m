@@ -39,7 +39,6 @@ static char *style = "<xsl:stylesheet "
 
 - (void)dealloc
 {
-  RELEASE (extensions);
   RELEASE (stylesheet);
 
 	[super dealloc];
@@ -57,8 +56,6 @@ static char *style = "<xsl:stylesheet "
     ASSIGN (stylesheet, [parser document]);
     
     fm = [NSFileManager defaultManager];
-    
-    ASSIGN (extensions, ([NSArray arrayWithObjects: @"xml", nil]));
 
     extractor = extr;
   }
@@ -68,7 +65,7 @@ static char *style = "<xsl:stylesheet "
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObjects: @"xml", nil];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -77,7 +74,7 @@ static char *style = "<xsl:stylesheet "
                       testData:(NSData *)testdata
 {
   if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    return ([extensions containsObject: ext]);  
+    return ([[self pathExtensions] containsObject: ext]);  
   }
   
   return NO;

@@ -36,19 +36,11 @@ static void addMetaTag(NSString *tag, NSMutableDictionary *metadict);
 
 @implementation HtmlExtractor
 
-- (void)dealloc
-{
-  RELEASE (extensions);
-
-	[super dealloc];
-}
-
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {
-    ASSIGN (extensions, ([NSArray arrayWithObjects: @"html", @"htm", nil]));  
     extractor = extr;
   }
 
@@ -57,7 +49,7 @@ static void addMetaTag(NSString *tag, NSMutableDictionary *metadict);
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObjects: @"html", @"htm", nil];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -76,7 +68,7 @@ static void addMetaTag(NSString *tag, NSMutableDictionary *metadict);
       } 
     }
 
-    return ([extensions containsObject: ext]);  
+    return ([[self pathExtensions] containsObject: ext]);  
   }
   
   return NO;

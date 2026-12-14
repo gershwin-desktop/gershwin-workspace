@@ -31,18 +31,11 @@
 
 @implementation TextExtractor
 
-- (void)dealloc
-{
-  RELEASE (extensions);
-	[super dealloc];
-}
-
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {
-    ASSIGN (extensions, [NSArray arrayWithObject: @"txt"]);  
   
     extractor = extr;
   }
@@ -52,7 +45,7 @@
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObject: @"txt"];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type

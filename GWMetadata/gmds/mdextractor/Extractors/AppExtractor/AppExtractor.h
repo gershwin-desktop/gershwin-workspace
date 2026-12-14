@@ -30,7 +30,6 @@
 
 @interface AppExtractor: NSObject <ExtractorsProtocol>
 {
-  NSArray *extensions;
   id extractor;
 }
 

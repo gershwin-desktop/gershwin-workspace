@@ -32,19 +32,11 @@
 
 @implementation PdfExtractor
 
-- (void)dealloc
-{
-  RELEASE (extensions);
-
-	[super dealloc];
-}
-
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {
-    ASSIGN (extensions, ([NSArray arrayWithObject: @"pdf"]));  
     extractor = extr;
   }
 
@@ -53,7 +45,7 @@
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObject: @"pdf"];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -62,7 +54,7 @@
                       testData:(NSData *)testdata
 {
   if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    return ([extensions containsObject: ext]);  
+    return ([[self pathExtensions] containsObject: ext]);  
   }
   
   return NO;

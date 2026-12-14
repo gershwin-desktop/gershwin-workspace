@@ -31,7 +31,6 @@
 @interface JpegExtractor: NSObject <ExtractorsProtocol>
 {
   id extractor;
-  NSArray *extensions;
 }
 
 @end

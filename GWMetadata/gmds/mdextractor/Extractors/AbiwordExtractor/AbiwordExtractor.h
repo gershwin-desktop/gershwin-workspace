@@ -31,7 +31,6 @@
 
 @interface AbiwordExtractor: NSObject <ExtractorsProtocol>
 {
-  NSArray *extensions;
   GSXMLDocument *stylesheet;  
   id extractor;
   
