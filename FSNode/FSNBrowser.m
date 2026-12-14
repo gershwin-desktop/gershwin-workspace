@@ -843,7 +843,8 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
     [window disableFlushWindow];
 
-    for (i = 0; i < count; i++)
+    /* The origins exist only for a layout that found columns. */
+    for (i = 0; last >= 0 && i < count; i++)
       {
         [[columns objectAtIndex: i]
           setFrame: NSMakeRect (origins[i], 0, shown[i], r.size.height)];
