@@ -2469,15 +2469,9 @@ doCommandBySelector:(SEL)command
                                      doCommandBySelector: command];
 }
 
-- (void)controlTextDidChange:(NSNotification *)aNotification
-{
-}
-
 - (void)controlTextDidEndEditing:(NSNotification *)aNotification
 {
-  [[FSNRenameController sharedController] editorDidEndEditing: aNotification
-                                                         node: [nameEditor node]
-                                                         host: self];
+  [[FSNRenameController sharedController] editorDidEndEditing: aNotification];
 }
 
 @end

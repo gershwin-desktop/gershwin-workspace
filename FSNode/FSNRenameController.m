@@ -250,8 +250,6 @@ doCommandBySelector:(SEL)command
 }
 
 - (void)editorDidEndEditing:(NSNotification *)notification
-                       node:(FSNode *)node
-                       host:(id<FSNRenameHost>)host
 {
   NSInteger movement = [[[notification userInfo] objectForKey: @"NSTextMovement"] integerValue];
 

@@ -262,8 +262,6 @@
 
 - (void)stopRepNameEditing;                       
                 
-- (void)controlTextDidChange:(NSNotification *)aNotification;
-
 - (void)controlTextDidEndEditing:(NSNotification *)aNotification;
 
 @end

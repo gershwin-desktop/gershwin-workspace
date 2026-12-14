@@ -418,8 +418,6 @@ extern NSString * const FSNListViewOptionColumnOrder;
 /* FSNRenameHost: the editor over the row's name, past its indent and icon. */
 - (NSTextField *)nameEditorForRenamingRep:(id)rep;
 
-- (void)controlTextDidChange:(NSNotification *)aNotification;
-
 - (void)controlTextDidEndEditing:(NSNotification *)aNotification;
 
 @end
