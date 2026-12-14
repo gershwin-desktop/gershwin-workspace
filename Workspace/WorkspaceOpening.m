@@ -370,33 +370,18 @@ static BOOL GWIsAppImageAtPath(NSString *path)
       }
   }
 
-  /* Check if this is a disk image file */
-  NSString *ext = [[fullPath pathExtension] lowercaseString];
-  if ([ext isEqualToString:@"dmg"]) {
-    /* Mounting a DMG can block for several seconds (the helper tool
-     * launching, then -verifyMountPoint:pid:error: retrying up to ~10s
-     * waiting for its contents to appear) - run it on a background thread
-     * so this double-click does not freeze the whole desktop while it
-     * waits. -diskImageMountCompleted: opens the viewer once it is really
-     * there, on the main thread, same as the synchronous call used to. */
-    VolumeManager *volMgr = [VolumeManager sharedManager];
-    [volMgr mountDMGFile:fullPath
-             onMainThread:self
-                 selector:@selector(diskImageMountCompleted:)];
-    return YES;
-  } else if ([ext isEqualToString:@"iso"] || [ext isEqualToString:@"bin"] ||
-             [ext isEqualToString:@"nrg"] || [ext isEqualToString:@"img"] ||
-             [ext isEqualToString:@"mdf"] ||
-             [ext isEqualToString:@"squashfs"] || [ext isEqualToString:@"sqsh"] ||
-             [ext isEqualToString:@"sfs"]) {
-    /* Same reasoning as the DMG case above. */
-    VolumeManager *volMgr = [VolumeManager sharedManager];
-    [volMgr mountFuseisoImage:fullPath
-                  onMainThread:self
-                      selector:@selector(diskImageMountCompleted:)];
+  /* Mounting a disk image can block for several seconds (the helper tool
+   * launching, then -verifyMountPoint:pid:error: retrying up to ~10s
+   * waiting for its contents to appear) - it runs on a background thread
+   * so this double-click does not freeze the whole desktop while it
+   * waits. -diskImageMountCompleted: opens the viewer once it is really
+   * there, on the main thread. */
+  if ([[VolumeManager sharedManager] mountImageFile:fullPath
+                                       onMainThread:self
+                                           selector:@selector(diskImageMountCompleted:)]) {
     return YES;
   }
-  
+
   /* Check if this is an archive file that AVFS can handle.
    * Note: sshfs is given precedence for SSH/SFTP - those are handled
    * by the Network subsystem above. AVFS handles:

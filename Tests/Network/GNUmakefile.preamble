@@ -95,5 +95,17 @@ t_DiskImageUnmountIsQuick_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
 t_DiskImageUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                        -lFSNode -lgnustep-gui
 
+# Which files open as a disk image to mount.
+t_DiskImageKinds_OBJC_FILES += ../../Workspace/VolumeManager.m \
+                               ../../Workspace/GWUnmountHelper.m \
+                               ../../Workspace/FileViewer/GWVolumeID.m \
+                               ../../FSNode/FSNMountTable.m \
+                               ../../Workspace/AVFSMount.m \
+                               ../../Workspace/GWToolPath.m \
+                               Stubs/WorkspaceStub.m
+t_DiskImageKinds_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
+t_DiskImageKinds_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                              -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

@@ -586,33 +586,50 @@ static VolumeManager *sharedInstance = nil;
 
 #pragma mark - Asynchronous mounting
 
-/* Background-thread body for the async wrappers below: op picks which of
- * the synchronous mount methods above to run unchanged (launching the
- * helper tool and waiting for -verifyMountPoint:pid:error: to confirm it,
- * which alone can take up to ~10s) - only the thread it runs on changes,
- * so a caller on the main thread (typically reacting to a double-click)
- * is never blocked waiting for a disk image or ISO to attach. delayUsec
- * reproduces the fixed post-mount settle delay the caller used to sleep
- * through itself, now spent here instead, where it costs nothing.
- * result is delivered on the main thread via -_deliverAsyncMountResult:,
- * since that is the thread every AppKit-facing thing a caller does with
- * it (opening a viewer) has to run on. */
+/* The synchronous mount method for the disk image format path's extension
+ * names, or NULL for a file that is no disk image. */
+static SEL mountSelectorForImageFile(NSString *path)
+{
+  static NSSet *fuseImages = nil;
+  NSString *ext = [[path pathExtension] lowercaseString];
+
+  if (fuseImages == nil) {
+    fuseImages = [[NSSet alloc] initWithObjects:@"iso", @"bin", @"nrg", @"img", @"mdf",
+                                                @"squashfs", @"sqsh", @"sfs", nil];
+  }
+  if ([ext isEqualToString:@"dmg"]) {
+    return @selector(mountDMGFile:);
+  }
+  if ([fuseImages containsObject:ext]) {
+    return @selector(mountFuseisoImage:);
+  }
+  return NULL;
+}
+
+- (BOOL)isDiskImageFile:(NSString *)path
+{
+  return mountSelectorForImageFile(path) != NULL;
+}
+
+/* Background-thread body of -mountImageFile:onMainThread:selector:: it runs
+ * the synchronous mount method unchanged (launching the helper tool and
+ * waiting for -verifyMountPoint:pid:error: to confirm it, which alone can
+ * take up to ~10s) - only the thread it runs on changes, so a caller on the
+ * main thread (typically reacting to a double-click) is never blocked
+ * waiting for a disk image or ISO to attach.  The half second after a
+ * successful mount is the settle delay the caller used to sleep through
+ * itself, now spent here, where it costs nothing.  The result is delivered
+ * on the main thread via -_deliverAsyncMountResult:, since that is the
+ * thread every AppKit-facing thing a caller does with it (opening a viewer)
+ * has to run on. */
 - (void)_asyncMountWorker:(NSDictionary *)info
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
-  NSString *op = [info objectForKey:@"op"];
-  NSString *path = [info objectForKey:@"path"];
-  useconds_t delayUsec = (useconds_t)[[info objectForKey:@"delayUsec"] unsignedIntValue];
-  NSString *result = nil;
+  SEL mount = mountSelectorForImageFile([info objectForKey:@"path"]);
+  NSString *result = [self performSelector:mount withObject:[info objectForKey:@"path"]];
 
-  if ([op isEqualToString:@"dmg"]) {
-    result = [self mountDMGFile:path];
-  } else if ([op isEqualToString:@"fuseiso"]) {
-    result = [self mountFuseisoImage:path];
-  }
-
-  if (result && delayUsec > 0) {
-    usleep(delayUsec);
+  if (result) {
+    usleep(500000);
   }
 
   NSMutableDictionary *delivery = [NSMutableDictionary dictionaryWithDictionary:info];
@@ -639,40 +656,22 @@ static VolumeManager *sharedInstance = nil;
   }
 }
 
-/* Asynchronous variant of -mountDMGFile:: the mount itself runs on a
- * background thread; (target, selector) is invoked on the main thread
- * with the resulting mount point, or nil if mounting failed (a failure
- * alert has already been shown by then, exactly as -mountDMGFile: does
- * when called directly). */
-- (void)mountDMGFile:(NSString *)dmgPath onMainThread:(id)target selector:(SEL)selector
+- (BOOL)mountImageFile:(NSString *)path onMainThread:(id)target selector:(SEL)selector
 {
-  NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:
-    @"dmg", @"op",
-    dmgPath, @"path",
-    target, @"target",
-    NSStringFromSelector(selector), @"selector",
-    [NSNumber numberWithUnsignedInt:500000], @"delayUsec",
-    nil];
-  [NSThread detachNewThreadSelector:@selector(_asyncMountWorker:)
-                            toTarget:self
-                          withObject:info];
-}
+  NSDictionary *info;
 
-/* Asynchronous variant of -mountFuseisoImage:, covering ISO/BIN/NRG/IMG/
- * MDF and squashfs/sqsh/sfs the same way -mountDMGFile:onMainThread:
- * -selector: does for DMG. */
-- (void)mountFuseisoImage:(NSString *)imagePath onMainThread:(id)target selector:(SEL)selector
-{
-  NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:
-    @"fuseiso", @"op",
-    imagePath, @"path",
+  if ([self isDiskImageFile:path] == NO) {
+    return NO;
+  }
+  info = [NSDictionary dictionaryWithObjectsAndKeys:
+    path, @"path",
     target, @"target",
     NSStringFromSelector(selector), @"selector",
-    [NSNumber numberWithUnsignedInt:500000], @"delayUsec",
     nil];
   [NSThread detachNewThreadSelector:@selector(_asyncMountWorker:)
                             toTarget:self
                           withObject:info];
+  return YES;
 }
 
 - (BOOL)unmountImageFile:(NSString *)imagePath
