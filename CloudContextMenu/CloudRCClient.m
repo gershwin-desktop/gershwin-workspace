@@ -23,6 +23,7 @@ static const int CloudRCMaxQuestions = 30;
 static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageGoogleDrive, @"Google Drive", @"drive", nil, nil, nil, YES, 0 },
   { CloudStorageOneDrive, @"OneDrive", @"onedrive", nil, nil, nil, YES, 0 },
+  { CloudStorageDropbox, @"Dropbox", @"dropbox", nil, nil, nil, YES, 0 },
   { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
   { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
   { CloudStorageWebDAV, @"WebDAV", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
@@ -175,6 +176,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
       [params setObject:@"drive" forKey:@"scope"];
       break;
     case CloudStorageOneDrive:
+    case CloudStorageDropbox:
       break;
   }
   return params;

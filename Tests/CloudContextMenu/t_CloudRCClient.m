@@ -232,6 +232,12 @@ int main(void)
            [type isEqual:@"onedrive"] && [params count] == 0,
        "OneDrive is signed in to, and rclone picks the drive of the account");
 
+  params = CloudRCRemoteParameters(CloudStorageDropbox, nil, nil, nil, &type);
+  PASS(CloudStorageKindInfoFor(CloudStorageDropbox)->signsIn &&
+           [CloudStorageKindInfoFor(CloudStorageDropbox)->title isEqual:@"Dropbox"] &&
+           [type isEqual:@"dropbox"] && [params count] == 0,
+       "Dropbox is signed in to");
+
   /* What the installed rclone has. */
   [rc replyTo:@"config/providers"
        status:200
