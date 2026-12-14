@@ -61,11 +61,12 @@ SUBPROJECTS = DSStore \
 	      Inspector \
 	      Operation \
 	      Workspace \
-	      GitContextMenu
+	      GitContextMenu \
+	      CloudContextMenu
 
 # Before Workspace, which links MDKit for smart folders.
 ifeq ($(BUILD_GWMETADATA),1)
-SUBPROJECTS := $(filter-out Workspace GitContextMenu,$(SUBPROJECTS)) GWMetadata Workspace GitContextMenu
+SUBPROJECTS := $(filter-out Workspace GitContextMenu CloudContextMenu,$(SUBPROJECTS)) GWMetadata Workspace GitContextMenu CloudContextMenu
 endif
 
 

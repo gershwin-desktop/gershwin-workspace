@@ -1,0 +1,21 @@
+GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
+ADDITIONAL_INCLUDE_DIRS += -I../../CloudContextMenu -I../../Workspace -I../../FSNode \
+                           -I../../Operation -ISupport
+
+# The rclone daemon is CloudMockRC, an HTTP listener inside the test.
+CLOUD_TEST_OBJC_FILES = Support/CloudMockRC.m ../../CloudContextMenu/CloudRCClient.m
+t_CloudRCClient_OBJC_FILES += $(CLOUD_TEST_OBJC_FILES)
+
+# t_CloudContextMenu includes the extension; it builds menus for FSNodes and
+# shows rows in the progress panel of this tree's FSNode and Operation
+# frameworks (DT_RPATH, so they win over the installed ones).
+t_CloudContextMenu_OBJC_FILES += $(CLOUD_TEST_OBJC_FILES) ../../Workspace/GWToolPath.m
+ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current \
+                       -L../../Operation/Operation.framework/Versions/Current
+ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
+  -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current \
+  -Wl,-rpath,$(CURDIR)/../../Operation/Operation.framework/Versions/Current
+t_CloudContextMenu_TOOL_LIBS += -lFSNode -lOperation -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

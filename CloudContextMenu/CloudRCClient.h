@@ -1,0 +1,100 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+ */
+
+/* Cloud Storage talks to cloud services through rclone's remote control
+ * daemon ("rclone rcd"), which the Cloud tab of the Sharing preferences
+ * starts.  The daemon answers on localhost only, and only to the user and
+ * password Sharing stored in the settings file below: without them any
+ * other user of the computer could read the stored cloud passwords through
+ * the daemon.  This class is the client of that daemon; it knows nothing of
+ * menus or windows.
+ *
+ * Every call blocks until the daemon answers, so the slow ones (mounting,
+ * checking a new storage) are made off the main thread.  Files are copied
+ * to a storage by Workspace's own Copy into the mounted storage. */
+
+#import <Foundation/Foundation.h>
+
+/* Errors the daemon reports carry its HTTP status as the code and its
+ * message as the localized description. */
+extern NSString *const CloudRCErrorDomain;
+
+/* The settings file the Sharing preferences write when Cloud Storage is
+ * turned on, and remove when it is turned off: a property list with the
+ * keys below, readable by its owner only. */
+extern NSString *const CloudRCSettingsURLKey;
+extern NSString *const CloudRCSettingsUserKey;
+extern NSString *const CloudRCSettingsPasswordKey;
+
+/* The kinds of storage that can be added without a web browser sign-in. */
+typedef enum {
+  CloudStorageWebDAV,
+  CloudStorageNextcloud,
+  CloudStorageOwnCloud,
+  CloudStorageSFTP,
+  CloudStorageFTP,
+  CloudStorageS3
+} CloudStorageKind;
+
+@interface CloudRCClient : NSObject {
+  NSURL *_baseURL;
+  NSString *_authorization;
+}
+
+/* ~/.config/rclone/gershwin-rc.plist, beside rclone's own configuration. */
++ (NSString *)defaultSettingsPath;
+
+/* A client for the daemon the settings at path describe; nil when there is
+ * no such file, which means Cloud Storage is turned off. */
++ (instancetype)clientWithSettingsAtPath:(NSString *)path;
+
+- (instancetype)initWithURL:(NSURL *)url user:(NSString *)user password:(NSString *)password;
+
+- (NSURL *)baseURL;
+
+/* One remote control call: method is the call's path ("config/listremotes"),
+ * params its JSON input.  Returns the decoded JSON answer, or nil and an
+ * error. */
+- (NSDictionary *)call:(NSString *)method
+                params:(NSDictionary *)params
+               timeout:(NSTimeInterval)timeout
+                 error:(NSError **)error;
+
+/* Whether the daemon answers at all, within a second. */
+- (BOOL)isRunning;
+
+/* The names of the storages set up so far, sorted. */
+- (NSArray *)remotes:(NSError **)error;
+
+/* Sets up a storage under name, or explains why the input is not usable. */
+- (BOOL)addRemote:(NSString *)name
+             kind:(CloudStorageKind)kind
+           server:(NSString *)server
+             user:(NSString *)user
+         password:(NSString *)password
+            error:(NSError **)error;
+
+- (BOOL)removeRemote:(NSString *)name error:(NSError **)error;
+
+/* Lists the top of the storage, which is what tells whether the server,
+ * user and password are right. */
+- (BOOL)checkRemote:(NSString *)name error:(NSError **)error;
+
+/* Storage name -> folder it is mounted on. */
+- (NSDictionary *)mounts:(NSError **)error;
+- (BOOL)mountRemote:(NSString *)name at:(NSString *)folder error:(NSError **)error;
+- (BOOL)unmountFolder:(NSString *)folder error:(NSError **)error;
+
+@end
+
+/* Whether name can be the name of a storage: rclone takes letters, digits,
+ * space and _ . + @ -, but not a leading space or hyphen. */
+BOOL CloudRCIsValidRemoteName(NSString *name);
+
+/* The rclone backend type and its parameters for a storage of this kind;
+ * nil when server is empty. */
+NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, NSString *user,
+                                      NSString *password, NSString **type);

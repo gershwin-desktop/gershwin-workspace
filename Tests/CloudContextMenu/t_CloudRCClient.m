@@ -1,0 +1,220 @@
+/*
+ * Copyright (c) 2026 Simon Peter
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+ */
+
+/* t_CloudRCClient.m - Cloud Storage speaks to rclone's remote control
+ * daemon with the password Sharing stored, sets up storages with the
+ * parameters rclone expects, mounts and unmounts them, and passes on what
+ * went wrong.  The daemon is a mock. */
+
+#import "CloudMockRC.h"
+#import "CloudRCClient.h"
+#import "Testing.h"
+#import <Foundation/Foundation.h>
+
+static NSDictionary *Params(CloudMockRC *rc, NSString *path)
+{
+  return [[[rc callsTo:path] lastObject] objectForKey:@"params"];
+}
+
+static NSDictionary *Obj(id firstValue, ...)
+{
+  NSMutableDictionary *d = [NSMutableDictionary dictionary];
+  va_list ap;
+  id value = firstValue;
+
+  va_start(ap, firstValue);
+  while (value != nil) {
+    [d setObject:value forKey:va_arg(ap, id)];
+    value = va_arg(ap, id);
+  }
+  va_end(ap);
+  return d;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *dir = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"t_CloudRCClient-%d", getpid()]];
+  NSString *settingsPath = [dir stringByAppendingPathComponent:@"gershwin-rc.plist"];
+  CloudMockRC *rc = [[CloudMockRC alloc] initWithUser:@"gershwin" password:@"s3cret"];
+  CloudRCClient *client;
+  NSError *error = nil;
+  NSArray *remotes;
+  NSDictionary *params;
+  NSDictionary *mounts;
+  NSString *type = nil;
+
+  [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+
+  /* The settings file is the switch. */
+  PASS([CloudRCClient clientWithSettingsAtPath:settingsPath] == nil,
+       "without the settings file Cloud Storage is off");
+  [Obj([[rc url] absoluteString], @"URL", @"gershwin", @"User", @"s3cret", @"Password", nil)
+      writeToFile:settingsPath
+       atomically:YES];
+  client = [CloudRCClient clientWithSettingsAtPath:settingsPath];
+  PASS(client != nil, "with it, there is a client");
+
+  [rc replyTo:@"rc/noop" status:200 json:[NSDictionary dictionary]];
+  PASS([client isRunning], "the daemon is seen running");
+  PASS([[[[rc callsTo:@"rc/noop"] lastObject] objectForKey:@"authorized"] boolValue],
+       "and is asked with the stored user and password");
+
+  [Obj(@"x", @"x", nil) writeToFile:settingsPath atomically:YES];
+  PASS([CloudRCClient clientWithSettingsAtPath:settingsPath] == nil,
+       "an incomplete settings file means off, too");
+
+  /* A wrong password is explained, not shown as a status code. */
+  {
+    CloudRCClient *wrong = [[[CloudRCClient alloc] initWithURL:[rc url]
+                                                          user:@"gershwin"
+                                                      password:@"guess"] autorelease];
+
+    PASS([wrong remotes:&error] == nil && [error code] == 401 &&
+             [[error localizedDescription] rangeOfString:@"Sharing"].location != NSNotFound,
+         "a refused password points to the Sharing preferences");
+  }
+
+  /* Listing. */
+  [rc replyTo:@"config/listremotes"
+       status:200
+         json:Obj([NSArray arrayWithObjects:@"work", @"Backup", @"photos", nil], @"remotes", nil)];
+  remotes = [client remotes:&error];
+  PASS(([remotes isEqual:[NSArray arrayWithObjects:@"Backup", @"photos", @"work", nil]]),
+       "the storages are listed in alphabetical order");
+  [rc replyTo:@"config/listremotes" status:200 json:Obj([NSNull null], @"remotes", nil)];
+  remotes = [client remotes:&error];
+  PASS(remotes != nil && [remotes count] == 0, "none set up is an empty list, not an error");
+
+  /* Adding. */
+  [rc replyTo:@"config/create" status:200 json:[NSDictionary dictionary]];
+  PASS([client addRemote:@"Home"
+                    kind:CloudStorageNextcloud
+                  server:@"cloud.example.org/"
+                    user:@"ann"
+                password:@"pw"
+                   error:&error],
+       "a Nextcloud storage is added");
+  params = Params(rc, @"config/create");
+  PASS([[params objectForKey:@"name"] isEqual:@"Home"] &&
+           [[params objectForKey:@"type"] isEqual:@"webdav"],
+       "as a WebDAV storage under its name");
+  PASS([[[params objectForKey:@"parameters"] objectForKey:@"url"]
+           isEqual:@"https://cloud.example.org/remote.php/dav/files/ann"],
+       "at the WebDAV address of the account on the server (%s)",
+       [[[[params objectForKey:@"parameters"] objectForKey:@"url"] description] UTF8String]);
+  PASS([[[params objectForKey:@"parameters"] objectForKey:@"vendor"] isEqual:@"nextcloud"] &&
+           [[[params objectForKey:@"parameters"] objectForKey:@"user"] isEqual:@"ann"] &&
+           [[[params objectForKey:@"parameters"] objectForKey:@"pass"] isEqual:@"pw"],
+       "with the vendor, user and password");
+  PASS([[[params objectForKey:@"opt"] objectForKey:@"obscure"] boolValue] &&
+           [[[params objectForKey:@"opt"] objectForKey:@"nonInteractive"] boolValue],
+       "and the password is stored obscured, without rclone asking questions");
+
+  [rc forgetCalls];
+  [rc replyTo:@"config/listremotes"
+       status:200
+         json:Obj([NSArray arrayWithObject:@"Home"], @"remotes", nil)];
+  PASS(![client addRemote:@"Home"
+                     kind:CloudStorageWebDAV
+                   server:@"dav.example.org"
+                     user:nil
+                 password:nil
+                    error:&error] &&
+           [[rc callsTo:@"config/create"] count] == 0,
+       "a second storage of the same name is refused instead of replacing the first");
+  PASS(![client addRemote:@"-bad"
+                     kind:CloudStorageWebDAV
+                   server:@"dav.example.org"
+                     user:nil
+                 password:nil
+                    error:&error] &&
+           ![client addRemote:@"a/b"
+                         kind:CloudStorageWebDAV
+                       server:@"x"
+                         user:nil
+                     password:nil
+                        error:&error] &&
+           [[rc callsTo:@"config/create"] count] == 0,
+       "names rclone cannot use are refused");
+  PASS(![client addRemote:@"Empty"
+                     kind:CloudStorageSFTP
+                   server:@"  "
+                     user:@"a"
+                 password:@"b"
+                    error:&error] &&
+           [[error localizedDescription] rangeOfString:@"address"].location != NSNotFound,
+       "a storage needs a server address");
+
+  params = CloudRCRemoteParameters(CloudStorageSFTP, @"sftp://files.example.org:2222/home", @"bob",
+                                   @"pw", &type);
+  PASS([type isEqual:@"sftp"] && [[params objectForKey:@"host"] isEqual:@"files.example.org"] &&
+           [[params objectForKey:@"port"] isEqual:@"2222"],
+       "an SFTP address with scheme, port and path gives host and port");
+  params =
+      CloudRCRemoteParameters(CloudStorageOwnCloud, @"https://oc.example.org", @"c", @"d", &type);
+  PASS([[params objectForKey:@"url"] isEqual:@"https://oc.example.org/remote.php/webdav"],
+       "ownCloud is reached at its WebDAV address");
+  params = CloudRCRemoteParameters(CloudStorageS3, @"s3.example.org", @"KEY", @"SECRET", &type);
+  PASS([type isEqual:@"s3"] &&
+           [[params objectForKey:@"endpoint"] isEqual:@"https://s3.example.org"] &&
+           [[params objectForKey:@"access_key_id"] isEqual:@"KEY"] &&
+           [[params objectForKey:@"secret_access_key"] isEqual:@"SECRET"],
+       "S3-compatible storage takes the key pair as user and password");
+  params =
+      CloudRCRemoteParameters(CloudStorageWebDAV, @"http://nas.local:8080/dav", nil, nil, &type);
+  PASS([[params objectForKey:@"url"] isEqual:@"http://nas.local:8080/dav"] &&
+           [params objectForKey:@"user"] == nil && [params objectForKey:@"pass"] == nil,
+       "a WebDAV address is kept as given, and no empty user or password is stored");
+
+  /* Checking, removing. */
+  [rc replyTo:@"operations/list"
+       status:500
+         json:Obj(@"401 Unauthorized: wrong password", @"error", nil)];
+  PASS(![client checkRemote:@"Home" error:&error] &&
+           [[error localizedDescription] isEqual:@"401 Unauthorized: wrong password"],
+       "a storage that cannot be listed passes on the server's reason");
+  PASS([[Params(rc, @"operations/list") objectForKey:@"fs"] isEqual:@"Home:"],
+       "the storage is listed from its top");
+  [rc replyTo:@"config/delete" status:200 json:[NSDictionary dictionary]];
+  PASS([client removeRemote:@"Home" error:&error] &&
+           [[Params(rc, @"config/delete") objectForKey:@"name"] isEqual:@"Home"],
+       "a storage is removed by its name");
+
+  /* Mounting. */
+  [rc replyTo:@"mount/listmounts"
+       status:200
+         json:Obj([NSArray arrayWithObject:Obj(@"Home:", @"Fs", @"/home/ann/Cloud/Home",
+                                               @"MountPoint", nil)],
+                  @"mountPoints", nil)];
+  mounts = [client mounts:&error];
+  PASS([[mounts objectForKey:@"Home"] isEqual:@"/home/ann/Cloud/Home"],
+       "mounted storages are found by name");
+  [rc replyTo:@"mount/mount" status:200 json:[NSDictionary dictionary]];
+  PASS([client mountRemote:@"Home" at:@"/home/ann/Cloud/Home" error:&error],
+       "a storage is mounted");
+  params = Params(rc, @"mount/mount");
+  PASS([[params objectForKey:@"fs"] isEqual:@"Home:"] &&
+           [[params objectForKey:@"mountPoint"] isEqual:@"/home/ann/Cloud/Home"] &&
+           [[[params objectForKey:@"vfsOpt"] objectForKey:@"CacheMode"] isEqual:@"writes"],
+       "with a write cache, so that programs can save into it");
+  [rc replyTo:@"mount/unmount" status:500 json:Obj(@"device or resource busy", @"error", nil)];
+  PASS(![client unmountFolder:@"/home/ann/Cloud/Home" error:&error] &&
+           [[error localizedDescription] isEqual:@"device or resource busy"],
+       "a busy mount says so");
+
+  /* No daemon. */
+  [rc stop];
+  PASS(![client isRunning], "a daemon that is gone is seen as not running");
+  PASS([client remotes:&error] == nil && error != nil, "and calls to it fail with an error");
+
+  [fm removeItemAtPath:dir error:NULL];
+  [rc release];
+  [arp release];
+  return 0;
+}
