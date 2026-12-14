@@ -58,5 +58,9 @@ t_FSNBrowserFreesNodes_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cur
 t_FSNBrowserSelectionCost_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                        -lFSNode -lgnustep-gui
 
+# A column finds the row of each item the icon loader decorates.
+t_FSNBrowserDecorateCost_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                      -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

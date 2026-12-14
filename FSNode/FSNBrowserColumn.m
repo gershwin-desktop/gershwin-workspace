@@ -986,15 +986,19 @@ compareCellsForArrangement(id a, id b, void *context)
 - (FSNBrowserCell *)cellOfNode:(FSNode *)node
 {
   NSArray *cells = [matrix cells];
+  NSUInteger count = [cells count];
   NSUInteger i;
 
-  for (i = 0; i < [cells count]; i++)
-    {
-      FSNBrowserCell *cell = [cells objectAtIndex: i];
+  /* From the row after the last one found, round to it. */
+  for (i = 0; i < count; i++) {
+    NSUInteger row = (lastCellIndex + 1 + i) % count;
+    FSNBrowserCell *cell = [cells objectAtIndex:row];
 
-      if ([[cell node] isEqualToNode: node])
-        return cell;
+    if ([[cell node] isEqualToNode:node]) {
+      lastCellIndex = row;
+      return cell;
     }
+  }
 
   return nil;
 }
