@@ -295,40 +295,23 @@
 - (id)minKeyInSubnode:(DBKBTreeNode **)node
 {
   [self loadNodeData];
-
   *node = self;
-
   while ([*node isLeaf] == NO) {
-    *node = [[*node subnodes] objectAtIndex: 0]; 
+    *node = [[*node subnodes] objectAtIndex: 0];
     [*node loadNodeData];
   }
-
-  [*node loadNodeData];
-
   return [[*node keys] objectAtIndex: 0];
 }
 
 - (id)maxKeyInSubnode:(DBKBTreeNode **)node
 {
-  NSArray *nodes;
-  NSArray *ndkeys;
-
   [self loadNodeData];
-
   *node = self;
-  nodes = [*node subnodes];
-  
   while ([*node isLeaf] == NO) {
-    *node = [nodes objectAtIndex: ([nodes count] -1)];  
+    *node = [[*node subnodes] lastObject];
     [*node loadNodeData];
-    nodes = [*node subnodes];
   }
-
-  [*node loadNodeData];
-  
-  ndkeys = [*node keys];
-  
-  return [ndkeys objectAtIndex: ([ndkeys count] -1)];
+  return [[*node keys] lastObject];
 }
 
 - (id)successorKeyInNode:(DBKBTreeNode **)node
