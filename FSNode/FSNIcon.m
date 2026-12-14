@@ -149,7 +149,6 @@ static void FSNForgetForeignWindowAnswer(void)
   RELEASE (highlightPath);
   RELEASE (label);
   RELEASE (infolabel);
-  RELEASE (labelFrameColor);
   RELEASE (tagColor);
   RELEASE (savedLabelColor);
   RELEASE (savedInfoLabelColor);
@@ -226,7 +225,6 @@ static void FSNForgetForeignWindowAnswer(void)
       NSFontManager *fmanager = [NSFontManager sharedFontManager];
       NSFont *infoFont;
       NSRect r = NSZeroRect;
-      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
 
       fsnodeRep = [FSNodeRep sharedInstance];
 
@@ -404,16 +402,6 @@ static void FSNForgetForeignWindowAnswer(void)
       dragdelay = 0;
       isDragTarget = NO;
       onSelf = NO;
-
-      labelFrameColor = [NSColor controlColor];
-      if ([[defaults objectForKey: @"dockstyle"] intValue] == DockStyleModern)
-	{
-	  labelFrameColor = [labelFrameColor colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
-	  labelFrameColor = [labelFrameColor colorWithAlphaComponent:0.5];
-	}
-      [labelFrameColor retain];
-
-      drawLabelBackground = NO;
 
       /* The icon image loads through the FSNIconLoader instead of here, so
        * a large directory fills without the per-icon pipeline.  Icons
@@ -1462,18 +1450,10 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
     {
       if (nameEdited == NO)
         {
-          if (isSelected && !suppressSelectionDrawing)
-            {
-              /* The plate behind the name was filled above in the highlight's
-               * own color; the cell must not paint another one over it. */
-              [label setDrawsBackground: NO];
-            }
-          else
-            {
-              [label setBackgroundColor:labelFrameColor];
-              [label setDrawsBackground: drawLabelBackground];
-            }
-
+          /* A selected name stands on the plate filled above in the
+           * highlight's own color, any other on the view's background: the
+           * cell never paints one of its own. */
+          [label setDrawsBackground: NO];
           [self drawLabelCell: label inFrame: labelRect];
         }
 

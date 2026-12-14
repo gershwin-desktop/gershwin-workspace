@@ -31,39 +31,6 @@
 
 @implementation GWDesktopIcon
 
-- (id)initForNode:(FSNode *)anode
-     nodeInfoType:(FSNInfoType)type
-     extendedType:(NSString *)exttype
-         iconSize:(int)isize
-     iconPosition:(NSUInteger)ipos
-        labelFont:(NSFont *)lfont
-        textColor:(NSColor *)tcolor
-        gridIndex:(NSUInteger)gindex
-        dndSource:(BOOL)dndsrc
-        acceptDnd:(BOOL)dndaccept
-        slideBack:(BOOL)slback
-{
-  self = [super initForNode: anode
-	       nodeInfoType: type
-	       extendedType: exttype
-		   iconSize: isize
-	       iconPosition: ipos
-		  labelFont: lfont
-		  textColor: tcolor
-		  gridIndex: gindex
-		  dndSource: dndsrc
-		  acceptDnd: dndaccept
-		  slideBack: slback];
-
-  if (self)
-    {
-      /* The name stands on the picture, lifted off it by its shadow. */
-      drawLabelBackground = NO;
-    }
-
-  return self;
-}
-
 /* A light name with a dark shadow a point below it reads on a light and
  * on a dark picture alike; on the selection's plate it needs none. */
 - (void)drawLabelCell:(FSNTextCell *)cell inFrame:(NSRect)frame
