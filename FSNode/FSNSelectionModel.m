@@ -400,19 +400,18 @@ enum {
   return YES;
 }
 
-- (BOOL)selectFirstItem
+- (BOOL)moveVerticallyUp:(BOOL)up toEnd:(BOOL)toEnd extend:(BOOL)extend
 {
+  if (toEnd == NO)
+    {
+      return [self moveInDirection: up ? FSNSelectionDirectionUp : FSNSelectionDirectionDown
+                            extend: extend];
+    }
   if ([_items count] == 0)
-    return NO;
-  [self selectOnly: [_items objectAtIndex: 0]];
-  return YES;
-}
-
-- (BOOL)selectLastItem
-{
-  if ([_items count] == 0)
-    return NO;
-  [self selectOnly: [_items lastObject]];
+    {
+      return NO;
+    }
+  [self selectOnly: up ? [_items objectAtIndex: 0] : [_items lastObject]];
   return YES;
 }
 

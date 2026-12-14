@@ -5134,18 +5134,10 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
         {
           break;
         }
-      if (flags & NSAlternateKeyMask)
-        {
-          [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-            return (character == NSUpArrowFunctionKey) ? [model selectFirstItem]
-                                                       : [model selectLastItem];
-          }];
-          return;
-        }
       [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model moveInDirection: (character == NSUpArrowFunctionKey)
-                                       ? FSNSelectionDirectionUp : FSNSelectionDirectionDown
-                               extend: extend];
+        return [model moveVerticallyUp: (character == NSUpArrowFunctionKey)
+                                 toEnd: (flags & NSAlternateKeyMask) != 0
+                                extend: extend];
       }];
       return;
 
