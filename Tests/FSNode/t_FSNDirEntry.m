@@ -63,6 +63,21 @@ main(void)
     }
   END_SET("FSNDirEntry ordering")
 
+  START_SET("FSNDirEntry ownership")
+    {
+      /* Every directory listing makes one entry per file; a name the entry
+       * keeps after it is gone is a string lost per file per listing. */
+      NSString *name = [[NSString alloc] initWithFormat: @"%@-%d", @"entry", 1];
+      NSUInteger before = [name retainCount];
+      FSNDirEntry *entry = [[FSNDirEntry alloc] initWithName: name
+                                                        kind: FSNDirEntryKindPlain];
+
+      [entry release];
+      PASS([name retainCount] == before, "a released entry gives its name back");
+      [name release];
+    }
+  END_SET("FSNDirEntry ownership")
+
   [arp release];
   return 0;
 }
