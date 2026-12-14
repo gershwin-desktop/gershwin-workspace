@@ -63,10 +63,6 @@ if (sz.height < 0) sz.height = 0
   
   if (self) {
 		if ([NSBundle loadNibNamed: nibName owner: self]) {
-      NSArray *hpaths;
-      NSArray *selection;
-      FSNode *node;
-      NSImage *icon;
       
       RETAIN (prefbox);
       RELEASE (win); 
@@ -75,24 +71,7 @@ if (sz.height < 0) sz.height = 0
 		  fm = [NSFileManager defaultManager];
       ws = [NSWorkspace sharedWorkspace];
 
-      selection = [gw selectedPaths];
-      node = [FSNode nodeWithPath: [selection objectAtIndex: 0]];
-
-      if ([selection count] > 1) {
-        node = [FSNode nodeWithPath: [node parentPath]];
-      } else {
-        if ([node isDirectory] == NO) {
-          node = [FSNode nodeWithPath: [node parentPath]];
-        } else if ([node isPackage]) {
-          node = [FSNode nodeWithPath: [node parentPath]];
-        }
-      }
-
-      ASSIGN (currentNode, node);
-
-      icon = [[FSNodeRep sharedInstance] iconOfSize: ICON_SIZE 
-                                            forNode: currentNode];
-      [iconView setImage: icon]; 		
+      [self takeFolderFromSelection];
       
       cellPrototipe = [NSBrowserCell new];
       
@@ -121,45 +100,12 @@ if (sz.height < 0) sz.height = 0
 		  [hiddenDirsScroll setHasHorizontalScroller: NO];
   	  [hiddenDirsScroll setHasVerticalScroller: YES]; 
                     
-      hiddenPaths = [NSMutableArray new];
-      hpaths = [[FSNodeRep sharedInstance] hiddenPaths];
-      
-      if ([hpaths count]) { 
-        NSSize cs, ms;
-        NSUInteger i;
-       
-        [hiddenPaths addObjectsFromArray: hpaths];
-        
-        dirsMatrix = [[NSMatrix alloc] initWithFrame: NSMakeRect(0, 0, 100, 100)
-				            			        mode: NSListModeMatrix prototype: cellPrototipe
-			       											              numberOfRows: 0 numberOfColumns: 0];
-        [dirsMatrix setIntercellSpacing: NSZeroSize];
-        [dirsMatrix setCellSize: NSMakeSize(130, LINEH)];
-        [dirsMatrix setAutoscroll: YES];
-	      [dirsMatrix setAllowsEmptySelection: YES];
-        cs = [hiddenDirsScroll contentSize];
-        ms = [dirsMatrix cellSize];
-        ms.width = cs.width;
-        CHECKSIZE (ms);
-        [dirsMatrix setCellSize: ms];
-	      [hiddenDirsScroll setDocumentView: dirsMatrix];	
-        
-        [dirsMatrix addColumn];   
-        for (i = 0; i < [hiddenPaths count]; ++i) {
-          id cell;
+      hiddenPaths = [[[FSNodeRep sharedInstance] hiddenPaths] mutableCopy];
+      dirsMatrix = nil;
+      if ([hiddenPaths count]) {
+        [self reloadHiddenDirs];
+      }
 
-          if (i != 0) {
-		        [dirsMatrix insertRow: i];
-          }     
-          cell = [dirsMatrix cellAtRow: i column: 0];   
-          [cell setStringValue: [hiddenPaths objectAtIndex: i]];
-          [cell setLeaf: YES];
-        }  
-        [dirsMatrix sizeToCells]; 
-      } else {
-        dirsMatrix = nil;
-      }     
-      
       [setDirButt setEnabled: NO];
                                                             
       /* Internationalization */
@@ -203,28 +149,7 @@ if (sz.height < 0) sz.height = 0
 
 - (void)selectionChanged:(NSNotification *)n
 {
-  NSArray *selection;
-  FSNode *node;
-  NSImage *icon;
-
-  selection = [gw selectedPaths];
-  node = [FSNode nodeWithPath: [selection objectAtIndex: 0]];
-
-  if ([selection count] > 1) {
-    node = [FSNode nodeWithPath: [node parentPath]];
-  } else {
-    if ([node isDirectory] == NO) {
-      node = [FSNode nodeWithPath: [node parentPath]];
-    } else if ([node isPackage]) {
-      node = [FSNode nodeWithPath: [node parentPath]];
-    }
-  }
-
-  ASSIGN (currentNode, node);
-
-  icon = [[FSNodeRep sharedInstance] iconOfSize: ICON_SIZE 
-                                            forNode: currentNode];
-  [iconView setImage: icon]; 		
+  [self takeFolderFromSelection];
 
   [pathField setStringValue: [currentNode name]]; 
 
@@ -235,49 +160,70 @@ if (sz.height < 0) sz.height = 0
 
 - (void)clearAll
 {
-  NSSize cs, ms;
-  
-  if (leftMatrix) {
-    [leftMatrix removeFromSuperview];  
-    [leftScroll setDocumentView: nil];	  
-    DESTROY (leftMatrix);
-  }
-  
-  leftMatrix = [[NSMatrix alloc] initWithFrame: NSMakeRect(0, 0, 100, 100)
-				            			    mode: NSListModeMatrix prototype: cellPrototipe
-			       											          numberOfRows: 0 numberOfColumns: 0];
-  [leftMatrix setIntercellSpacing: NSZeroSize];
-  [leftMatrix setCellSize: NSMakeSize(130, LINEH)];
-  [leftMatrix setAutoscroll: YES];
-	[leftMatrix setAllowsEmptySelection: YES];
-  cs = [leftScroll contentSize];
-  ms = [leftMatrix cellSize];
-  ms.width = cs.width;
-  CHECKSIZE (ms);
-  [leftMatrix setCellSize: ms];
-	[leftScroll setDocumentView: leftMatrix];	
-
-  if (rightMatrix) {
-    [rightMatrix removeFromSuperview]; 
-    [rightScroll setDocumentView: nil];	  
-    DESTROY (rightMatrix);
-  }
-
-  rightMatrix = [[NSMatrix alloc] initWithFrame: NSMakeRect(0, 0, 100, 100)
-				            			    mode: NSListModeMatrix prototype: cellPrototipe
-			       											          numberOfRows: 0 numberOfColumns: 0];
-  [rightMatrix setIntercellSpacing: NSZeroSize];
-  [rightMatrix setCellSize: NSMakeSize(130, LINEH)];
-  [rightMatrix setAutoscroll: YES];
-	[rightMatrix setAllowsEmptySelection: YES];
-  cs = [rightScroll contentSize];
-  ms = [rightMatrix cellSize];
-  ms.width = cs.width;
-  CHECKSIZE (ms);
-  [rightMatrix setCellSize: ms];
-	[rightScroll setDocumentView: rightMatrix];	
-  
+  [self resetMatrix: &leftMatrix inScroll: leftScroll];
+  [self resetMatrix: &rightMatrix inScroll: rightScroll];
   [setButt setEnabled: NO];
+}
+
+/* The folder whose files the Files tab lists: the selected folder, or the
+ * one holding the selected files or package. */
+- (void)takeFolderFromSelection
+{
+  NSArray *selection = [gw selectedPaths];
+  FSNode *node = [FSNode nodeWithPath: [selection objectAtIndex: 0]];
+
+  if (([selection count] > 1) || ([node isDirectory] == NO) || [node isPackage]) {
+    node = [FSNode nodeWithPath: [node parentPath]];
+  }
+
+  ASSIGN (currentNode, node);
+  [iconView setImage: [[FSNodeRep sharedInstance] iconOfSize: ICON_SIZE forNode: currentNode]];
+}
+
+/* Replaces *matrix with an empty list as the document of scroll, its
+ * cells as wide as the scroll's content. */
+- (void)resetMatrix:(NSMatrix **)matrix inScroll:(NSScrollView *)scroll
+{
+  NSSize ms = NSMakeSize([scroll contentSize].width, LINEH);
+
+  if (*matrix) {
+    [*matrix removeFromSuperview];
+    [scroll setDocumentView: nil];
+    DESTROY (*matrix);
+  }
+
+  *matrix = [[NSMatrix alloc] initWithFrame: NSMakeRect(0, 0, 100, 100)
+                                       mode: NSListModeMatrix
+                                  prototype: cellPrototipe
+                               numberOfRows: 0
+                            numberOfColumns: 0];
+  [*matrix setIntercellSpacing: NSZeroSize];
+  [*matrix setAutoscroll: YES];
+  [*matrix setAllowsEmptySelection: YES];
+  CHECKSIZE (ms);
+  [*matrix setCellSize: ms];
+  [scroll setDocumentView: *matrix];
+}
+
+/* Lists the hidden directories, which are never empty once one was added. */
+- (void)reloadHiddenDirs
+{
+  NSUInteger i;
+
+  [self resetMatrix: &dirsMatrix inScroll: hiddenDirsScroll];
+  [dirsMatrix addColumn];
+
+  for (i = 0; i < [hiddenPaths count]; ++i) {
+    id cell;
+
+    if (i != 0) {
+      [dirsMatrix insertRow: i];
+    }
+    cell = [dirsMatrix cellAtRow: i column: 0];
+    [cell setStringValue: [hiddenPaths objectAtIndex: i]];
+    [cell setLeaf: YES];
+  }
+  [dirsMatrix sizeToCells];
 }
 
 - (IBAction)loadContents:(id)sender
@@ -493,44 +439,9 @@ if (sz.height < 0) sz.height = 0
   hidePath = [NSString stringWithString: [openPanel filename]];
 
   if ([hiddenPaths containsObject: hidePath] == NO) {
-    NSSize cs, ms;
-    NSUInteger i;
-        
     [hiddenPaths addObject: hidePath];
+    [self reloadHiddenDirs];
 
-    if (dirsMatrix) {
-      [dirsMatrix removeFromSuperview];  
-      [hiddenDirsScroll setDocumentView: nil];	  
-      DESTROY (dirsMatrix);
-    }
-
-    dirsMatrix = [[NSMatrix alloc] initWithFrame: NSMakeRect(0, 0, 100, 100)
-				            			    mode: NSListModeMatrix prototype: cellPrototipe
-			       											          numberOfRows: 0 numberOfColumns: 0];
-    [dirsMatrix setIntercellSpacing: NSZeroSize];
-    [dirsMatrix setCellSize: NSMakeSize(130, LINEH)];
-    [dirsMatrix setAutoscroll: YES];
-    [dirsMatrix setAllowsEmptySelection: YES];
-    cs = [hiddenDirsScroll contentSize];
-    ms = [dirsMatrix cellSize];
-    ms.width = cs.width;
-    CHECKSIZE (ms);
-    [dirsMatrix setCellSize: ms];
-	  [hiddenDirsScroll setDocumentView: dirsMatrix];	
-
-    [dirsMatrix addColumn];   
-    for (i = 0; i < [hiddenPaths count]; ++i) {
-      id cell;
-
-      if (i != 0) {
-		    [dirsMatrix insertRow: i];
-      }     
-      cell = [dirsMatrix cellAtRow: i column: 0];   
-      [cell setStringValue: [hiddenPaths objectAtIndex: i]];
-      [cell setLeaf: YES];
-    }  
-    [dirsMatrix sizeToCells]; 
-    
     [setDirButt setEnabled: YES];
   }
 }
