@@ -197,6 +197,12 @@ int main(void)
   PASS([[params objectForKey:@"provider"] isEqual:@"Minio"] &&
            [[params objectForKey:@"endpoint"] isEqual:@"https://nas.local:9000"],
        "MinIO is reached at its server");
+  params = CloudRCRemoteParameters(CloudStorageMega, nil, @"ann@example.org", @"pw", &type);
+  PASS([type isEqual:@"mega"] && [[params objectForKey:@"user"] isEqual:@"ann@example.org"] &&
+           [[params objectForKey:@"pass"] isEqual:@"pw"] &&
+           CloudStorageKindInfoFor(CloudStorageMega)->serverLabel == nil &&
+           [CloudStorageKindInfoFor(CloudStorageMega)->userLabel isEqual:@"Email:"],
+       "Mega takes the email and password of the account");
   params =
       CloudRCRemoteParameters(CloudStorageWebDAV, @"http://nas.local:8080/dav", nil, nil, &type);
   PASS([[params objectForKey:@"url"] isEqual:@"http://nas.local:8080/dav"] &&

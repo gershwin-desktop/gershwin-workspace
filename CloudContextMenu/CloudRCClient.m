@@ -27,6 +27,7 @@ static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageGoogleDrive, @"Google Drive", @"drive", nil, nil, nil, YES, 0, 0 },
   { CloudStorageOneDrive, @"OneDrive", @"onedrive", nil, nil, nil, YES, 0, 0 },
   { CloudStorageDropbox, @"Dropbox", @"dropbox", nil, nil, nil, YES, 0, 0 },
+  { CloudStorageMega, @"Mega", @"mega", nil, @"Email:", @"Password:", NO, 0, 0 },
   { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageWebDAV, @"WebDAV", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
@@ -264,6 +265,10 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
       [params setObject:server forKey:CloudRCFolderKey];
       [params setObject:user != nil ? user : @"" forKey:@"account"];
       [params setObject:password != nil ? password : @"" forKey:@"key"];
+      break;
+    case CloudStorageMega:
+      [params setObject:user != nil ? user : @"" forKey:@"user"];
+      [params setObject:password != nil ? password : @"" forKey:@"pass"];
       break;
     case CloudStorageOneDrive:
     case CloudStorageDropbox:
