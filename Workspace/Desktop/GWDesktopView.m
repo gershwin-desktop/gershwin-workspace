@@ -540,6 +540,11 @@ static CGFloat desktopScaleFactor(void)
   /* The primary may be another monitor now, or have moved. */
   [self updatePrimaryRect];
   _gridCached = NO;
+  /* Icons the grid placed for the old screen go back to the grid, laid out
+   * for the new one: after the window manager applied the saved resolution
+   * at login, System Disk sat where the right edge of the login screen had
+   * been.  Icons the user put somewhere keep their places. */
+  [self forgetAutoPlacedPositions];
   /* Monitor sizes may have changed; a size-keyed cache entry from before
    * would otherwise be reused for an unrelated monitor of the same size. */
   [self invalidateScaledBackImageCache];
