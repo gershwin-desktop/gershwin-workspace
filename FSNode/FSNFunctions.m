@@ -829,18 +829,6 @@ NSString *FSNUnusedName(NSString *name, NSString *folder)
   return candidate;
 }
 
-NSArray *makePathsSelection(NSArray *selnodes)
-{
-  NSMutableArray *selpaths = [NSMutableArray array]; 
-  NSUInteger i;
-
-  for (i = 0; i < [selnodes count]; i++) {
-    [selpaths addObject: [[selnodes objectAtIndex: i] path]];
-  }
-  
-  return selpaths;
-}
-
 double myrintf(double a)
 {
   return (floor(a + 0.5));

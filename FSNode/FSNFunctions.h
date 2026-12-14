@@ -265,8 +265,6 @@ NSColor *FSNSelectionPlateTextColor(BOOL active);
  * view has them, or the field editing one of its items does. */
 BOOL FSNSelectionIsActive(NSView *view);
 
-NSArray *makePathsSelection(NSArray *selnodes);
-
 double myrintf(double a);
 
 /* YES when what path leads to, through links, is a file or a folder.

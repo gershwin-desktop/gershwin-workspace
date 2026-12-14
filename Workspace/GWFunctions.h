@@ -72,10 +72,6 @@ toPoint: NSMakePoint(x2, y2)]; \
 
 BOOL subPathOfPath(NSString *p1, NSString *p2);
 
-NSString *pathRemovingPrefix(NSString *path, NSString *prefix);
-
-NSString *commonPrefixInArray(NSArray *a);
-
 /* The content rect a folder window with no place of its own opens in (see
  * GWCascadedWindowRect), among the windows otherwins.  proposedRect's size
  * is in pixels, scale the window's user space scale factor. */
