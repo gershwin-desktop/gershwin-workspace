@@ -22,7 +22,7 @@
  * Foundation, Inc., 31 Milk Street #960789 Boston, MA 02196 USA.
  */
 
-#import "fswatcher.h"
+#import "fswatcher-descriptor.h"
 #include "config.h"
 #include <sys/types.h>
 #include <sys/inotify.h>
@@ -68,35 +68,6 @@
 @end
 
 
-@interface Watcher ()
-{
-  NSString *watchedPath;
-  int watchDescriptor;
-  BOOL isdir;
-  int listeners;
-  FSWatcher *fswatcher;
-  /* A folder's entry names as its events left them; read again after the
-   * kernel dropped events, the difference is what those events said. */
-  NSMutableSet *contents;
-}
-
-- (id)initWithWatchedPath:(NSString *)path
-          watchDescriptor:(int)wdesc
-                fswatcher:(id)fsw;
-
-- (int)watchDescriptor;
-
-- (BOOL)isDirWatcher;
-
-- (void)noteEntryAdded:(NSString *)name;
-
-- (void)noteEntryRemoved:(NSString *)name;
-
-/* Reads the folder again: NO when it cannot be read. */
-- (BOOL)getCreatedFiles:(NSArray **)created
-           deletedFiles:(NSArray **)deleted;
-
-@end
 
 
 @implementation	FSWatcher
@@ -524,102 +495,6 @@ static inline uint32_t eventType(uint32_t mask)
   }
       
   [inotifyHandle readInBackgroundAndNotify];
-}
-
-@end
-
-
-@implementation Watcher
-
-- (void)dealloc
-{ 
-  RELEASE (watchedPath);  
-  RELEASE (contents);
-  [super dealloc];
-}
-
-- (id)initWithWatchedPath:(NSString *)path
-          watchDescriptor:(int)wdesc
-                fswatcher:(id)fsw
-{
-  self = [super init];
-  
-  if (self) { 
-    NSFileManager *fm = [NSFileManager defaultManager];
-		NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: YES];
-    		
-    ASSIGN (watchedPath, path); 
-    watchDescriptor = wdesc;    
-    isdir = ([attributes fileType] == NSFileTypeDirectory);        
-    if (isdir) {
-      contents = [[NSMutableSet alloc] initWithArray:
-                                         [fm directoryContentsAtPath: path]];
-    }
-    listeners = 1;
-    fswatcher = fsw;
-  }
-  
-  return self;
-}
-
-- (void)addListener
-{
-  listeners++;
-}
-
-- (void)removeListener
-{ 
-  listeners--;
-  if (listeners <= 0) {     
-    [fswatcher removeWatcher: self];
-  } 
-}
-
-- (NSString *)watchedPath
-{
-	return watchedPath;
-}
-
-- (int)watchDescriptor
-{
-  return watchDescriptor;
-}
-
-- (BOOL)isDirWatcher
-{
-  return isdir;
-}
-
-- (void)noteEntryAdded:(NSString *)name
-{
-  [contents addObject: name];
-}
-
-- (void)noteEntryRemoved:(NSString *)name
-{
-  [contents removeObject: name];
-}
-
-- (BOOL)getCreatedFiles:(NSArray **)created
-           deletedFiles:(NSArray **)deleted
-{
-  NSArray *names = [[NSFileManager defaultManager] directoryContentsAtPath: watchedPath];
-  NSMutableSet *now;
-  NSMutableSet *added;
-  NSMutableSet *removed;
-
-  if (names == nil) {
-    return NO;
-  }
-  now = [NSMutableSet setWithArray: names];
-  added = [NSMutableSet setWithSet: now];
-  removed = [NSMutableSet setWithSet: contents];
-  [added minusSet: contents];
-  [removed minusSet: now];
-  *created = [added allObjects];
-  *deleted = [removed allObjects];
-  ASSIGN (contents, now);
-  return YES;
 }
 
 @end
