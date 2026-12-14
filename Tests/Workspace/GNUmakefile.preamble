@@ -198,6 +198,11 @@ t_VolumeManagerMountNotice_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m
 	../../Workspace/GWUnmountHelper.m
 t_VolumeManagerMountNotice_TOOL_LIBS += -lFSNode -lgnustep-gui
 
+# LowDiskWarn.m is included whole and reads the mount table through these.
+t_LowDiskOverlayRoot_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
+	../../FSNode/FSNMountTable.m
+t_LowDiskOverlayRoot_TOOL_LIBS += -lgnustep-gui
+
 # t_GWTrashFlightWindow reads the X attributes of the flight's window.
 t_GWTrashFlightWindow_TOOL_LIBS += -lFSNode -lgnustep-gui -lX11
 

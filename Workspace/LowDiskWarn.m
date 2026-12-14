@@ -13,10 +13,7 @@
 #ifndef _WIN32
 #include <sys/statvfs.h>
 #endif
-#if !defined(__linux__) && !defined(_WIN32)
-#include <sys/param.h>
-#include <sys/mount.h>
-#endif
+#import "FileViewer/GWVolumeID.h"
 
 /* Overlay/union filesystem type names recognised across platforms. */
 #ifndef _WIN32
@@ -37,44 +34,13 @@ FSIsOverlayRoot(void)
    * lower layers (squashfs, iso9660).  statvfs reports the overlay's
    * writable view, so ST_RDONLY is not set.  Detect this by looking
    * up the "/" mount point's filesystem type. */
-
-#ifdef __linux__
-  /* Linux: read /proc/mounts for the "/" entry. */
-  NSString *mounts = [NSString stringWithContentsOfFile: @"/proc/mounts"
-                                              encoding: NSUTF8StringEncoding
-                                                 error: NULL];
-  if (mounts == nil)
-    return NO;
-
-  NSArray *lines = [mounts componentsSeparatedByString: @"\n"];
-  for (NSString *line in lines)
+  for (NSDictionary *entry in [GWVolumeID mountedFilesystems])
     {
-      if ([line length] == 0)
-        continue;
-      NSArray *parts = [line componentsSeparatedByString: @" "];
-      if ([parts count] < 3)
-        continue;
-      NSString *target = [parts objectAtIndex: 1];
-      if ([target isEqualToString: @"/"])
+      if ([[entry objectForKey: @"mountPoint"] isEqualToString: @"/"])
         {
-          return FSIsOverlayFSType([parts objectAtIndex: 2]);
+          return FSIsOverlayFSType([entry objectForKey: @"fsType"]);
         }
     }
-#elif defined(_WIN32)
-  /* Windows: no overlay roots and no mount table to inspect. */
-#else
-  /* BSDs / other: getmntinfo() populates struct statfs with f_fstypename. */
-  struct statfs *mnts = NULL;
-  int n = getmntinfo(&mnts, MNT_NOWAIT);
-  for (int i = 0; i < n; i++)
-    {
-      if (strcmp(mnts[i].f_mntonname, "/") == 0)
-        {
-          NSString *fstype = [NSString stringWithUTF8String: mnts[i].f_fstypename];
-          return FSIsOverlayFSType(fstype);
-        }
-    }
-#endif
   return NO;
 }
 #endif /* !_WIN32 */
