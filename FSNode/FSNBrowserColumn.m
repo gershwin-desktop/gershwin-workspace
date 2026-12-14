@@ -1363,12 +1363,7 @@ compareCellsForArrangement(id a, id b, void *context)
   nodePath = [shownNode path];
 
   basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
-    {
-      return NSDragOperationNone;
-    }
-
-  if (FSNDropClashesWithSubfolder(shownNode, sourcePaths))
+  if (FSNPathsCanDropIntoFolder(sourcePaths, shownNode) == NO)
     {
       return NSDragOperationNone;
     }
@@ -1463,7 +1458,7 @@ compareCellsForArrangement(id a, id b, void *context)
 
   fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
 
-  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
+  if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
     {
       return NSDragOperationNone;
     }
@@ -1482,11 +1477,6 @@ compareCellsForArrangement(id a, id b, void *context)
 	    }
 	  RELEASE (arp);
 	}
-    }
-
-  if (FSNDropClashesWithSubfolder(node, sourcePaths))
-    {
-      return NSDragOperationNone;
     }
 
   if (sourceDragMask & NSDragOperationMove)

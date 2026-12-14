@@ -3833,15 +3833,10 @@ doCommandBySelector:(SEL)command
       nodePath = [node path];
 
       basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-      if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
-    {
-      return NSDragOperationNone;
-    }
-
-      if (FSNDropClashesWithSubfolder(node, sourcePaths))
-    {
-      return NSDragOperationNone;
-    }
+      if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
+        {
+          return NSDragOperationNone;
+        }
 
       isDragTarget = YES;
       forceCopy = FSNDropMustCopy(basePath, nodePath);
@@ -4505,12 +4500,7 @@ doCommandBySelector:(SEL)command
 
   fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
 
-  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
-    {
-      return NSDragOperationNone;
-    }
-
-  if (FSNDropClashesWithSubfolder(node, sourcePaths))
+  if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
     {
       return NSDragOperationNone;
     }

@@ -1125,6 +1125,12 @@ BOOL FSNDropClashesWithSubfolder(FSNode *folder, NSArray *paths)
   return NO;
 }
 
+BOOL FSNPathsCanDropIntoFolder(NSArray *paths, FSNode *folder)
+{
+  return (FSNPathsCanGoIntoFolder(paths, [folder path])
+          && FSNDropClashesWithSubfolder(folder, paths) == NO);
+}
+
 NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy)
 {
   if (keysAsk & NSDragOperationMove)

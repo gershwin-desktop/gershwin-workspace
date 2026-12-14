@@ -4122,7 +4122,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   NSPasteboard *pb;
   NSArray *sourcePaths;
   NSString *basePath;
-  NSString *nodePath;
   NSUInteger count;
 
   isDragTarget = NO;
@@ -4164,15 +4163,8 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       return NSDragOperationNone;
     }
 
-  nodePath = [node path];
-
   basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
-    {
-      return NSDragOperationNone;
-    }
-
-  if (FSNDropClashesWithSubfolder(node, sourcePaths))
+  if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
     {
       return NSDragOperationNone;
     }

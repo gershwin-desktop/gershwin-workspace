@@ -108,6 +108,10 @@ BOOL FSNPathsCanGoIntoFolder(NSArray *paths, NSString *folderPath);
    with the same name as one of them. */
 BOOL FSNDropClashesWithSubfolder(FSNode *folder, NSArray *paths);
 
+/* Whether paths, all from one folder, may be dropped into folder: they can
+   go into it and land on no folder of their names. */
+BOOL FSNPathsCanDropIntoFolder(NSArray *paths, FSNode *folder);
+
 /* What a drop does that the held keys ask keysAsk of
  * (dragOperationForCurrentModifierFlags()): Option copies and Command links
  * in any case; no key moves, or copies when mustCopy. */

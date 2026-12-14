@@ -3330,13 +3330,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
   fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
 
-  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
-    {
-      return NSDragOperationNone;
-    }
-
-
-  if (FSNDropClashesWithSubfolder(node, sourcePaths))
+  if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
     {
       return NSDragOperationNone;
     }

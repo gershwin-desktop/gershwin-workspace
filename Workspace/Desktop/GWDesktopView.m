@@ -1378,7 +1378,6 @@ static CGFloat desktopScaleFactor(void)
   NSPasteboard *pb;
   NSArray *sourcePaths;
   NSString *basePath;
-  NSString *nodePath;
   NSUInteger count;
   NSUInteger i;
 
@@ -1411,13 +1410,8 @@ static CGFloat desktopScaleFactor(void)
     {
       return NSDragOperationNone;
     }
-  nodePath = [node path];
   basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if (FSNPathsCanGoIntoFolder(sourcePaths, nodePath) == NO)
-    {
-      return NSDragOperationNone;
-    }
-  if (FSNDropClashesWithSubfolder(node, sourcePaths))
+  if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
     {
       return NSDragOperationNone;
     }

@@ -88,6 +88,12 @@ int main(void)
   PASS(FSNDropClashesWithSubfolder([FSNode nodeWithPath:inner], [NSArray arrayWithObject:b])
          == NO,
        "files from outside never clash");
+  PASS(FSNPathsCanDropIntoFolder([NSArray arrayWithObject:b], [FSNode nodeWithPath:a]),
+       "a drop of a sibling into a folder is taken");
+  PASS(FSNPathsCanDropIntoFolder([NSArray arrayWithObject:a], [FSNode nodeWithPath:a]) == NO,
+       "a drop into itself is refused");
+  PASS(FSNPathsCanDropIntoFolder([NSArray arrayWithObject:same], dirNode) == NO,
+       "a drop landing on a folder of its name is refused");
 
   /* What the drop then does with them. */
   PASS([FSNFileOperationForDrop(@"/home/u/.Trash", @"/home/u/.Trash", NSDragOperationMove)
