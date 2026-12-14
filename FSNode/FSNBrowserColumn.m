@@ -716,80 +716,44 @@ compareCellsForArrangement(id a, id b, void *context)
   return nil;
  }
 
+/* As the icon and list views do, the selection is handed out as it is:
+ * menus ask for it once per item each time they are updated, and the
+ * watcher takes away the rows of items that went. */
 - (NSArray *)selectedNodes
 {
   NSArray *selected = [matrix selectedCells];
+  NSMutableArray *nodes;
+  NSUInteger i;
 
-  if (selected)
+  if ([selected count] == 0)
     {
-      NSMutableArray *nodes = [NSMutableArray array];
-      BOOL missing = NO;
-      NSUInteger i;
-
-      for (i = 0; i < [selected count]; i++)
-	{
-	  FSNode *node = [[selected objectAtIndex: i] node];
-
-	  if ([node isValid])
-	    [nodes addObject: node];
-	  else
-	    missing = YES;
-	}
-
-      if (missing)
-	{
-	  [matrix deselectAllCells];
-	  if ([nodes count])
-	    {
-	      [self selectCellsOfNodes: nodes sendAction: YES];
-	    }
-	}
-
-      if ([nodes count] > 0)
-	{
-	  return [nodes makeImmutableCopyOnFail: NO];
-	}
+      return nil;
     }
-
-  return nil;
- }
+  nodes = [NSMutableArray arrayWithCapacity: [selected count]];
+  for (i = 0; i < [selected count]; i++)
+    {
+      [nodes addObject: [[selected objectAtIndex: i] node]];
+    }
+  return [nodes makeImmutableCopyOnFail: NO];
+}
 
 - (NSArray *)selectedPaths
 {
   NSArray *selected = [matrix selectedCells];
+  NSMutableArray *paths;
+  NSUInteger i;
 
-  if (selected)
+  if ([selected count] == 0)
     {
-      NSMutableArray *paths = [NSMutableArray array];
-      BOOL missing = NO;
-      NSUInteger i;
-
-      for (i = 0; i < [selected count]; i++)
-	{
-	  FSNode *node = [[selected objectAtIndex: i] node];
-
-	  if ([node isValid])
-	    [paths addObject: [node path]];
-	  else
-	    missing = YES;
-	}
-
-      if (missing)
-	{
-	  [matrix deselectAllCells];
-	  if ([paths count])
-	    {
-	      [self selectCellsWithPaths: paths sendAction: YES];
-	    }
-	}
-
-      if ([paths count] > 0)
-	return [paths makeImmutableCopyOnFail: NO];
-
+      return nil;
     }
-
-  return nil;
- }
+  paths = [NSMutableArray arrayWithCapacity: [selected count]];
+  for (i = 0; i < [selected count]; i++)
+    {
+      [paths addObject: [[[selected objectAtIndex: i] node] path]];
+    }
+  return [paths makeImmutableCopyOnFail: NO];
+}
 
 - (void)selectCell:(FSNBrowserCell *)cell
         sendAction:(BOOL)act

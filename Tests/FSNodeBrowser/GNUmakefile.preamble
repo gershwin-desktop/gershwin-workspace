@@ -54,5 +54,9 @@ t_FSNBrowserOnDiskNames_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cu
 t_FSNBrowserFreesNodes_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                     -lFSNode -lgnustep-gui
 
+# The selection of a column handed out without looking at the disk.
+t_FSNBrowserSelectionCost_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                       -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
