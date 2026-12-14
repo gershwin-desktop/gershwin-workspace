@@ -30,6 +30,11 @@ main(void)
   PASS([BlockDeviceInfo isFormattableMountPoint: @"/dev"] == NO,
        "/dev is no disk either");
 
+  PASS_EQUAL(BlockDeviceSizeDescription(999), @"999 bytes", "small sizes are counted in bytes");
+  PASS_EQUAL(BlockDeviceSizeDescription(4700000000ULL), @"4.7 GB",
+             "sizes use the decimal units drives are labeled with");
+  PASS_EQUAL(BlockDeviceSizeDescription(2000000000000ULL), @"2.0 TB", "up to terabytes");
+
   [arp release];
   return 0;
 }

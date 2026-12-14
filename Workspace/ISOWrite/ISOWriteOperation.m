@@ -97,7 +97,7 @@
   if (info.size < minDeviceSize) {
     return [NSString stringWithFormat:
             @"The ISO file (%@) is larger than the target device (%@).",
-            [self sizeDescription:isoSize], info.sizeDescription];
+            BlockDeviceSizeDescription(isoSize), info.sizeDescription];
   }
   
   /* Check device safety */
@@ -146,20 +146,6 @@
   /* Get the parent raw device */
   NSString *rawDevice = [BlockDeviceInfo parentDeviceForPartition:partitionPath];
   return rawDevice ? rawDevice : partitionPath;
-}
-
-+ (NSString *)sizeDescription:(unsigned long long)size
-{
-  if (size >= 1000000000000ULL) {
-    return [NSString stringWithFormat:@"%.1f TB", (double)size / 1000000000000.0];
-  } else if (size >= 1000000000ULL) {
-    return [NSString stringWithFormat:@"%.1f GB", (double)size / 1000000000.0];
-  } else if (size >= 1000000ULL) {
-    return [NSString stringWithFormat:@"%.1f MB", (double)size / 1000000.0];
-  } else if (size >= 1000ULL) {
-    return [NSString stringWithFormat:@"%.1f KB", (double)size / 1000.0];
-  }
-  return [NSString stringWithFormat:@"%llu bytes", size];
 }
 
 #pragma mark - Initialization
@@ -220,7 +206,7 @@
   if (_isoSize > _deviceInfo.size) {
     [self failWithError:[NSString stringWithFormat:
                          @"The ISO file (%@) is larger than the target device (%@).",
-                         [[self class] sizeDescription:_isoSize],
+                         BlockDeviceSizeDescription(_isoSize),
                          [_deviceInfo sizeDescription]]];
     return;
   }

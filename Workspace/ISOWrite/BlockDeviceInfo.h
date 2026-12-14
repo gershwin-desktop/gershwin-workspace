@@ -19,6 +19,9 @@ typedef NS_ENUM(NSInteger, PartitionTableType) {
   PartitionTableTypeNone  /* Raw device with no partition table */
 };
 
+/* A decimal size such as "4.7 GB", the units drive vendors label with. */
+NSString *BlockDeviceSizeDescription(unsigned long long size);
+
 /**
  * Information about a single partition on a block device
  */

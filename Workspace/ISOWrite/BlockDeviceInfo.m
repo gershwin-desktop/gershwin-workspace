@@ -66,6 +66,20 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 #endif
 #endif /* _WIN32 */
 
+NSString *BlockDeviceSizeDescription(unsigned long long size)
+{
+  if (size >= 1000000000000ULL) {
+    return [NSString stringWithFormat:@"%.1f TB", (double)size / 1000000000000.0];
+  } else if (size >= 1000000000ULL) {
+    return [NSString stringWithFormat:@"%.1f GB", (double)size / 1000000000.0];
+  } else if (size >= 1000000ULL) {
+    return [NSString stringWithFormat:@"%.1f MB", (double)size / 1000000.0];
+  } else if (size >= 1000ULL) {
+    return [NSString stringWithFormat:@"%.1f KB", (double)size / 1000.0];
+  }
+  return [NSString stringWithFormat:@"%llu bytes", size];
+}
+
 @implementation PartitionInfo
 
 @synthesize devicePath = _devicePath;
@@ -87,16 +101,7 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 
 - (NSString *)sizeDescription
 {
-  if (_size >= 1000000000000ULL) {
-    return [NSString stringWithFormat:@"%.1f TB", (double)_size / 1000000000000.0];
-  } else if (_size >= 1000000000ULL) {
-    return [NSString stringWithFormat:@"%.1f GB", (double)_size / 1000000000.0];
-  } else if (_size >= 1000000ULL) {
-    return [NSString stringWithFormat:@"%.1f MB", (double)_size / 1000000.0];
-  } else if (_size >= 1000ULL) {
-    return [NSString stringWithFormat:@"%.1f KB", (double)_size / 1000.0];
-  }
-  return [NSString stringWithFormat:@"%llu bytes", _size];
+  return BlockDeviceSizeDescription(_size);
 }
 
 - (NSComparisonResult)gw_partitionSortCompare:(PartitionInfo *)other
@@ -991,16 +996,7 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 
 - (NSString *)sizeDescription
 {
-  if (_size >= 1000000000000ULL) {
-    return [NSString stringWithFormat:@"%.1f TB", (double)_size / 1000000000000.0];
-  } else if (_size >= 1000000000ULL) {
-    return [NSString stringWithFormat:@"%.1f GB", (double)_size / 1000000000.0];
-  } else if (_size >= 1000000ULL) {
-    return [NSString stringWithFormat:@"%.1f MB", (double)_size / 1000000.0];
-  } else if (_size >= 1000ULL) {
-    return [NSString stringWithFormat:@"%.1f KB", (double)_size / 1000.0];
-  }
-  return [NSString stringWithFormat:@"%llu bytes", _size];
+  return BlockDeviceSizeDescription(_size);
 }
 
 - (NSString *)partitionTableDescription
