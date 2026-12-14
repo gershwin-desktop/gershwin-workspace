@@ -231,6 +231,8 @@ typedef enum
 /* The window's content rect measured from the mapped, framed X window;
  * NO while the window is not in a state worth persisting. */
 - (BOOL)getMeasuredContentRect:(NSRect *)rect;
+/* Adds that content rect to the prefs a viewer saves, as "geometry". */
+- (void)takeMeasuredGeometryInto:(NSMutableDictionary *)prefs;
 
 @end
 

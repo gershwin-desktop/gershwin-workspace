@@ -894,6 +894,29 @@ static BOOL hasLastExtents = NO;
   return 0;
 }
 
+/* Viewers persist the window's CONTENT rect, not the full frame: .DS_Store
+ * fwi0/bwsp stores the content area (excluding title bar/border), per
+ * the MozillaWiki DS_Store format notes and Finder behavior.  Storing
+ * stringWithSavedFrame (the full frame) would make restore add the
+ * decoration height again, so the window would grow and drift upward on
+ * every open/close cycle.  We measure the content rect from the ACTUAL
+ * X geometry of the client window (EWMH §5.17), because GNUstep's
+ * tracked frame can include a stale clientBorder and be a couple of px
+ * wider/taller than the WM's real frame - using it would make the saved
+ * rect grow on every cycle.  The content rect is in GNUstep screen
+ * coords (bottom-left origin); the DS_Store coordinate conversion
+ * happens in dsStoreWindowFrameForScreen:. */
+- (void)takeMeasuredGeometryInto:(NSMutableDictionary *)prefs
+{
+  NSRect contentRect = NSZeroRect;
+
+  /* Otherwise "geometry" stays out, so the write that follows keeps the
+   * stored frame (takeValuesFromViewerPrefs: only sets it when present). */
+  if ([self getMeasuredContentRect: &contentRect]) {
+    [prefs setObject: NSStringFromRect(contentRect) forKey: @"geometry"];
+  }
+}
+
 - (BOOL)getMeasuredContentRect:(NSRect *)rect
 {
   GWNativeWindowID xwin = [self nativeWindowID];
