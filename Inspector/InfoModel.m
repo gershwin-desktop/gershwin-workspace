@@ -81,11 +81,8 @@
   return (name != nil) ? name : type;
 }
 
-+ (InfoAccess)accessInPermissions:(unsigned long)mode forClass:(InfoClass)c
+static InfoAccess accessFor(BOOL r, BOOL w)
 {
-  BOOL r = (mode & (INFO_READ_BIT >> (6 - c))) != 0;
-  BOOL w = (mode & (INFO_WRITE_BIT >> (6 - c))) != 0;
-
   if (r && w) {
     return InfoAccessReadWrite;
   }
@@ -93,6 +90,12 @@
     return InfoAccessReadOnly;
   }
   return w ? InfoAccessWriteOnly : InfoAccessNone;
+}
+
++ (InfoAccess)accessInPermissions:(unsigned long)mode forClass:(InfoClass)c
+{
+  return accessFor((mode & (INFO_READ_BIT >> (6 - c))) != 0,
+                   (mode & (INFO_WRITE_BIT >> (6 - c))) != 0);
 }
 
 + (unsigned long)permissions:(unsigned long)mode
@@ -234,16 +237,8 @@
 - (InfoAccess)userAccess
 {
   NSFileManager *fm = [NSFileManager defaultManager];
-  BOOL r = [fm isReadableFileAtPath:_path];
-  BOOL w = [fm isWritableFileAtPath:_path];
 
-  if (r && w) {
-    return InfoAccessReadWrite;
-  }
-  if (r) {
-    return InfoAccessReadOnly;
-  }
-  return w ? InfoAccessWriteOnly : InfoAccessNone;
+  return accessFor([fm isReadableFileAtPath:_path], [fm isWritableFileAtPath:_path]);
 }
 
 - (BOOL)userCanChangePermissions
