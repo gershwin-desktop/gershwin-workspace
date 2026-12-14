@@ -147,7 +147,6 @@
   NSTextField *searchField;
   NSArray *textContentWords;
   BOOL wordsChanged;
-  NSMutableCharacterSet *skipSet;  
   id mdkwindow;
 }
 

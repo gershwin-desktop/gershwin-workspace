@@ -58,41 +58,28 @@ enum {
 
 #define VAL_ORIG NSMakePoint(105, 3)
 
-static NSMutableCharacterSet *skipSet = nil;
+/* What separates the words of a search: they are scanned up to it. */
+static NSCharacterSet *wordSeparators(void)
+{
+  static NSMutableCharacterSet *separators = nil;
+
+  if (separators == nil)
+    {
+      separators = [NSMutableCharacterSet new];
+      [separators formUnionWithCharacterSet: [NSCharacterSet controlCharacterSet]];
+      [separators formUnionWithCharacterSet: [NSCharacterSet illegalCharacterSet]];
+      [separators formUnionWithCharacterSet: [NSCharacterSet symbolCharacterSet]];
+      [separators formUnionWithCharacterSet:
+                    [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+      [separators formUnionWithCharacterSet:
+                    [NSCharacterSet characterSetWithCharactersInString:
+                                      @"~`@#$%^_-+\\{}:;\"\',/?"]];
+    }
+  return separators;
+}
 
 
 @implementation MDKAttributeEditor
-
-+ (void)initialize
-{
-  static BOOL initialized = NO;
-
-  if (initialized == NO) {
-    initialized = YES;
-
-    if (skipSet == nil) {      
-      NSCharacterSet *set;
-
-      skipSet = [NSMutableCharacterSet new];
-
-      set = [NSCharacterSet controlCharacterSet];
-      [skipSet formUnionWithCharacterSet: set];
-
-      set = [NSCharacterSet illegalCharacterSet];
-      [skipSet formUnionWithCharacterSet: set];
-
-      set = [NSCharacterSet symbolCharacterSet];
-      [skipSet formUnionWithCharacterSet: set];
-
-      set = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-      [skipSet formUnionWithCharacterSet: set];
-
-      set = [NSCharacterSet characterSetWithCharactersInString: 
-                                          @"~`@#$%^_-+\\{}:;\"\',/?"];
-      [skipSet formUnionWithCharacterSet: set];  
-    }            
-  }
-}
 
 + (id)editorForAttribute:(MDKAttribute *)attribute
                 inWindow:(MDKWindow *)window
@@ -589,7 +576,7 @@ static NSMutableCharacterSet *skipSet = nil;
       oldword = [NSString string];
     }
     
-    if ([scanner scanUpToCharactersFromSet: skipSet intoString: &word]) {            
+    if ([scanner scanUpToCharactersFromSet: wordSeparators() intoString: &word]) {            
       if (word && ([word isEqual: oldword] == NO)) {
         [values removeAllObjects];
         [values addObject: [self appendWildcardsToString: word]];
@@ -729,7 +716,7 @@ static NSMutableCharacterSet *skipSet = nil;
     while ([scanner isAtEnd] == NO) {
       NSString *word;
       
-      if ([scanner scanUpToCharactersFromSet: skipSet intoString: &word]) {
+      if ([scanner scanUpToCharactersFromSet: wordSeparators() intoString: &word]) {
         if (word && [word length]) {
           [words addObject: word];
         }         
@@ -1177,7 +1164,6 @@ static NSString *calformat = @"%m %d %Y";
 - (void)dealloc
 {
   RELEASE (textContentWords);
-  RELEASE (skipSet);
   
   [super dealloc];
 }
@@ -1188,8 +1174,6 @@ static NSString *calformat = @"%m %d %Y";
   self = [super init];
   
   if (self) {
-    NSCharacterSet *set;
-
     searchField = field;
     [searchField setDelegate: self];
     
@@ -1198,23 +1182,6 @@ static NSString *calformat = @"%m %d %Y";
     ASSIGN (textContentWords, [NSArray array]);
     wordsChanged = NO;
     
-    skipSet = [NSMutableCharacterSet new];
-
-    set = [NSCharacterSet controlCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet illegalCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet symbolCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet characterSetWithCharactersInString: 
-                                        @"~`@#$%^_-+\\{}:;\"\',/?"];
-    [skipSet formUnionWithCharacterSet: set];  
   }
   
   return self;
@@ -1237,7 +1204,7 @@ static NSString *calformat = @"%m %d %Y";
     while ([scanner isAtEnd] == NO) {
       NSString *word;
             
-      if ([scanner scanUpToCharactersFromSet: skipSet intoString: &word]) {            
+      if ([scanner scanUpToCharactersFromSet: wordSeparators() intoString: &word]) {            
         if (word) {
           unsigned wl = [word length];
 
