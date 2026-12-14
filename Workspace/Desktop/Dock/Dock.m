@@ -677,40 +677,59 @@ static inline CGFloat _dockScaleFactor(void)
   [self appWillLaunch: appPath appName: appName pid: 0];
 }
 
+/* The icon of an application that starts, added and tiled in if the Dock
+ * had none, and given its pid when known.  nil for Workspace itself and for
+ * applications that keep out of the Dock (GSSuppressAppIcon, such as the
+ * window manager), whose icon goes. */
+- (DockIcon *)iconForStartingApp:(NSString *)appPath
+                         appName:(NSString *)appName
+                             pid:(pid_t)pid
+                           added:(BOOL *)added
+{
+  DockIcon *icon;
+
+  *added = NO;
+  if (appName == nil || [appName isEqual: [gw gworkspaceProcessName]]) {
+    return nil;
+  }
+  if ([[[NSBundle bundleWithPath: appPath]
+         objectForInfoDictionaryKey: @"GSSuppressAppIcon"] boolValue]) {
+    icon = [self iconForApplicationPath: appPath];
+    if (icon) {
+      [self removeIcon: icon];
+    }
+    return nil;
+  }
+
+  icon = [self iconForApplicationPath: appPath name: appName];
+  if (icon == nil) {
+    icon = [self addIconForApplicationAtPath: appPath withName: appName atIndex: -1];
+    *added = (icon != nil);
+    [self tile];
+  }
+  if (icon && pid > 0) {
+    [icon setAppPID: pid];
+    [self updateIconGeometryForDockIcon: icon];
+  }
+  return icon;
+}
+
 - (void)appWillLaunch:(NSString *)appPath
               appName:(NSString *)appName
                   pid:(pid_t)pid
 {
-  if (appName == nil) return;
-  if ([appName isEqual: [gw gworkspaceProcessName]] == NO) {
-    /* Honor GSSuppressAppIcon — skip apps that declare they should not
-     * appear in the Dock (e.g. WindowManager). */
-    NSBundle *bundle = [NSBundle bundleWithPath: appPath];
-    if ([[bundle objectForInfoDictionaryKey: @"GSSuppressAppIcon"] boolValue]) {
-      DockIcon *icon = [self iconForApplicationPath: appPath];
-      if (icon) {
-        [self removeIcon: icon];
-      }
-      return;
-    }
+  BOOL added;
+  DockIcon *icon = [self iconForStartingApp: appPath appName: appName pid: pid added: &added];
 
-    DockIcon *icon = [self iconForApplicationPath: appPath name: appName];
-
-    if (icon == nil) {
-      icon = [self addIconForApplicationAtPath: appPath
-                                      withName: appName
-                                       atIndex: -1];
-    }
-    
-    if (icon && pid > 0) {
-      [icon setAppPID: pid];
-      [self updateIconGeometryForDockIcon: icon];
-    }
-  
+  if (icon == nil) {
+    return;
+  }
+  /* The Dock is laid out again on every launch; a new icon already was. */
+  if (added == NO) {
     [self tile];
-    if (icon && ([icon isLaunched] == NO)) {
-      [icon animateLaunch];
-    }
+  }
+  if ([icon isLaunched] == NO) {
+    [icon animateLaunch];
   }
 }
 
@@ -724,38 +743,10 @@ static inline CGFloat _dockScaleFactor(void)
              appName:(NSString *)appName
                  pid:(pid_t)pid
 {
-  if (appName == nil) {
-    return;
-  }
-  if ([appName isEqual: [gw gworkspaceProcessName]] == NO) {
-    /* Honor GSSuppressAppIcon — skip apps that declare they should not
-     * appear in the Dock (e.g. WindowManager). */
-    NSBundle *bundle = [NSBundle bundleWithPath: appPath];
-    if ([[bundle objectForInfoDictionaryKey: @"GSSuppressAppIcon"] boolValue]) {
-      DockIcon *icon = [self iconForApplicationPath: appPath];
-      if (icon) {
-        [self removeIcon: icon];
-      }
-      return;
-    }
+  BOOL added;
 
-    DockIcon *icon = [self iconForApplicationPath: appPath name: appName];
-
-    if (icon == nil) {
-      icon = [self addIconForApplicationAtPath: appPath
-                                      withName: appName
-                                       atIndex: -1];
-      [self tile];
-    }
-    
-    if (icon) {
-      if (pid > 0) {
-        [icon setAppPID: pid];
-        [self updateIconGeometryForDockIcon: icon];
-      }
-      [icon setLaunched: YES];
-    }
-  }
+  [[self iconForStartingApp: appPath appName: appName pid: pid added: &added]
+    setLaunched: YES];
 }
 
 - (DockIcon *)iconForApplicationPID:(pid_t)pid
