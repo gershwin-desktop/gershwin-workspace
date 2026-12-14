@@ -32,4 +32,10 @@ id DBKConnectToDaemon(NSString *name, NSArray *arguments);
 id DBKAttachToDaemon(NSString *name, NSArray *arguments, Protocol *protocol,
                      id observer, SEL diedSelector);
 
+/* The other end of DBKAttachToDaemon, for the observer's diedSelector:
+ * the observer stops hearing of the dead connection, and the proxy it kept
+ * in *proxy is released and cleared.  The proxy is not asked anything, its
+ * connection being gone. */
+void DBKDetachFromDaemon(id *proxy, id observer, NSNotification *death);
+
 #endif

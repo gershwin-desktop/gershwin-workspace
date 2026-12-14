@@ -115,3 +115,12 @@ id DBKAttachToDaemon(NSString *name, NSArray *arguments, Protocol *protocol,
                                              object: [proxy connectionForProxy]];
   return [proxy retain];
 }
+
+void DBKDetachFromDaemon(id *proxy, id observer, NSNotification *death)
+{
+  [[NSNotificationCenter defaultCenter] removeObserver: observer
+                                                  name: NSConnectionDidDieNotification
+                                                object: [death object]];
+  [*proxy release];
+  *proxy = nil;
+}

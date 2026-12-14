@@ -249,10 +249,7 @@ static MDKQueryManager *queryManager = nil;
   NSMutableArray *answering = [NSMutableArray array];
   MDKQuery *query;
 
-  [nc removeObserver: self
-	                    name: NSConnectionDidDieNotification
-	                  object: [notif object]];
-  DESTROY (gmds);
+  DBKDetachFromDaemon(&gmds, self, notif);
   /* The query being answered died with that gmds, and the queries queued
    * behind it start only once it ends. */
   for (query in queries) {

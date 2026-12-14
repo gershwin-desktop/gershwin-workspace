@@ -299,16 +299,7 @@
 
 - (void)ddbdConnectionDidDie:(NSNotification *)notif
 {
-  id connection = [notif object];
-
-  [nc removeObserver: self
-		name: NSConnectionDidDieNotification
-	      object: connection];
-
-  // Don't access [ddbd connectionForProxy] here - the connection is already dead
-  // and accessing the proxy can cause a segfault
-  RELEASE (ddbd);
-  ddbd = nil;
+  DBKDetachFromDaemon(&ddbd, self, notif);
 }
 
 - (NSString *)ddbdGetAnnotationsForPath:(NSString *)path

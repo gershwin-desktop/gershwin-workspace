@@ -31,6 +31,7 @@
 {
 @public
   int deaths;
+  NSNotification *death;
 }
 - (void)died:(NSNotification *)notif;
 @end
@@ -39,6 +40,7 @@
 - (void)died:(NSNotification *)notif
 {
   deaths++;
+  ASSIGN(death, notif);
 }
 @end
 
@@ -121,8 +123,12 @@ main(int argc, char **argv)
       PASS(proxy != nil && [proxy length] == 4, "an attached daemon answers");
       [[proxy connectionForProxy] invalidate];
       PASS(watcher->deaths == 1, "the observer hears when its connection dies");
-      [[NSNotificationCenter defaultCenter] removeObserver: watcher];
-      [proxy release];
+      DBKDetachFromDaemon(&proxy, watcher, watcher->death);
+      PASS(proxy == nil, "detaching lets the proxy go");
+      [[NSNotificationCenter defaultCenter]
+        postNotificationName: NSConnectionDidDieNotification
+                      object: [watcher->death object]];
+      PASS(watcher->deaths == 1, "and the observer hears no more of its connection");
       kill(child, SIGKILL);
       waitpid(child, NULL, 0);
       PASS(DBKAttachToDaemon(@"dbkdaemon_t_no_such_tool", nil,

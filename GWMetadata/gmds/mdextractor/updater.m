@@ -574,16 +574,7 @@ do { \
 
 - (void)fswatcherConnectionDidDie:(NSNotification *)notif
 {
-  id connection = [notif object];
-
-  [nc removeObserver: self
-	              name: NSConnectionDidDieNotification
-	            object: connection];
-
-  NSAssert(connection == [fswatcher connectionForProxy],
-		                                  NSInternalInconsistencyException);
-  RELEASE (fswatcher);
-  fswatcher = nil;
+  DBKDetachFromDaemon(&fswatcher, self, notif);
 
   [NSTimer scheduledTimerWithTimeInterval: 5.0
 						                       target: self 
@@ -618,18 +609,8 @@ do { \
 
 - (void)ddbdConnectionDidDie:(NSNotification *)notif
 {
-  id connection = [notif object];
-
-  [nc removeObserver: self
-	              name: NSConnectionDidDieNotification
-	            object: connection];
-
-  // Don't access [ddbd connectionForProxy] here - the connection is already dead
-  // and accessing the proxy can cause a segfault
-  RELEASE (ddbd);
-  ddbd = nil;
-
-  [self connectDDBd];                
+  DBKDetachFromDaemon(&ddbd, self, notif);
+  [self connectDDBd];
 }
 
 - (void)userAttributeModified:(NSNotification *)notif
