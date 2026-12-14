@@ -3913,6 +3913,7 @@ doCommandBySelector:(SEL)command
 
 - (void)dealloc
 {
+  RELEASE (node);
   RELEASE (icon);
   RELEASE (openicon);
   RELEASE (lockedicon);

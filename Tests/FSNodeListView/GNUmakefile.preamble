@@ -38,5 +38,9 @@ t_FSNListSizeSort_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current 
 t_FSNListAddRowsIcons_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                     -lFSNode -lgnustep-gui
 
+# The items of a folder freed with the list that showed it.
+t_FSNListFreesNodes_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                 -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

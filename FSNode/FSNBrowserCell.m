@@ -42,6 +42,7 @@ static id <DesktopApplication> desktopApp = nil;
 
 - (void)dealloc
 {
+  RELEASE (node);
   RELEASE (selection);
   RELEASE (selectionTitle);
   RELEASE (uncutTitle);
