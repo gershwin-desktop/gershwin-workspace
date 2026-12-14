@@ -133,21 +133,6 @@ static NSArray *GWDaemonArguments(void)
   }
 }
 
-- (void)disconnectDaemons
-{
-  id fswatcher = [fswatcherLink proxy];
-
-  if (fswatcher != nil) {
-    NS_DURING
-      [fswatcher unregisterClient: (id <FSWClientProtocol>)self];
-    NS_HANDLER
-    NS_ENDHANDLER
-  }
-  [fswatcherLink disconnect];
-  [ddbdLink disconnect];
-  [mdextractorLink disconnect];
-}
-
 - (void)addWatcherForPath:(NSString *)path
 {
   // Always add to watchedPaths first - this queues it for later registration if fswatcher isn't available yet

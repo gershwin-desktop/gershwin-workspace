@@ -355,6 +355,24 @@ static void updateMenuTree(NSMenu *menu)
   [NSApp registerServicesMenuSendTypes: sendTypes returnTypes: returnTypes];
 }
 
+/* Here and not beside the links in WorkspaceServices.m: with a handler in
+ * both it and WorkspaceOpening.m the Windows linker finds the NSException
+ * type info defined twice. */
+- (void)disconnectDaemons
+{
+  id fswatcher = [fswatcherLink proxy];
+
+  if (fswatcher != nil) {
+    NS_DURING
+      [fswatcher unregisterClient: (id <FSWClientProtocol>)self];
+    NS_HANDLER
+    NS_ENDHANDLER
+  }
+  [fswatcherLink disconnect];
+  [ddbdLink disconnect];
+  [mdextractorLink disconnect];
+}
+
 - (void)dealloc
 {
   [self disconnectDaemons];
