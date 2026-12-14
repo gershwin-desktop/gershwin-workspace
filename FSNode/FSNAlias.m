@@ -693,7 +693,7 @@ NSString * const FSNWorkspaceCreateAliasOperation =
     a->_parentName = [[mount lastPathComponent] copy];
   }
 
-  return a;
+  return [a autorelease];
 }
 
 + (FSNAlias *)aliasWithTargetPath:(NSString *)targetPath
@@ -740,7 +740,7 @@ NSString * const FSNWorkspaceCreateAliasOperation =
       a->_volumeMountPoint = [a->_volumeName copy];
     }
 
-  return a;
+  return [a autorelease];
 }
 
 - (instancetype)init
