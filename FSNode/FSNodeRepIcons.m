@@ -41,14 +41,7 @@
 #import "FSNAliasFile.h"
 #import "FSNMountTable.h"
 
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
+#import "GWFileSystemPath.h"
 
 /*
  *****************************************************************************

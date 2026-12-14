@@ -13,16 +13,9 @@
 static BOOL fsnaStoreForks(NSString *path, NSData *finderInfo,
 			   NSData *resourceFork);
 
-/* Seconds between 1904-01-01 (classic Mac epoch) and 1970-01-01. */
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
+#import "GWFileSystemPath.h"
 
+/* Seconds between 1904-01-01 (classic Mac epoch) and 1970-01-01. */
 #define MAC_EPOCH_OFFSET 2082844800u
 
 /* How deep below the last known ancestor the inode search may descend. */

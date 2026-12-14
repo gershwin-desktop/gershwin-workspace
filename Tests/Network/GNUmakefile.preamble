@@ -1,5 +1,5 @@
 GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
-ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Network
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Network -I../../GWMetadata
 
 # clang 19 / binutils 2.44 regression: the ABI 2.2 .objc_init section always
 # references the __objc_constant_string section bounds, but the linker only
