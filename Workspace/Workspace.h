@@ -29,10 +29,6 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWorkspace.h>
 
-#define NOEDIT 0
-#define NOXTERM 1
-
-
 @class NSWorkspace;
 @class FSNode;
 @class FSNodeRep;
