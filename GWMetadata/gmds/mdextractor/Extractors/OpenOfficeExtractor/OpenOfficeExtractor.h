@@ -31,7 +31,6 @@
 
 @interface OpenOfficeExtractor: NSObject <ExtractorsProtocol>
 {
-  GSXMLDocument *stylesheet;
   NSString *tempdir;
   NSString *unzcomm;
   

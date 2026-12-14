@@ -31,7 +31,6 @@
 
 @interface XmlExtractor: NSObject <ExtractorsProtocol>
 {
-  GSXMLDocument *stylesheet;  
   id extractor;
   
   NSFileManager *fm;

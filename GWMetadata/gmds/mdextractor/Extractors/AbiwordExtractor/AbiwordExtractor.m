@@ -24,37 +24,18 @@
 
 #include <AppKit/AppKit.h>
 #include "AbiwordExtractor.h"
-#include "../ExtractorWords.h"
+#include "../ExtractorXMLText.h"
 
 #define MAXFSIZE 600000
 
-static char *style = "<xsl:stylesheet "
-                      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" "
-                      "version=\"1.0\"> "
-                      "<xsl:output method=\"text\"/> "
-                      "</xsl:stylesheet>";
-
 
 @implementation AbiwordExtractor
-
-- (void)dealloc
-{
-  RELEASE (stylesheet);
-
-	[super dealloc];
-}
 
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {    
-    NSData *data = [NSData dataWithBytes: style length: strlen(style)];
-    GSXMLParser *parser = [GSXMLParser parserWithData: data];
-
-    [parser parse];
-    ASSIGN (stylesheet, [parser document]);
-    
     fm = [NSFileManager defaultManager];
 
     extractor = extr;
@@ -88,7 +69,7 @@ static char *style = "<xsl:stylesheet "
   NSMutableDictionary *mddict = [NSMutableDictionary dictionary];  
   GSXMLParser *parser = [GSXMLParser parserWithContentsOfFile: path];
   GSXMLDocument *doc = nil;
-  NSString *contents = nil;
+  NSDictionary *words = nil;
   NSDictionary *attrsdict = nil;
   BOOL success = NO;
   
@@ -101,20 +82,11 @@ static char *style = "<xsl:stylesheet "
       [mddict setObject: attrsdict forKey: @"attributes"];
     }
     
-    doc = [doc xsltTransform: stylesheet];
+    doc = [doc xsltTransform: ExtractorTextStylesheet()];
     
-    contents = [doc description];
-
-    if (contents && [contents length]) {
-      NSScanner *scanner = [NSScanner scannerWithString: contents];
-
-      if ([scanner scanString: @"<?xml" intoString: NULL]) {
-        if ([scanner scanUpToString: @"?>" intoString: NULL]) {
-          [scanner scanString: @"?>" intoString: NULL];
-        }
-      }
-
-      [mddict setObject: ExtractorWordsFromScanner(scanner) forKey: @"words"];
+    words = ExtractorWordsOfText(doc);
+    if (words) {
+      [mddict setObject: words forKey: @"words"];
     }
   }
             

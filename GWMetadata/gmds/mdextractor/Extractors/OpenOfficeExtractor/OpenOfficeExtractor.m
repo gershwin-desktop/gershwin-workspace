@@ -24,16 +24,10 @@
 
 #import <AppKit/AppKit.h>
 #import "OpenOfficeExtractor.h"
-#include "../ExtractorWords.h"
+#include "../ExtractorXMLText.h"
 #import "extractors.h"
 
 #define MAXFSIZE 600000
-
-static char *style = "<xsl:stylesheet "
-                      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" "
-                      "version=\"1.0\"> "
-                      "<xsl:output method=\"text\"/> "
-                      "</xsl:stylesheet>";
 
 
 @implementation OpenOfficeExtractor
@@ -42,7 +36,6 @@ static char *style = "<xsl:stylesheet "
 {
   RELEASE (tempdir);
   RELEASE (unzcomm);
-  RELEASE (stylesheet);
 
 	[super dealloc];
 }
@@ -52,12 +45,6 @@ static char *style = "<xsl:stylesheet "
   self = [super init];
   
   if (self) {    
-    NSData *data = [NSData dataWithBytes: style length: strlen(style)];
-    GSXMLParser *parser = [GSXMLParser parserWithData: data];
-
-    [parser parse];
-    ASSIGN (stylesheet, [parser document]);
-    
     fm = [NSFileManager defaultManager];
 
     tempdir = NSTemporaryDirectory();
@@ -118,26 +105,17 @@ static char *style = "<xsl:stylesheet "
   }
 
   if (parser && [parser parse]) { 
-    GSXMLDocument *doc = [[parser document] xsltTransform: stylesheet]; 
-    NSString *contents;
+    GSXMLDocument *doc = [[parser document] xsltTransform: ExtractorTextStylesheet()];
+    NSDictionary *words;
 
     if (doc == nil) {
       RELEASE (arp);
       return NO;
     }
     
-    contents = [doc description];
-
-    if (contents && [contents length]) {
-      NSScanner *scanner = [NSScanner scannerWithString: contents];
-
-      if ([scanner scanString: @"<?xml" intoString: NULL]) {
-        if ([scanner scanUpToString: @"?>" intoString: NULL]) {
-          [scanner scanString: @"?>" intoString: NULL];
-        }
-      }
-
-      [mddict setObject: ExtractorWordsFromScanner(scanner) forKey: @"words"];
+    words = ExtractorWordsOfText(doc);
+    if (words) {
+      [mddict setObject: words forKey: @"words"];
     }
   }
 
