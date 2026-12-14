@@ -50,8 +50,6 @@
 #define MAX_FILES_TO_OPEN_DIALOG 8
 
 
-BOOL isDotFile(NSString *path);
-NSString *pathSeparator(void);
 
 typedef BOOL (*boolIMP)(id, SEL, Class);
 static SEL memberSel = NULL;
@@ -806,7 +804,7 @@ static NSString *nibName = @"MDKWindow";
       }
     }
     
-    if ([path isEqual: pathSeparator()] == NO) {
+    if ([path isEqual: path_separator()] == NO) {
       [searchPaths addObject: path];      
     }    
 
@@ -1040,7 +1038,7 @@ static NSString *nibName = @"MDKWindow";
   }   
      
   [placesPopUp addItemWithTitle: NSLocalizedString(@"Computer", @"")];
-  [[placesPopUp lastItem] setRepresentedObject: pathSeparator()];
+  [[placesPopUp lastItem] setRepresentedObject: path_separator()];
 
   [placesPopUp addItemWithTitle: NSLocalizedString(@"Home", @"")];
   [[placesPopUp lastItem] setRepresentedObject: NSHomeDirectory()];
@@ -1718,42 +1716,3 @@ static NSString *nibName = @"MDKWindow";
 @end
 
 
-BOOL isDotFile(NSString *path)
-{
-  NSArray *components;
-  NSEnumerator *e;
-  NSString *c;
-  BOOL found;
-
-  if (path == nil)
-    return NO;
-
-  found = NO;
-  components = [path pathComponents];
-  e = [components objectEnumerator];
-  while ((c = [e nextObject]) && !found)
-    {
-      if (([c length] > 0) && ([c characterAtIndex:0] == '.'))
-	found = YES;
-    }
-
-  return found;  
-}
-
-
-NSString *pathSeparator(void)
-{
-  static NSString *separator = nil;
-
-  if (separator == nil) {
-    #if defined(__MINGW32__)
-      separator = @"\\";	
-    #else
-      separator = @"/";	
-    #endif
-
-    RETAIN (separator);
-  }
-
-  return separator;
-}

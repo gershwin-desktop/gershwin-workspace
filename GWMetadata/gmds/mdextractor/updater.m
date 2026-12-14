@@ -576,7 +576,7 @@ do { \
               NSMutableDictionary *d = [lostPaths objectAtIndex: i];
               NSString *lost = [d objectForKey: @"path"];
 
-              if (subPathOfPath(oldpath, lost)) {
+              if (isSubpathOfPath(oldpath, lost)) {
                 unsigned pos = [lost rangeOfString: oldpath].length +1;
                 NSString *part = [lost substringFromIndex: pos];
                 NSString *newpath = [path stringByAppendingPathComponent: part];          
@@ -971,7 +971,7 @@ do { \
       dirpos--;
         
       for (i = 0; i < count; i++) {
-        if (subPathOfPath(dir, [directories objectAtIndex: i])) {
+        if (isSubpathOfPath(dir, [directories objectAtIndex: i])) {
           [directories removeObjectAtIndex: i];
           count--;
           if (dirpos >= i) {

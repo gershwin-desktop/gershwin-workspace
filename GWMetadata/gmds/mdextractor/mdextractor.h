@@ -30,6 +30,7 @@
 #include "SQLite.h"
 #include "DBKPathsTree.h"
 #include "Extractors/ExtractorsProtocol.h"
+#import "FSNFunctions.h"
 
 @class GMDSIndexablePath;
 
@@ -312,11 +313,6 @@
 
 void setUpdating(BOOL value);
 
-BOOL isDotFile(NSString *path);
-
-BOOL subPathOfPath(NSString *p1, NSString *p2);
-
-NSString *path_separator(void);
 
 #endif // MDEXTRACTOR_H
 

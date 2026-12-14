@@ -63,22 +63,6 @@ i = 0; \
 
 @end 
 
-BOOL subPathOfPath(NSString *p1, NSString *p2)
-{
-  int l1 = [p1 length];
-  int l2 = [p2 length];  
-
-  if ((l1 > l2) || ([p1 isEqual: p2])) {
-    return NO;
-  } else if ([[p2 substringToIndex: l1] isEqual: p1]) {
-    if ([[p2 pathComponents] containsObject: [p1 lastPathComponent]]) {
-      return YES;
-    }
-  }
-
-  return NO;
-}
-
 NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, CGFloat scale)
 {
   NSMutableArray *open = [NSMutableArray arrayWithCapacity: [otherwins count]];

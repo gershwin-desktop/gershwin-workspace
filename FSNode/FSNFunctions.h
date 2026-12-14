@@ -64,6 +64,10 @@ NSString *path_separator(void);
 
 BOOL isSubpathOfPath(NSString *p1, NSString *p2);
 
+/* Whether any component of path starts with a dot, which hides it and
+ * keeps it out of the metadata index. */
+BOOL isDotFile(NSString *path);
+
 BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2);
 
 NSDragOperation dragOperationForCurrentModifierFlags(void);

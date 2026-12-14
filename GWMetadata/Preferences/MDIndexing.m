@@ -28,9 +28,7 @@
 #import "CategoriesEditor.h"
 #import "StartAppWin.h"
 
-BOOL subPathOfPath(NSString *p1, NSString *p2);
-
-BOOL isDotFile(NSString *path);
+#import "FSNFunctions.h"
 
 
 @implementation MDIndexing
@@ -285,7 +283,7 @@ return; \
       }
       
       for (i = 0; i < [indexedPaths count]; i++) {
-        if (subPathOfPath([indexedPaths objectAtIndex: i], path)) {
+        if (isSubpathOfPath([indexedPaths objectAtIndex: i], path)) {
           IND_ERR_RETURN (@"This path is a subpath of an already indexable path!");
         }
       }
@@ -293,7 +291,7 @@ return; \
       for (i = 0; i < [excludedPaths count]; i++) {
         NSString *exclpath = [excludedPaths objectAtIndex: i];
         
-        if ([path isEqual: exclpath] || subPathOfPath(exclpath, path)) {
+        if ([path isEqual: exclpath] || isSubpathOfPath(exclpath, path)) {
           IND_ERR_RETURN (@"This path is excluded from the indexable paths!");
         }
       }
@@ -378,7 +376,7 @@ return; \
       }
     
       for (i = 0; i < [indexedPaths count]; i++) {
-        if (subPathOfPath([indexedPaths objectAtIndex: i], path)) {
+        if (isSubpathOfPath([indexedPaths objectAtIndex: i], path)) {
           valid = YES;
           break;  
         }
@@ -393,7 +391,7 @@ return; \
       }
       
       for (i = 0; i < [excludedPaths count]; i++) {
-        if (subPathOfPath([excludedPaths objectAtIndex: i], path)) {
+        if (isSubpathOfPath([excludedPaths objectAtIndex: i], path)) {
           EXCL_ERR_RETURN (@"This path is a subpath of an already excluded path!");
         }
       }
@@ -401,7 +399,7 @@ return; \
       for (i = 0; i < [indexedPaths count]; i++) {
         NSString *idxpath = [indexedPaths objectAtIndex: i];
         
-        if ([path isEqual: idxpath] || subPathOfPath(path, idxpath)) {
+        if ([path isEqual: idxpath] || isSubpathOfPath(path, idxpath)) {
           EXCL_ERR_RETURN (@"This path would exclude a path defined as indexable!");
         }
       }
@@ -1092,42 +1090,4 @@ return; \
 
 @end
 
-
-BOOL subPathOfPath(NSString *p1, NSString *p2)
-{
-  int l1 = [p1 length];
-  int l2 = [p2 length];  
-
-  if ((l1 > l2) || ([p1 isEqual: p2])) {
-    return NO;
-  } else if ([[p2 substringToIndex: l1] isEqual: p1]) {
-    if ([[p2 pathComponents] containsObject: [p1 lastPathComponent]]) {
-      return YES;
-    }
-  }
-
-  return NO;
-}
-
-BOOL isDotFile(NSString *path)
-{
-  NSArray *components;
-  NSEnumerator *e;
-  NSString *c;
-  BOOL found;
-
-  if (path == nil)
-    return NO;
-
-  found = NO;
-  components = [path pathComponents];
-  e = [components objectEnumerator];
-  while ((c = [e nextObject]) && !found)
-    {
-      if (([c length] > 0) && ([c characterAtIndex:0] == '.'))
-	found = YES;
-    }
-
-  return found;  
-}
 

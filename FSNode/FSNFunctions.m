@@ -309,6 +309,20 @@ BOOL isSubpathOfPath(NSString *p1, NSString *p2)
   return [p2 hasPrefix: prefix];
 }
 
+BOOL isDotFile(NSString *path)
+{
+  NSString *component;
+
+  for (component in [path pathComponents])
+    {
+      if ([component hasPrefix: @"."])
+        {
+          return YES;
+        }
+    }
+  return NO;
+}
+
 BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2)
 {
   struct stat s1, s2;

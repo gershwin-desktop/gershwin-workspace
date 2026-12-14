@@ -1496,7 +1496,7 @@ do { \
 
 - (BOOL)acceptsSubpath:(NSString *)subpath
 {
-  if (subPathOfPath(path, subpath)) {
+  if (isSubpathOfPath(path, subpath)) {
     return ([self subpathWithPath: subpath] == nil);
   }
   
@@ -1682,58 +1682,3 @@ void setUpdating(BOOL value)
   updating = value;
 }
 
-BOOL isDotFile(NSString *path)
-{
-  NSArray *components;
-  NSEnumerator *e;
-  NSString *c;
-  BOOL found;
-
-  if (path == nil)
-    return NO;
-
-  found = NO;
-  components = [path pathComponents];
-  e = [components objectEnumerator];
-  while ((c = [e nextObject]) && !found)
-    {
-      if (([c length] > 0) && ([c characterAtIndex:0] == '.'))
-	found = YES;
-    }
-
-  return found;  
-}
-
-
-BOOL subPathOfPath(NSString *p1, NSString *p2)
-{
-  int l1 = [p1 length];
-  int l2 = [p2 length];  
-
-  if ((l1 > l2) || ([p1 isEqual: p2])) {
-    return NO;
-  } else if ([[p2 substringToIndex: l1] isEqual: p1]) {
-    if ([[p2 pathComponents] containsObject: [p1 lastPathComponent]]) {
-      return YES;
-    }
-  }
-
-  return NO;
-}
-
-NSString *path_separator(void)
-{
-  static NSString *separator = nil;
-
-  if (separator == nil) {
-    #if defined(__MINGW32__)
-      separator = @"\\";	
-    #else
-      separator = @"/";	
-    #endif
-
-    RETAIN (separator);
-  }
-
-  return separator;
-}

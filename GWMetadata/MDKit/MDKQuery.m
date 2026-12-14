@@ -26,12 +26,11 @@
 #import "MDKQueryManager.h"
 #include "SQLite.h"
 #import "FSNode.h"
+#import "FSNFunctions.h"
 
 static NSArray *attrNames = nil;
 static NSDictionary *attrInfo = nil;
 
-static NSString *path_sep(void);
-BOOL subPathOfPath(NSString *p1, NSString *p2);
 
 static NSArray *basesetAttributes(void)
 {
@@ -1961,23 +1960,6 @@ enum {
 @end
 
 
-static NSString *path_sep(void)
-{
-  static NSString *separator = nil;
-
-  if (separator == nil) {
-    #if defined(__MINGW32__)
-      separator = @"\\";	
-    #else
-      separator = @"/";	
-    #endif
-
-    RETAIN (separator);
-  }
-
-  return separator;
-}
-
 NSString *MDKSQLForPathsInside(NSString *column, NSArray *paths)
 {
   NSMutableString *sql = [NSMutableString stringWithString: @"("];
@@ -1986,7 +1968,7 @@ NSString *MDKSQLForPathsInside(NSString *column, NSArray *paths)
   for (i = 0; i < [paths count]; i++) {
     NSString *path = [paths objectAtIndex: i];
     NSString *inside = [stringForGlob(path) stringByAppendingFormat: @"%@*",
-                                                                     stringForGlob(path_sep())];
+                                                                     stringForGlob(path_separator())];
 
     [sql appendFormat: @"%@(%@ = '%@' OR %@ GLOB '%@') ",
          (i > 0) ? @"OR " : @"", column, stringForQuery(path),
@@ -1997,18 +1979,3 @@ NSString *MDKSQLForPathsInside(NSString *column, NSArray *paths)
   return sql;
 }
 
-BOOL subPathOfPath(NSString *p1, NSString *p2)
-{
-  NSUInteger l1 = [p1 length];
-  NSUInteger l2 = [p2 length];  
-
-  if ((l1 > l2) || ([p1 isEqual: p2])) {
-    return NO;
-  } else if ([[p2 substringToIndex: l1] isEqual: p1]) {
-    if ([[p2 pathComponents] containsObject: [p1 lastPathComponent]]) {
-      return YES;
-    }
-  }
-
-  return NO;
-}

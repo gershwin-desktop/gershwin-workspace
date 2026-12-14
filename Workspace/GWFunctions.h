@@ -70,7 +70,6 @@ toPoint: NSMakePoint(x2, y2)]; \
 #define ICNMAX 48
 #endif
 
-BOOL subPathOfPath(NSString *p1, NSString *p2);
 
 /* The content rect a folder window with no place of its own opens in (see
  * GWCascadedWindowRect), among the windows otherwins.  proposedRect's size
