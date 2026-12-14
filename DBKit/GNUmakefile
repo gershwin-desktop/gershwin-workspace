@@ -25,6 +25,7 @@ DBKFixLenRecordsFile.h \
 DBKVarLenRecordsFile.h \
 DBKPathsTree.h \
 DBKDaemon.h \
+DBKDaemonProtocols.h \
 DBKIndexingDefaults.h
 
 libDBKit_HEADER_FILES_DIR = .

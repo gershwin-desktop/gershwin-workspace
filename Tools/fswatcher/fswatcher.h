@@ -36,29 +36,7 @@
 #import <Foundation/Foundation.h>
 #include "DBKPathsTree.h"
 
-@protocol	FSWClientProtocol <NSObject>
-
-- (oneway void)watchedPathDidChange:(NSData *)dirinfo;
-
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)dirinfo;
-
-@end
-
-
-@protocol	FSWatcherProtocol
-
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global;
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          addWatcherForPath:(NSString *)path;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          removeWatcherForPath:(NSString *)path;
-
-@end
+#import "DBKDaemonProtocols.h"
 
 /* The events reported to the clients. */
 extern NSString * const GWWatchedPathDeleted;

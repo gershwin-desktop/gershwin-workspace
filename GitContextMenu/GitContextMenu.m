@@ -9,19 +9,7 @@
 #import "FSNFunctions.h"
 #import <AppKit/AppKit.h>
 
-/* fswatcher.h is not imported here (it pulls in DBKit internals); we only need
- * the two protocol names to type the DO proxy and our client conformance. */
-@protocol FSWatcherProtocol
-- (oneway void)registerClient:(id)client isGlobalWatcher:(BOOL)global;
-- (oneway void)unregisterClient:(id)client;
-- (oneway void)client:(id)client addWatcherForPath:(NSString *)path;
-- (oneway void)client:(id)client removeWatcherForPath:(NSString *)path;
-@end
-
-@protocol FSWClientProtocol <NSObject>
-- (oneway void)watchedPathDidChange:(NSData *)dirinfo;
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)info;
-@end
+#import "../DBKit/DBKDaemonProtocols.h"
 
 /* How long to wait after the last file-system event before recomputing the
  * badge.  A burst of changes (e.g. a build) collapses into a single git run

@@ -27,6 +27,7 @@
 #import "FinderModulesProtocol.h"
 #import "SearchModuleOrder.h"
 #import "DBKDaemon.h"
+#import "DBKDaemonProtocols.h"
 #import "FSNFunctions.h"
 #import "config.h"
 
@@ -39,13 +40,6 @@
 - (oneway void)nextResult:(NSString *)path;
 
 - (oneway void)endOfSearch;
-
-@end
-
-
-@protocol	DDBd
-
-- (NSString *)annotationsForPath:(NSString *)path;
 
 @end
 
@@ -301,7 +295,7 @@
     ddbd = DBKConnectToDaemon(@"ddbd", nil);
     if (ddbd) {
       RETAIN (ddbd);
-      [ddbd setProtocolForProxy: @protocol(DDBd)];
+      [ddbd setProtocolForProxy: @protocol(DDBdProtocol)];
     
       [[NSNotificationCenter defaultCenter] addObserver: self
 					       selector: @selector(ddbdConnectionDidDie:)

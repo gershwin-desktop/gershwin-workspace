@@ -51,44 +51,8 @@
 @class LowDiskWarn;
 @class GWFontWatcher;
 
-@protocol	FSWClientProtocol
-
-- (oneway void)watchedPathDidChange:(NSData *)dirinfo;
-
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)dirinfo;
-
-@end
-
-
-@protocol	FSWatcherProtocol
-
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global;
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          addWatcherForPath:(NSString *)path;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          removeWatcherForPath:(NSString *)path;
-
-@end
-
-
-@protocol	DDBdProtocol
-
-- (oneway void)removePath:(NSString *)path;
-
-- (NSString *)annotationsForPath:(NSString *)path;
-
-- (oneway void)setAnnotations:(NSString *)annotations
-                      forPath:(NSString *)path;
-
-- (oneway void)fileSystemDidChange:(NSData *)info;
-
-@end
-
+/* Not a link dependency on DBKit: only the daemons' protocols. */
+#import "../DBKit/DBKDaemonProtocols.h"
 
 @protocol	MDExtractorProtocol
 

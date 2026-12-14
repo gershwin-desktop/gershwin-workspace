@@ -27,24 +27,7 @@
 
 #import <Foundation/Foundation.h>
 
-@protocol	DDBdProtocol
-
-- (oneway void)removePath:(NSString *)path;
-
-- (NSArray *)userMetadataForPath:(NSString *)apath;
-
-- (NSString *)annotationsForPath:(NSString *)path;
-
-- (oneway void)setAnnotations:(NSString *)annotations
-                      forPath:(NSString *)path;
-
-- (NSTimeInterval)timestampOfPath:(NSString *)path;
-
-- (oneway void)fileSystemDidChange:(NSData *)info;
-
-- (oneway void)synchronize;
-
-@end
+#import "DBKDaemonProtocols.h"
 
     
 @interface DDBd: NSObject <DDBdProtocol>

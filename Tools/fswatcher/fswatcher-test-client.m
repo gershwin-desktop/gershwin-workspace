@@ -6,28 +6,7 @@
 
 #import <Foundation/Foundation.h>
 
-@protocol FSWClientProtocol
-
-- (oneway void)watchedPathDidChange:(NSData *)dirinfo;
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)dirinfo;
-
-@end
-
-@protocol FSWatcherProtocol
-
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global;
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                                addWatcherForPath:(NSString *)path;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                                removeWatcherForPath:(NSString *)path;
-
-@end
-
+#import "../../DBKit/DBKDaemonProtocols.h"
 
 @interface FSWatcherTestClient : NSObject <FSWClientProtocol>
 {

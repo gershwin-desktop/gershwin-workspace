@@ -34,37 +34,7 @@
 
 @class GMDSIndexablePath;
 
-@protocol	FSWClientProtocol
-
-- (oneway void)watchedPathDidChange:(NSData *)info;
-
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)info;
-
-@end
-
-
-@protocol	FSWatcherProtocol
-
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global;
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          addWatcherForPath:(NSString *)path;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          removeWatcherForPath:(NSString *)path;
-
-@end
-
-
-@protocol	DDBdProtocol
-
-- (NSArray *)userMetadataForPath:(NSString *)apath;
-
-@end
-
+#import "DBKDaemonProtocols.h"
 
 @interface GMDSExtractor: NSObject 
 {
