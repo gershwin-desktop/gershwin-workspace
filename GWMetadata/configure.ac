@@ -5,19 +5,15 @@ if test -z "$GNUSTEP_MAKEFILES"; then
   AC_MSG_ERROR([You must run the GNUstep initialization script first!])
 fi
 
-#--------------------------------------------------------------------
-# Use config.guess, config.sub and install-sh provided by gnustep-make
-#--------------------------------------------------------------------
 AC_CHECK_HEADERS(dir.h unistd.h)
 AC_CHECK_FUNCS(getpwnam getpwuid geteuid getlogin)
 
-AC_CONFIG_AUX_DIR([$GNUSTEP_MAKEFILES])
-
-
 #--------------------------------------------------------------------
-# Determine the host, build, and target systems
+# The kernel's name is all this script needs to know about the system.
+# A canonical system triplet would come from gnustep-make's config.guess,
+# which does not know every system Gershwin runs on (NextBSD).
 #--------------------------------------------------------------------
-AC_CANONICAL_TARGET([])
+system_name=`uname -s`
 
 #--------------------------------------------------------------------
 # Find sqlite
@@ -39,11 +35,11 @@ fi
 CPPFLAGS="$with_sqlite_include ${CPPFLAGS}"
 LDFLAGS="$with_sqlite_library -lsqlite3 ${LDFLAGS}"
 
-case "$target_os" in
-  freebsd* | openbsd* )	
+case "$system_name" in
+  FreeBSD | NextBSD | OpenBSD )
 	        CPPFLAGS="$CPPFLAGS -I/usr/local/include"
 		LDFLAGS="$LDFLAGS -L/usr/local/lib";;
-  netbsd*)	CPPFLAGS="$CPPFLAGS -I/usr/pkg/include"
+  NetBSD)	CPPFLAGS="$CPPFLAGS -I/usr/pkg/include"
 		LDFLAGS="$LDFLAGS -Wl,-R/usr/pkg/lib -L/usr/pkg/lib";;
 esac
 
@@ -102,8 +98,8 @@ AC_SUBST(SQLITE_INCLUDE_DIRS)
 #--------------------------------------------------------------------
 # We need PDFKit
 #--------------------------------------------------------------------
-case "$target_os" in
-  darwin*)
+case "$system_name" in
+  Darwin)
     AC_CHECK_PDFKIT_DARWIN(have_pdfkit=yes, have_pdfkit=no)
     ;;
   *)	
