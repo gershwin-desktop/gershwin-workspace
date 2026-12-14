@@ -621,8 +621,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
       if (fds[i] >= 0)
         continue;
 #endif
-      int result = kill(pids[i], 0);
-      if ((result != 0) && (errno != EPERM))
+      if (!GWProcessIsAlive(pids[i]))
         {
           [self _reportExitOfPID: pids[i]];
         }
