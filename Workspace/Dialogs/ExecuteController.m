@@ -31,6 +31,7 @@
 #import "ExecuteController.h"
 #import "CompletionField.h"
 #import "FSNode.h"
+#import "GWToolPath.h"
 
 
 @implementation ExecuteController
@@ -38,7 +39,6 @@
 - (void)dealloc
 {
   RELEASE (win);
-  RELEASE (pathsArr);
   [super dealloc];
 }
 
@@ -90,34 +90,13 @@
           return comm;
         }
     }
+  else if ([comm hasSuffix:@".app"])
+    {
+      return comm;
+    }
   else
     {
-      NSUInteger i;
-
-      // check if we suppose an application
-      if ([comm hasSuffix:@".app"])
-        {
-          return comm;
-        }
-      else
-        {
-          // we look for a standard tool or executable
-          for (i = 0; i < [pathsArr count]; i++)
-            {
-              NSString *basePath = [pathsArr objectAtIndex: i];
-              NSArray *contents = [fm directoryContentsAtPath: basePath];
-
-              if (contents && [contents containsObject: comm])
-                {
-                  NSString *fullPath = [basePath stringByAppendingPathComponent: comm];
-
-                  if ([fm isExecutableFileAtPath: fullPath])
-                    {
-                      return fullPath;
-                    }
-                }
-            }
-        }
+      return GWPathOfTool(comm);
     }
 
   return nil;

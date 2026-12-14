@@ -45,9 +45,6 @@
 
   IBOutlet CompletionField *cfield;
   NSInteger result;
-
-  NSArray *pathsArr;
-  NSFileManager *fm;
 }
 
 - (instancetype)initWithNibName:(NSString *)nibName NS_DESIGNATED_INITIALIZER;

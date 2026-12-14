@@ -198,5 +198,9 @@ t_GWTrashFlightWindow_TOOL_LIBS += -lFSNode -lgnustep-gui -lX11
 # t_GWTrashFlightFrame draws frames of the flight with FSNode's pictures.
 t_GWTrashFlightFrame_TOOL_LIBS += -lFSNode -lgnustep-gui
 
+# The Open With and Run dialogs resolve a typed tool name through GWToolPath.m.
+t_ExecuteControllerCommand_OBJC_FILES += ../../Workspace/GWToolPath.m
+t_ExecuteControllerCommand_TOOL_LIBS += -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

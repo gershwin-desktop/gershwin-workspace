@@ -33,7 +33,6 @@
 #import "AppearanceMetrics.h"
 #import "Workspace.h"
 #import "GWDetachedCommand.h"
-#import "GWToolPath.h"
 
 
 @implementation RunExternalController
@@ -211,16 +210,9 @@
       NSString *argsString = [[scanner string] substringFromIndex:[scanner scanLocation]];
       NSArray *args = [self parseArgumentsRespectingQuotes:argsString];
       NSString *checkedCommand = [self checkCommand: command];
-      if (!checkedCommand)
+      if (!checkedCommand && [[NSFileManager defaultManager] isExecutableFileAtPath:command])
         {
-          if ([[NSFileManager defaultManager] isExecutableFileAtPath:command])
-            {
-              checkedCommand = command;
-            }
-          else
-            {
-              checkedCommand = GWPathOfTool(command);
-            }
+          checkedCommand = command;
         }
       /* The user may have typed an unquoted path containing spaces (e.g.
        * "Brave Origin.app").  The first-token parse above split it at the
@@ -241,8 +233,6 @@
               if (!resolved
                   && [[NSFileManager defaultManager] isExecutableFileAtPath: candidate])
                 resolved = candidate;
-              if (!resolved)
-                resolved = GWPathOfTool(candidate);
               if (resolved)
                 {
                   checkedCommand = resolved;
