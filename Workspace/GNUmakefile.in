@@ -101,6 +101,7 @@ GWRecentFolders.m \
 Workspace.m \
 WorkspaceVolumes.m \
 WorkspaceServices.m \
+GWDaemonLink.m \
 WorkspaceMenus.m \
 WorkspaceOpening.m \
 AppDataTrash.m \

@@ -357,15 +357,13 @@ static void updateMenuTree(NSMenu *menu)
 
 - (void)dealloc
 {
-  if (fswatcher && [[(NSDistantObject *)fswatcher connectionForProxy] isValid]) {
-    [fswatcher unregisterClient: (id <FSWClientProtocol>)self];
-    DESTROY (fswatcher);
-  }
+  [self disconnectDaemons];
+  DESTROY (fswatcherLink);
+  DESTROY (ddbdLink);
+  DESTROY (mdextractorLink);
   [[NSDistributedNotificationCenter defaultCenter] removeObserver: self];
   [wsnc removeObserver: self];
   [[NSNotificationCenter defaultCenter] removeObserver: self];
-  DESTROY (ddbd);
-  DESTROY (mdextractor);
   RELEASE (gwProcessName);
   RELEASE (gwBundlePath);
   RELEASE (defEditor);
@@ -516,7 +514,6 @@ static void updateMenuTree(NSMenu *menu)
   [self createStandardUserDirectories];
   
   watchedPaths = [[NSCountedSet alloc] initWithCapacity: 1];
-  fswatcher = nil;
   fswnotifications = YES;
   [self connectFSWatcher];
     
@@ -593,10 +590,8 @@ static void updateMenuTree(NSMenu *menu)
   [[GWFileUndoStack sharedStack] setTrashPath: trashPath];
   [fsnodeRep setTrashPath: trashPath];
   
-  ddbd = nil;
   [self connectDDBd];
   
-  mdextractor = nil;
   if ([defaults boolForKey: @"GSMetadataIndexingEnabled"]) {
     [self connectMDExtractor];
   }
@@ -795,8 +790,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)app 
 {
-  NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
-  
 #define TEST_CLOSE(o, w) if ((o) && ([w isVisible])) [w close]
   
   if ([fileOpsManager operationsPending]) {
@@ -833,48 +826,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   TEST_CLOSE (prefController, [prefController myWin]);
   TEST_CLOSE (history, [history myWin]); 
 
-  if (fswatcher)
-    {
-      NSConnection *conn = [(NSDistantObject *)fswatcher connectionForProxy];
-  
-      if ([conn isValid])
-        {
-          [nc removeObserver: self
-                        name: NSConnectionDidDieNotification
-                      object: conn];
-          NS_DURING
-            [fswatcher unregisterClient: (id <FSWClientProtocol>)self];  
-          NS_HANDLER
-          NS_ENDHANDLER
-          DESTROY (fswatcher);
-        }
-    }
-
-  if (ddbd)
-    {
-      NSConnection *conn = [(NSDistantObject *)ddbd connectionForProxy];
-  
-      if (conn && [conn isValid])
-        {
-          [nc removeObserver: self
-                        name: NSConnectionDidDieNotification
-                      object: conn];
-          DESTROY (ddbd);
-        }
-    }
-
-  if (mdextractor)
-    {
-      NSConnection *conn = [(NSDistantObject *)mdextractor connectionForProxy];
-  
-      if (conn && [conn isValid])
-        {
-          [nc removeObserver: self
-                        name: NSConnectionDidDieNotification
-                      object: conn];
-          DESTROY (mdextractor);
-        }
-  }
+  [self disconnectDaemons];
   
   [lowDiskWarn stopMonitoring];
 
@@ -1452,9 +1404,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       [self _updateTrashContents];
     }
 
-    if (ddbd != nil) {
-      [ddbd fileSystemDidChange: [NSArchiver archivedDataWithRootObject: info]];
-    }
+    [[ddbdLink proxy] fileSystemDidChange: [NSArchiver archivedDataWithRootObject: info]];
     
     RELEASE (arp);
   } 

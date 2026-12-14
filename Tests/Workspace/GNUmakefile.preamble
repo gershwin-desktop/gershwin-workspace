@@ -205,4 +205,8 @@ t_ExecuteControllerCommand_OBJC_FILES += ../../Workspace/GWToolPath.m
 t_ExecuteControllerCommand_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # Link the in-tree libraries named here, not their installed copies.
+# t_GWDaemonLink includes the link it tests and runs the run loop until a
+# condition given as a block holds.
+t_GWDaemonLink_OBJCFLAGS += -fblocks
+
 include ../../InTreeLibraries.make

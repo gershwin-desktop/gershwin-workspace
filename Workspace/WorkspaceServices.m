@@ -13,330 +13,139 @@
 
 @implementation Workspace (Services)
 
+/* The daemons are started with --daemon so that they do not relaunch
+ * themselves, and --auto so that they stop once no client is left. */
+static NSArray *GWDaemonArguments(void)
+{
+  return [NSArray arrayWithObjects: @"--daemon", @"--auto", nil];
+}
+
 - (void)connectFSWatcher
 {
-  if (fswatcher == nil)
-  {
-    fswatcher = [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher" 
-                                                                  host: @""];
+  if (fswatcherLink == nil) {
+    fswatcherLink = [[GWDaemonLink alloc] initWithName: @"fswatcher"
+                                             arguments: GWDaemonArguments()
+                                              protocol: @protocol(FSWatcherProtocol)
+                                                  wait: 6.0
+                                                target: self
+                                              upAction: @selector(fswatcherLinkEnded:)
+                                            diedAction: @selector(fswatcherLinkDied:)];
+  }
+  [fswatcherLink connect];
+}
 
-    if (fswatcher == nil)
-    {
-      NSString *cmd;
-      NSMutableArray *arguments;
-      
-      cmd = [NSTask launchPathForTool: @"fswatcher"];
-      if (cmd == nil) {
-        NSLog(@"fswatcher tool not found; file system watching is unavailable");
-        return;
-      }
-      arguments = [NSMutableArray arrayWithCapacity:2];
-      [arguments addObject:@"--daemon"];
-      [arguments addObject:@"--auto"];  
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: arguments];
+/* Once fswatcher answers it is told every path watched so far, the ones
+ * asked for while it was starting included. */
+- (void)fswatcherLinkEnded:(GWDaemonLink *)link
+{
+  id fswatcher = [link proxy];
+  NSEnumerator *enumerator = [watchedPaths objectEnumerator];
+  NSString *path;
 
-      // Start a timer to poll for fswatcher availability
-      NSDictionary *info = [NSDictionary dictionaryWithObject:[NSDate dateWithTimeIntervalSinceNow: 6.0]
-                                                       forKey:@"deadline"];
-      [NSTimer scheduledTimerWithTimeInterval:0.2
-                                       target:self
-                                     selector:@selector(_probeFSWatcherTimer:)
-                                     userInfo:info
-                                      repeats:YES];
-    }
-    
-    if (fswatcher)
-    {
-      RETAIN (fswatcher);
-      [fswatcher setProtocolForProxy: @protocol(FSWatcherProtocol)];
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(fswatcherConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [fswatcher connectionForProxy]];
-                       
-	    [fswatcher registerClient: (id <FSWClientProtocol>)self 
-                isGlobalWatcher: NO];
-    } else {
-      fswnotifications = NO;
+  if (fswatcher == nil) {
+    fswnotifications = NO;
+    return;
+  }
+  [fswatcher registerClient: (id <FSWClientProtocol>)self isGlobalWatcher: NO];
+  fswnotifications = YES;
+  while ((path = [enumerator nextObject])) {
+    NSUInteger i;
+
+    for (i = 0; i < [watchedPaths countForObject: path]; i++) {
+      [fswatcher client: (id <FSWClientProtocol>)self addWatcherForPath: path];
     }
   }
 }
 
-- (void)fswatcherConnectionDidDie:(NSNotification *)notif
+- (void)fswatcherLinkDied:(GWDaemonLink *)link
 {
-  id connection = [notif object];
-
-  [[NSNotificationCenter defaultCenter] removeObserver: self
-	                    name: NSConnectionDidDieNotification
-	                  object: connection];
-
-  /* Defensive: only assert match if fswatcher is still valid */
-  if (fswatcher && [fswatcher connectionForProxy] == connection) {
-    RELEASE (fswatcher);
-    fswatcher = nil;
-  } else if (fswatcher) {
-    /* Mismatch or fswatcher already released; clean up anyway */
-    RELEASE (fswatcher);
-    fswatcher = nil;
-  } else {
-    /* fswatcher already nil; connection died notification is stale */
-    return;
-  }
-
   if (NSRunAlertPanel(nil,
-                    NSLocalizedString(@"The fswatcher connection died.\nDo you want to restart it?", @""),
-                    NSLocalizedString(@"Yes", @""),
-                    NSLocalizedString(@"No", @""),
-                    nil)) {
-    [self connectFSWatcher]; 
-    
-    if (fswatcher != nil) {
-      NSEnumerator *enumerator = [watchedPaths objectEnumerator];
-      NSString *path;
-      
-      while ((path = [enumerator nextObject])) {
-        unsigned count = [watchedPaths countForObject: path];
-        unsigned i;
-      
-        for (i = 0; i < count; i++) {
-          [fswatcher client: (id <FSWClientProtocol>)self addWatcherForPath: path];
-        }
-      }
-    }
-                   
+                      NSLocalizedString(@"The fswatcher connection died.\nDo you want to restart it?", @""),
+                      NSLocalizedString(@"Yes", @""),
+                      NSLocalizedString(@"No", @""),
+                      nil)) {
+    [self connectFSWatcher];
   } else {
     fswnotifications = NO;
     NSRunAlertPanel(nil,
                     NSLocalizedString(@"fswatcher notifications disabled!", @""),
                     NSLocalizedString(@"OK", @""),
-                    nil, 
-                    nil);  
+                    nil,
+                    nil);
   }
 }
 
 - (void)connectDDBd
 {
-  if (ddbd == nil)
-    {
-      ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-							       host: @""];
+  if (ddbdLink == nil) {
+    ddbdLink = [[GWDaemonLink alloc] initWithName: @"ddbd"
+                                        arguments: GWDaemonArguments()
+                                         protocol: @protocol(DDBdProtocol)
+                                             wait: 6.0
+                                           target: self
+                                         upAction: @selector(daemonLinkEnded:)
+                                       diedAction: @selector(ddbdLinkDied:)];
+  }
+  [ddbdLink connect];
+}
 
-      if (ddbd == nil)
-	{
-    NSString *cmd;
-    NSMutableArray *arguments;
-    cmd = [NSTask launchPathForTool: @"ddbd"];    
-    if (cmd == nil)
-      {
-        NSLog(@"ddbd tool not found; the desktop database is unavailable");
-        return;
-      }
-
-    arguments = [NSMutableArray arrayWithCapacity:2];
-    [arguments addObject:@"--daemon"];
-    [arguments addObject:@"--auto"];  
-    [NSTask launchedTaskWithLaunchPath: cmd arguments: arguments];
-
-    NSDictionary *info = [NSDictionary dictionaryWithObject:[NSDate dateWithTimeIntervalSinceNow: 6.0]
-                                                     forKey:@"deadline"];
-    [NSTimer scheduledTimerWithTimeInterval:0.2
-                                     target:self
-                                   selector:@selector(_probeDDBdTimer:)
-                                   userInfo:info
-                                    repeats:YES];
-	}
-    
-      if (ddbd)
-	{
-	  RETAIN (ddbd);
-	  [ddbd setProtocolForProxy: @protocol(DDBdProtocol)];
-    
-	  [[NSNotificationCenter defaultCenter] addObserver: self
-						   selector: @selector(ddbdConnectionDidDie:)
-						       name: NSConnectionDidDieNotification
-						     object: [ddbd connectionForProxy]];
-	}
-    }
-}  
-
-- (void)ddbdConnectionDidDie:(NSNotification *)notif
+/* ddbd and mdextractor need nothing done once they answer. */
+- (void)daemonLinkEnded:(GWDaemonLink *)link
 {
-  id connection = [notif object];
+}
 
-  [[NSNotificationCenter defaultCenter] removeObserver: self
-						  name: NSConnectionDidDieNotification
-						object: connection];
-
-  // Don't access [ddbd connectionForProxy] here - the connection is already dead
-  // and accessing the proxy can cause a segfault
-  RELEASE (ddbd);
-  ddbd = nil;
-  
+- (void)ddbdLinkDied:(GWDaemonLink *)link
+{
   NSRunAlertPanel(nil,
                   NSLocalizedString(@"ddbd connection died.", @""),
                   NSLocalizedString(@"OK", @""),
                   nil,
-                  nil);                
+                  nil);
 }
 
 - (NSString *)ddbdGetAnnotationsForPath:(NSString *)path
 {
-  if (ddbd != nil && [[(NSDistantObject *)ddbd connectionForProxy] isValid]) {
-    return [ddbd annotationsForPath: path];
-  }
-  
-  return nil;
+  return [[ddbdLink proxy] annotationsForPath: path];
 }
 
 - (void)connectMDExtractor
 {
-  if (mdextractor == nil) {
-    mdextractor = [NSConnection rootProxyForConnectionWithRegisteredName: @"mdextractor" 
-                                                                    host: @""];
-
-    if (mdextractor == nil) {
-	    NSString *cmd;
-      cmd = [NSTask launchPathForTool: @"mdextractor"];    
-      if (cmd == nil) {
-        NSLog(@"mdextractor tool not found; metadata extraction is unavailable");
-        return;
-      }
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: nil];
-
-      NSDictionary *info = [NSDictionary dictionaryWithObject:[NSDate dateWithTimeIntervalSinceNow: 8.0]
-                                                       forKey:@"deadline"];
-      [NSTimer scheduledTimerWithTimeInterval:0.2
-                                       target:self
-                                     selector:@selector(_probeMDExtractorTimer:)
-                                     userInfo:info
-                                      repeats:YES];
-    }
-    
-    if (mdextractor) {
-      [mdextractor setProtocolForProxy: @protocol(MDExtractorProtocol)];
-      RETAIN (mdextractor);
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(mdextractorConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [mdextractor connectionForProxy]];
-    }
+  if (mdextractorLink == nil) {
+    mdextractorLink = [[GWDaemonLink alloc] initWithName: @"mdextractor"
+                                               arguments: nil
+                                                protocol: @protocol(MDExtractorProtocol)
+                                                    wait: 8.0
+                                                  target: self
+                                                upAction: @selector(daemonLinkEnded:)
+                                              diedAction: @selector(mdextractorLinkDied:)];
   }
+  [mdextractorLink connect];
 }
 
-- (void)_probeFSWatcherTimer:(NSTimer *)timer
+- (void)mdextractorLinkDied:(GWDaemonLink *)link
 {
-  if (fswatcher) {
-    [timer invalidate];
-    return;
-  }
-  
-  NSDate *deadline = [[timer userInfo] objectForKey:@"deadline"];
-  fswatcher = [NSConnection rootProxyForConnectionWithRegisteredName:@"fswatcher" host:@""];
-  
-  if (fswatcher) {
-    [timer invalidate];
-    RETAIN(fswatcher);
-    [fswatcher setProtocolForProxy:@protocol(FSWatcherProtocol)];
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(fswatcherConnectionDidDie:)
-                                                 name:NSConnectionDidDieNotification
-                                               object:[fswatcher connectionForProxy]];
-    [fswatcher registerClient:(id <FSWClientProtocol>)self isGlobalWatcher:NO];
-    fswnotifications = YES;
-    
-    // Register all queued watchers
-    if ([watchedPaths count] > 0) {
-      NSEnumerator *enumerator = [watchedPaths objectEnumerator];
-      NSString *path;
-      
-      while ((path = [enumerator nextObject])) {
-        unsigned count = [watchedPaths countForObject: path];
-        unsigned i;
-      
-        for (i = 0; i < count; i++) {
-          [fswatcher client: (id <FSWClientProtocol>)self addWatcherForPath: path];
-        }
-      }
-    }
-    
-    return;
-  }
-  
-  if ([[NSDate date] compare:deadline] != NSOrderedAscending) {
-    [timer invalidate];
-    fswnotifications = NO;
-  }
-}
-
-- (void)_probeDDBdTimer:(NSTimer *)timer
-{
-  if (ddbd) {
-    [timer invalidate];
-    return;
-  }
-  NSDate *deadline = [[timer userInfo] objectForKey:@"deadline"];
-  ddbd = [NSConnection rootProxyForConnectionWithRegisteredName:@"ddbd" host:@""];
-  if (ddbd) {
-    [timer invalidate];
-    RETAIN(ddbd);
-    [ddbd setProtocolForProxy:@protocol(DDBdProtocol)];
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(ddbdConnectionDidDie:)
-                                                 name:NSConnectionDidDieNotification
-                                               object:[ddbd connectionForProxy]];
-    return;
-  }
-  if ([[NSDate date] compare:deadline] != NSOrderedAscending) {
-    [timer invalidate];
-  }
-}
-
-- (void)_probeMDExtractorTimer:(NSTimer *)timer
-{
-  if (mdextractor) {
-    [timer invalidate];
-    return;
-  }
-  NSDate *deadline = [[timer userInfo] objectForKey:@"deadline"];
-  mdextractor = [NSConnection rootProxyForConnectionWithRegisteredName:@"mdextractor" host:@""];
-  if (mdextractor) {
-    [timer invalidate];
-    [mdextractor setProtocolForProxy:@protocol(MDExtractorProtocol)];
-    RETAIN(mdextractor);
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(mdextractorConnectionDidDie:)
-                                                 name:NSConnectionDidDieNotification
-                                               object:[mdextractor connectionForProxy]];
-    return;
-  }
-  if ([[NSDate date] compare:deadline] != NSOrderedAscending) {
-    [timer invalidate];
-  }
-}
-
-- (void)mdextractorConnectionDidDie:(NSNotification *)notif
-{
-  id connection = [notif object];
-
-  [[NSNotificationCenter defaultCenter] removeObserver: self
-						  name: NSConnectionDidDieNotification
-						object: connection];
-
-  // Don't access [mdextractor connectionForProxy] here - the connection is already dead
-  // and accessing the proxy can cause a segfault
-  RELEASE (mdextractor);
-  mdextractor = nil;
-
   if (NSRunAlertPanel(nil,
-		      NSLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?", @""),
-		      NSLocalizedString(@"Yes", @""),
-		      NSLocalizedString(@"No", @""),
-		      nil))
-       {
-      [self connectMDExtractor];
-    }
+                      NSLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?", @""),
+                      NSLocalizedString(@"Yes", @""),
+                      NSLocalizedString(@"No", @""),
+                      nil)) {
+    [self connectMDExtractor];
+  }
+}
+
+- (void)disconnectDaemons
+{
+  id fswatcher = [fswatcherLink proxy];
+
+  if (fswatcher != nil) {
+    NS_DURING
+      [fswatcher unregisterClient: (id <FSWClientProtocol>)self];
+    NS_HANDLER
+    NS_ENDHANDLER
+  }
+  [fswatcherLink disconnect];
+  [ddbdLink disconnect];
+  [mdextractorLink disconnect];
 }
 
 - (void)addWatcherForPath:(NSString *)path
@@ -344,15 +153,12 @@
   // Always add to watchedPaths first - this queues it for later registration if fswatcher isn't available yet
   [watchedPaths addObject: path];
   
-  // Only attempt to register with fswatcher if notifications are enabled
+  /* While fswatcher starts the path waits in watchedPaths, which it is
+   * told once it answers. */
   if (fswnotifications) {
     [self connectFSWatcher];
-    if (fswatcher && [[(NSDistantObject *)fswatcher connectionForProxy] isValid]) {
-      [fswatcher client: (id <FSWClientProtocol>)self addWatcherForPath: path];
-    }
+    [[fswatcherLink proxy] client: (id <FSWClientProtocol>)self addWatcherForPath: path];
   }
-  // If fswnotifications is NO, the path is queued in watchedPaths and will be 
-  // registered when fswatcher becomes available via _probeFSWatcherTimer
 }
 
 - (void)removeWatcherForPath:(NSString *)path
@@ -361,9 +167,7 @@
 
   if (fswnotifications) {
     [self connectFSWatcher];
-    if (fswatcher && [[(NSDistantObject *)fswatcher connectionForProxy] isValid]) {
-      [fswatcher client: (id <FSWClientProtocol>)self removeWatcherForPath: path];
-    }
+    [[fswatcherLink proxy] client: (id <FSWClientProtocol>)self removeWatcherForPath: path];
   }
 }
 

@@ -53,6 +53,7 @@
 
 /* Not a link dependency on DBKit: only the daemons' protocols. */
 #import "../DBKit/DBKDaemonProtocols.h"
+#import "GWDaemonLink.h"
 
 /* The protocol of the remote dnd source */
 @protocol GWRemoteFilesDraggingInfo
@@ -70,12 +71,12 @@
   /* File > Move to Trash, which is Put Back for items in the Trash. */
   id trashMenuItem;
   
-  id fswatcher;
+  GWDaemonLink *fswatcherLink;
   BOOL fswnotifications;
   NSCountedSet *watchedPaths;
   
-  id ddbd;
-  id mdextractor;
+  GWDaemonLink *ddbdLink;
+  GWDaemonLink *mdextractorLink;
   
   PrefController *prefController;
   NSPanel *infoPanel;
@@ -613,17 +614,14 @@
 
 - (void)connectFSWatcher;
 
-- (void)fswatcherConnectionDidDie:(NSNotification *)notif;
-
 - (void)connectDDBd;
-
-- (void)ddbdConnectionDidDie:(NSNotification *)notif;
 
 - (NSString *)ddbdGetAnnotationsForPath:(NSString *)path;
 
 - (void)connectMDExtractor;
 
-- (void)mdextractorConnectionDidDie:(NSNotification *)notif;
+/* Leaves every daemon, telling fswatcher to forget Workspace first. */
+- (void)disconnectDaemons;
 
 - (void)addWatcherForPath:(NSString *)path;
 
