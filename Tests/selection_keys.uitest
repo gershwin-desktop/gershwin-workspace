@@ -1,0 +1,42 @@
+#!/usr/bin/env run_uitest
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# The keys the icon and list views share select the same way in both:
+# typing the start of a name selects that item, Tab moves on to the next
+# name, Page Down only scrolls, and File > Duplicate then copies what the
+# keys selected.  The list shows the names without their extensions.
+#
+# Run with: run_uitest Tests/selection_keys.uitest
+activate application "Workspace"
+
+shell "rm -rf /tmp/uitest-keys-${home} && mkdir -p /tmp/uitest-keys-${home} && touch /tmp/uitest-keys-${home}/alpha.txt /tmp/uitest-keys-${home}/beta.txt /tmp/uitest-keys-${home}/gamma.txt"
+select menu "Go/Go to Folder..."
+wait until modal
+type "/tmp/uitest-keys-${home}"
+press Return
+wait until window "uitest-keys-${home}" timeout 15s
+
+select menu "View/as Icons"
+wait until "beta.txt" in window "uitest-keys-${home}"
+type "be"
+press Tab
+press Page_Down
+select menu "File/Duplicate"
+wait until "gamma copy.txt" in window "uitest-keys-${home}" timeout 15s
+assert not exists "beta copy.txt"
+
+select menu "View/as List"
+wait until "alpha" in window "uitest-keys-${home}"
+type "al"
+press Tab
+press Page_Down
+select menu "File/Duplicate"
+wait until "beta copy" in window "uitest-keys-${home}" timeout 15s
+assert not exists "alpha copy"
+
+select menu "View/as Icons"
+close window "uitest-keys-${home}"
+wait until not exists window "uitest-keys-${home}"
+shell "rm -rf /tmp/uitest-keys-${home}"
+
+log "typing, Tab and paging select alike in the icon and list views"

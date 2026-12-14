@@ -59,40 +59,23 @@
   // X11 atom-based spatial path for WM titlebar popup
   GWX11SpatialPath *_x11Path;
 
-  /* CONTENT rect (GNUstep bottom-left coords) to re-apply after the window is
-   * mapped.  The setFrame: in init runs before the WM has framed the window,
-   * when _NET_FRAME_EXTENTS is not yet available, so GNUstep guesses the
-   * decoration size; activate waits for the WM's real extents, converts to the
-   * full frame with them, and calls setFrame: - which is then exact and keeps
-   * GNUstep's frame bookkeeping in sync with the real X client. */
-  NSRect pendingRestoreFrame;
-  BOOL hasPendingRestoreFrame;
-
-  /* Set when the folder opened without stored geometry: it is then arranged
-   * once, before it is first shown. */
-  BOOL arrangeLogicallyPending;
 }
 
 - (id)initForNode:(FSNode *)node
          inWindow:(GWViewerWindow *)win
          showType:(NSString *)stype
     showSelection:(BOOL)showsel;
-- (FSNode *)baseNode;
 - (NSString *)defaultsKey;
 - (BOOL)isShowingNode:(FSNode *)anode;
 - (BOOL)isShowingPath:(NSString *)apath;
 - (void)createSubviews;
 - (void)unloadFromNode:(FSNode *)anode;
-- (GWViewerWindow *)win;
 - (GWViewType)viewType;
-- (BOOL)isRootViewer;
 - (NSNumber *)rootViewerKey;
 - (BOOL)isSpatial;
-- (int)vtype;
 
 - (void)activate;
 - (void)invalidate;
-- (void)unselectAllReps;
 - (void)selectionChanged:(NSArray *)newsel;
 - (void)multipleNodeViewDidSelectSubNode:(FSNode *)node;
 - (void)setSelectableNodesRange:(NSRange)range;
@@ -103,17 +86,14 @@
 - (void)columnsWidthChanged:(NSNotification *)notification;
 
 - (void)updateDefaults;
-- (void)applyContentBackgroundColor;
 
 // DS_Store file watching for interoperability
 - (void)setupDSStoreWatcher;
 - (void)teardownDSStoreWatcher;
 - (void)reapplyDSStoreSettings;
 - (void)applyDSStoreSettingsIncludingScrollPosition:(BOOL)restoreScroll;
-- (BOOL)isStatusBarShown;
 - (void)setStatusBarShown:(BOOL)shown;
 - (DSStoreInfo *)dsStoreInfo;
-- (GWViewSettingsManager *)settingsManager;
 
 @end
 
@@ -126,9 +106,5 @@
 - (void)openSelectionInNewViewer:(BOOL)newv;
 - (void)setViewerBehaviour:(id)sender;
 - (void)setViewerType:(id)sender;
-- (void)setExtendedShownType:(id)sender;
-- (void)selectAllInViewer;
-- (void)showTerminal;
-- (BOOL)validateItem:(id)menuItem;
 
 @end

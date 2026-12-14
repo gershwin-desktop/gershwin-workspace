@@ -22,6 +22,19 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 
+/* The clear border, in points, around the icons in a picture that travels
+ * in a window of its own.  A compositor that finds a window's edges opaque
+ * draws a shadow around its whole rectangle, and an icon that fills its
+ * square reached the edges of a window just as big. */
+extern const CGFloat FSNDragImageMargin;
+
+/* The icons as they look in their view, side by side as they stand there,
+ * with FSNDragImageMargin of clear space around them: the picture that
+ * travels with the pointer when they are dragged, shaped for a window of
+ * its own.  @p group, when not NULL, receives the rect the picture covers
+ * in their view. */
+NSImage *FSNDragImageOfIcons(NSArray *icons, NSRect *group);
+
 @interface FSNIconDragSession : NSObject <NSDraggingInfo>
 {
   NSWindow *sourceWindow;
@@ -43,6 +56,9 @@
 
   NSArray *windowOrder;
   NSTimeInterval windowOrderTime;
+
+  NSCursor *shownCursor;
+  BOOL carried;
 }
 
 /* grabPoint is where the pointer took hold of the icons, in the window's
@@ -81,11 +97,24 @@
  * machinery: the picture goes. */
 - (void)finish;
 
-/* Takes the icons out of sight, while their files are moved away by a drop
- * elsewhere. */
+/* Takes the icons out of sight: they travel in the picture while they are
+ * dragged, and stay away while their files are moved by a drop elsewhere. */
 - (void)hideIcons;
 
+/* Brings them back where they stand, or where the move put them. */
+- (void)showIcons;
+
+/* What letting go now would do, shown by the pointer: a copy or a link is
+ * announced, a move is what dragging means and needs no sign.  While the
+ * icons are carried, a copy or a link leaves them in their places, as the
+ * drop would. */
+- (void)showOperation:(NSDragOperation)operation;
+
 - (BOOL)isAway;
+
+/* What letting go away from the source view would do, as the view under the
+ * pointer last answered; NSDragOperationNone over nothing that takes it. */
+- (NSDragOperation)operation;
 
 /* Let go away from the source view.  Returns whether the window under the
  * pointer took the drop. */

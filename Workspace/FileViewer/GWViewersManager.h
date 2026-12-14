@@ -32,21 +32,18 @@
 #define SPATIAL  1
 
 @class Workspace;
+@class DSStoreInfo;
 @class History;
 
 @interface GWViewersManager : NSObject
 {
   NSMutableArray *viewers;
-  NSMutableArray *rootViewersKeys;
   BOOL orderingViewers;
   Workspace *gworkspace;
   History *historyWindow;
-  NSMutableArray *spatialViewersHistory;
-  int spvHistoryPos;
   BOOL settingHistoryPath;
   NSHelpManager *helpManager;
   NSAttributedString *bviewerHelp;
-  NSAttributedString *sviewerHelp;
   NSNotificationCenter *nc;
 }
 
@@ -56,9 +53,6 @@
 - (void)showViewers;
 
 - (id)showRootViewer;
-
-- (void)selectRepOfNode:(FSNode *)node
-          inViewerWithBaseNode:(FSNode *)base;
 
 - (void)selectRepsOfNodes:(NSArray *)nodes
           inViewerWithBaseNode:(FSNode *)base;
@@ -101,10 +95,6 @@
 - (id)rootViewer;
 
 - (NSNumber *)nextRootViewerKey;
-
-- (int)typeOfViewerForNode:(FSNode *)node;
-
-- (id)parentOfSpatialViewer:(id)aviewer;
 
 - (void)closeViewersForUnmountedPath:(NSString *)unmountedPath;
 
@@ -216,6 +206,10 @@
          asFolder:(BOOL)asFolder;
 
 - (void)updateDefaults;
+
+/* The folder settings read to open a window on path, handed over once to
+ * the window being made for it; nil when there are none. */
+- (DSStoreInfo *)takeSettingsReadForPath:(NSString *)path;
 
 @end
 

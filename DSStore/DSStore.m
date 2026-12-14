@@ -10,13 +10,6 @@
 // Global verbose flag for debug output
 BOOL gDSStoreVerbose = NO;
 
-// Byte order conversion macros for GNUstep
-#define CFSwapInt32BigToHost(x) NSSwapBigIntToHost(x)
-#define CFSwapInt16BigToHost(x) NSSwapBigShortToHost(x)
-
-// Constants from .DS_Store format specification
-#define DSDB_MAGIC 0x44534442  // "DSDB"
-
 @interface DSStore (Private)
 - (NSMutableDictionary *)_lsvpDict;
 - (void)_setLsvpDict:(NSMutableDictionary *)d;
@@ -211,6 +204,7 @@ NSString * const DSStoreCommentErrorDomain = @"DSStoreCommentErrorDomain";
 
     // The B-tree root address points to another block in the offset table
     // If rootAddress >= offsetCount, it's likely an offset relative to DSDB block
+    DSBuddyBlock *btreeBlock;
     if (rootAddress < [offsets count]) {
         // Root address is a block number
         uint32_t btreeAddr = [[offsets objectAtIndex:rootAddress] unsignedIntValue];
@@ -224,45 +218,24 @@ NSString * const DSStoreCommentErrorDomain = @"DSStoreCommentErrorDomain";
         /* A node holds the whole block after the 4-byte file prefix, as
          * -save writes it; reading 4 bytes less cut off the last record of
          * a full node and failed the whole load. */
-        DSBuddyBlock *btreeBlock = [_allocator blockAtOffset:btreeOffset + 4 size:btreeSize];
-        if (!btreeBlock) {
-            return NO;
-        }
-        
-        @try {
-            [self readBTreeNode:btreeBlock];
-            _isLoaded = YES;
-            [btreeBlock close];
-            return YES;
-        }
-        @catch (NSException *exception) {
-            [btreeBlock close];
-            return NO;
-        }
+        btreeBlock = [_allocator blockAtOffset:btreeOffset + 4 size:btreeSize];
     } else {
-        // Root address is relative to DSDB block
-        // Seek to rootAddress within DSDB block data 
-        NSUInteger btreeOffset = dsdbOffset + 4 + rootAddress;
-        NSUInteger btreeSize = pageSize;  // Use pageSize from DSDB
-        
-        
-        // Read B-tree data
-        DSBuddyBlock *btreeBlock = [_allocator blockAtOffset:btreeOffset size:btreeSize - 4];
-        if (!btreeBlock) {
-            return NO;
-        }
-        
-        @try {
-            [self readBTreeNode:btreeBlock];
-            _isLoaded = YES;
-            [btreeBlock close];
-            return YES;
-        }
-        @catch (NSException *exception) {
-            [btreeBlock close];
-            return NO;
-        }
+        // Root address is relative to the DSDB block's data
+        btreeBlock = [_allocator blockAtOffset:dsdbOffset + 4 + rootAddress size:pageSize - 4];
     }
+    if (!btreeBlock) {
+        return NO;
+    }
+
+    BOOL read = NO;
+    @try {
+        [self readBTreeNode:btreeBlock];
+        _isLoaded = read = YES;
+    }
+    @catch (NSException *exception) {
+    }
+    [btreeBlock close];
+    return read;
 }
 
 /* A value length that runs past its b-tree node means the store is corrupt;
@@ -332,6 +305,18 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
                                             value:value] autorelease];
 }
 
+/* A node holds at least one byte per record it claims: one that runs out
+ * first is corrupt, and with a count in the billions reading on would spin
+ * for minutes over nothing. */
+static void requireRecordInNode(DSBuddyBlock *block, uint32_t index, uint32_t count)
+{
+    if ([block bytesLeft] == 0) {
+        [NSException raise:NSInternalInconsistencyException
+                    format:@"DSStore: node claims %u records but ends after %u",
+                           count, index];
+    }
+}
+
 - (void)readBTreeNode:(DSBuddyBlock *)block
 {
     uint32_t nextNode = [block readUInt32];
@@ -345,6 +330,7 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
      * real entries and are kept. */
     if (nextNode != 0) {
         for (uint32_t i = 0; i < recordsCount; i++) {
+            requireRecordInNode(block, i, recordsCount);
             uint32_t childNum = [block readUInt32];
             if (childNum != 0) {
                 /* A child that revisits a block already on the path from
@@ -392,6 +378,7 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
         }
     } else {
         for (uint32_t i = 0; i < recordsCount; i++) {
+            requireRecordInNode(block, i, recordsCount);
             DSStoreEntry *entry = [self _readRecord:block];
             if (entry) {
                 [_entries addObject:entry];
@@ -632,13 +619,17 @@ static NSString *entryKey(NSString *filename, NSString *code)
         [self load];
     }
     
-    // Remove existing entry with same filename and code
+    /* The record it replaces gives up its place: found by identity, as
+     * a folder's records are set one per item and comparing each with
+     * all the others made saving thousands of positions slow. */
     DSStoreEntry *existing = [self entryForFilename:[entry filename] code:[entry code]];
-    if (existing) {
-        [_entries removeObject:existing];
+    NSUInteger at = existing ? [_entries indexOfObjectIdenticalTo:existing] : NSNotFound;
+
+    if (at != NSNotFound) {
+        [_entries replaceObjectAtIndex:at withObject:entry];
+    } else {
+        [_entries addObject:entry];
     }
-    
-    [_entries addObject:entry];
     if ([entry filename] && [entry code]) {
         [_entryIndex setObject:entry
                         forKey:entryKey([entry filename], [entry code])];
@@ -660,27 +651,6 @@ static NSString *entryKey(NSString *filename, NSString *code)
 }
 
 // CRUD methods for all DS_Store field types
-
-- (NSDictionary *)backgroundPictureForDirectory {
-    DSStoreEntry *entry = [self entryForFilename:@"." code:@"bwsp"];
-    if (!entry) {
-        entry = [self entryForFilename:@"." code:@"pBBk"];
-    }
-    
-    if (entry && ([[entry code] isEqualToString:@"bwsp"] || [[entry code] isEqualToString:@"pBBk"])) {
-        return (NSDictionary *)[entry value];
-    }
-    return nil;
-}
-
-- (void)setBackgroundPicture:(NSDictionary *)pictureInfo {
-    DSStoreEntry *entry = [[DSStoreEntry alloc] initWithFilename:@"." 
-                                                            code:@"bwsp" 
-                                                            type:@"blob"
-                                                           value:pictureInfo];
-    [self setEntry:entry];
-    [entry release];
-}
 
 - (NSDictionary *)listViewSettingsForDirectory {
     DSStoreEntry *entry = [self entryForFilename:@"." code:@"lsvp"];
@@ -992,26 +962,20 @@ static NSString *entryKey(NSString *filename, NSString *code)
 
 // Column view configuration (spatial/icon view only)
 
-- (BOOL)showRelativeDatesForDirectory {
-    // Check if in spatial mode first
+/* List view settings apply only while the folder shows no other view
+ * style than the icon view. */
+- (BOOL)_listSettingsApply {
     NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
-        return NO;
-    }
-    
-    DSStoreEntry *entry = [self entryForFilename:@"." code:@"cvlc"];
-    if (entry) {
-        // clvs is typically stored in a blob; for now return a simple boolean
-        // Real implementation would parse the blob
-        return YES;
-    }
-    return NO;
+    return style == nil || [style isEqual:@"icnv"];
+}
+
+- (BOOL)showRelativeDatesForDirectory {
+    // clvs is typically stored in a blob; its presence alone is read
+    return [self _listSettingsApply] && [self entryForFilename:@"." code:@"cvlc"] != nil;
 }
 
 - (void)setShowRelativeDatesForDirectory:(BOOL)show {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
+    if (![self _listSettingsApply]) {
         return;
     }
     if (show) {
@@ -1040,100 +1004,88 @@ static NSString *entryKey(NSString *filename, NSString *code)
     if (e) [self setEntry:e];
 }
 
-- (int)columnWidthForDirectory:(NSString *)columnName {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
-        return 0;
-    }
-    NSDictionary *d = [self _lsvpDict];
-    for (NSDictionary *c in [d objectForKey:@"columns"]) {
-        if ([[c objectForKey:@"identifier"] isEqual:columnName]) {
-            return [[c objectForKey:@"width"] intValue];
+static NSUInteger indexOfColumn(NSArray *columns, NSString *columnName) {
+    NSUInteger i;
+    for (i = 0; i < [columns count]; i++) {
+        if ([[[columns objectAtIndex:i] objectForKey:@"identifier"] isEqual:columnName]) {
+            return i;
         }
     }
-    return 0;
+    return NSNotFound;
+}
+
+/* The column's record, or nil when the store has none or list view
+ * settings do not apply. */
+- (NSDictionary *)_column:(NSString *)columnName {
+    NSArray *columns;
+    NSUInteger i;
+
+    if (![self _listSettingsApply]) {
+        return nil;
+    }
+    columns = [[self _lsvpDict] objectForKey:@"columns"];
+    i = indexOfColumn(columns, columnName);
+    return (i == NSNotFound) ? nil : [columns objectAtIndex:i];
+}
+
+/* Sets one value of the column's record, adding a visible column when the
+ * store has none.  The records read from the store are immutable, so the
+ * changed one is a copy. */
+- (void)_setColumn:(NSString *)columnName value:(id)value forKey:(NSString *)key {
+    NSMutableDictionary *d;
+    NSMutableArray *columns;
+    NSMutableDictionary *column;
+    NSUInteger i;
+
+    if (![self _listSettingsApply]) {
+        return;
+    }
+    d = [self _lsvpDict];
+    columns = [NSMutableArray arrayWithArray:[d objectForKey:@"columns"]];
+    i = indexOfColumn(columns, columnName);
+    if (i == NSNotFound) {
+        column = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+                    columnName, @"identifier", [NSNumber numberWithBool:YES], @"visible", nil];
+        [columns addObject:column];
+    } else {
+        column = [NSMutableDictionary dictionaryWithDictionary:[columns objectAtIndex:i]];
+        [columns replaceObjectAtIndex:i withObject:column];
+    }
+    [column setObject:value forKey:key];
+    [d setObject:columns forKey:@"columns"];
+    [self _setLsvpDict:d];
+}
+
+- (int)columnWidthForDirectory:(NSString *)columnName {
+    return [[[self _column:columnName] objectForKey:@"width"] intValue];
 }
 
 - (void)setColumnWidthForDirectory:(NSString *)columnName width:(int)width {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
-        return;
-    }
-    NSMutableDictionary *d = [self _lsvpDict];
-    NSMutableArray *cols = [[d objectForKey:@"columns"] mutableCopy];
-    if (cols == nil) cols = [NSMutableArray array];
-    BOOL found = NO;
-    for (NSMutableDictionary *c in cols) {
-        if ([[c objectForKey:@"identifier"] isEqual:columnName]) {
-            [c setObject:[NSNumber numberWithInt:width] forKey:@"width"];
-            found = YES;
-            break;
-        }
-    }
-    if (!found) {
-        NSMutableDictionary *c = [NSMutableDictionary dictionary];
-        [c setObject:columnName forKey:@"identifier"];
-        [c setObject:[NSNumber numberWithInt:width] forKey:@"width"];
-        [c setObject:[NSNumber numberWithBool:YES] forKey:@"visible"];
-        [cols addObject:c];
-    }
-    [d setObject:cols forKey:@"columns"];
-    [self _setLsvpDict:d];
+    [self _setColumn:columnName value:[NSNumber numberWithInt:width] forKey:@"width"];
 }
 
 - (BOOL)columnVisibleForDirectory:(NSString *)columnName {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
+    NSDictionary *column;
+
+    if (![self _listSettingsApply]) {
         return NO;
     }
-    NSDictionary *d = [self _lsvpDict];
-    for (NSDictionary *c in [d objectForKey:@"columns"]) {
-        if ([[c objectForKey:@"identifier"] isEqual:columnName]) {
-            return [[c objectForKey:@"visible"] boolValue];
-        }
-    }
-    return YES;
+    column = [self _column:columnName];
+    return (column == nil) || [[column objectForKey:@"visible"] boolValue];
 }
 
 - (void)setColumnVisibleForDirectory:(NSString *)columnName visible:(BOOL)visible {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
-        return;
-    }
-    NSMutableDictionary *d = [self _lsvpDict];
-    NSMutableArray *cols = [[d objectForKey:@"columns"] mutableCopy];
-    if (cols == nil) cols = [NSMutableArray array];
-    BOOL found = NO;
-    for (NSMutableDictionary *c in cols) {
-        if ([[c objectForKey:@"identifier"] isEqual:columnName]) {
-            [c setObject:[NSNumber numberWithBool:visible] forKey:@"visible"];
-            found = YES;
-            break;
-        }
-    }
-    if (!found) {
-        NSMutableDictionary *c = [NSMutableDictionary dictionary];
-        [c setObject:columnName forKey:@"identifier"];
-        [c setObject:[NSNumber numberWithBool:visible] forKey:@"visible"];
-        [cols addObject:c];
-    }
-    [d setObject:cols forKey:@"columns"];
-    [self _setLsvpDict:d];
+    [self _setColumn:columnName value:[NSNumber numberWithBool:visible] forKey:@"visible"];
 }
 
 - (NSArray *)visibleColumnsForDirectory {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
+    NSMutableArray *visible;
+
+    if (![self _listSettingsApply]) {
         return nil;
     }
-    NSDictionary *d = [self _lsvpDict];
-    NSMutableArray *visible = [NSMutableArray array];
-    for (NSDictionary *c in [d objectForKey:@"columns"]) {
+    visible = [NSMutableArray array];
+    for (NSDictionary *c in [[self _lsvpDict] objectForKey:@"columns"]) {
         if ([[c objectForKey:@"visible"] boolValue]) {
             [visible addObject:[c objectForKey:@"identifier"]];
         }
@@ -1142,18 +1094,17 @@ static NSString *entryKey(NSString *filename, NSString *code)
 }
 
 - (void)setVisibleColumnsForDirectory:(NSArray *)columns {
-    // Check if in spatial mode first
-    NSString *style = [self viewStyleForDirectory];
-    if (style && ![style isEqual:@"icnv"]) {
+    NSMutableDictionary *d;
+    NSMutableArray *cols;
+
+    if (![self _listSettingsApply]) {
         return;
     }
-    NSMutableDictionary *d = [self _lsvpDict];
-    NSMutableArray *cols = [NSMutableArray array];
+    d = [self _lsvpDict];
+    cols = [NSMutableArray array];
     for (NSString *name in columns) {
-        NSMutableDictionary *c = [NSMutableDictionary dictionary];
-        [c setObject:name forKey:@"identifier"];
-        [c setObject:[NSNumber numberWithBool:YES] forKey:@"visible"];
-        [cols addObject:c];
+        [cols addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+                            name, @"identifier", [NSNumber numberWithBool:YES], @"visible", nil]];
     }
     [d setObject:cols forKey:@"columns"];
     [self _setLsvpDict:d];
@@ -1247,23 +1198,6 @@ static NSString *entryKey(NSString *filename, NSString *code)
 }
 
 // Directory entry management methods
-
-- (BOOL)saveChanges {
-    if (!_dirty) {
-        return YES; // No changes to save
-    }
-    
-    @try {
-        // Save changes back to file
-        if (![self save]) {
-            return NO;
-        }
-        _dirty = NO;
-        return YES;
-    } @catch (NSException *exception) {
-        return NO;
-    }
-}
 
 - (void)removeAllEntriesForFilename:(NSString *)filename {
     NSMutableArray *toRemove = [NSMutableArray array];

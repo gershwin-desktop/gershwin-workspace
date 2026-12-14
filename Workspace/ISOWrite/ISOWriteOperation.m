@@ -32,13 +32,6 @@
 #import <unistd.h>
 #import <errno.h>
 #import <signal.h>
-#if defined(_WIN32) && !defined(S_ISBLK)
-/* No block devices on Windows */
-# define S_ISBLK(m) (0)
-#endif
-
-/* Buffer size for copying: 1MB for optimal throughput */
-#define ISO_WRITE_BUFFER_SIZE (1024 * 1024)
 
 /* Progress update interval in seconds */
 #define PROGRESS_UPDATE_INTERVAL 0.25
@@ -82,7 +75,7 @@
   }
   
   /* Check if mount point corresponds to a physical device */
-  if (![self isPhysicalDeviceMountPoint:mountPoint]) {
+  if (![BlockDeviceInfo isBlockDeviceMountPoint:mountPoint]) {
     return @"The target is not a physical device mount point.";
   }
   
@@ -97,7 +90,7 @@
   if (info.size < minDeviceSize) {
     return [NSString stringWithFormat:
             @"The ISO file (%@) is larger than the target device (%@).",
-            [self sizeDescription:isoSize], info.sizeDescription];
+            BlockDeviceSizeDescription(isoSize), info.sizeDescription];
   }
   
   /* Check device safety */
@@ -107,59 +100,6 @@
   }
   
   return nil; /* Valid */
-}
-
-+ (BOOL)isPhysicalDeviceMountPoint:(NSString *)mountPoint
-{
-  NSString *devicePath = [BlockDeviceInfo devicePathForMountPoint:mountPoint];
-  if (!devicePath) {
-    return NO;
-  }
-  
-  /* Check it's a block device */
-  struct stat st;
-  if (stat([devicePath UTF8String], &st) != 0) {
-    return NO;
-  }
-  
-  if (!S_ISBLK(st.st_mode)) {
-    return NO;
-  }
-  
-  /* It should be a partition on a physical device */
-  NSString *parentDevice = [BlockDeviceInfo parentDeviceForPartition:devicePath];
-  if (!parentDevice) {
-    /* It's already a raw device - even better */
-    return YES;
-  }
-  
-  return YES;
-}
-
-+ (NSString *)devicePathForMountPoint:(NSString *)mountPoint
-{
-  NSString *partitionPath = [BlockDeviceInfo devicePathForMountPoint:mountPoint];
-  if (!partitionPath) {
-    return nil;
-  }
-  
-  /* Get the parent raw device */
-  NSString *rawDevice = [BlockDeviceInfo parentDeviceForPartition:partitionPath];
-  return rawDevice ? rawDevice : partitionPath;
-}
-
-+ (NSString *)sizeDescription:(unsigned long long)size
-{
-  if (size >= 1000000000000ULL) {
-    return [NSString stringWithFormat:@"%.1f TB", (double)size / 1000000000000.0];
-  } else if (size >= 1000000000ULL) {
-    return [NSString stringWithFormat:@"%.1f GB", (double)size / 1000000000.0];
-  } else if (size >= 1000000ULL) {
-    return [NSString stringWithFormat:@"%.1f MB", (double)size / 1000000.0];
-  } else if (size >= 1000ULL) {
-    return [NSString stringWithFormat:@"%.1f KB", (double)size / 1000.0];
-  }
-  return [NSString stringWithFormat:@"%llu bytes", size];
 }
 
 #pragma mark - Initialization
@@ -220,7 +160,7 @@
   if (_isoSize > _deviceInfo.size) {
     [self failWithError:[NSString stringWithFormat:
                          @"The ISO file (%@) is larger than the target device (%@).",
-                         [[self class] sizeDescription:_isoSize],
+                         BlockDeviceSizeDescription(_isoSize),
                          [_deviceInfo sizeDescription]]];
     return;
   }
@@ -284,32 +224,6 @@
   DESTROY(_estimate);
 }
 
-- (NSString *)stateDescription
-{
-  switch (_state) {
-    case ISOWriteStateIdle:
-      return @"Idle";
-    case ISOWriteStateValidating:
-      return @"Validating";
-    case ISOWriteStateConfirming:
-      return @"Waiting for confirmation";
-    case ISOWriteStateUnmounting:
-      return @"Unmounting partitions";
-    case ISOWriteStateWriting:
-      return @"Writing image";
-    case ISOWriteStateVerifying:
-      return @"Verifying";
-    case ISOWriteStateCompleted:
-      return @"Completed";
-    case ISOWriteStateFailed:
-      return @"Failed";
-    case ISOWriteStateCancelled:
-      return @"Cancelled";
-    default:
-      return @"Unknown";
-  }
-}
-
 #pragma mark - Private Methods
 
 - (void)failWithError:(NSString *)error
@@ -345,9 +259,9 @@
   [self showProgressRowWithTitle:NSLocalizedString(@"Preparing to write “%@”...", @"")];
   
   /* Unmount all partitions on the device */
-  BOOL unmountSuccess = [self unmountAllPartitions];
-  
-  if (!unmountSuccess) {
+  /* The device stays attached (no eject) so it can be written; a future
+     disc burner would likewise eject only once the burn is done. */
+  if (![_deviceInfo unmountPartitions:NULL]) {
     [self failWithError:@"Failed to unmount all partitions on the device. Some may be in use."];
     return;
   }
@@ -356,45 +270,6 @@
   [NSThread detachNewThreadSelector: @selector(writeThread)
                            toTarget: self
                          withObject: nil];
-}
-
-- (BOOL)unmountAllPartitions
-{
-  NSArray *mountedParts = [_deviceInfo mountedPartitions];
-  
-  /* IMPORTANT: Use unmount-only (eject:NO) so device stays accessible for writing.
-   * For future CDROM burning support:
-   * 1. Unmount any data partitions (here)
-   * 2. Keep device open (no eject)
-   * 3. Write/burn to raw device (writeThread or future burnThread)
-   * 4. Eject only after burn completes (in writeDidFinish or burnDidFinish)
-   */
-  for (PartitionInfo *part in mountedParts) {
-    if (!part.mountPoint || [part.mountPoint length] == 0) {
-      continue;
-    }
-
-    /* Skip if already unmounted (race / previous step). */
-    NSString *stillMountedDevice = [BlockDeviceInfo devicePathForMountPoint:part.mountPoint];
-    if (!stillMountedDevice || [stillMountedDevice length] == 0) {
-      continue;
-    }
-
-    NSString *unmountError = nil;
-    BOOL unmounted = [GWUnmountHelper unmountPath:part.mountPoint
-                                       devicePath:part.devicePath
-                                            eject:NO
-                                            error:&unmountError];  /* NO eject - keep device accessible */
-    if (!unmounted) {
-      NSString *afterDevice = [BlockDeviceInfo devicePathForMountPoint:part.mountPoint];
-      if (!afterDevice || [afterDevice length] == 0) {
-        continue;
-      }
-      return NO;
-    }
-  }
-  
-  return YES;
 }
 
 - (void)writeThread
@@ -416,32 +291,10 @@
   } waitUntilDone: NO];
   
   /* Use helper tool with sudo -A -E for privileged device access */
-  NSString *helperPath = [[NSBundle mainBundle] pathForResource:@"isowrite-helper" 
-                                                         ofType:nil
-                                                    inDirectory:@"../Tools"];
+  NSString *helperPath = [GWUnmountHelper pathOfHelperTool:@"isowrite-helper"];
+
   if (!helperPath) {
-    /* Try GNUstep Tools directory (installed location) */
-    helperPath = @"/System/Library/Tools/isowrite-helper";
-    if (![[NSFileManager defaultManager] fileExistsAtPath:helperPath]) {
-      /* Try system location */
-      helperPath = @"/usr/local/bin/isowrite-helper";
-      if (![[NSFileManager defaultManager] fileExistsAtPath:helperPath]) {
-        helperPath = [[NSString stringWithFormat:@"%@/Tools/isowrite-helper", 
-                       NSHomeDirectory()] stringByExpandingTildeInPath];
-        if (![[NSFileManager defaultManager] fileExistsAtPath:helperPath]) {
-          NSString *errorMsg = @"Could not find isowrite-helper tool. Please reinstall Workspace.";
-          [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-            [self failWithError:errorMsg];
-          } waitUntilDone: NO];
-          DESTROY(pool);
-          return;
-        }
-      }
-    }
-  }
-  
-  if (!helperPath) {
-    NSString *errorMsg = @"Internal error: helper path is nil";
+    NSString *errorMsg = @"Could not find isowrite-helper tool. Please reinstall Workspace.";
     [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
       [self failWithError:errorMsg];
     } waitUntilDone: NO];
@@ -537,7 +390,7 @@
   /* Force kernel to re-read partition table so automounter can detect new volumes */
   /* ARCHITECTURE NOTE: For CDROM burning, this rescan would trigger automount of
    * the burned disc. The burning workflow would be:
-   * 1. Unmount existing partitions (unmountAllPartitions with eject:NO)
+   * 1. Unmount existing partitions (unmountPartitions:, which does not eject)
    * 2. Burn ISO to device (similar to writeThread, but using cdrecord/wodim)
    * 3. Rescan partition table (this method)
    * 4. Wait for automount (same as ISO write completion)
@@ -554,10 +407,6 @@
   @try {
     [task launch];
     [task waitUntilExit];
-    int status = [task terminationStatus];
-    if (status == 0) {
-    } else {
-    }
   } @catch (NSException *e) {
   } @finally {
     DESTROY(task);
@@ -627,7 +476,6 @@
   if (![isoFirst isEqualToData:devFirst]) {
     allMatch = NO;
     failureLocation = @"beginning";
-  } else {
   }
   
   /* Verify middle 10MB */
@@ -645,7 +493,6 @@
     if (![isoMiddle isEqualToData:devMiddle]) {
       allMatch = NO;
       failureLocation = @"middle";
-    } else {
     }
   }
   
@@ -664,7 +511,6 @@
     if (![isoLast isEqualToData:devLast]) {
       allMatch = NO;
       failureLocation = @"end";
-    } else {
     }
   }
   

@@ -65,7 +65,17 @@ int main(void)
     PASS([[q rows] count] == 1 && [[row objectForKey:GWSearchRowModuleKey] isEqual:@"FModuleKind"],
          "the kind is a row of its own");
 
-    [[NSDictionary dictionaryWithObjectsAndKeys:@"kMDItemAuthors == \"x\"", @"RawQuery", nil]
+    [[NSDictionary dictionaryWithObjectsAndKeys:@"kMDItemAuthors == \"*Ada*\"c", @"RawQuery", nil]
+        writeToFile:foreign
+         atomically:YES];
+    q = [GWSmartFolders queryOfSmartFolderAtPath:foreign error:&err];
+    row = [[q rows] lastObject];
+    PASS([[row objectForKey:GWSearchRowModuleKey] isEqual:@"FModuleAttribute"] &&
+             [[[row objectForKey:GWSearchRowCriteriaKey] objectForKey:@"attribute"]
+                 isEqual:@"GSMDItemAuthors"],
+         "other metadata is a metadata row");
+
+    [[NSDictionary dictionaryWithObjectsAndKeys:@"kMDItemFSOwnerUser == \"x\"", @"RawQuery", nil]
         writeToFile:foreign
          atomically:YES];
     err = nil;

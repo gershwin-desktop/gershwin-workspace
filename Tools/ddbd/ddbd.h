@@ -27,34 +27,7 @@
 
 #import <Foundation/Foundation.h>
 
-@protocol	DDBdProtocol
-
-- (BOOL)dbactive;
-
-- (oneway void)insertPath:(NSString *)path;
-
-- (oneway void)removePath:(NSString *)path;
-
-- (void)insertDirectoryTreesFromPaths:(NSData *)info;
-
-- (void)removeTreesFromPaths:(NSData *)info;
-
-- (NSData *)directoryTreeFromPath:(NSString *)apath;
-
-- (NSArray *)userMetadataForPath:(NSString *)apath;
-
-- (NSString *)annotationsForPath:(NSString *)path;
-
-- (oneway void)setAnnotations:(NSString *)annotations
-                      forPath:(NSString *)path;
-
-- (NSTimeInterval)timestampOfPath:(NSString *)path;
-
-- (oneway void)fileSystemDidChange:(NSData *)info;
-
-- (oneway void)synchronize;
-
-@end
+#import "DBKDaemonProtocols.h"
 
     
 @interface DDBd: NSObject <DDBdProtocol>
@@ -65,8 +38,6 @@
 }
                                                      
 - (void)connectionBecameInvalid:(NSNotification *)notification;
-
-- (void)threadWillExit:(NSNotification *)notification;
             
 @end
 
@@ -80,16 +51,11 @@
 
 - (void)setUpdaterTask:(NSDictionary *)info;
 
-- (void)insertTrees;
-
-- (void)removeTrees;
-
 - (void)fileSystemDidChange;
 
 @end
 
 
-BOOL subpath(NSString *p1, NSString *p2);
 NSString *pathsep(void);
 NSString *removePrefix(NSString *path, NSString *prefix);
 

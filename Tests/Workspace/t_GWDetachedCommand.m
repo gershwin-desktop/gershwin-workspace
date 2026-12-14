@@ -125,6 +125,32 @@ int main(void)
       "the program is given the scale factor to start at");
   END_SET("launchArguments: hands the program the desktop's scale")
 
+  START_SET("launchArguments:inDirectory: starts the program there")
+    /* A terminal opened on a folder must start its shell in that folder. */
+    NSString *dir = [NSString stringWithFormat: @"/tmp/t_GWDetachedCommand.dir.%d",
+      (int)getpid()];
+    NSArray *argv = [NSArray arrayWithObjects: @"/bin/sh", @"-c",
+      @"pwd > \"$1\"", @"sh", ranFile, nil];
+    NSString *got;
+
+    [fm createDirectoryAtPath: dir attributes: nil];
+    [fm removeFileAtPath: ranFile handler: nil];
+    PASS([GWDetachedCommand launchArguments: argv inDirectory: dir],
+      "launchArguments:inDirectory: starts the program");
+    for (i = 0; i < 100 && [[NSString stringWithContentsOfFile: ranFile]
+      length] <= [dir length]; i++)
+      {
+        usleep(50000);
+      }
+    got = [[NSString stringWithContentsOfFile: ranFile]
+      stringByTrimmingCharactersInSet: [NSCharacterSet newlineCharacterSet]];
+    PASS_EQUAL(got, dir, "the program runs in the given directory");
+    PASS([GWDetachedCommand launchArguments: argv
+      inDirectory: @"/nonexistent/t_GWDetachedCommand"] == NO,
+      "a directory that does not exist fails the launch");
+    [fm removeFileAtPath: dir handler: nil];
+  END_SET("launchArguments:inDirectory: starts the program there")
+
   [fm removeFileAtPath: ranFile handler: nil];
   [arp release];
   return 0;

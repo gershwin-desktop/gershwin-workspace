@@ -1,0 +1,5 @@
+/dev/vda / ext4 rw,relatime 0 0
+tester@host.local:/home/tester /Volumes/SFTP\040Server fuse.sshfs rw,nosuid,nodev,user_id=1000,group_id=1000 0 0
+other@host.local:/srv /Volumes/other fuse.sshfs rw,nosuid,nodev 0 0
+fuseiso /Volumes/disc fuse.fuseiso rw,nosuid,nodev 0 0
+/dev/sdb1 /media/ntfs fuseblk rw,nosuid,nodev 0 0

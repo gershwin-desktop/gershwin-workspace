@@ -19,6 +19,9 @@ typedef NS_ENUM(NSInteger, PartitionTableType) {
   PartitionTableTypeNone  /* Raw device with no partition table */
 };
 
+/* A decimal size such as "4.7 GB", the units drive vendors label with. */
+NSString *BlockDeviceSizeDescription(unsigned long long size);
+
 /**
  * Information about a single partition on a block device
  */
@@ -97,25 +100,43 @@ typedef NS_ENUM(NSInteger, PartitionTableType) {
 + (NSString *)devicePathForMountPoint:(NSString *)mountPoint;
 
 /**
+ * The whole device behind a mount point: the parent of a mounted
+ * partition, or the mounted device itself (/media/usb -> /dev/sdb).
+ */
++ (NSString *)wholeDevicePathForMountPoint:(NSString *)mountPoint;
+
+/**
+ * YES when the device mounted at mountPoint is a block device, not a
+ * FUSE, network or kernel filesystem.
+ */
++ (BOOL)isBlockDeviceMountPoint:(NSString *)mountPoint;
+
+/**
+ * YES when mountPoint is a volume on a block device that is mounted
+ * writable: only then is there a disk Format can work on.  A disk image
+ * mounted through FUSE, a network share, a kernel filesystem, a CD or a
+ * read-only image has none.  Reads the mount table only; starts no process.
+ */
++ (BOOL)isFormattableMountPoint:(NSString *)mountPoint;
+
+/**
  * Get the parent block device path from a partition path.
  * e.g., /dev/sdb1 -> /dev/sdb, /dev/nvme0n1p1 -> /dev/nvme0n1
  */
 + (NSString *)parentDeviceForPartition:(NSString *)partitionPath;
 
 /**
- * Check if a path represents a raw block device (not a partition)
- */
-+ (BOOL)isRawBlockDevice:(NSString *)devicePath;
-
-/**
- * Check if a path represents a partition
- */
-+ (BOOL)isPartition:(NSString *)devicePath;
-
-/**
  * Get all mounted partitions for this device
  */
 - (NSArray *)mountedPartitions;
+
+/**
+ * Unmount every partition of this device that is still mounted, without
+ * ejecting it, so it stays there to be written.  A partition that went
+ * away by itself meanwhile counts as unmounted.  On failure errorMessage
+ * names the partition that stayed.
+ */
+- (BOOL)unmountPartitions:(NSString **)errorMessage;
 
 /**
  * Human-readable size description
@@ -126,16 +147,6 @@ typedef NS_ENUM(NSInteger, PartitionTableType) {
  * Description of partition table type
  */
 - (NSString *)partitionTableDescription;
-
-/**
- * Summary for confirmation dialog
- */
-- (NSString *)deviceSummary;
-
-/**
- * Check if any partition is currently in use (mounted, swap, etc.)
- */
-- (BOOL)hasPartitionsInUse;
 
 /**
  * Check if device can be safely written to

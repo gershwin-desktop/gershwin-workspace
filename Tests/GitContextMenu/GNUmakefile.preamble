@@ -8,6 +8,8 @@ t_GitBadgeAsync_TOOL_LIBS += -lFSNode -lgnustep-gui
 ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
 t_GitWatchSet_TOOL_LIBS += -lFSNode -lgnustep-gui
+t_GitBranches_TOOL_LIBS += -lFSNode -lgnustep-gui
+t_GitWatcherConnection_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

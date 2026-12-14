@@ -14,7 +14,6 @@
   self = [super init];
   if (self)
     {
-      _itemID = [[[NSProcessInfo processInfo] globallyUniqueString] copy];
       _filename = nil;
       _placementMode = FSNIconPlacementModeAuto;
       _ilocPosition = NSMakePoint(-1, -1);
@@ -24,7 +23,6 @@
 
 - (void)dealloc
 {
-  [_itemID release];
   [_filename release];
   [super dealloc];
 }
@@ -32,7 +30,6 @@
 - (id)copyWithZone:(NSZone *)zone
 {
   FSNIconItemData *copy = [[FSNIconItemData allocWithZone: zone] init];
-  [copy setItemID: _itemID];
   [copy setFilename: _filename];
   [copy setPlacementMode: _placementMode];
   [copy setIlocPosition: _ilocPosition];

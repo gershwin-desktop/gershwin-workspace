@@ -5,6 +5,7 @@
  */
 
 #import "FSNAliasIcon.h"
+#import "FSNBitmap.h"
 #import <AppKit/AppKit.h>
 #include <math.h>
 
@@ -156,18 +157,7 @@ static NSBitmapImageRep *render(const Shape *shapes, int n, int size)
   int x;
   int y;
 
-  rep = [[[NSBitmapImageRep alloc]
-	   initWithBitmapDataPlanes: NULL
-			 pixelsWide: size
-			 pixelsHigh: size
-		      bitsPerSample: 8
-		    samplesPerPixel: 4
-			   hasAlpha: YES
-			   isPlanar: NO
-		     colorSpaceName: NSDeviceRGBColorSpace
-		       bitmapFormat: NSAlphaNonpremultipliedBitmapFormat
-			bytesPerRow: 0
-		       bitsPerPixel: 32] autorelease];
+  rep = FSNRGBABitmap(size, size, NO);
   for (y = 0; y < size; y++)
     {
       uint8_t *row = [rep bitmapData] + y * [rep bytesPerRow];

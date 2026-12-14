@@ -29,6 +29,8 @@
 /* Some of the functions take or answer views and drag operations. */
 #import <AppKit/AppKit.h>
 
+@class FSNode;
+
 enum GSFilenameExtensionDisplayMode {
     GSFilenameExtensionDisplayAll = 0,
     GSFilenameExtensionHidePackageExtensions = 1,
@@ -62,14 +64,109 @@ NSString *path_separator(void);
 
 BOOL isSubpathOfPath(NSString *p1, NSString *p2);
 
+/* Whether any component of path starts with a dot, which hides it and
+ * keeps it out of the metadata index. */
+BOOL isDotFile(NSString *path);
+
+/* Takes a lock shared between processes, waiting up to a second for a
+ * live holder.  A lock older than twenty seconds belongs to a holder that
+ * died without unlocking, so it is broken first. */
+BOOL FSNLockDistributedLock(NSDistributedLock *lock);
+
+/* The full paths of the bundles with the extension directly in directory;
+ * empty when the folder does not exist. */
+NSArray *FSNBundlesWithExtension(NSString *extension, NSString *directory);
+
+/* The bundles with the extension in the Bundles folder of every Library. */
+NSArray *FSNLibraryBundlesWithExtension(NSString *extension);
+
 BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2);
 
 NSDragOperation dragOperationForCurrentModifierFlags(void);
+
+/* The keys held with @p event, or @p previous for an event that carries
+ * none (a timer tick, a window server notice).  +[NSEvent modifierFlags]
+ * cannot tell: this AppKit leaves it at 0. */
+NSUInteger FSNModifierFlagsAfterEvent(NSEvent *event, NSUInteger previous);
+
+/* What a drop does for the held keys: Alternate copies, Command links, both
+ * make an alias (a link, see FSNLinkDropCreatesAlias), none moves - unless
+ * the destination decides otherwise, as across volumes. */
+NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags);
+
+/* Whether files dropped from fromPath into toPath have to stay where they
+ * are: they cannot leave fromPath, or would go to another volume.  A drop
+ * the keys ask nothing of copies them then, as it moves them otherwise. */
+BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath);
+
+/* Whether paths, all from one folder, can be put into the folder at
+   folderPath: not into the folder they already are in, and not into one of
+   them or anything inside one of them. */
+BOOL FSNPathsCanGoIntoFolder(NSArray *paths, NSString *folderPath);
+
+/* Whether paths coming from inside folder would land on a folder in it
+   with the same name as one of them. */
+BOOL FSNDropClashesWithSubfolder(FSNode *folder, NSArray *paths);
+
+/* Whether paths, all from one folder, may be dropped into folder: they can
+   go into it and land on no folder of their names. */
+BOOL FSNPathsCanDropIntoFolder(NSArray *paths, FSNode *folder);
+
+/* What a drop does that the held keys ask keysAsk of
+ * (dragOperationForCurrentModifierFlags()): Option copies and Command links
+ * in any case; no key moves, or copies when mustCopy. */
+NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy);
+
+/* What dropping the dragged paths, all from one folder, into folder does:
+ * NSDragOperationNone when there are none or they may not go there, else
+ * what the held keys ask for.  *mustCopy then tells whether the paths have
+ * to stay where they are, so a drop the keys ask nothing of copies. */
+NSDragOperation FSNFolderDropOperation(NSArray *paths, FSNode *folder, BOOL *mustCopy);
+
+/* Posts notification, GWFileSystemWillChangeNotification or
+ * GWFileSystemDidChangeNotification, for the volume at path, which is
+ * being or was mounted or unmounted (operation MountOperation or
+ * UnmountOperation) in its parent folder.  marksUnmounted names it as the
+ * unmounted volume, so what shows it closes. */
+void FSNPostVolumeChange(NSString *notification, NSString *operation, NSString *path,
+                         BOOL marksUnmounted);
+
+/* The name a duplicate of name in dir gets: "name copy.ext", then
+ * "name copy 2.ext" and on, never one taken in dir.  The words come from
+ * the "%@ copy" and "%@ copy %lu" entries of strings, the bundle of the
+ * application that shows the names. */
+NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings);
 
 /* The file operation a link-flavoured drop should perform: a plain
  * Command drag creates a Unix symlink, Command+Alternate creates an
  * Alias record (issue #71). */
 NSString *FSNLinkDropOperation(void);
+
+/* The file operation a drop of items from sourceFolder runs for the
+ * negotiated drag operation: items out of the Trash are put back, a move
+ * moves, a link makes a link or an alias, anything else copies.  With no
+ * sourceFolder the items are never put back. */
+NSString *FSNFileOperationForDrop(NSString *sourceFolder, NSString *trashPath,
+                                  NSDragOperation op);
+
+/* The file operation a drop of paths into destination asks the desktop
+ * application to run: the source is the folder of the first path and the
+ * files are the names of all of them. */
+NSDictionary *FSNDropOperationInfo(NSString *operation, NSArray *paths,
+                                   NSString *destination);
+
+/* Hands files dragged from another host's Workspace to app for copying into
+ * destination and returns YES; returns NO when pb holds no such files. */
+BOOL FSNConcludeRemoteDrop(id app, NSPasteboard *pb, NSString *destination);
+
+/* The paths of the files dragged on pb: local files, or with acceptRemote
+ * also files dragged from another host's Workspace.  nil when it holds
+ * neither. */
+NSArray *FSNDraggedPaths(NSPasteboard *pb, BOOL acceptRemote);
+
+/* Has app put the files dropped from pb into destination, with the file
+ * operation FSNFileOperationForDrop() picks for op. */
+void FSNPerformDrop(id app, NSPasteboard *pb, NSString *destination, NSDragOperation op);
 
 /* YES while Command+Alternate are held - the "make alias" drop modifier. */
 BOOL FSNLinkDropCreatesAlias(void);
@@ -95,6 +192,23 @@ NSImage *FSNGitBadgedImage(NSImage *image, NSImage *logo);
  * compositor cannot show anything half transparent.  picture is drawn in
  * points; the result has the same size in points. */
 NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale);
+
+/* A picture size points big, drawn by draw(info) in points at scale device
+ * pixels per point, as a bitmap of the window's pixels in which every pixel
+ * keeps its alpha: for a window that is not opaque and that a compositor
+ * blends, so round edges stay smooth instead of being cut by a shape mask. */
+NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), void *info);
+
+/* YES while a compositing manager blends windows, so a window that is not
+ * opaque shows its own alpha rather than a shape mask. */
+BOOL FSNCompositingManagerRunning(void);
+
+/* Makes window, a borderless window not yet shown, a drag image to the X
+ * server: override-redirect, so no window manager takes it over, and clear
+ * until it is drawn in, so a compositor does not take it for an opaque
+ * rectangle and draw a shadow around it while the icons in it are cut to
+ * their shape. */
+void FSNMakeDragImageWindow(NSWindow *window);
 
 /* Posted (object = the node's path, an NSString) by a decoration delegate when
  * an asynchronously-computed badge count becomes available.  Icon views
@@ -130,6 +244,29 @@ BOOL FSNOperationSelectsArrivals(NSString *operation);
  * names next: a new folder or file comes up with its name open for
  * typing. */
 BOOL FSNOperationNamesArrival(NSString *operation);
+
+/* Whether an operation takes its items out of its source folder. */
+BOOL FSNOperationRemovesFromSource(NSString *operation);
+
+/* Whether an operation puts items into its destination folder. */
+BOOL FSNOperationAddsToDestination(NSString *operation);
+
+/* What the operation of a file operation's info took out of the folder
+ * and brought into it, as names in that folder; empty arrays when it did
+ * neither. Returns whether the folder is the operation's source or
+ * destination at all. A rename gives the item's old and new paths, and
+ * items moved to the trash leave with the names in "origfiles". */
+BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
+                                 NSArray **removed, NSArray **arrived);
+
+/* How far a document view inside a scroll view is scrolled: the distance of
+ * the visible part's top left corner from the document's, whichever way the
+ * view is flipped. */
+NSPoint FSNScrollPositionOfView(NSView *view);
+
+/* Scroll a document view so that its visible part starts at a position
+ * FSNScrollPositionOfView gave, held inside the document. */
+void FSNScrollViewToPosition(NSView *view, NSPoint position);
 
 /* A name no item in the folder has: the name itself, else the name with
  * " 2", " 3" and so on after it, as copies are numbered.  For names
@@ -188,8 +325,6 @@ NSColor *FSNSelectionPlateTextColor(BOOL active);
  * view has them, or the field editing one of its items does. */
 BOOL FSNSelectionIsActive(NSView *view);
 
-NSArray *makePathsSelection(NSArray *selnodes);
-
 double myrintf(double a);
 
 /* YES when what path leads to, through links, is a file or a folder.
@@ -200,7 +335,6 @@ BOOL FSNOpensContentsAtPath(NSString *path);
 /* The one place that tells the user an item could not be opened. */
 void FSNShowCannotOpenAlert(NSString *name);
 
-@class FSNode;
 
 /* Where a list row or a browser cell draws its icon of iconSize: at the
  * left of cellFrame, centered vertically. */
@@ -220,7 +354,18 @@ unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags);
  * scrolls to its top or bottom edge. Neither changes the selection, in
  * every kind of file view. */
 void FSNScrollViewByPage(NSView *view, BOOL down);
+
 void FSNScrollViewToEdge(NSView *view, BOOL top);
+
+/* Control-click is the context menu, which a one-button mouse has no other
+ * way to ask for: pops up the menu view gives for a right click at the
+ * click's place. */
+void FSNPopUpContextMenuForControlClick(NSView *view, NSEvent *click);
+
+/* The application the views ask about the Trash, disks and file
+ * operations: the object the DesktopApplicationName class gives for the
+ * DesktopApplicationSelName class method, nil outside Workspace. */
+id FSNDesktopApplication(void);
 
 /* Icon-position coordinate conversion (single source of truth).
  *

@@ -26,33 +26,15 @@
 #define GMDS_H
 
 #include <Foundation/Foundation.h>
-#include "sqlite.h"
+#import "SQLite.h"
 
-@protocol	GMDSClientProtocol
-
-- (BOOL)queryResults:(NSData *)results;
-
-- (oneway void)endOfQueryWithNumber:(NSNumber *)qnum;
-
-@end
-
-
-@protocol	GMDSProtocol
-
-- (oneway void)registerClient:(id)remote;
-
-- (oneway void)unregisterClient:(id)remote;
-
-- (oneway void)performQuery:(NSDictionary *)queryInfo;
-
-@end
-
+#import "DBKDaemonProtocols.h"
 
 @interface GMDS: NSObject <GMDSProtocol>
 {
   NSString *dbdir;
   NSString *dbpath;
-  sqlite3 *db;
+  SQLite *sqlite;
   NSMutableArray *touchQueries;
   int touchind;
 

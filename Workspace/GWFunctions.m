@@ -28,24 +28,10 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "GWFunctions.h"
-
-
-
-#define ATTRIBUTES_AT_PATH(a, p, l) \
-a = [[NSFileManager defaultManager] fileAttributesAtPath: (NSString *)p traverseLink: l]
-
-#define SORT_INDEX(i, p) { \
-BOOL isdir; \
-[[NSFileManager defaultManager] fileExistsAtPath: (NSString *)p isDirectory: &isdir]; \
-if (isdir) { \
-i = 2; \
-} else { \
-if ([[NSFileManager defaultManager] isExecutableFileAtPath: (NSString *)p] == YES) { \
-i = 1; \
-} else { \
-i = 0; \
-} \
-} }
+#import "FSNode.h"
+#import "GWWindowCascade.h"
+#import "FileViewer/GWViewerGeometry.h"
+#import "X11AppSupport.h"
 
 #define byname 0
 #define bykind 1
@@ -60,140 +46,38 @@ i = 0; \
 
 @end 
 
-BOOL subPathOfPath(NSString *p1, NSString *p2)
+NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, CGFloat scale)
 {
-  int l1 = [p1 length];
-  int l2 = [p2 length];  
+  NSMutableArray *open = [NSMutableArray arrayWithCapacity: [otherwins count]];
+  NSUInteger keyIndex = NSNotFound;
+  NSRect proposed = proposedRect;
+  NSRect placed;
+  NSUInteger i;
 
-  if ((l1 > l2) || ([p1 isEqual: p2])) {
-    return NO;
-  } else if ([[p2 substringToIndex: l1] isEqual: p1]) {
-    if ([[p2 pathComponents] containsObject: [p1 lastPathComponent]]) {
-      return YES;
-    }
-  }
+  /* The rule works in points; the proposed size is in pixels. */
+  proposed.size.width /= scale;
+  proposed.size.height /= scale;
 
-  return NO;
-}
+  for (i = 0; i < [otherwins count]; i++)
+    {
+      NSWindow *window = [otherwins objectAtIndex: i];
 
-NSString *pathRemovingPrefix(NSString *path, NSString *prefix)
-{
-  if ([path hasPrefix: prefix]) {
-	  return [path substringFromIndex: [path rangeOfString: prefix].length + 1];
-  }
-
-  return path;  	
-}
-
-NSString *commonPrefixInArray(NSArray *a)
-{
-  NSString *s = @"";
-  unsigned minlngt = INT_MAX;
-  int index = 0;
-  BOOL done = NO;
-  int i, j;
-  
-  if ([a count] == 0) {
-    return nil;
-  }
-  if ([a count] == 1) {
-    return [a objectAtIndex: 0];
-  }
-  
-  for (i = 0; i < [a count]; i++) {
-    unsigned l = [[a objectAtIndex: i] length];
-    if (l < minlngt) {
-      minlngt = l;
-    }
-  }
-  
-  while (index < minlngt) {
-    NSString *s1, *s2;
-    unichar c1, c2;
-
-    s1 = s2 = nil;
-    
-    for (i = 0; i < [a count]; i++) {
-      s1 = [a objectAtIndex: i];
-      c1 = [s1 characterAtIndex: index];
-
-      for (j = 0; j < [a count]; j++) {
-        s2 = [a objectAtIndex: j];
-        c2 = [s2 characterAtIndex: index];
-
-        if (i != j) {
-          if (c1 != c2) {
-            done = YES;
-            break;
-          }
+      if ([window isVisible] == NO)
+        {
+          continue;
         }
-      }
-    
-      if (done) {
-        break;
-      }
-    } 
-
-    if (done) {
-      break;
+      if ([window isKeyWindow])
+        {
+          keyIndex = [open count];
+        }
+      [open addObject: [NSValue valueWithRect:
+                                  [window contentRectForFrameRect: [window frame]]]];
     }
-    
-    s = [s1 substringWithRange: NSMakeRange(0, index + 1)];
-       
-    index++;
-  } 
-  
-  if ([s length]) {
-    return s;
-  }
-  
-  return nil;
-}
 
-NSRect rectForWindow(NSArray *otherwins, NSRect proposedRect, BOOL checkKey)
-{
-  NSRect scr = [[NSScreen mainScreen] visibleFrame];
-  NSRect wr = proposedRect;
-  int margin = 50;
-  int shift = 100;
-  NSPoint p = wr.origin;
-  int i;  
-
-	for (i = [otherwins count] - 1; i >= 0; i--) {
-    NSWindow *window = [otherwins objectAtIndex: i];
-
-    if ([window isKeyWindow] || (checkKey == NO)) {
-      p = [window frame].origin;
-      p.x += shift;
-      p.y -= shift;
-      p.y = (p.y < margin) ? margin : p.y;
-      if ((p.x + proposedRect.size.width) > (scr.size.width - margin)) {
-        p.x -= (shift * 2);
-      }
-      wr.origin = p;
-    }
-  }
-
-	for (i = 0; i < [otherwins count]; i++) {
-    NSRect r = [[otherwins objectAtIndex: i] frame];
-
-    if (NSEqualRects(wr, r)) {
-      p.x += shift;
-      p.y -= shift;
-      p.y = (p.y < margin) ? margin : p.y;
-      if ((p.x + proposedRect.size.width) > (scr.size.width - margin)) {
-        p.x -= (shift * 2);
-      }
-      wr.origin = p;
-    }
-  }
-  
-  if (NSEqualRects(wr, proposedRect)) {
-    wr.origin.x = scr.origin.x + shift;
-    wr.origin.y = scr.size.height - wr.size.height - shift;
-  }  
-  
-  return NSIntegralRect(wr);
+  placed = GWCascadedWindowRect(proposed, open, keyIndex,
+                                [[NSScreen mainScreen] visibleFrame]);
+  placed.size = proposedRect.size;
+  return NSIntegralRect(placed);
 }
 
 NSRect frameRectForScreenContentRect(NSWindow *window, NSRect content)
@@ -205,6 +89,19 @@ NSRect frameRectForScreenContentRect(NSWindow *window, NSRect content)
   content.size.width /= scale;
   content.size.height /= scale;
   return [window frameRectForContentRect: content];
+}
+
+NSRect contentRectFittingWorkArea(NSWindow *window, NSRect content)
+{
+  NSScreen *screen = [NSScreen mainScreen];
+  NSRect area = [screen visibleFrame];
+
+  /* Without a published work area the screen less the menu bar is what
+   * there is to go by. */
+  [[GWX11WindowManager sharedManager] workAreaForScreenHeight: NSHeight([screen frame])
+                                                      outRect: &area];
+  return GWViewerContentRectFittingArea(
+      content, NSHeight(frameRectForScreenContentRect(window, content)) - NSHeight(content), area);
 }
 
 void GWProcessStartupRunLoop(NSTimeInterval delay)
@@ -222,4 +119,33 @@ void GWProcessStartupRunLoop(NSTimeInterval delay)
       [w flushWindowIfNeeded];
     }
   }
+}
+
+/* Opening more items than this at once asks first. */
+static const NSUInteger GWItemsOpenedWithoutAsking = 8;
+
+BOOL GWConfirmOpeningCount(NSUInteger count)
+{
+  if (count <= GWItemsOpenedWithoutAsking)
+    {
+      return YES;
+    }
+  /* The default button cancels. */
+  return NSRunAlertPanel(nil, @"%@ %lu %@", NSLocalizedString(@"Cancel", @""),
+                         NSLocalizedString(@"Yes", @""), nil,
+                         NSLocalizedString(@"Are you sure you want to open", @""),
+                         (unsigned long)count, NSLocalizedString(@"items?", @""))
+         == NSAlertAlternateReturn;
+}
+
+BOOL GWNodesCanOpenWith(NSArray *nodes)
+{
+  for (FSNode *node in nodes)
+    {
+      if ([node isPlain] == NO && ([node isPackage] == NO || [node isApplication]))
+        {
+          return NO;
+        }
+    }
+  return YES;
 }

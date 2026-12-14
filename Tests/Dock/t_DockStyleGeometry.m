@@ -303,17 +303,6 @@ main(void)
          "a very short bar never makes the back edge cross over itself");
   }
 
-  {
-    DockShelf s = DockShelfMake(NSMakeRect(0, 0, 640, 64), 1.0);
-    CGFloat full = s.backLeft.x - s.frontLeft.x;
-
-    PASS(CLOSE(DockShelfInsetAtHeight(s, s.frontLeft.y), 0)
-         && CLOSE(DockShelfInsetAtHeight(s, s.backLeft.y), full)
-         && CLOSE(DockShelfInsetAtHeight(s, (s.frontLeft.y + s.backLeft.y) / 2),
-                  full / 2),
-         "the side of the shelf is a straight line from front to back");
-  }
-
   /* --- reflections --- */
   {
     NSRect image = NSMakeRect(8, 16, 48, 48);

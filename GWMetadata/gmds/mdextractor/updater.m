@@ -34,18 +34,11 @@
 
 #import "mdextractor.h"
 #import "GMDSFinderAttributes.h"
+#import "DBKDaemon.h"
 
 #define EXECUTE_QUERY(q, r) \
 do { \
   if ([sqlite executeQuery: q] == NO) { \
-    return r; \
-  } \
-} while (0)
-
-#define EXECUTE_OR_ROLLBACK(q, r) \
-do { \
-  if ([sqlite executeQuery: q] == NO) { \
-    [sqlite executeQuery: @"ROLLBACK"]; \
     return r; \
   } \
 } while (0)
@@ -89,37 +82,11 @@ do { \
   NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: NO];
       
   if (attributes) {
-    NSString *app = nil;
-    NSString *type = nil;
-    id extractor = nil;
-    BOOL failed = NO;
-    int path_id;
+    BOOL failed;
     
     EXECUTE_QUERY (@"BEGIN", NO);
     setUpdating(YES);
-     
-    [ws getInfoForFile: path application: &app type: &type];  
-    
-    path_id = [self insertOrUpdatePath: path 
-                                ofType: type
-                        withAttributes: attributes];
-    
-    if (path_id != -1) {
-      extractor = [self extractorForPath: path 
-                                  ofType: type
-                          withAttributes: attributes];    
-    
-      if (extractor) {
-        if ([extractor extractMetadataAtPath: path
-                                      withID: path_id
-                                  attributes: attributes] == NO) {
-          failed = YES;                         
-        }
-      }
-    
-    } else {
-      failed = YES;
-    }
+    failed = ([self indexPath: path withAttributes: attributes] == NO);
     
     if (failed == NO) {
       setUpdating(NO);
@@ -146,11 +113,8 @@ do { \
 
         if (entry) {
           NSString *subpath = [path stringByAppendingPathComponent: entry];
-          NSString *ext = [[subpath pathExtension] lowercaseString];
-          
-          skip = ([excludedSuffixes containsObject: ext]
-                    || isDotFile(subpath) 
-                    || inTreeFirstPartOfPath(subpath, excludedPathsTree));
+
+          skip = [self isExcludedPath: subpath];
         
           attributes = [fm fileAttributesAtPath: subpath traverseLink: NO];
         
@@ -158,35 +122,9 @@ do { \
             failed = NO;
             
             if (skip == NO) {
-              NSString *app = nil;
-              NSString *type = nil;
-              
               [sqlite executeQuery: @"BEGIN"];
               setUpdating(YES);
-              
-              [ws getInfoForFile: subpath application: &app type: &type];
-              
-              path_id = [self insertOrUpdatePath: subpath 
-                                          ofType: type
-                                  withAttributes: attributes];
-    
-              if (path_id != -1) {
-                extractor = [self extractorForPath: subpath 
-                                            ofType: type
-                                    withAttributes: attributes];
-    
-                if (extractor) {
-                  if ([extractor extractMetadataAtPath: subpath
-                                                withID: path_id
-                                            attributes: attributes] == NO) {
-                    failed = YES;                         
-                  }
-                }
-    
-              } else {
-                failed = YES;
-              }
-              
+              failed = ([self indexPath: subpath withAttributes: attributes] == NO);
               setUpdating(NO);
               [sqlite executeQuery: @"COMMIT"];
             }
@@ -220,47 +158,18 @@ do { \
 - (BOOL)updatePath:(NSString *)path
 {
   NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: NO];
-      
-  if (attributes) {
-    NSString *app = nil;
-    NSString *type = nil;  
-    id extractor;
-    int path_id;
-    
-    EXECUTE_QUERY (@"BEGIN", NO);
-    setUpdating(YES);
-    
-    [ws getInfoForFile: path application: &app type: &type];  
-    
-    path_id = [self insertOrUpdatePath: path 
-                                ofType: type
-                        withAttributes: attributes];
-    
-    if (path_id == -1) {
-      setUpdating(NO);
-      [sqlite executeQuery: @"COMMIT"];
-      return NO;
-    }
+  BOOL indexed;
 
-    extractor = [self extractorForPath: path 
-                                ofType: type
-                        withAttributes: attributes];
-
-    if (extractor) {
-      if ([extractor extractMetadataAtPath: path
-                                    withID: path_id
-                                attributes: attributes] == NO) {
-        setUpdating(NO);                         
-        [sqlite executeQuery: @"COMMIT"];
-        return NO;
-      }
-    }
-    
-    setUpdating(NO);
-    [sqlite executeQuery: @"COMMIT"];
+  if (attributes == nil) {
+    return YES;
   }
-  
-  return YES;
+  EXECUTE_QUERY (@"BEGIN", NO);
+  setUpdating(YES);
+  indexed = [self indexPath: path withAttributes: attributes];
+  /* What was recorded before a failing extractor is kept. */
+  setUpdating(NO);
+  [sqlite executeQuery: @"COMMIT"];
+  return indexed;
 }
 
 - (BOOL)updateRenamedPath:(NSString *)path 
@@ -414,11 +323,8 @@ do { \
 
   while ((fname = [enumerator nextObject])) {
     NSString *subpath = [path stringByAppendingPathComponent: fname];
-    NSString *ext = [[subpath pathExtension] lowercaseString];
-    
-    if (([excludedSuffixes containsObject: ext] == NO)
-            && (isDotFile(subpath) == NO)
-            && (inTreeFirstPartOfPath(subpath, excludedPathsTree) == NO)) {
+
+    if ([self isExcludedPath: subpath] == NO) {
       [contents addObject: subpath];
     }
   }
@@ -576,7 +482,7 @@ do { \
               NSMutableDictionary *d = [lostPaths objectAtIndex: i];
               NSString *lost = [d objectForKey: @"path"];
 
-              if (subPathOfPath(oldpath, lost)) {
+              if (isSubpathOfPath(oldpath, lost)) {
                 unsigned pos = [lost rangeOfString: oldpath].length +1;
                 NSString *part = [lost substringFromIndex: pos];
                 NSString *newpath = [path stringByAppendingPathComponent: part];          
@@ -644,62 +550,17 @@ do { \
 - (void)connectFSWatcher:(id)sender
 {
   if (fswatcher == nil) {
-    fswatcher = [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher" 
-                                                                  host: @""];
-
-    if (fswatcher == nil)
-    {
-      NSString *cmd;
-      NSMutableArray *arguments;
-      int i;
-    
-      cmd = [NSTask launchPathForTool: @"fswatcher"];    
-      
-      arguments = [NSMutableArray arrayWithCapacity:2];
-      [arguments addObject:@"--daemon"];
-      [arguments addObject:@"--auto"];  
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: arguments];
-   
-      for (i = 0; i < 40; i++)
-      {	
-        [[NSRunLoop currentRunLoop] runUntilDate:
-            [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-
-        fswatcher = [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher" 
-                                                                      host: @""];                  
-        if (fswatcher)
-          break;
-      }
-    }
-    
-    if (fswatcher)
-    {
-      RETAIN (fswatcher);
-      [fswatcher setProtocolForProxy: @protocol(FSWatcherProtocol)];
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(fswatcherConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [fswatcher connectionForProxy]];
-                       
-	    [fswatcher registerClient: (id <FSWClientProtocol>)self 
-                isGlobalWatcher: YES];
-    }
+    fswatcher = DBKAttachToDaemon(@"fswatcher",
+                                  [NSArray arrayWithObjects: @"--daemon", @"--auto", nil],
+                                  @protocol(FSWatcherProtocol), self,
+                                  @selector(fswatcherConnectionDidDie:));
+    [fswatcher registerClient: (id <FSWClientProtocol>)self isGlobalWatcher: YES];
   }
 }
 
 - (void)fswatcherConnectionDidDie:(NSNotification *)notif
 {
-  id connection = [notif object];
-
-  [nc removeObserver: self
-	              name: NSConnectionDidDieNotification
-	            object: connection];
-
-  NSAssert(connection == [fswatcher connectionForProxy],
-		                                  NSInternalInconsistencyException);
-  RELEASE (fswatcher);
-  fswatcher = nil;
+  DBKDetachFromDaemon(&fswatcher, self, notif);
 
   [NSTimer scheduledTimerWithTimeInterval: 5.0
 						                       target: self 
@@ -727,67 +588,24 @@ do { \
 - (void)connectDDBd
 {
   if (ddbd == nil) {
-    ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-                                                             host: @""];
-
-    if (ddbd == nil) {
-	    NSString *cmd;
-      int i;
-    
-      cmd = [NSTask launchPathForTool: @"ddbd"];    
-                
-     [NSTask launchedTaskWithLaunchPath: cmd arguments: nil];
-   
-      for (i = 0; i < 40; i++) {
-	      [[NSRunLoop currentRunLoop] runUntilDate:
-		                     [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-
-        ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-                                                                 host: @""];                  
-        if (ddbd) {
-          break;
-        }
-      }
-    }
-    
-    if (ddbd) {
-      RETAIN (ddbd);
-      [ddbd setProtocolForProxy: @protocol(DDBdProtocol)];
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(ddbdConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [ddbd connectionForProxy]];
-    }
+    ddbd = DBKAttachToDaemon(@"ddbd", nil, @protocol(DDBdProtocol), self,
+                             @selector(ddbdConnectionDidDie:));
   }
 }
 
 - (void)ddbdConnectionDidDie:(NSNotification *)notif
 {
-  id connection = [notif object];
-
-  [nc removeObserver: self
-	              name: NSConnectionDidDieNotification
-	            object: connection];
-
-  // Don't access [ddbd connectionForProxy] here - the connection is already dead
-  // and accessing the proxy can cause a segfault
-  RELEASE (ddbd);
-  ddbd = nil;
-
-  [self connectDDBd];                
+  DBKDetachFromDaemon(&ddbd, self, notif);
+  [self connectDDBd];
 }
 
 - (void)userAttributeModified:(NSNotification *)notif
 {
   if (extracting == NO) {
     NSString *path = [notif object];
-    NSString *ext = [[path pathExtension] lowercaseString];
 
-    if (([excludedSuffixes containsObject: ext] == NO)
-              && (isDotFile(path) == NO)
-              && inTreeFirstPartOfPath(path, includePathsTree)
-              && (inTreeFirstPartOfPath(path, excludedPathsTree) == NO)) {
+    if (inTreeFirstPartOfPath(path, includePathsTree)
+        && [self isExcludedPath: path] == NO) {
       [self updatePath: path];
     }
   }
@@ -858,7 +676,13 @@ do { \
       NSString *query;
       SQLitePreparedStatement *statement;
       NSArray *results;
-      
+      /* Both queries read the direct children of dir: paths between "dir/"
+         and "dir0" ('0' follows '/'), minus deeper descendants. */
+      NSString *minPath = [NSString stringWithFormat: @"%@%@", dir, sep];
+      NSString *maxPath = [NSString stringWithFormat: @"%@0", dir];
+      NSString *childrenOnly = [NSString stringWithFormat: @"%@%@*%@*",
+                                         stringForGlob(dir), sep, sep];
+
       query = @"SELECT path, moddate FROM paths "
               @"WHERE path > :minpath "
               @"AND path < :maxpath "
@@ -867,14 +691,11 @@ do { \
       statement = [sqlite statementForQuery: query 
                              withIdentifier: @"check_next_dir"
                                    bindings: SQLITE_TEXT,
-                                             @":minpath",
-                      [NSString stringWithFormat: @"%@%@", dir, sep],                   
+                                             @":minpath", minPath,
                                              SQLITE_TEXT,
-                                             @":maxpath",                             
-                      [NSString stringWithFormat: @"%@0", dir],
+                                             @":maxpath", maxPath,
                                              SQLITE_TEXT,
-                                             @":limit",                             
-                [NSString stringWithFormat: @"%@%@*%@*", stringForGlob(dir), sep, sep], 0];
+                                             @":limit", childrenOnly, 0];
       
       results = [sqlite resultsOfQueryWithStatement: statement];
 
@@ -904,14 +725,11 @@ do { \
                                              SQLITE_TEXT,
                                              @":tagskey", GMDSUserTagsKey,
                                              SQLITE_TEXT,
-                                             @":minpath",
-                      [NSString stringWithFormat: @"%@%@", dir, sep],                   
+                                             @":minpath", minPath,
                                              SQLITE_TEXT,
-                                             @":maxpath",                             
-                      [NSString stringWithFormat: @"%@0", dir],
+                                             @":maxpath", maxPath,
                                              SQLITE_TEXT,
-                                             @":limit",                             
-                [NSString stringWithFormat: @"%@%@*%@*", stringForGlob(dir), sep, sep], 0];
+                                             @":limit", childrenOnly, 0];
 
       results = [sqlite resultsOfQueryWithStatement: statement];
 
@@ -971,7 +789,7 @@ do { \
       dirpos--;
         
       for (i = 0; i < count; i++) {
-        if (subPathOfPath(dir, [directories objectAtIndex: i])) {
+        if (isSubpathOfPath(dir, [directories objectAtIndex: i])) {
           [directories removeObjectAtIndex: i];
           count--;
           if (dirpos >= i) {

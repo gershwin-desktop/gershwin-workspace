@@ -75,12 +75,6 @@
 - (NSArray *)fontDirectoryPaths;
 
 /**
- * Returns YES if a font cache update is currently pending
- * (debounce timer active).
- */
-- (BOOL)isCacheUpdatePending;
-
-/**
  * Run fc-cache and post the notification immediately.
  * Exposed for testing and for forced refreshes.
  */

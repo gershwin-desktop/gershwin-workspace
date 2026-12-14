@@ -13,7 +13,8 @@ MDIndexing_OBJC_FILES = \
 MDIndexing.m \
 CategoriesEditor.m \
 CategoryView.m \
-StartAppWin.m
+StartAppWin.m \
+MDIndexingRules.m
 
 MDIndexing_PRINCIPAL_CLASS = MDIndexing
 

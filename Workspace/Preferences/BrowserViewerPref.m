@@ -83,10 +83,7 @@ static NSString *nibName = @"BrowserViewerPref";
   
   if (self)
     {
-      if ([NSBundle loadNibNamed: nibName owner: self] == NO)
-        {
-        }
-      else
+      if ([NSBundle loadNibNamed: nibName owner: self])
         { 
           NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
           NSString *widthStr = [defaults objectForKey: @"browserColsWidth"];

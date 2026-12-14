@@ -32,6 +32,10 @@ t_GWArchiveOperationStop_TOOL_LIBS += -lFSNode -lgnustep-gui -lGSMetadata -larch
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Thumbnailer
 # It keeps thumbnails in FSNode's thumbnail store.
 t_GWThumbnailerConcurrency_TOOL_LIBS += -lFSNode -lgnustep-gui
+t_GWThumbnailerQueuedRequests_TOOL_LIBS += -lFSNode -lgnustep-gui
+# The thumbnailer bundles, called in-process; the audio one reads tags
+# through AVFoundation.
+t_GWThumbnailBundlesFullSize_TOOL_LIBS += -lFSNode -lgnustep-gui -lAVFoundation
 # X11AppSupport.m needs AppKit and Xlib even when only its thread is exercised.
 t_GWX11ScanThread_TOOL_LIBS += -lgnustep-gui -lX11
 t_GWX11ScanThread_OBJC_FILES += ../../Workspace/GWWindowOwnership.m \
@@ -78,7 +82,8 @@ t_AppImageDirIconCycle_TOOL_LIBS += $(GW_SQUASHFS_LIBS)
 # exercise VolumeManager's real mount-detection logic without dragging in
 # VolumeManager.m's AppKit/Workspace/FSNode/AVFS dependencies. It calls
 # +[GWVolumeID mountedFilesystems], linked here as a separate object.
-t_VolumeManagerMountDetection_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m
+t_VolumeManagerMountDetection_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
+                                            ../../FSNode/FSNMountTable.m
 
 # GWSingleInstance.m talks to Xlib; the decision functions tested here do not
 # need a display.
@@ -102,6 +107,10 @@ t_GWLookInsideInfo_OBJC_FILES += $(LOOK_INSIDE_TEST_OBJC_FILES)
 t_GWLookInsideInfo_TOOL_LIBS += $(LOOK_INSIDE_TEST_TOOL_LIBS)
 t_GWLookInsideTextPage_OBJC_FILES += $(LOOK_INSIDE_TEST_OBJC_FILES)
 t_GWLookInsideTextPage_TOOL_LIBS += $(LOOK_INSIDE_TEST_TOOL_LIBS)
+t_GWLookInsideFolderSizer_OBJC_FILES += $(LOOK_INSIDE_TEST_OBJC_FILES)
+t_GWLookInsideFolderSizer_TOOL_LIBS += $(LOOK_INSIDE_TEST_TOOL_LIBS)
+t_GWLookInsideToolRun_OBJC_FILES += $(LOOK_INSIDE_TEST_OBJC_FILES)
+t_GWLookInsideToolRun_TOOL_LIBS += $(LOOK_INSIDE_TEST_TOOL_LIBS)
 
 # t_GWStationery includes GWStationery.m; the copier and the Finder metadata
 # library it uses are linked as separate objects, as in Tests/Preserve.
@@ -128,11 +137,13 @@ t_GWOpenAnimationGate_OBJC_FILES += ../../Workspace/GWOpenAnimationGate.m
 # GWOOMProtection.m: Workspace's children leave the session's OOM protection.
 t_GWOOMProtection_OBJC_FILES += ../../Workspace/GWOOMProtection.m
 # t_GWVolumeNaming #includes GWVolumeNaming.m; the mount table reader and
-# the privileged command runner are linked as separate objects, and FSNode
-# gives the name of the notification it posts.
+# the privileged command runner (with its tool lookup) are linked as
+# separate objects, and FSNode gives the name of the notification it posts.
 t_GWVolumeNaming_INCLUDE_DIRS += -I../../Workspace/FileViewer -I../../Tools/volume-label-helper
 t_GWVolumeNaming_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
-                               ../../Workspace/GWUnmountHelper.m
+                               ../../FSNode/FSNMountTable.m \
+                               ../../Workspace/GWUnmountHelper.m \
+                               ../../Workspace/GWToolPath.m
 t_GWVolumeNaming_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # t_AppImageLoadCost #includes AppImageIconProvider.m like the tests above,
@@ -155,16 +166,58 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Preferences
 t_GWImageFileWell_OBJC_FILES += ../../Workspace/Preferences/GWImageFileWell.m
 t_GWImageFileWell_TOOL_LIBS += -lgnustep-gui
 
-# GWUnmountHelper.m posts NSWorkspaceWillUnmountNotification (AppKit).
+# GWUnmountHelper.m ejects through AppKit's NSWorkspace,
 t_GWUnmountForce_TOOL_LIBS += -lgnustep-gui
+# and finds umount and sudo through GWToolPath.m.
+t_GWUnmountForce_OBJC_FILES += ../../Workspace/GWToolPath.m
 # GWHelperTask.m runs the privileged ISO write helper.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/ISOWrite
 # GWFontWatcher.m announces new fonts to AppKit applications.
 t_GWFontCacheUpdate_TOOL_LIBS += -lgnustep-gui
+# and finds fc-cache through GWToolPath.m.
+t_GWFontCacheUpdate_OBJC_FILES += ../../Workspace/GWToolPath.m
 
 # The window a View command works on.
 t_GWCommandWindow_OBJC_FILES += ../../Workspace/GWCommandWindow.m
 t_GWCommandWindow_TOOL_LIBS += -lgnustep-gui
 
+# GWTerminationSignal.m sends -terminate: to NSApp.
+t_GWTerminationSignal_TOOL_LIBS += -lgnustep-gui
+t_GWTerminationSignal_OBJC_FILES += ../../Workspace/GWTerminationSignal.m
+
+# BlockDeviceInfo.m reads the mount table through GWVolumeID.m, finds
+# lsblk through GWToolPath.m and unmounts through GWUnmountHelper.m, which
+# ejects through AppKit's NSWorkspace.
+t_BlockDeviceFormattable_OBJC_FILES += ../../Workspace/ISOWrite/BlockDeviceInfo.m \
+	../../Workspace/GWToolPath.m ../../Workspace/FileViewer/GWVolumeID.m \
+	../../FSNode/FSNMountTable.m ../../Workspace/GWUnmountHelper.m
+t_BlockDeviceFormattable_TOOL_LIBS += -lgnustep-gui
+
+# VolumeManager.m is included whole; what it calls lives in these.
+t_VolumeManagerMountNotice_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
+                                         ../../FSNode/FSNMountTable.m \
+	../../Workspace/GWToolPath.m ../../Workspace/AVFSMount.m \
+	../../Workspace/GWUnmountHelper.m
+t_VolumeManagerMountNotice_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# LowDiskWarn.m is included whole and reads the mount table through these.
+t_LowDiskOverlayRoot_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \
+	../../FSNode/FSNMountTable.m
+t_LowDiskOverlayRoot_TOOL_LIBS += -lgnustep-gui
+
+# t_GWTrashFlightWindow reads the X attributes of the flight's window.
+t_GWTrashFlightWindow_TOOL_LIBS += -lFSNode -lgnustep-gui -lX11
+
+# t_GWTrashFlightFrame draws frames of the flight with FSNode's pictures.
+t_GWTrashFlightFrame_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# The Open With and Run dialogs resolve a typed tool name through GWToolPath.m.
+t_ExecuteControllerCommand_OBJC_FILES += ../../Workspace/GWToolPath.m
+t_ExecuteControllerCommand_TOOL_LIBS += -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
+# t_GWDaemonLink includes the link it tests and runs the run loop until a
+# condition given as a block holds.
+t_GWDaemonLink_OBJCFLAGS += -fblocks
+
 include ../../InTreeLibraries.make

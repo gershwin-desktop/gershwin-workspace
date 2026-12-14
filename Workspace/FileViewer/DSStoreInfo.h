@@ -27,7 +27,6 @@
 @property (nonatomic, assign) BOOL hasLabelColor;
 
 + (instancetype)infoForFilename:(NSString *)filename;
-- (NSPoint)gnustepPositionForViewHeight:(CGFloat)viewHeight iconHeight:(CGFloat)iconHeight;
 + (NSColor *)colorForLabelColor:(DSStoreLabelColor)labelColor;
 
 @end
@@ -139,8 +138,8 @@
 // Icon view settings
 @property (nonatomic, assign) int iconSize;
 @property (nonatomic, assign) BOOL hasIconSize;
-@property (nonatomic, assign) DSStoreIconArrangement iconArrangement;
-@property (nonatomic, assign) BOOL hasIconArrangement;
+@property (nonatomic, readonly) DSStoreIconArrangement iconArrangement;
+@property (nonatomic, readonly) BOOL hasIconArrangement;
 @property (nonatomic, assign) DSStoreLabelPosition labelPosition;
 @property (nonatomic, assign) BOOL hasLabelPosition;
 @property (nonatomic, assign) CGFloat gridSpacing;
@@ -392,9 +391,6 @@ extern const CGFloat DSStoreInfoFinderTitleBarHeight;
 + (CGFloat)scaleFactor;
 
 - (NSRect)gnustepWindowFrameForScreen:(NSScreen *)screen;
-- (NSPoint)gnustepPositionForDSStorePoint:(NSPoint)dsPoint 
-                           viewHeight:(CGFloat)viewHeight 
-                           iconHeight:(CGFloat)iconHeight;
 
 /* Inverse of -gnustepWindowFrameForScreen:: express the receiver's GNUstep
  * window frame as the .DS_Store content-area rect (origin top-left, y is the

@@ -27,26 +27,11 @@
 #import <X11/cursorfont.h>
 #import <X11/Xutil.h>
 
-/* Protocol for UI testing support - can be implemented by Workspace */
-@protocol WorkspaceUITesting
-- (NSDictionary *)currentWindowHierarchyAsJSON;
-- (NSArray *)allWindowTitles;
-- (NSDictionary *)clickAtX:(CGFloat)x y:(CGFloat)y;
-- (NSString *)allMenuItemsWithStateAsJSON;
-- (NSDictionary *)openMenu:(NSString *)path;
-- (NSDictionary *)sendShortcut:(NSString *)keys;
-- (void)showFailureHighlightInWindow:(NSString *)window withText:(NSString *)text duration:(NSTimeInterval)duration;
-- (NSDictionary *)highlightFailedElementInWindow:(NSString *)window withText:(NSString *)text duration:(NSTimeInterval)duration;
-- (NSDictionary *)clearAllHighlights;
-- (NSDictionary *)waitForWindow:(NSString *)title timeout:(NSTimeInterval)timeout;
-- (NSDictionary *)closeWindow:(NSString *)title;
-- (NSDictionary *)findElementInWindow:(NSString *)window withText:(NSString *)elementText;
-@end
+#import "WorkspaceUITesting.h"
 
 typedef enum {
   TestActionNone = 0,
   TestActionAbout,
-  TestActionAboutComputer,
   TestActionShowHelp,
   TestActionAtCoordinate,
   TestActionInspect,
@@ -63,9 +48,6 @@ typedef enum {
   TestActionListMenus
 } TestAction;
 
-/* Forward declarations */
-void printUIElementInfo(NSArray *elements);
-void printUIElementInfoWithIndent(NSArray *elements, int indent);
 void printElementHierarchy(NSDictionary *element, int indent);
 NSDictionary* findElementAtCoordinate(NSDictionary *element, CGFloat x, CGFloat y, CGFloat offsetX, CGFloat offsetY, NSMutableArray *path);
 int selectPointInteractive(CGFloat *x, CGFloat *y);
@@ -75,7 +57,6 @@ void printUsage(const char *programName) {
   fprintf(stderr, "Usage: %s [command] [options]\n\n", programName);
   fprintf(stderr, "Commands:\n");
   fprintf(stderr, "  about                Open the Workspace About box and extract text from it\n");
-  fprintf(stderr, "  aboutcomputer        Open the About This Computer window and extract text from it\n");
   fprintf(stderr, "  at-coordinate X Y    Show all UI elements at screen coordinates X, Y\n");
   fprintf(stderr, "  inspect              Interactively click on screen to inspect UI elements\n");
   fprintf(stderr, "  query [options]      Query UI state in various formats\n");
@@ -98,206 +79,6 @@ void printUsage(const char *programName) {
   fprintf(stderr, "  help                 Show this help message\n\n");
   fprintf(stderr, "This tool communicates with a running Workspace instance\n");
   fprintf(stderr, "via distributed objects (requires Workspace started with -d flag).\n");
-}
-
-NSMutableDictionary* getViewState(NSView *view) {
-  NSMutableDictionary *state = [NSMutableDictionary dictionary];
-  NSString *className = NSStringFromClass([view class]);
-  
-  [state setObject:className forKey:@"class"];
-  
-  /* Visibility state */
-  if ([view respondsToSelector:@selector(isHidden)]) {
-    BOOL isHidden = [view isHidden];
-    [state setObject:(isHidden ? @"hidden" : @"visible") forKey:@"visibility"];
-  } else {
-    [state setObject:@"visible" forKey:@"visibility"];
-  }
-  
-  /* Enabled state (for controls) */
-  if ([view respondsToSelector:@selector(isEnabled)]) {
-    NSNumber *enabledNum = (NSNumber *)[view performSelector:@selector(isEnabled)];
-    BOOL isEnabled = [enabledNum boolValue];
-    [state setObject:(isEnabled ? @"enabled" : @"disabled") forKey:@"state"];
-  }
-  
-  /* Checked state (for buttons, checkboxes, etc.) */
-  if ([view respondsToSelector:@selector(state)]) {
-    NSInteger buttonState = [[view performSelector:@selector(state)] integerValue];
-    NSString *stateStr;
-    switch (buttonState) {
-      case NSControlStateValueOff:
-        stateStr = @"unchecked";
-        break;
-      case NSControlStateValueOn:
-        stateStr = @"checked";
-        break;
-      case NSControlStateValueMixed:
-        stateStr = @"mixed";
-        break;
-      default:
-        stateStr = @"unknown";
-    }
-    [state setObject:stateStr forKey:@"checkState"];
-  }
-  
-  /* Text content */
-  NSString *textContent = nil;
-  
-  if ([view respondsToSelector:@selector(stringValue)]) {
-    NSString *value = (NSString *)[view performSelector:@selector(stringValue)];
-    if (value && [value length] > 0) {
-      textContent = value;
-    }
-  }
-  
-  if (!textContent && [view respondsToSelector:@selector(title)]) {
-    NSString *title = (NSString *)[view performSelector:@selector(title)];
-    if (title && [title length] > 0) {
-      textContent = title;
-    }
-  }
-  
-  if (!textContent && [view respondsToSelector:@selector(string)]) {
-    NSString *string = (NSString *)[view performSelector:@selector(string)];
-    if (string && [string length] > 0) {
-      textContent = string;
-    }
-  }
-  
-  if (!textContent && [view respondsToSelector:@selector(attributedStringValue)]) {
-    NSAttributedString *attrStr = (NSAttributedString *)[view performSelector:@selector(attributedStringValue)];
-    if (attrStr && [attrStr length] > 0) {
-      textContent = [attrStr string];
-    }
-  }
-  
-  if (textContent) {
-    [state setObject:textContent forKey:@"text"];
-  }
-  
-  /* Frame/bounds */
-  NSRect frame = [view frame];
-  NSDictionary *frameDic = [NSDictionary dictionaryWithObjectsAndKeys:
-    [NSNumber numberWithDouble:frame.origin.x], @"x",
-    [NSNumber numberWithDouble:frame.origin.y], @"y",
-    [NSNumber numberWithDouble:frame.size.width], @"width",
-    [NSNumber numberWithDouble:frame.size.height], @"height",
-    nil];
-  [state setObject:frameDic forKey:@"frame"];
-  
-  return state;
-}
-
-NSMutableArray* buildViewTree(NSView *view) {
-  NSMutableArray *tree = [NSMutableArray array];
-  NSMutableDictionary *nodeDict = [getViewState(view) mutableCopy];
-  
-  /* Add subviews */
-  if ([view respondsToSelector:@selector(subviews)]) {
-    NSArray *subviews = [view subviews];
-    if ([subviews count] > 0) {
-      NSMutableArray *children = [NSMutableArray array];
-      for (NSView *subview in subviews) {
-        NSMutableArray *childTree = buildViewTree(subview);
-        [children addObjectsFromArray:childTree];
-      }
-      [nodeDict setObject:children forKey:@"children"];
-    }
-  }
-  
-  [tree addObject:nodeDict];
-  return tree;
-}
-
-void printUITreeAsJSON(NSWindow *window) {
-  NSString *windowTitle = [window title];
-  NSMutableDictionary *windowData = [NSMutableDictionary dictionary];
-  NSString *windowClassName = NSStringFromClass([window class]);
-  
-  [windowData setObject:windowTitle forKey:@"windowTitle"];
-  [windowData setObject:windowClassName forKey:@"windowClass"];
-  
-  /* Window visibility and state */
-  BOOL isVisible = [window isVisible];
-  [windowData setObject:(isVisible ? @"visible" : @"hidden") forKey:@"windowVisibility"];
-  
-  if ([window respondsToSelector:@selector(isKeyWindow)]) {
-    [windowData setObject:([window isKeyWindow] ? @"key" : @"notKey") forKey:@"focus"];
-  }
-  
-  /* Build view tree */
-  NSView *contentView = [window contentView];
-  if (contentView) {
-    NSMutableArray *viewTree = buildViewTree(contentView);
-    [windowData setObject:viewTree forKey:@"views"];
-  }
-  
-  /* Serialize to JSON */
-  NSError *error = nil;
-  NSData *jsonData = [NSJSONSerialization dataWithJSONObject:windowData
-                                                     options:NSJSONWritingPrettyPrinted
-                                                       error:&error];
-  
-  if (error) {
-    fprintf(stderr, "Error serializing to JSON: %s\n", [[error localizedDescription] UTF8String]);
-  } else {
-    NSString *jsonString = [[[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding] autorelease];
-    fprintf(stdout, "%s\n", [jsonString UTF8String]);
-  }
-}
-
-void extractTextFromView(NSView *view, int indent) {
-  NSString *className = NSStringFromClass([view class]);
-  NSString *indentStr = [@"" stringByPaddingToLength:(indent * 2) withString:@" " startingAtIndex:0];
-  
-  /* Try to extract text from various widget types */
-  if ([view respondsToSelector:@selector(stringValue)]) {
-    NSString *value = [view performSelector:@selector(stringValue)];
-    if (value && [value length] > 0) {
-      fprintf(stdout, "%s[%s] %s\n", [indentStr UTF8String], [className UTF8String], [value UTF8String]);
-    }
-  }
-  
-  if ([view respondsToSelector:@selector(title)]) {
-    NSString *title = [view performSelector:@selector(title)];
-    if (title && [title length] > 0) {
-      fprintf(stdout, "%s[%s] %s\n", [indentStr UTF8String], [className UTF8String], [title UTF8String]);
-    }
-  }
-  
-  if ([view respondsToSelector:@selector(string)]) {
-    NSString *string = [view performSelector:@selector(string)];
-    if (string && [string length] > 0) {
-      fprintf(stdout, "%s[%s] %s\n", [indentStr UTF8String], [className UTF8String], [string UTF8String]);
-    }
-  }
-  
-  if ([view respondsToSelector:@selector(attributedStringValue)]) {
-    NSAttributedString *attrStr = [view performSelector:@selector(attributedStringValue)];
-    if (attrStr && [attrStr length] > 0) {
-      fprintf(stdout, "%s[%s] %s\n", [indentStr UTF8String], [className UTF8String], [[attrStr string] UTF8String]);
-    }
-  }
-  
-  /* Recursively extract text from subviews */
-  if ([view respondsToSelector:@selector(subviews)]) {
-    NSArray *subviews = [view subviews];
-    for (NSView *subview in subviews) {
-      extractTextFromView(subview, indent + 1);
-    }
-  }
-}
-
-void extractAndLogWindowText(NSWindow *window) {
-  NSString *windowTitle = [window title];
-  fprintf(stdout, "\n=== Window: %s ===\n", [windowTitle UTF8String]);
-  
-  /* Get the content view and extract text from it */
-  NSView *contentView = [window contentView];
-  if (contentView) {
-    extractTextFromView(contentView, 1);
-  }
 }
 
 int openAboutBoxAndExtractText(void) {
@@ -369,79 +150,6 @@ int openAboutBoxAndExtractText(void) {
         
       } @catch (NSException *exception) {
         fprintf(stderr, "Error: Failed to open About box.\n");
-        fprintf(stderr, "Exception: %s\n", [[exception reason] UTF8String]);
-        result = 1;
-      }
-    }
-  }
-  NS_HANDLER {
-    fprintf(stderr, "Error: Exception occurred during operation.\n");
-    fprintf(stderr, "Details: %s\n", [[localException reason] UTF8String]);
-    result = 1;
-  }
-  NS_ENDHANDLER
-  
-  [pool release];
-  return result;
-}
-
-int openAboutComputerAndExtractText(void) {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  NSConnection *connection = nil;
-  id appDelegate = nil;
-  int result = 0;
-  
-  NS_DURING {
-    connection = [NSConnection connectionWithRegisteredName:@"Workspace" host:@""];
-    
-    if (connection == nil) {
-      fprintf(stderr, "Error: Cannot contact Workspace application.\n");
-      fprintf(stderr, "Make sure Workspace is running.\n");
-      result = 1;
-    } else {
-      appDelegate = [connection rootProxy];
-      
-      @try {
-        if ([appDelegate respondsToSelector:@selector(showAboutThisComputer:)]) {
-          [appDelegate performSelector:@selector(showAboutThisComputer:) withObject:nil];
-          fprintf(stdout, "About This Computer opened successfully.\n");
-        } else {
-          fprintf(stderr, "Error: Workspace does not support showAboutThisComputer:.\n");
-          result = 1;
-        }
-        
-        /* Wait a moment for the window to appear */
-        [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
-        
-        /* Extract structured UI state as JSON */
-        fprintf(stdout, "\n--- UI State (JSON) ---\n");
-        
-        @try {
-          if ([appDelegate respondsToSelector:@selector(currentWindowHierarchyAsJSON)]) {
-            NSString *jsonStr = (NSString *)[appDelegate performSelector:@selector(currentWindowHierarchyAsJSON)];
-            if (jsonStr && [jsonStr isKindOfClass:[NSString class]]) {
-              fprintf(stdout, "%s\n", [jsonStr UTF8String]);
-            } else {
-              fprintf(stdout, "{ \"error\": \"Invalid response from Workspace\" }\n");
-            }
-          } else {
-            fprintf(stdout, "{\n");
-            fprintf(stdout, "  \"tool\": \"uitest\",\n");
-            fprintf(stdout, "  \"action\": \"showAboutComputer\",\n");
-            fprintf(stdout, "  \"status\": \"window_opened\",\n");
-            fprintf(stdout, "  \"note\": \"Workspace does not implement WorkspaceUITesting protocol\",\n");
-            fprintf(stdout, "  \"hint\": \"Start Workspace with -d or --debug flag to enable UI testing\"\n");
-            fprintf(stdout, "}\n");
-          }
-        } @catch (NSException *e) {
-          fprintf(stdout, "{\n");
-          fprintf(stdout, "  \"error\": \"Failed to retrieve UI state\",\n");
-          fprintf(stdout, "  \"exception\": \"%s\"\n", [[e reason] UTF8String]);
-          fprintf(stdout, "}\n");
-        }
-        
-      } @catch (NSException *exception) {
-        fprintf(stderr, "Error: Failed to open About This Computer.\n");
         fprintf(stderr, "Exception: %s\n", [[exception reason] UTF8String]);
         result = 1;
       }
@@ -675,43 +383,6 @@ int queryUIAtCoordinate(CGFloat x, CGFloat y) {
   return result;
 }
 
-void printUIElementInfo(NSArray *elements) {
-  for (NSDictionary *element in elements) {
-    NSString *className = [element objectForKey:@"class"];
-    NSString *text = [element objectForKey:@"text"];
-    
-    fprintf(stdout, "  ├─ %s", [className UTF8String]);
-    if (text) {
-      fprintf(stdout, " \"%s\"", [text UTF8String]);
-    }
-    fprintf(stdout, "\n");
-    
-    NSArray *children = [element objectForKey:@"children"];
-    if (children && [children count] > 0) {
-      printUIElementInfoWithIndent(children, 1);
-    }
-  }
-}
-
-void printUIElementInfoWithIndent(NSArray *elements, int indent) {
-  for (NSDictionary *element in elements) {
-    NSString *className = [element objectForKey:@"class"];
-    NSString *text = [element objectForKey:@"text"];
-    NSString *indentStr = [@"" stringByPaddingToLength:(indent * 2) withString:@" " startingAtIndex:0];
-    
-    fprintf(stdout, "%s  ├─ %s", [indentStr UTF8String], [className UTF8String]);
-    if (text) {
-      fprintf(stdout, " \"%s\"", [text UTF8String]);
-    }
-    fprintf(stdout, "\n");
-    
-    NSArray *children = [element objectForKey:@"children"];
-    if (children && [children count] > 0) {
-      printUIElementInfoWithIndent(children, indent + 1);
-    }
-  }
-}
-
 int runPythonTestScript(const char *scriptPath) {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   int result = 0;
@@ -784,34 +455,41 @@ void printResultAsJSON(NSDictionary *result) {
   }
 }
 
-int doClick(CGFloat x, CGFloat y) {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  int result = 0;
-  
+/* Runs one command on the Workspace proxy and prints its answer as JSON.
+ * The command fails when Workspace is unreachable, does not implement the
+ * selector, or answers without a true value under successKey (nil means any
+ * answer counts as success). */
+typedef NSDictionary *(^WorkspaceCommand)(id proxy);
+
+static int runWorkspaceCommand(const char *name, SEL selector, NSString *successKey,
+                               WorkspaceCommand command) {
+  int result = 1;
+
   @try {
     id proxy = getWorkspaceProxy();
-    if (!proxy) {
-      [pool release];
-      return 1;
-    }
-    
-    if ([proxy respondsToSelector:@selector(clickAtX:y:)]) {
-      NSDictionary *response = [proxy clickAtX:x y:y];
-      printResultAsJSON(response);
-      if (![[response objectForKey:@"success"] boolValue]) {
-        result = 1;
-      }
-    } else {
-      fprintf(stderr, "Error: Workspace doesn't support click command.\n");
+    if (proxy == nil) {
       result = 1;
+    } else if ([proxy respondsToSelector:selector] == NO) {
+      fprintf(stderr, "Error: Workspace doesn't support %s command.\n", name);
+    } else {
+      NSDictionary *response = command(proxy);
+      printResultAsJSON(response);
+      if (successKey == nil || [[response objectForKey:successKey] boolValue]) {
+        result = 0;
+      }
     }
   } @catch (NSException *e) {
     fprintf(stderr, "Error: %s\n", [[e reason] UTF8String]);
     result = 1;
   }
-  
-  [pool release];
   return result;
+}
+
+int doClick(CGFloat x, CGFloat y) {
+  return runWorkspaceCommand("click", @selector(clickAtX:y:), @"success",
+                             ^NSDictionary *(id proxy) {
+                               return [proxy clickAtX:x y:y];
+                             });
 }
 
 int doListMenus(void) {
@@ -819,15 +497,11 @@ int doListMenus(void) {
   int result = 0;
   
   NS_DURING {
-    NSConnection *connection = [NSConnection connectionWithRegisteredName:@"Workspace" host:@""];
-    if (connection == nil) {
-      fprintf(stderr, "Error: Cannot contact Workspace application.\n");
-      fprintf(stderr, "Make sure Workspace is running with -d flag.\n");
+    id proxy = getWorkspaceProxy();
+    if (proxy == nil) {
       [pool release];
       return 1;
     }
-    
-    id proxy = [connection rootProxy];
     
     /* Use the JSON string method which is more reliable with distributed objects */
     if ([proxy respondsToSelector:@selector(allMenuItemsWithStateAsJSON)]) {
@@ -868,67 +542,19 @@ int doListMenus(void) {
 }
 
 int doMenu(const char *menuPath) {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  int result = 0;
-  
-  @try {
-    id proxy = getWorkspaceProxy();
-    if (!proxy) {
-      [pool release];
-      return 1;
-    }
-    
-    NSString *path = [NSString stringWithUTF8String:menuPath];
-    
-    if ([proxy respondsToSelector:@selector(openMenu:)]) {
-      NSDictionary *response = [proxy openMenu:path];
-      printResultAsJSON(response);
-      if (![[response objectForKey:@"success"] boolValue]) {
-        result = 1;
-      }
-    } else {
-      fprintf(stderr, "Error: Workspace doesn't support menu command.\n");
-      result = 1;
-    }
-  } @catch (NSException *e) {
-    fprintf(stderr, "Error: %s\n", [[e reason] UTF8String]);
-    result = 1;
-  }
-  
-  [pool release];
-  return result;
+  NSString *path = [NSString stringWithUTF8String:menuPath];
+
+  return runWorkspaceCommand("menu", @selector(openMenu:), @"success", ^NSDictionary *(id proxy) {
+    return [proxy openMenu:path];
+  });
 }
 
 int doShortcut(const char *shortcut) {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  int result = 0;
-  
-  @try {
-    id proxy = getWorkspaceProxy();
-    if (!proxy) {
-      [pool release];
-      return 1;
-    }
-    
-    NSString *keys = [NSString stringWithUTF8String:shortcut];
-    
-    if ([proxy respondsToSelector:@selector(sendShortcut:)]) {
-      NSDictionary *response = [proxy sendShortcut:keys];
-      printResultAsJSON(response);
-      if (![[response objectForKey:@"success"] boolValue]) {
-        result = 1;
-      }
-    } else {
-      fprintf(stderr, "Error: Workspace doesn't support shortcut command.\n");
-      result = 1;
-    }
-  } @catch (NSException *e) {
-    fprintf(stderr, "Error: %s\n", [[e reason] UTF8String]);
-    result = 1;
-  }
-  
-  [pool release];
-  return result;
+  NSString *keys = [NSString stringWithUTF8String:shortcut];
+
+  return runWorkspaceCommand("shortcut", @selector(sendShortcut:), @"success", ^NSDictionary *(id proxy) {
+    return [proxy sendShortcut:keys];
+  });
 }
 
 int doHighlight(const char *windowTitle, const char *elementText, CGFloat duration) {
@@ -936,36 +562,17 @@ int doHighlight(const char *windowTitle, const char *elementText, CGFloat durati
   int result = 0;
   
   NS_DURING {
-    NSConnection *connection = [NSConnection connectionWithRegisteredName:@"Workspace" host:@""];
-    if (connection == nil) {
-      fprintf(stderr, "Error: Cannot contact Workspace application.\n");
-      fprintf(stderr, "Make sure Workspace is running with -d flag.\n");
+    id proxy = getWorkspaceProxy();
+    if (proxy == nil) {
       [pool release];
       return 1;
     }
-    
-    id proxy = [connection rootProxy];
     NSString *window = [NSString stringWithUTF8String:windowTitle];
     NSString *text = [NSString stringWithUTF8String:elementText];
     
-    /* Use the new oneway void method that doesn't return a value */
-    if ([proxy respondsToSelector:@selector(showFailureHighlightInWindow:withText:duration:)]) {
-      [proxy showFailureHighlightInWindow:window withText:text duration:duration];
-      /* Since it's oneway void, we don't wait for a response - just assume success */
-      printf("{\"success\":true,\"highlighted\":\"%s\",\"window\":\"%s\"}\n", elementText, windowTitle);
-    } else if ([proxy respondsToSelector:@selector(highlightFailedElementInWindow:withText:duration:)]) {
-      /* Fallback to old method */
-      NSDictionary *response = [proxy highlightFailedElementInWindow:window withText:text duration:duration];
-      if (response) {
-        printResultAsJSON(response);
-        if (![[response objectForKey:@"success"] boolValue]) {
-          result = 1;
-        }
-      }
-    } else {
-      fprintf(stderr, "Error: Workspace doesn't support highlight command.\n");
-      result = 1;
-    }
+    /* Oneway: there is no answer to wait for. */
+    [proxy showFailureHighlightInWindow:window withText:text duration:duration];
+    printf("{\"success\":true,\"highlighted\":\"%s\",\"window\":\"%s\"}\n", elementText, windowTitle);
   } NS_HANDLER {
     fprintf(stderr, "Error: %s\n", [[localException reason] UTF8String]);
     result = 1;
@@ -976,127 +583,36 @@ int doHighlight(const char *windowTitle, const char *elementText, CGFloat durati
 }
 
 int doClearHighlights(void) {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  int result = 0;
-  
-  @try {
-    id proxy = getWorkspaceProxy();
-    if (!proxy) {
-      [pool release];
-      return 1;
-    }
-    
-    if ([proxy respondsToSelector:@selector(clearAllHighlights)]) {
-      NSDictionary *response = [proxy clearAllHighlights];
-      printResultAsJSON(response);
-    } else {
-      fprintf(stderr, "Error: Workspace doesn't support clear-highlights command.\n");
-      result = 1;
-    }
-  } @catch (NSException *e) {
-    fprintf(stderr, "Error: %s\n", [[e reason] UTF8String]);
-    result = 1;
-  }
-  
-  [pool release];
-  return result;
+  return runWorkspaceCommand("clear-highlights", @selector(clearAllHighlights), nil,
+                             ^NSDictionary *(id proxy) {
+                               return [proxy clearAllHighlights];
+                             });
 }
 
 int doWaitWindow(const char *windowTitle, CGFloat timeout) {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  int result = 0;
-  
-  @try {
-    id proxy = getWorkspaceProxy();
-    if (!proxy) {
-      [pool release];
-      return 1;
-    }
-    
-    NSString *title = [NSString stringWithUTF8String:windowTitle];
-    
-    if ([proxy respondsToSelector:@selector(waitForWindow:timeout:)]) {
-      NSDictionary *response = [proxy waitForWindow:title timeout:timeout];
-      printResultAsJSON(response);
-      if (![[response objectForKey:@"success"] boolValue]) {
-        result = 1;
-      }
-    } else {
-      fprintf(stderr, "Error: Workspace doesn't support wait-window command.\n");
-      result = 1;
-    }
-  } @catch (NSException *e) {
-    fprintf(stderr, "Error: %s\n", [[e reason] UTF8String]);
-    result = 1;
-  }
-  
-  [pool release];
-  return result;
+  NSString *title = [NSString stringWithUTF8String:windowTitle];
+
+  return runWorkspaceCommand("wait-window", @selector(waitForWindow:timeout:), @"success", ^NSDictionary *(id proxy) {
+    return [proxy waitForWindow:title timeout:timeout];
+  });
 }
 
 int doCloseWindow(const char *windowTitle) {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  int result = 0;
-  
-  @try {
-    id proxy = getWorkspaceProxy();
-    if (!proxy) {
-      [pool release];
-      return 1;
-    }
-    
-    NSString *title = [NSString stringWithUTF8String:windowTitle];
-    
-    if ([proxy respondsToSelector:@selector(closeWindow:)]) {
-      NSDictionary *response = [proxy closeWindow:title];
-      printResultAsJSON(response);
-      if (![[response objectForKey:@"success"] boolValue]) {
-        result = 1;
-      }
-    } else {
-      fprintf(stderr, "Error: Workspace doesn't support close-window command.\n");
-      result = 1;
-    }
-  } @catch (NSException *e) {
-    fprintf(stderr, "Error: %s\n", [[e reason] UTF8String]);
-    result = 1;
-  }
-  
-  [pool release];
-  return result;
+  NSString *title = [NSString stringWithUTF8String:windowTitle];
+
+  return runWorkspaceCommand("close-window", @selector(closeWindow:), @"success", ^NSDictionary *(id proxy) {
+    return [proxy closeWindow:title];
+  });
 }
 
 int doFindElement(const char *windowTitle, const char *text) {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  int result = 0;
-  
-  @try {
-    id proxy = getWorkspaceProxy();
-    if (!proxy) {
-      [pool release];
-      return 1;
-    }
-    
-    NSString *window = [NSString stringWithUTF8String:windowTitle];
-    NSString *elementText = [NSString stringWithUTF8String:text];
-    
-    if ([proxy respondsToSelector:@selector(findElementInWindow:withText:)]) {
-      NSDictionary *response = [proxy findElementInWindow:window withText:elementText];
-      printResultAsJSON(response);
-      if (![[response objectForKey:@"found"] boolValue]) {
-        result = 1;
-      }
-    } else {
-      fprintf(stderr, "Error: Workspace doesn't support find command.\n");
-      result = 1;
-    }
-  } @catch (NSException *e) {
-    fprintf(stderr, "Error: %s\n", [[e reason] UTF8String]);
-    result = 1;
-  }
-  
-  [pool release];
-  return result;
+  NSString *window = [NSString stringWithUTF8String:windowTitle];
+  NSString *elementText = [NSString stringWithUTF8String:text];
+
+  return runWorkspaceCommand("find", @selector(findElementInWindow:withText:), @"found",
+                             ^NSDictionary *(id proxy) {
+                               return [proxy findElementInWindow:window withText:elementText];
+                             });
 }
 
 /* Interactive point selection using X11 */
@@ -1171,8 +687,6 @@ int main(int argc, char** argv) {
     
     if ([command isEqualToString:@"about"]) {
       action = TestActionAbout;
-    } else if ([command isEqualToString:@"aboutcomputer"]) {
-      action = TestActionAboutComputer;
     } else if ([command isEqualToString:@"at-coordinate"] || [command isEqualToString:@"at"]) {
       action = TestActionAtCoordinate;
     } else if ([command isEqualToString:@"inspect"]) {
@@ -1219,10 +733,6 @@ int main(int argc, char** argv) {
   switch (action) {
     case TestActionAbout:
       result = openAboutBoxAndExtractText();
-      break;
-      
-    case TestActionAboutComputer:
-      result = openAboutComputerAndExtractText();
       break;
       
     case TestActionAtCoordinate:

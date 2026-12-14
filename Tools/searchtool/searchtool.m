@@ -26,6 +26,9 @@
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
 #import "SearchModuleOrder.h"
+#import "DBKDaemon.h"
+#import "DBKDaemonProtocols.h"
+#import "FSNFunctions.h"
 #import "config.h"
 
 
@@ -41,17 +44,9 @@
 @end
 
 
-@protocol	DDBd
-
-- (NSString *)annotationsForPath:(NSString *)path;
-
-@end
-
-
 @interface SearchTool: NSObject 
 {
   BOOL stopped;  
-  BOOL done;
   id finder;
   id ddbd;
   NSFileManager *fm;
@@ -69,9 +64,6 @@
 - (void)done;
 
 - (void)terminate;
-
-- (NSArray *)bundlesWithExtension:(NSString *)extension 
-													 inPath:(NSString *)path;
       
 @end
 
@@ -123,7 +115,6 @@
     RETAIN (finder);
 
     stopped = NO;    
-    done = NO;
 
     [finder registerSearchTool: self];
   }
@@ -133,15 +124,8 @@
 
 - (void)connectionDidDie:(NSNotification *)notification
 {
-  id conn = [notification object];
-
-  [nc removeObserver: self
-		name: NSConnectionDidDieNotification
-  	      object: conn];
-
-  if (done == NO) {
-    exit(0);
-  }
+  /* The Finder that asked for the search is gone. */
+  exit(0);
 }
 
 - (void)searchWithInfo:(NSData *)srcinfo
@@ -159,32 +143,17 @@
   NSMutableArray *found = [NSMutableArray array];
   NSArray *modules;
   NSString *bundlesDir;
-  BOOL isdir;
   NSMutableArray *bundlesPaths;
-  NSEnumerator *enumerator;
   NSUInteger i;
 
   recursion = NO;
   if (recursionObj)
       recursion = [recursionObj boolValue];
 
-  bundlesPaths = [NSMutableArray array];
-  enumerator = [NSSearchPathForDirectoriesInDomains
-    (NSLibraryDirectory, NSAllDomainsMask, YES) objectEnumerator];
-  while ((bundlesDir = [enumerator nextObject]) != nil)
-    {
-      bundlesDir = [bundlesDir stringByAppendingPathComponent: @"Bundles"];
-      [bundlesPaths addObjectsFromArray:
-	[self bundlesWithExtension: @"finder" inPath: bundlesDir]];
-    }
-
+  bundlesPaths = [NSMutableArray arrayWithArray: FSNLibraryBundlesWithExtension(@"finder")];
   bundlesDir = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) lastObject];
-  bundlesDir = [bundlesDir stringByAppendingPathComponent: @"Workspace"];
-
-  if ([fm fileExistsAtPath: bundlesDir isDirectory: &isdir] && isdir) {
-    [bundlesPaths addObjectsFromArray: [self bundlesWithExtension: @"finder" 
-                                                           inPath: bundlesDir]];
-  }
+  [bundlesPaths addObjectsFromArray:
+    FSNBundlesWithExtension(@"finder", [bundlesDir stringByAppendingPathComponent: @"Workspace"])];
 
   for (i = 0; i < [bundlesPaths count]; i++) {
     NSString *bpath = [bundlesPaths objectAtIndex: i];
@@ -315,28 +284,6 @@
   exit(0);
 }
 
-- (NSArray *)bundlesWithExtension:(NSString *)extension 
-			   inPath:(NSString *)path
-{
-  NSMutableArray *bundleList = [NSMutableArray array];
-  NSEnumerator *enumerator;
-  NSString *dir;
-  BOOL isDir;
-  
-  if ((([fm fileExistsAtPath: path isDirectory: &isDir]) && isDir) == NO) {
-    return nil;
-  }
-	  
-  enumerator = [[fm directoryContentsAtPath: path] objectEnumerator];
-  while ((dir = [enumerator nextObject])) {
-    if ([[dir pathExtension] isEqualToString: extension]) {
-      [bundleList addObject: [path stringByAppendingPathComponent: dir]];
-    }
-  }
-  
-  return bundleList;
-}
-
 @end
 
 
@@ -345,55 +292,14 @@
 - (void)connectDDBd
 {
   if (ddbd == nil) {
-    ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-                                                             host: @""];
-
-    if (ddbd == nil) {
-      NSString *cmd;
-      int i;
-    
-      cmd = [NSTask launchPathForTool: @"ddbd"];    
-              
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: nil];
-   
-      for (i = 0; i < 40; i++) {
-        [[NSRunLoop currentRunLoop] runUntilDate:
-            [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-
-        ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-                                                                 host: @""];                  
-        if (ddbd) {
-          break;
-        }
-      }
-    }
-    
-    if (ddbd) {
-      RETAIN (ddbd);
-      [ddbd setProtocolForProxy: @protocol(DDBd)];
-    
-      [[NSNotificationCenter defaultCenter] addObserver: self
-					       selector: @selector(ddbdConnectionDidDie:)
-		                     		   name: NSConnectionDidDieNotification
-		                   		 object: [ddbd connectionForProxy]];
-                       
-    } else {
-    }
+    ddbd = DBKAttachToDaemon(@"ddbd", nil, @protocol(DDBdProtocol), self,
+                             @selector(ddbdConnectionDidDie:));
   }
 }
 
 - (void)ddbdConnectionDidDie:(NSNotification *)notif
 {
-  id connection = [notif object];
-
-  [nc removeObserver: self
-		name: NSConnectionDidDieNotification
-	      object: connection];
-
-  // Don't access [ddbd connectionForProxy] here - the connection is already dead
-  // and accessing the proxy can cause a segfault
-  RELEASE (ddbd);
-  ddbd = nil;
+  DBKDetachFromDaemon(&ddbd, self, notif);
 }
 
 - (NSString *)ddbdGetAnnotationsForPath:(NSString *)path
@@ -419,7 +325,6 @@ int main(int argc, char** argv)
     if (srchtool) {
       [[NSRunLoop currentRunLoop] run];
     }
-  } else {
   }
   
   RELEASE (pool);  

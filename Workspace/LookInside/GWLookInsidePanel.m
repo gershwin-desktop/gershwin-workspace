@@ -26,6 +26,7 @@
 #import "X11AppSupport.h"            /* GWX11WindowManager close animation */
 #import "GWFunctions.h"              /* frameRectForScreenContentRect() */
 #import "AppearanceMetrics.h"
+#import "GWPushButton.h"
 
 #define LIString(key, comment) NSLocalizedStringFromTable(key, @"LookInside", comment)
 
@@ -91,13 +92,8 @@ LookInsideRequestFullScreen(NSWindow *window, BOOL fullScreen)
 static NSButton *
 MakeButton(NSString *title, SEL action, id target, unsigned int mask)
 {
-  NSButton *button = [[NSButton alloc] initWithFrame: NSZeroRect];
+  NSButton *button = [GWPushButton(title, target, action, NSZeroRect) retain];
 
-  [button setButtonType: NSMomentaryPushInButton];
-  [button setBezelStyle: NSRoundedBezelStyle];
-  [button setTitle: title];
-  [button setTarget: target];
-  [button setAction: action];
   [button setAutoresizingMask: mask];
   return button;
 }

@@ -38,6 +38,7 @@
 
 - (void)dealloc
 {
+  RELEASE (measuredTitle);
   RELEASE (uncutTitle);
   RELEASE (fittedTitle);
   RELEASE (fittedResult);
@@ -121,6 +122,7 @@
   }
 
   /* The copy shares the pointers without owning them. */
+  c->measuredTitle = [measuredTitle retain];
   c->fittedTitle = nil;
   c->fittedResult = nil;
   c->wrapsTitle = wrapsTitle;
@@ -136,10 +138,18 @@
   return c;
 }
 
-- (void)setStringValue:(NSString *)aString
+/* Measured when first needed: an icon is given its label's font before
+ * its name, and a table view hands its cells their text through
+ * -setObjectValue:, past -setStringValue:. */
+- (NSSize)titleSize
 {
-  [super setStringValue: aString];
-  titlesize = [[self stringValue] sizeWithAttributes: fontAttr];
+  NSString *title = [self stringValue];
+
+  if (measuredTitle == nil || [measuredTitle isEqualToString:title] == NO) {
+    ASSIGN(measuredTitle, title);
+    titlesize = [measuredTitle sizeWithAttributes:fontAttr];
+  }
+  return titlesize;
 }
 
 - (void)setFont:(NSFont *)fontObj
@@ -147,7 +157,7 @@
   [super setFont: fontObj];
   ASSIGN (fontAttr, [NSDictionary dictionaryWithObject: [self font]
                                                 forKey: NSFontAttributeName]);
-  titlesize = [[self stringValue] sizeWithAttributes: fontAttr];
+  DESTROY(measuredTitle);
   DESTROY (wrappedLines);
   DESTROY (fittedTitle);
 }
@@ -187,17 +197,12 @@
 
 - (float)uncutTitleLenght
 {
-  return titlesize.width;
+  return [self titleSize].width;
 }
 
 - (void)setDateCell:(BOOL)value
 {
   dateCell = value;
-}
-
-- (BOOL)isDateCell
-{
-  return dateCell;
 }
 
 - (void)setCutsAtEnd:(BOOL)flag
@@ -228,11 +233,16 @@
   if (wrapsTitle == NO || icon != nil) {
     return [NSArray arrayWithObject:title];
   }
-  /* Laying a title out measures it once per character, and an icon view
-   * redraws its names many times a second while icons are dragged. */
+  /* Laying a title out measures it, and an icon view redraws its names
+   * many times a second while icons are dragged; drawing takes the lines
+   * kept here, laid out for the room the name has, not for its frame. */
   if (wrappedLines == nil || wrappedWidth != width || [wrappedTitle isEqualToString:title] == NO) {
+    /* Most names fit on one line, which one measure of the title tells. */
+    BOOL fits = ([self titleSize].width <= width - LEFT_MARGIN);
+
     ASSIGN(wrappedTitle, title);
-    ASSIGN(wrappedLines, FSNTwoLineTitle(title, fontAttr, width - LEFT_MARGIN));
+    ASSIGN(wrappedLines, fits ? [NSArray arrayWithObject:title]
+                              : FSNTwoLineTitle(title, fontAttr, width - LEFT_MARGIN));
     wrappedWidth = width;
   }
   return wrappedLines;
@@ -355,6 +365,7 @@ dateWithShortYear(NSString *date)
   NSRect title_rect = cellFrame;
   CGFloat textlength;
   NSString *cutTitle;
+  NSSize size;
 
   if (wrapsTitle && icon == nil) {
     /* The lines the owner laid the title out in, for the width its name
@@ -376,6 +387,7 @@ dateWithShortYear(NSString *date)
     textlength -= ([icon size].width + iconTextSpacing);
 
   ASSIGN (uncutTitle, [self stringValue]);
+  size = [self titleSize];
 
   /* Measuring and shortening a title lays out its text several times over,
    * and an icon view redraws its labels many times a second while icons are
@@ -386,17 +398,12 @@ dateWithShortYear(NSString *date)
     {
       NSString *fitted = nil;
 
-      /* Measured here too: a table view hands its cells their text through
-       * -setObjectValue:, past -setStringValue:, and a title never measured
-       * was drawn in a box of no height. */
-      titlesize = [uncutTitle sizeWithAttributes: fontAttr];
-      if (titlesize.width > textlength)
-        {
-          if (dateCell)
-            fitted = [self cutDateTitle: uncutTitle toFitWidth: textlength];
-          else
-            fitted = [self cutTitle: uncutTitle toFitWidth: textlength];
-        }
+      if (size.width > textlength) {
+        if (dateCell)
+          fitted = [self cutDateTitle:uncutTitle toFitWidth:textlength];
+        else
+          fitted = [self cutTitle:uncutTitle toFitWidth:textlength];
+      }
       ASSIGN (fittedTitle, uncutTitle);
       ASSIGN (fittedResult, fitted);
       fittedWidth = textlength;
@@ -409,8 +416,8 @@ dateWithShortYear(NSString *date)
   if (cutTitle)
     [super setStringValue: cutTitle];
 
-  title_rect.size.height = titlesize.height;
-  title_rect.origin.y += ((cellFrame.size.height - titlesize.height) / 2.0);
+  title_rect.size.height = size.height;
+  title_rect.origin.y += ((cellFrame.size.height - size.height) / 2.0);
 
   if (icon == nil) {
     [super drawInteriorWithFrame: title_rect inView: controlView];

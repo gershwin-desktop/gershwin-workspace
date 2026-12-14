@@ -22,40 +22,31 @@
  * Foundation, Inc., 31 Milk Street #960789 Boston, MA 02196 USA.
  */
 
+
+/* What the fswatcher backends (inotify, kqueue, polling) share: the
+ * protocols spoken with clients, the client bookkeeping, the global paths
+ * of the indexer and the Watcher interface the shared code relies on.
+ * Each backend adds its own state in class extensions of FSWatcher and
+ * Watcher and implements both classes; FSWatcher (Clients) is shared.
+ */
+
 #ifndef FSWATCHER_H
 #define FSWATCHER_H
 
 #import <Foundation/Foundation.h>
-#import "DBKPathsTree.h"
+#include "DBKPathsTree.h"
 
-@class Watcher;
+#import "DBKDaemonProtocols.h"
 
-@protocol	FSWClientProtocol <NSObject>
-
-- (oneway void)watchedPathDidChange:(NSData *)dirinfo;
-
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)dirinfo;
-
-@end
-
-
-@protocol	FSWatcherProtocol
-
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global;
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          addWatcherForPath:(NSString *)path;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          removeWatcherForPath:(NSString *)path;
-
-@end
+/* The events reported to the clients. */
+extern NSString * const GWWatchedPathDeleted;
+extern NSString * const GWFileDeletedInWatchedDirectory;
+extern NSString * const GWFileCreatedInWatchedDirectory;
+extern NSString * const GWWatchedFileModified;
+extern NSString * const GWWatchedPathRenamed;
 
 
-@interface FSWClientInfo: NSObject 
+@interface FSWClientInfo: NSObject
 {
   NSConnection *conn;
   id <FSWClientProtocol> client;
@@ -86,20 +77,55 @@
 @end
 
 
-@interface FSWatcher: NSObject 
+/* A watched path, shared by the clients that watch it. */
+@interface Watcher: NSObject
+
+- (void)addListener;
+
+- (void)removeListener;
+
+- (NSString *)watchedPath;
+
+@end
+
+
+@interface FSWatcher: NSObject
 {
   NSConnection *conn;
   NSMutableArray *clientsInfo;
   NSMapTable *watchers;
 
   pcomp *includePathsTree;
-  pcomp *excludePathsTree;  
+  pcomp *excludePathsTree;
   NSMutableSet *excludedSuffixes;
-  
+
   NSFileManager *fm;
-  NSNotificationCenter *nc; 
-  NSNotificationCenter *dnc;  
+  NSNotificationCenter *nc;
+  NSNotificationCenter *dnc;
 }
+
+/* What each backend implements. */
+
+- (Watcher *)watcherForPath:(NSString *)path;
+
+/* Starts watching a path no client watches yet and adds the new watcher
+ * to watchers: the watcher, or nil when the path cannot be watched. */
+- (Watcher *)startWatchingPath:(NSString *)path;
+
+- (void)removeWatcher:(Watcher *)watcher;
+
+@end
+
+
+/* The client side, shared by the backends (fswatcher.m). */
+@interface FSWatcher (Clients) <FSWatcherProtocol>
+
+/* Called by -init: registers the service and reads the global paths. NO
+ * when another fswatcher already serves. */
+- (BOOL)startServingClients;
+
+/* Called by -dealloc, also after -startServingClients failed. */
+- (void)stopServingClients;
 
 - (BOOL)connection:(NSConnection *)ancestor
             shouldMakeNewConnection:(NSConnection *)newConn;
@@ -110,73 +136,23 @@
 
 - (void)globalPathsChanged:(NSNotification *)notification;
 
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global;
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client;
-
 - (FSWClientInfo *)clientInfoWithConnection:(NSConnection *)connection;
-
-- (FSWClientInfo *)clientInfoWithRemote:(id)remote;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                                addWatcherForPath:(NSString *)path;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                                removeWatcherForPath:(NSString *)path;
-
-- (Watcher *)watcherForPath:(NSString *)path;
-
-- (void)watcherTimeOut:(NSTimer *)sender;
-
-- (void)removeWatcher:(Watcher *)awatcher;
-
-- (pcomp *)includePathsTree;
-
-- (pcomp *)excludePathsTree;  
-
-- (NSSet *)excludedSuffixes;
 
 - (BOOL)isGlobalValidPath:(NSString *)path;
 
+/* Sends an event to the clients that watch its path. */
 - (void)notifyClients:(NSDictionary *)info;
 
+/* Sends an event to the clients that watch the global paths. */
 - (void)notifyGlobalWatchingClients:(NSDictionary *)info;
-      
-@end
 
-
-@interface Watcher: NSObject
-{
-  NSString *watchedPath;  
-  BOOL isdir;
-  NSArray *pathContents;
-  int listeners;
-  NSDate *date;
-  BOOL isOld;
-  NSFileManager *fm;
-  FSWatcher *fswatcher;
-  NSTimer *timer;
-}
-
-- (id)initWithWatchedPath:(NSString *)path
-                fswatcher:(id)fsw;
-
-- (void)watchFile;
-
-- (void)addListener;
-
-- (void)removeListener;
-
-- (BOOL)isWatchingPath:(NSString *)apath;
-
-- (NSString *)watchedPath;
-
-- (BOOL)isOld;
-
-- (NSTimer *)timer;
+/* Directory watchers get one notification naming all files; global
+ * watchers (the metadata indexer) want one per full path. */
+- (void)deliverFiles:(NSArray *)files
+         inDirectory:(NSString *)path
+               event:(NSString *)event
+         globalEvent:(NSString *)globalEvent;
 
 @end
-
 
 #endif // FSWATCHER_H

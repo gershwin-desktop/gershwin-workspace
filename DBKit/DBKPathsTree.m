@@ -147,36 +147,40 @@ pcomp *newTreeWithIdentifier(id identifier)
   return NULL;
 }
 
+/* A binary search of parent's sorted subcomponents: where name is, or where
+ * it goes. */
+static unsigned subcompIndex(NSString *name, pcomp *parent, BOOL *found)
+{
+  unsigned first = 0;
+  unsigned last = parent->sub_count;
+
+  while (first < last) {
+    unsigned pos = (first + last) / 2;
+    NSComparisonResult result
+      = (*pathCompareImp)(parent->subcomps[pos]->name, pathCompareSel, name);
+
+    if (result == NSOrderedSame) {
+      *found = YES;
+      return pos;
+    } else if (result == NSOrderedAscending) {
+      first = pos + 1;
+    } else {
+      last = pos;
+    }
+  }
+  *found = NO;
+  return first;
+}
+
 pcomp *compInsertingName(NSString *name, pcomp *parent)
 {
-  unsigned ins = 0;  
+  BOOL found;
+  unsigned ins = subcompIndex(name, parent, &found);
   unsigned i;
 
-  if (parent->sub_count) {
-    unsigned first = 0;
-    unsigned last = parent->sub_count;
-    unsigned pos = 0; 
-    NSComparisonResult result;
-    
-    while (1) {
-      if (first == last) {
-        ins = first;
-        break;
-      }
-      
-      pos = (first + last) / 2;
-      result = (*pathCompareImp)(parent->subcomps[pos]->name, pathCompareSel, name);
-
-      if (result == NSOrderedSame) {
-        parent->subcomps[pos]->ins_count++;
-        return parent->subcomps[pos];
-          
-      } else if (result == NSOrderedAscending) { 
-        first = pos + 1;
-      } else {
-        last = pos;	
-      }
-    }
+  if (found) {
+    parent->subcomps[ins]->ins_count++;
+    return parent->subcomps[ins];
   }
 
   if ((parent->sub_count + 1) > parent->capacity) {
@@ -215,31 +219,10 @@ pcomp *compInsertingName(NSString *name, pcomp *parent)
 
 pcomp *subcompWithName(NSString *name, pcomp *parent)
 {
-  if (parent->sub_count) {
-    unsigned first = 0;
-    unsigned last = parent->sub_count;
-    unsigned pos = 0; 
-    NSComparisonResult result;
-    
-    while (1) {
-      if (first == last) {
-        break;
-      }
-      
-      pos = (first + last) / 2;
-      result = (*pathCompareImp)(parent->subcomps[pos]->name, pathCompareSel, name);
+  BOOL found;
+  unsigned index = subcompIndex(name, parent, &found);
 
-      if (result == NSOrderedSame) {
-        return parent->subcomps[pos];
-      } else if (result == NSOrderedAscending) { 
-        first = pos + 1;
-      } else {
-        last = pos;	
-      }
-    }
-  }
-  
-  return NULL;
+  return found ? parent->subcomps[index] : NULL;
 }
 
 void removeSubcomp(pcomp *comp, pcomp *parent)
@@ -271,6 +254,16 @@ void insertComponentsOfPath(NSString *path, pcomp *base)
   }
   
   comp->last_path_comp = 1;
+}
+
+void insertComponentsOfPaths(NSArray *paths, pcomp *base)
+{
+  NSString *path;
+
+  for (path in paths)
+    {
+      insertComponentsOfPath(path, base);
+    }
 }
 
 void removeComponentsOfPath(NSString *path, pcomp *base)
@@ -305,51 +298,33 @@ void removeComponentsOfPath(NSString *path, pcomp *base)
   }
 }
 
+/* Frees a component with everything below it; its parent is left as it is. */
+static void freeSubtree(pcomp *comp)
+{
+  unsigned i;
+
+  for (i = 0; i < comp->sub_count; i++) {
+    freeSubtree(comp->subcomps[i]);
+  }
+  freeComp(comp);
+}
+
 void emptyTreeWithBase(pcomp *base)
 {
   unsigned i;
-  
+
   for (i = 0; i < base->sub_count; i++) {
-    emptyTreeWithBase(base->subcomps[i]);
+    freeSubtree(base->subcomps[i]);
   }
-    
-  if (base->parent) {
-    for (i = 0; i < base->parent->sub_count; i++) {
-      if (base->parent->subcomps[i] == base) {
-        base->parent->sub_count--;
-        freeComp(base->parent->subcomps[i]);
-        break;
-      }
-    }   
-    
-  } else {    
-    NSZoneFree(NSDefaultMallocZone(), base->subcomps);
-    base->subcomps = NSZoneCalloc(NSDefaultMallocZone(), GROW_FACTOR, sizeof(pcomp *)); 
-    base->capacity = GROW_FACTOR;
-    base->sub_count = 0;
-  }
+  NSZoneFree(NSDefaultMallocZone(), base->subcomps);
+  base->subcomps = NSZoneCalloc(NSDefaultMallocZone(), GROW_FACTOR, sizeof(pcomp *));
+  base->capacity = GROW_FACTOR;
+  base->sub_count = 0;
 }
 
 void freeTree(pcomp *base)
 {
-  unsigned i;
-  
-  for (i = 0; i < base->sub_count; i++) {
-    emptyTreeWithBase(base->subcomps[i]);
-  }
-  
-  if (base->parent) {
-    for (i = 0; i < base->parent->sub_count; i++) {
-      if (base->parent->subcomps[i] == base) {
-        base->parent->sub_count--;
-        freeComp(base->parent->subcomps[i]);
-        break;
-      }
-    }   
-    
-  } else {  
-    freeComp(base);  
-  }
+  freeSubtree(base);
 }
 
 void freeComp(pcomp *comp)
@@ -360,26 +335,35 @@ void freeComp(pcomp *comp)
 }
 
 /*
+  Follows the path's components down from base and returns the last one
+  reached, or NULL when one is missing.  With stopAtLeaf it stops at the
+  first component that has no subcomponents.
+*/
+static pcomp *descendPath(NSString *path, pcomp *base, BOOL stopAtLeaf)
+{
+  NSArray *components = (*pathCompsImp)(path, pathCompsSel);
+  NSUInteger count = [components count];
+  pcomp *comp = base;
+  NSUInteger i;
+
+  for (i = 0; i < count && comp != NULL; i++) {
+    comp = subcompWithName([components objectAtIndex: i], comp);
+    if (stopAtLeaf && comp != NULL && comp->sub_count == 0) {
+      break;
+    }
+  }
+
+  return comp;
+}
+
+/*
   This verifies if the full path has been inserted in the tree.
 */
 BOOL fullPathInTree(NSString *path, pcomp *base)
 {
-  NSArray *components = (*pathCompsImp)(path, pathCompsSel);
-  pcomp *comp = base;
-  unsigned count = [components count]; 
-  unsigned i;
-  
-  for (i = 0; i < count; i++) {
-    comp = subcompWithName([components objectAtIndex: i], comp);
+  pcomp *comp = descendPath(path, base, NO);
 
-    if (comp == NULL) {
-      break;
-    } else if ((i == (count -1)) && (comp->last_path_comp == 1)) {
-      return YES;
-    }
-  }
-  
-  return NO;
+  return (comp != NULL) && (comp != base) && (comp->last_path_comp == 1);
 }
 
 /*
@@ -390,22 +374,9 @@ BOOL fullPathInTree(NSString *path, pcomp *base)
 */
 BOOL inTreeFirstPartOfPath(NSString *path, pcomp *base)
 {
-  NSArray *components = (*pathCompsImp)(path, pathCompsSel);
-  pcomp *comp = base;
-  unsigned count = [components count]; 
-  unsigned i;
-  
-  for (i = 0; i < count; i++) {
-    comp = subcompWithName([components objectAtIndex: i], comp);
+  pcomp *comp = descendPath(path, base, YES);
 
-    if (comp == NULL) {
-      break;
-    } else if (comp->sub_count == 0) {
-      return YES;
-    }
-  }
-  
-  return NO;
+  return (comp != NULL) && (comp != base) && (comp->sub_count == 0);
 }
 
 /*
@@ -413,20 +384,7 @@ BOOL inTreeFirstPartOfPath(NSString *path, pcomp *base)
 */
 BOOL containsElementsOfPath(NSString *path, pcomp *base)
 {
-  NSArray *components = (*pathCompsImp)(path, pathCompsSel);
-  pcomp *comp = base;
-  unsigned count = [components count]; 
-  unsigned i;
-  
-  for (i = 0; i < count; i++) {
-    comp = subcompWithName([components objectAtIndex: i], comp);
-
-    if (comp == NULL) {
-      return NO;
-    } 
-  }
-  
-  return YES;
+  return descendPath(path, base, NO) != NULL;
 }
 
 NSArray *pathsOfTreeWithBase(pcomp *base)

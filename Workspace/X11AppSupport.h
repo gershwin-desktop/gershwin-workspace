@@ -145,12 +145,6 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
 - (GWX11ClientSnapshot *)clientSnapshot;
 
 /**
- * Returns all client windows from the window manager's client list.
- * @return Array of GWX11WindowInfo objects
- */
-- (NSArray *)allClientWindows;
-
-/**
  * Finds windows owned by a specific process.
  * @param pid The process ID to search for
  * @return Array of GWX11WindowInfo objects
@@ -163,13 +157,6 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
  * @return Array of GWX11WindowInfo objects
  */
 - (NSArray *)windowsOfApplication:(GWWindowOwnership *)app;
-
-/**
- * Finds the first window owned by a specific process.
- * @param pid The process ID
- * @return Window ID or 0 if not found
- */
-- (unsigned long)findWindowByPID:(pid_t)pid;
 
 #pragma mark Window Activation
 
@@ -293,20 +280,6 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
 #pragma mark Window State Queries
 
 /**
- * Checks if a window is currently iconified (minimized).
- * @param windowID The X11 window ID
- * @return YES if iconified
- */
-- (BOOL)isWindowIconified:(unsigned long)windowID;
-
-/**
- * Checks if a window is currently visible (mapped and not iconified).
- * @param windowID The X11 window ID
- * @return YES if visible
- */
-- (BOOL)isWindowVisible:(unsigned long)windowID;
-
-/**
  * Checks if any window exists for a process.
  * @param pid The process ID
  * @return YES if at least one window exists
@@ -368,6 +341,11 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
 - (BOOL)contentRectFromXGeometry:(GWNativeWindowID)xwindow
                     screenHeight:(CGFloat)screenHeight
                         outRect:(NSRect *)outRect;
+/* The work area the WM keeps windows in (_NET_WORKAREA: the screen less
+ * the menu bar, the Dock and any other panel's strut) in GNUstep screen
+ * coords (bottom-left origin).  NO when the WM does not publish one.  See
+ * X11AppSupport.m. */
+- (BOOL)workAreaForScreenHeight:(CGFloat)screenHeight outRect:(NSRect *)outRect;
 /* Read the WM's real _NET_FRAME_EXTENTS for a client window.  The extents are
  * absent until the WM has framed the window, so callers must retry until this
  * returns YES.  See X11AppSupport.m. */
@@ -443,13 +421,6 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
  * @param appName The application name
  */
 - (void)unregisterX11App:(NSString *)appName;
-
-/**
- * Checks if an application is registered as X11.
- * @param appName The application name
- * @return YES if registered
- */
-- (BOOL)isX11App:(NSString *)appName;
 
 /**
  * Activates an X11 application's windows.

@@ -25,6 +25,14 @@ t_DSStoreCyclicBTree_OBJC_FILES += ../../DSStore/DSStore.m \
                                    ../../DSStore/SimpleColor.m
 t_DSStoreCyclicBTree_TOOL_LIBS += -lgnustep-gui
 
+# Stores crafted to make the reader spin or allocate without bound.
+t_DSStoreCrafted_OBJC_FILES += ../../DSStore/DSStore.m \
+                               ../../DSStore/DSStoreCodecs.m \
+                               ../../DSStore/DSStoreEntry.m \
+                               ../../DSStore/DSBuddyAllocator.m \
+                               ../../DSStore/SimpleColor.m
+t_DSStoreCrafted_TOOL_LIBS += -lgnustep-gui
+
 t_DSStoreFullNode_OBJC_FILES += ../../DSStore/DSStore.m \
                                 ../../DSStore/DSStoreCodecs.m \
                                 ../../DSStore/DSStoreEntry.m \
@@ -40,3 +48,11 @@ t_DSStoreBackgroundPicture_OBJC_FILES += ../../DSStore/DSStore.m \
                                          ../../DSStore/DSBuddyAllocator.m \
                                          ../../DSStore/SimpleColor.m
 t_DSStoreBackgroundPicture_TOOL_LIBS += -lgnustep-gui
+
+# Records set again on a store of thousands.
+t_DSStoreReplaceEntry_OBJC_FILES += ../../DSStore/DSStore.m \
+                                    ../../DSStore/DSStoreCodecs.m \
+                                    ../../DSStore/DSStoreEntry.m \
+                                    ../../DSStore/DSBuddyAllocator.m \
+                                    ../../DSStore/SimpleColor.m
+t_DSStoreReplaceEntry_TOOL_LIBS += -lgnustep-gui

@@ -34,3 +34,7 @@ ifeq ($(GW_ASAN),yes)
 t_FModuleContentsSearch_OBJCFLAGS += -fsanitize=address -fno-omit-frame-pointer
 t_FModuleContentsSearch_LDFLAGS += -fsanitize=address
 endif
+
+# The modules' shared controls header works on AppKit controls.
+t_FModuleControls_TOOL_LIBS += -lgnustep-gui
+

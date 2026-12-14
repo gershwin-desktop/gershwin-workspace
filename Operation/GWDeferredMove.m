@@ -303,11 +303,6 @@ deleteError(NSString *path, int code)
   return a;
 }
 
-- (NSArray *)destinationPaths
-{
-  return [[self items] valueForKey: @"destination"];
-}
-
 - (BOOL)isEmpty
 {
   return [[self items] count] == 0;

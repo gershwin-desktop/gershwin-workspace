@@ -31,22 +31,15 @@
 
 - (void)dealloc
 {
-  if (handle) {
-    [handle closeFile];
-    RELEASE (handle);
-  }
   RELEASE (freeOffsetsTree);
 
-  RELEASE (cacheDict);
-  RELEASE (offsets);
-            
   [super dealloc];
 }
 
 - (id)initWithPath:(NSString *)path
        cacheLength:(unsigned)len
 {
-  self = [super init];
+  self = [super initWithCacheLength: len];
   
   if (self) {
     NSMutableData *data = [NSMutableData dataWithCapacity: 1];
@@ -91,11 +84,6 @@
         }
       }
 
-      cacheDict = [NSMutableDictionary new];
-      offsets = [NSMutableArray new];
-      maxlen = len;
-      autoflush = YES;
-
       ulen = sizeof(unsigned);
       llen = sizeof(unsigned long);
 
@@ -117,52 +105,16 @@
   return self;
 }
 
-- (void)setAutoflush:(BOOL)value
+/* A record is stored after its length. */
+- (NSData *)fileDataForRecord:(NSData *)data
 {
-  autoflush = value;
-}
+  unsigned datalen = [data length];
+  NSMutableData *fileData = [NSMutableData dataWithCapacity: ulen + datalen];
 
-- (BOOL)autoflush
-{
-  return autoflush;
-}
+  [fileData appendBytes: &datalen length: ulen];
+  [fileData appendData: data];
 
-- (void)flushIfNeeded
-{
-  if (([cacheDict count] >= maxlen) && autoflush) {
-    [self flush];
-  }
-}
-
-- (void)flush
-{
-  int i;
-
-  for (i = 0; i < [offsets count]; i++) {
-    CREATE_AUTORELEASE_POOL (arp);
-    NSNumber *offset = [offsets objectAtIndex: i];
-    NSData *dictdata = [cacheDict objectForKey: offset];
-    unsigned datalen = [dictdata length];  
-    NSMutableData *data = [NSMutableData dataWithCapacity: 1];
-    unsigned long ofst;
-    
-    [data appendBytes: &datalen length: ulen];
-    [data appendData: dictdata];
-    
-    [handle seekToFileOffset: [offset unsignedLongValue]];
-    [handle writeData: data];    
-    
-    ofst = [handle offsetInFile];
-    
-    if (ofst > eof) {
-      eof = ofst;
-    }
-    
-    RELEASE (arp);
-  }
-  
-  [cacheDict removeAllObjects];
-  [offsets removeAllObjects];
+  return fileData;
 }
 
 - (NSData *)dataAtOffset:(NSNumber *)offset
@@ -189,22 +141,6 @@
   [self writeData: data atOffset: offset];
     
   return offset;
-}
-
-- (void)writeData:(NSData *)data
-         atOffset:(NSNumber *)offset
-{
-  int index = [self insertionIndexForOffset: offset];
-  
-  if (index != -1) {
-    [offsets insertObject: offset atIndex: index];
-  }
-
-  [cacheDict setObject: data forKey: offset];
-
-  if (([cacheDict count] > maxlen) && autoflush) {
-    [self flush];
-  }
 }
 
 - (void)deleteDataAtOffset:(NSNumber *)offset
@@ -257,47 +193,6 @@
   return offset;
 }
 
-- (int)insertionIndexForOffset:(NSNumber *)offset
-{
-  CREATE_AUTORELEASE_POOL(arp);
-  unsigned count = [offsets count]; 
-  int ins = 0;
-  
-  if (count) {
-    NSNumber *ofst = nil;
-    int first = 0;
-    int last = count;
-    int pos = 0; 
-    NSComparisonResult result;
-
-    while (1) {
-      if (first == last) {
-        ins = first;
-        break;
-      }
-
-      pos = (first + last) / 2;
-      ofst = [offsets objectAtIndex: pos];
-      
-      result = [ofst compare: offset];
-
-      if (result == NSOrderedSame) {
-        RELEASE (arp);
-        return -1;
-        
-      } else if (result == NSOrderedAscending) { 
-        first = pos + 1;
-      } else {
-        last = pos;	
-      }
-    } 
-  } 
-  
-  RELEASE (arp);
-    
-  return ins;  
-}
-
 - (NSNumber *)freeOffsetForData:(NSData *)data
 {
   CREATE_AUTORELEASE_POOL(arp);
@@ -312,9 +207,15 @@
     
   node = [freeOffsetsTree nodeOfKey: entry getIndex: &index didExist: &exists];
   
+  /* The leaf where a place of this length would go: the smallest free
+   * place that fits is the key there, or after the leaf's last key. */
   if (node && [[node keys] count]) {
-    freeEntry = [node successorKeyInNode: &node forKeyAtIndex: index];
-  } 
+    if (index < [[node keys] count]) {
+      freeEntry = [node keyAtIndex: index];
+    } else {
+      freeEntry = [node successorKeyInNode: &node forKeyAtIndex: index - 1];
+    }
+  }
 
   if (freeEntry) {
     offset = RETAIN ([freeEntry offsetNum]);

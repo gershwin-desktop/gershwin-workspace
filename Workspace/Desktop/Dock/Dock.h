@@ -261,8 +261,6 @@ DockStyleFromValue(NSInteger value)
                 forPath:(NSString *)path
                    name:(NSString *)name;
 
-- (DockIcon *)workspaceAppIcon;
-
 - (DockIcon *)trashIcon;
 
 /* The Trash icon's current on-screen rect, in AppKit screen coordinates
@@ -375,6 +373,11 @@ DockStyleFromValue(NSInteger value)
  * from -dealloc; exposed so Tests/Dock can prove the thread does not
  * outlive the object without building a whole Dock. */
 - (void)stopLaunchRefreshThread;
+
+/* Stops the Dock's timers, its launch refresh thread and its services.
+ * They retain the Dock, so its -dealloc cannot be where they stop: the
+ * owner calls this before releasing it. */
+- (void)invalidate;
 
 /* Called by an icon that starts bouncing, so its app's first window is
  * looked for often enough to end the bounce right away. */

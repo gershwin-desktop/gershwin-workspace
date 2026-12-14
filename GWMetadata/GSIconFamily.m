@@ -162,6 +162,31 @@ static NSBitmapImageRep *newRGBABitmap(NSInteger side)
   return in;
 }
 
+/* Unpacks one plane of count bytes per channel, the planes one after the
+ * other; NO when the data runs short or overflows a plane. */
++ (BOOL)unpackChannels:(NSUInteger)channels
+                  into:(uint8_t *)planes
+                 count:(NSUInteger)count
+             fromBytes:(const uint8_t *)bytes
+                length:(NSUInteger)length
+{
+  NSUInteger c;
+
+  for (c = 0; c < channels; c++) {
+    NSUInteger used = [self unpackChannelInto:planes + c * count
+                                        count:count
+                                    fromBytes:bytes
+                                       length:length];
+
+    if (used == 0) {
+      return NO;
+    }
+    bytes += used;
+    length -= used;
+  }
+  return YES;
+}
+
 #pragma mark - Reading
 
 /* An element's data, given its type; nil when absent. */
@@ -192,19 +217,8 @@ static NSBitmapImageRep *newRGBABitmap(NSInteger side)
       }
     }
   }
-  else {
-    for (c = 0; c < 3; c++) {
-      NSUInteger used = [self unpackChannelInto:plane + c * count
-                                          count:count
-                                      fromBytes:bytes
-                                         length:length];
-
-      if (used == 0) {
-        return nil;
-      }
-      bytes += used;
-      length -= used;
-    }
+  else if ([self unpackChannels:3 into:plane count:count fromBytes:bytes length:length] == NO) {
+    return nil;
   }
 
   rep = [newRGBABitmap(side) autorelease];
@@ -228,17 +242,8 @@ static NSBitmapImageRep *newRGBABitmap(NSInteger side)
   NSBitmapImageRep *rep;
   uint8_t *px;
 
-  for (c = 0; c < 4; c++) {
-    NSUInteger used = [self unpackChannelInto:plane + c * count
-                                        count:count
-                                    fromBytes:bytes
-                                       length:length];
-
-    if (used == 0) {
-      return nil;
-    }
-    bytes += used;
-    length -= used;
+  if ([self unpackChannels:4 into:plane count:count fromBytes:bytes length:length] == NO) {
+    return nil;
   }
   rep = [newRGBABitmap(side) autorelease];
   px = [rep bitmapData];

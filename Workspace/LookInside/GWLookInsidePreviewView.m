@@ -15,6 +15,7 @@
 #import "FSNodeRep.h"
 #import "FSNFunctions.h"
 #import "AppearanceMetrics.h"
+#import "GWPushButton.h"
 
 #define LIString(key, comment) NSLocalizedStringFromTable(key, @"LookInside", comment)
 
@@ -102,10 +103,13 @@ RunLoopModes(void)
 
 - (void)run
 {
-  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSAutoreleasePool *outer = [NSAutoreleasePool new];
   /* NSFileManager's shared instance belongs to the main thread. */
   NSFileManager *fm = [[NSFileManager new] autorelease];
+  /* The enumerator lives in the outer pool: the inner one is emptied as
+     the walk goes, and must not take the enumerator with it. */
   NSDirectoryEnumerator *e = [fm enumeratorAtPath: _path];
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
   unsigned long long total = 0;
   NSUInteger n = 0;
 
@@ -123,6 +127,7 @@ RunLoopModes(void)
           pool = [NSAutoreleasePool new];
         }
     }
+  [pool release];
 
   if (!_cancelled)
     {
@@ -131,7 +136,7 @@ RunLoopModes(void)
                           waitUntilDone: NO
                                   modes: RunLoopModes()];
     }
-  [pool release];
+  [outer release];
 }
 
 - (void)finish:(NSNumber *)size
@@ -146,26 +151,19 @@ RunLoopModes(void)
 
 
 /* ------------------------------------------------------------------ */
-/* The first pages of a PDF as pictures, made by poppler's pdftoppm, which
- * this AppKit cannot do itself (NSImage reads no PDF here).  Without
- * pdftoppm on the PATH a PDF keeps the icon-and-facts preview. */
+/* A picture made by an outside tool into a temporary file or folder, for
+ * a target told when it is there.  Subclasses say how the tool is run and
+ * what its output holds. */
 
-@interface GWLookInsidePDFRenderer : NSObject
+@interface GWLookInsideToolRun : NSObject
 {
   NSTask *_task;
-  NSString *_outputDir;
+  NSString *_output;
   id _target;                /* not retained: the view cancels before it goes */
 }
 - (id)initWithTarget:(id)target;
-- (BOOL)startWithPath:(NSString *)path;
 - (void)cancel;
 @end
-
-@interface NSObject (GWLookInsidePDFRendererTarget)
-- (void)pdfRenderer:(GWLookInsidePDFRenderer *)renderer didRenderPages:(NSArray *)pages;
-@end
-
-@implementation GWLookInsidePDFRenderer
 
 static NSString *
 ExecutableOnPath(NSString *name)
@@ -187,6 +185,8 @@ ExecutableOnPath(NSString *name)
   return nil;
 }
 
+@implementation GWLookInsideToolRun
+
 - (id)initWithTarget:(id)target
 {
   self = [super init];
@@ -201,89 +201,58 @@ ExecutableOnPath(NSString *name)
 {
   [[NSNotificationCenter defaultCenter] removeObserver: self];
   RELEASE(_task);
-  RELEASE(_outputDir);
+  RELEASE(_output);
   [super dealloc];
 }
 
-- (BOOL)startWithPath:(NSString *)path
+/* A name of its own in the temporary folder. */
+- (NSString *)temporaryPathWithSuffix:(NSString *)suffix
 {
   static unsigned long counter = 0;
-  NSString *tool = ExecutableOnPath(@"pdftoppm");
-  NSFileManager *fm = [NSFileManager defaultManager];
+  NSString *name = [NSString stringWithFormat: @"GWLookInside-%d-%lu%@",
+                             [[NSProcessInfo processInfo] processIdentifier],
+                             ++counter, suffix];
 
-  if (tool == nil)
-    {
-      return NO;
-    }
+  return [NSTemporaryDirectory() stringByAppendingPathComponent: name];
+}
 
-  {
-    NSString *name = [NSString stringWithFormat: @"GWLookInside-%d-%lu", [[NSProcessInfo processInfo] processIdentifier], ++counter];
-
-    ASSIGN(_outputDir, [NSTemporaryDirectory() stringByAppendingPathComponent: name]);
-  }
-  if (![fm createDirectoryAtPath: _outputDir withIntermediateDirectories: YES
-                      attributes: nil error: NULL])
-    {
-      return NO;
-    }
-
+/* Runs the tool, which writes into output. */
+- (void)launch:(NSString *)tool arguments:(NSArray *)arguments output:(NSString *)output
+{
+  ASSIGN(_output, output);
   _task = [NSTask new];
   [_task setLaunchPath: tool];
-  [_task setArguments: [NSArray arrayWithObjects:
-    @"-png", @"-r", @"96", @"-f", @"1",
-    @"-l", [NSString stringWithFormat: @"%lu", (unsigned long)kPDFPreviewPages],
-    path, [_outputDir stringByAppendingPathComponent: @"page"], nil]];
+  [_task setArguments: arguments];
   [[NSNotificationCenter defaultCenter] addObserver: self
                                            selector: @selector(taskDidTerminate:)
                                                name: NSTaskDidTerminateNotification
                                              object: _task];
   [_task launch];
-  return YES;
 }
 
 - (void)removeOutput
 {
-  if (_outputDir != nil)
+  if (_output != nil)
     {
-      [[NSFileManager defaultManager] removeFileAtPath: _outputDir handler: nil];
-      DESTROY(_outputDir);
+      [[NSFileManager defaultManager] removeFileAtPath: _output handler: nil];
+      DESTROY(_output);
     }
+}
+
+/* Hands what the tool made to the target; the subclass says how. */
+- (void)deliverOutput
+{
+  [self subclassResponsibility: _cmd];
 }
 
 - (void)taskDidTerminate:(NSNotification *)note
 {
-  NSMutableArray *pages = [NSMutableArray array];
-  NSArray *names;
-  NSUInteger i;
-
   [[NSNotificationCenter defaultCenter] removeObserver: self];
-  if (_target == nil)
+  if (_target != nil && [_task terminationStatus] == 0)
     {
-      [self removeOutput];
-      return;
-    }
-
-  /* pdftoppm pads the page number to the width of the last page number,
-   * so the names sort in page order. */
-  names = [[[NSFileManager defaultManager] directoryContentsAtPath: _outputDir]
-            sortedArrayUsingSelector: @selector(compare:)];
-  for (i = 0; [_task terminationStatus] == 0 && i < [names count]; i++)
-    {
-      NSString *file = [_outputDir stringByAppendingPathComponent: [names objectAtIndex: i]];
-      NSImage *page = [[NSImage alloc] initWithData: [NSData dataWithContentsOfFile: file]];
-
-      if (page != nil)
-        {
-          [pages addObject: page];
-          RELEASE(page);
-        }
+      [self deliverOutput];
     }
   [self removeOutput];
-
-  if ([pages count] > 0)
-    {
-      [_target pdfRenderer: self didRenderPages: pages];
-    }
 }
 
 - (void)cancel
@@ -296,6 +265,72 @@ ExecutableOnPath(NSString *name)
       [_task waitUntilExit];
     }
   [self removeOutput];
+}
+
+@end
+
+
+/* ------------------------------------------------------------------ */
+/* The first pages of a PDF as pictures, made by poppler's pdftoppm, which
+ * this AppKit cannot do itself (NSImage reads no PDF here).  Without
+ * pdftoppm on the PATH a PDF keeps the icon-and-facts preview. */
+
+@interface GWLookInsidePDFRenderer : GWLookInsideToolRun
+- (BOOL)startWithPath:(NSString *)path;
+@end
+
+@interface NSObject (GWLookInsidePDFRendererTarget)
+- (void)pdfRenderer:(GWLookInsidePDFRenderer *)renderer didRenderPages:(NSArray *)pages;
+@end
+
+@implementation GWLookInsidePDFRenderer
+
+- (BOOL)startWithPath:(NSString *)path
+{
+  NSString *tool = ExecutableOnPath(@"pdftoppm");
+  NSString *dir = [self temporaryPathWithSuffix: @""];
+
+  if (tool == nil
+      || ![[NSFileManager defaultManager] createDirectoryAtPath: dir
+                                    withIntermediateDirectories: YES
+                                                     attributes: nil
+                                                          error: NULL])
+    {
+      return NO;
+    }
+  [self launch: tool
+     arguments: [NSArray arrayWithObjects:
+                  @"-png", @"-r", @"96", @"-f", @"1",
+                  @"-l", [NSString stringWithFormat: @"%lu", (unsigned long)kPDFPreviewPages],
+                  path, [dir stringByAppendingPathComponent: @"page"], nil]
+        output: dir];
+  return YES;
+}
+
+- (void)deliverOutput
+{
+  NSMutableArray *pages = [NSMutableArray array];
+  /* pdftoppm pads the page number to the width of the last page number,
+   * so the names sort in page order. */
+  NSArray *names = [[[NSFileManager defaultManager] directoryContentsAtPath: _output]
+                     sortedArrayUsingSelector: @selector(compare:)];
+  NSUInteger i;
+
+  for (i = 0; i < [names count]; i++)
+    {
+      NSString *file = [_output stringByAppendingPathComponent: [names objectAtIndex: i]];
+      NSImage *page = [[NSImage alloc] initWithData: [NSData dataWithContentsOfFile: file]];
+
+      if (page != nil)
+        {
+          [pages addObject: page];
+          RELEASE(page);
+        }
+    }
+  if ([pages count] > 0)
+    {
+      [_target pdfRenderer: self didRenderPages: pages];
+    }
 }
 
 @end
@@ -310,15 +345,8 @@ ExecutableOnPath(NSString *name)
  * required.  "thumbnail" picks a representative frame of the first
  * frames instead of the often black first one. */
 
-@interface GWLookInsideVideoPoster : NSObject
-{
-  NSTask *_task;
-  NSString *_outputFile;
-  id _target;                /* not retained: the view cancels before it goes */
-}
-- (id)initWithTarget:(id)target;
+@interface GWLookInsideVideoPoster : GWLookInsideToolRun
 - (BOOL)startWithPath:(NSString *)path;
-- (void)cancel;
 @end
 
 @interface NSObject (GWLookInsideVideoPosterTarget)
@@ -327,88 +355,33 @@ ExecutableOnPath(NSString *name)
 
 @implementation GWLookInsideVideoPoster
 
-- (id)initWithTarget:(id)target
-{
-  self = [super init];
-  if (self != nil)
-    {
-      _target = target;
-    }
-  return self;
-}
-
-- (void)dealloc
-{
-  [[NSNotificationCenter defaultCenter] removeObserver: self];
-  RELEASE(_task);
-  RELEASE(_outputFile);
-  [super dealloc];
-}
-
 - (BOOL)startWithPath:(NSString *)path
 {
-  static unsigned long counter = 0;
   NSString *tool = ExecutableOnPath(@"ffmpeg");
-  NSString *name;
+  NSString *file = [self temporaryPathWithSuffix: @"-poster.png"];
 
   if (tool == nil)
     {
       return NO;
     }
-  name = [NSString stringWithFormat: @"GWLookInside-%d-poster-%lu.png",
-                   [[NSProcessInfo processInfo] processIdentifier], ++counter];
-  ASSIGN(_outputFile, [NSTemporaryDirectory() stringByAppendingPathComponent: name]);
-
-  _task = [NSTask new];
-  [_task setLaunchPath: tool];
-  [_task setArguments: [NSArray arrayWithObjects:
-    @"-nostdin", @"-v", @"error", @"-y", @"-i", path,
-    @"-vf", @"thumbnail,scale='min(512,iw)':-2", @"-frames:v", @"1",
-    _outputFile, nil]];
-  [[NSNotificationCenter defaultCenter] addObserver: self
-                                           selector: @selector(taskDidTerminate:)
-                                               name: NSTaskDidTerminateNotification
-                                             object: _task];
-  [_task launch];
+  [self launch: tool
+     arguments: [NSArray arrayWithObjects:
+                  @"-nostdin", @"-v", @"error", @"-y", @"-i", path,
+                  @"-vf", @"thumbnail,scale='min(512,iw)':-2", @"-frames:v", @"1",
+                  file, nil]
+        output: file];
   return YES;
 }
 
-- (void)removeOutput
+- (void)deliverOutput
 {
-  if (_outputFile != nil)
-    {
-      [[NSFileManager defaultManager] removeFileAtPath: _outputFile handler: nil];
-      DESTROY(_outputFile);
-    }
-}
+  NSImage *image = [[[NSImage alloc] initWithData:
+                      [NSData dataWithContentsOfFile: _output]] autorelease];
 
-- (void)taskDidTerminate:(NSNotification *)note
-{
-  NSImage *image = nil;
-
-  [[NSNotificationCenter defaultCenter] removeObserver: self];
-  if (_target != nil && [_task terminationStatus] == 0)
-    {
-      image = [[[NSImage alloc] initWithData:
-                 [NSData dataWithContentsOfFile: _outputFile]] autorelease];
-    }
-  [self removeOutput];
   if (image != nil)
     {
       [_target videoPoster: self didRenderImage: image];
     }
-}
-
-- (void)cancel
-{
-  _target = nil;
-  [[NSNotificationCenter defaultCenter] removeObserver: self];
-  if ([_task isRunning])
-    {
-      [_task terminate];
-      [_task waitUntilExit];
-    }
-  [self removeOutput];
 }
 
 @end
@@ -953,6 +926,14 @@ DecodeText(NSData *data)
   RELEASE(valueField);
 }
 
+- (void)addPlayButtonWithAction:(SEL)action
+{
+  NSString *title = LIString(@"Play", @"Button that plays a sound file in a preview");
+
+  _playButton = RETAIN(GWPushButton(title, self, action, NSZeroRect));
+  [self addSubview: _playButton];
+}
+
 - (void)showInfo
 {
   NSDictionary *info = [[self class] infoForPath: _path];
@@ -1001,24 +982,12 @@ DecodeText(NSData *data)
       && [[NSSound soundUnfilteredFileTypes]
            containsObject: [[_path pathExtension] lowercaseString]])
     {
-      _playButton = [[NSButton alloc] initWithFrame: NSZeroRect];
-      [_playButton setButtonType: NSMomentaryPushInButton];
-      [_playButton setBezelStyle: NSRoundedBezelStyle];
-      [_playButton setTitle: LIString(@"Play", @"Button that plays a sound file in a preview")];
-      [_playButton setTarget: self];
-      [_playButton setAction: @selector(togglePlay:)];
-      [self addSubview: _playButton];
+      [self addPlayButtonWithAction: @selector(togglePlay:)];
     }
 
   if (_kind == GWLookInsidePreviewKindVideo)
     {
-      _playButton = [[NSButton alloc] initWithFrame: NSZeroRect];
-      [_playButton setButtonType: NSMomentaryPushInButton];
-      [_playButton setBezelStyle: NSRoundedBezelStyle];
-      [_playButton setTitle: LIString(@"Play", @"Button that plays a sound file in a preview")];
-      [_playButton setTarget: self];
-      [_playButton setAction: @selector(playVideo:)];
-      [self addSubview: _playButton];
+      [self addPlayButtonWithAction: @selector(playVideo:)];
       /* The icon-and-facts layout stands in until the poster arrives. */
       _videoPoster = [[GWLookInsideVideoPoster alloc] initWithTarget: self];
       if (![_videoPoster startWithPath: _path])

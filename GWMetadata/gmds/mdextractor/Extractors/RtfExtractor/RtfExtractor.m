@@ -24,36 +24,17 @@
 
 #include <AppKit/AppKit.h>
 #include "RtfExtractor.h"
+#include "../ExtractorWords.h"
 
-#define MAXFSIZE 600000
-#define WORD_MAX 40
 
 @implementation RtfExtractor
-
-- (void)dealloc
-{
-  RELEASE (extensions);
-  RELEASE (skipSet);
-
-	[super dealloc];
-}
 
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {    
-    ASSIGN (extensions, ([NSArray arrayWithObjects: @"rtf", @"rtfd", nil]));
 
-    skipSet = [NSMutableCharacterSet new];    
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet controlCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet illegalCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet punctuationCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet symbolCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet decimalDigitCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet characterSetWithCharactersInString: @"+-=<>&@$*%#\"\'^`|~_/\\"]];
-  
     extractor = extr;
   }
 
@@ -62,7 +43,7 @@
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObjects: @"rtf", @"rtfd", nil];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -70,8 +51,8 @@
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    return ([extensions containsObject: ext]);  
+  if (ExtractorCanReadWhole(testdata, attributes)) {
+    return ([[self pathExtensions] containsObject: ext]);  
   } else if ([attributes fileType] == NSFileTypeDirectory) {
     return ([ext isEqual: @"rtfd"]); 
   }
@@ -129,35 +110,7 @@
   contents = [attrstr string]; 
 
   if (contents && [contents length]) {
-    NSScanner *scanner = [NSScanner scannerWithString: contents];
-    SEL scanSel = @selector(scanUpToCharactersFromSet:intoString:);
-    IMP scanImp = [scanner methodForSelector: scanSel];
-    NSMutableDictionary *wordsDict = [NSMutableDictionary dictionary];
-    NSCountedSet *wordset = [[[NSCountedSet alloc] initWithCapacity: 1] autorelease];
-    unsigned long wcount = 0;
-    NSString *word;
-
-    [scanner setCharactersToBeSkipped: skipSet];
-
-    while ([scanner isAtEnd] == NO) {        
-      (*scanImp)(scanner, scanSel, skipSet, &word);
-
-      if (word) {
-        unsigned wl = [word length];
-
-        if ((wl > 3) && (wl < WORD_MAX)) { 
-          [wordset addObject: word];
-        }
-
-        wcount++;
-      }
-    }
-
-    [wordsDict setObject: wordset forKey: @"wset"];
-    [wordsDict setObject: [NSNumber numberWithUnsignedLong: wcount] 
-                  forKey: @"wcount"];
-
-    [mddict setObject: wordsDict forKey: @"words"];
+    [mddict setObject: ExtractorWordsFromString(contents) forKey: @"words"];
   }
               
   success = [extractor setMetadata: mddict forPath: path withID: path_id];  

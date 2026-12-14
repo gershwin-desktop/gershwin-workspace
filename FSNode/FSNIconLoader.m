@@ -323,12 +323,16 @@ static NSValue *clientKey(id client)
                                   userInfo: nil
                                    repeats: YES] retain];
 
-  /* Event tracking (scrolling, dragging) runs its own run loop mode;
-   * without adding the timer there, decoration would pause mid-scroll. */
+  /* Event tracking (scrolling, dragging) and modal panels run their own
+   * run loop modes; without the timer there, decoration would pause
+   * mid-scroll, and a disk mounted while an alert was open got a desktop
+   * icon without an image until the alert closed. */
   [[NSRunLoop currentRunLoop] addTimer: _timer
                                forMode: NSDefaultRunLoopMode];
   [[NSRunLoop currentRunLoop] addTimer: _timer
                                forMode: NSEventTrackingRunLoopMode];
+  [[NSRunLoop currentRunLoop] addTimer: _timer
+                               forMode: NSModalPanelRunLoopMode];
 }
 
 - (void)_stopTimerIfIdle

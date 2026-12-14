@@ -70,10 +70,6 @@
 
 - (unsigned long)currentPageOffset;
 
-- (unsigned long)previousPageOffset;
-
-- (unsigned long)nextPageOffset;
-
 @end
 
 #endif // DBK_FREE_NODES_PAGE_H

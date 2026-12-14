@@ -44,10 +44,6 @@
 
 - (void)activate;
 
-- (void)addPreference:(id <PrefProtocol>)anobject;
-
-- (void)removePreference:(id <PrefProtocol>)anobject;
-
 - (IBAction)activatePrefView:(id)sender;
 
 /* Brings the window forward showing the pane of the given class, and

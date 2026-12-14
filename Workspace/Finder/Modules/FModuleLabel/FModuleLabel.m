@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 #import "GSFileMetadata.h"
 
 /*
@@ -20,8 +21,6 @@
   NSView *controlsBox;
   NSPopUpButton *isPopUp;
   NSPopUpButton *colorPopUp;
-  NSInteger index;
-  BOOL used;
 
   NSInteger color;
   NSInteger how;
@@ -63,8 +62,7 @@ enum { IS, IS_NOT };
     [isPopUp setAutoresizingMask: NSViewMaxYMargin];
     [colorPopUp setAutoresizingMask: NSViewMaxYMargin];
 
-    [isPopUp addItemWithTitle: NSLocalizedString(@"is", @"")];
-    [isPopUp addItemWithTitle: NSLocalizedString(@"is not", @"")];
+    FModuleSetPopUpTitles(isPopUp, [NSArray arrayWithObjects: @"is", @"is not", nil]);
 
     /* the menu order of the labels, each with Finder's colour number */
     [self addColor: @"None" number: 0];
@@ -79,8 +77,6 @@ enum { IS, IS_NOT };
     [controlsBox addSubview: isPopUp];
     [controlsBox addSubview: colorPopUp];
 
-    used = NO;
-    index = 0;
   }
 
   return self;
@@ -124,26 +120,6 @@ enum { IS, IS_NOT };
   return NSLocalizedString(@"label", @"");
 }
 
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
-}
-
 - (NSDictionary *)searchCriteria
 {
   NSMutableDictionary *criteria = [NSMutableDictionary dictionary];
@@ -169,26 +145,6 @@ enum { IS, IS_NOT };
     : 0;
 
   return (how == IS) ? (found == color) : (found != color);
-}
-
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module
-{
-  NSInteger i1 = [self index];
-  NSInteger i2 = [module index];
-
-  if (i1 < i2) {
-    return NSOrderedAscending;
-  } else if (i1 > i2) {
-    return NSOrderedDescending;
-  } 
-
-  return NSOrderedSame;
-}
-
-/* A label change does not change the modification date. */
-- (BOOL)reliesOnModDate
-{
-  return NO;
 }
 
 - (BOOL)metadataModule

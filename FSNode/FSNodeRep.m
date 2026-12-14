@@ -40,6 +40,7 @@
 #import "config.h"
 #import "FSNMetadataProvider.h"
 #import "FSNDirEntry.h"
+#import "FSNMountTable.h"
 
 
 #ifdef HAVE_GETMNTINFO
@@ -69,14 +70,7 @@
   #endif
 #endif
 
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
+#import "GWFileSystemPath.h"
 
 #define LABEL_W_FACT (8.0)
 #define FONT_H_FACT (1.5)
@@ -179,22 +173,9 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
 
 - (void)loadExtendedInfoModules
 {
-  NSString *bundlesDir;
-  NSMutableArray *bundlesPaths;
-  NSEnumerator *enumerator;
+  NSArray *bundlesPaths = FSNLibraryBundlesWithExtension(@"extinfo");
   NSMutableArray *loaded;
   NSUInteger i;
-  
-  bundlesPaths = [NSMutableArray array];
-
-  enumerator = [NSSearchPathForDirectoriesInDomains
-    (NSLibraryDirectory, NSAllDomainsMask, YES) objectEnumerator];
-  while ((bundlesDir = [enumerator nextObject]) != nil)
-    {
-      bundlesDir = [bundlesDir stringByAppendingPathComponent: @"Bundles"];
-      [bundlesPaths addObjectsFromArray:
-	[self bundlesWithExtension: @"extinfo" inPath: bundlesDir]];
-    }
 
   loaded = [NSMutableArray array];
   
@@ -232,28 +213,6 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
   ASSIGN (extInfoModules, loaded);
 }
 
-- (NSArray *)bundlesWithExtension:(NSString *)extension 
-			   inPath:(NSString *)path
-{
-  NSMutableArray *bundleList = [NSMutableArray array];
-  NSEnumerator *enumerator;
-  NSString *dir;
-  BOOL isDir;
-  
-  if ((([fm fileExistsAtPath: path isDirectory: &isDir]) && isDir) == NO) {
-		return nil;
-  }
-	  
-  enumerator = [[fm directoryContentsAtPath: path] objectEnumerator];
-  while ((dir = [enumerator nextObject])) {
-    if ([[dir pathExtension] isEqualToString: extension]) {
-			[bundleList addObject: [path stringByAppendingPathComponent: dir]];
-		}
-  }
-  
-  return bundleList;
-}
-
 - (void)themeDidActivate:(id)sender
 {
   /* we clean the cache of theme-derived images */
@@ -288,6 +247,13 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
   [super dealloc];
 }
 
+/* A .DS_Store is written atomically: to the name with six random
+ * characters added, then renamed over it. */
+static BOOL isDSStoreSaveName(NSString *name)
+{
+  return [name length] == [@".DS_Store" length] + 6 && [name hasPrefix:@".DS_Store"];
+}
+
 + (BOOL)isInternalMetadataName:(NSString *)name
 {
   /* "Icon\r" holds a folder's custom icon in its resource fork; Finder
@@ -296,7 +262,20 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
    * sort order, which the user changes through the View menu, not as a file. */
   return ([name isEqualToString:@".DS_Store"] || [name isEqualToString:@".gwsort"] ||
           [name hasPrefix:@"._"] || [name isEqualToString:@"__MACOSX"] ||
-          [name isEqualToString:@"Icon\r"]);
+          [name isEqualToString:@"Icon\r"] || isDSStoreSaveName(name));
+}
+
++ (BOOL)namesAreAllInternalMetadata:(NSArray *)names
+{
+  if ([names count] == 0) {
+    return NO;
+  }
+  for (NSString *name in names) {
+    if ([self isInternalMetadataName:name] == NO) {
+      return NO;
+    }
+  }
+  return YES;
 }
 
 + (FSNodeRep *)sharedInstance
@@ -500,11 +479,6 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
   return ([font pointSize] * FONT_H_FACT);
 }
 
-- (int)defaultIconBaseShift
-{
-  return 12;
-}
-
 - (void)setDefaultSortOrder:(int)order
 {
   defSortOrder = order;
@@ -513,34 +487,6 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
 - (unsigned int)defaultSortOrder
 {
   return defSortOrder;
-}
-
-- (SEL)defaultCompareSelector
-{
-  SEL compareSel;
-
-  switch(defSortOrder) {
-    case FSNInfoNameType:
-      compareSel = @selector(compareAccordingToName:);
-      break;
-    case FSNInfoKindType:
-      compareSel = @selector(compareAccordingToKind:);
-      break;
-    case FSNInfoDateType:
-      compareSel = @selector(compareAccordingToDate:);
-      break;
-    case FSNInfoSizeType:
-      compareSel = @selector(compareAccordingToSize:);
-      break;
-    case FSNInfoOwnerType:
-      compareSel = @selector(compareAccordingToOwner:);
-      break;
-    default:
-      compareSel = @selector(compareAccordingToName:);
-      break;
-  }
-
-  return compareSel;
 }
 
 - (unsigned int)sortOrderForDirectory:(NSString *)dirpath
@@ -754,38 +700,22 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
     }
   }
 
-  /* Check if the path is under /Volumes — these are always disk image
-   * or removable media mounts and should use the CD icon.
-   * Exception: network filesystem mounts (fuse.sshfs, fuse.*) which
-   * are also placed under /Volumes but are not disk images. */
-  if ([path hasPrefix: @"/Volumes/"]) {
-    NSString *procMounts = @"/proc/mounts";
-    NSString *mountsContent;
-    mountsContent = [NSString stringWithContentsOfFile: procMounts
-                                             encoding: NSUTF8StringEncoding
-                                                error: NULL];
-    if (mountsContent) {
-      BOOL isNetworkMount = NO;
-      NSArray *lines = [mountsContent componentsSeparatedByString: @"\n"];
-      for (NSString *line in lines) {
-        if ([line length] == 0) continue;
-        NSArray *parts = [line componentsSeparatedByString: @" "];
-        if ([parts count] < 3) continue;
-        NSString *target = [parts objectAtIndex: 1];
-        if ([target isEqualToString: path]) {
-          NSString *fstype = [parts objectAtIndex: 2];
-          if ([fstype hasPrefix: @"fuse."]) {
-            isNetworkMount = YES;
-            break;
-          }
-        }
-      }
-      if (!isNetworkMount) {
-        return YES;
-      }
-    } else {
-      return YES;
-    }
+  /* A disk image that a FUSE program mounted shows as a disc wherever it
+   * sits, also when it was mounted before Workspace started and never
+   * registered as one. */
+  NSString *mounts = FSNCurrentMountTable();
+
+  if (FSNIsDiskImageFUSESubtype(FSNFUSESubtypeOfMountPoint(path, mounts))) {
+    return YES;
+  }
+
+  /* Whatever else is mounted under /Volumes is a disk image, except for
+   * the network shares that FUSE places there too and the disks that
+   * NextBSD's diskarbitrationd mounts there (a USB stick showed as a
+   * disc). */
+  if ([path hasPrefix: @"/Volumes/"] && FSNIsNetworkFUSEMount(path, mounts) == NO
+      && FSNIsDiskDeviceSource(FSNMountSourceOfMountPoint(path, mounts)) == NO) {
+    return YES;
   }
 
   return NO;

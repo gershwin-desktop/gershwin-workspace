@@ -32,6 +32,7 @@
 /* What a criterion row asks of the view that holds the rows. */
 @interface NSObject (FindModuleViewDelegate)
 - (NSArray *)modules;
+- (BOOL)isModuleUsed:(id)module;
 - (void)addModule:(id)aview;
 - (void)removeModule:(id)aview;
 - (void)findModuleView:(id)aview changeModuleTo:(NSString *)mname;

@@ -17,29 +17,6 @@ GWWindowOwnershipReasonIsOwned(GWWindowOwnershipReason reason)
          || reason == GWWindowOwnedClass;
 }
 
-NSString *
-GWWindowOwnershipReasonDescription(GWWindowOwnershipReason reason)
-{
-  switch (reason)
-    {
-    case GWWindowNotOwnedOtherProcess:
-      return @"window of another process";
-    case GWWindowNotOwnedClassOfOtherBundle:
-      return @"WM_CLASS names another bundle";
-    case GWWindowNotOwnedTitleOnly:
-      return @"only the title names the application";
-    case GWWindowOwnedLaunchedProcess:
-      return @"launched process";
-    case GWWindowOwnedDescendantProcess:
-      return @"process started by the launched one";
-    case GWWindowOwnedClass:
-      return @"WM_CLASS names the application";
-    case GWWindowNotOwned:
-    default:
-      return @"no match";
-    }
-}
-
 /* WM_CLASS is usually the program's name ("brave-origin", "google-chrome",
  * "XTerm") while the bundle is named for people ("Brave Origin", "Google
  * Chrome"); case and word separators are all that differs between them. */

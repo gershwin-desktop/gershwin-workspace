@@ -14,13 +14,6 @@
 #import <errno.h>
 
 /*
- * Marker used for "no position" in FinderInfo fdLocation.
- * When both v and h are -1 (0xFFFF) it means "not positioned".
- */
-
-#define GS_NO_ICON_POSITION  ((int16_t)(-1))
-
-/*
  * Convert a big-endian uint32 (FourCharCode) to host byte order.
  */
 static inline uint32_t
@@ -1245,53 +1238,49 @@ static NSMutableDictionary *_metadataCache = nil;
 
   /* Write ResourceFork.  An emptied fork (after -clearCustomIcon) must go
    * away on disk too, or Finder keeps showing the old icon data. */
-  if (!(_modified & GSFieldResourceFork))
+  if (_modified & GSFieldResourceFork)
     {
-    }
-  else if (_resourceFork && [_resourceFork length] > 0)
-    {
-      if (gs_setxattr(cpath, [GSXATTR_RESOURCEFORK UTF8String],
-                       [_resourceFork bytes], [_resourceFork length],
-                       0) != 0)
+      if (_resourceFork && [_resourceFork length] > 0)
         {
-          /* Clean up the FinderInfo we just wrote */
-          gs_removexattr(cpath, [GSXATTR_FINDERINFO UTF8String]);
-          return [self writeSidecarToFileAtPath: path error: error];
+          if (gs_setxattr(cpath, [GSXATTR_RESOURCEFORK UTF8String],
+                           [_resourceFork bytes], [_resourceFork length],
+                           0) != 0)
+            {
+              /* Clean up the FinderInfo we just wrote */
+              gs_removexattr(cpath, [GSXATTR_FINDERINFO UTF8String]);
+              return [self writeSidecarToFileAtPath: path error: error];
+            }
         }
-    }
-  else
-    {
-      gs_removexattr(cpath, [GSXATTR_RESOURCEFORK UTF8String]);
+      else
+        {
+          gs_removexattr(cpath, [GSXATTR_RESOURCEFORK UTF8String]);
+        }
     }
 
   /* Write Finder comment as a binary plist, matching macOS/Finder's storage
    * of com.apple.metadata:kMDItemFinderComment so 10.6+ Finder displays it. */
-  if (!(_modified & GSFieldComment))
+  if (_modified & GSFieldComment)
     {
-    }
-  else if (_finderComment && [_finderComment length] > 0)
-    {
-      NSData *commentData = [self _finderCommentToPlistData];
-      if (commentData
-          && gs_setxattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String],
-                         [commentData bytes], [commentData length],
-                         0) != 0)
+      if (_finderComment && [_finderComment length] > 0)
         {
-          /* Non-fatal: comment couldn't be written, but main metadata is OK */
+          NSData *commentData = [self _finderCommentToPlistData];
+          /* A failed comment write is not fatal: the main metadata is in. */
+          if (commentData)
+            {
+              gs_setxattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String],
+                          [commentData bytes], [commentData length], 0);
+            }
         }
-    }
-  else
-    {
-      /* A cleared comment must not linger as the old text on disk. */
-      gs_removexattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String]);
+      else
+        {
+          /* A cleared comment must not linger as the old text on disk. */
+          gs_removexattr(cpath, [GSXATTR_FINDERCOMMENT UTF8String]);
+        }
     }
 
   /* Write user tags (_kMDItemUserTags).  Setting tags to nil removes the
    * attribute entirely so a cleared label does not linger. */
-  if (!(_modified & GSFieldUserTags))
-    {
-    }
-  else
+  if (_modified & GSFieldUserTags)
     {
       NSData *tagsOut = [self _userTagsDataToWriteOver:
         [self _xattrData: GSXATTR_USERTAGS atPath: path]];
@@ -1306,18 +1295,18 @@ static NSMutableDictionary *_metadataCache = nil;
         }
     }
 
-  if (!(_modified & GSFieldQuarantine))
+  if (_modified & GSFieldQuarantine)
     {
-    }
-  else if (_quarantine && [_quarantine length] > 0)
-    {
-      NSData *qData = [_quarantine dataUsingEncoding: NSUTF8StringEncoding];
-      gs_setxattr(cpath, [GSXATTR_QUARANTINE UTF8String],
-                   [qData bytes], [qData length], 0);
-    }
-  else
-    {
-      gs_removexattr(cpath, [GSXATTR_QUARANTINE UTF8String]);
+      if (_quarantine && [_quarantine length] > 0)
+        {
+          NSData *qData = [_quarantine dataUsingEncoding: NSUTF8StringEncoding];
+          gs_setxattr(cpath, [GSXATTR_QUARANTINE UTF8String],
+                       [qData bytes], [qData length], 0);
+        }
+      else
+        {
+          gs_removexattr(cpath, [GSXATTR_QUARANTINE UTF8String]);
+        }
     }
 
   /* A sidecar may hold what the xattrs lack (written before xattrs worked,

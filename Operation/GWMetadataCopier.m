@@ -344,16 +344,6 @@ typedef NS_ENUM(NSInteger, GWAttrStore) {
   return ok;
 }
 
-- (BOOL)copyMetadataOfTreeAtPath:(NSString *)srcPath
-                          toPath:(NSString *)dstPath
-                           error:(NSError **)error
-{
-  return [self _copyMetadataOfTreeAtPath: srcPath
-                                  toPath: dstPath
-                       recordingComments: NO
-                                   error: error];
-}
-
 /* With recordComments, each item copied gets its comment record in the
  * .DS_Store of the folder it now sits in, in the same walk: a copied folder
  * holds more items than the one dropped, and the copied store, if any, only

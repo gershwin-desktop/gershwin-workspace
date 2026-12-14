@@ -57,20 +57,14 @@
 
 /**
  * Mount an SFTP service with the given credentials
- * Returns SFTPMountResult with success status and mount path or error
+ * Returns SFTPMountResult with success status and mount path or error.
+ * An SFTPMount makes one mount: its temporary files live until it is
+ * released.
  */
 - (SFTPMountResult *)mountService:(NetworkServiceItem *)serviceItem
                          username:(NSString *)user
                          password:(NSString *)pass
                         mountPath:(NSString *)mpath;
-
-/**
- * Check if a mount point is mounted to the correct server
- * Returns YES if the path is mounted and appears to be the correct remote server
- */
-- (BOOL)isMountedCorrectly:(NSString *)mpath 
-                 toHostname:(NSString *)expectedHostname 
-                   username:(NSString *)user;
 
 /**
  * Unmount an SFTP mount point

@@ -37,10 +37,7 @@
 @class NSButton;
 @class StartAppWin;
 
-@protocol	MDExtractorProtocol
-
-@end
-
+#import "DBKDaemonProtocols.h"
 
 @interface MDIndexing : NSPreferencePane 
 {
@@ -138,6 +135,21 @@
 - (NSString *)chooseNewPath;
 
 - (void)adjustMatrix:(NSMatrix *)matrix;
+
+- (BOOL)addEntry:(NSString *)entry
+         refusal:(NSString *)refusal
+              to:(NSMutableArray *)entries
+        inMatrix:(NSMatrix *)matrix;
+
+- (BOOL)removeSelectedEntryFrom:(NSMutableArray *)entries inMatrix:(NSMatrix *)matrix;
+
+- (void)appendRowForEntry:(NSString *)entry toMatrix:(NSMatrix *)matrix;
+
+- (void)listEdited:(BOOL)changed previousReply:(NSPreferencePaneUnselectReply)oldReply;
+
+- (void)showEntries:(NSArray *)entries
+          inMatrix:(NSMatrix *)matrix
+      removeButton:(NSButton *)removeButton;
 
 - (void)setupDbPaths;
 

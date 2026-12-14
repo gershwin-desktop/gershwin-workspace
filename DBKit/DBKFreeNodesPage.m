@@ -211,16 +211,6 @@
   return currOffset;
 }
 
-- (unsigned long)previousPageOffset
-{
-  return prevOffset;
-}
-
-- (unsigned long)nextPageOffset
-{
-  return nextOffset;
-}
-
 @end
 
 

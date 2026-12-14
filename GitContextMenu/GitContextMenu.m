@@ -9,19 +9,7 @@
 #import "FSNFunctions.h"
 #import <AppKit/AppKit.h>
 
-/* fswatcher.h is not imported here (it pulls in DBKit internals); we only need
- * the two protocol names to type the DO proxy and our client conformance. */
-@protocol FSWatcherProtocol
-- (oneway void)registerClient:(id)client isGlobalWatcher:(BOOL)global;
-- (oneway void)unregisterClient:(id)client;
-- (oneway void)client:(id)client addWatcherForPath:(NSString *)path;
-- (oneway void)client:(id)client removeWatcherForPath:(NSString *)path;
-@end
-
-@protocol FSWClientProtocol <NSObject>
-- (oneway void)watchedPathDidChange:(NSData *)dirinfo;
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)info;
-@end
+#import "../DBKit/DBKDaemonProtocols.h"
 
 /* How long to wait after the last file-system event before recomputing the
  * badge.  A burst of changes (e.g. a build) collapses into a single git run
@@ -60,8 +48,7 @@
       badgeLock = [[NSLock alloc] init];
 
       fswatcher = nil;
-      fswatcherConnected = NO;
-      fswatcherConnecting = NO;
+      watcherState = GitWatcherDisconnected;
       repoRefcounts = [[NSMutableDictionary alloc] init];
       watchedPaths = [[NSMutableDictionary alloc] init];
       dirRepoRoots = [[NSMutableDictionary alloc] init];
@@ -695,107 +682,106 @@
   [NSApp stopModalWithCode: 0];
 }
 
-/* Synchronous (runs on the main thread, invoked from a deferred action).
- * Returns the entered string, or nil if cancelled / empty.  Layout follows
- * AppearanceMetrics.h: 24px side / 15px top / 20px bottom margins, 22px text
- * fields, 20px buttons, OK at lower-right with Cancel to its left. */
+/* Runs a modal dialog of a message over control, with OK and Cancel, and
+ * answers whether OK ended it.  Synchronous: it runs on the main thread,
+ * invoked from a deferred action.  Layout follows AppearanceMetrics.h: 24px
+ * side / 15px top / 20px bottom margins, 20px buttons, OK at lower-right with
+ * Cancel to its left; the control gets its own height across the width. */
+- (BOOL)runDialogWithTitle:(NSString *)title
+                   message:(NSString *)message
+                   control:(NSView *)control
+{
+  const CGFloat side = METRICS_CONTENT_SIDE_MARGIN;
+  const CGFloat top = METRICS_CONTENT_TOP_MARGIN;
+  const CGFloat bottom = METRICS_CONTENT_BOTTOM_MARGIN;
+  const CGFloat msgH = 44.0;
+  const CGFloat controlH = NSHeight([control frame]);
+  const CGFloat btnH = METRICS_BUTTON_HEIGHT;
+  const CGFloat btnW = METRICS_BUTTON_MIN_WIDTH;
+  const CGFloat cw = 360.0 + 2.0 * side;
+  const CGFloat aw = cw - 2.0 * side;
+  const CGFloat ch = top + msgH + METRICS_SPACE_16 + controlH + METRICS_SPACE_16 + btnH + bottom;
+  NSWindow *win = [[NSWindow alloc] initWithContentRect: NSMakeRect (0, 0, cw, ch)
+                                              styleMask: NSTitledWindowMask
+                                                backing: NSBackingStoreBuffered
+                                                  defer: NO];
+  NSView *cv = [win contentView];
+  NSTextField *msg = [[NSTextField alloc] initWithFrame:
+                                            NSMakeRect (side, ch - top - msgH, aw, msgH)];
+  NSButton *ok = [[NSButton alloc] initWithFrame:
+                                     NSMakeRect (cw - side - btnW, bottom, btnW, btnH)];
+  NSButton *cancel = [[NSButton alloc] initWithFrame:
+                         NSMakeRect (cw - side - 2.0 * btnW - METRICS_BUTTON_HORIZ_INTERSPACE,
+                                     bottom, btnW, btnH)];
+  NSInteger rc;
+
+  [win setTitle: title];
+
+  [msg setStringValue: message];
+  [msg setEditable: NO];
+  [msg setSelectable: NO];
+  [msg setDrawsBackground: NO];
+  [msg setBezeled: NO];
+  [[msg cell] setWraps: YES];
+  [msg setFont: METRICS_FONT_SYSTEM_REGULAR_13];
+  [msg setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
+  [cv addSubview: msg];
+
+  [control setFrame: NSMakeRect (side, bottom + btnH + METRICS_SPACE_16, aw, controlH)];
+  [control setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
+  [cv addSubview: control];
+
+  [ok setTitle: @"OK"];
+  [ok setKeyEquivalent: @"\r"];
+  [ok setTarget: self];
+  [ok setAction: @selector (stopModalOK:)];
+  [ok setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
+  [cv addSubview: ok];
+
+  [cancel setTitle: @"Cancel"];
+  [cancel setTarget: self];
+  [cancel setAction: @selector (stopModalCancel:)];
+  [cancel setKeyEquivalent: @"\033"];
+  [cancel setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
+  [cv addSubview: cancel];
+
+  [win makeKeyAndOrderFront: nil];
+  rc = [NSApp runModalForWindow: win];
+
+  /* The modal session has ended but the window is still on screen.  Pull it
+   * off-screen now so it disappears regardless of whether the surrounding
+   * run loop drains an autorelease pool.  Keep the window alive via
+   * autorelease: runModalForWindow: leaves it on screen and the mouse event
+   * that triggered Cancel is still queued and targets this window, so
+   * releasing it now would free it while that event is unprocessed and
+   * crash on a later access. */
+  [win orderOut: nil];
+
+  RELEASE (cancel);
+  RELEASE (ok);
+  RELEASE (msg);
+  AUTORELEASE (win);
+  return rc == 1;
+}
+
+/* Returns the entered string, or nil if cancelled / empty. */
 - (NSString *)promptWithTitle:(NSString *)title
                       message:(NSString *)message
                  defaultValue:(NSString *)def
 {
   @try
     {
-      const CGFloat side = METRICS_CONTENT_SIDE_MARGIN;             /* 24 */
-      const CGFloat top = METRICS_CONTENT_TOP_MARGIN;               /* 15 */
-      const CGFloat bottom = METRICS_CONTENT_BOTTOM_MARGIN;         /* 20 */
-      const CGFloat msgH = 44.0;
-      const CGFloat fieldH = METRICS_TEXT_INPUT_FIELD_HEIGHT;       /* 22 */
-      const CGFloat btnH = METRICS_BUTTON_HEIGHT;                   /* 20 */
-      const CGFloat cw = 360.0 + 2.0 * side;                       /* 408 */
-      const CGFloat ch = top + msgH + METRICS_SPACE_16
-                       + fieldH + METRICS_SPACE_16 + btnH + bottom; /* 153 */
+      NSTextField *field = AUTORELEASE ([[NSTextField alloc] initWithFrame:
+          NSMakeRect (0, 0, 0, METRICS_TEXT_INPUT_FIELD_HEIGHT)]);
 
-      NSWindow *win = [[NSWindow alloc]
-        initWithContentRect: NSMakeRect (0, 0, cw, ch)
-                  styleMask: NSTitledWindowMask
-                    backing: NSBackingStoreBuffered
-                      defer: NO];
-      [win setTitle: title];
-      NSView *cv = [win contentView];
-      const CGFloat aw = cw - 2.0 * side;
-
-      NSTextField *msg =
-        [[NSTextField alloc] initWithFrame:
-          NSMakeRect (side, ch - top - msgH, aw, msgH)];
-      [msg setStringValue: message];
-      [msg setEditable: NO];
-      [msg setSelectable: NO];
-      [msg setDrawsBackground: NO];
-      [msg setBezeled: NO];
-      [[msg cell] setWraps: YES];
-      [msg setFont: METRICS_FONT_SYSTEM_REGULAR_13];
-      [msg setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
-      [cv addSubview: msg];
-
-      NSTextField *field =
-        [[NSTextField alloc] initWithFrame:
-          NSMakeRect (side, ch - top - msgH - METRICS_SPACE_16 - fieldH, aw, fieldH)];
       [field setStringValue: (def ? def : @"")];
       [field setFont: METRICS_FONT_SYSTEM_REGULAR_13];
-      [field setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
-      [cv addSubview: field];
-
-      const CGFloat btnW = METRICS_BUTTON_MIN_WIDTH;               /* 100 */
-
-      NSButton *ok =
-        [[NSButton alloc] initWithFrame:
-          NSMakeRect (cw - side - btnW, bottom, btnW, btnH)];
-      [ok setTitle: @"OK"];
-      [ok setKeyEquivalent: @"\r"];
-      [ok setTarget: self];
-      [ok setAction: @selector (stopModalOK:)];
-      [ok setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
-      [cv addSubview: ok];
-
-      NSButton *cancel =
-        [[NSButton alloc] initWithFrame:
-          NSMakeRect (cw - side - 2.0 * btnW - METRICS_BUTTON_HORIZ_INTERSPACE,
-                      bottom, btnW, btnH)];
-      [cancel setTitle: @"Cancel"];
-      [cancel setTarget: self];
-      [cancel setAction: @selector (stopModalCancel:)];
-      [cancel setKeyEquivalent: @"\033"];
-      [cancel setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
-      [cv addSubview: cancel];
-
-      [win makeKeyAndOrderFront: nil];
-      NSInteger rc = [NSApp runModalForWindow: win];
-
-      NSString *result = nil;
-      if (rc == 1)
+      if ([self runDialogWithTitle: title message: message control: field]
+          && [[field stringValue] length] > 0)
         {
-          NSString *v = [field stringValue];
-          if ([v length] > 0)
-            {
-              result = AUTORELEASE ([v copy]);
-            }
+          return AUTORELEASE ([[field stringValue] copy]);
         }
-
-      /* The modal session has ended but the window is still on screen.  Pull it
-       * off-screen now so it disappears regardless of whether the surrounding
-       * run loop drains an autorelease pool.  Keep the window alive via
-       * autorelease: runModalForWindow: leaves it on screen and the mouse event
-       * that triggered Cancel is still queued and targets this window, so
-       * releasing it now would free it while that event is unprocessed and
-       * crash on a later access. */
-      [win orderOut: nil];
-
-      RELEASE (cancel);
-      RELEASE (ok);
-      RELEASE (field);
-      RELEASE (msg);
-      AUTORELEASE (win);
-      return result;
+      return nil;
     }
   @catch (NSException *e)
     {
@@ -940,96 +926,44 @@
 - (NSArray *)gitBranchesInRepo:(NSString *)repo
                  currentBranch:(NSString **)currentOut
 {
+  NSCharacterSet *space = [NSCharacterSet whitespaceAndNewlineCharacterSet];
+  NSString *output = [self gitOutputForArgs: [NSArray arrayWithObjects: @"for-each-ref",
+                                                @"--format=%(refname:short)", @"refs/heads/", nil]
+                                       repo: repo];
+  NSMutableArray *branches = [NSMutableArray array];
+
   if (currentOut != NULL)
     {
       *currentOut = nil;
     }
-  NSString *git = [self gitLaunchPath];
-  if (git == nil)
+  if (output == nil)
     {
       return nil;
     }
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath: git];
-  [task setArguments: [NSArray arrayWithObjects: @"for-each-ref",
-                       @"--format=%(refname:short)", @"refs/heads/", nil]];
-  [task setCurrentDirectoryPath: repo];
-  NSPipe *outPipe = [NSPipe pipe];
-  [task setStandardOutput: outPipe];
-  [task setStandardError: [NSPipe pipe]];
-  @try
+  for (NSString *line in [output componentsSeparatedByString: @"\n"])
     {
-      [task launch];
-    }
-  @catch (NSException *e)
-    {
-      RELEASE (task);
-      return nil;
-    }
-  NSData *data = [[outPipe fileHandleForReading] readDataToEndOfFile];
-  [task waitUntilExit];
-  NSInteger status = [task terminationStatus];
-  RELEASE (task);
-  if (status != 0)
-    {
-      return nil;
-    }
-  NSString *s = [[NSString alloc] initWithData: data encoding: NSUTF8StringEncoding];
-  NSArray *lines = [s componentsSeparatedByString: @"\n"];
-  RELEASE (s);
-  NSMutableArray *branches = [NSMutableArray array];
-  for (NSString *line in lines)
-    {
-      NSString *b = [line stringByTrimmingCharactersInSet:
-                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+      NSString *b = [line stringByTrimmingCharactersInSet: space];
+
       if ([b length] > 0)
         {
           [branches addObject: b];
         }
     }
-
   if (currentOut != NULL)
     {
-      NSTask *t2 = [[NSTask alloc] init];
-      [t2 setLaunchPath: git];
-      [t2 setArguments: [NSArray arrayWithObjects: @"rev-parse",
-                         @"--abbrev-ref", @"HEAD", nil]];
-      [t2 setCurrentDirectoryPath: repo];
-      NSPipe *o2 = [NSPipe pipe];
-      [t2 setStandardOutput: o2];
-      [t2 setStandardError: [NSPipe pipe]];
-      @try
-        {
-          [t2 launch];
-          NSData *d2 = [[o2 fileHandleForReading] readDataToEndOfFile];
-          [t2 waitUntilExit];
-          if ([t2 terminationStatus] == 0)
-            {
-              NSString *raw = [[NSString alloc]
-                initWithData: d2 encoding: NSUTF8StringEncoding];
-              NSString *cur = [raw stringByTrimmingCharactersInSet:
-                [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-              RELEASE (raw);
-              if ([cur length] > 0)
-                {
-                  *currentOut = AUTORELEASE ([cur copy]);
-                }
-            }
-        }
-      @catch (NSException *e)
-        {
-          /* leave currentOut as nil */
-        }
-      RELEASE (t2);
-    }
+      NSString *cur = [[self gitOutputForArgs: [NSArray arrayWithObjects: @"rev-parse",
+                                                  @"--abbrev-ref", @"HEAD", nil]
+                                         repo: repo]
+                        stringByTrimmingCharactersInSet: space];
 
+      *currentOut = ([cur length] > 0) ? cur : nil;
+    }
   return branches;
 }
 
 /* Branch picker dialog: a message plus a dropdown (NSPopUpButton) of the
  * existing branches, with OK/Cancel.  Returns the selected branch name
- * (copied, autoreleased) or nil if cancelled.  Layout follows
- * AppearanceMetrics.h. */
+ * (copied, autoreleased) or nil if cancelled. */
 - (NSString *)promptBranchWithTitle:(NSString *)title
                             message:(NSString *)message
                            branches:(NSArray *)branches
@@ -1037,42 +971,9 @@
 {
   @try
     {
-      const CGFloat side = METRICS_CONTENT_SIDE_MARGIN;             /* 24 */
-      const CGFloat top = METRICS_CONTENT_TOP_MARGIN;               /* 15 */
-      const CGFloat bottom = METRICS_CONTENT_BOTTOM_MARGIN;         /* 20 */
-      const CGFloat msgH = 44.0;
-      const CGFloat popupH = 26.0;
-      const CGFloat btnH = METRICS_BUTTON_HEIGHT;                   /* 20 */
-      const CGFloat cw = 360.0 + 2.0 * side;                       /* 408 */
-      const CGFloat ch = top + msgH + METRICS_SPACE_16
-                       + popupH + METRICS_SPACE_16 + btnH + bottom;
+      NSPopUpButton *popup = AUTORELEASE ([[NSPopUpButton alloc]
+          initWithFrame: NSMakeRect (0, 0, 0, 26.0) pullsDown: NO]);
 
-      NSWindow *win = [[NSWindow alloc]
-        initWithContentRect: NSMakeRect (0, 0, cw, ch)
-                  styleMask: NSTitledWindowMask
-                    backing: NSBackingStoreBuffered
-                      defer: NO];
-      [win setTitle: title];
-      NSView *cv = [win contentView];
-      const CGFloat aw = cw - 2.0 * side;
-
-      NSTextField *msg =
-        [[NSTextField alloc] initWithFrame:
-          NSMakeRect (side, ch - top - msgH, aw, msgH)];
-      [msg setStringValue: message];
-      [msg setEditable: NO];
-      [msg setSelectable: NO];
-      [msg setDrawsBackground: NO];
-      [msg setBezeled: NO];
-      [[msg cell] setWraps: YES];
-      [msg setFont: METRICS_FONT_SYSTEM_REGULAR_13];
-      [msg setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
-      [cv addSubview: msg];
-
-      NSPopUpButton *popup =
-        [[NSPopUpButton alloc] initWithFrame:
-          NSMakeRect (side, bottom + btnH + METRICS_SPACE_16, aw, popupH)
-                                   pullsDown: NO];
       [popup setFont: METRICS_FONT_SYSTEM_REGULAR_13];
       for (NSString *b in branches)
         {
@@ -1082,60 +983,12 @@
         {
           [popup selectItemAtIndex: defaultIndex];
         }
-      [popup setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
-      [cv addSubview: popup];
-
-      const CGFloat btnW = METRICS_BUTTON_MIN_WIDTH;               /* 100 */
-
-      NSButton *ok =
-        [[NSButton alloc] initWithFrame:
-          NSMakeRect (cw - side - btnW, bottom, btnW, btnH)];
-      [ok setTitle: @"OK"];
-      [ok setKeyEquivalent: @"\r"];
-      [ok setTarget: self];
-      [ok setAction: @selector (stopModalOK:)];
-      [ok setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
-      [cv addSubview: ok];
-
-      NSButton *cancel =
-        [[NSButton alloc] initWithFrame:
-          NSMakeRect (cw - side - 2.0 * btnW - METRICS_BUTTON_HORIZ_INTERSPACE,
-                      bottom, btnW, btnH)];
-      [cancel setTitle: @"Cancel"];
-      [cancel setTarget: self];
-      [cancel setAction: @selector (stopModalCancel:)];
-      [cancel setKeyEquivalent: @"\033"];
-      [cancel setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
-      [cv addSubview: cancel];
-
-      [win makeKeyAndOrderFront: nil];
-      NSInteger rc = [NSApp runModalForWindow: win];
-
-      NSString *result = nil;
-      if (rc == 1)
+      if ([self runDialogWithTitle: title message: message control: popup]
+          && [[popup titleOfSelectedItem] length] > 0)
         {
-          NSString *sel = [popup titleOfSelectedItem];
-          if ([sel length] > 0)
-            {
-              result = AUTORELEASE ([sel copy]);
-            }
+          return AUTORELEASE ([[popup titleOfSelectedItem] copy]);
         }
-
-      /* The modal session has ended but the window is still on screen.  Pull it
-       * off-screen now so it disappears regardless of whether the surrounding
-       * run loop drains an autorelease pool.  Keep the window alive via
-       * autorelease: runModalForWindow: leaves it on screen and the mouse event
-       * that triggered Cancel is still queued and targets this window, so
-       * releasing it now would free it while that event is unprocessed and
-       * crash on a later access. */
-      [win orderOut: nil];
-
-      RELEASE (cancel);
-      RELEASE (ok);
-      RELEASE (popup);
-      RELEASE (msg);
-      AUTORELEASE (win);
-      return result;
+      return nil;
     }
   @catch (NSException *e)
     {
@@ -2367,16 +2220,13 @@
 - (void)ensureWatcher
 {
   [watchLock lock];
-  BOOL connected = fswatcherConnected;
-  BOOL connecting = fswatcherConnecting;
-  [watchLock unlock];
-  if (connected || connecting)
+  if (watcherState != GitWatcherDisconnected)
     {
+      [watchLock unlock];
       return;
     }
-
-  [watchLock lock];
-  fswatcherConnecting = YES;
+  watcherState = GitWatcherConnecting;
+  watcherPolls = 0;
   [watchLock unlock];
 
   /* All fswatcher DO use (proxy creation, registerClient, incoming callbacks)
@@ -2387,50 +2237,48 @@
   [self connectFSWatcher];
 }
 
+- (id)fswatcherProxy
+{
+  return [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher" host: nil];
+}
+
+/* Prefers the SYSTEM-domain fswatcher (this repo's build, installed to
+   /System/Library/Tools) over whatever launchPathForTool: resolves first:
+   on the BSDs that is the build carrying the kqueue backend. */
+- (void)launchFSWatcher
+{
+  NSString *tool = @"/System/Library/Tools/fswatcher";
+  NSTask *task;
+
+  if ([[NSFileManager defaultManager] fileExistsAtPath: tool] == NO)
+    {
+      tool = [NSTask launchPathForTool: @"fswatcher"];
+    }
+  if (tool == nil)
+    {
+      return;
+    }
+  task = [[NSTask alloc] init];
+  [task setLaunchPath: tool];
+  [task launch];
+  [spawnedTasks addObject: task];
+  RELEASE (task);
+}
+
 /* One non-blocking attempt to connect to fswatcher, retried via a short delayed
  * perform until the service is reachable or we give up.  Runs on the main
  * thread so the proxy stays thread-affine and callbacks arrive. */
 - (void)connectFSWatcher
 {
-  id fsw =
-    [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher"
-                                                      host: nil];
+  id fsw = [self fswatcherProxy];
+
   if (fsw == nil)
     {
-      [watchLock lock];
-      BOOL launched = fswatcherLaunched;
-      NSInteger attempts = fswatcherAttempts;
-      fswatcherAttempts = attempts + 1;
-      [watchLock unlock];
-
-       if (launched == NO)
-         {
-           /* Prefer the SYSTEM-domain fswatcher (this repo's build, installed
-              to /System/Library/Tools) over whatever launchPathForTool:
-              resolves first - on *BSD that is the build carrying our kqueue
-              backend. Falls back to the generic lookup if absent. */
-           NSString *tool = @"/System/Library/Tools/fswatcher";
-           if ([[NSFileManager defaultManager] fileExistsAtPath: tool] == NO)
-             {
-               tool = [NSTask launchPathForTool: @"fswatcher"];
-             }
-           if (tool != nil)
-            {
-              NSTask *task = [[NSTask alloc] init];
-              [task setLaunchPath: tool];
-              [task launch];
-              if (spawnedTasks != nil)
-                {
-                  [spawnedTasks addObject: task];
-                }
-              RELEASE (task);
-            }
-          [watchLock lock];
-          fswatcherLaunched = YES;
-          [watchLock unlock];
+      if (watcherPolls == 0)
+        {
+          [self launchFSWatcher];
         }
-
-      if (fswatcherAttempts <= 20)
+      if (++watcherPolls <= 20)
         {
           [self performSelector: @selector (connectFSWatcher)
                        withObject: nil
@@ -2439,7 +2287,7 @@
       else
         {
           [watchLock lock];
-          fswatcherConnecting = NO;
+          watcherState = GitWatcherDisconnected;
           [watchLock unlock];
         }
       return;
@@ -2460,7 +2308,7 @@
       [watchLock lock];
       [fswatcher release];
       fswatcher = [fsw retain];
-      fswatcherConnected = YES;
+      watcherState = GitWatcherConnected;
       [watchLock unlock];
 
       /* Add watches for any repositories referenced before we connected.  This
@@ -2473,13 +2321,9 @@
     {
       NSLog (@"GitContextMenu: fswatcher setup failed: %@", e);
       [watchLock lock];
-      fswatcherConnected = NO;
+      watcherState = GitWatcherDisconnected;
       [watchLock unlock];
     }
-
-  [watchLock lock];
-  fswatcherConnecting = NO;
-  [watchLock unlock];
 }
 
 /* Add fswatcher watches for every repository currently referenced.  Called once
@@ -2498,8 +2342,7 @@
 - (void)fswatcherConnectionDidDie:(NSNotification *)note
 {
   [watchLock lock];
-  fswatcherConnected = NO;
-  fswatcherLaunched = NO;
+  watcherState = GitWatcherDisconnected;
   [fswatcher release];
   fswatcher = nil;
   /* The service (and its watches) is gone; drop our view of them.  repoRefcounts

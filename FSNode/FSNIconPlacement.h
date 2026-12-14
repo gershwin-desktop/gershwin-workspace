@@ -60,12 +60,6 @@ FSNGridCellsEqual(FSNGridCell a, FSNGridCell b)
   return (a.col == b.col && a.row == b.row);
 }
 
-static inline NSUInteger
-FSNGridCellHash(FSNGridCell cell)
-{
-  return (cell.col << 16) | (cell.row & 0xFFFF);
-}
-
 /* Placeholder sentinel for "no cell assigned". */
 static const FSNGridCell FSNGridCellNone = { (NSUInteger)-1, (NSUInteger)-1 };
 
@@ -96,13 +90,6 @@ FSNGridCellForCenter(NSPoint center, NSPoint origin,
                          (NSUInteger)(dy / cellH));
 }
 
-static inline NSString *
-NSStringFromFSNGridCell(FSNGridCell cell)
-{
-  return [NSString stringWithFormat: @"(%lu, %lu)",
-                   (unsigned long)cell.col, (unsigned long)cell.row];
-}
-
 /* -----------------------------------------------------------------------
  * Wide-label-aware grid cells for Clean Up.
  *
@@ -122,6 +109,28 @@ FSNSkipColumnsForFrames(CGFloat fw0, CGFloat fw1, CGFloat pitch)
   CGFloat need = (fw0 + fw1) / 2.0;
   NSUInteger skip = (NSUInteger)ceil(need / pitch);
   return (skip < 1) ? 1 : skip;
+}
+
+/* The cell at `index` in a `cols` x `rows` grid read in `direction` order:
+ * row-major from the top-left, or column-major from the top-right, which is
+ * where new desktop icons appear.  NO once `index` is past the grid. */
+static inline BOOL
+FSNGridCellAtIndex(NSUInteger index, NSUInteger cols, NSUInteger rows,
+                   FSNPlacementDirection direction, FSNGridCell *cell)
+{
+  if (index >= cols * rows)
+    {
+      return NO;
+    }
+  if (direction == FSNPlacementDirectionTopToBottomRightToLeft)
+    {
+      *cell = FSNGridCellMake(cols - 1 - index / rows, index % rows);
+    }
+  else
+    {
+      *cell = FSNGridCellMake(index % cols, index / cols);
+    }
+  return YES;
 }
 
 /* Grid cells for `count` icons with laid-out frame widths `fw`, placed in
@@ -204,13 +213,11 @@ FSNPlacementCellsForWidths(NSUInteger count, const CGFloat *fw,
  * --------------------------------------------------------------------- */
 @interface FSNIconItemData : NSObject <NSCopying>
 {
-  NSString *_itemID;
   NSString *_filename;
   FSNIconPlacementMode _placementMode;
   NSPoint _ilocPosition;        /* DS_Store top-left CENTER; (-1,-1) = none */
 }
 
-@property (nonatomic, retain) NSString *itemID;
 @property (nonatomic, retain) NSString *filename;
 @property (nonatomic) FSNIconPlacementMode placementMode;
 @property (nonatomic) NSPoint ilocPosition;
@@ -224,7 +231,7 @@ FSNPlacementCellsForWidths(NSUInteger count, const CGFloat *fw,
  * view's content area (the DS_Store Iloc / FinderInfo fdLocation convention).
  * A view-center is the same point in the view's own coordinate space:
  *
- *   flipped view (top-left origin, e.g. GWSpatialIconsView): identity.
+ *   flipped view (top-left origin, e.g. GWViewerIconsView): identity.
  *   non-flipped view (bottom-left origin, e.g. the desktop):  (x, refHeight - y)
  *
  * refHeight is the view's own content height ([self bounds].size.height).

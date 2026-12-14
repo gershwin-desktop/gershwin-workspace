@@ -176,61 +176,28 @@ static NSArray *MDNSDaemonSocketPaths(void)
   /* Browsing starts only once the daemon answered (see -init); the
      backend may still raise, a D-Bus error say, as an exception. */
   @try {
-    /* Start browsing for SFTP-SSH services */
-    sftpBrowser = [[NSNetServiceBrowser alloc] init];
-    [sftpBrowser setDelegate:self];
-    [sftpBrowser searchForServicesOfType:@"_sftp-ssh._tcp." inDomain:@"local."];
+    /* SFTP-SSH, AFP over TCP, WebDAV over HTTP and HTTPS, and SMB */
+    NSArray *types = [NSArray arrayWithObjects: @"_sftp-ssh._tcp.", @"_afpovertcp._tcp.",
+                                                @"_webdav._tcp.", @"_webdavs._tcp.",
+                                                @"_smb._tcp.", nil];
 
-    /* Start browsing for AFP over TCP services */
-    afpBrowser = [[NSNetServiceBrowser alloc] init];
-    [afpBrowser setDelegate:self];
-    [afpBrowser searchForServicesOfType:@"_afpovertcp._tcp." inDomain:@"local."];
+    browsers = [[NSMutableArray alloc] initWithCapacity: [types count]];
 
-    /* Start browsing for WebDAV services (HTTP) */
-    webdavBrowser = [[NSNetServiceBrowser alloc] init];
-    [webdavBrowser setDelegate:self];
-    [webdavBrowser searchForServicesOfType:@"_webdav._tcp." inDomain:@"local."];
+    for (NSString *type in types) {
+      NSNetServiceBrowser *browser = [[NSNetServiceBrowser alloc] init];
 
-    /* Start browsing for WebDAV services (HTTPS) */
-    webdavsBrowser = [[NSNetServiceBrowser alloc] init];
-    [webdavsBrowser setDelegate:self];
-    [webdavsBrowser searchForServicesOfType:@"_webdavs._tcp." inDomain:@"local."];
-
-    /* Start browsing for SMB (Windows file sharing) services */
-    smbBrowser = [[NSNetServiceBrowser alloc] init];
-    [smbBrowser setDelegate:self];
-    [smbBrowser searchForServicesOfType:@"_smb._tcp." inDomain:@"local."];
+      [browsers addObject: browser];
+      [browser release];
+      [browser setDelegate: self];
+      [browser searchForServicesOfType: type inDomain: @"local."];
+    }
 
     isSearching = YES;
   } @catch (NSException *exception) {
     NSWarnMLog(@"NetworkServiceManager: mDNS browsing failed with exception: %@ - disabling mDNS support", exception);
 
     /* Clean up any browsers that were created before the exception */
-    if (sftpBrowser) {
-      [sftpBrowser stop];
-      [sftpBrowser release];
-      sftpBrowser = nil;
-    }
-    if (afpBrowser) {
-      [afpBrowser stop];
-      [afpBrowser release];
-      afpBrowser = nil;
-    }
-    if (webdavBrowser) {
-      [webdavBrowser stop];
-      [webdavBrowser release];
-      webdavBrowser = nil;
-    }
-    if (webdavsBrowser) {
-      [webdavsBrowser stop];
-      [webdavsBrowser release];
-      webdavsBrowser = nil;
-    }
-    if (smbBrowser) {
-      [smbBrowser stop];
-      [smbBrowser release];
-      smbBrowser = nil;
-    }
+    [self stopBrowsers];
 
     /* Disable mDNS so future calls don't attempt browsing again */
     mDNSAvailable = NO;
@@ -248,36 +215,7 @@ static NSArray *MDNSDaemonSocketPaths(void)
   /* Signal the background thread to exit */
   threadShouldStop = YES;
 
-  /* Stop and release browsers */
-  if (sftpBrowser) {
-    [sftpBrowser stop];
-    [sftpBrowser release];
-    sftpBrowser = nil;
-  }
-
-  if (afpBrowser) {
-    [afpBrowser stop];
-    [afpBrowser release];
-    afpBrowser = nil;
-  }
-
-  if (webdavBrowser) {
-    [webdavBrowser stop];
-    [webdavBrowser release];
-    webdavBrowser = nil;
-  }
-
-  if (webdavsBrowser) {
-    [webdavsBrowser stop];
-    [webdavsBrowser release];
-    webdavsBrowser = nil;
-  }
-
-  if (smbBrowser) {
-    [smbBrowser stop];
-    [smbBrowser release];
-    smbBrowser = nil;
-  }
+  [self stopBrowsers];
 
   /* Stop any pending resolutions */
   for (NSNetService *svc in pendingResolutions) {
@@ -286,6 +224,12 @@ static NSArray *MDNSDaemonSocketPaths(void)
   [pendingResolutions removeAllObjects];
 
   isSearching = NO;
+}
+
+- (void)stopBrowsers
+{
+  [browsers makeObjectsPerformSelector: @selector(stop)];
+  DESTROY(browsers);
 }
 
 - (BOOL)isBrowsing
@@ -302,32 +246,6 @@ static NSArray *MDNSDaemonSocketPaths(void)
   }
 }
 
-- (NSArray *)sftpServices
-{
-  @synchronized(services) {
-    NSMutableArray *result = [NSMutableArray array];
-    for (NetworkServiceItem *item in services) {
-      if ([item isSFTPService]) {
-        [result addObject:item];
-      }
-    }
-    return result;
-  }
-}
-
-- (NSArray *)afpServices
-{
-  @synchronized(services) {
-    NSMutableArray *result = [NSMutableArray array];
-    for (NetworkServiceItem *item in services) {
-      if ([item isAFPService]) {
-        [result addObject:item];
-      }
-    }
-    return result;
-  }
-}
-
 - (NSArray *)smbServices
 {
   @synchronized(services) {
@@ -341,45 +259,10 @@ static NSArray *MDNSDaemonSocketPaths(void)
   }
 }
 
-- (NSArray *)webdavServices
-{
-  @synchronized(services) {
-    NSMutableArray *result = [NSMutableArray array];
-    for (NetworkServiceItem *item in services) {
-      if ([item isWebDAVService]) {
-        [result addObject:item];
-      }
-    }
-    return result;
-  }
-}
-
 - (NSUInteger)serviceCount
 {
   @synchronized(services) {
     return [services count];
-  }
-}
-
-- (NetworkServiceItem *)serviceAtIndex:(NSUInteger)index
-{
-  @synchronized(services) {
-    if (index < [services count]) {
-      return [[[services objectAtIndex:index] retain] autorelease];
-    }
-    return nil;
-  }
-}
-
-- (NetworkServiceItem *)serviceWithIdentifier:(NSString *)identifier
-{
-  @synchronized(services) {
-    for (NetworkServiceItem *item in services) {
-      if ([[item identifier] isEqual:identifier]) {
-        return [[[item retain] autorelease] retain];
-      }
-    }
-    return nil;
   }
 }
 

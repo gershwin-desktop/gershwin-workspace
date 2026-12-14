@@ -28,14 +28,7 @@
 
 - (void)dealloc
 {
-  if (handle) {
-    [handle closeFile];
-    RELEASE (handle);
-  }
-
   RELEASE (path);
-  RELEASE (cacheDict);
-  RELEASE (offsets);
     
   [super dealloc];
 }
@@ -43,7 +36,7 @@
 - (id)initWithPath:(NSString *)apath
        cacheLength:(unsigned)len
 {
-  self = [super init];
+  self = [super initWithCacheLength: len];
 
   if (self) {
     BOOL exists, isdir;
@@ -76,11 +69,6 @@
 		              format: @"cannot open file at: %@", apath];     
       return self;
     }
-
-    cacheDict = [NSMutableDictionary new];
-    offsets = [NSMutableArray new];
-    maxlen = len;
-    autoflush = YES;
   }
   
   return self;  
@@ -107,49 +95,6 @@
   }
 }
 
-- (void)setAutoflush:(BOOL)value
-{
-  autoflush = value;
-}
-
-- (BOOL)autoflush
-{
-  return autoflush;
-}
-
-- (void)flushIfNeeded
-{
-  if (([cacheDict count] >= maxlen) && autoflush) {
-    [self flush];
-  }
-}
-
-- (void)flush
-{
-  CREATE_AUTORELEASE_POOL (arp);
-  int i;
-
-  for (i = 0; i < [offsets count]; i++) {
-    NSNumber *offset = [offsets objectAtIndex: i];
-    NSData *data = [cacheDict objectForKey: offset];
-    unsigned long ofst;
-    
-    [handle seekToFileOffset: [offset unsignedLongValue]];
-    [handle writeData: data];    
-    
-    ofst = [handle offsetInFile];
-    
-    if (ofst > eof) {
-      eof = ofst;
-    }
-  }
-  
-  [cacheDict removeAllObjects];
-  [offsets removeAllObjects];
-    
-  RELEASE (arp);
-}
-
 - (NSData *)dataOfLength:(unsigned)length
                 atOffset:(NSNumber *)offset
 {
@@ -161,63 +106,6 @@
   } 
 
   return data;
-}
-
-- (void)writeData:(NSData *)data
-         atOffset:(NSNumber *)offset
-{
-  int index = [self insertionIndexForOffset: offset];
-
-  [cacheDict setObject: data forKey: offset];
-  
-  if (index != -1) {
-    [offsets insertObject: offset atIndex: index];
-  }
-
-  if (([cacheDict count] >= maxlen) && autoflush) {
-    [self flush];
-  }
-}
-
-- (int)insertionIndexForOffset:(NSNumber *)offset
-{
-  CREATE_AUTORELEASE_POOL(arp);
-  unsigned count = [offsets count]; 
-  int ins = 0;
-  
-  if (count) {
-    NSNumber *ofst = nil;
-    int first = 0;
-    int last = count;
-    int pos = 0; 
-    NSComparisonResult result;
-
-    while (1) {
-      if (first == last) {
-        ins = first;
-        break;
-      }
-
-      pos = (first + last) / 2;
-      ofst = [offsets objectAtIndex: pos];
-      
-      result = [ofst compare: offset];
-
-      if (result == NSOrderedSame) {
-        RELEASE (arp);
-        return -1;
-        
-      } else if (result == NSOrderedAscending) { 
-        first = pos + 1;
-      } else {
-        last = pos;	
-      }
-    } 
-  } 
-  
-  RELEASE (arp);
-    
-  return ins;  
 }
 
 - (NSNumber *)offsetForNewData

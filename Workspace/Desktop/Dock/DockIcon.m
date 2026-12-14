@@ -34,10 +34,12 @@
 #import "GWDesktopManager.h"
 #import "Workspace.h"
 #import "FSNFunctions.h"
+#import "FSNBitmap.h"
 #import "FSNAliasIcon.h"
 #import "FSNAuthorization.h"
 #import "X11AppSupport.h"
 #import "GWProcessMonitor.h"
+#import "GWProcessAlive.h"
 #ifdef _WIN32
 #import "GWWin32Process.h"
 #endif
@@ -59,9 +61,28 @@
 - (void)stopBounceAnimation;
 - (void)refreshLaunchingStateWorker:(NSDictionary *)inputs
                             windows:(GWX11ClientSnapshot *)snapshot;
-- (void)postLaunchedStateResult:(NSDictionary *)result
-                         inputs:(NSDictionary *)inputs;
+- (void)postLaunchedStateX11:(BOOL)x11
+                         pid:(pid_t)pid
+                    launched:(BOOL)launched
+                     changed:(BOOL)changed
+                  hasWindows:(BOOL)hasWindows
+                      inputs:(NSDictionary *)inputs;
 @end
+
+/* Whether the process lives and is the user's own: kill() fails with EPERM
+   for anyone else's. */
+static BOOL ownProcessIsAlive(pid_t pid)
+{
+  if (pid <= 0)
+    {
+      return NO;
+    }
+#ifndef _WIN32
+  return kill(pid, 0) == 0;
+#else
+  return GWWin32ProcessIsAlive(pid);
+#endif
+}
 
 @implementation DockIcon
 
@@ -90,8 +111,6 @@
   RELEASE (reflectionSource);
   RELEASE (artSource);
   RELEASE (highlightColor);
-  RELEASE (darkerColor);
-  RELEASE (highlightImage);
   RELEASE (trashFullIcon);
   RELEASE (ejectIcon);
   RELEASE (dragIcon);
@@ -361,18 +380,7 @@ DockMakeReflection(NSImage *image, int width, int height, CGFloat artBottom)
   span = sh * DOCK_REFLECTION_SOURCE_SHARE;
   foot = (NSInteger)floor(sh * artBottom);
 
-  dst = [[NSBitmapImageRep alloc]
-          initWithBitmapDataPlanes: NULL
-                        pixelsWide: width
-                        pixelsHigh: height
-                     bitsPerSample: 8
-                   samplesPerPixel: 4
-                          hasAlpha: YES
-                          isPlanar: NO
-                    colorSpaceName: NSDeviceRGBColorSpace
-                      bitmapFormat: NSAlphaNonpremultipliedBitmapFormat
-                       bytesPerRow: width * 4
-                      bitsPerPixel: 32];
+  dst = FSNRGBABitmap(width, height, NO);
   out = [dst bitmapData];
 
   for (y = 0; y < height; y++)
@@ -430,7 +438,6 @@ DockMakeReflection(NSImage *image, int width, int height, CGFloat artBottom)
 
   result = [[NSImage alloc] initWithSize: NSMakeSize(width, height)];
   [result addRepresentation: dst];
-  RELEASE (dst);
   return AUTORELEASE (result);
 }
 
@@ -522,8 +529,6 @@ DockLipLightGradient(void)
     isTrashIcon = value;
 
     if (isTrashIcon) {
-      NSArray *subNodes;
-      NSUInteger i, count;
 
       ASSIGN (icon, [fsnodeRep trashIconOfSize: ceil(icnBounds.size.width)]);
       ASSIGN (trashFullIcon, [fsnodeRep trashFullIconOfSize: ceil(icnBounds.size.width)]);
@@ -534,16 +539,7 @@ DockLipLightGradient(void)
         ASSIGN (ejectIcon, AUTORELEASE([[NSImage alloc] initWithContentsOfFile: ejectPath]));
       }
       
-      subNodes = [node subNodes];
-      count = [subNodes count];
-      
-      for (i = 0; i < [subNodes count]; i++) {
-        if ([[subNodes objectAtIndex: i] isReserved]) {
-          count --;
-        }
-      }
-      
-      [self setTrashFull: !(count == 0)];
+      [self updateTrashFull];
     
     } else {
       ASSIGN (icon, [self nodeIconOfSize: ceil(icnBounds.size.width)]);
@@ -555,6 +551,21 @@ DockLipLightGradient(void)
 {
   trashFull = value;
   [self setNeedsDisplay: YES];
+}
+
+/* Full while the trash holds anything but its reserved entries. */
+- (void)updateTrashFull
+{
+  NSEnumerator *e = [[node subNodes] objectEnumerator];
+  FSNode *sub;
+
+  while ((sub = [e nextObject]) != nil) {
+    if ([sub isReserved] == NO) {
+      [self setTrashFull: YES];
+      return;
+    }
+  }
+  [self setTrashFull: NO];
 }
 
 - (BOOL)isTrashIcon
@@ -668,7 +679,7 @@ DockLipLightGradient(void)
 {
   /* While the icon flashes before springing open, the flash owns the
    * highlight; the drag updates in between would undo each step. */
-  if (springFlashing)
+  if (springFlash != FSNSpringFlashIdle)
     return;
 
   if (lit)
@@ -681,15 +692,7 @@ DockLipLightGradient(void)
 {
   BOOL lit;
 
-  if (springFlashing == NO)
-    {
-      springRestingLit = isSelected;
-      springFlashing = YES;
-    }
-
-  lit = visible ? springRestingLit : (springRestingLit == NO);
-  if (visible)
-    springFlashing = NO;
+  lit = FSNSpringFlashAdvance(&springFlash, visible, isSelected);
 
   if (lit)
     [self select];
@@ -856,15 +859,6 @@ DockLipLightGradient(void)
   return windowCheckResult;
 }
 
-- (void)refreshLaunchedState
-{
-  /* Runs on the main thread.  The X scans themselves run on a worker thread
-   * (see refreshLaunchedStateAsync) so the main thread never blocks in a
-   * synchronous X round-trip; that is what wedges the app under window churn
-   * (the X server gets stuck writing accumulated events to the app's own
-   * connection while the main thread waits for a reply on a scan connection). */
-}
-
 /* What the worker needs to know, read on the main thread where it is safe
    to read it. The Dock collects these for every icon before handing the
    whole lot to one worker thread. */
@@ -972,13 +966,8 @@ DockLipLightGradient(void)
 
   if (DockIconNeedsLaunchedStateScan(x11, wasLaunched, NO, pid) == NO)
     {
-      NSDictionary *result = [NSDictionary dictionaryWithObjectsAndKeys:
-        [NSNumber numberWithBool: NO], @"x11",
-        [NSNumber numberWithInt: 0], @"pid",
-        [NSNumber numberWithBool: wasLaunched], @"launched",
-        [NSNumber numberWithBool: NO], @"changed",
-        [NSNumber numberWithBool: NO], @"haswindows", nil];
-      [self postLaunchedStateResult: result inputs: inputs];
+      [self postLaunchedStateX11: NO pid: 0 launched: wasLaunched changed: NO hasWindows: NO
+                          inputs: inputs];
       [pool drain];
       return;
     }
@@ -998,13 +987,8 @@ DockLipLightGradient(void)
         }
       if (wantX11 == NO)
         {
-          NSDictionary *result = [NSDictionary dictionaryWithObjectsAndKeys:
-            [NSNumber numberWithBool: NO], @"x11",
-            [NSNumber numberWithInt: 0], @"pid",
-            [NSNumber numberWithBool: wasLaunched], @"launched",
-            [NSNumber numberWithBool: NO], @"changed",
-            [NSNumber numberWithBool: NO], @"haswindows", nil];
-          [self postLaunchedStateResult: result inputs: inputs];
+          [self postLaunchedStateX11: NO pid: 0 launched: wasLaunched changed: NO hasWindows: NO
+                              inputs: inputs];
           [pool drain];
           return;
         }
@@ -1021,14 +1005,8 @@ DockLipLightGradient(void)
         }
       else
         {
-          wantLaunched = NO;
-          NSDictionary *result = [NSDictionary dictionaryWithObjectsAndKeys:
-            [NSNumber numberWithBool: YES], @"x11",
-            [NSNumber numberWithInt: 0], @"pid",
-            [NSNumber numberWithBool: wantLaunched], @"launched",
-            [NSNumber numberWithBool: (wantLaunched != wasLaunched)], @"changed",
-            [NSNumber numberWithBool: NO], @"haswindows", nil];
-          [self postLaunchedStateResult: result inputs: inputs];
+          [self postLaunchedStateX11: YES pid: 0 launched: NO changed: wasLaunched hasWindows: NO
+                              inputs: inputs];
           [pool drain];
           return;
         }
@@ -1040,11 +1018,7 @@ DockLipLightGradient(void)
       /* While the process lives its windows are its own and those of the
        * processes it started; once it is gone (a sudo re-exec, a restart)
        * its successor can only be told by its WM_CLASS. */
-#ifndef _WIN32
-      BOOL launchedAlive = (wantPID > 0 && kill(wantPID, 0) == 0);
-#else
-      BOOL launchedAlive = (wantPID > 0 && GWWin32ProcessIsAlive(wantPID));
-#endif
+      BOOL launchedAlive = ownProcessIsAlive(wantPID);
       NSArray *windows = [snapshot windowsOfApplication:
                             GWX11OwnershipForApplication(appName, path,
                                                          launchedAlive ? wantPID : 0)];
@@ -1057,14 +1031,8 @@ DockLipLightGradient(void)
                                  [[windows objectAtIndex: w] ownerPID]];
       /* An application that closed its last window is still running: it
        * keeps its dot, and a click brings it to the front with its menu.
-       * The pid is one of this display's windows' or our own launch's, and
-       * kill() succeeding means the process is alive and the user's own. */
-#ifndef _WIN32
-      BOOL alive = (wantPID > 0 && kill(wantPID, 0) == 0);
-#else
-      BOOL alive = (wantPID > 0 && GWWin32ProcessIsAlive(wantPID));
-#endif
-      if (!hasWindows && !alive)
+       * The pid is one of this display's windows' or our own launch's. */
+      if (!hasWindows && !ownProcessIsAlive(wantPID))
         wantLaunched = NO;
     }
   else if (!wasLaunched && hasWindows)
@@ -1072,13 +1040,12 @@ DockLipLightGradient(void)
       wantLaunched = YES;
     }
 
-  NSDictionary *result = [NSDictionary dictionaryWithObjectsAndKeys:
-    [NSNumber numberWithBool: wantX11], @"x11",
-    [NSNumber numberWithInt: (int)wantPID], @"pid",
-    [NSNumber numberWithBool: wantLaunched], @"launched",
-    [NSNumber numberWithBool: (wantLaunched != wasLaunched || wantPID != pid)], @"changed",
-    [NSNumber numberWithBool: hasWindows], @"haswindows", nil];
-  [self postLaunchedStateResult: result inputs: inputs];
+  [self postLaunchedStateX11: wantX11
+                         pid: wantPID
+                    launched: wantLaunched
+                     changed: (wantLaunched != wasLaunched || wantPID != pid)
+                  hasWindows: hasWindows
+                      inputs: inputs];
   [pool drain];
 }
 
@@ -1104,26 +1071,29 @@ DockLipLightGradient(void)
   if (seen && pid <= 0)
     pid = [[windows objectAtIndex: 0] ownerPID];
 
-  [self postLaunchedStateResult:
-    [NSDictionary dictionaryWithObjectsAndKeys:
-      [NSNumber numberWithBool: x11], @"x11",
-      [NSNumber numberWithInt: (int)pid], @"pid",
-      [NSNumber numberWithBool: seen], @"launched",
-      [NSNumber numberWithBool: seen], @"changed",
-      [NSNumber numberWithBool: seen], @"haswindows", nil]
-                         inputs: inputs];
+  [self postLaunchedStateX11: x11 pid: pid launched: seen changed: seen hasWindows: seen
+                      inputs: inputs];
 }
 
 /* Worker thread: hand a scan result to the main thread, tagged with the
  * launch generation the scan started from. */
-- (void)postLaunchedStateResult:(NSDictionary *)result
-                         inputs:(NSDictionary *)inputs
+- (void)postLaunchedStateX11:(BOOL)x11
+                         pid:(pid_t)pid
+                    launched:(BOOL)launched
+                     changed:(BOOL)changed
+                  hasWindows:(BOOL)hasWindows
+                      inputs:(NSDictionary *)inputs
 {
-  NSMutableDictionary *tagged = [NSMutableDictionary dictionaryWithDictionary: result];
+  NSDictionary *snapshot = [NSDictionary dictionaryWithObjectsAndKeys:
+    [NSNumber numberWithBool: x11], @"x11",
+    [NSNumber numberWithInt: (int)pid], @"pid",
+    [NSNumber numberWithBool: launched], @"launched",
+    [NSNumber numberWithBool: changed], @"changed",
+    [NSNumber numberWithBool: hasWindows], @"haswindows",
+    [inputs objectForKey: @"generation"], @"generation", nil];
 
-  [tagged setObject: [inputs objectForKey: @"generation"] forKey: @"generation"];
   [self performSelectorOnMainThread: @selector(applyLaunchedStateSnapshot:)
-                         withObject: tagged
+                         withObject: snapshot
                       waitUntilDone: NO];
 }
 
@@ -1164,11 +1134,6 @@ DockLipLightGradient(void)
   apphidden = value;
   [self setNeedsDisplay: YES];
   [container setNeedsDisplayInRect: [self frame]];
-}
-
-- (BOOL)isAppHidden
-{
-  return apphidden;
 }
 
 - (void)animateLaunch
@@ -1230,11 +1195,6 @@ DockLipLightGradient(void)
     }
 }
 
-- (BOOL)isCountVisible
-{
-  return countVisible;
-}
-
 - (void)setProgressValue:(double)value
 {
   if (progressValue != value)
@@ -1260,11 +1220,6 @@ DockLipLightGradient(void)
     }
 }
 
-- (BOOL)isProgressVisible
-{
-  return progressVisible;
-}
-
 - (void)setUrgent:(BOOL)value
 {
   if (urgent != value)
@@ -1273,11 +1228,6 @@ DockLipLightGradient(void)
       [self setNeedsDisplay: YES];
       [container setNeedsDisplayInRect: [self frame]];
     }
-}
-
-- (BOOL)isUrgent
-{
-  return urgent;
 }
 
 - (void)_bounceTimerFired:(NSTimer *)timer
@@ -1389,28 +1339,6 @@ DockLipLightGradient(void)
 - (void)setHighlightColor:(NSColor *)color
 {
   ASSIGN (highlightColor, [color highlightWithLevel: 0.2]);
-  ASSIGN (darkerColor, [color shadowWithLevel: 0.4]);
-}
-
-- (void)setHighlightImage:(NSImage *)image
-{
-  DESTROY (highlightImage);
-  
-  if (image) {
-    NSSize size = [self frame].size;
-    
-    highlightImage = [[NSImage alloc] initWithSize: size];
-    [highlightImage lockFocus]; 
-    [image compositeToPoint: NSZeroPoint 
-                   fromRect: [self frame]
-                  operation: NSCompositeCopy];
-    [highlightImage unlockFocus];
-  }
-}
-
-- (void)setUseHlightImage:(BOOL)value
-{
-  useHligtImage = value;
 }
 
 - (void)setIsDndSourceIcon:(BOOL)value
@@ -1487,12 +1415,7 @@ DockLipLightGradient(void)
 
         /* Verify the stored PID is still alive */
         if (appPID > 0) {
-#ifndef _WIN32
-          int result = kill(appPID, 0);
-          if ((result != 0) && (errno != EPERM)) {
-#else
-          if (GWWin32ProcessIsAlive(appPID) == NO) {
-#endif
+          if (GWProcessIsAlive(appPID) == NO) {
             /* Process is dead - try to rediscover it by its WM_CLASS.
              * Handles sudo re-exec (new PID), crash+restart, etc. */
             GWX11WindowManager *wm = [GWX11WindowManager sharedManager];
@@ -1782,11 +1705,6 @@ DockLipLightGradient(void)
   [self setFrame: frame];
 }
 
-- (CGFloat)magnifiedIconSize
-{
-  return magnifiedSize;
-}
-
 /* The Dock gives a magnified icon a tile as large as the icon grew, so the
  * icon fills it instead of sitting at its own size in the middle of it. */
 - (void)tile
@@ -1898,34 +1816,9 @@ NSRectFill(NSMakeRect(p.x + 1, p.y, 2, 1)); \
 NSRectFill(NSMakeRect(p.x + 2, p.y + 1, 1, 1)); \
 }
 
-#define DRAWDOTS(c1, c2, p) \
-{ \
-int i, x = p.x, y = p.y; \
-for (i = 0; i < 3; i++) { \
-[c1 set]; \
-NSRectFill(NSMakeRect(x, y, 3, 2)); \
-[c2 set]; \
-NSRectFill(NSMakeRect(x + 1, y, 2, 1)); \
-NSRectFill(NSMakeRect(x + 2, y + 1, 1, 1)); \
-x += 6; \
-} \
-}
- 	
-  if (isSelected || launching) {
+  if (isSelected) {
     [highlightColor set];
     NSRectFill(rect);
-
-    if (highlightImage && useHligtImage) {
-      [highlightImage drawAtPoint: NSZeroPoint
-                         fromRect: NSZeroRect
-                        operation: NSCompositeSourceOver
-                         fraction: 0.2];
-    }
-  }
-  
-  if (launching) {		
-	  [self drawImage: icon inRect: [self imageRect] fraction: dissFract];
-	  return;
   }
   
   /* The icon is drawn also while it is itself being dragged: the image

@@ -15,3 +15,9 @@ t_GWMetaArchiveProgress_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m \
                                       ../../GWMetadata/GSAppleDouble.m \
                                       ../../GWMetadata/GWMetaXattr.m
 t_GWMetaArchiveProgress_TOOL_LIBS += -lgnustep-gui -larchive
+
+t_GWMetaArchiveMetadataBudget_OBJC_FILES += ../../GWMetadata/GWMetaArchive.m \
+                                            ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
+                                            ../../GWMetadata/GSAppleDouble.m \
+                                            ../../GWMetadata/GWMetaXattr.m
+t_GWMetaArchiveMetadataBudget_TOOL_LIBS += -lgnustep-gui -larchive

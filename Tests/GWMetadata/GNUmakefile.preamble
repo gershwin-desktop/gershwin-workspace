@@ -57,3 +57,13 @@ t_HtmlExtractorMeta_TOOL_LIBS += -lgnustep-gui
 JPEG_DIR = ../../GWMetadata/gmds/mdextractor/Extractors/JpegExtractor
 t_JpegExifBounds_OBJC_FILES += $(JPEG_DIR)/exif.m $(JPEG_DIR)/jpgfile.m $(JPEG_DIR)/jhead.m
 t_JpegExifBounds_INCLUDE_DIRS += -I$(JPEG_DIR)
+
+# Which folders and suffixes the indexing preferences accept; the path rules
+# come from FSNode.
+t_MDIndexingRules_OBJC_FILES += ../../GWMetadata/Preferences/MDIndexingRules.m
+t_MDIndexingRules_INCLUDE_DIRS += -I../../GWMetadata/Preferences -I../../FSNode
+t_MDIndexingRules_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                               -L../../GSMetadata/obj -lFSNode -lGSMetadata -lgnustep-gui
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../InTreeLibraries.make

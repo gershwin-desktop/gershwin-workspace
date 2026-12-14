@@ -1348,6 +1348,9 @@
 "The file could not be written." = "Impossibile scrivere il file.";
 "more than an \"and\" of criteria" = "più di un \"e\" di criteri";
 "contents that are empty or contain *, \" or \\" = "contenuti vuoti o che contengono *, \" o \\";
+"metadata" = "Metadati";
+"%@ that is not a number" = "%@ che non è un numero";
+"%@ that is empty or contains *, \" or \\" = "%@ vuoto o che contiene *, \" o \\";
 "kinds other than folder, application, image, movie, music and document" = "tipi diversi da cartella, applicazione, immagine, filmato, musica e documento";
 "Change Desktop Background..." = "Cambia sfondo della scrivania...";
 

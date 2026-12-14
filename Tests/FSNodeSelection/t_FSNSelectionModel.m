@@ -373,8 +373,12 @@ int main(void)
   PASS_EQUAL(joined(m), @"alpine,beta", "Shift-Up shrinks it and grows it past the anchor");
   [m moveInDirection: FSNSelectionDirectionDown extend: NO];
   PASS_EQUAL(joined(m), @"beta", "a plain arrow moves on from the cursor");
-  PASS([m selectLastItem] && [joined(m) isEqual: @"sub.two"], "Option-Down selects the last row");
-  PASS([m selectFirstItem] && [joined(m) isEqual: @"alpha"], "Option-Up selects the first row");
+  PASS([m moveVerticallyUp: NO toEnd: YES extend: NO] && [joined(m) isEqual: @"sub.two"],
+       "Option-Down selects the last row");
+  PASS([m moveVerticallyUp: YES toEnd: YES extend: NO] && [joined(m) isEqual: @"alpha"],
+       "Option-Up selects the first row");
+  PASS([m moveVerticallyUp: NO toEnd: NO extend: NO] && [joined(m) isEqual: @"alpine"],
+       "Down moves a row on");
   END_SET("list style: keys")
 
   START_SET("items change")

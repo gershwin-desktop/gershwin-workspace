@@ -125,8 +125,7 @@ extern NSString * const FSNListViewOptionColumnOrder;
   /* The row a drag rests on, for the flash before it springs open; not
      retained, it is one of nodeReps. */
   FSNListViewNodeRep *springRep;
-  BOOL springFlashing;
-  BOOL springRestingLit;
+  FSNSpringFlash springFlash;
   unsigned int dragOperation;
   NSRect dndValidRect;
 
@@ -371,9 +370,11 @@ extern NSString * const FSNListViewOptionColumnOrder;
 @end
 
 
-@interface FSNListViewDataSource (NodeRepContainer)
+@interface FSNListViewDataSource (NodeRepContainer) <FSNodeRepContainer>
 
-- (void)showContentsOfNode:(FSNode *)anode;
+/* Declared here as well: the RepNameEditing category's FSNRenameHost
+   conformance is met by this category's implementation. */
+- (void)stopRepNameEditing;
 
 /* The items -showContentsOfNode: lists: the folder's own, here.  A
  * subclass listing something else, such as the results of a search from
@@ -385,48 +386,8 @@ extern NSString * const FSNListViewOptionColumnOrder;
  * not come from one folder.  Nodes already listed are skipped. */
 - (void)addRowsForNodes:(NSArray *)nodes;
 - (void)removeRowsForPaths:(NSArray *)paths;
-- (NSDictionary *)readNodeInfo;
-- (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk;
-- (void)reloadContents;
-- (void)reloadFromNode:(FSNode *)anode;
-- (FSNode *)baseNode;
-- (FSNode *)shownNode;
-- (BOOL)isShowingNode:(FSNode *)anode;
-- (BOOL)isShowingPath:(NSString *)path;
-- (void)sortTypeChangedAtPath:(NSString *)path;
-- (void)nodeContentsWillChange:(NSDictionary *)info;
-- (void)nodeContentsDidChange:(NSDictionary *)info;
-- (void)watchedPathChanged:(NSDictionary *)info;
 /* Selects the items a file operation brought into the folder shown. */
 - (void)selectItemsBroughtInBy:(NSDictionary *)opinfo;
-- (void)setShowType:(FSNInfoType)type;
-- (void)setExtendedShowType:(NSString *)type;
-- (FSNInfoType)showType;
-- (id)repOfSubnode:(FSNode *)anode;
-- (id)repOfSubnodePath:(NSString *)apath;
-- (id)addRepForSubnode:(FSNode *)anode;
-- (void)removeRepOfSubnode:(FSNode *)anode;
-- (void)removeRepOfSubnodePath:(NSString *)apath;
-- (void)unloadFromNode:(FSNode *)anode;
-- (void)unselectOtherReps:(id)arep;
-- (void)selectReps:(NSArray *)reps;
-- (void)selectRepsOfSubnodes:(NSArray *)nodes;
-- (void)selectRepsOfPaths:(NSArray *)paths;
-- (void)selectAll;
-- (void)scrollSelectionToVisible;
-- (NSArray *)reps;
-- (NSArray *)selectedReps;
-- (NSArray *)selectedNodes;
-- (NSArray *)selectedPaths;
-- (void)selectionDidChange;
-- (void)checkLockedReps;
-- (void)openSelectionInNewViewer:(BOOL)newv;
-- (void)setLastShownNode:(FSNode *)anode;
-- (BOOL)needsDndProxy;
-- (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
-- (BOOL)validatePasteOfFilenames:(NSArray *)names
-                          wasCut:(BOOL)cut;
-- (void)stopRepNameEditing;
 
 /* One NSDictionary per selected row, each with @"path" (NSString),
    @"rect" (NSValue-wrapped NSRect, the row's name column converted to
@@ -455,8 +416,6 @@ extern NSString * const FSNListViewOptionColumnOrder;
 
 /* FSNRenameHost: the editor over the row's name, past its indent and icon. */
 - (NSTextField *)nameEditorForRenamingRep:(id)rep;
-
-- (void)controlTextDidChange:(NSNotification *)aNotification;
 
 - (void)controlTextDidEndEditing:(NSNotification *)aNotification;
 
@@ -643,7 +602,6 @@ extern NSString * const FSNListViewOptionColumnOrder;
  * before and after, as the carousel turns, rather than closing and opening
  * folders in the list. */
 - (void)setSideArrowsMoveSelection:(BOOL)flag;
-- (BOOL)sideArrowsMoveSelection;
 
 @end
 
@@ -656,52 +614,10 @@ extern NSString * const FSNListViewOptionColumnOrder;
 @end
 
 
-@interface FSNListView (NodeRepContainer)
+@interface FSNListView (NodeRepContainer) <FSNodeRepContainer>
 
-- (void)showContentsOfNode:(FSNode *)anode;
-- (NSDictionary *)readNodeInfo;
-- (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk;
-- (void)reloadContents;
-- (void)reloadFromNode:(FSNode *)anode;
-- (FSNode *)baseNode;
-- (FSNode *)shownNode;
-- (BOOL)isSingleNode;
-- (BOOL)isShowingNode:(FSNode *)anode;
-- (BOOL)isShowingPath:(NSString *)path;
-- (void)sortTypeChangedAtPath:(NSString *)path;
-- (void)nodeContentsWillChange:(NSDictionary *)info;
-- (void)nodeContentsDidChange:(NSDictionary *)info;
-- (void)watchedPathChanged:(NSDictionary *)info;
 /* Selects the items a file operation brought into the folder shown. */
 - (void)selectItemsBroughtInBy:(NSDictionary *)opinfo;
-- (void)setShowType:(FSNInfoType)type;
-- (void)setExtendedShowType:(NSString *)type;
-- (FSNInfoType)showType;
-- (id)repOfSubnode:(FSNode *)anode;
-- (id)repOfSubnodePath:(NSString *)apath;
-- (id)addRepForSubnode:(FSNode *)anode;
-- (void)removeRepOfSubnode:(FSNode *)anode;
-- (void)removeRepOfSubnodePath:(NSString *)apath;
-- (void)unloadFromNode:(FSNode *)anode;
-- (void)unselectOtherReps:(id)arep;
-- (void)selectReps:(NSArray *)reps;
-- (void)selectRepsOfSubnodes:(NSArray *)nodes;
-- (void)selectRepsOfPaths:(NSArray *)paths;
-- (void)selectAll;
-- (void)scrollSelectionToVisible;
-- (NSArray *)reps;
-- (NSArray *)selectedReps;
-- (NSArray *)selectedNodes;
-- (NSArray *)selectedPaths;
-- (void)selectionDidChange;
-- (void)checkLockedReps;
-- (void)openSelectionInNewViewer:(BOOL)newv;
-- (void)setLastShownNode:(FSNode *)anode;
-- (BOOL)needsDndProxy;
-- (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
-- (BOOL)validatePasteOfFilenames:(NSArray *)names
-                          wasCut:(BOOL)cut;
-- (void)stopRepNameEditing;
 
 /* Forwards to the data source's own -flightSourcesForSelectedReps (see
    FSNListViewDataSource (NodeRepContainer) above). */

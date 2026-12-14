@@ -162,76 +162,38 @@
   return @"Network";
 }
 
+- (NSString *)TXTRecordValueForKey:(NSString *)key
+{
+  NSData *txtData = [netService TXTRecordData];
+  NSData *value;
+  NSString *string;
+
+  if ([txtData length] == 0) {
+    return nil;
+  }
+  value = [[NSNetService dictionaryFromTXTRecordData:txtData] objectForKey:key];
+  if ([value length] == 0) {
+    return nil;
+  }
+  string = [[[NSString alloc] initWithData:value encoding:NSUTF8StringEncoding] autorelease];
+  return [string length] ? string : nil;
+}
+
 - (NSString *)remotePath
 {
-  /* Check if manually set first */
   if (manualRemotePath) {
     return manualRemotePath;
   }
-  
-  if (!netService) {
-    return nil;
-  }
-  
-  /* Get TXT record data from the service */
-  NSData *txtData = [netService TXTRecordData];
-  if (!txtData || [txtData length] == 0) {
-    return nil;
-  }
-  
-  /* Parse TXT record dictionary */
-  NSDictionary *txtDict = [NSNetService dictionaryFromTXTRecordData:txtData];
-  if (!txtDict) {
-    return nil;
-  }
-  
-  /* Look for 'path' key in TXT record */
-  NSData *pathData = [txtDict objectForKey:@"path"];
-  if (pathData && [pathData length] > 0) {
-    NSString *path = [[[NSString alloc] initWithData:pathData 
-                                             encoding:NSUTF8StringEncoding] autorelease];
-    if (path && [path length] > 0) {
-      return path;
-    }
-  }
-  
-  return nil;
+  return [self TXTRecordValueForKey:@"path"];
 }
 
 - (NSString *)username
 {
-  /* Check if manually set first */
+  /* 'u' is the key SSH/SFTP services commonly announce the user under. */
   if (manualUsername) {
     return manualUsername;
   }
-  
-  if (!netService) {
-    return nil;
-  }
-  
-  /* Get TXT record data from the service */
-  NSData *txtData = [netService TXTRecordData];
-  if (!txtData || [txtData length] == 0) {
-    return nil;
-  }
-  
-  /* Parse TXT record dictionary */
-  NSDictionary *txtDict = [NSNetService dictionaryFromTXTRecordData:txtData];
-  if (!txtDict) {
-    return nil;
-  }
-  
-  /* Look for username in TXT record - try 'u' key (common for SSH/SFTP) */
-  NSData *userData = [txtDict objectForKey:@"u"];
-  if (userData && [userData length] > 0) {
-    NSString *username = [[[NSString alloc] initWithData:userData 
-                                                 encoding:NSUTF8StringEncoding] autorelease];
-    if (username && [username length] > 0) {
-      return username;
-    }
-  }
-  
-  return nil;
+  return [self TXTRecordValueForKey:@"u"];
 }
 
 - (NSString *)description
@@ -271,3 +233,42 @@
 }
 
 @end
+
+NSArray *
+NetworkUniqueDisplayNames(NSArray *displayNames)
+{
+  static NSSet *protocolSuffixes = nil;
+  NSCountedSet *seen = [NSCountedSet set];
+  NSMutableArray *names = [NSMutableArray arrayWithCapacity: [displayNames count]];
+
+  if (protocolSuffixes == nil) {
+    protocolSuffixes = [[NSSet alloc] initWithObjects: @" (sftp)", @" (afp)", @" (smb)", nil];
+  }
+
+  for (NSString *baseName in displayNames) {
+    NSUInteger count;
+    NSRange suffixRange;
+
+    [seen addObject: baseName];
+    count = [seen countForObject: baseName];
+
+    if (count == 1) {
+      [names addObject: baseName];
+      continue;
+    }
+
+    suffixRange = [baseName rangeOfString: @" (" options: NSBackwardsSearch];
+
+    if ((suffixRange.location != NSNotFound)
+        && [protocolSuffixes containsObject: [baseName substringFromIndex: suffixRange.location]]) {
+      [names addObject: [NSString stringWithFormat: @"%@-%lu%@",
+                                  [baseName substringToIndex: suffixRange.location],
+                                  (unsigned long)count,
+                                  [baseName substringFromIndex: suffixRange.location]]];
+    } else {
+      [names addObject: [NSString stringWithFormat: @"%@-%lu", baseName, (unsigned long)count]];
+    }
+  }
+
+  return names;
+}

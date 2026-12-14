@@ -1,5 +1,5 @@
 GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
-ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Network
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Network -I../../GWMetadata
 
 # clang 19 / binutils 2.44 regression: the ABI 2.2 .objc_init section always
 # references the __objc_constant_string section bounds, but the linker only
@@ -17,6 +17,8 @@ t_SMBDiscoveryRecord_OBJC_FILES += ../../Workspace/Network/SMBDiscovery.m \
                                    ../../Workspace/Network/NetworkServiceManager.m \
                                    ../../Workspace/Network/NetworkServiceItem.m
 t_NetworkServiceItemSMB_OBJC_FILES += ../../Workspace/Network/NetworkServiceItem.m
+t_NetworkUniqueNames_OBJC_FILES += ../../Workspace/Network/NetworkServiceItem.m
+t_NetworkServiceTXT_OBJC_FILES += ../../Workspace/Network/NetworkServiceItem.m
 t_SMBHostCacheExpiry_OBJC_FILES += ../../Workspace/Network/SMBDiscovery.m \
                                    ../../Workspace/Network/WSDiscoveryProbe.m \
                                    ../../Workspace/Network/NBNSProbe.m \
@@ -26,9 +28,12 @@ t_SMBHostCacheExpiry_OBJC_FILES += ../../Workspace/Network/SMBDiscovery.m \
 # A mount made on a worker is recorded on the main thread.
 t_NetworkMountOnMainThread_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManager.m \
                                          ../../Workspace/FileViewer/GWVolumeID.m \
+                                         ../../FSNode/FSNMountTable.m \
                                          ../../Workspace/Network/NetworkServiceItem.m \
                                          ../../Workspace/Network/SFTPMount.m \
                                          ../../Workspace/AVFSMount.m \
+                                         ../../Workspace/GWToolPath.m \
+                                         ../../Workspace/GWUnmountHelper.m \
                                          Stubs/WorkspaceStub.m
 t_NetworkMountOnMainThread_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
 t_NetworkMountOnMainThread_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
@@ -43,14 +48,37 @@ t_MDNSDaemonProbe_OBJC_FILES += ../../Workspace/Network/NetworkServiceManager.m 
 
 # The ssh settings an SFTP mount uses.
 t_SFTPHostKeys_OBJC_FILES += ../../Workspace/Network/SFTPMount.m \
-                             ../../Workspace/Network/NetworkServiceItem.m
+                             ../../Workspace/Network/NetworkServiceItem.m \
+                             ../../Workspace/GWToolPath.m \
+                             ../../Workspace/GWUnmountHelper.m \
+                             ../../Workspace/FileViewer/GWVolumeID.m \
+                             ../../FSNode/FSNMountTable.m
+# GWUnmountHelper.m ejects through AppKit's NSWorkspace.
+t_SFTPHostKeys_TOOL_LIBS += -lgnustep-gui
+
+# The network volumes read the mount table GWVolumeID reads.
+t_NetworkMountTable_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManager.m \
+                                  ../../Workspace/FileViewer/GWVolumeID.m \
+                                  ../../FSNode/FSNMountTable.m \
+                                  ../../Workspace/Network/NetworkServiceItem.m \
+                                  ../../Workspace/Network/SFTPMount.m \
+                                  ../../Workspace/AVFSMount.m \
+                                  ../../Workspace/GWToolPath.m \
+                                  ../../Workspace/GWUnmountHelper.m \
+                                  Stubs/WorkspaceStub.m
+t_NetworkMountTable_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
+t_NetworkMountTable_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                 -lFSNode -lgnustep-gui
 
 # Ejecting a network volume is quick.
 t_NetworkUnmountIsQuick_OBJC_FILES += ../../Workspace/Network/NetworkVolumeManager.m \
                                       ../../Workspace/FileViewer/GWVolumeID.m \
+                                      ../../FSNode/FSNMountTable.m \
                                       ../../Workspace/Network/NetworkServiceItem.m \
                                       ../../Workspace/Network/SFTPMount.m \
                                       ../../Workspace/AVFSMount.m \
+                                      ../../Workspace/GWToolPath.m \
+                                      ../../Workspace/GWUnmountHelper.m \
                                       Stubs/WorkspaceStub.m
 t_NetworkUnmountIsQuick_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
 t_NetworkUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
@@ -60,11 +88,25 @@ t_NetworkUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cu
 t_DiskImageUnmountIsQuick_OBJC_FILES += ../../Workspace/VolumeManager.m \
                                         ../../Workspace/GWUnmountHelper.m \
                                         ../../Workspace/FileViewer/GWVolumeID.m \
+                                        ../../FSNode/FSNMountTable.m \
                                         ../../Workspace/AVFSMount.m \
+                                        ../../Workspace/GWToolPath.m \
                                         Stubs/WorkspaceStub.m
 t_DiskImageUnmountIsQuick_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
 t_DiskImageUnmountIsQuick_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                        -lFSNode -lgnustep-gui
+
+# Which files open as a disk image to mount.
+t_DiskImageKinds_OBJC_FILES += ../../Workspace/VolumeManager.m \
+                               ../../Workspace/GWUnmountHelper.m \
+                               ../../Workspace/FileViewer/GWVolumeID.m \
+                               ../../FSNode/FSNMountTable.m \
+                               ../../Workspace/AVFSMount.m \
+                               ../../Workspace/GWToolPath.m \
+                               Stubs/WorkspaceStub.m
+t_DiskImageKinds_INCLUDE_DIRS += -I../../Workspace -I../../FSNode
+t_DiskImageKinds_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                              -lFSNode -lgnustep-gui
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

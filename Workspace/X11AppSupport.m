@@ -7,6 +7,7 @@
 #import "X11AppSupport.h"
 #import "GWProcessOwnership.h"
 #import "GWWindowOwnership.h"
+#import "GWProcessAlive.h"
 #import <AppKit/AppKit.h>
 #import <GNUstepGUI/GSDisplayServer.h>
 
@@ -33,7 +34,6 @@
 /* Per-window property readers shared with GWX11ClientSnapshot. */
 @interface GWX11WindowManager (ClientSnapshotSupport)
 - (Display *)openDisplay;
-- (void)releaseDisplay:(Display *)dpy;
 - (Window *)getClientList:(Display *)dpy count:(unsigned long *)count;
 - (pid_t)getPIDForWindow:(Display *)dpy window:(Window)win;
 - (NSString *)getWindowName:(Display *)dpy window:(Window)win;
@@ -218,6 +218,45 @@ GWX11OwnershipForApplication(NSString *name, NSString *path, pid_t launchedPID)
 
 @implementation GWX11WindowManager
 
+/* The items of window's property, up to length 32-bit units of it, when it
+ * is set with type (AnyPropertyType for any), or NULL; *count tells how
+ * many items there are.  Free with XFree. */
+static void *readProperty(Display *dpy, Window win, Atom property, Atom type, long length,
+                          unsigned long *count)
+{
+    Atom actualType;
+    int actualFormat;
+    unsigned long after;
+    unsigned char *data = NULL;
+
+    if (XGetWindowProperty(dpy, win, property, 0, length, False, type, &actualType,
+                           &actualFormat, count, &after, &data) != Success
+        || data == NULL) {
+        *count = 0;
+        return NULL;
+    }
+    return data;
+}
+
+/* Whether the atom list property, such as _NET_WM_STATE or _NET_SUPPORTED,
+ * names atom. */
+static BOOL propertyListsAtom(Display *dpy, Window win, const char *property, const char *atom)
+{
+    Atom wanted = XInternAtom(dpy, atom, False);
+    unsigned long count;
+    Atom *atoms = readProperty(dpy, win, XInternAtom(dpy, property, False), XA_ATOM, LONG_MAX,
+                               &count);
+    BOOL found = NO;
+
+    for (unsigned long i = 0; i < count && found == NO; i++) {
+        found = (atoms[i] == wanted);
+    }
+    if (atoms) {
+        XFree(atoms);
+    }
+    return found;
+}
+
 static GWX11WindowManager *sharedWindowManager = nil;
 
 + (instancetype)sharedManager
@@ -228,12 +267,6 @@ static GWX11WindowManager *sharedWindowManager = nil;
         }
     }
     return sharedWindowManager;
-}
-
-- (id)init
-{
-    self = [super init];
-    return self;
 }
 
 #pragma mark Private Helpers
@@ -268,16 +301,6 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     return dpy;
 }
 
-/* Counterpart of openDisplay. The connection stays open, but whatever the
- * caller queued still has to reach the server, which closing the connection
- * used to take care of. */
-- (void)releaseDisplay:(Display *)dpy
-{
-    if (dpy != NULL) {
-        XFlush(dpy);
-    }
-}
-
 /* A worker thread must drop its connection before it ends, or the server
  * keeps a client for every scan that ever ran. */
 - (void)closeThreadDisplay
@@ -296,234 +319,77 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 - (Window *)getClientList:(Display *)dpy count:(unsigned long *)count
 {
     if (!dpy || !count) return NULL;
-    
-    Atom net_client_list = XInternAtom(dpy, "_NET_CLIENT_LIST", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    
-    Window root = DefaultRootWindow(dpy);
-    
-    if (XGetWindowProperty(dpy, root, net_client_list, 0, LONG_MAX, False,
-                           XA_WINDOW, &actual_type, &actual_format,
-                           &nitems, &bytes_after, &data) == Success && data) {
-        *count = nitems;
-        return (Window *)data;
-    }
-    
-    *count = 0;
-    return NULL;
+
+    return readProperty(dpy, DefaultRootWindow(dpy), XInternAtom(dpy, "_NET_CLIENT_LIST", False),
+                        XA_WINDOW, LONG_MAX, count);
 }
 
 - (pid_t)getPIDForWindow:(Display *)dpy window:(Window)win
 {
     if (!dpy || !win) return 0;
-    
-    Atom net_wm_pid = XInternAtom(dpy, "_NET_WM_PID", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    pid_t pid = 0;
-    
-    if (XGetWindowProperty(dpy, win, net_wm_pid, 0, 1, False, XA_CARDINAL,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        if (nitems >= 1) {
-            pid = (pid_t)(*(unsigned long *)data);
-        }
-        XFree(data);
-    }
-    
+
+    unsigned long count;
+    unsigned long *data = readProperty(dpy, win, XInternAtom(dpy, "_NET_WM_PID", False),
+                                       XA_CARDINAL, 1, &count);
+    pid_t pid = (count >= 1) ? (pid_t)data[0] : 0;
+
+    if (data) XFree(data);
     return pid;
 }
 
 - (NSString *)getWindowName:(Display *)dpy window:(Window)win
 {
     if (!dpy || !win) return nil;
-    
-    Atom net_wm_name = XInternAtom(dpy, "_NET_WM_NAME", False);
-    Atom utf8_string = XInternAtom(dpy, "UTF8_STRING", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    NSString *name = nil;
-    
-    /* Try _NET_WM_NAME (UTF-8) first */
-    if (XGetWindowProperty(dpy, win, net_wm_name, 0, 1024, False, utf8_string,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data && nitems > 0) {
-        name = [NSString stringWithUTF8String:(const char *)data];
-        XFree(data);
-        /* A title that is not valid UTF-8 gives no string; the fallback
-         * below must not free the property data a second time. */
-        data = NULL;
-        if (name) return name;
-    }
-    if (data) { XFree(data); data = NULL; }
-    
-    /* Fallback to WM_NAME */
-    if (XGetWindowProperty(dpy, win, XA_WM_NAME, 0, 1024, False, AnyPropertyType,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data && nitems > 0) {
-        name = [NSString stringWithCString:(const char *)data encoding:NSUTF8StringEncoding];
-        if (!name) {
-            name = [NSString stringWithCString:(const char *)data encoding:NSISOLatin1StringEncoding];
-        }
-        XFree(data);
-    }
-    
-    return name;
-}
 
-- (NSString *)getWindowClass:(Display *)dpy window:(Window)win
-{
-    if (!dpy || !win) return nil;
-    
-    XClassHint classHint;
-    NSString *className = nil;
-    
-    if (XGetClassHint(dpy, win, &classHint)) {
-        if (classHint.res_class) {
-            className = [NSString stringWithCString:classHint.res_class encoding:NSUTF8StringEncoding];
-            XFree(classHint.res_class);
-        }
-        if (classHint.res_name) {
-            XFree(classHint.res_name);
+    unsigned long count;
+    NSString *name = nil;
+    /* _NET_WM_NAME (UTF-8) first; a title that is not valid UTF-8 gives no
+     * string and falls back to WM_NAME. */
+    char *data = readProperty(dpy, win, XInternAtom(dpy, "_NET_WM_NAME", False),
+                              XInternAtom(dpy, "UTF8_STRING", False), 1024, &count);
+
+    if (data && count > 0) {
+        name = [NSString stringWithUTF8String:data];
+    }
+    if (data) XFree(data);
+    if (name) return name;
+
+    data = readProperty(dpy, win, XA_WM_NAME, AnyPropertyType, 1024, &count);
+    if (data && count > 0) {
+        name = [NSString stringWithCString:data encoding:NSUTF8StringEncoding];
+        if (!name) {
+            name = [NSString stringWithCString:data encoding:NSISOLatin1StringEncoding];
         }
     }
-    
-    return className;
+    if (data) XFree(data);
+    return name;
 }
 
 - (BOOL)isWindowHidden:(Display *)dpy window:(Window)win
 {
-    if (!dpy || !win) return NO;
-    
-    Atom net_wm_state = XInternAtom(dpy, "_NET_WM_STATE", False);
-    Atom net_wm_state_hidden = XInternAtom(dpy, "_NET_WM_STATE_HIDDEN", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    BOOL hidden = NO;
-    
-    if (XGetWindowProperty(dpy, win, net_wm_state, 0, LONG_MAX, False, XA_ATOM,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        Atom *states = (Atom *)data;
-        for (unsigned long i = 0; i < nitems; i++) {
-            if (states[i] == net_wm_state_hidden) {
-                hidden = YES;
-                break;
-            }
-        }
-        XFree(data);
-    }
-    
-    return hidden;
+    return dpy && win && propertyListsAtom(dpy, win, "_NET_WM_STATE", "_NET_WM_STATE_HIDDEN");
 }
 
 - (BOOL)hasNetWmStateSkipTaskbar:(Display *)dpy window:(Window)win
 {
-    if (!dpy || !win) return NO;
-    
-    Atom net_wm_state = XInternAtom(dpy, "_NET_WM_STATE", False);
-    Atom skip_taskbar = XInternAtom(dpy, "_NET_WM_STATE_SKIP_TASKBAR", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    BOOL hasSkip = NO;
-    
-    if (XGetWindowProperty(dpy, win, net_wm_state, 0, LONG_MAX, False, XA_ATOM,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        Atom *states = (Atom *)data;
-        for (unsigned long i = 0; i < nitems; i++) {
-            if (states[i] == skip_taskbar) {
-                hasSkip = YES;
-                break;
-            }
-        }
-        XFree(data);
-    }
-    
-    return hasSkip;
+    return dpy && win
+           && propertyListsAtom(dpy, win, "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR");
 }
 
 - (BOOL)checkWindowIconified:(Display *)dpy window:(Window)win
 {
     if (!dpy || !win) return NO;
-    
-    Atom wm_state = XInternAtom(dpy, "WM_STATE", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    BOOL iconified = NO;
-    
-    if (XGetWindowProperty(dpy, win, wm_state, 0, 2, False, wm_state,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        if (nitems >= 1) {
-            long state = *(long *)data;
-            iconified = (state == IconicState);
-        }
-        XFree(data);
-    }
-    
+
+    Atom wmState = XInternAtom(dpy, "WM_STATE", False);
+    unsigned long count;
+    long *state = readProperty(dpy, win, wmState, wmState, 2, &count);
+    BOOL iconified = (count >= 1 && state[0] == IconicState);
+
+    if (state) XFree(state);
     return iconified;
 }
 
-- (GWX11WindowInfo *)infoForWindow:(Display *)dpy window:(Window)win
-{
-    GWX11WindowInfo *info = [GWX11WindowInfo infoWithWindowID:win];
-    info.windowName = [self getWindowName:dpy window:win];
-    info.windowClass = [self getWindowClass:dpy window:win];
-    info.ownerPID = [self getPIDForWindow:dpy window:win];
-    info.isHidden = [self isWindowHidden:dpy window:win];
-    info.isIconified = [self checkWindowIconified:dpy window:win];
-    return info;
-}
-
 #pragma mark Window Discovery
-
-- (NSArray *)allClientWindows
-{
-    NSMutableArray *windows = [NSMutableArray array];
-    Display *dpy = [self openDisplay];
-    if (!dpy) return windows;
-    
-    @try {
-        unsigned long count = 0;
-        Window *clients = [self getClientList:dpy count:&count];
-        
-        if (clients) {
-            for (unsigned long i = 0; i < count; i++) {
-                /* Skip windows with no PID (WM root/decoration windows) or
-                 * _NET_WM_STATE_SKIP_TASKBAR (dock panels, desktop, etc.). */
-                pid_t winPID = [self getPIDForWindow:dpy window:clients[i]];
-                if (winPID <= 0) {
-                    continue;
-                }
-                if ([self hasNetWmStateSkipTaskbar:dpy window:clients[i]]) {
-                    continue;
-                }
-                GWX11WindowInfo *info = [self infoForWindow:dpy window:clients[i]];
-                [windows addObject:info];
-            }
-            XFree(clients);
-        }
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-    
-    return windows;
-}
 
 - (GWX11ClientSnapshot *)clientSnapshot
 {
@@ -540,60 +406,66 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     return [[self clientSnapshot] windowsOfApplication:app];
 }
 
-- (unsigned long)findWindowByPID:(pid_t)pid
+#pragma mark Window Activation
+
+/* A client message as EWMH describes them: about one window, with up to
+ * five longs of data, sent to the window itself or, for the window
+ * manager to act on, to the root with the redirect masks. */
+static void sendClientMessage(Display *dpy, Window window, Atom type, BOOL toRoot,
+                              long l0, long l1, long l2, long l3, long l4)
 {
-    NSArray *windows = [self windowsForPID:pid];
-    if ([windows count] > 0) {
-        return [[windows objectAtIndex:0] windowID];
+    XEvent event;
+
+    memset(&event, 0, sizeof(event));
+    event.xclient.type = ClientMessage;
+    event.xclient.window = window;
+    event.xclient.message_type = type;
+    event.xclient.format = 32;
+    event.xclient.data.l[0] = l0;
+    event.xclient.data.l[1] = l1;
+    event.xclient.data.l[2] = l2;
+    event.xclient.data.l[3] = l3;
+    event.xclient.data.l[4] = l4;
+    if (toRoot) {
+        XSendEvent(dpy, DefaultRootWindow(dpy), False,
+                   SubstructureRedirectMask | SubstructureNotifyMask, &event);
+    } else {
+        XSendEvent(dpy, window, False, NoEventMask, &event);
     }
-    return 0;
 }
 
-#pragma mark Window Activation
+/* Applies a per-window action, -(BOOL)action:(unsigned long)windowID, to
+ * each window; YES when it succeeded for at least one. */
+- (BOOL)performWindowAction:(SEL)action onWindows:(NSArray *)windows
+{
+    BOOL (*perform)(id, SEL, unsigned long) =
+        (BOOL (*)(id, SEL, unsigned long))[self methodForSelector:action];
+    BOOL success = NO;
+
+    for (GWX11WindowInfo *info in windows) {
+        if (perform(self, action, info.windowID)) {
+            success = YES;
+        }
+    }
+    return success;
+}
 
 - (BOOL)activateWindow:(unsigned long)windowID
 {
     if (windowID == 0) return NO;
-    
+
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
-    
-    BOOL success = NO;
-    
-    @try {
-        Window root = DefaultRootWindow(dpy);
-        Atom net_active_window = XInternAtom(dpy, "_NET_ACTIVE_WINDOW", False);
-        
-        /* First, restore if iconified */
-        if ([self checkWindowIconified:dpy window:(Window)windowID]) {
-            XMapRaised(dpy, (Window)windowID);
-        }
-        
-        /* Send _NET_ACTIVE_WINDOW client message */
-        XEvent event;
-        memset(&event, 0, sizeof(event));
-        event.xclient.type = ClientMessage;
-        event.xclient.window = (Window)windowID;
-        event.xclient.message_type = net_active_window;
-        event.xclient.format = 32;
-        event.xclient.data.l[0] = 1; /* Source: application */
-        event.xclient.data.l[1] = CurrentTime;
-        event.xclient.data.l[2] = 0;
-        
-        XSendEvent(dpy, root, False,
-                   SubstructureRedirectMask | SubstructureNotifyMask,
-                   &event);
-        
-        /* Also raise the window */
-        XRaiseWindow(dpy, (Window)windowID);
-        XFlush(dpy);
-        success = YES;
+
+    if ([self checkWindowIconified:dpy window:(Window)windowID]) {
+        XMapRaised(dpy, (Window)windowID);
     }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-    
-    return success;
+    /* Source 1: an application asks. */
+    sendClientMessage(dpy, (Window)windowID, XInternAtom(dpy, "_NET_ACTIVE_WINDOW", False),
+                      YES, 1, CurrentTime, 0, 0, 0);
+    XRaiseWindow(dpy, (Window)windowID);
+    XFlush(dpy);
+    return YES;
 }
 
 - (void)frontmostApplicationExited:(pid_t)pid
@@ -603,26 +475,13 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     Display *dpy = [self openDisplay];
     if (!dpy) return;
 
-    pid_t frontmost = 0;
-    @try {
-        Atom type;
-        int format;
-        unsigned long count = 0, after = 0;
-        unsigned char *data = NULL;
+    unsigned long count;
+    unsigned long *data = readProperty(dpy, DefaultRootWindow(dpy),
+                                       XInternAtom(dpy, "_ACTIVE_APPLICATION", False),
+                                       XA_CARDINAL, 1, &count);
+    pid_t frontmost = (count == 1) ? (pid_t)data[0] : 0;
 
-        if (XGetWindowProperty(dpy, DefaultRootWindow(dpy),
-                               XInternAtom(dpy, "_ACTIVE_APPLICATION", False),
-                               0, 1, False, XA_CARDINAL, &type, &format,
-                               &count, &after, &data) == Success && data) {
-            if (type == XA_CARDINAL && format == 32 && count == 1) {
-                frontmost = (pid_t)*(unsigned long *)data;
-            }
-            XFree(data);
-        }
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
+    if (data) XFree(data);
     if (frontmost == pid) {
         [self makeApplicationFrontmostWithPID:getpid()];
     }
@@ -635,50 +494,21 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
 
-    @try {
-        XEvent event;
-        memset(&event, 0, sizeof(event));
-        event.xclient.type = ClientMessage;
-        event.xclient.window = DefaultRootWindow(dpy);
-        event.xclient.message_type = XInternAtom(dpy, "_ACTIVATE_APPLICATION", False);
-        event.xclient.format = 32;
-        event.xclient.data.l[0] = (long)pid;
-        XSendEvent(dpy, DefaultRootWindow(dpy), False,
-                   SubstructureRedirectMask | SubstructureNotifyMask, &event);
-        XFlush(dpy);
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
+    sendClientMessage(dpy, DefaultRootWindow(dpy),
+                      XInternAtom(dpy, "_ACTIVATE_APPLICATION", False), YES,
+                      (long)pid, 0, 0, 0, 0);
+    XFlush(dpy);
     return YES;
 }
 
 - (BOOL)activateWindowsForPID:(pid_t)pid
 {
-    NSArray *windows = [self windowsForPID:pid];
-    BOOL success = NO;
-    
-    for (GWX11WindowInfo *info in windows) {
-        if ([self activateWindow:info.windowID]) {
-            success = YES;
-        }
-    }
-    
-    return success;
+    return [self performWindowAction:@selector(activateWindow:) onWindows:[self windowsForPID:pid]];
 }
 
 - (BOOL)activateWindowsOfApplication:(GWWindowOwnership *)app
 {
-    NSArray *windows = [self windowsOfApplication:app];
-    BOOL success = NO;
-    
-    for (GWX11WindowInfo *info in windows) {
-        if ([self activateWindow:info.windowID]) {
-            success = YES;
-        }
-    }
-    
-    return success;
+    return [self performWindowAction:@selector(activateWindow:) onWindows:[self windowsOfApplication:app]];
 }
 
 #pragma mark Window Hide/Show
@@ -686,68 +516,36 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 - (BOOL)iconifyWindow:(unsigned long)windowID
 {
     if (windowID == 0) return NO;
-    
+
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
-    
-    BOOL success = NO;
-    
-    @try {
-        int screen = DefaultScreen(dpy);
-        success = (XIconifyWindow(dpy, (Window)windowID, screen) != 0);
-        XFlush(dpy);
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-    
+
+    BOOL success = (XIconifyWindow(dpy, (Window)windowID, DefaultScreen(dpy)) != 0);
+    XFlush(dpy);
     return success;
 }
 
 - (BOOL)iconifyWindowsForPID:(pid_t)pid
 {
-    NSArray *windows = [self windowsForPID:pid];
-    BOOL success = NO;
-    
-    for (GWX11WindowInfo *info in windows) {
-        if ([self iconifyWindow:info.windowID]) {
-            success = YES;
-        }
-    }
-    
-    return success;
+    return [self performWindowAction:@selector(iconifyWindow:) onWindows:[self windowsForPID:pid]];
 }
 
 - (BOOL)iconifyWindowsOfApplication:(GWWindowOwnership *)app
 {
-    NSArray *windows = [self windowsOfApplication:app];
-    BOOL success = NO;
-    
-    for (GWX11WindowInfo *info in windows) {
-        if ([self iconifyWindow:info.windowID]) {
-            success = YES;
-        }
-    }
-    
-    return success;
+    return [self performWindowAction:@selector(iconifyWindow:) onWindows:[self windowsOfApplication:app]];
 }
 
 - (BOOL)isGNUstepWindow:(Display *)dpy window:(Window)win
 {
     /* libs-back puts this property on every window it creates; WM_CLASS
      * cannot tell, it carries the application's own name. */
-    Atom attr = XInternAtom(dpy, "_GNUSTEP_WM_ATTR", False);
-    Atom actual_type = None;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
+    unsigned long count;
+    void *data = readProperty(dpy, win, XInternAtom(dpy, "_GNUSTEP_WM_ATTR", False),
+                              AnyPropertyType, 1, &count);
 
-    if (XGetWindowProperty(dpy, win, attr, 0, 1, False, AnyPropertyType,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        XFree(data);
-    }
-    return (actual_type != None);
+    if (data == NULL) return NO;
+    XFree(data);
+    return YES;
 }
 
 - (BOOL)iconifyNonGNUstepWindowsExceptPID:(pid_t)pid
@@ -757,31 +555,26 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 
     if (!dpy) return NO;
 
-    @try {
-        int screen = DefaultScreen(dpy);
-        unsigned long count = 0;
-        Window *clients = [self getClientList:dpy count:&count];
+    int screen = DefaultScreen(dpy);
+    unsigned long count = 0;
+    Window *clients = [self getClientList:dpy count:&count];
 
-        for (unsigned long i = 0; i < count; i++) {
-            Window win = clients[i];
+    for (unsigned long i = 0; i < count; i++) {
+        Window win = clients[i];
 
-            /* GNUstep applications hide themselves on Hide Others;
-             * iconifying their windows here as well would take them out
-             * of the hidden state the application itself keeps. */
-            if ([self isGNUstepWindow:dpy window:win]) continue;
-            if ([self hasNetWmStateSkipTaskbar:dpy window:win]) continue;
-            if ([self checkWindowIconified:dpy window:win]) continue;
-            if (pid > 0 && [self getPIDForWindow:dpy window:win] == pid) continue;
-            if (XIconifyWindow(dpy, win, screen) != 0) {
-                success = YES;
-            }
+        /* GNUstep applications hide themselves on Hide Others;
+         * iconifying their windows here as well would take them out
+         * of the hidden state the application itself keeps. */
+        if ([self isGNUstepWindow:dpy window:win]) continue;
+        if ([self hasNetWmStateSkipTaskbar:dpy window:win]) continue;
+        if ([self checkWindowIconified:dpy window:win]) continue;
+        if (pid > 0 && [self getPIDForWindow:dpy window:win] == pid) continue;
+        if (XIconifyWindow(dpy, win, screen) != 0) {
+            success = YES;
         }
-        if (clients) XFree(clients);
-        XFlush(dpy);
     }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
+    if (clients) XFree(clients);
+    XFlush(dpy);
 
     return success;
 }
@@ -793,24 +586,19 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 
     if (!dpy) return NO;
 
-    @try {
-        unsigned long count = 0;
-        Window *clients = [self getClientList:dpy count:&count];
+    unsigned long count = 0;
+    Window *clients = [self getClientList:dpy count:&count];
 
-        for (unsigned long i = 0; i < count; i++) {
-            Window win = clients[i];
+    for (unsigned long i = 0; i < count; i++) {
+        Window win = clients[i];
 
-            if ([self hasNetWmStateSkipTaskbar:dpy window:win]) continue;
-            if ([self checkWindowIconified:dpy window:win] == NO) continue;
-            XMapRaised(dpy, win);
-            success = YES;
-        }
-        if (clients) XFree(clients);
-        XFlush(dpy);
+        if ([self hasNetWmStateSkipTaskbar:dpy window:win]) continue;
+        if ([self checkWindowIconified:dpy window:win] == NO) continue;
+        XMapRaised(dpy, win);
+        success = YES;
     }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
+    if (clients) XFree(clients);
+    XFlush(dpy);
 
     return success;
 }
@@ -818,50 +606,23 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 - (BOOL)restoreWindow:(unsigned long)windowID
 {
     if (windowID == 0) return NO;
-    
+
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
-    
-    BOOL success = NO;
-    
-    @try {
-        XMapRaised(dpy, (Window)windowID);
-        XFlush(dpy);
-        success = YES;
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-    
-    return success;
+
+    XMapRaised(dpy, (Window)windowID);
+    XFlush(dpy);
+    return YES;
 }
 
 - (BOOL)restoreWindowsForPID:(pid_t)pid
 {
-    NSArray *windows = [self windowsForPID:pid];
-    BOOL success = NO;
-    
-    for (GWX11WindowInfo *info in windows) {
-        if ([self restoreWindow:info.windowID]) {
-            success = YES;
-        }
-    }
-    
-    return success;
+    return [self performWindowAction:@selector(restoreWindow:) onWindows:[self windowsForPID:pid]];
 }
 
 - (BOOL)restoreWindowsOfApplication:(GWWindowOwnership *)app
 {
-    NSArray *windows = [self windowsOfApplication:app];
-    BOOL success = NO;
-    
-    for (GWX11WindowInfo *info in windows) {
-        if ([self restoreWindow:info.windowID]) {
-            success = YES;
-        }
-    }
-    
-    return success;
+    return [self performWindowAction:@selector(restoreWindow:) onWindows:[self windowsOfApplication:app]];
 }
 
 /* The windows the window manager lists as minimizing into, or shown in,
@@ -871,23 +632,15 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 - (NSSet *)liveMiniatureWindows:(Display *)dpy
 {
     NSMutableSet *windows = [NSMutableSet set];
-    Atom type;
-    int format;
-    unsigned long count = 0, after = 0;
-    unsigned char *data = NULL;
+    unsigned long count;
+    unsigned long *ids = readProperty(dpy, DefaultRootWindow(dpy),
+                                      XInternAtom(dpy, "_WINDOW_LIVE_MINIATURES", False),
+                                      XA_WINDOW, 1024, &count);
 
-    if (XGetWindowProperty(dpy, DefaultRootWindow(dpy),
-                           XInternAtom(dpy, "_WINDOW_LIVE_MINIATURES", False),
-                           0, 1024, False, XA_WINDOW, &type, &format,
-                           &count, &after, &data) == Success && data) {
-        if (type == XA_WINDOW && format == 32) {
-            unsigned long *ids = (unsigned long *)data;
-            for (unsigned long i = 0; i < count; i++) {
-                [windows addObject:[NSNumber numberWithUnsignedLong:ids[i]]];
-            }
-        }
-        XFree(data);
+    for (unsigned long i = 0; i < count; i++) {
+        [windows addObject:[NSNumber numberWithUnsignedLong:ids[i]]];
     }
+    if (ids) XFree(ids);
     return windows;
 }
 
@@ -900,40 +653,35 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 
     BOOL success = NO;
 
-    @try {
-        Atom iconGeometry = XInternAtom(dpy, "_NET_WM_ICON_GEOMETRY", False);
-        unsigned long count = 0;
-        Window *clients = [self getClientList:dpy count:&count];
-        NSSet *live = [self liveMiniatureWindows:dpy];
+    Atom iconGeometry = XInternAtom(dpy, "_NET_WM_ICON_GEOMETRY", False);
+    unsigned long count = 0;
+    Window *clients = [self getClientList:dpy count:&count];
+    NSSet *live = [self liveMiniatureWindows:dpy];
 
-        if (clients) {
-            for (unsigned long i = 0; i < count; i++) {
-                pid_t winPID = [self getPIDForWindow:dpy window:clients[i]];
-                if (winPID != pid) {
-                    continue;
-                }
-                if ([live containsObject:[NSNumber numberWithUnsignedLong:clients[i]]]) {
-                    continue;
-                }
-
-                long data[4];
-                data[0] = (long)llround(rect.origin.x);
-                data[1] = (long)llround(rect.origin.y);
-                data[2] = (long)llround(rect.size.width);
-                data[3] = (long)llround(rect.size.height);
-
-                XChangeProperty(dpy, clients[i], iconGeometry, XA_CARDINAL, 32,
-                                PropModeReplace, (unsigned char *)data, 4);
-                success = YES;
+    if (clients) {
+        for (unsigned long i = 0; i < count; i++) {
+            pid_t winPID = [self getPIDForWindow:dpy window:clients[i]];
+            if (winPID != pid) {
+                continue;
             }
-            XFree(clients);
-        }
+            if ([live containsObject:[NSNumber numberWithUnsignedLong:clients[i]]]) {
+                continue;
+            }
 
-        XFlush(dpy);
+            long data[4];
+            data[0] = (long)llround(rect.origin.x);
+            data[1] = (long)llround(rect.origin.y);
+            data[2] = (long)llround(rect.size.width);
+            data[3] = (long)llround(rect.size.height);
+
+            XChangeProperty(dpy, clients[i], iconGeometry, XA_CARDINAL, 32,
+                            PropModeReplace, (unsigned char *)data, 4);
+            success = YES;
+        }
+        XFree(clients);
     }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
+
+    XFlush(dpy);
 
     return success;
 }
@@ -948,74 +696,28 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 
     BOOL success = NO;
 
-    @try {
-        Atom iconGeometry = XInternAtom(dpy, "_NET_WM_ICON_GEOMETRY", False);
-        NSSet *live = [self liveMiniatureWindows:dpy];
-        long data[4];
+    Atom iconGeometry = XInternAtom(dpy, "_NET_WM_ICON_GEOMETRY", False);
+    NSSet *live = [self liveMiniatureWindows:dpy];
+    long data[4];
 
-        data[0] = (long)llround(rect.origin.x);
-        data[1] = (long)llround(rect.origin.y);
-        data[2] = (long)llround(rect.size.width);
-        data[3] = (long)llround(rect.size.height);
-        for (GWX11WindowInfo *info in windows) {
-            if ([live containsObject:[NSNumber numberWithUnsignedLong:info.windowID]]) {
-                continue;
-            }
-            XChangeProperty(dpy, (Window)info.windowID, iconGeometry, XA_CARDINAL, 32,
-                            PropModeReplace, (unsigned char *)data, 4);
-            success = YES;
+    data[0] = (long)llround(rect.origin.x);
+    data[1] = (long)llround(rect.origin.y);
+    data[2] = (long)llround(rect.size.width);
+    data[3] = (long)llround(rect.size.height);
+    for (GWX11WindowInfo *info in windows) {
+        if ([live containsObject:[NSNumber numberWithUnsignedLong:info.windowID]]) {
+            continue;
         }
-        XFlush(dpy);
+        XChangeProperty(dpy, (Window)info.windowID, iconGeometry, XA_CARDINAL, 32,
+                        PropModeReplace, (unsigned char *)data, 4);
+        success = YES;
     }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
+    XFlush(dpy);
 
     return success;
 }
 
 #pragma mark Window State Queries
-
-- (BOOL)isWindowIconified:(unsigned long)windowID
-{
-    if (windowID == 0) return NO;
-    
-    Display *dpy = [self openDisplay];
-    if (!dpy) return NO;
-    
-    BOOL iconified = NO;
-    
-    @try {
-        iconified = [self checkWindowIconified:dpy window:(Window)windowID];
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-    
-    return iconified;
-}
-
-- (BOOL)isWindowVisible:(unsigned long)windowID
-{
-    if (windowID == 0) return NO;
-    
-    Display *dpy = [self openDisplay];
-    if (!dpy) return NO;
-    
-    BOOL visible = NO;
-    
-    @try {
-        XWindowAttributes attrs;
-        if (XGetWindowAttributes(dpy, (Window)windowID, &attrs)) {
-            visible = (attrs.map_state == IsViewable);
-        }
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-    
-    return visible;
-}
 
 - (BOOL)hasWindowsForPID:(pid_t)pid
 {
@@ -1036,80 +738,40 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
     
-    BOOL success = NO;
+    Atom wm_delete_window = XInternAtom(dpy, "WM_DELETE_WINDOW", False);
+    Atom wm_protocols = XInternAtom(dpy, "WM_PROTOCOLS", False);
     
-    @try {
-        Atom wm_delete_window = XInternAtom(dpy, "WM_DELETE_WINDOW", False);
-        Atom wm_protocols = XInternAtom(dpy, "WM_PROTOCOLS", False);
-        
-        /* Check if window supports WM_DELETE_WINDOW */
-        Atom *protocols = NULL;
-        int protocol_count = 0;
-        BOOL supports_delete = NO;
-        
-        if (XGetWMProtocols(dpy, (Window)windowID, &protocols, &protocol_count)) {
-            for (int i = 0; i < protocol_count; i++) {
-                if (protocols[i] == wm_delete_window) {
-                    supports_delete = YES;
-                    break;
-                }
+    /* Check if window supports WM_DELETE_WINDOW */
+    Atom *protocols = NULL;
+    int protocol_count = 0;
+    BOOL supports_delete = NO;
+    
+    if (XGetWMProtocols(dpy, (Window)windowID, &protocols, &protocol_count)) {
+        for (int i = 0; i < protocol_count; i++) {
+            if (protocols[i] == wm_delete_window) {
+                supports_delete = YES;
+                break;
             }
-            if (protocols) XFree(protocols);
         }
-        
-        if (supports_delete) {
-            XEvent event;
-            memset(&event, 0, sizeof(event));
-            event.xclient.type = ClientMessage;
-            event.xclient.window = (Window)windowID;
-            event.xclient.message_type = wm_protocols;
-            event.xclient.format = 32;
-            event.xclient.data.l[0] = wm_delete_window;
-            event.xclient.data.l[1] = CurrentTime;
-            
-            XSendEvent(dpy, (Window)windowID, False, NoEventMask, &event);
-            XFlush(dpy);
-            success = YES;
-        } else {
-            /* Fallback: use _NET_CLOSE_WINDOW */
-            Window root = DefaultRootWindow(dpy);
-            Atom net_close_window = XInternAtom(dpy, "_NET_CLOSE_WINDOW", False);
-            
-            XEvent event;
-            memset(&event, 0, sizeof(event));
-            event.xclient.type = ClientMessage;
-            event.xclient.window = (Window)windowID;
-            event.xclient.message_type = net_close_window;
-            event.xclient.format = 32;
-            event.xclient.data.l[0] = CurrentTime;
-            event.xclient.data.l[1] = 1; /* Source: application */
-            
-            XSendEvent(dpy, root, False,
-                       SubstructureRedirectMask | SubstructureNotifyMask,
-                       &event);
-            XFlush(dpy);
-            success = YES;
-        }
-    }
-    @finally {
-        [self releaseDisplay:dpy];
+        if (protocols) XFree(protocols);
     }
     
-    return success;
+    if (supports_delete) {
+        sendClientMessage(dpy, (Window)windowID, wm_protocols, NO,
+                          wm_delete_window, CurrentTime, 0, 0, 0);
+    } else {
+        /* Source 1: an application asks. */
+        sendClientMessage(dpy, (Window)windowID,
+                          XInternAtom(dpy, "_NET_CLOSE_WINDOW", False), YES,
+                          CurrentTime, 1, 0, 0, 0);
+    }
+    XFlush(dpy);
+    return YES;
 }
 
 - (BOOL)closeWindowsForPID:(pid_t)pid
 {
-    NSArray *windows = [self windowsForPID:pid];
-    BOOL success = NO;
-    
-    for (GWX11WindowInfo *info in windows) {
-        if ([self closeWindow:info.windowID]) {
-            success = YES;
-        }
-    }
-    
-    return success;
+    return [self performWindowAction:@selector(closeWindow:) onWindows:[self windowsForPID:pid]];
 }
 
 /* Ask the WindowManager to play the close animation for @p windowID: a
@@ -1127,60 +789,35 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
 
-    BOOL success = NO;
-
-    @try {
-        Window root = DefaultRootWindow(dpy);
-        Atom closeAnimAtom = XInternAtom(dpy, "_WINDOW_CLOSE_ANIMATION", False);
-        if (closeAnimAtom == None) {
-            return NO;
-        }
-
-        /* Convert the target rect from Cocoa (bottom-left origin) to X11 root
-         * coordinates (top-left origin), matching the birth protocol. */
-        long tx = 0, ty = 0, tw = 0, th = 0;
-        if (!NSEqualRects(targetRect, NSZeroRect)) {
-            /* Against the X screen, not the main monitor: they differ in
-             * height whenever the monitors are not level. */
-            NSRect x11Rect = GWX11RootRectForScreenRect(targetRect,
-                                                        PrimaryMonitorRootSize(dpy).height);
-            tx = (long)NSMinX(x11Rect);
-            ty = (long)NSMinY(x11Rect);
-            tw = (long)NSWidth(x11Rect);
-            th = (long)NSHeight(x11Rect);
-        }
-
-        XEvent event;
-        memset(&event, 0, sizeof(event));
-        event.xclient.type = ClientMessage;
-        event.xclient.window = (Window)windowID;
-        event.xclient.message_type = closeAnimAtom;
-        event.xclient.format = 32;
-        /* data32: [0]=animationType (0=shrink-to-icon, 2=fade), [1..4]=x,y,w,h */
-        event.xclient.data.l[0] = NSEqualRects(targetRect, NSZeroRect) ? 2 : 0;
-        event.xclient.data.l[1] = tx;
-        event.xclient.data.l[2] = ty;
-        event.xclient.data.l[3] = tw;
-        event.xclient.data.l[4] = th;
-
-        /* Send to the root window with SubstructureRedirect|Notify so the WM
-         * receives it as a ClientMessage on the client window. */
-        XSendEvent(dpy, root, False,
-                   SubstructureRedirectMask | SubstructureNotifyMask,
-                   &event);
-        /* This connection is not the one GNUstep unmaps the window on, and
-         * the server keeps no order between two connections: after a mere
-         * flush the unmap could reach the WM first, and the window vanished
-         * without its animation.  Waiting until the server has handled the
-         * message puts it ahead of the unmap. */
-        XSync(dpy, False);
-        success = YES;
-    }
-    @finally {
-        [self releaseDisplay:dpy];
+    Atom closeAnimAtom = XInternAtom(dpy, "_WINDOW_CLOSE_ANIMATION", False);
+    if (closeAnimAtom == None) {
+        return NO;
     }
 
-    return success;
+    /* Convert the target rect from Cocoa (bottom-left origin) to X11 root
+     * coordinates (top-left origin), matching the birth protocol. */
+    long tx = 0, ty = 0, tw = 0, th = 0;
+    if (!NSEqualRects(targetRect, NSZeroRect)) {
+        /* Against the X screen, not the main monitor: they differ in
+         * height whenever the monitors are not level. */
+        NSRect x11Rect = GWX11RootRectForScreenRect(targetRect,
+                                                    PrimaryMonitorRootSize(dpy).height);
+        tx = (long)NSMinX(x11Rect);
+        ty = (long)NSMinY(x11Rect);
+        tw = (long)NSWidth(x11Rect);
+        th = (long)NSHeight(x11Rect);
+    }
+
+    /* data32: [0]=animationType (0=shrink-to-icon, 2=fade), [1..4]=x,y,w,h */
+    sendClientMessage(dpy, (Window)windowID, closeAnimAtom, YES,
+                      NSEqualRects(targetRect, NSZeroRect) ? 2 : 0, tx, ty, tw, th);
+    /* This connection is not the one GNUstep unmaps the window on, and
+     * the server keeps no order between two connections: after a mere
+     * flush the unmap could reach the WM first, and the window vanished
+     * without its animation.  Waiting until the server has handled the
+     * message puts it ahead of the unmap. */
+    XSync(dpy, False);
+    return YES;
 }
 
 /* Check whether the running WindowManager advertises the window-animation
@@ -1189,39 +826,12 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
  * the window closes with a plain fade and no stale atoms are left behind. */
 - (BOOL)windowManagerSupportsWindowAnimation
 {
-    BOOL supported = NO;
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
 
-    @try {
-        Window root = DefaultRootWindow(dpy);
-        Atom netSupported = XInternAtom(dpy, "_NET_SUPPORTED", False);
-        Atom birth = XInternAtom(dpy, "_WINDOW_BIRTH_ANIMATION", False);
-        Atom closeAnim = XInternAtom(dpy, "_WINDOW_CLOSE_ANIMATION", False);
-
-        Atom actual_type;
-        int actual_format;
-        unsigned long nitems, bytes_after;
-        unsigned char *data = NULL;
-
-        if (XGetWindowProperty(dpy, root, netSupported, 0, LONG_MAX, False,
-                               XA_ATOM, &actual_type, &actual_format,
-                               &nitems, &bytes_after, &data) == Success && data) {
-            Atom *atoms = (Atom *)data;
-            BOOL hasBirth = NO, hasCloseAnim = NO;
-            for (unsigned long i = 0; i < nitems; i++) {
-                if (atoms[i] == birth) hasBirth = YES;
-                if (atoms[i] == closeAnim) hasCloseAnim = YES;
-            }
-            supported = hasBirth && hasCloseAnim;
-            XFree(data);
-        }
-    }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
-
-    return supported;
+    Window root = DefaultRootWindow(dpy);
+    return propertyListsAtom(dpy, root, "_NET_SUPPORTED", "_WINDOW_BIRTH_ANIMATION")
+           && propertyListsAtom(dpy, root, "_NET_SUPPORTED", "_WINDOW_CLOSE_ANIMATION");
 }
 
 /* Return the CONTENT rect of a window in GNUstep screen coords (bottom-left
@@ -1238,26 +848,21 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
     BOOL ok = NO;
-    @try {
-        XWindowAttributes attrs;
-        if (XGetWindowAttributes(dpy, xwindow, &attrs)) {
-            int root_x = 0, root_y = 0;
-            Window child;
-            XTranslateCoordinates(dpy, xwindow, DefaultRootWindow(dpy),
-                                  0, 0, &root_x, &root_y, &child);
-            /* The client window IS the content area: its root position and
-             * size.  GNUstep screen coords are bottom-left. */
-            NSRect content;
-            content.origin.x = root_x;
-            content.origin.y = screenHeight - root_y - attrs.height;
-            content.size.width = attrs.width;
-            content.size.height = attrs.height;
-            *outRect = content;
-            ok = (attrs.width > 0 && attrs.height > 0);
-        }
-    }
-    @finally {
-        [self releaseDisplay:dpy];
+    XWindowAttributes attrs;
+    if (XGetWindowAttributes(dpy, xwindow, &attrs)) {
+        int root_x = 0, root_y = 0;
+        Window child;
+        XTranslateCoordinates(dpy, xwindow, DefaultRootWindow(dpy),
+                              0, 0, &root_x, &root_y, &child);
+        /* The client window IS the content area: its root position and
+         * size.  GNUstep screen coords are bottom-left. */
+        NSRect content;
+        content.origin.x = root_x;
+        content.origin.y = screenHeight - root_y - attrs.height;
+        content.size.width = attrs.width;
+        content.size.height = attrs.height;
+        *outRect = content;
+        ok = (attrs.width > 0 && attrs.height > 0);
     }
     return ok;
 }
@@ -1277,35 +882,41 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
     BOOL ok = NO;
-    @try {
-        Atom ext = XInternAtom(dpy, "_NET_FRAME_EXTENTS", False);
-        Atom actual_type;
-        int actual_format;
-        unsigned long nitems, bytes_after;
-        unsigned char *data = NULL;
-        if (XGetWindowProperty(dpy, xwindow, ext, 0, 4, False, XA_CARDINAL,
-                               &actual_type, &actual_format, &nitems,
-                               &bytes_after, &data) == Success
-            && data && nitems >= 4) {
-            unsigned long *vals = (unsigned long *)data;
-            /* A real frame has a positive top (the titlebar).  All-zero
-             * extents mean the WM has not framed the window yet (it sets the
-             * property before applying the decoration offsets); returning YES
-             * with zeros would make a caller snap to a title-bar-less frame.
-             */
-            if (nitems >= 4 && vals[2] > 0) {
-                if (l) *l = vals[0];
-                if (r) *r = vals[1];
-                if (t) *t = vals[2];
-                if (b) *b = vals[3];
-                ok = YES;
-            }
+    unsigned long nitems;
+    unsigned long *vals = readProperty(dpy, xwindow, XInternAtom(dpy, "_NET_FRAME_EXTENTS", False),
+                                       XA_CARDINAL, 4, &nitems);
+    /* A real frame has a positive top (the titlebar).  All-zero extents
+     * mean the WM has not framed the window yet (it sets the property
+     * before applying the decoration offsets); returning YES with zeros
+     * would make a caller snap to a title-bar-less frame. */
+    if (nitems >= 4 && vals[2] > 0) {
+        if (l) *l = vals[0];
+        if (r) *r = vals[1];
+        if (t) *t = vals[2];
+        if (b) *b = vals[3];
+        ok = YES;
+    }
+    if (vals) XFree(vals);
+    return ok;
+}
+
+- (BOOL)workAreaForScreenHeight:(CGFloat)screenHeight outRect:(NSRect *)outRect
+{
+    Display *dpy = [self openDisplay];
+    if (!dpy) return NO;
+    BOOL ok = NO;
+    unsigned long nitems;
+    /* One x, y, width, height per desktop; the first is the current one
+     * on a WM without virtual desktops. */
+    long *vals = readProperty(dpy, DefaultRootWindow(dpy), XInternAtom(dpy, "_NET_WORKAREA", False),
+                              XA_CARDINAL, 4, &nitems);
+    if (nitems >= 4 && vals[2] > 0 && vals[3] > 0) {
+        if (outRect) {
+            *outRect = NSMakeRect(vals[0], screenHeight - vals[1] - vals[3], vals[2], vals[3]);
         }
-        if (data) XFree(data);
+        ok = YES;
     }
-    @finally {
-        [self releaseDisplay:dpy];
-    }
+    if (vals) XFree(vals);
     return ok;
 }
 
@@ -1321,14 +932,9 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
     BOOL mapped = NO;
-    @try {
-        XWindowAttributes attrs;
-        if (XGetWindowAttributes(dpy, xwindow, &attrs)) {
-            mapped = (attrs.map_state == IsViewable);
-        }
-    }
-    @finally {
-        [self releaseDisplay:dpy];
+    XWindowAttributes attrs;
+    if (XGetWindowAttributes(dpy, xwindow, &attrs)) {
+        mapped = (attrs.map_state == IsViewable);
     }
     if (!mapped) return NO;
     /* Positive top extents mean the WM has framed the window; frameExtents
@@ -1387,7 +993,6 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
         }
         XFree(list);
     }
-    [manager releaseDisplay:display];
 }
 
 - (BOOL)skipsTaskbar:(GWX11ClientRecord *)rec
@@ -1683,10 +1288,7 @@ static GWX11AppManager *sharedX11AppManager = nil;
 
 - (BOOL)processExists:(pid_t)pid
 {
-    if (pid <= 0) return NO;
-    int result = kill(pid, 0);
-    if (result == 0) return YES;
-    return (errno == EPERM);
+    return GWProcessIsAlive(pid);
 }
 
 - (void)startMonitorTimer
@@ -1960,11 +1562,6 @@ static GWX11AppManager *sharedX11AppManager = nil;
     [self stopMonitorTimer];
 }
 
-- (BOOL)isX11App:(NSString *)appName
-{
-    return appName && [x11Apps objectForKey:appName] != nil;
-}
-
 - (BOOL)activateX11App:(NSString *)appName
 {
     GWX11AppInfo *info = [x11Apps objectForKey:appName];
@@ -2229,11 +1826,6 @@ static GWX11WindowManager *sharedWindowManager = nil;
 {
 }
 
-- (NSArray *)allClientWindows
-{
-    return [NSArray array];
-}
-
 - (NSArray *)windowsForPID:(pid_t)pid
 {
     return [NSArray array];
@@ -2242,11 +1834,6 @@ static GWX11WindowManager *sharedWindowManager = nil;
 - (NSArray *)windowsOfApplication:(GWWindowOwnership *)app
 {
     return [NSArray array];
-}
-
-- (unsigned long)findWindowByPID:(pid_t)pid
-{
-    return 0;
 }
 
 - (BOOL)activateWindow:(unsigned long)windowID
@@ -2323,16 +1910,6 @@ static GWX11WindowManager *sharedWindowManager = nil;
     return NO;
 }
 
-- (BOOL)isWindowIconified:(unsigned long)windowID
-{
-    return NO;
-}
-
-- (BOOL)isWindowVisible:(unsigned long)windowID
-{
-    return NO;
-}
-
 - (BOOL)hasWindowsForPID:(pid_t)pid
 {
     return NO;
@@ -2385,6 +1962,11 @@ static GWX11WindowManager *sharedWindowManager = nil;
     return NO;
 }
 
+- (BOOL)workAreaForScreenHeight:(CGFloat)screenHeight outRect:(NSRect *)outRect
+{
+    return NO;
+}
+
 
 - (GWX11ClientSnapshot *)clientSnapshot
 {
@@ -2428,7 +2010,7 @@ static GWX11AppManager *sharedX11AppManager = nil;
 
 - (BOOL)processExists:(pid_t)pid
 {
-    return GWWin32ProcessIsAlive(pid);
+    return GWProcessIsAlive(pid);
 }
 
 - (void)registerX11App:(NSString *)appName
@@ -2451,11 +2033,6 @@ static GWX11AppManager *sharedX11AppManager = nil;
     if (appName != nil) {
         [x11Apps removeObjectForKey: appName];
     }
-}
-
-- (BOOL)isX11App:(NSString *)appName
-{
-    return (appName != nil && [x11Apps objectForKey: appName] != nil);
 }
 
 - (BOOL)activateX11App:(NSString *)appName

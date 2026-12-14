@@ -10,8 +10,8 @@ SUBPROJECTS = \
         searchtool \
         wopen
 
-# Unix-only tools: ddbd needs libdispatch, uitest needs X11, and the
-# helpers drive Unix mount/format/block-device machinery.
+# Unix-only tools: uitest needs X11, and the helpers drive Unix
+# mount/format/block-device machinery.
 ifeq ($(findstring mingw,$(GNUSTEP_TARGET_OS)),mingw)
 else
 SUBPROJECTS += \
@@ -21,6 +21,12 @@ SUBPROJECTS += \
         formatdisk-helper \
         volume-label-helper \
         gw-unmount
+endif
+
+# Only NextBSD ships DiskArbitration; elsewhere volumes are unmounted with
+# umount(8) and disks are watched by other means.
+ifneq ($(wildcard /usr/include/DiskArbitration/DiskArbitration.h),)
+SUBPROJECTS += gw-diskarb
 endif
 
 ifeq ($(with_squashfs),yes)

@@ -20,6 +20,12 @@ ifneq ($(with_squashfs),no)
   ADDITIONAL_CPPFLAGS += $(SQUASHFS_CFLAGS)
 endif
 
+# Only NextBSD ships DiskArbitration; there its volumes are unmounted and
+# ejected through Tools/gw-diskarb, which is built under the same test.
+ifneq ($(wildcard /usr/include/DiskArbitration/DiskArbitration.h),)
+  ADDITIONAL_CPPFLAGS += -DGW_HAVE_DISKARBITRATION=1
+endif
+
 # Additional flags to pass to the Objective-C compiler
 ADDITIONAL_OBJCFLAGS += -Wall 
 

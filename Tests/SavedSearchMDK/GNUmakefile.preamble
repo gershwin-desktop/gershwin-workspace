@@ -13,6 +13,19 @@ t_MDKParse_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
 # A search limited to folders, whatever their names hold.
 t_MDKSearchPaths_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode \
                               -lDBKit -lgnustep-gui -lsqlite3
+t_MDKSubqueries_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
+
+# The SQLite wrapper runs statements and reads their rows.
+t_SQLiteQueries_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui -lsqlite3
+
+# Building a query leaves no strings behind.
+t_MDKQueryBuildLeak_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
+
+# A query outlives the gmds that was answering it.
+t_MDKQueryManagerDeath_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
+
+# Filters that check a found file's owner, size and dates.
+t_MDKFSFilter_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

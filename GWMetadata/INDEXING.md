@@ -2,7 +2,7 @@
 
 GNUstep metadata indexing and search, similar to Spotlight/Beagle. Files are
 extracted, indexed into a per-user SQLite database, and made searchable from
-the command line (`mdfind`), from a GUI (`MDFinder`), and programmatically
+the command line (`mdfind`), from Workspace's search, and programmatically
 through the `MDKit` framework.
 
 ## Components
@@ -14,7 +14,6 @@ through the `MDKit` framework.
 | `mdextractor` extractor bundles | bundles (`.extr`) | Understand one file kind each and pull its attributes/text (Abiword, App, Html, Jpeg, OpenOffice, Rtf, Text, Xml; Pdf if PDFKit is present). |
 | `MDKit.framework` | framework | Client library: `MDKQuery` (query model) and `MDKQueryManager` (talks to `gmds`, auto-launches it). |
 | `mdfind` | CLI tool | Command-line search over the index. |
-| `MDFinder.app` | GUI app | Search window with attribute chooser, saved queries, live updates. |
 | `MDIndexing.prefPane` | preference pane | SystemPreferences module to configure and start/stop indexing. |
 
 ## How the indexing works
@@ -51,7 +50,7 @@ Both daemons accept a `--daemon` flag; run without it they re-exec themselves
 as a daemon and exit the calling process.
 
 ```sh
-# query server (serves mdfind / MDFinder / MDKit clients)
+# query server (serves mdfind / Workspace / MDKit clients)
 /System/Library/Tools/gmds --daemon
 
 # indexer (extracts and indexes the configured paths)
@@ -62,7 +61,7 @@ The database is created on first run in `~/Library/gmds/.db/v4/contents.db`.
 
 You do not normally have to start `gmds` by hand:
 
-- `mdfind`, `MDFinder`, and any `MDKQueryManager` user auto-launch `gmds`
+- `mdfind`, Workspace, and any `MDKQueryManager` user auto-launch `gmds`
   when the `gmds` DO service is not reachable
   (`MDKQueryManager -connectGMDs`).
 - `mdextractor` is started automatically when indexing is enabled: either by
@@ -73,7 +72,7 @@ You do not normally have to start `gmds` by hand:
 ## Autostart
 
 - `gmds` - automatic: it is launched on demand by the first client
-  (`mdfind`, `MDFinder`, or any app that uses `MDKit`).
+  (`mdfind`, Workspace, or any app that uses `MDKit`).
 - `mdextractor` - not autostarted by the system on its own. It is started
   whenever a client enables indexing (Indexing pane, or Workspace at login
   when indexing is enabled). To keep the index always up to date without
@@ -204,13 +203,19 @@ mdfind '(GSMDItemTextContent == "*sqlite*") && (GSMDItemFSExtension == "h")'
 
 ### b) Workspace GUI
 
-Full-text index search from the desktop is done with **MDFinder**
-(`/System/Applications/MDFinder.app`):
+Folder windows search the index: type in the toolbar's Search field, or
+choose File -> Find (Cmd-F) for the search bar.
 
-- File -> New (Cmd-N) opens a search window; pick an attribute from the popup,
-  choose an operator and a value, add conditions.
-- File -> Open... / Save / Save as... load and store queries.
-- All open search windows refresh automatically when the index changes.
+- The search bar's + adds a condition row.  Its popup picks what the row
+  matches: kind, dates, name, size, contents, label, tags, owner, comments,
+  or **Metadata**, which offers every searchable attribute the index holds
+  (camera model, document author, ...), with "contains", "is", "starts
+  with" and "ends with" for text and "is", "less than" and "greater than"
+  for numbers.
+- A search with a contents or metadata row always runs on the index.
+- Save keeps the search as a smart folder in `~/Library/Saved Searches`,
+  listed under Search For in the sidebar; opening it runs the search again
+  with its conditions shown in the bar.
 
 The **menu bar search box** (Action Search, opened with Cmd+Space / Alt+Space
 or the magnifier icon) also falls back to the full-text index: when the typed
@@ -219,8 +224,7 @@ asynchronously and file/folder hits are appended to the results menu below the
 box, so they can be opened directly. Matches both file contents
 (`GSMDItemTextContent`) and file names (`GSMDItemFSName`), case-insensitive.
 
-Workspace itself does not contain a full-text search window; it integrates
-with the metadata system in other ways: it registers
+Beyond search, Workspace integrates with the metadata system: it registers
 `GWMetadataProvider` so the file manager can show indexed metadata (Finder
 labels, comments, file attributes) on nodes, and it starts/connects to
 `mdextractor` when indexing is enabled so the metadata stays current.

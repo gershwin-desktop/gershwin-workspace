@@ -24,51 +24,17 @@
 
 #include <AppKit/AppKit.h>
 #include "TextExtractor.h"
+#include "../ExtractorWords.h"
 
-#define MAXFSIZE 600000
 #define DLENGTH 256
-#define WORD_MAX 40
 
 @implementation TextExtractor
-
-- (void)dealloc
-{
-  RELEASE (extensions);
-  RELEASE (skipSet);
-	[super dealloc];
-}
 
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {
-    NSCharacterSet *set;
-
-    skipSet = [NSMutableCharacterSet new];
-    
-    set = [NSCharacterSet controlCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-    
-    set = [NSCharacterSet illegalCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-    
-    set = [NSCharacterSet punctuationCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet symbolCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet whitespaceAndNewlineCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-    
-    set = [NSCharacterSet decimalDigitCharacterSet];
-    [skipSet formUnionWithCharacterSet: set];
-
-    set = [NSCharacterSet characterSetWithCharactersInString: @"+-=<>&@$*%#\"\'^`|~_/\\"];
-    [skipSet formUnionWithCharacterSet: set];  
-  
-    ASSIGN (extensions, [NSArray arrayWithObject: @"txt"]);  
   
     extractor = extr;
   }
@@ -78,7 +44,7 @@
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObject: @"txt"];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -86,21 +52,7 @@
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    const char *bytes = (const char *)[testdata bytes];
-    int i;
-
-    for (i = 0; i < [testdata length]; i++) {
-      if (bytes[i] == 0x00) {
-        return NO; 
-        break;
-      } 
-    }
-
-    return YES;  
-  }
-  
-  return NO;
+  return ExtractorCanReadWhole(testdata, attributes) && ExtractorTestDataIsText(testdata);
 }
 
 - (BOOL)extractMetadataAtPath:(NSString *)path
@@ -112,40 +64,10 @@
   BOOL success = YES;
   
   if (contents && [contents length]) {
-    NSScanner *scanner = [NSScanner scannerWithString: contents];
-    SEL scanSel = @selector(scanUpToCharactersFromSet:intoString:);
-    IMP scanImp = [scanner methodForSelector: scanSel];
-    NSMutableDictionary *mddict = [NSMutableDictionary dictionary];
-    NSMutableDictionary *wordsDict = [NSMutableDictionary dictionary];
-    NSCountedSet *wordset = [[NSCountedSet alloc] initWithCapacity: 1];
-    unsigned long wcount = 0;
-    NSString *word;
-    
-    [scanner setCharactersToBeSkipped: skipSet];
-        
-    while ([scanner isAtEnd] == NO) {        
-      (*scanImp)(scanner, scanSel, skipSet, &word);
+    NSDictionary *mddict = [NSDictionary dictionaryWithObject: ExtractorWordsFromString(contents)
+                                                       forKey: @"words"];
 
-      if (word) {
-        unsigned wl = [word length];
-
-        if ((wl > 3) && (wl < WORD_MAX)) { 
-          [wordset addObject: word];
-        }
-
-        wcount++;
-      }
-    }
-    
-    [wordsDict setObject: wordset forKey: @"wset"];
-    [wordsDict setObject: [NSNumber numberWithUnsignedLong: wcount] 
-                  forKey: @"wcount"];
-
-    [mddict setObject: wordsDict forKey: @"words"];
-    
     success = [extractor setMetadata: mddict forPath: path withID: path_id];
-    
-    RELEASE (wordset);   
   }
 
   RELEASE (arp);

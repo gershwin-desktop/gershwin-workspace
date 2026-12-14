@@ -73,3 +73,11 @@ void GWViewerSearchBarLayout(NSRect content, CGFloat barHeight, NSRect *bar, NSR
  * rows it moved; a picture with nothing visible is not moved. */
 NSUInteger GWViewerItemFlowSettlePicture(unsigned char *pixels, NSUInteger height,
                                          NSUInteger bytesPerRow, NSUInteger bytesPerPixel);
+
+/* A window's content rect, fitted with its title bar of @p titleHeight into
+ * @p area (all in screen pixels, origin at the bottom left): moved in from
+ * the edges it hangs off, and shrunk only when it is larger than the area.
+ * A folder's window can have been stored on a larger screen, and the window
+ * manager shrinks a window that does not fit by its own rule, which the
+ * window would then fight for its size. */
+NSRect GWViewerContentRectFittingArea(NSRect content, CGFloat titleHeight, NSRect area);

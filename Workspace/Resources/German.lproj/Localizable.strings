@@ -1293,6 +1293,9 @@
 "The file could not be written." = "Die Datei konnte nicht geschrieben werden.";
 "more than an \"and\" of criteria" = "mehr als eine \"und\"-Verknüpfung von Kriterien";
 "contents that are empty or contain *, \" or \\" = "Inhalte, die leer sind oder *, \" oder \\ enthalten";
+"metadata" = "Metadaten";
+"%@ that is not a number" = "%@, das keine Zahl ist";
+"%@ that is empty or contains *, \" or \\" = "%@, das leer ist oder *, \" oder \\ enthält";
 "kinds other than folder, application, image, movie, music and document" = "andere Arten als Ordner, Programm, Bild, Film, Musik und Dokument";
 "Change Desktop Background..." = "Schreibtischhintergrund ändern...";
 

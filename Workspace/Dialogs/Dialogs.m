@@ -31,29 +31,6 @@
 #import "CompletionField.h"
 
 
-@implementation GWDialogView
-
-- (id)initWithFrame:(NSRect)frameRect useSwitch:(BOOL)aBool
-{
-  self = [super initWithFrame: frameRect];
-
-  if (self)
-    {
-      useSwitch = aBool;
-    }
-
-  return self;
-}
-
-- (void)drawRect:(NSRect)rect
-{
-  /* No separator lines — AppearanceMetrics specifies:
-   * "Must not use horizontal lines in dialogs or alert panels, use spacing only."
-   */
-}
-
-@end
-
 @implementation GWDialog
 
 - (void)dealloc
@@ -195,15 +172,6 @@
   [editField setCompletionKind: (CompletionFieldKind)kind];
 }
 
-- (NSControlStateValue)switchButtonState
-{
-  if (useSwitch)
-    {
-      return [switchButt state];
-    }
-  return NSOffState;
-}
-
 - (void)setValidator:(GWDialogValidator)aValidator
 {
   if (validator != aValidator)
@@ -211,30 +179,6 @@
       [validator release];
       validator = [aValidator copy];
     }
-}
-
-- (void)shakeWindow
-{
-  NSRect originalFrame = [self frame];
-  CGFloat shakeDistance = 10.0;
-  int shakeCount = 2;
-
-  for (int i = 0; i < shakeCount; i++)
-    {
-      NSRect leftFrame = originalFrame;
-      leftFrame.origin.x -= shakeDistance;
-      [self setFrameOrigin: leftFrame.origin];
-      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
-
-      NSRect rightFrame = originalFrame;
-      rightFrame.origin.x += shakeDistance;
-      [self setFrameOrigin: rightFrame.origin];
-      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
-
-      shakeDistance *= 0.7;
-    }
-
-  [self setFrameOrigin: originalFrame.origin];
 }
 
 - (void)buttonAction:(id)sender
@@ -266,6 +210,34 @@
 - (void)completionFieldDidCancel:(id)afield
 {
   [self buttonAction: cancelButt];
+}
+
+@end
+
+@implementation NSWindow (GWShake)
+
+- (void)shakeWindow
+{
+  NSRect originalFrame = [self frame];
+  CGFloat shakeDistance = 10.0;
+  int shakeCount = 2;
+
+  for (int i = 0; i < shakeCount; i++)
+    {
+      NSRect leftFrame = originalFrame;
+      leftFrame.origin.x -= shakeDistance;
+      [self setFrameOrigin: leftFrame.origin];
+      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
+
+      NSRect rightFrame = originalFrame;
+      rightFrame.origin.x += shakeDistance;
+      [self setFrameOrigin: rightFrame.origin];
+      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
+
+      shakeDistance *= 0.7;
+    }
+
+  [self setFrameOrigin: originalFrame.origin];
 }
 
 @end

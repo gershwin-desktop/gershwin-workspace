@@ -29,11 +29,6 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 
-#import <sys/stat.h>
-#if defined(_WIN32) && !defined(S_ISBLK)
-/* No block devices on Windows */
-# define S_ISBLK(m) (0)
-#endif
 
 /* Singleton list of active operations */
 static NSMutableArray *activeOperations = nil;
@@ -70,53 +65,12 @@ static NSMutableArray *activeOperations = nil;
     return NO;
   }
   
-  /* The node must be a mount point */
-  if (![node isMountPoint]) {
+  /* Never the system disk, nor a device that cannot be written. */
+  if (![node isMountPoint] || ![BlockDeviceInfo isBlockDeviceMountPoint:[node path]]) {
     return NO;
   }
-  
-  NSString *path = [node path];
-  
-  /* Get device path for this mount point (could be partition or raw device) */
-  NSString *devicePath = [BlockDeviceInfo devicePathForMountPoint:path];
-  if (!devicePath) {
-    return NO;
-  }
-  
-  
-  /* Check it's a block device */
-  struct stat st;
-  if (stat([devicePath UTF8String], &st) != 0) {
-    return NO;
-  }
-  
-  if (!S_ISBLK(st.st_mode)) {
-    return NO;
-  }
-  
-  /* If this is a partition, get the parent device */
-  NSString *parentDevice = [BlockDeviceInfo parentDeviceForPartition:devicePath];
-  if (parentDevice) {
-    devicePath = parentDevice;
-  }
-  
-  /* Get block device info for the parent/raw device */
-  BlockDeviceInfo *info = [BlockDeviceInfo infoForDevicePath:devicePath];
-  if (!info || !info.isValid) {
-    return NO;
-  }
-  
-  /* Don't allow writing to system disk */
-  if (info.isSystemDisk) {
-    return NO;
-  }
-  
-  /* Don't allow writing to read-only devices */
-  if (info.isReadOnly) {
-    return NO;
-  }
-  
-  return YES;
+  BlockDeviceInfo *info = [BlockDeviceInfo infoForMountPoint:[node path]];
+  return info.isValid && !info.isSystemDisk && !info.isReadOnly;
 }
 
 + (BOOL)canHandleISODrop:(NSString *)isoPath ontoNode:(FSNode *)targetNode
@@ -294,13 +248,6 @@ static NSMutableArray *activeOperations = nil;
   RELEASE(operation);
   
   return YES;
-}
-
-+ (BOOL)isOperationInProgress
-{
-  @synchronized(activeOperations) {
-    return [activeOperations count] > 0;
-  }
 }
 
 + (NSArray *)activeOperations

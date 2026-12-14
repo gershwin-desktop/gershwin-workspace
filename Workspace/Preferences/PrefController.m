@@ -56,8 +56,7 @@ static NSString *nibName = @"PrefWindow";
   self = [super init];
     
   if(self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
-    } 
+    [NSBundle loadNibNamed: nibName owner: self];
   }
   
   return self;
@@ -105,29 +104,6 @@ RELEASE (currentPref)
 - (void)activate
 {
   [win makeKeyAndOrderFront: nil];
-}
-
-- (void)addPreference:(id <PrefProtocol>)anobject
-{
-  [preferences addObject: anobject]; 
-  [popUp addItemWithTitle: [anobject prefName]];
-}
-
-- (void)removePreference:(id <PrefProtocol>)anobject
-{
-  NSString *prefName = [anobject prefName];
-  int i = 0;
-  
-  for (i = 0; i < [preferences count]; i++) {
-    id pref = [preferences objectAtIndex: i];
-  
-    if ([[pref prefName] isEqual: prefName]) {
-      [preferences removeObject: pref];
-      break;
-    }
-  }
-  
-  [popUp removeItemWithTitle: prefName];
 }
 
 - (IBAction)activatePrefView:(id)sender

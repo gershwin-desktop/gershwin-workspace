@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 #import "GSFileMetadata.h"
 
 /*
@@ -20,8 +21,6 @@
   NSView *controlsBox;
   NSPopUpButton *popUp;
   NSTextField *textField;
-  NSInteger index;
-  BOOL used;
 
   NSString *searchStr;
   NSInteger how;
@@ -56,14 +55,11 @@ enum { IS, CONTAINS };
     [popUp setAutoresizingMask: NSViewMaxYMargin];
     [textField setAutoresizingMask: NSViewMaxYMargin | NSViewWidthSizable];
 
-    [popUp addItemWithTitle: NSLocalizedString(@"is", @"")];
-    [popUp addItemWithTitle: NSLocalizedString(@"contains", @"")];
+    FModuleSetPopUpTitles(popUp, [NSArray arrayWithObjects: @"is", @"contains", nil]);
 
     [controlsBox addSubview: popUp];
     [controlsBox addSubview: textField];
 
-    used = NO;
-    index = 0;
   }
 
   return self;
@@ -84,16 +80,7 @@ enum { IS, CONTAINS };
 
 - (void)setControlsState:(NSDictionary *)info
 {
-  NSNumber *num = [info objectForKey: @"how"];
-  NSString *str = [info objectForKey: @"what"];
-
-  if (num) {
-    [popUp selectItemAtIndex: [num intValue]];
-  }
-
-  if (str) {
-    [textField setStringValue: str];
-  }
+  FModuleShowTextCriteria(info, popUp, textField);
 }
 
 - (id)controls
@@ -104,26 +91,6 @@ enum { IS, CONTAINS };
 - (NSString *)moduleName
 {
   return NSLocalizedString(@"tags", @"");
-}
-
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
 }
 
 - (NSDictionary *)searchCriteria
@@ -168,26 +135,6 @@ enum { IS, CONTAINS };
     }
   }
 
-  return NO;
-}
-
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module
-{
-  NSInteger i1 = [self index];
-  NSInteger i2 = [module index];
-
-  if (i1 < i2) {
-    return NSOrderedAscending;
-  } else if (i1 > i2) {
-    return NSOrderedDescending;
-  } 
-
-  return NSOrderedSame;
-}
-
-/* A tag change does not change the modification date. */
-- (BOOL)reliesOnModDate
-{
   return NO;
 }
 

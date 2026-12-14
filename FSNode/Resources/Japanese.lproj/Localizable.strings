@@ -199,3 +199,7 @@
 "Trash" = "ゴミ箱";
 
 "The disk \"%@\" can't be renamed." = "ディスク“%@”の名前は変更できません。";
+
+/* Texts localized on dev after 2026-12-13 */
+"Description" = "\U8AAC\U660E";
+"Role" = "\U5F79\U5272";

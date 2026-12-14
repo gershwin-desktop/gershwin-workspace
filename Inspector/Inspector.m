@@ -28,6 +28,7 @@
 #import "Inspector.h"
 #import "InfoWindow.h"
 #import "SummaryInfoWindow.h"
+#import "FSNFunctions.h"
 
 @implementation Inspector
 
@@ -45,16 +46,7 @@
 
   if (self)
     {
-      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *appName = [defaults stringForKey: @"DesktopApplicationName"];
-      NSString *selName = [defaults stringForKey: @"DesktopApplicationSelName"];
-
-      if (appName && selName)
-        {
-          Class desktopAppClass = [[NSBundle mainBundle] classNamed: appName];
-
-          desktopApp = [desktopAppClass performSelector: NSSelectorFromString (selName)];
-        }
+      desktopApp = FSNDesktopApplication();
       infoWindows = [NSMutableArray new];
     }
   return self;

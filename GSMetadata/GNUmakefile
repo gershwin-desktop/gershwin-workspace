@@ -19,6 +19,7 @@ libGSMetadata_OBJC_FILES = \
     ../GWMetadata/GSIconFamily.m
 
 libGSMetadata_HEADER_FILES = \
+    GWFileSystemPath.h \
     GWMetaXattr.h \
     GSAppleDouble.h \
     GSFileMetadata.h \

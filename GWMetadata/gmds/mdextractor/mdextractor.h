@@ -29,58 +29,12 @@
 #include "MDKQuery.h"
 #include "SQLite.h"
 #include "DBKPathsTree.h"
+#include "Extractors/ExtractorsProtocol.h"
+#import "FSNFunctions.h"
 
 @class GMDSIndexablePath;
 
-@protocol	FSWClientProtocol
-
-- (oneway void)watchedPathDidChange:(NSData *)info;
-
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)info;
-
-@end
-
-
-@protocol	FSWatcherProtocol
-
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global;
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          addWatcherForPath:(NSString *)path;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          removeWatcherForPath:(NSString *)path;
-
-@end
-
-
-@protocol	DDBdProtocol
-
-- (NSArray *)userMetadataForPath:(NSString *)apath;
-
-@end
-
-
-@protocol	ExtractorsProtocol
-
-- (id)initForExtractor:(id)extr;
-
-- (NSArray *)pathExtensions;
-
-- (BOOL)canExtractFromFileType:(NSString *)type
-                 withExtension:(NSString *)ext
-                    attributes:(NSDictionary *)attributes
-                      testData:(NSData *)testdata;
-
-- (BOOL)extractMetadataAtPath:(NSString *)path
-                       withID:(int)path_id
-                   attributes:(NSDictionary *)attributes;
-
-@end
-
+#import "DBKDaemonProtocols.h"
 
 @interface GMDSExtractor: NSObject 
 {
@@ -173,6 +127,8 @@
 
 /* Whether indpath is still to be indexed: on the list, or a subpath of a
    path on it. */
+- (BOOL)isExcludedPath:(NSString *)path;
+
 - (BOOL)isTracked:(GMDSIndexablePath *)indpath;
 
 - (GMDSIndexablePath *)ancestorForAddingPath:(NSString *)path;
@@ -182,6 +138,9 @@
 - (void)stopExtracting;
 
 - (BOOL)extractFromPath:(GMDSIndexablePath *)indpath;
+
+/* Records path and its metadata in the open transaction. */
+- (BOOL)indexPath:(NSString *)path withAttributes:(NSDictionary *)attributes;
 
 - (int)insertOrUpdatePath:(NSString *)path
                    ofType:(NSString *)type
@@ -302,8 +261,6 @@
 
 - (void)removeSubpath:(NSString *)apath;
 
-- (BOOL)isSubpath;
-
 - (GMDSIndexablePath *)ancestor;
 
 - (unsigned long)filescount;
@@ -331,11 +288,6 @@
 
 void setUpdating(BOOL value);
 
-BOOL isDotFile(NSString *path);
-
-BOOL subPathOfPath(NSString *p1, NSString *p2);
-
-NSString *path_separator(void);
 
 #endif // MDEXTRACTOR_H
 

@@ -28,13 +28,7 @@
 #include <time.h>
 #include <unistd.h>
 
-/* GNUstep's -fileSystemRepresentation is UTF-16 on Windows, which the
- * narrow C calls used here cannot take, so they get the UTF-8 form. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
+#import "GWFileSystemPath.h"
 
 /* Windows opens files as text unless told otherwise, which would alter
  * the bytes of every PNG. */

@@ -227,6 +227,21 @@ typedef struct DBusConnection DBusConnectionStruct;
     return [path autorelease];
 }
 
+/* The local paths the URIs name that exist; the others are skipped. */
+- (NSArray *)existingPathsFromURIs:(NSArray *)uris
+{
+    NSMutableArray *paths = [NSMutableArray array];
+
+    for (NSString *uri in uris) {
+        NSString *path = [self pathFromURI:uri];
+
+        if (path != nil && [[NSFileManager defaultManager] fileExistsAtPath:path]) {
+            [paths addObject:path];
+        }
+    }
+    return paths;
+}
+
 - (void)showFolders:(NSArray *)uris startupId:(NSString *)startupId
 {
     
@@ -269,21 +284,7 @@ typedef struct DBusConnection DBusConnectionStruct;
 - (void)showItems:(NSArray *)uris startupId:(NSString *)startupId
 {
     
-    NSMutableArray *paths = [NSMutableArray array];
-    
-    for (NSString *uri in uris) {
-        NSString *path = [self pathFromURI:uri];
-        if (!path) {
-            continue;
-        }
-        
-        // Check if path exists
-        if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
-            continue;
-        }
-        
-        [paths addObject:path];
-    }
+    NSArray *paths = [self existingPathsFromURIs:uris];
     
     if ([paths count] == 0) {
         return;
@@ -352,21 +353,7 @@ typedef struct DBusConnection DBusConnectionStruct;
 - (void)showItemProperties:(NSArray *)uris startupId:(NSString *)startupId
 {
     
-    NSMutableArray *paths = [NSMutableArray array];
-    
-    for (NSString *uri in uris) {
-        NSString *path = [self pathFromURI:uri];
-        if (!path) {
-            continue;
-        }
-        
-        // Check if path exists
-        if (![[NSFileManager defaultManager] fileExistsAtPath:path]) {
-            continue;
-        }
-        
-        [paths addObject:path];
-    }
+    NSArray *paths = [self existingPathsFromURIs:uris];
     
     if ([paths count] == 0) {
         return;
@@ -391,10 +378,8 @@ typedef struct DBusConnection DBusConnectionStruct;
         if (conn) {
             dbus_connection_send((DBusConnectionStruct *)conn, reply, NULL);
             dbus_connection_flush((DBusConnectionStruct *)conn);
-        } else {
         }
         dbus_message_unref(reply);
-    } else {
     }
 }
 
@@ -408,10 +393,8 @@ typedef struct DBusConnection DBusConnectionStruct;
         if (conn) {
             dbus_connection_send((DBusConnectionStruct *)conn, reply, NULL);
             dbus_connection_flush((DBusConnectionStruct *)conn);
-        } else {
         }
         dbus_message_unref(reply);
-    } else {
     }
 }
 

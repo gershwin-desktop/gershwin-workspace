@@ -25,9 +25,7 @@
  */
 
 #import <Foundation/Foundation.h>
-#import <AppKit/AppKit.h>
 #import <AVFoundation/AVFoundation.h>
-#include <math.h>
 #import "AVThumbnailer.h"
 
 static NSArray *supportedExtensions = nil;
@@ -41,11 +39,6 @@ static NSArray *supportedExtensions = nil;
       supportedExtensions = [[NSArray alloc] initWithObjects:
         @"mp3", @"m4a", @"m4r", @"flac", @"ogg", @"wav", @"aiff", @"aif", nil];
     }
-}
-
-- (void)dealloc
-{
-  [super dealloc];
 }
 
 - (BOOL)canProvideThumbnailForPath:(NSString *)path
@@ -81,47 +74,10 @@ static NSArray *supportedExtensions = nil;
 
   [asset release];
 
-  if (coverData == nil)
-    return nil;
-
-  NSImage *sourceImage = [[NSImage alloc] initWithData: coverData];
-  [coverData release];
-
-  if (sourceImage == nil)
-    return nil;
-
-  NSSize sourceSize = [sourceImage size];
-
-  if ((sourceSize.width <= TMBMAX) && (sourceSize.height <= TMBMAX))
-    {
-      NSData *tiffData = [sourceImage TIFFRepresentation];
-      [sourceImage release];
-      return tiffData;
-    }
-
-  float fact = (sourceSize.width >= sourceSize.height)
-    ? (sourceSize.width / TMBMAX)
-    : (sourceSize.height / TMBMAX);
-
-  NSSize destSize = NSMakeSize(
-    (NSInteger)floor(sourceSize.width / fact + 0.5),
-    (NSInteger)floor(sourceSize.height / fact + 0.5));
-
-  NSImage *destImage = [[NSImage alloc] initWithSize: destSize];
-  [destImage lockFocus];
-  [sourceImage drawInRect: NSMakeRect(0, 0, destSize.width, destSize.height)
-                 fromRect: NSMakeRect(0, 0, sourceSize.width, sourceSize.height)
-                operation: NSCompositeCopy
-                 fraction: 1.0];
-  [destImage unlockFocus];
-
-  NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData: [destImage TIFFRepresentation]];
-  NSData *tiffData = [[rep TIFFRepresentation] retain];
-
-  [destImage release];
-  [sourceImage release];
-
-  return [tiffData autorelease];
+  /* The store decodes the picture and scales it to its own size, in plain
+   * code: drawing a smaller copy here needed lockFocus on this worker
+   * thread and left the store a picture smaller than it keeps. */
+  return [coverData autorelease];
 }
 
 - (NSString *)fileNameExtension

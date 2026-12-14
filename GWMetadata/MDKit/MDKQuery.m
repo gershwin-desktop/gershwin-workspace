@@ -26,12 +26,11 @@
 #import "MDKQueryManager.h"
 #include "SQLite.h"
 #import "FSNode.h"
+#import "FSNFunctions.h"
 
 static NSArray *attrNames = nil;
 static NSDictionary *attrInfo = nil;
 
-static NSString *path_sep(void);
-BOOL subPathOfPath(NSString *p1, NSString *p2);
 
 static NSArray *basesetAttributes(void)
 {
@@ -80,9 +79,21 @@ enum {
   ((delegate != nil) \
     && [delegate respondsToSelector: @selector(s)])
     
-@interface MDKAttributeQuery : MDKQuery
-{
-}
+/* A comparison of one attribute with a value: the leaves of a query
+ * tree. They cannot hold subqueries, and each one becomes a temporary
+ * table filled by a single INSERT that the leaf kinds build differently. */
+@interface MDKLeafQuery : MDKQuery
+
+- (void)raiseCannotAppend;
+
+- (void)replaceWildcardsForCaseSensitive:(BOOL)csens;
+
+- (BOOL)buildQueryWithInsert:(NSString *)insert;
+
+@end
+
+
+@interface MDKAttributeQuery : MDKLeafQuery
 
 - (BOOL)validateOperatorTypeForAttribute:(NSDictionary *)attrinfo;
 
@@ -91,9 +102,7 @@ enum {
 @end
 
 
-@interface MDKTextContentQuery : MDKQuery
-{
-}
+@interface MDKTextContentQuery : MDKLeafQuery
 
 @end
 
@@ -211,20 +220,6 @@ enum {
   return attrInfo;
 }
 
-+ (void)updateUserAttributes:(NSArray *)userattrs
-{
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];  
-  NSMutableDictionary *domain;
-  
-  [defaults synchronize];
-  domain = [[defaults persistentDomainForName: @"MDKQuery"] mutableCopy];
-  [domain setObject: userattrs forKey: @"user-attributes"];
-  [defaults setPersistentDomain: domain forName: @"MDKQuery"];
-  [defaults synchronize];
-  
-  RELEASE (domain);
-}
-
 + (NSString *)attributeDescription:(NSString *)attrname
 {
   NSDictionary *dict = [attrInfo objectForKey: attrname];
@@ -292,20 +287,6 @@ enum {
   return [domain objectForKey: @"categories"];
 }
 
-+ (void)updateCategoryInfo:(NSDictionary *)info
-{
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];  
-  NSMutableDictionary *domain;
-  
-  [defaults synchronize];
-  domain = [[defaults persistentDomainForName: @"MDKQuery"] mutableCopy];
-  [domain setObject: info forKey: @"categories"];
-  [defaults setPersistentDomain: domain forName: @"MDKQuery"];
-  [defaults synchronize];
-  
-  RELEASE (domain);
-}
-
 + (id)query
 {
   return AUTORELEASE ([MDKQuery new]);
@@ -334,22 +315,6 @@ enum {
   [scanner parseQuery];
   
   return query;
-}
-
-+ (MDKQuery *)queryWithContentsOfFile:(NSString *)path
-{
-  NSDictionary *dict = [NSDictionary dictionaryWithContentsOfFile: path];
-  
-  if (dict) {
-    id descr = [dict objectForKey: @"description"];
-    id paths = [dict objectForKey: @"searchpaths"];
-    
-    if (descr && [descr isKindOfClass: [NSString class]]) {
-      return [self queryFromString: descr inDirectories: paths];
-    }
-  }
-  
-  return nil;
 }
 
 - (id)init
@@ -649,102 +614,55 @@ enum {
   return (parentQuery == nil);
 }
 
+- (void)raiseIfClosed
+{
+  if ([self isClosed]) {
+    [NSException raise: NSInternalInconsistencyException
+                format: @"trying to append to a closed query."];
+  }
+}
+
 - (MDKQuery *)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
 {
-  if ([self isClosed] == NO) {
-    MDKQuery *query = [MDKQuery query];
+  MDKQuery *query;
 
-    [subqueries addObject: query];
-    [query setCompoundOperator: op];
-    [query setParentQuery: self];
-    [query setSearchPaths: searchPaths];
-
-    return query;
-  }
-  
-  [NSException raise: NSInternalInconsistencyException
-		          format: @"trying to append to a closed query."];     
-  
-  return nil;
+  [self raiseIfClosed];
+  query = [MDKQuery query];
+  [self appendSubquery: query compoundOperator: op];
+  return query;
 }
 
 - (void)appendSubquery:(id)query
       compoundOperator:(MDKCompoundOperator)op
 {
-  if ([self isClosed] == NO) {
-    if ([subqueries containsObject: query] == NO) {
-      [subqueries addObject: query];
-      [query setCompoundOperator: op];
-      [query setParentQuery: self];
-      [query setSearchPaths: searchPaths];
-    }  
-  } else {
-    [NSException raise: NSInternalInconsistencyException
-		            format: @"trying to append to a closed query."];     
+  [self raiseIfClosed];
+  if ([subqueries containsObject: query] == NO) {
+    [subqueries addObject: query];
+    [query setCompoundOperator: op];
+    [query setParentQuery: self];
+    [query setSearchPaths: searchPaths];
   }
 }
 
 - (void)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
                                  attribute:(NSString *)attr
                                searchValue:(NSString *)value
-                              operatorType:(MDKOperatorType)optype        
+                              operatorType:(MDKOperatorType)optype
                              caseSensitive:(BOOL)csens
 {
-  if ([self isClosed] == NO) {
-    Class queryClass;
-    id query = nil;
+  Class queryClass = [attr isEqual: @"GSMDItemTextContent"] ? [MDKTextContentQuery class]
+                                                             : [MDKAttributeQuery class];
+  id query;
 
-    if ([attr isEqual: @"GSMDItemTextContent"]) {  
-      queryClass = [MDKTextContentQuery class];
-    } else {
-      queryClass = [MDKAttributeQuery class];
-    }
-
-    query = [[queryClass alloc] initForAttribute: attr 
-                                     searchValue: value
-                                    operatorType: optype];
-    if (query) {
-      [query setCaseSensitive: csens];    
-      [query setSearchPaths: searchPaths];
-
-      [subqueries addObject: query];
-      [query setCompoundOperator: op];
-      [query setParentQuery: self];
-
-      RELEASE (query);
-
-    } else {
-      [NSException raise: NSInvalidArgumentException
-		              format: @"invalid arguments for query %@ %@", attr, value];     
-    }
-  } else {
-    [NSException raise: NSInternalInconsistencyException
-		            format: @"trying to append to a closed query."];     
+  [self raiseIfClosed];
+  query = [[queryClass alloc] initForAttribute: attr searchValue: value operatorType: optype];
+  if (query == nil) {
+    [NSException raise: NSInvalidArgumentException
+                format: @"invalid arguments for query %@ %@", attr, value];
   }
-}
-
-- (void)appendSubqueriesFromString:(NSString *)qstr
-{
-  if ([self isRoot]) {
-    NSMutableString *mqstr = [[qstr mutableCopy] autorelease];
-    MDKQueryScanner *scanner;
-  
-    [mqstr replaceOccurrencesOfString: @"(" 
-                           withString: @" ( " 
-                              options: NSLiteralSearch
-                                range: NSMakeRange(0, [mqstr length])];
-
-    [mqstr replaceOccurrencesOfString: @")" 
-                           withString: @" ) " 
-                              options: NSLiteralSearch
-                                range: NSMakeRange(0, [mqstr length])];
-  
-    scanner = [MDKQueryScanner scannerWithString: mqstr forRootQuery: self];
-    [scanner parseQuery];    
-  } else {
-    [NSException raise: NSInternalInconsistencyException
-		            format: @"%@ is not the root query.", [self description]];     
-  }
+  [query setCaseSensitive: csens];
+  [self appendSubquery: query compoundOperator: op];
+  RELEASE (query);
 }
 
 - (void)closeSubqueries
@@ -926,12 +844,122 @@ enum {
 @end
 
 
-@implementation MDKAttributeQuery
+@implementation MDKLeafQuery
 
-- (void)dealloc
-{  
-	[super dealloc];
+- (MDKQuery *)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
+{
+  [self raiseCannotAppend];
+  return nil;
 }
+
+- (void)appendSubquery:(id)query
+      compoundOperator:(MDKCompoundOperator)op
+{
+  [self raiseCannotAppend];
+}
+
+- (void)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
+                                 attribute:(NSString *)attr
+                               searchValue:(NSString *)value
+                              operatorType:(MDKOperatorType)optype
+                             caseSensitive:(BOOL)csens
+{
+  [self raiseCannotAppend];
+}
+
+- (void)raiseCannotAppend
+{
+  [NSException raise: NSInternalInconsistencyException
+              format: @"Cannot append to a %@ instance.",
+                      NSStringFromClass([self class])];
+}
+
+/* The search value is stored with the wildcard of the operator that
+ * matches it: '*' for GLOB when case matters, '%' for LIKE otherwise. */
+- (void)replaceWildcardsForCaseSensitive:(BOOL)csens
+{
+  NSString *wc = (csens ? @"%" : @"*");
+  NSString *wildcard = (csens ? @"*" : @"%");
+
+  if ([searchValue rangeOfString: wc].location != NSNotFound) {
+    NSMutableString *mvalue = [searchValue mutableCopy];
+
+    [mvalue replaceOccurrencesOfString: wc
+                            withString: wildcard
+                               options: NSLiteralSearch
+                                 range: NSMakeRange(0, [mvalue length])];
+
+    ASSIGN (searchValue, [mvalue makeImmutableCopyOnFail: NO]);
+
+    RELEASE (mvalue);
+  }
+
+  caseSensitive = csens;
+}
+
+/* Every leaf fills its own temporary table, which sums the scores of a
+ * path matched more than once; under an AND the rows already found by
+ * the earlier comparison are carried over so the parent can join them. */
+- (BOOL)buildQueryWithInsert:(NSString *)insert
+{
+  MDKQuery *root = [self rootQuery];
+  MDKQuery *leftSibling = [self leftSibling];
+  NSString *sqlstr;
+
+  sqlstr = [NSString stringWithFormat: @"CREATE TEMP TABLE %@ "
+                                       @"(id INTEGER UNIQUE ON CONFLICT IGNORE, "
+                                       @"path TEXT UNIQUE ON CONFLICT IGNORE, "
+                                       @"words_count INTEGER, "
+                                       @"score REAL); ", destTable];
+  [root appendSQLToPreStatements: sqlstr checkExisting: YES];
+
+  sqlstr = [NSString stringWithFormat: @"CREATE TEMP TRIGGER %@_trigger "
+                                       @"BEFORE INSERT ON %@ "
+                                       @"BEGIN "
+                                       @"UPDATE %@ "
+                                       @"SET score = (score + new.score) "
+                                       @"WHERE id = new.id; "
+                                       @"END;", destTable, destTable, destTable];
+  [root appendSQLToPreStatements: sqlstr checkExisting: YES];
+
+  [root appendSQLToPreStatements: [insert stringByAppendingString: @";"]
+                   checkExisting: NO];
+
+  if (((leftSibling != nil) && (compoundOperator == GMDAndCompoundOperator))
+        || ((leftSibling == nil) && [self hasParentWithCompound: GMDAndCompoundOperator])) {
+    NSMutableString *joinquery = [NSMutableString string];
+
+    [joinquery appendFormat: @"INSERT INTO %@ (id, path, words_count, score) "
+                             @"SELECT "
+                             @"%@.id, "
+                             @"%@.path, "
+                             @"%@.words_count, "
+                             @"%@.score "
+                             @"FROM "
+                             @"%@, %@ "
+                             @"WHERE "
+                             @"%@.id = %@.id; ",
+                             destTable, srcTable, srcTable, 
+                             srcTable, srcTable, srcTable, 
+                             destTable, srcTable, destTable];
+    
+    [root appendSQLToPreStatements: joinquery checkExisting: NO];
+  }
+
+  [root appendSQLToPostStatements: [NSString stringWithFormat: @"DROP TABLE %@", destTable] 
+                    checkExisting: YES];
+  
+  [parentQuery setJoinTable: destTable];
+  
+  status |= BUILT;
+  
+  return [self isBuilt];
+}
+
+@end
+
+
+@implementation MDKAttributeQuery
 
 - (id)initForAttribute:(NSString *)attr
            searchValue:(NSString *)value
@@ -1069,81 +1097,19 @@ enum {
 }
 
 - (void)setTextOperatorForCaseSensitive:(BOOL)csens
-{ 
-  NSString *wc = (csens ? @"%" : @"*");
-  NSString *wildcard = (csens ? @"*" : @"%");
-
+{
   if (operatorType == MDKEqualToOperatorType) {
     ASSIGN (operator, (csens ? @"GLOB" : @"LIKE"));
   } else {
     ASSIGN (operator, (csens ? @"NOT GLOB" : @"NOT LIKE"));
   }
  
-  if ([searchValue rangeOfString: wc].location != NSNotFound) {
-    NSMutableString *mvalue = [searchValue mutableCopy];
-  
-    [mvalue replaceOccurrencesOfString: wc 
-                            withString: wildcard 
-                               options: NSLiteralSearch
-                                 range: NSMakeRange(0, [mvalue length])];
-  
-    ASSIGN (searchValue, [mvalue makeImmutableCopyOnFail: NO]);
-  
-    RELEASE (mvalue);
-  }    
-  
-  caseSensitive = csens;
-}
-
-- (MDKQuery *)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
-{
-  [NSException raise: NSInternalInconsistencyException
-		          format: @"Cannot append to a MDKAttributeQuery instance."];     
-  return nil;
-}
-
-- (void)appendSubquery:(id)query
-      compoundOperator:(MDKCompoundOperator)op
-{
-  [NSException raise: NSInternalInconsistencyException
-		          format: @"Cannot append to a MDKAttributeQuery instance."];     
-}
-
-- (void)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
-                                 attribute:(NSString *)attr
-                               searchValue:(NSString *)value
-                              operatorType:(MDKOperatorType)optype        
-                             caseSensitive:(BOOL)csens
-{
-  [NSException raise: NSInternalInconsistencyException
-		          format: @"Cannot append to a MDKAttributeQuery instance."];     
+  [self replaceWildcardsForCaseSensitive: csens];
 }
 
 - (BOOL)buildQuery
 {
-  MDKQuery *root = [self rootQuery];
-  MDKQuery *leftSibling = [self leftSibling];
-  NSMutableString *sqlstr;
-  
-  sqlstr = [[NSString stringWithFormat: @"CREATE TEMP TABLE %@ "
-                                   @"(id INTEGER UNIQUE ON CONFLICT IGNORE, "
-                                   @"path TEXT UNIQUE ON CONFLICT IGNORE, "
-                                   @"words_count INTEGER, "
-                                   @"score REAL); ", destTable] mutableCopy];
-  
-  [root appendSQLToPreStatements: sqlstr checkExisting: YES];
-
-  sqlstr = [[NSString stringWithFormat: @"CREATE TEMP TRIGGER %@_trigger "
-               @"BEFORE INSERT ON %@ "
-               @"BEGIN "
-               @"UPDATE %@ "
-               @"SET score = (score + new.score) "
-               @"WHERE id = new.id; "
-               @"END;", destTable, destTable, destTable] mutableCopy];
-
-  [root appendSQLToPreStatements: sqlstr checkExisting: YES];
-
-  sqlstr = [NSMutableString string];
+  NSMutableString *sqlstr = [NSMutableString string];
           
   [sqlstr appendFormat: @"INSERT INTO %@ (id, path, words_count, score) "
       @"SELECT "
@@ -1198,39 +1164,7 @@ enum {
                                  searchPaths)];
   }
 
-  [sqlstr appendString: @";"];    
-
-  [root appendSQLToPreStatements: sqlstr checkExisting: NO];
-
-  if (((leftSibling != nil) && (compoundOperator == GMDAndCompoundOperator))
-        || ((leftSibling == nil) && [self hasParentWithCompound: GMDAndCompoundOperator])) {
-    NSMutableString *joinquery = [NSMutableString string];
-
-    [joinquery appendFormat: @"INSERT INTO %@ (id, path, words_count, score) "
-                             @"SELECT "
-                             @"%@.id, "
-                             @"%@.path, "
-                             @"%@.words_count, "
-                             @"%@.score "
-                             @"FROM "
-                             @"%@, %@ "
-                             @"WHERE "
-                             @"%@.id = %@.id; ",
-                             destTable, srcTable, srcTable, 
-                             srcTable, srcTable, srcTable, 
-                             destTable, srcTable, destTable];
-    
-    [root appendSQLToPreStatements: joinquery checkExisting: NO];
-  }
-
-  [root appendSQLToPostStatements: [NSString stringWithFormat: @"DROP TABLE %@", destTable] 
-                    checkExisting: YES];
-  
-  [parentQuery setJoinTable: destTable];
-  
-  status |= BUILT;
-  
-  return [self isBuilt];
+  return [self buildQueryWithInsert: sqlstr];
 }
 
 - (NSString *)description
@@ -1298,11 +1232,6 @@ enum {
 
 @implementation MDKTextContentQuery
 
-- (void)dealloc
-{  
-	[super dealloc];
-}
-
 - (id)initForAttribute:(NSString *)attr
            searchValue:(NSString *)value
           operatorType:(MDKOperatorType)optype
@@ -1335,77 +1264,15 @@ enum {
 }
 
 - (void)setTextOperatorForCaseSensitive:(BOOL)csens
-{ 
-  NSString *wc = (csens ? @"%" : @"*");
-  NSString *wildcard = (csens ? @"*" : @"%");
-  
+{
   ASSIGN (operator, (csens ? @"GLOB" : @"LIKE"));
 
-  if ([searchValue rangeOfString: wc].location != NSNotFound) {
-    NSMutableString *mvalue = [searchValue mutableCopy];
-  
-    [mvalue replaceOccurrencesOfString: wc 
-                            withString: wildcard 
-                               options: NSLiteralSearch
-                                 range: NSMakeRange(0, [mvalue length])];
-  
-    ASSIGN (searchValue, [mvalue makeImmutableCopyOnFail: NO]);
-  
-    RELEASE (mvalue);
-  }    
-  
-  caseSensitive = csens;
-}
-
-- (MDKQuery *)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
-{
-  [NSException raise: NSInternalInconsistencyException
-		          format: @"Cannot append to a MDKTextContentQuery instance."];     
-  return nil;
-}
-
-- (void)appendSubquery:(id)query
-      compoundOperator:(MDKCompoundOperator)op
-{
-  [NSException raise: NSInternalInconsistencyException
-		          format: @"Cannot append to a MDKTextContentQuery instance."];     
-}
-
-- (void)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
-                                 attribute:(NSString *)attr
-                               searchValue:(NSString *)value
-                              operatorType:(MDKOperatorType)optype        
-                             caseSensitive:(BOOL)csens
-{
-  [NSException raise: NSInternalInconsistencyException
-		          format: @"Cannot append to a MDKTextContentQuery instance."];     
+  [self replaceWildcardsForCaseSensitive: csens];
 }
 
 - (BOOL)buildQuery
 {
-  MDKQuery *root = [self rootQuery];
-  MDKQuery *leftSibling = [self leftSibling];  
-  NSMutableString *sqlstr;
-
-  sqlstr = [[NSString stringWithFormat: @"CREATE TEMP TABLE %@ "
-                                   @"(id INTEGER UNIQUE ON CONFLICT IGNORE, "
-                                   @"path TEXT UNIQUE ON CONFLICT IGNORE, "
-                                   @"words_count INTEGER, "
-                                   @"score REAL); ", destTable] mutableCopy];
-  
-  [root appendSQLToPreStatements: sqlstr checkExisting: YES];
-  
-  sqlstr = [[NSString stringWithFormat: @"CREATE TEMP TRIGGER %@_trigger "
-               @"BEFORE INSERT ON %@ "
-               @"BEGIN "
-               @"UPDATE %@ "
-               @"SET score = (score + new.score) "
-               @"WHERE id = new.id; "
-               @"END;", destTable, destTable, destTable] mutableCopy];
-
-  [root appendSQLToPreStatements: sqlstr checkExisting: YES];
-
-  sqlstr = [NSMutableString string];
+  NSMutableString *sqlstr = [NSMutableString string];
 
   if (operatorType == MDKEqualToOperatorType) {
     [sqlstr appendFormat: @"INSERT INTO %@ (id, path, words_count, score) "
@@ -1455,39 +1322,7 @@ enum {
                                  searchPaths)];
   }
 
-  [sqlstr appendString: @";"];    
-
-  [root appendSQLToPreStatements: sqlstr checkExisting: NO];
-
-  if (((leftSibling != nil) && (compoundOperator == GMDAndCompoundOperator))
-        || ((leftSibling == nil) && [self hasParentWithCompound: GMDAndCompoundOperator])) {
-    NSMutableString *joinquery = [NSMutableString string];
-
-    [joinquery appendFormat: @"INSERT INTO %@ (id, path, words_count, score) "
-                             @"SELECT "
-                             @"%@.id, "
-                             @"%@.path, "
-                             @"%@.words_count, "
-                             @"%@.score "
-                             @"FROM "
-                             @"%@, %@ "
-                             @"WHERE "
-                             @"%@.id = %@.id; ",
-                             destTable, srcTable, srcTable, 
-                             srcTable, srcTable, srcTable, 
-                             destTable, srcTable, destTable];
-
-    [root appendSQLToPreStatements: joinquery checkExisting: NO];
-  }
-
-  [root appendSQLToPostStatements: [NSString stringWithFormat: @"DROP TABLE %@", destTable] 
-                    checkExisting: YES];
-  
-  [parentQuery setJoinTable: destTable];
-  
-  status |= BUILT;
-  
-  return [self isBuilt];
+  return [self buildQueryWithInsert: sqlstr];
 }
 
 - (NSString *)description
@@ -1834,55 +1669,6 @@ enum {
   RELEASE (arp);
 }
 
-- (void)removeNode:(FSNode *)node
-{  
-  NSString *catname;
-  NSDictionary *catdict;
-  NSMutableArray *catnodes;
-  NSMutableArray *catscores;
-  NSUInteger index;
-
-  index = NSNotFound;
-  if ([node isValid])
-    {
-      catname = [qmanager categoryNameForNode: node];
-      catdict = [groupedResults objectForKey: catname];        
-      catnodes = [catdict objectForKey: @"nodes"];
-      catscores = [catdict objectForKey: @"scores"];
-
-      index = [catnodes indexOfObject: node];
-    }
-  else
-    {
-      NSUInteger i;
-
-      for (i = 0; i < [categoryNames count]; i++)
-        {
-          catname = [categoryNames objectAtIndex: i];
-          catdict = [groupedResults objectForKey: catname];
-          catnodes = [catdict objectForKey: @"nodes"];
-          catscores = [catdict objectForKey: @"scores"];
-
-          index = [catnodes indexOfObject: node];
-
-          if (index != NSNotFound)
-            break;
-        }              
-    }
-
-  if (index != NSNotFound)
-    {
-      [catnodes removeObjectAtIndex: index];
-      [catscores removeObjectAtIndex: index];      
-
-      if (CHECKDELEGATE (queryDidUpdateResults:forCategories:))
-        {        
-          [delegate queryDidUpdateResults: self 
-                            forCategories: [NSArray arrayWithObject: catname]];
-        }      
-    }  
-}
-
 - (NSDictionary *)groupedResults
 {
   return groupedResults;
@@ -1897,12 +1683,6 @@ enum {
   }
   
   return nil;
-}
-
-- (int)resultsCountForCategory:(NSString *)catname
-{
-  NSArray *catdnodes = [self resultNodesForCategory: catname];
-  return (catdnodes ? [catdnodes count] : 0);
 }
 
 - (void)setReportRawResults:(BOOL)value
@@ -2157,23 +1937,6 @@ enum {
 @end
 
 
-static NSString *path_sep(void)
-{
-  static NSString *separator = nil;
-
-  if (separator == nil) {
-    #if defined(__MINGW32__)
-      separator = @"\\";	
-    #else
-      separator = @"/";	
-    #endif
-
-    RETAIN (separator);
-  }
-
-  return separator;
-}
-
 NSString *MDKSQLForPathsInside(NSString *column, NSArray *paths)
 {
   NSMutableString *sql = [NSMutableString stringWithString: @"("];
@@ -2182,7 +1945,7 @@ NSString *MDKSQLForPathsInside(NSString *column, NSArray *paths)
   for (i = 0; i < [paths count]; i++) {
     NSString *path = [paths objectAtIndex: i];
     NSString *inside = [stringForGlob(path) stringByAppendingFormat: @"%@*",
-                                                                     stringForGlob(path_sep())];
+                                                                     stringForGlob(path_separator())];
 
     [sql appendFormat: @"%@(%@ = '%@' OR %@ GLOB '%@') ",
          (i > 0) ? @"OR " : @"", column, stringForQuery(path),
@@ -2193,18 +1956,3 @@ NSString *MDKSQLForPathsInside(NSString *column, NSArray *paths)
   return sql;
 }
 
-BOOL subPathOfPath(NSString *p1, NSString *p2)
-{
-  NSUInteger l1 = [p1 length];
-  NSUInteger l2 = [p2 length];  
-
-  if ((l1 > l2) || ([p1 isEqual: p2])) {
-    return NO;
-  } else if ([[p2 substringToIndex: l1] isEqual: p1]) {
-    if ([[p2 pathComponents] containsObject: [p1 lastPathComponent]]) {
-      return YES;
-    }
-  }
-
-  return NO;
-}

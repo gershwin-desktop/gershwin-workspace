@@ -27,6 +27,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 
 static NSString *nibName = @"FModuleSize";
 
@@ -36,8 +37,6 @@ static NSString *nibName = @"FModuleSize";
   IBOutlet id controlsBox;
   IBOutlet id popUp;
   IBOutlet id textField;
-  NSInteger index;
-  BOOL used;
 
   NSFileManager *fm;
   unsigned long long size;
@@ -64,24 +63,15 @@ static NSString *nibName = @"FModuleSize";
   self = [super init];
 
   if (self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
+    if (FModuleLoadControls(nibName, self, &controlsBox, &win) == NO) {
       DESTROY (self);
       return self;
     }
 
-    RETAIN (controlsBox);
-    RELEASE (win);
-
-    used = NO;
-    index = 0;
-    
     [textField setStringValue: @""];
 
     /* Internationalization */    
-    [popUp removeAllItems];
-    [popUp insertItemWithTitle: NSLocalizedString(@"greater than", @"") atIndex: 0];
-    [popUp insertItemWithTitle: NSLocalizedString(@"less than", @"") atIndex: 1];
-    [popUp selectItemAtIndex: 0]; 
+    FModuleSetPopUpTitles(popUp, [NSArray arrayWithObjects: @"greater than", @"less than", nil]);
   }
   
 	return self;
@@ -129,26 +119,6 @@ static NSString *nibName = @"FModuleSize";
   return NSLocalizedString(@"size", @"");
 }
 
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
-}
-
 - (NSDictionary *)searchCriteria
 {
   NSString *str = [textField stringValue];
@@ -181,25 +151,6 @@ static NSString *nibName = @"FModuleSize";
     return (how == GREATER) ? YES : NO;    
   } 
 
-  return NO;
-}
-
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module
-{
-  NSInteger i1 = [self index];
-  NSInteger i2 = [module index];
-
-  if (i1 < i2) {
-    return NSOrderedAscending;
-  } else if (i1 > i2) {
-    return NSOrderedDescending;
-  } 
-
-  return NSOrderedSame;
-}
-
-- (BOOL)reliesOnModDate
-{
   return NO;
 }
 

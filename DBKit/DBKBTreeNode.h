@@ -58,6 +58,8 @@
 
 - (void)setLoaded;
 
+/* Reads the node's keys and subnodes from the tree's file unless they
+ * are loaded already. */
 - (void)loadNodeData;
 
 /** we use BOOL so not to conflict with the signature of NSBundle's unload */

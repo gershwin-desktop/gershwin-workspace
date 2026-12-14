@@ -73,24 +73,17 @@
   /* Bumped on every launch state change, so a window scan started before
    * it cannot apply what it saw to a launch it was not looking at. */
   unsigned long launchGeneration;
-  BOOL launching;
   BOOL apphidden;  
-  BOOL appactive;  
-  float dissFract;
   int minimumLaunchClicks;
     
-  NSColor *darkerColor;
   NSColor *highlightColor;
-  NSImage *highlightImage;
-  BOOL useHligtImage;
     
   NSImage *dragIcon;
   BOOL isDndSourceIcon;
 
   /* The flash before springing open inverts the highlight the icon has
    * while the drag rests on it. */
-  BOOL springFlashing;
-  BOOL springRestingLit;
+  FSNSpringFlash springFlash;
 
   /* How a folder kept in the Dock shows its stack. */
   DockStackViewStyle stackViewStyle;
@@ -149,6 +142,8 @@
 - (void)setTrashIcon:(BOOL)value;
 
 - (void)setTrashFull:(BOOL)value;
+/* Sets it from what the trash holds. */
+- (void)updateTrashFull;
 
 - (BOOL)isTrashIcon;
 
@@ -174,8 +169,6 @@
  * icon back to its own size.  Both at once, because the Dock changes them
  * together for every frame of the magnification. */
 - (void)setMagnifiedIconSize:(CGFloat)size frame:(NSRect)frame;
-
-- (CGFloat)magnifiedIconSize;
 
 - (void)setDocked:(BOOL)value;
 
@@ -205,8 +198,6 @@
 
 - (BOOL)hasVisibleWindows;
 
-- (void)refreshLaunchedState;
-
 /* Refresh the launched/pid state asynchronously: the X window scans run on a
  * worker thread (they do synchronous X round-trips that would block the main
  * thread and wedge the app), and the resulting state changes are applied back
@@ -221,17 +212,11 @@
 
 - (void)setAppHidden:(BOOL)value;
 
-- (BOOL)isAppHidden;
-
 - (void)animateLaunch;
 
 - (void)_bounceTimerFired:(NSTimer *)timer;
 
 - (void)setHighlightColor:(NSColor *)color;
-
-- (void)setHighlightImage:(NSImage *)image;
-
-- (void)setUseHlightImage:(BOOL)value;
 
 - (void)setIsDndSourceIcon:(BOOL)value;
 
@@ -247,12 +232,9 @@
 - (void)setBadgeCount:(int64_t)count;
 - (int64_t)badgeCount;
 - (void)setCountVisible:(BOOL)visible;
-- (BOOL)isCountVisible;
 - (void)setProgressValue:(double)value;
 - (double)progressValue;
 - (void)setProgressVisible:(BOOL)visible;
-- (BOOL)isProgressVisible;
 - (void)setUrgent:(BOOL)value;
-- (BOOL)isUrgent;
 
 @end

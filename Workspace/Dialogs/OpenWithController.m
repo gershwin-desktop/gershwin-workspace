@@ -173,8 +173,13 @@
             }
           else
             {
-              [args addObjectsFromArray:selpaths];
-              [NSTask launchedTaskWithLaunchPath: command arguments: args];
+              [args insertObject: command atIndex: 0];
+              [args addObjectsFromArray: selpaths];
+              if ([GWDetachedCommand launchArguments: args] == NO)
+                {
+                  NSRunAlertPanel(NULL, NSLocalizedString(@"No executable found!", @""),
+                                  NSLocalizedString(@"OK", @""), NULL, NULL);
+                }
             }
         }
       else

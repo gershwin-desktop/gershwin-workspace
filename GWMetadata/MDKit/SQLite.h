@@ -31,6 +31,14 @@
 #include <sqlite3.h>
 #undef id
 
+/* Steps a statement once, waiting out a database another process holds busy
+ * for at most 100 seconds. */
+int SQLiteStepWaitingIfBusy(sqlite3_stmt *stmt);
+
+/* The value of a column of the current row: an NSNumber, NSString or NSData,
+ * or nil for NULL. */
+id SQLiteColumnValue(sqlite3_stmt *stmt, int column);
+
 @class SQLitePreparedStatement;
 
 @interface SQLite: NSObject 
@@ -40,18 +48,8 @@
   NSFileManager *fm;   
 }
 
-+ (id)handlerForDbAtPath:(NSString *)path
-                   isNew:(BOOL *)isnew;
-
-- (id)initForDbAtPath:(NSString *)path
-                isNew:(BOOL *)isnew;
-
 - (BOOL)opendbAtPath:(NSString *)path
                isNew:(BOOL *)isnew;
-
-- (BOOL)attachDbAtPath:(NSString *)path
-              withName:(NSString *)name
-                 isNew:(BOOL *)isnew;
 
 - (void)closeDb;
 
@@ -64,12 +62,6 @@
 - (NSArray *)resultsOfQuery:(NSString *)query;
 
 - (int)getIntEntry:(NSString *)query;
-
-- (float)getFloatEntry:(NSString *)query;
-
-- (NSString *)getStringEntry:(NSString *)query;
-
-- (NSData *)getBlobEntry:(NSString *)query;
 
 - (BOOL)createFunctionWithName:(NSString *)fname
                 argumentsCount:(int)nargs
@@ -91,12 +83,6 @@
 - (NSArray *)resultsOfQueryWithStatement:(SQLitePreparedStatement *)statement;
 
 - (int)getIntEntryWithStatement:(SQLitePreparedStatement *)statement;
-
-- (float)getFloatEntryWithStatement:(SQLitePreparedStatement *)statement;
-
-- (NSString *)getStringEntryWithStatement:(SQLitePreparedStatement *)statement;
-
-- (NSData *)getBlobEntryWithStatement:(SQLitePreparedStatement *)statement;
 
 @end
 

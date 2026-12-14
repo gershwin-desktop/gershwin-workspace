@@ -24,52 +24,19 @@
 
 #include <AppKit/AppKit.h>
 #include "AbiwordExtractor.h"
+#include "../ExtractorXMLText.h"
 
-#define MAXFSIZE 600000
-#define WORD_MAX 40
-
-static char *style = "<xsl:stylesheet "
-                      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\" "
-                      "version=\"1.0\"> "
-                      "<xsl:output method=\"text\"/> "
-                      "</xsl:stylesheet>";
 
 
 @implementation AbiwordExtractor
-
-- (void)dealloc
-{
-  RELEASE (extensions);
-  RELEASE (skipSet);
-  RELEASE (stylesheet);
-
-	[super dealloc];
-}
 
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {    
-    NSData *data = [NSData dataWithBytes: style length: strlen(style)];
-    GSXMLParser *parser = [GSXMLParser parserWithData: data];
-
-    [parser parse];
-    ASSIGN (stylesheet, [parser document]);
-    
     fm = [NSFileManager defaultManager];
-    
-    ASSIGN (extensions, ([NSArray arrayWithObjects: @"abw", nil]));
 
-    skipSet = [NSMutableCharacterSet new];    
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet controlCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet illegalCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet punctuationCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet symbolCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet decimalDigitCharacterSet]];
-    [skipSet formUnionWithCharacterSet: [NSCharacterSet characterSetWithCharactersInString: @"+-=<>&@$*%#\"\'^`|~_/\\"]];
-  
     extractor = extr;
   }
 
@@ -78,7 +45,7 @@ static char *style = "<xsl:stylesheet "
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObjects: @"abw", nil];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -86,11 +53,8 @@ static char *style = "<xsl:stylesheet "
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    return ([extensions containsObject: ext]);  
-  }
-  
-  return NO;
+  return ExtractorCanReadWhole(testdata, attributes)
+         && [[self pathExtensions] containsObject: ext];
 }
 
 - (BOOL)extractMetadataAtPath:(NSString *)path
@@ -101,7 +65,7 @@ static char *style = "<xsl:stylesheet "
   NSMutableDictionary *mddict = [NSMutableDictionary dictionary];  
   GSXMLParser *parser = [GSXMLParser parserWithContentsOfFile: path];
   GSXMLDocument *doc = nil;
-  NSString *contents = nil;
+  NSDictionary *words = nil;
   NSDictionary *attrsdict = nil;
   BOOL success = NO;
   
@@ -114,47 +78,11 @@ static char *style = "<xsl:stylesheet "
       [mddict setObject: attrsdict forKey: @"attributes"];
     }
     
-    doc = [doc xsltTransform: stylesheet];
+    doc = [doc xsltTransform: ExtractorTextStylesheet()];
     
-    contents = [doc description];
-
-    if (contents && [contents length]) {
-      NSScanner *scanner = [NSScanner scannerWithString: contents];
-      SEL scanSel = @selector(scanUpToCharactersFromSet:intoString:);
-      IMP scanImp = [scanner methodForSelector: scanSel];
-      NSMutableDictionary *wordsDict = [NSMutableDictionary dictionary];
-      NSCountedSet *wordset = [[NSCountedSet alloc] initWithCapacity: 1];
-      unsigned long wcount = 0;
-      NSString *word;
-
-      if ([scanner scanString: @"<?xml" intoString: NULL]) {
-        if ([scanner scanUpToString: @"?>" intoString: NULL]) {
-          [scanner scanString: @"?>" intoString: NULL];
-        }
-      }
-
-      [scanner setCharactersToBeSkipped: skipSet];
-
-      while ([scanner isAtEnd] == NO) {        
-        (*scanImp)(scanner, scanSel, skipSet, &word);
-
-        if (word) {
-          unsigned wl = [word length];
-
-          if ((wl > 3) && (wl < WORD_MAX)) { 
-            [wordset addObject: word];
-          }
-
-          wcount++;
-        }
-      }
-
-      [wordsDict setObject: wordset forKey: @"wset"];
-      RELEASE (wordset);
-      [wordsDict setObject: [NSNumber numberWithUnsignedLong: wcount] 
-                    forKey: @"wcount"];
-
-      [mddict setObject: wordsDict forKey: @"words"];
+    words = ExtractorWordsOfText(doc);
+    if (words) {
+      [mddict setObject: words forKey: @"words"];
     }
   }
             
@@ -199,14 +127,8 @@ static char *style = "<xsl:stylesheet "
           [attributes setObject: [contrs description]
                          forKey: @"GSMDItemContributors"];
 
-        } else if ([attrname isEqual: @"dc.subject"]) {
-
-
         } else if ([attrname isEqual: @"dc.creator"]) {
           [attributes setObject: ndcont forKey: @"GSMDItemCreator"];
-
-        } else if ([attrname isEqual: @"dc.type"]) {
-
 
         } else if ([attrname isEqual: @"dc.language"]) {
           NSArray *langs = [ndcont componentsSeparatedByString: @" "];

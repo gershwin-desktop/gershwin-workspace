@@ -3,3 +3,20 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
 # The protocol of the search modules, shared with the Finder that loads them.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder/Modules
+
+# The annotation search reaches ddbd through DBKit's daemon functions.
+ADDITIONAL_INCLUDE_DIRS += -I../../DBKit
+ADDITIONAL_LIB_DIRS += -L../../DBKit/$(GNUSTEP_OBJ_DIR)
+
+# It finds the search modules through FSNode's bundle functions.  Windows
+# keeps the framework's import library apart, and libFSNode needs
+# libGSMetadata, which a from-source build has not installed yet.
+ADDITIONAL_INCLUDE_DIRS += -I../../FSNode
+ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current \
+                       -L../../FSNode/FSNode.framework/Versions/Current/$(GNUSTEP_TARGET_LDIR) \
+                       -L../../FSNode/FSNode.framework \
+                       -L../../GSMetadata/obj
+ADDITIONAL_TOOL_LIBS += -lGSMetadata
+
+# Link the in-tree libraries, not their installed copies.
+include ../../InTreeLibraries.make

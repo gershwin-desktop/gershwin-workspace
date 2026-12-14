@@ -6,9 +6,11 @@
 
 #import "GWSearchBar.h"
 #import "AppearanceMetrics.h"
+#import "GWPushButton.h"
 #import "GWViewerChrome.h"
 #import "FindModuleView.h"
 #import "FinderModulesProtocol.h"
+#import "FSNFunctions.h"
 
 /* The row with the scope, as high as a small button and its margins. */
 static const CGFloat kScopeRowHeight = 30.0;
@@ -28,6 +30,7 @@ static const NSTimeInterval kTypingDelay = 0.6;
 static NSString *const kModuleOrder[] = {
   @"FModuleKind",     @"FModuleModDate", @"FModuleCrDate", @"FModuleName",  @"FModuleSize",
   @"FModuleContents", @"FModuleLabel",   @"FModuleTags",   @"FModuleOwner", @"FModuleAnnotations",
+  @"FModuleAttribute",
 };
 
 /* Every search module bundle, loaded once; each bar makes instances of
@@ -35,7 +38,6 @@ static NSString *const kModuleOrder[] = {
 static NSArray *moduleClasses(void)
 {
   static NSMutableArray *classes = nil;
-  NSFileManager *fm = [NSFileManager defaultManager];
   NSString *dir;
   NSMutableDictionary *byName;
   NSUInteger i;
@@ -45,23 +47,12 @@ static NSArray *moduleClasses(void)
   }
   classes = [NSMutableArray new];
   byName = [NSMutableDictionary dictionary];
-  for (dir in NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSAllDomainsMask, YES)) {
-    NSString *bundles = [dir stringByAppendingPathComponent:@"Bundles"];
-    NSString *entry;
+  for (dir in FSNLibraryBundlesWithExtension(@"finder")) {
+    Class c = [[NSBundle bundleWithPath:dir] principalClass];
 
-    for (entry in [fm directoryContentsAtPath:bundles]) {
-      NSBundle *b;
-      Class c;
-
-      if ([[entry pathExtension] isEqual:@"finder"] == NO) {
-        continue;
-      }
-      b = [NSBundle bundleWithPath:[bundles stringByAppendingPathComponent:entry]];
-      c = [b principalClass];
-      if (c != Nil && [c conformsToProtocol:@protocol(FinderModulesProtocol)] &&
-          [byName objectForKey:NSStringFromClass(c)] == nil) {
-        [byName setObject:c forKey:NSStringFromClass(c)];
-      }
+    if (c != Nil && [c conformsToProtocol:@protocol(FinderModulesProtocol)] &&
+        [byName objectForKey:NSStringFromClass(c)] == nil) {
+      [byName setObject:c forKey:NSStringFromClass(c)];
     }
   }
   for (i = 0; i < sizeof(kModuleOrder) / sizeof(kModuleOrder[0]); i++) {
@@ -146,14 +137,9 @@ static NSArray *moduleClasses(void)
 
 - (NSButton *)buttonWithTitle:(NSString *)title action:(SEL)sel
 {
-  NSButton *b = [[[NSButton alloc] initWithFrame:NSZeroRect] autorelease];
+  NSButton *b = GWPushButton(title, self, sel, NSZeroRect);
 
-  [b setButtonType:NSMomentaryPushInButton];
-  [b setBezelStyle:NSRoundedBezelStyle];
   [b setFont:METRICS_FONT_SYSTEM_REGULAR_11];
-  [b setTitle:title];
-  [b setTarget:self];
-  [b setAction:sel];
   [b sizeToFit];
   [b setFrameSize:NSMakeSize([b frame].size.width + kMargin, METRICS_BUTTON_SMALL_HEIGHT + 3)];
   return b;
@@ -207,7 +193,6 @@ static NSArray *moduleClasses(void)
       id m = [[c alloc] initInterface];
 
       if (m != nil) {
-        [m setInUse:NO];
         [modules addObject:m];
         RELEASE(m);
       }
@@ -338,7 +323,10 @@ static NSArray *moduleClasses(void)
   for (i = 0; i < [rowViews count]; i++) {
     NSBox *box = [[rowViews objectAtIndex:i] mainBox];
 
-    [box setFrameOrigin:NSMakePoint(kMargin, kScopeRowHeight + i * [self rowHeight])];
+    /* A row is as wide as the bar, so a criterion with more controls
+     * (the metadata row) has the room for them. */
+    [box setFrame:NSMakeRect(kMargin, kScopeRowHeight + i * [self rowHeight],
+                             NSWidth(b) - 2 * kMargin, NSHeight([box frame]))];
   }
   [self setNeedsDisplay:YES];
 }
@@ -442,12 +430,25 @@ static NSArray *moduleClasses(void)
   return nil;
 }
 
+/* A module is in use while a row shows it: each criterion once. */
+- (BOOL)isModuleUsed:(id)module
+{
+  FindModuleView *row;
+
+  for (row in rowViews) {
+    if ([row module] == module) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 - (id)firstUnusedModule
 {
   id m;
 
   for (m in modules) {
-    if ([m used] == NO) {
+    if ([self isModuleUsed:m] == NO) {
       return m;
     }
   }
@@ -458,7 +459,6 @@ static NSArray *moduleClasses(void)
 {
   FindModuleView *row = [[FindModuleView alloc] initWithDelegate:self];
 
-  [module setInUse:YES];
   [row setModule:module];
   return row;
 }
@@ -525,7 +525,6 @@ static NSArray *moduleClasses(void)
 
 - (void)removeModule:(id)aview
 {
-  [[aview module] setInUse:NO];
   [[aview mainBox] removeFromSuperview];
   [rowViews removeObjectIdenticalTo:aview];
   [self rowsDidChange];
@@ -545,8 +544,6 @@ static NSArray *moduleClasses(void)
   if (module == nil || module == [aview module]) {
     return;
   }
-  [[aview module] setInUse:NO];
-  [module setInUse:YES];
   [aview setModule:module];
   [self rowsDidChange];
   [self reportCriteria];
@@ -576,7 +573,6 @@ static NSArray *moduleClasses(void)
   FindModuleView *row;
 
   for (row in rowViews) {
-    [[row module] setInUse:NO];
     [[row mainBox] removeFromSuperview];
   }
   [rowViews removeAllObjects];
@@ -584,7 +580,7 @@ static NSArray *moduleClasses(void)
     NSString *name = [r objectForKey:GWSearchRowModuleKey];
     id module = [self moduleOfClass:name];
 
-    if (module == nil || [module used]) {
+    if (module == nil || [self isModuleUsed:module]) {
       continue;
     }
     /* The modules show dates as calendar dates. */

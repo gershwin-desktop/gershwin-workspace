@@ -1,0 +1,32 @@
+#!/usr/bin/env run_uitest
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# File > Close Window closes the frontmost folder window also when no folder
+# window is key, as when the window manager has not given it the focus yet
+# or the Desktop has it.  It used to take the first window Workspace ever
+# made instead, which could be a helper window without a title, and left the
+# folder window open.
+#
+# Run with: run_uitest Tests/close_window_without_key.uitest
+activate application "Workspace"
+
+# An older folder window behind the one to close: Close Window must not take
+# it just because Workspace made it first.
+select menu "File/New Workspace Window"
+select menu "Go/Applications"
+wait until window "Applications" timeout 10s
+select menu "File/New Workspace Window"
+select menu "Go/Documents"
+wait until window "Documents"
+select menu "File/Find"
+wait until button "Save" timeout 20s
+
+activate xwindow "Desktop"
+select menu "File/Close Window"
+wait until not exists button "Save"
+assert window "Applications"
+
+close window "Applications"
+wait until not exists window "Applications"
+
+log "Close Window closes the frontmost folder window when the Desktop is key"

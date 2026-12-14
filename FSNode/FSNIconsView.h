@@ -114,6 +114,9 @@ extern const int FSNMaxLabelTextSize;
   // How deep the current layout pass has re-entered itself
   NSUInteger _tileDepth;
 
+  // The visible size the last layout pass was for
+  NSSize _tiledVisibleSize;
+
   NSImage *backgroundImage;  // Background image for spatial views
 
   FSNodeRep *fsnodeRep;
@@ -179,10 +182,6 @@ extern const int FSNMaxLabelTextSize;
 - (void)setWrapsLabels:(BOOL)flag;
 - (BOOL)wrapsLabels;
 
-/* Gives an icon made after these options were set the view's options; for
- * subclasses that make their icons themselves. */
-- (void)applyOptionsToIcon:(FSNIcon *)icon;
-
 /* Show Icon Preview: image files drawn as a thumbnail, on by default. */
 - (void)setShowsIconPreview:(BOOL)flag;
 - (BOOL)showsIconPreview;
@@ -215,13 +214,14 @@ extern const int FSNMaxLabelTextSize;
 - (void)layoutIcons;
 
 /* Whether this view honors saved (.DS_Store/fdLocation) icon positions.
- * YES for position-honoring views (desktop, spatial); NO for the browser
- * icon view, which always auto-grids and reflows to the current width. */
+ * YES, the default, for the desktop and the icon view of folder windows,
+ * Spatial and Browsing alike, as Finder keeps icon positions per folder.  A
+ * view that answers NO always auto-grids and reflows to the current width. */
 - (BOOL)honorsSavedPositions;
 
 /* Map an icon CENTER in this view's coordinates <-> a DS_Store iloc
  * (top-left) center.  The base view is bottom-left and flips about the
- * reference height; a flipped (spatial) view overrides both to the identity. */
+ * reference height; for a flipped (folder window) view both are the identity. */
 - (NSPoint)ilocCenterForViewCenter:(NSPoint)center;
 - (NSPoint)viewCenterForIlocCenter:(NSPoint)iloc;
 
@@ -241,7 +241,6 @@ extern const int FSNMaxLabelTextSize;
 
 /* Placement direction access (used by Clean Up virtual grid) */
 - (void)setPlacementDirection:(FSNPlacementDirection)direction;
-- (FSNPlacementDirection)placementDirection;
 
 /* Override point for subclasses to provide a custom grid origin.
  * Default: (X_MARGIN, viewHeight - Y_MARGIN).  The desktop subclass
@@ -315,6 +314,11 @@ extern const int FSNMaxLabelTextSize;
    operation has run and the watcher reports them. */
 - (void)recordDropPositionsForFiles:(NSArray *)names atPoint:(NSPoint)winPoint;
 
+/* Duplicate the files of icons in this view's folder, each copy placed at
+   the view center in points with the same index - an Option-drag let go in
+   the icons' own window.  The originals stay where they are. */
+- (void)duplicateIcons:(NSArray *)icons toCenterPoints:(NSArray *)points;
+
 /* Whether a window of another application lies under the pointer, which ends
    a free-position icon move the same way one of our own windows does.  AppKit
    cannot tell ([NSApp windows] knows only our own windows, and the X11
@@ -333,6 +337,10 @@ extern const int FSNMaxLabelTextSize;
    unless Shift or Command start a band that extends it.  A right click there does the same before its
    menu opens, so the menu acts on what the user sees selected. */
 - (void)selectNothingForBackgroundEvent:(NSEvent *)theEvent;
+
+/* What else a background click that left nothing selected ends: name
+   editing, here. */
+- (void)backgroundClickClearedSelection;
 
 /* The icon whose image or name is under the point (window coordinates) -
    the part of an icon a click hits - or nil for the background. */
@@ -354,7 +362,7 @@ extern const int FSNMaxLabelTextSize;
 - (void)animateIconsFromOldFrames:(NSDictionary *)oldFrames;
 
 /* Persist the auto-assigned positions of icons just added to an open window
- * (call after -tile).  Honor-gated and empty-safe; browser views no-op. */
+ * (call after -tile).  Honor-gated and empty-safe; a reflowing view no-ops. */
 - (void)persistStoredPositionsForIcons:(NSArray *)iconList;
 
 // DS_Store tag colors and comments support
@@ -364,59 +372,26 @@ extern const int FSNMaxLabelTextSize;
 @end
 
 
-@interface FSNIconsView (NodeRepContainer)
+@interface FSNIconsView (NodeRepContainer) <FSNodeRepContainer>
 
-- (void)showContentsOfNode:(FSNode *)anode;
-- (NSDictionary *)readNodeInfo;
-- (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk;
-- (void)reloadContents;
-- (void)reloadFromNode:(FSNode *)anode;
-- (FSNode *)baseNode;
-- (FSNode *)shownNode;
-- (BOOL)isSingleNode;
-- (BOOL)isShowingNode:(FSNode *)anode;
-- (BOOL)isShowingPath:(NSString *)path;
-- (void)sortTypeChangedAtPath:(NSString *)path;
-- (void)nodeContentsWillChange:(NSDictionary *)info;
-- (void)nodeContentsDidChange:(NSDictionary *)info;
-- (void)watchedPathChanged:(NSDictionary *)info;
+/* The class of the icons this view shows its items with; subclasses whose
+ * icons look or behave differently return their own. */
+- (Class)iconClass;
+
+/* A new icon of iconClass for anode, in the view's options; the caller owns
+ * it. */
+- (FSNIcon *)newIconForNode:(FSNode *)anode;
+
 /* Selects the items a file operation brought into the folder shown. */
 - (void)selectItemsBroughtInBy:(NSDictionary *)opinfo;
-- (void)setShowType:(FSNInfoType)type;
-- (void)setExtendedShowType:(NSString *)type;
-- (FSNInfoType)showType;
-- (void)setIconSize:(int)size;
-- (int)iconSize;
-- (void)setLabelTextSize:(int)size;
-- (int)labelTextSize;
 - (void)setIconPosition:(NSCellImagePosition)pos;
 - (NSCellImagePosition)iconPosition;
-- (void)updateIcons;
-- (id)repOfSubnode:(FSNode *)anode;
-- (id)repOfSubnodePath:(NSString *)apath;
-- (id)addRepForSubnode:(FSNode *)anode;
-- (id)addRepForSubnodePath:(NSString *)apath;
-- (void)removeRepOfSubnode:(FSNode *)anode;
-- (void)removeRepOfSubnodePath:(NSString *)apath;
-- (void)removeRep:(id)arep;
-- (void)unloadFromNode:(FSNode *)anode;
-- (void)repSelected:(id)arep;
-- (void)unselectOtherReps:(id)arep;
-- (void)selectReps:(NSArray *)reps;
-- (void)selectRepsOfSubnodes:(NSArray *)nodes;
-- (void)selectRepsOfPaths:(NSArray *)paths;
-- (void)selectAll;
 - (void)selectAll:(id)sender;
-- (void)scrollSelectionToVisible;
-- (NSArray *)reps;
 
 /* YES while the selection is to be drawn in the inactive style, grey instead of
  * the selection color: the view keeps its selection while another window has
  * the focus (the Desktop, once a folder is open). Never, by default. */
 - (BOOL)drawsSelectionInactive;
-- (NSArray *)selectedReps;
-- (NSArray *)selectedNodes;
-- (NSArray *)selectedPaths;
 
 /* One NSDictionary per selected icon, each with @"path" (NSString),
    @"rect" (NSValue-wrapped NSRect, the icon graphic's own on-screen rect -
@@ -456,27 +431,10 @@ extern const int FSNMaxLabelTextSize;
    way of finding the label - may already be gone. */
 - (void)showNameEditor;
 
-- (void)selectionDidChange;
-
-- (void)checkLockedReps;
-- (void)setSelectionMask:(FSNSelectionMask)mask;
-- (FSNSelectionMask)selectionMask;
-- (void)openSelectionInNewViewer:(BOOL)newv;
-- (void)restoreLastSelection;
-- (void)setLastShownNode:(FSNode *)anode;
-- (BOOL)needsDndProxy;
-- (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
-- (BOOL)validatePasteOfFilenames:(NSArray *)names
-                       wasCut:(BOOL)cut;
-- (void)setBackgroundColor:(NSColor *)acolor;
-- (NSColor *)backgroundColor;
 - (void)setBackgroundImage:(NSImage *)image;
 - (NSImage *)backgroundImage;
 /* Where the background picture is drawn: its natural size at the top left. */
 - (NSRect)backgroundImageRect;
-- (void)setTextColor:(NSColor *)acolor;
-- (NSColor *)textColor;
-- (NSColor *)disabledTextColor;
 
 @end
 
@@ -488,6 +446,23 @@ extern const int FSNMaxLabelTextSize;
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender;
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender;
+
+/* What a drop of the dragged paths into the shown folder does with the
+   keys held now (see FSNFolderDropOperation).  The view becomes a drag
+   target when they may go there, and remembers the answer for the drop.
+   A drag between Workspace windows offers every operation, so the keys
+   decide; the desktop asks the same of its own view. */
+- (NSDragOperation)negotiateDropOfPaths:(NSArray *)sourcePaths;
+
+/* The operation of the drop under way for the keys held now, which may have
+   changed since it was negotiated; NSDragOperationNone when the view is not
+   a drag target. */
+- (NSDragOperation)renegotiateDrop;
+
+/* The file operation the drop of files from source performs, as last
+   negotiated: files from the trash are put back. */
+- (NSString *)fileOperationForDropFromPath:(NSString *)source;
+
 
 - (BOOL)prepareForDragOperation:(id <NSDraggingInfo>)sender;
 

@@ -46,6 +46,19 @@ main(void)
   PASS(GWProcessNameMatches(@"SystemPreferenc", @"SystemXPreferences", 15) == NO,
        "a truncated name still has to be the start of the application name");
 
+#if defined(__linux__)
+  /* --- the process table scan by name finds this test and nothing for a
+   * name no process has --- */
+  {
+    GWProcessMonitor *monitor = [GWProcessMonitor sharedMonitor];
+
+    PASS([monitor processNamedAlive: @"t_DockBounceLiveness"],
+         "a running process is found by its name");
+    PASS([monitor processNamedAlive: @"no-such-process-name"] == NO,
+         "a name no process has is not alive");
+  }
+#endif
+
   [arp release];
   return 0;
 }

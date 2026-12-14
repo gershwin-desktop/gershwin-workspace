@@ -44,27 +44,6 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
 }
 
 /**
- * Result object for mount operations
- */
-@interface VolumeMountResult : NSObject
-{
-  BOOL success;
-  NSString *mountPoint;
-  NSString *errorMessage;
-  int processId;
-}
-
-@property (nonatomic, assign) BOOL success;
-@property (nonatomic, copy) NSString *mountPoint;
-@property (nonatomic, copy) NSString *errorMessage;
-@property (nonatomic, assign) int processId;
-
-+ (VolumeMountResult *)successWithPath:(NSString *)path pid:(int)pid;
-+ (VolumeMountResult *)failureWithError:(NSString *)error;
-
-@end
-
-/**
  * VolumeManager handles mounting and unmounting of disk images and archives
  */
 @interface VolumeManager : NSObject
@@ -87,6 +66,13 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
 + (BOOL)isDiskImageMount:(NSString *)path;
 
 /**
+ * Shows a disk image just mounted at mountPoint on the desktop and posts
+ * its MountOperation change notice, both on the main thread whatever
+ * thread calls.
+ */
+- (void)announceDiskImageMountedAt:(NSString *)mountPoint;
+
+/**
  * Mount a DMG file and return the mount point path
  */
 - (NSString *)mountDMGFile:(NSString *)dmgPath;
@@ -102,17 +88,23 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
 - (NSString *)mountFuseisoImage:(NSString *)imagePath;
 
 /**
- * Asynchronous variants of the two mount methods above: the mount itself -
- * launching the helper tool and waiting for it to attach, which alone can
- * take up to roughly ten seconds - runs on a background thread instead of
- * the caller's, so a caller on the main thread (typically reacting to a
- * double-click) stays responsive. selector is sent to target on the main
- * thread once mounting finishes, with the resulting mount point as its
- * single argument, or nil if mounting failed (a failure alert has already
- * been shown by then, exactly as the synchronous calls above do).
+ * Whether path, by its extension, is a disk image Workspace mounts:
+ * DMG, ISO/BIN/NRG/IMG/MDF or squashfs/sqsh/sfs.
  */
-- (void)mountDMGFile:(NSString *)dmgPath onMainThread:(id)target selector:(SEL)selector;
-- (void)mountFuseisoImage:(NSString *)imagePath onMainThread:(id)target selector:(SEL)selector;
+- (BOOL)isDiskImageFile:(NSString *)path;
+
+/**
+ * Mounts a disk image with the mount method above for its format, on a
+ * background thread instead of the caller's: launching the helper tool
+ * and waiting for it to attach alone can take up to roughly ten seconds,
+ * and a caller on the main thread (typically reacting to a double-click)
+ * has to stay responsive.  selector is sent to target on the main thread
+ * once mounting finishes, with the resulting mount point as its single
+ * argument, or nil if mounting failed (a failure alert has already been
+ * shown by then, exactly as the synchronous calls above do).  Answers NO,
+ * starting nothing, for a file that is no disk image.
+ */
+- (BOOL)mountImageFile:(NSString *)path onMainThread:(id)target selector:(SEL)selector;
 
 /**
  * Unmount an image file by its path
@@ -123,21 +115,6 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
  * Unmount by mount point path
  */
 - (BOOL)unmountPath:(NSString *)mountPath;
-
-/**
- * Returns YES if darling-dmg is available
- */
-- (BOOL)isDarlingDmgAvailable;
-
-/**
- * Returns YES if apfs-fuse is available
- */
-- (BOOL)isApfsFuseAvailable;
-
-/**
- * Returns YES if fuseiso is available
- */
-- (BOOL)isFuseisoAvailable;
 
 /**
  * Returns YES if AVFS is available
@@ -160,11 +137,6 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
  * - Combined: tar.gz, tar.bz2, tar.xz, tgz, tbz2, txz, etc.
  */
 - (NSString *)openAvfsArchive:(NSString *)archivePath;
-
-/**
- * Get an array of all file extensions supported by AVFS
- */
-- (NSArray *)avfsSupportedExtensions;
 
 /**
  * Unmount all mounted images on shutdown

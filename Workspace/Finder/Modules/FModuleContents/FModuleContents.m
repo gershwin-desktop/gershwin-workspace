@@ -26,27 +26,43 @@
 #import <AppKit/AppKit.h>
 #import <string.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 
-/* Whether "needle" occurs in the first "hlen" bytes of "haystack". Not
- * memmem(): glibc declares it only with _GNU_SOURCE, and MinGW has none. */
-static BOOL containsBytes(const void *haystack, size_t hlen, const void *needle, size_t nlen)
+/* Files are searched this many bytes at a time, so a file of any size
+ * takes the same memory. */
+static const NSUInteger GWContentsReadSize = 65536;
+
+/* How many of the first bytes of "data" are whole UTF-8 characters: a
+ * read can end inside a character, whose remaining bytes come with the
+ * next read. */
+static NSUInteger completeUTF8Length(NSData *data)
 {
-  const unsigned char *h = haystack;
-  const unsigned char *n = needle;
-  size_t i;
+  const unsigned char *b = [data bytes];
+  NSUInteger n = [data length];
+  NSUInteger lead = n;
+  NSUInteger back;
+  NSUInteger need;
 
-  if (nlen == 0) {
-    return YES;
-  }
-  for (i = 0; i + nlen <= hlen; i++) {
-    if (h[i] == n[0] && memcmp(h + i, n, nlen) == 0) {
-      return YES;
+  for (back = 0; back < 4 && back < n; back++) {
+    if ((b[n - 1 - back] & 0xC0) != 0x80) {
+      lead = n - 1 - back;
+      break;
     }
   }
-  return NO;
+  if (lead == n) {
+    return n;
+  }
+  if (b[lead] < 0x80) {
+    need = 1;
+  } else if ((b[lead] & 0xE0) == 0xC0) {
+    need = 2;
+  } else if ((b[lead] & 0xF0) == 0xE0) {
+    need = 3;
+  } else {
+    need = 4;
+  }
+  return (lead + need > n) ? lead : n;
 }
-
-#define MAXFSIZE 600000
 
 static NSString *nibName = @"FModuleContents";
 
@@ -56,12 +72,8 @@ static NSString *nibName = @"FModuleContents";
   IBOutlet id controlsBox;
   IBOutlet id label;
   IBOutlet id textField;
-  NSInteger index;
-  BOOL used;
 
   NSString *searchStr;
-  const char *searchPtr;
-  NSFileManager *fm;
 }
 
 @end
@@ -80,17 +92,11 @@ static NSString *nibName = @"FModuleContents";
   self = [super init];
 
   if (self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
+    if (FModuleLoadControls(nibName, self, &controlsBox, &win) == NO) {
       DESTROY (self);
       return self;
     }
 
-    RETAIN (controlsBox);
-    RELEASE (win);
-
-    used = NO;
-    index = 0;
-    
     searchStr = nil;
     
     [textField setStringValue: @""];
@@ -109,8 +115,6 @@ static NSString *nibName = @"FModuleContents";
 
   if (self) {
     ASSIGN (searchStr, [criteria objectForKey: @"what"]);
-    searchPtr = [searchStr UTF8String];
-    fm = [NSFileManager defaultManager];
   }
   
 	return self;
@@ -118,11 +122,7 @@ static NSString *nibName = @"FModuleContents";
 
 - (void)setControlsState:(NSDictionary *)info
 {
-  NSString *str = [info objectForKey: @"what"];
-  
-  if (str && [str length]) {
-    [textField setStringValue: str];
-  }
+  FModuleShowTextCriteria(info, nil, textField);
 }
 
 - (id)controls
@@ -135,92 +135,87 @@ static NSString *nibName = @"FModuleContents";
   return NSLocalizedString(@"contents", @"");
 }
 
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
-}
-
 - (NSDictionary *)searchCriteria
 {
-  NSString *str = [textField stringValue];
-  
-  if ([str length] != 0) {
-    return [NSDictionary dictionaryWithObject: str forKey: @"what"];
-  }
-
-  return nil;
+  return FModuleTextCriteria(nil, textField);
 }
 
+/* Whether the file contains the search term, compared without case like
+ * any search field. The file is read GWContentsReadSize bytes at a time;
+ * each read is searched together with the end of the one before it, so a
+ * term across two reads is found. Text is read as UTF-8, or as Latin-1
+ * where it is not UTF-8. A file with a NUL in its first 256 bytes is
+ * binary and is not searched. */
 - (BOOL)checkPath:(NSString *)path 
    withAttributes:(NSDictionary *)attributes
 {
+  NSFileHandle *handle;
+  NSMutableData *pending;
+  NSString *tail = @"";
+  BOOL first = YES;
   BOOL contains = NO;
-  
-  if (([attributes fileSize] < MAXFSIZE) 
-            && ([attributes fileType] == NSFileTypeRegular)) {
+
+  if ([attributes fileType] != NSFileTypeRegular) {
+    return NO;
+  }
+  if ([searchStr length] == 0) {
+    return YES;
+  }
+  handle = [NSFileHandle fileHandleForReadingAtPath: path];
+  if (handle == nil) {
+    return NO;
+  }
+  pending = [NSMutableData data];
+  RETAIN (tail);
+  while (contains == NO) {
     CREATE_AUTORELEASE_POOL(pool);
-    NSData *contents = [NSData dataWithContentsOfFile: path];
-    unsigned length = ((contents != nil) ? [contents length] : 0);
-    
-    if (length) {
-      const char *bytesStr = (const char *)[contents bytes];
-      unsigned testlen = ((length < 256) ? length : 256);
-      unsigned i;
-      
-      for (i = 0; i < testlen; i++) {
-        if (bytesStr[i] == 0x00) {
-          RELEASE (pool);
-          return NO; 
-        } 
-      }
-    
-      /* NSData's bytes are not NUL-terminated, so strstr() could walk
-       * past the end of the buffer looking for one; this search is bounded
-       * by explicit lengths on both sides. */
-      contains = containsBytes(bytesStr, length, searchPtr, strlen(searchPtr));
+    NSData *chunk = [handle readDataOfLength: GWContentsReadSize];
+    NSUInteger complete;
+    NSString *text;
+    NSString *window;
+    NSUInteger keep;
+
+    if ([chunk length] == 0) {
+      RELEASE (pool);
+      break;
     }
-    
+    if (first) {
+      NSUInteger probe = MIN([chunk length], (NSUInteger)256);
+
+      first = NO;
+      if (memchr([chunk bytes], 0, probe) != NULL) {
+        RELEASE (pool);
+        break;
+      }
+    }
+    [pending appendData: chunk];
+    complete = completeUTF8Length(pending);
+    text = AUTORELEASE ([[NSString alloc]
+      initWithData: [pending subdataWithRange: NSMakeRange(0, complete)]
+          encoding: NSUTF8StringEncoding]);
+    if (text == nil) {
+      complete = [pending length];
+      text = AUTORELEASE ([[NSString alloc] initWithData: pending
+                                                encoding: NSISOLatin1StringEncoding]);
+    }
+    [pending replaceBytesInRange: NSMakeRange(0, complete) withBytes: NULL length: 0];
+
+    window = [tail stringByAppendingString: text];
+    contains = ([window rangeOfString: searchStr
+                              options: NSCaseInsensitiveSearch].location != NSNotFound);
+    /* Twice the term's length: a match without case can be longer than
+     * the term itself (a capital sharp s is "SS"). */
+    keep = MIN([window length], 2 * [searchStr length]);
+    RELEASE (tail);
+    tail = RETAIN ([window substringFromIndex: [window length] - keep]);
     RELEASE (pool);
   }
-  
+  RELEASE (tail);
+  [handle closeFile];
   return contains;
 }
 
 - (BOOL)readsFileContents
-{
-  return YES;
-}
-
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module
-{
-  NSInteger i1 = [self index];
-  NSInteger i2 = [module index];
-
-  if (i1 < i2) {
-    return NSOrderedAscending;
-  } else if (i1 > i2) {
-    return NSOrderedDescending;
-  } 
-
-  return NSOrderedSame;
-}
-
-- (BOOL)reliesOnModDate
 {
   return YES;
 }

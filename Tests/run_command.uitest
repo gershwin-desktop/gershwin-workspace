@@ -1,0 +1,25 @@
+#!/usr/bin/env run_uitest
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# Tools > Run... starts a typed command line: the command is found on PATH,
+# gets the typed arguments, and the dialog closes once it has started.
+# The command is started detached from Workspace, so this checks the
+# launch path end to end rather than the descriptor handling, which
+# t_GWDetachedCommand covers.
+#
+# Leaves the computer as it was found: the marker file is removed.
+#
+# Run with: run_uitest Tests/run_command.uitest
+activate application "Workspace"
+
+shell "rm -f /tmp/uitest-run-${home}"
+
+select menu "Tools/Run..."
+wait until "Type the command to execute:" timeout 5s
+
+type "touch /tmp/uitest-run-${home}"
+press Return
+
+shell "for i in 1 2 3 4 5 6 7 8 9 10; do test -e /tmp/uitest-run-${home} && exit 0; sleep 0.5; done; exit 1"
+
+shell "rm -f /tmp/uitest-run-${home}"

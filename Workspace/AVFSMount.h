@@ -79,12 +79,6 @@ typedef NS_ENUM(NSInteger, AVFSFileType) {
 - (BOOL)ensureAvfsDaemonRunning;
 
 /**
- * Stop the AVFS daemon (typically called on application shutdown)
- * @return YES if successfully stopped
- */
-- (BOOL)stopAvfsDaemon;
-
-/**
  * Get the AVFS base path (typically ~/.avfs)
  * @return The base path where AVFS is mounted
  */

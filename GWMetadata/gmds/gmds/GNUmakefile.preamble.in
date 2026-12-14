@@ -10,7 +10,7 @@ ADDITIONAL_OBJCFLAGS += -Wall
 ADDITIONAL_CFLAGS += -Wall
 
 # Additional include directories the compiler should search
-ADDITIONAL_INCLUDE_DIRS += -I../../MDKit
+ADDITIONAL_INCLUDE_DIRS += -I../../MDKit -I../../../DBKit
 ADDITIONAL_INCLUDE_DIRS += -I../ @SQLITE_INCLUDE_DIRS@
 
 # Additional LDFLAGS to pass to the linker
@@ -18,3 +18,6 @@ ADDITIONAL_LDFLAGS += @SQLITE_LIB_DIRS@
 
 # ADDITIONAL_TOOL_LIBS +=
 
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../../InTreeLibraries.make

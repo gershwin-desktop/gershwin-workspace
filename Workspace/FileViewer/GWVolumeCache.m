@@ -27,6 +27,14 @@ GWVolumeCacheIsScopedChild(NSString *filename, NSString *directory)
   return [filename hasPrefix:[directory stringByAppendingString:@"/"]];
 }
 
+/* A directory's records are keyed by its standardized, symlink-free path,
+ * so every spelling of one directory finds the same records. */
+static NSString *
+GWVolumeCacheKey(NSString *dirPath)
+{
+  return [[dirPath stringByStandardizingPath] stringByResolvingSymlinksInPath];
+}
+
 @implementation GWVolumeCache
 
 @synthesize cacheFilePath = _cacheFilePath;
@@ -72,9 +80,7 @@ GWVolumeCacheIsScopedChild(NSString *filename, NSString *directory)
 {
   if (!dirPath || !_cacheFilePath) return nil;
 
-  /* Normalise the path for use as a cache key */
-  NSString *key = [[dirPath stringByStandardizingPath] stringByResolvingSymlinksInPath];
-  if (!key) key = dirPath;
+  NSString *key = GWVolumeCacheKey(dirPath);
 
   /* If the cache file doesn't exist, nothing to read */
   if (![self cacheFileExists]) {
@@ -182,8 +188,7 @@ GWVolumeCacheIsScopedChild(NSString *filename, NSString *directory)
 
 - (DSStoreInfo *)readDirectoryInfoForDirectoryPath:(NSString *)dirPath
 {
-  NSString *key = [[dirPath stringByStandardizingPath] stringByResolvingSymlinksInPath];
-  if (!key) key = dirPath;
+  NSString *key = GWVolumeCacheKey(dirPath);
   if (![self cacheFileExists]) return nil;
 
   DSStore *store = [DSStore storeWithPath:_cacheFilePath];
@@ -220,8 +225,7 @@ GWVolumeCacheIsScopedChild(NSString *filename, NSString *directory)
 {
   if (!info || !dirPath || !_cacheFilePath) return NO;
 
-  NSString *key = [[dirPath stringByStandardizingPath] stringByResolvingSymlinksInPath];
-  if (!key) key = dirPath;
+  NSString *key = GWVolumeCacheKey(dirPath);
 
   DSStore *store = [self openOrCreateStore];
   if (!store) return NO;
@@ -233,8 +237,7 @@ GWVolumeCacheIsScopedChild(NSString *filename, NSString *directory)
 {
   if (!info || !dirPath || !_cacheFilePath) return NO;
 
-  NSString *key = [[dirPath stringByStandardizingPath] stringByResolvingSymlinksInPath];
-  if (!key) key = dirPath;
+  NSString *key = GWVolumeCacheKey(dirPath);
 
   DSStore *store = [self openOrCreateStore];
   if (!store) return NO;
@@ -286,8 +289,7 @@ GWVolumeCacheIsScopedChild(NSString *filename, NSString *directory)
 {
   if (!dirPath || !_cacheFilePath) return YES;  /* nothing to remove */
 
-  NSString *key = [[dirPath stringByStandardizingPath] stringByResolvingSymlinksInPath];
-  if (!key) key = dirPath;
+  NSString *key = GWVolumeCacheKey(dirPath);
 
   if (![self cacheFileExists]) return YES;
 
@@ -318,9 +320,6 @@ GWVolumeCacheIsScopedChild(NSString *filename, NSString *directory)
 - (BOOL)writeIconPositions:(NSArray *)positions forDirectoryPath:(NSString *)dirPath
 {
   if (!positions || !dirPath || !_cacheFilePath) return NO;
-
-  NSString *key = [[dirPath stringByStandardizingPath] stringByResolvingSymlinksInPath];
-  if (!key) key = dirPath;
 
   DSStore *store = [self openOrCreateStore];
   if (!store) return NO;

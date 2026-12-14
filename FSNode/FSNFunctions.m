@@ -25,6 +25,7 @@
 
 #include <math.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
@@ -33,6 +34,7 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import "FSNFunctions.h"
+#import "FSNBitmap.h"
 #import "FSNAliasIcon.h"
 #import "GSFileMetadata.h"
 #import <GNUstepGUI/GSTheme.h>
@@ -41,15 +43,11 @@
 #import "FSNodeRep.h"
 #import "FSNode.h"
 
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
+#import "GWFileSystemPath.h"
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
 #endif
 
 static GSFilenameExtensionDisplayMode _displayModeCache = -1;
@@ -313,6 +311,82 @@ BOOL isSubpathOfPath(NSString *p1, NSString *p2)
   return [p2 hasPrefix: prefix];
 }
 
+BOOL isDotFile(NSString *path)
+{
+  NSString *component;
+
+  for (component in [path pathComponents])
+    {
+      if ([component hasPrefix: @"."])
+        {
+          return YES;
+        }
+    }
+  return NO;
+}
+
+BOOL FSNLockDistributedLock(NSDistributedLock *lock)
+{
+  static const NSTimeInterval staleAge = 20.0;
+  static const unsigned retries = 10;
+  unsigned attempt;
+
+  if ([lock tryLock])
+    {
+      return YES;
+    }
+  if ([[lock lockDate] timeIntervalSinceNow] < -staleAge)
+    {
+      /* Another process may break or retake it first; the retries below
+       * settle who holds it. */
+      NS_DURING
+        {
+          [lock breakLock];
+        }
+      NS_HANDLER
+        {
+        }
+      NS_ENDHANDLER
+    }
+  for (attempt = 0; attempt < retries; attempt++)
+    {
+      if ([lock tryLock])
+        {
+          return YES;
+        }
+      usleep(100000);
+    }
+  return NO;
+}
+
+NSArray *FSNBundlesWithExtension(NSString *extension, NSString *directory)
+{
+  NSMutableArray *bundles = [NSMutableArray array];
+  NSString *name;
+
+  for (name in [[NSFileManager defaultManager] directoryContentsAtPath: directory])
+    {
+      if ([[name pathExtension] isEqualToString: extension])
+        {
+          [bundles addObject: [directory stringByAppendingPathComponent: name]];
+        }
+    }
+  return bundles;
+}
+
+NSArray *FSNLibraryBundlesWithExtension(NSString *extension)
+{
+  NSMutableArray *bundles = [NSMutableArray array];
+  NSString *library;
+
+  for (library in NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSAllDomainsMask, YES))
+    {
+      [bundles addObjectsFromArray:
+        FSNBundlesWithExtension(extension, [library stringByAppendingPathComponent: @"Bundles"])];
+    }
+  return bundles;
+}
+
 BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2)
 {
   struct stat s1, s2;
@@ -567,6 +641,9 @@ NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width
   NSCharacterSet *breaks = [NSCharacterSet characterSetWithCharactersInString:@" -_"];
   NSCharacterSet *spaces = [NSCharacterSet whitespaceCharacterSet];
   NSUInteger length = [text length];
+  NSMutableArray *ends;
+  NSUInteger low = 0;
+  NSUInteger high;
   NSUInteger full = 0;
   NSUInteger cut = 0;
   NSUInteger i = 0;
@@ -577,23 +654,41 @@ NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width
     return [NSArray arrayWithObject:text];
   }
 
-  /* How much of the name fills the first line, and the last break within
-   * it; a space ends the line, a hyphen or an underscore stays on it. */
+  /* How much of the name fills the first line.  A longer start of a name
+   * is never narrower, so it is searched for by halves: measuring lays the
+   * text out, and doing it once per character made long names slow. */
+  ends = [NSMutableArray array];
   while (i < length) {
+    i = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:i]);
+    [ends addObject:[NSNumber numberWithUnsignedInteger:i]];
+  }
+  high = [ends count];
+  while (low < high) {
+    NSUInteger mid = (low + high) / 2;
+    NSUInteger end = [[ends objectAtIndex:mid] unsignedIntegerValue];
+
+    if (textFits([text substringToIndex:end], attributes, width)) {
+      full = end;
+      low = mid + 1;
+    }
+    else {
+      high = mid;
+    }
+  }
+
+  /* The last break within it; a space ends the line, a hyphen or an
+   * underscore stays on it.  A space right after the full line still
+   * ends it there. */
+  for (i = 0; i < length && i <= full;) {
     NSUInteger next = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:i]);
     unichar c = [text characterAtIndex:i];
     BOOL isBreak = (i > 0 && [breaks characterIsMember:c]);
     BOOL isSpace = [spaces characterIsMember:c];
 
-    /* All before this character has been seen to fit. */
     if (isBreak && isSpace) {
       cut = i;
     }
-    if (textFits([text substringToIndex:next], attributes, width) == NO) {
-      break;
-    }
-    full = next;
-    if (isBreak && isSpace == NO) {
+    else if (isBreak && next <= full) {
       cut = next;
     }
     i = next;
@@ -730,6 +825,89 @@ BOOL FSNOperationNamesArrival(NSString *operation)
          || [operation isEqual: @"WorkspaceCreateFileOperation"];
 }
 
+BOOL FSNOperationRemovesFromSource(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceDestroyOperation]
+         || [operation isEqual: NSWorkspaceRecycleOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || [operation isEqual: @"WorkspaceRenameOperation"]
+         || [operation isEqual: @"WorkspaceemptyTrashOperation"];
+}
+
+BOOL FSNOperationAddsToDestination(NSString *operation)
+{
+  return [operation isEqual: NSWorkspaceMoveOperation]
+         || [operation isEqual: NSWorkspaceCopyOperation]
+         || [operation isEqual: NSWorkspaceLinkOperation]
+         || [operation isEqual: NSWorkspaceDuplicateOperation]
+         || [operation isEqual: FSNWorkspaceCreateAliasOperation]
+         || [operation isEqual: NSWorkspaceRecycleOperation]
+         || [operation isEqual: @"WorkspaceRecycleOutOperation"]
+         || [operation isEqual: @"WorkspaceRenameOperation"]
+         || [operation isEqual: @"WorkspaceCreateDirOperation"]
+         || [operation isEqual: @"WorkspaceCreateFileOperation"];
+}
+
+BOOL FSNOperationChangesInFolder(NSDictionary *info, NSString *folder,
+                                 NSArray **removed, NSArray **arrived)
+{
+  NSString *operation = [info objectForKey: @"operation"];
+  NSString *source = [info objectForKey: @"source"];
+  NSString *destination = [info objectForKey: @"destination"];
+  NSArray *files = [info objectForKey: @"files"];
+  NSArray *removedFiles = files;
+  NSArray *arrivedFiles = files;
+
+  if ([operation isEqual: @"WorkspaceRenameOperation"])
+    {
+      removedFiles = [NSArray arrayWithObject: [source lastPathComponent]];
+      arrivedFiles = [NSArray arrayWithObject: [destination lastPathComponent]];
+      source = [source stringByDeletingLastPathComponent];
+      destination = [destination stringByDeletingLastPathComponent];
+    }
+  else if ([operation isEqual: NSWorkspaceRecycleOperation])
+    {
+      /* The trash can give an item a new name; "files" has those. */
+      removedFiles = [info objectForKey: @"origfiles"];
+    }
+
+  *removed = ([folder isEqual: source] && FSNOperationRemovesFromSource (operation)
+              && removedFiles != nil) ? removedFiles : [NSArray array];
+  *arrived = ([folder isEqual: destination] && FSNOperationAddsToDestination (operation)
+              && arrivedFiles != nil) ? arrivedFiles : [NSArray array];
+  return [folder isEqual: source] || [folder isEqual: destination];
+}
+
+NSPoint FSNScrollPositionOfView(NSView *view)
+{
+  NSRect visible = [view visibleRect];
+  NSRect all = [view bounds];
+
+  return NSMakePoint (NSMinX (visible) - NSMinX (all),
+                      [view isFlipped] ? NSMinY (visible) - NSMinY (all)
+                                       : NSMaxY (all) - NSMaxY (visible));
+}
+
+void FSNScrollViewToPosition(NSView *view, NSPoint position)
+{
+  NSScrollView *scroll = [view enclosingScrollView];
+  NSClipView *clip = [scroll contentView];
+  NSRect all = [view bounds];
+  NSSize visible = [clip bounds].size;
+  CGFloat x, top, y;
+
+  if (clip == nil)
+    {
+      return;
+    }
+  x = MIN (MAX (position.x, 0), MAX (NSWidth (all) - visible.width, 0));
+  top = MIN (MAX (position.y, 0), MAX (NSHeight (all) - visible.height, 0));
+  y = [view isFlipped] ? NSMinY (all) + top : NSMaxY (all) - top - visible.height;
+  [clip scrollToPoint: [clip constrainScrollPoint: NSMakePoint (NSMinX (all) + x, y)]];
+  [scroll reflectScrolledClipView: clip];
+}
+
 NSString *FSNUnusedName(NSString *name, NSString *folder)
 {
   NSFileManager *fm = [NSFileManager defaultManager];
@@ -746,28 +924,50 @@ NSString *FSNUnusedName(NSString *name, NSString *folder)
   return candidate;
 }
 
-NSArray *makePathsSelection(NSArray *selnodes)
-{
-  NSMutableArray *selpaths = [NSMutableArray array]; 
-  NSUInteger i;
-
-  for (i = 0; i < [selnodes count]; i++) {
-    [selpaths addObject: [[selnodes objectAtIndex: i] path]];
-  }
-  
-  return selpaths;
-}
-
 double myrintf(double a)
 {
   return (floor(a + 0.5));
 }
 
 
+NSUInteger
+FSNModifierFlagsAfterEvent(NSEvent *event, NSUInteger previous)
+{
+  switch ([event type])
+    {
+      case NSLeftMouseDown:
+      case NSLeftMouseUp:
+      case NSLeftMouseDragged:
+      case NSRightMouseDown:
+      case NSRightMouseUp:
+      case NSRightMouseDragged:
+      case NSOtherMouseDown:
+      case NSOtherMouseUp:
+      case NSOtherMouseDragged:
+      case NSMouseMoved:
+      case NSKeyDown:
+      case NSKeyUp:
+      case NSFlagsChanged:
+        return [event modifierFlags] & NSDeviceIndependentModifierFlagsMask;
+      default:
+        return previous;
+    }
+}
+
+/* The keys held now, as the last event that carried them told. */
+static NSUInteger
+FSNCurrentModifierFlags(void)
+{
+  static NSUInteger flags = 0;
+
+  flags = FSNModifierFlagsAfterEvent([NSApp currentEvent], flags);
+  return flags;
+}
+
 BOOL
 FSNLinkDropCreatesAlias(void)
 {
-  NSUInteger flags = [NSEvent modifierFlags];
+  NSUInteger flags = FSNCurrentModifierFlags();
 
   return (flags & NSCommandKeyMask) && (flags & NSAlternateKeyMask);
 }
@@ -782,10 +982,98 @@ FSNLinkDropOperation(void)
   return NSWorkspaceLinkOperation;
 }
 
+NSString *
+FSNFileOperationForDrop(NSString *sourceFolder, NSString *trashPath, NSDragOperation op)
+{
+  if ([sourceFolder isEqual: trashPath])
+    {
+      return @"WorkspaceRecycleOutOperation";
+    }
+  switch (op)
+    {
+      case NSDragOperationMove:
+        return NSWorkspaceMoveOperation;
+      case NSDragOperationLink:
+        return FSNLinkDropOperation();
+      default:
+        return NSWorkspaceCopyOperation;
+    }
+}
+
+NSDictionary *FSNDropOperationInfo(NSString *operation, NSArray *paths,
+                                   NSString *destination)
+{
+  NSMutableArray *files = [NSMutableArray arrayWithCapacity: [paths count]];
+  NSString *source = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  NSString *path;
+  NSEnumerator *e = [paths objectEnumerator];
+
+  while ((path = [e nextObject]) != nil)
+    {
+      [files addObject: [path lastPathComponent]];
+    }
+  return [NSDictionary dictionaryWithObjectsAndKeys: operation, @"operation",
+                       source, @"source", destination, @"destination",
+                       files, @"files", nil];
+}
+
+BOOL FSNConcludeRemoteDrop(id app, NSPasteboard *pb, NSString *destination)
+{
+  NSData *data;
+
+  if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"] == NO)
+    {
+      return NO;
+    }
+  data = [pb dataForType: @"GWRemoteFilenamesPboardType"];
+  [app concludeRemoteFilesDragOperation: data atLocalPath: destination];
+  return YES;
+}
+
+NSArray *FSNDraggedPaths(NSPasteboard *pb, BOOL acceptRemote)
+{
+  NSArray *types = [pb types];
+  NSData *data;
+
+  if ([types containsObject: NSFilenamesPboardType])
+    {
+      return [pb propertyListForType: NSFilenamesPboardType];
+    }
+  if (acceptRemote == NO || [types containsObject: @"GWRemoteFilenamesPboardType"] == NO)
+    {
+      return nil;
+    }
+  data = [pb dataForType: @"GWRemoteFilenamesPboardType"];
+  return [[NSUnarchiver unarchiveObjectWithData: data] objectForKey: @"paths"];
+}
+
+void FSNPerformDrop(id app, NSPasteboard *pb, NSString *destination, NSDragOperation op)
+{
+  NSArray *paths;
+  NSString *source;
+  NSString *operation;
+
+  if (FSNConcludeRemoteDrop(app, pb, destination))
+    {
+      return;
+    }
+  paths = [pb propertyListForType: NSFilenamesPboardType];
+  if ([paths count] == 0)
+    {
+      return;
+    }
+  source = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  operation = FSNFileOperationForDrop(source, [app trashPath], op);
+  [app performFileOperation: FSNDropOperationInfo(operation, paths, destination)];
+}
+
 NSDragOperation dragOperationForCurrentModifierFlags(void)
 {
-  NSUInteger flags = [NSEvent modifierFlags];
+  return FSNDragOperationForModifierFlags(FSNCurrentModifierFlags());
+}
 
+NSDragOperation FSNDragOperationForModifierFlags(NSUInteger flags)
+{
   /* Command+Alternate → Alias drop; the destination still negotiates
    * NSDragOperationLink, FSNLinkDropOperation() tells the two apart. */
   if ((flags & NSCommandKeyMask) && (flags & NSAlternateKeyMask))
@@ -805,6 +1093,139 @@ NSDragOperation dragOperationForCurrentModifierFlags(void)
 
   /* No relevant modifier → let caller apply volume-based default */
   return NSDragOperationMove;
+}
+
+BOOL FSNDropMustCopy(NSString *fromPath, NSString *toPath)
+{
+  return ([[NSFileManager defaultManager] isWritableFileAtPath: fromPath] == NO
+          || pathsAreOnSameVolume(fromPath, toPath) == NO);
+}
+
+BOOL FSNPathsCanGoIntoFolder(NSArray *paths, NSString *folderPath)
+{
+  NSString *path = folderPath;
+
+  if ([paths count] == 0
+      || [[[paths objectAtIndex: 0] stringByDeletingLastPathComponent] isEqual: folderPath])
+    {
+      return NO;
+    }
+  while (YES)
+    {
+      if ([paths containsObject: path])
+        {
+          return NO;
+        }
+      if ([path isEqual: path_separator()])
+        {
+          return YES;
+        }
+      path = [path stringByDeletingLastPathComponent];
+    }
+}
+
+BOOL FSNDropClashesWithSubfolder(FSNode *folder, NSArray *paths)
+{
+  NSString *fromPath = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  NSArray *names;
+  NSEnumerator *e;
+  FSNode *sub;
+
+  if ([folder isDirectory] == NO || [folder isParentOfPath: fromPath] == NO)
+    {
+      return NO;
+    }
+  names = [paths valueForKey: @"lastPathComponent"];
+  e = [[folder subNodes] objectEnumerator];
+  while ((sub = [e nextObject]) != nil)
+    {
+      if ([sub isDirectory] && [names containsObject: [sub lastPathComponent]])
+        {
+          return YES;
+        }
+    }
+  return NO;
+}
+
+BOOL FSNPathsCanDropIntoFolder(NSArray *paths, FSNode *folder)
+{
+  return (FSNPathsCanGoIntoFolder(paths, [folder path])
+          && FSNDropClashesWithSubfolder(folder, paths) == NO);
+}
+
+NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy)
+{
+  if (keysAsk & NSDragOperationMove)
+    {
+      return mustCopy ? NSDragOperationCopy : NSDragOperationMove;
+    }
+  if (keysAsk & NSDragOperationCopy)
+    {
+      return NSDragOperationCopy;
+    }
+  return NSDragOperationLink;
+}
+
+void FSNPostVolumeChange(NSString *notification, NSString *operation, NSString *path,
+                         BOOL marksUnmounted)
+{
+  NSString *parent = [path stringByDeletingLastPathComponent];
+  NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+    operation, @"operation",
+    parent, @"source",
+    parent, @"destination",
+    [NSArray arrayWithObject: [path lastPathComponent]], @"files",
+    nil];
+
+  if (marksUnmounted)
+    {
+      [info setObject: path forKey: @"unmounted"];
+    }
+  [[NSNotificationCenter defaultCenter] postNotificationName: notification object: info];
+}
+
+NSDragOperation FSNFolderDropOperation(NSArray *paths, FSNode *folder, BOOL *mustCopy)
+{
+  if ([paths count] == 0 || FSNPathsCanDropIntoFolder(paths, folder) == NO)
+    {
+      return NSDragOperationNone;
+    }
+  *mustCopy = FSNDropMustCopy([[paths objectAtIndex: 0] stringByDeletingLastPathComponent],
+                              [folder path]);
+  return FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), *mustCopy);
+}
+
+NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings)
+{
+  NSFileManager *mgr = [NSFileManager defaultManager];
+  NSString *ext = [name pathExtension];
+  NSString *base = [name stringByDeletingPathExtension];
+  NSString *first = [strings localizedStringForKey: @"%@ copy" value: @"" table: nil];
+  NSString *numbered = [strings localizedStringForKey: @"%@ copy %lu" value: @"" table: nil];
+  NSString *candidate;
+  NSUInteger count = 1;
+
+  /* ".profile" is all name: its "extension" would leave nothing before it. */
+  if ([base length] == 0)
+    {
+      base = name;
+      ext = @"";
+    }
+  while (1)
+    {
+      candidate = (count == 1)
+        ? [NSString stringWithFormat: first, base]
+        : [NSString stringWithFormat: numbered, base, (unsigned long)count];
+      if ([ext length])
+        {
+          candidate = [candidate stringByAppendingPathExtension: ext];
+        }
+      if ([mgr fileExistsAtPath: [dir stringByAppendingPathComponent: candidate]] == NO)
+        {
+          return candidate;
+        }
+      count++;
+    }
 }
 
 NSImage *
@@ -888,17 +1309,7 @@ FSNGitBadgedImage(NSImage *image, NSImage *logo)
 
   /* Build a writable RGBA bitmap and copy the base icon into it, darkening
    * only where the logo's own pixels are dark. */
-  NSBitmapImageRep *dstRep =
-    [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                            pixelsWide: w
-                                            pixelsHigh: h
-                                         bitsPerSample: 8
-                                       samplesPerPixel: 4
-                                              hasAlpha: YES
-                                              isPlanar: NO
-                                        colorSpaceName: NSDeviceRGBColorSpace
-                                           bytesPerRow: 0
-                                          bitsPerPixel: 0];
+  NSBitmapImageRep *dstRep = FSNRGBABitmap(w, h, YES);
 
   unsigned char *sdata = [srcRep bitmapData];
   NSInteger sRow = [srcRep bytesPerRow];
@@ -982,7 +1393,6 @@ FSNGitBadgedImage(NSImage *image, NSImage *logo)
 
   NSImage *result = [[NSImage alloc] initWithSize: sz];
   [result addRepresentation: dstRep];
-  [dstRep release];
   return [result autorelease];
 }
 
@@ -1371,17 +1781,7 @@ NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale)
    * is made shown or not, cut where the window server cuts the shape. */
   w = MAX (1, (NSInteger)lrint(size.width * scale));
   h = MAX (1, (NSInteger)lrint(size.height * scale));
-  bitmap = AUTORELEASE ([[NSBitmapImageRep alloc]
-    initWithBitmapDataPlanes: NULL
-                  pixelsWide: w
-                  pixelsHigh: h
-               bitsPerSample: 8
-             samplesPerPixel: 4
-                    hasAlpha: YES
-                    isPlanar: NO
-              colorSpaceName: NSDeviceRGBColorSpace
-                 bytesPerRow: 0
-                bitsPerPixel: 0]);
+  bitmap = FSNRGBABitmap(w, h, YES);
 
   for (y = 0; y < h; y++)
     {
@@ -1404,6 +1804,39 @@ NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale)
           [bitmap setColor: c atX: x y: y];
         }
     }
+
+  /* Its size in points, so that it covers its window exactly. */
+  [bitmap setSize: size];
+  image = AUTORELEASE ([[NSImage alloc] initWithSize: size]);
+  [image setBackgroundColor: [NSColor clearColor]];
+  [image addRepresentation: bitmap];
+
+  return image;
+}
+
+NSImage *FSNDeviceImage(NSSize size, CGFloat scale, void (*draw)(void *info), void *info)
+{
+  NSInteger w = MAX (1, (NSInteger)lrint(size.width * scale));
+  NSInteger h = MAX (1, (NSInteger)lrint(size.height * scale));
+  NSImage *canvas;
+  NSImage *image;
+  NSBitmapImageRep *bitmap;
+  NSAffineTransform *zoom = [NSAffineTransform transform];
+
+  /* An image locked for focus has one pixel per point here, so a canvas
+   * as many points big as the window has pixels gets the window's pixel
+   * density; drawing into a bitmap graphics context drew nothing. */
+  canvas = AUTORELEASE ([[NSImage alloc] initWithSize: NSMakeSize(w, h)]);
+  [canvas setBackgroundColor: [NSColor clearColor]];
+  [canvas lockFocus];
+  [NSGraphicsContext saveGraphicsState];
+  [zoom scaleXBy: w / size.width yBy: h / size.height];
+  [zoom concat];
+  draw(info);
+  [NSGraphicsContext restoreGraphicsState];
+  bitmap = AUTORELEASE ([[NSBitmapImageRep alloc] initWithFocusedViewRect:
+    NSMakeRect(0, 0, w, h)]);
+  [canvas unlockFocus];
 
   /* Its size in points, so that it covers its window exactly. */
   [bitmap setSize: size];
@@ -1488,6 +1921,25 @@ FSNFinderDateDescription(NSDate *date, NSDate *now, BOOL relative, NSDictionary 
                    [day descriptionWithCalendarFormat: word (@"Date format")], time];
 }
 
+void FSNPopUpContextMenuForControlClick(NSView *view, NSEvent *click)
+{
+  NSEvent *menuEvent = [NSEvent mouseEventWithType: NSRightMouseDown
+                                          location: [click locationInWindow]
+                                     modifierFlags: [click modifierFlags]
+                                         timestamp: [click timestamp]
+                                      windowNumber: [click windowNumber]
+                                           context: [click context]
+                                       eventNumber: [click eventNumber]
+                                        clickCount: 1
+                                          pressure: [click pressure]];
+  NSMenu *menu = [view menuForEvent: menuEvent];
+
+  if (menu != nil)
+    {
+      [NSMenu popUpContextMenu: menu withEvent: menuEvent forView: view];
+    }
+}
+
 void FSNScrollViewByPage(NSView *view, BOOL down)
 {
   NSRect visible = [view visibleRect];
@@ -1519,4 +1971,18 @@ unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags)
   if (flags & NSControlKeyMask)
     modifiers |= FSNSelectionModifierControl;
   return modifiers;
+}
+
+id FSNDesktopApplication(void)
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSString *appName = [defaults stringForKey: @"DesktopApplicationName"];
+  NSString *selName = [defaults stringForKey: @"DesktopApplicationSelName"];
+
+  if (appName == nil || selName == nil)
+    {
+      return nil;
+    }
+  return [[[NSBundle mainBundle] classNamed: appName]
+           performSelector: NSSelectorFromString(selName)];
 }

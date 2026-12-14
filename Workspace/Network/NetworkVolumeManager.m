@@ -17,6 +17,7 @@
 #import <arpa/inet.h>
 #endif
 #import "NetworkVolumeManager.h"
+#import "FSNFunctions.h"
 #import "NetworkServiceItem.h"
 #import "SFTPMount.h"
 #import "../AVFSMount.h"
@@ -26,31 +27,10 @@
 #import "../Desktop/GWDesktopManager.h"
 #import "../Desktop/GWDesktopView.h"
 #import "../FileViewer/GWVolumeID.h"
+#import "../GWToolPath.h"
+#import "../GWUnmountHelper.h"
 
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
-
-#ifdef _WIN32
-/* No POSIX signals (and no sshfs/FUSE) on Windows: kill() only needs to
- * report "no such process" so the unmount paths stay inert. */
-#ifndef SIGKILL
-# define SIGKILL 9
-#endif
-static int gw_stub_kill(int pid, int sig)
-{
-  (void)pid;
-  (void)sig;
-  errno = ESRCH;
-  return -1;
-}
-#define kill(p, s) gw_stub_kill((p), (s))
-#endif
+#import "GWFileSystemPath.h"
 
 /* A worker waits for the main thread, also while a modal panel or a
  * mouse drag runs there. */
@@ -116,28 +96,7 @@ static NetworkVolumeManager *sharedInstance = nil;
 
 - (BOOL)isSshfsAvailable
 {
-  /* Check if sshfs command exists in PATH */
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:@"/usr/bin/which"];
-  [task setArguments:@[@"sshfs"]];
-  [task setStandardOutput:[NSPipe pipe]];
-  [task setStandardError:[NSPipe pipe]];
-  
-  @try {
-    [task launch];
-    [task waitUntilExit];
-    int status = [task terminationStatus];
-    [task release];
-    
-    if (status == 0) {
-      return YES;
-    } else {
-      return NO;
-    }
-  } @catch (NSException *exception) {
-    [task release];
-    return NO;
-  }
+  return GWPathOfTool(@"sshfs") != nil;
 }
 
 /* The alert of a failed mount.  Mounts run on a worker as well as on the
@@ -171,40 +130,7 @@ static NetworkVolumeManager *sharedInstance = nil;
 
 - (BOOL)isSshpassAvailable
 {
-  /* Check if sshpass command exists in PATH */
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:@"/usr/bin/which"];
-  [task setArguments:@[@"sshpass"]];
-  [task setStandardOutput:[NSPipe pipe]];
-  [task setStandardError:[NSPipe pipe]];
-  
-  @try {
-    [task launch];
-    [task waitUntilExit];
-    int status = [task terminationStatus];
-    [task release];
-    
-    if (status == 0) {
-      return YES;
-    } else {
-      return NO;
-    }
-  } @catch (NSException *exception) {
-    [task release];
-    return NO;
-  }
-}
-
-- (void)showSshpassNotInstalledAlert
-{
-  [self failMountWithTitle:NSLocalizedString(@"sshpass Not Installed", @"")
-                   message:NSLocalizedString(
-    @"sshpass is required for password-based SFTP authentication but is not installed on your system.\n\n"
-    @"To install it:\n"
-    @"• On Debian/Ubuntu: sudo apt-get install sshpass\n"
-    @"• On Fedora/RHEL: sudo dnf install sshpass\n"
-    @"• On Arch: sudo pacman -S sshpass\n\n"
-    @"Alternatively, you can set up SSH key authentication to connect without a password.", @"")];
+  return GWPathOfTool(@"sshpass") != nil;
 }
 
 - (NSString *)mountPointForService:(NetworkServiceItem *)serviceItem
@@ -229,26 +155,11 @@ static NetworkVolumeManager *sharedInstance = nil;
     paths = [NSMutableSet setWithArray: [mountedVolumes allValues]];
   }
 
-  /* Also scan /proc/mounts for fuse.sshfs mounts that may have survived
-     from a previous session and aren't in our tracked dictionary yet. */
-  NSString *procMounts = @"/proc/mounts";
-  NSString *mountsContent = [NSString stringWithContentsOfFile: procMounts
-                                                     encoding: NSUTF8StringEncoding
-                                                        error: NULL];
-  if (mountsContent) {
-    NSArray *lines = [mountsContent componentsSeparatedByString: @"\n"];
-    for (NSString *line in lines) {
-      if ([line length] == 0) continue;
-      NSArray *parts = [line componentsSeparatedByString: @" "];
-      if ([parts count] < 3) continue;
-      NSString *fstype = [parts objectAtIndex: 2];
-      /* Match any FUSE-based network filesystem type */
-      if ([fstype hasPrefix: @"fuse."]) {
-        NSString *target = [parts objectAtIndex: 1];
-        if (target) {
-          [paths addObject: target];
-        }
-      }
+  /* FUSE mounts that survived an earlier session are not tracked yet;
+     the mount table still lists them. */
+  for (NSDictionary *entry in [GWVolumeID mountedFilesystems]) {
+    if ([GWVolumeID isFUSEFilesystemType:[entry objectForKey:@"fsType"] subtype:nil]) {
+      [paths addObject:[entry objectForKey:@"mountPoint"]];
     }
   }
 
@@ -260,39 +171,27 @@ static NetworkVolumeManager *sharedInstance = nil;
   return [[recentlyUnmountedPaths copy] autorelease];
 }
 
-- (NSString *)findExistingMountForHost:(NSString *)hostname username:(NSString *)username
++ (NSString *)sshfsMountPointForHost:(NSString *)hostname
+                            username:(NSString *)username
+                            inMounts:(NSArray *)mounts
 {
-  /* Check /proc/mounts to see if this server is already mounted */
-  NSString *procMounts = @"/proc/mounts";
-  NSError *readError = nil;
-  NSString *mountsContent = [NSString stringWithContentsOfFile:procMounts 
-                                                      encoding:NSUTF8StringEncoding 
-                                                         error:&readError];
-  if (!mountsContent) {
-    return nil;
-  }
-  
-  /* Look for a line that matches: user@hostname:... on <mountpoint> type fuse.sshfs */
-  NSArray *lines = [mountsContent componentsSeparatedByString:@"\n"];
-  NSString *expectedPrefix = [NSString stringWithFormat:@"%@@%@:", username, hostname];
-  
-  for (NSString *line in lines) {
-    if ([line length] == 0) continue;
-    
-    NSArray *parts = [line componentsSeparatedByString:@" "];
-    if ([parts count] < 3) continue;
-    
-    NSString *source = [parts objectAtIndex:0];  /* e.g., user@hostname:/path */
-    NSString *target = [parts objectAtIndex:1];  /* mount point */
-    NSString *fstype = [parts objectAtIndex:2];  /* filesystem type */
-    
-    /* Check if this is an sshfs mount to our target server */
-    if ([fstype isEqual:@"fuse.sshfs"] && [source hasPrefix:expectedPrefix]) {
-      return target;
+  NSString *sourcePrefix = [NSString stringWithFormat:@"%@@%@:", username, hostname];
+  NSDictionary *entry;
+
+  for (entry in mounts) {
+    if ([GWVolumeID isFUSEFilesystemType:[entry objectForKey:@"fsType"] subtype:@"sshfs"]
+        && [[entry objectForKey:@"source"] hasPrefix:sourcePrefix]) {
+      return [entry objectForKey:@"mountPoint"];
     }
   }
-  
   return nil;
+}
+
+- (NSString *)findExistingMountForHost:(NSString *)hostname username:(NSString *)username
+{
+  return [[self class] sshfsMountPointForHost:hostname
+                                     username:username
+                                     inMounts:[GWVolumeID mountedFilesystems]];
 }
 
 - (NSString *)createMountPointForService:(NetworkServiceItem *)serviceItem
@@ -390,24 +289,9 @@ static NetworkVolumeManager *sharedInstance = nil;
   
   /* Get details early to check for existing system mounts */
   NSString *hostName = [serviceItem hostName];
-  NSString *username = nil;
-  
-  /* First try to get username from TXT record */
-  NSNetService *netService = [serviceItem netService];
-  if (netService) {
-    NSData *txtData = [netService TXTRecordData];
-    if (txtData && [txtData length] > 0) {
-      NSDictionary *txtDict = [NSNetService dictionaryFromTXTRecordData:txtData];
-      if (txtDict) {
-        NSData *usernameData = [txtDict objectForKey:@"u"];
-        if (usernameData) {
-          username = [[[NSString alloc] initWithData:usernameData 
-                                            encoding:NSUTF8StringEncoding] autorelease];
-        }
-      }
-    }
-  }
-  
+  /* The user the service announces, not one typed for it before. */
+  NSString *username = [serviceItem TXTRecordValueForKey:@"u"];
+
   /* For duplicate mount check, use username from TXT or current user as default */
   NSString *checkUsername = (username && [username length] > 0) ? username : NSUserName();
   
@@ -428,19 +312,9 @@ static NetworkVolumeManager *sharedInstance = nil;
       return existingSystemMount;
     } else {
       /* Mount exists but is not working - clean it up */
-      NSTask *umountTask = [[NSTask alloc] init];
-      [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-      [umountTask setArguments:@[@"-u", existingSystemMount]];
-      @try {
-        [umountTask launch];
-        [umountTask waitUntilExit];
-        if ([umountTask terminationStatus] == 0) {
-          /* Also try to remove the directory */
-          [fm removeItemAtPath:existingSystemMount error:nil];
-        }
-      } @catch (NSException *e) {
+      if ([GWUnmountHelper unmountFUSEPath:existingSystemMount]) {
+        [fm removeItemAtPath:existingSystemMount error:nil];
       }
-      [umountTask release];
       /* Wait a moment for cleanup to complete */
       usleep(500000); // 0.5 seconds
     }
@@ -494,7 +368,6 @@ static NetworkVolumeManager *sharedInstance = nil;
       [password release];
       password = nil;
     }
-  } else {
   }
   
   /* Create mount point */
@@ -591,26 +464,10 @@ static NetworkVolumeManager *sharedInstance = nil;
   [gworkspace removeWatchersInsidePath:path];
 
   /* Notify viewers that an unmount is about to occur so they can close windows */
-  NSString *parent = [path stringByDeletingLastPathComponent];
-  NSString *name = [path lastPathComponent];
-  NSDictionary *willInfo = @{ @"operation": @"UnmountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name] };
-
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:@"GWFileSystemWillChangeNotification"
-                  object:willInfo];
+  FSNPostVolumeChange(@"GWFileSystemWillChangeNotification", @"UnmountOperation", path, NO);
   
-  /* Also send NSWorkspaceWillUnmountNotification to grey out desktop icon */
-  NSDictionary *unmountInfo = @{ @"NSDevicePath": path };
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:NSWorkspaceWillUnmountNotification
-                  object:[NSWorkspace sharedWorkspace]
-                userInfo:unmountInfo];
-
-  /* The viewers closed and the watchers went while the notifications above
-     were delivered. */
+  /* The viewers closed and the watchers went while the notification above
+     was delivered. */
   BOOL unmountSuccess = NO;
 
   /* The FUSE process serving the volume (sshfs, smbnetfs) unmounts it when
@@ -627,41 +484,7 @@ static NetworkVolumeManager *sharedInstance = nil;
 
   /* An unmount the process did not do itself, or a volume it does not serve */
   if (!unmountSuccess) {
-    NSTask *task = [[NSTask alloc] init];
-    [task setLaunchPath:@"/usr/bin/fusermount"];
-    [task setArguments:@[@"-u", path]];
-
-    @try {
-      [task launch];
-      [task waitUntilExit];
-
-      int status = [task terminationStatus];
-      [task release];
-
-      if (status == 0) {
-        unmountSuccess = YES;
-      } else {
-        
-        /* Try umount as alternative */
-        NSTask *umountTask = [[NSTask alloc] init];
-        [umountTask setLaunchPath:@"/usr/bin/umount"];
-        [umountTask setArguments:@[path]];
-        
-        @try {
-          [umountTask launch];
-          [umountTask waitUntilExit];
-          
-          if ([umountTask terminationStatus] == 0) {
-            unmountSuccess = YES;
-          } else {
-          }
-        } @catch (NSException *e) {
-        }
-        [umountTask release];
-      }
-    } @catch (NSException *exception) {
-      [task release];
-    }
+    unmountSuccess = [GWUnmountHelper unmountFUSEPath:path];
   }
   /* Note: if the process kill succeeded, the FUSE mount is already gone
    * from the kernel.  We do NOT attempt a cleanup fusermount here because
@@ -696,15 +519,7 @@ static NetworkVolumeManager *sharedInstance = nil;
     if (directoryRemoved) {
       
       /* Notify viewers to close and refresh parent directory */
-      NSDictionary *opinfo = @{ @"operation": @"UnmountOperation",
-                                @"source": parent,
-                                @"destination": parent,
-                                @"files": @[name],
-                                @"unmounted": path };
-
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:opinfo];
+      FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"UnmountOperation", path, YES);
                       
       /* Also notify desktop manager directly so volume disappears from desktop */
       id gworkspace = [Workspace gworkspace];
@@ -714,7 +529,6 @@ static NetworkVolumeManager *sharedInstance = nil;
           [[desktopManager desktopView] workspaceDidUnmountVolumeAtPath: path];
         }
       }
-    } else {
     }
                     
 
@@ -733,20 +547,7 @@ static NetworkVolumeManager *sharedInstance = nil;
 
 - (BOOL)isCommandAvailable:(NSString *)command
 {
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:@"/usr/bin/which"];
-  [task setArguments:@[command]];
-  [task setStandardOutput:[NSPipe pipe]];
-  [task setStandardError:[NSPipe pipe]];
-  BOOL found = NO;
-  @try {
-    [task launch];
-    [task waitUntilExit];
-    found = ([task terminationStatus] == 0);
-  } @catch (NSException *exception) {
-  }
-  [task release];
-  return found;
+  return GWPathOfTool(command) != nil;
 }
 
 - (void)showSmbnetfsNotInstalledAlert
@@ -820,15 +621,7 @@ static NetworkVolumeManager *sharedInstance = nil;
   }
 
   /* Notify parent directory that a new entry has appeared so viewers refresh */
-  NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-  NSDictionary *opinfo = @{ @"operation": @"MountOperation",
-                            @"source": parent,
-                            @"destination": parent,
-                            @"files": @[[mountPoint lastPathComponent]] };
-
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:@"GWFileSystemDidChangeNotification"
-                  object:opinfo];
+  FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"MountOperation", mountPoint, NO);
 
   /* Also notify desktop manager directly so the volume appears on the desktop */
   id gworkspace = [Workspace gworkspace];
@@ -1164,10 +957,6 @@ withIntermediateDirectories:YES
     NSString *davCtlDir = [davCtlPath stringByDeletingLastPathComponent];
     if ([fm fileExistsAtPath:davCtlDir]) {
       [credentials writeToFile:davCtlPath atomically:NO encoding:NSUTF8StringEncoding error:&writeError];
-      if (writeError) {
-      } else {
-      }
-    } else {
     }
   }
   
@@ -1208,21 +997,8 @@ withIntermediateDirectories:YES
   for (NSString *identifier in volumes) {
     NSString *mountPoint = [volumes objectForKey:identifier];
 
-    
-    NSTask *task = [[NSTask alloc] init];
-    [task setLaunchPath:@"/usr/bin/fusermount"];
-    [task setArguments:@[@"-u", mountPoint]];
-    
-    @try {
-      [task launch];
-      [task waitUntilExit];
-      [task release];
-      
-      /* Remove the mount point directory */
-      [fm removeItemAtPath:mountPoint error:nil];
-    } @catch (NSException *exception) {
-      [task release];
-    }
+    [GWUnmountHelper unmountFUSEPath:mountPoint];
+    [fm removeItemAtPath:mountPoint error:nil];
   }
 }
 
