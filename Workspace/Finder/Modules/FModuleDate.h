@@ -93,6 +93,17 @@
 #define MONTH3_TI ((MONTH_TI * 3) + (DAY_TI * 1.5))
 #define MONTH6_TI ((MONTH_TI * 6) + (DAY_TI * 3))
 
+/* The spans of the "within the last" choices, in their popup order.  Both
+ * date modules include this file, so the table is defined once. */
+#ifndef FMODULE_WITHIN_SPANS
+#define FMODULE_WITHIN_SPANS
+static const NSTimeInterval FModuleWithinSpans[] = {
+  DAY_TI, DAYS2_TI, DAYS3_TI, WEEK_TI, WEEK2_TI, WEEK3_TI,
+  MONTH_TI, MONTH2_TI, MONTH3_TI, MONTH6_TI
+};
+static const NSInteger FModuleWithinSpansCount = sizeof(FModuleWithinSpans) / sizeof(FModuleWithinSpans[0]);
+#endif
+
 - (void)dealloc
 {
   RELEASE (controlsBox);
@@ -287,27 +298,16 @@
       if (limnum) {
         double limit = [limnum doubleValue];
       
-        if (limit == DAY_TI) {
-          whenidx = LAST_DAY;
-        } else if (limit == DAYS2_TI) {
-          whenidx = LAST_2DAYS;
-        } else if (limit == DAYS3_TI) {
-          whenidx = LAST_3DAYS;
-        } else if (limit == WEEK_TI) {
-          whenidx = LAST_WEEK;
-        } else if (limit == WEEK2_TI) {
-          whenidx = LAST_2WEEKS;
-        } else if (limit == WEEK3_TI) {
-          whenidx = LAST_3WEEKS;
-        } else if (limit == MONTH_TI) {
-          whenidx = LAST_MONTH;
-        } else if (limit == MONTH2_TI) {
-          whenidx = LAST_2MONTHS;
-        } else if (limit == MONTH3_TI) {
-          whenidx = LAST_3MONTHS;
-        } else if (limit == MONTH6_TI) {
-          whenidx = LAST_6MONTHS;
-        } 
+        NSInteger span;
+
+        for (span = 0; span < FModuleWithinSpansCount; span++)
+          {
+            if (limit == FModuleWithinSpans[span])
+              {
+                whenidx = span;
+                break;
+              }
+          }
       }
 
       [whenPopUp selectItemAtIndex: whenidx];
@@ -360,38 +360,10 @@
   } else if (idx == WITHIN) {
     NSInteger when = [whenPopUp indexOfSelectedItem];
 
-    switch(when) {
-      case LAST_DAY:
-        limit = DAY_TI;
-        break;
-      case LAST_2DAYS:
-        limit = DAYS2_TI;
-        break;
-      case LAST_3DAYS:
-        limit = DAYS3_TI;
-        break;
-      case LAST_WEEK:
-        limit = WEEK_TI;
-        break;
-      case LAST_2WEEKS:
-        limit = WEEK2_TI;
-        break;
-      case LAST_3WEEKS:
-        limit = WEEK3_TI;
-        break;
-      case LAST_MONTH:
-        limit = MONTH_TI;
-        break;
-      case LAST_2MONTHS:
-        limit = MONTH2_TI;
-        break;
-      case LAST_3MONTHS:
-        limit = MONTH3_TI;
-        break;
-      case LAST_6MONTHS:
-        limit = MONTH6_TI;
-        break;
-    }
+    if (when >= 0 && when < FModuleWithinSpansCount)
+      {
+        limit = FModuleWithinSpans[when];
+      }
       
   } else if ((idx == BEFORE) || (idx == AFTER) || (idx == EXACTLY)) {
     NSString *str = [dateField stringValue];  

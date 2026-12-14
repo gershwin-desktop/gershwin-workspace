@@ -235,18 +235,7 @@
 @end
 
 
-#define MINUTE_TI (60.0)
-#define HOUR_TI   (MINUTE_TI * 60)
-#define DAY_TI    (HOUR_TI * 24)
-#define DAYS2_TI  (DAY_TI * 2)
-#define DAYS3_TI  (DAY_TI * 3)
-#define WEEK_TI   (DAY_TI * 7)
-#define WEEK2_TI  (WEEK_TI * 2)
-#define WEEK3_TI  (WEEK_TI * 3)
-#define MONTH_TI  (DAY_TI * 30)
-#define MONTH2_TI ((MONTH_TI * 2) + DAY_TI)
-#define MONTH3_TI ((MONTH_TI * 3) + (DAY_TI * 1.5))
-#define MONTH6_TI ((MONTH_TI * 6) + (DAY_TI * 3))
+#define DAY_TI (60.0 * 60 * 24)
 
 @implementation MDKFSFilterModDate
 

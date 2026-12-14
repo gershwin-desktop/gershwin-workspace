@@ -895,6 +895,13 @@ enum {
 #define MONTH3_TI ((MONTH_TI * 3) + (DAY_TI * 1.5))
 #define MONTH6_TI ((MONTH_TI * 6) + (DAY_TI * 3))
 
+/* The spans of the "within the last" choices, in their popup order. */
+static const NSTimeInterval withinSpans[] = {
+  DAY_TI, DAYS2_TI, DAYS3_TI, WEEK_TI, WEEK2_TI, WEEK3_TI,
+  MONTH_TI, MONTH2_TI, MONTH3_TI, MONTH6_TI
+};
+static const NSInteger withinSpansCount = sizeof(withinSpans) / sizeof(withinSpans[0]);
+
 static NSString *calformat = @"%m %d %Y";
 
 @implementation MDKDateEditor
@@ -1045,38 +1052,10 @@ static NSString *calformat = @"%m %d %Y";
   stateChangeLock++;  
   [super valuesPopupAction: sender];
 
-  switch (index) {
-    case LAST_DAY:
-      interval -= DAY_TI;
-      break;
-    case LAST_2DAYS:
-      interval -= DAYS2_TI;
-      break;
-    case LAST_3DAYS:
-      interval -= DAYS3_TI;
-      break;
-    case LAST_WEEK:
-      interval -= WEEK_TI;
-      break;
-    case LAST_2WEEKS:
-      interval -= WEEK2_TI;
-      break;
-    case LAST_3WEEKS:
-      interval -= WEEK3_TI;
-      break;
-    case LAST_MONTH:
-      interval -= MONTH_TI;
-      break;
-    case LAST_2MONTHS:
-      interval -= MONTH2_TI;
-      break;
-    case LAST_3MONTHS:
-      interval -= MONTH3_TI;
-      break;
-    case LAST_6MONTHS:
-      interval -= MONTH6_TI;
-      break;
-  }
+  if (index >= 0 && index < withinSpansCount)
+    {
+      interval -= withinSpans[index];
+    }
 
   [values removeAllObjects];
   [values addObject: [NSString stringWithFormat: @"%f", interval]]; 
