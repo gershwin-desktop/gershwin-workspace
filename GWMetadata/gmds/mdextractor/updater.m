@@ -676,7 +676,13 @@ do { \
       NSString *query;
       SQLitePreparedStatement *statement;
       NSArray *results;
-      
+      /* Both queries read the direct children of dir: paths between "dir/"
+         and "dir0" ('0' follows '/'), minus deeper descendants. */
+      NSString *minPath = [NSString stringWithFormat: @"%@%@", dir, sep];
+      NSString *maxPath = [NSString stringWithFormat: @"%@0", dir];
+      NSString *childrenOnly = [NSString stringWithFormat: @"%@%@*%@*",
+                                         stringForGlob(dir), sep, sep];
+
       query = @"SELECT path, moddate FROM paths "
               @"WHERE path > :minpath "
               @"AND path < :maxpath "
@@ -685,14 +691,11 @@ do { \
       statement = [sqlite statementForQuery: query 
                              withIdentifier: @"check_next_dir"
                                    bindings: SQLITE_TEXT,
-                                             @":minpath",
-                      [NSString stringWithFormat: @"%@%@", dir, sep],                   
+                                             @":minpath", minPath,
                                              SQLITE_TEXT,
-                                             @":maxpath",                             
-                      [NSString stringWithFormat: @"%@0", dir],
+                                             @":maxpath", maxPath,
                                              SQLITE_TEXT,
-                                             @":limit",                             
-                [NSString stringWithFormat: @"%@%@*%@*", stringForGlob(dir), sep, sep], 0];
+                                             @":limit", childrenOnly, 0];
       
       results = [sqlite resultsOfQueryWithStatement: statement];
 
@@ -722,14 +725,11 @@ do { \
                                              SQLITE_TEXT,
                                              @":tagskey", GMDSUserTagsKey,
                                              SQLITE_TEXT,
-                                             @":minpath",
-                      [NSString stringWithFormat: @"%@%@", dir, sep],                   
+                                             @":minpath", minPath,
                                              SQLITE_TEXT,
-                                             @":maxpath",                             
-                      [NSString stringWithFormat: @"%@0", dir],
+                                             @":maxpath", maxPath,
                                              SQLITE_TEXT,
-                                             @":limit",                             
-                [NSString stringWithFormat: @"%@%@*%@*", stringForGlob(dir), sep, sep], 0];
+                                             @":limit", childrenOnly, 0];
 
       results = [sqlite resultsOfQueryWithStatement: statement];
 
