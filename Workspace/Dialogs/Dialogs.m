@@ -31,29 +31,6 @@
 #import "CompletionField.h"
 
 
-@implementation GWDialogView
-
-- (id)initWithFrame:(NSRect)frameRect useSwitch:(BOOL)aBool
-{
-  self = [super initWithFrame: frameRect];
-
-  if (self)
-    {
-      useSwitch = aBool;
-    }
-
-  return self;
-}
-
-- (void)drawRect:(NSRect)rect
-{
-  /* No separator lines — AppearanceMetrics specifies:
-   * "Must not use horizontal lines in dialogs or alert panels, use spacing only."
-   */
-}
-
-@end
-
 @implementation GWDialog
 
 - (void)dealloc

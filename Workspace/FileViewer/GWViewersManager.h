@@ -37,16 +37,12 @@
 @interface GWViewersManager : NSObject
 {
   NSMutableArray *viewers;
-  NSMutableArray *rootViewersKeys;
   BOOL orderingViewers;
   Workspace *gworkspace;
   History *historyWindow;
-  NSMutableArray *spatialViewersHistory;
-  int spvHistoryPos;
   BOOL settingHistoryPath;
   NSHelpManager *helpManager;
   NSAttributedString *bviewerHelp;
-  NSAttributedString *sviewerHelp;
   NSNotificationCenter *nc;
 }
 

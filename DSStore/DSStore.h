@@ -104,13 +104,6 @@ extern NSString * const DSStoreCommentErrorDomain;
     BOOL _isLoaded;
     BOOL _dirty;
     
-    // B-tree structure fields
-    uint32_t _rootNode;
-    uint32_t _levels;
-    uint32_t _records;
-    uint32_t _nodes;
-    uint32_t _pageSize;
-
     // Block numbers already visited while walking the current load's
     // B-tree, so a file whose child/sibling links form a cycle aborts
     // instead of recursing forever.

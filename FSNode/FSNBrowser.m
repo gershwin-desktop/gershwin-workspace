@@ -1655,21 +1655,6 @@ static id<FSNPreviewProvider> previewProvider = nil;
   [self tile];
 }
 
-/*
-- (void)drawRect:(NSRect)rect
-{
-  int i;
-  
-	[[NSColor blackColor] set];
-  
-  for (i = 0; i < visibleColumns; i++) { 
-    NSPoint p1 = NSMakePoint((columnSize.width * i) + 1 + (i-1), columnSize.height);
-    NSPoint p2 = NSMakePoint((columnSize.width * i) + 1 + (i-1), 0);	
-    [NSBezierPath strokeLineFromPoint: p1 toPoint: p2];
-  }  
-}
-*/
-
 @end
 
 

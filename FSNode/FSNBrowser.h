@@ -73,7 +73,6 @@
   NSInteger lastVisibleColumn;	
   int currentshift;
 
-  NSSize columnSize;
   NSInteger fontSize;
   BOOL simulatingDoubleClick;
   /* Times out the simulated double-click above; invalidated in -dealloc so

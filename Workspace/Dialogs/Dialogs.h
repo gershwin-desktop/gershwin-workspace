@@ -36,18 +36,8 @@
 
 typedef BOOL (^GWDialogValidator)(NSString *editText);
 
-@interface GWDialogView : NSView
-{
-  BOOL useSwitch;
-}
-
-- (id)initWithFrame:(NSRect)frameRect useSwitch:(BOOL)aBool;
-
-@end
-
 @interface GWDialog : NSWindow
 {
-  GWDialogView *dialogView;
   NSTextField *titleField;
   CompletionField *editField;
   NSButton *switchButt;

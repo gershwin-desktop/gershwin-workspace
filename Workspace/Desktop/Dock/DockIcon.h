@@ -75,7 +75,6 @@
   unsigned long launchGeneration;
   BOOL launching;
   BOOL apphidden;  
-  BOOL appactive;  
   float dissFract;
   int minimumLaunchClicks;
     
