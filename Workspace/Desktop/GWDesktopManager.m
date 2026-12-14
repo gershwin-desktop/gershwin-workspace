@@ -1235,9 +1235,7 @@ static NSArray *GWMountWatcherModes(void)
 					     userInfo: nil
 					      repeats: YES];
 #else
-      watcherStopPipe[0] = -1;
-      watcherStopPipe[1] = -1;
-      watcherThreadRunning = NO;
+      watcherStopWrite = -1;
       watcherDoneCondition = [[NSCondition alloc] init];
 #endif
     }
@@ -1334,32 +1332,34 @@ static NSArray *GWMountWatcherModes(void)
 
 - (void)startWatcherThreadIfNeeded
 {
-  if (watcherThreadRunning) return;   /* e.g. -removableMediaPathsDidChange
+  int stopPipe[2];
+
+  if (watcherStopWrite >= 0) return;   /* e.g. -removableMediaPathsDidChange
                                         * calling -startWatching again while
                                         * the desktop is still active */
 
-  if (pipe(watcherStopPipe) != 0)
+  if (pipe(stopPipe) != 0)
     {
       NSLog(@"MPointWatcher: pipe() failed (%s); mount changes will only "
             @"be noticed the next time something else triggers a rescan",
             strerror(errno));
-      watcherStopPipe[0] = -1;
-      watcherStopPipe[1] = -1;
       return;
     }
 
-  watcherThreadDone = NO;
-  watcherThreadRunning = YES;
+  watcherStopWrite = stopPipe[1];
+  [watcherDoneCondition lock];
+  watcherThreadsAlive++;
+  [watcherDoneCondition unlock];
   /* The thread gets the read end and closes it itself; see
    * -stopWatcherThread. */
   [NSThread detachNewThreadSelector: @selector(watcherThreadMain:)
                            toTarget: self
-                         withObject: [NSNumber numberWithInt: watcherStopPipe[0]]];
+                         withObject: [NSNumber numberWithInt: stopPipe[0]]];
 }
 
 - (void)stopWatcherThread
 {
-  if (!watcherThreadRunning) return;
+  if (watcherStopWrite < 0) return;
 
   /* Closing the write end wakes poll()/kevent() in -watcherThreadMain:
    * out of its indefinite wait, however busy the thread is now: the read
@@ -1369,13 +1369,11 @@ static NSArray *GWMountWatcherModes(void)
    * descriptor, which returns at once: it spun at full speed for the rest
    * of the session, or listened on an unrelated file that reused the
    * number. */
-  if (watcherStopPipe[1] >= 0)
-    {
-      close(watcherStopPipe[1]);
-    }
+  close(watcherStopWrite);
+  watcherStopWrite = -1;
 
   [watcherDoneCondition lock];
-  while (!watcherThreadDone)
+  while (watcherThreadsAlive > 0)
     {
       /* Bounded wait: -deactivateDesktop runs on the main thread and must
        * not hang if the watcher thread is ever slow to notice the pipe. */
@@ -1384,10 +1382,6 @@ static NSArray *GWMountWatcherModes(void)
         break;
     }
   [watcherDoneCondition unlock];
-
-  watcherStopPipe[0] = -1;
-  watcherStopPipe[1] = -1;
-  watcherThreadRunning = NO;
 }
 
 - (void)watcherThreadMain:(NSNumber *)stopFd
@@ -1584,7 +1578,7 @@ static NSArray *GWMountWatcherModes(void)
 
   close(stopRead);
   [watcherDoneCondition lock];
-  watcherThreadDone = YES;
+  watcherThreadsAlive--;
   [watcherDoneCondition signal];
   [watcherDoneCondition unlock];
 

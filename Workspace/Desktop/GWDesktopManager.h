@@ -228,11 +228,15 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 #else
   /* Linux and the kqueue BSDs react to a real mount-table change instead
    * of ticking: a background NSThread blocks in poll()/kevent() until the
-   * kernel reports one, or until -stopWatching closes watcherStopPipe's write end. */
-  int watcherStopPipe[2];
-  BOOL watcherThreadRunning;
+   * kernel reports one, or until -stopWatching closes the write end of
+   * its stop pipe, kept here while the thread runs and -1 otherwise. */
+  int watcherStopWrite;
+  /* The watcher threads that have not yet finished, guarded by
+   * watcherDoneCondition. A count rather than a flag, because a thread that
+   * outlives the bounded wait in -stopWatcherThread finishes after the next
+   * one has started. */
   NSCondition *watcherDoneCondition;
-  BOOL watcherThreadDone;
+  NSUInteger watcherThreadsAlive;
 #endif
 }
 
