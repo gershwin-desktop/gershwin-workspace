@@ -91,7 +91,9 @@
 
 - (void)loadNodeData
 {
-  [self setNodeData: [tree dataForNode: self]];
+  if (loaded == NO) {
+    [self setNodeData: [tree dataForNode: self]];
+  }
 }
 
 - (BOOL)unload
@@ -292,22 +294,16 @@
 
 - (id)minKeyInSubnode:(DBKBTreeNode **)node
 {
-  if (loaded == NO) {
-    [self loadNodeData];
-  }
+  [self loadNodeData];
 
   *node = self;
 
   while ([*node isLeaf] == NO) {
     *node = [[*node subnodes] objectAtIndex: 0]; 
-    if ([*node isLoaded] == NO) {
-      [*node loadNodeData];
-    }     
-  }
-
-  if ([*node isLoaded] == NO) {
     [*node loadNodeData];
   }
+
+  [*node loadNodeData];
 
   return [[*node keys] objectAtIndex: 0];
 }
@@ -317,24 +313,18 @@
   NSArray *nodes;
   NSArray *ndkeys;
 
-  if (loaded == NO) {
-    [self loadNodeData];
-  }
+  [self loadNodeData];
 
   *node = self;
   nodes = [*node subnodes];
   
   while ([*node isLeaf] == NO) {
     *node = [nodes objectAtIndex: ([nodes count] -1)];  
-    if ([*node isLoaded] == NO) {
-      [*node loadNodeData];
-    }
+    [*node loadNodeData];
     nodes = [*node subnodes];
   }
 
-  if ([*node isLoaded] == NO) {
-    [*node loadNodeData];
-  }
+  [*node loadNodeData];
   
   ndkeys = [*node keys];
   
@@ -346,9 +336,7 @@
 {
   NSUInteger index;
   
-  if (loaded == NO) {
-    [self loadNodeData];
-  }
+  [self loadNodeData];
   
   index = [self indexOfKey: key];
   
@@ -367,17 +355,13 @@
   id key = nil;
   NSUInteger pos;
 
-  if (loaded == NO) {
-    [self loadNodeData];
-  }
+  [self loadNodeData];
     
   if ([self isLeaf] == NO) {
     if ([subnodes count] > index) {
       nextNode = [subnodes objectAtIndex: (index + 1)];
   
-      if ([nextNode isLoaded] == NO) {
-        [nextNode loadNodeData];
-      }
+      [nextNode loadNodeData];
   
       key = [nextNode minKeyInSubnode: &nextNode];
     }
@@ -422,9 +406,7 @@
 {
   NSUInteger index;
   
-  if (loaded == NO) {
-    [self loadNodeData];
-  }
+  [self loadNodeData];
   
   index = [self indexOfKey: key];
   
@@ -443,17 +425,13 @@
   id key = nil;
   NSUInteger pos;
 
-  if (loaded == NO) {
-    [self loadNodeData];
-  }
+  [self loadNodeData];
     
   if ([self isLeaf] == NO) {
     if (index < [subnodes count]) {
       nextNode = [subnodes objectAtIndex: index];
   
-      if ([nextNode isLoaded] == NO) {
-        [nextNode loadNodeData];
-      }
+      [nextNode loadNodeData];
   
       key = [nextNode maxKeyInSubnode: &nextNode];
     }
@@ -607,9 +585,7 @@
 
   subnode = [subnodes objectAtIndex: index];
 
-  if ([subnode isLoaded] == NO) {
-    [subnode loadNodeData];
-  }
+  [subnode loadNodeData];
 
   newnode = [[DBKBTreeNode alloc] initInTree: tree
                                   withParent: self
@@ -662,18 +638,14 @@
     lftnd = [self leftSibling];
     
     if (lftnd) {
-      if ([lftnd isLoaded] == NO) {
-        [lftnd loadNodeData];
-      }
+      [lftnd loadNodeData];
       lcount = [[lftnd keys] count];
     }
 
     rgtnd = [self rightSibling];
     
     if (rgtnd) {
-      if ([rgtnd isLoaded] == NO) {
-        [rgtnd loadNodeData];
-      }
+      [rgtnd loadNodeData];
       rcount = [[rgtnd keys] count];
     }
 
@@ -736,9 +708,7 @@
   CREATE_AUTORELEASE_POOL(arp);
   NSUInteger index = [parent indexOfSubnode: self];
 
-  if ([sibling isLoaded] == NO) {
-    [sibling loadNodeData];
-  }
+  [sibling loadNodeData];
 
   [self addKey: [[parent keys] objectAtIndex: index]];
 
@@ -766,9 +736,7 @@
   NSArray *lftkeys;
   unsigned lftkcount;
 
-  if ([sibling isLoaded] == NO) {
-    [sibling loadNodeData];
-  }
+  [sibling loadNodeData];
 
   index = [parent indexOfSubnode: sibling];
   lftkeys = [sibling keys];

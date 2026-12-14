@@ -260,9 +260,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
 - (DBKBTreeNode *)insertKey:(id)key
                      inNode:(DBKBTreeNode *)node
 {
-  if ([node isLoaded] == NO) {
-    [node loadNodeData];
-  }
+  [node loadNodeData];
 
   if ([node isLeaf]) {
     if ([node insertKey: key]) {
@@ -282,9 +280,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
       DBKBTreeNode *subnode = [[node subnodes] objectAtIndex: index];
       BOOL insert = NO;
           
-      if ([subnode isLoaded] == NO) {
-        [subnode loadNodeData];
-      }
+      [subnode loadNodeData];
           
       if ([[subnode keys] count] == maxkeys) {
         [subnode indexForKey: key existing: &exists];
@@ -294,9 +290,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
           index = [node indexForKey: key existing: &exists];
           subnode = [[node subnodes] objectAtIndex: index];
           
-          if ([subnode isLoaded] == NO) {
-            [subnode loadNodeData];
-          }
+          [subnode loadNodeData];
           
           insert = YES;
         }
@@ -330,9 +324,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
     if ([subnodes count]) {
       node = [subnodes objectAtIndex: *index];
       
-      if ([node isLoaded] == NO) {
-        [node loadNodeData];
-      }
+      [node loadNodeData];
       
       *index = [node indexForKey: key existing: &exists];
     } else {
@@ -364,9 +356,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
     if ([subnodes count]) {
       node = [subnodes objectAtIndex: *index];
       
-      if ([node isLoaded] == NO) {
-        [node loadNodeData];
-      }
+      [node loadNodeData];
       
       *index = [node indexForKey: key existing: exists];
       
@@ -497,9 +487,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
         if ([subnodes count]) {
           DBKBTreeNode *nd = [subnodes objectAtIndex: 0];
 
-          if ([nd isLoaded] == NO) {
-            [nd loadNodeData];
-          }
+          [nd loadNodeData];
 
           RETAIN (nd);
           [root removeSubnodeAtIndex: 0];
@@ -528,13 +516,8 @@ NSRecursiveLock *dbkbtree_lock = nil;
 
 - (BOOL)siblingCanLend:(DBKBTreeNode *)sibling
 {
-  if (sibling == nil) {
-    return NO;
-  }
-  if ([sibling isLoaded] == NO) {
-    [sibling loadNodeData];
-  }
-  return [[sibling keys] count] > minkeys;
+  [sibling loadNodeData];
+  return (sibling != nil) && ([[sibling keys] count] > minkeys);
 }
 
 - (BOOL)deleteKey:(id)key
