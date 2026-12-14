@@ -77,12 +77,7 @@ static pid_t pidForConnection(NSConnection *conn)
 
 static NSString *bundlePathForPID(pid_t pid)
 {
-  if (pid <= 0)
-    return nil;
-
   NSString *path = [GWProcessOwnership executablePathOfProcess:pid];
-  if (path == nil)
-    return nil;
 
   while (path && [path isEqualToString:@"/"] == NO)
     {
@@ -105,21 +100,11 @@ static NSString *appNameForPID(pid_t pid)
         }
     }
 
-  // Fallback: extract app name from bundle path
+  /* Fallback: the name of the bundle, which bundlePathForPID only gives
+   * when it ends in ".app", so the name is never empty. */
   NSString *bundlePath = bundlePathForPID(pid);
   if (bundlePath)
-    {
-      NSString *name = [[bundlePath lastPathComponent] stringByDeletingPathExtension];
-      if (name && [name length] > 0)
-        return name;
-
-      // Try reading from Info.plist
-      NSString *plistPath = [bundlePath stringByAppendingPathComponent:@"Info.plist"];
-      NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:plistPath];
-      NSString *bundleName = [info objectForKey:@"CFBundleName"];
-      if (bundleName)
-        return bundleName;
-    }
+    return [[bundlePath lastPathComponent] stringByDeletingPathExtension];
 
 #if defined(__linux__)
   {
