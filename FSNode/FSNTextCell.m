@@ -38,6 +38,7 @@
 
 - (void)dealloc
 {
+  RELEASE (measuredTitle);
   RELEASE (uncutTitle);
   RELEASE (fittedTitle);
   RELEASE (fittedResult);
@@ -121,6 +122,7 @@
   }
 
   /* The copy shares the pointers without owning them. */
+  c->measuredTitle = [measuredTitle retain];
   c->fittedTitle = nil;
   c->fittedResult = nil;
   c->wrapsTitle = wrapsTitle;
@@ -136,10 +138,16 @@
   return c;
 }
 
+- (void)measureTitle
+{
+  ASSIGN (measuredTitle, [self stringValue]);
+  titlesize = [measuredTitle sizeWithAttributes: fontAttr];
+}
+
 - (void)setStringValue:(NSString *)aString
 {
   [super setStringValue: aString];
-  titlesize = [[self stringValue] sizeWithAttributes: fontAttr];
+  [self measureTitle];
 }
 
 - (void)setFont:(NSFont *)fontObj
@@ -147,7 +155,7 @@
   [super setFont: fontObj];
   ASSIGN (fontAttr, [NSDictionary dictionaryWithObject: [self font]
                                                 forKey: NSFontAttributeName]);
-  titlesize = [[self stringValue] sizeWithAttributes: fontAttr];
+  [self measureTitle];
   DESTROY (wrappedLines);
   DESTROY (fittedTitle);
 }
@@ -223,11 +231,17 @@
   if (wrapsTitle == NO || icon != nil) {
     return [NSArray arrayWithObject:title];
   }
-  /* Laying a title out measures it once per character, and an icon view
-   * redraws its names many times a second while icons are dragged. */
+  /* Laying a title out measures it, and an icon view redraws its names
+   * many times a second while icons are dragged; drawing takes the lines
+   * kept here, laid out for the room the name has, not for its frame. */
   if (wrappedLines == nil || wrappedWidth != width || [wrappedTitle isEqualToString:title] == NO) {
+    /* Most names fit on one line, which the measure taken when the title
+     * was set already tells. */
+    BOOL fits = (titlesize.width <= width - LEFT_MARGIN && [measuredTitle isEqualToString:title]);
+
     ASSIGN(wrappedTitle, title);
-    ASSIGN(wrappedLines, FSNTwoLineTitle(title, fontAttr, width - LEFT_MARGIN));
+    ASSIGN(wrappedLines, fits ? [NSArray arrayWithObject:title]
+                              : FSNTwoLineTitle(title, fontAttr, width - LEFT_MARGIN));
     wrappedWidth = width;
   }
   return wrappedLines;
@@ -384,7 +398,7 @@ dateWithShortYear(NSString *date)
       /* Measured here too: a table view hands its cells their text through
        * -setObjectValue:, past -setStringValue:, and a title never measured
        * was drawn in a box of no height. */
-      titlesize = [uncutTitle sizeWithAttributes: fontAttr];
+      [self measureTitle];
       if (titlesize.width > textlength)
         {
           if (dateCell)

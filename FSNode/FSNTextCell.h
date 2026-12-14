@@ -36,6 +36,8 @@
 {
   NSDictionary *fontAttr;
   NSSize titlesize;
+  /* The title titlesize was measured for. */
+  NSString *measuredTitle;
   BOOL dateCell;
   /* Shortened at the end, not in the middle as a name is. */
   BOOL cutsAtEnd;
