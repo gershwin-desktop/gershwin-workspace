@@ -144,6 +144,41 @@ static NSArray *A(id first, ...)
   return a;
 }
 
+/* A view with the rows of the Add Storage dialog that change with the
+ * kind, as the dialog tags them. */
+static NSView *KindRowsView(void)
+{
+  NSView *view = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 400, 300)] autorelease];
+  int tag;
+
+  for (tag = CloudFieldServerTag; tag <= CloudFieldPasswordTag; tag++) {
+    NSTextField *label = [[[NSTextField alloc] initWithFrame:NSZeroRect] autorelease];
+    NSTextField *field = [[[NSTextField alloc] initWithFrame:NSZeroRect] autorelease];
+
+    [label setTag:CloudLabelTagOffset + tag];
+    [field setTag:tag];
+    [view addSubview:label];
+    [view addSubview:field];
+  }
+  {
+    NSTextField *note = [[[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 10, 40)] autorelease];
+
+    [note setTag:CloudSignInNoteTag];
+    [view addSubview:note];
+  }
+  return view;
+}
+
+/* Whether the row of tag is shown, on row of the dialog. */
+static BOOL ShownOnRow(NSView *view, int tag, int row)
+{
+  NSView *field = [view viewWithTag:tag];
+  NSView *label = [view viewWithTag:CloudLabelTagOffset + tag];
+
+  return ![field isHidden] && ![label isHidden] && [field frame].origin.y == CloudDialogRowY(row) &&
+         [label frame].origin.y == CloudDialogRowY(row) - 2.0;
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -171,6 +206,34 @@ int main(void)
   cloud->opened = [NSMutableArray new];
   cloud->failedChecks = [NSMutableArray new];
   cloud->links = [NSMutableArray new];
+
+  /* The rows of the Add Storage dialog. */
+  {
+    NSView *view = KindRowsView();
+    NSView *note = [view viewWithTag:CloudSignInNoteTag];
+
+    CloudLayOutKindRows(view, CloudStorageMega);
+    PASS([[view viewWithTag:CloudFieldServerTag] isHidden] &&
+             ShownOnRow(view, CloudFieldUserTag, 2) && ShownOnRow(view, CloudFieldPasswordTag, 3) &&
+             [[[view viewWithTag:CloudLabelTagOffset + CloudFieldUserTag] stringValue]
+                 isEqual:@"Email:"] &&
+             [note isHidden],
+         "a kind without a server field shows its fields right under the kind, with no gap");
+    CloudLayOutKindRows(view, CloudStorageWebDAV);
+    PASS(ShownOnRow(view, CloudFieldServerTag, 2) && ShownOnRow(view, CloudFieldUserTag, 3) &&
+             ShownOnRow(view, CloudFieldPasswordTag, 4) && [note isHidden],
+         "a kind with all fields shows each on its own row");
+    CloudLayOutKindRows(view, CloudStorageZoho);
+    PASS(ShownOnRow(view, CloudFieldServerTag, 2) &&
+             [[view viewWithTag:CloudFieldUserTag] isHidden] &&
+             [[view viewWithTag:CloudFieldPasswordTag] isHidden] && ![note isHidden] &&
+             NSMaxY([note frame]) == CloudDialogRowY(3) + METRICS_TEXT_INPUT_FIELD_HEIGHT,
+         "a kind signed in to shows the sign-in note on the row after its fields");
+    CloudLayOutKindRows(view, CloudStorageGoogleDrive);
+    PASS([[view viewWithTag:CloudFieldServerTag] isHidden] && ![note isHidden] &&
+             NSMaxY([note frame]) == CloudDialogRowY(2) + METRICS_TEXT_INPUT_FIELD_HEIGHT,
+         "a kind without fields shows the note right under the kind");
+  }
 
   /* Off. */
   PASS(![cloud extensionCanHandleNodes:nodes], "with Cloud Storage turned off there is no menu");

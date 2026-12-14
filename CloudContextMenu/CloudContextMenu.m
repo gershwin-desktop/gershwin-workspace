@@ -722,39 +722,42 @@ static CGFloat CloudDialogRowY(int row)
   return CloudDialogHeight() - METRICS_CONTENT_TOP_MARGIN - (row + 1) * CloudDialogRowHeight;
 }
 
-/* Shows the fields the chosen kind takes, under its labels, and for a
- * kind signed in to in the browser a note where the first unused row is. */
-- (void)kindChanged:(NSPopUpButton *)sender
+/* Shows the fields kind takes, under their labels, one row after the other
+ * below the kind, and for a kind signed in to in the browser a note on the
+ * row after them. */
+static void CloudLayOutKindRows(NSView *view, CloudStorageKind kind)
 {
-  const CloudStorageKindInfo *info =
-      CloudStorageKindInfoFor((CloudStorageKind)[[sender selectedItem] tag]);
-  NSView *view = [sender superview];
+  const CloudStorageKindInfo *info = CloudStorageKindInfoFor(kind);
   NSString *labels[3] = { info->serverLabel, info->userLabel, info->passwordLabel };
   NSView *note = [view viewWithTag:CloudSignInNoteTag];
-  int noteRow = -1;
+  int row = CloudFieldServerTag;
   int i;
 
   for (i = 0; i < 3; i++) {
     int tag = CloudFieldServerTag + i;
     NSTextField *label = [view viewWithTag:CloudLabelTagOffset + tag];
+    NSView *field = [view viewWithTag:tag];
     BOOL unused = labels[i] == nil;
 
     [label setHidden:unused];
-    [[view viewWithTag:tag] setHidden:unused];
-    if (unused && noteRow < 0) {
-      noteRow = tag;
-    }
-    else if (!unused) {
+    [field setHidden:unused];
+    if (!unused) {
       [label setStringValue:labels[i]];
+      [label setFrameOrigin:NSMakePoint([label frame].origin.x, CloudDialogRowY(row) - 2.0)];
+      [field setFrameOrigin:NSMakePoint([field frame].origin.x, CloudDialogRowY(row))];
+      row++;
     }
   }
-  [note setHidden:!info->signsIn || noteRow < 0];
-  if (noteRow >= 0) {
-    [note setFrameOrigin:NSMakePoint([note frame].origin.x, CloudDialogRowY(noteRow) +
-                                                                METRICS_TEXT_INPUT_FIELD_HEIGHT -
-                                                                [note frame].size.height)];
-  }
+  [note setHidden:!info->signsIn || row > CloudFieldPasswordTag];
+  [note setFrameOrigin:NSMakePoint([note frame].origin.x, CloudDialogRowY(row) +
+                                                              METRICS_TEXT_INPUT_FIELD_HEIGHT -
+                                                              [note frame].size.height)];
   [view setNeedsDisplay:YES];
+}
+
+- (void)kindChanged:(NSPopUpButton *)sender
+{
+  CloudLayOutKindRows([sender superview], (CloudStorageKind)[[sender selectedItem] tag]);
 }
 
 /* Name, kind and the fields of the kind; the kinds are those the installed
