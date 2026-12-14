@@ -957,22 +957,10 @@
 }
 
 
-- (void)windowWillClose:(NSNotification *)aNotification
+- (void)prepareToCloseWindow
 {
-  /* Resolve the folder's current icon position and tell the WindowManager
-   * to shrink the window into it as it closes, or fade when the folder is
-   * no longer visible.  A window whose folder went away (deleted, hidden,
-   * unmounted) closes the same way, only without its icon to shrink to. */
-  [manager prepareCloseAnimationForViewer: self];
-  if (invalidated == NO) {
-    closing = YES;
-    [self teardownDSStoreWatcher];
-    [self updateDefaults];
-    [vwrwin setDelegate: nil];
-    [manager viewerWillClose: self];
-  }
+  [self teardownDSStoreWatcher];
 }
-
 
 - (void)windowDidResize:(NSNotification *)aNotification
 {

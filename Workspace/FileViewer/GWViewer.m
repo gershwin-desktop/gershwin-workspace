@@ -1729,24 +1729,12 @@ constrainMinCoordinate:(CGFloat)proposedMin
 }
 
 
-- (void)windowWillClose:(NSNotification *)aNotification
+- (void)prepareToCloseWindow
 {
-  /* Resolve the folder's current icon position and tell the WindowManager
-   * to shrink the window into it as it closes, or fade when the folder is
-   * no longer visible.  A window whose folder went away (deleted, hidden,
-   * unmounted) closes the same way, only without its icon to shrink to. */
-  [manager prepareCloseAnimationForViewer: self];
-  if (invalidated == NO) {
-    /* The folder searched in is what the window keeps settings for. */
-    [self endSearch];
-    closing = YES;
-    [self updateDefaults];
-    [toolbarController invalidate];
-    [vwrwin setDelegate: nil];
-    [manager viewerWillClose: self];
-  }
+  /* The folder searched in is what the window keeps settings for. */
+  [self endSearch];
+  [toolbarController invalidate];
 }
-
 
 - (void)openSelectionInNewViewer:(BOOL)newv
 {

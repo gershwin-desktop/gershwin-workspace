@@ -216,6 +216,10 @@ typedef enum
 - (void)updateWindowTitle;
 - (NSArray *)watchedNodes;
 - (BOOL)windowShouldClose:(id)sender;
+/* Subclass hook: what has to wind down before the window's settings are
+ * saved on close. */
+- (void)prepareToCloseWindow;
+- (void)windowWillClose:(NSNotification *)aNotification;
 - (void)windowWillMiniaturize:(NSNotification *)aNotification;
 
 /* The selection stored when the window last closed, without the items

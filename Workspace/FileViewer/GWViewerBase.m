@@ -850,6 +850,28 @@ static BOOL hasLastExtents = NO;
 	return YES;
 }
 
+- (void)prepareToCloseWindow
+{
+}
+
+- (void)windowWillClose:(NSNotification *)aNotification
+{
+  /* Resolve the folder's current icon position and tell the WindowManager
+   * to shrink the window into it as it closes, or fade when the folder is
+   * no longer visible.  A window whose folder went away (deleted, hidden,
+   * unmounted) closes the same way, only without its icon to shrink to. */
+  [manager prepareCloseAnimationForViewer: self];
+  if (invalidated == NO) {
+    /* Before closing is set: what the subclass winds down may still
+     * change the selection. */
+    [self prepareToCloseWindow];
+    closing = YES;
+    [self updateDefaults];
+    [vwrwin setDelegate: nil];
+    [manager viewerWillClose: self];
+  }
+}
+
 - (void)windowWillMiniaturize:(NSNotification *)aNotification
 {
   NSImage *image = [fsnodeRep iconOfSize: 48 forNode: baseNode];
