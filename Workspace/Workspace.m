@@ -1564,35 +1564,29 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
    record files instead of copies. */
 - (void)makeAliasFiles:(id)sender
 {
+  [self performOperationOnSelection: FSNWorkspaceCreateAliasOperation];
+}
+
+/* Runs operation on the selected items, in the folder that holds them. */
+- (void)performOperationOnSelection:(NSString *)operation
+{
   NSString *basePath;
-  NSMutableArray *files;
   NSInteger tag;
-  NSUInteger i;
 
   if ([selectedPaths count] == 0)
     {
       return;
     }
-
-  basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
-  basePath = [basePath stringByDeletingLastPathComponent];
-
+  basePath = [[selectedPaths objectAtIndex: 0] stringByDeletingLastPathComponent];
   if (folderTakesChanges([self class], basePath) == NO)
     {
       return;
     }
-
-  files = [NSMutableArray array];
-  for (i = 0; i < [selectedPaths count]; i++)
-    {
-      [files addObject: [[selectedPaths objectAtIndex: i] lastPathComponent]];
-    }
-
-  [self performFileOperation: FSNWorkspaceCreateAliasOperation
+  [self performFileOperation: operation
 		      source: basePath
-		  destination: basePath
-			files: files
-			  tag: &tag];
+		 destination: basePath
+		       files: [selectedPaths valueForKey: @"lastPathComponent"]
+			 tag: &tag];
 }
 
 /* Show Original: a viewer on the folder that holds the original, with the
@@ -1643,67 +1637,22 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
  * delegate must answer it like makeAliasFiles:, or Duplicate stays disabled. */
 - (void)duplicateFiles:(id)sender
 {
-  if ([selectedPaths count] == 0)
-    {
-      return;
-    }
   [self duplicateFiles];
 }
 
 - (void)duplicateFiles
-{  NSString *basePath;
-  NSMutableArray *files;
-  NSInteger tag;
-  NSUInteger i;
-
-  basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
-  basePath = [basePath stringByDeletingLastPathComponent];
-
-  if (folderTakesChanges([self class], basePath) == NO)
-    {
-      return;
-    }
-
-  files = [NSMutableArray array];
-  for (i = 0; i < [selectedPaths count]; i++) {
-    [files addObject: [[selectedPaths objectAtIndex: i] lastPathComponent]];
-  }
-
-  [self performFileOperation: NSWorkspaceDuplicateOperation 
-              source: basePath destination: basePath files: files tag: &tag];
+{
+  [self performOperationOnSelection: NSWorkspaceDuplicateOperation];
 }
 
 - (void)deleteFiles:(id)sender
 {
-  if ([selectedPaths count] == 0)
-    {
-      return;
-    }
   [self deleteFiles];
 }
 
 - (void)deleteFiles
 {
-  NSString *basePath;
-  NSMutableArray *files;
-  NSInteger tag;
-  NSUInteger i;
-
-  basePath = [NSString stringWithString: [selectedPaths objectAtIndex: 0]];
-  basePath = [basePath stringByDeletingLastPathComponent];
-
-  if (folderTakesChanges([self class], basePath) == NO)
-    {
-      return;
-    }
-
-  files = [NSMutableArray array];
-  for (i = 0; i < [selectedPaths count]; i++) {
-    [files addObject: [[selectedPaths objectAtIndex: i] lastPathComponent]];
-  }
-
-  [self performFileOperation: NSWorkspaceDestroyOperation 
-              source: basePath destination: basePath files: files tag: &tag];
+  [self performOperationOnSelection: NSWorkspaceDestroyOperation];
 }
 
 - (void)print:(id)sender
