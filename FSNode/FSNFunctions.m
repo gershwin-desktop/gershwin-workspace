@@ -935,6 +935,23 @@ BOOL FSNConcludeRemoteDrop(id app, NSPasteboard *pb, NSString *destination)
   return YES;
 }
 
+NSArray *FSNDraggedPaths(NSPasteboard *pb, BOOL acceptRemote)
+{
+  NSArray *types = [pb types];
+  NSData *data;
+
+  if ([types containsObject: NSFilenamesPboardType])
+    {
+      return [pb propertyListForType: NSFilenamesPboardType];
+    }
+  if (acceptRemote == NO || [types containsObject: @"GWRemoteFilenamesPboardType"] == NO)
+    {
+      return nil;
+    }
+  data = [pb dataForType: @"GWRemoteFilenamesPboardType"];
+  return [[NSUnarchiver unarchiveObjectWithData: data] objectForKey: @"paths"];
+}
+
 void FSNPerformDrop(id app, NSPasteboard *pb, NSString *destination, NSDragOperation op)
 {
   NSArray *paths;

@@ -129,6 +129,18 @@ int main(void)
     FSNPerformDrop(app, pb, b, NSDragOperationMove);
     PASS([app->remoteDestination isEqual:b] && app->performed == nil,
          "files from another host are handed over for copying instead");
+
+    PASS(FSNDraggedPaths(pb, NO) == nil, "a view that takes no remote files sees nothing dragged");
+    [pb setData:[NSArchiver archivedDataWithRootObject:
+                                [NSDictionary dictionaryWithObject:[NSArray arrayWithObject:file]
+                                                            forKey:@"paths"]]
+        forType:@"GWRemoteFilenamesPboardType"];
+    PASS([FSNDraggedPaths(pb, YES) isEqual:[NSArray arrayWithObject:file]],
+         "the others see the remote paths");
+    [pb declareTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil];
+    [pb setPropertyList:[NSArray arrayWithObject:b] forType:NSFilenamesPboardType];
+    PASS([FSNDraggedPaths(pb, NO) isEqual:[NSArray arrayWithObject:b]],
+         "and every view sees local files");
     [pb releaseGlobally];
   }
 

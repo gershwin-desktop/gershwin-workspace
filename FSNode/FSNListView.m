@@ -3840,22 +3840,7 @@ doCommandBySelector:(SEL)command
 	  return NSDragOperationCopy;
 	}
 
-      if (pb && [[pb types] containsObject: NSFilenamesPboardType])
-	{
-	  sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-	}
-      else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
-      else
-	{
-	  return NSDragOperationNone;
-	}
-
+      sourcePaths = FSNDraggedPaths(pb, YES);
       count = [sourcePaths count];
       if (count == 0) {
 	return NSDragOperationNone;
@@ -4530,24 +4515,7 @@ doCommandBySelector:(SEL)command
       return NSDragOperationCopy;
     }
 
-  if ([[pb types] containsObject: NSFilenamesPboardType])
-    {
-      sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-
-    }
-  else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-
-    }
-  else
-    {
-      return NSDragOperationNone;
-    }
-
+  sourcePaths = FSNDraggedPaths(pb, YES);
   count = [sourcePaths count];
   if (count == 0)
     {

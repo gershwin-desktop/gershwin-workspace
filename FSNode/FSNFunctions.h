@@ -125,6 +125,11 @@ NSDictionary *FSNDropOperationInfo(NSString *operation, NSArray *paths,
  * destination and returns YES; returns NO when pb holds no such files. */
 BOOL FSNConcludeRemoteDrop(id app, NSPasteboard *pb, NSString *destination);
 
+/* The paths of the files dragged on pb: local files, or with acceptRemote
+ * also files dragged from another host's Workspace.  nil when it holds
+ * neither. */
+NSArray *FSNDraggedPaths(NSPasteboard *pb, BOOL acceptRemote);
+
 /* Has app put the files dropped from pb into destination, with the file
  * operation FSNFileOperationForDrop() picks for op. */
 void FSNPerformDrop(id app, NSPasteboard *pb, NSString *destination, NSDragOperation op);

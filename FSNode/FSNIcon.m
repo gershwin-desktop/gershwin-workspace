@@ -3312,24 +3312,9 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	}
     }
 
-  if (sourcePaths == nil && [[pb types] containsObject: NSFilenamesPboardType])
-    {
-      sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-    }
-  else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      if ([node isPackage] == NO)
-	{
-	  NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
-    }
-
   if (sourcePaths == nil)
     {
-    return NSDragOperationNone;
+      sourcePaths = FSNDraggedPaths(pb, [node isPackage] == NO);
     }
 
   count = [sourcePaths count];

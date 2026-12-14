@@ -1511,20 +1511,7 @@ static CGFloat desktopScaleFactor(void)
   isDragTarget = NO;
 
   pb = [sender draggingPasteboard];
-  if (pb && [[pb types] containsObject: NSFilenamesPboardType])
-    {
-      sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-    }
-  else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
-  else
-    {
-      return NSDragOperationNone;
-    }
+  sourcePaths = FSNDraggedPaths(pb, YES);
   count = [sourcePaths count];
   if (count == 0)
     {

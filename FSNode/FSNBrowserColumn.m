@@ -1359,22 +1359,7 @@ compareCellsForArrangement(id a, id b, void *context)
 
   pb = [sender draggingPasteboard];
 
-  if (pb && [[pb types] containsObject: NSFilenamesPboardType])
-    {
-      sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-    }
-  else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
-  else
-    {
-      return NSDragOperationNone;
-    }
-
+  sourcePaths = FSNDraggedPaths(pb, YES);
   count = [sourcePaths count];
   if (count == 0)
     return NSDragOperationNone;
@@ -1478,28 +1463,7 @@ compareCellsForArrangement(id a, id b, void *context)
 	}
     }
 
-  sourcePaths = nil;
-
-  if ([[pb types] containsObject: NSFilenamesPboardType])
-    {
-      sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-    }
-  else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      if ([node isApplication] == NO)
-	{
-	  NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
-    }
-
-  if (sourcePaths == nil)
-    {
-      return NSDragOperationNone;
-    }
-
+  sourcePaths = FSNDraggedPaths(pb, [node isApplication] == NO);
   count = [sourcePaths count];
   if (count == 0)
     {
