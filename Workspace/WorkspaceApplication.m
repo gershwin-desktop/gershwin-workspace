@@ -2181,20 +2181,7 @@ static BOOL GWProcessExists(pid_t pid)
 	  }
   
     app = [self _boundedRootProxyForRegisteredName: name host: host];
-
-    if (app) {
-      NSConnection *c = [app connectionForProxy];
-
-	    [nc addObserver: self
-	           selector: @selector(connectionDidDie:)
-		             name: NSConnectionDidDieNotification
-		           object: c];
-      
-      application = app;
-      RETAIN (application);
-      ASSIGN (conn, c);
-      
-    } else {
+    if (app == nil) {
       if ((task == nil || [task isRunning] == NO)) {
         DESTROY (task);
         return;
@@ -2203,16 +2190,17 @@ static BOOL GWProcessExists(pid_t pid)
       // Non-blocking: try once quickly without UI, then return.
       GWProcessStartupRunLoop(0.05);
       app = [self _boundedRootProxyForRegisteredName: name host: host];
-      if (app) {
-        NSConnection *c = [app connectionForProxy];
-        [nc addObserver: self
-               selector: @selector(connectionDidDie:)
-                   name: NSConnectionDidDieNotification
-                 object: c];
-        application = app;
-        RETAIN (application);
-        ASSIGN (conn, c);
-      }
+    }
+    if (app) {
+      NSConnection *c = [app connectionForProxy];
+
+      [nc addObserver: self
+             selector: @selector(connectionDidDie:)
+                 name: NSConnectionDidDieNotification
+               object: c];
+      application = app;
+      RETAIN (application);
+      ASSIGN (conn, c);
     }
   }
 }
