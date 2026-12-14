@@ -3221,6 +3221,29 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   return ([self mouse: p inRect: icnBounds] || [self mouse: p inRect: labelRect]);
 }
 
+/* The operation a copy or link drag negotiates.  Dropped on an application's
+   icon the items are opened with it, which the cursor shows as a move; in
+   the application's own window the icon takes them like a folder. */
+- (NSDragOperation)negotiateCopyOrLinkForMask:(NSDragOperation)mask
+{
+  BOOL opensWithApp = [node isApplication] && (onApplication == NO);
+  NSDragOperation op = NSDragOperationNone;
+
+  if (mask & NSDragOperationCopy)
+    {
+      op = opensWithApp ? NSDragOperationMove : NSDragOperationCopy;
+    }
+  else if (mask & NSDragOperationLink)
+    {
+      op = opensWithApp ? NSDragOperationMove : NSDragOperationLink;
+    }
+  if (op != NSDragOperationNone)
+    {
+      negotiatedDragOp = op;
+    }
+  return op;
+}
+
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
@@ -3408,35 +3431,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	}
     }
 
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      if ([node isApplication])
-	{
-	  negotiatedDragOp = (onApplication ? NSDragOperationCopy : NSDragOperationMove);
-	  return negotiatedDragOp;
-	}
-      else
-	{
-	  negotiatedDragOp = NSDragOperationCopy;
-	  return NSDragOperationCopy;
-	}
-    }
-
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      if ([node isApplication])
-	{
-	  negotiatedDragOp = (onApplication ? NSDragOperationLink : NSDragOperationMove);
-	  return negotiatedDragOp;
-	}
-      else
-	{
-	  negotiatedDragOp = NSDragOperationLink;
-	  return NSDragOperationLink;
-	}
-    }
-
-  return NSDragOperationNone;
+  return [self negotiateCopyOrLinkForMask: sourceDragMask];
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
@@ -3505,35 +3500,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       return negotiatedDragOp;
     }
 
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      if ([node isApplication])
-	{
-	  negotiatedDragOp = (onApplication ? NSDragOperationCopy : NSDragOperationMove);
-	  return negotiatedDragOp;
-	}
-      else
-	{
-	  negotiatedDragOp = NSDragOperationCopy;
-	  return NSDragOperationCopy;
-	}
-    }
-
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      if ([node isApplication])
-	{
-	  negotiatedDragOp = (onApplication ? NSDragOperationLink : NSDragOperationMove);
-	  return negotiatedDragOp;
-	}
-      else
-	{
-	  negotiatedDragOp = NSDragOperationLink;
-	  return NSDragOperationLink;
-	}
-    }
-
-  return NSDragOperationNone;
+  return [self negotiateCopyOrLinkForMask: sourceDragMask];
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender
