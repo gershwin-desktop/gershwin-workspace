@@ -197,89 +197,39 @@
 
 - (BOOL)insertKey:(id)key 
 {
-  CREATE_AUTORELEASE_POOL(arp);
-  unsigned count = [keys count]; 
-  int ins = 0;
+  BOOL exists;
+  NSUInteger index = [self indexForKey: key existing: &exists];
 
-  if (count) {
-    NSUInteger first = 0;
-    NSUInteger last = count;
-    NSUInteger pos = 0; 
-    id k;
-    NSComparisonResult result;
-
-    while (1) {
-      if (first == last) {
-        ins = first;
-        break;
-      }
-
-      pos = (first + last) / 2;
-      k = [keys objectAtIndex: pos];
-      result = [tree compareNodeKey: k withKey: key];
-
-      if (result == NSOrderedSame) {
-        /* the key exists */
-        RELEASE (arp);
-        return NO;
-        
-      } else if (result == NSOrderedAscending) { 
-        first = pos + 1;
-      } else {
-        last = pos;	
-      }
-    } 
-  } 
-  
-  [keys insertObject: key atIndex: ins];
-  [self save];
-  
-  RELEASE (arp);
-  
+  if (exists) {
+    return NO;
+  }
+  [self insertKey: key atIndex: index];
   return YES;
 }
 
+/* A binary search of the sorted keys: where key is, or where it goes. */
 - (NSUInteger)indexForKey:(id)key
           existing:(BOOL *)exists
 {
-  CREATE_AUTORELEASE_POOL(arp);
-  NSUInteger count = [keys count]; 
-  NSUInteger ins = 0;
+  NSUInteger first = 0;
+  NSUInteger last = [keys count];
 
-  if (count) {
-    NSUInteger first = 0;
-    NSUInteger last = count;
-    NSUInteger pos = 0; 
-    id k;
-    NSComparisonResult result;
+  while (first < last) {
+    NSUInteger pos = (first + last) / 2;
+    NSComparisonResult result = [tree compareNodeKey: [keys objectAtIndex: pos]
+                                             withKey: key];
 
-    while (1) {
-      if (first == last) {
-        ins = first;
-        break;
-      }
-
-      pos = (first + last) / 2;
-      k = [keys objectAtIndex: pos];
-      result = [tree compareNodeKey: k withKey: key];
-
-      if (result == NSOrderedSame) {
-        *exists = YES;
-        RELEASE (arp);
-        return pos;
-        
-      } else if (result == NSOrderedAscending) { 
-        first = pos + 1;
-      } else {
-        last = pos;	
-      }
-    } 
-  } 
-  
-  *exists = NO;  
-  RELEASE (arp);
-    
-  return ins;  
+    if (result == NSOrderedSame) {
+      *exists = YES;
+      return pos;
+    } else if (result == NSOrderedAscending) {
+      first = pos + 1;
+    } else {
+      last = pos;
+    }
+  }
+  *exists = NO;
+  return first;
 }
 
 - (NSUInteger)indexOfKey:(id)key

@@ -147,36 +147,40 @@ pcomp *newTreeWithIdentifier(id identifier)
   return NULL;
 }
 
+/* A binary search of parent's sorted subcomponents: where name is, or where
+ * it goes. */
+static unsigned subcompIndex(NSString *name, pcomp *parent, BOOL *found)
+{
+  unsigned first = 0;
+  unsigned last = parent->sub_count;
+
+  while (first < last) {
+    unsigned pos = (first + last) / 2;
+    NSComparisonResult result
+      = (*pathCompareImp)(parent->subcomps[pos]->name, pathCompareSel, name);
+
+    if (result == NSOrderedSame) {
+      *found = YES;
+      return pos;
+    } else if (result == NSOrderedAscending) {
+      first = pos + 1;
+    } else {
+      last = pos;
+    }
+  }
+  *found = NO;
+  return first;
+}
+
 pcomp *compInsertingName(NSString *name, pcomp *parent)
 {
-  unsigned ins = 0;  
+  BOOL found;
+  unsigned ins = subcompIndex(name, parent, &found);
   unsigned i;
 
-  if (parent->sub_count) {
-    unsigned first = 0;
-    unsigned last = parent->sub_count;
-    unsigned pos = 0; 
-    NSComparisonResult result;
-    
-    while (1) {
-      if (first == last) {
-        ins = first;
-        break;
-      }
-      
-      pos = (first + last) / 2;
-      result = (*pathCompareImp)(parent->subcomps[pos]->name, pathCompareSel, name);
-
-      if (result == NSOrderedSame) {
-        parent->subcomps[pos]->ins_count++;
-        return parent->subcomps[pos];
-          
-      } else if (result == NSOrderedAscending) { 
-        first = pos + 1;
-      } else {
-        last = pos;	
-      }
-    }
+  if (found) {
+    parent->subcomps[ins]->ins_count++;
+    return parent->subcomps[ins];
   }
 
   if ((parent->sub_count + 1) > parent->capacity) {
@@ -215,31 +219,10 @@ pcomp *compInsertingName(NSString *name, pcomp *parent)
 
 pcomp *subcompWithName(NSString *name, pcomp *parent)
 {
-  if (parent->sub_count) {
-    unsigned first = 0;
-    unsigned last = parent->sub_count;
-    unsigned pos = 0; 
-    NSComparisonResult result;
-    
-    while (1) {
-      if (first == last) {
-        break;
-      }
-      
-      pos = (first + last) / 2;
-      result = (*pathCompareImp)(parent->subcomps[pos]->name, pathCompareSel, name);
+  BOOL found;
+  unsigned index = subcompIndex(name, parent, &found);
 
-      if (result == NSOrderedSame) {
-        return parent->subcomps[pos];
-      } else if (result == NSOrderedAscending) { 
-        first = pos + 1;
-      } else {
-        last = pos;	
-      }
-    }
-  }
-  
-  return NULL;
+  return found ? parent->subcomps[index] : NULL;
 }
 
 void removeSubcomp(pcomp *comp, pcomp *parent)
