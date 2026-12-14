@@ -22,6 +22,7 @@ static const int CloudRCMaxQuestions = 30;
 
 static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageGoogleDrive, @"Google Drive", @"drive", nil, nil, nil, YES, 0 },
+  { CloudStorageOneDrive, @"OneDrive", @"onedrive", nil, nil, nil, YES, 0 },
   { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
   { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
   { CloudStorageWebDAV, @"WebDAV", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
@@ -104,6 +105,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
   if (CloudStorageKindInfoFor(kind)->serverLabel != nil && [server length] == 0) {
     return nil;
   }
+  *type = CloudStorageKindInfoFor(kind)->backend;
 
   switch (kind) {
     case CloudStorageWebDAV:
@@ -127,7 +129,6 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
                [url rangeOfString:@"/remote.php/"].location == NSNotFound) {
         url = [url stringByAppendingString:@"/remote.php/webdav"];
       }
-      *type = @"webdav";
       [params setObject:url forKey:@"url"];
       if (kind == CloudStorageNextcloud) {
         [params setObject:@"nextcloud" forKey:@"vendor"];
@@ -149,7 +150,6 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
     case CloudStorageSFTP:
     case CloudStorageFTP:
       CloudRCSplitHost(server, &host, &port);
-      *type = (kind == CloudStorageSFTP) ? @"sftp" : @"ftp";
       [params setObject:host forKey:@"host"];
       if ([port length] > 0) {
         [params setObject:port forKey:@"port"];
@@ -162,7 +162,6 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
       }
       break;
     case CloudStorageS3:
-      *type = @"s3";
       [params setObject:@"Other" forKey:@"provider"];
       [params setObject:([server rangeOfString:@"://"].location == NSNotFound
                              ? [@"https://" stringByAppendingString:server]
@@ -173,8 +172,9 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
       break;
     case CloudStorageGoogleDrive:
       /* rclone's other scopes see only files it made itself. */
-      *type = @"drive";
       [params setObject:@"drive" forKey:@"scope"];
+      break;
+    case CloudStorageOneDrive:
       break;
   }
   return params;

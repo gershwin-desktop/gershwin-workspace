@@ -36,7 +36,8 @@ typedef enum {
   CloudStorageSFTP,
   CloudStorageFTP,
   CloudStorageS3,
-  CloudStorageGoogleDrive
+  CloudStorageGoogleDrive,
+  CloudStorageOneDrive
 } CloudStorageKind;
 
 /* A kind of storage as the Add Storage dialog offers it: the rclone

@@ -226,6 +226,12 @@ int main(void)
   PASS([type isEqual:@"drive"] && [[params objectForKey:@"scope"] isEqual:@"drive"],
        "Google Drive gets to all files of the account");
 
+  params = CloudRCRemoteParameters(CloudStorageOneDrive, nil, nil, nil, &type);
+  PASS(CloudStorageKindInfoFor(CloudStorageOneDrive)->signsIn &&
+           [CloudStorageKindInfoFor(CloudStorageOneDrive)->title isEqual:@"OneDrive"] &&
+           [type isEqual:@"onedrive"] && [params count] == 0,
+       "OneDrive is signed in to, and rclone picks the drive of the account");
+
   /* What the installed rclone has. */
   [rc replyTo:@"config/providers"
        status:200
