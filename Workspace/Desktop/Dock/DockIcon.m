@@ -60,9 +60,28 @@
 - (void)stopBounceAnimation;
 - (void)refreshLaunchingStateWorker:(NSDictionary *)inputs
                             windows:(GWX11ClientSnapshot *)snapshot;
-- (void)postLaunchedStateResult:(NSDictionary *)result
-                         inputs:(NSDictionary *)inputs;
+- (void)postLaunchedStateX11:(BOOL)x11
+                         pid:(pid_t)pid
+                    launched:(BOOL)launched
+                     changed:(BOOL)changed
+                  hasWindows:(BOOL)hasWindows
+                      inputs:(NSDictionary *)inputs;
 @end
+
+/* Whether the process lives and is the user's own: kill() fails with EPERM
+   for anyone else's. */
+static BOOL ownProcessIsAlive(pid_t pid)
+{
+  if (pid <= 0)
+    {
+      return NO;
+    }
+#ifndef _WIN32
+  return kill(pid, 0) == 0;
+#else
+  return GWWin32ProcessIsAlive(pid);
+#endif
+}
 
 @implementation DockIcon
 
@@ -946,13 +965,8 @@ DockLipLightGradient(void)
 
   if (DockIconNeedsLaunchedStateScan(x11, wasLaunched, NO, pid) == NO)
     {
-      NSDictionary *result = [NSDictionary dictionaryWithObjectsAndKeys:
-        [NSNumber numberWithBool: NO], @"x11",
-        [NSNumber numberWithInt: 0], @"pid",
-        [NSNumber numberWithBool: wasLaunched], @"launched",
-        [NSNumber numberWithBool: NO], @"changed",
-        [NSNumber numberWithBool: NO], @"haswindows", nil];
-      [self postLaunchedStateResult: result inputs: inputs];
+      [self postLaunchedStateX11: NO pid: 0 launched: wasLaunched changed: NO hasWindows: NO
+                          inputs: inputs];
       [pool drain];
       return;
     }
@@ -972,13 +986,8 @@ DockLipLightGradient(void)
         }
       if (wantX11 == NO)
         {
-          NSDictionary *result = [NSDictionary dictionaryWithObjectsAndKeys:
-            [NSNumber numberWithBool: NO], @"x11",
-            [NSNumber numberWithInt: 0], @"pid",
-            [NSNumber numberWithBool: wasLaunched], @"launched",
-            [NSNumber numberWithBool: NO], @"changed",
-            [NSNumber numberWithBool: NO], @"haswindows", nil];
-          [self postLaunchedStateResult: result inputs: inputs];
+          [self postLaunchedStateX11: NO pid: 0 launched: wasLaunched changed: NO hasWindows: NO
+                              inputs: inputs];
           [pool drain];
           return;
         }
@@ -995,14 +1004,8 @@ DockLipLightGradient(void)
         }
       else
         {
-          wantLaunched = NO;
-          NSDictionary *result = [NSDictionary dictionaryWithObjectsAndKeys:
-            [NSNumber numberWithBool: YES], @"x11",
-            [NSNumber numberWithInt: 0], @"pid",
-            [NSNumber numberWithBool: wantLaunched], @"launched",
-            [NSNumber numberWithBool: (wantLaunched != wasLaunched)], @"changed",
-            [NSNumber numberWithBool: NO], @"haswindows", nil];
-          [self postLaunchedStateResult: result inputs: inputs];
+          [self postLaunchedStateX11: YES pid: 0 launched: NO changed: wasLaunched hasWindows: NO
+                              inputs: inputs];
           [pool drain];
           return;
         }
@@ -1014,11 +1017,7 @@ DockLipLightGradient(void)
       /* While the process lives its windows are its own and those of the
        * processes it started; once it is gone (a sudo re-exec, a restart)
        * its successor can only be told by its WM_CLASS. */
-#ifndef _WIN32
-      BOOL launchedAlive = (wantPID > 0 && kill(wantPID, 0) == 0);
-#else
-      BOOL launchedAlive = (wantPID > 0 && GWWin32ProcessIsAlive(wantPID));
-#endif
+      BOOL launchedAlive = ownProcessIsAlive(wantPID);
       NSArray *windows = [snapshot windowsOfApplication:
                             GWX11OwnershipForApplication(appName, path,
                                                          launchedAlive ? wantPID : 0)];
@@ -1031,14 +1030,8 @@ DockLipLightGradient(void)
                                  [[windows objectAtIndex: w] ownerPID]];
       /* An application that closed its last window is still running: it
        * keeps its dot, and a click brings it to the front with its menu.
-       * The pid is one of this display's windows' or our own launch's, and
-       * kill() succeeding means the process is alive and the user's own. */
-#ifndef _WIN32
-      BOOL alive = (wantPID > 0 && kill(wantPID, 0) == 0);
-#else
-      BOOL alive = (wantPID > 0 && GWWin32ProcessIsAlive(wantPID));
-#endif
-      if (!hasWindows && !alive)
+       * The pid is one of this display's windows' or our own launch's. */
+      if (!hasWindows && !ownProcessIsAlive(wantPID))
         wantLaunched = NO;
     }
   else if (!wasLaunched && hasWindows)
@@ -1046,13 +1039,12 @@ DockLipLightGradient(void)
       wantLaunched = YES;
     }
 
-  NSDictionary *result = [NSDictionary dictionaryWithObjectsAndKeys:
-    [NSNumber numberWithBool: wantX11], @"x11",
-    [NSNumber numberWithInt: (int)wantPID], @"pid",
-    [NSNumber numberWithBool: wantLaunched], @"launched",
-    [NSNumber numberWithBool: (wantLaunched != wasLaunched || wantPID != pid)], @"changed",
-    [NSNumber numberWithBool: hasWindows], @"haswindows", nil];
-  [self postLaunchedStateResult: result inputs: inputs];
+  [self postLaunchedStateX11: wantX11
+                         pid: wantPID
+                    launched: wantLaunched
+                     changed: (wantLaunched != wasLaunched || wantPID != pid)
+                  hasWindows: hasWindows
+                      inputs: inputs];
   [pool drain];
 }
 
@@ -1078,26 +1070,29 @@ DockLipLightGradient(void)
   if (seen && pid <= 0)
     pid = [[windows objectAtIndex: 0] ownerPID];
 
-  [self postLaunchedStateResult:
-    [NSDictionary dictionaryWithObjectsAndKeys:
-      [NSNumber numberWithBool: x11], @"x11",
-      [NSNumber numberWithInt: (int)pid], @"pid",
-      [NSNumber numberWithBool: seen], @"launched",
-      [NSNumber numberWithBool: seen], @"changed",
-      [NSNumber numberWithBool: seen], @"haswindows", nil]
-                         inputs: inputs];
+  [self postLaunchedStateX11: x11 pid: pid launched: seen changed: seen hasWindows: seen
+                      inputs: inputs];
 }
 
 /* Worker thread: hand a scan result to the main thread, tagged with the
  * launch generation the scan started from. */
-- (void)postLaunchedStateResult:(NSDictionary *)result
-                         inputs:(NSDictionary *)inputs
+- (void)postLaunchedStateX11:(BOOL)x11
+                         pid:(pid_t)pid
+                    launched:(BOOL)launched
+                     changed:(BOOL)changed
+                  hasWindows:(BOOL)hasWindows
+                      inputs:(NSDictionary *)inputs
 {
-  NSMutableDictionary *tagged = [NSMutableDictionary dictionaryWithDictionary: result];
+  NSDictionary *snapshot = [NSDictionary dictionaryWithObjectsAndKeys:
+    [NSNumber numberWithBool: x11], @"x11",
+    [NSNumber numberWithInt: (int)pid], @"pid",
+    [NSNumber numberWithBool: launched], @"launched",
+    [NSNumber numberWithBool: changed], @"changed",
+    [NSNumber numberWithBool: hasWindows], @"haswindows",
+    [inputs objectForKey: @"generation"], @"generation", nil];
 
-  [tagged setObject: [inputs objectForKey: @"generation"] forKey: @"generation"];
   [self performSelectorOnMainThread: @selector(applyLaunchedStateSnapshot:)
-                         withObject: tagged
+                         withObject: snapshot
                       waitUntilDone: NO];
 }
 
