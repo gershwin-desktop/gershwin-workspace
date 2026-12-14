@@ -158,6 +158,7 @@
 
 - (void)setTypeFlags;
 
+- (NSString *)setDirectoryFlags;
 - (void)setFlagsForSymLink:(NSDictionary *)attrs;
 
 - (NSString *)typeDescription;

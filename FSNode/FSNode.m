@@ -514,37 +514,10 @@ static NSString *volumeNameOfPath(NSString *path)
       flags.plain = 1;
 
     } else if (fileType == NSFileTypeDirectory) {
-	    NSString *defApp = nil, *type = nil;
+      NSString *type = [self setDirectoryFlags];
 
-	    [ws getInfoForFile: path application: &defApp type: &type]; 
-      
-      if (defApp) {
-        ASSIGN (application, defApp);
-      }
-      
-      flags.directory = 1;
-
-	    if (type == NSApplicationFileType) {
-        /* Verify bundle structure: check for Resources/Info.plist
-         * or Resources/Info-gnustep.plist to avoid treating bare
-         * directories with a .app suffix as apps. Also reject
-         * directories that contain a GNUmakefile at the root (likely
-         * a source tree, not a built bundle). */
-        NSString *plistPath = [path stringByAppendingPathComponent: @"Resources/Info.plist"];
-        NSString *gnustepPlistPath = [path stringByAppendingPathComponent: @"Resources/Info-gnustep.plist"];
-        NSString *makefilePath = [path stringByAppendingPathComponent: @"GNUmakefile"];
-        BOOL hasPlist = ([fm fileExistsAtPath: plistPath] || [fm fileExistsAtPath: gnustepPlistPath]);
-        BOOL hasMakefile = [fm fileExistsAtPath: makefilePath];
-        if (hasPlist && !hasMakefile) {
-          flags.application = 1;
-          flags.package = 1;
-        } else if (hasPlist == NO) {
-          /* Not a valid bundle at all — don't set package either,
-           * so double-click navigates into it as a plain directory. */
-        }
-	    } else if ([FSNode isPackageDirectoryAtPath: path]) {
-        flags.package = 1;
-      } else if ([path isEqualToString: path_separator()]) {
+      if ((type != NSApplicationFileType) && (flags.package == 0)
+          && [path isEqualToString: path_separator()]) {
         /* The root holds the system's own file system, the System Disk,
          * whether or not the application has listed the disks yet. */
         flags.mountpoint = 1;
@@ -572,6 +545,40 @@ static NSString *volumeNameOfPath(NSString *path)
   }
 }
 
+/* The flags of a directory, or of the directory a link leads to: an
+ * application only when it is a built bundle, a package, or a plain
+ * folder. Returns the type the workspace gives the path. */
+- (NSString *)setDirectoryFlags
+{
+  NSString *defApp = nil, *type = nil;
+
+  [ws getInfoForFile: path application: &defApp type: &type];
+
+  if (defApp) {
+    ASSIGN (application, defApp);
+  }
+
+  flags.directory = 1;
+
+  if (type == NSApplicationFileType) {
+    /* A bare directory with a .app suffix, or a source tree with a
+     * GNUmakefile at its root, opens as a plain folder. */
+    NSString *plistPath = [path stringByAppendingPathComponent: @"Resources/Info.plist"];
+    NSString *gnustepPlistPath = [path stringByAppendingPathComponent: @"Resources/Info-gnustep.plist"];
+    NSString *makefilePath = [path stringByAppendingPathComponent: @"GNUmakefile"];
+    BOOL hasPlist = ([fm fileExistsAtPath: plistPath] || [fm fileExistsAtPath: gnustepPlistPath]);
+
+    if (hasPlist && ([fm fileExistsAtPath: makefilePath] == NO)) {
+      flags.application = 1;
+      flags.package = 1;
+    }
+  } else if ([FSNode isPackageDirectoryAtPath: path]) {
+    flags.package = 1;
+  }
+
+  return type;
+}
+
 - (void)setFlagsForSymLink:(NSDictionary *)attrs
 {  
   NSString *ftype = [attrs fileType];
@@ -580,42 +587,11 @@ static NSString *volumeNameOfPath(NSString *path)
     flags.plain = 1;
 
   } else if (ftype == NSFileTypeDirectory) {
-	  NSString *defApp = nil, *type = nil;
-
-	  [ws getInfoForFile: path application: &defApp type: &type]; 
-      
-    if (defApp) {
-      ASSIGN (application, defApp);
+    if ([self setDirectoryFlags] == NSFilesystemFileType) {
+      flags.mountpoint = 1;
     }
-    
-      flags.directory = 1;
-
-	    if (type == NSApplicationFileType) {
-        /* Verify bundle structure: check for Resources/Info.plist
-         * or Resources/Info-gnustep.plist to avoid treating bare
-         * directories with a .app suffix as apps. Also reject
-         * directories that contain a GNUmakefile at the root (likely
-         * a source tree, not a built bundle). */
-        NSString *plistPath = [path stringByAppendingPathComponent: @"Resources/Info.plist"];
-        NSString *gnustepPlistPath = [path stringByAppendingPathComponent: @"Resources/Info-gnustep.plist"];
-        NSString *makefilePath = [path stringByAppendingPathComponent: @"GNUmakefile"];
-        BOOL hasPlist = ([fm fileExistsAtPath: plistPath] || [fm fileExistsAtPath: gnustepPlistPath]);
-        BOOL hasMakefile = [fm fileExistsAtPath: makefilePath];
-        if (hasPlist && !hasMakefile) {
-          flags.application = 1;
-          flags.package = 1;
-        } else if (hasPlist == NO) {
-          /* Not a valid bundle at all — don't set package either,
-           * so double-click navigates into it as a plain directory. */
-        }
-	    } else if ([FSNode isPackageDirectoryAtPath: path]) {
-        flags.package = 1;
-      } else if (type == NSFilesystemFileType) {
-        flags.mountpoint = 1;
-      } 
-
-    } else if (ftype == NSFileTypeSymbolicLink) {
-      attrs = [fm fileAttributesAtPath: path traverseLink: YES];
+  } else if (ftype == NSFileTypeSymbolicLink) {
+    attrs = [fm fileAttributesAtPath: path traverseLink: YES];
     if (attrs) {
       [self setFlagsForSymLink: attrs];
     }
