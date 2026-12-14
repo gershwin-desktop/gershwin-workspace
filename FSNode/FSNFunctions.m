@@ -641,6 +641,9 @@ NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width
   NSCharacterSet *breaks = [NSCharacterSet characterSetWithCharactersInString:@" -_"];
   NSCharacterSet *spaces = [NSCharacterSet whitespaceCharacterSet];
   NSUInteger length = [text length];
+  NSMutableArray *ends;
+  NSUInteger low = 0;
+  NSUInteger high;
   NSUInteger full = 0;
   NSUInteger cut = 0;
   NSUInteger i = 0;
@@ -651,23 +654,41 @@ NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width
     return [NSArray arrayWithObject:text];
   }
 
-  /* How much of the name fills the first line, and the last break within
-   * it; a space ends the line, a hyphen or an underscore stays on it. */
+  /* How much of the name fills the first line.  A longer start of a name
+   * is never narrower, so it is searched for by halves: measuring lays the
+   * text out, and doing it once per character made long names slow. */
+  ends = [NSMutableArray array];
   while (i < length) {
+    i = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:i]);
+    [ends addObject:[NSNumber numberWithUnsignedInteger:i]];
+  }
+  high = [ends count];
+  while (low < high) {
+    NSUInteger mid = (low + high) / 2;
+    NSUInteger end = [[ends objectAtIndex:mid] unsignedIntegerValue];
+
+    if (textFits([text substringToIndex:end], attributes, width)) {
+      full = end;
+      low = mid + 1;
+    }
+    else {
+      high = mid;
+    }
+  }
+
+  /* The last break within it; a space ends the line, a hyphen or an
+   * underscore stays on it.  A space right after the full line still
+   * ends it there. */
+  for (i = 0; i < length && i <= full;) {
     NSUInteger next = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:i]);
     unichar c = [text characterAtIndex:i];
     BOOL isBreak = (i > 0 && [breaks characterIsMember:c]);
     BOOL isSpace = [spaces characterIsMember:c];
 
-    /* All before this character has been seen to fit. */
     if (isBreak && isSpace) {
       cut = i;
     }
-    if (textFits([text substringToIndex:next], attributes, width) == NO) {
-      break;
-    }
-    full = next;
-    if (isBreak && isSpace == NO) {
+    else if (isBreak && next <= full) {
       cut = next;
     }
     i = next;
