@@ -73,15 +73,10 @@
   /* Bumped on every launch state change, so a window scan started before
    * it cannot apply what it saw to a launch it was not looking at. */
   unsigned long launchGeneration;
-  BOOL launching;
   BOOL apphidden;  
-  float dissFract;
   int minimumLaunchClicks;
     
-  NSColor *darkerColor;
   NSColor *highlightColor;
-  NSImage *highlightImage;
-  BOOL useHligtImage;
     
   NSImage *dragIcon;
   BOOL isDndSourceIcon;

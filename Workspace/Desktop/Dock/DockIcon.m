@@ -90,8 +90,6 @@
   RELEASE (reflectionSource);
   RELEASE (artSource);
   RELEASE (highlightColor);
-  RELEASE (darkerColor);
-  RELEASE (highlightImage);
   RELEASE (trashFullIcon);
   RELEASE (ejectIcon);
   RELEASE (dragIcon);
@@ -1352,7 +1350,6 @@ DockLipLightGradient(void)
 - (void)setHighlightColor:(NSColor *)color
 {
   ASSIGN (highlightColor, [color highlightWithLevel: 0.2]);
-  ASSIGN (darkerColor, [color shadowWithLevel: 0.4]);
 }
 
 - (void)setIsDndSourceIcon:(BOOL)value
@@ -1835,34 +1832,9 @@ NSRectFill(NSMakeRect(p.x + 1, p.y, 2, 1)); \
 NSRectFill(NSMakeRect(p.x + 2, p.y + 1, 1, 1)); \
 }
 
-#define DRAWDOTS(c1, c2, p) \
-{ \
-int i, x = p.x, y = p.y; \
-for (i = 0; i < 3; i++) { \
-[c1 set]; \
-NSRectFill(NSMakeRect(x, y, 3, 2)); \
-[c2 set]; \
-NSRectFill(NSMakeRect(x + 1, y, 2, 1)); \
-NSRectFill(NSMakeRect(x + 2, y + 1, 1, 1)); \
-x += 6; \
-} \
-}
- 	
-  if (isSelected || launching) {
+  if (isSelected) {
     [highlightColor set];
     NSRectFill(rect);
-
-    if (highlightImage && useHligtImage) {
-      [highlightImage drawAtPoint: NSZeroPoint
-                         fromRect: NSZeroRect
-                        operation: NSCompositeSourceOver
-                         fraction: 0.2];
-    }
-  }
-  
-  if (launching) {		
-	  [self drawImage: icon inRect: [self imageRect] fraction: dissFract];
-	  return;
   }
   
   /* The icon is drawn also while it is itself being dragged: the image
