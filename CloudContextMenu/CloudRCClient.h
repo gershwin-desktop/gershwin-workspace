@@ -53,7 +53,8 @@ typedef enum {
   CloudStorageCloudflareR2,
   CloudStorageMinIO,
   CloudStorageMega,
-  CloudStorageSeafile
+  CloudStorageSeafile,
+  CloudStorageBox
 } CloudStorageKind;
 
 /* A kind of storage as the Add Storage dialog offers it: the rclone

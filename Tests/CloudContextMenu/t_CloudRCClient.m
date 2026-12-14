@@ -283,6 +283,12 @@ int main(void)
            [type isEqual:@"dropbox"] && [params count] == 0,
        "Dropbox is signed in to");
 
+  params = CloudRCRemoteParameters(CloudStorageBox, nil, nil, nil, &type);
+  PASS(CloudStorageKindInfoFor(CloudStorageBox)->signsIn &&
+           [CloudStorageKindInfoFor(CloudStorageBox)->title isEqual:@"Box"] &&
+           [type isEqual:@"box"] && [params count] == 0,
+       "Box is signed in to");
+
   params = CloudRCRemoteParameters(CloudStorageSMB, @"smb://nas.local:1445/Team Files/",
                                    @"OFFICE\\ann", @"pw", &type);
   PASS([type isEqual:@"smb"] && [[params objectForKey:@"host"] isEqual:@"nas.local"] &&
