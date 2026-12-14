@@ -200,23 +200,27 @@ OldCacheDirectory(void)
   return [cache stringByAppendingPathComponent: @"thumbnails"];
 }
 
-- (void)postDeleted:(NSArray *)deleted
+/* Receivers read both keys, so a missing side is sent as an empty array. */
+- (void)postCreated:(NSArray *)created deleted:(NSArray *)deleted
 {
-  if ([deleted count])
-    {
-      NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:
-        deleted, @"deleted", [NSArray array], @"created", nil];
+  NSDictionary *info;
 
-      [[NSDistributedNotificationCenter defaultCenter]
-        postNotificationName: GWThumbnailsDidChangeNotification
-                      object: nil
-                    userInfo: info];
+  if ([created count] == 0 && [deleted count] == 0)
+    {
+      return;
     }
+  info = [NSDictionary dictionaryWithObjectsAndKeys:
+    (created ? created : [NSArray array]), @"created",
+    (deleted ? deleted : [NSArray array]), @"deleted", nil];
+  [[NSDistributedNotificationCenter defaultCenter]
+    postNotificationName: GWThumbnailsDidChangeNotification
+                  object: nil
+                userInfo: info];
 }
 
 - (void)checkThumbnails:(id)sender
 {
-  [self postDeleted: [store removeStaleEntries]];
+  [self postCreated: nil deleted: [store removeStaleEntries]];
   [store flush];
 }
 
@@ -339,7 +343,7 @@ OldCacheDirectory(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
 
-  [self postDeleted: [store removeStaleEntriesForPaths: paths]];
+  [self postCreated: nil deleted: [store removeStaleEntriesForPaths: paths]];
   [arp release];
 }
 
@@ -387,17 +391,10 @@ OldCacheDirectory(void)
         }
     }
       
-    if ([added count]) {
-      NSMutableDictionary *info = [NSMutableDictionary dictionary];
-
-      [info setObject: added forKey: @"created"];	
-
+  if ([added count])
+    {
       [store flush];
-
-      [[NSDistributedNotificationCenter defaultCenter] 
-	postNotificationName: GWThumbnailsDidChangeNotification
-	object: nil
-	userInfo: info];
+      [self postCreated: added deleted: nil];
     }
   [self workerDidFinishPath: path];
   [arp drain];
@@ -442,16 +439,8 @@ OldCacheDirectory(void)
         
     if ([deleted count])
       {
-      NSMutableDictionary *info = [NSMutableDictionary dictionary];
-      
-      [info setObject: deleted forKey: @"deleted"];	
-
-      [store flush];
-      
-      [[NSDistributedNotificationCenter defaultCenter] 
-            postNotificationName: GWThumbnailsDidChangeNotification
-                          object: nil 
-                        userInfo: info];
+        [store flush];
+        [self postCreated: nil deleted: deleted];
       }
   }
 
