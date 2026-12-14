@@ -40,11 +40,6 @@
 
 @implementation GWDockWindow
 
-- (void)dealloc
-{
-  [super dealloc];
-}
-
 /* A drop on the Dock ends a drag like one anywhere else: the loader closes
  * what sprang open on the way, and must know before the drop is handled. */
 - (void)sendEvent:(NSEvent *)theEvent

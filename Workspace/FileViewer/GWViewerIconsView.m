@@ -36,11 +36,6 @@
 
 @implementation GWViewerIconsView
 
-- (void)dealloc
-{
-  [super dealloc];
-}
-
 - (id)initForViewer:(id)vwr
 {
   self = [super init];

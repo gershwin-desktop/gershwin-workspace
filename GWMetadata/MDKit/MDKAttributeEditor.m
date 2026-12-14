@@ -483,11 +483,6 @@ static NSCharacterSet *wordSeparators(void)
 
 @implementation MDKStringEditor
 
-- (void)dealloc
-{    
-  [super dealloc];
-}
-
 - (id)initForAttribute:(MDKAttribute *)attr
               inWindow:(MDKWindow *)window
 {
@@ -644,11 +639,6 @@ static NSCharacterSet *wordSeparators(void)
 
 @implementation MDKArrayEditor
 
-- (void)dealloc
-{
-  [super dealloc];
-}
-
 - (id)initForAttribute:(MDKAttribute *)attr
               inWindow:(MDKWindow *)window
 {
@@ -719,11 +709,6 @@ static NSCharacterSet *wordSeparators(void)
 
 
 @implementation MDKNumberEditor
-
-- (void)dealloc
-{
-  [super dealloc];
-}
 
 - (id)initForAttribute:(MDKAttribute *)attr
               inWindow:(MDKWindow *)window
@@ -866,11 +851,6 @@ static const NSInteger withinSpansCount = sizeof(withinSpans) / sizeof(withinSpa
 static NSString *calformat = @"%m %d %Y";
 
 @implementation MDKDateEditor
-
-- (void)dealloc
-{
-  [super dealloc];
-}
 
 - (id)initForAttribute:(MDKAttribute *)attr
               inWindow:(MDKWindow *)window

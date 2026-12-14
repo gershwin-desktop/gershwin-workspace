@@ -41,11 +41,6 @@ static NSArray *supportedExtensions = nil;
     }
 }
 
-- (void)dealloc
-{
-  [super dealloc];
-}
-
 - (BOOL)canProvideThumbnailForPath:(NSString *)path
 {
   NSString *ext = [[path pathExtension] lowercaseString];

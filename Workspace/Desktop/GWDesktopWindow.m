@@ -183,11 +183,6 @@ static Display *GWDesktopXDisplay(void)
   return (factor > 0.0) ? factor : 1.0;
 }
 
-- (void)dealloc
-{
-  [super dealloc];
-}
-
 - (id)init
 {
   // Compute the union of all screen frames so the desktop covers every monitor

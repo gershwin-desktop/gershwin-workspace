@@ -59,11 +59,6 @@
   [super sendEvent: theEvent];
 }
 
-- (void)dealloc
-{  
-  [super dealloc];
-}
-
 - (id)init
 {
   unsigned int style = NSTitledWindowMask | NSClosableWindowMask 
