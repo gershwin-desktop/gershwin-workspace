@@ -61,6 +61,31 @@
 /* ------------------------------------------------------------------ */
 
 #if defined(__linux__)
+/* The state and parent of /proc entry `pidName`, from "pid (comm) state
+ * ppid ...".  comm may itself contain ')' and spaces, so parsing starts
+ * after the last ')'. */
+static BOOL GWProcStat(const char *pidName, char *state, long long *ppid)
+{
+  char path[64];
+  char buf[512];
+  FILE *f;
+  size_t n;
+  char *closeParen;
+
+  snprintf(path, sizeof(path), "/proc/%s/stat", pidName);
+  f = fopen(path, "r");
+  if (f == NULL)
+    {
+      return NO;
+    }
+  n = fread(buf, 1, sizeof(buf) - 1, f);
+  fclose(f);
+  buf[n] = '\0';
+  closeParen = strrchr(buf, ')');
+  return (closeParen != NULL
+          && sscanf(closeParen + 1, " %c %lld", state, ppid) == 2);
+}
+
 /* Returns YES if the given PID has at least one live (non-zombie) direct
  * child.  We scan /proc once per bounce iteration, which is a handful of
  * milliseconds; the alternative (event-driven child tracking) is far more
@@ -79,37 +104,15 @@ static BOOL GWPIDHasLiveChildInProc(pid_t pid)
       if (entry->d_name[0] < '0' || entry->d_name[0] > '9')
         continue;
 
-      char statPath[64];
-      snprintf(statPath, sizeof(statPath), "/proc/%s/stat", entry->d_name);
+      char state;
+      long long ppid;
 
-      FILE *f = fopen(statPath, "r");
-      if (f == NULL)
-        continue;
-
-      char buf[512];
-      size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-      fclose(f);
-      if (n == 0)
-        continue;
-      buf[n] = '\0';
-
-      /* stat format: "pid (comm) state ppid ..." — comm may itself contain
-       * ')' and spaces, so locate the last ')' and parse state + ppid after
-       * it.  We skip zombies ('Z') so an unreaped child does not keep the
-       * animation alive. */
-      char *closeParen = strrchr(buf, ')');
-      if (closeParen == NULL)
-        continue;
-
-      char state = '\0';
-      long long ppid = -1;
-      if (sscanf(closeParen + 1, " %c %lld", &state, &ppid) == 2)
+      /* An unreaped zombie child must not keep the animation alive. */
+      if (GWProcStat(entry->d_name, &state, &ppid) && ppid == (long long)pid
+          && state != 'Z')
         {
-          if (ppid == (long long)pid && state != 'Z')
-            {
-              found = YES;
-              break;
-            }
+          found = YES;
+          break;
         }
     }
 
@@ -686,26 +689,10 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
         comm[n - 1] = '\0';
 
       /* Skip zombies: an unreaped child must not keep the bounce alive. */
-      char statPath[64];
-      snprintf(statPath, sizeof(statPath), "/proc/%s/stat", entry->d_name);
-      FILE *sf = fopen(statPath, "r");
-      if (sf != NULL)
-        {
-          char sbuf[256];
-          size_t sn = fread(sbuf, 1, sizeof(sbuf) - 1, sf);
-          fclose(sf);
-          if (sn > 0)
-            {
-              sbuf[sn] = '\0';
-              char *closeParen = strrchr(sbuf, ')');
-              if (closeParen)
-                {
-                  char state = '\0';
-                  if (sscanf(closeParen + 1, " %c", &state) == 1 && state == 'Z')
-                    continue;
-                }
-            }
-        }
+      char state;
+      long long ppid;
+      if (GWProcStat(entry->d_name, &state, &ppid) && state == 'Z')
+        continue;
 
       /* The kernel keeps 15 characters of a name in comm.  A same-named
        * process of another user or X display must not keep this session's
