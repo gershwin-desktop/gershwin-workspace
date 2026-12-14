@@ -15,6 +15,8 @@ gmds_TOOL_LIBS += -lgnustep-gui
 gmds_TOOL_LIBS += -L../../../GWMetadata/MDKit/MDKit.framework -lMDKit
 gmds_TOOL_LIBS += -L../../../DBKit/$(GNUSTEP_OBJ_DIR) -lDBKit
 gmds_TOOL_LIBS += -L../../../FSNode/FSNode.framework -lFSNode
+# MDKit and FSNode build on GSMetadata, which a fresh tree has not installed.
+gmds_TOOL_LIBS += -L../../../GSMetadata/obj -lGSMetadata
 
 -include GNUmakefile.preamble
 
