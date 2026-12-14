@@ -118,6 +118,9 @@ main(void)
     PASS([probe0 retainCount] == 1,
          "comparing with the dummy key as the first (akey) argument does "
          "not leave an extra retain on the path it stands for");
+    PASS([mgr compareNodeKey: offset1 withKey: offset0] == NSOrderedDescending
+         && [mgr compareNodeKey: offset0 withKey: offset1] == NSOrderedAscending,
+         "either stand-in key compares as the path it stands for, in either place");
   }
 
   RELEASE (mgr);

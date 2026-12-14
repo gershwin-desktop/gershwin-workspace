@@ -133,9 +133,7 @@
   BOOL exists;
   NSUInteger index;
 
-  DESTROY (dummyPaths[1]);  
-  DESTROY (dummyPaths[0]);  
-  dummyPaths[0] = [[DDBPath alloc] initForPath: path];
+  [self setProbe: AUTORELEASE ([[DDBPath alloc] initForPath: path])];
 
   [tree begin];
   node = [tree nodeOfKey: dummyOffsets[0] getIndex: &index didExist: &exists];
@@ -161,9 +159,7 @@
   DDBPath *ddbpath = nil;
   DBKBTreeNode *node;
   
-  DESTROY (dummyPaths[1]);  
-  DESTROY (dummyPaths[0]);  
-  dummyPaths[0] = [[DDBPath alloc] initForPath: path];
+  [self setProbe: AUTORELEASE ([[DDBPath alloc] initForPath: path])];
   
   [tree begin];
 
@@ -203,9 +199,7 @@
   NSUInteger index;
   BOOL exists;
 
-  DESTROY (dummyPaths[1]);
-  DESTROY (dummyPaths[0]);  
-  dummyPaths[0] = [[DDBPath alloc] initForPath: path];
+  [self setProbe: AUTORELEASE ([[DDBPath alloc] initForPath: path])];
   
   [tree begin];
   node = [tree nodeOfKey: dummyOffsets[0] getIndex: &index didExist: &exists];
@@ -329,8 +323,7 @@
   DBKBTreeNode *node; 
   NSUInteger index;
   BOOL exists;  
-  DESTROY (dummyPaths[1]);
-  ASSIGN (dummyPaths[0], ddbpath);  
+  [self setProbe: ddbpath];
 
   [tree begin];
   node = [tree nodeOfKey: dummyOffsets[0] getIndex: &index didExist: &exists];
@@ -516,6 +509,26 @@
   return data;  
 }
 
+/* The tree is searched with the stand-in keys 1 and 2, which name no
+ * stored path but the probes in dummyPaths: the path looked for, or the
+ * two ends of a range. */
+- (void)setProbe:(DDBPath *)probe
+{
+  DESTROY (dummyPaths[1]);
+  ASSIGN (dummyPaths[0], probe);
+}
+
+- (DDBPath *)pathForKey:(id)key
+{
+  if ([key isEqual: dummyOffsets[0]]) {
+    return dummyPaths[0];
+  }
+  if ([key isEqual: dummyOffsets[1]]) {
+    return dummyPaths[1];
+  }
+  return [NSUnarchiver unarchiveObjectWithData: [vlfile dataAtOffset: (NSNumber *)key]];
+}
+
 - (NSComparisonResult)compareNodeKey:(id)akey 
                              withKey:(id)bkey
 {
@@ -524,21 +537,8 @@
   DDBPath *bpath;
   NSComparisonResult result;
   
-  if ([akey isEqual: dummyOffsets[0]]) {
-    apath = dummyPaths[0];
-  } else {
-    NSData *data = [vlfile dataAtOffset: (NSNumber *)akey];
-    apath = [NSUnarchiver unarchiveObjectWithData: data];
-  }
-  
-  if ([bkey isEqual: dummyOffsets[0]]) {
-    bpath = dummyPaths[0];
-  } else if ([bkey isEqual: dummyOffsets[1]]) {
-    bpath = dummyPaths[1];
-  } else {
-    NSData *data = [vlfile dataAtOffset: (NSNumber *)bkey];
-    bpath = [NSUnarchiver unarchiveObjectWithData: data];
-  }
+  apath = [self pathForKey: akey];
+  bpath = [self pathForKey: bkey];
 
   result = [apath compare: bpath];
   
