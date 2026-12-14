@@ -18,6 +18,7 @@
 #import <AppKit/AppKit.h>
 #import "GWViewerBrowserPreview.h"
 #import "AppearanceMetrics.h"
+#import "GWPushButton.h"
 #import "FSNFunctions.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
@@ -74,17 +75,12 @@
       [self addSubview: _rows];
       RELEASE (_rows);
 
-      _moreInfoButton = [[NSButton alloc] initWithFrame: NSZeroRect];
-      [_moreInfoButton setButtonType: NSMomentaryPushInButton];
-      [_moreInfoButton setBezelStyle: NSRoundedBezelStyle];
-      [_moreInfoButton setTitle: NSLocalizedString (@"More Info...", @"Preview pane button")];
-      [_moreInfoButton setTarget: self];
-      [_moreInfoButton setAction: @selector(showMoreInfo:)];
+      _moreInfoButton = GWPushButton(NSLocalizedString (@"More Info...", @"Preview pane button"),
+                                     self, @selector(showMoreInfo:), NSZeroRect);
       [_moreInfoButton sizeToFit];
       [_moreInfoButton setFrameOrigin:
         NSMakePoint ((width - NSWidth ([_moreInfoButton frame])) / 2, y)];
       [self addSubview: _moreInfoButton];
-      RELEASE (_moreInfoButton);
 
       [self showSelection: nil];
     }

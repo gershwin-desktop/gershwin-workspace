@@ -6,6 +6,7 @@
 
 #import "GWSearchBar.h"
 #import "AppearanceMetrics.h"
+#import "GWPushButton.h"
 #import "GWViewerChrome.h"
 #import "FindModuleView.h"
 #import "FinderModulesProtocol.h"
@@ -135,14 +136,9 @@ static NSArray *moduleClasses(void)
 
 - (NSButton *)buttonWithTitle:(NSString *)title action:(SEL)sel
 {
-  NSButton *b = [[[NSButton alloc] initWithFrame:NSZeroRect] autorelease];
+  NSButton *b = GWPushButton(title, self, sel, NSZeroRect);
 
-  [b setButtonType:NSMomentaryPushInButton];
-  [b setBezelStyle:NSRoundedBezelStyle];
   [b setFont:METRICS_FONT_SYSTEM_REGULAR_11];
-  [b setTitle:title];
-  [b setTarget:self];
-  [b setAction:sel];
   [b sizeToFit];
   [b setFrameSize:NSMakeSize([b frame].size.width + kMargin, METRICS_BUTTON_SMALL_HEIGHT + 3)];
   return b;

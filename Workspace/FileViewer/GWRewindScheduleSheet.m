@@ -10,6 +10,7 @@
 #import "GWRewindScheduleSheet.h"
 #import "GWRewind.h"
 #import "AppearanceMetrics.h"
+#import "GWPushButton.h"
 
 static const float SheetWidth = 460.0;
 static const float LabelWidth = 120.0;
@@ -46,18 +47,6 @@ static const float StatusHeight = 32.0;
   [check setButtonType: NSSwitchButton];
   [check setTitle: title];
   return check;
-}
-
-- (NSButton *)buttonWithTitle:(NSString *)title action:(SEL)action frame:(NSRect)frame
-{
-  NSButton *button = [[[NSButton alloc] initWithFrame: frame] autorelease];
-
-  [button setButtonType: NSMomentaryPushInButton];
-  [button setBezelStyle: NSRoundedBezelStyle];
-  [button setTitle: title];
-  [button setTarget: self];
-  [button setAction: action];
-  return button;
 }
 
 - (void)buildSheet
@@ -171,24 +160,22 @@ static const float StatusHeight = 32.0;
   [content addSubview: _statusField];
 
   x = SheetWidth - METRICS_CONTENT_SIDE_MARGIN - METRICS_BUTTON_MIN_WIDTH;
-  button = [self buttonWithTitle: NSLocalizedString(@"Save", @"")
-                          action: @selector(save:)
-                           frame: NSMakeRect(x, buttonY, METRICS_BUTTON_MIN_WIDTH,
-                                             METRICS_BUTTON_HEIGHT)];
+  button = GWPushButton(NSLocalizedString(@"Save", @""),
+                        self, @selector(save:),
+                        NSMakeRect(x, buttonY, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT));
   [button setKeyEquivalent: @"\r"];
   [content addSubview: button];
   x -= METRICS_BUTTON_HORIZ_INTERSPACE + METRICS_BUTTON_MIN_WIDTH;
-  button = [self buttonWithTitle: NSLocalizedString(@"Cancel", @"")
-                          action: @selector(cancel:)
-                           frame: NSMakeRect(x, buttonY, METRICS_BUTTON_MIN_WIDTH,
-                                             METRICS_BUTTON_HEIGHT)];
+  button = GWPushButton(NSLocalizedString(@"Cancel", @""),
+                        self, @selector(cancel:),
+                        NSMakeRect(x, buttonY, METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT));
   [button setKeyEquivalent: @"\e"];
   [content addSubview: button];
-  [content addSubview: [self buttonWithTitle: NSLocalizedString(@"Snapshot Now", @"")
-                                      action: @selector(snapshotNow:)
-                                       frame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, buttonY,
-                                                         METRICS_BUTTON_MIN_WIDTH + 20,
-                                                         METRICS_BUTTON_HEIGHT)]];
+  [content addSubview: GWPushButton(NSLocalizedString(@"Snapshot Now", @""),
+                                    self, @selector(snapshotNow:),
+                                    NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, buttonY,
+                                               METRICS_BUTTON_MIN_WIDTH + 20,
+                                               METRICS_BUTTON_HEIGHT))];
 }
 
 - (void)showStatus

@@ -11,6 +11,7 @@
 #import "GWRewind.h"
 #import "GWRewindScheduleSheet.h"
 #import "AppearanceMetrics.h"
+#import "GWPushButton.h"
 #import "Workspace.h"
 
 static const float PanelWidth = 640.0;
@@ -77,18 +78,6 @@ static GWRewindPanel *sharedPanel = nil;
   return table;
 }
 
-- (NSButton *)buttonWithTitle:(NSString *)title action:(SEL)action frame:(NSRect)frame
-{
-  NSButton *button = [[[NSButton alloc] initWithFrame: frame] autorelease];
-
-  [button setButtonType: NSMomentaryPushInButton];
-  [button setBezelStyle: NSRoundedBezelStyle];
-  [button setTitle: title];
-  [button setTarget: self];
-  [button setAction: action];
-  return button;
-}
-
 - (void)buildPanel
 {
   float listsBottom = METRICS_CONTENT_BOTTOM_MARGIN + METRICS_BUTTON_HEIGHT
@@ -136,26 +125,25 @@ static GWRewindPanel *sharedPanel = nil;
                                 parent: content];
   [_itemTable setAllowsMultipleSelection: YES];
 
-  _restoreButton = [self buttonWithTitle: NSLocalizedString(@"Restore", @"")
-                                  action: @selector(restore:)
-                                   frame: NSMakeRect(x, buttonY, METRICS_BUTTON_MIN_WIDTH,
-                                                     METRICS_BUTTON_HEIGHT)];
+  _restoreButton = GWPushButton(NSLocalizedString(@"Restore", @""),
+                                self, @selector(restore:),
+                                NSMakeRect(x, buttonY,
+                                           METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT));
   [_restoreButton setKeyEquivalent: @"\r"];
   [_restoreButton setAutoresizingMask: NSViewMinXMargin];
   [content addSubview: _restoreButton];
   x -= METRICS_BUTTON_HORIZ_INTERSPACE + METRICS_BUTTON_MIN_WIDTH + 20;
-  _showButton = [self buttonWithTitle: NSLocalizedString(@"Show Snapshot", @"")
-                               action: @selector(showSnapshot:)
-                                frame: NSMakeRect(x, buttonY, METRICS_BUTTON_MIN_WIDTH + 20,
-                                                  METRICS_BUTTON_HEIGHT)];
+  _showButton = GWPushButton(NSLocalizedString(@"Show Snapshot", @""),
+                             self, @selector(showSnapshot:),
+                             NSMakeRect(x, buttonY,
+                                        METRICS_BUTTON_MIN_WIDTH + 20, METRICS_BUTTON_HEIGHT));
   [_showButton setAutoresizingMask: NSViewMinXMargin];
   [content addSubview: _showButton];
 
-  _scheduleButton = [self buttonWithTitle: NSLocalizedString(@"Schedule...", @"")
-                                   action: @selector(schedule:)
-                                    frame: NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, buttonY,
-                                                      METRICS_BUTTON_MIN_WIDTH,
-                                                      METRICS_BUTTON_HEIGHT)];
+  _scheduleButton = GWPushButton(NSLocalizedString(@"Schedule...", @""),
+                                 self, @selector(schedule:),
+                                 NSMakeRect(METRICS_CONTENT_SIDE_MARGIN, buttonY,
+                                            METRICS_BUTTON_MIN_WIDTH, METRICS_BUTTON_HEIGHT));
   [content addSubview: _scheduleButton];
 
   statusX = METRICS_CONTENT_SIDE_MARGIN + METRICS_BUTTON_MIN_WIDTH

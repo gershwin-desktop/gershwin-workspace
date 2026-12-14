@@ -15,6 +15,7 @@
 #import "FSNodeRep.h"
 #import "FSNFunctions.h"
 #import "AppearanceMetrics.h"
+#import "GWPushButton.h"
 
 #define LIString(key, comment) NSLocalizedStringFromTable(key, @"LookInside", comment)
 
@@ -925,6 +926,14 @@ DecodeText(NSData *data)
   RELEASE(valueField);
 }
 
+- (void)addPlayButtonWithAction:(SEL)action
+{
+  NSString *title = LIString(@"Play", @"Button that plays a sound file in a preview");
+
+  _playButton = RETAIN(GWPushButton(title, self, action, NSZeroRect));
+  [self addSubview: _playButton];
+}
+
 - (void)showInfo
 {
   NSDictionary *info = [[self class] infoForPath: _path];
@@ -973,24 +982,12 @@ DecodeText(NSData *data)
       && [[NSSound soundUnfilteredFileTypes]
            containsObject: [[_path pathExtension] lowercaseString]])
     {
-      _playButton = [[NSButton alloc] initWithFrame: NSZeroRect];
-      [_playButton setButtonType: NSMomentaryPushInButton];
-      [_playButton setBezelStyle: NSRoundedBezelStyle];
-      [_playButton setTitle: LIString(@"Play", @"Button that plays a sound file in a preview")];
-      [_playButton setTarget: self];
-      [_playButton setAction: @selector(togglePlay:)];
-      [self addSubview: _playButton];
+      [self addPlayButtonWithAction: @selector(togglePlay:)];
     }
 
   if (_kind == GWLookInsidePreviewKindVideo)
     {
-      _playButton = [[NSButton alloc] initWithFrame: NSZeroRect];
-      [_playButton setButtonType: NSMomentaryPushInButton];
-      [_playButton setBezelStyle: NSRoundedBezelStyle];
-      [_playButton setTitle: LIString(@"Play", @"Button that plays a sound file in a preview")];
-      [_playButton setTarget: self];
-      [_playButton setAction: @selector(playVideo:)];
-      [self addSubview: _playButton];
+      [self addPlayButtonWithAction: @selector(playVideo:)];
       /* The icon-and-facts layout stands in until the poster arrives. */
       _videoPoster = [[GWLookInsideVideoPoster alloc] initWithTarget: self];
       if (![_videoPoster startWithPath: _path])
