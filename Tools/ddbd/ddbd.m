@@ -26,6 +26,7 @@
 #import <AppKit/AppKit.h>
 #import "DBKVarLenRecordsFile.h"
 #import "ddbd.h"
+#import "DBKDaemon.h"
 #import "DDBPathsManager.h"
 #import "DDBUpdateQueue.h"
 #include "config.h"
@@ -326,58 +327,20 @@ NSString *removePrefix(NSString *path, NSString *prefix)
 
 int main(int argc, char** argv)
 {
-  CREATE_AUTORELEASE_POOL(pool);
-  NSProcessInfo *info = [NSProcessInfo processInfo];
-  NSMutableArray *args = AUTORELEASE ([[info arguments] mutableCopy]);
-  BOOL subtask = YES;
+  NSAutoreleasePool *pool;
+  DDBd *daemon;
 
-  if ([args containsObject: @"--auto"] == YES)
+  DBKBecomeDaemon("ddbd");
+  pool = [NSAutoreleasePool new];
+  auto_stop = [[[NSProcessInfo processInfo] arguments] containsObject: @"--auto"];
+  daemon = [[DDBd alloc] init];
+  [pool release];
+  if (daemon != nil)
     {
-      auto_stop = YES;
-    }
-
-  if ([args containsObject: @"--daemon"])
-    {
-      subtask = NO;
-    }
-
-  if (subtask) {
-    NSTask *task = [NSTask new];
-    
-    NS_DURING
-	    {
-	      [args removeObjectAtIndex: 0];
-	      [args addObject: @"--daemon"];
-	      [task setLaunchPath: [[NSBundle mainBundle] executablePath]];
-	      [task setArguments: args];
-	      [task setEnvironment: [info environment]];
-	      [task launch];
-	      DESTROY (task);
-	    }
-    NS_HANDLER
-	    {
-	      fprintf (stderr, "unable to launch the ddbd task. exiting.\n");
-	      DESTROY (task);
-	    }
-    NS_ENDHANDLER
-      
-    exit(EXIT_FAILURE);
-  }
-  
-  RELEASE(pool);
-
-  {
-    CREATE_AUTORELEASE_POOL (pool);
-	  DDBd *ddbd = [[DDBd alloc] init];
-    RELEASE (pool);
-
-    if (ddbd != nil) {
-	    CREATE_AUTORELEASE_POOL (pool);
+      pool = [NSAutoreleasePool new];
       [[NSRunLoop currentRunLoop] run];
-  	  RELEASE (pool);
+      [pool release];
     }
-  }
-    
   exit(EXIT_SUCCESS);
 }
 

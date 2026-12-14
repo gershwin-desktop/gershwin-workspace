@@ -11,5 +11,8 @@ t_DBKRecordsFile_TOOL_LIBS += -lDBKit
 # The sorted tree of path components fswatcher and the indexer keep.
 t_DBKPathsTree_TOOL_LIBS += -lDBKit
 
+# The arguments the background tools relaunch themselves with.
+t_DBKDaemon_TOOL_LIBS += -lDBKit
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

@@ -32,6 +32,7 @@
 #import <AppKit/AppKit.h>
 
 #import "mdextractor.h"
+#import "DBKDaemon.h"
 #import "GMDSFinderAttributes.h"
 #import "dbschema.h"
 #include "GMDSSQLFunctions.h"
@@ -1624,55 +1625,20 @@ do { \
 
 int main(int argc, char** argv)
 {
-  CREATE_AUTORELEASE_POOL(pool);
-  NSProcessInfo *info = [NSProcessInfo processInfo];
-  NSMutableArray *args = AUTORELEASE ([[info arguments] mutableCopy]);
-  BOOL subtask = YES;
+  NSAutoreleasePool *pool;
+  GMDSExtractor *daemon;
 
-  if ([[info arguments] containsObject: @"--daemon"]) {
-    subtask = NO;
-  }
-
-  if (subtask) {
-    NSTask *task = [NSTask new];
-    
-    NS_DURING
-	    {
-	      [args removeObjectAtIndex: 0];
-	      [args addObject: @"--daemon"];
-	      [task setLaunchPath: [[NSBundle mainBundle] executablePath]];
-	      [task setArguments: args];
-	      [task setEnvironment: [info environment]];
-	      [task launch];
-	      DESTROY (task);
-	    }
-    NS_HANDLER
-	    {
-	      fprintf (stderr, "unable to launch the mdextractor task. exiting.\n");
-	      DESTROY (task);
-	    }
-    NS_ENDHANDLER
-      
-    exit(EXIT_FAILURE);
-  }
-  
-  RELEASE(pool);
-
-  {
-    CREATE_AUTORELEASE_POOL (pool);
-	  GMDSExtractor *extractor;
-    
-    [NSApplication sharedApplication];
-    extractor = [GMDSExtractor new];
-    RELEASE (pool);
-
-    if (extractor != nil) {
-	    CREATE_AUTORELEASE_POOL (pool);
+  DBKBecomeDaemon("mdextractor");
+  pool = [NSAutoreleasePool new];
+  [NSApplication sharedApplication];
+  daemon = [GMDSExtractor new];
+  [pool release];
+  if (daemon != nil)
+    {
+      pool = [NSAutoreleasePool new];
       [[NSRunLoop currentRunLoop] run];
-  	  RELEASE (pool);
+      [pool release];
     }
-  }
-    
   exit(EXIT_SUCCESS);
 }
 

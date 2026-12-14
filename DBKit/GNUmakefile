@@ -13,7 +13,8 @@ DBKFreeNodesPage.m \
 DBKRecordsFile.m \
 DBKFixLenRecordsFile.m \
 DBKVarLenRecordsFile.m \
-DBKPathsTree.m
+DBKPathsTree.m \
+DBKDaemon.m
 
 libDBKit_HEADER_FILES = \
 DBKBTree.h \
@@ -21,7 +22,8 @@ DBKBTreeNode.h \
 DBKRecordsFile.h \
 DBKFixLenRecordsFile.h \
 DBKVarLenRecordsFile.h \
-DBKPathsTree.h
+DBKPathsTree.h \
+DBKDaemon.h
 
 libDBKit_HEADER_FILES_DIR = .
 libDBKit_HEADER_FILES_INSTALL_DIR=DBKit

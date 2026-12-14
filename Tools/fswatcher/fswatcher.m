@@ -23,6 +23,7 @@
  */
 
 #import "fswatcher.h"
+#import "DBKDaemon.h"
 #include "config.h"
 
 NSString * const GWWatchedPathDeleted = @"GWWatchedPathDeleted";
@@ -588,58 +589,20 @@ static inline BOOL isDotFile(NSString *path)
 
 int main(int argc, char** argv)
 {
-  CREATE_AUTORELEASE_POOL(pool);
-  NSProcessInfo *info = [NSProcessInfo processInfo];
-  NSMutableArray *args = AUTORELEASE ([[info arguments] mutableCopy]);
-  BOOL subtask = YES;
+  NSAutoreleasePool *pool;
+  FSWatcher *daemon;
 
-  if ([[info arguments] containsObject: @"--auto"] == YES)
-  {
-    auto_stop = YES;
-  }
-    
-  if ([[info arguments] containsObject: @"--daemon"])
-  {
-    subtask = NO;
-  }
-  
-  if (subtask) {
-    NSTask *task = [NSTask new];
-    
-    NS_DURING
-	    {
-	      [args removeObjectAtIndex: 0];
-	      [args addObject: @"--daemon"];
-	      [task setLaunchPath: [[NSBundle mainBundle] executablePath]];
-	      [task setArguments: args];
-	      [task setEnvironment: [info environment]];
-	      [task launch];
-	      DESTROY (task);
-	    }
-    NS_HANDLER
-	    {
-	      fprintf (stderr, "unable to launch the fswatcher task. exiting.\n");
-	      DESTROY (task);
-	    }
-    NS_ENDHANDLER
-      
-    exit(EXIT_FAILURE);
-  }
-  
-  RELEASE(pool);
-
-  {
-    CREATE_AUTORELEASE_POOL (pool);
-    FSWatcher *fsw = [[FSWatcher alloc] init];
-    RELEASE (pool);
-  
-    if (fsw != nil) {
-	    CREATE_AUTORELEASE_POOL (pool);
+  DBKBecomeDaemon("fswatcher");
+  pool = [NSAutoreleasePool new];
+  auto_stop = [[[NSProcessInfo processInfo] arguments] containsObject: @"--auto"];
+  daemon = [[FSWatcher alloc] init];
+  [pool release];
+  if (daemon != nil)
+    {
+      pool = [NSAutoreleasePool new];
       [[NSRunLoop currentRunLoop] run];
-  	  RELEASE (pool);
+      [pool release];
     }
-  }
-    
   exit(EXIT_SUCCESS);
 }
 

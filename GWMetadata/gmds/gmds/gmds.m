@@ -26,6 +26,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "gmds.h"
+#import "DBKDaemon.h"
 #include "dbschema.h"
 #include "GMDSSQLFunctions.h"
 #include "config.h"
@@ -525,54 +526,19 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
 
 int main(int argc, char** argv)
 {
-  CREATE_AUTORELEASE_POOL(pool);
-  NSProcessInfo *info = [NSProcessInfo processInfo];
-  NSMutableArray *args = AUTORELEASE ([[info arguments] mutableCopy]);
+  NSAutoreleasePool *pool;
+  GMDS *daemon;
 
-  BOOL subtask = YES;
-
-  if ([args containsObject: @"--daemon"])
-    subtask = NO;
-
-  if (subtask)
+  DBKBecomeDaemon("gmds");
+  pool = [NSAutoreleasePool new];
+  daemon = [[GMDS alloc] init];
+  [pool release];
+  if (daemon != nil)
     {
-      NSTask *task = [NSTask new];
-    
-      NS_DURING
-        {
-	  [args removeObjectAtIndex: 0];
-          [args addObject: @"--daemon"];
-          [task setLaunchPath: [[NSBundle mainBundle] executablePath]];
-          [task setArguments: args];
-          [task setEnvironment: [info environment]];
-          [task launch];
-          DESTROY (task);
-        }
-      NS_HANDLER
-        {
-          fprintf (stderr, "unable to launch the gmds task. exiting.\n");
-          DESTROY (task);
-        }
-      NS_ENDHANDLER
-
-        exit(EXIT_FAILURE);
+      pool = [NSAutoreleasePool new];
+      [[NSRunLoop currentRunLoop] run];
+      [pool release];
     }
-    
-  RELEASE(pool);
-
-  {
-    CREATE_AUTORELEASE_POOL (pool);
-    GMDS *gmds = [[GMDS alloc] init];
-    RELEASE (pool);
-  
-    if (gmds != nil)
-      {
-        CREATE_AUTORELEASE_POOL (pool);
-        [[NSRunLoop currentRunLoop] run];
-        RELEASE (pool);
-      }
-  }
-    
   exit(EXIT_SUCCESS);
 }
 
