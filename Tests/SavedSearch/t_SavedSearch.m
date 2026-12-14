@@ -524,6 +524,29 @@ int main(void)
     PASS([g comparisons] == nil, "nor is a query not understood");
   }
 
+  /* Any other attribute the index holds is searched by its MDKit name;
+   * the attributes come from MDKit's list, read from the source tree
+   * here as the test has no MDKit bundle. */
+  indexAttributes = [[[NSDictionary dictionaryWithContentsOfFile:
+                       @"../../GWMetadata/MDKit/Resources/attributes.plist"]
+                      objectForKey: @"attributes"] retain];
+  PASS_EQUAL(tr(@"kMDItemAcquisitionModel == \"*Canon*\"c"),
+             @"GSMDItemAcquisitionModel == \"*Canon*\"c",
+             "an indexed text attribute outside the table is searched");
+  PASS_EQUAL(tr(@"kMDItemISOSpeed >= 400"), @"GSMDItemISOSpeed >= 400",
+             "an indexed number attribute outside the table is searched");
+  PASS(tr(@"kMDItemCodecs != \"aac\"") == nil,
+       "a list of values is not searched with not-equal");
+  PASS_EQUAL(tr(@"kMDItemCodecs == \"aac\""), @"GSMDItemCodecs == \"aac\"",
+             "a list of values is searched for one of them");
+  PASS(tr(@"kMDItemFSOwnerUser == \"tester\"") == nil,
+       "an attribute the index does not hold is still refused");
+  PASS(tr(@"kMDItemNoSuchThing == \"a\"") == nil, "an unknown attribute is refused");
+  s = [GWSavedSearch savedSearchWithMDKitQuery: @"GSMDItemAcquisitionMake == \"Nikon\"c"
+                                   searchPaths: nil error: &err];
+  PASS_EQUAL([s rawQuery], @"kMDItemAcquisitionMake == \"Nikon\"c",
+             "an indexed attribute outside the table is written");
+
   /* the table only names attributes MDKit has, of the type it has */
   {
     NSString *plist = [@"../../GWMetadata/MDKit/Resources"
