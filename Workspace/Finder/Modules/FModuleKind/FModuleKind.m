@@ -26,6 +26,7 @@
 #import <AppKit/AppKit.h>
 
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 #import "GWSearchKinds.h"
 
 static NSString *nibName = @"FModuleKind";
@@ -69,33 +70,18 @@ static NSString *nibName = @"FModuleKind";
 	self = [super init];
 
   if (self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
+    if (FModuleLoadControls(nibName, self, &controlsBox, &win) == NO) {
       DESTROY (self);
       return self;
     }
 
-    RETAIN (controlsBox);
-    RELEASE (win);
-
-    
     /* Internationalization */    
-    [isPopUp removeAllItems];
-    [isPopUp insertItemWithTitle: NSLocalizedString(@"is", @"") atIndex: 0];
-    [isPopUp insertItemWithTitle: NSLocalizedString(@"is not", @"") atIndex: 1];
-    [isPopUp selectItemAtIndex: 0]; 
+    FModuleSetPopUpTitles(isPopUp, [NSArray arrayWithObjects: @"is", @"is not", nil]);
 
-    [typePopUp removeAllItems];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"plain file", @"") atIndex: 0];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"folder", @"") atIndex: 1];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"tool", @"") atIndex: 2];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"symbolic link", @"") atIndex: 3];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"application", @"") atIndex: 4];
-    [typePopUp insertItemWithTitle:NSLocalizedString(@"image", @"") atIndex:GWSearchKindImage];
-    [typePopUp insertItemWithTitle:NSLocalizedString(@"movie", @"") atIndex:GWSearchKindMovie];
-    [typePopUp insertItemWithTitle:NSLocalizedString(@"music", @"") atIndex:GWSearchKindMusic];
-    [typePopUp insertItemWithTitle:NSLocalizedString(@"document", @"")
-                           atIndex:GWSearchKindDocument];
-    [typePopUp selectItemAtIndex: 0]; 
+    /* In the order of GWSearchKind. */
+    FModuleSetPopUpTitles(typePopUp, [NSArray arrayWithObjects: @"plain file", @"folder",
+                                        @"tool", @"symbolic link", @"application", @"image",
+                                        @"movie", @"music", @"document", nil]);
   }
   
 	return self;

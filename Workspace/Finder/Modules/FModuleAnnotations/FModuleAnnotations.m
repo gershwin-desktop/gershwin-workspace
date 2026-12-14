@@ -25,6 +25,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 
 static NSString *nibName = @"FModuleAnnotations";
 
@@ -64,31 +65,17 @@ static NSString *nibName = @"FModuleAnnotations";
   self = [super init];
 
   if (self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
+    if (FModuleLoadControls(nibName, self, &controlsBox, &win) == NO) {
       DESTROY (self);
       return self;
     }
 
-    RETAIN (controlsBox);
-    RELEASE (win);
-
-    
     contentsStr = nil;
     
     [textField setStringValue: @""];
 
     /* Internationalization */    
-    [popUp removeAllItems];
-    [popUp insertItemWithTitle: NSLocalizedString(@"contains one of", @"") 
-                       atIndex: ONE_WORD];
-    [popUp insertItemWithTitle: NSLocalizedString(@"contains all of", @"") 
-                       atIndex: ALL_WORDS];
-    [popUp insertItemWithTitle: NSLocalizedString(@"with exactly", @"") 
-                       atIndex: EXACT_PHRASE];
-    [popUp insertItemWithTitle: NSLocalizedString(@"without one of", @"") 
-                       atIndex: WITHOUT_WORDS];
-                       
-    [popUp selectItemAtIndex: ONE_WORD]; 
+    FModuleSetPopUpTitles(popUp, [NSArray arrayWithObjects: @"contains one of", @"contains all of", @"with exactly", @"without one of", nil]);
   }
   
   return self;
@@ -114,16 +101,7 @@ static NSString *nibName = @"FModuleAnnotations";
 
 - (void)setControlsState:(NSDictionary *)info
 {
-  NSNumber *num = [info objectForKey: @"how"];
-  NSString *str = [info objectForKey: @"what"];
-
-  if (num) {
-    [popUp selectItemAtIndex: [num intValue]];
-  }
-  
-  if (str && [str length]) {
-    [textField setStringValue: str];
-  }
+  FModuleShowTextCriteria(info, popUp, textField);
 }
 
 - (id)controls
@@ -138,19 +116,7 @@ static NSString *nibName = @"FModuleAnnotations";
 
 - (NSDictionary *)searchCriteria
 {
-  NSString *str = [textField stringValue];
-  
-  if ([str length] != 0) {
-    NSMutableDictionary *criteria = [NSMutableDictionary dictionary];
-    NSInteger idx = [popUp indexOfSelectedItem];
-  
-    [criteria setObject: str forKey: @"what"];
-    [criteria setObject: [NSNumber numberWithInteger: idx] forKey: @"how"];
-    
-    return criteria;
-  }
-
-  return nil;
+  return FModuleTextCriteria(popUp, textField);
 }
 
 - (BOOL)checkPath:(NSString *)path 

@@ -27,6 +27,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 
 static NSString *nibName = @"FModuleSize";
 
@@ -62,22 +63,15 @@ static NSString *nibName = @"FModuleSize";
   self = [super init];
 
   if (self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
+    if (FModuleLoadControls(nibName, self, &controlsBox, &win) == NO) {
       DESTROY (self);
       return self;
     }
 
-    RETAIN (controlsBox);
-    RELEASE (win);
-
-    
     [textField setStringValue: @""];
 
     /* Internationalization */    
-    [popUp removeAllItems];
-    [popUp insertItemWithTitle: NSLocalizedString(@"greater than", @"") atIndex: 0];
-    [popUp insertItemWithTitle: NSLocalizedString(@"less than", @"") atIndex: 1];
-    [popUp selectItemAtIndex: 0]; 
+    FModuleSetPopUpTitles(popUp, [NSArray arrayWithObjects: @"greater than", @"less than", nil]);
   }
   
 	return self;

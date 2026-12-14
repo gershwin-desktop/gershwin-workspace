@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 #import "GSFileMetadata.h"
 
 /*
@@ -61,8 +62,7 @@ enum { IS, IS_NOT };
     [isPopUp setAutoresizingMask: NSViewMaxYMargin];
     [colorPopUp setAutoresizingMask: NSViewMaxYMargin];
 
-    [isPopUp addItemWithTitle: NSLocalizedString(@"is", @"")];
-    [isPopUp addItemWithTitle: NSLocalizedString(@"is not", @"")];
+    FModuleSetPopUpTitles(isPopUp, [NSArray arrayWithObjects: @"is", @"is not", nil]);
 
     /* the menu order of the labels, each with Finder's colour number */
     [self addColor: @"None" number: 0];

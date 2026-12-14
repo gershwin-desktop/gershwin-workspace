@@ -38,6 +38,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 
 @interface FMODULE_DATE_CLASS : NSObject <FinderModulesProtocol>
 {  
@@ -68,17 +69,6 @@
 #define BEFORE  2
 #define AFTER   3
 #define EXACTLY 4
-
-#define LAST_DAY     0
-#define LAST_2DAYS   1
-#define LAST_3DAYS   2
-#define LAST_WEEK    3
-#define LAST_2WEEKS  4
-#define LAST_3WEEKS  5
-#define LAST_MONTH   6
-#define LAST_2MONTHS 7
-#define LAST_3MONTHS 8
-#define LAST_6MONTHS 9
 
 #define MINUTE_TI (60.0)
 #define HOUR_TI   (MINUTE_TI * 60)
@@ -123,14 +113,11 @@ static const NSInteger FModuleWithinSpansCount = sizeof(FModuleWithinSpans) / si
       NSDateFormatter *formatter;
       NSRect r;
 
-      if ([NSBundle loadNibNamed: FMODULE_DATE_NIB owner: self] == NO)
+      if (FModuleLoadControls(FMODULE_DATE_NIB, self, &controlsBox, &win) == NO)
 	{
 	  DESTROY (self);
 	  return self;
 	}
-
-      RETAIN (controlsBox);
-      RELEASE (win);
 
     
     [dateField setStringValue: @""];
@@ -162,26 +149,14 @@ static const NSInteger FModuleWithinSpansCount = sizeof(FModuleWithinSpans) / si
     RELEASE (formatter);
     
     /* Internationalization */    
-    [isPopUp removeAllItems];
-    [isPopUp insertItemWithTitle: NSLocalizedString(@"is today", @"") atIndex: TODAY];
-    [isPopUp insertItemWithTitle: NSLocalizedString(@"is within", @"") atIndex: WITHIN];
-    [isPopUp insertItemWithTitle: NSLocalizedString(@"is before", @"") atIndex: BEFORE];
-    [isPopUp insertItemWithTitle: NSLocalizedString(@"is after", @"") atIndex: AFTER];
-    [isPopUp insertItemWithTitle: NSLocalizedString(@"is exactly", @"") atIndex: EXACTLY];
-    [isPopUp selectItemAtIndex: TODAY]; 
-
-    [whenPopUp removeAllItems];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last day", @"") atIndex: LAST_DAY];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last 2 days", @"") atIndex: LAST_2DAYS];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last 3 days", @"") atIndex: LAST_3DAYS];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last week", @"") atIndex: LAST_WEEK];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last 2 weeks", @"") atIndex: LAST_2WEEKS];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last 3 weeks", @"") atIndex: LAST_3WEEKS];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last month", @"") atIndex: LAST_MONTH];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last 2 months", @"") atIndex: LAST_2MONTHS];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last 3 months", @"") atIndex: LAST_3MONTHS];
-    [whenPopUp insertItemWithTitle: NSLocalizedString(@"the last 6 months", @"") atIndex: LAST_6MONTHS];
-    [whenPopUp selectItemAtIndex: LAST_DAY]; 
+    /* In the order of the numbers above and of FModuleWithinSpans. */
+    FModuleSetPopUpTitles(isPopUp, [NSArray arrayWithObjects: @"is today", @"is within",
+                                      @"is before", @"is after", @"is exactly", nil]);
+    FModuleSetPopUpTitles(whenPopUp,
+                          [NSArray arrayWithObjects: @"the last day", @"the last 2 days",
+                                   @"the last 3 days", @"the last week", @"the last 2 weeks",
+                                   @"the last 3 weeks", @"the last month", @"the last 2 months",
+                                   @"the last 3 months", @"the last 6 months", nil]);
   }
   
 	return self;

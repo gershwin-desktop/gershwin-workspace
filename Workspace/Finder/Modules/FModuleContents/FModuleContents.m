@@ -26,6 +26,7 @@
 #import <AppKit/AppKit.h>
 #import <string.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 
 /* Files are searched this many bytes at a time, so a file of any size
  * takes the same memory. */
@@ -91,15 +92,11 @@ static NSString *nibName = @"FModuleContents";
   self = [super init];
 
   if (self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
+    if (FModuleLoadControls(nibName, self, &controlsBox, &win) == NO) {
       DESTROY (self);
       return self;
     }
 
-    RETAIN (controlsBox);
-    RELEASE (win);
-
-    
     searchStr = nil;
     
     [textField setStringValue: @""];
@@ -125,11 +122,7 @@ static NSString *nibName = @"FModuleContents";
 
 - (void)setControlsState:(NSDictionary *)info
 {
-  NSString *str = [info objectForKey: @"what"];
-  
-  if (str && [str length]) {
-    [textField setStringValue: str];
-  }
+  FModuleShowTextCriteria(info, nil, textField);
 }
 
 - (id)controls
@@ -144,13 +137,7 @@ static NSString *nibName = @"FModuleContents";
 
 - (NSDictionary *)searchCriteria
 {
-  NSString *str = [textField stringValue];
-  
-  if ([str length] != 0) {
-    return [NSDictionary dictionaryWithObject: str forKey: @"what"];
-  }
-
-  return nil;
+  return FModuleTextCriteria(nil, textField);
 }
 
 /* Whether the file contains the search term, compared without case like

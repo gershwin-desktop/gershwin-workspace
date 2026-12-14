@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 #import "GSFileMetadata.h"
 
 /*
@@ -54,8 +55,7 @@ enum { IS, CONTAINS };
     [popUp setAutoresizingMask: NSViewMaxYMargin];
     [textField setAutoresizingMask: NSViewMaxYMargin | NSViewWidthSizable];
 
-    [popUp addItemWithTitle: NSLocalizedString(@"is", @"")];
-    [popUp addItemWithTitle: NSLocalizedString(@"contains", @"")];
+    FModuleSetPopUpTitles(popUp, [NSArray arrayWithObjects: @"is", @"contains", nil]);
 
     [controlsBox addSubview: popUp];
     [controlsBox addSubview: textField];
@@ -80,16 +80,7 @@ enum { IS, CONTAINS };
 
 - (void)setControlsState:(NSDictionary *)info
 {
-  NSNumber *num = [info objectForKey: @"how"];
-  NSString *str = [info objectForKey: @"what"];
-
-  if (num) {
-    [popUp selectItemAtIndex: [num intValue]];
-  }
-
-  if (str) {
-    [textField setStringValue: str];
-  }
+  FModuleShowTextCriteria(info, popUp, textField);
 }
 
 - (id)controls
