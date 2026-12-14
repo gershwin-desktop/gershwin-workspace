@@ -101,17 +101,6 @@ typedef NS_ENUM(NSInteger, ISOWriteState) {
               forMountPoint:(NSString *)mountPoint;
 
 /**
- * Check if a mount point represents a physical block device suitable for ISO writing.
- */
-+ (BOOL)isPhysicalDeviceMountPoint:(NSString *)mountPoint;
-
-/**
- * Get the raw block device path for a mount point.
- * Returns nil if not a suitable physical device.
- */
-+ (NSString *)devicePathForMountPoint:(NSString *)mountPoint;
-
-/**
  * Initialize an ISO write operation
  */
 - (id)initWithISOPath:(NSString *)isoPath

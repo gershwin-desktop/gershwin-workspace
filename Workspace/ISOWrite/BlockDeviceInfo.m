@@ -206,19 +206,30 @@ NSString *BlockDeviceSizeDescription(unsigned long long size)
     return nil;
   }
   
-  /* Find the device for this mount point using /proc/mounts */
-  NSString *devicePath = [self devicePathForMountPoint:mountPoint];
-  if (!devicePath) {
+  NSString *rawDevice = [self wholeDevicePathForMountPoint:mountPoint];
+
+  return rawDevice ? [self infoForDevicePath:rawDevice] : nil;
+}
+
++ (NSString *)wholeDevicePathForMountPoint:(NSString *)mountPoint
+{
+  NSString *partitionPath = [self devicePathForMountPoint:mountPoint];
+  NSString *parent;
+
+  if (partitionPath == nil) {
     return nil;
   }
-  
-  /* Get the parent device if this is a partition */
-  NSString *rawDevice = [self parentDeviceForPartition:devicePath];
-  if (!rawDevice) {
-    rawDevice = devicePath;
-  }
-  
-  return [self infoForDevicePath:rawDevice];
+  parent = [self parentDeviceForPartition:partitionPath];
+  return parent ? parent : partitionPath;
+}
+
++ (BOOL)isBlockDeviceMountPoint:(NSString *)mountPoint
+{
+  NSString *devicePath = [self devicePathForMountPoint:mountPoint];
+  struct stat st;
+
+  return (devicePath != nil && stat([devicePath fileSystemRepresentation], &st) == 0
+          && S_ISBLK(st.st_mode));
 }
 
 + (NSString *)devicePathForMountPoint:(NSString *)mountPoint

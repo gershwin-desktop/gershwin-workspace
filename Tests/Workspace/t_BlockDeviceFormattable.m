@@ -30,6 +30,15 @@ main(void)
   PASS([BlockDeviceInfo isFormattableMountPoint: @"/dev"] == NO,
        "/dev is no disk either");
 
+  PASS([BlockDeviceInfo isBlockDeviceMountPoint: NSTemporaryDirectory()] == NO
+       && [BlockDeviceInfo wholeDevicePathForMountPoint: NSTemporaryDirectory()] == nil,
+       "a folder that is not a mount point has no device");
+  if ([fm fileExistsAtPath: @"/proc/self"])
+    {
+      PASS([BlockDeviceInfo isBlockDeviceMountPoint: @"/proc"] == NO,
+           "a kernel filesystem is not on a block device");
+    }
+
   PASS_EQUAL(BlockDeviceSizeDescription(999), @"999 bytes", "small sizes are counted in bytes");
   PASS_EQUAL(BlockDeviceSizeDescription(4700000000ULL), @"4.7 GB",
              "sizes use the decimal units drives are labeled with");

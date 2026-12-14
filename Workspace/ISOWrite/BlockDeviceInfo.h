@@ -100,6 +100,18 @@ NSString *BlockDeviceSizeDescription(unsigned long long size);
 + (NSString *)devicePathForMountPoint:(NSString *)mountPoint;
 
 /**
+ * The whole device behind a mount point: the parent of a mounted
+ * partition, or the mounted device itself (/media/usb -> /dev/sdb).
+ */
++ (NSString *)wholeDevicePathForMountPoint:(NSString *)mountPoint;
+
+/**
+ * YES when the device mounted at mountPoint is a block device, not a
+ * FUSE, network or kernel filesystem.
+ */
++ (BOOL)isBlockDeviceMountPoint:(NSString *)mountPoint;
+
+/**
  * YES when mountPoint is a volume on a block device that is mounted
  * writable: only then is there a disk Format can work on.  A disk image
  * mounted through FUSE, a network share, a kernel filesystem, a CD or a

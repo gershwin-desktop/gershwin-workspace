@@ -32,10 +32,6 @@
 #import <unistd.h>
 #import <errno.h>
 #import <signal.h>
-#if defined(_WIN32) && !defined(S_ISBLK)
-/* No block devices on Windows */
-# define S_ISBLK(m) (0)
-#endif
 
 /* Buffer size for copying: 1MB for optimal throughput */
 #define ISO_WRITE_BUFFER_SIZE (1024 * 1024)
@@ -82,7 +78,7 @@
   }
   
   /* Check if mount point corresponds to a physical device */
-  if (![self isPhysicalDeviceMountPoint:mountPoint]) {
+  if (![BlockDeviceInfo isBlockDeviceMountPoint:mountPoint]) {
     return @"The target is not a physical device mount point.";
   }
   
@@ -107,45 +103,6 @@
   }
   
   return nil; /* Valid */
-}
-
-+ (BOOL)isPhysicalDeviceMountPoint:(NSString *)mountPoint
-{
-  NSString *devicePath = [BlockDeviceInfo devicePathForMountPoint:mountPoint];
-  if (!devicePath) {
-    return NO;
-  }
-  
-  /* Check it's a block device */
-  struct stat st;
-  if (stat([devicePath UTF8String], &st) != 0) {
-    return NO;
-  }
-  
-  if (!S_ISBLK(st.st_mode)) {
-    return NO;
-  }
-  
-  /* It should be a partition on a physical device */
-  NSString *parentDevice = [BlockDeviceInfo parentDeviceForPartition:devicePath];
-  if (!parentDevice) {
-    /* It's already a raw device - even better */
-    return YES;
-  }
-  
-  return YES;
-}
-
-+ (NSString *)devicePathForMountPoint:(NSString *)mountPoint
-{
-  NSString *partitionPath = [BlockDeviceInfo devicePathForMountPoint:mountPoint];
-  if (!partitionPath) {
-    return nil;
-  }
-  
-  /* Get the parent raw device */
-  NSString *rawDevice = [BlockDeviceInfo parentDeviceForPartition:partitionPath];
-  return rawDevice ? rawDevice : partitionPath;
 }
 
 #pragma mark - Initialization
