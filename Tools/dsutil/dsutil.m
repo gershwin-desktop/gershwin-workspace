@@ -1602,7 +1602,9 @@ typedef union {
 
 static int runCommand(const DSCommand *command, const char **args)
 {
-    DSArgument a[5];
+    /* Every command takes at least one argument, which the compiler cannot
+     * see. */
+    DSArgument a[5] = {{0}};
     const char *kinds = command->kinds;
     DSCommandFunction fn = command->function;
 
