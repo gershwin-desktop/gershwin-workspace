@@ -483,33 +483,10 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   NSArray *status = nil;
 
   if (indexedStatusPath && [fm isReadableFileAtPath: indexedStatusPath]) {
-    if ([indexedStatusLock tryLock] == NO) {
-      unsigned sleeps = 0;
-
-      if ([[indexedStatusLock lockDate] timeIntervalSinceNow] < -20.0) {
-	      NS_DURING
-	        {
-	      [indexedStatusLock breakLock];
-	        }
-	      NS_HANDLER
-	        {
-	        }
-	      NS_ENDHANDLER
-      }
-
-      for (sleeps = 0; sleeps < 10; sleeps++) {
-	      if ([indexedStatusLock tryLock]) {
-	        break;
-	      }
-
-        sleeps++;
-	      usleep(100000); // 0.1 seconds
-	    }
-
-      if (sleeps >= 10) {
+    if (FSNLockDistributedLock(indexedStatusLock) == NO)
+      {
         return [NSArray array];
       }
-    }
 
     status = [NSArray arrayWithContentsOfFile: indexedStatusPath];
     [indexedStatusLock unlock];
@@ -529,34 +506,11 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
     NSMutableArray *status = [NSMutableArray array];
     unsigned i;
     
-    if ([indexedStatusLock tryLock] == NO) {
-      unsigned sleeps = 0;
-
-      if ([[indexedStatusLock lockDate] timeIntervalSinceNow] < -20.0) {
-	      NS_DURING
-	        {
-	      [indexedStatusLock breakLock];
-	        }
-	      NS_HANDLER
-	        {
-	        }
-	      NS_ENDHANDLER
-      }
-
-      for (sleeps = 0; sleeps < 10; sleeps++) {
-	      if ([indexedStatusLock tryLock]) {
-	        break;
-	      }
-
-        sleeps++;
-	      usleep(100000); // 0.1 seconds
-	    }
-
-      if (sleeps >= 10) {
+    if (FSNLockDistributedLock(indexedStatusLock) == NO)
+      {
         RELEASE (arp);
         return;
-	    }
-    }
+      }
 
     for (i = 0; i < [indexablePaths count]; i++) {
       [status addObject: [[indexablePaths objectAtIndex: i] info]];

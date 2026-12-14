@@ -249,6 +249,11 @@ t_FSNMountTable_OBJC_FILES += ../../FSNode/FSNMountTable.m
 t_FSNDragModifierFlags_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                     -lFSNode -lgnustep-gui
 
+# t_FSNDistributedLock takes shared locks with FSNode's function, so it
+# links the built framework.
+t_FSNDistributedLock_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                  -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
 

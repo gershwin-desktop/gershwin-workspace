@@ -25,6 +25,7 @@
 
 #include <math.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
@@ -319,6 +320,40 @@ BOOL isDotFile(NSString *path)
         {
           return YES;
         }
+    }
+  return NO;
+}
+
+BOOL FSNLockDistributedLock(NSDistributedLock *lock)
+{
+  static const NSTimeInterval staleAge = 20.0;
+  static const unsigned retries = 10;
+  unsigned attempt;
+
+  if ([lock tryLock])
+    {
+      return YES;
+    }
+  if ([[lock lockDate] timeIntervalSinceNow] < -staleAge)
+    {
+      /* Another process may break or retake it first; the retries below
+       * settle who holds it. */
+      NS_DURING
+        {
+          [lock breakLock];
+        }
+      NS_HANDLER
+        {
+        }
+      NS_ENDHANDLER
+    }
+  for (attempt = 0; attempt < retries; attempt++)
+    {
+      if ([lock tryLock])
+        {
+          return YES;
+        }
+      usleep(100000);
     }
   return NO;
 }

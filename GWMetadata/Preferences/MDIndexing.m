@@ -679,34 +679,11 @@
   if (indexedStatusPath && [fm isReadableFileAtPath: indexedStatusPath]) {
     NSArray *status = nil;
     
-    if ([indexedStatusLock tryLock] == NO) {
-      unsigned sleeps = 0;
-
-      if ([[indexedStatusLock lockDate] timeIntervalSinceNow] < -20.0) {
-	      NS_DURING
-	        {
-	      [indexedStatusLock breakLock];
-	        }
-	      NS_HANDLER
-	        {
-	        }
-	      NS_ENDHANDLER
-      }
-
-      for (sleeps = 0; sleeps < 10; sleeps++) {
-	      if ([indexedStatusLock tryLock]) {
-	        break;
-	      }
-
-        sleeps++;
-	      usleep(100000); // 0.1 seconds
-	    }
-
-      if (sleeps >= 10) {
+    if (FSNLockDistributedLock(indexedStatusLock) == NO)
+      {
         RELEASE (arp);
         return;
-	    }
-    }
+      }
 
     status = [NSArray arrayWithContentsOfFile: indexedStatusPath];
     [indexedStatusLock unlock];

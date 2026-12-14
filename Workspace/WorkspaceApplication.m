@@ -1411,32 +1411,10 @@ static BOOL GWProcessExists(pid_t pid)
   NSDictionary *runningInfo = nil;
   NSDictionary *apps = nil;
   
-  if ([storedAppinfoLock tryLock] == NO) {
-    unsigned sleeps = 0;
-
-    if ([[storedAppinfoLock lockDate] timeIntervalSinceNow] < -20.0) {
-	    NS_DURING
-	      {
-	    [storedAppinfoLock breakLock];
-	      }
-	    NS_HANDLER
-	      {
-	      }
-	    NS_ENDHANDLER
-    }
-    
-    for (sleeps = 0; sleeps < 10; sleeps++) {
-	    if ([storedAppinfoLock tryLock] == YES) {
-	      break;
-	    }
-
-	    usleep(100000); // 0.1 seconds
-	  }
-
-    if (sleeps >= 10) {
+  if (FSNLockDistributedLock(storedAppinfoLock) == NO)
+    {
       return nil;
-	  }
-  }
+    }
 
   if ([fm isReadableFileAtPath: storedAppinfoPath]) {
     runningInfo = [NSDictionary dictionaryWithContentsOfFile: storedAppinfoPath];
@@ -1466,34 +1444,11 @@ static BOOL GWProcessExists(pid_t pid)
   BOOL modified = NO;
   NSUInteger i;
     
-  if ([storedAppinfoLock tryLock] == NO)
+  if (FSNLockDistributedLock(storedAppinfoLock) == NO)
     {
-      unsigned sleeps = 0;
-
-      if ([[storedAppinfoLock lockDate] timeIntervalSinceNow] < -20.0)
-        {
-          NS_DURING
-            {
-              [storedAppinfoLock breakLock];
-            }
-          NS_HANDLER
-            {
-            }
-          NS_ENDHANDLER
-            }
-    
-    for (sleeps = 0; sleeps < 10; sleeps++) {
-	    if ([storedAppinfoLock tryLock] == YES) {
-	      break;
-	    }
-
-	    usleep(100000); // 0.1 seconds
-	  }
-
-    if (sleeps >= 10) {
+      RELEASE (arp);
       return;
-	  }
-  }
+    }
 
   if ([fm isReadableFileAtPath: storedAppinfoPath]) {
     runningInfo = [NSMutableDictionary dictionaryWithContentsOfFile: storedAppinfoPath];

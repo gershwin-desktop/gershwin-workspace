@@ -68,6 +68,11 @@ BOOL isSubpathOfPath(NSString *p1, NSString *p2);
  * keeps it out of the metadata index. */
 BOOL isDotFile(NSString *path);
 
+/* Takes a lock shared between processes, waiting up to a second for a
+ * live holder.  A lock older than twenty seconds belongs to a holder that
+ * died without unlocking, so it is broken first. */
+BOOL FSNLockDistributedLock(NSDistributedLock *lock);
+
 BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2);
 
 NSDragOperation dragOperationForCurrentModifierFlags(void);
