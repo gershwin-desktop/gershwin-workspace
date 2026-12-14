@@ -1812,6 +1812,25 @@ FSNFinderDateDescription(NSDate *date, NSDate *now, BOOL relative, NSDictionary 
                    [day descriptionWithCalendarFormat: word (@"Date format")], time];
 }
 
+void FSNPopUpContextMenuForControlClick(NSView *view, NSEvent *click)
+{
+  NSEvent *menuEvent = [NSEvent mouseEventWithType: NSRightMouseDown
+                                          location: [click locationInWindow]
+                                     modifierFlags: [click modifierFlags]
+                                         timestamp: [click timestamp]
+                                      windowNumber: [click windowNumber]
+                                           context: [click context]
+                                       eventNumber: [click eventNumber]
+                                        clickCount: 1
+                                          pressure: [click pressure]];
+  NSMenu *menu = [view menuForEvent: menuEvent];
+
+  if (menu != nil)
+    {
+      [NSMenu popUpContextMenu: menu withEvent: menuEvent forView: view];
+    }
+}
+
 void FSNScrollViewByPage(NSView *view, BOOL down)
 {
   NSRect visible = [view visibleRect];

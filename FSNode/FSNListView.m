@@ -5049,19 +5049,7 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
      other way to ask for. */
   if (modifiers & FSNSelectionModifierControl)
     {
-      NSEvent *menuEvent = [NSEvent mouseEventWithType: NSRightMouseDown
-                                              location: [theEvent locationInWindow]
-                                         modifierFlags: [theEvent modifierFlags]
-                                             timestamp: [theEvent timestamp]
-                                          windowNumber: [theEvent windowNumber]
-                                               context: [theEvent context]
-                                           eventNumber: [theEvent eventNumber]
-                                            clickCount: 1
-                                              pressure: [theEvent pressure]];
-      NSMenu *menu = [self menuForEvent: menuEvent];
-
-      if (menu != nil)
-        [NSMenu popUpContextMenu: menu withEvent: menuEvent forView: self];
+      FSNPopUpContextMenuForControlClick(self, theEvent);
       return;
     }
 

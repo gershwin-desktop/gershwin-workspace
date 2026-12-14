@@ -1196,19 +1196,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
 	 other way to ask for; the menu decides about the selection. */
       if ([theEvent modifierFlags] & NSControlKeyMask)
 	{
-	  NSEvent *menuEvent = [NSEvent mouseEventWithType: NSRightMouseDown
-						  location: [theEvent locationInWindow]
-					     modifierFlags: [theEvent modifierFlags]
-						 timestamp: [theEvent timestamp]
-					      windowNumber: [theEvent windowNumber]
-						   context: [theEvent context]
-					       eventNumber: [theEvent eventNumber]
-						clickCount: 1
-						  pressure: [theEvent pressure]];
-	  NSMenu *menu = [self menuForEvent: menuEvent];
-
-	  if (menu != nil)
-	    [NSMenu popUpContextMenu: menu withEvent: menuEvent forView: self];
+	  FSNPopUpContextMenuForControlClick(self, theEvent);
 	  return;
 	}
 

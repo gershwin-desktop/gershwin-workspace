@@ -320,6 +320,11 @@ unsigned FSNSelectionModifiersFromEventFlags(NSUInteger flags);
  * scrolls to its top or bottom edge. Neither changes the selection, in
  * every kind of file view. */
 void FSNScrollViewByPage(NSView *view, BOOL down);
+
+/* Control-click is the context menu, which a one-button mouse has no other
+ * way to ask for: pops up the menu view gives for a right click at the
+ * click's place. */
+void FSNPopUpContextMenuForControlClick(NSView *view, NSEvent *click);
 void FSNScrollViewToEdge(NSView *view, BOOL top);
 
 /* Icon-position coordinate conversion (single source of truth).
