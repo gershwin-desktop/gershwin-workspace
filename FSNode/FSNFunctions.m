@@ -50,62 +50,21 @@
 #include <windows.h>
 #endif
 
-static GSFilenameExtensionDisplayMode _displayModeCache = -1;
-
-/* The mode as the defaults have it.  The first reading and every later poll
- * must come from the same place: a poll that read only the user's own
- * NSGlobalDomain file missed a system-wide setting the first reading had
- * seen, so every label changed a moment after launch. */
+/* The mode as the defaults have it, read on every call: the defaults keep
+ * it in memory, and they post NSUserDefaultsDidChangeNotification, which the
+ * views observe, both for a change made in this process and for one their
+ * periodic synchronization finds on disk.  A copy of the mode cached here
+ * would need a timer of its own to stay current. */
 static GSFilenameExtensionDisplayMode modeFromDefaults(void)
 {
-  NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
-  id val;
-  NSInteger mode;
-
-  /* Picks up a change the Workspace preferences wrote from another
-   * process. */
-  [defs synchronize];
-  val = [defs objectForKey: @"GSFilenameExtensionDisplayMode"];
-  mode = (val != nil) ? [val integerValue] : GSFilenameExtensionHidePackageExtensions;
+  id val = [[NSUserDefaults standardUserDefaults]
+             objectForKey: @"GSFilenameExtensionDisplayMode"];
+  NSInteger mode = (val != nil) ? [val integerValue] : GSFilenameExtensionHidePackageExtensions;
 
   if (mode < GSFilenameExtensionDisplayAll || mode > GSFilenameExtensionHideAll)
     mode = GSFilenameExtensionHidePackageExtensions;
 
   return (GSFilenameExtensionDisplayMode)mode;
-}
-
-static void pollDefaults(void)
-{
-  GSFilenameExtensionDisplayMode mode = modeFromDefaults();
-
-  if (_displayModeCache == -1) {
-    _displayModeCache = mode;
-  } else if (_displayModeCache != mode) {
-    NSLog(@"GSExt: mode changed from %ld to %ld", (long)_displayModeCache, (long)mode);
-    _displayModeCache = mode;
-    [[NSNotificationCenter defaultCenter]
-      postNotificationName: NSUserDefaultsDidChangeNotification
-                    object: [NSUserDefaults standardUserDefaults]];
-  }
-}
-
-static void ensureDisplayModeObserver(void)
-{
-  static BOOL observerScheduled = NO;
-
-  if (observerScheduled == NO)
-    {
-      observerScheduled = YES;
-      /* Poll the defaults plist for an external change of the display mode
-       * preference (e.g. written by the Workspace prefs panel).  A repeating
-       * timer on the main run loop replaces the old libdispatch source, so
-       * FSNode keeps no dependency on libdispatch/GCD. */
-      [NSTimer scheduledTimerWithTimeInterval: 2.0
-                                      repeats: YES
-                                        block: ^(NSTimer *timer) {
-                                          pollDefaults();
-                                        }];
-    }
 }
 
 static NSSet *packageExtensions(void)
@@ -140,11 +99,7 @@ GSFilenameExtensionIsNumeric(NSString *ext)
 GSFilenameExtensionDisplayMode
 GSCurrentExtensionDisplayMode(void)
 {
-  ensureDisplayModeObserver();
-  if (_displayModeCache == -1) {
-    _displayModeCache = modeFromDefaults();
-  }
-  return _displayModeCache;
+  return modeFromDefaults();
 }
 
 BOOL
