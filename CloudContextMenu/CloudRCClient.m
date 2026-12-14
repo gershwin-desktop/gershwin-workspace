@@ -29,6 +29,7 @@ static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageDropbox, @"Dropbox", @"dropbox", nil, nil, nil, YES, 0, 0 },
   { CloudStorageBox, @"Box", @"box", nil, nil, nil, YES, 0, 0 },
   { CloudStoragepCloud, @"pCloud", @"pcloud", nil, nil, nil, YES, 0, 0 },
+  { CloudStorageYandex, @"Yandex Disk", @"yandex", nil, nil, nil, YES, 0, 0 },
   { CloudStorageMega, @"Mega", @"mega", nil, @"Email:", @"Password:", NO, 0, 0 },
   { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
@@ -301,6 +302,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
       break;
     case CloudStorageOneDrive:
     case CloudStorageDropbox:
+    case CloudStorageYandex:
     case CloudStoragepCloud:
     case CloudStorageBox:
       break;

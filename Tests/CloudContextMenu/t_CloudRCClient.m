@@ -295,6 +295,12 @@ int main(void)
            [type isEqual:@"pcloud"] && [params count] == 0,
        "pCloud is signed in to");
 
+  params = CloudRCRemoteParameters(CloudStorageYandex, nil, nil, nil, &type);
+  PASS(CloudStorageKindInfoFor(CloudStorageYandex)->signsIn &&
+           [CloudStorageKindInfoFor(CloudStorageYandex)->title isEqual:@"Yandex Disk"] &&
+           [type isEqual:@"yandex"] && [params count] == 0,
+       "Yandex Disk is signed in to");
+
   params = CloudRCRemoteParameters(CloudStorageSMB, @"smb://nas.local:1445/Team Files/",
                                    @"OFFICE\\ann", @"pw", &type);
   PASS([type isEqual:@"smb"] && [[params objectForKey:@"host"] isEqual:@"nas.local"] &&
