@@ -213,15 +213,10 @@ const int FSNMaxLabelTextSize = 16;
       }
 
 
-      nameEditor = [FSNIconNameEditor new];
-      [nameEditor setDelegate: self];
-      [nameEditor setFont: labelFont];
-      [nameEditor setBezeled: NO];
-      [nameEditor setAlignment: NSCenterTextAlignment];
-      [nameEditor setBackgroundColor: backColor];
-      [nameEditor setTextColor: textColor];
-      [nameEditor setEditable: NO];
-      [nameEditor setSelectable: NO];
+      nameEditor = [[FSNIconNameEditor alloc] initWithDelegate: self
+                                                          font: labelFont
+                                               backgroundColor: backColor
+                                                     textColor: textColor];
       editIcon = nil;
 
       icons = [NSMutableArray new];

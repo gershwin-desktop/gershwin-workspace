@@ -3601,6 +3601,26 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
 @implementation FSNIconNameEditor
 
+- (instancetype)initWithDelegate:(id)delegate
+                            font:(NSFont *)font
+                 backgroundColor:(NSColor *)backColor
+                       textColor:(NSColor *)textColor
+{
+  self = [super initWithFrame: NSZeroRect];
+  if (self)
+    {
+      [self setDelegate: delegate];
+      [self setFont: font];
+      [self setBezeled: NO];
+      [self setAlignment: NSCenterTextAlignment];
+      [self setBackgroundColor: backColor];
+      [self setTextColor: textColor];
+      [self setEditable: NO];
+      [self setSelectable: NO];
+    }
+  return self;
+}
+
 - (void)dealloc
 {
   RELEASE (node);

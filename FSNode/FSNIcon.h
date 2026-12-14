@@ -324,6 +324,13 @@
   NSView <FSNodeRepContainer> *container;
 }  
 
+/* A borderless, centered, not yet editable name field drawn in the
+ * colors of the view it edits names in. */
+- (instancetype)initWithDelegate:(id)delegate
+                            font:(NSFont *)font
+                 backgroundColor:(NSColor *)backColor
+                       textColor:(NSColor *)textColor;
+
 - (void)setNode:(FSNode *)anode 
     stringValue:(NSString *)str;
 
