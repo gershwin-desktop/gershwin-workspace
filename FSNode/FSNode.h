@@ -267,6 +267,12 @@
 
 @end
 
+/* Runs work, a sort, with the name each node shows worked out once per
+ * node instead of twice per comparison; the names cannot change while the
+ * items are put in order.  Only on the main thread; elsewhere, or inside
+ * another such run, work runs as it is. */
+void FSNWithShownNamesKept(void (^work)(void));
+
 #endif // FSNODE_H
 
 

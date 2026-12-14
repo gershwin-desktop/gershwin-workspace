@@ -37,6 +37,10 @@ t_FSNIconLabelOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curren
 t_FSNAliasBadge_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                              -lFSNode -lgnustep-gui
 
+# Sorting a real icon view by name.
+t_FSNIconsViewSortNames_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                     -lFSNode -lgnustep-gui
+
 # t_FSNIconsViewScale drives a real icon view over thousands of files.
 t_FSNIconsViewScale_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                  -lFSNode -lgnustep-gui

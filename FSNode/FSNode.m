@@ -1190,6 +1190,47 @@ finderDateText(NSDate *date)
 @end
 
 
+/* The shown names of the nodes of the sort running in
+ * FSNWithShownNamesKept, on the main thread. */
+static NSMapTable *keptShownNames = NULL;
+
+void FSNWithShownNamesKept(void (^work)(void))
+{
+  if (keptShownNames != NULL || [NSThread isMainThread] == NO)
+    {
+      work();
+      return;
+    }
+  keptShownNames = NSCreateMapTable(NSNonRetainedObjectMapKeyCallBacks,
+                                    NSObjectMapValueCallBacks, 0);
+  @try
+    {
+      work();
+    }
+  @finally
+    {
+      NSFreeMapTable(keptShownNames);
+      keptShownNames = NULL;
+    }
+}
+
+static NSString *shownNameForSorting(FSNode *node)
+{
+  NSString *shown;
+
+  if (keptShownNames == NULL || [NSThread isMainThread] == NO)
+    {
+      return [node displayName];
+    }
+  shown = NSMapGet(keptShownNames, node);
+  if (shown == nil)
+    {
+      shown = [node displayName];
+      NSMapInsert(keptShownNames, node, shown);
+    }
+  return shown;
+}
+
 @implementation FSNode (Comparing)
 
 - (NSComparisonResult)compareAccordingToPath:(FSNode *)aNode
@@ -1200,7 +1241,7 @@ finderDateText(NSDate *date)
 - (NSComparisonResult)compareAccordingToName:(FSNode *)aNode
 {
   /* Finder orders by the name it shows (an application without .app). */
-  return FSNCompareNames ([self displayName], [aNode displayName]);
+  return FSNCompareNames (shownNameForSorting(self), shownNameForSorting(aNode));
 }
 
 - (NSComparisonResult)compareAccordingToKind:(FSNode *)aNode

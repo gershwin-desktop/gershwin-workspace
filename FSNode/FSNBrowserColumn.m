@@ -377,15 +377,17 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   FSNIconsArrangement arrangement = [browser arrangement];
 
-  if (arrangement != FSNIconsArrangeNone)
-    {
-      [matrix sortUsingFunction: compareCellsForArrangement
-                        context: (void *)(intptr_t)arrangement];
-    }
-  else
-    {
-      [matrix sortUsingSelector: compSel];
-    }
+  FSNWithShownNamesKept(^{
+    if (arrangement != FSNIconsArrangeNone)
+      {
+        [matrix sortUsingFunction: compareCellsForArrangement
+                          context: (void *)(intptr_t)arrangement];
+      }
+    else
+      {
+        [matrix sortUsingSelector: compSel];
+      }
+  });
 }
 
 - (void)sortCells

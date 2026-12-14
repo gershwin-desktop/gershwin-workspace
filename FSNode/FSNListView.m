@@ -1160,21 +1160,23 @@ narrowColumn(NSTableColumn *column, CGFloat floor, CGFloat excess)
   NSInteger type = hlighColId;
   BOOL ascending = sortAscending;
 
-  [rowModel sortUsingComparator: ^NSComparisonResult (id r1, id r2) {
-      NSComparisonResult result = [self compareRep: r1 withRep: r2 columnType: type];
+  FSNWithShownNamesKept(^{
+    [rowModel sortUsingComparator: ^NSComparisonResult (id r1, id r2) {
+        NSComparisonResult result = [self compareRep: r1 withRep: r2 columnType: type];
 
-      if (result == NSOrderedSame)
-        {
-          /* Equal values keep a stable, readable order whatever the
-           * direction. */
-          return [[r1 node] compareAccordingToName: [r2 node]];
-        }
-      if (ascending == NO)
-        {
-          return (result == NSOrderedAscending) ? NSOrderedDescending : NSOrderedAscending;
-        }
-      return result;
-    }];
+        if (result == NSOrderedSame)
+          {
+            /* Equal values keep a stable, readable order whatever the
+             * direction. */
+            return [[r1 node] compareAccordingToName: [r2 node]];
+          }
+        if (ascending == NO)
+          {
+            return (result == NSOrderedAscending) ? NSOrderedDescending : NSOrderedAscending;
+          }
+        return result;
+      }];
+  });
 
   [self syncRows];
   [self updateSortIndicators];

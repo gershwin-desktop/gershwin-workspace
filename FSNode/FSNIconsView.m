@@ -307,20 +307,22 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
 
 - (void)sortIcons
 {
-  if (arrangement != FSNIconsArrangeNone)
-    {
-      [icons sortUsingFunction: compareForArrangement
-                       context: (void *)(intptr_t)arrangement];
-    }
-  else if (infoType == FSNInfoExtendedType)
-    {
-      [icons sortUsingFunction: compareWithExtType
-		       context: (void *)NULL];
-    }
-  else
-    {
-      [icons sortUsingSelector: [fsnodeRep compareSelectorForDirectory: [node path]]];
-    }
+  FSNWithShownNamesKept(^{
+    if (arrangement != FSNIconsArrangeNone)
+      {
+        [icons sortUsingFunction: compareForArrangement
+                         context: (void *)(intptr_t)arrangement];
+      }
+    else if (infoType == FSNInfoExtendedType)
+      {
+        [icons sortUsingFunction: compareWithExtType
+                         context: (void *)NULL];
+      }
+    else
+      {
+        [icons sortUsingSelector: [fsnodeRep compareSelectorForDirectory: [node path]]];
+      }
+  });
 }
 
 - (void)calculateGridSize
