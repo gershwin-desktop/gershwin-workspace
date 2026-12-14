@@ -32,6 +32,7 @@
 #define SPATIAL  1
 
 @class Workspace;
+@class DSStoreInfo;
 @class History;
 
 @interface GWViewersManager : NSObject
@@ -205,6 +206,10 @@
          asFolder:(BOOL)asFolder;
 
 - (void)updateDefaults;
+
+/* The folder settings read to open a window on path, handed over once to
+ * the window being made for it; nil when there are none. */
+- (DSStoreInfo *)takeSettingsReadForPath:(NSString *)path;
 
 @end
 

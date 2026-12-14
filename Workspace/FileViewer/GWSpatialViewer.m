@@ -171,7 +171,10 @@
 
     // Load working copy of view settings via the manager
     // (readSettings returns autoreleased; ASSIGN retains it)
-    ASSIGN(dsStoreInfo, [_settingsManager readSettings]);
+    ASSIGN(dsStoreInfo, [manager takeSettingsReadForPath:[baseNode path]]);
+    if (dsStoreInfo == nil) {
+      ASSIGN(dsStoreInfo, [_settingsManager readSettings]);
+    }
     if (dsStoreInfo == nil) {
       // Fallback: direct load (shouldn't normally happen)
       ASSIGN(dsStoreInfo, [DSStoreInfo infoForDirectoryPath:[baseNode path]]);

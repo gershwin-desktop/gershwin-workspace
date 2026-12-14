@@ -139,6 +139,10 @@ GWViewersKeptAlive(NSArray *viewers)
   id viewerReplacedInPlace;
   GWOpenAnimationGate *openAnimationGate;
   BOOL openAnimationFollowsSheet;
+  /* The settings read to choose the kind of window a folder opens in, for
+   * the window then made for it; only while that window is being made. */
+  DSStoreInfo *settingsForNewViewer;
+  NSString *settingsForNewViewerPath;
 }
 
 + (GWViewersManager *)viewersManager
@@ -157,7 +161,9 @@ GWViewersKeptAlive(NSArray *viewers)
   RELEASE (viewers);
   RELEASE (bviewerHelp);
   RELEASE (openAnimationGate);
-    
+  RELEASE(settingsForNewViewer);
+  RELEASE(settingsForNewViewerPath);
+
   [super dealloc];
 }
 
@@ -881,6 +887,11 @@ GWViewersKeptAlive(NSArray *viewers)
    * kind of window folders open in otherwise. */
   DSStoreInfo *info =
     [[GWViewSettingsManager managerForDirectoryPath: [node path]] readSettings];
+
+  /* Reading them lays out every item's record of the folder's store; the
+   * window made next takes them instead of reading them again. */
+  ASSIGN(settingsForNewViewer, info);
+  ASSIGN(settingsForNewViewerPath, [node path]);
   if ([GWFolderViewOptions opensSpatially: info
                                 byDefault: ([gworkspace defaultViewerType] == SPATIAL)]) {
     [self viewerOfType: SPATIAL
@@ -896,6 +907,20 @@ GWViewersKeptAlive(NSArray *viewers)
                forceNew: NO
                 withKey: nil];
   }
+  DESTROY(settingsForNewViewer);
+  DESTROY(settingsForNewViewerPath);
+}
+
+- (DSStoreInfo *)takeSettingsReadForPath:(NSString *)path
+{
+  DSStoreInfo *info = nil;
+
+  if (settingsForNewViewer != nil && [settingsForNewViewerPath isEqualToString:path]) {
+    info = AUTORELEASE(RETAIN(settingsForNewViewer));
+    DESTROY(settingsForNewViewer);
+    DESTROY(settingsForNewViewerPath);
+  }
+  return info;
 }
 
 // Canonical "open one item" entry point.  Every open action (double-click,

@@ -211,8 +211,10 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
      * the single store shared with the spatial viewer) as primary, with the
      * user-defaults viewerPrefs as fallback.  This matches -updateDefaults,
      * which already writes these settings to .DS_Store. */
-    DSStoreInfo *dsInfo =
-      [[GWViewSettingsManager managerForDirectoryPath: [baseNode path]] readSettings];
+    DSStoreInfo *dsInfo = [manager takeSettingsReadForPath:[baseNode path]];
+    if (dsInfo == nil) {
+      dsInfo = [[GWViewSettingsManager managerForDirectoryPath:[baseNode path]] readSettings];
+    }
     if (dsInfo == nil) {
       dsInfo = [DSStoreInfo infoForDirectoryPath: [baseNode path]];
     }
