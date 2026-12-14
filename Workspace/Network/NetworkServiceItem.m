@@ -271,3 +271,42 @@
 }
 
 @end
+
+NSArray *
+NetworkUniqueDisplayNames(NSArray *displayNames)
+{
+  static NSSet *protocolSuffixes = nil;
+  NSCountedSet *seen = [NSCountedSet set];
+  NSMutableArray *names = [NSMutableArray arrayWithCapacity: [displayNames count]];
+
+  if (protocolSuffixes == nil) {
+    protocolSuffixes = [[NSSet alloc] initWithObjects: @" (sftp)", @" (afp)", @" (smb)", nil];
+  }
+
+  for (NSString *baseName in displayNames) {
+    NSUInteger count;
+    NSRange suffixRange;
+
+    [seen addObject: baseName];
+    count = [seen countForObject: baseName];
+
+    if (count == 1) {
+      [names addObject: baseName];
+      continue;
+    }
+
+    suffixRange = [baseName rangeOfString: @" (" options: NSBackwardsSearch];
+
+    if ((suffixRange.location != NSNotFound)
+        && [protocolSuffixes containsObject: [baseName substringFromIndex: suffixRange.location]]) {
+      [names addObject: [NSString stringWithFormat: @"%@-%lu%@",
+                                  [baseName substringToIndex: suffixRange.location],
+                                  (unsigned long)count,
+                                  [baseName substringFromIndex: suffixRange.location]]];
+    } else {
+      [names addObject: [NSString stringWithFormat: @"%@-%lu", baseName, (unsigned long)count]];
+    }
+  }
+
+  return names;
+}

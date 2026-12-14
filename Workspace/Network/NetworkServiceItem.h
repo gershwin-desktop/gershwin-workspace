@@ -106,3 +106,8 @@
 - (void)setUsername:(NSString *)user;
 
 @end
+
+/* The names the Network folder shows for services with these display
+ * names, in the same order: a name seen before gets -2, -3, ..., placed
+ * before a protocol suffix such as " (smb)". */
+NSArray *NetworkUniqueDisplayNames(NSArray *displayNames);
