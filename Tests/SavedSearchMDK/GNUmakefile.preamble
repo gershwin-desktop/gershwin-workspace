@@ -13,6 +13,7 @@ t_MDKParse_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
 # A search limited to folders, whatever their names hold.
 t_MDKSearchPaths_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode \
                               -lDBKit -lgnustep-gui -lsqlite3
+t_MDKSubqueries_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
 
 # The SQLite wrapper runs statements and reads their rows.
 t_SQLiteQueries_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui -lsqlite3

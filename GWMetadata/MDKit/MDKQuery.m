@@ -614,78 +614,55 @@ enum {
   return (parentQuery == nil);
 }
 
+- (void)raiseIfClosed
+{
+  if ([self isClosed]) {
+    [NSException raise: NSInternalInconsistencyException
+                format: @"trying to append to a closed query."];
+  }
+}
+
 - (MDKQuery *)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
 {
-  if ([self isClosed] == NO) {
-    MDKQuery *query = [MDKQuery query];
+  MDKQuery *query;
 
-    [subqueries addObject: query];
-    [query setCompoundOperator: op];
-    [query setParentQuery: self];
-    [query setSearchPaths: searchPaths];
-
-    return query;
-  }
-  
-  [NSException raise: NSInternalInconsistencyException
-		          format: @"trying to append to a closed query."];     
-  
-  return nil;
+  [self raiseIfClosed];
+  query = [MDKQuery query];
+  [self appendSubquery: query compoundOperator: op];
+  return query;
 }
 
 - (void)appendSubquery:(id)query
       compoundOperator:(MDKCompoundOperator)op
 {
-  if ([self isClosed] == NO) {
-    if ([subqueries containsObject: query] == NO) {
-      [subqueries addObject: query];
-      [query setCompoundOperator: op];
-      [query setParentQuery: self];
-      [query setSearchPaths: searchPaths];
-    }  
-  } else {
-    [NSException raise: NSInternalInconsistencyException
-		            format: @"trying to append to a closed query."];     
+  [self raiseIfClosed];
+  if ([subqueries containsObject: query] == NO) {
+    [subqueries addObject: query];
+    [query setCompoundOperator: op];
+    [query setParentQuery: self];
+    [query setSearchPaths: searchPaths];
   }
 }
 
 - (void)appendSubqueryWithCompoundOperator:(MDKCompoundOperator)op
                                  attribute:(NSString *)attr
                                searchValue:(NSString *)value
-                              operatorType:(MDKOperatorType)optype        
+                              operatorType:(MDKOperatorType)optype
                              caseSensitive:(BOOL)csens
 {
-  if ([self isClosed] == NO) {
-    Class queryClass;
-    id query = nil;
+  Class queryClass = [attr isEqual: @"GSMDItemTextContent"] ? [MDKTextContentQuery class]
+                                                             : [MDKAttributeQuery class];
+  id query;
 
-    if ([attr isEqual: @"GSMDItemTextContent"]) {  
-      queryClass = [MDKTextContentQuery class];
-    } else {
-      queryClass = [MDKAttributeQuery class];
-    }
-
-    query = [[queryClass alloc] initForAttribute: attr 
-                                     searchValue: value
-                                    operatorType: optype];
-    if (query) {
-      [query setCaseSensitive: csens];    
-      [query setSearchPaths: searchPaths];
-
-      [subqueries addObject: query];
-      [query setCompoundOperator: op];
-      [query setParentQuery: self];
-
-      RELEASE (query);
-
-    } else {
-      [NSException raise: NSInvalidArgumentException
-		              format: @"invalid arguments for query %@ %@", attr, value];     
-    }
-  } else {
-    [NSException raise: NSInternalInconsistencyException
-		            format: @"trying to append to a closed query."];     
+  [self raiseIfClosed];
+  query = [[queryClass alloc] initForAttribute: attr searchValue: value operatorType: optype];
+  if (query == nil) {
+    [NSException raise: NSInvalidArgumentException
+                format: @"invalid arguments for query %@ %@", attr, value];
   }
+  [query setCaseSensitive: csens];
+  [self appendSubquery: query compoundOperator: op];
+  RELEASE (query);
 }
 
 - (void)closeSubqueries
