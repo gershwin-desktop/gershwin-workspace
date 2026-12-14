@@ -36,6 +36,61 @@
 
 #define MAX_RETRY 1000
 
+/* Steps a statement once, waiting out a database another process holds busy
+ * for at most MAX_RETRY tenths of a second. */
+static int stepWaitingIfBusy(sqlite3_stmt *stmt)
+{
+  int retry = 0;
+  int err;
+
+  while ((err = sqlite3_step(stmt)) == SQLITE_BUSY && retry++ < MAX_RETRY) {
+    usleep(100000);
+  }
+  return err;
+}
+
+static id valueOfColumn(sqlite3_stmt *stmt, int column)
+{
+  switch (sqlite3_column_type(stmt, column)) {
+    case SQLITE_INTEGER:
+      return [NSNumber numberWithInt: sqlite3_column_int(stmt, column)];
+    case SQLITE_FLOAT:
+      return [NSNumber numberWithDouble: sqlite3_column_double(stmt, column)];
+    case SQLITE_TEXT:
+      return [NSString stringWithUTF8String: (const char *)sqlite3_column_text(stmt, column)];
+    case SQLITE_BLOB:
+      return [NSData dataWithBytes: sqlite3_column_blob(stmt, column)
+                            length: sqlite3_column_bytes(stmt, column)];
+    default:
+      return nil;
+  }
+}
+
+/* Reads every row a statement yields, each as a dictionary keyed by column
+ * name, stopping at the end or at the first error. */
+static NSArray *rowsOfStatement(sqlite3_stmt *stmt)
+{
+  NSMutableArray *rows = [NSMutableArray array];
+
+  while (stepWaitingIfBusy(stmt) == SQLITE_ROW) {
+    NSMutableDictionary *row = [NSMutableDictionary dictionary];
+    int count = sqlite3_data_count(stmt);
+    int i;
+
+    /* "<= count" because sqlite also sends the id of the entry, with type 0 */
+    for (i = 0; i <= count; i++) {
+      const char *name = sqlite3_column_name(stmt, i);
+      id value = (name != NULL) ? valueOfColumn(stmt, i) : nil;
+
+      if (value != nil) {
+        [row setObject: value forKey: [NSString stringWithUTF8String: name]];
+      }
+    }
+    [rows addObject: row];
+  }
+  return rows;
+}
+
 @implementation SQLite
 
 - (void)dealloc
@@ -131,117 +186,28 @@
 {
   const char *qbuff = [query UTF8String];
   struct sqlite3_stmt *stmt;
-  int retry = 0;
-  int err;
-  
-  err = sqlite3_prepare(db, qbuff, strlen(qbuff), &stmt, NULL);
-  
-  if (err != SQLITE_OK) {
+  BOOL done;
+
+  if (sqlite3_prepare(db, qbuff, strlen(qbuff), &stmt, NULL) != SQLITE_OK) {
     return NO;
   }
-  
-  while (1) {
-    err = sqlite3_step(stmt);
-
-    if (err == SQLITE_DONE) {
-      break;
-      
-    } else if (err == SQLITE_BUSY) {
-      CREATE_AUTORELEASE_POOL(arp); 
-
-      usleep(100000); // 0.1 seconds
-      RELEASE (arp);
-
-      if (retry++ >= MAX_RETRY) {
-        sqlite3_finalize(stmt);
-		    return NO;
-      }
-
-    } else {
-      sqlite3_finalize(stmt);
-      return NO;
-    }
-  }
-
+  done = (stepWaitingIfBusy(stmt) == SQLITE_DONE);
   sqlite3_finalize(stmt);
-  
-  return YES;
+  return done;
 }
 
 - (NSArray *)resultsOfQuery:(NSString *)query
 {
   const char *qbuff = [query UTF8String];
-  NSMutableArray *lines = [NSMutableArray array];
   struct sqlite3_stmt *stmt;
-  int retry = 0;
-  int err;
-  int i;
-    
-  if (sqlite3_prepare(db, qbuff, strlen(qbuff), &stmt, NULL) == SQLITE_OK) {
-    while (1) {
-      err = sqlite3_step(stmt);
+  NSArray *rows;
 
-      if (err == SQLITE_ROW) {
-        NSMutableDictionary *line = [NSMutableDictionary dictionary];
-        int count = sqlite3_data_count(stmt);
-
-        // we use "<= count" because sqlite sends also 
-        // the id of the entry with type = 0 
-        for (i = 0; i <= count; i++) { 
-          const char *name = sqlite3_column_name(stmt, i); 
-          
-          if (name != NULL) {
-            int type = sqlite3_column_type(stmt, i);
-
-            if (type == SQLITE_INTEGER) {
-              [line setObject: [NSNumber numberWithInt: sqlite3_column_int(stmt, i)]
-                       forKey: [NSString stringWithUTF8String: name]];    
-            
-            } else if (type == SQLITE_FLOAT) {
-              [line setObject: [NSNumber numberWithDouble: sqlite3_column_double(stmt, i)]
-                       forKey: [NSString stringWithUTF8String: name]];    
-            
-            } else if (type == SQLITE_TEXT) {
-              [line setObject: [NSString stringWithUTF8String: (const char *)sqlite3_column_text(stmt, i)]
-                       forKey: [NSString stringWithUTF8String: name]];    
-
-            } else if (type == SQLITE_BLOB) {
-              const void *bytes = sqlite3_column_blob(stmt, i);
-              int length = sqlite3_column_bytes(stmt, i); 
-              
-              [line setObject: [NSData dataWithBytes: bytes length: length]
-                       forKey: [NSString stringWithUTF8String: name]];    
-            }
-          }
-        }
-
-        [lines addObject: line];
-
-      } else {
-        if (err == SQLITE_DONE) {
-          break;
-
-        } else if (err == SQLITE_BUSY) {
-          CREATE_AUTORELEASE_POOL(arp); 
-
-          usleep(100000); // 0.1 seconds
-          RELEASE (arp);
-
-          if (retry++ >= MAX_RETRY) {
-		        break;
-          }
-
-        } else {
-          break;
-        }
-      }
-    }
-  
-    sqlite3_finalize(stmt);
-    
+  if (sqlite3_prepare(db, qbuff, strlen(qbuff), &stmt, NULL) != SQLITE_OK) {
+    return [NSArray array];
   }
-  
-  return lines;
+  rows = rowsOfStatement(stmt);
+  sqlite3_finalize(stmt);
+  return rows;
 }
 
 - (int)getIntEntry:(NSString *)query
@@ -349,115 +315,26 @@
 
 - (BOOL)executeQueryWithStatement:(SQLitePreparedStatement *)statement
 {
-  if (statement) {
-    sqlite3_stmt *handle = [statement handle];
-    int retry = 0;
-    int err;
+  BOOL done;
 
-    while (1) {
-      err = sqlite3_step(handle);
-
-      if (err == SQLITE_DONE) {
-        break;
-
-      } else if (err == SQLITE_BUSY) {
-        CREATE_AUTORELEASE_POOL(arp); 
-
-        usleep(100000); // 0.1 seconds
-        RELEASE (arp);
-
-        if (retry++ > MAX_RETRY) {
-          [statement reset];
-		      return NO;
-        }
-
-      } else {
-        [statement reset];
-        return NO;
-      }
-    }
-
-    [statement reset];
-
-    return YES;
+  if (statement == nil) {
+    return NO;
   }
-  
-  return NO;
+  done = (stepWaitingIfBusy([statement handle]) == SQLITE_DONE);
+  [statement reset];
+  return done;
 }
 
 - (NSArray *)resultsOfQueryWithStatement:(SQLitePreparedStatement *)statement
 {
-  NSMutableArray *lines = [NSMutableArray array];
-  
-  if (statement) {
-    sqlite3_stmt *handle = [statement handle];
-    int retry = 0;
-    int err;
-    int i;
+  NSArray *rows;
 
-    while (1) {
-      err = sqlite3_step(handle);
-
-      if (err == SQLITE_ROW) {
-        NSMutableDictionary *line = [NSMutableDictionary dictionary];
-        int count = sqlite3_data_count(handle);
-
-        // we use "<= count" because sqlite sends also 
-        // the id of the entry with type = 0 
-        for (i = 0; i <= count; i++) { 
-          const char *name = sqlite3_column_name(handle, i); 
-
-          if (name != NULL) {
-            int type = sqlite3_column_type(handle, i);
-
-            if (type == SQLITE_INTEGER) {
-              [line setObject: [NSNumber numberWithInt: sqlite3_column_int(handle, i)]
-                       forKey: [NSString stringWithUTF8String: name]];    
-
-            } else if (type == SQLITE_FLOAT) {
-              [line setObject: [NSNumber numberWithDouble: sqlite3_column_double(handle, i)]
-                       forKey: [NSString stringWithUTF8String: name]];    
-
-            } else if (type == SQLITE_TEXT) {
-              [line setObject: [NSString stringWithUTF8String: (const char *)sqlite3_column_text(handle, i)]
-                       forKey: [NSString stringWithUTF8String: name]];    
-
-            } else if (type == SQLITE_BLOB) {
-              const void *bytes = sqlite3_column_blob(handle, i);
-              int length = sqlite3_column_bytes(handle, i); 
-
-              [line setObject: [NSData dataWithBytes: bytes length: length]
-                       forKey: [NSString stringWithUTF8String: name]];    
-            }
-          }
-        }
-
-        [lines addObject: line];
-
-      } else {
-        if (err == SQLITE_DONE) {
-          break;
-
-        } else if (err == SQLITE_BUSY) {
-          CREATE_AUTORELEASE_POOL(arp); 
-
-          usleep(100000); // 0.1 seconds
-          RELEASE (arp);
-
-          if (retry++ > MAX_RETRY) {
-		        break;
-          }
-
-        } else {
-          break;
-        }
-      }
-    }
-
-    [statement reset];
+  if (statement == nil) {
+    return [NSArray array];
   }
-      
-  return lines;
+  rows = rowsOfStatement([statement handle]);
+  [statement reset];
+  return rows;
 }
 
 - (int)getIntEntryWithStatement:(SQLitePreparedStatement *)statement
