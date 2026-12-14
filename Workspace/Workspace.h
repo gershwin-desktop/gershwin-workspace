@@ -32,9 +32,6 @@
 #define NOEDIT 0
 #define NOXTERM 1
 
-/* defines the maximum number of files to open before issuing a dialog */
-#define MAX_FILES_TO_OPEN_DIALOG 8
-
 
 @class NSWorkspace;
 @class FSNode;

@@ -21,6 +21,7 @@
 #endif
 
 #import <AppKit/AppKit.h>
+#import "GWFunctions.h"
 #import "Workspace.h"
 #import "FSNodeRep.h"
 #import "FSNFunctions.h"
@@ -99,17 +100,8 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   
   [self setSelectedPaths: paths];      
 
-  if (count > MAX_FILES_TO_OPEN_DIALOG) {
-    NSString *msg1 = NSLocalizedString(@"Are you sure you want to open", @"");
-    NSString *msg2 = NSLocalizedString(@"items?", @"");
-  
-    if (NSRunAlertPanel(nil,
-                        @"%@ %lu %@",
-                NSLocalizedString(@"Cancel", @""),
-                NSLocalizedString(@"Yes", @""),
-                nil, msg1, (unsigned long)count, msg2)) {
-      return;
-    }
+  if (GWConfirmOpeningCount(count) == NO) {
+    return;
   }
   
   for (i = 0; i < count; i++) {

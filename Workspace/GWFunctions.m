@@ -153,3 +153,20 @@ void GWProcessStartupRunLoop(NSTimeInterval delay)
     }
   }
 }
+
+/* Opening more items than this at once asks first. */
+static const NSUInteger GWItemsOpenedWithoutAsking = 8;
+
+BOOL GWConfirmOpeningCount(NSUInteger count)
+{
+  if (count <= GWItemsOpenedWithoutAsking)
+    {
+      return YES;
+    }
+  /* The default button cancels. */
+  return NSRunAlertPanel(nil, @"%@ %lu %@", NSLocalizedString(@"Cancel", @""),
+                         NSLocalizedString(@"Yes", @""), nil,
+                         NSLocalizedString(@"Are you sure you want to open", @""),
+                         (unsigned long)count, NSLocalizedString(@"items?", @""))
+         == NSAlertAlternateReturn;
+}

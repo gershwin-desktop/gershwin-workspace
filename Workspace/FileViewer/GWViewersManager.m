@@ -52,6 +52,7 @@
 #import "FSNListView.h"
 #import "FSNBrowser.h"
 #import "FSNBrowserCell.h"
+#import "GWFunctions.h"
 #import "Workspace.h"
 #import "GWDesktopManager.h"
 #import "NetworkVolumeManager.h"
@@ -971,19 +972,9 @@ GWViewersKeptAlive(NSArray *viewers)
   NSArray *selreps = [[viewer nodeView] selectedReps];
   NSUInteger count = [selreps count];
     
-  if (count > MAX_FILES_TO_OPEN_DIALOG)
+  if (GWConfirmOpeningCount(count) == NO)
     {
-      NSString *msg1 = NSLocalizedString(@"Are you sure you want to open", @"");
-      NSString *msg2 = NSLocalizedString(@"items?", @"");
-
-      if (NSRunAlertPanel(nil,
-                          @"%@ %"PRIuPTR" %@",
-                          NSLocalizedString(@"Cancel", @""),
-                          NSLocalizedString(@"Yes", @""),
-                          nil, msg1, count, msg2))
-        {
-          return;
-        }
+      return;
     }
     
   [self openNodes: [selreps valueForKey: @"node"]

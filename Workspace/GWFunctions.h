@@ -90,4 +90,7 @@ NSRect contentRectFittingWorkArea(NSWindow *window, NSRect content);
 
 void GWProcessStartupRunLoop(NSTimeInterval delay);
 
+/* Whether to go on opening count items: asks first when there are many. */
+BOOL GWConfirmOpeningCount(NSUInteger count);
+
 #endif
