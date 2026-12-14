@@ -10,6 +10,7 @@
  * buffer, find that -stringWithUTF8String: rejected the bytes, and then fall
  * through to an unconditional XFree of the same already-freed pointer - a
  * double free that a modern glibc's tcache guard aborts the process for.
+ * The window actions are checked by the client messages they send.
  * Needs a private Xvfb: no window manager or the live desktop is touched. */
 
 #import <Foundation/Foundation.h>
@@ -106,6 +107,80 @@ static Display *startPrivateXvfb(NSTask **task)
   return NULL;
 }
 
+/* The next client message of the given type, or one with no type when
+   none arrives within a second. */
+static XClientMessageEvent nextClientMessage(Display *dpy, Atom type)
+{
+  XClientMessageEvent none;
+  int tries;
+
+  memset(&none, 0, sizeof(none));
+  for (tries = 0; tries < 100; tries++)
+    {
+      while (XPending(dpy) > 0)
+        {
+          XEvent event;
+
+          XNextEvent(dpy, &event);
+          if (event.type == ClientMessage && event.xclient.message_type == type)
+            {
+              return event.xclient;
+            }
+        }
+      usleep(10000);
+    }
+  return none;
+}
+
+static void testWindowActions(Display *dpy, GWX11WindowManager *wm)
+{
+  Window root = DefaultRootWindow(dpy);
+  Window closable = XCreateSimpleWindow(dpy, root, 0, 0, 10, 10, 0, 0, 0);
+  Window plain = XCreateSimpleWindow(dpy, root, 0, 0, 10, 10, 0, 0, 0);
+  Atom protocols = XInternAtom(dpy, "WM_PROTOCOLS", False);
+  Atom deleteWindow = XInternAtom(dpy, "WM_DELETE_WINDOW", False);
+  Atom netClose = XInternAtom(dpy, "_NET_CLOSE_WINDOW", False);
+  Atom netActive = XInternAtom(dpy, "_NET_ACTIVE_WINDOW", False);
+  Atom activateApp = XInternAtom(dpy, "_ACTIVATE_APPLICATION", False);
+  Atom closeAnimation = XInternAtom(dpy, "_WINDOW_CLOSE_ANIMATION", False);
+  XClientMessageEvent msg;
+
+  /* Messages for the window manager go to the root, where this
+     connection listens in its place. */
+  XSelectInput(dpy, root, SubstructureNotifyMask);
+  XSetWMProtocols(dpy, closable, &deleteWindow, 1);
+  XMapWindow(dpy, plain);
+  XSync(dpy, False);
+
+  PASS([wm closeWindow: closable], "closing a window that takes WM_DELETE_WINDOW is sent");
+  msg = nextClientMessage(dpy, protocols);
+  PASS(msg.window == closable && (Atom)msg.data.l[0] == deleteWindow,
+       "the window itself is asked to delete itself");
+
+  PASS([wm closeWindow: plain], "closing any other window is sent");
+  msg = nextClientMessage(dpy, netClose);
+  PASS(msg.window == plain && msg.data.l[1] == 1,
+       "the window manager is asked to close it, for an application");
+
+  PASS([wm activateWindow: plain], "activating a window is sent");
+  msg = nextClientMessage(dpy, netActive);
+  PASS(msg.window == plain && msg.data.l[0] == 1,
+       "the window manager is asked to activate it, for an application");
+
+  PASS([wm makeApplicationFrontmostWithPID: 4321], "making an application frontmost is sent");
+  msg = nextClientMessage(dpy, activateApp);
+  PASS(msg.window == root && msg.data.l[0] == 4321,
+       "the window manager is told which process to bring to the front");
+
+  PASS([wm animateWindowClose: plain targetRect: NSZeroRect], "a close animation is sent");
+  msg = nextClientMessage(dpy, closeAnimation);
+  PASS(msg.window == plain && msg.data.l[0] == 2,
+       "without a target the window manager is asked to fade the window");
+
+  XDestroyWindow(dpy, closable);
+  XDestroyWindow(dpy, plain);
+}
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -141,6 +216,10 @@ int main(void)
   name = [wm getWindowName: dpy window: win];
   PASS(name == nil,
        "a non-UTF8 _NET_WM_NAME yields no name instead of crashing");
+
+  /* The manager opens its own connection, to the display in DISPLAY. */
+  setenv("DISPLAY", [displayName UTF8String], 1);
+  testWindowActions(dpy, wm);
 
   XDestroyWindow(dpy, win);
   XCloseDisplay(dpy);
