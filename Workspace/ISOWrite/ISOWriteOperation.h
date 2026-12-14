@@ -123,11 +123,6 @@ typedef NS_ENUM(NSInteger, ISOWriteState) {
  */
 - (void)startWithConfirmation;
 
-/**
- * Human-readable state description
- */
-- (NSString *)stateDescription;
-
 @end
 
 #endif /* ISOWRITEOPERATION_H */

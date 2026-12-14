@@ -122,11 +122,6 @@ static VolumeManager *sharedInstance = nil;
   [super dealloc];
 }
 
-- (BOOL)isFuseisoAvailable
-{
-  return GWPathOfTool(@"fuseiso") != nil;
-}
-
 /* DMG mounting is provided by darling-dmg (HFS+/HFSX images) with apfs-fuse
  * (APFS images) as a fallback. If neither is present we have no way to mount
  * the file at all, so report both together rather than a tool-specific alert. */

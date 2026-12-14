@@ -284,32 +284,6 @@
   DESTROY(_estimate);
 }
 
-- (NSString *)stateDescription
-{
-  switch (_state) {
-    case ISOWriteStateIdle:
-      return @"Idle";
-    case ISOWriteStateValidating:
-      return @"Validating";
-    case ISOWriteStateConfirming:
-      return @"Waiting for confirmation";
-    case ISOWriteStateUnmounting:
-      return @"Unmounting partitions";
-    case ISOWriteStateWriting:
-      return @"Writing image";
-    case ISOWriteStateVerifying:
-      return @"Verifying";
-    case ISOWriteStateCompleted:
-      return @"Completed";
-    case ISOWriteStateFailed:
-      return @"Failed";
-    case ISOWriteStateCancelled:
-      return @"Cancelled";
-    default:
-      return @"Unknown";
-  }
-}
-
 #pragma mark - Private Methods
 
 - (void)failWithError:(NSString *)error

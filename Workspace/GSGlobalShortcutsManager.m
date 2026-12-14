@@ -1000,21 +1000,6 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
     }
 }
 
-- (BOOL)isShortcutAlreadyTaken:(NSString *)keyCombo
-{
-    // Check if the key combination is already in use
-    for (NSString *key in shortcuts) {
-        NSDictionary *shortcut = [shortcuts objectForKey:key];
-        NSString *existingCombo = [NSString stringWithFormat:@"%@+%@", 
-                                  [shortcut objectForKey:@"modifiers"],
-                                  [shortcut objectForKey:@"keyStr"]];
-        if ([existingCombo isEqualToString:keyCombo]) {
-            return YES;
-        }
-    }
-    return NO;
-}
-
 @end
 
 #else /* _WIN32 */
@@ -1106,11 +1091,6 @@ static GSGlobalShortcutsManager *sharedManager = nil;
 
 - (void)reEnableAllShortcuts:(NSNotification *)notification
 {
-}
-
-- (BOOL)isShortcutAlreadyTaken:(NSString *)keyCombo
-{
-    return NO;
 }
 
 @end

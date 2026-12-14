@@ -132,11 +132,6 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
 - (BOOL)unmountPath:(NSString *)mountPath;
 
 /**
- * Returns YES if fuseiso is available
- */
-- (BOOL)isFuseisoAvailable;
-
-/**
  * Returns YES if AVFS is available
  */
 - (BOOL)isAvfsAvailable;

@@ -28,16 +28,6 @@ typedef struct DBusMessage DBusMessage;
 - (BOOL)registerObjectPath:(NSString *)objectPath 
                  interface:(NSString *)interfaceName 
                    handler:(id)handler;
-- (id)callMethod:(NSString *)method
-      onService:(NSString *)serviceName
-    objectPath:(NSString *)objectPath
-     interface:(NSString *)interfaceName
-     arguments:(NSArray *)arguments;
-- (id)callGTKActivateMethod:(NSString *)actionName
-                  parameter:(NSArray *)parameter
-               platformData:(NSDictionary *)platformData
-                  onService:(NSString *)serviceName
-                 objectPath:(NSString *)objectPath;
 - (void)processMessages;
 /* Handles messages as they arrive, from the run loop of the main thread:
  * the bus's socket wakes it, nothing polls. Calling it again does nothing. */
