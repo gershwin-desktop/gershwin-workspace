@@ -211,6 +211,7 @@ NSString * const DSStoreCommentErrorDomain = @"DSStoreCommentErrorDomain";
 
     // The B-tree root address points to another block in the offset table
     // If rootAddress >= offsetCount, it's likely an offset relative to DSDB block
+    DSBuddyBlock *btreeBlock;
     if (rootAddress < [offsets count]) {
         // Root address is a block number
         uint32_t btreeAddr = [[offsets objectAtIndex:rootAddress] unsignedIntValue];
@@ -224,45 +225,24 @@ NSString * const DSStoreCommentErrorDomain = @"DSStoreCommentErrorDomain";
         /* A node holds the whole block after the 4-byte file prefix, as
          * -save writes it; reading 4 bytes less cut off the last record of
          * a full node and failed the whole load. */
-        DSBuddyBlock *btreeBlock = [_allocator blockAtOffset:btreeOffset + 4 size:btreeSize];
-        if (!btreeBlock) {
-            return NO;
-        }
-        
-        @try {
-            [self readBTreeNode:btreeBlock];
-            _isLoaded = YES;
-            [btreeBlock close];
-            return YES;
-        }
-        @catch (NSException *exception) {
-            [btreeBlock close];
-            return NO;
-        }
+        btreeBlock = [_allocator blockAtOffset:btreeOffset + 4 size:btreeSize];
     } else {
-        // Root address is relative to DSDB block
-        // Seek to rootAddress within DSDB block data 
-        NSUInteger btreeOffset = dsdbOffset + 4 + rootAddress;
-        NSUInteger btreeSize = pageSize;  // Use pageSize from DSDB
-        
-        
-        // Read B-tree data
-        DSBuddyBlock *btreeBlock = [_allocator blockAtOffset:btreeOffset size:btreeSize - 4];
-        if (!btreeBlock) {
-            return NO;
-        }
-        
-        @try {
-            [self readBTreeNode:btreeBlock];
-            _isLoaded = YES;
-            [btreeBlock close];
-            return YES;
-        }
-        @catch (NSException *exception) {
-            [btreeBlock close];
-            return NO;
-        }
+        // Root address is relative to the DSDB block's data
+        btreeBlock = [_allocator blockAtOffset:dsdbOffset + 4 + rootAddress size:pageSize - 4];
     }
+    if (!btreeBlock) {
+        return NO;
+    }
+
+    BOOL read = NO;
+    @try {
+        [self readBTreeNode:btreeBlock];
+        _isLoaded = read = YES;
+    }
+    @catch (NSException *exception) {
+    }
+    [btreeBlock close];
+    return read;
 }
 
 /* A value length that runs past its b-tree node means the store is corrupt;
