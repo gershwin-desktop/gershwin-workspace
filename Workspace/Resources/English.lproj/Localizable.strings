@@ -1258,6 +1258,9 @@
 "The file could not be written." = "The file could not be written.";
 "more than an \"and\" of criteria" = "more than an \"and\" of criteria";
 "contents that are empty or contain *, \" or \\" = "contents that are empty or contain *, \" or \\";
+"metadata" = "Metadata";
+"%@ that is not a number" = "%@ that is not a number";
+"%@ that is empty or contains *, \" or \\" = "%@ that is empty or contains *, \" or \\";
 "kinds other than folder, application, image, movie, music and document" = "kinds other than folder, application, image, movie, music and document";
 "Change Desktop Background..." = "Change Desktop Background...";
 

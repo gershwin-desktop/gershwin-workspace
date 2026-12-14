@@ -6,15 +6,17 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import <signal.h>
-#import <errno.h>
 #import <unistd.h>
 #import "VolumeManager.h"
 #import "AVFSMount.h"
 #import "Workspace.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
+#import "FSNFunctions.h"
 #import "Desktop/GWDesktopManager.h"
 #import "Desktop/GWDesktopView.h"
+#import "GWProcessAlive.h"
+#import "GWToolPath.h"
 #import "GWUnmountHelper.h"
 #import "FileViewer/GWVolumeID.h"
 
@@ -22,62 +24,9 @@
  * to end; the eject runs on the main thread. */
 static const NSTimeInterval UnmountGrace = 2.0;
 
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
-
-#ifdef _WIN32
-/* No POSIX signals (and no FUSE) on Windows: disk image mounting is inert
- * here, so kill() only needs to report "no such process". */
-#ifndef SIGKILL
-# define SIGKILL 9
-#endif
-static int gw_stub_kill(int pid, int sig)
-{
-  (void)pid;
-  (void)sig;
-  errno = ESRCH;
-  return -1;
-}
-#define kill(p, s) gw_stub_kill((p), (s))
-#endif
+#import "GWFileSystemPath.h"
 
 static VolumeManager *sharedInstance = nil;
-
-@implementation VolumeMountResult
-
-@synthesize success, mountPoint, errorMessage, processId;
-
-+ (VolumeMountResult *)successWithPath:(NSString *)path pid:(int)pid
-{
-  VolumeMountResult *result = [[VolumeMountResult alloc] init];
-  result.success = YES;
-  result.mountPoint = path;
-  result.processId = pid;
-  return [result autorelease];
-}
-
-+ (VolumeMountResult *)failureWithError:(NSString *)error
-{
-  VolumeMountResult *result = [[VolumeMountResult alloc] init];
-  result.success = NO;
-  result.errorMessage = error;
-  return [result autorelease];
-}
-
-- (void)dealloc
-{
-  [mountPoint release];
-  [errorMessage release];
-  [super dealloc];
-}
-
-@end
 
 @implementation VolumeManager
 
@@ -119,71 +68,6 @@ static VolumeManager *sharedInstance = nil;
   [diskImageMountPoints release];
   [avfsVirtualPaths release];
   [super dealloc];
-}
-
-- (NSString *)findToolInPath:(NSString *)toolName alternativeNames:(NSArray *)altNames
-{
-  /* Build list of all names to try */
-  NSMutableArray *allNames = [NSMutableArray arrayWithObject:toolName];
-  if (altNames) {
-    [allNames addObjectsFromArray:altNames];
-  }
-  
-  /* Try each name using 'which' to search actual PATH */
-  for (NSString *name in allNames) {
-    @try {
-      NSTask *whichTask = [[NSTask alloc] init];
-      [whichTask setLaunchPath:@"/usr/bin/which"];
-      [whichTask setArguments:@[name]];
-      
-      NSPipe *outPipe = [NSPipe pipe];
-      [whichTask setStandardOutput:outPipe];
-      [whichTask setStandardError:[NSPipe pipe]];
-      
-      [whichTask launch];
-      [whichTask waitUntilExit];
-      
-      if ([whichTask terminationStatus] == 0) {
-        NSData *data = [[outPipe fileHandleForReading] availableData];
-        NSString *result = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
-        result = [result stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        [whichTask release];
-        if ([result length] > 0 && [fm fileExistsAtPath:result]) {
-          return result;
-        }
-      }
-      [whichTask release];
-    } @catch (NSException *e) {
-    }
-  }
-  
-  /* Fallback: try standard locations if which failed */
-  NSArray *searchPaths = @[@"/usr/bin", @"/bin", @"/usr/local/bin", @"/opt/local/bin"];
-  for (NSString *name in allNames) {
-    for (NSString *path in searchPaths) {
-      NSString *toolPath = [path stringByAppendingPathComponent:name];
-      if ([fm fileExistsAtPath:toolPath]) {
-        return toolPath;
-      }
-    }
-  }
-  
-  return nil;
-}
-
-- (BOOL)isDarlingDmgAvailable
-{
-  return [self findToolInPath:@"darling-dmg" alternativeNames:nil] != nil;
-}
-
-- (BOOL)isApfsFuseAvailable
-{
-  return [self findToolInPath:@"apfs-fuse" alternativeNames:nil] != nil;
-}
-
-- (BOOL)isFuseisoAvailable
-{
-  return [self findToolInPath:@"fuseiso" alternativeNames:nil] != nil;
 }
 
 /* DMG mounting is provided by darling-dmg (HFS+/HFSX images) with apfs-fuse
@@ -314,22 +198,14 @@ static VolumeManager *sharedInstance = nil;
   const int maxRetries = 20; /* up to ~10 seconds with 500ms sleep */
   const useconds_t sleepUs = 500000; /* 0.5s */
   int attempt = 0;
-  int lastErrno = 0;
   NSError *contentsError = nil;
 
   for (attempt = 0; attempt < maxRetries; attempt++) {
-    /* Check pid if provided */
-    if (pid > 0) {
-      if (kill(pid, 0) != 0) {
-        lastErrno = errno;
-        if (lastErrno == ESRCH) {
-          if (errorOut) {
-            *errorOut = [NSString stringWithFormat:@"FUSE process %d is not running (ESRCH)", pid];
-          }
-          return NO;
-        }
-        /* For other errno values, continue and retry briefly */
+    if (pid > 0 && !GWProcessIsAlive(pid)) {
+      if (errorOut) {
+        *errorOut = [NSString stringWithFormat:@"FUSE process %d is not running", pid];
       }
+      return NO;
     }
 
     contentsError = nil;
@@ -341,7 +217,6 @@ static VolumeManager *sharedInstance = nil;
 
     /* If there is a contents error like EACCES, abort early */
     if (contentsError) {
-      lastErrno = errno;
       if (errorOut) {
         *errorOut = [NSString stringWithFormat:@"Mount point validation failed: %@", [contentsError localizedDescription]];
       }
@@ -353,10 +228,9 @@ static VolumeManager *sharedInstance = nil;
   }
 
   /* If the PID died during wait, prefer that message */
-  if (pid > 0 && kill(pid, 0) != 0) {
+  if (pid > 0 && !GWProcessIsAlive(pid)) {
     if (errorOut) {
-      int kerr = errno;
-      *errorOut = [NSString stringWithFormat:@"FUSE process %d is not running: %s", pid, strerror(kerr)];
+      *errorOut = [NSString stringWithFormat:@"FUSE process %d is not running", pid];
     }
     return NO;
   }
@@ -380,23 +254,25 @@ static VolumeManager *sharedInstance = nil;
   return NO;
 }
 
-- (NSString *)createMountPointForDMG:(NSString *)dmgPath
+/* An empty directory in /Volumes named after the image, -2, -3, ... when
+ * the name is taken by something that is not an empty directory. */
+- (NSString *)createMountPointForImage:(NSString *)imagePath fallbackName:(NSString *)fallback
 {
   NSString *mediaDir = @"/Volumes";
+  NSString *imageName = [[imagePath lastPathComponent] stringByDeletingPathExtension];
+  NSCharacterSet *invalidChars = [NSCharacterSet characterSetWithCharactersInString:@"/\\:*?\"<>|"];
+  NSString *sanitizedName = [[imageName componentsSeparatedByCharactersInSet:invalidChars]
+                              componentsJoinedByString:@"-"];
+  NSString *mountPoint;
+  int counter = 2;
   BOOL isDir;
 
-  NSString *dmgName = [[dmgPath lastPathComponent] stringByDeletingPathExtension];
-  NSCharacterSet *invalidChars = [NSCharacterSet characterSetWithCharactersInString:@"/\\:*?\"<>|"];
-  NSArray *components = [dmgName componentsSeparatedByCharactersInSet:invalidChars];
-  NSString *sanitizedName = [components componentsJoinedByString:@"-"];
-  
   if ([sanitizedName length] == 0) {
-    sanitizedName = @"DiskImage";
+    sanitizedName = fallback;
   }
-  
-  NSString *mountPoint = [mediaDir stringByAppendingPathComponent:sanitizedName];
-  int counter = 2;
-  
+
+  mountPoint = [mediaDir stringByAppendingPathComponent:sanitizedName];
+
   while ([fm fileExistsAtPath:mountPoint]) {
     if ([fm fileExistsAtPath:mountPoint isDirectory:&isDir] && isDir) {
       NSError *contentsError = nil;
@@ -405,70 +281,23 @@ static VolumeManager *sharedInstance = nil;
         return mountPoint;
       }
     }
-    
+
     mountPoint = [mediaDir stringByAppendingPathComponent:
                   [NSString stringWithFormat:@"%@-%d", sanitizedName, counter]];
     counter++;
-    
+
     if (counter > 100) {
       return nil;
     }
   }
-  
-  NSError *error = nil;
-  if (![fm createDirectoryAtPath:mountPoint 
-     withIntermediateDirectories:YES 
-                      attributes:nil 
-                           error:&error]) {
+
+  if (![fm createDirectoryAtPath:mountPoint
+     withIntermediateDirectories:YES
+                      attributes:nil
+                           error:NULL]) {
     return nil;
   }
-  
-  return mountPoint;
-}
 
-- (NSString *)createMountPointForISO:(NSString *)isoPath
-{
-  NSString *mediaDir = @"/Volumes";
-  BOOL isDir;
-
-  NSString *isoName = [[isoPath lastPathComponent] stringByDeletingPathExtension];
-  NSCharacterSet *invalidChars = [NSCharacterSet characterSetWithCharactersInString:@"/\\:*?\"<>|"];
-  NSArray *components = [isoName componentsSeparatedByCharactersInSet:invalidChars];
-  NSString *sanitizedName = [components componentsJoinedByString:@"-"];
-  
-  if ([sanitizedName length] == 0) {
-    sanitizedName = @"ISOImage";
-  }
-  
-  NSString *mountPoint = [mediaDir stringByAppendingPathComponent:sanitizedName];
-  int counter = 2;
-  
-  while ([fm fileExistsAtPath:mountPoint]) {
-    if ([fm fileExistsAtPath:mountPoint isDirectory:&isDir] && isDir) {
-      NSError *contentsError = nil;
-      NSArray *contents = [fm contentsOfDirectoryAtPath:mountPoint error:&contentsError];
-      if (!contentsError && [contents count] == 0) {
-        return mountPoint;
-      }
-    }
-    
-    mountPoint = [mediaDir stringByAppendingPathComponent:
-                  [NSString stringWithFormat:@"%@-%d", sanitizedName, counter]];
-    counter++;
-    
-    if (counter > 100) {
-      return nil;
-    }
-  }
-  
-  NSError *error = nil;
-  if (![fm createDirectoryAtPath:mountPoint 
-     withIntermediateDirectories:YES 
-                      attributes:nil 
-                           error:&error]) {
-    return nil;
-  }
-  
   return mountPoint;
 }
 
@@ -503,22 +332,29 @@ static VolumeManager *sharedInstance = nil;
     [[FSNodeRep sharedInstance] addVolumeAt:mountPoint isDiskImage:isDiskImage];
     
     /* Notify the desktop view directly (critical for volume to appear on desktop) */
-    id gworkspace = [Workspace gworkspace];
-    if (!gworkspace) {
-    } else {
-      id desktopManager = [gworkspace desktopManager];
-      if (!desktopManager) {
-      } else {
-        id desktopView = [desktopManager desktopView];
-        if (!desktopView) {
-        } else if (![desktopView respondsToSelector:@selector(newVolumeMountedAtPath:)]) {
-        } else {
-          [desktopView newVolumeMountedAtPath: mountPoint];
-        }
-      }
+    id desktopView = [[[Workspace gworkspace] desktopManager] desktopView];
+    if ([desktopView respondsToSelector:@selector(newVolumeMountedAtPath:)]) {
+      [desktopView newVolumeMountedAtPath: mountPoint];
     }
   } @catch (NSException *e) {
   }
+}
+
+/* Shows a disk image just mounted and tells the viewers.  Mounts finish on
+ * a worker thread, but the notice goes to observers on the main thread:
+ * one of them forwards it to another process through a proxy that only
+ * the main thread may use. */
+- (void)announceDiskImageMountedAt:(NSString *)mountPoint
+{
+  if (![NSThread isMainThread]) {
+    [self performSelectorOnMainThread:@selector(announceDiskImageMountedAt:)
+                           withObject:mountPoint
+                        waitUntilDone:NO];
+    return;
+  }
+
+  [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
+  FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"MountOperation", mountPoint, NO);
 }
 
 /* performSelectorOnMainThread: target for the hop above - performSelector
@@ -534,131 +370,83 @@ static VolumeManager *sharedInstance = nil;
  * success, or nil (leaving *errorOut describing the failure). A per-tool
  * failure is recorded here so the caller can fall back to another tool and
  * only surface an alert once every candidate has failed. */
-- (NSString *)mountDMGWithToolPath:(NSString *)toolPath
-                            file:(NSString *)dmgPath
-                       mountPoint:(NSString *)mountPoint
-                            error:(NSString **)errorOut
+/* Stops a mount tool that did not attach, or attached something that
+ * failed verification, and frees its mount point for the next attempt. */
+- (void)abandonMountTask:(NSTask *)task atMountPoint:(NSString *)mountPoint
 {
-  if (errorOut) {
-    *errorOut = nil;
-  }
-
-
-  NSTask *dmgTask = [[NSTask alloc] init];
-  [dmgTask setLaunchPath:toolPath];
-  [dmgTask setArguments:@[dmgPath, mountPoint]];
-
-  NSPipe *outPipe = [NSPipe pipe];
-  NSPipe *errPipe = [NSPipe pipe];
-  [dmgTask setStandardOutput:outPipe];
-  [dmgTask setStandardError:errPipe];
-
-  @try {
-    [dmgTask launch];
-
-    int waitCount = 0;
-    while (waitCount < 30 && ![self isMountPointActive:mountPoint]) {
-      usleep(100000);
-      waitCount++;
-    }
-
-    int taskPid = [dmgTask processIdentifier];
-    NSString *verifyError = nil;
-
-    if ([self isMountPointActive:mountPoint]) {
-      if (![self verifyMountPoint:mountPoint pid:taskPid error:&verifyError]) {
-        [dmgTask terminate];
-        sleep(1);
-        if ([dmgTask isRunning]) {
-          kill([dmgTask processIdentifier], SIGKILL);
-        }
-        [dmgTask release];
-        [fm removeItemAtPath:mountPoint error:nil];
-        if (errorOut) {
-          *errorOut = verifyError;
-        }
-        return nil;
-      }
-
-      [self registerDmgMount:dmgPath mountPoint:mountPoint pid:taskPid];
-      [dmgTask release];
-      return mountPoint;
-    }
-
-    NSData *errData = [[errPipe fileHandleForReading] availableData];
-    NSString *errString = @"";
-    if (errData && [errData length] > 0) {
-      errString = [[[NSString alloc] initWithData:errData encoding:NSUTF8StringEncoding] autorelease];
-    }
-
-    NSData *outData = [[outPipe fileHandleForReading] availableData];
-    NSString *outString = @"";
-    if (outData && [outData length] > 0) {
-      outString = [[[NSString alloc] initWithData:outData encoding:NSUTF8StringEncoding] autorelease];
-    }
-
-    NSString *allOutput = [NSString stringWithFormat:@"%@ %@", outString, errString];
-
-    if ([allOutput containsString:@"Everything looks OK, disk mounted"] || [self isMountPointActive:mountPoint]) {
-      if (![self verifyMountPoint:mountPoint pid:taskPid error:&verifyError]) {
-        [dmgTask terminate];
-        sleep(1);
-        if ([dmgTask isRunning]) {
-          kill([dmgTask processIdentifier], SIGKILL);
-        }
-        [dmgTask release];
-        [fm removeItemAtPath:mountPoint error:nil];
-        if (errorOut) {
-          *errorOut = verifyError;
-        }
-        return nil;
-      }
-
-      [self registerDmgMount:dmgPath mountPoint:mountPoint pid:taskPid];
-      [dmgTask release];
-      return mountPoint;
-    }
-
-    [dmgTask terminate];
+  if ([task isRunning]) {
+    [task terminate];
     sleep(1);
-    if ([dmgTask isRunning]) {
-      kill([dmgTask processIdentifier], SIGKILL);
+    if ([task isRunning]) {
+      kill([task processIdentifier], SIGKILL);
     }
-    [dmgTask release];
-    [fm removeItemAtPath:mountPoint error:nil];
-
-    if (errorOut) {
-      *errorOut = allOutput;
-    }
-    return nil;
   }
-  @catch (NSException *exception) {
-    [dmgTask release];
-    [fm removeItemAtPath:mountPoint error:nil];
-    if (errorOut) {
-      *errorOut = [exception reason];
-    }
-    return nil;
-  }
+  [fm removeItemAtPath:mountPoint error:nil];
 }
 
-/* Register a just-mounted DMG volume and notify observers. */
-- (void)registerDmgMount:(NSString *)dmgPath mountPoint:(NSString *)mountPoint pid:(int)taskPid
+/* Runs a FUSE mount tool on an image and waits up to three seconds for the
+ * mount to appear. darling-dmg may report success on its output before the
+ * mount table shows it. Returns the mount point once it is verified and
+ * recorded, or nil with the reason in errorOut. */
+- (NSString *)mountImage:(NSString *)imagePath
+            withToolPath:(NSString *)toolPath
+              mountPoint:(NSString *)mountPoint
+                   error:(NSString **)errorOut
 {
-  [self recordMount:mountPoint pid:taskPid forImage:dmgPath];
+  NSTask *task = [[[NSTask alloc] init] autorelease];
+  NSPipe *outPipe = [NSPipe pipe];
+  NSPipe *errPipe = [NSPipe pipe];
+  NSString *verifyError = nil;
+  int waitCount = 0;
+  int taskPid;
 
-  /* Register with desktop to show on desktop and in viewers */
-  [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
+  [task setLaunchPath:toolPath];
+  [task setArguments:@[imagePath, mountPoint]];
+  [task setStandardOutput:outPipe];
+  [task setStandardError:errPipe];
 
-  /* Notify filesystem observers */
-  NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-  NSString *name = [mountPoint lastPathComponent];
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:@"GWFileSystemDidChangeNotification"
-                  object:@{@"operation": @"MountOperation",
-                          @"source": parent,
-                          @"destination": parent,
-                          @"files": @[name]}];
+  @try {
+    [task launch];
+  }
+  @catch (NSException *exception) {
+    [fm removeItemAtPath:mountPoint error:nil];
+    *errorOut = [exception reason];
+    return nil;
+  }
+
+  while (waitCount < 30 && ![self isMountPointActive:mountPoint]) {
+    usleep(100000);
+    waitCount++;
+  }
+
+  taskPid = [task processIdentifier];
+
+  if (![self isMountPointActive:mountPoint]) {
+    NSData *outData = [[outPipe fileHandleForReading] availableData];
+    NSData *errData = [[errPipe fileHandleForReading] availableData];
+    NSString *output = [[NSString stringWithFormat:@"%@ %@",
+      [[[NSString alloc] initWithData:outData encoding:NSUTF8StringEncoding] autorelease],
+      [[[NSString alloc] initWithData:errData encoding:NSUTF8StringEncoding] autorelease]]
+      stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+
+    if (![output containsString:@"Everything looks OK, disk mounted"]
+        && ![self isMountPointActive:mountPoint]) {
+      [self abandonMountTask:task atMountPoint:mountPoint];
+      *errorOut = output;
+      return nil;
+    }
+  }
+
+  if (![self verifyMountPoint:mountPoint pid:taskPid error:&verifyError]) {
+    [self abandonMountTask:task atMountPoint:mountPoint];
+    *errorOut = verifyError;
+    return nil;
+  }
+
+  [self recordMount:mountPoint pid:taskPid forImage:imagePath];
+  [self announceDiskImageMountedAt:mountPoint];
+
+  return mountPoint;
 }
 
 - (NSString *)mountDMGFile:(NSString *)dmgPath
@@ -677,11 +465,11 @@ static VolumeManager *sharedInstance = nil;
    * HFS+/HFSX; apfs-fuse is the fallback for APFS images. We only give up
    * (with a single combined alert) once both have failed or neither exists. */
   NSMutableArray *toolPaths = [NSMutableArray array];
-  NSString *darlingDmgPath = [self findToolInPath:@"darling-dmg" alternativeNames:nil];
+  NSString *darlingDmgPath = GWPathOfTool(@"darling-dmg");
   if (darlingDmgPath) {
     [toolPaths addObject:darlingDmgPath];
   }
-  NSString *apfsFusePath = [self findToolInPath:@"apfs-fuse" alternativeNames:nil];
+  NSString *apfsFusePath = GWPathOfTool(@"apfs-fuse");
   if (apfsFusePath) {
     [toolPaths addObject:apfsFusePath];
   }
@@ -695,7 +483,7 @@ static VolumeManager *sharedInstance = nil;
   NSMutableArray *failures = [NSMutableArray array];
 
   for (NSString *toolPath in toolPaths) {
-    mountPoint = [self createMountPointForDMG:dmgPath];
+    mountPoint = [self createMountPointForImage:dmgPath fallbackName:@"DiskImage"];
     if (!mountPoint) {
       [self showErrorAlert:@"Failed to create mount point"];
       return nil;
@@ -703,7 +491,10 @@ static VolumeManager *sharedInstance = nil;
 
 
     NSString *toolError = nil;
-    NSString *result = [self mountDMGWithToolPath:toolPath file:dmgPath mountPoint:mountPoint error:&toolError];
+    NSString *result = [self mountImage:dmgPath
+                           withToolPath:toolPath
+                             mountPoint:mountPoint
+                                  error:&toolError];
     if (result) {
       return result;
     }
@@ -719,147 +510,7 @@ static VolumeManager *sharedInstance = nil;
 
 - (NSString *)mountISOFile:(NSString *)isoPath
 {
-  NSString *existingMount = [self activeExistingMountForImage:isoPath];
-  if (existingMount) {
-    return existingMount;
-  }
-
-  if (![fm fileExistsAtPath:isoPath]) {
-    [self showErrorAlert:[NSString stringWithFormat:@"ISO file not found: %@", isoPath]];
-    return nil;
-  }
-  
-  if (![self isFuseisoAvailable]) {
-    [self showFuseisoNotInstalledAlert];
-    return nil;
-  }
-  
-  NSString *mountPoint = [self createMountPointForISO:isoPath];
-  if (!mountPoint) {
-    [self showErrorAlert:@"Failed to create mount point"];
-    return nil;
-  }
-  
-  
-  NSTask *isoTask = [[NSTask alloc] init];
-  NSString *fuseisoPath = [self findToolInPath:@"fuseiso" alternativeNames:nil];
-  if (!fuseisoPath) {
-    [isoTask release];
-    [self showErrorAlert:@"fuseiso tool not found"];
-    return nil;
-  }
-  
-  [isoTask setLaunchPath:fuseisoPath];
-  [isoTask setArguments:@[isoPath, mountPoint]];
-  
-  NSPipe *outPipe = [NSPipe pipe];
-  NSPipe *errPipe = [NSPipe pipe];
-  [isoTask setStandardOutput:outPipe];
-  [isoTask setStandardError:errPipe];
-  
-  @try {
-    [isoTask launch];
-    
-    int waitCount = 0;
-    while (waitCount < 30 && ![self isMountPointActive:mountPoint]) {
-      usleep(100000);
-      waitCount++;
-    }
-    
-    int taskPid = [isoTask processIdentifier];
-    if ([self isMountPointActive:mountPoint]) {
-      NSString *verifyError = nil;
-      if (![self verifyMountPoint:mountPoint pid:taskPid error:&verifyError]) {
-        if ([isoTask isRunning]) {
-          [isoTask terminate];
-          sleep(1);
-          if ([isoTask isRunning]) {
-            kill([isoTask processIdentifier], SIGKILL);
-          }
-        }
-        [isoTask release];
-        [fm removeItemAtPath:mountPoint error:nil];
-        [self showErrorAlert:[NSString stringWithFormat:@"Failed to mount ISO:\n%@", verifyError]];
-        return nil;
-      }
-
-
-      [self recordMount:mountPoint pid:taskPid forImage:isoPath];
-
-      [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-      NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-      NSString *name = [mountPoint lastPathComponent];
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:@{@"operation": @"MountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name]}];
-
-      return mountPoint;
-    } else {
-      NSData *errData = [[errPipe fileHandleForReading] availableData];
-      NSString *errString = @"";
-      if (errData) {
-        errString = [[[NSString alloc] initWithData:errData encoding:NSUTF8StringEncoding] autorelease];
-      }
-      
-      if ([self isMountPointActive:mountPoint]) {
-        NSString *verifyError = nil;
-        if (![self verifyMountPoint:mountPoint pid:taskPid error:&verifyError]) {
-          if ([isoTask isRunning]) {
-            [isoTask terminate];
-            sleep(1);
-            if ([isoTask isRunning]) {
-              kill([isoTask processIdentifier], SIGKILL);
-            }
-          }
-          [isoTask release];
-          [fm removeItemAtPath:mountPoint error:nil];
-          [self showErrorAlert:[NSString stringWithFormat:@"Failed to mount ISO:\n%@", verifyError]];
-          return nil;
-        }
-
-
-        [self recordMount:mountPoint pid:taskPid forImage:isoPath];
-
-        [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-        NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-        NSString *name = [mountPoint lastPathComponent];
-        [[NSNotificationCenter defaultCenter]
-          postNotificationName:@"GWFileSystemDidChangeNotification"
-                        object:@{@"operation": @"MountOperation",
-                                @"source": parent,
-                                @"destination": parent,
-                                @"files": @[name]}];
-
-        [isoTask release];
-        return mountPoint;
-      }
-      
-      
-      if ([isoTask isRunning]) {
-        [isoTask terminate];
-        sleep(1);
-        if ([isoTask isRunning]) {
-          kill([isoTask processIdentifier], SIGKILL);
-        }
-      }
-      
-      [isoTask release];
-      [fm removeItemAtPath:mountPoint error:nil];
-      [self showErrorAlert:[NSString stringWithFormat:@"Failed to mount ISO:\n%@", errString]];
-      return nil;
-    }
-  }
-  @catch (NSException *exception) {
-    [isoTask release];
-    [fm removeItemAtPath:mountPoint error:nil];
-    [self showErrorAlert:[NSString stringWithFormat:@"Exception: %@", [exception reason]]];
-    return nil;
-  }
+  return [self mountFuseImage:isoPath withTool:@"fuseiso" failure:@"Failed to mount ISO"];
 }
 
 - (NSString *)mountFuseisoImage:(NSString *)imagePath
@@ -870,186 +521,105 @@ static VolumeManager *sharedInstance = nil;
     return [self mountISOFile:imagePath];
   }
 
-  BOOL isSquashFS = ([extension isEqualToString:@"squashfs"] ||
-                     [extension isEqualToString:@"sqsh"] ||
-                     [extension isEqualToString:@"sfs"]);
+  if ([extension isEqualToString:@"squashfs"] || [extension isEqualToString:@"sqsh"]
+      || [extension isEqualToString:@"sfs"]) {
+    return [self mountFuseImage:imagePath withTool:@"squashfuse" failure:@"Failed to mount"];
+  }
 
+  return [self mountFuseImage:imagePath withTool:@"fuseiso" failure:@"Failed to mount"];
+}
+
+/* Mounts an image with the one tool that reads its format, reporting any
+ * failure in an alert that starts with failure. */
+- (NSString *)mountFuseImage:(NSString *)imagePath
+                    withTool:(NSString *)tool
+                     failure:(NSString *)failure
+{
   NSString *existingMount = [self activeExistingMountForImage:imagePath];
+  NSString *toolPath;
+  NSString *mountPoint;
+  NSString *error = nil;
+
   if (existingMount) {
     return existingMount;
   }
 
-  if (isSquashFS) {
-    if (![self findToolInPath:@"squashfuse" alternativeNames:nil]) {
-      [self showErrorAlert:@"squashfuse is not installed.\n\nInstall it with:\n  apt install squashfuse"];
-      return nil;
-    }
-  } else {
-    if (![self isFuseisoAvailable]) {
-      [self showFuseisoNotInstalledAlert];
-      return nil;
-    }
+  if (![fm fileExistsAtPath:imagePath]) {
+    [self showErrorAlert:[NSString stringWithFormat:@"Image file not found: %@", imagePath]];
+    return nil;
   }
 
-  NSString *mountPoint = [self createMountPointForISO:imagePath];
+  toolPath = GWPathOfTool(tool);
+  if (toolPath == nil) {
+    if ([tool isEqualToString:@"fuseiso"]) {
+      [self showFuseisoNotInstalledAlert];
+    } else {
+      [self showErrorAlert:[NSString stringWithFormat:
+        @"%@ is not installed.\n\nInstall it with:\n  apt install %@", tool, tool]];
+    }
+    return nil;
+  }
+
+  mountPoint = [self createMountPointForImage:imagePath fallbackName:@"ISOImage"];
   if (!mountPoint) {
     [self showErrorAlert:@"Failed to create mount point"];
     return nil;
   }
 
-
-  NSTask *fuseTask = [[NSTask alloc] init];
-  NSString *toolPath = isSquashFS
-    ? [self findToolInPath:@"squashfuse" alternativeNames:nil]
-    : [self findToolInPath:@"fuseiso" alternativeNames:nil];
-  if (!toolPath) {
-    [fuseTask release];
-    [self showErrorAlert:isSquashFS ? @"squashfuse not found" : @"fuseiso not found"];
+  if (![self mountImage:imagePath withToolPath:toolPath mountPoint:mountPoint error:&error]) {
+    [self showErrorAlert:[NSString stringWithFormat:@"%@:\n%@", failure, error]];
     return nil;
   }
 
-  [fuseTask setLaunchPath:toolPath];
-  [fuseTask setArguments:@[imagePath, mountPoint]];
-  
-  NSPipe *outPipe = [NSPipe pipe];
-  NSPipe *errPipe = [NSPipe pipe];
-  [fuseTask setStandardOutput:outPipe];
-  [fuseTask setStandardError:errPipe];
-  
-  @try {
-    [fuseTask launch];
-    
-    int waitCount = 0;
-    while (waitCount < 30 && ![self isMountPointActive:mountPoint]) {
-      usleep(100000);
-      waitCount++;
-    }
-    
-    int taskPid = [fuseTask processIdentifier];
-    if ([self isMountPointActive:mountPoint]) {
-      NSString *verifyError = nil;
-      if (![self verifyMountPoint:mountPoint pid:taskPid error:&verifyError]) {
-        if ([fuseTask isRunning]) {
-          [fuseTask terminate];
-          sleep(1);
-          if ([fuseTask isRunning]) {
-            kill([fuseTask processIdentifier], SIGKILL);
-          }
-        }
-        [fuseTask release];
-        [fm removeItemAtPath:mountPoint error:nil];
-        [self showErrorAlert:[NSString stringWithFormat:@"Failed to mount:\n%@", verifyError]];
-        return nil;
-      }
-
-
-      [self recordMount:mountPoint pid:taskPid forImage:imagePath];
-
-      [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-      NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-      NSString *name = [mountPoint lastPathComponent];
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:@{@"operation": @"MountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name]}];
-
-      [fuseTask release];
-      return mountPoint;
-    }
-
-    NSData *errData = [[errPipe fileHandleForReading] availableData];
-    NSString *errString = @"";
-    if (errData) {
-      errString = [[[NSString alloc] initWithData:errData encoding:NSUTF8StringEncoding] autorelease];
-    }
-    
-    if ([self isMountPointActive:mountPoint]) {
-      NSString *verifyError = nil;
-      if (![self verifyMountPoint:mountPoint pid:taskPid error:&verifyError]) {
-        if ([fuseTask isRunning]) {
-          [fuseTask terminate];
-          sleep(1);
-          if ([fuseTask isRunning]) {
-            kill([fuseTask processIdentifier], SIGKILL);
-          }
-        }
-        [fuseTask release];
-        [fm removeItemAtPath:mountPoint error:nil];
-        [self showErrorAlert:[NSString stringWithFormat:@"Failed to mount:\n%@", verifyError]];
-        return nil;
-      }
-
-
-      [self recordMount:mountPoint pid:taskPid forImage:imagePath];
-
-      [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-
-      NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-      NSString *name = [mountPoint lastPathComponent];
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:@{@"operation": @"MountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name]}];
-
-      [fuseTask release];
-      return mountPoint;
-    }
-
-    if ([fuseTask isRunning]) {
-      [fuseTask terminate];
-      sleep(1);
-      if ([fuseTask isRunning]) {
-        kill([fuseTask processIdentifier], SIGKILL);
-      }
-    }
-    
-    [fuseTask release];
-    [fm removeItemAtPath:mountPoint error:nil];
-    [self showErrorAlert:[NSString stringWithFormat:@"Failed to mount:\n%@", errString]];
-    return nil;
-  }
-  @catch (NSException *exception) {
-    [fuseTask release];
-    [fm removeItemAtPath:mountPoint error:nil];
-    [self showErrorAlert:[NSString stringWithFormat:@"Exception: %@", [exception reason]]];
-    return nil;
-  }
+  return mountPoint;
 }
 
 #pragma mark - Asynchronous mounting
 
-/* Background-thread body for the async wrappers below: op picks which of
- * the synchronous mount methods above to run unchanged (launching the
- * helper tool and waiting for -verifyMountPoint:pid:error: to confirm it,
- * which alone can take up to ~10s) - only the thread it runs on changes,
- * so a caller on the main thread (typically reacting to a double-click)
- * is never blocked waiting for a disk image or ISO to attach. delayUsec
- * reproduces the fixed post-mount settle delay the caller used to sleep
- * through itself, now spent here instead, where it costs nothing.
- * result is delivered on the main thread via -_deliverAsyncMountResult:,
- * since that is the thread every AppKit-facing thing a caller does with
- * it (opening a viewer) has to run on. */
+/* The synchronous mount method for the disk image format path's extension
+ * names, or NULL for a file that is no disk image. */
+static SEL mountSelectorForImageFile(NSString *path)
+{
+  static NSSet *fuseImages = nil;
+  NSString *ext = [[path pathExtension] lowercaseString];
+
+  if (fuseImages == nil) {
+    fuseImages = [[NSSet alloc] initWithObjects:@"iso", @"bin", @"nrg", @"img", @"mdf",
+                                                @"squashfs", @"sqsh", @"sfs", nil];
+  }
+  if ([ext isEqualToString:@"dmg"]) {
+    return @selector(mountDMGFile:);
+  }
+  if ([fuseImages containsObject:ext]) {
+    return @selector(mountFuseisoImage:);
+  }
+  return NULL;
+}
+
+- (BOOL)isDiskImageFile:(NSString *)path
+{
+  return mountSelectorForImageFile(path) != NULL;
+}
+
+/* Background-thread body of -mountImageFile:onMainThread:selector:: it runs
+ * the synchronous mount method unchanged (launching the helper tool and
+ * waiting for -verifyMountPoint:pid:error: to confirm it, which alone can
+ * take up to ~10s) - only the thread it runs on changes, so a caller on the
+ * main thread (typically reacting to a double-click) is never blocked
+ * waiting for a disk image or ISO to attach.  The half second after a
+ * successful mount is the settle delay the caller used to sleep through
+ * itself, now spent here, where it costs nothing.  The result is delivered
+ * on the main thread via -_deliverAsyncMountResult:, since that is the
+ * thread every AppKit-facing thing a caller does with it (opening a viewer)
+ * has to run on. */
 - (void)_asyncMountWorker:(NSDictionary *)info
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
-  NSString *op = [info objectForKey:@"op"];
-  NSString *path = [info objectForKey:@"path"];
-  useconds_t delayUsec = (useconds_t)[[info objectForKey:@"delayUsec"] unsignedIntValue];
-  NSString *result = nil;
+  SEL mount = mountSelectorForImageFile([info objectForKey:@"path"]);
+  NSString *result = [self performSelector:mount withObject:[info objectForKey:@"path"]];
 
-  if ([op isEqualToString:@"dmg"]) {
-    result = [self mountDMGFile:path];
-  } else if ([op isEqualToString:@"fuseiso"]) {
-    result = [self mountFuseisoImage:path];
-  }
-
-  if (result && delayUsec > 0) {
-    usleep(delayUsec);
+  if (result) {
+    usleep(500000);
   }
 
   NSMutableDictionary *delivery = [NSMutableDictionary dictionaryWithDictionary:info];
@@ -1076,40 +646,22 @@ static VolumeManager *sharedInstance = nil;
   }
 }
 
-/* Asynchronous variant of -mountDMGFile:: the mount itself runs on a
- * background thread; (target, selector) is invoked on the main thread
- * with the resulting mount point, or nil if mounting failed (a failure
- * alert has already been shown by then, exactly as -mountDMGFile: does
- * when called directly). */
-- (void)mountDMGFile:(NSString *)dmgPath onMainThread:(id)target selector:(SEL)selector
+- (BOOL)mountImageFile:(NSString *)path onMainThread:(id)target selector:(SEL)selector
 {
-  NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:
-    @"dmg", @"op",
-    dmgPath, @"path",
-    target, @"target",
-    NSStringFromSelector(selector), @"selector",
-    [NSNumber numberWithUnsignedInt:500000], @"delayUsec",
-    nil];
-  [NSThread detachNewThreadSelector:@selector(_asyncMountWorker:)
-                            toTarget:self
-                          withObject:info];
-}
+  NSDictionary *info;
 
-/* Asynchronous variant of -mountFuseisoImage:, covering ISO/BIN/NRG/IMG/
- * MDF and squashfs/sqsh/sfs the same way -mountDMGFile:onMainThread:
- * -selector: does for DMG. */
-- (void)mountFuseisoImage:(NSString *)imagePath onMainThread:(id)target selector:(SEL)selector
-{
-  NSDictionary *info = [NSDictionary dictionaryWithObjectsAndKeys:
-    @"fuseiso", @"op",
-    imagePath, @"path",
+  if ([self isDiskImageFile:path] == NO) {
+    return NO;
+  }
+  info = [NSDictionary dictionaryWithObjectsAndKeys:
+    path, @"path",
     target, @"target",
     NSStringFromSelector(selector), @"selector",
-    [NSNumber numberWithUnsignedInt:500000], @"delayUsec",
     nil];
   [NSThread detachNewThreadSelector:@selector(_asyncMountWorker:)
                             toTarget:self
                           withObject:info];
+  return YES;
 }
 
 - (BOOL)unmountImageFile:(NSString *)imagePath
@@ -1127,18 +679,7 @@ static VolumeManager *sharedInstance = nil;
   if (!mountPath) {
     return NO;
   }
-  
-  
-  /* Send will-unmount notification to grey out desktop icon */
-  NSString *parent = [mountPath stringByDeletingLastPathComponent];
-  NSString *name = [mountPath lastPathComponent];
-  NSDictionary *unmountInfo = @{ @"NSDevicePath": mountPath };
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:NSWorkspaceWillUnmountNotification
-                  object:[NSWorkspace sharedWorkspace]
-                userInfo:unmountInfo];
-  
-  
+
   /* Find the tracked volume for cleanup - the dictionaries can now also be
    * written by an async mount finishing on a background thread, so take a
    * consistent snapshot instead of iterating live state. */
@@ -1201,15 +742,7 @@ static VolumeManager *sharedInstance = nil;
                       object:[NSWorkspace sharedWorkspace]
                     userInfo:unmountedInfo];
       
-      NSDictionary *opinfo = @{ @"operation": @"UnmountOperation",
-                                @"source": parent,
-                                @"destination": parent,
-                                @"files": @[name],
-                                @"unmounted": mountPath };
-      
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:opinfo];
+      FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"UnmountOperation", mountPath, YES);
       
       id gworkspace = [Workspace gworkspace];
       if (gworkspace) {
@@ -1224,7 +757,6 @@ static VolumeManager *sharedInstance = nil;
           }
         }
       }
-    } else {
     }
     
     if (directoryRemoved) {
@@ -1232,7 +764,6 @@ static VolumeManager *sharedInstance = nil;
     } else {
       return NO;
     }
-  } else {
   }
   
   return NO;
@@ -1251,11 +782,6 @@ static VolumeManager *sharedInstance = nil;
     return NO;
   }
   return [[AVFSMount sharedInstance] canHandleFile:path];
-}
-
-- (NSArray *)avfsSupportedExtensions
-{
-  return [[AVFSMount sharedInstance] supportedExtensions];
 }
 
 - (NSString *)openAvfsArchive:(NSString *)archivePath

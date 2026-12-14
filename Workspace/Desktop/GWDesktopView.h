@@ -88,10 +88,6 @@ typedef enum BackImageStyle
 
 - (void)screenParametersDidChange;
 
-- (NSArray *)iconsWithGridOriginX:(float)x;
-
-- (NSArray *)iconsWithGridOriginY:(float)y;
-
 - (void)getDesktopInfo;
 
 - (void)saveBackgroundDefaults;

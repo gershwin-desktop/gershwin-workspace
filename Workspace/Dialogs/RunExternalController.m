@@ -30,8 +30,10 @@
 
 #import "RunExternalController.h"
 #import "CompletionField.h"
+#import "Dialogs.h"
 #import "AppearanceMetrics.h"
 #import "Workspace.h"
+#import "GWDetachedCommand.h"
 
 
 @implementation RunExternalController
@@ -141,20 +143,16 @@
   [super activate];
 }
 
-- (NSString *)findExecutableInPATH:(NSString *)executableName
+/* A command, unlike an application, is started detached from Workspace so
+ * it keeps none of Workspace's descriptors and outlives it. */
+- (BOOL)launchCommand:(NSString *)command arguments:(NSArray *)args
 {
-  NSString *pathEnv = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
-  NSArray *paths = [pathEnv componentsSeparatedByString:@":"];
-  NSFileManager *fileManager = [NSFileManager defaultManager];
-  for (NSString *dir in paths)
+  if ([command hasSuffix: @".app"])
     {
-      NSString *fullPath = [dir stringByAppendingPathComponent:executableName];
-      if ([fileManager isExecutableFileAtPath:fullPath])
-        {
-          return fullPath;
-        }
+      return [[NSWorkspace sharedWorkspace] launchApplication: command];
     }
-  return nil;
+  return [GWDetachedCommand launchArguments:
+    [[NSArray arrayWithObject: command] arrayByAddingObjectsFromArray: args]];
 }
 
 - (NSArray *)parseArgumentsRespectingQuotes:(NSString *)argsString
@@ -213,16 +211,9 @@
       NSString *argsString = [[scanner string] substringFromIndex:[scanner scanLocation]];
       NSArray *args = [self parseArgumentsRespectingQuotes:argsString];
       NSString *checkedCommand = [self checkCommand: command];
-      if (!checkedCommand)
+      if (!checkedCommand && [[NSFileManager defaultManager] isExecutableFileAtPath:command])
         {
-          if ([[NSFileManager defaultManager] isExecutableFileAtPath:command])
-            {
-              checkedCommand = command;
-            }
-          else
-            {
-              checkedCommand = [self findExecutableInPATH:command];
-            }
+          checkedCommand = command;
         }
       /* The user may have typed an unquoted path containing spaces (e.g.
        * "Brave Origin.app").  The first-token parse above split it at the
@@ -243,8 +234,6 @@
               if (!resolved
                   && [[NSFileManager defaultManager] isExecutableFileAtPath: candidate])
                 resolved = candidate;
-              if (!resolved)
-                resolved = [self findExecutableInPATH: candidate];
               if (resolved)
                 {
                   checkedCommand = resolved;
@@ -254,17 +243,13 @@
                 }
             }
         }
-      if (checkedCommand)
+      if (checkedCommand && [self launchCommand: checkedCommand arguments: args])
         {
-          if ([checkedCommand hasSuffix:@".app"])
-            [[NSWorkspace sharedWorkspace] launchApplication: checkedCommand];
-          else
-            [NSTask launchedTaskWithLaunchPath: checkedCommand arguments: args];
           [win close];
         }
       else
         {
-          [self shakeWindow];
+          [win shakeWindow];
         }
     }
 }
@@ -278,30 +263,6 @@
 - (void)completionFieldDidCancel:(id)afield
 {
   [self cancelButtAction: cfield];
-}
-
-- (void)shakeWindow
-{
-  NSRect originalFrame = [win frame];
-  CGFloat shakeDistance = 10.0;
-  int shakeCount = 2;
-
-  for (int i = 0; i < shakeCount; i++)
-    {
-      NSRect leftFrame = originalFrame;
-      leftFrame.origin.x -= shakeDistance;
-      [win setFrameOrigin: leftFrame.origin];
-      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
-
-      NSRect rightFrame = originalFrame;
-      rightFrame.origin.x += shakeDistance;
-      [win setFrameOrigin: rightFrame.origin];
-      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
-
-      shakeDistance *= 0.7;
-    }
-
-  [win setFrameOrigin: originalFrame.origin];
 }
 
 @end

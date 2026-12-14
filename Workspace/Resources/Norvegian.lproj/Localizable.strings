@@ -790,6 +790,9 @@
 "The file could not be written." = "Filen kunne ikke skrives.";
 "more than an \"and\" of criteria" = "mer enn et \"og\" av kriterier";
 "contents that are empty or contain *, \" or \\" = "innhold som er tomt eller inneholder *, \" eller \\";
+"metadata" = "Metadata";
+"%@ that is not a number" = "%@ som ikke er et tall";
+"%@ that is empty or contains *, \" or \\" = "%@ som er tom eller inneholder *, \" eller \\";
 "kinds other than folder, application, image, movie, music and document" = "andre typer enn mappe, program, bilde, film, musikk og dokument";
 "Change Desktop Background..." = "Endre skrivebordsbakgrunn...";
 

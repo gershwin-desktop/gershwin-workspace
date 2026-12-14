@@ -19,7 +19,9 @@
  * own int main(argc, argv) (the fork/exec-as-daemon entry point); rename it
  * out of the way so it does not collide with this test tool's own main(). */
 #define main fswatcher_inotify_unused_main
+#include "../../Tools/fswatcher/fswatcher.m"
 #include "../../Tools/fswatcher/fswatcher-inotify.m"
+#include "../../Tools/fswatcher/fswatcher-descriptor.m"
 #undef main
 
 #include "FSWatcherInotifyTesting.h"

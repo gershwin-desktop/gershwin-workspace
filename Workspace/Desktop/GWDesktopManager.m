@@ -27,6 +27,7 @@
 #import <AppKit/AppKit.h>
 #include <GNUstepGUI/GSDisplayServer.h>
 #import "GWDesktopManager.h"
+#import "GWFunctions.h"
 #import "GWDesktopWindow.h"
 #import "GWDesktopView.h"
 #import "Dock.h"
@@ -38,6 +39,7 @@
 #import "Thumbnailer/GWThumbnailer.h"
 #import "GWMountWatchState.h"
 #import "../FileViewer/GWVolumeID.h"
+#import "GWUnmountHelper.h"
 #import "GWVolumeNaming.h"
 #ifndef _WIN32
 #include <X11/Xlib.h>
@@ -83,6 +85,7 @@ NSString * const GWDockSettingsDidChangeNotification =
   [nc removeObserver: self];
   RELEASE (dskNode);
   RELEASE (win);
+  [dock invalidate];
   RELEASE (dock);
   [dockStartupTimer invalidate];
   RELEASE (dockWindow);
@@ -121,17 +124,7 @@ NSString * const GWDockSettingsDidChangeNotification =
 
     [self setReservedFrames];
     
-    usexbundle = [defaults boolForKey: @"xbundle"];
-
-    if (usexbundle) {
-      window = [self loadXWinBundle];
-      [window retain];
-    }
-
-    if (window == nil) {
-      usexbundle = NO;
-      window = [GWDesktopWindow new];
-    }
+    window = [GWDesktopWindow new];
 
     [window setDelegate: self];
 
@@ -386,73 +379,14 @@ NSString * const GWDockSettingsDidChangeNotification =
 
 - (void)setUsesXBundle:(BOOL)value
 {
+  /* The omnipresent desktop window bundle is no longer built, so the choice
+   * is only remembered for this session and the window stays as it is. */
   usexbundle = value;
-  
-  if ([self isActive]) { 
-    id window = nil;  
-    BOOL changed = NO;
-    
-    if (usexbundle) {
-      if ([win isKindOfClass: [GWDesktopWindow class]]) {
-        window = [self loadXWinBundle];
-        changed = (window != nil);
-      }
-    } else {
-      if ([win isKindOfClass: [GWDesktopWindow class]] == NO) {
-        window = [GWDesktopWindow new];
-        changed = YES;
-      }
-    }
-    
-    if (changed) {
-      RETAIN (desktopView);
-      [desktopView removeFromSuperview];
-
-      [win close];
-      DESTROY (win);
-      
-      [window setDelegate: self];
-      [(NSWindow *)window setContentView: desktopView];
-      RELEASE (desktopView);
-
-      win = RETAIN (window);
-      RELEASE (window);
-      
-      [win activate];
-    }
-  }
 }
 
 - (BOOL)usesXBundle
 {
   return usexbundle;
-}
-
-- (id)loadXWinBundle
-{
-  NSEnumerator	*enumerator;
-  NSString *bpath;
-  NSBundle *bundle;
-  
-  enumerator = [NSSearchPathForDirectoriesInDomains
-    (NSLibraryDirectory, NSAllDomainsMask, YES) objectEnumerator];
-  while ((bpath = [enumerator nextObject]) != nil)
-    {
-      bpath = [bpath stringByAppendingPathComponent: @"Bundles"];
-      bpath = [bpath stringByAppendingPathComponent: @"XDesktopWindow.bundle"];
-
-      bundle = [NSBundle bundleWithPath: bpath];
-  
-      if (bundle) {
-        id pC;
-
-        pC = [[[bundle principalClass] alloc] init];
-        [pC autorelease];
-	return pC;
-      }
-    }
-
-  return nil;
 }
 
 - (BOOL)hasWindow:(id)awindow
@@ -784,13 +718,6 @@ static int desktopReframeGeneration = 0;
   return dockReservedFrame;
 }
 
-- (void)deselectAllIcons
-{
-  [desktopView unselectOtherReps: nil];
-  [desktopView selectionDidChange];
-  [desktopView stopRepNameEditing];
-}
-
 - (void)deselectInSpatialViewers
 {
   [[gworkspace viewersManager] selectedSpatialViewerChanged: nil];
@@ -830,21 +757,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 - (void)moveToTrash
 {
   [gworkspace moveToTrash];
-}
-
-- (void)checkNewRemovableMedia
-{
-  NS_DURING
-  {
-    /* GNUstep thread, not libdispatch - see AppImageIconProvider. */
-    [NSThread detachNewThreadSelector: @selector(mountRemovableMedia)
-                             toTarget: [GWMounter class]
-                           withObject: nil];
-  }
-  NS_HANDLER
-  {
-  }
-  NS_ENDHANDLER
 }
 
 - (void)fileSystemWillChange:(NSNotification *)notif
@@ -911,12 +823,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
         {
           [[self desktopView] watchedPathChanged: info];
         }
-      else
-        {
-        }
-    }
-  else
-    {
     }
   /* update the dock, if active */
   if ([self dockActive])
@@ -1005,7 +911,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     [self performSelectorOnMainThread: @selector(removableMediaPathsDidChange)
                            withObject: nil
                         waitUntilDone: NO];
-  } else {
   }
 
   [pool release];
@@ -1035,7 +940,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     NSString *volpath = [dict objectForKey: @"NSDevicePath"];
 
     [[self desktopView] newVolumeMountedAtPath: volpath];
-  } else {
   }
 }
 
@@ -1070,17 +974,8 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     
     /* Also send unmount notification to viewers so they can close windows */
     if (volpath) {
-      NSString *parent = [volpath stringByDeletingLastPathComponent];
-      NSString *name = [volpath lastPathComponent];
-      NSDictionary *opinfo = @{ @"operation": @"UnmountOperation",
-                                @"source": parent,
-                                @"destination": parent,
-                                @"files": @[name],
-                                @"unmounted": volpath };
-      
-      [[NSNotificationCenter defaultCenter] postNotificationName:@"GWFileSystemDidChangeNotification" object:opinfo];
+      FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"UnmountOperation", volpath, YES);
     }
-  } else {
   }
 }
 
@@ -1136,57 +1031,31 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
 - (BOOL)validateItem:(id)menuItem
 {
-  if ([self isActive]) {
-    SEL action = [menuItem action];
+  SEL action = [menuItem action];
+  NSArray *selection = [desktopView selectedNodes];
+  /* The desktop itself, selected, is no item to open. */
+  BOOL hasItems = [selection count]
+                  && [selection isEqual: [NSArray arrayWithObject: dskNode]] == NO;
 
-    if (sel_isEqual(action, @selector(duplicateFiles:))
-                || sel_isEqual(action, @selector(makeAliasFiles:))
-                || sel_isEqual(action, @selector(recycleFiles:))
-                      || sel_isEqual(action, @selector(deleteFiles:))) {
-      return ([[desktopView selectedNodes] count] > 0);
-
-    } else if (sel_isEqual(action, @selector(openSelection:))) {
-      NSArray *selection = [desktopView selectedNodes];
-     
-      return (selection && [selection count] 
-            && ([selection isEqual: [NSArray arrayWithObject: dskNode]] == NO));
-    
-    } else if (sel_isEqual(action, @selector(openWith:))) {
-      NSArray *selection = [desktopView selectedNodes];
-      BOOL canopen = YES;
-      int i;
-
-      if (selection && [selection count]
-            && ([selection isEqual: [NSArray arrayWithObject: dskNode]] == NO)) {
-        for (i = 0; i < [selection count]; i++) {
-          FSNode *node = [selection objectAtIndex: i];
-
-          if (([node isPlain] == NO) 
-                && (([node isPackage] == NO) || [node isApplication])) {
-            canopen = NO;
-            break;
-          }
-        }
-      } else {
-        canopen = NO;
-      }
-
-      return canopen;
-      
-    } else if (sel_isEqual(action, @selector(openSelectionAsFolder:))) {
-      NSArray *selection = [desktopView selectedNodes];
-    
-      if (selection && ([selection count] == 1)) {  
-        return [[selection objectAtIndex: 0] isDirectory];
-      }
-    
-      return NO;
-    }
-         
-    return YES;
+  if ([self isActive] == NO) {
+    return NO;
   }
-  
-  return NO;
+  if (sel_isEqual(action, @selector(duplicateFiles:))
+      || sel_isEqual(action, @selector(makeAliasFiles:))
+      || sel_isEqual(action, @selector(recycleFiles:))
+      || sel_isEqual(action, @selector(deleteFiles:))) {
+    return [selection count] > 0;
+  }
+  if (sel_isEqual(action, @selector(openSelection:))) {
+    return hasItems;
+  }
+  if (sel_isEqual(action, @selector(openWith:))) {
+    return hasItems && GWNodesCanOpenWith(selection);
+  }
+  if (sel_isEqual(action, @selector(openSelectionAsFolder:))) {
+    return [selection count] == 1 && [[selection objectAtIndex: 0] isDirectory];
+  }
+  return YES;
 }
 
 - (void)openSelectionInNewViewer:(BOOL)newv
@@ -1264,11 +1133,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   [desktopView selectAll];
 }
 
-- (void)showTerminal
-{
-  [gworkspace startXTermOnDirectory: [dskNode path]];
-}
-
 @end
 
 
@@ -1276,13 +1140,26 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 @interface MPointWatcher (GWMountWatcherThread)
 - (void)startWatcherThreadIfNeeded;
 - (void)stopWatcherThread;
-- (void)watcherThreadMain;
+- (void)watcherThreadMain:(NSNumber *)stopFd;
 @end
 #endif
 
 @interface MPointWatcher (GWMountWatcherApply)
 - (void)applyWatcherVolumes:(NSArray *)newVolumes;
 @end
+
+#if !defined(__OpenBSD__) && !defined(_WIN32)
+/* The modes the watcher thread hands its result over in. The plain
+ * -performSelectorOnMainThread: covers only the default and connection
+ * modes here (NSApplication offers no +allRunLoopModes to libs-base), so
+ * while a modal alert such as "Volume Removed Unexpectedly" was open, a
+ * disk plugged in or mounted got no desktop icon until the alert closed. */
+static NSArray *GWMountWatcherModes(void)
+{
+  return [NSArray arrayWithObjects: NSDefaultRunLoopMode,
+		  NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode, nil];
+}
+#endif
 
 @implementation MPointWatcher
 
@@ -1325,9 +1202,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 					     userInfo: nil
 					      repeats: YES];
 #else
-      watcherStopPipe[0] = -1;
-      watcherStopPipe[1] = -1;
-      watcherThreadRunning = NO;
+      watcherStopWrite = -1;
       watcherDoneCondition = [[NSCondition alloc] init];
 #endif
     }
@@ -1424,41 +1299,48 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
 - (void)startWatcherThreadIfNeeded
 {
-  if (watcherThreadRunning) return;   /* e.g. -removableMediaPathsDidChange
+  int stopPipe[2];
+
+  if (watcherStopWrite >= 0) return;   /* e.g. -removableMediaPathsDidChange
                                         * calling -startWatching again while
                                         * the desktop is still active */
 
-  if (pipe(watcherStopPipe) != 0)
+  if (pipe(stopPipe) != 0)
     {
       NSLog(@"MPointWatcher: pipe() failed (%s); mount changes will only "
             @"be noticed the next time something else triggers a rescan",
             strerror(errno));
-      watcherStopPipe[0] = -1;
-      watcherStopPipe[1] = -1;
       return;
     }
 
-  watcherThreadDone = NO;
-  watcherThreadRunning = YES;
-  [NSThread detachNewThreadSelector: @selector(watcherThreadMain)
+  watcherStopWrite = stopPipe[1];
+  [watcherDoneCondition lock];
+  watcherThreadsAlive++;
+  [watcherDoneCondition unlock];
+  /* The thread gets the read end and closes it itself; see
+   * -stopWatcherThread. */
+  [NSThread detachNewThreadSelector: @selector(watcherThreadMain:)
                            toTarget: self
-                         withObject: nil];
+                         withObject: [NSNumber numberWithInt: stopPipe[0]]];
 }
 
 - (void)stopWatcherThread
 {
-  if (!watcherThreadRunning) return;
+  if (watcherStopWrite < 0) return;
 
-  if (watcherStopPipe[1] >= 0)
-    {
-      char b = 1;
-      /* Wakes poll()/kevent() in -watcherThreadMain out of its indefinite
-       * wait; this is one byte written to a pipe, never a filesystem call. */
-      write(watcherStopPipe[1], &b, 1);
-    }
+  /* Closing the write end wakes poll()/kevent() in -watcherThreadMain:
+   * out of its indefinite wait, however busy the thread is now: the read
+   * end reports end of file from then on. The read end is the thread's to
+   * close. Closing it here, after a wait that timed out because the thread
+   * was still scanning the mount table, left the thread polling a closed
+   * descriptor, which returns at once: it spun at full speed for the rest
+   * of the session, or listened on an unrelated file that reused the
+   * number. */
+  close(watcherStopWrite);
+  watcherStopWrite = -1;
 
   [watcherDoneCondition lock];
-  while (!watcherThreadDone)
+  while (watcherThreadsAlive > 0)
     {
       /* Bounded wait: -deactivateDesktop runs on the main thread and must
        * not hang if the watcher thread is ever slow to notice the pipe. */
@@ -1467,15 +1349,9 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
         break;
     }
   [watcherDoneCondition unlock];
-
-  if (watcherStopPipe[0] >= 0) close(watcherStopPipe[0]);
-  if (watcherStopPipe[1] >= 0) close(watcherStopPipe[1]);
-  watcherStopPipe[0] = -1;
-  watcherStopPipe[1] = -1;
-  watcherThreadRunning = NO;
 }
 
-- (void)watcherThreadMain
+- (void)watcherThreadMain:(NSNumber *)stopFd
 {
   /* Everything here runs off the main thread. Its only job is to block
    * until the kernel says the mount table changed, so the main thread
@@ -1484,6 +1360,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
    * counts, including a hung FUSE helper that put every Workspace into
    * uninterruptible sleep from its very first tick). */
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  int stopRead = [stopFd intValue];
 
 #if defined(__linux__)
   int fd = open("/proc/self/mounts", O_RDONLY);
@@ -1495,7 +1372,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   else
     {
       struct pollfd fds[2];
-      fds[1].fd = watcherStopPipe[0];
+      fds[1].fd = stopRead;
       fds[1].events = POLLIN;
 
       for (;;)
@@ -1514,17 +1391,108 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 	      if (errno == EINTR) continue;
 	      break;
 	    }
-	  if (fds[1].revents & POLLIN) break;   /* -stopWatching asked us to exit */
+	  /* Any event on the stop pipe, end of file included, asks us to
+	   * exit; so does a mount-table descriptor the kernel calls invalid,
+	   * which poll() would otherwise report again at once, forever. */
+	  if (fds[1].revents != 0 || (fds[0].revents & POLLNVAL))
+	    {
+	      break;
+	    }
 	  if (fds[0].revents & (POLLPRI | POLLERR))
 	    {
 	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
 	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
 				     withObject: newVolumes
-				  waitUntilDone: NO];
+				  waitUntilDone: NO
+					  modes: GWMountWatcherModes()];
 	    }
 	}
 
       close(fd);
+    }
+#elif defined(GW_HAVE_DISKARBITRATION)
+  /* NextBSD delivers no EVFILT_FS to user processes, so a plugged stick
+   * never showed up. Its diskarbitrationd does the mounting and reports
+   * each disk and mount change to a client session, which gw-diskarb
+   * holds (its library cannot be loaded into a GNUstep process) and turns
+   * into one line per change. */
+  NSString *tool = [GWUnmountHelper pathOfHelperTool: @"gw-diskarb"];
+  NSTask *task = nil;
+  NSPipe *input = [NSPipe pipe];
+  NSPipe *output = [NSPipe pipe];
+
+  if (tool == nil)
+    {
+      NSLog(@"MPointWatcher: gw-diskarb is not installed; mount changes "
+            @"will not be detected");
+    }
+  else
+    {
+      task = [NSTask new];
+      [task setLaunchPath: tool];
+      [task setArguments: [NSArray arrayWithObject: @"watch"]];
+      /* Its end of file, when this thread closes it or Workspace dies,
+       * is what makes gw-diskarb exit. */
+      [task setStandardInput: input];
+      [task setStandardOutput: output];
+      NS_DURING
+	{
+	  [task launch];
+	}
+      NS_HANDLER
+	{
+	  NSLog(@"MPointWatcher: cannot run %@ (%@); mount changes will "
+		@"not be detected", tool, [localException reason]);
+	  DESTROY(task);
+	}
+      NS_ENDHANDLER
+    }
+
+  if (task != nil)
+    {
+      struct pollfd fds[2];
+      char buffer[512];
+
+      fds[0].fd = [[output fileHandleForReading] fileDescriptor];
+      fds[0].events = POLLIN;
+      fds[1].fd = stopRead;
+      fds[1].events = POLLIN;
+
+      for (;;)
+	{
+	  fds[0].revents = 0;
+	  fds[1].revents = 0;
+	  int rc = poll(fds, 2, -1);
+	  if (rc < 0)
+	    {
+	      if (errno == EINTR) continue;
+	      break;
+	    }
+	  if (fds[1].revents != 0)
+	    {
+	      break;
+	    }
+	  if (fds[0].revents != 0)
+	    {
+	      /* The lines only say that something changed; the mount
+	       * table says what. */
+	      if (read(fds[0].fd, buffer, sizeof(buffer)) <= 0)
+		{
+		  NSLog(@"MPointWatcher: gw-diskarb exited; mount changes "
+			@"will not be detected");
+		  break;
+		}
+	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
+	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
+				     withObject: newVolumes
+				  waitUntilDone: NO
+					  modes: GWMountWatcherModes()];
+	    }
+	}
+
+      [[input fileHandleForWriting] closeFile];
+      [task waitUntilExit];
+      RELEASE(task);
     }
 #else
   /* FreeBSD, NetBSD, DragonFly: EVFILT_FS wakes on any mount-table change,
@@ -1539,7 +1507,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     {
       struct kevent changes[2];
       EV_SET(&changes[0], 0, EVFILT_FS, EV_ADD | EV_CLEAR, 0, 0, NULL);
-      EV_SET(&changes[1], watcherStopPipe[0], EVFILT_READ, EV_ADD, 0, 0, NULL);
+      EV_SET(&changes[1], stopRead, EVFILT_READ, EV_ADD, 0, 0, NULL);
 
       if (kevent(kq, changes, 2, NULL, 0, NULL) < 0)
 	{
@@ -1558,12 +1526,16 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 		  break;
 		}
 	      if (rc == 0) continue;
-	      if ((int)ev.ident == watcherStopPipe[0]) break;   /* stop requested */
+	      if (ev.filter == EVFILT_READ && (int)ev.ident == stopRead)
+		{
+		  break;   /* stop requested, by end of file on the pipe */
+		}
 
 	      NSArray *newVolumes = [MPointWatcher effectiveDesktopVolumes];
 	      [self performSelectorOnMainThread: @selector(applyWatcherVolumes:)
 				     withObject: newVolumes
-				  waitUntilDone: NO];
+				  waitUntilDone: NO
+					  modes: GWMountWatcherModes()];
 	    }
 	}
 
@@ -1571,8 +1543,9 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     }
 #endif
 
+  close(stopRead);
   [watcherDoneCondition lock];
-  watcherThreadDone = YES;
+  watcherThreadsAlive--;
   [watcherDoneCondition signal];
   [watcherDoneCondition unlock];
 
@@ -1669,18 +1642,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     }
 
   return [volumeSet allObjects];
-}
-
-@end
-
-
-@implementation GWMounter
-
-+ (void)mountRemovableMedia
-{
-  CREATE_AUTORELEASE_POOL(pool);
-  [[NSWorkspace sharedWorkspace] mountNewRemovableMedia];
-  RELEASE (pool);  
 }
 
 @end

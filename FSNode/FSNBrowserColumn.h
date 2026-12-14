@@ -61,6 +61,9 @@
   /* Bumped on every contents change; pending FSNIconLoader items carrying
    * an older generation are dropped. */
   NSInteger generation;
+  /* Where -cellOfNode: last found a row: the icon loader asks for the rows
+   * in their order, so the next one is usually right after it. */
+  NSUInteger lastCellIndex;
 
   FSNBrowser *browser;
   /* Set while the column is the preview column of a selected file. */

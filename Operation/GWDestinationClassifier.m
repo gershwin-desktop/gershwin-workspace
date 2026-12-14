@@ -597,6 +597,30 @@ overriddenKind(GWDestinationKind kind)
   return kind;
 }
 
+/* d, or a copy of it with the kind the environment forces. */
+static GWDestination *
+withOverriddenKind(GWDestination *d)
+{
+  GWDestinationKind kind = overriddenKind([d kind]);
+
+  if (kind == [d kind])
+    {
+      return d;
+    }
+  return [GWDestination destinationWithKind: kind
+                             filesystemType: [d filesystemType]
+                                 mountPoint: [d mountPoint]];
+}
+
+/* A directory whose file system cannot be told counts as local. */
+static GWDestination *
+unclassifiedDestination(NSString *directory)
+{
+  return withOverriddenKind([GWDestination destinationWithKind: GWDestinationLocal
+                                                filesystemType: nil
+                                                    mountPoint: directory]);
+}
+
 #if defined(__linux__)
 
 - (GWDestination *)_destinationForMount:(NSDictionary *)m
@@ -675,10 +699,7 @@ overriddenKind(GWDestinationKind kind)
 
       if (stat(path, &st) != 0)
         {
-          return [GWDestination destinationWithKind:
-                                  overriddenKind(GWDestinationLocal)
-                                     filesystemType: nil
-                                         mountPoint: directory];
+          return unclassifiedDestination(directory);
         }
       devMajor = major(st.st_dev);
       devMinor = minor(st.st_dev);
@@ -730,14 +751,7 @@ overriddenKind(GWDestinationKind kind)
           [_lock unlock];
         }
     }
-  AUTORELEASE(d);
-  if (overriddenKind([d kind]) != [d kind])
-    {
-      return [GWDestination destinationWithKind: overriddenKind([d kind])
-                                 filesystemType: [d filesystemType]
-                                     mountPoint: [d mountPoint]];
-    }
-  return d;
+  return withOverriddenKind(AUTORELEASE(d));
 }
 
 #elif defined(GW_BSD_MOUNTS)
@@ -797,10 +811,7 @@ daFlagsOfDisk(NSString *disk)
                         inMounts: mounts];
   if (m == nil)
     {
-      return [GWDestination destinationWithKind:
-                              overriddenKind(GWDestinationLocal)
-                                 filesystemType: nil
-                                     mountPoint: directory];
+      return unclassifiedDestination(directory);
     }
   mountPoint = [m objectForKey: @"mountPoint"];
   [_lock lock];
@@ -851,23 +862,14 @@ daFlagsOfDisk(NSString *disk)
       [_destinationByMount setObject: d forKey: mountPoint];
       [_lock unlock];
     }
-  AUTORELEASE(d);
-  if (overriddenKind([d kind]) != [d kind])
-    {
-      return [GWDestination destinationWithKind: overriddenKind([d kind])
-                                 filesystemType: [d filesystemType]
-                                     mountPoint: [d mountPoint]];
-    }
-  return d;
+  return withOverriddenKind(AUTORELEASE(d));
 }
 
 #else
 
 - (GWDestination *)destinationForDirectory:(NSString *)directory
 {
-  return [GWDestination destinationWithKind: overriddenKind(GWDestinationLocal)
-                             filesystemType: nil
-                                 mountPoint: directory];
+  return unclassifiedDestination(directory);
 }
 
 #endif

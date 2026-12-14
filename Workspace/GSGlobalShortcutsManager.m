@@ -111,6 +111,21 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     return (modifierMaskFromParts(parts) & Mod1Mask) != 0;
 }
 
+/* The Alt-Space shortcut must survive a reload, so the callers keep the
+ * first one they find.  Only one is ever kept: retaining every match would
+ * leak all but the last when two spellings of the combo are bound. */
+static NSString *firstAltSpaceCombo(NSDictionary *shortcuts)
+{
+    NSEnumerator *ke = [shortcuts keyEnumerator];
+    NSString *k;
+    while ((k = [ke nextObject])) {
+        if (isAltSpaceCombo(k)) {
+            return k;
+        }
+    }
+    return nil;
+}
+
 @implementation GSGlobalShortcutsManager
 
 + (GSGlobalShortcutsManager *)sharedManager
@@ -263,8 +278,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     
     XAllowEvents(display, AsyncBoth, CurrentTime);
     
-    if (verbose) {
-    }
     
     return YES;
 }
@@ -272,19 +285,8 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
 - (BOOL)loadShortcuts
 {
     // Preserve any existing Alt-Space shortcut so it survives a reload
-    NSString *protectedKey = nil;
-    NSDictionary *protectedShortcut = nil;
-    if (shortcuts && [shortcuts count] > 0) {
-        NSEnumerator *ke = [shortcuts keyEnumerator];
-        NSString *k;
-        while ((k = [ke nextObject])) {
-            if (isAltSpaceCombo(k)) {
-                protectedKey = [k retain];
-                protectedShortcut = [[shortcuts objectForKey:k] retain];
-                if (verbose) break;
-            }
-        }
-    }
+    NSString *protectedKey = [firstAltSpaceCombo(shortcuts) retain];
+    NSDictionary *protectedShortcut = [[shortcuts objectForKey:protectedKey] retain];
 
     // Create a completely fresh NSUserDefaults instance to avoid caching issues
     NSUserDefaults *defaults = [[NSUserDefaults alloc] init];
@@ -405,8 +407,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     NSString *keyCombo;
     while ((keyCombo = [enumerator nextObject])) {
         if (isAltSpaceCombo(keyCombo)) {
-            if (verbose) {
-            }
             continue;
         }
         [self ungrabKeyCombo:keyCombo];
@@ -418,134 +418,91 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     XFlush(display);
 }
 
+/* The key and the modifiers a combo such as "alt+space" names; NO when it
+ * names no key this display has. */
+- (BOOL)getKeyCode:(KeyCode *)keycode
+         modifiers:(unsigned int *)modifiers
+          forCombo:(NSString *)keyCombo
+{
+  NSArray *parts = parseKeyCombo(keyCombo);
+  KeySym keysym;
+
+  if ([parts count] < 1) {
+    return NO;
+  }
+  keysym = keysymFromName([parts lastObject]);
+  if (keysym == NoSymbol) {
+    return NO;
+  }
+  *keycode = XKeysymToKeycode(display, keysym);
+  *modifiers = modifierMaskFromParts(parts);
+  return (*keycode != 0);
+}
+
+/* Grabs or releases a key on window with modifiers, whichever of Num Lock,
+ * Caps Lock and Scroll Lock is on: X matches the lock modifiers too. */
+- (void)setKey:(KeyCode)keycode
+     modifiers:(unsigned int)modifiers
+       grabbed:(BOOL)grab
+      inWindow:(Window)window
+     ofDisplay:(Display *)dpy
+{
+  unsigned int locks[] = { numlock_mask, capslock_mask, scrolllock_mask };
+  unsigned int combination;
+
+  for (combination = 0; combination < 8; combination++) {
+    unsigned int mods = modifiers;
+    unsigned int i;
+
+    for (i = 0; i < 3; i++) {
+      if (combination & (1u << i)) {
+        mods |= locks[i];
+      }
+    }
+    if (grab) {
+      XGrabKey(dpy, keycode, mods, window, True, GrabModeAsync, GrabModeAsync);
+    } else {
+      XUngrabKey(dpy, keycode, mods, window);
+    }
+  }
+}
+
 - (BOOL)grabKeyCombo:(NSString *)keyCombo
 {
-    NSArray *parts = parseKeyCombo(keyCombo);
-    if (!parts || [parts count] < 1) return NO;
-    
-    unsigned int modifier = modifierMaskFromParts(parts);
-    NSString *keyString = nil;
-    
-    keyString = [parts objectAtIndex:[parts count] - 1];
-    KeySym keysym = keysymFromName(keyString);
-    if (keysym == NoSymbol) {
-        return NO;
-    }
-    
-    KeyCode keycode = XKeysymToKeycode(display, keysym);
-    if (keycode == 0) {
-        return NO;
-    }
-    
-    // Grab the key with all lock key variations
-    unsigned int modifiers[] = {
-        modifier,
-        modifier | numlock_mask,
-        modifier | capslock_mask,
-        modifier | numlock_mask | capslock_mask,
-        modifier | scrolllock_mask,
-        modifier | numlock_mask | scrolllock_mask,
-        modifier | capslock_mask | scrolllock_mask,
-        modifier | numlock_mask | capslock_mask | scrolllock_mask
-    };
-    
-    for (int i = 0; i < 8; i++) {
-        XGrabKey(display, keycode, modifiers[i], rootWindow, True, GrabModeAsync, GrabModeAsync);
-    }
-    
-    if (verbose) {
-    }
-    
-    return YES;
+  KeyCode keycode;
+  unsigned int modifier;
+
+  if ([self getKeyCode: &keycode modifiers: &modifier forCombo: keyCombo] == NO) {
+    return NO;
+  }
+  [self setKey: keycode modifiers: modifier grabbed: YES inWindow: rootWindow ofDisplay: display];
+  return YES;
 }
 
 - (void)ungrabKeyCombo:(NSString *)keyCombo
 {
-    // Never ungrab the Alt-Space global shortcut once it has been registered
-    if (isAltSpaceCombo(keyCombo)) {
-        if (verbose) {
-        }
-        return;
-    }
+  KeyCode keycode;
+  unsigned int modifier;
 
-    NSArray *parts = parseKeyCombo(keyCombo);
-    if (!parts || [parts count] < 1) {
-        if (verbose) {
-        }
-        return;
-    }
-    
-    unsigned int modifier = modifierMaskFromParts(parts);
-    NSString *keyString = nil;
-    
-    // Last part is the key
-    if ([parts count] > 0) {
-        keyString = [parts objectAtIndex:[parts count] - 1];
-    }
-    
-    if (!keyString) {
-        if (verbose) {
-        }
-        return;
-    }
-    
-    KeySym keysym = keysymFromName(keyString);
-    if (keysym == NoSymbol) {
-        if (verbose) {
-        }
-        return;
-    }
-    
-    int keycode = XKeysymToKeycode(display, keysym);
-    if (keycode == 0) {
-        if (verbose) {
-        }
-        return;
-    }
-    
-    // Ungrab the key with all lock key variations
-    unsigned int modifiers[] = {
-        modifier,
-        modifier | numlock_mask,
-        modifier | capslock_mask,
-        modifier | numlock_mask | capslock_mask,
-        modifier | scrolllock_mask,
-        modifier | numlock_mask | scrolllock_mask,
-        modifier | capslock_mask | scrolllock_mask,
-        modifier | numlock_mask | capslock_mask | scrolllock_mask
-    };
-    
-    for (int i = 0; i < 8; i++) {
-        XUngrabKey(display, keycode, modifiers[i], rootWindow);
-    }
-    
-    if (verbose) {
-    }
+  // Never ungrab the Alt-Space global shortcut once it has been registered
+  if (isAltSpaceCombo(keyCombo)
+      || [self getKeyCode: &keycode modifiers: &modifier forCombo: keyCombo] == NO) {
+    return;
+  }
+  [self setKey: keycode modifiers: modifier grabbed: NO inWindow: rootWindow ofDisplay: display];
 }
 
 - (BOOL)matchesEvent:(XKeyEvent *)keyEvent withKeyCombo:(NSString *)keyCombo
 {
-    NSArray *parts = parseKeyCombo(keyCombo);
-    if (!parts || [parts count] < 1) return NO;
-    
-    unsigned int modifier = modifierMaskFromParts(parts);
-    NSString *keyString = nil;
-    
-    keyString = [parts objectAtIndex:[parts count] - 1];
-    KeySym keysym = keysymFromName(keyString);
-    if (keysym == NoSymbol) return NO;
-    
-    KeyCode keycode = XKeysymToKeycode(display, keysym);
-    if (keycode == 0) return NO;
-    
-    // Check if keycode matches
-    if (keyEvent->keycode != keycode) return NO;
-    
-    // Check if modifiers match (ignoring lock keys)
-    unsigned int eventMods = keyEvent->state & ~(numlock_mask | capslock_mask | scrolllock_mask);
-    if (eventMods != modifier) return NO;
-    
-    return YES;
+  KeyCode keycode;
+  unsigned int modifier;
+
+  if ([self getKeyCode: &keycode modifiers: &modifier forCombo: keyCombo] == NO) {
+    return NO;
+  }
+  /* The lock keys do not change which shortcut a key is. */
+  return (keyEvent->keycode == keycode)
+    && ((keyEvent->state & ~(numlock_mask | capslock_mask | scrolllock_mask)) == modifier);
 }
 
 - (BOOL)setupEventProcessing
@@ -592,8 +549,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         eventsProcessed++;
         
         if (event.type == KeyPress) {
-            if (verbose) {
-            }
 
 
             // Mask out lock keys for normal shortcuts
@@ -652,10 +607,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     
     NSString *executable = [components objectAtIndex:0];
     
-    // Security check - reject commands with dangerous characters
-    NSCharacterSet *dangerousChars = [NSCharacterSet characterSetWithCharactersInString:@"`$;|&<>"];
-    if ([command rangeOfCharacterFromSet:dangerousChars].location != NSNotFound) {
-    }
     
     NSString *fullPath = [self findExecutableInPath:executable];
     
@@ -663,8 +614,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         return NO;
     }
     
-    if (verbose) {
-    }
 
     return [GWDetachedCommand launchShellCommand:command];
 }
@@ -714,19 +663,15 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         // Extract shortcuts data directly from userInfo
         NSDictionary *userInfo = [notification userInfo];
         
-        NSNumber *shortcutCount = [userInfo objectForKey:@"shortcutCount"];
         NSArray *shortcutsArray = [userInfo objectForKey:@"shortcuts"];
         
         
-        if (shortcutCount) {
-        }
         
         if (shortcutsArray) {
             [self processShortcutsData:shortcutsArray];
         } else {
             [self reloadShortcutsIfChanged];
         }
-    } else {
     }
 }
 
@@ -734,19 +679,8 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
 {
 
     // Preserve any existing Alt-Space shortcut so it is not lost during reconfiguration
-    NSString *protectedKey = nil;
-    NSDictionary *protectedShortcut = nil;
-    if (shortcuts && [shortcuts count] > 0) {
-        NSEnumerator *ke = [shortcuts keyEnumerator];
-        NSString *k;
-        while ((k = [ke nextObject])) {
-            if (isAltSpaceCombo(k)) {
-                protectedKey = [k retain];
-                protectedShortcut = [[shortcuts objectForKey:k] retain];
-                if (verbose) break;
-            }
-        }
-    }
+    NSString *protectedKey = [firstAltSpaceCombo(shortcuts) retain];
+    NSDictionary *protectedShortcut = [[shortcuts objectForKey:protectedKey] retain];
 
     // Ungrab current keys first (we will skip actually ungrabbing Alt-Space in ungrabAllKeys)
     [self ungrabAllKeys];
@@ -833,8 +767,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
             }
         }
         
-        if (!needsReload) {
-        }
     }
     
     if (needsReload) {
@@ -845,10 +777,7 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
         // Load new configuration
         if ([self loadShortcuts]) {
             // Grab new keys
-            if ([self grabKeys]) {
-            } else {
-            }
-        } else {
+            [self grabKeys];
         }
     }
 }
@@ -864,8 +793,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
 
     while ((keyCombo = [enumerator nextObject])) {
         if (isAltSpaceCombo(keyCombo)) {
-            if (verbose) {
-            }
             continue;
         }
         [self ungrabKeyCombo:keyCombo];
@@ -875,8 +802,6 @@ static BOOL isAltSpaceCombo(NSString *keyCombo)
     // polled, so a queued ungrab needs an explicit flush to reach the server.
     XFlush(display);
 
-    if (verbose) {
-    }
 }
 
 
@@ -889,6 +814,30 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
     NSLog(@"GSGlobalShortcutsManager: X11 error: %s (request=%d resource=%ld)",
         errbuf, ev->request_code, ev->resourceid);
     return 0;
+}
+
+/* Grabs or releases the Close Window key on every window of the
+ * application except the Desktop's, which leaves the key to the window
+ * manager. */
+- (void)setCloseWindowKeyGrabbed:(BOOL)grab
+                       onDisplay:(Display *)appDisplay
+                          server:(GSDisplayServer *)server
+{
+    Class desktopWindow = NSClassFromString(@"GWDesktopWindow");
+
+    for (NSWindow *win in [NSApp windows])
+    {
+        Window xwindow = (Window)(uintptr_t)[server windowDevice: [win windowNumber]];
+
+        if ([win isKindOfClass: desktopWindow] || xwindow == 0)
+            continue;
+
+        [self setKey: closeWindowKeyCode
+           modifiers: closeWindowModifier
+             grabbed: grab
+            inWindow: xwindow
+           ofDisplay: appDisplay];
+    }
 }
 
 - (void)grabCloseWindowShortcut
@@ -929,43 +878,13 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
     // Install temporary error handler to catch BadAccess from XGrabKey
     XErrorHandler old_handler = XSetErrorHandler(GWX11GrabErrorHandler);
 
-    unsigned int modifiers[] = {
-        closeWindowModifier,
-        closeWindowModifier | numlock_mask,
-        closeWindowModifier | capslock_mask,
-        closeWindowModifier | numlock_mask | capslock_mask,
-        closeWindowModifier | scrolllock_mask,
-        closeWindowModifier | numlock_mask | scrolllock_mask,
-        closeWindowModifier | capslock_mask | scrolllock_mask,
-        closeWindowModifier | numlock_mask | capslock_mask | scrolllock_mask
-    };
 
     // Grab on each application window using the MAIN display connection.
     // With owner_events=True: the event is delivered normally through the
     // GNUstep backend's event path (since the grabbing display OWNS these
     // windows). This overrides the window manager's root-window grab for
     // our windows, and the normal menu key-equivalent processing handles it.
-    NSArray *appWindows = [NSApp windows];
-    
-    for (NSWindow *win in appWindows)
-    {
-        // Skip desktop window
-        if ([win isKindOfClass: NSClassFromString(@"GWDesktopWindow")])
-            continue;
-        
-        void *winptr = [server windowDevice: [win windowNumber]];
-        if (!winptr)
-            continue;
-        
-        Window xwindow = (Window)(uintptr_t)winptr;
-        if (xwindow == 0)
-            continue;
-        
-        for (int i = 0; i < 8; i++) {
-            XGrabKey(appDisplay, closeWindowKeyCode, modifiers[i], xwindow,
-                     True, GrabModeAsync, GrabModeAsync);
-        }
-    }
+    [self setCloseWindowKeyGrabbed: YES onDisplay: appDisplay server: server];
     
     XSync(appDisplay, False);
 
@@ -983,33 +902,8 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
     Display *appDisplay = (Display *)[server serverDevice];
     if (!appDisplay) return;
 
-    unsigned int modifiers[] = {
-        closeWindowModifier,
-        closeWindowModifier | numlock_mask,
-        closeWindowModifier | capslock_mask,
-        closeWindowModifier | numlock_mask | capslock_mask,
-        closeWindowModifier | scrolllock_mask,
-        closeWindowModifier | numlock_mask | scrolllock_mask,
-        closeWindowModifier | capslock_mask | scrolllock_mask,
-        closeWindowModifier | numlock_mask | capslock_mask | scrolllock_mask
-    };
 
-    // Ungrab from all application windows
-    NSArray *appWindows = [NSApp windows];
-    for (NSWindow *win in appWindows)
-    {
-        void *winptr = [server windowDevice: [win windowNumber]];
-        if (!winptr)
-            continue;
-        
-        Window xwindow = (Window)(uintptr_t)winptr;
-        if (xwindow == 0)
-            continue;
-        
-        for (int i = 0; i < 8; i++) {
-            XUngrabKey(appDisplay, closeWindowKeyCode, modifiers[i], xwindow);
-        }
-    }
+    [self setCloseWindowKeyGrabbed: NO onDisplay: appDisplay server: server];
 
     closeWindowKeyCode = 0;
     closeWindowModifier = 0;
@@ -1036,7 +930,6 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
 {
     if (running && shortcuts && [shortcuts count] > 0) {
         [self ungrabAllKeys];
-    } else {
     }
 }
 
@@ -1044,23 +937,7 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
 {
     if (running) {
         [self grabKeys];
-    } else {
     }
-}
-
-- (BOOL)isShortcutAlreadyTaken:(NSString *)keyCombo
-{
-    // Check if the key combination is already in use
-    for (NSString *key in shortcuts) {
-        NSDictionary *shortcut = [shortcuts objectForKey:key];
-        NSString *existingCombo = [NSString stringWithFormat:@"%@+%@", 
-                                  [shortcut objectForKey:@"modifiers"],
-                                  [shortcut objectForKey:@"keyStr"]];
-        if ([existingCombo isEqualToString:keyCombo]) {
-            return YES;
-        }
-    }
-    return NO;
 }
 
 @end
@@ -1154,11 +1031,6 @@ static GSGlobalShortcutsManager *sharedManager = nil;
 
 - (void)reEnableAllShortcuts:(NSNotification *)notification
 {
-}
-
-- (BOOL)isShortcutAlreadyTaken:(NSString *)keyCombo
-{
-    return NO;
 }
 
 @end

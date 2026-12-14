@@ -40,7 +40,8 @@ ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
 # sources too.  DSStoreInfo references NSColor, so link gnustep-gui too.
 ADDITIONAL_INCLUDE_DIRS += -I../../DSStore -I../../GWMetadata
 t_DSStoreInfo_OBJC_FILES += $(DSSTORE_SOURCES) $(METADATA_SOURCES) $(ALIAS_SOURCES) \
-                            ../../Workspace/FileViewer/GWVolumeID.m
+                            ../../Workspace/FileViewer/GWVolumeID.m \
+                            ../../FSNode/FSNMountTable.m
 t_DSStoreInfo_TOOL_LIBS += -lgnustep-gui $(ALIAS_LIBS)
 
 # t_GWViewSettingsManager compiles the facade in-process; its collaborators
@@ -49,6 +50,7 @@ t_DSStoreInfo_TOOL_LIBS += -lgnustep-gui $(ALIAS_LIBS)
 t_GWViewSettingsManager_OBJC_FILES += ../../Workspace/FileViewer/DSStoreInfo.m \
                             ../../Workspace/FileViewer/GWVolumeCache.m \
                             ../../Workspace/FileViewer/GWVolumeID.m \
+                            ../../FSNode/FSNMountTable.m \
                             $(DSSTORE_SOURCES) $(METADATA_SOURCES) $(ALIAS_SOURCES)
 t_GWViewSettingsManager_TOOL_LIBS += -lgnustep-gui $(ALIAS_LIBS)
 
@@ -56,6 +58,7 @@ t_GWViewSettingsManager_TOOL_LIBS += -lgnustep-gui $(ALIAS_LIBS)
 t_GWViewSettingsRouting_OBJC_FILES += ../../Workspace/FileViewer/DSStoreInfo.m \
                             ../../Workspace/FileViewer/GWVolumeCache.m \
                             ../../Workspace/FileViewer/GWVolumeID.m \
+                            ../../FSNode/FSNMountTable.m \
                             $(DSSTORE_SOURCES) $(METADATA_SOURCES) $(ALIAS_SOURCES)
 t_GWViewSettingsRouting_TOOL_LIBS += -lgnustep-gui $(ALIAS_LIBS)
 
@@ -63,7 +66,8 @@ t_GWViewSettingsRouting_TOOL_LIBS += -lgnustep-gui $(ALIAS_LIBS)
 # seed files with unknown/partial records and verify they survive a write
 # cycle.
 t_DSStorePreserve_OBJC_FILES += $(DSSTORE_SOURCES) $(METADATA_SOURCES) $(ALIAS_SOURCES) \
-                            ../../Workspace/FileViewer/GWVolumeID.m
+                            ../../Workspace/FileViewer/GWVolumeID.m \
+                            ../../FSNode/FSNMountTable.m
 t_DSStorePreserve_TOOL_LIBS += -lgnustep-gui $(ALIAS_LIBS)
 
 # t_DSStoreWriter exercises the writer end-to-end (build a file, read it back
@@ -87,6 +91,10 @@ t_DSStoreVTypes_TOOL_LIBS += -lgnustep-gui
 # DSStore back-end.
 t_DSStoreRecordTypes_OBJC_FILES += $(DSSTORE_SOURCES)
 t_DSStoreRecordTypes_TOOL_LIBS += -lgnustep-gui
+
+# t_DSStoreColumns changes list view columns already in the store.
+t_DSStoreColumns_OBJC_FILES += $(DSSTORE_SOURCES)
+t_DSStoreColumns_TOOL_LIBS += -lgnustep-gui
 
 # t_DSStoreViewWindowInterop: every view style (vstl) round-trips, plus the
 # browser window frame (bwsp) and legacy window geometry (fwi0); and a real
@@ -135,9 +143,26 @@ t_GWViewerPathBarSelection_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # t_GWSidebarChanges includes GWSidebarChanges.m; Foundation only.
 
+# t_GWRewind includes GWRewind.m and works on a fixture tree laid out as
+# ZFS shows a dataset's snapshots; Foundation only.
+
 # t_GWViewerStatusBarKey includes GWViewerStatusBar.m and moves the key
 # window between two real windows.
 t_GWViewerStatusBarKey_TOOL_LIBS += -lgnustep-gui
+
+# t_GWVolumeID includes GWVolumeID.m, which reads mount tables through FSNode.
+t_GWVolumeID_OBJC_FILES += ../../FSNode/FSNMountTable.m
+
+# t_GWCloseAnimationHold takes a real window's toolbar off.
+t_GWCloseAnimationHold_TOOL_LIBS += -lgnustep-gui
+
+# t_GWKeyHandover moves the key window between real windows.
+t_GWKeyHandover_TOOL_LIBS += -lgnustep-gui
+
+# t_GWViewerListViewViewer includes GWViewerListView.m and reloads a real
+# list view.
+t_GWViewerListViewViewer_INCLUDE_DIRS += -I../../Workspace/Desktop
+t_GWViewerListViewViewer_TOOL_LIBS += -lFSNode -lgnustep-gui
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

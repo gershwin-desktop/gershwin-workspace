@@ -25,17 +25,11 @@
 #ifndef DBK_FIX_LEN_RECORDS_FILE_H
 #define DBK_FIX_LEN_RECORDS_FILE_H
 
-#include <Foundation/Foundation.h>
+#include "DBKRecordsFile.h"
 
-@interface DBKFixLenRecordsFile: NSObject 
+@interface DBKFixLenRecordsFile: DBKRecordsFile
 {
   NSString *path;
-  NSMutableDictionary *cacheDict;
-  NSMutableArray *offsets;
-  NSFileHandle *handle;
-  unsigned long eof;
-  unsigned maxlen;  
-  BOOL autoflush;
   NSFileManager *fm;
 }
 
@@ -46,21 +40,8 @@
 
 - (void)close;
 
-- (void)setAutoflush:(BOOL)value;
-
-- (BOOL)autoflush;
-
-- (void)flushIfNeeded;
-
-- (void)flush;
-
 - (NSData *)dataOfLength:(unsigned)length
                 atOffset:(NSNumber *)offset;
-
-- (void)writeData:(NSData *)data
-         atOffset:(NSNumber *)offset;
-
-- (int)insertionIndexForOffset:(NSNumber *)offset;
 
 - (NSNumber *)offsetForNewData;
 

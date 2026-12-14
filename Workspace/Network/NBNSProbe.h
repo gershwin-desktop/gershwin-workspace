@@ -41,25 +41,6 @@
 + (NSArray *)broadcastQueriedHostsWithTimeout:(NSTimeInterval)seconds;
 
 /**
- * Resolves a NetBIOS name to the IP addresses of the host that owns the
- * given service type via a broadcast NB name query (what Samba's
- * nmblookup NAME sends).  Returns an array of IP strings, possibly empty.
- * Windows 10+ answers unicast queries only; Samba answers also here.
- */
-+ (NSArray *)broadcastAddressesForName:(NSString *)name
-                                suffix:(uint8_t)suffix
-                                timeout:(NSTimeInterval)seconds;
-
-/**
- * RFC 4795 LLMNR A query for a single-label host name, sent to the
- * 224.0.0.252:5355 multicast address.  Returns an array of IPv4 strings.
- * Multicast-restricted networks (some APs) still deliver this when they
- * block plain NetBIOS broadcasts.
- */
-+ (NSArray *)llmnrAddressesForName:(NSString *)name
-                            timeout:(NSTimeInterval)seconds;
-
-/**
  * Returns the IPv4 addresses configured on this machine, e.g. "192.168.0.2".
  * Used to keep a probe result from listing our own shares.
  */

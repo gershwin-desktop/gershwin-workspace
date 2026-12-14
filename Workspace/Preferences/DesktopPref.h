@@ -51,7 +51,6 @@
   NSColorPanel *panel;
   IBOutlet NSTextField *colorLabel;
   IBOutlet NSColorWell *colorWell;
-  ColorView *colorView;
 
   // Background image
   NSString *imagePath;

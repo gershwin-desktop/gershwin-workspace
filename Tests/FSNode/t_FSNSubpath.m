@@ -33,6 +33,11 @@ main(void)
   PASS(isSubpathOfPath(@"/Users/foo/bar", @"/Users/foo") == NO,
        "a parent is not inside its child");
 
+  PASS(isDotFile(@"/Users/foo/.cache/x") && isDotFile(@"/Users/foo/.profile"),
+       "a path with a hidden component is a dot file");
+  PASS(isDotFile(@"/Users/foo/a.b/c.d") == NO && isDotFile(nil) == NO,
+       "dots inside names do not hide them");
+
   PASS_EQUAL(subtractFirstPartFromPath(@"/Users/foo/bar/baz", @"/Users/foo"),
 	     @"bar/baz", "the remainder after the parent");
   PASS_EQUAL(subtractFirstPartFromPath(@"/Users/foo", @"/Users/foo"),

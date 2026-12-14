@@ -26,31 +26,13 @@
 #import "MDKQueryManager.h"
 #import "MDKFSFilter.h"
 #import "FSNode.h"
+#import "DBKDaemon.h"
+#import "DBKDaemonProtocols.h"
 #include "config.h"
 
 
 
 static MDKQueryManager *queryManager = nil;
-
-
-@protocol	GMDSClientProtocol
-
-- (BOOL)queryResults:(NSData *)results;
-
-- (oneway void)endOfQueryWithNumber:(NSNumber *)qnum;
-
-@end
-
-
-@protocol	GMDSProtocol
-
-- (oneway void)registerClient:(id)remote;
-
-- (oneway void)unregisterClient:(id)remote;
-
-- (oneway void)performQuery:(NSDictionary *)queryInfo;
-
-@end
 
 
 @implementation MDKQueryManager
@@ -177,10 +159,6 @@ static MDKQueryManager *queryManager = nil;
   MDKQuery *query = [self queryWithNumber: qnum];
     
   if (query) {
-    if ([query isUpdating]) {    
-    } else {    
-    }
-
     if ([query isUpdating]) {
       [query updatingDone];
     }  
@@ -188,7 +166,12 @@ static MDKQueryManager *queryManager = nil;
     [queries removeObject: query];
   }
 
-  query = [self nextQuery];
+  [self performNextQuery];
+}
+
+- (void)performNextQuery
+{
+  MDKQuery *query = [self nextQuery];
 
   if (query && ([query isGathering] == NO)) {
     if ([query isStopped] == NO) {
@@ -204,6 +187,21 @@ static MDKQueryManager *queryManager = nil;
     } else {
       [queries removeObject: query];
     }
+  }
+}
+
+/* Ends queries no gmds will answer: their clients would otherwise wait for
+ * an end that never comes. */
+- (void)endQueries:(NSArray *)ended
+{
+  MDKQuery *query;
+
+  for (query in ended) {
+    [queries removeObject: query];
+    if ([query isUpdating]) {
+      [query updatingDone];
+    }
+    [query gatheringDone];
   }
 }
 
@@ -240,54 +238,34 @@ static MDKQueryManager *queryManager = nil;
 - (void)connectGMDs
 {
   if (gmds == nil) {
-    gmds = [NSConnection rootProxyForConnectionWithRegisteredName: @"gmds" 
-                                                             host: @""];
-
-    if (gmds == nil) {
-	    NSString *cmd;
-      int i;
-    
-      cmd = [NSTask launchPathForTool: @"gmds"];    
-                    
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: nil];
-   
-      for (i = 0; i < 40; i++) {
-	      [[NSRunLoop currentRunLoop] runUntilDate:
-		                     [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-
-        gmds = [NSConnection rootProxyForConnectionWithRegisteredName: @"gmds" 
-                                                                 host: @""];                  
-        if (gmds) {
-          break;
-        }
-      }
-    }
-    
-    if (gmds) {
-      RETAIN (gmds);
-      [gmds setProtocolForProxy: @protocol(GMDSProtocol)];
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(gmdsConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [gmds connectionForProxy]];
-
-      [gmds registerClient: self];                              
-                       
-    } else {
-    }
+    gmds = DBKAttachToDaemon(@"gmds", nil, @protocol(GMDSProtocol), self,
+                             @selector(gmdsConnectionDidDie:));
+    [gmds registerClient: self];
   }  
 }
 
 - (void)gmdsConnectionDidDie:(NSNotification *)notif
 {
-  [nc removeObserver: self
-	                    name: NSConnectionDidDieNotification
-	                  object: [notif object]];
-  DESTROY (gmds);
+  NSMutableArray *answering = [NSMutableArray array];
+  MDKQuery *query;
+
+  DBKDetachFromDaemon(&gmds, self, notif);
+  /* The query being answered died with that gmds, and the queries queued
+   * behind it start only once it ends. */
+  for (query in queries) {
+    if ([query isGathering]) {
+      [answering addObject: query];
+    }
+  }
+  [self endQueries: answering];
   [[NSRunLoop currentRunLoop] runUntilDate:
 		                    [NSDate dateWithTimeIntervalSinceNow: 1.0]];
   [self connectGMDs];
+  if (gmds) {
+    [self performNextQuery];
+  } else {
+    [self endQueries: [NSArray arrayWithArray: queries]];
+  }
 }
 
 @end

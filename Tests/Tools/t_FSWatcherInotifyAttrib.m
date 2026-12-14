@@ -26,7 +26,9 @@
 #include <objc/runtime.h>
 
 #define main fswatcher_inotify_unused_main
+#include "../../Tools/fswatcher/fswatcher.m"
 #include "../../Tools/fswatcher/fswatcher-inotify.m"
+#include "../../Tools/fswatcher/fswatcher-descriptor.m"
 #undef main
 
 #include "FSWatcherInotifyTesting.h"

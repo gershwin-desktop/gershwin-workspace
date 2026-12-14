@@ -24,22 +24,16 @@
 
 #include <AppKit/AppKit.h>
 #include "JpegExtractor.h"
+#include "../ExtractorWords.h"
 #include "jhead.h"
 
 @implementation JpegExtractor
-
-- (void)dealloc
-{
-  RELEASE (extensions);
-	[super dealloc];
-}
 
 - (id)initForExtractor:(id)extr
 {
   self = [super init];
   
   if (self) {
-    ASSIGN (extensions, ([NSArray arrayWithObjects: @"jpeg", @"jpg", nil]));  
     extractor = extr;
   }
 
@@ -48,7 +42,7 @@
 
 - (NSArray *)pathExtensions
 {
-  return extensions;
+  return [NSArray arrayWithObjects: @"jpeg", @"jpg", nil];
 }
 
 - (BOOL)canExtractFromFileType:(NSString *)type
@@ -56,7 +50,7 @@
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  return (testdata && [testdata length] && [extensions containsObject: ext]);
+  return (testdata && [testdata length] && [[self pathExtensions] containsObject: ext]);
 }
 
 - (BOOL)extractMetadataAtPath:(NSString *)path
@@ -75,18 +69,8 @@
     [mddict setObject: imageInfo forKey: @"attributes"];
     DiscardData();
 
-    {
-      /* mdextractor needs this empty "words" dictionary to let 
-         a trigger to fire when updating a path. (see dbschema.h) */
-      NSMutableDictionary *wordsDict = [NSMutableDictionary dictionary];
-      NSCountedSet *wordset = [[[NSCountedSet alloc] initWithCapacity: 1] autorelease];
-
-      [wordsDict setObject: wordset forKey: @"wset"];
-      [wordsDict setObject: [NSNumber numberWithUnsignedLong: 0L] 
-                    forKey: @"wcount"];
-    
-      [mddict setObject: wordsDict forKey: @"words"];
-    }
+    /* An empty word index still fires the update trigger in dbschema.h. */
+    [mddict setObject: ExtractorWordsFromString(@"") forKey: @"words"];
 
     success = [extractor setMetadata: mddict forPath: path withID: path_id];
   }

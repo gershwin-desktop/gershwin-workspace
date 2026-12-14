@@ -11,14 +11,11 @@
 #import <sys/stat.h>
 #import <sys/types.h>
 
+#import "GWFileSystemPath.h"
+
 #ifdef _WIN32
 /* MinGW has no lstat(); plain stat() is what we want there anyway. */
 #define lstat stat
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but lstat
- * takes a narrow string. */
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
 #endif
 
 static NSComparisonResult compareVolumeNames(id a, id b, void *names)

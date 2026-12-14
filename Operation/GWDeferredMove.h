@@ -45,7 +45,6 @@ GWSourceDecision GWDecideSourceDeletion(NSDictionary *recorded,
                  to:(NSString *)destination
                name:(NSString *)name;
 - (NSArray *)items;
-- (NSArray *)destinationPaths;
 - (BOOL)isEmpty;
 
 /* Deletes the sources of all items, files first, then the folders that

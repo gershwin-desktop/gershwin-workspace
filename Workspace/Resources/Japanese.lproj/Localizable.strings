@@ -822,6 +822,9 @@
 "The file could not be written." = "ファイルを書き込めませんでした。";
 "more than an \"and\" of criteria" = "条件の「かつ」以外の組み合わせ";
 "contents that are empty or contain *, \" or \\" = "空の内容、または *、\"、\\ を含む内容";
+"metadata" = "メタデータ";
+"%@ that is not a number" = "数値でない %@";
+"%@ that is empty or contains *, \" or \\" = "空の、または *、\"、\\ を含む %@";
 "kinds other than folder, application, image, movie, music and document" = "フォルダ、アプリケーション、イメージ、ムービー、ミュージック、書類以外の種類";
 "Change Desktop Background..." = "デスクトップの背景を変更...";
 

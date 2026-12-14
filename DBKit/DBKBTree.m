@@ -260,9 +260,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
 - (DBKBTreeNode *)insertKey:(id)key
                      inNode:(DBKBTreeNode *)node
 {
-  if ([node isLoaded] == NO) {
-    [node loadNodeData];
-  }
+  [node loadNodeData];
 
   if ([node isLeaf]) {
     if ([node insertKey: key]) {
@@ -282,9 +280,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
       DBKBTreeNode *subnode = [[node subnodes] objectAtIndex: index];
       BOOL insert = NO;
           
-      if ([subnode isLoaded] == NO) {
-        [subnode loadNodeData];
-      }
+      [subnode loadNodeData];
           
       if ([[subnode keys] count] == maxkeys) {
         [subnode indexForKey: key existing: &exists];
@@ -294,9 +290,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
           index = [node indexForKey: key existing: &exists];
           subnode = [[node subnodes] objectAtIndex: index];
           
-          if ([subnode isLoaded] == NO) {
-            [subnode loadNodeData];
-          }
+          [subnode loadNodeData];
           
           insert = YES;
         }
@@ -330,9 +324,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
     if ([subnodes count]) {
       node = [subnodes objectAtIndex: *index];
       
-      if ([node isLoaded] == NO) {
-        [node loadNodeData];
-      }
+      [node loadNodeData];
       
       *index = [node indexForKey: key existing: &exists];
     } else {
@@ -364,9 +356,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
     if ([subnodes count]) {
       node = [subnodes objectAtIndex: *index];
       
-      if ([node isLoaded] == NO) {
-        [node loadNodeData];
-      }
+      [node loadNodeData];
       
       *index = [node indexForKey: key existing: exists];
       
@@ -497,9 +487,7 @@ NSRecursiveLock *dbkbtree_lock = nil;
         if ([subnodes count]) {
           DBKBTreeNode *nd = [subnodes objectAtIndex: 0];
 
-          if ([nd isLoaded] == NO) {
-            [nd loadNodeData];
-          }
+          [nd loadNodeData];
 
           RETAIN (nd);
           [root removeSubnodeAtIndex: 0];
@@ -524,6 +512,12 @@ NSRecursiveLock *dbkbtree_lock = nil;
   RELEASE (arp);
     
   return NO;
+}
+
+- (BOOL)siblingCanLend:(DBKBTreeNode *)sibling
+{
+  [sibling loadNodeData];
+  return (sibling != nil) && ([[sibling keys] count] > minkeys);
 }
 
 - (BOOL)deleteKey:(id)key
@@ -555,73 +549,28 @@ NSRecursiveLock *dbkbtree_lock = nil;
 
   while ([[chknode keys] count] < minkeys) {
     DBKBTreeNode *chkparent = [chknode parent];
-    
-    if (chkparent) {
-      int chkind = [chkparent indexOfSubnode: chknode];
-      DBKBTreeNode *sibling;
-      
-      if (chkind == 0) { 
-        sibling = [chknode rightSibling];
-        
-        if (sibling && ([sibling isLoaded] == NO)) {
-          [sibling loadNodeData];
-        }
-      
-        if (sibling && ([[sibling keys] count] > minkeys)) {
-          [chknode borrowFromRightSibling: sibling];
-        } else {
-          [chknode mergeWithBestSibling];
-        }
-      } else if (chkind == ([[chkparent subnodes] count] - 1)) {
-        sibling = [chknode leftSibling];
+    NSUInteger chkind;
+    DBKBTreeNode *left;
+    DBKBTreeNode *right;
 
-        if (sibling && ([sibling isLoaded] == NO)) {
-          [sibling loadNodeData];
-        }
-      
-        if (sibling && ([[sibling keys] count] > minkeys)) {
-          [chknode borrowFromLeftSibling: sibling];
-        } else {
-          [chknode mergeWithBestSibling];
-        }
-
-      } else {
-        BOOL borrowed = NO;
-        
-        sibling = [chknode leftSibling];
-
-        if (sibling && ([sibling isLoaded] == NO)) {
-          [sibling loadNodeData];
-        }
-
-        if (sibling && ([[sibling keys] count] > minkeys)) {
-          [chknode borrowFromLeftSibling: sibling];
-          borrowed = YES;
-          
-        } else {
-          sibling = [chknode rightSibling];
-
-          if (sibling && ([sibling isLoaded] == NO)) {
-            [sibling loadNodeData];
-          }
-          
-          if (sibling && ([[sibling keys] count] > minkeys)) {
-            [chknode borrowFromRightSibling: sibling];
-            borrowed = YES;
-          }
-        }
-        
-        if (borrowed == NO) {
-          [chknode mergeWithBestSibling];
-        }
-      }
-
-      chknode = chkparent;
-      chkparent = [chknode parent];
-      
-    } else {
+    if (chkparent == nil) {
       break;
-    }    
+    }
+    /* Borrow a key from the left sibling, else from the right one, and
+     * merge with a sibling when neither can spare one; the parent may then
+     * be short of keys in turn. */
+    chkind = [chkparent indexOfSubnode: chknode];
+    left = (chkind > 0) ? [chknode leftSibling] : nil;
+    right = (chkind + 1 < [[chkparent subnodes] count]) ? [chknode rightSibling] : nil;
+
+    if ([self siblingCanLend: left]) {
+      [chknode borrowFromLeftSibling: left];
+    } else if ([self siblingCanLend: right]) {
+      [chknode borrowFromRightSibling: right];
+    } else {
+      [chknode mergeWithBestSibling];
+    }
+    chknode = chkparent;
   }
   
   return YES;

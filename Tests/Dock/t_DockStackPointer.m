@@ -24,6 +24,7 @@
 #include "../../Workspace/Desktop/Dock/DockStack.m"
 
 #pragma clang diagnostic ignored "-Wincomplete-implementation"
+#pragma clang diagnostic ignored "-Wprotocol"
 
 /* DockStack opens what is chosen through it; nothing is chosen here. */
 @implementation Workspace

@@ -11,8 +11,18 @@
 #import "FSNFunctions.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 
 static NSDictionary *attrs;
+static NSUInteger measures = 0;
+
+@implementation NSString (CountedMeasure)
+- (NSSize)countedSizeWithAttributes:(NSDictionary *)attributes
+{
+  measures++;
+  return [self countedSizeWithAttributes:attributes];
+}
+@end
 
 static CGFloat wide(NSString *s)
 {
@@ -71,6 +81,30 @@ int main(void)
        "a second line still too long is shortened in its middle and keeps the extension (%s)",
        [[lines lastObject] UTF8String]);
   PASS(linesFit(lines, width), "both lines fit the width");
+
+  /* Each measurement lays the text out again; a long name must not be
+   * measured once per character to find where its first line ends. */
+  {
+    NSMutableString *name = [NSMutableString string];
+    NSUInteger i;
+
+    for (i = 0; i < 120; i++) {
+      [name appendString:@"a"];
+    }
+    width = wide(name);
+    [name appendString:@" b"];
+    method_exchangeImplementations(
+        class_getInstanceMethod([NSString class], @selector(sizeWithAttributes:)),
+        class_getInstanceMethod([NSString class], @selector(countedSizeWithAttributes:)));
+    lines = FSNTwoLineTitle(name, attrs, width);
+    method_exchangeImplementations(
+        class_getInstanceMethod([NSString class], @selector(sizeWithAttributes:)),
+        class_getInstanceMethod([NSString class], @selector(countedSizeWithAttributes:)));
+    PASS([lines count] == 2 && [[lines objectAtIndex:1] isEqualToString:@"b"],
+         "a long name breaks at its last space");
+    PASS(measures < 20, "a long name is measured a few times, not once per character (%lu)",
+         (unsigned long)measures);
+  }
 
   [arp release];
   return 0;

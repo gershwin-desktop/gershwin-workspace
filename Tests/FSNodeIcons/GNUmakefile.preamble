@@ -27,6 +27,8 @@ t_FSNIconCacheWindows_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curr
                                    -lFSNode -lgnustep-gui
 t_FSNIconCacheSharp_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                  -lFSNode -lgnustep-gui
+t_FSNIconCacheFolders_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                   -lFSNode -lgnustep-gui
 t_FSNIconSelectionLook_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                     -lFSNode -lgnustep-gui
 t_FSNIconLabelOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
@@ -34,6 +36,10 @@ t_FSNIconLabelOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Curren
 # t_FSNAliasBadge asks the built FSNode for the icon of an alias file.
 t_FSNAliasBadge_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                              -lFSNode -lgnustep-gui
+
+# Sorting a real icon view by name.
+t_FSNIconsViewSortNames_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                     -lFSNode -lgnustep-gui
 
 # t_FSNIconsViewScale drives a real icon view over thousands of files.
 t_FSNIconsViewScale_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
@@ -43,6 +49,58 @@ t_FSNIconsViewKeepsScroll_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/
                                        -lFSNode -lgnustep-gui
 
 t_FSNIconsViewReloadArrangement_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNIconsViewAutoYields lays out a real positioned icon view.
+t_FSNIconsViewAutoYields_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNIconsViewResizeCost resizes a real icon view in a scroll view.
+t_FSNIconsViewResizeCost_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNIconsViewDropOperation asks a real icon view what a drop would do.
+t_FSNIconsViewDropOperation_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNDragPointer compares the drag pointers with the cursor theme's.
+t_FSNDragPointer_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui -lXcursor -lX11
+
+# t_FSNDropOperation asks FSNode's drop rule.
+t_FSNDropOperation_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNVolumeChange hears the change a mount or unmount posts.
+t_FSNVolumeChange_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNSpringFlash steps the flash before a folder springs open.
+t_FSNSpringFlash_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNDropTarget asks FSNode which folders files can go into.
+t_FSNDropTarget_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNIconsViewDuplicateDrop duplicates icons in a real icon view.
+t_FSNIconsViewDuplicateDrop_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNIconsViewScrollToIcon scrolls a real icon view to its icons.
+t_FSNIconsViewScrollToIcon_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNIconsViewHiddenLabel hides an icon of a real icon view.
+t_FSNIconsViewHiddenLabel_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+
+# t_FSNDragImageWindow reads the X attributes of a drag image window.
+t_FSNDragImageWindow_TOOL_LIBS += \
+  -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui -lX11
+
+# t_FSNDragImageMargin drags an icon of a real icon view.
+t_FSNDragImageMargin_TOOL_LIBS += \
   -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 
 # Link the in-tree libraries named here, not their installed copies.

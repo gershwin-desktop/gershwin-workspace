@@ -48,12 +48,7 @@
 #import "GWApplicationLauncher.h"
 #import "GWProcessOwnership.h"
 #import "GWWindowOwnership.h"
-#ifdef _WIN32
-#import "GWWin32Process.h"
-#endif
-// For checking whether a process identifier still exists
-#include <signal.h>
-#include <errno.h>
+#import "GWProcessAlive.h"
 #include <limits.h>
 #include <unistd.h>
 
@@ -751,7 +746,6 @@
     // Schedule 10s fallback: if no window/connection appears but the
     // process hasn't exited, show the dock dot anyway.
     [self _scheduleLaunchDotFallbackForPath: path name: name];
-  } else {
   }
 }
 
@@ -914,20 +908,6 @@
   return [NSString stringWithFormat:@"%@\n%@", path, name];
 }
 
-- (BOOL)_pidExists:(pid_t)pid
-{
-  if (pid <= 0) return NO;
-#ifdef _WIN32
-  return GWWin32ProcessIsAlive(pid);
-#else
-  // kill(pid, 0) returns 0 if process exists and we have permission,
-  // or -1 with EPERM if it exists but we lack permission.
-  int r = kill(pid, 0);
-  if (r == 0) return YES;
-  return (errno == EPERM);
-#endif
-}
-
 - (void)_scheduleLaunchDotFallbackForPath:(NSString *)path name:(NSString *)name
 {
   NSString *key = [self _launchKeyForPath:path name:name];
@@ -987,7 +967,7 @@
       NSNumber *ident = [app identifier];
       if (ident) {
         appPID = (pid_t)[ident intValue];
-        processRunning = [self _pidExists:appPID];
+        processRunning = GWProcessIsAlive(appPID);
       }
     }
   }
@@ -1002,7 +982,7 @@
     }
   }
   if (appPID > 0 && !processRunning) {
-    processRunning = [self _pidExists:appPID];
+    processRunning = GWProcessIsAlive(appPID);
   }
 
   /* As a last resort, if the app is tracked but we couldn't determine
@@ -1129,25 +1109,29 @@
   return NO;
 }
 
+/* The application a workspace notification of this session is about, nil
+ * when it comes from another session or is about one not launched here. */
+- (GWLaunchedApp *)_launchedAppOfNotification:(NSNotification *)notif
+{
+  NSDictionary *info = [notif userInfo];
+
+  if ([self _isSessionNotification: notif] == NO)
+    {
+      return nil;
+    }
+  return [self launchedAppWithPath: [info objectForKey: @"NSApplicationPath"]
+                           andName: [info objectForKey: @"NSApplicationName"]];
+}
+
 - (void)appDidResignActive:(NSNotification *)notif
 {
-  if ([self _isSessionNotification: notif] == NO) {
-    return;
-  }
-  NSDictionary *info = [notif userInfo];
-  NSString *name = [info objectForKey: @"NSApplicationName"];
-  NSString *path = [info objectForKey: @"NSApplicationPath"];
-  GWLaunchedApp *app = [self launchedAppWithPath: path andName: name];
-  
-  if (app) {
-    [app setActive: NO];
-    
-    if (app == activeApplication) {
+  GWLaunchedApp *app = [self _launchedAppOfNotification: notif];
+
+  [app setActive: NO];
+  if (app != nil && app == activeApplication)
+    {
       activeApplication = nil;
     }
-    
-  } else {
-  }
 }
 
 - (void)activateAppWithPath:(NSString *)path
@@ -1258,20 +1242,26 @@
 
 - (void)appDidHide:(NSNotification *)notif
 {
-  if ([self _isSessionNotification: notif] == NO) {
-    return;
-  }
-  NSDictionary *info = [notif userInfo];
-  NSString *name = [info objectForKey: @"NSApplicationName"];
-  NSString *path = [info objectForKey: @"NSApplicationPath"];
-  GWLaunchedApp *app = [self launchedAppWithPath: path andName: name];
-  
-   
-  if (app) {
-    [app setHidden: YES];
-    [[dtopManager dock] appDidHide: path appName: name];
-  } else {
-  }
+  [self _launchedAppOfNotification: notif didHide: YES];
+}
+
+- (void)_launchedAppOfNotification:(NSNotification *)notif didHide:(BOOL)hidden
+{
+  GWLaunchedApp *app = [self _launchedAppOfNotification: notif];
+
+  if (app == nil)
+    {
+      return;
+    }
+  [app setHidden: hidden];
+  if (hidden)
+    {
+      [[dtopManager dock] appDidHide: [app path] appName: [app name]];
+    }
+  else
+    {
+      [[dtopManager dock] appDidUnhide: [app path] appName: [app name]];
+    }
 }
 
 /* Hide Others only reaches GNUstep applications, which hide themselves on
@@ -1313,19 +1303,7 @@
 
 - (void)appDidUnhide:(NSNotification *)notif
 {
-  if ([self _isSessionNotification: notif] == NO) {
-    return;
-  }
-  NSDictionary *info = [notif userInfo];
-  NSString *name = [info objectForKey: @"NSApplicationName"];
-  NSString *path = [info objectForKey: @"NSApplicationPath"];
-  GWLaunchedApp *app = [self launchedAppWithPath: path andName: name];
-    
-  if (app) {
-    [app setHidden: NO];
-    [[dtopManager dock] appDidUnhide: path appName: name];
-  } else {
-  }
+  [self _launchedAppOfNotification: notif didHide: NO];
 }
 
 - (void)unhideAppWithPath:(NSString *)path
@@ -1414,32 +1392,10 @@
   NSDictionary *runningInfo = nil;
   NSDictionary *apps = nil;
   
-  if ([storedAppinfoLock tryLock] == NO) {
-    unsigned sleeps = 0;
-
-    if ([[storedAppinfoLock lockDate] timeIntervalSinceNow] < -20.0) {
-	    NS_DURING
-	      {
-	    [storedAppinfoLock breakLock];
-	      }
-	    NS_HANDLER
-	      {
-	      }
-	    NS_ENDHANDLER
-    }
-    
-    for (sleeps = 0; sleeps < 10; sleeps++) {
-	    if ([storedAppinfoLock tryLock] == YES) {
-	      break;
-	    }
-
-	    usleep(100000); // 0.1 seconds
-	  }
-
-    if (sleeps >= 10) {
+  if (FSNLockDistributedLock(storedAppinfoLock) == NO)
+    {
       return nil;
-	  }
-  }
+    }
 
   if ([fm isReadableFileAtPath: storedAppinfoPath]) {
     runningInfo = [NSDictionary dictionaryWithContentsOfFile: storedAppinfoPath];
@@ -1469,34 +1425,11 @@
   BOOL modified = NO;
   NSUInteger i;
     
-  if ([storedAppinfoLock tryLock] == NO)
+  if (FSNLockDistributedLock(storedAppinfoLock) == NO)
     {
-      unsigned sleeps = 0;
-
-      if ([[storedAppinfoLock lockDate] timeIntervalSinceNow] < -20.0)
-        {
-          NS_DURING
-            {
-              [storedAppinfoLock breakLock];
-            }
-          NS_HANDLER
-            {
-            }
-          NS_ENDHANDLER
-            }
-    
-    for (sleeps = 0; sleeps < 10; sleeps++) {
-	    if ([storedAppinfoLock tryLock] == YES) {
-	      break;
-	    }
-
-	    usleep(100000); // 0.1 seconds
-	  }
-
-    if (sleeps >= 10) {
+      RELEASE (arp);
       return;
-	  }
-  }
+    }
 
   if ([fm isReadableFileAtPath: storedAppinfoPath]) {
     runningInfo = [NSMutableDictionary dictionaryWithContentsOfFile: storedAppinfoPath];
@@ -2036,27 +1969,11 @@
   return apphidden;
 }
 
-- (BOOL)gwlaunched
-{
-  return (task != nil);
-}
-
 - (BOOL)isRunning
 {
   /* For X11 apps, check if the process still exists by PID */
   if (isX11App) {
-    if (identifier) {
-      pid_t pid = (pid_t)[identifier intValue];
-      if (pid > 0) {
-#ifdef _WIN32
-        return GWWin32ProcessIsAlive(pid);
-#else
-        int result = kill(pid, 0);
-        return (result == 0 || errno == EPERM);
-#endif
-      }
-    }
-    return NO;
+    return GWProcessIsAlive((pid_t)[identifier intValue]);
   }
   
   /* For GNUstep apps, check if we have a DO connection */
@@ -2074,19 +1991,7 @@
   }
   
   /* Check by PID as a last resort */
-  if (identifier) {
-    pid_t pid = (pid_t)[identifier intValue];
-    if (pid > 0) {
-#ifdef _WIN32
-      return GWWin32ProcessIsAlive(pid);
-#else
-      int result = kill(pid, 0);
-      return (result == 0 || errno == EPERM);
-#endif
-    }
-  }
-  
-  return NO;
+  return GWProcessIsAlive((pid_t)[identifier intValue]);
 }
 
 - (void)terminateApplication 
@@ -2109,33 +2014,6 @@
   } else { 
     /* if the app has no DO connection */
     [gw applicationTerminated: self];
-  }
-}
-
-- (void)terminateTask 
-{
-  if (isX11App && identifier) {
-    /* For X11 apps, send SIGTERM to the process */
-    pid_t pid = (pid_t)[identifier intValue];
-    if (pid > 0) {
-#ifdef _WIN32
-      GWWin32TerminateProcess(pid);
-#else
-      kill(pid, SIGTERM);
-#endif
-    }
-    return;
-  }
-  
-  if (task && [task isRunning]) {
-    NS_DURING
-      {
-    [task terminate];      
-      }
-    NS_HANDLER
-      {
-      }
-    NS_ENDHANDLER
   }
 }
 
@@ -2185,24 +2063,12 @@
 
 #if defined(__linux__)
   {
-    char link[64];
-    char exe[PATH_MAX];
-    ssize_t len;
-    NSString *exePath;
+    NSString *exePath = [GWProcessOwnership executablePathOfProcess: pid];
     NSString *dir;
 
-    snprintf(link, sizeof(link), "/proc/%d/exe", (int)pid);
-    len = readlink(link, exe, sizeof(exe) - 1);
-    if (len <= 0)
-      {
-        return NO;    /* process is gone */
-      }
-    exe[len] = '\0';
-
-    exePath = [NSString stringWithUTF8String: exe];
     if (exePath == nil)
       {
-        return NO;
+        return NO;    /* process is gone */
       }
 
     dir = [path stringByStandardizingPath];
@@ -2240,20 +2106,7 @@
 	  }
   
     app = [self _boundedRootProxyForRegisteredName: name host: host];
-
-    if (app) {
-      NSConnection *c = [app connectionForProxy];
-
-	    [nc addObserver: self
-	           selector: @selector(connectionDidDie:)
-		             name: NSConnectionDidDieNotification
-		           object: c];
-      
-      application = app;
-      RETAIN (application);
-      ASSIGN (conn, c);
-      
-    } else {
+    if (app == nil) {
       if ((task == nil || [task isRunning] == NO)) {
         DESTROY (task);
         return;
@@ -2262,16 +2115,17 @@
       // Non-blocking: try once quickly without UI, then return.
       GWProcessStartupRunLoop(0.05);
       app = [self _boundedRootProxyForRegisteredName: name host: host];
-      if (app) {
-        NSConnection *c = [app connectionForProxy];
-        [nc addObserver: self
-               selector: @selector(connectionDidDie:)
-                   name: NSConnectionDidDieNotification
-                 object: c];
-        application = app;
-        RETAIN (application);
-        ASSIGN (conn, c);
-      }
+    }
+    if (app) {
+      NSConnection *c = [app connectionForProxy];
+
+      [nc addObserver: self
+             selector: @selector(connectionDidDie:)
+                 name: NSConnectionDidDieNotification
+               object: c];
+      application = app;
+      RETAIN (application);
+      ASSIGN (conn, c);
     }
   }
 }

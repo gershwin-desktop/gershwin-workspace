@@ -67,8 +67,6 @@
   
   FSNTextCell *label;
   NSRect labelRect;
-  BOOL drawLabelBackground;
-  NSColor *labelFrameColor;
   FSNTextCell *infolabel;
   NSRect infoRect;
   FSNInfoType showType;
@@ -78,6 +76,8 @@
   BOOL isSelected;
   BOOL selectable;
   BOOL suppressSelectionDrawing;
+  /* Drawing the picture that travels with the pointer (-dragLookImage). */
+  BOOL drawsDragLook;
   /* The label colors in force while the selection is drawn inactive (grey),
    * when the text is drawn dark; saved to put back when it is active again. */
   BOOL labelColorOverridden;
@@ -188,8 +188,12 @@
 - (void)setDropHighlighted:(BOOL)flag;
 
 /* The picture of the icon that travels with the pointer while it is
- * dragged - full image, name on a solid plate, no selection plate. */
+ * dragged: the icon, and its name on the selection plate. */
 - (NSImage *)dragLookImage;
+
+/* Draws that picture into the current context, its bounds at the origin,
+ * at whatever pixel density the context has. */
+- (void)drawDragLook;
 
 - (void)tile;
 
@@ -320,6 +324,13 @@
   NSView <FSNodeRepContainer> *container;
 }  
 
+/* A borderless, centered, not yet editable name field drawn in the
+ * colors of the view it edits names in. */
+- (instancetype)initWithDelegate:(id)delegate
+                            font:(NSFont *)font
+                 backgroundColor:(NSColor *)backColor
+                       textColor:(NSColor *)textColor;
+
 - (void)setNode:(FSNode *)anode 
     stringValue:(NSString *)str;
 
@@ -327,5 +338,11 @@
 
 
 @end
+
+/* Hides or shows icon where it stands, with the label view that shows its
+   name when it is the one selected icon (-[FSNIconsView
+   setRep:hiddenForFlight:]): hidden alone, the icon would leave its name
+   behind. */
+void FSNIconSetHidden(FSNIcon *icon, BOOL hidden);
 
 #endif // FSN_ICON_H

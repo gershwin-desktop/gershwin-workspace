@@ -36,18 +36,8 @@
 
 typedef BOOL (^GWDialogValidator)(NSString *editText);
 
-@interface GWDialogView : NSView
-{
-  BOOL useSwitch;
-}
-
-- (id)initWithFrame:(NSRect)frameRect useSwitch:(BOOL)aBool;
-
-@end
-
 @interface GWDialog : NSWindow
 {
-  GWDialogView *dialogView;
   NSTextField *titleField;
   CompletionField *editField;
   NSButton *switchButt;
@@ -68,14 +58,16 @@ typedef BOOL (^GWDialogValidator)(NSString *editText);
 /* What the field suggests while the user types (see CompletionField.h). */
 - (void)setCompletionKind:(NSInteger)kind;
 
-- (NSControlStateValue)switchButtonState;
-
 - (void)setValidator:(GWDialogValidator)aValidator;
-
-- (void)shakeWindow;
 
 - (void)buttonAction:(id)sender;
 
+@end
+
+/* Refusing typed input shakes the window, like a head shake, instead of
+ * putting up another alert on top of the dialog. */
+@interface NSWindow (GWShake)
+- (void)shakeWindow;
 @end
 
 #endif // DIALOGS_H

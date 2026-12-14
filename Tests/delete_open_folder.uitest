@@ -1,0 +1,34 @@
+#!/usr/bin/env run_uitest
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# A folder deleted by another program while a spatial window shows it, with
+# items selected, closes its window and Workspace keeps running. Workspace
+# used to crash: the window was freed while it still updated its selection
+# for the files that went first.
+#
+# Leaves the computer as it was found: the scratch folder is removed and its
+# window closes with it.
+#
+# Run with: run_uitest Tests/delete_open_folder.uitest
+activate application "Workspace"
+
+shell "rm -rf /tmp/uitest-delete-${home} && mkdir -p /tmp/uitest-delete-${home} && touch /tmp/uitest-delete-${home}/a /tmp/uitest-delete-${home}/b"
+
+select menu "Go/Go to Folder..."
+wait until modal
+type "/tmp/uitest-delete-${home}"
+press Return
+wait until window "uitest-delete-${home}" timeout 15s
+select menu "View/View Behavior/Spatial"
+wait until "b" in window "uitest-delete-${home}"
+select menu "Edit/Select All"
+select menu "File/Duplicate"
+wait until "b copy" in window "uitest-delete-${home}" timeout 15s
+
+shell "rm -rf /tmp/uitest-delete-${home}"
+wait until not exists window "uitest-delete-${home}" timeout 15s
+
+# Still running and answering.
+select menu "Go/Go to Folder..."
+wait until modal
+press Escape

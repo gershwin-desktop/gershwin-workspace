@@ -8,14 +8,8 @@
  */
 
 #import "GWVolumeID.h"
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
+#import "FSNMountTable.h"
+#import "GWFileSystemPath.h"
 
 #ifdef _WIN32
 /* Windows (MinGW): no statfs() and no mount table.  Provide an inert
@@ -48,9 +42,6 @@ static int getmntinfo(struct statfs **mntbufp, int flags)
 #elif defined(__linux__)
 #import <sys/statfs.h>
 #import <mntent.h>       /* getmntent / setmntent — portable mount table */
-#ifndef _PATH_MOUNTED
-#define _PATH_MOUNTED "/etc/mtab"
-#endif
 #else
 /* BSDs and macOS: struct statfs via <sys/param.h> + <sys/mount.h>;
  * getmntinfo() enumerates the mount table. */
@@ -109,19 +100,28 @@ static NSMutableDictionary *sVolumeIDCache = nil;
 /* ------------------------------------------------------------------ */
 
 /**
- * Read every entry of the mount table at @p tablePath (Linux: getmntent;
- * nil means the live table, GW_LIVE_MOUNT_TABLE) or of the live kernel
- * table (BSDs: getmntinfo, @p tablePath ignored - there is no on-disk file
- * to point it at there). Returns one { mountPoint, source, fsType }
+ * Read every entry of the mount table in the file at @p tablePath, or with
+ * NULL of the live table (getmntent on GW_LIVE_MOUNT_TABLE on Linux,
+ * getmntinfo on the BSDs). Returns one { mountPoint, source, fsType }
  * dictionary per entry, or nil if the table could not be opened. Never
  * calls statfs/statvfs/stat/access on any of the mount points it lists -
  * it only reads the table itself.
  */
 static NSArray *allMountEntries(const char *tablePath)
 {
+  /* A table given as a file reads the same on every system; the BSDs have
+   * none of their own, only getmntinfo below. */
+  if (tablePath != NULL)
+    {
+      NSString *text = [NSString stringWithContentsOfFile:
+                                   [NSString stringWithUTF8String: tablePath]
+                                                 encoding: NSUTF8StringEncoding
+                                                    error: NULL];
+
+      return text ? FSNMountEntriesInTable (text) : nil;
+    }
 #if defined(__linux__)
-  const char *path = tablePath ? tablePath : GW_LIVE_MOUNT_TABLE;
-  FILE *mt = setmntent(path, "r");
+  FILE *mt = setmntent(GW_LIVE_MOUNT_TABLE, "r");
   if (mt == NULL) return nil;
 
   NSMutableArray *entries = [NSMutableArray array];
@@ -171,16 +171,7 @@ static NSDictionary *mountInfoForPath(NSString *path)
   if (cpath == NULL) return nil;
   size_t plen = strlen(cpath);
 
-  /* Existing per-path lookups have always read /etc/mtab (_PATH_MOUNTED) on
-   * Linux; kept exactly as before so this refactor changes no behavior
-   * here, only removes the duplicated getmntent loop. */
-  NSArray *entries = allMountEntries(
-#if defined(__linux__)
-    _PATH_MOUNTED
-#else
-    NULL
-#endif
-  );
+  NSArray *entries = allMountEntries(NULL);
   if (entries == nil) return nil;
 
   NSString *bestMount = nil, *bestSource = nil, *bestType = nil;
@@ -462,20 +453,6 @@ static NSString *resolvedPath(NSString *path)
   return NO;
 }
 
-+ (BOOL)isReadOnlyVolume:(NSString *)path
-{
-  if (!path) return NO;
-
-  NSString *resolved = [[path stringByStandardizingPath] stringByResolvingSymlinksInPath];
-  if (!resolved) resolved = path;
-
-  struct statfs buf;
-  if (statfs([resolved UTF8String], &buf) != 0) return NO;
-
-  /* On Linux, MS_RDONLY is bit 0 of f_flags */
-  return (buf.f_flags & 1) != 0;
-}
-
 + (NSString *)filesystemTypeForPath:(NSString *)path
 {
   if (!path) return nil;
@@ -517,11 +494,6 @@ static NSString *resolvedPath(NSString *path)
   return [mi objectForKey:@"mountPoint"];
 }
 
-+ (void)flushCache
-{
-  [sVolumeIDCache removeAllObjects];
-}
-
 + (NSArray *)mountedFilesystemsFromTable:(NSString *)tablePath
 {
   const char *cpath = tablePath ? GW_FSREP(tablePath) : NULL;
@@ -548,6 +520,36 @@ static NSString *resolvedPath(NSString *path)
         }
     }
   return gone;
+}
+
++ (NSDictionary *)mountEntryAtPath:(NSString *)path inMounts:(NSArray *)mounts
+{
+  NSDictionary *entry;
+
+  for (entry in mounts) {
+    if ([[entry objectForKey: @"mountPoint"] isEqualToString: path]) {
+      return entry;
+    }
+  }
+  return nil;
+}
+
++ (BOOL)isFUSEFilesystemType:(NSString *)fsType subtype:(NSString *)subtype
+{
+  NSRange dot = [fsType rangeOfString: @"."];
+  NSString *kind;
+  NSString *served;
+
+  if (dot.location == NSNotFound) {
+    return NO;
+  }
+  kind = [fsType substringToIndex: dot.location];
+  served = [fsType substringFromIndex: NSMaxRange(dot)];
+  if (([kind isEqualToString: @"fuse"] || [kind isEqualToString: @"fusefs"]) == NO
+      || [served length] == 0) {
+    return NO;
+  }
+  return subtype == nil || [served isEqualToString: subtype];
 }
 
 + (BOOL)waitUntilUnmounted:(NSString *)path within:(NSTimeInterval)limit

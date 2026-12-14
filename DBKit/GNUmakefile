@@ -10,16 +10,23 @@ libDBKit_OBJC_FILES = \
 DBKBTree.m \
 DBKBTreeNode.m \
 DBKFreeNodesPage.m \
+DBKRecordsFile.m \
 DBKFixLenRecordsFile.m \
 DBKVarLenRecordsFile.m \
-DBKPathsTree.m
+DBKPathsTree.m \
+DBKDaemon.m \
+DBKIndexingDefaults.m
 
 libDBKit_HEADER_FILES = \
 DBKBTree.h \
 DBKBTreeNode.h \
+DBKRecordsFile.h \
 DBKFixLenRecordsFile.h \
 DBKVarLenRecordsFile.h \
-DBKPathsTree.h
+DBKPathsTree.h \
+DBKDaemon.h \
+DBKDaemonProtocols.h \
+DBKIndexingDefaults.h
 
 libDBKit_HEADER_FILES_DIR = .
 libDBKit_HEADER_FILES_INSTALL_DIR=DBKit

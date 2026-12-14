@@ -69,14 +69,6 @@
                        error:(NSError **)error;
 
 /**
- * Same for a whole tree: the item itself and everything below it.
- * Sidecar files inside the tree were already copied as ordinary files.
- */
-- (BOOL)copyMetadataOfTreeAtPath:(NSString *)srcPath
-                          toPath:(NSString *)dstPath
-                           error:(NSError **)error;
-
-/**
  * Copy an item and its metadata (see above), sidecar included.  Returns NO
  * when the copy itself failed; the handler has been told.  Returns YES when
  * the copy was made; then *metadataError is set if the metadata could not be

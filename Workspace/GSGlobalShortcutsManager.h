@@ -117,11 +117,6 @@
  */
 - (void)reEnableAllShortcuts:(NSNotification *)notification;
 
-/**
- * Check if a shortcut is already taken
- */
-- (BOOL)isShortcutAlreadyTaken:(NSString *)keyCombo;
-
 @end
 
 #endif

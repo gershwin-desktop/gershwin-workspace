@@ -49,8 +49,7 @@ static NSString *nibName = @"IconsPref";
   
   if (self) {  
   
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
-    } else {  
+		if ([NSBundle loadNibNamed: nibName owner: self]) {  
       NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults]; 
 
       RETAIN (prefbox);

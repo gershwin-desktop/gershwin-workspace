@@ -10,6 +10,7 @@
 #import "GWTrashFlight.h"
 #import "GWTrashFlightPath.h"
 #import "FSNFunctions.h"
+#import "FSNIconDragSession.h"
 
 /* Roughly what "0.45 s" and "a few tens of milliseconds" ask for; kept as
  * named constants rather than literals scattered through the timer code. */
@@ -39,6 +40,68 @@ static const NSTimeInterval GWTrashFlightTickInterval = 1.0 / 60.0;
 }
 @end
 
+
+/* What GWDrawFlightIcons needs: each icon's picture and its rect on the
+   screen, and the screen rect the frame covers. */
+typedef struct
+{
+  NSArray *rects;
+  NSArray *images;
+  NSRect covered;
+} GWTrashFlightFrame;
+
+/* Draws every icon of the frame, in points, where it stands within the
+   rect the frame covers. */
+static void GWDrawFlightIcons(void *info)
+{
+  GWTrashFlightFrame *f = info;
+  NSUInteger i;
+
+  for (i = 0; i < [f->rects count]; i++)
+    {
+      NSRect r = [[f->rects objectAtIndex: i] rectValue];
+
+      [[f->images objectAtIndex: i]
+        drawInRect: NSMakeRect (r.origin.x - f->covered.origin.x,
+                                r.origin.y - f->covered.origin.y,
+                                r.size.width, r.size.height)
+          fromRect: NSZeroRect
+         operation: NSCompositeSourceOver
+          fraction: 1.0];
+    }
+}
+
+/* The screen rect a frame of the flight covers: the icons' rect and, like
+   the picture of dragged icons, a clear border around them (see
+   FSNDragImageMargin). */
+static NSRect GWTrashFlightFrameRect(NSRect icons)
+{
+  return NSInsetRect (icons, -FSNDragImageMargin, -FSNDragImageMargin);
+}
+
+/* One frame of the flight: the icons at rects, which together cover the
+   screen rect icons, as a picture of GWTrashFlightFrameRect(icons) at scale
+   device pixels per point.  Composited, the window is not opaque and
+   blends the icons' soft edges as they are; otherwise it is cut to a
+   shape, every pixel shown or not (FSNShapeableImage). */
+static NSImage *GWTrashFlightFrameImage(NSArray *rects, NSArray *images, NSRect icons,
+                                        CGFloat scale, BOOL composited)
+{
+  NSRect covered = GWTrashFlightFrameRect (icons);
+  GWTrashFlightFrame frame = { rects, images, covered };
+  NSImage *picture;
+
+  if (composited)
+    return FSNDeviceImage (covered.size, scale, GWDrawFlightIcons, &frame);
+
+  picture = AUTORELEASE ([[NSImage alloc] initWithSize: covered.size]);
+  [picture setBackgroundColor: [NSColor clearColor]];
+  [picture lockFocus];
+  GWDrawFlightIcons (&frame);
+  [picture unlockFocus];
+
+  return FSNShapeableImage (picture, scale);
+}
 
 @interface GWTrashFlight (Private)
 - (void)_tick:(NSTimer *)aTimer;
@@ -206,38 +269,18 @@ static const NSTimeInterval GWTrashFlightTickInterval = 1.0 / 60.0;
                       images:(NSArray *)imgs
                    unionRect:(NSRect)uRect
 {
-  NSImage *picture;
+  NSRect covered = GWTrashFlightFrameRect (uRect);
   NSImage *shaped;
   NSImageView *view;
-  CGFloat scale;
-  NSUInteger i, n = [rects count];
 
   [self _createOverlayWindowIfNeeded];
 
-  picture = AUTORELEASE ([[NSImage alloc] initWithSize: uRect.size]);
-  [picture setBackgroundColor: [NSColor clearColor]];
-  [picture lockFocus];
-  for (i = 0; i < n; i++)
-    {
-      NSRect r = [[rects objectAtIndex: i] rectValue];
-      NSImage *img = [imgs objectAtIndex: i];
-      NSRect local = NSMakeRect (r.origin.x - uRect.origin.x,
-                                 r.origin.y - uRect.origin.y,
-                                 r.size.width, r.size.height);
+  shaped = GWTrashFlightFrameImage (rects, imgs, uRect, [overlay userSpaceScaleFactor],
+                                    FSNCompositingManagerRunning ());
 
-      [img drawInRect: local
-              fromRect: NSZeroRect
-             operation: NSCompositeSourceOver
-              fraction: 1.0];
-    }
-  [picture unlockFocus];
-
-  scale = [overlay userSpaceScaleFactor];
-  shaped = FSNShapeableImage (picture, scale);
-
-  [overlay setFrame: uRect display: NO];
+  [overlay setFrame: covered display: NO];
   view = (NSImageView *)[overlay contentView];
-  [view setFrame: NSMakeRect (0, 0, uRect.size.width, uRect.size.height)];
+  [view setFrame: NSMakeRect (0, 0, covered.size.width, covered.size.height)];
   [view setImage: shaped];
 
   /* Must happen before the first -orderFront: (a window shown unshaped even
@@ -269,7 +312,13 @@ static const NSTimeInterval GWTrashFlightTickInterval = 1.0 / 60.0;
   [overlay setReleasedWhenClosed: NO];
   [overlay setLevel: NSPopUpMenuWindowLevel];
   [overlay setBackgroundColor: [NSColor clearColor]];
+  /* Draws its own transparency, so under a compositor the window server
+     leaves it unshaped and the icons' soft edges are blended with what
+     lies beneath (see GWTrashFlightFrameImage). */
+  [overlay setOpaque: NO];
   [overlay setIgnoresMouseEvents: YES];
+  /* No window manager or shadow for it; see FSNMakeDragImageWindow. */
+  FSNMakeDragImageWindow (overlay);
 
   view = AUTORELEASE ([[NSImageView alloc] initWithFrame: NSMakeRect (0, 0, 1, 1)]);
   [view setImageFrameStyle: NSImageFrameNone];

@@ -25,11 +25,26 @@ static NSMutableArray *commands;
 @implementation RecordingUnmountHelper
 + (BOOL)runCommand:(NSString *)launchPath arguments:(NSArray *)arguments output:(NSString **)output
 {
+  PASS(launchPath != nil, "every command run names its program");
+  if (launchPath == nil) {
+    return NO;
+  }
   [commands addObject:[[NSArray arrayWithObject:launchPath] arrayByAddingObjectsFromArray:arguments]];
   if (output) {
     *output = @"umount: /mnt/busy: target is busy.";
   }
   return NO;
+}
+@end
+
+/* The same on a system without sudo, as the FreeBSD CI machine is. */
+@interface NoSudoUnmountHelper : RecordingUnmountHelper
+@end
+
+@implementation NoSudoUnmountHelper
++ (NSString *)findSudoPath
+{
+  return nil;
 }
 @end
 
@@ -67,6 +82,16 @@ int main(void)
   PASS(done == NO, "a forced unmount that fails is still a failure");
   PASS(anyCommandHas(@"-f"), "a confirmed unmount forces");
   PASS(anyCommandHas(@"-l") == NO, "even a forced unmount never detaches lazily");
+
+  [commands removeAllObjects];
+  error = nil;
+  done = [NoSudoUnmountHelper unmountPath:@"/mnt/busy"
+                               devicePath:nil
+                                    eject:NO
+                                    force:YES
+                                    error:&error];
+  PASS(done == NO, "without sudo a busy volume is still not unmounted");
+  PASS(anyCommandHas(@"-f"), "and a confirmed unmount still forces");
 
   DESTROY(commands);
   [arp release];

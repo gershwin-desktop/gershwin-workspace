@@ -56,12 +56,6 @@
 + (BOOL)isNetworkMount:(NSString *)path;
 
 /**
- * Return YES if @p path resides on a read-only volume.
- * Checks statfs f_flags & MS_RDONLY (Linux) or MNT_RDONLY (BSD).
- */
-+ (BOOL)isReadOnlyVolume:(NSString *)path;
-
-/**
  * Return the filesystem type name (e.g. @"ext4", @"nfs", @"fuseblk").
  * Uses statfs f_type mapped to well-known magic numbers.
  */
@@ -77,11 +71,6 @@
  * Return the mount point for the volume containing @p path.
  */
 + (NSString *)mountPointForPath:(NSString *)path;
-
-/**
- * Flush the in-process volume-ID cache (useful when volumes change).
- */
-+ (void)flushCache;
 
 /**
  * Enumerate the whole mount table without statting any mount point: one
@@ -109,5 +98,14 @@
  * @p path; YES once it does. Reads the table only, so a mount whose server
  * has gone cannot hang it. */
 + (BOOL)waitUntilUnmounted:(NSString *)path within:(NSTimeInterval)limit;
+
+/** The entry of @p mounts (as +mountedFilesystems gives them) whose mount
+ * point is @p path, nil when @p path is not a mount point there. */
++ (NSDictionary *)mountEntryAtPath:(NSString *)path inMounts:(NSArray *)mounts;
+
+/** Whether a mount table's file system type is FUSE serving @p subtype
+ * ("sshfs"): "fuse.sshfs" on Linux, "fusefs.sshfs" on FreeBSD. With a nil
+ * subtype, any FUSE file system that names what serves it. */
++ (BOOL)isFUSEFilesystemType:(NSString *)fsType subtype:(NSString *)subtype;
 
 @end

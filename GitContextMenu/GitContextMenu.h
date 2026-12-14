@@ -16,6 +16,14 @@
  * a .git directory), and offers "Initialize Repository Here" / "Clone..." on
  * plain folders.  A small badge marks git-repository folders.  All git
  * knowledge lives here; nothing git-related exists in Workspace or FSNode. */
+/* The connection to fswatcher: none, being made (fswatcher is polled for
+ * while it starts), or made. */
+typedef enum {
+  GitWatcherDisconnected,
+  GitWatcherConnecting,
+  GitWatcherConnected
+} GitWatcherState;
+
 @interface GitContextMenu : NSObject <GWorkspaceExtension>
 {
   NSImage *gitBadge;
@@ -56,10 +64,10 @@
    * the same repo) and dirRepoRoots maps it back to the repo root it belongs
    * to.  Guarded by watchLock. */
   id fswatcher;
-  BOOL fswatcherConnected;
-  BOOL fswatcherConnecting;
-  BOOL fswatcherLaunched;
-  NSInteger fswatcherAttempts;
+  GitWatcherState watcherState;
+  /* The polls of the current attempt to connect; fswatcher is launched
+     before the second. */
+  NSInteger watcherPolls;
   NSMutableDictionary *repoRefcounts;
   NSMutableDictionary *watchedPaths;
   NSMutableDictionary *dirRepoRoots;

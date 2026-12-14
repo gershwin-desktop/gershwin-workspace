@@ -129,9 +129,9 @@ extern const NSTimeInterval FSNTypeSelectTimeout;
  * row with Down and its last row with Up. */
 - (BOOL)moveInDirection:(FSNSelectionDirection)direction extend:(BOOL)extend;
 
-/* Option-Up and Option-Down in a list. */
-- (BOOL)selectFirstItem;
-- (BOOL)selectLastItem;
+/* Up and Down in a list or browser column: a row on, or with Option
+ * ("toEnd") the first or the last row. */
+- (BOOL)moveVerticallyUp:(BOOL)up toEnd:(BOOL)toEnd extend:(BOOL)extend;
 
 /* Typed characters select the first item whose name starts with all the
  * characters typed less than FSNTypeSelectTimeout apart, ignoring case;

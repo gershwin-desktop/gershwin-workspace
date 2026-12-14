@@ -10,8 +10,7 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 #
 SUBPROJECTS = MDKit \
               gmds \
-	      Preferences \
-	      MDFinder
+	      Preferences
 
 include GNUmakefile.preamble
 

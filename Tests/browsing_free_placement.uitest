@@ -1,0 +1,54 @@
+#!/usr/bin/env run_uitest
+# Icons can be placed freely in a browsing window in icon view, as in a
+# spatial one: the folder keeps where an icon was dropped, in its .DS_Store,
+# and shows it there again when the window comes back to it.
+#
+# The fixture starts all icons in the top row, and the drag moves one of them
+# well below it, so the place kept for it must be lower than the place of an
+# icon that stayed.  The window then goes into a subfolder and back, which
+# lays the folder out again from what was kept.
+#
+# Leaves the computer as it was found: the default viewer type is set back to
+# Spatial, the scratch folder is removed and the window is closed.
+#
+# Run with: run_uitest Tests/browsing_free_placement.uitest
+activate application "Workspace"
+
+# Self-healing start: a run that stopped half way leaves its window open.
+if window "Free"
+  close window "Free"
+  wait until not exists window "Free"
+end
+
+select menu "View/View Behavior/Set Browsing as Default"
+
+shell "rm -rf /tmp/uitest-free-${home} && mkdir -p /tmp/uitest-free-${home}/Free/Sub && touch /tmp/uitest-free-${home}/Free/moved.txt /tmp/uitest-free-${home}/Free/stays.txt"
+
+select menu "Go/Go to Folder..."
+wait until modal
+type "/tmp/uitest-free-${home}/Free"
+press Return
+wait until window "Free" timeout 15s
+select menu "View/as Icons"
+wait until "moved.txt" in window "Free" timeout 5s
+wait until "stays.txt" in window "Free"
+
+drag "moved.txt" in window "Free" by 40 120
+assert not exists modal
+
+# y counts from the top in a .DS_Store.
+shell "cd /tmp/uitest-free-${home}/Free && moved=$(dsutil get-pos .DS_Store moved.txt | awk -F '[(,)]' '/coordinates/ { print $3 + 0 }') && stays=$(dsutil get-pos .DS_Store stays.txt | awk -F '[(,)]' '/coordinates/ { print $3 + 0 }') && test \"$moved\" -gt $((stays + 60))"
+
+# Coming back reads the place again; the icon is still there to be found.
+doubleclick "Sub" in window "Free"
+wait until window "Sub" timeout 10s
+select menu "Go/Back"
+wait until window "Free" timeout 10s
+wait until "moved.txt" in window "Free" timeout 5s
+
+close window "Free"
+wait until not exists window "Free"
+select menu "View/View Behavior/Set Spatial as Default"
+shell "rm -rf /tmp/uitest-free-${home}"
+
+log "an icon dropped in a browsing window stays where it was put"

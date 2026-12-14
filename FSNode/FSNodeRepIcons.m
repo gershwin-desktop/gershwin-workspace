@@ -36,62 +36,13 @@
 #import "GWThumbnailImage.h"
 #import "GWThumbnailPNG.h"
 #import "FSNFunctions.h"
+#import "FSNBitmap.h"
 #import "FSNMetadataProvider.h"
 #import "GSIconFamily.h"
 #import "FSNAliasFile.h"
+#import "FSNMountTable.h"
 
-/*
- *****************************************************************************
- * lighter icons lookup table
- *****************************************************************************
-  
-  to regenerate it, define the gamma (HLGH) and put this somewere:
-  
-  {
-    #define HLGH 1.5
-    unsigned i, line = 1;
-
-    printf("static unsigned char lighterLUT[256] = { \n");
-     
-    for (i = 1; i <= 256; i++) {
-      printf("%d", (unsigned)floor(255 * pow(((float)i / 256.0f), 1 / HLGH)));
-      if (i < 256) printf(", ");
-      if (!(line % 16)) printf("\n  ");
-      line++;
-    }
-    
-    printf("};\n");
-    fflush(stdout);       
-  }  
-*/
-
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
-
-static unsigned char lighterLUT[256] = { 
-  6, 10, 13, 15, 18, 20, 23, 25, 27, 29, 31, 33, 34, 36, 38, 40, 
-  41, 43, 45, 46, 48, 49, 51, 52, 54, 55, 56, 58, 59, 61, 62, 63, 
-  65, 66, 67, 68, 70, 71, 72, 73, 75, 76, 77, 78, 80, 81, 82, 83, 
-  84, 85, 86, 88, 89, 90, 91, 92, 93, 94, 95, 96, 98, 99, 100, 101, 
-  102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 
-  118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 127, 128, 129, 130, 131, 132, 
-  133, 134, 135, 136, 137, 138, 138, 139, 140, 141, 142, 143, 144, 145, 146, 146, 
-  147, 148, 149, 150, 151, 152, 153, 153, 154, 155, 156, 157, 158, 158, 159, 160, 
-  161, 162, 163, 163, 164, 165, 166, 167, 168, 168, 169, 170, 171, 172, 172, 173, 
-  174, 175, 176, 176, 177, 178, 179, 180, 180, 181, 182, 183, 184, 184, 185, 186, 
-  187, 187, 188, 189, 190, 191, 191, 192, 193, 194, 194, 195, 196, 197, 197, 198, 
-  199, 200, 200, 201, 202, 203, 203, 204, 205, 206, 206, 207, 208, 209, 209, 210, 
-  211, 211, 212, 213, 214, 214, 215, 216, 217, 217, 218, 219, 219, 220, 221, 222, 
-  222, 223, 224, 224, 225, 226, 226, 227, 228, 229, 229, 230, 231, 231, 232, 233, 
-  233, 234, 235, 236, 236, 237, 238, 238, 239, 240, 240, 241, 242, 242, 243, 244, 
-  244, 245, 246, 246, 247, 248, 248, 249, 250, 250, 251, 252, 253, 253, 254, 255
-  };
+#import "GWFileSystemPath.h"
 
 /*
  *****************************************************************************
@@ -304,6 +255,39 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   return FSNLinkBadgedImage(base);
 }
 
+/* For .app directories that aren't valid applications (missing
+ * Resources/Info.plist or Resources/Info-gnustep.plist, or containing a
+ * GNUmakefile), a folder icon instead of the application icon that
+ * NSWorkspace would return. */
+- (NSImage *)plainFolderIconForPath:(NSString *)path
+{
+  NSWorkspace *ws = [NSWorkspace sharedWorkspace];
+
+  if ([[path pathExtension] isEqualToString: @"app"])
+    {
+      return [ws iconForFile: [path stringByDeletingLastPathComponent]];
+    }
+  return [ws iconForFile: path];
+}
+
+/* NSWorkspace gives plain folders one of a few named images, the same one
+ * for most of them. Keyed by that name they share one cache entry; keyed
+ * by path, a folder of many folders filled the cache with copies of one
+ * icon and pushed out every other. An unnamed image, such as one for the
+ * folder's extension, is keyed by the folder's path. */
+- (NSString *)cacheKeyForFolderIcon:(NSImage *)icon
+                               path:(NSString *)path
+                             isLink:(BOOL)isLink
+{
+  NSString *name = [icon name];
+
+  if (name == nil)
+    {
+      return path;
+    }
+  return [NSString stringWithFormat: @"folder:%@%@", name, isLink ? @":link" : @""];
+}
+
 - (NSImage *)iconOfSize:(int)size 
                 forNode:(FSNode *)node
 {
@@ -424,8 +408,9 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	    }
 	  else
 	    {
-	      /* we may have more than one folder icon */
-	      key = nodepath;
+	      baseIcon = [self plainFolderIconForPath: nodepath];
+	      key = [self cacheKeyForFolderIcon: baseIcon path: nodepath
+                                         isLink: [node isLink]];
 	    }
 	}
       else
@@ -471,24 +456,7 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	    {
               if (baseIcon == nil)
                 {
-                  /* For .app directories that aren't valid applications
-                   * (missing Resources/Info.plist or
-                   * Resources/Info-gnustep.plist, or containing a
-                   * GNUmakefile), use a folder icon instead of the
-                   * application icon that NSWorkspace would return. */
-                  if ([[nodepath pathExtension] isEqualToString: @"app"] && ![node isApplication])
-                    {
-                      NSString *parentPath = [nodepath stringByDeletingLastPathComponent];
-                      baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: parentPath];
-                    }
-                  else
-                    {
-                      baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: nodepath];
-                    }
-                }
-
-              if (baseIcon == nil)
-                {
+                  baseIcon = [[NSWorkspace sharedWorkspace] iconForFile: nodepath];
                 }
 
               if (baseIcon != nil)
@@ -618,9 +586,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 	}      
     }      
 
-  if (icon == nil)
-    {
-    }
 
   /* Overlay a git-repository badge (the git logo) when the decoration
    * delegate supplies one.  This covers every icon size and every view
@@ -642,12 +607,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
     }
 
   return icon;
-}
-
-- (NSImage *)selectedIconOfSize:(int)size 
-                        forNode:(FSNode *)node
-{
-  return [self darkerIcon: [self iconOfSize: size forNode: node]];
 }
 
 - (NSImage *)cachedIconOfSize:(int)size 
@@ -692,11 +651,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   [iconsCache setObject: dict forKey: key];
   
   return [self cachedIconOfSize: size forKey: key];
-}
-
-- (void)removeCachedIconsForKey:(NSString *)key
-{
-  [iconsCache removeObjectForKey: key];
 }
 
 - (NSImage *)multipleSelectionIconOfSize:(int)size
@@ -840,215 +794,6 @@ FSNodeRepApplicationIconSource(NSString *appPath)
   return AUTORELEASE (newIcon);  
 }
 
-/*
-// using nearest neighbour algorithm
-
-#define MIX_LIM 16
-
-- (NSImage *)resizedIcon:(NSImage *)icon 
-                  ofSize:(int)size
-{
-  CREATE_AUTORELEASE_POOL(arp);
-  NSData *tiffdata = [icon TIFFRepresentation];
-  NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData: tiffdata];
-  int spp = [rep samplesPerPixel];
-  int bitsPerPixel = [rep bitsPerPixel];
-  int bpp = bitsPerPixel / 8;
-  NSImage *newIcon = nil;
-
-	if (((spp == 3) && (bitsPerPixel == 24)) 
-        || ((spp == 4) && (bitsPerPixel == 32))
-        || ((spp == 1) && (bitsPerPixel == 8))
-        || ((spp == 2) && (bitsPerPixel == 16))) {
-    NSSize icnsize = [icon size];
-    float fact = (icnsize.width >= icnsize.height) ? (icnsize.width / size) : (icnsize.height / size);
-    NSSize newsize = NSMakeSize(floor(icnsize.width / fact + 0.5), floor(icnsize.height / fact + 0.5));	
-    float xratio = icnsize.width / newsize.width;
-    float yratio = icnsize.height / newsize.height;
-    BOOL hasAlpha = [rep hasAlpha];
-    BOOL isColor = hasAlpha ? (spp > 2) : (spp > 1);
-    NSString *colorSpaceName = isColor ? NSCalibratedRGBColorSpace : NSCalibratedWhiteColorSpace;      
-    NSBitmapImageRep *newrep;
-    unsigned char *srcData;
-    unsigned char *dstData;    
-    unsigned x, y;
-
-    newIcon = [[NSImage alloc] initWithSize: newsize];
-
-    newrep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                pixelsWide: (int)newsize.width
-                                pixelsHigh: (int)newsize.height
-                                bitsPerSample: 8
-                                samplesPerPixel: (isColor ? 4 : 2)
-                                hasAlpha: YES
-                                isPlanar: NO
-                                colorSpaceName: colorSpaceName
-                                bytesPerRow: 0
-                                bitsPerPixel: 0];
-
-    [newIcon addRepresentation: newrep];
-    RELEASE (newrep); 
-
-    srcData = [rep bitmapData];
-    dstData = [newrep bitmapData];
-
-    for (y = 0; y < (int)(newsize.height); y++) {
-      int px[2], py[2]; 
-
-      py[0] = floor(y * yratio);
-      py[1] = ceil((y + 1) * yratio);
-      py[1] = ((py[1] > icnsize.height) ? (int)(icnsize.height) : py[1]);
-
-      for (x = 0; x < (int)(newsize.width); x++) {
-        int expos = (int)(bpp * (floor(y * yratio) * icnsize.width + floor(x * xratio)));        
-        unsigned expix[4] = { 0, 0, 0, 0 };      
-        unsigned pix[4] = { 0, 0, 0, 0 };
-        int count = 0;
-        unsigned char c;
-        int i, j;
-
-        expix[0] = srcData[expos];
-        
-        if (isColor) {
-          expix[1] = srcData[expos + 1];
-          expix[2] = srcData[expos + 2];
-          expix[3] = (hasAlpha ? srcData[expos + 3] : 255);
-        } else {
-          expix[1] = (hasAlpha ? srcData[expos + 1] : 255);
-        }
-
-        px[0] = floor(x * xratio);
-        px[1] = ceil((x + 1) * xratio);
-        px[1] = ((px[1] > icnsize.width) ? (int)(icnsize.width) : px[1]);
-
-        for (i = px[0]; i < px[1]; i++) {
-          for (j = py[0]; j < py[1]; j++) {
-            int pos = (int)(bpp * (j * icnsize.width + i));
-
-            pix[0] += srcData[pos];
-
-            if (isColor) {
-              pix[1] += srcData[pos + 1];
-              pix[2] += srcData[pos + 2];
-              pix[3] += (hasAlpha ? srcData[pos + 3] : 255);
-            } else {
-              pix[1] += (hasAlpha ? srcData[pos + 1] : 255);
-            }
-            
-            count++;
-          }
-        }
-
-        c = (unsigned char)(pix[0] / count);
-        *dstData++ = ((abs(c - expix[0]) < MIX_LIM) ? (unsigned char)expix[0] : c);
-        
-        if (isColor) {
-          c = (unsigned char)(pix[1] / count);
-          *dstData++ = ((abs(c - expix[1]) < MIX_LIM) ? (unsigned char)expix[1] : c);
-
-          c = (unsigned char)(pix[2] / count);
-          *dstData++ = ((abs(c - expix[2]) < MIX_LIM) ? (unsigned char)expix[2] : c);
-
-          c = (unsigned char)(pix[3] / count);
-          *dstData++ = ((abs(c - expix[3]) < MIX_LIM) ? (unsigned char)expix[3] : c);
-        
-        } else {
-          c = (unsigned char)(pix[1] / count);
-          *dstData++ = ((abs(c - expix[1]) < MIX_LIM) ? (unsigned char)expix[1] : c);
-        }
-      }
-    }
-
-  } else {
-    NSSize icnsize = [icon size];
-    NSRect srcr = NSMakeRect(0, 0, icnsize.width, icnsize.height);
-    float fact = (icnsize.width >= icnsize.height) ? (icnsize.width / size) : (icnsize.height / size);
-    NSSize newsize = NSMakeSize(floor(icnsize.width / fact + 0.5), floor(icnsize.height / fact + 0.5));	
-    NSRect dstr = NSMakeRect(0, 0, newsize.width, newsize.height);
-    NSBitmapImageRep *rep = nil;
-    
-    newIcon = [[NSImage alloc] initWithSize: newsize];
-    [newIcon lockFocus];
-
-    [icon drawInRect: dstr 
-            fromRect: srcr 
-           operation: NSCompositeSourceOver 
-            fraction: 1.0];
-
-    rep = [[NSBitmapImageRep alloc] initWithFocusedViewRect: dstr];
-    [newIcon addRepresentation: rep];
-    RELEASE (rep);
-    
-    [newIcon unlockFocus];
-  }
-
-  RELEASE (arp);
-
-  return AUTORELEASE (newIcon);  
-}
-*/
-
-- (NSImage *)lighterIcon:(NSImage *)icon
-{
-  CREATE_AUTORELEASE_POOL(arp);
-  NSData *tiffdata = [icon TIFFRepresentation];
-  NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData: tiffdata];
-  int samplesPerPixel = [rep samplesPerPixel];
-  int bitsPerPixel = [rep bitsPerPixel];
-  NSImage *newIcon;
-
-	if (((samplesPerPixel == 3) && (bitsPerPixel == 24)) 
-              || ((samplesPerPixel == 4) && (bitsPerPixel == 32))) {
-    int pixelsWide = [rep pixelsWide];
-    int pixelsHigh = [rep pixelsHigh];
-    int bytesPerRow = [rep bytesPerRow];
-    NSBitmapImageRep *newrep;
-    unsigned char *srcData;
-    unsigned char *dstData;
-    unsigned char *psrc;
-    unsigned char *pdst;
-    unsigned char *limit;
-
-    newIcon = [[NSImage alloc] initWithSize: NSMakeSize(pixelsWide, pixelsHigh)];
-
-    newrep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                pixelsWide: pixelsWide
-                                pixelsHigh: pixelsHigh
-                                bitsPerSample: 8
-                                samplesPerPixel: 4
-                                hasAlpha: YES
-                                isPlanar: NO
-                                colorSpaceName: NSDeviceRGBColorSpace
-                                bytesPerRow: 0
-                                bitsPerPixel: 0];
-
-    [newIcon addRepresentation: newrep];
-    RELEASE (newrep); 
-
-    srcData = [rep bitmapData];
-    dstData = [newrep bitmapData];
-    psrc = srcData;
-    pdst = dstData;
-
-    limit = srcData + pixelsHigh * bytesPerRow;
-
-    while (psrc < limit) {
-      *pdst++ = lighterLUT[*(psrc+0)];  
-      *pdst++ = lighterLUT[*(psrc+1)];  
-      *pdst++ = lighterLUT[*(psrc+2)];  
-      *pdst++ = (bitsPerPixel == 32) ? *(psrc+3) : 255;
-      psrc += (bitsPerPixel == 32) ? 4 : 3;
-    }
-
-  } else {
-    newIcon = [icon copy];
-  }
-
-  RELEASE (arp);
-
-  return [newIcon autorelease];  
-}
-
 - (NSImage *)darkerIcon:(NSImage *)icon
 {
   CREATE_AUTORELEASE_POOL(arp);
@@ -1072,19 +817,9 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 
     newIcon = [[NSImage alloc] initWithSize: NSMakeSize(pixelsWide, pixelsHigh)];
 
-    newrep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                pixelsWide: pixelsWide
-                                pixelsHigh: pixelsHigh
-                                bitsPerSample: 8
-                                samplesPerPixel: 4
-                                hasAlpha: YES
-                                isPlanar: NO
-                                colorSpaceName: NSDeviceRGBColorSpace
-                                bytesPerRow: 0
-                                bitsPerPixel: 0];
+    newrep = FSNRGBABitmap(pixelsWide, pixelsHigh, YES);
 
     [newIcon addRepresentation: newrep];
-    RELEASE (newrep); 
 
     srcData = [rep bitmapData];
     dstData = [newrep bitmapData];
@@ -1221,72 +956,22 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 
 /**
  * Returns a Network icon if the given path is a FUSE network filesystem mount
- * (sshfs, etc.), or nil otherwise. Checks /proc/mounts for the filesystem type.
+ * (sshfs, etc.), or nil otherwise.
  */
 - (NSImage *)networkIconForPath:(NSString *)path
 {
-  if (path == nil) return nil;
+  NSImage *ic;
 
-  NSString *procMounts = @"/proc/mounts";
-  NSString *mountsContent;
-  mountsContent = [NSString stringWithContentsOfFile: procMounts
-                                             encoding: NSUTF8StringEncoding
-                                                error: NULL];
-  if (mountsContent == nil) return nil;
-
-  NSArray *lines = [mountsContent componentsSeparatedByString: @"\n"];
-  for (NSString *line in lines) {
-    if ([line length] == 0) continue;
-    NSArray *parts = [line componentsSeparatedByString: @" "];
-    if ([parts count] < 3) continue;
-    NSString *target = [parts objectAtIndex: 1];
-    if ([target isEqualToString: path]) {
-      NSString *fstype = [parts objectAtIndex: 2];
-      if ([fstype hasPrefix: @"fuse."]) {
-        NSImage *ic = [NSImage imageNamed: @"Network"];
-        if (ic == nil) {
-          ic = [NSImage imageNamed: @"Computer"];
-        }
-        if (ic) {
-          [ic setScalesWhenResized: YES];
-          [ic setSize: NSMakeSize(48, 48)];
-          return ic;
-        }
-      }
-      break;
-    }
+  if (FSNIsNetworkFUSEMount(path, FSNCurrentMountTable()) == NO) {
+    return nil;
   }
-
-  return nil;
+  ic = [NSImage imageNamed: @"Network"];
+  if (ic == nil) {
+    ic = [NSImage imageNamed: @"Computer"];
+  }
+  [ic setScalesWhenResized: YES];
+  [ic setSize: NSMakeSize(48, 48)];
+  return ic;
 }
 
 @end
-
-
-/*
-    // original nearest neighbour algorithm
-    
-    for (y = 0; y < (int)newsize.height; y++) {
-      for (x = 0; x < (int)newsize.width; x++) {
-        int pos = (int)(bpp * (floor(y * yratio) * icnsize.width + floor(x * xratio)));
-
-        *dstData++ = srcData[pos];
-        
-        if (isColor) {
-          *dstData++ = srcData[pos + 1];
-          *dstData++ = srcData[pos + 2];
-        }
-        
-        if (hasAlpha) {
-          if (isColor) {
-            *dstData++ = srcData[pos + 3];
-          } else {
-            *dstData++ = srcData[pos + 1];
-          }
-        } else {
-          *dstData++ = 255;
-        }
-      }
-    }    
-    
-*/    

@@ -22,8 +22,10 @@
  * Foundation, Inc., 31 Milk Street #960789 Boston, MA 02196 USA.
  */
 
-#import "fswatcher-inotify.h"
+#import "fswatcher-descriptor.h"
 #include "config.h"
+#include <sys/types.h>
+#include <sys/inotify.h>
 #include <unistd.h>
 #include <stdint.h>
 
@@ -39,529 +41,108 @@
 
 
 
-static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
-
-static NSString *GWWatchedPathDeleted = @"GWWatchedPathDeleted";
-static NSString *GWFileDeletedInWatchedDirectory = @"GWFileDeletedInWatchedDirectory";
-static NSString *GWFileCreatedInWatchedDirectory = @"GWFileCreatedInWatchedDirectory";
-static NSString *GWWatchedFileModified = @"GWWatchedFileModified";
-static NSString *GWWatchedPathRenamed = @"GWWatchedPathRenamed";
-
-
-@implementation	FSWClientInfo
-
-- (void)dealloc
+@interface FSWatcher ()
 {
-  RELEASE (conn);
-  RELEASE (client);
-  RELEASE (wpaths);
-  [super dealloc];
+  NSMapTable *watchDescrMap;
+
+  NSFileHandle *inotifyHandle;
+  NSMutableData *inotifyPendingData;
+  uint32_t filemask;
+  uint32_t dirmask;
+  NSString *lastMovedPath;
+  uint32_t moveCookie;
 }
 
-- (id)init
-{
-  self = [super init];
-  
-  if (self)
-    {
-      client = nil;
-      conn = nil;
-      wpaths = [[NSCountedSet alloc] initWithCapacity: 1];
-      global = NO;
-    }
-  
-  return self;
-}
+- (Watcher *)watcherWithWatchDescriptor:(int)wd;
 
-- (void)setConnection:(NSConnection *)connection
-{
-	ASSIGN (conn, connection);
-}
+- (void)checkLastMovedPath:(id)sender;
 
-- (NSConnection *)connection
-{
-	return conn;
-}
+- (void)recoverLostEvents;
 
-- (void)setClient:(id <FSWClientProtocol>)clnt
-{
-	ASSIGN (client, clnt);
-}
+- (void)sendBatchedFiles:(NSMutableArray *)files
+             inDirectory:(NSString *)path
+                   event:(NSString *)event;
 
-- (id <FSWClientProtocol>)client
-{
-	return client;
-}
-
-- (void)addWatchedPath:(NSString *)path
-{
-  [wpaths addObject: path];
-}
-
-- (void)removeWatchedPath:(NSString *)path
-{
-  [wpaths removeObject: path];
-}
-
-- (BOOL)isWathchingPath:(NSString *)path
-{
-  return [wpaths containsObject: path];
-}
-
-- (NSSet *)watchedPaths
-{
-  return wpaths;
-}
-
-- (void)setGlobal:(BOOL)value
-{
-  global = value;
-}
-
-- (BOOL)isGlobal
-{
-  return global;
-}
+- (void)inotifyDataReady:(NSNotification *)notif;
 
 @end
+
+
 
 
 @implementation	FSWatcher
 
 - (void)dealloc
 {
-  NSUInteger i;
-
-  for (i = 0; i < [clientsInfo count]; i++)
-    {
-      NSConnection *connection = [[clientsInfo objectAtIndex: i] connection];
-
-      if (connection)
-	{
-	  [nc removeObserver: self
-			name: NSConnectionDidDieNotification
-		      object: connection];
-	}
-    }
-  
-  if (conn) {
-    [nc removeObserver: self
-		              name: NSConnectionDidDieNotification
-		            object: conn];
+  [self stopServingClients];
+  [nc removeObserver: self
+                name: NSFileHandleReadCompletionNotification
+              object: inotifyHandle];
+  if (watchDescrMap) {
+    NSFreeMapTable (watchDescrMap);
   }
-
-  [dnc removeObserver: self];
-  
-  RELEASE (clientsInfo);
-  NSFreeMapTable (watchers);
-  NSFreeMapTable (watchDescrMap);
-  freeTree(includePathsTree);
-  freeTree(excludePathsTree);
-  RELEASE (excludedSuffixes);
-  RELEASE (inotifyHandle);  
+  RELEASE (inotifyHandle);
   RELEASE (inotifyPendingData);
   RELEASE (lastMovedPath);
-  
   [super dealloc];
 }
 
 - (id)init
 {
+  int fd;
+
   self = [super init];
-  
-  if (self)
-    {    
-      int fd;
-
-      fm = [NSFileManager defaultManager];	
-      nc = [NSNotificationCenter defaultCenter];
-      dnc = [NSDistributedNotificationCenter defaultCenter];
-      
-      conn = [NSConnection defaultConnection];
-      [conn setRootObject: self];
-      [conn setDelegate: self];
-    
-      if ([conn registerName: @"fswatcher"] == NO)
-	{
-	  DESTROY (self);
-	  return self;
-	}
-
-      fd = inotify_init();  
-  
-      if (fd == -1)
-	{
-	  DESTROY (self);
-	  return self;  
-	}
-    
-    inotifyHandle = [[NSFileHandle alloc] initWithFileDescriptor: fd 
-                                                  closeOnDealloc: YES];  
-
-    if (inotifyHandle == nil) {
-      close(fd);
-      DESTROY (self);
-      return self;  
-    }
-
-    dirmask = GW_INOTIFY_DIRMASK;
-    filemask = GW_INOTIFY_FILEMASK;
-    lastMovedPath = nil;
-    moveCookie = 0;
-
-    inotifyPendingData = [[NSMutableData alloc] initWithCapacity: 4096];
-  
-    clientsInfo = [NSMutableArray new];    
-    watchers = NSCreateMapTable(NSObjectMapKeyCallBacks,
-	                                        NSObjectMapValueCallBacks, 0);
-                                          
-    watchDescrMap = NSCreateMapTable(NSIntMapKeyCallBacks,
-	                                     NSNonOwnedPointerMapValueCallBacks, 0);
-                                          
-    includePathsTree = newTreeWithIdentifier(@"incl_paths");
-    excludePathsTree = newTreeWithIdentifier(@"excl_paths");
-    excludedSuffixes = [[NSMutableSet alloc] initWithCapacity: 1];
-    
-    [self setDefaultGlobalPaths];
-
-    [nc addObserver: self
-           selector: @selector(connectionBecameInvalid:)
-	             name: NSConnectionDidDieNotification
-	           object: conn];
-
-    [dnc addObserver: self
-            selector: @selector(globalPathsChanged:)
-	              name: @"GSMetadataIndexedDirectoriesChanged"
-	            object: nil];
-
-    [nc addObserver: self
-	         selector: @selector(inotifyDataReady:)
-		           name: NSFileHandleReadCompletionNotification
-		         object: inotifyHandle];
-  
-    [inotifyHandle readInBackgroundAndNotify];
+  if (self == nil) {
+    return nil;
   }
-  
-  return self;    
-}
+  if ([self startServingClients] == NO || (fd = inotify_init()) == -1) {
+    DESTROY (self);
+    return nil;
+  }
 
-- (BOOL)connection:(NSConnection *)ancestor
-            shouldMakeNewConnection:(NSConnection *)newConn;
-{
-  FSWClientInfo *info = [FSWClientInfo new];
-	      
-  [info setConnection: newConn];
-  [clientsInfo addObject: info];
-  RELEASE (info);
+  inotifyHandle = [[NSFileHandle alloc] initWithFileDescriptor: fd
+                                                closeOnDealloc: YES];
+  if (inotifyHandle == nil) {
+    close(fd);
+    DESTROY (self);
+    return nil;
+  }
+
+  dirmask = GW_INOTIFY_DIRMASK;
+  filemask = GW_INOTIFY_FILEMASK;
+  inotifyPendingData = [[NSMutableData alloc] initWithCapacity: 4096];
+  watchDescrMap = NSCreateMapTable(NSIntMapKeyCallBacks,
+                                   NSNonOwnedPointerMapValueCallBacks, 0);
 
   [nc addObserver: self
-         selector: @selector(connectionBecameInvalid:)
-	           name: NSConnectionDidDieNotification
-	         object: newConn];
-           
-  [newConn setDelegate: self];
-  
-  return YES;
+         selector: @selector(inotifyDataReady:)
+             name: NSFileHandleReadCompletionNotification
+           object: inotifyHandle];
+
+  [inotifyHandle readInBackgroundAndNotify];
+  return self;
 }
 
-- (void)connectionBecameInvalid:(NSNotification *)notification
+- (Watcher *)startWatchingPath:(NSString *)path
 {
-  id connection = [notification object];
+  Watcher *watcher;
+  BOOL isdir;
+  int wd;
 
-  [nc removeObserver: self
-	              name: NSConnectionDidDieNotification
-	            object: connection];
-
-  if (connection == conn)
-    {
-      exit(EXIT_FAILURE);  
-    }
-  else
-    {
-      FSWClientInfo *info = [self clientInfoWithConnection: connection];
-      
-      if (info)
-	{
-	  NSSet *wpaths = [info watchedPaths];
-	  NSEnumerator *enumerator = [wpaths objectEnumerator];
-	  NSString *wpath;
-	  
-	  while ((wpath = [enumerator nextObject]))
-	    {
-	      Watcher *watcher = [self watcherForPath: wpath];
-	      
-	      if (watcher)
-		[watcher removeListener];
-	    }
-	  
-	  [clientsInfo removeObject: info];
-	}
-      
-      if (auto_stop == YES && [clientsInfo count] <= 1)
-	{
-	  /* If there is nothing else using this process, and this is not
-	   * a daemon, then we can quietly terminate.
-	   */
-	  exit(EXIT_SUCCESS);
-	}
-    }
-}
-
-- (void)setDefaultGlobalPaths
-{
-  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  id entry;
-  NSUInteger i;
-  
-  [defaults synchronize];
-
-  entry = [defaults arrayForKey: @"GSMetadataIndexablePaths"];
-  
-  if (entry) {
-    for (i = 0; i < [entry count]; i++) {
-      insertComponentsOfPath([entry objectAtIndex: i], includePathsTree);
-    }
-  
-  } else {
-    insertComponentsOfPath(NSHomeDirectory(), includePathsTree);
-
-    entry = NSSearchPathForDirectoriesInDomains(NSAllApplicationsDirectory, 
-                                                        NSAllDomainsMask, YES);
-    for (i = 0; i < [entry count]; i++) {
-      insertComponentsOfPath([entry objectAtIndex: i], includePathsTree);
-    }
-    
-    entry = NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, 
-                                                      NSAllDomainsMask, YES);
-    for (i = 0; i < [entry count]; i++) {
-      NSString *dir = [entry objectAtIndex: i];
-      NSString *path = [dir stringByAppendingPathComponent: @"Headers"];
-
-      if ([fm fileExistsAtPath: path]) {
-        insertComponentsOfPath(path, includePathsTree);
-      }
-      
-      path = [dir stringByAppendingPathComponent: @"Documentation"];
-      
-      if ([fm fileExistsAtPath: path]) {
-        insertComponentsOfPath(path, includePathsTree);
-      }
-    }  
+  if ([fm fileExistsAtPath: path isDirectory: &isdir] == NO) {
+    return nil;
   }
-
-  entry = [defaults arrayForKey: @"GSMetadataExcludedPaths"];
-
-  if (entry) {
-    for (i = 0; i < [entry count]; i++) {
-      insertComponentsOfPath([entry objectAtIndex: i], excludePathsTree);
-    }
+  wd = inotify_add_watch([inotifyHandle fileDescriptor], [path UTF8String],
+                         (isdir ? dirmask : filemask));
+  if (wd == -1) {
+    return nil;
   }
-  
-  entry = [defaults arrayForKey: @"GSMetadataExcludedSuffixes"];
-  
-  if (entry == nil) {
-    entry = [NSArray arrayWithObjects: @"a", @"d", @"dylib", @"er1", 
-                                       @"err", @"extinfo", @"frag", @"la", 
-                                       @"log", @"o", @"out", @"part", 
-                                       @"sed", @"so", @"status", @"temp",
-                                       @"tmp",  
-                                       nil];
-  } 
-  
-  [excludedSuffixes addObjectsFromArray: entry];
-}
-
-- (void)globalPathsChanged:(NSNotification *)notification
-{
-  NSDictionary *info = [notification userInfo];
-  NSArray *indexable = [info objectForKey: @"GSMetadataIndexablePaths"];
-  NSArray *excluded = [info objectForKey: @"GSMetadataExcludedPaths"];
-  NSArray *suffixes = [info objectForKey: @"GSMetadataExcludedSuffixes"];
-  
-  NSUInteger i;
-
-  emptyTreeWithBase(includePathsTree);
-  
-  for (i = 0; i < [indexable count]; i++) {
-    insertComponentsOfPath([indexable objectAtIndex: i], includePathsTree);
-  }
-
-  emptyTreeWithBase(excludePathsTree);
-  
-  for (i = 0; i < [excluded count]; i++) {
-    insertComponentsOfPath([excluded objectAtIndex: i], excludePathsTree);
-  }
-  
-  [excludedSuffixes removeAllObjects];
-  [excludedSuffixes addObjectsFromArray: suffixes];
-}
-
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global
-{
-  NSConnection *connection = [(NSDistantObject *)client connectionForProxy];
-  FSWClientInfo *info = [self clientInfoWithConnection: connection];
-
-  if (info == nil)
-    {
-      [NSException raise: NSInternalInconsistencyException
-		  format: @"registration with unknown connection"];
-    }
-
-  if ([info client] != nil)
-    { 
-      [NSException raise: NSInternalInconsistencyException
-		  format: @"registration with registered client"];
-    }
-  
-  if ([(id)client isProxy] == YES) {
-    [(id)client setProtocolForProxy: @protocol(FSWClientProtocol)];
-    [info setClient: client];  
-    [info setGlobal: global];
-  }
-}
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client
-{
-  NSConnection *connection = [(NSDistantObject *)client connectionForProxy];
-  FSWClientInfo *info = [self clientInfoWithConnection: connection];
-  NSSet *wpaths;
-  NSEnumerator *enumerator;
-  NSString *wpath;
-
-  if (info == nil) {
-    [NSException raise: NSInternalInconsistencyException
-		            format: @"unregistration with unknown connection"];
-  }
-
-  if ([info client] == nil) { 
-    [NSException raise: NSInternalInconsistencyException
-                format: @"unregistration with unregistered client"];
-  }
-
-  wpaths = [info watchedPaths];
-  enumerator = [wpaths objectEnumerator];
-  
-  while ((wpath = [enumerator nextObject])) {
-    Watcher *watcher = [self watcherForPath: wpath];
-  
-    if (watcher) {
-      [watcher removeListener];
-    }  
-  }
-  
-  [nc removeObserver: self
-	              name: NSConnectionDidDieNotification
-	            object: connection];
-
-  [clientsInfo removeObject: info];
-  
-  if (auto_stop == YES && [clientsInfo count] <= 1)
-    {
-      /* If there is nothing else using this process, and this is not
-       * a daemon, then we can quietly terminate.
-       */
-      exit(EXIT_SUCCESS);
-    }
-}
-
-- (FSWClientInfo *)clientInfoWithConnection:(NSConnection *)connection
-{
-  NSUInteger i;
-
-  for (i = 0; i < [clientsInfo count]; i++) {
-    FSWClientInfo *info = [clientsInfo objectAtIndex: i];
-  
-		if ([info connection] == connection) {
-			return info;
-		}  
-  }
-
-	return nil;
-}
-
-- (FSWClientInfo *)clientInfoWithRemote:(id)remote
-{
-  NSUInteger i;
-
-  for (i = 0; i < [clientsInfo count]; i++)
-    {
-      FSWClientInfo *info = [clientsInfo objectAtIndex: i];
-      
-      if ([info client] == remote)
-	return info;
-    }
-  
-  return nil;
-}
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                              addWatcherForPath:(NSString *)path
-{
-  NSConnection *connection = [(NSDistantObject *)client connectionForProxy];
-  FSWClientInfo *info = [self clientInfoWithConnection: connection];
-  Watcher *watcher = [self watcherForPath: path];
-
-  if (info == nil) {
-    [NSException raise: NSInternalInconsistencyException
-		            format: @"adding watcher from unknown connection"];
-  }
-
-  if ([info client] == nil) { 
-    [NSException raise: NSInternalInconsistencyException
-                format: @"adding watcher for unregistered client"];
-  }
-  
-  if (watcher) {
-    [info addWatchedPath: path];
-    [watcher addListener]; 
-        
-  } else {
-    BOOL isdir;
-  
-    if ([fm fileExistsAtPath: path isDirectory: &isdir]) {
-      uint32_t mask = (isdir ? dirmask : filemask);
-      int wd = inotify_add_watch([inotifyHandle fileDescriptor], 
-                                                  [path UTF8String], mask);
-      
-      if (wd != -1) { 
-        [info addWatchedPath: path];
-  	    watcher = [[Watcher alloc] initWithWatchedPath: path 
-                                       watchDescriptor: wd
-                                             fswatcher: self];      
-        NSMapInsert (watchers, path, watcher);
-        NSMapInsert (watchDescrMap, (void *)(intptr_t)wd, (void *)watcher);      
-        RELEASE (watcher);       
-        
-      } else {
-      }    
-    }
-  }
-  
-}
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                                removeWatcherForPath:(NSString *)path
-{
-  NSConnection *connection = [(NSDistantObject *)client connectionForProxy];
-  FSWClientInfo *info = [self clientInfoWithConnection: connection];
-  Watcher *watcher = [self watcherForPath: path];
-  
-	if (info == nil) {
-    [NSException raise: NSInternalInconsistencyException
-		            format: @"removing watcher from unknown connection"];
-  }
-
-  if ([info client] == nil) { 
-    [NSException raise: NSInternalInconsistencyException
-                format: @"removing watcher for unregistered client"];
-  }  
-  
-  if (watcher) {
-    [info removeWatchedPath: path];    
-  	[watcher removeListener];  
-  }
-  
+  watcher = [[Watcher alloc] initWithWatchedPath: path
+                                 watchDescriptor: wd
+                                       fswatcher: self];
+  NSMapInsert (watchers, path, watcher);
+  NSMapInsert (watchDescrMap, (void *)(intptr_t)wd, (void *)watcher);
+  return AUTORELEASE (watcher);
 }
 
 - (Watcher *)watcherForPath:(NSString *)path
@@ -580,8 +161,7 @@ static NSString *GWWatchedPathRenamed = @"GWWatchedPathRenamed";
   int wd = [watcher watchDescriptor];
   
   if (wd != -1) {      
-    if (inotify_rm_watch([inotifyHandle fileDescriptor], wd) != 0) {
-    }    
+    inotify_rm_watch([inotifyHandle fileDescriptor], wd);    
     NSMapRemove(watchDescrMap, (void *)(intptr_t)wd);      
   }
 
@@ -589,37 +169,6 @@ static NSString *GWWatchedPathRenamed = @"GWWatchedPathRenamed";
   RETAIN (path);
   NSMapRemove(watchers, path);  
   RELEASE (path);
-}
-
-- (void)notifyClients:(NSDictionary *)info
-{
-  CREATE_AUTORELEASE_POOL(pool);
-  NSString *path = [info objectForKey: @"path"];
-  NSData *data = [NSArchiver archivedDataWithRootObject: info];
-  NSUInteger i;
-
-  for (i = 0; i < [clientsInfo count]; i++) {
-    FSWClientInfo *clinfo = [clientsInfo objectAtIndex: i];
-  
-		if ([clinfo isWathchingPath: path]) {
-			[[clinfo client] watchedPathDidChange: data];
-		}
-  }
-
-  RELEASE (pool);  
-}
-
-- (void)notifyGlobalWatchingClients:(NSDictionary *)info
-{
-  NSUInteger i;
-
-  for (i = 0; i < [clientsInfo count]; i++) {
-    FSWClientInfo *clinfo = [clientsInfo objectAtIndex: i];
-
-    if ([clinfo isGlobal]) {
-      [[clinfo client] globalWatchedPathDidChange: info];
-    }
-  }
 }
 
 - (void)checkLastMovedPath:(id)sender
@@ -662,204 +211,75 @@ static inline uint32_t eventType(uint32_t mask)
   return type;  
 }
 
-static inline BOOL isDotFile(NSString *path)
+/* The kernel dropped events when its queue overflowed. What changed in
+ * each watched folder is found by reading it again; a watched file may
+ * have changed, so it is told so. */
+- (void)recoverLostEvents
 {
-  int len = ([path length] - 1);
-  static unichar sep = 0;  
-  unichar c;
-  int i;
-  
-  if (sep == 0) {
-    #if defined(__MINGW32__)
-      sep = '\\';	
-    #else
-      sep = '/';	
-    #endif
-  }
-  
-  for (i = len; i >= 0; i--) {
-    c = [path characterAtIndex: i];
-    
-    if (c == '.') {
-      if ((i > 0) && ([path characterAtIndex: (i - 1)] == sep)) {
-        return YES;
-      }
-    }
-  }
-  
-  return NO;  
-}
+  NSArray *all = NSAllMapTableValues(watchers);
+  Watcher *watcher;
 
+  DESTROY (lastMovedPath);
+  moveCookie = 0;
 
-/*
-#define EV_GRAIN (0.2)
-#define EV_TIMEOUT (0.5)
+  for (watcher in all) {
+    NSString *path = [watcher watchedPath];
+    NSArray *created = nil;
+    NSArray *deleted = nil;
 
-- (void)queueEvent:(NSString *)event
-            atPath:(NSString *)path
-           forFile:(NSString *)fname
-{
-  NSMutableDictionary *dict = nil;
-  NSString *fullpath = path;
-  NSDate *now = [NSDate date];
-  BOOL exists = (event == GWFileCreatedInWatchedDirectory
-                            || event == GWWatchedFileModified 
-                              || event == GWWatchedPathRenamed);
-  
-  if (event == GWFileCreatedInWatchedDirectory
-          || event == GWFileDeletedInWatchedDirectory) {
-    fullpath = [path stringByAppendingPathComponent: fname];
-  }
-  
-  dict = [eventsQueue objectForKey: fullpath];
-  
-  if (dict) {
-    NSDate *stamp = [dict objectForKey: @"stamp"];
-    NSTimeInterval interval = [now timeIntervalSinceDate: stamp];
-    NSString *lastevent = [dict objectForKey: @"event"];
-    BOOL didexist = (lastevent == GWFileCreatedInWatchedDirectory
-                              || lastevent == GWWatchedFileModified 
-                                  || lastevent == GWWatchedPathRenamed);
-    
-    if (exists == didexist) {
-      [dict setObject: event forKey: @"event"];
+    if ([watcher isDirWatcher] == NO) {
+      [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                           path, @"path",
+                                           GWWatchedFileModified, @"event",
+                                           nil]];
+    } else if ([watcher getCreatedFiles: &created deletedFiles: &deleted]) {
+      [self deliverFiles: deleted
+             inDirectory: path
+                   event: GWFileDeletedInWatchedDirectory
+             globalEvent: GWWatchedPathDeleted];
+      [self deliverFiles: created
+             inDirectory: path
+                   event: GWFileCreatedInWatchedDirectory
+             globalEvent: GWFileCreatedInWatchedDirectory];
     } else {
-      if (interval < EV_GRAIN) {
-        [eventsQueue removeObjectForKey: fullpath];
-      } else {
-        [dict setObject: event forKey: @"event"];
-        [dict setObject: now forKey: @"stamp"];
-      }
-    }  
-      
-  } else {
-    dict = [NSMutableDictionary dictionary];
-    
-    [dict setObject: event forKey: @"event"];
-    [dict setObject: now forKey: @"stamp"];
-    
-    [eventsQueue setObject: dict forKey: fullpath];
+      /* The folder went away with the lost events. */
+      [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                           path, @"path",
+                                           GWWatchedPathDeleted, @"event",
+                                           nil]];
+      [self removeWatcher: watcher];
+    }
   }
 }
 
-- (void)queueGlobalEvent:(NSString *)event
-                 forPath:(NSString *)path
-                 oldPath:(NSString *)oldpath
+/* Sends the names gathered by -inotifyDataReady: and empties the list. */
+- (void)sendBatchedFiles:(NSMutableArray *)files
+             inDirectory:(NSString *)path
+                   event:(NSString *)event
 {
-  NSMutableDictionary *dict = [globalEventsQueue objectForKey: path];
-  NSDate *now = [NSDate date];
-  BOOL exists = (event == GWFileCreatedInWatchedDirectory
-                            || event == GWWatchedFileModified 
-                              || event == GWWatchedPathRenamed);
-  
-  if (dict) {
-    NSDate *stamp = [dict objectForKey: @"stamp"];
-    NSTimeInterval interval = [now timeIntervalSinceDate: stamp];
-    NSString *lastevent = [dict objectForKey: @"event"];
-    BOOL didexist = (lastevent == GWFileCreatedInWatchedDirectory
-                              || lastevent == GWWatchedFileModified 
-                                  || lastevent == GWWatchedPathRenamed);
-  
-    if (exists == didexist) {
-      [dict setObject: event forKey: @"event"];
-    } else {
-      if (interval < EV_GRAIN) {
-        [eventsQueue removeObjectForKey: fullpath];
-      } else {
-        [dict setObject: event forKey: @"event"];
-        [dict setObject: now forKey: @"stamp"];
-      }
-    }  
-  
-  } else {
-    dict = [NSMutableDictionary dictionary];
-    
-    [dict setObject: event forKey: @"event"];
-    [dict setObject: now forKey: @"stamp"];    
-    if (event == GWWatchedPathRenamed) {
-      [dict setObject: oldpath forKey: @"oldpath"]; 
-    }
-    
-    [globalEventsQueue setObject: dict forKey: fullpath];
+  if ([files count] == 0) {
+    return;
   }
+  [self notifyClients: [NSDictionary dictionaryWithObjectsAndKeys:
+                                       path, @"path",
+                                       event, @"event",
+                                       [NSArray arrayWithArray: files], @"files",
+                                       nil]];
+  [files removeAllObjects];
 }
-
-- (void)processPendingEvents:(id)sender
-{
-  NSArray *paths = [eventsQueue allKeys];
-  NSDate *now = [NSDate date];
-  int i;
-  
-  RETAIN (paths);
-  
-  for (i = 0; i < [paths count]; i++) {
-    NSString *path = [paths objectAtIndex: i];
-    NSDictionary *dict = [eventsQueue objectForKey: path];
-    NSDate *stamp = [dict objectForKey: @"stamp"];
-
-    if ([now timeIntervalSinceDate: stamp] >= EV_TIMEOUT) {
-      NSMutableDictionary *notifdict = [NSMutableDictionary dictionary];
-      NSString *event = [dict objectForKey: @"event"];
-      NSString *basepath = path;
-      
-      [notifdict setObject: event forKey: @"event"];
-      
-      if (event == GWFileCreatedInWatchedDirectory
-          || event == GWFileDeletedInWatchedDirectory) {
-        NSString *fname = [path lastPathComponent];    
-        
-        [notifdict setObject: [NSArray arrayWithObject: fname] 
-                      forKey: @"files"];
-        
-        basepath = [path stringByDeletingLastPathComponent];          
-      }
-      
-      [notifdict setObject: basepath forKey: @"path"];
-      
-      [self notifyClients: notifdict];
-      
-      [eventsQueue removeObjectForKey: path];
-    }
-  }
-
-  RELEASE (paths);
-
-  paths = [globalEventsQueue allKeys];
-  
-  for (i = 0; i < [paths count]; i++) {
-    NSString *path = [paths objectAtIndex: i];
-    NSDictionary *dict = [eventsQueue objectForKey: path];
-    NSDate *stamp = [dict objectForKey: @"stamp"];
-
-    if ([now timeIntervalSinceDate: stamp] >= EV_TIMEOUT) {
-      NSMutableDictionary *notifdict = [NSMutableDictionary dictionary];
-      NSString *event = [dict objectForKey: @"event"];
-      
-      [notifdict setObject: event forKey: @"event"];
-      [notifdict setObject: path forKey: @"path"];
-  
-      if (event == GWWatchedPathRenamed) {
-        [notifdict setObject: [dict objectForKey: @"oldpath"] 
-                      forKey: @"oldpath"]; 
-      }
-    
-      [self notifyGlobalWatchingClients: notifdict];
-      
-      [globalEventsQueue removeObjectForKey: path];
-    }
-  }
-  
-  RELEASE (paths);
-}
-
-*/
-
 
 - (void)inotifyDataReady:(NSNotification *)notif
 {
   NSDictionary *info = [notif userInfo];
   NSData *data = [info objectForKey: NSFileHandleNotificationDataItem];
   unsigned evsize = sizeof(struct inotify_event);
+  /* Names created, or deleted, in one folder one after the other are sent
+   * as one notification, so a viewer adds thousands of new files with one
+   * layout pass instead of one each.  A run ends at any other event, which
+   * keeps every viewer's order of events. */
+  NSMutableArray *batchFiles = [NSMutableArray array];
+  NSString *batchPath = nil;
+  NSString *batchEvent = nil;
 
   if (data && [data length] > 0) {
     [inotifyPendingData appendData: data];
@@ -893,7 +313,11 @@ static inline BOOL isDotFile(NSString *path)
     /* A watch on a file (not a folder) reports changes of that file with
      * no name either, so those must pass; for a folder such an event
      * describes the folder itself and is dropped below. */
-    if (type != IN_IGNORED
+    if ((eventp->mask & IN_Q_OVERFLOW) == IN_Q_OVERFLOW) {
+      [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
+      [self recoverLostEvents];
+
+    } else if (type != IN_IGNORED
           && (eventp->len || type == IN_DELETE_SELF || type == IN_MOVE_SELF
               || type == IN_MODIFY || type == IN_CLOSE_WRITE
               || type == IN_ATTRIB)) {
@@ -909,7 +333,6 @@ static inline BOOL isDotFile(NSString *path)
         NSString *fname = (eventp->len
                               ? [NSString stringWithUTF8String: eventp->name]
                               : @"");
-        NSString *ext = [[fname pathExtension] lowercaseString];
         BOOL dirwatch = [watcher isDirWatcher];
         BOOL notify = (eventp->len || [watcher isDirWatcher] == NO
                         || type == IN_DELETE_SELF || type == IN_MOVE_SELF);
@@ -922,7 +345,10 @@ static inline BOOL isDotFile(NSString *path)
         [notifdict setObject: basepath forKey: @"path"];
 
         if (dirwatch) {
-          if (type == IN_DELETE_SELF) {
+          /* A moved folder is gone from the path its viewers show, as
+           * fswatcher-kqueue.m reports NOTE_RENAME; the watch follows the
+           * folder, so it is dropped to let the path be watched again. */
+          if (type == IN_DELETE_SELF || type == IN_MOVE_SELF) {
             [notifdict setObject: GWWatchedPathDeleted forKey: @"event"];
             watchedObjectGone = YES;
 
@@ -932,6 +358,7 @@ static inline BOOL isDotFile(NSString *path)
             [notifdict setObject: GWFileDeletedInWatchedDirectory 
                           forKey: @"event"];
             fullpath = [basepath stringByAppendingPathComponent: fname];
+            [watcher noteEntryRemoved: fname];
                            
           } else if (type == IN_CREATE || type == IN_MOVED_TO) {
             [notifdict setObject: [NSArray arrayWithObject: fname] 
@@ -939,6 +366,7 @@ static inline BOOL isDotFile(NSString *path)
             [notifdict setObject: GWFileCreatedInWatchedDirectory 
                           forKey: @"event"];
             fullpath = [basepath stringByAppendingPathComponent: fname];
+            [watcher noteEntryAdded: fname];
               
           } else if (type == IN_MODIFY || type == IN_ATTRIB) {
             [notifdict setObject: GWWatchedFileModified forKey: @"event"];
@@ -971,7 +399,22 @@ static inline BOOL isDotFile(NSString *path)
         }
 
         if (notify) {
-          [self notifyClients: notifdict];
+          NSString *event = [notifdict objectForKey: @"event"];
+          BOOL batchable = (dirwatch && eventp->len
+                            && (event == GWFileCreatedInWatchedDirectory
+                                || event == GWFileDeletedInWatchedDirectory));
+
+          if (batchable == NO || [basepath isEqual: batchPath] == NO
+              || event != batchEvent) {
+            [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
+            ASSIGN (batchPath, basepath);
+            batchEvent = event;
+          }
+          if (batchable) {
+            [batchFiles addObject: fname];
+          } else {
+            [self notifyClients: notifdict];
+          }
         }
 
         if (watchedObjectGone) {
@@ -982,10 +425,7 @@ static inline BOOL isDotFile(NSString *path)
           [self removeWatcher: watcher];
         }         
                 
-        notify = (notify && ([excludedSuffixes containsObject: ext] == NO)
-                   && (isDotFile(fullpath) == NO) 
-                   && inTreeFirstPartOfPath(fullpath, includePathsTree)
-                   && (inTreeFirstPartOfPath(fullpath, excludePathsTree) == NO));
+        notify = (notify && [self isGlobalValidPath: fullpath]);
         
         if (notify) {
           [notifdict removeAllObjects]; 
@@ -1043,6 +483,9 @@ static inline BOOL isDotFile(NSString *path)
     bytes += recordSize;
   }
 
+  [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
+  RELEASE (batchPath);
+
   /* Remove processed bytes from the pending buffer, keep incomplete tail. */
   {
     NSUInteger processed = (NSUInteger)(bytes - (const uint8_t *)[inotifyPendingData bytes]);
@@ -1055,126 +498,3 @@ static inline BOOL isDotFile(NSString *path)
 }
 
 @end
-
-
-@implementation Watcher
-
-- (void)dealloc
-{ 
-  RELEASE (watchedPath);  
-  [super dealloc];
-}
-
-- (id)initWithWatchedPath:(NSString *)path
-          watchDescriptor:(int)wdesc
-                fswatcher:(id)fsw
-{
-  self = [super init];
-  
-  if (self) { 
-    NSFileManager *fm = [NSFileManager defaultManager];
-		NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: YES];
-    		
-    ASSIGN (watchedPath, path); 
-    watchDescriptor = wdesc;    
-    isdir = ([attributes fileType] == NSFileTypeDirectory);        
-    listeners = 1;
-    fswatcher = fsw;
-  }
-  
-  return self;
-}
-
-- (void)addListener
-{
-  listeners++;
-}
-
-- (void)removeListener
-{ 
-  listeners--;
-  if (listeners <= 0) {     
-    [fswatcher removeWatcher: self];
-  } 
-}
-
-- (BOOL)isWathcingPath:(NSString *)apath
-{
-  return ([watchedPath isEqual: apath]);
-}
-
-- (NSString *)watchedPath
-{
-	return watchedPath;
-}
-
-- (int)watchDescriptor
-{
-  return watchDescriptor;
-}
-
-- (BOOL)isDirWatcher
-{
-  return isdir;
-}
-
-@end
-
-
-int main(int argc, char** argv)
-{
-  CREATE_AUTORELEASE_POOL(pool);
-  NSProcessInfo *info = [NSProcessInfo processInfo];
-  NSMutableArray *args = AUTORELEASE ([[info arguments] mutableCopy]);
-  BOOL subtask = YES;
-
-  if ([[info arguments] containsObject: @"--auto"] == YES)
-  {
-    auto_stop = YES;
-  }
-    
-  if ([[info arguments] containsObject: @"--daemon"])
-  {
-    subtask = NO;
-  }
-  
-  if (subtask) {
-    NSTask *task = [NSTask new];
-    
-    NS_DURING
-	    {
-	      [args removeObjectAtIndex: 0];
-	      [args addObject: @"--daemon"];
-	      [task setLaunchPath: [[NSBundle mainBundle] executablePath]];
-	      [task setArguments: args];
-	      [task setEnvironment: [info environment]];
-	      [task launch];
-	      DESTROY (task);
-	    }
-    NS_HANDLER
-	    {
-	      fprintf (stderr, "unable to launch the fswatcher task. exiting.\n");
-	      DESTROY (task);
-	    }
-    NS_ENDHANDLER
-      
-    exit(EXIT_FAILURE);
-  }
-  
-  RELEASE(pool);
-
-  {
-    CREATE_AUTORELEASE_POOL (pool);
-    FSWatcher *fsw = [[FSWatcher alloc] init];
-    RELEASE (pool);
-  
-    if (fsw != nil) {
-	    CREATE_AUTORELEASE_POOL (pool);
-      [[NSRunLoop currentRunLoop] run];
-  	  RELEASE (pool);
-    }
-  }
-    
-  exit(EXIT_SUCCESS);
-}
-

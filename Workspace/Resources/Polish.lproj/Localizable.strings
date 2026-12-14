@@ -901,6 +901,9 @@ for";
 "The file could not be written." = "Nie można zapisać pliku.";
 "more than an \"and\" of criteria" = "więcej niż \"i\" kryteriów";
 "contents that are empty or contain *, \" or \\" = "zawartość pusta lub zawierająca *, \" lub \\";
+"metadata" = "Metadane";
+"%@ that is not a number" = "%@, który nie jest liczbą";
+"%@ that is empty or contains *, \" or \\" = "%@, który jest pusty lub zawiera *, \" lub \\";
 "kinds other than folder, application, image, movie, music and document" = "rodzaje inne niż folder, program, obraz, film, muzyka i dokument";
 "Change Desktop Background..." = "Zmień tło biurka...";
 

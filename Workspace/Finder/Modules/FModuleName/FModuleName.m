@@ -25,6 +25,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 
 static NSString *nibName = @"FModuleName";
 
@@ -34,8 +35,6 @@ static NSString *nibName = @"FModuleName";
   IBOutlet id controlsBox;
   IBOutlet id popUp;
   IBOutlet id textField;
-  NSInteger index;
-  BOOL used;
   
   NSString *searchStr;
   NSInteger how;
@@ -69,36 +68,17 @@ static NSString *nibName = @"FModuleName";
 
   if (self)
     {
-      if ([NSBundle loadNibNamed: nibName owner: self] == NO)
-	{
-	  DESTROY (self);
-	  return self;
-	}
+    if (FModuleLoadControls(nibName, self, &controlsBox, &win) == NO) {
+      DESTROY (self);
+      return self;
+    }
 
-      RETAIN (controlsBox);
-      RELEASE (win);
-
-      used = NO;
-      index = 0;
-    
       searchStr = nil;
     
       [textField setStringValue: @""];
 
       /* Internationalization */    
-      [popUp removeAllItems];
-      [popUp insertItemWithTitle: NSLocalizedString(@"contains", @"") 
-			 atIndex: CONTAINS];
-      [popUp insertItemWithTitle: NSLocalizedString(@"is", @"") 
-			 atIndex: IS];
-      [popUp insertItemWithTitle: NSLocalizedString(@"contains not", @"") 
-			 atIndex: NOT_CONTAINS];
-      [popUp insertItemWithTitle: NSLocalizedString(@"starts with", @"") 
-			 atIndex: STARTS];
-      [popUp insertItemWithTitle: NSLocalizedString(@"ends with", @"") 
-			 atIndex: ENDS];
-                       
-      [popUp selectItemAtIndex: CONTAINS]; 
+    FModuleSetPopUpTitles(popUp, [NSArray arrayWithObjects: @"contains", @"is", @"contains not", @"starts with", @"ends with", nil]);
     }
   
   return self;
@@ -125,16 +105,7 @@ static NSString *nibName = @"FModuleName";
 
 - (void)setControlsState:(NSDictionary *)info
 {
-  NSNumber *num = [info objectForKey: @"how"];
-  NSString *str = [info objectForKey: @"what"];
-
-  if (num) {
-    [popUp selectItemAtIndex: [num integerValue]];
-  }
-  
-  if (str && [str length]) {
-    [textField setStringValue: str];
-  }    
+  FModuleShowTextCriteria(info, popUp, textField);
 }
 
 - (id)controls
@@ -147,41 +118,9 @@ static NSString *nibName = @"FModuleName";
   return NSLocalizedString(@"name", @"");
 }
 
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
-}
-
 - (NSDictionary *)searchCriteria
 {
-  NSString *str = [textField stringValue];
-  
-  if ([str length] != 0) {
-    NSMutableDictionary *criteria = [NSMutableDictionary dictionary];
-    NSInteger idx = [popUp indexOfSelectedItem];
-  
-    [criteria setObject: str forKey: @"what"];
-    [criteria setObject: [NSNumber numberWithInteger: idx] forKey: @"how"];
-    
-    return criteria;
-  }
-
-  return nil;
+  return FModuleTextCriteria(popUp, textField);
 }
 
 - (BOOL)checkPath:(NSString *)path 
@@ -222,25 +161,6 @@ static NSString *nibName = @"FModuleName";
   RELEASE (pool);
   
   return pathok;
-}
-
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module
-{
-  NSInteger i1 = [self index];
-  NSInteger i2 = [module index];
-
-  if (i1 < i2) {
-    return NSOrderedAscending;
-  } else if (i1 > i2) {
-    return NSOrderedDescending;
-  } 
-
-  return NSOrderedSame;
-}
-
-- (BOOL)reliesOnModDate
-{
-  return NO;
 }
 
 - (BOOL)metadataModule

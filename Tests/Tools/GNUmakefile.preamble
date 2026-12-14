@@ -21,9 +21,16 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Tools/ddbd -I../../Tools/ddbd/MDModules
 t_DDBPathsManagerCompareLeak_OBJC_FILES += ../../Tools/ddbd/DDBMDStorage.m
 t_DDBPathsManagerCompareLeak_TOOL_LIBS += -lDBKit
 
+# The queue ddbd applies its database updates through.
+t_DDBUpdateQueue_OBJC_FILES += ../../Tools/ddbd/DDBUpdateQueue.m
+
 t_FSWatcherInotifyDealloc_TOOL_LIBS += -lDBKit
 
 t_FSWatcherInotifyAttrib_TOOL_LIBS += -lDBKit
+
+t_FSWatcherInotifyBatch_TOOL_LIBS += -lDBKit
+
+t_FSWatcherInotifyLostEvents_TOOL_LIBS += -lDBKit
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

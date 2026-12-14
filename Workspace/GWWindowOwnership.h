@@ -63,8 +63,6 @@ typedef enum
 typedef BOOL (*GWProcessAncestryFunction)(pid_t pid, pid_t ancestor);
 
 BOOL GWWindowOwnershipReasonIsOwned(GWWindowOwnershipReason reason);
-NSString *GWWindowOwnershipReasonDescription(GWWindowOwnershipReason reason);
-
 /* A WM_CLASS or bundle name without case, spaces, hyphens and underscores:
  * "brave-origin", "Brave Origin" and "Brave_Origin" all fold alike. */
 NSString *GWWindowOwnershipFolded(NSString *name);

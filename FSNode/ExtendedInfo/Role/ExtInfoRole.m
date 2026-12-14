@@ -29,11 +29,6 @@
 
 @implementation ExtInfoRole
 
-- (void)dealloc
-{
-  [super dealloc];
-}
-
 - (NSString *)menuName
 {
   return NSLocalizedStringFromTableInBundle(@"Role", nil, [NSBundle bundleForClass:[self class]], @"");

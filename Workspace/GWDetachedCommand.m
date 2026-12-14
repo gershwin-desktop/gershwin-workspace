@@ -44,6 +44,11 @@
 
 + (BOOL)launchArguments:(NSArray *)arguments
 {
+  return [self launchArguments: arguments inDirectory: nil];
+}
+
++ (BOOL)launchArguments:(NSArray *)arguments inDirectory:(NSString *)directory
+{
 #ifdef _WIN32
   /* No fork() on Windows: NSTask starts the command detached from our
    * standard streams and does not wait for it. */
@@ -58,6 +63,10 @@
   task = [[[NSTask alloc] init] autorelease];
   [task setLaunchPath: [arguments objectAtIndex: 0]];
   [task setArguments: [arguments subarrayWithRange: NSMakeRange(1, count - 1)]];
+  if (directory != nil)
+    {
+      [task setCurrentDirectoryPath: directory];
+    }
   [task setStandardInput: null];
   [task setStandardOutput: null];
   [task setStandardError: null];
@@ -85,6 +94,7 @@
   NSString *key;
   const char **argv;
   const char **envp;
+  const char *cwd = [directory fileSystemRepresentation];
   NSUInteger i;
   BOOL releaseChild = GWOOMReleasingChildren();
   pid_t pid;
@@ -142,6 +152,13 @@
       pid_t grandchild;
 
       setsid();
+
+      /* In the intermediate child, so a directory that cannot be entered
+       * shows up as its exit status and the launch reports failure. */
+      if (cwd != NULL && chdir(cwd) != 0)
+        {
+          _exit(1);
+        }
 
       /* Before stderr goes to /dev/null, so a failure is still seen; the
        * command inherits it from here. */

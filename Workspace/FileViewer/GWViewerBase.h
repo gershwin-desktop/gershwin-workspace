@@ -82,6 +82,19 @@ typedef enum
   /* The node view's options right after the folder's were applied; the
    * folder's icvp / lsvp is written on close only when they changed. */
   NSDictionary *appliedViewState;
+
+  /* CONTENT rect (GNUstep bottom-left coords) to re-apply after the window is
+   * mapped.  The setFrame: in init runs before the WM has framed the window,
+   * when _NET_FRAME_EXTENTS is not yet available, so GNUstep guesses the
+   * decoration size; activate waits for the WM's real extents, converts to the
+   * full frame with them, and calls setFrame: - which is then exact and keeps
+   * GNUstep's frame bookkeeping in sync with the real X client. */
+  NSRect pendingRestoreFrame;
+  BOOL hasPendingRestoreFrame;
+
+  /* Set when the folder opened without stored geometry: it is then arranged
+   * once, before it is first shown. */
+  BOOL arrangeLogicallyPending;
 }
 
 /* Finder's per-folder options (.DS_Store icvp/lsvp) onto the node view. */
@@ -94,6 +107,23 @@ typedef enum
 
 /* Implemented by the concrete viewers. */
 - (BOOL)isSpatial;
+
+- (FSNode *)baseNode;
+- (GWViewerWindow *)win;
+- (void)setExtendedShownType:(id)sender;
+- (void)selectAllInViewer;
+/* A network folder shows the services found, which just changed. */
+- (void)networkServicesDidChange:(NSNotification *)notification;
+
+/* SPATIAL or BROWSING, as the viewers manager names the two kinds. */
+- (int)vtype;
+
+/* Search in the window: the results take the folder's place under a
+ * search bar until the search ends.  Only browsing windows search. */
+- (BOOL)isSearching;
+
+/* Enables and checks the viewer's menu items (GWViewerWindow asks). */
+- (BOOL)validateItem:(id)menuItem;
 
 /* Whether the window can show its folder in a view type: every type this
  * build has, by default. */
@@ -126,6 +156,10 @@ typedef enum
 - (void)reloadFromNode:(FSNode *)anode;
 
 - (void)deactivate;
+/* The window shows the Recycler, where nothing is made, opened or copied. */
+- (BOOL)showsTrash;
+/* In the Recycler, shows the refusal and answers YES. */
+- (BOOL)refusesInTrash:(NSString *)refusal;
 - (void)deleteFiles;
 - (void)duplicateFiles;
 - (void)makeAliasFiles;
@@ -138,7 +172,6 @@ typedef enum
 - (NSMutableArray *)history;
 - (int)historyPosition;
 - (BOOL)invalidated;
-- (BOOL)isClosing;
 - (BOOL)isInspectorShown;
 - (NSArray *)lastSelection;
 - (void)newFile;
@@ -156,6 +189,14 @@ typedef enum
 - (NSString *)titleForNode:(FSNode *)node;
 - (void)setWindowTitleForNode:(FSNode *)node;
 - (void)openSelectionAsFolder;
+
+- (void)takeBaseNode:(FSNode *)node;
+
+- (void)observeViewerNotifications;
+
+- (void)watchComponents:(NSArray *)components;
+
+- (BOOL)performOpeningKey:(NSEvent *)theEvent hasSelection:(BOOL)hasSelection;
 - (void)openSelectionWith;
 - (void)recycleFiles;
 - (void)reloadNodeContents;
@@ -179,6 +220,36 @@ typedef enum
 - (void)updateWindowTitle;
 - (NSArray *)watchedNodes;
 - (BOOL)windowShouldClose:(id)sender;
+/* Subclass hook: what has to wind down before the window's settings are
+ * saved on close. */
+- (void)prepareToCloseWindow;
+- (void)windowWillClose:(NSNotification *)aNotification;
 - (void)windowWillMiniaturize:(NSNotification *)aNotification;
 
+/* The selection stored when the window last closed, without the items
+ * that have gone since. */
+- (NSArray *)storedSelection;
+/* Places the window at a content rect: roughly now, before it is mapped,
+ * and exactly once the window manager has framed it (see activate). */
+- (void)setPendingRestoreFrame:(NSRect)content;
+/* What every viewer does to come on screen: deminiaturize, arrange a
+ * folder opened for the first time, order front and draw at once, then
+ * place the window exactly at its pending restore frame. */
+- (void)showWindowAtRestoredFrame;
+/* The window's content rect measured from the mapped, framed X window;
+ * NO while the window is not in a state worth persisting. */
+- (BOOL)getMeasuredContentRect:(NSRect *)rect;
+/* Adds that content rect to the prefs a viewer saves, as "geometry". */
+- (void)takeMeasuredGeometryInto:(NSMutableDictionary *)prefs;
+/* Paints the node view and the scroll view it was just put in with the
+ * content background. */
+- (void)applyContentBackgroundColor;
+
+@end
+
+/* Each kind of viewer keeps its view type, and opens what is selected,
+ * in its own way. */
+@interface GWViewerBase (ViewType)
+- (GWViewType)viewType;
+- (void)openSelectionInNewViewer:(BOOL)newv;
 @end

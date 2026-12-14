@@ -42,6 +42,7 @@ static id <DesktopApplication> desktopApp = nil;
 
 - (void)dealloc
 {
+  RELEASE (node);
   RELEASE (selection);
   RELEASE (selectionTitle);
   RELEASE (uncutTitle);
@@ -60,15 +61,7 @@ static id <DesktopApplication> desktopApp = nil;
 
   if (initialized == NO) {
     if (desktopApp == nil) {
-      NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-      NSString *appName = [defaults stringForKey: @"DesktopApplicationName"];
-      NSString *selName = [defaults stringForKey: @"DesktopApplicationSelName"];
-
-      if (appName && selName) {
-        Class desktopAppClass = [[NSBundle mainBundle] classNamed: appName];
-        SEL sel = NSSelectorFromString(selName);
-        desktopApp = [desktopAppClass performSelector: sel];
-      }
+      desktopApp = FSNDesktopApplication();
     }
    
     initialized = YES;
@@ -577,22 +570,6 @@ static id <DesktopApplication> desktopApp = nil;
   return selection;
 }
 
-- (NSArray *)pathsSelection
-{
-  if (selection) {
-    NSMutableArray *selpaths = [NSMutableArray array];
-    NSUInteger i;
-
-    for (i = 0; i < [selection count]; i++) {
-      [selpaths addObject: [[selection objectAtIndex: i] path]];
-    }
-
-    return [NSArray arrayWithArray: selpaths];
-  }
-
-  return nil;
-}
-
 - (void)setFont:(NSFont *)fontObj
 {
   [super setFont: fontObj];
@@ -606,11 +583,6 @@ static id <DesktopApplication> desktopApp = nil;
 
 - (void)setLabelTextColor:(NSColor *)acolor
 {
-}
-
-- (NSColor *)labelTextColor
-{
-  return [NSColor controlTextColor];
 }
 
 - (void)setIconSize:(int)isize

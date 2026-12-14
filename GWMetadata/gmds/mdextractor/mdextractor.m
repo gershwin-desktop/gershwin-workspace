@@ -32,8 +32,11 @@
 #import <AppKit/AppKit.h>
 
 #import "mdextractor.h"
+#import "DBKDaemon.h"
+#import "DBKIndexingDefaults.h"
 #import "GMDSFinderAttributes.h"
 #import "dbschema.h"
+#import "../GMDSPaths.h"
 #include "GMDSSQLFunctions.h"
 #include "config.h"
 
@@ -150,6 +153,8 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
 
 - (id)init
 {
+  /* The extractors read documents and pictures through AppKit. */
+  [NSApplication sharedApplication];
   self = [super init];
   
   if (self) {
@@ -161,9 +166,7 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
     
     fm = [NSFileManager defaultManager]; 
 
-    dbdir = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) lastObject];
-    dbdir = [dbdir stringByAppendingPathComponent: @"gmds"];
-    dbdir = [dbdir stringByAppendingPathComponent: @".db"];
+    dbdir = GMDSDatabaseDirectory();
 
     ASSIGN (indexedStatusPath, [dbdir stringByAppendingPathComponent: @"status.plist"]);
     lockpath = [dbdir stringByAppendingPathComponent: @"extractors.lock"];    
@@ -246,24 +249,10 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
       }
     }
 
-    entry = [defaults arrayForKey: @"GSMetadataExcludedPaths"];
-    if (entry) {
-      for (i = 0; i < [entry count]; i++) {
-        insertComponentsOfPath([entry objectAtIndex: i], excludedPathsTree);
-      }
-    }
-
-    entry = [defaults arrayForKey: @"GSMetadataExcludedSuffixes"];
-    if (entry == nil) {
-      entry = [NSArray arrayWithObjects: @"a", @"d", @"dylib", @"er1", 
-                                         @"err", @"extinfo", @"frag", @"la", 
-                                         @"log", @"o", @"out", @"part", 
-                                         @"sed", @"so", @"status", @"temp",
-                                         @"tmp",  
-                                         nil];
-    } 
-
-    [excludedSuffixes addObjectsFromArray: entry];
+    insertComponentsOfPaths([defaults arrayForKey: @"GSMetadataExcludedPaths"],
+                            excludedPathsTree);
+    [excludedSuffixes addObjectsFromArray:
+      DBKExcludedSuffixes([defaults arrayForKey: @"GSMetadataExcludedSuffixes"])];
 
     indexingEnabled = [defaults boolForKey: @"GSMetadataIndexingEnabled"];    
     
@@ -482,33 +471,10 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   NSArray *status = nil;
 
   if (indexedStatusPath && [fm isReadableFileAtPath: indexedStatusPath]) {
-    if ([indexedStatusLock tryLock] == NO) {
-      unsigned sleeps = 0;
-
-      if ([[indexedStatusLock lockDate] timeIntervalSinceNow] < -20.0) {
-	      NS_DURING
-	        {
-	      [indexedStatusLock breakLock];
-	        }
-	      NS_HANDLER
-	        {
-	        }
-	      NS_ENDHANDLER
-      }
-
-      for (sleeps = 0; sleeps < 10; sleeps++) {
-	      if ([indexedStatusLock tryLock]) {
-	        break;
-	      }
-
-        sleeps++;
-	      usleep(100000); // 0.1 seconds
-	    }
-
-      if (sleeps >= 10) {
+    if (FSNLockDistributedLock(indexedStatusLock) == NO)
+      {
         return [NSArray array];
       }
-    }
 
     status = [NSArray arrayWithContentsOfFile: indexedStatusPath];
     [indexedStatusLock unlock];
@@ -528,34 +494,11 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
     NSMutableArray *status = [NSMutableArray array];
     unsigned i;
     
-    if ([indexedStatusLock tryLock] == NO) {
-      unsigned sleeps = 0;
-
-      if ([[indexedStatusLock lockDate] timeIntervalSinceNow] < -20.0) {
-	      NS_DURING
-	        {
-	      [indexedStatusLock breakLock];
-	        }
-	      NS_HANDLER
-	        {
-	        }
-	      NS_ENDHANDLER
-      }
-
-      for (sleeps = 0; sleeps < 10; sleeps++) {
-	      if ([indexedStatusLock tryLock]) {
-	        break;
-	      }
-
-        sleeps++;
-	      usleep(100000); // 0.1 seconds
-	    }
-
-      if (sleeps >= 10) {
+    if (FSNLockDistributedLock(indexedStatusLock) == NO)
+      {
         RELEASE (arp);
         return;
-	    }
-    }
+      }
 
     for (i = 0; i < [indexablePaths count]; i++) {
       [status addObject: [[indexablePaths objectAtIndex: i] info]];
@@ -715,6 +658,14 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   }
 }
 
+/* Excluded suffixes, dot files and excluded folders are never indexed. */
+- (BOOL)isExcludedPath:(NSString *)path
+{
+  return ([excludedSuffixes containsObject: [[path pathExtension] lowercaseString]]
+          || isDotFile(path)
+          || inTreeFirstPartOfPath(path, excludedPathsTree));
+}
+
 - (BOOL)isTracked:(GMDSIndexablePath *)indpath
 {
   GMDSIndexablePath *ancestor = [indpath ancestor];
@@ -825,12 +776,8 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: NO];
   
   if (attributes) {
-    NSString *app = nil;
-    NSString *type = nil;
     NSDirectoryEnumerator *enumerator;
-    id extractor = nil;
     unsigned long fcount = 0;  
-    int path_id;
     
     [self updateStatusOfPath: indpath
                    startTime: [NSDate date]
@@ -839,31 +786,10 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
                  indexedDone: NO];
     
     EXECUTE_QUERY (@"BEGIN", NO);
-    
-    [ws getInfoForFile: path application: &app type: &type];  
-    
-    path_id = [self insertOrUpdatePath: path 
-                                ofType: type
-                        withAttributes: attributes];
-    
-    if (path_id == -1) {
+    if ([self indexPath: path withAttributes: attributes] == NO) {
       [sqlite executeQuery: @"ROLLBACK"];
       return NO;
     }
-
-    extractor = [self extractorForPath: path 
-                                ofType: type
-                        withAttributes: attributes];
-
-    if (extractor) {
-      if ([extractor extractMetadataAtPath: path
-                                    withID: path_id
-                                attributes: attributes] == NO) {
-        [sqlite executeQuery: @"ROLLBACK"];
-        return NO;
-      }
-    }
-    
     [sqlite executeQuery: @"COMMIT"];
     
     
@@ -887,49 +813,17 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
 
       if (entry) {
         NSString *subpath = [path stringByAppendingPathComponent: entry];
-        NSString *ext = [[subpath pathExtension] lowercaseString];
 
-        skip = ([excludedSuffixes containsObject: ext]
-                    || isDotFile(subpath) 
-                    || inTreeFirstPartOfPath(subpath, excludedPathsTree));
+        skip = [self isExcludedPath: subpath];
 
         attributes = [fm fileAttributesAtPath: subpath traverseLink: NO];
 
         if (attributes) {
           BOOL failed = NO;
-          BOOL hasextractor = NO;
         
           if (skip == NO) {
-            NSString *app = nil;
-            NSString *type = nil;        
-                                
             [sqlite executeQuery: @"BEGIN"];
-            
-            [ws getInfoForFile: subpath application: &app type: &type];
-            
-            path_id = [self insertOrUpdatePath: subpath 
-                                        ofType: type
-                                withAttributes: attributes];
-                    
-            if (path_id != -1) {
-              extractor = [self extractorForPath: subpath 
-                                          ofType: type
-                                  withAttributes: attributes];
-
-              if (extractor) {
-                hasextractor = YES;
-                
-                if ([extractor extractMetadataAtPath: subpath
-                                              withID: path_id
-                                          attributes: attributes] == NO) {
-                  failed = YES;                         
-                }
-              }
-          
-            } else {
-              failed = YES;
-            }
-                        
+            failed = ([self indexPath: subpath withAttributes: attributes] == NO);
             [sqlite executeQuery: (failed ? @"ROLLBACK" : @"COMMIT")];
             
             if ((failed == NO) && (skip == NO)) {
@@ -955,8 +849,6 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
           } else {
             if (failed) {
               [self logError: [NSString stringWithFormat: @"EXTRACT %@", subpath]];
-            } else if (hasextractor == NO) {
-            } else {
             }
           }
         }
@@ -985,6 +877,26 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   }
   
   return YES;
+}
+
+/* Records `path` and the metadata its extractor finds, in the transaction
+ * the caller opened.  NO when either step fails. */
+- (BOOL)indexPath:(NSString *)path withAttributes:(NSDictionary *)attributes
+{
+  NSString *app = nil;
+  NSString *type = nil;
+  id extractor;
+  int path_id;
+
+  [ws getInfoForFile: path application: &app type: &type];
+  path_id = [self insertOrUpdatePath: path ofType: type withAttributes: attributes];
+  if (path_id == -1)
+    {
+      return NO;
+    }
+  extractor = [self extractorForPath: path ofType: type withAttributes: attributes];
+  return (extractor == nil
+          || [extractor extractMetadataAtPath: path withID: path_id attributes: attributes]);
 }
 
 - (int)insertOrUpdatePath:(NSString *)path
@@ -1273,28 +1185,8 @@ do { \
 
 - (void)loadExtractors
 {
-  NSString *bundlesDir;
-  NSMutableArray *bundlesPaths;
-  NSEnumerator *e1;
-  NSEnumerator *enumerator;
-  NSString *dir;
-  int i;
-   
-  bundlesPaths = [NSMutableArray array];
-  e1 = [NSSearchPathForDirectoriesInDomains
-    (NSLibraryDirectory, NSAllDomainsMask, YES) objectEnumerator];
-  while ((bundlesDir = [e1 nextObject]) != nil)
-    {
-      bundlesDir = [bundlesDir stringByAppendingPathComponent: @"Bundles"];
-      enumerator = [[fm directoryContentsAtPath: bundlesDir] objectEnumerator];
-
-      while ((dir = [enumerator nextObject])) {
-	if ([[dir pathExtension] isEqual: @"extr"]) {
-	  [bundlesPaths addObject:
-	    [bundlesDir stringByAppendingPathComponent: dir]];
-	}
-      }
-    }
+  NSArray *bundlesPaths = FSNLibraryBundlesWithExtension(@"extr");
+  NSUInteger i;
 
   extractors = [NSMutableDictionary new];
   
@@ -1338,7 +1230,6 @@ do { \
     if (newdb) {
       if ([sqlite executeSimpleQuery: db_schema] == NO) {
         return NO;
-      } else {
       }
     } 
   } else {
@@ -1394,10 +1285,6 @@ do { \
   }
   [sqlite executeQuery: @"PRAGMA user_version = 1"];
 
-  /* only to avoid a compiler warning */
-  if (0) {
-  }
-
   return YES;
 }
 
@@ -1439,7 +1326,6 @@ do { \
   if (connection == conn) {
     [sqlite closeDb];
     exit(EXIT_FAILURE);
-  } else {
   }
 }
 
@@ -1507,7 +1393,7 @@ do { \
 
 - (BOOL)acceptsSubpath:(NSString *)subpath
 {
-  if (subPathOfPath(path, subpath)) {
+  if (isSubpathOfPath(path, subpath)) {
     return ([self subpathWithPath: subpath] == nil);
   }
   
@@ -1535,11 +1421,6 @@ do { \
   if (subpath) {
     [subpaths removeObject: subpath];
   }
-}
-
-- (BOOL)isSubpath
-{
-  return (ancestor != nil);
 }
 
 - (GMDSIndexablePath *)ancestor
@@ -1640,56 +1521,7 @@ do { \
 
 int main(int argc, char** argv)
 {
-  CREATE_AUTORELEASE_POOL(pool);
-  NSProcessInfo *info = [NSProcessInfo processInfo];
-  NSMutableArray *args = AUTORELEASE ([[info arguments] mutableCopy]);
-  BOOL subtask = YES;
-
-  if ([[info arguments] containsObject: @"--daemon"]) {
-    subtask = NO;
-  }
-
-  if (subtask) {
-    NSTask *task = [NSTask new];
-    
-    NS_DURING
-	    {
-	      [args removeObjectAtIndex: 0];
-	      [args addObject: @"--daemon"];
-	      [task setLaunchPath: [[NSBundle mainBundle] executablePath]];
-	      [task setArguments: args];
-	      [task setEnvironment: [info environment]];
-	      [task launch];
-	      DESTROY (task);
-	    }
-    NS_HANDLER
-	    {
-	      fprintf (stderr, "unable to launch the mdextractor task. exiting.\n");
-	      DESTROY (task);
-	    }
-    NS_ENDHANDLER
-      
-    exit(EXIT_FAILURE);
-  }
-  
-  RELEASE(pool);
-
-  {
-    CREATE_AUTORELEASE_POOL (pool);
-	  GMDSExtractor *extractor;
-    
-    [NSApplication sharedApplication];
-    extractor = [GMDSExtractor new];
-    RELEASE (pool);
-
-    if (extractor != nil) {
-	    CREATE_AUTORELEASE_POOL (pool);
-      [[NSRunLoop currentRunLoop] run];
-  	  RELEASE (pool);
-    }
-  }
-    
-  exit(EXIT_SUCCESS);
+  DBKRunDaemon("mdextractor", [GMDSExtractor class]);
 }
 
 
@@ -1698,58 +1530,3 @@ void setUpdating(BOOL value)
   updating = value;
 }
 
-BOOL isDotFile(NSString *path)
-{
-  NSArray *components;
-  NSEnumerator *e;
-  NSString *c;
-  BOOL found;
-
-  if (path == nil)
-    return NO;
-
-  found = NO;
-  components = [path pathComponents];
-  e = [components objectEnumerator];
-  while ((c = [e nextObject]) && !found)
-    {
-      if (([c length] > 0) && ([c characterAtIndex:0] == '.'))
-	found = YES;
-    }
-
-  return found;  
-}
-
-
-BOOL subPathOfPath(NSString *p1, NSString *p2)
-{
-  int l1 = [p1 length];
-  int l2 = [p2 length];  
-
-  if ((l1 > l2) || ([p1 isEqual: p2])) {
-    return NO;
-  } else if ([[p2 substringToIndex: l1] isEqual: p1]) {
-    if ([[p2 pathComponents] containsObject: [p1 lastPathComponent]]) {
-      return YES;
-    }
-  }
-
-  return NO;
-}
-
-NSString *path_separator(void)
-{
-  static NSString *separator = nil;
-
-  if (separator == nil) {
-    #if defined(__MINGW32__)
-      separator = @"\\";	
-    #else
-      separator = @"/";	
-    #endif
-
-    RETAIN (separator);
-  }
-
-  return separator;
-}

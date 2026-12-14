@@ -15,19 +15,6 @@
 
 @synthesize confirmed = _confirmed;
 
-+ (NSString *)sizeDescription:(unsigned long long)size
-{
-  if (size >= 1000000000000ULL)
-    return [NSString stringWithFormat:@"%.1f TB", (double)size / 1000000000000.0];
-  if (size >= 1000000000ULL)
-    return [NSString stringWithFormat:@"%.1f GB", (double)size / 1000000000.0];
-  if (size >= 1000000ULL)
-    return [NSString stringWithFormat:@"%.1f MB", (double)size / 1000000.0];
-  if (size >= 1000ULL)
-    return [NSString stringWithFormat:@"%.1f KB", (double)size / 1000.0];
-  return [NSString stringWithFormat:@"%llu bytes", size];
-}
-
 + (instancetype)confirmationForISOWriteWithISOPath:(NSString *)isoPath
                                         deviceInfo:(BlockDeviceInfo *)deviceInfo
                                            isoSize:(unsigned long long)isoSize
@@ -77,7 +64,7 @@
 
   if (_isISOWrite) {
     NSString *fileName = [_isoPath lastPathComponent] ?: @"";
-    NSString *sizeStr = [[self class] sizeDescription:_isoSize];
+    NSString *sizeStr = BlockDeviceSizeDescription(_isoSize);
     [alert setMessageText:[NSString stringWithFormat:
       NSLocalizedString(@"Write ISO to “%@”?", @""), [self _deviceDisplayName]]];
     [alert setInformativeText:[NSString stringWithFormat:

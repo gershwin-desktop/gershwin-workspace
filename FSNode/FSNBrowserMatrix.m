@@ -40,20 +40,7 @@
 /* Forward declarations for methods on Workspace resolved at runtime
  * via NSClassFromString to avoid circular library dependencies. */
 @interface NSObject (FSNBrowserMatrixWorkspaceMethods)
-- (NSMenu *)contextMenuForNodes:(NSArray *)nodes
-                     openTarget:(id)openTarget
-                  openWithTarget:(id)openWithTarget
-                     infoTarget:(id)infoTarget
-                duplicateTarget:(id)duplicateTarget
-                    aliasTarget:(id)aliasTarget
-                  recycleTarget:(id)recycleTarget
-                    ejectTarget:(id)ejectTarget
-                     openAction:(SEL)openAction
-                duplicateAction:(SEL)duplicateAction
-                   aliasAction:(SEL)aliasAction
-                  recycleAction:(SEL)recycleAction
-                    ejectAction:(SEL)ejectAction
-               includeOpenWith:(BOOL)includeOpenWith;
+- (NSMenu *)contextMenuForNodes:(NSArray *)nodes inWindow:(NSWindow *)window;
 - (NSMenu *)emptySpaceContextMenuForViewer:(id)viewer;
 @end
 
@@ -195,18 +182,10 @@
     {
     case NSUpArrowFunctionKey:
     case NSDownArrowFunctionKey:
-      if (flags & NSAlternateKeyMask)
-        {
-          [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-            return (character == NSUpArrowFunctionKey) ? [model selectFirstItem]
-                                                       : [model selectLastItem];
-          }];
-          return;
-        }
       [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
-        return [model moveInDirection: (character == NSUpArrowFunctionKey)
-                                       ? FSNSelectionDirectionUp : FSNSelectionDirectionDown
-                               extend: extend];
+        return [model moveVerticallyUp: (character == NSUpArrowFunctionKey)
+                                 toEnd: (flags & NSAlternateKeyMask) != 0
+                                extend: extend];
       }];
       return;
 
@@ -494,19 +473,7 @@
      other way to ask for; like a right click it leaves the selection. */
   if (modifiers & FSNSelectionModifierControl)
     {
-      NSEvent *menuEvent = [NSEvent mouseEventWithType: NSRightMouseDown
-                                              location: [theEvent locationInWindow]
-                                         modifierFlags: [theEvent modifierFlags]
-                                             timestamp: [theEvent timestamp]
-                                          windowNumber: [theEvent windowNumber]
-                                               context: [theEvent context]
-                                           eventNumber: [theEvent eventNumber]
-                                            clickCount: 1
-                                              pressure: [theEvent pressure]];
-      NSMenu *menu = [self menuForEvent: menuEvent];
-
-      if (menu != nil)
-        [NSMenu popUpContextMenu: menu withEvent: menuEvent forView: self];
+      FSNPopUpContextMenuForControlClick(self, theEvent);
       return;
     }
 
@@ -608,20 +575,7 @@
                   id gw = (wsClass && [wsClass respondsToSelector: @selector(gworkspace)])
                          ? [wsClass performSelector: @selector(gworkspace)] : nil;
                   if (gw)
-                    return [gw contextMenuForNodes: menunodes
-                                       openTarget: [self window]
-                                    openWithTarget: gw
-                                       infoTarget: gw
-                                  duplicateTarget: [self window]
-                                    aliasTarget: [self window]
-                                      recycleTarget: [self window]
-                                      ejectTarget: [self window]
-                                       openAction: @selector(openSelection:)
-                                  duplicateAction: @selector(duplicateFiles:)
-                                    aliasAction: @selector(makeAliasFiles:)
-                                    recycleAction: @selector(recycleFiles:)
-                                      ejectAction: @selector(ejectVolumes:)
-                                 includeOpenWith: YES];
+                    return [gw contextMenuForNodes: menunodes inWindow: [self window]];
                   else
                     return [super menuForEvent: theEvent];
                 }
@@ -847,7 +801,7 @@
            draggingInfo:(id <NSDraggingInfo>)sender
 {
   if (cell != springCell)
-    springFlashing = NO;
+    springFlash = FSNSpringFlashIdle;
   springCell = cell;
 
   [[FSNSpringLoader sharedLoader]
@@ -861,7 +815,7 @@
 {
   [[FSNSpringLoader sharedLoader] pointerLeftView: self];
   springCell = nil;
-  springFlashing = NO;
+  springFlash = FSNSpringFlashIdle;
 }
 
 /* The flash before a folder springs open inverts the look its cell rests
@@ -874,15 +828,7 @@
   if (springCell == nil || [[self cells] containsObject: springCell] == NO)
     return;
 
-  if (springFlashing == NO)
-    {
-      springRestingLit = (dndTarget == springCell);
-      springFlashing = YES;
-    }
-
-  lit = visible ? springRestingLit : (springRestingLit == NO);
-  if (visible)
-    springFlashing = NO;
+  lit = FSNSpringFlashAdvance(&springFlash, visible, (dndTarget == springCell));
 
   if (lit)
     [springCell selectIcon];

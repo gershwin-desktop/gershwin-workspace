@@ -6,28 +6,7 @@
 
 #import <Foundation/Foundation.h>
 
-@protocol FSWClientProtocol
-
-- (oneway void)watchedPathDidChange:(NSData *)dirinfo;
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)dirinfo;
-
-@end
-
-@protocol FSWatcherProtocol
-
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global;
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                                addWatcherForPath:(NSString *)path;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                                removeWatcherForPath:(NSString *)path;
-
-@end
-
+#import "../../DBKit/DBKDaemonProtocols.h"
 
 @interface FSWatcherTestClient : NSObject <FSWClientProtocol>
 {
@@ -107,9 +86,14 @@
   NSString *event = [info objectForKey: @"event"];
   NSString *path = [info objectForKey: @"path"];
   NSArray *files = [info objectForKey: @"files"];
-  
-  if (files) {
+
+  /* Printing each event is this tool's whole purpose: it lets a developer
+   * watch what fswatcher reports for the given paths. */
+  printf("%s %s\n", [event UTF8String], [path UTF8String]);
+  for (NSString *file in files) {
+    printf("  %s\n", [file UTF8String]);
   }
+  fflush(stdout);
 }
 
 - (oneway void)globalWatchedPathDidChange:(NSDictionary *)dirinfo
@@ -119,8 +103,10 @@
 - (void)run
 {
   for (NSString *path in watchedPaths) {
+    printf("watching %s\n", [path UTF8String]);
   }
-  
+  fflush(stdout);
+
   [[NSRunLoop currentRunLoop] run];
 }
 

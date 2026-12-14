@@ -46,8 +46,7 @@
   /* The cell a drag rests on, for the flash before it springs open; not
      retained, it is one of the matrix's own cells. */
   FSNBrowserCell *springCell;
-  BOOL springFlashing;
-  BOOL springRestingLit;
+  FSNSpringFlash springFlash;
   unsigned int dragOperation;
 }
 

@@ -1,9 +1,4 @@
 AC_DEFUN(AC_CHECK_PDFKIT,[
-  
-  GNUSTEP_SH_EXPORT_ALL_VARIABLES=yes
-  . "$GNUSTEP_MAKEFILES/GNUstep.sh"
-  unset GNUSTEP_SH_EXPORT_ALL_VARIABLES
-
   OLD_CFLAGS=$CFLAGS  
   CFLAGS="-xobjective-c `gnustep-config --objc-flags`"
 

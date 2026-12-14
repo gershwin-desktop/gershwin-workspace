@@ -84,9 +84,7 @@
 - (BOOL)control:(NSControl *)control
        textView:(NSTextView *)textView
 doCommandBySelector:(SEL)command;
-- (void)editorDidEndEditing:(NSNotification *)notification
-                       node:(FSNode *)node
-                       host:(id<FSNRenameHost>)host;
+- (void)editorDidEndEditing:(NSNotification *)notification;
 
 /* Renames "node" to what the user typed: checks the name, asks about a
  * leading dot or a changed extension, refuses names in use, and performs

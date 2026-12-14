@@ -38,22 +38,10 @@
 
 - (NSString *)moduleName;
 
-- (BOOL)used;
-
-- (void)setInUse:(BOOL)value;
-
-- (NSInteger)index;
-
-- (void)setIndex:(NSInteger)idx;
-
 - (NSDictionary *)searchCriteria;
 
 - (BOOL)checkPath:(NSString *)path 
    withAttributes:(NSDictionary *)attributes;
-
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module;
-
-- (BOOL)reliesOnModDate;
 
 - (BOOL)metadataModule;
 

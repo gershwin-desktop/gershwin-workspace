@@ -7,6 +7,7 @@
  */
 
 #import "GWThumbnailImage.h"
+#import "FSNBitmap.h"
 #import "GWThumbnailFormat.h"
 #import "GWThumbnailPNG.h"
 #include <math.h>
@@ -193,16 +194,7 @@ GWThumbnailImageFromPNG(NSData *png, CGFloat points, CGFloat scale)
       rgba = GWThumbnailDownscaleRGBA(rgba, w, h, tw, th);
     }
 
-  rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                                pixelsWide: tw
-                                                pixelsHigh: th
-                                             bitsPerSample: 8
-                                           samplesPerPixel: 4
-                                                  hasAlpha: YES
-                                                  isPlanar: NO
-                                            colorSpaceName: NSDeviceRGBColorSpace
-                                               bytesPerRow: tw * 4
-                                              bitsPerPixel: 32];
+  rep = FSNRGBABitmap(tw, th, YES);
   /* The default bitmap format is premultiplied, PNG is not. */
   src = [rgba bytes];
   dst = [rep bitmapData];
@@ -217,6 +209,5 @@ GWThumbnailImageFromPNG(NSData *png, CGFloat points, CGFloat scale)
   [rep setSize: size];
   image = [[NSImage alloc] initWithSize: size];
   [image addRepresentation: rep];
-  [rep release];
   return [image autorelease];
 }

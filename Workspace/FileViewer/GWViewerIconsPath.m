@@ -33,6 +33,7 @@
 #import "FSNFunctions.h"
 #import "GWViewerIconsPath.h"
 #import "GWViewer.h"
+#import "GWViewerWindow.h"
 #import "Workspace.h"
 #import "FSNRenameController.h"
 
@@ -134,15 +135,10 @@
 
     icons = [NSMutableArray new];
 
-    nameEditor = [FSNIconNameEditor new];
-    [nameEditor setDelegate: self];  
-		[nameEditor setFont: labelFont];
-		[nameEditor setBezeled: NO];
-		[nameEditor setAlignment: NSCenterTextAlignment];
-	  [nameEditor setBackgroundColor: backColor];
-	  [nameEditor setTextColor: textColor];
-    [nameEditor setEditable: NO];
-    [nameEditor setSelectable: NO];
+    nameEditor = [[FSNIconNameEditor alloc] initWithDelegate: self
+                                                        font: labelFont
+                                             backgroundColor: backColor
+                                                   textColor: textColor];
     editIcon = nil;
 
     [self calculateGridSize];
@@ -503,20 +499,7 @@
     selnodes = [self selectedNodes];
 
     if ([selnodes count]) {
-      return [[Workspace gworkspace] contextMenuForNodes: selnodes
-                                              openTarget: [viewer win]
-                                           openWithTarget: [Workspace gworkspace]
-                                              infoTarget: [Workspace gworkspace]
-                                         duplicateTarget: [viewer win]
-                                             aliasTarget: [viewer win]
-                                           recycleTarget: [viewer win]
-                                             ejectTarget: [viewer win]
-                                              openAction: @selector(openSelection:)
-                                         duplicateAction: @selector(duplicateFiles:)
-                                            aliasAction: @selector(makeAliasFiles:)
-                                           recycleAction: @selector(recycleFiles:)
-                                             ejectAction: @selector(ejectVolumes:)
-                                        includeOpenWith: YES];
+      return [[Workspace gworkspace] contextMenuForNodes: selnodes inWindow: [viewer win]];
     }
   }
      

@@ -54,6 +54,11 @@ main(int argc, char **argv)
 					 volumeName: [NSString stringWithFormat: @"%@", @"Vol"]] retain];
 	[inner release];
       }
+      /* The factories follow the convenience-constructor rule: once their
+       * pool drains, only the caller's retain keeps each alias alive. */
+      PASS([fromPath retainCount] == 1, "aliasWithPath: returns an autoreleased alias");
+      PASS([fromTarget retainCount] == 1,
+	   "aliasWithTargetPath:volumeName: returns an autoreleased alias");
 
       /* Zombies log to stderr; catch that instead of a crash. */
       int saved = dup(2);

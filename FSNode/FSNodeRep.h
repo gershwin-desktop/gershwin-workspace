@@ -84,15 +84,11 @@ typedef enum FSNSelectionMask {
 
 - (NSArray *)selection;
 
-- (NSArray *)pathsSelection;
-
 - (void)setFont:(NSFont *)fontObj;
 
 - (NSFont *)labelFont;
 
 - (void)setLabelTextColor:(NSColor *)acolor;
-
-- (NSColor *)labelTextColor;
 
 - (void)setIconSize:(int)isize;
 
@@ -158,133 +154,73 @@ typedef enum FSNSelectionMask {
 @protocol FSNodeRepContainer
 
 - (void)showContentsOfNode:(FSNode *)anode;
-
 - (NSDictionary *)readNodeInfo;
-
 - (NSMutableDictionary *)updateNodeInfo:(BOOL)ondisk;
-
 - (void)reloadContents;
-
 - (void)reloadFromNode:(FSNode *)anode;
-
 - (FSNode *)baseNode;
-
 - (FSNode *)shownNode;
-
-- (BOOL)isSingleNode;
-
 - (BOOL)isShowingNode:(FSNode *)anode;
-
 - (BOOL)isShowingPath:(NSString *)path;
-
 - (void)sortTypeChangedAtPath:(NSString *)path;
-
 - (void)nodeContentsWillChange:(NSDictionary *)info;
-
 - (void)nodeContentsDidChange:(NSDictionary *)info;
-
 - (void)watchedPathChanged:(NSDictionary *)info;
-
 - (void)setShowType:(FSNInfoType)type;
-
 - (void)setExtendedShowType:(NSString *)type;
-
 - (FSNInfoType)showType;
-
-- (void)setIconSize:(int)size;
-
-- (int)iconSize;
-
-- (void)setLabelTextSize:(int)size;
-
-- (int)labelTextSize;
-
-- (void)setIconPosition:(int)pos;
-
-- (int)iconPosition;
-
-- (void)updateIcons;
-
 - (id)repOfSubnode:(FSNode *)anode;
-
 - (id)repOfSubnodePath:(NSString *)apath;
-
 - (id)addRepForSubnode:(FSNode *)anode;
-
-- (id)addRepForSubnodePath:(NSString *)apath;
-
 - (void)removeRepOfSubnode:(FSNode *)anode;
-
 - (void)removeRepOfSubnodePath:(NSString *)apath;
-
-- (void)removeRep:(id)arep;
-
-- (void)removeUndepositedRep:(id)arep;
-
 - (void)unloadFromNode:(FSNode *)anode;
-
-- (void)repSelected:(id)arep;
-
 - (void)unselectOtherReps:(id)arep;
-
 - (void)selectReps:(NSArray *)reps;
-
 - (void)selectRepsOfSubnodes:(NSArray *)nodes;
-
 - (void)selectRepsOfPaths:(NSArray *)paths;
-
 - (void)selectAll;
-
-- (void)scrollSelectionToVisible;
-
 - (NSArray *)reps;
-
 - (NSArray *)selectedReps;
-
 - (NSArray *)selectedNodes;
-
 - (NSArray *)selectedPaths;
-
 - (void)selectionDidChange;
-
 - (void)checkLockedReps;
-
-- (void)setSelectionMask:(FSNSelectionMask)mask;
-
-- (FSNSelectionMask)selectionMask;
-
 - (void)openSelectionInNewViewer:(BOOL)newv;
-
-- (void)restoreLastSelection;
-
 - (void)setLastShownNode:(FSNode *)anode;
-
 - (BOOL)needsDndProxy;
-
 - (BOOL)involvedByFileOperation:(NSDictionary *)opinfo;
-
 - (BOOL)validatePasteOfFilenames:(NSArray *)names
                        wasCut:(BOOL)cut;
-
-- (void)setNameEditorForRep:(id)arep;
-
 - (void)stopRepNameEditing;
 
-- (BOOL)canStartRepNameEditing;
-
-- (void)setFocusedRep:(id)arep;
-
-- (void)setBackgroundColor:(NSColor *)acolor;
-
-- (NSColor *)backgroundColor;
-
-- (void)setTextColor:(NSColor *)acolor;
-
-- (NSColor *)textColor;
-
-- (NSColor *)disabledTextColor;
-
 @optional
+
+/* What only some containers can do: callers ask respondsToSelector:. */
+- (BOOL)isSingleNode;
+- (void)setIconSize:(int)size;
+- (int)iconSize;
+- (void)setLabelTextSize:(int)size;
+- (int)labelTextSize;
+- (void)setIconPosition:(int)pos;
+- (int)iconPosition;
+- (void)updateIcons;
+- (id)addRepForSubnodePath:(NSString *)apath;
+- (void)removeRep:(id)arep;
+- (void)removeUndepositedRep:(id)arep;
+- (void)repSelected:(id)arep;
+- (void)scrollSelectionToVisible;
+- (void)setSelectionMask:(FSNSelectionMask)mask;
+- (FSNSelectionMask)selectionMask;
+- (void)restoreLastSelection;
+- (void)setNameEditorForRep:(id)arep;
+- (BOOL)canStartRepNameEditing;
+- (void)setFocusedRep:(id)arep;
+- (void)setBackgroundColor:(NSColor *)acolor;
+- (NSColor *)backgroundColor;
+- (void)setTextColor:(NSColor *)acolor;
+- (NSColor *)textColor;
+- (NSColor *)disabledTextColor;
 
 /* YES while a container keeps its selection but another window has the focus:
  * the icons then draw it grey. Containers that do not say are never inactive. */
@@ -325,16 +261,7 @@ typedef enum FSNSelectionMask {
 
 - (void)connectDDBd;
 
-- (BOOL)ddbdactive;
-
-- (void)ddbdInsertPath:(NSString *)path;
-
-- (void)ddbdRemovePath:(NSString *)path;
-
 - (NSString *)ddbdGetAnnotationsForPath:(NSString *)path;
-
-- (void)ddbdSetAnnotations:(NSString *)annotations
-                   forPath:(NSString *)path;
 
 - (NSString *)trashPath;
 
@@ -345,8 +272,6 @@ typedef enum FSNSelectionMask {
 /* Gives the disk mounted at "path" the file system label "name"; on
  * failure "message" says why, in words for the user. */
 - (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
-
-- (id)workspaceApplication;
 
 - (oneway void)terminateApplication;
 
@@ -471,6 +396,10 @@ enum
 /* Metadata files of other systems that are never shown to the user. */
 + (BOOL)isInternalMetadataName:(NSString *)name;
 
+/* YES when a change names files and they are all such metadata, as when a
+ * folder's .DS_Store is saved: nothing the user sees has changed. */
++ (BOOL)namesAreAllInternalMetadata:(NSArray *)names;
+
 /* Finder-metadata provider (label colour, invisibility, custom icon, icon
  * position).  Injected by the application; nil in a plain FSNode client. */
 - (void)setMetadataProvider:(id)provider;
@@ -516,13 +445,9 @@ enum
 
 - (float)heightOfFont:(NSFont *)font;
 
-- (int)defaultIconBaseShift;
-
 - (void)setDefaultSortOrder:(int)order;
 
 - (unsigned int)defaultSortOrder;
-
-- (SEL)defaultCompareSelector;
 
 - (unsigned int)sortOrderForDirectory:(NSString *)dirpath;
 
@@ -594,9 +519,6 @@ enum
 - (NSImage *)iconOfSize:(int)size 
                 forNode:(FSNode *)node;
 
-- (NSImage *)selectedIconOfSize:(int)size 
-                        forNode:(FSNode *)node;
-
 - (NSImage *)cachedIconOfSize:(int)size 
                        forKey:(NSString *)key;
 
@@ -607,8 +529,6 @@ enum
 /* The image every size of the cache entry for key is made from; nil when
  * there is no entry. */
 - (NSImage *)cachedBaseIconForKey:(NSString *)key;
-
-- (void)removeCachedIconsForKey:(NSString *)key;
 
 - (NSImage *)multipleSelectionIconOfSize:(int)size;
 
@@ -625,8 +545,6 @@ enum
 
 - (NSImage *)resizedIcon:(NSImage *)icon 
                   ofSize:(int)size;
-
-- (NSImage *)lighterIcon:(NSImage *)icon;
 
 - (NSImage *)darkerIcon:(NSImage *)icon;
 

@@ -6,6 +6,7 @@
  */
 
 #import "GWUnmountHelper.h"
+#import "GWToolPath.h"
 #import <AppKit/AppKit.h>
 
 static NSString *GWTrimmedString(NSString *s)
@@ -20,38 +21,29 @@ static NSString *GWTrimmedString(NSString *s)
 
 + (NSString *)findSudoPath
 {
-  /* Resolve via PATH; do not hardcode absolute paths to binaries. */
-  return @"sudo";
+  return GWPathOfTool(@"sudo");
 }
 
 + (NSString *)pathOfHelperTool:(NSString *)name
 {
-  NSFileManager *fm = [NSFileManager defaultManager];
   NSString *bundled = [[NSBundle mainBundle] pathForResource:name
                                                       ofType:nil
                                                  inDirectory:@"../Tools"];
-  NSString *pathValue = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
 
-  if (bundled != nil && [fm isExecutableFileAtPath:bundled]) {
+  if (bundled != nil && [[NSFileManager defaultManager] isExecutableFileAtPath:bundled]) {
     return bundled;
   }
-  for (NSString *dir in [pathValue componentsSeparatedByString:@":"]) {
-    NSString *candidate;
-
-    if ([dir length] == 0) {
-      continue;
-    }
-    candidate = [dir stringByAppendingPathComponent:name];
-    if ([fm isExecutableFileAtPath:candidate]) {
-      return candidate;
-    }
-  }
-  return nil;
+  return GWPathOfTool(name);
 }
 
-+ (BOOL)unmountAndEjectPath:(NSString *)mountPoint
++ (BOOL)unmountFUSEPath:(NSString *)path
 {
-  return [self unmountPath:mountPoint devicePath:nil eject:YES];
+  NSString *fusermount = GWPathOfTool(@"fusermount");
+
+  if (fusermount != nil) {
+    return [self runCommand:fusermount arguments:@[ @"-u", path ] output:NULL];
+  }
+  return [self runCommand:GWPathOfTool(@"umount") arguments:@[ path ] output:NULL];
 }
 
 + (BOOL)unmountPath:(NSString *)mountPoint
@@ -94,17 +86,47 @@ static NSString *GWTrimmedString(NSString *s)
     return NO;
   }
   
-  if (devicePath) {
-  } else {
-  }
+#ifdef GW_HAVE_DISKARBITRATION
+  {
+    /* diskarbitrationd mounts removable media for the user at the console
+     * and lets that user unmount and eject them, so umount(8) and its sudo
+     * password prompt are not used for its volumes. Status 3 means it does
+     * not manage this one, which then goes the way of any other mount. */
+    NSString *tool = [self pathOfHelperTool:@"gw-diskarb"];
+    NSMutableArray *args = [NSMutableArray array];
+    NSString *daOutput = nil;
+    int status;
 
-  /* Tell interested views (Desktop) that this unmount is expected. */
-  NSDictionary *unmountInfo = [NSDictionary dictionaryWithObject:mountPoint forKey:@"NSDevicePath"];
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:NSWorkspaceWillUnmountNotification
-                  object:[NSWorkspace sharedWorkspace]
-                userInfo:unmountInfo];
-  
+    if (tool == nil) {
+      NSLog(@"GWUnmountHelper: gw-diskarb is not installed");
+      if (errorString) {
+        *errorString = NSLocalizedString(@"The disk helper gw-diskarb is not installed.", @"");
+      }
+      return NO;
+    }
+    [args addObject:shouldEject ? @"eject" : @"unmount"];
+    if (force) {
+      [args addObject:@"-f"];
+    }
+    [args addObject:mountPoint];
+    status = [self statusOfCommand:tool arguments:args output:&daOutput];
+    if (status == 0) {
+      return YES;
+    }
+    if (status != 3) {
+      if (errorString) {
+        *errorString = GWTrimmedString(daOutput) ? daOutput
+          : NSLocalizedString(@"Unmount failed.", @"");
+      }
+      return NO;
+    }
+  }
+#endif
+
+  /* No will-unmount notice is posted here: the desktop and the viewers
+   * observe the workspace's own notification center, so a post on the
+   * default center reached nobody, and Workspace's callers tell the desktop
+   * view directly (workspaceWillUnmountVolumeAtPath:). */
   BOOL unmounted = NO;
   
   /* For eject, try NSWorkspace unmountAndEjectDeviceAtPath first */
@@ -116,34 +138,35 @@ static NSString *GWTrimmedString(NSString *s)
     if (unmounted) {
       return YES;
     }
-  } else {
   }
 
-  /* First try unmount without sudo (works for user-mounted volumes). */
+  /* First without sudo, which works for volumes the user mounted, then
+   * through sudo (askpass if configured via env) where it is installed. */
   NSString *lastOutput = nil;
-  unmounted = [self runCommand:@"umount" arguments:@[mountPoint] output:&lastOutput];
-  if (unmounted) {
+  NSString *umountPath = GWPathOfTool(@"umount");
+  NSString *sudoPath = [self findSudoPath];
+
+  if ([self runCommand:umountPath arguments:@[ mountPoint ] output:&lastOutput]) {
     return YES;
   }
-  if (GWTrimmedString(lastOutput)) {
+  if (sudoPath != nil
+      && [self runCommand:sudoPath
+                arguments:@[ @"-A", @"-E", @"umount", mountPoint ]
+                   output:&lastOutput]) {
+    return YES;
   }
 
-  /* Try with sudo umount command (askpass if configured via env). */
-  NSString *sudoPath = [self findSudoPath];
-  unmounted = [self runCommand:sudoPath arguments:@[@"-A", @"-E", @"umount", mountPoint] output:&lastOutput];
-  
-  if (unmounted) {
-    return YES;
-  }
-  
   /* A busy volume is forced only on request: forcing drops what open files
    * still hold. A lazy unmount ("-l") is never used, since it only hides a
    * volume that stays in use, and the medium could be pulled while written. */
   if (force) {
-    unmounted = [self runCommand:sudoPath
-                       arguments:@[ @"-A", @"-E", @"umount", @"-f", mountPoint ]
-                          output:&lastOutput];
-    if (unmounted) {
+    if ([self runCommand:umountPath arguments:@[ @"-f", mountPoint ] output:&lastOutput]) {
+      return YES;
+    }
+    if (sudoPath != nil
+        && [self runCommand:sudoPath
+                  arguments:@[ @"-A", @"-E", @"umount", @"-f", mountPoint ]
+                     output:&lastOutput]) {
       return YES;
     }
   }
@@ -160,11 +183,17 @@ static NSString *GWTrimmedString(NSString *s)
 
 + (BOOL)runCommand:(NSString *)launchPath arguments:(NSArray *)arguments output:(NSString **)output
 {
+  return [self statusOfCommand:launchPath arguments:arguments output:output] == 0;
+}
+
++ (int)statusOfCommand:(NSString *)launchPath arguments:(NSArray *)arguments output:(NSString **)output
+{
   if (output) {
     *output = nil;
   }
+  /* -1 stands for "did not run", which no exit status can be. */
   if (!launchPath || [launchPath length] == 0 || !arguments) {
-    return NO;
+    return -1;
   }
   
   NSTask *task = [[NSTask alloc] init];
@@ -182,16 +211,16 @@ static NSString *GWTrimmedString(NSString *s)
     [task setEnvironment:env];
   }
   
-  BOOL success = NO;
+  int status = -1;
   NSData *data = nil;
   
   @try {
     [task launch];
     [task waitUntilExit];
     data = [[pipe fileHandleForReading] readDataToEndOfFile];
-    success = ([task terminationStatus] == 0);
+    status = [task terminationStatus];
   } @catch (NSException *e) {
-    success = NO;
+    status = -1;
   } @finally {
     /* Ensure task is always released to prevent segfault */
     DESTROY(task);
@@ -208,7 +237,7 @@ static NSString *GWTrimmedString(NSString *s)
     DESTROY(s);
   }
   
-  return success;
+  return status;
 }
 
 @end

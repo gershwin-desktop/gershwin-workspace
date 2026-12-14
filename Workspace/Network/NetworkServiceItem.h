@@ -88,6 +88,12 @@
 - (BOOL)isLocalMachine;
 
 /**
+ * The UTF-8 text the service's TXT record holds under key, or nil when the
+ * record holds none.
+ */
+- (NSString *)TXTRecordValueForKey:(NSString *)key;
+
+/**
  * Returns the remote path from the TXT record, if available.
  * For SFTP services, this is often in the 'path' key.
  * Returns nil if no path is specified.
@@ -106,3 +112,8 @@
 - (void)setUsername:(NSString *)user;
 
 @end
+
+/* The names the Network folder shows for services with these display
+ * names, in the same order: a name seen before gets -2, -3, ..., placed
+ * before a protocol suffix such as " (smb)". */
+NSArray *NetworkUniqueDisplayNames(NSArray *displayNames);

@@ -74,19 +74,24 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
   self = [super initWithFrame:frameRect];
   if (self)
     {
-      /* Rich text is required so setTextColor:range: can colour the grey
-       * completion suffix differently from the typed text. */
-      [self setRichText: YES];
-      [self setImportsGraphics: NO];
-      [self setUsesFontPanel: NO];
-      [self setUsesRuler: NO];
-      [self setEditable: YES];
-      [self setAllowsUndo: YES];
-      fm = [NSFileManager defaultManager];
-      completionSuffix = nil;
-      typedLength = 0;
+      [self setUpCompletionEditing];
     }
   return self;
+}
+
+- (void)setUpCompletionEditing
+{
+  /* Rich text is required so setTextColor:range: can colour the grey
+   * completion suffix differently from the typed text. */
+  [self setRichText: YES];
+  [self setImportsGraphics: NO];
+  [self setUsesFontPanel: NO];
+  [self setUsesRuler: NO];
+  [self setEditable: YES];
+  [self setAllowsUndo: YES];
+  fm = [NSFileManager defaultManager];
+  completionSuffix = nil;
+  typedLength = 0;
 }
 
 - (void)setController:(id)aController
@@ -101,22 +106,12 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
 
 - (id)initWithCoder: (NSCoder *) coder
 {
-  self = [super initWithCoder: coder];  
+  self = [super initWithCoder: coder];
   if (self)
-  {
-    /* Rich text required for per-range grey completion colouring. */
-    [self setRichText: YES];
-    [self setImportsGraphics: NO];
-    [self setUsesFontPanel: NO];
-    [self setUsesRuler: NO];
-    [self setEditable: YES];
-    [self setAllowsUndo: YES];
-    fm = [NSFileManager defaultManager];
-    completionSuffix = nil;
-    typedLength = 0;
-  }
-  
-  return self;  
+    {
+      [self setUpCompletionEditing];
+    }
+  return self;
 }
 
 
@@ -501,10 +496,6 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
 {
   NSString *eventstr = [theEvent characters];
   NSString *str = [self string];
-
-#define CHECK_SEPARATOR \
-if ([path hasSuffix: pathSeparator] == NO) \
-[path appendString: pathSeparator]
 
   if ([eventstr isEqual: @"\t"] && [str length])
     {

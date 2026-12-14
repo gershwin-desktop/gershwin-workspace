@@ -69,18 +69,6 @@
   BOOL firstRootViewer; /* special first viewer */
   NSString *defaultsKeyStr;
 
-  /* CONTENT rect (GNUstep bottom-left coords) to re-apply after the window is
-   * mapped.  The setFrame: in init runs before the WM has framed the window,
-   * when _NET_FRAME_EXTENTS is not yet available, so GNUstep guesses the
-   * decoration size; activate waits for the WM's real extents, converts to the
-   * full frame with them, and calls setFrame: - which is then exact and keeps
-   * GNUstep's frame bookkeeping in sync with the real X client. */
-  NSRect pendingRestoreFrame;
-  BOOL hasPendingRestoreFrame;
-
-  /* Set when the folder opened without stored geometry: it is then arranged
-   * once, before it is first shown. */
-  BOOL arrangeLogicallyPending;
   /* Set while the window shows search results in place of a folder; the
    * folder and its view come back when the search ends. */
   GWSearchController *search;
@@ -96,7 +84,6 @@
     showSelection:(BOOL)showsel
 	  withKey:(NSString *)key;
 
-- (FSNode *)baseNode;
 - (BOOL)isShowingNode:(FSNode *)anode;
 - (BOOL)isShowingPath:(NSString *)apath;
 - (void)createSubviews;
@@ -116,10 +103,8 @@
  * folder outside the window's current base. */
 - (void)rebaseOnNode:(FSNode *)newBase;
 
-- (GWViewerWindow *)win;
 - (GWViewType)viewType;
 - (BOOL)isSpatial;
-- (int)vtype;
 
 /* the first among root viewers, the default Viewer */
 - (BOOL)isFirstRootViewer;
@@ -134,12 +119,10 @@
 - (BOOL)isSidebarShown;
 - (void)toggleSidebar:(id)sender;
 - (void)setSidebarShown:(BOOL)shown;
-- (BOOL)isPathBarShown;
 - (void)setPathBarShown:(BOOL)shown;
 - (void)setStatusBarShown:(BOOL)shown;
 - (void)reloadSidebar;
 - (void)invalidate;
-- (void)unselectAllReps;
 - (void)selectionChanged:(NSArray *)newsel;
 - (void)multipleNodeViewDidSelectSubNode:(FSNode *)node;
 - (void)pathsViewDidSelectIcon:(id)icon;
@@ -152,9 +135,6 @@
 
 - (void)updateDefaults;
 
-/* Search in the window: the results take the folder's place under a
- * search bar until the search ends. */
-- (BOOL)isSearching;
 - (GWSearchController *)searchController;
 /* Shows the results of a query, in place of the folder or the search the
  * window shows. */
@@ -188,10 +168,6 @@
 /* The view type picked in the window (menu or toolbar), kept for the
  * folder like any choice the user makes. */
 - (void)showViewType:(GWViewType)type;
-- (void)setExtendedShownType:(id)sender;
-- (void)selectAllInViewer;
-- (void)showTerminal;
-- (BOOL)validateItem:(id)menuItem;
 
 @end
 

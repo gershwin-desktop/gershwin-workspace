@@ -9,6 +9,7 @@
 #define _GNU_SOURCE
 #import "GWProcessMonitor.h"
 #import "GWProcessOwnership.h"
+#import "GWProcessAlive.h"
 #import <unistd.h>
 #import <fcntl.h>
 #import <poll.h>
@@ -59,16 +60,32 @@
 /* Process-table helpers for the poll-based liveness query.            */
 /* ------------------------------------------------------------------ */
 
-/* Returns YES if the given PID is alive (kill(pid,0) semantics). */
-static BOOL GWPIDAlive(pid_t pid)
+#if defined(__linux__)
+/* The state and parent of /proc entry `pidName`, from "pid (comm) state
+ * ppid ...".  comm may itself contain ')' and spaces, so parsing starts
+ * after the last ')'. */
+static BOOL GWProcStat(const char *pidName, char *state, long long *ppid)
 {
-  if (pid <= 0)
-    return NO;
-  int result = kill(pid, 0);
-  return (result == 0) || (errno == EPERM);
+  char path[64];
+  char buf[512];
+  FILE *f;
+  size_t n;
+  char *closeParen;
+
+  snprintf(path, sizeof(path), "/proc/%s/stat", pidName);
+  f = fopen(path, "r");
+  if (f == NULL)
+    {
+      return NO;
+    }
+  n = fread(buf, 1, sizeof(buf) - 1, f);
+  fclose(f);
+  buf[n] = '\0';
+  closeParen = strrchr(buf, ')');
+  return (closeParen != NULL
+          && sscanf(closeParen + 1, " %c %lld", state, ppid) == 2);
 }
 
-#if defined(__linux__)
 /* Returns YES if the given PID has at least one live (non-zombie) direct
  * child.  We scan /proc once per bounce iteration, which is a handful of
  * milliseconds; the alternative (event-driven child tracking) is far more
@@ -87,37 +104,15 @@ static BOOL GWPIDHasLiveChildInProc(pid_t pid)
       if (entry->d_name[0] < '0' || entry->d_name[0] > '9')
         continue;
 
-      char statPath[64];
-      snprintf(statPath, sizeof(statPath), "/proc/%s/stat", entry->d_name);
+      char state;
+      long long ppid;
 
-      FILE *f = fopen(statPath, "r");
-      if (f == NULL)
-        continue;
-
-      char buf[512];
-      size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-      fclose(f);
-      if (n == 0)
-        continue;
-      buf[n] = '\0';
-
-      /* stat format: "pid (comm) state ppid ..." — comm may itself contain
-       * ')' and spaces, so locate the last ')' and parse state + ppid after
-       * it.  We skip zombies ('Z') so an unreaped child does not keep the
-       * animation alive. */
-      char *closeParen = strrchr(buf, ')');
-      if (closeParen == NULL)
-        continue;
-
-      char state = '\0';
-      long long ppid = -1;
-      if (sscanf(closeParen + 1, " %c %lld", &state, &ppid) == 2)
+      /* An unreaped zombie child must not keep the animation alive. */
+      if (GWProcStat(entry->d_name, &state, &ppid) && ppid == (long long)pid
+          && state != 'Z')
         {
-          if (ppid == (long long)pid && state != 'Z')
-            {
-              found = YES;
-              break;
-            }
+          found = YES;
+          break;
         }
     }
 
@@ -423,15 +418,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
     {
       if (_entries[i].pid == pid)
         {
-          if (_entries[i].fd >= 0)
-            close(_entries[i].fd);
-          [_entries[i].token release];
-          [_entries[i].callback release];
-
-          _count--;
-          if (i < _count)
-            _entries[i] = _entries[_count];
-
+          [self _dropEntryAtIndex: i];
           pthread_mutex_unlock(&_mutex);
           [self _wakeup];
           return;
@@ -444,6 +431,57 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
 /* ------------------------------------------------------------------ */
 /* Internal helpers                                                    */
 /* ------------------------------------------------------------------ */
+
+/* The caller holds _mutex. The last entry takes the freed slot. */
+- (void)_dropEntryAtIndex:(NSUInteger)i
+{
+  if (_entries[i].fd >= 0)
+    {
+      close(_entries[i].fd);
+    }
+  [_entries[i].token release];
+  [_entries[i].callback release];
+
+  _count--;
+  if (i < _count)
+    {
+      _entries[i] = _entries[_count];
+    }
+}
+
+/* Stops watching a process that has exited and runs its callback on the
+ * main thread, outside the lock so the callback may add or remove PIDs. */
+- (void)_reportExitOfPID:(pid_t)pid
+{
+  id token = nil;
+  void (^cb)(pid_t, id) = nil;
+
+  pthread_mutex_lock(&_mutex);
+  for (NSUInteger i = 0; i < _count; i++)
+    {
+      if (_entries[i].pid == pid)
+        {
+          token = [_entries[i].token retain];
+          cb = [_entries[i].callback retain];
+          [self _dropEntryAtIndex: i];
+          break;
+        }
+    }
+  pthread_mutex_unlock(&_mutex);
+
+  if (cb)
+    {
+      _GWPMonCallback *wrapper;
+
+      wrapper = [[_GWPMonCallback alloc] initWithBlock: cb pid: pid token: token];
+      [wrapper performSelectorOnMainThread: @selector(invoke)
+                                withObject: nil
+                             waitUntilDone: NO];
+      [wrapper release];
+      [cb release];
+      [token release];
+    }
+}
 
 - (void)_wakeup
 {
@@ -566,39 +604,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
 
             if (revents & (POLLIN | POLLERR | POLLHUP))
               {
-                /* Snapshot and remove entry under the lock */
-                id token = nil;
-                void (^cb)(pid_t, id) = nil;
-
-                pthread_mutex_lock(&_mutex);
-                for (NSUInteger ei = 0; ei < _count; ei++)
-                  {
-                    if (_entries[ei].pid == pids[i])
-                      {
-                        token = [_entries[ei].token retain];
-                        cb = [_entries[ei].callback retain];
-                        if (_entries[ei].fd >= 0) close(_entries[ei].fd);
-                        [_entries[ei].token release];
-                        [_entries[ei].callback release];
-                        _count--;
-                        if (ei < _count)
-                          _entries[ei] = _entries[_count];
-                        break;
-                      }
-                  }
-                pthread_mutex_unlock(&_mutex);
-
-                if (cb)
-                  {
-                    _GWPMonCallback *wrapper;
-                    wrapper = [[_GWPMonCallback alloc] initWithBlock:cb pid:pids[i] token:token];
-                    [wrapper performSelectorOnMainThread:@selector(invoke)
-                                              withObject:nil
-                                           waitUntilDone:NO];
-                    [wrapper release];
-                    [cb release];
-                    [token release];
-                  }
+                [self _reportExitOfPID: pids[i]];
               }
           }
 
@@ -615,41 +621,9 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
       if (fds[i] >= 0)
         continue;
 #endif
-      int result = kill(pids[i], 0);
-      if ((result != 0) && (errno != EPERM))
+      if (!GWProcessIsAlive(pids[i]))
         {
-          id token = nil;
-          void (^cb)(pid_t, id) = nil;
-
-          pthread_mutex_lock(&_mutex);
-          for (NSUInteger ei = 0; ei < _count; ei++)
-            {
-              if (_entries[ei].pid == pids[i])
-                {
-                  token = [_entries[ei].token retain];
-                  cb = [_entries[ei].callback retain];
-                  if (_entries[ei].fd >= 0) close(_entries[ei].fd);
-                  [_entries[ei].token release];
-                  [_entries[ei].callback release];
-                  _count--;
-                  if (ei < _count)
-                    _entries[ei] = _entries[_count];
-                  break;
-                }
-            }
-          pthread_mutex_unlock(&_mutex);
-
-          if (cb)
-            {
-              _GWPMonCallback *wrapper;
-              wrapper = [[_GWPMonCallback alloc] initWithBlock:cb pid:pids[i] token:token];
-              [wrapper performSelectorOnMainThread:@selector(invoke)
-                                        withObject:nil
-                                     waitUntilDone:NO];
-              [wrapper release];
-              [cb release];
-              [token release];
-            }
+          [self _reportExitOfPID: pids[i]];
         }
     }
 }
@@ -660,7 +634,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
     return NO;
 
   /* The process itself is the common case. */
-  if (GWPIDAlive(pid))
+  if (GWProcessIsAlive(pid))
     return YES;
 
   /* A dock icon is usually bound to a single PID, but some applications
@@ -714,26 +688,10 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
         comm[n - 1] = '\0';
 
       /* Skip zombies: an unreaped child must not keep the bounce alive. */
-      char statPath[64];
-      snprintf(statPath, sizeof(statPath), "/proc/%s/stat", entry->d_name);
-      FILE *sf = fopen(statPath, "r");
-      if (sf != NULL)
-        {
-          char sbuf[256];
-          size_t sn = fread(sbuf, 1, sizeof(sbuf) - 1, sf);
-          fclose(sf);
-          if (sn > 0)
-            {
-              sbuf[sn] = '\0';
-              char *closeParen = strrchr(sbuf, ')');
-              if (closeParen)
-                {
-                  char state = '\0';
-                  if (sscanf(closeParen + 1, " %c", &state) == 1 && state == 'Z')
-                    continue;
-                }
-            }
-        }
+      char state;
+      long long ppid;
+      if (GWProcStat(entry->d_name, &state, &ppid) && state == 'Z')
+        continue;
 
       /* The kernel keeps 15 characters of a name in comm.  A same-named
        * process of another user or X display must not keep this session's

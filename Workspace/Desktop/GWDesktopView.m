@@ -52,14 +52,7 @@
 #import "X11AppSupport.h"
 #import "../LookInside/GWLookInsideController.h"
 
-/* GNUstep's -fileSystemRepresentation returns UTF-16 on Windows, but the C
-   library calls here take narrow strings, so use the UTF-8 form there. On
-   the other platforms this is the plain -fileSystemRepresentation call. */
-#ifdef _WIN32
-#define GW_FSREP(path) [(path) UTF8String]
-#else
-#define GW_FSREP(path) [(path) fileSystemRepresentation]
-#endif
+#import "GWFileSystemPath.h"
 
 #define DEF_ICN_SIZE 48
 #define DEF_TEXT_SIZE 12
@@ -305,19 +298,7 @@ static CGFloat desktopScaleFactor(void)
     {
       [[[Workspace gworkspace] viewersManager] closeViewersForUnmountedPath: vpath];
 
-      NSString *parent = [vpath stringByDeletingLastPathComponent];
-      NSString *name = [vpath lastPathComponent];
-      
-      if (parent && name)
-        {
-          NSDictionary *opinfo = @{ @"operation": @"UnmountOperation",
-                                    @"source": parent,
-                                    @"destination": parent,
-                                    @"files": @[name],
-                                    @"unmounted": vpath };
-          
-          [[NSNotificationCenter defaultCenter] postNotificationName:@"GWFileSystemDidChangeNotification" object:opinfo];
-        }
+      FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"UnmountOperation", vpath, YES);
 
       /* Also trigger sidebar rebuild by posting a file watcher notification
          for each mount root that contains this path.  The sidebar listens
@@ -633,54 +614,6 @@ static CGFloat desktopScaleFactor(void)
   [self updateNameEditor];
 }
 
-- (NSArray *)iconsWithGridOriginX:(float)x
-{
-  NSMutableArray *icns = [NSMutableArray array];
-  NSUInteger i;
-
-  for (i = 0; i < [icons count]; i++)
-    {
-      FSNIcon *icon = [icons objectAtIndex: i];
-      NSPoint p = [icon frame].origin;
-
-      if (p.x == x)
-	{
-	  [icns addObject: icon];
-	}
-    }
-
-  if ([icns count])
-    {
-      return icns;
-    }
-
-  return nil;
-}
-
-- (NSArray *)iconsWithGridOriginY:(float)y
-{
-  NSMutableArray *icns = [NSMutableArray array];
-  NSUInteger i;
-
-  for (i = 0; i < [icons count]; i++)
-    {
-      FSNIcon *icon = [icons objectAtIndex: i];
-      NSPoint p = [icon frame].origin;
-
-      if (p.y == y)
-	{
-	  [icns addObject: icon];
-	}
-    }
-
-  if ([icns count])
-    {
-      return icns;
-    }
-
-  return nil;
-}
-
 
 
 
@@ -937,124 +870,16 @@ static CGFloat desktopScaleFactor(void)
 
 /* The Desktop also clears the selection of spatial viewers, and leaves name
  * editing alone, as its clicks always did. */
-- (void)selectNothingForBackgroundEvent:(NSEvent *)theEvent
+- (void)backgroundClickClearedSelection
 {
-  [[FSNRenameController sharedController] cancelScheduledRename];
-  /* The press that ends renaming does only that; the renamed item stays
-     selected, as in the reference. */
-  if ([[FSNRenameController sharedController] commitActiveEditing])
-    return;
-  [self syncSelectionModel];
-  [selectionModel mouseDownOnEmptySpaceWithModifiers:
-                    FSNSelectionModifiersFromEventFlags([theEvent modifierFlags])];
-  if ([[selectionModel selectedItems] count] == 0)
-    {
-      [self applySelectionModelNotifying: YES];
-      [manager deselectInSpatialViewers];
-    }
+  [manager deselectInSpatialViewers];
 }
 
+/* The band is see-through under the modern Dock, as the Dock itself is. */
 - (void)mouseDragged:(NSEvent *)theEvent
 {
-  unsigned int eventMask = NSLeftMouseUpMask | NSLeftMouseDraggedMask;
-  NSPoint	locp;
-  NSPoint	startp;
-  NSRect oldRect;
-  NSRect r;
-  float x, y, w, h;
-
-  transparentSelection = NO;
-  if ([[manager dock] style] == DockStyleModern)
-    transparentSelection = YES;
-
-  locp = [theEvent locationInWindow];
-  locp = [self convertPoint: locp fromView: nil];
-  startp = locp;
-
-  oldRect = NSZeroRect;
-
-  [self beginSelectionBandWithEvent: theEvent];
-
-  [[self window] disableFlushWindow];
-
-  while ([theEvent type] != NSLeftMouseUp)
-    {
-      CREATE_AUTORELEASE_POOL (arp);
-
-      NSEvent *pendingUp = nil;
-
-      theEvent = [[self window] nextEventMatchingMask: eventMask];
-
-      /* X11 delivers motion faster than the band can be redrawn, so only the
-	 newest position is acted on - but it is always acted on, even when the
-	 button has already come up behind it: that last position is the one
-	 the selection is taken from. */
-      while ([theEvent type] != NSLeftMouseUp)
-	{
-	  NSEvent *queued = [NSApp nextEventMatchingMask: eventMask
-					       untilDate: [NSDate distantPast]
-						  inMode: NSEventTrackingRunLoopMode
-						 dequeue: YES];
-	  if (queued == nil)
-	    break;
-	  if ([queued type] == NSLeftMouseUp)
-	    {
-	      pendingUp = queued;
-	      break;
-	    }
-	  theEvent = queued;
-	}
-
-      locp = [theEvent locationInWindow];
-      locp = [self convertPoint: locp fromView: nil];
-
-      if (pendingUp != nil)
-	theEvent = pendingUp;
-
-      x = min(startp.x, locp.x);
-      y = min(startp.y, locp.y);
-      w = max(1, max(locp.x, startp.x) - min(locp.x, startp.x));
-      h = max(1, max(locp.y, startp.y) - min(locp.y, startp.y));
-
-      r = NSMakeRect(x, y, w, h);
-
-      if (NSEqualRects(r, oldRect))
-	{
-	  DESTROY (arp);
-	  continue;
-	}
-
-      /* Select what letting go now would select, before the redraw below
-	 picks the changed icons up together with the old band. */
-      [self updateSelectionBandWithRect: r];
-
-      [self redrawSelectionBandFrom: oldRect to: r];
-
-      oldRect = r;
-
-      [[self window] enableFlushWindow];
-      [[self window] flushWindow];
-      [[self window] disableFlushWindow];
-
-      DESTROY (arp);
-    }
-
-  FSNPutBackDequeuedEvent([self window], theEvent);
-
-  // Erase the final selection rect via normal display
-  [self setNeedsDisplayInRect: oldRect];
-  [[self window] displayIfNeeded];
-
-  [[self window] enableFlushWindow];
-  [[self window] flushWindow];
-
-  x = min(startp.x, locp.x);
-  y = min(startp.y, locp.y);
-  w = max(1, max(locp.x, startp.x) - min(locp.x, startp.x));
-  h = max(1, max(locp.y, startp.y) - min(locp.y, startp.y));
-
-  [self updateSelectionBandWithRect: NSMakeRect(x, y, w, h)];
-  [self endSelectionBand];
+  transparentSelection = ([[manager dock] style] == DockStyleModern);
+  [super mouseDragged: theEvent];
 }
 
 - (void)keyDown:(NSEvent *)theEvent
@@ -1252,19 +1077,9 @@ static CGFloat desktopScaleFactor(void)
       }
 
       return [[Workspace gworkspace] contextMenuForNodes: selnodes
-                                              openTarget: [self window]
-                                           openWithTarget: [Workspace gworkspace]
-                                              infoTarget: [Workspace gworkspace]
-                                         duplicateTarget: [self window]
-                                         aliasTarget: [self window]
-                                           recycleTarget: [self window]
+                                                inWindow: [self window]
                                              ejectTarget: self
-                                              openAction: @selector(openSelection:)
-                                         duplicateAction: @selector(duplicateFiles:)
-                                        aliasAction: @selector(makeAliasFiles:)
-                                           recycleAction: @selector(recycleFiles:)
-                                             ejectAction: @selector(ejectSelection:)
-                                         includeOpenWith: YES];
+                                             ejectAction: @selector(ejectSelection:)];
     } else {
       // Right-clicked on empty desktop background
       [self selectNothingForBackgroundEvent: theEvent];
@@ -1385,19 +1200,8 @@ static CGFloat desktopScaleFactor(void)
 
   for (i = 0; i < [subNodes count]; i++)
     {
-      FSNode *subnode = [subNodes objectAtIndex: i];
-      GWDesktopIcon *icon = [[GWDesktopIcon alloc] initForNode: subnode
-						  nodeInfoType: infoType
-						  extendedType: extInfoType
-						      iconSize: iconSize
-						  iconPosition: iconPosition
-						     labelFont: labelFont
-						     textColor: textColor
-						     gridIndex: NSNotFound
-						     dndSource: YES
-						     acceptDnd: YES
-						     slideBack: YES];
-      [self applyOptionsToIcon: icon];
+      FSNIcon *icon = [self newIconForNode: [subNodes objectAtIndex: i]];
+
       [unsorted addObject: icon];
       RELEASE (icon);
     }
@@ -1560,31 +1364,14 @@ static CGFloat desktopScaleFactor(void)
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSArray *sourcePaths;
-  NSString *basePath;
-  NSString *nodePath;
-  NSString *prePath;
   NSUInteger count;
   NSUInteger i;
 
   isDragTarget = NO;
 
   pb = [sender draggingPasteboard];
-  if (pb && [[pb types] containsObject: NSFilenamesPboardType])
-    {
-      sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-    }
-  else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
-  else
-    {
-      return NSDragOperationNone;
-    }
+  sourcePaths = FSNDraggedPaths(pb, YES);
   count = [sourcePaths count];
   if (count == 0)
     {
@@ -1604,86 +1391,20 @@ static CGFloat desktopScaleFactor(void)
       isDragTarget = YES;
       dragPoint = NSZeroPoint;
       DESTROY (dragIcon);
-      return NSDragOperationEvery;
+      return NSDragOperationMove;
     }
-  if ([node isWritable] == NO)
+  if ([node isWritable] == NO
+      || [self negotiateDropOfPaths: sourcePaths] == NSDragOperationNone)
     {
       return NSDragOperationNone;
     }
-  nodePath = [node path];
-  basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if ([basePath isEqual: nodePath])
-    {
-      return NSDragOperationNone;
-    }
-  if ([sourcePaths containsObject: nodePath])
-    {
-      return NSDragOperationNone;
-    }
-  prePath = [NSString stringWithString: nodePath];
-  while (1)
-    {
-      if ([sourcePaths containsObject: prePath])
-        {
-          return NSDragOperationNone;
-        }
-      if ([prePath isEqual: path_separator()])
-        {
-          break;
-        }
-      prePath = [prePath stringByDeletingLastPathComponent];
-    }
-  if ([node isDirectory] && [node isParentOfPath: basePath])
-    {
-      NSArray *subNodes = [node subNodes];
-      for (i = 0; i < [subNodes count]; i++)
-        {
-          FSNode *nd = [subNodes objectAtIndex: i];
-          if ([nd isDirectory])
-            {
-              for (NSUInteger j = 0; j < count; j++)
-                {
-                  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
-                  if ([[nd lastPathComponent] isEqual: fname])
-                    {
-                      return NSDragOperationNone;
-                    }
-                }
-            }
-        }
-    }
-  isDragTarget = YES;
-  forceCopy = NO;
   dragPoint = NSZeroPoint;
   DESTROY (dragIcon);
-
-  sourceDragMask = [sender draggingSourceOperationMask];
-
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      if ([[NSFileManager defaultManager] isWritableFileAtPath: basePath])
-	{
-	  return NSDragOperationMove;
-	}
-      forceCopy = YES;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      return NSDragOperationLink;
-    }
-
-  isDragTarget = NO;
-  return NSDragOperationNone;
+  return negotiatedDragOp;
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
 {
-  NSDragOperation sourceDragMask = [sender draggingSourceOperationMask];
   NSPoint dpoint = [sender draggingLocation];
 
   if (isDragTarget == NO)
@@ -1700,24 +1421,12 @@ static CGFloat desktopScaleFactor(void)
         ASSIGN (dragIcon, img);
     }
 
-  if (sourceDragMask & NSDragOperationMove)
+  /* Icons of the desktop dropped back on it are only put down elsewhere. */
+  if (dragLocalIcon)
     {
-      if (forceCopy)
-	{
-	  return NSDragOperationCopy;
-	}
       return NSDragOperationMove;
     }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      return NSDragOperationLink;
-    }
-
-  return NSDragOperationNone;
+  return [self renegotiateDrop];
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender
@@ -1742,12 +1451,9 @@ static CGFloat desktopScaleFactor(void)
 - (void)concludeDragOperation:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSMutableArray *sourcePaths;
   NSString *operation, *source;
-  NSMutableArray *files;
-  NSMutableDictionary *opDict;
-  NSString *trashPath;
+  NSDictionary *opInfo;
   NSUInteger i;
 
   DESTROY (dragIcon);
@@ -1755,15 +1461,10 @@ static CGFloat desktopScaleFactor(void)
 
   isDragTarget = NO;
 
-  sourceDragMask = [sender draggingSourceOperationMask];
   pb = [sender draggingPasteboard];
 
-  if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
+  if (FSNConcludeRemoteDrop(desktopApp, pb, [node path]))
     {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-      [desktopApp concludeRemoteFilesDragOperation: pbData
-				       atLocalPath: [node path]];
       return;
     }
 
@@ -1803,56 +1504,12 @@ static CGFloat desktopScaleFactor(void)
     }
 
   source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  operation = [self fileOperationForDropFromPath: source];
 
-  trashPath = [desktopApp trashPath];
-
-  if ([source isEqual: trashPath])
-    {
-      operation = @"WorkspaceRecycleOutOperation";
-    }
-  else
-    {
-      if (sourceDragMask & NSDragOperationMove)
-	{
-	  operation = NSWorkspaceMoveOperation;
-	}
-      else if (sourceDragMask & NSDragOperationCopy)
-	{
-	  operation = NSWorkspaceCopyOperation;
-	}
-      else if (sourceDragMask & NSDragOperationLink)
-	{
-	  operation = FSNLinkDropOperation();
-	}
-      else
-	{
-	  if ([[NSFileManager defaultManager] isWritableFileAtPath: source])
-	    {
-	      operation = NSWorkspaceMoveOperation;
-	    }
-	  else
-	    {
-	      operation = NSWorkspaceCopyOperation;
-	    }
-	}
-    }
-
-  files = [NSMutableArray array];
-  for(i = 0; i < [sourcePaths count]; i++)
-    {
-      [files addObject: [[sourcePaths objectAtIndex: i] lastPathComponent]];
-    }
-
-  [self recordDropPositionsForFiles: files
+  opInfo = FSNDropOperationInfo(operation, sourcePaths, [node path]);
+  [self recordDropPositionsForFiles: [opInfo objectForKey: @"files"]
 			    atPoint: [sender draggingLocation]];
-
-  opDict = [NSMutableDictionary dictionary];
-  [opDict setObject: operation forKey: @"operation"];
-  [opDict setObject: source forKey: @"source"];
-  [opDict setObject: [node path] forKey: @"destination"];
-  [opDict setObject: files forKey: @"files"];
-
-  [desktopApp performFileOperation: opDict];
+  [desktopApp performFileOperation: opInfo];
 }
 
 @end
@@ -2081,36 +1738,11 @@ static CGFloat desktopScaleFactor(void)
 }
 
 
-/* Override addRepForSubnode: to create GWDesktopIcon instances
- * (with proper label rendering and double-click handling) instead of
- * plain FSNIcon.  This is used when volume mount icons are added via
- * newVolumeMountedAtPath:, among others. */
-- (id)addRepForSubnode:(FSNode *)anode
+/* Desktop icons draw their labels for the background and open on a double
+ * click the Desktop's way. */
+- (Class)iconClass
 {
-  /* Never display internal metadata files */
-  NSString *fname = [anode name];
-  if ([FSNodeRep isInternalMetadataName: fname])
-    return nil;
-
-  CREATE_AUTORELEASE_POOL(arp);
-  GWDesktopIcon *icon = [[GWDesktopIcon alloc] initForNode: anode
-                                              nodeInfoType: infoType
-                                              extendedType: extInfoType
-                                                  iconSize: iconSize
-                                              iconPosition: iconPosition
-                                                 labelFont: labelFont
-                                                 textColor: textColor
-                                                 gridIndex: NSNotFound
-                                                 dndSource: YES
-                                                 acceptDnd: YES
-                                                 slideBack: YES];
-  [self applyOptionsToIcon: icon];
-  [icons addObject: icon];
-  [self addSubview: icon];
-  RELEASE (icon);
-  RELEASE (arp);
-
-  return icon;
+  return [GWDesktopIcon class];
 }
 
 @end

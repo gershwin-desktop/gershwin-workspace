@@ -93,7 +93,6 @@ extern NSString * const GWDockSettingsDidChangeNotification;
 
 - (BOOL)usesXBundle;
 
-- (id)loadXWinBundle;
 
 - (BOOL)hasWindow:(id)awindow;
 
@@ -143,8 +142,6 @@ extern NSString * const GWDockSettingsDidChangeNotification;
 
 - (NSRect)dockReservedFrame;
 
-- (void)deselectAllIcons;
-
 - (void)deselectInSpatialViewers;
 
 - (void)addWatcherForPath:(NSString *)path;
@@ -161,8 +158,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 - (NSString *)trashPath;
 
 - (void)moveToTrash;
-
-- (void)checkNewRemovableMedia;
 
 - (void)fileSystemWillChange:(NSNotification *)notif;
 
@@ -213,7 +208,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 - (void)deleteFiles;
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer;
-- (void)showTerminal;
 
 @end
 
@@ -234,11 +228,15 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 #else
   /* Linux and the kqueue BSDs react to a real mount-table change instead
    * of ticking: a background NSThread blocks in poll()/kevent() until the
-   * kernel reports one, or until -stopWatching writes to watcherStopPipe. */
-  int watcherStopPipe[2];
-  BOOL watcherThreadRunning;
+   * kernel reports one, or until -stopWatching closes the write end of
+   * its stop pipe, kept here while the thread runs and -1 otherwise. */
+  int watcherStopWrite;
+  /* The watcher threads that have not yet finished, guarded by
+   * watcherDoneCondition. A count rather than a flag, because a thread that
+   * outlives the bounded wait in -stopWatcherThread finishes after the next
+   * one has started. */
   NSCondition *watcherDoneCondition;
-  BOOL watcherThreadDone;
+  NSUInteger watcherThreadsAlive;
 #endif
 }
 
@@ -253,14 +251,5 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 + (NSArray *)effectiveDesktopVolumes;
 
 - (BOOL)isWatchingPath:(NSString *)path;
-
-@end
-
-
-@interface GWMounter : NSObject
-{
-}
-
-+ (void)mountRemovableMedia;
 
 @end

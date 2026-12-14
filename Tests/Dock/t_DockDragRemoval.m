@@ -7,7 +7,7 @@
  * "Remove from Dock" alone.  Moving an item along the Dock by dragging still
  * reorders it.
  *
- * Compiles Dock.m in-process, linked like t_DockInsertionRemoval (see
+ * Compiles Dock.m and its Dock+*.m categories in-process, linked like t_DockInsertionRemoval (see
  * GNUmakefile.preamble), so the real -iconDragEnded:, -draggingUpdated:,
  * -iconMenuAction: and -saveDockConfiguration run.  The icons are the
  * stand-ins of Collab/DockDragStubs.m.  The Dock has no window here; the
@@ -23,6 +23,10 @@
 #import <AppKit/AppKit.h>
 #import "Testing.h"
 #include "../../Workspace/Desktop/Dock/Dock.m"
+#include "../../Workspace/Desktop/Dock/Dock+NodeRepContainer.m"
+#include "../../Workspace/Desktop/Dock/Dock+Dragging.m"
+#include "../../Workspace/Desktop/Dock/Dock+Miniatures.m"
+#include "../../Workspace/Desktop/Dock/Dock+Insertion.m"
 #import "Collab/DockDragStubs.h"
 
 static NSString * const kAppA = @"/Applications/DockDragTestA.app";

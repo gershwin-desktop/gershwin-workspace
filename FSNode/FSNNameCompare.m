@@ -47,20 +47,30 @@ NSComparisonResult FSNCompareNames(NSString *name1, NSString *name2)
       }
     }
     else {
-      NSString *c1 = [name1 substringWithRange:NSMakeRange(i, 1)];
-      NSString *c2 = [name2 substringWithRange:NSMakeRange(j, 1)];
+      NSUInteger ei = i, ej = j;
       NSComparisonResult r;
 
       /* A digit sorts before any other character, as in the standard order. */
       if (d1 != d2) {
         return d1 ? NSOrderedAscending : NSOrderedDescending;
       }
-      r = [c1 caseInsensitiveCompare:c2];
+      /* The text up to the next number in one go, not letter by letter:
+       * a run that is the start of the other ends at a digit or at the end
+       * of its name, and both sort first. */
+      while (ei < len1 && ![digits characterIsMember:[name1 characterAtIndex:ei]]) {
+        ei++;
+      }
+      while (ej < len2 && ![digits characterIsMember:[name2 characterAtIndex:ej]]) {
+        ej++;
+      }
+      r = [name1 compare:[name2 substringWithRange:NSMakeRange(j, ej - j)]
+                 options:NSCaseInsensitiveSearch
+                   range:NSMakeRange(i, ei - i)];
       if (r != NSOrderedSame) {
         return r;
       }
-      i++;
-      j++;
+      i = ei;
+      j = ej;
     }
   }
   if (i < len1) {

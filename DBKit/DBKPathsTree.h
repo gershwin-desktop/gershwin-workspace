@@ -78,10 +78,15 @@ void removeSubcomp(pcomp *comp, pcomp *parent);
 
 void insertComponentsOfPath(NSString *path, pcomp *base);
 
+/* Inserts every path of the list; a nil list inserts nothing. */
+void insertComponentsOfPaths(NSArray *paths, pcomp *base);
+
 void removeComponentsOfPath(NSString *path, pcomp *base);
 
+/* Removes every path from the tree base is the root of. */
 void emptyTreeWithBase(pcomp *base);
 
+/* Frees the tree base is the root of, base included. */
 void freeTree(pcomp *base);
 
 void freeComp(pcomp *comp);

@@ -5,6 +5,7 @@
  */
 
 #import "GWViewerToolbar.h"
+#import "GWCloseAnimationHold.h"
 #import "AppearanceMetrics.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
@@ -162,10 +163,15 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
     NSWindow *window = [viewer win];
 
     toolbar = nil;
-    if ([window toolbar] == tb)
-      [window setToolbar:nil];
     viewer = nil;
-    [tb setDelegate:nil];
+    /* Off the window now, it would resize the window just before its close
+     * animation; the hold takes it off once the animation has played, and
+     * keeps this delegate until then, as its items still come from here. */
+    if ([window toolbar] == tb) {
+      GWHoldWindowThroughCloseAnimation(window);
+    } else {
+      [tb setDelegate:nil];
+    }
     [tb release];
   }
 }

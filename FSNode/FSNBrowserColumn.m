@@ -83,16 +83,7 @@ static id <DesktopApplication> desktopApp = nil;
     {
       if (desktopApp == nil)
 	{
-	  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-	  NSString *appName = [defaults stringForKey: @"DesktopApplicationName"];
-	  NSString *selName = [defaults stringForKey: @"DesktopApplicationSelName"];
-
-	  if (appName && selName)
-	    {
-	      Class desktopAppClass = [[NSBundle mainBundle] classNamed: appName];
-	      SEL sel = NSSelectorFromString(selName);
-	      desktopApp = [desktopAppClass performSelector: sel];
-	    }
+	  desktopApp = FSNDesktopApplication();
 	}
 
       initialized = YES;
@@ -386,15 +377,17 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   FSNIconsArrangement arrangement = [browser arrangement];
 
-  if (arrangement != FSNIconsArrangeNone)
-    {
-      [matrix sortUsingFunction: compareCellsForArrangement
-                        context: (void *)(intptr_t)arrangement];
-    }
-  else
-    {
-      [matrix sortUsingSelector: compSel];
-    }
+  FSNWithShownNamesKept(^{
+    if (arrangement != FSNIconsArrangeNone)
+      {
+        [matrix sortUsingFunction: compareCellsForArrangement
+                          context: (void *)(intptr_t)arrangement];
+      }
+    else
+      {
+        [matrix sortUsingSelector: compSel];
+      }
+  });
 }
 
 - (void)sortCells
@@ -493,8 +486,10 @@ compareCellsForArrangement(id a, id b, void *context)
   [self decorateVisibleCells];
 }
 
-/* Every cell of the column by the name of its node, so a batch of names
-   is looked up without searching the rows once per name. */
+/* Every cell of the column by its file's name on disk, which file
+   operations and the watcher report (a special folder shows a translated
+   name), so a batch of names is looked up without searching the rows once
+   per name. */
 - (NSMutableDictionary *)cellsByName
 {
   NSArray *cells = [matrix cells];
@@ -506,7 +501,7 @@ compareCellsForArrangement(id a, id b, void *context)
     {
       FSNBrowserCell *cell = [cells objectAtIndex: i - 1];
 
-      [byName setObject: cell forKey: [[cell node] name]];
+      [byName setObject: cell forKey: [[cell node] lastPathComponent]];
     }
   return byName;
 }
@@ -721,80 +716,44 @@ compareCellsForArrangement(id a, id b, void *context)
   return nil;
  }
 
+/* As the icon and list views do, the selection is handed out as it is:
+ * menus ask for it once per item each time they are updated, and the
+ * watcher takes away the rows of items that went. */
 - (NSArray *)selectedNodes
 {
   NSArray *selected = [matrix selectedCells];
+  NSMutableArray *nodes;
+  NSUInteger i;
 
-  if (selected)
+  if ([selected count] == 0)
     {
-      NSMutableArray *nodes = [NSMutableArray array];
-      BOOL missing = NO;
-      NSUInteger i;
-
-      for (i = 0; i < [selected count]; i++)
-	{
-	  FSNode *node = [[selected objectAtIndex: i] node];
-
-	  if ([node isValid])
-	    [nodes addObject: node];
-	  else
-	    missing = YES;
-	}
-
-      if (missing)
-	{
-	  [matrix deselectAllCells];
-	  if ([nodes count])
-	    {
-	      [self selectCellsOfNodes: nodes sendAction: YES];
-	    }
-	}
-
-      if ([nodes count] > 0)
-	{
-	  return [nodes makeImmutableCopyOnFail: NO];
-	}
+      return nil;
     }
-
-  return nil;
- }
+  nodes = [NSMutableArray arrayWithCapacity: [selected count]];
+  for (i = 0; i < [selected count]; i++)
+    {
+      [nodes addObject: [[selected objectAtIndex: i] node]];
+    }
+  return [nodes makeImmutableCopyOnFail: NO];
+}
 
 - (NSArray *)selectedPaths
 {
   NSArray *selected = [matrix selectedCells];
+  NSMutableArray *paths;
+  NSUInteger i;
 
-  if (selected)
+  if ([selected count] == 0)
     {
-      NSMutableArray *paths = [NSMutableArray array];
-      BOOL missing = NO;
-      NSUInteger i;
-
-      for (i = 0; i < [selected count]; i++)
-	{
-	  FSNode *node = [[selected objectAtIndex: i] node];
-
-	  if ([node isValid])
-	    [paths addObject: [node path]];
-	  else
-	    missing = YES;
-	}
-
-      if (missing)
-	{
-	  [matrix deselectAllCells];
-	  if ([paths count])
-	    {
-	      [self selectCellsWithPaths: paths sendAction: YES];
-	    }
-	}
-
-      if ([paths count] > 0)
-	return [paths makeImmutableCopyOnFail: NO];
-
+      return nil;
     }
-
-  return nil;
- }
+  paths = [NSMutableArray arrayWithCapacity: [selected count]];
+  for (i = 0; i < [selected count]; i++)
+    {
+      [paths addObject: [[[selected objectAtIndex: i] node] path]];
+    }
+  return [paths makeImmutableCopyOnFail: NO];
+}
 
 - (void)selectCell:(FSNBrowserCell *)cell
         sendAction:(BOOL)act
@@ -903,7 +862,7 @@ compareCellsForArrangement(id a, id b, void *context)
       NSSet *wanted = [NSSet setWithArray: names];
 
       [matrix selectCellsInRows: [self rowsOfCellsPassingTest: ^BOOL(FSNBrowserCell *cell) {
-        return [wanted containsObject: [[cell node] name]];
+        return [wanted containsObject: [[cell node] lastPathComponent]];
       }]];
 
       if (act)
@@ -1027,15 +986,19 @@ compareCellsForArrangement(id a, id b, void *context)
 - (FSNBrowserCell *)cellOfNode:(FSNode *)node
 {
   NSArray *cells = [matrix cells];
+  NSUInteger count = [cells count];
   NSUInteger i;
 
-  for (i = 0; i < [cells count]; i++)
-    {
-      FSNBrowserCell *cell = [cells objectAtIndex: i];
+  /* From the row after the last one found, round to it. */
+  for (i = 0; i < count; i++) {
+    NSUInteger row = (lastCellIndex + 1 + i) % count;
+    FSNBrowserCell *cell = [cells objectAtIndex:row];
 
-      if ([[cell node] isEqualToNode: node])
-        return cell;
+    if ([[cell node] isEqualToNode:node]) {
+      lastCellIndex = row;
+      return cell;
     }
+  }
 
   return nil;
 }
@@ -1065,7 +1028,7 @@ compareCellsForArrangement(id a, id b, void *context)
     {
       FSNBrowserCell *cell = [cells objectAtIndex: i];
 
-      if ([[[cell node] name] isEqual: name])
+      if ([[[cell node] lastPathComponent] isEqual: name])
 	return cell;
     }
 
@@ -1335,12 +1298,6 @@ compareCellsForArrangement(id a, id b, void *context)
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
-  NSArray *sourcePaths;
-  NSString *basePath;
-  NSString *nodePath;
-  NSString *prePath;
-  NSUInteger count;
 
   isDragTarget = NO;
 
@@ -1359,115 +1316,13 @@ compareCellsForArrangement(id a, id b, void *context)
 
   pb = [sender draggingPasteboard];
 
-  if (pb && [[pb types] containsObject: NSFilenamesPboardType])
-    {
-      sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-    }
-  else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-      NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-      sourcePaths = [pbDict objectForKey: @"paths"];
-    }
-  else
-    {
-      return NSDragOperationNone;
-    }
-
-  count = [sourcePaths count];
-  if (count == 0)
-    return NSDragOperationNone;
-
   if ([shownNode isWritableWithAuthorization] == NO)
     {
       return NSDragOperationNone;
     }
-
-  nodePath = [shownNode path];
-
-  basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if ([basePath isEqual: nodePath])
-    {
-      return NSDragOperationNone;
-    }
-
-  if ([sourcePaths containsObject: nodePath])
-    {
-      return NSDragOperationNone;
-    }
-
-  prePath = [NSString stringWithString: nodePath];
-
-  while (1)
-    {
-      if ([sourcePaths containsObject: prePath])
-	{
-	  return NSDragOperationNone;
-	}
-      if ([prePath isEqual: path_separator()])
-	{
-	  break;
-	}
-      prePath = [prePath stringByDeletingLastPathComponent];
-    }
-
-  if ([shownNode isDirectory] && [shownNode isParentOfPath: basePath])
-    {
-      NSArray *subNodes = [shownNode subNodes];
-      NSUInteger i;
-
-      for (i = 0; i < [subNodes count]; i++)
-	{
-	  FSNode *nd = [subNodes objectAtIndex: i];
-
-	  if ([nd isDirectory])
-	    {
-	      NSUInteger j;
-
-	      for (j = 0; j < count; j++)
-		{
-		  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
-
-		  if ([[nd name] isEqual: fname])
-		    {
-		      return NSDragOperationNone;
-		    }
-		}
-	    }
-	}
-    }
-
-  isDragTarget = YES;
-  forceCopy = NO;
-
-  sourceDragMask = dragOperationForCurrentModifierFlags();
-
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      if ([[NSFileManager defaultManager] isWritableFileAtPath: basePath]
-	  && pathsAreOnSameVolume(basePath, nodePath))
-	{
-	  negotiatedDragOp = NSDragOperationMove;
-	  return NSDragOperationMove;
-	}
-      forceCopy = YES;
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      negotiatedDragOp = NSDragOperationLink;
-      return NSDragOperationLink;
-    }
-
-  isDragTarget = NO;
-  return NSDragOperationNone;
+  negotiatedDragOp = FSNFolderDropOperation(FSNDraggedPaths(pb, YES), shownNode, &forceCopy);
+  isDragTarget = (negotiatedDragOp != NSDragOperationNone);
+  return negotiatedDragOp;
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
@@ -1493,23 +1348,8 @@ compareCellsForArrangement(id a, id b, void *context)
       return NSDragOperationNone;
     }
 
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      negotiatedDragOp = forceCopy ? NSDragOperationCopy : NSDragOperationMove;
-      return negotiatedDragOp;
-    }
-  if (sourceDragMask & NSDragOperationCopy)
-    {
-      negotiatedDragOp = NSDragOperationCopy;
-      return NSDragOperationCopy;
-    }
-  if (sourceDragMask & NSDragOperationLink)
-    {
-      negotiatedDragOp = NSDragOperationLink;
-      return NSDragOperationLink;
-    }
-
-  return NSDragOperationNone;
+  negotiatedDragOp = FSNDropOperationForKeys(sourceDragMask, forceCopy);
+  return negotiatedDragOp;
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender
@@ -1530,73 +1370,8 @@ compareCellsForArrangement(id a, id b, void *context)
 
 - (void)concludeDragOperation:(id <NSDraggingInfo>)sender
 {
-  NSPasteboard *pb;
-  NSArray *sourcePaths;
-  NSString *operation;
-  NSString *source;
-  NSMutableArray *files;
-  NSMutableDictionary *opDict;
-  NSString *trashPath;
-  NSUInteger i;
-
   isDragTarget = NO;
-  operation = nil;
-
-  pb = [sender draggingPasteboard];
-
-  if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-      [desktopApp concludeRemoteFilesDragOperation: pbData
-				       atLocalPath: [shownNode path]];
-      return;
-
-    }
-
-  sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-
-  if ([sourcePaths count] == 0)
-    return;
-
-  source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-
-  trashPath = [desktopApp trashPath];
-
-  if ([source isEqual: trashPath])
-    {
-      operation = @"WorkspaceRecycleOutOperation";
-    }
-  else
-    {
-      switch (negotiatedDragOp)
-	{
-	  case NSDragOperationMove:
-	    operation = NSWorkspaceMoveOperation;
-	    break;
-	  case NSDragOperationCopy:
-	    operation = NSWorkspaceCopyOperation;
-	    break;
-	  case NSDragOperationLink:
-	    operation = FSNLinkDropOperation();
-	    break;
-	  default:
-	    operation = NSWorkspaceCopyOperation;
-	    break;
-	}
-    }
-
-  files = [NSMutableArray array];
-  for (i = 0; i < [sourcePaths count]; i++)
-    [files addObject: [[sourcePaths objectAtIndex: i] lastPathComponent]];
-
-  opDict = [NSMutableDictionary dictionary];
-  [opDict setObject: operation forKey: @"operation"];
-  [opDict setObject: source forKey: @"source"];
-  [opDict setObject: [shownNode path] forKey: @"destination"];
-  [opDict setObject: files forKey: @"files"];
-
-  [desktopApp performFileOperation: opDict];
+  FSNPerformDrop(desktopApp, [sender draggingPasteboard], [shownNode path], negotiatedDragOp);
 }
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
@@ -1608,7 +1383,6 @@ compareCellsForArrangement(id a, id b, void *context)
   NSString *nodePath = [node path];
   NSArray *sourcePaths;
   NSString *fromPath;
-  NSString *prePath;
   NSUInteger i, count;
 
   if (([cell isEnabled] == NO) || ([node isDirectory] == NO)
@@ -1626,28 +1400,7 @@ compareCellsForArrangement(id a, id b, void *context)
 	}
     }
 
-  sourcePaths = nil;
-
-  if ([[pb types] containsObject: NSFilenamesPboardType])
-    {
-      sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-    }
-  else if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      if ([node isApplication] == NO)
-	{
-	  NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-	  NSDictionary *pbDict = [NSUnarchiver unarchiveObjectWithData: pbData];
-
-	  sourcePaths = [pbDict objectForKey: @"paths"];
-	}
-    }
-
-  if (sourcePaths == nil)
-    {
-      return NSDragOperationNone;
-    }
-
+  sourcePaths = FSNDraggedPaths(pb, [node isApplication] == NO);
   count = [sourcePaths count];
   if (count == 0)
     {
@@ -1656,27 +1409,10 @@ compareCellsForArrangement(id a, id b, void *context)
 
   fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
 
-  if ([nodePath isEqual: fromPath])
+  if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
     {
       return NSDragOperationNone;
     }
-
-  if ([sourcePaths containsObject: nodePath])
-    {
-      return NSDragOperationNone;
-    }
-
-  prePath = [NSString stringWithString: nodePath];
-
-  /* No autorelease pool per step: draining it freed the parent path just
-   * derived, and the next step then read freed memory. */
-  while (1) {
-    if ([sourcePaths containsObject: prePath])
-      return NSDragOperationNone;
-    if ([prePath isEqual: path_separator()])
-      break;
-    prePath = [prePath stringByDeletingLastPathComponent];
-  }
 
   if ([node isApplication])
     {
@@ -1691,31 +1427,6 @@ compareCellsForArrangement(id a, id b, void *context)
 	      return NSDragOperationNone;
 	    }
 	  RELEASE (arp);
-	}
-    }
-
-  if ([node isDirectory] && [node isParentOfPath: fromPath])
-    {
-      NSArray *subNodes = [node subNodes];
-
-      for (i = 0; i < [subNodes count]; i++)
-	{
-	  FSNode *nd = [subNodes objectAtIndex: i];
-
-	  if ([nd isDirectory])
-	    {
-	      NSUInteger j;
-
-	      for (j = 0; j < count; j++)
-		{
-		  NSString *fname = [[sourcePaths objectAtIndex: j] lastPathComponent];
-
-		  if ([[nd name] isEqual: fname])
-		    {
-		      return NSDragOperationNone;
-		    }
-		}
-	    }
 	}
     }
 
@@ -1750,83 +1461,19 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   FSNode *node = [cell node];
   NSPasteboard *pb = [sender draggingPasteboard];
-  NSArray *sourcePaths;
-  NSString *operation;
-  NSString *source;
-  NSMutableArray *files;
-  NSMutableDictionary *opDict;
-  NSString *trashPath;
-  NSUInteger i;
-
-  operation = nil;
-
   if (([cell isEnabled] == NO)
       || ([cell isLeaf] && ([node isApplication] == NO)))
     {
       return;
     }
 
-  if ([node isApplication] == NO)
+  if ([node isApplication])
     {
-      if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-	  [desktopApp concludeRemoteFilesDragOperation: pbData
-					   atLocalPath: [[cell node] path]];
-	  return;
-
-	}
+      FSNOpenPathsWithApplication([pb propertyListForType: NSFilenamesPboardType], node);
+      return;
     }
 
-  sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-
-  if ([node isApplication] == NO)
-    {
-      source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-      trashPath = [desktopApp trashPath];
-
-      if ([source isEqual: trashPath])
-	{
-	  operation = @"WorkspaceRecycleOutOperation";
-	}
-      else
-	{
-	  switch (negotiatedDragOp)
-	    {
-	      case NSDragOperationMove:
-		operation = NSWorkspaceMoveOperation;
-		break;
-	      case NSDragOperationCopy:
-		operation = NSWorkspaceCopyOperation;
-		break;
-	      case NSDragOperationLink:
-		operation = FSNLinkDropOperation();
-		break;
-	      default:
-		operation = NSWorkspaceCopyOperation;
-		break;
-	    }
-	}
-
-      files = [NSMutableArray arrayWithCapacity: 1];
-      for(i = 0; i < [sourcePaths count]; i++)
-	{
-	  [files addObject: [[sourcePaths objectAtIndex: i] lastPathComponent]];
-	}
-
-      opDict = [NSMutableDictionary dictionaryWithCapacity: 4];
-      [opDict setObject: operation forKey: @"operation"];
-      [opDict setObject: source forKey: @"source"];
-      [opDict setObject: [[cell node] path] forKey: @"destination"];
-      [opDict setObject: files forKey: @"files"];
-
-      [desktopApp performFileOperation: opDict];
-    }
-  else
-    {
-      FSNOpenPathsWithApplication(sourcePaths, node);
-    }
+  FSNPerformDrop(desktopApp, pb, [node path], negotiatedDragOp);
 }
 
 @end

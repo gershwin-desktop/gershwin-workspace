@@ -64,10 +64,6 @@ NSSize PrimaryMonitorRootSize(Display *dpy);
  * pixels).  Either pointer may be NULL.  Returns NO only when dpy is NULL. */
 BOOL PrimaryMonitorQuery(Display *dpy, NSRect *xRect, NSSize *rootSize);
 
-/* The primary monitor's frame in GNUstep screen coordinates (device pixels,
- * like -[NSScreen frame]).  Returns NSZeroRect only when dpy is NULL. */
-NSRect PrimaryMonitorScreenFrame(Display *dpy);
-
 /* _NET_WM_STRUT_PARTIAL values (12 cardinals) for a panel whose window
  * occupies barXRect (X root coordinates) along the given edge of the
  * monitor it sits on; the start/end range is the panel's own extent.  The

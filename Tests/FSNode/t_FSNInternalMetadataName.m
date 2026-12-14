@@ -24,6 +24,21 @@ main(void)
   PASS(![FSNodeRep isInternalMetadataName: @"Icon"], "a plain Icon file is not");
   PASS(![FSNodeRep isInternalMetadataName: @"Icons"], "Icons is not");
 
+  /* A .DS_Store is saved through a temporary file next to it, which the
+   * folder's watcher reports as created and then deleted. */
+  PASS([FSNodeRep isInternalMetadataName:@".DS_StoreAx1AKm"],
+       "the temporary file a .DS_Store is saved through is internal");
+  PASS(![FSNodeRep isInternalMetadataName:@".DS_Store copy"], "a longer name is not");
+
+  NSArray *store = [NSArray arrayWithObjects:@".DS_Store", @".DS_StoreAx1AKm", nil];
+  NSArray *item = [NSArray arrayWithObjects:@".DS_Store", @"Notes", nil];
+
+  PASS([FSNodeRep namesAreAllInternalMetadata:store],
+       "a change to a folder's .DS_Store only concerns its metadata");
+  PASS(![FSNodeRep namesAreAllInternalMetadata:item], "a change that names an item does not");
+  PASS(![FSNodeRep namesAreAllInternalMetadata:nil], "a change that names nothing does not");
+  PASS(![FSNodeRep namesAreAllInternalMetadata:[NSArray array]], "nor does one with no names");
+
   [arp release];
   return 0;
 }

@@ -76,6 +76,7 @@ enum { AttrString, AttrNumber, AttrDate, AttrLabel };
 {
   NSString *text;
   NSUInteger pos;
+  NSUInteger depth;
   NSString *error;
 }
 - (id)initWithString:(NSString *)s;
@@ -190,7 +191,25 @@ enum { AttrString, AttrNumber, AttrDate, AttrLabel };
   return [self parseList: NodeAnd separator: @"&&"];
 }
 
+/* Each "(" and "!" recurses once more; real queries nest a few levels,
+ * and a crafted file nesting thousands deep would run the stack out. */
+#define GWSSMaxDepth 64
+
 - (GWSSNode *)parseUnary
+{
+  GWSSNode *n;
+
+  if (depth >= GWSSMaxDepth) {
+    [self fail: @"nested too deeply"];
+    return nil;
+  }
+  depth++;
+  n = [self parseUnaryAtDepth];
+  depth--;
+  return n;
+}
+
+- (GWSSNode *)parseUnaryAtDepth
 {
   [self skipSpace];
   if ([self peek] == '!' && pos + 1 < [text length]
@@ -451,30 +470,81 @@ static const AttrMap attrMap[] = {
 
 #define ATTR_COUNT (sizeof(attrMap) / sizeof(attrMap[0]))
 
-static const AttrMap *attrForRawName(NSString *name)
+/* MDKit's attributes, keyed by MDKit name; loaded on first use. */
+static NSDictionary *indexAttributes = nil;
+
+/* An attribute the table does not name is searched by the convention that
+ * kMDItemX is MDKit's GSMDItemX, when the index holds it: searchable and
+ * not read from the file system. A list of values is one row per value,
+ * as for tags. The names point into autoreleased strings. */
+static BOOL indexedAttr(NSString *raw, NSString *mdk, AttrMap *out)
+{
+  NSDictionary *info;
+  int type;
+
+  if (indexAttributes == nil) {
+    NSBundle *bundle = [NSBundle bundleForClass: [GWSavedSearch class]];
+    NSString *path = [bundle pathForResource: @"attributes" ofType: @"plist"];
+
+    indexAttributes = [[[NSDictionary dictionaryWithContentsOfFile: path]
+                        objectForKey: @"attributes"] retain];
+  }
+  info = [indexAttributes objectForKey: mdk];
+  if ([[info objectForKey: @"searchable"] boolValue] == NO
+      || [[info objectForKey: @"fsattribute"] boolValue]) {
+    return NO;
+  }
+  type = [[info objectForKey: @"type"] intValue];
+  memset(out, 0, sizeof(*out));
+  out->raw = [raw UTF8String];
+  out->mdk = [mdk UTF8String];
+  switch (type) {
+    case 0:
+      out->type = AttrString;
+      return YES;
+    case 1:
+      out->type = AttrString;
+      out->multi = 1;
+      return YES;
+    case 2:
+      out->type = AttrNumber;
+      return YES;
+    case 3:
+      out->type = AttrDate;
+      return YES;
+  }
+  return NO;
+}
+
+static BOOL attrForRawName(NSString *name, AttrMap *out)
 {
   unsigned i;
 
   for (i = 0; i < ATTR_COUNT; i++) {
     if (strcmp(attrMap[i].raw, [name UTF8String]) == 0) {
-      return &attrMap[i];
+      *out = attrMap[i];
+      return YES;
     }
   }
-  return NULL;
+  return [name hasPrefix: @"kMDItem"]
+    && indexedAttr(name, [@"GSMDItem" stringByAppendingString: [name substringFromIndex: 7]],
+                   out);
 }
 
 /* First row per MDKit name is the canonical saved search spelling. */
-static const AttrMap *
-attrForMDK(NSString *name)
+static BOOL attrForMDK(NSString *name, AttrMap *out)
 {
   unsigned i;
 
   for (i = 0; i < ATTR_COUNT; i++) {
     if (strcmp(attrMap[i].mdk, [name UTF8String]) == 0) {
-      return &attrMap[i];
+      *out = attrMap[i];
+      return YES;
     }
   }
-  return NULL;
+  return [name hasPrefix: @"GSMDItem"]
+    && indexedAttr([@"kMDItem" stringByAppendingString: [name substringFromIndex: 8]], name,
+                   out);
 }
 
 typedef struct {
@@ -825,7 +895,8 @@ inverseOp(NSString *op)
 
 - (NSString *)translateCompare:(GWSSNode *)n negated:(BOOL)neg at:(NSDate *)now
 {
-  const AttrMap *m;
+  AttrMap attr;
+  const AttrMap *m = &attr;
   NSString *op = neg ? inverseOp(n->op) : n->op;
   GWSSValue *v = n->value;
   NSString *desc;
@@ -865,8 +936,7 @@ inverseOp(NSString *op)
                                   v->string]
           : v->type == ValNumber ? numberText(v->number)
           : [NSString stringWithFormat: @"$time.%@", v->string]];
-  m = attrForRawName(n->attr);
-  if (m == NULL) {
+  if (attrForRawName(n->attr, &attr) == NO) {
     [self refuse: [NSString stringWithFormat:
                    NSLocalizedString(@"%@ (attribute not indexed)", @""), desc]];
     return nil;
@@ -1019,7 +1089,8 @@ static NSString *rawQueryValue(GWSSValue *v, const AttrMap *m, NSString **why)
 
 static NSString *rawQueryForNode(GWSSNode *n, NSString **why)
 {
-  const AttrMap *m;
+  AttrMap attr;
+  const AttrMap *m = &attr;
   NSString *val;
 
   if (n->kind == NodeAnd || n->kind == NodeOr) {
@@ -1062,8 +1133,7 @@ static NSString *rawQueryForNode(GWSSNode *n, NSString **why)
     return [NSString stringWithFormat: @"kMDItemFSName %@ \"*.%@\"c", n->op,
             n->value->string];
   }
-  m = attrForMDK(n->attr);
-  if (m == NULL) {
+  if (attrForMDK(n->attr, &attr) == NO) {
     *why = [NSString stringWithFormat: @"attribute %@", n->attr];
     return nil;
   }

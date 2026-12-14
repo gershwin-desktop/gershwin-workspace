@@ -144,40 +144,14 @@ NSString * const NetworkVirtualPath = @"/Network";
     return [NSArray array];
   }
   
-  /* Get all discovered services from the manager */
-  NetworkServiceManager *manager = [NetworkServiceManager sharedManager];
-  NSArray *services = [manager allServices];
-  NSMutableArray *nodes = [NSMutableArray arrayWithCapacity:[services count]];
-  
-  
-  /* Ensure unique visible names by appending -2, -3, ... for duplicates */
-  NSMutableDictionary *nameCounts = [NSMutableDictionary dictionaryWithCapacity:[services count]];
-  for (NetworkServiceItem *item in services) {
-    NSString *baseName = [item displayName];
-    NSNumber *count = [nameCounts objectForKey:baseName];
-    NSString *uniqueName = nil;
-    if (!count) {
-      [nameCounts setObject:@1 forKey:baseName];
-      uniqueName = baseName;
-    } else {
-      NSUInteger newCount = [count unsignedIntegerValue] + 1;
-      [nameCounts setObject:[NSNumber numberWithUnsignedInteger:newCount] forKey:baseName];
-      /* Insert numbering before known suffixes like " (sftp)", " (afp)" and " (smb)" */
-      NSString *suffix = nil;
-      NSString *namePart = baseName;
-      NSRange suffixRange = [baseName rangeOfString:@" (" options:NSBackwardsSearch];
-      if (suffixRange.location != NSNotFound) {
-        suffix = [baseName substringFromIndex:suffixRange.location];
-        namePart = [baseName substringToIndex:suffixRange.location];
-      }
-      if (suffix && ([suffix isEqualToString:@" (sftp)"] || [suffix isEqualToString:@" (afp)"]
-                     || [suffix isEqualToString:@" (smb)"])) {
-        uniqueName = [NSString stringWithFormat:@"%@-%lu%@", namePart, (unsigned long)newCount, suffix];
-      } else {
-        uniqueName = [NSString stringWithFormat:@"%@-%lu", baseName, (unsigned long)newCount];
-      }
-    }
+  NSArray *services = [[NetworkServiceManager sharedManager] allServices];
+  NSArray *names = [self uniqueNamesOfServices: services];
+  NSMutableArray *nodes = [NSMutableArray arrayWithCapacity: [services count]];
+  NSUInteger i;
 
+  for (i = 0; i < [services count]; i++) {
+    NetworkServiceItem *item = [services objectAtIndex: i];
+    NSString *uniqueName = [names objectAtIndex: i];
     NetworkFSNode *node = [[NetworkFSNode alloc] initWithServiceItem:item parent:self];
     /* Override the node's visible name/path to use the unique name */
     ASSIGN(node->lastPathComponent, uniqueName);
@@ -211,42 +185,14 @@ NSString * const NetworkVirtualPath = @"/Network";
   if (!isNetworkRoot) {
     return [NSArray array];
   }
-  
-  NetworkServiceManager *manager = [NetworkServiceManager sharedManager];
-  NSArray *services = [manager allServices];
-  NSMutableArray *names = [NSMutableArray arrayWithCapacity:[services count]];
-  
-  /* Use the same uniqueness logic as -subNodes so names match nodes */
-  NSMutableDictionary *nameCounts = [NSMutableDictionary dictionaryWithCapacity:[services count]];
-  for (NetworkServiceItem *item in services) {
-    NSString *baseName = [item displayName];
-    NSNumber *count = [nameCounts objectForKey:baseName];
-    NSString *uniqueName = nil;
-    if (!count) {
-      [nameCounts setObject:@1 forKey:baseName];
-      uniqueName = baseName;
-    } else {
-      NSUInteger newCount = [count unsignedIntegerValue] + 1;
-      [nameCounts setObject:[NSNumber numberWithUnsignedInteger:newCount] forKey:baseName];
-      /* Insert numbering before known suffixes like " (sftp)", " (afp)" and " (smb)" */
-      NSString *suffix = nil;
-      NSString *namePart = baseName;
-      NSRange suffixRange = [baseName rangeOfString:@" (" options:NSBackwardsSearch];
-      if (suffixRange.location != NSNotFound) {
-        suffix = [baseName substringFromIndex:suffixRange.location];
-        namePart = [baseName substringToIndex:suffixRange.location];
-      }
-      if (suffix && ([suffix isEqualToString:@" (sftp)"] || [suffix isEqualToString:@" (afp)"]
-                     || [suffix isEqualToString:@" (smb)"])) {
-        uniqueName = [NSString stringWithFormat:@"%@-%lu%@", namePart, (unsigned long)newCount, suffix];
-      } else {
-        uniqueName = [NSString stringWithFormat:@"%@-%lu", baseName, (unsigned long)newCount];
-      }
-    }
-    [names addObject:uniqueName];
-  }
-  
-  return names;
+
+  return [self uniqueNamesOfServices: [[NetworkServiceManager sharedManager] allServices]];
+}
+
+/* The names -subNodes gives its nodes, so the two always match. */
+- (NSArray *)uniqueNamesOfServices:(NSArray *)services
+{
+  return NetworkUniqueDisplayNames([services valueForKey: @"displayName"]);
 }
 
 - (BOOL)isValid
@@ -273,11 +219,6 @@ NSString * const NetworkVirtualPath = @"/Network";
   return NO;  /* Service items are treated as files when not mounted */
 } 
 
-- (BOOL)isReadable
-{
-  return YES;
-}
-
 - (BOOL)isWritable
 {
   return NO;
@@ -290,11 +231,6 @@ NSString * const NetworkVirtualPath = @"/Network";
     return YES;  /* The network root is executable/traversable */
   }
   return YES;  /* Service items are executable/openable */
-}
-
-- (BOOL)isDeletable
-{
-  return NO;
 }
 
 - (BOOL)isMountPoint

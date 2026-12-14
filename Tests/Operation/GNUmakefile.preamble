@@ -34,6 +34,8 @@ t_FileOpInfoConfirmText_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpInfoConfirmText_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoStopIsPerOperation_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpInfoStopIsPerOperation_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_FileOpInfoEndsOnce_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpInfoEndsOnce_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoAuthorizationRefused_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpInfoAuthorizationRefused_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoProgressTitle_OBJC_FILES += $(FILEOP_OBJC_FILES)
@@ -49,7 +51,7 @@ t_GWFileManager_OBJC_FILES += ../../Operation/GWFileDataCopier.m \
                               ../../Operation/GWDestinationClassifier.m \
                               ../../Operation/GWDeferredMove.m
 t_GWFileDataCopier_TOOL_LIBS += -lpthread
-t_OperationConfirmDefaults_OBJC_FILES += ../../Operation/Operation.m ../../Operation/Functions.m \
+t_OperationConfirmDefaults_OBJC_FILES += ../../Operation/Operation.m \
                                          $(FILEOP_OBJC_FILES)
 t_OperationConfirmDefaults_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpInfoCopyName_OBJC_FILES += $(FILEOP_OBJC_FILES)
@@ -74,11 +76,22 @@ t_GWTrashOrigins_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 # Replace keeps the replaced item until the new one is in place.
 t_FileOpReplaceKeepsOriginal_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpReplaceKeepsOriginal_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_FileOpExecutors_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpExecutors_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+
+# What an operation made, paired with what each came from.
+t_FileOpProcessedPairs_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpProcessedPairs_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 
 # Copying or moving a folder into itself is refused.
-t_OperationRefusesIntoItself_OBJC_FILES += ../../Operation/Operation.m ../../Operation/Functions.m \
+t_OperationRefusesIntoItself_OBJC_FILES += ../../Operation/Operation.m \
                                            $(FILEOP_OBJC_FILES)
 t_OperationRefusesIntoItself_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+
+# The paths a running operation keeps other operations off.
+t_OperationLocks_OBJC_FILES += ../../Operation/Operation.m \
+                               $(FILEOP_OBJC_FILES)
+t_OperationLocks_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

@@ -6,6 +6,8 @@
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #include <stdlib.h>
+#include <unistd.h>
+#include <sys/wait.h>
 /* The tables are file-static; the test checks them against MDKit's own. */
 #include "GWSavedSearch.m"
 #import "GSFileMetadata.h"
@@ -62,6 +64,40 @@ refSecs(NSString *utc)
 
   return [NSString stringWithFormat: @"%.0f",
           [d timeIntervalSinceReferenceDate]];
+}
+
+/* The query nested `depth` times with `open` around one comparison. */
+static NSString *
+nested(NSString *open, NSString *close, NSUInteger depth)
+{
+  NSMutableString *q = [NSMutableString string];
+  NSUInteger i;
+
+  for (i = 0; i < depth; i++) {
+    [q appendString: open];
+  }
+  [q appendString: @"kMDItemFSName = \"a\""];
+  for (i = 0; i < depth; i++) {
+    [q appendString: close];
+  }
+  return q;
+}
+
+/* Translates the query in a child process, so a parser that runs out of
+ * stack fails this test instead of ending it; YES if the child came back
+ * with no translation. */
+static BOOL
+refusedWithoutCrash(NSString *raw)
+{
+  pid_t pid = fork();
+  int status = 0;
+
+  if (pid == 0) {
+    alarm(20);
+    _exit(tr(raw) == nil ? 0 : 1);
+  }
+  return pid > 0 && waitpid(pid, &status, 0) == pid
+    && WIFEXITED(status) && WEXITSTATUS(status) == 0;
 }
 
 int main(void)
@@ -488,6 +524,29 @@ int main(void)
     PASS([g comparisons] == nil, "nor is a query not understood");
   }
 
+  /* Any other attribute the index holds is searched by its MDKit name;
+   * the attributes come from MDKit's list, read from the source tree
+   * here as the test has no MDKit bundle. */
+  indexAttributes = [[[NSDictionary dictionaryWithContentsOfFile:
+                       @"../../GWMetadata/MDKit/Resources/attributes.plist"]
+                      objectForKey: @"attributes"] retain];
+  PASS_EQUAL(tr(@"kMDItemAcquisitionModel == \"*Canon*\"c"),
+             @"GSMDItemAcquisitionModel == \"*Canon*\"c",
+             "an indexed text attribute outside the table is searched");
+  PASS_EQUAL(tr(@"kMDItemISOSpeed >= 400"), @"GSMDItemISOSpeed >= 400",
+             "an indexed number attribute outside the table is searched");
+  PASS(tr(@"kMDItemCodecs != \"aac\"") == nil,
+       "a list of values is not searched with not-equal");
+  PASS_EQUAL(tr(@"kMDItemCodecs == \"aac\""), @"GSMDItemCodecs == \"aac\"",
+             "a list of values is searched for one of them");
+  PASS(tr(@"kMDItemFSOwnerUser == \"tester\"") == nil,
+       "an attribute the index does not hold is still refused");
+  PASS(tr(@"kMDItemNoSuchThing == \"a\"") == nil, "an unknown attribute is refused");
+  s = [GWSavedSearch savedSearchWithMDKitQuery: @"GSMDItemAcquisitionMake == \"Nikon\"c"
+                                   searchPaths: nil error: &err];
+  PASS_EQUAL([s rawQuery], @"kMDItemAcquisitionMake == \"Nikon\"c",
+             "an indexed attribute outside the table is written");
+
   /* the table only names attributes MDKit has, of the type it has */
   {
     NSString *plist = [@"../../GWMetadata/MDKit/Resources"
@@ -513,6 +572,15 @@ int main(void)
     }
     PASS(ok, "attribute table matches MDKit attributes.plist");
   }
+
+  /* A crafted file nests far deeper than any real query; parsing it
+   * recursed once per level until the stack ran out. */
+  PASS(tr(nested(@"(", @")", 20)) != nil, "a query nested 20 deep still translates");
+  PASS(tr(nested(@"!", @"", 20)) != nil, "a query negated 20 times still translates");
+  PASS(refusedWithoutCrash(nested(@"(", @")", 200000)),
+       "a query nested 200000 deep is refused instead of overflowing the stack");
+  PASS(refusedWithoutCrash(nested(@"!", @"", 200000)),
+       "a query negated 200000 times is refused instead of overflowing the stack");
 
   [[NSFileManager defaultManager] removeItemAtPath: tmp error: NULL];
   RELEASE(arp);

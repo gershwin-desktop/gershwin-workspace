@@ -12,12 +12,11 @@ TOOL_NAME = ddbd
 
 ddbd_OBJC_FILES = ddbd.m \
 DDBPathsManager.m \
-DDBDirsManager.m \
-DDBMDStorage.m
+DDBMDStorage.m \
+DDBUpdateQueue.m
 
 ddbd_TOOL_LIBS += -lDBKit
 ddbd_TOOL_LIBS += -lgnustep-gui $(SYSTEM_LIBS)
-ddbd_TOOL_LIBS += -ldispatch
 
 -include GNUmakefile.preamble
 

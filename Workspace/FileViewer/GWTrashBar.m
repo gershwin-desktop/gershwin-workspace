@@ -6,6 +6,7 @@
 
 #import "GWTrashBar.h"
 #import "AppearanceMetrics.h"
+#import "GWPushButton.h"
 #import "GWViewerChrome.h"
 
 /* As tall as the search bar's top row, so the two bars look alike. */
@@ -36,18 +37,12 @@ static const CGFloat kMargin = 8.0;
     [self addSubview:_titleField];
     [_titleField release];
 
-    _emptyButton = [[NSButton alloc] initWithFrame:NSZeroRect];
-    [_emptyButton setButtonType:NSMomentaryPushInButton];
-    [_emptyButton setBezelStyle:NSRoundedBezelStyle];
+    _emptyButton = GWPushButton(NSLocalizedString(@"Empty", @""), target, action, NSZeroRect);
     [_emptyButton setFont:METRICS_FONT_SYSTEM_REGULAR_11];
-    [_emptyButton setTitle:NSLocalizedString(@"Empty", @"")];
-    [_emptyButton setTarget:target];
-    [_emptyButton setAction:action];
     [_emptyButton sizeToFit];
     [_emptyButton setFrameSize:NSMakeSize(NSWidth([_emptyButton frame]) + kMargin,
                                           METRICS_BUTTON_SMALL_HEIGHT + 3)];
     [self addSubview:_emptyButton];
-    [_emptyButton release];
 
     [self setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
     [self resizeSubviewsWithOldSize:frame.size];

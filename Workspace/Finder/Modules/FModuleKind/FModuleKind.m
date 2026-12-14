@@ -26,6 +26,7 @@
 #import <AppKit/AppKit.h>
 
 #import "FinderModulesProtocol.h"
+#import "FModuleControls.h"
 #import "GWSearchKinds.h"
 
 static NSString *nibName = @"FModuleKind";
@@ -36,8 +37,6 @@ static NSString *nibName = @"FModuleKind";
   IBOutlet id controlsBox;
   IBOutlet id isPopUp;
   IBOutlet id typePopUp;
-  NSInteger index;
-  BOOL used;
 
   NSFileManager *fm;
   NSWorkspace *ws;
@@ -71,35 +70,18 @@ static NSString *nibName = @"FModuleKind";
 	self = [super init];
 
   if (self) {
-		if ([NSBundle loadNibNamed: nibName owner: self] == NO) {
+    if (FModuleLoadControls(nibName, self, &controlsBox, &win) == NO) {
       DESTROY (self);
       return self;
     }
 
-    RETAIN (controlsBox);
-    RELEASE (win);
-
-    used = NO;
-    index = 0;
-    
     /* Internationalization */    
-    [isPopUp removeAllItems];
-    [isPopUp insertItemWithTitle: NSLocalizedString(@"is", @"") atIndex: 0];
-    [isPopUp insertItemWithTitle: NSLocalizedString(@"is not", @"") atIndex: 1];
-    [isPopUp selectItemAtIndex: 0]; 
+    FModuleSetPopUpTitles(isPopUp, [NSArray arrayWithObjects: @"is", @"is not", nil]);
 
-    [typePopUp removeAllItems];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"plain file", @"") atIndex: 0];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"folder", @"") atIndex: 1];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"tool", @"") atIndex: 2];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"symbolic link", @"") atIndex: 3];
-    [typePopUp insertItemWithTitle: NSLocalizedString(@"application", @"") atIndex: 4];
-    [typePopUp insertItemWithTitle:NSLocalizedString(@"image", @"") atIndex:GWSearchKindImage];
-    [typePopUp insertItemWithTitle:NSLocalizedString(@"movie", @"") atIndex:GWSearchKindMovie];
-    [typePopUp insertItemWithTitle:NSLocalizedString(@"music", @"") atIndex:GWSearchKindMusic];
-    [typePopUp insertItemWithTitle:NSLocalizedString(@"document", @"")
-                           atIndex:GWSearchKindDocument];
-    [typePopUp selectItemAtIndex: 0]; 
+    /* In the order of GWSearchKind. */
+    FModuleSetPopUpTitles(typePopUp, [NSArray arrayWithObjects: @"plain file", @"folder",
+                                        @"tool", @"symbolic link", @"application", @"image",
+                                        @"movie", @"music", @"document", nil]);
   }
   
 	return self;
@@ -147,26 +129,6 @@ static NSString *nibName = @"FModuleKind";
 - (NSString *)moduleName
 {
   return NSLocalizedString(@"type", @"");
-}
-
-- (BOOL)used
-{
-  return used;
-}
-
-- (void)setInUse:(BOOL)value
-{
-  used = value;
-}
-
-- (NSInteger)index
-{
-  return index;
-}
-
-- (void)setIndex:(NSInteger)idx
-{
-  index = idx;
 }
 
 - (NSDictionary *)searchCriteria
@@ -225,25 +187,6 @@ static NSString *nibName = @"FModuleKind";
   }
 
   return (how == IS) ? found : !found;
-}
-
-- (NSComparisonResult)compareModule:(id <FinderModulesProtocol>)module
-{
-  NSInteger i1 = [self index];
-  NSInteger i2 = [module index];
-
-  if (i1 < i2) {
-    return NSOrderedAscending;
-  } else if (i1 > i2) {
-    return NSOrderedDescending;
-  } 
-
-  return NSOrderedSame;
-}
-
-- (BOOL)reliesOnModDate
-{
-  return NO;
 }
 
 - (BOOL)metadataModule

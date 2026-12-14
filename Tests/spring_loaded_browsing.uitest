@@ -39,16 +39,14 @@ wait until "Inner" in window "Outer"
 
 # Rest on the folder: the window moves into it, and the drop lands there.
 drag "dragme.txt" onto "Inner" in window "Outer" hold 1500ms
-wait until modal
-click button "OK"
-wait until not exists modal
+assert not exists modal
 
 # The window the item went into stays where it is.
 wait until window "Inner"
 assert not exists window "Outer"
 
 # The move runs on a file operation thread and reaches the window through
-# the file system watcher, so the item shows up a moment after the OK.
+# the file system watcher, so the item shows up a moment after the drop.
 wait until "dragme.txt" in window "Inner" timeout 10s
 shell "test -e /tmp/uitest-spring-${home}/Outer/Inner/dragme.txt && test ! -e /tmp/uitest-spring-${home}/Outer/dragme.txt"
 

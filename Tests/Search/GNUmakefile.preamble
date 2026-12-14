@@ -7,17 +7,22 @@ t_GWSearchQuery_OBJC_FILES += ../../Workspace/Finder/GWSearchQuery.m
 t_GWSearchResultSet_OBJC_FILES += ../../Workspace/Finder/GWSearchResultSet.m
 
 # Smart folders are written and read through MDKit's saved search and the
-# criteria translation the Find modules share; both are linked as source.
+# criteria translation the Find modules share.
 ADDITIONAL_INCLUDE_DIRS += -I../../GWMetadata -I../../GWMetadata/MDKit \
                            -I../../Workspace/Finder/SmartFolder
 t_GWSmartFolders_OBJC_FILES += ../../Workspace/Finder/GWSearchQuery.m \
                                ../../Workspace/Finder/GWSmartFolders.m \
-                               ../../Workspace/Finder/SmartFolder/GWFindCriteria.m \
-                               ../../GWMetadata/MDKit/GWSavedSearch.m \
-                               ../../GWMetadata/GSFileMetadata.m ../../GWMetadata/GSIconFamily.m \
-                               ../../GWMetadata/GSAppleDouble.m ../../GWMetadata/GWMetaXattr.m
+                               ../../Workspace/Finder/SmartFolder/GWFindCriteria.m
 t_GWSmartFolders_OBJCFLAGS += -DHAVE_MDKIT=1
-t_GWSmartFolders_TOOL_LIBS += -lgnustep-gui
+# GWFindCriteria asks MDKit which attributes the index holds, so the test
+# links the MDKit built here rather than compiling GWSavedSearch.m itself.
+MDKLIBS = ../../GWMetadata/MDKit/MDKit.framework/Versions/Current \
+          ../../GSMetadata/obj ../../FSNode/FSNode.framework/Versions/Current ../../DBKit/obj
+t_GWSmartFolders_LIB_DIRS += $(addprefix -L,$(MDKLIBS))
+t_GWSmartFolders_LDFLAGS += -Wl,--disable-new-dtags \
+                            $(addprefix -Wl$(COMMA)-rpath$(COMMA)$(CURDIR)/,$(MDKLIBS))
+COMMA = ,
+t_GWSmartFolders_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
 
 # The controller tells the window showing a search when its results change;
 # it is linked with the search bar and engine it drives.
@@ -32,6 +37,9 @@ t_GWSearchControllerResults_INCLUDE_DIRS += -I../../Workspace -I../../Workspace/
                                             -I../../FSNode -I../../GWMetadata \
                                             -I../../Workspace/Finder/Modules
 t_GWSearchControllerResults_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# The engine on its own, freed with the window that owned it.
+t_GWSearchEngineFrees_OBJC_FILES += ../../Workspace/Finder/GWSearchEngine.m
 
 # The search bar's segmented controls are sized to their segments; it is
 # linked with the views it builds.

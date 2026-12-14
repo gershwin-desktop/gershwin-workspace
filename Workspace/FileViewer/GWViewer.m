@@ -42,16 +42,12 @@
 #import "GWTrashBar.h"
 #import "Workspace.h"
 #import "GWFunctions.h"
-#import "GWAlignLogically.h"
-#include <GNUstepGUI/GSDisplayServer.h>
-#import "X11AppSupport.h"
 #import "FSNBrowser.h"
 #import "FSNIconsView.h"
 #import "FSNodeRep.h"
 #import "FSNIcon.h"
 #import "FSNFunctions.h"
 #import "Thumbnailer/GWThumbnailer.h"
-#import "NetworkServiceManager.h"
 #import "NetworkFSNode.h"
 #import "DSStoreInfo.h"
 #import "FSNListView.h"
@@ -108,12 +104,6 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
 
 @implementation GWViewer
 
-/* Last-known window decoration extents (left/right/top/bottom), learned from
- * the first window the WM framed, so later windows are corrected to the same
- * frame even when the WM is slow to set _NET_FRAME_EXTENTS. */
-static unsigned long lastExtents_[4];
-static BOOL hasLastExtents_ = NO;
-
 /* Accessor for lastSelection used by GWViewerWindow Look Inside guard */
 
 - (void)dealloc
@@ -123,6 +113,13 @@ static BOOL hasLastExtents_ = NO;
      notification (network services arrive from a background thread) would
      otherwise make it message this freed viewer. */
   [sidebar viewerWillDeallocate];
+  /* So does the node view, which a defaults change still reloads, and its
+     reload reports to the viewer. */
+  [nodeView viewerWillDeallocate];
+  /* And the split view, which lays itself out again when the close
+     animation hold takes the toolbar off, or the window manager resizes
+     the closing window, and asks its delegate how. */
+  [split setDelegate: nil];
   [toolbarController invalidate];
   RELEASE (toolbarController);
 
@@ -157,20 +154,7 @@ static BOOL hasLastExtents_ = NO;
     NSRect r;
     NSString *viewTypeStr;
     
-    /* For virtual nodes (like NetworkFSNode), keep the original node.
-       For regular paths, create a fresh FSNode from the path. */
-    if ([node isKindOfClass:NSClassFromString(@"NetworkFSNode")]) {
-      ASSIGN(baseNode, node);
-    } else {
-      ASSIGN(baseNode, [FSNode nodeWithPath: [node path]]);
-    }
-    ASSIGN (baseNodeArray, [NSArray arrayWithObject: baseNode]);
-    fsnodeRep = [FSNodeRep sharedInstance];
-    lastSelection = nil;
-    watchedNodes = [NSMutableArray new];
-    manager = [GWViewersManager viewersManager];
-    gworkspace = [Workspace gworkspace];
-    nc = [NSNotificationCenter defaultCenter];
+    [self takeBaseNode: node];
     
     defEntry = [defaults objectForKey: @"browserColsWidth"];
     if (defEntry) {
@@ -227,8 +211,10 @@ static BOOL hasLastExtents_ = NO;
      * the single store shared with the spatial viewer) as primary, with the
      * user-defaults viewerPrefs as fallback.  This matches -updateDefaults,
      * which already writes these settings to .DS_Store. */
-    DSStoreInfo *dsInfo =
-      [[GWViewSettingsManager managerForDirectoryPath: [baseNode path]] readSettings];
+    DSStoreInfo *dsInfo = [manager takeSettingsReadForPath:[baseNode path]];
+    if (dsInfo == nil) {
+      dsInfo = [[GWViewSettingsManager managerForDirectoryPath:[baseNode path]] readSettings];
+    }
     if (dsInfo == nil) {
       dsInfo = [DSStoreInfo infoForDirectoryPath: [baseNode path]];
     }
@@ -315,6 +301,7 @@ static BOOL hasLastExtents_ = NO;
         }
       }
       dsGeometry = NSOffsetRect(dsGeometry, step * open, -step * open);
+      dsGeometry = contentRectFittingWorkArea(vwrwin, dsGeometry);
 
       if (dsGeometry.size.width > 0 && dsGeometry.size.height > 0) {
         
@@ -330,10 +317,7 @@ static BOOL hasLastExtents_ = NO;
          * later re-applies the frame with the WM's live _NET_FRAME_EXTENTS
          * (exact), correcting any residual offset error mid-animation so it
          * never drifts on repeated open/close cycles. */
-        pendingRestoreFrame = dsGeometry;
-        hasPendingRestoreFrame = YES;
-        [vwrwin setFrame: frameRectForScreenContentRect(vwrwin, dsGeometry)
-                 display: NO];
+        [self setPendingRestoreFrame: dsGeometry];
         geometryApplied = YES;
       }
     }
@@ -342,7 +326,7 @@ static BOOL hasLastExtents_ = NO;
       /* The default size is in points; the viewer's geometry is in pixels. */
       r = NSMakeRect(200, 200, resizeIncrement * 5 * [vwrwin userSpaceScaleFactor],
                      600 * [vwrwin userSpaceScaleFactor]);
-      NSRect content = rectForWindow([manager viewerWindows], r, YES);
+      NSRect content = rectForWindow([manager viewerWindows], r, [vwrwin userSpaceScaleFactor]);
       /* Route the default through the same exact restore path: activate:
        * reads the WM's live _NET_FRAME_EXTENTS and adds them to the content
        * rect, so the frame includes the title bar exactly.  A bare
@@ -350,10 +334,7 @@ static BOOL hasLastExtents_ = NO;
        * cached decoration offsets, which are not populated before the first
        * window of a session has been framed, so the first open would lack the
        * title while every reopen had it (a 22px frame-constant failure). */
-      pendingRestoreFrame = content;
-      hasPendingRestoreFrame = YES;
-      [vwrwin setFrame: frameRectForScreenContentRect(vwrwin, content)
-               display: NO];
+      [self setPendingRestoreFrame: content];
     }
 
     /* Nothing stored about this window yet, so it is opened for the first
@@ -412,68 +393,23 @@ static BOOL hasLastExtents_ = NO;
       }
     
     if (showsel) {
-      defEntry = [viewerPrefs objectForKey: @"lastselection"];
-    
-      if (defEntry) {
-        NSFileManager *fm = [NSFileManager defaultManager];
-        NSMutableArray *selection = [defEntry mutableCopy];
-        int count = [selection count];
-        int i;
+      NSArray *selection = [self storedSelection];
 
-        for (i = 0; i < count; i++) {
-          NSString *s = [selection objectAtIndex: i];
+      if ([selection count] && [nodeView isSingleNode]) {
+        NSString *base = [selection objectAtIndex: 0];
+        FSNode *basenode = [FSNode nodeWithPath: base];
 
-          if ([fm fileExistsAtPath: s] == NO) {
-            [selection removeObject: s];
-            count--;
-            i--;
-          }
+        if (([basenode isDirectory] == NO) || [basenode isPackage]) {
+          basenode = [FSNode nodeWithPath: [base stringByDeletingLastPathComponent]];
         }
-
-        if ([selection count]) {
-          if ([nodeView isSingleNode]) {
-            NSString *base = [selection objectAtIndex: 0];
-            FSNode *basenode = [FSNode nodeWithPath: base];
-          
-            if (([basenode isDirectory] == NO) || [basenode isPackage]) {
-              base = [base stringByDeletingLastPathComponent];
-              basenode = [FSNode nodeWithPath: base];
-            }
-            
-            [nodeView showContentsOfNode: basenode];
-            [nodeView selectRepsOfPaths: selection];
-          
-          } else {
-            [nodeView selectRepsOfPaths: selection];
-          }
-        }
-
-        RELEASE (selection);
+        [nodeView showContentsOfNode: basenode];
+      }
+      if ([selection count]) {
+        [nodeView selectRepsOfPaths: selection];
       }
     }
         
-    [nc addObserver: self 
-           selector: @selector(columnsWidthChanged:) 
-               name: @"GWBrowserColumnWidthChangedNotification"
-             object: nil];
-
-    [nc addObserver: self
-           selector: @selector(windowChromeDidChange:)
-               name: GWViewerChromeDidChangeNotification
-             object: nil];
-
-    [nc addObserver: self
-           selector: @selector(listViewOptionsDidChange:)
-               name: FSNListViewOptionsDidChangeNotification
-             object: nil];
-
-    /* If this viewer is showing the Network node, observe service changes */
-    if ([baseNode isKindOfClass:[NetworkFSNode class]]) {
-      [nc addObserver: self
-             selector: @selector(networkServicesDidChange:)
-                 name: NetworkServicesDidChangeNotification
-               object: nil];
-    }
+    [self observeViewerNotifications];
 
     invalidated = NO;
     closing = NO;    
@@ -779,11 +715,6 @@ static BOOL hasLastExtents_ = NO;
 
 
 
-- (FSNode *)baseNode
-{
-  return baseNode;
-}
-
 - (BOOL)isShowingNode:(FSNode *)anode
 {
   NSArray *comps = [FSNode nodeComponentsFromNode: baseNode 
@@ -818,12 +749,6 @@ static BOOL hasLastExtents_ = NO;
   [pathsView updateLastIcon];
 }
 
-- (GWViewerWindow *)win
-{
-  return vwrwin;
-}
-
-
 - (GWViewType)viewType
 {
   return viewType;
@@ -832,11 +757,6 @@ static BOOL hasLastExtents_ = NO;
 - (BOOL)isSpatial
 {
   return NO;
-}
-
-- (int)vtype
-{
-  return BROWSING;
 }
 
 - (BOOL)isFirstRootViewer
@@ -851,109 +771,7 @@ static BOOL hasLastExtents_ = NO;
 
 - (void)activate
 {
-  if ([vwrwin isMiniaturized]) {
-    [vwrwin deminiaturize: nil];
-  }
-
-  /* Arranged before the window is on screen, so it looks as though it had
-   * been arranged all along. */
-  if (arrangeLogicallyPending) {
-    arrangeLogicallyPending = NO;
-    [[GWAlignLogically sharedAligner] arrangeUnarrangedIconView: (FSNIconsView *)nodeView
-                                                      forFolder: [baseNode path]];
-  }
-
-  [vwrwin makeKeyAndOrderFront: nil];
-
-  /* Draw the content into the mapped window NOW, synchronously.  The
-   * WindowManager starts the birth animation zoom as soon as the window is
-   * mapped and scales the client window's live drawable; without an immediate
-   * display the backing is still empty (the transparency/grey of an
-   * undrawn window) for the whole zoom, and the frame-extents retry below
-   * blocks the main thread so the regular deferred draw would only happen
-   * after the animation has already finished.  Drawing right after the map
-   * populates the X drawable within milliseconds - far sooner than the first
-   * animation frame is composited - so the zoom shows the fully rendered
-   * window, exactly as it does in spatial mode.  A draw issued before the
-   * window is mapped is useless: XGetImage on an unmapped window fails, so
-   * the WindowManager can never see it. */
-  [vwrwin display];
-
-  /* Re-apply the saved content rect through GNUstep's own setFrame: now that
-   * the WM has framed the window and set _NET_FRAME_EXTENTS on it, GNUstep's
-   * frame math (styleoffsets: reads _NET_FRAME_EXTENTS first) is exact.  The
-   * frame set in init used the cached decoration offsets (correct position,
-   * size within a px) so the window maps and animates at its real geometry;
-   * this second pass corrects any residual offset error so the restore is
-   * pixel-exact, and because it happens while the birth animation is still
-   * playing the tiny correction is not visible.  setFrame: also keeps
-   * GNUstep's internal frame in sync with the real X client - a raw X
-   * placement would leave the two disagreeing.  The WM sets the extents
-   * asynchronously after mapping, so retry briefly until they appear; if they
-   * never do we hard-fail (report loudly) instead of placing at a guess. */
-  if (hasPendingRestoreFrame) {
-#ifndef _WIN32
-    Window xwin = 0;
-    GSDisplayServer *gsrv = GSServerForWindow(vwrwin);
-    if (!gsrv) gsrv = GSCurrentServer();
-    if (gsrv) {
-      void *winptr = [gsrv windowDevice:[vwrwin windowNumber]];
-      xwin = (Window)(uintptr_t)winptr;
-    }
-#else
-    GWNativeWindowID xwin = 0;
-#endif
-    unsigned long l = 0, r = 0, t = 0, b = 0;
-    int attempts = 0;
-    /* The WM sets _NET_FRAME_EXTENTS asynchronously after framing the window.
-     * It can transiently exist with all-zero values (borders and titlebar not
-     * yet applied); treat zero top extents as "not framed yet" so the retry
-     * keeps polling instead of snapping to a title-bar-less frame - which on a
-     * quick reopen made the frame-constant uitest see a 22px jump between the
-     * first open (with title bar) and the second (without). */
-    while (xwin != 0 && attempts < 20
-           && !([[GWX11WindowManager sharedManager] frameExtentsForWindow:xwin
-                                                                    outLeft:&l
-                                                                   outRight:&r
-                                                                     outTop:&t
-                                                                  outBottom:&b]
-                && t > 0)) {
-      [NSThread sleepForTimeInterval: 0.05];
-      attempts++;
-    }
-    if (xwin != 0 && attempts < 20 && t > 0) {
-      NSRect full = pendingRestoreFrame;
-      full.origin.x -= (CGFloat)l;
-      full.origin.y -= (CGFloat)b;
-      full.size.width += (CGFloat)l + (CGFloat)r;
-      full.size.height += (CGFloat)t + (CGFloat)b;
-      [vwrwin setFrame: full display: YES];
-      /* Remember the decoration extents so later windows can be corrected
-       * deterministically even when the WM is slow to set them. */
-      lastExtents_[0] = l; lastExtents_[1] = r; lastExtents_[2] = t; lastExtents_[3] = b;
-      hasLastExtents_ = YES;
-    } else {
-      /* The WM did not set _NET_FRAME_EXTENTS within the retry window.  Fall
-       * back to the extents learned from an earlier framed window (they only
-       * change on a theme change) so the frame is corrected to the same value
-       * on every open - leaving the init frame made it vary by the title bar
-       * between opens, which the frame-constant uitest caught as a 22px
-       * placement change. */
-      if (hasLastExtents_) {
-        NSRect full = pendingRestoreFrame;
-        full.origin.x -= (CGFloat)lastExtents_[0];
-        full.origin.y -= (CGFloat)lastExtents_[3];
-        full.size.width += (CGFloat)lastExtents_[0] + (CGFloat)lastExtents_[1];
-        full.size.height += (CGFloat)lastExtents_[2] + (CGFloat)lastExtents_[3];
-        [vwrwin setFrame: full display: YES];
-      } else {
-        NSLog(@"WARNING: [GWViewer] frame extents missing for viewer window %@: "
-              @"xwin=%lu attempts=%d - restore not placed exactly",
-              vwrwin, (unsigned long)xwin, attempts);
-      }
-    }
-    hasPendingRestoreFrame = NO;
-  }
+  [self showWindowAtRestoredFrame];
 
   [self tileViews];
   [self scrollToBeginning];
@@ -1023,11 +841,6 @@ static BOOL hasLastExtents_ = NO;
   [self updateDefaults];
 }
 
-- (BOOL)isPathBarShown
-{
-  return showPathbar;
-}
-
 - (void)setPathBarShown:(BOOL)shown
 {
   if (showPathbar == shown) return;
@@ -1082,33 +895,10 @@ static BOOL hasLastExtents_ = NO;
   [sidebar rebuildVolumesSection];
 }
 
-- (void)applyContentBackgroundColor
-{
-  NSColor *bg = [NSColor controlBackgroundColor];
-
-  if (nviewScroll) {
-    [nviewScroll setBackgroundColor: bg];
-    [nviewScroll setDrawsBackground: YES];
-  }
-
-  if (nodeView && [nodeView respondsToSelector: @selector(setBackgroundColor:)]) {
-    [(id)nodeView setBackgroundColor: bg];
-  }
-}
-
 
 - (void)invalidate
 {
   invalidated = YES;
-}
-
-
-
-
-- (void)unselectAllReps
-{
-  [nodeView unselectOtherReps: nil];
-  [nodeView selectionDidChange];
 }
 
 - (void)selectionChanged:(NSArray *)newsel
@@ -1185,35 +975,7 @@ static BOOL hasLastExtents_ = NO;
     }
   }
 
-  if ([components isEqual: watchedNodes] == NO) {
-    NSUInteger count = [components count];
-    unsigned pos = 0;
-    NSUInteger i;
-  
-    for (i = 0; i < [watchedNodes count]; i++) { 
-      FSNode *nd = [watchedNodes objectAtIndex: i];
-      
-      if (i < count) {
-        FSNode *ndcomp = [components objectAtIndex: i];
-
-        if ([nd isEqual: ndcomp] == NO) {
-          [gworkspace removeWatcherForPath: [nd path]];
-        } else {
-          pos = i + 1;
-        }
-
-      } else {
-        [gworkspace removeWatcherForPath: [nd path]];
-      }
-    }
-
-    for (i = pos; i < count; i++) {   
-      [gworkspace addWatcherForPath: [[components objectAtIndex: i] path]];
-    }
-
-    [watchedNodes removeAllObjects];
-    [watchedNodes addObjectsFromArray: components];
-  }  
+  [self watchComponents: components];
   
   [manager addNode: node toHistoryOfViewer: self];
   /* Changes that come without an event in this window (a menu bar item,
@@ -1454,14 +1216,6 @@ static BOOL hasLastExtents_ = NO;
   [self windowDidResize: nil];
 }
 
-- (void)networkServicesDidChange:(NSNotification *)notification
-{
-  /* Refresh the network node's subnodes and reload the view */
-  if ([baseNode isKindOfClass:[NetworkFSNode class]]) {
-    [self reloadNodeContents];
-  }
-}
-
 - (void)updateDefaults
 {
   /* The results list is no folder's view; the folder searched in keeps
@@ -1504,49 +1258,7 @@ static BOOL hasLastExtents_ = NO;
       [updatedprefs setObject: defEntry forKey: @"lastselection"];
     }
     
-    /* Persist the window's CONTENT rect, not the full frame: .DS_Store
-     * fwi0/bwsp stores the content area (excluding title bar/border), per
-     * the MozillaWiki DS_Store format notes and Finder behavior.  Storing
-     * stringWithSavedFrame (the full frame) would make restore add the
-     * decoration height again, so the window would grow and drift upward on
-     * every open/close cycle.  We measure the content rect from the ACTUAL
-     * X geometry of the client window (EWMH §5.17), because GNUstep's
-     * tracked frame can include a stale clientBorder and be a couple of px
-     * wider/taller than the WM's real frame - using it would make the saved
-     * rect grow on every cycle.  The content rect is in GNUstep screen
-     * coords (bottom-left origin); the DS_Store coordinate conversion
-     * happens in dsStoreWindowFrameForScreen:. */
-    NSRect contentRect = NSZeroRect;
-    {
-#ifndef _WIN32
-      Window xwin = 0;
-      GSDisplayServer *gsrv = GSServerForWindow(vwrwin);
-      if (!gsrv) gsrv = GSCurrentServer();
-      if (gsrv) {
-        void *winptr = [gsrv windowDevice:[vwrwin windowNumber]];
-        xwin = (Window)(uintptr_t)winptr;
-      }
-#else
-      GWNativeWindowID xwin = 0;
-#endif
-      if (xwin != 0
-          && [[GWX11WindowManager sharedManager] windowIsMappedAndFramed:xwin]
-          && [[GWX11WindowManager sharedManager] contentRectFromXGeometry:xwin
-                                                      screenHeight:[[NSScreen mainScreen] frame].size.height
-                                                          outRect:&contentRect]) {
-        /* Measured from a mapped, WM-framed client window - exact.  Only such
-         * a window has a settled position worth persisting: a ghost (never
-         * mapped) window or one caught mid-framing (extents not yet set)
-         * would otherwise be saved and poison the .DS_Store for every later
-         * open of the folder. */
-        [updatedprefs setObject: NSStringFromRect(contentRect)
-                         forKey: @"geometry"];
-      } else {
-        /* Window not in a persisting state: leave "geometry" out so the write
-         * below keeps the previously stored frame (takeValuesFromViewerPrefs:
-         * only sets the frame when "geometry" is present). */
-      }
-    }
+    [self takeMeasuredGeometryInto: updatedprefs];
 
     [self saveFolderSettingsWithPrefs: updatedprefs];
 
@@ -1664,17 +1376,6 @@ static BOOL hasLastExtents_ = NO;
 
   [pathsView showPathComponents: pathBarComponents(baseNode, baseNode)
                        selection: baseNodeArray];
-
-  /* Network observer follows the current base */
-  [nc removeObserver: self
-                name: NetworkServicesDidChangeNotification
-              object: nil];
-  if ([baseNode isKindOfClass: [NetworkFSNode class]]) {
-    [nc addObserver: self
-           selector: @selector(networkServicesDidChange:)
-               name: NetworkServicesDidChangeNotification
-             object: nil];
-  }
 
   [self scrollToBeginning];
   /* After the scroll to the top, which would drop a restored position. */
@@ -2030,86 +1731,59 @@ constrainMinCoordinate:(CGFloat)proposedMin
 }
 
 
-- (void)windowWillClose:(NSNotification *)aNotification
+- (void)prepareToCloseWindow
 {
-  /* Resolve the folder's current icon position and tell the WindowManager
-   * to shrink the window into it as it closes, or fade when the folder is
-   * no longer visible.  A window whose folder went away (deleted, hidden,
-   * unmounted) closes the same way, only without its icon to shrink to. */
-  [manager prepareCloseAnimationForViewer: self];
-  if (invalidated == NO) {
-    /* The folder searched in is what the window keeps settings for. */
-    [self endSearch];
-    closing = YES;
-    [self updateDefaults];
-    [toolbarController invalidate];
-    [vwrwin setDelegate: nil];
-    [manager viewerWillClose: self];
-  }
+  /* The folder searched in is what the window keeps settings for. */
+  [self endSearch];
+  [toolbarController invalidate];
 }
-
 
 - (void)openSelectionInNewViewer:(BOOL)newv
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    NSArray *selection = [nodeView selectedNodes]; 
-    NSUInteger count = (selection ? [selection count] : 0);
+  if ([self refusesInTrash: NSLocalizedString(@"You can't open a document that is in the Recycler!", @"")]) {
+    return;
+  }
+  NSArray *selection = [nodeView selectedNodes]; 
+  NSUInteger count = (selection ? [selection count] : 0);
 
-    if (count) {
-      if (count > MAX_FILES_TO_OPEN_DIALOG) {
-        NSString *msg1 = NSLocalizedString(@"Are you sure you want to open", @"");
-        NSString *msg2 = NSLocalizedString(@"items?", @"");
-
-        if (NSRunAlertPanel(nil,
-                            @"%@ %lu %@",
-                    NSLocalizedString(@"Cancel", @""),
-                    NSLocalizedString(@"Yes", @""),
-                    nil, msg1, (unsigned long)count, msg2)) {
-          return;
-        }
-      }
-
-      /* Single selected folder with no modifier: navigate in place (no new
-       * window, no birth animation).  Works for single-node icon/list views
-       * and the columns (browser) view, which shows the folder's contents in
-       * the same window. */
-      if ((count == 1) && (newv == NO)) {
-        FSNode *node = [selection objectAtIndex: 0];
-
-        /* A folder found opens as the window's folder, and Back returns
-         * to the folder searched in. */
-        if (search != nil && [node isDirectory] && ([node isPackage] == NO)) {
-          [self endSearch];
-          if ([node isEqual:baseNode] || [node isSubnodeOfNode:baseNode]) {
-            [self navigateToNode:node];
-          }
-          else {
-            [self openNodeInPlace:node];
-          }
-          return;
-        }
-        if ([node isDirectory] && ([node isPackage] == NO)
-            && [nodeView respondsToSelector: @selector(showContentsOfNode:)]) {
-          [nodeView showContentsOfNode: node];
-          [self scrollToBeginning];
-          [self applySettingsOfShownFolder];
-          return;
-        }
-      }
-
-      /* Everything else: let each item open itself (folders open a viewer
-       * growing from the activated icon, other items launch their app). */
-      [manager openNodes: selection fromViewer: self asFolder: NO];
-    } else if (newv) {
-      [manager openAsFolderSelectionInViewer: self];
+  if (count) {
+    if (GWConfirmOpeningCount(count) == NO) {
+      return;
     }
 
-  } else {
-    NSRunAlertPanel(nil,
-                  NSLocalizedString(@"You can't open a document that is in the Recycler!", @""),
-					        NSLocalizedString(@"OK", @""),
-                  nil,
-                  nil);
+    /* Single selected folder with no modifier: navigate in place (no new
+     * window, no birth animation).  Works for single-node icon/list views
+     * and the columns (browser) view, which shows the folder's contents in
+     * the same window. */
+    if ((count == 1) && (newv == NO)) {
+      FSNode *node = [selection objectAtIndex: 0];
+
+      /* A folder found opens as the window's folder, and Back returns
+       * to the folder searched in. */
+      if (search != nil && [node isDirectory] && ([node isPackage] == NO)) {
+        [self endSearch];
+        if ([node isEqual:baseNode] || [node isSubnodeOfNode:baseNode]) {
+          [self navigateToNode:node];
+        }
+        else {
+          [self openNodeInPlace:node];
+        }
+        return;
+      }
+      if ([node isDirectory] && ([node isPackage] == NO)
+          && [nodeView respondsToSelector: @selector(showContentsOfNode:)]) {
+        [nodeView showContentsOfNode: node];
+        [self scrollToBeginning];
+        [self applySettingsOfShownFolder];
+        return;
+      }
+    }
+
+    /* Everything else: let each item open itself (folders open a viewer
+     * growing from the activated icon, other items launch their app). */
+    [manager openNodes: selection fromViewer: self asFolder: NO];
+  } else if (newv) {
+    [manager openAsFolderSelectionInViewer: self];
   }
 }
 
@@ -2236,187 +1910,6 @@ constrainMinCoordinate:(CGFloat)proposedMin
       [nodeView resizeWithOldSuperviewSize: [nodeView bounds].size];
       [vwrwin display];
     }
-}
-
-- (void)setExtendedShownType:(id)sender
-{
-  [(id <FSNodeRepContainer>)nodeView setExtendedShowType: [sender title]];  
-  [self scrollToBeginning];
-  [nodeView updateNodeInfo: YES];
-}
-
-
-
-
-- (void)selectAllInViewer
-{
-  [nodeView selectAll];
-}
-
-- (void)showTerminal
-{
-  NSString *path;
-
-  if ([nodeView isSingleNode])
-    {
-      path = [[nodeView shownNode] path];
-    }
-  else
-    {
-      NSArray *selection = [nodeView selectedNodes];
-
-      if (selection)
-	{
-	  FSNode *node = [selection objectAtIndex: 0];
-
-	  if ([selection count] > 1)
-	    {
-	      path = [node parentPath];
-	    }
-	  else
-	    {
-	      if ([node isDirectory] && ([node isPackage] == NO))
-		{
-		  path = [node path];
-		}
-	      else
-		{
-		  path = [node parentPath];
-		}
-	    }
-	}
-      else
-	{
-	  path = [[nodeView shownNode] path];
-	}
-    }
-
-  [gworkspace startXTermOnDirectory: path];
-}
-
-
-- (BOOL)validateItem:(id)menuItem
-{
-  SEL action = [menuItem action];
-
-  // Always enable view type/behaviour items regardless of key window
-  if (sel_isEqual(action, @selector(setViewerType:)))
-    {
-      GWViewType vtype = [self viewType];
-      [menuItem setState: ([menuItem tag] == vtype) ? NSOnState : NSOffState];
-      return [self showsViewType: [menuItem tag]];
-    }
-  if (sel_isEqual(action, @selector(setViewerBehaviour:)))
-    {
-      int vt = [self vtype];
-      [menuItem setState: ([menuItem tag] == vt) ? NSOnState : NSOffState];
-      return YES;
-    }
-
-  if ([self isMenuTarget]) {
-    SEL action = [menuItem action];
-    NSString *itemTitle = [menuItem title];
-    NSString *menuTitle = [[menuItem menu] title];
-
-    if ([menuTitle isEqual: NSLocalizedString(@"Icon Size", @"")]) {
-      return [nodeView respondsToSelector: @selector(setIconSize:)];
-    } else if ([menuTitle isEqual: NSLocalizedString(@"Icon Position", @"")]) {
-      return [nodeView respondsToSelector: @selector(setIconPosition:)];
-    } else if ([menuTitle isEqual: NSLocalizedString(@"Label Size", @"")]) {
-      return [nodeView respondsToSelector: @selector(setLabelTextSize:)];
-    } else if ([itemTitle isEqual: NSLocalizedString(@"Label Color...", @"")]) {
-      return [nodeView respondsToSelector: @selector(setTextColor:)];
-    } else if ([itemTitle isEqual: NSLocalizedString(@"Background Color...", @"")]) {
-      return [nodeView respondsToSelector: @selector(setBackgroundColor:)];
-
-    } else if (sel_isEqual(action, @selector(duplicateFiles:))
-                    || sel_isEqual(action, @selector(makeAliasFiles:))
-                    || sel_isEqual(action, @selector(recycleFiles:))
-                        || sel_isEqual(action, @selector(deleteFiles:))) {
-      /* With no result selected, the selection is the folder searched in,
-       * which is not shown and so not what these act on. */
-      if (search != nil && [lastSelection count] == 1 &&
-          [[lastSelection objectAtIndex:0] isEqual:[nodeView shownNode]]) {
-        return NO;
-      }
-      if (lastSelection && [lastSelection count]
-              && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        return ([[baseNode path] isEqual: [gworkspace trashPath]] == NO);
-      }
-
-      return NO;
-    } else if (sel_isEqual(action, @selector(openSelection:))) {
-      if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-        if (lastSelection && [lastSelection count]
-                && ([lastSelection isEqual: baseNodeArray] == NO)) {
-          /* A single folder can be opened in place (navigate); anything else
-           * opens in a new viewer/launches.  Multiple folders open several
-           * viewers. */
-          return YES;
-        }
-        return NO;
-      }
-
-      return NO;
-
-    } else if (sel_isEqual(action, @selector(openSelectionAsFolder:))) {
-      if (lastSelection && ([lastSelection count] == 1)) {  
-        return [[lastSelection objectAtIndex: 0] isDirectory];
-      }
-
-      return NO;
-
-    } else if (sel_isEqual(action, @selector(openWith:))) {
-      BOOL canopen = YES;
-      int i;
-
-      if (lastSelection && [lastSelection count]
-            && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        for (i = 0; i < [lastSelection count]; i++) {
-          FSNode *node = [lastSelection objectAtIndex: i];
-
-          if (([node isPlain] == NO) 
-                && (([node isPackage] == NO) || [node isApplication])) {
-            canopen = NO;
-            break;
-          }
-        }
-      } else {
-        canopen = NO;
-      }
-
-      return canopen;
-
-    } else if (sel_isEqual(action, @selector(newFolder:))
-                                  || sel_isEqual(action, @selector(newFile:))) {
-      /* Search results are no folder to make anything in. */
-      if (search != nil) {
-        return NO;
-      }
-      if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-        return [[nodeView shownNode] isWritableWithAuthorization];
-      }
-
-      return NO;
-
-    } else if (sel_isEqual(action, @selector(setLabelForNodes:))) {
-      // Label menu items are enabled when there's a valid selection
-      if (lastSelection && [lastSelection count]
-            && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        return YES;
-      }
-      return NO;
-    }
-
-    return YES;
-  } else {
-    SEL action = [menuItem action];
-    if (sel_isEqual(action, @selector(makeKeyAndOrderFront:))) {
-      return YES;
-    }
-  }
-  
-  return NO;
 }
 
 @end

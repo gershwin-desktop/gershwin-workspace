@@ -99,6 +99,11 @@ GWWindowAnimationGeometry.m \
 GWOpenAnimationGate.m \
 GWRecentFolders.m \
 Workspace.m \
+WorkspaceVolumes.m \
+WorkspaceServices.m \
+GWDaemonLink.m \
+WorkspaceMenus.m \
+WorkspaceOpening.m \
 AppDataTrash.m \
 Workspace+UITesting.m \
 X11AppSupport.m \
@@ -127,6 +132,10 @@ Desktop/GWDesktopView.m \
 Desktop/GWPreferencePane.m \
 Desktop/GWDesktopIcon.m \
 Desktop/Dock/Dock.m \
+Desktop/Dock/Dock+NodeRepContainer.m \
+Desktop/Dock/Dock+Dragging.m \
+Desktop/Dock/Dock+Miniatures.m \
+Desktop/Dock/Dock+Insertion.m \
 Desktop/Dock/DockIcon.m \
 Desktop/Dock/DockStack.m \
 Desktop/Dock/DockLabel.m \
@@ -137,6 +146,9 @@ Desktop/Dock/GWDockWindow.m \
 Desktop/Dock/DockMiniatureTile.m \
 Desktop/Dock/DockMiniatureWatcher.m \
  FileViewer/GWViewersManager.m \
+ FileViewer/GWCloseAnimationHold.m \
+ FileViewer/GWKeyHandover.m \
+ FileViewer/GWWindowCascade.m \
  FileViewer/GWViewerBase.m \
  FileViewer/GWFolderViewOptions.m \
 ViewOptions/GWViewOptionsModel.m \
@@ -175,7 +187,9 @@ FileViewer/GWVolumeID.m \
 FileViewer/GWVolumeCache.m \
 FileViewer/GWViewSettingsManager.m \
 FileViewer/GWViewerPrefs.m \
-FileViewer/GWSpatialIconsView.m \
+FileViewer/GWRewind.m \
+FileViewer/GWRewindPanel.m \
+FileViewer/GWRewindScheduleSheet.m \
 LookInside/GWLookInsideGeometry.m \
 LookInside/GWLookInsideController.m \
 LookInside/GWLookInsideKeys.m \
@@ -206,7 +220,6 @@ Preferences/OperationPrefs.m \
 Preferences/DesktopPref.m \
 History/History.m \
 Dialogs/Dialogs.m \
-Dialogs/AboutController.m \
 Dialogs/ExecuteController.m \
 Dialogs/OpenWithController.m \
 Dialogs/RunExternalController.m \
@@ -224,6 +237,8 @@ AVFSMount.m \
 VolumeManager.m \
 LowDiskWarn.m \
 GWUnmountHelper.m \
+GWToolPath.m \
+GWTerminationSignal.m \
 GWVolumeNaming.m \
 GWArchiveOperation.m \
 GWFontWatcher.m \
@@ -259,6 +274,8 @@ ifeq ($(BUILD_GWMETADATA), 1)
   ADDITIONAL_INCLUDE_DIRS += -I../GWMetadata/MDKit/derived_src -IFinder/SmartFolder
   ADDITIONAL_CPPFLAGS += -DHAVE_MDKIT=1
   Workspace_OBJC_FILES += Finder/SmartFolder/GWFindCriteria.m
+  # The metadata search row offers the attributes MDKit knows.
+  SUBPROJECTS += Finder/Modules/FModuleAttribute
 endif
 
 ifeq ($(BUILD_ITEMFLOW), 1)

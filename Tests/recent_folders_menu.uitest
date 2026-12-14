@@ -1,0 +1,35 @@
+#!/usr/bin/env run_uitest
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# Go > Recent Folders lists a folder once it has been opened, also after the
+# menu was shown before: the menu is built again only when the folders change.
+#
+# Leaves the computer as it was found: the scratch folders are removed and
+# their windows closed.
+#
+# Run with: run_uitest Tests/recent_folders_menu.uitest
+activate application "Workspace"
+
+shell "rm -rf /tmp/uitest-recent-${home} && mkdir -p /tmp/uitest-recent-${home}/RecentOne /tmp/uitest-recent-${home}/RecentTwo"
+
+select menu "Go/Go to Folder..."
+wait until modal
+type "/tmp/uitest-recent-${home}/RecentOne"
+press Return
+wait until window "RecentOne" timeout 15s
+assert menu item "Go/Recent Folders/RecentOne" enabled
+close window "RecentOne"
+wait until not exists window "RecentOne"
+
+select menu "Go/Go to Folder..."
+wait until modal
+type "/tmp/uitest-recent-${home}/RecentTwo"
+press Return
+wait until window "RecentTwo" timeout 15s
+assert menu item "Go/Recent Folders/RecentTwo" enabled
+assert menu item "Go/Recent Folders/RecentOne" enabled
+close window "RecentTwo"
+wait until not exists window "RecentTwo"
+
+shell "rm -rf /tmp/uitest-recent-${home}"
+log "recent folders menu follows the folders opened"

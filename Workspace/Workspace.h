@@ -29,13 +29,6 @@
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSWorkspace.h>
 
-#define NOEDIT 0
-#define NOXTERM 1
-
-/* defines the maximum number of files to open before issuing a dialog */
-#define MAX_FILES_TO_OPEN_DIALOG 8
-
-
 @class NSWorkspace;
 @class FSNode;
 @class FSNodeRep;
@@ -54,50 +47,9 @@
 @class LowDiskWarn;
 @class GWFontWatcher;
 
-@protocol	FSWClientProtocol
-
-- (oneway void)watchedPathDidChange:(NSData *)dirinfo;
-
-- (oneway void)globalWatchedPathDidChange:(NSDictionary *)dirinfo;
-
-@end
-
-
-@protocol	FSWatcherProtocol
-
-- (oneway void)registerClient:(id <FSWClientProtocol>)client
-              isGlobalWatcher:(BOOL)global;
-
-- (oneway void)unregisterClient:(id <FSWClientProtocol>)client;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          addWatcherForPath:(NSString *)path;
-
-- (oneway void)client:(id <FSWClientProtocol>)client
-                          removeWatcherForPath:(NSString *)path;
-
-@end
-
-
-@protocol	DDBdProtocol
-
-- (oneway void)insertPath:(NSString *)path;
-
-- (oneway void)removePath:(NSString *)path;
-
-- (NSString *)annotationsForPath:(NSString *)path;
-
-- (oneway void)setAnnotations:(NSString *)annotations
-                      forPath:(NSString *)path;
-
-- (oneway void)fileSystemDidChange:(NSData *)info;
-
-@end
-
-
-@protocol	MDExtractorProtocol
-
-@end
+/* Not a link dependency on DBKit: only the daemons' protocols. */
+#import "../DBKit/DBKDaemonProtocols.h"
+#import "GWDaemonLink.h"
 
 /* The protocol of the remote dnd source */
 @protocol GWRemoteFilesDraggingInfo
@@ -115,18 +67,21 @@
   /* File > Move to Trash, which is Put Back for items in the Trash. */
   id trashMenuItem;
   
-  id fswatcher;
+  GWDaemonLink *fswatcherLink;
   BOOL fswnotifications;
   NSCountedSet *watchedPaths;
   
-  id ddbd;
-  id mdextractor;
+  GWDaemonLink *ddbdLink;
+  GWDaemonLink *mdextractorLink;
   
   PrefController *prefController;
   NSPanel *infoPanel;
   
   History *history;
   NSMenu *recentFoldersMenu;
+  /* The folders recentFoldersMenu was last built with. */
+  NSArray *recentFolderPathsShown;
+  NSMenu *goMenu;
   int maxHistoryCache;
     
   GWViewersManager *vwrsManager;
@@ -181,8 +136,6 @@
 
 + (void)registerForServices;
 
-- (void)createMenu;
-
 - (NSString *)defEditor;
 
 - (NSString *)defXterm;
@@ -217,12 +170,6 @@
 - (void)setContextHelp;
 
 - (NSAttributedString *)contextHelpFromName:(NSString *)fileName;
-					 
-- (void)startXTermOnDirectory:(NSString *)dirPath;
-
-- (int)defaultSortType;
-
-- (void)setDefaultSortType:(int)type;
 
 - (int)defaultViewerType;
 
@@ -237,30 +184,6 @@
 - (void)resetSelectedPaths;
 
 - (NSArray *)selectedPaths;
-
-- (void)openSelectedPaths:(NSArray *)paths 
-                newViewer:(BOOL)newv;
-
-- (void)openSelectedPathsWith;
-
-- (BOOL)openFile:(NSString *)fullPath;
-
-/* Open With: opens fullPath in appName, its icon growing out of its place
- * like on any other open. */
-- (BOOL)openFile:(NSString *)fullPath withApplication:(NSString *)appName;
-
-/* Files dropped onto an application's icon: the application's icon grows
- * out of its place and the application opens them. */
-- (void)openPaths:(NSArray *)paths withApplicationNode:(FSNode *)app;
-
-/** Opens a URL with the application registered for its scheme; asks the
- * user only when nothing is registered. */
-- (BOOL)openURL:(NSURL *)url;
-
-- (BOOL)application:(NSApplication *)theApplication 
-           openFile:(NSString *)filename;
-
-- (NSArray *)getSelectedPaths;
 
 - (void)newObjectAtPath:(NSString *)basePath 
             isDirectory:(BOOL)directory;
@@ -301,29 +224,6 @@
 
 - (void)setMaxHistoryCache:(int)value;
 
-- (void)connectFSWatcher;
-
-- (void)fswatcherConnectionDidDie:(NSNotification *)notif;
-
-- (void)connectDDBd;
-
-- (void)ddbdConnectionDidDie:(NSNotification *)notif;
-
-- (BOOL)ddbdactive;
-
-- (void)ddbdInsertPath:(NSString *)path;
-
-- (void)ddbdRemovePath:(NSString *)path;
-
-- (NSString *)ddbdGetAnnotationsForPath:(NSString *)path;
-
-- (void)ddbdSetAnnotations:(NSString *)annotations
-                   forPath:(NSString *)path;
-
-- (void)connectMDExtractor;
-
-- (void)mdextractorConnectionDidDie:(NSNotification *)notif;
-
 - (void)slideImage:(NSImage *)image
 							from:(NSPoint)fromPoint
 								to:(NSPoint)toPoint;
@@ -350,25 +250,6 @@
 
 - (void)lookInside:(id)sender;
 
-- (BOOL)unmountVolumeAtPath:(NSString *)path;
-
-/* Ejects the volumes among nodes (desktop, viewer windows, their toolbar);
- * the root file system is refused with an alert, other items are left
- * alone. */
-- (void)ejectVolumesAmongNodes:(NSArray *)nodes;
-
-/* Moving a mounted volume to the Trash ejects it: ejects the volumes among
- * paths, refusing the root file system as above, and returns the other
- * paths, which are the ones to recycle. */
-- (NSArray *)pathsLeftAfterEjectingVolumesInPaths:(NSArray *)paths;
-
-/* Directories under which removable / user-mounted volumes appear.
-   Returns the per-user-resolved list in priority order:
-   /media, /Volumes, /run/media/$user, /media/$user. */
-+ (NSArray *)volumeMountRoots;
-
-- (void)formatSelectedMountPoints:(id)sender;
-
 - (void)emptyTrash;
 
 //
@@ -387,12 +268,6 @@
 //
 // Menu Operations
 //
-#if 0
-- (void)closeMainWin:(id)sender;
-#endif
-
-- (void)showAboutThisComputer:(id)sender;
-
 - (void)showInfo:(id)sender;
 
 - (void)showPreferences:(id)sender;
@@ -414,23 +289,21 @@
                     nodeView:(id)nodeView;
 - (void)openRecentFolder:(id)sender;
 - (void)clearRecentFolders:(id)sender;
+- (void)showRewind:(id)sender;
+- (void)showRewindSchedule:(id)sender;
 
 
 
 
 - (void)find:(id)sender;
-#ifdef HAVE_MDKIT
-/* Shows a smart folder (.savedSearch) in a folder window. */
-- (BOOL)openSmartFolderAtPath:(NSString *)path;
-#endif
 
 - (void)goToNetwork:(id)sender;
 
 
 - (void)runCommand:(id)sender;
 
-- (void)checkRemovableMedia:(id)sender;
 
+- (NSWindow *)windowToClose;
 - (void)performClose:(id)sender;
 
 - (void)emptyTrash:(id)sender;
@@ -455,20 +328,7 @@
 - (void)concludeRemoteFilesDragOperation:(NSData *)opinfo
                              atLocalPath:(NSString *)localPath;
 
-- (void)addWatcherForPath:(NSString *)path;
-
-- (void)removeWatcherForPath:(NSString *)path;
-
-/* Stops watching path and every watched path inside it, from the list of
-   what is watched: a volume about to be unmounted is not listed, which
-   would hang on a server that has gone. */
-- (void)removeWatchersInsidePath:(NSString *)path;
-
 - (void)createStandardUserDirectories;
-
-- (BOOL)canRenameVolumeAtPath:(NSString *)path;
-
-- (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
 
 - (NSString *)trashPath;
 
@@ -478,44 +338,25 @@
 
 - (NSMenu *)emptySpaceContextMenuForViewer:(id)viewer;
 
-- (NSMenu *)contextMenuForNodes:(NSArray *)nodes
-                     openTarget:(id)openTarget
-                  openWithTarget:(id)openWithTarget
-                  infoTarget:(id)infoTarget
-             duplicateTarget:(id)duplicateTarget
-                 aliasTarget:(id)aliasTarget
-               recycleTarget:(id)recycleTarget
-                 ejectTarget:(id)ejectTarget
-                  openAction:(SEL)openAction
-             duplicateAction:(SEL)duplicateAction
-                aliasAction:(SEL)aliasAction
-               recycleAction:(SEL)recycleAction
-                 ejectAction:(SEL)ejectAction
-            includeOpenWith:(BOOL)includeOpenWith;
+- (NSMenu *)contextMenuForNodes:(NSArray *)nodes inWindow:(NSWindow *)window;
 
-- (id)workspaceApplication;
+- (NSMenu *)contextMenuForNodes:(NSArray *)nodes
+                       inWindow:(NSWindow *)window
+                    ejectTarget:(id)ejectTarget
+                    ejectAction:(SEL)ejectAction;
 
 - (BOOL)terminating;
 
-/*
- * User-initiated unmount tracking.
- * Records paths that the user intentionally unmounts via the GUI,
- * so showMountedVolumes in GWDesktopView can reliably suppress the
- * "Volume Removed Unexpectedly" dialog regardless of how the
- * unmount is performed.
- */
-- (void)noteUserInitiatedUnmountAtPath:(NSString *)path;
-- (BOOL)isRecentUserUnmount:(NSString *)path;
+/* Leaves every daemon, telling fswatcher to forget Workspace first. */
+- (void)disconnectDaemons;
 
 @end
 
 
-@interface Workspace (SharedInspector)
-
 /* The two entry points other Gershwin processes use over Distributed
- * Objects, declared in GWMetadata/MDFinder/MDFinder.h as
- * @protocol WorkspaceAppProtocol (which stays the protocol a client sets on
- * its proxy).  Both are oneway: a caller must never wait on Workspace. */
+ * Objects; a client sets this protocol on its proxy.  Both are oneway: a
+ * caller must never wait on Workspace. */
+@protocol WorkspaceAppProtocol
 
 /* Opens the Info windows of the items another process found. */
 - (oneway void)showExternalSelection:(NSArray *)selection;
@@ -535,6 +376,10 @@
 - (oneway void)trashExternalPaths:(NSArray *)paths
                  alreadyConfirmed:(BOOL)alreadyConfirmed;
 
+@end
+
+
+@interface Workspace (SharedInspector) <WorkspaceAppProtocol>
 @end
 
 
@@ -705,13 +550,9 @@
 
 - (BOOL)isApplicationHidden;
 
-- (BOOL)gwlaunched;
-
 - (BOOL)isRunning;
 
 - (void)terminateApplication;
-
-- (void)terminateTask;
 
 - (void)connectApplication:(BOOL)showProgress;
 
@@ -730,4 +571,117 @@
 
 @end
 
-#endif // GWORKSPACE_H
+/* Mounting, unmounting, ejecting, formatting and renaming volumes
+ * (WorkspaceVolumes.m). */
+@interface Workspace (Volumes)
+
+- (BOOL)unmountVolumeAtPath:(NSString *)path;
+
+/* Ejects the volumes among nodes (desktop, viewer windows, their toolbar);
+ * the root file system is refused with an alert, other items are left
+ * alone. */
+- (void)ejectVolumesAmongNodes:(NSArray *)nodes;
+
+/* Moving a mounted volume to the Trash ejects it: ejects the volumes among
+ * paths, refusing the root file system as above, and returns the other
+ * paths, which are the ones to recycle. */
+- (NSArray *)pathsLeftAfterEjectingVolumesInPaths:(NSArray *)paths;
+
+/* Directories under which removable / user-mounted volumes appear.
+   Returns the per-user-resolved list in priority order:
+   /media, /Volumes, /run/media/$user, /media/$user. */
++ (NSArray *)volumeMountRoots;
+
+- (void)formatSelectedMountPoints:(id)sender;
+
+- (BOOL)canRenameVolumeAtPath:(NSString *)path;
+
+- (BOOL)renameVolumeAtPath:(NSString *)path toName:(NSString *)name error:(NSString **)message;
+
+/*
+ * User-initiated unmount tracking.
+ * Records paths that the user intentionally unmounts via the GUI,
+ * so showMountedVolumes in GWDesktopView can reliably suppress the
+ * "Volume Removed Unexpectedly" dialog regardless of how the
+ * unmount is performed.
+ */
+- (void)noteUserInitiatedUnmountAtPath:(NSString *)path;
+
+@end
+
+
+/* The helper processes reached over distributed objects: fswatcher,
+ * ddbd and mdextractor (WorkspaceServices.m). */
+@interface Workspace (Services)
+
+- (void)connectFSWatcher;
+
+- (void)connectDDBd;
+
+- (NSString *)ddbdGetAnnotationsForPath:(NSString *)path;
+
+- (void)connectMDExtractor;
+
+- (void)addWatcherForPath:(NSString *)path;
+
+- (void)removeWatcherForPath:(NSString *)path;
+
+/* Stops watching path and every watched path inside it, from the list of
+   what is watched: a volume about to be unmounted is not listed, which
+   would hang on a server that has gone. */
+- (void)removeWatchersInsidePath:(NSString *)path;
+
+@end
+
+/* The main menu and the submenus built on demand (WorkspaceMenus.m). */
+@interface Workspace (Menus)
+
+- (void)createMenu;
+
+/* The orders icons can be cleaned up by, for the View menu and the menu
+ * of a window's empty space alike. */
+- (NSMenu *)cleanUpBySubmenuForWindow:(NSWindow *)window;
+
+/* The Finder label colors, for the File menu and context menus. */
+- (NSMenu *)labelColorSubmenuForWindow:(NSWindow *)window;
+
+@end
+
+/* Opening files, folders, applications, URLs and smart folders
+ * (WorkspaceOpening.m). */
+@interface Workspace (Opening)
+
+- (void)openSelectedPaths:(NSArray *)paths 
+                newViewer:(BOOL)newv;
+
+- (void)openSelectedPathsWith;
+
+- (BOOL)openFile:(NSString *)fullPath;
+
+/* Open With: opens fullPath in appName, its icon growing out of its place
+ * like on any other open. */
+- (BOOL)openFile:(NSString *)fullPath withApplication:(NSString *)appName;
+
+/* Files dropped onto an application's icon: the application's icon grows
+ * out of its place and the application opens them. */
+- (void)openPaths:(NSArray *)paths withApplicationNode:(FSNode *)app;
+
+/** Opens a URL with the application registered for its scheme; asks the
+ * user only when nothing is registered. */
+- (BOOL)openURL:(NSURL *)url;
+
+- (BOOL)application:(NSApplication *)theApplication 
+           openFile:(NSString *)filename;
+
+- (void)openSelection:(id)sender;
+
+- (void)openSelectionAsFolder:(id)sender;
+
+#ifdef HAVE_MDKIT
+/* Shows a smart folder (.savedSearch) in a folder window. */
+- (BOOL)openSmartFolderAtPath:(NSString *)path;
+#endif
+
+@end
+
+#endif // WORKSPACE_H

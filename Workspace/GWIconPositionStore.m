@@ -189,21 +189,4 @@
   return result;
 }
 
-- (void)saveIconPosition:(NSPoint)ilocCenter forFileAtPath:(NSString *)path
-{
-  if (!path)
-    return;
-  NSString *folder = [path stringByDeletingLastPathComponent];
-  NSString *name = [path lastPathComponent];
-  if ([folder length] == 0 || [name length] == 0)
-    return;
-
-  NSArray *entry = @[name,
-                     [NSNumber numberWithInt: (int)ilocCenter.x],
-                     [NSNumber numberWithInt: (int)ilocCenter.y]];
-  [self bufferPositionsByFolder:
-    [NSDictionary dictionaryWithObject: [NSArray arrayWithObject: entry]
-                                forKey: folder]];
-}
-
 @end

@@ -28,6 +28,19 @@
 - (void)setSpringHighlightVisible:(BOOL)visible;
 @end
 
+/* Where a target's flash stands: not flashing, or flashing away from the
+ * look it rests in, lit or plain. */
+typedef enum {
+  FSNSpringFlashIdle = 0,
+  FSNSpringFlashFromLit,
+  FSNSpringFlashFromPlain
+} FSNSpringFlash;
+
+/* One step of a flash: whether the target is lit at this step. The first
+ * step remembers the look the target rests in ("restingLit"), a hidden step
+ * inverts it, and a visible step restores it and ends the flash. */
+BOOL FSNSpringFlashAdvance(FSNSpringFlash *flash, BOOL visible, BOOL restingLit);
+
 /* What springing a folder open means is up to the application: a new window,
  * a browsing window moved to the folder, or a window that was open already.
  * Whatever it did is handed back as a token, and undoing the token must put

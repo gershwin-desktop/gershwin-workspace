@@ -132,6 +132,7 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
   NSMutableArray *completedItems;
   NSString *undoRole;
   BOOL undoReported;
+  BOOL operationEnded;
   int ref;
   
   NSMutableDictionary *operationDict;
@@ -263,8 +264,6 @@ typedef enum {
 
 - (int)ref;
 
-- (BOOL)showsWindow;
-
 /* The title of the progress row for the given amount done: "Copying 12 of
  * 340 items to “Documents”". */
 + (NSString *)progressTitleForOperation:(NSString *)op
@@ -313,9 +312,9 @@ typedef enum {
   NSString *destination;
   NSMutableArray *files;
   NSMutableArray *procfiles;
+  /* The name each entry of procfiles came from, at the same index. */
+  NSMutableArray *procorigfiles;
   NSMutableArray *doneitems;
-  NSDictionary *fileinfo;
-  NSString *filename;
   double fcount;
   BOOL canupdate;
   BOOL samename;

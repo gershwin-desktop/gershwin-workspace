@@ -6,6 +6,9 @@
 
 #import "SFTPMount.h"
 #import "NetworkServiceItem.h"
+#import "../GWToolPath.h"
+#import "../GWUnmountHelper.h"
+#import "../FileViewer/GWVolumeID.h"
 #import <GNUstepBase/GNUstep.h>
 #include <unistd.h>
 #if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__DragonFly__) || defined(__APPLE__)
@@ -40,18 +43,6 @@
   return [result autorelease];
 }
 
-- (id)init
-{
-  self = [super init];
-  if (self) {
-    success = NO;
-    mountPath = nil;
-    errorMessage = nil;
-    pid = 0;
-  }
-  return self;
-}
-
 - (void)dealloc
 {
   RELEASE(mountPath);
@@ -64,25 +55,6 @@
 /* SFTPMount implementation */
 @implementation SFTPMount
 
-- (id)init
-{
-  self = [super init];
-  if (self) {
-    username = nil;
-    password = nil;
-    hostname = nil;
-    port = 0;
-    remotePath = nil;
-    mountPoint = nil;
-    sshfsTask = nil;
-    logHandle = nil;  /* Not owned by us - owned by NSTask */
-    sshfsLogPath = nil;
-    tempPasswordFile = nil;
-    tempSSHConfigFile = nil;
-  }
-  return self;
-}
-
 - (void)dealloc
 {
   RELEASE(username);
@@ -91,77 +63,38 @@
   RELEASE(remotePath);
   RELEASE(mountPoint);
   RELEASE(sshfsTask);
-  /* logHandle is owned by NSTask, do not release it */
-  logHandle = nil;
   RELEASE(sshfsLogPath);
-  
-  /* Clean up temp password file if it exists */
+
+  /* The password and ssh settings files are only for sshfs to start with. */
   if (tempPasswordFile) {
     [[NSFileManager defaultManager] removeItemAtPath:tempPasswordFile error:nil];
     RELEASE(tempPasswordFile);
   }
-  
-  /* Clean up temp SSH config file if it exists */
   if (tempSSHConfigFile) {
     [[NSFileManager defaultManager] removeItemAtPath:tempSSHConfigFile error:nil];
     RELEASE(tempSSHConfigFile);
   }
-  
+
   [super dealloc];
 }
 
 - (BOOL)isSshfsAvailable
 {
-  /* Check if sshfs command exists in PATH */
-  NSTask *checkTask = [[NSTask alloc] init];
-  @try {
-    [checkTask setLaunchPath:@"/usr/bin/which"];
-    [checkTask setArguments:@[@"sshfs"]];
-    [checkTask launch];
-    [checkTask waitUntilExit];
-    
-    if ([checkTask terminationStatus] == 0) {
-      return YES;
-    } else {
-      return NO;
-    }
-  }
-  @catch (NSException *exception) {
-    return NO;
-  }
-  @finally {
-    [checkTask release];
-  }
+  return GWPathOfTool(@"sshfs") != nil;
 }
 
 - (BOOL)isSshpassAvailable
 {
-  NSTask *checkTask = [[NSTask alloc] init];
-  @try {
-    [checkTask setLaunchPath:@"/usr/bin/which"];
-    [checkTask setArguments:@[@"sshpass"]];
-    [checkTask launch];
-    [checkTask waitUntilExit];
-    
-    BOOL available = ([checkTask terminationStatus] == 0);
-    if (available) {
-    } else {
-    }
-    return available;
-  }
-  @catch (NSException *exception) {
-    return NO;
-  }
-  @finally {
-    [checkTask release];
-  }
+  return GWPathOfTool(@"sshpass") != nil;
 }
 
 
 - (NSString *)resolveMdnsHostname:(NSString *)aHostname
 {
 #if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__DragonFly__) || defined(__APPLE__)
-  if (!aHostname || ![aHostname hasSuffix:@".local"]) {
+  NSString *dnsSd = GWPathOfTool(@"dns-sd");
+
+  if (!aHostname || ![aHostname hasSuffix:@".local"] || dnsSd == nil) {
     return nil;
   }
 
@@ -169,7 +102,7 @@
   NSPipe *outputPipe = [NSPipe pipe];
   NSFileHandle *readHandle = [outputPipe fileHandleForReading];
 
-  [dnsTask setLaunchPath:@"/usr/bin/dns-sd"];
+  [dnsTask setLaunchPath:dnsSd];
   [dnsTask setArguments:@[@"-q", aHostname]];
   [dnsTask setStandardOutput:outputPipe];
   [dnsTask setStandardError:outputPipe];
@@ -340,89 +273,11 @@
     @"SSH error:\n%@", host, user, rawError];
 }
 
-- (BOOL)isMountedCorrectly:(NSString *)mpath 
-                 toHostname:(NSString *)expectedHostname 
-                   username:(NSString *)user
-{
-  NSFileManager *fm = [NSFileManager defaultManager];
-  
-  /* Check if mount point exists and is a directory */
-  BOOL isDir = NO;
-  if (![fm fileExistsAtPath:mpath isDirectory:&isDir] || !isDir) {
-    return NO;
-  }
-  
-  /* Try to access the mount point - if it's not mounted, this will fail */
-  NSError *listError = nil;
-  [fm contentsOfDirectoryAtPath:mpath error:&listError];
-  if (listError) {
-    return NO;
-  }
-  
-  /* Check /proc/mounts to verify it's actually an sshfs mount */
-  NSString *procMounts = @"/proc/mounts";
-  NSError *readError = nil;
-  NSString *mountsContent = [NSString stringWithContentsOfFile:procMounts 
-                                                       encoding:NSUTF8StringEncoding 
-                                                          error:&readError];
-  if (!mountsContent) {
-    /* If we can access the mount point, assume it's correct even if we can't check /proc/mounts */
-    return YES;
-  }
-  
-  /* Look for a line that matches: user@hostname:... on mpath type fuse.sshfs */
-  NSArray *lines = [mountsContent componentsSeparatedByString:@"\n"];
-  for (NSString *line in lines) {
-    if ([line length] == 0) continue;
-    
-    NSArray *parts = [line componentsSeparatedByString:@" "];
-    if ([parts count] < 3) continue;
-    
-    NSString *source = [parts objectAtIndex:0];  /* e.g., user@hostname:/path */
-    NSString *target = [parts objectAtIndex:1];  /* mount point */
-    NSString *fstype = [parts objectAtIndex:2];  /* filesystem type */
-    
-    /* Check if this is the mount point we're looking for */
-    if ([target isEqual:mpath]) {
-      /* Verify it's an sshfs mount */
-      if ([fstype isEqual:@"fuse.sshfs"]) {
-        /* Verify the source contains the right hostname and username */
-        NSString *expectedSourcePattern = [NSString stringWithFormat:@"%@@%@:", user, expectedHostname];
-        if ([source hasPrefix:expectedSourcePattern]) {
-          return YES;
-        } else {
-          return NO;
-        }
-      } else {
-        return NO;
-      }
-    }
-  }
-  
-  /* Mount point not found in /proc/mounts - it's not actually mounted */
-  return NO;
-}
-
 - (SFTPMountResult *)mountService:(NetworkServiceItem *)serviceItem
                          username:(NSString *)user
                          password:(NSString *)pass
                         mountPath:(NSString *)mpath
 {
-  RELEASE(username);
-  RELEASE(password);
-  RELEASE(hostname);
-  RELEASE(remotePath);
-  RELEASE(mountPoint);
-  RELEASE(sshfsTask);
-  /* logHandle is owned by NSTask, we just set it to nil to forget about it */
-  logHandle = nil;
-  RELEASE(sshfsLogPath);
-  RELEASE(tempPasswordFile);
-  if (tempSSHConfigFile) {
-    [[NSFileManager defaultManager] removeItemAtPath:tempSSHConfigFile error:nil];
-    RELEASE(tempSSHConfigFile);
-  }
-  
   username = [user copy];
   password = [pass copy];
   mountPoint = [mpath copy];
@@ -584,24 +439,10 @@
         /* Try to list - if it works, something might be mounted there */
         [fm contentsOfDirectoryAtPath:mountPoint error:&testError];
         if (!testError) {
-          /* Directory is accessible - check /proc/mounts to see if there's a mount */
-          NSString *procMounts = @"/proc/mounts";
-          NSString *mountsContent = [NSString stringWithContentsOfFile:procMounts 
-                                                              encoding:NSUTF8StringEncoding 
-                                                                 error:nil];
-          if ([mountsContent rangeOfString:mountPoint].location != NSNotFound) {
-            NSTask *umountTask = [[NSTask alloc] init];
-            [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-            [umountTask setArguments:@[@"-u", mountPoint]];
-            @try {
-              [umountTask launch];
-              [umountTask waitUntilExit];
-              if ([umountTask terminationStatus] == 0) {
-              } else {
-              }
-            } @catch (NSException *e) {
-            }
-            [umountTask release];
+          /* Something is mounted there when the mount table lists it */
+          if ([GWVolumeID mountEntryAtPath:mountPoint
+                                  inMounts:[GWVolumeID mountedFilesystems]] != nil) {
+            [GWUnmountHelper unmountFUSEPath:mountPoint];
             /* Wait a moment for unmount to complete */
             usleep(500000); // 0.5 seconds
           }
@@ -651,7 +492,6 @@
         if (!listError) {
           mounted = YES;
           status = 0;
-        } else {
         }
       }
       
@@ -686,15 +526,7 @@
     }
     
     /* Cleanup on failure - unmount the mount point */
-    NSTask *umountTask = [[NSTask alloc] init];
-    [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-    [umountTask setArguments:@[@"-u", mountPoint]];
-    @try {
-      [umountTask launch];
-      [umountTask waitUntilExit];
-    } @catch (NSException *e) {
-    }
-    [umountTask release];
+    [GWUnmountHelper unmountFUSEPath:mountPoint];
     
     /* Remove the mount point directory */
     [fm removeItemAtPath:mountPoint error:nil];
@@ -714,27 +546,11 @@
 
 - (BOOL)unmountPath:(NSString *)path
 {
-  
-  NSTask *umountTask = [[NSTask alloc] init];
-  @try {
-    [umountTask setLaunchPath:@"/usr/bin/fusermount"];
-    [umountTask setArguments:@[@"-u", path]];
-    [umountTask launch];
-    [umountTask waitUntilExit];
-    
-    if ([umountTask terminationStatus] == 0) {
-      [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
-      return YES;
-    } else {
-      return NO;
-    }
-  }
-  @catch (NSException *exception) {
+  if ([GWUnmountHelper unmountFUSEPath:path] == NO) {
     return NO;
   }
-  @finally {
-    [umountTask release];
-  }
+  [[NSFileManager defaultManager] removeItemAtPath:path error:nil];
+  return YES;
 }
 
 @end

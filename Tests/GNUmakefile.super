@@ -1,0 +1,31 @@
+#
+# Copyright (c) 2026 Simon Peter
+#
+# SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+#
+# Included by the GNUmakefile gnustep-tests generates in every suite
+# directory (its template does "-include ../GNUmakefile.super" before the
+# suite's own GNUmakefile.preamble), so what is set here applies to every
+# test tool of every suite.
+
+GW_TESTS_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+
+# An uncaught exception prints the exception and exits non-zero instead of
+# hanging on the AppKit "Critical Error" alert panel; see GWTestFailFast.m.
+# It is compiled on its own and linked into each tool rather than included
+# into the test's source, so it cannot change the test's own includes.
+#
+# gnustep-make builds each tool in a make that has GNUSTEP_INSTANCE set on
+# its command line, so the tool's name is known here. The generated
+# makefile sets <tool>_OBJC_FILES with "=", but never <tool>_OBJ_FILES,
+# which gnustep-make links in as prebuilt objects and makes the link depend
+# on. The object goes into the tool's own object directory (the generated
+# makefile always uses ./obj), so tools built in parallel never share one.
+ifneq ($(GNUSTEP_INSTANCE),)
+GW_FAIL_FAST_OBJ := obj/$(GNUSTEP_INSTANCE).obj/GWTestFailFast.m.o
+$(GNUSTEP_INSTANCE)_OBJ_FILES += $(GW_FAIL_FAST_OBJ)
+
+$(GW_FAIL_FAST_OBJ): $(GW_TESTS_DIR)/GWTestFailFast.m
+	$(ECHO_NOTHING)mkdir -p $(dir $@)$(END_ECHO)
+	$(ECHO_COMPILING)$(CC) $< -c $(ALL_CPPFLAGS) $(ALL_OBJCFLAGS) -o $@$(END_ECHO)
+endif

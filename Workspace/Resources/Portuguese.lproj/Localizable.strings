@@ -1410,6 +1410,9 @@ for";
 "The file could not be written." = "Não foi possível escrever o ficheiro.";
 "more than an \"and\" of criteria" = "mais do que um \"e\" de critérios";
 "contents that are empty or contain *, \" or \\" = "conteúdo vazio ou que contém *, \" ou \\";
+"metadata" = "Metadados";
+"%@ that is not a number" = "%@ que não é um número";
+"%@ that is empty or contains *, \" or \\" = "%@ vazio ou que contém *, \" ou \\";
 "kinds other than folder, application, image, movie, music and document" = "tipos diferentes de pasta, aplicação, imagem, filme, música e documento";
 "Change Desktop Background..." = "Alterar fundo do ambiente de trabalho...";
 

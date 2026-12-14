@@ -274,14 +274,58 @@ int main(void)
   PASS([[GWFindCriteria rowsForSavedSearch:s error:&err] count] == 2,
        "a smart folder another file manager wrote reads back");
   err = nil;
-  s = [GWSavedSearch savedSearchWithRawQuery:@"kMDItemAuthors == \"x\"" scopes:nil];
+  s = [GWSavedSearch savedSearchWithRawQuery:@"kMDItemFSOwnerUser == \"x\"" scopes:nil];
   PASS([GWFindCriteria rowsForSavedSearch:s error:&err] == nil &&
-           [err rangeOfString:@"kMDItemAuthors"].location != NSNotFound,
+           [err rangeOfString:@"kMDItemFSOwnerUser"].location != NSNotFound,
        "an attribute no row can show is named");
   s = [GWSavedSearch savedSearchWithRawQuery:@"kMDItemFSName == \"a*\" && kMDItemFSName == \"*b\""
                                       scopes:nil];
   PASS([GWFindCriteria rowsForSavedSearch:s error:&err] == nil,
        "two names need two rows of one kind, which a search bar has not");
+
+  /* any other attribute the index holds, through the metadata row */
+#define A(attr, how, text)                                                                         \
+  d(@"FModuleAttribute", [NSDictionary dictionaryWithObjectsAndKeys:attr, @"attribute",            \
+                                                                    [NSNumber numberWithInt:how],  \
+                                                                    @"how", text, @"what", nil])
+  PASS_EQUAL(raw(A(@"GSMDItemAcquisitionModel", 0, @"Canon")),
+             @"kMDItemAcquisitionModel == \"*Canon*\"c", "an attribute contains the text");
+  PASS_EQUAL(raw(A(@"GSMDItemAcquisitionModel", 1, @"Canon")),
+             @"kMDItemAcquisitionModel == \"Canon\"c", "an attribute is the text");
+  PASS_EQUAL(raw(A(@"GSMDItemAuthors", 2, @"Ada")), @"kMDItemAuthors == \"Ada*\"c",
+             "an attribute begins with the text");
+  PASS_EQUAL(raw(A(@"GSMDItemAuthors", 3, @"Ada")), @"kMDItemAuthors == \"*Ada\"c",
+             "an attribute ends with the text");
+  PASS_EQUAL(raw(A(@"GSMDItemISOSpeed", 0, @"400")), @"kMDItemISOSpeed == 400",
+             "a number attribute is the number");
+  PASS_EQUAL(raw(A(@"GSMDItemISOSpeed", 1, @"400")), @"kMDItemISOSpeed < 400",
+             "a number attribute is less than the number");
+  PASS_EQUAL(raw(A(@"GSMDItemFNumber", 2, @"2.8")), @"kMDItemFNumber > 2.8",
+             "a number attribute is greater than the number");
+  PASS(raw(A(@"GSMDItemISOSpeed", 0, @"fast")) == nil, "a number attribute needs a number");
+  PASS(raw(A(@"GSMDItemAcquisitionModel", 0, @"a*b")) == nil, "wildcard in the value refused");
+  PASS(raw(A(@"GSMDItemFSOwnerUser", 0, @"tester")) == nil,
+       "an attribute the index does not hold is refused");
+  {
+    NSDictionary *row;
+
+    s = [GWSavedSearch savedSearchWithRawQuery:@"kMDItemAcquisitionModel == \"*Canon*\"c"
+                                        scopes:nil];
+    row = [[GWFindCriteria rowsForSavedSearch:s error:&err] lastObject];
+    PASS_EQUAL([row objectForKey:@"module"], @"FModuleAttribute",
+               "a smart folder's other attribute reads back as the metadata row");
+    PASS_EQUAL([row objectForKey:@"criteria"],
+               ([[A(@"GSMDItemAcquisitionModel", 0, @"Canon") allValues] lastObject]),
+               "with the attribute, the comparison and the text");
+    s = [GWSavedSearch savedSearchWithRawQuery:@"kMDItemISOSpeed > 400" scopes:nil];
+    row = [[GWFindCriteria rowsForSavedSearch:s error:&err] lastObject];
+    PASS_EQUAL([row objectForKey:@"criteria"],
+               ([[A(@"GSMDItemISOSpeed", 2, @"400") allValues] lastObject]),
+               "a number comparison reads back");
+    s = [GWSavedSearch savedSearchWithRawQuery:@"kMDItemISOSpeed >= 400" scopes:nil];
+    PASS([GWFindCriteria rowsForSavedSearch:s error:&err] == nil,
+         "a comparison the row does not offer is refused");
+  }
 
   RELEASE(arp);
   return 0;

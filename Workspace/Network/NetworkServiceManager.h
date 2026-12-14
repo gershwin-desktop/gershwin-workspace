@@ -36,11 +36,7 @@ BOOL GWMDNSDaemonListensAt(NSArray *paths);
 
 @interface NetworkServiceManager : NSObject <NSNetServiceBrowserDelegate, NSNetServiceDelegate>
 {
-  NSNetServiceBrowser *sftpBrowser;
-  NSNetServiceBrowser *afpBrowser;
-  NSNetServiceBrowser *webdavBrowser;
-  NSNetServiceBrowser *webdavsBrowser;  /* WebDAV over HTTPS */
-  NSNetServiceBrowser *smbBrowser;
+  NSMutableArray *browsers;           // One NSNetServiceBrowser per service type
   NSMutableArray *services;           // Array of NetworkServiceItem
   NSMutableArray *pendingResolutions; // Array of NSNetService being resolved
   BOOL isSearching;
@@ -87,21 +83,6 @@ BOOL GWMDNSDaemonListensAt(NSArray *paths);
 - (NSArray *)allServices;
 
 /**
- * Returns an array of SFTP/SSH service items only.
- */
-- (NSArray *)sftpServices;
-
-/**
- * Returns an array of AFP service items only.
- */
-- (NSArray *)afpServices;
-
-/**
- * Returns an array of WebDAV service items only.
- */
-- (NSArray *)webdavServices;
-
-/**
  * Returns an array of SMB service items only.
  */
 - (NSArray *)smbServices;
@@ -126,15 +107,5 @@ BOOL GWMDNSDaemonListensAt(NSArray *paths);
  * Returns the number of discovered services.
  */
 - (NSUInteger)serviceCount;
-
-/**
- * Returns the service at the given index.
- */
-- (NetworkServiceItem *)serviceAtIndex:(NSUInteger)index;
-
-/**
- * Returns the service with the given identifier, or nil if not found.
- */
-- (NetworkServiceItem *)serviceWithIdentifier:(NSString *)identifier;
 
 @end

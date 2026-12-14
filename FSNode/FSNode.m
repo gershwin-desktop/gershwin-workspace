@@ -275,32 +275,6 @@
   return [fsnodeRep directoryContentsAtPath: path];
 }
 
-- (NSArray *)subNodesOfParent
-{
-  CREATE_AUTORELEASE_POOL(arp);
-  NSMutableArray *nodes = [NSMutableArray array];
-  NSArray *fnames = [fsnodeRep directoryContentsAtPath: [self parentPath]];
-  FSNode *pnd = nil;
-  NSUInteger i;
-  
-  if (parent != nil) {
-    pnd = [parent parent];
-  }
-  
-  for (i = 0; i < [fnames count]; i++) {
-    NSString *fname = [fnames objectAtIndex: i];
-    FSNode *node = [[FSNode alloc] initWithRelativePath: fname parent: pnd];
-
-    [nodes addObject: node];
-    RELEASE (node);
-  }
-  
-  RETAIN (nodes);
-  RELEASE (arp);
-    
-  return [[nodes autorelease] makeImmutableCopyOnFail: NO];
-}
-
 - (NSArray *)subNodeNamesOfParent
 {
   return [fsnodeRep directoryContentsAtPath: [self parentPath]];
@@ -371,25 +345,6 @@
   return nil;
 }
 
-+ (NSArray *)pathComponentsFromNode:(FSNode *)firstNode 
-                             toNode:(FSNode *)secondNode
-{
-  if ([secondNode isSubnodeOfNode: firstNode])
-    {
-      NSString *p1 = [firstNode path];
-      NSString *p2 = [secondNode path];
-      int index = ([p1 isEqual: path_separator()]) ? [p1 length] : ([p1 length] +1);
-    
-      return [[p2 substringFromIndex: index] pathComponents];
-    }
-  else if ([secondNode isEqual: firstNode])
-    {
-      return [NSArray arrayWithObject: [firstNode name]];
-    }
-
-  return nil;
-}
-
 + (NSArray *)pathsOfNodes:(NSArray *)nodes
 {
   CREATE_AUTORELEASE_POOL(arp);
@@ -406,28 +361,6 @@
   return [[paths autorelease] makeImmutableCopyOnFail: NO];
 }
 
-+ (NSUInteger)indexOfNode:(FSNode *)anode 
-               inComponents:(NSArray *)nodes
-{
-  return [nodes indexOfObject: anode];
-}
-
-+ (NSUInteger)indexOfNodeWithPath:(NSString *)apath 
-                       inComponents:(NSArray *)nodes
-{
-  NSUInteger i;
-
-  for (i = 0; i < [nodes count]; i++) {
-    FSNode *node = [nodes objectAtIndex: i];
-
-    if ([[node path] isEqual: apath]) {
-      return i;
-    }
-  }
-  
-  return NSNotFound;
-}
-
 + (FSNode *)subnodeWithName:(NSString *)aname 
                  inSubnodes:(NSArray *)subnodes
 {
@@ -436,65 +369,12 @@
   for (i = 0; i < [subnodes count]; i++) {
     FSNode *node = [subnodes objectAtIndex: i];
 
-    if ([node isValid] && [[node name] isEqual: aname]) {
+    if ([node isValid] && [[node lastPathComponent] isEqual: aname]) {
       return node;
     }
   }
   
   return nil;
-}
-
-+ (FSNode *)subnodeWithPath:(NSString *)apath 
-                 inSubnodes:(NSArray *)subnodes
-{
-  NSUInteger i;
-
-  for (i = 0; i < [subnodes count]; i++)
-    {
-      FSNode *node = [subnodes objectAtIndex: i];
-
-      if ([node isValid] && [[node path] isEqual: apath])
-        {
-          return node;
-        }
-    }
-  
-  return nil;
-}
-
-+ (BOOL)pathOfNode:(FSNode *)anode
-        isEqualOrDescendentOfPath:(NSString *)apath
-                  containingFiles:(NSArray *)files
-{
-  NSString *nodepath = [anode path];
-  
-  if ([nodepath isEqual: apath])
-    return YES;
-
-  if (isSubpathOfPath(apath, nodepath))
-    {
-      NSUInteger i;
-
-      if (files == nil)
-        {
-          return YES;
-        }
-      else
-        {
-          for (i = 0; i < [files count]; i++)
-            {
-              NSString *fname = [files objectAtIndex: i];
-              NSString *fpath = [apath stringByAppendingPathComponent: fname];
-
-              if (([fpath isEqual: nodepath]) || (isSubpathOfPath(fpath, nodepath)))
-                {
-                  return YES;
-                }
-            }
-        }
-    }
-
-  return NO;
 }
 
 - (FSNode *)parent
@@ -520,11 +400,6 @@
 - (BOOL)isSubnodeOfPath:(NSString *)apath
 {
   return isSubpathOfPath(apath, path);
-}
-
-- (BOOL)isParentOfNode:(FSNode *)anode
-{
-  return isSubpathOfPath(path, [anode path]);
 }
 
 - (BOOL)isParentOfPath:(NSString *)apath
@@ -639,37 +514,10 @@ static NSString *volumeNameOfPath(NSString *path)
       flags.plain = 1;
 
     } else if (fileType == NSFileTypeDirectory) {
-	    NSString *defApp = nil, *type = nil;
+      NSString *type = [self setDirectoryFlags];
 
-	    [ws getInfoForFile: path application: &defApp type: &type]; 
-      
-      if (defApp) {
-        ASSIGN (application, defApp);
-      }
-      
-      flags.directory = 1;
-
-	    if (type == NSApplicationFileType) {
-        /* Verify bundle structure: check for Resources/Info.plist
-         * or Resources/Info-gnustep.plist to avoid treating bare
-         * directories with a .app suffix as apps. Also reject
-         * directories that contain a GNUmakefile at the root (likely
-         * a source tree, not a built bundle). */
-        NSString *plistPath = [path stringByAppendingPathComponent: @"Resources/Info.plist"];
-        NSString *gnustepPlistPath = [path stringByAppendingPathComponent: @"Resources/Info-gnustep.plist"];
-        NSString *makefilePath = [path stringByAppendingPathComponent: @"GNUmakefile"];
-        BOOL hasPlist = ([fm fileExistsAtPath: plistPath] || [fm fileExistsAtPath: gnustepPlistPath]);
-        BOOL hasMakefile = [fm fileExistsAtPath: makefilePath];
-        if (hasPlist && !hasMakefile) {
-          flags.application = 1;
-          flags.package = 1;
-        } else if (hasPlist == NO) {
-          /* Not a valid bundle at all — don't set package either,
-           * so double-click navigates into it as a plain directory. */
-        }
-	    } else if ([FSNode isPackageDirectoryAtPath: path]) {
-        flags.package = 1;
-      } else if ([path isEqualToString: path_separator()]) {
+      if ((type != NSApplicationFileType) && (flags.package == 0)
+          && [path isEqualToString: path_separator()]) {
         /* The root holds the system's own file system, the System Disk,
          * whether or not the application has listed the disks yet. */
         flags.mountpoint = 1;
@@ -697,6 +545,40 @@ static NSString *volumeNameOfPath(NSString *path)
   }
 }
 
+/* The flags of a directory, or of the directory a link leads to: an
+ * application only when it is a built bundle, a package, or a plain
+ * folder. Returns the type the workspace gives the path. */
+- (NSString *)setDirectoryFlags
+{
+  NSString *defApp = nil, *type = nil;
+
+  [ws getInfoForFile: path application: &defApp type: &type];
+
+  if (defApp) {
+    ASSIGN (application, defApp);
+  }
+
+  flags.directory = 1;
+
+  if (type == NSApplicationFileType) {
+    /* A bare directory with a .app suffix, or a source tree with a
+     * GNUmakefile at its root, opens as a plain folder. */
+    NSString *plistPath = [path stringByAppendingPathComponent: @"Resources/Info.plist"];
+    NSString *gnustepPlistPath = [path stringByAppendingPathComponent: @"Resources/Info-gnustep.plist"];
+    NSString *makefilePath = [path stringByAppendingPathComponent: @"GNUmakefile"];
+    BOOL hasPlist = ([fm fileExistsAtPath: plistPath] || [fm fileExistsAtPath: gnustepPlistPath]);
+
+    if (hasPlist && ([fm fileExistsAtPath: makefilePath] == NO)) {
+      flags.application = 1;
+      flags.package = 1;
+    }
+  } else if ([FSNode isPackageDirectoryAtPath: path]) {
+    flags.package = 1;
+  }
+
+  return type;
+}
+
 - (void)setFlagsForSymLink:(NSDictionary *)attrs
 {  
   NSString *ftype = [attrs fileType];
@@ -705,42 +587,11 @@ static NSString *volumeNameOfPath(NSString *path)
     flags.plain = 1;
 
   } else if (ftype == NSFileTypeDirectory) {
-	  NSString *defApp = nil, *type = nil;
-
-	  [ws getInfoForFile: path application: &defApp type: &type]; 
-      
-    if (defApp) {
-      ASSIGN (application, defApp);
+    if ([self setDirectoryFlags] == NSFilesystemFileType) {
+      flags.mountpoint = 1;
     }
-    
-      flags.directory = 1;
-
-	    if (type == NSApplicationFileType) {
-        /* Verify bundle structure: check for Resources/Info.plist
-         * or Resources/Info-gnustep.plist to avoid treating bare
-         * directories with a .app suffix as apps. Also reject
-         * directories that contain a GNUmakefile at the root (likely
-         * a source tree, not a built bundle). */
-        NSString *plistPath = [path stringByAppendingPathComponent: @"Resources/Info.plist"];
-        NSString *gnustepPlistPath = [path stringByAppendingPathComponent: @"Resources/Info-gnustep.plist"];
-        NSString *makefilePath = [path stringByAppendingPathComponent: @"GNUmakefile"];
-        BOOL hasPlist = ([fm fileExistsAtPath: plistPath] || [fm fileExistsAtPath: gnustepPlistPath]);
-        BOOL hasMakefile = [fm fileExistsAtPath: makefilePath];
-        if (hasPlist && !hasMakefile) {
-          flags.application = 1;
-          flags.package = 1;
-        } else if (hasPlist == NO) {
-          /* Not a valid bundle at all — don't set package either,
-           * so double-click navigates into it as a plain directory. */
-        }
-	    } else if ([FSNode isPackageDirectoryAtPath: path]) {
-        flags.package = 1;
-      } else if (type == NSFilesystemFileType) {
-        flags.mountpoint = 1;
-      } 
-
-    } else if (ftype == NSFileTypeSymbolicLink) {
-      attrs = [fm fileAttributesAtPath: path traverseLink: YES];
+  } else if (ftype == NSFileTypeSymbolicLink) {
+    attrs = [fm fileAttributesAtPath: path traverseLink: YES];
     if (attrs) {
       [self setFlagsForSymLink: attrs];
     }
@@ -1118,14 +969,6 @@ finderDateText(NSDate *date)
   return (flags.package ? YES : NO);
 }
 
-- (BOOL)isReadable 
-{
-  if (flags.readable == -1) {
-    flags.readable = [fm isReadableFileAtPath: path];
-  }
-  return (flags.readable ? YES : NO);
-}
-
 - (BOOL)isWritable 
 {
   if (flags.writable == -1) {
@@ -1137,11 +980,6 @@ finderDateText(NSDate *date)
 - (void)checkWritable
 {
   flags.writable = [fm isWritableFileAtPath: path];
-}
-
-- (BOOL)isParentWritable
-{
-  return [fm isWritableFileAtPath: [self parentPath]];
 }
 
 - (BOOL)isWritableWithAuthorization
@@ -1157,14 +995,6 @@ finderDateText(NSDate *date)
   return (flags.executable ? YES : NO);
 }
 
-- (BOOL)isDeletable
-{
-  if (flags.deletable == -1) {
-    flags.deletable = [fm isDeletableFileAtPath: path];
-  }
-  return (flags.deletable ? YES : NO);
-}
-
 - (BOOL)isLocked
 {
   return [fsnodeRep isNodeLocked: self];
@@ -1173,13 +1003,6 @@ finderDateText(NSDate *date)
 - (BOOL)isNameLocked
 {
   return [fsnodeRep isNameLockedForPath: path];
-}
-
-- (BOOL)isFinderInvisible
-{
-    if ([self isPlain] || [self isDirectory])
-        return [[fsnodeRep metadataProvider] isInvisibleAtPath: path];
-    return NO;
 }
 
 - (BOOL)isValid
@@ -1367,6 +1190,47 @@ finderDateText(NSDate *date)
 @end
 
 
+/* The shown names of the nodes of the sort running in
+ * FSNWithShownNamesKept, on the main thread. */
+static NSMapTable *keptShownNames = NULL;
+
+void FSNWithShownNamesKept(void (^work)(void))
+{
+  if (keptShownNames != NULL || [NSThread isMainThread] == NO)
+    {
+      work();
+      return;
+    }
+  keptShownNames = NSCreateMapTable(NSNonRetainedObjectMapKeyCallBacks,
+                                    NSObjectMapValueCallBacks, 0);
+  @try
+    {
+      work();
+    }
+  @finally
+    {
+      NSFreeMapTable(keptShownNames);
+      keptShownNames = NULL;
+    }
+}
+
+static NSString *shownNameForSorting(FSNode *node)
+{
+  NSString *shown;
+
+  if (keptShownNames == NULL || [NSThread isMainThread] == NO)
+    {
+      return [node displayName];
+    }
+  shown = NSMapGet(keptShownNames, node);
+  if (shown == nil)
+    {
+      shown = [node displayName];
+      NSMapInsert(keptShownNames, node, shown);
+    }
+  return shown;
+}
+
 @implementation FSNode (Comparing)
 
 - (NSComparisonResult)compareAccordingToPath:(FSNode *)aNode
@@ -1377,17 +1241,7 @@ finderDateText(NSDate *date)
 - (NSComparisonResult)compareAccordingToName:(FSNode *)aNode
 {
   /* Finder orders by the name it shows (an application without .app). */
-  return FSNCompareNames ([self displayName], [aNode displayName]);
-}
-
-- (NSComparisonResult)compareAccordingToParent:(FSNode *)aNode
-{
-  CREATE_AUTORELEASE_POOL(pool);
-  NSString *p1 = [self parentPath];
-  NSString *p2 = [aNode parentPath];
-  NSComparisonResult result = [p1 compare: p2];
-  RELEASE (pool);
-  return result;
+  return FSNCompareNames (shownNameForSorting(self), shownNameForSorting(aNode));
 }
 
 - (NSComparisonResult)compareAccordingToKind:(FSNode *)aNode

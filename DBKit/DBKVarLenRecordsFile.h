@@ -25,20 +25,13 @@
 #ifndef DBK_VAR_LEN_RECORDS_FILE_H
 #define DBK_VAR_LEN_RECORDS_FILE_H
 
-#include <Foundation/Foundation.h>
+#include "DBKRecordsFile.h"
 #include "DBKBTree.h"
 
 @class DBKBFreeNodeEntry;
 
-@interface DBKVarLenRecordsFile: NSObject <DBKBTreeDelegate>
-{  
-  NSMutableDictionary *cacheDict;
-  NSMutableArray *offsets;
-  NSFileHandle *handle;
-  unsigned long eof;
-  unsigned maxlen;  
-  BOOL autoflush;  
-
+@interface DBKVarLenRecordsFile: DBKRecordsFile <DBKBTreeDelegate>
+{
   DBKBTree *freeOffsetsTree;
   
   unsigned ulen;
@@ -48,26 +41,13 @@
 - (id)initWithPath:(NSString *)path
        cacheLength:(unsigned)len;
 
-- (void)setAutoflush:(BOOL)value;
-
-- (BOOL)autoflush;
-
-- (void)flushIfNeeded;
-
-- (void)flush;
-
 - (NSData *)dataAtOffset:(NSNumber *)offset;
 
 - (NSNumber *)writeData:(NSData *)data;
 
-- (void)writeData:(NSData *)data
-         atOffset:(NSNumber *)offset;
-
 - (void)deleteDataAtOffset:(NSNumber *)offset;
 
 - (NSNumber *)offsetForNewData:(NSData *)data;
-
-- (int)insertionIndexForOffset:(NSNumber *)offset;
 
 - (NSNumber *)freeOffsetForData:(NSData *)data;
 

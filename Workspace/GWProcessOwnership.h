@@ -34,6 +34,9 @@ extern NSString * const GWLaunchDisplayKey;
 + (BOOL)display:(NSString *)display isSameAsDisplay:(NSString *)other;
 
 /** YES when pid is alive and its effective user is the current user. */
+/** The executable a process runs, nil when it is gone or cannot be read. */
++ (NSString *)executablePathOfProcess:(pid_t)pid;
+
 + (BOOL)isProcessOwnedByCurrentUser:(pid_t)pid;
 
 /** DISPLAY from the environment of pid, or nil if it has none or the

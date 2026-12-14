@@ -8,6 +8,7 @@ TOOL_NAME = uitest
 
 # The Objective-C source files to be compiled
 uitest_OBJC_FILES = uitest.m
+uitest_INCLUDE_DIRS += -I../../Workspace
 
 # Link with AppKit, Foundation and X11
 uitest_LDFLAGS += -lX11

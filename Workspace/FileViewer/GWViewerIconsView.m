@@ -36,11 +36,6 @@
 
 @implementation GWViewerIconsView
 
-- (void)dealloc
-{
-  [super dealloc];
-}
-
 - (id)initForViewer:(id)vwr
 {
   self = [super init];
@@ -57,19 +52,16 @@
   return self;
 }
 
-/* The browser icon view auto-grids and reflows to the window width; it does
- * not honor or persist saved .DS_Store positions (those are for the spatial
- * view and the desktop). */
+- (void)viewerWillDeallocate
+{
+  viewer = nil;
+}
+
 /* Another application's window can cover this one, and AppKit does not see
    it; the window server does. */
 - (BOOL)foreignWindowIsUnderPointer
 {
   return GWForeignWindowIsUnderPointer();
-}
-
-- (BOOL)honorsSavedPositions
-{
-  return NO;
 }
 
 /* Laid out from the top, where the icons are read from.  Laid out from the
@@ -109,49 +101,11 @@
 
 - (void)keyDown:(NSEvent *)theEvent
 {
-  unsigned flags = [theEvent modifierFlags];
-  NSString *characters = [theEvent characters];
-  unichar character = 0;
-
-  if ([characters length] > 0)
-    {
-      character = [characters characterAtIndex: 0];
-    }
-
-
-  /* Shift with an arrow extends the selection (FSNIconsView), as in the
-     reference; opening is Command's. */
-
-  // Handle Command-Shift-Down = Open as Folder
-  if (character == NSDownArrowFunctionKey && (flags & NSCommandKeyMask) && (flags & NSShiftKeyMask))
-    {
-      [viewer openSelectionAsFolder];
-      return;
-    }
-
-  // Handle Command-Down = Open Selection
-  if (character == NSDownArrowFunctionKey && (flags & NSCommandKeyMask) && !(flags & NSShiftKeyMask))
-    {
-      [viewer openSelectionInNewViewer: NO];
-      return;
-    }
-
-  // Handle Command-Up = Open Enclosing Folder
-  // Handle Command-Shift-Up = Open parent and close current viewer (spatial)
-  if (character == NSUpArrowFunctionKey && (flags & NSCommandKeyMask))
-    {
-      [viewer openEnclosingFolderClosingViewer: (flags & NSShiftKeyMask) != 0];
-      return;
-    }
-
-  // Shift-Return opens the selection as a folder
-  if (character == '\r' && (flags & NSShiftKeyMask) && [[self selectedNodes] count] > 0)
-    {
-      [viewer openSelectionAsFolder];
-      return;
-    }
-
-  // Pass other keys to parent
+  /* Shift with an arrow extends the selection (FSNIconsView); opening is
+     Command's. */
+  if ([viewer performOpeningKey: theEvent hasSelection: ([[self selectedNodes] count] > 0)]) {
+    return;
+  }
   [super keyDown: theEvent];
 }
 
@@ -169,20 +123,7 @@
     selnodes = [self selectedNodes];
     
     if (selnodes && [selnodes count]) {
-      return [[Workspace gworkspace] contextMenuForNodes: selnodes
-                                              openTarget: [viewer win]
-                                           openWithTarget: [Workspace gworkspace]
-                                              infoTarget: [Workspace gworkspace]
-                                         duplicateTarget: [viewer win]
-                                             aliasTarget: [viewer win]
-                                           recycleTarget: [viewer win]
-                                             ejectTarget: [viewer win]
-                                              openAction: @selector(openSelection:)
-                                         duplicateAction: @selector(duplicateFiles:)
-                                            aliasAction: @selector(makeAliasFiles:)
-                                           recycleAction: @selector(recycleFiles:)
-                                             ejectAction: @selector(ejectVolumes:)
-                                        includeOpenWith: YES];
+      return [[Workspace gworkspace] contextMenuForNodes: selnodes inWindow: [viewer win]];
     } else {
       // Right-clicked on empty space
       return [[Workspace gworkspace] emptySpaceContextMenuForViewer: [viewer win]];

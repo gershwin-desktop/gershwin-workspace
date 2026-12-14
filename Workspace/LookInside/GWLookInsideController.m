@@ -66,14 +66,6 @@ static GWLookInsideController *sharedInstance = nil;
   return _open;
 }
 
-- (BOOL)toggleLookInsideForSelection:(NSArray *)selection
-                         sourceWindow:(id)sourceWindow
-{
-  NSArray *paths = ([selection count] > 0) ? [selection valueForKey: @"path"] : nil;
-
-  return [self toggleLookInsideForPaths: paths sourceWindow: sourceWindow];
-}
-
 - (BOOL)toggleLookInsideForPaths:(NSArray *)paths
                      sourceWindow:(id)sourceWindow
 {

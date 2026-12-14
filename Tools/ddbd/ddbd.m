@@ -24,26 +24,24 @@
  */
 
 #import <AppKit/AppKit.h>
-#import <dispatch/dispatch.h>
-#import "DBKBTreeNode.h"
 #import "DBKVarLenRecordsFile.h"
 #import "ddbd.h"
+#import "DBKDaemon.h"
 #import "DDBPathsManager.h"
-#import "DDBDirsManager.h"
+#import "DDBUpdateQueue.h"
 #include "config.h"
 
 
     
 enum {   
-  DDBdInsertTreeUpdate,
-  DDBdRemoveTreeUpdate,
   DDBdFileOperationUpdate
 };
 
 static DDBPathsManager *pathsManager = nil; 
 static NSRecursiveLock *pathslock = nil; 
-static DDBDirsManager *dirsManager = nil; 
-static NSRecursiveLock *dirslock = nil; 
+/* File operations, applied in the order
+ * they came. */
+static DDBUpdateQueue *updates = nil;
 
 static NSFileManager *fm = nil;
 
@@ -74,6 +72,7 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     NSString *basepath;
     BOOL isdir;
     
+    auto_stop = [[[NSProcessInfo processInfo] arguments] containsObject: @"--auto"];
     fm = [NSFileManager defaultManager];
     
     basepath = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) lastObject];
@@ -104,34 +103,11 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     
     pathsManager = [[DDBPathsManager alloc] initWithBasePath: dbdir];
     pathslock = [NSRecursiveLock new];
-    dirsManager = [[DDBDirsManager alloc] initWithBasePath: dbdir];
-    dirslock = [NSRecursiveLock new];
-        
+    updates = [[DDBUpdateQueue alloc] initWithTarget: [DBUpdater class]
+                                            selector: @selector(updaterForTask:)];
   }
   
   return self;    
-}
-
-- (BOOL)dbactive
-{
-  return YES;
-}
-
-- (oneway void)insertPath:(NSString *)path
-{
-  NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: NO];
-
-  if (attributes) {
-    [pathslock lock];
-    [pathsManager addPath: path];
-    [pathslock unlock];
-    
-    if ([attributes fileType] == NSFileTypeDirectory) {
-      [dirslock lock];
-      [dirsManager addDirectory: path];
-      [dirslock unlock];
-    }
-  }
 }
 
 - (oneway void)removePath:(NSString *)path
@@ -139,72 +115,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
   [pathslock lock];
   [pathsManager removePath: path];
   [pathslock unlock];
-  
-  [dirslock lock];
-  [dirsManager removeDirectory: path];
-  [dirslock unlock];
-}
-
-- (void)insertDirectoryTreesFromPaths:(NSData *)info
-{
-  NSArray *paths = [NSUnarchiver unarchiveObjectWithData: info];
-  NSMutableDictionary *updaterInfo = [NSMutableDictionary dictionary];
-  NSDictionary *dict = [NSDictionary dictionaryWithObject: paths 
-                                                   forKey: @"paths"];
-    
-  [updaterInfo setObject: [NSNumber numberWithInt: DDBdInsertTreeUpdate] 
-                  forKey: @"type"];
-  [updaterInfo setObject: dict forKey: @"taskdict"];
-
-  NS_DURING
-    {
-      dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        [DBUpdater updaterForTask:updaterInfo];
-      });
-    }
-  NS_HANDLER
-    {
-    }
-  NS_ENDHANDLER
-}
-
-- (void)removeTreesFromPaths:(NSData *)info
-{
-  NSArray *paths = [NSUnarchiver unarchiveObjectWithData: info];
-  NSMutableDictionary *updaterInfo = [NSMutableDictionary dictionary];
-  NSDictionary *dict = [NSDictionary dictionaryWithObject: paths 
-                                                   forKey: @"paths"];
-
-  [updaterInfo setObject: [NSNumber numberWithInt: DDBdRemoveTreeUpdate] 
-                  forKey: @"type"];
-  [updaterInfo setObject: dict forKey: @"taskdict"];
-
-  NS_DURING
-    {
-      dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        [DBUpdater updaterForTask:updaterInfo];
-      });
-    }
-  NS_HANDLER
-    {
-    }
-  NS_ENDHANDLER
-}
-
-- (NSData *)directoryTreeFromPath:(NSString *)apath
-{  
-  NSArray *directories;  
-  NSData *data = nil;
-  
-  [dirslock lock];
-  directories = [dirsManager dirsFromPath: apath];
-  [dirslock unlock];
-    
-  if ([directories count]) { 
-    data = [NSArchiver archivedDataWithRootObject: directories]; 
-  } 
-  
-  return data;
 }
 
 - (NSArray *)userMetadataForPath:(NSString *)apath
@@ -260,16 +170,7 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
                   forKey: @"type"];
   [updaterInfo setObject: dict forKey: @"taskdict"];
 
-  NS_DURING
-    {
-      dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-        [DBUpdater updaterForTask:updaterInfo];
-      });
-    }
-  NS_HANDLER
-    {
-    }
-  NS_ENDHANDLER
+  [updates addUpdate: updaterInfo];
 }
 
 - (oneway void)synchronize
@@ -277,10 +178,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
   [pathslock lock];
   [pathsManager synchronize];
   [pathslock unlock];
-  
-  [dirslock lock];
-  [dirsManager synchronize];
-  [dirslock unlock];
 }
 
 - (void)connectionBecameInvalid:(NSNotification *)notification
@@ -314,10 +211,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
   return YES;
 }
 
-- (void)threadWillExit:(NSNotification *)notification
-{
-}
-
 @end
 
 
@@ -349,14 +242,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     
 
   switch(type) {
-    case DDBdInsertTreeUpdate:
-      [self insertTrees];
-      break;
-
-    case DDBdRemoveTreeUpdate:
-      [self removeTrees];
-      break;
-
     case DDBdFileOperationUpdate:
       [self fileSystemDidChange];
       break;
@@ -364,24 +249,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     default:
       break;
   }
-}
-
-- (void)insertTrees
-{
-  NSArray *paths = [updinfo objectForKey: @"paths"];
-  
-  [dirslock lock];
-  [dirsManager insertDirsFromPaths: paths];
-  [dirslock unlock];
-}
-
-- (void)removeTrees
-{
-  NSArray *paths = [updinfo objectForKey: @"paths"];
-  
-  [dirslock lock];
-  [dirsManager removeDirsFromPaths: paths];
-  [dirslock unlock];
 }
 
 - (void)fileSystemDidChange
@@ -432,22 +299,6 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
 @end
 
 
-BOOL subpath(NSString *p1, NSString *p2)
-{
-  NSUInteger l1 = [p1 length];
-  NSUInteger l2 = [p2 length];  
-
-  if ((l1 > l2) || ([p1 isEqualToString: p2])) {
-    return NO;
-  } else if ([[p2 substringToIndex: l1] isEqualToString: p1]) {
-    if ([[p2 pathComponents] containsObject: [p1 lastPathComponent]]) {
-      return YES;
-    }
-  }
-
-  return NO;
-}
-
 NSString *pathsep(void)
 {
   static NSString *separator = nil;
@@ -477,58 +328,6 @@ NSString *removePrefix(NSString *path, NSString *prefix)
 
 int main(int argc, char** argv)
 {
-  CREATE_AUTORELEASE_POOL(pool);
-  NSProcessInfo *info = [NSProcessInfo processInfo];
-  NSMutableArray *args = AUTORELEASE ([[info arguments] mutableCopy]);
-  BOOL subtask = YES;
-
-  if ([args containsObject: @"--auto"] == YES)
-    {
-      auto_stop = YES;
-    }
-
-  if ([args containsObject: @"--daemon"])
-    {
-      subtask = NO;
-    }
-
-  if (subtask) {
-    NSTask *task = [NSTask new];
-    
-    NS_DURING
-	    {
-	      [args removeObjectAtIndex: 0];
-	      [args addObject: @"--daemon"];
-	      [task setLaunchPath: [[NSBundle mainBundle] executablePath]];
-	      [task setArguments: args];
-	      [task setEnvironment: [info environment]];
-	      [task launch];
-	      DESTROY (task);
-	    }
-    NS_HANDLER
-	    {
-	      fprintf (stderr, "unable to launch the ddbd task. exiting.\n");
-	      DESTROY (task);
-	    }
-    NS_ENDHANDLER
-      
-    exit(EXIT_FAILURE);
-  }
-  
-  RELEASE(pool);
-
-  {
-    CREATE_AUTORELEASE_POOL (pool);
-	  DDBd *ddbd = [[DDBd alloc] init];
-    RELEASE (pool);
-
-    if (ddbd != nil) {
-	    CREATE_AUTORELEASE_POOL (pool);
-      [[NSRunLoop currentRunLoop] run];
-  	  RELEASE (pool);
-    }
-  }
-    
-  exit(EXIT_SUCCESS);
+  DBKRunDaemon("ddbd", [DDBd class]);
 }
 

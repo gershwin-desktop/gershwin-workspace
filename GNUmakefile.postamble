@@ -38,3 +38,6 @@ after-distclean::
 # Things to do after checking
 # after-check::
 
+
+# Regenerate what configure wrote when a template changed.
+include ConfigRefresh.make

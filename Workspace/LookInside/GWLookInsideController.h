@@ -37,14 +37,6 @@ typedef enum
 
 - (BOOL)isOpen;
 
-/* Space bar entry point.  `selection` is an array of FSNode (or anything
- * else responding to -path); returns YES if the key press was consumed
- * (the panel opened or closed), NO if there was nothing to do (no
- * selection and nothing open), so the caller can fall through to its
- * normal handling exactly as it did before Look Inside existed. */
-- (BOOL)toggleLookInsideForSelection:(NSArray *)selection
-                         sourceWindow:(id)sourceWindow;
-
 /* Same toggle, for a caller that already has plain path strings (the
  * "Look Inside" menu item, which uses Workspace's own selectedPaths). */
 - (BOOL)toggleLookInsideForPaths:(NSArray *)paths
