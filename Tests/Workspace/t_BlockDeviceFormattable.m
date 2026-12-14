@@ -39,6 +39,13 @@ main(void)
            "a kernel filesystem is not on a block device");
     }
 
+  {
+    NSString *error = nil;
+
+    PASS([[[BlockDeviceInfo new] autorelease] unmountPartitions: &error] && error == nil,
+         "a device with nothing mounted has nothing to unmount");
+  }
+
   PASS_EQUAL(BlockDeviceSizeDescription(999), @"999 bytes", "small sizes are counted in bytes");
   PASS_EQUAL(BlockDeviceSizeDescription(4700000000ULL), @"4.7 GB",
              "sizes use the decimal units drives are labeled with");

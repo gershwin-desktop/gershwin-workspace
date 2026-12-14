@@ -131,6 +131,14 @@ NSString *BlockDeviceSizeDescription(unsigned long long size);
 - (NSArray *)mountedPartitions;
 
 /**
+ * Unmount every partition of this device that is still mounted, without
+ * ejecting it, so it stays there to be written.  A partition that went
+ * away by itself meanwhile counts as unmounted.  On failure errorMessage
+ * names the partition that stayed.
+ */
+- (BOOL)unmountPartitions:(NSString **)errorMessage;
+
+/**
  * Human-readable size description
  */
 - (NSString *)sizeDescription;

@@ -262,9 +262,9 @@
   [self showProgressRowWithTitle:NSLocalizedString(@"Preparing to write “%@”...", @"")];
   
   /* Unmount all partitions on the device */
-  BOOL unmountSuccess = [self unmountAllPartitions];
-  
-  if (!unmountSuccess) {
+  /* The device stays attached (no eject) so it can be written; a future
+     disc burner would likewise eject only once the burn is done. */
+  if (![_deviceInfo unmountPartitions:NULL]) {
     [self failWithError:@"Failed to unmount all partitions on the device. Some may be in use."];
     return;
   }
@@ -273,45 +273,6 @@
   [NSThread detachNewThreadSelector: @selector(writeThread)
                            toTarget: self
                          withObject: nil];
-}
-
-- (BOOL)unmountAllPartitions
-{
-  NSArray *mountedParts = [_deviceInfo mountedPartitions];
-  
-  /* IMPORTANT: Use unmount-only (eject:NO) so device stays accessible for writing.
-   * For future CDROM burning support:
-   * 1. Unmount any data partitions (here)
-   * 2. Keep device open (no eject)
-   * 3. Write/burn to raw device (writeThread or future burnThread)
-   * 4. Eject only after burn completes (in writeDidFinish or burnDidFinish)
-   */
-  for (PartitionInfo *part in mountedParts) {
-    if (!part.mountPoint || [part.mountPoint length] == 0) {
-      continue;
-    }
-
-    /* Skip if already unmounted (race / previous step). */
-    NSString *stillMountedDevice = [BlockDeviceInfo devicePathForMountPoint:part.mountPoint];
-    if (!stillMountedDevice || [stillMountedDevice length] == 0) {
-      continue;
-    }
-
-    NSString *unmountError = nil;
-    BOOL unmounted = [GWUnmountHelper unmountPath:part.mountPoint
-                                       devicePath:part.devicePath
-                                            eject:NO
-                                            error:&unmountError];  /* NO eject - keep device accessible */
-    if (!unmounted) {
-      NSString *afterDevice = [BlockDeviceInfo devicePathForMountPoint:part.mountPoint];
-      if (!afterDevice || [afterDevice length] == 0) {
-        continue;
-      }
-      return NO;
-    }
-  }
-  
-  return YES;
 }
 
 - (void)writeThread
@@ -432,7 +393,7 @@
   /* Force kernel to re-read partition table so automounter can detect new volumes */
   /* ARCHITECTURE NOTE: For CDROM burning, this rescan would trigger automount of
    * the burned disc. The burning workflow would be:
-   * 1. Unmount existing partitions (unmountAllPartitions with eject:NO)
+   * 1. Unmount existing partitions (unmountPartitions:, which does not eject)
    * 2. Burn ISO to device (similar to writeThread, but using cdrecord/wodim)
    * 3. Rescan partition table (this method)
    * 4. Wait for automount (same as ISO write completion)

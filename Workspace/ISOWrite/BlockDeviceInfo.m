@@ -6,6 +6,7 @@
 
 #import "BlockDeviceInfo.h"
 #import "../GWToolPath.h"
+#import "../GWUnmountHelper.h"
 #import "../FileViewer/GWVolumeID.h"
 #import <sys/stat.h>
 #ifndef _WIN32
@@ -917,6 +918,48 @@ NSString *BlockDeviceSizeDescription(unsigned long long size)
     }
   }
   return [[mounted copy] autorelease];
+}
+
+- (BOOL)unmountPartitions:(NSString **)errorMessage
+{
+  NSArray *mountedPartitions = [self mountedPartitions];
+  for (PartitionInfo *part in mountedPartitions) {
+    if (!part.mountPoint || [part.mountPoint length] == 0) {
+      continue;
+    }
+
+    /* Skip if it is already unmounted (common when we unmount the selected
+       mount point first). */
+    NSString *stillMountedDevice = [BlockDeviceInfo devicePathForMountPoint:part.mountPoint];
+    if (!stillMountedDevice || [stillMountedDevice length] == 0) {
+      continue;
+    }
+
+    NSString *unmountError = nil;
+    BOOL unmounted = [GWUnmountHelper unmountPath:part.mountPoint
+                                       devicePath:part.devicePath
+                                            eject:NO
+                                            error:&unmountError];
+    if (!unmounted) {
+      /* If the command reported failure but the mount point is already gone,
+         treat it as success (race / already-unmounted cases). */
+      NSString *afterDevice = [BlockDeviceInfo devicePathForMountPoint:part.mountPoint];
+      if (!afterDevice || [afterDevice length] == 0) {
+        continue;
+      }
+
+      if (errorMessage) {
+        if (unmountError && [unmountError length] > 0) {
+          *errorMessage = [NSString stringWithFormat:NSLocalizedString(@"Failed to unmount %@: %@", @""), part.mountPoint, unmountError];
+        } else {
+          *errorMessage = [NSString stringWithFormat:NSLocalizedString(@"Failed to unmount %@.", @""), part.mountPoint];
+        }
+      }
+      return NO;
+    }
+  }
+
+  return YES;
 }
 
 - (NSString *)sizeDescription
