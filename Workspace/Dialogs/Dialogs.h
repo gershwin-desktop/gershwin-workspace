@@ -60,10 +60,14 @@ typedef BOOL (^GWDialogValidator)(NSString *editText);
 
 - (void)setValidator:(GWDialogValidator)aValidator;
 
-- (void)shakeWindow;
-
 - (void)buttonAction:(id)sender;
 
+@end
+
+/* Refusing typed input shakes the window, like a head shake, instead of
+ * putting up another alert on top of the dialog. */
+@interface NSWindow (GWShake)
+- (void)shakeWindow;
 @end
 
 #endif // DIALOGS_H

@@ -30,6 +30,7 @@
 
 #import "RunExternalController.h"
 #import "CompletionField.h"
+#import "Dialogs.h"
 #import "AppearanceMetrics.h"
 #import "Workspace.h"
 #import "GWDetachedCommand.h"
@@ -248,7 +249,7 @@
         }
       else
         {
-          [self shakeWindow];
+          [win shakeWindow];
         }
     }
 }
@@ -262,30 +263,6 @@
 - (void)completionFieldDidCancel:(id)afield
 {
   [self cancelButtAction: cfield];
-}
-
-- (void)shakeWindow
-{
-  NSRect originalFrame = [win frame];
-  CGFloat shakeDistance = 10.0;
-  int shakeCount = 2;
-
-  for (int i = 0; i < shakeCount; i++)
-    {
-      NSRect leftFrame = originalFrame;
-      leftFrame.origin.x -= shakeDistance;
-      [win setFrameOrigin: leftFrame.origin];
-      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
-
-      NSRect rightFrame = originalFrame;
-      rightFrame.origin.x += shakeDistance;
-      [win setFrameOrigin: rightFrame.origin];
-      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
-
-      shakeDistance *= 0.7;
-    }
-
-  [win setFrameOrigin: originalFrame.origin];
 }
 
 @end

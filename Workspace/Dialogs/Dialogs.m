@@ -181,30 +181,6 @@
     }
 }
 
-- (void)shakeWindow
-{
-  NSRect originalFrame = [self frame];
-  CGFloat shakeDistance = 10.0;
-  int shakeCount = 2;
-
-  for (int i = 0; i < shakeCount; i++)
-    {
-      NSRect leftFrame = originalFrame;
-      leftFrame.origin.x -= shakeDistance;
-      [self setFrameOrigin: leftFrame.origin];
-      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
-
-      NSRect rightFrame = originalFrame;
-      rightFrame.origin.x += shakeDistance;
-      [self setFrameOrigin: rightFrame.origin];
-      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
-
-      shakeDistance *= 0.7;
-    }
-
-  [self setFrameOrigin: originalFrame.origin];
-}
-
 - (void)buttonAction:(id)sender
 {
   if (sender == okButt)
@@ -234,6 +210,34 @@
 - (void)completionFieldDidCancel:(id)afield
 {
   [self buttonAction: cancelButt];
+}
+
+@end
+
+@implementation NSWindow (GWShake)
+
+- (void)shakeWindow
+{
+  NSRect originalFrame = [self frame];
+  CGFloat shakeDistance = 10.0;
+  int shakeCount = 2;
+
+  for (int i = 0; i < shakeCount; i++)
+    {
+      NSRect leftFrame = originalFrame;
+      leftFrame.origin.x -= shakeDistance;
+      [self setFrameOrigin: leftFrame.origin];
+      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
+
+      NSRect rightFrame = originalFrame;
+      rightFrame.origin.x += shakeDistance;
+      [self setFrameOrigin: rightFrame.origin];
+      [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
+
+      shakeDistance *= 0.7;
+    }
+
+  [self setFrameOrigin: originalFrame.origin];
 }
 
 @end
