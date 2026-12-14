@@ -40,20 +40,7 @@
 /* Forward declarations for methods on Workspace resolved at runtime
  * via NSClassFromString to avoid circular library dependencies. */
 @interface NSObject (FSNBrowserMatrixWorkspaceMethods)
-- (NSMenu *)contextMenuForNodes:(NSArray *)nodes
-                     openTarget:(id)openTarget
-                  openWithTarget:(id)openWithTarget
-                     infoTarget:(id)infoTarget
-                duplicateTarget:(id)duplicateTarget
-                    aliasTarget:(id)aliasTarget
-                  recycleTarget:(id)recycleTarget
-                    ejectTarget:(id)ejectTarget
-                     openAction:(SEL)openAction
-                duplicateAction:(SEL)duplicateAction
-                   aliasAction:(SEL)aliasAction
-                  recycleAction:(SEL)recycleAction
-                    ejectAction:(SEL)ejectAction
-               includeOpenWith:(BOOL)includeOpenWith;
+- (NSMenu *)contextMenuForNodes:(NSArray *)nodes inWindow:(NSWindow *)window;
 - (NSMenu *)emptySpaceContextMenuForViewer:(id)viewer;
 @end
 
@@ -608,20 +595,7 @@
                   id gw = (wsClass && [wsClass respondsToSelector: @selector(gworkspace)])
                          ? [wsClass performSelector: @selector(gworkspace)] : nil;
                   if (gw)
-                    return [gw contextMenuForNodes: menunodes
-                                       openTarget: [self window]
-                                    openWithTarget: gw
-                                       infoTarget: gw
-                                  duplicateTarget: [self window]
-                                    aliasTarget: [self window]
-                                      recycleTarget: [self window]
-                                      ejectTarget: [self window]
-                                       openAction: @selector(openSelection:)
-                                  duplicateAction: @selector(duplicateFiles:)
-                                    aliasAction: @selector(makeAliasFiles:)
-                                    recycleAction: @selector(recycleFiles:)
-                                      ejectAction: @selector(ejectVolumes:)
-                                 includeOpenWith: YES];
+                    return [gw contextMenuForNodes: menunodes inWindow: [self window]];
                   else
                     return [super menuForEvent: theEvent];
                 }

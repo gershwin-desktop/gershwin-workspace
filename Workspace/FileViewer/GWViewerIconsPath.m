@@ -33,6 +33,7 @@
 #import "FSNFunctions.h"
 #import "GWViewerIconsPath.h"
 #import "GWViewer.h"
+#import "GWViewerWindow.h"
 #import "Workspace.h"
 #import "FSNRenameController.h"
 
@@ -503,20 +504,7 @@
     selnodes = [self selectedNodes];
 
     if ([selnodes count]) {
-      return [[Workspace gworkspace] contextMenuForNodes: selnodes
-                                              openTarget: [viewer win]
-                                           openWithTarget: [Workspace gworkspace]
-                                              infoTarget: [Workspace gworkspace]
-                                         duplicateTarget: [viewer win]
-                                             aliasTarget: [viewer win]
-                                           recycleTarget: [viewer win]
-                                             ejectTarget: [viewer win]
-                                              openAction: @selector(openSelection:)
-                                         duplicateAction: @selector(duplicateFiles:)
-                                            aliasAction: @selector(makeAliasFiles:)
-                                           recycleAction: @selector(recycleFiles:)
-                                             ejectAction: @selector(ejectVolumes:)
-                                        includeOpenWith: YES];
+      return [[Workspace gworkspace] contextMenuForNodes: selnodes inWindow: [viewer win]];
     }
   }
      

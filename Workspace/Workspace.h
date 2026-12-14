@@ -387,20 +387,12 @@
 
 - (NSMenu *)emptySpaceContextMenuForViewer:(id)viewer;
 
+- (NSMenu *)contextMenuForNodes:(NSArray *)nodes inWindow:(NSWindow *)window;
+
 - (NSMenu *)contextMenuForNodes:(NSArray *)nodes
-                     openTarget:(id)openTarget
-                  openWithTarget:(id)openWithTarget
-                  infoTarget:(id)infoTarget
-             duplicateTarget:(id)duplicateTarget
-                 aliasTarget:(id)aliasTarget
-               recycleTarget:(id)recycleTarget
-                 ejectTarget:(id)ejectTarget
-                  openAction:(SEL)openAction
-             duplicateAction:(SEL)duplicateAction
-                aliasAction:(SEL)aliasAction
-               recycleAction:(SEL)recycleAction
-                 ejectAction:(SEL)ejectAction
-            includeOpenWith:(BOOL)includeOpenWith;
+                       inWindow:(NSWindow *)window
+                    ejectTarget:(id)ejectTarget
+                    ejectAction:(SEL)ejectAction;
 
 - (BOOL)terminating;
 

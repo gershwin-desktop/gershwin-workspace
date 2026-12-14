@@ -3341,20 +3341,21 @@ static NSString *GWGoToFolderPath(NSString *typed)
   }
 }
 
+- (NSMenu *)contextMenuForNodes:(NSArray *)nodes inWindow:(NSWindow *)window
+{
+  return [self contextMenuForNodes: nodes
+                          inWindow: window
+                       ejectTarget: window
+                       ejectAction: @selector(ejectVolumes:)];
+}
+
+/* The menu a view shows for its selected nodes: the window of the view
+ * opens, recycles, duplicates and aliases them, and ejects them unless a
+ * view ejects its own way. */
 - (NSMenu *)contextMenuForNodes:(NSArray *)nodes
-                     openTarget:(id)openTarget
-                  openWithTarget:(id)openWithTarget
-                     infoTarget:(id)infoTarget
-                duplicateTarget:(id)duplicateTarget
-                    aliasTarget:(id)aliasTarget
-                  recycleTarget:(id)recycleTarget
+                       inWindow:(NSWindow *)window
                     ejectTarget:(id)ejectTarget
-                     openAction:(SEL)openAction
-                duplicateAction:(SEL)duplicateAction
-                   aliasAction:(SEL)aliasAction
-                  recycleAction:(SEL)recycleAction
                     ejectAction:(SEL)ejectAction
-               includeOpenWith:(BOOL)includeOpenWith
 {
   NSMenu *menu;
   NSMenuItem *menuItem;
@@ -3391,8 +3392,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
   // Open
   menuItem = [NSMenuItem new];
   [menuItem setTitle: NSLocalizedString(@"Open", @"")];
-  [menuItem setTarget: openTarget];
-  [menuItem setAction: openAction];
+  [menuItem setTarget: window];
+  [menuItem setAction: @selector(openSelection:)];
   [menuItem setEnabled: YES];
   [menu addItem: menuItem];
   RELEASE (menuItem);
@@ -3409,7 +3410,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
     if (allBundles) {
       menuItem = [NSMenuItem new];
       [menuItem setTitle: NSLocalizedString(@"Open as Folder", @"")];
-      [menuItem setTarget: openTarget];
+      [menuItem setTarget: window];
       [menuItem setAction: @selector(openSelectionAsFolder:)];
       [menuItem setEnabled: YES];
       [menu addItem: menuItem];
@@ -3418,60 +3419,58 @@ static NSString *GWGoToFolderPath(NSString *typed)
   }
   
   // Open With submenu - only for files with same extension
-  if (includeOpenWith) {
-    BOOL canShowOpenWith = YES;
-    for (i = 0; i < [nodes count]; i++) {
-      FSNode *node = [nodes objectAtIndex: i];
-      NSString *ext = [[node path] pathExtension];
-      if ([ext length] == 0)
-        {
-          ext = [[[node path] lastPathComponent] lowercaseString];
-        }
-      
-      if ([ext isEqual: firstext] == NO) {
+  BOOL canShowOpenWith = YES;
+  for (i = 0; i < [nodes count]; i++) {
+    FSNode *node = [nodes objectAtIndex: i];
+    NSString *ext = [[node path] pathExtension];
+    if ([ext length] == 0)
+      {
+        ext = [[[node path] lastPathComponent] lowercaseString];
+      }
+    
+    if ([ext isEqual: firstext] == NO) {
+      canShowOpenWith = NO;
+      break;
+    }
+    
+    if ([node isDirectory] == NO) {
+      if ([node isPlain] == NO) {
         canShowOpenWith = NO;
         break;
       }
-      
-      if ([node isDirectory] == NO) {
-        if ([node isPlain] == NO) {
-          canShowOpenWith = NO;
-          break;
-        }
-      } else {
-        if (([node isPackage] == NO) || [node isApplication]) {
-          canShowOpenWith = NO;
-          break;
-        }
+    } else {
+      if (([node isPackage] == NO) || [node isApplication]) {
+        canShowOpenWith = NO;
+        break;
       }
+    }
+  }
+  
+  if (canShowOpenWith) {
+    menuItem = [NSMenuItem new];
+    [menuItem setTitle: NSLocalizedString(@"Open With", @"")];
+    [menuItem setEnabled: YES];
+    NSMenu *owMenu = [[NSMenu alloc] initWithTitle: @""];
+    
+    apps = [[NSWorkspace sharedWorkspace] infoForExtension: firstext];
+    app_enum = [[apps allKeys] objectEnumerator];
+    
+    while ((key = [app_enum nextObject])) {
+      NSMenuItem *appItem = [NSMenuItem new];
+      key = [key stringByDeletingPathExtension];
+      [appItem setTitle: key];
+      [appItem setTarget: self];
+      [appItem setAction: @selector(openSelectionWithApp:)];
+      [appItem setRepresentedObject: key];
+      [appItem setEnabled: YES];
+      [owMenu addItem: appItem];
+      RELEASE (appItem);
     }
     
-    if (canShowOpenWith) {
-      menuItem = [NSMenuItem new];
-      [menuItem setTitle: NSLocalizedString(@"Open With", @"")];
-      [menuItem setEnabled: YES];
-      NSMenu *owMenu = [[NSMenu alloc] initWithTitle: @""];
-      
-      apps = [[NSWorkspace sharedWorkspace] infoForExtension: firstext];
-      app_enum = [[apps allKeys] objectEnumerator];
-      
-      while ((key = [app_enum nextObject])) {
-        NSMenuItem *appItem = [NSMenuItem new];
-        key = [key stringByDeletingPathExtension];
-        [appItem setTitle: key];
-        [appItem setTarget: openWithTarget];
-        [appItem setAction: @selector(openSelectionWithApp:)];
-        [appItem setRepresentedObject: key];
-        [appItem setEnabled: YES];
-        [owMenu addItem: appItem];
-        RELEASE (appItem);
-      }
-      
-      [menuItem setSubmenu: owMenu];
-      RELEASE (owMenu);
-      [menu addItem: menuItem];
-      RELEASE (menuItem);
-    }
+    [menuItem setSubmenu: owMenu];
+    RELEASE (owMenu);
+    [menu addItem: menuItem];
+    RELEASE (menuItem);
   }
   
   /* The items come in groups, as in the reference: opening; putting
@@ -3555,8 +3554,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
     
     menuItem = [NSMenuItem new];
     [menuItem setTitle: NSLocalizedString(@"Move to Recycler", @"")];
-    [menuItem setTarget: recycleTarget];
-    [menuItem setAction: recycleAction];
+    [menuItem setTarget: window];
+    [menuItem setAction: @selector(recycleFiles:)];
     [menuItem setEnabled: canRecycle];
     [menu addItem: menuItem];
     RELEASE (menuItem);
@@ -3567,7 +3566,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
   // Get Info
   menuItem = [NSMenuItem new];
   [menuItem setTitle: NSLocalizedString(@"Get Info", @"")];
-  [menuItem setTarget: infoTarget];
+  [menuItem setTarget: self];
   [menuItem setAction: @selector(showAttributesInspector:)];
   [menuItem setEnabled: YES];
   [menu addItem: menuItem];
@@ -3624,8 +3623,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
     // Duplicate
     menuItem = [NSMenuItem new];
     [menuItem setTitle: NSLocalizedString(@"Duplicate", @"")];
-    [menuItem setTarget: duplicateTarget];
-    [menuItem setAction: duplicateAction];
+    [menuItem setTarget: window];
+    [menuItem setAction: @selector(duplicateFiles:)];
     [menuItem setEnabled: YES];
     [menu addItem: menuItem];
     RELEASE (menuItem);
@@ -3633,8 +3632,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
     // Make Alias (issue #71)
     menuItem = [NSMenuItem new];
     [menuItem setTitle: NSLocalizedString(@"Make Alias", @"")];
-    [menuItem setTarget: aliasTarget];
-    [menuItem setAction: aliasAction];
+    [menuItem setTarget: window];
+    [menuItem setAction: @selector(makeAliasFiles:)];
     [menuItem setEnabled: YES];
     [menu addItem: menuItem];
     RELEASE (menuItem);
@@ -3667,7 +3666,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
     [menuItem setTitle: NSLocalizedString(@"Label", @"")];
     [menuItem setEnabled: YES];
     [menuItem setSubmenu: [self labelColorSubmenuForWindow:
-                                  ([openTarget isKindOfClass: [NSWindow class]] ? openTarget : nil)]];
+                                  window]];
     [menu addItem: menuItem];
     RELEASE (menuItem);
   }

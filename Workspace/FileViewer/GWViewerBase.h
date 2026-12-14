@@ -185,6 +185,8 @@ typedef enum
 - (NSString *)titleForNode:(FSNode *)node;
 - (void)setWindowTitleForNode:(FSNode *)node;
 - (void)openSelectionAsFolder;
+
+- (BOOL)performOpeningKey:(NSEvent *)theEvent hasSelection:(BOOL)hasSelection;
 - (void)openSelectionWith;
 - (void)recycleFiles;
 - (void)reloadNodeContents;
@@ -223,7 +225,9 @@ typedef enum
 
 @end
 
-/* Each kind of viewer keeps its view type in its own way. */
+/* Each kind of viewer keeps its view type, and opens what is selected,
+ * in its own way. */
 @interface GWViewerBase (ViewType)
 - (GWViewType)viewType;
+- (void)openSelectionInNewViewer:(BOOL)newv;
 @end

@@ -617,6 +617,38 @@ static BOOL hasLastExtents = NO;
   [vwrwin setTitle: [self titleForNode: node]];
 }
 
+/* The keys that open things alike in the icon and list views of every
+ * viewer; YES when the event was one of them. */
+- (BOOL)performOpeningKey:(NSEvent *)theEvent hasSelection:(BOOL)hasSelection
+{
+  NSUInteger flags = [theEvent modifierFlags];
+  NSString *characters = [theEvent characters];
+  unichar character = ([characters length] > 0) ? [characters characterAtIndex: 0] : 0;
+  BOOL command = (flags & NSCommandKeyMask) != 0;
+  BOOL shift = (flags & NSShiftKeyMask) != 0;
+
+  if ((character == NSDownArrowFunctionKey) && command) {
+    if (shift) {
+      [self openSelectionAsFolder];
+    } else {
+      [self openSelectionInNewViewer: NO];
+    }
+    return YES;
+  }
+
+  if ((character == NSUpArrowFunctionKey) && command) {
+    [self openEnclosingFolderClosingViewer: shift];
+    return YES;
+  }
+
+  if ((character == '\r') && shift && hasSelection) {
+    [self openSelectionAsFolder];
+    return YES;
+  }
+
+  return NO;
+}
+
 - (void)openSelectionAsFolder
 {
   if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {

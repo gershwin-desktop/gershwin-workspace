@@ -1204,19 +1204,9 @@ static CGFloat desktopScaleFactor(void)
       }
 
       return [[Workspace gworkspace] contextMenuForNodes: selnodes
-                                              openTarget: [self window]
-                                           openWithTarget: [Workspace gworkspace]
-                                              infoTarget: [Workspace gworkspace]
-                                         duplicateTarget: [self window]
-                                         aliasTarget: [self window]
-                                           recycleTarget: [self window]
+                                                inWindow: [self window]
                                              ejectTarget: self
-                                              openAction: @selector(openSelection:)
-                                         duplicateAction: @selector(duplicateFiles:)
-                                        aliasAction: @selector(makeAliasFiles:)
-                                           recycleAction: @selector(recycleFiles:)
-                                             ejectAction: @selector(ejectSelection:)
-                                         includeOpenWith: YES];
+                                             ejectAction: @selector(ejectSelection:)];
     } else {
       // Right-clicked on empty desktop background
       [self selectNothingForBackgroundEvent: theEvent];
