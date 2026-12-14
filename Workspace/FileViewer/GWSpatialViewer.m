@@ -975,15 +975,10 @@
 
 - (void)openSelectionInNewViewer:(BOOL)newv
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    [manager openSelectionInViewer: self closeSender: newv];
-  } else {
-    NSRunAlertPanel(nil, 
-                  NSLocalizedString(@"You can't open a document that is in the Recycler!", @""),
-					        NSLocalizedString(@"OK", @""), 
-                  nil, 
-                  nil);  
+  if ([self refusesInTrash: NSLocalizedString(@"You can't open a document that is in the Recycler!", @"")]) {
+    return;
   }
+  [manager openSelectionInViewer: self closeSender: newv];
 }
 
 

@@ -1738,56 +1738,50 @@ constrainMinCoordinate:(CGFloat)proposedMin
 
 - (void)openSelectionInNewViewer:(BOOL)newv
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    NSArray *selection = [nodeView selectedNodes]; 
-    NSUInteger count = (selection ? [selection count] : 0);
+  if ([self refusesInTrash: NSLocalizedString(@"You can't open a document that is in the Recycler!", @"")]) {
+    return;
+  }
+  NSArray *selection = [nodeView selectedNodes]; 
+  NSUInteger count = (selection ? [selection count] : 0);
 
-    if (count) {
-      if (GWConfirmOpeningCount(count) == NO) {
-        return;
-      }
-
-      /* Single selected folder with no modifier: navigate in place (no new
-       * window, no birth animation).  Works for single-node icon/list views
-       * and the columns (browser) view, which shows the folder's contents in
-       * the same window. */
-      if ((count == 1) && (newv == NO)) {
-        FSNode *node = [selection objectAtIndex: 0];
-
-        /* A folder found opens as the window's folder, and Back returns
-         * to the folder searched in. */
-        if (search != nil && [node isDirectory] && ([node isPackage] == NO)) {
-          [self endSearch];
-          if ([node isEqual:baseNode] || [node isSubnodeOfNode:baseNode]) {
-            [self navigateToNode:node];
-          }
-          else {
-            [self openNodeInPlace:node];
-          }
-          return;
-        }
-        if ([node isDirectory] && ([node isPackage] == NO)
-            && [nodeView respondsToSelector: @selector(showContentsOfNode:)]) {
-          [nodeView showContentsOfNode: node];
-          [self scrollToBeginning];
-          [self applySettingsOfShownFolder];
-          return;
-        }
-      }
-
-      /* Everything else: let each item open itself (folders open a viewer
-       * growing from the activated icon, other items launch their app). */
-      [manager openNodes: selection fromViewer: self asFolder: NO];
-    } else if (newv) {
-      [manager openAsFolderSelectionInViewer: self];
+  if (count) {
+    if (GWConfirmOpeningCount(count) == NO) {
+      return;
     }
 
-  } else {
-    NSRunAlertPanel(nil,
-                  NSLocalizedString(@"You can't open a document that is in the Recycler!", @""),
-					        NSLocalizedString(@"OK", @""),
-                  nil,
-                  nil);
+    /* Single selected folder with no modifier: navigate in place (no new
+     * window, no birth animation).  Works for single-node icon/list views
+     * and the columns (browser) view, which shows the folder's contents in
+     * the same window. */
+    if ((count == 1) && (newv == NO)) {
+      FSNode *node = [selection objectAtIndex: 0];
+
+      /* A folder found opens as the window's folder, and Back returns
+       * to the folder searched in. */
+      if (search != nil && [node isDirectory] && ([node isPackage] == NO)) {
+        [self endSearch];
+        if ([node isEqual:baseNode] || [node isSubnodeOfNode:baseNode]) {
+          [self navigateToNode:node];
+        }
+        else {
+          [self openNodeInPlace:node];
+        }
+        return;
+      }
+      if ([node isDirectory] && ([node isPackage] == NO)
+          && [nodeView respondsToSelector: @selector(showContentsOfNode:)]) {
+        [nodeView showContentsOfNode: node];
+        [self scrollToBeginning];
+        [self applySettingsOfShownFolder];
+        return;
+      }
+    }
+
+    /* Everything else: let each item open itself (folders open a viewer
+     * growing from the activated icon, other items launch their app). */
+    [manager openNodes: selection fromViewer: self asFolder: NO];
+  } else if (newv) {
+    [manager openAsFolderSelectionInViewer: self];
   }
 }
 

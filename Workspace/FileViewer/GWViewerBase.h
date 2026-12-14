@@ -156,6 +156,10 @@ typedef enum
 - (void)reloadFromNode:(FSNode *)anode;
 
 - (void)deactivate;
+/* The window shows the Recycler, where nothing is made, opened or copied. */
+- (BOOL)showsTrash;
+/* In the Recycler, shows the refusal and answers YES. */
+- (BOOL)refusesInTrash:(NSString *)refusal;
 - (void)deleteFiles;
 - (void)duplicateFiles;
 - (void)makeAliasFiles;

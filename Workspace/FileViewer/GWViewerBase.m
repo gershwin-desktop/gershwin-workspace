@@ -218,22 +218,9 @@ static BOOL hasLastExtents = NO;
           [[lastSelection objectAtIndex:0] isEqual:[nodeView shownNode]]) {
         return NO;
       }
-      if (lastSelection && [lastSelection count]
-              && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        return ([[baseNode path] isEqual: [gworkspace trashPath]] == NO);
-      }
-
-      return NO;
+      return [self hasItemSelection] && ([self showsTrash] == NO);
     } else if (sel_isEqual(action, @selector(openSelection:))) {
-      if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-        if (lastSelection && [lastSelection count]
-                && ([lastSelection isEqual: baseNodeArray] == NO)) {
-          return YES;
-        }
-        return NO;
-      }
-
-      return NO;
+      return [self hasItemSelection] && ([self showsTrash] == NO);
 
     } else if (sel_isEqual(action, @selector(openSelectionAsFolder:))) {
       if (lastSelection && ([lastSelection count] == 1)) {  
@@ -246,8 +233,7 @@ static BOOL hasLastExtents = NO;
       BOOL canopen = YES;
       int i;
 
-      if (lastSelection && [lastSelection count]
-            && ([lastSelection isEqual: baseNodeArray] == NO)) {
+      if ([self hasItemSelection]) {
         for (i = 0; i < [lastSelection count]; i++) {
           FSNode *node = [lastSelection objectAtIndex: i];
 
@@ -269,19 +255,10 @@ static BOOL hasLastExtents = NO;
       if ([self isSearching]) {
         return NO;
       }
-      if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-        return [[nodeView shownNode] isWritableWithAuthorization];
-      }
-
-      return NO;
+      return ([self showsTrash] == NO) && [[nodeView shownNode] isWritableWithAuthorization];
 
     } else if (sel_isEqual(action, @selector(setLabelForNodes:))) {
-      // Label menu items are enabled when there's a valid selection
-      if (lastSelection && [lastSelection count]
-            && ([lastSelection isEqual: baseNodeArray] == NO)) {
-        return YES;
-      }
-      return NO;
+      return [self hasItemSelection];
     }
 
     return YES;
@@ -404,58 +381,61 @@ static BOOL hasLastExtents = NO;
   [vwrwin close];
 }
 
-- (void)deleteFiles
+- (BOOL)showsTrash
+{
+  return [[baseNode path] isEqual: [gworkspace trashPath]];
+}
+
+- (BOOL)refusesInTrash:(NSString *)refusal
+{
+  if ([self showsTrash] == NO) {
+    return NO;
+  }
+  NSRunAlertPanel(nil, refusal, NSLocalizedString(@"OK", @""), nil, nil);
+  return YES;
+}
+
+/* The last selection reported holds items, not just the window's folder. */
+- (BOOL)hasItemSelection
+{
+  return [lastSelection count] && ([lastSelection isEqual: baseNodeArray] == NO);
+}
+
+/* The view's selection holds items to act on.  A single-node view shows
+ * its folder's contents, so there even a selection equal to the folder's
+ * is made of items. */
+- (BOOL)hasActionableSelection
 {
   NSArray *selection = [nodeView selectedNodes];
 
-  if (selection && [selection count]) {
-    if ([nodeView isSingleNode]) {
-      [gworkspace deleteFiles];
-    } else if ([selection isEqual: baseNodeArray] == NO) {
-      [gworkspace deleteFiles];
-    }
+  return [selection count]
+         && ([nodeView isSingleNode] || ([selection isEqual: baseNodeArray] == NO));
+}
+
+- (void)deleteFiles
+{
+  if ([self hasActionableSelection]) {
+    [gworkspace deleteFiles];
   }
 }
 
 - (void)duplicateFiles
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    NSArray *selection = [nodeView selectedNodes];
-
-    if (selection && [selection count]) {
-      if ([nodeView isSingleNode]) {
-        [gworkspace duplicateFiles];
-      } else if ([selection isEqual: baseNodeArray] == NO) {
-        [gworkspace duplicateFiles];
-      }
-    }
-  } else {
-    NSRunAlertPanel(nil, 
-                  NSLocalizedString(@"You can't duplicate files in the Recycler!", @""),
-					        NSLocalizedString(@"OK", @""), 
-                  nil, 
-                  nil);  
+  if ([self refusesInTrash: NSLocalizedString(@"You can't duplicate files in the Recycler!", @"")]) {
+    return;
+  }
+  if ([self hasActionableSelection]) {
+    [gworkspace duplicateFiles];
   }
 }
 
 - (void)makeAliasFiles
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    NSArray *selection = [nodeView selectedNodes];
-
-    if (selection && [selection count]) {
-      if ([nodeView isSingleNode]) {
-        [gworkspace makeAliasFiles:nil];
-      } else if ([selection isEqual: baseNodeArray] == NO) {
-        [gworkspace makeAliasFiles:nil];
-      }
-    }
-  } else {
-    NSRunAlertPanel(nil,
-                  NSLocalizedString(@"You can't create aliases in the Recycler!", @""),
-					        NSLocalizedString(@"OK", @""), 
-                  nil, 
-                  nil);  
+  if ([self refusesInTrash: NSLocalizedString(@"You can't create aliases in the Recycler!", @"")]) {
+    return;
+  }
+  if ([self hasActionableSelection]) {
+    [gworkspace makeAliasFiles:nil];
   }
 }
 
@@ -519,30 +499,20 @@ static BOOL hasLastExtents = NO;
 
 - (void)newFile
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    [gworkspace newObjectAtPath: [[nodeView shownNode] path] 
-                    isDirectory: NO];
-  } else {
-    NSRunAlertPanel(nil, 
-                  NSLocalizedString(@"You can't create a new file in the Recycler!", @""),
-					        NSLocalizedString(@"OK", @""), 
-                  nil, 
-                  nil);  
+  if ([self refusesInTrash: NSLocalizedString(@"You can't create a new file in the Recycler!", @"")]) {
+    return;
   }
+  [gworkspace newObjectAtPath: [[nodeView shownNode] path] 
+                  isDirectory: NO];
 }
 
 - (void)newFolder
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    [gworkspace newObjectAtPath: [[nodeView shownNode] path] 
-                    isDirectory: YES];
-  } else {
-    NSRunAlertPanel(nil, 
-                  NSLocalizedString(@"You can't create a new folder in the Recycler!", @""),
-					        NSLocalizedString(@"OK", @""), 
-                  nil, 
-                  nil);  
+  if ([self refusesInTrash: NSLocalizedString(@"You can't create a new folder in the Recycler!", @"")]) {
+    return;
   }
+  [gworkspace newObjectAtPath: [[nodeView shownNode] path] 
+                  isDirectory: YES];
 }
 
 - (void)nodeContentsWillChange:(NSDictionary *)info
@@ -726,42 +696,24 @@ static BOOL hasLastExtents = NO;
 
 - (void)openSelectionAsFolder
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    [manager openAsFolderSelectionInViewer: self];
-  } else {
-    NSRunAlertPanel(nil, 
-                  NSLocalizedString(@"You can't do this in the Recycler!", @""),
-					        NSLocalizedString(@"OK", @""), 
-                  nil, 
-                  nil);  
+  if ([self refusesInTrash: NSLocalizedString(@"You can't do this in the Recycler!", @"")]) {
+    return;
   }
+  [manager openAsFolderSelectionInViewer: self];
 }
 
 - (void)openSelectionWith
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    [manager openWithSelectionInViewer: self];
-  } else {
-    NSRunAlertPanel(nil, 
-                  NSLocalizedString(@"You can't do this in the Recycler!", @""),
-					        NSLocalizedString(@"OK", @""), 
-                  nil, 
-                  nil);  
+  if ([self refusesInTrash: NSLocalizedString(@"You can't do this in the Recycler!", @"")]) {
+    return;
   }
+  [manager openWithSelectionInViewer: self];
 }
 
 - (void)recycleFiles
 {
-  if ([[baseNode path] isEqual: [gworkspace trashPath]] == NO) {
-    NSArray *selection = [nodeView selectedNodes];
-
-    if (selection && [selection count]) {
-      if ([nodeView isSingleNode]) {
-        [gworkspace moveToTrash];
-      } else if ([selection isEqual: baseNodeArray] == NO) {
-        [gworkspace moveToTrash];
-      }
-    }
+  if ([self showsTrash] == NO && [self hasActionableSelection]) {
+    [gworkspace moveToTrash];
   }
 }
 
