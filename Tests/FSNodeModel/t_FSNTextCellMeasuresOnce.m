@@ -46,7 +46,20 @@ int main(void)
   lines = [cell titleLinesForWidth:200];
   swapMeasure();
   PASS([lines isEqual:[NSArray arrayWithObject:@"Notes"]], "a name that fits stays on one line");
-  PASS(measures == 1, "the name is measured once, when it is set (%lu)", (unsigned long)measures);
+  PASS(measures == 1, "the name is measured once (%lu)", (unsigned long)measures);
+
+  /* An icon sets its label's font, then its name, then asks how wide it
+   * is; the font alone is not worth measuring the old title for. */
+  measures = 0;
+  cell = [[FSNTextCell new] autorelease];
+  swapMeasure();
+  [cell setFont:[NSFont systemFontOfSize:12]];
+  [cell setStringValue:@"Notes"];
+  [cell uncutTitleLenght];
+  swapMeasure();
+  PASS(measures == 1, "a label given a font and a name is measured once (%lu)",
+       (unsigned long)measures);
+  [cell setWrapsTitle:YES];
 
   measures = 0;
   [cell setStringValue:@"A rather long name for an icon"];
