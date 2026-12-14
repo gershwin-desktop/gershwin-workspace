@@ -1510,6 +1510,158 @@ int showSummary(NSString *directoryPath) {
     return 0;
 }
 
+/* Every command that takes a fixed list of arguments: its name, the kind
+ * of each argument (s a string, i a number, b 0 or 1, f a fraction), what
+ * to tell when some are missing, and the function the arguments go to. */
+typedef void (*DSCommandFunction)(void);
+
+typedef struct {
+    const char *name;
+    const char *kinds;
+    const char *usage;
+    DSCommandFunction function;
+} DSCommand;
+
+static const DSCommand dsCommands[] = {
+    {"create", "s", "path", (DSCommandFunction)createStore},
+    {"set-icon-pos", "ssii", "<file> <filename> <x> <y>", (DSCommandFunction)setIconPosition},
+    {"get-pos", "ss", "<file> <filename>", (DSCommandFunction)getIconPosition},
+    {"get-icon", "ss", "<file> <filename>", (DSCommandFunction)getIconPosition},
+    {"set-pos", "ssii", "<file> <filename> <x> <y>", (DSCommandFunction)setIconPosition},
+    {"set-icon", "ssii", "<file> <filename> <x> <y>", (DSCommandFunction)setIconPosition},
+    {"get-bg", "s", "<file>", (DSCommandFunction)getBackground},
+    {"get-background", "s", "<file>", (DSCommandFunction)getBackground},
+    {"set-bg-color", "sfff", "<file> <r> <g> <b>", (DSCommandFunction)setBackgroundColor},
+    {"set-background-color", "sfff", "<file> <r> <g> <b>", (DSCommandFunction)setBackgroundColor},
+    {"set-bg-image", "ss", "<file> <image_path>", (DSCommandFunction)setBackgroundImage},
+    {"set-background-image", "ss", "<file> <image_path>", (DSCommandFunction)setBackgroundImage},
+    {"remove-bg", "s", "<file>", (DSCommandFunction)removeBackground},
+    {"remove-background", "s", "<file>", (DSCommandFunction)removeBackground},
+    {"get-view", "s", "<file>", (DSCommandFunction)getView},
+    {"get-iconsize", "s", "<file>", (DSCommandFunction)getIconSize},
+    {"get-gridspacing", "s", "<file>", (DSCommandFunction)getGridSpacing},
+    {"get-textsize", "s", "<file>", (DSCommandFunction)getTextSize},
+    {"get-labelpos", "s", "<file>", (DSCommandFunction)getLabelPosition},
+    {"get-arrangement", "s", "<file>", (DSCommandFunction)getArrangement},
+    {"get-sortby", "s", "<file>", (DSCommandFunction)getSortBy},
+    {"get-showinfo", "s", "<file>", (DSCommandFunction)getShowInfo},
+    {"get-preview", "s", "<file>", (DSCommandFunction)getShowPreview},
+    {"get-sidebar-width", "s", "<file>", (DSCommandFunction)getSidebarWidth},
+    {"get-toolbar", "s", "<file>", (DSCommandFunction)getShowToolbar},
+    {"get-sidebar", "s", "<file>", (DSCommandFunction)getShowSidebar},
+    {"get-pathbar", "s", "<file>", (DSCommandFunction)getShowPathBar},
+    {"get-statusbar", "s", "<file>", (DSCommandFunction)getShowStatusBar},
+    {"set-view", "ss", "<file> <style>", (DSCommandFunction)setViewStyle},
+    {"set-view-style", "ss", "<file> <style>", (DSCommandFunction)setViewStyle},
+    {"set-iconsize", "si", "<file> <size>", (DSCommandFunction)setIconSize},
+    {"set-icon-size", "si", "<file> <size>", (DSCommandFunction)setIconSize},
+    {"set-gridspacing", "si", "<file> <spacing>", (DSCommandFunction)setGridSpacing},
+    {"set-textsize", "si", "<file> <size>", (DSCommandFunction)setTextSize},
+    {"set-labelpos", "ss", "<file> <position>", (DSCommandFunction)setLabelPosition},
+    {"set-arrangement", "ss", "<file> <arrangement>", (DSCommandFunction)setArrangement},
+    {"set-sortby", "ss", "<file> <key>", (DSCommandFunction)setSortBy},
+    {"set-showinfo", "sb", "<file> <0|1>", (DSCommandFunction)setShowInfo},
+    {"set-preview", "sb", "<file> <0|1>", (DSCommandFunction)setShowPreview},
+    {"set-sidebar-width", "si", "<file> <width>", (DSCommandFunction)setSidebarWidth},
+    {"set-toolbar", "sb", "<file> <0|1>", (DSCommandFunction)setShowToolbar},
+    {"set-sidebar", "sb", "<file> <0|1>", (DSCommandFunction)setShowSidebar},
+    {"set-pathbar", "sb", "<file> <0|1>", (DSCommandFunction)setShowPathBar},
+    {"set-statusbar", "sb", "<file> <0|1>", (DSCommandFunction)setShowStatusBar},
+    {"get-label", "ss", "<file> <filename>", (DSCommandFunction)getLabelColor},
+    {"set-label", "sss", "<file> <filename> <color>", (DSCommandFunction)setLabelColor},
+    {"get-comment", "ss", "<file> <filename>", (DSCommandFunction)getComment},
+    {"set-comment", "sss", "<file> <filename> <comment>", (DSCommandFunction)setComment},
+    {"get-column-width", "ss", "<file> <column>", (DSCommandFunction)getColumnWidth},
+    {"set-column-width", "ssi", "<file> <column> <pixels>", (DSCommandFunction)setColumnWidth},
+    {"get-column-visible", "ss", "<file> <column>", (DSCommandFunction)getColumnVisible},
+    {"set-column-visible", "ssb", "<file> <column> <0|1>", (DSCommandFunction)setColumnVisible},
+    {"get-relative-dates", "s", "<file>", (DSCommandFunction)getRelativeDates},
+    {"set-relative-dates", "sb", "<file> <0|1>", (DSCommandFunction)setRelativeDates},
+    {"get", "sss", "<file> <filename> <code>", (DSCommandFunction)getField},
+    {"get-field", "sss", "<file> <filename> <code>", (DSCommandFunction)getField},
+    {"set", "sssss", "<file> <filename> <code> <type> <value>", (DSCommandFunction)setField},
+    {"set-field", "sssss", "<file> <filename> <code> <type> <value>", (DSCommandFunction)setField},
+    {"remove", "sss", "<file> <filename> <code>", (DSCommandFunction)removeField},
+    {"remove-field", "sss", "<file> <filename> <code>", (DSCommandFunction)removeField},
+    {"fields", "ss", "<file> <filename>", (DSCommandFunction)listFields},
+    {"list-fields", "ss", "<file> <filename>", (DSCommandFunction)listFields},
+    {"files", "s", "<file>", (DSCommandFunction)listFiles},
+    {"list-files", "s", "<file>", (DSCommandFunction)listFiles},
+    {"validate", "s", "<file>", (DSCommandFunction)validateFile},
+    {"info", "s", "path", (DSCommandFunction)showInfo},
+    {"summary", "s", "directory path", (DSCommandFunction)showSummary},
+};
+
+/* One argument, read as its command's kind says. */
+typedef union {
+    NSString *s;
+    int i;
+    BOOL b;
+    float f;
+} DSArgument;
+
+static int runCommand(const DSCommand *command, const char **args)
+{
+    DSArgument a[5];
+    const char *kinds = command->kinds;
+    DSCommandFunction fn = command->function;
+
+    for (size_t n = 0; kinds[n] != '\0'; n++) {
+        switch (kinds[n]) {
+            case 's':
+                a[n].s = [NSString stringWithUTF8String:args[n]];
+                break;
+            case 'i':
+                a[n].i = atoi(args[n]);
+                break;
+            case 'b':
+                a[n].b = atoi(args[n]) != 0;
+                break;
+            default:
+                a[n].f = atof(args[n]);
+                break;
+        }
+    }
+    if (strcmp(kinds, "s") == 0) {
+        return ((int (*)(NSString *))fn)(a[0].s);
+    }
+    if (strcmp(kinds, "ss") == 0) {
+        return ((int (*)(NSString *, NSString *))fn)(a[0].s, a[1].s);
+    }
+    if (strcmp(kinds, "sss") == 0) {
+        return ((int (*)(NSString *, NSString *, NSString *))fn)(a[0].s, a[1].s, a[2].s);
+    }
+    if (strcmp(kinds, "sssss") == 0) {
+        return ((int (*)(NSString *, NSString *, NSString *, NSString *, NSString *))fn)(a[0].s, a[1].s, a[2].s, a[3].s, a[4].s);
+    }
+    if (strcmp(kinds, "si") == 0) {
+        return ((int (*)(NSString *, int))fn)(a[0].s, a[1].i);
+    }
+    if (strcmp(kinds, "sb") == 0) {
+        return ((int (*)(NSString *, BOOL))fn)(a[0].s, a[1].b);
+    }
+    if (strcmp(kinds, "ssi") == 0) {
+        return ((int (*)(NSString *, NSString *, int))fn)(a[0].s, a[1].s, a[2].i);
+    }
+    if (strcmp(kinds, "ssb") == 0) {
+        return ((int (*)(NSString *, NSString *, BOOL))fn)(a[0].s, a[1].s, a[2].b);
+    }
+    if (strcmp(kinds, "ssii") == 0) {
+        return ((int (*)(NSString *, NSString *, int, int))fn)(a[0].s, a[1].s, a[2].i, a[3].i);
+    }
+    return ((int (*)(NSString *, float, float, float))fn)(a[0].s, a[1].f, a[2].f, a[3].f);
+}
+
+static const DSCommand *findCommand(const char *name)
+{
+    for (size_t i = 0; i < sizeof(dsCommands) / sizeof(dsCommands[0]); i++) {
+        if (strcmp(dsCommands[i].name, name) == 0) {
+            return &dsCommands[i];
+        }
+    }
+    return NULL;
+}
+
 int main(int argc, const char * argv[]) {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
     
@@ -1544,7 +1696,8 @@ int main(int argc, const char * argv[]) {
 #define ARGC_EFFECTIVE (argc - argOffset)
     
     int result = 0;
-    
+    const DSCommand *entry;
+
     if (strcmp(command, "list") == 0) {
         NSString *path = @".DS_Store";
         if (ARGC_EFFECTIVE > 2) {
@@ -1557,485 +1710,12 @@ int main(int argc, const char * argv[]) {
             path = [NSString stringWithUTF8String:ARG(2)];
         }
         result = dumpAll(path);
-    } else if (strcmp(command, "create") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: create command requires path\n");
+    } else if ((entry = findCommand(command)) != NULL) {
+        if (ARGC_EFFECTIVE < 2 + (int)strlen(entry->kinds)) {
+            printf("Error: %s requires %s\n", command, entry->usage);
             result = 1;
         } else {
-            NSString *path = [NSString stringWithUTF8String:ARG(2)];
-            result = createStore(path);
-        }
-    } else if (strcmp(command, "set-icon-pos") == 0) {
-        if (ARGC_EFFECTIVE < 6) {
-            printf("Error: set-icon-pos requires <file> <filename> <x> <y>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            int x = atoi(ARG(4));
-            int y = atoi(ARG(5));
-            result = setIconPosition(storePath, filename, x, y);
-        }
-    } else if (strcmp(command, "get-pos") == 0 || strcmp(command, "get-icon") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: get-pos requires <file> <filename>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            result = getIconPosition(storePath, filename);
-        }
-    } else if (strcmp(command, "set-pos") == 0 || strcmp(command, "set-icon") == 0) {
-        if (ARGC_EFFECTIVE < 6) {
-            printf("Error: set-pos requires <file> <filename> <x> <y>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            int x = atoi(ARG(4));
-            int y = atoi(ARG(5));
-            result = setIconPosition(storePath, filename, x, y);
-        }
-    } else if (strcmp(command, "get-bg") == 0 || strcmp(command, "get-background") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-bg requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getBackground(storePath);
-        }
-    } else if (strcmp(command, "set-bg-color") == 0 || strcmp(command, "set-background-color") == 0) {
-        if (ARGC_EFFECTIVE < 6) {
-            printf("Error: set-bg-color requires <file> <r> <g> <b>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            float r = atof(ARG(3));
-            float g = atof(ARG(4));
-            float b = atof(ARG(5));
-            result = setBackgroundColor(storePath, r, g, b);
-        }
-    } else if (strcmp(command, "set-bg-image") == 0 || strcmp(command, "set-background-image") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-bg-image requires <file> <image_path>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *imagePath = [NSString stringWithUTF8String:ARG(3)];
-            result = setBackgroundImage(storePath, imagePath);
-        }
-    } else if (strcmp(command, "remove-bg") == 0 || strcmp(command, "remove-background") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: remove-bg requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = removeBackground(storePath);
-        }
-    } else if (strcmp(command, "get-view") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-view requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getView(storePath);
-        }
-    } else if (strcmp(command, "get-iconsize") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-iconsize requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getIconSize(storePath);
-        }
-    } else if (strcmp(command, "get-gridspacing") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-gridspacing requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getGridSpacing(storePath);
-        }
-    } else if (strcmp(command, "get-textsize") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-textsize requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getTextSize(storePath);
-        }
-    } else if (strcmp(command, "get-labelpos") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-labelpos requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getLabelPosition(storePath);
-        }
-    } else if (strcmp(command, "get-arrangement") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-arrangement requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getArrangement(storePath);
-        }
-    } else if (strcmp(command, "get-sortby") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-sortby requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getSortBy(storePath);
-        }
-    } else if (strcmp(command, "get-showinfo") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-showinfo requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getShowInfo(storePath);
-        }
-    } else if (strcmp(command, "get-preview") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-preview requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getShowPreview(storePath);
-        }
-    } else if (strcmp(command, "get-sidebar-width") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-sidebar-width requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getSidebarWidth(storePath);
-        }
-    } else if (strcmp(command, "get-toolbar") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-toolbar requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getShowToolbar(storePath);
-        }
-    } else if (strcmp(command, "get-sidebar") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-sidebar requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getShowSidebar(storePath);
-        }
-    } else if (strcmp(command, "get-pathbar") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-pathbar requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getShowPathBar(storePath);
-        }
-    } else if (strcmp(command, "get-statusbar") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-statusbar requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getShowStatusBar(storePath);
-        }
-    } else if (strcmp(command, "set-view") == 0 || strcmp(command, "set-view-style") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-view requires <file> <style>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *style = [NSString stringWithUTF8String:ARG(3)];
-            result = setViewStyle(storePath, style);
-        }
-    } else if (strcmp(command, "set-iconsize") == 0 || strcmp(command, "set-icon-size") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-iconsize requires <file> <size>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            int size = atoi(ARG(3));
-            result = setIconSize(storePath, size);
-        }
-    } else if (strcmp(command, "set-gridspacing") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-gridspacing requires <file> <spacing>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            int spacing = atoi(ARG(3));
-            result = setGridSpacing(storePath, spacing);
-        }
-    } else if (strcmp(command, "set-textsize") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-textsize requires <file> <size>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            int size = atoi(ARG(3));
-            result = setTextSize(storePath, size);
-        }
-    } else if (strcmp(command, "set-labelpos") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-labelpos requires <file> <position>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *position = [NSString stringWithUTF8String:ARG(3)];
-            result = setLabelPosition(storePath, position);
-        }
-    } else if (strcmp(command, "set-arrangement") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-arrangement requires <file> <arrangement>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *arrangement = [NSString stringWithUTF8String:ARG(3)];
-            result = setArrangement(storePath, arrangement);
-        }
-    } else if (strcmp(command, "set-sortby") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-sortby requires <file> <key>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *sortBy = [NSString stringWithUTF8String:ARG(3)];
-            result = setSortBy(storePath, sortBy);
-        }
-    } else if (strcmp(command, "set-showinfo") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-showinfo requires <file> <0|1>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            BOOL show = atoi(ARG(3)) != 0;
-            result = setShowInfo(storePath, show);
-        }
-    } else if (strcmp(command, "set-preview") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-preview requires <file> <0|1>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            BOOL show = atoi(ARG(3)) != 0;
-            result = setShowPreview(storePath, show);
-        }
-    } else if (strcmp(command, "set-sidebar-width") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-sidebar-width requires <file> <width>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            int width = atoi(ARG(3));
-            result = setSidebarWidth(storePath, width);
-        }
-    } else if (strcmp(command, "set-toolbar") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-toolbar requires <file> <0|1>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            BOOL show = atoi(ARG(3)) != 0;
-            result = setShowToolbar(storePath, show);
-        }
-    } else if (strcmp(command, "set-sidebar") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-sidebar requires <file> <0|1>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            BOOL show = atoi(ARG(3)) != 0;
-            result = setShowSidebar(storePath, show);
-        }
-    } else if (strcmp(command, "set-pathbar") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-pathbar requires <file> <0|1>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            BOOL show = atoi(ARG(3)) != 0;
-            result = setShowPathBar(storePath, show);
-        }
-    } else if (strcmp(command, "set-statusbar") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-statusbar requires <file> <0|1>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            BOOL show = atoi(ARG(3)) != 0;
-            result = setShowStatusBar(storePath, show);
-        }
-    } else if (strcmp(command, "get-label") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: get-label requires <file> <filename>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            result = getLabelColor(storePath, filename);
-        }
-    } else if (strcmp(command, "set-label") == 0) {
-        if (ARGC_EFFECTIVE < 5) {
-            printf("Error: set-label requires <file> <filename> <color>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            NSString *color = [NSString stringWithUTF8String:ARG(4)];
-            result = setLabelColor(storePath, filename, color);
-        }
-    } else if (strcmp(command, "get-comment") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: get-comment requires <file> <filename>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            result = getComment(storePath, filename);
-        }
-    } else if (strcmp(command, "set-comment") == 0) {
-        if (ARGC_EFFECTIVE < 5) {
-            printf("Error: set-comment requires <file> <filename> <comment>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            NSString *comment = [NSString stringWithUTF8String:ARG(4)];
-            result = setComment(storePath, filename, comment);
-        }
-    } else if (strcmp(command, "get-column-width") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: get-column-width requires <file> <column>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *columnName = [NSString stringWithUTF8String:ARG(3)];
-            result = getColumnWidth(storePath, columnName);
-        }
-    } else if (strcmp(command, "set-column-width") == 0) {
-        if (ARGC_EFFECTIVE < 5) {
-            printf("Error: set-column-width requires <file> <column> <pixels>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *columnName = [NSString stringWithUTF8String:ARG(3)];
-            int width = atoi(ARG(4));
-            result = setColumnWidth(storePath, columnName, width);
-        }
-    } else if (strcmp(command, "get-column-visible") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: get-column-visible requires <file> <column>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *columnName = [NSString stringWithUTF8String:ARG(3)];
-            result = getColumnVisible(storePath, columnName);
-        }
-    } else if (strcmp(command, "set-column-visible") == 0) {
-        if (ARGC_EFFECTIVE < 5) {
-            printf("Error: set-column-visible requires <file> <column> <0|1>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *columnName = [NSString stringWithUTF8String:ARG(3)];
-            BOOL visible = atoi(ARG(4)) != 0;
-            result = setColumnVisible(storePath, columnName, visible);
-        }
-    } else if (strcmp(command, "get-relative-dates") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: get-relative-dates requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = getRelativeDates(storePath);
-        }
-    } else if (strcmp(command, "set-relative-dates") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: set-relative-dates requires <file> <0|1>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            BOOL show = atoi(ARG(3)) != 0;
-            result = setRelativeDates(storePath, show);
-        }
-    } else if (strcmp(command, "get") == 0 || strcmp(command, "get-field") == 0) {
-        if (ARGC_EFFECTIVE < 5) {
-            printf("Error: get requires <file> <filename> <code>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            NSString *code = [NSString stringWithUTF8String:ARG(4)];
-            result = getField(storePath, filename, code);
-        }
-    } else if (strcmp(command, "set") == 0 || strcmp(command, "set-field") == 0) {
-        if (ARGC_EFFECTIVE < 7) {
-            printf("Error: set requires <file> <filename> <code> <type> <value>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            NSString *code = [NSString stringWithUTF8String:ARG(4)];
-            NSString *type = [NSString stringWithUTF8String:ARG(5)];
-            NSString *value = [NSString stringWithUTF8String:ARG(6)];
-            result = setField(storePath, filename, code, type, value);
-        }
-    } else if (strcmp(command, "remove") == 0 || strcmp(command, "remove-field") == 0) {
-        if (ARGC_EFFECTIVE < 5) {
-            printf("Error: remove requires <file> <filename> <code>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            NSString *code = [NSString stringWithUTF8String:ARG(4)];
-            result = removeField(storePath, filename, code);
-        }
-    } else if (strcmp(command, "fields") == 0 || strcmp(command, "list-fields") == 0) {
-        if (ARGC_EFFECTIVE < 4) {
-            printf("Error: fields requires <file> <filename>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            NSString *filename = [NSString stringWithUTF8String:ARG(3)];
-            result = listFields(storePath, filename);
-        }
-    } else if (strcmp(command, "files") == 0 || strcmp(command, "list-files") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: files requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = listFiles(storePath);
-        }
-    } else if (strcmp(command, "validate") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: validate requires <file>\n");
-            result = 1;
-        } else {
-            NSString *storePath = [NSString stringWithUTF8String:ARG(2)];
-            result = validateFile(storePath);
-        }
-
-    } else if (strcmp(command, "info") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: info command requires path\n");
-            result = 1;
-        } else {
-            NSString *path = [NSString stringWithUTF8String:ARG(2)];
-            result = showInfo(path);
-        }
-    } else if (strcmp(command, "summary") == 0) {
-        if (ARGC_EFFECTIVE < 3) {
-            printf("Error: summary command requires directory path\n");
-            result = 1;
-        } else {
-            NSString *dirPath = [NSString stringWithUTF8String:ARG(2)];
-            result = showSummary(dirPath);
+            result = runCommand(entry, &ARG(2));
         }
     } else {
         // Check if single argument is a directory (shorthand for summary)
