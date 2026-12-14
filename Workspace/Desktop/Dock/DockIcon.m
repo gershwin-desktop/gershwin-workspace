@@ -509,8 +509,6 @@ DockLipLightGradient(void)
     isTrashIcon = value;
 
     if (isTrashIcon) {
-      NSArray *subNodes;
-      NSUInteger i, count;
 
       ASSIGN (icon, [fsnodeRep trashIconOfSize: ceil(icnBounds.size.width)]);
       ASSIGN (trashFullIcon, [fsnodeRep trashFullIconOfSize: ceil(icnBounds.size.width)]);
@@ -521,16 +519,7 @@ DockLipLightGradient(void)
         ASSIGN (ejectIcon, AUTORELEASE([[NSImage alloc] initWithContentsOfFile: ejectPath]));
       }
       
-      subNodes = [node subNodes];
-      count = [subNodes count];
-      
-      for (i = 0; i < [subNodes count]; i++) {
-        if ([[subNodes objectAtIndex: i] isReserved]) {
-          count --;
-        }
-      }
-      
-      [self setTrashFull: !(count == 0)];
+      [self updateTrashFull];
     
     } else {
       ASSIGN (icon, [self nodeIconOfSize: ceil(icnBounds.size.width)]);
@@ -542,6 +531,21 @@ DockLipLightGradient(void)
 {
   trashFull = value;
   [self setNeedsDisplay: YES];
+}
+
+/* Full while the trash holds anything but its reserved entries. */
+- (void)updateTrashFull
+{
+  NSEnumerator *e = [[node subNodes] objectEnumerator];
+  FSNode *sub;
+
+  while ((sub = [e nextObject]) != nil) {
+    if ([sub isReserved] == NO) {
+      [self setTrashFull: YES];
+      return;
+    }
+  }
+  [self setTrashFull: NO];
 }
 
 - (BOOL)isTrashIcon

@@ -142,6 +142,8 @@
 - (void)setTrashIcon:(BOOL)value;
 
 - (void)setTrashFull:(BOOL)value;
+/* Sets it from what the trash holds. */
+- (void)updateTrashFull;
 
 - (BOOL)isTrashIcon;
 

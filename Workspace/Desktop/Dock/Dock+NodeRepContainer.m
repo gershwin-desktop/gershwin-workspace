@@ -72,18 +72,25 @@
     }
     
     if ([basePath isEqual: trashPath]) {
-      NSArray *subNodes = [node subNodes];
-      NSUInteger count = [subNodes count];
-    
-      for (i = 0; i < [subNodes count]; i++) {
-        if ([[subNodes objectAtIndex: i] isReserved]) {
-          count --;
-        }
-      }
-      
-      if (count == 0) {
-        [icon setTrashFull: NO];
-      }
+      [icon updateTrashFull];
+    }
+  }
+}
+
+/* An application whose path went away leaves the Dock, unless it comes
+ * back within a second (a rename in place, an update). */
+- (void)checkRemovedAppsAtPaths:(NSArray *)paths
+{
+  NSEnumerator *e = [[NSArray arrayWithArray: icons] objectEnumerator];
+  DockIcon *icon;
+
+  while ((icon = [e nextObject]) != nil) {
+    if ([icon isSpecialIcon] == NO && [paths containsObject: [[icon node] path]]) {
+      [NSTimer scheduledTimerWithTimeInterval: 1.0
+                                       target: self
+                                     selector: @selector(checkRemovedApp:)
+                                     userInfo: icon
+                                      repeats: NO];
     }
   }
 }
@@ -93,123 +100,34 @@
   CREATE_AUTORELEASE_POOL(arp);
   NSString *event = [info objectForKey: @"event"];
   NSString *path = [info objectForKey: @"path"];
-    
-  if ([event isEqual: @"GWWatchedPathDeleted"])
-    {
-      NSUInteger i;
 
-      for (i = 0; i < [icons count]; i++) {
-	DockIcon *icon = [icons objectAtIndex: i];
-      
-	if ([icon isSpecialIcon] == NO) {
-	  FSNode *node = [icon node];
-        
-	  if ([path isEqual: [node path]]) {
-	    [NSTimer scheduledTimerWithTimeInterval: 1.0
-					     target: self
-					   selector: @selector(checkRemovedApp:)
-					   userInfo: icon
-					    repeats: NO];
-	  }
-	}
-      }
-    
+  if ([event isEqual: @"GWWatchedPathDeleted"]) {
+    [self checkRemovedAppsAtPaths: [NSArray arrayWithObject: path]];
+  } else if ([event isEqual: @"GWWatchedPathRenamed"]) {
+    /* A watched path was moved away. */
+    NSString *oldpath = [info objectForKey: @"oldpath"];
+
+    if (oldpath) {
+      [self checkRemovedAppsAtPaths: [NSArray arrayWithObject: oldpath]];
     }
-  else if ([event isEqual: @"GWWatchedPathRenamed"])
-    {
-      /* A watched path was moved away */
-      NSString *oldpath = [info objectForKey: @"oldpath"];
-      NSUInteger i;
+  } else if ([event isEqual: @"GWFileDeletedInWatchedDirectory"]) {
+    NSMutableArray *paths = [NSMutableArray array];
+    NSEnumerator *e = [[info objectForKey: @"files"] objectEnumerator];
+    NSString *fname;
 
-      if (oldpath)
-        {
-          for (i = 0; i < [icons count]; i++) {
-            DockIcon *icon = [icons objectAtIndex: i];
-          
-            if ([icon isSpecialIcon] == NO) {
-              FSNode *node = [icon node];
-              
-              if ([oldpath isEqual: [node path]]) {
-                [NSTimer scheduledTimerWithTimeInterval: 1.0
-                                                 target: self
-                                               selector: @selector(checkRemovedApp:)
-                                               userInfo: icon
-                                                repeats: NO];
-              }
-            }
-          }
-        }
+    while ((fname = [e nextObject]) != nil) {
+      [paths addObject: [path stringByAppendingPathComponent: fname]];
     }
-  else if ([event isEqual: @"GWFileDeletedInWatchedDirectory"])
-    {
-      NSArray *files = [info objectForKey: @"files"];
-      NSUInteger i;
-    
-      for (i = 0; i < [files count]; i++)
-	{
-	  NSString *fname = [files objectAtIndex: i];
-	  NSString *fullpath = [path stringByAppendingPathComponent: fname];
-	  int j;
-      
-	  for (j = 0; j < [icons count]; j++)
-	    {
-	      DockIcon *icon = [icons objectAtIndex:j];
-
-	      if ([icon isSpecialIcon] == NO) {
-		FSNode *node = [icon node];
-
-		if ([fullpath isEqual: [node path]])
-		  {
-		    [NSTimer scheduledTimerWithTimeInterval: 1.0
-						     target: self
-						   selector: @selector(checkRemovedApp:)
-						   userInfo: icon
-						    repeats: NO];
-		  }
-	      }
-	    }
-	}
-    
-      if ([path isEqual: [manager trashPath]])
-	{
-	  DockIcon *icon = [self trashIcon];
-	  FSNode *node = [icon node];
-	  NSArray *subNodes = [node subNodes];
-	  int count = [subNodes count];
-	  int i;
-
-	  for (i = 0; i < [subNodes count]; i++) {
-	    if ([[subNodes objectAtIndex: i] isReserved]) {
-	      count --;
-	    }
-	  }
-      
-	  if (count == 0) {
-	    [icon setTrashFull: NO];
-	  }
-	}
-    
+    [self checkRemovedAppsAtPaths: paths];
+    if ([path isEqual: [manager trashPath]]) {
+      [[self trashIcon] updateTrashFull];
     }
-  else if ([event isEqual: @"GWFileCreatedInWatchedDirectory"])
-    {
-      if ([path isEqual: [manager trashPath]])
-	{
-	  DockIcon *icon = [self trashIcon];
-	  FSNode *node = [icon node];
-	  NSArray *subNodes = [node subNodes];
-	  NSUInteger i;
-
-	  for (i = 0; i < [subNodes count]; i++)
-	    {
-	      if ([[subNodes objectAtIndex: i] isReserved] == NO)
-		{
-		  [icon setTrashFull: YES];
-		  break;
-		}
-	    }
-	}
+  } else if ([event isEqual: @"GWFileCreatedInWatchedDirectory"]) {
+    if ([path isEqual: [manager trashPath]]) {
+      [[self trashIcon] updateTrashFull];
     }
-  
+  }
+
   RELEASE (arp);
 }
 
