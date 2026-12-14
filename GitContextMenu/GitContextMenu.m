@@ -1925,14 +1925,13 @@
 }
 
 /* Single background thread: pops one repo at a time and computes it, so git
- * subprocesses never run in parallel.  A local pool is required because the
- * thread has no default pool. */
+ * subprocesses never run in parallel.  The thread has no default pool, and it
+ * never ends, so each round has a pool of its own. */
 - (void)recomputeWorker
 {
-  NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-
   while (1)
     {
+      NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
       NSString *repoRoot = nil;
 
       [recomputeCond lock];
@@ -1944,13 +1943,10 @@
       [recomputeQueue removeObjectAtIndex: 0];
       [recomputeCond unlock];
 
-      NSAutoreleasePool *inner = [[NSAutoreleasePool alloc] init];
       [self computeAndNotify: repoRoot];
-      [inner release];
       [repoRoot release];
+      [pool release];
     }
-
-  [pool release];
 }
 
 /* Runs on the worker thread: computes the count, caches it, and notifies the
