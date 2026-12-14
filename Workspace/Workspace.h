@@ -312,10 +312,6 @@
 //
 // Menu Operations
 //
-#if 0
-- (void)closeMainWin:(id)sender;
-#endif
-
 - (void)showInfo:(id)sender;
 
 - (void)showPreferences:(id)sender;

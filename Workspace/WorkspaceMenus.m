@@ -404,25 +404,6 @@ static void GWEndMenuBuilding(NSMenu *menu)
   [menuItem setTarget:self];
   [menuItem setKeyEquivalentModifierMask: NSCommandKeyMask | NSShiftKeyMask];
 
-  /*
-  [menu addItem:[NSMenuItem separatorItem]];
-
-  menuItem = [menu addItemWithTitle:_(@"History") action:NULL keyEquivalent:@""];
-  subMenu = GWNewMenuBeingBuilt ();
-  [menu setSubmenu: subMenu forItem: menuItem];
-  menuItem = [subMenu addItemWithTitle:_(@"Show History") action:@selector(showHistory:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Go backward") action:@selector(goBackwardInHistory:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  menuItem = [subMenu addItemWithTitle:_(@"Go forward") action:@selector(goForwardInHistory:) keyEquivalent:@""];
-  [menuItem setTarget:self];
-  
-  [menu addItem:[NSMenuItem separatorItem]];
-
-  menuItem = [menu addItemWithTitle:_(@"Check for disks") action:@selector(checkRemovableMedia:) keyEquivalent:@"E"];
-  [menuItem setTarget:self];
-  */
-
   // Window menu
   menuItem = [mainMenu addItemWithTitle:_(@"Window") action:NULL keyEquivalent:@""];
   windows = GWNewMenuBeingBuilt ();
