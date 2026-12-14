@@ -1128,24 +1128,29 @@ static BOOL GWProcessExists(pid_t pid)
   return NO;
 }
 
+/* The application a workspace notification of this session is about, nil
+ * when it comes from another session or is about one not launched here. */
+- (GWLaunchedApp *)_launchedAppOfNotification:(NSNotification *)notif
+{
+  NSDictionary *info = [notif userInfo];
+
+  if ([self _isSessionNotification: notif] == NO)
+    {
+      return nil;
+    }
+  return [self launchedAppWithPath: [info objectForKey: @"NSApplicationPath"]
+                           andName: [info objectForKey: @"NSApplicationName"]];
+}
+
 - (void)appDidResignActive:(NSNotification *)notif
 {
-  if ([self _isSessionNotification: notif] == NO) {
-    return;
-  }
-  NSDictionary *info = [notif userInfo];
-  NSString *name = [info objectForKey: @"NSApplicationName"];
-  NSString *path = [info objectForKey: @"NSApplicationPath"];
-  GWLaunchedApp *app = [self launchedAppWithPath: path andName: name];
-  
-  if (app) {
-    [app setActive: NO];
-    
-    if (app == activeApplication) {
+  GWLaunchedApp *app = [self _launchedAppOfNotification: notif];
+
+  [app setActive: NO];
+  if (app != nil && app == activeApplication)
+    {
       activeApplication = nil;
     }
-    
-  }
 }
 
 - (void)activateAppWithPath:(NSString *)path
@@ -1256,19 +1261,26 @@ static BOOL GWProcessExists(pid_t pid)
 
 - (void)appDidHide:(NSNotification *)notif
 {
-  if ([self _isSessionNotification: notif] == NO) {
-    return;
-  }
-  NSDictionary *info = [notif userInfo];
-  NSString *name = [info objectForKey: @"NSApplicationName"];
-  NSString *path = [info objectForKey: @"NSApplicationPath"];
-  GWLaunchedApp *app = [self launchedAppWithPath: path andName: name];
-  
-   
-  if (app) {
-    [app setHidden: YES];
-    [[dtopManager dock] appDidHide: path appName: name];
-  }
+  [self _launchedAppOfNotification: notif didHide: YES];
+}
+
+- (void)_launchedAppOfNotification:(NSNotification *)notif didHide:(BOOL)hidden
+{
+  GWLaunchedApp *app = [self _launchedAppOfNotification: notif];
+
+  if (app == nil)
+    {
+      return;
+    }
+  [app setHidden: hidden];
+  if (hidden)
+    {
+      [[dtopManager dock] appDidHide: [app path] appName: [app name]];
+    }
+  else
+    {
+      [[dtopManager dock] appDidUnhide: [app path] appName: [app name]];
+    }
 }
 
 /* Hide Others only reaches GNUstep applications, which hide themselves on
@@ -1310,18 +1322,7 @@ static BOOL GWProcessExists(pid_t pid)
 
 - (void)appDidUnhide:(NSNotification *)notif
 {
-  if ([self _isSessionNotification: notif] == NO) {
-    return;
-  }
-  NSDictionary *info = [notif userInfo];
-  NSString *name = [info objectForKey: @"NSApplicationName"];
-  NSString *path = [info objectForKey: @"NSApplicationPath"];
-  GWLaunchedApp *app = [self launchedAppWithPath: path andName: name];
-    
-  if (app) {
-    [app setHidden: NO];
-    [[dtopManager dock] appDidUnhide: path appName: name];
-  }
+  [self _launchedAppOfNotification: notif didHide: NO];
 }
 
 - (void)unhideAppWithPath:(NSString *)path
