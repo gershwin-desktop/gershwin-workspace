@@ -185,9 +185,11 @@ t_GWCommandWindow_TOOL_LIBS += -lgnustep-gui
 t_GWTerminationSignal_TOOL_LIBS += -lgnustep-gui
 t_GWTerminationSignal_OBJC_FILES += ../../Workspace/GWTerminationSignal.m
 
-# BlockDeviceInfo.m reads the mount table and finds lsblk through GWToolPath.m.
+# BlockDeviceInfo.m reads the mount table through GWVolumeID.m and finds
+# lsblk through GWToolPath.m.
 t_BlockDeviceFormattable_OBJC_FILES += ../../Workspace/ISOWrite/BlockDeviceInfo.m \
-	../../Workspace/GWToolPath.m
+	../../Workspace/GWToolPath.m ../../Workspace/FileViewer/GWVolumeID.m \
+	../../FSNode/FSNMountTable.m
 
 # VolumeManager.m is included whole; what it calls lives in these.
 t_VolumeManagerMountNotice_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeID.m \

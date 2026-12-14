@@ -6,6 +6,7 @@
 
 #import "BlockDeviceInfo.h"
 #import "../GWToolPath.h"
+#import "../FileViewer/GWVolumeID.h"
 #import <sys/stat.h>
 #ifndef _WIN32
 #import <sys/statvfs.h>
@@ -844,140 +845,53 @@ NSString *BlockDeviceSizeDescription(unsigned long long size)
 
 - (void)readMountedPartitions
 {
-#ifdef __linux__
-  /* Update mount status from /proc/mounts */
-  NSError *error = nil;
-  NSString *mounts = [NSString stringWithContentsOfFile:@"/proc/mounts"
-                                               encoding:NSUTF8StringEncoding
-                                                  error:&error];
-  if (error || !mounts) {
-    return;
-  }
-
-  NSArray *lines = [mounts componentsSeparatedByString:@"\n"];
+  NSArray *mounts = [GWVolumeID mountedFilesystems];
 
   for (PartitionInfo *part in _partitions) {
-    for (NSString *line in lines) {
-      NSArray *parts = [line componentsSeparatedByString:@" "];
-      if ([parts count] >= 2) {
-        NSString *device = [parts objectAtIndex:0];
-        NSString *mount = [parts objectAtIndex:1];
-        mount = [mount stringByReplacingOccurrencesOfString:@"\\040" withString:@" "];
-
-        if ([device isEqualToString:part.devicePath]) {
-          part.mountPoint = mount;
-          part.isMounted = YES;
-          break;
-        }
-      }
-    }
-  }
-#else
-  struct statfs *mntbuf = NULL;
-  int mntCount = getmntinfo(&mntbuf, MNT_NOWAIT);
-  if (mntCount <= 0 || !mntbuf) {
-    return;
-  }
-
-  for (PartitionInfo *part in _partitions) {
-    for (int i = 0; i < mntCount; i++) {
-      const char *fromC = mntbuf[i].f_mntfromname;
-      const char *toC = mntbuf[i].f_mntonname;
-      if (!fromC || !toC) {
-        continue;
-      }
-      NSString *from = [NSString stringWithUTF8String:fromC];
-      if (from && [from isEqualToString:part.devicePath]) {
-        NSString *to = [NSString stringWithUTF8String:toC];
-        part.mountPoint = to;
+    for (NSDictionary *entry in mounts) {
+      if ([[entry objectForKey:@"source"] isEqualToString:part.devicePath]) {
+        part.mountPoint = [entry objectForKey:@"mountPoint"];
         part.isMounted = YES;
         break;
       }
     }
   }
-#endif
+}
+
+/* Whether device, a partition or the disk itself, lies on this disk. */
+- (BOOL)holdsDevice:(NSString *)device
+{
+  NSString *parent = [[self class] parentDeviceForPartition:device];
+
+  return [parent isEqualToString:_devicePath] || [device hasPrefix:_devicePath]
+         || [device hasPrefix:[NSString stringWithFormat:@"/dev/%@", _deviceName]];
 }
 
 - (void)checkSystemDisk
 {
-  /* Check if this device contains / or /boot */
+  /* The disk holding / or /boot, or swap, is never written over. */
   _isSystemDisk = NO;
 
-#ifdef __linux__
-  NSError *error = nil;
-  NSString *mounts = [NSString stringWithContentsOfFile:@"/proc/mounts"
-                                               encoding:NSUTF8StringEncoding
-                                                  error:&error];
-  if (error || !mounts) {
-    return;
-  }
+  for (NSDictionary *entry in [GWVolumeID mountedFilesystems]) {
+    NSString *mount = [entry objectForKey:@"mountPoint"];
 
-  NSArray *lines = [mounts componentsSeparatedByString:@"\n"];
-
-  for (NSString *line in lines) {
-    NSArray *parts = [line componentsSeparatedByString:@" "];
-    if ([parts count] >= 2) {
-      NSString *device = [parts objectAtIndex:0];
-      NSString *mount = [parts objectAtIndex:1];
-
-      /* Check if device belongs to this block device */
-      if ([device hasPrefix:_devicePath] ||
-          [device hasPrefix:[NSString stringWithFormat:@"/dev/%@", _deviceName]]) {
-        if ([mount isEqualToString:@"/"] || [mount isEqualToString:@"/boot"] ||
-            [mount hasPrefix:@"/boot/"]) {
-          _isSystemDisk = YES;
-          return;
-        }
-      }
+    if (([mount isEqualToString:@"/"] || [mount isEqualToString:@"/boot"]
+         || [mount hasPrefix:@"/boot/"])
+        && [self holdsDevice:[entry objectForKey:@"source"]]) {
+      _isSystemDisk = YES;
+      return;
     }
   }
 
-  /* Also check /proc/swaps for swap partitions on this device */
+#ifdef __linux__
   NSString *swaps = [NSString stringWithContentsOfFile:@"/proc/swaps"
                                               encoding:NSUTF8StringEncoding
                                                  error:nil];
-  if (swaps) {
-    NSArray *swapLines = [swaps componentsSeparatedByString:@"\n"];
-    for (NSString *line in swapLines) {
-      if ([line hasPrefix:_devicePath] ||
-          [line hasPrefix:[NSString stringWithFormat:@"/dev/%@", _deviceName]]) {
-        _isSystemDisk = YES;
-        return;
-      }
-    }
-  }
-#else
-  struct statfs *mntbuf = NULL;
-  int mntCount = getmntinfo(&mntbuf, MNT_NOWAIT);
-  if (mntCount <= 0 || !mntbuf) {
-    return;
-  }
-
-  for (int i = 0; i < mntCount; i++) {
-    const char *fromC = mntbuf[i].f_mntfromname;
-    const char *toC = mntbuf[i].f_mntonname;
-    if (!fromC || !toC) {
-      continue;
-    }
-
-    NSString *device = [NSString stringWithUTF8String:fromC];
-    NSString *mount = [NSString stringWithUTF8String:toC];
-    if (!device || !mount) {
-      continue;
-    }
-
-    NSString *parent = [[self class] parentDeviceForPartition:device];
-    BOOL belongs = (parent && [parent isEqualToString:_devicePath]);
-    if (!belongs) {
-      /* Some mounts may already be on the raw device (unusual), accept prefix match too. */
-      belongs = ([device hasPrefix:_devicePath] || [device hasPrefix:[NSString stringWithFormat:@"/dev/%@", _deviceName]]);
-    }
-
-    if (belongs) {
-      if ([mount isEqualToString:@"/"] || [mount isEqualToString:@"/boot"] || [mount hasPrefix:@"/boot/"]) {
-        _isSystemDisk = YES;
-        return;
-      }
+  for (NSString *line in [swaps componentsSeparatedByString:@"\n"]) {
+    if ([line hasPrefix:_devicePath] ||
+        [line hasPrefix:[NSString stringWithFormat:@"/dev/%@", _deviceName]]) {
+      _isSystemDisk = YES;
+      return;
     }
   }
 #endif
