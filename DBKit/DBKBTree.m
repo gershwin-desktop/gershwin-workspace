@@ -526,6 +526,17 @@ NSRecursiveLock *dbkbtree_lock = nil;
   return NO;
 }
 
+- (BOOL)siblingCanLend:(DBKBTreeNode *)sibling
+{
+  if (sibling == nil) {
+    return NO;
+  }
+  if ([sibling isLoaded] == NO) {
+    [sibling loadNodeData];
+  }
+  return [[sibling keys] count] > minkeys;
+}
+
 - (BOOL)deleteKey:(id)key
           atIndex:(NSUInteger)index
            ofNode:(DBKBTreeNode *)node
@@ -555,73 +566,28 @@ NSRecursiveLock *dbkbtree_lock = nil;
 
   while ([[chknode keys] count] < minkeys) {
     DBKBTreeNode *chkparent = [chknode parent];
-    
-    if (chkparent) {
-      int chkind = [chkparent indexOfSubnode: chknode];
-      DBKBTreeNode *sibling;
-      
-      if (chkind == 0) { 
-        sibling = [chknode rightSibling];
-        
-        if (sibling && ([sibling isLoaded] == NO)) {
-          [sibling loadNodeData];
-        }
-      
-        if (sibling && ([[sibling keys] count] > minkeys)) {
-          [chknode borrowFromRightSibling: sibling];
-        } else {
-          [chknode mergeWithBestSibling];
-        }
-      } else if (chkind == ([[chkparent subnodes] count] - 1)) {
-        sibling = [chknode leftSibling];
+    NSUInteger chkind;
+    DBKBTreeNode *left;
+    DBKBTreeNode *right;
 
-        if (sibling && ([sibling isLoaded] == NO)) {
-          [sibling loadNodeData];
-        }
-      
-        if (sibling && ([[sibling keys] count] > minkeys)) {
-          [chknode borrowFromLeftSibling: sibling];
-        } else {
-          [chknode mergeWithBestSibling];
-        }
-
-      } else {
-        BOOL borrowed = NO;
-        
-        sibling = [chknode leftSibling];
-
-        if (sibling && ([sibling isLoaded] == NO)) {
-          [sibling loadNodeData];
-        }
-
-        if (sibling && ([[sibling keys] count] > minkeys)) {
-          [chknode borrowFromLeftSibling: sibling];
-          borrowed = YES;
-          
-        } else {
-          sibling = [chknode rightSibling];
-
-          if (sibling && ([sibling isLoaded] == NO)) {
-            [sibling loadNodeData];
-          }
-          
-          if (sibling && ([[sibling keys] count] > minkeys)) {
-            [chknode borrowFromRightSibling: sibling];
-            borrowed = YES;
-          }
-        }
-        
-        if (borrowed == NO) {
-          [chknode mergeWithBestSibling];
-        }
-      }
-
-      chknode = chkparent;
-      chkparent = [chknode parent];
-      
-    } else {
+    if (chkparent == nil) {
       break;
-    }    
+    }
+    /* Borrow a key from the left sibling, else from the right one, and
+     * merge with a sibling when neither can spare one; the parent may then
+     * be short of keys in turn. */
+    chkind = [chkparent indexOfSubnode: chknode];
+    left = (chkind > 0) ? [chknode leftSibling] : nil;
+    right = (chkind + 1 < [[chkparent subnodes] count]) ? [chknode rightSibling] : nil;
+
+    if ([self siblingCanLend: left]) {
+      [chknode borrowFromLeftSibling: left];
+    } else if ([self siblingCanLend: right]) {
+      [chknode borrowFromRightSibling: right];
+    } else {
+      [chknode mergeWithBestSibling];
+    }
+    chknode = chkparent;
   }
   
   return YES;
