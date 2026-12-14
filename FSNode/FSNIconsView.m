@@ -2869,29 +2869,17 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 /* Selects exactly the icons whose paths are in the set. */
 - (void)selectRepsWithPaths:(NSSet *)paths
 {
-  NSUInteger i;
+  NSMutableArray *chosen = [NSMutableArray array];
+  FSNIcon *icon;
 
-  selectionMask = NSSingleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  [self unselectOtherReps: nil];
-
-  selectionMask = FSNMultipleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  for (i = 0; i < [icons count]; i++)
+  for (icon in icons)
     {
-      FSNIcon *icon = [icons objectAtIndex: i];
-
       if ([paths containsObject: [[icon node] path]])
         {
-          [icon select];
+          [chosen addObject: icon];
         }
     }
-
-  selectionMask = NSSingleSelectionMask;
-
-  [self selectionDidChange];
+  [self selectReps: chosen];
 }
 
 /* -removeRepOfSubnodePath: for many paths: the icons are found in one pass
@@ -3628,6 +3616,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 }
 
+/* Replaces the selection with reps.  While the selection is being made
+   (FSNCreatingSelectionMask) selecting an icon does not report it; the
+   change is reported once at the end. */
 - (void)selectReps:(NSArray *)reps
 {
   NSUInteger i;
@@ -3662,29 +3653,17 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (void)selectAll
 {
-  NSUInteger i;
+  NSMutableArray *chosen = [NSMutableArray array];
+  FSNIcon *icon;
 
-  selectionMask = NSSingleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  [self unselectOtherReps: nil];
-
-  selectionMask = FSNMultipleSelectionMask;
-  selectionMask |= FSNCreatingSelectionMask;
-
-  for (i = 0; i < [icons count]; i++)
+  for (icon in icons)
     {
-      FSNIcon *icon = [icons objectAtIndex: i];
-      FSNode *inode = [icon node];
-
-      if ([inode isReserved] == NO) {
-	[icon select];
-      }
+      if ([[icon node] isReserved] == NO)
+        {
+          [chosen addObject: icon];
+        }
     }
-
-  selectionMask = NSSingleSelectionMask;
-
-  [self selectionDidChange];
+  [self selectReps: chosen];
 }
 
 - (void)selectAll:(id)sender
