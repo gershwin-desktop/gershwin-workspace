@@ -418,120 +418,91 @@ static NSString *firstAltSpaceCombo(NSDictionary *shortcuts)
     XFlush(display);
 }
 
+/* The key and the modifiers a combo such as "alt+space" names; NO when it
+ * names no key this display has. */
+- (BOOL)getKeyCode:(KeyCode *)keycode
+         modifiers:(unsigned int *)modifiers
+          forCombo:(NSString *)keyCombo
+{
+  NSArray *parts = parseKeyCombo(keyCombo);
+  KeySym keysym;
+
+  if ([parts count] < 1) {
+    return NO;
+  }
+  keysym = keysymFromName([parts lastObject]);
+  if (keysym == NoSymbol) {
+    return NO;
+  }
+  *keycode = XKeysymToKeycode(display, keysym);
+  *modifiers = modifierMaskFromParts(parts);
+  return (*keycode != 0);
+}
+
+/* Grabs or releases a key on window with modifiers, whichever of Num Lock,
+ * Caps Lock and Scroll Lock is on: X matches the lock modifiers too. */
+- (void)setKey:(KeyCode)keycode
+     modifiers:(unsigned int)modifiers
+       grabbed:(BOOL)grab
+      inWindow:(Window)window
+     ofDisplay:(Display *)dpy
+{
+  unsigned int locks[] = { numlock_mask, capslock_mask, scrolllock_mask };
+  unsigned int combination;
+
+  for (combination = 0; combination < 8; combination++) {
+    unsigned int mods = modifiers;
+    unsigned int i;
+
+    for (i = 0; i < 3; i++) {
+      if (combination & (1u << i)) {
+        mods |= locks[i];
+      }
+    }
+    if (grab) {
+      XGrabKey(dpy, keycode, mods, window, True, GrabModeAsync, GrabModeAsync);
+    } else {
+      XUngrabKey(dpy, keycode, mods, window);
+    }
+  }
+}
+
 - (BOOL)grabKeyCombo:(NSString *)keyCombo
 {
-    NSArray *parts = parseKeyCombo(keyCombo);
-    if (!parts || [parts count] < 1) return NO;
-    
-    unsigned int modifier = modifierMaskFromParts(parts);
-    NSString *keyString = nil;
-    
-    keyString = [parts objectAtIndex:[parts count] - 1];
-    KeySym keysym = keysymFromName(keyString);
-    if (keysym == NoSymbol) {
-        return NO;
-    }
-    
-    KeyCode keycode = XKeysymToKeycode(display, keysym);
-    if (keycode == 0) {
-        return NO;
-    }
-    
-    // Grab the key with all lock key variations
-    unsigned int modifiers[] = {
-        modifier,
-        modifier | numlock_mask,
-        modifier | capslock_mask,
-        modifier | numlock_mask | capslock_mask,
-        modifier | scrolllock_mask,
-        modifier | numlock_mask | scrolllock_mask,
-        modifier | capslock_mask | scrolllock_mask,
-        modifier | numlock_mask | capslock_mask | scrolllock_mask
-    };
-    
-    for (int i = 0; i < 8; i++) {
-        XGrabKey(display, keycode, modifiers[i], rootWindow, True, GrabModeAsync, GrabModeAsync);
-    }
-    
-    
-    return YES;
+  KeyCode keycode;
+  unsigned int modifier;
+
+  if ([self getKeyCode: &keycode modifiers: &modifier forCombo: keyCombo] == NO) {
+    return NO;
+  }
+  [self setKey: keycode modifiers: modifier grabbed: YES inWindow: rootWindow ofDisplay: display];
+  return YES;
 }
 
 - (void)ungrabKeyCombo:(NSString *)keyCombo
 {
-    // Never ungrab the Alt-Space global shortcut once it has been registered
-    if (isAltSpaceCombo(keyCombo)) {
-        return;
-    }
+  KeyCode keycode;
+  unsigned int modifier;
 
-    NSArray *parts = parseKeyCombo(keyCombo);
-    if (!parts || [parts count] < 1) {
-        return;
-    }
-    
-    unsigned int modifier = modifierMaskFromParts(parts);
-    NSString *keyString = nil;
-    
-    // Last part is the key
-    if ([parts count] > 0) {
-        keyString = [parts objectAtIndex:[parts count] - 1];
-    }
-    
-    if (!keyString) {
-        return;
-    }
-    
-    KeySym keysym = keysymFromName(keyString);
-    if (keysym == NoSymbol) {
-        return;
-    }
-    
-    int keycode = XKeysymToKeycode(display, keysym);
-    if (keycode == 0) {
-        return;
-    }
-    
-    // Ungrab the key with all lock key variations
-    unsigned int modifiers[] = {
-        modifier,
-        modifier | numlock_mask,
-        modifier | capslock_mask,
-        modifier | numlock_mask | capslock_mask,
-        modifier | scrolllock_mask,
-        modifier | numlock_mask | scrolllock_mask,
-        modifier | capslock_mask | scrolllock_mask,
-        modifier | numlock_mask | capslock_mask | scrolllock_mask
-    };
-    
-    for (int i = 0; i < 8; i++) {
-        XUngrabKey(display, keycode, modifiers[i], rootWindow);
-    }
-    
+  // Never ungrab the Alt-Space global shortcut once it has been registered
+  if (isAltSpaceCombo(keyCombo)
+      || [self getKeyCode: &keycode modifiers: &modifier forCombo: keyCombo] == NO) {
+    return;
+  }
+  [self setKey: keycode modifiers: modifier grabbed: NO inWindow: rootWindow ofDisplay: display];
 }
 
 - (BOOL)matchesEvent:(XKeyEvent *)keyEvent withKeyCombo:(NSString *)keyCombo
 {
-    NSArray *parts = parseKeyCombo(keyCombo);
-    if (!parts || [parts count] < 1) return NO;
-    
-    unsigned int modifier = modifierMaskFromParts(parts);
-    NSString *keyString = nil;
-    
-    keyString = [parts objectAtIndex:[parts count] - 1];
-    KeySym keysym = keysymFromName(keyString);
-    if (keysym == NoSymbol) return NO;
-    
-    KeyCode keycode = XKeysymToKeycode(display, keysym);
-    if (keycode == 0) return NO;
-    
-    // Check if keycode matches
-    if (keyEvent->keycode != keycode) return NO;
-    
-    // Check if modifiers match (ignoring lock keys)
-    unsigned int eventMods = keyEvent->state & ~(numlock_mask | capslock_mask | scrolllock_mask);
-    if (eventMods != modifier) return NO;
-    
-    return YES;
+  KeyCode keycode;
+  unsigned int modifier;
+
+  if ([self getKeyCode: &keycode modifiers: &modifier forCombo: keyCombo] == NO) {
+    return NO;
+  }
+  /* The lock keys do not change which shortcut a key is. */
+  return (keyEvent->keycode == keycode)
+    && ((keyEvent->state & ~(numlock_mask | capslock_mask | scrolllock_mask)) == modifier);
 }
 
 - (BOOL)setupEventProcessing
@@ -883,16 +854,6 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
     // Install temporary error handler to catch BadAccess from XGrabKey
     XErrorHandler old_handler = XSetErrorHandler(GWX11GrabErrorHandler);
 
-    unsigned int modifiers[] = {
-        closeWindowModifier,
-        closeWindowModifier | numlock_mask,
-        closeWindowModifier | capslock_mask,
-        closeWindowModifier | numlock_mask | capslock_mask,
-        closeWindowModifier | scrolllock_mask,
-        closeWindowModifier | numlock_mask | scrolllock_mask,
-        closeWindowModifier | capslock_mask | scrolllock_mask,
-        closeWindowModifier | numlock_mask | capslock_mask | scrolllock_mask
-    };
 
     // Grab on each application window using the MAIN display connection.
     // With owner_events=True: the event is delivered normally through the
@@ -915,10 +876,11 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
         if (xwindow == 0)
             continue;
         
-        for (int i = 0; i < 8; i++) {
-            XGrabKey(appDisplay, closeWindowKeyCode, modifiers[i], xwindow,
-                     True, GrabModeAsync, GrabModeAsync);
-        }
+        [self setKey: closeWindowKeyCode
+           modifiers: closeWindowModifier
+             grabbed: YES
+            inWindow: xwindow
+           ofDisplay: appDisplay];
     }
     
     XSync(appDisplay, False);
@@ -937,16 +899,6 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
     Display *appDisplay = (Display *)[server serverDevice];
     if (!appDisplay) return;
 
-    unsigned int modifiers[] = {
-        closeWindowModifier,
-        closeWindowModifier | numlock_mask,
-        closeWindowModifier | capslock_mask,
-        closeWindowModifier | numlock_mask | capslock_mask,
-        closeWindowModifier | scrolllock_mask,
-        closeWindowModifier | numlock_mask | scrolllock_mask,
-        closeWindowModifier | capslock_mask | scrolllock_mask,
-        closeWindowModifier | numlock_mask | capslock_mask | scrolllock_mask
-    };
 
     // Ungrab from all application windows
     NSArray *appWindows = [NSApp windows];
@@ -960,9 +912,11 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
         if (xwindow == 0)
             continue;
         
-        for (int i = 0; i < 8; i++) {
-            XUngrabKey(appDisplay, closeWindowKeyCode, modifiers[i], xwindow);
-        }
+        [self setKey: closeWindowKeyCode
+           modifiers: closeWindowModifier
+             grabbed: NO
+            inWindow: xwindow
+           ofDisplay: appDisplay];
     }
 
     closeWindowKeyCode = 0;
