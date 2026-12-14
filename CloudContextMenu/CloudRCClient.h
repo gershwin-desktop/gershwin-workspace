@@ -55,7 +55,7 @@ typedef enum {
   CloudStorageMega,
   CloudStorageSeafile,
   CloudStorageBox,
-  CloudStoragepCloud,
+  CloudStoragePCloud,
   CloudStorageYandex
 } CloudStorageKind;
 
