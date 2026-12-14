@@ -30,17 +30,12 @@
     return nil;
   }
 
-  NSString *partitionPath = [BlockDeviceInfo devicePathForMountPoint:mountPoint];
-  if (!partitionPath || [partitionPath length] == 0) {
+  NSString *devicePath = [BlockDeviceInfo wholeDevicePathForMountPoint:mountPoint];
+  if ([devicePath length] == 0) {
     if (errorMessage) {
       *errorMessage = NSLocalizedString(@"Cannot determine device for the selected mount point.", @"");
     }
     return nil;
-  }
-
-  NSString *devicePath = [BlockDeviceInfo parentDeviceForPartition:partitionPath];
-  if (!devicePath) {
-    devicePath = partitionPath;
   }
 
   BlockDeviceInfo *deviceInfo = [BlockDeviceInfo infoForDevicePath:devicePath];
