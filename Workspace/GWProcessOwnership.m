@@ -346,7 +346,12 @@ static NSString *GWExecutableFromArguments(pid_t pid)
   }
 #elif defined(__FreeBSD__) || defined(__NetBSD__)
   {
+    /* Both kernels report the path, but they order the name differently. */
+#if defined(__FreeBSD__)
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PATHNAME, pid};
+#else
     int mib[4] = {CTL_KERN, KERN_PROC_ARGS, pid, KERN_PROC_PATHNAME};
+#endif
     char resolved[PATH_MAX];
     size_t size = sizeof(resolved);
 
