@@ -44,27 +44,6 @@ static inline BOOL VMPathIsActiveMountPoint(NSString *mountPoint)
 }
 
 /**
- * Result object for mount operations
- */
-@interface VolumeMountResult : NSObject
-{
-  BOOL success;
-  NSString *mountPoint;
-  NSString *errorMessage;
-  int processId;
-}
-
-@property (nonatomic, assign) BOOL success;
-@property (nonatomic, copy) NSString *mountPoint;
-@property (nonatomic, copy) NSString *errorMessage;
-@property (nonatomic, assign) int processId;
-
-+ (VolumeMountResult *)successWithPath:(NSString *)path pid:(int)pid;
-+ (VolumeMountResult *)failureWithError:(NSString *)error;
-
-@end
-
-/**
  * VolumeManager handles mounting and unmounting of disk images and archives
  */
 @interface VolumeManager : NSObject

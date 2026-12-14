@@ -43,36 +43,6 @@ static int gw_stub_kill(int pid, int sig)
 
 static VolumeManager *sharedInstance = nil;
 
-@implementation VolumeMountResult
-
-@synthesize success, mountPoint, errorMessage, processId;
-
-+ (VolumeMountResult *)successWithPath:(NSString *)path pid:(int)pid
-{
-  VolumeMountResult *result = [[VolumeMountResult alloc] init];
-  result.success = YES;
-  result.mountPoint = path;
-  result.processId = pid;
-  return [result autorelease];
-}
-
-+ (VolumeMountResult *)failureWithError:(NSString *)error
-{
-  VolumeMountResult *result = [[VolumeMountResult alloc] init];
-  result.success = NO;
-  result.errorMessage = error;
-  return [result autorelease];
-}
-
-- (void)dealloc
-{
-  [mountPoint release];
-  [errorMessage release];
-  [super dealloc];
-}
-
-@end
-
 @implementation VolumeManager
 
 + (VolumeManager *)sharedManager
