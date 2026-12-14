@@ -8,6 +8,39 @@
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "DBKit/DBKDaemon.h"
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+@protocol DBKDaemonTestProtocol
+- (NSUInteger)length;
+@end
+
+/* Strings travel by copy; a daemon's root is reached through a proxy. */
+@interface TestRoot : NSObject <DBKDaemonTestProtocol>
+@end
+
+@implementation TestRoot
+- (NSUInteger)length
+{
+  return 4;
+}
+@end
+
+@interface DeathWatcher : NSObject
+{
+@public
+  int deaths;
+}
+- (void)died:(NSNotification *)notif;
+@end
+
+@implementation DeathWatcher
+- (void)died:(NSNotification *)notif
+{
+  deaths++;
+}
+@end
 
 int
 main(int argc, char **argv)
@@ -51,6 +84,54 @@ main(int argc, char **argv)
 	   "and it is not waited for");
     }
   END_SET("connecting to a daemon")
+
+  START_SET("attaching to a daemon")
+    {
+      NSString *name = [NSString stringWithFormat: @"dbkdaemon_a_%d", (int)getpid()];
+      DeathWatcher *watcher = [DeathWatcher new];
+      id proxy = nil;
+      int tries;
+      /* A daemon in this process would hand out the object itself, not a
+         proxy, so it runs in a child. */
+      pid_t child = fork();
+
+      if (child == 0)
+        {
+          NSConnection *service = [NSConnection new];
+
+          [service setRootObject: [TestRoot new]];
+          if ([service registerName: name] == NO)
+            {
+              _exit(1);
+            }
+          [[NSRunLoop currentRunLoop]
+            runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 20]];
+          _exit(0);
+        }
+      for (tries = 0; tries < 50 && proxy == nil; tries++)
+        {
+          usleep(100000);
+          if ([NSConnection rootProxyForConnectionWithRegisteredName: name
+                                                                host: @""] != nil)
+            {
+              proxy = DBKAttachToDaemon(name, nil, @protocol(DBKDaemonTestProtocol),
+                                        watcher, @selector(died:));
+            }
+        }
+      PASS(proxy != nil && [proxy length] == 4, "an attached daemon answers");
+      [[proxy connectionForProxy] invalidate];
+      PASS(watcher->deaths == 1, "the observer hears when its connection dies");
+      [[NSNotificationCenter defaultCenter] removeObserver: watcher];
+      [proxy release];
+      kill(child, SIGKILL);
+      waitpid(child, NULL, 0);
+      PASS(DBKAttachToDaemon(@"dbkdaemon_t_no_such_tool", nil,
+                             @protocol(DBKDaemonTestProtocol), watcher,
+                             @selector(died:)) == nil,
+           "no daemon, nothing attached");
+      [watcher release];
+    }
+  END_SET("attaching to a daemon")
 
   [arp release];
   return 0;

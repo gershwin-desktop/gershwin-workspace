@@ -292,17 +292,8 @@
 - (void)connectDDBd
 {
   if (ddbd == nil) {
-    ddbd = DBKConnectToDaemon(@"ddbd", nil);
-    if (ddbd) {
-      RETAIN (ddbd);
-      [ddbd setProtocolForProxy: @protocol(DDBdProtocol)];
-    
-      [[NSNotificationCenter defaultCenter] addObserver: self
-					       selector: @selector(ddbdConnectionDidDie:)
-		                     		   name: NSConnectionDidDieNotification
-		                   		 object: [ddbd connectionForProxy]];
-                       
-    }
+    ddbd = DBKAttachToDaemon(@"ddbd", nil, @protocol(DDBdProtocol), self,
+                             @selector(ddbdConnectionDidDie:));
   }
 }
 

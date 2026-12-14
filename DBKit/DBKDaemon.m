@@ -98,3 +98,20 @@ id DBKConnectToDaemon(NSString *name, NSArray *arguments)
     }
   return proxy;
 }
+
+id DBKAttachToDaemon(NSString *name, NSArray *arguments, Protocol *protocol,
+                     id observer, SEL diedSelector)
+{
+  id proxy = DBKConnectToDaemon(name, arguments);
+
+  if (proxy == nil)
+    {
+      return nil;
+    }
+  [proxy setProtocolForProxy: protocol];
+  [[NSNotificationCenter defaultCenter] addObserver: observer
+                                           selector: diedSelector
+                                               name: NSConnectionDidDieNotification
+                                             object: [proxy connectionForProxy]];
+  return [proxy retain];
+}

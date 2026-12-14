@@ -26,4 +26,10 @@ void DBKRunDaemon(const char *name, Class daemonClass) __attribute__((noreturn))
  * seconds.  Returns nil when the tool is not installed or does not come up. */
 id DBKConnectToDaemon(NSString *name, NSArray *arguments);
 
+/* DBKConnectToDaemon, then the proxy speaks `protocol` and `observer` gets
+ * `diedSelector` with the NSConnectionDidDieNotification of its
+ * connection.  The proxy comes back retained, for the caller to keep. */
+id DBKAttachToDaemon(NSString *name, NSArray *arguments, Protocol *protocol,
+                     id observer, SEL diedSelector);
+
 #endif

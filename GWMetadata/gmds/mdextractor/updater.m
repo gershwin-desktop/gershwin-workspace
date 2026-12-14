@@ -564,21 +564,11 @@ do { \
 - (void)connectFSWatcher:(id)sender
 {
   if (fswatcher == nil) {
-    fswatcher = DBKConnectToDaemon(@"fswatcher",
-                                   [NSArray arrayWithObjects: @"--daemon", @"--auto", nil]);
-    if (fswatcher)
-    {
-      RETAIN (fswatcher);
-      [fswatcher setProtocolForProxy: @protocol(FSWatcherProtocol)];
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(fswatcherConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [fswatcher connectionForProxy]];
-                       
-	    [fswatcher registerClient: (id <FSWClientProtocol>)self 
-                isGlobalWatcher: YES];
-    }
+    fswatcher = DBKAttachToDaemon(@"fswatcher",
+                                  [NSArray arrayWithObjects: @"--daemon", @"--auto", nil],
+                                  @protocol(FSWatcherProtocol), self,
+                                  @selector(fswatcherConnectionDidDie:));
+    [fswatcher registerClient: (id <FSWClientProtocol>)self isGlobalWatcher: YES];
   }
 }
 
@@ -621,16 +611,8 @@ do { \
 - (void)connectDDBd
 {
   if (ddbd == nil) {
-    ddbd = DBKConnectToDaemon(@"ddbd", nil);
-    if (ddbd) {
-      RETAIN (ddbd);
-      [ddbd setProtocolForProxy: @protocol(DDBdProtocol)];
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(ddbdConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [ddbd connectionForProxy]];
-    }
+    ddbd = DBKAttachToDaemon(@"ddbd", nil, @protocol(DDBdProtocol), self,
+                             @selector(ddbdConnectionDidDie:));
   }
 }
 

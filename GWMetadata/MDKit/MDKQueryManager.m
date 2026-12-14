@@ -238,19 +238,9 @@ static MDKQueryManager *queryManager = nil;
 - (void)connectGMDs
 {
   if (gmds == nil) {
-    gmds = DBKConnectToDaemon(@"gmds", nil);
-    if (gmds) {
-      RETAIN (gmds);
-      [gmds setProtocolForProxy: @protocol(GMDSProtocol)];
-    
-	    [[NSNotificationCenter defaultCenter] addObserver: self
-	                   selector: @selector(gmdsConnectionDidDie:)
-		                     name: NSConnectionDidDieNotification
-		                   object: [gmds connectionForProxy]];
-
-      [gmds registerClient: self];                              
-                       
-    }
+    gmds = DBKAttachToDaemon(@"gmds", nil, @protocol(GMDSProtocol), self,
+                             @selector(gmdsConnectionDidDie:));
+    [gmds registerClient: self];
   }  
 }
 
