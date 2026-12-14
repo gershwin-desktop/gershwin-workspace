@@ -64,6 +64,7 @@ FSNode_HEADER_FILES = \
          FSNBoundedCache.h \
          FSNAuthorization.h \
          FSNFunctions.h \
+         FSNBitmap.h \
          FSNMountTable.h \
          FSNKindNames.h \
          FSNTextCell.h \

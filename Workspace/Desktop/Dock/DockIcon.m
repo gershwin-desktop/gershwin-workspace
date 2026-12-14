@@ -34,6 +34,7 @@
 #import "GWDesktopManager.h"
 #import "Workspace.h"
 #import "FSNFunctions.h"
+#import "FSNBitmap.h"
 #import "FSNAliasIcon.h"
 #import "FSNAuthorization.h"
 #import "X11AppSupport.h"
@@ -359,18 +360,7 @@ DockMakeReflection(NSImage *image, int width, int height, CGFloat artBottom)
   span = sh * DOCK_REFLECTION_SOURCE_SHARE;
   foot = (NSInteger)floor(sh * artBottom);
 
-  dst = [[NSBitmapImageRep alloc]
-          initWithBitmapDataPlanes: NULL
-                        pixelsWide: width
-                        pixelsHigh: height
-                     bitsPerSample: 8
-                   samplesPerPixel: 4
-                          hasAlpha: YES
-                          isPlanar: NO
-                    colorSpaceName: NSDeviceRGBColorSpace
-                      bitmapFormat: NSAlphaNonpremultipliedBitmapFormat
-                       bytesPerRow: width * 4
-                      bitsPerPixel: 32];
+  dst = FSNRGBABitmap(width, height, NO);
   out = [dst bitmapData];
 
   for (y = 0; y < height; y++)
@@ -428,7 +418,6 @@ DockMakeReflection(NSImage *image, int width, int height, CGFloat artBottom)
 
   result = [[NSImage alloc] initWithSize: NSMakeSize(width, height)];
   [result addRepresentation: dst];
-  RELEASE (dst);
   return AUTORELEASE (result);
 }
 

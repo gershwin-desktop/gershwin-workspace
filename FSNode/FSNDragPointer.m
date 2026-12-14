@@ -5,6 +5,7 @@
  */
 
 #import "FSNDragPointer.h"
+#import "FSNBitmap.h"
 #import <GNUstepGUI/GSDisplayServer.h>
 
 #include <math.h>
@@ -44,16 +45,7 @@ static NSImage *FSNThemePointerImage(NSPoint *hotSpot)
     return nil;
   }
 
-  rep = AUTORELEASE([[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
-                                                            pixelsWide:theme->width
-                                                            pixelsHigh:theme->height
-                                                         bitsPerSample:8
-                                                       samplesPerPixel:4
-                                                              hasAlpha:YES
-                                                              isPlanar:NO
-                                                        colorSpaceName:NSDeviceRGBColorSpace
-                                                           bytesPerRow:theme->width * 4
-                                                          bitsPerPixel:32]);
+  rep = FSNRGBABitmap(theme->width, theme->height, YES);
   /* Both are premultiplied; Xcursor packs a pixel as ARGB in one word. */
   for (y = 0; y < (int)theme->height; y++) {
     row = [rep bitmapData] + y * [rep bytesPerRow];

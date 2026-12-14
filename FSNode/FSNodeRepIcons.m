@@ -36,6 +36,7 @@
 #import "GWThumbnailImage.h"
 #import "GWThumbnailPNG.h"
 #import "FSNFunctions.h"
+#import "FSNBitmap.h"
 #import "FSNMetadataProvider.h"
 #import "GSIconFamily.h"
 #import "FSNAliasFile.h"
@@ -816,19 +817,9 @@ FSNodeRepApplicationIconSource(NSString *appPath)
 
     newIcon = [[NSImage alloc] initWithSize: NSMakeSize(pixelsWide, pixelsHigh)];
 
-    newrep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                pixelsWide: pixelsWide
-                                pixelsHigh: pixelsHigh
-                                bitsPerSample: 8
-                                samplesPerPixel: 4
-                                hasAlpha: YES
-                                isPlanar: NO
-                                colorSpaceName: NSDeviceRGBColorSpace
-                                bytesPerRow: 0
-                                bitsPerPixel: 0];
+    newrep = FSNRGBABitmap(pixelsWide, pixelsHigh, YES);
 
     [newIcon addRepresentation: newrep];
-    RELEASE (newrep); 
 
     srcData = [rep bitmapData];
     dstData = [newrep bitmapData];

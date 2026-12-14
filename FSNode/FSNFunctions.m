@@ -34,6 +34,7 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import "FSNFunctions.h"
+#import "FSNBitmap.h"
 #import "FSNAliasIcon.h"
 #import "GSFileMetadata.h"
 #import <GNUstepGUI/GSTheme.h>
@@ -1269,17 +1270,7 @@ FSNGitBadgedImage(NSImage *image, NSImage *logo)
 
   /* Build a writable RGBA bitmap and copy the base icon into it, darkening
    * only where the logo's own pixels are dark. */
-  NSBitmapImageRep *dstRep =
-    [[NSBitmapImageRep alloc] initWithBitmapDataPlanes: NULL
-                                            pixelsWide: w
-                                            pixelsHigh: h
-                                         bitsPerSample: 8
-                                       samplesPerPixel: 4
-                                              hasAlpha: YES
-                                              isPlanar: NO
-                                        colorSpaceName: NSDeviceRGBColorSpace
-                                           bytesPerRow: 0
-                                          bitsPerPixel: 0];
+  NSBitmapImageRep *dstRep = FSNRGBABitmap(w, h, YES);
 
   unsigned char *sdata = [srcRep bitmapData];
   NSInteger sRow = [srcRep bytesPerRow];
@@ -1363,7 +1354,6 @@ FSNGitBadgedImage(NSImage *image, NSImage *logo)
 
   NSImage *result = [[NSImage alloc] initWithSize: sz];
   [result addRepresentation: dstRep];
-  [dstRep release];
   return [result autorelease];
 }
 
@@ -1752,17 +1742,7 @@ NSImage *FSNShapeableImage(NSImage *picture, CGFloat scale)
    * is made shown or not, cut where the window server cuts the shape. */
   w = MAX (1, (NSInteger)lrint(size.width * scale));
   h = MAX (1, (NSInteger)lrint(size.height * scale));
-  bitmap = AUTORELEASE ([[NSBitmapImageRep alloc]
-    initWithBitmapDataPlanes: NULL
-                  pixelsWide: w
-                  pixelsHigh: h
-               bitsPerSample: 8
-             samplesPerPixel: 4
-                    hasAlpha: YES
-                    isPlanar: NO
-              colorSpaceName: NSDeviceRGBColorSpace
-                 bytesPerRow: 0
-                bitsPerPixel: 0]);
+  bitmap = FSNRGBABitmap(w, h, YES);
 
   for (y = 0; y < h; y++)
     {
