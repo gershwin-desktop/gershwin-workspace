@@ -11,6 +11,7 @@
 
 #import <AppKit/AppKit.h>
 #import "Testing.h"
+#include <sys/wait.h>
 
 #include "VolumeManager.m"
 
@@ -86,6 +87,27 @@ main(void)
     }
   PASS(notices == 1, "the mount is announced once");
   PASS(noticesOffMain == 0, "and on the main thread");
+
+  /* A mount whose FUSE process has gone is refused at once, without
+   * waiting for the folder to fill. */
+  {
+    pid_t gone = fork();
+    NSString *error = nil;
+    NSDate *start;
+
+    if (gone == 0)
+      {
+        _exit(0);
+      }
+    waitpid(gone, NULL, 0);
+    start = [NSDate date];
+    PASS([[VolumeManager sharedManager] verifyMountPoint: NSTemporaryDirectory()
+                                                     pid: gone
+                                                   error: &error] == NO
+         && [error rangeOfString: @"is not running"].location != NSNotFound
+         && [[NSDate date] timeIntervalSinceDate: start] < 1.0,
+         "a mount whose process has ended is refused at once");
+  }
 
   [arp release];
   return 0;

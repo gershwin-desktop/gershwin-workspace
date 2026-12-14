@@ -6,7 +6,6 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import <signal.h>
-#import <errno.h>
 #import <unistd.h>
 #import "VolumeManager.h"
 #import "AVFSMount.h"
@@ -16,6 +15,7 @@
 #import "FSNFunctions.h"
 #import "Desktop/GWDesktopManager.h"
 #import "Desktop/GWDesktopView.h"
+#import "GWProcessAlive.h"
 #import "GWToolPath.h"
 #import "GWUnmountHelper.h"
 #import "FileViewer/GWVolumeID.h"
@@ -198,22 +198,14 @@ static VolumeManager *sharedInstance = nil;
   const int maxRetries = 20; /* up to ~10 seconds with 500ms sleep */
   const useconds_t sleepUs = 500000; /* 0.5s */
   int attempt = 0;
-  int lastErrno = 0;
   NSError *contentsError = nil;
 
   for (attempt = 0; attempt < maxRetries; attempt++) {
-    /* Check pid if provided */
-    if (pid > 0) {
-      if (kill(pid, 0) != 0) {
-        lastErrno = errno;
-        if (lastErrno == ESRCH) {
-          if (errorOut) {
-            *errorOut = [NSString stringWithFormat:@"FUSE process %d is not running (ESRCH)", pid];
-          }
-          return NO;
-        }
-        /* For other errno values, continue and retry briefly */
+    if (pid > 0 && !GWProcessIsAlive(pid)) {
+      if (errorOut) {
+        *errorOut = [NSString stringWithFormat:@"FUSE process %d is not running", pid];
       }
+      return NO;
     }
 
     contentsError = nil;
@@ -225,7 +217,6 @@ static VolumeManager *sharedInstance = nil;
 
     /* If there is a contents error like EACCES, abort early */
     if (contentsError) {
-      lastErrno = errno;
       if (errorOut) {
         *errorOut = [NSString stringWithFormat:@"Mount point validation failed: %@", [contentsError localizedDescription]];
       }
@@ -237,10 +228,9 @@ static VolumeManager *sharedInstance = nil;
   }
 
   /* If the PID died during wait, prefer that message */
-  if (pid > 0 && kill(pid, 0) != 0) {
+  if (pid > 0 && !GWProcessIsAlive(pid)) {
     if (errorOut) {
-      int kerr = errno;
-      *errorOut = [NSString stringWithFormat:@"FUSE process %d is not running: %s", pid, strerror(kerr)];
+      *errorOut = [NSString stringWithFormat:@"FUSE process %d is not running", pid];
     }
     return NO;
   }
