@@ -26,6 +26,7 @@
 #import <AppKit/AppKit.h>
 #import "FinderModulesProtocol.h"
 #import "SearchModuleOrder.h"
+#import "DBKDaemon.h"
 #import "config.h"
 
 
@@ -345,29 +346,7 @@
 - (void)connectDDBd
 {
   if (ddbd == nil) {
-    ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-                                                             host: @""];
-
-    if (ddbd == nil) {
-      NSString *cmd;
-      int i;
-    
-      cmd = [NSTask launchPathForTool: @"ddbd"];    
-              
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: nil];
-   
-      for (i = 0; i < 40; i++) {
-        [[NSRunLoop currentRunLoop] runUntilDate:
-            [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-
-        ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-                                                                 host: @""];                  
-        if (ddbd) {
-          break;
-        }
-      }
-    }
-    
+    ddbd = DBKConnectToDaemon(@"ddbd", nil);
     if (ddbd) {
       RETAIN (ddbd);
       [ddbd setProtocolForProxy: @protocol(DDBd)];

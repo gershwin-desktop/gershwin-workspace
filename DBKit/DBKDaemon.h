@@ -19,4 +19,9 @@ NSArray *DBKDaemonRelaunchArguments(NSArray *processArguments);
  * message printed when the relaunch fails. */
 void DBKBecomeDaemon(const char *name);
 
+/* The root proxy of the daemon registered as `name`.  When none runs, the
+ * tool of that name is launched with `arguments` and waited for up to four
+ * seconds.  Returns nil when the tool is not installed or does not come up. */
+id DBKConnectToDaemon(NSString *name, NSArray *arguments);
+
 #endif

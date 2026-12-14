@@ -10,7 +10,7 @@ TOOL_NAME = searchtool
 
 searchtool_OBJC_FILES = searchtool.m SearchModuleOrder.m
 
-ADDITIONAL_TOOL_LIBS += -lgnustep-gui $(SYSTEM_LIBS)
+ADDITIONAL_TOOL_LIBS += -lDBKit -lgnustep-gui $(SYSTEM_LIBS)
 
 # The Resource files to be copied into the app's resources directory
 

@@ -48,3 +48,35 @@ void DBKBecomeDaemon(const char *name)
   /* The launching process always ends here; the relaunched one carries on. */
   exit(EXIT_FAILURE);
 }
+
+static id rootProxyOfDaemon(NSString *name)
+{
+  return [NSConnection rootProxyForConnectionWithRegisteredName: name host: @""];
+}
+
+id DBKConnectToDaemon(NSString *name, NSArray *arguments)
+{
+  static const unsigned waits = 40;
+  id proxy = rootProxyOfDaemon(name);
+  NSString *tool;
+  unsigned wait;
+
+  if (proxy != nil)
+    {
+      return proxy;
+    }
+  tool = [NSTask launchPathForTool: name];
+  if (tool == nil)
+    {
+      NSLog(@"%@ is not installed", name);
+      return nil;
+    }
+  [NSTask launchedTaskWithLaunchPath: tool arguments: arguments];
+  for (wait = 0; wait < waits && proxy == nil; wait++)
+    {
+      [[NSRunLoop currentRunLoop]
+        runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+      proxy = rootProxyOfDaemon(name);
+    }
+  return proxy;
+}

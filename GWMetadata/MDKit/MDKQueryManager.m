@@ -26,6 +26,7 @@
 #import "MDKQueryManager.h"
 #import "MDKFSFilter.h"
 #import "FSNode.h"
+#import "DBKDaemon.h"
 #include "config.h"
 
 
@@ -256,29 +257,7 @@ static MDKQueryManager *queryManager = nil;
 - (void)connectGMDs
 {
   if (gmds == nil) {
-    gmds = [NSConnection rootProxyForConnectionWithRegisteredName: @"gmds" 
-                                                             host: @""];
-
-    if (gmds == nil) {
-	    NSString *cmd;
-      int i;
-    
-      cmd = [NSTask launchPathForTool: @"gmds"];    
-                    
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: nil];
-   
-      for (i = 0; i < 40; i++) {
-	      [[NSRunLoop currentRunLoop] runUntilDate:
-		                     [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-
-        gmds = [NSConnection rootProxyForConnectionWithRegisteredName: @"gmds" 
-                                                                 host: @""];                  
-        if (gmds) {
-          break;
-        }
-      }
-    }
-    
+    gmds = DBKConnectToDaemon(@"gmds", nil);
     if (gmds) {
       RETAIN (gmds);
       [gmds setProtocolForProxy: @protocol(GMDSProtocol)];

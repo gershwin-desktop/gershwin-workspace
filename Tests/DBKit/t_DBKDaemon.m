@@ -30,6 +30,28 @@ main(int argc, char **argv)
     }
   END_SET("daemon relaunch arguments")
 
+  START_SET("connecting to a daemon")
+    {
+      NSString *name = [NSString stringWithFormat: @"dbkdaemon_t_%d", (int)getpid()];
+      NSConnection *service = [NSConnection new];
+      NSDate *start;
+
+      [service setRootObject: @"root"];
+      PASS([service registerName: name], "a test service is registered");
+      PASS(DBKConnectToDaemon(name, nil) != nil,
+	   "a running daemon is reached without launching its tool");
+      [service registerName: nil];
+      [service invalidate];
+      [service release];
+
+      start = [NSDate date];
+      PASS(DBKConnectToDaemon(@"dbkdaemon_t_no_such_tool", nil) == nil,
+	   "a daemon whose tool is not installed is not reached");
+      PASS([[NSDate date] timeIntervalSinceDate: start] < 1.0,
+	   "and it is not waited for");
+    }
+  END_SET("connecting to a daemon")
+
   [arp release];
   return 0;
 }

@@ -34,6 +34,7 @@
 
 #import "mdextractor.h"
 #import "GMDSFinderAttributes.h"
+#import "DBKDaemon.h"
 
 #define EXECUTE_QUERY(q, r) \
 do { \
@@ -644,34 +645,8 @@ do { \
 - (void)connectFSWatcher:(id)sender
 {
   if (fswatcher == nil) {
-    fswatcher = [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher" 
-                                                                  host: @""];
-
-    if (fswatcher == nil)
-    {
-      NSString *cmd;
-      NSMutableArray *arguments;
-      int i;
-    
-      cmd = [NSTask launchPathForTool: @"fswatcher"];    
-      
-      arguments = [NSMutableArray arrayWithCapacity:2];
-      [arguments addObject:@"--daemon"];
-      [arguments addObject:@"--auto"];  
-      [NSTask launchedTaskWithLaunchPath: cmd arguments: arguments];
-   
-      for (i = 0; i < 40; i++)
-      {	
-        [[NSRunLoop currentRunLoop] runUntilDate:
-            [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-
-        fswatcher = [NSConnection rootProxyForConnectionWithRegisteredName: @"fswatcher" 
-                                                                      host: @""];                  
-        if (fswatcher)
-          break;
-      }
-    }
-    
+    fswatcher = DBKConnectToDaemon(@"fswatcher",
+                                   [NSArray arrayWithObjects: @"--daemon", @"--auto", nil]);
     if (fswatcher)
     {
       RETAIN (fswatcher);
@@ -727,29 +702,7 @@ do { \
 - (void)connectDDBd
 {
   if (ddbd == nil) {
-    ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-                                                             host: @""];
-
-    if (ddbd == nil) {
-	    NSString *cmd;
-      int i;
-    
-      cmd = [NSTask launchPathForTool: @"ddbd"];    
-                
-     [NSTask launchedTaskWithLaunchPath: cmd arguments: nil];
-   
-      for (i = 0; i < 40; i++) {
-	      [[NSRunLoop currentRunLoop] runUntilDate:
-		                     [NSDate dateWithTimeIntervalSinceNow: 0.1]];
-
-        ddbd = [NSConnection rootProxyForConnectionWithRegisteredName: @"ddbd" 
-                                                                 host: @""];                  
-        if (ddbd) {
-          break;
-        }
-      }
-    }
-    
+    ddbd = DBKConnectToDaemon(@"ddbd", nil);
     if (ddbd) {
       RETAIN (ddbd);
       [ddbd setProtocolForProxy: @protocol(DDBdProtocol)];

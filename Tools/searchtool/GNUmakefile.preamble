@@ -3,3 +3,10 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
 # The protocol of the search modules, shared with the Finder that loads them.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder/Modules
+
+# The annotation search reaches ddbd through DBKit's daemon functions.
+ADDITIONAL_INCLUDE_DIRS += -I../../DBKit
+ADDITIONAL_LIB_DIRS += -L../../DBKit/$(GNUSTEP_OBJ_DIR)
+
+# Link the in-tree DBKit, not its installed copy.
+include ../../InTreeLibraries.make
