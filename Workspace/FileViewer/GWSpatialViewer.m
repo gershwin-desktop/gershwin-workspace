@@ -53,7 +53,6 @@
 #import "FSNFunctions.h"
 #import "NetworkFSNode.h"
 #import "Thumbnailer/GWThumbnailer.h"
-#import "NetworkServiceManager.h"
  
 #define DEFAULT_INCR 150
 #define MIN_W_HEIGHT 180
@@ -98,20 +97,7 @@
     NSString *prefsname;
     id defEntry;
 
-    /* For virtual nodes (like NetworkFSNode), keep the original node.
-       For regular paths, create a fresh FSNode from the path. */
-    if ([node isKindOfClass:NSClassFromString(@"NetworkFSNode")]) {
-      ASSIGN(baseNode, node);
-    } else {
-      ASSIGN(baseNode, [FSNode nodeWithPath: [node path]]);
-    }
-    ASSIGN (baseNodeArray, [NSArray arrayWithObject: baseNode]);
-    fsnodeRep = [FSNodeRep sharedInstance];
-    lastSelection = nil;
-    watchedNodes = [NSMutableArray new];
-    manager = [GWViewersManager viewersManager];
-    gworkspace = [Workspace gworkspace];
-    nc = [NSNotificationCenter defaultCenter];
+    [self takeBaseNode: node];
 
     // Initialize DS_Store watching
     dsStoreInfo = nil;
@@ -387,27 +373,7 @@
     // Setup DS_Store file watcher for interoperability
     [self setupDSStoreWatcher];
         
-    [nc addObserver: self 
-           selector: @selector(columnsWidthChanged:) 
-               name: @"GWBrowserColumnWidthChangedNotification"
-             object: nil];
-
-    [nc addObserver: self
-           selector: @selector(windowChromeDidChange:)
-               name: GWViewerChromeDidChangeNotification
-             object: nil];
-
-    [nc addObserver: self
-           selector: @selector(listViewOptionsDidChange:)
-               name: FSNListViewOptionsDidChangeNotification
-             object: nil];
-
-    /* Whenever the window shows the Network folder, its items follow the
-     * services found. */
-    [nc addObserver: self
-           selector: @selector(networkServicesDidChange:)
-               name: NetworkServicesDidChangeNotification
-             object: nil];
+    [self observeViewerNotifications];
     
     invalidated = NO;
     closing = NO;
@@ -686,35 +652,7 @@
     
   components = [FSNode nodeComponentsFromNode: baseNode toNode: node];
 
-  if ([components isEqual: watchedNodes] == NO) {
-    unsigned count = [components count];
-    unsigned pos = 0;
-    unsigned i;
-  
-    for (i = 0; i < [watchedNodes count]; i++) { 
-      FSNode *nd = [watchedNodes objectAtIndex: i];
-      
-      if (i < count) {
-        FSNode *ndcomp = [components objectAtIndex: i];
-
-        if ([nd isEqual: ndcomp] == NO) {
-          [gworkspace removeWatcherForPath: [nd path]];
-        } else {
-          pos = i + 1;
-        }
-
-      } else {
-        [gworkspace removeWatcherForPath: [nd path]];
-      }
-    }
-
-    for (i = pos; i < count; i++) {   
-      [gworkspace addWatcherForPath: [[components objectAtIndex: i] path]];
-    }
-
-    [watchedNodes removeAllObjects];
-    [watchedNodes addObjectsFromArray: components];
-  }  
+  [self watchComponents: components];
 }
 
 - (void)multipleNodeViewDidSelectSubNode:(FSNode *)node

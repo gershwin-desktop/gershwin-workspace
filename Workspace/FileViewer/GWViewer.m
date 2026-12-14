@@ -48,7 +48,6 @@
 #import "FSNIcon.h"
 #import "FSNFunctions.h"
 #import "Thumbnailer/GWThumbnailer.h"
-#import "NetworkServiceManager.h"
 #import "NetworkFSNode.h"
 #import "DSStoreInfo.h"
 #import "FSNListView.h"
@@ -155,20 +154,7 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
     NSRect r;
     NSString *viewTypeStr;
     
-    /* For virtual nodes (like NetworkFSNode), keep the original node.
-       For regular paths, create a fresh FSNode from the path. */
-    if ([node isKindOfClass:NSClassFromString(@"NetworkFSNode")]) {
-      ASSIGN(baseNode, node);
-    } else {
-      ASSIGN(baseNode, [FSNode nodeWithPath: [node path]]);
-    }
-    ASSIGN (baseNodeArray, [NSArray arrayWithObject: baseNode]);
-    fsnodeRep = [FSNodeRep sharedInstance];
-    lastSelection = nil;
-    watchedNodes = [NSMutableArray new];
-    manager = [GWViewersManager viewersManager];
-    gworkspace = [Workspace gworkspace];
-    nc = [NSNotificationCenter defaultCenter];
+    [self takeBaseNode: node];
     
     defEntry = [defaults objectForKey: @"browserColsWidth"];
     if (defEntry) {
@@ -445,27 +431,7 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
       }
     }
         
-    [nc addObserver: self 
-           selector: @selector(columnsWidthChanged:) 
-               name: @"GWBrowserColumnWidthChangedNotification"
-             object: nil];
-
-    [nc addObserver: self
-           selector: @selector(windowChromeDidChange:)
-               name: GWViewerChromeDidChangeNotification
-             object: nil];
-
-    [nc addObserver: self
-           selector: @selector(listViewOptionsDidChange:)
-               name: FSNListViewOptionsDidChangeNotification
-             object: nil];
-
-    /* Whenever the window shows the Network folder, its items follow the
-     * services found. */
-    [nc addObserver: self
-           selector: @selector(networkServicesDidChange:)
-               name: NetworkServicesDidChangeNotification
-             object: nil];
+    [self observeViewerNotifications];
 
     invalidated = NO;
     closing = NO;    
@@ -1045,35 +1011,7 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
     }
   }
 
-  if ([components isEqual: watchedNodes] == NO) {
-    NSUInteger count = [components count];
-    unsigned pos = 0;
-    NSUInteger i;
-  
-    for (i = 0; i < [watchedNodes count]; i++) { 
-      FSNode *nd = [watchedNodes objectAtIndex: i];
-      
-      if (i < count) {
-        FSNode *ndcomp = [components objectAtIndex: i];
-
-        if ([nd isEqual: ndcomp] == NO) {
-          [gworkspace removeWatcherForPath: [nd path]];
-        } else {
-          pos = i + 1;
-        }
-
-      } else {
-        [gworkspace removeWatcherForPath: [nd path]];
-      }
-    }
-
-    for (i = pos; i < count; i++) {   
-      [gworkspace addWatcherForPath: [[components objectAtIndex: i] path]];
-    }
-
-    [watchedNodes removeAllObjects];
-    [watchedNodes addObjectsFromArray: components];
-  }  
+  [self watchComponents: components];
   
   [manager addNode: node toHistoryOfViewer: self];
   /* Changes that come without an event in this window (a menu bar item,

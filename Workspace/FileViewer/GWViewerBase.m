@@ -34,6 +34,8 @@
 #import "GWAlignLogically.h"
 #import "GWFunctions.h"
 #import "NetworkFSNode.h"
+#import "NetworkServiceManager.h"
+#import "GWViewerChrome.h"
 #import "X11AppSupport.h"
 #include <GNUstepGUI/GSDisplayServer.h>
 
@@ -615,6 +617,79 @@ static BOOL hasLastExtents = NO;
 - (void)setWindowTitleForNode:(FSNode *)node
 {
   [vwrwin setTitle: [self titleForNode: node]];
+}
+
+/* What both kinds of viewer start from: the folder shown, a virtual one
+ * (the Network folder) as it is, any other one fresh from its path. */
+- (void)takeBaseNode:(FSNode *)node
+{
+  if ([node isKindOfClass: NSClassFromString(@"NetworkFSNode")]) {
+    ASSIGN (baseNode, node);
+  } else {
+    ASSIGN (baseNode, [FSNode nodeWithPath: [node path]]);
+  }
+  ASSIGN (baseNodeArray, [NSArray arrayWithObject: baseNode]);
+  fsnodeRep = [FSNodeRep sharedInstance];
+  lastSelection = nil;
+  watchedNodes = [NSMutableArray new];
+  manager = [GWViewersManager viewersManager];
+  gworkspace = [Workspace gworkspace];
+  nc = [NSNotificationCenter defaultCenter];
+}
+
+- (void)observeViewerNotifications
+{
+  [nc addObserver: self
+         selector: @selector(columnsWidthChanged:)
+             name: @"GWBrowserColumnWidthChangedNotification"
+           object: nil];
+
+  [nc addObserver: self
+         selector: @selector(windowChromeDidChange:)
+             name: GWViewerChromeDidChangeNotification
+           object: nil];
+
+  [nc addObserver: self
+         selector: @selector(listViewOptionsDidChange:)
+             name: FSNListViewOptionsDidChangeNotification
+           object: nil];
+
+  /* Whenever the window shows the Network folder, its items follow the
+   * services found. */
+  [nc addObserver: self
+         selector: @selector(networkServicesDidChange:)
+             name: NetworkServicesDidChangeNotification
+           object: nil];
+}
+
+/* Watches the folders from the window's own folder down to the one
+ * components ends in, and stops watching those no longer on that path. */
+- (void)watchComponents:(NSArray *)components
+{
+  NSUInteger count = [components count];
+  NSUInteger pos = 0;
+  NSUInteger i;
+
+  if ([components isEqual: watchedNodes]) {
+    return;
+  }
+
+  for (i = 0; i < [watchedNodes count]; i++) {
+    FSNode *nd = [watchedNodes objectAtIndex: i];
+
+    if ((i < count) && [nd isEqual: [components objectAtIndex: i]]) {
+      pos = i + 1;
+    } else {
+      [gworkspace removeWatcherForPath: [nd path]];
+    }
+  }
+
+  for (i = pos; i < count; i++) {
+    [gworkspace addWatcherForPath: [[components objectAtIndex: i] path]];
+  }
+
+  [watchedNodes removeAllObjects];
+  [watchedNodes addObjectsFromArray: components];
 }
 
 /* The keys that open things alike in the icon and list views of every

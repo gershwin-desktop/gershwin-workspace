@@ -186,6 +186,12 @@ typedef enum
 - (void)setWindowTitleForNode:(FSNode *)node;
 - (void)openSelectionAsFolder;
 
+- (void)takeBaseNode:(FSNode *)node;
+
+- (void)observeViewerNotifications;
+
+- (void)watchComponents:(NSArray *)components;
+
 - (BOOL)performOpeningKey:(NSEvent *)theEvent hasSelection:(BOOL)hasSelection;
 - (void)openSelectionWith;
 - (void)recycleFiles;
