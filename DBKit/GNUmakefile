@@ -10,6 +10,7 @@ libDBKit_OBJC_FILES = \
 DBKBTree.m \
 DBKBTreeNode.m \
 DBKFreeNodesPage.m \
+DBKRecordsFile.m \
 DBKFixLenRecordsFile.m \
 DBKVarLenRecordsFile.m \
 DBKPathsTree.m
@@ -17,6 +18,7 @@ DBKPathsTree.m
 libDBKit_HEADER_FILES = \
 DBKBTree.h \
 DBKBTreeNode.h \
+DBKRecordsFile.h \
 DBKFixLenRecordsFile.h \
 DBKVarLenRecordsFile.h \
 DBKPathsTree.h
