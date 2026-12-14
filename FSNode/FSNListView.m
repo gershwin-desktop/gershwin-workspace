@@ -3332,85 +3332,44 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
     }
 }
 
-- (void)selectReps:(NSArray *)reps
+/* Selecting none of the rows leaves the selection as it was. */
+- (void)selectRows:(NSIndexSet *)set
 {
-  NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
-  NSUInteger i;
-
-  for (i = 0; i < [reps count]; i++)
-    {
-      FSNListViewNodeRep *rep = [reps objectAtIndex: i];
-      NSUInteger index = [nodeReps indexOfObjectIdenticalTo: rep];
-
-      if (index != NSNotFound) {
-	[set addIndex: index];
-      }
-    }
-
   if ([set count])
     {
       [listView deselectAll: self];
       [listView selectRowIndexes: set byExtendingSelection: NO];
       [listView setNeedsDisplay: YES];
     }
+}
+
+- (void)selectReps:(NSArray *)reps
+{
+  [self selectRows: [nodeReps indexesOfObjectsPassingTest:
+                                ^BOOL(id rep, NSUInteger i, BOOL *stop) {
+                                  return [reps indexOfObjectIdenticalTo: rep] != NSNotFound;
+                                }]];
 }
 
 - (void)selectRepsOfSubnodes:(NSArray *)nodes
 {
-  NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
-  NSUInteger i;
-
-  for (i = 0; i < [nodeReps count]; i++)
-    {
-      FSNListViewNodeRep *rep = [nodeReps objectAtIndex: i];
-
-      if ([nodes containsObject: [rep node]])
-        {
-          [set addIndex: i];
-        }
-    }
-
-  if ([set count])
-    {
-      [listView deselectAll: self];
-      [listView selectRowIndexes: set byExtendingSelection: NO];
-      [listView setNeedsDisplay: YES];
-    }
+  [self selectRows: [nodeReps indexesOfObjectsPassingTest:
+                                ^BOOL(id rep, NSUInteger i, BOOL *stop) {
+                                  return [nodes containsObject: [rep node]];
+                                }]];
 }
 
 - (void)selectRepsOfPaths:(NSArray *)paths
 {
-  NSIndexSet *set = FSNIndexesOfRepsAtPaths (nodeReps, paths);
-
-  if ([set count])
-    {
-      [listView deselectAll: self];
-      [listView selectRowIndexes: set byExtendingSelection: NO];
-      [listView setNeedsDisplay: YES];
-    }
+  [self selectRows: FSNIndexesOfRepsAtPaths (nodeReps, paths)];
 }
 
 - (void)selectAll
 {
-  NSMutableIndexSet *set = [NSMutableIndexSet indexSet];
-  NSUInteger i;
-
-  for (i = 0; i < [nodeReps count]; i++)
-    {
-      FSNListViewNodeRep *rep = [nodeReps objectAtIndex: i];
-
-      if ([[rep node] isReserved] == NO)
-	{
-	  [set addIndex: i];
-	}
-    }
-
-  if ([set count])
-    {
-      [listView deselectAll: self];
-      [listView selectRowIndexes: set byExtendingSelection: NO];
-      [listView setNeedsDisplay: YES];
-    }
+  [self selectRows: [nodeReps indexesOfObjectsPassingTest:
+                                ^BOOL(id rep, NSUInteger i, BOOL *stop) {
+                                  return [[rep node] isReserved] == NO;
+                                }]];
 }
 
 - (void)scrollSelectionToVisible
