@@ -43,32 +43,6 @@
 #define MAX_RES 100
 #define TOUCH_INTERVAL (60.0)
 
-enum {
-  STRING,
-  ARRAY,
-  NUMBER,
-  DATE_TYPE,
-  DATA
-};
-
-enum {
-  NUM_INT,
-  NUM_FLOAT,
-  NUM_BOOL
-};
-
-typedef enum _MDKOperatorType
-{
-  MDKLessThanOperatorType,
-  MDKLessThanOrEqualToOperatorType,
-  MDKGreaterThanOperatorType,
-  MDKGreaterThanOrEqualToOperatorType,
-  MDKEqualToOperatorType,
-  MDKNotEqualToOperatorType,
-  MDKInRangeOperatorType
-} MDKOperatorType;
-
-
 static void contains_substr(sqlite3_context *context, int argc, sqlite3_value **argv)
 {
   const char *buff = (const char *)sqlite3_value_text(argv[0]);
