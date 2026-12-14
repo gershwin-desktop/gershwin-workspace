@@ -216,7 +216,7 @@ NSString *BlockDeviceSizeDescription(unsigned long long size)
   NSString *devicePath = [self devicePathForMountPoint:mountPoint];
   struct stat st;
 
-  return (devicePath != nil && stat([devicePath fileSystemRepresentation], &st) == 0
+  return (devicePath != nil && stat([devicePath UTF8String], &st) == 0
           && S_ISBLK(st.st_mode));
 }
 
