@@ -98,6 +98,7 @@
 #import "DSStoreInfo.h"
 #import "GWViewSettingsManager.h"
 #import "GWFontWatcher.h"
+#import "GWIdleHeapTrim.h"
 #import "GWMetaArchive.h"
 #import "FSNIconsView.h"
 #import "GWMetadataProvider.h"
@@ -415,6 +416,8 @@ static void updateMenuTree(NSMenu *menu)
   RELEASE (storedAppinfoPath);
   RELEASE (storedAppinfoLock);
   DESTROY (lowDiskWarn);
+  [idleHeapTrim invalidate];
+  DESTROY (idleHeapTrim);
 
 #if HAVE_DBUS
   DESTROY (fileManagerDBusInterface);
@@ -789,12 +792,13 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 #endif
 
   /* Launch builds and throws away a lot (desktop, Dock, preferences, the
-     git walks of Dock folders).  Its autoreleased remains are freed only
-     once this method has returned, so the heap is trimmed on the next pass
-     of the run loop. */
-  [self performSelector: @selector(releaseFreedHeapMemory)
-             withObject: nil
-             afterDelay: 0];
+     git walks of Dock folders), and so does every viewer that closes later.
+     The heap is trimmed once Workspace has been quiet for a few seconds,
+     the first time right after launch. */
+  idleHeapTrim = [[GWIdleHeapTrim alloc] initWithDelay: 5.0
+                                                target: self
+                                                action: @selector(releaseFreedHeapMemory)];
+  [idleHeapTrim noteActivity];
 }
 
 - (void)releaseFreedHeapMemory

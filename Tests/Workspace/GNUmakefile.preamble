@@ -136,6 +136,9 @@ t_GWWindowAnimationGeometry_OBJC_FILES += ../../Workspace/GWWindowAnimationGeome
 t_GWOpenAnimationGate_OBJC_FILES += ../../Workspace/GWOpenAnimationGate.m
 # GWOOMProtection.m: Workspace's children leave the session's OOM protection.
 t_GWOOMProtection_OBJC_FILES += ../../Workspace/GWOOMProtection.m
+# GWIdleHeapTrim.m: freed heap memory goes back once Workspace is idle.
+t_GWIdleHeapTrim_OBJC_FILES += ../../Workspace/GWIdleHeapTrim.m
+t_GWIdleHeapTrim_TOOL_LIBS += -lgnustep-gui
 # t_GWVolumeNaming #includes GWVolumeNaming.m; the mount table reader and
 # the privileged command runner (with its tool lookup) are linked as
 # separate objects, and FSNode gives the name of the notification it posts.

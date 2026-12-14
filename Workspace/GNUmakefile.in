@@ -116,6 +116,7 @@ GWStationery.m \
 GWWin32Process.m \
 GWDetachedCommand.m \
 GWOOMProtection.m \
+GWIdleHeapTrim.m \
 GWModalEditMenu.m \
 GWURLSchemeRegistry.m \
 GWURLOpener.m \

@@ -46,6 +46,7 @@
 @class GSGlobalShortcutsManager;
 @class LowDiskWarn;
 @class GWFontWatcher;
+@class GWIdleHeapTrim;
 
 /* Not a link dependency on DBKit: only the daemons' protocols. */
 #import "../DBKit/DBKDaemonProtocols.h"
@@ -101,6 +102,8 @@
   GSGlobalShortcutsManager *globalShortcutsManager;
   
   GWFontWatcher *fontWatcher;
+
+  GWIdleHeapTrim *idleHeapTrim;
 
 #if HAVE_DBUS
   id fileManagerDBusInterface;
