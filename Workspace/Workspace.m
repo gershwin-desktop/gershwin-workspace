@@ -388,6 +388,7 @@ static void updateMenuTree(NSMenu *menu)
   RELEASE (defXterm);
   RELEASE (defXtermArgs);
   RELEASE (selectedPaths);
+  RELEASE(recentFolderPathsShown);
   RELEASE (trashContents);
   RELEASE (trashPath);
   RELEASE (watchedPaths);
@@ -2098,6 +2099,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 {
   NSEnumerator *e;
   NSString *path;
+  NSArray *paths;
   id <NSMenuItem> item;
 
   /* Changing the items makes the menu update itself again, which would
@@ -2115,14 +2117,19 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     {
       return;
     }
-  rebuilding = YES;
-  while ([menu numberOfItems] > 0)
-    {
+    /* Asked on every update of the menus; built again only when the folders
+     * changed, as each item added is also sent to the menu server. */
+    paths = [[GWRecentFolders sharedRecentFolders] folderPaths];
+    if ([paths isEqualToArray:recentFolderPathsShown]) {
+      return;
+    }
+    ASSIGN(recentFolderPathsShown, paths);
+    rebuilding = YES;
+    while ([menu numberOfItems] > 0) {
       [menu removeItemAtIndex: 0];
     }
-  e = [[[GWRecentFolders sharedRecentFolders] folderPaths] objectEnumerator];
-  while ((path = [e nextObject]) != nil)
-    {
+    e = [paths objectEnumerator];
+    while ((path = [e nextObject]) != nil) {
       /* The name a viewer window shows for the folder (Documents is
        * Dokumente in a German UI), not the raw name on disk. */
       item = [menu addItemWithTitle: [[FSNode nodeWithPath: path] name]
@@ -2140,7 +2147,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
                          action: @selector(clearRecentFolders:)
                   keyEquivalent: @""];
   [item setTarget: self];
-  [item setEnabled: [[[GWRecentFolders sharedRecentFolders] folderPaths] count] > 0];
+  [item setEnabled:[paths count] > 0];
   rebuilding = NO;
 }
 

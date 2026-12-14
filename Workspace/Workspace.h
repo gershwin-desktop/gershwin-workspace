@@ -79,6 +79,8 @@
   
   History *history;
   NSMenu *recentFoldersMenu;
+  /* The folders recentFoldersMenu was last built with. */
+  NSArray *recentFolderPathsShown;
   NSMenu *goMenu;
   int maxHistoryCache;
     
