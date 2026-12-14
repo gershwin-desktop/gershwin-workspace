@@ -2945,6 +2945,28 @@ static NSString *GWGoToFolderPath(NSString *typed)
   }  
 }
 
+/* What Open With offers applications for: the extension all paths share,
+ * lowercased, or the name of one that has none; nil when they differ. */
+static NSString *GWOpenWithKey(NSArray *paths)
+{
+  NSString *key = nil;
+  NSEnumerator *e = [paths objectEnumerator];
+  NSString *path;
+
+  while ((path = [e nextObject]) != nil) {
+    NSString *ext = [[path pathExtension] lowercaseString];
+
+    if ([ext length] == 0) {
+      ext = [[path lastPathComponent] lowercaseString];
+    }
+    if (key != nil && [ext isEqual: key] == NO) {
+      return nil;
+    }
+    key = ext;
+  }
+  return key;
+}
+
 - (void)updateOpenWithMenu
 {
   if (openWithMenu == nil)
@@ -2956,40 +2978,31 @@ static NSString *GWGoToFolderPath(NSString *typed)
   if (selectedPaths == nil || [selectedPaths count] == 0)
     return;
 
-  NSString *firstext = [[[selectedPaths objectAtIndex: 0] pathExtension] lowercaseString];
-  if ([firstext length] == 0)
-    {
-      firstext = [[[selectedPaths objectAtIndex: 0] lastPathComponent] lowercaseString];
-    }
-  for (NSUInteger i = 1; i < [selectedPaths count]; i++)
-    {
-      NSString *ext = [[[selectedPaths objectAtIndex: i] pathExtension] lowercaseString];
-      if ([ext length] == 0)
-        {
-          ext = [[[selectedPaths objectAtIndex: i] lastPathComponent] lowercaseString];
-        }
-      if ([ext isEqual: firstext] == NO)
-        return;
-    }
+  [self addOpenWithItemsForKey: GWOpenWithKey(selectedPaths) toMenu: openWithMenu];
+}
 
-  NSDictionary *apps = [ws infoForExtension: firstext];
-  if (apps == nil || [apps count] == 0)
+/* The applications that open what key names, as items of menu. */
+- (void)addOpenWithItemsForKey:(NSString *)key toMenu:(NSMenu *)menu
+{
+  NSEnumerator *e;
+  NSString *app;
+
+  if (key == nil) {
     return;
+  }
+  e = [[[[NSWorkspace sharedWorkspace] infoForExtension: key] allKeys] objectEnumerator];
+  while ((app = [e nextObject]) != nil) {
+    NSMenuItem *item = [NSMenuItem new];
 
-  NSEnumerator *appEnum = [[apps allKeys] objectEnumerator];
-  NSString *key;
-  while ((key = [appEnum nextObject]))
-    {
-      NSMenuItem *appItem = [NSMenuItem new];
-      key = [key stringByDeletingPathExtension];
-      [appItem setTitle: key];
-      [appItem setTarget: self];
-      [appItem setAction: @selector(openSelectionWithApp:)];
-      [appItem setRepresentedObject: key];
-      [appItem setEnabled: YES];
-      [openWithMenu addItem: appItem];
-      RELEASE (appItem);
-    }
+    app = [app stringByDeletingPathExtension];
+    [item setTitle: app];
+    [item setTarget: self];
+    [item setAction: @selector(openSelectionWithApp:)];
+    [item setRepresentedObject: app];
+    [item setEnabled: YES];
+    [menu addItem: item];
+    RELEASE (item);
+  }
 }
 
 - (void)openSelectionWithApp:(id)sender
@@ -3262,10 +3275,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
 {
   NSMenu *menu;
   NSMenuItem *menuItem;
-  NSString *firstext;
-  NSDictionary *apps;
-  NSEnumerator *app_enum;
-  id key;
+  NSString *openWithKey;
   NSUInteger i;
   BOOL isMountPoint = NO;
   BOOL allMountPoints = YES;
@@ -3274,12 +3284,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
     return nil;
   }
   
-  firstext = [[[nodes objectAtIndex: 0] path] pathExtension];
-  if ([firstext length] == 0)
-    {
-      firstext = [[[[nodes objectAtIndex: 0] path] lastPathComponent] lowercaseString];
-    }
-  
+  openWithKey = GWOpenWithKey([nodes valueForKey: @"path"]);
+
   // Check if any selected items are mount points
   for (i = 0; i < [nodes count]; i++) {
     FSNode *node = [nodes objectAtIndex: i];
@@ -3322,20 +3328,10 @@ static NSString *GWGoToFolderPath(NSString *typed)
   }
   
   // Open With submenu - only for files with same extension
-  BOOL canShowOpenWith = YES;
-  for (i = 0; i < [nodes count]; i++) {
+  BOOL canShowOpenWith = (openWithKey != nil);
+  for (i = 0; canShowOpenWith && i < [nodes count]; i++) {
     FSNode *node = [nodes objectAtIndex: i];
-    NSString *ext = [[node path] pathExtension];
-    if ([ext length] == 0)
-      {
-        ext = [[[node path] lastPathComponent] lowercaseString];
-      }
-    
-    if ([ext isEqual: firstext] == NO) {
-      canShowOpenWith = NO;
-      break;
-    }
-    
+
     if ([node isDirectory] == NO) {
       if ([node isPlain] == NO) {
         canShowOpenWith = NO;
@@ -3354,22 +3350,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
     [menuItem setTitle: NSLocalizedString(@"Open With", @"")];
     [menuItem setEnabled: YES];
     NSMenu *owMenu = [[NSMenu alloc] initWithTitle: @""];
-    
-    apps = [[NSWorkspace sharedWorkspace] infoForExtension: firstext];
-    app_enum = [[apps allKeys] objectEnumerator];
-    
-    while ((key = [app_enum nextObject])) {
-      NSMenuItem *appItem = [NSMenuItem new];
-      key = [key stringByDeletingPathExtension];
-      [appItem setTitle: key];
-      [appItem setTarget: self];
-      [appItem setAction: @selector(openSelectionWithApp:)];
-      [appItem setRepresentedObject: key];
-      [appItem setEnabled: YES];
-      [owMenu addItem: appItem];
-      RELEASE (appItem);
-    }
-    
+
+    [self addOpenWithItemsForKey: openWithKey toMenu: owMenu];
     [menuItem setSubmenu: owMenu];
     RELEASE (owMenu);
     [menu addItem: menuItem];
