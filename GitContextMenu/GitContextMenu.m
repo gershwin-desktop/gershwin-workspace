@@ -695,107 +695,106 @@
   [NSApp stopModalWithCode: 0];
 }
 
-/* Synchronous (runs on the main thread, invoked from a deferred action).
- * Returns the entered string, or nil if cancelled / empty.  Layout follows
- * AppearanceMetrics.h: 24px side / 15px top / 20px bottom margins, 22px text
- * fields, 20px buttons, OK at lower-right with Cancel to its left. */
+/* Runs a modal dialog of a message over control, with OK and Cancel, and
+ * answers whether OK ended it.  Synchronous: it runs on the main thread,
+ * invoked from a deferred action.  Layout follows AppearanceMetrics.h: 24px
+ * side / 15px top / 20px bottom margins, 20px buttons, OK at lower-right with
+ * Cancel to its left; the control gets its own height across the width. */
+- (BOOL)runDialogWithTitle:(NSString *)title
+                   message:(NSString *)message
+                   control:(NSView *)control
+{
+  const CGFloat side = METRICS_CONTENT_SIDE_MARGIN;
+  const CGFloat top = METRICS_CONTENT_TOP_MARGIN;
+  const CGFloat bottom = METRICS_CONTENT_BOTTOM_MARGIN;
+  const CGFloat msgH = 44.0;
+  const CGFloat controlH = NSHeight([control frame]);
+  const CGFloat btnH = METRICS_BUTTON_HEIGHT;
+  const CGFloat btnW = METRICS_BUTTON_MIN_WIDTH;
+  const CGFloat cw = 360.0 + 2.0 * side;
+  const CGFloat aw = cw - 2.0 * side;
+  const CGFloat ch = top + msgH + METRICS_SPACE_16 + controlH + METRICS_SPACE_16 + btnH + bottom;
+  NSWindow *win = [[NSWindow alloc] initWithContentRect: NSMakeRect (0, 0, cw, ch)
+                                              styleMask: NSTitledWindowMask
+                                                backing: NSBackingStoreBuffered
+                                                  defer: NO];
+  NSView *cv = [win contentView];
+  NSTextField *msg = [[NSTextField alloc] initWithFrame:
+                                            NSMakeRect (side, ch - top - msgH, aw, msgH)];
+  NSButton *ok = [[NSButton alloc] initWithFrame:
+                                     NSMakeRect (cw - side - btnW, bottom, btnW, btnH)];
+  NSButton *cancel = [[NSButton alloc] initWithFrame:
+                         NSMakeRect (cw - side - 2.0 * btnW - METRICS_BUTTON_HORIZ_INTERSPACE,
+                                     bottom, btnW, btnH)];
+  NSInteger rc;
+
+  [win setTitle: title];
+
+  [msg setStringValue: message];
+  [msg setEditable: NO];
+  [msg setSelectable: NO];
+  [msg setDrawsBackground: NO];
+  [msg setBezeled: NO];
+  [[msg cell] setWraps: YES];
+  [msg setFont: METRICS_FONT_SYSTEM_REGULAR_13];
+  [msg setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
+  [cv addSubview: msg];
+
+  [control setFrame: NSMakeRect (side, bottom + btnH + METRICS_SPACE_16, aw, controlH)];
+  [control setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
+  [cv addSubview: control];
+
+  [ok setTitle: @"OK"];
+  [ok setKeyEquivalent: @"\r"];
+  [ok setTarget: self];
+  [ok setAction: @selector (stopModalOK:)];
+  [ok setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
+  [cv addSubview: ok];
+
+  [cancel setTitle: @"Cancel"];
+  [cancel setTarget: self];
+  [cancel setAction: @selector (stopModalCancel:)];
+  [cancel setKeyEquivalent: @"\033"];
+  [cancel setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
+  [cv addSubview: cancel];
+
+  [win makeKeyAndOrderFront: nil];
+  rc = [NSApp runModalForWindow: win];
+
+  /* The modal session has ended but the window is still on screen.  Pull it
+   * off-screen now so it disappears regardless of whether the surrounding
+   * run loop drains an autorelease pool.  Keep the window alive via
+   * autorelease: runModalForWindow: leaves it on screen and the mouse event
+   * that triggered Cancel is still queued and targets this window, so
+   * releasing it now would free it while that event is unprocessed and
+   * crash on a later access. */
+  [win orderOut: nil];
+
+  RELEASE (cancel);
+  RELEASE (ok);
+  RELEASE (msg);
+  AUTORELEASE (win);
+  return rc == 1;
+}
+
+/* Returns the entered string, or nil if cancelled / empty. */
 - (NSString *)promptWithTitle:(NSString *)title
                       message:(NSString *)message
                  defaultValue:(NSString *)def
 {
   @try
     {
-      const CGFloat side = METRICS_CONTENT_SIDE_MARGIN;             /* 24 */
-      const CGFloat top = METRICS_CONTENT_TOP_MARGIN;               /* 15 */
-      const CGFloat bottom = METRICS_CONTENT_BOTTOM_MARGIN;         /* 20 */
-      const CGFloat msgH = 44.0;
-      const CGFloat fieldH = METRICS_TEXT_INPUT_FIELD_HEIGHT;       /* 22 */
-      const CGFloat btnH = METRICS_BUTTON_HEIGHT;                   /* 20 */
-      const CGFloat cw = 360.0 + 2.0 * side;                       /* 408 */
-      const CGFloat ch = top + msgH + METRICS_SPACE_16
-                       + fieldH + METRICS_SPACE_16 + btnH + bottom; /* 153 */
+      NSTextField *field = AUTORELEASE ([[NSTextField alloc] initWithFrame:
+          NSMakeRect (0, 0, 0, METRICS_TEXT_INPUT_FIELD_HEIGHT)]);
 
-      NSWindow *win = [[NSWindow alloc]
-        initWithContentRect: NSMakeRect (0, 0, cw, ch)
-                  styleMask: NSTitledWindowMask
-                    backing: NSBackingStoreBuffered
-                      defer: NO];
-      [win setTitle: title];
-      NSView *cv = [win contentView];
-      const CGFloat aw = cw - 2.0 * side;
-
-      NSTextField *msg =
-        [[NSTextField alloc] initWithFrame:
-          NSMakeRect (side, ch - top - msgH, aw, msgH)];
-      [msg setStringValue: message];
-      [msg setEditable: NO];
-      [msg setSelectable: NO];
-      [msg setDrawsBackground: NO];
-      [msg setBezeled: NO];
-      [[msg cell] setWraps: YES];
-      [msg setFont: METRICS_FONT_SYSTEM_REGULAR_13];
-      [msg setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
-      [cv addSubview: msg];
-
-      NSTextField *field =
-        [[NSTextField alloc] initWithFrame:
-          NSMakeRect (side, ch - top - msgH - METRICS_SPACE_16 - fieldH, aw, fieldH)];
       [field setStringValue: (def ? def : @"")];
       [field setFont: METRICS_FONT_SYSTEM_REGULAR_13];
-      [field setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
-      [cv addSubview: field];
-
-      const CGFloat btnW = METRICS_BUTTON_MIN_WIDTH;               /* 100 */
-
-      NSButton *ok =
-        [[NSButton alloc] initWithFrame:
-          NSMakeRect (cw - side - btnW, bottom, btnW, btnH)];
-      [ok setTitle: @"OK"];
-      [ok setKeyEquivalent: @"\r"];
-      [ok setTarget: self];
-      [ok setAction: @selector (stopModalOK:)];
-      [ok setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
-      [cv addSubview: ok];
-
-      NSButton *cancel =
-        [[NSButton alloc] initWithFrame:
-          NSMakeRect (cw - side - 2.0 * btnW - METRICS_BUTTON_HORIZ_INTERSPACE,
-                      bottom, btnW, btnH)];
-      [cancel setTitle: @"Cancel"];
-      [cancel setTarget: self];
-      [cancel setAction: @selector (stopModalCancel:)];
-      [cancel setKeyEquivalent: @"\033"];
-      [cancel setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
-      [cv addSubview: cancel];
-
-      [win makeKeyAndOrderFront: nil];
-      NSInteger rc = [NSApp runModalForWindow: win];
-
-      NSString *result = nil;
-      if (rc == 1)
+      if ([self runDialogWithTitle: title message: message control: field]
+          && [[field stringValue] length] > 0)
         {
-          NSString *v = [field stringValue];
-          if ([v length] > 0)
-            {
-              result = AUTORELEASE ([v copy]);
-            }
+          return AUTORELEASE ([[field stringValue] copy]);
         }
-
-      /* The modal session has ended but the window is still on screen.  Pull it
-       * off-screen now so it disappears regardless of whether the surrounding
-       * run loop drains an autorelease pool.  Keep the window alive via
-       * autorelease: runModalForWindow: leaves it on screen and the mouse event
-       * that triggered Cancel is still queued and targets this window, so
-       * releasing it now would free it while that event is unprocessed and
-       * crash on a later access. */
-      [win orderOut: nil];
-
-      RELEASE (cancel);
-      RELEASE (ok);
-      RELEASE (field);
-      RELEASE (msg);
-      AUTORELEASE (win);
-      return result;
+      return nil;
     }
   @catch (NSException *e)
     {
@@ -1028,8 +1027,7 @@
 
 /* Branch picker dialog: a message plus a dropdown (NSPopUpButton) of the
  * existing branches, with OK/Cancel.  Returns the selected branch name
- * (copied, autoreleased) or nil if cancelled.  Layout follows
- * AppearanceMetrics.h. */
+ * (copied, autoreleased) or nil if cancelled. */
 - (NSString *)promptBranchWithTitle:(NSString *)title
                             message:(NSString *)message
                            branches:(NSArray *)branches
@@ -1037,42 +1035,9 @@
 {
   @try
     {
-      const CGFloat side = METRICS_CONTENT_SIDE_MARGIN;             /* 24 */
-      const CGFloat top = METRICS_CONTENT_TOP_MARGIN;               /* 15 */
-      const CGFloat bottom = METRICS_CONTENT_BOTTOM_MARGIN;         /* 20 */
-      const CGFloat msgH = 44.0;
-      const CGFloat popupH = 26.0;
-      const CGFloat btnH = METRICS_BUTTON_HEIGHT;                   /* 20 */
-      const CGFloat cw = 360.0 + 2.0 * side;                       /* 408 */
-      const CGFloat ch = top + msgH + METRICS_SPACE_16
-                       + popupH + METRICS_SPACE_16 + btnH + bottom;
+      NSPopUpButton *popup = AUTORELEASE ([[NSPopUpButton alloc]
+          initWithFrame: NSMakeRect (0, 0, 0, 26.0) pullsDown: NO]);
 
-      NSWindow *win = [[NSWindow alloc]
-        initWithContentRect: NSMakeRect (0, 0, cw, ch)
-                  styleMask: NSTitledWindowMask
-                    backing: NSBackingStoreBuffered
-                      defer: NO];
-      [win setTitle: title];
-      NSView *cv = [win contentView];
-      const CGFloat aw = cw - 2.0 * side;
-
-      NSTextField *msg =
-        [[NSTextField alloc] initWithFrame:
-          NSMakeRect (side, ch - top - msgH, aw, msgH)];
-      [msg setStringValue: message];
-      [msg setEditable: NO];
-      [msg setSelectable: NO];
-      [msg setDrawsBackground: NO];
-      [msg setBezeled: NO];
-      [[msg cell] setWraps: YES];
-      [msg setFont: METRICS_FONT_SYSTEM_REGULAR_13];
-      [msg setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
-      [cv addSubview: msg];
-
-      NSPopUpButton *popup =
-        [[NSPopUpButton alloc] initWithFrame:
-          NSMakeRect (side, bottom + btnH + METRICS_SPACE_16, aw, popupH)
-                                   pullsDown: NO];
       [popup setFont: METRICS_FONT_SYSTEM_REGULAR_13];
       for (NSString *b in branches)
         {
@@ -1082,60 +1047,12 @@
         {
           [popup selectItemAtIndex: defaultIndex];
         }
-      [popup setAutoresizingMask: NSViewWidthSizable | NSViewMinYMargin];
-      [cv addSubview: popup];
-
-      const CGFloat btnW = METRICS_BUTTON_MIN_WIDTH;               /* 100 */
-
-      NSButton *ok =
-        [[NSButton alloc] initWithFrame:
-          NSMakeRect (cw - side - btnW, bottom, btnW, btnH)];
-      [ok setTitle: @"OK"];
-      [ok setKeyEquivalent: @"\r"];
-      [ok setTarget: self];
-      [ok setAction: @selector (stopModalOK:)];
-      [ok setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
-      [cv addSubview: ok];
-
-      NSButton *cancel =
-        [[NSButton alloc] initWithFrame:
-          NSMakeRect (cw - side - 2.0 * btnW - METRICS_BUTTON_HORIZ_INTERSPACE,
-                      bottom, btnW, btnH)];
-      [cancel setTitle: @"Cancel"];
-      [cancel setTarget: self];
-      [cancel setAction: @selector (stopModalCancel:)];
-      [cancel setKeyEquivalent: @"\033"];
-      [cancel setAutoresizingMask: NSViewMinXMargin | NSViewMaxYMargin];
-      [cv addSubview: cancel];
-
-      [win makeKeyAndOrderFront: nil];
-      NSInteger rc = [NSApp runModalForWindow: win];
-
-      NSString *result = nil;
-      if (rc == 1)
+      if ([self runDialogWithTitle: title message: message control: popup]
+          && [[popup titleOfSelectedItem] length] > 0)
         {
-          NSString *sel = [popup titleOfSelectedItem];
-          if ([sel length] > 0)
-            {
-              result = AUTORELEASE ([sel copy]);
-            }
+          return AUTORELEASE ([[popup titleOfSelectedItem] copy]);
         }
-
-      /* The modal session has ended but the window is still on screen.  Pull it
-       * off-screen now so it disappears regardless of whether the surrounding
-       * run loop drains an autorelease pool.  Keep the window alive via
-       * autorelease: runModalForWindow: leaves it on screen and the mouse event
-       * that triggered Cancel is still queued and targets this window, so
-       * releasing it now would free it while that event is unprocessed and
-       * crash on a later access. */
-      [win orderOut: nil];
-
-      RELEASE (cancel);
-      RELEASE (ok);
-      RELEASE (popup);
-      RELEASE (msg);
-      AUTORELEASE (win);
-      return result;
+      return nil;
     }
   @catch (NSException *e)
     {
