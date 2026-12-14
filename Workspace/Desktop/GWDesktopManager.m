@@ -1031,41 +1031,31 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
 
 - (BOOL)validateItem:(id)menuItem
 {
-  if ([self isActive]) {
-    SEL action = [menuItem action];
+  SEL action = [menuItem action];
+  NSArray *selection = [desktopView selectedNodes];
+  /* The desktop itself, selected, is no item to open. */
+  BOOL hasItems = [selection count]
+                  && [selection isEqual: [NSArray arrayWithObject: dskNode]] == NO;
 
-    if (sel_isEqual(action, @selector(duplicateFiles:))
-                || sel_isEqual(action, @selector(makeAliasFiles:))
-                || sel_isEqual(action, @selector(recycleFiles:))
-                      || sel_isEqual(action, @selector(deleteFiles:))) {
-      return ([[desktopView selectedNodes] count] > 0);
-
-    } else if (sel_isEqual(action, @selector(openSelection:))) {
-      NSArray *selection = [desktopView selectedNodes];
-     
-      return (selection && [selection count] 
-            && ([selection isEqual: [NSArray arrayWithObject: dskNode]] == NO));
-    
-    } else if (sel_isEqual(action, @selector(openWith:))) {
-      NSArray *selection = [desktopView selectedNodes];
-      return [selection count]
-             && [selection isEqual: [NSArray arrayWithObject: dskNode]] == NO
-             && GWNodesCanOpenWith(selection);
-      
-    } else if (sel_isEqual(action, @selector(openSelectionAsFolder:))) {
-      NSArray *selection = [desktopView selectedNodes];
-    
-      if (selection && ([selection count] == 1)) {  
-        return [[selection objectAtIndex: 0] isDirectory];
-      }
-    
-      return NO;
-    }
-         
-    return YES;
+  if ([self isActive] == NO) {
+    return NO;
   }
-  
-  return NO;
+  if (sel_isEqual(action, @selector(duplicateFiles:))
+      || sel_isEqual(action, @selector(makeAliasFiles:))
+      || sel_isEqual(action, @selector(recycleFiles:))
+      || sel_isEqual(action, @selector(deleteFiles:))) {
+    return [selection count] > 0;
+  }
+  if (sel_isEqual(action, @selector(openSelection:))) {
+    return hasItems;
+  }
+  if (sel_isEqual(action, @selector(openWith:))) {
+    return hasItems && GWNodesCanOpenWith(selection);
+  }
+  if (sel_isEqual(action, @selector(openSelectionAsFolder:))) {
+    return [selection count] == 1 && [[selection objectAtIndex: 0] isDirectory];
+  }
+  return YES;
 }
 
 - (void)openSelectionInNewViewer:(BOOL)newv
