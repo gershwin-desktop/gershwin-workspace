@@ -82,7 +82,9 @@ static NSString *GWDisplayInEnvironmentBlock(const char *buf, size_t len)
 
 #if defined(__linux__)
 
-static BOOL GWProcessEffectiveUID(pid_t pid, uid_t *uid)
+/* Reads the number the format scans from the first line of the
+ * process's status file that it matches. */
+static BOOL GWProcessStatusNumber(pid_t pid, const char *format, long *value)
 {
   char path[64];
   char line[256];
@@ -92,47 +94,40 @@ static BOOL GWProcessEffectiveUID(pid_t pid, uid_t *uid)
   snprintf(path, sizeof(path), "/proc/%d/status", (int)pid);
   f = fopen(path, "r");
   if (f == NULL)
-    return NO;
-  while (fgets(line, sizeof(line), f) != NULL)
     {
-      unsigned long ruid, euid;
-
-      /* "Uid:" lists real, effective, saved and filesystem uid. */
-      if (sscanf(line, "Uid: %lu %lu", &ruid, &euid) == 2)
-        {
-          *uid = (uid_t)euid;
-          found = YES;
-          break;
-        }
+      return NO;
+    }
+  while (found == NO && fgets(line, sizeof(line), f) != NULL)
+    {
+      found = (sscanf(line, format, value) == 1);
     }
   fclose(f);
   return found;
 }
 
+static BOOL GWProcessEffectiveUID(pid_t pid, uid_t *uid)
+{
+  long euid;
+
+  /* "Uid:" lists real, effective, saved and filesystem uid. */
+  if (GWProcessStatusNumber(pid, "Uid: %*lu %ld", &euid) == NO)
+    {
+      return NO;
+    }
+  *uid = (uid_t)euid;
+  return YES;
+}
+
 static BOOL GWProcessParentPID(pid_t pid, pid_t *ppid)
 {
-  char path[64];
-  char line[256];
-  FILE *f;
-  BOOL found = NO;
+  long parent;
 
-  snprintf(path, sizeof(path), "/proc/%d/status", (int)pid);
-  f = fopen(path, "r");
-  if (f == NULL)
-    return NO;
-  while (fgets(line, sizeof(line), f) != NULL)
+  if (GWProcessStatusNumber(pid, "PPid: %ld", &parent) == NO)
     {
-      long parent;
-
-      if (sscanf(line, "PPid: %ld", &parent) == 1)
-        {
-          *ppid = (pid_t)parent;
-          found = YES;
-          break;
-        }
+      return NO;
     }
-  fclose(f);
-  return found;
+  *ppid = (pid_t)parent;
+  return YES;
 }
 
 static NSString *GWProcessDisplay(pid_t pid)
@@ -156,23 +151,36 @@ static NSString *GWProcessDisplay(pid_t pid)
 
 #elif defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
 
-static BOOL GWProcessEffectiveUID(pid_t pid, uid_t *uid)
+#if defined(__FreeBSD__) || defined(__OpenBSD__)
+typedef struct kinfo_proc GWKinfoProc;
+#else
+typedef struct kinfo_proc2 GWKinfoProc;
+#endif
+
+static BOOL GWProcessInfo(pid_t pid, GWKinfoProc *kp)
 {
 #if defined(__FreeBSD__)
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
-  struct kinfo_proc kp;
 #elif defined(__OpenBSD__)
-  int mib[6] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid, sizeof(struct kinfo_proc), 1};
-  struct kinfo_proc kp;
+  int mib[6] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid, sizeof(GWKinfoProc), 1};
 #else
-  int mib[6] = {CTL_KERN, KERN_PROC2, KERN_PROC_PID, pid, sizeof(struct kinfo_proc2), 1};
-  struct kinfo_proc2 kp;
+  int mib[6] = {CTL_KERN, KERN_PROC2, KERN_PROC_PID, pid, sizeof(GWKinfoProc), 1};
 #endif
-  size_t len = sizeof(kp);
+  size_t len = sizeof(*kp);
 
   /* A pid that does not exist yields success with no record. */
-  if (sysctl(mib, sizeof(mib) / sizeof(mib[0]), &kp, &len, NULL, 0) != 0 || len != sizeof(kp))
-    return NO;
+  return sysctl(mib, sizeof(mib) / sizeof(mib[0]), kp, &len, NULL, 0) == 0
+         && len == sizeof(*kp);
+}
+
+static BOOL GWProcessEffectiveUID(pid_t pid, uid_t *uid)
+{
+  GWKinfoProc kp;
+
+  if (GWProcessInfo(pid, &kp) == NO)
+    {
+      return NO;
+    }
 #if defined(__FreeBSD__)
   *uid = kp.ki_uid;
 #else
@@ -183,20 +191,12 @@ static BOOL GWProcessEffectiveUID(pid_t pid, uid_t *uid)
 
 static BOOL GWProcessParentPID(pid_t pid, pid_t *ppid)
 {
-#if defined(__FreeBSD__)
-  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
-  struct kinfo_proc kp;
-#elif defined(__OpenBSD__)
-  int mib[6] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid, sizeof(struct kinfo_proc), 1};
-  struct kinfo_proc kp;
-#else
-  int mib[6] = {CTL_KERN, KERN_PROC2, KERN_PROC_PID, pid, sizeof(struct kinfo_proc2), 1};
-  struct kinfo_proc2 kp;
-#endif
-  size_t len = sizeof(kp);
+  GWKinfoProc kp;
 
-  if (sysctl(mib, sizeof(mib) / sizeof(mib[0]), &kp, &len, NULL, 0) != 0 || len != sizeof(kp))
-    return NO;
+  if (GWProcessInfo(pid, &kp) == NO)
+    {
+      return NO;
+    }
 #if defined(__FreeBSD__)
   *ppid = kp.ki_ppid;
 #else
