@@ -110,8 +110,8 @@ static void GWEndMenuBuilding(NSMenu *menu)
   /* Cmd-Shift-O belongs to Go > Documents, as in Finder. Open as Folder has
    * no Finder counterpart, so it takes Cmd-Ctrl-O, which nothing else in
    * the menu bar uses. */
-  menuItem = [menu addItemWithTitle:_(@"Open as Folder") action:@selector(openSelectionAsFolder:) keyEquivalent:@"o"];
-  [[menu itemWithTitle:_(@"Open as Folder")] setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
+  [[menu addItemWithTitle:_(@"Open as Folder") action:@selector(openSelectionAsFolder:) keyEquivalent:@"o"]
+      setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
 
   /* Shift-Cmd-T is unused: Cmd-T is Hide Toolbar and the Go menu has no T. */
   menuItem = [menu addItemWithTitle:_(@"Open in Terminal") action:@selector(openInTerminal:) keyEquivalent:@"T"];

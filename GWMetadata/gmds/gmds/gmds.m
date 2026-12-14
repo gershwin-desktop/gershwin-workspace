@@ -429,7 +429,6 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
   if ([self isBaseServer]) {
     CREATE_AUTORELEASE_POOL(pool);   
     const char *query = [[touchQueries objectAtIndex: touchind] UTF8String];
-    NSDate *date = [NSDate date];
     char *err;
 
     GWPrintfDebugLog("executing: \"%s\" ... ", query);
@@ -440,7 +439,7 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
         sqlite3_free(err); 
       }
     } else {
-      GWPrintfDebugLog("done. (%.2f sec.)\n", [[NSDate date] timeIntervalSinceDate: date]);
+      GWPrintfDebugLog("done.\n");
     }
 
     touchind++;
