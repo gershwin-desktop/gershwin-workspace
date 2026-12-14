@@ -40,7 +40,6 @@ FSNode_OBJC_FILES = \
          FSNRenamePolicy.m \
          FSNRenameController.m \
          FSNPathComponentsViewer.m \
-         FSNPlacementEnumerator.m \
           FSNIconPlacement.m \
           FSNAlias.m \
           FSNAliasFile.m \
@@ -90,7 +89,6 @@ FSNode_HEADER_FILES = \
          FSNRenameController.h \
          FSNPathComponentsViewer.h \
          FSNIconPlacement.h \
-         FSNPlacementEnumerator.h \
          FSNMetadataProvider.h \
           FSNIconPositionStore.h \
           FSNAlias.h \

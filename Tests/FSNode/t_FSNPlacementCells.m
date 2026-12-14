@@ -139,6 +139,24 @@ main(void)
     free(cells);
   }
 
+/* --- Cells by index: reading order and the end of the grid --- */
+  {
+    FSNGridCell cell;
+
+    PASS(FSNGridCellAtIndex(4, 3, 2, FSNPlacementDirectionLeftToRightTopToBottom,
+                            &cell) && FSNGridCellsEqual(cell, FSNGridCellMake(1, 1)),
+         "row-major: index 4 of a 3x2 grid is (1,1)");
+    PASS(FSNGridCellAtIndex(0, 3, 2, FSNPlacementDirectionTopToBottomRightToLeft,
+                            &cell) && FSNGridCellsEqual(cell, FSNGridCellMake(2, 0)),
+         "column-major: index 0 is the top-right cell");
+    PASS(FSNGridCellAtIndex(3, 3, 2, FSNPlacementDirectionTopToBottomRightToLeft,
+                            &cell) && FSNGridCellsEqual(cell, FSNGridCellMake(1, 1)),
+         "column-major: index 3 of a 3x2 grid is (1,1)");
+    PASS(!FSNGridCellAtIndex(6, 3, 2, FSNPlacementDirectionLeftToRightTopToBottom,
+                             &cell),
+         "an index past the grid has no cell");
+  }
+
   [arp release];
   return 0;
 }

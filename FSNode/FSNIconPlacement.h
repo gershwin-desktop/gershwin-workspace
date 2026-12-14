@@ -111,6 +111,28 @@ FSNSkipColumnsForFrames(CGFloat fw0, CGFloat fw1, CGFloat pitch)
   return (skip < 1) ? 1 : skip;
 }
 
+/* The cell at `index` in a `cols` x `rows` grid read in `direction` order:
+ * row-major from the top-left, or column-major from the top-right, which is
+ * where new desktop icons appear.  NO once `index` is past the grid. */
+static inline BOOL
+FSNGridCellAtIndex(NSUInteger index, NSUInteger cols, NSUInteger rows,
+                   FSNPlacementDirection direction, FSNGridCell *cell)
+{
+  if (index >= cols * rows)
+    {
+      return NO;
+    }
+  if (direction == FSNPlacementDirectionTopToBottomRightToLeft)
+    {
+      *cell = FSNGridCellMake(cols - 1 - index / rows, index % rows);
+    }
+  else
+    {
+      *cell = FSNGridCellMake(index % cols, index / cols);
+    }
+  return YES;
+}
+
 /* Grid cells for `count` icons with laid-out frame widths `fw`, placed in
  * `direction` order.  Row-major places icons left-to-right and wraps at
  * `nCols`, growing rows downward, advancing `FSNSkipColumnsForFrames` cells

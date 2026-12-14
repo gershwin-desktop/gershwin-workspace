@@ -39,7 +39,6 @@
 #import "FSNMetadataProvider.h"
 #import "FSNLocationFile.h"
 #import "FSNIconPositionStore.h"
-#import "FSNPlacementEnumerator.h"
 #import "FSNRenamePolicy.h"
 
 #define DEF_ICN_SIZE 48
@@ -786,13 +785,14 @@ FSNGridCellKey(FSNGridCell cell)
   float maxX = visibleWidth;
   float maxY = 0;
 
-  /* Direction-aware grid enumerator for AUTO-mode (unplaced) icons.
-   * Lazily initialized when the first auto-placed icon is encountered.
+  /* Next grid cell index, in _placementDirection order, for AUTO-mode
+   * (unplaced) icons, and for those that go round a full grid again.
+   * The grid is measured when the first auto-placed icon is encountered.
    * Uses gridOriginForLayout (desktop subclass accounts for Dock/menu)
    * and respects _placementDirection so new icons appear at the correct
    * end of the grid (e.g., top-right for desktop's TopToBottomRightToLeft). */
-  FSNPlacementEnumerator *autoEnumerator = nil;
-  FSNPlacementEnumerator *overflowEnumerator = nil;
+  NSUInteger autoIndex = 0;
+  NSUInteger overflowIndex = 0;
   NSUInteger autoCols = 0, autoRows = 0;
   NSHashTable *occupiedCells = NULL;
   NSPoint autoGOrigin = NSZeroPoint;
@@ -997,18 +997,6 @@ FSNGridCellKey(FSNGridCell cell)
                     autoGOrigin.y = neededH;
                 }
 
-              switch (_placementDirection)
-                {
-                case FSNPlacementDirectionTopToBottomRightToLeft:
-                  autoEnumerator = [[FSNTopToBottomRightToLeftEnumerator alloc]
-                                     initWithColumns: nCols rows: nRows];
-                  break;
-                default:
-                  autoEnumerator = [[FSNLeftToRightTopToBottomEnumerator alloc]
-                                     initWithColumns: nCols rows: nRows];
-                  break;
-                }
-
               /* Pre-compute grid cells occupied by icons that already have
                * saved positions so the enumerator skips them.  Only for
                * position-honoring views: in a pure-reflow view no saved
@@ -1065,7 +1053,8 @@ FSNGridCellKey(FSNGridCell cell)
           {
             FSNGridCell cell;
             BOOL found = NO;
-            while ([autoEnumerator nextCell: &cell])
+            while (FSNGridCellAtIndex(autoIndex++, autoCols, autoRows,
+                                      _placementDirection, &cell))
               {
                 void *cellKey = (void *)FSNGridCellKey(cell);
                 if (NSHashGet (occupiedCells, cellKey) != NULL)
@@ -1100,18 +1089,8 @@ FSNGridCellKey(FSNGridCell cell)
              * there.  They stay in view, and in the same place each time. */
             if (!found && !scrollHosted)
               {
-                if (overflowEnumerator == nil
-                    || [overflowEnumerator nextCell: &cell] == NO)
-                  {
-                    [overflowEnumerator release];
-                    if (_placementDirection == FSNPlacementDirectionTopToBottomRightToLeft)
-                      overflowEnumerator = [[FSNTopToBottomRightToLeftEnumerator alloc]
-                                             initWithColumns: autoCols rows: autoRows];
-                    else
-                      overflowEnumerator = [[FSNLeftToRightTopToBottomEnumerator alloc]
-                                             initWithColumns: autoCols rows: autoRows];
-                    [overflowEnumerator nextCell: &cell];
-                  }
+                FSNGridCellAtIndex(overflowIndex++ % (autoCols * autoRows),
+                                   autoCols, autoRows, _placementDirection, &cell);
 
                 NSPoint center = [self centerForGridCell: cell
                                                 cellSize: NSMakeSize(autoCellW, autoCellH)
@@ -1169,8 +1148,6 @@ FSNGridCellKey(FSNGridCell cell)
       if (topEdge  > maxY) maxY = topEdge;
     }
 
-  [autoEnumerator release];
-  [overflowEnumerator release];
   if (occupiedCells != NULL)
     NSFreeHashTable (occupiedCells);
   NSFreeHashTable (savedCells);
