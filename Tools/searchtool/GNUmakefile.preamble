@@ -8,9 +8,14 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder/Modules
 ADDITIONAL_INCLUDE_DIRS += -I../../DBKit
 ADDITIONAL_LIB_DIRS += -L../../DBKit/$(GNUSTEP_OBJ_DIR)
 
-# It finds the search modules through FSNode's bundle functions.
+# It finds the search modules through FSNode's bundle functions.  Windows
+# keeps the framework's import library apart, and libFSNode needs
+# libGSMetadata, which a from-source build has not installed yet.
 ADDITIONAL_INCLUDE_DIRS += -I../../FSNode
-ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current
+ADDITIONAL_LIB_DIRS += -L../../FSNode/FSNode.framework/Versions/Current \
+                       -L../../FSNode/FSNode.framework/Versions/Current/$(GNUSTEP_TARGET_LDIR) \
+                       -L../../GSMetadata/obj
+ADDITIONAL_TOOL_LIBS += -lGSMetadata
 
 # Link the in-tree libraries, not their installed copies.
 include ../../InTreeLibraries.make
