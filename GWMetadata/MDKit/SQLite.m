@@ -93,11 +93,8 @@ static NSArray *rowsOfStatement(sqlite3_stmt *stmt)
 
 - (void)dealloc
 {
-  if (db != NULL) {
-    sqlite3_close(db);
-  }
+  [self closeDb];
   RELEASE (preparedStatements);
-  
   [super dealloc];
 }
 
@@ -153,8 +150,12 @@ static NSArray *rowsOfStatement(sqlite3_stmt *stmt)
 
 - (void)closeDb
 {
+  /* sqlite3_close() refuses, and leaks the connection, while any of its
+   * statements is not finalized, which a statement still in an autorelease
+   * pool is not; the v2 call closes it once the last one is. */
+  [preparedStatements removeAllObjects];
   if (db != NULL) {
-    sqlite3_close(db);
+    sqlite3_close_v2(db);
     db = NULL;
   }
 }
