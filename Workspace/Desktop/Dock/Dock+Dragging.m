@@ -205,6 +205,70 @@
   springIcon = nil;
 }
 
+/* The Trash shows it would eject rather than trash while only mount points
+ * are dragged over it. */
+- (void)markTrash:(DockIcon *)icon forPaths:(NSArray *)paths
+{
+  if ([icon isTrashIcon]) {
+    [icon setIsDragMountpointOnly: [self allPathsAreMountpoints: paths]];
+  }
+}
+
+- (void)clearTrashMountpointMarks
+{
+  NSUInteger i;
+
+  for (i = 0; i < [icons count]; i++) {
+    DockIcon *icon = [icons objectAtIndex: i];
+
+    if ([icon isTrashIcon]) {
+      [icon setIsDragMountpointOnly: NO];
+    }
+  }
+}
+
+/* Moves a Dock icon dragged within its section to where icon is; NO when it
+ * cannot go there. */
+- (BOOL)moveDraggedIconOnto:(DockIcon *)icon
+{
+  /* The place icon has now, which the dragged icon takes over. */
+  NSUInteger index = [icons indexOfObjectIdenticalTo: icon];
+
+  if (icon == dndSourceIcon || [self icon: icon sharesSectionWith: dndSourceIcon] == NO) {
+    return NO;
+  }
+  RETAIN (dndSourceIcon);
+  [icons removeObject: dndSourceIcon];
+  [icons insertObject: dndSourceIcon atIndex: index];
+  RELEASE (dndSourceIcon);
+  [self tile];
+  return YES;
+}
+
+/* Files dragged onto the Dock move when their folder is writable and are
+ * copied otherwise, unless the drag asks for a copy or a link. */
+- (NSDragOperation)fileOperationForDrag:(id <NSDraggingInfo>)sender ofPaths:(NSArray *)paths
+{
+  NSString *fromPath = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  NSDragOperation mask = [sender draggingSourceOperationMask];
+
+  forceCopy = NO;
+  if (mask & NSDragOperationMove) {
+    if ([[NSFileManager defaultManager] isWritableFileAtPath: fromPath]) {
+      return NSDragOperationMove;
+    }
+    forceCopy = YES;
+    return NSDragOperationCopy;
+  }
+  if (mask & NSDragOperationCopy) {
+    return NSDragOperationCopy;
+  }
+  if (mask & NSDragOperationLink) {
+    return NSDragOperationLink;
+  }
+  return NSDragOperationNone;
+}
+
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   /* A drag needs the Dock as it lies: the gap for the dragged item is
@@ -213,20 +277,13 @@
 
   NSPoint location = [sender draggingLocation];
   DockIcon *icon;
-  NSUInteger i;
         
   isDragTarget = YES;  
   targetIndex = -1;
   targetRect = NSZeroRect;
   dragdelay = 0;
   
-  /* Reset mountpoint flag on all trash icons at the start */
-  for (i = 0; i < [icons count]; i++) {
-    DockIcon *trashIcon = [icons objectAtIndex: i];
-    if ([trashIcon isTrashIcon]) {
-      [trashIcon setIsDragMountpointOnly: NO];
-    }
-  }
+  [self clearTrashMountpointMarks];
 
   if ([self trackFolderInsertion: sender]) {
     return [self keepingOperation: sender];
@@ -239,14 +296,8 @@
     NSUInteger index = [icons indexOfObjectIdenticalTo: icon];
         
     if (dndSourceIcon && ([sender draggingSource] == dndSourceIcon)) {
-      if ((icon != dndSourceIcon)
-          && [self icon: icon sharesSectionWith: dndSourceIcon]) {
-        RETAIN (dndSourceIcon);
-        [icons removeObject: dndSourceIcon];
-        [icons insertObject: dndSourceIcon atIndex: index];
-        RELEASE (dndSourceIcon);
-        [self tile];  
-        return NSDragOperationMove;    
+      if ([self moveDraggedIconOnto: icon]) {
+        return NSDragOperationMove;
       }
 
     } else {
@@ -278,64 +329,22 @@
             }
           }
           
-          targetIndex = [self applicationTargetIndexForIndex: index];
-          /* Decide operation based on source writability */
-          {
-            NSString *fromPath = [path stringByDeletingLastPathComponent];
-            NSDragOperation sourceDragMask = [sender draggingSourceOperationMask];
-            forceCopy = NO;
+          NSDragOperation op;
 
-            if (sourceDragMask & NSDragOperationMove)
-              {
-                if ([[NSFileManager defaultManager] isWritableFileAtPath: fromPath])
-                  {
-                    return NSDragOperationMove;
-                  }
-                forceCopy = YES;
-                return NSDragOperationCopy;
-              }
-            if (sourceDragMask & NSDragOperationCopy)
-              {
-                return NSDragOperationCopy;
-              }
-            if (sourceDragMask & NSDragOperationLink)
-              {
-                return NSDragOperationLink;
-              }
+          targetIndex = [self applicationTargetIndexForIndex: index];
+          op = [self fileOperationForDrag: sender ofPaths: sourcePaths];
+          if (op != NSDragOperationNone) {
+            return op;
           }
           
         } else {
           if ([icon acceptsDraggedPaths: sourcePaths]) {
-            /* If dragging over Trash icon with only mountpoints, mark it */
-            if ([icon isTrashIcon]) {
-              if ([self allPathsAreMountpoints: sourcePaths]) {
-                [icon setIsDragMountpointOnly: YES];
-              } else {
-                [icon setIsDragMountpointOnly: NO];
-              }
-            }
-            {
-              NSString *fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-              NSDragOperation sourceDragMask = [sender draggingSourceOperationMask];
-              forceCopy = NO;
+            NSDragOperation op;
 
-              if (sourceDragMask & NSDragOperationMove)
-                {
-                  if ([[NSFileManager defaultManager] isWritableFileAtPath: fromPath])
-                    {
-                      return NSDragOperationMove;
-                    }
-                  forceCopy = YES;
-                  return NSDragOperationCopy;
-                }
-              if (sourceDragMask & NSDragOperationCopy)
-                {
-                  return NSDragOperationCopy;
-                }
-              if (sourceDragMask & NSDragOperationLink)
-                {
-                  return NSDragOperationLink;
-                }
+            [self markTrash: icon forPaths: sourcePaths];
+            op = [self fileOperationForDrag: sender ofPaths: sourcePaths];
+            if (op != NSDragOperationNone) {
+              return op;
             }
           } else {
             /* Reset flag if icon rejects the drag */
@@ -404,15 +413,7 @@
     NSUInteger index = [icons indexOfObjectIdenticalTo: icon];
 
     if (dndSourceIcon && ([sender draggingSource] == dndSourceIcon)) {
-      if ((icon != dndSourceIcon)
-          && [self icon: icon sharesSectionWith: dndSourceIcon]) {
-        RETAIN (dndSourceIcon);
-        [icons removeObject: dndSourceIcon];
-        [icons insertObject: dndSourceIcon atIndex: index];
-        RELEASE (dndSourceIcon);
-        [self tile];
-      } 
-      
+      [self moveDraggedIconOnto: icon];
       return NSDragOperationMove;
     
     } else {
@@ -435,38 +436,12 @@
         if (([node isApplication] == NO) 
                           || ([node isApplication] && [icon isTrashIcon])) {
           if ([icon acceptsDraggedPaths: sourcePaths]) {
-            /* If dragging over Trash icon with only mountpoints, mark it */
-            if ([icon isTrashIcon] && [self allPathsAreMountpoints: sourcePaths]) {
-              [icon setIsDragMountpointOnly: YES];
-            } else if ([icon isTrashIcon]) {
-              [icon setIsDragMountpointOnly: NO];
-            }
-
+            [self markTrash: icon forPaths: sourcePaths];
+            /* Once out of a read-only folder, the drag stays a copy. */
             if (forceCopy) {
               return NSDragOperationCopy;
             }
-
-            /* Fallback: compute based on source writability if forceCopy not set */
-            {
-              NSString *fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-              NSDragOperation sourceDragMask = [sender draggingSourceOperationMask];
-
-              if (sourceDragMask & NSDragOperationMove) {
-                if ([[NSFileManager defaultManager] isWritableFileAtPath: fromPath]) {
-                  return NSDragOperationMove;
-                }
-                forceCopy = YES;
-                return NSDragOperationCopy;
-              }
-              if (sourceDragMask & NSDragOperationCopy) {
-                return NSDragOperationCopy;
-              }
-              if (sourceDragMask & NSDragOperationLink) {
-                return NSDragOperationLink;
-              }
-
-              return NSDragOperationNone;
-            }
+            return [self fileOperationForDrag: sender ofPaths: sourcePaths];
           } else {
             [icon showDropHighlight: NO];
           }
@@ -486,7 +461,6 @@
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender
 {
-  NSUInteger i;
   
   [self leaveSpringIcon];
   if (folderTargetIndex != -1) {
@@ -498,13 +472,7 @@
   dragdelay = 0;
   forceCopy = NO;
   
-  /* Reset the mountpoint flag on all trash icons */
-  for (i = 0; i < [icons count]; i++) {
-    DockIcon *icon = [icons objectAtIndex: i];
-    if ([icon isTrashIcon]) {
-      [icon setIsDragMountpointOnly: NO];
-    }
-  }
+  [self clearTrashMountpointMarks];
   
   [self unselectOtherReps: nil];
 
@@ -529,7 +497,6 @@
 
 - (void)concludeDragOperation:(id <NSDraggingInfo>)sender
 {
-  NSUInteger i;
 
   [self leaveSpringIcon];
 
@@ -543,13 +510,7 @@
     return;
   }
   
-  /* Reset the mountpoint flag on all trash icons */
-  for (i = 0; i < [icons count]; i++) {
-    DockIcon *icon = [icons objectAtIndex: i];
-    if ([icon isTrashIcon]) {
-      [icon setIsDragMountpointOnly: NO];
-    }
-  }
+  [self clearTrashMountpointMarks];
   
   [self unselectOtherReps: nil];
 
