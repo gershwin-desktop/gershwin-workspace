@@ -10,11 +10,28 @@
 #ifndef EXTRACTOR_WORDS_H
 #define EXTRACTOR_WORDS_H
 
+#include <string.h>
 #include <Foundation/Foundation.h>
 
 /* Shorter words are too common to search for, longer ones are noise. */
 #define EXTRACTOR_WORD_MIN 4
 #define EXTRACTOR_WORD_MAX 39
+
+/* The largest file an extractor reads whole into memory. */
+#define EXTRACTOR_MAX_FILE_SIZE 600000
+
+/* Whether mdextractor could read the file's first bytes, its test data,
+ * and the file is small enough to read whole. */
+static inline BOOL ExtractorCanReadWhole(NSData *testdata, NSDictionary *attributes)
+{
+  return (testdata != nil) && ([attributes fileSize] < EXTRACTOR_MAX_FILE_SIZE);
+}
+
+/* Text never holds a NUL byte; binary data almost always does early on. */
+static inline BOOL ExtractorTestDataIsText(NSData *testdata)
+{
+  return memchr([testdata bytes], 0, [testdata length]) == NULL;
+}
 
 /* Everything that is not part of a word. */
 static inline NSCharacterSet *ExtractorWordSeparators(void)

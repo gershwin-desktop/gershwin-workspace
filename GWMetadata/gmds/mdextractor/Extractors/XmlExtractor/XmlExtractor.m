@@ -26,7 +26,6 @@
 #include "XmlExtractor.h"
 #include "../ExtractorXMLText.h"
 
-#define MAXFSIZE 600000
 
 
 @implementation XmlExtractor
@@ -54,11 +53,8 @@
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    return ([[self pathExtensions] containsObject: ext]);  
-  }
-  
-  return NO;
+  return ExtractorCanReadWhole(testdata, attributes)
+         && [[self pathExtensions] containsObject: ext];
 }
 
 - (BOOL)extractMetadataAtPath:(NSString *)path

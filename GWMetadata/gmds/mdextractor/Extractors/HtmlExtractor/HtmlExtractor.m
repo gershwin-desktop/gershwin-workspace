@@ -26,7 +26,6 @@
 #include "HtmlExtractor.h"
 #include "../ExtractorWords.h"
 
-#define MAXFSIZE 600000
 #define DLENGTH 256
 
 void strip(const char *inbuf, NSMutableString *outstr, NSMutableDictionary *metadict);
@@ -57,21 +56,8 @@ static void addMetaTag(NSString *tag, NSMutableDictionary *metadict);
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    const char *bytes = (const char *)[testdata bytes];
-    int i;
-
-    for (i = 0; i < [testdata length]; i++) {
-      if (bytes[i] == 0x00) {
-        return NO; 
-        break;
-      } 
-    }
-
-    return ([[self pathExtensions] containsObject: ext]);  
-  }
-  
-  return NO;
+  return ExtractorCanReadWhole(testdata, attributes) && ExtractorTestDataIsText(testdata)
+         && [[self pathExtensions] containsObject: ext];
 }
 
 - (BOOL)extractMetadataAtPath:(NSString *)path

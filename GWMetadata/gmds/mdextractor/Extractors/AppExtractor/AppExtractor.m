@@ -26,7 +26,6 @@
 #include "AppExtractor.h"
 #include "../ExtractorWords.h"
 
-#define MAXFSIZE 600000
 
 @implementation AppExtractor
 

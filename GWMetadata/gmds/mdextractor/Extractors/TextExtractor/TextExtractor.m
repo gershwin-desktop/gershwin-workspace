@@ -26,7 +26,6 @@
 #include "TextExtractor.h"
 #include "../ExtractorWords.h"
 
-#define MAXFSIZE 600000
 #define DLENGTH 256
 
 @implementation TextExtractor
@@ -53,21 +52,7 @@
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    const char *bytes = (const char *)[testdata bytes];
-    int i;
-
-    for (i = 0; i < [testdata length]; i++) {
-      if (bytes[i] == 0x00) {
-        return NO; 
-        break;
-      } 
-    }
-
-    return YES;  
-  }
-  
-  return NO;
+  return ExtractorCanReadWhole(testdata, attributes) && ExtractorTestDataIsText(testdata);
 }
 
 - (BOOL)extractMetadataAtPath:(NSString *)path

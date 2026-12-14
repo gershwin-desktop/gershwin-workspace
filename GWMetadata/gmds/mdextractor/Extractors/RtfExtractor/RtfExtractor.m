@@ -26,7 +26,6 @@
 #include "RtfExtractor.h"
 #include "../ExtractorWords.h"
 
-#define MAXFSIZE 600000
 
 @implementation RtfExtractor
 
@@ -52,7 +51,7 @@
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  if (testdata && ([attributes fileSize] < MAXFSIZE)) {
+  if (ExtractorCanReadWhole(testdata, attributes)) {
     return ([[self pathExtensions] containsObject: ext]);  
   } else if ([attributes fileType] == NSFileTypeDirectory) {
     return ([ext isEqual: @"rtfd"]); 

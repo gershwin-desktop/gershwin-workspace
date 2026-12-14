@@ -27,7 +27,6 @@
 #include "PdfExtractor.h"
 #include "../ExtractorWords.h"
 
-#define MAXFSIZE 600000
 #define DLENGTH 256
 
 @implementation PdfExtractor
@@ -53,11 +52,8 @@
                     attributes:(NSDictionary *)attributes
                       testData:(NSData *)testdata
 {
-  if (testdata && ([attributes fileSize] < MAXFSIZE)) {
-    return ([[self pathExtensions] containsObject: ext]);  
-  }
-  
-  return NO;
+  return ExtractorCanReadWhole(testdata, attributes)
+         && [[self pathExtensions] containsObject: ext];
 }
 
 - (BOOL)extractMetadataAtPath:(NSString *)path

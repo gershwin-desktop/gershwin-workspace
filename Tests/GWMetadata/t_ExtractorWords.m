@@ -49,6 +49,22 @@ int main(void)
          && [[words objectForKey: @"wcount"] unsignedLongValue] == 0,
        "an empty text still yields a word index");
 
+  {
+    NSDictionary *small = [NSDictionary dictionaryWithObject: [NSNumber numberWithInt: 10]
+                                                      forKey: NSFileSize];
+    NSDictionary *large = [NSDictionary
+      dictionaryWithObject: [NSNumber numberWithInt: EXTRACTOR_MAX_FILE_SIZE]
+                    forKey: NSFileSize];
+    NSData *text = [NSData dataWithBytes: "plain" length: 5];
+    NSData *binary = [NSData dataWithBytes: "pl\0in" length: 5];
+
+    PASS(ExtractorCanReadWhole(text, small), "a small file is read whole");
+    PASS(ExtractorCanReadWhole(text, large) == NO, "a large file is not read whole");
+    PASS(ExtractorCanReadWhole(nil, small) == NO, "an unreadable file is not read");
+    PASS(ExtractorTestDataIsText(text), "bytes without a NUL are text");
+    PASS(ExtractorTestDataIsText(binary) == NO, "a NUL marks binary data");
+  }
+
   [pool release];
   return 0;
 }
