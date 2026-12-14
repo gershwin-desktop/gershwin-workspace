@@ -349,6 +349,8 @@
 
 - (BOOL)terminating;
 
+/* Leaves every daemon, telling fswatcher to forget Workspace first. */
+- (void)disconnectDaemons;
 
 @end
 
@@ -619,9 +621,6 @@
 - (NSString *)ddbdGetAnnotationsForPath:(NSString *)path;
 
 - (void)connectMDExtractor;
-
-/* Leaves every daemon, telling fswatcher to forget Workspace first. */
-- (void)disconnectDaemons;
 
 - (void)addWatcherForPath:(NSString *)path;
 
