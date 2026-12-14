@@ -973,15 +973,7 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     
     /* Also send unmount notification to viewers so they can close windows */
     if (volpath) {
-      NSString *parent = [volpath stringByDeletingLastPathComponent];
-      NSString *name = [volpath lastPathComponent];
-      NSDictionary *opinfo = @{ @"operation": @"UnmountOperation",
-                                @"source": parent,
-                                @"destination": parent,
-                                @"files": @[name],
-                                @"unmounted": volpath };
-      
-      [[NSNotificationCenter defaultCenter] postNotificationName:@"GWFileSystemDidChangeNotification" object:opinfo];
+      FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"UnmountOperation", volpath, YES);
     }
   }
 }

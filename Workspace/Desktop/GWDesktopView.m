@@ -298,19 +298,7 @@ static CGFloat desktopScaleFactor(void)
     {
       [[[Workspace gworkspace] viewersManager] closeViewersForUnmountedPath: vpath];
 
-      NSString *parent = [vpath stringByDeletingLastPathComponent];
-      NSString *name = [vpath lastPathComponent];
-      
-      if (parent && name)
-        {
-          NSDictionary *opinfo = @{ @"operation": @"UnmountOperation",
-                                    @"source": parent,
-                                    @"destination": parent,
-                                    @"files": @[name],
-                                    @"unmounted": vpath };
-          
-          [[NSNotificationCenter defaultCenter] postNotificationName:@"GWFileSystemDidChangeNotification" object:opinfo];
-        }
+      FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"UnmountOperation", vpath, YES);
 
       /* Also trigger sidebar rebuild by posting a file watcher notification
          for each mount root that contains this path.  The sidebar listens

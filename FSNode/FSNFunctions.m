@@ -1145,6 +1145,24 @@ NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy)
   return NSDragOperationLink;
 }
 
+void FSNPostVolumeChange(NSString *notification, NSString *operation, NSString *path,
+                         BOOL marksUnmounted)
+{
+  NSString *parent = [path stringByDeletingLastPathComponent];
+  NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+    operation, @"operation",
+    parent, @"source",
+    parent, @"destination",
+    [NSArray arrayWithObject: [path lastPathComponent]], @"files",
+    nil];
+
+  if (marksUnmounted)
+    {
+      [info setObject: path forKey: @"unmounted"];
+    }
+  [[NSNotificationCenter defaultCenter] postNotificationName: notification object: info];
+}
+
 NSDragOperation FSNFolderDropOperation(NSArray *paths, FSNode *folder, BOOL *mustCopy)
 {
   if ([paths count] == 0 || FSNPathsCanDropIntoFolder(paths, folder) == NO)

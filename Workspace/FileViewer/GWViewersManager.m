@@ -1595,16 +1595,7 @@ GWViewersKeptAlive(NSArray *viewers)
   }
 
   /* Notify viewers that an unmount is about to occur so they can prepare */
-  NSString *parent = [volpath stringByDeletingLastPathComponent];
-  NSString *name = [volpath lastPathComponent];
-  NSDictionary *willInfo = @{ @"operation": @"UnmountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name],
-                              @"unmounted": volpath };
-
-  /* Post a GWFileSystemWillChangeNotification which viewers already listen to */
-  [[NSNotificationCenter defaultCenter] postNotificationName:@"GWFileSystemWillChangeNotification" object:willInfo];
+  FSNPostVolumeChange(@"GWFileSystemWillChangeNotification", @"UnmountOperation", volpath, YES);
 }
 - (void)mountedVolumeDidUnmount:(NSNotification *)notif
 {
@@ -1615,17 +1606,8 @@ GWViewersKeptAlive(NSArray *viewers)
   if (volpath) {
     [fnr removeVolumeAt:volpath];
     
-    /* Send final unmount notification to complete the operation */
-    NSString *parent = [volpath stringByDeletingLastPathComponent];
-    NSString *name = [volpath lastPathComponent];
-    NSDictionary *didInfo = @{ @"operation": @"UnmountOperation",
-                               @"source": parent,
-                               @"destination": parent,
-                               @"files": @[name],
-                               @"unmounted": volpath };
-    
     /* The sidebars take the ejected disk out on this notification. */
-    [[NSNotificationCenter defaultCenter] postNotificationName:@"GWFileSystemDidChangeNotification" object:didInfo];
+    FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"UnmountOperation", volpath, YES);
   }
 }
 

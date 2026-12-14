@@ -13,6 +13,7 @@
 #import "Workspace.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
+#import "FSNFunctions.h"
 #import "Desktop/GWDesktopManager.h"
 #import "Desktop/GWDesktopView.h"
 #import "GWToolPath.h"
@@ -355,8 +356,6 @@ static VolumeManager *sharedInstance = nil;
  * the main thread may use. */
 - (void)announceDiskImageMountedAt:(NSString *)mountPoint
 {
-  NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-
   if (![NSThread isMainThread]) {
     [self performSelectorOnMainThread:@selector(announceDiskImageMountedAt:)
                            withObject:mountPoint
@@ -365,12 +364,7 @@ static VolumeManager *sharedInstance = nil;
   }
 
   [self registerVolumeWithDesktop:mountPoint isDiskImage:YES];
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:@"GWFileSystemDidChangeNotification"
-                  object:@{@"operation": @"MountOperation",
-                           @"source": parent,
-                           @"destination": parent,
-                           @"files": @[[mountPoint lastPathComponent]]}];
+  FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"MountOperation", mountPoint, NO);
 }
 
 /* performSelectorOnMainThread: target for the hop above - performSelector
@@ -696,10 +690,6 @@ static VolumeManager *sharedInstance = nil;
   if (!mountPath) {
     return NO;
   }
-  
-  
-  NSString *parent = [mountPath stringByDeletingLastPathComponent];
-  NSString *name = [mountPath lastPathComponent];
 
   /* Find the tracked volume for cleanup - the dictionaries can now also be
    * written by an async mount finishing on a background thread, so take a
@@ -763,15 +753,7 @@ static VolumeManager *sharedInstance = nil;
                       object:[NSWorkspace sharedWorkspace]
                     userInfo:unmountedInfo];
       
-      NSDictionary *opinfo = @{ @"operation": @"UnmountOperation",
-                                @"source": parent,
-                                @"destination": parent,
-                                @"files": @[name],
-                                @"unmounted": mountPath };
-      
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:opinfo];
+      FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"UnmountOperation", mountPath, YES);
       
       id gworkspace = [Workspace gworkspace];
       if (gworkspace) {

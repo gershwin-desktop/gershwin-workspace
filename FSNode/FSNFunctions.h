@@ -123,6 +123,14 @@ NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy);
  * to stay where they are, so a drop the keys ask nothing of copies. */
 NSDragOperation FSNFolderDropOperation(NSArray *paths, FSNode *folder, BOOL *mustCopy);
 
+/* Posts notification, GWFileSystemWillChangeNotification or
+ * GWFileSystemDidChangeNotification, for the volume at path, which is
+ * being or was mounted or unmounted (operation MountOperation or
+ * UnmountOperation) in its parent folder.  marksUnmounted names it as the
+ * unmounted volume, so what shows it closes. */
+void FSNPostVolumeChange(NSString *notification, NSString *operation, NSString *path,
+                         BOOL marksUnmounted);
+
 /* The name a duplicate of name in dir gets: "name copy.ext", then
  * "name copy 2.ext" and on, never one taken in dir.  The words come from
  * the "%@ copy" and "%@ copy %lu" entries of strings, the bundle of the

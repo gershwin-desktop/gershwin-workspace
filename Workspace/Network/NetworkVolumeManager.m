@@ -17,6 +17,7 @@
 #import <arpa/inet.h>
 #endif
 #import "NetworkVolumeManager.h"
+#import "FSNFunctions.h"
 #import "NetworkServiceItem.h"
 #import "SFTPMount.h"
 #import "../AVFSMount.h"
@@ -478,16 +479,7 @@ static NetworkVolumeManager *sharedInstance = nil;
   [gworkspace removeWatchersInsidePath:path];
 
   /* Notify viewers that an unmount is about to occur so they can close windows */
-  NSString *parent = [path stringByDeletingLastPathComponent];
-  NSString *name = [path lastPathComponent];
-  NSDictionary *willInfo = @{ @"operation": @"UnmountOperation",
-                              @"source": parent,
-                              @"destination": parent,
-                              @"files": @[name] };
-
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:@"GWFileSystemWillChangeNotification"
-                  object:willInfo];
+  FSNPostVolumeChange(@"GWFileSystemWillChangeNotification", @"UnmountOperation", path, NO);
   
   /* The viewers closed and the watchers went while the notification above
      was delivered. */
@@ -542,15 +534,7 @@ static NetworkVolumeManager *sharedInstance = nil;
     if (directoryRemoved) {
       
       /* Notify viewers to close and refresh parent directory */
-      NSDictionary *opinfo = @{ @"operation": @"UnmountOperation",
-                                @"source": parent,
-                                @"destination": parent,
-                                @"files": @[name],
-                                @"unmounted": path };
-
-      [[NSNotificationCenter defaultCenter]
-        postNotificationName:@"GWFileSystemDidChangeNotification"
-                      object:opinfo];
+      FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"UnmountOperation", path, YES);
                       
       /* Also notify desktop manager directly so volume disappears from desktop */
       id gworkspace = [Workspace gworkspace];
@@ -652,15 +636,7 @@ static NetworkVolumeManager *sharedInstance = nil;
   }
 
   /* Notify parent directory that a new entry has appeared so viewers refresh */
-  NSString *parent = [mountPoint stringByDeletingLastPathComponent];
-  NSDictionary *opinfo = @{ @"operation": @"MountOperation",
-                            @"source": parent,
-                            @"destination": parent,
-                            @"files": @[[mountPoint lastPathComponent]] };
-
-  [[NSNotificationCenter defaultCenter]
-    postNotificationName:@"GWFileSystemDidChangeNotification"
-                  object:opinfo];
+  FSNPostVolumeChange(@"GWFileSystemDidChangeNotification", @"MountOperation", mountPoint, NO);
 
   /* Also notify desktop manager directly so the volume appears on the desktop */
   id gworkspace = [Workspace gworkspace];
