@@ -36,11 +36,7 @@ BOOL GWMDNSDaemonListensAt(NSArray *paths);
 
 @interface NetworkServiceManager : NSObject <NSNetServiceBrowserDelegate, NSNetServiceDelegate>
 {
-  NSNetServiceBrowser *sftpBrowser;
-  NSNetServiceBrowser *afpBrowser;
-  NSNetServiceBrowser *webdavBrowser;
-  NSNetServiceBrowser *webdavsBrowser;  /* WebDAV over HTTPS */
-  NSNetServiceBrowser *smbBrowser;
+  NSMutableArray *browsers;           // One NSNetServiceBrowser per service type
   NSMutableArray *services;           // Array of NetworkServiceItem
   NSMutableArray *pendingResolutions; // Array of NSNetService being resolved
   BOOL isSearching;
