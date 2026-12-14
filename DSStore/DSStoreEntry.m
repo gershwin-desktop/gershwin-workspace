@@ -377,6 +377,34 @@ static NSData *blobValue(DSStoreEntry *entry)
  * with @p patch.  Returns a new autoreleased entry of the given code/type. */
 
 /* Binary-plist entries: carry forward any keys not owned by Workspace. */
+/* The lsvp "columns" array: every column given a visibility, in that
+ * dictionary's order, then those given only a width, as visible. */
+static NSArray *lsvpColumns(NSDictionary *columnWidths, NSDictionary *columnVisible)
+{
+    NSMutableArray *columns = [NSMutableArray array];
+    for (NSString *identifier in columnVisible) {
+        NSMutableDictionary *col = [NSMutableDictionary dictionary];
+        [col setObject: identifier forKey: @"identifier"];
+        NSNumber *width = [columnWidths objectForKey: identifier];
+        if (width) {
+            [col setObject: width forKey: @"width"];
+        }
+        [col setObject: [NSNumber numberWithBool: [[columnVisible objectForKey: identifier] boolValue]]
+                forKey: @"visible"];
+        [columns addObject: col];
+    }
+    for (NSString *identifier in columnWidths) {
+        if ([columnVisible objectForKey: identifier] != nil) {
+            continue;
+        }
+        [columns addObject: [NSDictionary dictionaryWithObjectsAndKeys:
+                                identifier, @"identifier",
+                                [columnWidths objectForKey: identifier], @"width",
+                                [NSNumber numberWithBool: YES], @"visible", nil]];
+    }
+    return columns;
+}
+
 static DSStoreEntry *patchedPlistEntry(NSString *filename, NSString *code,
                                        DSStoreEntry *existing,
                                        NSDictionary *owned)
@@ -469,28 +497,7 @@ static DSStoreEntry *patchedPlistEntry(NSString *filename, NSString *code,
         [settings setObject: [NSNumber numberWithInt: iconSize] forKey: @"iconSize"];
     }
 
-    NSMutableArray *columns = [NSMutableArray array];
-    NSMutableSet *seen = [NSMutableSet set];
-    for (NSString *identifier in columnVisible) {
-        [seen addObject: identifier];
-        NSMutableDictionary *col = [NSMutableDictionary dictionary];
-        [col setObject: identifier forKey: @"identifier"];
-        NSNumber *width = [columnWidths objectForKey: identifier];
-        if (width) {
-            [col setObject: width forKey: @"width"];
-        }
-        [col setObject: [NSNumber numberWithBool: [[columnVisible objectForKey: identifier] boolValue]]
-                forKey: @"visible"];
-        [columns addObject: col];
-    }
-    for (NSString *identifier in columnWidths) {
-        if ([seen containsObject: identifier]) continue;
-        NSMutableDictionary *col = [NSMutableDictionary dictionary];
-        [col setObject: identifier forKey: @"identifier"];
-        [col setObject: [columnWidths objectForKey: identifier] forKey: @"width"];
-        [col setObject: [NSNumber numberWithBool: YES] forKey: @"visible"];
-        [columns addObject: col];
-    }
+    NSArray *columns = lsvpColumns(columnWidths, columnVisible);
     if ([columns count] > 0) {
         [settings setObject: columns forKey: @"columns"];
     }
@@ -624,28 +631,10 @@ static DSStoreEntry *patchedPlistEntry(NSString *filename, NSString *code,
     /* Rebuild the columns array from Workspace-owned width/visibility data
      * (same shape the plain factory writes); this is Workspace-owned because
      * the values it encodes came from the caller, not from Finder. */
-    NSMutableArray *columns = [NSMutableArray array];
-    NSMutableSet *seen = [NSMutableSet set];
-    for (NSString *identifier in columnVisible) {
-        [seen addObject: identifier];
-        NSMutableDictionary *col = [NSMutableDictionary dictionary];
-        [col setObject: identifier forKey: @"identifier"];
-        NSNumber *width = [columnWidths objectForKey: identifier];
-        if (width) [col setObject: width forKey: @"width"];
-        [col setObject: [NSNumber numberWithBool: [[columnVisible objectForKey: identifier] boolValue]]
-                forKey: @"visible"];
-        [columns addObject: col];
-    }
-    for (NSString *identifier in columnWidths) {
-        if ([seen containsObject: identifier]) continue;
-        NSMutableDictionary *col = [NSMutableDictionary dictionary];
-        [col setObject: identifier forKey: @"identifier"];
-        [col setObject: [columnWidths objectForKey: identifier] forKey: @"width"];
-        [col setObject: [NSNumber numberWithBool: YES] forKey: @"visible"];
-        [columns addObject: col];
-    }
-    if ([columns count] > 0)
+    NSArray *columns = lsvpColumns(columnWidths, columnVisible);
+    if ([columns count] > 0) {
         [owned setObject: columns forKey: @"columns"];
+    }
 
     return patchedPlistEntry(filename, @"lsvp", existing, owned);
 }
