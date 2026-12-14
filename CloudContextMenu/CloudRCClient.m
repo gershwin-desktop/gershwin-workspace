@@ -30,6 +30,7 @@ static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageBox, @"Box", @"box", nil, nil, nil, YES, 0, 0 },
   { CloudStoragePCloud, @"pCloud", @"pcloud", nil, nil, nil, YES, 0, 0 },
   { CloudStorageYandex, @"Yandex Disk", @"yandex", nil, nil, nil, YES, 0, 0 },
+  { CloudStorageZoho, @"Zoho WorkDrive", @"zoho", @"Region:", nil, nil, YES, 0, 0 },
   { CloudStorageMega, @"Mega", @"mega", nil, @"Email:", @"Password:", NO, 0, 0 },
   { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
@@ -296,6 +297,10 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
       [params setObject:user != nil ? user : @"" forKey:@"user"];
       [params setObject:password != nil ? password : @"" forKey:@"pass"];
       break;
+    case CloudStorageZoho:
+      /* Each region signs in at its own address, as accounts.zoho.eu. */
+      [params setObject:[server lowercaseString] forKey:@"region"];
+      break;
     case CloudStorageMega:
       [params setObject:user != nil ? user : @"" forKey:@"user"];
       [params setObject:password != nil ? password : @"" forKey:@"pass"];
@@ -531,42 +536,12 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
   return YES;
 }
 
-- (BOOL)addRemote:(NSString *)name
-             kind:(CloudStorageKind)kind
-           server:(NSString *)server
-             user:(NSString *)user
-         password:(NSString *)password
-            error:(NSError **)error
-{
-  return [self addRemote:name
-                    kind:kind
-                  server:server
-                    user:user
-                password:password
-                settings:nil
-                   error:error];
-}
-
-- (BOOL)addRemote:(NSString *)name
-             kind:(CloudStorageKind)kind
-           server:(NSString *)server
-             user:(NSString *)user
-         password:(NSString *)password
-         settings:(NSDictionary *)settings
-            error:(NSError **)error
+- (BOOL)checkServer:(NSString *)server ofKind:(CloudStorageKind)kind error:(NSError **)error
 {
   NSString *type = nil;
-  NSDictionary *parameters = CloudRCRemoteParameters(kind, server, user, password, &type);
-  NSMutableDictionary *allParameters;
+  NSDictionary *parameters = CloudRCRemoteParameters(kind, server, nil, nil, &type);
   CloudRCContainer container;
-  NSMutableDictionary *opt;
-  NSDictionary *answer;
-  NSError *problem = nil;
-  int asked;
 
-  if (![self checkNewRemoteName:name error:error]) {
-    return NO;
-  }
   if (parameters == nil) {
     if (error != NULL) {
       NSString *label = CloudStorageKindInfoFor(kind)->serverLabel;
@@ -597,6 +572,47 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
                                         @"account holds only its %@, which take no files.",
                                         container.name, top, container.example, container.plural]);
     }
+    return NO;
+  }
+  return YES;
+}
+
+- (BOOL)addRemote:(NSString *)name
+             kind:(CloudStorageKind)kind
+           server:(NSString *)server
+             user:(NSString *)user
+         password:(NSString *)password
+            error:(NSError **)error
+{
+  return [self addRemote:name
+                    kind:kind
+                  server:server
+                    user:user
+                password:password
+                settings:nil
+                   error:error];
+}
+
+- (BOOL)addRemote:(NSString *)name
+             kind:(CloudStorageKind)kind
+           server:(NSString *)server
+             user:(NSString *)user
+         password:(NSString *)password
+         settings:(NSDictionary *)settings
+            error:(NSError **)error
+{
+  NSString *type = nil;
+  NSDictionary *parameters = CloudRCRemoteParameters(kind, server, user, password, &type);
+  NSMutableDictionary *allParameters;
+  NSMutableDictionary *opt;
+  NSDictionary *answer;
+  NSError *problem = nil;
+  int asked;
+
+  if (![self checkNewRemoteName:name error:error]) {
+    return NO;
+  }
+  if (![self checkServer:server ofKind:kind error:error]) {
     return NO;
   }
   allParameters = [NSMutableDictionary dictionaryWithDictionary:parameters];

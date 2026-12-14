@@ -558,9 +558,11 @@ static void CloudRemoveEmptyFolder(NSString *folder)
   if (rclone == nil) {
     return @"rclone is not installed.";
   }
-  /* Before the browser opens: a sign-in is not to be wasted on a name that
+  /* Before the browser opens: a sign-in is not to be wasted on input that
    * cannot be used. */
-  if (![client checkNewRemoteName:name error:&error]) {
+  if (![client checkNewRemoteName:name error:&error] || ![client checkServer:server
+                                                                      ofKind:kind
+                                                                       error:&error]) {
     return [error localizedDescription];
   }
 

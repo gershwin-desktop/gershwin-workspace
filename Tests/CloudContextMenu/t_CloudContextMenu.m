@@ -349,6 +349,10 @@ int main(void)
                    .location != NSNotFound &&
            [[[GWProgressPanel sharedPanel] rows] count] == 0,
        "a name that is taken is refused before the browser opens");
+  PASS([[cloud signInAndAddRemote:@"Zoho" kind:CloudStorageZoho
+                           server:@" "] isEqual:@"Fill in the region field."] &&
+           [[[GWProgressPanel sharedPanel] rows] count] == 0 && [cloud->links count] == 1,
+       "a missing field is reported before the browser opens");
 
   [rc forgetCalls];
   [@"" writeToFile:[dir stringByAppendingPathComponent:@"hang"] atomically:NO];

@@ -56,7 +56,8 @@ typedef enum {
   CloudStorageSeafile,
   CloudStorageBox,
   CloudStoragePCloud,
-  CloudStorageYandex
+  CloudStorageYandex,
+  CloudStorageZoho
 } CloudStorageKind;
 
 /* A kind of storage as the Add Storage dialog offers it: the rclone
@@ -121,6 +122,10 @@ const CloudStorageKindInfo *CloudStorageKindInfoFor(CloudStorageKind kind);
 
 /* Whether name is usable for a new storage, or why not. */
 - (BOOL)checkNewRemoteName:(NSString *)name error:(NSError **)error;
+
+/* Whether server, as typed in the field of a storage of kind, is usable,
+ * or why not. */
+- (BOOL)checkServer:(NSString *)server ofKind:(CloudStorageKind)kind error:(NSError **)error;
 
 /* Sets up a storage under name, or explains why the input is not usable.
  * settings are those a sign-in in the web browser gave (see CloudSignIn);

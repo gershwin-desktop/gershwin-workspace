@@ -301,6 +301,14 @@ int main(void)
            [type isEqual:@"yandex"] && [params count] == 0,
        "Yandex Disk is signed in to");
 
+  params = CloudRCRemoteParameters(CloudStorageZoho, @" EU ", nil, nil, &type);
+  PASS(CloudStorageKindInfoFor(CloudStorageZoho)->signsIn &&
+           [CloudStorageKindInfoFor(CloudStorageZoho)->title isEqual:@"Zoho WorkDrive"] &&
+           [CloudStorageKindInfoFor(CloudStorageZoho)->serverLabel isEqual:@"Region:"] &&
+           [type isEqual:@"zoho"] && [params count] == 1 &&
+           [[params objectForKey:@"region"] isEqual:@"eu"],
+       "Zoho WorkDrive is signed in to at the region of the account");
+
   params = CloudRCRemoteParameters(CloudStorageSMB, @"smb://nas.local:1445/Team Files/",
                                    @"OFFICE\\ann", @"pw", &type);
   PASS([type isEqual:@"smb"] && [[params objectForKey:@"host"] isEqual:@"nas.local"] &&
