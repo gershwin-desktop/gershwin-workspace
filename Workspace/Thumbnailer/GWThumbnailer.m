@@ -30,6 +30,7 @@
 #import <AppKit/AppKit.h>
 #import "GWThumbnailer.h"
 #import "GWThumbnailStore.h"
+#import "FSNFunctions.h"
 
 
 /* The automatic cleanup waits until startup is long over, then repeats at
@@ -90,31 +91,15 @@ static NSString * const OldCacheSoftware = @"Gershwin Workspace";
 
 - (void)loadThumbnailers
 {
-  NSString *bundlesDir;
-  NSEnumerator *enumerator;
   NSMutableArray *bundlesPaths;
-  NSArray *bPaths;
   NSUInteger i;
   
   RELEASE (thumbnailers);
   thumbnailers = [NSMutableArray new];
   
-  bundlesPaths = [NSMutableArray array]; 
-
-  bPaths = [self bundlesWithExtension: @"thumb" 
-                          inDirectory: [[NSBundle mainBundle] resourcePath]];
-  NSLog(@"Thumbnailer search in app bundle: %@ -> %lu bundles", [[NSBundle mainBundle] resourcePath], (unsigned long)[bPaths count]);
-  [bundlesPaths addObjectsFromArray: bPaths];
-
-  enumerator = [NSSearchPathForDirectoriesInDomains
-		 (NSLibraryDirectory, NSAllDomainsMask, YES) objectEnumerator];
-  while ((bundlesDir = [enumerator nextObject]) != nil)
-    {
-      bundlesDir = [bundlesDir stringByAppendingPathComponent: @"Bundles"];
-      NSArray *found = [self bundlesWithExtension: @"thumb" inDirectory: bundlesDir];
-      NSLog(@"Thumbnailer search in %@ -> %lu bundles", bundlesDir, (unsigned long)[found count]);
-      [bundlesPaths addObjectsFromArray: found];
-    }
+  bundlesPaths = [NSMutableArray arrayWithArray:
+    FSNBundlesWithExtension(@"thumb", [[NSBundle mainBundle] resourcePath])];
+  [bundlesPaths addObjectsFromArray: FSNLibraryBundlesWithExtension(@"thumb")];
 
   NSLog(@"Total thumbnailer bundles found: %lu", (unsigned long)[bundlesPaths count]);
 
@@ -552,31 +537,6 @@ OldCacheDirectory(void)
     }
   return [store removeEntryForPath: path];
 }
-
-- (NSArray *)bundlesWithExtension:(NSString *)extension 
-		      inDirectory:(NSString *)dirpath
-{
-  NSMutableArray *bundleList = [NSMutableArray array];
-  NSEnumerator *enumerator;
-  NSString *dir;
-  BOOL isDir;
-    
-  if ((([fm fileExistsAtPath: dirpath isDirectory: &isDir]) && isDir) == NO) {
-    return nil;
-  }
-	  
-  enumerator = [[fm directoryContentsAtPath: dirpath] objectEnumerator];
-  while ((dir = [enumerator nextObject])) {
-    if ([[dir pathExtension] isEqualToString: extension])
-      {
-        [bundleList addObject: [dirpath stringByAppendingPathComponent: dir]];
-      }
-  }
-  
-  return bundleList;
-}
-
-
 
 @end
 

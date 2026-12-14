@@ -254,6 +254,11 @@ t_FSNDragModifierFlags_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Cur
 t_FSNDistributedLock_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                   -lFSNode -lgnustep-gui
 
+# t_FSNBundles finds bundles with FSNode's function, so it links the built
+# framework.
+t_FSNBundles_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                          -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
 

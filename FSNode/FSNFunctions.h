@@ -73,6 +73,13 @@ BOOL isDotFile(NSString *path);
  * died without unlocking, so it is broken first. */
 BOOL FSNLockDistributedLock(NSDistributedLock *lock);
 
+/* The full paths of the bundles with the extension directly in directory;
+ * empty when the folder does not exist. */
+NSArray *FSNBundlesWithExtension(NSString *extension, NSString *directory);
+
+/* The bundles with the extension in the Bundles folder of every Library. */
+NSArray *FSNLibraryBundlesWithExtension(NSString *extension);
+
 BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2);
 
 NSDragOperation dragOperationForCurrentModifierFlags(void);

@@ -358,6 +358,34 @@ BOOL FSNLockDistributedLock(NSDistributedLock *lock)
   return NO;
 }
 
+NSArray *FSNBundlesWithExtension(NSString *extension, NSString *directory)
+{
+  NSMutableArray *bundles = [NSMutableArray array];
+  NSString *name;
+
+  for (name in [[NSFileManager defaultManager] directoryContentsAtPath: directory])
+    {
+      if ([[name pathExtension] isEqualToString: extension])
+        {
+          [bundles addObject: [directory stringByAppendingPathComponent: name]];
+        }
+    }
+  return bundles;
+}
+
+NSArray *FSNLibraryBundlesWithExtension(NSString *extension)
+{
+  NSMutableArray *bundles = [NSMutableArray array];
+  NSString *library;
+
+  for (library in NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSAllDomainsMask, YES))
+    {
+      [bundles addObjectsFromArray:
+        FSNBundlesWithExtension(extension, [library stringByAppendingPathComponent: @"Bundles"])];
+    }
+  return bundles;
+}
+
 BOOL pathsAreOnSameVolume(NSString *path1, NSString *path2)
 {
   struct stat s1, s2;

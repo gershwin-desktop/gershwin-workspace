@@ -173,22 +173,9 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
 
 - (void)loadExtendedInfoModules
 {
-  NSString *bundlesDir;
-  NSMutableArray *bundlesPaths;
-  NSEnumerator *enumerator;
+  NSArray *bundlesPaths = FSNLibraryBundlesWithExtension(@"extinfo");
   NSMutableArray *loaded;
   NSUInteger i;
-  
-  bundlesPaths = [NSMutableArray array];
-
-  enumerator = [NSSearchPathForDirectoriesInDomains
-    (NSLibraryDirectory, NSAllDomainsMask, YES) objectEnumerator];
-  while ((bundlesDir = [enumerator nextObject]) != nil)
-    {
-      bundlesDir = [bundlesDir stringByAppendingPathComponent: @"Bundles"];
-      [bundlesPaths addObjectsFromArray:
-	[self bundlesWithExtension: @"extinfo" inPath: bundlesDir]];
-    }
 
   loaded = [NSMutableArray array];
   
@@ -224,28 +211,6 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
   }
   
   ASSIGN (extInfoModules, loaded);
-}
-
-- (NSArray *)bundlesWithExtension:(NSString *)extension 
-			   inPath:(NSString *)path
-{
-  NSMutableArray *bundleList = [NSMutableArray array];
-  NSEnumerator *enumerator;
-  NSString *dir;
-  BOOL isDir;
-  
-  if ((([fm fileExistsAtPath: path isDirectory: &isDir]) && isDir) == NO) {
-		return nil;
-  }
-	  
-  enumerator = [[fm directoryContentsAtPath: path] objectEnumerator];
-  while ((dir = [enumerator nextObject])) {
-    if ([[dir pathExtension] isEqualToString: extension]) {
-			[bundleList addObject: [path stringByAppendingPathComponent: dir]];
-		}
-  }
-  
-  return bundleList;
 }
 
 - (void)themeDidActivate:(id)sender

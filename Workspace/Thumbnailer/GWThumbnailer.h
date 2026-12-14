@@ -92,8 +92,4 @@
 
 - (void)removeThumbnails:(NSString*)path;
 
-
-- (NSArray *)bundlesWithExtension:(NSString *)extension
-inDirectory:(NSString *)dirpath;
-
 @end
