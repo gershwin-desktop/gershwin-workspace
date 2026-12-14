@@ -217,6 +217,45 @@ GWX11OwnershipForApplication(NSString *name, NSString *path, pid_t launchedPID)
 
 @implementation GWX11WindowManager
 
+/* The items of window's property, up to length 32-bit units of it, when it
+ * is set with type (AnyPropertyType for any), or NULL; *count tells how
+ * many items there are.  Free with XFree. */
+static void *readProperty(Display *dpy, Window win, Atom property, Atom type, long length,
+                          unsigned long *count)
+{
+    Atom actualType;
+    int actualFormat;
+    unsigned long after;
+    unsigned char *data = NULL;
+
+    if (XGetWindowProperty(dpy, win, property, 0, length, False, type, &actualType,
+                           &actualFormat, count, &after, &data) != Success
+        || data == NULL) {
+        *count = 0;
+        return NULL;
+    }
+    return data;
+}
+
+/* Whether the atom list property, such as _NET_WM_STATE or _NET_SUPPORTED,
+ * names atom. */
+static BOOL propertyListsAtom(Display *dpy, Window win, const char *property, const char *atom)
+{
+    Atom wanted = XInternAtom(dpy, atom, False);
+    unsigned long count;
+    Atom *atoms = readProperty(dpy, win, XInternAtom(dpy, property, False), XA_ATOM, LONG_MAX,
+                               &count);
+    BOOL found = NO;
+
+    for (unsigned long i = 0; i < count && found == NO; i++) {
+        found = (atoms[i] == wanted);
+    }
+    if (atoms) {
+        XFree(atoms);
+    }
+    return found;
+}
+
 static GWX11WindowManager *sharedWindowManager = nil;
 
 + (instancetype)sharedManager
@@ -279,165 +318,73 @@ static NSString * const GWX11ThreadDisplayKey = @"GWX11WindowManagerDisplay";
 - (Window *)getClientList:(Display *)dpy count:(unsigned long *)count
 {
     if (!dpy || !count) return NULL;
-    
-    Atom net_client_list = XInternAtom(dpy, "_NET_CLIENT_LIST", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    
-    Window root = DefaultRootWindow(dpy);
-    
-    if (XGetWindowProperty(dpy, root, net_client_list, 0, LONG_MAX, False,
-                           XA_WINDOW, &actual_type, &actual_format,
-                           &nitems, &bytes_after, &data) == Success && data) {
-        *count = nitems;
-        return (Window *)data;
-    }
-    
-    *count = 0;
-    return NULL;
+
+    return readProperty(dpy, DefaultRootWindow(dpy), XInternAtom(dpy, "_NET_CLIENT_LIST", False),
+                        XA_WINDOW, LONG_MAX, count);
 }
 
 - (pid_t)getPIDForWindow:(Display *)dpy window:(Window)win
 {
     if (!dpy || !win) return 0;
-    
-    Atom net_wm_pid = XInternAtom(dpy, "_NET_WM_PID", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    pid_t pid = 0;
-    
-    if (XGetWindowProperty(dpy, win, net_wm_pid, 0, 1, False, XA_CARDINAL,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        if (nitems >= 1) {
-            pid = (pid_t)(*(unsigned long *)data);
-        }
-        XFree(data);
-    }
-    
+
+    unsigned long count;
+    unsigned long *data = readProperty(dpy, win, XInternAtom(dpy, "_NET_WM_PID", False),
+                                       XA_CARDINAL, 1, &count);
+    pid_t pid = (count >= 1) ? (pid_t)data[0] : 0;
+
+    if (data) XFree(data);
     return pid;
 }
 
 - (NSString *)getWindowName:(Display *)dpy window:(Window)win
 {
     if (!dpy || !win) return nil;
-    
-    Atom net_wm_name = XInternAtom(dpy, "_NET_WM_NAME", False);
-    Atom utf8_string = XInternAtom(dpy, "UTF8_STRING", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
+
+    unsigned long count;
     NSString *name = nil;
-    
-    /* Try _NET_WM_NAME (UTF-8) first */
-    if (XGetWindowProperty(dpy, win, net_wm_name, 0, 1024, False, utf8_string,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data && nitems > 0) {
-        name = [NSString stringWithUTF8String:(const char *)data];
-        XFree(data);
-        /* A title that is not valid UTF-8 gives no string; the fallback
-         * below must not free the property data a second time. */
-        data = NULL;
-        if (name) return name;
+    /* _NET_WM_NAME (UTF-8) first; a title that is not valid UTF-8 gives no
+     * string and falls back to WM_NAME. */
+    char *data = readProperty(dpy, win, XInternAtom(dpy, "_NET_WM_NAME", False),
+                              XInternAtom(dpy, "UTF8_STRING", False), 1024, &count);
+
+    if (data && count > 0) {
+        name = [NSString stringWithUTF8String:data];
     }
-    if (data) { XFree(data); data = NULL; }
-    
-    /* Fallback to WM_NAME */
-    if (XGetWindowProperty(dpy, win, XA_WM_NAME, 0, 1024, False, AnyPropertyType,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data && nitems > 0) {
-        name = [NSString stringWithCString:(const char *)data encoding:NSUTF8StringEncoding];
+    if (data) XFree(data);
+    if (name) return name;
+
+    data = readProperty(dpy, win, XA_WM_NAME, AnyPropertyType, 1024, &count);
+    if (data && count > 0) {
+        name = [NSString stringWithCString:data encoding:NSUTF8StringEncoding];
         if (!name) {
-            name = [NSString stringWithCString:(const char *)data encoding:NSISOLatin1StringEncoding];
+            name = [NSString stringWithCString:data encoding:NSISOLatin1StringEncoding];
         }
-        XFree(data);
     }
-    
+    if (data) XFree(data);
     return name;
 }
 
 - (BOOL)isWindowHidden:(Display *)dpy window:(Window)win
 {
-    if (!dpy || !win) return NO;
-    
-    Atom net_wm_state = XInternAtom(dpy, "_NET_WM_STATE", False);
-    Atom net_wm_state_hidden = XInternAtom(dpy, "_NET_WM_STATE_HIDDEN", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    BOOL hidden = NO;
-    
-    if (XGetWindowProperty(dpy, win, net_wm_state, 0, LONG_MAX, False, XA_ATOM,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        Atom *states = (Atom *)data;
-        for (unsigned long i = 0; i < nitems; i++) {
-            if (states[i] == net_wm_state_hidden) {
-                hidden = YES;
-                break;
-            }
-        }
-        XFree(data);
-    }
-    
-    return hidden;
+    return dpy && win && propertyListsAtom(dpy, win, "_NET_WM_STATE", "_NET_WM_STATE_HIDDEN");
 }
 
 - (BOOL)hasNetWmStateSkipTaskbar:(Display *)dpy window:(Window)win
 {
-    if (!dpy || !win) return NO;
-    
-    Atom net_wm_state = XInternAtom(dpy, "_NET_WM_STATE", False);
-    Atom skip_taskbar = XInternAtom(dpy, "_NET_WM_STATE_SKIP_TASKBAR", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    BOOL hasSkip = NO;
-    
-    if (XGetWindowProperty(dpy, win, net_wm_state, 0, LONG_MAX, False, XA_ATOM,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        Atom *states = (Atom *)data;
-        for (unsigned long i = 0; i < nitems; i++) {
-            if (states[i] == skip_taskbar) {
-                hasSkip = YES;
-                break;
-            }
-        }
-        XFree(data);
-    }
-    
-    return hasSkip;
+    return dpy && win
+           && propertyListsAtom(dpy, win, "_NET_WM_STATE", "_NET_WM_STATE_SKIP_TASKBAR");
 }
 
 - (BOOL)checkWindowIconified:(Display *)dpy window:(Window)win
 {
     if (!dpy || !win) return NO;
-    
-    Atom wm_state = XInternAtom(dpy, "WM_STATE", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    BOOL iconified = NO;
-    
-    if (XGetWindowProperty(dpy, win, wm_state, 0, 2, False, wm_state,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        if (nitems >= 1) {
-            long state = *(long *)data;
-            iconified = (state == IconicState);
-        }
-        XFree(data);
-    }
-    
+
+    Atom wmState = XInternAtom(dpy, "WM_STATE", False);
+    unsigned long count;
+    long *state = readProperty(dpy, win, wmState, wmState, 2, &count);
+    BOOL iconified = (count >= 1 && state[0] == IconicState);
+
+    if (state) XFree(state);
     return iconified;
 }
 
@@ -527,21 +474,13 @@ static void sendClientMessage(Display *dpy, Window window, Atom type, BOOL toRoo
     Display *dpy = [self openDisplay];
     if (!dpy) return;
 
-    pid_t frontmost = 0;
-    Atom type;
-    int format;
-    unsigned long count = 0, after = 0;
-    unsigned char *data = NULL;
+    unsigned long count;
+    unsigned long *data = readProperty(dpy, DefaultRootWindow(dpy),
+                                       XInternAtom(dpy, "_ACTIVE_APPLICATION", False),
+                                       XA_CARDINAL, 1, &count);
+    pid_t frontmost = (count == 1) ? (pid_t)data[0] : 0;
 
-    if (XGetWindowProperty(dpy, DefaultRootWindow(dpy),
-                           XInternAtom(dpy, "_ACTIVE_APPLICATION", False),
-                           0, 1, False, XA_CARDINAL, &type, &format,
-                           &count, &after, &data) == Success && data) {
-        if (type == XA_CARDINAL && format == 32 && count == 1) {
-            frontmost = (pid_t)*(unsigned long *)data;
-        }
-        XFree(data);
-    }
+    if (data) XFree(data);
     if (frontmost == pid) {
         [self makeApplicationFrontmostWithPID:getpid()];
     }
@@ -599,18 +538,13 @@ static void sendClientMessage(Display *dpy, Window window, Atom type, BOOL toRoo
 {
     /* libs-back puts this property on every window it creates; WM_CLASS
      * cannot tell, it carries the application's own name. */
-    Atom attr = XInternAtom(dpy, "_GNUSTEP_WM_ATTR", False);
-    Atom actual_type = None;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
+    unsigned long count;
+    void *data = readProperty(dpy, win, XInternAtom(dpy, "_GNUSTEP_WM_ATTR", False),
+                              AnyPropertyType, 1, &count);
 
-    if (XGetWindowProperty(dpy, win, attr, 0, 1, False, AnyPropertyType,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success && data) {
-        XFree(data);
-    }
-    return (actual_type != None);
+    if (data == NULL) return NO;
+    XFree(data);
+    return YES;
 }
 
 - (BOOL)iconifyNonGNUstepWindowsExceptPID:(pid_t)pid
@@ -697,23 +631,15 @@ static void sendClientMessage(Display *dpy, Window window, Atom type, BOOL toRoo
 - (NSSet *)liveMiniatureWindows:(Display *)dpy
 {
     NSMutableSet *windows = [NSMutableSet set];
-    Atom type;
-    int format;
-    unsigned long count = 0, after = 0;
-    unsigned char *data = NULL;
+    unsigned long count;
+    unsigned long *ids = readProperty(dpy, DefaultRootWindow(dpy),
+                                      XInternAtom(dpy, "_WINDOW_LIVE_MINIATURES", False),
+                                      XA_WINDOW, 1024, &count);
 
-    if (XGetWindowProperty(dpy, DefaultRootWindow(dpy),
-                           XInternAtom(dpy, "_WINDOW_LIVE_MINIATURES", False),
-                           0, 1024, False, XA_WINDOW, &type, &format,
-                           &count, &after, &data) == Success && data) {
-        if (type == XA_WINDOW && format == 32) {
-            unsigned long *ids = (unsigned long *)data;
-            for (unsigned long i = 0; i < count; i++) {
-                [windows addObject:[NSNumber numberWithUnsignedLong:ids[i]]];
-            }
-        }
-        XFree(data);
+    for (unsigned long i = 0; i < count; i++) {
+        [windows addObject:[NSNumber numberWithUnsignedLong:ids[i]]];
     }
+    if (ids) XFree(ids);
     return windows;
 }
 
@@ -899,34 +825,12 @@ static void sendClientMessage(Display *dpy, Window window, Atom type, BOOL toRoo
  * the window closes with a plain fade and no stale atoms are left behind. */
 - (BOOL)windowManagerSupportsWindowAnimation
 {
-    BOOL supported = NO;
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
 
     Window root = DefaultRootWindow(dpy);
-    Atom netSupported = XInternAtom(dpy, "_NET_SUPPORTED", False);
-    Atom birth = XInternAtom(dpy, "_WINDOW_BIRTH_ANIMATION", False);
-    Atom closeAnim = XInternAtom(dpy, "_WINDOW_CLOSE_ANIMATION", False);
-
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-
-    if (XGetWindowProperty(dpy, root, netSupported, 0, LONG_MAX, False,
-                           XA_ATOM, &actual_type, &actual_format,
-                           &nitems, &bytes_after, &data) == Success && data) {
-        Atom *atoms = (Atom *)data;
-        BOOL hasBirth = NO, hasCloseAnim = NO;
-        for (unsigned long i = 0; i < nitems; i++) {
-            if (atoms[i] == birth) hasBirth = YES;
-            if (atoms[i] == closeAnim) hasCloseAnim = YES;
-        }
-        supported = hasBirth && hasCloseAnim;
-        XFree(data);
-    }
-
-    return supported;
+    return propertyListsAtom(dpy, root, "_NET_SUPPORTED", "_WINDOW_BIRTH_ANIMATION")
+           && propertyListsAtom(dpy, root, "_NET_SUPPORTED", "_WINDOW_CLOSE_ANIMATION");
 }
 
 /* Return the CONTENT rect of a window in GNUstep screen coords (bottom-left
@@ -977,30 +881,21 @@ static void sendClientMessage(Display *dpy, Window window, Atom type, BOOL toRoo
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
     BOOL ok = NO;
-    Atom ext = XInternAtom(dpy, "_NET_FRAME_EXTENTS", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
-    if (XGetWindowProperty(dpy, xwindow, ext, 0, 4, False, XA_CARDINAL,
-                           &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success
-        && data && nitems >= 4) {
-        unsigned long *vals = (unsigned long *)data;
-        /* A real frame has a positive top (the titlebar).  All-zero
-         * extents mean the WM has not framed the window yet (it sets the
-         * property before applying the decoration offsets); returning YES
-         * with zeros would make a caller snap to a title-bar-less frame.
-         */
-        if (nitems >= 4 && vals[2] > 0) {
-            if (l) *l = vals[0];
-            if (r) *r = vals[1];
-            if (t) *t = vals[2];
-            if (b) *b = vals[3];
-            ok = YES;
-        }
+    unsigned long nitems;
+    unsigned long *vals = readProperty(dpy, xwindow, XInternAtom(dpy, "_NET_FRAME_EXTENTS", False),
+                                       XA_CARDINAL, 4, &nitems);
+    /* A real frame has a positive top (the titlebar).  All-zero extents
+     * mean the WM has not framed the window yet (it sets the property
+     * before applying the decoration offsets); returning YES with zeros
+     * would make a caller snap to a title-bar-less frame. */
+    if (nitems >= 4 && vals[2] > 0) {
+        if (l) *l = vals[0];
+        if (r) *r = vals[1];
+        if (t) *t = vals[2];
+        if (b) *b = vals[3];
+        ok = YES;
     }
-    if (data) XFree(data);
+    if (vals) XFree(vals);
     return ok;
 }
 
@@ -1009,27 +904,18 @@ static void sendClientMessage(Display *dpy, Window window, Atom type, BOOL toRoo
     Display *dpy = [self openDisplay];
     if (!dpy) return NO;
     BOOL ok = NO;
-    Atom workarea = XInternAtom(dpy, "_NET_WORKAREA", False);
-    Atom actual_type;
-    int actual_format;
-    unsigned long nitems, bytes_after;
-    unsigned char *data = NULL;
+    unsigned long nitems;
     /* One x, y, width, height per desktop; the first is the current one
      * on a WM without virtual desktops. */
-    if (XGetWindowProperty(dpy, DefaultRootWindow(dpy), workarea, 0, 4, False,
-                           XA_CARDINAL, &actual_type, &actual_format, &nitems,
-                           &bytes_after, &data) == Success
-        && data && nitems >= 4) {
-        long *vals = (long *)data;
-        if (vals[2] > 0 && vals[3] > 0) {
-            if (outRect) {
-                *outRect = NSMakeRect(vals[0], screenHeight - vals[1] - vals[3],
-                                      vals[2], vals[3]);
-            }
-            ok = YES;
+    long *vals = readProperty(dpy, DefaultRootWindow(dpy), XInternAtom(dpy, "_NET_WORKAREA", False),
+                              XA_CARDINAL, 4, &nitems);
+    if (nitems >= 4 && vals[2] > 0 && vals[3] > 0) {
+        if (outRect) {
+            *outRect = NSMakeRect(vals[0], screenHeight - vals[1] - vals[3], vals[2], vals[3]);
         }
+        ok = YES;
     }
-    if (data) XFree(data);
+    if (vals) XFree(vals);
     return ok;
 }
 
