@@ -47,6 +47,8 @@
 #import <GNUstepBase/GNUstep.h>
 
 #import "GWFunctions.h"
+#import "GWMenuCommands.h"
+#import "GWModifierState.h"
 #import "GWToolPath.h"
 #import "ISOWrite/BlockDeviceInfo.h"
 #import "GWDetachedCommand.h"
@@ -1189,6 +1191,16 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     {
       return YES;
     }
+  if (sel_isEqual(action, @selector(openInTerminal:)))
+    {
+      NSArray *paths = [anItem respondsToSelector: @selector(representedObject)]
+                       ? [(id)anItem representedObject] : nil;
+
+      if ([paths isKindOfClass: [NSArray class]] == NO) {
+        paths = [self _selectedItemPathsForMenuCommand];
+      }
+      return ([self _terminalFolderForPaths: paths] != nil);
+    }
 
   /* The folder in front can change while the menu stays as it was built. */
   if (sel_isEqual(action, @selector(showRewind:)))
@@ -2060,22 +2072,28 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   [self openSelectedPaths: [NSArray arrayWithObject: path] newViewer: YES];
 }
 
+/* Option leads to the counterpart of a Go item; GWOptionKeyIsDown() reads it
+ * from the keyboard because the global Menu sends no modifiers. */
 - (void)goToComputer:(id)sender
 {
-  [self goToFolderAtPath: path_separator()];
+  [self goToFolderAtPath: GWGoPathForPlace(GWGoPlaceComputer, GWOptionKeyIsDown())];
 }
 
 - (void)goToHome:(id)sender
 {
-  [self goToFolderAtPath: NSHomeDirectory()];
+  [self goToFolderAtPath: GWGoPathForPlace(GWGoPlaceHome, GWOptionKeyIsDown())];
 }
 
 - (void)goToApplications:(id)sender
 {
-  NSArray *appPaths = NSSearchPathForDirectoriesInDomains(NSApplicationDirectory, NSSystemDomainMask, YES);
-  if ([appPaths count] > 0) {
-    [self goToFolderAtPath: [appPaths objectAtIndex: 0]];
+  BOOL option = GWOptionKeyIsDown();
+  NSString *path = GWGoPathForPlace(GWGoPlaceApplications, option);
+
+  if (path == nil) {
+    return;
   }
+  /* The folder of the user is not there before the first application is put in. */
+  [self navigateToDirectory: path withLabel: _(@"Applications")];
 }
 
 - (void)navigateToDirectory:(NSString *)dirPath withLabel:(NSString *)label
@@ -2999,27 +3017,109 @@ static NSString *GWOpenWithKey(NSArray *paths)
   [self addOpenWithItemsForKey: GWOpenWithKey(selectedPaths) toMenu: openWithMenu];
 }
 
-/* The applications that open what key names, as items of menu. */
+/* The applications that open what key names, as items of menu, and Other...
+ * for the one that is not listed. */
 - (void)addOpenWithItemsForKey:(NSString *)key toMenu:(NSMenu *)menu
 {
   NSEnumerator *e;
   NSString *app;
+  NSMenuItem *item;
 
-  if (key == nil) {
+  if (key != nil) {
+    e = [[[[NSWorkspace sharedWorkspace] infoForExtension: key] allKeys] objectEnumerator];
+    while ((app = [e nextObject]) != nil) {
+      item = [NSMenuItem new];
+
+      app = [app stringByDeletingPathExtension];
+      [item setTitle: app];
+      [item setTarget: self];
+      [item setAction: @selector(openSelectionWithApp:)];
+      [item setRepresentedObject: app];
+      [item setEnabled: YES];
+      [menu addItem: item];
+      RELEASE (item);
+    }
+  }
+  if ([menu numberOfItems] > 0) {
+    [menu addItem: [NSMenuItem separatorItem]];
+  }
+  item = [NSMenuItem new];
+  [item setTitle: _(@"Other...")];
+  [item setTarget: self];
+  [item setAction: @selector(openSelectionWithOtherApp:)];
+  [item setEnabled: YES];
+  [menu addItem: item];
+  RELEASE (item);
+}
+
+/* The folder Open in Terminal acts on: the selection's, else the one the
+ * window in front shows (the Desktop's when the Desktop is key). */
+- (NSString *)_terminalFolderForPaths:(NSArray *)paths
+{
+  NSWindow *kwin = [NSApp keyWindow];
+  NSString *shown = (kwin != nil) ? [self shownFolderPathOfWindow: kwin] : nil;
+
+  if (shown == nil) {
+    shown = [[[self _frontFolderViewer] shownFolderNode] path];
+  }
+  return GWTerminalFolderForPaths(paths, shown);
+}
+
+/* Terminal has to start its shell in the folder it is asked to open. */
+- (void)openTerminalInFolder:(NSString *)folder
+{
+  if (folder == nil || [ws openFile: folder withApplication: @"Terminal"] == NO) {
+    FSNShowCannotOpenAlert(folder ? [folder lastPathComponent] : _(@"Terminal"));
+  }
+}
+
+- (void)openInTerminal:(id)sender
+{
+  NSArray *paths = [sender representedObject];
+
+  if ([paths isKindOfClass: [NSArray class]] == NO) {
+    paths = [self _selectedItemPathsForMenuCommand];
+  }
+  [self openTerminalInFolder: [self _terminalFolderForPaths: paths]];
+}
+
+/* Open With > Other...: any application, named or by path. */
+- (void)openSelectionWithOtherApp:(id)sender
+{
+  NSArray *paths = [[selectedPaths copy] autorelease];
+  GWDialog *dialog;
+  NSString *typed = nil;
+  NSString *appPath;
+  NSUInteger i;
+
+  if ([paths count] == 0 || GWConfirmOpeningCount([paths count]) == NO) {
     return;
   }
-  e = [[[[NSWorkspace sharedWorkspace] infoForExtension: key] allKeys] objectEnumerator];
-  while ((app = [e nextObject]) != nil) {
-    NSMenuItem *item = [NSMenuItem new];
+  dialog = [[GWDialog alloc] initWithTitle: _(@"Open With Application:")
+                                  editText: @""
+                               switchTitle: nil];
+  if ([dialog runModal] == NSAlertDefaultReturn) {
+    typed = [[[dialog getEditFieldText] copy] autorelease];
+  }
+  RELEASE (dialog);
+  if (typed == nil) {
+    return;
+  }
 
-    app = [app stringByDeletingPathExtension];
-    [item setTitle: app];
-    [item setTarget: self];
-    [item setAction: @selector(openSelectionWithApp:)];
-    [item setRepresentedObject: app];
-    [item setEnabled: YES];
-    [menu addItem: item];
-    RELEASE (item);
+  appPath = GWApplicationPathForTypedName(typed, ^NSString *(NSString *name) {
+    return [ws fullPathForApplication: name];
+  });
+  if (appPath == nil) {
+    NSRunAlertPanel(_(@"Error"), _(@"The application \"%@\" could not be found."),
+                    _(@"OK"), nil, nil, typed);
+    return;
+  }
+  for (i = 0; i < [paths count]; i++) {
+    NSString *path = [paths objectAtIndex: i];
+
+    if ([self openFile: path withApplication: appPath] == NO) {
+      FSNShowCannotOpenAlert([path lastPathComponent]);
+    }
   }
 }
 
@@ -3180,6 +3280,23 @@ static NSString *GWOpenWithKey(NSArray *paths)
   [menuItem setTitle: NSLocalizedString(@"New Folder", @"")];
   [menuItem setTarget: viewer];
   [menuItem setAction: @selector(newFolder:)];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
+
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: _(@"Open in Terminal")];
+  [menuItem setTarget: self];
+  [menuItem setAction: @selector(openInTerminal:)];
+  /* The folder the clicked window shows, not the key window's; without
+   * one the item falls back to the key window's folder. */
+  {
+    NSString *shown = [self shownFolderPathOfWindow: viewer];
+
+    if (shown != nil)
+      {
+        [menuItem setRepresentedObject: [NSArray arrayWithObject: shown]];
+      }
+  }
   [menu addItem: menuItem];
   RELEASE (menuItem);
 
@@ -3375,6 +3492,15 @@ static NSString *GWOpenWithKey(NSArray *paths)
     [menu addItem: menuItem];
     RELEASE (menuItem);
   }
+
+  menuItem = [NSMenuItem new];
+  [menuItem setTitle: NSLocalizedString(@"Open in Terminal", @"")];
+  [menuItem setTarget: self];
+  [menuItem setAction: @selector(openInTerminal:)];
+  [menuItem setRepresentedObject: [nodes valueForKey: @"path"]];
+  [menuItem setEnabled: YES];
+  [menu addItem: menuItem];
+  RELEASE (menuItem);
   
   /* The items come in groups, as in the reference: opening; putting
    * away; what is shown of the items and what is made of them; the

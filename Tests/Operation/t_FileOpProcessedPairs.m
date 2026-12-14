@@ -28,6 +28,10 @@
 - (void)registerExecutor:(id)anObject
 {
 }
+- (NSInteger)answerForConflictWithItem:(NSString *)name kind:(FileOpConflictKind)kind
+{
+  return FileOpConflictStop;
+}
 - (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error
 {
   return FileOpErrorAnswerSkip;
@@ -93,7 +97,6 @@ int main(void)
   [fm createFileAtPath:[dir stringByAppendingPathComponent:@"b"] contents:nil attributes:nil];
 
   [exec setOperation:[NSArchiver archivedDataWithRootObject:info]];
-  [exec checkSameName];
   [exec performOperation];
 
   PASS([op->processed isKindOfClass:[NSDictionary class]],

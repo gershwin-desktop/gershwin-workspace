@@ -12,19 +12,56 @@
 
 /* Stands in for the FileOpInfo across the connection: answers every
  * question with what the test set, and counts the questions. */
-@interface AnsweringOperation : NSObject {
+@interface AnsweringOperation : NSObject <FileOpInfoProtocol> {
 @public
   FileOpErrorAnswer answer;
   int asked;
 }
-- (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error;
 @end
 
 @implementation AnsweringOperation
+- (void)registerExecutor:(id)anObject
+{
+}
 - (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error
 {
   asked++;
   return answer;
+}
+- (NSInteger)answerForConflictWithItem:(NSString *)name kind:(FileOpConflictKind)kind
+{
+  return FileOpConflictStop;
+}
+- (NSInteger)showErrorAlertWithMessage:(NSString *)message
+{
+  return 0;
+}
+- (void)setProgressItems:(double)items bytes:(double)bytes
+{
+}
+- (void)setProgressItemsDone:(double)items bytesDone:(double)bytes
+{
+}
+- (void)setStatusText:(NSString *)text
+{
+}
+- (void)hideProgress
+{
+}
+- (void)sendDidChangeNotification
+{
+}
+- (void)cacheProcessedFiles:(NSData *)data
+{
+}
+- (void)cacheCompletedItems:(NSData *)data
+{
+}
+- (void)cleanUpExecutor
+{
+}
+- (void)endOperation
+{
 }
 @end
 

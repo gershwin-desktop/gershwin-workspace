@@ -20,6 +20,10 @@
 - (void)registerExecutor:(id)anObject
 {
 }
+- (NSInteger)answerForConflictWithItem:(NSString *)name kind:(FileOpConflictKind)kind
+{
+  return FileOpConflictStop;
+}
 - (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error
 {
   return FileOpErrorAnswerSkip;
@@ -87,8 +91,6 @@ static void run(NSString *operation, NSString *src, NSString *dst, NSArray *name
           @"destination" : dst,
           @"files" : files
         }]];
-  [exec setOnlyOlder:NO];
-  [exec checkSameName];
   [exec performOperation];
 }
 

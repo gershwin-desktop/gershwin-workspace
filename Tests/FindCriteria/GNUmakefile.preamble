@@ -36,3 +36,10 @@ t_FindModuleName_TOOL_LIBS += -lgnustep-gui
 # AppKit classes and takes its kind groups from Workspace/Finder.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/Finder
 t_FindModuleKind_TOOL_LIBS += -lgnustep-gui
+
+# t_FindModulePermissions #includes the permissions module; its ACL choice
+# needs libacl on Linux.
+ifneq ($(findstring linux,$(GNUSTEP_TARGET_OS)),)
+t_FindModulePermissions_TOOL_LIBS += -lacl
+endif
+t_FindModulePermissions_TOOL_LIBS += -lgnustep-gui

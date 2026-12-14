@@ -152,6 +152,8 @@ extern const int FSNMaxLabelTextSize;
   BOOL _applyingScroll;
   // A folder shown anew starts at its selection or top, until the user scrolls
   BOOL _scrollsToStart;
+  // path -> device:inode of the selected items, to find them after a rename
+  NSDictionary *_selectionIdentities;
 }
 
 /* The text size forced into the range Finder offers (10 to 16 points). */

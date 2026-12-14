@@ -321,6 +321,10 @@
 
 - (void)openSelectionWithApp:(id)sender;
 
+- (void)openSelectionWithOtherApp:(id)sender;
+
+- (void)openInTerminal:(id)sender;
+
 - (void)performFileOperation:(NSDictionary *)opinfo;
 
 - (BOOL)filenamesWasCut;
@@ -647,6 +651,12 @@
 
 /* The Finder label colors, for the File menu and context menus. */
 - (NSMenu *)labelColorSubmenuForWindow:(NSWindow *)window;
+
+/* A Go item whose shortcut was typed with Option added, chosen as Option on
+ * the item itself would choose it. libs-gui matches shortcut modifiers
+ * exactly, so the Option form of a shortcut matches no item on its own.
+ * YES when such an item was performed. */
+- (BOOL)performOptionCounterpartKeyEquivalent:(NSEvent *)event;
 
 @end
 

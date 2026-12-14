@@ -29,8 +29,8 @@ static const NSTimeInterval kTypingDelay = 0.6;
  * with what it cannot: kind, then dates. */
 static NSString *const kModuleOrder[] = {
   @"FModuleKind",     @"FModuleModDate", @"FModuleCrDate", @"FModuleName",  @"FModuleSize",
-  @"FModuleContents", @"FModuleLabel",   @"FModuleTags",   @"FModuleOwner", @"FModuleAnnotations",
-  @"FModuleAttribute",
+  @"FModuleContents", @"FModuleLabel",   @"FModuleTags",   @"FModuleOwner", @"FModulePermissions",
+  @"FModuleAnnotations", @"FModuleAttribute",
 };
 
 /* Every search module bundle, loaded once; each bar makes instances of

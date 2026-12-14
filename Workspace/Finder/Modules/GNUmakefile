@@ -13,7 +13,8 @@ SUBPROJECTS = \
     FModuleContents \
     FModuleAnnotations \
     FModuleLabel \
-    FModuleTags
+    FModuleTags \
+    FModulePermissions
 
 
 -include GNUmakefile.preamble

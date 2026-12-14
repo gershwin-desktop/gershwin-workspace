@@ -33,7 +33,8 @@ Operation_OBJC_FILES = \
                  GWProgressPanel.m \
                  GWPrivilegedChannel.m \
                  GWPrivilegedExecutor.m \
-                 GWFileOperationHelper.m
+                 GWFileOperationHelper.m \
+                 GWConflictPanel.m
 
 Operation_HEADER_FILES = \
          Operation.h \

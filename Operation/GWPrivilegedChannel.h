@@ -24,11 +24,9 @@ extern const char *const GWFileOperationHelperFlag;
 
 /* Workspace to root: the archived operation dictionary once the root side
  * is ready (sending it earlier could fill the pipe while sudo asks for the
- * password, and block Workspace), then whether only older items are
- * replaced, then the start; Stop and the answers to the questions the
+ * password, and block Workspace), then the start; Stop and the answers to the questions the
  * root side asked at any time. */
 extern NSString *const GWPrivilegedOperation; /* data */
-extern NSString *const GWPrivilegedOnlyOlder; /* bool */
 extern NSString *const GWPrivilegedStart;
 extern NSString *const GWPrivilegedStop;   /* bool */
 extern NSString *const GWPrivilegedAnswer; /* integer */
@@ -36,7 +34,7 @@ extern NSString *const GWPrivilegedAnswer; /* integer */
 /* Root to Workspace: running, so sudo was given the password; then
  * FileOpInfoProtocol, message by message. */
 extern NSString *const GWPrivilegedReady;
-extern NSString *const GWPrivilegedRegistered;    /* bool: names clash */
+extern NSString *const GWPrivilegedRegistered;
 extern NSString *const GWPrivilegedProgressItems; /* items, bytes */
 extern NSString *const GWPrivilegedProgressDone;  /* items, bytes */
 extern NSString *const GWPrivilegedStatusText;    /* text or nothing */
@@ -47,6 +45,7 @@ extern NSString *const GWPrivilegedDidChange;
 extern NSString *const GWPrivilegedEndOperation;
 extern NSString *const GWPrivilegedCleanUp;
 extern NSString *const GWPrivilegedAskToSkip;  /* name, error: answer */
+extern NSString *const GWPrivilegedAskConflict; /* name, kind: answer */
 extern NSString *const GWPrivilegedErrorAlert; /* message: answer */
 
 /* The bytes of one message, or nil if it is no property list. */

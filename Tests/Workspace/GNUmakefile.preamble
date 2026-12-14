@@ -224,3 +224,8 @@ t_ExecuteControllerCommand_TOOL_LIBS += -lFSNode -lgnustep-gui
 t_GWDaemonLink_OBJCFLAGS += -fblocks
 
 include ../../InTreeLibraries.make
+
+# Open in Terminal, the Option counterparts of Go and Open With > Other...
+t_GWMenuCommands_OBJC_FILES += ../../Workspace/GWMenuCommands.m ../../Workspace/GWModifierState.m
+t_GWMenuCommands_TOOL_LIBS += -lgnustep-gui -lX11
+t_GWMenuCommands_OBJCFLAGS += -fblocks

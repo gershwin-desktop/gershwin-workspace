@@ -1,0 +1,10 @@
+GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
+ADDITIONAL_OBJCFLAGS += -Wall
+ADDITIONAL_CFLAGS += -Wall
+ADDITIONAL_INCLUDE_DIRS += -I..
+
+# Extended ACLs: libacl on Linux; FreeBSD has them in libc; OpenBSD has
+# none, so the choice is not offered there.
+ifneq ($(findstring linux,$(GNUSTEP_TARGET_OS)),)
+FModulePermissions_BUNDLE_LIBS += -lacl
+endif

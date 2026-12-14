@@ -48,6 +48,8 @@
     
   FSNode *shownNode;
   FSNode *oldNode;
+  /* path -> device:inode of the selected cells, to find them after a rename */
+  NSDictionary *selectionIdentities;
   FSNInfoType infoType;
   NSString *extInfoType;  
   NSInteger index;
@@ -129,6 +131,8 @@
 
 - (void)selectCells:(NSArray *)cells 
          sendAction:(BOOL)act;
+
+- (void)rememberSelectionIdentities;
 
 - (void)selectCellsOfNodes:(NSArray *)nodes 
                 sendAction:(BOOL)act;

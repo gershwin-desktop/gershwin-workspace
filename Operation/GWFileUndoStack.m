@@ -158,6 +158,8 @@ NSString * const GWFileUndoRoleRedo = @"redo";
   ops = [rec undoOperationsWithTrashPath: trashPath error: error];
   if (ops == nil)
     return NO;
+  if ([rec restoreMergedFoldersWithError: error] == NO)
+    return NO;
 
   [rec retain];
   [undoRecords removeLastObject];
