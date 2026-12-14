@@ -289,6 +289,12 @@ int main(void)
            [type isEqual:@"box"] && [params count] == 0,
        "Box is signed in to");
 
+  params = CloudRCRemoteParameters(CloudStoragepCloud, nil, nil, nil, &type);
+  PASS(CloudStorageKindInfoFor(CloudStoragepCloud)->signsIn &&
+           [CloudStorageKindInfoFor(CloudStoragepCloud)->title isEqual:@"pCloud"] &&
+           [type isEqual:@"pcloud"] && [params count] == 0,
+       "pCloud is signed in to");
+
   params = CloudRCRemoteParameters(CloudStorageSMB, @"smb://nas.local:1445/Team Files/",
                                    @"OFFICE\\ann", @"pw", &type);
   PASS([type isEqual:@"smb"] && [[params objectForKey:@"host"] isEqual:@"nas.local"] &&

@@ -54,7 +54,8 @@ typedef enum {
   CloudStorageMinIO,
   CloudStorageMega,
   CloudStorageSeafile,
-  CloudStorageBox
+  CloudStorageBox,
+  CloudStoragepCloud
 } CloudStorageKind;
 
 /* A kind of storage as the Add Storage dialog offers it: the rclone
