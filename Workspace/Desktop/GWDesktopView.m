@@ -1616,8 +1616,7 @@ static CGFloat desktopScaleFactor(void)
   NSPasteboard *pb;
   NSMutableArray *sourcePaths;
   NSString *operation, *source;
-  NSMutableArray *files;
-  NSMutableDictionary *opDict;
+  NSDictionary *opInfo;
   NSUInteger i;
 
   DESTROY (dragIcon);
@@ -1627,12 +1626,8 @@ static CGFloat desktopScaleFactor(void)
 
   pb = [sender draggingPasteboard];
 
-  if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
+  if (FSNConcludeRemoteDrop(desktopApp, pb, [node path]))
     {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-      [desktopApp concludeRemoteFilesDragOperation: pbData
-				       atLocalPath: [node path]];
       return;
     }
 
@@ -1674,22 +1669,10 @@ static CGFloat desktopScaleFactor(void)
   source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
   operation = [self fileOperationForDropFromPath: source];
 
-  files = [NSMutableArray array];
-  for(i = 0; i < [sourcePaths count]; i++)
-    {
-      [files addObject: [[sourcePaths objectAtIndex: i] lastPathComponent]];
-    }
-
-  [self recordDropPositionsForFiles: files
+  opInfo = FSNDropOperationInfo(operation, sourcePaths, [node path]);
+  [self recordDropPositionsForFiles: [opInfo objectForKey: @"files"]
 			    atPoint: [sender draggingLocation]];
-
-  opDict = [NSMutableDictionary dictionary];
-  [opDict setObject: operation forKey: @"operation"];
-  [opDict setObject: source forKey: @"source"];
-  [opDict setObject: [node path] forKey: @"destination"];
-  [opDict setObject: files forKey: @"files"];
-
-  [desktopApp performFileOperation: opDict];
+  [desktopApp performFileOperation: opInfo];
 }
 
 @end

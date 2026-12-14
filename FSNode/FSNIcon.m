@@ -3637,17 +3637,9 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       return;
     }
 
-  if ([node isPackage] == NO)
+  if ([node isPackage] == NO && FSNConcludeRemoteDrop(desktopApp, pb, [node path]))
     {
-      if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-	  [desktopApp concludeRemoteFilesDragOperation: pbData
-					   atLocalPath: [node path]];
-	  return;
-
-	}
+      return;
     }
 
   sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
@@ -3693,23 +3685,10 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
 - (void)fileDroppedPaths:(NSArray *)paths operation:(NSString *)operation
 {
-  NSMutableArray *files = [NSMutableArray arrayWithCapacity: [paths count]];
-  NSMutableDictionary *opDict = [NSMutableDictionary dictionaryWithCapacity: 4];
-  NSUInteger i;
-
-  if ([paths count] == 0)
-    return;
-
-  for (i = 0; i < [paths count]; i++)
-    [files addObject: [[paths objectAtIndex: i] lastPathComponent]];
-
-  [opDict setObject: operation forKey: @"operation"];
-  [opDict setObject: [[paths objectAtIndex: 0] stringByDeletingLastPathComponent]
-	      forKey: @"source"];
-  [opDict setObject: [node path] forKey: @"destination"];
-  [opDict setObject: files forKey: @"files"];
-
-  [desktopApp performFileOperation: opDict];
+  if ([paths count] > 0)
+    {
+      [desktopApp performFileOperation: FSNDropOperationInfo(operation, paths, [node path])];
+    }
 }
 
 @end

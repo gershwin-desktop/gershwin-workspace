@@ -4000,59 +4000,7 @@ doCommandBySelector:(SEL)command
     }
   else
     {
-      NSPasteboard *pb;
-      NSArray *sourcePaths;
-      NSString *operation;
-      NSString *source;
-      NSMutableArray *files;
-      NSMutableDictionary *opDict;
-      NSString *trashPath;
-      NSUInteger i;
-
-      pb = [sender draggingPasteboard];
-      operation = nil;
-
-      if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-        {
-          NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-          [desktopApp concludeRemoteFilesDragOperation: pbData
-                                           atLocalPath: [node path]];
-          isDragTarget = NO;
-          dndTarget = nil;
-          dndValidRect = NSZeroRect;
-          return;
-        }
-
-      sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-
-      if ([sourcePaths count] == 0)
-        {
-          isDragTarget = NO;
-          dndTarget = nil;
-          dndValidRect = NSZeroRect;
-          return;
-        }
-
-      source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-
-      trashPath = [desktopApp trashPath];
-
-      operation = FSNFileOperationForDrop(source, trashPath, negotiatedDragOp);
-
-      files = [NSMutableArray array];
-      for (i = 0; i < [sourcePaths count]; i++)
-        {
-          [files addObject: [[sourcePaths objectAtIndex: i] lastPathComponent]];
-        }
-
-      opDict = [NSMutableDictionary dictionary];
-      [opDict setObject: operation forKey: @"operation"];
-      [opDict setObject: source forKey: @"source"];
-      [opDict setObject: [node path] forKey: @"destination"];
-      [opDict setObject: files forKey: @"files"];
-
-      [desktopApp performFileOperation: opDict];
+      FSNPerformDrop(desktopApp, [sender draggingPasteboard], [node path], negotiatedDragOp);
     }
 
   isDragTarget = NO;
@@ -4628,46 +4576,8 @@ doCommandBySelector:(SEL)command
 
 - (void)repConcludeDragOperation:(id <NSDraggingInfo>)sender
 {
-  id <DesktopApplication> desktopApp = [dataSource desktopApp];
-  NSPasteboard *pb = [sender draggingPasteboard];
-  NSArray *sourcePaths;
-  NSString *operation, *source;
-  NSMutableArray *files;
-  NSMutableDictionary *opDict;
-  NSString *trashPath;
-  NSUInteger i;
-
-  if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-      [desktopApp concludeRemoteFilesDragOperation: pbData
-				       atLocalPath: [node path]];
-      return;
-
-    }
-
-  sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-
-  source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-
-  trashPath = [desktopApp trashPath];
-
-  operation = FSNFileOperationForDrop(source, trashPath, negotiatedDragOp);
-
-  files = [NSMutableArray arrayWithCapacity: 1];
-  for (i = 0; i < [sourcePaths count]; i++)
-    {
-      [files addObject: [[sourcePaths objectAtIndex: i] lastPathComponent]];
-    }
-
-  opDict = [NSMutableDictionary dictionaryWithCapacity: 4];
-  [opDict setObject: operation forKey: @"operation"];
-  [opDict setObject: source forKey: @"source"];
-  [opDict setObject: [node path] forKey: @"destination"];
-  [opDict setObject: files forKey: @"files"];
-
-  [desktopApp performFileOperation: opDict];
+  FSNPerformDrop([dataSource desktopApp], [sender draggingPasteboard], [node path],
+                 negotiatedDragOp);
 }
 
 @end

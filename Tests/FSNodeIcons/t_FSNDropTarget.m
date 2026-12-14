@@ -14,6 +14,30 @@
 #import "Testing.h"
 #import <AppKit/AppKit.h>
 
+/* Stands in for the desktop application a drop is handed to. */
+@interface DropRecorder : NSObject
+{
+@public
+  NSDictionary *performed;
+  NSString *remoteDestination;
+}
+@end
+
+@implementation DropRecorder
+- (NSString *)trashPath
+{
+  return @"/home/u/.Trash";
+}
+- (void)performFileOperation:(NSDictionary *)info
+{
+  ASSIGN(performed, info);
+}
+- (void)concludeRemoteFilesDragOperation:(NSData *)data atLocalPath:(NSString *)path
+{
+  ASSIGN(remoteDestination, path);
+}
+@end
+
 int main(void)
 {
   NSAutoreleasePool *arp = [NSAutoreleasePool new];
@@ -71,6 +95,42 @@ int main(void)
   PASS([FSNFileOperationForDrop(a, @"/home/u/.Trash", NSDragOperationLink)
            isEqual:FSNLinkDropOperation()],
        "a link drag links");
+
+  {
+    NSArray *paths =
+        [NSArray arrayWithObjects:file, [inner stringByAppendingPathComponent:@"x"], nil];
+    NSDictionary *info = FSNDropOperationInfo(NSWorkspaceCopyOperation, paths, b);
+
+    PASS([[info objectForKey:@"operation"] isEqual:NSWorkspaceCopyOperation],
+         "a drop asks for the operation it was given");
+    PASS([[info objectForKey:@"source"] isEqual:inner],
+         "from the folder of the first dropped path");
+    PASS([[info objectForKey:@"destination"] isEqual:b], "into the drop folder");
+    NSArray *names = [NSArray arrayWithObjects:@"file", @"x", nil];
+
+    PASS([[info objectForKey:@"files"] isEqual:names], "naming the dropped files");
+  }
+
+  {
+    DropRecorder *app = [[DropRecorder new] autorelease];
+    NSPasteboard *pb = [NSPasteboard pasteboardWithUniqueName];
+
+    [pb declareTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil];
+    [pb setPropertyList:[NSArray arrayWithObject:file] forType:NSFilenamesPboardType];
+    FSNPerformDrop(app, pb, b, NSDragOperationMove);
+    PASS([[app->performed objectForKey:@"operation"] isEqual:NSWorkspaceMoveOperation]
+             && [[app->performed objectForKey:@"destination"] isEqual:b],
+         "a drop of local files moves them into the drop folder");
+    PASS(app->remoteDestination == nil, "without treating them as remote files");
+
+    DESTROY(app->performed);
+    [pb declareTypes:[NSArray arrayWithObject:@"GWRemoteFilenamesPboardType"] owner:nil];
+    [pb setData:[NSData data] forType:@"GWRemoteFilenamesPboardType"];
+    FSNPerformDrop(app, pb, b, NSDragOperationMove);
+    PASS([app->remoteDestination isEqual:b] && app->performed == nil,
+         "files from another host are handed over for copying instead");
+    [pb releaseGlobally];
+  }
 
   [fm removeFileAtPath:dir handler:nil];
   [arp release];

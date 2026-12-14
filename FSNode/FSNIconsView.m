@@ -4316,9 +4316,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   NSArray *sourcePaths;
   NSString *operation;
   NSString *source;
-  NSMutableArray *files;
-  NSMutableDictionary *opDict;
-  NSUInteger i;
+  NSDictionary *opInfo;
 
   isDragTarget = NO;
 
@@ -4329,12 +4327,8 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       return;
     }
 
-  if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
+  if (FSNConcludeRemoteDrop(desktopApp, pb, [node path]))
     {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-      [desktopApp concludeRemoteFilesDragOperation: pbData
-				       atLocalPath: [node path]];
       return;
     }
 
@@ -4354,22 +4348,10 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
   operation = [self fileOperationForDropFromPath: source];
 
-  files = [NSMutableArray array];
-  for(i = 0; i < [sourcePaths count]; i++)
-    {
-      [files addObject: [[sourcePaths objectAtIndex: i] lastPathComponent]];
-    }
-
-  [self recordDropPositionsForFiles: files
+  opInfo = FSNDropOperationInfo(operation, sourcePaths, [node path]);
+  [self recordDropPositionsForFiles: [opInfo objectForKey: @"files"]
 			    atPoint: [sender draggingLocation]];
-
-  opDict = [NSMutableDictionary dictionary];
-  [opDict setObject: operation forKey: @"operation"];
-  [opDict setObject: source forKey: @"source"];
-  [opDict setObject: [node path] forKey: @"destination"];
-  [opDict setObject: files forKey: @"files"];
-
-  [desktopApp performFileOperation: opDict];
+  [desktopApp performFileOperation: opInfo];
 }
 
 @end

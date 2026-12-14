@@ -115,6 +115,20 @@ NSString *FSNLinkDropOperation(void);
 NSString *FSNFileOperationForDrop(NSString *sourceFolder, NSString *trashPath,
                                   NSDragOperation op);
 
+/* The file operation a drop of paths into destination asks the desktop
+ * application to run: the source is the folder of the first path and the
+ * files are the names of all of them. */
+NSDictionary *FSNDropOperationInfo(NSString *operation, NSArray *paths,
+                                   NSString *destination);
+
+/* Hands files dragged from another host's Workspace to app for copying into
+ * destination and returns YES; returns NO when pb holds no such files. */
+BOOL FSNConcludeRemoteDrop(id app, NSPasteboard *pb, NSString *destination);
+
+/* Has app put the files dropped from pb into destination, with the file
+ * operation FSNFileOperationForDrop() picks for op. */
+void FSNPerformDrop(id app, NSPasteboard *pb, NSString *destination, NSDragOperation op);
+
 /* YES while Command+Alternate are held - the "make alias" drop modifier. */
 BOOL FSNLinkDropCreatesAlias(void);
 

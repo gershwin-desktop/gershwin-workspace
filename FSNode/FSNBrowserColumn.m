@@ -1448,52 +1448,8 @@ compareCellsForArrangement(id a, id b, void *context)
 
 - (void)concludeDragOperation:(id <NSDraggingInfo>)sender
 {
-  NSPasteboard *pb;
-  NSArray *sourcePaths;
-  NSString *operation;
-  NSString *source;
-  NSMutableArray *files;
-  NSMutableDictionary *opDict;
-  NSString *trashPath;
-  NSUInteger i;
-
   isDragTarget = NO;
-  operation = nil;
-
-  pb = [sender draggingPasteboard];
-
-  if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-    {
-      NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-      [desktopApp concludeRemoteFilesDragOperation: pbData
-				       atLocalPath: [shownNode path]];
-      return;
-
-    }
-
-  sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-
-  if ([sourcePaths count] == 0)
-    return;
-
-  source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-
-  trashPath = [desktopApp trashPath];
-
-  operation = FSNFileOperationForDrop(source, trashPath, negotiatedDragOp);
-
-  files = [NSMutableArray array];
-  for (i = 0; i < [sourcePaths count]; i++)
-    [files addObject: [[sourcePaths objectAtIndex: i] lastPathComponent]];
-
-  opDict = [NSMutableDictionary dictionary];
-  [opDict setObject: operation forKey: @"operation"];
-  [opDict setObject: source forKey: @"source"];
-  [opDict setObject: [shownNode path] forKey: @"destination"];
-  [opDict setObject: files forKey: @"files"];
-
-  [desktopApp performFileOperation: opDict];
+  FSNPerformDrop(desktopApp, [sender draggingPasteboard], [shownNode path], negotiatedDragOp);
 }
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
@@ -1609,62 +1565,19 @@ compareCellsForArrangement(id a, id b, void *context)
 {
   FSNode *node = [cell node];
   NSPasteboard *pb = [sender draggingPasteboard];
-  NSArray *sourcePaths;
-  NSString *operation;
-  NSString *source;
-  NSMutableArray *files;
-  NSMutableDictionary *opDict;
-  NSString *trashPath;
-  NSUInteger i;
-
-  operation = nil;
-
   if (([cell isEnabled] == NO)
       || ([cell isLeaf] && ([node isApplication] == NO)))
     {
       return;
     }
 
-  if ([node isApplication] == NO)
+  if ([node isApplication])
     {
-      if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"])
-	{
-	  NSData *pbData = [pb dataForType: @"GWRemoteFilenamesPboardType"];
-
-	  [desktopApp concludeRemoteFilesDragOperation: pbData
-					   atLocalPath: [[cell node] path]];
-	  return;
-
-	}
+      FSNOpenPathsWithApplication([pb propertyListForType: NSFilenamesPboardType], node);
+      return;
     }
 
-  sourcePaths = [pb propertyListForType: NSFilenamesPboardType];
-
-  if ([node isApplication] == NO)
-    {
-      source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-      trashPath = [desktopApp trashPath];
-
-      operation = FSNFileOperationForDrop(source, trashPath, negotiatedDragOp);
-
-      files = [NSMutableArray arrayWithCapacity: 1];
-      for(i = 0; i < [sourcePaths count]; i++)
-	{
-	  [files addObject: [[sourcePaths objectAtIndex: i] lastPathComponent]];
-	}
-
-      opDict = [NSMutableDictionary dictionaryWithCapacity: 4];
-      [opDict setObject: operation forKey: @"operation"];
-      [opDict setObject: source forKey: @"source"];
-      [opDict setObject: [[cell node] path] forKey: @"destination"];
-      [opDict setObject: files forKey: @"files"];
-
-      [desktopApp performFileOperation: opDict];
-    }
-  else
-    {
-      FSNOpenPathsWithApplication(sourcePaths, node);
-    }
+  FSNPerformDrop(desktopApp, pb, [node path], negotiatedDragOp);
 }
 
 @end

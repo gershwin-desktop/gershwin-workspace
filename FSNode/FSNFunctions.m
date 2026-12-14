@@ -905,6 +905,56 @@ FSNFileOperationForDrop(NSString *sourceFolder, NSString *trashPath, NSDragOpera
     }
 }
 
+NSDictionary *FSNDropOperationInfo(NSString *operation, NSArray *paths,
+                                   NSString *destination)
+{
+  NSMutableArray *files = [NSMutableArray arrayWithCapacity: [paths count]];
+  NSString *source = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  NSString *path;
+  NSEnumerator *e = [paths objectEnumerator];
+
+  while ((path = [e nextObject]) != nil)
+    {
+      [files addObject: [path lastPathComponent]];
+    }
+  return [NSDictionary dictionaryWithObjectsAndKeys: operation, @"operation",
+                       source, @"source", destination, @"destination",
+                       files, @"files", nil];
+}
+
+BOOL FSNConcludeRemoteDrop(id app, NSPasteboard *pb, NSString *destination)
+{
+  NSData *data;
+
+  if ([[pb types] containsObject: @"GWRemoteFilenamesPboardType"] == NO)
+    {
+      return NO;
+    }
+  data = [pb dataForType: @"GWRemoteFilenamesPboardType"];
+  [app concludeRemoteFilesDragOperation: data atLocalPath: destination];
+  return YES;
+}
+
+void FSNPerformDrop(id app, NSPasteboard *pb, NSString *destination, NSDragOperation op)
+{
+  NSArray *paths;
+  NSString *source;
+  NSString *operation;
+
+  if (FSNConcludeRemoteDrop(app, pb, destination))
+    {
+      return;
+    }
+  paths = [pb propertyListForType: NSFilenamesPboardType];
+  if ([paths count] == 0)
+    {
+      return;
+    }
+  source = [[paths objectAtIndex: 0] stringByDeletingLastPathComponent];
+  operation = FSNFileOperationForDrop(source, [app trashPath], op);
+  [app performFileOperation: FSNDropOperationInfo(operation, paths, destination)];
+}
+
 NSDragOperation dragOperationForCurrentModifierFlags(void)
 {
   return FSNDragOperationForModifierFlags(FSNCurrentModifierFlags());
