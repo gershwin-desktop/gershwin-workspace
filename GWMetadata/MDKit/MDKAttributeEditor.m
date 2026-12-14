@@ -343,6 +343,61 @@ static NSCharacterSet *wordSeparators(void)
                  forKey: @"valmenu_index"];    
 }
 
+- (void)takeValueFromValuesPopup:(id)sender
+{
+  NSMutableArray *values;
+  NSString *oldvalue;
+  NSString *newvalue;
+
+  if ([sender indexOfSelectedItem] == [[editorInfo objectForKey: @"valmenu_index"] intValue]) {
+    return;
+  }
+  values = [editorInfo objectForKey: @"values"];
+  oldvalue = ([values count] ? [values objectAtIndex: 0] : nil);
+  newvalue = [[valuesPopup selectedItem] representedObject];
+  [editorInfo setObject: [NSNumber numberWithInt: [sender indexOfSelectedItem]]
+                 forKey: @"valmenu_index"];
+  if ((oldvalue == nil) || ([oldvalue isEqual: newvalue] == NO)) {
+    [values removeAllObjects];
+    [values addObject: newvalue];
+    [self stateDidChange];
+  }
+}
+
+- (void)setUpCaseSensitivitySwitch
+{
+  NSBundle *bundle = [NSBundle bundleForClass: [MDKAttributeEditor class]];
+  NSImage *image;
+
+  image = [[NSImage alloc] initWithContentsOfFile:
+                             [bundle pathForResource: @"switchOff" ofType: @"tiff"]];
+  [caseSensButt setImage: image];
+  RELEASE (image);
+  image = [[NSImage alloc] initWithContentsOfFile:
+                             [bundle pathForResource: @"switchOn" ofType: @"tiff"]];
+  [caseSensButt setAlternateImage: image];
+  RELEASE (image);
+  [caseSensButt setState: NSOnState];
+  [caseSensButt setToolTip: NSLocalizedString(@"Case sensitive switch", @"")];
+}
+
+- (void)restoreCaseSensitivity:(NSDictionary *)info
+{
+  id entry = [info objectForKey: @"casesens"];
+
+  if (entry) {
+    [caseSensButt setState: ([entry boolValue] ? NSOnState : NSOffState)];
+    [self caseSensButtAction: caseSensButt];
+  }
+}
+
+- (IBAction)caseSensButtAction:(id)sender
+{
+  [editorInfo setObject: [NSNumber numberWithBool: ([sender state] == NSOnState)]
+                 forKey: @"casesens"];
+  [self stateDidChange];
+}
+
 - (MDKOperatorType)operatorTypeForTag:(int)tag
 {
   MDKOperatorType type;
@@ -441,24 +496,7 @@ static NSCharacterSet *wordSeparators(void)
                          nibName: @"MDKStringEditor"];
   
   if (self) {
-    NSBundle *bundle = [NSBundle bundleForClass: [self class]];
-    NSString *impath;
-    NSImage *image;
-    
-    impath = [bundle pathForResource: @"switchOff" ofType: @"tiff"];
-    image = [[NSImage alloc] initWithContentsOfFile: impath];
-    [caseSensButt setImage: image];    
-    RELEASE (image);
-
-    impath = [bundle pathForResource: @"switchOn" ofType: @"tiff"];
-    image = [[NSImage alloc] initWithContentsOfFile: impath];
-    [caseSensButt setAlternateImage: image];    
-    RELEASE (image);
-
-    [caseSensButt setState: NSOnState];    
-    
-    [caseSensButt setToolTip: NSLocalizedString(@"Case sensitive switch", @"")];     
-  
+    [self setUpCaseSensitivitySwitch];
     [valueField setDelegate: self];
   } 
   
@@ -491,13 +529,8 @@ static NSCharacterSet *wordSeparators(void)
       [self valuesPopupAction: valuesPopup];
     }  
   }
-  
-  entry = [info objectForKey: @"casesens"];
-  
-  if (entry) {
-    [caseSensButt setState: ([entry boolValue] ? NSOnState : NSOffState)];
-    [self caseSensButtAction: caseSensButt];
-  }
+
+  [self restoreCaseSensitivity: info];
 }
 
 - (IBAction)operatorPopupAction:(id)sender
@@ -533,32 +566,7 @@ static NSCharacterSet *wordSeparators(void)
 
 - (IBAction)valuesPopupAction:(id)sender
 {
-  int index = [sender indexOfSelectedItem];
-
-  if (index != [[editorInfo objectForKey: @"valmenu_index"] intValue]) {
-    NSMutableArray *values = [editorInfo objectForKey: @"values"];
-    NSString *oldvalue = ([values count] ? [values objectAtIndex: 0] : nil);    
-    NSString *newvalue = [[valuesPopup selectedItem] representedObject];
-
-    [super valuesPopupAction: sender];
-
-    if ((oldvalue == nil) || ([oldvalue isEqual: newvalue] == NO)) {
-      [values removeAllObjects];
-      [values addObject: newvalue];
-      [self stateDidChange];
-    }
-  }
-}
-
-- (IBAction)caseSensButtAction:(id)sender
-{
-  if ([sender state] == NSOnState) {
-    [editorInfo setObject: [NSNumber numberWithBool: YES] forKey: @"casesens"];  
-  } else {
-    [editorInfo setObject: [NSNumber numberWithBool: NO] forKey: @"casesens"];
-  }
-  
-  [self stateDidChange];
+  [self takeValueFromValuesPopup: sender];
 }
 
 - (void)controlTextDidEndEditing:(NSNotification *)aNotification
@@ -649,23 +657,7 @@ static NSCharacterSet *wordSeparators(void)
                          nibName: @"MDKArrayEditor"];
   
   if (self) {
-    NSBundle *bundle = [NSBundle bundleForClass: [self class]];
-    NSString *impath;
-    NSImage *image;
-    
-    impath = [bundle pathForResource: @"switchOff" ofType: @"tiff"];
-    image = [[NSImage alloc] initWithContentsOfFile: impath];
-    [caseSensButt setImage: image];    
-    RELEASE (image);
-
-    impath = [bundle pathForResource: @"switchOn" ofType: @"tiff"];
-    image = [[NSImage alloc] initWithContentsOfFile: impath];
-    [caseSensButt setAlternateImage: image];    
-    RELEASE (image);
-    
-    [caseSensButt setToolTip: NSLocalizedString(@"Case sensitive switch", @"")];     
-    [caseSensButt setState: NSOnState];    
-  
+    [self setUpCaseSensitivitySwitch];
     [valueField setDelegate: self];
   } 
   
@@ -675,7 +667,6 @@ static NSCharacterSet *wordSeparators(void)
 - (void)restoreSavedState:(NSDictionary *)info
 {
   NSArray *values;
-  id entry;
   
   [super restoreSavedState: info];
   
@@ -684,24 +675,8 @@ static NSCharacterSet *wordSeparators(void)
   if ([values count]) {
     [valueField setStringValue: [values componentsJoinedByString: @" "]];
   }
-     
-  entry = [info objectForKey: @"casesens"];
-  
-  if (entry) {
-    [caseSensButt setState: ([entry boolValue] ? NSOnState : NSOffState)];
-    [self caseSensButtAction: caseSensButt];
-  }  
-}
 
-- (IBAction)caseSensButtAction:(id)sender
-{
-  if ([sender state] == NSOnState) {
-    [editorInfo setObject: [NSNumber numberWithBool: YES] forKey: @"casesens"];  
-  } else {
-    [editorInfo setObject: [NSNumber numberWithBool: NO] forKey: @"casesens"];
-  }
-  
-  [self stateDidChange];
+  [self restoreCaseSensitivity: info];
 }
 
 - (void)controlTextDidEndEditing:(NSNotification *)aNotification
@@ -814,21 +789,7 @@ static NSCharacterSet *wordSeparators(void)
 
 - (IBAction)valuesPopupAction:(id)sender
 {
-  int index = [sender indexOfSelectedItem];
-
-  if (index != [[editorInfo objectForKey: @"valmenu_index"] intValue]) {
-    NSMutableArray *values = [editorInfo objectForKey: @"values"];
-    NSString *oldvalue = ([values count] ? [values objectAtIndex: 0] : nil);    
-    NSString *newvalue = [[valuesPopup selectedItem] representedObject];
-
-    [super valuesPopupAction: sender];
-
-    if ((oldvalue == nil) || ([oldvalue isEqual: newvalue] == NO)) {
-      [values removeAllObjects];
-      [values addObject: newvalue];
-      [self stateDidChange];
-    }
-  }
+  [self takeValueFromValuesPopup: sender];
 }
 
 - (void)controlTextDidEndEditing:(NSNotification *)aNotification

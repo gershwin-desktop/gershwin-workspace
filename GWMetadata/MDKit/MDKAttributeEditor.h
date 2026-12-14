@@ -52,6 +52,9 @@
   IBOutlet NSPopUpButton *valuesPopup;
   
   IBOutlet NSBox *secondValueBox;
+
+  /* Only in the string and list editors' interfaces. */
+  IBOutlet NSButton *caseSensButt;
   
   MDKAttribute *attribute;  
   NSMutableDictionary *editorInfo;
@@ -83,6 +86,16 @@
 
 - (IBAction)valuesPopupAction:(id)sender;
 
+/* Makes the value the one chosen in the values popup, when it changed. */
+- (void)takeValueFromValuesPopup:(id)sender;
+
+/* The switch the string and list editors show to match case or not. */
+- (void)setUpCaseSensitivitySwitch;
+
+- (void)restoreCaseSensitivity:(NSDictionary *)info;
+
+- (IBAction)caseSensButtAction:(id)sender;
+
 - (MDKOperatorType)operatorTypeForTag:(int)tag;
 
 - (NSView *)editorView;
@@ -95,11 +108,6 @@
 
 
 @interface MDKStringEditor : MDKAttributeEditor 
-{
-  IBOutlet NSButton *caseSensButt;
-}
-
-- (IBAction)caseSensButtAction:(id)sender;
 
 - (NSString *)appendWildcardsToString:(NSString *)str;
 
@@ -109,12 +117,6 @@
 
 
 @interface MDKArrayEditor : MDKAttributeEditor 
-{
-  IBOutlet NSButton *caseSensButt;
-}
-
-- (IBAction)caseSensButtAction:(id)sender;
-
 @end
 
 
