@@ -478,20 +478,20 @@ static NSString *accessTitle(InfoAccess access)
 - (void)addCheckBoxRowTo:(NSView *)body
                  caption:(NSString *)caption
                   titles:(NSArray *)titles
-                    tags:(const NSInteger *)tags
+                    tags:(const NSInteger[3])tags
                    boxes:(NSMutableArray *)boxes
                        y:(CGFloat *)y
                   action:(SEL)action
 {
   CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
-  CGFloat w = (METRICS_INFO_WIN_WIDTH - valueX - METRICS_INFO_SIDE_MARGIN) / [titles count];
+  CGFloat w = (METRICS_INFO_WIN_WIDTH - valueX - METRICS_INFO_SIDE_MARGIN) / 3;
   NSUInteger i;
 
   [self addCaption:caption
                 to:body
                  y:*y
             height:METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP];
-  for (i = 0; i < [titles count]; i++) {
+  for (i = 0; i < 3; i++) {
     NSButton *b = [[NSButton alloc]
         initWithFrame:NSMakeRect(valueX + i * w, *y, w,
                                  METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP)];
