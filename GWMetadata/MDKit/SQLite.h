@@ -31,6 +31,14 @@
 #include <sqlite3.h>
 #undef id
 
+/* Steps a statement once, waiting out a database another process holds busy
+ * for at most 100 seconds. */
+int SQLiteStepWaitingIfBusy(sqlite3_stmt *stmt);
+
+/* The value of a column of the current row: an NSNumber, NSString or NSData,
+ * or nil for NULL. */
+id SQLiteColumnValue(sqlite3_stmt *stmt, int column);
+
 @class SQLitePreparedStatement;
 
 @interface SQLite: NSObject 

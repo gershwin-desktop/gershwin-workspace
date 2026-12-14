@@ -26,7 +26,7 @@
 #define GMDS_H
 
 #include <Foundation/Foundation.h>
-#include "sqlite.h"
+#import "SQLite.h"
 
 @protocol	GMDSClientProtocol
 
@@ -52,7 +52,7 @@
 {
   NSString *dbdir;
   NSString *dbpath;
-  sqlite3 *db;
+  SQLite *sqlite;
   NSMutableArray *touchQueries;
   int touchind;
 

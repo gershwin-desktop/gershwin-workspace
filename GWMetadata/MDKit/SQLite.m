@@ -36,9 +36,7 @@
 
 #define MAX_RETRY 1000
 
-/* Steps a statement once, waiting out a database another process holds busy
- * for at most MAX_RETRY tenths of a second. */
-static int stepWaitingIfBusy(sqlite3_stmt *stmt)
+int SQLiteStepWaitingIfBusy(sqlite3_stmt *stmt)
 {
   int retry = 0;
   int err;
@@ -49,7 +47,7 @@ static int stepWaitingIfBusy(sqlite3_stmt *stmt)
   return err;
 }
 
-static id valueOfColumn(sqlite3_stmt *stmt, int column)
+id SQLiteColumnValue(sqlite3_stmt *stmt, int column)
 {
   switch (sqlite3_column_type(stmt, column)) {
     case SQLITE_INTEGER:
@@ -72,7 +70,7 @@ static NSArray *rowsOfStatement(sqlite3_stmt *stmt)
 {
   NSMutableArray *rows = [NSMutableArray array];
 
-  while (stepWaitingIfBusy(stmt) == SQLITE_ROW) {
+  while (SQLiteStepWaitingIfBusy(stmt) == SQLITE_ROW) {
     NSMutableDictionary *row = [NSMutableDictionary dictionary];
     int count = sqlite3_data_count(stmt);
     int i;
@@ -80,7 +78,7 @@ static NSArray *rowsOfStatement(sqlite3_stmt *stmt)
     /* "<= count" because sqlite also sends the id of the entry, with type 0 */
     for (i = 0; i <= count; i++) {
       const char *name = sqlite3_column_name(stmt, i);
-      id value = (name != NULL) ? valueOfColumn(stmt, i) : nil;
+      id value = (name != NULL) ? SQLiteColumnValue(stmt, i) : nil;
 
       if (value != nil) {
         [row setObject: value forKey: [NSString stringWithUTF8String: name]];
@@ -191,7 +189,7 @@ static NSArray *rowsOfStatement(sqlite3_stmt *stmt)
   if (sqlite3_prepare(db, qbuff, strlen(qbuff), &stmt, NULL) != SQLITE_OK) {
     return NO;
   }
-  done = (stepWaitingIfBusy(stmt) == SQLITE_DONE);
+  done = (SQLiteStepWaitingIfBusy(stmt) == SQLITE_DONE);
   sqlite3_finalize(stmt);
   return done;
 }
@@ -320,7 +318,7 @@ static NSArray *rowsOfStatement(sqlite3_stmt *stmt)
   if (statement == nil) {
     return NO;
   }
-  done = (stepWaitingIfBusy([statement handle]) == SQLITE_DONE);
+  done = (SQLiteStepWaitingIfBusy([statement handle]) == SQLITE_DONE);
   [statement reset];
   return done;
 }

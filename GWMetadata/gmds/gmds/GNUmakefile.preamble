@@ -18,3 +18,6 @@ ADDITIONAL_LDFLAGS +=  -lsqlite3
 
 # ADDITIONAL_TOOL_LIBS +=
 
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../../InTreeLibraries.make

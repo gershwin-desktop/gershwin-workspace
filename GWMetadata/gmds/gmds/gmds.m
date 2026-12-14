@@ -38,7 +38,6 @@
     } \
   } while (0)
 
-#define MAX_RETRY 1000
 #define MAX_RES 100
 #define TOUCH_INTERVAL (60.0)
 
@@ -136,10 +135,7 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
   DESTROY (conn);
   RELEASE (connectionName);
   
-  if (db != NULL) {
-    sqlite3_close(db);
-  }
-  
+  RELEASE (sqlite);
   RELEASE (dbpath);
   RELEASE (dbdir);
   RELEASE (touchQueries);
@@ -186,7 +182,6 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
     
     RETAIN (dbdir);
     ASSIGN (dbpath, [dbdir stringByAppendingPathComponent: @"contents.db"]);    
-    db = NULL;
 
     if ([self opendb] == NO) {
       DESTROY (self);
@@ -324,40 +319,7 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
 
 - (BOOL)performSubquery:(NSString *)query
 {
-  CREATE_AUTORELEASE_POOL(pool); 
-  const char *qbuff = [query UTF8String];
-  struct sqlite3_stmt *stmt;
-  int err;
-
-  if ((err = sqlite3_prepare(db, qbuff, strlen(qbuff), &stmt, NULL)) == SQLITE_OK) {  
-    int retry = 0;
-    
-    while (1) {
-      err = sqlite3_step(stmt);
-
-      if (err == SQLITE_DONE) {
-        break;
-
-      } else if (err == SQLITE_BUSY) {
-        CREATE_AUTORELEASE_POOL(arp); 
-        usleep(100000); // 0.1 seconds
-        RELEASE (arp);
-
-        if (retry++ > MAX_RETRY) {
-		      break;
-        }
-
-      } else {
-        break;
-      }
-    }
-    
-    sqlite3_finalize(stmt);
-  }
-  
-  RELEASE (pool);
-    
-  return (err == SQLITE_DONE);
+  return [sqlite executeQuery: query];
 }
 
 - (BOOL)performPreQueries:(NSArray *)queries
@@ -406,7 +368,6 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
   const char *qbuff = [query UTF8String];
   NSMutableArray *reslines = [NSMutableArray array];
   struct sqlite3_stmt *stmt;
-  int retry = 0;
   int err;
   int i;
   
@@ -414,73 +375,34 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
     prepared = [self performPreQueries: prequeries];
   }
   
-  if (prepared && (sqlite3_prepare(db, qbuff, strlen(qbuff), &stmt, NULL) == SQLITE_OK)) {
-    while (1) {
-      err = sqlite3_step(stmt);
+  if (prepared && (sqlite3_prepare([sqlite db], qbuff, strlen(qbuff), &stmt, NULL) == SQLITE_OK)) {
+    while ((err = SQLiteStepWaitingIfBusy(stmt)) == SQLITE_ROW) {
+      NSMutableArray *line = [NSMutableArray array];
+      int count = sqlite3_data_count(stmt);
 
-      if (err == SQLITE_ROW) {
-        NSMutableArray *line = [NSMutableArray array];
-        int count = sqlite3_data_count(stmt);
+      /* "<= count" because sqlite also sends the id of the entry, with type 0 */
+      for (i = 0; i <= count; i++) {
+        id value = SQLiteColumnValue(stmt, i);
 
-        // we use "<= count" because sqlite sends also 
-        // the id of the entry with type = 0 
-        for (i = 0; i <= count; i++) { 
-          int type = sqlite3_column_type(stmt, i);
-                    
-          if (type == SQLITE_INTEGER) {
-            [line addObject: [NSNumber numberWithInt: sqlite3_column_int(stmt, i)]];
-          
-          } else if (type == SQLITE_FLOAT) {
-            [line addObject: [NSNumber numberWithDouble: sqlite3_column_double(stmt, i)]];
-          
-          } else if (type == SQLITE_TEXT) {
-            [line addObject: [NSString stringWithUTF8String: (const char *)sqlite3_column_text(stmt, i)]];
-          
-          } else if (type == SQLITE_BLOB) {
-            const char *bytes = sqlite3_column_blob(stmt, i);
-            int length = sqlite3_column_bytes(stmt, i); 
-
-            [line addObject: [NSData dataWithBytes: bytes length: length]];
-          }
-        }
-
-        [reslines addObject: line];
-
-        if ([reslines count] == MAX_RES) {
-
-          if ([self sendResults: reslines forQueryWithNumber: queryNumber]) {
-            [reslines removeAllObjects];
-          } else {
-            break;
-          }
-        }
-
-      } else {
-        if (err == SQLITE_DONE) {
-
-          [self sendResults: reslines forQueryWithNumber: queryNumber];
-
-          break;
-
-        } else if (err == SQLITE_BUSY) {
-          CREATE_AUTORELEASE_POOL(arp); 
-          usleep(100000); // 0.1 seconds
-          RELEASE (arp);
-
-          if (retry++ > MAX_RETRY) {
-		        break;
-          }
-
-        } else {
-          break;
+        if (value != nil) {
+          [line addObject: value];
         }
       }
+      [reslines addObject: line];
+
+      if ([reslines count] == MAX_RES) {
+        if ([self sendResults: reslines forQueryWithNumber: queryNumber] == NO) {
+          break;
+        }
+        [reslines removeAllObjects];
+      }
     }
-  
+    if (err == SQLITE_DONE) {
+      [self sendResults: reslines forQueryWithNumber: queryNumber];
+    }
     sqlite3_finalize(stmt);
-    
   }
-  
+
   if (postqueries) {
     [self performPostQueries: postqueries];
   }
@@ -513,42 +435,36 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
 
 - (BOOL)opendb
 {
-  if (db == NULL) {
-    BOOL newdb = ([fm fileExistsAtPath: dbpath] == NO);
-    char *err;
-        
-    db = opendbAtPath(dbpath);
-        
-    if (db != NULL) {
-      if (newdb) {
-        if (sqlite3_exec(db, [db_schema UTF8String], NULL, 0, &err) != SQLITE_OK) {
-          sqlite3_free(err); 
-          return NO;    
-        }
-      }
-    } else {
+  if (sqlite == nil) {
+    BOOL newdb;
+    sqlite3 *sqlite3db;
+
+    sqlite = [SQLite new];
+    if ([sqlite opendbAtPath: dbpath isNew: &newdb] == NO
+        || (newdb && [sqlite executeSimpleQuery: db_schema] == NO)) {
+      DESTROY (sqlite);
       return NO;
-    }    
-    
-    sqlite3_create_function(db, "pathExists", 1, 
+    }
+    sqlite3db = [sqlite db];
+    sqlite3_create_function(sqlite3db, "pathExists", 1, 
                                 SQLITE_UTF8, 0, GMDSPathExists, 0, 0);                                
-    sqlite3_create_function(db, "pathMoved", 3, 
+    sqlite3_create_function(sqlite3db, "pathMoved", 3, 
                                 SQLITE_UTF8, 0, GMDSPathMoved, 0, 0);
-    sqlite3_create_function(db, "timeStamp", 0, 
+    sqlite3_create_function(sqlite3db, "timeStamp", 0, 
                                 SQLITE_UTF8, 0, GMDSTimeStamp, 0, 0);
-    sqlite3_create_function(db, "containsSubstr", 2, 
+    sqlite3_create_function(sqlite3db, "containsSubstr", 2, 
                                 SQLITE_UTF8, 0, contains_substr, 0, 0);                                
-    sqlite3_create_function(db, "appendString", 2, 
+    sqlite3_create_function(sqlite3db, "appendString", 2, 
                                 SQLITE_UTF8, 0, append_string, 0, 0);
-    sqlite3_create_function(db, "wordScore", 4, 
+    sqlite3_create_function(sqlite3db, "wordScore", 4, 
                                 SQLITE_UTF8, 0, word_score, 0, 0);
-    sqlite3_create_function(db, "attributeScore", 5, 
+    sqlite3_create_function(sqlite3db, "attributeScore", 5, 
                                 SQLITE_UTF8, 0, attribute_score, 0, 0);
 
-    performWriteQuery(db, @"PRAGMA cache_size = 20000");
-    performWriteQuery(db, @"PRAGMA count_changes = 0");
-    performWriteQuery(db, @"PRAGMA synchronous = OFF");
-    performWriteQuery(db, @"PRAGMA temp_store = MEMORY");
+    [sqlite executeQuery: @"PRAGMA cache_size = 20000"];
+    [sqlite executeQuery: @"PRAGMA count_changes = 0"];
+    [sqlite executeQuery: @"PRAGMA synchronous = OFF"];
+    [sqlite executeQuery: @"PRAGMA temp_store = MEMORY"];
   }
 
   return YES;
@@ -564,7 +480,7 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
 
     GWPrintfDebugLog("executing: \"%s\" ... ", query);
 
-    if (sqlite3_exec(db, query, NULL, 0, &err) != SQLITE_OK) {
+    if (sqlite3_exec([sqlite db], query, NULL, 0, &err) != SQLITE_OK) {
 
       if (err != NULL) {
         sqlite3_free(err); 
@@ -600,11 +516,7 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
 
   RELEASE (clientInfo);
   
-  if (db != NULL) {
-    sqlite3_close(db);
-  }
-  
-  
+  [sqlite closeDb];
   exit(EXIT_SUCCESS);
 }
 

@@ -18,3 +18,6 @@ ADDITIONAL_LDFLAGS += @SQLITE_LIB_DIRS@
 
 # ADDITIONAL_TOOL_LIBS +=
 
+
+# Link the in-tree libraries named here, not their installed copies.
+include ../../../InTreeLibraries.make

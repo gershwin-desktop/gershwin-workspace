@@ -9,10 +9,12 @@ ADDITIONAL_LIB_DIRS += @SQLITE_LIB_DIRS@
 TOOL_NAME = gmds
 
 gmds_OBJC_FILES = gmds.m \
-                  sqlite.m \
                   ../GMDSSQLFunctions.m
 
 gmds_TOOL_LIBS += -lgnustep-gui
+gmds_TOOL_LIBS += -L../../../GWMetadata/MDKit/MDKit.framework -lMDKit
+gmds_TOOL_LIBS += -L../../../DBKit/$(GNUSTEP_OBJ_DIR) -lDBKit
+gmds_TOOL_LIBS += -L../../../FSNode/FSNode.framework -lFSNode
 
 -include GNUmakefile.preamble
 
