@@ -75,12 +75,16 @@ static const NSTimeInterval kLaunchTimeout = 10.0;
  * index already holds the words of the files it covers, including those
  * of documents only an extractor can read.  The index answers when the
  * search looks for contents, the folders are all indexed, and every other
- * criterion means the same to the index. */
+ * criterion means the same to the index.  Other metadata, such as a
+ * camera model, is known to the index alone, so a search for it always
+ * goes there and finds the files of the indexed folders. */
 - (BOOL)searchIndexForPaths:(NSArray *)paths criteria:(NSDictionary *)criteria
 {
   GWSavedSearch *search;
+  BOOL metadata = ([criteria objectForKey:@"FModuleAttribute"] != nil);
 
-  if ([criteria objectForKey:@"FModuleContents"] == nil || MDKUserIndexCoversPaths(paths) == NO) {
+  if (metadata == NO &&
+      ([criteria objectForKey:@"FModuleContents"] == nil || MDKUserIndexCoversPaths(paths) == NO)) {
     return NO;
   }
   search = [GWFindCriteria savedSearchForCriteria:criteria

@@ -894,6 +894,9 @@
 "The file could not be written." = "La dosiero ne povis esti skribita.";
 "more than an \"and\" of criteria" = "pli ol \"kaj\" de kriterioj";
 "contents that are empty or contain *, \" or \\" = "enhavo malplena aŭ kun *, \" aŭ \\";
+"metadata" = "Metadatumoj";
+"%@ that is not a number" = "%@ kiu ne estas nombro";
+"%@ that is empty or contains *, \" or \\" = "%@ kiu estas malplena aŭ enhavas *, \" aŭ \\";
 "kinds other than folder, application, image, movie, music and document" = "specoj krom dosierujo, aplikaĵo, bildo, filmo, muziko kaj dokumento";
 "Change Desktop Background..." = "Ŝanĝi la fonon de la labortablo...";
 

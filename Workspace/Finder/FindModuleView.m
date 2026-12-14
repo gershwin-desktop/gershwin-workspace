@@ -53,6 +53,9 @@ static NSString *nibName = @"FindModuleView";
 
     RETAIN (mainBox);
     RELEASE (win);
+    /* The search bar makes a row as wide as itself; the criterion's
+     * controls take the room, the buttons stay at the end. */
+    [moduleBox setAutoresizingMask: NSViewWidthSizable];
     
     [removeButt setImage: [NSImage imageNamed: @"remove"]];
     [addButt setImage: [NSImage imageNamed: @"add"]];

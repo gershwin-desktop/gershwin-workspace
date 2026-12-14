@@ -30,6 +30,7 @@ static const NSTimeInterval kTypingDelay = 0.6;
 static NSString *const kModuleOrder[] = {
   @"FModuleKind",     @"FModuleModDate", @"FModuleCrDate", @"FModuleName",  @"FModuleSize",
   @"FModuleContents", @"FModuleLabel",   @"FModuleTags",   @"FModuleOwner", @"FModuleAnnotations",
+  @"FModuleAttribute",
 };
 
 /* Every search module bundle, loaded once; each bar makes instances of
@@ -322,7 +323,10 @@ static NSArray *moduleClasses(void)
   for (i = 0; i < [rowViews count]; i++) {
     NSBox *box = [[rowViews objectAtIndex:i] mainBox];
 
-    [box setFrameOrigin:NSMakePoint(kMargin, kScopeRowHeight + i * [self rowHeight])];
+    /* A row is as wide as the bar, so a criterion with more controls
+     * (the metadata row) has the room for them. */
+    [box setFrame:NSMakeRect(kMargin, kScopeRowHeight + i * [self rowHeight],
+                             NSWidth(b) - 2 * kMargin, NSHeight([box frame]))];
   }
   [self setNeedsDisplay:YES];
 }

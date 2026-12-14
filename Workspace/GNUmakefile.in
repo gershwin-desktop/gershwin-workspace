@@ -274,6 +274,8 @@ ifeq ($(BUILD_GWMETADATA), 1)
   ADDITIONAL_INCLUDE_DIRS += -I../GWMetadata/MDKit/derived_src -IFinder/SmartFolder
   ADDITIONAL_CPPFLAGS += -DHAVE_MDKIT=1
   Workspace_OBJC_FILES += Finder/SmartFolder/GWFindCriteria.m
+  # The metadata search row offers the attributes MDKit knows.
+  SUBPROJECTS += Finder/Modules/FModuleAttribute
 endif
 
 ifeq ($(BUILD_ITEMFLOW), 1)

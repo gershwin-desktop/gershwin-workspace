@@ -32,7 +32,9 @@ main(void)
     @"The search could not be saved.", @"The smart folder \u201c%@\u201d cannot be opened.",
     @"It searches by %@, which a search bar cannot show.", @"The file could not be written.",
     @"more than an \"and\" of criteria", @"contents that are empty or contain *, \" or \\",
-    @"kinds other than folder, application, image, movie, music and document"
+    @"kinds other than folder, application, image, movie, music and document",
+    /* The metadata row and what a smart folder cannot say of it. */
+    @"metadata", @"%@ that is not a number", @"%@ that is empty or contains *, \" or \\"
   ];
   NSArray *translated = @[
     @"This Computer", @"File Name", @"Add a search criterion", @"Yesterday", @"All Images",

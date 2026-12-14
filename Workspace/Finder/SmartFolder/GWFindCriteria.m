@@ -6,6 +6,8 @@
 
 #import "GWFindCriteria.h"
 #import <MDKit/GWSavedSearch.h>
+#import <MDKit/MDKQuery.h>
+#import "../Modules/FModuleAttribute/FModuleAttribute.h"
 
 /* The pop-up positions the Find modules store in "how" and "what". */
 enum { NameContains, NameIs, NameNotContains, NameStarts, NameEnds };
@@ -30,6 +32,14 @@ enum { DateToday, DateWithin, DateBefore, DateAfter, DateExactly };
 
 @implementation GWFindCriteria
 
+/* Saved search wildcards in a text would change what it means. */
+static BOOL hasWildcard(NSString *s)
+{
+  return [s rangeOfString:@"*"].location != NSNotFound ||
+         [s rangeOfString:@"\""].location != NSNotFound ||
+         [s rangeOfString:@"\\"].location != NSNotFound;
+}
+
 static NSString *
 nameTerm(NSDictionary *c, NSString **why)
 {
@@ -37,10 +47,7 @@ nameTerm(NSDictionary *c, NSString **why)
   int how = [[c objectForKey: @"how"] intValue];
   NSString *mods;
 
-  /* Saved search wildcards would change what the text means. */
-  if ([s rangeOfString: @"*"].location != NSNotFound
-      || [s rangeOfString: @"\""].location != NSNotFound
-      || [s rangeOfString: @"\\"].location != NSNotFound) {
+  if (hasWildcard(s)) {
     *why = NSLocalizedString(@"names with *, \" or \\", @"");
     return nil;
   }
@@ -83,10 +90,7 @@ tagTerm(NSDictionary *c, NSString **why)
 {
   NSString *s = [c objectForKey: @"what"];
 
-  /* Saved search wildcards would change what the text means. */
-  if ([s length] == 0 || [s rangeOfString: @"*"].location != NSNotFound
-      || [s rangeOfString: @"\""].location != NSNotFound
-      || [s rangeOfString: @"\\"].location != NSNotFound) {
+  if ([s length] == 0 || hasWildcard(s)) {
     *why = NSLocalizedString(@"tags that are empty or contain *, \" or \\", @"");
     return nil;
   }
@@ -99,13 +103,66 @@ static NSString *contentsTerm(NSDictionary *c, NSString **why)
 {
   NSString *s = [c objectForKey:@"what"];
 
-  if ([s length] == 0 || [s rangeOfString:@"*"].location != NSNotFound ||
-      [s rangeOfString:@"\""].location != NSNotFound ||
-      [s rangeOfString:@"\\"].location != NSNotFound) {
+  if ([s length] == 0 || hasWildcard(s)) {
     *why = NSLocalizedString(@"contents that are empty or contain *, \" or \\", @"");
     return nil;
   }
   return [NSString stringWithFormat:@"kMDItemTextContent == \"*%@*\"cd", s];
+}
+
+/* The saved search name of an MDKit attribute the metadata row offers
+ * (kMDItemX for GSMDItemX), with its MDKit type; nil for any other. */
+static NSString *offeredRawName(NSString *mdk, int *type)
+{
+  NSDictionary *info = [MDKQuery attributeWithName:mdk];
+
+  if ([mdk hasPrefix:@"GSMDItem"] == NO || FModuleAttributeIsOffered(mdk, info) == NO) {
+    return nil;
+  }
+  *type = [[info objectForKey:@"type"] intValue];
+  return [@"kMDItem" stringByAppendingString:[mdk substringFromIndex:8]];
+}
+
+/* Text is compared without case, as the other rows that search text do. */
+static NSString *attributeTerm(NSDictionary *c, NSString **why)
+{
+  NSString *mdk = [c objectForKey:FModuleAttributeKey];
+  NSString *s = [[c objectForKey:@"what"]
+      stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+  int how = [[c objectForKey:@"how"] intValue];
+  int type = 0;
+  NSString *raw = offeredRawName(mdk, &type);
+
+  if (raw == nil) {
+    *why = mdk ? mdk : NSLocalizedString(@"metadata", @"");
+    return nil;
+  }
+  if (type == FModuleAttributeNumber) {
+    NSScanner *scanner = [NSScanner scannerWithString:s];
+    double number;
+    NSString *op = (how == FModuleAttributeLess)      ? @"<"
+                   : (how == FModuleAttributeGreater) ? @">"
+                                                      : @"==";
+
+    if ([scanner scanDouble:&number] == NO || [scanner isAtEnd] == NO) {
+      *why = [NSString stringWithFormat:NSLocalizedString(@"%@ that is not a number", @""), raw];
+      return nil;
+    }
+    return [NSString stringWithFormat:@"%@ %@ %@", raw, op, s];
+  }
+  if ([s length] == 0 || hasWildcard(s)) {
+    *why = [NSString stringWithFormat:NSLocalizedString(@"%@ that is empty or contains *, \" or \\",
+                                                        @""),
+                                      raw];
+    return nil;
+  }
+  {
+    BOOL lead = (how == FModuleAttributeContains || how == FModuleAttributeEnds);
+    BOOL trail = (how == FModuleAttributeContains || how == FModuleAttributeStarts);
+
+    return [NSString stringWithFormat:@"%@ == \"%@%@%@\"c", raw, lead ? @"*" : @"", s,
+                                      trail ? @"*" : @""];
+  }
 }
 
 /* The module compares whole kilobytes (size >> 10). */
@@ -229,6 +286,9 @@ dateTerm(NSDictionary *c, NSString *attr, NSString **why)
     }
     else if ([module isEqualToString:@"FModuleCrDate"]) {
       term = dateTerm(c, @"kMDItemFSCreationDate", &why);
+    }
+    else if ([module isEqualToString:@"FModuleAttribute"]) {
+      term = attributeTerm(c, &why);
     }
     else {
       why = module;
@@ -433,6 +493,60 @@ static NSDictionary *dateRow(NSString *module, NSDictionary *c, NSDictionary *ne
   return nil;
 }
 
+/* Any other attribute the metadata row offers, compared the ways it can. */
+static NSDictionary *attributeRow(NSString *attr, NSString *op, id value)
+{
+  NSString *mdk;
+  int type = 0;
+  int how;
+  NSString *what;
+
+  if ([attr hasPrefix:@"kMDItem"] == NO) {
+    return nil;
+  }
+  mdk = [@"GSMDItem" stringByAppendingString:[attr substringFromIndex:7]];
+  if (offeredRawName(mdk, &type) == nil) {
+    return nil;
+  }
+  if (type == FModuleAttributeNumber) {
+    if ([value isKindOfClass:[NSNumber class]] == NO) {
+      return nil;
+    }
+    if ([op isEqual:@"=="]) {
+      how = FModuleAttributeEqual;
+    }
+    else if ([op isEqual:@"<"]) {
+      how = FModuleAttributeLess;
+    }
+    else if ([op isEqual:@">"]) {
+      how = FModuleAttributeGreater;
+    }
+    else {
+      return nil;
+    }
+    what = [value stringValue];
+  }
+  else {
+    BOOL lead, trail;
+
+    if ([value isKindOfClass:[NSString class]] == NO || [op isEqual:@"=="] == NO) {
+      return nil;
+    }
+    what = patternText(value, &lead, &trail);
+    if (what == nil) {
+      return nil;
+    }
+    how = (lead && trail) ? FModuleAttributeContains
+          : lead          ? FModuleAttributeEnds
+          : trail         ? FModuleAttributeStarts
+                          : FModuleAttributeIs;
+  }
+  return rowOf(@"FModuleAttribute",
+               [NSDictionary dictionaryWithObjectsAndKeys:mdk, FModuleAttributeKey,
+                                                          [NSNumber numberWithInt:how], @"how",
+                                                          what, @"what", nil]);
+}
+
 static NSDictionary *rowForComparison(NSDictionary *c, NSDictionary *next, BOOL *usedNext)
 {
   NSString *attr = [c objectForKey:GWSavedSearchAttributeKey];
@@ -490,7 +604,7 @@ static NSDictionary *rowForComparison(NSDictionary *c, NSDictionary *next, BOOL 
   if ([attr isEqual:@"kMDItemFSCreationDate"] || [attr isEqual:@"kMDItemContentCreationDate"]) {
     return dateRow(@"FModuleCrDate", c, next, usedNext);
   }
-  return nil;
+  return attributeRow(attr, op, value);
 }
 
 + (NSArray *)rowsForSavedSearch:(GWSavedSearch *)search error:(NSString **)error
