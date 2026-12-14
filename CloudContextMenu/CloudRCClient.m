@@ -10,6 +10,7 @@ NSString *const CloudRCErrorDomain = @"CloudRCErrorDomain";
 NSString *const CloudRCSettingsURLKey = @"URL";
 NSString *const CloudRCSettingsUserKey = @"User";
 NSString *const CloudRCSettingsPasswordKey = @"Password";
+NSString *const CloudRCFolderKey = @"gershwin_folder";
 
 /* Answers to quick questions (lists, adding a storage) come at once from a
  * daemon on this computer; the ones that reach a server get longer. */
@@ -20,16 +21,20 @@ static const NSInteger CloudRCStatusUnauthorized = 401;
 /* More than any backend asks; a loop beyond would be rclone going round. */
 static const int CloudRCMaxQuestions = 30;
 
+/* rclone 1.60 makes a folder named "." (written "\uFF0E") at the top of
+ * each Windows share it uploads a file to; 1.61 does not. */
 static const CloudStorageKindInfo CloudStorageKindTable[] = {
-  { CloudStorageGoogleDrive, @"Google Drive", @"drive", nil, nil, nil, YES, 0 },
-  { CloudStorageOneDrive, @"OneDrive", @"onedrive", nil, nil, nil, YES, 0 },
-  { CloudStorageDropbox, @"Dropbox", @"dropbox", nil, nil, nil, YES, 0 },
-  { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
-  { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
-  { CloudStorageWebDAV, @"WebDAV", @"webdav", @"Server:", @"User:", @"Password:", NO, 1 },
-  { CloudStorageSFTP, @"SFTP", @"sftp", @"Server:", @"User:", @"Password:", NO, 2 },
-  { CloudStorageFTP, @"FTP", @"ftp", @"Server:", @"User:", @"Password:", NO, 2 },
-  { CloudStorageS3, @"S3-Compatible", @"s3", @"Server:", @"Access Key:", @"Secret Key:", NO, 3 },
+  { CloudStorageGoogleDrive, @"Google Drive", @"drive", nil, nil, nil, YES, 0, 0 },
+  { CloudStorageOneDrive, @"OneDrive", @"onedrive", nil, nil, nil, YES, 0, 0 },
+  { CloudStorageDropbox, @"Dropbox", @"dropbox", nil, nil, nil, YES, 0, 0 },
+  { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
+  { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
+  { CloudStorageWebDAV, @"WebDAV", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
+  { CloudStorageSFTP, @"SFTP", @"sftp", @"Server:", @"User:", @"Password:", NO, 2, 0 },
+  { CloudStorageSMB, @"Windows Share (SMB)", @"smb", @"Share:", @"User:", @"Password:", NO, 2,
+    1061000 },
+  { CloudStorageFTP, @"FTP", @"ftp", @"Server:", @"User:", @"Password:", NO, 2, 0 },
+  { CloudStorageS3, @"S3-Compatible", @"s3", @"Server:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
 };
 
 static NSError *CloudRCError(NSInteger code, NSString *message)
@@ -71,17 +76,31 @@ BOOL CloudRCIsValidRemoteName(NSString *name)
   return [[name stringByTrimmingCharactersInSet:allowed] length] == 0;
 }
 
-/* "host", "host:port" or "scheme://host:port/..." -> host and port. */
-static void CloudRCSplitHost(NSString *server, NSString **host, NSString **port)
+/* "host", "host:port/folder", "scheme://host:port/folder/" or the Windows
+ * way, "\\\\host\\folder" -> host, port and folder (nil when not given). */
+static void CloudRCSplitServer(NSString *server, NSString **host, NSString **port,
+                               NSString **folder)
 {
-  NSRange scheme = [server rangeOfString:@"://"];
+  NSRange scheme;
+  NSRange slash;
   NSRange colon;
 
+  server = [server stringByReplacingOccurrencesOfString:@"\\" withString:@"/"];
+  scheme = [server rangeOfString:@"://"];
   if (scheme.location != NSNotFound) {
     server = [server substringFromIndex:NSMaxRange(scheme)];
   }
-  if ([server rangeOfString:@"/"].location != NSNotFound) {
-    server = [server substringToIndex:[server rangeOfString:@"/"].location];
+  while ([server hasPrefix:@"/"]) {
+    server = [server substringFromIndex:1];
+  }
+  slash = [server rangeOfString:@"/"];
+  *folder = nil;
+  if (slash.location != NSNotFound) {
+    NSString *rest = [[server substringFromIndex:NSMaxRange(slash)]
+        stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/"]];
+
+    *folder = [rest length] > 0 ? rest : nil;
+    server = [server substringToIndex:slash.location];
   }
   colon = [server rangeOfString:@":" options:NSBackwardsSearch];
   if (colon.location != NSNotFound) {
@@ -100,6 +119,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
   NSMutableDictionary *params = [NSMutableDictionary dictionary];
   NSString *host = nil;
   NSString *port = nil;
+  NSString *folder = nil;
 
   server =
       [server stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -150,10 +170,21 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
     }
     case CloudStorageSFTP:
     case CloudStorageFTP:
-      CloudRCSplitHost(server, &host, &port);
+    case CloudStorageSMB: {
+      /* Windows writes the domain before the user: OFFICE\ann. */
+      NSRange backslash = user != nil ? [user rangeOfString:@"\\"] : NSMakeRange(NSNotFound, 0);
+
+      CloudRCSplitServer(server, &host, &port, &folder);
       [params setObject:host forKey:@"host"];
       if ([port length] > 0) {
         [params setObject:port forKey:@"port"];
+      }
+      if (kind == CloudStorageSMB && folder != nil) {
+        [params setObject:folder forKey:CloudRCFolderKey];
+      }
+      if (kind == CloudStorageSMB && backslash.location != NSNotFound) {
+        [params setObject:[user substringToIndex:backslash.location] forKey:@"domain"];
+        user = [user substringFromIndex:NSMaxRange(backslash)];
       }
       if ([user length] > 0) {
         [params setObject:user forKey:@"user"];
@@ -162,6 +193,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
         [params setObject:password forKey:@"pass"];
       }
       break;
+    }
     case CloudStorageS3:
       [params setObject:@"Other" forKey:@"provider"];
       [params setObject:([server rangeOfString:@"://"].location == NSNotFound
@@ -344,6 +376,39 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
   return backends;
 }
 
+- (NSArray *)availableKinds:(NSError **)error
+{
+  NSSet *backends = [self backends:error];
+  NSDictionary *version;
+  NSArray *decomposed;
+  unsigned long installed = 0;
+  NSMutableArray *kinds = [NSMutableArray array];
+  const CloudStorageKindInfo *table;
+  NSUInteger count;
+  NSUInteger i;
+
+  if (backends == nil) {
+    return nil;
+  }
+  version = [self call:@"core/version" params:nil timeout:CloudRCQuickTimeout error:error];
+  if (version == nil) {
+    return nil;
+  }
+  decomposed = [version objectForKey:@"decomposed"];
+  if ([decomposed isKindOfClass:[NSArray class]] && [decomposed count] >= 3) {
+    installed = [[decomposed objectAtIndex:0] unsignedLongValue] * 1000000 +
+                [[decomposed objectAtIndex:1] unsignedLongValue] * 1000 +
+                [[decomposed objectAtIndex:2] unsignedLongValue];
+  }
+  table = CloudStorageKinds(&count);
+  for (i = 0; i < count; i++) {
+    if ([backends containsObject:table[i].backend] && installed >= table[i].minimumRclone) {
+      [kinds addObject:[NSNumber numberWithInt:table[i].kind]];
+    }
+  }
+  return kinds;
+}
+
 - (BOOL)checkNewRemoteName:(NSString *)name error:(NSError **)error
 {
   NSArray *existing;
@@ -413,6 +478,13 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
           CloudRCError(0, [NSString stringWithFormat:@"Fill in the %@ field.",
                                                      [[label substringToIndex:[label length] - 1]
                                                          lowercaseString]]);
+    }
+    return NO;
+  }
+  if (kind == CloudStorageSMB && [parameters objectForKey:CloudRCFolderKey] == nil) {
+    if (error != NULL) {
+      *error = CloudRCError(0, @"Add the share to the server, as in nas.local/share: the top of "
+                               @"a Windows server holds only its shares, which take no files.");
     }
     return NO;
   }
@@ -490,13 +562,34 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
                error:error] != nil;
 }
 
+/* "name:" or, for a storage with a folder, "name:folder". */
+- (NSString *)fsOfRemote:(NSString *)name error:(NSError **)error
+{
+  NSDictionary *settings = [self call:@"config/get"
+                               params:[NSDictionary dictionaryWithObject:name forKey:@"name"]
+                              timeout:CloudRCQuickTimeout
+                                error:error];
+  NSString *folder = [settings objectForKey:CloudRCFolderKey];
+
+  if (settings == nil) {
+    return nil;
+  }
+  return [NSString
+      stringWithFormat:@"%@:%@", name, [folder isKindOfClass:[NSString class]] ? folder : @""];
+}
+
 - (BOOL)checkRemote:(NSString *)name error:(NSError **)error
 {
-  NSDictionary *params = [NSDictionary
-      dictionaryWithObjectsAndKeys:[name stringByAppendingString:@":"], @"fs", @"", @"remote", nil];
+  NSString *remoteFs = [self fsOfRemote:name error:error];
 
-  return [self call:@"operations/list" params:params timeout:CloudRCServerTimeout
-               error:error] != nil;
+  if (remoteFs == nil) {
+    return NO;
+  }
+  return
+      [self call:@"operations/list"
+           params:[NSDictionary dictionaryWithObjectsAndKeys:remoteFs, @"fs", @"", @"remote", nil]
+          timeout:CloudRCServerTimeout
+            error:error] != nil;
 }
 
 - (NSDictionary *)mounts:(NSError **)error
@@ -521,9 +614,11 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
     NSString *remoteFs = [point objectForKey:@"Fs"];
     NSString *folder = [point objectForKey:@"MountPoint"];
 
-    if ([remoteFs isKindOfClass:[NSString class]] && [remoteFs hasSuffix:@":"] &&
-        [folder isKindOfClass:[NSString class]]) {
-      [mounts setObject:folder forKey:[remoteFs substringToIndex:[remoteFs length] - 1]];
+    NSRange colon = [remoteFs isKindOfClass:[NSString class]] ? [remoteFs rangeOfString:@":"]
+                                                              : NSMakeRange(NSNotFound, 0);
+
+    if (colon.location != NSNotFound && [folder isKindOfClass:[NSString class]]) {
+      [mounts setObject:folder forKey:[remoteFs substringToIndex:colon.location]];
     }
   }
   return mounts;
@@ -531,11 +626,16 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
 
 - (BOOL)mountRemote:(NSString *)name at:(NSString *)folder error:(NSError **)error
 {
+  NSString *remoteFs = [self fsOfRemote:name error:error];
+  NSDictionary *params;
+
+  if (remoteFs == nil) {
+    return NO;
+  }
   /* Without a write cache, programs that write a file in place (most
    * editors) fail on a cloud mount. */
-  NSDictionary *params =
-      [NSDictionary dictionaryWithObjectsAndKeys:[name stringByAppendingString:@":"], @"fs", folder,
-                                                 @"mountPoint",
+  params =
+      [NSDictionary dictionaryWithObjectsAndKeys:remoteFs, @"fs", folder, @"mountPoint",
                                                  [NSDictionary dictionaryWithObject:@"writes"
                                                                              forKey:@"CacheMode"],
                                                  @"vfsOpt", nil];

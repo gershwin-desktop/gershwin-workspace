@@ -189,6 +189,7 @@ int main(void)
   [rc replyTo:@"rc/noop" status:200 json:[NSDictionary dictionary]];
   [rc replyTo:@"config/listremotes" status:200 json:Obj([NSArray array], @"remotes", nil)];
   [rc replyTo:@"mount/listmounts" status:200 json:Obj([NSArray array], @"mountPoints", nil)];
+  [rc replyTo:@"config/get" status:200 json:Obj(@"webdav", @"type", nil)];
   menu = CloudMenu(cloud, nodes);
   PASS([Titles(menu) isEqual:A(@"No Cloud Storage Added", @"-", @"Add Storage...", nil)],
        "with nothing set up it offers to add a storage");

@@ -756,7 +756,7 @@ static CGFloat CloudDialogRowY(int row)
 }
 
 /* Name, kind and the fields of the kind; the kinds are those the installed
- * rclone has.  The dialog stays up until the storage was added (or its
+ * rclone handles.  The dialog stays up until the storage was added (or its
  * sign-in started) or Cancel was chosen. */
 - (void)runAddDialog
 {
@@ -765,7 +765,7 @@ static CGFloat CloudDialogRowY(int row)
   const CGFloat width = fieldX + CloudDialogFieldWidth + side;
   const CGFloat height = CloudDialogHeight();
   NSError *error = nil;
-  NSSet *backends = [[self client] backends:&error];
+  NSArray *available = [[self client] availableKinds:&error];
   NSWindow *window;
   NSView *view;
   NSPopUpButton *kinds;
@@ -773,13 +773,12 @@ static CGFloat CloudDialogRowY(int row)
   NSTextField *note;
   NSButton *add;
   NSButton *cancel;
-  const CloudStorageKindInfo *table;
-  NSUInteger count;
-  NSUInteger k;
+  NSEnumerator *kindEnum;
+  NSNumber *kind;
   int lastGroup = -1;
   int i;
 
-  if (backends == nil) {
+  if (available == nil) {
     [self reportError:error != nil ? [error localizedDescription] : @"Cloud Storage is turned off."
                 title:@"Could not add a storage"];
     return;
@@ -807,17 +806,16 @@ static CGFloat CloudDialogRowY(int row)
       initWithFrame:NSMakeRect(fieldX, CloudDialogRowY(1), CloudDialogFieldWidth,
                                METRICS_TEXT_INPUT_FIELD_HEIGHT)
           pullsDown:NO] autorelease];
-  table = CloudStorageKinds(&count);
-  for (k = 0; k < count; k++) {
-    if (![backends containsObject:table[k].backend]) {
-      continue;
-    }
-    if (lastGroup >= 0 && table[k].group != lastGroup) {
+  kindEnum = [available objectEnumerator];
+  while ((kind = [kindEnum nextObject]) != nil) {
+    const CloudStorageKindInfo *info = CloudStorageKindInfoFor((CloudStorageKind)[kind intValue]);
+
+    if (lastGroup >= 0 && info->group != lastGroup) {
       [[kinds menu] addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
     }
-    lastGroup = table[k].group;
-    [kinds addItemWithTitle:table[k].title];
-    [[kinds lastItem] setTag:table[k].kind];
+    lastGroup = info->group;
+    [kinds addItemWithTitle:info->title];
+    [[kinds lastItem] setTag:info->kind];
   }
   [kinds setTarget:self];
   [kinds setAction:@selector(kindChanged:)];

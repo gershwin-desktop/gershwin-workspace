@@ -174,6 +174,7 @@ int main(void)
        "a WebDAV address is kept as given, and no empty user or password is stored");
 
   /* Checking, removing. */
+  [rc replyTo:@"config/get" status:200 json:Obj(@"webdav", @"type", nil)];
   [rc replyTo:@"operations/list"
        status:500
          json:Obj(@"401 Unauthorized: wrong password", @"error", nil)];
@@ -238,6 +239,54 @@ int main(void)
            [type isEqual:@"dropbox"] && [params count] == 0,
        "Dropbox is signed in to");
 
+  params = CloudRCRemoteParameters(CloudStorageSMB, @"smb://nas.local:1445/Team Files/",
+                                   @"OFFICE\\ann", @"pw", &type);
+  PASS([type isEqual:@"smb"] && [[params objectForKey:@"host"] isEqual:@"nas.local"] &&
+           [[params objectForKey:@"port"] isEqual:@"1445"] &&
+           [[params objectForKey:@"domain"] isEqual:@"OFFICE"] &&
+           [[params objectForKey:@"user"] isEqual:@"ann"] &&
+           [[params objectForKey:@"pass"] isEqual:@"pw"] &&
+           [[params objectForKey:CloudRCFolderKey] isEqual:@"Team Files"],
+       "a Windows share takes server, port, share, and a user written with its domain");
+  params = CloudRCRemoteParameters(CloudStorageSMB, @"\\\\nas\\docs", nil, nil, &type);
+  PASS([[params objectForKey:@"host"] isEqual:@"nas"] &&
+           [[params objectForKey:CloudRCFolderKey] isEqual:@"docs"],
+       "and is understood when written the Windows way (%s)", [[params description] UTF8String]);
+  params = CloudRCRemoteParameters(CloudStorageSMB, @"nas/docs", @"ann", nil, &type);
+  PASS([[params objectForKey:@"host"] isEqual:@"nas"] && [params objectForKey:@"domain"] == nil &&
+           [params objectForKey:@"port"] == nil &&
+           [CloudStorageKindInfoFor(CloudStorageSMB)->title isEqual:@"Windows Share (SMB)"],
+       "without a domain or port rclone's defaults stay");
+
+  [rc replyTo:@"config/listremotes" status:200 json:Obj([NSNull null], @"remotes", nil)];
+  PASS(![client addRemote:@"NAS"
+                     kind:CloudStorageSMB
+                   server:@"nas.local"
+                     user:@"ann"
+                 password:@"pw"
+                    error:&error] &&
+           [[error localizedDescription] rangeOfString:@"share"].location != NSNotFound,
+       "a Windows share cannot be added without its share: its top holds only shares");
+  [rc replyTo:@"config/get"
+       status:200
+         json:Obj(@"smb", @"type", @"Team Files", CloudRCFolderKey, nil)];
+  [rc replyTo:@"mount/mount" status:200 json:[NSDictionary dictionary]];
+  [rc replyTo:@"operations/list" status:200 json:Obj([NSArray array], @"list", nil)];
+  PASS([client mountRemote:@"NAS" at:@"/home/ann/Cloud/NAS" error:&error] &&
+           [[Params(rc, @"mount/mount") objectForKey:@"fs"] isEqual:@"NAS:Team Files"],
+       "a storage with a folder is mounted from that folder");
+  PASS([client checkRemote:@"NAS" error:&error] &&
+           [[Params(rc, @"operations/list") objectForKey:@"fs"] isEqual:@"NAS:Team Files"],
+       "and checked there");
+  [rc replyTo:@"mount/listmounts"
+       status:200
+         json:Obj([NSArray arrayWithObject:Obj(@"NAS:Team Files", @"Fs", @"/home/ann/Cloud/NAS",
+                                               @"MountPoint", nil)],
+                  @"mountPoints", nil)];
+  PASS([[[client mounts:&error] objectForKey:@"NAS"] isEqual:@"/home/ann/Cloud/NAS"],
+       "and found mounted under its name");
+  [rc replyTo:@"config/get" status:200 json:Obj(@"webdav", @"type", nil)];
+
   /* What the installed rclone has. */
   [rc replyTo:@"config/providers"
        status:200
@@ -246,6 +295,30 @@ int main(void)
                   @"providers", nil)];
   PASS(([[client backends:&error] isEqual:[NSSet setWithObjects:@"drive", @"webdav", nil]]),
        "the kinds of storage rclone has are known");
+
+  [rc replyTo:@"config/providers"
+       status:200
+         json:Obj([NSArray
+                      arrayWithObjects:Obj(@"drive", @"Name", nil), Obj(@"smb", @"Name", nil), nil],
+                  @"providers", nil)];
+  [rc replyTo:@"core/version"
+       status:200
+         json:Obj([NSArray arrayWithObjects:[NSNumber numberWithInt:1], [NSNumber numberWithInt:60],
+                                            [NSNumber numberWithInt:1], nil],
+                  @"decomposed", nil)];
+  PASS(([[client availableKinds:&error]
+           isEqual:[NSArray arrayWithObject:[NSNumber numberWithInt:CloudStorageGoogleDrive]]]),
+       "rclone 1.60 is not offered for Windows shares: it puts a folder named \".\" into "
+       "each share it uploads to");
+  [rc replyTo:@"core/version"
+       status:200
+         json:Obj([NSArray arrayWithObjects:[NSNumber numberWithInt:1], [NSNumber numberWithInt:61],
+                                            [NSNumber numberWithInt:0], nil],
+                  @"decomposed", nil)];
+  PASS(([[client availableKinds:&error]
+           isEqual:[NSArray arrayWithObjects:[NSNumber numberWithInt:CloudStorageGoogleDrive],
+                                             [NSNumber numberWithInt:CloudStorageSMB], nil]]),
+       "from 1.61 on it is, and kinds come in the order of the dialog");
 
   /* rclone asks questions after a sign-in even when told not to. */
   [rc forgetCalls];

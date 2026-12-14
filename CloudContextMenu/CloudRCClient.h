@@ -29,6 +29,12 @@ extern NSString *const CloudRCSettingsURLKey;
 extern NSString *const CloudRCSettingsUserKey;
 extern NSString *const CloudRCSettingsPasswordKey;
 
+/* The folder of the service a storage stands for, when not its top (the
+ * share of a Windows server, whose top holds only the shares).  rclone has
+ * no such setting; it keeps the key with the storage's settings all the
+ * same, and storages are mounted and checked from there. */
+extern NSString *const CloudRCFolderKey;
+
 typedef enum {
   CloudStorageWebDAV,
   CloudStorageNextcloud,
@@ -38,13 +44,16 @@ typedef enum {
   CloudStorageS3,
   CloudStorageGoogleDrive,
   CloudStorageOneDrive,
-  CloudStorageDropbox
+  CloudStorageDropbox,
+  CloudStorageSMB
 } CloudStorageKind;
 
 /* A kind of storage as the Add Storage dialog offers it: the rclone
  * backend behind it, the labels of the server, user and password fields it
  * takes (nil for those it does not), and whether the user signs in to it
- * in the web browser.  Kinds in the same group are listed together. */
+ * in the web browser.  Kinds in the same group are listed together.  Some
+ * need a newer rclone than the first with their backend, written as
+ * major * 1000000 + minor * 1000 + patch; 0 for any. */
 typedef struct {
   CloudStorageKind kind;
   NSString *title;
@@ -54,6 +63,7 @@ typedef struct {
   NSString *passwordLabel;
   BOOL signsIn;
   int group;
+  unsigned long minimumRclone;
 } CloudStorageKindInfo;
 
 /* All kinds, in the order the dialog lists them. */
@@ -93,6 +103,10 @@ const CloudStorageKindInfo *CloudStorageKindInfoFor(CloudStorageKind kind);
 
 /* The rclone backends the daemon has: a packaged rclone may lack some. */
 - (NSSet *)backends:(NSError **)error;
+
+/* The kinds (NSNumbers of CloudStorageKind, in the order of the dialog)
+ * the installed rclone has, in a version that handles them right. */
+- (NSArray *)availableKinds:(NSError **)error;
 
 /* Whether name is usable for a new storage, or why not. */
 - (BOOL)checkNewRemoteName:(NSString *)name error:(NSError **)error;
