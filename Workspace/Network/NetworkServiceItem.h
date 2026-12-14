@@ -88,6 +88,12 @@
 - (BOOL)isLocalMachine;
 
 /**
+ * The UTF-8 text the service's TXT record holds under key, or nil when the
+ * record holds none.
+ */
+- (NSString *)TXTRecordValueForKey:(NSString *)key;
+
+/**
  * Returns the remote path from the TXT record, if available.
  * For SFTP services, this is often in the 'path' key.
  * Returns nil if no path is specified.

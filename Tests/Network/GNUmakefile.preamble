@@ -18,6 +18,7 @@ t_SMBDiscoveryRecord_OBJC_FILES += ../../Workspace/Network/SMBDiscovery.m \
                                    ../../Workspace/Network/NetworkServiceItem.m
 t_NetworkServiceItemSMB_OBJC_FILES += ../../Workspace/Network/NetworkServiceItem.m
 t_NetworkUniqueNames_OBJC_FILES += ../../Workspace/Network/NetworkServiceItem.m
+t_NetworkServiceTXT_OBJC_FILES += ../../Workspace/Network/NetworkServiceItem.m
 t_SMBHostCacheExpiry_OBJC_FILES += ../../Workspace/Network/SMBDiscovery.m \
                                    ../../Workspace/Network/WSDiscoveryProbe.m \
                                    ../../Workspace/Network/NBNSProbe.m \

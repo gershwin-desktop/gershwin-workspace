@@ -289,24 +289,9 @@ static NetworkVolumeManager *sharedInstance = nil;
   
   /* Get details early to check for existing system mounts */
   NSString *hostName = [serviceItem hostName];
-  NSString *username = nil;
-  
-  /* First try to get username from TXT record */
-  NSNetService *netService = [serviceItem netService];
-  if (netService) {
-    NSData *txtData = [netService TXTRecordData];
-    if (txtData && [txtData length] > 0) {
-      NSDictionary *txtDict = [NSNetService dictionaryFromTXTRecordData:txtData];
-      if (txtDict) {
-        NSData *usernameData = [txtDict objectForKey:@"u"];
-        if (usernameData) {
-          username = [[[NSString alloc] initWithData:usernameData 
-                                            encoding:NSUTF8StringEncoding] autorelease];
-        }
-      }
-    }
-  }
-  
+  /* The user the service announces, not one typed for it before. */
+  NSString *username = [serviceItem TXTRecordValueForKey:@"u"];
+
   /* For duplicate mount check, use username from TXT or current user as default */
   NSString *checkUsername = (username && [username length] > 0) ? username : NSUserName();
   
