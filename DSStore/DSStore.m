@@ -619,13 +619,17 @@ static NSString *entryKey(NSString *filename, NSString *code)
         [self load];
     }
     
-    // Remove existing entry with same filename and code
+    /* The record it replaces gives up its place: found by identity, as
+     * a folder's records are set one per item and comparing each with
+     * all the others made saving thousands of positions slow. */
     DSStoreEntry *existing = [self entryForFilename:[entry filename] code:[entry code]];
-    if (existing) {
-        [_entries removeObject:existing];
+    NSUInteger at = existing ? [_entries indexOfObjectIdenticalTo:existing] : NSNotFound;
+
+    if (at != NSNotFound) {
+        [_entries replaceObjectAtIndex:at withObject:entry];
+    } else {
+        [_entries addObject:entry];
     }
-    
-    [_entries addObject:entry];
     if ([entry filename] && [entry code]) {
         [_entryIndex setObject:entry
                         forKey:entryKey([entry filename], [entry code])];
