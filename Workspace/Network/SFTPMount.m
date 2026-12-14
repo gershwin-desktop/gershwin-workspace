@@ -43,18 +43,6 @@
   return [result autorelease];
 }
 
-- (id)init
-{
-  self = [super init];
-  if (self) {
-    success = NO;
-    mountPath = nil;
-    errorMessage = nil;
-    pid = 0;
-  }
-  return self;
-}
-
 - (void)dealloc
 {
   RELEASE(mountPath);
@@ -67,25 +55,6 @@
 /* SFTPMount implementation */
 @implementation SFTPMount
 
-- (id)init
-{
-  self = [super init];
-  if (self) {
-    username = nil;
-    password = nil;
-    hostname = nil;
-    port = 0;
-    remotePath = nil;
-    mountPoint = nil;
-    sshfsTask = nil;
-    logHandle = nil;  /* Not owned by us - owned by NSTask */
-    sshfsLogPath = nil;
-    tempPasswordFile = nil;
-    tempSSHConfigFile = nil;
-  }
-  return self;
-}
-
 - (void)dealloc
 {
   RELEASE(username);
@@ -94,22 +63,18 @@
   RELEASE(remotePath);
   RELEASE(mountPoint);
   RELEASE(sshfsTask);
-  /* logHandle is owned by NSTask, do not release it */
-  logHandle = nil;
   RELEASE(sshfsLogPath);
-  
-  /* Clean up temp password file if it exists */
+
+  /* The password and ssh settings files are only for sshfs to start with. */
   if (tempPasswordFile) {
     [[NSFileManager defaultManager] removeItemAtPath:tempPasswordFile error:nil];
     RELEASE(tempPasswordFile);
   }
-  
-  /* Clean up temp SSH config file if it exists */
   if (tempSSHConfigFile) {
     [[NSFileManager defaultManager] removeItemAtPath:tempSSHConfigFile error:nil];
     RELEASE(tempSSHConfigFile);
   }
-  
+
   [super dealloc];
 }
 
@@ -313,21 +278,6 @@
                          password:(NSString *)pass
                         mountPath:(NSString *)mpath
 {
-  RELEASE(username);
-  RELEASE(password);
-  RELEASE(hostname);
-  RELEASE(remotePath);
-  RELEASE(mountPoint);
-  RELEASE(sshfsTask);
-  /* logHandle is owned by NSTask, we just set it to nil to forget about it */
-  logHandle = nil;
-  RELEASE(sshfsLogPath);
-  RELEASE(tempPasswordFile);
-  if (tempSSHConfigFile) {
-    [[NSFileManager defaultManager] removeItemAtPath:tempSSHConfigFile error:nil];
-    RELEASE(tempSSHConfigFile);
-  }
-  
   username = [user copy];
   password = [pass copy];
   mountPoint = [mpath copy];

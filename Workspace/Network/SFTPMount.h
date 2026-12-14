@@ -57,7 +57,9 @@
 
 /**
  * Mount an SFTP service with the given credentials
- * Returns SFTPMountResult with success status and mount path or error
+ * Returns SFTPMountResult with success status and mount path or error.
+ * An SFTPMount makes one mount: its temporary files live until it is
+ * released.
  */
 - (SFTPMountResult *)mountService:(NetworkServiceItem *)serviceItem
                          username:(NSString *)user
