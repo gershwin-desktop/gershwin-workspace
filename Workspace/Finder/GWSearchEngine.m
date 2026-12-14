@@ -31,8 +31,6 @@ static const NSTimeInterval kLaunchTimeout = 10.0;
 {
   [self stop];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
-  [conn invalidate];
-  [conn release];
   [pending release];
   [super dealloc];
 }
@@ -180,6 +178,14 @@ static const NSTimeInterval kLaunchTimeout = 10.0;
   }
   [launchTimer invalidate];
   DESTROY(launchTimer);
+  /* The connection holds the engine as its root object, so it goes with
+   * the search it served; kept, it would keep the engine for good. */
+  if (conn != nil) {
+    [conn registerName:nil];
+    [conn setRootObject:nil];
+    [conn invalidate];
+    DESTROY(conn);
+  }
 }
 
 - (void)stop

@@ -38,6 +38,9 @@ t_GWSearchControllerResults_INCLUDE_DIRS += -I../../Workspace -I../../Workspace/
                                             -I../../Workspace/Finder/Modules
 t_GWSearchControllerResults_TOOL_LIBS += -lFSNode -lgnustep-gui
 
+# The engine on its own, freed with the window that owned it.
+t_GWSearchEngineFrees_OBJC_FILES += ../../Workspace/Finder/GWSearchEngine.m
+
 # The search bar's segmented controls are sized to their segments; it is
 # linked with the views it builds.
 t_GWSearchBarSegments_OBJC_FILES += ../../Workspace/Finder/GWSearchBar.m \
