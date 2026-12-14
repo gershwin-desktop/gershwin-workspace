@@ -167,6 +167,9 @@
 
 - (BOOL)extractFromPath:(GMDSIndexablePath *)indpath;
 
+/* Records path and its metadata in the open transaction. */
+- (BOOL)indexPath:(NSString *)path withAttributes:(NSDictionary *)attributes;
+
 - (int)insertOrUpdatePath:(NSString *)path
                    ofType:(NSString *)type
            withAttributes:(NSDictionary *)attributes;

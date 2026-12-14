@@ -780,12 +780,8 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: NO];
   
   if (attributes) {
-    NSString *app = nil;
-    NSString *type = nil;
     NSDirectoryEnumerator *enumerator;
-    id extractor = nil;
     unsigned long fcount = 0;  
-    int path_id;
     
     [self updateStatusOfPath: indpath
                    startTime: [NSDate date]
@@ -794,31 +790,10 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
                  indexedDone: NO];
     
     EXECUTE_QUERY (@"BEGIN", NO);
-    
-    [ws getInfoForFile: path application: &app type: &type];  
-    
-    path_id = [self insertOrUpdatePath: path 
-                                ofType: type
-                        withAttributes: attributes];
-    
-    if (path_id == -1) {
+    if ([self indexPath: path withAttributes: attributes] == NO) {
       [sqlite executeQuery: @"ROLLBACK"];
       return NO;
     }
-
-    extractor = [self extractorForPath: path 
-                                ofType: type
-                        withAttributes: attributes];
-
-    if (extractor) {
-      if ([extractor extractMetadataAtPath: path
-                                    withID: path_id
-                                attributes: attributes] == NO) {
-        [sqlite executeQuery: @"ROLLBACK"];
-        return NO;
-      }
-    }
-    
     [sqlite executeQuery: @"COMMIT"];
     
     
@@ -854,34 +829,8 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
           BOOL failed = NO;
         
           if (skip == NO) {
-            NSString *app = nil;
-            NSString *type = nil;        
-                                
             [sqlite executeQuery: @"BEGIN"];
-            
-            [ws getInfoForFile: subpath application: &app type: &type];
-            
-            path_id = [self insertOrUpdatePath: subpath 
-                                        ofType: type
-                                withAttributes: attributes];
-                    
-            if (path_id != -1) {
-              extractor = [self extractorForPath: subpath 
-                                          ofType: type
-                                  withAttributes: attributes];
-
-              if (extractor) {
-                if ([extractor extractMetadataAtPath: subpath
-                                              withID: path_id
-                                          attributes: attributes] == NO) {
-                  failed = YES;                         
-                }
-              }
-          
-            } else {
-              failed = YES;
-            }
-                        
+            failed = ([self indexPath: subpath withAttributes: attributes] == NO);
             [sqlite executeQuery: (failed ? @"ROLLBACK" : @"COMMIT")];
             
             if ((failed == NO) && (skip == NO)) {
@@ -935,6 +884,26 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   }
   
   return YES;
+}
+
+/* Records `path` and the metadata its extractor finds, in the transaction
+ * the caller opened.  NO when either step fails. */
+- (BOOL)indexPath:(NSString *)path withAttributes:(NSDictionary *)attributes
+{
+  NSString *app = nil;
+  NSString *type = nil;
+  id extractor;
+  int path_id;
+
+  [ws getInfoForFile: path application: &app type: &type];
+  path_id = [self insertOrUpdatePath: path ofType: type withAttributes: attributes];
+  if (path_id == -1)
+    {
+      return NO;
+    }
+  extractor = [self extractorForPath: path ofType: type withAttributes: attributes];
+  return (extractor == nil
+          || [extractor extractMetadataAtPath: path withID: path_id attributes: attributes]);
 }
 
 - (int)insertOrUpdatePath:(NSString *)path

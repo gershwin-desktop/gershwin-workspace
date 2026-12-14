@@ -90,37 +90,11 @@ do { \
   NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: NO];
       
   if (attributes) {
-    NSString *app = nil;
-    NSString *type = nil;
-    id extractor = nil;
-    BOOL failed = NO;
-    int path_id;
+    BOOL failed;
     
     EXECUTE_QUERY (@"BEGIN", NO);
     setUpdating(YES);
-     
-    [ws getInfoForFile: path application: &app type: &type];  
-    
-    path_id = [self insertOrUpdatePath: path 
-                                ofType: type
-                        withAttributes: attributes];
-    
-    if (path_id != -1) {
-      extractor = [self extractorForPath: path 
-                                  ofType: type
-                          withAttributes: attributes];    
-    
-      if (extractor) {
-        if ([extractor extractMetadataAtPath: path
-                                      withID: path_id
-                                  attributes: attributes] == NO) {
-          failed = YES;                         
-        }
-      }
-    
-    } else {
-      failed = YES;
-    }
+    failed = ([self indexPath: path withAttributes: attributes] == NO);
     
     if (failed == NO) {
       setUpdating(NO);
@@ -159,35 +133,9 @@ do { \
             failed = NO;
             
             if (skip == NO) {
-              NSString *app = nil;
-              NSString *type = nil;
-              
               [sqlite executeQuery: @"BEGIN"];
               setUpdating(YES);
-              
-              [ws getInfoForFile: subpath application: &app type: &type];
-              
-              path_id = [self insertOrUpdatePath: subpath 
-                                          ofType: type
-                                  withAttributes: attributes];
-    
-              if (path_id != -1) {
-                extractor = [self extractorForPath: subpath 
-                                            ofType: type
-                                    withAttributes: attributes];
-    
-                if (extractor) {
-                  if ([extractor extractMetadataAtPath: subpath
-                                                withID: path_id
-                                            attributes: attributes] == NO) {
-                    failed = YES;                         
-                  }
-                }
-    
-              } else {
-                failed = YES;
-              }
-              
+              failed = ([self indexPath: subpath withAttributes: attributes] == NO);
               setUpdating(NO);
               [sqlite executeQuery: @"COMMIT"];
             }
@@ -221,47 +169,18 @@ do { \
 - (BOOL)updatePath:(NSString *)path
 {
   NSDictionary *attributes = [fm fileAttributesAtPath: path traverseLink: NO];
-      
-  if (attributes) {
-    NSString *app = nil;
-    NSString *type = nil;  
-    id extractor;
-    int path_id;
-    
-    EXECUTE_QUERY (@"BEGIN", NO);
-    setUpdating(YES);
-    
-    [ws getInfoForFile: path application: &app type: &type];  
-    
-    path_id = [self insertOrUpdatePath: path 
-                                ofType: type
-                        withAttributes: attributes];
-    
-    if (path_id == -1) {
-      setUpdating(NO);
-      [sqlite executeQuery: @"COMMIT"];
-      return NO;
-    }
+  BOOL indexed;
 
-    extractor = [self extractorForPath: path 
-                                ofType: type
-                        withAttributes: attributes];
-
-    if (extractor) {
-      if ([extractor extractMetadataAtPath: path
-                                    withID: path_id
-                                attributes: attributes] == NO) {
-        setUpdating(NO);                         
-        [sqlite executeQuery: @"COMMIT"];
-        return NO;
-      }
-    }
-    
-    setUpdating(NO);
-    [sqlite executeQuery: @"COMMIT"];
+  if (attributes == nil) {
+    return YES;
   }
-  
-  return YES;
+  EXECUTE_QUERY (@"BEGIN", NO);
+  setUpdating(YES);
+  indexed = [self indexPath: path withAttributes: attributes];
+  /* What was recorded before a failing extractor is kept. */
+  setUpdating(NO);
+  [sqlite executeQuery: @"COMMIT"];
+  return indexed;
 }
 
 - (BOOL)updateRenamedPath:(NSString *)path 
