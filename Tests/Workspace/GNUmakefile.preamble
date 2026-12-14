@@ -109,6 +109,8 @@ t_GWLookInsideTextPage_OBJC_FILES += $(LOOK_INSIDE_TEST_OBJC_FILES)
 t_GWLookInsideTextPage_TOOL_LIBS += $(LOOK_INSIDE_TEST_TOOL_LIBS)
 t_GWLookInsideFolderSizer_OBJC_FILES += $(LOOK_INSIDE_TEST_OBJC_FILES)
 t_GWLookInsideFolderSizer_TOOL_LIBS += $(LOOK_INSIDE_TEST_TOOL_LIBS)
+t_GWLookInsideToolRun_OBJC_FILES += $(LOOK_INSIDE_TEST_OBJC_FILES)
+t_GWLookInsideToolRun_TOOL_LIBS += $(LOOK_INSIDE_TEST_TOOL_LIBS)
 
 # t_GWStationery includes GWStationery.m; the copier and the Finder metadata
 # library it uses are linked as separate objects, as in Tests/Preserve.
