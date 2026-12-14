@@ -230,12 +230,6 @@ static GWX11WindowManager *sharedWindowManager = nil;
     return sharedWindowManager;
 }
 
-- (id)init
-{
-    self = [super init];
-    return self;
-}
-
 #pragma mark Private Helpers
 
 /* Key under which a thread keeps the connection it works with. */
