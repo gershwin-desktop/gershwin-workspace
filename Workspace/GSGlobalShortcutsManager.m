@@ -816,6 +816,30 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
     return 0;
 }
 
+/* Grabs or releases the Close Window key on every window of the
+ * application except the Desktop's, which leaves the key to the window
+ * manager. */
+- (void)setCloseWindowKeyGrabbed:(BOOL)grab
+                       onDisplay:(Display *)appDisplay
+                          server:(GSDisplayServer *)server
+{
+    Class desktopWindow = NSClassFromString(@"GWDesktopWindow");
+
+    for (NSWindow *win in [NSApp windows])
+    {
+        Window xwindow = (Window)(uintptr_t)[server windowDevice: [win windowNumber]];
+
+        if ([win isKindOfClass: desktopWindow] || xwindow == 0)
+            continue;
+
+        [self setKey: closeWindowKeyCode
+           modifiers: closeWindowModifier
+             grabbed: grab
+            inWindow: xwindow
+           ofDisplay: appDisplay];
+    }
+}
+
 - (void)grabCloseWindowShortcut
 {
     if (!display || rootWindow == None) return;
@@ -860,28 +884,7 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
     // GNUstep backend's event path (since the grabbing display OWNS these
     // windows). This overrides the window manager's root-window grab for
     // our windows, and the normal menu key-equivalent processing handles it.
-    NSArray *appWindows = [NSApp windows];
-    
-    for (NSWindow *win in appWindows)
-    {
-        // Skip desktop window
-        if ([win isKindOfClass: NSClassFromString(@"GWDesktopWindow")])
-            continue;
-        
-        void *winptr = [server windowDevice: [win windowNumber]];
-        if (!winptr)
-            continue;
-        
-        Window xwindow = (Window)(uintptr_t)winptr;
-        if (xwindow == 0)
-            continue;
-        
-        [self setKey: closeWindowKeyCode
-           modifiers: closeWindowModifier
-             grabbed: YES
-            inWindow: xwindow
-           ofDisplay: appDisplay];
-    }
+    [self setCloseWindowKeyGrabbed: YES onDisplay: appDisplay server: server];
     
     XSync(appDisplay, False);
 
@@ -900,24 +903,7 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
     if (!appDisplay) return;
 
 
-    // Ungrab from all application windows
-    NSArray *appWindows = [NSApp windows];
-    for (NSWindow *win in appWindows)
-    {
-        void *winptr = [server windowDevice: [win windowNumber]];
-        if (!winptr)
-            continue;
-        
-        Window xwindow = (Window)(uintptr_t)winptr;
-        if (xwindow == 0)
-            continue;
-        
-        [self setKey: closeWindowKeyCode
-           modifiers: closeWindowModifier
-             grabbed: NO
-            inWindow: xwindow
-           ofDisplay: appDisplay];
-    }
+    [self setCloseWindowKeyGrabbed: NO onDisplay: appDisplay server: server];
 
     closeWindowKeyCode = 0;
     closeWindowModifier = 0;
