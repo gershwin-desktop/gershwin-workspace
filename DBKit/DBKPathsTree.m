@@ -335,26 +335,35 @@ void freeComp(pcomp *comp)
 }
 
 /*
+  Follows the path's components down from base and returns the last one
+  reached, or NULL when one is missing.  With stopAtLeaf it stops at the
+  first component that has no subcomponents.
+*/
+static pcomp *descendPath(NSString *path, pcomp *base, BOOL stopAtLeaf)
+{
+  NSArray *components = (*pathCompsImp)(path, pathCompsSel);
+  NSUInteger count = [components count];
+  pcomp *comp = base;
+  NSUInteger i;
+
+  for (i = 0; i < count && comp != NULL; i++) {
+    comp = subcompWithName([components objectAtIndex: i], comp);
+    if (stopAtLeaf && comp != NULL && comp->sub_count == 0) {
+      break;
+    }
+  }
+
+  return comp;
+}
+
+/*
   This verifies if the full path has been inserted in the tree.
 */
 BOOL fullPathInTree(NSString *path, pcomp *base)
 {
-  NSArray *components = (*pathCompsImp)(path, pathCompsSel);
-  pcomp *comp = base;
-  unsigned count = [components count]; 
-  unsigned i;
-  
-  for (i = 0; i < count; i++) {
-    comp = subcompWithName([components objectAtIndex: i], comp);
+  pcomp *comp = descendPath(path, base, NO);
 
-    if (comp == NULL) {
-      break;
-    } else if ((i == (count -1)) && (comp->last_path_comp == 1)) {
-      return YES;
-    }
-  }
-  
-  return NO;
+  return (comp != NULL) && (comp != base) && (comp->last_path_comp == 1);
 }
 
 /*
@@ -365,22 +374,9 @@ BOOL fullPathInTree(NSString *path, pcomp *base)
 */
 BOOL inTreeFirstPartOfPath(NSString *path, pcomp *base)
 {
-  NSArray *components = (*pathCompsImp)(path, pathCompsSel);
-  pcomp *comp = base;
-  unsigned count = [components count]; 
-  unsigned i;
-  
-  for (i = 0; i < count; i++) {
-    comp = subcompWithName([components objectAtIndex: i], comp);
+  pcomp *comp = descendPath(path, base, YES);
 
-    if (comp == NULL) {
-      break;
-    } else if (comp->sub_count == 0) {
-      return YES;
-    }
-  }
-  
-  return NO;
+  return (comp != NULL) && (comp != base) && (comp->sub_count == 0);
 }
 
 /*
@@ -388,20 +384,7 @@ BOOL inTreeFirstPartOfPath(NSString *path, pcomp *base)
 */
 BOOL containsElementsOfPath(NSString *path, pcomp *base)
 {
-  NSArray *components = (*pathCompsImp)(path, pathCompsSel);
-  pcomp *comp = base;
-  unsigned count = [components count]; 
-  unsigned i;
-  
-  for (i = 0; i < count; i++) {
-    comp = subcompWithName([components objectAtIndex: i], comp);
-
-    if (comp == NULL) {
-      return NO;
-    } 
-  }
-  
-  return YES;
+  return descendPath(path, base, NO) != NULL;
 }
 
 NSArray *pathsOfTreeWithBase(pcomp *base)
