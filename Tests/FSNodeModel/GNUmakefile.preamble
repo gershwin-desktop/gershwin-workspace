@@ -10,6 +10,7 @@ ADDITIONAL_LDFLAGS += -Wl,--disable-new-dtags \
                       -Wl,-rpath,$(CURDIR)/../../FSNode/FSNode.framework/Versions/Current
 t_FSNodeDates_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 t_FSNodeNameOrder_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
+t_FSNCompareNamesCost_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 t_FSNodeDateCell_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 t_FSNTextCellCutsAtEnd_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
 t_FSNTextCellMeasuresOnce_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode -lgnustep-gui
