@@ -34,6 +34,7 @@ static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageSMB, @"Windows Share (SMB)", @"smb", @"Share:", @"User:", @"Password:", NO, 2,
     1061000 },
   { CloudStorageFTP, @"FTP", @"ftp", @"Server:", @"User:", @"Password:", NO, 2, 0 },
+  { CloudStorageB2, @"Backblaze B2", @"b2", @"Bucket:", @"Key ID:", @"Application Key:", NO, 3, 0 },
   { CloudStorageS3, @"S3-Compatible", @"s3", @"Server:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
 };
 
@@ -206,6 +207,11 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
     case CloudStorageGoogleDrive:
       /* rclone's other scopes see only files it made itself. */
       [params setObject:@"drive" forKey:@"scope"];
+      break;
+    case CloudStorageB2:
+      [params setObject:server forKey:CloudRCFolderKey];
+      [params setObject:user != nil ? user : @"" forKey:@"account"];
+      [params setObject:password != nil ? password : @"" forKey:@"key"];
       break;
     case CloudStorageOneDrive:
     case CloudStorageDropbox:

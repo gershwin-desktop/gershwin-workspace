@@ -287,6 +287,14 @@ int main(void)
        "and found mounted under its name");
   [rc replyTo:@"config/get" status:200 json:Obj(@"webdav", @"type", nil)];
 
+  params = CloudRCRemoteParameters(CloudStorageB2, @" photos ", @"KEYID", @"APPKEY", &type);
+  PASS([type isEqual:@"b2"] && [[params objectForKey:@"account"] isEqual:@"KEYID"] &&
+           [[params objectForKey:@"key"] isEqual:@"APPKEY"] &&
+           [[params objectForKey:CloudRCFolderKey] isEqual:@"photos"] &&
+           [CloudStorageKindInfoFor(CloudStorageB2)->serverLabel isEqual:@"Bucket:"] &&
+           [CloudStorageKindInfoFor(CloudStorageB2)->userLabel isEqual:@"Key ID:"],
+       "Backblaze B2 takes a bucket, where files go, and an application key");
+
   /* What the installed rclone has. */
   [rc replyTo:@"config/providers"
        status:200
