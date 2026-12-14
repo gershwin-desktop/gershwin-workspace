@@ -160,8 +160,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 
 - (void)moveToTrash;
 
-- (void)checkNewRemovableMedia;
-
 - (void)fileSystemWillChange:(NSNotification *)notif;
 
 - (void)fileSystemDidChange:(NSNotification *)notif;
@@ -250,14 +248,5 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath;
 + (NSArray *)effectiveDesktopVolumes;
 
 - (BOOL)isWatchingPath:(NSString *)path;
-
-@end
-
-
-@interface GWMounter : NSObject
-{
-}
-
-+ (void)mountRemovableMedia;
 
 @end

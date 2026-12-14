@@ -1526,11 +1526,6 @@ do { \
   }
 }
 
-- (BOOL)isSubpath
-{
-  return (ancestor != nil);
-}
-
 - (GMDSIndexablePath *)ancestor
 {
   return ancestor;

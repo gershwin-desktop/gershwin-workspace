@@ -285,8 +285,6 @@
 
 - (void)removeSubpath:(NSString *)apath;
 
-- (BOOL)isSubpath;
-
 - (GMDSIndexablePath *)ancestor;
 
 - (unsigned long)filescount;

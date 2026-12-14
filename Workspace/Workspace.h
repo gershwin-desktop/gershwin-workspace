@@ -346,7 +346,6 @@
 
 - (void)runCommand:(id)sender;
 
-- (void)checkRemovableMedia:(id)sender;
 
 - (NSWindow *)windowToClose;
 - (void)performClose:(id)sender;

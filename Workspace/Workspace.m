@@ -2962,11 +2962,6 @@ static NSString *GWGoToFolderPath(NSString *typed)
   [runExtController activate];
 }
 
-- (void)checkRemovableMedia:(id)sender
-{
-  [dtopManager checkNewRemovableMedia];	
-}
-
 - (void)emptyTrash:(id)sender
 {
   CREATE_AUTORELEASE_POOL(arp);

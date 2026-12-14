@@ -827,21 +827,6 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
   [gworkspace moveToTrash];
 }
 
-- (void)checkNewRemovableMedia
-{
-  NS_DURING
-  {
-    /* GNUstep thread, not libdispatch - see AppImageIconProvider. */
-    [NSThread detachNewThreadSelector: @selector(mountRemovableMedia)
-                             toTarget: [GWMounter class]
-                           withObject: nil];
-  }
-  NS_HANDLER
-  {
-  }
-  NS_ENDHANDLER
-}
-
 - (void)fileSystemWillChange:(NSNotification *)notif
 {
   NSDictionary *opinfo = (NSDictionary *)[notif object];  
@@ -1765,18 +1750,6 @@ static NSArray *GWMountWatcherModes(void)
     }
 
   return [volumeSet allObjects];
-}
-
-@end
-
-
-@implementation GWMounter
-
-+ (void)mountRemovableMedia
-{
-  CREATE_AUTORELEASE_POOL(pool);
-  [[NSWorkspace sharedWorkspace] mountNewRemovableMedia];
-  RELEASE (pool);  
 }
 
 @end
