@@ -346,19 +346,6 @@ DockLipLightMake(NSRect lip, CGFloat x, CGFloat scale)
   return l;
 }
 
-/* The left end of the surface at height y, so that a divider drawn across
- * the shelf can follow its perspective. */
-static inline CGFloat
-DockShelfInsetAtHeight(DockShelf s, CGFloat y)
-{
-  CGFloat depth = s.backLeft.y - s.frontLeft.y;
-
-  if (depth <= 0.0)
-    return 0.0;
-  y = MAX(s.frontLeft.y, MIN(y, s.backLeft.y));
-  return (s.backLeft.x - s.frontLeft.x) * (y - s.frontLeft.y) / depth;
-}
-
 /* ---------------------------------------------------------------------- */
 /* The flat panel                                                         */
 /* ---------------------------------------------------------------------- */

@@ -60,12 +60,6 @@ FSNGridCellsEqual(FSNGridCell a, FSNGridCell b)
   return (a.col == b.col && a.row == b.row);
 }
 
-static inline NSUInteger
-FSNGridCellHash(FSNGridCell cell)
-{
-  return (cell.col << 16) | (cell.row & 0xFFFF);
-}
-
 /* Placeholder sentinel for "no cell assigned". */
 static const FSNGridCell FSNGridCellNone = { (NSUInteger)-1, (NSUInteger)-1 };
 
@@ -94,13 +88,6 @@ FSNGridCellForCenter(NSPoint center, NSPoint origin,
     return FSNGridCellNone;
   return FSNGridCellMake((NSUInteger)(dx / (cellW + gapX)),
                          (NSUInteger)(dy / cellH));
-}
-
-static inline NSString *
-NSStringFromFSNGridCell(FSNGridCell cell)
-{
-  return [NSString stringWithFormat: @"(%lu, %lu)",
-                   (unsigned long)cell.col, (unsigned long)cell.row];
 }
 
 /* -----------------------------------------------------------------------
