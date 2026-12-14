@@ -34,30 +34,6 @@
 
 sqlite3 *opendbAtPath(NSString *path);
 
-void closedb(sqlite3 *db);
-
-BOOL createTables(sqlite3 *db, NSString *schema);
-
-NSArray *performQuery(sqlite3 *db, NSString *query);
-
 BOOL performWriteQuery(sqlite3 *db, NSString *query);
-
-char **resultsForQuery(sqlite3 *db, NSString *query, int *rows, int *cols);
-
-NSString *getStringEntry(sqlite3 *db, NSString *query);
-
-int getIntEntry(sqlite3 *db, NSString *query);
-
-float getFloatEntry(sqlite3 *db, NSString *query);
-
-NSData *getBlobEntry(sqlite3 *db, NSString *query);
-
-NSString *blobFromData(NSData *data);
-
-void decodeBlobUnit(unsigned char *unit, const char *src);
-
-NSData *dataFromBlob(const char *blob);
-
-NSString *stringForQuery(NSString *str);
 
 #endif // SQLITE_H
