@@ -548,6 +548,12 @@ static BOOL GWIsAppImageAtPath(NSString *path)
   return [openWithController activateForURL: url];
 }
 
+/* Other applications, such as Menu's extras, hand URLs here over DO. */
+- (BOOL)application:(NSApplication *)theApplication openURL:(NSURL *)url
+{
+  return [self openURL: url];
+}
+
 - (BOOL)application:(NSApplication *)theApplication 
            openFile:(NSString *)filename
 {
