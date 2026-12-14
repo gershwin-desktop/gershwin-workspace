@@ -62,34 +62,58 @@
   return self;
 }
 
+/* Filters agree on what each operator means and differ only in how a
+   node's value orders against the search value. */
 - (BOOL)filterNode:(FSNode *)node
 {
+  NSComparisonResult order = [self compareNode: node];
+
+  switch (optype) {
+    case MDKLessThanOperatorType:
+      return (order == NSOrderedAscending);
+    case MDKGreaterThanOperatorType:
+      return (order == NSOrderedDescending);
+    case MDKGreaterThanOrEqualToOperatorType:
+      return (order != NSOrderedAscending);
+    case MDKEqualToOperatorType:
+      return (order == NSOrderedSame);
+    case MDKNotEqualToOperatorType:
+      return (order != NSOrderedSame);
+    default:
+      return NO;
+  }
+}
+
+- (NSComparisonResult)compareNode:(FSNode *)node
+{
   [self subclassResponsibility: _cmd];
-  return NO;
+  return NSOrderedSame;
 }
 
 @end
 
+static NSComparisonResult
+compareNumbers(double nodeValue, double searchValue)
+{
+  if (nodeValue < searchValue) {
+    return NSOrderedAscending;
+  }
+  return (nodeValue > searchValue) ? NSOrderedDescending : NSOrderedSame;
+}
+
+/* Names only ever match or differ. */
+static NSComparisonResult
+compareNames(NSString *nodeValue, id searchValue)
+{
+  return [searchValue isEqual: nodeValue] ? NSOrderedSame : NSOrderedAscending;
+}
+
+
 @implementation MDKFSFilterOwner
 
-- (BOOL)filterNode:(FSNode *)node
+- (NSComparisonResult)compareNode:(FSNode *)node
 {
-  NSString *owner = [node owner];
-
-  switch (optype) {
-    case MDKEqualToOperatorType:      
-      return [srcvalue isEqual: owner];      
-      break;
-
-    case MDKNotEqualToOperatorType:      
-      return ([srcvalue isEqual: owner] == NO);      
-      break;
-  
-    default:
-      break;
-  }
-
-  return NO;
+  return compareNames([node owner], srcvalue);
 }
 
 @end
@@ -97,36 +121,9 @@
 
 @implementation MDKFSFilterOwnerId
 
-- (id)initWithSearchValue:(id)value
-             operatorType:(MDKOperatorType)type
+- (NSComparisonResult)compareNode:(FSNode *)node
 {
-  self = [super initWithSearchValue: value operatorType: type];
-  
-  if (self) {  
-    uid = [srcvalue intValue];
-  }
-
-  return self;
-}
-
-- (BOOL)filterNode:(FSNode *)node
-{
-  int ownerid = [[node ownerId] intValue];
-  
-  switch (optype) {
-    case MDKEqualToOperatorType:      
-      return (uid == ownerid);      
-      break;
-
-    case MDKNotEqualToOperatorType:      
-      return (uid != ownerid);      
-      break;
-  
-    default:
-      break;
-  }
-
-  return NO;
+  return compareNumbers([[node ownerId] intValue], [srcvalue intValue]);
 }
 
 @end
@@ -134,24 +131,9 @@
 
 @implementation MDKFSFilterGroup
 
-- (BOOL)filterNode:(FSNode *)node
+- (NSComparisonResult)compareNode:(FSNode *)node
 {
-  NSString *group = [node group];
-
-  switch (optype) {
-    case MDKEqualToOperatorType:      
-      return [srcvalue isEqual: group];      
-      break;
-
-    case MDKNotEqualToOperatorType:      
-      return ([srcvalue isEqual: group] == NO);      
-      break;
-  
-    default:
-      break;
-  }
-
-  return NO;
+  return compareNames([node group], srcvalue);
 }
 
 @end
@@ -159,36 +141,9 @@
 
 @implementation MDKFSFilterGroupId
 
-- (id)initWithSearchValue:(id)value
-             operatorType:(MDKOperatorType)type
+- (NSComparisonResult)compareNode:(FSNode *)node
 {
-  self = [super initWithSearchValue: value operatorType: type];
-  
-  if (self) {  
-    gid = [srcvalue intValue];
-  }
-
-  return self;
-}
-
-- (BOOL)filterNode:(FSNode *)node
-{
-  int groupid = [[node groupId] intValue];
-
-  switch (optype) {
-    case MDKEqualToOperatorType:      
-      return (gid == groupid);      
-      break;
-
-    case MDKNotEqualToOperatorType:      
-      return (gid != groupid);      
-      break;
-  
-    default:
-      break;
-  }
-
-  return NO;
+  return compareNumbers([[node groupId] intValue], [srcvalue intValue]);
 }
 
 @end
@@ -196,40 +151,10 @@
 
 @implementation MDKFSFilterSize
 
-- (id)initWithSearchValue:(id)value
-             operatorType:(MDKOperatorType)type
+/* The search value is in KiB. */
+- (NSComparisonResult)compareNode:(FSNode *)node
 {
-  self = [super initWithSearchValue: value operatorType: type];
-  
-  if (self) {  
-    fsize = (unsigned long long)[srcvalue intValue];
-  }
-
-  return self;
-}
-
-- (BOOL)filterNode:(FSNode *)node
-{
-  unsigned long long ndsize = ([node fileSize] >> 10);
-
-  switch (optype) {
-    case MDKLessThanOperatorType:
-      return (ndsize < fsize);      
-      break;
-  
-    case MDKEqualToOperatorType:      
-      return (ndsize == fsize);      
-      break;
-
-    case MDKGreaterThanOperatorType:      
-      return (ndsize > fsize);      
-      break;
-  
-    default:
-      break;
-  }
-
-  return NO;
+  return compareNumbers([node fileSize] >> 10, [srcvalue intValue]);
 }
 
 @end
@@ -239,46 +164,21 @@
 
 @implementation MDKFSFilterModDate
 
-- (id)initWithSearchValue:(id)value
-             operatorType:(MDKOperatorType)type
+- (NSDate *)dateOfNode:(FSNode *)node
 {
-  self = [super initWithSearchValue: value operatorType: type];
-  
-  if (self) {  
-    midnight = [srcvalue floatValue];
-    nextMidnight = midnight + DAY_TI;
-  }
-
-  return self;
+  return [node modificationDate];
 }
 
-- (BOOL)filterNode:(FSNode *)node
+/* The search value is a day's midnight, and the whole day is the same. */
+- (NSComparisonResult)compareNode:(FSNode *)node
 {
-  NSDate *moddate = [node modificationDate];
-  NSTimeInterval modint = [moddate timeIntervalSinceReferenceDate];
+  NSTimeInterval date = [[self dateOfNode: node] timeIntervalSinceReferenceDate];
+  NSTimeInterval midnight = [srcvalue doubleValue];
 
-  switch (optype) {
-    case MDKGreaterThanOrEqualToOperatorType:      
-      return (modint >= midnight);      
-      break;
-
-    case MDKLessThanOperatorType:      
-      return (modint < midnight);      
-      break;
-  
-    case MDKGreaterThanOperatorType:      
-      return (modint >= nextMidnight);      
-      break;
-  
-    case MDKEqualToOperatorType:      
-      return ((modint >= midnight) && (modint < nextMidnight));      
-      break;
-  
-    default:
-      break;
+  if (date < midnight) {
+    return NSOrderedAscending;
   }
-
-  return NO;
+  return (date >= midnight + DAY_TI) ? NSOrderedDescending : NSOrderedSame;
 }
 
 @end
@@ -286,68 +186,9 @@
 
 @implementation MDKFSFilterCrDate
 
-- (id)initWithSearchValue:(id)value
-             operatorType:(MDKOperatorType)type
+- (NSDate *)dateOfNode:(FSNode *)node
 {
-  self = [super initWithSearchValue: value operatorType: type];
-  
-  if (self) {  
-    midnight = [srcvalue floatValue];
-    nextMidnight = midnight + DAY_TI;
-  }
-
-  return self;
-}
-
-- (BOOL)filterNode:(FSNode *)node
-{
-  NSDate *crdate = [node creationDate];
-  NSTimeInterval crint = [crdate timeIntervalSinceReferenceDate];
-
-  switch (optype) {
-    case MDKGreaterThanOrEqualToOperatorType:      
-      return (crint >= midnight);      
-      break;
-
-    case MDKLessThanOperatorType:      
-      return (crint < midnight);      
-      break;
-  
-    case MDKGreaterThanOperatorType:      
-      return (crint >= nextMidnight);      
-      break;
-  
-    case MDKEqualToOperatorType:      
-      return ((crint >= midnight) && (crint < nextMidnight));      
-      break;
-  
-    default:
-      break;
-  }
-  
-  return NO;
+  return [node creationDate];
 }
 
 @end
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

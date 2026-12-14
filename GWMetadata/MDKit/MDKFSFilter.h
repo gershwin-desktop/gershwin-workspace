@@ -45,52 +45,32 @@
 
 - (BOOL)filterNode:(FSNode *)node;
 
-@end
-
-
-@interface MDKFSFilterOwner : MDKFSFilter 
+/* How the node's value orders against the search value; subclasses say. */
+- (NSComparisonResult)compareNode:(FSNode *)node;
 
 @end
 
-@interface MDKFSFilterOwnerId : MDKFSFilter 
-{
-  int uid;
-}
 
+@interface MDKFSFilterOwner : MDKFSFilter
 @end
 
-@interface MDKFSFilterGroup : MDKFSFilter 
-
+@interface MDKFSFilterOwnerId : MDKFSFilter
 @end
 
-@interface MDKFSFilterGroupId : MDKFSFilter 
-{
-  int gid;
-}
-
+@interface MDKFSFilterGroup : MDKFSFilter
 @end
 
-@interface MDKFSFilterSize : MDKFSFilter 
-{
-  unsigned long long fsize;
-}
-
+@interface MDKFSFilterGroupId : MDKFSFilter
 @end
 
-@interface MDKFSFilterModDate : MDKFSFilter 
-{
-  NSTimeInterval midnight;
-  NSTimeInterval nextMidnight;
-}
-
+@interface MDKFSFilterSize : MDKFSFilter
 @end
 
-@interface MDKFSFilterCrDate : MDKFSFilter 
-{
-  NSTimeInterval midnight;
-  NSTimeInterval nextMidnight;  
-}
+@interface MDKFSFilterModDate : MDKFSFilter
+@end
 
+/* Days compare as for the modification date. */
+@interface MDKFSFilterCrDate : MDKFSFilterModDate
 @end
 
 #endif // MDK_FS_FILTER_H

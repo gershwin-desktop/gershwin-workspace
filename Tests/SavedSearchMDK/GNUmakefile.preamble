@@ -23,5 +23,8 @@ t_MDKQueryBuildLeak_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep
 # A query outlives the gmds that was answering it.
 t_MDKQueryManagerDeath_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
 
+# Filters that check a found file's owner, size and dates.
+t_MDKFSFilter_TOOL_LIBS += -lMDKit -lGSMetadata -lFSNode -lDBKit -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
