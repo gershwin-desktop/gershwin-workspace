@@ -57,7 +57,8 @@ typedef enum {
   CloudStorageBox,
   CloudStoragePCloud,
   CloudStorageYandex,
-  CloudStorageZoho
+  CloudStorageZoho,
+  CloudStorageProton
 } CloudStorageKind;
 
 /* A kind of storage as the Add Storage dialog offers it: the rclone

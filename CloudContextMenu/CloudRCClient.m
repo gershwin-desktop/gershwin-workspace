@@ -32,6 +32,7 @@ static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageYandex, @"Yandex Disk", @"yandex", nil, nil, nil, YES, 0, 0 },
   { CloudStorageZoho, @"Zoho WorkDrive", @"zoho", @"Region:", nil, nil, YES, 0, 0 },
   { CloudStorageMega, @"Mega", @"mega", nil, @"Email:", @"Password:", NO, 0, 0 },
+  { CloudStorageProton, @"Proton Drive", @"protondrive", nil, @"Email:", @"Password:", NO, 0, 0 },
   { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageWebDAV, @"WebDAV", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
@@ -300,6 +301,10 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
     case CloudStorageZoho:
       /* Each region signs in at its own address, as accounts.zoho.eu. */
       [params setObject:[server lowercaseString] forKey:@"region"];
+      break;
+    case CloudStorageProton:
+      [params setObject:user != nil ? user : @"" forKey:@"username"];
+      [params setObject:password != nil ? password : @"" forKey:@"password"];
       break;
     case CloudStorageMega:
       [params setObject:user != nil ? user : @"" forKey:@"user"];

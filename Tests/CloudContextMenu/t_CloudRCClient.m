@@ -211,6 +211,13 @@ int main(void)
            [[params objectForKey:@"user"] isEqual:@"ann"] &&
            [[params objectForKey:@"pass"] isEqual:@"pw"],
        "Seafile takes the server and its library");
+  params = CloudRCRemoteParameters(CloudStorageProton, nil, @"ann@example.org", @"pw", &type);
+  PASS([type isEqual:@"protondrive"] &&
+           [[params objectForKey:@"username"] isEqual:@"ann@example.org"] &&
+           [[params objectForKey:@"password"] isEqual:@"pw"] &&
+           [CloudStorageKindInfoFor(CloudStorageProton)->title isEqual:@"Proton Drive"] &&
+           [CloudStorageKindInfoFor(CloudStorageProton)->userLabel isEqual:@"Email:"],
+       "Proton Drive takes the email and password of the account");
   params =
       CloudRCRemoteParameters(CloudStorageWebDAV, @"http://nas.local:8080/dav", nil, nil, &type);
   PASS([[params objectForKey:@"url"] isEqual:@"http://nas.local:8080/dav"] &&
