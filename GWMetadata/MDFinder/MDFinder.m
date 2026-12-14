@@ -373,30 +373,7 @@ static MDFinder *mdfinder = nil;
 							                        file: nil 
                                      types: [NSArray arrayWithObject: @"mdss"]];
 	if (result == NSOKButton) {
-    NSString *wpath = [openPanel filename];
-    MDKWindow *window = [self windowWithSavedPath: wpath];
-    
-    if (window == nil) {
-      window = [[MDKWindow alloc] initWithContentsOfFile: wpath
-                                        windowRect: [self frameForNewWindow]
-                                          delegate: self];
-      if (window) {    
-        [mdkwindows addObject: window];
-        RELEASE (window);
-        [NSApp activateIgnoringOtherApps: YES];
-        [window activate];  
-      } else {
-        NSString *msg = NSLocalizedString(@"Invalid query description.", @"");    
-        NSRunAlertPanel(nil, 
-                      @"%@: %@",
-					            NSLocalizedString(@"OK", @""), 
-                      nil, 
-                      nil, wpath, msg);  
-      }
-    } else {
-      [NSApp activateIgnoringOtherApps: YES];
-      [window activate];  
-    }
+    [self application: NSApp openFile: [openPanel filename]];
 	}
 }
 
