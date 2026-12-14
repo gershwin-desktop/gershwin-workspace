@@ -230,24 +230,7 @@ static BOOL hasLastExtents = NO;
       return NO;
 
     } else if (sel_isEqual(action, @selector(openWith:))) {
-      BOOL canopen = YES;
-      int i;
-
-      if ([self hasItemSelection]) {
-        for (i = 0; i < [lastSelection count]; i++) {
-          FSNode *node = [lastSelection objectAtIndex: i];
-
-          if (([node isPlain] == NO) 
-                && (([node isPackage] == NO) || [node isApplication])) {
-            canopen = NO;
-            break;
-          }
-        }
-      } else {
-        canopen = NO;
-      }
-
-      return canopen;
+      return [self hasItemSelection] && GWNodesCanOpenWith(lastSelection);
 
     } else if (sel_isEqual(action, @selector(newFolder:))
                                   || sel_isEqual(action, @selector(newFile:))) {

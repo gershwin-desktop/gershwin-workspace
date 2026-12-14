@@ -92,4 +92,8 @@ void GWProcessStartupRunLoop(NSTimeInterval delay);
 /* Whether to go on opening count items: asks first when there are many. */
 BOOL GWConfirmOpeningCount(NSUInteger count);
 
+/* Whether every one of nodes (FSNodes) can be opened with an application
+ * the user picks: plain files and packages that are not applications. */
+BOOL GWNodesCanOpenWith(NSArray *nodes);
+
 #endif

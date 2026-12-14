@@ -207,20 +207,12 @@ static BOOL GWIsAppImageAtPath(NSString *path)
 
 - (void)openSelectedPathsWith
 {
-  BOOL canopen = YES;
-  NSUInteger i;
+  NSMutableArray *nodes = [NSMutableArray array];
 
-  for (i = 0; i < [selectedPaths count]; i++) {
-    FSNode *node = [FSNode nodeWithPath: [selectedPaths objectAtIndex: i]];
-
-    if (([node isPlain] == NO) 
-          && (([node isPackage] == NO) || [node isApplication])) {
-      canopen = NO;
-      break;
-    }
+  for (NSString *path in selectedPaths) {
+    [nodes addObject: [FSNode nodeWithPath: path]];
   }
-  
-  if (canopen) {
+  if (GWNodesCanOpenWith(nodes)) {
     [openWithController activate];
   }
 }

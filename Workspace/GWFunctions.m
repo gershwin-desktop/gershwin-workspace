@@ -28,6 +28,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "GWFunctions.h"
+#import "FSNode.h"
 #import "GWWindowCascade.h"
 #import "FileViewer/GWViewerGeometry.h"
 #import "X11AppSupport.h"
@@ -153,4 +154,16 @@ BOOL GWConfirmOpeningCount(NSUInteger count)
                          NSLocalizedString(@"Are you sure you want to open", @""),
                          (unsigned long)count, NSLocalizedString(@"items?", @""))
          == NSAlertAlternateReturn;
+}
+
+BOOL GWNodesCanOpenWith(NSArray *nodes)
+{
+  for (FSNode *node in nodes)
+    {
+      if ([node isPlain] == NO && ([node isPackage] == NO || [node isApplication]))
+        {
+          return NO;
+        }
+    }
+  return YES;
 }

@@ -27,6 +27,7 @@
 #import <AppKit/AppKit.h>
 #include <GNUstepGUI/GSDisplayServer.h>
 #import "GWDesktopManager.h"
+#import "GWFunctions.h"
 #import "GWDesktopWindow.h"
 #import "GWDesktopView.h"
 #import "Dock.h"
@@ -1047,25 +1048,9 @@ inFileViewerRootedAtPath:(NSString *)rootFullpath
     
     } else if (sel_isEqual(action, @selector(openWith:))) {
       NSArray *selection = [desktopView selectedNodes];
-      BOOL canopen = YES;
-      int i;
-
-      if (selection && [selection count]
-            && ([selection isEqual: [NSArray arrayWithObject: dskNode]] == NO)) {
-        for (i = 0; i < [selection count]; i++) {
-          FSNode *node = [selection objectAtIndex: i];
-
-          if (([node isPlain] == NO) 
-                && (([node isPackage] == NO) || [node isApplication])) {
-            canopen = NO;
-            break;
-          }
-        }
-      } else {
-        canopen = NO;
-      }
-
-      return canopen;
+      return [selection count]
+             && [selection isEqual: [NSArray arrayWithObject: dskNode]] == NO
+             && GWNodesCanOpenWith(selection);
       
     } else if (sel_isEqual(action, @selector(openSelectionAsFolder:))) {
       NSArray *selection = [desktopView selectedNodes];
