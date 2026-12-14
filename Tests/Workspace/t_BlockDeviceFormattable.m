@@ -46,6 +46,28 @@ main(void)
          "a device with nothing mounted has nothing to unmount");
   }
 
+  /* The device of a mount on a disk, as the kernel's table lists it. */
+  {
+    NSString *table = [NSString stringWithContentsOfFile: @"/proc/mounts"
+                                                encoding: NSUTF8StringEncoding
+                                                   error: NULL];
+    NSString *line;
+
+    for (line in [table componentsSeparatedByString: @"\n"])
+      {
+        NSArray *fields = [line componentsSeparatedByString: @" "];
+
+        if ([fields count] > 1 && [[fields objectAtIndex: 0] hasPrefix: @"/dev/"]
+            && [[fields objectAtIndex: 1] rangeOfString: @"\\"].location == NSNotFound)
+          {
+            PASS_EQUAL([BlockDeviceInfo devicePathForMountPoint: [fields objectAtIndex: 1]],
+                       [fields objectAtIndex: 0],
+                       "a mount on a disk is traced to its device");
+            break;
+          }
+      }
+  }
+
   PASS_EQUAL(BlockDeviceSizeDescription(999), @"999 bytes", "small sizes are counted in bytes");
   PASS_EQUAL(BlockDeviceSizeDescription(4700000000ULL), @"4.7 GB",
              "sizes use the decimal units drives are labeled with");

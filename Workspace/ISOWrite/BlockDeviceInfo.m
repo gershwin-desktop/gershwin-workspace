@@ -151,19 +151,6 @@ NSString *BlockDeviceSizeDescription(unsigned long long size)
   return normalized;
 }
 
-+ (NSString *)unescapeMountPathField:(NSString *)mountField
-{
-  if (!mountField) {
-    return nil;
-  }
-
-  NSString *value = [mountField stringByReplacingOccurrencesOfString:@"\\040" withString:@" "];
-  value = [value stringByReplacingOccurrencesOfString:@"\\011" withString:@"\t"];
-  value = [value stringByReplacingOccurrencesOfString:@"\\012" withString:@"\n"];
-  value = [value stringByReplacingOccurrencesOfString:@"\\134" withString:@"\\"];
-  return value;
-}
-
 @synthesize devicePath = _devicePath;
 @synthesize deviceName = _deviceName;
 @synthesize model = _model;
@@ -236,90 +223,19 @@ NSString *BlockDeviceSizeDescription(unsigned long long size)
 + (NSString *)devicePathForMountPoint:(NSString *)mountPoint
 {
   NSString *normalizedMountPoint = [self normalizedMountPath:mountPoint];
+
   if (!normalizedMountPoint) {
     return nil;
   }
+  for (NSDictionary *entry in [GWVolumeID mountedFilesystems]) {
+    NSString *source = [entry objectForKey:@"source"];
 
-  /* Linux: prefer /proc/self/mountinfo (more reliable than /proc/mounts). */
-  NSError *error = nil;
-  NSString *mountInfo = [NSString stringWithContentsOfFile:@"/proc/self/mountinfo"
-                                                  encoding:NSUTF8StringEncoding
-                                                     error:&error];
-  if (mountInfo && [mountInfo length] > 0) {
-    NSArray *lines = [mountInfo componentsSeparatedByString:@"\n"];
-    for (NSString *line in lines) {
-      if ([line length] == 0) {
-        continue;
-      }
-
-      NSRange sep = [line rangeOfString:@" - "];
-      if (sep.location == NSNotFound) {
-        continue;
-      }
-
-      NSString *left = [line substringToIndex:sep.location];
-      NSString *right = [line substringFromIndex:(sep.location + 3)];
-
-      NSArray *leftParts = [left componentsSeparatedByString:@" "];
-      NSArray *rightParts = [right componentsSeparatedByString:@" "];
-      if ([leftParts count] < 5 || [rightParts count] < 2) {
-        continue;
-      }
-
-      NSString *mount = [self unescapeMountPathField:[leftParts objectAtIndex:4]];
-      mount = [self normalizedMountPath:mount];
-      if (![mount isEqualToString:normalizedMountPoint]) {
-        continue;
-      }
-
-      NSString *source = [rightParts objectAtIndex:1];
-      if ([source hasPrefix:@"/dev/"]) {
-        return source;
-      }
+    if ([source hasPrefix:@"/dev/"]
+        && [[self normalizedMountPath:[entry objectForKey:@"mountPoint"]]
+             isEqualToString:normalizedMountPoint]) {
+      return source;
     }
   }
-
-  /* Linux fallback: /proc/mounts */
-  NSString *mounts = [NSString stringWithContentsOfFile:@"/proc/mounts"
-                                               encoding:NSUTF8StringEncoding
-                                                  error:&error];
-  if (mounts && [mounts length] > 0) {
-    NSArray *lines = [mounts componentsSeparatedByString:@"\n"];
-    for (NSString *line in lines) {
-      NSArray *parts = [line componentsSeparatedByString:@" "];
-      if ([parts count] >= 2) {
-        NSString *device = [parts objectAtIndex:0];
-        NSString *mount = [self unescapeMountPathField:[parts objectAtIndex:1]];
-        mount = [self normalizedMountPath:mount];
-
-        if ([device hasPrefix:@"/dev/"] && [mount isEqualToString:normalizedMountPoint]) {
-          return device;
-        }
-      }
-    }
-  }
-
-#if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
-  {
-    struct statfs *mntbuf = NULL;
-    int mountsCount = getmntinfo(&mntbuf, MNT_NOWAIT);
-    if (mountsCount > 0 && mntbuf != NULL) {
-      NSFileManager *fm = [NSFileManager defaultManager];
-      int i;
-      for (i = 0; i < mountsCount; i++) {
-        NSString *mount = [fm stringWithFileSystemRepresentation:mntbuf[i].f_mntonname
-                                                          length:strlen(mntbuf[i].f_mntonname)];
-        NSString *from = [fm stringWithFileSystemRepresentation:mntbuf[i].f_mntfromname
-                                                         length:strlen(mntbuf[i].f_mntfromname)];
-        mount = [self normalizedMountPath:mount];
-        if ([mount isEqualToString:normalizedMountPoint] && [from hasPrefix:@"/dev/"]) {
-          return from;
-        }
-      }
-    }
-  }
-#endif
-
   return nil;
 }
 
