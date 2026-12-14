@@ -31,6 +31,7 @@ static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageNextcloud, @"Nextcloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageOwnCloud, @"ownCloud", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageWebDAV, @"WebDAV", @"webdav", @"Server:", @"User:", @"Password:", NO, 1, 0 },
+  { CloudStorageSeafile, @"Seafile", @"seafile", @"Server:", @"User:", @"Password:", NO, 1, 0 },
   { CloudStorageSFTP, @"SFTP", @"sftp", @"Server:", @"User:", @"Password:", NO, 2, 0 },
   { CloudStorageSMB, @"Windows Share (SMB)", @"smb", @"Share:", @"User:", @"Password:", NO, 2,
     1061000 },
@@ -45,9 +46,17 @@ static const CloudStorageKindInfo CloudStorageKindTable[] = {
   { CloudStorageS3, @"S3-Compatible", @"s3", @"Server:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
 };
 
-/* Whether the top of the storage holds only buckets, where rclone cannot
- * put a file: a copy there would stay in its cache. */
-static BOOL CloudRCHoldsBuckets(CloudStorageKind kind)
+/* What the top of a storage holds when rclone cannot put a file there (a
+ * copy there would stay in its cache), so that one of them must be given
+ * after the server: the parameter it goes to, its name and an example. */
+typedef struct {
+  NSString *parameter;
+  NSString *name;
+  NSString *plural;
+  NSString *example;
+} CloudRCContainer;
+
+static BOOL CloudRCContainerOf(CloudStorageKind kind, CloudRCContainer *container)
 {
   switch (kind) {
     case CloudStorageS3:
@@ -55,6 +64,10 @@ static BOOL CloudRCHoldsBuckets(CloudStorageKind kind)
     case CloudStorageWasabi:
     case CloudStorageCloudflareR2:
     case CloudStorageMinIO:
+      *container = (CloudRCContainer){ CloudRCFolderKey, @"bucket", @"buckets", @"photos" };
+      return YES;
+    case CloudStorageSeafile:
+      *container = (CloudRCContainer){ @"library", @"library", @"libraries", @"My Library" };
       return YES;
     default:
       return NO;
@@ -135,6 +148,17 @@ static void CloudRCSplitServer(NSString *server, NSString **host, NSString **por
     *host = server;
     *port = nil;
   }
+}
+
+/* The address of a server split by CloudRCSplitServer, without its folder.
+ * Servers people run themselves are often reached without TLS, so a scheme
+ * given stays. */
+static NSString *CloudRCServerURL(NSString *server, NSString *host, NSString *port)
+{
+  NSString *url =
+      [([server hasPrefix:@"http://"] ? @"http://" : @"https://") stringByAppendingString:host];
+
+  return [port length] > 0 ? [url stringByAppendingFormat:@":%@", port] : url;
 }
 
 NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, NSString *user,
@@ -223,13 +247,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
     case CloudStorageWasabi:
     case CloudStorageCloudflareR2:
     case CloudStorageMinIO: {
-      /* Servers people run themselves are often reached without TLS. */
-      NSString *scheme = [server hasPrefix:@"http://"] ? @"http://" : @"https://";
-
       CloudRCSplitServer(server, &host, &port, &folder);
-      if ([port length] > 0) {
-        host = [host stringByAppendingFormat:@":%@", port];
-      }
       if (folder != nil) {
         [params setObject:folder forKey:CloudRCFolderKey];
       }
@@ -251,7 +269,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
       }
       else {
         [params setObject:(kind == CloudStorageMinIO ? @"Minio" : @"Other") forKey:@"provider"];
-        [params setObject:[scheme stringByAppendingString:host] forKey:@"endpoint"];
+        [params setObject:CloudRCServerURL(server, host, port) forKey:@"endpoint"];
       }
       [params setObject:user != nil ? user : @"" forKey:@"access_key_id"];
       [params setObject:password != nil ? password : @"" forKey:@"secret_access_key"];
@@ -265,6 +283,15 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
       [params setObject:server forKey:CloudRCFolderKey];
       [params setObject:user != nil ? user : @"" forKey:@"account"];
       [params setObject:password != nil ? password : @"" forKey:@"key"];
+      break;
+    case CloudStorageSeafile:
+      CloudRCSplitServer(server, &host, &port, &folder);
+      [params setObject:CloudRCServerURL(server, host, port) forKey:@"url"];
+      if (folder != nil) {
+        [params setObject:folder forKey:@"library"];
+      }
+      [params setObject:user != nil ? user : @"" forKey:@"user"];
+      [params setObject:password != nil ? password : @"" forKey:@"pass"];
       break;
     case CloudStorageMega:
       [params setObject:user != nil ? user : @"" forKey:@"user"];
@@ -525,6 +552,7 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
   NSString *type = nil;
   NSDictionary *parameters = CloudRCRemoteParameters(kind, server, user, password, &type);
   NSMutableDictionary *allParameters;
+  CloudRCContainer container;
   NSMutableDictionary *opt;
   NSDictionary *answer;
   NSError *problem = nil;
@@ -551,17 +579,17 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
     }
     return NO;
   }
-  if (CloudRCHoldsBuckets(kind) && [parameters objectForKey:CloudRCFolderKey] == nil) {
+  if (CloudRCContainerOf(kind, &container) &&
+      [parameters objectForKey:container.parameter] == nil) {
     if (error != NULL) {
       NSString *top = [[server
           stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
           stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/"]];
 
       *error = CloudRCError(
-          0, [NSString stringWithFormat:@"Add the bucket after a slash, as in %@/photos: the top "
-                                        @"of an account holds only its buckets, which take no "
-                                        @"files.",
-                                        top]);
+          0, [NSString stringWithFormat:@"Add the %@ after a slash, as in %@/%@: the top of an "
+                                        @"account holds only its %@, which take no files.",
+                                        container.name, top, container.example, container.plural]);
     }
     return NO;
   }

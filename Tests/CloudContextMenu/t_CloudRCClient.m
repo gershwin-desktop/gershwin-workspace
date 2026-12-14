@@ -203,6 +203,14 @@ int main(void)
            CloudStorageKindInfoFor(CloudStorageMega)->serverLabel == nil &&
            [CloudStorageKindInfoFor(CloudStorageMega)->userLabel isEqual:@"Email:"],
        "Mega takes the email and password of the account");
+  params = CloudRCRemoteParameters(CloudStorageSeafile, @"cloud.example.org/My Library", @"ann",
+                                   @"pw", &type);
+  PASS([type isEqual:@"seafile"] &&
+           [[params objectForKey:@"url"] isEqual:@"https://cloud.example.org"] &&
+           [[params objectForKey:@"library"] isEqual:@"My Library"] &&
+           [[params objectForKey:@"user"] isEqual:@"ann"] &&
+           [[params objectForKey:@"pass"] isEqual:@"pw"],
+       "Seafile takes the server and its library");
   params =
       CloudRCRemoteParameters(CloudStorageWebDAV, @"http://nas.local:8080/dav", nil, nil, &type);
   PASS([[params objectForKey:@"url"] isEqual:@"http://nas.local:8080/dav"] &&
@@ -314,6 +322,17 @@ int main(void)
                NSNotFound,
        "S3 storage cannot be added without its bucket: the top of an account holds only "
        "buckets");
+  [rc replyTo:@"config/listremotes" status:200 json:Obj([NSNull null], @"remotes", nil)];
+  PASS(![client addRemote:@"Files"
+                     kind:CloudStorageSeafile
+                   server:@"cloud.example.org"
+                     user:@"ann"
+                 password:@"pw"
+                    error:&error] &&
+           [[error localizedDescription] rangeOfString:@"cloud.example.org/My Library"].location !=
+               NSNotFound,
+       "Seafile cannot be added without its library: the top of an account holds only "
+       "libraries");
   [rc replyTo:@"config/get"
        status:200
          json:Obj(@"smb", @"type", @"Team Files", CloudRCFolderKey, nil)];
