@@ -35,8 +35,30 @@ static const CloudStorageKindInfo CloudStorageKindTable[] = {
     1061000 },
   { CloudStorageFTP, @"FTP", @"ftp", @"Server:", @"User:", @"Password:", NO, 2, 0 },
   { CloudStorageB2, @"Backblaze B2", @"b2", @"Bucket:", @"Key ID:", @"Application Key:", NO, 3, 0 },
+  { CloudStorageAmazonS3, @"Amazon S3", @"s3", @"Region:", @"Access Key:", @"Secret Key:", NO, 3,
+    0 },
+  { CloudStorageWasabi, @"Wasabi", @"s3", @"Region:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
+  { CloudStorageCloudflareR2, @"Cloudflare R2", @"s3",
+    @"Account ID:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
+  { CloudStorageMinIO, @"MinIO", @"s3", @"Server:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
   { CloudStorageS3, @"S3-Compatible", @"s3", @"Server:", @"Access Key:", @"Secret Key:", NO, 3, 0 },
 };
+
+/* Whether the top of the storage holds only buckets, where rclone cannot
+ * put a file: a copy there would stay in its cache. */
+static BOOL CloudRCHoldsBuckets(CloudStorageKind kind)
+{
+  switch (kind) {
+    case CloudStorageS3:
+    case CloudStorageAmazonS3:
+    case CloudStorageWasabi:
+    case CloudStorageCloudflareR2:
+    case CloudStorageMinIO:
+      return YES;
+    default:
+      return NO;
+  }
+}
 
 static NSError *CloudRCError(NSInteger code, NSString *message)
 {
@@ -196,14 +218,44 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
       break;
     }
     case CloudStorageS3:
-      [params setObject:@"Other" forKey:@"provider"];
-      [params setObject:([server rangeOfString:@"://"].location == NSNotFound
-                             ? [@"https://" stringByAppendingString:server]
-                             : server)
-                 forKey:@"endpoint"];
+    case CloudStorageAmazonS3:
+    case CloudStorageWasabi:
+    case CloudStorageCloudflareR2:
+    case CloudStorageMinIO: {
+      /* Servers people run themselves are often reached without TLS. */
+      NSString *scheme = [server hasPrefix:@"http://"] ? @"http://" : @"https://";
+
+      CloudRCSplitServer(server, &host, &port, &folder);
+      if ([port length] > 0) {
+        host = [host stringByAppendingFormat:@":%@", port];
+      }
+      if (folder != nil) {
+        [params setObject:folder forKey:CloudRCFolderKey];
+      }
+      if (kind == CloudStorageAmazonS3) {
+        [params setObject:@"AWS" forKey:@"provider"];
+        [params setObject:host forKey:@"region"];
+      }
+      else if (kind == CloudStorageWasabi) {
+        [params setObject:@"Wasabi" forKey:@"provider"];
+        [params setObject:host forKey:@"region"];
+        [params setObject:[NSString stringWithFormat:@"https://s3.%@.wasabisys.com", host]
+                   forKey:@"endpoint"];
+      }
+      else if (kind == CloudStorageCloudflareR2) {
+        [params setObject:@"Cloudflare" forKey:@"provider"];
+        [params setObject:@"auto" forKey:@"region"];
+        [params setObject:[NSString stringWithFormat:@"https://%@.r2.cloudflarestorage.com", host]
+                   forKey:@"endpoint"];
+      }
+      else {
+        [params setObject:(kind == CloudStorageMinIO ? @"Minio" : @"Other") forKey:@"provider"];
+        [params setObject:[scheme stringByAppendingString:host] forKey:@"endpoint"];
+      }
       [params setObject:user != nil ? user : @"" forKey:@"access_key_id"];
       [params setObject:password != nil ? password : @"" forKey:@"secret_access_key"];
       break;
+    }
     case CloudStorageGoogleDrive:
       /* rclone's other scopes see only files it made itself. */
       [params setObject:@"drive" forKey:@"scope"];
@@ -491,6 +543,20 @@ NSDictionary *CloudRCRemoteParameters(CloudStorageKind kind, NSString *server, N
     if (error != NULL) {
       *error = CloudRCError(0, @"Add the share to the server, as in nas.local/share: the top of "
                                @"a Windows server holds only its shares, which take no files.");
+    }
+    return NO;
+  }
+  if (CloudRCHoldsBuckets(kind) && [parameters objectForKey:CloudRCFolderKey] == nil) {
+    if (error != NULL) {
+      NSString *top = [[server
+          stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+          stringByTrimmingCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/"]];
+
+      *error = CloudRCError(
+          0, [NSString stringWithFormat:@"Add the bucket after a slash, as in %@/photos: the top "
+                                        @"of an account holds only its buckets, which take no "
+                                        @"files.",
+                                        top]);
     }
     return NO;
   }

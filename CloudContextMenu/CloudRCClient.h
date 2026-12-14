@@ -30,8 +30,8 @@ extern NSString *const CloudRCSettingsUserKey;
 extern NSString *const CloudRCSettingsPasswordKey;
 
 /* The folder of the service a storage stands for, when not its top (the
- * share of a Windows server or the bucket of a Backblaze B2 account, whose
- * tops hold only shares or buckets).  rclone has
+ * share of a Windows server or the bucket of an S3 or Backblaze B2 account,
+ * whose tops hold only shares or buckets).  rclone has
  * no such setting; it keeps the key with the storage's settings all the
  * same, and storages are mounted and checked from there. */
 extern NSString *const CloudRCFolderKey;
@@ -47,7 +47,11 @@ typedef enum {
   CloudStorageOneDrive,
   CloudStorageDropbox,
   CloudStorageSMB,
-  CloudStorageB2
+  CloudStorageB2,
+  CloudStorageAmazonS3,
+  CloudStorageWasabi,
+  CloudStorageCloudflareR2,
+  CloudStorageMinIO
 } CloudStorageKind;
 
 /* A kind of storage as the Add Storage dialog offers it: the rclone

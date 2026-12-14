@@ -168,6 +168,36 @@ int main(void)
            [[params objectForKey:@"secret_access_key"] isEqual:@"SECRET"],
        "S3-compatible storage takes the key pair as user and password");
   params =
+      CloudRCRemoteParameters(CloudStorageS3, @"http://minio.local:9000/media", @"K", @"S", &type);
+  PASS([[params objectForKey:@"endpoint"] isEqual:@"http://minio.local:9000"] &&
+           [[params objectForKey:CloudRCFolderKey] isEqual:@"media"],
+       "a bucket after the S3 server is where files go");
+  params = CloudRCRemoteParameters(CloudStorageAmazonS3, @"eu-central-1/photos", @"K", @"S", &type);
+  PASS([type isEqual:@"s3"] && [[params objectForKey:@"provider"] isEqual:@"AWS"] &&
+           [[params objectForKey:@"region"] isEqual:@"eu-central-1"] &&
+           [params objectForKey:@"endpoint"] == nil &&
+           [[params objectForKey:CloudRCFolderKey] isEqual:@"photos"] &&
+           [[params objectForKey:@"access_key_id"] isEqual:@"K"] &&
+           [CloudStorageKindInfoFor(CloudStorageAmazonS3)->serverLabel isEqual:@"Region:"],
+       "Amazon S3 is reached by its region");
+  params = CloudRCRemoteParameters(CloudStorageWasabi, @"eu-central-2", @"K", @"S", &type);
+  PASS([[params objectForKey:@"provider"] isEqual:@"Wasabi"] &&
+           [[params objectForKey:@"region"] isEqual:@"eu-central-2"] &&
+           [[params objectForKey:@"endpoint"] isEqual:@"https://s3.eu-central-2.wasabisys.com"] &&
+           [params objectForKey:CloudRCFolderKey] == nil,
+       "Wasabi is reached at the endpoint of its region");
+  params = CloudRCRemoteParameters(CloudStorageCloudflareR2, @"0a1b2c/site", @"K", @"S", &type);
+  PASS([[params objectForKey:@"provider"] isEqual:@"Cloudflare"] &&
+           [[params objectForKey:@"endpoint"] isEqual:@"https://0a1b2c.r2.cloudflarestorage.com"] &&
+           [[params objectForKey:@"region"] isEqual:@"auto"] &&
+           [[params objectForKey:CloudRCFolderKey] isEqual:@"site"] &&
+           [CloudStorageKindInfoFor(CloudStorageCloudflareR2)->serverLabel isEqual:@"Account ID:"],
+       "Cloudflare R2 is reached at the endpoint of the account");
+  params = CloudRCRemoteParameters(CloudStorageMinIO, @"nas.local:9000", @"K", @"S", &type);
+  PASS([[params objectForKey:@"provider"] isEqual:@"Minio"] &&
+           [[params objectForKey:@"endpoint"] isEqual:@"https://nas.local:9000"],
+       "MinIO is reached at its server");
+  params =
       CloudRCRemoteParameters(CloudStorageWebDAV, @"http://nas.local:8080/dav", nil, nil, &type);
   PASS([[params objectForKey:@"url"] isEqual:@"http://nas.local:8080/dav"] &&
            [params objectForKey:@"user"] == nil && [params objectForKey:@"pass"] == nil,
@@ -267,6 +297,17 @@ int main(void)
                     error:&error] &&
            [[error localizedDescription] rangeOfString:@"share"].location != NSNotFound,
        "a Windows share cannot be added without its share: its top holds only shares");
+  [rc replyTo:@"config/listremotes" status:200 json:Obj([NSNull null], @"remotes", nil)];
+  PASS(![client addRemote:@"Photos"
+                     kind:CloudStorageAmazonS3
+                   server:@"eu-central-1/"
+                     user:@"K"
+                 password:@"S"
+                    error:&error] &&
+           [[error localizedDescription] rangeOfString:@"eu-central-1/photos"].location !=
+               NSNotFound,
+       "S3 storage cannot be added without its bucket: the top of an account holds only "
+       "buckets");
   [rc replyTo:@"config/get"
        status:200
          json:Obj(@"smb", @"type", @"Team Files", CloudRCFolderKey, nil)];
