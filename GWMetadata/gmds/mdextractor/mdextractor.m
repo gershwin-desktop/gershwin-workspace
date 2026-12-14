@@ -658,6 +658,14 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   }
 }
 
+/* Excluded suffixes, dot files and excluded folders are never indexed. */
+- (BOOL)isExcludedPath:(NSString *)path
+{
+  return ([excludedSuffixes containsObject: [[path pathExtension] lowercaseString]]
+          || isDotFile(path)
+          || inTreeFirstPartOfPath(path, excludedPathsTree));
+}
+
 - (BOOL)isTracked:(GMDSIndexablePath *)indpath
 {
   GMDSIndexablePath *ancestor = [indpath ancestor];
@@ -805,11 +813,8 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
 
       if (entry) {
         NSString *subpath = [path stringByAppendingPathComponent: entry];
-        NSString *ext = [[subpath pathExtension] lowercaseString];
 
-        skip = ([excludedSuffixes containsObject: ext]
-                    || isDotFile(subpath) 
-                    || inTreeFirstPartOfPath(subpath, excludedPathsTree));
+        skip = [self isExcludedPath: subpath];
 
         attributes = [fm fileAttributesAtPath: subpath traverseLink: NO];
 

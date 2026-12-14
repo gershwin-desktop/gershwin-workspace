@@ -127,6 +127,8 @@
 
 /* Whether indpath is still to be indexed: on the list, or a subpath of a
    path on it. */
+- (BOOL)isExcludedPath:(NSString *)path;
+
 - (BOOL)isTracked:(GMDSIndexablePath *)indpath;
 
 - (GMDSIndexablePath *)ancestorForAddingPath:(NSString *)path;

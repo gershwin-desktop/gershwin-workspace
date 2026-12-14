@@ -121,11 +121,8 @@ do { \
 
         if (entry) {
           NSString *subpath = [path stringByAppendingPathComponent: entry];
-          NSString *ext = [[subpath pathExtension] lowercaseString];
-          
-          skip = ([excludedSuffixes containsObject: ext]
-                    || isDotFile(subpath) 
-                    || inTreeFirstPartOfPath(subpath, excludedPathsTree));
+
+          skip = [self isExcludedPath: subpath];
         
           attributes = [fm fileAttributesAtPath: subpath traverseLink: NO];
         
@@ -334,11 +331,8 @@ do { \
 
   while ((fname = [enumerator nextObject])) {
     NSString *subpath = [path stringByAppendingPathComponent: fname];
-    NSString *ext = [[subpath pathExtension] lowercaseString];
-    
-    if (([excludedSuffixes containsObject: ext] == NO)
-            && (isDotFile(subpath) == NO)
-            && (inTreeFirstPartOfPath(subpath, excludedPathsTree) == NO)) {
+
+    if ([self isExcludedPath: subpath] == NO) {
       [contents addObject: subpath];
     }
   }
@@ -617,12 +611,9 @@ do { \
 {
   if (extracting == NO) {
     NSString *path = [notif object];
-    NSString *ext = [[path pathExtension] lowercaseString];
 
-    if (([excludedSuffixes containsObject: ext] == NO)
-              && (isDotFile(path) == NO)
-              && inTreeFirstPartOfPath(path, includePathsTree)
-              && (inTreeFirstPartOfPath(path, excludedPathsTree) == NO)) {
+    if (inTreeFirstPartOfPath(path, includePathsTree)
+        && [self isExcludedPath: path] == NO) {
       [self updatePath: path];
     }
   }
