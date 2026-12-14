@@ -16,8 +16,6 @@
 #elif defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
 #import <sys/sysctl.h>
 #import <sys/param.h>
-#elif defined(__APPLE__)
-#import <libproc.h>
 #endif
 
 #import "DockService.h"
@@ -77,79 +75,12 @@ static pid_t pidForConnection(NSConnection *conn)
   return -1;
 }
 
-// On OpenBSD, exe path must be obtained via KERN_PROC_ARGV since
-// KERN_PROC_PATHNAME is not available.
-#if defined(__OpenBSD__)
-static NSString *exePathForPID_openbsd(pid_t pid)
-{
-  int mib[4] = {CTL_KERN, KERN_PROC_ARGS, pid, KERN_PROC_ARGV};
-  size_t size = 0;
-  if (sysctl(mib, 4, NULL, &size, NULL, 0) != 0 || size <= 0)
-    return nil;
-  char *buf = malloc(size);
-  if (!buf)
-    return nil;
-  NSString *path = nil;
-  if (sysctl(mib, 4, buf, &size, NULL, 0) == 0)
-    {
-      char **argv = (char **)buf;
-      if (argv[0] != NULL)
-        path = [NSString stringWithUTF8String:argv[0]];
-    }
-  free(buf);
-  return path;
-}
-#endif
-
-static NSString *exePathForPID(pid_t pid)
-{
-  if (pid <= 0)
-    return nil;
-
-#ifndef _WIN32
-  char resolved[4096];
-#endif
-
-#if defined(__linux__)
-  {
-    char exeLink[64];
-    snprintf(exeLink, sizeof(exeLink), "/proc/%d/exe", pid);
-    ssize_t len = readlink(exeLink, resolved, sizeof(resolved) - 1);
-    if (len <= 0)
-      return nil;
-    resolved[len] = '\0';
-    return [NSString stringWithUTF8String:resolved];
-  }
-#elif defined(__APPLE__)
-  {
-    int ret = proc_pidpath(pid, resolved, sizeof(resolved));
-    if (ret <= 0)
-      return nil;
-    return [NSString stringWithUTF8String:resolved];
-  }
-#elif defined(__FreeBSD__) || defined(__NetBSD__)
-  {
-    int mib[4] = {CTL_KERN, KERN_PROC_ARGS, pid, KERN_PROC_PATHNAME};
-    size_t bufsize = sizeof(resolved);
-    if (sysctl(mib, 4, resolved, &bufsize, NULL, 0) != 0)
-      return nil;
-    return [NSString stringWithUTF8String:resolved];
-  }
-#elif defined(__OpenBSD__)
-  {
-    return exePathForPID_openbsd(pid);
-  }
-#else
-  return nil;
-#endif
-}
-
 static NSString *bundlePathForPID(pid_t pid)
 {
   if (pid <= 0)
     return nil;
 
-  NSString *path = exePathForPID(pid);
+  NSString *path = [GWProcessOwnership executablePathOfProcess:pid];
   if (path == nil)
     return nil;
 
@@ -221,8 +152,7 @@ static NSString *appNameForPID(pid_t pid)
 #endif
 #elif defined(__OpenBSD__)
   {
-    NSString *exePath = exePathForPID_openbsd(pid);
-    return [exePath lastPathComponent];
+    return [[GWProcessOwnership executablePathOfProcess:pid] lastPathComponent];
   }
 #endif
 

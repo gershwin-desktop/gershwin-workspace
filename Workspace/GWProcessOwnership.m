@@ -10,6 +10,7 @@
 #endif
 
 #include <ctype.h>
+#include <limits.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -274,6 +275,34 @@ static NSString *GWProcessDisplay(pid_t pid)
 #error "GWProcessOwnership: no process owner/environment lookup for this OS"
 #endif
 
+#if defined(__OpenBSD__)
+/* OpenBSD has no KERN_PROC_PATHNAME: the path the process was started
+ * with is the first word of its arguments. */
+static NSString *GWExecutableFromArguments(pid_t pid)
+{
+  int mib[4] = {CTL_KERN, KERN_PROC_ARGS, pid, KERN_PROC_ARGV};
+  size_t size = 0;
+  char *buf;
+  NSString *path = nil;
+
+  if (sysctl(mib, 4, NULL, &size, NULL, 0) != 0 || size == 0)
+    {
+      return nil;
+    }
+  buf = malloc(size);
+  if (buf == NULL)
+    {
+      return nil;
+    }
+  if (sysctl(mib, 4, buf, &size, NULL, 0) == 0 && ((char **)buf)[0] != NULL)
+    {
+      path = [NSString stringWithUTF8String: ((char **)buf)[0]];
+    }
+  free(buf);
+  return path;
+}
+#endif
+
 @implementation GWProcessOwnership
 
 + (NSString *)currentDisplay
@@ -292,6 +321,46 @@ static NSString *GWProcessDisplay(pid_t pid)
       || !GWParseDisplay(other, &hostB, &displayB, &screenB))
     return NO;
   return [hostA isEqualToString: hostB] && displayA == displayB && screenA == screenB;
+}
+
++ (NSString *)executablePathOfProcess:(pid_t)pid
+{
+  if (pid <= 0)
+    {
+      return nil;
+    }
+#if defined(__linux__)
+  {
+    char link[64];
+    char resolved[PATH_MAX];
+    ssize_t len;
+
+    snprintf(link, sizeof(link), "/proc/%d/exe", (int)pid);
+    len = readlink(link, resolved, sizeof(resolved) - 1);
+    if (len <= 0)
+      {
+        return nil;
+      }
+    resolved[len] = '\0';
+    return [NSString stringWithUTF8String: resolved];
+  }
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
+  {
+    int mib[4] = {CTL_KERN, KERN_PROC_ARGS, pid, KERN_PROC_PATHNAME};
+    char resolved[PATH_MAX];
+    size_t size = sizeof(resolved);
+
+    if (sysctl(mib, 4, resolved, &size, NULL, 0) != 0)
+      {
+        return nil;
+      }
+    return [NSString stringWithUTF8String: resolved];
+  }
+#elif defined(__OpenBSD__)
+  return GWExecutableFromArguments(pid);
+#else
+  return nil;
+#endif
 }
 
 + (BOOL)isProcessOwnedByCurrentUser:(pid_t)pid

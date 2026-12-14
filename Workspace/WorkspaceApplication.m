@@ -2063,24 +2063,12 @@
 
 #if defined(__linux__)
   {
-    char link[64];
-    char exe[PATH_MAX];
-    ssize_t len;
-    NSString *exePath;
+    NSString *exePath = [GWProcessOwnership executablePathOfProcess: pid];
     NSString *dir;
 
-    snprintf(link, sizeof(link), "/proc/%d/exe", (int)pid);
-    len = readlink(link, exe, sizeof(exe) - 1);
-    if (len <= 0)
-      {
-        return NO;    /* process is gone */
-      }
-    exe[len] = '\0';
-
-    exePath = [NSString stringWithUTF8String: exe];
     if (exePath == nil)
       {
-        return NO;
+        return NO;    /* process is gone */
       }
 
     dir = [path stringByStandardizingPath];

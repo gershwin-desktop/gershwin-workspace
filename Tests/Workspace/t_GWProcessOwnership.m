@@ -186,6 +186,13 @@ int main(void)
     [sh waitUntilExit];
   }
 
+#if defined(__linux__) || defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__)
+  PASS([[[GWProcessOwnership executablePathOfProcess: getpid()] lastPathComponent]
+         isEqualToString: @"t_GWProcessOwnership"],
+       "a process's executable is the program it runs");
+#endif
+  PASS([GWProcessOwnership executablePathOfProcess: 0] == nil, "no pid runs nothing");
+
   [arp release];
   return 0;
 }
