@@ -38,6 +38,7 @@
 #import "FSNIconLoader.h"
 #import "FSNDirEntry.h"
 #import "FSNRenamePolicy.h"
+#import "FSNSelectionIdentity.h"
 
 #include <sys/stat.h>
 #if !defined(_WIN32)
@@ -156,6 +157,10 @@ columnTypeByColumnId(void)
 - (CGFloat)widestSizeWidth;
 - (CGFloat)widthOfWidestText:(NSArray *)texts forColumnType:(NSInteger)type;
 - (FSNTextCell *)dataCellForColumnType:(NSInteger)type;
+@end
+
+@interface FSNListViewDataSource (SelectionIdentity)
+- (BOOL)selectionIsInView;
 @end
 
 @interface FSNListViewDataSource ()
@@ -671,6 +676,7 @@ treeSize(char *path, size_t length, dev_t device, const int *stop, int depth)
   RELEASE (nodeReps);
   RELEASE (nameEditor);
   RELEASE (lastSelection);
+  RELEASE (_selectionIdentities);
   RELEASE (listFont);
   RELEASE (folderSizes);
   RELEASE (sizeCalculator);
@@ -2928,9 +2934,15 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 - (void)reloadContents
 {
   CREATE_AUTORELEASE_POOL (pool);
-  NSMutableArray *selection = [[self selectedNodes] mutableCopy];
+  NSArray *selection = [self selectedNodes];
+  NSArray *selectedPaths = [FSNSelectionIdentity pathsOfNodes: selection];
+  NSArray *currentPaths;
   NSMutableArray *opennodes = [NSMutableArray array];
-  NSUInteger i, count;
+  NSDictionary *identities = [_selectionIdentities retain];
+  BOOL selectionWasInView;
+  NSUInteger i;
+
+  selectionWasInView = [self selectionIsInView];
 
   for (i = 0; i < [nodeReps count]; i++)
     {
@@ -2946,19 +2958,7 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
   [self showContentsOfNode: node];
 
-  count = [selection count];
-
-  for (i = 0; i < count; i++)
-    {
-      FSNode *nd = [selection objectAtIndex: i];
-
-      if ([nd isValid] == NO)
-	{
-	  [selection removeObjectAtIndex: i];
-	  count--;
-	  i--;
-	}
-    }
+  currentPaths = [FSNSelectionIdentity pathsOfNodes: [nodeReps valueForKey: @"node"]];
 
   for (i = 0; i < [opennodes count]; i++)
     {
@@ -2978,12 +2978,19 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
   [self checkLockedReps];
 
-  if ([selection count])
+  [self selectRepsOfPaths: [FSNSelectionIdentity pathsToSelectAmong: currentPaths
+                                                   forSelectedPaths: selectedPaths
+                                                         identities: identities]];
+  RELEASE (identities);
+
+  /* The table keeps its scroll position through a reload.  Only a
+   * selection that was in view and left it is followed: one the user had
+   * scrolled away from is not pulled back by a file changing. */
+  if (selectionWasInView && [self selectionIsInView] == NO)
     {
-      [self selectRepsOfSubnodes: selection];
+      [self scrollSelectionToVisible];
     }
 
-  RELEASE (selection);
   [self selectionDidChange];
 
   RELEASE (pool);
@@ -3519,6 +3526,8 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
       ASSIGN (lastSelection, selection);
       [desktopApp selectionChanged: selection];
     }
+  ASSIGN (_selectionIdentities,
+          [FSNSelectionIdentity identitiesForNodes: [self selectedNodes]]);
 }
 
 - (void)checkLockedReps
@@ -5431,6 +5440,20 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
   NSNumber *p1 = [self objectForKey: @"position"];
   NSNumber *p2 = [info objectForKey: @"position"];
   return [p1 compare: p2];
+}
+
+@end
+
+
+@implementation FSNListViewDataSource (SelectionIdentity)
+
+/* YES when a selected row is in the part of the list on screen. */
+- (BOOL)selectionIsInView
+{
+  NSRange rows = [listView rowsInRect: [listView visibleRect]];
+  NSIndexSet *selected = [listView selectedRowIndexes];
+
+  return rows.length > 0 && [selected intersectsIndexesInRange: rows];
 }
 
 @end

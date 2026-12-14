@@ -14,7 +14,6 @@
 const char *const GWFileOperationHelperFlag = "--file-operation";
 
 NSString *const GWPrivilegedOperation = @"operation";
-NSString *const GWPrivilegedOnlyOlder = @"onlyOlder";
 NSString *const GWPrivilegedStart = @"start";
 NSString *const GWPrivilegedStop = @"stop";
 NSString *const GWPrivilegedAnswer = @"answer";
@@ -31,6 +30,7 @@ NSString *const GWPrivilegedDidChange = @"didChange";
 NSString *const GWPrivilegedEndOperation = @"endOperation";
 NSString *const GWPrivilegedCleanUp = @"cleanUp";
 NSString *const GWPrivilegedAskToSkip = @"askToSkip";
+NSString *const GWPrivilegedAskConflict = @"askConflict";
 NSString *const GWPrivilegedErrorAlert = @"errorAlert";
 
 /* No message comes near this: the operation dictionary is the largest. */

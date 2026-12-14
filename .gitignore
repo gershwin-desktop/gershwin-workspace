@@ -67,8 +67,9 @@ Tests/*/obj/
 oldtests.sum
 oldtests.log
 
-# Built GitContextMenu bundle output
+# Built context menu bundle output
 GitContextMenu/GitContextMenu.gwext/
+CloudContextMenu/CloudContextMenu.gwext/
 
 # Build outputs that must not be committed
 /staging/

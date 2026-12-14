@@ -176,8 +176,8 @@
 
 - (void)registerExecutor:(id)anObject
 {
-  /* The executor is registered by GWFileOperationHelperMain, with the
-   * answer Workspace needs to ask about names in the way. */
+  /* GWFileOperationHelperMain tells Workspace the executor is registered,
+   * once it has the operation. */
 }
 
 - (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error
@@ -195,6 +195,15 @@
     default:
       return FileOpErrorAnswerStop;
   }
+}
+
+- (NSInteger)answerForConflictWithItem:(NSString *)name kind:(FileOpConflictKind)kind
+{
+  NSNumber *answer = [self ask:[NSArray arrayWithObjects:GWPrivilegedAskConflict, name,
+                                                         [NSNumber numberWithInteger:kind], nil]];
+
+  /* Nobody left to answer: nothing in the way may be touched. */
+  return answer == nil ? FileOpConflictStop : [answer integerValue];
 }
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message
@@ -271,12 +280,7 @@ int GWFileOperationHelperMain(int inFd, int outFd)
         [argument isKindOfClass:[NSData class]]) {
       executor = [[[FileOpExecutor alloc] initWithFileOp:remote control:control] autorelease];
       [executor setOperation:argument];
-      [remote
-          send:[NSArray arrayWithObjects:GWPrivilegedRegistered,
-                                         [NSNumber numberWithBool:[executor checkSameName]], nil]];
-    }
-    else if ([name isEqual:GWPrivilegedOnlyOlder] && executor != nil) {
-      [executor setOnlyOlder:[argument boolValue]];
+      [remote send:[NSArray arrayWithObject:GWPrivilegedRegistered]];
     }
     else if ([name isEqual:GWPrivilegedStart] && executor != nil) {
       /* Runs the whole operation, ending with its cleanUp message. */

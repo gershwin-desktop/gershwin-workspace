@@ -33,6 +33,7 @@
 
 #import "Workspace.h"
 #import "GWFunctions.h"
+#import "GWApplicationRegistry.h"
 #import "FSNodeRep.h"
 #import "FSNFunctions.h"
 #import "Workspace.h"
@@ -539,6 +540,12 @@
   /* Resolve the app's name and full path up front so that plain executables
      (e.g. AppImages) can be launched even though they are not bundles. */
   [self applicationName: &appName andPath: &appPath forName: appname];
+
+  /* An application launched by its path, maybe never shown in a viewer,
+     must still reach Open With. */
+  if ([appname isAbsolutePath]) {
+    [applicationRegistry noteApplicationAtPath: appname];
+  }
 
   path = [ws locateApplicationBinary: appname];
 

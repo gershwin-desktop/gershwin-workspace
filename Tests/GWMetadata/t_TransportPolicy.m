@@ -74,6 +74,8 @@ int main(void)
     PASS(wants("ntfs") && wants("ntfs3") && wants("fuseblk")
          && wants("NTFS") && wants("FAT32") && wants("exFAT"),
          "NTFS and the Windows volume names take sidecars");
+    PASS(wants("fuse.rclone") && wants("fusefs.rclone"),
+         "cloud storage mounted by rclone takes sidecars");
     PASS(!wants("ext4") && !wants("xfs") && !wants("btrfs") && !wants("zfs")
          && !wants("ufs") && !wants("ffs") && !wants("tmpfs")
          && !wants("nfs") && !wants("fuse.sshfs") && !wants(""),

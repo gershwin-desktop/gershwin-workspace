@@ -1294,6 +1294,8 @@ static id<FSNPreviewProvider> previewProvider = nil;
   BOOL mustshift = (firstVisibleColumn > 0);
   NSInteger added = 0;
   NSArray *selection = [col selectedNodes];
+
+  [col rememberSelectionIdentities];
   
   if ((selection == nil) || ([selection count] == 0))
     {

@@ -40,6 +40,7 @@
 #import "FSNLocationFile.h"
 #import "FSNIconPositionStore.h"
 #import "FSNRenamePolicy.h"
+#import "FSNSelectionIdentity.h"
 
 #define DEF_ICN_SIZE 48
 #define DEF_TEXT_SIZE 12
@@ -104,6 +105,7 @@ const int FSNMaxLabelTextSize = 16;
 
 - (void)dealloc
 {
+  RELEASE (_selectionIdentities);
   [[FSNIconLoader sharedLoader] cancelClient: self];
   [[NSNotificationCenter defaultCenter] removeObserver: self
                                                   name: NSWindowDidBecomeKeyNotification
@@ -3058,8 +3060,14 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 - (void)reloadContents
 {
   NSArray *selection = [self selectedNodes];
+  NSArray *selectedPaths = [FSNSelectionIdentity pathsOfNodes: selection];
   NSMutableArray *opennodes = [NSMutableArray array];
   NSDictionary *byPath;
+  NSDictionary *identities = [_selectionIdentities retain];
+  NSArray *toSelect;
+  NSPoint scrolled = FSNScrollPositionOfView (self);
+  BOOL selectionWasInView = NO;
+  NSRect visible = [self visibleRect];
   NSUInteger i;
 
   /* A reload re-reads the directory from disk; drop its cached file
@@ -3076,6 +3084,10 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	{
 	  [opennodes addObject: [icon node]];
 	}
+      if ([icon isSelected] && NSIntersectsRect (visible, [icon frame]))
+	{
+	  selectionWasInView = YES;
+	}
     }
 
   RETAIN (opennodes);
@@ -3086,23 +3098,17 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   selectionMask |= FSNCreatingSelectionMask;
 
   byPath = [self iconsByPath];
-  for (i = 0; i < [selection count]; i++)
+  toSelect = [FSNSelectionIdentity pathsToSelectAmong: [byPath allKeys]
+                                     forSelectedPaths: selectedPaths
+                                           identities: identities];
+  for (i = 0; i < [toSelect count]; i++)
     {
-      FSNode *nd = [selection objectAtIndex: i];
-
-      if ([nd isValid])
-	{
-	  FSNIcon *icon = [byPath objectForKey: [nd path]];
-
-	  if (icon)
-	    {
-	      [icon select];
-	    }
-	}
+      [[byPath objectForKey: [toSelect objectAtIndex: i]] select];
     }
 
   selectionMask = NSSingleSelectionMask;
 
+  RELEASE (identities);
   RELEASE (selection);
 
   for (i = 0; i < [opennodes count]; i++)
@@ -3125,11 +3131,21 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   [self checkLockedReps];
   [self tile];
 
+  /* Laying out the new icons moves the visible part; put it back where the
+   * user had it. */
+  _applyingScroll = YES;
+  FSNScrollViewToPosition (self, scrolled);
+  _applyingScroll = NO;
+
   selection = [self selectedReps];
 
-  if ([selection count])
+  /* Only a selection that was in view and left it is followed: one the
+   * user had scrolled away from is not pulled back by a file changing. */
+  if (selectionWasInView && [selection count])
     {
+      _applyingScroll = YES;
       [self scrollIconToVisible: [selection objectAtIndex: 0]];
+      _applyingScroll = NO;
     }
 
   [self selectionDidChange];
@@ -3942,6 +3958,8 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	  [desktopApp selectionChanged: selection];
 	}
 
+      ASSIGN (_selectionIdentities,
+              [FSNSelectionIdentity identitiesForNodes: [self selectedNodes]]);
       [self updateNameEditor];
     }
 }

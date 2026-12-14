@@ -119,7 +119,8 @@ int gs_fs_type_is_smb(const char *fstype);
  * Whether a Mac reads Finder metadata on a filesystem of this type only
  * from "._" AppleDouble files: FAT, exFAT, SMB and NTFS.  There, metadata
  * must be written as sidecars even when the local mount would accept
- * extended attributes, because the Mac never sees those.
+ * extended attributes, because the Mac never sees those.  Cloud storage
+ * mounted by rclone has no extended attributes, so it takes sidecars too.
  *
  * @param fstype A name as gs_fs_type_name() returns it (case ignored)
  * @return 1 or 0

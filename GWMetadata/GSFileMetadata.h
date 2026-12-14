@@ -459,7 +459,7 @@ typedef NSString *(^GSFilesystemTypeProbe)(NSString *path);
 /**
  * Whether metadata of the item at path lives in its "._" sidecar rather
  * than in extended attributes: 1 on volumes a Mac reads (FAT, exFAT, SMB,
- * NTFS; see gs_fs_type_wants_appledouble), 0 elsewhere, -1 when the
+ * NTFS) and on cloud storage (see gs_fs_type_wants_appledouble), 0 elsewhere, -1 when the
  * filesystem cannot be told.  Writes there go only to the sidecar and keep
  * it; reads take the sidecar first and fill gaps from attributes.
  */

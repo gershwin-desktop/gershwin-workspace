@@ -194,6 +194,10 @@
     {
       return YES;
     }
+  if ([[Workspace gworkspace] performOptionCounterpartKeyEquivalent: theEvent])
+    {
+      return YES;
+    }
 
   unsigned flags = [theEvent modifierFlags];
   NSString *characters = [theEvent characters];

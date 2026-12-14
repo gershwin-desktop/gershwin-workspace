@@ -266,3 +266,11 @@ include ../../InTreeLibraries.make
 # it links the built framework.
 t_FSNDeviceImage_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
                                    -lFSNode -lgnustep-gui
+
+# The matching of a selection to a folder read anew, Foundation only.
+t_FSNSelectionIdentity_OBJC_FILES += ../../FSNode/FSNSelectionIdentity.m
+
+# A reload of the list, icon and column views keeps their selection and scroll
+# position, against the built framework.
+t_FSNReloadKeepsSelection_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current -lFSNode \
+                                       -lgnustep-gui

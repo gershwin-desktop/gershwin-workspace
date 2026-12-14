@@ -88,6 +88,8 @@ Workspace_LANGUAGES = \
 # The Objective-C source files to be compiled
 Workspace_OBJC_FILES = main.m \
 GWFunctions.m \
+GWMenuCommands.m \
+GWModifierState.m \
 GWMetadataProvider.m \
 GWIconPositionStore.m \
 GWExtensionsManager.m \
@@ -116,6 +118,7 @@ GWStationery.m \
 GWWin32Process.m \
 GWDetachedCommand.m \
 GWOOMProtection.m \
+GWIdleHeapTrim.m \
 GWModalEditMenu.m \
 GWURLSchemeRegistry.m \
 GWURLOpener.m \
@@ -242,6 +245,7 @@ GWTerminationSignal.m \
 GWVolumeNaming.m \
 GWArchiveOperation.m \
 GWFontWatcher.m \
+GWApplicationRegistry.m \
 ISOWrite/ISOWriteHandler.m \
 ISOWrite/ISOWriteOperation.m \
 ISOWrite/GWHelperTask.m \

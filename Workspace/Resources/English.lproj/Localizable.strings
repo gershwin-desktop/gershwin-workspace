@@ -904,6 +904,12 @@
 "open" = "open";
 
 "owner" = "Owner";
+"permissions" = "Permissions";
+"is world-writable" = "is world-writable";
+"is setuid or setgid" = "is setuid or setgid";
+"is executable by everyone" = "is executable by everyone";
+"has file flags set" = "has file flags set";
+"has an extended ACL" = "has an extended ACL";
 
 "plain file" = "Document";
 
@@ -1150,11 +1156,7 @@
 /* Replacing items of the same name */
 "An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?" = "An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?";
 "An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?" = "An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?";
-"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?" = "%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?";
-"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?" = "%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?";
-"Some items with the same names already exist in this location. Do you want to replace them?" = "Some items with the same names already exist in this location. Do you want to replace them?";
 "Replace" = "Replace";
-"Replace Only Older Items" = "Replace Only Older Items";
 
 /* Trash and deleting */
 "You can't create aliases in the Recycler!" = "You can’t make aliases of items in the Trash.";
@@ -1269,3 +1271,45 @@
 "%@, %@ available" = "%@, %@ available";
 "Empty" = "Empty";
 "Put Back" = "Put Back";
+"Other..." = "Other...";
+"Open With Application:" = "Open With Application:";
+"The application \"%@\" could not be found." = "The application \"%@\" could not be found.";
+
+/* Get Info: permissions, Unix, ACL */
+"Unix" = "Unix";
+"Mode:" = "Mode:";
+"Execute:" = "Execute:";
+"Special:" = "Special:";
+"ACL:" = "ACL:";
+"Others" = "Others";
+"setuid" = "setuid";
+"setgid" = "setgid";
+"sticky" = "sticky";
+"Apply ACL" = "Apply ACL";
+"Only the standard entries" = "Only the standard entries";
+"Extended entries" = "Extended entries";
+"Not available for links" = "Not available for links";
+"Not supported here" = "Not supported here";
+"Inode:" = "Inode:";
+"Device:" = "Device:";
+"Links:" = "Links:";
+"On disk:" = "On disk:";
+"Block size:" = "Block size:";
+"Device ID:" = "Device ID:";
+"Accessed:" = "Accessed:";
+"Changed:" = "Changed:";
+"Born:" = "Born:";
+"Link target:" = "Link target:";
+"%llu bytes" = "%llu bytes";
+"%@ in %llu blocks" = "%@ in %llu blocks";
+"The mode must be three or four octal digits, such as 755 or 4755." = "The mode must be three or four octal digits, such as 755 or 4755.";
+
+/* Name conflicts */
+"Merge" = "Merge";
+"Keep Both" = "Keep Both";
+"Apply to All" = "Apply to All";
+"A folder named “%@” already exists in this location. Do you want to merge it with the one you’re moving?" = "A folder named “%@” already exists in this location. Do you want to merge it with the one you’re moving?";
+"A folder named “%@” already exists in this location. Do you want to merge it with the one you’re copying?" = "A folder named “%@” already exists in this location. Do you want to merge it with the one you’re copying?";
+"Merge keeps the items in the existing folder and adds the new ones. Replace deletes the existing folder and everything in it." = "Merge keeps the items in the existing folder and adds the new ones. Replace deletes the existing folder and everything in it.";
+"Keep Both keeps the existing item and gives the new one another name." = "Keep Both keeps the existing item and gives the new one another name.";
+"Keep Both keeps the existing item and gives the new one another name. Replace deletes the existing item and, if it is a folder, everything in it." = "Keep Both keeps the existing item and gives the new one another name. Replace deletes the existing item and, if it is a folder, everything in it.";

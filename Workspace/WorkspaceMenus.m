@@ -12,6 +12,7 @@
 #import "GWViewerChrome.h"
 #import "GWViewersManager.h"
 #import "GWViewerBase.h"
+#import "GWMenuCommands.h"
 
 /* GNUstep validates and lays out a whole menu again on every change to one
  * of its items unless the menu's change messages are off, so the menus are
@@ -111,6 +112,11 @@ static void GWEndMenuBuilding(NSMenu *menu)
    * the menu bar uses. */
   menuItem = [menu addItemWithTitle:_(@"Open as Folder") action:@selector(openSelectionAsFolder:) keyEquivalent:@"o"];
   [[menu itemWithTitle:_(@"Open as Folder")] setKeyEquivalentModifierMask:NSCommandKeyMask | NSControlKeyMask];
+
+  /* Shift-Cmd-T is unused: Cmd-T is Hide Toolbar and the Go menu has no T. */
+  menuItem = [menu addItemWithTitle:_(@"Open in Terminal") action:@selector(openInTerminal:) keyEquivalent:@"T"];
+  [menuItem setKeyEquivalentModifierMask:NSCommandKeyMask | NSShiftKeyMask];
+  [menuItem setTarget:self];
 
 
   menuItem = [menu addItemWithTitle:_(@"Print") action:@selector(print:) keyEquivalent:@"p"];
@@ -524,6 +530,26 @@ static void GWEndMenuBuilding(NSMenu *menu)
       [labelMenu addItem: item];
     }
   return AUTORELEASE(labelMenu);
+}
+
+- (BOOL)performOptionCounterpartKeyEquivalent:(NSEvent *)event
+{
+  NSUInteger flags = [event modifierFlags];
+  NSString *key = [event charactersIgnoringModifiers];
+  NSMenuItem *item;
+
+  if ([event type] != NSKeyDown || [key length] == 0
+      || (flags & NSAlternateKeyMask) == 0 || (flags & NSCommandKeyMask) == 0)
+    {
+      return NO;
+    }
+  item = GWOptionCounterpartItem([NSApp mainMenu], key,
+                                 flags & (NSCommandKeyMask | NSControlKeyMask));
+  if (item == nil || [item isEnabled] == NO)
+    {
+      return NO;
+    }
+  return [NSApp sendAction: [item action] to: [item target] from: item];
 }
 
 @end

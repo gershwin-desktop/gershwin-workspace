@@ -1185,11 +1185,7 @@
 /* Replacing items of the same name */
 "An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?" = "Ein Objekt mit dem Namen „%@“ ist an diesem Ort bereits vorhanden. Möchten Sie es durch das Objekt ersetzen, das Sie verschieben?";
 "An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?" = "Ein Objekt mit dem Namen „%@“ ist an diesem Ort bereits vorhanden. Möchten Sie es durch das Objekt ersetzen, das Sie kopieren?";
-"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?" = "%lu Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie durch die Objekte ersetzen, die Sie verschieben?";
-"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?" = "%lu Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie durch die Objekte ersetzen, die Sie kopieren?";
-"Some items with the same names already exist in this location. Do you want to replace them?" = "Einige Objekte mit denselben Namen sind an diesem Ort bereits vorhanden. Möchten Sie sie ersetzen?";
 "Replace" = "Ersetzen";
-"Replace Only Older Items" = "Nur ältere Objekte ersetzen";
 
 /* Trash and deleting */
 "You can't create aliases in the Recycler!" = "Von Objekten im Papierkorb können keine Aliasse erstellt werden.";
@@ -1304,3 +1300,53 @@
 "%@, %@ available" = "%@, %@ verfügbar";
 "Empty" = "Leeren";
 "Put Back" = "Zurücklegen";
+"Other..." = "Andere...";
+"Open With Application:" = "Mit Programm öffnen:";
+"The application \"%@\" could not be found." = "Das Programm \"%@\" wurde nicht gefunden.";
+
+/* Get Info: permissions, Unix, ACL */
+"Unix" = "Unix";
+"Mode:" = "Modus:";
+"Execute:" = "Ausführen:";
+"Special:" = "Spezial:";
+"ACL:" = "ACL:";
+"Others" = "Jeder";
+"setuid" = "setuid";
+"setgid" = "setgid";
+"sticky" = "Sticky-Bit";
+"Apply ACL" = "ACL anwenden";
+"Only the standard entries" = "Nur die Standardeinträge";
+"Extended entries" = "Erweiterte Einträge";
+"Not available for links" = "Für Verknüpfungen nicht verfügbar";
+"Not supported here" = "Hier nicht unterstützt";
+"Inode:" = "Inode:";
+"Device:" = "Gerät:";
+"Links:" = "Hardlinks:";
+"On disk:" = "Auf dem Datenträger:";
+"Block size:" = "Blockgröße:";
+"Device ID:" = "Geräte-ID:";
+"Accessed:" = "Zugegriffen:";
+"Changed:" = "Status geändert:";
+"Born:" = "Erstellt:";
+"Link target:" = "Linkziel:";
+"%llu bytes" = "%llu Byte";
+"%@ in %llu blocks" = "%@ in %llu Blöcken";
+"The mode must be three or four octal digits, such as 755 or 4755." = "Der Modus muss aus drei oder vier Oktalziffern bestehen, zum Beispiel 755 oder 4755.";
+
+/* Name conflicts */
+"Merge" = "Zusammenführen";
+"Keep Both" = "Beide behalten";
+"Apply to All" = "Auf alle anwenden";
+"A folder named “%@” already exists in this location. Do you want to merge it with the one you’re moving?" = "Ein Ordner mit dem Namen „%@“ ist an diesem Ort bereits vorhanden. Möchten Sie ihn mit dem Ordner zusammenführen, den Sie verschieben?";
+"A folder named “%@” already exists in this location. Do you want to merge it with the one you’re copying?" = "Ein Ordner mit dem Namen „%@“ ist an diesem Ort bereits vorhanden. Möchten Sie ihn mit dem Ordner zusammenführen, den Sie kopieren?";
+"Merge keeps the items in the existing folder and adds the new ones. Replace deletes the existing folder and everything in it." = "Zusammenführen behält die Objekte im vorhandenen Ordner bei und fügt die neuen hinzu. Ersetzen löscht den vorhandenen Ordner samt Inhalt.";
+"Keep Both keeps the existing item and gives the new one another name." = "Beide behalten lässt das vorhandene Objekt bestehen und gibt dem neuen Objekt einen anderen Namen.";
+
+/* Find: permissions criterion */
+"permissions" = "Zugriffsrechte";
+"is world-writable" = "ist für alle beschreibbar";
+"is setuid or setgid" = "hat setuid oder setgid";
+"is executable by everyone" = "ist für alle ausführbar";
+"has file flags set" = "hat Datei-Flags";
+"has an extended ACL" = "hat eine erweiterte ACL";
+"Keep Both keeps the existing item and gives the new one another name. Replace deletes the existing item and, if it is a folder, everything in it." = "Beide behalten lässt das vorhandene Objekt bestehen und gibt dem neuen Objekt einen anderen Namen. Ersetzen löscht das vorhandene Objekt und, falls es ein Ordner ist, dessen gesamten Inhalt.";

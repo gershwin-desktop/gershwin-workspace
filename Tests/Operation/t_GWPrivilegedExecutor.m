@@ -23,6 +23,7 @@
   GWPrivilegedExecutor *executor;
   NSMutableArray *events;
   FileOpErrorAnswer answer;
+  NSInteger conflictAnswer;
   BOOL stopBeforeStart;
   BOOL finished;
   BOOL endedUnexpectedly;
@@ -45,7 +46,6 @@
 - (void)registerExecutor:(id)anObject
 {
   [events addObject:@"registered"];
-  [anObject setOnlyOlder:NO];
   /* Stop pressed while the start is on its way: the messages arrive in
    * order, so the other process sees it before it starts. */
   [control setStopped:stopBeforeStart];
@@ -56,6 +56,14 @@
 {
   [events addObject:[NSString stringWithFormat:@"ask:%@", name]];
   return answer;
+}
+
+- (NSInteger)answerForConflictWithItem:(NSString *)name kind:(FileOpConflictKind)kind
+{
+  [events addObject:[NSString stringWithFormat:@"conflict:%@:%@", name,
+                                               kind == FileOpConflictFolders ? @"folders"
+                                                                             : @"items"]];
+  return conflictAnswer;
 }
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message
@@ -228,6 +236,38 @@ int main(int argc, char **argv)
        "a stopped operation still ends with its clean up");
   PASS([fm fileExistsAtPath:[dst stringByAppendingPathComponent:@"a"]] == NO,
        "Stop keeps it from copying");
+
+  /* A name in the way is asked about in Workspace, and the answer is what
+   * the other process does: the folder merges, the file is kept beside. */
+  [fm removeFileAtPath:dst handler:nil];
+  [fm createDirectoryAtPath:dst attributes:nil];
+  [fm createDirectoryAtPath:[dst stringByAppendingPathComponent:@"d"] attributes:nil];
+  [@"old" writeToFile:[dst stringByAppendingPathComponent:@"d/old"] atomically:NO];
+  [fm createDirectoryAtPath:[src stringByAppendingPathComponent:@"d"] attributes:nil];
+  [@"new" writeToFile:[src stringByAppendingPathComponent:@"d/new"] atomically:NO];
+  owner = [[RecordingOwner new] autorelease];
+  owner->conflictAnswer = FileOpConflictMerge;
+  owner = run(selfCommand,
+              operationData(NSWorkspaceCopyOperation, src, dst, [NSArray arrayWithObject:@"d"]),
+              owner);
+  PASS(owner != nil && [owner->events containsObject:@"conflict:d:folders"],
+       "a folder in the way is asked about in the operation's process");
+  PASS([fm fileExistsAtPath:[dst stringByAppendingPathComponent:@"d/old"]] &&
+           [fm fileExistsAtPath:[dst stringByAppendingPathComponent:@"d/new"]],
+       "the answer Merge reaches the other process");
+  [@"old a" writeToFile:[dst stringByAppendingPathComponent:@"a"] atomically:NO];
+  owner = [[RecordingOwner new] autorelease];
+  owner->conflictAnswer = FileOpConflictKeepBoth;
+  owner = run(selfCommand,
+              operationData(NSWorkspaceCopyOperation, src, dst, [NSArray arrayWithObject:@"a"]),
+              owner);
+  PASS(owner != nil && [owner->events containsObject:@"conflict:a:items"] &&
+           [[NSString stringWithContentsOfFile:[dst stringByAppendingPathComponent:@"a"]]
+               isEqual:@"old a"] &&
+           [[NSString stringWithContentsOfFile:[dst stringByAppendingPathComponent:@"a copy"]]
+               isEqual:@"one"],
+       "the answer Keep Both reaches the other process");
+  PASS(owner->finished && owner->endedUnexpectedly == NO, "it ends normally after the answer");
 
   /* sudo refused: the process ends before it ran.  /bin/sh, as false is
    * in /usr/bin on FreeBSD. */

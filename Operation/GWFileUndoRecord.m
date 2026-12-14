@@ -12,6 +12,7 @@
 
 NSString * const GWFileUndoFromKey = @"from";
 NSString * const GWFileUndoToKey = @"to";
+NSString * const GWFileUndoMergedFolderModeKey = @"mergedFolderMode";
 NSString * const GWFileUndoErrorDomain = @"GWFileUndoErrorDomain";
 NSString * const GWFileUndoCreateDirOperation = @"WorkspaceCreateDirOperation";
 NSString * const GWFileUndoRenameOperation = @"WorkspaceRenameOperation";
@@ -171,6 +172,61 @@ static NSDictionary *operationDict(NSString *type, NSString *source,
   return [[[items objectAtIndex: 0] objectForKey: key] stringByDeletingLastPathComponent];
 }
 
+/* One operation per pair of folders the items went between: an operation
+ * takes the items of one folder into one other, and a merged folder puts
+ * its items into many.  Taken from fromKey to toKey by the names at
+ * nameKey.  An item that changed its name on the way (a copy kept beside
+ * an item of the same name) gets its own rename when renames is YES, as
+ * an operation would give it the name it has where it is now. */
+- (NSArray *)operationsOfType:(NSString *)type
+                         from:(NSString *)fromKey
+                           to:(NSString *)toKey
+                        names:(NSString *)nameKey
+                      renames:(BOOL)renames
+{
+  NSMutableArray *ops = [NSMutableArray array];
+  NSMutableArray *pairs = [NSMutableArray array];
+  NSMutableDictionary *names = [NSMutableDictionary dictionary];
+  NSUInteger i;
+
+  for (i = 0; i < [items count]; i++)
+    {
+      NSDictionary *item = [items objectAtIndex: i];
+      NSString *from = [item objectForKey: fromKey];
+      NSString *to = [item objectForKey: toKey];
+      NSArray *pair;
+
+      if ([self isMergedFolderAtIndex: i])
+        {
+          continue;
+        }
+      if (renames && [[from lastPathComponent] isEqual: [to lastPathComponent]] == NO)
+        {
+          [ops addObject: operationDict(GWFileUndoRenameOperation, from, to,
+                                        [NSArray arrayWithObject: @""])];
+          continue;
+        }
+      pair = [NSArray arrayWithObjects: [from stringByDeletingLastPathComponent],
+                      [to stringByDeletingLastPathComponent], nil];
+      if ([names objectForKey: pair] == nil)
+        {
+          [pairs addObject: pair];
+          [names setObject: [NSMutableArray array] forKey: pair];
+        }
+      [[names objectForKey: pair] addObject:
+        [[item objectForKey: nameKey] lastPathComponent]];
+    }
+  for (i = 0; i < [pairs count]; i++)
+    {
+      NSArray *pair = [pairs objectAtIndex: i];
+
+      [ops insertObject: operationDict(type, [pair objectAtIndex: 0], [pair objectAtIndex: 1],
+                                       [names objectForKey: pair])
+                atIndex: i];
+    }
+  return ops;
+}
+
 - (BOOL)isCreation
 {
   return [operation isEqual: NSWorkspaceCopyOperation]
@@ -238,6 +294,29 @@ static NSDictionary *operationDict(NSString *type, NSString *source,
   return YES;
 }
 
+- (BOOL)isMergedFolderAtIndex:(NSUInteger)i
+{
+  return [[items objectAtIndex: i] objectForKey: GWFileUndoMergedFolderModeKey] != nil;
+}
+
+/* The source folders a merged move removed: undo makes them again. */
+- (NSSet *)mergedFolders
+{
+  NSMutableSet *folders = [NSMutableSet set];
+  NSUInteger i;
+
+  for (i = 0; i < [items count]; i++)
+    {
+      if ([self isMergedFolderAtIndex: i])
+        {
+          [folders addObject: [self fromAtIndex: i]];
+        }
+    }
+  return folders;
+}
+
+/* A merged folder is no item an operation moves: only the items moved
+ * into or out of it must be there. */
 - (BOOL)checkPathsExist:(NSString *)key error:(NSError **)error
 {
   NSUInteger i;
@@ -246,6 +325,10 @@ static NSDictionary *operationDict(NSString *type, NSString *source,
     {
       NSString *path = [[items objectAtIndex: i] objectForKey: key];
 
+      if ([self isMergedFolderAtIndex: i])
+        {
+          continue;
+        }
       if (itemExistsAtPath(path) == NO)
         {
           if (error) *error = undoError(GWFileUndoErrorItemGone, path);
@@ -258,6 +341,9 @@ static NSDictionary *operationDict(NSString *type, NSString *source,
 /* The folder an item goes into must still be there, and the name free. */
 - (BOOL)checkPathsFree:(NSString *)key error:(NSError **)error
 {
+  /* A folder a merged move removed is made again before the items go back
+   * into it (-restoreMergedFoldersWithError:). */
+  NSSet *remade = [key isEqual: GWFileUndoFromKey] ? [self mergedFolders] : [NSSet set];
   NSUInteger i;
 
   for (i = 0; i < [items count]; i++)
@@ -266,6 +352,26 @@ static NSDictionary *operationDict(NSString *type, NSString *source,
       NSString *dir = [path stringByDeletingLastPathComponent];
       BOOL isDir = NO;
 
+      if ([self isMergedFolderAtIndex: i])
+        {
+          /* Made again unless a folder is there, which is as good. */
+          if ([key isEqual: GWFileUndoFromKey] && itemExistsAtPath(path)
+              && ([[NSFileManager defaultManager] fileExistsAtPath: path
+                                                       isDirectory: &isDir] == NO
+                  || isDir == NO))
+            {
+              if (error) *error = undoError(GWFileUndoErrorNameTaken, path);
+              return NO;
+            }
+          if ([key isEqual: GWFileUndoToKey])
+            {
+              continue;
+            }
+        }
+      if ([remade containsObject: dir])
+        {
+          continue;
+        }
       if ([[NSFileManager defaultManager] fileExistsAtPath: dir
                                                isDirectory: &isDir] == NO
           || isDir == NO)
@@ -273,9 +379,57 @@ static NSDictionary *operationDict(NSString *type, NSString *source,
           if (error) *error = undoError(GWFileUndoErrorItemGone, dir);
           return NO;
         }
-      if (itemExistsAtPath(path))
+      if ([self isMergedFolderAtIndex: i] == NO && itemExistsAtPath(path))
         {
           if (error) *error = undoError(GWFileUndoErrorNameTaken, path);
+          return NO;
+        }
+    }
+  return YES;
+}
+
+static NSInteger
+byPathLength (id a, id b, void *context)
+{
+  NSUInteger la = [[a objectForKey: GWFileUndoFromKey] length];
+  NSUInteger lb = [[b objectForKey: GWFileUndoFromKey] length];
+
+  return la < lb ? NSOrderedAscending : (la > lb ? NSOrderedDescending : NSOrderedSame);
+}
+
+- (BOOL)restoreMergedFoldersWithError:(NSError **)error
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSMutableArray *folders = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [items count]; i++)
+    {
+      if ([self isMergedFolderAtIndex: i])
+        {
+          [folders addObject: [items objectAtIndex: i]];
+        }
+    }
+  /* A parent's path is shorter than its children's. */
+  [folders sortUsingFunction: byPathLength context: NULL];
+  for (i = 0; i < [folders count]; i++)
+    {
+      NSDictionary *item = [folders objectAtIndex: i];
+      NSString *path = [item objectForKey: GWFileUndoFromKey];
+      BOOL isDir = NO;
+
+      if ([fm fileExistsAtPath: path isDirectory: &isDir] && isDir)
+        {
+          continue;
+        }
+      if ([fm createDirectoryAtPath: path
+                         attributes: [NSDictionary dictionaryWithObject:
+                                        [item objectForKey: GWFileUndoMergedFolderModeKey]
+                                                                 forKey: NSFilePosixPermissions]]
+          == NO)
+        {
+          if (error) *error = undoError(GWFileUndoErrorItemGone,
+                                        [path stringByDeletingLastPathComponent]);
           return NO;
         }
     }
@@ -319,11 +473,24 @@ static NSDictionary *operationDict(NSString *type, NSString *source,
 
   if ([self isCreation])
     {
-      return [NSArray arrayWithObject:
-                operationDict(NSWorkspaceRecycleOperation,
-                              [self directoryForKey: GWFileUndoToKey],
-                              trashPath,
-                              [self namesForKey: GWFileUndoToKey])];
+      NSMutableArray *ops = [NSMutableArray array];
+      NSArray *byFolder = [self operationsOfType: NSWorkspaceRecycleOperation
+                                            from: GWFileUndoToKey
+                                              to: GWFileUndoToKey
+                                           names: GWFileUndoToKey
+                                         renames: NO];
+      NSUInteger i;
+
+      /* Each folder's items go to the Trash. */
+      for (i = 0; i < [byFolder count]; i++)
+        {
+          NSDictionary *op = [byFolder objectAtIndex: i];
+
+          [ops addObject: operationDict(NSWorkspaceRecycleOperation,
+                                        [op objectForKey: @"source"], trashPath,
+                                        [op objectForKey: @"files"])];
+        }
+      return ops;
     }
 
   if ([self checkPathsFree: GWFileUndoFromKey error: error] == NO)
@@ -339,18 +506,16 @@ static NSDictionary *operationDict(NSString *type, NSString *source,
     return [self putBackOperations];
 
   /* Move, including a move out of the Trash. */
-  return [NSArray arrayWithObject:
-            operationDict(NSWorkspaceMoveOperation,
-                          [self directoryForKey: GWFileUndoToKey],
-                          [self directoryForKey: GWFileUndoFromKey],
-                          [self namesForKey: GWFileUndoToKey])];
+  return [self operationsOfType: NSWorkspaceMoveOperation
+                           from: GWFileUndoToKey
+                             to: GWFileUndoFromKey
+                          names: GWFileUndoToKey
+                        renames: YES];
 }
 
 - (NSArray *)redoOperationsWithError:(NSError **)error
 {
-  NSString *srcDir;
   NSString *dstDir;
-  NSDictionary *op;
 
   if ([operation isEqual: GWFileUndoCreateDirOperation])
     {
@@ -380,11 +545,14 @@ static NSDictionary *operationDict(NSString *type, NSString *source,
               operationDict(operation, [self fromAtIndex: 0], [self toAtIndex: 0],
                             [NSArray arrayWithObject: @""])];
 
-  srcDir = [self directoryForKey: GWFileUndoFromKey];
-  dstDir = [self directoryForKey: GWFileUndoToKey];
-  op = operationDict(operation, srcDir, dstDir,
-                     [self namesForKey: GWFileUndoFromKey]);
-  return [NSArray arrayWithObject: op];
+  /* A copy kept under a new name is copied again by its own name, and asks
+   * about the item in its way: no operation copies to another name. */
+  return [self operationsOfType: operation
+                           from: GWFileUndoFromKey
+                             to: GWFileUndoToKey
+                          names: GWFileUndoFromKey
+                        renames: ([operation isEqual: NSWorkspaceMoveOperation]
+                                  || [operation isEqual: GWFileUndoRecycleOutOperation])];
 }
 
 @end

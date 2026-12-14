@@ -8,6 +8,7 @@
 #import <Foundation/Foundation.h>
 
 #import "InfoIconWell.h"
+#import "InfoModel.h"
 
 @class InfoModel;
 @class SummaryInfoModel;
@@ -61,6 +62,21 @@
   NSPopUpButton *_ownerAccess;
   NSPopUpButton *_groupAccess;
   NSPopUpButton *_othersAccess;
+  /* The mode controls and the Unix rows exist where INFO_HAS_UNIX is. */
+  NSTextField *_modeField;
+  /* Execute check boxes of owner, group and others; tagged by InfoClass. */
+  NSMutableArray *_executeBoxes;
+  NSMutableArray *_specialBoxes;
+  NSTextView *_aclView;
+  NSTextField *_aclNote;
+  NSButton *_aclApply;
+
+  NSView *_unixBody;
+  /* One dictionary per row: caption and value views, and the key of the
+   * value in InfoModel's unix info. */
+  NSMutableArray *_unixRows;
+  /* Where the rows start below the mode controls. */
+  CGFloat _unixRowsTop;
 }
 
 /* nil when nothing is at the path.  The writer, not retained, is the one
@@ -88,5 +104,11 @@
 - (void)nameChanged:(id)sender;
 - (void)hideExtensionChanged:(id)sender;
 - (void)accessChanged:(id)sender;
+#ifdef INFO_HAS_UNIX
+- (void)modeChanged:(id)sender;
+- (void)executeChanged:(id)sender;
+- (void)specialChanged:(id)sender;
+#endif
+- (void)aclApply:(id)sender;
 
 @end

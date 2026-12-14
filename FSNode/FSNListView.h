@@ -116,6 +116,8 @@ extern NSString * const FSNListViewOptionColumnOrder;
   NSInteger generation;
 
   NSArray *lastSelection;
+  /* path -> device:inode of the selected rows, to find them after a rename */
+  NSDictionary *_selectionIdentities;
 
   NSUInteger mouseFlags;
   BOOL isDragTarget;
