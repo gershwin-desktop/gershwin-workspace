@@ -56,4 +56,29 @@
 
 @end
 
+/* What gmds, the metadata query daemon, tells its clients. */
+@protocol GMDSClientProtocol
+
+- (BOOL)queryResults:(NSData *)results;
+
+- (oneway void)endOfQueryWithNumber:(NSNumber *)qnum;
+
+@end
+
+/* What gmds serves. */
+@protocol GMDSProtocol
+
+- (oneway void)registerClient:(id)remote;
+
+- (oneway void)unregisterClient:(id)remote;
+
+- (oneway void)performQuery:(NSDictionary *)queryInfo;
+
+@end
+
+/* mdextractor serves nothing its clients call; they only watch its
+ * connection to know whether it runs. */
+@protocol MDExtractorProtocol
+@end
+
 #endif

@@ -28,25 +28,7 @@
 #include <Foundation/Foundation.h>
 #import "SQLite.h"
 
-@protocol	GMDSClientProtocol
-
-- (BOOL)queryResults:(NSData *)results;
-
-- (oneway void)endOfQueryWithNumber:(NSNumber *)qnum;
-
-@end
-
-
-@protocol	GMDSProtocol
-
-- (oneway void)registerClient:(id)remote;
-
-- (oneway void)unregisterClient:(id)remote;
-
-- (oneway void)performQuery:(NSDictionary *)queryInfo;
-
-@end
-
+#import "DBKDaemonProtocols.h"
 
 @interface GMDS: NSObject <GMDSProtocol>
 {

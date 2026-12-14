@@ -27,31 +27,12 @@
 #import "MDKFSFilter.h"
 #import "FSNode.h"
 #import "DBKDaemon.h"
+#import "DBKDaemonProtocols.h"
 #include "config.h"
 
 
 
 static MDKQueryManager *queryManager = nil;
-
-
-@protocol	GMDSClientProtocol
-
-- (BOOL)queryResults:(NSData *)results;
-
-- (oneway void)endOfQueryWithNumber:(NSNumber *)qnum;
-
-@end
-
-
-@protocol	GMDSProtocol
-
-- (oneway void)registerClient:(id)remote;
-
-- (oneway void)unregisterClient:(id)remote;
-
-- (oneway void)performQuery:(NSDictionary *)queryInfo;
-
-@end
 
 
 @implementation MDKQueryManager

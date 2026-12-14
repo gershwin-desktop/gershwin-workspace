@@ -54,10 +54,6 @@
 /* Not a link dependency on DBKit: only the daemons' protocols. */
 #import "../DBKit/DBKDaemonProtocols.h"
 
-@protocol	MDExtractorProtocol
-
-@end
-
 /* The protocol of the remote dnd source */
 @protocol GWRemoteFilesDraggingInfo
 - (oneway void)remoteDraggingDestinationReply:(NSData *)reply;

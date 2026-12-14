@@ -37,10 +37,7 @@
 @class NSButton;
 @class StartAppWin;
 
-@protocol	MDExtractorProtocol
-
-@end
-
+#import "DBKDaemonProtocols.h"
 
 @interface MDIndexing : NSPreferencePane 
 {
