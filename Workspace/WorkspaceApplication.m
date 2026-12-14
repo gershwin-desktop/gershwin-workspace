@@ -57,6 +57,20 @@
 #include <limits.h>
 #include <unistd.h>
 
+/* Whether a process with this pid exists, whoever owns it. */
+static BOOL GWProcessExists(pid_t pid)
+{
+  if (pid <= 0) {
+    return NO;
+  }
+#ifdef _WIN32
+  return GWWin32ProcessIsAlive(pid);
+#else
+  /* A process of another user answers EPERM. */
+  return (kill(pid, 0) == 0 || errno == EPERM);
+#endif
+}
+
 @implementation Workspace (WorkspaceApplication)
 
 
@@ -913,20 +927,6 @@
   return [NSString stringWithFormat:@"%@\n%@", path, name];
 }
 
-- (BOOL)_pidExists:(pid_t)pid
-{
-  if (pid <= 0) return NO;
-#ifdef _WIN32
-  return GWWin32ProcessIsAlive(pid);
-#else
-  // kill(pid, 0) returns 0 if process exists and we have permission,
-  // or -1 with EPERM if it exists but we lack permission.
-  int r = kill(pid, 0);
-  if (r == 0) return YES;
-  return (errno == EPERM);
-#endif
-}
-
 - (void)_scheduleLaunchDotFallbackForPath:(NSString *)path name:(NSString *)name
 {
   NSString *key = [self _launchKeyForPath:path name:name];
@@ -986,7 +986,7 @@
       NSNumber *ident = [app identifier];
       if (ident) {
         appPID = (pid_t)[ident intValue];
-        processRunning = [self _pidExists:appPID];
+        processRunning = GWProcessExists(appPID);
       }
     }
   }
@@ -1001,7 +1001,7 @@
     }
   }
   if (appPID > 0 && !processRunning) {
-    processRunning = [self _pidExists:appPID];
+    processRunning = GWProcessExists(appPID);
   }
 
   /* As a last resort, if the app is tracked but we couldn't determine
@@ -2036,18 +2036,7 @@
 {
   /* For X11 apps, check if the process still exists by PID */
   if (isX11App) {
-    if (identifier) {
-      pid_t pid = (pid_t)[identifier intValue];
-      if (pid > 0) {
-#ifdef _WIN32
-        return GWWin32ProcessIsAlive(pid);
-#else
-        int result = kill(pid, 0);
-        return (result == 0 || errno == EPERM);
-#endif
-      }
-    }
-    return NO;
+    return GWProcessExists((pid_t)[identifier intValue]);
   }
   
   /* For GNUstep apps, check if we have a DO connection */
@@ -2065,19 +2054,7 @@
   }
   
   /* Check by PID as a last resort */
-  if (identifier) {
-    pid_t pid = (pid_t)[identifier intValue];
-    if (pid > 0) {
-#ifdef _WIN32
-      return GWWin32ProcessIsAlive(pid);
-#else
-      int result = kill(pid, 0);
-      return (result == 0 || errno == EPERM);
-#endif
-    }
-  }
-  
-  return NO;
+  return GWProcessExists((pid_t)[identifier intValue]);
 }
 
 - (void)terminateApplication 
