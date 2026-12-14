@@ -10,13 +10,6 @@
 // Global verbose flag for debug output
 BOOL gDSStoreVerbose = NO;
 
-// Byte order conversion macros for GNUstep
-#define CFSwapInt32BigToHost(x) NSSwapBigIntToHost(x)
-#define CFSwapInt16BigToHost(x) NSSwapBigShortToHost(x)
-
-// Constants from .DS_Store format specification
-#define DSDB_MAGIC 0x44534442  // "DSDB"
-
 @interface DSStore (Private)
 - (NSMutableDictionary *)_lsvpDict;
 - (void)_setLsvpDict:(NSMutableDictionary *)d;

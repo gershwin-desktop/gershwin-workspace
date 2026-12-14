@@ -497,10 +497,6 @@ static NSArray *CompletionCachedContents(NSFileManager *fm, NSString *dir)
   NSString *eventstr = [theEvent characters];
   NSString *str = [self string];
 
-#define CHECK_SEPARATOR \
-if ([path hasSuffix: pathSeparator] == NO) \
-[path appendString: pathSeparator]
-
   if ([eventstr isEqual: @"\t"] && [str length])
     {
       /* Tab accepts the grey completion, or completes the current input. */

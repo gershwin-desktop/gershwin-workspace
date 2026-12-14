@@ -43,14 +43,6 @@ do { \
   } \
 } while (0)
 
-#define EXECUTE_OR_ROLLBACK(q, r) \
-do { \
-  if ([sqlite executeQuery: q] == NO) { \
-    [sqlite executeQuery: @"ROLLBACK"]; \
-    return r; \
-  } \
-} while (0)
-
 #define STATEMENT_EXECUTE_QUERY(s, r) \
 do { \
   if ([sqlite executeQueryWithStatement: s] == NO) { \

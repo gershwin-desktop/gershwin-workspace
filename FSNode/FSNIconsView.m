@@ -70,12 +70,6 @@
   #define min(a,b) ((a) <= (b) ? (a):(b))
 #endif
 
-#define CHECK_SIZE(s) \
-if (s.width < 1) s.width = 1; \
-if (s.height < 1) s.height = 1; \
-if (s.width > maxr.size.width) s.width = maxr.size.width; \
-if (s.height > maxr.size.height) s.height = maxr.size.height
-
 #define SETRECT(o, x, y, w, h) { \
 NSRect rct = NSMakeRect(x, y, w, h); \
 if (rct.size.width < 0) rct.size.width = 0; \

@@ -33,24 +33,6 @@
 #import "FileViewer/GWViewerGeometry.h"
 #import "X11AppSupport.h"
 
-
-
-#define ATTRIBUTES_AT_PATH(a, p, l) \
-a = [[NSFileManager defaultManager] fileAttributesAtPath: (NSString *)p traverseLink: l]
-
-#define SORT_INDEX(i, p) { \
-BOOL isdir; \
-[[NSFileManager defaultManager] fileExistsAtPath: (NSString *)p isDirectory: &isdir]; \
-if (isdir) { \
-i = 2; \
-} else { \
-if ([[NSFileManager defaultManager] isExecutableFileAtPath: (NSString *)p] == YES) { \
-i = 1; \
-} else { \
-i = 0; \
-} \
-} }
-
 #define byname 0
 #define bykind 1
 #define bydate 2

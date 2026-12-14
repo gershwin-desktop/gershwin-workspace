@@ -34,12 +34,9 @@
 #import "GWThumbnailStore.h"
 #import "GWWorkerPool.h"
 
-#define APPIMAGE_ICON_LOG_PREFIX @"AppImageIconProvider"
-
 #define APPIMAGE_EI_NIDENT 16
 #define APPIMAGE_ELFCLASS32 1
 #define APPIMAGE_ELFCLASS64 2
-#define APPIMAGE_ELFDATA2LSB 1
 #define APPIMAGE_ELFDATA2MSB 2
 #define APPIMAGE_EI_CLASS 4
 #define APPIMAGE_EI_DATA 5

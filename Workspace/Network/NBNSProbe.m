@@ -26,10 +26,8 @@
 #import <stdlib.h>
 #import <time.h>
 
-/* The UDP ports */
+/* The UDP port */
 #define NBNS_UDP_PORT       137
-#define LLMNR_UDP_PORT      5355
-#define LLMNR_MCAST_V4      "224.0.0.252"
 
 @implementation NBNSProbe
 

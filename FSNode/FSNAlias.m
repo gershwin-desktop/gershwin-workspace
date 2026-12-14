@@ -15,17 +15,11 @@ static BOOL fsnaStoreForks(NSString *path, NSData *finderInfo,
 
 #import "GWFileSystemPath.h"
 
-/* Seconds between 1904-01-01 (classic Mac epoch) and 1970-01-01. */
-#define MAC_EPOCH_OFFSET 2082844800u
-
 /* How deep below the last known ancestor the inode search may descend. */
 #define RESOLVE_MAX_DEPTH 8
 
 /* Resource id under which the Finder keeps an alias file's icon. */
 #define kAliasBadgeResourceID (-16496)
-
-#define V2_HEADER_LEN 150
-#define V3_HEADER_LEN 54
 
 /* TLV tags from the alias format specification. */
 #define TLV_CARBON_FOLDERNAME	0
@@ -52,10 +46,8 @@ static BOOL fsnaStoreForks(NSString *path, NSData *finderInfo,
 #define BMK_URL			0x0900u
 
 #define BMK_KEY_PATH		0x1004u  /* array of path components */
-#define BMK_KEY_CNID_PATH	0x1005u  /* array of CNIDs (one per component) */
 #define BMK_KEY_FILE_NAME	0x1020u  /* target file name */
 #define BMK_KEY_VOLUME_PATH	0x2002u  /* volume mount path, e.g. "/" */
-#define BMK_KEY_VOLUME_NAME	0x2010u  /* volume name, e.g. "Macintosh HD" */
 #define BMK_KEY_DISPLAY_NAME	0xF017u  /* display name */
 
 /* Resolve one bookmark data item referenced by a TOC entry (relative offset).

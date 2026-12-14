@@ -14,13 +14,6 @@
 #import <errno.h>
 
 /*
- * Marker used for "no position" in FinderInfo fdLocation.
- * When both v and h are -1 (0xFFFF) it means "not positioned".
- */
-
-#define GS_NO_ICON_POSITION  ((int16_t)(-1))
-
-/*
  * Convert a big-endian uint32 (FourCharCode) to host byte order.
  */
 static inline uint32_t

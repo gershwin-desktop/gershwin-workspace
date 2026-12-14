@@ -33,9 +33,6 @@
 #import <errno.h>
 #import <signal.h>
 
-/* Buffer size for copying: 1MB for optimal throughput */
-#define ISO_WRITE_BUFFER_SIZE (1024 * 1024)
-
 /* Progress update interval in seconds */
 #define PROGRESS_UPDATE_INTERVAL 0.25
 
