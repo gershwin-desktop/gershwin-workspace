@@ -47,6 +47,7 @@
 @class LowDiskWarn;
 @class GWFontWatcher;
 @class GWIdleHeapTrim;
+@class GWApplicationRegistry;
 
 /* Not a link dependency on DBKit: only the daemons' protocols. */
 #import "../DBKit/DBKDaemonProtocols.h"
@@ -102,6 +103,7 @@
   GSGlobalShortcutsManager *globalShortcutsManager;
   
   GWFontWatcher *fontWatcher;
+  GWApplicationRegistry *applicationRegistry;
 
   GWIdleHeapTrim *idleHeapTrim;
 

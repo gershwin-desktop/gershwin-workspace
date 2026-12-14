@@ -324,6 +324,9 @@ FSNodeRepApplicationIconSource(NSString *appPath)
       if ([node isApplication])
 	{
 	  key = nodepath;
+	  [[NSNotificationCenter defaultCenter]
+	    postNotificationName: FSNApplicationShownNotification
+	                  object: nodepath];
 	}
       else if ([node isMountPoint] || [volumes containsObject: nodepath])
 	{

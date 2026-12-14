@@ -101,6 +101,7 @@
 #import "GWViewSettingsManager.h"
 #import "GWFontWatcher.h"
 #import "GWIdleHeapTrim.h"
+#import "GWApplicationRegistry.h"
 #import "GWMetaArchive.h"
 #import "FSNIconsView.h"
 #import "GWMetadataProvider.h"
@@ -772,6 +773,16 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     }
   }
 
+  /* An application installed while the session runs must show up in
+   * Open With without logging out: it is registered once it was shown or
+   * launched, with no folder watched for it. */
+  applicationRegistry = [[GWApplicationRegistry alloc]
+                          initWithListPath: [GWApplicationRegistry defaultListPath]];
+  [[NSNotificationCenter defaultCenter] addObserver: self
+                                           selector: @selector(applicationShown:)
+                                               name: FSNApplicationShownNotification
+                                             object: nil];
+
   // Initialize global shortcuts manager only if this instance is rendering the desktop
   if ([dtopManager isActive]) {
     globalShortcutsManager = [[GSGlobalShortcutsManager sharedManager] retain];
@@ -837,6 +848,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
     [fontWatcher release];
     fontWatcher = nil;
   }
+  DESTROY(applicationRegistry);
   
   [wsnc removeObserver: self];
   
@@ -1857,6 +1869,15 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
 - (void)setMaxHistoryCache:(int)value
 {
   maxHistoryCache = value;
+}
+
+/* Icons are looked up on worker threads too; the registry's timer and
+ * task belong to the main run loop. */
+- (void)applicationShown:(NSNotification *)notif
+{
+  [applicationRegistry performSelectorOnMainThread: @selector(noteApplicationAtPath:)
+                                        withObject: [notif object]
+                                     waitUntilDone: NO];
 }
 
 - (oneway void)watchedPathDidChange:(NSData *)dirinfo

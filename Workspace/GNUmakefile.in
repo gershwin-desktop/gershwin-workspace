@@ -245,6 +245,7 @@ GWTerminationSignal.m \
 GWVolumeNaming.m \
 GWArchiveOperation.m \
 GWFontWatcher.m \
+GWApplicationRegistry.m \
 ISOWrite/ISOWriteHandler.m \
 ISOWrite/ISOWriteOperation.m \
 ISOWrite/GWHelperTask.m \
