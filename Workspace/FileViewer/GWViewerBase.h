@@ -233,6 +233,9 @@ typedef enum
 - (BOOL)getMeasuredContentRect:(NSRect *)rect;
 /* Adds that content rect to the prefs a viewer saves, as "geometry". */
 - (void)takeMeasuredGeometryInto:(NSMutableDictionary *)prefs;
+/* Paints the node view and the scroll view it was just put in with the
+ * content background. */
+- (void)applyContentBackgroundColor;
 
 @end
 

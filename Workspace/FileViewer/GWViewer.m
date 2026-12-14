@@ -893,20 +893,6 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
   [sidebar rebuildVolumesSection];
 }
 
-- (void)applyContentBackgroundColor
-{
-  NSColor *bg = [NSColor controlBackgroundColor];
-
-  if (nviewScroll) {
-    [nviewScroll setBackgroundColor: bg];
-    [nviewScroll setDrawsBackground: YES];
-  }
-
-  if (nodeView && [nodeView respondsToSelector: @selector(setBackgroundColor:)]) {
-    [(id)nodeView setBackgroundColor: bg];
-  }
-}
-
 
 - (void)invalidate
 {

@@ -906,6 +906,18 @@ static BOOL hasLastExtents = NO;
  * rect grow on every cycle.  The content rect is in GNUstep screen
  * coords (bottom-left origin); the DS_Store coordinate conversion
  * happens in dsStoreWindowFrameForScreen:. */
+- (void)applyContentBackgroundColor
+{
+  NSColor *bg = [NSColor controlBackgroundColor];
+  NSScrollView *scroll = [nodeView enclosingScrollView];
+
+  [scroll setBackgroundColor: bg];
+  [scroll setDrawsBackground: YES];
+  if ([nodeView respondsToSelector: @selector(setBackgroundColor:)]) {
+    [nodeView setBackgroundColor: bg];
+  }
+}
+
 - (void)takeMeasuredGeometryInto:(NSMutableDictionary *)prefs
 {
   NSRect contentRect = NSZeroRect;

@@ -728,20 +728,6 @@
   [self scrollToBeginning];
 }
 
-- (void)applyContentBackgroundColor
-{
-  NSColor *bg = [NSColor controlBackgroundColor];
-
-  if (scroll) {
-    [scroll setBackgroundColor: bg];
-    [scroll setDrawsBackground: YES];
-  }
-
-  if (nodeView && [nodeView respondsToSelector: @selector(setBackgroundColor:)]) {
-    [(id)nodeView setBackgroundColor: bg];
-  }
-}
-
 - (void)updateDefaults
 {
   if ([baseNode isValid]) {
