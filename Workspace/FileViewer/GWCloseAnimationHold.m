@@ -10,15 +10,25 @@
 const NSTimeInterval GWCloseAnimationHoldTime = 0.5;
 
 @interface GWCloseAnimationHold : NSObject
-+ (void)endHoldOfWindow:(NSWindow *)window;
++ (void)endHold:(NSArray *)held;
 @end
 
 @implementation GWCloseAnimationHold
 
-/* The delayed perform holds the window and lets it go after this returns. */
-+ (void)endHoldOfWindow:(NSWindow *)window
+/* The delayed perform holds the window and the toolbar's delegate, and lets
+ * them go after this returns. */
++ (void)endHold:(NSArray *)held
 {
+  NSWindow *window = [held objectAtIndex:0];
+  NSToolbar *toolbar = [[window toolbar] retain];
+
   [window setToolbar:nil];
+  /* Taking a delegate rebuilds the toolbar without items, and NSToolbar
+   * copies a new toolbar's items from the oldest one of the same identifier:
+   * only off its window and released can this one leave that list without
+   * a window opened now losing its toolbar. */
+  [toolbar setDelegate:nil];
+  [toolbar release];
   /* The hold ends while the application waits for input, and the events it
    * handled meanwhile left the window in the autorelease pool of that wait,
    * which is emptied only once an event has been dispatched.  Without one of
@@ -40,7 +50,13 @@ const NSTimeInterval GWCloseAnimationHoldTime = 0.5;
 
 void GWHoldWindowThroughCloseAnimation(NSWindow *window)
 {
-  [GWCloseAnimationHold performSelector:@selector(endHoldOfWindow:)
-                             withObject:window
+  id delegate = [[window toolbar] delegate];
+  /* Not autoreleased: the pool of the close would hold the window past the
+   * hold. */
+  NSArray *held = [[NSArray alloc] initWithObjects:window, delegate, nil];
+
+  [GWCloseAnimationHold performSelector:@selector(endHold:)
+                             withObject:held
                              afterDelay:GWCloseAnimationHoldTime];
+  [held release];
 }
