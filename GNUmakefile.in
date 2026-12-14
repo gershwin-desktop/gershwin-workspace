@@ -15,6 +15,21 @@ ifeq ($(GNUSTEP_MAKEFILES),)
   $(error You need to set GNUSTEP_MAKEFILES before compiling!)
 endif
 
+# A gnustep-make that was not given its host when it was built asks its
+# config.guess in every make, and that script does not know every system
+# Gershwin runs on (NextBSD).  The compiler names the system it builds
+# for; exported, the subprojects' makes use it too.
+ifeq ($(GNUSTEP_HOST),)
+  GNUSTEP_HOST := $(shell $(shell gnustep-config --variable=CC) -dumpmachine)
+  GNUSTEP_HOST_CPU := $(shell $(GNUSTEP_MAKEFILES)/clean_cpu.sh \
+    `$(GNUSTEP_MAKEFILES)/cpu.sh $(GNUSTEP_HOST)`)
+  GNUSTEP_HOST_VENDOR := $(shell $(GNUSTEP_MAKEFILES)/clean_vendor.sh \
+    `$(GNUSTEP_MAKEFILES)/vendor.sh $(GNUSTEP_HOST)`)
+  GNUSTEP_HOST_OS := $(shell $(GNUSTEP_MAKEFILES)/clean_os.sh \
+    `$(GNUSTEP_MAKEFILES)/os.sh $(GNUSTEP_HOST)`)
+  export GNUSTEP_HOST GNUSTEP_HOST_CPU GNUSTEP_HOST_VENDOR GNUSTEP_HOST_OS
+endif
+
 PACKAGE_NEEDS_CONFIGURE = YES
 
 PACKAGE_NAME = gworkspace
