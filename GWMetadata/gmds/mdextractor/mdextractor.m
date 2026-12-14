@@ -36,6 +36,7 @@
 #import "DBKIndexingDefaults.h"
 #import "GMDSFinderAttributes.h"
 #import "dbschema.h"
+#import "../GMDSPaths.h"
 #include "GMDSSQLFunctions.h"
 #include "config.h"
 
@@ -165,9 +166,7 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
     
     fm = [NSFileManager defaultManager]; 
 
-    dbdir = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) lastObject];
-    dbdir = [dbdir stringByAppendingPathComponent: @"gmds"];
-    dbdir = [dbdir stringByAppendingPathComponent: @".db"];
+    dbdir = GMDSDatabaseDirectory();
 
     ASSIGN (indexedStatusPath, [dbdir stringByAppendingPathComponent: @"status.plist"]);
     lockpath = [dbdir stringByAppendingPathComponent: @"extractors.lock"];    

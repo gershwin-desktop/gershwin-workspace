@@ -31,6 +31,7 @@
 #import "FSNFunctions.h"
 #import "DBKIndexingDefaults.h"
 #import "MDIndexingRules.h"
+#import "../gmds/GMDSPaths.h"
 
 
 @implementation MDIndexing
@@ -507,35 +508,19 @@
 
 - (void)setupDbPaths
 {
-  NSString *dbdir;
+  NSString *dbdir = GMDSDatabaseDirectory();
   NSString *lockpath;
-  BOOL isdir;
-  
-  dbdir = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) lastObject];
-  dbdir = [dbdir stringByAppendingPathComponent: @"gmds"];
 
-  if (([fm fileExistsAtPath: dbdir isDirectory: &isdir] &isdir) == NO) {
-    if ([fm createDirectoryAtPath: dbdir attributes: nil] == NO) { 
-      NSRunAlertPanel(nil, 
-                      NSLocalizedString(@"unable to create the db directory.", @""), 
-                      NSLocalizedString(@"OK", @""), 
-                      nil, 
-                      nil); 
-      return;
-    }
-  }
-
-  dbdir = [dbdir stringByAppendingPathComponent: @".db"];
-
-  if (([fm fileExistsAtPath: dbdir isDirectory: &isdir] &isdir) == NO) {
-    if ([fm createDirectoryAtPath: dbdir attributes: nil] == NO) { 
-      NSRunAlertPanel(nil, 
-                      NSLocalizedString(@"unable to create the db directory.", @""), 
-                      NSLocalizedString(@"OK", @""), 
-                      nil, 
-                      nil); 
-      return;
-    }
+  if ([fm createDirectoryAtPath: dbdir
+    withIntermediateDirectories: YES
+                     attributes: nil
+                          error: NULL] == NO) {
+    NSRunAlertPanel(nil,
+                    NSLocalizedString(@"unable to create the db directory.", @""),
+                    NSLocalizedString(@"OK", @""),
+                    nil,
+                    nil);
+    return;
   }
 
   ASSIGN (indexedStatusPath, [dbdir stringByAppendingPathComponent: @"status.plist"]);

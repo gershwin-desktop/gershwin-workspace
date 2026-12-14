@@ -28,6 +28,7 @@
 #include "gmds.h"
 #import "DBKDaemon.h"
 #include "dbschema.h"
+#import "../GMDSPaths.h"
 #include "GMDSSQLFunctions.h"
 #include "config.h"
 
@@ -149,38 +150,16 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
   self = [super init];
   
   if (self) {    
-    BOOL isdir;
-
     fm = [NSFileManager defaultManager];
-  
-    dbdir = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) lastObject];
-    dbdir = [dbdir stringByAppendingPathComponent: @"gmds"];
 
-    if (([fm fileExistsAtPath: dbdir isDirectory: &isdir] &isdir) == NO) {
-      if ([fm createDirectoryAtPath: dbdir attributes: nil] == NO) { 
-        DESTROY (self);
-        return self;
-      }
+    dbdir = [GMDSDatabaseDirectory() stringByAppendingPathComponent: db_version];
+    if ([fm createDirectoryAtPath: dbdir
+      withIntermediateDirectories: YES
+                       attributes: nil
+                            error: NULL] == NO) {
+      DESTROY (self);
+      return self;
     }
-
-    dbdir = [dbdir stringByAppendingPathComponent: @".db"];
-
-    if (([fm fileExistsAtPath: dbdir isDirectory: &isdir] &isdir) == NO) {
-      if ([fm createDirectoryAtPath: dbdir attributes: nil] == NO) { 
-        DESTROY (self);
-        return self;
-      }
-    }
-
-    dbdir = [dbdir stringByAppendingPathComponent: db_version];
-
-    if (([fm fileExistsAtPath: dbdir isDirectory: &isdir] &isdir) == NO) {
-      if ([fm createDirectoryAtPath: dbdir attributes: nil] == NO) { 
-        DESTROY (self);
-        return self;
-      }
-    }
-    
     RETAIN (dbdir);
     ASSIGN (dbpath, [dbdir stringByAppendingPathComponent: @"contents.db"]);    
 
