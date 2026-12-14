@@ -247,6 +247,13 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
   [super dealloc];
 }
 
+/* A .DS_Store is written atomically: to the name with six random
+ * characters added, then renamed over it. */
+static BOOL isDSStoreSaveName(NSString *name)
+{
+  return [name length] == [@".DS_Store" length] + 6 && [name hasPrefix:@".DS_Store"];
+}
+
 + (BOOL)isInternalMetadataName:(NSString *)name
 {
   /* "Icon\r" holds a folder's custom icon in its resource fork; Finder
@@ -255,7 +262,20 @@ NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";
    * sort order, which the user changes through the View menu, not as a file. */
   return ([name isEqualToString:@".DS_Store"] || [name isEqualToString:@".gwsort"] ||
           [name hasPrefix:@"._"] || [name isEqualToString:@"__MACOSX"] ||
-          [name isEqualToString:@"Icon\r"]);
+          [name isEqualToString:@"Icon\r"] || isDSStoreSaveName(name));
+}
+
++ (BOOL)namesAreAllInternalMetadata:(NSArray *)names
+{
+  if ([names count] == 0) {
+    return NO;
+  }
+  for (NSString *name in names) {
+    if ([self isInternalMetadataName:name] == NO) {
+      return NO;
+    }
+  }
+  return YES;
 }
 
 + (FSNodeRep *)sharedInstance

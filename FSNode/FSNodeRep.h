@@ -396,6 +396,10 @@ enum
 /* Metadata files of other systems that are never shown to the user. */
 + (BOOL)isInternalMetadataName:(NSString *)name;
 
+/* YES when a change names files and they are all such metadata, as when a
+ * folder's .DS_Store is saved: nothing the user sees has changed. */
++ (BOOL)namesAreAllInternalMetadata:(NSArray *)names;
+
 /* Finder-metadata provider (label colour, invisibility, custom icon, icon
  * position).  Injected by the application; nil in a plain FSNode client. */
 - (void)setMetadataProvider:(id)provider;

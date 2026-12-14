@@ -1848,10 +1848,17 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   NSDictionary *info = [NSUnarchiver unarchiveObjectWithData: dirinfo];
   NSString *event = [info objectForKey: @"event"];
 
-
   if ([event isEqual: @"GWFileDeletedInWatchedDirectory"]
             || [event isEqual: @"GWFileCreatedInWatchedDirectory"]) {
     NSString *path = [info objectForKey: @"path"];
+
+    /* Saving a folder's .DS_Store, which every view change and window close
+     * does, creates and deletes files in it that no view shows; each view
+     * would sort and lay out all its items again for them. */
+    if ([FSNodeRep namesAreAllInternalMetadata:[info objectForKey:@"files"]]) {
+      RELEASE(arp);
+      return;
+    }
 
     if ([path isEqual: trashPath]) {
       [self _updateTrashContents];
