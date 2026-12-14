@@ -38,6 +38,26 @@ int main(void)
        "Command links files that have to stay");
 
   PASS(FSNDropMustCopy(dir, sub) == NO, "files may move into a folder on their volume");
+
+  {
+    NSString *file = [dir stringByAppendingPathComponent:@"file"];
+    FSNode *subNode = [FSNode nodeWithPath:sub];
+    BOOL mustCopy = YES;
+
+    [fm createFileAtPath:file contents:nil attributes:nil];
+    PASS(FSNFolderDropOperation([NSArray array], subNode, &mustCopy) == NSDragOperationNone,
+         "nothing dragged drops nowhere");
+    PASS(FSNFolderDropOperation([NSArray arrayWithObject:sub], subNode, &mustCopy) ==
+             NSDragOperationNone,
+         "a folder does not drop into itself");
+    PASS(FSNFolderDropOperation([NSArray arrayWithObject:file], [FSNode nodeWithPath:dir],
+                                &mustCopy) == NSDragOperationNone,
+         "files do not drop into the folder they are in");
+    PASS(FSNFolderDropOperation([NSArray arrayWithObject:file], subNode, &mustCopy) ==
+                 NSDragOperationMove &&
+             mustCopy == NO,
+         "a file moves into a folder on its volume");
+  }
   START_SET("another volume")
   NSString *other = OtherVolumeThan(dir);
 

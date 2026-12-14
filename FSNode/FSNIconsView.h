@@ -447,13 +447,12 @@ extern const int FSNMaxLabelTextSize;
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender;
 
-/* What a drop of files from basePath does with the keys held now: Option
-   copies, Command links, both make an alias, none moves - or copies, when
-   the files cannot leave basePath or would change volume.  The view becomes
-   a drag target and remembers the answer for the drop.  A drag between
-   Workspace windows offers every operation, so the keys decide; the desktop
-   asks the same of its own view. */
-- (NSDragOperation)negotiateDropFromPath:(NSString *)basePath;
+/* What a drop of the dragged paths into the shown folder does with the
+   keys held now (see FSNFolderDropOperation).  The view becomes a drag
+   target when they may go there, and remembers the answer for the drop.
+   A drag between Workspace windows offers every operation, so the keys
+   decide; the desktop asks the same of its own view. */
+- (NSDragOperation)negotiateDropOfPaths:(NSArray *)sourcePaths;
 
 /* The operation of the drop under way for the keys held now, which may have
    changed since it was negotiated; NSDragOperationNone when the view is not

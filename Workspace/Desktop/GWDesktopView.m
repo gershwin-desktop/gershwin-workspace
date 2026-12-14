@@ -1377,7 +1377,6 @@ static CGFloat desktopScaleFactor(void)
 {
   NSPasteboard *pb;
   NSArray *sourcePaths;
-  NSString *basePath;
   NSUInteger count;
   NSUInteger i;
 
@@ -1406,19 +1405,14 @@ static CGFloat desktopScaleFactor(void)
       DESTROY (dragIcon);
       return NSDragOperationMove;
     }
-  if ([node isWritable] == NO)
-    {
-      return NSDragOperationNone;
-    }
-  basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
+  if ([node isWritable] == NO
+      || [self negotiateDropOfPaths: sourcePaths] == NSDragOperationNone)
     {
       return NSDragOperationNone;
     }
   dragPoint = NSZeroPoint;
   DESTROY (dragIcon);
-
-  return [self negotiateDropFromPath: basePath];
+  return negotiatedDragOp;
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender

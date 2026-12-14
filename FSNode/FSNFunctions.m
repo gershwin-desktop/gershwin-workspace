@@ -1144,6 +1144,17 @@ NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy)
   return NSDragOperationLink;
 }
 
+NSDragOperation FSNFolderDropOperation(NSArray *paths, FSNode *folder, BOOL *mustCopy)
+{
+  if ([paths count] == 0 || FSNPathsCanDropIntoFolder(paths, folder) == NO)
+    {
+      return NSDragOperationNone;
+    }
+  *mustCopy = FSNDropMustCopy([[paths objectAtIndex: 0] stringByDeletingLastPathComponent],
+                              [folder path]);
+  return FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), *mustCopy);
+}
+
 NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings)
 {
   NSFileManager *mgr = [NSFileManager defaultManager];

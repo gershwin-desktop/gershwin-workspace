@@ -1328,10 +1328,6 @@ compareCellsForArrangement(id a, id b, void *context)
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSArray *sourcePaths;
-  NSString *basePath;
-  NSString *nodePath;
-  NSUInteger count;
 
   isDragTarget = NO;
 
@@ -1350,27 +1346,12 @@ compareCellsForArrangement(id a, id b, void *context)
 
   pb = [sender draggingPasteboard];
 
-  sourcePaths = FSNDraggedPaths(pb, YES);
-  count = [sourcePaths count];
-  if (count == 0)
-    return NSDragOperationNone;
-
   if ([shownNode isWritableWithAuthorization] == NO)
     {
       return NSDragOperationNone;
     }
-
-  nodePath = [shownNode path];
-
-  basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if (FSNPathsCanDropIntoFolder(sourcePaths, shownNode) == NO)
-    {
-      return NSDragOperationNone;
-    }
-
-  isDragTarget = YES;
-  forceCopy = FSNDropMustCopy(basePath, nodePath);
-  negotiatedDragOp = FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), forceCopy);
+  negotiatedDragOp = FSNFolderDropOperation(FSNDraggedPaths(pb, YES), shownNode, &forceCopy);
+  isDragTarget = (negotiatedDragOp != NSDragOperationNone);
   return negotiatedDragOp;
 }
 

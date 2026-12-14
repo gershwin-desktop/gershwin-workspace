@@ -74,6 +74,7 @@ int main(void)
   NSString *dir;
   NSString *from;
   NSString *into;
+  NSArray *fromItems;
   FSNIconsView *view;
 
   if (getenv("DISPLAY") == NULL) {
@@ -91,6 +92,7 @@ int main(void)
                                                                 (int)getpid()]];
   from = [dir stringByAppendingPathComponent:@"From"];
   into = [dir stringByAppendingPathComponent:@"Into"];
+  fromItems = [NSArray arrayWithObject:[from stringByAppendingPathComponent:@"item"]];
   [fm removeFileAtPath:dir handler:nil];
   [fm createDirectoryAtPath:dir attributes:nil];
   [fm createDirectoryAtPath:from attributes:nil];
@@ -100,7 +102,7 @@ int main(void)
   [view showContentsOfNode:[FSNode nodeWithPath:into]];
 
   holdKeys(0);
-  PASS([view negotiateDropFromPath:from] == NSDragOperationMove,
+  PASS([view negotiateDropOfPaths:fromItems] == NSDragOperationMove,
        "with no keys held, files from the same volume are moved");
   PASS([[view fileOperationForDropFromPath:from] isEqual:NSWorkspaceMoveOperation],
        "and the drop moves them");
@@ -122,7 +124,7 @@ int main(void)
        "which the drop makes aliases of");
 
   holdKeys(NSAlternateKeyMask);
-  PASS([view negotiateDropFromPath:from] == NSDragOperationCopy,
+  PASS([view negotiateDropOfPaths:fromItems] == NSDragOperationCopy,
        "Option held as the drag comes in copies from the start");
 
   START_SET("another volume")
@@ -132,7 +134,11 @@ int main(void)
     SKIP("the machine has a single volume")
   }
   holdKeys(0);
-  PASS([view negotiateDropFromPath:other] == NSDragOperationCopy,
+  PASS([view
+           negotiateDropOfPaths:[NSArray
+                                    arrayWithObject:[other
+                                                        stringByAppendingPathComponent:@"item"]]] ==
+           NSDragOperationCopy,
        "files from another volume are copied");
   PASS([view renegotiateDrop] == NSDragOperationCopy, "and stay copied while the drag goes on");
   PASS([[view fileOperationForDropFromPath:other] isEqual:NSWorkspaceCopyOperation],

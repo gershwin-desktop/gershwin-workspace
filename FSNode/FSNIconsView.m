@@ -4100,8 +4100,6 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 {
   NSPasteboard *pb;
   NSArray *sourcePaths;
-  NSString *basePath;
-  NSUInteger count;
 
   isDragTarget = NO;
 
@@ -4120,16 +4118,12 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     }
 
   sourcePaths = FSNDraggedPaths(pb, YES);
-  count = [sourcePaths count];
-  if (count == 0)
-    {
-      return NSDragOperationNone;
-    }
 
   /* Icons of this view coming back into it.  Accepting the drop here is what
      makes it possible at all: the same-folder check below refuses it, and
      -concludeDragOperation: answers it by moving the icons, not the files. */
-  if ([self honorsSavedPositions] && [self pathsAreAllOurIcons: sourcePaths])
+  if ([sourcePaths count] && [self honorsSavedPositions]
+      && [self pathsAreAllOurIcons: sourcePaths])
     {
       isDragTarget = YES;
       forceCopy = NO;
@@ -4141,21 +4135,14 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     {
       return NSDragOperationNone;
     }
-
-  basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-  if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
-    {
-      return NSDragOperationNone;
-    }
-
-  return [self negotiateDropFromPath: basePath];
+  return [self negotiateDropOfPaths: sourcePaths];
 }
 
-- (NSDragOperation)negotiateDropFromPath:(NSString *)basePath
+- (NSDragOperation)negotiateDropOfPaths:(NSArray *)sourcePaths
 {
-  isDragTarget = YES;
-  forceCopy = FSNDropMustCopy(basePath, [node path]);
-  return [self renegotiateDrop];
+  negotiatedDragOp = FSNFolderDropOperation(sourcePaths, node, &forceCopy);
+  isDragTarget = (negotiatedDragOp != NSDragOperationNone);
+  return negotiatedDragOp;
 }
 
 - (NSDragOperation)renegotiateDrop

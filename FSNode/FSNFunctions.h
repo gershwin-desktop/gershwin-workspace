@@ -117,6 +117,12 @@ BOOL FSNPathsCanDropIntoFolder(NSArray *paths, FSNode *folder);
  * in any case; no key moves, or copies when mustCopy. */
 NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy);
 
+/* What dropping the dragged paths, all from one folder, into folder does:
+ * NSDragOperationNone when there are none or they may not go there, else
+ * what the held keys ask for.  *mustCopy then tells whether the paths have
+ * to stay where they are, so a drop the keys ask nothing of copies. */
+NSDragOperation FSNFolderDropOperation(NSArray *paths, FSNode *folder, BOOL *mustCopy);
+
 /* The name a duplicate of name in dir gets: "name copy.ext", then
  * "name copy 2.ext" and on, never one taken in dir.  The words come from
  * the "%@ copy" and "%@ copy %lu" entries of strings, the bundle of the

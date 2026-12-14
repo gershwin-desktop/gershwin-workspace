@@ -3797,10 +3797,6 @@ doCommandBySelector:(SEL)command
   if (dragOperation == NSDragOperationNone)
     {
       NSPasteboard *pb;
-      NSArray *sourcePaths;
-      NSString *basePath;
-      NSString *nodePath;
-      NSUInteger count;
 
       dndTarget = nil;
       isDragTarget = NO;
@@ -3819,28 +3815,12 @@ doCommandBySelector:(SEL)command
 	  return NSDragOperationCopy;
 	}
 
-      sourcePaths = FSNDraggedPaths(pb, YES);
-      count = [sourcePaths count];
-      if (count == 0) {
-	return NSDragOperationNone;
-      }
-
       if ([node isWritableWithAuthorization] == NO)
 	{
 	  return NSDragOperationNone;
 	}
-
-      nodePath = [node path];
-
-      basePath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-      if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
-        {
-          return NSDragOperationNone;
-        }
-
-      isDragTarget = YES;
-      forceCopy = FSNDropMustCopy(basePath, nodePath);
-      negotiatedDragOp = FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), forceCopy);
+      negotiatedDragOp = FSNFolderDropOperation(FSNDraggedPaths(pb, YES), node, &forceCopy);
+      isDragTarget = (negotiatedDragOp != NSDragOperationNone);
       return negotiatedDragOp;
     }
 
@@ -4458,10 +4438,6 @@ doCommandBySelector:(SEL)command
 - (NSDragOperation)repDraggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSArray *sourcePaths;
-  NSString *fromPath;
-  NSString *nodePath;
-  int count;
 
   isDragTarget = NO;
 
@@ -4489,25 +4465,8 @@ doCommandBySelector:(SEL)command
       return NSDragOperationCopy;
     }
 
-  sourcePaths = FSNDraggedPaths(pb, YES);
-  count = [sourcePaths count];
-  if (count == 0)
-    {
-      return NSDragOperationNone;
-    }
-
-  nodePath = [node path];
-
-  fromPath = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
-
-  if (FSNPathsCanDropIntoFolder(sourcePaths, node) == NO)
-    {
-      return NSDragOperationNone;
-    }
-
-  isDragTarget = YES;
-  forceCopy = FSNDropMustCopy(fromPath, nodePath);
-  negotiatedDragOp = FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), forceCopy);
+  negotiatedDragOp = FSNFolderDropOperation(FSNDraggedPaths(pb, YES), node, &forceCopy);
+  isDragTarget = (negotiatedDragOp != NSDragOperationNone);
   return negotiatedDragOp;
 }
 
