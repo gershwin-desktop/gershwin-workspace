@@ -33,6 +33,18 @@ enum {
   CloudSignInNoteTag = 20
 };
 
+/* Removes a folder made for a mount, but only while it is empty: with the
+ * storage still mounted on it, the files there are the storage's. */
+static void CloudRemoveEmptyFolder(NSString *folder)
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSArray *contents = [fm contentsOfDirectoryAtPath:folder error:NULL];
+
+  if (contents != nil && [contents count] == 0) {
+    [fm removeItemAtPath:folder error:NULL];
+  }
+}
+
 @implementation CloudContextMenu
 
 - (instancetype)init
@@ -465,7 +477,7 @@ enum {
   if (folder != nil && [client unmountFolder:folder error:&error]) {
     /* The folder was made for the mount; one that holds anything (the
      * user put the mount elsewhere) is left alone. */
-    rmdir([folder fileSystemRepresentation]);
+    CloudRemoveEmptyFolder(folder);
   }
   else if (folder != nil || error != nil) {
     [self performSelectorOnMainThread:@selector(reportErrorPair:)
@@ -649,7 +661,7 @@ enum {
   folder = [[client mounts:NULL] objectForKey:name];
   if (folder != nil) {
     [client unmountFolder:folder error:NULL];
-    rmdir([folder fileSystemRepresentation]);
+    CloudRemoveEmptyFolder(folder);
   }
   if (![client removeRemote:name error:&error]) {
     [self reportError:[error localizedDescription]
