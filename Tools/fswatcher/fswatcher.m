@@ -24,6 +24,7 @@
 
 #import "fswatcher.h"
 #import "DBKDaemon.h"
+#import "DBKIndexingDefaults.h"
 #include "config.h"
 
 NSString * const GWWatchedPathDeleted = @"GWWatchedPathDeleted";
@@ -255,65 +256,13 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
 - (void)setDefaultGlobalPaths
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  id entry;
-  NSUInteger i;
-  
+
   [defaults synchronize];
-
-  entry = [defaults arrayForKey: @"GSMetadataIndexablePaths"];
-  
-  if (entry) {
-    for (i = 0; i < [entry count]; i++) {
-      insertComponentsOfPath([entry objectAtIndex: i], includePathsTree);
-    }
-  
-  } else {
-    insertComponentsOfPath(NSHomeDirectory(), includePathsTree);
-
-    entry = NSSearchPathForDirectoriesInDomains(NSAllApplicationsDirectory, 
-                                                        NSAllDomainsMask, YES);
-    for (i = 0; i < [entry count]; i++) {
-      insertComponentsOfPath([entry objectAtIndex: i], includePathsTree);
-    }
-    
-    entry = NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, 
-                                                      NSAllDomainsMask, YES);
-    for (i = 0; i < [entry count]; i++) {
-      NSString *dir = [entry objectAtIndex: i];
-      NSString *path = [dir stringByAppendingPathComponent: @"Headers"];
-
-      if ([fm fileExistsAtPath: path]) {
-        insertComponentsOfPath(path, includePathsTree);
-      }
-      
-      path = [dir stringByAppendingPathComponent: @"Documentation"];
-      
-      if ([fm fileExistsAtPath: path]) {
-        insertComponentsOfPath(path, includePathsTree);
-      }
-    }  
-  }
-
-  entry = [defaults arrayForKey: @"GSMetadataExcludedPaths"];
-
-  if (entry) {
-    for (i = 0; i < [entry count]; i++) {
-      insertComponentsOfPath([entry objectAtIndex: i], excludePathsTree);
-    }
-  }
-  
-  entry = [defaults arrayForKey: @"GSMetadataExcludedSuffixes"];
-  
-  if (entry == nil) {
-    entry = [NSArray arrayWithObjects: @"a", @"d", @"dylib", @"er1", 
-                                       @"err", @"extinfo", @"frag", @"la", 
-                                       @"log", @"o", @"out", @"part", 
-                                       @"sed", @"so", @"status", @"temp",
-                                       @"tmp",  
-                                       nil];
-  } 
-  
-  [excludedSuffixes addObjectsFromArray: entry];
+  insertComponentsOfPaths(DBKIndexedPaths([defaults arrayForKey: @"GSMetadataIndexablePaths"]),
+                          includePathsTree);
+  insertComponentsOfPaths([defaults arrayForKey: @"GSMetadataExcludedPaths"], excludePathsTree);
+  [excludedSuffixes addObjectsFromArray:
+    DBKExcludedSuffixes([defaults arrayForKey: @"GSMetadataExcludedSuffixes"])];
 }
 
 - (void)globalPathsChanged:(NSNotification *)notification

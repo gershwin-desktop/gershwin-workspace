@@ -29,6 +29,7 @@
 #import "StartAppWin.h"
 
 #import "FSNFunctions.h"
+#import "DBKIndexingDefaults.h"
 #import "MDIndexingRules.h"
 
 
@@ -773,59 +774,18 @@
 - (void)readDefaults 
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  id entry;
-  
+  NSArray *excluded;
+
   [defaults synchronize];
-
-  entry = [defaults arrayForKey: @"GSMetadataIndexablePaths"];
-  if (entry) {
-    [indexedPaths addObjectsFromArray: entry];
-    
-  } else {
-    NSArray *dirs;
-    NSUInteger i;
-    
-    [indexedPaths addObject: NSHomeDirectory()];
-
-    dirs = NSSearchPathForDirectoriesInDomains(NSAllApplicationsDirectory, 
-                                                      NSAllDomainsMask, YES);
-    [indexedPaths addObjectsFromArray: dirs];
-
-    dirs = NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, 
-                                                      NSAllDomainsMask, YES);
-    for (i = 0; i < [dirs count]; i++) {
-      NSString *dir = [dirs objectAtIndex: i];
-      NSString *path = [dir stringByAppendingPathComponent: @"Headers"];
-
-      if ([fm fileExistsAtPath: path]) {
-        [indexedPaths addObject: path];
-      }
-      
-      path = [dir stringByAppendingPathComponent: @"Documentation"];
-      
-      if ([fm fileExistsAtPath: path]) {
-        [indexedPaths addObject: path];
-      }
-    }  
+  [indexedPaths addObjectsFromArray:
+    DBKIndexedPaths([defaults arrayForKey: @"GSMetadataIndexablePaths"])];
+  excluded = [defaults arrayForKey: @"GSMetadataExcludedPaths"];
+  if (excluded != nil) {
+    [excludedPaths addObjectsFromArray: excluded];
   }
+  [excludedSuffixes addObjectsFromArray:
+    DBKExcludedSuffixes([defaults arrayForKey: @"GSMetadataExcludedSuffixes"])];
 
-  entry = [defaults arrayForKey: @"GSMetadataExcludedPaths"];
-  if (entry) {
-    [excludedPaths addObjectsFromArray: entry];
-  }
-  
-  entry = [defaults arrayForKey: @"GSMetadataExcludedSuffixes"];
-  if (entry == nil) {
-    entry = [NSArray arrayWithObjects: @"a", @"d", @"dylib", @"er1", 
-                                       @"err", @"extinfo", @"frag", @"la", 
-                                       @"log", @"o", @"out", @"part", 
-                                       @"sed", @"so", @"status", @"temp",
-                                       @"tmp",  
-                                       nil];
-  } 
-  
-  [excludedSuffixes addObjectsFromArray: entry];
-  
   indexingEnabled = [defaults boolForKey: @"GSMetadataIndexingEnabled"];
   [enableSwitch setState: (indexingEnabled ? NSOnState : NSOffState)];
 }

@@ -14,7 +14,8 @@ DBKRecordsFile.m \
 DBKFixLenRecordsFile.m \
 DBKVarLenRecordsFile.m \
 DBKPathsTree.m \
-DBKDaemon.m
+DBKDaemon.m \
+DBKIndexingDefaults.m
 
 libDBKit_HEADER_FILES = \
 DBKBTree.h \
@@ -23,7 +24,8 @@ DBKRecordsFile.h \
 DBKFixLenRecordsFile.h \
 DBKVarLenRecordsFile.h \
 DBKPathsTree.h \
-DBKDaemon.h
+DBKDaemon.h \
+DBKIndexingDefaults.h
 
 libDBKit_HEADER_FILES_DIR = .
 libDBKit_HEADER_FILES_INSTALL_DIR=DBKit

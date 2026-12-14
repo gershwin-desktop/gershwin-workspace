@@ -33,6 +33,7 @@
 
 #import "mdextractor.h"
 #import "DBKDaemon.h"
+#import "DBKIndexingDefaults.h"
 #import "GMDSFinderAttributes.h"
 #import "dbschema.h"
 #include "GMDSSQLFunctions.h"
@@ -247,24 +248,10 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
       }
     }
 
-    entry = [defaults arrayForKey: @"GSMetadataExcludedPaths"];
-    if (entry) {
-      for (i = 0; i < [entry count]; i++) {
-        insertComponentsOfPath([entry objectAtIndex: i], excludedPathsTree);
-      }
-    }
-
-    entry = [defaults arrayForKey: @"GSMetadataExcludedSuffixes"];
-    if (entry == nil) {
-      entry = [NSArray arrayWithObjects: @"a", @"d", @"dylib", @"er1", 
-                                         @"err", @"extinfo", @"frag", @"la", 
-                                         @"log", @"o", @"out", @"part", 
-                                         @"sed", @"so", @"status", @"temp",
-                                         @"tmp",  
-                                         nil];
-    } 
-
-    [excludedSuffixes addObjectsFromArray: entry];
+    insertComponentsOfPaths([defaults arrayForKey: @"GSMetadataExcludedPaths"],
+                            excludedPathsTree);
+    [excludedSuffixes addObjectsFromArray:
+      DBKExcludedSuffixes([defaults arrayForKey: @"GSMetadataExcludedSuffixes"])];
 
     indexingEnabled = [defaults boolForKey: @"GSMetadataIndexingEnabled"];    
     

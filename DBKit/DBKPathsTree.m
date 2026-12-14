@@ -256,6 +256,16 @@ void insertComponentsOfPath(NSString *path, pcomp *base)
   comp->last_path_comp = 1;
 }
 
+void insertComponentsOfPaths(NSArray *paths, pcomp *base)
+{
+  NSString *path;
+
+  for (path in paths)
+    {
+      insertComponentsOfPath(path, base);
+    }
+}
+
 void removeComponentsOfPath(NSString *path, pcomp *base)
 {
   NSArray *components = (*pathCompsImp)(path, pathCompsSel);

@@ -24,6 +24,7 @@
  
 #import <AppKit/AppKit.h>
 #import "FSNFunctions.h"
+#import "DBKIndexingDefaults.h"
 #import "MDKWindow.h"
 #import "MDKTableView.h"
 #import "MDKAttribute.h"
@@ -396,36 +397,12 @@ static NSString *nibName = @"MDKWindow";
 - (void)setSearcheablePaths
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-  id entry;
-  NSUInteger i;
-  
-  [defaults synchronize];
-  
-  entry = [defaults arrayForKey: @"GSMetadataIndexablePaths"];
-  if (entry) {
-    for (i = 0; i < [entry count]; i++) {  
-      insertComponentsOfPath([entry objectAtIndex: i], includePathsTree);
-    }
-  }
-  
-  entry = [defaults arrayForKey: @"GSMetadataExcludedPaths"];
-  if (entry) {
-    for (i = 0; i < [entry count]; i++) {
-      insertComponentsOfPath([entry objectAtIndex: i], excludedPathsTree);
-    }
-  }
-  
-  entry = [defaults arrayForKey: @"GSMetadataExcludedSuffixes"];
-  if (entry == nil) {
-    entry = [NSArray arrayWithObjects: @"a", @"d", @"dylib", @"er1", 
-                                       @"err", @"extinfo", @"frag", @"la", 
-                                       @"log", @"o", @"out", @"part", 
-                                       @"sed", @"so", @"status", @"temp",
-                                       @"tmp",  
-                                       nil];
-  } 
 
-  [excludedSuffixes addObjectsFromArray: entry];
+  [defaults synchronize];
+  insertComponentsOfPaths([defaults arrayForKey: @"GSMetadataIndexablePaths"], includePathsTree);
+  insertComponentsOfPaths([defaults arrayForKey: @"GSMetadataExcludedPaths"], excludedPathsTree);
+  [excludedSuffixes addObjectsFromArray:
+    DBKExcludedSuffixes([defaults arrayForKey: @"GSMetadataExcludedSuffixes"])];
 }
 
 - (void)searcheablePathsDidChange:(NSNotification *)notif
