@@ -38,6 +38,15 @@ int main(void)
   PASS(fullPathInTree(@"/home/u/c", base) == NO && fullPathInTree(@"/home/u/a", base),
        "and not its siblings");
 
+  insertComponentsOfPath(@"/home/u/c", base);
+  insertComponentsOfPath(@"/home/u/d/e", base);
+  emptyTreeWithBase(base);
+  PASS([pathsOfTreeWithBase(base) count] == 0 && fullPathInTree(@"/home/u/a", base) == NO,
+       "an emptied tree holds no paths");
+  insertComponentsOfPath(@"/home/v", base);
+  PASS([pathsOfTreeWithBase(base) isEqual:[NSArray arrayWithObject:@"/home/v"]],
+       "and takes new ones");
+
   freeTree(base);
   [arp release];
   return 0;

@@ -80,8 +80,10 @@ void insertComponentsOfPath(NSString *path, pcomp *base);
 
 void removeComponentsOfPath(NSString *path, pcomp *base);
 
+/* Removes every path from the tree base is the root of. */
 void emptyTreeWithBase(pcomp *base);
 
+/* Frees the tree base is the root of, base included. */
 void freeTree(pcomp *base);
 
 void freeComp(pcomp *comp);

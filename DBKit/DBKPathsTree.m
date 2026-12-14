@@ -288,51 +288,33 @@ void removeComponentsOfPath(NSString *path, pcomp *base)
   }
 }
 
+/* Frees a component with everything below it; its parent is left as it is. */
+static void freeSubtree(pcomp *comp)
+{
+  unsigned i;
+
+  for (i = 0; i < comp->sub_count; i++) {
+    freeSubtree(comp->subcomps[i]);
+  }
+  freeComp(comp);
+}
+
 void emptyTreeWithBase(pcomp *base)
 {
   unsigned i;
-  
+
   for (i = 0; i < base->sub_count; i++) {
-    emptyTreeWithBase(base->subcomps[i]);
+    freeSubtree(base->subcomps[i]);
   }
-    
-  if (base->parent) {
-    for (i = 0; i < base->parent->sub_count; i++) {
-      if (base->parent->subcomps[i] == base) {
-        base->parent->sub_count--;
-        freeComp(base->parent->subcomps[i]);
-        break;
-      }
-    }   
-    
-  } else {    
-    NSZoneFree(NSDefaultMallocZone(), base->subcomps);
-    base->subcomps = NSZoneCalloc(NSDefaultMallocZone(), GROW_FACTOR, sizeof(pcomp *)); 
-    base->capacity = GROW_FACTOR;
-    base->sub_count = 0;
-  }
+  NSZoneFree(NSDefaultMallocZone(), base->subcomps);
+  base->subcomps = NSZoneCalloc(NSDefaultMallocZone(), GROW_FACTOR, sizeof(pcomp *));
+  base->capacity = GROW_FACTOR;
+  base->sub_count = 0;
 }
 
 void freeTree(pcomp *base)
 {
-  unsigned i;
-  
-  for (i = 0; i < base->sub_count; i++) {
-    emptyTreeWithBase(base->subcomps[i]);
-  }
-  
-  if (base->parent) {
-    for (i = 0; i < base->parent->sub_count; i++) {
-      if (base->parent->subcomps[i] == base) {
-        base->parent->sub_count--;
-        freeComp(base->parent->subcomps[i]);
-        break;
-      }
-    }   
-    
-  } else {  
-    freeComp(base);  
-  }
+  freeSubtree(base);
 }
 
 void freeComp(pcomp *comp)
