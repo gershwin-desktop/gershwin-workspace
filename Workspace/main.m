@@ -116,9 +116,15 @@ int main(int argc, char **argv, char **env)
    * Workspace from inside the signal handler (GWTerminationSignal.h). */
   GWTerminateOnSignalsFromRunLoop();
 
-  [app setDelegate: gw];    
-	[app run];
-	RELEASE (pool);
+  [app setDelegate: gw];
+
+  /* What setting up autoreleased, the parse of the defaults among it, goes
+   * before the event loop instead of living as long as Workspace; -run
+   * drains a pool of its own around launching and each event. */
+  RELEASE (pool);
+  pool = [NSAutoreleasePool new];
+  [app run];
+  RELEASE (pool);
   
   return 0;
 }
