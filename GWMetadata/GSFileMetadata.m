@@ -209,6 +209,8 @@ enum {
 - (id)copyWithZone:(NSZone *)zone
 {
   GSFileMetadata *copy = [[GSFileMetadata allocWithZone: zone] init];
+  if (copy == nil)
+    return nil;
   [copy setFinderInfo: _finderInfo];
   [copy setResourceFork: _resourceFork];
   [copy setFinderComment: _finderComment];
