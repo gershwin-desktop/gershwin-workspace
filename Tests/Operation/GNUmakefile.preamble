@@ -76,6 +76,8 @@ t_GWTrashOrigins_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 # Replace keeps the replaced item until the new one is in place.
 t_FileOpReplaceKeepsOriginal_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpReplaceKeepsOriginal_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+t_FileOpExecutors_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpExecutors_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 
 # What an operation made, paired with what each came from.
 t_FileOpProcessedPairs_OBJC_FILES += $(FILEOP_OBJC_FILES)

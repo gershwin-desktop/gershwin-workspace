@@ -1444,51 +1444,34 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   [self performOperation];
 }
 
+/* The executor of each operation. */
 - (oneway void)performOperation
 {
-  canupdate = YES; 
+  static NSDictionary *executors = nil;
+  NSString *executor;
 
-  if ([operation isEqual: NSWorkspaceMoveOperation]
-      || [operation isEqual: @"WorkspaceRecycleOutOperation"])
+  if (executors == nil)
     {
-      [self doMove];
+      executors = [[NSDictionary alloc] initWithObjectsAndKeys:
+        @"doMove", NSWorkspaceMoveOperation,
+        @"doMove", @"WorkspaceRecycleOutOperation",
+        @"doCopy", NSWorkspaceCopyOperation,
+        @"doLink", NSWorkspaceLinkOperation,
+        @"doAlias", FSNWorkspaceCreateAliasOperation,
+        @"doRemove", NSWorkspaceDestroyOperation,
+        @"doRemove", @"WorkspaceemptyTrashOperation",
+        @"doDuplicate", NSWorkspaceDuplicateOperation,
+        @"doTrash", NSWorkspaceRecycleOperation,
+        @"doRename", @"WorkspaceRenameOperation",
+        @"doNewFolder", @"WorkspaceCreateDirOperation",
+        @"doNewFile", @"WorkspaceCreateFileOperation",
+        nil];
     }
-  else if ([operation isEqual: NSWorkspaceCopyOperation])
-    {  
-      [self doCopy];
-    }
-  else if ([operation isEqual: NSWorkspaceLinkOperation])
+  canupdate = YES;
+  executor = [executors objectForKey: operation];
+  if (executor != nil)
     {
-      [self doLink];
-    }
-  else if ([operation isEqual: FSNWorkspaceCreateAliasOperation])
-    {
-      [self doAlias];
-    }
-  else if ([operation isEqual: NSWorkspaceDestroyOperation]
-	   || [operation isEqual: @"WorkspaceemptyTrashOperation"])
-    {
-      [self doRemove];
-    }
-  else if ([operation isEqual: NSWorkspaceDuplicateOperation])
-    {
-      [self doDuplicate];
-    }
-  else if ([operation isEqual: NSWorkspaceRecycleOperation])
-    {
-      [self doTrash];
-    }
-  else if ([operation isEqual: @"WorkspaceRenameOperation"])
-    {
-      [self doRename];
-    }
-  else if ([operation isEqual: @"WorkspaceCreateDirOperation"])
-    {
-      [self doNewFolder];
-    }
-  else if ([operation isEqual: @"WorkspaceCreateFileOperation"])
-    {
-      [self doNewFile];
+      [self performSelector: NSSelectorFromString(executor)];
     }
 }
 
@@ -1582,119 +1565,124 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   [fileOp cleanUpExecutor];
 }
 
-#define CHECK_DONE \
-if (([files count] == 0) || [control isStopped]) break
+/* Runs step, -(BOOL)step:(NSString *)name, on each file in turn until
+ * all are done or the operation is stopped.  When replacing, an item
+ * whose name is taken at the destination goes only once the existing one
+ * is out of the way, and that one is gone for good only if step made the
+ * item. */
+- (void)eachFile:(SEL)step replacing:(BOOL)replacing
+{
+  BOOL (*perform)(id, SEL, NSString *) =
+    (BOOL (*)(id, SEL, NSString *))[self methodForSelector: step];
 
-#define GET_FILENAME \
-fileinfo = [files objectAtIndex: 0]; \
-RETAIN (fileinfo); \
-filename = [fileinfo objectForKey: @"name"];
+  while ([files count] > 0 && [control isStopped] == NO)
+    {
+      NSDictionary *info = RETAIN ([files objectAtIndex: 0]);
+      NSString *name = [info objectForKey: @"name"];
+
+      if (replacing == NO)
+        {
+          perform(self, step, name);
+        }
+      else if (samename == NO || [self removeExisting: info])
+        {
+          [self finishReplacing: perform(self, step, name)
+                             at: [destination stringByAppendingPathComponent: name]];
+        }
+      [files removeObject: info];
+      RELEASE (info);
+    }
+  [self finishBatch];
+}
+
+/* The one file of a rename or a new item, taken off the list. */
+- (NSString *)takeOnlyFile
+{
+  NSString *name = AUTORELEASE (RETAIN ([[files objectAtIndex: 0] objectForKey: @"name"]));
+
+  [files removeObjectAtIndex: 0];
+  return name;
+}
+
+/* A move, or for a broken symlink, which the move cannot follow, a copy
+ * of the link and its removal. */
+- (BOOL)moveOrRelinkItem:(NSString *)src to:(NSString *)dst
+{
+  NSDictionary *attributes;
+
+  if ([self moveItem: src to: dst])
+    {
+      return YES;
+    }
+  attributes = [fm fileAttributesAtPath: src traverseLink: NO];
+  return (attributes != nil && [attributes fileType] == NSFileTypeSymbolicLink
+          && [fm fileExistsAtPath: src] == NO
+          && [fm copyPath: src toPath: dst handler: self]
+          && [fm removeFileAtPath: src handler: self]);
+}
 
 - (void)doMove
 {
-  while (1)
+  [self eachFile: @selector(moveNamed:) replacing: YES];
+}
+
+- (BOOL)moveNamed:(NSString *)name
+{
+  NSString *src = [source stringByAppendingPathComponent: name];
+  NSString *dst = [destination stringByAppendingPathComponent: name];
+
+  if (deferredMove != nil && [metaCopier isRenameFromPath: src toPath: dst] == NO)
     {
-      CHECK_DONE;	
-      GET_FILENAME;    
-
-      if ((samename == NO) || (samename && [self removeExisting: fileinfo]))
-	{
-	  NSString *src = [source stringByAppendingPathComponent: filename];
-	  NSString *dst = [destination stringByAppendingPathComponent: filename];
-	  BOOL done = NO;
-	  
-	  if (deferredMove != nil
-	      && [metaCopier isRenameFromPath: src toPath: dst] == NO)
-	    {
-	      /* Copied now, deleted once the copy is on the device. */
-	      done = [self copyItemForMove: src to: dst];
-	      if (done)
-		{
-		  [deferredMove addItemFrom: src to: dst name: filename];
-		  [unflushedItems addObject: dst];
-		}
-	    }
-	  else if ([self moveItem: src to: dst])
-	    {
-	      done = YES;
-	      [self noteDone: filename from: src to: dst];
-	    }
-	  else
-	    {
-	      /* check for broken symlink */
-	      NSDictionary *attributes = [fm fileAttributesAtPath: src traverseLink: NO];
-	      
-	      if (attributes && ([attributes fileType] == NSFileTypeSymbolicLink) && ([fm fileExistsAtPath: src] == NO))
-		{
-		  if ([fm copyPath: src toPath: dst handler: self] && [fm removeFileAtPath: src handler: self])
-		    {
-		      done = YES;
-		      [self noteDone: filename from: src to: dst];
-		    }
-		}
-	    }
-	  [self finishReplacing: done at: dst];
-	}
-      
-      [files removeObject: fileinfo];	
-      RELEASE (fileinfo);
+      /* Copied now, deleted once the copy is on the device. */
+      if ([self copyItemForMove: src to: dst] == NO)
+        {
+          return NO;
+        }
+      [deferredMove addItemFrom: src to: dst name: name];
+      [unflushedItems addObject: dst];
+      return YES;
     }
-
-  [self finishBatch];
+  if ([self moveOrRelinkItem: src to: dst] == NO)
+    {
+      return NO;
+    }
+  [self noteDone: name from: src to: dst];
+  return YES;
 }
 
 - (void)doCopy
 {
-  while (1)
-    {
-      CHECK_DONE;	
-      GET_FILENAME;
-      
-      if ((samename == NO) || (samename && [self removeExisting: fileinfo]))
-        {
-          NSString *src = [source stringByAppendingPathComponent: filename];
-          NSString *dst = [destination stringByAppendingPathComponent: filename];
-          BOOL done = [self copyItem: src to: dst];
+  [self eachFile: @selector(copyNamed:) replacing: YES];
+}
 
-          if (done)
-            {
-              [self noteDone: filename from: src to: dst];
-              [unflushedItems addObject: dst];
-            }
-          [self finishReplacing: done at: dst];
-        }
-      [files removeObject: fileinfo];
-      RELEASE (fileinfo); 
+- (BOOL)copyNamed:(NSString *)name
+{
+  NSString *src = [source stringByAppendingPathComponent: name];
+  NSString *dst = [destination stringByAppendingPathComponent: name];
+
+  if ([self copyItem: src to: dst] == NO)
+    {
+      return NO;
     }
-  
-  [self finishBatch];
+  [self noteDone: name from: src to: dst];
+  [unflushedItems addObject: dst];
+  return YES;
 }
 
 - (void)doLink
 {
-  while (1)
+  [self eachFile: @selector(linkNamed:) replacing: YES];
+}
+
+- (BOOL)linkNamed:(NSString *)name
+{
+  if ([fm createSymbolicLinkAtPath: [destination stringByAppendingPathComponent: name]
+                       pathContent: [source stringByAppendingPathComponent: name]] == NO)
     {
-      CHECK_DONE;
-      GET_FILENAME;
-
-      if ((samename == NO) || (samename && [self removeExisting: fileinfo]))
-	{
-	  NSString *dst = [destination stringByAppendingPathComponent: filename];
-	  NSString *src = [source stringByAppendingPathComponent: filename];
-
-	  BOOL done = [fm createSymbolicLinkAtPath: dst pathContent: src];
-
-	  if (done)
-	    {
-	      [self noteProcessed: filename original: filename];
-	    }
-	  [self finishReplacing: done at: dst];
-	}
-      [files removeObject: fileinfo];
-      RELEASE (fileinfo);
+      return NO;
     }
-
-  [self finishBatch];
+  [self noteProcessed: name original: name];
+  return YES;
 }
 
 /* Create Alias records (not symlinks) for each dropped/menu-selected
@@ -1702,182 +1690,127 @@ filename = [fileinfo objectForKey: @"name"];
  * copy/move executors there is no per-byte progress to report. */
 - (void)doAlias
 {
-  while (1)
+  [self eachFile: @selector(aliasNamed:) replacing: YES];
+}
+
+- (BOOL)aliasNamed:(NSString *)name
+{
+  NSString *src = [source stringByAppendingPathComponent: name];
+  NSString *aliasPath = [FSNAlias writeAliasFileForPath: src inDirectory: destination];
+
+  if (aliasPath == nil)
     {
-      CHECK_DONE;
-      GET_FILENAME;
-
-      if ((samename == NO) || (samename && [self removeExisting: fileinfo]))
-	{
-	  NSString *src = [source stringByAppendingPathComponent: filename];
-	  NSString *aliasPath = [FSNAlias writeAliasFileForPath: src
-						    inDirectory: destination];
-
-	  if (aliasPath != nil)
-	    {
-	      [self noteDone: [aliasPath lastPathComponent] from: src to: aliasPath];
-	    }
-	  [self finishReplacing: (aliasPath != nil)
-			     at: [destination stringByAppendingPathComponent: filename]];
-	}
-      [files removeObject: fileinfo];
-      RELEASE (fileinfo);
+      return NO;
     }
-
-  [self finishBatch];
+  [self noteDone: [aliasPath lastPathComponent] from: src to: aliasPath];
+  return YES;
 }
 
 - (void)doRemove
 {
-  while (1)
+  [self eachFile: @selector(removeNamed:) replacing: NO];
+}
+
+- (BOOL)removeNamed:(NSString *)name
+{
+  NSString *srcpath = [source stringByAppendingPathComponent: name];
+  NSString *scpath;
+
+  if ([fm removeFileAtPath: srcpath handler: self] == NO)
     {
-      CHECK_DONE;
-      GET_FILENAME;
-
-      NSString *srcpath = [source stringByAppendingPathComponent: filename];
-
-      if ([fm removeFileAtPath: srcpath handler: self])
-        {
-          /* Remove AppleDouble sidecar (._filename) if present */
-          NSString *scpath = [GWMetadataCopier sidecarPathForPath: srcpath];
-          if ([fm fileExistsAtPath: scpath])
-            [fm removeFileAtPath: scpath handler: self];
-
-          [self noteProcessed: filename original: filename];
-        }
-      [files removeObject: fileinfo];
-      RELEASE (fileinfo);
+      return NO;
     }
-
-  [self finishBatch];
+  /* The AppleDouble sidecar (._name) goes with it. */
+  scpath = [GWMetadataCopier sidecarPathForPath: srcpath];
+  if ([fm fileExistsAtPath: scpath])
+    {
+      [fm removeFileAtPath: scpath handler: self];
+    }
+  [self noteProcessed: name original: name];
+  return YES;
 }
 
 - (void)doDuplicate
 {
-  NSString *destpath;
-  NSString *newname;
+  [self eachFile: @selector(duplicateNamed:) replacing: NO];
+}
 
-  while (1) {
-	  CHECK_DONE;    
-	  GET_FILENAME;  
+- (BOOL)duplicateNamed:(NSString *)name
+{
+  NSString *src = [destination stringByAppendingPathComponent: name];
+  NSString *newname = [FileOpInfo nameForCopyOfName: name inDirectory: destination];
+  NSString *dst = [destination stringByAppendingPathComponent: newname];
 
-    newname = [FileOpInfo nameForCopyOfName: filename inDirectory: destination];
-    destpath = [destination stringByAppendingPathComponent: newname];
-
-	  if ([self copyItem: [destination stringByAppendingPathComponent: filename]
-				      to: destpath]) {
-      [self noteDone: newname
-                from: [destination stringByAppendingPathComponent: filename]
-                  to: destpath];
-      [unflushedItems addObject: destpath];
+  if ([self copyItem: src to: dst] == NO)
+    {
+      return NO;
     }
-	  [files removeObject: fileinfo];
-    RELEASE (fileinfo);	       
-  }
-
-  [self finishBatch];
+  [self noteDone: newname from: src to: dst];
+  [unflushedItems addObject: dst];
+  return YES;
 }
 
 - (void)doRename
 {
-  GET_FILENAME;    
-  
+  NSString *name = [self takeOnlyFile];
+
   /* Through the metadata copier like every other move, so that the "._"
    * sidecar keeps following the item to its new name. */
-  if ([self moveItem: source to: destination])
+  if ([self moveOrRelinkItem: source to: destination])
     {
-      [self noteDone: filename from: source to: destination];
+      [self noteDone: name from: source to: destination];
     }
-  else
-    {
-      /* check for broken symlink */
-      NSDictionary *attributes = [fm fileAttributesAtPath: source traverseLink: NO];
-  
-      if (attributes && ([attributes fileType] == NSFileTypeSymbolicLink)
-	  && ([fm fileExistsAtPath: source] == NO)) {
-	if ([fm copyPath: source toPath: destination handler: self]
-	    && [fm removeFileAtPath: source handler: self]) {
-	  [self noteDone: filename from: source to: destination];
-	}
-      }
-    }
-  
-  [files removeObject: fileinfo];
-  RELEASE (fileinfo);	
-
   [self finishSingle];
 }
 
 - (void)doNewFolder
 {
-  GET_FILENAME;  
+  NSString *name = [self takeOnlyFile];
+  NSString *dirpath = [destination stringByAppendingPathComponent: name];
 
-  NSString *dirpath = [destination stringByAppendingPathComponent: filename];
-
-  if ([fm createDirectoryAtPath: dirpath attributes: nil]) {
-    [self noteDone: filename from: nil to: dirpath];
-  }
-  [files removeObject: fileinfo];	
-  RELEASE (fileinfo);
-
+  if ([fm createDirectoryAtPath: dirpath attributes: nil])
+    {
+      [self noteDone: name from: nil to: dirpath];
+    }
   [self finishSingle];
 }
 
 - (void)doNewFile
 {
-  GET_FILENAME;  
+  NSString *name = [self takeOnlyFile];
 
-  if ([fm createFileAtPath: [destination stringByAppendingPathComponent: filename]
-		  contents: nil
-                attributes: nil]) {
-    [self noteProcessed: filename original: filename];
-  }
-  [files removeObject: fileinfo];	
-  RELEASE (fileinfo);
-  
+  if ([fm createFileAtPath: [destination stringByAppendingPathComponent: name]
+                  contents: nil
+                attributes: nil])
+    {
+      [self noteProcessed: name original: name];
+    }
   [self finishSingle];
 }
 
 - (void)doTrash
 {
-  NSString *srcpath;
-  NSString *destpath;
-  NSString *newname;
+  [self eachFile: @selector(trashNamed:) replacing: NO];
+}
 
-  while (1)
+/* Under a name of its own when the trash already holds one by that name. */
+- (BOOL)trashNamed:(NSString *)name
+{
+  NSString *srcpath = [source stringByAppendingPathComponent: name];
+  NSString *newname = name;
+  NSString *destpath = [destination stringByAppendingPathComponent: name];
+
+  if ([fm fileExistsAtPath: destpath])
     {
-      CHECK_DONE;      
-      GET_FILENAME;  
-      
-    newname = [NSString stringWithString: filename];
-    srcpath = [source stringByAppendingPathComponent: filename];
-    destpath = [destination stringByAppendingPathComponent: newname];
-    
-    if ([fm fileExistsAtPath: destpath]) {
-      newname = [FileOpInfo nameForCopyOfName: filename inDirectory: destination];
+      newname = [FileOpInfo nameForCopyOfName: name inDirectory: destination];
       destpath = [destination stringByAppendingPathComponent: newname];
     }
-
-	  if ([self moveItem: srcpath to: destpath]) {
-      [self noteDone: newname from: srcpath to: destpath];
-    } else {
-      /* check for broken symlink */
-      NSDictionary *attributes = [fm fileAttributesAtPath: srcpath traverseLink: NO];
-    
-      if (attributes && ([attributes fileType] == NSFileTypeSymbolicLink)
-                                  && ([fm fileExistsAtPath: srcpath] == NO)) {
-        if ([fm copyPath: srcpath toPath: destpath handler: self]
-                          && [fm removeFileAtPath: srcpath handler: self]) {
-          [self noteDone: newname from: srcpath to: destpath];
-        }
-      }
+  if ([self moveOrRelinkItem: srcpath to: destpath] == NO)
+    {
+      return NO;
     }
-    
-	  [files removeObject: fileinfo];	 
-    RELEASE (fileinfo);  
-  }
-
-  [self finishBatch];
+  [self noteDone: newname from: srcpath to: destpath];
+  return YES;
 }
 
 /* Copying and moving go through GWMetadataCopier because NSFileManager

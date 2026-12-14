@@ -315,8 +315,6 @@ typedef enum {
   /* The name each entry of procfiles came from, at the same index. */
   NSMutableArray *procorigfiles;
   NSMutableArray *doneitems;
-  NSDictionary *fileinfo;
-  NSString *filename;
   double fcount;
   BOOL canupdate;
   BOOL samename;
