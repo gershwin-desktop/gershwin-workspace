@@ -5,7 +5,6 @@
  */
 
 #import "GWApplicationRegistry.h"
-#import "GWToolPath.h"
 
 /* A folder of new applications shows them one icon at a time; waiting
  * this long after the last one rebuilds the list once for all of them. */
@@ -68,12 +67,15 @@ static NSDate *applicationDate(NSString *path)
 }
 
 - (instancetype)initWithListPath:(NSString *)listPath
+                    servicesTool:(NSString *)toolPath
 {
   self = [super init];
   if (self)
     {
       _listPath = [listPath copy];
+      _toolPath = [toolPath copy];
       _noted = [NSMutableDictionary new];
+      _missingNoted = [NSMutableSet new];
     }
   return self;
 }
@@ -85,9 +87,12 @@ static NSDate *applicationDate(NSString *path)
   [_debounceTimer release];
   [_runningTask release];
   [_listPath release];
+  [_toolPath release];
   [_listDate release];
+  [_listedApplications release];
   [_listedPaths release];
   [_noted release];
+  [_missingNoted release];
   [super dealloc];
 }
 
@@ -95,10 +100,11 @@ static NSDate *applicationDate(NSString *path)
 - (void)readListIfChanged
 {
   NSDate *date = modificationDate(_listPath);
+  NSMutableDictionary *applications;
   NSMutableSet *paths;
   NSDictionary *list;
   NSEnumerator *e;
-  id value;
+  NSString *name;
 
   if (date == nil || [date isEqual: _listDate])
     {
@@ -107,18 +113,26 @@ static NSDate *applicationDate(NSString *path)
   list = [NSDeserializer deserializePropertyListFromData:
                            [NSData dataWithContentsOfFile: _listPath]
                                        mutableContainers: NO];
+  applications = [NSMutableDictionary dictionary];
   paths = [NSMutableSet set];
-  e = [list objectEnumerator];
-  while ((value = [e nextObject]) != nil)
+  e = [list keyEnumerator];
+  while ((name = [e nextObject]) != nil)
     {
+      id value = [list objectForKey: name];
+
       /* Application paths; the maps of extensions and schemes are not. */
       if ([value isKindOfClass: [NSString class]])
         {
+          [applications setObject: value forKey: name];
           [paths addObject: [value stringByStandardizingPath]];
         }
     }
   ASSIGN (_listDate, date);
+  ASSIGN (_listedApplications, applications);
   ASSIGN (_listedPaths, paths);
+  /* A new list may still name a gone application, if make_services
+   * failed: that is worth one more rebuild, not one per menu. */
+  [_missingNoted removeAllObjects];
 }
 
 - (BOOL)needsRegistering:(NSString *)appPath
@@ -155,7 +169,43 @@ static NSDate *applicationDate(NSString *path)
       return NO;
     }
   [_noted setObject: date forKey: path];
+  [self scheduleRebuild];
+  return YES;
+}
 
+- (NSArray *)presentApplications:(NSArray *)appNames
+{
+  NSMutableArray *present = [NSMutableArray array];
+  NSFileManager *fm = [NSFileManager defaultManager];
+  BOOL missing = NO;
+  NSEnumerator *e = [appNames objectEnumerator];
+  NSString *name;
+
+  [self readListIfChanged];
+  while ((name = [e nextObject]) != nil)
+    {
+      NSString *path = [_listedApplications objectForKey: name];
+
+      if (path != nil && [fm fileExistsAtPath: path] == NO)
+        {
+          if ([_missingNoted containsObject: path] == NO)
+            {
+              [_missingNoted addObject: path];
+              missing = YES;
+            }
+          continue;
+        }
+      [present addObject: name];
+    }
+  if (missing)
+    {
+      [self scheduleRebuild];
+    }
+  return present;
+}
+
+- (void)scheduleRebuild
+{
   [_debounceTimer invalidate];
   [_debounceTimer release];
   _updatePending = YES;
@@ -164,7 +214,6 @@ static NSDate *applicationDate(NSString *path)
                                                    selector: @selector(debounceTimerFired:)
                                                    userInfo: nil
                                                     repeats: NO] retain];
-  return YES;
 }
 
 - (BOOL)isUpdatePending
@@ -174,19 +223,16 @@ static NSDate *applicationDate(NSString *path)
 
 - (void)debounceTimerFired:(NSTimer *)timer
 {
-  NSString *tool;
-
   [_debounceTimer release];
   _debounceTimer = nil;
   _updatePending = NO;
 
-  tool = GWPathOfTool(@"make_services");
-  if (tool == nil)
+  if (_toolPath == nil)
     {
       NSLog(@"GWApplicationRegistry: make_services not found, the application list stays as it is");
       return;
     }
-  [self rebuildWithTool: tool];
+  [self rebuildWithTool: _toolPath];
 }
 
 - (void)rebuildWithTool:(NSString *)toolPath

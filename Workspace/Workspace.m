@@ -777,7 +777,8 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
    * Open With without logging out: it is registered once it was shown or
    * launched, with no folder watched for it. */
   applicationRegistry = [[GWApplicationRegistry alloc]
-                          initWithListPath: [GWApplicationRegistry defaultListPath]];
+                          initWithListPath: [GWApplicationRegistry defaultListPath]
+                              servicesTool: GWPathOfTool(@"make_services")];
   [[NSNotificationCenter defaultCenter] addObserver: self
                                            selector: @selector(applicationShown:)
                                                name: FSNApplicationShownNotification
@@ -3047,7 +3048,10 @@ static NSString *GWOpenWithKey(NSArray *paths)
   NSMenuItem *item;
 
   if (key != nil) {
-    e = [[[[NSWorkspace sharedWorkspace] infoForExtension: key] allKeys] objectEnumerator];
+    /* Applications deleted since the list was written are left out. */
+    e = [[applicationRegistry presentApplications:
+            [[[NSWorkspace sharedWorkspace] infoForExtension: key] allKeys]]
+          objectEnumerator];
     while ((app = [e nextObject]) != nil) {
       item = [NSMenuItem new];
 

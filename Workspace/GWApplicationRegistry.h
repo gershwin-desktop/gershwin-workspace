@@ -12,14 +12,19 @@
  * shows or Workspace launches is registered when the list does not know
  * it yet or its Info.plist changed since the list was written. The list
  * is then rebuilt once and every running application is told to read it
- * again, so Open With and document icons know the application.
+ * again, so Open With and document icons know the application. An
+ * application deleted since is left out of a menu that is about to open,
+ * and the list is rebuilt without it.
  */
 @interface GWApplicationRegistry : NSObject
 {
   NSString *_listPath;
+  NSString *_toolPath;
   NSDate *_listDate;
+  NSDictionary *_listedApplications;
   NSSet *_listedPaths;
   NSMutableDictionary *_noted;
+  NSMutableSet *_missingNoted;
   NSTimer *_debounceTimer;
   BOOL _updatePending;
   NSTask *_runningTask;
@@ -29,7 +34,9 @@
 /** The list make_services writes for this user. */
 + (NSString *)defaultListPath;
 
-- (instancetype)initWithListPath:(NSString *)listPath;
+/** toolPath is make_services, run to rebuild the list at listPath. */
+- (instancetype)initWithListPath:(NSString *)listPath
+                    servicesTool:(NSString *)toolPath;
 
 /**
  * YES when the application at appPath (a bundle or an AppImage) is not in
@@ -43,6 +50,13 @@
  * not already asked for in its present state; returns YES then.
  */
 - (BOOL)noteApplicationAtPath:(NSString *)appPath;
+
+/**
+ * appNames ("Name.app", as NSWorkspace lists them for a file type) without
+ * those the list names at a path where nothing is any more. When one is
+ * gone the list is rebuilt, once per state of the list.
+ */
+- (NSArray *)presentApplications:(NSArray *)appNames;
 
 - (BOOL)isUpdatePending;
 

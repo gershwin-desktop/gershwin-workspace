@@ -85,7 +85,9 @@ int main(void)
   GWApplicationRegistry *registry;
   ListeningRegistry *listening;
   NSString *tool;
+  NSString *quiet;
   NSString *runs;
+  NSArray *present;
   NSDate *start;
 
   [NSApplication sharedApplication];
@@ -110,7 +112,8 @@ int main(void)
                 objectAtIndex:0] stringByAppendingPathComponent:@"Services/.GNUstepAppList"],
              "the list is the one make_services writes for the user");
 
-  registry = [[[GWApplicationRegistry alloc] initWithListPath:list] autorelease];
+  quiet = writeTool(dir, @"make_services_quiet", 0);
+  registry = [[[GWApplicationRegistry alloc] initWithListPath:list servicesTool:quiet] autorelease];
   PASS([registry needsRegistering:known] == NO,
        "an application the list knows needs nothing");
   PASS([registry needsRegistering:unknown],
@@ -128,7 +131,27 @@ int main(void)
   PASS([registry noteApplicationAtPath:unknown] == NO,
        "seeing it again asks for nothing more, even if the list still lacks it");
 
-  listening = [[[ListeningRegistry alloc] initWithListPath:list] autorelease];
+  /* A deleted application leaves the menus the moment one opens. */
+  [[NSSerializer serializePropertyList:
+    [NSDictionary dictionaryWithObjectsAndKeys:
+      known, @"Known.app",
+      [dir stringByAppendingPathComponent:@"Gone.app"], @"Gone.app", nil]]
+    writeToFile:list atomically:NO];
+  setAge(list, 20);
+  registry = [[[GWApplicationRegistry alloc] initWithListPath:list servicesTool:quiet] autorelease];
+  present = [registry presentApplications:
+    [NSArray arrayWithObjects:@"Known.app", @"Gone.app", @"Other.app", nil]];
+  PASS_EQUAL(present, ([NSArray arrayWithObjects:@"Known.app", @"Other.app", nil]),
+             "an application the list names but that is gone is left out");
+  PASS([registry isUpdatePending], "and the list is rebuilt without it");
+  listening = [[[ListeningRegistry alloc] initWithListPath:list servicesTool:quiet] autorelease];
+  [listening presentApplications:[NSArray arrayWithObject:@"Gone.app"]];
+  PASS(waitFor(listening), "the rebuild is announced");
+  PASS([[listening presentApplications:[NSArray arrayWithObject:@"Gone.app"]] count] == 0
+         && [listening isUpdatePending] == NO,
+       "while the list still names it, opening another menu asks for no more rebuilds");
+
+  listening = [[[ListeningRegistry alloc] initWithListPath:list servicesTool:quiet] autorelease];
   tool = writeTool(dir, @"make_services", 0);
   start = [NSDate date];
   [listening rebuildWithTool:tool];
@@ -136,13 +159,13 @@ int main(void)
   PASS(listening->announced == NO, "nothing is announced before the list is written");
   PASS(waitFor(listening), "the new list is announced once it is written");
 
-  listening = [[[ListeningRegistry alloc] initWithListPath:list] autorelease];
+  listening = [[[ListeningRegistry alloc] initWithListPath:list servicesTool:quiet] autorelease];
   [listening rebuildWithTool:writeTool(dir, @"make_services_fails", 1)];
   PASS(waitFor(listening) == NO, "a failed rebuild announces nothing");
 
   /* make_services can take a while: applications seen meanwhile must not
    * start more copies of it, yet the list must still end up knowing them. */
-  listening = [[[ListeningRegistry alloc] initWithListPath:list] autorelease];
+  listening = [[[ListeningRegistry alloc] initWithListPath:list servicesTool:quiet] autorelease];
   runs = [dir stringByAppendingPathComponent:@"runs"];
   tool = [dir stringByAppendingPathComponent:@"make_services_slow"];
   [[NSString stringWithFormat:@"#!/bin/sh\necho start >> '%@'\nsleep 1\necho end >> '%@'\n",
