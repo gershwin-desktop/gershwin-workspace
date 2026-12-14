@@ -135,24 +135,10 @@ static NSString *nibName = @"MDKAttributeView";
 
 - (void)attributesDidChange:(NSArray *)attributes
 {
-  unsigned i;
-  
   [popUp removeAllItems];
-  [usedAttributesNames removeAllObjects];
-  
-  for (i = 0; i < [attributes count]; i++) {
-    MDKAttribute *attr = [attributes objectAtIndex: i];
-
-    if ([attr inUse] && (attr != attribute)) {
-      [usedAttributesNames addObject: [attr name]];
-    }
-
-    [popUp addItemWithTitle: [attr menuName]];
-  }
-
+  [popUp addItemsWithTitles: [attributes valueForKey: @"menuName"]];
   [popUp addItemWithTitle: otherstr];
-  [[popUp menu] update];
-  [popUp selectItemWithTitle: [attribute menuName]];  
+  [self updateMenuForAttributes: attributes];
 }
 
 - (void)setAddEnabled:(BOOL)value
