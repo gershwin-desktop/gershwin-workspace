@@ -20,7 +20,7 @@ NSArray *DBKDaemonRelaunchArguments(NSArray *processArguments)
   return args;
 }
 
-void DBKBecomeDaemon(const char *name)
+static void becomeDaemon(const char *name)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   NSProcessInfo *info = [NSProcessInfo processInfo];
@@ -47,6 +47,24 @@ void DBKBecomeDaemon(const char *name)
   NS_ENDHANDLER
   /* The launching process always ends here; the relaunched one carries on. */
   exit(EXIT_FAILURE);
+}
+
+void DBKRunDaemon(const char *name, Class daemonClass)
+{
+  NSAutoreleasePool *pool;
+  id daemon;
+
+  becomeDaemon(name);
+  pool = [NSAutoreleasePool new];
+  daemon = [daemonClass new];
+  [pool release];
+  if (daemon != nil)
+    {
+      pool = [NSAutoreleasePool new];
+      [[NSRunLoop currentRunLoop] run];
+      [pool release];
+    }
+  exit(EXIT_SUCCESS);
 }
 
 static id rootProxyOfDaemon(NSString *name)

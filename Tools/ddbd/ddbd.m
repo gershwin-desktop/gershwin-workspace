@@ -72,6 +72,7 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     NSString *basepath;
     BOOL isdir;
     
+    auto_stop = [[[NSProcessInfo processInfo] arguments] containsObject: @"--auto"];
     fm = [NSFileManager defaultManager];
     
     basepath = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) lastObject];
@@ -327,20 +328,6 @@ NSString *removePrefix(NSString *path, NSString *prefix)
 
 int main(int argc, char** argv)
 {
-  NSAutoreleasePool *pool;
-  DDBd *daemon;
-
-  DBKBecomeDaemon("ddbd");
-  pool = [NSAutoreleasePool new];
-  auto_stop = [[[NSProcessInfo processInfo] arguments] containsObject: @"--auto"];
-  daemon = [[DDBd alloc] init];
-  [pool release];
-  if (daemon != nil)
-    {
-      pool = [NSAutoreleasePool new];
-      [[NSRunLoop currentRunLoop] run];
-      [pool release];
-    }
-  exit(EXIT_SUCCESS);
+  DBKRunDaemon("ddbd", [DDBd class]);
 }
 

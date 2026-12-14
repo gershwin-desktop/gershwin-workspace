@@ -14,10 +14,12 @@
  * --daemon, or nil when it already runs as the daemon. */
 NSArray *DBKDaemonRelaunchArguments(NSArray *processArguments);
 
-/* Called first in main: unless this process already is the daemon, it
- * relaunches the tool detached and exits.  `name` names the tool in the
- * message printed when the relaunch fails. */
-void DBKBecomeDaemon(const char *name);
+/* The whole of a background tool's main: unless this process already is
+ * the daemon, it relaunches the tool detached and exits.  The daemon makes
+ * its one instance of daemonClass and serves it from the run loop; it exits
+ * when the instance cannot be made.  `name` names the tool in the message
+ * printed when the relaunch fails. */
+void DBKRunDaemon(const char *name, Class daemonClass) __attribute__((noreturn));
 
 /* The root proxy of the daemon registered as `name`.  When none runs, the
  * tool of that name is launched with `arguments` and waited for up to four

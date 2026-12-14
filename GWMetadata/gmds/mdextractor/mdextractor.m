@@ -152,6 +152,8 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
 
 - (id)init
 {
+  /* The extractors read documents and pictures through AppKit. */
+  [NSApplication sharedApplication];
   self = [super init];
   
   if (self) {
@@ -1515,21 +1517,7 @@ do { \
 
 int main(int argc, char** argv)
 {
-  NSAutoreleasePool *pool;
-  GMDSExtractor *daemon;
-
-  DBKBecomeDaemon("mdextractor");
-  pool = [NSAutoreleasePool new];
-  [NSApplication sharedApplication];
-  daemon = [GMDSExtractor new];
-  [pool release];
-  if (daemon != nil)
-    {
-      pool = [NSAutoreleasePool new];
-      [[NSRunLoop currentRunLoop] run];
-      [pool release];
-    }
-  exit(EXIT_SUCCESS);
+  DBKRunDaemon("mdextractor", [GMDSExtractor class]);
 }
 
 

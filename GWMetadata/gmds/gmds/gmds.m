@@ -526,19 +526,6 @@ static void attribute_score(sqlite3_context *context, int argc, sqlite3_value **
 
 int main(int argc, char** argv)
 {
-  NSAutoreleasePool *pool;
-  GMDS *daemon;
-
-  DBKBecomeDaemon("gmds");
-  pool = [NSAutoreleasePool new];
-  daemon = [[GMDS alloc] init];
-  [pool release];
-  if (daemon != nil)
-    {
-      pool = [NSAutoreleasePool new];
-      [[NSRunLoop currentRunLoop] run];
-      [pool release];
-    }
-  exit(EXIT_SUCCESS);
+  DBKRunDaemon("gmds", [GMDS class]);
 }
 

@@ -52,6 +52,7 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
   
   if (self)
     {
+      auto_stop = [[[NSProcessInfo processInfo] arguments] containsObject: @"--auto"];
       client = nil;
       conn = nil;
       wpaths = [[NSCountedSet alloc] initWithCapacity: 1];
@@ -538,20 +539,6 @@ static inline BOOL isDotFile(NSString *path)
 
 int main(int argc, char** argv)
 {
-  NSAutoreleasePool *pool;
-  FSWatcher *daemon;
-
-  DBKBecomeDaemon("fswatcher");
-  pool = [NSAutoreleasePool new];
-  auto_stop = [[[NSProcessInfo processInfo] arguments] containsObject: @"--auto"];
-  daemon = [[FSWatcher alloc] init];
-  [pool release];
-  if (daemon != nil)
-    {
-      pool = [NSAutoreleasePool new];
-      [[NSRunLoop currentRunLoop] run];
-      [pool release];
-    }
-  exit(EXIT_SUCCESS);
+  DBKRunDaemon("fswatcher", [FSWatcher class]);
 }
 
