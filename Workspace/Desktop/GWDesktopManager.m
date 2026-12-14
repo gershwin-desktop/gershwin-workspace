@@ -123,17 +123,7 @@ NSString * const GWDockSettingsDidChangeNotification =
 
     [self setReservedFrames];
     
-    usexbundle = [defaults boolForKey: @"xbundle"];
-
-    if (usexbundle) {
-      window = [self loadXWinBundle];
-      [window retain];
-    }
-
-    if (window == nil) {
-      usexbundle = NO;
-      window = [GWDesktopWindow new];
-    }
+    window = [GWDesktopWindow new];
 
     [window setDelegate: self];
 
@@ -388,73 +378,14 @@ NSString * const GWDockSettingsDidChangeNotification =
 
 - (void)setUsesXBundle:(BOOL)value
 {
+  /* The omnipresent desktop window bundle is no longer built, so the choice
+   * is only remembered for this session and the window stays as it is. */
   usexbundle = value;
-  
-  if ([self isActive]) { 
-    id window = nil;  
-    BOOL changed = NO;
-    
-    if (usexbundle) {
-      if ([win isKindOfClass: [GWDesktopWindow class]]) {
-        window = [self loadXWinBundle];
-        changed = (window != nil);
-      }
-    } else {
-      if ([win isKindOfClass: [GWDesktopWindow class]] == NO) {
-        window = [GWDesktopWindow new];
-        changed = YES;
-      }
-    }
-    
-    if (changed) {
-      RETAIN (desktopView);
-      [desktopView removeFromSuperview];
-
-      [win close];
-      DESTROY (win);
-      
-      [window setDelegate: self];
-      [(NSWindow *)window setContentView: desktopView];
-      RELEASE (desktopView);
-
-      win = RETAIN (window);
-      RELEASE (window);
-      
-      [win activate];
-    }
-  }
 }
 
 - (BOOL)usesXBundle
 {
   return usexbundle;
-}
-
-- (id)loadXWinBundle
-{
-  NSEnumerator	*enumerator;
-  NSString *bpath;
-  NSBundle *bundle;
-  
-  enumerator = [NSSearchPathForDirectoriesInDomains
-    (NSLibraryDirectory, NSAllDomainsMask, YES) objectEnumerator];
-  while ((bpath = [enumerator nextObject]) != nil)
-    {
-      bpath = [bpath stringByAppendingPathComponent: @"Bundles"];
-      bpath = [bpath stringByAppendingPathComponent: @"XDesktopWindow.bundle"];
-
-      bundle = [NSBundle bundleWithPath: bpath];
-  
-      if (bundle) {
-        id pC;
-
-        pC = [[[bundle principalClass] alloc] init];
-        [pC autorelease];
-	return pC;
-      }
-    }
-
-  return nil;
 }
 
 - (BOOL)hasWindow:(id)awindow

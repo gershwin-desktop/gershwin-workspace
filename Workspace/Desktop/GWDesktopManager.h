@@ -93,7 +93,6 @@ extern NSString * const GWDockSettingsDidChangeNotification;
 
 - (BOOL)usesXBundle;
 
-- (id)loadXWinBundle;
 
 - (BOOL)hasWindow:(id)awindow;
 

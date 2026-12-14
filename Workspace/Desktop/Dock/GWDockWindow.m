@@ -130,8 +130,7 @@
   /*
    * Set X11 EWMH properties after the window is mapped so the window
    * manager sees them and treats this as a DOCK window (dock layer,
-   * on all desktops, etc.).  This follows the same pattern used by
-   * XDesktopWindow for its X11 property setup.
+   * on all desktops, etc.).
    */
   [self updateX11DockProperties];
   [self updateX11Strut];
