@@ -77,6 +77,7 @@ int main(void)
   ItemsDelegate *closingDelegate;
   ItemsDelegate *openingDelegate;
   NSToolbar *opening;
+  NSWindow *closing;
 
   [NSApplication sharedApplication];
   toolbar = [[[NSToolbar alloc] initWithIdentifier:@"t_GWCloseAnimationHold"] autorelease];
@@ -117,16 +118,16 @@ int main(void)
   closingDelegate = [ItemsDelegate new];
   toolbar = [[NSToolbar alloc] initWithIdentifier:@"t_GWCloseAnimationHold"];
   [toolbar setDelegate:closingDelegate];
-  window = [[NSWindow alloc] initWithContentRect:NSMakeRect(100, 100, 300, 200)
-                                       styleMask:NSTitledWindowMask | NSClosableWindowMask
-                                         backing:NSBackingStoreBuffered
-                                           defer:NO];
-  [window setReleasedWhenClosed:NO];
-  [window setToolbar:toolbar];
-  [window orderFront:nil];
-  GWHoldWindowThroughCloseAnimation(window);
-  [window close];
-  [window release];
+  closing = [[NSWindow alloc] initWithContentRect:NSMakeRect(100, 100, 300, 200)
+                                        styleMask:NSTitledWindowMask | NSClosableWindowMask
+                                          backing:NSBackingStoreBuffered
+                                            defer:NO];
+  [closing setReleasedWhenClosed:NO];
+  [closing setToolbar:toolbar];
+  [closing orderFront:nil];
+  GWHoldWindowThroughCloseAnimation(closing);
+  [closing close];
+  [closing release];
   [toolbar release];
   [closingDelegate release];
   runFor(0.1);
