@@ -340,29 +340,10 @@
     * Beeing "spatial", we always set the selection in the browser
     */      
     if (showsel || ([nodeView isSingleNode] == NO)) {
-      defEntry = [viewerPrefs objectForKey: @"lastselection"];
-    
-      if (defEntry) {
-        NSFileManager *fm = [NSFileManager defaultManager];
-        NSMutableArray *selection = [defEntry mutableCopy];
-        int count = [selection count];
-        int i;
+      NSArray *selection = [self storedSelection];
 
-        for (i = 0; i < count; i++) {
-          NSString *s = [selection objectAtIndex: i];
-
-          if ([fm fileExistsAtPath: s] == NO){
-            [selection removeObject: s];
-            count--;
-            i--;
-          }
-        }
-
-        if ([selection count]) {
-          [nodeView selectRepsOfPaths: selection];
-        }
-
-        RELEASE (selection);
+      if ([selection count]) {
+        [nodeView selectRepsOfPaths: selection];
       }
     }
 

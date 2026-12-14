@@ -391,43 +391,19 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
       }
     
     if (showsel) {
-      defEntry = [viewerPrefs objectForKey: @"lastselection"];
-    
-      if (defEntry) {
-        NSFileManager *fm = [NSFileManager defaultManager];
-        NSMutableArray *selection = [defEntry mutableCopy];
-        int count = [selection count];
-        int i;
+      NSArray *selection = [self storedSelection];
 
-        for (i = 0; i < count; i++) {
-          NSString *s = [selection objectAtIndex: i];
+      if ([selection count] && [nodeView isSingleNode]) {
+        NSString *base = [selection objectAtIndex: 0];
+        FSNode *basenode = [FSNode nodeWithPath: base];
 
-          if ([fm fileExistsAtPath: s] == NO) {
-            [selection removeObject: s];
-            count--;
-            i--;
-          }
+        if (([basenode isDirectory] == NO) || [basenode isPackage]) {
+          basenode = [FSNode nodeWithPath: [base stringByDeletingLastPathComponent]];
         }
-
-        if ([selection count]) {
-          if ([nodeView isSingleNode]) {
-            NSString *base = [selection objectAtIndex: 0];
-            FSNode *basenode = [FSNode nodeWithPath: base];
-          
-            if (([basenode isDirectory] == NO) || [basenode isPackage]) {
-              base = [base stringByDeletingLastPathComponent];
-              basenode = [FSNode nodeWithPath: base];
-            }
-            
-            [nodeView showContentsOfNode: basenode];
-            [nodeView selectRepsOfPaths: selection];
-          
-          } else {
-            [nodeView selectRepsOfPaths: selection];
-          }
-        }
-
-        RELEASE (selection);
+        [nodeView showContentsOfNode: basenode];
+      }
+      if ([selection count]) {
+        [nodeView selectRepsOfPaths: selection];
       }
     }
         

@@ -218,6 +218,9 @@ typedef enum
 - (BOOL)windowShouldClose:(id)sender;
 - (void)windowWillMiniaturize:(NSNotification *)aNotification;
 
+/* The selection stored when the window last closed, without the items
+ * that have gone since. */
+- (NSArray *)storedSelection;
 /* Places the window at a content rect: roughly now, before it is mapped,
  * and exactly once the window manager has framed it (see activate). */
 - (void)setPendingRestoreFrame:(NSRect)content;

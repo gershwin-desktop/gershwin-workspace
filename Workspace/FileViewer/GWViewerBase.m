@@ -858,6 +858,19 @@ static BOOL hasLastExtents = NO;
   [vwrwin setMiniwindowTitle: [baseNode name]];
 }
 
+- (NSArray *)storedSelection
+{
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSMutableArray *selection = [NSMutableArray array];
+
+  for (NSString *path in [viewerPrefs objectForKey: @"lastselection"]) {
+    if ([fm fileExistsAtPath: path]) {
+      [selection addObject: path];
+    }
+  }
+  return selection;
+}
+
 - (void)setPendingRestoreFrame:(NSRect)content
 {
   pendingRestoreFrame = content;
