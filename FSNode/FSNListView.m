@@ -3355,9 +3355,13 @@ shouldEditTableColumn:(NSTableColumn *)aTableColumn
 
 - (void)selectRepsOfSubnodes:(NSArray *)nodes
 {
+  /* Looked up by hash: a window switched to a list with thousands of
+   * items selected went through all of them for every row. */
+  NSSet *wanted = [NSSet setWithArray: nodes];
+
   [self selectRows: [nodeReps indexesOfObjectsPassingTest:
                                 ^BOOL(id rep, NSUInteger i, BOOL *stop) {
-                                  return [nodes containsObject: [rep node]];
+                                  return [wanted containsObject: [rep node]];
                                 }]];
 }
 
