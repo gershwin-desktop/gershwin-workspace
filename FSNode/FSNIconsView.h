@@ -182,10 +182,6 @@ extern const int FSNMaxLabelTextSize;
 - (void)setWrapsLabels:(BOOL)flag;
 - (BOOL)wrapsLabels;
 
-/* Gives an icon made after these options were set the view's options; for
- * subclasses that make their icons themselves. */
-- (void)applyOptionsToIcon:(FSNIcon *)icon;
-
 /* Show Icon Preview: image files drawn as a thumbnail, on by default. */
 - (void)setShowsIconPreview:(BOOL)flag;
 - (BOOL)showsIconPreview;
@@ -377,6 +373,14 @@ extern const int FSNMaxLabelTextSize;
 
 
 @interface FSNIconsView (NodeRepContainer) <FSNodeRepContainer>
+
+/* The class of the icons this view shows its items with; subclasses whose
+ * icons look or behave differently return their own. */
+- (Class)iconClass;
+
+/* A new icon of iconClass for anode, in the view's options; the caller owns
+ * it. */
+- (FSNIcon *)newIconForNode:(FSNode *)anode;
 
 /* Selects the items a file operation brought into the folder shown. */
 - (void)selectItemsBroughtInBy:(NSDictionary *)opinfo;

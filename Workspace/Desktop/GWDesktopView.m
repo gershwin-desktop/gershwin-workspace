@@ -1219,19 +1219,8 @@ static CGFloat desktopScaleFactor(void)
 
   for (i = 0; i < [subNodes count]; i++)
     {
-      FSNode *subnode = [subNodes objectAtIndex: i];
-      GWDesktopIcon *icon = [[GWDesktopIcon alloc] initForNode: subnode
-						  nodeInfoType: infoType
-						  extendedType: extInfoType
-						      iconSize: iconSize
-						  iconPosition: iconPosition
-						     labelFont: labelFont
-						     textColor: textColor
-						     gridIndex: NSNotFound
-						     dndSource: YES
-						     acceptDnd: YES
-						     slideBack: YES];
-      [self applyOptionsToIcon: icon];
+      FSNIcon *icon = [self newIconForNode: [subNodes objectAtIndex: i]];
+
       [unsorted addObject: icon];
       RELEASE (icon);
     }
@@ -1780,36 +1769,11 @@ static CGFloat desktopScaleFactor(void)
 }
 
 
-/* Override addRepForSubnode: to create GWDesktopIcon instances
- * (with proper label rendering and double-click handling) instead of
- * plain FSNIcon.  This is used when volume mount icons are added via
- * newVolumeMountedAtPath:, among others. */
-- (id)addRepForSubnode:(FSNode *)anode
+/* Desktop icons draw their labels for the background and open on a double
+ * click the Desktop's way. */
+- (Class)iconClass
 {
-  /* Never display internal metadata files */
-  NSString *fname = [anode name];
-  if ([FSNodeRep isInternalMetadataName: fname])
-    return nil;
-
-  CREATE_AUTORELEASE_POOL(arp);
-  GWDesktopIcon *icon = [[GWDesktopIcon alloc] initForNode: anode
-                                              nodeInfoType: infoType
-                                              extendedType: extInfoType
-                                                  iconSize: iconSize
-                                              iconPosition: iconPosition
-                                                 labelFont: labelFont
-                                                 textColor: textColor
-                                                 gridIndex: NSNotFound
-                                                 dndSource: YES
-                                                 acceptDnd: YES
-                                                 slideBack: YES];
-  [self applyOptionsToIcon: icon];
-  [icons addObject: icon];
-  [self addSubview: icon];
-  RELEASE (icon);
-  RELEASE (arp);
-
-  return icon;
+  return [GWDesktopIcon class];
 }
 
 @end

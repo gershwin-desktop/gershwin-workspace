@@ -2974,19 +2974,8 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
   for (i = 0; i < [subNodes count]; i++)
     {
-      FSNode *subnode = [subNodes objectAtIndex: i];
-      FSNIcon *icon = [[FSNIcon alloc] initForNode: subnode
-				      nodeInfoType: infoType
-				      extendedType: extInfoType
-					  iconSize: iconSize
-				      iconPosition: iconPosition
-					 labelFont: labelFont
-					 textColor: textColor
-					 gridIndex: -1
-					 dndSource: YES
-					 acceptDnd: YES
-					 slideBack: YES];
-      [self applyOptionsToIcon: icon];
+      FSNIcon *icon = [self newIconForNode: [subNodes objectAtIndex: i]];
+
       [icons addObject: icon];
       [self addSubview: icon];
       RELEASE (icon);
@@ -3531,6 +3520,28 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   return nil;
 }
 
+- (Class)iconClass
+{
+  return [FSNIcon class];
+}
+
+- (FSNIcon *)newIconForNode:(FSNode *)anode
+{
+  FSNIcon *icon = [[[self iconClass] alloc] initForNode: anode
+                                           nodeInfoType: infoType
+                                           extendedType: extInfoType
+                                               iconSize: iconSize
+                                           iconPosition: iconPosition
+                                              labelFont: labelFont
+                                              textColor: textColor
+                                              gridIndex: NSNotFound
+                                              dndSource: YES
+                                              acceptDnd: YES
+                                              slideBack: YES];
+  [self applyOptionsToIcon: icon];
+  return icon;
+}
+
 - (id)addRepForSubnode:(FSNode *)anode
 {
   /* Never display internal metadata files */
@@ -3538,23 +3549,11 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
   if ([FSNodeRep isInternalMetadataName: fname])
     return nil;
 
-  CREATE_AUTORELEASE_POOL(arp);
-  FSNIcon *icon = [[FSNIcon alloc] initForNode: anode
-                                  nodeInfoType: infoType
-                                  extendedType: extInfoType
-                                      iconSize: iconSize
-                                  iconPosition: iconPosition
-                                     labelFont: labelFont
-                                     textColor: textColor
-                                     gridIndex: -1
-                                     dndSource: YES
-                                     acceptDnd: YES
-                                     slideBack: YES];
-  [self applyOptionsToIcon: icon];
+  FSNIcon *icon = [self newIconForNode: anode];
+
   [icons addObject: icon];
   [self addSubview: icon];
   RELEASE (icon);
-  RELEASE (arp);
 
   /* Newly created/moved-in files: decorate through the loader (urgent -
    * it is a handful of items at most). */
