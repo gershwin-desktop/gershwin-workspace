@@ -108,6 +108,13 @@ NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings)
  * Alias record (issue #71). */
 NSString *FSNLinkDropOperation(void);
 
+/* The file operation a drop of items from sourceFolder runs for the
+ * negotiated drag operation: items out of the Trash are put back, a move
+ * moves, a link makes a link or an alias, anything else copies.  With no
+ * sourceFolder the items are never put back. */
+NSString *FSNFileOperationForDrop(NSString *sourceFolder, NSString *trashPath,
+                                  NSDragOperation op);
+
 /* YES while Command+Alternate are held - the "make alias" drop modifier. */
 BOOL FSNLinkDropCreatesAlias(void);
 

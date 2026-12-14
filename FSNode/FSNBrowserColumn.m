@@ -1481,28 +1481,7 @@ compareCellsForArrangement(id a, id b, void *context)
 
   trashPath = [desktopApp trashPath];
 
-  if ([source isEqual: trashPath])
-    {
-      operation = @"WorkspaceRecycleOutOperation";
-    }
-  else
-    {
-      switch (negotiatedDragOp)
-	{
-	  case NSDragOperationMove:
-	    operation = NSWorkspaceMoveOperation;
-	    break;
-	  case NSDragOperationCopy:
-	    operation = NSWorkspaceCopyOperation;
-	    break;
-	  case NSDragOperationLink:
-	    operation = FSNLinkDropOperation();
-	    break;
-	  default:
-	    operation = NSWorkspaceCopyOperation;
-	    break;
-	}
-    }
+  operation = FSNFileOperationForDrop(source, trashPath, negotiatedDragOp);
 
   files = [NSMutableArray array];
   for (i = 0; i < [sourcePaths count]; i++)
@@ -1666,28 +1645,7 @@ compareCellsForArrangement(id a, id b, void *context)
       source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
       trashPath = [desktopApp trashPath];
 
-      if ([source isEqual: trashPath])
-	{
-	  operation = @"WorkspaceRecycleOutOperation";
-	}
-      else
-	{
-	  switch (negotiatedDragOp)
-	    {
-	      case NSDragOperationMove:
-		operation = NSWorkspaceMoveOperation;
-		break;
-	      case NSDragOperationCopy:
-		operation = NSWorkspaceCopyOperation;
-		break;
-	      case NSDragOperationLink:
-		operation = FSNLinkDropOperation();
-		break;
-	      default:
-		operation = NSWorkspaceCopyOperation;
-		break;
-	    }
-	}
+      operation = FSNFileOperationForDrop(source, trashPath, negotiatedDragOp);
 
       files = [NSMutableArray arrayWithCapacity: 1];
       for(i = 0; i < [sourcePaths count]; i++)

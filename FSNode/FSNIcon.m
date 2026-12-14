@@ -81,21 +81,6 @@ static id <DesktopApplication> desktopApp = nil;
 
 static NSImage *branchImage;
 
-/* The file operation a negotiated drag operation stands for. */
-static NSString *FSNOperationForDragMask(NSDragOperation op)
-{
-  switch (op)
-    {
-      case NSDragOperationMove:
-	return NSWorkspaceMoveOperation;
-      case NSDragOperationLink:
-	return FSNLinkDropOperation();
-      case NSDragOperationCopy:
-      default:
-	return NSWorkspaceCopyOperation;
-    }
-}
-
 /* The rect grown to whole pixels of its window, whose base coordinates are
  * device pixels.  At a fractional scale factor a rect's edge can fall inside
  * a pixel, and a redraw clipped there blends that pixel row half old, half
@@ -2654,11 +2639,17 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   for (i = 0; i < [dragged count]; i++)
     [paths addObject: [[[dragged objectAtIndex: i] node] path]];
 
+  /* Icons of the same folder are never put back: the Trash is no source. */
   if ([[target node] isApplication])
-    [target openDroppedPaths: paths];
+    {
+      [target openDroppedPaths: paths];
+    }
   else
-    [target fileDroppedPaths: paths
-		   operation: FSNOperationForDragMask([self localDropOperationOnIcon: target])];
+    {
+      [target fileDroppedPaths: paths
+                     operation: FSNFileOperationForDrop(nil, nil,
+                                  [self localDropOperationOnIcon: target])];
+    }
 }
 
 /* Icons dropped into another window stay hidden while their files move
@@ -3685,14 +3676,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       source = [[sourcePaths objectAtIndex: 0] stringByDeletingLastPathComponent];
       trashPath = [desktopApp trashPath];
 
-      if ([source isEqual: trashPath])
-	{
-	  operation = @"WorkspaceRecycleOutOperation";
-	}
-      else
-	{
-	  operation = FSNOperationForDragMask(negotiatedDragOp);
-	}
+      operation = FSNFileOperationForDrop(source, trashPath, negotiatedDragOp);
 
       [self fileDroppedPaths: sourcePaths operation: operation];
     }

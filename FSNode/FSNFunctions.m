@@ -887,6 +887,24 @@ FSNLinkDropOperation(void)
   return NSWorkspaceLinkOperation;
 }
 
+NSString *
+FSNFileOperationForDrop(NSString *sourceFolder, NSString *trashPath, NSDragOperation op)
+{
+  if ([sourceFolder isEqual: trashPath])
+    {
+      return @"WorkspaceRecycleOutOperation";
+    }
+  switch (op)
+    {
+      case NSDragOperationMove:
+        return NSWorkspaceMoveOperation;
+      case NSDragOperationLink:
+        return FSNLinkDropOperation();
+      default:
+        return NSWorkspaceCopyOperation;
+    }
+}
+
 NSDragOperation dragOperationForCurrentModifierFlags(void)
 {
   return FSNDragOperationForModifierFlags(FSNCurrentModifierFlags());

@@ -55,6 +55,23 @@ int main(void)
          == NO,
        "files from outside never clash");
 
+  /* What the drop then does with them. */
+  PASS([FSNFileOperationForDrop(@"/home/u/.Trash", @"/home/u/.Trash", NSDragOperationMove)
+           isEqual:@"WorkspaceRecycleOutOperation"],
+       "items from the Trash are put back, whatever the drag");
+  PASS([FSNFileOperationForDrop(a, @"/home/u/.Trash", NSDragOperationMove)
+           isEqual:NSWorkspaceMoveOperation],
+       "a move moves");
+  PASS([FSNFileOperationForDrop(a, @"/home/u/.Trash", NSDragOperationCopy)
+           isEqual:NSWorkspaceCopyOperation],
+       "a copy copies");
+  PASS([FSNFileOperationForDrop(a, @"/home/u/.Trash", NSDragOperationGeneric)
+           isEqual:NSWorkspaceCopyOperation],
+       "and so does any other drag");
+  PASS([FSNFileOperationForDrop(a, @"/home/u/.Trash", NSDragOperationLink)
+           isEqual:FSNLinkDropOperation()],
+       "a link drag links");
+
   [fm removeFileAtPath:dir handler:nil];
   [arp release];
   return 0;

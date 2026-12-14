@@ -4217,19 +4217,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (NSString *)fileOperationForDropFromPath:(NSString *)source
 {
-  if ([source isEqual: [desktopApp trashPath]])
-    {
-      return @"WorkspaceRecycleOutOperation";
-    }
-  switch (negotiatedDragOp)
-    {
-      case NSDragOperationMove:
-        return NSWorkspaceMoveOperation;
-      case NSDragOperationLink:
-        return FSNLinkDropOperation();
-      default:
-        return NSWorkspaceCopyOperation;
-    }
+  return FSNFileOperationForDrop(source, [desktopApp trashPath], negotiatedDragOp);
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
