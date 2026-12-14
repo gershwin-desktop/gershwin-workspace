@@ -416,17 +416,18 @@ gs_xattr_list_for_path(const char *path, const char *prefix)
       ptr += len + 1;
     }
 
-  if (count > 0)
+  if (count == 0)
     {
-      list->entries = calloc(count, sizeof(gs_xattr_entry_t));
-      if (!list->entries)
-        {
-          free(buf);
-          free(list);
-          return NULL;
-        }
+      free(buf);
+      return list;
     }
-  list->count = 0;
+  list->entries = calloc(count, sizeof(gs_xattr_entry_t));
+  if (!list->entries)
+    {
+      free(buf);
+      free(list);
+      return NULL;
+    }
 
   /* Copy matching entries */
   ptr = buf;
