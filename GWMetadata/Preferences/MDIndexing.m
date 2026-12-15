@@ -134,7 +134,6 @@
 
     [suffixField setStringValue: @""];
     
-    pathsUnselReply = NSUnselectNow;
     searchResultsReply = NSUnselectNow;
     loaded = YES;
   
@@ -195,7 +194,7 @@
 
 - (NSPreferencePaneUnselectReply)shouldUnselect
 {
-  if ((pathsUnselReply == NSUnselectNow) 
+  if (MDIndexingEditsMayLeave(edits)
                 && (searchResultsReply == NSUnselectNow)) {
     return NSUnselectNow;  
   }
@@ -253,15 +252,12 @@
 
 - (IBAction)indexedButtAction:(id)sender
 {
-  NSPreferencePaneUnselectReply oldReply = pathsUnselReply;
   BOOL changed;
 
   if (sender == indexedAdd)
     {
       NSString *path;
 
-      /* The open panel must not let the pane be left half edited. */
-      pathsUnselReply = NSUnselectCancel;
       path = [self chooseNewPath];
       changed = [self addEntry: path
                        refusal: MDIndexingRefusalToIndex(path, indexedPaths, excludedPaths)
@@ -272,7 +268,7 @@
     {
       changed = [self removeSelectedEntryFrom: indexedPaths inMatrix: indexedMatrix];
     }
-  [self listEdited: changed previousReply: oldReply];
+  [self listEdited: changed];
 }
 
 - (void)excludedMatrixAction:(id)sender
@@ -282,14 +278,12 @@
 
 - (IBAction)excludedButtAction:(id)sender
 {
-  NSPreferencePaneUnselectReply oldReply = pathsUnselReply;
   BOOL changed;
 
   if (sender == excludedAdd)
     {
       NSString *path;
 
-      pathsUnselReply = NSUnselectCancel;
       path = [self chooseNewPath];
       changed = [self addEntry: path
                        refusal: MDIndexingRefusalToExclude(path, indexedPaths, excludedPaths)
@@ -300,7 +294,7 @@
     {
       changed = [self removeSelectedEntryFrom: excludedPaths inMatrix: excludedMatrix];
     }
-  [self listEdited: changed previousReply: oldReply];
+  [self listEdited: changed];
 }
 
 - (void)suffixMatrixAction:(id)sender
@@ -310,7 +304,6 @@
 
 - (IBAction)suffixButtAction:(id)sender
 {
-  NSPreferencePaneUnselectReply oldReply = pathsUnselReply;
   BOOL changed;
 
   if (sender == suffixAdd)
@@ -331,7 +324,7 @@
       changed = [self removeSelectedEntryFrom: excludedSuffixes inMatrix: suffixMatrix];
     }
   [suffixField setStringValue: @""];
-  [self listEdited: changed previousReply: oldReply];
+  [self listEdited: changed];
 }
 
 /* Adds entry to entries and as the matrix's last, selected row, unless
@@ -389,22 +382,29 @@
 }
 
 /* An edit the user may still revert or apply, and the pane may not be
- * left without; one that changed nothing leaves things as they were. */
-- (void)listEdited:(BOOL)changed previousReply:(NSPreferencePaneUnselectReply)oldReply
+ * left without; one that changed nothing leaves things as they were,
+ * a flipped switch included. */
+- (void)listEdited:(BOOL)changed
 {
-  pathsUnselReply = changed ? NSUnselectCancel : oldReply;
-  [revertButton setEnabled: (pathsUnselReply != NSUnselectNow)];
-  [applyButton setEnabled: (pathsUnselReply != NSUnselectNow)];
+  if (changed)
+    {
+      edits.listsEdited = YES;
+    }
+  [self updateEditButtons];
+}
+
+- (void)updateEditButtons
+{
+  BOOL unapplied = MDIndexingEditsUnapplied(edits);
+
+  [revertButton setEnabled: unapplied];
+  [applyButton setEnabled: unapplied];
 }
 
 - (IBAction)enableSwitchAction:(id)sender
 {
-  BOOL oldEnabled = indexingEnabled;
-
-  indexingEnabled = ([enableSwitch state] == NSOnState);
-
-  [revertButton setEnabled: (oldEnabled != indexingEnabled)];   
-  [applyButton setEnabled: (oldEnabled != indexingEnabled)];    
+  edits.enabled = ([enableSwitch state] == NSOnState);
+  [self updateEditButtons];
 }
 
 - (IBAction)revertButtAction:(id)sender
@@ -427,9 +427,8 @@
   [self showEntries: excludedPaths inMatrix: excludedMatrix removeButton: excludedRemove];
   [self showEntries: excludedSuffixes inMatrix: suffixMatrix removeButton: suffixRemove];
 
-  pathsUnselReply = NSUnselectNow;
-  [revertButton setEnabled: NO];   
-  [applyButton setEnabled: NO];
+  edits.listsEdited = NO;
+  [self updateEditButtons];
 }
 
 - (void)showEntries:(NSArray *)entries
@@ -454,9 +453,9 @@
 - (IBAction)applyButtAction:(id)sender
 {
   [self applyChanges];  
-  pathsUnselReply = NSUnselectNow; 
-  [revertButton setEnabled: NO];   
-  [applyButton setEnabled: NO];
+  edits.listsEdited = NO;
+  edits.savedEnabled = edits.enabled;
+  [self updateEditButtons];
 }
 
 - (NSString *)chooseNewPath
@@ -469,7 +468,10 @@
   [openPanel setCanChooseFiles: NO];
   [openPanel setCanChooseDirectories: YES];
 
+  /* The open panel must not let the pane be left half edited. */
+  edits.choosingPath = YES;
   result = [openPanel runModalForDirectory: nil file: nil types: nil];
+  edits.choosingPath = NO;
   
   if (result == NSOKButton) {
     return [openPanel filename];
@@ -771,8 +773,9 @@
   [excludedSuffixes addObjectsFromArray:
     DBKExcludedSuffixes([defaults arrayForKey: @"GSMetadataExcludedSuffixes"])];
 
-  indexingEnabled = [defaults boolForKey: @"GSMetadataIndexingEnabled"];
-  [enableSwitch setState: (indexingEnabled ? NSOnState : NSOffState)];
+  edits.enabled = [defaults boolForKey: @"GSMetadataIndexingEnabled"];
+  edits.savedEnabled = edits.enabled;
+  [enableSwitch setState: (edits.enabled ? NSOnState : NSOffState)];
 }
 
 - (void)applyChanges
@@ -789,7 +792,7 @@
   [domain setObject: indexedPaths forKey: @"GSMetadataIndexablePaths"];
   [domain setObject: excludedPaths forKey: @"GSMetadataExcludedPaths"];  
   [domain setObject: excludedSuffixes forKey: @"GSMetadataExcludedSuffixes"];  
-  [domain setObject: [NSNumber numberWithBool: indexingEnabled] 
+  [domain setObject: [NSNumber numberWithBool: edits.enabled] 
              forKey: @"GSMetadataIndexingEnabled"];  
 
   [defaults setPersistentDomain: domain forName: NSGlobalDomain];
@@ -801,7 +804,7 @@
   [info setObject: indexedPaths forKey: @"GSMetadataIndexablePaths"];
   [info setObject: excludedPaths forKey: @"GSMetadataExcludedPaths"];  
   [info setObject: excludedSuffixes forKey: @"GSMetadataExcludedSuffixes"];  
-  [info setObject: [NSNumber numberWithBool: indexingEnabled] 
+  [info setObject: [NSNumber numberWithBool: edits.enabled] 
            forKey: @"GSMetadataIndexingEnabled"];  
 
   [dnc postNotificationName: @"GSMetadataIndexedDirectoriesChanged"
