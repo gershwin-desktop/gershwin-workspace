@@ -26,6 +26,7 @@
 #import <Foundation/Foundation.h>
 
 @class Workspace;
+@class GWToolRun;
 
 /**
  * Watches the configured font directories for file system changes
@@ -48,6 +49,8 @@
   NSSet       *_fontDirectoryPaths;
   NSTimer     *_debounceTimer;
   BOOL         _cacheUpdatePending;
+  GWToolRun   *_cacheRun;
+  NSString    *_cacheToolPath;
 }
 
 /**
@@ -75,14 +78,13 @@
 - (NSArray *)fontDirectoryPaths;
 
 /**
- * Run fc-cache and post the notification immediately.
- * Exposed for testing and for forced refreshes.
+ * Runs fc-cache. Exposed for forced refreshes.
  */
 - (void)performFontCacheUpdate;
 
-/* Runs the font cache tool at toolPath without waiting for it; once it
-   succeeded, applications are told to refresh their fonts and
-   GWFontCacheDidChangeNotification is posted. */
+/* Runs the font cache tool at toolPath without waiting for it, one copy at
+   a time (GWToolRun); once it succeeded, applications are told to refresh
+   their fonts and GWFontCacheDidChangeNotification is posted. */
 - (void)runFontCacheTool:(NSString *)toolPath;
 
 @end

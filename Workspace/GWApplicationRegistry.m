@@ -5,6 +5,7 @@
  */
 
 #import "GWApplicationRegistry.h"
+#import "GWToolRun.h"
 
 /* A folder of new applications shows them one icon at a time; waiting
  * this long after the last one rebuilds the list once for all of them. */
@@ -76,6 +77,9 @@ static NSDate *applicationDate(NSString *path)
       _toolPath = [toolPath copy];
       _noted = [NSMutableDictionary new];
       _missingNoted = [NSMutableSet new];
+      _rebuild = [[GWToolRun alloc] initWithTarget: self
+                                          makeTask: @selector(makeServicesTask)
+                                             ended: @selector(servicesToolDidTerminate:)];
     }
   return self;
 }
@@ -85,7 +89,8 @@ static NSDate *applicationDate(NSString *path)
   [[NSNotificationCenter defaultCenter] removeObserver: self];
   [_debounceTimer invalidate];
   [_debounceTimer release];
-  [_runningTask release];
+  [_rebuild release];
+  [_rebuildTool release];
   [_listPath release];
   [_toolPath release];
   [_listDate release];
@@ -235,53 +240,30 @@ static NSDate *applicationDate(NSString *path)
   [self rebuildWithTool: _toolPath];
 }
 
+/* make_services reads every installed application; copies run side by
+ * side would only slow each other down and write the same file, and a run
+ * that ends may have scanned a folder before an install made meanwhile was
+ * complete (GWToolRun). */
 - (void)rebuildWithTool:(NSString *)toolPath
 {
-  NSTask *task;
-
-  /* make_services reads every installed application; copies run
-   * side by side would only slow each other down and write the same file. */
-  if (_runningTask != nil)
-    {
-      _rebuildAgain = YES;
-      return;
-    }
-
-  task = [[NSTask new] autorelease];
-
-  [task setLaunchPath: toolPath];
-  /* make_services reads every installed bundle; Workspace goes on and
-   * hears when it is done. */
-  [[NSNotificationCenter defaultCenter] addObserver: self
-                                           selector: @selector(servicesToolDidTerminate:)
-                                               name: NSTaskDidTerminateNotification
-                                             object: task];
-  NS_DURING
-    {
-      [task launch];
-      _runningTask = [task retain];
-    }
-  NS_HANDLER
-    {
-      [[NSNotificationCenter defaultCenter] removeObserver: self
-                                                      name: NSTaskDidTerminateNotification
-                                                    object: task];
-      NSLog(@"GWApplicationRegistry: failed to run make_services: %@", localException);
-    }
-  NS_ENDHANDLER;
+  ASSIGN(_rebuildTool, toolPath);
+  [_rebuild request];
 }
 
-- (void)servicesToolDidTerminate:(NSNotification *)notification
+/* For _rebuild, with the tool asked for last. Workspace goes on and hears
+ * when it is done. */
+- (NSTask *)makeServicesTask
 {
-  NSTask *task = [notification object];
-  int status = [task terminationStatus];
-  NSString *toolPath = [task launchPath];
+  NSTask *task = [[NSTask new] autorelease];
 
-  [[NSNotificationCenter defaultCenter] removeObserver: self
-                                                  name: NSTaskDidTerminateNotification
-                                                object: task];
-  [_runningTask autorelease];
-  _runningTask = nil;
+  [task setLaunchPath: _rebuildTool];
+  return task;
+}
+
+- (void)servicesToolDidTerminate:(NSTask *)task
+{
+  int status = [task terminationStatus];
+
   if (status != 0)
     {
       NSLog(@"GWApplicationRegistry: make_services exited with status %d", status);
@@ -289,13 +271,6 @@ static NSDate *applicationDate(NSString *path)
   else
     {
       [self announceApplicationsChanged];
-    }
-  /* The run that just ended may have scanned a folder before an install
-   * made meanwhile was complete. */
-  if (_rebuildAgain)
-    {
-      _rebuildAgain = NO;
-      [self rebuildWithTool: toolPath];
     }
 }
 

@@ -6,6 +6,8 @@
 
 #import <Foundation/Foundation.h>
 
+@class GWToolRun;
+
 /**
  * Keeps the application list (make_services) current while Workspace
  * runs, without watching any folder: an application the file manager
@@ -27,8 +29,8 @@
   NSMutableSet *_missingNoted;
   NSTimer *_debounceTimer;
   BOOL _updatePending;
-  NSTask *_runningTask;
-  BOOL _rebuildAgain;
+  GWToolRun *_rebuild;
+  NSString *_rebuildTool;
 }
 
 /** The list make_services writes for this user. */
