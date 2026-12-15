@@ -411,8 +411,7 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
         
     [self observeViewerNotifications];
 
-    invalidated = NO;
-    closing = NO;    
+    phase = GWViewerOpen;
   }
   
   return self;
@@ -898,7 +897,9 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
 
 - (void)invalidate
 {
-  invalidated = YES;
+  if (phase == GWViewerOpen) {
+    phase = GWViewerInvalidated;
+  }
 }
 
 - (void)selectionChanged:(NSArray *)newsel
@@ -906,7 +907,7 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
   FSNode *node;
   NSArray *components;
 
-  if (closing)
+  if (phase == GWViewerClosing)
     return;
 
   [manager selectionChanged: newsel];
@@ -1134,7 +1135,7 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
     [search resultsDidChange];
     return;
   }
-  if (invalidated == NO) {
+  if (phase != GWViewerInvalidated) {
     if ([nodeView isSingleNode]) {
       NSString *path = [info objectForKey: @"path"];
       NSString *event = [info objectForKey: @"event"];

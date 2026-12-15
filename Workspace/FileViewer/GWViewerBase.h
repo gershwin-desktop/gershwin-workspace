@@ -38,6 +38,12 @@ typedef enum
 @class Workspace;
 @class DSStoreInfo;
 
+typedef enum {
+  GWViewerOpen = 0,
+  GWViewerInvalidated,
+  GWViewerClosing
+} GWViewerPhase;
+
 @interface GWViewerBase : NSObject
 {
   GWViewerWindow *vwrwin;
@@ -62,8 +68,11 @@ typedef enum
 
   GWNavigationHistory *navigationHistory;
 
-  BOOL invalidated;
-  BOOL closing;
+  /* Open; Invalidated when its folder went away (it closes without
+   * saving or telling the manager, which already let it go); Closing
+   * once its window is closing. Neither of the last two goes back to
+   * Open. */
+  GWViewerPhase phase;
 
   GWViewersManager *manager;
   Workspace *gworkspace;
@@ -172,6 +181,7 @@ typedef enum
 - (NSMutableArray *)history;
 - (int)historyPosition;
 - (BOOL)invalidated;
+- (GWViewerPhase)phase;
 - (BOOL)isInspectorShown;
 - (NSArray *)lastSelection;
 - (void)newFile;
