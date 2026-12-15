@@ -312,7 +312,8 @@ NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width
 CGFloat FSNWrappedLinePitch(NSFont *font);
 
 /* The room on a name's plate above its capitals, and as much under its
- * baseline: the font's descent, so descenders stay on the plate. */
+ * baseline: the font's descent and a pixel, so descenders stay clear of
+ * the plate's edge. */
 CGFloat FSNNameCapMargin(NSFont *font);
 
 /* How tall the plate behind one line of a name is: the capitals with

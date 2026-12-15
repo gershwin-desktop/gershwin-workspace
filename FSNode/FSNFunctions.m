@@ -729,7 +729,9 @@ CGFloat FSNWrappedLinePitch(NSFont *font)
 
 CGFloat FSNNameCapMargin(NSFont *font)
 {
-  return ceil(-[font descender]);
+  /* A pixel past the descent: descenders flush with the plate's edge
+   * would look clipped by its rounded ends. */
+  return ceil(-[font descender]) + 1;
 }
 
 CGFloat FSNNamePlateHeight(NSFont *font)

@@ -169,6 +169,15 @@ int main(void)
   PASS(two.plateTop == one.plateTop, "the plate's top stays where a one line name has it");
   END_SET("two lines")
 
+  START_SET("descenders")
+  /* Lower case without dots: the white runs from the x-height down to
+   * the descenders' tips. */
+  one = measure(@"pygmy spy", YES);
+  below = one.plateBottom - one.textRows[0][1];
+  PASS(one.lines == 1, "a name with descenders on one line");
+  PASS(below >= 2, "the descenders stay clear of the plate's edge");
+  END_SET("descenders")
+
   [arp release];
   return 0;
 }
