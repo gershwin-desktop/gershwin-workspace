@@ -171,6 +171,10 @@ static const float METRICS_SPACE_24 = 24.0;
 
 // Must not use horizontal lines in dialogs or alert panels, use spacing only
 
+// Small panels the user calls up (Go To, Run, Progress) open centered
+// across the screen with their top this far below the screen's top edge.
+static const float METRICS_PANEL_SCREEN_TOP_GAP = 36.0;
+
 // Progress window (one window, one row per running operation):
 // - Each row: 32px icon at the side margin, 12px to the text column;
 //   title line (Small System Font), 4px, progress bar

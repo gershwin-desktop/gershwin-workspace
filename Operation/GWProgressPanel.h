@@ -75,6 +75,11 @@
 
 - (NSArray *)rows;
 
+/* Where the window's top left corner goes: the place the user last moved
+ * it to (an NSStringFromPoint string, nil if none) while it keeps the
+ * window on the screen, else centered across near the top. */
++ (NSPoint)topLeftForSavedPoint:(NSString *)saved size:(NSSize)size screenFrame:(NSRect)screen;
+
 - (NSPanel *)panel;
 
 @end

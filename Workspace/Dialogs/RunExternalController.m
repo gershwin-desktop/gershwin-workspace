@@ -137,7 +137,7 @@
   NSRect sf = [[NSScreen mainScreen] frame];
   NSRect wf = [win frame];
   wf.origin.x = (sf.size.width - wf.size.width) / 2;
-  wf.origin.y = sf.size.height - wf.size.height - 36;
+  wf.origin.y = sf.size.height - wf.size.height - METRICS_PANEL_SCREEN_TOP_GAP;
   [win setFrame: wf display: NO];
 
   [super activate];

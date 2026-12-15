@@ -6,6 +6,10 @@
 #import "GWProgressPanel.h"
 #import "AppearanceMetrics.h"
 
+/* The user's place for the window: its top left corner, which stays put
+ * while the window grows and shrinks with its rows. */
+static NSString *const GWProgressPanelTopLeftKey = @"GWProgressPanelTopLeft";
+
 /* An operation over before this is not worth a window coming and going. */
 static const NSTimeInterval GWProgressShowDelay = 0.5;
 
@@ -278,6 +282,11 @@ static NSTextField *rowLabel(NSRect frame)
 
     [_panel setContentView:_scrollView];
     RELEASE(_scrollView);
+
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(panelDidMove:)
+                                                 name:NSWindowDidMoveNotification
+                                               object:_panel];
   }
   return self;
 }
@@ -285,6 +294,7 @@ static NSTextField *rowLabel(NSRect frame)
 - (void)dealloc
 {
   [NSObject cancelPreviousPerformRequestsWithTarget:self];
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
   RELEASE(_rows);
   RELEASE(_panel);
   [super dealloc];
@@ -349,15 +359,51 @@ static NSTextField *rowLabel(NSRect frame)
   return row;
 }
 
-/* Centered each time it comes up, where it stays while it is open: a
- * saved frame does not come back where it was under every window manager,
- * and a progress window found off in a corner is as good as missing. */
++ (NSPoint)topLeftForSavedPoint:(NSString *)saved size:(NSSize)size screenFrame:(NSRect)screen
+{
+  NSPoint place;
+
+  if (saved != nil) {
+    place = NSPointFromString(saved);
+    /* A place on a screen that is gone, or one that would put part of the
+     * window off this one, is as good as missing. */
+    if (NSContainsRect(screen,
+                       NSMakeRect(place.x, place.y - size.height, size.width, size.height))) {
+      return place;
+    }
+  }
+  return NSMakePoint(NSMinX(screen) + floor((NSWidth(screen) - size.width) / 2.0),
+                     NSMaxY(screen) - METRICS_PANEL_SCREEN_TOP_GAP);
+}
+
+/* Only a move of the window on the screen is the user's: before it is
+ * shown, the window is only being laid out. */
+- (void)panelDidMove:(NSNotification *)notification
+{
+  NSRect frame = [_panel frame];
+
+  if ([_panel isVisible] == NO) {
+    return;
+  }
+  [[NSUserDefaults standardUserDefaults]
+      setObject:NSStringFromPoint(NSMakePoint(NSMinX(frame), NSMaxY(frame)))
+         forKey:GWProgressPanelTopLeftKey];
+}
+
+/* Near the top of the screen like Go To and Run, or where the user last
+ * put it. */
 - (void)showPanel
 {
+  NSScreen *screen = ([_panel screen] != nil) ? [_panel screen] : [NSScreen mainScreen];
+
   if ([_rows count] == 0 || [_panel isVisible]) {
     return;
   }
-  [_panel center];
+  [_panel setFrameTopLeftPoint:[GWProgressPanel
+                                   topLeftForSavedPoint:[[NSUserDefaults standardUserDefaults]
+                                                            stringForKey:GWProgressPanelTopLeftKey]
+                                                   size:[_panel frame].size
+                                            screenFrame:[screen frame]]];
   [_panel orderFront:nil];
   /* The rows changed while the panel was off the screen, where nothing
    * was drawn. */

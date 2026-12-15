@@ -104,3 +104,7 @@ include ../../InTreeLibraries.make
 # A progress row spans the whole window.
 t_GWProgressRowLayout_OBJC_FILES += ../../Operation/GWProgressPanel.m
 t_GWProgressRowLayout_TOOL_LIBS += -lgnustep-gui
+
+# Where the progress window opens.
+t_GWProgressPanelPlace_OBJC_FILES += ../../Operation/GWProgressPanel.m
+t_GWProgressPanelPlace_TOOL_LIBS += -lgnustep-gui
