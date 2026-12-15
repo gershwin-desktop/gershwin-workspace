@@ -172,15 +172,18 @@ static const float METRICS_SPACE_24 = 24.0;
 // Must not use horizontal lines in dialogs or alert panels, use spacing only
 
 // Progress window (one window, one row per running operation):
-// - Each row: 32px icon at the side margin, 12px to the text column;
-//   title line (Small System Font), 4px, progress bar
-//   (NSProgressIndicatorPreferredThickness) with the 14px stop button 8px to
-//   its right, 4px, status line (Small System Font); 12px above and below.
+// - Each row is laid out like a dialog: the 64px icon (METRICS_ICON_SIDE)
+//   at the content top and side margins, the text column at
+//   METRICS_TEXT_LEFT; title line (System Font), 8px, progress bar as tall
+//   as a push button with the 14px stop button 8px to its right, 8px,
+//   status line (Small System Font, dimmed); the content bottom margin
+//   below.
 // - Rows are separated by a 1px line: the window is a list, not a dialog.
 // - The window grows with its rows up to 4, then scrolls.
 static const float METRICS_PROGRESS_WIN_WIDTH = 460.0;
-static const float METRICS_PROGRESS_ICON_SIDE = 32.0;
-static const float METRICS_PROGRESS_LINE_GAP = 4.0;
+static const float METRICS_PROGRESS_ICON_SIDE = 64.0;
+static const float METRICS_PROGRESS_LINE_GAP = 8.0;
+static const float METRICS_PROGRESS_BAR_HEIGHT = 20.0;
 static const float METRICS_PROGRESS_STOP_SIDE = 14.0;
 static const NSUInteger METRICS_PROGRESS_MAX_VISIBLE_ROWS = 4;
 

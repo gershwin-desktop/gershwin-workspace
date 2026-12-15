@@ -100,3 +100,7 @@ t_OperationLocks_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
+
+# A progress row is laid out with the dialog measurements.
+t_GWProgressRowLayout_OBJC_FILES += ../../Operation/GWProgressPanel.m
+t_GWProgressRowLayout_TOOL_LIBS += -lgnustep-gui

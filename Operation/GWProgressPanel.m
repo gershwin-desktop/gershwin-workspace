@@ -9,26 +9,37 @@
 /* An operation over before this is not worth a window coming and going. */
 static const NSTimeInterval GWProgressShowDelay = 0.5;
 
-static NSFont *rowFont(void)
+static NSFont *titleFont(void)
+{
+  return METRICS_FONT_SYSTEM_REGULAR_13;
+}
+
+static NSFont *statusFont(void)
 {
   return METRICS_FONT_SYSTEM_REGULAR_11;
 }
 
 /* A label of one line: the text field cell needs a little more than the
  * font's line height for its own inset. */
-static CGFloat rowTextHeight(void)
+static CGFloat textHeight(NSFont *font)
 {
-  return ceil([rowFont() defaultLineHeightForFont]) + 2.0;
+  return ceil([font defaultLineHeightForFont]) + 2.0;
 }
 
+/* As tall as its lines, and never shorter than the icon with the margins
+ * of a dialog around it. */
 static CGFloat rowHeight(void)
 {
-  return METRICS_SPACE_12 + rowTextHeight() + METRICS_PROGRESS_LINE_GAP +
-         NSProgressIndicatorPreferredThickness + METRICS_PROGRESS_LINE_GAP + rowTextHeight() +
-         METRICS_SPACE_12;
+  CGFloat lines = METRICS_CONTENT_TOP_MARGIN + textHeight(titleFont()) + METRICS_PROGRESS_LINE_GAP +
+                  METRICS_PROGRESS_BAR_HEIGHT + METRICS_PROGRESS_LINE_GAP +
+                  textHeight(statusFont()) + METRICS_CONTENT_BOTTOM_MARGIN;
+  CGFloat icon =
+      METRICS_CONTENT_TOP_MARGIN + METRICS_PROGRESS_ICON_SIDE + METRICS_CONTENT_BOTTOM_MARGIN;
+
+  return MAX(lines, icon);
 }
 
-static NSTextField *rowLabel(NSRect frame)
+static NSTextField *rowLabel(NSRect frame, NSFont *font)
 {
   NSTextField *field = [[NSTextField alloc] initWithFrame:frame];
 
@@ -37,7 +48,7 @@ static NSTextField *rowLabel(NSRect frame)
   [field setBezeled:NO];
   [field setBordered:NO];
   [field setDrawsBackground:NO];
-  [field setFont:rowFont()];
+  [field setFont:font];
   [[field cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
   [field setAutoresizingMask:NSViewWidthSizable];
   return field;
@@ -49,31 +60,30 @@ static NSTextField *rowLabel(NSRect frame)
 {
   self = [super initWithFrame:frame];
   if (self) {
-    CGFloat textX = METRICS_CONTENT_SIDE_MARGIN + METRICS_PROGRESS_ICON_SIDE + METRICS_SPACE_12;
+    CGFloat textX = METRICS_TEXT_LEFT;
     CGFloat textW = NSWidth(frame) - textX - METRICS_CONTENT_SIDE_MARGIN;
-    CGFloat textH = rowTextHeight();
-    CGFloat barY = METRICS_SPACE_12 + textH + METRICS_PROGRESS_LINE_GAP;
+    CGFloat titleH = textHeight(titleFont());
+    CGFloat barY = METRICS_CONTENT_TOP_MARGIN + titleH + METRICS_PROGRESS_LINE_GAP;
     CGFloat barW = textW - METRICS_SPACE_8 - METRICS_PROGRESS_STOP_SIDE;
-    CGFloat stopY =
-        barY + (NSProgressIndicatorPreferredThickness - METRICS_PROGRESS_STOP_SIDE) / 2.0;
+    CGFloat stopY = barY + (METRICS_PROGRESS_BAR_HEIGHT - METRICS_PROGRESS_STOP_SIDE) / 2.0;
 
     [self setAutoresizingMask:NSViewWidthSizable];
 
     _iconView = [[NSImageView alloc]
-        initWithFrame:NSMakeRect(METRICS_CONTENT_SIDE_MARGIN,
-                                 floor((NSHeight(frame) - METRICS_PROGRESS_ICON_SIDE) / 2.0),
+        initWithFrame:NSMakeRect(METRICS_ICON_LEFT, METRICS_CONTENT_TOP_MARGIN,
                                  METRICS_PROGRESS_ICON_SIDE, METRICS_PROGRESS_ICON_SIDE)];
     [_iconView setImageScaling:NSImageScaleProportionallyUpOrDown];
     [_iconView setEditable:NO];
     [self addSubview:_iconView];
     RELEASE(_iconView);
 
-    _titleField = rowLabel(NSMakeRect(textX, METRICS_SPACE_12, textW, textH));
+    _titleField =
+        rowLabel(NSMakeRect(textX, METRICS_CONTENT_TOP_MARGIN, textW, titleH), titleFont());
     [self addSubview:_titleField];
     RELEASE(_titleField);
 
     _bar = [[NSProgressIndicator alloc]
-        initWithFrame:NSMakeRect(textX, barY, barW, NSProgressIndicatorPreferredThickness)];
+        initWithFrame:NSMakeRect(textX, barY, barW, METRICS_PROGRESS_BAR_HEIGHT)];
     [_bar setStyle:NSProgressIndicatorBarStyle];
     [_bar setMinValue:0.0];
     [_bar setIndeterminate:YES];
@@ -95,9 +105,10 @@ static NSTextField *rowLabel(NSRect frame)
     [self addSubview:_stopButton];
     RELEASE(_stopButton);
 
-    _statusField = rowLabel(
-        NSMakeRect(textX, barY + NSProgressIndicatorPreferredThickness + METRICS_PROGRESS_LINE_GAP,
-                   textW, textH));
+    _statusField =
+        rowLabel(NSMakeRect(textX, barY + METRICS_PROGRESS_BAR_HEIGHT + METRICS_PROGRESS_LINE_GAP,
+                            textW, textHeight(statusFont())),
+                 statusFont());
     [_statusField setTextColor:[NSColor disabledControlTextColor]];
     [self addSubview:_statusField];
     RELEASE(_statusField);
