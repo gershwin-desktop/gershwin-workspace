@@ -137,8 +137,7 @@
 
 - (void)startWithConfirmation
 {
-  
-  _state = ISOWriteStateValidating;
+  [self takeEvent:ISOWriteEventValidate];
   
   /* Validate ISO file */
   NSFileManager *fm = [NSFileManager defaultManager];
@@ -172,7 +171,7 @@
     return;
   }
   
-  _state = ISOWriteStateConfirming;
+  [self takeEvent:ISOWriteEventConfirm];
   
   /* Show confirmation dialog */
   DeviceEraseConfirmation *confirmation = [DeviceEraseConfirmation confirmationForISOWriteWithISOPath:_isoPath
@@ -181,7 +180,7 @@
   NSInteger result = [confirmation runModal];
   
   if (result != NSModalResponseOK) {
-    _state = ISOWriteStateCancelled;
+    [self takeEvent:ISOWriteEventDecline];
     if ([_delegate respondsToSelector:@selector(isoWriteOperationWasCancelled:)]) {
       [_delegate isoWriteOperationWasCancelled:self];
     }
@@ -226,12 +225,21 @@
 
 #pragma mark - Private Methods
 
+/* Main thread only, see ISOWriteState.h. */
+- (void)takeEvent:(ISOWriteEvent)event
+{
+  _state = ISOWriteStateAfterEvent(_state, event);
+}
+
 - (void)failWithError:(NSString *)error
 {
   /* Ensure we're on main thread for UI operations */
   [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-    _state = ISOWriteStateFailed;
-    
+    if (ISOWriteStateIsFinished(_state)) {
+      return;
+    }
+    [self takeEvent:ISOWriteEventFail];
+    [self stopProgressTimer];
     [self removeProgressRow];
     
     @try {
@@ -254,7 +262,9 @@
 
 - (void)performUnmountAndWrite
 {
-  _state = ISOWriteStateUnmounting;
+  NSString *helperPath;
+
+  [self takeEvent:ISOWriteEventUnmount];
   
   [self showProgressRowWithTitle:NSLocalizedString(@"Preparing to write “%@”...", @"")];
   
@@ -265,43 +275,30 @@
     [self failWithError:@"Failed to unmount all partitions on the device. Some may be in use."];
     return;
   }
-  
-  /* Start writing in a background thread (GNUstep thread, not libdispatch). */
-  [NSThread detachNewThreadSelector: @selector(writeThread)
-                           toTarget: self
-                         withObject: nil];
-}
 
-- (void)writeThread
-{
-  NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-  
-  _state = ISOWriteStateWriting;
-  _bytesWritten = 0;
-  _startTime = [[NSDate date] retain];
-  
-  /* Update UI on main thread */
-  [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-    [self writeDidStart];
-  } waitUntilDone: NO];
-  
-  /* Start progress timer - don't wait to avoid deadlock if main thread is busy */
-  [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-    [self startProgressTimer];
-  } waitUntilDone: NO];
-  
-  /* Use helper tool with sudo -A -E for privileged device access */
-  NSString *helperPath = [GWUnmountHelper pathOfHelperTool:@"isowrite-helper"];
-
+  /* Looked for before anything starts, so a missing helper leaves no
+   * progress timer or writing state behind. */
+  helperPath = [GWUnmountHelper pathOfHelperTool:@"isowrite-helper"];
   if (!helperPath) {
-    NSString *errorMsg = @"Could not find isowrite-helper tool. Please reinstall Workspace.";
-    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-      [self failWithError:errorMsg];
-    } waitUntilDone: NO];
-    DESTROY(pool);
+    [self failWithError:@"Could not find isowrite-helper tool. Please reinstall Workspace."];
     return;
   }
-  
+
+  [self takeEvent:ISOWriteEventWrite];
+  _bytesWritten = 0;
+  ASSIGN(_startTime, [NSDate date]);
+  [self writeDidStart];
+  [self startProgressTimer];
+
+  /* Start writing in a background thread (GNUstep thread, not libdispatch). */
+  [NSThread detachNewThreadSelector: @selector(writeThread:)
+                           toTarget: self
+                         withObject: helperPath];
+}
+
+- (void)writeThread:(NSString *)helperPath
+{
+  NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
   
   /* Find sudo (may be in different locations on different OS) */
   NSString *sudoPath = [GWUnmountHelper findSudoPath];
@@ -347,27 +344,10 @@
                               return _cancelled;
                             }
                                  error:&errorMessage];
+  /* A helper that finished wrote the whole image, even if Stop was pressed
+   * as it did: that is reported as written, not as cancelled. */
   if (success) {
     _bytesWritten = _isoSize; /* Ensure we show 100% */
-  }
-
-  /* Stop progress timer */
-  [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-    [self stopProgressTimer];
-  } waitUntilDone: YES];
-  
-  if (_cancelled) {
-    _state = ISOWriteStateCancelled;
-    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-      [self writeWasCancelled];
-    } waitUntilDone: NO];
-  } else if (!success) {
-    NSString *errorMsg = [errorMessage retain];
-    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
-      [self failWithError:errorMsg];
-      [errorMsg release];
-    } waitUntilDone: NO];
-  } else {
     /* Trigger partition table rescan before verification/completion */
     [self rescanPartitionTable];
     
@@ -375,11 +355,20 @@
     if (_verifyAfterWrite) {
       [self performVerification];
     } else {
-      _state = ISOWriteStateCompleted;
       [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
         [self writeDidComplete];
       } waitUntilDone: NO];
     }
+  } else if (_cancelled) {
+    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
+      [self writeWasCancelled];
+    } waitUntilDone: NO];
+  } else {
+    NSString *errorMsg = [errorMessage retain];
+    [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
+      [self failWithError:errorMsg];
+      [errorMsg release];
+    } waitUntilDone: NO];
   }
   
   DESTROY(pool);
@@ -418,8 +407,6 @@
 
 - (void)performVerification
 {
-  _state = ISOWriteStateVerifying;
-  
   [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
     [self verifyDidStart];
   } waitUntilDone: YES];
@@ -435,7 +422,6 @@
     }
     
     if (!isoHandle || devFd < 0) {
-      _state = ISOWriteStateCompleted;
       [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
         [self writeDidComplete];
       } waitUntilDone: NO];
@@ -528,7 +514,6 @@
     return;
   }
   
-  _state = ISOWriteStateCompleted;
   [self performSelectorOnMainThread: @selector(_isoRunOnMainThread:) withObject: ^{
     [self writeDidComplete];
   } waitUntilDone: NO];
@@ -553,6 +538,8 @@
 
 - (void)verifyDidStart
 {
+  [self takeEvent:ISOWriteEventVerify];
+  [self stopProgressTimer];
   [self showProgressRowWithTitle:NSLocalizedString(@"Verifying “%@”", @"")];
   /* Verification reads a few samples and cannot be stopped half way. */
   [_row setStopEnabled:NO];
@@ -575,6 +562,8 @@
 
 - (void)writeDidComplete
 {
+  [self takeEvent:ISOWriteEventSucceed];
+  [self stopProgressTimer];
   [self removeProgressRow];
   
   if ([_delegate respondsToSelector:@selector(isoWriteOperationDidComplete:)]) {
@@ -590,6 +579,8 @@
 
 - (void)writeWasCancelled
 {
+  [self takeEvent:ISOWriteEventStopped];
+  [self stopProgressTimer];
   [self removeProgressRow];
 
   if ([_delegate respondsToSelector:@selector(isoWriteOperationWasCancelled:)]) {

@@ -9,6 +9,7 @@
 
 #import <Foundation/Foundation.h>
 #import "GWProgressPanel.h"
+#import "ISOWriteState.h"
 
 @class NSWindow;
 @class NSTextField;
@@ -17,20 +18,6 @@
 @class BlockDeviceInfo;
 @class GWProgressEstimate;
 
-/**
- * Operation states for the ISO write process
- */
-typedef NS_ENUM(NSInteger, ISOWriteState) {
-  ISOWriteStateIdle = 0,
-  ISOWriteStateValidating,
-  ISOWriteStateConfirming,
-  ISOWriteStateUnmounting,
-  ISOWriteStateWriting,
-  ISOWriteStateVerifying,
-  ISOWriteStateCompleted,
-  ISOWriteStateFailed,
-  ISOWriteStateCancelled
-};
 
 /**
  * Protocol for receiving ISO write progress updates
@@ -71,7 +58,8 @@ typedef NS_ENUM(NSInteger, ISOWriteState) {
   unsigned long long _bytesWritten;
   
   ISOWriteState _state;
-  BOOL _cancelled;
+  /* Stop was pressed; read by the writing thread to end the helper. */
+  volatile BOOL _cancelled;
   BOOL _verifyAfterWrite;
   
   NSDate *_startTime;
