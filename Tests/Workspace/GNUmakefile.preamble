@@ -241,3 +241,7 @@ include ../../InTreeLibraries.make
 t_GWMenuCommands_OBJC_FILES += ../../Workspace/GWMenuCommands.m ../../Workspace/GWModifierState.m
 t_GWMenuCommands_TOOL_LIBS += -lgnustep-gui -lX11
 t_GWMenuCommands_OBJCFLAGS += -fblocks
+
+# GWListenerModes.m finds NSApp's listener connection.
+t_GWListenerModes_TOOL_LIBS += -lgnustep-gui
+t_GWListenerModes_OBJC_FILES += ../../Workspace/GWListenerModes.m

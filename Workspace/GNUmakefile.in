@@ -242,6 +242,7 @@ LowDiskWarn.m \
 GWUnmountHelper.m \
 GWToolPath.m \
 GWTerminationSignal.m \
+GWListenerModes.m \
 GWVolumeNaming.m \
 GWArchiveOperation.m \
 GWFontWatcher.m \

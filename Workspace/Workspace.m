@@ -118,6 +118,7 @@
 #import "Network/NetworkVolumeManager.h"
 #import "AVFSMount.h"
 #import "LowDiskWarn.h"
+#import "GWListenerModes.h"
 #if HAVE_DBUS
 #import "DBusConnection.h"
 #import "FileManagerDBusInterface.h"
@@ -688,6 +689,7 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   NS_DURING
     {
       [NSApp setServicesProvider:self];
+      GWListenerServesModalPanels();
     }
   NS_HANDLER
     {
