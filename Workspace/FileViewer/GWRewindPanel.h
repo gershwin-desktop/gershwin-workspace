@@ -34,7 +34,8 @@
   /* Counts the folders asked for, so a listing that ends after the window
    * moved on to another folder is dropped. */
   unsigned _generation;
-  BOOL _restoring;
+  /* GWRewindActivity bits: what the spinner and status line speak for. */
+  unsigned _activity;
 }
 
 + (GWRewindPanel *)sharedPanel;

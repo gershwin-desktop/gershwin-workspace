@@ -36,6 +36,7 @@
 #import "FSNBrowserPreviewView.h"
 #import "FSNArrangement.h"
 #import "FSNDirEntry.h"
+#import "FSNSelectionIdentity.h"
 
 #define ICON_CELL_HEIGHT 28
 
@@ -69,6 +70,7 @@ static id <DesktopApplication> desktopApp = nil;
   RELEASE (previewView);
   RELEASE (shownNode);
   RELEASE (oldNode);
+  RELEASE (selectionIdentities);
   RELEASE (extInfoType);
   RELEASE (backColor);
 
@@ -230,6 +232,7 @@ static id <DesktopApplication> desktopApp = nil;
 {
   NSArray *savedSelection = nil;
   NSMutableArray *visibleNodes = nil;
+  NSDictionary *identities = nil;
   float scrollTune = 0;
 
   if (oldNode && anode && [oldNode isEqualToNode: anode] && [anode isValid])
@@ -241,6 +244,7 @@ static id <DesktopApplication> desktopApp = nil;
       if (savedSelection) {
 	RETAIN (savedSelection);
       }
+      identities = RETAIN (selectionIdentities);
 
       [matrix visibleCellsNodes: &vnodes scrollTuneSpace: &scrollTune];
 
@@ -271,7 +275,17 @@ static id <DesktopApplication> desktopApp = nil;
       [self adjustMatrix];
 
       if (savedSelection)
-	[self selectCellsOfNodes: savedSelection sendAction: NO];
+	{
+	  NSArray *selectedPaths = [FSNSelectionIdentity pathsOfNodes: savedSelection];
+	  NSArray *currentPaths =
+	    [FSNSelectionIdentity pathsOfNodes: [[matrix cells] valueForKey: @"node"]];
+
+	  [self selectCellsWithPaths: [FSNSelectionIdentity pathsToSelectAmong: currentPaths
+	                                                      forSelectedPaths: selectedPaths
+	                                                            identities: identities]
+	                  sendAction: NO];
+	  [self rememberSelectionIdentities];
+	}
 
       if (visibleNodes)
 	{
@@ -311,7 +325,16 @@ static id <DesktopApplication> desktopApp = nil;
   [self updateScrollVisibility];
 
   RELEASE (savedSelection);
+  RELEASE (identities);
   RELEASE (visibleNodes);
+}
+
+/* A rename leaves the old path with nothing to examine, so what a selected
+ * cell is has to be known from before the change. */
+- (void)rememberSelectionIdentities
+{
+  ASSIGN (selectionIdentities,
+          [FSNSelectionIdentity identitiesForNodes: [self selectedNodes]]);
 }
 
 - (FSNode *)shownNode
@@ -1320,8 +1343,9 @@ compareCellsForArrangement(id a, id b, void *context)
     {
       return NSDragOperationNone;
     }
-  negotiatedDragOp = FSNFolderDropOperation(FSNDraggedPaths(pb, YES), shownNode, &forceCopy);
-  isDragTarget = (negotiatedDragOp != NSDragOperationNone);
+  dropOffer = FSNFolderDropOffer(FSNDraggedPaths(pb, YES), shownNode);
+  negotiatedDragOp = FSNDropOperationForOffer(dropOffer, dragOperationForCurrentModifierFlags());
+  isDragTarget = (dropOffer != FSNDropRefused);
   return negotiatedDragOp;
 }
 
@@ -1348,7 +1372,7 @@ compareCellsForArrangement(id a, id b, void *context)
       return NSDragOperationNone;
     }
 
-  negotiatedDragOp = FSNDropOperationForKeys(sourceDragMask, forceCopy);
+  negotiatedDragOp = FSNDropOperationForOffer(dropOffer, sourceDragMask);
   return negotiatedDragOp;
 }
 

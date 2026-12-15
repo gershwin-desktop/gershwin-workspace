@@ -23,6 +23,10 @@
 /* Item keys of -items and of the array FileOpInfo hands to the stack. */
 extern NSString * const GWFileUndoFromKey;
 extern NSString * const GWFileUndoToKey;
+/* Present in an item of a move whose from is a source folder the move
+ * merged into the folder at to, and removed once it was empty; it holds
+ * the folder's permissions, which undo gives it again. */
+extern NSString * const GWFileUndoMergedFolderModeKey;
 
 extern NSString * const GWFileUndoErrorDomain;
 
@@ -79,6 +83,15 @@ extern NSString * const GWFileUndoRecycleOutOperation;
  */
 - (NSArray *)undoOperationsWithTrashPath:(NSString *)trashPath
                                    error:(NSError **)error;
+
+/**
+ * Makes again the source folders a merged move removed, with their
+ * permissions, parents first, so that the operations of an undo can put
+ * the items back into them; they run on their own and cannot wait for an
+ * operation making a folder.  Call it once the undo operations were
+ * obtained.  NO and *error set when a folder cannot be made.
+ */
+- (BOOL)restoreMergedFoldersWithError:(NSError **)error;
 
 /**
  * The operation dictionaries that perform this operation again after it

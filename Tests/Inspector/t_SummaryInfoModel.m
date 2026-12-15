@@ -42,6 +42,41 @@
 }
 @end
 
+/* Stands for the Info window: the model keeps it while it works, and the
+ * window is an AppKit object that must go on the main thread. */
+static volatile int watchersFreed = 0;
+static volatile BOOL watcherFreedOffMain = NO;
+static volatile int watcherReports = 0;
+
+@interface FinishWatcher : NSObject
+@end
+@implementation FinishWatcher
+- (void)modelDidFinish:(id)model
+{
+  watcherReports++;
+}
+- (void)dealloc
+{
+  if ([NSThread isMainThread] == NO)
+    {
+      watcherFreedOffMain = YES;
+    }
+  watchersFreed++;
+  [super dealloc];
+}
+@end
+
+static void runUntilFreed(int expected)
+{
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 5.0];
+
+  while (watchersFreed < expected && [deadline timeIntervalSinceNow] > 0)
+    {
+      [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+                               beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]];
+    }
+}
+
 static void writeBytes(NSString *path, NSUInteger n)
 {
   NSMutableData *d = [NSMutableData dataWithLength: n];
@@ -158,6 +193,34 @@ int main(void)
     NSString *big = [SummaryInfoModel descriptionForByteCount: 1500000];
 
     PASS([big hasPrefix: @"1.5 MB ("] && [big hasSuffix: @" bytes)"], "large size");
+  }
+
+  /* A window closed while its summary is being worked out goes on the
+   * main thread, and is not told about a result it no longer shows. */
+  {
+    SummaryInfoModel *m = [[SummaryInfoModel alloc] initWithPaths: [NSArray arrayWithObject: dir]];
+    FinishWatcher *w = [FinishWatcher new];
+
+    [m startInBackgroundNotifying: w selector: @selector(modelDidFinish:)];
+    [m cancel];
+    [w release];
+    [m release];
+    runUntilFreed(1);
+    PASS(watchersFreed == 1, "a cancelled summary lets its window go");
+    PASS(watcherFreedOffMain == NO, "and the window goes on the main thread");
+    PASS(watcherReports == 0, "a cancelled summary is not reported");
+  }
+  {
+    SummaryInfoModel *m = [[SummaryInfoModel alloc] initWithPaths: [NSArray arrayWithObject: dir]];
+    FinishWatcher *w = [FinishWatcher new];
+
+    [m startInBackgroundNotifying: w selector: @selector(modelDidFinish:)];
+    [w release];
+    [m release];
+    runUntilFreed(2);
+    PASS(watcherReports == 1, "a finished summary is reported once");
+    PASS(watchersFreed == 2 && watcherFreedOffMain == NO,
+         "and its window goes on the main thread afterwards");
   }
 
   [fm removeFileAtPath: root handler: nil];

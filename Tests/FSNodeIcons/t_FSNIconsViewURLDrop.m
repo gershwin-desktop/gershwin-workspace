@@ -116,6 +116,8 @@ main(void)
 	 "MI-LNK-20 plain text dropped into the view is refused");
     PASS([view draggingEntered: url] == NSDragOperationCopy,
 	 "MI-LNK-21 a link dropped into the view is accepted as a copy");
+    PASS([view draggingUpdated: url] == NSDragOperationCopy,
+	 "MI-LNK-21a and stays a copy while it moves over the view");
     PASS([view prepareForDragOperation: url], "MI-LNK-22 and may be prepared");
     PASS([view performDragOperation: url], "MI-LNK-23 and performed");
     PASS([fm fileExistsAtPath:
@@ -141,6 +143,8 @@ main(void)
 			 NSMakePoint(NSMidX(b), NSMidY(b)) toView: nil];
       PASS([folder draggingEntered: url] == NSDragOperationCopy,
 	   "MI-LNK-26 a link dropped on a folder icon is accepted");
+      PASS([folder draggingUpdated: url] == NSDragOperationCopy,
+	   "MI-LNK-26a and stays a copy while it rests on the icon");
       PASS([folder performDragOperation: url], "MI-LNK-27 and performed");
       PASS([fm fileExistsAtPath:
 	      [sub stringByAppendingPathComponent: @"example.org:b.webloc"]],

@@ -359,8 +359,7 @@
         
     [self observeViewerNotifications];
     
-    invalidated = NO;
-    closing = NO;
+    phase = GWViewerOpen;
     
     /* Set the _GW_SPATIAL_PATH X11 atom so the WindowManager can show
      * a path-component popup when the user modifier-clicks on the titlebar. */
@@ -584,7 +583,9 @@
 
 - (void)invalidate
 {
-  invalidated = YES;
+  if (phase == GWViewerOpen) {
+    phase = GWViewerInvalidated;
+  }
   [self teardownDSStoreWatcher];
 }
 
@@ -593,7 +594,7 @@
   FSNode *node;
   NSArray *components;
 
-  if (closing) {
+  if (phase == GWViewerClosing) {
     return;
   }
   
@@ -686,7 +687,7 @@
 
 - (void)watchedPathChanged:(NSDictionary *)info
 {
-  if (invalidated == NO) {
+  if (phase != GWViewerInvalidated) {
     NSString *path = [info objectForKey: @"path"];
   
     // Check if this is a .DS_Store change
@@ -953,7 +954,7 @@
   
   [self selectionChanged: selection];
 
-  if (invalidated == NO) {
+  if (phase != GWViewerInvalidated) {
     [manager addNode: baseNode toHistoryOfViewer: self];     
     [manager changeHistoryOwner: self];
   }

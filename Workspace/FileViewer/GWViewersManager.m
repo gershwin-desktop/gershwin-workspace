@@ -59,6 +59,7 @@
 #import "X11AppSupport.h"
 #import "GWOpenItemAnimation.h"
 #import "GWOpenAnimationGate.h"
+#import "GWWindowBirthRequest.h"
 #import "FSNIcon.h"
 #import "GWWindowAnimationGeometry.h"
 #ifndef _WIN32
@@ -132,8 +133,9 @@ GWViewersKeptAlive(NSArray *viewers)
 
 @implementation GWViewersManager
 {
-  NSRect pendingOpenAnimationRect;
-  BOOL hasPendingOpenAnimationRect;
+  /* The icon the window being opened grows from; only during
+   * -openViewerForNode:fromViewer:. */
+  GWWindowBirthRequest windowBirth;
   /* The viewer whose window gives way to one of the other kind: the same
    * folder in the same place, so neither window animates. */
   id viewerReplacedInPlace;
@@ -408,9 +410,6 @@ GWViewersKeptAlive(NSArray *viewers)
 
   if (viewer == nil)
     {
-      /* Consume the pending animation rect even on failure, so it can't leak
-       * into the next window creation as a stale birth-animation source. */
-      hasPendingOpenAnimationRect = NO;
       [win release];
       return nil;
     }
@@ -418,15 +417,11 @@ GWViewersKeptAlive(NSArray *viewers)
   if (!NSIsEmptyRect(inheritedFrame))
     [win setFrame: inheritedFrame display: NO];
 
-  if (hasPendingOpenAnimationRect)
+  NSRect startFrame;
+
+  if (GWWindowBirthTake(&windowBirth, &startFrame))
     {
       NSRect endFrame = [win frame];
-      NSRect startFrame = pendingOpenAnimationRect;
-
-      hasPendingOpenAnimationRect = NO;
-
-      if (startFrame.size.width < 16) startFrame.size.width = 16;
-      if (startFrame.size.height < 16) startFrame.size.height = 16;
 
       [win setFrame: endFrame display: NO];
 
@@ -487,12 +482,6 @@ GWViewersKeptAlive(NSArray *viewers)
   return viewer;
 }
 
-- (void)setPendingOpenAnimationRect:(NSRect)rect
-{
-  pendingOpenAnimationRect = rect;
-  hasPendingOpenAnimationRect = !NSEqualRects(rect, NSZeroRect);
-}
-
 // When opening a folder from a viewer (icon view, list view, path view, a
 // spatial viewer, or the columns/browser view), derive the birth-animation
 // source rectangle from the on-screen position of the icon the user
@@ -507,9 +496,7 @@ GWViewersKeptAlive(NSArray *viewers)
                                                 window: &window
                                                  image: NULL];
 
-  if (!NSEqualRects(rectOnScreen, NSZeroRect)) {
-    [self setPendingOpenAnimationRect: rectOnScreen];
-  }
+  GWWindowBirthArm(&windowBirth, rectOnScreen);
 }
 
 /* Resolve the folder's CURRENT on-screen representation by identity: scan the
@@ -632,15 +619,7 @@ GWViewersKeptAlive(NSArray *viewers)
   if (node == nil) {
     return;
   }
-  /* A caller (e.g. the desktop) may already have set a pending rect for the
-   * activated icon; don't override it. */
-  if (hasPendingOpenAnimationRect) {
-    return;
-  }
-  NSRect rect = [self resolveIconScreenRectForNode: node];
-  if (!NSEqualRects(rect, NSZeroRect)) {
-    [self setPendingOpenAnimationRect: rect];
-  }
+  GWWindowBirthArm(&windowBirth, [self resolveIconScreenRectForNode: node]);
 }
 
 - (NSArray *)viewersForBaseNode:(FSNode *)node
@@ -909,6 +888,9 @@ GWViewersKeptAlive(NSArray *viewers)
   }
   DESTROY(settingsForNewViewer);
   DESTROY(settingsForNewViewerPath);
+  /* Taken if a window was made; dropped if the folder's window was already
+   * open and only came to the front, so no later window grows from it. */
+  GWWindowBirthDrop(&windowBirth);
 }
 
 - (DSStoreInfo *)takeSettingsReadForPath:(NSString *)path
@@ -1737,7 +1719,6 @@ GWViewersKeptAlive(NSArray *viewers)
   id viewer;
 
   viewerReplacedInPlace = oldvwr;
-  hasPendingOpenAnimationRect = NO;
   viewer = [self viewerOfType: vtype
                      showType: nil
                       forNode: [oldvwr baseNode]

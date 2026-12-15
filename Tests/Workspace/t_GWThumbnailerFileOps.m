@@ -19,6 +19,26 @@
 #include "../../Workspace/Thumbnailer/GWThumbnailer.m"
 #import "GWThumbnailPNG.h"
 
+/* Records the thread a change notification is posted from instead of
+ * sending it, so this test never talks to gdnc. */
+static int postsFromMain;
+static int postsFromWorkers;
+
+@implementation NSDistributedNotificationCenter (FileOpsRecorder)
+- (void)postNotificationName:(NSString *)name object:(NSString *)object
+                    userInfo:(NSDictionary *)info
+{
+  if ([NSThread isMainThread])
+    {
+      postsFromMain++;
+    }
+  else
+    {
+      postsFromWorkers++;
+    }
+}
+@end
+
 static NSDictionary *
 operation(NSString *op, NSString *source, NSString *destination, NSArray *files)
 {
@@ -88,6 +108,16 @@ main(void)
       }
     PASS([store entryForPath: file] == nil,
          "deleting the file through Workspace drops its entry");
+    /* The first post connects to gdnc through the name server's file
+     * lock; a worker doing that while the process exits leaves the lock
+     * held, and every GNUstep process fails to look up names for 15 s. */
+    for (i = 0; i < 300 && postsFromMain == 0; i++)
+      {
+        [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+                                 beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.01]];
+      }
+    PASS(postsFromMain == 1 && postsFromWorkers == 0,
+         "the change is posted from the main thread, never from the worker");
   END_SET("a notification drops the entry")
 
   [GWThumbnailStore setSharedStore: nil];

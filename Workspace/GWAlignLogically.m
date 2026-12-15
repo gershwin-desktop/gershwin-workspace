@@ -816,7 +816,7 @@ static NSUInteger GWColumnSpanForWidth(CGFloat w, CGFloat pitch)
       /* Sort the merged set by kind so folders form their own rows and files
        * theirs - never mixed - then by descending importance within a kind. */
       NSArray *sorted = [self sortZoneItems: allRemaining];
-      row += [self placeItemsOnGrid: sorted startRow: row
+      [self placeItemsOnGrid: sorted startRow: row
                            slotW: slotW slotH: slotH origin: origin bounds: bounds
                  labelFont: labelFont];
     }

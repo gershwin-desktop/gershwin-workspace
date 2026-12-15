@@ -416,17 +416,18 @@ gs_xattr_list_for_path(const char *path, const char *prefix)
       ptr += len + 1;
     }
 
-  if (count > 0)
+  if (count == 0)
     {
-      list->entries = calloc(count, sizeof(gs_xattr_entry_t));
-      if (!list->entries)
-        {
-          free(buf);
-          free(list);
-          return NULL;
-        }
+      free(buf);
+      return list;
     }
-  list->count = 0;
+  list->entries = calloc(count, sizeof(gs_xattr_entry_t));
+  if (!list->entries)
+    {
+      free(buf);
+      free(list);
+      return NULL;
+    }
 
   /* Copy matching entries */
   ptr = buf;
@@ -706,11 +707,15 @@ gs_fs_type_wants_appledouble(const char *fstype)
 {
   /* Mac OS X keeps Finder metadata in "._" files on exactly these: it has
    * no native attributes on FAT and exFAT, and over SMB and on NTFS it does
-   * not see the attributes a Linux mount stores there. */
+   * not see the attributes a Linux mount stores there.  Cloud storage
+   * that rclone mounts keeps no attributes at all, and rclone answers
+   * every attribute call there with EIO, which cannot be told from a
+   * broken disk. */
   static const char *const appleDouble[] = {
     "msdos", "msdosfs", "vfat", "fat", "fat12", "fat16", "fat32", "exfat",
     "cifs", "smb", "smb2", "smb3", "smbfs",
     "ntfs", "ntfs3", "ntfs-3g", "fuseblk",
+    "rclone",
   };
   char lower[64];
   const char *name;

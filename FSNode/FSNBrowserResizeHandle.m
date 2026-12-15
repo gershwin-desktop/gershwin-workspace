@@ -47,7 +47,7 @@
    * the column widths are in the browser's points. */
   CGFloat startX = [browser convertPoint: [event locationInWindow] fromView: nil].x;
   CGFloat startWidth = [browser widthOfColumnAtIndex: index];
-  CGFloat width = startWidth;
+  CGFloat width;
   BOOL all = NO;
 
   if (browser == nil || window == nil)

@@ -38,6 +38,7 @@
 @class StartAppWin;
 
 #import "DBKDaemonProtocols.h"
+#import "MDIndexingRules.h"
 
 @interface MDIndexing : NSPreferencePane 
 {
@@ -68,8 +69,6 @@
   IBOutlet id suffixRemove;  
   NSMutableArray *excludedSuffixes;
   
-  BOOL indexingEnabled;
-  
   IBOutlet id enableSwitch;
   IBOutlet id statusButton;  
   IBOutlet id errorButton;  
@@ -78,7 +77,7 @@
       
   BOOL loaded;
   BOOL wasSelected;
-  NSPreferencePaneUnselectReply pathsUnselReply;
+  MDIndexingEdits edits;
 
   id mdextractor;
   
@@ -145,7 +144,9 @@
 
 - (void)appendRowForEntry:(NSString *)entry toMatrix:(NSMatrix *)matrix;
 
-- (void)listEdited:(BOOL)changed previousReply:(NSPreferencePaneUnselectReply)oldReply;
+- (void)listEdited:(BOOL)changed;
+
+- (void)updateEditButtons;
 
 - (void)showEntries:(NSArray *)entries
           inMatrix:(NSMatrix *)matrix

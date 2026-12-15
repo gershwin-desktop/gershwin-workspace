@@ -25,6 +25,7 @@
 
 #import <Foundation/Foundation.h>
 #import "GWFontWatcher.h"
+#import "GWToolRun.h"
 #import "GWToolPath.h"
 #import "Workspace.h"
 
@@ -77,6 +78,9 @@ NSString * const GWFontCacheDidChangeNotification = @"GWFontCacheDidChangeNotifi
         }
 
       _fontDirectoryPaths = [paths copy];
+      _cacheRun = [[GWToolRun alloc] initWithTarget: self
+                                           makeTask: @selector(makeFontCacheTask)
+                                              ended: @selector(fontCacheToolDidTerminate:)];
     }
   return self;
 }
@@ -87,6 +91,8 @@ NSString * const GWFontCacheDidChangeNotification = @"GWFontCacheDidChangeNotifi
   [_debounceTimer invalidate];
   [_debounceTimer release];
   [_fontDirectoryPaths release];
+  [_cacheRun release];
+  [_cacheToolPath release];
   [super dealloc];
 }
 
@@ -149,21 +155,25 @@ NSString * const GWFontCacheDidChangeNotification = @"GWFontCacheDidChangeNotifi
 
 - (void)performFontCacheUpdate
 {
-  _cacheUpdatePending = NO;
-
   NSString *fcCachePath = GWPathOfTool(@"fc-cache");
 
+  _cacheUpdatePending = NO;
   if (fcCachePath == nil)
     {
-      /* fc-cache not found — skip the update silently. */
       NSLog(@"GWFontWatcher: fc-cache not found, skipping font cache update");
       return;
     }
-
   [self runFontCacheTool: fcCachePath];
 }
 
 - (void)runFontCacheTool:(NSString *)toolPath
+{
+  ASSIGN(_cacheToolPath, toolPath);
+  [_cacheRun request];
+}
+
+/* For _cacheRun, with the tool asked for last. */
+- (NSTask *)makeFontCacheTask
 {
   NSTask *task = [[NSTask new] autorelease];
   NSMutableDictionary *environment = [[[[NSProcessInfo processInfo] environment]
@@ -172,39 +182,16 @@ NSString * const GWFontCacheDidChangeNotification = @"GWFontCacheDidChangeNotifi
   /* The session's environment, so the tool finds the user's fonts and
      cache through HOME, plus Gershwin's font configuration. */
   [environment setObject: @"/System/Library/Preferences" forKey: @"FONTCONFIG_PATH"];
-  [task setLaunchPath: toolPath];
+  [task setLaunchPath: _cacheToolPath];
   [task setEnvironment: environment];
   /* No -f: only the font folders that changed are scanned again. */
-
-  /* Rebuilding can take long: Workspace goes on and hears when it ended. */
-  [[NSNotificationCenter defaultCenter] addObserver: self
-                                           selector: @selector(fontCacheToolDidTerminate:)
-                                               name: NSTaskDidTerminateNotification
-                                             object: task];
-  NS_DURING
-    {
-      [task launch];
-      [task retain];
-    }
-  NS_HANDLER
-    {
-      [[NSNotificationCenter defaultCenter] removeObserver: self
-                                                      name: NSTaskDidTerminateNotification
-                                                    object: task];
-      NSLog(@"GWFontWatcher: failed to run fc-cache: %@", localException);
-    }
-  NS_ENDHANDLER;
+  return task;
 }
 
-- (void)fontCacheToolDidTerminate:(NSNotification *)notification
+- (void)fontCacheToolDidTerminate:(NSTask *)task
 {
-  NSTask *task = [notification object];
   int status = [task terminationStatus];
 
-  [[NSNotificationCenter defaultCenter] removeObserver: self
-                                                  name: NSTaskDidTerminateNotification
-                                                object: task];
-  [task autorelease];
   if (status == 0)
     {
       /* Tell all GNUstep applications to refresh their fonts. */

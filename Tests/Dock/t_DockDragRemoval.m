@@ -104,6 +104,29 @@ static NSString * const kFolder = @"/DockDragTest/Folder";
 - (NSDragOperation)draggingSourceOperationMask { return NSDragOperationMove; }
 @end
 
+/* A drag of files whose list is empty, as a broken source may send. */
+@interface EmptyFilesPasteboard : NSObject
+@end
+
+@implementation EmptyFilesPasteboard
+- (NSArray *)types { return [NSArray arrayWithObject: NSFilenamesPboardType]; }
+- (id)propertyListForType:(NSString *)type { return [NSArray array]; }
+@end
+
+@interface EmptyFilesDragInfo : DragTestInfo
+@end
+
+@implementation EmptyFilesDragInfo
+- (NSPasteboard *)draggingPasteboard
+{
+  static id pasteboard;
+
+  if (pasteboard == nil)
+    pasteboard = [EmptyFilesPasteboard new];
+  return (NSPasteboard *)pasteboard;
+}
+@end
+
 static NSDictionary *
 savedApplications(void)
 {
@@ -184,6 +207,21 @@ main(void)
          "an application dragged onto the next one takes its place");
     PASS([savedPathAt(@"0") isEqual: kAppB] && [savedPathAt(@"1") isEqual: kAppA],
          "the new order is saved as soon as the drag ends");
+  }
+
+  /* --- a drag of an empty file list over an icon is refused --- */
+  {
+    EmptyFilesDragInfo *info = [[EmptyFilesDragInfo alloc] initWithSource: nil
+                                                                  location: NSMakePoint(32, 32)];
+    NSDragOperation op = NSDragOperationEvery;
+    int i;
+
+    [dock draggingEntered: (id <NSDraggingInfo>)info];
+    for (i = 0; i < 3; i++)
+      op = [dock draggingUpdated: (id <NSDraggingInfo>)info];
+    [dock draggingExited: (id <NSDraggingInfo>)info];
+    [info release];
+    PASS(op == NSDragOperationNone, "an empty list of dragged files is refused, not a crash");
   }
 
   /* --- the context menu takes it out, and that is saved --- */

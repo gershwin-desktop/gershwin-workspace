@@ -47,5 +47,10 @@ t_ViewOptionsPanelFits_OBJC_FILES += ../../Workspace/ViewOptions/GWViewOptionsPa
                                      $(SETTINGS_SOURCES)
 t_ViewOptionsPanelFits_TOOL_LIBS += -lFSNode -lgnustep-gui
 
+t_ViewOptionsPanelSaves_OBJC_FILES += ../../Workspace/ViewOptions/GWViewOptionsPanel.m \
+                                      ../../Workspace/ViewOptions/GWViewOptionsModel.m \
+                                      $(SETTINGS_SOURCES)
+t_ViewOptionsPanelSaves_TOOL_LIBS += -lFSNode -lgnustep-gui
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make

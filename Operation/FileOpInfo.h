@@ -70,6 +70,38 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
   FileOpErrorAnswerStop
 };
 
+/* The user's answer to an item whose name is taken at the destination. */
+typedef NS_ENUM(NSInteger, FileOpConflictChoice) {
+  /* Folder onto folder only: the items of the one go into the other, which
+   * keeps the items the first one does not have. */
+  FileOpConflictMerge,
+  /* Both stay; the new item gets a name of its own, as a duplicate does. */
+  FileOpConflictKeepBoth,
+  /* Go on without the item. */
+  FileOpConflictSkip,
+  /* The new item takes the place of the one there, which goes entirely. */
+  FileOpConflictReplace,
+  /* End the whole operation. */
+  FileOpConflictStop
+};
+
+/* What is in the way of what: it decides what can be offered and what
+ * Replace would delete. */
+typedef NS_ENUM(NSInteger, FileOpConflictKind) {
+  /* Neither is a folder. */
+  FileOpConflictItems,
+  /* Both are folders, so they can merge. */
+  FileOpConflictFolders,
+  /* One of them is a folder, the other not. */
+  FileOpConflictFolderAndItem
+};
+
+/* Added to a choice that is to hold for every later conflict of the same
+ * kind in the operation. */
+enum {
+  FileOpConflictApplyToAll = 1 << 8
+};
+
 @protocol FileOpInfoProtocol
 
 - (void)registerExecutor:(id)anObject;
@@ -77,6 +109,11 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
 - (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error;
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
+
+/* Asks what to do about the item called name whose name is taken at its
+ * destination.  A FileOpConflictChoice, with FileOpConflictApplyToAll
+ * added when the answer holds for the rest of the operation. */
+- (NSInteger)answerForConflictWithItem:(NSString *)name kind:(FileOpConflictKind)kind;
 
 /* What there is to do, counted before the work starts: the items (every
  * folder entry) and, where the data is what takes the time, its bytes.
@@ -112,10 +149,6 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
 
 - (BOOL)setOperation:(NSData *)opinfo;
 
-- (BOOL)checkSameName;
-
-- (void)setOnlyOlder:(BOOL)flag;
-
 - (oneway void)calculateNumFiles;
 
 @end
@@ -141,7 +174,6 @@ typedef NS_ENUM(NSInteger, FileOpErrorAnswer) {
   BOOL confirm;
   BOOL showwin;
   BOOL opdone;
-  BOOL onlyOlder;
   NSConnection *execconn;
   id <FileOpExecutorProtocol> executor;
   /* The stand-in executor while the operation runs as root. */
@@ -214,6 +246,22 @@ typedef enum {
 
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message;
 
+/* Asks about an item in the way, offering conflictChoicesForKind:. */
+- (NSInteger)answerForConflictWithItem:(NSString *)name kind:(FileOpConflictKind)kind;
+
+/* The choices offered for an item in the way, as NSNumbers holding a
+ * FileOpConflictChoice, the default first: never Replace, which deletes
+ * what is there. */
++ (NSArray *)conflictChoicesForKind:(FileOpConflictKind)kind;
+
+/* The question asked about the item called name in the way. */
++ (NSString *)conflictQuestionForOperation:(NSString *)op
+                                      name:(NSString *)name
+                                      kind:(FileOpConflictKind)kind;
+
+/* What the choices do, below the question. */
++ (NSString *)conflictExplanationForKind:(FileOpConflictKind)kind;
+
 - (void)stop;
 
 - (FileOpControl *)control;
@@ -277,10 +325,6 @@ typedef enum {
  * goes ahead. Nil for an operation the Trash can undo. */
 + (NSArray *)eraseConfirmationForOperation:(NSString *)op names:(NSArray *)names;
 
-/* The question asked when items of the same names are already at the
- * destination: names lists the ones in the way, by name. */
-+ (NSString *)replaceQuestionForOperation:(NSString *)op names:(NSArray *)names;
-
 /* A free name in dir for a copy of name: "name copy.ext", then
  * "name copy 2.ext" and so on. */
 + (NSString *)nameForCopyOfName:(NSString *)name inDirectory:(NSString *)dir;
@@ -316,9 +360,6 @@ typedef enum {
   NSMutableArray *procorigfiles;
   NSMutableArray *doneitems;
   double fcount;
-  BOOL canupdate;
-  BOOL samename;
-  BOOL onlyolder;
   NSFileManager *fm;
   GWMetadataCopier *metaCopier;
   id <FileOpInfoProtocol> fileOp;
@@ -347,6 +388,14 @@ typedef enum {
   /* Where the item being replaced waits until its replacement is in
    * place, nil when nothing is replaced. */
   NSString *replacedPath;
+  /* The sidecar of the item being replaced, set aside with it, or nil. */
+  NSString *replacedSidecarPath;
+  /* The answers given with Apply to All, by FileOpConflictKind, or -1: a
+   * Replace for files never deletes a folder unasked. */
+  NSInteger rememberedConflictChoices[3];
+  /* The source folders a move merged into others, each with the folder it
+   * went into: they go once empty. */
+  NSMutableArray *mergedSources;
 }
 
 /* The executor thread's entry point: ports, the operation's connection
@@ -363,10 +412,6 @@ typedef enum {
 - (void)setFileop:(NSArray *)thePorts;
 
 - (BOOL)setOperation:(NSData *)opinfo;
-
-- (BOOL)checkSameName;
-
-- (void)setOnlyOlder:(BOOL)flag;
 
 - (oneway void)calculateNumFiles;
 
@@ -410,7 +455,9 @@ typedef enum {
 
 - (void)doTrash;
 
-- (BOOL)removeExisting:(NSDictionary *)info;
+/* Moves the item at path out of the way, to go for good with
+ * -finishReplacing:at: once its replacement is there; NO when it stays. */
+- (BOOL)setAsideItemAtPath:(NSString *)path;
 
 - (void)finishReplacing:(BOOL)done at:(NSString *)dst;
 

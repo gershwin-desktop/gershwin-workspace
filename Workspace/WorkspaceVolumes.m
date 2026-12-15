@@ -20,33 +20,20 @@
 #import "ISOWrite/DeviceEraseConfirmation.h"
 #import "Network/NetworkVolumeManager.h"
 
-/* Paths the user unmounted through Workspace a moment ago; the desktop
- * asks, so it does not report them as removed unexpectedly. */
-static NSMutableSet *recentUserUnmounts = nil;
-static NSTimeInterval recentUserUnmountTimeout = 2.0;
-
 @implementation Workspace (Volumes)
 
+/* The desktop keeps which volumes the user is unmounting, so it does not
+ * report them as removed unexpectedly. */
 - (void)noteUserInitiatedUnmountAtPath:(NSString *)path
 {
   if (!path) return;
-  if (recentUserUnmounts == nil) {
-    recentUserUnmounts = [[NSMutableSet alloc] init];
-  }
-  [recentUserUnmounts addObject: path];
-  
-  /* Also mark on the desktop view directly, providing redundancy.
-   * Use the class method to ensure we always get the valid singleton. */
+
+  /* Use the class method to ensure we always get the valid singleton. */
   id deskMgr = [GWDesktopManager desktopManager];
   id deskView = [deskMgr desktopView];
   if ([deskView respondsToSelector: @selector(workspaceWillUnmountVolumeAtPath:)]) {
     [deskView workspaceWillUnmountVolumeAtPath: path];
   }
-  
-  /* Schedule cleanup after timeout */
-  [self performSelector: @selector(_cleanupRecentUnmount:)
-             withObject: path
-             afterDelay: recentUserUnmountTimeout];
 }
 
 - (void)workspaceWillUnmountFromCLI:(NSNotification *)notif
@@ -76,11 +63,6 @@ static NSTimeInterval recentUserUnmountTimeout = 2.0;
   /* Also clear FSNode mount state */
   [[FSNode nodeWithPath: path] setMountPoint: NO];
   [[FSNodeRep sharedInstance] removeVolumeAt: path];
-}
-
-- (void)_cleanupRecentUnmount:(NSString *)path
-{
-  [recentUserUnmounts removeObject: path];
 }
 
 - (BOOL)canRenameVolumeAtPath:(NSString *)path

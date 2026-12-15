@@ -228,8 +228,6 @@ do { \
           offset = escapeChar((char *)(inbuf + i), outstr);
           i += (offset - 1);
           CHK_POS (i, len);
-          spaceAdded = NO;
-          
         } else {
           [outstr appendFormat: @"%c", inbuf[i]];
         }

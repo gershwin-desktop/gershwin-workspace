@@ -30,6 +30,7 @@
 #import "Workspace.h"
 #import "GWSearchQuery.h"
 #import "GWSmartFolders.h"
+#import "GWMenuCommands.h"
 
 #define ROW_HEIGHT 20.0
 #define HEADER_HEIGHT 20.0
@@ -1583,6 +1584,14 @@ static BOOL GWSidebarPathIsUnderVolumeRoot(NSString *path)
     NSString *p = [item path];
     if (p == nil || [p length] == 0) {
       return;
+    }
+
+    /* Option on a place leads where Option on its Go menu item does. */
+    if ([[NSApp currentEvent] modifierFlags] & NSAlternateKeyMask) {
+      NSString *counterpart = GWCounterpartOfPath(p);
+      if (counterpart != nil) {
+        p = counterpart;
+      }
     }
 
     NSFileManager *fm = [NSFileManager defaultManager];

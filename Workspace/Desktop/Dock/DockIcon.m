@@ -100,8 +100,8 @@ static BOOL ownProcessIsAlive(pid_t pid)
     bounceTimer = nil;
   }
 
-  if (appPID > 0)
-    [[GWProcessMonitor sharedMonitor] removePID: appPID];
+  [pidWatch cancel];
+  RELEASE (pidWatch);
 
   RELEASE (sharpIcon);
   RELEASE (sharpTrashFullIcon);
@@ -779,9 +779,10 @@ DockLipLightGradient(void)
 
   lastWindowCheck = 0;
 
-  /* Unregister old PID from the kernel process monitor */
-  if (appPID > 0)
-    [[GWProcessMonitor sharedMonitor] removePID: appPID];
+  /* The old pid's exit, even one already on its way, is no news for the
+     new one. */
+  [pidWatch cancel];
+  DESTROY (pidWatch);
 
   appPID = pid;
 
@@ -791,32 +792,13 @@ DockLipLightGradient(void)
 
       /* Register with kernel process monitor so we get notified the
        * instant the process exits, rather than relying on poll-based
-       * kill() checks or NSWorkspace notifications. */
-      __block DockIcon *weakSelf = self;
-      [[GWProcessMonitor sharedMonitor] addPID: pid
-                                        token: appName
-                                     callback: ^(pid_t exitedPid, id token) {
-        [[GWX11WindowManager sharedManager] frontmostApplicationExited: exitedPid];
-        [weakSelf setAppPID: 0];
-        /* A pinned icon must survive its app quitting - that is the whole
-         * point of pinning.  The kernel monitor only watches the registered
-         * PID, and apps launched through a shell-script .app wrapper (e.g.
-         * Chromium: Brave Origin.app) never get a matching appTerminated:
-         * call, so without this guard the monitor would yank the pinned icon
-         * out of the Dock the moment the app quits.  Mirror the docked-icon
-         * handling of appTerminated: - keep the icon, clear its running
-         * state. */
-        if (([weakSelf isDocked] == NO) && ([weakSelf isSpecialIcon] == NO)) {
-          [(Dock *)container removeIcon: weakSelf];
-        } else {
-          [weakSelf setAppHidden: NO];
-          /* While the icon bounces the pid may be a launcher that exits once
-           * it has started the app; the bounce timer tells a failed launch
-           * from that by the pid's children and the app's name. */
-          if ([weakSelf isLaunching] == NO)
-            [weakSelf setLaunched: NO];
-        }
-      }];
+       * kill() checks or NSWorkspace notifications. The handler does not
+       * retain the icon: the icon cancels the watch before it goes. */
+      __block DockIcon *owner = self;
+      pidWatch = RETAIN ([[GWProcessMonitor sharedMonitor] watchPID: pid
+                                                            handler: ^(pid_t exitedPid) {
+        [owner appProcessDidExit: exitedPid];
+      }]);
     }
   else
     {
@@ -827,6 +809,31 @@ DockLipLightGradient(void)
 - (pid_t)appPID
 {
   return appPID;
+}
+
+/* The process the icon showed exited (the watch of appPID). */
+- (void)appProcessDidExit:(pid_t)exitedPid
+{
+  [[GWX11WindowManager sharedManager] frontmostApplicationExited: exitedPid];
+  [self setAppPID: 0];
+  /* A pinned icon must survive its app quitting - that is the whole
+   * point of pinning.  The kernel monitor only watches the registered
+   * PID, and apps launched through a shell-script .app wrapper (e.g.
+   * Chromium: Brave Origin.app) never get a matching appTerminated:
+   * call, so without this guard the monitor would yank the pinned icon
+   * out of the Dock the moment the app quits.  Mirror the docked-icon
+   * handling of appTerminated: - keep the icon, clear its running
+   * state. */
+  if (([self isDocked] == NO) && ([self isSpecialIcon] == NO)) {
+    [(Dock *)container removeIcon: self];
+  } else {
+    [self setAppHidden: NO];
+    /* While the icon bounces the pid may be a launcher that exits once
+     * it has started the app; the bounce timer tells a failed launch
+     * from that by the pid's children and the app's name. */
+    if ([self isLaunching] == NO)
+      [self setLaunched: NO];
+  }
 }
 
 - (void)setIsX11OnlyApp:(BOOL)value

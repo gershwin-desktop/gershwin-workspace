@@ -58,6 +58,9 @@ static id<FSNPreviewProvider> previewProvider = nil;
 {
   NSUInteger i;
 
+  /* A rename waiting for the double-click interval or open for typing
+   * must not go on in a view that is gone. */
+  [[FSNRenameController sharedController] hostWillGoAway: self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   /* Do NOT clear scroller target/action here — the scroller is a subview
    * of the parent NSScrollView and may already be deallocated by the time
@@ -843,7 +846,8 @@ static id<FSNPreviewProvider> previewProvider = nil;
 
     [window disableFlushWindow];
 
-    for (i = 0; i < count; i++)
+    /* The origins exist only for a layout that found columns. */
+    for (i = 0; last >= 0 && i < count; i++)
       {
         [[columns objectAtIndex: i]
           setFrame: NSMakeRect (origins[i], 0, shown[i], r.size.height)];
@@ -1294,6 +1298,8 @@ static id<FSNPreviewProvider> previewProvider = nil;
   BOOL mustshift = (firstVisibleColumn > 0);
   NSInteger added = 0;
   NSArray *selection = [col selectedNodes];
+
+  [col rememberSelectionIdentities];
   
   if ((selection == nil) || ([selection count] == 0))
     {

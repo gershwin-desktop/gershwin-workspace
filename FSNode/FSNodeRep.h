@@ -44,6 +44,11 @@ extern NSString *const FSNWrapsIconLabelsDefaultsKey;
  * has changed (the disk was renamed); the object is the mount point. */
 extern NSString *const FSNVolumeNameDidChangeNotification;
 
+/* Posted, possibly on another thread, when an application bundle's icon
+ * is about to be shown; the object is the bundle's path. Workspace then
+ * makes sure the application list knows it. */
+extern NSString *const FSNApplicationShownNotification;
+
 typedef enum FSNInfoType {   
   FSNInfoNameType = 0,
   FSNInfoKindType = 1,

@@ -261,8 +261,6 @@
       [cv addSubview: infoLabel];
       RELEASE(infoLabel);
 
-      y -= 16 + METRICS_SPACE_16;
-
       /* Buttons: right-aligned, default "Move to Trash" in the lower-right
        * corner, Cancel to its left (AppearanceMetrics ordering).  Size each
        * button to fit its title so text is never clipped. */
@@ -624,10 +622,10 @@ objectValueForTableColumn:(NSTableColumn *)aTableColumn
 
       NSString *filename = [srcpath lastPathComponent];
       NSString *destpath = [trashPath stringByAppendingPathComponent: filename];
-      NSString *newname = filename;
 
       if ([fm fileExistsAtPath: destpath])
         {
+          NSString *newname;
           NSString *ext = [filename pathExtension];
           NSString *base = [filename stringByDeletingPathExtension];
           NSUInteger count = 1;

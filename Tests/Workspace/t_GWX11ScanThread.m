@@ -79,6 +79,32 @@ int main(void)
     }
   PASS([thread isFinished], "a stopped scan thread ends on its own");
   [thread release];
+
+  /* The last X11 app quits and the next one is registered at once: the
+   * worker that was told to stop still stops, though a new one starts
+   * before it looked. */
+  [manager ensureScanThreadRunning];
+  thread = [[manager probeScanThread] retain];
+  [NSThread sleepForTimeInterval: 0.3];
+  [manager stopScanThread];
+  [manager ensureScanThreadRunning];
+  PASS([manager probeScanThread] != thread, "a restart gets a worker of its own");
+  deadline = [NSDate dateWithTimeIntervalSinceNow: 3.0];
+  while ([thread isFinished] == NO && [deadline timeIntervalSinceNow] > 0)
+    {
+      [NSThread sleepForTimeInterval: 0.05];
+    }
+  PASS([thread isFinished], "the worker stopped before a restart ends all the same");
+  [thread release];
+  thread = [[manager probeScanThread] retain];
+  [manager stopScanThread];
+  deadline = [NSDate dateWithTimeIntervalSinceNow: 3.0];
+  while ([thread isFinished] == NO && [deadline timeIntervalSinceNow] > 0)
+    {
+      [NSThread sleepForTimeInterval: 0.05];
+    }
+  PASS([thread isFinished], "and so does the new one when it is stopped");
+  [thread release];
   END_SET("X11 app monitor scan thread")
 
   [counter release];

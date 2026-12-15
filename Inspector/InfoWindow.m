@@ -24,6 +24,9 @@ static NSString *const InfoSectionGeneral = @"General";
 static NSString *const InfoSectionName = @"Name & Extension";
 static NSString *const InfoSectionPreview = @"Preview";
 static NSString *const InfoSectionPermissions = @"Ownership & Permissions";
+#ifdef INFO_HAS_UNIX
+static NSString *const InfoSectionUnix = @"Unix";
+#endif
 
 /* Which sections are open; one choice for every Info window. */
 static NSString *const InfoOpenSectionsKey = @"InfoWindowOpenSections";
@@ -34,7 +37,11 @@ static NSPoint nextTopLeft = { 0, 0 };
 static NSArray *sectionKeys(void)
 {
   return [NSArray arrayWithObjects:InfoSectionComments, InfoSectionGeneral, InfoSectionName,
-                                   InfoSectionPreview, InfoSectionPermissions, nil];
+                                   InfoSectionPreview, InfoSectionPermissions,
+#ifdef INFO_HAS_UNIX
+                                   InfoSectionUnix,
+#endif
+                                   nil];
 }
 
 static NSArray *openSectionKeys(void)
@@ -90,6 +97,11 @@ static NSString *accessTitle(InfoAccess access)
 - (void)buildWindow;
 - (void)layoutSections;
 - (void)startSizing;
+#ifdef INFO_HAS_UNIX
+- (void)refreshModeControlsEnabled:(BOOL)canChange;
+- (void)refreshUnixInfo;
+#endif
+- (void)refreshACLEnabled:(BOOL)canChange;
 - (void)saveComment;
 - (void)fileSystemDidChange:(NSNotification *)notification;
 - (void)volumeNameDidChange:(NSNotification *)notification;
@@ -136,6 +148,9 @@ static NSString *accessTitle(InfoAccess access)
   [_info release];
   [_disclosures release];
   [_bodies release];
+  [_executeBoxes release];
+  [_specialBoxes release];
+  [_unixRows release];
   [_providedPreview release];
   [_previewStamp release];
   [super dealloc];
@@ -443,6 +458,59 @@ static NSString *accessTitle(InfoAccess access)
   }
 }
 
+#ifdef INFO_HAS_UNIX
+/* A caption of the window's right-aligned kind at the row of a control that
+ * is `height` high. */
+- (void)addCaption:(NSString *)caption to:(NSView *)body y:(CGFloat)y height:(CGFloat)height
+{
+  NSTextField *cap = InfoMakeText(METRICS_FONT_SYSTEM_BOLD_11, NSRightTextAlignment);
+
+  [cap setSelectable:NO];
+  [cap setStringValue:caption];
+  [cap setFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN, y + (height - METRICS_INFO_LINE_HEIGHT) / 2,
+                           METRICS_INFO_CAPTION_WIDTH, METRICS_INFO_LINE_HEIGHT)];
+  [body addSubview:cap];
+  [cap release];
+}
+
+/* A row of three check boxes beside a caption; the boxes are collected in
+ * `boxes` with the tag each is given. */
+- (void)addCheckBoxRowTo:(NSView *)body
+                 caption:(NSString *)caption
+                  titles:(NSArray *)titles
+                    tags:(const NSInteger[3])tags
+                   boxes:(NSMutableArray *)boxes
+                       y:(CGFloat *)y
+                  action:(SEL)action
+{
+  CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
+  CGFloat w = (METRICS_INFO_WIN_WIDTH - valueX - METRICS_INFO_SIDE_MARGIN) / 3;
+  NSUInteger i;
+
+  [self addCaption:caption
+                to:body
+                 y:*y
+            height:METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP];
+  for (i = 0; i < 3; i++) {
+    NSButton *b = [[NSButton alloc]
+        initWithFrame:NSMakeRect(valueX + i * w, *y, w,
+                                 METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP)];
+
+    [b setButtonType:NSSwitchButton];
+    [b setFont:METRICS_FONT_SYSTEM_REGULAR_11];
+    [b setTitle:[titles objectAtIndex:i]];
+    [b setTag:tags[i]];
+    [b setTarget:self];
+    [b setAction:action];
+    [body addSubview:b];
+    [boxes addObject:b];
+    [b release];
+  }
+  *y += METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP * 2;
+}
+
+#endif /* INFO_HAS_UNIX */
+
 - (NSView *)buildPermissions
 {
   CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
@@ -479,9 +547,143 @@ static NSString *accessTitle(InfoAccess access)
                                  y:&y
                             action:@selector(accessChanged:)];
   [_othersAccess setTag:InfoClassOthers];
+
+#ifdef INFO_HAS_ACL
+  {
+    CGFloat w = METRICS_INFO_WIN_WIDTH - 2 * METRICS_INFO_SIDE_MARGIN;
+    CGFloat h = 4 * METRICS_INFO_LINE_HEIGHT + METRICS_SPACE_8;
+    NSScrollView *scroll;
+    NSSize content;
+
+    y += METRICS_SPACE_8 - METRICS_INFO_LINE_GAP;
+    _aclNote = [self addRowTo:body caption:NSLocalizedString(@"ACL:", @"Info caption") y:&y];
+    scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(METRICS_INFO_SIDE_MARGIN, y, w, h)];
+    content = [NSScrollView contentSizeForFrameSize:NSMakeSize(w, h)
+                              hasHorizontalScroller:NO
+                                hasVerticalScroller:YES
+                                         borderType:NSBezelBorder];
+    [scroll setBorderType:NSBezelBorder];
+    [scroll setHasVerticalScroller:YES];
+    [scroll setAutohidesScrollers:YES];
+    _aclView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, content.width, content.height)];
+    [_aclView setAutoresizingMask:NSViewWidthSizable];
+    [_aclView setMinSize:NSMakeSize(0, content.height)];
+    [_aclView setMaxSize:NSMakeSize(1.0e7, 1.0e7)];
+    [_aclView setFont:[NSFont userFixedPitchFontOfSize:METRICS_FONT_SYSTEM_REGULAR_11.pointSize]];
+    [_aclView setRichText:NO];
+    [_aclView setVerticallyResizable:YES];
+    [_aclView setHorizontallyResizable:NO];
+    [[_aclView textContainer] setWidthTracksTextView:YES];
+    [scroll setDocumentView:_aclView];
+    [_aclView release];
+    [body addSubview:scroll];
+    [scroll release];
+    y += h + METRICS_INFO_LINE_GAP * 2;
+
+    /* Applied on request: a half-typed entry must never reach the file. */
+    _aclApply = [[NSButton alloc]
+        initWithFrame:NSMakeRect(METRICS_INFO_WIN_WIDTH - METRICS_INFO_SIDE_MARGIN - 110.0, y,
+                                 110.0, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
+    [_aclApply setButtonType:NSMomentaryPushInButton];
+    [_aclApply setBezelStyle:NSRoundedBezelStyle];
+    [_aclApply setFont:METRICS_FONT_SYSTEM_REGULAR_11];
+    [_aclApply setTitle:NSLocalizedString(@"Apply ACL", @"Info button")];
+    [_aclApply setTarget:self];
+    [_aclApply setAction:@selector(aclApply:)];
+    [body addSubview:_aclApply];
+    [_aclApply release];
+    y += METRICS_TEXT_INPUT_FIELD_HEIGHT;
+  }
+#endif
   [body setFrameSize:NSMakeSize(METRICS_INFO_WIN_WIDTH, y)];
   return [body autorelease];
 }
+
+#ifdef INFO_HAS_UNIX
+/* What lstat() says; rows whose value the system does not know are hidden
+ * by -layoutUnixRows, never shown with a guess. */
+- (NSView *)buildUnix
+{
+  static NSString *const rows[][2] = {
+    { @"Inode:", @"inode" },
+    { @"Device:", @"device" },
+    { @"Links:", @"links" },
+    { @"Size:", @"size" },
+    { @"On disk:", @"disk" },
+    { @"Block size:", @"blksize" },
+    { @"Device ID:", @"rdev" },
+    { @"Accessed:", @"atime" },
+    { @"Modified:", @"mtime" },
+    { @"Changed:", @"ctime" },
+    { @"Born:", @"btime" },
+    { @"Link target:", @"target" },
+  };
+  CGFloat valueX = METRICS_INFO_SIDE_MARGIN + METRICS_INFO_CAPTION_WIDTH + METRICS_SPACE_8;
+  NSView *body = [self newBodyOfHeight:0];
+  CGFloat y = 0;
+  NSUInteger i;
+  static const NSInteger classTags[] = { InfoClassOwner, InfoClassGroup, InfoClassOthers };
+  static const NSInteger specialTags[] = { InfoSpecialSetUID, InfoSpecialSetGID,
+                                           InfoSpecialSticky };
+
+  /* The same permissions as numbers, for those who think in them; the
+     access pop-ups, the check boxes and this field show one mode. */
+  _modeField = [[NSTextField alloc]
+      initWithFrame:NSMakeRect(valueX, y, 56.0, METRICS_TEXT_INPUT_FIELD_HEIGHT)];
+  [self addCaption:NSLocalizedString(@"Mode:", @"Info caption")
+                to:body
+                 y:y
+            height:METRICS_TEXT_INPUT_FIELD_HEIGHT];
+  [_modeField setFont:[NSFont userFixedPitchFontOfSize:METRICS_FONT_SYSTEM_REGULAR_11.pointSize]];
+  [_modeField setTarget:self];
+  [_modeField setAction:@selector(modeChanged:)];
+  [body addSubview:_modeField];
+  [_modeField release];
+  y += METRICS_TEXT_INPUT_FIELD_HEIGHT + METRICS_INFO_LINE_GAP;
+
+  /* The access pop-ups have no execute choice: a program stays a program
+     whatever access is chosen, and this is how a script becomes one. */
+  _executeBoxes = [NSMutableArray new];
+  [self addCheckBoxRowTo:body
+                 caption:NSLocalizedString(@"Execute:", @"Info caption")
+                  titles:[NSArray arrayWithObjects:NSLocalizedString(@"Owner", @"Info check box"),
+                                                   NSLocalizedString(@"Group", @"Info check box"),
+                                                   NSLocalizedString(@"Others", @"Info check box"),
+                                                   nil]
+                    tags:classTags
+                   boxes:_executeBoxes
+                       y:&y
+                  action:@selector(executeChanged:)];
+  _specialBoxes = [NSMutableArray new];
+  [self addCheckBoxRowTo:body
+                 caption:NSLocalizedString(@"Special:", @"Info caption")
+                  titles:[NSArray arrayWithObjects:NSLocalizedString(@"setuid", @"Info check box"),
+                                                   NSLocalizedString(@"setgid", @"Info check box"),
+                                                   NSLocalizedString(@"sticky", @"Info check box"),
+                                                   nil]
+                    tags:specialTags
+                   boxes:_specialBoxes
+                       y:&y
+                  action:@selector(specialChanged:)];
+  y += METRICS_SPACE_8 - METRICS_INFO_LINE_GAP;
+  _unixRowsTop = y;
+
+  _unixRows = [NSMutableArray new];
+  for (i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+    NSTextField *value = [self addRowTo:body
+                                caption:NSLocalizedString(rows[i][0], @"Info caption")
+                                      y:&y];
+    NSView *caption = [[body subviews] objectAtIndex:[[body subviews] count] - 2];
+
+    [_unixRows addObject:[NSDictionary dictionaryWithObjectsAndKeys:caption, @"caption", value,
+                                                                    @"value", rows[i][1], @"key",
+                                                                    nil]];
+  }
+  [body setFrameSize:NSMakeSize(METRICS_INFO_WIN_WIDTH, y)];
+  _unixBody = body;
+  return [body autorelease];
+}
+#endif
 
 - (void)addSection:(NSString *)key body:(NSView *)body open:(BOOL)open
 {
@@ -577,9 +779,18 @@ static NSString *accessTitle(InfoAccess access)
     else if ([key isEqual:InfoSectionPreview]) {
       body = [self buildPreview];
     }
+#ifdef INFO_HAS_UNIX
+    else if ([key isEqual:InfoSectionPermissions]) {
+      body = [self buildPermissions];
+    }
+    else {
+      body = [self buildUnix];
+    }
+#else
     else {
       body = [self buildPermissions];
     }
+#endif
     [self addSection:key body:body open:[open containsObject:key]];
   }
   [self layoutSections];
@@ -739,7 +950,169 @@ static NSString *accessTitle(InfoAccess access)
   [self fillAccessPopUp:_othersAccess
                  access:[_info accessForClass:InfoClassOthers]
                 enabled:canChange];
+#ifdef INFO_HAS_UNIX
+  [self refreshModeControlsEnabled:canChange];
+  [self refreshUnixInfo];
+#endif
+  [self refreshACLEnabled:canChange];
 }
+
+#ifdef INFO_HAS_UNIX
+/* Octal field, execute and special boxes follow the mode on disk. */
+- (void)refreshModeControlsEnabled:(BOOL)canChange
+{
+  unsigned long mode = [_info permissions];
+  /* chmod on a link would change what it leads to, not the link. */
+  BOOL editable = canChange && [_info isSymbolicLink] == NO;
+  NSUInteger i;
+
+  if ([self isEditing:_modeField] == NO) {
+    [_modeField setStringValue:[InfoModel octalStringForMode:mode]];
+  }
+  [_modeField setEnabled:editable];
+  for (i = 0; i < [_executeBoxes count]; i++) {
+    NSButton *b = [_executeBoxes objectAtIndex:i];
+
+    [b setState:[InfoModel executeInMode:mode forClass:(InfoClass)[b tag]] ? NSOnState : NSOffState];
+    /* A folder is opened by its read access, set above. */
+    [b setEnabled:editable && [_info isDirectory] == NO];
+  }
+  for (i = 0; i < [_specialBoxes count]; i++) {
+    NSButton *b = [_specialBoxes objectAtIndex:i];
+
+    [b setState:(mode & (unsigned long)[b tag]) ? NSOnState : NSOffState];
+    [b setEnabled:editable];
+  }
+}
+
+#endif /* INFO_HAS_UNIX */
+
+- (void)refreshACLEnabled:(BOOL)canChange
+{
+#ifdef INFO_HAS_ACL
+  NSString *text = nil;
+  BOOL trivial = NO;
+  NSError *error = nil;
+  BOOL ok = [_info getACLText:&text trivial:&trivial error:&error];
+
+  if (ok) {
+    if ([self isEditing:_aclView] == NO) {
+      [_aclView setString:text];
+    }
+    [_aclNote setStringValue:trivial ? NSLocalizedString(@"Only the standard entries", @"Info ACL note")
+                                     : NSLocalizedString(@"Extended entries", @"Info ACL note")];
+  }
+  else {
+    /* Not applicable or unsupported: said, not hidden. */
+    [_aclView setString:@""];
+    [_aclNote setStringValue:[_info isSymbolicLink]
+                                 ? NSLocalizedString(@"Not available for links", @"Info ACL note")
+                                 : NSLocalizedString(@"Not supported here", @"Info ACL note")];
+  }
+  [_aclView setEditable:ok && canChange];
+  [_aclApply setEnabled:ok && canChange];
+#else
+  (void)canChange;
+#endif
+}
+
+#ifdef INFO_HAS_UNIX
+static NSString *sizeText(NSNumber *n)
+{
+  return [NSString stringWithFormat:NSLocalizedString(@"%llu bytes", @"Info size"),
+                                    [n unsignedLongLongValue]];
+}
+
+static NSString *deviceText(NSNumber *major, NSNumber *minor)
+{
+  return [NSString stringWithFormat:@"%llu, %llu", [major unsignedLongLongValue],
+                                    [minor unsignedLongLongValue]];
+}
+
+/* Fills the Unix rows from lstat() and stacks the ones that have a value. */
+- (void)refreshUnixInfo
+{
+  NSDictionary *u = [_info unixInfoWithError:NULL];
+  CGFloat y = _unixRowsTop;
+  NSUInteger i;
+  NSRect frame;
+
+  for (i = 0; i < [_unixRows count]; i++) {
+    NSDictionary *row = [_unixRows objectAtIndex:i];
+    NSString *key = [row objectForKey:@"key"];
+    NSString *text = nil;
+    NSDate *date = nil;
+    BOOL show;
+
+    if ([key isEqual:@"inode"]) {
+      text = [[u objectForKey:InfoUnixInode] description];
+    }
+    else if ([key isEqual:@"device"]) {
+      text = u ? deviceText([u objectForKey:InfoUnixDeviceMajor],
+                            [u objectForKey:InfoUnixDeviceMinor])
+               : nil;
+    }
+    else if ([key isEqual:@"links"]) {
+      text = [[u objectForKey:InfoUnixLinkCount] description];
+    }
+    else if ([key isEqual:@"size"]) {
+      text = u ? sizeText([u objectForKey:InfoUnixSize]) : nil;
+    }
+    else if ([key isEqual:@"disk"]) {
+      text = u ? [NSString stringWithFormat:NSLocalizedString(@"%@ in %llu blocks", @"Info size"),
+                                            sizeText([u objectForKey:InfoUnixAllocatedBytes]),
+                                            [[u objectForKey:InfoUnixBlockCount]
+                                                unsignedLongLongValue]]
+               : nil;
+    }
+    else if ([key isEqual:@"blksize"]) {
+      text = u ? sizeText([u objectForKey:InfoUnixBlockSize]) : nil;
+    }
+    else if ([key isEqual:@"rdev"]) {
+      text = [u objectForKey:InfoUnixRdevMajor]
+                 ? deviceText([u objectForKey:InfoUnixRdevMajor],
+                              [u objectForKey:InfoUnixRdevMinor])
+                 : nil;
+    }
+    else if ([key isEqual:@"atime"]) {
+      date = [u objectForKey:InfoUnixAccessTime];
+    }
+    else if ([key isEqual:@"mtime"]) {
+      date = [u objectForKey:InfoUnixModifyTime];
+    }
+    else if ([key isEqual:@"ctime"]) {
+      date = [u objectForKey:InfoUnixChangeTime];
+    }
+    else if ([key isEqual:@"btime"]) {
+      date = [u objectForKey:InfoUnixBirthTime];
+    }
+    else {
+      text = [u objectForKey:InfoUnixLinkTarget];
+    }
+    if (date != nil) {
+      text = InfoDateDescription(date, NSDateFormatterMediumStyle);
+    }
+    show = (text != nil);
+    [[row objectForKey:@"caption"] setHidden:!show];
+    [[row objectForKey:@"value"] setHidden:!show];
+    if (show) {
+      NSView *cap = [row objectForKey:@"caption"];
+      NSView *val = [row objectForKey:@"value"];
+
+      [(NSTextField *)val setStringValue:text];
+      [cap setFrameOrigin:NSMakePoint(NSMinX([cap frame]), y)];
+      [val setFrameOrigin:NSMakePoint(NSMinX([val frame]), y)];
+      y += METRICS_INFO_LINE_HEIGHT + METRICS_INFO_LINE_GAP;
+    }
+  }
+  frame = [_unixBody frame];
+  if (NSHeight(frame) != y) {
+    [_unixBody setFrameSize:NSMakeSize(NSWidth(frame), y)];
+    [self layoutSections];
+  }
+}
+
+#endif /* INFO_HAS_UNIX */
 
 /* A folder has to be walked, which can take long; a file's size is known. */
 - (void)startSizing
@@ -922,6 +1295,72 @@ static NSString *accessTitle(InfoAccess access)
     [self showFailure:error];
   }
   [self refresh];
+}
+
+#ifdef INFO_HAS_UNIX
+- (void)modeChanged:(id)sender
+{
+  NSError *error = nil;
+  unsigned long mode = 0;
+  NSString *text = [_modeField stringValue];
+
+  /* Ended first, so the refresh may show what the file really has. */
+  [_window endEditingFor:_modeField];
+  if ([InfoModel parseOctalMode:text mode:&mode] == NO) {
+    error = [NSError
+        errorWithDomain:@"InfoWindow"
+                   code:1
+               userInfo:[NSDictionary
+                            dictionaryWithObject:NSLocalizedString(
+                                                     @"The mode must be three or four octal "
+                                                     @"digits, such as 755 or 4755.",
+                                                     @"Info alert text")
+                                          forKey:NSLocalizedDescriptionKey]];
+    [self showFailure:error];
+  }
+  else if ([_info setPermissions:mode error:&error] == NO) {
+    [self showFailure:error];
+  }
+  [self refresh];
+}
+
+- (void)executeChanged:(id)sender
+{
+  NSError *error = nil;
+
+  if ([_info setExecute:[sender state] == NSOnState
+               forClass:(InfoClass)[sender tag]
+                  error:&error] == NO) {
+    [self showFailure:error];
+  }
+  [self refresh];
+}
+
+- (void)specialChanged:(id)sender
+{
+  NSError *error = nil;
+
+  if ([_info setSpecial:(InfoSpecial)[sender tag] enabled:[sender state] == NSOnState
+                  error:&error] == NO) {
+    [self showFailure:error];
+  }
+  [self refresh];
+}
+
+#endif
+
+- (void)aclApply:(id)sender
+{
+#ifdef INFO_HAS_ACL
+  NSError *error = nil;
+
+  if ([_info setACLText:[_aclView string] error:&error] == NO) {
+    [self showFailure:error];
+  }
+  /* Shows what the file system made of the text. */
+  [_window makeFirstResponder:nil];
+  [self refresh];
+#endif
 }
 
 #pragma mark - Window and file system

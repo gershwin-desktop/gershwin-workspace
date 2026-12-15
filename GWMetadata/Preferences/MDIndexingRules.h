@@ -19,4 +19,35 @@ NSString *MDIndexingRefusalToIndex(NSString *path, NSArray *indexed, NSArray *ex
 NSString *MDIndexingRefusalToExclude(NSString *path, NSArray *indexed, NSArray *excluded);
 NSString *MDIndexingRefusalOfSuffix(NSString *suffix, NSArray *suffixes);
 
+/* What the pane holds that is not applied yet. The lists and the indexing
+ * switch are told apart because they are left differently: edited lists
+ * keep the pane from being left, while a flipped switch stays, with its
+ * Apply button, until the pane is shown again. The switch counts as
+ * changed against the applied value, not the one before the last click.
+ *
+ * Events: a list edited (listsEdited on), a folder being chosen
+ * (choosingPath on, then off), the switch clicked (enabled set), Apply
+ * (savedEnabled = enabled, listsEdited off), Revert (everything back to
+ * the defaults, listsEdited off). */
+typedef struct {
+  BOOL listsEdited;
+  BOOL choosingPath;
+  BOOL enabled;
+  BOOL savedEnabled;
+} MDIndexingEdits;
+
+/* Whether Apply and Revert have anything to do. */
+static inline BOOL
+MDIndexingEditsUnapplied(MDIndexingEdits edits)
+{
+  return edits.listsEdited || edits.enabled != edits.savedEnabled;
+}
+
+/* Whether the pane may be left for another one. */
+static inline BOOL
+MDIndexingEditsMayLeave(MDIndexingEdits edits)
+{
+  return !edits.listsEdited && !edits.choosingPath;
+}
+
 #endif

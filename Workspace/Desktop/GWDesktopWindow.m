@@ -32,6 +32,7 @@
 #endif
 
 #import "GWDesktopWindow.h"
+#import "Workspace.h"
 #ifndef _WIN32
 #import "PrimaryMonitor.h"
 #endif
@@ -181,6 +182,15 @@ static Display *GWDesktopXDisplay(void)
   CGFloat factor = val ? [val floatValue] : 1.0;
 
   return (factor > 0.0) ? factor : 1.0;
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent *)theEvent
+{
+  if ([super performKeyEquivalent: theEvent])
+    {
+      return YES;
+    }
+  return [[Workspace gworkspace] performOptionCounterpartKeyEquivalent: theEvent];
 }
 
 - (id)init

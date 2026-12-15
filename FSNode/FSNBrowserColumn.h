@@ -29,6 +29,7 @@
 #include <AppKit/NSView.h>
 #include "FSNodeRep.h"
 #include "FSNIconLoader.h"
+#import "FSNFunctions.h"
 
 @class FSNBrowser;
 @class FSNBrowserCell;
@@ -48,6 +49,8 @@
     
   FSNode *shownNode;
   FSNode *oldNode;
+  /* path -> device:inode of the selected cells, to find them after a rename */
+  NSDictionary *selectionIdentities;
   FSNInfoType infoType;
   NSString *extInfoType;  
   NSInteger index;
@@ -55,7 +58,8 @@
   BOOL isLeaf;
 
   BOOL isDragTarget;
-  BOOL forceCopy;
+  /* What the drop offers, settled when the drag entered. */
+  FSNDropOffer dropOffer;
   NSDragOperation negotiatedDragOp;
 
   /* Bumped on every contents change; pending FSNIconLoader items carrying
@@ -129,6 +133,8 @@
 
 - (void)selectCells:(NSArray *)cells 
          sendAction:(BOOL)act;
+
+- (void)rememberSelectionIdentities;
 
 - (void)selectCellsOfNodes:(NSArray *)nodes 
                 sendAction:(BOOL)act;

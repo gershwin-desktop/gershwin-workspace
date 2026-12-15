@@ -42,7 +42,6 @@
   NSPipe *_errorPipe;
   NSMutableData *_buffer;
   NSData *_operation;
-  BOOL _sameName;
   BOOL _authorized;
   BOOL _closed;
 }

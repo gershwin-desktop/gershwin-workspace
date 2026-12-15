@@ -11,13 +11,17 @@
 #import <Foundation/Foundation.h>
 
 /* Stands in for the FileOpInfo across the connection: skips every item
- * that fails. */
+ * that fails and replaces every item in the way. */
 @interface SkippingOperation : NSObject <FileOpInfoProtocol>
 @end
 
 @implementation SkippingOperation
 - (void)registerExecutor:(id)anObject
 {
+}
+- (NSInteger)answerForConflictWithItem:(NSString *)name kind:(FileOpConflictKind)kind
+{
+  return FileOpConflictReplace;
 }
 - (FileOpErrorAnswer)askToSkipItem:(NSString *)name afterError:(NSString *)error
 {
@@ -83,8 +87,6 @@ static void replaceItem(NSString *operation, NSString *src, NSString *dst, NSStr
   FileOpExecutor *exec = [[[FileOpExecutor alloc] initWithFileOp:op control:control] autorelease];
 
   [exec setOperation:[NSArchiver archivedDataWithRootObject:info]];
-  [exec setOnlyOlder:NO];
-  [exec checkSameName];
   [exec performOperation];
 }
 

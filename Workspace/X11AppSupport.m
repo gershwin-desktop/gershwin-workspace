@@ -1273,7 +1273,6 @@ static GWX11AppManager *sharedX11AppManager = nil;
         monitorTimer = nil;
         delegate = nil;
         scanThread = nil;
-        scanThreadShouldStop = NO;
     }
     return self;
 }
@@ -1322,7 +1321,6 @@ static GWX11AppManager *sharedX11AppManager = nil;
     if (scanThread != nil) {
         return;
     }
-    scanThreadShouldStop = NO;
     scanThread = [[NSThread alloc] initWithTarget: self
                                           selector: @selector(scanThreadMain)
                                             object: nil];
@@ -1343,7 +1341,7 @@ static GWX11AppManager *sharedX11AppManager = nil;
      * gets to deliver a performSelector:onThread: hand-off. A port that is
      * never used gives the loop something to wait on. */
     [[NSRunLoop currentRunLoop] addPort: [NSPort port] forMode: NSDefaultRunLoopMode];
-    while (!scanThreadShouldStop) {
+    while (![[NSThread currentThread] isCancelled]) {
         NSAutoreleasePool *inner = [[NSAutoreleasePool alloc] init];
         [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
                                  beforeDate: [NSDate dateWithTimeIntervalSinceNow: 1.0]];
@@ -1353,16 +1351,15 @@ static GWX11AppManager *sharedX11AppManager = nil;
     RELEASE(pool);
 }
 
-/* Not joined: the thread notices scanThreadShouldStop within a second (the
+/* Not joined: the thread notices its cancellation within a second (the
  * runMode timeout above) and drops its own connection when it does;
  * blocking the main thread on that would trade one idle cost for a worse
- * one. A monitoring session that restarts inside that second just starts a
- * second worker, which is harmless (each thread's connection is its own,
- * per openDisplay's per-thread cache) and self-corrects once the old one
- * exits. */
+ * one. A monitoring session that restarts inside that second starts a
+ * worker of its own, with its own connection (per openDisplay's per-thread
+ * cache), while the cancelled one ends. */
 - (void)stopScanThread
 {
-    scanThreadShouldStop = YES;
+    [scanThread cancel];
     RELEASE(scanThread);
     scanThread = nil;
 }
@@ -1480,7 +1477,8 @@ static GWX11AppManager *sharedX11AppManager = nil;
         /* Check if the process still exists (cheap kill() probe). */
         if (![self processExists:pid]) {
             [terminated addObject: [NSDictionary dictionaryWithObjectsAndKeys:
-                appName ?: @"", @"name", appPath ?: @"", @"path", nil]];
+                appName ?: @"", @"name", appPath ?: @"", @"path",
+                [snap objectForKey: @"pid"], @"pid", nil]];
             continue;
         }
 
@@ -1496,7 +1494,8 @@ static GWX11AppManager *sharedX11AppManager = nil;
             }
             if ([found count] > 0) {
                 [appeared addObject: [NSDictionary dictionaryWithObjectsAndKeys:
-                    appName ?: @"", @"name", appPath ?: @"", @"path", nil]];
+                    appName ?: @"", @"name", appPath ?: @"", @"path",
+                    [snap objectForKey: @"pid"], @"pid", nil]];
             }
         }
     }
@@ -1505,12 +1504,25 @@ static GWX11AppManager *sharedX11AppManager = nil;
         appeared, @"appeared", terminated, @"terminated", nil];
 }
 
+/* The registration a result was taken from, or nil when that one is gone.
+ * Results are keyed by name, but a name is registered again when the app is
+ * relaunched; a result still in flight from the earlier instance carries the
+ * earlier pid and must not touch the new instance. */
+- (GWX11AppInfo *)registrationForResult:(NSDictionary *)app
+{
+    GWX11AppInfo *info = [x11Apps objectForKey: [app objectForKey: @"name"]];
+    if (info == nil || info.pid != (pid_t)[[app objectForKey: @"pid"] intValue]) {
+        return nil;
+    }
+    return info;
+}
+
 /* Main thread: apply the worker's results. */
 - (void)applyMonitorResults:(NSDictionary *)results
 {
     for (NSDictionary *app in [results objectForKey: @"appeared"]) {
         NSString *appName = [app objectForKey: @"name"];
-        GWX11AppInfo *info = [x11Apps objectForKey:appName];
+        GWX11AppInfo *info = [self registrationForResult: app];
         /* A concurrent worker may already have handled this app. */
         if (info == nil || info.hasWindowAppeared) continue;
         info.hasWindowAppeared = YES;
@@ -1521,6 +1533,9 @@ static GWX11AppManager *sharedX11AppManager = nil;
     for (NSDictionary *app in [results objectForKey: @"terminated"]) {
         NSString *appName = [app objectForKey: @"name"];
         NSString *appPath = [app objectForKey: @"path"];
+        /* Gone already: reported by an earlier result or unregistered with
+         * its launched app, whose teardown has updated the Dock. */
+        if ([self registrationForResult: app] == nil) continue;
         [x11Apps removeObjectForKey:appName];
         if (delegate && [delegate respondsToSelector:@selector(x11AppDidTerminate:path:)]) {
             [delegate x11AppDidTerminate:appName path:appPath];

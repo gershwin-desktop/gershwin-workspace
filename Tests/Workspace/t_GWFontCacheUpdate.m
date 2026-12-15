@@ -69,6 +69,44 @@ int main(void)
          != NSNotFound,
        "and Gershwin's font configuration");
 
+  /* Fonts added while the cache is rebuilt: one more run after it, not a
+   * second copy beside it, however many changes came meanwhile. */
+  {
+    NSString *runs = [tool stringByAppendingString:@".runs"];
+    NSString *counted = [NSString stringWithFormat:@"%@-counting", tool];
+    NSString *log;
+
+    [[NSString stringWithFormat:@"#!/bin/sh\necho start >> '%@'\nsleep 1\n"
+                                @"echo end >> '%@'\nexit 0\n", runs, runs]
+      writeToFile:counted atomically:NO];
+    chmod([counted fileSystemRepresentation], 0755);
+    unlink([runs fileSystemRepresentation]);
+    [watcher runFontCacheTool:counted];
+    [watcher runFontCacheTool:counted];
+    [watcher runFontCacheTool:counted];
+    limit = [NSDate dateWithTimeIntervalSinceNow:10];
+    while ([limit timeIntervalSinceNow] > 0) {
+      log = [NSString stringWithContentsOfFile:runs encoding:NSUTF8StringEncoding error:NULL];
+      /* Two "end" lines split the log in three. */
+      if ([[log componentsSeparatedByString:@"end"] count] >= 3) {
+        break;
+      }
+      [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                               beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+    }
+    /* Let a third copy show itself if one was started. */
+    limit = [NSDate dateWithTimeIntervalSinceNow:1.5];
+    while ([limit timeIntervalSinceNow] > 0) {
+      [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                               beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+    }
+    log = [NSString stringWithContentsOfFile:runs encoding:NSUTF8StringEncoding error:NULL];
+    PASS([log isEqual:@"start\nend\nstart\nend\n"],
+         "three requests while one runs give that run and one more, one after the other");
+    unlink([runs fileSystemRepresentation]);
+    unlink([counted fileSystemRepresentation]);
+  }
+
   unlink([tool fileSystemRepresentation]);
   unlink([seen fileSystemRepresentation]);
   [arp release];

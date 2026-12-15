@@ -136,6 +136,8 @@ static GWViewOptionsPanel *sharedPanel = nil;
 - (void)restorePlacement;
 - (void)savePlacement:(NSNotification *)notification;
 - (void)persist;
+- (void)noteChangeWhileDragging:(BOOL)dragging;
+- (void)saveChanges;
 - (void)flushPendingPersist;
 - (void)mainWindowChanged:(NSNotification *)notification;
 - (void)viewerShowedFolderOptions:(NSNotification *)notification;
@@ -886,14 +888,36 @@ lowestShownEdge (NSArray *views, CGFloat offset)
   [self controlsFromModel];
 
   dragging = [[NSApp currentEvent] type] == NSLeftMouseDragged;
-  [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(persist) object: nil];
-  if (dragging == NO)
-    [self performSelector: @selector(persist) withObject: nil afterDelay: PersistDelay];
+  [self noteChangeWhileDragging: dragging];
 }
 
+/* A drag writes nothing until it is let go of, or the panel moves on. */
+- (void)noteChangeWhileDragging:(BOOL)dragging
+{
+  saveState = GWViewOptionsUnsaved;
+  [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(saveChanges) object: nil];
+  if (dragging == NO)
+    {
+      [self performSelector: @selector(saveChanges) withObject: nil afterDelay: PersistDelay];
+    }
+}
+
+- (void)saveChanges
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(saveChanges) object: nil];
+  if (saveState != GWViewOptionsUnsaved)
+    {
+      return;
+    }
+  saveState = GWViewOptionsSaved;
+  [self persist];
+}
+
+/* Called before the panel turns to another window or its window goes: the
+ * change belongs to the window it was made in. */
 - (void)flushPendingPersist
 {
-  [NSObject cancelPreviousPerformRequestsWithTarget: self selector: @selector(persist) object: nil];
+  [self saveChanges];
 }
 
 - (void)persist

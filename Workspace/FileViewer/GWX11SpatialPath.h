@@ -3,8 +3,8 @@
  * Manages X11 atoms for spatial path communication between Workspace
  * and WindowManager.  Sets _GW_SPATIAL_PATH on the viewer window so
  * the WM can display a path-component popup when the user modifier-
- * clicks on the titlebar.  Polls _GW_SPATIAL_NAVIGATE to receive
- * navigation requests from the WM.
+ * clicks on the titlebar.  Watches _GW_SPATIAL_NAVIGATE for the
+ * navigation requests of the WM.
  *
  * Author: Gershwin Team
  */
@@ -21,7 +21,7 @@
 {
   NSWindow *_window;
   NSString *_currentPath;
-  NSTimer *_pollTimer;
+  BOOL _watching;  /* the run loop watches the connection of _dpy */
 #ifndef _WIN32
   Display *_dpy;   /* persistent X connection, reused across atom ops */
 #else

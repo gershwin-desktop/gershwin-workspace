@@ -164,7 +164,6 @@ static id argumentOfClass(NSArray *message, NSUInteger index, Class cls)
     [self send:[NSArray arrayWithObjects:GWPrivilegedOperation, _operation, nil]];
   }
   else if ([name isEqual:GWPrivilegedRegistered]) {
-    _sameName = [first boolValue];
     [_owner registerExecutor:self];
   }
   else if ([name isEqual:GWPrivilegedProgressItems]) {
@@ -197,6 +196,19 @@ static id argumentOfClass(NSArray *message, NSUInteger index, Class cls)
   else if ([name isEqual:GWPrivilegedAskToSkip]) {
     [self answer:[_owner askToSkipItem:argumentOfClass(message, 1, [NSString class])
                             afterError:argumentOfClass(message, 2, [NSString class])]];
+  }
+  else if ([name isEqual:GWPrivilegedAskConflict]) {
+    NSNumber *kind = argumentOfClass(message, 2, [NSNumber class]);
+
+    /* A kind that is not one would offer the wrong choices. */
+    if (kind == nil || [kind integerValue] < FileOpConflictItems ||
+        [kind integerValue] > FileOpConflictFolderAndItem) {
+      [self answer:FileOpConflictStop];
+    }
+    else {
+      [self answer:[_owner answerForConflictWithItem:argumentOfClass(message, 1, [NSString class])
+                                                kind:(FileOpConflictKind)[kind integerValue]]];
+    }
   }
   else if ([name isEqual:GWPrivilegedErrorAlert]) {
     [self answer:[_owner showErrorAlertWithMessage:argumentOfClass(message, 1, [NSString class])]];
@@ -232,19 +244,8 @@ static id argumentOfClass(NSArray *message, NSUInteger index, Class cls)
 
 - (BOOL)setOperation:(NSData *)opinfo
 {
-  /* The root side has it already: it answered the question about names in
-   * the way with it before it registered. */
+  /* The root side has it already: it registered only once it had it. */
   return YES;
-}
-
-- (BOOL)checkSameName
-{
-  return _sameName;
-}
-
-- (void)setOnlyOlder:(BOOL)flag
-{
-  [self send:[NSArray arrayWithObjects:GWPrivilegedOnlyOlder, [NSNumber numberWithBool:flag], nil]];
 }
 
 - (oneway void)calculateNumFiles

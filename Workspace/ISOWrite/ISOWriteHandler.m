@@ -127,7 +127,20 @@ static NSMutableArray *activeOperations = nil;
   }
   
   
-  /* Check if we already have an operation for this device */
+  /* Check if we already have an operation for this device. One stays in
+   * the list until it has finished, which the writing thread reports to
+   * the main thread long after it was started. */
+  @synchronized(activeOperations) {
+    NSUInteger i = [activeOperations count];
+
+    while (i-- > 0) {
+      ISOWriteOperation *op = [activeOperations objectAtIndex:i];
+
+      if (ISOWriteStateIsFinished([op state])) {
+        [activeOperations removeObjectAtIndex:i];
+      }
+    }
+  }
   for (ISOWriteOperation *op in activeOperations) {
     if ([[op devicePath] isEqualToString:devicePath]) {
       NSRunAlertPanel(
@@ -235,16 +248,10 @@ static NSMutableArray *activeOperations = nil;
     [activeOperations addObject:operation];
   }
   
-  /* Set up completion handler to remove from active list */
-  /* We'll observe completion via a notification or delegate */
-  
-  /* Start the operation (shows confirmation dialog, then writes) */
+  /* Start the operation (shows confirmation dialog, then writes). The list
+   * keeps it alive until it has finished, so the reports its writing thread
+   * sends to the main thread always find it. */
   [operation startWithConfirmation];
-  
-  /* Clean up reference - operation retains itself during execution */
-  @synchronized(activeOperations) {
-    [activeOperations removeObject:operation];
-  }
   RELEASE(operation);
   
   return YES;

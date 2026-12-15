@@ -42,6 +42,10 @@ t_GWX11ScanThread_OBJC_FILES += ../../Workspace/GWWindowOwnership.m \
 	../../Workspace/GWWindowAnimationGeometry.m \
 	../../Workspace/Desktop/PrimaryMonitor.m
 t_GWX11ScanThread_TOOL_LIBS += -lXrandr
+t_GWX11StaleResults_TOOL_LIBS += -lgnustep-gui -lX11 -lXrandr
+t_GWX11StaleResults_OBJC_FILES += ../../Workspace/GWWindowOwnership.m \
+	../../Workspace/GWWindowAnimationGeometry.m \
+	../../Workspace/Desktop/PrimaryMonitor.m
 
 # t_AppImageProbeCache and t_AppImageDirIconCycle #include
 # AppImageIconProvider.m in-process (the unit under test). Its own
@@ -88,6 +92,10 @@ t_VolumeManagerMountDetection_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeI
 # GWSingleInstance.m talks to Xlib; the decision functions tested here do not
 # need a display.
 t_GWSingleInstance_TOOL_LIBS += -lX11
+
+# t_GSGlobalShortcutsState includes GSGlobalShortcutsManager.m, which grabs
+# keys on an X connection of its own.
+t_GSGlobalShortcutsState_TOOL_LIBS += -lgnustep-gui -lX11
 
 # t_GWLookInsideInfo #includes GWLookInsidePreviewView.m (the unit under
 # test, an NSView subclass used without drawing) and links the preview kind
@@ -136,6 +144,9 @@ t_GWWindowAnimationGeometry_OBJC_FILES += ../../Workspace/GWWindowAnimationGeome
 t_GWOpenAnimationGate_OBJC_FILES += ../../Workspace/GWOpenAnimationGate.m
 # GWOOMProtection.m: Workspace's children leave the session's OOM protection.
 t_GWOOMProtection_OBJC_FILES += ../../Workspace/GWOOMProtection.m
+# GWIdleHeapTrim.m: freed heap memory goes back once Workspace is idle.
+t_GWIdleHeapTrim_OBJC_FILES += ../../Workspace/GWIdleHeapTrim.m
+t_GWIdleHeapTrim_TOOL_LIBS += -lgnustep-gui
 # t_GWVolumeNaming #includes GWVolumeNaming.m; the mount table reader and
 # the privileged command runner (with its tool lookup) are linked as
 # separate objects, and FSNode gives the name of the notification it posts.
@@ -175,7 +186,11 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Workspace/ISOWrite
 # GWFontWatcher.m announces new fonts to AppKit applications.
 t_GWFontCacheUpdate_TOOL_LIBS += -lgnustep-gui
 # and finds fc-cache through GWToolPath.m.
-t_GWFontCacheUpdate_OBJC_FILES += ../../Workspace/GWToolPath.m
+t_GWFontCacheUpdate_OBJC_FILES += ../../Workspace/GWToolPath.m ../../Workspace/GWToolRun.m
+# GWApplicationRegistry.m tells AppKit applications about a new application list.
+t_GWApplicationRegistry_TOOL_LIBS += -lgnustep-gui
+# It runs make_services one copy at a time through GWToolRun.
+t_GWApplicationRegistry_OBJC_FILES += ../../Workspace/GWToolRun.m
 
 # The window a View command works on.
 t_GWCommandWindow_OBJC_FILES += ../../Workspace/GWCommandWindow.m
@@ -221,3 +236,12 @@ t_ExecuteControllerCommand_TOOL_LIBS += -lFSNode -lgnustep-gui
 t_GWDaemonLink_OBJCFLAGS += -fblocks
 
 include ../../InTreeLibraries.make
+
+# Open in Terminal, the Option counterparts of Go and Open With > Other...
+t_GWMenuCommands_OBJC_FILES += ../../Workspace/GWMenuCommands.m ../../Workspace/GWModifierState.m
+t_GWMenuCommands_TOOL_LIBS += -lgnustep-gui -lX11
+t_GWMenuCommands_OBJCFLAGS += -fblocks
+
+# GWListenerModes.m finds NSApp's listener connection.
+t_GWListenerModes_TOOL_LIBS += -lgnustep-gui
+t_GWListenerModes_OBJC_FILES += ../../Workspace/GWListenerModes.m

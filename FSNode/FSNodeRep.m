@@ -79,6 +79,7 @@ static FSNodeRep *shared = nil;
 
 NSString * const FSNInfoTypeDefaultsKey = @"fsn_info_type";
 NSString *const FSNVolumeNameDidChangeNotification = @"FSNVolumeNameDidChangeNotification";
+NSString *const FSNApplicationShownNotification = @"FSNApplicationShownNotification";
 NSString * const FSNExtendedInfoTypeDefaultsKey = @"extended_info_type";
 NSString * const FSNLabelTextSizeDefaultsKey = @"labeltxtsize";
 NSString *const FSNWrapsIconLabelsDefaultsKey = @"FSNWrapsIconLabels";

@@ -27,7 +27,8 @@ FILEOP_OBJC_FILES = ../../Operation/FileOpInfo.m \
                                                ../../Operation/GWProgressPanel.m \
                                                ../../Operation/GWPrivilegedChannel.m \
                                                ../../Operation/GWPrivilegedExecutor.m \
-                                               ../../Operation/GWFileOperationHelper.m
+                                               ../../Operation/GWFileOperationHelper.m \
+                                               ../../Operation/GWConflictPanel.m
 FILEOP_TOOL_LIBS = -L../../FSNode/FSNode.framework/Versions/Current \
                                               -lFSNode -lgnustep-gui
 t_FileOpInfoConfirmText_OBJC_FILES += $(FILEOP_OBJC_FILES)
@@ -78,6 +79,10 @@ t_FileOpReplaceKeepsOriginal_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpReplaceKeepsOriginal_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 t_FileOpExecutors_OBJC_FILES += $(FILEOP_OBJC_FILES)
 t_FileOpExecutors_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+
+# A name in the way: merge, keep both, skip, replace or stop.
+t_FileOpConflicts_OBJC_FILES += $(FILEOP_OBJC_FILES)
+t_FileOpConflicts_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 
 # What an operation made, paired with what each came from.
 t_FileOpProcessedPairs_OBJC_FILES += $(FILEOP_OBJC_FILES)

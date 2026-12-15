@@ -56,3 +56,14 @@ t_InfoWindowFocus_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
+
+ifneq ($(findstring linux,$(GNUSTEP_TARGET_OS)),)
+# InfoModel.m is compiled in-process and needs statx() declared.
+ADDITIONAL_CPPFLAGS += -D_GNU_SOURCE
+endif
+t_InfoModelUnix_TOOL_LIBS += -lFSNode -lgnustep-gui
+
+# The Info window tests run the build's own Inspector, not the installed one.
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Inspector/Inspector.framework/Versions/Current \
+                      -L$(CURDIR)/../../Inspector/Inspector.framework/Versions/Current
+t_InfoWindowPermissions_TOOL_LIBS += -lInspector -lFSNode -lgnustep-gui

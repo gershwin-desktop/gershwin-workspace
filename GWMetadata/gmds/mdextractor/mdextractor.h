@@ -35,6 +35,7 @@
 @class GMDSIndexablePath;
 
 #import "DBKDaemonProtocols.h"
+#import "MDExtractionState.h"
 
 @interface GMDSExtractor: NSObject 
 {
@@ -43,8 +44,8 @@
   pcomp *excludedPathsTree;  
   NSMutableSet *excludedSuffixes;  
   BOOL indexingEnabled;
-  BOOL extracting;
-  BOOL subpathsChanged;  
+  MDExtraction extraction;
+  BOOL subpathsChanged;
   NSString *dbdir;
   NSString *dbpath;
   SQLite *sqlite;
@@ -134,6 +135,8 @@
 - (GMDSIndexablePath *)ancestorForAddingPath:(NSString *)path;
 
 - (void)startExtracting;
+
+- (void)walkIndexablePaths;
 
 - (void)stopExtracting;
 

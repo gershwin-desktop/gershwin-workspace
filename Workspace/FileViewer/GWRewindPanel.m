@@ -8,6 +8,7 @@
  */
 
 #import "GWRewindPanel.h"
+#import "GWRewindActivity.h"
 #import "GWRewind.h"
 #import "GWRewindScheduleSheet.h"
 #import "AppearanceMetrics.h"
@@ -173,12 +174,26 @@ static GWRewindPanel *sharedPanel = nil;
   [_panel center];
 }
 
+/* The spinner turns while anything runs, whichever ends first. */
+- (void)takeActivityEvent:(GWRewindActivityEvent)event
+{
+  _activity = GWRewindActivityAfterEvent(_activity, event);
+  if (GWRewindActivityIsBusy(_activity))
+    {
+      [_spinner startAnimation: self];
+    }
+  else
+    {
+      [_spinner stopAnimation: self];
+    }
+}
+
 - (void)updateButtons
 {
   BOOL hasSnapshot = ([_snapshotTable selectedRow] >= 0);
 
   [_showButton setEnabled: hasSnapshot];
-  [_restoreButton setEnabled: hasSnapshot && _restoring == NO
+  [_restoreButton setEnabled: hasSnapshot && (_activity & GWRewindRestoring) == 0
                               && [_itemTable numberOfSelectedRows] > 0];
 }
 
@@ -236,18 +251,20 @@ static GWRewindPanel *sharedPanel = nil;
     {
       return;
     }
-  [_spinner stopAnimation: self];
+  [self takeActivityEvent: GWRewindListEnded];
   ASSIGN(_snapshots, [result objectForKey: @"snapshots"]);
   [_snapshotTable reloadData];
   if ([_snapshots count] > 0)
     {
       [_snapshotTable selectRow: 0 byExtendingSelection: NO];
-      [_statusField setStringValue: @""];
     }
-  else
+  /* While a restore runs, "Restoring..." stays until it ends. */
+  if (GWRewindActivityShownInStatus(_activity) != GWRewindRestoring)
     {
       [_statusField setStringValue:
-                      NSLocalizedString(@"No snapshot has this folder in it yet.", @"")];
+                      ([_snapshots count] > 0)
+                        ? @""
+                        : NSLocalizedString(@"No snapshot has this folder in it yet.", @"")];
     }
   [self loadItems];
 }
@@ -269,8 +286,11 @@ static GWRewindPanel *sharedPanel = nil;
                                          [[NSFileManager defaultManager]
                                            displayNameAtPath: folder]]];
   [_scheduleButton setHidden: [GWRewindPanel isScheduleAvailable] == NO];
-  [_statusField setStringValue: NSLocalizedString(@"Looking for snapshots...", @"")];
-  [_spinner startAnimation: self];
+  [self takeActivityEvent: GWRewindListStarted];
+  if (GWRewindActivityShownInStatus(_activity) == GWRewindListing)
+    {
+      [_statusField setStringValue: NSLocalizedString(@"Looking for snapshots...", @"")];
+    }
   [self updateButtons];
   [_panel makeKeyAndOrderFront: self];
 
@@ -350,12 +370,18 @@ static GWRewindPanel *sharedPanel = nil;
   NSArray *restored = [result objectForKey: @"restored"];
   NSString *message = [result objectForKey: @"error"];
 
-  _restoring = NO;
-  [_spinner stopAnimation: self];
+  [self takeActivityEvent: GWRewindRestoreEnded];
   [self updateButtons];
-  [_statusField setStringValue: [NSString stringWithFormat:
-                                            NSLocalizedString(@"%lu items restored.", @""),
-                                          (unsigned long)[restored count]]];
+  if (GWRewindActivityShownInStatus(_activity) == GWRewindListing)
+    {
+      [_statusField setStringValue: NSLocalizedString(@"Looking for snapshots...", @"")];
+    }
+  else
+    {
+      [_statusField setStringValue: [NSString stringWithFormat:
+                                                NSLocalizedString(@"%lu items restored.", @""),
+                                              (unsigned long)[restored count]]];
+    }
   if (message != nil)
     {
       NSRunAlertPanel(NSLocalizedString(@"Rewind", @""), @"%@", NSLocalizedString(@"OK", @""),
@@ -370,7 +396,7 @@ static GWRewindPanel *sharedPanel = nil;
   NSMutableArray *items = [NSMutableArray array];
   NSUInteger row;
 
-  if (snapshot == nil || _restoring)
+  if (snapshot == nil || (_activity & GWRewindRestoring) != 0)
     {
       return;
     }
@@ -383,8 +409,7 @@ static GWRewindPanel *sharedPanel = nil;
     {
       return;
     }
-  _restoring = YES;
-  [_spinner startAnimation: self];
+  [self takeActivityEvent: GWRewindRestoreStarted];
   [_statusField setStringValue: NSLocalizedString(@"Restoring...", @"")];
   [self updateButtons];
   [NSThread detachNewThreadSelector: @selector(restoreInBackground:)

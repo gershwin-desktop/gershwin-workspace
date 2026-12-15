@@ -175,7 +175,6 @@ DockStyleFromValue(NSInteger value)
    * rather than moved into GWX11WindowManager because this worktree does not
    * touch X11AppSupport.h/.m. */
   NSThread *launchRefreshThread;
-  volatile BOOL launchRefreshThreadShouldStop;
 
   /* The magnification of the expired patent US7434177: while the pointer is
    * on the Dock, the icons around it are drawn larger and the rest slide

@@ -30,6 +30,10 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+#if defined(_WIN32)
+#include <direct.h>
+#endif
 
 #import "FSNAlias.h"
 
@@ -49,6 +53,7 @@
 #import "FSNAuthorization.h"
 #import "FSNFunctions.h"
 #import "GWPrivilegedExecutor.h"
+#import "GWConflictPanel.h"
 
 
 /* On a bar that counts bytes every folder entry weighs like a small file,
@@ -265,30 +270,76 @@ static NSBundle *stringsBundle = nil;
     FOString(@"Delete"), nil];
 }
 
-+ (NSString *)replaceQuestionForOperation:(NSString *)op names:(NSArray *)names
+/* Merge first for folders: it is what keeps the most of both.  Replace
+ * sits away from the default button, as it deletes what is there. */
++ (NSArray *)conflictChoicesForKind:(FileOpConflictKind)kind
+{
+  NSMutableArray *choices = [NSMutableArray array];
+
+  if (kind == FileOpConflictFolders)
+    {
+      [choices addObject: [NSNumber numberWithInteger: FileOpConflictMerge]];
+    }
+  [choices addObject: [NSNumber numberWithInteger: FileOpConflictKeepBoth]];
+  [choices addObject: [NSNumber numberWithInteger: FileOpConflictSkip]];
+  [choices addObject: [NSNumber numberWithInteger: FileOpConflictReplace]];
+  [choices addObject: [NSNumber numberWithInteger: FileOpConflictStop]];
+  return choices;
+}
+
++ (NSString *)titleForConflictChoice:(FileOpConflictChoice)choice
+{
+  switch (choice)
+    {
+    case FileOpConflictMerge:
+      return FOString(@"Merge");
+    case FileOpConflictKeepBoth:
+      return FOString(@"Keep Both");
+    case FileOpConflictSkip:
+      return FOString(@"Skip");
+    case FileOpConflictReplace:
+      return FOString(@"Replace");
+    case FileOpConflictStop:
+      return FOString(@"Stop");
+    }
+  [NSException raise: NSInvalidArgumentException
+              format: @"No conflict choice %ld", (long)choice];
+  return nil;
+}
+
++ (NSString *)conflictQuestionForOperation:(NSString *)op
+                                      name:(NSString *)name
+                                      kind:(FileOpConflictKind)kind
 {
   BOOL moving = [op isEqual: NSWorkspaceMoveOperation]
-    || [op isEqual: NSWorkspaceRecycleOperation]
     || [op isEqual: @"WorkspaceRecycleOutOperation"];
 
-  if ([names count] == 1)
+  if (kind == FileOpConflictFolders)
     {
-      NSString *fmt = moving
-        ? FOString(@"An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?")
-        : FOString(@"An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?");
-
-      return [NSString stringWithFormat: fmt, [names objectAtIndex: 0]];
+      return [NSString stringWithFormat: moving
+        ? FOString(@"A folder named “%@” already exists in this location. Do you want to merge it with the one you’re moving?")
+        : FOString(@"A folder named “%@” already exists in this location. Do you want to merge it with the one you’re copying?"),
+        name];
     }
-  if ([names count] > 1)
+  return [NSString stringWithFormat: moving
+    ? FOString(@"An item named “%@” already exists in this location. Do you want to replace it with the one you’re moving?")
+    : FOString(@"An item named “%@” already exists in this location. Do you want to replace it with the one you’re copying?"),
+    name];
+}
+
++ (NSString *)conflictExplanationForKind:(FileOpConflictKind)kind
+{
+  switch (kind)
     {
-      NSString *fmt = moving
-        ? FOString(@"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?")
-        : FOString(@"%lu items with the same names already exist in this location. Do you want to replace them with the ones you’re copying?");
-
-      return [NSString stringWithFormat: fmt, (unsigned long)[names count]];
+    case FileOpConflictFolders:
+      return FOString(@"Merge keeps the items in the existing folder and adds the new ones. Replace deletes the existing folder and everything in it.");
+    case FileOpConflictFolderAndItem:
+      /* One of them is a folder: Replace may delete a whole folder. */
+      return FOString(@"Keep Both keeps the existing item and gives the new one another name. Replace deletes the existing item and, if it is a folder, everything in it.");
+    case FileOpConflictItems:
+      break;
     }
-  /* The executor found a clash the names alone do not show. */
-  return FOString(@"Some items with the same names already exist in this location. Do you want to replace them?");
+  return FOString(@"Keep Both keeps the existing item and gives the new one another name.");
 }
 
 /* The localized sentence with its placeholders: the item count (%lu, only
@@ -639,6 +690,29 @@ static NSBundle *stringsBundle = nil;
   return FileOpErrorAnswerStop;
 }
 
+- (NSInteger)answerForConflictWithItem:(NSString *)name kind:(FileOpConflictKind)kind
+{
+  NSArray *choices = [FileOpInfo conflictChoicesForKind: kind];
+  NSMutableArray *titles = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [choices count]; i++)
+    {
+      [titles addObject: [FileOpInfo titleForConflictChoice:
+                                       [[choices objectAtIndex: i] integerValue]]];
+    }
+  return [GWConflictPanel runWithQuestion:
+                            [FileOpInfo conflictQuestionForOperation: type
+                                                                name: name
+                                                                kind: kind]
+                              explanation: [FileOpInfo conflictExplanationForKind: kind]
+                                  choices: choices
+                                   titles: titles
+                          applyToAllTitle: FOString(@"Apply to All")
+                               stopChoice: FileOpConflictStop
+                                  allFlag: FileOpConflictApplyToAll];
+}
+
 - (NSInteger)showErrorAlertWithMessage:(NSString *)message
 {
   /* The message carries paths, which may hold a "%": never a format. */
@@ -931,7 +1005,6 @@ static NSBundle *stringsBundle = nil;
 - (void)registerExecutor:(id)anObject
 {
   NSData *opinfo = [NSArchiver archivedDataWithRootObject: operationDict];
-  BOOL samename;
 
   if ([anObject isProxy])
     {
@@ -941,47 +1014,6 @@ static NSBundle *stringsBundle = nil;
   
   [executor setOperation: opinfo];
 
-  samename = [executor checkSameName];
-  
-  if (samename)
-    {
-      NSMutableArray *names = [NSMutableArray array];
-      NSUInteger i;
-      int result;
-
-      for (i = 0; i < [files count]; i++)
-        {
-          NSString *name = [[files objectAtIndex: i] objectForKey: @"name"];
-
-          if ([fm fileExistsAtPath: [destination stringByAppendingPathComponent: name]])
-            {
-              [names addObject: name];
-            }
-        }
-
-      onlyOlder = NO;
-      result = NSRunAlertPanel([FileOpInfo replaceQuestionForOperation: type names: names],
-                               @"",
-                               FOString(@"Replace"),
-                               FOString(@"Stop"),
-                               FOString(@"Replace Only Older Items"));
-
-      if (result == NSAlertAlternateReturn)
-        {
-          [controller endOfFileOperation: self];
-          /* Otherwise the connection's invalidation, once the
-           * executor returns, would be reported as its crash. */
-          [self cleanUpExecutor];
-          return;   
-        }
-      else if (result == NSAlertOtherReturn) 
-        {  
-          onlyOlder = YES;
-        }
-    }
-
-  [executor setOnlyOlder:onlyOlder];
-      
   [self showProgress];
   [self sendWillChangeNotification]; 
   
@@ -1187,6 +1219,8 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   RELEASE (unflushedItems);
   RELEASE (control);
   RELEASE (replacedPath);
+  RELEASE (replacedSidecarPath);
+  RELEASE (mergedSources);
   [super dealloc];
 }
 
@@ -1204,6 +1238,10 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
       metaCopier = [GWMetadataCopier new];
       fileOp = op;
       ASSIGN (control, theControl);
+      rememberedConflictChoices[FileOpConflictItems] = -1;
+      rememberedConflictChoices[FileOpConflictFolders] = -1;
+      rememberedConflictChoices[FileOpConflictFolderAndItem] = -1;
+      mergedSources = [NSMutableArray new];
     }
   return self;
 }
@@ -1282,70 +1320,6 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
     }
 
   return YES;
-}
-
-- (BOOL)checkSameName
-{
-  NSArray *dirContents;
-  NSUInteger i;
-
-  samename = NO;
-
-  if (([operation isEqual: @"WorkspaceRenameOperation"])
-        || ([operation isEqual: @"WorkspaceCreateDirOperation"])
-        || ([operation isEqual: @"WorkspaceCreateFileOperation"])) {
-    /* already checked by Workspace */
-	  return NO;
-  }
-  
-  if (destination && [files count])
-    {
-      dirContents = [fm directoryContentsAtPath: destination];
-      for (i = 0; i < [files count]; i++)
-        {
-          NSDictionary *dict = [files objectAtIndex: i];
-          NSString *name = [dict objectForKey: @"name"]; 
-    
-          if ([dirContents containsObject: name])
-            {
-              samename = YES;
-              break;
-            }
-        }
-    }
-	
-  if (samename)
-    {
-      if (([operation isEqual: NSWorkspaceMoveOperation]) 
-          || ([operation isEqual: NSWorkspaceCopyOperation])
-          || ([operation isEqual: NSWorkspaceLinkOperation])
-          || ([operation isEqual: @"WorkspaceRecycleOutOperation"]))
-        {
-          return YES;
-        }
-      else if (([operation isEqual: NSWorkspaceDestroyOperation]) 
-               || ([operation isEqual: NSWorkspaceDuplicateOperation])
-               || ([operation isEqual: NSWorkspaceRecycleOperation])
-               || ([operation isEqual: FSNWorkspaceCreateAliasOperation])
-               || ([operation isEqual: @"WorkspaceemptyTrashOperation"]))
-        {
-          /* These never replace what is there (an alias or a duplicate gets
-           * a new name), so no conflict may be left behind for the do*
-           * methods: doAlias used to "replace" the source itself, because
-           * the original always sits in the alias' own folder. */
-          samename = NO;
-          return NO;
-        } 
-    }
-  
-  /* The answer and the state the do* methods read must agree. */
-  samename = NO;
-  return NO;
-}
-
-- (void)setOnlyOlder:(BOOL)flag
-{
-  onlyolder = flag;
 }
 
 /* Whether the operation writes the data of its items anew: a copy does,
@@ -1467,7 +1441,6 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
         @"doNewFile", @"WorkspaceCreateFileOperation",
         nil];
     }
-  canupdate = YES;
   executor = [executors objectForKey: operation];
   if (executor != nil)
     {
@@ -1493,6 +1466,12 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
 
 - (void)noteProcessed:(NSString *)name original:(NSString *)orig
 {
+  /* A merged folder is one item to the views, however many of its items
+   * went into the folder there. */
+  if ([procfiles containsObject: name])
+    {
+      return;
+    }
   [procfiles addObject: name];
   [procorigfiles addObject: orig];
 }
@@ -1549,6 +1528,8 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
         }
       [self completeDeviceWork];
     }
+  /* Only now: the sources of a move to a device go after its flush. */
+  [self removeMergedSources];
   [self reportProgressNow: YES];
   [self reportProgress];
   if (([files count] == 0) || [control isStopped])
@@ -1565,12 +1546,11 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
   [fileOp cleanUpExecutor];
 }
 
-/* Runs step, -(BOOL)step:(NSString *)name, on each file in turn until
- * all are done or the operation is stopped.  When replacing, an item
- * whose name is taken at the destination goes only once the existing one
- * is out of the way, and that one is gone for good only if step made the
- * item. */
-- (void)eachFile:(SEL)step replacing:(BOOL)replacing
+/* Runs step on each file in turn until all are done or the operation is
+ * stopped.  When placing, step is -(BOOL)step:(NSString *)name
+ * as:(NSString *)newName and an item whose name is taken at the destination
+ * is asked about first; otherwise it is -(BOOL)step:(NSString *)name. */
+- (void)eachFile:(SEL)step placing:(BOOL)placing
 {
   BOOL (*perform)(id, SEL, NSString *) =
     (BOOL (*)(id, SEL, NSString *))[self methodForSelector: step];
@@ -1580,19 +1560,318 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
       NSDictionary *info = RETAIN ([files objectAtIndex: 0]);
       NSString *name = [info objectForKey: @"name"];
 
-      if (replacing == NO)
+      if (placing)
+        {
+          [self placeItemNamed: name step: step];
+        }
+      else
         {
           perform(self, step, name);
-        }
-      else if (samename == NO || [self removeExisting: info])
-        {
-          [self finishReplacing: perform(self, step, name)
-                             at: [destination stringByAppendingPathComponent: name]];
         }
       [files removeObject: info];
       RELEASE (info);
     }
   [self finishBatch];
+}
+
+static BOOL
+itemExistsAtPath (NSString *path)
+{
+  /* lstat: a dangling symbolic link takes the name as well. */
+  return [[NSFileManager defaultManager] fileAttributesAtPath: path
+                                                 traverseLink: NO] != nil;
+}
+
+static BOOL
+isFolderAtPath (NSString *path)
+{
+  /* A link to a folder is not merged into: its items are not the link's. */
+  return [[[NSFileManager defaultManager] fileAttributesAtPath: path
+                                                  traverseLink: NO] fileType]
+    == NSFileTypeDirectory;
+}
+
+- (BOOL)isMove
+{
+  return [operation isEqual: NSWorkspaceMoveOperation]
+    || [operation isEqual: @"WorkspaceRecycleOutOperation"];
+}
+
+/* Whether two paths name one item, also through a link in a parent
+ * folder; merging or replacing an item with itself would lose it. */
+static BOOL
+isSameItem (NSString *a, NSString *b)
+{
+#if defined(_WIN32)
+  /* No inode numbers to go by. */
+  return [[a stringByStandardizingPath]
+           caseInsensitiveCompare: [b stringByStandardizingPath]] == NSOrderedSame;
+#else
+  NSFileManager *fm = [NSFileManager defaultManager];
+  NSDictionary *x = [fm fileAttributesAtPath: a traverseLink: NO];
+  NSDictionary *y = [fm fileAttributesAtPath: b traverseLink: NO];
+
+  return x != nil && y != nil
+    && [[x objectForKey: NSFileSystemNumber] isEqual: [y objectForKey: NSFileSystemNumber]]
+    && [[x objectForKey: NSFileSystemFileNumber]
+         isEqual: [y objectForKey: NSFileSystemFileNumber]];
+#endif
+}
+
+/* Only a copy or a move takes the items of a folder into another; a link
+ * is one item, whatever it points to. */
+- (FileOpConflictKind)conflictKindFrom:(NSString *)src into:(NSString *)dst
+{
+  BOOL srcFolder = isFolderAtPath (src);
+  BOOL dstFolder = isFolderAtPath (dst);
+
+  if (srcFolder && dstFolder
+      && ([self isMove] || [operation isEqual: NSWorkspaceCopyOperation]))
+    {
+      return FileOpConflictFolders;
+    }
+  return (srcFolder || dstFolder) ? FileOpConflictFolderAndItem : FileOpConflictItems;
+}
+
+/* Puts the item name of the source at the destination with step (see
+ * -eachFile:placing:), asking first when the name is taken there. */
+- (void)placeItemNamed:(NSString *)name step:(SEL)step
+{
+  BOOL (*perform)(id, SEL, NSString *, NSString *) =
+    (BOOL (*)(id, SEL, NSString *, NSString *))[self methodForSelector: step];
+  NSString *src = [source stringByAppendingPathComponent: name];
+  NSString *dst = [destination stringByAppendingPathComponent: name];
+
+  if (itemExistsAtPath (dst) == NO)
+    {
+      perform(self, step, name, name);
+      return;
+    }
+  if (isSameItem (src, dst))
+    {
+      [self proceedAfterError: @"The item is already at its destination"
+               withItemAtPath: dst];
+      return;
+    }
+  switch ([self conflictChoiceForItemAtPath: dst
+                                       kind: [self conflictKindFrom: src into: dst]])
+    {
+    case FileOpConflictMerge:
+      [self noteProcessed: name original: name];
+      [self mergeFolder: src into: dst processedAs: name];
+      break;
+    case FileOpConflictKeepBoth:
+      perform(self, step, name,
+              [FileOpInfo nameForCopyOfName: name inDirectory: destination]);
+      break;
+    case FileOpConflictReplace:
+      if ([self setAsideItemAtPath: dst])
+        {
+          [self finishReplacing: perform(self, step, name, name) at: dst];
+        }
+      break;
+    case FileOpConflictSkip:
+    case FileOpConflictStop:
+      break;
+    }
+}
+
+/* The flush comes before any question: the user may pull the stick while
+ * the alert is up. */
+- (void)flushBeforeAsking
+{
+  if ([self hasDeviceWork])
+    {
+      [self flushDevice: NULL];
+      [self showStatus: nil force: YES];
+    }
+}
+
+/* What to do about the item at path in the way: the answer given for all
+ * of its kind, or the user's. */
+- (FileOpConflictChoice)conflictChoiceForItemAtPath:(NSString *)path
+                                              kind:(FileOpConflictKind)kind
+{
+  NSInteger *remembered = &rememberedConflictChoices[kind];
+  NSInteger answer;
+  NSInteger choice;
+
+  if ([control isStopped])
+    {
+      return FileOpConflictStop;
+    }
+  if (*remembered >= 0)
+    {
+      return (FileOpConflictChoice)*remembered;
+    }
+  [self flushBeforeAsking];
+  answer = [fileOp answerForConflictWithItem: [path lastPathComponent] kind: kind];
+  choice = answer & ~(NSInteger)FileOpConflictApplyToAll;
+  /* An answer that was not offered ends the operation: guessing what was
+   * meant could delete what is there. */
+  if (choice < FileOpConflictMerge || choice > FileOpConflictStop
+      || (choice == FileOpConflictMerge && kind != FileOpConflictFolders))
+    {
+      choice = FileOpConflictStop;
+    }
+  if (choice == FileOpConflictStop)
+    {
+      [control setStopped: YES];
+      return FileOpConflictStop;
+    }
+  if (answer & FileOpConflictApplyToAll)
+    {
+      *remembered = choice;
+    }
+  return (FileOpConflictChoice)choice;
+}
+
+- (BOOL)transferItem:(NSString *)src to:(NSString *)dst processedAs:(NSString *)name
+{
+  if ([self isMove])
+    {
+      return [self moveFrom: src to: dst processedAs: name];
+    }
+  return [self copyFrom: src to: dst processedAs: name];
+}
+
+/* Puts the items of the folder src into the folder dst, which keeps the
+ * ones src does not have: folders in both merge in turn without asking,
+ * as the user chose to merge them, other items in the way are asked about.
+ * Each item put there is recorded for undo on its own, so undo takes back
+ * what the merge added and never the folder or what it held before. */
+- (void)mergeFolder:(NSString *)src into:(NSString *)dst processedAs:(NSString *)name
+{
+  NSArray *entries = [[fm directoryContentsAtPath: src]
+                       sortedArrayUsingSelector: @selector(compare:)];
+  NSUInteger i;
+
+  if (entries == nil)
+    {
+      [self proceedAfterError: @"Cannot read the folder" withItemAtPath: src];
+      return;
+    }
+  for (i = 0; i < [entries count] && [control isStopped] == NO; i++)
+    {
+      CREATE_AUTORELEASE_POOL (arp);
+      NSString *entry = [entries objectAtIndex: i];
+      NSString *s = [src stringByAppendingPathComponent: entry];
+      NSString *d = [dst stringByAppendingPathComponent: entry];
+
+      if ([entry hasPrefix: @"._"]
+          && [entries containsObject: [entry substringFromIndex: 2]])
+        {
+          /* The sidecar of an item goes with the item itself. */
+        }
+      else if (itemExistsAtPath (d) == NO)
+        {
+          [self transferItem: s to: d processedAs: name];
+        }
+      else if ([self conflictKindFrom: s into: d] == FileOpConflictFolders)
+        {
+          [self mergeFolder: s into: d processedAs: name];
+        }
+      else if ([entry isEqual: @".DS_Store"])
+        {
+          /* The folder there keeps its own window and icon layout; asking
+           * about this hidden file would make no sense to the user. */
+        }
+      else
+        {
+          switch ([self conflictChoiceForItemAtPath: d
+                                               kind: [self conflictKindFrom: s into: d]])
+            {
+            case FileOpConflictKeepBoth:
+              [self transferItem: s
+                              to: [dst stringByAppendingPathComponent:
+                                   [FileOpInfo nameForCopyOfName: entry inDirectory: dst]]
+                     processedAs: name];
+              break;
+            case FileOpConflictReplace:
+              if ([self setAsideItemAtPath: d])
+                {
+                  [self finishReplacing: [self transferItem: s to: d processedAs: name]
+                                     at: d];
+                }
+              break;
+            default:
+              break;
+            }
+        }
+      RELEASE (arp);
+    }
+  if ([self isMove])
+    {
+      [mergedSources addObject: [NSArray arrayWithObjects: src, dst, nil]];
+    }
+}
+
+static int
+removeFolder (NSString *path)
+{
+#if defined(_WIN32)
+  int r = _wrmdir ([path fileSystemRepresentation]);
+#else
+  int r = rmdir ([path fileSystemRepresentation]);
+#endif
+
+  return (r == 0) ? 0 : errno;
+}
+
+/* The source folders of a merged move go once all their items went; one
+ * still holding a skipped item stays.  Inner folders were merged first, so
+ * they come first in the list and are gone before their parent is tried.
+ * Each one removed is recorded, so that undo can make it again. */
+- (void)removeMergedSources
+{
+  NSUInteger i;
+
+  for (i = 0; i < [mergedSources count]; i++)
+    {
+      NSString *dir = [[mergedSources objectAtIndex: i] objectAtIndex: 0];
+      NSString *into = [[mergedSources objectAtIndex: i] objectAtIndex: 1];
+      NSArray *left = [fm directoryContentsAtPath: dir];
+      NSString *store = [dir stringByAppendingPathComponent: @".DS_Store"];
+      NSString *sidecar = [GWMetadataCopier sidecarPathForPath: dir];
+      NSNumber *mode = [NSNumber numberWithUnsignedLong:
+                                   [[fm fileAttributesAtPath: dir traverseLink: NO]
+                                     filePosixPermissions]];
+      int code;
+
+      /* Its layout describes a folder that is going away. */
+      if ([left count] == 1 && [[left objectAtIndex: 0] isEqual: @".DS_Store"]
+          && [fm removeFileAtPath: store handler: nil] == NO)
+        {
+          [self proceedAfterError: @"Cannot delete the folder's layout"
+                   withItemAtPath: store];
+          continue;
+        }
+      code = removeFolder (dir);
+      if (code == ENOTEMPTY || code == EEXIST)
+        {
+          continue;
+        }
+      if (code != 0)
+        {
+          [self proceedAfterError: [NSString stringWithFormat:
+            @"Cannot delete the merged folder: %s", strerror (code)]
+                   withItemAtPath: dir];
+          continue;
+        }
+      [doneitems addObject: [NSDictionary dictionaryWithObjectsAndKeys:
+                                            dir, GWFileUndoFromKey,
+                                            into, GWFileUndoToKey,
+                                            mode, GWFileUndoMergedFolderModeKey, nil]];
+      /* The folder there keeps its own metadata; this sidecar would be
+       * left describing nothing, and keep the parent from going. */
+      if (itemExistsAtPath (sidecar)
+          && [fm removeFileAtPath: sidecar handler: self] == NO)
+        {
+          [self proceedAfterError: @"Cannot delete the merged folder's metadata"
+                   withItemAtPath: sidecar];
+        }
+    }
+  [mergedSources removeAllObjects];
 }
 
 /* The one file of a rename or a new item, taken off the list. */
@@ -1623,14 +1902,19 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
 
 - (void)doMove
 {
-  [self eachFile: @selector(moveNamed:) replacing: YES];
+  [self eachFile: @selector(moveNamed:as:) placing: YES];
 }
 
-- (BOOL)moveNamed:(NSString *)name
+- (BOOL)moveNamed:(NSString *)name as:(NSString *)newName
 {
-  NSString *src = [source stringByAppendingPathComponent: name];
-  NSString *dst = [destination stringByAppendingPathComponent: name];
+  return [self moveFrom: [source stringByAppendingPathComponent: name]
+                     to: [destination stringByAppendingPathComponent: newName]
+            processedAs: newName];
+}
 
+/* name: the item at the top of the destination that src goes into. */
+- (BOOL)moveFrom:(NSString *)src to:(NSString *)dst processedAs:(NSString *)name
+{
   if (deferredMove != nil && [metaCopier isRenameFromPath: src toPath: dst] == NO)
     {
       /* Copied now, deleted once the copy is on the device. */
@@ -1652,14 +1936,18 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
 
 - (void)doCopy
 {
-  [self eachFile: @selector(copyNamed:) replacing: YES];
+  [self eachFile: @selector(copyNamed:as:) placing: YES];
 }
 
-- (BOOL)copyNamed:(NSString *)name
+- (BOOL)copyNamed:(NSString *)name as:(NSString *)newName
 {
-  NSString *src = [source stringByAppendingPathComponent: name];
-  NSString *dst = [destination stringByAppendingPathComponent: name];
+  return [self copyFrom: [source stringByAppendingPathComponent: name]
+                     to: [destination stringByAppendingPathComponent: newName]
+            processedAs: newName];
+}
 
+- (BOOL)copyFrom:(NSString *)src to:(NSString *)dst processedAs:(NSString *)name
+{
   if ([self copyItem: src to: dst] == NO)
     {
       return NO;
@@ -1671,17 +1959,17 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
 
 - (void)doLink
 {
-  [self eachFile: @selector(linkNamed:) replacing: YES];
+  [self eachFile: @selector(linkNamed:as:) placing: YES];
 }
 
-- (BOOL)linkNamed:(NSString *)name
+- (BOOL)linkNamed:(NSString *)name as:(NSString *)newName
 {
-  if ([fm createSymbolicLinkAtPath: [destination stringByAppendingPathComponent: name]
+  if ([fm createSymbolicLinkAtPath: [destination stringByAppendingPathComponent: newName]
                        pathContent: [source stringByAppendingPathComponent: name]] == NO)
     {
       return NO;
     }
-  [self noteProcessed: name original: name];
+  [self noteProcessed: newName original: name];
   return YES;
 }
 
@@ -1690,7 +1978,8 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
  * copy/move executors there is no per-byte progress to report. */
 - (void)doAlias
 {
-  [self eachFile: @selector(aliasNamed:) replacing: YES];
+  /* An alias always gets a name of its own: nothing is in its way. */
+  [self eachFile: @selector(aliasNamed:) placing: NO];
 }
 
 - (BOOL)aliasNamed:(NSString *)name
@@ -1708,7 +1997,7 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
 
 - (void)doRemove
 {
-  [self eachFile: @selector(removeNamed:) replacing: NO];
+  [self eachFile: @selector(removeNamed:) placing: NO];
 }
 
 - (BOOL)removeNamed:(NSString *)name
@@ -1732,7 +2021,7 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
 
 - (void)doDuplicate
 {
-  [self eachFile: @selector(duplicateNamed:) replacing: NO];
+  [self eachFile: @selector(duplicateNamed:) placing: NO];
 }
 
 - (BOOL)duplicateNamed:(NSString *)name
@@ -1790,7 +2079,7 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
 
 - (void)doTrash
 {
-  [self eachFile: @selector(trashNamed:) replacing: NO];
+  [self eachFile: @selector(trashNamed:) placing: NO];
 }
 
 /* Under a name of its own when the trash already holds one by that name. */
@@ -2017,13 +2306,7 @@ progressTitleFormats(NSString *op, NSString **preparing, NSString **single, NSSt
     }
   if (skipsAllErrors == NO)
     {
-      /* What was copied so far goes onto the device before the user is
-       * asked: the user may pull the stick at the alert. */
-      if ([self hasDeviceWork])
-        {
-          [self flushDevice: NULL];
-          [self showStatus: nil force: YES];
-        }
+      [self flushBeforeAsking];
       answer = [fileOp askToSkipItem: [path lastPathComponent] afterError: error];
       if (answer == FileOpErrorAnswerStop)
         {
@@ -2061,62 +2344,45 @@ renameItem (NSString *from, NSString *to)
   return (r == 0) ? 0 : errno;
 }
 
-/* Makes way for the item named in info: the item there now is renamed
- * to a hidden name beside it, to be deleted by -finishReplacing:at: once
- * the new item is in place, or put back if it never gets there.  NO when
- * the item stays as it is: it is not older than the new one and only
- * older ones are replaced, or it cannot be set aside. */
-- (BOOL)removeExisting:(NSDictionary *)info
+/* Makes way for a new item at path: the item there now is renamed to a
+ * hidden name beside it, to be deleted by -finishReplacing:at: once the
+ * new item is in place, or put back if it never gets there.  NO when it
+ * cannot be set aside and so stays as it is. */
+- (BOOL)setAsideItemAtPath:(NSString *)path
 {
-  NSString *fname =  [info objectForKey: @"name"];
-  NSString *destpath = [destination stringByAppendingPathComponent: fname]; 
-  NSString *aside;
-  BOOL isdir;
-  int code;
-    
-  canupdate = NO; 
-  
-  if ([fm fileExistsAtPath: destpath isDirectory: &isdir]
-      || [fm fileAttributesAtPath: destpath traverseLink: NO] != nil)
-    {
-      if (onlyolder)
-	{
-	  NSDictionary *attributes = [fm fileAttributesAtPath: destpath traverseLink: NO];
-	  NSDate *dstdate = [attributes objectForKey: NSFileModificationDate];
-	  NSDate *srcdate = [info objectForKey: @"date"];
-    
-	  if ([srcdate isEqual: dstdate] == NO)
-	    {
-	      if ([[srcdate earlierDate: dstdate] isEqual: srcdate])
-		{
-		  canupdate = YES;
-		  return NO;
-		}
-	    }
-	  else
-	    {
-	      canupdate = YES;
-	      return NO;
-	    }
-	}
+  NSString *aside = [[path stringByDeletingLastPathComponent]
+    stringByAppendingPathComponent:
+      [NSString stringWithFormat: @".%@.replaced-%@", [path lastPathComponent],
+                [[NSProcessInfo processInfo] globallyUniqueString]]];
+  NSString *sidecar = [GWMetadataCopier sidecarPathForPath: path];
+  NSString *sidecarAside = [GWMetadataCopier sidecarPathForPath: aside];
+  int code = renameItem (path, aside);
 
-      aside = [destination stringByAppendingPathComponent:
-	[NSString stringWithFormat: @".%@.replaced-%@", fname,
-		  [[NSProcessInfo processInfo] globallyUniqueString]]];
-      code = renameItem (destpath, aside);
-      if (code != 0)
-	{
-	  canupdate = YES;
-	  [self proceedAfterError: [NSString stringWithFormat:
-	    @"Cannot replace the item: %s", strerror (code)]
-		   withItemAtPath: destpath];
-	  return NO;
-	}
-      ASSIGN (replacedPath, aside);
+  if (code != 0)
+    {
+      [self proceedAfterError: [NSString stringWithFormat:
+        @"Cannot replace the item: %s", strerror (code)]
+               withItemAtPath: path];
+      return NO;
     }
-  
-  canupdate = YES;
-  
+  /* The sidecar belongs to the item: left in place it would describe the
+   * new one. */
+  if (itemExistsAtPath (sidecar))
+    {
+      code = renameItem (sidecar, sidecarAside);
+      if (code != 0)
+        {
+          int back = renameItem (aside, path);
+
+          [self proceedAfterError: [NSString stringWithFormat:
+            @"Cannot replace the item's metadata: %s%s", strerror (code),
+            back != 0 ? ", and the item stays under its hidden name" : ""]
+                   withItemAtPath: path];
+          return NO;
+        }
+      ASSIGN (replacedSidecarPath, sidecarAside);
+    }
+  ASSIGN (replacedPath, aside);
   return YES;
 }
 
@@ -2126,6 +2392,8 @@ renameItem (NSString *from, NSString *to)
 - (void)finishReplacing:(BOOL)done at:(NSString *)dst
 {
   NSString *aside = replacedPath;
+  NSString *sidecarAside = replacedSidecarPath;
+  NSString *sidecar = [GWMetadataCopier sidecarPathForPath: dst];
   int code;
 
   if (aside == nil)
@@ -2134,11 +2402,18 @@ renameItem (NSString *from, NSString *to)
     }
   AUTORELEASE (replacedPath);
   replacedPath = nil;
+  AUTORELEASE (replacedSidecarPath);
+  replacedSidecarPath = nil;
   if (done)
     {
       if ([fm removeFileAtPath: aside handler: self] == NO)
 	{
 	  [self proceedAfterError: @"Cannot delete the replaced item"
+		   withItemAtPath: dst];
+	}
+      if (sidecarAside != nil && [fm removeFileAtPath: sidecarAside handler: self] == NO)
+	{
+	  [self proceedAfterError: @"Cannot delete the replaced item's metadata"
 		   withItemAtPath: dst];
 	}
       return;
@@ -2153,6 +2428,24 @@ renameItem (NSString *from, NSString *to)
       [self proceedAfterError: [NSString stringWithFormat:
 	@"Cannot put the replaced item back from %@: %s",
 	[aside lastPathComponent], strerror (code)]
+	       withItemAtPath: dst];
+      return;
+    }
+  if (sidecarAside == nil)
+    {
+      return;
+    }
+  /* What of the new item's metadata got there goes with it. */
+  if ([fm fileAttributesAtPath: sidecar traverseLink: NO] != nil)
+    {
+      [fm removeFileAtPath: sidecar handler: self];
+    }
+  code = renameItem (sidecarAside, sidecar);
+  if (code != 0)
+    {
+      [self proceedAfterError: [NSString stringWithFormat:
+	@"Cannot put the replaced item's metadata back from %@: %s",
+	[sidecarAside lastPathComponent], strerror (code)]
 	       withItemAtPath: dst];
     }
 }
@@ -2177,11 +2470,8 @@ renameItem (NSString *from, NSString *to)
 
 - (void)fileManager:(NSFileManager *)manager willProcessPath:(NSString *)path
 {
-  if (canupdate)
-    {
-      fcount++;
-      [self reportProgressNow: NO];
-    }
+  fcount++;
+  [self reportProgressNow: NO];
   
   /* With copied data still to be flushed the batch's end handles the
    * stop: the sources of a move may only go after the flush. */

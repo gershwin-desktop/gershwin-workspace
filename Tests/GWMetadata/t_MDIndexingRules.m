@@ -42,6 +42,25 @@ int main(void)
   PASS(MDIndexingRefusalOfSuffix(@".o", suffixes) != nil && MDIndexingRefusalOfSuffix(@"a b", suffixes) != nil,
        "nor one with a dot or a space");
 
+  {
+    MDIndexingEdits e = {NO, NO, NO, NO};
+
+    PASS(!MDIndexingEditsUnapplied(e) && MDIndexingEditsMayLeave(e), "nothing edited");
+    e.enabled = YES;
+    PASS(MDIndexingEditsUnapplied(e), "a flipped switch is there to apply");
+    PASS(MDIndexingEditsMayLeave(e), "and does not keep the pane from being left");
+    e.choosingPath = YES;
+    PASS(!MDIndexingEditsMayLeave(e), "the pane is not left while a folder is being chosen");
+    e.choosingPath = NO;
+    PASS(MDIndexingEditsUnapplied(e),
+         "choosing no folder leaves the flipped switch to apply");
+    e.enabled = NO;
+    PASS(!MDIndexingEditsUnapplied(e), "flipping the switch back leaves nothing to apply");
+    e.listsEdited = YES;
+    PASS(MDIndexingEditsUnapplied(e) && !MDIndexingEditsMayLeave(e),
+         "an edited list is there to apply and keeps the pane");
+  }
+
   [arp release];
   return 0;
 }

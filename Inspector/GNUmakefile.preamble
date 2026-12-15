@@ -2,6 +2,10 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 
 # Additional flags to pass to the preprocessor
 ADDITIONAL_CPPFLAGS += 
+# glibc declares statx() (the birth time in InfoModel) only under _GNU_SOURCE.
+ifneq ($(findstring linux,$(GNUSTEP_TARGET_OS)),)
+ADDITIONAL_CPPFLAGS += -D_GNU_SOURCE
+endif
 
 # Additional flags to pass to the Objective-C compiler
 ADDITIONAL_OBJCFLAGS += -Wall 

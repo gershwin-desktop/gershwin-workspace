@@ -393,9 +393,10 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
      * windows looked for, so the X connection it opens (see
      * -[GWX11WindowManager openDisplay]'s per-thread cache) is paid for once
      * per monitoring session rather than once per 0.5s tick.  See
-     * -ensureScanThreadRunning / -stopScanThread in X11AppSupport.m. */
+     * -ensureScanThreadRunning / -stopScanThread in X11AppSupport.m. A
+     * worker is stopped by cancelling it: the stop belongs to that thread,
+     * so a worker started right after it cannot take it back. */
     NSThread *scanThread;
-    volatile BOOL scanThreadShouldStop;
 }
 
 @property (nonatomic, assign) id<GWX11AppManagerDelegate> delegate;

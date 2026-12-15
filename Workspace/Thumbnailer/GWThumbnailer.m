@@ -200,7 +200,12 @@ OldCacheDirectory(void)
   return [cache stringByAppendingPathComponent: @"thumbnails"];
 }
 
-/* Receivers read both keys, so a missing side is sent as an empty array. */
+/* Receivers read both keys, so a missing side is sent as an empty array.
+ * Sent from the main thread only: the first post connects to gdnc, looking
+ * it up under the name server's file lock and starting it when it does not
+ * run. A worker doing that while the process exits leaves the lock behind,
+ * and every GNUstep process of the user then fails to look up or register
+ * a name until the lock is 15 seconds old. */
 - (void)postCreated:(NSArray *)created deleted:(NSArray *)deleted
 {
   NSDictionary *info;
@@ -212,6 +217,20 @@ OldCacheDirectory(void)
   info = [NSDictionary dictionaryWithObjectsAndKeys:
     (created ? created : [NSArray array]), @"created",
     (deleted ? deleted : [NSArray array]), @"deleted", nil];
+  if ([NSThread isMainThread])
+    {
+      [self postChange: info];
+    }
+  else
+    {
+      [self performSelectorOnMainThread: @selector(postChange:)
+                             withObject: info
+                          waitUntilDone: NO];
+    }
+}
+
+- (void)postChange:(NSDictionary *)info
+{
   [[NSDistributedNotificationCenter defaultCenter]
     postNotificationName: GWThumbnailsDidChangeNotification
                   object: nil

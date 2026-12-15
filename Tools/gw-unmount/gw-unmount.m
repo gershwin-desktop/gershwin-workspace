@@ -153,7 +153,7 @@ int main(int argc, char **argv, char **env)
   pathDirs = trimmed;
 
   /* Resolve our own path and stat ourselves */
-  NSString *selfPath = resolveOwnPath(argv[0], pathDirs);
+  NSString *selfPath = (argv[0] != NULL) ? resolveOwnPath(argv[0], pathDirs) : nil;
   struct stat selfStat;
   BOOL haveSelfStat = (selfPath
                        && stat([selfPath fileSystemRepresentation], &selfStat) == 0);

@@ -467,7 +467,12 @@ static BOOL hasLastExtents = NO;
 
 - (BOOL)invalidated
 {
-  return invalidated;
+  return phase == GWViewerInvalidated;
+}
+
+- (GWViewerPhase)phase
+{
+  return phase;
 }
 
 - (BOOL)isInspectorShown
@@ -796,11 +801,11 @@ static BOOL hasLastExtents = NO;
    * no longer visible.  A window whose folder went away (deleted, hidden,
    * unmounted) closes the same way, only without its icon to shrink to. */
   [manager prepareCloseAnimationForViewer: self];
-  if (invalidated == NO) {
-    /* Before closing is set: what the subclass winds down may still
-     * change the selection. */
+  if (phase == GWViewerOpen) {
+    /* Before Closing: what the subclass winds down may still change the
+     * selection. */
     [self prepareToCloseWindow];
-    closing = YES;
+    phase = GWViewerClosing;
     [self updateDefaults];
     [vwrwin setDelegate: nil];
     [manager viewerWillClose: self];

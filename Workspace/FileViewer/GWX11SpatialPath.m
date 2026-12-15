@@ -28,9 +28,6 @@
 #define GW_ATOM_SPATIAL_PATH     "_GW_SPATIAL_PATH"
 #define GW_ATOM_SPATIAL_NAVIGATE "_GW_SPATIAL_NAVIGATE"
 
-/* Polling interval for navigation requests (seconds) */
-#define GW_NAVIGATE_POLL_INTERVAL 1.0
-
 /* XSetErrorHandler is process-global: installing a handler here for the
  * whole run would also swallow errors on AppKit's own X connection and
  * defeat libs-back's XGErrorHandler (its BadMatch/SetInputFocus retry and
@@ -67,6 +64,8 @@ static void endIgnoringBadWindow(void)
 
 @interface GWX11SpatialPath (Private)
 - (void)navigateToPath:(NSString *)targetPath;
+- (void)readNavigateAtom;
+- (void)processQueuedEvents;
 @end
 
 @implementation GWX11SpatialPath
@@ -95,13 +94,83 @@ static void endIgnoringBadWindow(void)
 
   [self updateAtomWithPath:_currentPath];
   [self clearNavigateAtom];
+  [self watchNavigateAtom];
+}
 
-  /* Start polling for navigation requests */
-  _pollTimer = [NSTimer scheduledTimerWithTimeInterval:GW_NAVIGATE_POLL_INTERVAL
-                                                target:self
-                                              selector:@selector(pollNavigateAtom:)
-                                              userInfo:nil
-                                               repeats:YES];
+/* The WM writes _GW_SPATIAL_NAVIGATE on the viewer window.  Asking for the
+ * window's property changes on our own connection and watching that
+ * connection's socket in the run loop hands a request over as soon as it
+ * arrives, where a poll left it waiting up to a second and woke the process
+ * every second for nothing. */
+- (void)watchNavigateAtom
+{
+  Display *dpy = [self display];
+  Window xid = [self x11Window];
+
+  if (!dpy || !xid || _watching)
+    return;
+
+  beginIgnoringBadWindow();
+  XSelectInput(dpy, xid, PropertyChangeMask);
+  XSync(dpy, False);
+  endIgnoringBadWindow();
+
+  [[NSRunLoop currentRunLoop] addEvent:(void *)(intptr_t)ConnectionNumber(dpy)
+                                  type:ET_RDESC
+                               watcher:(id<RunLoopEvents>)self
+                               forMode:NSDefaultRunLoopMode];
+  _watching = YES;
+
+  /* A request the WM wrote before the selection took effect sends no
+   * event. */
+  [self readNavigateAtom];
+}
+
+- (void)receivedEvent:(void *)data
+                 type:(RunLoopEventType)type
+                extra:(void *)extra
+              forMode:(NSString *)mode
+{
+  /* A request can close this viewer, whose owner then releases us. */
+  AUTORELEASE(RETAIN(self));
+  [self processQueuedEvents];
+}
+
+/* Every XSync reads whatever events are waiting into Xlib's queue, after
+ * which the socket no longer wakes the run loop for them, so the queue is
+ * drained here and after each of our own round trips. */
+- (void)processQueuedEvents
+{
+  Display *dpy = _dpy;
+  BOOL requested = NO;
+
+  if (!dpy || !_watching)
+    return;
+
+  Atom navAtom = XInternAtom(dpy, GW_ATOM_SPATIAL_NAVIGATE, False);
+
+  while (XPending(dpy) > 0) {
+    XEvent event;
+
+    XNextEvent(dpy, &event);
+    if (event.type == PropertyNotify && event.xproperty.atom == navAtom
+        && event.xproperty.state == PropertyNewValue) {
+      requested = YES;
+    }
+  }
+
+  if (requested) {
+    [self readNavigateAtom];
+  }
+}
+
+/* Runs the drain once control is back in the run loop, never from inside a
+ * caller that is still changing the viewer. */
+- (void)scheduleQueuedEvents
+{
+  if (_dpy && _watching && XQLength(_dpy) > 0) {
+    [self performSelector:@selector(processQueuedEvents) withObject:nil afterDelay:0];
+  }
 }
 
 - (void)dealloc
@@ -123,9 +192,13 @@ static void endIgnoringBadWindow(void)
 
 - (void)invalidate
 {
-  if (_pollTimer) {
-    [_pollTimer invalidate];
-    _pollTimer = nil;
+  [NSObject cancelPreviousPerformRequestsWithTarget:self];
+  if (_watching) {
+    [[NSRunLoop currentRunLoop] removeEvent:(void *)(intptr_t)ConnectionNumber(_dpy)
+                                       type:ET_RDESC
+                                    forMode:NSDefaultRunLoopMode
+                                        all:NO];
+    _watching = NO;
   }
   _window = nil;
   if (_dpy) {
@@ -146,8 +219,8 @@ static void endIgnoringBadWindow(void)
 
 /* A persistent X connection for the atom operations.  Opening and closing an X
  * connection per operation (the previous behaviour) adds a handshake + sync
- * round-trip to every atom read/write; the poll tick ran one of each every
- * 0.5s on the main thread.  One connection is reused instead, closed in
+ * round-trip to every atom read/write.  The connection also carries the
+ * property change events of the viewer window.  One connection is reused instead, closed in
  * invalidate/dealloc.  Only the main thread uses this object, so the
  * connection needs no locking. */
 - (Display *)display
@@ -181,6 +254,7 @@ static void endIgnoringBadWindow(void)
                   (unsigned char *)cpath, (int)strlen(cpath));
   XSync(dpy, False);
   endIgnoringBadWindow();
+  [self scheduleQueuedEvents];
 }
 
 /* Delete _GW_SPATIAL_NAVIGATE to clear a stale request */
@@ -199,20 +273,15 @@ static void endIgnoringBadWindow(void)
   XDeleteProperty(dpy, xid, atom);
   XSync(dpy, False);
   endIgnoringBadWindow();
+  [self scheduleQueuedEvents];
 }
 
-/* Poll for _GW_SPATIAL_NAVIGATE requests from the WM */
-- (void)pollNavigateAtom:(NSTimer *)timer
+/* Take a _GW_SPATIAL_NAVIGATE request from the WM */
+- (void)readNavigateAtom
 {
-  if (!_window) {
-    [timer invalidate];
-    return;
-  }
+  Display *dpy = _dpy;
 
-  Display *dpy = [self display];
-  if (!dpy) {
-    /* Cannot reach the X server; stop polling rather than hammering it. */
-    [timer invalidate];
+  if (!_window || !dpy) {
     return;
   }
 
@@ -239,6 +308,7 @@ static void endIgnoringBadWindow(void)
 
   XSync(dpy, False);
   endIgnoringBadWindow();
+  [self scheduleQueuedEvents];
 
   if (targetPath) {
     if ([targetPath length] > 0) {
@@ -330,7 +400,6 @@ static void endIgnoringBadWindow(void)
 
   _window = window;
   _currentPath = [path copy];
-  _pollTimer = nil;
   _dpy = NULL;
 
   return self;

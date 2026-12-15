@@ -133,9 +133,9 @@ BOOL ReadJpegSections(FILE *infile, NSMutableDictionary *imageInfo)
       }
     }
 
-    if (marker == 0xff){
+    if (marker == 0xff || marker == EOF){
       // 0xff is legal padding, but if we get that many, something's wrong.
-      fprintf(stderr, "too many padding bytes!\n");
+      fprintf(stderr, marker == EOF ? "premature end of file\n" : "too many padding bytes!\n");
       return NO;
     }
 
@@ -143,7 +143,12 @@ BOOL ReadJpegSections(FILE *infile, NSMutableDictionary *imageInfo)
 
     // Read the length of the section.
     lh = fgetc(infile);
-    ll = fgetc(infile);
+    ll = (lh == EOF) ? EOF : fgetc(infile);
+
+    if (lh == EOF || ll == EOF){
+      fprintf(stderr, "premature end of file\n");
+      return NO;
+    }
 
     itemlen = (lh << 8) | ll;
 

@@ -34,6 +34,7 @@
 @class GWX11ClientSnapshot;
 @class NSImage;
 @class Dock;
+@class GWProcessWatch;
 
 /* A running application springs open by bringing its windows forward, so a
  * file drag can go on into one of them. */
@@ -89,8 +90,12 @@
   DockStackViewStyle stackViewStyle;
   DockStackSort stackSort;
 
-  /* PID tracking for robust non-GNUstep app support */
+  /* PID tracking for robust non-GNUstep app support. The watch is the
+   * registration for appPID's exit; it is cancelled before appPID changes
+   * or the icon goes, so an exit reported late reaches neither a new pid
+   * nor a freed icon. */
   pid_t appPID;
+  GWProcessWatch *pidWatch;
   BOOL isX11OnlyApp;
 
   /* While the pointer magnifies the Dock, the size the icon is drawn at;

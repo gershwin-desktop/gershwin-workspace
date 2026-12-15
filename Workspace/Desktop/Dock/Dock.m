@@ -2069,7 +2069,6 @@ DockShelfGradient(int which)
   if (launchRefreshThread != nil)
     return;
 
-  launchRefreshThreadShouldStop = NO;
   launchRefreshThread = [[NSThread alloc] initWithTarget: self
                                                  selector: @selector(_launchRefreshThreadMain)
                                                    object: nil];
@@ -2096,7 +2095,7 @@ DockShelfGradient(int which)
    * give the loop something to hold open. */
   [[NSRunLoop currentRunLoop] addPort: [NSPort port] forMode: NSDefaultRunLoopMode];
 
-  while (!launchRefreshThreadShouldStop)
+  while (![[NSThread currentThread] isCancelled])
     {
       NSAutoreleasePool *inner = [[NSAutoreleasePool alloc] init];
       [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
@@ -2107,14 +2106,16 @@ DockShelfGradient(int which)
   RELEASE(pool);
 }
 
-/* Not joined: the thread notices launchRefreshThreadShouldStop within a
- * second (the runMode timeout above) and drops its own X connection when it
- * does; blocking -dealloc on that would trade one idle cost for a worse
+/* Cancels this worker only: a shared stop flag would be cleared again by
+ * the next -ensureLaunchRefreshThreadRunning, leaving the old thread and its
+ * X connection alive forever. Not joined: the thread notices the cancel
+ * within a second (the runMode timeout above) and drops its own X
+ * connection when it does; blocking -dealloc on that would trade one idle cost for a worse
  * one. See -[GWX11AppManager stopScanThread] in X11AppSupport.m, which the
  * same reasoning applies to. */
 - (void)stopLaunchRefreshThread
 {
-  launchRefreshThreadShouldStop = YES;
+  [launchRefreshThread cancel];
   RELEASE(launchRefreshThread);
   launchRefreshThread = nil;
 }

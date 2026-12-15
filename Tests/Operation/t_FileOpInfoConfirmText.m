@@ -163,17 +163,20 @@ main(void)
              "the German UI shows the German move sentence");
 
   setLang(@"English");
-  PASS_EQUAL([c replaceQuestionForOperation: NSWorkspaceCopyOperation
-                                      names: [NSArray arrayWithObject: @"Notes"]],
+  PASS_EQUAL([c conflictQuestionForOperation: NSWorkspaceCopyOperation
+                                        name: @"Notes"
+                                        kind: FileOpConflictItems],
              @"An item named “Notes” already exists in this location. Do you want to replace it with the one you’re copying?",
-             "a single clash names the item");
-  PASS_EQUAL([c replaceQuestionForOperation: NSWorkspaceMoveOperation
-                                      names: (@[ @"a", @"b" ])],
-             @"2 items with the same names already exist in this location. Do you want to replace them with the ones you’re moving?",
-             "several clashes give their number");
+             "an item in the way is named");
+  PASS_EQUAL([c conflictQuestionForOperation: NSWorkspaceMoveOperation
+                                        name: @"Notes"
+                                        kind: FileOpConflictFolders],
+             @"A folder named “Notes” already exists in this location. Do you want to merge it with the one you’re moving?",
+             "a folder in the way is offered to merge");
   setLang(@"German");
-  PASS_EQUAL([c replaceQuestionForOperation: NSWorkspaceCopyOperation
-                                      names: [NSArray arrayWithObject: @"Notes"]],
+  PASS_EQUAL([c conflictQuestionForOperation: NSWorkspaceCopyOperation
+                                        name: @"Notes"
+                                        kind: FileOpConflictItems],
              @"Ein Objekt mit dem Namen „Notes“ ist an diesem Ort bereits vorhanden. Möchten Sie es durch das Objekt ersetzen, das Sie kopieren?",
              "the German UI asks in German");
 
