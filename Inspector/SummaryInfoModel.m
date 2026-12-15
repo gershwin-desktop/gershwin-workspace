@@ -161,17 +161,26 @@
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
 
   [self compute];
-  if (!_cancelled && _target != nil)
-    {
-      [_target performSelectorOnMainThread: _doneSelector
-                                withObject: self
-                             waitUntilDone: NO];
-    }
-  /* The window owns the model; keeping the window alive from here on would
-   * make a retain cycle that nothing breaks. */
-  [_target release];
-  _target = nil;
+  [self performSelectorOnMainThread: @selector(backgroundRunEnded)
+                         withObject: nil
+                      waitUntilDone: NO];
   [pool release];
+}
+
+/* The window is let go of here, on the main thread: the model may hold
+ * the last reference to it, and an AppKit window must not be freed on the
+ * worker. A summary cancelled while the result was on its way is not
+ * reported to a window that no longer shows it. */
+- (void)backgroundRunEnded
+{
+  id target = _target;
+
+  _target = nil;
+  if (!_cancelled && target != nil)
+    {
+      [target performSelector: _doneSelector withObject: self];
+    }
+  [target release];
 }
 
 - (void)startInBackgroundNotifying:(id)target selector:(SEL)doneSelector
