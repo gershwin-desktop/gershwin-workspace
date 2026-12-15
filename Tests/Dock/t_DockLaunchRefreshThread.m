@@ -8,7 +8,7 @@
  * (Dock.h), the same methods -_launchRefreshTimerFired: and
  * -[DockIcon refreshLaunchedStateAsync] use - not a copy of their logic.  A
  * bare `[Dock alloc]` (no -initForManager:) is enough: those two methods only
- * touch the launchRefreshThread/launchRefreshThreadShouldStop ivars, so
+ * touch the launchRefreshThread ivar, so
  * nothing else Dock.m links against (Workspace, DockService, the desktop
  * manager) is ever reached at runtime - see GNUmakefile.preamble for why
  * those symbols are still allowed to stay undefined in this binary.
@@ -123,6 +123,44 @@ main(void)
    * -initForManager:'d. Proves the thread really is stoppable, not just
    * reused. */
   [dock stopLaunchRefreshThread];
+
+  /* A round handed over right after a stop starts a new worker; the one
+   * told to stop must still end rather than be revived by it. */
+  {
+    NSThread *oldThread = [[distinctThreads anyObject] nonretainedObjectValue];
+    NSThread *newThread;
+    NSDate *deadline;
+
+    RETAIN(oldThread);
+    [dock performLaunchRefreshSelector: @selector(recordThread:)
+                                 target: stub
+                             withObject: nil];
+    PASS(waitForRounds(stub, totalRounds + 1, 2.0),
+         "a round handed over after a stop still runs");
+    newThread = [stub->seenThreads lastObject];
+    PASS(newThread != oldThread, "that round runs on a new worker thread");
+
+    deadline = [NSDate dateWithTimeIntervalSinceNow: 3.0];
+    while ([oldThread isFinished] == NO && [deadline timeIntervalSinceNow] > 0)
+      {
+        [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+                                 beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
+      }
+    PASS([oldThread isFinished],
+         "the stopped worker ends even though a new one started right after it");
+    RELEASE(oldThread);
+
+    RETAIN(newThread);
+    [dock stopLaunchRefreshThread];
+    deadline = [NSDate dateWithTimeIntervalSinceNow: 3.0];
+    while ([newThread isFinished] == NO && [deadline timeIntervalSinceNow] > 0)
+      {
+        [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+                                 beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.05]];
+      }
+    PASS([newThread isFinished], "the new worker stops too");
+    RELEASE(newThread);
+  }
 
   RELEASE(stub);
   [arp release];

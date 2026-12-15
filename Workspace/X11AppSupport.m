@@ -1273,7 +1273,6 @@ static GWX11AppManager *sharedX11AppManager = nil;
         monitorTimer = nil;
         delegate = nil;
         scanThread = nil;
-        scanThreadShouldStop = NO;
     }
     return self;
 }
@@ -1322,7 +1321,6 @@ static GWX11AppManager *sharedX11AppManager = nil;
     if (scanThread != nil) {
         return;
     }
-    scanThreadShouldStop = NO;
     scanThread = [[NSThread alloc] initWithTarget: self
                                           selector: @selector(scanThreadMain)
                                             object: nil];
@@ -1343,7 +1341,7 @@ static GWX11AppManager *sharedX11AppManager = nil;
      * gets to deliver a performSelector:onThread: hand-off. A port that is
      * never used gives the loop something to wait on. */
     [[NSRunLoop currentRunLoop] addPort: [NSPort port] forMode: NSDefaultRunLoopMode];
-    while (!scanThreadShouldStop) {
+    while (![[NSThread currentThread] isCancelled]) {
         NSAutoreleasePool *inner = [[NSAutoreleasePool alloc] init];
         [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
                                  beforeDate: [NSDate dateWithTimeIntervalSinceNow: 1.0]];
@@ -1353,16 +1351,15 @@ static GWX11AppManager *sharedX11AppManager = nil;
     RELEASE(pool);
 }
 
-/* Not joined: the thread notices scanThreadShouldStop within a second (the
+/* Not joined: the thread notices its cancellation within a second (the
  * runMode timeout above) and drops its own connection when it does;
  * blocking the main thread on that would trade one idle cost for a worse
- * one. A monitoring session that restarts inside that second just starts a
- * second worker, which is harmless (each thread's connection is its own,
- * per openDisplay's per-thread cache) and self-corrects once the old one
- * exits. */
+ * one. A monitoring session that restarts inside that second starts a
+ * worker of its own, with its own connection (per openDisplay's per-thread
+ * cache), while the cancelled one ends. */
 - (void)stopScanThread
 {
-    scanThreadShouldStop = YES;
+    [scanThread cancel];
     RELEASE(scanThread);
     scanThread = nil;
 }
