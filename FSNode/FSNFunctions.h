@@ -117,11 +117,30 @@ BOOL FSNPathsCanDropIntoFolder(NSArray *paths, FSNode *folder);
  * in any case; no key moves, or copies when mustCopy. */
 NSDragOperation FSNDropOperationForKeys(NSDragOperation keysAsk, BOOL mustCopy);
 
-/* What dropping the dragged paths, all from one folder, into folder does:
- * NSDragOperationNone when there are none or they may not go there, else
- * what the held keys ask for.  *mustCopy then tells whether the paths have
- * to stay where they are, so a drop the keys ask nothing of copies. */
-NSDragOperation FSNFolderDropOperation(NSArray *paths, FSNode *folder, BOOL *mustCopy);
+/* What a place offers to do with a drag, settled when the drag enters it
+ * and kept until it leaves: the keys held may change on the way, the offer
+ * does not. Before, each view kept a "must copy" flag that only the file
+ * branch set, so a link or an image dragged in after a drag of files went
+ * by what was left of that one. */
+typedef enum {
+  FSNDropRefused = 0,
+  /* No key moves the files; Option copies, Command links. */
+  FSNDropMovesUnlessAsked,
+  /* The files have to stay where they are: no key copies them. */
+  FSNDropCopiesUnlessAsked,
+  /* A link turned into a location file, an image written to a device. */
+  FSNDropAlwaysCopies,
+  /* Items let go of where they already are. */
+  FSNDropAlwaysMoves
+} FSNDropOffer;
+
+/* What a drop with offer does with the keys held now, keysAsk
+ * (dragOperationForCurrentModifierFlags()). */
+NSDragOperation FSNDropOperationForOffer(FSNDropOffer offer, NSDragOperation keysAsk);
+
+/* What a folder offers the dragged paths, all from one folder: refused when
+ * there are none or they may not go there. */
+FSNDropOffer FSNFolderDropOffer(NSArray *paths, FSNode *folder);
 
 /* Posts notification, GWFileSystemWillChangeNotification or
  * GWFileSystemDidChangeNotification, for the volume at path, which is

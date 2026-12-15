@@ -4102,6 +4102,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 	  return NSDragOperationNone;
 	}
       isDragTarget = YES;
+      dropOffer = FSNDropAlwaysCopies;
       negotiatedDragOp = NSDragOperationCopy;
       return NSDragOperationCopy;
     }
@@ -4115,7 +4116,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
       && [self pathsAreAllOurIcons: sourcePaths])
     {
       isDragTarget = YES;
-      forceCopy = NO;
+      dropOffer = FSNDropMovesUnlessAsked;
       negotiatedDragOp = NSDragOperationMove;
       return NSDragOperationMove;
     }
@@ -4129,8 +4130,9 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (NSDragOperation)negotiateDropOfPaths:(NSArray *)sourcePaths
 {
-  negotiatedDragOp = FSNFolderDropOperation(sourcePaths, node, &forceCopy);
-  isDragTarget = (negotiatedDragOp != NSDragOperationNone);
+  dropOffer = FSNFolderDropOffer(sourcePaths, node);
+  negotiatedDragOp = FSNDropOperationForOffer(dropOffer, dragOperationForCurrentModifierFlags());
+  isDragTarget = (dropOffer != FSNDropRefused);
   return negotiatedDragOp;
 }
 
@@ -4140,7 +4142,7 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
     {
       return NSDragOperationNone;
     }
-  negotiatedDragOp = FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), forceCopy);
+  negotiatedDragOp = FSNDropOperationForOffer(dropOffer, dragOperationForCurrentModifierFlags());
   return negotiatedDragOp;
 }
 

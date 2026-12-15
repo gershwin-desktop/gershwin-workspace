@@ -29,6 +29,7 @@
 #include <AppKit/NSView.h>
 #include "FSNodeRep.h"
 #include "FSNIconLoader.h"
+#import "FSNFunctions.h"
 
 @class FSNBrowser;
 @class FSNBrowserCell;
@@ -57,7 +58,8 @@
   BOOL isLeaf;
 
   BOOL isDragTarget;
-  BOOL forceCopy;
+  /* What the drop offers, settled when the drag entered. */
+  FSNDropOffer dropOffer;
   NSDragOperation negotiatedDragOp;
 
   /* Bumped on every contents change; pending FSNIconLoader items carrying

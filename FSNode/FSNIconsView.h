@@ -95,7 +95,8 @@ extern const int FSNMaxLabelTextSize;
   NSSize gridSize;
 
   BOOL isDragTarget;
-  BOOL forceCopy;
+  /* What the drop offers, settled when the drag entered. */
+  FSNDropOffer dropOffer;
   NSDragOperation negotiatedDragOp;
 
   /* What clicks, bands and keys do to the selection (FSNSelectionModel). */

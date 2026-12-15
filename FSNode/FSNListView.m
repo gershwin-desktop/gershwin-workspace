@@ -3785,6 +3785,7 @@ doCommandBySelector:(SEL)command
 	      return NSDragOperationNone;
 	    }
 	  isDragTarget = YES;
+	  dropOffer = FSNDropAlwaysCopies;
 	  negotiatedDragOp = NSDragOperationCopy;
 	  return NSDragOperationCopy;
 	}
@@ -3793,8 +3794,9 @@ doCommandBySelector:(SEL)command
 	{
 	  return NSDragOperationNone;
 	}
-      negotiatedDragOp = FSNFolderDropOperation(FSNDraggedPaths(pb, YES), node, &forceCopy);
-      isDragTarget = (negotiatedDragOp != NSDragOperationNone);
+      dropOffer = FSNFolderDropOffer(FSNDraggedPaths(pb, YES), node);
+      negotiatedDragOp = FSNDropOperationForOffer(dropOffer, dragOperationForCurrentModifierFlags());
+      isDragTarget = (dropOffer != FSNDropRefused);
       return negotiatedDragOp;
     }
 
@@ -3857,7 +3859,7 @@ doCommandBySelector:(SEL)command
 	  return NSDragOperationNone;
 	}
 
-      negotiatedDragOp = FSNDropOperationForKeys(sourceDragMask, forceCopy);
+      negotiatedDragOp = FSNDropOperationForOffer(dropOffer, sourceDragMask);
       return negotiatedDragOp;
     }
 
@@ -4437,11 +4439,14 @@ doCommandBySelector:(SEL)command
   if ([FSNLocationFile URLForPasteboard: pb] != nil)
     {
       isDragTarget = YES;
+      dropOffer = FSNDropAlwaysCopies;
+      negotiatedDragOp = NSDragOperationCopy;
       return NSDragOperationCopy;
     }
 
-  negotiatedDragOp = FSNFolderDropOperation(FSNDraggedPaths(pb, YES), node, &forceCopy);
-  isDragTarget = (negotiatedDragOp != NSDragOperationNone);
+  dropOffer = FSNFolderDropOffer(FSNDraggedPaths(pb, YES), node);
+  negotiatedDragOp = FSNDropOperationForOffer(dropOffer, dragOperationForCurrentModifierFlags());
+  isDragTarget = (dropOffer != FSNDropRefused);
   return negotiatedDragOp;
 }
 

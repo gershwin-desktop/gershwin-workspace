@@ -91,6 +91,7 @@ extern NSString * const FSNListViewOptionColumnOrder;
 
 #import "FSNIconLoader.h"
 #import "FSNSpringLoader.h"
+#import "FSNFunctions.h"
 
 /* Sums the sizes of the files below paths on a thread of its own, one
  * folder at a time.  Delegate messages arrive on the main thread, and none
@@ -121,7 +122,8 @@ extern NSString * const FSNListViewOptionColumnOrder;
 
   NSUInteger mouseFlags;
   BOOL isDragTarget;
-  BOOL forceCopy;
+  /* What the drop offers, settled when the drag entered. */
+  FSNDropOffer dropOffer;
   NSDragOperation negotiatedDragOp;
   FSNListViewNodeRep *dndTarget;
   /* The row a drag rests on, for the flash before it springs open; not
@@ -485,7 +487,8 @@ extern NSString * const FSNListViewOptionColumnOrder;
   BOOL wasOpened;
   BOOL nameEdited;
   BOOL isDragTarget;
-  BOOL forceCopy;
+  /* What the drop offers, settled when the drag entered. */
+  FSNDropOffer dropOffer;
   NSDragOperation negotiatedDragOp;
 
   /* NO between initForNode: and -decorate (lazy icon loading). */

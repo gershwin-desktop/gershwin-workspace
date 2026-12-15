@@ -1139,15 +1139,34 @@ void FSNPostVolumeChange(NSString *notification, NSString *operation, NSString *
   [[NSNotificationCenter defaultCenter] postNotificationName: notification object: info];
 }
 
-NSDragOperation FSNFolderDropOperation(NSArray *paths, FSNode *folder, BOOL *mustCopy)
+NSDragOperation FSNDropOperationForOffer(FSNDropOffer offer, NSDragOperation keysAsk)
+{
+  switch (offer)
+    {
+    case FSNDropRefused:
+      return NSDragOperationNone;
+    case FSNDropMovesUnlessAsked:
+      return FSNDropOperationForKeys(keysAsk, NO);
+    case FSNDropCopiesUnlessAsked:
+      return FSNDropOperationForKeys(keysAsk, YES);
+    case FSNDropAlwaysCopies:
+      return NSDragOperationCopy;
+    case FSNDropAlwaysMoves:
+      return NSDragOperationMove;
+    }
+  return NSDragOperationNone;
+}
+
+FSNDropOffer FSNFolderDropOffer(NSArray *paths, FSNode *folder)
 {
   if ([paths count] == 0 || FSNPathsCanDropIntoFolder(paths, folder) == NO)
     {
-      return NSDragOperationNone;
+      return FSNDropRefused;
     }
-  *mustCopy = FSNDropMustCopy([[paths objectAtIndex: 0] stringByDeletingLastPathComponent],
-                              [folder path]);
-  return FSNDropOperationForKeys(dragOperationForCurrentModifierFlags(), *mustCopy);
+  return FSNDropMustCopy([[paths objectAtIndex: 0] stringByDeletingLastPathComponent],
+                         [folder path])
+           ? FSNDropCopiesUnlessAsked
+           : FSNDropMovesUnlessAsked;
 }
 
 NSString *FSNNameForCopyOfName(NSString *name, NSString *dir, NSBundle *strings)

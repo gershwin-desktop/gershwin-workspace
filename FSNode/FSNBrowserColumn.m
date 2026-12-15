@@ -1343,8 +1343,9 @@ compareCellsForArrangement(id a, id b, void *context)
     {
       return NSDragOperationNone;
     }
-  negotiatedDragOp = FSNFolderDropOperation(FSNDraggedPaths(pb, YES), shownNode, &forceCopy);
-  isDragTarget = (negotiatedDragOp != NSDragOperationNone);
+  dropOffer = FSNFolderDropOffer(FSNDraggedPaths(pb, YES), shownNode);
+  negotiatedDragOp = FSNDropOperationForOffer(dropOffer, dragOperationForCurrentModifierFlags());
+  isDragTarget = (dropOffer != FSNDropRefused);
   return negotiatedDragOp;
 }
 
@@ -1371,7 +1372,7 @@ compareCellsForArrangement(id a, id b, void *context)
       return NSDragOperationNone;
     }
 
-  negotiatedDragOp = FSNDropOperationForKeys(sourceDragMask, forceCopy);
+  negotiatedDragOp = FSNDropOperationForOffer(dropOffer, sourceDragMask);
   return negotiatedDragOp;
 }
 

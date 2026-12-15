@@ -42,22 +42,36 @@ int main(void)
   {
     NSString *file = [dir stringByAppendingPathComponent:@"file"];
     FSNode *subNode = [FSNode nodeWithPath:sub];
-    BOOL mustCopy = YES;
 
     [fm createFileAtPath:file contents:nil attributes:nil];
-    PASS(FSNFolderDropOperation([NSArray array], subNode, &mustCopy) == NSDragOperationNone,
+    PASS(FSNFolderDropOffer([NSArray array], subNode) == FSNDropRefused,
          "nothing dragged drops nowhere");
-    PASS(FSNFolderDropOperation([NSArray arrayWithObject:sub], subNode, &mustCopy) ==
-             NSDragOperationNone,
+    PASS(FSNFolderDropOffer([NSArray arrayWithObject:sub], subNode) == FSNDropRefused,
          "a folder does not drop into itself");
-    PASS(FSNFolderDropOperation([NSArray arrayWithObject:file], [FSNode nodeWithPath:dir],
-                                &mustCopy) == NSDragOperationNone,
+    PASS(FSNFolderDropOffer([NSArray arrayWithObject:file], [FSNode nodeWithPath:dir]) ==
+             FSNDropRefused,
          "files do not drop into the folder they are in");
-    PASS(FSNFolderDropOperation([NSArray arrayWithObject:file], subNode, &mustCopy) ==
-                 NSDragOperationMove &&
-             mustCopy == NO,
+    PASS(FSNFolderDropOffer([NSArray arrayWithObject:file], subNode) == FSNDropMovesUnlessAsked,
          "a file moves into a folder on its volume");
   }
+
+  PASS(FSNDropOperationForOffer(FSNDropRefused, NSDragOperationMove) == NSDragOperationNone,
+       "a refused drop does nothing whatever the keys");
+  PASS(FSNDropOperationForOffer(FSNDropMovesUnlessAsked, NSDragOperationMove) ==
+           NSDragOperationMove,
+       "files that may move are moved with no key held");
+  PASS(FSNDropOperationForOffer(FSNDropCopiesUnlessAsked, NSDragOperationMove) ==
+           NSDragOperationCopy,
+       "files that have to stay are copied with no key held");
+  PASS(FSNDropOperationForOffer(FSNDropMovesUnlessAsked, NSDragOperationLink) ==
+           NSDragOperationLink,
+       "Command links");
+  PASS(FSNDropOperationForOffer(FSNDropAlwaysCopies, NSDragOperationMove) == NSDragOperationCopy &&
+           FSNDropOperationForOffer(FSNDropAlwaysCopies, NSDragOperationLink) ==
+               NSDragOperationCopy,
+       "a link dropped to become a location file is a copy whatever the keys");
+  PASS(FSNDropOperationForOffer(FSNDropAlwaysMoves, NSDragOperationCopy) == NSDragOperationMove,
+       "items let go of where they are stay a move");
   START_SET("another volume")
   NSString *other = OtherVolumeThan(dir);
 

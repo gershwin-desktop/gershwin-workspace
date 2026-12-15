@@ -3203,10 +3203,26 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   return op;
 }
 
+/* What the drop does with the keys held now, from what was offered when the
+ * drag entered. */
+- (NSDragOperation)negotiateOfferForMask:(NSDragOperation)mask
+{
+  if (dropOffer == FSNDropRefused)
+    {
+      return NSDragOperationNone;
+    }
+  if (dropOffer == FSNDropAlwaysCopies || dropOffer == FSNDropAlwaysMoves
+      || (mask & NSDragOperationMove))
+    {
+      negotiatedDragOp = FSNDropOperationForOffer(dropOffer, mask);
+      return negotiatedDragOp;
+    }
+  return [self negotiateCopyOrLinkForMask: mask];
+}
+
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender
 {
   NSPasteboard *pb;
-  NSDragOperation sourceDragMask;
   NSArray *sourcePaths;
   NSString *fromPath;
   NSString *nodePath;
@@ -3214,6 +3230,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 
   isDragTarget = NO;
   onSelf = NO;
+  dropOffer = FSNDropRefused;
 
   if ([self draggingPointIsOnNode: sender] == NO && [self containerTakesDrags])
     {
@@ -3235,6 +3252,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
 	  return NSDragOperationNone;
 	}
       isDragTarget = YES;
+      dropOffer = FSNDropAlwaysCopies;
       negotiatedDragOp = NSDragOperationCopy;
       return NSDragOperationCopy;
     }
@@ -3255,11 +3273,15 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
         NSString *diag = [handlerClass validationMessageForISODrop:droppedPath ontoNode:node];
         if (diag == nil) {
           isDragTarget = YES;
+          dropOffer = FSNDropAlwaysCopies;
+          negotiatedDragOp = NSDragOperationCopy;
           return NSDragOperationCopy;
         }
       } else if ([handlerClass respondsToSelector: @selector(canHandleISODrop:ontoNode:)]) {
         if ([handlerClass canHandleISODrop: droppedPath ontoNode: node]) {
           isDragTarget = YES;
+          dropOffer = FSNDropAlwaysCopies;
+          negotiatedDragOp = NSDragOperationCopy;
           return NSDragOperationCopy;
         }
       }
@@ -3325,6 +3347,8 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
   if (onSelf)
     {
       isDragTarget = YES;
+      dropOffer = FSNDropAlwaysMoves;
+      negotiatedDragOp = NSDragOperationMove;
       return NSDragOperationMove;
     }
 
@@ -3360,31 +3384,24 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
     }
 
   isDragTarget = YES;
-  forceCopy = NO;
 
   onApplication = ([node isApplication]
 		   && [container respondsToSelector: @selector(baseNode)]
 		   && [node isEqual: [container baseNode]]);
 
-  sourceDragMask = dragOperationForCurrentModifierFlags();
-  if (sourceDragMask & NSDragOperationMove)
+  /* Settled now, whatever keys are held: they may change on the way. */
+  if (([[NSFileManager defaultManager] isWritableFileAtPath: fromPath]
+       && pathsAreOnSameVolume(fromPath, nodePath))
+      || ([node isApplication] && (onApplication == NO)))
     {
-      if (([[NSFileManager defaultManager] isWritableFileAtPath: fromPath]
-	   && pathsAreOnSameVolume(fromPath, nodePath))
-	  || ([node isApplication] && (onApplication == NO)))
-	{
-	  negotiatedDragOp = NSDragOperationMove;
-	  return NSDragOperationMove;
-	}
-      else if (([node isApplication] == NO) || onApplication)
-	{
-	  forceCopy = YES;
-	  negotiatedDragOp = NSDragOperationCopy;
-	  return NSDragOperationCopy;
-	}
+      dropOffer = FSNDropMovesUnlessAsked;
+    }
+  else
+    {
+      dropOffer = FSNDropCopiesUnlessAsked;
     }
 
-  return [self negotiateCopyOrLinkForMask: sourceDragMask];
+  return [self negotiateOfferForMask: dragOperationForCurrentModifierFlags()];
 }
 
 - (NSDragOperation)draggingUpdated:(id <NSDraggingInfo>)sender
@@ -3447,13 +3464,7 @@ static void FSNRaiseDraggedIcons(NSView *container, NSArray *dragged)
       return NSDragOperationNone;
     }
 
-  if (sourceDragMask & NSDragOperationMove)
-    {
-      negotiatedDragOp = forceCopy ? NSDragOperationCopy : NSDragOperationMove;
-      return negotiatedDragOp;
-    }
-
-  return [self negotiateCopyOrLinkForMask: sourceDragMask];
+  return [self negotiateOfferForMask: sourceDragMask];
 }
 
 - (void)draggingExited:(id <NSDraggingInfo>)sender

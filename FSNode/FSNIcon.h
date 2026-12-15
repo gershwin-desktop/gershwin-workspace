@@ -31,6 +31,7 @@
 #import "FSNodeRep.h"
 #import "FSNIconLoader.h"
 #import "FSNSpringLoader.h"
+#import "FSNFunctions.h"
 
 @class NSImage;
 @class NSFont;
@@ -103,7 +104,8 @@
   /* YES while a drag sits in this icon's frame but outside its image and
      name, i.e. on the view behind it, which then gets the drag messages. */
   BOOL dragProxied;
-  BOOL forceCopy;
+  /* What the drop offers, settled when the drag entered. */
+  FSNDropOffer dropOffer;
   NSDragOperation negotiatedDragOp;
   BOOL onApplication;
   BOOL onSelf;
