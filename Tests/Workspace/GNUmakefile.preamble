@@ -42,6 +42,10 @@ t_GWX11ScanThread_OBJC_FILES += ../../Workspace/GWWindowOwnership.m \
 	../../Workspace/GWWindowAnimationGeometry.m \
 	../../Workspace/Desktop/PrimaryMonitor.m
 t_GWX11ScanThread_TOOL_LIBS += -lXrandr
+t_GWX11StaleResults_TOOL_LIBS += -lgnustep-gui -lX11 -lXrandr
+t_GWX11StaleResults_OBJC_FILES += ../../Workspace/GWWindowOwnership.m \
+	../../Workspace/GWWindowAnimationGeometry.m \
+	../../Workspace/Desktop/PrimaryMonitor.m
 
 # t_AppImageProbeCache and t_AppImageDirIconCycle #include
 # AppImageIconProvider.m in-process (the unit under test). Its own
