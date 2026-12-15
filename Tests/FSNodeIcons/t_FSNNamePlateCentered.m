@@ -36,6 +36,15 @@ typedef struct {
   NSInteger lines;
 } Measure;
 
+/* The first bitmap row, counted from the top, under the icon's image. */
+static NSInteger labelTopRow(FSNIcon *icon, NSBitmapImageRep *rep)
+{
+  NSRect image = [icon iconBounds];
+
+  return [icon isFlipped] ? (NSInteger)ceil(NSMaxY(image))
+                          : [rep pixelsHigh] - (NSInteger)floor(NSMinY(image));
+}
+
 static Measure measure(NSString *name, BOOL wraps)
 {
   NSString *dir = [NSTemporaryDirectory()
@@ -84,8 +93,9 @@ static Measure measure(NSString *name, BOOL wraps)
   rep = [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[icon bounds]] autorelease];
   [icon unlockFocus];
 
-  /* Below the icon image only: rows of the label. */
-  for (y = 0; y < [rep pixelsHigh]; y++) {
+  /* Below the icon image only: rows of the label. The image's own colors
+   * depend on the icon theme and could pass for the plate's. */
+  for (y = labelTopRow(icon, rep); y < [rep pixelsHigh]; y++) {
     BOOL plate = NO, white = NO;
     NSInteger left = -1, right = -1;
 
@@ -129,6 +139,9 @@ static Measure measure(NSString *name, BOOL wraps)
       m.lines++;
     }
   }
+  NSLog(@"%@: plate rows %ld-%ld, %ld lines of text at %ld-%ld and %ld-%ld", name,
+        (long)m.plateTop, (long)m.plateBottom, (long)m.lines, (long)m.textRows[0][0],
+        (long)m.textRows[0][1], (long)m.textRows[1][0], (long)m.textRows[1][1]);
   [icon release];
   [win release];
   [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
