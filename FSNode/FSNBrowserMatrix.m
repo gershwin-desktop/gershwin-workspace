@@ -29,6 +29,7 @@
 #import <AppKit/AppKit.h>
 #import <GNUstepBase/GNUstep.h>
 #import "FSNBrowserMatrix.h"
+#import "FSNCutMarker.h"
 #import "FSNBrowserCell.h"
 #import "FSNBrowserColumn.h"
 #import "FSNIcon.h"
@@ -49,6 +50,7 @@
 
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
   RELEASE (selectionModel);
   [super dealloc];
 }
@@ -68,6 +70,11 @@
     {
       column = col;
       mouseFlags = 0;
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector (cutItemsDidChange:)
+               name: FSNCutMarkerDidChangeNotification
+             object: nil];
       dndTarget = nil;
       acceptDnd = dnd;
       if (acceptDnd)
@@ -145,6 +152,23 @@
     }
 }
 
+/* Cells of items waiting for a paste after Cut draw dimmed. */
+- (void)cutItemsDidChange:(NSNotification *)note
+{
+  [self setNeedsDisplay: YES];
+}
+
+/* Escape ends a pending Cut. */
+- (void)cancelOperation:(id)sender
+{
+  if ([FSNCutMarker hasCutPaths])
+    {
+      [FSNCutMarker clear];
+      return;
+    }
+  [super cancelOperation: sender];
+}
+
 - (void)keyDown:(NSEvent *)theEvent
 {
   NSString *characters = [theEvent characters];
@@ -152,6 +176,11 @@
   BOOL extend = ((flags & NSShiftKeyMask) != 0);
   unichar character = ([characters length] > 0) ? [characters characterAtIndex: 0] : 0;
 
+  if (character == 0x1B && [FSNCutMarker hasCutPaths])
+    {
+      [FSNCutMarker clear];
+      return;
+    }
   if (acceptDnd == NO)
     {
       [super keyDown: theEvent];

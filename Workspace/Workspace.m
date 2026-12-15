@@ -51,8 +51,8 @@
 #import "GWModifierState.h"
 #import "GWToolPath.h"
 #import "ISOWrite/BlockDeviceInfo.h"
-#import "GWDetachedCommand.h"
 #import "FSNodeRep.h"
+#import "FSNCutMarker.h"
 #import "FSNSpringLoader.h"
 #import "FSNFunctions.h"
 #import "FSNAuthorization.h"
@@ -2048,20 +2048,13 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   RELEASE (alert);
 }
 
-/* The browser comes up through xdg-open, started like any application
- * launched from the desktop, so a Qt browser is drawn at the desktop's
- * scale. */
+/* Through the desktop's own URL opener, as a link from any other
+ * application: it finds the browser the user chose among GNUstep
+ * applications and desktop files, and starts a Qt browser at the
+ * desktop's scale. xdg-open is not there on every system (NextBSD). */
 - (void)openURLInBrowser:(NSString *)url
 {
-  NSString *xdgOpen = GWPathOfTool(@"xdg-open");
-
-  if (xdgOpen == nil
-      || [GWDetachedCommand launchArguments: [NSArray arrayWithObjects:
-                                                       xdgOpen, url, nil]] == NO) {
-    NSRunAlertPanel(NSLocalizedString(@"Error", @""),
-                    _(@"Could not open URL:\n\n%@"),
-                    _(@"OK"), nil, nil, url);
-  }
+  [self openURL: [NSURL URLWithString: url]];
 }
 
 - (void)openGershwinHelp:(id)sender
@@ -2854,6 +2847,13 @@ static NSString *GWGoToFolderPath(NSString *typed)
   [pb declareTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil];
   if ([pb setPropertyList:selection forType:NSFilenamesPboardType]) {
     [fileOpsManager setFilenamesCut:cut];
+    /* Cut items stay where they are until pasted, so they are drawn dimmed to
+     * show they are pending a move. */
+    if (cut) {
+      [FSNCutMarker markPathsCut:selection];
+    } else {
+      [FSNCutMarker clear];
+    }
   }
 }
 
@@ -2891,7 +2891,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
     return;
   }
   sourcePaths = [pb propertyListForType:NSFilenamesPboardType];
-  cut = [fileOpsManager filenamesWasCut];
+  /* Escape ends a Cut: what is left on the pasteboard pastes as a copy. */
+  cut = [fileOpsManager filenamesWasCut] && [FSNCutMarker hasCutPaths];
   if ([sourcePaths count] == 0) {
     return;
   }
@@ -2931,6 +2932,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
   [opDict setObject:source forKey:@"source"];
   [opDict setObject:[[nodeView shownNode] path] forKey:@"destination"];
   [opDict setObject:files forKey:@"files"];
+  [FSNCutMarker clear];
   [self performFileOperation:opDict];
 }
 

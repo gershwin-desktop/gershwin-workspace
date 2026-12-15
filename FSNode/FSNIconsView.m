@@ -32,6 +32,7 @@
 #import <GNUstepGUI/GSVersion.h>
 
 #import "FSNIconsView.h"
+#import "FSNCutMarker.h"
 #import "FSNIcon.h"
 #import "FSNArrangement.h"
 #import "FSNFunctions.h"
@@ -2553,7 +2554,12 @@ static NSUInteger FSNFrameRects(NSRect aRect, NSRect *out)
 
 - (void)cancelOperation:(id)sender
 {
-  // Escape key - deselect all items
+  // Escape key - first ends a pending Cut, then deselects all items
+  if ([FSNCutMarker hasCutPaths])
+    {
+      [FSNCutMarker clear];
+      return;
+    }
   [self performSelectionKey: ^BOOL(FSNSelectionModel *model) {
     [model resetTypeSelect];
     return [model deselectAllItems];

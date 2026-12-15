@@ -29,6 +29,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FSNListView.h"
+#import "FSNCutMarker.h"
 #import "FSNListRowModel.h"
 #import "FSNTextCell.h"
 #import "FSNFunctions.h"
@@ -4639,6 +4640,11 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
 
   if (self)
     {
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector (cutItemsDidChange:)
+               name: FSNCutMarkerDidChangeNotification
+             object: nil];
       [self setDrawsGrid: NO];
       [self setAllowsColumnSelection: NO];
       [self setAllowsColumnReordering: YES];
@@ -5024,6 +5030,23 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
     {
       [[FSNRenameController sharedController] scheduleRenameOfRep: rep inHost: dsource];
     }
+}
+
+/* Rows of items waiting for a paste after Cut draw dimmed. */
+- (void)cutItemsDidChange:(NSNotification *)note
+{
+  [self setNeedsDisplay: YES];
+}
+
+/* Escape first ends a pending Cut, as in the icon view. */
+- (void)cancelOperation:(id)sender
+{
+  if ([FSNCutMarker hasCutPaths])
+    {
+      [FSNCutMarker clear];
+      return;
+    }
+  [super cancelOperation: sender];
 }
 
 - (void)keyDown:(NSEvent *)theEvent

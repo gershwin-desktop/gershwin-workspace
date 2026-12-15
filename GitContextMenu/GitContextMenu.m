@@ -15,6 +15,8 @@
  * badge.  A burst of changes (e.g. a build) collapses into a single git run
  * 200ms after it settles, so idle and active CPU stay near zero. */
 #define BADGE_DEBOUNCE_SECONDS 0.2
+/* The badge shows "99+" from 100 up, so counting further is wasted work. */
+#define BADGE_COUNT_LIMIT 100
 
 /* Hard ceiling on how long a git invocation may run before we terminate it.
  * Prevents a hanging git (e.g. prompting for credentials) from freezing the
@@ -1693,27 +1695,99 @@
     }
 }
 
-/* Splat a git `--name-only` listing (one path per line) into `set`.  git quotes
- * paths that contain shell-special characters (spaces, etc.), wrapping them in
- * double quotes; we only need a stable per-file key for the count, so strip the
- * surrounding quotes.  Unquoted paths never begin with a quote. */
-- (void)addPathsFromGitOutput:(NSString *)output toSet:(NSMutableSet *)set
+/* Add the paths git prints for `args` (one per line) to `set`, reading the
+ * output as a stream and stopping git as soon as `set` holds `limit` paths.
+ * The badge only ever shows "99+", and a folder such as a checkout holding
+ * millions of untracked files would otherwise cost minutes of CPU and
+ * gigabytes of memory (pushing the machine into swap) for a number nobody
+ * sees.  git quotes paths that contain shell-special characters, wrapping them
+ * in double quotes; we only need a stable per-file key for the count, so strip
+ * the surrounding quotes.  Returns NO when git could not be run or failed. */
+- (BOOL)addPathsFromGitArgs:(NSArray *)args
+                       repo:(NSString *)repo
+                      toSet:(NSMutableSet *)set
+                      limit:(NSUInteger)limit
 {
-  NSArray *lines = [output componentsSeparatedByString: @"\n"];
-  for (NSString *line in lines)
+  NSString *git = [self gitLaunchPath];
+  if (repo == nil || git == nil)
     {
-      NSString *path = [line stringByTrimmingCharactersInSet:
-        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-      if ([path length] == 0)
-        {
-          continue;
-        }
-      if ([path hasPrefix: @"\""] && [path hasSuffix: @"\""] && [path length] >= 2)
-        {
-          path = [path substringWithRange: NSMakeRange (1, [path length] - 2)];
-        }
-      [set addObject: path];
+      return NO;
     }
+  NSTask *task = [[NSTask alloc] init];
+  [task setLaunchPath: git];
+  [task setArguments: args];
+  [task setCurrentDirectoryPath: repo];
+  NSPipe *outPipe = [NSPipe pipe];
+  [task setStandardOutput: outPipe];
+  [task setStandardError: [NSPipe pipe]];
+  @try
+    {
+      [task launch];
+    }
+  @catch (NSException *e)
+    {
+      RELEASE (task);
+      return NO;
+    }
+
+  NSFileHandle *reader = [outPipe fileHandleForReading];
+  NSMutableData *carry = [NSMutableData data];
+  BOOL reachedLimit = NO;
+  BOOL eof = NO;
+  while (eof == NO && reachedLimit == NO)
+    {
+      NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
+      NSData *chunk = [reader availableData];
+      if ([chunk length] == 0)
+        {
+          eof = YES;
+        }
+      else
+        {
+          [carry appendData: chunk];
+        }
+
+      const char *bytes = [carry bytes];
+      NSUInteger len = [carry length];
+      NSUInteger start = 0;
+      for (NSUInteger i = 0; i < len && reachedLimit == NO; i++)
+        {
+          if (bytes[i] != '\n')
+            {
+              continue;
+            }
+          NSString *line = [[[NSString alloc] initWithBytes: bytes + start
+                                                     length: i - start
+                                                   encoding: NSUTF8StringEncoding]
+                             autorelease];
+          start = i + 1;
+          NSString *path = [line stringByTrimmingCharactersInSet:
+            [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+          if ([path length] >= 2 && [path hasPrefix: @"\""]
+              && [path hasSuffix: @"\""])
+            {
+              path = [path substringWithRange: NSMakeRange (1, [path length] - 2)];
+            }
+          if ([path length] > 0)
+            {
+              [set addObject: path];
+              reachedLimit = ([set count] >= limit);
+            }
+        }
+      [carry replaceBytesInRange: NSMakeRange (0, start)
+                         withBytes: NULL
+                            length: 0];
+      [pool release];
+    }
+
+  if (reachedLimit)
+    {
+      [task terminate];
+    }
+  [task waitUntilExit];
+  NSInteger status = [task terminationStatus];
+  RELEASE (task);
+  return (reachedLimit || status == 0);
 }
 
 /* The number drawn on the red corner badge: every file that is not git-ignored
@@ -1743,35 +1817,22 @@
                 [NSArray arrayWithObjects: @"rev-parse", @"-q", @"--verify",
                                            @"@{upstream}", nil]
                           repo: p];
-      NSString *changed = nil;
-      if (upstream != nil && [upstream length] > 0)
-        {
-          changed =
-            [self gitOutputForArgs:
-                    [NSArray arrayWithObjects: @"diff", @"--name-only",
-                                           @"@{upstream}", nil]
-                              repo: p];
-        }
-      else
-        {
-          changed =
-            [self gitOutputForArgs:
-                    [NSArray arrayWithObjects: @"diff", @"--name-only", @"HEAD", nil]
-                              repo: p];
-        }
-      if (changed != nil)
-        {
-          [self addPathsFromGitOutput: changed toSet: files];
-        }
+      NSArray *diffArgs = (upstream != nil && [upstream length] > 0)
+        ? [NSArray arrayWithObjects: @"diff", @"--name-only", @"@{upstream}", nil]
+        : [NSArray arrayWithObjects: @"diff", @"--name-only", @"HEAD", nil];
+      [self addPathsFromGitArgs: diffArgs
+                           repo: p
+                          toSet: files
+                          limit: BADGE_COUNT_LIMIT];
 
-      NSString *untracked =
-        [self gitOutputForArgs:
-                [NSArray arrayWithObjects: @"ls-files", @"--others",
-                                           @"--exclude-standard", nil]
-                          repo: p];
-      if (untracked != nil)
+      if ([files count] < BADGE_COUNT_LIMIT)
         {
-          [self addPathsFromGitOutput: untracked toSet: files];
+          [self addPathsFromGitArgs:
+                  [NSArray arrayWithObjects: @"ls-files", @"--others",
+                                             @"--exclude-standard", nil]
+                               repo: p
+                              toSet: files
+                              limit: BADGE_COUNT_LIMIT];
         }
 
       return (NSInteger) [files count];

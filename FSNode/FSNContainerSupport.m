@@ -5,6 +5,7 @@
  */
 
 #import "FSNContainerSupport.h"
+#import "FSNCutMarker.h"
 #import "FSNFunctions.h"
 #import "FSNRenameController.h"
 #import "FSNRenamePolicy.h"
@@ -179,6 +180,11 @@ BOOL FSNHandleContainerKey(NSView<FSNSelectionKeyView> *view, id host, NSEvent *
       return YES;
 
     case 0x01B: /* Escape */
+      /* The first one ends a pending Cut, the next deselects. */
+      if ([FSNCutMarker hasCutPaths]) {
+        [FSNCutMarker clear];
+        return YES;
+      }
       [view performSelectionKey:^BOOL(FSNSelectionModel *model) {
         [model resetTypeSelect];
         return [model deselectAllItems];
