@@ -265,8 +265,9 @@ static NSTextField *rowLabel(NSRect frame)
     [_panel setBecomesKeyOnlyIfNeeded:YES];
 
     _scrollView = [[NSScrollView alloc] initWithFrame:contentRect];
-    [_scrollView setHasVerticalScroller:YES];
-    [_scrollView setAutohidesScrollers:YES];
+    /* The scroller comes with the fifth row (layoutRows): an autohidden one
+     * still takes its width from the rows. */
+    [_scrollView setHasVerticalScroller:NO];
     [_scrollView setBorderType:NSNoBorder];
     [_scrollView setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
 
@@ -304,11 +305,14 @@ static NSTextField *rowLabel(NSRect frame)
 - (void)layoutRows
 {
   CGFloat height = rowHeight();
-  CGFloat width = NSWidth([[_scrollView contentView] frame]);
+  CGFloat width;
   NSUInteger visible = MIN([_rows count], METRICS_PROGRESS_MAX_VISIBLE_ROWS);
   NSRect frame = [_panel frame];
   NSRect content;
   NSUInteger i;
+
+  [_scrollView setHasVerticalScroller:([_rows count] > METRICS_PROGRESS_MAX_VISIBLE_ROWS)];
+  width = NSWidth([[_scrollView contentView] frame]);
 
   for (i = 0; i < [_rows count]; i++) {
     [[_rows objectAtIndex:i] setFrame:NSMakeRect(0, (CGFloat)i * height, width, height)];
