@@ -3,24 +3,36 @@
  */
 
 #import "GWToolbarButton.h"
+#import "AppearanceMetrics.h"
 
 CGFloat GWToolbarControlHeight(void)
 {
-  static CGFloat height = 0;
-
-  if (height == 0) {
-    NSSegmentedControl *control =
-        [[NSSegmentedControl alloc] initWithFrame:NSMakeRect(0, 0, 56, 10)];
-
-    [control setSegmentCount:2];
-    [control setImage:[NSImage imageNamed:@"GWToolbarBack"] forSegment:0];
-    [control setImage:[NSImage imageNamed:@"GWToolbarForward"] forSegment:1];
-    [control sizeToFit];
-    height = NSHeight([control frame]);
-    [control release];
-  }
-  return height;
+  return METRICS_TEXT_INPUT_FIELD_HEIGHT;
 }
+
+@implementation GWToolbarSegments
+
++ (instancetype)segmentsWithImagesNamed:(NSArray *)imageNames segmentWidth:(CGFloat)width
+{
+  NSUInteger count = [imageNames count];
+  NSUInteger i;
+  GWToolbarSegments *segments = [[self alloc]
+      initWithFrame:NSMakeRect(0, 0, width * count, GWToolbarControlHeight())];
+
+  [segments setSegmentCount:count];
+  for (i = 0; i < count; i++) {
+    [segments setImage:[NSImage imageNamed:[imageNames objectAtIndex:i]] forSegment:i];
+    [segments setWidth:width forSegment:i];
+  }
+  return [segments autorelease];
+}
+
+/* The toolbar decides the size. */
+- (void)sizeToFit
+{
+}
+
+@end
 
 @implementation GWToolbarButton
 

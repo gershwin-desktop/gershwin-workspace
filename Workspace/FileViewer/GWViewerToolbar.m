@@ -16,8 +16,8 @@
 #import "GWViewerWindow.h"
 #import "Workspace.h"
 
-/* Bordered controls that look alike next to each other; the search field
- * keeps the text field height. */
+/* Bordered controls that look alike next to each other, all as tall as the
+ * search field (GWToolbarControlHeight()). */
 static const CGFloat kButtonWidth = 36.0;
 static const CGFloat kPullDownWidth = 44.0;
 static const CGFloat kSegmentWidth = 28.0;
@@ -224,16 +224,12 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 
 - (NSToolbarItem *)backForwardItem
 {
-  NSSegmentedControl *control = [[[NSSegmentedControl alloc]
-      initWithFrame:NSMakeRect(0, 0, kSegmentWidth * 2, GWToolbarControlHeight())] autorelease];
+  NSSegmentedControl *control = [GWToolbarSegments
+      segmentsWithImagesNamed:[NSArray arrayWithObjects:@"GWToolbarBack", @"GWToolbarForward", nil]
+                 segmentWidth:kSegmentWidth];
   NSToolbarItem *item;
 
-  [control setSegmentCount:2];
   [[control cell] setTrackingMode:NSSegmentSwitchTrackingMomentary];
-  [control setImage:[NSImage imageNamed:@"GWToolbarBack"] forSegment:kBackSegment];
-  [control setImage:[NSImage imageNamed:@"GWToolbarForward"] forSegment:kForwardSegment];
-  [control setWidth:kSegmentWidth forSegment:kBackSegment];
-  [control setWidth:kSegmentWidth forSegment:kForwardSegment];
   [[control cell] setToolTip:NSLocalizedString(@"Back", @"") forSegment:kBackSegment];
   [[control cell] setToolTip:NSLocalizedString(@"Forward", @"") forSegment:kForwardSegment];
   [control setTarget:self];
@@ -249,15 +245,13 @@ enum { kBackSegment = 0, kForwardSegment = 1 };
 - (NSToolbarItem *)viewModeItem
 {
   NSUInteger count = sizeof(kViewModeSegments) / sizeof(kViewModeSegments[0]);
-  NSSegmentedControl *control = [[[NSSegmentedControl alloc]
-      initWithFrame:NSMakeRect(0, 0, kSegmentWidth * count, GWToolbarControlHeight())] autorelease];
+  NSSegmentedControl *control = [GWToolbarSegments
+      segmentsWithImagesNamed:[NSArray arrayWithObjects:kViewModeImages count:count]
+                 segmentWidth:kSegmentWidth];
   NSUInteger i;
 
-  [control setSegmentCount:count];
   [[control cell] setTrackingMode:NSSegmentSwitchTrackingSelectOne];
   for (i = 0; i < count; i++) {
-    [control setImage:[NSImage imageNamed:kViewModeImages[i]] forSegment:i];
-    [control setWidth:kSegmentWidth forSegment:i];
     [[control cell] setToolTip:NSLocalizedString(kViewModeToolTips[i], @"") forSegment:i];
   }
   [control setTarget:self];
