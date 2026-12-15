@@ -430,8 +430,15 @@
 
       } else if (pb && [[pb types] containsObject: NSFilenamesPboardType]) {
         NSArray *sourcePaths = [pb propertyListForType: NSFilenamesPboardType]; 
-        NSString *path = [sourcePaths objectAtIndex: 0];
-        FSNode *node = [FSNode nodeWithPath: path];
+        NSString *path;
+        FSNode *node;
+
+        /* As -draggingEntered: refuses it: there is nothing to drop. */
+        if ([sourcePaths count] == 0) {
+          return NSDragOperationNone;
+        }
+        path = [sourcePaths objectAtIndex: 0];
+        node = [FSNode nodeWithPath: path];
 
         if (([node isApplication] == NO) 
                           || ([node isApplication] && [icon isTrashIcon])) {

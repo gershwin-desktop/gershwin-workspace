@@ -94,5 +94,7 @@
 - (BOOL)isDndSourceIconForTest { return isDndSourceIcon; }
 - (void)setIsDragMountpointOnly:(BOOL)value { }
 - (void)unselect { }
+/* The spring loader asks the icon a file drag rests on. */
+- (BOOL)springOpensItself { return NO; }
 
 @end
