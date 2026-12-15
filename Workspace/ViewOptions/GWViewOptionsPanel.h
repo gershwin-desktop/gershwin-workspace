@@ -14,6 +14,15 @@
 @class GWViewOptionsModel;
 @class GWViewersManager;
 
+/* Whether the folder's records hold what the panel shows. A change makes it
+ * Unsaved; the write after a short wait, or moving on to another window
+ * first, makes it Saved again. Moving on used to only call off the waiting
+ * write, so a change made just before was lost. */
+typedef enum {
+  GWViewOptionsSaved = 0,
+  GWViewOptionsUnsaved
+} GWViewOptionsSaveState;
+
 @interface GWViewOptionsPanel : NSObject
 {
   NSPanel *panel;
@@ -23,6 +32,7 @@
   NSWindow *viewerWindow;
   NSWindow *lastViewerWindow;
   BOOL loading;
+  GWViewOptionsSaveState saveState;
   BOOL placementRestored;
   BOOL placementSaving;
 
