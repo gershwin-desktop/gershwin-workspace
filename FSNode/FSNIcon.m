@@ -133,7 +133,6 @@ static void FSNForgetForeignWindowAnswer(void)
 {
   /* Drop pending loader items referencing self before anything else. */
   [[FSNIconLoader sharedLoader] cancelClient: self];
-  [[NSNotificationCenter defaultCenter] removeObserver: self];
 
   if (trectTag != -1)
     {
@@ -199,13 +198,6 @@ static void FSNForgetForeignWindowAnswer(void)
   return s;
 }
 
-/* Icons of items waiting for a paste after Cut draw dimmed, so they only
- * need to redraw when that set changes. */
-- (void)cutItemsDidChange:(NSNotification *)note
-{
-  [self setNeedsDisplay: YES];
-}
-
 - (id)initForNode:(FSNode *)anode
      nodeInfoType:(FSNInfoType)type
      extendedType:(NSString *)exttype
@@ -227,12 +219,6 @@ static void FSNForgetForeignWindowAnswer(void)
       NSRect r = NSZeroRect;
 
       fsnodeRep = [FSNodeRep sharedInstance];
-
-      [[NSNotificationCenter defaultCenter]
-        addObserver: self
-           selector: @selector (cutItemsDidChange:)
-               name: FSNCutMarkerDidChangeNotification
-             object: nil];
 
       /* On by default: Finder's own default, and what the thumbnails the
        * user already has were showing before the option existed. */

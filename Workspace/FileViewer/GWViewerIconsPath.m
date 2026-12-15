@@ -30,6 +30,7 @@
 #import <AppKit/AppKit.h>
 
 #import "FSNIcon.h"
+#import "FSNCutMarker.h"
 #import "FSNFunctions.h"
 #import "GWViewerIconsPath.h"
 #import "GWViewer.h"
@@ -51,6 +52,9 @@
 
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver: self
+                                                  name: FSNCutMarkerDidChangeNotification
+                                                object: nil];
   RELEASE (icons);
   RELEASE (extInfoType);
   RELEASE (labelFont);
@@ -60,6 +64,11 @@
   RELEASE (nameEditor);
   
   [super dealloc];
+}
+
+- (void)cutItemsDidChange:(NSNotification *)note
+{
+  [self setNeedsDisplay: YES];
 }
 
 - (id)initWithFrame:(NSRect)frameRect
@@ -74,7 +83,15 @@
     id defentry;
     
     fsnodeRep = [FSNodeRep sharedInstance];
-    
+
+    /* Its icons dim while their item waits for a paste after Cut; they
+     * leave watching for that to the view that holds them. */
+    [[NSNotificationCenter defaultCenter]
+      addObserver: self
+         selector: @selector(cutItemsDidChange:)
+             name: FSNCutMarkerDidChangeNotification
+           object: nil];
+
     visibleIcons = vicns;
     viewer = vwr;
     ownScroller = ownscr;

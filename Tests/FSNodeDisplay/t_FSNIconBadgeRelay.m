@@ -7,8 +7,10 @@
  */
 #import <AppKit/AppKit.h>
 
+#import "FSNCutMarker.h"
 #import "FSNFunctions.h"
 #import "FSNIcon.h"
+#import "FSNIconsView.h"
 #import "FSNode.h"
 #import "FSNodeRep.h"
 #import "Testing.h"
@@ -116,6 +118,21 @@ int main(void)
   PASS([first badge] == 2 && [other badge] == 2, "it follows the folder it shows now");
   [first release];
   [other release];
+
+  /* A Cut or its end redraws a whole icons view at once; no icon watches
+   * for it, which would make closing a big window slow again. */
+  {
+    /* -init, as the folder windows and the Desktop make theirs. */
+    FSNIconsView *view = AUTORELEASE([[FSNIconsView alloc] init]);
+
+    [view setFrame:NSMakeRect(0, 0, 200, 200)];
+    [view setNeedsDisplay:NO];
+    [FSNCutMarker markPathsCut:[NSArray arrayWithObject:one]];
+    PASS([view needsDisplay], "a Cut redraws the icons view");
+    [view setNeedsDisplay:NO];
+    [FSNCutMarker clear];
+    PASS([view needsDisplay], "the end of a Cut redraws it again");
+  }
 
   /* A window of ten thousand folders closing. */
   {

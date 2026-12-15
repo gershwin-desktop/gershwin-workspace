@@ -121,6 +121,9 @@ const int FSNMaxLabelTextSize = 16;
   [[NSNotificationCenter defaultCenter] removeObserver: self
                                                   name: NSUserDefaultsDidChangeNotification
                                                 object: nil];
+  [[NSNotificationCenter defaultCenter] removeObserver: self
+                                                  name: FSNCutMarkerDidChangeNotification
+                                                object: nil];
   if (_observedClipView)
     {
       [[NSNotificationCenter defaultCenter] removeObserver: self
@@ -252,9 +255,23 @@ const int FSNMaxLabelTextSize = 16;
            selector: @selector(defaultsChanged:)
                name: NSUserDefaultsDidChangeNotification
              object: nil];
+      /* The view watches for a Cut on behalf of all its icons: thousands
+       * of icons each watching made a big window take seconds to close. */
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector(cutItemsDidChange:)
+               name: FSNCutMarkerDidChangeNotification
+             object: nil];
     }
 
   return self;
+}
+
+/* Icons of items waiting for a paste after Cut draw dimmed; redrawing the
+ * view redraws every icon in it. */
+- (void)cutItemsDidChange:(NSNotification *)note
+{
+  [self setNeedsDisplay: YES];
 }
 
 - (void)defaultsChanged:(NSNotification *)not
