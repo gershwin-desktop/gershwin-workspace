@@ -66,7 +66,7 @@ main(void)
             }
         }
     }
-  PASS (found == 5, "five languages ship");
+  PASS (found == 6, "six languages ship");
 
   [arp release];
   return 0;

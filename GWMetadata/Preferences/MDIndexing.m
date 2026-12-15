@@ -227,11 +227,11 @@
     [self connectMDExtractor];
 
   } else if (mdextractor == nil) {
-    if (NSRunAlertPanel(nil,
-                      PPLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?"),
+    if (NSRunAlertPanel(nil, @"%@",
                       PPLocalizedString(@"Yes"),
                       PPLocalizedString(@"No"),
-                      nil)) {
+                      nil,
+                      PPLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?"))) {
       [self connectMDExtractor];                
     }
   }
@@ -519,11 +519,11 @@
     withIntermediateDirectories: YES
                      attributes: nil
                           error: NULL] == NO) {
-    NSRunAlertPanel(nil,
-                    PPLocalizedString(@"unable to create the db directory."),
+    NSRunAlertPanel(nil, @"%@",
                     PPLocalizedString(@"OK"),
                     nil,
-                    nil);
+                    nil,
+                    PPLocalizedString(@"unable to create the db directory."));
     return;
   }
 
@@ -584,11 +584,11 @@
 		                     name: NSConnectionDidDieNotification
 		                   object: [mdextractor connectionForProxy]];
     } else {
-      NSRunAlertPanel(nil,
-              PPLocalizedString(@"unable to contact mdextractor!"),
+      NSRunAlertPanel(nil, @"%@",
               PPLocalizedString(@"OK"),
               nil, 
-              nil);  
+              nil,
+              PPLocalizedString(@"unable to contact mdextractor!"));  
     }
   }
 }
@@ -607,11 +607,11 @@
   mdextractor = nil;
 
   if ([self isSelected]) {
-    if (NSRunAlertPanel(nil,
-                      PPLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?"),
+    if (NSRunAlertPanel(nil, @"%@",
                       PPLocalizedString(@"Yes"),
                       PPLocalizedString(@"No"),
-                      nil)) {
+                      nil,
+                      PPLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?"))) {
       [self connectMDExtractor];                
     }
   }

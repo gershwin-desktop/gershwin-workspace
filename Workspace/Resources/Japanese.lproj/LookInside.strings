@@ -18,4 +18,4 @@
 "Open" = "開く";
 "Open with %@" = "“%@”で開く";
 "%lu Items" = "%lu項目";
-"%lu of %lu" = "%1$lu / %2$lu";
+"%lu of %lu" = "%lu / %lu";

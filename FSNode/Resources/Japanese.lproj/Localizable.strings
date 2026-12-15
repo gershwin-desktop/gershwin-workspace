@@ -88,7 +88,7 @@
 
 "Yesterday" = "昨日";
 
-"%@ at %@" = "%1$@ %2$@";
+"%@ at %@" = "%@ %@";
 
 /* strftime-style formats of a list view date and its time, as the Finder of that language shows them */
 "Date format" = "%Y/%m/%d";
@@ -117,7 +117,7 @@
 
 "%lu bytes" = "%luバイト";
 
-"%@ x %@" = "%1$@×%2$@";
+"%@ x %@" = "%@×%@";
 
 /* Preview column of the column view */
 "Name:" = "名前:";
@@ -181,7 +181,7 @@
 
 "These names are reserved for the system. If you continue, the item will be hidden." = "このような名前はシステム用に予約されています。続けると、その項目は表示されなくなります。";
 
-"Are you sure you want to change the extension from \".%@\" to \".%@\"?" = "拡張子を“.%1$@”から“.%2$@”に変更してもよろしいですか?";
+"Are you sure you want to change the extension from \".%@\" to \".%@\"?" = "拡張子を“.%@”から“.%@”に変更してもよろしいですか?";
 
 "Are you sure you want to remove the extension \".%@\"?" = "拡張子“.%@”を取り除いてもよろしいですか?";
 
