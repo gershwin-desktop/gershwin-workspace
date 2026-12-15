@@ -28,13 +28,21 @@
 @end
 
 /* Rows of the drawn icon, top first: where the plate is and where the
- * white of the name is. A name in capitals has no descenders, so its white
+ * text of the name is. A name in capitals has no descenders, so its text
  * runs from the capitals' top to the baseline. */
 typedef struct {
   NSInteger plateTop, plateBottom;
   NSInteger textRows[2][2];
   NSInteger lines;
 } Measure;
+
+/* Whether a pixel is the given color, on all three components. */
+static BOOL near(NSColor *c, NSColor *ref, CGFloat tolerance)
+{
+  return fabs([c redComponent] - [ref redComponent]) < tolerance
+         && fabs([c greenComponent] - [ref greenComponent]) < tolerance
+         && fabs([c blueComponent] - [ref blueComponent]) < tolerance;
+}
 
 /* The first bitmap row, counted from the top, under the icon's image. */
 static NSInteger labelTopRow(FSNIcon *icon, NSBitmapImageRep *rep)
@@ -51,6 +59,11 @@ static Measure measure(NSString *name, BOOL wraps)
       stringByAppendingPathComponent:[NSString stringWithFormat:@"plate-%d", (int)getpid()]];
   NSString *path = [dir stringByAppendingPathComponent:name];
   NSColor *sel = [FSNSelectionPlateColor(YES) colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  NSColor *ink =
+      [FSNSelectionPlateTextColor(YES) colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  /* Around the icon a color that is neither the plate's nor its text's,
+   * whatever the theme makes those: the default theme's plate is white. */
+  NSColor *back = [NSColor colorWithCalibratedRed:1.0 green:0.0 blue:1.0 alpha:1.0];
   NSWindow *win;
   TestContainer *box;
   FSNIcon *icon;
@@ -87,7 +100,7 @@ static Measure measure(NSString *name, BOOL wraps)
   [icon setFrame:NSMakeRect(0, 0, 140, 120)];
   [icon select];
   [icon lockFocus];
-  [[NSColor whiteColor] set];
+  [back set];
   NSRectFill([icon bounds]);
   [icon drawRect:[icon bounds]];
   rep = [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[icon bounds]] autorelease];
@@ -96,15 +109,14 @@ static Measure measure(NSString *name, BOOL wraps)
   /* Below the icon image only: rows of the label. The image's own colors
    * depend on the icon theme and could pass for the plate's. */
   for (y = labelTopRow(icon, rep); y < [rep pixelsHigh]; y++) {
-    BOOL plate = NO, white = NO;
+    BOOL plate = NO, text = NO;
     NSInteger left = -1, right = -1;
 
     for (x = 0; x < [rep pixelsWide]; x++) {
       NSColor *c =
           [[rep colorAtX:x y:y] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
 
-      if (fabs([c redComponent] - [sel redComponent]) < 0.05 &&
-          fabs([c blueComponent] - [sel blueComponent]) < 0.05) {
+      if (near(c, sel, 0.05)) {
         if (left < 0) {
           left = x;
         }
@@ -112,13 +124,13 @@ static Measure measure(NSString *name, BOOL wraps)
       }
     }
     plate = (left >= 0);
-    /* White between the plate's own edges on the row is the name's. */
+    /* The text color between the plate's own edges on the row is the name's. */
     for (x = left + 1; plate && x < right; x++) {
       NSColor *c =
           [[rep colorAtX:x y:y] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
 
-      if ([c redComponent] > 0.85 && [c greenComponent] > 0.85 && [c blueComponent] > 0.85) {
-        white = YES;
+      if (near(c, ink, 0.15)) {
+        text = YES;
       }
     }
     if (plate) {
@@ -127,14 +139,14 @@ static Measure measure(NSString *name, BOOL wraps)
       }
       m.plateBottom = y;
     }
-    if (white && !inText && m.lines < 2) {
+    if (text && !inText && m.lines < 2) {
       m.textRows[m.lines][0] = y;
       inText = YES;
     }
-    if (inText && white) {
+    if (inText && text) {
       m.textRows[m.lines][1] = y;
     }
-    if (inText && !white) {
+    if (inText && !text) {
       inText = NO;
       m.lines++;
     }
@@ -183,7 +195,7 @@ int main(void)
   END_SET("two lines")
 
   START_SET("descenders")
-  /* Lower case without dots: the white runs from the x-height down to
+  /* Lower case without dots: the text runs from the x-height down to
    * the descenders' tips. */
   one = measure(@"pygmy spy", YES);
   below = one.plateBottom - one.textRows[0][1];
