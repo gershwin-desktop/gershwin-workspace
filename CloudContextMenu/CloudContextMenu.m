@@ -590,9 +590,12 @@ static void CloudRemoveEmptyFolder(NSString *folder)
   [self performSelectorOnMainThread:@selector(openLink:) withObject:link waitUntilDone:NO];
 }
 
-- (void)signInInBackground:(NSMutableDictionary *)job
+/* The job stays as the main thread made it: Stop reads it there while this
+ * runs. What came of the sign-in goes back in an outcome of its own. */
+- (void)signInInBackground:(NSDictionary *)job
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSMutableDictionary *outcome = [NSMutableDictionary dictionaryWithObject:job forKey:@"job"];
   CloudStorageKind kind = (CloudStorageKind)[[job objectForKey:@"kind"] intValue];
   NSString *server = [job objectForKey:@"server"];
   NSString *type = nil;
@@ -623,27 +626,28 @@ static void CloudRemoveEmptyFolder(NSString *folder)
   if (!added) {
     if (!([[error domain] isEqual:CloudSignInErrorDomain] &&
           [error code] == CloudSignInCancelled)) {
-      [job setObject:error != nil ? [error localizedDescription] : @"Cloud Storage is turned off."
-              forKey:@"error"];
+      [outcome setObject:error != nil ? [error localizedDescription]
+                                      : @"Cloud Storage is turned off."
+                  forKey:@"error"];
     }
-    [job setObject:[NSNumber numberWithBool:YES] forKey:@"failed"];
+    [outcome setObject:[NSNumber numberWithBool:YES] forKey:@"failed"];
   }
-  [self performSelectorOnMainThread:@selector(signInDidEnd:) withObject:job waitUntilDone:NO];
+  [self performSelectorOnMainThread:@selector(signInDidEnd:) withObject:outcome waitUntilDone:NO];
   [pool release];
 }
 
-- (void)signInDidEnd:(NSDictionary *)job
+- (void)signInDidEnd:(NSDictionary *)outcome
 {
+  NSDictionary *job = [outcome objectForKey:@"job"];
   NSString *name = [job objectForKey:@"name"];
 
   [[GWProgressPanel sharedPanel] removeRow:[job objectForKey:@"row"]];
-  [[job retain] autorelease];
-  [_signIns removeObject:job];
-  if ([job objectForKey:@"error"] != nil) {
-    [self reportError:[job objectForKey:@"error"]
+  [_signIns removeObjectIdenticalTo:job];
+  if ([outcome objectForKey:@"error"] != nil) {
+    [self reportError:[outcome objectForKey:@"error"]
                 title:[NSString stringWithFormat:@"Could not sign in to %@", name]];
   }
-  else if ([job objectForKey:@"failed"] == nil) {
+  else if ([outcome objectForKey:@"failed"] == nil) {
     [NSThread detachNewThreadSelector:@selector(checkInBackground:) toTarget:self withObject:name];
   }
 }
