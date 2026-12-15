@@ -145,7 +145,7 @@ static NSString *firstAltSpaceCombo(NSDictionary *shortcuts)
         numlock_mask = 0;
         capslock_mask = 0;
         scrolllock_mask = 0;
-        running = NO;
+        state = GSGlobalShortcutsStopped;
         verbose = NO;
         lastDefaultsModTime = 0;
         defaultsDomain = @"GlobalShortcuts";
@@ -196,51 +196,67 @@ static NSString *firstAltSpaceCombo(NSDictionary *shortcuts)
 - (BOOL)startWithVerbose:(BOOL)verboseLogging
 {
     verbose = verboseLogging;
-    
+
+    if (state != GSGlobalShortcutsStopped) {
+        return YES;
+    }
+
     if (![self setupX11]) {
         return NO;
     }
-    
+
     if (![self loadShortcuts]) {
-        [self stop];
+        [self releaseX11];
         return NO;
     }
-    
-    if (![self grabKeys]) {
-        [self stop];
-        return NO;
-    }
-    
+
+    /* No shortcut configured, or none of them free to grab, is no failure:
+     * the ones the user adds later are grabbed when they come. */
+    [self grabKeys];
+
     if (![self setupEventProcessing]) {
-        [self stop];
+        [self releaseX11];
         return NO;
     }
-    
-    running = YES;
-    
+
+    [self takeEvent: GSGlobalShortcutsEventStarted];
     return YES;
 }
 
 - (void)stop
 {
-    if (running) {
-        running = NO;
+    [self releaseX11];
+    [self takeEvent: GSGlobalShortcutsEventStop];
+}
 
-        if (runLoopSourceAdded) {
-            // Must happen before XCloseDisplay: the fd it watches is about
-            // to become invalid.
-            [[NSRunLoop currentRunLoop] removeEvent: (void*)(intptr_t)xEventQueueFd
-                                                type: ET_RDESC
-                                             forMode: NSDefaultRunLoopMode
-                                                 all: YES];
-            runLoopSourceAdded = NO;
-        }
+- (GSGlobalShortcutsState)state
+{
+    return state;
+}
 
+- (void)takeEvent:(GSGlobalShortcutsEvent)event
+{
+    state = GSGlobalShortcutsStateAfterEvent(state, event);
+}
+
+/* Gives back whatever a start acquired, however far it got. */
+- (void)releaseX11
+{
+    if (runLoopSourceAdded) {
+        // Must happen before XCloseDisplay: the fd it watches is about
+        // to become invalid.
+        [[NSRunLoop currentRunLoop] removeEvent: (void*)(intptr_t)xEventQueueFd
+                                            type: ET_RDESC
+                                         forMode: NSDefaultRunLoopMode
+                                             all: YES];
+        runLoopSourceAdded = NO;
+    }
+    xEventQueueFd = -1;
+
+    if (display) {
         [self ungrabKeys];
-        if (display) {
-            XCloseDisplay(display);
-            display = NULL;
-        }
+        XCloseDisplay(display);
+        display = NULL;
     }
 }
 
@@ -658,7 +674,7 @@ static NSString *firstAltSpaceCombo(NSDictionary *shortcuts)
 - (void)globalShortcutsConfigurationChanged:(NSNotification *)notification
 {
     
-    if (running) {
+    if (state != GSGlobalShortcutsStopped) {
         
         // Extract shortcuts data directly from userInfo
         NSDictionary *userInfo = [notification userInfo];
@@ -672,6 +688,8 @@ static NSString *firstAltSpaceCombo(NSDictionary *shortcuts)
         } else {
             [self reloadShortcutsIfChanged];
         }
+        /* The new shortcuts are grabbed, also after a temporary disable. */
+        [self takeEvent: GSGlobalShortcutsEventReconfigured];
     }
 }
 
@@ -928,15 +946,17 @@ static int GWX11GrabErrorHandler(Display *dpy, XErrorEvent *ev)
 
 - (void)temporarilyDisableAllShortcuts:(NSNotification *)notification
 {
-    if (running && shortcuts && [shortcuts count] > 0) {
+    if (state == GSGlobalShortcutsRunning) {
         [self ungrabAllKeys];
+        [self takeEvent: GSGlobalShortcutsEventDisable];
     }
 }
 
 - (void)reEnableAllShortcuts:(NSNotification *)notification
 {
-    if (running) {
+    if (state == GSGlobalShortcutsSuspended) {
         [self grabKeys];
+        [self takeEvent: GSGlobalShortcutsEventEnable];
     }
 }
 
@@ -965,7 +985,7 @@ static GSGlobalShortcutsManager *sharedManager = nil;
         shortcuts = nil;
         display = NULL;
         rootWindow = 0;
-        running = NO;
+        state = GSGlobalShortcutsStopped;
         verbose = NO;
         defaultsDomain = @"GlobalShortcuts";
         xEventQueueFd = -1;
@@ -985,7 +1005,11 @@ static GSGlobalShortcutsManager *sharedManager = nil;
 
 - (void)stop
 {
-    running = NO;
+}
+
+- (GSGlobalShortcutsState)state
+{
+    return state;
 }
 
 - (BOOL)loadShortcuts

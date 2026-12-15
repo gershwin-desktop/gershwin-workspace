@@ -89,6 +89,10 @@ t_VolumeManagerMountDetection_OBJC_FILES += ../../Workspace/FileViewer/GWVolumeI
 # need a display.
 t_GWSingleInstance_TOOL_LIBS += -lX11
 
+# t_GSGlobalShortcutsState includes GSGlobalShortcutsManager.m, which grabs
+# keys on an X connection of its own.
+t_GSGlobalShortcutsState_TOOL_LIBS += -lgnustep-gui -lX11
+
 # t_GWLookInsideInfo #includes GWLookInsidePreviewView.m (the unit under
 # test, an NSView subclass used without drawing) and links the preview kind
 # decision, the geometry and the column provider as separate objects; FSNode

@@ -10,6 +10,7 @@
 
 #import <Foundation/Foundation.h>
 #import <Foundation/NSRunLoop.h>
+#import "GSGlobalShortcutsState.h"
 #ifndef _WIN32
 #include <X11/Xlib.h>
 #endif
@@ -29,7 +30,7 @@
     unsigned int numlock_mask;
     unsigned int capslock_mask;
     unsigned int scrolllock_mask;
-    BOOL running;
+    GSGlobalShortcutsState state;
     BOOL verbose;
     time_t lastDefaultsModTime;
     NSString *defaultsDomain;
@@ -61,6 +62,11 @@
  * Stop the global shortcuts manager
  */
 - (void)stop;
+
+/**
+ * Whether the shortcuts are in force (GSGlobalShortcutsState.h)
+ */
+- (GSGlobalShortcutsState)state;
 
 /**
  * Load shortcuts from GNUstep defaults
