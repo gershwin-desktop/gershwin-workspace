@@ -11,6 +11,15 @@
  * both raw ELF executables and .app bundles. It monitors launched processes
  * for early failures and displays user-friendly error dialogs with stderr output.
  */
+/**
+ * Whether a monitored application ended in a way nobody asked for: an exit
+ * with a non-zero status, or a signal other than those that ask a process
+ * to quit (SIGTERM, SIGINT, SIGHUP) or force quit it (SIGKILL).
+ * @param bySignal YES when the process was ended by a signal
+ * @param code The exit status, or the signal number when bySignal is YES
+ */
+BOOL GWTaskEndIsUnexpected(BOOL bySignal, int code);
+
 @interface GWApplicationLauncher : NSObject
 
 /**

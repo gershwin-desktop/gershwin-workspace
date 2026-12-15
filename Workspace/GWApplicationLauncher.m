@@ -6,6 +6,7 @@
 
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
+#include <signal.h>
 #import "GWApplicationLauncher.h"
 #import "GWScaleFactor.h"
 #import "GWLaunchEnvironment.h"
@@ -13,6 +14,21 @@
 #include <fcntl.h>
 
 #import "GWFileSystemPath.h"
+
+BOOL GWTaskEndIsUnexpected(BOOL bySignal, int code)
+{
+  if (!bySignal) {
+    return code != 0;
+  }
+#ifndef _WIN32
+  /* Logout and kill ask a process to quit, Force Quit kills it: the user
+   * or the session wanted it gone. */
+  if (code == SIGTERM || code == SIGINT || code == SIGHUP || code == SIGKILL) {
+    return NO;
+  }
+#endif
+  return YES;
+}
 
 @implementation GWApplicationLauncher
 
@@ -133,7 +149,8 @@
   @try {
     /* Invoked from DISPATCH_PROC_EXIT handler — the child is gone. */
     int status = [task terminationStatus];
-    if (status == 0) {
+    BOOL bySignal = ([task terminationReason] == NSTaskTerminationReasonUncaughtSignal);
+    if (!GWTaskEndIsUnexpected(bySignal, status)) {
       return;
     }
 
@@ -155,7 +172,8 @@
 
     NSDictionary *errorInfo = [NSDictionary dictionaryWithObjectsAndKeys:
                                path, @"path",
-                               [NSNumber numberWithInt:status], @"status",
+                               [NSNumber numberWithInt:(bySignal ? 0 : status)], @"status",
+                               [NSNumber numberWithInt:(bySignal ? status : 0)], @"signal",
                                s, @"stderr",
                                nil];
     [self _scheduleErrorAlert: errorInfo];
@@ -189,6 +207,7 @@
 {
   NSString *path = [info objectForKey:@"path"];
   NSNumber *status = [info objectForKey:@"status"];
+  int signalNumber = [[info objectForKey:@"signal"] intValue];
   NSString *stderrOut = [info objectForKey:@"stderr"];
 
   NSString *title = nil;
@@ -196,6 +215,9 @@
   if ([status intValue] < 0) {
     title = @"Application Failed to Launch";
     msg = [NSString stringWithFormat:@"The application \"%@\" could not be launched.", [path lastPathComponent]];
+  } else if (signalNumber != 0) {
+    title = @"Application Error";
+    msg = [NSString stringWithFormat:@"The application \"%@\" was ended by signal %d.", [path lastPathComponent], signalNumber];
   } else {
     title = @"Application Error";
     msg = [NSString stringWithFormat:@"The application \"%@\" exited with status %d.", [path lastPathComponent], [status intValue]];
