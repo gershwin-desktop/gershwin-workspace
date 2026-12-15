@@ -31,24 +31,32 @@
 BOOL GWProcessNameMatches(NSString *processName, NSString *appName,
                           NSUInteger nameLimit);
 
+/* Where one registration for the exit of a process stands. The exit is
+ * found on the monitor's thread and reported on the main thread a moment
+ * later; a registration given up in between must not hear of it, so the
+ * state, not the monitor's table, decides whether the handler runs.
+ *
+ *   Watching   the process is watched
+ *   Exited     the process exited and the handler ran (once)
+ *   Cancelled  the owner gave the registration up; the handler never runs
+ */
+typedef enum GWProcessWatchState {
+  GWProcessWatchWatching = 0,
+  GWProcessWatchExited,
+  GWProcessWatchCancelled
+} GWProcessWatchState;
+
+@interface GWProcessWatch : NSObject
+- (pid_t)pid;
+- (GWProcessWatchState)state;
+/* Watching -> Cancelled; the others stay. Main thread only. */
+- (void)cancel;
+@end
+
 @interface GWProcessMonitor : NSObject
 
 + (instancetype)sharedMonitor;
 
-/**
- * Start monitoring a PID.  When the process exits, callback is invoked
- * on the main thread with the PID and the opaque token that was passed here.
- * If the PID is already being tracked, it is re-registered (callback
- * replaced).
- */
-- (void)addPID:(pid_t)pid
-         token:(id)token
-      callback:(void (^)(pid_t pid, id token))block;
-
-/**
- * Stop monitoring a PID.  Safe to call even if the PID was never added.
- */
-- (void)removePID:(pid_t)pid;
 
 /**
  * Synchronously check whether a process or any direct child of it is still
@@ -66,6 +74,16 @@ BOOL GWProcessNameMatches(NSString *processName, NSString *appName,
  */
 - (BOOL)processNamedAlive:(NSString *)name;
 
+@end
+
+/* Shared by every platform's monitor. */
+@interface GWProcessMonitor (Watching)
+/**
+ * Watches a process for its exit.  The handler runs on the main thread when
+ * the process exits, at most once and never after -cancel.  A later watch of
+ * the same PID takes its place: only one is told.  nil for a PID <= 0.
+ */
+- (GWProcessWatch *)watchPID:(pid_t)pid handler:(void (^)(pid_t pid))handler;
 @end
 
 #endif

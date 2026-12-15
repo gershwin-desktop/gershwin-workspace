@@ -407,7 +407,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
   [self _wakeup];
 }
 
-- (void)removePID:(pid_t)pid
+- (void)removePID:(pid_t)pid token:(id)token
 {
   if (pid <= 0)
     return;
@@ -416,7 +416,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
 
   for (NSUInteger i = 0; i < _count; i++)
     {
-      if (_entries[i].pid == pid)
+      if (_entries[i].pid == pid && _entries[i].token == token)
         {
           [self _dropEntryAtIndex: i];
           pthread_mutex_unlock(&_mutex);
@@ -878,7 +878,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
     }
 }
 
-- (void)removePID:(pid_t)pid
+- (void)removePID:(pid_t)pid token:(id)token
 {
   NSUInteger i;
 
@@ -888,7 +888,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
   for (i = 0; i < [_entries count]; i++)
     {
       _GWPMonEntry *e = [_entries objectAtIndex: i];
-      if (e->_pid == pid)
+      if (e->_pid == pid && e->_token == token)
         {
           [_entries removeObjectAtIndex: i];
           break;
@@ -913,7 +913,7 @@ static BOOL GWPIDHasLiveChildInBSD(pid_t pid)
           id token = [[e->_token retain] autorelease];
           void (^cb)(pid_t, id) = [[e->_block retain] autorelease];
 
-          [self removePID: pid];
+          [self removePID: pid token: token];
           if (cb)
             {
               cb(pid, token);
@@ -956,3 +956,87 @@ GWProcessNameMatches(NSString *processName, NSString *appName, NSUInteger nameLi
                   options: NSCaseInsensitiveSearch
                     range: NSMakeRange(0, length)] == NSOrderedSame;
 }
+
+/* The registration the owner keeps; the monitor's table holds it as the
+ * entry's token. */
+@interface GWProcessMonitor (Registration)
+- (void)addPID:(pid_t)pid token:(id)token callback:(void (^)(pid_t pid, id token))block;
+- (void)removePID:(pid_t)pid token:(id)token;
+@end
+
+@implementation GWProcessWatch
+{
+  pid_t _pid;
+  GWProcessWatchState _state;
+  void (^_handler)(pid_t);
+}
+
+- (instancetype)initWithPID:(pid_t)pid handler:(void (^)(pid_t))handler
+{
+  self = [super init];
+  if (self) {
+    _pid = pid;
+    _state = GWProcessWatchWatching;
+    _handler = [handler copy];
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_handler release];
+  [super dealloc];
+}
+
+- (pid_t)pid
+{
+  return _pid;
+}
+
+- (GWProcessWatchState)state
+{
+  return _state;
+}
+
+- (void)cancel
+{
+  if (_state != GWProcessWatchWatching) {
+    return;
+  }
+  _state = GWProcessWatchCancelled;
+  [[GWProcessMonitor sharedMonitor] removePID:_pid token:self];
+}
+
+/* Main thread, from the monitor's report. */
+- (void)processExited
+{
+  if (_state != GWProcessWatchWatching) {
+    return;
+  }
+  _state = GWProcessWatchExited;
+  /* The handler may let its owner, and with it this watch, go. */
+  [[self retain] autorelease];
+  _handler(_pid);
+}
+
+@end
+
+@implementation GWProcessMonitor (Watching)
+
+- (GWProcessWatch *)watchPID:(pid_t)pid handler:(void (^)(pid_t pid))handler
+{
+  GWProcessWatch *watch;
+
+  if (pid <= 0 || handler == nil) {
+    return nil;
+  }
+  watch = [[[GWProcessWatch alloc] initWithPID:pid handler:handler] autorelease];
+  [self addPID:pid
+         token:watch
+      callback:^(pid_t exited, id token) {
+        [(GWProcessWatch *)token processExited];
+      }];
+  return watch;
+}
+
+@end

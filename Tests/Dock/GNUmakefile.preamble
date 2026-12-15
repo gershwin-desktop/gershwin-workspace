@@ -124,6 +124,10 @@ t_DockStackPointer_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current
 t_DockBounceLiveness_OBJC_FILES += ../../Workspace/GWProcessMonitor.m \
                                    ../../Workspace/GWProcessOwnership.m
 
+# t_GWProcessWatch: the registration for a process's exit.
+t_GWProcessWatch_OBJC_FILES += ../../Workspace/GWProcessMonitor.m \
+                               ../../Workspace/GWProcessOwnership.m
+
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
 
