@@ -39,6 +39,11 @@ rep = [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[icon bounds]] autorele
   `FSNSelectionPlateColor(YES)`, `FSNNamePlateHeight(font)`, `FSNWrappedLinePitch(font)`.
   Themes differ between the live desktop (Eau) and CI (default theme), so the
   test must hold for either.
+- **CI runs the default GNUstep theme, not Eau.** Check both locally before
+  pushing by running the built tool with `-GSTheme GNUstep`. In that theme the
+  plate falls back to system colors. Fill the background with a color that
+  neither the plate nor its text has (magenta), and look for text by the
+  plate's text color (`FSNSelectionPlateTextColor(YES)`), not by "white".
 - **Scan only the region under test.** Start below the icon image
   (`[icon iconBounds]`), and look for text only between the plate's left and
   right edges on the row. The icon image's colors depend on the icon theme. On
