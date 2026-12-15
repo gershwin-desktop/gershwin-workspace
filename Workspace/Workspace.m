@@ -51,7 +51,6 @@
 #import "GWModifierState.h"
 #import "GWToolPath.h"
 #import "ISOWrite/BlockDeviceInfo.h"
-#import "GWDetachedCommand.h"
 #import "FSNodeRep.h"
 #import "FSNCutMarker.h"
 #import "FSNSpringLoader.h"
@@ -2049,20 +2048,13 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   RELEASE (alert);
 }
 
-/* The browser comes up through xdg-open, started like any application
- * launched from the desktop, so a Qt browser is drawn at the desktop's
- * scale. */
+/* Through the desktop's own URL opener, as a link from any other
+ * application: it finds the browser the user chose among GNUstep
+ * applications and desktop files, and starts a Qt browser at the
+ * desktop's scale. xdg-open is not there on every system (NextBSD). */
 - (void)openURLInBrowser:(NSString *)url
 {
-  NSString *xdgOpen = GWPathOfTool(@"xdg-open");
-
-  if (xdgOpen == nil
-      || [GWDetachedCommand launchArguments: [NSArray arrayWithObjects:
-                                                       xdgOpen, url, nil]] == NO) {
-    NSRunAlertPanel(NSLocalizedString(@"Error", @""),
-                    _(@"Could not open URL:\n\n%@"),
-                    _(@"OK"), nil, nil, url);
-  }
+  [self openURL: [NSURL URLWithString: url]];
 }
 
 - (void)openGershwinHelp:(id)sender
