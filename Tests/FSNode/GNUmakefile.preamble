@@ -132,7 +132,8 @@ t_FSNTextCellLabelLookup_OBJC_FILES += ../../FSNode/FSNDirEntry.m \
                                        ../../FSNode/FSNBoundedCache.m \
                                        ../../FSNode/FSNKindNames.m \
                                        ../../FSNode/FSNNameCompare.m \
-                                       ../../FSNode/FSNode.m ../../FSNode/FSNAuthorization.m
+                                       ../../FSNode/FSNode.m ../../FSNode/FSNAuthorization.m \
+                                       ../../FSNode/FSNCutMarker.m
 t_FSNTextCellLabelLookup_OBJC_FILES += $(GSMETA_OBJS)
 t_FSNTextCellLabelLookup_TOOL_LIBS += -lgnustep-gui
 
