@@ -102,11 +102,19 @@ int main(void)
   ib = [icon iconBounds];
   selection = [FSNSelectionPlateColor(YES) colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
 
-  plate = pixel(rep, icon, NSMinX(lr) + NSHeight(lr) / 2, NSMidY(lr));
-  PASS(fabs([plate blueComponent] - [selection blueComponent]) < 0.05 &&
-           fabs([plate redComponent] - [selection redComponent]) < 0.05,
-       "the name stands on the color of a selected list row (%.2f %.2f %.2f)", [plate redComponent],
-       [plate greenComponent], [plate blueComponent]);
+  /* Looked for along the name's middle row rather than at one point: where
+   * the first glyph starts depends on the font, and a point on a glyph is
+   * the name's white, not the plate behind it. */
+  plate = nil;
+  for (x = (NSInteger)NSMinX(lr); plate == nil && x < (NSInteger)NSMaxX(lr); x++) {
+    NSColor *c = pixel(rep, icon, x, NSMidY(lr));
+
+    if (fabs([c blueComponent] - [selection blueComponent]) < 0.05 &&
+        fabs([c redComponent] - [selection redComponent]) < 0.05) {
+      plate = c;
+    }
+  }
+  PASS(plate != nil, "the name stands on the color of a selected list row");
   /* The plate reaches past the label by its padding, its corner too. */
   PASS([pixel(rep, icon, NSMinX(lr) - FSNNamePlatePadding(NSHeight(lr)), NSMinY(lr)) redComponent] >
            0.95,
