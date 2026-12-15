@@ -256,7 +256,6 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
 
     indexingEnabled = [defaults boolForKey: @"GSMetadataIndexingEnabled"];    
     
-    extracting = NO;
     subpathsChanged = NO;
     statusTimer = nil;
     
@@ -366,14 +365,17 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   
   shouldExtract = [self synchronizePathsStatus: NO];
     
-  if (indexingEnabled) {
-    if (shouldExtract && (extracting == NO)) {
+  if (indexingEnabled == NO) {
+    [self stopExtracting];
+  } else if (extraction.phase == MDExtractionIdle) {
+    if (shouldExtract) {
       subpathsChanged = NO;
       [self startExtracting];
     }
-  
-  } else if (extracting) {
-    [self stopExtracting];
+  } else if (shouldExtract || subpathsChanged) {
+    /* Not a walk inside the running one: one more after it. */
+    subpathsChanged = NO;
+    MDExtractionRequest(&extraction);
   }
     
   RELEASE (arp);    
@@ -676,12 +678,23 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   return [[ancestor subpaths] containsObject: indpath] && [self isTracked: ancestor];
 }
 
+/* Runs walks until no more are asked for; one at a time, however the run
+ * loop turned inside them goes. */
 - (void)startExtracting
+{
+  if (MDExtractionRequest(&extraction) == NO) {
+    return;
+  }
+  do {
+    MDExtractionBeginWalk(&extraction);
+    [self walkIndexablePaths];
+  } while (MDExtractionWalkEnded(&extraction));
+}
+
+- (void)walkIndexablePaths
 {
   unsigned index = 0;
   GMDSIndexablePath *current = nil;
-    
-  extracting = YES;
 
   if (statusTimer && [statusTimer isValid]) {
     [statusTimer invalidate];
@@ -736,7 +749,7 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
       break;
     }
       
-    if (extracting == NO) {
+    if (MDExtractionIsRunning(extraction) == NO) {
       break;
     }
 
@@ -756,18 +769,11 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
   DESTROY (statusTimer);
   
   [self writePathsStatus: nil];
-  extracting = NO;
-  
-  
-  if (subpathsChanged) {
-    subpathsChanged = NO;
-    [self startExtracting];
-  }
 }
 
 - (void)stopExtracting
 {
-  extracting = NO;  
+  MDExtractionStop(&extraction);
 }
 
 - (BOOL)extractFromPath:(GMDSIndexablePath *)indpath
@@ -858,7 +864,7 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
         break;
       }
 
-      if (extracting == NO) {
+      if (MDExtractionIsRunning(extraction) == NO) {
         RELEASE (arp);
         break;
       }
@@ -870,7 +876,7 @@ static void check_updating(sqlite3_context *context, int argc, sqlite3_value **a
                    startTime: nil
                      endTime: [NSDate date]
                   filesCount: fcount
-                 indexedDone: extracting];
+                 indexedDone: MDExtractionIsRunning(extraction)];
         
     [self writePathsStatus: nil];
     

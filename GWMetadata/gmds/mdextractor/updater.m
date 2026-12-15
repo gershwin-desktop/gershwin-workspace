@@ -363,7 +363,7 @@ do { \
 
 - (oneway void)globalWatchedPathDidChange:(NSDictionary *)info
 {
-  if (extracting == NO) {
+  if (MDExtractionIsRunning(extraction) == NO) {
     CREATE_AUTORELEASE_POOL(arp);
     NSMutableDictionary *dict = [NSMutableDictionary dictionary];  
     NSString *path = [info objectForKey: @"path"];
@@ -427,7 +427,7 @@ do { \
 
 - (void)processPendingChanges:(id)sender
 {
-  if (extracting == NO) {
+  if (MDExtractionIsRunning(extraction) == NO) {
     CREATE_AUTORELEASE_POOL(arp);
 
     while ([fswupdatePaths count] > 0) {
@@ -601,7 +601,7 @@ do { \
 
 - (void)userAttributeModified:(NSNotification *)notif
 {
-  if (extracting == NO) {
+  if (MDExtractionIsRunning(extraction) == NO) {
     NSString *path = [notif object];
 
     if (inTreeFirstPartOfPath(path, includePathsTree)
@@ -646,7 +646,7 @@ do { \
 
 - (void)checkNextDir:(id)sender
 {
-  if (extracting == NO) {
+  if (MDExtractionIsRunning(extraction) == NO) {
     CREATE_AUTORELEASE_POOL(arp);
     NSUInteger count = [directories count];
     NSString *dir;
@@ -835,7 +835,7 @@ do { \
 
 - (void)notifyUpdates:(id)sender
 {
-  if (extracting == NO) {
+  if (MDExtractionIsRunning(extraction) == NO) {
     CREATE_AUTORELEASE_POOL(arp);
     NSMutableArray *removed = [NSMutableArray array];
     NSTimeInterval lastStamp;
