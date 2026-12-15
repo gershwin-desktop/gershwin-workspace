@@ -26,6 +26,7 @@
 #import <Foundation/Foundation.h>
 #import <AppKit/AppKit.h>
 #import "FSNTextCell.h"
+#import "FSNCutMarker.h"
 #import "FSNFunctions.h"
 #import "FSNMetadataProvider.h"
 #import "FSNodeRep.h"
@@ -483,8 +484,12 @@ dateWithShortYear(NSString *date)
 
     /* Draw the (possibly badged) icon. If a label is set the icon
      * already has the badge baked into its pixels. */
-    [displayIcon compositeToPoint: icon_rect.origin
-			operation: NSCompositeSourceOver];
+    if ([FSNCutMarker isPathCut: nodePath]) {
+      [displayIcon dissolveToPoint: icon_rect.origin fraction: 0.5];
+    } else {
+      [displayIcon compositeToPoint: icon_rect.origin
+			  operation: NSCompositeSourceOver];
+    }
   }
 
   /* we reset the title to the orginal string */

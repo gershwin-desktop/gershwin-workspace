@@ -39,6 +39,7 @@
 #import "FSNIconPreview.h"
 #import "FSNArrangement.h"
 #import "FSNIconPlacement.h"
+#import "FSNCutMarker.h"
 #import "FSNIconsView.h"
 #import "FSNRenamePolicy.h"
 #import "FSNRenameController.h"
@@ -132,6 +133,7 @@ static void FSNForgetForeignWindowAnswer(void)
 {
   /* Drop pending loader items referencing self before anything else. */
   [[FSNIconLoader sharedLoader] cancelClient: self];
+  [[NSNotificationCenter defaultCenter] removeObserver: self];
 
   if (trectTag != -1)
     {
@@ -197,6 +199,13 @@ static void FSNForgetForeignWindowAnswer(void)
   return s;
 }
 
+/* Icons of items waiting for a paste after Cut draw dimmed, so they only
+ * need to redraw when that set changes. */
+- (void)cutItemsDidChange:(NSNotification *)note
+{
+  [self setNeedsDisplay: YES];
+}
+
 - (id)initForNode:(FSNode *)anode
      nodeInfoType:(FSNInfoType)type
      extendedType:(NSString *)exttype
@@ -218,6 +227,12 @@ static void FSNForgetForeignWindowAnswer(void)
       NSRect r = NSZeroRect;
 
       fsnodeRep = [FSNodeRep sharedInstance];
+
+      [[NSNotificationCenter defaultCenter]
+        addObserver: self
+           selector: @selector (cutItemsDidChange:)
+               name: FSNCutMarkerDidChangeNotification
+             object: nil];
 
       /* On by default: Finder's own default, and what the thumbnails the
        * user already has were showing before the option existed. */
@@ -1458,6 +1473,10 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
         }
     }
 
+  BOOL cutItem = [FSNCutMarker isPathCut: [node path]];
+  /* Badges and dots belong to the icon, so they dim with it. */
+  CGFloat overlayFraction = cutItem ? 0.5 : 1.0;
+
   if (drawsDragLook)
     {
       /* The drag picture may be drawn at the window's pixel density
@@ -1472,7 +1491,11 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
     }
   else if (isLocked == NO)
     {
-      if (isOpened == NO)
+      if (isOpened == NO && cutItem)
+        {
+          [drawicon dissolveToPoint: icnPoint fraction: 0.5];
+        }
+      else if (isOpened == NO)
         {
           [drawicon compositeToPoint: icnPoint operation: NSCompositeSourceOver];
         }
@@ -1495,7 +1518,14 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
           [[object_getClass(self) branchImage] drawAtPoint: brImgBounds.origin
                                                   fromRect: NSZeroRect
                                                  operation: NSCompositeSourceOver
-                                                  fraction: 1.0];
+                                                  fraction: overlayFraction];
+        }
+      else if (isLeaf == NO && cutItem)
+        {
+          [[object_getClass(self) branchImage] drawAtPoint: brImgBounds.origin
+                                                  fromRect: NSZeroRect
+                                                 operation: NSCompositeSourceOver
+                                                  fraction: overlayFraction];
         }
       else if (isLeaf == NO)
         {
@@ -1512,7 +1542,8 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
         {
           NSRect dotRect = FSNLabelDotRect([self iconImageRect], [self isFlipped]);
 
-          FSNDrawLabelDot(dotRect, tagColor);
+          FSNDrawLabelDot(dotRect, [tagColor colorWithAlphaComponent:
+                                           [tagColor alphaComponent] * overlayFraction]);
         }
 
       /* Red git change-count badge: a rounded pill with the number in white,
@@ -1527,7 +1558,8 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
           CGFloat badgeH = MAX (12.0, round ((CGFloat) iconSize * 0.34));
           NSDictionary *attrs = @{
             NSFontAttributeName: [NSFont boldSystemFontOfSize: badgeH * 0.6],
-            NSForegroundColorAttributeName: [NSColor whiteColor]
+            NSForegroundColorAttributeName:
+              [NSColor colorWithCalibratedWhite: 1.0 alpha: overlayFraction]
           };
           NSSize strSize = [countStr sizeWithAttributes: attrs];
           CGFloat pad = badgeH * 0.375;
@@ -1541,7 +1573,7 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
             icnBounds.origin.x + icnBounds.size.width - badgeW - margin,
             icnBounds.origin.y + icnBounds.size.height - badgeH - margin,
             badgeW, badgeH);
-          [[NSColor redColor] set];
+          [[[NSColor redColor] colorWithAlphaComponent: overlayFraction] set];
           [[NSBezierPath bezierPathWithRoundedRect: badgeRect
                                            xRadius: badgeH / 2.0
                                            yRadius: badgeH / 2.0] fill];

@@ -53,6 +53,7 @@
 #import "ISOWrite/BlockDeviceInfo.h"
 #import "GWDetachedCommand.h"
 #import "FSNodeRep.h"
+#import "FSNCutMarker.h"
 #import "FSNSpringLoader.h"
 #import "FSNFunctions.h"
 #import "FSNAuthorization.h"
@@ -2854,6 +2855,13 @@ static NSString *GWGoToFolderPath(NSString *typed)
   [pb declareTypes:[NSArray arrayWithObject:NSFilenamesPboardType] owner:nil];
   if ([pb setPropertyList:selection forType:NSFilenamesPboardType]) {
     [fileOpsManager setFilenamesCut:cut];
+    /* Cut items stay where they are until pasted, so they are drawn dimmed to
+     * show they are pending a move. */
+    if (cut) {
+      [FSNCutMarker markPathsCut:selection];
+    } else {
+      [FSNCutMarker clear];
+    }
   }
 }
 
@@ -2891,7 +2899,8 @@ static NSString *GWGoToFolderPath(NSString *typed)
     return;
   }
   sourcePaths = [pb propertyListForType:NSFilenamesPboardType];
-  cut = [fileOpsManager filenamesWasCut];
+  /* Escape ends a Cut: what is left on the pasteboard pastes as a copy. */
+  cut = [fileOpsManager filenamesWasCut] && [FSNCutMarker hasCutPaths];
   if ([sourcePaths count] == 0) {
     return;
   }
@@ -2931,6 +2940,7 @@ static NSString *GWGoToFolderPath(NSString *typed)
   [opDict setObject:source forKey:@"source"];
   [opDict setObject:[[nodeView shownNode] path] forKey:@"destination"];
   [opDict setObject:files forKey:@"files"];
+  [FSNCutMarker clear];
   [self performFileOperation:opDict];
 }
 

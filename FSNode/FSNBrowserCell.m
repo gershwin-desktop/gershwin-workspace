@@ -28,6 +28,7 @@
 #import <AppKit/AppKit.h>
 
 #import "FSNBrowserCell.h"
+#import "FSNCutMarker.h"
 #import "FSNIconPreview.h"
 #import "FSNode.h"
 #import "FSNFunctions.h"
@@ -379,11 +380,16 @@ static id <DesktopApplication> desktopApp = nil;
 
           [controlView lockFocus];
 
+          BOOL cutItem = [FSNCutMarker isPathCut: [node path]];
           if ([self isEnabled])
             {
               if (iconSelected)
                 {
-                  if (isOpened == NO)
+                  if (cutItem)
+                    {
+                      [selectedicon dissolveToPoint: icon_rect.origin fraction: 0.5];
+                    }
+                  else if (isOpened == NO)
                     {
                       [selectedicon compositeToPoint: icon_rect.origin
                                            operation: NSCompositeSourceOver];
@@ -395,7 +401,11 @@ static id <DesktopApplication> desktopApp = nil;
                 }
               else
                 {
-                  if (isOpened == NO)
+                  if (cutItem)
+                    {
+                      [icon dissolveToPoint: icon_rect.origin fraction: 0.5];
+                    }
+                  else if (isOpened == NO)
                     {
                       [icon compositeToPoint: icon_rect.origin
                                    operation: NSCompositeSourceOver];

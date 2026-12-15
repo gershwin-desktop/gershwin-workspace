@@ -180,6 +180,7 @@ $(foreach t,$(GW_FSNODEREP_TOOLS),$(eval $(t)_TOOL_LIBS += $(GW_PNG_LIBS)))
 t_GWWorkerPool_OBJC_FILES += ../../FSNode/GWWorkerPool.m
 # The bounded dictionary behind the icon caches.
 t_FSNBoundedCache_OBJC_FILES += ../../FSNode/FSNBoundedCache.m
+t_FSNCutMarker_OBJC_FILES += ../../FSNode/FSNCutMarker.m
 
 # t_FSNVolumeName asks FSNode for disk names; "System Disk" comes from the
 # framework's own string table, so it links the built framework.

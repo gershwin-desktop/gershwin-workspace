@@ -15,6 +15,7 @@ FSNode_OBJC_FILES = \
          FSNMountTable.m \
          FSNContainerSupport.m \
          FSNBoundedCache.m \
+         FSNCutMarker.m \
          FSNAuthorization.m \
          FSNFunctions.m \
          FSNCompositor.m \
@@ -62,6 +63,7 @@ FSNode_HEADER_FILES = \
          FSNIconLoader.h \
          FSNodeRep.h \
          FSNBoundedCache.h \
+         FSNCutMarker.h \
          FSNAuthorization.h \
          FSNFunctions.h \
          FSNBitmap.h \
