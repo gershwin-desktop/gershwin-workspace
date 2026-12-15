@@ -24,6 +24,8 @@
 
 #import <AppKit/AppKit.h>
 #include <unistd.h>
+
+#import "PaneL10n.h"
 #import "MDIndexing.h"
 #import "CategoriesEditor.h"
 #import "StartAppWin.h"
@@ -69,10 +71,10 @@
     dnc = [NSDistributedNotificationCenter defaultCenter];
 
     index = [tabView indexOfTabViewItemWithIdentifier: @"paths"];
-    [[tabView tabViewItemAtIndex: index] setLabel: NSLocalizedString(@"Paths", @"")];
+    [[tabView tabViewItemAtIndex: index] setLabel: PPLocalizedString(@"Paths")];
 
     index = [tabView indexOfTabViewItemWithIdentifier: @"results"];
-    [[tabView tabViewItemAtIndex: index] setLabel: NSLocalizedString(@"Search Results", @"")];
+    [[tabView tabViewItemAtIndex: index] setLabel: PPLocalizedString(@"Search Results")];
 
     [indexedScroll setBorderType: NSBezelBorder];
     [indexedScroll setHasHorizontalScroller: YES];
@@ -140,7 +142,7 @@
     [revertButton setEnabled: NO];
     [applyButton setEnabled: NO];
         
-    [statusWindow setTitle: NSLocalizedString(@"Status", @"")];
+    [statusWindow setTitle: PPLocalizedString(@"Status")];
     [statusWindow setFrameUsingName: @"mdindexing_status_win"];
     [statusWindow setDelegate: self];
 
@@ -156,7 +158,7 @@
     [statusScroll setDocumentView: statusView];
     RELEASE (statusView);
 
-    [errorWindow setTitle: NSLocalizedString(@"Error log", @"")];
+    [errorWindow setTitle: PPLocalizedString(@"Error log")];
     [errorWindow setFrameUsingName: @"mdindexing_error_win"];
     [errorWindow setDelegate: self];
     [errorScroll setBorderType: NSBezelBorder];
@@ -176,14 +178,14 @@
     // Search Results
     //
     str = @"Drag categories to change the order in which results appear.";
-    [searchResTitle setStringValue: NSLocalizedString(str, @"")];
+    [searchResTitle setStringValue: PPLocalizedString(str)];
 
     str = @"Only selected categories will appear in search results.";
-    [searchResSubtitle setStringValue: NSLocalizedString(str, @"")];
+    [searchResSubtitle setStringValue: PPLocalizedString(str)];
     
     [searchResEditor setMdindexing: self];
     
-    [searchResApply setTitle: NSLocalizedString(@"Apply", @"")];
+    [searchResApply setTitle: PPLocalizedString(@"Apply")];
     
     indexedStatusPath = nil;
     errorLogPath = nil;
@@ -225,11 +227,11 @@
     [self connectMDExtractor];
 
   } else if (mdextractor == nil) {
-    if (NSRunAlertPanel(nil,
-                      NSLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?", @""),
-                      NSLocalizedString(@"Yes", @""),
-                      NSLocalizedString(@"No", @""),
-                      nil)) {
+    if (NSRunAlertPanel(nil, @"%@",
+                      PPLocalizedString(@"Yes"),
+                      PPLocalizedString(@"No"),
+                      nil,
+                      PPLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?"))) {
       [self connectMDExtractor];                
     }
   }
@@ -340,7 +342,7 @@
     }
   if (refusal != nil)
     {
-      NSRunAlertPanel(nil, @"%@", NSLocalizedString(@"OK", @""), nil, nil, refusal);
+      NSRunAlertPanel(nil, @"%@", PPLocalizedString(@"OK"), nil, nil, refusal);
       return NO;
     }
   [entries addObject: entry];
@@ -463,7 +465,7 @@
   NSOpenPanel *openPanel = [NSOpenPanel openPanel];
   int result;
 
-  [openPanel setTitle: NSLocalizedString(@"Choose directory", @"")];	
+  [openPanel setTitle: PPLocalizedString(@"Choose directory")];	
   [openPanel setAllowsMultipleSelection: NO];
   [openPanel setCanChooseFiles: NO];
   [openPanel setCanChooseDirectories: YES];
@@ -517,11 +519,11 @@
     withIntermediateDirectories: YES
                      attributes: nil
                           error: NULL] == NO) {
-    NSRunAlertPanel(nil,
-                    NSLocalizedString(@"unable to create the db directory.", @""),
-                    NSLocalizedString(@"OK", @""),
+    NSRunAlertPanel(nil, @"%@",
+                    PPLocalizedString(@"OK"),
                     nil,
-                    nil);
+                    nil,
+                    PPLocalizedString(@"unable to create the db directory."));
     return;
   }
 
@@ -552,7 +554,7 @@
       }
       [startAppWin showWindowWithTitle: @"MDIndexing"
                                appName: @"mdextractor"
-                             operation: NSLocalizedString(@"starting:", @"")
+                             operation: PPLocalizedString(@"starting:")
                           maxProgValue: 80.0];
     
       [NSTask launchedTaskWithLaunchPath: cmd arguments: nil];
@@ -582,11 +584,11 @@
 		                     name: NSConnectionDidDieNotification
 		                   object: [mdextractor connectionForProxy]];
     } else {
-      NSRunAlertPanel(nil,
-              NSLocalizedString(@"unable to contact mdextractor!", @""),
-              NSLocalizedString(@"OK", @""),
+      NSRunAlertPanel(nil, @"%@",
+              PPLocalizedString(@"OK"),
               nil, 
-              nil);  
+              nil,
+              PPLocalizedString(@"unable to contact mdextractor!"));  
     }
   }
 }
@@ -605,11 +607,11 @@
   mdextractor = nil;
 
   if ([self isSelected]) {
-    if (NSRunAlertPanel(nil,
-                      NSLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?", @""),
-                      NSLocalizedString(@"Yes", @""),
-                      NSLocalizedString(@"No", @""),
-                      nil)) {
+    if (NSRunAlertPanel(nil, @"%@",
+                      PPLocalizedString(@"Yes"),
+                      PPLocalizedString(@"No"),
+                      nil,
+                      PPLocalizedString(@"The mdextractor connection died.\nDo you want to restart it?"))) {
       [self connectMDExtractor];                
     }
   }

@@ -23,6 +23,7 @@
  */
 
 #include <Foundation/Foundation.h>
+#import "PaneL10n.h"
 #include <AppKit/AppKit.h>
 #include "StartAppWin.h"
 
@@ -56,7 +57,7 @@ static NSString *nibName = @"StartAppWin";
       [win setDelegate: self];  
          
       /* Internationalization */
-      [startLabel setStringValue: NSLocalizedString(@"starting:", @"")];      
+      [startLabel setStringValue: PPLocalizedString(@"starting:")];      
 	  }			
   }
   

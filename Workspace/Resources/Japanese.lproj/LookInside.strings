@@ -1,0 +1,21 @@
+/* Strings of Look Inside, Workspace's space bar preview
+ * (Workspace/LookInside). */
+
+"1 item" = "1項目";
+"%lu items" = "%lu項目";
+"Kind" = "種類";
+"Contents" = "内容";
+"Size" = "サイズ";
+"Calculating..." = "計算中…";
+"Modified" = "変更日";
+"Play" = "再生";
+"Stop" = "中止";
+"Previous" = "前へ";
+"Next" = "次へ";
+"All Items" = "すべての項目";
+"Full Screen" = "フルスクリーン";
+"Exit Full Screen" = "フルスクリーンを解除";
+"Open" = "開く";
+"Open with %@" = "“%@”で開く";
+"%lu Items" = "%lu項目";
+"%lu of %lu" = "%lu / %lu";

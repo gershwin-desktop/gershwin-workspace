@@ -4,7 +4,7 @@
 
 "Icon size:" = "アイコンサイズ:";
 
-"Grid spacing:" = "グリッド間隔:";
+"Grid spacing:" = "グリッドの間隔:";
 
 "Text size:" = "テキストサイズ:";
 
@@ -14,15 +14,15 @@
 
 "Right" = "右";
 
-"Show item info" = "項目情報を表示";
+"Show item info" = "項目の情報を表示";
 
 "Show icon preview" = "アイコンプレビューを表示";
 
-"Arrange by:" = "整列順序:";
+"Arrange by:" = "並び順序:";
 
 "None" = "なし";
 
-"Snap to Grid" = "グリッドに揃える";
+"Snap to Grid" = "グリッドに沿って整列";
 
 "Name" = "名前";
 
@@ -50,13 +50,13 @@
 
 "Picture" = "ピクチャ";
 
-"Select..." = "選択...";
+"Select..." = "選択…";
 
 "Small" = "小";
 
 "Large" = "大";
 
-"Show columns:" = "表示する列:";
+"Show columns:" = "表示するカラム:";
 
 "Use relative dates" = "相対的な日付を使用";
 

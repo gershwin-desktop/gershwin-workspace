@@ -1,0 +1,205 @@
+/*** deduplicated by dedup-strings.py ***/
+
+
+"Application" = "Application";
+
+"Applications" = "Applications";
+
+"Are you sure you want to add the extension" = "Are you sure you want to add the extension";
+
+"Can't open %@!" = "Can't open %@!";
+
+"Cancel" = "Cancel";
+
+"Continue" = "Continue";
+
+"Date Modified" = "Date Modified";
+
+"Desktop" = "Desktop";
+
+"Documents" = "Documents";
+
+"Downloads" = "Downloads";
+
+"Error" = "Error";
+
+"Images" = "Images";
+
+
+"Music" = "Music";
+
+"Name" = "Name";
+
+"OK" = "OK";
+
+"Open with" = "Open with";
+
+"Owner" = "Owner";
+
+"Parent" = "Parent";
+
+"Size" = "Size";
+
+
+"Tools" = "Tools";
+
+"Kind" = "Kind";
+
+"You can't rename an object that is in the Recycler" = "Items in the Trash can’t be renamed.";
+
+"You do not have write permission for" = "You do not have write permission for";
+
+"\nif you make this change, your folder may appear as a single file."
+  = "\nif you make this change, your folder may appear as a single file.";
+
+"application" = "Application";
+
+"block special" = "block special";
+
+"character special" = "character special";
+
+"directory" = "Folder";
+
+"document" = "document";
+
+"elements" = "elements";
+
+"error" = "error";
+
+"executable" = "Executable";
+
+"Volume" = "Volume";
+
+"package" = "Package";
+
+"plain file" = "Document";
+
+"socket" = "socket";
+
+"symbolic link" = "symbolic link";
+"alias" = "Alias";
+
+"to the end of the name?" = "to the end of the name?";
+
+"unknown" = "unknown";
+
+/* List and icon views: dates, columns, item info */
+"Today" = "今日";
+
+"Yesterday" = "昨日";
+
+"%@ at %@" = "%@ %@";
+
+/* strftime-style formats of a list view date and its time, as the Finder of that language shows them */
+"Date format" = "%Y/%m/%d";
+
+"Time format" = "%H:%M";
+
+"Date Created" = "作成日";
+
+"Date Last Opened" = "最後に開いた日";
+
+"Label" = "ラベル";
+
+"Version" = "バージョン";
+
+"Comments" = "コメント";
+
+"Zero items" = "0項目";
+
+"1 item" = "1項目";
+
+"%lu items" = "%lu項目";
+
+"Zero bytes" = "0バイト";
+
+"1 byte" = "1バイト";
+
+"%lu bytes" = "%luバイト";
+
+"%@ x %@" = "%@×%@";
+
+/* Preview column of the column view */
+"Name:" = "名前:";
+"Kind:" = "種類:";
+"Size:" = "サイズ:";
+"Created:" = "作成日:";
+"Modified:" = "変更日:";
+
+/* File kinds, see FSNKindNames.m */
+"Plain Text Document" = "標準テキスト書類";
+"Markdown Document" = "Markdown書類";
+"Rich Text Document" = "リッチテキスト書類";
+"PDF Document" = "PDF書類";
+"PostScript Document" = "PostScript書類";
+"HTML Document" = "HTML書類";
+"XML Document" = "XML書類";
+"JSON Document" = "JSON書類";
+"Property List" = "プロパティリスト";
+"CSS Stylesheet" = "CSSスタイルシート";
+"JavaScript Source" = "JavaScriptソース";
+"PNG Image" = "PNGイメージ";
+"JPEG Image" = "JPEGイメージ";
+"GIF Image" = "GIFイメージ";
+"TIFF Image" = "TIFFイメージ";
+"BMP Image" = "BMPイメージ";
+"SVG Image" = "SVGイメージ";
+"Icon Image" = "アイコンイメージ";
+"WebP Image" = "WebPイメージ";
+"MP3 Audio" = "MP3オーディオ";
+"WAV Audio" = "WAVオーディオ";
+"Ogg Audio" = "Oggオーディオ";
+"FLAC Audio" = "FLACオーディオ";
+"AAC Audio" = "AACオーディオ";
+"MPEG-4 Movie" = "MPEG-4ムービー";
+"QuickTime Movie" = "QuickTimeムービー";
+"Matroska Movie" = "Matroskaムービー";
+"AVI Movie" = "AVIムービー";
+"WebM Movie" = "WebMムービー";
+"ZIP Archive" = "ZIPアーカイブ";
+"Tar Archive" = "tarアーカイブ";
+"Compressed Archive" = "圧縮アーカイブ";
+"Disk Image" = "ディスクイメージ";
+"C Source" = "Cソース";
+"C Header" = "Cヘッダ";
+"Objective-C Source" = "Objective-Cソース";
+"C++ Source" = "C++ソース";
+"Python Script" = "Pythonスクリプト";
+"Shell Script" = "シェルスクリプト";
+"Microsoft Word Document" = "Microsoft Word書類";
+"Microsoft Excel Spreadsheet" = "Microsoft Excelスプレッドシート";
+"OpenDocument Text" = "OpenDocumentテキスト";
+"Spreadsheet" = "スプレッドシート";
+
+"The name \"%@\" can't be used." = "“%@”という名前は使えません。";
+
+"Try using a name with fewer characters or no punctuation marks." = "短い名前や、句読点を含まない名前を使ってみてください。";
+
+"You don't have the necessary permission to rename \"%@\"." = "“%@”の名称を変更するのに必要なアクセス権がありません。";
+
+"Are you sure you want to use a name that begins with a dot \".\"?" = "ドット“.”で始まる名前を使用してもよろしいですか?";
+
+"These names are reserved for the system. If you continue, the item will be hidden." = "このような名前はシステム用に予約されています。続けると、その項目は表示されなくなります。";
+
+"Are you sure you want to change the extension from \".%@\" to \".%@\"?" = "拡張子を“.%@”から“.%@”に変更してもよろしいですか?";
+
+"Are you sure you want to remove the extension \".%@\"?" = "拡張子“.%@”を取り除いてもよろしいですか?";
+
+"If you make this change, your document may open in a different application." = "変更すると、書類が別のアプリケーションで開かれる場合があります。";
+
+"Keep .%@" = "“.%@”のままにする";
+
+"Use .%@" = "“.%@”を使用";
+
+"Remove" = "削除";
+
+"The name \"%@\" is already taken. Please choose a different name." = "“%@”という名前はすでに使われています。別の名前を選んでください。";
+
+"System Disk" = "System Disk";
+"Trash" = "ゴミ箱";
+
+"The disk \"%@\" can't be renamed." = "ディスク“%@”の名前は変更できません。";
+
+/* Texts localized on dev after 2026-12-13 */
+"Description" = "\U8AAC\U660E";
+"Role" = "\U5F79\U5272";

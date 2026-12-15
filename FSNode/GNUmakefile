@@ -125,6 +125,7 @@ FSNode_LANGUAGES = \
 	German \
 	French \
 	Spanish \
+	Japanese \
 
 # Alias and location files read and write their forks through GSFileMetadata
 # (built before this framework).

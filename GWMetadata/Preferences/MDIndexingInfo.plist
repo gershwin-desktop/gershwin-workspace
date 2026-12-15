@@ -6,4 +6,5 @@
   NSPrefPaneIconFile = "MDIndexing.tiff";
   NSPrefPaneIconLabel = "Indexing";
   NSPrincipalClass = MDIndexing;
+  GSPrefPaneLocalizesMainView = YES;
 }

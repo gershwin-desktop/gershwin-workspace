@@ -23,6 +23,7 @@
  */
 
 #include <AppKit/AppKit.h>
+#import "PaneL10n.h"
 #include "CategoryView.h"
 #include "CategoriesEditor.h"
 
@@ -84,7 +85,7 @@
            
     titleField = [[CViewTitleField alloc] initWithFrame: TFIELDRECT
                                          inCategoryView: self];
-    name = NSLocalizedString([catinfo objectForKey: @"menu_name"], @"");
+    name = PPLocalizedString([catinfo objectForKey: @"menu_name"]);
     [titleField setStringValue: name];
     [self addSubview: titleField];
     RELEASE (titleField);

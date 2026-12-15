@@ -12,9 +12,10 @@ Inspector_HAS_RESOURCE_BUNDLE = yes
 Inspector_RESOURCE_FILES = \
     Resources/English.lproj \
     Resources/German.lproj \
-    Resources/French.lproj
+    Resources/French.lproj \
+    Resources/Japanese.lproj
 
-Inspector_LANGUAGES = Resources/English Resources/German Resources/French
+Inspector_LANGUAGES = Resources/English Resources/German Resources/French Resources/Japanese
 
 # The Objective-C source files to be compiled
 
