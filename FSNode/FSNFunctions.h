@@ -307,9 +307,21 @@ NSString *FSNEndTruncatedString(NSString *text, NSDictionary *attributes, CGFloa
 NSArray *FSNTwoLineTitle(NSString *text, NSDictionary *attributes, CGFloat width);
 
 /* How far below the first line of a name on two lines the second one is:
- * the font's size and a little, closer than the height a single name is
- * given, which leaves room for its plate. */
+ * the font's size and a little, closer than the font's own line height,
+ * so the two lines read as one name. */
 CGFloat FSNWrappedLinePitch(NSFont *font);
+
+/* The room on a name's plate above its capitals, and as much under its
+ * baseline: the font's descent, so descenders stay on the plate. */
+CGFloat FSNNameCapMargin(NSFont *font);
+
+/* How tall the plate behind one line of a name is: the capitals with
+ * FSNNameCapMargin() above and below them. */
+CGFloat FSNNamePlateHeight(NSFont *font);
+
+/* The plate behind a line of a name laid out in the given rect: its top,
+ * FSNNamePlateHeight() tall. top is the larger y unless flipped. */
+NSRect FSNNamePlateRect(NSRect line, NSFont *font, BOOL flipped);
 
 /* The room the selection plate behind a name leaves on either side of the
  * text, beyond the label's own margin, so the text clears its rounded

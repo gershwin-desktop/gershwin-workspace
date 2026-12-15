@@ -126,6 +126,7 @@
   c->fittedTitle = nil;
   c->fittedResult = nil;
   c->wrapsTitle = wrapsTitle;
+  c->setsNameOnPlate = setsNameOnPlate;
   c->wrappedTitle = nil;
   c->wrappedLines = nil;
 
@@ -224,6 +225,16 @@
 - (BOOL)wrapsTitle
 {
   return wrapsTitle;
+}
+
+- (void)setSetsNameOnPlate:(BOOL)flag
+{
+  setsNameOnPlate = flag;
+}
+
+- (BOOL)setsNameOnPlate
+{
+  return setsNameOnPlate;
 }
 
 - (NSArray *)titleLinesForWidth:(CGFloat)width
@@ -338,53 +349,40 @@ dateWithShortYear(NSString *date)
   return [self cutTitle: (shorter ? shorter : candidate) toFitWidth: width];
 }
 
-/* Each line through NSCell, so it has the cell's color and alignment: the
- * first at the top of the frame, the second at its bottom, the frame being
- * a line's height and FSNWrappedLinePitch() tall. */
-- (void)drawLines:(NSArray *)lines withFrame:(NSRect)cellFrame inView:(NSView *)controlView
+/* Each line of an icon's name at the font's measures from the top of the
+ * frame: the capitals of the first FSNNameCapMargin() below it, the next
+ * FSNWrappedLinePitch() lower. The text is laid out with its ascender at
+ * the top of the rect it is drawn in. */
+- (void)drawNameLines:(NSArray *)lines inFrame:(NSRect)cellFrame inView:(NSView *)controlView
 {
-  NSString *title = [[[self stringValue] retain] autorelease];
-  CGFloat lineh = cellFrame.size.height - FSNWrappedLinePitch([self font]);
-  NSRect top;
-  NSRect bottom;
-  NSRect rest;
+  NSFont *font = [self font];
+  NSMutableParagraphStyle *style = [[NSMutableParagraphStyle new] autorelease];
+  NSDictionary *attrs;
+  CGFloat lineh = ceil([font ascender] - [font descender]);
+  CGFloat capsTop = FSNNameCapMargin(font) - ceil([font ascender] - [font capHeight]);
+  CGFloat pitch = FSNWrappedLinePitch(font);
+  BOOL flipped = [controlView isFlipped];
+  NSUInteger i;
 
-  NSDivideRect(cellFrame, &top, &rest, lineh, [controlView isFlipped] ? NSMinYEdge : NSMaxYEdge);
-  NSDivideRect(cellFrame, &bottom, &rest, lineh,
-               [controlView isFlipped] ? NSMaxYEdge : NSMinYEdge);
-  [super setStringValue:[lines objectAtIndex:0]];
-  [super drawInteriorWithFrame:top inView:controlView];
-  [super setStringValue:[lines objectAtIndex:1]];
-  [super drawInteriorWithFrame:bottom inView:controlView];
-  [super setStringValue:title];
+  [style setAlignment:[self alignment]];
+  [style setLineBreakMode:NSLineBreakByClipping];
+  attrs = [NSDictionary dictionaryWithObjectsAndKeys:font, NSFontAttributeName,
+                                                     [self textColor], NSForegroundColorAttributeName,
+                                                     style, NSParagraphStyleAttributeName, nil];
+  for (i = 0; i < [lines count]; i++) {
+    CGFloat down = capsTop + i * pitch;
+    NSRect r = NSMakeRect(NSMinX(cellFrame), 0, NSWidth(cellFrame), lineh);
+
+    r.origin.y = flipped ? NSMinY(cellFrame) + down : NSMaxY(cellFrame) - down - lineh;
+    [[lines objectAtIndex:i] drawInRect:r withAttributes:attrs];
+  }
 }
 
-- (void)drawInteriorWithFrame:(NSRect)cellFrame
-                       inView:(NSView *)controlView
+/* The title shortened to fit the width, or nil when it fits; kept for the
+ * title, width and font it was made for. */
+- (NSString *)fittedTitleForWidth:(CGFloat)textlength
 {
-  NSRect title_rect = cellFrame;
-  CGFloat textlength;
-  NSString *cutTitle;
   NSSize size;
-
-  if (wrapsTitle && icon == nil) {
-    /* The lines the owner laid the title out in, for the width its name
-     * may take; the frame it is drawn in is only as wide as the widest
-     * line. */
-    NSArray *lines = wrappedLines;
-
-    if (lines == nil || [wrappedTitle isEqualToString:[self stringValue]] == NO) {
-      lines = [self titleLinesForWidth:cellFrame.size.width];
-    }
-    if ([lines count] == 2) {
-      [self drawLines:lines withFrame:cellFrame inView:controlView];
-      return;
-    }
-  }
-
-  textlength = title_rect.size.width - LEFT_MARGIN;
-  if (icon)
-    textlength -= ([icon size].width + iconTextSpacing);
 
   ASSIGN (uncutTitle, [self stringValue]);
   size = [self titleSize];
@@ -408,6 +406,41 @@ dateWithShortYear(NSString *date)
       ASSIGN (fittedResult, fitted);
       fittedWidth = textlength;
     }
+  return fittedResult;
+}
+
+- (void)drawInteriorWithFrame:(NSRect)cellFrame
+                       inView:(NSView *)controlView
+{
+  NSRect title_rect = cellFrame;
+  CGFloat textlength;
+  NSString *cutTitle;
+  NSSize size;
+
+  if (setsNameOnPlate && icon == nil) {
+    /* The lines the owner laid the title out in, for the width its name
+     * may take; the frame it is drawn in is only as wide as the widest
+     * line. */
+    NSArray *lines = wrapsTitle ? wrappedLines : nil;
+
+    if (wrapsTitle
+        && (lines == nil || [wrappedTitle isEqualToString:[self stringValue]] == NO)) {
+      lines = [self titleLinesForWidth:cellFrame.size.width];
+    }
+    if ([lines count] != 2) {
+      cutTitle = [self fittedTitleForWidth:cellFrame.size.width - LEFT_MARGIN];
+      lines = [NSArray arrayWithObject:(cutTitle != nil) ? cutTitle : [self stringValue]];
+    }
+    [self drawNameLines:lines inFrame:cellFrame inView:controlView];
+    return;
+  }
+
+  textlength = title_rect.size.width - LEFT_MARGIN;
+  if (icon)
+    textlength -= ([icon size].width + iconTextSpacing);
+
+  [self fittedTitleForWidth:textlength];
+  size = [self titleSize];
 
   /* Straight to NSCell: the title size kept here is that of the whole
    * title, and measuring the shortened one only to throw it away is what

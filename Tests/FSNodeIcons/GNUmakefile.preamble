@@ -105,3 +105,5 @@ t_FSNDragImageMargin_TOOL_LIBS += \
 
 # Link the in-tree libraries named here, not their installed copies.
 include ../../InTreeLibraries.make
+t_FSNNamePlateCentered_TOOL_LIBS += -L../../FSNode/FSNode.framework/Versions/Current \
+                                    -lFSNode -lgnustep-gui

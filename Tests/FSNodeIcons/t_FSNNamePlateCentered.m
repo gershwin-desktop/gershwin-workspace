@@ -1,0 +1,174 @@
+/*
+ * SPDX-License-Identifier: GPL-2.0-or-later OR BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ *
+ * t_FSNNamePlateCentered.m - the plate behind a selected icon's name has
+ * as much room above the capitals as under the baseline, on one line and
+ * on two, whatever theme draws the text, and the two lines of a long name
+ * are set closer than the font's own line height.
+ */
+#import "FSNFunctions.h"
+#import "FSNIcon.h"
+#import "FSNode.h"
+#import "Testing.h"
+#import <AppKit/AppKit.h>
+
+@interface TestContainer : NSView
+@end
+
+@implementation TestContainer
+- (NSColor *)backgroundColor
+{
+  return [NSColor whiteColor];
+}
+- (BOOL)drawsSelectionInactive
+{
+  return NO;
+}
+@end
+
+/* Rows of the drawn icon, top first: where the plate is and where the
+ * white of the name is. A name in capitals has no descenders, so its white
+ * runs from the capitals' top to the baseline. */
+typedef struct {
+  NSInteger plateTop, plateBottom;
+  NSInteger textRows[2][2];
+  NSInteger lines;
+} Measure;
+
+static Measure measure(NSString *name, BOOL wraps)
+{
+  NSString *dir = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"plate-%d", (int)getpid()]];
+  NSString *path = [dir stringByAppendingPathComponent:name];
+  NSColor *sel = [FSNSelectionPlateColor(YES) colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  NSWindow *win;
+  TestContainer *box;
+  FSNIcon *icon;
+  NSBitmapImageRep *rep;
+  Measure m = {-1, -1, {{-1, -1}, {-1, -1}}, 0};
+  NSInteger x, y;
+  BOOL inText = NO;
+
+  [[NSFileManager defaultManager] createDirectoryAtPath:dir
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  [@"x" writeToFile:path atomically:NO];
+  win = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 140, 120)
+                                    styleMask:NSBorderlessWindowMask
+                                      backing:NSBackingStoreBuffered
+                                        defer:NO];
+  box = [[[TestContainer alloc] initWithFrame:NSMakeRect(0, 0, 140, 120)] autorelease];
+  [[win contentView] addSubview:box];
+  icon = [[FSNIcon alloc] initForNode:[FSNode nodeWithPath:path]
+                         nodeInfoType:FSNInfoNameType
+                         extendedType:nil
+                             iconSize:48
+                         iconPosition:NSImageAbove
+                            labelFont:[NSFont systemFontOfSize:12]
+                            textColor:[NSColor controlTextColor]
+                            gridIndex:NSNotFound
+                            dndSource:NO
+                            acceptDnd:NO
+                            slideBack:NO];
+  [box addSubview:icon];
+  [icon setWrapsLabel:wraps];
+  [icon decorate];
+  [icon setFrame:NSMakeRect(0, 0, 140, 120)];
+  [icon select];
+  [icon lockFocus];
+  [[NSColor whiteColor] set];
+  NSRectFill([icon bounds]);
+  [icon drawRect:[icon bounds]];
+  rep = [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[icon bounds]] autorelease];
+  [icon unlockFocus];
+
+  /* Below the icon image only: rows of the label. */
+  for (y = 0; y < [rep pixelsHigh]; y++) {
+    BOOL plate = NO, white = NO;
+    NSInteger left = -1, right = -1;
+
+    for (x = 0; x < [rep pixelsWide]; x++) {
+      NSColor *c =
+          [[rep colorAtX:x y:y] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+
+      if (fabs([c redComponent] - [sel redComponent]) < 0.05 &&
+          fabs([c blueComponent] - [sel blueComponent]) < 0.05) {
+        if (left < 0) {
+          left = x;
+        }
+        right = x;
+      }
+    }
+    plate = (left >= 0);
+    /* White between the plate's own edges on the row is the name's. */
+    for (x = left + 1; plate && x < right; x++) {
+      NSColor *c =
+          [[rep colorAtX:x y:y] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+
+      if ([c redComponent] > 0.85 && [c greenComponent] > 0.85 && [c blueComponent] > 0.85) {
+        white = YES;
+      }
+    }
+    if (plate) {
+      if (m.plateTop < 0) {
+        m.plateTop = y;
+      }
+      m.plateBottom = y;
+    }
+    if (white && !inText && m.lines < 2) {
+      m.textRows[m.lines][0] = y;
+      inText = YES;
+    }
+    if (inText && white) {
+      m.textRows[m.lines][1] = y;
+    }
+    if (inText && !white) {
+      inText = NO;
+      m.lines++;
+    }
+  }
+  [icon release];
+  [win release];
+  [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
+  return m;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *arp = [NSAutoreleasePool new];
+  NSFont *font;
+  Measure one, two;
+  NSInteger above, below;
+
+  [NSApplication sharedApplication];
+  font = [NSFont systemFontOfSize:12];
+
+  START_SET("one line")
+  one = measure(@"SYSTEM DISK", YES);
+  above = one.textRows[0][0] - one.plateTop;
+  below = one.plateBottom - one.textRows[0][1];
+  PASS(one.lines == 1 && one.plateTop >= 0, "a plate with one line of name on it");
+  PASS(labs(above - below) <= 1, "as much room over the capitals as under the baseline");
+  PASS(above >= 1, "the capitals do not touch the plate's top");
+  PASS(one.plateBottom - one.plateTop + 1 == (NSInteger)FSNNamePlateHeight(font),
+       "the plate is as tall as the capitals and the room around them");
+  END_SET("one line")
+
+  START_SET("two lines")
+  two = measure(@"QUARTERLY REPORT NORTHERN", YES);
+  above = two.textRows[0][0] - two.plateTop;
+  below = two.plateBottom - two.textRows[1][1];
+  PASS(two.lines == 2, "a long name on two lines");
+  PASS(labs(above - below) <= 1, "as much room over the first line as under the last");
+  PASS(two.textRows[1][0] - two.textRows[0][0] == (NSInteger)FSNWrappedLinePitch(font),
+       "the second line follows at the wrapped line pitch");
+  PASS(FSNWrappedLinePitch(font) < ceil([font defaultLineHeightForFont]),
+       "which is closer than the font's own line height");
+  PASS(two.plateTop == one.plateTop, "the plate's top stays where a one line name has it");
+  END_SET("two lines")
+
+  [arp release];
+  return 0;
+}

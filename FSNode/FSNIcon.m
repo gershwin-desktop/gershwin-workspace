@@ -263,6 +263,7 @@ static void FSNForgetForeignWindowAnswer(void)
       ASSIGN (highlightPath, [fsnodeRep highlightPathOfSize: hlightRect.size]);
 
       label = [FSNTextCell new];
+      [label setSetsNameOnPlate: YES];
       [label setFont: lfont];
       [label setTextColor: tcolor];
 
@@ -1413,9 +1414,12 @@ static const unsigned long long FSNPreviewMaxFileSize = 4ULL * 1000 * 1000;
           for (i = 0; i < count; i++)
             {
               NSRect line = [[plates objectAtIndex: i] rectValue];
+              /* The padding goes with the line, the height with the
+               * capitals the label cell centers in it. */
+              CGFloat pad = FSNNamePlatePadding (NSHeight (line));
 
-              padded[i] = NSIntersectionRect (NSInsetRect (line,
-                                               -FSNNamePlatePadding (NSHeight (line)), 0),
+              line = FSNNamePlateRect (line, [label font], [self isFlipped]);
+              padded[i] = NSIntersectionRect (NSInsetRect (line, -pad, 0),
                                               [self bounds]);
             }
           for (i = 0; i < count; i++)

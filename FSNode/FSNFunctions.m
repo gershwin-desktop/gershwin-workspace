@@ -724,7 +724,28 @@ CGFloat FSNNamePlatePadding(CGFloat lineHeight)
 
 CGFloat FSNWrappedLinePitch(NSFont *font)
 {
-  return ceil([font pointSize] * 1.2);
+  return ceil([font pointSize] * 1.15);
+}
+
+CGFloat FSNNameCapMargin(NSFont *font)
+{
+  return ceil(-[font descender]);
+}
+
+CGFloat FSNNamePlateHeight(NSFont *font)
+{
+  return 2 * FSNNameCapMargin(font) + ceil([font capHeight]);
+}
+
+NSRect FSNNamePlateRect(NSRect line, NSFont *font, BOOL flipped)
+{
+  CGFloat height = MIN(FSNNamePlateHeight(font), NSHeight(line));
+
+  if (flipped == NO) {
+    line.origin.y = NSMaxY(line) - height;
+  }
+  line.size.height = height;
+  return line;
 }
 
 NSString *FSNGroupedInteger(long long number, NSString *groupingSeparator)

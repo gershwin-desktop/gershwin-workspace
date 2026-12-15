@@ -60,6 +60,8 @@
   /* A name under an icon goes on two lines when it is too wide for one;
    * the lines last laid out, for the title and width they were for. */
   BOOL wrapsTitle;
+  /* The name of an icon, set on its plate: see -setSetsNameOnPlate:. */
+  BOOL setsNameOnPlate;
   NSString *wrappedTitle;
   CGFloat wrappedWidth;
   NSArray *wrappedLines;
@@ -92,9 +94,17 @@
 
 /* A title too wide for its frame is drawn on two lines, as
  * FSNTwoLineTitle() lays it out, rather than shortened on one; only a cell
- * without an icon wraps. */
+ * without an icon that sets its name on a plate wraps. */
 - (void)setWrapsTitle:(BOOL)flag;
 - (BOOL)wrapsTitle;
+
+/* The name of an icon: its lines are set from the top of the frame by the
+ * font's own measures, FSNNameCapMargin() above the capitals and
+ * FSNWrappedLinePitch() apart, so they sit centered on the plates the icon
+ * draws behind them (FSNNamePlateRect()) whatever the theme does with the
+ * text of other cells. Only a cell without an icon does. */
+- (void)setSetsNameOnPlate:(BOOL)flag;
+- (BOOL)setsNameOnPlate;
 
 /* The lines the title is drawn on in a frame of the given width: one, or
  * two when the cell wraps and the title does not fit. */
