@@ -72,9 +72,45 @@ fi
 # with make -j 4, and tools that compile the same shared source (e.g.
 # ../../DSStore/DSStore.m) write the same object and dependency file at
 # once, which made random tools fail to build on CI.
-if gnustep-tests --sequential $suites; then
+# The message port name server serializes lookups and registrations with a
+# lock directory that other processes wait at most two seconds for and break
+# only once it is 15 seconds old. A process that leaves it behind makes every
+# test started in those seconds fail with "Failed to lock names for
+# NSMessagePortNameServer". Note every lock held for more than a second and
+# what ran then, so a failed run names the process that held it.
+namelock="${TMPDIR:-/tmp}/GNUstepSecure$(id -u)/NSMessagePort/names/lock"
+locklog=$(mktemp)
+(
+  seen=""
+  polls=0
+  while :; do
+    held=$(ls -lid "$namelock" 2>/dev/null) || held=""
+    if [ -n "$held" ] && [ "$held" = "$seen" ]; then
+      polls=$((polls + 1))
+      if [ $polls -eq 5 ]; then
+        { echo "name lock held over 1s at $(date '+%T'): $held"; ps -ax -o pid,ppid,etime,stat,comm; } >>"$locklog"
+      fi
+    else
+      seen=$held
+      polls=0
+    fi
+    sleep 0.2
+  done
+) &
+lockwatch=$!
+
+status=0
+gnustep-tests --sequential $suites || status=$?
+kill $lockwatch 2>/dev/null || true
+if [ $status -eq 0 ]; then
+  rm -f "$locklog"
   exit 0
 fi
+if [ -s "$locklog" ]; then
+  echo "----- name server lock held by:"
+  cat "$locklog"
+fi
+rm -f "$locklog"
 awk '
   /^Testing .*\.\.\.$/ { flush(); n = 0 }
   { buf[n++] = $0 }
