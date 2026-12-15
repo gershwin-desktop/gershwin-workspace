@@ -471,10 +471,12 @@ NSColor *FSNSelectionPlateColor(BOOL active)
                           : @"inactiveHighlightedTableRowBackgroundColor")
            state: GSThemeNormalState];
 
-  /* A theme without table colors has the system's selection colors. */
+  /* A theme without table colors has the system's selection colors: the
+   * one FSNSelectionPlateTextColor() falls back to is drawn on the
+   * alternate one, which selectedControlColor is not paired with. */
   if (color == nil)
     {
-      color = active ? [NSColor selectedControlColor]
+      color = active ? [NSColor alternateSelectedControlColor]
                      : [NSColor secondarySelectedControlColor];
     }
   return color;
