@@ -5,9 +5,6 @@
  */
 
 #include <stdint.h>
-#ifndef _WIN32
-#include <X11/Xlib.h>
-#endif
 #include <GNUstepGUI/GSDisplayServer.h>
 
 #import <AppKit/AppKit.h>
@@ -50,43 +47,6 @@ LookInsideX11WindowID(NSWindow *window)
       return 0;
     }
   return (unsigned long)(uintptr_t)[server windowDevice: [window windowNumber]];
-}
-
-/* Real full screen is the window manager's: it takes the decorations
- * away, covers the menu bar and the Dock, and restores the frame
- * afterwards.  Moving the window to the screen frame at a higher level
- * leaves the title bar, menu bar and Dock on top (gnustep-media-playback). */
-static BOOL
-LookInsideRequestFullScreen(NSWindow *window, BOOL fullScreen)
-{
-#ifdef _WIN32
-  /* No X window manager to ask on Windows; the caller keeps the panel
-   * windowed. */
-  return NO;
-#else
-  GSDisplayServer *server = GSServerForWindow(window);
-  Display *dpy = (server != nil) ? (Display *)[server serverDevice] : NULL;
-  unsigned long xwindow = LookInsideX11WindowID(window);
-  XEvent event;
-
-  if (dpy == NULL || xwindow == 0)
-    {
-      return NO;
-    }
-
-  memset(&event, 0, sizeof(event));
-  event.xclient.type = ClientMessage;
-  event.xclient.window = (Window)xwindow;
-  event.xclient.message_type = XInternAtom(dpy, "_NET_WM_STATE", False);
-  event.xclient.format = 32;
-  event.xclient.data.l[0] = fullScreen ? 1 : 0;   /* _NET_WM_STATE_ADD / _REMOVE */
-  event.xclient.data.l[1] = (long)XInternAtom(dpy, "_NET_WM_STATE_FULLSCREEN", False);
-  event.xclient.data.l[3] = 1;                    /* source: application */
-  XSendEvent(dpy, DefaultRootWindow(dpy), False,
-             SubstructureRedirectMask | SubstructureNotifyMask, &event);
-  XFlush(dpy);
-  return YES;
-#endif
 }
 
 static NSButton *
@@ -396,7 +356,11 @@ ButtonWidth(NSButton *button)
 
 - (void)toggleFullScreen:(id)sender
 {
-  if (LookInsideRequestFullScreen(self, !_fullScreen))
+  /* Real full screen is the window manager's: moving the panel to the
+   * screen frame at a higher level would leave the title bar, menu bar and
+   * Dock on top (gnustep-media-playback). */
+  if ([[GWX11WindowManager sharedManager] setWindow: LookInsideX11WindowID(self)
+                                         fullScreen: !_fullScreen])
     {
       _fullScreen = !_fullScreen;
       [self updateTitleAndControls];

@@ -468,6 +468,29 @@ static void sendClientMessage(Display *dpy, Window window, Atom type, BOOL toRoo
     return YES;
 }
 
+- (BOOL)isWindowFullScreen:(unsigned long)windowID
+{
+    Display *dpy = [self openDisplay];
+
+    return dpy && windowID
+           && propertyListsAtom(dpy, (Window)windowID, "_NET_WM_STATE", "_NET_WM_STATE_FULLSCREEN");
+}
+
+- (BOOL)setWindow:(unsigned long)windowID fullScreen:(BOOL)fullScreen
+{
+    Display *dpy = [self openDisplay];
+
+    if (dpy == NULL || windowID == 0) {
+        return NO;
+    }
+    /* _NET_WM_STATE_ADD (1) or _REMOVE (0); source 1: an application asks. */
+    sendClientMessage(dpy, (Window)windowID, XInternAtom(dpy, "_NET_WM_STATE", False), YES,
+                      fullScreen ? 1 : 0,
+                      (long)XInternAtom(dpy, "_NET_WM_STATE_FULLSCREEN", False), 0, 1, 0);
+    XFlush(dpy);
+    return YES;
+}
+
 - (void)frontmostApplicationExited:(pid_t)pid
 {
     if (pid <= 0) return;
@@ -1871,6 +1894,16 @@ static GWX11WindowManager *sharedWindowManager = nil;
 }
 
 - (BOOL)activateWindowsOfApplication:(GWWindowOwnership *)app
+{
+    return NO;
+}
+
+- (BOOL)isWindowFullScreen:(unsigned long)windowID
+{
+    return NO;
+}
+
+- (BOOL)setWindow:(unsigned long)windowID fullScreen:(BOOL)fullScreen
 {
     return NO;
 }

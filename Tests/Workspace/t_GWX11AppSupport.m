@@ -132,6 +132,38 @@ static XClientMessageEvent nextClientMessage(Display *dpy, Atom type)
   return none;
 }
 
+/* Full screen is the window manager's (EWMH _NET_WM_STATE): asked for with
+   a client message to the root, read back from the window's state list. */
+static void testFullScreen(Display *dpy, GWX11WindowManager *wm, Window win)
+{
+  Atom netState = XInternAtom(dpy, "_NET_WM_STATE", False);
+  Atom fullScreen = XInternAtom(dpy, "_NET_WM_STATE_FULLSCREEN", False);
+  Atom above = XInternAtom(dpy, "_NET_WM_STATE_ABOVE", False);
+  Atom states[2] = { above, fullScreen };
+  XClientMessageEvent msg;
+
+  PASS([wm isWindowFullScreen: win] == NO, "a window with no state is not full screen");
+  XChangeProperty(dpy, win, netState, XA_ATOM, 32, PropModeReplace, (unsigned char *)states, 1);
+  XSync(dpy, False);
+  PASS([wm isWindowFullScreen: win] == NO, "another state alone is not full screen");
+  XChangeProperty(dpy, win, netState, XA_ATOM, 32, PropModeReplace, (unsigned char *)states, 2);
+  XSync(dpy, False);
+  PASS([wm isWindowFullScreen: win], "a window whose state lists full screen is full screen");
+
+  PASS([wm setWindow: win fullScreen: YES], "entering full screen is sent");
+  msg = nextClientMessage(dpy, netState);
+  PASS(msg.window == win && msg.data.l[0] == 1 && (Atom)msg.data.l[1] == fullScreen
+         && msg.data.l[3] == 1,
+       "the window manager is asked to add full screen, for an application");
+
+  PASS([wm setWindow: win fullScreen: NO], "leaving full screen is sent");
+  msg = nextClientMessage(dpy, netState);
+  PASS(msg.window == win && msg.data.l[0] == 0 && (Atom)msg.data.l[1] == fullScreen,
+       "the window manager is asked to remove full screen");
+
+  PASS([wm setWindow: 0 fullScreen: YES] == NO, "no window, nothing to ask for");
+}
+
 static void testWindowActions(Display *dpy, GWX11WindowManager *wm)
 {
   Window root = DefaultRootWindow(dpy);
@@ -176,6 +208,8 @@ static void testWindowActions(Display *dpy, GWX11WindowManager *wm)
   msg = nextClientMessage(dpy, closeAnimation);
   PASS(msg.window == plain && msg.data.l[0] == 2,
        "without a target the window manager is asked to fade the window");
+
+  testFullScreen(dpy, wm, plain);
 
   XDestroyWindow(dpy, closable);
   XDestroyWindow(dpy, plain);

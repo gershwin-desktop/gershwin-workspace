@@ -168,6 +168,16 @@ GWWindowOwnership *GWX11OwnershipForApplication(NSString *name, NSString *path,
  */
 - (BOOL)activateWindow:(unsigned long)windowID;
 
+/* Whether the window manager shows the window full screen
+ * (_NET_WM_STATE_FULLSCREEN in its EWMH state list). */
+- (BOOL)isWindowFullScreen:(unsigned long)windowID;
+
+/* Asks the window manager to show the window full screen, or to give it
+ * back its frame.  Full screen is the window manager's to make: it takes
+ * the decorations away and covers the menu bar and the Dock, which moving
+ * the window to the screen frame cannot do.  NO when nothing was sent. */
+- (BOOL)setWindow:(unsigned long)windowID fullScreen:(BOOL)fullScreen;
+
 /**
  * Activates all windows owned by a process.
  * @param pid The process ID

@@ -119,6 +119,9 @@ typedef enum {
 
 - (FSNode *)baseNode;
 - (GWViewerWindow *)win;
+/* The X window of the viewer window, as GWX11WindowManager takes it
+ * (GWNativeWindowID); 0 before it exists and on Windows. */
+- (unsigned long)nativeWindowID;
 - (void)setExtendedShownType:(id)sender;
 - (void)selectAllInViewer;
 /* A network folder shows the services found, which just changed. */

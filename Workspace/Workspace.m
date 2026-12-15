@@ -1354,6 +1354,16 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       return (win != nil) && [win validateMenuItem: anItem];
     }
 
+  if (sel_isEqual(action, @selector(toggleFullScreen:)))
+    {
+      unsigned long xwindow = [[self _frontFolderViewer] nativeWindowID];
+
+      [anItem setTitle: [[GWX11WindowManager sharedManager] isWindowFullScreen: xwindow]
+                          ? _(@"Exit Full Screen")
+                          : _(@"Enter Full Screen")];
+      return xwindow != 0;
+    }
+
   /* Settings of all windows, as in Finder: always available, checked while
    * the bar is shown. */
   if (sel_isEqual(action, @selector(togglePathBar:)))
@@ -2685,16 +2695,15 @@ static NSString *GWGoToFolderPath(NSString *typed)
     }
 }
 
+/* Full screen is the window manager's to make (see GWX11WindowManager);
+ * asking it for the opposite of what the window shows now keeps the menu
+ * right when the window manager itself left full screen. */
 - (void)toggleFullScreen:(id)sender
 {
-  NSWindow *kwin = [NSApp keyWindow];
-  
-  if (kwin && [vwrsManager hasViewerWithWindow: kwin]) {
-    GWViewerWindow *viewer = [vwrsManager viewerWithWindow: kwin];
-    if (viewer) {
-      [viewer toggleFullScreen:sender];
-    }
-  }
+  GWX11WindowManager *wm = [GWX11WindowManager sharedManager];
+  unsigned long xwindow = [[self _frontFolderViewer] nativeWindowID];
+
+  [wm setWindow: xwindow fullScreen: ![wm isWindowFullScreen: xwindow]];
 }
 
 - (void)openParentFolder:(id)sender

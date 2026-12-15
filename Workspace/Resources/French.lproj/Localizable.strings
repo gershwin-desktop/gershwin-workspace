@@ -917,6 +917,7 @@
 "Invalid URL format" = "Format d'URL invalide";
 
 "Enter Full Screen" = "Plein écran";
+"Exit Full Screen" = "Quitter le plein \u00e9cran";
 
 "Show View Options" = "Options d'affichage";
 "Hide View Options" = "Masquer les options d'affichage";
