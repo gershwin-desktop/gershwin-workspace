@@ -4575,9 +4575,9 @@ NSComparisonResult sortSubviews(id view1, id view2, void *context)
                                                   name: NSUserDefaultsDidChangeNotification
                                                 object: nil];
 
-  /* A rename waiting for the double-click interval must not start in a
-   * view that is gone. */
-  [[FSNRenameController sharedController] cancelScheduledRename];
+  /* A rename waiting for the double-click interval or open for typing
+   * must not go on in a view that is gone. */
+  [[FSNRenameController sharedController] hostWillGoAway: dsource];
 
   RELEASE (selectionModel);
   RELEASE (dsource);

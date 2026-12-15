@@ -12,6 +12,7 @@
 
 #import <Foundation/Foundation.h>
 #import <AppKit/NSTextField.h>
+#import "FSNRenameSession.h"
 
 @class FSNode;
 @class NSTextView;
@@ -32,6 +33,7 @@
 @interface FSNRenameController : NSObject
 {
   id _desktopApp;
+  FSNRenamePhase _phase;
   NSTimer *_pendingTimer;
   id _pendingRep;
   id<FSNRenameHost> _pendingHost;
@@ -39,7 +41,8 @@
   FSNode *_node;
   id<FSNRenameHost> _host;
   /* The last rename and the view its item is selected in again once the
-     rename, or its undo or redo, has gone through. */
+     rename, or its undo or redo, has gone through. The view is not
+     retained: it says when it goes away. */
   NSString *_renamedSource;
   NSString *_renamedPath;
   NSString *_selectPath;
@@ -74,6 +77,12 @@
 
 - (BOOL)isEditing;
 - (BOOL)isEditingInHost:(id<FSNRenameHost>)host;
+- (FSNRenamePhase)phase;
+
+/* Every view calls this as it goes away: a rename scheduled or open in it
+ * ends without renaming, and the item renamed last is no longer selected
+ * in it. A rename in another view is left alone. */
+- (void)hostWillGoAway:(id<FSNRenameHost>)host;
 
 /* A press anywhere else ends editing the way the reference does: with the
  * new name. Every view calls this before acting on a press. YES when an

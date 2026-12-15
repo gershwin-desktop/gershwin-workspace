@@ -89,6 +89,7 @@ FSNode_HEADER_FILES = \
          FSNSelectionIdentity.h \
          FSNRenamePolicy.h \
          FSNRenameController.h \
+         FSNRenameSession.h \
          FSNPathComponentsViewer.h \
          FSNIconPlacement.h \
          FSNMetadataProvider.h \

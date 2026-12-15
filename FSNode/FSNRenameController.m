@@ -49,6 +49,7 @@ static void showInvalidNameAlert(NSString *newName)
 - (void)fileSystemDidChange:(NSNotification *)notification;
 - (void)selectRenamedItem;
 - (void)renameVolume:(FSNode *)node toEditedText:(NSString *)text;
+- (void)takeEvent:(FSNRenameEvent)event;
 @end
 
 @implementation FSNRenameController
@@ -85,13 +86,15 @@ static void showInvalidNameAlert(NSString *newName)
   RELEASE(_renamedSource);
   RELEASE(_renamedPath);
   RELEASE(_selectPath);
-  RELEASE(_renamedHost);
   [super dealloc];
 }
 
 - (void)scheduleRenameOfRep:(id)rep inHost:(id<FSNRenameHost>)host
 {
   [self cancelScheduledRename];
+  [self takeEvent: FSNRenameEventSchedule];
+  if (_phase != FSNRenameScheduled)
+    return;
   ASSIGN(_pendingRep, rep);
   _pendingHost = host;
   /* The reference waits the double-click interval: a second click within
@@ -116,6 +119,7 @@ static void showInvalidNameAlert(NSString *newName)
   DESTROY(_pendingTimer);
   DESTROY(_pendingRep);
   _pendingHost = nil;
+  [self takeEvent: FSNRenameEventCancel];
 }
 
 - (BOOL)canRenameNode:(FSNode *)node
@@ -138,6 +142,9 @@ static void showInvalidNameAlert(NSString *newName)
 
   [self cancelScheduledRename];
   [self commitActiveEditing];
+  /* The alerts of the last rename may still be up. */
+  if (_phase != FSNRenameIdle)
+    return NO;
 
   editor = [host nameEditorForRenamingRep: rep];
   if (editor == nil || [editor window] == nil || [editor respondsToSelector: @selector(node)] == NO)
@@ -149,6 +156,7 @@ static void showInvalidNameAlert(NSString *newName)
   ASSIGN(_editor, editor);
   ASSIGN(_node, node);
   _host = host;
+  [self takeEvent: FSNRenameEventBegin];
 
   /* While editing, the name sits in a text field of the theme, as in the
      reference, wherever it is shown. */
@@ -192,17 +200,40 @@ static void showInvalidNameAlert(NSString *newName)
 
 - (BOOL)isEditing
 {
-  return (_editor != nil);
+  return (_phase == FSNRenameEditing);
 }
 
 - (BOOL)isEditingInHost:(id<FSNRenameHost>)host
 {
-  return (_editor != nil && _host == host);
+  return (_phase == FSNRenameEditing && _host == host);
+}
+
+- (FSNRenamePhase)phase
+{
+  return _phase;
+}
+
+- (void)hostWillGoAway:(id<FSNRenameHost>)host
+{
+  if (_phase == FSNRenameScheduled && _pendingHost == host)
+    [self cancelScheduledRename];
+  /* The view is being freed: its editor is put back, but nothing is asked
+     of the view itself. */
+  if (_phase == FSNRenameEditing && _host == host)
+    {
+      [self endSession];
+      [self takeEvent: FSNRenameEventEndKeeping];
+    }
+  if (_renamedHost == host)
+    {
+      _renamedHost = nil;
+      DESTROY(_selectPath);
+    }
 }
 
 - (BOOL)commitActiveEditing
 {
-  BOOL editing = (_editor != nil);
+  BOOL editing = (_phase == FSNRenameEditing);
 
   [self finishEditingCommitting: YES];
   return editing;
@@ -363,7 +394,7 @@ doCommandBySelector:(SEL)command
   /* The reference keeps the renamed item selected, also through Undo. */
   ASSIGN(_renamedSource, [opinfo objectForKey: @"source"]);
   ASSIGN(_renamedPath, [opinfo objectForKey: @"destination"]);
-  ASSIGN(_renamedHost, _committingHost);
+  _renamedHost = _committingHost;
   [_desktopApp performFileOperation: opinfo];
 }
 
@@ -376,11 +407,15 @@ doCommandBySelector:(SEL)command
   id rep = AUTORELEASE(RETAIN(_pendingRep));
   id<FSNRenameHost> host = _pendingHost;
 
-  DESTROY(_pendingTimer);
-  DESTROY(_pendingRep);
-  _pendingHost = nil;
-  if (rep != nil && host != nil)
-    [self beginRenameOfRep: rep inHost: host];
+  if (_phase != FSNRenameScheduled || timer != _pendingTimer)
+    return;
+  [self cancelScheduledRename];
+  [self beginRenameOfRep: rep inHost: host];
+}
+
+- (void)takeEvent:(FSNRenameEvent)event
+{
+  _phase = FSNRenamePhaseAfterEvent(_phase, event);
 }
 
 /* A disk's name is its label, not a file name: no extension is kept or
@@ -459,7 +494,7 @@ doCommandBySelector:(SEL)command
   NSView *view = [editor superview];
   NSString *text;
 
-  if (editor == nil)
+  if (_phase != FSNRenameEditing)
     return;
 
   if ([editor currentEditor] != nil)
@@ -468,6 +503,8 @@ doCommandBySelector:(SEL)command
 
   /* The session is over before the field editor goes: taking it away
      reports the end of editing, which must not come back as a commit. */
+  [self takeEvent: (commit && node != nil) ? FSNRenameEventEndCommitting
+                                           : FSNRenameEventEndKeeping];
   [self endSession];
   [editor abortEditing];
   [host stopRepNameEditing];
@@ -475,11 +512,12 @@ doCommandBySelector:(SEL)command
   if (view != nil && [view window] != nil && [[view window] firstResponder] != view)
     [[view window] makeFirstResponder: view];
 
-  if (commit && node != nil)
+  if (_phase == FSNRenameCommitting)
     {
       _committingHost = host;
       [self renameNode: node toEditedText: text];
       _committingHost = nil;
+      [self takeEvent: FSNRenameEventApplied];
     }
 }
 

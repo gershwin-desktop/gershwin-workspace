@@ -58,6 +58,9 @@ static id<FSNPreviewProvider> previewProvider = nil;
 {
   NSUInteger i;
 
+  /* A rename waiting for the double-click interval or open for typing
+   * must not go on in a view that is gone. */
+  [[FSNRenameController sharedController] hostWillGoAway: self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   /* Do NOT clear scroller target/action here — the scroller is a subview
    * of the parent NSScrollView and may already be deallocated by the time

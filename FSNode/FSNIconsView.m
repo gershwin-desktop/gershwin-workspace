@@ -105,6 +105,9 @@ const int FSNMaxLabelTextSize = 16;
 
 - (void)dealloc
 {
+  /* A rename waiting for the double-click interval or open for typing
+   * must not go on in a view that is gone. */
+  [[FSNRenameController sharedController] hostWillGoAway: self];
   RELEASE (_selectionIdentities);
   [[FSNIconLoader sharedLoader] cancelClient: self];
   [[NSNotificationCenter defaultCenter] removeObserver: self
