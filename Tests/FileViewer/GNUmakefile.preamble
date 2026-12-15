@@ -112,6 +112,11 @@ t_GWViewerToolbarModel_TOOL_LIBS += -lgnustep-gui
 t_GWViewerIconsViewResize_INCLUDE_DIRS += -I../../Workspace/Desktop
 t_GWViewerIconsViewResize_TOOL_LIBS += -lFSNode -lgnustep-gui
 
+# t_GWViewerIconsViewNoHScroll drives the same view through a live resize
+# and watches its scrollers.
+t_GWViewerIconsViewNoHScroll_INCLUDE_DIRS += -I../../Workspace/Desktop
+t_GWViewerIconsViewNoHScroll_TOOL_LIBS += -lFSNode -lgnustep-gui
+
 # t_GWSpatialScrollResize includes the spatial icon view and its scroll view
 # and drives them together, like t_GWViewerIconsViewResize.
 t_GWSpatialScrollResize_INCLUDE_DIRS += -I../../Workspace/Desktop

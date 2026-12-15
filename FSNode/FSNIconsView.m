@@ -656,8 +656,12 @@ compareForArrangement(FSNIcon *a, FSNIcon *b, void *context)
     CGFloat maxX = _contentExtent.width + X_MARGIN;
     /* Snap trivial overflow so a few pixels of grid rounding don't add a
      * horizontal scrollbar; keep the natural width for content genuinely
-     * outside the visible area (off-screen manual positions). */
-    if (maxX - X_MARGIN <= visibleWidth)
+     * outside the visible area (off-screen manual positions).  Icon frames
+     * are whole units and the visible width need not be: at a fractional
+     * scale factor the last column ends a fraction past it.  Read as "does
+     * not fit", that fraction brought up the horizontal scroller on every
+     * other step of a live resize. */
+    if (maxX - X_MARGIN < visibleWidth + 1.0)
       {
         /* The frame is made integral below, so handing over the visible
            width unrounded would round UP and leave the view a fraction
