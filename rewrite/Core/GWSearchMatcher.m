@@ -106,11 +106,11 @@ static NSString *KindOf(NSString *path, const struct stat *st)
 
 static NSDate *CreationDate(const struct stat *st)
 {
-#if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__OpenBSD__) || defined(__DragonFly__)
+#if defined(__FreeBSD__) || defined(__NetBSD__) || defined(__DragonFly__)
   return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)st->st_birthtime];
 #else
-  /* Linux keeps the birth time behind statx only; the change time is the
-   * closest the plain stat offers. */
+  /* Linux keeps the birth time behind statx only, and OpenBSD's stat has
+   * no public birth time; the change time is the closest they offer. */
   return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)st->st_ctime];
 #endif
 }
