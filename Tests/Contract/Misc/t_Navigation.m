@@ -206,7 +206,30 @@ int main(void)
     first = MSPlain([client.app menuItemsUnder: @"Go > Recent Folders"]);
     PASS([[first valueForKey: WTPMenuPath] containsObject: wanted],
          "Q-B-0096 an opened folder is offered under Recent Folders")
+    /* The window that takes the key is open before the folder goes: opening
+     * a folder rebuilds the list at once. */
+    MSOpen(client, root, YES, &win);
     [fm removeItemAtPath: sub error: NULL];
+    /* A key equivalent that matches no item walks every menu, the Recent
+     * Folders submenu too, whose list shrinks there now that the folder is
+     * gone; the walk must not run past the shortened list. */
+    {
+      BOOL answered = NO;
+
+      NS_DURING
+        {
+          answered = [WTPClient succeeded: [client.app typeKeys: @"{cmd+ctrl+alt+q}" inWindow: win]]
+            && [client waitUntilIdle: 10.0];
+        }
+      NS_HANDLER
+        {
+          answered = NO;
+        }
+      NS_ENDHANDLER
+      PASS(answered, "Q-B-0096 a key equivalent after a recent folder was deleted is handled")
+      [client.app closeWindow: win];
+      [client waitUntilIdle: 30.0];
+    }
     first = MSPlain([client.app menuItemsUnder: @"Go > Recent Folders"]);
     second = MSPlain([client.app menuItemsUnder: @"Go > Recent Folders"]);
     PASS(![[first valueForKey: WTPMenuPath] containsObject: wanted],

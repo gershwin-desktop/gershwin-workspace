@@ -36,10 +36,15 @@ static const NSUInteger RecentFoldersLimit = 10;
 - (void)attachToMenu:(NSMenu *)menu
 {
   _menu = menu;
-  /* GNUstep's NSMenuDelegate marks every method required, so the class
-   * does not adopt the protocol; the menu only asks menuNeedsUpdate:. */
-  [menu setDelegate:(id<NSMenuDelegate>)self];
-  [self menuNeedsUpdate:menu];
+  /* The Go menu, not the list itself, asks for the update: GNUstep's
+   * -performKeyEquivalent: counts a menu's items before it lets the
+   * delegate update that menu, so a list that shrinks there (Q-B-0096)
+   * would be walked past its end.  The Go menu keeps its count, and the
+   * list is current before the walk or the eye reaches it.  GNUstep's
+   * NSMenuDelegate marks every method required, so the class does not
+   * adopt the protocol; the menu only asks menuNeedsUpdate:. */
+  [[menu supermenu] setDelegate:(id<NSMenuDelegate>)self];
+  [self rebuild];
 }
 
 - (void)noteFolder:(NSString *)path
@@ -54,17 +59,23 @@ static const NSUInteger RecentFoldersLimit = 10;
     [paths removeLastObject];
   }
   [self storePaths:paths];
-  [self menuNeedsUpdate:_menu];
+  [self rebuild];
 }
 
 - (void)clear
 {
   [self storePaths:@[]];
-  [self menuNeedsUpdate:_menu];
+  [self rebuild];
 }
 
-- (void)menuNeedsUpdate:(NSMenu *)menu
+- (void)menuNeedsUpdate:(NSMenu *)goMenu
 {
+  [self rebuild];
+}
+
+- (void)rebuild
+{
+  NSMenu *menu = _menu;
   if (menu == nil) {
     return;
   }
