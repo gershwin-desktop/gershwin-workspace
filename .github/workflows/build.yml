@@ -42,6 +42,9 @@ env:
   #   - the sibling apps        -> not needed to build corelibs + workspace
   # Everything else (libdispatch, libobjc2, tools-make, libs-base/gui/back,
   # gershwin-system, gershwin-components, gershwin-assets) is still cloned.
+  # On the rewrite branch gershwin-windowmanager is cloned as well: the
+  # contract suites drive menus, key windows and modal panels, which need a
+  # window manager.
   # NOTE: gershwin-systempreferences is deliberately NOT skipped.  The
   # workspace MDIndexing prefPane links the PreferencePanes framework it
   # installs; without it <PreferencePanes/PreferencePanes.h> is not found and
@@ -52,7 +55,6 @@ env:
     gershwin-eau-theme
     gershwin-terminal
     gershwin-textedit
-    gershwin-windowmanager
 
 jobs:
   rewrite-guard:
@@ -189,6 +191,32 @@ jobs:
           path: multihead-logs
           if-no-files-found: ignore
 
+      - name: Build the window manager for the contract suites
+        working-directory: gershwin-developer
+        run: make windowmanager
+
+      - name: Contract suites against the old app
+        # Tests/Contract drives the installed Workspace over its test
+        # protocol, one fresh application per suite; see
+        # gershwin-workspace/Tests/run-contract.sh.  The suites change files
+        # in the home directory, so they run as a scratch account.
+        run: |
+          pacman -S --noconfirm xdotool xorg-xwininfo xorg-xprop unzip dbus
+          useradd -m -d /home/contract contract
+          touch /home/contract/.contract-scratch
+          mkdir -p "$GITHUB_WORKSPACE/contract-logs"
+          chmod a+rwx "$GITHUB_WORKSPACE/contract-logs"
+          runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs" \
+            sh gershwin-workspace/Tests/run-contract.sh
+
+      - name: Upload contract logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-logs-archlinux-x86_64
+          path: contract-logs
+          if-no-files-found: ignore
+
   build-debian-x86_64:
     name: Debian x86_64
     runs-on: ubuntu-latest
@@ -262,6 +290,32 @@ jobs:
         with:
           name: multihead-logs-debian-x86_64
           path: multihead-logs
+          if-no-files-found: ignore
+
+      - name: Build the window manager for the contract suites
+        working-directory: gershwin-developer
+        run: make windowmanager
+
+      - name: Contract suites against the old app
+        # Tests/Contract drives the installed Workspace over its test
+        # protocol, one fresh application per suite; see
+        # gershwin-workspace/Tests/run-contract.sh.  The suites change files
+        # in the home directory, so they run as a scratch account.
+        run: |
+          apt-get -y install xdotool x11-utils unzip dbus
+          useradd -m -d /home/contract contract
+          touch /home/contract/.contract-scratch
+          mkdir -p "$GITHUB_WORKSPACE/contract-logs"
+          chmod a+rwx "$GITHUB_WORKSPACE/contract-logs"
+          runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs" \
+            sh gershwin-workspace/Tests/run-contract.sh
+
+      - name: Upload contract logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-logs-debian-x86_64
+          path: contract-logs
           if-no-files-found: ignore
 
   build-openbsd-78-amd64:
