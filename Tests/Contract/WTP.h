@@ -37,6 +37,8 @@
 /* Keys of every answer. */
 #define WTPKeyOK @"ok"
 #define WTPKeyError @"error"
+#define WTPKeyWindow @"window"   /* -openFolder:newBrowser: window number */
+#define WTPKeyEnabled @"enabled" /* -performMenuItem: validation result */
 
 /* Window description keys (-windows). */
 #define WTPWindowNumber @"number"         /* NSNumber */

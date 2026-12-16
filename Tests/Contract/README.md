@@ -1,0 +1,43 @@
+# Contract tests
+
+Black-box tests that drive a running Workspace through the Workspace Test
+Protocol (`WTP.h`, `Documentation/rewrite/PLAN.md` section 4.2).  The same
+test runs against the current application and the rewrite.
+
+The application vends the protocol under the Distributed Objects name
+`WorkspaceTestProtocol`, only when started with `-d`.  A test that finds no
+application on that name skips, so a normal `gnustep-tests` run stays green.
+
+## Running against a live application
+
+1. Start the application with `-d` on a display of your own (never a
+   user's desktop), with a scratch HOME.  Distributed Objects names are per
+   user, so a second user's session does not collide with the first:
+
+       . /System/Library/Makefiles/GNUstep.sh
+       export HOME=/tmp/wtp-home DISPLAY=:77
+       mkdir -p $HOME
+       Xvfb :77 -screen 0 1024x768x24 -nolisten tcp &
+       dbus-run-session -- Workspace.app/Workspace -d &
+
+2. In the same environment (same user, same GNUstep setup) run a suite:
+
+       cd Tests
+       gnustep-tests Contract/Smoke/t_WTPSmoke.m
+
+   or all contract tests with `gnustep-tests Contract`.
+
+Tests create their fixtures under `$TMPDIR` and remove them again.
+
+## Layout
+
+- `WTP.h` - the protocol; the one thing both applications implement.
+- `WTPClient.h/.m` - connects with a timeout and has typed helpers
+  (`windowForPath:`, `itemNamed:inWindow:`, ...).  It names no class of
+  either application.
+- `Smoke/` - the first scenario: open a folder, select, switch view,
+  Cut and undim, full screen enabled, close.
+
+New tests go in `Tests/Contract/<Area>/` with a `GNUmakefile.preamble`
+copied from `Smoke/` and an empty `TestInfo` marker.  Never edit the
+generated `GNUmakefile`.

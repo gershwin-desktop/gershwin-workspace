@@ -47,6 +47,7 @@
 
 /* Forward declaration of UI testing enable function */
 extern void WorkspaceUITestingSetEnabled(BOOL enabled);
+extern void WTPStartServer(void);
 
 int main(int argc, char **argv, char **env)
 {
@@ -108,6 +109,7 @@ int main(int argc, char **argv, char **env)
   /* Enable UI testing if debug mode is enabled */
   if (debugMode) {
     WorkspaceUITestingSetEnabled(YES);
+    WTPStartServer();
   }
   
 	NSApplication *app = [NSApplication sharedApplication];
