@@ -1,0 +1,949 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ *
+ * Written from the stat(2), statx(2), statvfs(3), fts(3), chmod(2),
+ * chflags(2), ioctl_iflags(2), xattr(7) and extattr(2) manuals.
+ */
+
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+/* statx(2) and its birth time are GNU extensions. */
+#define _GNU_SOURCE
+#endif
+
+#import "GWItemInfo.h"
+#import "GWCollectionRules.h"
+#import "GWDSStore.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <fts.h>
+#include <grp.h>
+#include <limits.h>
+#include <pwd.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/types.h>
+#include <unistd.h>
+#if defined(__linux__)
+#include <linux/fs.h>
+#include <mntent.h>
+#include <sys/ioctl.h>
+#include <sys/sysmacros.h>
+#include <sys/xattr.h>
+#else
+#include <sys/mount.h>
+#include <sys/param.h>
+#endif
+#if defined(__FreeBSD__)
+#include <sys/extattr.h>
+#endif
+
+#if defined(__linux__)
+#define GW_TIME(st, field) ((st).st_##field##tim)
+#else
+#define GW_TIME(st, field) ((st).st_##field##timespec)
+#endif
+
+/* Where the platform keeps user extended attributes at all. */
+#if defined(__linux__) || defined(__FreeBSD__)
+#define GW_HAVE_XATTR 1
+#endif
+
+static NSString *const FinderInfoAttribute = @"com.apple.FinderInfo";
+static NSString *const CommentAttribute = @"com.apple.metadata:kMDItemFinderComment";
+static NSString *const CommentRecordCode = @"cmmt";
+
+enum {
+  FinderInfoLength = 32,
+  FinderFlagsOffset = 8,
+  FinderFlagLabelMask = 0x000E,
+  FinderFlagNameLocked = 0x1000,
+  FinderFlagAlias = 0x8000
+};
+
+#pragma mark - Extended attributes
+
+static NSData *ReadAttribute(NSString *path, NSString *name)
+{
+#if defined(__linux__)
+  const char *key = [[@"user." stringByAppendingString:name] UTF8String];
+  ssize_t length = lgetxattr([path fileSystemRepresentation], key, NULL, 0);
+  if (length <= 0) {
+    return nil;
+  }
+  NSMutableData *data = [NSMutableData dataWithLength:(NSUInteger)length];
+  length = lgetxattr([path fileSystemRepresentation], key, [data mutableBytes], [data length]);
+  if (length < 0) {
+    return nil;
+  }
+  [data setLength:(NSUInteger)length];
+  return data;
+#elif defined(__FreeBSD__)
+  const char *key = [name UTF8String];
+  ssize_t length =
+      extattr_get_link([path fileSystemRepresentation], EXTATTR_NAMESPACE_USER, key, NULL, 0);
+  if (length <= 0) {
+    return nil;
+  }
+  NSMutableData *data = [NSMutableData dataWithLength:(NSUInteger)length];
+  length = extattr_get_link([path fileSystemRepresentation], EXTATTR_NAMESPACE_USER, key,
+                            [data mutableBytes], [data length]);
+  if (length < 0) {
+    return nil;
+  }
+  [data setLength:(NSUInteger)length];
+  return data;
+#else
+  return nil;
+#endif
+}
+
+/* data nil removes the attribute; a missing one is no failure then. */
+static int WriteAttribute(NSString *path, NSString *name, NSData *data)
+{
+#if defined(__linux__)
+  const char *key = [[@"user." stringByAppendingString:name] UTF8String];
+  if (data == nil) {
+    if (lremovexattr([path fileSystemRepresentation], key) != 0 && errno != ENODATA) {
+      return errno;
+    }
+    return 0;
+  }
+  return lsetxattr([path fileSystemRepresentation], key, [data bytes], [data length], 0) == 0
+             ? 0
+             : errno;
+#elif defined(__FreeBSD__)
+  const char *key = [name UTF8String];
+  if (data == nil) {
+    if (extattr_delete_link([path fileSystemRepresentation], EXTATTR_NAMESPACE_USER, key) != 0 &&
+        errno != ENOATTR) {
+      return errno;
+    }
+    return 0;
+  }
+  return extattr_set_link([path fileSystemRepresentation], EXTATTR_NAMESPACE_USER, key,
+                          [data bytes], [data length]) >= 0
+             ? 0
+             : errno;
+#else
+  return ENOTSUP;
+#endif
+}
+
+static NSString *ErrorText(int code)
+{
+  return code != 0 ? [NSString stringWithUTF8String:strerror(code)] : nil;
+}
+
+#pragma mark - Functions
+
+NSString *GWAccessTitle(GWAccess access)
+{
+  switch (access) {
+    case GWAccessReadWrite:
+      return @"Read & Write";
+    case GWAccessReadOnly:
+      return @"Read only";
+    case GWAccessWriteOnly:
+      return @"Write only (Drop Box)";
+    case GWAccessNone:
+      break;
+  }
+  return @"No Access";
+}
+
+static unsigned ClassShift(GWAccessClass accessClass)
+{
+  return accessClass == GWAccessClassOwner ? 6 : (accessClass == GWAccessClassGroup ? 3 : 0);
+}
+
+GWAccess GWAccessFromMode(unsigned mode, GWAccessClass accessClass)
+{
+  unsigned bits = (mode >> ClassShift(accessClass)) & 7;
+  BOOL read = (bits & 4) != 0;
+  BOOL write = (bits & 2) != 0;
+  if (read && write) {
+    return GWAccessReadWrite;
+  }
+  if (read) {
+    return GWAccessReadOnly;
+  }
+  return write ? GWAccessWriteOnly : GWAccessNone;
+}
+
+unsigned GWModeSettingAccess(unsigned mode, GWAccessClass accessClass, GWAccess access, BOOL folder)
+{
+  unsigned shift = ClassShift(accessClass);
+  unsigned bits = (mode >> shift) & 7;
+  BOOL read = access == GWAccessReadOnly || access == GWAccessReadWrite;
+  BOOL write = access == GWAccessWriteOnly || access == GWAccessReadWrite;
+  bits = (bits & 1) | (read ? 4 : 0) | (write ? 2 : 0);
+  if (folder) {
+    /* A folder is entered by whoever may read it, and a drop box must
+     * still be entered to receive what is dropped into it. */
+    bits = (bits & 6) | ((read || write) ? 1 : 0);
+  }
+  return (mode & ~(7u << shift)) | (bits << shift);
+}
+
+BOOL GWParseOctalMode(NSString *text, unsigned *mode)
+{
+  NSString *digits = [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+  NSUInteger length = [digits length];
+  if (length < 3 || length > 4) {
+    return NO;
+  }
+  unsigned value = 0;
+  for (NSUInteger i = 0; i < length; i++) {
+    unichar c = [digits characterAtIndex:i];
+    if (c < '0' || c > '7') {
+      return NO;
+    }
+    value = value * 8 + (unsigned)(c - '0');
+  }
+  if (mode != NULL) {
+    *mode = value;
+  }
+  return YES;
+}
+
+NSString *GWOctalModeText(unsigned mode)
+{
+  return [NSString stringWithFormat:@"%04o", mode & 07777];
+}
+
+NSString *GWVolumeFormatName(NSString *fileSystemType)
+{
+  /* Systems name some formats differently; both spellings map to one
+   * name, and a format nobody would recognize is not shown at all. */
+  static NSDictionary *names;
+  if (names == nil) {
+    names = @{
+      @"vfat" : @"MS-DOS (FAT)",
+      @"msdos" : @"MS-DOS (FAT)",
+      @"msdosfs" : @"MS-DOS (FAT)",
+      @"exfat" : @"ExFAT",
+      @"ntfs" : @"Windows NT File System (NTFS)",
+      @"ntfs3" : @"Windows NT File System (NTFS)",
+      @"iso9660" : @"ISO 9660",
+      @"cd9660" : @"ISO 9660",
+      @"udf" : @"Universal Disk Format (UDF)",
+      @"hfs" : @"HFS",
+      @"hfsplus" : @"HFS Plus",
+      @"apfs" : @"APFS",
+      @"ext2" : @"Linux Ext2",
+      @"ext3" : @"Linux Ext3",
+      @"ext4" : @"Linux Ext4",
+      @"btrfs" : @"Btrfs",
+      @"xfs" : @"XFS",
+      @"zfs" : @"ZFS",
+      @"ufs" : @"UNIX File System (UFS)",
+      @"ffs" : @"UNIX File System (UFS)",
+      @"nfs" : @"Network File System (NFS)",
+      @"nfs4" : @"Network File System (NFS)",
+      @"cifs" : @"Windows File Sharing (SMB)",
+      @"smbfs" : @"Windows File Sharing (SMB)",
+      @"tmpfs" : @"Memory (tmpfs)"
+    };
+  }
+  if (fileSystemType == nil) {
+    return nil;
+  }
+  return [names objectForKey:[fileSystemType lowercaseString]];
+}
+
+NSString *GWGroupedNumber(unsigned long long value)
+{
+  NSString *digits = [NSString stringWithFormat:@"%llu", value];
+  NSMutableString *grouped = [NSMutableString string];
+  NSUInteger length = [digits length];
+  for (NSUInteger i = 0; i < length; i++) {
+    if (i > 0 && (length - i) % 3 == 0) {
+      [grouped appendString:@","];
+    }
+    [grouped appendFormat:@"%C", [digits characterAtIndex:i]];
+  }
+  return grouped;
+}
+
+NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes)
+{
+  return [NSString stringWithFormat:@"%@ on disk (%@ %@)", GWSizeText(onDisk),
+                                    GWGroupedNumber(bytes), bytes == 1 ? @"byte" : @"bytes"];
+}
+
+static NSString *DateText(NSDate *date, NSDateFormatterStyle style)
+{
+  if (date == nil) {
+    return @"";
+  }
+  NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+  [formatter setFormatterBehavior:NSDateFormatterBehavior10_4];
+  [formatter setDateStyle:style];
+  [formatter setTimeStyle:style == NSDateFormatterLongStyle ? NSDateFormatterShortStyle : style];
+  return [formatter stringFromDate:date];
+}
+
+static NSDate *DateFromSpec(struct timespec spec)
+{
+  return [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)spec.tv_sec +
+                                               (NSTimeInterval)spec.tv_nsec / 1e9];
+}
+
+#pragma mark - Locking
+
+/* The item opened for a flag change: never through a link, and without
+ * blocking on a device or a FIFO. */
+static int OpenForFlags(NSString *path)
+{
+  return open([path fileSystemRepresentation], O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+}
+
+/* -1 when the file system has no immutable flag to read. */
+static int ReadLocked(NSString *path, const struct stat *st)
+{
+#if defined(__linux__)
+  if (S_ISLNK(st->st_mode)) {
+    return -1;
+  }
+  int fd = OpenForFlags(path);
+  if (fd < 0) {
+    return -1;
+  }
+  int flags = 0;
+  int result = ioctl(fd, FS_IOC_GETFLAGS, &flags);
+  close(fd);
+  if (result != 0) {
+    return -1;
+  }
+  return (flags & FS_IMMUTABLE_FL) != 0 ? 1 : 0;
+#elif defined(UF_IMMUTABLE)
+  return (st->st_flags & UF_IMMUTABLE) != 0 ? 1 : 0;
+#else
+  return -1;
+#endif
+}
+
+/* Changes the flag on an open descriptor; 0 or an errno value. */
+static int SetLockedOnDescriptor(int fd, BOOL locked)
+{
+#if defined(__linux__)
+  int flags = 0;
+  if (ioctl(fd, FS_IOC_GETFLAGS, &flags) != 0) {
+    return errno;
+  }
+  flags = locked ? (flags | FS_IMMUTABLE_FL) : (flags & ~FS_IMMUTABLE_FL);
+  return ioctl(fd, FS_IOC_SETFLAGS, &flags) == 0 ? 0 : errno;
+#elif defined(UF_IMMUTABLE)
+  struct stat st;
+  if (fstat(fd, &st) != 0) {
+    return errno;
+  }
+  unsigned long flags = locked ? (st.st_flags | UF_IMMUTABLE) : (st.st_flags & ~UF_IMMUTABLE);
+  return fchflags(fd, flags) == 0 ? 0 : errno;
+#else
+  return ENOTSUP;
+#endif
+}
+
+#pragma mark - The model
+
+@implementation GWItemInfo {
+  struct stat _stat;
+  NSData *_finderInfo;
+  NSString *_linkTarget;
+  NSDate *_accessDate;
+  NSDate *_changeDate;
+}
+
++ (instancetype)infoForPath:(NSString *)path
+{
+  struct stat st;
+  if (path == nil || lstat([path fileSystemRepresentation], &st) != 0) {
+    return nil;
+  }
+  return [[self alloc] initWithPath:path stat:&st];
+}
+
+- (instancetype)initWithPath:(NSString *)path stat:(const struct stat *)st
+{
+  self = [super init];
+  if (self == nil) {
+    return nil;
+  }
+  _path = [path copy];
+  _name = [[path lastPathComponent] copy];
+  _stat = *st;
+  _isFolder = S_ISDIR(st->st_mode);
+  _isSymbolicLink = S_ISLNK(st->st_mode);
+  _size = (unsigned long long)st->st_size;
+  _sizeOnDisk = (unsigned long long)st->st_blocks * 512;
+  _mode = (unsigned)(st->st_mode & 07777);
+  _modificationDate = DateFromSpec(GW_TIME(*st, m));
+  _accessDate = DateFromSpec(GW_TIME(*st, a));
+  _changeDate = DateFromSpec(GW_TIME(*st, c));
+  [self readBirthTime];
+  [self readFinderInformation];
+  [self readVolume];
+  [self readOwnership];
+  [self readKind];
+  int locked = ReadLocked(path, st);
+  _lockingSupported = locked >= 0;
+  _locked = locked > 0;
+  return self;
+}
+
+- (void)readBirthTime
+{
+#if defined(__linux__) && defined(STATX_BTIME)
+  struct statx sx;
+  if (statx(AT_FDCWD, [_path fileSystemRepresentation], AT_SYMLINK_NOFOLLOW, STATX_BTIME, &sx) ==
+          0 &&
+      (sx.stx_mask & STATX_BTIME) != 0) {
+    _creationDate =
+        [NSDate dateWithTimeIntervalSince1970:(NSTimeInterval)sx.stx_btime.tv_sec +
+                                              (NSTimeInterval)sx.stx_btime.tv_nsec / 1e9];
+  }
+#elif defined(__FreeBSD__) || defined(__NetBSD__)
+  /* A file system that keeps no birth time reports zero or less. */
+  if (_stat.st_birthtimespec.tv_sec > 0) {
+    _creationDate = DateFromSpec(_stat.st_birthtimespec);
+  }
+#endif
+}
+
+- (void)readFinderInformation
+{
+  if (_isSymbolicLink) {
+    char buffer[PATH_MAX];
+    ssize_t length = readlink([_path fileSystemRepresentation], buffer, sizeof(buffer));
+    /* A target that fills the buffer may have been cut: refused, not
+     * shown truncated. */
+    if (length >= 0 && (size_t)length < sizeof(buffer)) {
+      _linkTarget =
+          [[NSFileManager defaultManager] stringWithFileSystemRepresentation:buffer
+                                                                      length:(NSUInteger)length];
+    }
+    _originalPath = _linkTarget;
+  }
+  _finderInfo = _isSymbolicLink ? nil : ReadAttribute(_path, FinderInfoAttribute);
+  unsigned flags = [self finderFlags];
+  _label = (GWLabel)((flags & FinderFlagLabelMask) >> 1);
+  _extensionHidden = (flags & GWFinderFlagHiddenExtensionBit) != 0;
+  _stationery = !_isFolder && (flags & GWFinderFlagStationeryBit) != 0;
+  _isAlias = _isSymbolicLink || (!_isFolder && (flags & FinderFlagAlias) != 0);
+  NSData *comment = _isSymbolicLink ? nil : ReadAttribute(_path, CommentAttribute);
+  _comment = [[self class] commentFromData:comment] ?: @"";
+}
+
+- (unsigned)finderFlags
+{
+  if ([_finderInfo length] < FinderFlagsOffset + 2) {
+    return 0;
+  }
+  const unsigned char *bytes = [_finderInfo bytes];
+  return ((unsigned)bytes[FinderFlagsOffset] << 8) | bytes[FinderFlagsOffset + 1];
+}
+
+/* The comment is stored as a property list holding one string; plain
+ * UTF-8 from other tools is read as well. */
++ (NSString *)commentFromData:(NSData *)data
+{
+  if ([data length] == 0) {
+    return nil;
+  }
+  if ([data length] >= 8 && memcmp([data bytes], "bplist00", 8) == 0) {
+    id plist = [NSPropertyListSerialization propertyListWithData:data
+                                                         options:NSPropertyListImmutable
+                                                          format:NULL
+                                                           error:NULL];
+    if ([plist isKindOfClass:[NSString class]]) {
+      return plist;
+    }
+  }
+  return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+}
+
+- (void)readVolume
+{
+  NSString *parent = [_path stringByDeletingLastPathComponent];
+  struct stat parentStat;
+  _isVolumeRoot = [_path isEqualToString:@"/"] ||
+                  (_isFolder && lstat([parent fileSystemRepresentation], &parentStat) == 0 &&
+                   parentStat.st_dev != _stat.st_dev);
+  _displayName = [_path isEqualToString:@"/"] ? @"System Disk" : _name;
+  if (!_isVolumeRoot) {
+    return;
+  }
+  struct statvfs vfs;
+  if (statvfs([_path fileSystemRepresentation], &vfs) == 0) {
+    unsigned long long unit = vfs.f_frsize > 0 ? vfs.f_frsize : vfs.f_bsize;
+    _volumeCapacity = (unsigned long long)vfs.f_blocks * unit;
+    _volumeAvailable = (unsigned long long)vfs.f_bavail * unit;
+    _volumeUsed = ((unsigned long long)vfs.f_blocks - (unsigned long long)vfs.f_bfree) * unit;
+  }
+  _volumeFormat = GWVolumeFormatName([self fileSystemType]);
+}
+
+- (NSString *)fileSystemType
+{
+#if defined(__linux__)
+  FILE *table = setmntent("/proc/self/mounts", "r");
+  if (table == NULL) {
+    return nil;
+  }
+  NSString *type = nil;
+  struct mntent *entry;
+  const char *target = [_path fileSystemRepresentation];
+  /* The last mount on a point is the one in effect. */
+  while ((entry = getmntent(table)) != NULL) {
+    if (strcmp(entry->mnt_dir, target) == 0) {
+      type = [NSString stringWithUTF8String:entry->mnt_type];
+    }
+  }
+  endmntent(table);
+  return type;
+#else
+  struct statfs fs;
+  if (statfs([_path fileSystemRepresentation], &fs) != 0) {
+    return nil;
+  }
+  return [NSString stringWithUTF8String:fs.f_fstypename];
+#endif
+}
+
+- (void)readOwnership
+{
+  struct passwd *user = getpwuid(_stat.st_uid);
+  _ownerName = user != NULL && user->pw_name != NULL
+                   ? [NSString stringWithUTF8String:user->pw_name]
+                   : [NSString stringWithFormat:@"%u", (unsigned)_stat.st_uid];
+  struct group *group = getgrgid(_stat.st_gid);
+  _groupName = group != NULL && group->gr_name != NULL
+                   ? [NSString stringWithUTF8String:group->gr_name]
+                   : [NSString stringWithFormat:@"%u", (unsigned)_stat.st_gid];
+  const char *path = [_path fileSystemRepresentation];
+  BOOL read = access(path, R_OK) == 0;
+  BOOL write = access(path, W_OK) == 0;
+  _currentUserAccess = read && write
+                           ? GWAccessReadWrite
+                           : (read ? GWAccessReadOnly : (write ? GWAccessWriteOnly : GWAccessNone));
+  uid_t me = geteuid();
+  BOOL mine = me == 0 || me == _stat.st_uid;
+  /* A mode change would follow the link and alter its target. */
+  _canChangePermissions = mine && !_isSymbolicLink;
+#if defined(GW_HAVE_XATTR)
+  /* User attributes need write access, which a locked item lacks only
+   * until the writer unlocks it. */
+  _canWriteFinderInfo = !_isSymbolicLink && (mine || write);
+#else
+  _canWriteFinderInfo = NO;
+#endif
+  _hasHideableExtension = !_isFolder && [[_name pathExtension] length] > 0;
+  NSString *parent = [_path stringByDeletingLastPathComponent];
+  _canRename = !_isVolumeRoot && ([self finderFlags] & FinderFlagNameLocked) == 0 &&
+               access([parent fileSystemRepresentation], W_OK) == 0;
+}
+
+- (void)readKind
+{
+  NSString *extension = [[_name pathExtension] lowercaseString];
+  _isApplication = _isFolder && [extension isEqualToString:@"app"];
+  if (_isVolumeRoot) {
+    _kindDescription = @"Volume";
+  }
+  else if (_isAlias) {
+    _kindDescription = @"Alias";
+  }
+  else {
+    _kindDescription = [[GWItem itemAtPath:_path] kindDescription];
+  }
+  if (_isApplication) {
+    NSDictionary *plist = [[NSBundle bundleWithPath:_path] infoDictionary];
+    _version = [plist objectForKey:@"CFBundleShortVersionString"]
+                   ?: [plist objectForKey:@"CFBundleVersion"];
+    if (![_version isKindOfClass:[NSString class]]) {
+      _version = nil;
+    }
+  }
+}
+
+#pragma mark - Rows
+
+- (NSString *)headerSizeText
+{
+  if (_isVolumeRoot) {
+    return GWSizeText(_volumeCapacity);
+  }
+  /* The list view's Size column text, so an item never shows two sizes
+   * (Operations.md 2.6, note 5). */
+  return _isFolder ? @"--" : GWSizeText(_size);
+}
+
+- (NSArray *)generalRowsWithFolderSize:(NSString *)sizeText
+{
+  NSMutableArray *rows = [NSMutableArray array];
+  void (^add)(NSString *, NSString *) = ^(NSString *caption, NSString *text) {
+    [rows addObject:@[ caption, text ?: @"" ]];
+  };
+  add(@"Kind:", _kindDescription);
+  if (_isVolumeRoot) {
+    if (_volumeFormat != nil) {
+      add(@"Format:", _volumeFormat);
+    }
+    add(@"Capacity:", GWSizeText(_volumeCapacity));
+    add(@"Available:", GWSizeText(_volumeAvailable));
+    add(@"Used:", GWSizeText(_volumeUsed));
+  }
+  else if (_isFolder) {
+    add(@"Size:", sizeText ?: @"Calculating...");
+  }
+  else {
+    add(@"Size:", GWSizeOnDiskText(_sizeOnDisk, _size));
+  }
+  add(@"Where:", [_path stringByDeletingLastPathComponent]);
+  if (_creationDate != nil) {
+    add(@"Created:", DateText(_creationDate, NSDateFormatterLongStyle));
+  }
+  add(@"Modified:", DateText(_modificationDate, NSDateFormatterLongStyle));
+  if (_isApplication && _version != nil) {
+    add(@"Version:", _version);
+  }
+  if (_isAlias) {
+    add(@"Original:", _originalPath);
+  }
+  return rows;
+}
+
+- (NSArray *)unixRows
+{
+  NSMutableArray *rows = [NSMutableArray array];
+  void (^add)(NSString *, NSString *) = ^(NSString *caption, NSString *text) {
+    [rows addObject:@[ caption, text ]];
+  };
+  add(@"Inode:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_ino]);
+  add(@"Device:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_dev]);
+  add(@"Links:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_nlink]);
+  add(@"Size:", [NSString stringWithFormat:@"%@ bytes", GWGroupedNumber(_size)]);
+  add(@"On disk:",
+      [NSString stringWithFormat:@"%@ bytes in %llu blocks", GWGroupedNumber(_sizeOnDisk),
+                                 (unsigned long long)_stat.st_blocks]);
+  add(@"Block size:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_blksize]);
+  if (S_ISCHR(_stat.st_mode) || S_ISBLK(_stat.st_mode)) {
+    add(@"Device numbers:", [NSString stringWithFormat:@"%u, %u", (unsigned)major(_stat.st_rdev),
+                                                       (unsigned)minor(_stat.st_rdev)]);
+  }
+  add(@"Accessed:", DateText(_accessDate, NSDateFormatterMediumStyle));
+  add(@"Modified:", DateText(_modificationDate, NSDateFormatterMediumStyle));
+  add(@"Changed:", DateText(_changeDate, NSDateFormatterMediumStyle));
+  if (_creationDate != nil) {
+    add(@"Born:", DateText(_creationDate, NSDateFormatterMediumStyle));
+  }
+  if (_linkTarget != nil) {
+    add(@"Link to:", _linkTarget);
+  }
+  return rows;
+}
+
+- (BOOL)isSameStateAs:(GWItemInfo *)other
+{
+  if (other == nil) {
+    return NO;
+  }
+  return _stat.st_dev == other->_stat.st_dev && _stat.st_ino == other->_stat.st_ino &&
+         [_modificationDate isEqual:other->_modificationDate] &&
+         [_changeDate isEqual:other->_changeDate] && [_path isEqualToString:other->_path];
+}
+
+@end
+
+#pragma mark - Writing
+
+@implementation GWItemInfo (Writing)
+
++ (BOOL)performUnlocked:(NSString *)path block:(BOOL (^)(void))block
+{
+  struct stat st;
+  BOOL wasLocked = lstat([path fileSystemRepresentation], &st) == 0 && ReadLocked(path, &st) > 0;
+  if (wasLocked) {
+    [self setLocked:NO ofPath:path needsElevation:NULL error:NULL];
+  }
+  BOOL done = block();
+  if (wasLocked) {
+    [self setLocked:YES ofPath:path needsElevation:NULL error:NULL];
+  }
+  return done;
+}
+
+/* A ustr value of the store: the count of UTF-16 units, then the units. */
+static NSData *StoreString(NSString *string)
+{
+  NSData *units = [string dataUsingEncoding:NSUTF16BigEndianStringEncoding];
+  uint32_t count = (uint32_t)([units length] / 2);
+  unsigned char length[4] = { (unsigned char)(count >> 24), (unsigned char)(count >> 16),
+                              (unsigned char)(count >> 8), (unsigned char)count };
+  NSMutableData *value = [NSMutableData dataWithBytes:length length:4];
+  [value appendData:units];
+  return value;
+}
+
++ (BOOL)setComment:(NSString *)comment ofPath:(NSString *)path error:(NSString **)error
+{
+  __block int failure = 0;
+  BOOL empty = [comment length] == 0;
+  BOOL written = [self
+      performUnlocked:path
+                block:^BOOL {
+                  NSData *data = empty ? nil
+                                       : [NSPropertyListSerialization
+                                             dataWithPropertyList:comment
+                                                           format:NSPropertyListBinaryFormat_v1_0
+                                                          options:0
+                                                            error:NULL];
+                  if (!empty && data == nil) {
+                    data = [comment dataUsingEncoding:NSUTF8StringEncoding];
+                  }
+                  failure = WriteAttribute(path, CommentAttribute, data);
+                  return failure == 0;
+                }];
+  if (!written) {
+    if (error != NULL) {
+      *error = ErrorText(failure);
+    }
+    return NO;
+  }
+  /* Readers show a comment only when the folder's store has its record;
+   * a store that cannot be read is never replaced. */
+  NSString *folder = [path stringByDeletingLastPathComponent];
+  NSString *storePath = [folder stringByAppendingPathComponent:@".DS_Store"];
+  GWDSStore *store = [GWDSStore storeAtPath:storePath];
+  if (store == nil) {
+    return YES;
+  }
+  NSString *name = [path lastPathComponent];
+  if (empty) {
+    if ([store recordForName:name code:CommentRecordCode] == nil) {
+      return YES;
+    }
+    [store removeRecordsForName:name codes:[NSSet setWithObject:CommentRecordCode]];
+  }
+  else {
+    [store setRecord:[[GWDSRecord alloc] initWithName:name
+                                                 code:CommentRecordCode
+                                                 type:@"ustr"
+                                                value:StoreString(comment)]];
+  }
+  if (![store writeToPath:storePath] && error != NULL) {
+    *error = @"The comment could not be stored in the folder.";
+    return NO;
+  }
+  return YES;
+}
+
++ (BOOL)setFinderFlag:(unsigned)flag on:(BOOL)on ofPath:(NSString *)path error:(NSString **)error
+{
+  __block int failure = 0;
+  BOOL written = [self
+      performUnlocked:path
+                block:^BOOL {
+                  NSMutableData *info = [NSMutableData dataWithLength:FinderInfoLength];
+                  NSData *old = ReadAttribute(path, FinderInfoAttribute);
+                  if ([old length] >= FinderInfoLength) {
+                    [info setData:[old subdataWithRange:NSMakeRange(0, FinderInfoLength)]];
+                  }
+                  unsigned char *bytes = [info mutableBytes];
+                  unsigned flags =
+                      ((unsigned)bytes[FinderFlagsOffset] << 8) | bytes[FinderFlagsOffset + 1];
+                  flags = on ? (flags | flag) : (flags & ~flag);
+                  bytes[FinderFlagsOffset] = (unsigned char)(flags >> 8);
+                  bytes[FinderFlagsOffset + 1] = (unsigned char)flags;
+                  failure = WriteAttribute(path, FinderInfoAttribute, info);
+                  return failure == 0;
+                }];
+  if (!written && error != NULL) {
+    *error = ErrorText(failure);
+  }
+  return written;
+}
+
++ (BOOL)setMode:(unsigned)mode ofPath:(NSString *)path error:(NSString **)error
+{
+  struct stat st;
+  if (lstat([path fileSystemRepresentation], &st) != 0 || S_ISLNK(st.st_mode)) {
+    if (error != NULL) {
+      *error = ErrorText(errno != 0 ? errno : EINVAL);
+    }
+    return NO;
+  }
+  __block int failure = 0;
+  BOOL written =
+      [self performUnlocked:path
+                      block:^BOOL {
+                        if (chmod([path fileSystemRepresentation], (mode_t)(mode & 07777)) != 0) {
+                          failure = errno;
+                          return NO;
+                        }
+                        return YES;
+                      }];
+  if (!written && error != NULL) {
+    *error = ErrorText(failure);
+  }
+  return written;
+}
+
++ (BOOL)setLocked:(BOOL)locked
+            ofPath:(NSString *)path
+    needsElevation:(BOOL *)elevated
+             error:(NSString **)error
+{
+  if (elevated != NULL) {
+    *elevated = NO;
+  }
+  int fd = OpenForFlags(path);
+  if (fd < 0) {
+    if (error != NULL) {
+      *error = ErrorText(errno);
+    }
+    return NO;
+  }
+  int failure = SetLockedOnDescriptor(fd, locked);
+  close(fd);
+  if (failure == 0) {
+    return YES;
+  }
+#if defined(__linux__)
+  /* The immutable flag needs a capability an ordinary user lacks. */
+  if (failure == EPERM && geteuid() != 0 && elevated != NULL) {
+    *elevated = YES;
+  }
+#endif
+  if (error != NULL) {
+    *error = ErrorText(failure);
+  }
+  return NO;
+}
+
++ (int)helperSetLocked:(BOOL)locked ofPath:(NSString *)path invokingUser:(uid_t)invokingUser
+{
+  if (![path isAbsolutePath]) {
+    return EINVAL;
+  }
+  /* The checks and the change act on one open descriptor, so a path
+   * swapped after the check cannot redirect the change. */
+  int fd = OpenForFlags(path);
+  if (fd < 0) {
+    return errno;
+  }
+  struct stat st;
+  int failure = 0;
+  if (fstat(fd, &st) != 0) {
+    failure = errno;
+  }
+  else if (!(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) {
+    failure = EINVAL;
+  }
+  else if (st.st_uid != invokingUser) {
+    failure = EPERM;
+  }
+  else {
+    failure = SetLockedOnDescriptor(fd, locked);
+  }
+  close(fd);
+  return failure;
+}
+
+@end
+
+#pragma mark - Size counting
+
+@implementation GWSizeCounter {
+  NSArray *_paths;
+  void (^_handler)(GWSizeCounter *);
+  volatile BOOL _cancelled;
+}
+
+- (instancetype)initWithPaths:(NSArray *)paths
+{
+  self = [super init];
+  if (self != nil) {
+    _paths = [paths copy];
+  }
+  return self;
+}
+
+- (void)startWithHandler:(void (^)(GWSizeCounter *))handler
+{
+  _handler = [handler copy];
+  [NSThread detachNewThreadSelector:@selector(countInBackground) toTarget:self withObject:nil];
+}
+
+- (void)cancel
+{
+  _cancelled = YES;
+  _handler = nil;
+}
+
+- (void)countInBackground
+{
+  @autoreleasepool {
+    [self runSynchronously];
+    [self performSelectorOnMainThread:@selector(deliver) withObject:nil waitUntilDone:NO];
+  }
+}
+
+/* On the main thread: whoever waits is told there, and the handler (with
+ * what it holds) is let go there too. */
+- (void)deliver
+{
+  void (^handler)(GWSizeCounter *) = _handler;
+  _handler = nil;
+  if (!_cancelled && handler != nil) {
+    handler(self);
+  }
+}
+
+- (void)runSynchronously
+{
+  NSUInteger count = [_paths count];
+  char **roots = calloc(count + 1, sizeof(char *));
+  if (roots == NULL) {
+    return;
+  }
+  for (NSUInteger i = 0; i < count; i++) {
+    roots[i] = strdup([[_paths objectAtIndex:i] fileSystemRepresentation]);
+  }
+  unsigned long long bytes = 0;
+  unsigned long long blocks = 0;
+  NSUInteger items = 0;
+  /* Links are not followed, so a link into another disk does not count
+   * that disk. */
+  FTS *walk = fts_open(roots, FTS_PHYSICAL | FTS_NOCHDIR, NULL);
+  if (walk != NULL) {
+    FTSENT *entry;
+    while (!_cancelled && (entry = fts_read(walk)) != NULL) {
+      if (entry->fts_info == FTS_DP) {
+        continue;
+      }
+      if (entry->fts_level > 0) {
+        items++;
+      }
+      if (entry->fts_info == FTS_F && entry->fts_statp != NULL) {
+        bytes += (unsigned long long)entry->fts_statp->st_size;
+        blocks += (unsigned long long)entry->fts_statp->st_blocks;
+      }
+    }
+    fts_close(walk);
+  }
+  for (NSUInteger i = 0; i < count; i++) {
+    free(roots[i]);
+  }
+  free(roots);
+  _bytes = bytes;
+  _bytesOnDisk = blocks * 512;
+  _items = items;
+  _finished = !_cancelled;
+}
+
+@end

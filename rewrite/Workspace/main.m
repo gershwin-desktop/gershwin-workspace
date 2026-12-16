@@ -4,10 +4,15 @@
  */
 
 #import "GWAppDelegate.h"
+#import "GWInspector.h"
 #import <AppKit/AppKit.h>
 
 int main(int argc, const char *argv[])
 {
+  /* The privileged lock helper runs without any window (S-INSP-205). */
+  if (argc == 4 && strcmp(argv[1], "--set-locked") == 0) {
+    return GWInspectorLockHelperMain(argv[2], argv[3]);
+  }
   @autoreleasepool {
     [NSApplication sharedApplication];
     /* NSApp keeps its delegate unretained. */

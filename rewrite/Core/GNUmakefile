@@ -29,7 +29,8 @@ GWCore_HEADER_FILES = \
 	GWOperation.h \
 	GWOperationQueue.h \
 	GWTrash.h \
-	GWUndoStack.h
+	GWUndoStack.h \
+	GWItemInfo.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
 

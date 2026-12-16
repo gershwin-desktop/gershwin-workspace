@@ -1,0 +1,694 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWInspectorWindowController.h"
+#import "GWInspectorViews.h"
+#import "GWOperations.h"
+#import "GWOperationsQuestion.h"
+#import <GWCore/GWCore.h>
+
+NSString *const GWInfoWindowOpenSectionsKey = @"InfoWindowOpenSections";
+
+/* S-INSP-002: 300 wide, side margins of 12, rows 17 high, a 32 icon. */
+static const CGFloat WindowWidth = 300;
+static const CGFloat Margin = 12;
+static const CGFloat HeaderHeight = 62;
+static const CGFloat DisclosureHeight = 20;
+static const CGFloat SectionGap = 4;
+static const CGFloat BottomMargin = 10;
+
+/* The sections in order (S-INSP-005), each filled by a method that lays
+ * out its body from the model and answers the body's height. */
+typedef struct {
+  const char *title;
+  const char *fill;
+} GWInspectorSection;
+
+static const GWInspectorSection Sections[] = {
+  { "Comments", "fillComments:" },
+  { "General", "fillGeneral:" },
+  { "Name & Extension", "fillName:" },
+  { "Preview", "fillPreview:" },
+  { "Ownership & Permissions", "fillPermissions:" },
+#if !defined(_WIN32)
+  /* Windows has no Unix facts (S-PLAT-801). */
+  { "Unix", "fillUnix:" },
+#endif
+};
+static const NSUInteger SectionCount = sizeof(Sections) / sizeof(Sections[0]);
+
+static NSString *SectionTitle(NSUInteger index)
+{
+  return [NSString stringWithUTF8String:Sections[index].title];
+}
+
+@implementation GWInspectorWindowController {
+  __weak id<GWInspectorOwner> _owner;
+  GWItemInfo *_info;
+  NSView *_header;
+  GWInspectorIconWell *_well;
+  NSTextField *_nameLabel;
+  NSTextField *_sizeLabel;
+  NSTextField *_dateLabel;
+  NSMutableArray *_disclosures;
+  NSMutableArray *_bodies;
+  /* Controls that live across refreshes, so an edit in progress is kept. */
+  NSScrollView *_commentScroll;
+  NSTextView *_commentView;
+  NSString *_commentOnDisk;
+  NSTextField *_nameField;
+  NSTextField *_modeField;
+  NSImageView *_preview;
+  NSString *_previewKey;
+  GWSizeCounter *_counter;
+  NSString *_folderSize;
+  /* The finished count of a folder, for the header. */
+  GWSizeCounter *_counted;
+}
+
+- (instancetype)initWithPath:(NSString *)path owner:(id<GWInspectorOwner>)owner
+{
+  GWItemInfo *info = [GWItemInfo infoForPath:path];
+  if (info == nil) {
+    return nil;
+  }
+  NSPanel *panel = [[NSPanel alloc]
+      initWithContentRect:NSMakeRect(0, 0, WindowWidth, 200)
+                styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask
+                  backing:NSBackingStoreBuffered
+                    defer:YES];
+  self = [super initWithWindow:panel];
+  if (self == nil) {
+    return nil;
+  }
+  _owner = owner;
+  _path = [path copy];
+  _info = info;
+  /* Not a dialog: it stays when the application is in the background and
+   * can be the main window like any document window. */
+  [panel setHidesOnDeactivate:NO];
+  [panel setFloatingPanel:NO];
+  [panel setBecomesKeyOnlyIfNeeded:NO];
+  [panel setReleasedWhenClosed:NO];
+  [panel setDelegate:self];
+  [panel setContentView:[[GWInspectorFlippedView alloc] initWithFrame:[[panel contentView] frame]]];
+  [self buildViews];
+  [self startCounting];
+  [self render];
+  /* Nothing chosen when the window comes up; Tab still enters the
+   * controls (S-INSP-004). */
+  [panel setInitialFirstResponder:[panel contentView]];
+  return self;
+}
+
+- (BOOL)isOpen:(NSUInteger)section
+{
+  NSArray *open = [[NSUserDefaults standardUserDefaults] arrayForKey:GWInfoWindowOpenSectionsKey];
+  if (open == nil) {
+    open = @[ @"General" ];
+  }
+  return [open containsObject:SectionTitle(section)];
+}
+
+#pragma mark - Building
+
+- (void)buildViews
+{
+  NSView *content = [[self window] contentView];
+  _header =
+      [[GWInspectorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, WindowWidth, HeaderHeight)];
+  _well = [[GWInspectorIconWell alloc] initWithFrame:NSMakeRect(Margin, 12, 32, 32)];
+  [_header addSubview:_well];
+  CGFloat textX = Margin + 32 + 8;
+  CGFloat textWidth = WindowWidth - textX - Margin;
+  _nameLabel = GWInspectorLabel([NSFont boldSystemFontOfSize:12], NSLeftTextAlignment);
+  [_nameLabel setFrame:NSMakeRect(textX, 8, textWidth, 17)];
+  _sizeLabel = GWInspectorLabel([NSFont systemFontOfSize:11], NSLeftTextAlignment);
+  [_sizeLabel setFrame:NSMakeRect(textX, 25, textWidth, 15)];
+  _dateLabel = GWInspectorLabel([NSFont systemFontOfSize:11], NSLeftTextAlignment);
+  [_dateLabel setFrame:NSMakeRect(textX, 40, textWidth, 15)];
+  [_header addSubview:_nameLabel];
+  [_header addSubview:_sizeLabel];
+  [_header addSubview:_dateLabel];
+  [content addSubview:_header];
+
+  _disclosures = [NSMutableArray array];
+  _bodies = [NSMutableArray array];
+  for (NSUInteger i = 0; i < SectionCount; i++) {
+    GWInspectorDisclosure *disclosure = [[GWInspectorDisclosure alloc]
+        initWithFrame:NSMakeRect(Margin - 4, 0, WindowWidth - 2 * Margin, DisclosureHeight)];
+    [disclosure setTitle:SectionTitle(i)];
+    [disclosure setTag:(NSInteger)i];
+    [disclosure setOpen:[self isOpen:i]];
+    [disclosure setTarget:self];
+    [disclosure setAction:@selector(toggleSection:)];
+    [content addSubview:disclosure];
+    [_disclosures addObject:disclosure];
+    NSView *body = [[GWInspectorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, WindowWidth, 0)];
+    [content addSubview:body];
+    [_bodies addObject:body];
+  }
+}
+
+#pragma mark - Rendering
+
+- (BOOL)isEditing:(NSView *)control
+{
+  if (control == nil) {
+    return NO;
+  }
+  NSResponder *responder = [[self window] firstResponder];
+  if (responder == control) {
+    return YES;
+  }
+  return [responder isKindOfClass:[NSTextView class]] &&
+         [(NSTextView *)responder delegate] == (id)control;
+}
+
+/* The control of a section that an edit in progress lives in. */
+- (NSView *)editedControlOfSection:(NSUInteger)section
+{
+  NSString *title = SectionTitle(section);
+  if ([title isEqualToString:@"Comments"]) {
+    return _commentView;
+  }
+  if ([title isEqualToString:@"Name & Extension"]) {
+    return _nameField;
+  }
+  if ([title isEqualToString:@"Ownership & Permissions"]) {
+    return _modeField;
+  }
+  return nil;
+}
+
+- (void)render
+{
+  [[self window] setTitle:[NSString stringWithFormat:@"%@ Info", _info.displayName]];
+  [_well setImage:[[NSWorkspace sharedWorkspace] iconForFile:_path]];
+  [_nameLabel setStringValue:_info.displayName];
+  [_sizeLabel setStringValue:(_info.isFolder && !_info.isVolumeRoot && _counted != nil)
+                                 ? GWSizeText(_counted.bytes)
+                                 : [_info headerSizeText]];
+  [_dateLabel setStringValue:[NSString stringWithFormat:@"Modified: %@",
+                                                        GWInspectorDate(_info.modificationDate)]];
+  for (NSUInteger i = 0; i < SectionCount; i++) {
+    GWInspectorDisclosure *disclosure = [_disclosures objectAtIndex:i];
+    NSView *body = [_bodies objectAtIndex:i];
+    if (![disclosure isOpen]) {
+      [body setHidden:YES];
+      continue;
+    }
+    [body setHidden:NO];
+    /* A field being edited is not overwritten (S-INSP-301). */
+    if ([self isEditing:[self editedControlOfSection:i]] && NSHeight([body frame]) > 0) {
+      continue;
+    }
+    SEL selector = sel_registerName(Sections[i].fill);
+    CGFloat (*fill)(id, SEL, NSView *) =
+        (CGFloat(*)(id, SEL, NSView *))[self methodForSelector:selector];
+    CGFloat height = fill(self, selector, body);
+    [body setFrameSize:NSMakeSize(WindowWidth, height)];
+  }
+  [self layoutSections];
+}
+
+/* The window grows and shrinks with its open sections and keeps its top
+ * edge where it is (S-INSP-002). */
+- (void)layoutSections
+{
+  CGFloat y = HeaderHeight;
+  for (NSUInteger i = 0; i < SectionCount; i++) {
+    GWInspectorDisclosure *disclosure = [_disclosures objectAtIndex:i];
+    [disclosure setFrameOrigin:NSMakePoint(Margin - 4, y)];
+    y += DisclosureHeight;
+    NSView *body = [_bodies objectAtIndex:i];
+    if ([disclosure isOpen]) {
+      [body setFrameOrigin:NSMakePoint(0, y)];
+      y += NSHeight([body frame]) + SectionGap;
+    }
+  }
+  y += BottomMargin;
+  NSWindow *window = [self window];
+  NSRect frame = [window frame];
+  NSRect content = [window contentRectForFrameRect:frame];
+  CGFloat top = NSMaxY(frame);
+  content.size = NSMakeSize(WindowWidth, y);
+  NSRect next = [window frameRectForContentRect:content];
+  next.origin.x = NSMinX(frame);
+  next.origin.y = top - NSHeight(next);
+  [window setFrame:next display:[window isVisible]];
+  [[window contentView] setNeedsDisplay:YES];
+}
+
+- (void)toggleSection:(GWInspectorDisclosure *)sender
+{
+  [sender setOpen:![sender isOpen]];
+  NSMutableArray *open = [NSMutableArray array];
+  for (NSUInteger i = 0; i < SectionCount; i++) {
+    if ([[_disclosures objectAtIndex:i] isOpen]) {
+      [open addObject:SectionTitle(i)];
+    }
+  }
+  /* The English titles are stored whatever the language shown. */
+  [[NSUserDefaults standardUserDefaults] setObject:open forKey:GWInfoWindowOpenSectionsKey];
+  [self render];
+}
+
+#pragma mark - Sections
+
+- (CGFloat)fillComments:(NSView *)body
+{
+  if (_commentScroll == nil) {
+    _commentScroll =
+        [[NSScrollView alloc] initWithFrame:NSMakeRect(Margin, 2, WindowWidth - 2 * Margin, 52)];
+    [_commentScroll setBorderType:NSBezelBorder];
+    [_commentScroll setHasHorizontalScroller:NO];
+    NSSize size = [_commentScroll contentSize];
+    _commentView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
+    [_commentView setFont:[NSFont systemFontOfSize:11]];
+    [_commentView setRichText:NO];
+    [_commentView setVerticallyResizable:YES];
+    [_commentView setHorizontallyResizable:NO];
+    [_commentView setMinSize:NSMakeSize(0, size.height)];
+    [_commentView setMaxSize:NSMakeSize(size.width, 1e7)];
+    [[_commentView textContainer] setWidthTracksTextView:YES];
+    [_commentView setDelegate:self];
+    [_commentScroll setDocumentView:_commentView];
+    [body addSubview:_commentScroll];
+  }
+  _commentOnDisk = [_info.comment copy];
+  if (![[_commentView string] isEqualToString:_commentOnDisk]) {
+    [_commentView setString:_commentOnDisk];
+  }
+  /* Only Finder information that can be written is editable (S-INSP-106). */
+  [_commentView setEditable:_info.canWriteFinderInfo];
+  [self updateCommentScroller];
+  return NSMaxY([_commentScroll frame]) + 2;
+}
+
+/* A plain field until the text outgrows it: no empty scroller beside a
+ * short comment (S-INSP-106). */
+- (void)updateCommentScroller
+{
+  NSLayoutManager *layout = [_commentView layoutManager];
+  [layout ensureLayoutForTextContainer:[_commentView textContainer]];
+  CGFloat used = NSHeight([layout usedRectForTextContainer:[_commentView textContainer]]);
+  BOOL needed = used + 4 > [_commentScroll contentSize].height;
+  if ([_commentScroll hasVerticalScroller] != needed) {
+    [_commentScroll setHasVerticalScroller:needed];
+    [_commentScroll tile];
+  }
+}
+
+- (void)textDidChange:(NSNotification *)note
+{
+  [self updateCommentScroller];
+}
+
+- (void)textDidEndEditing:(NSNotification *)note
+{
+  [self commitComment];
+}
+
+/* Committed when editing ends and only when the text changed (S-INSP-204). */
+- (void)commitComment
+{
+  if (_commentView == nil || _commentOnDisk == nil) {
+    return;
+  }
+  NSString *text = [[_commentView string] copy];
+  if ([text isEqualToString:_commentOnDisk]) {
+    return;
+  }
+  _commentOnDisk = text;
+  NSString *error = nil;
+  if (![GWItemInfo setComment:text ofPath:_path error:&error]) {
+    [self reportFailure:error];
+  }
+  [self reread];
+}
+
+- (CGFloat)fillGeneral:(NSView *)body
+{
+  [body setSubviews:@[]];
+  CGFloat y = GWInspectorAddRows(body, [_info generalRowsWithFolderSize:_folderSize], 0);
+  y += 4;
+  NSPopUpButton *label = GWInspectorLabelPopUp(_info.label);
+  [label setEnabled:_info.canWriteFinderInfo];
+  [label setTarget:self];
+  [label setAction:@selector(chooseLabel:)];
+  y = GWInspectorAddControlRow(body, @"Label:", label, y);
+  if (!_info.isFolder && !_info.isSymbolicLink) {
+    NSButton *stationery = GWInspectorCheckbox(@"Stationery Pad", _info.stationery);
+    [stationery setEnabled:_info.canWriteFinderInfo];
+    [stationery setTarget:self];
+    [stationery setAction:@selector(toggleStationery:)];
+    y = GWInspectorAddControlRow(body, @"", stationery, y);
+  }
+  if (_info.lockingSupported) {
+    NSButton *locked = GWInspectorCheckbox(@"Locked", _info.locked);
+    [locked setTarget:self];
+    [locked setAction:@selector(toggleLocked:)];
+    y = GWInspectorAddControlRow(body, @"", locked, y);
+  }
+  return y;
+}
+
+- (CGFloat)fillName:(NSView *)body
+{
+  if (_nameField == nil) {
+    _nameField =
+        [[NSTextField alloc] initWithFrame:NSMakeRect(Margin, 2, WindowWidth - 2 * Margin, 21)];
+    [_nameField setFont:[NSFont systemFontOfSize:12]];
+    [_nameField setTarget:self];
+    [_nameField setAction:@selector(rename:)];
+  }
+  [body setSubviews:@[ _nameField ]];
+  /* The name exactly as on disk, extension included; a disk by its label
+   * (S-INSP-105). */
+  [_nameField setStringValue:_info.isVolumeRoot ? _info.displayName : _info.name];
+  [_nameField setEditable:_info.canRename];
+  [_nameField setEnabled:_info.canRename];
+  CGFloat y = NSMaxY([_nameField frame]) + 4;
+  if (!_info.isFolder) {
+    NSButton *hide = GWInspectorCheckbox(@"Hide extension", _info.extensionHidden);
+    [hide setEnabled:_info.hasHideableExtension && _info.canWriteFinderInfo];
+    [hide setTarget:self];
+    [hide setAction:@selector(toggleHideExtension:)];
+    [hide setFrameOrigin:NSMakePoint(Margin, y)];
+    [body addSubview:hide];
+    y = NSMaxY([hide frame]) + 2;
+  }
+  return y;
+}
+
+- (CGFloat)fillPreview:(NSView *)body
+{
+  /* Rebuilt only when the item or its modification date changed
+   * (S-INSP-107). */
+  NSString *key =
+      [NSString stringWithFormat:@"%@|%f", _path, [_info.modificationDate timeIntervalSince1970]];
+  if (_preview != nil && [key isEqualToString:_previewKey]) {
+    return NSMaxY([_preview frame]) + 4;
+  }
+  _previewKey = key;
+  _preview =
+      [[NSImageView alloc] initWithFrame:NSMakeRect(Margin, 2, WindowWidth - 2 * Margin, 128)];
+  [_preview setImageScaling:NSScaleProportionally];
+  [_preview setImage:GWInspectorPreviewImage(_info)];
+  [body setSubviews:@[ _preview ]];
+  return NSMaxY([_preview frame]) + 4;
+}
+
+- (CGFloat)fillPermissions:(NSView *)body
+{
+  [body setSubviews:@[]];
+  NSArray *rows = @[
+    @[ @"You can:", GWAccessTitle(_info.currentUserAccess) ], @[ @"Owner:", _info.ownerName ],
+    @[ @"Group:", _info.groupName ]
+  ];
+  CGFloat y = GWInspectorAddRows(body, rows, 0) + 4;
+  BOOL editable = _info.canChangePermissions;
+  NSArray *classes = @[ @"Owner can:", @"Group can:", @"Others can:" ];
+  for (NSUInteger c = 0; c < 3; c++) {
+    NSPopUpButton *popUp = GWInspectorAccessPopUp(GWAccessFromMode(_info.mode, (GWAccessClass)c));
+    [popUp setTag:(NSInteger)c];
+    [popUp setEnabled:editable];
+    [popUp setTarget:self];
+    [popUp setAction:@selector(chooseAccess:)];
+    y = GWInspectorAddControlRow(body, [classes objectAtIndex:c], popUp, y);
+  }
+  /* The Unix facts of the mode (S-INSP-109). */
+  if (_modeField == nil) {
+    _modeField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 60, 21)];
+    [_modeField setFont:[NSFont systemFontOfSize:11]];
+    [_modeField setTarget:self];
+    [_modeField setAction:@selector(enterMode:)];
+  }
+  [_modeField setStringValue:GWOctalModeText(_info.mode)];
+  [_modeField setEditable:editable];
+  [_modeField setEnabled:editable];
+  y = GWInspectorAddControlRow(body, @"Mode:", _modeField, y);
+  if (!_info.isFolder) {
+    NSArray *titles = @[ @"Owner", @"Group", @"Others" ];
+    NSArray *bits = @[ @0100, @010, @01 ];
+    y = [self addBitBoxes:titles bits:bits caption:@"Execute:" to:body y:y enabled:editable];
+  }
+  y = [self addBitBoxes:@[ @"setuid", @"setgid", @"sticky" ]
+                   bits:@[ @04000, @02000, @01000 ]
+                caption:@"Special:"
+                     to:body
+                      y:y
+                enabled:editable];
+  return y;
+}
+
+- (CGFloat)addBitBoxes:(NSArray *)titles
+                  bits:(NSArray *)bits
+               caption:(NSString *)caption
+                    to:(NSView *)body
+                     y:(CGFloat)y
+               enabled:(BOOL)enabled
+{
+  NSView *row = [[GWInspectorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, 170, 18)];
+  CGFloat x = 0;
+  for (NSUInteger i = 0; i < [titles count]; i++) {
+    unsigned bit = [[bits objectAtIndex:i] unsignedIntValue];
+    NSButton *box = GWInspectorCheckbox([titles objectAtIndex:i], (_info.mode & bit) != 0);
+    [box setTag:(NSInteger)bit];
+    [box setEnabled:enabled];
+    [box setTarget:self];
+    [box setAction:@selector(toggleModeBit:)];
+    [box setFrameOrigin:NSMakePoint(x, 0)];
+    x += NSWidth([box frame]) + 4;
+    [row addSubview:box];
+  }
+  [row setFrameSize:NSMakeSize(x, 18)];
+  return GWInspectorAddControlRow(body, caption, row, y);
+}
+
+- (CGFloat)fillUnix:(NSView *)body
+{
+  [body setSubviews:@[]];
+  return GWInspectorAddRows(body, [_info unixRows], 0);
+}
+
+#pragma mark - Editing (S-INSP-201 to S-INSP-210)
+
+- (void)reportFailure:(NSString *)reason
+{
+  [GWOperationsQuestion tellTitle:[[self window] title]
+                             text:reason ?: @"The change could not be made."];
+}
+
+/* After every write the window shows what is really on disk. */
+- (void)reread
+{
+  GWItemInfo *info = [GWItemInfo infoForPath:_path];
+  if (info == nil) {
+    [self close];
+    return;
+  }
+  _info = info;
+  [self render];
+}
+
+- (void)rename:(id)sender
+{
+  NSString *name = [_nameField stringValue];
+  if (_info.isVolumeRoot || [name isEqualToString:_info.name]) {
+    [self reread];
+    return;
+  }
+  /* The same rename as in a window: its checks, its operation and its
+   * undo (S-INSP-202).  The window follows once the change notice of the
+   * rename arrives. */
+  NSString *error = nil;
+  if (![[GWOperations sharedOperations] renamePath:_path toName:name error:&error]) {
+    [self reportFailure:error];
+  }
+  [[self window] makeFirstResponder:[[self window] contentView]];
+  [self reread];
+}
+
+- (void)chooseLabel:(NSPopUpButton *)sender
+{
+  GWLabel label = (GWLabel)[[sender selectedItem] tag];
+  NSString *path = _path;
+  /* The one labelling writer every window uses (S-INSP-203). */
+  if (![GWItemInfo performUnlocked:path
+                             block:^BOOL {
+                               return [GWOperations setLabel:label ofPath:path];
+                             }]) {
+    [self reportFailure:nil];
+  }
+  [self reread];
+}
+
+- (void)writeFlag:(unsigned)flag on:(BOOL)on
+{
+  NSString *error = nil;
+  if (![GWItemInfo setFinderFlag:flag on:on ofPath:_path error:&error]) {
+    [self reportFailure:error];
+  }
+  [self reread];
+}
+
+- (void)toggleStationery:(NSButton *)sender
+{
+  [self writeFlag:GWFinderFlagStationeryBit on:[sender state] == NSOnState];
+}
+
+- (void)toggleHideExtension:(NSButton *)sender
+{
+  [self writeFlag:GWFinderFlagHiddenExtensionBit on:[sender state] == NSOnState];
+}
+
+- (void)toggleLocked:(NSButton *)sender
+{
+  BOOL locked = [sender state] == NSOnState;
+  BOOL elevate = NO;
+  NSString *error = nil;
+  if ([GWItemInfo setLocked:locked ofPath:_path needsElevation:&elevate error:&error]) {
+    [self reread];
+    return;
+  }
+  if (elevate) {
+    [_owner infoWindow:self setLocked:locked ofPath:_path];
+    return;
+  }
+  [self reportFailure:error];
+  [self reread];
+}
+
+- (void)writeMode:(unsigned)mode
+{
+  NSString *error = nil;
+  if (![GWItemInfo setMode:mode ofPath:_path error:&error]) {
+    [self reportFailure:error];
+  }
+  [self reread];
+}
+
+- (void)chooseAccess:(NSPopUpButton *)sender
+{
+  [self writeMode:GWModeSettingAccess(_info.mode, (GWAccessClass)[sender tag],
+                                      (GWAccess)[[sender selectedItem] tag], _info.isFolder)];
+}
+
+- (void)toggleModeBit:(NSButton *)sender
+{
+  unsigned bit = (unsigned)[sender tag];
+  [self writeMode:[sender state] == NSOnState ? (_info.mode | bit) : (_info.mode & ~bit)];
+}
+
+- (void)enterMode:(id)sender
+{
+  unsigned mode = 0;
+  [[self window] makeFirstResponder:[[self window] contentView]];
+  if (!GWParseOctalMode([_modeField stringValue], &mode)) {
+    [self reportFailure:@"The mode must be three or four octal digits, such as 755 or 4755."];
+    [self reread];
+    return;
+  }
+  [self writeMode:mode];
+}
+
+#pragma mark - Counting (S-INSP-104)
+
+- (void)startCounting
+{
+  [_counter cancel];
+  _counter = nil;
+  _counted = nil;
+  _folderSize = nil;
+  if (!_info.isFolder || _info.isVolumeRoot) {
+    return;
+  }
+  _counter = [[GWSizeCounter alloc] initWithPaths:@[ _path ]];
+  __weak GWInspectorWindowController *weakSelf = self;
+  [_counter startWithHandler:^(GWSizeCounter *counter) {
+    [weakSelf countDone:counter];
+  }];
+}
+
+- (void)countDone:(GWSizeCounter *)counter
+{
+  if (counter != _counter) {
+    return;
+  }
+  _counter = nil;
+  _counted = counter;
+  _folderSize = [NSString stringWithFormat:@"%@ for %@ items",
+                                           GWSizeOnDiskText(counter.bytesOnDisk, counter.bytes),
+                                           GWGroupedNumber(counter.items)];
+  [self render];
+}
+
+#pragma mark - Live updates (S-INSP-301, S-INSP-302)
+
+- (void)refresh
+{
+  GWItemInfo *info = [GWItemInfo infoForPath:_path];
+  if (info == nil) {
+    [self close];
+    return;
+  }
+  if ([info isSameStateAs:_info]) {
+    return;
+  }
+  _info = info;
+  [self render];
+}
+
+- (void)followToPath:(NSString *)path
+{
+  _path = [path copy];
+  GWItemInfo *info = [GWItemInfo infoForPath:_path];
+  if (info == nil) {
+    [self close];
+    return;
+  }
+  _info = info;
+  _previewKey = nil;
+  [self render];
+}
+
+- (void)windowDidBecomeKey:(NSNotification *)note
+{
+  [self refresh];
+}
+
+#pragma mark - Closing (S-INSP-006)
+
+- (BOOL)windowShouldClose:(id)sender
+{
+  [self commitComment];
+  return YES;
+}
+
+- (void)windowWillClose:(NSNotification *)note
+{
+  [self commitComment];
+  [_counter cancel];
+  _counter = nil;
+  [_owner infoWindowWillClose:self];
+}
+
+/* File > Close Window closes the Info window when it is in front. */
+- (void)closeViewerWindow:(id)sender
+{
+  [[self window] performClose:sender];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+  if (sel_isEqual([item action], @selector(closeViewerWindow:))) {
+    return YES;
+  }
+  return [self respondsToSelector:[item action]];
+}
+
+@end

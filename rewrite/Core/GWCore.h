@@ -19,3 +19,4 @@
 #import <GWCore/GWOperationQueue.h>
 #import <GWCore/GWTrash.h>
 #import <GWCore/GWUndoStack.h>
+#import <GWCore/GWItemInfo.h>

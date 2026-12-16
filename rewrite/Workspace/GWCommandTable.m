@@ -59,6 +59,7 @@
     { @"File", @"Open", @"o", cmd, "openSelection:", 0 },
     { @"File", @"Open as Folder", down, cmd | shift, "openAsFolder:", 0 },
     { @"File", @"Close Window", @"w", cmd, "closeViewerWindow:", 0 },
+    { @"File", @"Get Info", @"i", cmd, "getInfo:", 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
     { @"File", @"Duplicate", @"d", cmd, "duplicate:", 0 },
     { @"File", @"Move to Trash", backspace, cmd, "moveToTrash:", 0 },

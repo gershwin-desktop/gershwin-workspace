@@ -833,8 +833,8 @@ static BOOL GlobalFlag(NSString *key)
             : [NSString stringWithFormat:@"Compress %lu Items", (unsigned long)[items count]];
     paths = @[
       @"File > Open", @"File > Open as Folder", @"-", @"File > Move to Trash", @"-",
-      @"File > Duplicate", compress, @"File > Look Inside", @"-", @"Edit > Copy", @"Edit > Cut",
-      @"-", @"File > Label"
+      @"File > Duplicate", compress, @"File > Look Inside", @"File > Get Info", @"-",
+      @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
     ];
   }
   for (NSString *path in paths) {

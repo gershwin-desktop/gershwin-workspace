@@ -15,6 +15,9 @@ WorkspaceNext_OBJC_FILES = main.m GWAppDelegate.m GWCommandTable.m GWDesktopWind
 	GWViewerChrome.m GWViewOptionsPanel.m GWViewerWindowController.m GWTestProtocolServer.m \
 	GWOperations.m GWOperationsQuestion.m GWOperationsProgress.m \
 	GWDesktopLayout.m GWDockTile.m GWDockWindowController.m
+# The Info and Summary Info windows (T-024).
+WorkspaceNext_OBJC_FILES += GWInspector.m GWInspectorWindowController.m GWInspectorViews.m \
+	GWInspectorSummary.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

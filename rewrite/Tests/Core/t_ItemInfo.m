@@ -1,0 +1,225 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The Info window's model and writers (Operations.md part 2, S-INSP-102
+ * to S-INSP-110, S-INSP-201 to S-INSP-210, S-INSP-401). */
+
+#import "CoreTestSupport.h"
+#import "GWDSStore.h"
+#import "GWItemInfo.h"
+#import "Testing.h"
+#import <Foundation/Foundation.h>
+
+#include <sys/stat.h>
+#include <unistd.h>
+
+static NSString *Row(NSArray *rows, NSString *caption)
+{
+  for (NSArray *row in rows) {
+    if ([[row objectAtIndex:0] isEqualToString:caption]) {
+      return [row objectAtIndex:1];
+    }
+  }
+  return nil;
+}
+
+static NSArray *Captions(NSArray *rows)
+{
+  NSMutableArray *captions = [NSMutableArray array];
+  for (NSArray *row in rows) {
+    [captions addObject:[row objectAtIndex:0]];
+  }
+  return captions;
+}
+
+int main(void)
+{
+  @autoreleasepool {
+    NSString *folder = MakeTempFolder();
+    NSString *file = [folder stringByAppendingPathComponent:@"report.txt"];
+    WriteFile(folder, @"report.txt", 5000);
+    NSString *linkPath = nil;
+
+    START_SET("permission values")
+    PASS(GWAccessFromMode(0644, GWAccessClassOwner) == GWAccessReadWrite, "rw- is Read & Write")
+    PASS(GWAccessFromMode(0644, GWAccessClassGroup) == GWAccessReadOnly, "r-- is Read only")
+    PASS(GWAccessFromMode(0730, GWAccessClassGroup) == GWAccessWriteOnly, "-wx is Write only")
+    PASS(GWAccessFromMode(0640, GWAccessClassOthers) == GWAccessNone, "--- is No Access")
+    PASS([GWAccessTitle(GWAccessWriteOnly) isEqualToString:@"Write only (Drop Box)"],
+         "the drop box title")
+    PASS(GWModeSettingAccess(0644, GWAccessClassOthers, GWAccessNone, NO) == 0640,
+         "taking access from others clears their bits")
+    PASS(GWModeSettingAccess(0755, GWAccessClassGroup, GWAccessReadWrite, NO) == 0775,
+         "a file keeps its execute bit")
+    PASS(GWModeSettingAccess(0700, GWAccessClassOthers, GWAccessReadOnly, YES) == 0705,
+         "a folder is searched by its read access")
+    PASS(GWModeSettingAccess(0755, GWAccessClassOthers, GWAccessWriteOnly, YES) == 0753,
+         "a write-only folder keeps receiving files (S-INSP-210)")
+    PASS(GWModeSettingAccess(04755, GWAccessClassOwner, GWAccessReadOnly, NO) == 04555,
+         "special bits survive a pop-up edit")
+    unsigned mode = 0;
+    PASS(GWParseOctalMode(@"755", &mode) && mode == 0755, "three digits parse")
+    PASS(GWParseOctalMode(@"4755", &mode) && mode == 04755, "four digits parse")
+    PASS(!GWParseOctalMode(@"75", NULL) && !GWParseOctalMode(@"789", NULL) &&
+             !GWParseOctalMode(@"07555", NULL) && !GWParseOctalMode(@"rwx", NULL),
+         "anything else is refused")
+    PASS([GWOctalModeText(0755) isEqualToString:@"0755"], "the field shows four digits")
+    END_SET("permission values")
+
+    START_SET("text")
+    PASS([GWGroupedNumber(1234567) isEqualToString:@"1,234,567"], "thousands are grouped")
+    PASS([GWGroupedNumber(999) isEqualToString:@"999"], "small numbers are not")
+    PASS([GWSizeOnDiskText(1200000, 1234567) isEqualToString:@"1.2 MB on disk (1,234,567 bytes)"],
+         "size on disk and exact bytes (S-INSP-104)")
+    PASS([GWVolumeFormatName(@"vfat") isEqualToString:@"MS-DOS (FAT)"] &&
+             [GWVolumeFormatName(@"msdosfs") isEqualToString:@"MS-DOS (FAT)"],
+         "vfat and msdosfs are one format (S-INSP-103)")
+    PASS([GWVolumeFormatName(@"iso9660") isEqualToString:GWVolumeFormatName(@"cd9660")],
+         "iso9660 and cd9660 are one format")
+    PASS(GWVolumeFormatName(@"weirdfs") == nil, "an unknown format has no name")
+    END_SET("text")
+
+    START_SET("a file")
+    GWItemInfo *info = [GWItemInfo infoForPath:file];
+    PASS(info != nil, "the model reads an existing file")
+    PASS([info.name isEqualToString:@"report.txt"] && !info.isFolder && !info.isAlias,
+         "name and nature")
+    PASS(info.size == 5000, "the byte size")
+    NSArray *rows = [info generalRowsWithFolderSize:nil];
+    PASS([[Captions(rows) objectAtIndex:0] isEqualToString:@"Kind:"], "Kind comes first")
+    PASS([Row(rows, @"Size:") hasSuffix:@"(5,000 bytes)"], "Size names the exact bytes")
+    PASS([Row(rows, @"Where:") isEqualToString:folder], "Where is the parent folder")
+    PASS(Row(rows, @"Modified:") != nil, "the modification date is shown")
+    PASS(Row(rows, @"Version:") == nil && Row(rows, @"Original:") == nil,
+         "no Version or Original for a plain file (S-INSP-102)")
+    PASS(info.hasHideableExtension, "a file with an extension can hide it")
+    PASS(info.canChangePermissions, "the owner may change permissions")
+    PASS(info.mode == 0644 || info.mode == 0664 || info.mode == 0600, "the mode is read")
+    NSArray *facts = [info unixRows];
+    PASS([Row(facts, @"Size:") isEqualToString:@"5,000 bytes"], "Unix size in bytes")
+    PASS([Row(facts, @"On disk:") rangeOfString:@" blocks"].location != NSNotFound,
+         "size on disk in blocks")
+    PASS(Row(facts, @"Link to:") == nil && Row(facts, @"Device numbers:") == nil,
+         "facts that do not apply are left out (S-INSP-110)")
+    PASS([[info headerSizeText] length] > 0, "the header has a size")
+    END_SET("a file")
+
+    START_SET("folders and links")
+    MakeFolder(folder, @"Stuff");
+    NSString *stuff = [folder stringByAppendingPathComponent:@"Stuff"];
+    WriteFile(stuff, @"a", 1000);
+    WriteFile(stuff, @"b", 2000);
+    MakeFolder(stuff, @"inner");
+    WriteFile([stuff stringByAppendingPathComponent:@"inner"], @"c", 3000);
+    symlink("/", [[stuff stringByAppendingPathComponent:@"root"] fileSystemRepresentation]);
+    GWItemInfo *folderInfo = [GWItemInfo infoForPath:stuff];
+    PASS([[folderInfo headerSizeText] isEqualToString:@"--"], "a folder's size waits (S-INSP-101)")
+    PASS([Row([folderInfo generalRowsWithFolderSize:nil], @"Size:") isEqual:@"Calculating..."],
+         "until counted, the Size row calculates")
+    PASS(!folderInfo.hasHideableExtension, "a folder hides no extension (S-INSP-105)")
+
+    GWSizeCounter *counter = [[GWSizeCounter alloc] initWithPaths:@[ stuff ]];
+    [counter runSynchronously];
+    PASS(counter.finished && counter.bytes == 6000,
+         "regular files are counted, the link to / is not followed (S-INSP-104)")
+    PASS(counter.items == 5, "every entry below counts as an item")
+
+    __block BOOL delivered = NO;
+    GWSizeCounter *background = [[GWSizeCounter alloc] initWithPaths:@[ stuff ]];
+    [background startWithHandler:^(GWSizeCounter *done) {
+      delivered = [NSThread isMainThread] && done.bytes == 6000;
+    }];
+    for (int i = 0; i < 50 && !delivered; i++) {
+      SpinRunLoop(0.05);
+    }
+    PASS(delivered, "a background count is handed over on the main thread")
+    __block BOOL called = NO;
+    GWSizeCounter *stopped = [[GWSizeCounter alloc] initWithPaths:@[ stuff ]];
+    [stopped startWithHandler:^(GWSizeCounter *done) {
+      called = YES;
+    }];
+    [stopped cancel];
+    SpinRunLoop(0.3);
+    PASS(!called, "a cancelled count tells nobody")
+
+    linkPath = [stuff stringByAppendingPathComponent:@"root"];
+    GWItemInfo *linkInfo = [GWItemInfo infoForPath:linkPath];
+    PASS(linkInfo.isSymbolicLink && linkInfo.isAlias, "a symbolic link is an alias")
+    PASS([linkInfo.kindDescription isEqualToString:@"Alias"], "its kind is Alias")
+    NSArray *linkRows = [linkInfo generalRowsWithFolderSize:nil];
+    PASS([Row(linkRows, @"Original:") isEqualToString:@"/"], "Original is the target as written")
+    PASS([Row([linkInfo unixRows], @"Link to:") isEqualToString:@"/"], "and the Unix row too")
+    PASS(!linkInfo.canChangePermissions, "a link's permissions cannot be edited (S-INSP-210)")
+    PASS(!linkInfo.isFolder, "the facts are those of the link, not of its target")
+    END_SET("folders and links")
+
+    START_SET("disks")
+    GWItemInfo *root = [GWItemInfo infoForPath:@"/"];
+    PASS(root.isVolumeRoot && [root.displayName isEqualToString:@"System Disk"],
+         "the root is a disk named System Disk")
+    NSArray *rootRows = [root generalRowsWithFolderSize:nil];
+    PASS(Row(rootRows, @"Capacity:") != nil && Row(rootRows, @"Available:") != nil &&
+             Row(rootRows, @"Used:") != nil && Row(rootRows, @"Size:") == nil,
+         "a disk shows capacity in place of size (S-INSP-103)")
+    PASS(root.volumeCapacity >= root.volumeAvailable, "capacity holds what is available")
+    END_SET("disks")
+
+    START_SET("writing")
+    NSString *error = nil;
+    PASS([GWItemInfo setMode:0640 ofPath:file error:&error], "the mode is written")
+    PASS([GWItemInfo infoForPath:file].mode == 0640, "and read back (S-INSP-201)")
+    PASS(![GWItemInfo setMode:0644 ofPath:linkPath error:&error], "a link's mode is never changed")
+#if defined(__linux__) || defined(__FreeBSD__)
+    if (WriteLabel(file, GWLabelNone)) {
+      PASS([GWItemInfo setFinderFlag:GWFinderFlagStationeryBit on:YES ofPath:file error:&error],
+           "the stationery flag is written")
+      GWItemInfo *flagged = [GWItemInfo infoForPath:file];
+      PASS(flagged.stationery && !flagged.extensionHidden, "and only that flag is set")
+      [GWItemInfo setFinderFlag:GWFinderFlagHiddenExtensionBit on:YES ofPath:file error:NULL];
+      [GWItemInfo setFinderFlag:GWFinderFlagStationeryBit on:NO ofPath:file error:NULL];
+      flagged = [GWItemInfo infoForPath:file];
+      PASS(!flagged.stationery && flagged.extensionHidden, "flags change one at a time")
+
+      PASS([GWItemInfo setComment:@"Quarterly figures" ofPath:file error:&error],
+           "a comment is written")
+      PASS([[GWItemInfo infoForPath:file].comment isEqualToString:@"Quarterly figures"],
+           "and read back from the attribute")
+      GWDSStore *store =
+          [GWDSStore storeAtPath:[folder stringByAppendingPathComponent:@".DS_Store"]];
+      GWDSRecord *record = [store recordForName:@"report.txt" code:@"cmmt"];
+      PASS(record != nil && [[record type] isEqualToString:@"ustr"],
+           "the folder's store has the comment record (S-INSP-204)")
+      PASS([GWItemInfo setComment:@"" ofPath:file error:&error], "an empty comment clears it")
+      store = [GWDSStore storeAtPath:[folder stringByAppendingPathComponent:@".DS_Store"]];
+      PASS([[GWItemInfo infoForPath:file].comment length] == 0 &&
+               [store recordForName:@"report.txt" code:@"cmmt"] == nil,
+           "from the attribute and the store")
+    }
+#endif
+    GWItemInfo *plain = [GWItemInfo infoForPath:file];
+    if (plain.lockingSupported) {
+      BOOL elevated = NO;
+      BOOL locked = [GWItemInfo setLocked:YES ofPath:file needsElevation:&elevated error:&error];
+      PASS(locked || elevated, "locking works or asks for the privileged helper")
+      if (locked) {
+        PASS([GWItemInfo infoForPath:file].locked, "the lock is read back")
+        PASS([GWItemInfo setMode:0600 ofPath:file error:&error] &&
+                 [GWItemInfo infoForPath:file].locked,
+             "a write to a locked item unlocks and locks it again (S-INSP-206)")
+        [GWItemInfo setLocked:NO ofPath:file needsElevation:NULL error:NULL];
+      }
+    }
+    PASS([GWItemInfo helperSetLocked:YES ofPath:@"relative/path" invokingUser:getuid()] != 0,
+         "the helper refuses a relative path")
+    PASS([GWItemInfo helperSetLocked:YES ofPath:linkPath invokingUser:getuid()] != 0,
+         "the helper refuses a symbolic link")
+    PASS([GWItemInfo helperSetLocked:YES ofPath:file invokingUser:getuid() + 1] != 0,
+         "the helper refuses an item of another user")
+    END_SET("writing")
+
+    RemoveFolder(folder);
+  }
+  return 0;
+}

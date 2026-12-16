@@ -579,12 +579,12 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     paths = @[ @"File > New Folder", @"-", @"View > Clean Up", @"View > Clean Up By" ];
   }
   else if ([[self selectedFiles] count] == 0) {
-    paths = @[ @"File > Open", @"-", @"File > Eject" ];
+    paths = @[ @"File > Open", @"File > Get Info", @"-", @"File > Eject" ];
   }
   else {
     NSMutableArray *list = [NSMutableArray arrayWithArray:@[
-      @"File > Open", @"-", @"File > Move to Trash", @"-", @"File > Duplicate", @"-",
-      @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
+      @"File > Open", @"-", @"File > Move to Trash", @"-", @"File > Duplicate", @"File > Get Info",
+      @"-", @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
     ]];
     if ([[self selectedDisks] count] > 0) {
       [list addObjectsFromArray:@[ @"-", @"File > Eject" ]];
