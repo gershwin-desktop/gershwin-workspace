@@ -240,26 +240,33 @@ add_file_to_archive(struct archive *a, NSString *path, NSString *arcname,
   if (lstat(cpath, &st) != 0)
     return ARCHIVE_WARN;
 
+  /* Opened before its entry is written: an entry without its data would
+   * look like a finished file, so a file that cannot be read fails the
+   * whole archive. */
+  int fd = -1;
+  if (S_ISREG(st.st_mode) && st.st_size > 0)
+    {
+      fd = open(cpath, O_RDONLY);
+      if (fd < 0)
+        {
+          archive_set_error(a, errno, "%s", strerror(errno));
+          return ARCHIVE_FATAL;
+        }
+    }
+
   /* Write the real file entry */
   struct archive_entry *entry = archive_entry_new();
   archive_entry_set_pathname(entry, GW_FSREP(arcname));
   archive_entry_copy_stat(entry, &st);
 
   int r = archive_write_header(a, entry);
-  if (r < ARCHIVE_WARN)
+  if (r >= ARCHIVE_WARN && fd >= 0)
     {
-      archive_entry_free(entry);
-      return r;
+      r = copy_fd_to_archive(a, fd, progress);
     }
-
-  if (S_ISREG(st.st_mode) && st.st_size > 0)
+  if (fd >= 0)
     {
-      int fd = open(cpath, O_RDONLY);
-      if (fd >= 0)
-        {
-          r = copy_fd_to_archive(a, fd, progress);
-          close(fd);
-        }
+      close(fd);
     }
   archive_entry_free(entry);
 

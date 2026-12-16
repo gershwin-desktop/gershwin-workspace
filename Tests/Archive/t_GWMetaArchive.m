@@ -19,6 +19,8 @@
 #import "GWMetaXattr.h"
 
 #include <archive.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <archive_entry.h>
 
 static NSFileManager *fm;
@@ -513,6 +515,24 @@ int main(void)
            && getx(d, @"user.com.apple.FinderInfo") == nil,
            "MI-AR-29 nothing becomes an attribute the Mac would not see");
       [GSFileMetadata setFilesystemTypeProbe: nil];
+    }
+
+  /* --- a file that cannot be read fails the compression ---------------- */
+  /* An entry without its data would look like a finished file; the
+   * operation removes the output only when compression reports failure. */
+  if (geteuid() != 0)
+    {
+      NSString *src = fresh(@"src-unreadable");
+      NSString *bad = [src stringByAppendingPathComponent: @"secret.txt"];
+      NSString *zip = [root stringByAppendingPathComponent: @"unreadable.zip"];
+      NSError *err = nil;
+
+      [body writeToFile: bad atomically: NO];
+      chmod([bad fileSystemRepresentation], 0);
+      PASS(![GWMetaArchive compressPaths: @[ src ] toArchiveAt: zip error: &err],
+           "compressing a folder with an unreadable file fails");
+      PASS(err != nil, "and says why");
+      chmod([bad fileSystemRepresentation], 0644);
     }
 
   [fm removeFileAtPath: root handler: nil];
