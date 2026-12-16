@@ -127,10 +127,14 @@ static inline void VClose(WTPClient *c, NSNumber *n)
 }
 
 /* Makes win the key window without changing what it shows. */
+/* Brings window n to the front and waits until it is the key window: the
+ * window manager hands over input focus asynchronously, so a menu command
+ * sent before that would still reach the previous key window. */
 static inline void VFocus(WTPClient *c, NSNumber *n)
 {
   [c.app selectItems: [NSArray array] inWindow: n];
   [c waitUntilIdle: 20.0];
+  VPOLL(5.0, VFlag(c, n, WTPWindowKey));
 }
 
 static inline BOOL VMenu(WTPClient *c, NSString *path)

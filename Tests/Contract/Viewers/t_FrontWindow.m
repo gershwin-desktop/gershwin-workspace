@@ -55,7 +55,9 @@ int main(void)
     PASS([VProp(client, wa, WTPWindowViewType) isEqual: WTPViewTypeColumn]
              && [VProp(client, wb, WTPWindowViewType) isEqual: WTPViewTypeList]
              && [VProp(client, wc, WTPWindowViewType) isEqual: WTPViewTypeIcon],
-         "Q-B-0099 switching the front window A leaves B and C as they were")
+         "Q-B-0099 switching the front window A leaves B and C as they were (%s, %s, %s)",
+         WTPStr(VProp(client, wa, WTPWindowViewType)), WTPStr(VProp(client, wb, WTPWindowViewType)),
+         WTPStr(VProp(client, wc, WTPWindowViewType)))
 
     /* Q-B-0246: Cycle Through Windows raises the backmost window.  Focus
      * order A, B, C leaves A at the back. */
