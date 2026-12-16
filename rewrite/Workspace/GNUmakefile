@@ -19,6 +19,9 @@ WorkspaceNext_OBJC_FILES = main.m GWAppDelegate.m GWCommandTable.m GWDesktopWind
 # The Info and Summary Info windows (T-024).
 WorkspaceNext_OBJC_FILES += GWInspector.m GWInspectorWindowController.m GWInspectorViews.m \
 	GWInspectorSummary.m
+# Search, Look Inside, thumbnails and preferences (T-025).
+WorkspaceNext_OBJC_FILES += GWSearchController.m GWThumbnails.m GWLookInsidePanel.m \
+	GWLookInsidePreview.m GWPreferencesWindow.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1
@@ -34,3 +37,15 @@ ADDITIONAL_LIB_DIRS += -L../Platform/GWPlatform.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWPlatform
 
 include $(GNUSTEP_MAKEFILES)/application.make
+
+# The walker of a search runs in a process of its own (S-SRCH-202).  It
+# lives inside the application bundle, never in a shared tools folder,
+# so it cannot meet the shipping application's helper of the same name.
+TOOL_NAME = searchtool
+searchtool_OBJC_FILES = GWSearchTool.m
+searchtool_TOOL_LIBS += -lGWCore -lGWCoreServices
+searchtool_STANDARD_INSTALL = no
+include $(GNUSTEP_MAKEFILES)/tool.make
+
+after-all::
+	$(ECHO_NOTHING)cp $(GNUSTEP_OBJ_DIR)/searchtool WorkspaceNext.app/Resources/searchtool$(END_ECHO)

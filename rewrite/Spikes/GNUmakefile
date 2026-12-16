@@ -9,10 +9,11 @@ PACKAGE_NAME = workspace-next-spikes
 include $(GNUSTEP_MAKEFILES)/common.make
 include ../LocalHeaders.make
 
-TOOL_NAME = OutlineSpike BrowserSpike
+TOOL_NAME = OutlineSpike BrowserSpike MetadataQuerySpike
 
 OutlineSpike_OBJC_FILES = OutlineSpike.m
 BrowserSpike_OBJC_FILES = BrowserSpike.m
+MetadataQuerySpike_OBJC_FILES = MetadataQuerySpike.m
 OutlineSpike_NEEDS_GUI = YES
 BrowserSpike_NEEDS_GUI = YES
 

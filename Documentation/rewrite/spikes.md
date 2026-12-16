@@ -89,3 +89,50 @@ sort run), still far under the marks.
 ## Reproduce
 
 `GERSHWIN_CWD=/Developer/Library/Sources/gershwin-workspace/rewrite/Spikes gershwin ./run.sh`
+
+# Spike: NSMetadataQuery in GNUstep base (T-025)
+
+Question (Search.md open question 1, S-SRCH-600): does the base class
+gather, update and sort as the 10.4-10.6 reference describes, so the search
+can use the real class?
+
+Tool: `rewrite/Spikes/MetadataQuerySpike.m` (built by the same
+`GNUmakefile`, run by `run.sh`; needs no display).  It makes a folder with
+`alpha.txt`, `alphabet.txt` and `beta.txt`, runs a query for
+`kMDItemFSName LIKE[c] "*alp*"` scoped to that folder with a name sort, waits
+five seconds for the gathering notifications, then adds a matching file and
+waits three seconds for an update.
+
+Result on the chroot's gnustep-base 1.31.1:
+
+| Check | Result |
+|---|---|
+| class allocates, metadata predicate parses | yes |
+| `startQuery` | raises "should be overridden by subclass" |
+| `resultCount`, `resultAtIndex:`, `stopQuery` | raise the same |
+| any of the four gathering notifications | never posted |
+| `isStarted`, `isGathering` | NO; `isStopped` YES |
+
+`NSMetadataQuery` and `NSMetadataItem` are declared as abstract classes:
+the constants (scopes, notification names, attribute keys) exist, nothing
+gathers.
+
+## Verdict
+
+- **Own implementation of the shape, as a subclass of the base class.**
+  `GWMetadataQuery` (rewrite/Core) subclasses `NSMetadataQuery` and
+  overrides the documented methods (`startQuery`, `stopQuery`,
+  `isStarted`, `isGathering`, `isStopped`, `resultCount`, `resultAtIndex:`,
+  `results`, `disableUpdates`, `enableUpdates`, predicate, scopes, sort
+  descriptors); results are `GWMetadataItem`, a subclass of
+  `NSMetadataItem`.  It posts the base library's own notification
+  constants, so client code reads exactly like code for the real class and
+  needs no change when base gains a working one.  The back ends (the
+  `searchtool` walker, later the GWMetadata index) are sources behind it.
+- Live updates (`NSMetadataQueryDidUpdateNotification` for files that
+  start or stop matching) are not provided by the walker: a search is a
+  snapshot (S-SRCH-231).
+
+## Reproduce
+
+`GERSHWIN_CWD=/Developer/Library/Sources/gershwin-workspace/rewrite/Spikes gershwin "gmake messages=no && ./obj/MetadataQuerySpike"`

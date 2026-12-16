@@ -11,6 +11,10 @@
 #import "GWLayoutHost.h"
 #import <GWCore/GWCore.h>
 
+/* Posted on the local center, object the collection, after its selection
+ * changed; Look Inside follows any window's selection (S-LOOK-005). */
+extern NSString *const GWItemCollectionSelectionDidChangeNotification;
+
 @protocol GWCollectionOwner <NSObject>
 /* Open: folders in the window's way, other items through the system. */
 - (void)collectionOpenItems:(NSArray *)items;

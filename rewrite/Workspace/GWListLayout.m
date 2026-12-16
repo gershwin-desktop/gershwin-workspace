@@ -19,7 +19,9 @@ static NSArray *ColumnTable(void)
       @[ @"dateCreated", @"Date Created", @150, @NO ], @[ @"size", @"Size", @80, @NO ],
       @[ @"kind", @"Kind", @120, @YES ], @[ @"label", @"Label", @80, @YES ],
       @[ @"version", @"Version", @80, @YES ], @[ @"comments", @"Comments", @200, @YES ],
-      @[ @"dateLastOpened", @"Date Last Opened", @150, @NO ]
+      @[ @"dateLastOpened", @"Date Last Opened", @150, @NO ],
+      /* Search results only: the folder that holds the item (S-SRCH-400). */
+      @[ @"where", @"Where", @200, @YES ]
     ];
   }
   return table;
@@ -224,6 +226,9 @@ static NSString *LabelName(GWLabel label)
   }
   if ([column isEqualToString:@"label"]) {
     return LabelName(item.label);
+  }
+  if ([column isEqualToString:@"where"]) {
+    return [[item.path stringByDeletingLastPathComponent] stringByAbbreviatingWithTildeInPath];
   }
   return @"--";
 }

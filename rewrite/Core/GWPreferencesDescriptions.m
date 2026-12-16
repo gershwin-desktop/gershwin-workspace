@@ -1,0 +1,279 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWPreferencesDescriptions.h"
+#import "GWSettings.h"
+
+@interface GWSettingDescription ()
+@property (nonatomic, readwrite, copy) NSString *key;
+@property (nonatomic, readwrite) GWSettingType type;
+@property (nonatomic, readwrite) GWSettingStorage storage;
+@property (nonatomic, readwrite, strong) id defaultValue;
+@property (nonatomic, readwrite, copy) NSString *label;
+@property (nonatomic, readwrite, copy) NSString *pane;
+@property (nonatomic, readwrite, copy) NSString *group;
+@property (nonatomic, readwrite) double minimum;
+@property (nonatomic, readwrite) double maximum;
+@property (nonatomic, readwrite) BOOL belowMinimumIsDefault;
+@property (nonatomic, readwrite, copy) NSArray *choiceTitles;
+@property (nonatomic, readwrite, copy) NSString *dependsOn;
+@property (nonatomic, readwrite, copy) NSString *notification;
+@property (nonatomic, readwrite) BOOL distributed;
+@property (nonatomic, readwrite, copy) NSArray *rangeTitles;
+@end
+
+@implementation GWSettingDescription
+@end
+
+static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingType type,
+                                      id defaultValue, NSString *label)
+{
+  GWSettingDescription *d = [[GWSettingDescription alloc] init];
+  d.pane = pane;
+  d.key = key;
+  d.type = type;
+  d.defaultValue = defaultValue;
+  d.label = label;
+  return d;
+}
+
+@implementation GWPreferencesDescriptions
+
++ (NSArray *)paneNames
+{
+  return @[
+    @"Editor", @"Terminal", @"Browser", @"Sorting Order", @"Icons", @"Spring-loading",
+    @"Hidden Files", @"Desktop", @"File Operations", @"History"
+  ];
+}
+
++ (NSArray *)allDescriptions
+{
+  static NSArray *table;
+  if (table != nil) {
+    return table;
+  }
+  NSMutableArray *t = [NSMutableArray array];
+  GWSettingDescription *d;
+
+  /* S-PREF-100 */
+  d = Describe(@"Editor", @"defaulteditor", GWSettingApplication, @"", @"Default Editor");
+  d.notification = @"GWDefaultEditorChangedNotification";
+  [t addObject:d];
+
+  /* S-PREF-101 */
+  [t addObject:Describe(@"Terminal", @"terminal_services", GWSettingBool, @NO,
+                        @"Use Terminal service")];
+  d = Describe(@"Terminal", @"defxterm", GWSettingText, @"xterm", @"Program:");
+  d.dependsOn = @"!terminal_services";
+  [t addObject:d];
+  d = Describe(@"Terminal", @"defaultxtermargs", GWSettingText, @"", @"Arguments:");
+  d.dependsOn = @"!terminal_services";
+  [t addObject:d];
+
+  /* S-PREF-102 */
+  d = Describe(@"Browser", @"browserColsWidth", GWSettingInteger, @150, @"Column width");
+  d.storage = GWSettingStoredAsText;
+  d.minimum = 120;
+  d.maximum = 362;
+  d.rangeTitles = @[ @"Narrow", @"Wide" ];
+  d.notification = @"GWBrowserColumnWidthChangedNotification";
+  [t addObject:d];
+
+  /* S-PREF-103: applies at once (decided); 0 name ... 4 owner. */
+  d = Describe(@"Sorting Order", @"default_sortorder", GWSettingChoice, @0,
+               @"The method will apply to all the folders that have no order specified");
+  d.choiceTitles = @[ @"Name", @"Type", @"Date", @"Size", @"Owner" ];
+  d.notification = @"GWSortTypeDidChangeNotification";
+  d.distributed = YES;
+  [t addObject:d];
+
+  /* S-PREF-104 */
+  [t addObject:Describe(@"Icons", @"use_thumbnails", GWSettingBool, @YES, @"Use thumbnails")];
+  [t addObject:Describe(@"Icons", @"FSNWrapsIconLabels", GWSettingBool, @YES,
+                        @"Show long names on two lines")];
+
+  /* S-PREF-105 */
+  [t addObject:Describe(@"Spring-loading", @"SpringLoadedFolders", GWSettingBool, @YES,
+                        @"Spring-loaded folders and windows")];
+  d = Describe(@"Spring-loading", @"SpringLoadedFoldersDelay", GWSettingReal, @0.5, @"Delay:");
+  d.storage = GWSettingStoredAsText;
+  d.minimum = 0.1;
+  d.maximum = 2.0;
+  d.rangeTitles = @[ @"Short", @"Long" ];
+  d.dependsOn = @"SpringLoadedFolders";
+  [t addObject:d];
+
+  /* S-PREF-106: the lists are the pane's own control. */
+  d = Describe(@"Hidden Files", @"hiddendirs", GWSettingPathList, @[], @"Hidden folders");
+  [t addObject:d];
+
+  /* S-PREF-107: the Desktop and Dock settings this pane offers. */
+  [t addObject:Describe(@"Desktop", @"singleclicklaunch", GWSettingBool, @NO,
+                        @"Single Click Launch")];
+
+  /* S-PREF-108 */
+  d = Describe(@"File Operations", @"fopstatusnotshown", GWSettingBool, @YES,
+               @"Show status window");
+  d.storage = GWSettingStoredInverted;
+  [t addObject:d];
+  NSArray *confirm = @[
+    @[ @"moveConfirm", @"Move" ], @[ @"copyConfirm", @"Copy" ], @[ @"linkConfirm", @"Link" ],
+    @[ @"recycleConfirm", @"Move to Trash" ], @[ @"duplicateConfirm", @"Duplicate" ],
+    @[ @"destroyConfirm", @"Delete Immediately" ]
+  ];
+  for (NSArray *row in confirm) {
+    /* Ticked asks; the stored true means "skip the question". */
+    d = Describe(@"File Operations", [row objectAtIndex:0], GWSettingBool, @YES,
+                 [row objectAtIndex:1]);
+    d.storage = GWSettingStoredInverted;
+    d.group = @"Confirmation";
+    [t addObject:d];
+  }
+
+  /* S-PREF-109 */
+  d = Describe(@"History", @"history_cache", GWSettingInteger, @20, @"Number of saved paths");
+  d.minimum = 4;
+  d.maximum = 10000;
+  d.belowMinimumIsDefault = YES;
+  d.notification = @"GWHistoryCacheDidChangeNotification";
+  [t addObject:d];
+
+  table = [t copy];
+  return table;
+}
+
++ (NSArray *)descriptionsForPane:(NSString *)pane
+{
+  NSMutableArray *found = [NSMutableArray array];
+  for (GWSettingDescription *d in [self allDescriptions]) {
+    if ([d.pane isEqualToString:pane]) {
+      [found addObject:d];
+    }
+  }
+  return found;
+}
+
++ (GWSettingDescription *)descriptionForKey:(NSString *)key
+{
+  for (GWSettingDescription *d in [self allDescriptions]) {
+    if ([d.key isEqualToString:key]) {
+      return d;
+    }
+  }
+  return nil;
+}
+
++ (id)valueOf:(GWSettingDescription *)s in:(NSUserDefaults *)defaults
+{
+  id stored = [defaults objectForKey:s.key];
+  switch (s.type) {
+    case GWSettingBool: {
+      if (![stored respondsToSelector:@selector(boolValue)]) {
+        return s.defaultValue;
+      }
+      BOOL value = [stored boolValue];
+      return @(s.storage == GWSettingStoredInverted ? !value : value);
+    }
+    case GWSettingInteger:
+    case GWSettingReal:
+    case GWSettingChoice: {
+      if (![stored respondsToSelector:@selector(doubleValue)]) {
+        return s.defaultValue;
+      }
+      /* The text form is dot-decimal whatever the locale (S-CORE-108). */
+      double value = [stored doubleValue];
+      if ([stored isKindOfClass:[NSString class]]) {
+        /* A scanner without a locale reads the dot as the decimal mark. */
+        NSScanner *scanner = [NSScanner scannerWithString:stored];
+        if (![scanner scanDouble:&value]) {
+          return s.defaultValue;
+        }
+      }
+      if (s.type == GWSettingChoice) {
+        NSInteger choice = (NSInteger)value;
+        return (choice >= 0 && choice < (NSInteger)[s.choiceTitles count]) ? @(choice)
+                                                                           : s.defaultValue;
+      }
+      if (value < s.minimum && s.belowMinimumIsDefault) {
+        return s.defaultValue;
+      }
+      value = MIN(MAX(value, s.minimum), s.maximum);
+      return s.type == GWSettingInteger ? @((NSInteger)value) : @(value);
+    }
+    case GWSettingText:
+    case GWSettingApplication:
+      return [stored isKindOfClass:[NSString class]] ? stored : s.defaultValue;
+    case GWSettingPathList:
+      return [stored isKindOfClass:[NSArray class]] ? stored : s.defaultValue;
+  }
+  return s.defaultValue;
+}
+
++ (BOOL)setValue:(id)value of:(GWSettingDescription *)s in:(NSUserDefaults *)defaults
+{
+  id stored = value;
+  switch (s.type) {
+    case GWSettingBool:
+      stored = @(s.storage == GWSettingStoredInverted ? ![value boolValue] : [value boolValue]);
+      break;
+    case GWSettingInteger:
+    case GWSettingReal: {
+      double number = MIN(MAX([value doubleValue], s.minimum), s.maximum);
+      if (s.storage == GWSettingStoredAsText) {
+        /* Formatted without a locale, so a comma never ends up in the file. */
+        stored = s.type == GWSettingInteger ? [NSString stringWithFormat:@"%ld", (long)number]
+                                            : [NSString stringWithFormat:@"%.2f", number];
+      }
+      else {
+        stored = s.type == GWSettingInteger ? @((NSInteger)number) : @(number);
+      }
+      break;
+    }
+    case GWSettingChoice:
+      stored = @([value integerValue]);
+      break;
+    case GWSettingText: {
+      NSString *text = [value description];
+      NSString *trimmed =
+          [text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+      /* A program is one word; arguments may be empty but not blank. */
+      if ([s.key isEqualToString:@"defxterm"] &&
+          ([trimmed length] == 0 || [text rangeOfString:@" "].location != NSNotFound)) {
+        return NO;
+      }
+      if ([text length] > 0 && [trimmed length] == 0) {
+        return NO;
+      }
+      stored = text;
+      break;
+    }
+    case GWSettingApplication:
+    case GWSettingPathList:
+      break;
+  }
+  if (stored == nil) {
+    [defaults removeObjectForKey:s.key];
+  }
+  else {
+    [defaults setObject:stored forKey:s.key];
+  }
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWSettingsDidChangeNotification
+                    object:nil
+                  userInfo:@{ GWSettingsGroupKey : s.pane, GWSettingsKeyKey : s.key }];
+  if ([s.notification length] > 0) {
+    if (s.distributed) {
+      [[NSDistributedNotificationCenter defaultCenter] postNotificationName:s.notification
+                                                                     object:nil];
+    }
+    else {
+      [[NSNotificationCenter defaultCenter] postNotificationName:s.notification object:nil];
+    }
+  }
+  return YES;
+}
+
+@end

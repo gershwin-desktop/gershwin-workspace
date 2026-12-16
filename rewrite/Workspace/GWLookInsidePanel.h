@@ -1,0 +1,39 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The Look Inside panel (Search.md 2.1) with the shape of QLPreviewPanel
+ * (10.6, reference page "QLPreviewPanel Class Reference", S-LOOK-300): one
+ * shared panel, a data source answering the items, and -reloadData when
+ * the selection changes.  The data source is the item collection of a
+ * folder window or the desktop; the panel itself knows no folder.  It is
+ * an ordinary titled window named after the shown item (S-LOOK-004). */
+
+#import "GWItemCollectionController.h"
+#import <AppKit/AppKit.h>
+
+@class GWLookInsidePanel;
+
+@protocol GWLookInsideDataSource <NSObject>
+- (NSInteger)numberOfPreviewItemsInPreviewPanel:(GWLookInsidePanel *)panel;
+/* A path. */
+- (id)previewPanel:(GWLookInsidePanel *)panel previewItemAtIndex:(NSInteger)index;
+@end
+
+@interface GWLookInsidePanel : NSWindowController <NSWindowDelegate>
+
++ (instancetype)sharedPreviewPanel;
++ (BOOL)sharedPreviewPanelExists;
+
+@property (nonatomic, weak) id<GWLookInsideDataSource> dataSource;
+@property (nonatomic) NSInteger currentPreviewItemIndex;
+- (void)reloadData;
+- (BOOL)isOpen;
+
+/* The one toggle rule for Space, Command-Y and the toolbar (S-LOOK-001),
+ * from a folder window's or the desktop's items. */
+- (void)toggleForCollection:(GWItemCollectionController *)collection;
+- (BOOL)canToggleForCollection:(GWItemCollectionController *)collection;
+
+@end

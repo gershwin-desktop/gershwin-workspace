@@ -8,7 +8,9 @@
 #import "GWCommandTable.h"
 #import "GWIconLayout.h"
 #import "GWListLayout.h"
+#import "GWLookInsidePanel.h"
 #import "GWOperations.h"
+#import "GWSearchController.h"
 #import "GWViewOptionsPanel.h"
 
 #include <sys/stat.h>
@@ -41,7 +43,8 @@ static BOOL GlobalFlag(NSString *key)
 
 @interface GWViewerWindowController () <GWCollectionOwner, GWIconLayoutDelegate,
                                         GWListLayoutDelegate, GWColumnLayoutDelegate,
-                                        GWToolbarValidator, GWPathTarget, GWFolderModelObserver>
+                                        GWToolbarValidator, GWPathTarget, GWFolderModelObserver,
+                                        GWSearchHost>
 @end
 
 @implementation GWViewerWindowController {
@@ -68,6 +71,9 @@ static BOOL GlobalFlag(NSString *key)
   NSTimer *_pollTimer;
   NSRect _frameBeforeFullScreen;
   BOOL _closing;
+  /* A search shown in this window, and the view it replaced (S-SRCH-002). */
+  GWSearchController *_search;
+  NSString *_viewTypeBeforeSearch;
 }
 
 + (NSInteger)storedKindOfFolder:(NSString *)path
@@ -282,6 +288,11 @@ static BOOL GlobalFlag(NSString *key)
     [_toolbar setFrame:NSMakeRect(0, NSMaxY(area) - ToolbarHeight, NSWidth(area), ToolbarHeight)];
     area.size.height -= ToolbarHeight;
   }
+  if ([_search isActive]) {
+    CGFloat bar = [_search barHeight];
+    [_search.bar setFrame:NSMakeRect(0, NSMaxY(area) - bar, NSWidth(area), bar)];
+    area.size.height -= bar;
+  }
   [_statusBar setHidden:![self statusBarShown]];
   if ([self statusBarShown]) {
     if (_spatial) {
@@ -336,7 +347,8 @@ static BOOL GlobalFlag(NSString *key)
                                        selected:[selected count]
                                          folder:_path]];
   [_pathBar setPath:_path];
-  [_sidebar setHighlightedPath:_path];
+  /* Results highlight no place (S-SRCH-005). */
+  [_sidebar setHighlightedPath:[_search isActive] ? nil : _path];
   [_preview setItem:[selected count] == 1 ? [selected firstObject] : nil];
   [_carousel setItems:[[self layout] displayedItems]];
   [_carousel setFrontItem:[selected lastObject]];
@@ -360,6 +372,9 @@ static BOOL GlobalFlag(NSString *key)
 
 - (NSArray *)filteredItems
 {
+  if ([_search isActive]) {
+    return [_search resultItems] ?: @[];
+  }
   NSArray *items = _model.items ?: @[];
   if ([_searchText length] == 0) {
     return items;
@@ -398,6 +413,7 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)showFolder:(NSString *)path selecting:(NSArray *)names
 {
+  [self leaveSearch];
   if (_spatial || [path isEqualToString:_path]) {
     if (names != nil) {
       [self selectItemsNamed:names];
@@ -782,6 +798,10 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)searchFieldChanged:(NSString *)text
 {
+  if ([_search isActive]) {
+    [_search fieldTextChanged:text];
+    return;
+  }
   _searchText = [text copy];
   _collection.items = [self filteredItems];
   [[self layout] reloadItems];
@@ -887,6 +907,11 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)listLayoutDidChangeSort:(GWListLayout *)list
 {
+  /* A search sorts on its own; the folder's columns stay (S-SRCH-403). */
+  if ([_search isActive]) {
+    [self touch];
+    return;
+  }
   [_state setOption:list.columns forKey:@"columns" ofRecord:GWViewRecordList];
   [_state setOption:list.sortColumn forKey:@"sortColumn" ofRecord:GWViewRecordList];
   [self updateChrome];
@@ -918,10 +943,15 @@ static BOOL GlobalFlag(NSString *key)
   BOOL writable = [[NSFileManager defaultManager] isWritableFileAtPath:_path];
   if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:)) ||
       sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
-      sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(lookInside:)) ||
+      sel_isEqual(action, @selector(compress:)) ||
       sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(openSelection:)) ||
       sel_isEqual(action, @selector(deleteImmediately:))) {
     return any;
+  }
+  if (sel_isEqual(action, @selector(lookInside:))) {
+    /* Closing always wins, whatever is selected (S-LOOK-001). */
+    return any || ([GWLookInsidePanel sharedPreviewPanelExists] &&
+                   [[GWLookInsidePanel sharedPreviewPanel] isOpen]);
   }
   if (sel_isEqual(action, @selector(openAsFolder:))) {
     return [selected count] == 1 && [GWOperations isPackage:[[selected firstObject] path]];
@@ -930,7 +960,7 @@ static BOOL GlobalFlag(NSString *key)
     return writable;
   }
   if (sel_isEqual(action, @selector(goBack:))) {
-    return !_spatial && [_history canGoBack];
+    return (!_spatial && [_history canGoBack]) || [_search isActive];
   }
   if (sel_isEqual(action, @selector(goForward:))) {
     return !_spatial && [_history canGoForward];
@@ -1081,12 +1111,7 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)lookInside:(id)sender
 {
-  /* Look Inside belongs to the search area; until then it opens the
-   * selected folder, the nearest useful thing. */
-  GWItem *item = [[_collection selectedItems] firstObject];
-  if (item.kind == GWItemKindFolder) {
-    [self openSelection:sender];
-  }
+  [[GWLookInsidePanel sharedPreviewPanel] toggleForCollection:_collection];
 }
 
 - (void)setLabel:(id)sender
@@ -1266,6 +1291,11 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)stepHistory:(NSInteger)step
 {
+  /* A search is one step: Back shows the folder again (S-SRCH-003). */
+  if ([_search isActive] && step < 0) {
+    [self leaveSearch];
+    return;
+  }
   NSInteger position = [_history positionAfterStep:step];
   if (position < 0 || position >= (NSInteger)[[_history items] count]) {
     return;
@@ -1292,6 +1322,74 @@ static BOOL GlobalFlag(NSString *key)
   if (event != nil) {
     [NSMenu popUpContextMenu:menu withEvent:event forView:[[self layout] documentView]];
   }
+}
+
+#pragma mark - Search
+
+- (void)find:(id)sender
+{
+  if (_search == nil) {
+    _search = [[GWSearchController alloc] initWithHost:self];
+  }
+  if (![_search isActive]) {
+    _viewTypeBeforeSearch = [_viewType copy];
+  }
+  [_search beginInFolder:_path];
+  [[[self window] contentView] addSubview:_search.bar];
+  NSTextField *field = [_toolbar searchField];
+  if (field == nil) {
+    [_search addBarField];
+    field = _search.barField;
+  }
+  [field setStringValue:@""];
+  _searchText = nil;
+  /* Results show as a list with a Where column (S-SRCH-400). */
+  NSMutableDictionary *columns = [_listLayout.columns mutableCopy] ?: [NSMutableDictionary dictionary];
+  [columns setObject:@{ @"visible" : @YES, @"index" : @100 } forKey:@"where"];
+  _listLayout.columns = columns;
+  [self applyViewType:GWViewTypeList store:NO];
+  [self searchDidChange];
+  [[self window] makeFirstResponder:field];
+}
+
+- (NSString *)searchFolderPath
+{
+  return _path;
+}
+
+- (void)searchDidChange
+{
+  if (![_search isActive]) {
+    return;
+  }
+  [[self window] setTitle:[_search windowTitle]];
+  _collection.items = [self filteredItems];
+  [self tile];
+  [self updateChrome];
+  [self touch];
+}
+
+- (void)searchShouldEnd
+{
+  [self leaveSearch];
+}
+
+/* Back to the folder and the view it showed, selection cleared and the
+ * field emptied (S-SRCH-002). */
+- (void)leaveSearch
+{
+  if (![_search isActive]) {
+    return;
+  }
+  [_search end];
+  [[_toolbar searchField] setStringValue:@""];
+  _searchText = nil;
+  [[self window] setTitle:[self titleForPath:_path]];
+  [self applyListOptions];
+  _collection.items = [self filteredItems];
+  [_collection selectItems:@[]];
+  [self applyViewType:_viewTypeBeforeSearch ?: _viewType store:NO];
+  [self touch];
 }
 
 #pragma mark - Window delegate
@@ -1338,6 +1436,7 @@ static BOOL GlobalFlag(NSString *key)
   }
   _closing = YES;
   [_collection endRename:YES];
+  [self leaveSearch];
   [self saveState];
   [_pollTimer invalidate];
   _pollTimer = nil;

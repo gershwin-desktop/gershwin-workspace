@@ -52,6 +52,7 @@
     const char *action;
     NSInteger tag;
   } spec[] = {
+    { @"WorkspaceNext", @"Preferences...", @",", cmd, "showPreferences:", 0 },
     { @"WorkspaceNext", @"Empty Trash...", backspace, cmd | shift, "emptyTrash:", 0 },
     { @"WorkspaceNext", @"Quit", @"q", cmd, "terminate:", 0 },
     { @"File", @"New Workspace Window", @"n", cmd, "newViewerWindow:", 0 },
@@ -66,6 +67,7 @@
     { @"File", @"Delete Immediately", backspace, cmd | option, "deleteImmediately:", 0 },
     { @"File", @"Compress", @"", 0, "compress:", 0 },
     { @"File", @"Look Inside", @"y", cmd, "lookInside:", 0 },
+    { @"File", @"Find", @"f", cmd, "find:", 0 },
     { @"File", @"Eject", @"e", cmd, "eject:", 0 },
     { @"File > Label", @"None", @"", 0, "setLabel:", GWLabelNone },
     { @"File > Label", @"Gray", @"", 0, "setLabel:", GWLabelGray },

@@ -7,7 +7,9 @@
 #import "GWCommandTable.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
+#import "GWLookInsidePanel.h"
 #import "GWOperations.h"
+#import "GWPreferencesWindow.h"
 #import "GWTestProtocolServer.h"
 
 #include <unistd.h>
@@ -361,6 +363,19 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [viewer showFolder:viewer.path selecting:names];
 }
 
+#pragma mark - Look Inside and preferences (S-LOOK-001, S-PREF-001)
+
+- (void)lookInside:(id)sender
+{
+  /* Reached for the desktop, whose items answer like a window's. */
+  [[GWLookInsidePanel sharedPreviewPanel] toggleForCollection:[[self commandTarget] collection]];
+}
+
+- (void)showPreferences:(id)sender
+{
+  [[GWPreferencesWindow sharedWindow] showWindow:sender];
+}
+
 #pragma mark - Window commands, forwarded to the active viewer
 
 - (BOOL)isApplicationCommand:(SEL)action
@@ -374,7 +389,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
          sel_isEqual(action, @selector(goToNetwork:)) ||
          sel_isEqual(action, @selector(undoFileOperation:)) ||
          sel_isEqual(action, @selector(redoFileOperation:)) ||
-         sel_isEqual(action, @selector(emptyTrash:));
+         sel_isEqual(action, @selector(emptyTrash:)) ||
+         sel_isEqual(action, @selector(showPreferences:));
 }
 
 - (BOOL)respondsToSelector:(SEL)selector
@@ -416,6 +432,10 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   }
   if (sel_isEqual(action, @selector(emptyTrash:))) {
     return [operations trashHasItems];
+  }
+  if (sel_isEqual(action, @selector(lookInside:))) {
+    return [[GWLookInsidePanel sharedPreviewPanel]
+        canToggleForCollection:[[self commandTarget] collection]];
   }
   if ([self isApplicationCommand:action] || sel_isEqual(action, @selector(terminate:))) {
     return YES;

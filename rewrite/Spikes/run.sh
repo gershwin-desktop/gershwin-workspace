@@ -23,7 +23,7 @@ xpid=$!
 trap 'kill $xpid 2>/dev/null' EXIT INT TERM
 sleep 2
 export DISPLAY="$disp"
-for t in OutlineSpike BrowserSpike; do
+for t in OutlineSpike BrowserSpike MetadataQuerySpike; do
   echo "== $t on $disp"
   ./obj/$t 2>&1
 done

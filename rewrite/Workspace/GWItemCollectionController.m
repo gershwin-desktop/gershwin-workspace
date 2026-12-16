@@ -9,6 +9,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+NSString *const GWItemCollectionSelectionDidChangeNotification =
+    @"GWItemCollectionSelectionDidChangeNotification";
+
 /* The one rename session of the application (S-CORE-076). */
 static __weak GWItemCollectionController *RenamingCollection;
 
@@ -99,6 +102,9 @@ static __weak GWItemCollectionController *RenamingCollection;
   }
   [_layout refreshSelection];
   [_owner collectionSelectionDidChange];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWItemCollectionSelectionDidChangeNotification
+                    object:self];
 }
 
 #pragma mark - Pointer
@@ -326,6 +332,10 @@ static __weak GWItemCollectionController *RenamingCollection;
   unichar key = [characters characterAtIndex:0];
   BOOL shift = (modifiers & NSShiftKeyMask) != 0;
   switch (key) {
+    case ' ':
+      /* Space toggles Look Inside, from any window (S-LOOK-001). */
+      [NSApp sendAction:NSSelectorFromString(@"lookInside:") to:nil from:self];
+      return YES;
     case 0x1b:
       /* Escape first ends a pending Cut, else drops the selection (S-CORE-099). */
       if ([[[GWCutSet sharedCutSet] paths] count] > 0) {

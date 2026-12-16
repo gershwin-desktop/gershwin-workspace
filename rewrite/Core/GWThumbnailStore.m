@@ -1,0 +1,491 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWThumbnailStore.h"
+
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+NSString *const GWThumbnailKindThumbnail = @"thumbnail";
+NSString *const GWThumbnailKindIcon = @"icon";
+NSString *const GWThumbnailKindFailure = @"failure";
+NSString *const GWThumbnailsDidChangeNotification = @"GWThumbnailsDidChangeNotification";
+NSString *const GWThumbnailCreatedKey = @"created";
+NSString *const GWThumbnailDeletedKey = @"deleted";
+const NSUInteger GWThumbnailPixelSize = 512;
+
+static NSString *const IndexName = @"thumbnails.plist";
+static NSString *const Software = @"Gershwin Workspace";
+
+#pragma mark - PNG
+
+static uint32_t ReadBE32(const unsigned char *b)
+{
+  return ((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) | ((uint32_t)b[2] << 8) | (uint32_t)b[3];
+}
+
+static void AppendBE32(NSMutableData *d, uint32_t v)
+{
+  unsigned char b[4] = { (unsigned char)(v >> 24), (unsigned char)(v >> 16),
+                         (unsigned char)(v >> 8), (unsigned char)v };
+  [d appendBytes:b length:4];
+}
+
+/* The CRC of the PNG chunk format (ISO 3309 polynomial, reflected). */
+static uint32_t ChunkCRC(const unsigned char *bytes, NSUInteger length)
+{
+  static uint32_t table[256];
+  static BOOL ready;
+  /* Workers write thumbnails on several threads at once. */
+  @synchronized([GWThumbnailStore class]) {
+    if (!ready) {
+      for (uint32_t n = 0; n < 256; n++) {
+        uint32_t c = n;
+        for (int k = 0; k < 8; k++) {
+          c = (c & 1) ? 0xEDB88320U ^ (c >> 1) : c >> 1;
+        }
+        table[n] = c;
+      }
+      ready = YES;
+    }
+  }
+  uint32_t c = 0xFFFFFFFFU;
+  for (NSUInteger i = 0; i < length; i++) {
+    c = table[(c ^ bytes[i]) & 0xFF] ^ (c >> 8);
+  }
+  return c ^ 0xFFFFFFFFU;
+}
+
+static void AppendChunk(NSMutableData *out, const char *type, NSData *body)
+{
+  AppendBE32(out, (uint32_t)[body length]);
+  NSMutableData *crcPart = [NSMutableData dataWithBytes:type length:4];
+  [crcPart appendData:body];
+  [out appendData:crcPart];
+  AppendBE32(out, ChunkCRC([crcPart bytes], [crcPart length]));
+}
+
+static BOOL IsPNG(NSData *png)
+{
+  return [png length] >= 8 && memcmp([png bytes], "\x89PNG\r\n\x1a\n", 8) == 0;
+}
+
+NSData *GWPNGWithText(NSData *png, NSDictionary *text)
+{
+  if (!IsPNG(png)) {
+    return nil;
+  }
+  const unsigned char *b = [png bytes];
+  NSUInteger n = [png length], o = 8;
+  NSMutableData *out = [NSMutableData dataWithBytes:b length:8];
+  BOOL written = NO;
+  /* Keywords in a fixed order, so equal facts give equal bytes. */
+  NSArray *keys = [[text allKeys] sortedArrayUsingSelector:@selector(compare:)];
+  while (o + 12 <= n) {
+    uint32_t length = ReadBE32(b + o);
+    if (o + 12 + length > n) {
+      return nil;
+    }
+    const unsigned char *type = b + o + 4;
+    if (!written && memcmp(type, "IDAT", 4) == 0) {
+      for (NSString *key in keys) {
+        NSMutableData *body = [[key dataUsingEncoding:NSISOLatin1StringEncoding
+                                 allowLossyConversion:YES] mutableCopy];
+        [body appendBytes:"" length:1];
+        NSString *value = [[text objectForKey:key] description];
+        /* tEXt is Latin-1; a path that is not keeps its UTF-8 bytes. */
+        NSData *bytes = [value dataUsingEncoding:NSISOLatin1StringEncoding]
+                            ?: [value dataUsingEncoding:NSUTF8StringEncoding];
+        [body appendData:bytes];
+        AppendChunk(out, "tEXt", body);
+      }
+      written = YES;
+    }
+    if (memcmp(type, "tEXt", 4) != 0 && memcmp(type, "zTXt", 4) != 0 &&
+        memcmp(type, "iTXt", 4) != 0) {
+      [out appendBytes:b + o length:12 + length];
+    }
+    o += 12 + length;
+  }
+  return written ? out : nil;
+}
+
+NSDictionary *GWPNGText(NSData *png)
+{
+  if (!IsPNG(png)) {
+    return nil;
+  }
+  NSMutableDictionary *text = [NSMutableDictionary dictionary];
+  const unsigned char *b = [png bytes];
+  NSUInteger n = [png length], o = 8;
+  while (o + 12 <= n) {
+    uint32_t length = ReadBE32(b + o);
+    if (o + 12 + length > n || memcmp(b + o + 4, "IDAT", 4) == 0) {
+      break;
+    }
+    if (memcmp(b + o + 4, "tEXt", 4) == 0) {
+      const unsigned char *body = b + o + 8;
+      const unsigned char *zero = memchr(body, 0, length);
+      if (zero != NULL) {
+        NSString *key = [[NSString alloc] initWithBytes:body
+                                                 length:(NSUInteger)(zero - body)
+                                               encoding:NSISOLatin1StringEncoding];
+        NSUInteger valueLength = length - (NSUInteger)(zero - body) - 1;
+        NSString *value = [[NSString alloc] initWithBytes:zero + 1
+                                                   length:valueLength
+                                                 encoding:NSUTF8StringEncoding]
+                              ?: [[NSString alloc] initWithBytes:zero + 1
+                                                          length:valueLength
+                                                        encoding:NSISOLatin1StringEncoding];
+        if (key != nil && value != nil) {
+          [text setObject:value forKey:key];
+        }
+      }
+    }
+    o += 12 + length;
+  }
+  return text;
+}
+
+BOOL GWImageHeadSize(NSData *head, NSUInteger *width, NSUInteger *height)
+{
+  const unsigned char *b = [head bytes];
+  NSUInteger n = [head length];
+  if (n >= 24 && IsPNG(head) && memcmp(b + 12, "IHDR", 4) == 0) {
+    *width = ReadBE32(b + 16);
+    *height = ReadBE32(b + 20);
+    return YES;
+  }
+  if (n >= 10 && memcmp(b, "GIF8", 4) == 0) {
+    *width = b[6] | (b[7] << 8);
+    *height = b[8] | (b[9] << 8);
+    return YES;
+  }
+  if (n >= 26 && b[0] == 'B' && b[1] == 'M') {
+    int32_t w = (int32_t)(b[18] | (b[19] << 8) | (b[20] << 16) | ((uint32_t)b[21] << 24));
+    int32_t h = (int32_t)(b[22] | (b[23] << 8) | (b[24] << 16) | ((uint32_t)b[25] << 24));
+    *width = (NSUInteger)(w < 0 ? -w : w);
+    *height = (NSUInteger)(h < 0 ? -h : h);
+    return YES;
+  }
+  if (n >= 4 && b[0] == 0xFF && b[1] == 0xD8) {
+    /* Walk the markers to the first start-of-frame. */
+    NSUInteger o = 2;
+    while (o + 9 < n) {
+      if (b[o] != 0xFF) {
+        return NO;
+      }
+      unsigned char marker = b[o + 1];
+      NSUInteger length = ((NSUInteger)b[o + 2] << 8) | b[o + 3];
+      BOOL frame =
+          marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC;
+      if (frame) {
+        *height = ((NSUInteger)b[o + 5] << 8) | b[o + 6];
+        *width = ((NSUInteger)b[o + 7] << 8) | b[o + 8];
+        return YES;
+      }
+      o += 2 + length;
+    }
+  }
+  return NO;
+}
+
+#pragma mark - Store
+
+@implementation GWThumbnailStore {
+  NSMutableDictionary *_entries; /* nil until first use */
+  NSMutableDictionary *_pending; /* source -> entry or NSNull */
+  NSMutableArray *_created;
+  NSMutableArray *_deleted;
+  BOOL _flushScheduled;
+}
+
++ (instancetype)sharedStore
+{
+  static GWThumbnailStore *shared;
+  @synchronized(self) {
+    if (shared == nil) {
+      NSString *folder = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Thumbnails"];
+      shared = [[self alloc] initWithFolder:folder writable:NO];
+    }
+  }
+  return shared;
+}
+
+- (instancetype)initWithFolder:(NSString *)folder writable:(BOOL)writable
+{
+  self = [super init];
+  if (self != nil) {
+    _folder = [folder copy];
+    _writable = writable;
+    _writeDelay = 1.0;
+    _pending = [NSMutableDictionary dictionary];
+    _created = [NSMutableArray array];
+    _deleted = [NSMutableArray array];
+  }
+  return self;
+}
+
++ (NSDictionary *)stampOfPath:(NSString *)path
+{
+  struct stat st;
+  const char *p = [path fileSystemRepresentation];
+  if (p == NULL || stat(p, &st) != 0 || access(p, R_OK) != 0) {
+    return nil;
+  }
+  return @{ @"mtime" : @((double)st.st_mtime), @"size" : @((unsigned long long)st.st_size) };
+}
+
+- (NSString *)indexPath
+{
+  return [_folder stringByAppendingPathComponent:IndexName];
+}
+
+- (NSMutableDictionary *)loadedEntries
+{
+  if (_entries == nil) {
+    NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:[self indexPath]];
+    _entries = [disk isKindOfClass:[NSDictionary class]] ? [disk mutableCopy]
+                                                         : [NSMutableDictionary dictionary];
+  }
+  return _entries;
+}
+
+- (NSDictionary *)entries
+{
+  @synchronized(self) {
+    return [[self loadedEntries] copy];
+  }
+}
+
+static BOOL StampMatches(NSDictionary *entry, NSDictionary *stamp)
+{
+  return stamp != nil && [[entry objectForKey:@"mtime"] isEqual:[stamp objectForKey:@"mtime"]] &&
+         [[entry objectForKey:@"size"] isEqual:[stamp objectForKey:@"size"]];
+}
+
+- (NSDictionary *)currentEntryForSource:(NSString *)source
+{
+  NSDictionary *stamp = [GWThumbnailStore stampOfPath:source];
+  if (stamp == nil) {
+    return nil;
+  }
+  @synchronized(self) {
+    NSDictionary *entry = [[self loadedEntries] objectForKey:source];
+    return StampMatches(entry, stamp) ? entry : nil;
+  }
+}
+
+- (NSString *)imagePathForSource:(NSString *)source
+{
+  NSDictionary *entry = [self currentEntryForSource:source];
+  NSString *file = [entry objectForKey:@"file"];
+  if ([[entry objectForKey:@"kind"] isEqual:GWThumbnailKindFailure] || [file length] == 0) {
+    return nil;
+  }
+  NSString *path = [_folder stringByAppendingPathComponent:file];
+  return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
+}
+
+- (BOOL)hasFailureForSource:(NSString *)source
+{
+  return
+      [[[self currentEntryForSource:source] objectForKey:@"kind"] isEqual:GWThumbnailKindFailure];
+}
+
+/* A stable file name per source; FNV-1a of the path. */
+static NSString *FileNameForSource(NSString *source)
+{
+  const char *p = [source fileSystemRepresentation];
+  uint64_t h = 1469598103934665603ULL;
+  for (; p != NULL && *p != '\0'; p++) {
+    h ^= (unsigned char)*p;
+    h *= 1099511628211ULL;
+  }
+  return [NSString stringWithFormat:@"%016llx.png", (unsigned long long)h];
+}
+
+- (void)setEntry:(id)entry forSource:(NSString *)source
+{
+  /* Called with the lock held. */
+  if (entry == [NSNull null]) {
+    [[self loadedEntries] removeObjectForKey:source];
+    [_deleted addObject:source];
+  }
+  else {
+    [[self loadedEntries] setObject:entry forKey:source];
+    [_created addObject:source];
+  }
+  [_pending setObject:entry forKey:source];
+  [self scheduleFlush];
+}
+
+- (BOOL)storePNG:(NSData *)png forSource:(NSString *)source kind:(NSString *)kind
+{
+  NSDictionary *stamp = [GWThumbnailStore stampOfPath:source];
+  if (!_writable || stamp == nil) {
+    return NO;
+  }
+  /* The store's own files are never stored (S-LOOK-408). */
+  if ([source hasPrefix:[_folder stringByAppendingString:@"/"]]) {
+    return NO;
+  }
+  NSDictionary *text = @{
+    @"GW::Path" : source,
+    @"GW::Kind" : kind,
+    @"GW::MTime" : [stamp objectForKey:@"mtime"],
+    @"GW::Size" : [stamp objectForKey:@"size"],
+    @"Software" : Software
+  };
+  NSData *tagged = GWPNGWithText(png, text);
+  if (tagged == nil) {
+    return NO;
+  }
+  NSString *file = FileNameForSource(source);
+  [[NSFileManager defaultManager] createDirectoryAtPath:_folder
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  if (![tagged writeToFile:[_folder stringByAppendingPathComponent:file] atomically:YES]) {
+    return NO;
+  }
+  NSMutableDictionary *entry = [stamp mutableCopy];
+  [entry setObject:file forKey:@"file"];
+  [entry setObject:kind forKey:@"kind"];
+  @synchronized(self) {
+    [self setEntry:entry forSource:source];
+  }
+  return YES;
+}
+
+- (void)recordFailureForSource:(NSString *)source
+{
+  NSDictionary *stamp = [GWThumbnailStore stampOfPath:source];
+  if (!_writable || stamp == nil) {
+    return;
+  }
+  NSMutableDictionary *entry = [stamp mutableCopy];
+  [entry setObject:GWThumbnailKindFailure forKey:@"kind"];
+  @synchronized(self) {
+    [self setEntry:entry forSource:source];
+  }
+}
+
+- (void)removeEntriesUnderPath:(NSString *)path
+{
+  if (!_writable) {
+    return;
+  }
+  NSString *prefix = [path stringByAppendingString:@"/"];
+  @synchronized(self) {
+    for (NSString *source in [[self loadedEntries] allKeys]) {
+      if (![source isEqualToString:path] && ![source hasPrefix:prefix]) {
+        continue;
+      }
+      NSString *file = [[[self loadedEntries] objectForKey:source] objectForKey:@"file"];
+      if ([file length] > 0) {
+        [[NSFileManager defaultManager]
+            removeItemAtPath:[_folder stringByAppendingPathComponent:file]
+                       error:NULL];
+      }
+      [self setEntry:[NSNull null] forSource:source];
+    }
+  }
+}
+
+#pragma mark Writing
+
+- (void)scheduleFlush
+{
+  if (_writeDelay <= 0) {
+    [self flushLocked];
+    return;
+  }
+  if (_flushScheduled) {
+    return;
+  }
+  _flushScheduled = YES;
+  [self performSelectorOnMainThread:@selector(startFlushTimer) withObject:nil waitUntilDone:NO];
+}
+
+- (void)startFlushTimer
+{
+  [NSTimer scheduledTimerWithTimeInterval:_writeDelay
+                                   target:self
+                                 selector:@selector(flushTimerFired:)
+                                 userInfo:nil
+                                  repeats:NO];
+}
+
+- (void)flushTimerFired:(NSTimer *)timer
+{
+  [self flush];
+}
+
+- (void)flush
+{
+  NSDictionary *info = nil;
+  @synchronized(self) {
+    _flushScheduled = NO;
+    [self flushLocked];
+    if ([_created count] > 0 || [_deleted count] > 0) {
+      info = @{ GWThumbnailCreatedKey : [_created copy], GWThumbnailDeletedKey : [_deleted copy] };
+      [_created removeAllObjects];
+      [_deleted removeAllObjects];
+    }
+  }
+  if (info != nil && [NSThread isMainThread]) {
+    [[NSNotificationCenter defaultCenter] postNotificationName:GWThumbnailsDidChangeNotification
+                                                        object:self
+                                                      userInfo:info];
+  }
+}
+
+/* Merges the waiting changes into the file as it is now, under a lock, so
+ * changes another process wrote meanwhile stay (S-LOOK-407). */
+- (void)flushLocked
+{
+  if ([_pending count] == 0 || !_writable) {
+    [_pending removeAllObjects];
+    return;
+  }
+  [[NSFileManager defaultManager] createDirectoryAtPath:_folder
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  NSString *lockPath = [_folder stringByAppendingPathComponent:@".thumbnails.lock"];
+  int lock = open([lockPath fileSystemRepresentation], O_RDWR | O_CREAT, 0600);
+  if (lock >= 0) {
+    flock(lock, LOCK_EX);
+  }
+  NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:[self indexPath]];
+  NSMutableDictionary *merged = [disk isKindOfClass:[NSDictionary class]]
+                                    ? [disk mutableCopy]
+                                    : [NSMutableDictionary dictionary];
+  [_pending enumerateKeysAndObjectsUsingBlock:^(id source, id entry, BOOL *stop) {
+    if (entry == [NSNull null]) {
+      [merged removeObjectForKey:source];
+    }
+    else {
+      [merged setObject:entry forKey:source];
+    }
+  }];
+  [_pending removeAllObjects];
+  /* A temporary name of our own, then renamed over the index. */
+  NSString *temporary = [[self indexPath]
+      stringByAppendingFormat:@".%d.tmp", (int)[[NSProcessInfo processInfo] processIdentifier]];
+  if ([merged writeToFile:temporary atomically:NO]) {
+    rename([temporary fileSystemRepresentation], [[self indexPath] fileSystemRepresentation]);
+  }
+  _entries = merged;
+  if (lock >= 0) {
+    flock(lock, LOCK_UN);
+    close(lock);
+  }
+}
+
+@end

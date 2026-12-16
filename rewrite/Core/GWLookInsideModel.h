@@ -1,0 +1,54 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The pure parts of Look Inside (Search.md section 2): what kind of
+ * preview a path gets, the one toggle rule of the panel, the stepping
+ * through several items and the overview grid.  No window needed, so the
+ * rules are unit tested headless (design note 2.6). */
+
+#import <Foundation/Foundation.h>
+
+typedef NS_ENUM(NSInteger, GWPreviewKind) {
+  GWPreviewKindNone = 0, /* nothing at the path */
+  GWPreviewKindRichText,
+  GWPreviewKindFolder,
+  GWPreviewKindPDF,
+  GWPreviewKindImage,
+  GWPreviewKindAudio,
+  GWPreviewKindVideo,
+  GWPreviewKindText,
+  GWPreviewKindGeneric
+};
+
+/* The decision of section 2.2, in its order.  imageExtensions are those
+ * the system can decode (lower case); the first bytes of a file are read
+ * only when no extension decides. */
+GWPreviewKind GWPreviewKindOfPath(NSString *path, NSSet *imageExtensions);
+
+/* Whether sample is text: no zero byte and valid UTF-8, allowing for a
+ * character cut off at the end (section 2.2). */
+BOOL GWSampleIsText(NSData *sample);
+
+/* What Space, Command-Y or the toolbar button do (S-LOOK-001). */
+typedef NS_ENUM(NSInteger, GWLookInsideToggle) {
+  GWLookInsideToggleNothing = 0,
+  GWLookInsideToggleOpen,
+  GWLookInsideToggleClose
+};
+GWLookInsideToggle GWLookInsideToggleFor(BOOL panelOpen, NSUInteger selectedCount);
+
+/* The next index when stepping by step through count items, wrapping at
+ * both ends (S-LOOK-007). */
+NSUInteger GWLookInsideStep(NSUInteger index, NSInteger step, NSUInteger count);
+
+/* The overview of count items in bounds (S-LOOK-007): square cells no
+ * larger than 256, in reading order, the grid centered.  Answers the cell
+ * rectangles in a y-down coordinate system. */
+NSArray *GWLookInsideOverviewCells(NSUInteger count, NSSize bounds);
+
+/* The frame the panel opens at (S-LOOK-009): the stored size, else 80
+ * percent of the usable area; cut to the area, never below 420 by 300,
+ * centered. */
+NSRect GWLookInsidePanelFrame(NSRect usable, NSSize stored);

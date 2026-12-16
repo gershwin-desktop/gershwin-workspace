@@ -1,0 +1,78 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The store of expensive images (Search.md 2.5): one folder of PNG files
+ * of one pixel size and an index property list, `thumbnails.plist`, keyed
+ * by source path (S-LOOK-401).  Every PNG carries the facts of its entry in
+ * text chunks ahead of the image data, so the index can be rebuilt from
+ * the files (S-LOOK-402).  An entry counts only while the stamp of its
+ * source (modification time and size) is unchanged (S-LOOK-403).
+ *
+ * Only a writable store changes anything on disk (S-LOOK-407); index
+ * changes are collected for a second and merged into the file under a
+ * lock, so two processes never undo each other's entries.  Safe to call
+ * from any thread. */
+
+#import <Foundation/Foundation.h>
+
+extern NSString *const GWThumbnailKindThumbnail;
+extern NSString *const GWThumbnailKindIcon;
+extern NSString *const GWThumbnailKindFailure;
+
+/* Posted on the local center, on the main thread, after entries appear or
+ * go; the info holds GWThumbnailCreatedKey and GWThumbnailDeletedKey
+ * (arrays of source paths). */
+extern NSString *const GWThumbnailsDidChangeNotification;
+extern NSString *const GWThumbnailCreatedKey;
+extern NSString *const GWThumbnailDeletedKey;
+
+/* The pixel box a thumbnail fits (512 points at scale 1). */
+extern const NSUInteger GWThumbnailPixelSize;
+
+@interface GWThumbnailStore : NSObject
+
+/* ~/Library/Thumbnails, read-only until made writable; opened on first use. */
++ (instancetype)sharedStore;
+- (instancetype)initWithFolder:(NSString *)folder writable:(BOOL)writable;
+
+@property (nonatomic, readonly, copy) NSString *folder;
+/* Only the application that owns the store writes it. */
+@property (nonatomic, getter=isWritable) BOOL writable;
+/* Seconds index changes are collected before one write; tests use 0. */
+@property (nonatomic) NSTimeInterval writeDelay;
+
+/* The stamp of a readable source, nil when it cannot be stamped or read:
+ * such a source is never looked up or stored (S-LOOK-403). */
++ (NSDictionary *)stampOfPath:(NSString *)path;
+
+/* The stored PNG of source when its entry still describes it. */
+- (NSString *)imagePathForSource:(NSString *)source;
+/* The source failed before with the same stamp (S-LOOK-405). */
+- (BOOL)hasFailureForSource:(NSString *)source;
+
+/* Stores png (any PNG) for source with its facts in text chunks; NO when
+ * the store is read-only, the source unstampable or png no PNG. */
+- (BOOL)storePNG:(NSData *)png forSource:(NSString *)source kind:(NSString *)kind;
+- (void)recordFailureForSource:(NSString *)source;
+/* Drops the entries of path and of everything below it (S-LOOK-408). */
+- (void)removeEntriesUnderPath:(NSString *)path;
+
+/* Writes waiting index changes now (at quit, S-LOOK-407). */
+- (void)flush;
+
+/* The index as on disk merged with changes not yet written. */
+- (NSDictionary *)entries;
+
+@end
+
+/* PNG helpers (S-LOOK-402, S-LOOK-404). */
+/* png with its text chunks replaced by text, inserted ahead of the first
+ * image data chunk; nil when png is no PNG. */
+NSData *GWPNGWithText(NSData *png, NSDictionary *text);
+/* The text chunks ahead of the image data. */
+NSDictionary *GWPNGText(NSData *png);
+/* Pixel size from the head of a PNG, GIF, JPEG or BMP file; NO when the
+ * format is not one of these or the head is cut short. */
+BOOL GWImageHeadSize(NSData *head, NSUInteger *width, NSUInteger *height);

@@ -1,0 +1,563 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWPreferencesWindow.h"
+#import <GWCore/GWCore.h>
+
+static const CGFloat Margin = 16;
+static const CGFloat Indent = 20;
+static const CGFloat LineGap = 8;
+static const CGFloat PaneWidth = 396;
+
+static NSFont *PaneFont(void)
+{
+  return [NSFont systemFontOfSize:12];
+}
+
+@interface GWPreferencesPaneView : NSView
+@end
+
+@implementation GWPreferencesPaneView
+- (BOOL)isFlipped
+{
+  return YES;
+}
+@end
+
+@interface GWPreferencesWindow () <NSTableViewDataSource, NSTextFieldDelegate>
+@end
+
+@implementation GWPreferencesWindow {
+  NSPopUpButton *_panes;
+  GWPreferencesPaneView *_pane;
+  /* The control of each setting shown, and the setting of each control. */
+  NSMutableDictionary *_controlsByKey;
+  NSMapTable *_settingsByControl;
+  /* Text settings wait for Set (S-PREF-004). */
+  NSButton *_apply;
+  NSMutableArray *_textFields;
+  /* The Hidden Files list as edited, written by Activate. */
+  NSMutableArray *_hiddenPaths;
+  NSTableView *_hiddenTable;
+  NSButton *_activate;
+  BOOL _updating;
+}
+
++ (instancetype)sharedWindow
+{
+  static GWPreferencesWindow *shared;
+  if (shared == nil) {
+    shared = [[GWPreferencesWindow alloc] init];
+  }
+  return shared;
+}
+
+- (instancetype)init
+{
+  NSRect screen = [[NSScreen mainScreen] visibleFrame];
+  NSRect content = NSMakeRect(NSMinX(screen) + 40, NSMaxY(screen) - 350, PaneWidth, 310);
+  NSWindow *window = [[NSWindow alloc]
+      initWithContentRect:content
+                styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask
+                  backing:NSBackingStoreBuffered
+                    defer:YES];
+  self = [super initWithWindow:window];
+  if (self == nil) {
+    return nil;
+  }
+  [window setReleasedWhenClosed:NO];
+  [window setTitle:@"Workspace Preferences"];
+  /* The window system's own frame name keeps its place (S-PREF-001). */
+  [window setFrameUsingName:@"preferencesWin"];
+  [window setFrameAutosaveName:@"preferencesWin"];
+  _controlsByKey = [NSMutableDictionary dictionary];
+  _settingsByControl = [NSMapTable strongToStrongObjectsMapTable];
+  _textFields = [NSMutableArray array];
+  _panes = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 24)];
+  [_panes setFont:PaneFont()];
+  [_panes addItemsWithTitles:[GWPreferencesDescriptions paneNames]];
+  [_panes setTarget:self];
+  [_panes setAction:@selector(paneChosen:)];
+  [[window contentView] addSubview:_panes];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(settingsChanged:)
+                                               name:GWSettingsDidChangeNotification
+                                             object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(settingsChanged:)
+                                               name:NSUserDefaultsDidChangeNotification
+                                             object:nil];
+  /* The window opens on the first pane; the last one is not remembered. */
+  [self showPane:[[GWPreferencesDescriptions paneNames] firstObject]];
+  return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (NSUserDefaults *)defaults
+{
+  return [NSUserDefaults standardUserDefaults];
+}
+
+#pragma mark - Panes
+
+- (void)paneChosen:(id)sender
+{
+  [self showPane:[_panes titleOfSelectedItem]];
+}
+
+- (void)showPane:(NSString *)pane
+{
+  if (![[GWPreferencesDescriptions paneNames] containsObject:pane]) {
+    return;
+  }
+  _shownPane = [pane copy];
+  [_panes selectItemWithTitle:pane];
+  [_pane removeFromSuperview];
+  [_controlsByKey removeAllObjects];
+  [_settingsByControl removeAllObjects];
+  [_textFields removeAllObjects];
+  _apply = nil;
+  _hiddenTable = nil;
+  _activate = nil;
+  _pane = [[GWPreferencesPaneView alloc] initWithFrame:NSMakeRect(0, 0, PaneWidth, 100)];
+  CGFloat y = Margin;
+  NSString *group = nil;
+  for (GWSettingDescription *setting in [GWPreferencesDescriptions descriptionsForPane:pane]) {
+    if (setting.group != nil && ![setting.group isEqual:group]) {
+      y = [self addTitle:setting.group at:y] + 2;
+    }
+    group = setting.group;
+    y = [self addControlFor:setting at:y] + LineGap;
+  }
+  if ([_textFields count] > 0) {
+    _apply = [self buttonTitled:@"Set" action:@selector(applyTexts:)];
+    [_apply setFrameOrigin:NSMakePoint(PaneWidth - Margin - NSWidth([_apply frame]), y)];
+    [_apply setEnabled:NO];
+    y = NSMaxY([_apply frame]) + LineGap;
+  }
+  [self refreshValues];
+  /* The window is resized to the pane that shows (S-PREF-001). */
+  NSWindow *window = [self window];
+  CGFloat top = 44;
+  NSRect frame = [window frame];
+  NSRect content = [window contentRectForFrameRect:frame];
+  CGFloat height = MAX(top + y + Margin, 160);
+  content.origin.y += NSHeight(content) - height;
+  content.size = NSMakeSize(PaneWidth, height);
+  [window setFrame:[window frameRectForContentRect:content] display:YES];
+  [_pane setFrame:NSMakeRect(0, 0, PaneWidth, height - top)];
+  [[window contentView] addSubview:_pane];
+  [_panes setFrame:NSMakeRect(Margin, height - 34, PaneWidth - 2 * Margin, 24)];
+}
+
+- (CGFloat)addTitle:(NSString *)title at:(CGFloat)y
+{
+  NSTextField *label = [self labelWithText:title];
+  [label setFont:[NSFont boldSystemFontOfSize:12]];
+  [label sizeToFit];
+  [label setFrameOrigin:NSMakePoint(Margin, y)];
+  [_pane addSubview:label];
+  return NSMaxY([label frame]);
+}
+
+- (NSTextField *)labelWithText:(NSString *)text
+{
+  NSTextField *label = [[NSTextField alloc] initWithFrame:NSZeroRect];
+  [label setStringValue:text];
+  [label setFont:PaneFont()];
+  [label setEditable:NO];
+  [label setSelectable:NO];
+  [label setBordered:NO];
+  [label setDrawsBackground:NO];
+  /* Sized to its text, so no label is cut off in any language. */
+  [label sizeToFit];
+  return label;
+}
+
+- (NSButton *)buttonTitled:(NSString *)title action:(SEL)action
+{
+  NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
+  [button setTitle:title];
+  [button setFont:PaneFont()];
+  [button setBezelStyle:NSRoundedBezelStyle];
+  [button setTarget:self];
+  [button setAction:action];
+  [button sizeToFit];
+  [_pane addSubview:button];
+  return button;
+}
+
+- (void)remember:(NSControl *)control for:(GWSettingDescription *)setting
+{
+  [_settingsByControl setObject:setting forKey:control];
+  [_controlsByKey setObject:control forKey:setting.key];
+}
+
+/* One control per setting, chosen by its type (S-PREF-200); answers the
+ * bottom of what it placed. */
+- (CGFloat)addControlFor:(GWSettingDescription *)setting at:(CGFloat)y
+{
+  CGFloat x = Margin + (setting.dependsOn != nil || setting.group != nil ? Indent : 0);
+  CGFloat width = PaneWidth - x - Margin;
+  switch (setting.type) {
+    case GWSettingBool: {
+      NSButton *box = [[NSButton alloc] initWithFrame:NSZeroRect];
+      [box setButtonType:NSSwitchButton];
+      [box setTitle:setting.label];
+      [box setFont:PaneFont()];
+      [box sizeToFit];
+      [box setFrameOrigin:NSMakePoint(x, y)];
+      [box setTarget:self];
+      [box setAction:@selector(controlChanged:)];
+      [_pane addSubview:box];
+      [self remember:box for:setting];
+      return NSMaxY([box frame]);
+    }
+    case GWSettingChoice: {
+      NSTextField *label = [self labelWithText:setting.label];
+      [label setFrame:NSMakeRect(x, y, width, 34)];
+      [[label cell] setWraps:YES];
+      [_pane addSubview:label];
+      NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(x, y + 38, 160, 24)];
+      [popup setFont:PaneFont()];
+      [popup addItemsWithTitles:setting.choiceTitles];
+      [popup setTarget:self];
+      [popup setAction:@selector(controlChanged:)];
+      [_pane addSubview:popup];
+      [self remember:popup for:setting];
+      return NSMaxY([popup frame]);
+    }
+    case GWSettingInteger:
+    case GWSettingReal: {
+      NSTextField *label = [self labelWithText:setting.label];
+      [label setFrameOrigin:NSMakePoint(x, y + 2)];
+      [_pane addSubview:label];
+      if (setting.rangeTitles == nil) {
+        /* A field with a stepper (History). */
+        NSTextField *field =
+            [[NSTextField alloc] initWithFrame:NSMakeRect(NSMaxX([label frame]) + 8, y, 70, 22)];
+        [field setFont:PaneFont()];
+        [field setTarget:self];
+        [field setAction:@selector(controlChanged:)];
+        [_pane addSubview:field];
+        NSStepper *stepper =
+            [[NSStepper alloc] initWithFrame:NSMakeRect(NSMaxX([field frame]) + 4, y, 16, 22)];
+        [stepper setMinValue:setting.minimum];
+        [stepper setMaxValue:setting.maximum];
+        [stepper setIncrement:1];
+        [stepper setTarget:self];
+        [stepper setAction:@selector(stepperChanged:)];
+        [_pane addSubview:stepper];
+        [self remember:field for:setting];
+        [_settingsByControl setObject:setting forKey:stepper];
+        return NSMaxY([field frame]);
+      }
+      NSSlider *slider =
+          [[NSSlider alloc] initWithFrame:NSMakeRect(x, NSMaxY([label frame]) + 4, width, 22)];
+      [slider setMinValue:setting.minimum];
+      [slider setMaxValue:setting.maximum];
+      [slider setContinuous:NO];
+      [slider setTarget:self];
+      [slider setAction:@selector(controlChanged:)];
+      [_pane addSubview:slider];
+      NSTextField *low = [self labelWithText:[setting.rangeTitles firstObject]];
+      NSTextField *high = [self labelWithText:[setting.rangeTitles lastObject]];
+      [low setFrameOrigin:NSMakePoint(x, NSMaxY([slider frame]) + 2)];
+      [high setFrameOrigin:NSMakePoint(x + width - NSWidth([high frame]),
+                                       NSMaxY([slider frame]) + 2)];
+      [_pane addSubview:low];
+      [_pane addSubview:high];
+      [self remember:slider for:setting];
+      return NSMaxY([low frame]);
+    }
+    case GWSettingText: {
+      NSTextField *label = [self labelWithText:setting.label];
+      [label setFrameOrigin:NSMakePoint(x, y + 2)];
+      [_pane addSubview:label];
+      NSTextField *field =
+          [[NSTextField alloc] initWithFrame:NSMakeRect(x + 90, y, width - 90, 22)];
+      [field setFont:PaneFont()];
+      [field setDelegate:self];
+      [_pane addSubview:field];
+      [self remember:field for:setting];
+      [_textFields addObject:field];
+      return NSMaxY([field frame]);
+    }
+    case GWSettingApplication: {
+      NSTextField *name = [self labelWithText:@"No Default Editor"];
+      [name setFrame:NSMakeRect(x, y + 4, width - 100, 18)];
+      [_pane addSubview:name];
+      NSButton *choose = [self buttonTitled:@"Choose..." action:@selector(chooseApplication:)];
+      [choose setFrameOrigin:NSMakePoint(PaneWidth - Margin - NSWidth([choose frame]), y)];
+      [self remember:name for:setting];
+      [_settingsByControl setObject:setting forKey:choose];
+      return MAX(NSMaxY([choose frame]), NSMaxY([name frame]));
+    }
+    case GWSettingPathList:
+      return [self addPathListFor:setting x:x y:y width:width];
+  }
+  return y;
+}
+
+- (CGFloat)addPathListFor:(GWSettingDescription *)setting
+                        x:(CGFloat)x
+                        y:(CGFloat)y
+                    width:(CGFloat)width
+{
+  NSTextField *label = [self labelWithText:setting.label];
+  [label setFrameOrigin:NSMakePoint(x, y)];
+  [_pane addSubview:label];
+  NSScrollView *scroll =
+      [[NSScrollView alloc] initWithFrame:NSMakeRect(x, NSMaxY([label frame]) + 4, width, 110)];
+  [scroll setHasVerticalScroller:YES];
+  [scroll setBorderType:NSBezelBorder];
+  _hiddenTable = [[NSTableView alloc] initWithFrame:[[scroll contentView] bounds]];
+  NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"path"];
+  [column setWidth:width - 20];
+  [_hiddenTable addTableColumn:column];
+  [_hiddenTable setHeaderView:nil];
+  [_hiddenTable setDataSource:self];
+  [scroll setDocumentView:_hiddenTable];
+  [_pane addSubview:scroll];
+  _hiddenPaths = [[GWPreferencesDescriptions valueOf:setting in:[self defaults]] mutableCopy];
+  CGFloat below = NSMaxY([scroll frame]) + 6;
+  NSButton *add = [self buttonTitled:@"Add" action:@selector(addHiddenPath:)];
+  [add setFrameOrigin:NSMakePoint(x, below)];
+  NSButton *remove = [self buttonTitled:@"Remove" action:@selector(removeHiddenPath:)];
+  [remove setFrameOrigin:NSMakePoint(NSMaxX([add frame]) + 6, below)];
+  _activate = [self buttonTitled:@"Activate changes" action:@selector(activateHiddenPaths:)];
+  [_activate setFrameOrigin:NSMakePoint(x + width - NSWidth([_activate frame]), below)];
+  [_activate setEnabled:NO];
+  [_settingsByControl setObject:setting forKey:_activate];
+  return NSMaxY([add frame]);
+}
+
+#pragma mark - Values
+
+- (BOOL)dependencyHolds:(NSString *)dependsOn
+{
+  if (dependsOn == nil) {
+    return YES;
+  }
+  BOOL negated = [dependsOn hasPrefix:@"!"];
+  NSString *key = negated ? [dependsOn substringFromIndex:1] : dependsOn;
+  GWSettingDescription *setting = [GWPreferencesDescriptions descriptionForKey:key];
+  BOOL on = [[GWPreferencesDescriptions valueOf:setting in:[self defaults]] boolValue];
+  return negated ? !on : on;
+}
+
+/* Shows every setting's value as read, corrected but never written back
+ * (S-PREF-202). */
+- (void)refreshValues
+{
+  _updating = YES;
+  for (NSString *key in _controlsByKey) {
+    NSControl *control = [_controlsByKey objectForKey:key];
+    GWSettingDescription *setting = [_settingsByControl objectForKey:control];
+    id value = [GWPreferencesDescriptions valueOf:setting in:[self defaults]];
+    BOOL enabled = [self dependencyHolds:setting.dependsOn];
+    switch (setting.type) {
+      case GWSettingBool:
+        [(NSButton *)control setState:[value boolValue] ? NSOnState : NSOffState];
+        break;
+      case GWSettingChoice:
+        [(NSPopUpButton *)control selectItemAtIndex:[value integerValue]];
+        break;
+      case GWSettingInteger:
+      case GWSettingReal:
+        if ([control isKindOfClass:[NSSlider class]]) {
+          [control setDoubleValue:[value doubleValue]];
+        }
+        else {
+          [control setStringValue:[value description]];
+          for (NSView *sub in [_pane subviews]) {
+            if ([sub isKindOfClass:[NSStepper class]]) {
+              [(NSStepper *)sub setDoubleValue:[value doubleValue]];
+            }
+          }
+        }
+        break;
+      case GWSettingText:
+        if ([[control window] firstResponder] != [control currentEditor]) {
+          [control setStringValue:value ?: @""];
+        }
+        /* Not selectable while the Terminal service is used (S-PREF-101). */
+        [(NSTextField *)control setEditable:enabled];
+        [(NSTextField *)control setSelectable:enabled];
+        break;
+      case GWSettingApplication: {
+        NSString *path = [[NSWorkspace sharedWorkspace] fullPathForApplication:value];
+        [control
+            setStringValue:[value length] == 0 ? @"No Default Editor"
+                           : path == nil
+                               ? [NSString
+                                     stringWithFormat:@"%@ seems not a valid application!", value]
+                               : value];
+        break;
+      }
+      case GWSettingPathList:
+        break;
+    }
+    [control setEnabled:enabled];
+  }
+  if (_apply != nil) {
+    [_apply setEnabled:[self textsDiffer] && [self dependencyHolds:@"!terminal_services"]];
+  }
+  _updating = NO;
+}
+
+- (void)settingsChanged:(NSNotification *)note
+{
+  /* A change made elsewhere shows while the window is open (S-PREF-004). */
+  if (!_updating && [[self window] isVisible]) {
+    [self refreshValues];
+  }
+}
+
+- (void)controlChanged:(NSControl *)control
+{
+  if (_updating) {
+    return;
+  }
+  GWSettingDescription *setting = [_settingsByControl objectForKey:control];
+  id value = nil;
+  switch (setting.type) {
+    case GWSettingBool:
+      value = @([(NSButton *)control state] == NSOnState);
+      break;
+    case GWSettingChoice:
+      value = @([(NSPopUpButton *)control indexOfSelectedItem]);
+      break;
+    case GWSettingInteger:
+    case GWSettingReal:
+      value = @([control doubleValue]);
+      break;
+    default:
+      return;
+  }
+  _updating = YES;
+  [GWPreferencesDescriptions setValue:value of:setting in:[self defaults]];
+  _updating = NO;
+  [self refreshValues];
+}
+
+- (void)stepperChanged:(NSStepper *)stepper
+{
+  GWSettingDescription *setting = [_settingsByControl objectForKey:stepper];
+  NSControl *field = [_controlsByKey objectForKey:setting.key];
+  [field setDoubleValue:[stepper doubleValue]];
+  [self controlChanged:field];
+}
+
+#pragma mark - Text with Set
+
+- (BOOL)textsDiffer
+{
+  for (NSTextField *field in _textFields) {
+    GWSettingDescription *setting = [_settingsByControl objectForKey:field];
+    if (![[field stringValue] isEqual:[GWPreferencesDescriptions valueOf:setting
+                                                                      in:[self defaults]]]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)controlTextDidChange:(NSNotification *)note
+{
+  [_apply setEnabled:[self textsDiffer]];
+}
+
+- (void)applyTexts:(id)sender
+{
+  for (NSTextField *field in _textFields) {
+    GWSettingDescription *setting = [_settingsByControl objectForKey:field];
+    if (![GWPreferencesDescriptions setValue:[field stringValue] of:setting in:[self defaults]]) {
+      NSRunAlertPanel(@"Workspace Preferences", @"%@ is not valid.", @"OK", nil, nil,
+                      setting.label);
+    }
+  }
+  [self refreshValues];
+}
+
+#pragma mark - Application
+
+- (void)chooseApplication:(id)sender
+{
+  GWSettingDescription *setting = [_settingsByControl objectForKey:sender];
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  [panel setCanChooseDirectories:YES];
+  [panel setCanChooseFiles:NO];
+  [panel setTreatsFilePackagesAsDirectories:NO];
+  if ([panel runModalForDirectory:@"/System/Applications"
+                             file:nil
+                            types:@[ @"app", @"debug", @"profile" ]] != NSOKButton) {
+    return;
+  }
+  NSString *path = [panel filename];
+  NSBundle *bundle = [NSBundle bundleWithPath:path];
+  if (bundle == nil || [bundle executablePath] == nil) {
+    NSRunAlertPanel(@"Workspace Preferences", @"%@ is not a valid application!", @"OK", nil, nil,
+                    [path lastPathComponent]);
+    return;
+  }
+  [GWPreferencesDescriptions setValue:[[path lastPathComponent] stringByDeletingPathExtension]
+                                   of:setting
+                                   in:[self defaults]];
+  [self refreshValues];
+}
+
+#pragma mark - Hidden folders
+
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)table
+{
+  return (NSInteger)[_hiddenPaths count];
+}
+
+- (id)tableView:(NSTableView *)table
+    objectValueForTableColumn:(NSTableColumn *)column
+                          row:(NSInteger)row
+{
+  return [_hiddenPaths objectAtIndex:(NSUInteger)row];
+}
+
+- (void)addHiddenPath:(id)sender
+{
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  [panel setCanChooseDirectories:YES];
+  [panel setCanChooseFiles:NO];
+  if ([panel runModalForDirectory:NSHomeDirectory() file:nil types:nil] != NSOKButton) {
+    return;
+  }
+  if (![_hiddenPaths containsObject:[panel filename]]) {
+    [_hiddenPaths addObject:[panel filename]];
+  }
+  [_hiddenTable reloadData];
+  [_activate setEnabled:YES];
+}
+
+- (void)removeHiddenPath:(id)sender
+{
+  NSInteger row = [_hiddenTable selectedRow];
+  if (row < 0 || row >= (NSInteger)[_hiddenPaths count]) {
+    return;
+  }
+  [_hiddenPaths removeObjectAtIndex:(NSUInteger)row];
+  [_hiddenTable reloadData];
+  [_activate setEnabled:YES];
+}
+
+- (void)activateHiddenPaths:(id)sender
+{
+  /* Through the Settings object, which tells the windows (S-PREF-106). */
+  [[GWSettings sharedSettings] setHiddenPaths:_hiddenPaths];
+  [_activate setEnabled:NO];
+}
+
+@end

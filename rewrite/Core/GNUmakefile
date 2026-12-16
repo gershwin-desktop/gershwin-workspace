@@ -31,7 +31,13 @@ GWCore_HEADER_FILES = \
 	GWOperationQueue.h \
 	GWTrash.h \
 	GWUndoStack.h \
-	GWItemInfo.h
+	GWItemInfo.h \
+	GWSearchCriteria.h \
+	GWSearchMatcher.h \
+	GWMetadataQuery.h \
+	GWThumbnailStore.h \
+	GWLookInsideModel.h \
+	GWPreferencesDescriptions.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
 

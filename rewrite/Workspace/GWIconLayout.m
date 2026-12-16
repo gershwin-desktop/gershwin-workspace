@@ -5,6 +5,7 @@
 
 #import "GWIconLayout.h"
 #import "GWItemCollectionController.h"
+#import "GWThumbnails.h"
 
 static const CGFloat Margin = 8;
 static const CGFloat IconTop = 4;
@@ -13,6 +14,11 @@ static const CGFloat DragThreshold = 3;
 
 NSImage *GWIconForItem(GWItem *item, CGFloat size)
 {
+  /* A picture's own content, once it is ready (S-LOOK-400). */
+  NSImage *thumbnail = GWThumbnailForItem(item, size);
+  if (thumbnail != nil) {
+    return thumbnail;
+  }
   static NSMutableDictionary *cache;
   if (cache == nil) {
     cache = [NSMutableDictionary dictionary];

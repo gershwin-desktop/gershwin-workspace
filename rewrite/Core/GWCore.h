@@ -20,3 +20,9 @@
 #import <GWCore/GWTrash.h>
 #import <GWCore/GWUndoStack.h>
 #import <GWCore/GWItemInfo.h>
+#import <GWCore/GWSearchCriteria.h>
+#import <GWCore/GWSearchMatcher.h>
+#import <GWCore/GWMetadataQuery.h>
+#import <GWCore/GWThumbnailStore.h>
+#import <GWCore/GWLookInsideModel.h>
+#import <GWCore/GWPreferencesDescriptions.h>
