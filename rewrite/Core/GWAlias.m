@@ -511,7 +511,9 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   return fork;
 }
 
-+ (NSData *)recordInResourceFork:(NSData *)fork
+/* The resource of type with id wanted; with fallback, else the first of
+ * that type.  nil when there is none or the fork is malformed. */
+static NSData *ResourceInFork(NSData *fork, const char *type, int wanted, BOOL fallback)
 {
   const unsigned char *b = [fork bytes];
   NSUInteger length = [fork length];
@@ -537,7 +539,7 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
     if (entry + 8 > mapLength) {
       return nil;
     }
-    if (memcmp(map + entry, "alis", 4) != 0) {
+    if (memcmp(map + entry, type, 4) != 0) {
       continue;
     }
     NSUInteger count = (NSUInteger)Get16(map + entry + 4) + 1;
@@ -550,7 +552,7 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
       const unsigned char *ref = map + reference;
       int64_t offset = ((int64_t)ref[5] << 16) | (ref[6] << 8) | ref[7];
       /* Id 0 is the record an alias file means; another is a fallback. */
-      if (Get16(ref) == 0) {
+      if ((int16_t)Get16(ref) == wanted) {
         zero = offset;
         break;
       }
@@ -559,7 +561,7 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
       }
     }
   }
-  int64_t chosen = zero >= 0 ? zero : first;
+  int64_t chosen = zero >= 0 ? zero : (fallback ? first : -1);
   if (chosen < 0 || dataOffset + (uint64_t)chosen + 4 > length) {
     return nil;
   }
@@ -569,6 +571,18 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
     return nil;
   }
   return [fork subdataWithRange:NSMakeRange((NSUInteger)start + 4, (NSUInteger)size)];
+}
+
++ (NSData *)recordInResourceFork:(NSData *)fork
+{
+  return ResourceInFork(fork, "alis", 0, YES);
+}
+
++ (NSData *)resourceOfType:(const char *)type
+                resourceID:(int16_t)ident
+            inResourceFork:(NSData *)fork
+{
+  return ResourceInFork(fork, type, ident, NO);
 }
 
 + (NSData *)appleDoubleWithFinderInfo:(NSData *)finderInfo resourceFork:(NSData *)fork

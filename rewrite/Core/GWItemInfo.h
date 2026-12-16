@@ -126,6 +126,9 @@ NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes);
 + (BOOL)setComment:(NSString *)comment ofPath:(NSString *)path error:(NSString **)error;
 + (BOOL)setFinderFlag:(unsigned)flag on:(BOOL)on ofPath:(NSString *)path error:(NSString **)error;
 + (BOOL)setMode:(unsigned)mode ofPath:(NSString *)path error:(NSString **)error;
+/* The colour label in the Finder flags (S-CORE-026, S-INSP-203); the other
+ * bytes of the Finder information are kept. */
++ (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path error:(NSString **)error;
 /* Without privilege where the system allows it; elevated answers YES for a
  * change that needs the privileged helper (Linux). */
 + (BOOL)setLocked:(BOOL)locked
@@ -168,3 +171,13 @@ enum { GWFinderFlagStationeryBit = 0x0800, GWFinderFlagHiddenExtensionBit = 0x00
  * data. */
 NSData *GWReadExtendedAttribute(NSString *path, NSString *name);
 int GWWriteExtendedAttribute(NSString *path, NSString *name, NSData *data);
+
+/* The 32 bytes of Finder information of an item: the extended attribute,
+ * else entry 9 of its "._" sidecar, so systems and file systems without
+ * attributes (OpenBSD, FAT) keep labels and alias flags too (S-CORE-026,
+ * S-ALIAS-002).  nil when the item has none. */
+NSData *GWReadFinderInfo(NSString *path);
+/* Writes them as the attribute; where the system or the file system
+ * refuses attributes, into the sidecar, keeping a resource fork it holds.
+ * Answers 0 or an errno value. */
+int GWWriteFinderInfo(NSString *path, NSData *info);

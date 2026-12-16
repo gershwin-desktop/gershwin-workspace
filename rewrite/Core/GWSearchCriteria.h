@@ -19,6 +19,7 @@ extern NSString *const GWSearchName;
 extern NSString *const GWSearchSize;
 extern NSString *const GWSearchContents;
 extern NSString *const GWSearchLabel;
+extern NSString *const GWSearchTags;
 extern NSString *const GWSearchOwner;
 extern NSString *const GWSearchPermissions;
 extern NSString *const GWSearchAnnotations;

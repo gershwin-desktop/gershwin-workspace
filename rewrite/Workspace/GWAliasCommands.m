@@ -22,7 +22,7 @@ static NSString *Quoted(NSString *name)
 
 @implementation GWOperations (GWAliases)
 
-- (void)makeAliasesOfPaths:(NSArray *)paths
+- (NSArray *)makeAliasesOfPaths:(NSArray *)paths
 {
   /* A request names items of one folder (S-OPS-002). */
   NSMutableArray *folders = [NSMutableArray array];
@@ -45,9 +45,10 @@ static NSString *Quoted(NSString *name)
                                                 destination:folder
                                                       names:[names objectForKey:folder]]];
   }
-  if ([requests count] > 0) {
-    [self startAll:requests error:NULL];
+  if ([requests count] == 0) {
+    return @[];
   }
+  return [self startAll:requests error:NULL] ?: @[];
 }
 
 - (void)showOriginalOfPath:(NSString *)path
@@ -155,11 +156,65 @@ NSImage *GWAliasIconForItem(GWItem *item, CGFloat size)
 
 #pragma mark - Commands
 
+/* Selects the new aliases in the window the command came from, as soon as
+ * its folder model lists them: the change notice of the file system
+ * reaches the model a moment after the operation ends (S-ALIAS-201). */
+@interface GWAliasSelection : NSObject
+@property (nonatomic, weak) id window; /* answers -selectItemsNamed: */
+@property (nonatomic, copy) NSArray *names;
+@property (nonatomic) NSUInteger attempts;
+@end
+
+@implementation GWAliasSelection
+
+- (void)attempt
+{
+  id window = self.window;
+  if (window == nil || [self.names count] == 0) {
+    return;
+  }
+  if ([window selectItemsNamed:self.names] == nil || ++self.attempts >= 20) {
+    return;
+  }
+  [self performSelector:@selector(attempt) withObject:nil afterDelay:0.1];
+}
+
+@end
+
+/* folder is the folder window shows; aliases made elsewhere (from search
+ * results) are not selected there. */
+static void SelectNewAliases(NSArray *operations, id window, NSString *folder)
+{
+  GWOperations *engine = [GWOperations sharedOperations];
+  for (GWOperation *operation in operations) {
+    if (![[operation.request.destination stringByStandardizingPath]
+            isEqual:[folder stringByStandardizingPath]]) {
+      continue;
+    }
+    __weak GWOperation *weakOperation = operation;
+    __weak id weakWindow = window;
+    [engine afterOperation:operation
+                   perform:^{
+                     NSMutableArray *names = [NSMutableArray array];
+                     for (GWOperationItem *item in weakOperation.completedItems) {
+                       if (item.toPath != nil) {
+                         [names addObject:[item.toPath lastPathComponent]];
+                       }
+                     }
+                     GWAliasSelection *selection = [[GWAliasSelection alloc] init];
+                     selection.window = weakWindow;
+                     selection.names = names;
+                     [selection attempt];
+                   }];
+  }
+}
+
 @implementation GWViewerWindowController (GWAliasCommands)
 
 - (void)makeAlias:(id)sender
 {
-  [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedPaths]];
+  NSArray *operations = [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedPaths]];
+  SelectNewAliases(operations, self, self.path);
 }
 
 - (void)showOriginal:(id)sender
@@ -177,7 +232,10 @@ NSImage *GWAliasIconForItem(GWItem *item, CGFloat size)
 - (void)makeAlias:(id)sender
 {
   /* Disks are never changed by a file command (S-DESK-039). */
-  [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedFilePaths]];
+  NSArray *operations =
+      [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedFilePaths]];
+  SelectNewAliases(operations, self,
+                   [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"]);
 }
 
 - (void)showOriginal:(id)sender

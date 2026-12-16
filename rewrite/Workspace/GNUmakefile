@@ -34,6 +34,9 @@ WorkspaceNext_OBJC_FILES += GWRecentFolders.m GWAboutPanel.m
 WorkspaceNext_OBJC_FILES += GWExtensionRules.m GWExtensionsManager.m
 # Network browsing, Connect to Server and Write Image to Disk (T-030).
 WorkspaceNext_OBJC_FILES += GWNetworkCommands.m GWImageWriteOperation.m
+# Disk rename, custom icons, saved searches, request services (T-032).
+WorkspaceNext_OBJC_FILES += GWDiskRename.m GWRequestServices.m GWCustomIcons.m \
+	GWSavedSearchCommands.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1
@@ -67,3 +70,9 @@ after-all::
 after-all::
 	$(ECHO_NOTHING)$(CC) -Wall -O2 -I../Platform -o WorkspaceNext.app/Resources/gwimagewrite \
 		GWImageWriteTool.c ../Platform/GWImageCopy.c$(END_ECHO)
+
+# Renaming a disk runs this as root through sudo (S-PLAT-611); plain C like
+# gwimagewrite, in the bundle.
+after-all::
+	$(ECHO_NOTHING)$(CC) -Wall -O2 -o WorkspaceNext.app/Resources/gwvolumelabel \
+		GWVolumeLabelHelper.c$(END_ECHO)

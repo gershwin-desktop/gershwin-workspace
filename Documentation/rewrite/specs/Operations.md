@@ -894,8 +894,10 @@ the user browses on.
   the same operation (S-OPS-313) and so the same undo.  The window follows
   the item once the rename went through, and the field then shows the real
   name even if the rename was refused.  For a disk the field is enabled only
-  where its label can be written (S-PLAT-611).  Cards: Q-A-0083.  Test:
-  missing.
+  where its label can be written (S-PLAT-611); Return then renames the disk
+  through the helper and the field, the title and the header show its label
+  (the desktop's name of it), not the mount folder's name.  Cards: Q-A-0083.
+  Test: missing.
 - **S-INSP-203** Label.  Choosing a label writes it through the one
   labelling writer used everywhere, so every open window showing the item
   refreshes at once; a failure shows the alert of S-INSP-201.  The pop-up
@@ -938,7 +940,16 @@ the user browses on.
   picture for other applications), Paste or a drop of an icon family, a
   picture or a single file (whose icon is taken) gives the item that icon,
   and Delete restores the item's own icon (Cut does the same after copying it
-  to the pasteboard).  An unusable paste beeps.
+  to the pasteboard).  An unusable paste beeps.  The custom icon is kept as
+  Finder keeps it: the has-custom-icon Finder flag (0x0400) and an icon
+  family resource of type `icns` with id -16455 in the resource fork (stored
+  as for aliases, S-ALIAS-002); a folder's resource fork belongs to its
+  invisible file "Icon" plus carriage return (S-INSP-207).  The icon family
+  written holds PNG images in its 128 (`ic07`) and 256 (`ic08`) elements;
+  reading takes the largest element whose bytes are a PNG image, and a
+  family with none shows the plain icon.  The pasteboard type of an icon
+  family is `com.apple.icns`, with TIFF beside it.  An alias file keeps its
+  record and refuses a custom icon.
   It is enabled only for an item that is not a disk, whose Finder
   information can be written and which the user can write.  After a change
   every window showing the item draws it anew.  Cards: none.  Test: missing
@@ -1476,7 +1487,16 @@ shape.
   UTF-8, forcing a UTF-8 locale for the FAT and exFAT programs.  The length
   limit is counted in UTF-16 units.  The new name shows at once and is
   replaced by the real one when the mount table changes.  Workspace offers
-  renaming only where the helper would run.  Cards: Q-B-0119, Q-A-0321 to
+  renaming only where the helper would run.  The helper is `gwvolumelabel`
+  in the application bundle, called as `sudo -A gwvolumelabel DEVICE
+  LABEL`; as root it refuses a device that is a symbolic link or not a disk
+  device, one that is not mounted (the file system type is taken from the
+  mount table by device number, never from the caller), a label that is
+  empty, starts with a hyphen (the labelling programs reorder their
+  arguments and would read it as an option) or holds control characters,
+  and runs the program with execve and a fixed environment.  After a rename
+  the application announces it; the desktop shows the new name at once and
+  Info windows of the disk read it again (S-INSP-301).  Cards: Q-B-0119, Q-A-0321 to
   Q-A-0325.  Test: missing (white-box `Tests/Workspace/t_GWVolumeNaming.m`).
 - **S-PLAT-612** Volume checks that may touch a hung mount run off the main
   thread; what they find is handed back to the main thread.  Cards:
@@ -1515,7 +1535,16 @@ shape.
   connection name `Workspace`: opening files for other programs (the
   `wopen` command uses it), showing an external selection (S-INSP-304) and
   trashing external paths (S-OPS-603).  The calls other Gershwin processes
-  use are one-way: a caller never waits on Workspace.  The connection is
+  use are one-way: a caller never waits on Workspace.  The root object
+  answers the selectors of the documented NSWorkspace calls
+  `openFile:withApplication:andDeactivate:`,
+  `selectFile:inFileViewerRootedAtPath:` and
+  `performFileOperation:source:destination:files:tag:` (S-OPS-602): each
+  checks its arguments (strings, absolute paths that exist; file names
+  without a slash) and answers YES once accepted, the work running on a
+  later turn of the main run loop; and the one-way `showExternalSelection:`
+  with a list of paths opens their Info windows (S-INSP-304).  A folder
+  named to `openFile:` without an application opens in its window.  The connection is
   served also while a modal panel is up.  Cards: Q-B-0105, Q-B-0084.  Test:
   Shell/t_Services.m (trash request).
 - **S-PLAT-705** Dock service.  Under the Distributed Objects name `DockIcon`,
@@ -1773,7 +1802,10 @@ resolution, 2xx the commands.
   of kind "make alias" per folder (S-OPS-311): one item each, no byte
   progress, titles "Preparing to make aliases...", "Making an alias of
   "x"", "Making aliases of 2 of 5 items".  An item that fails asks the
-  ordinary error question (S-OPS-109).  Cards: Q-A-0138.  Test:
+  ordinary error question (S-OPS-109).  When the operation has ended, the
+  new aliases are selected in the window the command came from (a viewer
+  showing their folder, or the desktop for the Desktop folder) as soon as
+  that window lists them, for at most two seconds.  Cards: Q-A-0138.  Test:
   Items/t_Alias.m.
 - **S-ALIAS-202** Make Alias is undoable: "Undo Make Alias of "x"" moves
   the aliases to the Trash (S-OPS-504) and Redo makes them again under the
@@ -1793,7 +1825,8 @@ resolution, 2xx the commands.
   menu, is enabled for exactly one selected alias or symbolic link, also
   when its original is gone, so the command can say so.  It shows the
   original selected in a window of its folder (the folder's own window, or
-  the browsing window itself); without an original it shows the alert "The
+  the browsing window itself; an original in the Desktop folder is selected
+  on the desktop); without an original it shows the alert "The
   original of "x" could not be found.".  Cards: Q-A-0136.  Test: missing.
 - **S-ALIAS-206** The icon of an alias or a symbolic link is the icon its
   name and kind would have, with a small curved arrow on its lower left

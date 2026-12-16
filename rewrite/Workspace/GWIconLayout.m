@@ -5,6 +5,7 @@
 
 #import "GWIconLayout.h"
 #import "GWAliasCommands.h"
+#import "GWCustomIcons.h"
 #import "GWExtensionsManager.h"
 #import "GWItemCollectionController.h"
 #import "GWThumbnails.h"
@@ -20,6 +21,13 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
   NSImage *thumbnail = GWThumbnailForItem(item, size);
   if (thumbnail != nil) {
     return thumbnail;
+  }
+  /* The icon the item was given (S-INSP-209). */
+  NSImage *custom = [item conformsToProtocol:@protocol(GWItemPicture)]
+                        ? nil
+                        : GWCustomIconForItem(item, size);
+  if (custom != nil) {
+    return custom;
   }
   if (![item conformsToProtocol:@protocol(GWItemPicture)] && item.isAlias) {
     /* Aliases and links wear the arrow (S-ALIAS-206). */

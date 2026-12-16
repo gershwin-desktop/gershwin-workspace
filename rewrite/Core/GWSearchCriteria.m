@@ -12,6 +12,7 @@ NSString *const GWSearchName = @"name";
 NSString *const GWSearchSize = @"size";
 NSString *const GWSearchContents = @"contents";
 NSString *const GWSearchLabel = @"label";
+NSString *const GWSearchTags = @"tags";
 NSString *const GWSearchOwner = @"owner";
 NSString *const GWSearchPermissions = @"permissions";
 NSString *const GWSearchAnnotations = @"annotations";
@@ -210,6 +211,11 @@ static void PermissionChoices(NSArray **ids, NSArray **titles)
   label.choices = @[ @0, @6, @7, @5, @2, @4, @3, @1 ];
   label.choiceTitles =
       @[ @"None", @"Red", @"Orange", @"Yellow", @"Green", @"Blue", @"Purple", @"Grey" ];
+  /* No "is not": a file with several tags would match through another tag
+   * (S-SRCH-113). */
+  GWSearchCriterion *tags =
+      Row(GWSearchTags, @"Tags", @"kMDItemUserTags", @[ GWSearchIs, GWSearchContains ],
+          @[ @"is", @"contains" ], GWSearchValueText, GWSearchCostMetadata, both);
   GWSearchCriterion *owner =
       Row(GWSearchOwner, @"Owner", @"kMDItemFSOwnerUserID", @[ GWSearchIs, GWSearchIsNot ],
           @[ @"is", @"is not" ], GWSearchValueText, GWSearchCostListing, walker);
@@ -226,7 +232,7 @@ static void PermissionChoices(NSArray **ids, NSArray **titles)
           @[ @"contains one of", @"contains all of", @"with exactly", @"without one of" ],
           GWSearchValueText, GWSearchCostMetadata, walker);
   table =
-      @[ kind, modified, created, name, size, contents, label, owner, permissions, annotations ];
+      @[ kind, modified, created, name, size, contents, label, tags, owner, permissions, annotations ];
   return table;
 }
 

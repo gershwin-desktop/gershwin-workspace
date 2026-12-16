@@ -77,4 +77,8 @@ typedef NS_ENUM(NSInteger, GWLabel) {
  * (S-ALIAS-206).  Read with the other decoration. */
 @property (nonatomic, readonly) BOOL isAlias;
 
+/* The has-custom-icon bit of the Finder flags (S-INSP-209); the views
+ * then draw the icon family the item keeps. */
+@property (nonatomic, readonly) BOOL hasCustomIcon;
+
 @end

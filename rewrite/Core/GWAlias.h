@@ -57,6 +57,10 @@ NSString *GWAliasName(NSString *name, BOOL folder, BOOL (^isTaken)(NSString *can
 /* The alis resource with id 0, else the first alis resource; nil when
  * fork holds none or is malformed. */
 + (NSData *)recordInResourceFork:(NSData *)fork;
+/* The resource of type with exactly that id (custom icons, S-INSP-209). */
++ (NSData *)resourceOfType:(const char *)type
+                resourceID:(int16_t)ident
+            inResourceFork:(NSData *)fork;
 + (NSData *)appleDoubleWithFinderInfo:(NSData *)finderInfo resourceFork:(NSData *)fork;
 /* An AppleDouble entry (9 Finder information, 2 resource fork); nil when
  * data is not AppleDouble or has no such entry. */

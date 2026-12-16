@@ -8,6 +8,7 @@
 
 #import "CoreTestSupport.h"
 #import "GWSearchCriteria.h"
+#import "GWItemInfo.h"
 #import "GWSearchMatcher.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
@@ -165,6 +166,38 @@ int main(void)
     PASS(calls == 1, "the walk stops when the handler says so")
     RemoveFolder(root);
     END_SET("walker")
+
+    START_SET("tags")
+    NSArray *ids = [[GWSearchCriterion allCriteria] valueForKey:@"identifier"];
+    PASS([ids indexOfObject:GWSearchTags] == [ids indexOfObject:GWSearchLabel] + 1,
+         "S-SRCH-100 Tags follows Label")
+    GWSearchCriterion *tags = [GWSearchCriterion criterionWithIdentifier:GWSearchTags];
+    PASS([tags.operators isEqual:(@[ GWSearchIs, GWSearchContains ])],
+         "S-SRCH-113 Tags offers is and contains, no is not")
+    NSString *root = MakeTempFolder();
+    WriteFile(root, @"tagged.txt", 1);
+    WriteFile(root, @"plain.txt", 1);
+    NSData *list = [NSPropertyListSerialization
+        dataWithPropertyList:@[ @"Project X\n2", @"Urgent" ]
+                      format:NSPropertyListBinaryFormat_v1_0
+                     options:0
+                       error:NULL];
+    NSString *tagged = [root stringByAppendingPathComponent:@"tagged.txt"];
+    if (GWWriteExtendedAttribute(tagged, @"com.apple.metadata:_kMDItemUserTags", list) != 0) {
+      SKIP("this file system keeps no extended attributes")
+    }
+    PASS([GWSearchTagsOfPath(tagged) isEqual:(@[ @"Project X", @"Urgent" ])],
+         "S-SRCH-113 tag names are read without their colours")
+    GWSearchSpec *is = NameSpec(root, @"");
+    is.rows = @[ [GWSearchRow rowWithCriterion:GWSearchTags operator:GWSearchIs value:@"urgent"] ];
+    PASS([Walk(is) isEqual:@[ @"tagged.txt" ]], "S-SRCH-113 is matches one whole tag, any case")
+    GWSearchSpec *has = NameSpec(root, @"");
+    has.rows = @[ [GWSearchRow rowWithCriterion:GWSearchTags
+                                       operator:GWSearchContains
+                                          value:@"ject"] ];
+    PASS([Walk(has) isEqual:@[ @"tagged.txt" ]], "S-SRCH-113 contains matches part of a tag")
+    RemoveFolder(root);
+    END_SET("tags")
   }
   return 0;
 }

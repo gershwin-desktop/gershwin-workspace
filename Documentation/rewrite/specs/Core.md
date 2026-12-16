@@ -188,7 +188,12 @@ for the store half.
 
 **S-CORE-026** A label is stored in the FinderInfo extended attribute, in the
 three bits of the label field (value 6 in the label field is Red).  An item
-whose FinderInfo is absent has no label.
+whose FinderInfo is absent has no label.  Where the system or the file
+system keeps no extended attributes (OpenBSD, FAT disks) the same 32 bytes
+are read from and written to entry 9 of the item's `._` AppleDouble sidecar,
+as for aliases (S-ALIAS-002); a sidecar's resource fork entry is kept on
+write, and a `._` file that is not AppleDouble is never replaced.  Labels,
+the alias flag and the other Finder flags are read the same way.
 Cards: Q-A-0228, Q-A-0309.  Test: Items/t_FolderModel.m (writes the attribute
 from outside the application).
 

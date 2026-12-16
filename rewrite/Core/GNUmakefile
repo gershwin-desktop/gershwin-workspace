@@ -39,7 +39,9 @@ GWCore_HEADER_FILES = \
 	GWLookInsideModel.h \
 	GWPreferencesDescriptions.h \
 	GWAlias.h \
-	GWLocationFile.h
+	GWLocationFile.h \
+	GWCustomIcon.h \
+	GWSavedSearch.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
 

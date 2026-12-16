@@ -9,9 +9,6 @@
 
 #include <sys/stat.h>
 #include <unistd.h>
-#if defined(__linux__)
-#include <sys/xattr.h>
-#endif
 
 static NSString *Quoted(NSString *name)
 {
@@ -624,6 +621,23 @@ static BOOL IsPreferenceFile(NSString *path)
   }
 }
 
+- (void)afterOperation:(GWOperation *)operation perform:(void (^)(void))block
+{
+  if (operation == nil || block == nil || operation.state == GWOperationStateDone ||
+      operation.state == GWOperationStateFailed) {
+    return;
+  }
+  void (^earlier)(void) = [_completions objectForKey:operation];
+  void (^later)(void) = [block copy];
+  [_completions setObject:^{
+    if (earlier != nil) {
+      earlier();
+    }
+    later();
+  }
+                   forKey:operation];
+}
+
 #pragma mark - Test protocol
 
 static NSString *ProtocolType(GWOperationKind kind)
@@ -896,25 +910,10 @@ static BOOL ShowsProgress(GWOperationKind kind)
 
 + (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path
 {
-#if defined(__linux__)
-  /* The label lives in the Finder flags of FinderInfo (S-CORE-026); the
-   * other bytes of a FinderInfo already there are kept. */
-  const char *name = "user.com.apple.FinderInfo";
-  unsigned char info[32];
-  memset(info, 0, sizeof(info));
-  ssize_t length = lgetxattr([path fileSystemRepresentation], name, info, sizeof(info));
-  if (length < 0) {
-    memset(info, 0, sizeof(info));
-  }
-  unsigned flags = ((unsigned)info[8] << 8) | info[9];
-  flags = (flags & ~0x000Eu) | (((unsigned)label & 7u) << 1);
-  info[8] = (unsigned char)(flags >> 8);
-  info[9] = (unsigned char)flags;
-  return lsetxattr([path fileSystemRepresentation], name, info, sizeof(info), 0) == 0;
-#else
-  /* Systems without user extended attributes keep no labels. */
-  return NO;
-#endif
+  /* The one writer of Core: the attribute, or the sidecar where the system
+   * or the file system keeps no attributes, so labels work on the BSDs
+   * and on FAT disks too (S-CORE-026). */
+  return [GWItemInfo setLabel:label ofPath:path error:NULL];
 }
 
 + (BOOL)compressPaths:(NSArray *)paths

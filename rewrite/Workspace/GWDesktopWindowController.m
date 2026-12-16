@@ -6,8 +6,10 @@
 #import "GWDesktopWindowController.h"
 #import "GWAliasCommands.h"
 #import "GWCommandTable.h"
+#import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
 #import "GWOperations.h"
+#import "GWSavedSearchCommands.h"
 #import <GWPlatform/GWPlatform.h>
 
 #include <unistd.h>
@@ -199,8 +201,22 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
              selector:@selector(screenChanged:)
                  name:NSApplicationDidChangeScreenParametersNotification
                object:nil];
+  /* A disk renamed in its Info window shows its new name at once
+   * (S-PLAT-611). */
+  [center addObserver:self
+             selector:@selector(diskDidRename:)
+                 name:GWDiskDidRenameNotification
+               object:nil];
   [self touch];
   return self;
+}
+
+- (void)diskDidRename:(NSNotification *)note
+{
+  [_volumes noteVolumeAtPath:[[note userInfo] objectForKey:@"path"]
+                   renamedTo:[[note userInfo] objectForKey:@"name"]];
+  [self takeVolumes:[_volumes currentVolumes]];
+  [self reloadItems];
 }
 
 - (void)dealloc
@@ -537,6 +553,9 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   /* An alias opens its original (S-ALIAS-204). */
   items = GWItemsOpeningAliases(items);
   for (GWItem *item in items) {
+    if (GWOpenSavedSearchItem(item)) {
+      continue;
+    }
     if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
       [_desktopOwner desktopOpenFolder:item.path];
     }

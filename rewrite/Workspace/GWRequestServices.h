@@ -1,0 +1,40 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* What other processes ask of the application under the Distributed
+ * Objects name "Workspace" (S-PLAT-704), next to the trash request of
+ * GWOperations (S-OPS-603): opening files, showing a selection, Info
+ * windows for an external selection (S-INSP-304) and the documented file
+ * operation call (S-OPS-602).  Every request is checked and answered at
+ * once; the work runs on a later turn of the main run loop, also while a
+ * modal panel is up, so a caller never waits on a question or a window. */
+
+#import "GWOperations.h"
+
+@interface GWOperations (GWRequestServices)
+
+/* The selectors of the documented NSWorkspace calls.  YES once the
+ * request is accepted: the paths are absolute and exist. */
+- (BOOL)openFile:(NSString *)path
+    withApplication:(NSString *)application
+      andDeactivate:(BOOL)deactivate;
+- (BOOL)selectFile:(NSString *)path inFileViewerRootedAtPath:(NSString *)rootPath;
+/* S-OPS-602: operation is "move", "copy", "link", "destroy", "duplicate"
+ * or "recycle"; tag gets the operation's number, or -1. */
+- (BOOL)performFileOperation:(NSString *)operation
+                      source:(NSString *)source
+                 destination:(NSString *)destination
+                       files:(NSArray *)files
+                         tag:(NSInteger *)tag;
+
+/* S-INSP-304: Info windows for the paths, as File > Get Info opens them. */
+- (oneway void)showExternalSelection:(NSArray *)paths;
+
+@end
+
+/* Plain absolute paths of what arrived, which may be proxies of the
+ * caller's objects: entries that are no strings, relative or missing are
+ * dropped.  nil when list is no array. */
+NSArray *GWRequestPaths(id list);

@@ -95,6 +95,7 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
   NSDate *_creationDate;
   BOOL _finderInfoLoaded;
   BOOL _isAlias;
+  BOOL _hasCustomIcon;
   GWLabel _label;
   BOOL _nameLocked;
   BOOL _extensionHidden;
@@ -258,6 +259,11 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
   /* Through the one attribute reader, so every system that keeps extended
    * attributes shows labels, flags and alias badges. */
   NSData *data = GWReadExtendedAttribute(_path, GWFinderInfoName);
+  if ([data length] < GWFinderFlagsOffset + 2 && _kind != GWItemKindSymbolicLink) {
+    /* Where attributes are refused the same bytes live in the "._"
+     * sidecar (S-ALIAS-002), so aliases and labels show there too. */
+    data = GWReadFinderInfo(_path);
+  }
   if ([data length] >= GWFinderFlagsOffset + 2) {
     const unsigned char *info = [data bytes];
     unsigned flags = ((unsigned)info[GWFinderFlagsOffset] << 8) | info[GWFinderFlagsOffset + 1];
@@ -266,7 +272,14 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
     _extensionHidden = (flags & GWFinderFlagExtensionHidden) != 0;
     _invisible = (flags & GWFinderFlagInvisible) != 0;
     _isAlias = _kind == GWItemKindFile && (flags & GWFinderFlagIsAlias) != 0;
+    _hasCustomIcon = (flags & 0x0400) != 0;
   }
+}
+
+- (BOOL)hasCustomIcon
+{
+  [self loadFinderInfo];
+  return _hasCustomIcon;
 }
 
 - (BOOL)isAlias

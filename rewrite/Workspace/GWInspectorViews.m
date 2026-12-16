@@ -4,6 +4,7 @@
  */
 
 #import "GWInspectorViews.h"
+#import "GWCustomIcons.h"
 #import "GWLayoutHost.h"
 
 static const CGFloat Margin = 12;
@@ -137,36 +138,116 @@ static const CGFloat WindowWidth = 300;
 
 - (void)copy:(id)sender
 {
+  NSPasteboard *board = [NSPasteboard generalPasteboard];
+  if (_path != nil && GWCopyCustomIcon(_path, board)) {
+    return;
+  }
   NSData *tiff = [_image TIFFRepresentation];
   if (tiff == nil) {
     NSBeep();
     return;
   }
-  NSPasteboard *board = [NSPasteboard generalPasteboard];
   [board declareTypes:@[ NSTIFFPboardType ] owner:nil];
   [board setData:tiff forType:NSTIFFPboardType];
 }
 
-/* The rewrite keeps no custom icons yet, so there is nothing a paste or a
- * delete could change: it beeps, as an unusable paste does (S-INSP-209). */
-- (void)paste:(id)sender
+- (void)report:(NSString *)error
 {
-  NSBeep();
+  if (_changed != nil) {
+    _changed(error);
+  }
 }
 
-- (void)cut:(id)sender
+/* An unusable paste beeps; a failed write is reported. */
+- (BOOL)takeIconFrom:(NSPasteboard *)board
 {
-  NSBeep();
+  if (!_editable || _path == nil) {
+    NSBeep();
+    return NO;
+  }
+  NSString *error = nil;
+  if (!GWPasteCustomIcon(_path, board, &error)) {
+    if (error != nil) {
+      [self report:error];
+    }
+    else {
+      NSBeep();
+    }
+    return NO;
+  }
+  [self report:nil];
+  return YES;
+}
+
+- (void)paste:(id)sender
+{
+  [self takeIconFrom:[NSPasteboard generalPasteboard]];
 }
 
 - (void)delete:(id)sender
 {
-  NSBeep();
+  if (!_editable || _path == nil || [GWCustomIcon iconFamilyAtPath:_path] == nil) {
+    NSBeep();
+    return;
+  }
+  NSString *error = nil;
+  [self report:GWRemoveCustomIcon(_path, &error) ? nil : (error ?: @"")];
+}
+
+- (void)cut:(id)sender
+{
+  if (!_editable || _path == nil || !GWCopyCustomIcon(_path, [NSPasteboard generalPasteboard])) {
+    NSBeep();
+    return;
+  }
+  [self delete:sender];
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+  NSString *keys = [event charactersIgnoringModifiers];
+  unichar key = [keys length] > 0 ? [keys characterAtIndex:0] : 0;
+  if (key == NSDeleteCharacter || key == NSBackspaceCharacter || key == NSDeleteFunctionKey) {
+    [self delete:self];
+    return;
+  }
+  [super keyDown:event];
+}
+
+- (void)setEditable:(BOOL)editable
+{
+  _editable = editable;
+  [self unregisterDraggedTypes];
+  if (editable) {
+    [self registerForDraggedTypes:@[
+      GWIconFamilyPboardType, NSFilenamesPboardType, NSTIFFPboardType
+    ]];
+  }
+}
+
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender
+{
+  return _editable ? NSDragOperationCopy : NSDragOperationNone;
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender
+{
+  return [self takeIconFrom:[sender draggingPasteboard]];
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
-  return sel_isEqual([item action], @selector(copy:)) && _image != nil;
+  SEL action = [item action];
+  if (sel_isEqual(action, @selector(copy:))) {
+    return _image != nil;
+  }
+  if (sel_isEqual(action, @selector(paste:))) {
+    return _editable;
+  }
+  if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(delete:))) {
+    return _editable && _path != nil && [GWCustomIcon iconFamilyAtPath:_path] != nil;
+  }
+  return NO;
 }
 
 @end

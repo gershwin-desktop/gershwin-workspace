@@ -184,6 +184,9 @@ typedef int (^GWCommandRunner)(NSString *tool, NSArray *arguments, NSString **ou
 /* S-PLAT-611 */
 - (BOOL)canRenameVolume:(GWVolume *)volume;
 - (BOOL)renameVolume:(GWVolume *)volume to:(NSString *)name error:(NSString **)message;
+/* A rename done through another instance: the name shows at once and the
+ * label is read again (S-PLAT-611). */
+- (void)noteVolumeAtPath:(NSString *)mountPoint renamedTo:(NSString *)name;
 
 @end
 

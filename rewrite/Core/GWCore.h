@@ -28,3 +28,5 @@
 #import <GWCore/GWPreferencesDescriptions.h>
 #import <GWCore/GWAlias.h>
 #import <GWCore/GWLocationFile.h>
+#import <GWCore/GWCustomIcon.h>
+#import <GWCore/GWSavedSearch.h>

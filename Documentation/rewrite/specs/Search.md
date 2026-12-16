@@ -185,7 +185,11 @@ back end only is marked in the table.
   text, and no "is not": a file with several tags would match "is not" through
   another tag.  Labels and tags are read from the file's metadata afresh for
   each file in every search; no cache is shared between searches, because a
-  cached label would hide a change made since the last search.  Cards:
+  cached label would hide a change made since the last search.  Tags are
+  the extended attribute `com.apple.metadata:_kMDItemUserTags`, a property
+  list array of strings, each a tag name optionally followed by a line break
+  and a colour number; "is" matches a whole name, "contains" a part, both
+  without case.  The Tags row follows Label in the table.  Cards:
   Q-C-0181, Q-C-0184.  Test: none under Contract (the old tests pin both).
 - **S-SRCH-114** Owner offers "is" and "is not" with an account name;
   matching compares the file's owner account name.  It is a criterion of the
@@ -344,7 +348,23 @@ the old app writes and what the oracle accepts.
   comparison, dates as relative or absolute times, tags and labels as their
   attributes, content as a text-content comparison and kind as a content type
   tree comparison.  A name or content row that the search field can show
-  becomes the field's text again when the file is opened.  Cards: Q-C-0185.
+  becomes the field's text again when the file is opened.  The comparisons
+  are joined with `&&`, each in parentheses: text as `"*t*"cd` (contains;
+  `!=` for does not contain), `"t*"cd`, `"*t"cd` or `"t"cd`, the quote and
+  backslash escaped; size in bytes rounded down to whole kilobytes; label
+  numbers; kinds as the content types folder `public.folder`, application
+  `com.apple.application`, image `public.image`, movie `public.movie`,
+  music `public.audio`, document `public.content`; is today as
+  `>= $time.today`, within days and weeks as `>= $time.now(-seconds)`,
+  within months as `>= $time.this_month(-N)`, and the absolute dates as
+  `$time.iso(...)` bounds in UTC (exactly is two bounds).  The scopes are
+  `kMDQueryScopeComputer`, `kMDQueryScopeHome` or the folder's path.  The
+  file also keeps the search as the application's own query under the key
+  `WorkspaceQuery`, which other programs ignore and which wins when the file
+  is opened here; the search criteria dictionary is written with
+  `CurrentFolderPath`, `FXScopeArrayOfPaths` and an empty
+  `FXCriteriaSlices` (open: whether Finder 10.6.8 needs the slices filled
+  is to be checked against the oracle).  Cards: Q-C-0185.
   Test: missing.
 - **S-SRCH-505** Smart folders can be listed in the sidebar.  The list is
   kept in the defaults key `SidebarSmartFolders` as paths, in order; a path

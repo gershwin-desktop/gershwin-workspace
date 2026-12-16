@@ -652,14 +652,19 @@ static BOOL outputSaysBusy(NSString *output)
     }
     return NO;
   }
+  [self noteVolumeAtPath:[volume mountPoint] renamedTo:name];
+  return YES;
+}
+
+- (void)noteVolumeAtPath:(NSString *)mountPoint renamedTo:(NSString *)name
+{
   /* Shown at once; the real label replaces it when the table changes. */
   @synchronized(_pendingNames) {
-    [_pendingNames setObject:name forKey:[volume mountPoint]];
+    [_pendingNames setObject:name forKey:mountPoint];
   }
   @synchronized(_classifier) {
     [_classifier forgetLabels];
   }
-  return YES;
 }
 
 @end

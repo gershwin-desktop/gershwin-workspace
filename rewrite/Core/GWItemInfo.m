@@ -15,6 +15,7 @@
 #import "GWAlias.h"
 #import "GWCollectionRules.h"
 #import "GWDSStore.h"
+#import "GWFileCopier.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -429,7 +430,7 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     }
     _originalPath = _linkTarget;
   }
-  _finderInfo = _isSymbolicLink ? nil : ReadAttribute(_path, FinderInfoAttribute);
+  _finderInfo = _isSymbolicLink ? nil : GWReadFinderInfo(_path);
   unsigned flags = [self finderFlags];
   _label = (GWLabel)((flags & FinderFlagLabelMask) >> 1);
   _extensionHidden = (flags & GWFinderFlagHiddenExtensionBit) != 0;
@@ -749,30 +750,47 @@ static NSData *StoreString(NSString *string)
   return YES;
 }
 
-+ (BOOL)setFinderFlag:(unsigned)flag on:(BOOL)on ofPath:(NSString *)path error:(NSString **)error
+/* Changes the Finder flags word: the bits of mask become those of value. */
++ (BOOL)setFinderFlags:(unsigned)value
+                  mask:(unsigned)mask
+                ofPath:(NSString *)path
+                 error:(NSString **)error
 {
   __block int failure = 0;
   BOOL written = [self
       performUnlocked:path
                 block:^BOOL {
                   NSMutableData *info = [NSMutableData dataWithLength:FinderInfoLength];
-                  NSData *old = ReadAttribute(path, FinderInfoAttribute);
+                  NSData *old = GWReadFinderInfo(path);
                   if ([old length] >= FinderInfoLength) {
                     [info setData:[old subdataWithRange:NSMakeRange(0, FinderInfoLength)]];
                   }
                   unsigned char *bytes = [info mutableBytes];
                   unsigned flags =
                       ((unsigned)bytes[FinderFlagsOffset] << 8) | bytes[FinderFlagsOffset + 1];
-                  flags = on ? (flags | flag) : (flags & ~flag);
+                  flags = (flags & ~mask) | (value & mask);
                   bytes[FinderFlagsOffset] = (unsigned char)(flags >> 8);
                   bytes[FinderFlagsOffset + 1] = (unsigned char)flags;
-                  failure = WriteAttribute(path, FinderInfoAttribute, info);
+                  failure = GWWriteFinderInfo(path, info);
                   return failure == 0;
                 }];
   if (!written && error != NULL) {
     *error = ErrorText(failure);
   }
   return written;
+}
+
++ (BOOL)setFinderFlag:(unsigned)flag on:(BOOL)on ofPath:(NSString *)path error:(NSString **)error
+{
+  return [self setFinderFlags:on ? flag : 0 mask:flag ofPath:path error:error];
+}
+
++ (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path error:(NSString **)error
+{
+  return [self setFinderFlags:((unsigned)label & 7u) << 1
+                         mask:FinderFlagLabelMask
+                       ofPath:path
+                        error:error];
 }
 
 + (BOOL)setMode:(unsigned)mode ofPath:(NSString *)path error:(NSString **)error
@@ -965,4 +983,41 @@ NSData *GWReadExtendedAttribute(NSString *path, NSString *name)
 int GWWriteExtendedAttribute(NSString *path, NSString *name, NSData *data)
 {
   return WriteAttribute(path, name, data);
+}
+
+NSData *GWReadFinderInfo(NSString *path)
+{
+  /* GWAlias reads the attribute first and the sidecar second. */
+  NSData *info = [GWAlias finderInfoAtPath:path];
+  return [info length] >= FinderInfoLength ? info : nil;
+}
+
+int GWWriteFinderInfo(NSString *path, NSData *info)
+{
+  int failure = WriteAttribute(path, FinderInfoAttribute, info);
+  if (failure == 0) {
+    return 0;
+  }
+  /* Only a refusal of attributes as such moves the data to the sidecar; a
+   * permission error stays an error. */
+  if (failure != ENOTSUP && failure != EOPNOTSUPP) {
+    return failure;
+  }
+  NSString *sidecar = GWSidecarPath(path);
+  NSData *old = nil;
+  struct stat st;
+  if (lstat([sidecar fileSystemRepresentation], &st) == 0) {
+    if (!S_ISREG(st.st_mode)) {
+      return EEXIST;
+    }
+    old = [NSData dataWithContentsOfFile:sidecar];
+    /* A "._" file of something else is never replaced. */
+    if ([old length] > 0 && [GWAlias entry:9 inAppleDouble:old] == nil &&
+        [GWAlias entry:2 inAppleDouble:old] == nil) {
+      return EEXIST;
+    }
+  }
+  NSData *fork = [GWAlias entry:2 inAppleDouble:old] ?: [NSData data];
+  NSData *data = [GWAlias appleDoubleWithFinderInfo:info resourceFork:fork];
+  return [data writeToFile:sidecar atomically:YES] ? 0 : (errno != 0 ? errno : EIO);
 }

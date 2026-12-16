@@ -21,9 +21,15 @@
 @end
 
 /* The icon at the top of an Info window (S-INSP-209): one click selects
- * it, Copy puts the picture on the pasteboard. */
+ * it; Copy puts the custom icon (else the picture) on the pasteboard;
+ * where editable, Paste or a drop gives the item an icon, Delete restores
+ * its own and Cut does both. */
 @interface GWInspectorIconWell : NSView
 @property (nonatomic, strong) NSImage *image;
+@property (nonatomic, copy) NSString *path;
+@property (nonatomic) BOOL editable;
+/* After a change was tried: nil, or the reason it failed. */
+@property (nonatomic, copy) void (^changed)(NSString *error);
 @end
 
 NSTextField *GWInspectorLabel(NSFont *font, NSTextAlignment alignment);

@@ -4,6 +4,7 @@
  */
 
 #import "GWSearchController.h"
+#import "GWSavedSearchCommands.h"
 
 /* Typing waits for this pause before a search starts (S-SRCH-201). */
 static const NSTimeInterval TypingPause = 0.4;
@@ -71,6 +72,8 @@ static NSString *Quoted(NSString *text)
   NSButton *_save;
   NSButton *_add;
   NSMutableArray *_rowViews;
+  /* The name of the saved search shown, nil for a search typed here. */
+  NSString *_savedTitle;
 }
 
 - (instancetype)initWithHost:(id<GWSearchHost>)host
@@ -125,11 +128,31 @@ static NSString *Quoted(NSString *text)
   [_host searchDidChange];
 }
 
+- (void)showSavedSpec:(GWSearchSpec *)spec title:(NSString *)title
+{
+  if (!_active || spec == nil) {
+    return;
+  }
+  _spec = [spec copy];
+  _savedTitle = [title copy];
+  [_scope setSelectedSegment:[_spec.scope isEqualToString:GWSearchScopeComputer] ? 0 : 1];
+  [_match setSelectedSegment:GWSearchSegmentForMatch(_spec.match)];
+  [self rebuildRows];
+  [self updateTitle];
+  [self restartNow];
+}
+
+- (NSString *)specText
+{
+  return _spec.text;
+}
+
 - (void)end
 {
   if (!_active) {
     return;
   }
+  _savedTitle = nil;
   [_pause invalidate];
   _pause = nil;
   [[NSNotificationCenter defaultCenter] removeObserver:self name:nil object:_query];
@@ -152,6 +175,10 @@ static NSString *Quoted(NSString *text)
 
 - (void)updateTitle
 {
+  if (_savedTitle != nil) {
+    _windowTitle = _savedTitle;
+    return;
+  }
   if ([_spec.scope isEqualToString:GWSearchScopeComputer]) {
     _windowTitle = @"Searching This Computer";
   }
@@ -578,8 +605,9 @@ static NSString *Quoted(NSString *text)
     return;
   }
   _spec.text = text ?: @"";
-  /* Emptying a plain text search leaves it (S-SRCH-002). */
-  if ([_spec.text length] == 0 && [_spec.rows count] == 0) {
+  /* Emptying a plain text search leaves it; a saved one stays
+   * (S-SRCH-002). */
+  if ([_spec.text length] == 0 && [_spec.rows count] == 0 && _savedTitle == nil) {
     [_pause invalidate];
     _pause = nil;
     [_host searchShouldEnd];
@@ -654,7 +682,8 @@ static NSString *Quoted(NSString *text)
 
 - (void)save:(id)sender
 {
-  NSRunAlertPanel(@"Save Search", @"Saving a search is not available yet.", @"OK", nil, nil);
+  /* The panel and the file are GWSavedSearchCommands's (S-SRCH-500). */
+  GWSaveSearchSpec(_spec, _savedTitle);
 }
 
 - (void)updateState
@@ -667,7 +696,9 @@ static NSString *Quoted(NSString *text)
     [_spinner stopAnimation:nil];
   }
   [_stop setEnabled:running];
-  [_save setEnabled:NO];
+  /* Only a query a saved search can hold (S-SRCH-015, S-SRCH-503). */
+  [_save setEnabled:[_spec hasSomethingToFind] &&
+                    [GWSavedSearch rawQueryOfSpec:_spec error:NULL] != nil];
   [_add setEnabled:[self unusedCriterion] != nil];
   NSUInteger count = [_resultItems count];
   [_count setStringValue:count == 1

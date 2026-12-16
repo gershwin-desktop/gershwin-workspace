@@ -7,6 +7,7 @@
 #import "GWDSStore.h"
 #import "GWHiddenPolicy.h"
 #import "GWItem.h"
+#import "GWItemInfo.h"
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -256,6 +257,33 @@ static BOOL FileContains(NSString *path, NSString *text)
   return found;
 }
 
+NSArray *GWSearchTagsOfPath(NSString *path)
+{
+  NSData *data = GWReadExtendedAttribute(path, @"com.apple.metadata:_kMDItemUserTags");
+  if (data == nil) {
+    return @[];
+  }
+  id list = [NSPropertyListSerialization propertyListWithData:data
+                                                      options:NSPropertyListImmutable
+                                                       format:NULL
+                                                        error:NULL];
+  if (![list isKindOfClass:[NSArray class]]) {
+    return @[];
+  }
+  NSMutableArray *tags = [NSMutableArray array];
+  for (id entry in list) {
+    if (![entry isKindOfClass:[NSString class]]) {
+      continue;
+    }
+    /* A colour may follow the name after a line break. */
+    NSString *name = [[entry componentsSeparatedByString:@"\n"] firstObject];
+    if ([name length] > 0) {
+      [tags addObject:name];
+    }
+  }
+  return tags;
+}
+
 - (BOOL)row:(GWSearchRow *)row
     atIndex:(NSUInteger)index
     matches:(NSString *)path
@@ -306,6 +334,19 @@ static BOOL FileContains(NSString *path, NSString *text)
     /* Read afresh for every file in every search (S-SRCH-113). */
     BOOL same = (NSInteger)[GWItem itemAtPath:path].label == [row.value integerValue];
     return [row.op isEqualToString:GWSearchIsNot] ? !same : same;
+  }
+  if ([c isEqualToString:GWSearchTags]) {
+    /* Read afresh as well (S-SRCH-113). */
+    for (NSString *tag in GWSearchTagsOfPath(path)) {
+      NSString *want = row.value;
+      if ([row.op isEqualToString:GWSearchIs] ? [tag caseInsensitiveCompare:want] == NSOrderedSame
+                                              : [tag rangeOfString:want
+                                                           options:NSCaseInsensitiveSearch]
+                                                        .location != NSNotFound) {
+        return YES;
+      }
+    }
+    return NO;
   }
   if ([c isEqualToString:GWSearchAnnotations]) {
     return WordsMatch([self commentOf:path], row.op, row.value);

@@ -371,6 +371,9 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
    * (S-OPS-603). */
   NSString *desktop = [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"];
   if ([[folder stringByStandardizingPath] isEqual:[desktop stringByStandardizingPath]]) {
+    /* They are selected there, so Show Original of an original on the
+     * Desktop shows it (S-ALIAS-205). */
+    [_desktop selectItemsNamed:names];
     return;
   }
   GWViewerWindowController *viewer = [self openFolderAtPath:folder newBrowser:NO];

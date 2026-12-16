@@ -66,6 +66,10 @@
  * Objects name "Workspace", when the name is free. */
 - (void)startRequestService;
 
+/* Runs block on the main thread once operation has ended, after the
+ * progress row went; an operation that is already over runs nothing. */
+- (void)afterOperation:(GWOperation *)operation perform:(void (^)(void))block;
+
 /* The test protocol's operations query (S-OPS-803). */
 - (NSArray *)protocolDescriptions;
 /* No operation runs (one waiting for an answer does not count). */

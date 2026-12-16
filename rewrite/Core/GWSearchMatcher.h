@@ -11,6 +11,11 @@
 #import "GWSearchCriteria.h"
 #import <sys/stat.h>
 
+/* The tag names of an item's metadata (S-SRCH-113): the attribute
+ * com.apple.metadata:_kMDItemUserTags, a property list array of strings,
+ * each a name optionally followed by a line break and a colour number. */
+NSArray *GWSearchTagsOfPath(NSString *path);
+
 @interface GWSearchMatcher : NSObject
 
 /* Relative dates resolve against now (S-SRCH-230). */

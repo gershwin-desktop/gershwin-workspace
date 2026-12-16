@@ -93,4 +93,6 @@ extern NSString *const GWViewTypeFlow;
 - (void)saveState;
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item;
+/* Shows a saved search in this window and runs it (S-SRCH-007). */
+- (void)showSavedSearch:(GWSearchSpec *)spec title:(NSString *)title;
 @end

@@ -14,6 +14,7 @@
 #import "GWLookInsidePanel.h"
 #import "GWOperations.h"
 #import "GWRecentFolders.h"
+#import "GWSavedSearchCommands.h"
 #import "GWSearchController.h"
 #import "GWViewOptionsPanel.h"
 #import <GWPlatform/GWShellPaths.h>
@@ -835,6 +836,10 @@ static BOOL GlobalFlag(NSString *key)
   /* An alias opens its original (S-ALIAS-204). */
   items = GWItemsOpeningAliases(items);
   for (GWItem *item in items) {
+    /* A saved search opens as a search (S-SRCH-007). */
+    if (GWOpenSavedSearchItem(item)) {
+      continue;
+    }
     /* A server of the Network folder is connected to (S-NET-103). */
     if ([GWNetworkCommands openNetworkEntry:item.path]) {
       continue;
@@ -1422,6 +1427,14 @@ static BOOL GlobalFlag(NSString *key)
   [self applyViewType:GWViewTypeList store:NO];
   [self searchDidChange];
   [[self window] makeFirstResponder:field];
+}
+
+- (void)showSavedSearch:(GWSearchSpec *)spec title:(NSString *)title
+{
+  [self find:nil];
+  [_search showSavedSpec:spec title:title];
+  [([_toolbar searchField] ?: _search.barField) setStringValue:[_search specText] ?: @""];
+  [self searchDidChange];
 }
 
 - (NSString *)searchFolderPath

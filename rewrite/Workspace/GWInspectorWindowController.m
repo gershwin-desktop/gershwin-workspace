@@ -4,6 +4,8 @@
  */
 
 #import "GWInspectorWindowController.h"
+#import "GWCustomIcons.h"
+#import "GWDiskRename.h"
 #import "GWInspectorViews.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
@@ -97,6 +99,16 @@ static NSString *SectionTitle(NSUInteger index)
   [self buildViews];
   [self startCounting];
   [self render];
+  /* A disk renamed anywhere is read again (S-INSP-301). */
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(diskDidRename:)
+                                               name:GWDiskDidRenameNotification
+                                             object:nil];
+  /* An icon changed anywhere shows here too (S-INSP-303). */
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(customIconDidChange:)
+                                               name:GWCustomIconDidChangeNotification
+                                             object:nil];
   /* Nothing chosen when the window comes up; Tab still enters the
    * controls (S-INSP-004). */
   [panel setInitialFirstResponder:[panel contentView]];
@@ -120,6 +132,13 @@ static NSString *SectionTitle(NSUInteger index)
   _header =
       [[GWInspectorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, WindowWidth, HeaderHeight)];
   _well = [[GWInspectorIconWell alloc] initWithFrame:NSMakeRect(Margin, 12, 32, 32)];
+  __weak GWInspectorWindowController *weakSelf = self;
+  [_well setChanged:^(NSString *error) {
+    if (error != nil) {
+      [weakSelf reportFailure:[error length] > 0 ? error : nil];
+    }
+    [weakSelf reread];
+  }];
   [_header addSubview:_well];
   CGFloat textX = Margin + 32 + 8;
   CGFloat textWidth = WindowWidth - textX - Margin;
@@ -183,11 +202,24 @@ static NSString *SectionTitle(NSUInteger index)
   return nil;
 }
 
+/* A disk by its label, as the desktop shows it (S-INSP-105). */
+- (NSString *)shownName
+{
+  NSString *disk = nil;
+  if (_info.isVolumeRoot && ![_path isEqualToString:@"/"]) {
+    disk = GWDiskNameAtPath(_path);
+  }
+  return disk ?: _info.displayName;
+}
+
 - (void)render
 {
-  [[self window] setTitle:[NSString stringWithFormat:@"%@ Info", _info.displayName]];
-  [_well setImage:[[NSWorkspace sharedWorkspace] iconForFile:_path]];
-  [_nameLabel setStringValue:_info.displayName];
+  [[self window] setTitle:[NSString stringWithFormat:@"%@ Info", [self shownName]]];
+  [_well setImage:GWCustomIconForItem([GWItem itemAtPath:_path], 32)
+                      ?: [[NSWorkspace sharedWorkspace] iconForFile:_path]];
+  [_well setPath:_path];
+  [_well setEditable:GWCanChangeCustomIcon(_path)];
+  [_nameLabel setStringValue:[self shownName]];
   [_sizeLabel setStringValue:(_info.isFolder && !_info.isVolumeRoot && _counted != nil)
                                  ? GWSizeText(_counted.bytes)
                                  : [_info headerSizeText]];
@@ -367,10 +399,15 @@ static NSString *SectionTitle(NSUInteger index)
   }
   [body setSubviews:@[ _nameField ]];
   /* The name exactly as on disk, extension included; a disk by its label
-   * (S-INSP-105). */
-  [_nameField setStringValue:_info.isVolumeRoot ? _info.displayName : _info.name];
-  [_nameField setEditable:_info.canRename];
-  [_nameField setEnabled:_info.canRename];
+   * (S-INSP-105), editable only where that label can be written
+   * (S-INSP-202, S-PLAT-611).  An edit in progress is kept (S-INSP-301). */
+  BOOL disk = _info.isVolumeRoot && ![_path isEqualToString:@"/"];
+  BOOL editable = disk ? GWCanRenameDiskAtPath(_path) : _info.canRename;
+  if (![self isEditing:_nameField]) {
+    [_nameField setStringValue:_info.isVolumeRoot ? [self shownName] : _info.name];
+  }
+  [_nameField setEditable:editable];
+  [_nameField setEnabled:editable];
   CGFloat y = NSMaxY([_nameField frame]) + 4;
   if (!_info.isFolder) {
     NSButton *hide = GWInspectorCheckbox(@"Hide extension", _info.extensionHidden);
@@ -498,6 +535,10 @@ static NSString *SectionTitle(NSUInteger index)
 - (void)rename:(id)sender
 {
   NSString *name = [_nameField stringValue];
+  if (_info.isVolumeRoot && ![_path isEqualToString:@"/"]) {
+    [self renameDiskTo:name];
+    return;
+  }
   if (_info.isVolumeRoot || [name isEqualToString:_info.name]) {
     [self reread];
     return;
@@ -511,6 +552,38 @@ static NSString *SectionTitle(NSUInteger index)
   }
   [[self window] makeFirstResponder:[[self window] contentView]];
   [self reread];
+}
+
+/* A disk gets its new label through the root helper; the password
+ * prompt may take a while, so the answer comes back later. */
+- (void)renameDiskTo:(NSString *)name
+{
+  [[self window] makeFirstResponder:[[self window] contentView]];
+  if ([name length] == 0 || [name isEqualToString:GWDiskNameAtPath(_path)]) {
+    [self reread];
+    return;
+  }
+  __weak GWInspectorWindowController *weakSelf = self;
+  GWRenameDiskAtPath(_path, name, ^(NSString *error) {
+    if (error != nil) {
+      [weakSelf reportFailure:error];
+    }
+    [weakSelf reread];
+  });
+}
+
+- (void)customIconDidChange:(NSNotification *)note
+{
+  if ([[note object] isEqual:_path]) {
+    [self reread];
+  }
+}
+
+- (void)diskDidRename:(NSNotification *)note
+{
+  if ([[[note userInfo] objectForKey:@"path"] isEqual:[_path stringByStandardizingPath]]) {
+    [self reread];
+  }
 }
 
 - (void)chooseLabel:(NSPopUpButton *)sender
@@ -672,6 +745,12 @@ static NSString *SectionTitle(NSUInteger index)
 - (void)windowWillClose:(NSNotification *)note
 {
   [self commitComment];
+  [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                  name:GWDiskDidRenameNotification
+                                                object:nil];
+  [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                  name:GWCustomIconDidChangeNotification
+                                                object:nil];
   [_counter cancel];
   _counter = nil;
   [_owner infoWindowWillClose:self];

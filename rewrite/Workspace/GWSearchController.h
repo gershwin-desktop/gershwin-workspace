@@ -41,6 +41,12 @@
 - (void)addBarField;
 /* File > Find: a search of folder, nothing to find yet. */
 - (void)beginInFolder:(NSString *)folder;
+/* After -beginInFolder: of the folder it searches: shows the search of a
+ * saved search and runs it at once (S-SRCH-007, S-SRCH-507).  The title
+ * is the file's name; emptying the field does not end it (S-SRCH-002). */
+- (void)showSavedSpec:(GWSearchSpec *)spec title:(NSString *)title;
+/* The field's text of the shown search. */
+@property (nonatomic, readonly, copy) NSString *specText;
 /* Stops the query and drops the bar and the results. */
 - (void)end;
 /* The text of the search field; a search runs after a pause (S-SRCH-201). */
