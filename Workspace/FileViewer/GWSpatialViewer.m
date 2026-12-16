@@ -792,6 +792,11 @@
        * shared entry so the one-shot read fallback can't later resurrect it. */
       [defaults removeObjectForKey:
         GWViewerLegacySharedPrefsKey([baseNode path], rootViewerKey)];
+
+      /* Written now, not at the next periodic save: another process (a
+       * second Workspace, a defaults tool) reads the file, and a crash
+       * before that save would lose the folder's state. */
+      [defaults synchronize];
     }
 
     ASSIGN (viewerPrefs, [updatedprefs makeImmutableCopyOnFail: NO]);
