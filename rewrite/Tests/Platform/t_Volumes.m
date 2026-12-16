@@ -1,0 +1,480 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The volume pipeline from fixture mount tables and label folders, with
+ * an injected command runner: nothing is mounted or unmounted. */
+
+#import "GWVolumes.h"
+#import "Testing.h"
+#import <AppKit/NSApplication.h>
+#include <stdio.h>
+#include <unistd.h>
+
+static NSString *const LinuxTable = @"sysfs /sys sysfs rw,nosuid 0 0\n"
+                                     "proc /proc proc rw 0 0\n"
+                                     "/dev/nvme0n1p2 / ext4 rw,relatime 0 0\n"
+                                     "tmpfs /run tmpfs rw 0 0\n"
+                                     "/dev/sdb1 /media/ada/USB\\040STICK vfat rw,nosuid 0 0\n"
+                                     "/dev/sdb2 /media/ada/DATA ext4 rw 0 0\n"
+                                     "/dev/loop3 /media/ada/Image ext4 ro 0 0\n"
+                                     "server:/export /mnt/nfs nfs4 rw 0 0\n"
+                                     "ada@host:/ /home/ada/Remote fuse.sshfs rw 0 0\n"
+                                     "fuseiso /home/ada/disc fuse.fuseiso ro 0 0\n"
+                                     "/dev/sdc1 /run/media/ada/Win fuseblk rw 0 0\n"
+                                     "/dev/sdd1 /media/stub ext4 rw 0 0\n"
+                                     "# a comment\n";
+
+/* What the injected runner was asked, and what it answers. */
+static NSMutableArray *commands;
+static NSMutableDictionary *answers; /* tool name -> @[status, output] */
+
+static GWCommandRunner Runner(void)
+{
+  return [[^int(NSString *tool, NSArray *arguments, NSString **output) {
+    NSArray *answer = [answers objectForKey:[tool lastPathComponent]];
+    [commands addObject:[@[ tool ] arrayByAddingObjectsFromArray:arguments]];
+    if (output != NULL) {
+      *output = answer != nil ? [answer objectAtIndex:1] : @"";
+    }
+    return answer != nil ? [[answer objectAtIndex:0] intValue] : 0;
+  } copy] autorelease];
+}
+
+static NSString *Command(NSUInteger index)
+{
+  return index < [commands count] ? [[commands objectAtIndex:index] componentsJoinedByString:@" "]
+                                  : nil;
+}
+
+static void Link(NSString *directory, const char *name, const char *target)
+{
+  char path[1024];
+
+  snprintf(path, sizeof(path), "%s/%s", [directory fileSystemRepresentation], name);
+  symlink(target, path);
+}
+
+static GWVolume *Named(NSArray *volumes, NSString *mountPoint)
+{
+  for (GWVolume *volume in volumes) {
+    if ([[volume mountPoint] isEqual:mountPoint]) {
+      return volume;
+    }
+  }
+  return nil;
+}
+
+static GWVolumes *MakeVolumes(GWSystem system, NSString *table, NSArray *labelDirectories)
+{
+  GWVolumeClassifier *classifier =
+      [[[GWVolumeClassifier alloc] initWithSystem:system
+                                             user:@"ada"
+                                 labelDirectories:labelDirectories] autorelease];
+  GWVolumes *volumes = [[[GWVolumes alloc] initWithSystem:system
+                                               classifier:classifier] autorelease];
+
+  [classifier setDeviceOfPath:^long long(NSString *path) {
+    /* /media/stub sits on the device of /media: a disk that went away. */
+    return [path isEqual:@"/media/stub"] || [path isEqual:@"/media"] ? 7 : (long long)[path hash];
+  }];
+  [volumes setTableReader:^NSArray * {
+    return [GWMountEntry entriesFromTable:table];
+  }];
+  [volumes setRunner:Runner()];
+  [volumes setToolLocator:^NSString *(NSString *name) {
+    return [@"/usr/sbin" stringByAppendingPathComponent:name];
+  }];
+  return volumes;
+}
+
+int main(void)
+{
+  @autoreleasepool {
+    NSString *top = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:[[NSProcessInfo processInfo] globallyUniqueString]];
+    /* Shaped like /dev/disk/by-label, whose links say "../../sdb1". */
+    NSString *labels = [top stringByAppendingPathComponent:@"disk/by-label"];
+    NSFileManager *manager = [NSFileManager defaultManager];
+    GWVolumes *volumes;
+    NSArray *list;
+    NSString *message;
+
+    commands = [[NSMutableArray alloc] init];
+    answers = [[NSMutableDictionary alloc] init];
+    [manager createDirectoryAtPath:labels
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+    /* With the C library: GNUstep's path methods may turn the backslashes
+     * of label entries into separators. */
+    Link(labels, "USB\\x20STICK", "/dev/sdb1");
+    Link(labels, "Relative", "../../sdz1");
+    Link(labels, "Caf\\xc3\\xa9", "/dev/sdb2");
+
+    START_SET("the mount table (S-PLAT-601)")
+    list = [GWMountEntry entriesFromTable:LinuxTable];
+    PASS([list count] == 12, "one entry per line, comments left out");
+    PASS([[[list objectAtIndex:4] mountPoint] isEqual:@"/media/ada/USB STICK"] &&
+             [[[list objectAtIndex:4] device] isEqual:@"/dev/sdb1"] &&
+             [[[list objectAtIndex:4] fileSystemType] isEqual:@"vfat"],
+         "octal escapes in paths are undone");
+    PASS([[[list objectAtIndex:8] fuseProgram] isEqual:@"sshfs"] &&
+             [[[list objectAtIndex:10] fuseProgram] isEqual:@""] &&
+             [[list objectAtIndex:2] fuseProgram] == nil,
+         "the FUSE program is read from the type");
+    PASS(GWIsPseudoFileSystem(@"proc") && GWIsPseudoFileSystem(@"devfs") &&
+             !GWIsPseudoFileSystem(@"ext4") && !GWIsPseudoFileSystem(@"msdosfs"),
+         "pseudo file systems of Linux and the BSDs are known");
+    {
+      NSArray *live = [GWMountEntry currentEntries];
+      BOOL absolute = YES;
+      for (GWMountEntry *entry in live) {
+        absolute = absolute && [[entry mountPoint] hasPrefix:@"/"];
+      }
+      PASS([live count] > 0 && absolute, "the live table is read");
+    }
+    END_SET("the mount table (S-PLAT-601)")
+
+    START_SET("owning mount (S-PLAT-603)")
+    list = [GWMountEntry entriesFromTable:LinuxTable];
+    PASS([[GWMountEntryOwningPath(@"/media/ada/USB STICK/a/b", list) device] isEqual:@"/dev/sdb1"],
+         "the deepest mount point that is a directory prefix");
+    PASS([[GWMountEntryOwningPath(@"/media/ada/USB STICKER", list) mountPoint] isEqual:@"/"],
+         "a name that only starts like a mount point is not inside it");
+    PASS([[GWMountEntryOwningPath(@"/etc", list) mountPoint] isEqual:@"/"],
+         "the root owns the rest");
+    END_SET("owning mount (S-PLAT-603)")
+
+    START_SET("classification (S-PLAT-601, S-PLAT-602)")
+    /* Retained: each set drains its own pool. */
+    volumes = [MakeVolumes(GWSystemLinux, LinuxTable, @[ labels ]) retain];
+    list = [volumes currentVolumes];
+    PASS(Named(list, @"/sys") == nil && Named(list, @"/run") == nil,
+         "pseudo file systems are no volumes");
+    PASS(Named(list, @"/media/stub") == nil,
+         "a mount point on its parent's device is a stub, not a volume");
+    PASS([list count] == 8, "the rest are volumes");
+    {
+      GWVolume *usb = Named(list, @"/media/ada/USB STICK");
+      GWVolume *root = Named(list, @"/");
+      PASS([usb kind] == GWVolumeKindDisk && [usb removable] && [usb ejectable] &&
+               [[usb wholeDisk] isEqual:@"/dev/sdb"],
+           "a USB stick under the volume folder is a removable, ejectable disk");
+      PASS([root kind] == GWVolumeKindDisk && ![root removable] &&
+               [[root wholeDisk] isEqual:@"/dev/nvme0n1"],
+           "the root disk is internal");
+    }
+    PASS([Named(list, @"/media/ada/Image") kind] == GWVolumeKindImage,
+         "a loop device holds an image on Linux");
+    PASS([Named(list, @"/mnt/nfs") kind] == GWVolumeKindNetwork &&
+             [Named(list, @"/home/ada/Remote") kind] == GWVolumeKindNetwork &&
+             ![Named(list, @"/home/ada/Remote") ejectable],
+         "network file systems and FUSE shares are network volumes");
+    PASS([Named(list, @"/home/ada/disc") kind] == GWVolumeKindImage &&
+             [Named(list, @"/home/ada/disc") removable],
+         "a FUSE image is a disc wherever it is mounted");
+    PASS([Named(list, @"/run/media/ada/Win") kind] == GWVolumeKindDisk &&
+             [Named(list, @"/run/media/ada/Win") removable],
+         "a FUSE mount that names no program is a disk, under the per-user run media folder");
+    {
+      GWVolumeClassifier *bsd = [[[GWVolumeClassifier alloc] initWithSystem:GWSystemFreeBSD
+                                                                       user:@"ada"
+                                                           labelDirectories:@[]] autorelease];
+      GWMountEntry *md = [[[GWMountEntry alloc] initWithMountPoint:@"/media/img"
+                                                            device:@"/dev/md0"
+                                                    fileSystemType:@"cd9660"
+                                                           options:@""] autorelease];
+      GWMountEntry *vnd = [[[GWMountEntry alloc] initWithMountPoint:@"/Volumes/x"
+                                                             device:@"/dev/vnd0a"
+                                                     fileSystemType:@"ffs"
+                                                            options:@""] autorelease];
+      GWMountEntry *raid = [[[GWMountEntry alloc] initWithMountPoint:@"/data"
+                                                              device:@"/dev/md0"
+                                                      fileSystemType:@"ext4"
+                                                             options:@""] autorelease];
+      GWVolumeClassifier *linuxRules =
+          [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
+                                                 user:@"ada"
+                                     labelDirectories:@[]] autorelease];
+      PASS([[bsd volumeFromEntry:md] kind] == GWVolumeKindImage &&
+               [[bsd volumeFromEntry:vnd] kind] == GWVolumeKindImage,
+           "md, vnd and svnd hold images on the BSDs");
+      PASS([[bsd volumeFromEntry:vnd] removable], "/Volumes is a volume folder");
+      PASS([[linuxRules volumeFromEntry:raid] kind] == GWVolumeKindDisk,
+           "md is software RAID on Linux, a disk");
+    }
+    PASS([GWVolumeFolders(@"ada")
+             isEqual:(@[ @"/media", @"/Volumes", @"/run/media/ada", @"/media/ada" ])],
+         "the volume folders in priority order");
+    END_SET("classification (S-PLAT-601, S-PLAT-602)")
+
+    START_SET("whole disks")
+    PASS([GWWholeDiskOfDevice(@"/dev/sdb1", GWSystemLinux) isEqual:@"/dev/sdb"] &&
+             [GWWholeDiskOfDevice(@"/dev/nvme0n1p2", GWSystemLinux) isEqual:@"/dev/nvme0n1"] &&
+             [GWWholeDiskOfDevice(@"/dev/mmcblk0p1", GWSystemLinux) isEqual:@"/dev/mmcblk0"] &&
+             [GWWholeDiskOfDevice(@"/dev/sr0", GWSystemLinux) isEqual:@"/dev/sr0"] &&
+             [GWWholeDiskOfDevice(@"/dev/sdb", GWSystemLinux) isEqual:@"/dev/sdb"],
+         "Linux partitions");
+    PASS([GWWholeDiskOfDevice(@"/dev/da0s1a", GWSystemFreeBSD) isEqual:@"/dev/da0"] &&
+             [GWWholeDiskOfDevice(@"/dev/ada1p2", GWSystemFreeBSD) isEqual:@"/dev/ada1"] &&
+             [GWWholeDiskOfDevice(@"/dev/cd0", GWSystemFreeBSD) isEqual:@"/dev/cd0"] &&
+             [GWWholeDiskOfDevice(@"/dev/msdosfs/STICK", GWSystemFreeBSD)
+                 isEqual:@"/dev/msdosfs/STICK"],
+         "FreeBSD slices and GPT partitions");
+    PASS([GWWholeDiskOfDevice(@"/dev/sd0i", GWSystemOpenBSD) isEqual:@"/dev/sd0"] &&
+             [GWWholeDiskOfDevice(@"/dev/cd0a", GWSystemOpenBSD) isEqual:@"/dev/cd0"],
+         "OpenBSD partition letters");
+    END_SET("whole disks")
+
+    START_SET("names (S-PLAT-610)")
+    PASS([GWLabelFromEntryName(@"USB\\x20STICK") isEqual:@"USB STICK"] &&
+             [GWLabelFromEntryName(@"Caf\\xc3\\xa9") isEqual:@"Café"] &&
+             [GWLabelFromEntryName(@"plain") isEqual:@"plain"],
+         "\\xNN escapes are undone as UTF-8 bytes");
+    list = [volumes currentVolumes];
+    PASS([[Named(list, @"/media/ada/USB STICK") name] isEqual:@"USB STICK"] &&
+             [[Named(list, @"/media/ada/DATA") name] isEqual:@"Café"],
+         "a disk is named by its label, found through the link to its device");
+    {
+      GWVolumeClassifier *classifier =
+          [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
+                                                 user:@"ada"
+                                     labelDirectories:@[ labels ]] autorelease];
+      PASS([[classifier labelOfDevice:[top stringByAppendingPathComponent:@"sdz1"]]
+               isEqual:@"Relative"],
+           "a relative link is resolved against the label folder");
+    }
+    PASS([[Named(list, @"/media/ada/Image") name] isEqual:@"Image"] &&
+             [Named(list, @"/media/ada/Image") label] == nil,
+         "without a label, by its folder");
+    PASS([GWLabelDirectories(GWSystemOpenBSD) count] == 0 &&
+             [GWLabelDirectories(GWSystemLinux) isEqual:@[ @"/dev/disk/by-label" ]],
+         "OpenBSD has no label directory");
+    Link(labels, "Later", "/dev/loop3");
+    PASS([[volumes currentVolumes] count] == 8 &&
+             [Named([volumes currentVolumes], @"/media/ada/Image") label] == nil,
+         "labels are not read again until the table changes");
+    END_SET("names (S-PLAT-610)")
+
+    START_SET("differ")
+    {
+      GWVolumeClassifier *classifier =
+          [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
+                                                 user:@"ada"
+                                     labelDirectories:@[]] autorelease];
+      NSArray *before = [classifier
+          volumesFromEntries:[GWMountEntry entriesFromTable:@"/dev/sdb1 /media/a vfat rw\n"
+                                                             "/dev/sdc1 /media/b vfat rw\n"]];
+      NSArray *after = [classifier
+          volumesFromEntries:[GWMountEntry entriesFromTable:@"/dev/sdb1 /media/a exfat rw\n"
+                                                             "/dev/sdd1 /media/c vfat rw\n"]];
+      GWVolumeChanges *changes = [GWVolumeChanges changesFrom:before to:after];
+      PASS([[changes appeared] count] == 1 &&
+               [[[[changes appeared] lastObject] mountPoint] isEqual:@"/media/c"],
+           "appeared");
+      PASS([[changes disappeared] count] == 1 &&
+               [[[[changes disappeared] lastObject] mountPoint] isEqual:@"/media/b"],
+           "disappeared");
+      PASS([[changes changed] count] == 1 &&
+               [[[[changes changed] lastObject] fileSystemType] isEqual:@"exfat"],
+           "changed");
+      PASS([[GWVolumeChanges changesFrom:after to:after] isEmpty], "no change, nothing to tell");
+    }
+    END_SET("differ")
+
+    START_SET("removal record (S-PLAT-608)")
+    {
+      GWRemovalRecord *record = [[[GWRemovalRecord alloc] init] autorelease];
+      NSDate *now = [NSDate dateWithTimeIntervalSinceReferenceDate:1000];
+      [record noteUserUnmountOfPath:@"/media/a" at:now];
+      PASS([record takeExpectedRemovalOfPath:@"/media/a" at:[now dateByAddingTimeInterval:5]],
+           "a user unmount silences its removal alert");
+      PASS(![record takeExpectedRemovalOfPath:@"/media/a" at:[now dateByAddingTimeInterval:6]],
+           "exactly once");
+      [record noteUserUnmountOfPath:@"/media/a" at:now];
+      PASS(![record takeExpectedRemovalOfPath:@"/media/a" at:[now dateByAddingTimeInterval:31]],
+           "and only for thirty seconds");
+      [record noteUserUnmountOfPath:@"/media/a" at:now];
+      [record noteMountOfPath:@"/media/a"];
+      PASS(![record takeExpectedRemovalOfPath:@"/media/a" at:now], "a new mount resets it");
+      [record noteUserUnmountOfPath:@"/media/a" at:now];
+      [record noteUnmountFailedForPath:@"/media/a"];
+      PASS(![record takeExpectedRemovalOfPath:@"/media/a" at:now],
+           "a failed unmount does not silence a later real removal");
+    }
+    END_SET("removal record (S-PLAT-608)")
+
+    START_SET("unmount routes (S-PLAT-606)")
+    list = [volumes currentVolumes];
+    [commands removeAllObjects];
+    PASS([volumes unmountVolume:Named(list, @"/media/ada/USB STICK") force:NO
+                          error:&message] == GWUnmountDone &&
+             [commands count] == 1 && [Command(0) isEqual:@"/usr/sbin/umount /media/ada/USB STICK"],
+         "the plain umount comes first, the path as one argument");
+    [commands removeAllObjects];
+    [answers setObject:@[ @1, @"umount: only root can unmount" ] forKey:@"umount"];
+    [answers setObject:@[ @0, @"" ] forKey:@"sudo"];
+    PASS([volumes unmountVolume:Named(list, @"/media/ada/DATA") force:NO
+                          error:&message] == GWUnmountDone &&
+             [Command(1) isEqual:@"/usr/sbin/sudo -A /usr/sbin/umount /media/ada/DATA"],
+         "then umount through the elevation tool with its askpass prompt");
+    [commands removeAllObjects];
+    [answers setObject:@[ @32, @"umount: /media/ada/DATA: target is busy." ] forKey:@"umount"];
+    PASS([volumes unmountVolume:Named(list, @"/media/ada/DATA") force:NO
+                          error:&message] == GWUnmountBusy &&
+             [commands count] == 1 && [message rangeOfString:@"busy"].location != NSNotFound,
+         "a busy volume is not forced and not retried as root");
+    [commands removeAllObjects];
+    [answers removeObjectForKey:@"umount"];
+    PASS([volumes unmountVolume:Named(list, @"/media/ada/DATA") force:YES
+                          error:&message] == GWUnmountDone &&
+             [Command(0) isEqual:@"/usr/sbin/umount -f /media/ada/DATA"],
+         "forced only when asked");
+    {
+      BOOL lazy = NO;
+      for (NSArray *command in commands) {
+        lazy = lazy || [command containsObject:@"-l"];
+      }
+      PASS(!lazy, "a lazy unmount is never used");
+    }
+    [commands removeAllObjects];
+    PASS([volumes unmountVolume:Named(list, @"/home/ada/Remote") force:NO
+                          error:&message] == GWUnmountDone &&
+             [Command(0) isEqual:@"/usr/sbin/fusermount3 -u /home/ada/Remote"] &&
+             [commands count] == 1,
+         "a FUSE volume is unmounted as its user with the FUSE tool on Linux");
+    {
+      GWVolumes *bsd =
+          MakeVolumes(GWSystemFreeBSD, @"/dev/fuse /home/ada/R fusefs.sshfs rw\n", @[]);
+      [commands removeAllObjects];
+      [bsd unmountVolume:[[bsd currentVolumes] lastObject] force:NO error:&message];
+      PASS([Command(0) isEqual:@"/usr/sbin/umount /home/ada/R"] && [commands count] == 1,
+           "and with the plain umount on the BSDs");
+    }
+    [commands removeAllObjects];
+    PASS([volumes unmountVolume:Named(list, @"/") force:NO error:&message] == GWUnmountRefused &&
+             [commands count] == 0,
+         "the root file system is refused");
+    [volumes unmountVolume:Named(list, @"/media/ada/USB STICK") force:NO error:&message];
+    PASS([[volumes removals] takeExpectedRemovalOfPath:@"/media/ada/USB STICK" at:[NSDate date]],
+         "a user unmount is recorded (S-PLAT-608)");
+    END_SET("unmount routes (S-PLAT-606)")
+
+    START_SET("eject (S-PLAT-607)")
+    list = [volumes currentVolumes];
+    [commands removeAllObjects];
+    [answers setObject:@[ @1, @"eject: unable to eject" ] forKey:@"eject"];
+    message = nil;
+    PASS([volumes ejectVolume:Named(list, @"/media/ada/USB STICK") error:&message] == GWUnmountDone,
+         "a disk that refuses the eject after its volumes are unmounted is a success");
+    PASS([commands count] == 3 && [Command(0) hasSuffix:@"umount /media/ada/USB STICK"] &&
+             [Command(1) hasSuffix:@"umount /media/ada/DATA"] &&
+             [Command(2) isEqual:@"/usr/sbin/eject /dev/sdb"],
+         "every volume on the whole disk is unmounted first, then the disk is ejected");
+    PASS([message rangeOfString:@"unable"].location != NSNotFound, "the reason is noted");
+    [commands removeAllObjects];
+    PASS([volumes ejectDisk:@"/dev/sde" error:&message] == GWUnmountDone &&
+             [Command(0) isEqual:@"/usr/sbin/eject /dev/sde"],
+         "a disk with nothing mounted can still be ejected");
+    PASS([volumes ejectVolume:Named(list, @"/") error:&message] == GWUnmountRefused,
+         "ejecting the root file system is refused");
+    [commands removeAllObjects];
+    PASS([volumes ejectDisk:@"/dev/nvme0n1" error:&message] == GWUnmountRefused &&
+             [commands count] == 0,
+         "and so is the disk that holds it");
+    {
+      GWVolumes *bsd = MakeVolumes(GWSystemFreeBSD, @"/dev/da0s1 /media/S msdosfs rw\n", @[]);
+      [commands removeAllObjects];
+      [bsd ejectVolume:[[bsd currentVolumes] lastObject] error:&message];
+      PASS([Command(1) isEqual:@"/usr/sbin/camcontrol eject da0"],
+           "FreeBSD ejects through camcontrol");
+    }
+    END_SET("eject (S-PLAT-607)")
+
+    START_SET("rename (S-PLAT-611)")
+    list = [volumes currentVolumes];
+    PASS(![volumes canRenameVolume:Named(list, @"/media/ada/USB STICK")],
+         "no rename without the helper");
+    [volumes setRenameHelperPath:@"/bin/sh"];
+    PASS([volumes canRenameVolume:Named(list, @"/media/ada/USB STICK")],
+         "a labelled disk on Linux can be renamed through the helper");
+    PASS(![volumes canRenameVolume:Named(list, @"/mnt/nfs")] &&
+             ![volumes canRenameVolume:Named(list, @"/media/ada/Image")],
+         "a share or an image cannot");
+    PASS(GWLabelLengthLimit(@"vfat") == 11 && GWLabelLengthLimit(@"exfat") == 15 &&
+             GWLabelLengthLimit(@"ext4") == 16 && GWLabelLengthLimit(@"iso9660") == 0,
+         "label limits per file system");
+    [commands removeAllObjects];
+    PASS(![volumes renameVolume:Named(list, @"/media/ada/USB STICK")
+                             to:@"TWELVE CHARS"
+                          error:&message] &&
+             [commands count] == 0,
+         "a name over the limit is refused before anything runs");
+    PASS([volumes renameVolume:Named(list, @"/media/ada/USB STICK")
+                            to:@"\U0001F600 Ab; rm"
+                         error:&message] &&
+             [[commands lastObject]
+                 isEqual:(@[
+                   @"/usr/sbin/sudo", @"-A", @"/bin/sh", @"/dev/sdb1", @"\U0001F600 Ab; rm"
+                 ])],
+         "the helper runs elevated with the name as one argument, counted in UTF-16 units");
+    PASS([[Named([volumes currentVolumes], @"/media/ada/USB STICK") name]
+             isEqual:@"\U0001F600 Ab; rm"],
+         "the new name shows at once");
+    {
+      GWVolumes *open = MakeVolumes(GWSystemOpenBSD, @"/dev/sd1i /media/S msdosfs rw\n", @[]);
+      [open setRenameHelperPath:@"/bin/sh"];
+      PASS(![open canRenameVolume:[[open currentVolumes] lastObject]],
+           "not where the label cannot be read back (OpenBSD)");
+    }
+    END_SET("rename (S-PLAT-611)")
+
+    START_SET("watching (S-PLAT-604, S-PLAT-612)")
+    {
+      __block GWVolumeChanges *seen = nil;
+      __block NSUInteger calls = 0;
+      __block BOOL onMain = NO;
+      NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:3];
+      NSDate *stopped;
+      [volumes startWatching:^(GWVolumeChanges *changes, NSArray *all) {
+        calls++;
+        onMain = [NSThread isMainThread];
+        [seen release];
+        seen = [changes retain];
+      }];
+      /* A modal panel's run loop has its event source; a timer stands in
+       * for it, since a mode with no source returns at once. */
+      [[NSRunLoop currentRunLoop] addTimer:[NSTimer timerWithTimeInterval:60
+                                                                   target:volumes
+                                                                 selector:@selector(class)
+                                                                 userInfo:nil
+                                                                  repeats:NO]
+                                   forMode:NSModalPanelRunLoopMode];
+      while (seen == nil && [limit timeIntervalSinceNow] > 0) {
+        @autoreleasepool {
+          [[NSRunLoop currentRunLoop] runMode:NSModalPanelRunLoopMode
+                                   beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+        }
+      }
+      PASS(seen != nil && [[seen appeared] count] == 8 && onMain,
+           "the first reading arrives on the main thread, also in the modal mode");
+#if defined(__linux__)
+      PASS([[volumes watchMechanism] isEqual:@"poll"],
+           "Linux waits on the table's poll event, no timer");
+#endif
+      stopped = [NSDate date];
+      [volumes stopWatching];
+      PASS([[NSDate date] timeIntervalSinceDate:stopped] < 1.0,
+           "the watcher stops at once through its pipe");
+      PASS(calls == 1, "nothing is told while the table does not change");
+      [seen release];
+    }
+    END_SET("watching (S-PLAT-604, S-PLAT-612)")
+
+    [volumes release];
+    [manager removeItemAtPath:top error:NULL];
+  }
+  return 0;
+}

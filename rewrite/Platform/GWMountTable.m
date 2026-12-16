@@ -1,0 +1,701 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The table reader and the classifier of the volume pipeline (design
+ * note 3), written from the getmntent(3), getmntinfo(3), statfs(2) and
+ * udev label directory documentation. */
+
+#import "GWVolumes.h"
+
+#include <dirent.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+#if defined(__linux__)
+#include <mntent.h>
+#include <sys/vfs.h>
+#elif defined(__NetBSD__)
+#include <sys/statvfs.h>
+#elif !defined(_WIN32)
+#include <sys/mount.h>
+#include <sys/param.h>
+#endif
+
+GWSystem GWCurrentSystem(void)
+{
+#if defined(__linux__)
+  return GWSystemLinux;
+#elif defined(__FreeBSD__) || defined(__DragonFly__)
+  return GWSystemFreeBSD;
+#elif defined(__OpenBSD__)
+  return GWSystemOpenBSD;
+#elif defined(__NetBSD__)
+  return GWSystemNetBSD;
+#elif defined(_WIN32)
+  return GWSystemWindows;
+#else
+  return GWSystemOther;
+#endif
+}
+
+#pragma mark Table (S-PLAT-601)
+
+@implementation GWMountEntry
+
+- (instancetype)initWithMountPoint:(NSString *)mountPoint
+                            device:(NSString *)device
+                    fileSystemType:(NSString *)type
+                           options:(NSString *)options
+{
+  self = [super init];
+  if (self != nil) {
+    _mountPoint = [mountPoint copy];
+    _device = [device copy];
+    _fileSystemType = [type copy];
+    _options = [options copy];
+  }
+  return self;
+}
+
+- (NSString *)description
+{
+  return [NSString stringWithFormat:@"%@ on %@ (%@)", _device, _mountPoint, _fileSystemType];
+}
+
+/* The table writes a space, tab, newline or backslash in a field as a
+ * backslash and three octal digits; the bytes are UTF-8 underneath. */
+static NSString *unescapedField(NSString *field)
+{
+  NSData *raw = [field dataUsingEncoding:NSUTF8StringEncoding];
+  const unsigned char *in = [raw bytes];
+  NSUInteger length = [raw length], i;
+  NSMutableData *out = [NSMutableData dataWithCapacity:length];
+
+  for (i = 0; i < length; i++) {
+    unsigned char c = in[i];
+    if (c == '\\' && i + 3 < length && in[i + 1] >= '0' && in[i + 1] <= '3' && in[i + 2] >= '0' &&
+        in[i + 2] <= '7' && in[i + 3] >= '0' && in[i + 3] <= '7') {
+      c = (unsigned char)(((in[i + 1] - '0') * 64) + ((in[i + 2] - '0') * 8) + (in[i + 3] - '0'));
+      i += 3;
+    }
+    [out appendBytes:&c length:1];
+  }
+  field = [[NSString alloc] initWithData:out encoding:NSUTF8StringEncoding];
+  return field != nil ? field
+                      : [[NSString alloc] initWithData:out encoding:NSISOLatin1StringEncoding];
+}
+
++ (NSArray *)entriesFromTable:(NSString *)table
+{
+  NSMutableArray *entries = [NSMutableArray array];
+  NSCharacterSet *blanks = [NSCharacterSet whitespaceCharacterSet];
+
+  for (NSString *line in [table componentsSeparatedByString:@"\n"]) {
+    NSMutableArray *fields = [NSMutableArray array];
+
+    if ([line hasPrefix:@"#"]) {
+      continue;
+    }
+    for (NSString *field in [line componentsSeparatedByCharactersInSet:blanks]) {
+      if ([field length] > 0) {
+        [fields addObject:field];
+      }
+    }
+    if ([fields count] < 3) {
+      continue;
+    }
+    [entries addObject:[[GWMountEntry alloc]
+                           initWithMountPoint:unescapedField([fields objectAtIndex:1])
+                                       device:unescapedField([fields objectAtIndex:0])
+                               fileSystemType:[fields objectAtIndex:2]
+                                      options:[fields count] > 3 ? [fields objectAtIndex:3] : @""]];
+  }
+  return entries;
+}
+
++ (NSArray *)currentEntries
+{
+  NSMutableArray *entries = [NSMutableArray array];
+#if defined(__linux__)
+  /* The live table: the only one the watcher can wait on, and reading it
+   * never touches a mount point, so a hung network mount cannot block. */
+  FILE *table = setmntent("/proc/self/mounts", "r");
+  struct mntent *entry;
+
+  if (table == NULL) {
+    return entries;
+  }
+  while ((entry = getmntent(table)) != NULL) {
+    NSString *mountPoint =
+        [[NSFileManager defaultManager] stringWithFileSystemRepresentation:entry->mnt_dir
+                                                                    length:strlen(entry->mnt_dir)];
+    NSString *device = [NSString stringWithUTF8String:entry->mnt_fsname];
+    [entries addObject:[[GWMountEntry alloc]
+                           initWithMountPoint:mountPoint
+                                       device:device != nil ? device : @""
+                               fileSystemType:[NSString stringWithUTF8String:entry->mnt_type]
+                                      options:[NSString stringWithUTF8String:entry->mnt_opts]]];
+  }
+  endmntent(table);
+#elif defined(__NetBSD__)
+  struct statvfs *mounts = NULL;
+  int count = getmntinfo(&mounts, MNT_NOWAIT), i;
+
+  for (i = 0; i < count; i++) {
+    [entries
+        addObject:[[GWMountEntry alloc]
+                      initWithMountPoint:[NSString stringWithUTF8String:mounts[i].f_mntonname]
+                                  device:[NSString stringWithUTF8String:mounts[i].f_mntfromname]
+                          fileSystemType:[NSString stringWithUTF8String:mounts[i].f_fstypename]
+                                 options:@""]];
+  }
+#elif !defined(_WIN32)
+  struct statfs *mounts = NULL;
+  /* MNT_NOWAIT answers from the kernel's cache instead of asking every
+   * file system, so a hung server cannot block the read. */
+  int count = getmntinfo(&mounts, MNT_NOWAIT), i;
+
+  for (i = 0; i < count; i++) {
+    [entries
+        addObject:[[GWMountEntry alloc]
+                      initWithMountPoint:[NSString stringWithUTF8String:mounts[i].f_mntonname]
+                                  device:[NSString stringWithUTF8String:mounts[i].f_mntfromname]
+                          fileSystemType:[NSString stringWithUTF8String:mounts[i].f_fstypename]
+                                 options:(mounts[i].f_flags & MNT_RDONLY) ? @"ro" : @"rw"]];
+  }
+#endif
+  return entries;
+}
+
+- (NSString *)fuseProgram
+{
+  if ([_fileSystemType isEqual:@"fuse"] || [_fileSystemType isEqual:@"fuseblk"] ||
+      [_fileSystemType isEqual:@"fusefs"]) {
+    return @"";
+  }
+  if ([_fileSystemType hasPrefix:@"fuse."]) {
+    return [_fileSystemType substringFromIndex:5];
+  }
+  if ([_fileSystemType hasPrefix:@"fusefs."]) {
+    return [_fileSystemType substringFromIndex:7];
+  }
+  return nil;
+}
+
+@end
+
+BOOL GWIsPseudoFileSystem(NSString *type)
+{
+  static NSSet *pseudo;
+
+  if (pseudo == nil) {
+    pseudo = [NSSet setWithObjects:@"proc", @"sysfs", @"devtmpfs", @"devpts", @"tmpfs",
+                                   @"securityfs", @"cgroup", @"cgroup2", @"pstore", @"bpf",
+                                   @"debugfs", @"tracefs", @"configfs", @"fusectl", @"mqueue",
+                                   @"hugetlbfs", @"autofs", @"binfmt_misc", @"rpc_pipefs",
+                                   @"efivarfs", @"nsfs", @"ramfs", @"rootfs", @"selinuxfs", @"nfsd",
+                                   @"overlay", @"devfs", @"fdescfs", @"procfs", @"linprocfs",
+                                   @"linsysfs", @"kernfs", @"ptyfs", @"mfs", @"swap", @"none", nil];
+  }
+  return type == nil || [pseudo containsObject:type];
+}
+
+GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries)
+{
+  GWMountEntry *best = nil;
+  NSUInteger bestLength = 0;
+
+  for (GWMountEntry *entry in entries) {
+    NSString *point = [entry mountPoint];
+    NSUInteger length = [point length];
+    BOOL prefix = [point isEqual:@"/"] || [path isEqual:point] ||
+                  [path hasPrefix:[point stringByAppendingString:@"/"]];
+    /* ">=": a later mount over the same point hides the earlier one. */
+    if (prefix && (best == nil || length >= bestLength)) {
+      best = entry;
+      bestLength = length;
+    }
+  }
+  return best;
+}
+
+NSString *GWFileSystemTypeOfPath(NSString *path)
+{
+#if defined(__linux__)
+  static const struct {
+    unsigned long magic;
+    const char *name;
+  } names[] = { { 0xEF53, "ext4" },         { 0xFF534D42, "cifs" },    { 0xFE534D42, "smb3" },
+                { 0x6969, "nfs" },          { 0x4d44, "vfat" },        { 0x2011BAB0, "exfat" },
+                { 0x5346544e, "ntfs" },     { 0x7366746e, "ntfs3" },   { 0x9123683E, "btrfs" },
+                { 0x58465342, "xfs" },      { 0x01021994, "tmpfs" },   { 0x65735546, "fuse" },
+                { 0x9660, "iso9660" },      { 0x15013346, "udf" },     { 0x482b, "hfsplus" },
+                { 0x73717368, "squashfs" }, { 0x794c7630, "overlay" }, { 0x2fc12fc1, "zfs" } };
+  struct statfs info;
+  size_t i;
+
+  if (statfs([path fileSystemRepresentation], &info) != 0) {
+    return nil;
+  }
+  for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+    if ((unsigned long)info.f_type == names[i].magic) {
+      return [NSString stringWithUTF8String:names[i].name];
+    }
+  }
+  return nil;
+#elif defined(__NetBSD__)
+  struct statvfs info;
+
+  if (statvfs([path fileSystemRepresentation], &info) != 0) {
+    return nil;
+  }
+  return [NSString stringWithUTF8String:info.f_fstypename];
+#elif !defined(_WIN32)
+  struct statfs info;
+
+  if (statfs([path fileSystemRepresentation], &info) != 0) {
+    return nil;
+  }
+  return [NSString stringWithUTF8String:info.f_fstypename];
+#else
+  return nil;
+#endif
+}
+
+NSArray *GWVolumeFolders(NSString *user)
+{
+  if ([user length] == 0) {
+    return @[ @"/media", @"/Volumes" ];
+  }
+  return @[
+    @"/media", @"/Volumes", [@"/run/media" stringByAppendingPathComponent:user],
+    [@"/media" stringByAppendingPathComponent:user]
+  ];
+}
+
+static BOOL isDigit(unichar c)
+{
+  return c >= '0' && c <= '9';
+}
+
+static BOOL isLower(unichar c)
+{
+  return c >= 'a' && c <= 'z';
+}
+
+NSString *GWWholeDiskOfDevice(NSString *device, GWSystem system)
+{
+  NSString *directory = [device stringByDeletingLastPathComponent];
+  NSString *name = [device lastPathComponent];
+  NSUInteger length = [name length], letters = 0, digits;
+
+  if (![directory isEqual:@"/dev"] || length == 0) {
+    return device; /* a label path or no device at all */
+  }
+  if (system == GWSystemLinux) {
+    NSUInteger start = length;
+    while (start > 0 && isDigit([name characterAtIndex:start - 1])) {
+      start--;
+    }
+    if (start == length || start == 0) {
+      return device;
+    }
+    /* nvme0n1p2, mmcblk0p1, loop0p1: the partition follows a "p" after a
+     * digit; sdb1, vda2, xvda1: it follows the disk's letters. */
+    if (start >= 2 && [name characterAtIndex:start - 1] == 'p' &&
+        isDigit([name characterAtIndex:start - 2])) {
+      return [directory stringByAppendingPathComponent:[name substringToIndex:start - 1]];
+    }
+    if ([name hasPrefix:@"sd"] || [name hasPrefix:@"hd"] || [name hasPrefix:@"vd"] ||
+        [name hasPrefix:@"xvd"]) {
+      return [directory stringByAppendingPathComponent:[name substringToIndex:start]];
+    }
+    return device;
+  }
+  while (letters < length && isLower([name characterAtIndex:letters])) {
+    letters++;
+  }
+  digits = letters;
+  while (digits < length && isDigit([name characterAtIndex:digits])) {
+    digits++;
+  }
+  if (letters == 0 || digits == letters || digits == length) {
+    return device;
+  }
+  if (system == GWSystemFreeBSD) {
+    /* da0s1a (slice and partition), da0p2 (GPT partition) */
+    unichar kind = [name characterAtIndex:digits];
+    if ((kind == 's' || kind == 'p') && digits + 1 < length &&
+        isDigit([name characterAtIndex:digits + 1])) {
+      return [directory stringByAppendingPathComponent:[name substringToIndex:digits]];
+    }
+    return device;
+  }
+  /* OpenBSD and NetBSD: sd0a to sd0p, one letter per partition. */
+  if (digits + 1 == length && [name characterAtIndex:digits] >= 'a' &&
+      [name characterAtIndex:digits] <= 'p') {
+    return [directory stringByAppendingPathComponent:[name substringToIndex:digits]];
+  }
+  return device;
+}
+
+static int hexValue(unichar c)
+{
+  if (c >= '0' && c <= '9') {
+    return c - '0';
+  }
+  if (c >= 'a' && c <= 'f') {
+    return c - 'a' + 10;
+  }
+  if (c >= 'A' && c <= 'F') {
+    return c - 'A' + 10;
+  }
+  return -1;
+}
+
+NSString *GWLabelFromEntryName(NSString *entryName)
+{
+  NSData *raw = [entryName dataUsingEncoding:NSUTF8StringEncoding];
+  const unsigned char *in = [raw bytes];
+  NSUInteger length = [raw length], i;
+  NSMutableData *out = [NSMutableData dataWithCapacity:length];
+  NSString *label;
+
+  for (i = 0; i < length; i++) {
+    unsigned char c = in[i];
+    if (c == '\\' && i + 3 < length && in[i + 1] == 'x' && hexValue(in[i + 2]) >= 0 &&
+        hexValue(in[i + 3]) >= 0) {
+      c = (unsigned char)((hexValue(in[i + 2]) * 16) + hexValue(in[i + 3]));
+      i += 3;
+    }
+    [out appendBytes:&c length:1];
+  }
+  label = [[NSString alloc] initWithData:out encoding:NSUTF8StringEncoding];
+  return label != nil ? label : entryName;
+}
+
+NSArray *GWLabelDirectories(GWSystem system)
+{
+  switch (system) {
+    case GWSystemLinux:
+      return @[ @"/dev/disk/by-label" ];
+    case GWSystemFreeBSD:
+      /* GEOM's label classes, one directory per file system type. */
+      return @[
+        @"/dev/msdosfs", @"/dev/ufs", @"/dev/ext2fs", @"/dev/ntfs", @"/dev/iso9660", @"/dev/label"
+      ];
+    default:
+      return @[];
+  }
+}
+
+NSUInteger GWLabelLengthLimit(NSString *type)
+{
+  static NSDictionary *limits;
+
+  if (limits == nil) {
+    limits = @{
+      @"vfat" : @11,
+      @"msdos" : @11,
+      @"msdosfs" : @11,
+      @"exfat" : @15,
+      @"ext2" : @16,
+      @"ext3" : @16,
+      @"ext4" : @16,
+      @"ext2fs" : @16,
+      @"ntfs" : @32,
+      @"ntfs3" : @32,
+      @"ufs" : @32,
+      @"btrfs" : @255,
+      @"xfs" : @12
+    };
+  }
+  return [[limits objectForKey:type] unsignedIntegerValue];
+}
+
+#pragma mark Classification (S-PLAT-601, S-PLAT-602, S-PLAT-610)
+
+@interface GWVolume ()
+@property (nonatomic, copy) NSString *mountPoint;
+@property (nonatomic, copy) NSString *device;
+@property (nonatomic, copy) NSString *wholeDisk;
+@property (nonatomic, copy) NSString *fileSystemType;
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, copy) NSString *label;
+@property (nonatomic) GWVolumeKind kind;
+@property (nonatomic) BOOL removable;
+@property (nonatomic) BOOL ejectable;
+@property (nonatomic) BOOL isFUSE;
+@end
+
+@implementation GWVolume
+
+- (BOOL)isEqual:(id)other
+{
+  GWVolume *volume = other;
+
+  if (![other isKindOfClass:[GWVolume class]]) {
+    return NO;
+  }
+  return [_mountPoint isEqual:[volume mountPoint]] && [_device isEqual:[volume device]] &&
+         [_fileSystemType isEqual:[volume fileSystemType]] &&
+         (_label == [volume label] || [_label isEqual:[volume label]]) && _kind == [volume kind];
+}
+
+- (NSUInteger)hash
+{
+  return [_mountPoint hash];
+}
+
+- (NSString *)description
+{
+  return [NSString stringWithFormat:@"<volume \"%@\" %@ on %@ kind %ld%@>", _name, _device,
+                                    _mountPoint, (long)_kind, _removable ? @" removable" : @""];
+}
+
+@end
+
+static long long statDevice(NSString *path)
+{
+  struct stat info;
+
+  if (stat([path fileSystemRepresentation], &info) != 0) {
+    return -1;
+  }
+  return (long long)info.st_dev;
+}
+
+@implementation GWVolumeClassifier {
+  GWSystem _system;
+  NSArray *_folders;
+  NSArray *_labelDirectories;
+  NSDictionary *_labels; /* device path -> label, read when first needed */
+}
+
+- (instancetype)initWithSystem:(GWSystem)system
+                          user:(NSString *)user
+              labelDirectories:(NSArray *)labelDirectories
+{
+  self = [super init];
+  if (self != nil) {
+    _system = system;
+    _folders = GWVolumeFolders(user);
+    _labelDirectories = [labelDirectories copy];
+    _deviceOfPath = ^long long(NSString *path)
+    {
+      return statDevice(path);
+    };
+  }
+  return self;
+}
+
+- (void)forgetLabels
+{
+  _labels = nil;
+}
+
+/* The text of the link at path, nil for no link. */
+static NSString *linkTarget(const char *path)
+{
+#if defined(_WIN32)
+  return nil;
+#else
+  char target[PATH_MAX];
+  ssize_t length = readlink(path, target, sizeof(target) - 1);
+
+  if (length <= 0) {
+    return nil;
+  }
+  target[length] = '\0';
+  return [NSString stringWithUTF8String:target];
+#endif
+}
+
+/* Read with the C library: the entry names hold backslashes, which
+ * GNUstep's path methods may take for separators. */
+static void readLabelDirectory(NSString *directory, NSMutableDictionary *labels)
+{
+  const char *base = [directory fileSystemRepresentation];
+  DIR *folder = opendir(base);
+  struct dirent *entry;
+
+  if (folder == NULL) {
+    return;
+  }
+  while ((entry = readdir(folder)) != NULL) {
+    char path[PATH_MAX];
+    NSString *label, *device;
+
+    if (entry->d_name[0] == '.') {
+      continue;
+    }
+    label = GWLabelFromEntryName([NSString stringWithUTF8String:entry->d_name]);
+    if (label == nil) {
+      continue;
+    }
+    snprintf(path, sizeof(path), "%s/%s", base, entry->d_name);
+    /* GEOM's entries are devices of their own, which a mount may name. */
+    [labels setObject:label forKey:[NSString stringWithUTF8String:path]];
+    /* Linux's link to the device, usually as "../../sdb1". */
+    device = linkTarget(path);
+    if (device != nil && ![device hasPrefix:@"/"]) {
+      device = [directory stringByAppendingPathComponent:device];
+    }
+    if (device != nil) {
+      [labels setObject:label forKey:[device stringByStandardizingPath]];
+    }
+  }
+  closedir(folder);
+}
+
+- (NSDictionary *)labels
+{
+  NSMutableDictionary *labels;
+
+  if (_labels != nil) {
+    return _labels;
+  }
+  labels = [NSMutableDictionary dictionary];
+  for (NSString *directory in _labelDirectories) {
+    readLabelDirectory(directory, labels);
+  }
+  _labels = labels;
+  return _labels;
+}
+
+- (NSString *)labelOfDevice:(NSString *)device
+{
+  NSString *label;
+
+  if (device == nil) {
+    return nil;
+  }
+  label = [[self labels] objectForKey:device];
+#if !defined(_WIN32)
+  /* A mount may name the device through a link of its own. */
+  if (label == nil) {
+    char resolved[PATH_MAX];
+    if (realpath([device fileSystemRepresentation], resolved) != NULL) {
+      label = [[self labels] objectForKey:[NSString stringWithUTF8String:resolved]];
+    }
+  }
+#endif
+  return label;
+}
+
+- (BOOL)isUnderVolumeFolder:(NSString *)mountPoint
+{
+  for (NSString *folder in _folders) {
+    if ([mountPoint hasPrefix:[folder stringByAppendingString:@"/"]]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (BOOL)isImageDevice:(NSString *)device
+{
+  NSString *name;
+
+  if (![device hasPrefix:@"/dev/"]) {
+    return NO;
+  }
+  name = [device lastPathComponent];
+  if (_system == GWSystemLinux) {
+    /* loop is where Linux attaches images; its md is software RAID. */
+    return [name hasPrefix:@"loop"];
+  }
+  return [name hasPrefix:@"md"] || [name hasPrefix:@"vnd"] || [name hasPrefix:@"svnd"];
+}
+
+- (GWVolume *)volumeFromEntry:(GWMountEntry *)entry
+{
+  static NSSet *networkTypes, *imagePrograms;
+  GWVolume *volume = [[GWVolume alloc] init];
+  NSString *program = [entry fuseProgram];
+  NSString *type = [entry fileSystemType];
+
+  if (networkTypes == nil) {
+    networkTypes = [NSSet setWithObjects:@"nfs", @"nfs4", @"cifs", @"smbfs", @"smb3", @"afpfs",
+                                         @"davfs", @"9p", @"ncpfs", nil];
+    imagePrograms =
+        [NSSet setWithObjects:@"fuseiso", @"darling-dmg", @"apfs-fuse", @"squashfuse", nil];
+  }
+  [volume setMountPoint:[entry mountPoint]];
+  [volume setDevice:[entry device]];
+  [volume setFileSystemType:type];
+  [volume setWholeDisk:GWWholeDiskOfDevice([entry device], _system)];
+  [volume setIsFUSE:program != nil];
+  [volume setRemovable:[self isUnderVolumeFolder:[entry mountPoint]]];
+  if ([imagePrograms containsObject:program]) {
+    /* A disc wherever it is mounted, also before the application ran. */
+    [volume setKind:GWVolumeKindImage];
+    [volume setRemovable:YES];
+  }
+  else if ([program length] > 0 || [networkTypes containsObject:type]) {
+    /* A FUSE mount that names no program (ntfs-3g shows as plain fuseblk)
+     * is a disk, not a share. */
+    [volume setKind:GWVolumeKindNetwork];
+  }
+  else if ([self isImageDevice:[entry device]]) {
+    [volume setKind:GWVolumeKindImage];
+  }
+  else if ([[entry device] hasPrefix:@"/dev/"]) {
+    [volume setKind:GWVolumeKindDisk];
+  }
+  else {
+    [volume setKind:GWVolumeKindOther];
+  }
+  [volume setEjectable:[volume removable] && [volume kind] != GWVolumeKindNetwork &&
+                       [volume kind] != GWVolumeKindOther];
+  [volume setLabel:[self labelOfDevice:[entry device]]];
+  [volume setName:[volume label] != nil ? [volume label] : [[entry mountPoint] lastPathComponent]];
+  return volume;
+}
+
+- (BOOL)isStub:(GWVolume *)volume
+{
+  long long mine, parent;
+
+  /* Only disks are checked: a status call on a network mount may hang. */
+  if ([volume kind] != GWVolumeKindDisk || [volume isFUSE] || [[volume mountPoint] isEqual:@"/"] ||
+      _deviceOfPath == nil) {
+    return NO;
+  }
+  mine = _deviceOfPath([volume mountPoint]);
+  parent = _deviceOfPath([[volume mountPoint] stringByDeletingLastPathComponent]);
+  return mine >= 0 && mine == parent;
+}
+
+- (NSArray *)volumesFromEntries:(NSArray *)entries
+{
+  NSMutableArray *volumes = [NSMutableArray array];
+  NSMutableDictionary *byPoint = [NSMutableDictionary dictionary];
+
+  for (GWMountEntry *entry in entries) {
+    GWVolume *volume;
+
+    if (GWIsPseudoFileSystem([entry fileSystemType])) {
+      continue;
+    }
+    volume = [self volumeFromEntry:entry];
+    if ([self isStub:volume]) {
+      continue;
+    }
+    /* A later mount over the same point hides the earlier one. */
+    if ([byPoint objectForKey:[volume mountPoint]] != nil) {
+      [volumes removeObject:[byPoint objectForKey:[volume mountPoint]]];
+    }
+    [byPoint setObject:volume forKey:[volume mountPoint]];
+    [volumes addObject:volume];
+  }
+  return volumes;
+}
+
+@end

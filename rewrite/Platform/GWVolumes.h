@@ -1,0 +1,190 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* Volumes: what is mounted, what kind of disk it is, what it is called,
+ * mount watching, unmount, eject and rename (S-PLAT-601 to S-PLAT-612).
+ * A pipeline: table reader, classifier, differ (pure), watcher.  Every
+ * system tool is run through an injectable runner, so tests never mount
+ * or unmount anything. */
+
+#ifndef GW_VOLUMES_H
+#define GW_VOLUMES_H
+
+#import <Foundation/Foundation.h>
+
+/* The rules differ per system; tests ask for any system on any host. */
+typedef NS_ENUM(NSInteger, GWSystem) {
+  GWSystemLinux,
+  GWSystemFreeBSD,
+  GWSystemOpenBSD,
+  GWSystemNetBSD,
+  GWSystemWindows,
+  GWSystemOther
+};
+
+GWSystem GWCurrentSystem(void);
+
+typedef NS_ENUM(NSInteger, GWVolumeKind) {
+  GWVolumeKindDisk,    /* a device holding a disk: USB stick, SD card, hard disk */
+  GWVolumeKindImage,   /* a disk image, also one a FUSE program mounted (a disc) */
+  GWVolumeKindNetwork, /* a network share, also through FUSE */
+  GWVolumeKindOther    /* anything else that is a real file system */
+};
+
+/* One line of the kernel's mount table. */
+@interface GWMountEntry : NSObject
+@property (nonatomic, readonly, copy) NSString *mountPoint;
+@property (nonatomic, readonly, copy) NSString *device;
+@property (nonatomic, readonly, copy) NSString *fileSystemType;
+@property (nonatomic, readonly, copy) NSString *options;
+- (instancetype)initWithMountPoint:(NSString *)mountPoint
+                            device:(NSString *)device
+                    fileSystemType:(NSString *)type
+                           options:(NSString *)options;
+/* S-PLAT-601: the /proc/mounts format, octal escapes undone. */
++ (NSArray *)entriesFromTable:(NSString *)table;
+/* S-PLAT-601: the live table (getmntent on /proc/self/mounts, the mount
+ * info call on the BSDs).  Never examines a mount point. */
++ (NSArray *)currentEntries;
+/* "sshfs" for "fuse.sshfs", "" for a FUSE mount that names no program,
+ * nil for no FUSE mount. */
+- (NSString *)fuseProgram;
+@end
+
+/* S-PLAT-601: pseudo file systems, never volumes. */
+BOOL GWIsPseudoFileSystem(NSString *type);
+
+/* S-PLAT-603: the entry whose mount point is the deepest directory prefix
+ * of path, from one read of the table. */
+GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries);
+
+/* S-PLAT-603: the file system type of path as the system names it (a name
+ * on the BSDs, from the magic number on Linux); nil when unknown. */
+NSString *GWFileSystemTypeOfPath(NSString *path);
+
+/* S-PLAT-602: where removable and user-mounted volumes live, in priority
+ * order. */
+NSArray *GWVolumeFolders(NSString *user);
+
+/* The whole disk a partition device is on ("/dev/sdb1" -> "/dev/sdb",
+ * "/dev/da0s1a" -> "/dev/da0"); the device itself when it is whole. */
+NSString *GWWholeDiskOfDevice(NSString *device, GWSystem system);
+
+/* S-PLAT-610: a label directory entry name with its \xNN escapes undone. */
+NSString *GWLabelFromEntryName(NSString *entryName);
+
+/* S-PLAT-610: the system's label directories; empty on OpenBSD. */
+NSArray *GWLabelDirectories(GWSystem system);
+
+/* S-PLAT-611: the longest label, in UTF-16 units, the file system type
+ * takes; 0 when its label cannot be written. */
+NSUInteger GWLabelLengthLimit(NSString *fileSystemType);
+
+@interface GWVolume : NSObject
+@property (nonatomic, readonly, copy) NSString *mountPoint;
+@property (nonatomic, readonly, copy) NSString *device;
+@property (nonatomic, readonly, copy) NSString *wholeDisk;
+@property (nonatomic, readonly, copy) NSString *fileSystemType;
+@property (nonatomic, readonly, copy) NSString *name;  /* the label, else the folder's name */
+@property (nonatomic, readonly, copy) NSString *label; /* nil without one */
+@property (nonatomic, readonly) GWVolumeKind kind;
+@property (nonatomic, readonly) BOOL removable; /* under a volume folder */
+@property (nonatomic, readonly) BOOL ejectable;
+@property (nonatomic, readonly) BOOL isFUSE;
+@end
+
+/* Turns table entries into volumes: classification and names. */
+@interface GWVolumeClassifier : NSObject
+- (instancetype)initWithSystem:(GWSystem)system
+                          user:(NSString *)user
+              labelDirectories:(NSArray *)labelDirectories;
+/* S-PLAT-601: device number of a path, -1 when unknown.  Default: stat.
+ * Used only for disk mounts, never for network ones, which may hang. */
+@property (nonatomic, copy) long long (^deviceOfPath)(NSString *path);
+/* S-PLAT-601, S-PLAT-602, S-PLAT-610 */
+- (NSArray *)volumesFromEntries:(NSArray *)entries;
+- (GWVolume *)volumeFromEntry:(GWMountEntry *)entry;
+/* S-PLAT-610: labels are read again only after this. */
+- (void)forgetLabels;
+- (NSString *)labelOfDevice:(NSString *)device;
+@end
+
+/* Design note 3: the pure differ, keyed by mount point. */
+@interface GWVolumeChanges : NSObject
+@property (nonatomic, readonly) NSArray *appeared;
+@property (nonatomic, readonly) NSArray *disappeared;
+@property (nonatomic, readonly) NSArray *changed;
++ (GWVolumeChanges *)changesFrom:(NSArray *)before to:(NSArray *)after;
+- (BOOL)isEmpty;
+@end
+
+/* S-PLAT-608: a user-initiated unmount silences exactly one removal alert
+ * for thirty seconds; a new mount resets it, a failed unmount drops it. */
+@interface GWRemovalRecord : NSObject
+- (void)noteUserUnmountOfPath:(NSString *)path at:(NSDate *)when;
+- (void)noteUnmountFailedForPath:(NSString *)path;
+- (void)noteMountOfPath:(NSString *)path;
+/* YES once for a recorded unmount, then NO. */
+- (BOOL)takeExpectedRemovalOfPath:(NSString *)path at:(NSDate *)when;
+@end
+
+typedef NS_ENUM(NSInteger, GWUnmountStatus) {
+  GWUnmountDone = 0,
+  GWUnmountFailed = 1,
+  GWUnmountRefused = 2,    /* the root file system, or nothing to unmount */
+  GWUnmountNotManaged = 3, /* a helper said the volume is not its own */
+  GWUnmountBusy = 4        /* in use: ask, then call again with force */
+};
+
+/* Runs tool (an absolute path) with arguments, never through a shell, and
+ * answers its exit status (-1 when it could not run) and its output. */
+typedef int (^GWCommandRunner)(NSString *tool, NSArray *arguments, NSString **output);
+
+@interface GWVolumes : NSObject
+
+- (instancetype)initWithSystem:(GWSystem)system classifier:(GWVolumeClassifier *)classifier;
+/* The running system with the real table, tools and labels. */
++ (GWVolumes *)systemVolumes;
+
+/* Defaults run the tool and wait; tests inject their own. */
+@property (nonatomic, copy) GWCommandRunner runner;
+/* Answers the absolute path of a system tool or nil; defaults to the
+ * system's own directories only (S-PLAT-611). */
+@property (nonatomic, copy) NSString * (^toolLocator)(NSString *name);
+/* Defaults to +[GWMountEntry currentEntries]. */
+@property (nonatomic, copy) NSArray * (^tableReader)(void);
+/* The label helper of S-PLAT-611, run through the elevation tool. */
+@property (nonatomic, copy) NSString *renameHelperPath;
+@property (nonatomic, readonly) GWRemovalRecord *removals;
+
+/* The volumes from a fresh read of the table. */
+- (NSArray *)currentVolumes;
+- (GWVolume *)volumeAtPath:(NSString *)path;
+
+/* S-PLAT-604, S-PLAT-612: watches the table on a thread of its own and
+ * calls handler on the main thread (also while a modal panel runs) with
+ * what changed.  -stopWatching waits a bounded time for the thread. */
+- (void)startWatching:(void (^)(GWVolumeChanges *changes, NSArray *volumes))handler;
+- (void)stopWatching;
+/* How the watcher waits: "poll" (Linux), "kqueue", or "timer". */
+@property (nonatomic, readonly, copy) NSString *watchMechanism;
+
+/* S-PLAT-606: the least forceful route first; busy is never forced unless
+ * force is YES; a lazy unmount is never used. */
+- (GWUnmountStatus)unmountVolume:(GWVolume *)volume force:(BOOL)force error:(NSString **)message;
+/* S-PLAT-607: unmounts every volume of the whole disk, then ejects it.  A
+ * disk that refuses the eject itself afterwards is a success; the reason
+ * goes to message. */
+- (GWUnmountStatus)ejectVolume:(GWVolume *)volume error:(NSString **)message;
+/* The same for a whole disk ("/dev/sdb"), also one with nothing mounted. */
+- (GWUnmountStatus)ejectDisk:(NSString *)disk error:(NSString **)message;
+
+/* S-PLAT-611 */
+- (BOOL)canRenameVolume:(GWVolume *)volume;
+- (BOOL)renameVolume:(GWVolume *)volume to:(NSString *)name error:(NSString **)message;
+
+@end
+
+#endif

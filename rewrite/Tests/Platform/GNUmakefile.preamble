@@ -1,0 +1,25 @@
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+
+# The tests link the built GWPlatform framework (build ../../Platform
+# first).  They use manual reference counting because the ObjectTesting
+# macros do.  The RPATH tag (not RUNPATH) also covers what the framework
+# loads in turn.
+FRAMEWORK_DIR = $(CURDIR)/../../Platform/GWPlatform.framework/Versions/1
+ADDITIONAL_INCLUDE_DIRS += -I../../Platform
+ADDITIONAL_LIB_DIRS += -L$(FRAMEWORK_DIR)
+ADDITIONAL_TOOL_LIBS += -lGWPlatform -lgnustep-gui
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(FRAMEWORK_DIR) -Wl,--disable-new-dtags
+
+# The window server tests act as the window manager themselves, writing
+# root properties and reading the client messages the framework sends.
+X11_FLAGS := $(shell pkg-config --cflags x11 xext 2>/dev/null)
+X11_LIBS := $(shell pkg-config --libs x11 xext 2>/dev/null)
+ADDITIONAL_OBJCFLAGS += $(X11_FLAGS)
+ADDITIONAL_TOOL_LIBS += $(X11_LIBS)
+
+# The built framework must win over an installed GWPlatform, whose
+# directory gnustep-make puts on the link line before ADDITIONAL_LIB_DIRS.
+ADDITIONAL_LDFLAGS += -L$(FRAMEWORK_DIR)

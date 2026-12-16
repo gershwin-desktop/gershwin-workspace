@@ -1,0 +1,162 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWGeometry.h"
+
+#include <math.h>
+
+const CGFloat GWPointerApproachSpeed = 1000.0;
+
+NSRect GWFlipRect(NSRect rect, CGFloat rootHeight)
+{
+  return NSMakeRect(rect.origin.x, rootHeight - NSMaxY(rect), rect.size.width, rect.size.height);
+}
+
+NSRect GWRoundRectOutward(NSRect rect)
+{
+  CGFloat minX = floor(NSMinX(rect));
+  CGFloat minY = floor(NSMinY(rect));
+  CGFloat maxX = ceil(NSMaxX(rect));
+  CGFloat maxY = ceil(NSMaxY(rect));
+
+  return NSMakeRect(minX, minY, maxX - minX, maxY - minY);
+}
+
+static NSRect scaled(NSRect rect, CGFloat factor)
+{
+  return NSMakeRect(rect.origin.x * factor, rect.origin.y * factor, rect.size.width * factor,
+                    rect.size.height * factor);
+}
+
+NSRect GWRootRectFromScreenRect(NSRect screenRect, CGFloat rootHeight, CGFloat scale)
+{
+  if (scale <= 0) {
+    scale = 1;
+  }
+  /* Scale first: the root height is in pixels, the screen rect in points. */
+  return GWRoundRectOutward(GWFlipRect(scaled(screenRect, scale), rootHeight));
+}
+
+NSRect GWScreenRectFromRootRect(NSRect rootRect, CGFloat rootHeight, CGFloat scale)
+{
+  if (scale <= 0) {
+    scale = 1;
+  }
+  return scaled(GWFlipRect(rootRect, rootHeight), 1.0 / scale);
+}
+
+NSInteger GWPrimaryMonitorIndex(const NSRect *monitors, NSUInteger count, NSInteger randrPrimary)
+{
+  NSUInteger i;
+
+  if (count == 0) {
+    return -1;
+  }
+  if (randrPrimary >= 0 && (NSUInteger)randrPrimary < count) {
+    return randrPrimary;
+  }
+  /* Without a primary the monitor at the root origin is the stable choice:
+   * output order changes when cables are swapped, the origin does not. */
+  for (i = 0; i < count; i++) {
+    if (NSPointInRect(NSZeroPoint, monitors[i])) {
+      return (NSInteger)i;
+    }
+  }
+  return 0;
+}
+
+void GWStrutForBar(NSRect barRect, NSSize rootSize, GWScreenEdge edge, long strut[12])
+{
+  NSRect bar = GWRoundRectOutward(barRect);
+  long minX = (long)NSMinX(bar);
+  long minY = (long)NSMinY(bar);
+  long maxX = (long)NSMaxX(bar);
+  long maxY = (long)NSMaxY(bar);
+  int i;
+
+  for (i = 0; i < 12; i++) {
+    strut[i] = 0;
+  }
+  if (NSIsEmptyRect(bar)) {
+    return;
+  }
+  /* The end values of the partial strut are inclusive pixel coordinates. */
+  switch (edge) {
+    case GWScreenEdgeLeft:
+      strut[0] = maxX;
+      strut[4] = minY;
+      strut[5] = maxY - 1;
+      break;
+    case GWScreenEdgeRight:
+      strut[1] = (long)rootSize.width - minX;
+      strut[6] = minY;
+      strut[7] = maxY - 1;
+      break;
+    case GWScreenEdgeTop:
+      strut[2] = maxY;
+      strut[8] = minX;
+      strut[9] = maxX - 1;
+      break;
+    case GWScreenEdgeBottom:
+      strut[3] = (long)rootSize.height - minY;
+      strut[10] = minX;
+      strut[11] = maxX - 1;
+      break;
+  }
+  for (i = 0; i < 4; i++) {
+    if (strut[i] < 0) {
+      strut[i] = 0;
+    }
+  }
+}
+
+void GWBirthAnimationValues(NSRect source, NSRect target, long type, long values[9])
+{
+  NSRect from = GWRoundRectOutward(source);
+  NSRect to = GWRoundRectOutward(target);
+
+  /* A list row can be zero pixels high, which gives the window manager
+   * nothing to scale from. */
+  if (from.size.width < 16) {
+    from.origin.x -= floor((16 - from.size.width) / 2);
+    from.size.width = 16;
+  }
+  if (from.size.height < 16) {
+    from.origin.y -= floor((16 - from.size.height) / 2);
+    from.size.height = 16;
+  }
+  values[0] = (long)from.origin.x;
+  values[1] = (long)from.origin.y;
+  values[2] = (long)from.size.width;
+  values[3] = (long)from.size.height;
+  values[4] = (long)to.origin.x;
+  values[5] = (long)to.origin.y;
+  values[6] = (long)to.size.width;
+  values[7] = (long)to.size.height;
+  values[8] = type;
+}
+
+static CGFloat distanceToRect(NSRect rect, NSPoint point)
+{
+  CGFloat dx = MAX(MAX(NSMinX(rect) - point.x, 0), point.x - NSMaxX(rect));
+  CGFloat dy = MAX(MAX(NSMinY(rect) - point.y, 0), point.y - NSMaxY(rect));
+
+  return sqrt((dx * dx) + (dy * dy));
+}
+
+BOOL GWPointerIsNearBar(NSRect barRect, NSPoint pointer, NSPoint previous, NSTimeInterval elapsed,
+                        CGFloat nearDistance)
+{
+  CGFloat now = distanceToRect(barRect, pointer);
+  CGFloat before = distanceToRect(barRect, previous);
+
+  if (now <= nearDistance) {
+    return YES;
+  }
+  if (elapsed <= 0 || now >= before) {
+    return NO;
+  }
+  return (before - now) / elapsed >= GWPointerApproachSpeed;
+}

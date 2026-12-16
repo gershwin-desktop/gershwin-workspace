@@ -1,0 +1,67 @@
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+# GWPlatform: the one layer that talks to the window system, the mount
+# table and the other processes of the desktop (PLAN section 7, item 6;
+# Documentation/rewrite/specs/Operations.md part 3).  GWWindowServer.m is
+# the only file that includes Xlib.
+
+PACKAGE_NAME = workspace-next
+include $(GNUSTEP_MAKEFILES)/common.make
+GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
+
+FRAMEWORK_NAME = GWPlatform
+GWPlatform_CURRENT_VERSION_NAME = 1
+
+GWPlatform_HEADER_FILES = \
+	GWPlatform.h \
+	GWGeometry.h \
+	GWWindowServer.h \
+	GWMonitors.h \
+	GWApplicationWindows.h \
+	GWVolumes.h \
+	GWServices.h
+
+GWPlatform_OBJC_FILES = \
+	GWGeometry.m \
+	GWWindowServer.m \
+	GWMonitors.m \
+	GWApplicationWindows.m \
+	GWProcessTree.m \
+	GWMountTable.m \
+	GWVolumes.m \
+	GWServices.m \
+	GWFileManagerBus.m
+
+# X11 and the session bus are found with pkg-config where it knows them
+# (the BSDs keep X11 outside the default search paths).  Without X11 the
+# window server answers "none" everywhere (S-PLAT-801), and without the bus
+# library the FileManager1 service reports that it cannot register.
+X11_PKG := $(shell pkg-config --exists x11 xrandr xext 2>/dev/null && echo yes)
+DBUS_PKG := $(shell pkg-config --exists dbus-1 2>/dev/null && echo yes)
+
+ifeq ($(GNUSTEP_TARGET_OS),mingw32)
+  X11_PKG :=
+  DBUS_PKG :=
+endif
+
+ifeq ($(X11_PKG),yes)
+  ADDITIONAL_CPPFLAGS += -DGW_HAVE_X11=1
+  ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags x11 xrandr xext)
+  GWPlatform_LIBRARIES_DEPEND_UPON += $(shell pkg-config --libs x11 xrandr xext)
+endif
+
+ifeq ($(DBUS_PKG),yes)
+  ADDITIONAL_CPPFLAGS += -DGW_HAVE_DBUS=1
+  ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags dbus-1)
+  GWPlatform_LIBRARIES_DEPEND_UPON += $(shell pkg-config --libs dbus-1)
+endif
+
+# The process table is read with sysctl on the BSDs, so no libkvm.
+GWPlatform_LIBRARIES_DEPEND_UPON += -lgnustep-gui -lgnustep-base
+
+GS_WITH_ARC = 1
+ADDITIONAL_OBJCFLAGS += -Wall -Werror=implicit-function-declaration
+
+include $(GNUSTEP_MAKEFILES)/framework.make
