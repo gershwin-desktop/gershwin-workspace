@@ -16,38 +16,18 @@ int main(void)
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   WTPClient *client = [WTPClient connectWithTimeout: 3.0];
 
-  START_SET("Q-A-0263 location files")
-    /* Drop a URL on a folder window, then parse the new .webloc: a property
-     * list with a URL key in the tab-indented form, with AppleDouble fork
-     * and Finder Info (oracle: finder106/E19-links/finder/ex.webloc). */
-    if (client == nil)
-      {
-        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
-      }
-    SKIP("needs WTP: drop a URL or text from outside the application onto a folder window")
-  END_SET("Q-A-0263 location files")
-
-  START_SET("Q-A-0264 dropped URL naming")
-    /* Drop http://example.org/page on a folder: the new file is named
-     * without scheme and slashes; an ftp URL is named and typed after the
-     * protocol (.ftploc). */
-    if (client == nil)
-      {
-        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
-      }
-    SKIP("needs WTP: drop a URL or text from outside the application onto a folder window")
-  END_SET("Q-A-0264 dropped URL naming")
-
   START_SET("Q-C-0035 / Q-C-0046 background picture alias")
     /* Choose a background picture for a folder, then parse the pict record:
      * an alias record whose volume name is the mount point name of the root
-     * volume, with the older path records written as well (oracle:
-     * finder106/E12-finder-written-background.alias). */
+     * volume, with the older path records written as well.  The WTP call
+     * exists (setViewOption), but the old application builds the alias from
+     * the volume list, which does not resolve in the isolated test session,
+     * so the record cannot be observed there. */
     if (client == nil)
       {
         SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
       }
-    SKIP("needs WTP: set a folder's background picture (the view options panel is not reachable)")
+    SKIP("needs a test session in which the volume list resolves the picture's mount point")
   END_SET("Q-C-0035 / Q-C-0046 background picture alias")
 
   START_SET("Q-B-0018 one icon change reaches every presentation")

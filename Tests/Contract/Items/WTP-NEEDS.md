@@ -1,26 +1,24 @@
 # WTP needs of the Items batch
 
-Card, what is missing, which WTP method it would extend.
+Covered now (t_Gestures.m, t_LookInside.m, t_Search.m): Q-A-0108, Q-A-0178,
+Q-A-0183, Q-A-0194, Q-A-0195 (plain right click), Q-A-0197, Q-A-0213,
+Q-C-0207, through `-mouse:inWindow:`, `-contextMenuItemsAtPoint:inWindow:`,
+`-scrollWindow:toOffset:`, `-dropPayload:inWindow:atPoint:`,
+`-columnsInWindow:` and desktop support in `-itemsInWindow:` and
+`-selectItems:inWindow:`.  The merge question is answered with
+`-pressButton:inWindow:` on the modal panel.
 
-- Q-A-0032: to set a folder's background picture. Missing: setBackgroundPicture:ofWindow: (view option), then read the icvp record.
-- Q-A-0033: to show, hide and reorder list columns. Missing: setListColumns:ofWindow: (names, visibility, order).
-- Q-A-0066: to set a comment on an item. Missing: setComment:forItem: (the Get Info comment field).
-- Q-A-0067: to comment a locked file and see it locked again. Missing: setComment:forItem: plus a lock flag on the fixture.
-- Q-A-0108: to answer the merge confirmation panel and check the clash prompts. Missing: answerPanel:inWindow: (press a named button of a modal panel).
-- Q-A-0158: to observe the drag picture window while a drop confirmation is shown. Missing: windows of kind drag-image plus a drag that can be held (dragItems:...hold:).
-- Q-A-0174: to search by file content, with and without an index. Missing: setSearchScope:criteria:inWindow: (content, indexed or not).
-- Q-A-0178: to drop at a point and see where the new icons land. Missing: dragItems:inWindow:toPoint: (a screen point in the target window).
-- Q-A-0183: to scroll away from a selection, then change the folder. Missing: scrollWindow:to: and a visible-rect query (WTPItemVisible exists, scrolling does not).
-- Q-A-0194: to click the background and rubber-band select. Missing: mouseEvent:atPoint:inWindow: (down, drag, up, with modifiers).
-- Q-A-0195: to right-click or Control-click an icon. Missing: mouseEvent:atPoint:inWindow: with button and modifiers, and the context menu items.
-- Q-A-0197: to double click, and drag on the second press. Missing: mouseEvent:atPoint:inWindow: with click counts and timing.
-- Q-A-0212: to show a folder again in a column view and watch the scroll. Missing: column scroll offsets in windows (a columns query).
-- Q-A-0213: to select a file and a folder in a column view and count columns. Missing: columnsInWindow: (each column's folder or preview).
-- Q-A-0215: to option-drag a column resize grip. Missing: mouseEvent:atPoint:inWindow: and column widths from columnsInWindow:.
-- Q-A-0216: to fly an item to the Trash from a column view. Missing: operation animation hooks; the contract is the same ColumnLayout lookup by path.
-- Q-A-0257: to click or drag a list header. Missing: mouseEvent:atPoint:inWindow: and the sort column of a list window.
-- Q-A-0306: to hover a file drag over a folder. Missing: dragItems:inWindow:hoverOver:forSeconds: and the windows it opens.
-- Q-C-0207: to select on the Desktop and arrow through it in Look Inside. Missing: selectItems:inWindow: for the Desktop window (the viewer half is tested in t_LookInside).
+Still open:
+
+- Q-A-0032, Q-A-0033: `-setViewOption:toValue:ofWindow:` exists (list columns, background picture); the tests that read the parent store back are not written yet. The background picture record cannot be observed in the isolated session, because the old application builds its alias from the volume list.
+- Q-A-0066, Q-A-0067: comment and lock live in the Inspector, a separate application.
+- Q-A-0158, Q-A-0306: need a drag that is held (pointer grab, dwell).
+- Q-A-0174: search scope and index choice.
+- Q-A-0212: showing a folder again without a scroll; not reachable.
+- Q-A-0215: the column resize grip geometry is not exposed.
+- Q-A-0216: operation animation hooks.
+- Q-A-0257: list header frames and the sort column are not exposed.
+- Control-click on an icon (part of Q-A-0195) is refused by `-mouse:`.
 
 ## Untestable black-box (no test written)
 

@@ -43,11 +43,12 @@ int main(void)
       {
         [names addObject: [[items objectAtIndex: i] objectForKey: WTPItemName]];
       }
+    PASS([items count] > 0, "the desktop window lists its items (the root disk and the files on it)")
     if ([items count] == 0)
       {
         [fm removeItemAtPath: [desk stringByAppendingPathComponent: @"wtp-aaa.txt"] error: NULL];
         [fm removeItemAtPath: [desk stringByAppendingPathComponent: @"wtp-zzz.txt"] error: NULL];
-        SKIP("needs WTP: itemsInWindow: answers nothing for the desktop window (Q-B-0098, Q-B-0203)")
+        SKIP("without items there is nothing more to check on the desktop (Q-B-0098, Q-B-0203)")
       }
     PASS([names containsObject: @"wtp-aaa.txt"] && [names containsObject: @"wtp-zzz.txt"],
          "files placed in the Desktop folder show on the desktop")
@@ -99,6 +100,141 @@ int main(void)
     [fm removeItemAtPath: [desk stringByAppendingPathComponent: @"wtp-aaa.txt"] error: NULL];
     [fm removeItemAtPath: [desk stringByAppendingPathComponent: @"wtp-zzz.txt"] error: NULL];
   END_SET("desktop")
+
+  START_SET("desktop: context menu and eject")
+    NSArray *desks, *menu, *titles;
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSNumber *dn, *panel = nil;
+    NSDictionary *root;
+    NSString *where;
+    NSRect r;
+    NSDate *until;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [client waitUntilIdle: 20.0];
+    desks = ShWindowsOfKind(client, WTPKindDesktop);
+    dn = [[desks objectAtIndex: 0] objectForKey: WTPWindowNumber];
+    root = ShItemNamed(client, dn, @"System Disk");
+    PASS(root != nil && [[root objectForKey: WTPItemPath] isEqual: @"/"],
+         "Q-B-0107 the root disk is an icon on the desktop")
+    if (root == nil)
+      {
+        SKIP("no root disk icon to select")
+      }
+    r = NSRectFromString([root objectForKey: WTPItemFrame]);
+    where = NSStringFromPoint(NSMakePoint(NSMidX(r), NSMidY(r)));
+    [client.app selectItems: [NSArray arrayWithObject: @"System Disk"] inWindow: dn];
+    [client waitUntilIdle: 10.0];
+    PASS([[ShItemNamed(client, dn, @"System Disk") objectForKey: WTPItemSelected] boolValue],
+         "Q-B-0107 the root disk can be selected on the desktop")
+
+    /* Q-B-0107: ejecting the root file system is refused with an alert. */
+    menu = ShPlain([client.app contextMenuItemsAtPoint: where inWindow: dn]);
+    titles = [menu valueForKey: WTPMenuTitle];
+    PASS([titles containsObject: @"Eject"], "Q-B-0107 the context menu of the root disk offers Eject (%s)",
+         WTPStr(titles))
+    PASS([WTPClient succeeded: [client.app performContextMenuItem: @"Eject" atPoint: where inWindow: dn]],
+         "Eject is chosen")
+    until = [NSDate dateWithTimeIntervalSinceNow: 10.0];
+    while (panel == nil && [until timeIntervalSinceNow] > 0)
+      {
+        NSArray *modal = ShWindows(client);
+        NSUInteger k;
+
+        for (k = 0; k < [modal count]; k++)
+          {
+            if ([[[modal objectAtIndex: k] objectForKey: WTPWindowModal] boolValue])
+              {
+                panel = [[modal objectAtIndex: k] objectForKey: WTPWindowNumber];
+              }
+          }
+        usleep(100000);
+      }
+    PASS(panel != nil, "Q-B-0107 ejecting the root file system raises an alert")
+    if (panel != nil)
+      {
+        PASS([WTPClient succeeded: [client.app pressButton: @"OK" inWindow: panel]], "the alert is answered")
+      }
+    /* The refusal can be followed by a second alert; whatever stays modal
+     * would block every later test, so each one is answered once; a panel
+     * reports itself modal until its session has ended, so pressing it again
+     * would only be ignored. */
+    {
+      NSMutableSet *answered = [NSMutableSet set];
+      BOOL stillModal = YES;
+
+      until = [NSDate dateWithTimeIntervalSinceNow: 10.0];
+      while (stillModal && [until timeIntervalSinceNow] > 0)
+        {
+          NSArray *modal = ShWindows(client);
+          NSUInteger k;
+
+          stillModal = NO;
+          for (k = 0; k < [modal count]; k++)
+            {
+              NSNumber *wn = [[modal objectAtIndex: k] objectForKey: WTPWindowNumber];
+
+              if ([[[modal objectAtIndex: k] objectForKey: WTPWindowModal] boolValue])
+                {
+                  stillModal = YES;
+                  if (![answered containsObject: wn])
+                    {
+                      [answered addObject: wn];
+                      [client.app pressButton: @"OK" inWindow: wn];
+                    }
+                }
+            }
+          usleep(200000);
+        }
+      PASS(!stillModal, "Q-B-0107 no alert stays open after the refusal is answered")
+    }
+    [client waitUntilIdle: 10.0];
+    PASS(ShItemNamed(client, dn, @"System Disk") != nil, "the root disk is still on the desktop")
+
+    /* Q-B-0089: the window context menu names clean-up and label. */
+    [client.app selectItems: [NSArray array] inWindow: dn];
+    where = NSStringFromPoint(NSMakePoint(NSMinX(r) - 200, NSMidY(r) - 150));
+    titles = [ShPlain([client.app contextMenuItemsAtPoint: where inWindow: dn]) valueForKey: WTPMenuTitle];
+    PASS([titles containsObject: @"Clean Up"] && [titles containsObject: @"Clean Up By"],
+         "Q-B-0089 the context menu of empty desktop space has the clean-up submenus (%s)", WTPStr(titles))
+    /* ...and so does the context menu of a folder window. */
+    {
+      NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                                                  [NSString stringWithFormat: @"wtp-ctx-%d", (int)getpid()]];
+      NSDictionary *a;
+      NSNumber *vw;
+      NSRect vf;
+
+      [fm createDirectoryAtPath: dir withIntermediateDirectories: YES attributes: nil error: NULL];
+      ShWrite([dir stringByAppendingPathComponent: @"a.txt"], @"a");
+      a = [client.app openFolder: [dir stringByResolvingSymlinksInPath] newBrowser: YES];
+      [client waitUntilIdle: 10.0];
+      vw = [a objectForKey: WTPKeyWindow];
+      [client.app setViewType: WTPViewTypeIcon ofWindow: vw];
+      [client waitUntilIdle: 10.0];
+      vf = NSRectFromString([ShPlain([client windowNumbered: vw]) objectForKey: WTPWindowFrame]);
+      r = NSRectFromString([ShItemNamed(client, vw, @"a.txt") objectForKey: WTPItemFrame]);
+      titles = [ShPlain([client.app contextMenuItemsAtPoint:
+                                      NSStringFromPoint(NSMakePoint(NSMidX(r), NSMidY(r)))
+                                                   inWindow: vw]) valueForKey: WTPMenuTitle];
+      PASS([titles containsObject: @"Label"],
+           "Q-B-0089 the context menu of an icon in a folder window has the Label submenu (%s)",
+           WTPStr(titles))
+      titles = [ShPlain([client.app contextMenuItemsAtPoint:
+                                      NSStringFromPoint(NSMakePoint(NSMaxX(vf) - 30, NSMinY(vf) + 50))
+                                                   inWindow: vw]) valueForKey: WTPMenuTitle];
+      PASS([titles containsObject: @"Clean Up"] && [titles containsObject: @"Clean Up By"],
+           "Q-B-0089 the context menu of empty space in a folder window has the clean-up submenus (%s)",
+           WTPStr(titles))
+      [client.app closeWindow: vw];
+      [client waitUntilIdle: 10.0];
+      [fm removeItemAtPath: dir error: NULL];
+    }
+  END_SET("desktop: context menu and eject")
 
   [pool release];
   return 0;

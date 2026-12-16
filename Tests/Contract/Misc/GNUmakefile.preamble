@@ -16,3 +16,5 @@ t_Settings_OBJC_FILES += ../WTPClient.m
 t_Settings_TOOL_LIBS += -lDSStore -lgnustep-gui
 t_NeedsWTP_OBJC_FILES += ../WTPClient.m
 t_NeedsWTP_TOOL_LIBS += -lDSStore -lgnustep-gui
+t_Drops_OBJC_FILES += ../WTPClient.m
+t_Drops_TOOL_LIBS += -lDSStore -lgnustep-gui

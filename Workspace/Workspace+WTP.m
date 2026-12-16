@@ -23,6 +23,11 @@
 #import "FSNodeRep.h"
 #import "FSNCutMarker.h"
 #import "FSNFunctions.h"
+#import "FSNBrowser.h"
+#import "FSNBrowserColumn.h"
+#import "ViewOptions/GWViewOptionsPanel.h"
+#import "ViewOptions/GWViewOptionsModel.h"
+#import "DSStore.h"
 
 @interface WTPServer : NSObject <WTP>
 @end
@@ -67,6 +72,135 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
   return NSStringFromRect(inWindow);
 }
 
+/* The top left of the visible part of a scroll view's document, y down. */
+static NSPoint WTPScrollOffset(NSScrollView *scroll)
+{
+  NSView *doc = [scroll documentView];
+  NSRect visible = [scroll documentVisibleRect];
+
+  if ([doc isFlipped])
+    {
+      return visible.origin;
+    }
+  return NSMakePoint(visible.origin.x, NSMaxY([doc bounds]) - NSMaxY(visible));
+}
+
+/* What a drop target is told about a drag that did not start in this
+ * application: the pasteboard, where it is, what the source allows.  Only
+ * the questions a target asks while it takes a drop. */
+@interface WTPDraggingInfo : NSObject <NSDraggingInfo>
+{
+  NSPasteboard *_pasteboard;
+  NSPoint _location;
+  NSWindow *_window;
+  NSDragOperation _mask;
+}
+- (id)initWithPasteboard:(NSPasteboard *)pb
+                location:(NSPoint)location
+                  window:(NSWindow *)win
+                    mask:(NSDragOperation)mask;
+@end
+
+@implementation WTPDraggingInfo
+
+- (id)initWithPasteboard:(NSPasteboard *)pb
+                location:(NSPoint)location
+                  window:(NSWindow *)win
+                    mask:(NSDragOperation)mask
+{
+  self = [super init];
+  if (self != nil)
+    {
+      _pasteboard = [pb retain];
+      _location = location;
+      _window = win;
+      _mask = mask;
+    }
+  return self;
+}
+
+- (void)dealloc
+{
+  [_pasteboard release];
+  [super dealloc];
+}
+
+- (NSWindow *)draggingDestinationWindow
+{
+  return _window;
+}
+
+- (NSDragOperation)draggingSourceOperationMask
+{
+  return _mask;
+}
+
+- (NSPoint)draggingLocation
+{
+  return _location;
+}
+
+- (NSPoint)draggedImageLocation
+{
+  return _location;
+}
+
+- (NSImage *)draggedImage
+{
+  return nil;
+}
+
+- (NSPasteboard *)draggingPasteboard
+{
+  return _pasteboard;
+}
+
+- (id)draggingSource
+{
+  return nil;
+}
+
+- (NSInteger)draggingSequenceNumber
+{
+  return 1;
+}
+
+- (void)slideDraggedImageTo:(NSPoint)screenPoint
+{
+}
+
+- (NSArray *)namesOfPromisedFilesDroppedAtDestination:(NSURL *)dropDestination
+{
+  return nil;
+}
+
+@end
+
+/* Modifier names as -typeKeys: spells them, comma separated, to a mask. */
+static NSUInteger WTPModifierMask(NSString *list)
+{
+  NSArray *names = [[list lowercaseString] componentsSeparatedByString: @","];
+  NSUInteger mask = 0;
+
+  if ([names containsObject: @"cmd"])
+    {
+      mask |= NSCommandKeyMask;
+    }
+  if ([names containsObject: @"shift"])
+    {
+      mask |= NSShiftKeyMask;
+    }
+  if ([names containsObject: @"alt"])
+    {
+      mask |= NSAlternateKeyMask;
+    }
+  if ([names containsObject: @"ctrl"])
+    {
+      mask |= NSControlKeyMask;
+    }
+  return mask;
+}
+
 @implementation WTPServer
 
 - (Workspace *)app
@@ -107,6 +241,24 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
 - (id)itemViewOfViewer:(id)viewer
 {
   return [viewer respondsToSelector: @selector(nodeView)] ? [viewer nodeView] : nil;
+}
+
+/* The view that lists the items of any window that has some: a viewer's and
+ * the desktop's. */
+- (id)itemViewOfWindow:(NSWindow *)win
+{
+  id viewer = [self viewerOfWindow: win];
+  GWDesktopManager *desktop = [[self app] desktopManager];
+
+  if (viewer != nil)
+    {
+      return [self itemViewOfViewer: viewer];
+    }
+  if (win != nil && [desktop hasWindow: win])
+    {
+      return [desktop desktopView];
+    }
+  return nil;
 }
 
 - (NSString *)viewTypeNameOfViewer:(id)viewer
@@ -199,6 +351,18 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
       [d setObject: WTPBool(scroll != nil && [scroll hasHorizontalScroller]
                             && ![[scroll horizontalScroller] isHidden])
             forKey: WTPWindowHasHScroller];
+      scroll = [self scrollViewOfWindow: win];
+      [d setObject: NSStringFromPoint(scroll != nil ? WTPScrollOffset(scroll) : NSZeroPoint)
+            forKey: WTPWindowScrollOffset];
+    }
+  if (viewer != nil || [kind isEqualToString: WTPKindDesktop])
+    {
+      id itemView = [self itemViewOfWindow: win];
+
+      [d setObject: ([itemView respondsToSelector: @selector(selectedPaths)]
+                       && [itemView selectedPaths] != nil)
+                      ? [itemView selectedPaths] : [NSArray array]
+            forKey: WTPWindowSelectedPaths];
     }
   return d;
 }
@@ -223,11 +387,44 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
   return out;
 }
 
+/* The scroll view whose document shows a window's items; a column view
+ * scrolls per column, so its last listing column stands for it. */
+- (NSScrollView *)scrollViewOfWindow:(NSWindow *)win
+{
+  id itemView = [self itemViewOfWindow: win];
+
+  if ([itemView isKindOfClass: [FSNBrowser class]])
+    {
+      FSNBrowserColumn *bc = [(FSNBrowser *)itemView lastLoadedColumn];
+
+      return [[bc cmatrix] enclosingScrollView];
+    }
+  return [itemView enclosingScrollView];
+}
+
+/* The rect of a column view cell, in screen coordinates, and whether any of
+ * it is in view. */
+- (NSString *)frameOfCell:(id)cell inBrowser:(FSNBrowser *)browser visible:(BOOL *)visible
+{
+  FSNBrowserColumn *bc = [browser lastLoadedColumn];
+  NSMatrix *matrix = [bc cmatrix];
+  NSInteger row = -1;
+  NSInteger col = -1;
+  NSRect rect;
+
+  if (![matrix getRow: &row column: &col ofCell: cell])
+    {
+      return NSStringFromRect(NSZeroRect);
+    }
+  rect = [matrix cellFrameAtRow: row column: col];
+  *visible = !NSIsEmptyRect(NSIntersectionRect(rect, [matrix visibleRect]));
+  return WTPScreenRect(matrix, rect);
+}
+
 - (NSArray *)itemsInWindow:(NSNumber *)window
 {
   NSWindow *win = [self windowNumbered: window];
-  id viewer = [self viewerOfWindow: win];
-  id itemView = [self itemViewOfViewer: viewer];
+  id itemView = [self itemViewOfWindow: win];
   NSArray *reps;
   NSArray *selected;
   NSMutableArray *out = [NSMutableArray array];
@@ -277,6 +474,10 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
           frame = WTPScreenRect(itemView, row);
           visible = !NSIsEmptyRect(NSIntersectionRect(row, [itemView visibleRect]));
         }
+      else if ([itemView isKindOfClass: [FSNBrowser class]])
+        {
+          frame = [self frameOfCell: rep inBrowser: itemView visible: &visible];
+        }
 
       [d setObject: [node name] forKey: WTPItemName];
       [d setObject: [node path] forKey: WTPItemPath];
@@ -291,6 +492,41 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
             forKey: WTPItemLabel];
       [d setObject: WTPBool(NO) forKey: WTPItemEditing];
       [d setObject: WTPBool(visible) forKey: WTPItemVisible];
+      [out addObject: d];
+    }
+  return out;
+}
+
+- (NSArray *)columnsInWindow:(NSNumber *)window
+{
+  NSWindow *win = [self windowNumbered: window];
+  id itemView = [self itemViewOfWindow: win];
+  NSArray *columns;
+  NSMutableArray *out = [NSMutableArray array];
+  NSUInteger i;
+
+  if (![itemView isKindOfClass: [FSNBrowser class]])
+    {
+      return out;
+    }
+  columns = [itemView valueForKey: @"columns"];
+  for (i = 0; i < [columns count]; i++)
+    {
+      FSNBrowserColumn *col = [columns objectAtIndex: i];
+      NSMutableDictionary *d = [NSMutableDictionary dictionary];
+      FSNode *shown = [col shownNode];
+      FSNode *previewed = [col previewNode];
+
+      /* Empty columns that fill the unused width show nothing. */
+      if (shown == nil && previewed == nil)
+        {
+          continue;
+        }
+      [d setObject: ([shown ? shown : previewed path]) forKey: WTPColumnPath];
+      [d setObject: WTPBool(shown == nil) forKey: WTPColumnPreview];
+      [d setObject: WTPScreenRect(col, [col bounds]) forKey: WTPColumnFrame];
+      [d setObject: NSStringFromPoint(WTPScrollOffset([[col cmatrix] enclosingScrollView]))
+            forKey: WTPColumnScrollOffset];
       [out addObject: d];
     }
   return out;
@@ -544,20 +780,43 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
 - (NSDictionary *)selectItems:(NSArray *)names inWindow:(NSNumber *)window
 {
   NSWindow *win = [self windowNumbered: window];
+  id itemView = [self itemViewOfWindow: win];
   id viewer = [self viewerOfWindow: win];
-  id itemView = [self itemViewOfViewer: viewer];
   NSMutableArray *paths = [NSMutableArray array];
-  FSNode *folder;
+  NSArray *reps;
   NSUInteger i;
+  NSUInteger j;
 
-  if (viewer == nil || itemView == nil)
+  if (itemView == nil)
     {
-      return WTPFail(@"no such viewer window");
+      return WTPFail(@"no such viewer or desktop window");
     }
-  folder = [viewer shownFolderNode];
+  /* Items are named as the window shows them; on the desktop that is the
+   * only way to find the root disk and volumes, which are not in its folder. */
+  reps = [itemView respondsToSelector: @selector(reps)] ? [itemView reps] : nil;
   for (i = 0; i < [names count]; i++)
     {
-      [paths addObject: [[folder path] stringByAppendingPathComponent: [names objectAtIndex: i]]];
+      NSString *name = [names objectAtIndex: i];
+      NSString *path = nil;
+
+      for (j = 0; j < [reps count]; j++)
+        {
+          id rep = [reps objectAtIndex: j];
+
+          if ([rep respondsToSelector: @selector(node)] && [[[rep node] name] isEqual: name])
+            {
+              path = [[rep node] path];
+              break;
+            }
+        }
+      if (path == nil && viewer != nil)
+        {
+          path = [[[viewer shownFolderNode] path] stringByAppendingPathComponent: name];
+        }
+      if (path != nil)
+        {
+          [paths addObject: path];
+        }
     }
   [win makeKeyAndOrderFront: nil];
   [itemView selectRepsOfPaths: paths];
@@ -785,15 +1044,33 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
   NSDragOperation op = NSDragOperationMove;
   NSString *operation;
   NSUInteger i;
+  BOOL isDir = NO;
 
   if (viewer == nil)
     {
       return WTPFail(@"no such viewer window");
     }
+  /* A drop on a missing path or on a plain file starts a file operation
+   * that waits for an answer nobody gives; refuse it as the Finder's
+   * drag would, which never offers such a target. */
+  if (![[NSFileManager defaultManager] fileExistsAtPath: destination isDirectory: &isDir])
+    {
+      return WTPFail(@"no such destination");
+    }
+  if (!isDir)
+    {
+      return WTPFail(@"destination is not a folder");
+    }
   for (i = 0; i < [names count]; i++)
     {
-      [paths addObject: [[[viewer shownFolderNode] path]
-                          stringByAppendingPathComponent: [names objectAtIndex: i]]];
+      NSString *path = [[[viewer shownFolderNode] path]
+                         stringByAppendingPathComponent: [names objectAtIndex: i]];
+
+      if (![[NSFileManager defaultManager] fileExistsAtPath: path])
+        {
+          return WTPFail([NSString stringWithFormat: @"no such item %@", [names objectAtIndex: i]]);
+        }
+      [paths addObject: path];
     }
   if ([mods containsObject: @"alt"])
     {
@@ -804,10 +1081,19 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
       op = NSDragOperationLink;
     }
   /* The drop target's own code (FSNIcon, the list rows) ends in this call;
-   * a synthesized mouse drag would need the window server's drag session. */
+   * a synthesized mouse drag would need the window server's drag session.
+   * It runs after the answer is sent: a merge or replace question raises a
+   * modal panel, which a test can answer only if this call has returned. */
   operation = FSNFileOperationForDrop(nil, nil, op);
-  [[self app] performFileOperation: FSNDropOperationInfo(operation, paths, destination)];
+  [self performSoon: @selector(performDrop:)
+              target: self
+            argument: FSNDropOperationInfo(operation, paths, destination)];
   return WTPOK();
+}
+
+- (void)performDrop:(NSDictionary *)info
+{
+  [[self app] performFileOperation: info];
 }
 
 - (NSDictionary *)setFrame:(NSString *)frame ofWindow:(NSNumber *)window
@@ -842,6 +1128,10 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
   else if ([viewType isEqualToString: WTPViewTypeColumn])
     {
       type = GWViewTypeBrowser;
+    }
+  else if ([viewType isEqualToString: WTPViewTypeFlow])
+    {
+      type = GWViewTypeItemFlow;
     }
   else
     {
@@ -902,12 +1192,486 @@ static NSButton *WTPButtonTitled(NSView *view, NSString *title)
     }
   /* Pressing a modal panel's button ends its session; deferred so the
    * answer to this call goes out first. */
-  [button performSelector: @selector(performClick:)
-               withObject: nil
-               afterDelay: 0.0
-                  inModes: [NSArray arrayWithObjects: NSDefaultRunLoopMode,
-                                    NSModalPanelRunLoopMode, nil]];
+  [self performSoon: @selector(performClick:) target: button argument: nil];
   return WTPOK();
+}
+
+/* The point of a screen point in a window's own coordinates. */
+static NSPoint WTPWindowPoint(NSWindow *win, NSPoint screenPoint)
+{
+  NSRect frame = [win frame];
+
+  return NSMakePoint(screenPoint.x - frame.origin.x, screenPoint.y - frame.origin.y);
+}
+
+/* The deepest view of the window at a point in the window's coordinates. */
+static NSView *WTPHitView(NSWindow *win, NSPoint windowPoint)
+{
+  NSView *frameView = [[win contentView] superview];
+
+  return frameView != nil ? [frameView hitTest: windowPoint]
+                          : [[win contentView] hitTest: windowPoint];
+}
+
+- (NSEvent *)mouseEventOfType:(NSEventType)type
+                      atPoint:(NSPoint)point
+                       window:(NSWindow *)win
+                    modifiers:(NSUInteger)mods
+                       clicks:(NSInteger)clicks
+{
+  static NSInteger number = 5000;
+
+  return [NSEvent mouseEventWithType: type
+                            location: point
+                       modifierFlags: mods
+                           timestamp: [[NSProcessInfo processInfo] systemUptime]
+                        windowNumber: [win windowNumber]
+                             context: nil
+                         eventNumber: number++
+                          clickCount: clicks
+                            pressure: (type == NSLeftMouseUp ? 0.0 : 1.0)];
+}
+
+- (NSDictionary *)mouse:(bycopy NSDictionary *)action inWindow:(NSNumber *)window
+{
+  NSWindow *win = [self windowNumbered: window];
+  NSString *kind = [action objectForKey: WTPMouseKind];
+  NSUInteger mods = WTPModifierMask([action objectForKey: WTPMouseModifiers]);
+  NSInteger clicks = [action objectForKey: WTPMouseClicks]
+                       ? [[action objectForKey: WTPMouseClicks] integerValue] : 1;
+  NSPoint from;
+  NSPoint to;
+  NSView *hit;
+  NSEvent *down;
+  NSEvent *next;
+  int step;
+  NSInteger count;
+
+  if (win == nil || [action objectForKey: WTPMousePoint] == nil)
+    {
+      return WTPFail(@"no such window or no point");
+    }
+  /* A control-click is the one-button way to a context menu, whose tracking
+   * loop would take the answer to this call hostage. */
+  if (mods & NSControlKeyMask)
+    {
+      return WTPFail(@"use contextMenuItemsAtPoint: for the context menu");
+    }
+  from = WTPWindowPoint(win, NSPointFromString([action objectForKey: WTPMousePoint]));
+  to = [action objectForKey: WTPMouseToPoint]
+         ? WTPWindowPoint(win, NSPointFromString([action objectForKey: WTPMouseToPoint])) : from;
+  hit = WTPHitView(win, from);
+  if (![kind isEqualToString: @"click"] && ![kind isEqualToString: @"drag"])
+    {
+      return WTPFail(@"unknown kind of mouse action");
+    }
+  /* Dragging an item begins a drag-and-drop session that needs the pointer
+   * grab of a real device; only a drag over empty space (a band selection)
+   * is a gesture this call can finish. */
+  if ([kind isEqualToString: @"drag"]
+      && ([hit respondsToSelector: @selector(node)] || [hit isKindOfClass: [NSMatrix class]]
+          || [hit isKindOfClass: [NSTableView class]]))
+    {
+      return WTPFail(@"a drag from an item cannot be synthesized; use dragItems:");
+    }
+
+  [win makeKeyAndOrderFront: nil];
+  /* Rapid clicks are one gesture whose presses count 1, 2, ...; a drag is a
+   * single press. */
+  for (count = 1; count <= ([kind isEqualToString: @"click"] ? clicks : 1); count++)
+    {
+      NSInteger pressCount = [kind isEqualToString: @"click"] ? count : clicks;
+
+      down = [self mouseEventOfType: NSLeftMouseDown atPoint: from window: win modifiers: mods
+                             clicks: pressCount];
+      /* A view that tracks the button inside its mouseDown: reads the rest
+       * of the gesture from the queue, so the rest is queued first. */
+      if ([kind isEqualToString: @"drag"])
+        {
+          for (step = 1; step <= 4; step++)
+            {
+              NSPoint p = NSMakePoint(from.x + (to.x - from.x) * step / 4.0,
+                                      from.y + (to.y - from.y) * step / 4.0);
+
+              [NSApp postEvent: [self mouseEventOfType: NSLeftMouseDragged atPoint: p window: win
+                                             modifiers: mods clicks: pressCount]
+                       atStart: NO];
+            }
+        }
+      [NSApp postEvent: [self mouseEventOfType: NSLeftMouseUp atPoint: to window: win
+                                     modifiers: mods clicks: pressCount]
+               atStart: NO];
+      [NSApp sendEvent: down];
+      /* A view that does not track leaves the rest queued; deliver it now,
+       * in order, so the gesture is over when this call answers. */
+      while ((next = [NSApp nextEventMatchingMask: (NSLeftMouseUpMask | NSLeftMouseDraggedMask)
+                                        untilDate: [NSDate distantPast]
+                                           inMode: NSDefaultRunLoopMode
+                                          dequeue: YES]) != nil)
+        {
+          [NSApp sendEvent: next];
+        }
+    }
+  return WTPOK();
+}
+
+/* The context menu a right click at a window point opens, built as the
+ * click builds it. */
+- (NSMenu *)contextMenuAtPoint:(NSString *)point window:(NSWindow *)win
+{
+  NSPoint where = WTPWindowPoint(win, NSPointFromString(point));
+  NSMenu *menu;
+
+  [win makeKeyAndOrderFront: nil];
+  menu = [WTPHitView(win, where) menuForEvent: [self mouseEventOfType: NSRightMouseDown
+                                                              atPoint: where
+                                                               window: win
+                                                            modifiers: 0
+                                                               clicks: 1]];
+  [menu update];
+  return menu;
+}
+
+- (NSArray *)contextMenuItemsAtPoint:(NSString *)point inWindow:(NSNumber *)window
+{
+  NSWindow *win = [self windowNumbered: window];
+  NSMutableArray *out = [NSMutableArray array];
+  NSArray *items;
+  NSUInteger i;
+
+  if (win == nil)
+    {
+      return out;
+    }
+  items = [[self contextMenuAtPoint: point window: win] itemArray];
+  for (i = 0; i < [items count]; i++)
+    {
+      NSMenuItem *item = [items objectAtIndex: i];
+
+      if ([item isSeparatorItem])
+        {
+          continue;
+        }
+      [out addObject: [NSDictionary dictionaryWithObjectsAndKeys:
+                                      [item title], WTPMenuPath, [item title], WTPMenuTitle,
+                                      WTPBool([item isEnabled]), WTPMenuEnabled,
+                                      [NSNumber numberWithInteger: [item state]], WTPMenuState,
+                                      [item keyEquivalent], WTPMenuKey,
+                                      [NSNumber numberWithUnsignedInteger:
+                                                  [item keyEquivalentModifierMask]],
+                                      WTPMenuModifiers, nil]];
+    }
+  return out;
+}
+
+/* Calls deferred by -performSoon:target:argument: that have not run yet. */
+static NSMutableArray *WTPSoonCalls = nil;
+
+/* Runs target's selector once the current request has been answered, in
+ * the default or a modal panel's mode, whichever the loop runs next.  The
+ * request is scheduled in both modes, and GNUstep can fire it once per
+ * mode: a modal panel the selector opens would run it a second time, so
+ * each call runs only while it is still pending. */
+- (void)performSoon:(SEL)selector target:(id)target argument:(id)argument
+{
+  NSArray *call = [NSArray arrayWithObjects: target, NSStringFromSelector(selector),
+                           argument, nil];
+
+  if (WTPSoonCalls == nil)
+    {
+      WTPSoonCalls = [NSMutableArray new];
+    }
+  [WTPSoonCalls addObject: call];
+  [self performSelector: @selector(runSoon:)
+             withObject: call
+             afterDelay: 0.0
+                inModes: [NSArray arrayWithObjects: NSDefaultRunLoopMode,
+                                  NSModalPanelRunLoopMode, nil]];
+}
+
+- (void)runSoon:(NSArray *)call
+{
+  NSUInteger index = [WTPSoonCalls indexOfObjectIdenticalTo: call];
+  id target = [call objectAtIndex: 0];
+  SEL selector = NSSelectorFromString([call objectAtIndex: 1]);
+  id argument = [call count] > 2 ? [call objectAtIndex: 2] : nil;
+
+  if (index == NSNotFound)
+    {
+      return;
+    }
+  /* The array keeps the call alive while it runs. */
+  RETAIN(call);
+  [WTPSoonCalls removeObjectAtIndex: index];
+  [target performSelector: selector withObject: argument];
+  RELEASE(call);
+  /* A modal session notices that it was stopped only once its loop takes
+   * an event, and a call from a timer is none: without one, a panel the
+   * call answered would stay up until the next real event arrives. */
+  [NSApp postEvent: [NSEvent otherEventWithType: NSApplicationDefined
+                                       location: NSZeroPoint
+                                  modifierFlags: 0
+                                      timestamp: 0
+                                   windowNumber: 0
+                                        context: nil
+                                        subtype: 0
+                                          data1: 0
+                                          data2: 0]
+           atStart: NO];
+}
+
+- (void)fireMenuItem:(NSMenuItem *)item
+{
+  [NSApp sendAction: [item action] to: [item target] from: item];
+}
+
+- (NSDictionary *)performContextMenuItem:(NSString *)title
+                                 atPoint:(NSString *)point
+                                inWindow:(NSNumber *)window
+{
+  NSWindow *win = [self windowNumbered: window];
+  NSMenu *menu = win != nil ? [self contextMenuAtPoint: point window: win] : nil;
+  NSMenuItem *item = nil;
+  NSUInteger i;
+
+  for (i = 0; i < [[menu itemArray] count]; i++)
+    {
+      if ([[[[menu itemArray] objectAtIndex: i] title] isEqual: title])
+        {
+          item = [[menu itemArray] objectAtIndex: i];
+        }
+    }
+  if (item == nil)
+    {
+      return WTPFail(@"no such context menu item");
+    }
+  if (![item isEnabled] || [item hasSubmenu])
+    {
+      return WTPFail(@"menu item is disabled or a submenu");
+    }
+  /* After the answer: the command may raise a modal question. */
+  [self performSoon: @selector(fireMenuItem:) target: self argument: item];
+  return WTPOK();
+}
+
+- (NSDictionary *)scrollWindow:(NSNumber *)window toOffset:(NSString *)offset
+{
+  NSWindow *win = [self windowNumbered: window];
+  NSScrollView *scroll = [self scrollViewOfWindow: win];
+  NSView *doc = [scroll documentView];
+  NSPoint top = NSPointFromString(offset);
+  NSPoint origin = top;
+  NSClipView *clip = [scroll contentView];
+
+  if (scroll == nil)
+    {
+      return WTPFail(@"no scrolling items in that window");
+    }
+  /* The offset is of the top left corner, y down; a document that is not
+   * flipped counts its y from the bottom. */
+  if (![doc isFlipped])
+    {
+      origin.y = NSMaxY([doc bounds]) - top.y - NSHeight([scroll documentVisibleRect]);
+    }
+  [clip scrollToPoint: [clip constrainScrollPoint: origin]];
+  [scroll reflectScrolledClipView: clip];
+  return WTPOK();
+}
+
+- (NSDictionary *)dropPayload:(bycopy NSDictionary *)payload
+                     inWindow:(NSNumber *)window
+                      atPoint:(NSString *)point
+{
+  NSWindow *win = [self windowNumbered: window];
+  id itemView = [self itemViewOfWindow: win];
+  NSPasteboard *pb;
+  NSString *op = [payload objectForKey: WTPDropOperation];
+  NSDragOperation mask = [op isEqual: @"copy"] ? NSDragOperationCopy
+                           : ([op isEqual: @"link"] ? NSDragOperationLink : NSDragOperationEvery);
+  NSPoint where;
+  NSView *target;
+  WTPDraggingInfo *info;
+  NSArray *paths = [payload objectForKey: WTPDropPaths];
+  BOOL taken;
+
+  if (win == nil || itemView == nil)
+    {
+      return WTPFail(@"no such viewer or desktop window");
+    }
+  if ([point length] > 0)
+    {
+      where = WTPWindowPoint(win, NSPointFromString(point));
+    }
+  else
+    {
+      NSRect visible = [itemView visibleRect];
+
+      where = [itemView convertPoint: NSMakePoint(NSMidX(visible), NSMidY(visible)) toView: nil];
+    }
+  /* A target that is not an item takes the drop for the whole view. */
+  target = WTPHitView(win, where);
+  while (target != nil && ![target respondsToSelector: @selector(draggingEntered:)])
+    {
+      target = [target superview];
+    }
+  if (target == nil)
+    {
+      return WTPFail(@"nothing there takes drops");
+    }
+
+  /* A private pasteboard: the drop must not touch the user's clipboard. */
+  pb = [NSPasteboard pasteboardWithUniqueName];
+  if ([paths count] > 0)
+    {
+      [pb declareTypes: [NSArray arrayWithObject: NSFilenamesPboardType] owner: nil];
+      [pb setPropertyList: paths forType: NSFilenamesPboardType];
+    }
+  else if ([payload objectForKey: WTPDropURL] != nil)
+    {
+      NSURL *url = [NSURL URLWithString: [payload objectForKey: WTPDropURL]];
+
+      [pb declareTypes: [NSArray arrayWithObjects: NSURLPboardType, NSStringPboardType, nil]
+                 owner: nil];
+      [url writeToPasteboard: pb];
+      [pb setString: [payload objectForKey: WTPDropURL] forType: NSStringPboardType];
+    }
+  else if ([payload objectForKey: WTPDropText] != nil)
+    {
+      [pb declareTypes: [NSArray arrayWithObject: NSStringPboardType] owner: nil];
+      [pb setString: [payload objectForKey: WTPDropText] forType: NSStringPboardType];
+    }
+  else
+    {
+      return WTPFail(@"empty payload");
+    }
+  info = [[[WTPDraggingInfo alloc] initWithPasteboard: pb location: where window: win mask: mask]
+           autorelease];
+
+  if ([(id)target draggingEntered: info] == NSDragOperationNone)
+    {
+      [(id)target draggingExited: info];
+      return WTPFail(@"the target refused the drag");
+    }
+  taken = [(id)target prepareForDragOperation: info] && [(id)target performDragOperation: info];
+  if (taken)
+    {
+      [(id)target concludeDragOperation: info];
+      return WTPOK();
+    }
+  [(id)target draggingExited: info];
+  return WTPFail(@"the target refused the drop");
+}
+
+- (NSArray *)toolbarItemsInWindow:(NSNumber *)window
+{
+  NSWindow *win = [self windowNumbered: window];
+  NSToolbar *toolbar = [win toolbar];
+  NSArray *items;
+  NSMutableArray *out = [NSMutableArray array];
+  NSUInteger i;
+
+  if (toolbar == nil)
+    {
+      return out;
+    }
+  [toolbar validateVisibleItems];
+  items = [toolbar visibleItems];
+  for (i = 0; i < [items count]; i++)
+    {
+      NSToolbarItem *item = [items objectAtIndex: i];
+      NSView *view = [item view];
+
+      [out addObject: [NSDictionary dictionaryWithObjectsAndKeys:
+                                      ([item label] ? [item label] : @""), WTPToolbarLabel,
+                                      WTPBool([item isEnabled]), WTPToolbarEnabled,
+                                      (view != nil ? WTPScreenRect(view, [view bounds])
+                                                   : NSStringFromRect(NSZeroRect)),
+                                      WTPToolbarFrame, nil]];
+    }
+  return out;
+}
+
+- (NSDictionary *)typeIntoSearchField:(NSString *)text inWindow:(NSNumber *)window
+{
+  NSWindow *win = [self windowNumbered: window];
+  NSArray *items = [[win toolbar] visibleItems];
+  NSUInteger i;
+
+  for (i = 0; i < [items count]; i++)
+    {
+      NSView *view = [[items objectAtIndex: i] view];
+
+      if ([view isKindOfClass: [NSSearchField class]])
+        {
+          NSSearchField *field = (NSSearchField *)view;
+
+          [win makeKeyAndOrderFront: nil];
+          [win makeFirstResponder: field];
+          [field setStringValue: text];
+          /* The field sends its action as the user's typing would. */
+          [field sendAction: [field action] to: [field target]];
+          return WTPOK();
+        }
+    }
+  return WTPFail(@"no search field in the toolbar");
+}
+
+- (NSDictionary *)setViewOption:(NSString *)option toValue:(bycopy id)value ofWindow:(NSNumber *)window
+{
+  id viewer = [self viewerOfWindow: [self windowNumbered: window]];
+  GWViewOptionsPanel *panel = [GWViewOptionsPanel sharedPanel];
+  NSPopUpButton *backgroundPopUp;
+  NSDictionary *columnButtons;
+  NSString *columnId;
+
+  if (viewer == nil)
+    {
+      return WTPFail(@"no such viewer window");
+    }
+  /* Through the panel's own controls, so what the user's choice does is
+   * what the test sees: the view, the folder's record on disk. */
+  [panel panel];
+  [panel showForViewer: viewer];
+  if ([option isEqualToString: @"backgroundPicture"])
+    {
+      NSString *picture = value;
+
+      backgroundPopUp = [panel valueForKey: @"backgroundPopUp"];
+      if (![self viewerOfWindow: [self windowNumbered: window]] || backgroundPopUp == nil
+          || [[panel valueForKey: @"iconPane"] isHidden])
+        {
+          return WTPFail(@"the window does not show icons");
+        }
+      if ([picture length] > 0)
+        {
+          [(GWViewOptionsModel *)[panel valueForKey: @"model"] setBackgroundImagePath: picture];
+          [backgroundPopUp selectItemAtIndex: DSStoreBackgroundPicture];
+        }
+      else
+        {
+          [backgroundPopUp selectItemAtIndex: DSStoreBackgroundDefault];
+        }
+      [panel performSelector: @selector(controlsChanged:)
+           withObject: [panel valueForKey: @"pictureWell"]];
+      [panel performSelector: @selector(saveChanges)];
+      return WTPOK();
+    }
+  if ([option isEqualToString: @"listColumns"])
+    {
+      columnButtons = [panel valueForKey: @"columnButtons"];
+      if ([[panel valueForKey: @"listPane"] isHidden])
+        {
+          return WTPFail(@"the window does not show a list");
+        }
+      for (columnId in columnButtons)
+        {
+          [[columnButtons objectForKey: columnId]
+            setState: [value containsObject: columnId] ? NSOnState : NSOffState];
+        }
+      [panel performSelector: @selector(controlsChanged:) withObject: nil];
+      return WTPOK();
+    }
+  return WTPFail(@"unknown view option");
 }
 
 @end

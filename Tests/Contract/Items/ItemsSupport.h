@@ -12,7 +12,7 @@
 #import "WTPClient.h"
 
 /* %s argument for an object in a PASS message (the %@ specifier trips -Wformat). */
-#define WTPStr(x) [[(x) description] UTF8String]
+#define WTPStr(x) [[WTPPlain(x) description] UTF8String]
 
 /* A fresh, empty folder under the temporary directory (symlinks resolved
  * so paths compare equal with what the application reports). */

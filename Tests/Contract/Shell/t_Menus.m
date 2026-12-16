@@ -148,7 +148,7 @@ int main(void)
       PASS([labels count] >= 7, "Q-B-0089 the Label submenu lists the colors (%lu entries)",
            (unsigned long)[labels count])
     }
-    PASS(YES, "Q-B-0089 menu-bar half pinned; the window context menu is checked in t_NeedsWTP")
+    PASS(YES, "Q-B-0089 menu-bar half pinned; the window context menu is checked in t_Desktop.m")
 
     /* viewer fixtures */
     [client.app openFolder: [root stringByAppendingPathComponent: @"one"] newBrowser: YES];

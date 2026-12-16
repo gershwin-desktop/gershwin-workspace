@@ -1,19 +1,20 @@
 # WTP needs of the Viewers batch
 
-Card, what is missing, the WTP method it would extend.  `t_NeedsWTP.m` has a
-skipping set for each of them (Q-C-0108 skips inside `t_Keyboard.m`).
+Covered now (t_Pointer.m, t_Keyboard.m): Q-C-0092, Q-C-0094, Q-C-0107,
+Q-C-0108, Q-C-0109, Q-C-0122, Q-C-0125, through `-toolbarItemsInWindow:`,
+`-typeIntoSearchField:inWindow:`, `-contextMenuItemsAtPoint:inWindow:`,
+`-scrollWindow:toOffset:` and the `scrollOffset` window key.
 
-| Card | Missing | Would extend |
+Still open.  `t_NeedsWTP.m` has a skipping set for each; none is worth a
+method of its own.
+
+| Card | Missing | Why it stays open |
 |---|---|---|
-| Q-B-0244 | create and open a saved search (smart folder) | `-openFolder:newBrowser:` accepting a saved search, or `-createSavedSearch:` |
-| Q-C-0077, Q-C-0090 | frame of the preview/inspector pane | window description key `previewFrame` |
-| Q-C-0092, Q-C-0122, Q-C-0125 | toolbar items with enabled state, typing into the search field | `-toolbarItemsInWindow:`, `-typeIntoSearchField:inWindow:` |
-| Q-C-0094 | scroll offset of a viewer | window description key `scrollOffset`, `-setScrollOffset:ofWindow:` |
-| Q-C-0107, Q-C-0109 | right click at a point, resulting menu | `-contextMenuAtPoint:inWindow:` |
-| Q-C-0108 | the flow view as a view type | `-setViewType:ofWindow:` accepting `WTPViewTypeFlow` (answers "unsupported: view type" today; the test already runs when it works) |
-| Q-C-0115, Q-C-0117, Q-C-0118, Q-C-0119, Q-C-0120 | sidebar rows, highlight, activation with modifiers, mount events | `-sidebarItemsInWindow:`, `-activateSidebarItem:inWindow:modifiers:`, a mount simulation |
-| Q-C-0126 | path menu contents and identity | `-pathMenuItemsInWindow:` |
-| Q-C-0128 | toolbar customisation and its stored configuration | `-customizeToolbar`; the defaults key is readable from the file |
-| Q-C-0130 | hover (dwell) during a drag and the drop confirmation panel | `-dragItems:...` with a dwell parameter |
-| Q-C-0142 | running open animations and their source icon | `-animations` |
-| Q-C-0145 | a network service entry in a listing | a way to inject a service into the browser |
+| Q-B-0244 | create and open a saved search | needs a fixture for the stored search, not a query |
+| Q-C-0077, Q-C-0090 | frame of the preview pane | layout detail of one implementation |
+| Q-C-0115, Q-C-0117, Q-C-0118, Q-C-0119, Q-C-0120 | sidebar rows, highlight, activation, mount events | would need a sidebar query plus a mount simulation |
+| Q-C-0126 | path menu contents | single use |
+| Q-C-0128 | toolbar customisation | single use |
+| Q-C-0130 | hover during a held drag | needs a live drag session with a pointer grab |
+| Q-C-0142 | running open animations | internal hook |
+| Q-C-0145 | a network service entry in a listing | needs a service fixture |

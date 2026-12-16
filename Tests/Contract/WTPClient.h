@@ -10,11 +10,51 @@
 #import <Foundation/Foundation.h>
 #import "WTP.h"
 
+/* A local copy of a value that came over the connection.  Collections and
+ * strings from the application are proxies, whose -description names the
+ * proxy, not the value. */
+static inline id WTPPlain(id value)
+{
+  if ([value isKindOfClass: [NSArray class]])
+    {
+      NSMutableArray *copy = [NSMutableArray array];
+      NSUInteger i;
+
+      for (i = 0; i < [value count]; i++)
+        {
+          [copy addObject: WTPPlain([value objectAtIndex: i])];
+        }
+      return copy;
+    }
+  if ([value isKindOfClass: [NSDictionary class]])
+    {
+      NSMutableDictionary *copy = [NSMutableDictionary dictionary];
+      NSArray *keys = [value allKeys];
+      NSUInteger i;
+
+      for (i = 0; i < [keys count]; i++)
+        {
+          [copy setObject: WTPPlain([value objectForKey: [keys objectAtIndex: i]])
+                   forKey: WTPPlain([keys objectAtIndex: i])];
+        }
+      return copy;
+    }
+  if ([value isKindOfClass: [NSString class]])
+    {
+      return [NSString stringWithString: value];
+    }
+  if ([value isKindOfClass: [NSNumber class]])
+    {
+      return [NSNumber numberWithDouble: [value doubleValue]];
+    }
+  return value;
+}
+
 /* A C string describing object, for ObjectTesting messages: PASS formats
  * with printf, which has no %@. */
 static inline const char *WTPStr(id object)
 {
-  return [[object description] UTF8String];
+  return [[WTPPlain(object) description] UTF8String];
 }
 
 @interface WTPClient : NSObject

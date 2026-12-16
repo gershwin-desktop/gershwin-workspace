@@ -4,12 +4,13 @@
  */
 
 /* t_LookInside.m - the Look Inside panel follows the selection of the
- * window it was opened from, and arrow keys typed in the panel move that
- * selection (Q-C-0207). */
+ * window it was opened from (a folder window or the desktop), and arrow keys
+ * typed in the panel move that selection (Q-C-0207). */
 
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "WTPClient.h"
+#import "WTPExpect.h"
 #import "ItemsSupport.h"
 
 static NSArray *selectedNames(WTPClient *client, NSNumber *win)
@@ -91,6 +92,71 @@ int main(void)
     ItemsClose(client, win);
     [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
   END_SET("Items: Look Inside")
+
+  START_SET("Items: Look Inside on the desktop")
+    NSString *desk = [NSHomeDirectory() stringByAppendingPathComponent: @"Desktop"];
+    NSString *name = @"wtp-lookinside.txt", *other = @"wtp-lookinside2.txt";
+    NSNumber *dn = nil, *lp = nil;
+    NSArray *ws, *b, *a;
+    NSUInteger j;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    [[NSFileManager defaultManager] createDirectoryAtPath: desk
+                              withIntermediateDirectories: YES attributes: nil error: NULL];
+    ItemsWrite([desk stringByAppendingPathComponent: name], @"one");
+    ItemsWrite([desk stringByAppendingPathComponent: other], @"two");
+    [NSThread sleepForTimeInterval: 1.5];
+    [client waitUntilIdle: 10.0];
+    ws = [NSArray arrayWithArray: [client.app windows]];
+    for (j = 0; j < [ws count]; j++)
+      {
+        NSDictionary *d = [NSDictionary dictionaryWithDictionary: [ws objectAtIndex: j]];
+
+        if ([[d objectForKey: WTPWindowKind] isEqual: WTPKindDesktop])
+          {
+            dn = [d objectForKey: WTPWindowNumber];
+          }
+      }
+    PASS(dn != nil, "there is a desktop window")
+    if (dn != nil)
+      {
+        [client.app selectItems: [NSArray arrayWithObject: name] inWindow: dn];
+        [client waitUntilIdle: 10.0];
+        b = selectedNames(client, dn);
+        PASS([b isEqual: [NSArray arrayWithObject: name]], "the desktop selects the item (%s)", WTPStr(b))
+        [client.app performMenuItem: @"File > Look Inside"];
+        [client waitUntilIdle: 20.0];
+        ws = [NSArray arrayWithArray: [client.app windows]];
+        for (j = 0; j < [ws count]; j++)
+          {
+            NSDictionary *d = [NSDictionary dictionaryWithDictionary: [ws objectAtIndex: j]];
+
+            if ([[d objectForKey: WTPWindowKind] isEqual: WTPKindOther] &&
+                [[d objectForKey: WTPWindowTitle] isEqual: name])
+              {
+                lp = [d objectForKey: WTPWindowNumber];
+              }
+          }
+        PASS(lp != nil, "the Look Inside panel opens for a desktop item")
+        if (lp != nil)
+          {
+            usleep(500000);
+            [client.app typeKeys: @"{right}" inWindow: lp];
+            [client waitUntilIdle: 20.0];
+            a = selectedNames(client, dn);
+            WTP_PASS_FIXED([a count] == 1 && ![a isEqual: b], "Q-C-0207",
+                           "an arrow key typed in the panel moves the desktop selection (%s)", WTPStr(a));
+            [client.app closeWindow: lp];
+            [client waitUntilIdle: 20.0];
+          }
+      }
+    [[NSFileManager defaultManager] removeItemAtPath: [desk stringByAppendingPathComponent: name] error: NULL];
+    [[NSFileManager defaultManager] removeItemAtPath: [desk stringByAppendingPathComponent: other] error: NULL];
+  END_SET("Items: Look Inside on the desktop")
 
   [pool release];
   return 0;

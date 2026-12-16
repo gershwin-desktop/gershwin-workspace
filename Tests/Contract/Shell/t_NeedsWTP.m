@@ -16,15 +16,9 @@ int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
 
-  START_SET("Q-B-0089 context menu")
-    SKIP("needs WTP: the items of a window's context menu (Q-B-0089)")
-  END_SET("Q-B-0089 context menu")
   START_SET("Q-B-0079 icon position write")
     SKIP("needs WTP: move one icon inside an icon view (Q-B-0079)")
   END_SET("Q-B-0079 icon position write")
-  START_SET("Q-B-0107 eject root")
-    SKIP("needs WTP: select the root disk on the desktop and reach Eject (Q-B-0107)")
-  END_SET("Q-B-0107 eject root")
   START_SET("Q-B-0217 volumes")
     SKIP("needs WTP: the mounted volumes as sidebar, desktop and Get Info show them (Q-B-0217)")
   END_SET("Q-B-0217 volumes")

@@ -66,9 +66,10 @@ int main(void)
       NSDictionary *a = [client.app setViewType: WTPViewTypeFlow ofWindow: w];
 
       [client waitUntilIdle: 20.0];
+      PASS([WTPClient succeeded: a], "Q-C-0108 the flow view can be chosen (%s)", WTPStr(a))
       if (![WTPClient succeeded: a])
         {
-          SKIP("needs WTP: -setViewType: accepting the flow view (see WTP-NEEDS.md)")
+          SKIP("the flow view cannot be chosen, nothing more to check")
         }
       VFocus(client, w);
       [client.app typeKeys: @"g" inWindow: w];

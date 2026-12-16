@@ -100,6 +100,24 @@ int main(void)
     PASS(item != nil && [[item objectForKey: WTPMenuEnabled] boolValue],
          "View > Enter Full Screen is enabled for a viewer")
 
+    /* A drop on a place that cannot take it is answered with an error; it
+     * must not leave the application waiting. */
+    answer = [client.app dragItems: [NSArray arrayWithObject: @"a.txt"]
+                          inWindow: win
+                            toPath: [root stringByAppendingPathComponent: @"no-such-folder"]
+                         modifiers: @""];
+    PASS(![WTPClient succeeded: answer] && [answer objectForKey: WTPKeyError] != nil,
+         "a drag to a path that does not exist is refused (%s)", WTPStr([answer objectForKey: WTPKeyError]))
+    answer = [client.app dragItems: [NSArray arrayWithObject: @"a.txt"]
+                          inWindow: win
+                            toPath: [root stringByAppendingPathComponent: @"c.txt"]
+                         modifiers: @""];
+    PASS(![WTPClient succeeded: answer] && [answer objectForKey: WTPKeyError] != nil,
+         "a drag onto a plain file is refused (%s)", WTPStr([answer objectForKey: WTPKeyError]))
+    PASS([client waitUntilIdle: 20.0], "the application is still responsive after the refused drags")
+    PASS([fm fileExistsAtPath: [root stringByAppendingPathComponent: @"a.txt"]],
+         "the refused drags left the file alone")
+
     answer = [client.app closeWindow: win];
     PASS([WTPClient succeeded: answer], "the window is closed")
     [client waitUntilIdle: 20.0];

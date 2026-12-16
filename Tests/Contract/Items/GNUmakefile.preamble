@@ -8,5 +8,5 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 ADDITIONAL_INCLUDE_DIRS += -I..
 
 # Every test links the client; the store tests also link the store reader.
-ITEMS_TESTS = StoreLayout StoreCarry Alias FileOps FolderModel Search LookInside
+ITEMS_TESTS = StoreLayout StoreCarry Alias FileOps FolderModel Search LookInside Gestures
 $(foreach t,$(ITEMS_TESTS),$(eval t_$(t)_OBJC_FILES += ../WTPClient.m))
