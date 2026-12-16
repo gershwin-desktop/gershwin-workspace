@@ -158,3 +158,13 @@ enum { GWFinderFlagStationeryBit = 0x0800, GWFinderFlagHiddenExtensionBit = 0x00
 @property (nonatomic, readonly) NSUInteger items;
 @property (nonatomic, readonly) BOOL finished;
 @end
+
+/* The extended attribute access the writers above use, shared with the
+ * other metadata of Core (aliases, Operations.md part 5).  name is the
+ * attribute's own name ("com.apple.FinderInfo"), without a namespace; a
+ * link is never followed.  The reader answers nil for a missing or
+ * unreadable attribute.  The writer answers 0 or an errno value (ENOTSUP
+ * where the system keeps no attributes) and removes the attribute for nil
+ * data. */
+NSData *GWReadExtendedAttribute(NSString *path, NSString *name);
+int GWWriteExtendedAttribute(NSString *path, NSString *name, NSData *data);

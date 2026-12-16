@@ -72,4 +72,9 @@ typedef NS_ENUM(NSInteger, GWLabel) {
 @property (nonatomic) BOOL cut;
 @property (nonatomic, copy) NSString *badge;
 
+/* A Finder alias file (alias flag in its Finder information attribute) or
+ * a symbolic link: what the views badge with the alias arrow
+ * (S-ALIAS-206).  Read with the other decoration. */
+@property (nonatomic, readonly) BOOL isAlias;
+
 @end

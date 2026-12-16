@@ -1,0 +1,191 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWAliasCommands.h"
+#import "GWOperationsQuestion.h"
+
+/* Private to the classes; declared here so the categories reach them. */
+@interface GWOperations (GWAliasesStart)
+- (NSArray *)startAll:(NSArray *)requests error:(NSString **)error;
+@end
+
+@interface GWDesktopWindowController (GWAliasesSelection)
+- (NSArray *)selectedFilePaths;
+@end
+
+static NSString *Quoted(NSString *name)
+{
+  return [NSString stringWithFormat:@"%C%@%C", (unichar)0x201C, name ?: @"", (unichar)0x201D];
+}
+
+@implementation GWOperations (GWAliases)
+
+- (void)makeAliasesOfPaths:(NSArray *)paths
+{
+  /* A request names items of one folder (S-OPS-002). */
+  NSMutableArray *folders = [NSMutableArray array];
+  NSMutableDictionary *names = [NSMutableDictionary dictionary];
+  for (NSString *path in paths) {
+    NSString *standard = [path stringByStandardizingPath];
+    NSString *folder = [standard stringByDeletingLastPathComponent];
+    NSMutableArray *list = [names objectForKey:folder];
+    if (list == nil) {
+      list = [NSMutableArray array];
+      [names setObject:list forKey:folder];
+      [folders addObject:folder];
+    }
+    [list addObject:[standard lastPathComponent]];
+  }
+  NSMutableArray *requests = [NSMutableArray array];
+  for (NSString *folder in folders) {
+    [requests addObject:[GWOperationRequest requestWithKind:GWOperationKindAlias
+                                                     source:folder
+                                                destination:folder
+                                                      names:[names objectForKey:folder]]];
+  }
+  if ([requests count] > 0) {
+    [self startAll:requests error:NULL];
+  }
+}
+
+- (void)showOriginalOfPath:(NSString *)path
+{
+  NSString *original = [GWAlias originalOfItemAtPath:path];
+  if (original == nil) {
+    [GWOperationsQuestion
+        tellTitle:[NSString stringWithFormat:@"The original of %@ could not be found.",
+                                             Quoted([path lastPathComponent])]
+             text:nil];
+    return;
+  }
+  [self.host operationsShowItems:@[ [original lastPathComponent] ]
+                        inFolder:[original stringByDeletingLastPathComponent]];
+}
+
+@end
+
+NSArray *GWItemsOpeningAliases(NSArray *items)
+{
+  NSMutableArray *opened = [NSMutableArray arrayWithCapacity:[items count]];
+  for (GWItem *item in items) {
+    if (item.kind != GWItemKindFile || ![GWAlias isAliasFileAtPath:item.path]) {
+      [opened addObject:item];
+      continue;
+    }
+    NSString *original = [GWAlias originalOfItemAtPath:item.path];
+    GWItem *target = original != nil ? [GWItem itemAtPath:original] : nil;
+    if (target == nil) {
+      [GWOperationsQuestion
+          tellTitle:[NSString stringWithFormat:@"The alias %@ could not be opened, because the "
+                                               @"original item cannot be found.",
+                                               Quoted(item.name)]
+               text:nil];
+      continue;
+    }
+    [opened addObject:target];
+  }
+  return opened;
+}
+
+#pragma mark - Badge
+
+/* A white tile with a curved arrow, drawn into the lower left corner of
+ * an icon, so it reads at any size without artwork. */
+static void DrawBadge(CGFloat side)
+{
+  CGFloat s = MAX(8, floor(side * 0.4));
+  NSRect tile = NSMakeRect(1, 1, s, s);
+  CGFloat line = MAX(1, s / 12);
+  NSBezierPath *frame = [NSBezierPath bezierPathWithRect:NSInsetRect(tile, line / 2, line / 2)];
+  [[NSColor whiteColor] set];
+  [frame fill];
+  [[NSColor blackColor] set];
+  [frame setLineWidth:line];
+  [frame stroke];
+  CGFloat x = NSMinX(tile);
+  CGFloat y = NSMinY(tile);
+  NSBezierPath *shaft = [NSBezierPath bezierPath];
+  [shaft moveToPoint:NSMakePoint(x + s * 0.28, y + s * 0.18)];
+  [shaft curveToPoint:NSMakePoint(x + s * 0.6, y + s * 0.6)
+        controlPoint1:NSMakePoint(x + s * 0.28, y + s * 0.48)
+        controlPoint2:NSMakePoint(x + s * 0.4, y + s * 0.6)];
+  [shaft setLineWidth:MAX(1, s * 0.13)];
+  [shaft stroke];
+  NSBezierPath *head = [NSBezierPath bezierPath];
+  [head moveToPoint:NSMakePoint(x + s * 0.56, y + s * 0.82)];
+  [head lineToPoint:NSMakePoint(x + s * 0.84, y + s * 0.6)];
+  [head lineToPoint:NSMakePoint(x + s * 0.56, y + s * 0.38)];
+  [head closePath];
+  [head fill];
+}
+
+NSImage *GWAliasIconForItem(GWItem *item, CGFloat size)
+{
+  static NSMutableDictionary *cache;
+  if (cache == nil) {
+    cache = [NSMutableDictionary dictionary];
+  }
+  /* A link shows what it leads to, so it is its own key; an alias file's
+   * picture follows its name alone. */
+  NSString *token =
+      item.kind == GWItemKindSymbolicLink ? item.path : [[item.name pathExtension] lowercaseString];
+  NSString *key = [NSString stringWithFormat:@"%d:%@:%d", (int)item.kind, token, (int)size];
+  NSImage *image = [cache objectForKey:key];
+  if (image != nil) {
+    return image;
+  }
+  NSImage *plain = [[[NSWorkspace sharedWorkspace] iconForFile:item.path] copy];
+  if (plain == nil) {
+    return nil;
+  }
+  [plain setSize:NSMakeSize(size, size)];
+  image = [[NSImage alloc] initWithSize:NSMakeSize(size, size)];
+  [image lockFocus];
+  [plain drawInRect:NSMakeRect(0, 0, size, size)
+           fromRect:NSZeroRect
+          operation:NSCompositeSourceOver
+           fraction:1.0];
+  DrawBadge(size);
+  [image unlockFocus];
+  [cache setObject:image forKey:key];
+  return image;
+}
+
+#pragma mark - Commands
+
+@implementation GWViewerWindowController (GWAliasCommands)
+
+- (void)makeAlias:(id)sender
+{
+  [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedPaths]];
+}
+
+- (void)showOriginal:(id)sender
+{
+  NSArray *paths = [self selectedPaths];
+  if ([GWAlias canShowOriginalForPaths:paths]) {
+    [[GWOperations sharedOperations] showOriginalOfPath:[paths firstObject]];
+  }
+}
+
+@end
+
+@implementation GWDesktopWindowController (GWAliasCommands)
+
+- (void)makeAlias:(id)sender
+{
+  /* Disks are never changed by a file command (S-DESK-039). */
+  [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedFilePaths]];
+}
+
+- (void)showOriginal:(id)sender
+{
+  NSArray *paths = [self selectedFilePaths];
+  if ([GWAlias canShowOriginalForPaths:paths]) {
+    [[GWOperations sharedOperations] showOriginalOfPath:[paths firstObject]];
+  }
+}
+
+@end

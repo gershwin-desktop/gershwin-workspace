@@ -63,6 +63,8 @@
     { @"File", @"Get Info", @"i", cmd, "getInfo:", 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
     { @"File", @"Duplicate", @"d", cmd, "duplicate:", 0 },
+    { @"File", @"Make Alias", @"l", cmd, "makeAlias:", 0 },
+    { @"File", @"Show Original", @"r", cmd, "showOriginal:", 0 },
     { @"File", @"Move to Trash", backspace, cmd, "moveToTrash:", 0 },
     { @"File", @"Delete Immediately", backspace, cmd | option, "deleteImmediately:", 0 },
     { @"File", @"Compress", @"", 0, "compress:", 0 },

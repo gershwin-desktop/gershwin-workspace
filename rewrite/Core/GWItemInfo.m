@@ -12,6 +12,7 @@
 #endif
 
 #import "GWItemInfo.h"
+#import "GWAlias.h"
 #import "GWCollectionRules.h"
 #import "GWDSStore.h"
 
@@ -434,6 +435,12 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   _extensionHidden = (flags & GWFinderFlagHiddenExtensionBit) != 0;
   _stationery = !_isFolder && (flags & GWFinderFlagStationeryBit) != 0;
   _isAlias = _isSymbolicLink || (!_isFolder && (flags & FinderFlagAlias) != 0);
+  /* An alias may keep its Finder information in a sidecar, and its
+   * original is where the record leads, not a link text (S-ALIAS-206). */
+  if (!_isSymbolicLink && !_isFolder && [GWAlias isAliasFileAtPath:_path]) {
+    _isAlias = YES;
+    _originalPath = [GWAlias originalOfItemAtPath:_path];
+  }
   NSData *comment = _isSymbolicLink ? nil : ReadAttribute(_path, CommentAttribute);
   _comment = [[self class] commentFromData:comment] ?: @"";
 }
@@ -947,3 +954,15 @@ static NSData *StoreString(NSString *string)
 }
 
 @end
+
+#pragma mark - Shared attribute access
+
+NSData *GWReadExtendedAttribute(NSString *path, NSString *name)
+{
+  return ReadAttribute(path, name);
+}
+
+int GWWriteExtendedAttribute(NSString *path, NSString *name, NSData *data)
+{
+  return WriteAttribute(path, name, data);
+}

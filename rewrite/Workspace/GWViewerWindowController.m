@@ -4,6 +4,7 @@
  */
 
 #import "GWViewerWindowController.h"
+#import "GWAliasCommands.h"
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
 #import "GWIconLayout.h"
@@ -813,6 +814,8 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)collectionOpenItems:(NSArray *)items
 {
+  /* An alias opens its original (S-ALIAS-204). */
+  items = GWItemsOpeningAliases(items);
   for (GWItem *item in items) {
     if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
       if (_spatial) {
@@ -853,8 +856,9 @@ static BOOL GlobalFlag(NSString *key)
             : [NSString stringWithFormat:@"Compress %lu Items", (unsigned long)[items count]];
     paths = @[
       @"File > Open", @"File > Open as Folder", @"-", @"File > Move to Trash", @"-",
-      @"File > Duplicate", compress, @"File > Look Inside", @"File > Get Info", @"-",
-      @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
+      @"File > Duplicate", @"File > Make Alias", @"File > Show Original", compress,
+      @"File > Look Inside", @"File > Get Info", @"-", @"Edit > Copy", @"Edit > Cut", @"-",
+      @"File > Label"
     ];
   }
   for (NSString *path in paths) {
@@ -869,6 +873,11 @@ static BOOL GlobalFlag(NSString *key)
       continue;
     }
     if (sel_isEqual([item action], @selector(openAsFolder:)) &&
+        ![self validateAction:[item action]]) {
+      continue;
+    }
+    /* Only an alias or a link has an original to show (S-ALIAS-205). */
+    if (sel_isEqual([item action], @selector(showOriginal:)) &&
         ![self validateAction:[item action]]) {
       continue;
     }
@@ -973,6 +982,12 @@ static BOOL GlobalFlag(NSString *key)
   }
   if (sel_isEqual(action, @selector(viewAsFlow:))) {
     return !_spatial;
+  }
+  if (sel_isEqual(action, @selector(makeAlias:))) {
+    return any && writable;
+  }
+  if (sel_isEqual(action, @selector(showOriginal:))) {
+    return [GWAlias canShowOriginalForPaths:[self selectedPaths]];
   }
   return [self respondsToSelector:action];
 }

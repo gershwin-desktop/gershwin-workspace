@@ -26,3 +26,4 @@
 #import <GWCore/GWThumbnailStore.h>
 #import <GWCore/GWLookInsideModel.h>
 #import <GWCore/GWPreferencesDescriptions.h>
+#import <GWCore/GWAlias.h>

@@ -4,6 +4,7 @@
  */
 
 #import "GWOperation.h"
+#import "GWAlias.h"
 #import "GWFileCopier.h"
 #import "GWItem.h"
 #import "GWOperationPrivate.h"
@@ -83,6 +84,8 @@ NSString *GWOperationNameForKind(GWOperationKind kind)
     case GWOperationKindPutBack:
       return @"move";
     case GWOperationKindLink:
+    case GWOperationKindAlias:
+      /* No public name for an alias exists; it is a link of its own kind. */
       return @"link";
     case GWOperationKindDuplicate:
       return @"duplicate";
@@ -670,6 +673,10 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   unsigned long long bytes = 0;
   if (_kind == GWOperationKindNewFolder || _kind == GWOperationKindNewFile) {
     objects = visible = 1;
+  }
+  else if (_kind == GWOperationKindAlias) {
+    /* One small record per item, whatever a folder holds (S-OPS-311). */
+    objects = visible = [_request.names count];
   }
   else {
     for (NSString *path in [self sourcePaths]) {
@@ -1390,6 +1397,40 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   [self addObjects:1 visible:1];
 }
 
+/* One alias per item, beside it or in the destination, under a free name
+ * of its own; a redo asks for the names it had (S-ALIAS-201, 202). */
+- (void)runAlias
+{
+  NSString *folder = _request.destination ?: _request.source;
+  NSArray *names = _request.names;
+  NSArray *targets = _request.targetNames;
+  for (NSUInteger i = 0; i < [names count]; i++) {
+    if (self.isStopped) {
+      return;
+    }
+    NSString *source = [_request.source stringByAppendingPathComponent:[names objectAtIndex:i]];
+    self.currentPath = source;
+    NSString *target = i < [targets count] ? [targets objectAtIndex:i] : nil;
+    if (target == nil || PathExists([folder stringByAppendingPathComponent:target])) {
+      struct stat st;
+      BOOL isFolder = stat([source fileSystemRepresentation], &st) == 0 && S_ISDIR(st.st_mode);
+      target = GWAliasName([names objectAtIndex:i], isFolder, ^BOOL(NSString *candidate) {
+        return PathExists([folder stringByAppendingPathComponent:candidate]);
+      });
+    }
+    NSString *destination = [folder stringByAppendingPathComponent:target];
+    NSError *error = nil;
+    if (![GWAlias makeAliasOfPath:source atPath:destination error:&error]) {
+      if ([self itemError:error path:source] == GWStepStop) {
+        return;
+      }
+      continue;
+    }
+    [self addObjects:1 visible:1];
+    [self recordFrom:source to:destination];
+  }
+}
+
 - (void)threadMain
 {
   @autoreleasepool {
@@ -1423,6 +1464,9 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
         case GWOperationKindNewFolder:
         case GWOperationKindNewFile:
           [self runCreate];
+          break;
+        case GWOperationKindAlias:
+          [self runAlias];
           break;
       }
     }

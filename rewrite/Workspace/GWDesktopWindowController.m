@@ -4,6 +4,7 @@
  */
 
 #import "GWDesktopWindowController.h"
+#import "GWAliasCommands.h"
 #import "GWCommandTable.h"
 #import "GWOperations.h"
 #import <GWPlatform/GWPlatform.h>
@@ -532,6 +533,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)collectionOpenItems:(NSArray *)items
 {
+  /* An alias opens its original (S-ALIAS-204). */
+  items = GWItemsOpeningAliases(items);
   for (GWItem *item in items) {
     if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
       [_desktopOwner desktopOpenFolder:item.path];
@@ -586,6 +589,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
       @"File > Open", @"-", @"File > Move to Trash", @"-", @"File > Duplicate", @"File > Get Info",
       @"-", @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
     ]];
+    [list insertObject:@"File > Make Alias" atIndex:[list indexOfObject:@"File > Get Info"]];
+    if ([self validateAction:@selector(showOriginal:)]) {
+      [list insertObject:@"File > Show Original" atIndex:[list indexOfObject:@"File > Get Info"]];
+    }
     if ([[self selectedDisks] count] > 0) {
       [list addObjectsFromArray:@[ @"-", @"File > Eject" ]];
     }
@@ -699,6 +706,12 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   }
   if (sel_isEqual(action, @selector(eject:))) {
     return [[self selectedDisks] count] > 0;
+  }
+  if (sel_isEqual(action, @selector(makeAlias:))) {
+    return files && [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
+  }
+  if (sel_isEqual(action, @selector(showOriginal:))) {
+    return [GWAlias canShowOriginalForPaths:[[self selectedFiles] valueForKey:@"path"]];
   }
   if (sel_isEqual(action, @selector(newFolder:)) || sel_isEqual(action, @selector(paste:))) {
     return [[NSFileManager defaultManager] isWritableFileAtPath:_folder];

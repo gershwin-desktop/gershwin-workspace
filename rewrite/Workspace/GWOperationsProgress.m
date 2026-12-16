@@ -33,6 +33,8 @@ static NSString *PreparingTitle(GWOperationKind kind)
       return @"Preparing to duplicate...";
     case GWOperationKindLink:
       return @"Preparing to link...";
+    case GWOperationKindAlias:
+      return @"Preparing to make aliases...";
     case GWOperationKindDelete:
       return @"Preparing to delete...";
     case GWOperationKindTrash:
@@ -70,6 +72,8 @@ NSString *GWProgressTitle(GWOperationKind kind, NSArray *names, NSString *destin
         return [NSString stringWithFormat:@"Duplicating %@", item];
       case GWOperationKindLink:
         return [NSString stringWithFormat:@"Linking %@ into %@", item, to];
+      case GWOperationKindAlias:
+        return [NSString stringWithFormat:@"Making an alias of %@", item];
       case GWOperationKindDelete:
         return [NSString stringWithFormat:@"Deleting %@", item];
       case GWOperationKindEmptyTrash:
@@ -97,6 +101,9 @@ NSString *GWProgressTitle(GWOperationKind kind, NSArray *names, NSString *destin
     case GWOperationKindLink:
       return [NSString stringWithFormat:@"Linking %lu of %lu items into %@", (unsigned long)current,
                                         (unsigned long)all, to];
+    case GWOperationKindAlias:
+      return [NSString stringWithFormat:@"Making aliases of %lu of %lu items",
+                                        (unsigned long)current, (unsigned long)all];
     case GWOperationKindDelete:
       return [NSString stringWithFormat:@"Deleting %lu of %lu items", (unsigned long)current,
                                         (unsigned long)all];

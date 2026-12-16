@@ -514,6 +514,11 @@ static BOOL SameDevice(NSString *a, NSString *b)
   if ([[destination stringByStandardizingPath] isEqual:[trash.path stringByStandardizingPath]]) {
     return NSDragOperationMove;
   }
+  if ((modifiers & NSCommandKeyMask) && (modifiers & NSAlternateKeyMask)) {
+    /* Command-Option makes aliases (S-ALIAS-203); Generic tells the drop
+     * apart from a Command link. */
+    return NSDragOperationLink | NSDragOperationGeneric;
+  }
   if (modifiers & NSCommandKeyMask) {
     return NSDragOperationLink;
   }

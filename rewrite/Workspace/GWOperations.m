@@ -100,6 +100,8 @@ static NSString *ActionWord(GWOperationKind kind)
       return @"New Folder";
     case GWOperationKindNewFile:
       return @"New File";
+    case GWOperationKindAlias:
+      return @"Make Alias";
     default:
       return @"";
   }
@@ -218,6 +220,10 @@ static NSArray *RequestsByFolder(GWOperationKind kind, NSArray *paths, NSString 
   GWOperationKind kind = GWOperationKindCopy;
   if (operation & NSDragOperationMove) {
     kind = GWOperationKindMove;
+  }
+  else if ((operation & NSDragOperationLink) && (operation & NSDragOperationGeneric)) {
+    /* The alias drop (S-ALIAS-203) is marked apart from a plain link. */
+    kind = GWOperationKindAlias;
   }
   else if (operation & NSDragOperationLink) {
     kind = GWOperationKindLink;
@@ -645,6 +651,8 @@ static NSString *ProtocolType(GWOperationKind kind)
       return @"newfolder";
     case GWOperationKindNewFile:
       return @"newfile";
+    case GWOperationKindAlias:
+      return @"alias";
   }
   return @"unknown";
 }

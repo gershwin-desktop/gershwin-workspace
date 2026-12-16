@@ -24,7 +24,8 @@ typedef NS_ENUM(NSInteger, GWOperationKind) {
   GWOperationKindEmptyTrash,
   GWOperationKindRename,
   GWOperationKindNewFolder,
-  GWOperationKindNewFile
+  GWOperationKindNewFile,
+  GWOperationKindAlias /* Make Alias and the alias drop (S-ALIAS-201, S-ALIAS-203) */
 };
 
 /* What the test protocol's operations query reports (S-OPS-803).  Pending

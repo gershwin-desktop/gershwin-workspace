@@ -22,6 +22,8 @@ WorkspaceNext_OBJC_FILES += GWInspector.m GWInspectorWindowController.m GWInspec
 # Search, Look Inside, thumbnails and preferences (T-025).
 WorkspaceNext_OBJC_FILES += GWSearchController.m GWThumbnails.m GWLookInsidePanel.m \
 	GWLookInsidePreview.m GWPreferencesWindow.m
+# Make Alias, Show Original and the alias badge (T-026).
+WorkspaceNext_OBJC_FILES += GWAliasCommands.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

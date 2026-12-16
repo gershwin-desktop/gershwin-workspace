@@ -37,7 +37,8 @@ GWCore_HEADER_FILES = \
 	GWMetadataQuery.h \
 	GWThumbnailStore.h \
 	GWLookInsideModel.h \
-	GWPreferencesDescriptions.h
+	GWPreferencesDescriptions.h \
+	GWAlias.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
 

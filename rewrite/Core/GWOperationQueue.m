@@ -258,6 +258,10 @@ static BOOL IsFolder(NSString *path)
       }
     }
   }
+  if (kind == GWOperationKindAlias && !IsFolder(request.destination ?: source)) {
+    return Refuse(error, GWOperationErrorMissingItem, request.destination,
+                  @"the destination folder does not exist");
+  }
   if (kind == GWOperationKindRename && !IsFolder(request.destination)) {
     return Refuse(error, GWOperationErrorMissingItem, request.destination,
                   @"the destination folder does not exist");
@@ -321,6 +325,14 @@ static BOOL IsFolder(NSString *path)
     case GWOperationKindNewFolder:
     case GWOperationKindNewFile:
       [exclusive addObjectsFromArray:items];
+      break;
+    case GWOperationKindAlias:
+      /* Only new names appear: beside the originals nothing else changes,
+       * elsewhere the destination is locked like a link's. */
+      shared = items;
+      if (destination != nil && ![destination isEqual:source]) {
+        [exclusive addObject:destination];
+      }
       break;
   }
   op.exclusivePaths = exclusive;

@@ -1672,3 +1672,136 @@ contract tests:
 - X11 fixtures: a scripted window manager or `xprop`/`xdotool` access to
   properties, strut values and the client list.
 - A Windows build of the stubs.
+
+---
+
+# Part 5. Aliases
+
+Status: draft 1, 2026-12-16 (task T-026).  Written clean room from the
+cards Q-A-0127 to Q-A-0138, `Items/t_Alias.m` and the public descriptions
+of the alias record, the resource fork and the Finder information.
+
+Purpose.  An alias is a small file that leads to another item and still
+finds it after the item was moved.  The aliases written here are the ones
+Finder writes and resolves, and the ones Finder writes are read here; a
+symbolic link counts as an alias wherever the user meets one (Kind, Show
+Original, the badge).  Rule ids are S-ALIAS-NNN: 0xx the file, 1xx
+resolution, 2xx the commands.
+
+## 5.1 The alias file (0xx)
+
+- **S-ALIAS-001** A file is an alias only when its Finder information says
+  so (the alias flag, from the extended attribute or the `._` sidecar) and
+  it is a regular file.  A data fork that looks like a record does not make
+  a file an alias.  Cards: Q-A-0135.  Test: missing (white-box
+  `rewrite/Tests/Core/t_Alias.m`).
+- **S-ALIAS-002** An alias is written as metadata: an empty data fork, the
+  Finder information as the extended attribute `com.apple.FinderInfo` and
+  the resource fork as `com.apple.ResourceFork` (under `user.` on Linux, in
+  the user namespace on FreeBSD).  Where the system or the file system
+  refuses either attribute, both go into a `._` sidecar in AppleDouble form
+  (entry 9 the Finder information, entry 2 the fork) and no attribute is
+  left behind.  Cards: Q-A-0132.  Test: Items/t_Alias.m.
+- **S-ALIAS-003** The Finder information is 32 bytes: type `alis`, creator
+  `MACS`, flags 0x8400 (alias and custom icon), everything else zero, so
+  the has-been-inited bit stays clear and Finder looks at the file itself.
+  Cards: Q-A-0131.  Test: Items/t_Alias.m (type).
+- **S-ALIAS-004** The resource fork holds exactly one resource, type
+  `alis`, id 0, without a name: the record.  The fork has the standard
+  layout: a 16-byte header (data at 256, map behind the data), the
+  resource as a 4-byte length and its bytes, and a map with one type and
+  one reference.  A reader takes the `alis` resource with id 0, else the
+  first `alis` resource.  Cards: Q-A-0130.  Test: Items/t_Alias.m (first
+  resource).
+- **S-ALIAS-005** The record is a version 2 alias record: creator 0, its
+  own length, version 2, kind (0 file, 1 folder), the volume name (at most
+  27 bytes), volume date 0, file system `H+`, drive type 0, the parent's
+  id, the target's name (at most 63 bytes), the target's id, creation date
+  0, type and creator 0, both folder levels 0xFFFF, then 10 reserved bytes
+  and from offset 150 the tags, each a 2-byte tag, a 2-byte length and the
+  bytes padded to even, ended by 0xFFFF and length 0.  The tags are written
+  in the order 0 (parent name), 1 (id path), 2 (colon path, volume name
+  first), 14 (target name in UTF-16), 15 (volume name in UTF-16), 18 (path)
+  and 19 (mount point).  Short names are in the Finder encoding, with a
+  colon in a name written as a slash.  A reader takes version 2 records
+  only, and any tag order.  Cards: Q-A-0127.  Test: Items/t_Alias.m
+  (length, version, tags).
+- **S-ALIAS-006** Tag 18 holds the path relative to the mount point of
+  the volume the target is on: on the startup volume (mount point `/`)
+  without a leading slash, on any other volume with one.  Tag 19 holds the
+  mount point, the topmost folder above the target on the same device.  The
+  absolute path is the mount point joined with tag 18.  The volume name is
+  "System Disk" for `/`, else the mount point's last component.  Cards:
+  Q-A-0128.  Test: Items/t_Alias.m.
+- **S-ALIAS-007** The ids of the target and of its folder are the low 32
+  bits of their inode numbers (on an HFS+ volume the inode is the catalog
+  id itself); tag 1 holds the folder's id and the target's id, both
+  big-endian.  They are zero when the item cannot be examined.  Cards:
+  Q-A-0129.  Test: missing (white-box).
+- **S-ALIAS-008** An alias is named after its original: "name alias" in
+  front of the extension of a file ("report alias.txt"), after the whole
+  name of a folder ("Projects alias"); a name starting with a dot has no
+  extension.  When the name is taken: "name alias 2", "name alias 3" and
+  so on.  Cards: none.  Test: Items/t_Alias.m (the alias next to the
+  original).
+
+## 5.2 Resolution (1xx)
+
+- **S-ALIAS-101** Path first: whatever is at the absolute path of
+  S-ALIAS-006 is the original.  Only when nothing is there and the record
+  holds a target id, the original is searched for: below each surviving
+  folder above the old path, innermost first, at most three levels deep
+  each, never below `/`, never across a mount point, and at most 10000
+  entries in all; a match has the same id and the same kind (folder or
+  not).  Without an id nothing is guessed and the alias is unresolved.
+  Cards: Q-A-0133, Q-A-0134.  Test: missing (white-box).
+- **S-ALIAS-102** The original of a symbolic link is its target, a
+  relative target taken from the link's folder.  For aliases and links
+  alike the original exists or there is none.  Cards: Q-A-0136.  Test:
+  missing (white-box).
+
+## 5.3 Commands (2xx)
+
+- **S-ALIAS-201** File > Make Alias (Command-L), also in the context menu
+  of items, makes one alias per selected item next to the original (named
+  per S-ALIAS-008).  It is enabled with a selection in a folder that can be
+  written.  The aliases are made by the operation engine as one operation
+  of kind "make alias" per folder (S-OPS-311): one item each, no byte
+  progress, titles "Preparing to make aliases...", "Making an alias of
+  "x"", "Making aliases of 2 of 5 items".  An item that fails asks the
+  ordinary error question (S-OPS-109).  Cards: Q-A-0138.  Test:
+  Items/t_Alias.m.
+- **S-ALIAS-202** Make Alias is undoable: "Undo Make Alias of "x"" moves
+  the aliases to the Trash (S-OPS-504) and Redo makes them again under the
+  same names when those are free.  Cards: Q-A-0138.  Test: missing
+  (white-box `rewrite/Tests/Core/t_Alias.m`).
+- **S-ALIAS-203** A drop with Command and Option makes aliases of the
+  dragged items in the destination folder, through the same operation;
+  Command alone keeps making symbolic links (S-CORE-088).  Cards: none.
+  Test: missing.
+- **S-ALIAS-204** Opening an alias opens its original: a folder as a
+  folder (in place in a browsing window, in a window of its own from a
+  spatial one), anything else as the item itself would be opened.  An
+  alias without an original shows the alert "The alias "x" could not be
+  opened, because the original item cannot be found." and nothing else
+  happens.  Cards: none.  Test: missing.
+- **S-ALIAS-205** File > Show Original (Command-R), also in the context
+  menu, is enabled for exactly one selected alias or symbolic link, also
+  when its original is gone, so the command can say so.  It shows the
+  original selected in a window of its folder (the folder's own window, or
+  the browsing window itself); without an original it shows the alert "The
+  original of "x" could not be found.".  Cards: Q-A-0136.  Test: missing.
+- **S-ALIAS-206** The icon of an alias or a symbolic link is the icon its
+  name and kind would have, with a small curved arrow on its lower left
+  corner.  The Info window shows Kind "Alias" and the Original row
+  (S-INSP-102): the resolved path of an alias, empty when it has none.
+  Cards: none.  Test: missing.
+
+## 5.4 Cards covered and left out
+
+Covered: Q-A-0128 to Q-A-0136, Q-A-0138.  Q-A-0127 is covered only for
+the classic record: reading and writing the 10.6 bookmark form is left
+out (decision for a later card).  Left out: Q-A-0137 (Windows calls; the
+rewrite has no Windows build yet) and the alias icon resource (the custom
+icon flag of S-ALIAS-003 is set as Finder expects, but no icon is stored,
+so Finder shows its generic alias icon).

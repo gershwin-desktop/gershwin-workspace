@@ -29,7 +29,8 @@ enum {
   GWFinderFlagLabelMask = 0x000E,
   GWFinderFlagExtensionHidden = 0x0010,
   GWFinderFlagNameLocked = 0x1000,
-  GWFinderFlagInvisible = 0x4000
+  GWFinderFlagInvisible = 0x4000,
+  GWFinderFlagIsAlias = 0x8000
 };
 
 #if defined(__linux__)
@@ -98,6 +99,7 @@ static const char *const GWFinderInfoName = "user.com.apple.FinderInfo";
   struct stat _stat;
   NSDate *_creationDate;
   BOOL _finderInfoLoaded;
+  BOOL _isAlias;
   GWLabel _label;
   BOOL _nameLocked;
   BOOL _extensionHidden;
@@ -268,8 +270,18 @@ static const char *const GWFinderInfoName = "user.com.apple.FinderInfo";
     _nameLocked = (flags & GWFinderFlagNameLocked) != 0;
     _extensionHidden = (flags & GWFinderFlagExtensionHidden) != 0;
     _invisible = (flags & GWFinderFlagInvisible) != 0;
+    _isAlias = _kind == GWItemKindFile && (flags & GWFinderFlagIsAlias) != 0;
   }
 #endif
+}
+
+- (BOOL)isAlias
+{
+  if (_kind == GWItemKindSymbolicLink) {
+    return YES;
+  }
+  [self loadFinderInfo];
+  return _isAlias;
 }
 
 - (GWLabel)label

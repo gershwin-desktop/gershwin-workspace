@@ -4,6 +4,7 @@
  */
 
 #import "GWIconLayout.h"
+#import "GWAliasCommands.h"
 #import "GWItemCollectionController.h"
 #import "GWThumbnails.h"
 
@@ -18,6 +19,10 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
   NSImage *thumbnail = GWThumbnailForItem(item, size);
   if (thumbnail != nil) {
     return thumbnail;
+  }
+  if (![item conformsToProtocol:@protocol(GWItemPicture)] && item.isAlias) {
+    /* Aliases and links wear the arrow (S-ALIAS-206). */
+    return GWAliasIconForItem(item, size);
   }
   static NSMutableDictionary *cache;
   if (cache == nil) {
