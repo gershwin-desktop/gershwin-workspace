@@ -1,0 +1,141 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* t_FolderModel.m - how a folder window orders and follows its folder:
+ * Sort By and Clean Up By orders (Q-A-0139), a vanished folder closes its
+ * window (Q-A-0316) and a change inside an entry that adds or removes no
+ * name still reaches the display (Q-A-0317). */
+
+#import <Foundation/Foundation.h>
+#import "Testing.h"
+#import "WTPClient.h"
+#import "WTPExpect.h"
+#import "ItemsSupport.h"
+#if defined(__linux__)
+#import <sys/xattr.h>
+#endif
+
+static NSFileManager *fm;
+
+static void arrange(WTPClient *client, NSNumber *win, NSString *menu)
+{
+  [client.app performMenuItem: menu];
+  [client waitUntilIdle: 20.0];
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  WTPClient *client;
+
+  fm = [NSFileManager defaultManager];
+  START_SET("Items: folder model")
+    NSString *root;
+    NSNumber *win;
+    NSArray *got, *want;
+    NSUInteger i;
+    /* name, size, day of January 2020 */
+    const char *spec[5][3] = {{"b.txt", "1", "1"}, {"a.png", "2920", "2"}, {"c.zip", "839", "3"},
+                              {"d.txt", "3758", "4"}, {"e.dat", "1677", "5"}};
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+
+    root = ItemsTempRoot(@"order");
+    for (i = 0; i < 5; i++)
+      {
+        NSString *p = [root stringByAppendingPathComponent: [NSString stringWithUTF8String: spec[i][0]]];
+        NSDateComponents *dc = [[[NSDateComponents alloc] init] autorelease];
+        NSCalendar *cal = [[[NSCalendar alloc] initWithCalendarIdentifier: NSGregorianCalendar] autorelease];
+
+        [[NSMutableData dataWithLength: (NSUInteger)atoi(spec[i][1])] writeToFile: p atomically: NO];
+        [dc setYear: 2020];
+        [dc setMonth: 1];
+        [dc setDay: atoi(spec[i][2])];
+        [dc setHour: 12];
+        [fm setAttributes: [NSDictionary dictionaryWithObject: [cal dateFromComponents: dc] forKey: NSFileModificationDate]
+             ofItemAtPath: p error: NULL];
+      }
+    [fm createDirectoryAtPath: [root stringByAppendingPathComponent: @"dir"] withIntermediateDirectories: NO attributes: nil error: NULL];
+    win = ItemsOpen(client, root);
+    PASS(win != nil, "the fixture folder opens")
+
+    arrange(client, win, @"View > Sort By > Name");
+    got = ItemsNames(client, win);
+    want = [NSArray arrayWithObjects: @"a.png", @"b.txt", @"c.zip", @"d.txt", @"dir", @"e.dat", nil];
+    PASS([got isEqual: want], "Q-A-0139 Sort By Name is alphabetical with folders taking no precedence (%s)", WTPStr(got))
+
+    arrange(client, win, @"View > Sort By > Kind");
+    got = ItemsNames(client, win);
+    PASS([got indexOfObject: @"d.txt"] == [got indexOfObject: @"b.txt"] + 1,
+         "Q-A-0139 Sort By Kind keeps items of one kind together, by name within it (%s)", WTPStr(got))
+
+    arrange(client, win, @"View > Sort By > Date Modified");
+    got = ItemsNames(client, win);
+    want = [NSArray arrayWithObjects: @"dir", @"e.dat", @"d.txt", @"c.zip", @"a.png", @"b.txt", nil];
+    PASS([got isEqual: want], "Q-A-0139 Sort By Date Modified is newest first (%s)", WTPStr(got))
+
+    arrange(client, win, @"View > Sort By > Size");
+    got = ItemsNames(client, win);
+    want = [NSArray arrayWithObjects: @"dir", @"b.txt", @"c.zip", @"e.dat", @"a.png", @"d.txt", nil];
+    WTP_PASS_FIXED([got isEqual: want], "Q-A-0139", "Sort By Size is smallest first with folders ahead (%s)", WTPStr(got));
+
+    /* Labels: unlabelled items first, then by the label's name, not its number. */
+    [client.app selectItems: [NSArray arrayWithObject: @"a.png"] inWindow: win];
+    [client waitUntilIdle: 20.0];
+    [client.app performMenuItem: @"File > Label > Red"];
+    [client.app selectItems: [NSArray arrayWithObject: @"b.txt"] inWindow: win];
+    [client waitUntilIdle: 20.0];
+    [client.app performMenuItem: @"File > Label > Green"];
+    [client.app selectItems: [NSArray arrayWithObject: @"c.zip"] inWindow: win];
+    [client waitUntilIdle: 20.0];
+    [client.app performMenuItem: @"File > Label > Blue"];
+    [client waitUntilIdle: 20.0];
+    arrange(client, win, @"View > Clean Up By > Label");
+    got = ItemsNames(client, win);
+    want = [NSArray arrayWithObjects: @"d.txt", @"dir", @"e.dat", @"c.zip", @"b.txt", @"a.png", nil];
+    PASS([got isEqual: want], "Q-A-0139 Clean Up By Label puts unlabelled first, then Blue, Green, Red (%s)", WTPStr(got))
+    ItemsClose(client, win);
+    [fm removeItemAtPath: root error: NULL];
+
+    /* Q-A-0316: the watched folder vanishes. */
+    root = ItemsTempRoot(@"vanish");
+    ItemsMakeFiles(root, 2);
+    win = ItemsOpen(client, root);
+    PASS(win != nil, "a folder window is open on the folder about to vanish")
+    [fm removeItemAtPath: root error: NULL];
+    PASS(ITEMS_WAIT([client windowForPath: root] == nil, 10.0),
+         "Q-A-0316 the window of a folder that no longer exists closes")
+    [client waitUntilIdle: 20.0];
+
+#if defined(__linux__)
+    /* Q-A-0317: nothing appears or vanishes, something inside an entry changes. */
+    root = ItemsTempRoot(@"inside");
+    ItemsMakeFiles(root, 3);
+    win = ItemsOpen(client, root);
+    {
+      unsigned char info[32];
+      NSString *p = [root stringByAppendingPathComponent: @"f001.txt"];
+
+      memset(info, 0, sizeof info);
+      info[9] = 0x0c; /* the Red label */
+      PASS([[[ItemsItem(client, @"f001.txt", win) objectForKey: WTPItemLabel] description] isEqual: @"0"],
+           "f001.txt starts without a label")
+      PASS(setxattr([p fileSystemRepresentation], "user.com.apple.FinderInfo", info, sizeof info, 0) == 0,
+           "the label is set from outside the application")
+      WTP_PASS_FIXED(ITEMS_WAIT([[ItemsItem(client, @"f001.txt", win) objectForKey: WTPItemLabel] intValue] != 0, 8.0),
+                     "Q-A-0317", "a change inside an entry (no name added or removed) reaches the display");
+    }
+    ItemsClose(client, win);
+    [fm removeItemAtPath: root error: NULL];
+#endif
+  END_SET("Items: folder model")
+
+  [pool release];
+  return 0;
+}
