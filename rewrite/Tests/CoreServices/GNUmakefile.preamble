@@ -11,3 +11,6 @@ ADDITIONAL_INCLUDE_DIRS += -I../../CoreServices
 ADDITIONAL_LIB_DIRS += -L$(FRAMEWORK_DIR)
 ADDITIONAL_TOOL_LIBS += -lGWCoreServices
 ADDITIONAL_LDFLAGS += -Wl,-rpath,$(FRAMEWORK_DIR)
+
+# The tree's headers before installed ones.
+include ../../LocalHeaders.make

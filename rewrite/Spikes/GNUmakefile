@@ -7,6 +7,7 @@
 
 PACKAGE_NAME = workspace-next-spikes
 include $(GNUSTEP_MAKEFILES)/common.make
+include ../LocalHeaders.make
 
 TOOL_NAME = OutlineSpike BrowserSpike
 

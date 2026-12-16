@@ -24,3 +24,6 @@ ADDITIONAL_INCLUDE_DIRS += -I../../../Tests/Contract/Items
 # The built framework must win over an installed GWCore, whose directory
 # gnustep-make puts on the link line before ADDITIONAL_LIB_DIRS.
 ADDITIONAL_LDFLAGS += -L$(FRAMEWORK_DIR)
+
+# The tree's headers before installed ones.
+include ../../LocalHeaders.make

@@ -23,3 +23,6 @@ ADDITIONAL_TOOL_LIBS += $(X11_LIBS)
 # The built framework must win over an installed GWPlatform, whose
 # directory gnustep-make puts on the link line before ADDITIONAL_LIB_DIRS.
 ADDITIONAL_LDFLAGS += -L$(FRAMEWORK_DIR)
+
+# The tree's headers before installed ones.
+include ../../LocalHeaders.make

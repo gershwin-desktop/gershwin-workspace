@@ -7,6 +7,7 @@
 
 PACKAGE_NAME = workspace-next
 include $(GNUSTEP_MAKEFILES)/common.make
+include ../LocalHeaders.make
 GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 
 APP_NAME = WorkspaceNext
