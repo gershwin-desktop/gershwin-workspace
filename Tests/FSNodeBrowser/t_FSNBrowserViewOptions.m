@@ -351,8 +351,8 @@ main(void)
   PASS_EQUAL (namesOf (col0), NAMES (@"big.bin", @"dir", @"mid.txt", @"pic.png", @"small.rtf"),
               "MI-CLM-47 by name: A to Z, folders not first");
   [browser setArrangement: FSNIconsArrangeSize];
-  PASS_EQUAL (namesOf (col0), NAMES (@"dir", @"pic.png", @"small.rtf", @"mid.txt", @"big.bin"),
-              "MI-CLM-48 by size: folders first, then smallest first");
+  PASS_EQUAL (namesOf (col0), NAMES (@"dir", @"big.bin", @"mid.txt", @"small.rtf", @"pic.png"),
+              "MI-CLM-48 by size: folders first, then largest first");
   [browser setArrangement: FSNIconsArrangeDateModified];
   PASS_EQUAL (namesOf (col0), NAMES (@"mid.txt", @"small.rtf", @"dir", @"big.bin", @"pic.png"),
               "MI-CLM-49 by date modified: newest first");
@@ -377,7 +377,7 @@ main(void)
   [browser setArrangement: FSNIconsArrangeSize];
   [fm createDirectoryAtPath: [root stringByAppendingPathComponent: @"aaa"] attributes: nil];
   [browser addCellsWithNames: NAMES (@"aaa") inColumnWithPath: root];
-  PASS_EQUAL ([namesOf (col0) subarrayWithRange: NSMakeRange (0, 3)], NAMES (@"aaa", @"dir", @"pic.png"),
+  PASS_EQUAL ([namesOf (col0) subarrayWithRange: NSMakeRange (0, 3)], NAMES (@"aaa", @"dir", @"big.bin"),
               "MI-CLM-52 an item that appears takes its place in the arrangement");
   [fm removeFileAtPath: [root stringByAppendingPathComponent: @"aaa"] handler: nil];
   [browser removeCellsWithNames: NAMES (@"aaa") inColumnWithPath: root];

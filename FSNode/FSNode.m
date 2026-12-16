@@ -1295,8 +1295,26 @@ static NSString *shownNameForSorting(FSNode *node)
 
 - (NSComparisonResult)compareAccordingToSize:(FSNode *)aNode
 {
-  unsigned long long fs1 = [self fileSize];  
-  unsigned long long fs2 = [aNode fileSize];  
+  BOOL dir1 = [self isDirectory];
+  BOOL dir2 = [aNode isDirectory];
+  unsigned long long fs1, fs2;
+
+  /* Folders come first: their own size says nothing about their contents. */
+  if (dir1 != dir2)
+    {
+      return dir1 ? NSOrderedAscending : NSOrderedDescending;
+    }
+  if (dir1)
+    {
+      return NSOrderedSame;
+    }
+  /* Then the largest file first. */
+  fs1 = [self fileSize];
+  fs2 = [aNode fileSize];
+  if (fs1 == fs2)
+    {
+      return NSOrderedSame;
+    }
   return (fs1 > fs2) ? NSOrderedAscending : NSOrderedDescending;
 }
 

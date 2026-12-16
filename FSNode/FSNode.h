@@ -259,6 +259,7 @@
 
 - (NSComparisonResult)compareAccordingToCrDate:(FSNode *)aNode;
 
+/* Folders first, then the largest file first; equal sizes compare same. */
 - (NSComparisonResult)compareAccordingToSize:(FSNode *)aNode;
 
 - (NSComparisonResult)compareAccordingToOwner:(FSNode *)aNode;
