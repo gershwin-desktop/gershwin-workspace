@@ -303,6 +303,24 @@ int main(void)
          "renaming a watched root reports RootChanged")
     EndStream(ms);
 
+    /* A folder another process still holds open is reported when it is
+     * removed, not when the last holder lets go. */
+    NSString *held = [folder stringByAppendingPathComponent:@"held"];
+    [fm createDirectoryAtPath:held withIntermediateDirectories:NO attributes:nil error:NULL];
+    int holder = open([held fileSystemRepresentation], O_RDONLY);
+    Recorder *h = [[Recorder alloc] init];
+    FSEventStreamRef hs = MakeStream(
+        h, @[ held ], 0.1, kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagWatchRoot);
+    StartStream(hs);
+    [fm removeItemAtPath:held error:NULL];
+    SpinForCall(h, 3);
+    PASS(([h flagsFor:held] & kFSEventStreamEventFlagRootChanged) != 0,
+         "removing a watched root that is held open reports RootChanged")
+    EndStream(hs);
+    if (holder >= 0) {
+      close(holder);
+    }
+
     NSString *quiet = [folder stringByAppendingPathComponent:@"quiet"];
     [fm createDirectoryAtPath:quiet withIntermediateDirectories:NO attributes:nil error:NULL];
     Recorder *u = [[Recorder alloc] init];

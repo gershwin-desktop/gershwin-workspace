@@ -24,6 +24,7 @@
   BOOL _watchRoot;
   NSArray *_roots;
   NSMutableDictionary *_paths;    /* watch descriptor -> directory path */
+  NSMutableDictionary *_parents;  /* watch descriptor -> roots it is the parent of */
   NSMutableArray *_startupLosses; /* directories that could not be watched */
 }
 
@@ -41,6 +42,7 @@
   _watchRoot = watchRoot;
   _roots = [paths copy];
   _paths = [[NSMutableDictionary alloc] init];
+  _parents = [[NSMutableDictionary alloc] init];
   _startupLosses = [[NSMutableArray alloc] init];
   for (NSString *root in _roots) {
     if (![self addTree:root top:YES]) {
@@ -48,7 +50,35 @@
       return nil;
     }
   }
+  if (_watchRoot) {
+    for (NSString *root in _roots) {
+      [self watchParentOf:root];
+    }
+  }
   return self;
+}
+
+/* The watch of a directory reports its deletion only once the last
+ * process holding it open (a descriptor, a working directory) lets go, so
+ * the parent reports a root's removal as it happens. */
+- (void)watchParentOf:(NSString *)root
+{
+  NSString *parent = [root stringByDeletingLastPathComponent];
+  if ([parent length] == 0 || [parent isEqualToString:root]) {
+    return;
+  }
+  /* IN_MASK_ADD keeps a tree watch on the same directory intact. */
+  int wd = inotify_add_watch(_fd, [parent fileSystemRepresentation],
+                             IN_DELETE | IN_MOVED_FROM | IN_ONLYDIR | IN_MASK_ADD);
+  if (wd < 0) {
+    return;
+  }
+  NSMutableArray *roots = [_parents objectForKey:@(wd)];
+  if (roots == nil) {
+    roots = [NSMutableArray array];
+    [_parents setObject:roots forKey:@(wd)];
+  }
+  [roots addObject:root];
 }
 
 - (void)dealloc
@@ -68,6 +98,7 @@
     _fd = -1;
   }
   [_paths removeAllObjects];
+  [_parents removeAllObjects];
 }
 
 /* Watches path and, for a recursive stream, every directory below it.  A
@@ -146,9 +177,21 @@
     }
     return;
   }
+  NSArray *children = [_parents objectForKey:@(event->wd)];
+  if (children != nil && event->len > 0 && (event->mask & (IN_DELETE | IN_MOVED_FROM))) {
+    NSString *name = @(event->name);
+    for (NSString *root in children) {
+      if ([[root lastPathComponent] isEqualToString:name]) {
+        emit(root, kFSEventStreamEventFlagRootChanged);
+      }
+    }
+  }
   NSString *directory = [_paths objectForKey:@(event->wd)];
   if (directory == nil || (event->mask & IN_IGNORED)) {
     [_paths removeObjectForKey:@(event->wd)];
+    if (event->mask & IN_IGNORED) {
+      [_parents removeObjectForKey:@(event->wd)];
+    }
     return;
   }
   if (event->mask & (IN_DELETE_SELF | IN_MOVE_SELF | IN_UNMOUNT)) {
