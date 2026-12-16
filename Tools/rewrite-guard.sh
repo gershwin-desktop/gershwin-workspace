@@ -31,8 +31,15 @@ whitelisted() { grep -qxF "$1" rewrite/REUSE.txt; }
 # The frameworks and libraries of the inherited tree.
 inherited='FSNode|Operation|Inspector|DBKit|GWMetadata|GSMetadata|DSStore|Workspace'
 
-sources=$(find rewrite -type f \( -name '*.m' -o -name '*.h' -o -name '*.c' \
-  -o -name 'GNUmakefile*' -o -name '*.sh' -o -name '*.py' \) | sort)
+# Build outputs are skipped, and so is the GNUmakefile gnustep-tests writes
+# into every suite directory (the one next to a TestInfo marker).
+sources=$(find rewrite \( -name obj -o -name derived_src -o -name '*.framework' -o -name '*.app' \) \
+  -prune -o -type f \( -name '*.m' -o -name '*.h' -o -name '*.c' \
+  -o -name 'GNUmakefile*' -o -name '*.sh' -o -name '*.py' \) -print | sort |
+  while read -r f; do
+    case $f in */GNUmakefile) [ -e "$(dirname "$f")/TestInfo" ] && continue ;; esac
+    echo "$f"
+  done)
 
 for f in $sources; do
   head -n 12 "$f" | grep -q 'SPDX-License-Identifier:.*BSD-2-Clause' ||
