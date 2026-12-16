@@ -157,14 +157,36 @@ for discovery: the window opens at once and fills as servers are found.
 ## 1.4 Mounting and unmounting (3xx)
 
 - **S-NET-301** Tools per protocol, each run without a shell, its arguments
-  as separate words: SFTP through `sshfs`; SMB and WebDAV through `gio mount`
-  (gvfs), whose share then appears under its FUSE folder, found with
-  `gio info`.  The mount runs off the main thread; the window opens on the
-  share only after a real mount.  Gap: SMB without gvfs (smbnetfs, or the
-  BSDs' `mount_smbfs`, which needs root) and WebDAV through davfs2 (needs an
-  fstab entry) are not offered; the message names gvfs as the missing
-  program.  Cards: Q-B-0062, Q-B-0223.  Test: missing (white-box
+  as separate words: SFTP through `sshfs`, SMB through `smbnetfs`; both are
+  FUSE file systems run as the user, so no root is needed.  No GNOME, GLib
+  or GTK program or library is used (no gvfs, no `gio`); WebDAV servers are
+  listed but not mounted, as in the old application.  The mount runs off
+  the main thread; the window opens on the share only after a real mount.
+  A missing tool fails the attempt with a message naming it ("smbnetfs is
+  needed to connect to SMB servers, and it is not installed.").  Cards:
+  Q-B-0062, Q-B-0223.  Test: missing (white-box
   `rewrite/Tests/Platform/t_Network.m`: the commands).
+- **S-NET-308** An SMB mount: smbnetfs is started in the foreground
+  (`smbnetfs -f MOUNTPOINT`), so its process is the mount and ending it is
+  the unmount.  Its configuration is written to a private folder made for
+  this mount only (mode 0700, the files 0600), which the tool is given as
+  its home: an empty `.smb/smb.conf`, and `.smb/smbnetfs.conf` with no
+  debug output, an 8 s SMB timeout, hidden `$` shares, one `auth` line
+  (server, user, password, each in double quotes) and one `host` line for
+  the server.  A user name written `DOMAIN\user` is passed as
+  `DOMAIN/user`; an empty user name is the guest.  A server, user or
+  password containing a double quote or a line break is refused with "The
+  user name or password contains a character that cannot be passed to
+  smbnetfs.", never escaped by guesswork.  The mount counts as up when the
+  mount folder's device differs from its parent's (checked every 0.25 s
+  within the deadline of S-NET-307); then the server's folder
+  (`MOUNTPOINT/SERVER`) is listed once, and a listing that fails ends the
+  attempt with "Could not connect to SERVER.  Check the user name and
+  password."  The share the user chose opens as
+  `MOUNTPOINT/SERVER/SHARE`.  On any failure the tool is ended and the
+  private folder and the mount folder are removed; on unmount the private
+  folder is removed as well.  Cards: Q-C-0228.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`).
 - **S-NET-302** sshfs mounts go to a folder named after the server and the
   path, under `Volumes` in the application's per-user temporary folder,
   created on demand.  A folder name in use gets a number.  Cards: none.
@@ -182,7 +204,8 @@ for discovery: the window opens at once and fills as servers are found.
   `rewrite/Tests/Platform/t_Network.m`).
 - **S-NET-305** Unmounting a share follows S-PLAT-606 and S-PLAT-608: it is a
   user unmount (no removal alert), the viewers showing it close, a FUSE
-  share is unmounted as the user, a gvfs share with `gio mount -u`.  The
+  share is unmounted as the user (an smbnetfs share by ending its process,
+  S-NET-308).  The
   mount folder the application made is removed afterwards with rmdir only,
   which refuses a folder that is not empty and never lists it (a listing of
   a mount that is still there could hang).  Cards: Q-C-0225, Q-C-0226,
@@ -210,11 +233,12 @@ for discovery: the window opens at once and fills as servers are found.
   algorithms the SSH configuration deems safe are offered (no option weakens
   them).  Cards: Q-C-0230.  Test: missing (white-box
   `rewrite/Tests/Platform/t_Network.m`: the arguments).
-- **S-NET-402** SMB and WebDAV try without credentials first (SMB as guest);
-  when refused, a panel asks for name and password (SMB adds a "Guest"
-  choice).  The password reaches the tool on its standard input, never on
-  its command line, where other users could read it.  Decision: passwords
-  are not stored; a keyring is left to a later card.  Cards: none.  Test:
+- **S-NET-402** SMB tries without credentials first (as guest); when
+  refused, a panel asks for name and password with a "Guest" choice.  A
+  password never appears on a command line, where other users could read
+  it: sshfs reads it on its standard input, smbnetfs from its private
+  configuration (S-NET-308).  Decision: passwords are not stored, and no
+  desktop keyring service (GNOME Keyring, libsecret, KWallet) is used.  Cards: none.  Test:
   missing (white-box `rewrite/Tests/Platform/t_Network.m`).
 - **S-NET-403** Cancel in the credentials panel ends the attempt quietly.
   Cards: none.  Test: missing.
@@ -371,5 +395,6 @@ versus parser) is an implementation choice; the parse results are pinned.
 
 Open questions:
 
-1. A keyring for network passwords (S-NET-402).
-2. SMB without gvfs, and davfs2 (S-NET-301).
+1. Decided on 2026-12-16: nothing GNOME, GLib or GTK is used.  SMB goes
+   through smbnetfs (S-NET-308), WebDAV is not mounted, passwords are not
+   kept in a keyring (S-NET-402).

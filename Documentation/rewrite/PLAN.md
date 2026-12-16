@@ -405,6 +405,11 @@ worse than the old app by more than 5% in any scenario before parity.
 
 ## 7. Target architecture (how under 50% is reached)
 
+No dependency on GNOME, GLib or GTK, at build or at run time: no gvfs or
+`gio`, no libsecret or GNOME Keyring, no GIO-based helpers.  Where a
+desktop service is needed, a plain tool (FUSE file systems such as sshfs
+and smbnetfs) or a freedesktop D-Bus interface is used instead.
+
 The principles: one model, many thin presentations; declarative commands;
 one platform layer; reuse our proven pieces.
 

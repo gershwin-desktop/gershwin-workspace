@@ -1493,9 +1493,8 @@ shape.
   In the rewrite an image is an `iso`, `img`, `dmg`, `squashfs` or `sqfs`
   file opened from a viewer or the desktop.  The tools, tried in this order
   where installed: `fuseiso` for ISO and IMG, `darling-dmg` then
-  `apfs-fuse` for DMG, `squashfuse` for squashfs; then, on Linux and for
-  anything but DMG, `udisksctl loop-setup --no-user-interaction -r -f`, whose
-  loop device is mounted by the system.  A FUSE tool mounts on a folder
+  `apfs-fuse` for DMG, `squashfuse` for squashfs.  No GLib-based service
+  (udisks) is used (PLAN section 7).  A FUSE tool mounts on a folder
   named after the image in `gershwin-images` under `$XDG_RUNTIME_DIR` (else
   `~/.cache`); the mount is waited for ten times 0.3 seconds.  Unmounting
   goes through the volume's Eject like any FUSE volume (S-PLAT-606).  The
