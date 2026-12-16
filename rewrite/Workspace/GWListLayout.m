@@ -6,13 +6,30 @@
 #import "GWListLayout.h"
 #import "GWItemCollectionController.h"
 #import "GWOperations.h"
+#import <GNUstepGUI/GSTheme.h>
 
 static const CGFloat DragThreshold = 3;
 static const CGFloat CellPad = 4;
 /* Each level of an expanded folder moves the name column's content right
  * by one indent; the triangle sits left of the icon (S-VIEW-124). */
 static const CGFloat Indent = 16;
-static const CGFloat TriangleWidth = 12;
+/* The triangle's target reaches from 4 points in to the icon; the
+ * triangle is drawn in its middle. */
+static const CGFloat TriangleX = 4;
+static const CGFloat TriangleWidth = 20;
+/* Cell metrics of S-VIEW-127: the name's icon and text, the inset of the
+ * other columns' text and the right inset of the size. */
+static const CGFloat NameIconX = 27;
+static const CGFloat NameTextGap = 7;
+static const CGFloat TextInset = 14;
+static const CGFloat SizeRightInset = 13;
+static const CGFloat HeaderHeight = 17;
+static const CGFloat SortArrowRightInset = 5;
+/* The titles sit a point left of their cells' text (Name two), and
+ * Size's ends four points earlier. */
+static const CGFloat TitleShift = 1;
+static const CGFloat NameTitleShift = 2;
+static const CGFloat SizeTitleRightInset = 4;
 
 /* Store name, title, default width, default ascending (S-VIEW-101, S-VIEW-109). */
 static NSArray *ColumnTable(void)
@@ -20,11 +37,13 @@ static NSArray *ColumnTable(void)
   static NSArray *table;
   if (table == nil) {
     table = @[
-      @[ @"name", @"Name", @240, @YES ], @[ @"dateModified", @"Date Modified", @150, @NO ],
-      @[ @"dateCreated", @"Date Created", @150, @NO ], @[ @"size", @"Size", @80, @NO ],
-      @[ @"kind", @"Kind", @120, @YES ], @[ @"label", @"Label", @80, @YES ],
+      @[ @"name", @"Name", @201, @YES ], @[ @"dateModified", @"Date Modified", @126, @NO ],
+      @[ @"dateCreated", @"Date Created", @126, @NO ], @[ @"size", @"Size", @90, @NO ],
+      @[ @"kind", @"Kind", @101, @YES ],
+      /* No Finder name: the comment, blank when none (S-VIEW-101). */
+      @[ @"description", @"Description", @100, @YES ], @[ @"label", @"Label", @80, @YES ],
       @[ @"version", @"Version", @80, @YES ], @[ @"comments", @"Comments", @200, @YES ],
-      @[ @"dateLastOpened", @"Date Last Opened", @150, @NO ],
+      @[ @"dateLastOpened", @"Date Last Opened", @126, @NO ],
       /* Search results only: the folder that holds the item (S-SRCH-400). */
       @[ @"where", @"Where", @200, @YES ]
     ];
@@ -73,13 +92,75 @@ static NSString *LabelName(GWLabel label)
   return [names objectAtIndex:label & 7];
 }
 
+@interface GWListLayout ()
+- (void)drawHeaderInView:(NSView *)header dirty:(NSRect)dirty;
+- (void)headerMouseDown:(NSEvent *)event inView:(NSView *)header;
+@end
+
+/* The column titles live in the scroll view's header, so the vertical
+ * scroller starts below them as in a table (S-VIEW-127). */
+@interface GWListHeaderView : NSView
+@property (nonatomic, weak) GWListLayout *list;
+@end
+
+@implementation GWListHeaderView
+
+- (BOOL)isFlipped
+{
+  return YES;
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+  [_list drawHeaderInView:self dirty:dirty];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  [_list headerMouseDown:event inView:self];
+}
+
+@end
+
+/* The square right of the header, above the vertical scroller. */
+@interface GWListCornerView : NSView
+@end
+
+@implementation GWListCornerView
+
+- (BOOL)isFlipped
+{
+  return YES;
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+  [[GSTheme theme] drawTableCornerView:self withClip:dirty];
+}
+
+@end
+
+/* Draws text in rect, against its right edge when right is set. */
+static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *attributes)
+{
+  if (right) {
+    CGFloat width = ceil([text sizeWithAttributes:attributes].width);
+    rect.origin.x = MAX(NSMinX(rect), NSMaxX(rect) - width);
+    rect.size.width = MIN(NSWidth(rect), width);
+  }
+  [text drawInRect:rect withAttributes:attributes];
+}
+
 @implementation GWListLayout {
   NSArray *_rows;
   NSArray *_levels;                  /* NSNumber per row */
   NSDictionary *_rowIndex;           /* GWItemIdentity -> NSNumber */
   NSMutableSet *_expanded;           /* paths of expanded folders */
   NSMutableDictionary *_childModels; /* path -> GWFolderModel, observed */
-  NSArray *_shownColumns; /* of names */
+  NSArray *_shownColumns;            /* of names */
+  NSMutableDictionary *_comments;    /* path -> comment, read when first shown */
+  GWListHeaderView *_header;
+  GWListCornerView *_corner;
   NSRect _band;
   NSPoint _pressPoint;
   BOOL _pressOnItem;
@@ -101,6 +182,11 @@ static NSString *LabelName(GWLabel label)
     _childModels = [NSMutableDictionary dictionary];
     _sortColumn = @"name";
     _columns = @{};
+    _comments = [NSMutableDictionary dictionary];
+    _header = [[GWListHeaderView alloc] initWithFrame:NSMakeRect(0, 0, 0, HeaderHeight)];
+    _header.list = self;
+    _corner = [[GWListCornerView alloc]
+        initWithFrame:NSMakeRect(0, 0, [NSScroller scrollerWidth], HeaderHeight)];
     [self registerForDraggedTypes:[GWItemCollectionController dropTypes]];
   }
   return self;
@@ -138,6 +224,18 @@ static NSString *LabelName(GWLabel label)
   return YES;
 }
 
+/* NSScrollView puts these in its header and corner for a document that
+ * has them. */
+- (NSView *)headerView
+{
+  return _header;
+}
+
+- (NSView *)cornerView
+{
+  return _corner;
+}
+
 #pragma mark - Columns
 
 - (NSDictionary *)settingsOf:(NSString *)name
@@ -150,19 +248,44 @@ static NSString *LabelName(GWLabel label)
   if ([name isEqualToString:@"name"]) {
     return YES;
   }
-  NSDictionary *settings = [self settingsOf:name];
-  if (settings != nil) {
-    return [[settings objectForKey:@"visible"] boolValue];
+  /* A column may carry only its direction, after a sort. */
+  NSNumber *visible = [[self settingsOf:name] objectForKey:@"visible"];
+  if (visible != nil) {
+    return [visible boolValue];
   }
-  /* Finder's default set (S-VIEW-105). */
-  return [@[ @"dateModified", @"size", @"kind" ] containsObject:name];
+  /* The default set (S-VIEW-105). */
+  return [@[ @"dateModified", @"size", @"kind", @"description" ] containsObject:name];
 }
 
-- (CGFloat)widthOf:(NSString *)name
+- (CGFloat)storedWidthOf:(NSString *)name
 {
   NSNumber *width = [[self settingsOf:name] objectForKey:@"width"];
   return width != nil ? MAX(40, [width doubleValue])
                       : [[ColumnRow(name) objectAtIndex:2] doubleValue];
+}
+
+/* The last column shown takes the room left (S-VIEW-105). */
+- (CGFloat)widthOf:(NSString *)name
+{
+  CGFloat width = [self storedWidthOf:name];
+  if ([name isEqualToString:[_shownColumns lastObject]]) {
+    width = MAX(width, NSWidth([self bounds]) - [self xOfColumn:name]);
+  }
+  return width;
+}
+
+/* A column with no stored place follows the stored ones in table order. */
+- (NSInteger)indexOf:(NSString *)name
+{
+  NSNumber *index = [[self settingsOf:name] objectForKey:@"index"];
+  return index != nil ? [index integerValue]
+                      : 1000 + (NSInteger)[ColumnTable() indexOfObject:ColumnRow(name)];
+}
+
+- (NSComparisonResult)placeOf:(NSString *)a comparedTo:(NSString *)b
+{
+  NSInteger ia = [self indexOf:a], ib = [self indexOf:b];
+  return ia < ib ? NSOrderedAscending : (ia > ib ? NSOrderedDescending : NSOrderedSame);
 }
 
 - (BOOL)ascendingOf:(NSString *)name
@@ -184,9 +307,7 @@ static NSString *LabelName(GWLabel label)
     if ([a isEqualToString:@"name"] || [b isEqualToString:@"name"]) {
       return [a isEqualToString:@"name"] ? NSOrderedAscending : NSOrderedDescending;
     }
-    NSInteger ia = [[[self settingsOf:a] objectForKey:@"index"] integerValue];
-    NSInteger ib = [[[self settingsOf:b] objectForKey:@"index"] integerValue];
-    return ia < ib ? NSOrderedAscending : (ia > ib ? NSOrderedDescending : NSOrderedSame);
+    return [self placeOf:a comparedTo:b];
   }];
   return names;
 }
@@ -213,17 +334,37 @@ static NSString *LabelName(GWLabel label)
   [_delegate listLayoutDidChangeSort:self];
 }
 
+- (NSDictionary *)effectiveColumns
+{
+  NSMutableArray *names = [NSMutableArray array];
+  for (NSArray *row in ColumnTable()) {
+    /* Where belongs to search results only (S-SRCH-400). */
+    if (![[row objectAtIndex:0] isEqualToString:@"where"]) {
+      [names addObject:[row objectAtIndex:0]];
+    }
+  }
+  [names sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+    return [self placeOf:a comparedTo:b];
+  }];
+  NSMutableDictionary *columns = [_columns mutableCopy];
+  [names enumerateObjectsUsingBlock:^(NSString *name, NSUInteger i, BOOL *stop) {
+    NSMutableDictionary *settings =
+        [[self settingsOf:name] mutableCopy] ?: [NSMutableDictionary dictionary];
+    [settings setObject:@(i) forKey:@"index"];
+    [settings setObject:@([self storedWidthOf:name]) forKey:@"width"];
+    [settings setObject:@([self isVisible:name]) forKey:@"visible"];
+    [settings setObject:@([self ascendingOf:name]) forKey:@"ascending"];
+    [columns setObject:settings forKey:name];
+  }];
+  return columns;
+}
+
 #pragma mark - Metrics
 
 - (CGFloat)rowHeight
 {
   /* S-VIEW-114. */
   return _iconSize >= 32 ? MAX(39, _textSize + 7) : _textSize + 7;
-}
-
-- (CGFloat)headerHeight
-{
-  return ceil(_textSize + 8);
 }
 
 - (CGFloat)xOfColumn:(NSString *)name
@@ -266,6 +407,15 @@ static NSString *LabelName(GWLabel label)
   }
   if ([column isEqualToString:@"label"]) {
     return LabelName(item.label);
+  }
+  if ([column isEqualToString:@"comments"] || [column isEqualToString:@"description"]) {
+    NSString *comment = [_comments objectForKey:item.path];
+    if (comment == nil) {
+      comment = [GWItemInfo infoForPath:item.path].comment ?: @"";
+      [_comments setObject:comment forKey:item.path];
+    }
+    /* Comments shows "--" when empty (S-VIEW-115), Description nothing. */
+    return [comment length] > 0 || [column isEqualToString:@"description"] ? comment : @"--";
   }
   if ([column isEqualToString:@"where"]) {
     return [[item.path stringByDeletingLastPathComponent] stringByAbbreviatingWithTildeInPath];
@@ -445,18 +595,19 @@ static NSString *LabelName(GWLabel label)
     [index setObject:@(i) forKey:item.identity];
   }];
   _rowIndex = index;
+  [_comments removeAllObjects];
   if (_collection != nil && _collection.layout == self) {
     _collection.shownItems = [rows count] > [_collection.items count] ? rows : nil;
   }
-  NSScrollView *scroll = [self enclosingScrollView];
-  NSSize visible = scroll != nil ? [scroll contentSize] : [self frame].size;
+  CGFloat height = [_rows count] * [self rowHeight];
+  NSSize room = GWRoomForDocumentHeight(self, height, HeaderHeight);
   CGFloat width = 0;
   for (NSString *name in _shownColumns) {
-    width += [self widthOf:name];
+    width += [self storedWidthOf:name];
   }
-  [self setFrameSize:NSMakeSize(MAX(width, visible.width),
-                                MAX([self headerHeight] + [_rows count] * [self rowHeight],
-                                    visible.height))];
+  [self setFrameSize:NSMakeSize(MAX(width, room.width), MAX(height, room.height))];
+  [_header setFrameSize:NSMakeSize(NSWidth([self frame]), HeaderHeight)];
+  [_header setNeedsDisplay:YES];
   [self setNeedsDisplay:YES];
 }
 
@@ -477,7 +628,7 @@ static NSString *LabelName(GWLabel label)
     return NSZeroRect;
   }
   NSUInteger row = [index unsignedIntegerValue];
-  CGFloat y = [self headerHeight] + row * [self rowHeight];
+  CGFloat y = row * [self rowHeight];
   CGFloat nameWidth = [self widthOf:@"name"];
   NSRect whole = NSMakeRect(0, y, NSWidth([self bounds]), [self rowHeight]);
   NSRect icon = NSMakeRect([self iconXOfRow:row], y + floor(([self rowHeight] - _iconSize) / 2),
@@ -490,7 +641,7 @@ static NSString *LabelName(GWLabel label)
         [item.displayName
             sizeWithAttributes:@{ NSFontAttributeName : [NSFont systemFontOfSize:_textSize] }]
             .width;
-    CGFloat x = NSMaxX(icon) + CellPad;
+    CGFloat x = NSMaxX(icon) + NameTextGap - 2;
     return NSMakeRect(x, y, MIN(ceil(textWidth) + 4, nameWidth - x), [self rowHeight]);
   }
   return whole;
@@ -498,23 +649,20 @@ static NSString *LabelName(GWLabel label)
 
 - (CGFloat)iconXOfRow:(NSUInteger)row
 {
-  return [[_levels objectAtIndex:row] doubleValue] * Indent + TriangleWidth + CellPad;
+  return [[_levels objectAtIndex:row] doubleValue] * Indent + NameIconX;
 }
 
 /* The triangle of a folder row, in this view's coordinates. */
 - (NSRect)triangleRectOfRow:(NSUInteger)row
 {
-  CGFloat y = [self headerHeight] + row * [self rowHeight];
-  CGFloat x = [[_levels objectAtIndex:row] doubleValue] * Indent + 2;
+  CGFloat y = row * [self rowHeight];
+  CGFloat x = [[_levels objectAtIndex:row] doubleValue] * Indent + TriangleX;
   return NSMakeRect(x, y, TriangleWidth, [self rowHeight]);
 }
 
 - (GWItem *)itemAtPoint:(NSPoint)point
 {
-  if (point.y < NSMinY([self visibleRect]) + [self headerHeight]) {
-    return nil;
-  }
-  NSInteger row = (NSInteger)floor((point.y - [self headerHeight]) / [self rowHeight]);
+  NSInteger row = (NSInteger)floor(point.y / [self rowHeight]);
   if (row < 0 || row >= (NSInteger)[_rows count]) {
     return nil;
   }
@@ -553,10 +701,7 @@ static NSString *LabelName(GWLabel label)
 
 - (void)scrollItemToVisible:(GWItem *)item
 {
-  NSRect row = [self rectOfPart:GWItemPartWhole forItem:item];
-  row.origin.y -= [self headerHeight];
-  row.size.height += [self headerHeight];
-  [self scrollRectToVisible:row];
+  [self scrollRectToVisible:[self rectOfPart:GWItemPartWhole forItem:item]];
 }
 
 - (void)setBandRect:(NSRect)band
@@ -567,13 +712,33 @@ static NSString *LabelName(GWLabel label)
 
 #pragma mark - Drawing
 
+/* Where the text of column sits in a row; the name's follows its icon. */
+- (NSRect)textRectOfColumn:(NSString *)column nameText:(CGFloat)nameText y:(CGFloat)y
+{
+  CGFloat x = [self xOfColumn:column];
+  CGFloat right = x + [self widthOf:column];
+  if ([column isEqualToString:@"name"]) {
+    x = nameText;
+  }
+  else {
+    x += TextInset;
+    right -= [column isEqualToString:@"size"] ? SizeRightInset : CellPad;
+  }
+  return NSMakeRect(x, y, MAX(0, right - x), [self rowHeight]);
+}
+
 - (void)drawRect:(NSRect)dirty
 {
-  [[NSColor whiteColor] set];
-  NSRectFill(dirty);
   BOOL active = [[self window] isKeyWindow];
   NSFont *font = [NSFont systemFontOfSize:_textSize];
   CGFloat rowHeight = [self rowHeight];
+  /* Stripes run on below the last item, as in a table (S-VIEW-127). */
+  NSArray *stripes = [NSColor controlAlternatingRowBackgroundColors];
+  NSInteger first = (NSInteger)floor(NSMinY(dirty) / rowHeight);
+  for (NSInteger row = first; row * rowHeight < NSMaxY(dirty); row++) {
+    [(NSColor *)[stripes objectAtIndex:(NSUInteger)row % [stripes count]] set];
+    NSRectFill(NSMakeRect(NSMinX(dirty), row * rowHeight, NSWidth(dirty), rowHeight));
+  }
   for (GWItem *item in _rows) {
     NSRect whole = [self rectOfPart:GWItemPartWhole forItem:item];
     if (!NSIntersectsRect(whole, dirty)) {
@@ -598,25 +763,14 @@ static NSString *LabelName(GWLabel label)
                                                          unsignedIntegerValue]]
                     selected:selected && active];
     }
-    [GWIconForItem(item, _iconSize) drawInRect:icon
-                                      fromRect:NSZeroRect
-                                     operation:NSCompositeSourceOver
-                                      fraction:item.cut ? 0.4 : 1.0];
+    GWDrawImageUpright(GWIconForItem(item, _iconSize), icon, item.cut ? 0.4 : 1.0);
     CGFloat textY = NSMinY(whole) + floor((rowHeight - [font defaultLineHeightForFont]) / 2);
     for (NSString *column in _shownColumns) {
-      CGFloat x = [self xOfColumn:column];
-      CGFloat width = [self widthOf:column];
-      if ([column isEqualToString:@"name"]) {
-        CGFloat used = NSMaxX(icon) + CellPad - x;
-        x += used - CellPad;
-        width -= used - CellPad;
-      }
-      [[self textOf:column
-               item:item] drawInRect:NSMakeRect(x + CellPad, textY, width - 2 * CellPad, rowHeight)
-                      withAttributes:attributes];
+      DrawCellText([self textOf:column item:item],
+                   [self textRectOfColumn:column nameText:NSMaxX(icon) + NameTextGap y:textY],
+                   [column isEqualToString:@"size"], attributes);
     }
   }
-  [self drawHeader];
   if (!NSIsEmptyRect(_band)) {
     [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.2] set];
     NSRectFillUsingOperation(_band, NSCompositeSourceOver);
@@ -643,42 +797,64 @@ static NSString *LabelName(GWLabel label)
   [triangle fill];
 }
 
-- (void)drawHeader
+/* Theme header cells, the sort column highlighted with its arrow, the
+ * titles placed like the cells below them (S-VIEW-107, S-VIEW-127). */
+- (void)drawHeaderInView:(NSView *)header dirty:(NSRect)dirty
 {
-  NSRect visible = [self visibleRect];
-  NSRect header =
-      NSMakeRect(NSMinX(visible), NSMinY(visible), NSWidth(visible), [self headerHeight]);
-  [[NSColor controlColor] set];
-  NSRectFill(header);
-  [[NSColor darkGrayColor] set];
-  NSRectFill(NSMakeRect(NSMinX(header), NSMaxY(header) - 1, NSWidth(header), 1));
-  NSDictionary *attributes = @{ NSFontAttributeName : [NSFont systemFontOfSize:_textSize] };
+  NSTableHeaderCell *cell = [[NSTableHeaderCell alloc] initTextCell:@""];
+  NSDictionary *attributes =
+      @{ NSFontAttributeName : [cell font], NSForegroundColorAttributeName : [cell textColor] };
+  CGFloat textY = floor((HeaderHeight - 1 - [[cell font] defaultLineHeightForFont]) / 2);
+  CGFloat nameText = NameIconX + _iconSize + NameTextGap;
+  CGFloat right = 0;
   for (NSString *column in _shownColumns) {
-    CGFloat x = [self xOfColumn:column];
-    CGFloat width = [self widthOf:column];
-    [[ColumnRow(column) objectAtIndex:1] drawAtPoint:NSMakePoint(x + CellPad, NSMinY(header) + 3)
-                                      withAttributes:attributes];
-    [[NSColor grayColor] set];
-    NSRectFill(NSMakeRect(x + width - 1, NSMinY(header) + 2, 1, NSHeight(header) - 4));
-    if ([column isEqualToString:_sortColumn]) {
-      /* The arrow points up for ascending (S-VIEW-107). */
-      CGFloat cx = x + width - 12, cy = NSMidY(header);
-      NSBezierPath *arrow = [NSBezierPath bezierPath];
-      if ([self ascendingOf:column]) {
-        [arrow moveToPoint:NSMakePoint(cx - 4, cy + 2)];
-        [arrow lineToPoint:NSMakePoint(cx + 4, cy + 2)];
-        [arrow lineToPoint:NSMakePoint(cx, cy - 3)];
-      }
-      else {
-        [arrow moveToPoint:NSMakePoint(cx - 4, cy - 2)];
-        [arrow lineToPoint:NSMakePoint(cx + 4, cy - 2)];
-        [arrow lineToPoint:NSMakePoint(cx, cy + 3)];
-      }
-      [arrow closePath];
-      [[NSColor darkGrayColor] set];
-      [arrow fill];
+    NSRect frame = NSMakeRect([self xOfColumn:column], 0, [self widthOf:column], HeaderHeight);
+    right = NSMaxX(frame);
+    if (!NSIntersectsRect(frame, dirty)) {
+      continue;
     }
+    BOOL sorted = [column isEqualToString:_sortColumn];
+    [cell setHighlighted:sorted];
+    [cell drawWithFrame:frame inView:header];
+    NSRect text = [self textRectOfColumn:column nameText:nameText y:textY];
+    text.origin.x -= [column isEqualToString:@"name"] ? NameTitleShift : TitleShift;
+    if ([column isEqualToString:@"size"]) {
+      text.size.width -= SizeTitleRightInset;
+    }
+    if (sorted) {
+      /* The title stops short of the arrow. */
+      text.size.width = MIN(NSWidth(text), NSMaxX(frame) - SortArrowRightInset - 12 - NSMinX(text));
+      [self drawSortArrowAscending:[self ascendingOf:column]
+                           centerX:NSMaxX(frame) - SortArrowRightInset - 4
+                           centerY:floor(HeaderHeight / 2)];
+    }
+    DrawCellText([ColumnRow(column) objectAtIndex:1], text, [column isEqualToString:@"size"],
+                 attributes);
   }
+  if (right < NSMaxX([header bounds])) {
+    [cell setHighlighted:NO];
+    [cell drawWithFrame:NSMakeRect(right, 0, NSMaxX([header bounds]) - right, HeaderHeight)
+                 inView:header];
+  }
+}
+
+/* The arrow points up for ascending (S-VIEW-107). */
+- (void)drawSortArrowAscending:(BOOL)ascending centerX:(CGFloat)cx centerY:(CGFloat)cy
+{
+  NSBezierPath *arrow = [NSBezierPath bezierPath];
+  if (ascending) {
+    [arrow moveToPoint:NSMakePoint(cx - 4, cy + 2)];
+    [arrow lineToPoint:NSMakePoint(cx + 4, cy + 2)];
+    [arrow lineToPoint:NSMakePoint(cx, cy - 3)];
+  }
+  else {
+    [arrow moveToPoint:NSMakePoint(cx - 4, cy - 2)];
+    [arrow lineToPoint:NSMakePoint(cx + 4, cy - 2)];
+    [arrow lineToPoint:NSMakePoint(cx, cy + 3)];
+  }
+  [arrow closePath];
+  [[NSColor darkGrayColor] set];
+  [arrow fill];
 }
 
 #pragma mark - Pointer
@@ -707,15 +883,6 @@ static NSString *LabelName(GWLabel label)
     [NSMenu popUpContextMenu:[self menuForEvent:event] withEvent:event forView:self];
     return;
   }
-  if (point.y < NSMinY([self visibleRect]) + [self headerHeight]) {
-    /* The sort happens on click, not on press (S-VIEW-106). */
-    NSEvent *up = [[self window] nextEventMatchingMask:NSLeftMouseUpMask];
-    NSString *column = [self columnAtX:point.x];
-    if (column != nil && [column isEqualToString:[self columnAtX:[self localPoint:up].x]]) {
-      [self sortByColumn:column];
-    }
-    return;
-  }
   GWItem *pressed = [self itemAtPoint:point];
   if (pressed != nil && [self canExpand:pressed]) {
     NSUInteger row = [[_rowIndex objectForKey:pressed.identity] unsignedIntegerValue];
@@ -732,6 +899,17 @@ static NSString *LabelName(GWLabel label)
   _pressOnItem = pressed != nil;
   _dragStarted = NO;
   [_collection pressAt:point clickCount:[event clickCount] modifiers:[event modifierFlags]];
+}
+
+- (void)headerMouseDown:(NSEvent *)event inView:(NSView *)header
+{
+  /* The sort happens on click, not on press (S-VIEW-106). */
+  NSEvent *up = [[self window] nextEventMatchingMask:NSLeftMouseUpMask];
+  NSString *column = [self columnAtX:[header convertPoint:[event locationInWindow] fromView:nil].x];
+  NSString *released = [self columnAtX:[header convertPoint:[up locationInWindow] fromView:nil].x];
+  if (column != nil && [column isEqualToString:released]) {
+    [self sortByColumn:column];
+  }
 }
 
 - (void)mouseDragged:(NSEvent *)event

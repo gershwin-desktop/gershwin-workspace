@@ -89,6 +89,7 @@ int main(void)
     END_SET("icon grid")
 
     START_SET("decoration text")
+    PASS([GWSizeText(0) isEqual:@"Zero bytes"], "S-VIEW-121 no bytes read Zero bytes")
     PASS([GWSizeText(999) isEqual:@"999 bytes"], "bytes below 1000")
     PASS([GWSizeText(4000) isEqual:@"4 KB"], "KB without a fraction")
     PASS([GWSizeText(1000000) isEqual:@"1 MB"], "no .0")
@@ -97,6 +98,13 @@ int main(void)
     PASS([GWItemCountText(0) isEqual:@"Zero items"] && [GWItemCountText(1) isEqual:@"1 item"] &&
              [GWItemCountText(7) isEqual:@"7 items"],
          "item counts")
+    NSString *plain = GWDateText([NSDate dateWithTimeIntervalSince1970:1577880000], NO);
+    PASS([plain rangeOfString:@","].location == NSNotFound &&
+             [[plain componentsSeparatedByString:@" "] count] >= 2,
+         "S-VIEW-118 the plain date joins date and time with a space")
+    NSString *today = GWDateText([NSDate date], YES);
+    PASS([today hasPrefix:@"Today "] && [today rangeOfString:@","].location == NSNotFound,
+         "S-VIEW-118 the relative date has no comma")
     END_SET("decoration text")
   }
   return 0;

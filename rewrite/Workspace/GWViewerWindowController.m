@@ -22,7 +22,9 @@
 #import "GWSearchController.h"
 #import "GWViewOptionsPanel.h"
 #import "GWViewerEffects.h"
+#import <GWPlatform/GWMonitors.h>
 #import <GWPlatform/GWShellPaths.h>
+#import <GWPlatform/GWWindowServer.h>
 
 #include <sys/stat.h>
 
@@ -36,10 +38,11 @@ static NSString *const ShowPathBarKey = @"GWShowPathBar";
 static NSString *const ShowStatusBarKey = @"GWShowStatusBar";
 static NSString *const BarsChangedNotification = @"GWViewerBarsChanged";
 
-static const CGFloat ToolbarHeight = 34;
-static const CGFloat StatusHeight = 20;
-static const CGFloat PathBarHeight = 22;
-static const CGFloat SidebarWidth = 150;
+/* Measured on the old application's window (S-VIEW-348). */
+static const CGFloat ToolbarHeight = 41;
+static const CGFloat StatusHeight = 17;
+static const CGFloat PathBarHeight = 30;
+static const CGFloat SidebarWidth = 166;
 static const CGFloat PreviewWidth = 288; /* (T-035) S-LOOK-200 */
 static const CGFloat CarouselHeight = 150;
 static const CGFloat CascadeStep = 24;
@@ -218,9 +221,19 @@ static BOOL GlobalFlag(NSString *key)
 {
   NSRect screen = [[NSScreen mainScreen] visibleFrame];
   if (window == nil) {
-    NSSize size = NSMakeSize(MIN(680, NSWidth(screen) - 60), MIN(440, NSHeight(screen) - 60));
-    return NSMakeRect(NSMinX(screen) + 40, NSMaxY(screen) - 30 - size.height, size.width,
-                      size.height);
+    /* The first window fills the screen's free area, the Dock's edge left
+     * out as the window manager's work area tells (S-VIEW-348). */
+    NSRect work;
+    if ([[GWWindowServer sharedServer] getWorkArea:&work]) {
+      double scale = [[GWSettings sharedSettings] scaleFactor];
+      GWMonitors *monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]
+                                                                scale:scale > 0 ? scale : 1.0];
+      NSRect free = NSIntersectionRect(screen, [monitors screenRectForRootRect:work]);
+      if (!NSIsEmptyRect(free)) {
+        screen = free;
+      }
+    }
+    return screen;
   }
   /* Down and to the right of the key window (S-VIEW-323). */
   NSRect base = [window frame];
@@ -336,6 +349,13 @@ static BOOL GlobalFlag(NSString *key)
     [_search.bar setFrame:NSMakeRect(0, NSMaxY(area) - bar, NSWidth(area), bar)];
     area.size.height -= bar;
   }
+  /* The sidebar runs down to the window's bottom edge; the path bar and
+   * the status bar sit beside it, under the items (S-VIEW-348). */
+  if (_sidebar != nil) {
+    [_sidebar setFrame:NSMakeRect(0, NSMinY(area), SidebarWidth, NSHeight(area))];
+    area.origin.x += SidebarWidth;
+    area.size.width -= SidebarWidth;
+  }
   [_statusBar setHidden:![self statusBarShown]];
   if ([self statusBarShown]) {
     if (_spatial) {
@@ -344,21 +364,16 @@ static BOOL GlobalFlag(NSString *key)
       area.size.height -= StatusHeight;
     }
     else {
-      [_statusBar setFrame:NSMakeRect(0, 0, NSWidth(area), StatusHeight)];
+      [_statusBar setFrame:NSMakeRect(NSMinX(area), 0, NSWidth(area), StatusHeight)];
       area.origin.y += StatusHeight;
       area.size.height -= StatusHeight;
     }
   }
   [_pathBar setHidden:![self pathBarShown]];
   if ([self pathBarShown]) {
-    [_pathBar setFrame:NSMakeRect(0, NSMinY(area), NSWidth(area), PathBarHeight)];
+    [_pathBar setFrame:NSMakeRect(NSMinX(area), NSMinY(area), NSWidth(area), PathBarHeight)];
     area.origin.y += PathBarHeight;
     area.size.height -= PathBarHeight;
-  }
-  if (_sidebar != nil) {
-    [_sidebar setFrame:NSMakeRect(0, NSMinY(area), SidebarWidth, NSHeight(area))];
-    area.origin.x += SidebarWidth;
-    area.size.width -= SidebarWidth;
   }
   [_preview setHidden:![self previewShown]];
   if ([self previewShown]) {
@@ -400,6 +415,7 @@ static BOOL GlobalFlag(NSString *key)
   [_carousel setItems:[[self layout] displayedItems]];
   [_carousel setFrontItem:[selected lastObject]];
   [_toolbar validateItems];
+  [_toolbar selectViewAction:[self actionOfViewType:_viewType]];
 }
 
 - (void)touch
@@ -555,7 +571,10 @@ static BOOL GlobalFlag(NSString *key)
 - (void)applyIconOptions
 {
   NSString *icons = GWViewRecordIcons;
-  _iconLayout.iconSize = MAX(16, [[_state option:@"iconSize" ofRecord:icons] doubleValue]);
+  /* A folder with no icon size of its own takes the app's (S-VIEW-349). */
+  _iconLayout.iconSize = [_state hasStoredOption:@"iconSize" ofRecord:icons]
+                             ? MAX(16, [[_state option:@"iconSize" ofRecord:icons] doubleValue])
+                             : [[GWSettings sharedSettings] iconSize];
   _iconLayout.textSize = MAX(8, [[_state option:@"textSize" ofRecord:icons] doubleValue]);
   _iconLayout.gridSpacing = [[_state option:@"gridSpacing" ofRecord:icons] doubleValue];
   _iconLayout.labelOnRight = ![[_state option:@"labelOnBottom" ofRecord:icons] boolValue];
@@ -584,7 +603,11 @@ static BOOL GlobalFlag(NSString *key)
   _listLayout.textSize = MAX(8, [[_state option:@"textSize" ofRecord:list] doubleValue]);
   _listLayout.iconSize = [[_state option:@"iconSize" ofRecord:list] doubleValue] >= 32 ? 32 : 16;
   _listLayout.useRelativeDates = [[_state option:@"useRelativeDates" ofRecord:list] boolValue];
-  _listLayout.columns = [_state option:@"columns" ofRecord:list] ?: @{};
+  /* Finder's default columns would show its widths; a folder with none
+   * of its own shows the list's defaults (S-VIEW-105). */
+  _listLayout.columns = [_state hasStoredOption:@"columns" ofRecord:list]
+                            ? [_state option:@"columns" ofRecord:list] ?: @{}
+                            : @{};
   _listLayout.sortColumn = [_state option:@"sortColumn" ofRecord:list] ?: @"name";
 }
 
@@ -608,9 +631,25 @@ static BOOL GlobalFlag(NSString *key)
   return [_state option:key ofRecord:code];
 }
 
+/* A record is written whole, so what the folder shows from the app's own
+ * defaults rather than Finder's is pinned first and the look is kept
+ * (S-VIEW-349). */
+- (void)setStateOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
+{
+  if ([code isEqualToString:GWViewRecordIcons] && ![_state hasStoredOption:@"iconSize"
+                                                                  ofRecord:code]) {
+    [_state setOption:@(_iconLayout.iconSize) forKey:@"iconSize" ofRecord:code];
+  }
+  if ([code isEqualToString:GWViewRecordList] && ![_state hasStoredOption:@"columns"
+                                                                 ofRecord:code]) {
+    [_state setOption:[_listLayout effectiveColumns] forKey:@"columns" ofRecord:code];
+  }
+  [_state setOption:value forKey:key ofRecord:code];
+}
+
 - (void)setViewOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
 {
-  [_state setOption:value forKey:key ofRecord:code];
+  [self setStateOption:value forKey:key ofRecord:code];
   if ([code isEqualToString:GWViewRecordIcons]) {
     [self applyIconOptions];
     if ([key isEqualToString:@"arrangeBy"]) {
@@ -808,10 +847,10 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)setVisibleListColumns:(NSArray *)names
 {
-  NSMutableDictionary *columns = [[_state option:@"columns" ofRecord:GWViewRecordList] mutableCopy]
-                                     ?: [NSMutableDictionary dictionary];
+  /* Every column is written as shown, so the others keep their look. */
+  NSMutableDictionary *columns = [[_listLayout effectiveColumns] mutableCopy];
   for (NSString *column in [columns allKeys]) {
-    if ([column isEqualToString:@"name"]) {
+    if ([column isEqualToString:@"name"] || [column isEqualToString:@"where"]) {
       continue;
     }
     NSMutableDictionary *settings = [[columns objectForKey:column] mutableCopy];
@@ -823,9 +862,9 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)setBackgroundPicture:(NSString *)path
 {
-  [_state setOption:@([path length] > 0 ? 2 : 0)
-             forKey:@"backgroundType"
-           ofRecord:GWViewRecordIcons];
+  [self setStateOption:@([path length] > 0 ? 2 : 0)
+                forKey:@"backgroundType"
+              ofRecord:GWViewRecordIcons];
   [_state setRemainderValue:path forKey:@"backgroundPicture"];
   [self applyIconOptions];
   [self touch];
@@ -895,8 +934,8 @@ static BOOL GlobalFlag(NSString *key)
   NSPoint offset = [self scrollOffset];
   if (fabs(offset.x - _restoredScroll.x) > 1 || fabs(offset.y - _restoredScroll.y) > 1) {
     NSString *record = [self scrollRecord];
-    [_state setOption:@(offset.x) forKey:@"scrollPositionX" ofRecord:record];
-    [_state setOption:@(offset.y) forKey:@"scrollPositionY" ofRecord:record];
+    [self setStateOption:@(offset.x) forKey:@"scrollPositionX" ofRecord:record];
+    [self setStateOption:@(offset.y) forKey:@"scrollPositionY" ofRecord:record];
     _restoredScroll = offset;
   }
   if (_positionsChanged) {
@@ -1293,8 +1332,8 @@ static BOOL GlobalFlag(NSString *key)
     [self touch];
     return;
   }
-  [_state setOption:list.columns forKey:@"columns" ofRecord:GWViewRecordList];
-  [_state setOption:list.sortColumn forKey:@"sortColumn" ofRecord:GWViewRecordList];
+  [_state setOption:[list effectiveColumns] forKey:@"columns" ofRecord:GWViewRecordList];
+  [self setStateOption:list.sortColumn forKey:@"sortColumn" ofRecord:GWViewRecordList];
   [self updateChrome];
   [self touch];
 }
@@ -1565,6 +1604,18 @@ static BOOL GlobalFlag(NSString *key)
   [_collection.selection selectAll];
 }
 
+/* The command that shows a view type, for the toolbar's view control. */
+- (SEL)actionOfViewType:(NSString *)type
+{
+  NSDictionary *actions = @{
+    GWViewTypeIcon : @"viewAsIcons:",
+    GWViewTypeList : @"viewAsList:",
+    GWViewTypeColumn : @"viewAsColumns:",
+    GWViewTypeFlow : @"viewAsFlow:"
+  };
+  return NSSelectorFromString([actions objectForKey:type] ?: @"viewAsIcons:");
+}
+
 - (void)viewAsIcons:(id)sender
 {
   [self applyViewType:GWViewTypeIcon store:YES];
@@ -1596,7 +1647,7 @@ static BOOL GlobalFlag(NSString *key)
 - (void)endArrangement
 {
   if (_iconLayout.arranged) {
-    [_state setOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
+    [self setStateOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
     [self applyIconOptions];
     _collection.items = [self filteredItems];
   }

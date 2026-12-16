@@ -53,6 +53,10 @@ WorkspaceNext_OBJC_FILES += GWArrangeLogically.m GWRewindWindow.m
 # The desktop picture, the application icon and the Tools and Help menus
 # (T-039).
 WorkspaceNext_OBJC_FILES += GWDesktopBackground.m GWAppIcon.m GWRunPanel.m
+# The sidebar and path bar of folder windows, and the toolbar's pictures
+# (T-040).
+WorkspaceNext_OBJC_FILES += GWSidebar.m
+WorkspaceNext_RESOURCE_FILES = $(wildcard Resources/*.tiff)
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

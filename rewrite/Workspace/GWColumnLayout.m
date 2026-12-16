@@ -119,14 +119,13 @@ static const CGFloat ListIconSize = 16;
       [_paths removeLastObject];
     }
   }
-  NSScrollView *scroll = [self enclosingScrollView];
-  NSSize visible = scroll != nil ? [scroll contentSize] : [self frame].size;
   NSUInteger rows = 0;
   for (id listing in _listings) {
     if ([listing isKindOfClass:[NSArray class]]) {
       rows = MAX(rows, [listing count]);
     }
   }
+  NSSize visible = GWRoomForDocumentHeight(self, rows * [self rowHeight], 0);
   [self setFrameSize:NSMakeSize(MAX(visible.width, [_paths count] * _columnWidth),
                                 MAX(visible.height, rows * [self rowHeight]))];
   [self setNeedsDisplay:YES];
@@ -196,7 +195,7 @@ static const CGFloat ListIconSize = 16;
   }
   NSRect whole = [self rectOfRow:row column:column];
   NSRect icon =
-      NSMakeRect(NSMinX(whole) + 4, NSMinY(whole) + 1, [self iconSpace], [self iconSpace]);
+      NSMakeRect(NSMinX(whole) + 3, NSMinY(whole) + 1, [self iconSpace], [self iconSpace]);
   if (part == GWItemPartIcon) {
     return icon;
   }
@@ -298,13 +297,11 @@ static const CGFloat ListIconSize = 16;
         }
       }
       if (_showsIcons) {
-        [GWIconForItem(item, iconSpace)
-            drawInRect:NSMakeRect(NSMinX(r) + 4, NSMinY(r) + 1, iconSpace, iconSpace)
-              fromRect:NSZeroRect
-             operation:NSCompositeSourceOver
-              fraction:item.cut ? 0.4 : 1.0];
+        GWDrawImageUpright(GWIconForItem(item, iconSpace),
+                           NSMakeRect(NSMinX(r) + 3, NSMinY(r) + 1, iconSpace, iconSpace),
+                           item.cut ? 0.4 : 1.0);
       }
-      [item.displayName drawInRect:NSMakeRect(NSMinX(r) + iconSpace + 8, NSMinY(r) + 2,
+      [item.displayName drawInRect:NSMakeRect(NSMinX(r) + iconSpace + 7, NSMinY(r) + 2,
                                               _columnWidth - iconSpace - 28, NSHeight(r))
                     withAttributes:attributes];
       if (item.kind == GWItemKindFolder) {
@@ -324,10 +321,8 @@ static const CGFloat ListIconSize = 16;
   GWItem *item = _previewed;
   CGFloat x = column * _columnWidth;
   CGFloat size = 128;
-  [GWIconForItem(item, size) drawInRect:NSMakeRect(x + (_columnWidth - size) / 2, 16, size, size)
-                               fromRect:NSZeroRect
-                              operation:NSCompositeSourceOver
-                               fraction:1.0];
+  GWDrawImageUpright(GWIconForItem(item, size),
+                     NSMakeRect(x + (_columnWidth - size) / 2, 16, size, size), 1.0);
   NSArray *lines = @[
     item.displayName ?: @"", item.kindDescription ?: @"", GWSizeText(item.size),
     [@"Created " stringByAppendingString:GWDateText(item.creationDate, NO)],

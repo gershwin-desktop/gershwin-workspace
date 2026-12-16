@@ -18,3 +18,4 @@ t_ListView_OBJC_FILES += ../WTPClient.m
 t_Arranging_OBJC_FILES += ../WTPClient.m
 t_ArrangeLogically_OBJC_FILES += ../WTPClient.m
 t_Rewind_OBJC_FILES += ../WTPClient.m
+t_FolderLook_OBJC_FILES += ../WTPClient.m

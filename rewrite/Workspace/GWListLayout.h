@@ -4,8 +4,8 @@
  */
 
 /* The list view (Views.md section 2): rows under a header of the store's
- * columns.  Every column keeps its own sort direction; the header stays at
- * the top of the visible part while the rows scroll under it. */
+ * columns.  Every column keeps its own sort direction; the header is the
+ * scroll view's, so the rows scroll under it (S-VIEW-127). */
 
 #import "GWLayoutHost.h"
 #import <GWCore/GWCore.h>
@@ -31,7 +31,10 @@
 
 /* The store names of the columns shown, left to right. */
 - (NSArray *)visibleColumnNames;
-- (CGFloat)headerHeight;
+/* The columns dictionary with every column's place, width, visibility
+ * and direction as shown, numbered as one order (E21), for storing a
+ * user's change of a folder that had no columns of its own. */
+- (NSDictionary *)effectiveColumns;
 /* Clicks the header of a column as the user would (S-VIEW-109). */
 - (void)sortByColumn:(NSString *)name;
 

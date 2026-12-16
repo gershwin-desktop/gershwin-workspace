@@ -22,6 +22,7 @@ static NSString *const SortOrderKey = @"default_sortorder";
 static NSString *const ExtensionModeKey = @"GSFilenameExtensionDisplayMode";
 static NSString *const SpringDelayKey = @"SpringLoadedFoldersDelay";
 static NSString *const ScaleFactorKey = @"GSScaleFactor";
+static NSString *const IconSizeKey = @"iconsize";
 static NSString *const PreviewKey = @"GWShowPreviewByViewType";
 
 static const NSTimeInterval SpringDelayDefault = 0.5;
@@ -115,6 +116,15 @@ static const NSTimeInterval SpringDelayMaximum = 2.0;
   }
   NSTimeInterval delay = [stored doubleValue];
   return MIN(MAX(delay, SpringDelayMinimum), SpringDelayMaximum);
+}
+
+- (double)iconSize
+{
+  id stored = [_defaults objectForKey:IconSizeKey];
+  if (![stored respondsToSelector:@selector(doubleValue)] || [stored doubleValue] <= 0) {
+    return 48;
+  }
+  return MIN(MAX([stored doubleValue], 16), 512);
 }
 
 - (double)scaleFactor

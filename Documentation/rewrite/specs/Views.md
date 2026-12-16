@@ -44,9 +44,20 @@ them.
 ### 1.1 Grid and cell
 
 - **S-VIEW-001** The grid cell pitch is the distance between the starts of
-  neighbouring cells, the same in both directions.  A stored grid spacing of
-  0 means "computed from icon size and text size".  The options panel offers
-  54 to 100.  Cards: Q-A-0169.  Test: missing.
+  neighbouring cells, the same in both directions on the desktop (folder
+  windows: the detail below).  A stored grid spacing of 0 means "computed
+  from icon size and text size".  The options panel offers 54 to 100.
+  Cards: Q-A-0169.  Test: missing.
+  Detail (T-040): in a folder window the cells are wider than tall, as the
+  old application lays them out: with the label below, the pitch is
+  MAX(2 x icon, 120) + 20 wide and icon + 42 tall at the default spacing of
+  54 (140 by 90 for 48-point icons), and a stored spacing adds its
+  difference from 54 to both (0 reads as 54); the height still obeys
+  S-VIEW-002.  The first column's icon centre is 94 points from the left
+  edge of the area at 48 points (columns are packed from the left, not
+  centred), the first icon's top 16 points below the top, the name 5
+  points under the icon.  The desktop keeps its square cells.  Test:
+  Viewers/t_FolderLook.m.
 - **S-VIEW-002** A cell is tall enough for the name plate (up to two lines)
   plus the item info line at every text size from 10 to 16, so that a name
   never overlaps the icon of the row below.  Cards: none (assertion list
@@ -533,6 +544,12 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   to the flexible columns; a folder with no column data of its own shows all
   default columns when they fit.  A user-set width is kept.  Cards: Q-A-0244.
   Test: missing.
+  Detail (T-040): a folder with no columns of its own shows Name 201, Date
+  Modified 126, Size 90, Kind 101 and Description 100 points wide, in that
+  order; the last column shown takes the room left.  Description is not a
+  Finder column: it shows the item's comment, blank when there is none, and
+  is stored only when the user's change writes all the columns.  Test:
+  Viewers/t_FolderLook.m.
 - **S-VIEW-106** A column header click sorts; a header drag that reorders
   columns does not.  The sort happens on click, not on mouse down.  Cards:
   Q-A-0257.  Test: Items/t_NeedsWTP.m.
@@ -585,6 +602,21 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   press on any row starts a drag in any direction without selecting first.
   Cards: Q-C-0109, Q-C-0167, Q-A-0258.  Test: Viewers/t_Browsing.m
   (Q-C-0167); Viewers/t_NeedsWTP.m (Q-C-0109).
+- **S-VIEW-127** Look of the list (T-040, from the old application).  The
+  column titles are the scroll view's header, 17 points tall, drawn with the
+  theme's table header cells, the sort column's cell highlighted with its
+  arrow 5 points from the right edge; the vertical scroller starts below
+  the header and the corner above it is the theme's.  Rows are 19 points
+  tall at the default text size (S-VIEW-114) and alternate the theme's
+  row colours down to the bottom of the view, empty rows included.  The
+  name's icon starts 27 points into the column (one indent further per
+  level, the disclosure triangle left of it), its text 7 points after the
+  icon; the other columns' text starts 14 points in; sizes end 13 points
+  before the column's right edge.  Each title starts a point left of its
+  cells' text (Name's two points), and the Size title ends 17 points
+  before the edge.  A list that fits the width never shows a horizontal
+  scroller, also once the vertical scroller appears; the same holds for
+  the column view.  Cards: none.  Test: Viewers/t_FolderLook.m.
 
 ### 2.4 Dates
 
@@ -594,6 +626,11 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   and the join come from the localization), and every other date, including
   future dates, the plain short form.  The three date columns share the
   wording (E22).  Cards: none.  Test: missing.
+  Detail (T-040): the date and the time are joined by a single space, never
+  a comma ("1/1/20 12:00 PM", "Today 10:34 AM"), and a narrow space the
+  locale data puts before AM or PM reads as a plain one, as the old
+  application shows them.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`,
+  Viewers/t_FolderLook.m.
 - **S-VIEW-119** A date cell too narrow for its text drops the time first,
   then shows the numeric short date.  Cards: Q-A-0233, Q-A-0232.  Test:
   missing.
@@ -607,7 +644,9 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
 - **S-VIEW-121** Sizes are base 10 and mean the space the item takes: bytes
   below 1000, then KB without a fraction, MB and larger with one decimal
   when below 10 and not .0 ("4 KB", "1 MB", "5.5 MB" with the language's
-  decimal separator) (E23).  Cards: none.  Test: missing.
+  decimal separator) (E23).  No bytes read "Zero bytes", like "Zero items"
+  (S-VIEW-008).  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_CollectionRules.m`, Viewers/t_FolderLook.m.
 - **S-VIEW-122** A folder's size is "--" until sizes are calculated, except
   packages, which are sized as one thing at once.  With Calculate All Sizes
   on, the size of a folder is the space of everything below it, symbolic
@@ -684,6 +723,9 @@ global, not per folder (E30).
   fill the remaining space.  The column at the right edge is cut off, not
   squeezed, and the deepest column is scrolled into view whole.  Cards:
   Q-A-0211.  Test: missing.
+  Detail (T-040): a row's icon starts 3 points into its column and its
+  name 23 points in, as in the old application.  Test:
+  Viewers/t_FolderLook.m.
 - **S-VIEW-203** A plain drag of a column's grip, which sits under the
   column's vertical scroller, widens only that column for this window only
   and stores nothing.  An Option-drag at the end of the drag widens every
@@ -887,6 +929,56 @@ is persisted; everything else is shared.
 - **S-VIEW-320** The top one-point separator exists in spatial windows only,
   does not catch clicks, and stays pinned to the top on resize.  Cards:
   Q-C-0111.  Test: missing.
+- **S-VIEW-345** Sidebar look (T-040, from the old application).  The
+  sidebar is 166 points wide and runs from the toolbar to the bottom of the
+  window, beside the path and status bars.  Sections, in order: LOCAL USER
+  (Desktop, the home folder under the user's name, then Applications, Documents, Downloads,
+  Music, Pictures and Videos where they exist), DOMAINS (Local, Network,
+  System where they exist), VOLUMES (System Disk for the root, then
+  removable, network and image disks), NETWORK, SEARCH FOR (Today,
+  Yesterday, Past Week, All Images, All Movies, All Documents and the saved
+  searches).  Rows are 20 points apart; a section title is bold dark gray
+  at 16.5 points with its fold triangle at 3; an entry has a 16-point icon at
+  17 and its name at 40, in the 11-point system font (titles too).  Places wear the theme's folder pictures (Desktop,
+  home, applications, documents, downloads, music, videos, the system
+  folder; others the plain folder), the root the theme's hard disk, the
+  searches the smart folder picture.  A click on a section title folds it.
+  Since the sidebar lists the standard folders, Workspace creates the
+  missing ones of Applications, Documents, Downloads, Music, Pictures,
+  Public, Templates and Videos in the home folder at launch, as the old
+  application does; one it cannot create is left out.  Cards: none.  Test:
+  Viewers/t_FolderLook.m.
+- **S-VIEW-346** Path bar look (T-040).  30 points tall with a one-point
+  darker line at the top and a lighter one at the bottom, beside the
+  sidebar.  Each component is a 20-point icon (the root reads "System
+  Disk" with the hard disk picture, folders their place picture) with its
+  name 3 points after it, both two points above the middle; a small
+  right-pointing triangle 5 points after the name separates it from the
+  next, which starts 12 points after the triangle.  Cards: none.  Test:
+  Viewers/t_FolderLook.m.
+- **S-VIEW-347** Toolbar look (T-040).  41 points tall, painted by the
+  theme as a toolbar with its bottom border; controls are 22 points tall,
+  9 from the top.  Back and Forward are one two-segment control with
+  arrow pictures 10 points from the left; the search field (placeholder
+  "Search", magnifier) is 240 wide and ends 11 points from the right.
+  Between them, centred, come the view control (one 28-point segment per
+  view type with its picture), Look Inside (eye picture) and Action (gear
+  picture), 57 wide each, 20 points apart.  The view control shows the
+  shown view selected.  In builds with Item Flow the control has a fourth
+  segment for it; the old application's build has none, so the group is
+  28 points wider here.  Cards: none.  Test: Viewers/t_FolderLook.m.
+- **S-VIEW-348** Window frame (T-040).  A browsing window without a stored
+  frame fills the screen's work area (the visible frame minus what the
+  window manager reserves, such as the Dock), as the old application opens
+  it.  The status bar is 17 points tall, painted by the theme with its top
+  border, its text centred.  Cards: none.  Test: Viewers/t_FolderLook.m.
+- **S-VIEW-349** Folders without records (T-040).  A folder whose `icvp`
+  has no icon size shows the `iconsize` default (48), and one whose `lsvp`
+  has no columns shows the columns of S-VIEW-105.  Because a record is
+  written whole, the first change written to such a record writes the
+  shown icon size or columns along with it, so the look does not jump to
+  Finder's defaults on the next visit.  Cards: none.  Test:
+  Viewers/t_FolderLook.m.
 
 ### 4.3 Navigation
 

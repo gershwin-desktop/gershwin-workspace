@@ -1,0 +1,43 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The places of a browsing window (Views.md 4.2): the sidebar with its
+ * sections and the path bar under the items. */
+
+#import <AppKit/AppKit.h>
+#import <GWCore/GWCore.h>
+
+@protocol GWPathTarget <NSObject>
+- (void)showFolderFromChrome:(NSString *)path;
+/* (T-036) A search the sidebar lists under "Search For" (S-SRCH-001). */
+- (void)showSearchFromChrome:(GWSearchSpec *)spec title:(NSString *)title;
+@end
+
+/* The picture of a place at a square size (S-VIEW-345): the system disk is
+ * the theme's hard disk, the standard folders wear the theme's folder of
+ * their role, everything else the picture of its item. */
+NSImage *GWPlaceImage(NSString *path, CGFloat size);
+
+/* The sections, top to bottom (S-VIEW-345): dictionaries with "title" and
+ * "rows", each row a dictionary with "title" and either "path" (a place)
+ * or "search" (a built-in search title).  Searches saved by the user carry
+ * both "path" and "saved". */
+NSArray *GWSidebarSections(void);
+
+/* Places, then domains, volumes, network and searches (S-VIEW-312,
+ * S-VIEW-345, S-SRCH-505). */
+@interface GWSidebar : NSView
+@property (nonatomic, weak) id<GWPathTarget> target;
+@property (nonatomic, copy) NSString *highlightedPath;
+@end
+
+/* Path components at their natural width, with separators (S-VIEW-314,
+ * S-VIEW-346). */
+@interface GWPathBar : NSView
+@property (nonatomic, weak) id<GWPathTarget> target;
+@property (nonatomic, copy) NSString *path;
+/* The components left to right: "title", "path" and "frame" (NSValue). */
+- (NSArray *)componentDescriptions;
+@end

@@ -53,3 +53,42 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size);
 /* (T-036) The same; without preview never the picture of the content
  * (S-VIEW-009). */
 NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview);
+
+/* Draws image into rect of the focused view the right way up: the plain
+ * -drawInRect:fromRect:operation:fraction: ignores a flipped view in
+ * GNUstep and draws the picture upside down there. */
+static inline void GWDrawImageUpright(NSImage *image, NSRect rect, CGFloat fraction)
+{
+  [image drawInRect:rect
+            fromRect:NSZeroRect
+           operation:NSCompositeSourceOver
+            fraction:fraction
+      respectFlipped:YES
+               hints:nil];
+}
+
+/* The room a document of the given height gets in the scroll view around
+ * view, below a header of headerHeight.  The vertical scroller takes its
+ * width only when the height overflows, so a document sized to this never
+ * shows a needless horizontal scroller once the vertical one appears. */
+static inline NSSize GWRoomForDocumentHeight(NSView *view, CGFloat height, CGFloat headerHeight)
+{
+  NSScrollView *scroll = [view enclosingScrollView];
+  if (scroll == nil) {
+    return [view frame].size;
+  }
+  NSSize frame = [scroll frame].size;
+  frame.height -= headerHeight;
+  NSSize room = [NSScrollView contentSizeForFrameSize:frame
+                                hasHorizontalScroller:NO
+                                  hasVerticalScroller:NO
+                                           borderType:[scroll borderType]];
+  if (height > room.height) {
+    room.width = [NSScrollView contentSizeForFrameSize:frame
+                                 hasHorizontalScroller:NO
+                                   hasVerticalScroller:YES
+                                            borderType:[scroll borderType]]
+                     .width;
+  }
+  return room;
+}

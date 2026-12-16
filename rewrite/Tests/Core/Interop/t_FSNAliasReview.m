@@ -213,6 +213,78 @@ int main(void)
   }
   END_SET("an alias records its volume and the folder holding it")
 
+  START_SET("the record follows the version 2 layout (S-ALIAS-005)")
+    {
+      NSString *dir = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:[NSString stringWithFormat:@"t_alrec%d", getpid()]];
+      NSString *longName = [[@"" stringByPaddingToLength:80 withString:@"n" startingAtIndex:0]
+        stringByAppendingString:@".txt"];
+      NSString *file = [dir stringByAppendingPathComponent:longName];
+      NSString *odd = [dir stringByAppendingPathComponent:@"caf\u00e9:x.txt"];
+      NSFileManager *fm = [NSFileManager defaultManager];
+      FSNAlias *a, *back;
+      NSMutableData *rec;
+      const uint8_t *b;
+      struct stat st;
+
+      [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+      [fm createFileAtPath:file contents:[NSData data] attributes:nil];
+      [fm createFileAtPath:odd contents:[NSData data] attributes:nil];
+
+      back = [[[FSNAlias alloc] initWithData:[[FSNAlias aliasWithPath:file] aliasData]] autorelease];
+      PASS_EQUAL([back targetName], longName, "a name over 63 bytes reads back whole (tag 14)");
+
+      rec = [[[[FSNAlias aliasWithPath:odd] aliasData] mutableCopy] autorelease];
+      b = [rec bytes];
+      PASS(b[50] == 10 && memcmp(b + 51, "caf\x8e/x.txt", 10) == 0,
+           "the short name is in the Finder encoding, a colon written as a slash");
+      back = [[[FSNAlias alloc] initWithData:rec] autorelease];
+      PASS_EQUAL([back targetName], [odd lastPathComponent], "and reads back");
+
+      a = [FSNAlias aliasWithTargetPath:@"/Volumes/x/a.txt"
+                             volumeName:[@"" stringByPaddingToLength:40 withString:@"v" startingAtIndex:0]];
+      b = [[a aliasData] bytes];
+      PASS(b[10] == 27 && b[38] == 0 && b[39] == 0 && b[40] == 0 && b[41] == 0,
+           "the volume name keeps to its 27 bytes");
+      PASS(b[44] == 0 && b[45] == 0 && b[134] == 0 && b[135] == 0 && b[136] == 0 && b[137] == 0,
+           "drive type and volume attributes are 0");
+
+      lstat([file fileSystemRepresentation], &st);
+      b = [[[FSNAlias aliasWithPath:file] aliasData] bytes];
+      PASS(b[114] == 0 && b[115] == 0 && b[116] == 0 && b[117] == 0 && b[46] == 0 && b[49] == 0,
+           "no ids off HFS+: the reference resolves by path (S-ALIAS-007)");
+
+      /* A record with ids (as the Finder writes on HFS+) reads them, and an
+       * item at its path is the original whatever its id (S-ALIAS-101). */
+      rec = [[[[FSNAlias aliasWithPath:file] aliasData] mutableCopy] autorelease];
+      ((uint8_t *)[rec mutableBytes])[117] = 7;
+      ((uint8_t *)[rec mutableBytes])[49] = 9;
+      back = [[[FSNAlias alloc] initWithData:rec] autorelease];
+      PASS([back targetCNID] == 7 && [back parentCNID] == 9, "the ids read back");
+      PASS_EQUAL([back resolvePath], file, "path first, whatever the id at the path");
+      [fm removeItemAtPath:dir error:NULL];
+    }
+  END_SET("the record follows the version 2 layout (S-ALIAS-005)")
+
+  START_SET("a record without a mount point tag")
+    {
+      NSMutableData *d = [NSMutableData dataWithLength:150];
+      uint8_t *b = [d mutableBytes];
+      uint8_t tag[4] = {0, 18, 0, 11};
+      FSNAlias *a;
+
+      b[5] = 0; b[7] = 2;
+      b[50] = 5; memcpy(b + 51, "a.txt", 5);
+      [d appendBytes:tag length:4];
+      [d appendBytes:"Users/a.txt" length:11];
+      [d appendBytes:"\0\xff\xff\0\0" length:5];
+      b = [d mutableBytes];
+      b[4] = (uint8_t)([d length] >> 8); b[5] = (uint8_t)[d length];
+      a = [[[FSNAlias alloc] initWithData:d] autorelease];
+      PASS_EQUAL([a posixPath], @"/Users/a.txt", "a path without a leading slash is on the startup volume");
+    }
+  END_SET("a record without a mount point tag")
+
   [arp release];
   return 0;
 }

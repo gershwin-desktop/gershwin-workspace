@@ -14,6 +14,10 @@
 static const CGFloat Margin = 8;
 static const CGFloat IconTop = 4;
 static const CGFloat PlateGap = 3;
+/* Wide cells start further in from the left and top edges (S-VIEW-001). */
+static const CGFloat WideCellIndent = 16;
+static const CGFloat WideCellTop = 8;
+static const CGFloat WidePlateGap = 5;
 static const CGFloat DragThreshold = 3;
 
 NSImage *GWIconForItem(GWItem *item, CGFloat size)
@@ -50,8 +54,18 @@ NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
     cache = [NSMutableDictionary dictionary];
   }
   NSString *extension = [[item.name pathExtension] lowercaseString];
-  /* Bundles carry their own picture, so each is its own key. */
-  NSString *token = [extension isEqualToString:@"app"] ? item.path : extension;
+  /* Bundles carry their own picture, so each is its own key; so do the
+   * root, the home folder and the folders in them, which the system may
+   * draw as a disk or a special folder rather than a plain one. */
+  NSString *token = extension;
+  if (item.kind == GWItemKindFolder) {
+    NSString *parent = [item.path stringByDeletingLastPathComponent];
+    NSArray *places = @[ @"/", NSHomeDirectory() ];
+    if ([extension isEqualToString:@"app"] || [places containsObject:item.path] ||
+        [places containsObject:parent]) {
+      token = item.path;
+    }
+  }
   NSString *key = [NSString stringWithFormat:@"%d:%@:%d", (int)item.kind, token, (int)size];
   if ([item conformsToProtocol:@protocol(GWItemPicture)]) {
     key = [NSString stringWithFormat:@"picture:%@:%d", item.path, (int)size];
@@ -248,6 +262,16 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     _grid.cellHeight = MAX(_iconSize + 2 * IconTop, lines * [self lineHeight] + 4);
     _grid.iconOffset = NSMakePoint(4 + _iconSize / 2, _grid.cellHeight / 2);
   }
+  else if (_wideCells) {
+    /* A stored spacing widens both ways from the default of 54; the
+     * height still holds the plate and the info line (S-VIEW-002). */
+    CGFloat extra = (_gridSpacing > 0 ? _gridSpacing : 54) - 54;
+    _grid.cellWidth = MAX(_iconSize * 2, 120) + 20 + extra;
+    _grid.cellHeight =
+        MAX(_iconSize + 42 + extra, _iconSize + WidePlateGap + lines * [self lineHeight] + 7);
+    _grid.iconOffset =
+        NSMakePoint(_grid.cellWidth / 2 + WideCellIndent, WideCellTop + _iconSize / 2);
+  }
   else {
     CGFloat pitch = MAX(_iconSize + _gridSpacing - 22,
                         IconTop + _iconSize + PlateGap + lines * [self lineHeight] + 6);
@@ -389,9 +413,10 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   CGFloat width = ceil(plate->_width) + 6;
   CGFloat height = [plate->_lines count] * [self lineHeight] +
                    ([self infoLineFor:item] != nil ? [self lineHeight] : 0);
-  NSRect label = _labelOnRight
-                     ? NSMakeRect(NSMaxX(icon) + 4, c.y - height / 2, width, height)
-                     : NSMakeRect(c.x - width / 2, NSMaxY(icon) + PlateGap, width, height);
+  NSRect label = _labelOnRight ? NSMakeRect(NSMaxX(icon) + 4, c.y - height / 2, width, height)
+                               : NSMakeRect(c.x - width / 2,
+                                            NSMaxY(icon) + (_wideCells ? WidePlateGap : PlateGap),
+                                            width, height);
   if (part == GWItemPartLabel) {
     return label;
   }
@@ -513,15 +538,8 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
       [[NSColor colorWithCalibratedWhite:0 alpha:0.15] set];
       NSRectFillUsingOperation(NSInsetRect(icon, -3, -3), NSCompositeSourceOver);
     }
-    /* (T-039) The view is flipped; without respecting that the toolkit
-     * draws every icon upside down. */
-    [GWIconForItemShowingPreview(item, _iconSize, _showsIconPreview)
-            drawInRect:icon
-              fromRect:NSZeroRect
-             operation:NSCompositeSourceOver
-              fraction:fraction
-        respectFlipped:YES
-                 hints:nil];
+    GWDrawImageUpright(GWIconForItemShowingPreview(item, _iconSize, _showsIconPreview), icon,
+                       fraction);
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                 inIconRect:icon
                                                    flipped:[self isFlipped]];

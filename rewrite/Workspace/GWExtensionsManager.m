@@ -180,10 +180,13 @@ static const NSUInteger FailureLimit = 3;
   if (image != nil) {
     CGFloat side = MAX(10, floor(NSWidth(icon) * 0.4));
     CGFloat y = flipped ? NSMaxY(icon) - side : NSMinY(icon);
+    /* Upright in a flipped icon view too. */
     [image drawInRect:NSMakeRect(NSMaxX(icon) - side, y, side, side)
-             fromRect:NSZeroRect
-            operation:NSCompositeSourceOver
-             fraction:1.0];
+              fromRect:NSZeroRect
+             operation:NSCompositeSourceOver
+              fraction:1.0
+        respectFlipped:YES
+                 hints:nil];
   }
   NSInteger count = [self badgeCountForPath:path];
   if (count <= 0) {

@@ -9,6 +9,15 @@
   NSImage *_picture;
 }
 
+- (instancetype)initWithFrame:(NSRect)frame
+{
+  self = [super initWithFrame:frame];
+  if (self != nil) {
+    self.wideCells = YES;
+  }
+  return self;
+}
+
 - (void)setBackgroundType:(GWFolderBackgroundType)type
 {
   _backgroundType = type;

@@ -100,6 +100,9 @@ static BOOL DirectoryIsWritable(NSString *path)
    * this object changed. */
   NSMutableDictionary *_values;
   NSMutableDictionary *_changedKeys;
+  /* Per record code: the keys a store held, so a default can tell itself
+   * from a stored value. */
+  NSMutableDictionary *_storedKeys;
   BOOL _hadViewStyle;
   BOOL _viewStyleChanged;
   /* "Always open in" was unticked: the style goes from the record. */
@@ -164,9 +167,11 @@ static BOOL DirectoryIsWritable(NSString *path)
   _defaults = defaults ?: [NSUserDefaults standardUserDefaults];
   _values = [NSMutableDictionary dictionary];
   _changedKeys = [NSMutableDictionary dictionary];
+  _storedKeys = [NSMutableDictionary dictionary];
   for (NSString *code in RecordCodes()) {
     [_values setObject:[DefaultRecord(code) mutableCopy] forKey:code];
     [_changedKeys setObject:[NSMutableSet set] forKey:code];
+    [_storedKeys setObject:[NSMutableSet set] forKey:code];
   }
   [self readRecords];
   [self readPositions];
@@ -192,6 +197,7 @@ static BOOL DirectoryIsWritable(NSString *path)
     NSDictionary *stored = [store plistForName:name code:code];
     if (stored != nil) {
       [[_values objectForKey:code] addEntriesFromDictionary:stored];
+      [[_storedKeys objectForKey:code] addObjectsFromArray:[stored allKeys]];
       _haveWindowRecord = _haveWindowRecord || [code isEqualToString:GWViewRecordWindow];
       found = YES;
     }
@@ -380,6 +386,12 @@ static BOOL DirectoryIsWritable(NSString *path)
 - (id)option:(NSString *)key ofRecord:(NSString *)code
 {
   return [[_values objectForKey:code] objectForKey:key];
+}
+
+- (BOOL)hasStoredOption:(NSString *)key ofRecord:(NSString *)code
+{
+  return [[_storedKeys objectForKey:code] containsObject:key] ||
+         [[_changedKeys objectForKey:code] containsObject:key];
 }
 
 - (void)setOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code

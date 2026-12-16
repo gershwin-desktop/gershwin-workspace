@@ -105,9 +105,26 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [[GWOpenWith sharedOpenWith] startListening];
 }
 
+/* The standard folders of the home folder that the sidebar lists
+ * (S-VIEW-345), made when missing; one that cannot be made is not listed. */
+static void CreateStandardFolders(void)
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  for (NSString *name in @[
+         @"Applications", @"Documents", @"Downloads", @"Music", @"Pictures", @"Public",
+         @"Templates", @"Videos"
+       ]) {
+    NSString *path = [NSHomeDirectory() stringByAppendingPathComponent:name];
+    if (![files fileExistsAtPath:path]) {
+      [files createDirectoryAtPath:path withIntermediateDirectories:NO attributes:nil error:NULL];
+    }
+  }
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)note
 {
   [self startDock];
+  CreateStandardFolders();
   /* Before any sidebar is built (S-SRCH-506). */
   GWSidebarConvertLiveSearchFolders();
   /* The file manager bus service and the volume watch (T-027). */

@@ -120,6 +120,7 @@ extern NSString * const FSNWorkspaceCreateAliasOperation;
 - (NSString *)posixPath;
 - (NSString *)volumeMountPoint;
 - (uint32_t)targetCNID;
+- (uint32_t)parentCNID;
 
 @end
 

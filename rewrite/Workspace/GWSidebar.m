@@ -1,0 +1,456 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWSidebar.h"
+#import "GWLayoutHost.h"
+#import "GWSavedSearchCommands.h"
+#import "GWSidebarSearches.h"
+#import <GNUstepGUI/GSTheme.h>
+#import <GWPlatform/GWVolumes.h>
+
+/* Measured on the old application's window (S-VIEW-345, S-VIEW-346). */
+static const CGFloat RowHeight = 20;
+static const CGFloat TriangleX = 3;
+static const CGFloat SectionTitleX = 16.5;
+static const CGFloat RowIconX = 17;
+static const CGFloat RowIconSize = 16;
+static const CGFloat RowTitleX = 40;
+static const CGFloat PathIconSize = 20;
+static const CGFloat PathLeft = 8;
+static const CGFloat PathIconGap = 3;
+static const CGFloat PathSeparatorGap = 5;
+static const CGFloat PathSeparatorWidth = 6;
+static const CGFloat PathComponentGap = 12;
+
+static NSFont *PlaceFont(void)
+{
+  return [NSFont systemFontOfSize:12];
+}
+
+static NSString *SystemDiskTitle(void)
+{
+  return [[NSBundle mainBundle] localizedStringForKey:@"System Disk"
+                                                value:@"System Disk"
+                                                table:nil];
+}
+
+static NSString *PlaceTitle(NSString *path)
+{
+  return [path isEqualToString:@"/"] ? SystemDiskTitle() : [path lastPathComponent];
+}
+
+/* The theme's picture of a standard folder; nil for any other path. */
+static NSString *ThemeImageNameOfPath(NSString *path)
+{
+  NSString *home = NSHomeDirectory();
+  if ([path isEqualToString:home]) {
+    return @"common_HomeDirectory";
+  }
+  if ([path isEqualToString:@"/System"]) {
+    return @"common_GSFolder";
+  }
+  if (![[path stringByDeletingLastPathComponent] isEqualToString:home]) {
+    return nil;
+  }
+  /* Pictures has no picture of its own in the old application. */
+  NSDictionary *names = @{
+    @"Desktop" : @"common_Desktop",
+    @"Applications" : @"common_ApplicationFolder",
+    @"Documents" : @"common_DocsFolder",
+    @"Downloads" : @"common_DownloadFolder",
+    @"Music" : @"common_MusicFolder",
+    @"Videos" : @"common_VideoFolder"
+  };
+  return [names objectForKey:[path lastPathComponent]];
+}
+
+NSImage *GWPlaceImage(NSString *path, CGFloat size)
+{
+  NSImage *image = nil;
+  if ([path isEqualToString:@"/"]) {
+    /* The theme files its disk picture under the identifier of the file
+     * icon framework, so no image name of this application reaches it. */
+    NSString *file = [[[GSTheme theme] bundle] pathForResource:@"HardDisk"
+                                                        ofType:@"tiff"
+                                                   inDirectory:@"ThemeImages/org.gnustep.FSNode"];
+    image = file != nil ? [[NSImage alloc] initWithContentsOfFile:file] : nil;
+  }
+  else {
+    NSString *name = ThemeImageNameOfPath(path);
+    image = name != nil ? [[NSImage imageNamed:name] copy] : nil;
+  }
+  if (image == nil) {
+    image = [GWIconForItem([GWItem itemAtPath:path], size) copy];
+  }
+  /* A copy: a named image is shared, and its size is everybody's. */
+  [image setSize:NSMakeSize(size, size)];
+  return image;
+}
+
+static NSDictionary *PlaceRow(NSString *path)
+{
+  return @{ @"title" : PlaceTitle(path), @"path" : path };
+}
+
+static BOOL IsFolder(NSString *path)
+{
+  BOOL folder = NO;
+  return [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] && folder;
+}
+
+NSArray *GWSidebarSections(void)
+{
+  NSString *home = NSHomeDirectory();
+  NSMutableArray *user = [NSMutableArray array];
+  for (NSString *name in @[
+         @"Desktop", @"", @"Applications", @"Documents", @"Downloads", @"Music", @"Pictures",
+         @"Videos"
+       ]) {
+    NSString *path = [name length] > 0 ? [home stringByAppendingPathComponent:name] : home;
+    /* The home folder is always listed (S-VIEW-312). */
+    if ([name length] == 0) {
+      /* The home folder goes by the user's name (S-VIEW-345). */
+      [user addObject:@{ @"title" : NSUserName(), @"path" : home }];
+    }
+    else if (IsFolder(path)) {
+      [user addObject:PlaceRow(path)];
+    }
+  }
+  NSMutableArray *domains = [NSMutableArray array];
+  for (NSString *path in @[ @"/Local", @"/Network", @"/System" ]) {
+    if (IsFolder(path)) {
+      [domains addObject:PlaceRow(path)];
+    }
+  }
+  NSMutableArray *volumes = [NSMutableArray arrayWithObject:PlaceRow(@"/")];
+  for (GWVolume *volume in [[GWVolumes systemVolumes] currentVolumes]) {
+    /* The volumes a user mounts, as on the desktop (S-DESK-016). */
+    if (![volume.mountPoint isEqualToString:@"/"] &&
+        (volume.removable || volume.kind == GWVolumeKindNetwork ||
+         volume.kind == GWVolumeKindImage)) {
+      [volumes addObject:@{ @"title" : volume.name, @"path" : volume.mountPoint }];
+    }
+  }
+  NSMutableArray *searches = [NSMutableArray array];
+  for (NSString *title in GWSidebarBuiltInSearchTitles()) {
+    [searches addObject:@{ @"title" : title, @"search" : title }];
+  }
+  for (NSString *path in GWSidebarSavedSearchPaths()) {
+    [searches addObject:@{
+      @"title" : [[path lastPathComponent] stringByDeletingPathExtension],
+      @"path" : path,
+      @"saved" : @YES
+    }];
+  }
+  return @[
+    @{ @"title" : @"LOCAL USER", @"rows" : user }, @{ @"title" : @"DOMAINS", @"rows" : domains },
+    @{ @"title" : @"VOLUMES", @"rows" : volumes },
+    @{@"title" : @"NETWORK",
+      @"rows" : @[]},
+    @{ @"title" : @"SEARCH FOR", @"rows" : searches }
+  ];
+}
+
+/* A small solid triangle in a flipped view: pointing down when open,
+ * right when folded. */
+static void FillTriangle(NSRect box, BOOL open)
+{
+  NSBezierPath *triangle = [NSBezierPath bezierPath];
+  CGFloat top = NSMinY(box);
+  CGFloat bottom = NSMaxY(box);
+  if (open) {
+    [triangle moveToPoint:NSMakePoint(NSMinX(box), top)];
+    [triangle lineToPoint:NSMakePoint(NSMaxX(box), top)];
+    [triangle lineToPoint:NSMakePoint(NSMidX(box), bottom)];
+  }
+  else {
+    [triangle moveToPoint:NSMakePoint(NSMinX(box), top)];
+    [triangle lineToPoint:NSMakePoint(NSMaxX(box), NSMidY(box))];
+    [triangle lineToPoint:NSMakePoint(NSMinX(box), bottom)];
+  }
+  [triangle closePath];
+  [[NSColor darkGrayColor] set];
+  [triangle fill];
+}
+
+#pragma mark - Sidebar
+
+@implementation GWSidebar {
+  /* Shown rows top to bottom; a section title row has "section". */
+  NSArray *_rows;
+  /* Titles of folded sections, shared by every window of the session. */
+  NSMutableSet *_folded;
+}
+
+static NSMutableSet *FoldedSections(void)
+{
+  static NSMutableSet *folded;
+  if (folded == nil) {
+    folded = [NSMutableSet set];
+  }
+  return folded;
+}
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+  self = [super initWithFrame:frame];
+  if (self != nil) {
+    _folded = FoldedSections();
+    [self rebuild];
+    /* (T-036) Listing or unlisting a saved search updates every sidebar
+     * (S-SRCH-505). */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(rebuildFromNotification:)
+                                                 name:GWSidebarSearchesDidChangeNotification
+                                               object:nil];
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (BOOL)isFlipped
+{
+  return YES;
+}
+
+- (void)rebuildFromNotification:(NSNotification *)notification
+{
+  [self rebuild];
+}
+
+- (void)rebuild
+{
+  NSMutableArray *rows = [NSMutableArray array];
+  for (NSDictionary *section in GWSidebarSections()) {
+    NSString *title = [section objectForKey:@"title"];
+    [rows addObject:@{ @"title" : title, @"section" : @YES }];
+    if (![_folded containsObject:title]) {
+      for (NSDictionary *row in [section objectForKey:@"rows"]) {
+        NSString *path = [row objectForKey:@"path"];
+        NSImage *image = path != nil && [row objectForKey:@"saved"] == nil
+                             ? GWPlaceImage(path, RowIconSize)
+                             : [[NSImage imageNamed:@"SmartFolder"] copy];
+        [image setSize:NSMakeSize(RowIconSize, RowIconSize)];
+        NSMutableDictionary *shown = [row mutableCopy];
+        if (image != nil) {
+          [shown setObject:image forKey:@"image"];
+        }
+        [rows addObject:shown];
+      }
+    }
+  }
+  _rows = rows;
+  [self setNeedsDisplay:YES];
+}
+
+- (void)setHighlightedPath:(NSString *)path
+{
+  _highlightedPath = [path copy];
+  [self setNeedsDisplay:YES];
+}
+
+- (NSDictionary *)rowAtPoint:(NSPoint)point
+{
+  NSInteger index = (NSInteger)floor(point.y / RowHeight);
+  return index >= 0 && index < (NSInteger)[_rows count] ? [_rows objectAtIndex:(NSUInteger)index]
+                                                        : nil;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  NSDictionary *row = [self rowAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
+  if (row == nil) {
+    return;
+  }
+  NSString *title = [row objectForKey:@"title"];
+  if ([row objectForKey:@"section"] != nil) {
+    if ([_folded containsObject:title]) {
+      [_folded removeObject:title];
+    }
+    else {
+      [_folded addObject:title];
+    }
+    [self rebuild];
+  }
+  else if ([row objectForKey:@"search"] != nil) {
+    [_target showSearchFromChrome:GWSidebarBuiltInSearch(title, [NSDate date]) title:title];
+  }
+  else if ([row objectForKey:@"saved"] != nil) {
+    GWOpenSavedSearchItem([GWItem itemAtPath:[row objectForKey:@"path"]]);
+  }
+  else {
+    [_target showFolderFromChrome:[row objectForKey:@"path"]];
+  }
+}
+
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+  NSDictionary *row = [self rowAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
+  if ([row objectForKey:@"saved"] == nil) {
+    return nil;
+  }
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+  NSMenuItem *remove = [[NSMenuItem alloc] initWithTitle:@"Remove from Sidebar"
+                                                  action:@selector(removeSavedSearch:)
+                                           keyEquivalent:@""];
+  [remove setTarget:self];
+  [remove setRepresentedObject:[row objectForKey:@"path"]];
+  [menu addItem:remove];
+  return menu;
+}
+
+- (void)removeSavedSearch:(NSMenuItem *)sender
+{
+  GWSidebarRemoveSavedSearch([sender representedObject]);
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+  [[NSColor windowBackgroundColor] set];
+  NSRectFill(dirty);
+  /* Entries use a point less than the path bar, as in the old sidebar. */
+  NSDictionary *plain = @{ NSFontAttributeName : [NSFont systemFontOfSize:11] };
+  NSDictionary *section = @{
+    NSFontAttributeName : [NSFont boldSystemFontOfSize:11],
+    NSForegroundColorAttributeName : [NSColor darkGrayColor]
+  };
+  CGFloat width = NSWidth([self bounds]);
+  for (NSUInteger i = 0; i < [_rows count]; i++) {
+    NSDictionary *row = [_rows objectAtIndex:i];
+    NSRect box = NSMakeRect(0, i * RowHeight, width, RowHeight);
+    if (!NSIntersectsRect(box, dirty)) {
+      continue;
+    }
+    NSString *title = [row objectForKey:@"title"];
+    if ([row objectForKey:@"section"] != nil) {
+      FillTriangle(NSMakeRect(TriangleX, NSMinY(box) + 5, 6, 6), ![_folded containsObject:title]);
+      NSSize size = [title sizeWithAttributes:section];
+      [title drawAtPoint:NSMakePoint(SectionTitleX, NSMidY(box) - size.height / 2)
+          withAttributes:section];
+      continue;
+    }
+    /* (T-036) Only places highlight; saved searches never do (S-SRCH-005). */
+    NSString *path = [row objectForKey:@"path"];
+    if (path != nil && [row objectForKey:@"saved"] == nil &&
+        [path isEqualToString:_highlightedPath]) {
+      [[NSColor selectedControlColor] set];
+      NSRectFill(box);
+    }
+    GWDrawImageUpright([row objectForKey:@"image"],
+                       NSMakeRect(RowIconX, NSMinY(box) + 2, RowIconSize, RowIconSize), 1.0);
+    NSSize size = [title sizeWithAttributes:plain];
+    [title drawInRect:NSMakeRect(RowTitleX, NSMidY(box) - size.height / 2, width - RowTitleX - 4,
+                                 size.height)
+        withAttributes:plain];
+  }
+}
+
+@end
+
+#pragma mark - Path bar
+
+@implementation GWPathBar {
+  NSArray *_components; /* {title, path, image, frame} */
+}
+
+- (BOOL)isFlipped
+{
+  return YES;
+}
+
+- (void)setPath:(NSString *)path
+{
+  /* Rebuilt only for another folder (S-VIEW-311). */
+  if ([path isEqualToString:_path]) {
+    return;
+  }
+  _path = [path copy];
+  NSMutableArray *chain = [NSMutableArray array];
+  for (NSString *p = path;[p length] > 0;) {
+    [chain insertObject:p atIndex:0];
+    if ([p isEqualToString:@"/"]) {
+      break;
+    }
+    p = [p stringByDeletingLastPathComponent];
+  }
+  NSDictionary *attributes = @{ NSFontAttributeName : PlaceFont() };
+  NSMutableArray *components = [NSMutableArray array];
+  CGFloat x = PathLeft;
+  for (NSString *p in chain) {
+    NSString *title = PlaceTitle(p);
+    CGFloat width = PathIconSize + PathIconGap + ceil([title sizeWithAttributes:attributes].width);
+    NSMutableDictionary *component = [NSMutableDictionary dictionary];
+    [component setObject:title forKey:@"title"];
+    [component setObject:p forKey:@"path"];
+    [component setObject:[NSValue valueWithRect:NSMakeRect(x, 0, width, NSHeight([self bounds]))]
+                  forKey:@"frame"];
+    NSImage *image = GWPlaceImage(p, PathIconSize);
+    if (image != nil) {
+      [component setObject:image forKey:@"image"];
+    }
+    [components addObject:component];
+    x += width + PathSeparatorGap + PathSeparatorWidth + PathComponentGap;
+  }
+  _components = components;
+  [self setNeedsDisplay:YES];
+}
+
+- (NSArray *)componentDescriptions
+{
+  NSMutableArray *descriptions = [NSMutableArray array];
+  for (NSDictionary *component in _components) {
+    [descriptions addObject:@{
+      @"title" : [component objectForKey:@"title"],
+      @"path" : [component objectForKey:@"path"],
+      @"frame" : [component objectForKey:@"frame"]
+    }];
+  }
+  return descriptions;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
+  for (NSDictionary *component in _components) {
+    if (NSPointInRect(point, [[component objectForKey:@"frame"] rectValue])) {
+      [_target showFolderFromChrome:[component objectForKey:@"path"]];
+      return;
+    }
+  }
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+  [[NSColor windowBackgroundColor] set];
+  NSRectFill(dirty);
+  [[NSColor colorWithCalibratedWhite:0.66 alpha:1] set];
+  NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
+  [[NSColor colorWithCalibratedWhite:0.855 alpha:1] set];
+  NSRectFill(NSMakeRect(0, NSHeight([self bounds]) - 1, NSWidth([self bounds]), 1));
+  NSDictionary *attributes = @{ NSFontAttributeName : PlaceFont() };
+  /* The components sit two points above the middle, as in the old bar. */
+  CGFloat middle = floor(NSHeight([self bounds]) / 2) - 2;
+  for (NSDictionary *component in _components) {
+    NSRect frame = [[component objectForKey:@"frame"] rectValue];
+    GWDrawImageUpright(
+        [component objectForKey:@"image"],
+        NSMakeRect(NSMinX(frame), middle - PathIconSize / 2 + 1, PathIconSize, PathIconSize), 1.0);
+    NSString *title = [component objectForKey:@"title"];
+    NSSize size = [title sizeWithAttributes:attributes];
+    [title drawAtPoint:NSMakePoint(NSMinX(frame) + PathIconSize + PathIconGap,
+                                   middle - floor(size.height / 2))
+        withAttributes:attributes];
+    if (component != [_components lastObject]) {
+      FillTriangle(NSMakeRect(NSMaxX(frame) + PathSeparatorGap, middle - 3, PathSeparatorWidth, 7),
+                   NO);
+    }
+  }
+}
+
+@end
