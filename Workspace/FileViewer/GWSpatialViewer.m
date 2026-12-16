@@ -469,6 +469,11 @@
   [scroll setNeedsDisplay: YES];
 }
 
+- (BOOL)isStatusBarShown
+{
+  return showStatusBar;
+}
+
 - (void)setStatusBarShown:(BOOL)shown
 {
   if (showStatusBar == shown)

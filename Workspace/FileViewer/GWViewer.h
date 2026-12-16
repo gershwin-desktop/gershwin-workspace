@@ -120,7 +120,9 @@
 - (void)toggleSidebar:(id)sender;
 - (void)setSidebarShown:(BOOL)shown;
 - (void)setPathBarShown:(BOOL)shown;
+- (BOOL)isPathBarShown;
 - (void)setStatusBarShown:(BOOL)shown;
+- (BOOL)isStatusBarShown;
 - (void)reloadSidebar;
 - (void)invalidate;
 - (void)selectionChanged:(NSArray *)newsel;

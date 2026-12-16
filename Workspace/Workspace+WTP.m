@@ -15,7 +15,6 @@
 #import "GWViewersManager.h"
 #import "GWViewerBase.h"
 #import "GWViewer.h"
-#import "GWViewerChrome.h"
 #import "GWDesktopManager.h"
 #import "Dock.h"
 #import "DockIcon.h"
@@ -185,8 +184,14 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
       [d setObject: WTPBool([viewer respondsToSelector: @selector(isSidebarShown)]
                             && [viewer isSidebarShown])
             forKey: WTPWindowSidebar];
-      [d setObject: WTPBool([GWViewerChrome showsPathBar]) forKey: WTPWindowPathBar];
-      [d setObject: WTPBool([GWViewerChrome showsStatusBar]) forKey: WTPWindowStatusBar];
+      /* Each window's own state: a spatial window has no path bar whatever
+       * the global switch says. */
+      [d setObject: WTPBool([viewer respondsToSelector: @selector(isPathBarShown)]
+                            && [viewer isPathBarShown])
+            forKey: WTPWindowPathBar];
+      [d setObject: WTPBool([viewer respondsToSelector: @selector(isStatusBarShown)]
+                            && [viewer isStatusBarShown])
+            forKey: WTPWindowStatusBar];
       [d setObject: WTPBool(scroll != nil && [scroll hasVerticalScroller]
                             && ![[scroll verticalScroller] isHidden])
             forKey: WTPWindowHasVScroller];

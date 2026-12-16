@@ -93,6 +93,7 @@
 - (void)reapplyDSStoreSettings;
 - (void)applyDSStoreSettingsIncludingScrollPosition:(BOOL)restoreScroll;
 - (void)setStatusBarShown:(BOOL)shown;
+- (BOOL)isStatusBarShown;
 - (DSStoreInfo *)dsStoreInfo;
 
 @end

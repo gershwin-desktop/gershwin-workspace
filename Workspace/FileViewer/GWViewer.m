@@ -849,6 +849,16 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
   [vwrwin display];
 }
 
+- (BOOL)isPathBarShown
+{
+  return showPathbar;
+}
+
+- (BOOL)isStatusBarShown
+{
+  return showStatusBar;
+}
+
 - (void)setStatusBarShown:(BOOL)shown
 {
   if (showStatusBar == shown) return;
