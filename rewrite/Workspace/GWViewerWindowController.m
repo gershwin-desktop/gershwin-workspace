@@ -4,111 +4,343 @@
  */
 
 #import "GWViewerWindowController.h"
+#import "GWColumnLayout.h"
+#import "GWCommandTable.h"
+#import "GWFileActions.h"
 #import "GWIconLayout.h"
 #import "GWListLayout.h"
+#import "GWViewOptionsPanel.h"
 
-static NSString *const IconTypeName = @"icon";
-static NSString *const ListTypeName = @"list";
+#include <sys/stat.h>
+
+NSString *const GWViewTypeIcon = @"icon";
+NSString *const GWViewTypeList = @"list";
+NSString *const GWViewTypeColumn = @"column";
+NSString *const GWViewTypeFlow = @"flow";
+
+/* The global bar settings (S-VIEW-314, S-VIEW-315). */
+static NSString *const ShowPathBarKey = @"GWShowPathBar";
+static NSString *const ShowStatusBarKey = @"GWShowStatusBar";
+static NSString *const BarsChangedNotification = @"GWViewerBarsChanged";
+
+static const CGFloat ToolbarHeight = 34;
+static const CGFloat StatusHeight = 20;
+static const CGFloat PathBarHeight = 22;
+static const CGFloat SidebarWidth = 150;
+static const CGFloat PreviewWidth = 200;
+static const CGFloat CarouselHeight = 150;
+static const CGFloat CascadeStep = 24;
+/* Moves the window manager makes right after mapping are no user change. */
+static const NSTimeInterval SettleTime = 1.0;
+
+static BOOL GlobalFlag(NSString *key)
+{
+  id value = [[NSUserDefaults standardUserDefaults] objectForKey:key];
+  return value == nil || [value boolValue];
+}
+
+@interface GWViewerWindowController () <GWCollectionOwner, GWIconLayoutDelegate,
+                                        GWListLayoutDelegate, GWColumnLayoutDelegate,
+                                        GWToolbarValidator, GWPathTarget, GWFolderModelObserver>
+@end
 
 @implementation GWViewerWindowController {
   GWFolderModel *_model;
-  GWSelection *_selection;
+  GWFolderViewState *_state;
+  GWNavigationHistory *_history;
   GWIconLayout *_iconLayout;
   GWListLayout *_listLayout;
-  NSScrollView *_iconScroll;
-  NSScrollView *_listScroll;
-  NSArray *_items;
+  GWColumnLayout *_columnLayout;
+  NSScrollView *_scroll;
+  GWToolbarView *_toolbar;
+  GWPathBar *_pathBar;
+  GWStatusBar *_statusBar;
+  GWSidebar *_sidebar;
+  GWPreviewPane *_preview;
+  GWCarouselView *_carousel;
+  NSString *_searchText;
+  NSDate *_shownAt;
+  BOOL _frameChanged;
+  BOOL _positionsChanged;
+  BOOL _listChanged;
+  NSPoint _restoredScroll;
+  NSString *_storeStamp;
+  NSTimer *_pollTimer;
+  NSRect _frameBeforeFullScreen;
+  BOOL _closing;
 }
 
-@synthesize path = _path;
-@synthesize viewType = _viewType;
-@synthesize lastActivity = _lastActivity;
++ (NSInteger)storedKindOfFolder:(NSString *)path
+{
+  GWFolderViewState *state = [[GWFolderViewState alloc] initWithFolder:path
+                                                               spatial:NO
+                                                              defaults:nil];
+  return state.storedShowToolbar;
+}
 
-- (instancetype)initWithPath:(NSString *)path frameIndex:(NSUInteger)frameIndex
+- (instancetype)initWithPath:(NSString *)path
+                     spatial:(BOOL)spatial
+                       frame:(NSValue *)frame
+                    viewType:(NSString *)viewType
+                 cascadeFrom:(NSWindow *)cascadeFrom
 {
   self = [super initWithWindow:nil];
   if (self == nil) {
     return nil;
   }
+  _spatial = spatial;
   _path = [path copy];
-  _model = [GWFolderModel modelForPath:path];
-  _selection = [[GWSelection alloc] init];
-  _selection.observer = self;
-  _items = _model.items;
-  [_selection setOrderedIdentities:[_items valueForKey:@"identity"]];
+  _history = [[GWNavigationHistory alloc] init];
+  _collection = [[GWItemCollectionController alloc] init];
+  _collection.owner = self;
   _lastActivity = [NSDate date];
+  _state = [[GWFolderViewState alloc] initWithFolder:path spatial:spatial defaults:nil];
 
-  NSScreen *screen = [NSScreen mainScreen];
-  CGFloat step = 24.0 * (frameIndex % 8);
-  NSRect frame = NSMakeRect(40 + step, NSHeight([screen frame]) - 400 - step, 480, 340);
-  NSWindow *window = [[NSWindow alloc]
-      initWithContentRect:frame
-                styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask |
-                          NSResizableWindowMask
-                  backing:NSBackingStoreBuffered
-                    defer:NO];
+  NSRect rect;
+  if (frame != nil) {
+    rect = [frame rectValue];
+  }
+  else if (![_state getWindowFrame:&rect]) {
+    rect = [self cascadedFrameFrom:cascadeFrom];
+  }
+  if (frame == nil) {
+    rect = [self frameClearOfOtherWindows:rect];
+  }
+  NSWindow *window =
+      [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 300)
+                                  styleMask:NSTitledWindowMask | NSClosableWindowMask |
+                                            NSMiniaturizableWindowMask | NSResizableWindowMask
+                                    backing:NSBackingStoreBuffered
+                                      defer:NO];
   /* ARC owns the window; closing must not release it a second time. */
   [window setReleasedWhenClosed:NO];
-  [window setTitle:[[NSFileManager defaultManager] displayNameAtPath:path]];
+  /* Small enough that a stored size is never raised (S-VIEW-319). */
+  [window setMinSize:NSMakeSize(240, 160)];
+  /* The frame is final before the window first appears (Q-C-0073). */
+  [window setFrame:[self frameOnScreen:rect] display:NO];
   [window setDelegate:self];
-  [window setMinSize:NSMakeSize(200, 120)];
   [self setWindow:window];
-  [self buildContent];
-  [_model addObserver:self];
-  [self reloadViews];
+  [self buildChrome];
+  [_history addItem:_path maxCount:20];
+  [self loadFolder:_path selecting:nil];
+  [self applyViewType:viewType ?: (_state.viewType ?: GWViewTypeIcon) store:NO];
+  [self restoreScroll];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(barsChanged:)
+                                               name:BarsChangedNotification
+                                             object:nil];
+  _pollTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
+                                                target:self
+                                              selector:@selector(pollStore:)
+                                              userInfo:nil
+                                               repeats:YES];
   return self;
-}
-
-- (void)buildContent
-{
-  NSView *content = [[self window] contentView];
-  NSRect bounds = [content bounds];
-
-  _iconScroll = [[NSScrollView alloc] initWithFrame:bounds];
-  [_iconScroll setHasVerticalScroller:YES];
-  [_iconScroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
-  _iconLayout = [[GWIconLayout alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(bounds), NSHeight(bounds))];
-  _iconLayout.host = self;
-  [_iconScroll setDocumentView:_iconLayout];
-
-  _listScroll = [[NSScrollView alloc] initWithFrame:bounds];
-  [_listScroll setHasVerticalScroller:YES];
-  [_listScroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
-  _listLayout = [[GWListLayout alloc] initWithFrame:bounds];
-  _listLayout.host = self;
-  [_listScroll setDocumentView:_listLayout];
-  [_listScroll setHidden:YES];
-
-  [content addSubview:_iconScroll];
-  [content addSubview:_listScroll];
-  [[self window] makeFirstResponder:_iconLayout];
 }
 
 - (void)dealloc
 {
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
   [_model removeObserver:self];
 }
 
-#pragma mark - State
-
-- (NSArray *)items
+- (void)showWindow:(id)sender
 {
-  return _items;
+  [[self window] makeKeyAndOrderFront:sender];
+  /* A new window gives the keyboard to its items (S-VIEW-318). */
+  [[self window] makeFirstResponder:[[self layout] documentView]];
+  _shownAt = [NSDate date];
+  [self touch];
 }
 
-- (NSView *)layoutView
+#pragma mark - Frames
+
+- (NSRect)frameOnScreen:(NSRect)rect
 {
-  return _viewType == GWViewTypeList ? (NSView *)_listLayout : (NSView *)_iconLayout;
+  /* Moved in from edges it hangs over, shrunk only when larger than the
+   * screen (S-VIEW-330). */
+  NSRect screen = [[NSScreen mainScreen] visibleFrame];
+  rect.size.width = MIN(NSWidth(rect), NSWidth(screen));
+  rect.size.height = MIN(NSHeight(rect), NSHeight(screen));
+  rect.origin.x = MIN(MAX(NSMinX(rect), NSMinX(screen)), NSMaxX(screen) - NSWidth(rect));
+  rect.origin.y = MIN(MAX(NSMinY(rect), NSMinY(screen)), NSMaxY(screen) - NSHeight(rect));
+  return rect;
 }
 
-- (NSScrollView *)activeScrollView
+- (NSRect)cascadedFrameFrom:(NSWindow *)window
 {
-  return _viewType == GWViewTypeList ? _listScroll : _iconScroll;
+  NSRect screen = [[NSScreen mainScreen] visibleFrame];
+  if (window == nil) {
+    NSSize size = NSMakeSize(MIN(680, NSWidth(screen) - 60), MIN(440, NSHeight(screen) - 60));
+    return NSMakeRect(NSMinX(screen) + 40, NSMaxY(screen) - 30 - size.height, size.width,
+                      size.height);
+  }
+  /* Down and to the right of the key window (S-VIEW-323). */
+  NSRect base = [window frame];
+  base.origin.x += CascadeStep;
+  base.origin.y -= CascadeStep;
+  return base;
 }
 
-- (id<GWLayoutView>)activeLayout
+/* Past any viewer already at that corner (S-VIEW-323, Q-C-0088). */
+- (NSRect)frameClearOfOtherWindows:(NSRect)rect
 {
-  return (id<GWLayoutView>)[self layoutView];
+  for (NSUInteger tries = 0; tries < 20; tries++) {
+    BOOL taken = NO;
+    for (NSWindow *other in [NSApp windows]) {
+      if ([other isVisible] && [[other delegate] isKindOfClass:[GWViewerWindowController class]] &&
+          fabs(NSMinX([other frame]) - NSMinX(rect)) < 2 &&
+          fabs(NSMaxY([other frame]) - NSMaxY(rect)) < 2) {
+        taken = YES;
+      }
+    }
+    if (!taken) {
+      break;
+    }
+    rect.origin.x += CascadeStep;
+    rect.origin.y -= CascadeStep;
+  }
+  return rect;
+}
+
+- (void)noteUserFrameChange
+{
+  _frameChanged = YES;
+}
+
+#pragma mark - Chrome
+
+- (BOOL)toolbarShown
+{
+  return !_spatial;
+}
+
+- (BOOL)sidebarShown
+{
+  return !_spatial;
+}
+
+- (BOOL)pathBarShown
+{
+  return !_spatial && GlobalFlag(ShowPathBarKey);
+}
+
+- (BOOL)statusBarShown
+{
+  /* A spatial window always shows its count line (S-VIEW-301). */
+  return _spatial || GlobalFlag(ShowStatusBarKey);
+}
+
+- (BOOL)previewShown
+{
+  return [[GWSettings sharedSettings] showsPreviewForViewType:_viewType ?: GWViewTypeIcon];
+}
+
+- (void)buildChrome
+{
+  NSView *content = [[self window] contentView];
+  _scroll = [[NSScrollView alloc] initWithFrame:[content bounds]];
+  [_scroll setHasVerticalScroller:YES];
+  [_scroll setHasHorizontalScroller:YES];
+  [_scroll setAutohidesScrollers:YES];
+  [[_scroll contentView] setCopiesOnScroll:NO];
+  [content addSubview:_scroll];
+  NSRect zero = NSMakeRect(0, 0, 100, 100);
+  _iconLayout = [[GWIconLayout alloc] initWithFrame:zero];
+  _iconLayout.delegate = self;
+  _listLayout = [[GWListLayout alloc] initWithFrame:zero];
+  _listLayout.delegate = self;
+  _columnLayout = [[GWColumnLayout alloc] initWithFrame:zero];
+  _columnLayout.delegate = self;
+  for (id<GWLayoutView> layout in @[ _iconLayout, _listLayout, _columnLayout ]) {
+    layout.collection = _collection;
+  }
+  _statusBar = [[GWStatusBar alloc] initWithFrame:NSMakeRect(0, 0, 100, StatusHeight)];
+  [content addSubview:_statusBar];
+  if (!_spatial) {
+    _toolbar = [[GWToolbarView alloc]
+        initWithFrame:NSMakeRect(0, 0, NSWidth([content bounds]), ToolbarHeight)];
+    _toolbar.validator = self;
+    [content addSubview:_toolbar];
+    _pathBar = [[GWPathBar alloc] initWithFrame:NSMakeRect(0, 0, 100, PathBarHeight)];
+    _pathBar.target = self;
+    [content addSubview:_pathBar];
+    _sidebar = [[GWSidebar alloc] initWithFrame:NSMakeRect(0, 0, SidebarWidth, 300)];
+    _sidebar.target = self;
+    [content addSubview:_sidebar];
+  }
+  _preview = [[GWPreviewPane alloc] initWithFrame:NSMakeRect(0, 0, PreviewWidth, 100)];
+  [content addSubview:_preview];
+  _carousel = [[GWCarouselView alloc] initWithFrame:NSMakeRect(0, 0, 100, CarouselHeight)];
+  [content addSubview:_carousel];
+}
+
+/* Content and panes are laid out explicitly on every change (S-VIEW-317). */
+- (void)tile
+{
+  NSRect area = [[[self window] contentView] bounds];
+  if (_toolbar != nil) {
+    [_toolbar setFrame:NSMakeRect(0, NSMaxY(area) - ToolbarHeight, NSWidth(area), ToolbarHeight)];
+    area.size.height -= ToolbarHeight;
+  }
+  [_statusBar setHidden:![self statusBarShown]];
+  if ([self statusBarShown]) {
+    if (_spatial) {
+      /* Without a toolbar the count line sits under the title bar (S-VIEW-315). */
+      [_statusBar setFrame:NSMakeRect(0, NSMaxY(area) - StatusHeight, NSWidth(area), StatusHeight)];
+      area.size.height -= StatusHeight;
+    }
+    else {
+      [_statusBar setFrame:NSMakeRect(0, 0, NSWidth(area), StatusHeight)];
+      area.origin.y += StatusHeight;
+      area.size.height -= StatusHeight;
+    }
+  }
+  [_pathBar setHidden:![self pathBarShown]];
+  if ([self pathBarShown]) {
+    [_pathBar setFrame:NSMakeRect(0, NSMinY(area), NSWidth(area), PathBarHeight)];
+    area.origin.y += PathBarHeight;
+    area.size.height -= PathBarHeight;
+  }
+  if (_sidebar != nil) {
+    [_sidebar setFrame:NSMakeRect(0, NSMinY(area), SidebarWidth, NSHeight(area))];
+    area.origin.x += SidebarWidth;
+    area.size.width -= SidebarWidth;
+  }
+  [_preview setHidden:![self previewShown]];
+  if ([self previewShown]) {
+    [_preview setFrame:NSMakeRect(NSMaxX(area) - PreviewWidth, NSMinY(area), PreviewWidth,
+                                  NSHeight(area))];
+    area.size.width -= PreviewWidth;
+  }
+  BOOL flow = [_viewType isEqualToString:GWViewTypeFlow];
+  [_carousel setHidden:!flow];
+  if (flow) {
+    [_carousel setFrame:NSMakeRect(NSMinX(area), NSMaxY(area) - CarouselHeight, NSWidth(area),
+                                   CarouselHeight)];
+    area.size.height -= CarouselHeight;
+  }
+  [_scroll setFrame:area];
+  [_iconLayout tileForVisibleSize:[_scroll contentSize]];
+  [[self layout] reloadItems];
+}
+
+- (void)barsChanged:(NSNotification *)note
+{
+  [self tile];
+}
+
+- (void)updateChrome
+{
+  NSArray *selected = [_collection selectedItems];
+  [_statusBar setText:[GWStatusBar textForCount:[_collection.items count]
+                                       selected:[selected count]
+                                         folder:_path]];
+  [_pathBar setPath:_path];
+  [_sidebar setHighlightedPath:_path];
+  [_preview setItem:[selected count] == 1 ? [selected firstObject] : nil];
+  [_carousel setItems:[[self layout] displayedItems]];
+  [_carousel setFrontItem:[selected lastObject]];
+  [_toolbar validateItems];
 }
 
 - (void)touch
@@ -116,169 +348,726 @@ static NSString *const ListTypeName = @"list";
   _lastActivity = [NSDate date];
 }
 
-- (NSArray *)selectedPaths
+#pragma mark - Folder
+
+- (NSString *)titleForPath:(NSString *)path
 {
-  NSMutableArray *paths = [NSMutableArray array];
-  for (GWItem *item in _items) {
-    if ([_selection containsIdentity:item.identity]) {
-      [paths addObject:item.path];
+  if ([path isEqualToString:@"/"]) {
+    return @"Computer";
+  }
+  return [[NSFileManager defaultManager] displayNameAtPath:path];
+}
+
+- (NSArray *)filteredItems
+{
+  NSArray *items = _model.items ?: @[];
+  if ([_searchText length] == 0) {
+    return items;
+  }
+  NSMutableArray *found = [NSMutableArray array];
+  for (GWItem *item in items) {
+    if ([item.displayName rangeOfString:_searchText options:NSCaseInsensitiveSearch].location !=
+        NSNotFound) {
+      [found addObject:item];
     }
   }
-  return paths;
+  return found;
 }
 
-- (void)reloadViews
+- (void)loadFolder:(NSString *)path selecting:(NSArray *)names
 {
-  [self touch];
-  [_iconLayout tileForWidth:[_iconScroll contentSize].width
-              minimumHeight:[_iconScroll contentSize].height];
-  [_iconLayout reloadItems];
-  [_listLayout reloadItems];
-}
-
-- (void)setViewType:(GWViewType)viewType
-{
-  _viewType = viewType;
-  [_iconScroll setHidden:viewType != GWViewTypeIcon];
-  [_listScroll setHidden:viewType != GWViewTypeList];
-  [self reloadViews];
-  [[self window] makeFirstResponder:[self layoutView]];
-}
-
-- (NSString *)viewTypeName
-{
-  return _viewType == GWViewTypeList ? ListTypeName : IconTypeName;
-}
-
-- (BOOL)setViewTypeNamed:(NSString *)name
-{
-  if ([name isEqualToString:IconTypeName]) {
-    [self setViewType:GWViewTypeIcon];
-    return YES;
-  }
-  if ([name isEqualToString:ListTypeName]) {
-    [self setViewType:GWViewTypeList];
-    return YES;
-  }
-  return NO;
-}
-
-- (NSString *)selectItemsNamed:(NSArray *)names
-{
-  NSMutableArray *identities = [NSMutableArray array];
+  [_model removeObserver:self];
+  _path = [path copy];
+  _model = [GWFolderModel modelForPath:path];
+  [_model addObserver:self];
+  [[self window] setTitle:[self titleForPath:path]];
+  _collection.items = [self filteredItems];
+  [self applyIconOptions];
+  [self applyListOptions];
+  _columnLayout.folderPath = path;
+  _storeStamp = [self storeStamp];
+  NSMutableArray *chosen = [NSMutableArray array];
   for (NSString *name in names) {
-    GWItem *found = nil;
-    for (GWItem *item in _items) {
-      if ([item.displayName isEqualToString:name] || [item.name isEqualToString:name]) {
-        found = item;
-        break;
-      }
+    GWItem *item = [_collection itemNamed:name];
+    if (item != nil) {
+      [chosen addObject:item];
     }
-    if (found == nil) {
-      return name;
-    }
-    [identities addObject:found.identity];
   }
-  [_selection setSelectedIdentities:identities];
-  return nil;
+  [_collection selectItems:chosen];
 }
 
-- (void)scrollToOffset:(NSPoint)offset
+- (void)showFolder:(NSString *)path selecting:(NSArray *)names
 {
-  NSScrollView *scroll = [self activeScrollView];
-  [[scroll contentView] scrollToPoint:offset];
-  [scroll reflectScrolledClipView:[scroll contentView]];
+  if (_spatial || [path isEqualToString:_path]) {
+    if (names != nil) {
+      [self selectItemsNamed:names];
+    }
+    return;
+  }
+  [self saveState];
+  _state = [[GWFolderViewState alloc] initWithFolder:path spatial:NO defaults:nil];
+  _frameChanged = _positionsChanged = _listChanged = NO;
+  _searchText = nil;
+  [[_toolbar searchField] setStringValue:@""];
+  [self loadFolder:path selecting:names];
+  if (![[_history currentItem] isEqual:path]) {
+    [_history addItem:path maxCount:20];
+  }
+  /* A folder's own stored view wins; otherwise the window keeps its view. */
+  [self applyViewType:_state.viewType ?: _viewType store:NO];
+  [self restoreScroll];
+  [self touch];
 }
-
-#pragma mark - Geometry
-
-- (NSRect)screenRectOfPart:(GWItemPart)part forItemAtIndex:(NSUInteger)index
-{
-  NSView *view = [self layoutView];
-  NSRect local = [[self activeLayout] rectOfPart:part forItemAtIndex:index];
-  return [[self window] convertRectToScreen:[view convertRect:local toView:nil]];
-}
-
-- (BOOL)itemAtIndexIsVisible:(NSUInteger)index
-{
-  NSView *view = [self layoutView];
-  NSRect whole = [[self activeLayout] rectOfPart:GWItemPartWhole forItemAtIndex:index];
-  return NSIntersectsRect(whole, [view visibleRect]);
-}
-
-#pragma mark - Model and selection observers
 
 - (void)folderModel:(GWFolderModel *)model didChange:(GWFolderChange *)change
 {
-  _items = model.items;
-  [_selection setOrderedIdentities:[_items valueForKey:@"identity"]];
-  [self reloadViews];
+  if (model != _model) {
+    return;
+  }
+  _collection.items = [self filteredItems];
+  [[self layout] reloadItems];
+  [self updateChrome];
+  [self touch];
 }
 
 - (void)folderModelDidVanish:(GWFolderModel *)model
 {
-  [[self window] close];
+  if (_spatial) {
+    [[self window] close];
+    return;
+  }
+  /* A browsing window moves to the nearest folder that still exists. */
+  NSString *parent = _path;
+  BOOL folder = NO;
+  while (
+      ![parent isEqualToString:@"/"] &&
+      !([[NSFileManager defaultManager] fileExistsAtPath:parent isDirectory:&folder] && folder)) {
+    parent = [parent stringByDeletingLastPathComponent];
+  }
+  [self showFolder:parent selecting:nil];
 }
 
 - (void)folderModel:(GWFolderModel *)model didMoveFromPath:(NSString *)oldPath
 {
   _path = [model.path copy];
-  [[self window] setTitle:[[NSFileManager defaultManager] displayNameAtPath:_path]];
+  [[self window] setTitle:[self titleForPath:_path]];
+  [self updateChrome];
   [self touch];
 }
 
-- (void)selectionDidChange:(GWSelection *)selection
+#pragma mark - Stored state
+
+- (void)applyIconOptions
 {
+  NSString *icons = GWViewRecordIcons;
+  _iconLayout.iconSize = MAX(16, [[_state option:@"iconSize" ofRecord:icons] doubleValue]);
+  _iconLayout.textSize = MAX(8, [[_state option:@"textSize" ofRecord:icons] doubleValue]);
+  _iconLayout.gridSpacing = [[_state option:@"gridSpacing" ofRecord:icons] doubleValue];
+  _iconLayout.labelOnRight = ![[_state option:@"labelOnBottom" ofRecord:icons] boolValue];
+  _iconLayout.showItemInfo = [[_state option:@"showItemInfo" ofRecord:icons] boolValue];
+  NSString *arrange = [_state option:@"arrangeBy" ofRecord:icons];
+  _iconLayout.snapToGrid = [arrange isEqual:@"grid"];
+  _iconLayout.arranged =
+      [arrange length] > 0 && ![arrange isEqual:@"none"] && ![arrange isEqual:@"grid"];
+  _iconLayout.storedPlaces = _state.iconPositions;
+}
+
+- (void)applyListOptions
+{
+  NSString *list = GWViewRecordList;
+  _listLayout.textSize = MAX(8, [[_state option:@"textSize" ofRecord:list] doubleValue]);
+  _listLayout.iconSize = [[_state option:@"iconSize" ofRecord:list] doubleValue] >= 32 ? 32 : 16;
+  _listLayout.useRelativeDates = [[_state option:@"useRelativeDates" ofRecord:list] boolValue];
+  _listLayout.columns = [_state option:@"columns" ofRecord:list] ?: @{};
+  _listLayout.sortColumn = [_state option:@"sortColumn" ofRecord:list] ?: @"name";
+}
+
+- (NSString *)scrollRecord
+{
+  return [_viewType isEqualToString:GWViewTypeIcon] ? GWViewRecordIcons : GWViewRecordList;
+}
+
+/* After the first layout, by one path (Q-C-0094). */
+- (void)restoreScroll
+{
+  NSString *record = [self scrollRecord];
+  NSPoint offset = NSMakePoint([[_state option:@"scrollPositionX" ofRecord:record] doubleValue],
+                               [[_state option:@"scrollPositionY" ofRecord:record] doubleValue]);
+  [self scrollToOffset:offset];
+  _restoredScroll = [self scrollOffset];
+}
+
+- (id)viewOption:(NSString *)key ofRecord:(NSString *)code
+{
+  return [_state option:key ofRecord:code];
+}
+
+- (void)setViewOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
+{
+  [_state setOption:value forKey:key ofRecord:code];
+  if ([code isEqualToString:GWViewRecordIcons]) {
+    [self applyIconOptions];
+  }
+  else {
+    [self applyListOptions];
+  }
+  [self tile];
   [self touch];
-  [_iconLayout refreshSelection];
-  [_listLayout refreshSelection];
 }
 
-#pragma mark - GWLayoutHost
-
-- (NSArray *)layoutItems
+- (NSArray *)visibleListColumns
 {
-  return _items;
+  NSMutableArray *names = [[_listLayout visibleColumnNames] mutableCopy];
+  [names removeObject:@"name"];
+  return names;
 }
 
-- (BOOL)layoutItemIsSelected:(GWItem *)item
+- (void)setVisibleListColumns:(NSArray *)names
 {
-  return [_selection containsIdentity:item.identity];
-}
-
-- (void)layoutClickItem:(GWItem *)item modifiers:(NSUInteger)modifiers
-{
-  if (item == nil) {
-    if ((modifiers & (NSCommandKeyMask | NSShiftKeyMask)) == 0) {
-      [_selection clear];
+  NSMutableDictionary *columns = [[_state option:@"columns" ofRecord:GWViewRecordList] mutableCopy]
+                                     ?: [NSMutableDictionary dictionary];
+  for (NSString *column in [columns allKeys]) {
+    if ([column isEqualToString:@"name"]) {
+      continue;
     }
-  } else if (modifiers & NSCommandKeyMask) {
-    [_selection toggle:item.identity];
-  } else if (modifiers & NSShiftKeyMask) {
-    [_selection extendTo:item.identity];
-  } else {
-    [_selection selectOnly:item.identity];
+    NSMutableDictionary *settings = [[columns objectForKey:column] mutableCopy];
+    [settings setObject:@([names containsObject:column]) forKey:@"visible"];
+    [columns setObject:settings forKey:column];
+  }
+  [self setViewOption:columns forKey:@"columns" ofRecord:GWViewRecordList];
+}
+
+- (void)setBackgroundPicture:(NSString *)path
+{
+  [_state setOption:@([path length] > 0 ? 2 : 0)
+             forKey:@"backgroundType"
+           ofRecord:GWViewRecordIcons];
+  [_state setRemainderValue:path forKey:@"backgroundPicture"];
+  [self touch];
+}
+
+- (NSString *)storeStamp
+{
+  struct stat st;
+  NSString *store = [_path stringByAppendingPathComponent:@".DS_Store"];
+  if (stat([store fileSystemRepresentation], &st) != 0) {
+    return @"";
+  }
+  return [NSString stringWithFormat:@"%llu:%lld:%lld", (unsigned long long)st.st_ino,
+                                    (long long)st.st_size, (long long)st.st_mtime];
+}
+
+/* Another program replaced the folder's store: its positions show
+ * (S-VIEW-332). */
+- (void)pollStore:(NSTimer *)timer
+{
+  NSString *stamp = [self storeStamp];
+  if ([stamp isEqualToString:_storeStamp]) {
+    return;
+  }
+  _storeStamp = stamp;
+  GWFolderViewState *fresh = [[GWFolderViewState alloc] initWithFolder:_path
+                                                               spatial:_spatial
+                                                              defaults:nil];
+  _iconLayout.storedPlaces = fresh.iconPositions;
+  _positionsChanged = NO;
+  [_iconLayout reloadItems];
+  [self touch];
+}
+
+- (void)saveState
+{
+  if (_state == nil) {
+    return;
+  }
+  if (_frameChanged) {
+    [_state setWindowFrame:[[self window] frame]];
+  }
+  NSPoint offset = [self scrollOffset];
+  if (fabs(offset.x - _restoredScroll.x) > 1 || fabs(offset.y - _restoredScroll.y) > 1) {
+    NSString *record = [self scrollRecord];
+    [_state setOption:@(offset.x) forKey:@"scrollPositionX" ofRecord:record];
+    [_state setOption:@(offset.y) forKey:@"scrollPositionY" ofRecord:record];
+    _restoredScroll = offset;
+  }
+  if (_positionsChanged) {
+    [_state setIconPositions:[_iconLayout shownPlaces]];
+    _positionsChanged = NO;
+  }
+  if (!_state.dirty) {
+    return;
+  }
+  /* A record without a frame is not written, so the frame goes with any
+   * change (S-VIEW-328); the remainder keeps the selection (S-VIEW-326). */
+  [_state setWindowFrame:[[self window] frame]];
+  [_state setRemainderValue:[[_collection selectedItems] valueForKey:@"name"]
+                     forKey:@"lastselection"];
+  [_state saveWithBarSnapshot:@{
+    @"ShowPathbar" : @(GlobalFlag(ShowPathBarKey)),
+    @"ShowStatusBar" : @(GlobalFlag(ShowStatusBarKey)),
+    @"ShowSidebar" : @(!_spatial)
+  }];
+  _storeStamp = [self storeStamp];
+  _frameChanged = NO;
+}
+
+#pragma mark - View type
+
+- (id<GWLayoutView>)layout
+{
+  if ([_viewType isEqualToString:GWViewTypeList] || [_viewType isEqualToString:GWViewTypeFlow]) {
+    return _listLayout;
+  }
+  if ([_viewType isEqualToString:GWViewTypeColumn]) {
+    return _columnLayout;
+  }
+  return _iconLayout;
+}
+
+- (void)applyViewType:(NSString *)type store:(BOOL)store
+{
+  /* A spatial window shows a stored flow view as a list (S-VIEW-344). */
+  if (_spatial && [type isEqualToString:GWViewTypeFlow]) {
+    type = GWViewTypeList;
+  }
+  if (![@[ GWViewTypeIcon, GWViewTypeList, GWViewTypeColumn, GWViewTypeFlow ]
+          containsObject:type]) {
+    type = GWViewTypeIcon;
+  }
+  if (store && ![type isEqualToString:_viewType]) {
+    _state.viewType = type;
+  }
+  BOOL focused = [[self window] firstResponder] == [[self layout] documentView];
+  _viewType = [type copy];
+  _collection.layout = [self layout];
+  if ([type isEqualToString:GWViewTypeColumn] && _columnLayout.rootPath == nil) {
+    _columnLayout.rootPath = _path;
+  }
+  [_scroll setDocumentView:[[self layout] documentView]];
+  [_scroll setHasHorizontalScroller:![type isEqualToString:GWViewTypeIcon]];
+  [self tile];
+  if (focused || store) {
+    [[self window] makeFirstResponder:[[self layout] documentView]];
+  }
+  [self updateChrome];
+  if ([[GWViewOptionsPanel sharedPanel] isVisible] && [[self window] isKeyWindow]) {
+    [[GWViewOptionsPanel sharedPanel] followViewer:self];
+  }
+  [self touch];
+}
+
+- (BOOL)setViewTypeNamed:(NSString *)name
+{
+  if (![@[ GWViewTypeIcon, GWViewTypeList, GWViewTypeColumn, GWViewTypeFlow ]
+          containsObject:name]) {
+    return NO;
+  }
+  [self applyViewType:name store:YES];
+  return YES;
+}
+
+#pragma mark - Selection and geometry
+
+- (NSArray *)selectedPaths
+{
+  return [[_collection selectedItems] valueForKey:@"path"];
+}
+
+- (NSString *)selectItemsNamed:(NSArray *)names
+{
+  NSMutableArray *items = [NSMutableArray array];
+  for (NSString *name in names) {
+    GWItem *item = [_collection itemNamed:name];
+    if (item == nil) {
+      return name;
+    }
+    [items addObject:item];
+  }
+  [_collection selectItems:items];
+  if ([items count] > 0) {
+    [[self layout] scrollItemToVisible:[items lastObject]];
+  }
+  return nil;
+}
+
+- (NSArray *)protocolItems
+{
+  if ([_viewType isEqualToString:GWViewTypeColumn]) {
+    return [_columnLayout lastListingItems];
+  }
+  return [[self layout] displayedItems];
+}
+
+- (NSScrollView *)itemScrollView
+{
+  return _scroll;
+}
+
+- (NSRect)screenRectOfPart:(GWItemPart)part forItem:(GWItem *)item
+{
+  NSView *document = [[self layout] documentView];
+  NSRect local = [[self layout] rectOfPart:part forItem:item];
+  if (NSIsEmptyRect(local)) {
+    return NSZeroRect;
+  }
+  return [[self window] convertRectToScreen:[document convertRect:local toView:nil]];
+}
+
+- (BOOL)itemIsVisible:(GWItem *)item
+{
+  NSView *document = [[self layout] documentView];
+  return NSIntersectsRect([[self layout] rectOfPart:GWItemPartWhole forItem:item],
+                          [document visibleRect]);
+}
+
+- (NSPoint)scrollOffset
+{
+  return [[_scroll contentView] bounds].origin;
+}
+
+- (void)scrollToOffset:(NSPoint)offset
+{
+  NSView *document = [[self layout] documentView];
+  NSSize visible = [_scroll contentSize];
+  offset.x = MAX(0, MIN(offset.x, NSWidth([document frame]) - visible.width));
+  offset.y = MAX(0, MIN(offset.y, NSHeight([document frame]) - visible.height));
+  [[_scroll contentView] scrollToPoint:offset];
+  [_scroll reflectScrolledClipView:[_scroll contentView]];
+  [self touch];
+}
+
+- (NSPoint)documentPointForScreenPoint:(NSPoint)point
+{
+  NSPoint inWindow = [[self window] convertScreenToBase:point];
+  return [[[self layout] documentView] convertPoint:inWindow fromView:nil];
+}
+
+- (NSArray *)columnDescriptions
+{
+  if (![_viewType isEqualToString:GWViewTypeColumn]) {
+    return @[];
+  }
+  NSMutableArray *columns = [NSMutableArray array];
+  for (NSDictionary *column in [_columnLayout columnDescriptions]) {
+    NSRect local = [[column objectForKey:@"frame"] rectValue];
+    local = NSIntersectionRect(local, [_columnLayout visibleRect]);
+    NSRect screen = [[self window] convertRectToScreen:[_columnLayout convertRect:local
+                                                                           toView:nil]];
+    NSMutableDictionary *d = [column mutableCopy];
+    [d setObject:[NSValue valueWithRect:screen] forKey:@"frame"];
+    [columns addObject:d];
+  }
+  return columns;
+}
+
+- (NSArray *)toolbarItemDescriptions
+{
+  NSMutableArray *items = [NSMutableArray array];
+  [_toolbar validateItems];
+  for (NSDictionary *item in [_toolbar itemDescriptions]) {
+    NSRect local = [[item objectForKey:@"frame"] rectValue];
+    NSRect screen = [[self window] convertRectToScreen:[_toolbar convertRect:local toView:nil]];
+    NSMutableDictionary *d = [item mutableCopy];
+    [d setObject:[NSValue valueWithRect:screen] forKey:@"frame"];
+    [items addObject:d];
+  }
+  return items;
+}
+
+- (void)typeIntoSearchField:(NSString *)text
+{
+  [[_toolbar searchField] setStringValue:text];
+  [self searchFieldChanged:text];
+}
+
+- (void)searchFieldChanged:(NSString *)text
+{
+  _searchText = [text copy];
+  _collection.items = [self filteredItems];
+  [[self layout] reloadItems];
+  [self updateChrome];
+  [self touch];
+}
+
+#pragma mark - Collection owner
+
+- (void)collectionOpenItems:(NSArray *)items
+{
+  for (GWItem *item in items) {
+    if (item.kind == GWItemKindFolder && ![GWFileActions isPackage:item.path]) {
+      if (_spatial) {
+        [_viewerOwner viewer:self openFolder:item.path];
+      }
+      else {
+        [self showFolder:item.path selecting:nil];
+        return;
+      }
+    }
+    else {
+      [[NSWorkspace sharedWorkspace] openFile:item.path];
+    }
   }
 }
 
-- (void)layoutSetSelectedItems:(NSArray *)items
+- (void)collectionSelectionDidChange
 {
-  [_selection setSelectedIdentities:[items valueForKey:@"identity"]];
+  [self updateChrome];
+  [self touch];
 }
 
-- (void)layoutOpenItem:(GWItem *)item
+- (NSMenu *)collectionMenuForItems:(NSArray *)items
 {
-  if (item.kind == GWItemKindFolder) {
-    [self.viewerOwner viewer:self openFolderAtPath:item.path];
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+  NSArray *paths;
+  if (items == nil) {
+    paths = @[
+      @"File > New Folder", @"-", @"View > Clean Up", @"View > Clean Up By", @"View > Sort By",
+      @"-", @"View > Show View Options"
+    ];
+  }
+  else {
+    NSString *compress =
+        [items count] == 1
+            ? [NSString stringWithFormat:@"Compress %C%@%C", (unichar)0x201C,
+                                         [[items firstObject] name], (unichar)0x201D]
+            : [NSString stringWithFormat:@"Compress %lu Items", (unsigned long)[items count]];
+    paths = @[
+      @"File > Open", @"File > Open as Folder", @"-", @"File > Move to Trash", @"-",
+      @"File > Duplicate", compress, @"File > Look Inside", @"-", @"Edit > Copy", @"Edit > Cut",
+      @"-", @"File > Label"
+    ];
+  }
+  for (NSString *path in paths) {
+    if ([path isEqualToString:@"-"]) {
+      [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+      continue;
+    }
+    NSMenuItem *item = [path hasPrefix:@"Compress"]
+                           ? [GWCommandTable itemForPath:@"File > Compress" title:path]
+                           : [GWCommandTable itemForPath:path title:nil];
+    if (item == nil) {
+      continue;
+    }
+    if (sel_isEqual([item action], @selector(openAsFolder:)) &&
+        ![self validateAction:[item action]]) {
+      continue;
+    }
+    [item setTarget:self];
+    for (NSMenuItem *sub in [[item submenu] itemArray]) {
+      [sub setTarget:self];
+    }
+    [menu addItem:item];
+  }
+  return menu;
+}
+
+- (NSString *)collectionFolderPath
+{
+  return _path;
+}
+
+- (void)collectionMoveItems:(NSArray *)items by:(NSSize)offset
+{
+  [_iconLayout moveItems:items by:offset];
+}
+
+- (void)collectionWillReceiveNames:(NSArray *)names atPoint:(NSPoint)point
+{
+  if ([_viewType isEqualToString:GWViewTypeIcon]) {
+    [_iconLayout expectNames:names atPoint:point];
+    _positionsChanged = YES;
   }
 }
 
-- (void)layoutCancelOperation
+- (void)iconLayoutDidMoveItems
 {
-  [[GWCutSet sharedCutSet] clear];
+  _positionsChanged = YES;
+  [self touch];
+}
+
+- (void)listLayoutDidChangeSort:(GWListLayout *)list
+{
+  [_state setOption:list.columns forKey:@"columns" ofRecord:GWViewRecordList];
+  [_state setOption:list.sortColumn forKey:@"sortColumn" ofRecord:GWViewRecordList];
+  [self updateChrome];
+  [self touch];
+}
+
+- (void)columnLayout:(GWColumnLayout *)layout
+          showFolder:(NSString *)folder
+           selecting:(NSString *)name
+{
+  if (_spatial) {
+    /* A spatial window keeps its folder; the column view only selects. */
+    return;
+  }
+  [self showFolder:folder selecting:name != nil ? @[ name ] : @[]];
+}
+
+- (void)showFolderFromChrome:(NSString *)path
+{
+  [self showFolder:path selecting:nil];
+}
+
+#pragma mark - Validation
+
+- (BOOL)validateAction:(SEL)action
+{
+  NSArray *selected = [_collection selectedItems];
+  BOOL any = [selected count] > 0;
+  BOOL writable = [[NSFileManager defaultManager] isWritableFileAtPath:_path];
+  if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:)) ||
+      sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
+      sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(lookInside:)) ||
+      sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(openSelection:))) {
+    return any;
+  }
+  if (sel_isEqual(action, @selector(openAsFolder:))) {
+    return [selected count] == 1 && [GWFileActions isPackage:[[selected firstObject] path]];
+  }
+  if (sel_isEqual(action, @selector(newFolder:)) || sel_isEqual(action, @selector(paste:))) {
+    return writable;
+  }
+  if (sel_isEqual(action, @selector(goBack:))) {
+    return !_spatial && [_history canGoBack];
+  }
+  if (sel_isEqual(action, @selector(goForward:))) {
+    return !_spatial && [_history canGoForward];
+  }
+  if (sel_isEqual(action, @selector(goToEnclosingFolder:))) {
+    return ![_path isEqualToString:@"/"];
+  }
+  if (sel_isEqual(action, @selector(cleanUp:)) || sel_isEqual(action, @selector(cleanUpBy:))) {
+    return [_viewType isEqualToString:GWViewTypeIcon];
+  }
+  if (sel_isEqual(action, @selector(viewAsFlow:))) {
+    return !_spatial;
+  }
+  return [self respondsToSelector:action];
+}
+
+- (BOOL)validateToolbarAction:(SEL)action
+{
+  return [self validateAction:action];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+  SEL action = [item action];
+  NSInteger state = NSOffState;
+  if (sel_isEqual(action, @selector(viewAsIcons:))) {
+    state = [_viewType isEqualToString:GWViewTypeIcon];
+  }
+  else if (sel_isEqual(action, @selector(viewAsList:))) {
+    state = [_viewType isEqualToString:GWViewTypeList];
+  }
+  else if (sel_isEqual(action, @selector(viewAsColumns:))) {
+    state = [_viewType isEqualToString:GWViewTypeColumn];
+  }
+  else if (sel_isEqual(action, @selector(viewAsFlow:))) {
+    state = [_viewType isEqualToString:GWViewTypeFlow];
+  }
+  else if (sel_isEqual(action, @selector(togglePathBar:))) {
+    state = GlobalFlag(ShowPathBarKey);
+  }
+  else if (sel_isEqual(action, @selector(toggleStatusBar:))) {
+    state = GlobalFlag(ShowStatusBarKey);
+  }
+  else if (sel_isEqual(action, @selector(togglePreview:))) {
+    state = [self previewShown];
+  }
+  else if (sel_isEqual(action, @selector(makeBrowsing:))) {
+    state = !_spatial;
+  }
+  else if (sel_isEqual(action, @selector(makeSpatial:))) {
+    state = _spatial;
+  }
+  else if (sel_isEqual(action, @selector(sortBy:))) {
+    state = _iconLayout.arranged ? [item tag] == (NSInteger)_model.sortKey
+                                 : [item tag] == GWCommandTagNone;
+  }
+  else if (sel_isEqual(action, @selector(toggleViewerFullScreen:))) {
+    [item setTitle:_fullScreen ? @"Exit Full Screen" : @"Enter Full Screen"];
+  }
+  [item setState:state ? NSOnState : NSOffState];
+  return [self validateAction:action];
 }
 
 #pragma mark - Commands
+
+- (void)openSelection:(id)sender
+{
+  [self collectionOpenItems:[_collection selectedItems]];
+}
+
+- (void)openAsFolder:(id)sender
+{
+  GWItem *item = [[_collection selectedItems] firstObject];
+  if (item == nil) {
+    return;
+  }
+  if (_spatial) {
+    [_viewerOwner viewer:self openFolder:item.path];
+  }
+  else {
+    [self showFolder:item.path selecting:nil];
+  }
+}
+
+- (void)closeViewerWindow:(id)sender
+{
+  [[self window] performClose:sender];
+}
+
+- (void)newFolder:(id)sender
+{
+  NSString *created = [GWFileActions newFolderIn:_path];
+  if (created != nil) {
+    [_model reload];
+    _collection.items = [self filteredItems];
+    [[self layout] reloadItems];
+    GWItem *item = [_collection itemNamed:[created lastPathComponent]];
+    if (item != nil) {
+      [_collection selectItems:@[ item ]];
+      [_collection beginRenameOfItem:item];
+    }
+  }
+}
+
+- (void)duplicate:(id)sender
+{
+  [GWFileActions duplicatePaths:[self selectedPaths]];
+}
+
+- (void)moveToTrash:(id)sender
+{
+  [GWFileActions moveToTrash:[self selectedPaths]];
+}
+
+- (void)compress:(id)sender
+{
+  [GWFileActions compressPaths:[self selectedPaths]];
+}
+
+- (void)lookInside:(id)sender
+{
+  /* Look Inside belongs to the search area; until then it opens the
+   * selected folder, the nearest useful thing. */
+  GWItem *item = [[_collection selectedItems] firstObject];
+  if (item.kind == GWItemKindFolder) {
+    [self openSelection:sender];
+  }
+}
+
+- (void)setLabel:(id)sender
+{
+  for (GWItem *item in [_collection selectedItems]) {
+    if ([GWFileActions setLabel:(GWLabel)[sender tag] ofPath:item.path]) {
+      item.label = (GWLabel)[sender tag];
+    }
+  }
+  [[self layout] refreshSelection];
+}
 
 - (void)cut:(id)sender
 {
@@ -293,69 +1082,230 @@ static NSString *const ListTypeName = @"list";
   [[GWCutSet sharedCutSet] clear];
 }
 
+- (void)paste:(id)sender
+{
+  NSArray *cut = [[[GWCutSet sharedCutSet] paths] allObjects];
+  if ([cut count] > 0) {
+    [GWFileActions perform:NSDragOperationMove paths:cut toFolder:_path error:NULL];
+    [[GWCutSet sharedCutSet] clear];
+    return;
+  }
+  NSArray *paths = [[NSPasteboard generalPasteboard] propertyListForType:NSFilenamesPboardType];
+  [GWFileActions perform:NSDragOperationCopy paths:paths toFolder:_path error:NULL];
+}
+
 - (void)selectAll:(id)sender
 {
-  [_selection selectAll];
+  [_collection.selection selectAll];
 }
 
 - (void)viewAsIcons:(id)sender
 {
-  [self setViewType:GWViewTypeIcon];
+  [self applyViewType:GWViewTypeIcon store:YES];
 }
 
 - (void)viewAsList:(id)sender
 {
-  [self setViewType:GWViewTypeList];
+  [self applyViewType:GWViewTypeList store:YES];
 }
 
-- (void)closeViewerWindow:(id)sender
+- (void)viewAsColumns:(id)sender
 {
-  [[self window] performClose:sender];
+  [self applyViewType:GWViewTypeColumn store:YES];
+}
+
+- (void)viewAsFlow:(id)sender
+{
+  [self applyViewType:GWViewTypeFlow store:YES];
+}
+
+- (void)cleanUp:(id)sender
+{
+  /* To the nearest free cells, in reading order. */
+  [_iconLayout placeOnGridInOrder:[_iconLayout displayedItems]];
+  _positionsChanged = YES;
+  [self touch];
+}
+
+- (void)cleanUpBy:(id)sender
+{
+  /* Clean Up By places the icons once; a kept arrangement would put them
+   * back, so it ends. */
+  if (_iconLayout.arranged) {
+    [_state setOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
+    [self applyIconOptions];
+  }
+  [_iconLayout placeOnGridInOrder:GWSortedItems(_collection.items, (GWSortKey)[sender tag], YES)];
+  _positionsChanged = YES;
+  [self touch];
+}
+
+- (void)sortBy:(id)sender
+{
+  NSInteger tag = [sender tag];
+  if (tag == GWCommandTagNone) {
+    [self setViewOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
+    return;
+  }
+  NSDictionary *codes = @{
+    @(GWSortByName) : @"name",
+    @(GWSortByKind) : @"kind",
+    @(GWSortByDateModified) : @"dateModified",
+    @(GWSortByDateCreated) : @"dateCreated",
+    @(GWSortBySize) : @"size",
+    @(GWSortByLabel) : @"label"
+  };
+  _model.sortKey = (GWSortKey)tag;
+  [self setViewOption:[codes objectForKey:@(tag)] forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
+}
+
+- (void)togglePathBar:(id)sender
+{
+  [[NSUserDefaults standardUserDefaults] setBool:!GlobalFlag(ShowPathBarKey) forKey:ShowPathBarKey];
+  [[NSNotificationCenter defaultCenter] postNotificationName:BarsChangedNotification object:nil];
+}
+
+- (void)toggleStatusBar:(id)sender
+{
+  [[NSUserDefaults standardUserDefaults] setBool:!GlobalFlag(ShowStatusBarKey)
+                                          forKey:ShowStatusBarKey];
+  [[NSNotificationCenter defaultCenter] postNotificationName:BarsChangedNotification object:nil];
+}
+
+- (void)togglePreview:(id)sender
+{
+  /* Per view type (S-VIEW-215). */
+  [[GWSettings sharedSettings] setShowsPreview:![self previewShown] forViewType:_viewType];
+  [self tile];
+  [self updateChrome];
+  [self touch];
+}
+
+- (void)makeBrowsing:(id)sender
+{
+  if (_spatial) {
+    [_viewerOwner viewer:self switchToSpatial:NO];
+  }
+}
+
+- (void)makeSpatial:(id)sender
+{
+  if (!_spatial) {
+    [_viewerOwner viewer:self switchToSpatial:YES];
+  }
+}
+
+- (void)showViewOptions:(id)sender
+{
+  GWViewOptionsPanel *panel = [GWViewOptionsPanel sharedPanel];
+  [panel followViewer:self];
+  [panel orderFront:sender];
 }
 
 - (void)toggleViewerFullScreen:(id)sender
 {
-  /* Stub: the window manager request (S-VIEW-335) is not wired yet. */
+  /* The window manager decides; leaving restores the earlier frame
+   * (S-VIEW-335). */
+  if (_fullScreen) {
+    [[self window] setFrame:_frameBeforeFullScreen display:YES];
+  }
+  else {
+    _frameBeforeFullScreen = [[self window] frame];
+    [[self window] setFrame:[[[self window] screen] frame] display:YES];
+  }
+  _fullScreen = !_fullScreen;
+  [self touch];
 }
 
-- (void)cancelOperation:(id)sender
+- (void)goBack:(id)sender
 {
-  [self layoutCancelOperation];
+  [self stepHistory:-1];
 }
 
-- (BOOL)validateMenuItem:(NSMenuItem *)item
+- (void)goForward:(id)sender
 {
-  SEL action = [item action];
-  if (action == @selector(cut:) || action == @selector(copy:)) {
-    return [[self selectedPaths] count] > 0;
-  }
-  if (action == @selector(viewAsIcons:)) {
-    [item setState:_viewType == GWViewTypeIcon ? NSOnState : NSOffState];
-    return YES;
-  }
-  if (action == @selector(viewAsList:)) {
-    [item setState:_viewType == GWViewTypeList ? NSOnState : NSOffState];
-    return YES;
-  }
-  return YES;
+  [self stepHistory:1];
 }
 
-#pragma mark - NSWindowDelegate
+- (void)stepHistory:(NSInteger)step
+{
+  NSInteger position = [_history positionAfterStep:step];
+  if (position < 0 || position >= (NSInteger)[[_history items] count]) {
+    return;
+  }
+  [_history setPosition:position];
+  [self showFolder:[_history currentItem] selecting:nil];
+}
+
+- (void)goToEnclosingFolder:(id)sender
+{
+  NSString *parent = [_path stringByDeletingLastPathComponent];
+  if (_spatial) {
+    [_viewerOwner viewer:self openFolder:parent];
+  }
+  else {
+    [self showFolder:parent selecting:@[ [_path lastPathComponent] ]];
+  }
+}
+
+- (void)showActionMenu:(id)sender
+{
+  NSMenu *menu = [self collectionMenuForItems:[_collection selectedItems]];
+  NSEvent *event = [NSApp currentEvent];
+  if (event != nil) {
+    [NSMenu popUpContextMenu:menu withEvent:event forView:[[self layout] documentView]];
+  }
+}
+
+#pragma mark - Window delegate
 
 - (void)windowDidBecomeKey:(NSNotification *)note
 {
-  [self.viewerOwner viewerDidBecomeActive:self];
+  [_viewerOwner viewerDidBecomeActive:self];
+  GWViewOptionsPanel *panel = [GWViewOptionsPanel sharedPanel];
+  if ([panel isVisible]) {
+    [panel followViewer:self];
+  }
+  [[self layout] refreshSelection];
+  [self touch];
+}
+
+- (void)windowDidResignKey:(NSNotification *)note
+{
+  [[self layout] refreshSelection];
 }
 
 - (void)windowDidResize:(NSNotification *)note
 {
-  [self reloadViews];
+  [self windowFrameDidChange];
+  [self tile];
+}
+
+- (void)windowDidMove:(NSNotification *)note
+{
+  [self windowFrameDidChange];
+}
+
+- (void)windowFrameDidChange
+{
+  if (_shownAt != nil && -[_shownAt timeIntervalSinceNow] > SettleTime) {
+    _frameChanged = YES;
+  }
+  [self touch];
 }
 
 - (void)windowWillClose:(NSNotification *)note
 {
+  if (_closing) {
+    return;
+  }
+  _closing = YES;
+  [_collection endRename:YES];
+  [self saveState];
+  [_pollTimer invalidate];
+  _pollTimer = nil;
   [_model removeObserver:self];
-  [self.viewerOwner viewerWillClose:self];
+  [_viewerOwner viewerWillClose:self];
 }
 
 @end

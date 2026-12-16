@@ -8,11 +8,17 @@
 #import "GWDesktopWindowController.h"
 #import "GWTestProtocolServer.h"
 
+#include <unistd.h>
+
+/* The kind a folder without a stored flag opens in (S-VIEW-302). */
+static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
+
 @implementation GWAppDelegate {
   NSMutableArray *_viewers;
-  GWViewerWindowController *_active;
+  /* Viewers by the order they were last key, front first (S-VIEW-307). */
+  NSMutableArray *_focusOrder;
+  __weak GWViewerWindowController *_active;
   GWTestProtocolServer *_server;
-  NSUInteger _opened;
 }
 
 @synthesize desktop = _desktop;
@@ -22,6 +28,7 @@
   self = [super init];
   if (self != nil) {
     _viewers = [NSMutableArray array];
+    _focusOrder = [NSMutableArray array];
   }
   return self;
 }
@@ -62,30 +69,97 @@
   }
 }
 
-#pragma mark - Viewers
+#pragma mark - Opening
 
-- (GWViewerWindowController *)openFolderAtPath:(NSString *)path
+- (BOOL)defaultSpatial
 {
-  NSString *standard = [path stringByStandardizingPath];
+  return [[NSUserDefaults standardUserDefaults] boolForKey:DefaultSpatialKey];
+}
+
+- (GWViewerWindowController *)viewerShowing:(NSString *)path spatial:(BOOL)spatial
+{
   for (GWViewerWindowController *viewer in _viewers) {
-    if ([viewer.path isEqualToString:standard]) {
-      [[viewer window] makeKeyAndOrderFront:nil];
-      _active = viewer;
+    if (viewer.spatial == spatial && [viewer.path isEqualToString:path]) {
       return viewer;
     }
   }
-  GWViewerWindowController *viewer = [[GWViewerWindowController alloc] initWithPath:standard
-                                                                         frameIndex:_opened++];
+  return nil;
+}
+
+- (NSWindow *)keyViewerWindow
+{
+  GWViewerWindowController *viewer = [self activeViewer];
+  return [[viewer window] isVisible] ? [viewer window] : nil;
+}
+
+- (GWViewerWindowController *)addViewerFor:(NSString *)path
+                                   spatial:(BOOL)spatial
+                                     frame:(NSValue *)frame
+                                  viewType:(NSString *)viewType
+{
+  GWViewerWindowController *viewer =
+      [[GWViewerWindowController alloc] initWithPath:path
+                                             spatial:spatial
+                                               frame:frame
+                                            viewType:viewType
+                                         cascadeFrom:[self keyViewerWindow]];
   viewer.viewerOwner = self;
   [_viewers addObject:viewer];
-  [[viewer window] makeKeyAndOrderFront:nil];
+  [viewer showWindow:nil];
   _active = viewer;
+  [self noteFocus:viewer];
   return viewer;
+}
+
+- (GWViewerWindowController *)openFolderAtPath:(NSString *)path newBrowser:(BOOL)newBrowser
+{
+  NSString *standard = [path stringByStandardizingPath];
+  if (newBrowser) {
+    return [self addViewerFor:standard spatial:NO frame:nil viewType:nil];
+  }
+  /* The stored flag picks the kind; a window is reused only when it is of
+   * that kind (S-VIEW-302, S-VIEW-303). */
+  NSInteger stored = [GWViewerWindowController storedKindOfFolder:standard];
+  BOOL spatial = stored < 0 ? [self defaultSpatial] : stored == 0;
+  GWViewerWindowController *existing = [self viewerShowing:standard spatial:spatial];
+  if (existing != nil) {
+    [[existing window] makeKeyAndOrderFront:nil];
+    _active = existing;
+    return existing;
+  }
+  return [self addViewerFor:standard spatial:spatial frame:nil viewType:nil];
+}
+
+- (void)viewer:(GWViewerWindowController *)viewer openFolder:(NSString *)path
+{
+  [self openFolderAtPath:path newBrowser:NO];
+}
+
+- (void)viewer:(GWViewerWindowController *)viewer switchToSpatial:(BOOL)spatial
+{
+  /* The replacement takes the frame before it shows, and the old window
+   * closes last (S-VIEW-304); the choice becomes the default (S-VIEW-302). */
+  [[NSUserDefaults standardUserDefaults] setBool:spatial forKey:DefaultSpatialKey];
+  [viewer saveState];
+  GWViewerWindowController *replacement =
+      [self addViewerFor:viewer.path
+                 spatial:spatial
+                   frame:[NSValue valueWithRect:[[viewer window] frame]]
+                viewType:viewer.viewType];
+  [replacement noteUserFrameChange];
+  [[viewer window] close];
 }
 
 - (void)viewerDidBecomeActive:(GWViewerWindowController *)viewer
 {
   _active = viewer;
+  [self noteFocus:viewer];
+}
+
+- (void)noteFocus:(GWViewerWindowController *)viewer
+{
+  [_focusOrder removeObjectIdenticalTo:viewer];
+  [_focusOrder insertObject:viewer atIndex:0];
 }
 
 - (void)viewerWillClose:(GWViewerWindowController *)viewer
@@ -93,15 +167,102 @@
   if (_active == viewer) {
     _active = nil;
   }
-  [_viewers removeObject:viewer];
+  [_focusOrder removeObjectIdenticalTo:viewer];
+  /* Kept alive until the close has finished running. */
+  GWViewerWindowController *keep = viewer;
+  [_viewers removeObjectIdenticalTo:viewer];
+  [keep performSelector:@selector(class) withObject:nil afterDelay:0];
+  if (_active == nil) {
+    _active = [_focusOrder firstObject];
+  }
 }
 
-- (void)viewer:(GWViewerWindowController *)viewer openFolderAtPath:(NSString *)path
+#pragma mark - Application commands
+
+- (void)newViewerWindow:(id)sender
 {
-  [self openFolderAtPath:path];
+  [self openFolderAtPath:NSHomeDirectory() newBrowser:YES];
+}
+
+- (void)cycleWindows:(id)sender
+{
+  /* Raises the backmost viewer (S-VIEW-307). */
+  GWViewerWindowController *back = nil;
+  for (GWViewerWindowController *viewer in _focusOrder) {
+    if ([[viewer window] isVisible]) {
+      back = viewer;
+    }
+  }
+  if (back != nil) {
+    [[back window] makeKeyAndOrderFront:sender];
+    [self viewerDidBecomeActive:back];
+  }
+}
+
+- (void)setBrowsingAsDefault:(id)sender
+{
+  [[NSUserDefaults standardUserDefaults] setBool:NO forKey:DefaultSpatialKey];
+}
+
+/* Go menu places: a browsing window goes there itself, otherwise the
+ * place opens as a double click would. */
+- (void)goToPlace:(NSString *)path
+{
+  GWViewerWindowController *viewer = [self activeViewer];
+  if (viewer != nil && !viewer.spatial) {
+    [viewer showFolder:path selecting:nil];
+    return;
+  }
+  [self openFolderAtPath:path newBrowser:NO];
+}
+
+- (void)goToComputer:(id)sender
+{
+  [self goToPlace:@"/"];
+}
+
+- (void)goToHome:(id)sender
+{
+  [self goToPlace:NSHomeDirectory()];
+}
+
+- (void)goToDesktop:(id)sender
+{
+  NSString *desktop = [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:desktop
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  [self goToPlace:desktop];
+}
+
+- (void)goToNetwork:(id)sender
+{
+  /* Services found on the network appear in this folder; with no
+   * discovery running it is simply empty, and never blocks (S-VIEW-312). */
+  NSString *network = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"WorkspaceNext-%u/Network",
+                                                                (unsigned)getuid()]];
+  [[NSFileManager defaultManager] createDirectoryAtPath:network
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  GWViewerWindowController *viewer = [self openFolderAtPath:network newBrowser:YES];
+  [[viewer window] setTitle:@"Network"];
 }
 
 #pragma mark - Window commands, forwarded to the active viewer
+
+- (BOOL)isApplicationCommand:(SEL)action
+{
+  return sel_isEqual(action, @selector(newViewerWindow:)) ||
+         sel_isEqual(action, @selector(cycleWindows:)) ||
+         sel_isEqual(action, @selector(setBrowsingAsDefault:)) ||
+         sel_isEqual(action, @selector(goToComputer:)) ||
+         sel_isEqual(action, @selector(goToHome:)) ||
+         sel_isEqual(action, @selector(goToDesktop:)) ||
+         sel_isEqual(action, @selector(goToNetwork:));
+}
 
 - (BOOL)respondsToSelector:(SEL)selector
 {
@@ -109,7 +270,7 @@
     return YES;
   }
   for (GWCommand *command in [GWCommandTable commands]) {
-    if (command.action == selector) {
+    if (sel_isEqual(command.action, selector)) {
       return [[self activeViewer] respondsToSelector:selector];
     }
   }
@@ -123,11 +284,22 @@
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+  SEL action = [item action];
+  if (sel_isEqual(action, @selector(cycleWindows:))) {
+    NSUInteger visible = 0;
+    for (GWViewerWindowController *viewer in _viewers) {
+      visible += [[viewer window] isVisible] ? 1 : 0;
+    }
+    return visible > 1;
+  }
+  if ([self isApplicationCommand:action] || sel_isEqual(action, @selector(terminate:))) {
+    return YES;
+  }
   GWViewerWindowController *viewer = [self activeViewer];
-  if (viewer != nil && [viewer respondsToSelector:[item action]]) {
+  if (viewer != nil && [viewer respondsToSelector:action]) {
     return [viewer validateMenuItem:item];
   }
-  return [item action] == @selector(terminate:);
+  return NO;
 }
 
 @end

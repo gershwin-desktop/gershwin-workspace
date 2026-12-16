@@ -3,19 +3,26 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* The one table that describes the menus: title, key equivalent and action
- * of every command.  The menu bar is built from it and the test protocol
- * finds items by their "Menu > Item" path in the result, so the two cannot
- * disagree. */
+/* The one table that describes the menus: title, key equivalent, action
+ * and tag of every command, by its English menu path.  The menu bar and the
+ * context menus are built from it and the test protocol finds items by
+ * their "Menu > Item" path in the result, so they cannot disagree.  Which
+ * object performs and validates a command is the responder chain's
+ * business (PLAN 7.2), not the table's. */
 
 #import <AppKit/AppKit.h>
 
+/* Tags of the Sort By and Clean Up By items: a GWSortKey, or none. */
+enum { GWCommandTagNone = -1 };
+
 @interface GWCommand : NSObject
-@property (nonatomic, readonly, copy) NSString *menuTitle;
-@property (nonatomic, readonly, copy) NSString *title;
+/* "View > Sort By" for an item of that submenu. */
+@property (nonatomic, readonly, copy) NSString *menuPath;
+@property (nonatomic, readonly, copy) NSString *title; /* "-" is a separator */
 @property (nonatomic, readonly, copy) NSString *keyEquivalent;
 @property (nonatomic, readonly) NSUInteger modifiers;
 @property (nonatomic, readonly) SEL action;
+@property (nonatomic, readonly) NSInteger tag;
 @end
 
 @interface GWCommandTable : NSObject
@@ -23,4 +30,7 @@
 + (NSMenu *)buildMainMenu;
 /* The item of the installed main menu at the English path, or nil. */
 + (NSMenuItem *)menuItemAtPath:(NSString *)path;
+/* A menu item for the command at path, for a context menu; title may
+ * replace the table's (a Compress item names what it compresses). */
++ (NSMenuItem *)itemForPath:(NSString *)path title:(NSString *)title;
 @end

@@ -1,0 +1,79 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* Selection gestures, type-ahead, keyboard navigation, the rename session,
+ * drop negotiation and Escape, written once for every layout (Core.md
+ * section 2).  A layout reports pointer and key events in its own
+ * coordinates and is told what to show. */
+
+#import "GWLayoutHost.h"
+#import <GWCore/GWCore.h>
+
+@protocol GWCollectionOwner <NSObject>
+/* Open: folders in the window's way, other items through the system. */
+- (void)collectionOpenItems:(NSArray *)items;
+- (void)collectionSelectionDidChange;
+/* The context menu for the selection, or for empty space (items nil). */
+- (NSMenu *)collectionMenuForItems:(NSArray *)items;
+/* The folder a drop on empty space goes into. */
+- (NSString *)collectionFolderPath;
+/* Icons dragged inside a free layout move, no file operation (S-CORE-087). */
+- (void)collectionMoveItems:(NSArray *)items by:(NSSize)offset;
+/* A drop from outside landed; positions of new icons are remembered. */
+- (void)collectionWillReceiveNames:(NSArray *)names atPoint:(NSPoint)point;
+@end
+
+@interface GWItemCollectionController : NSObject <GWSelectionObserver>
+
+@property (nonatomic, weak) id<GWCollectionOwner> owner;
+@property (nonatomic, weak) id<GWLayoutView> layout;
+@property (nonatomic, readonly, strong) GWSelection *selection;
+/* The shown items in the folder's order. */
+@property (nonatomic, copy) NSArray *items;
+
+- (NSArray *)selectedItems;
+- (BOOL)isSelected:(GWItem *)item;
+- (GWItem *)itemNamed:(NSString *)name;
+- (void)selectItems:(NSArray *)items;
+
+/* Pointer gestures, points in the layout's document view. */
+- (void)pressAt:(NSPoint)point clickCount:(NSInteger)clicks modifiers:(NSUInteger)modifiers;
+/* NO when the press was on an item: the drag is a drag-and-drop session
+ * the layout runs itself. */
+- (BOOL)dragTo:(NSPoint)point;
+- (void)releaseAt:(NSPoint)point;
+/* Selects as a right click there does and builds its menu (S-CORE-062). */
+- (NSMenu *)contextMenuAt:(NSPoint)point;
+
+/* A key typed anywhere in the window; YES when the items took it. */
+- (BOOL)handleKeyDown:(NSEvent *)event;
+
+/* Rename session (Core.md 2.5); one per application. */
+- (void)beginRenameOfItem:(GWItem *)item;
+- (BOOL)isRenaming;
+- (void)endRename:(BOOL)commit;
+
+/* Drops (S-CORE-088): the operation a drop of paths onto destination
+ * would run with modifiers held, NSDragOperationNone when refused. */
+- (NSDragOperation)operationForPaths:(NSArray *)paths
+                     ontoDestination:(NSString *)destination
+                           modifiers:(NSUInteger)modifiers;
+/* Carries the drop out; point (document view) is where new icons land,
+ * nil for a drop on a folder icon.  NO when refused. */
+- (BOOL)dropPaths:(NSArray *)paths
+    ontoDestination:(NSString *)destination
+          operation:(NSDragOperation)operation
+            atPoint:(NSValue *)point
+              error:(NSString **)error;
+/* The destination of a drop at point: a folder icon or the window's folder. */
+- (NSString *)destinationAtPoint:(NSPoint)point;
+
+/* Drag and drop for the layouts, points in the document view.  The drag
+ * carries the selection as file names; a drop runs as negotiated above. */
+- (void)beginDragFromView:(NSView *)view event:(NSEvent *)event imageAt:(NSPoint)point;
+- (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point;
+- (BOOL)performDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point;
+
+@end

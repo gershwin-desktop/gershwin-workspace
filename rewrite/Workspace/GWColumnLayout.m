@@ -1,0 +1,397 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWColumnLayout.h"
+#import "GWItemCollectionController.h"
+
+static const CGFloat TextSize = 12;
+static const CGFloat IconSize = 16;
+
+@implementation GWColumnLayout {
+  /* Per column: path, items (nil for a preview), the previewed item. */
+  NSMutableArray *_paths;
+  NSMutableArray *_listings;
+  GWItem *_previewed;
+  NSUInteger _current; /* index of the collection's column */
+  NSRect _band;
+}
+
+@synthesize collection = _collection;
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+  self = [super initWithFrame:frame];
+  if (self != nil) {
+    _columnWidth = 205;
+    _paths = [NSMutableArray array];
+    _listings = [NSMutableArray array];
+  }
+  return self;
+}
+
+- (BOOL)isFlipped
+{
+  return YES;
+}
+
+- (BOOL)acceptsFirstResponder
+{
+  return YES;
+}
+
+- (NSView *)documentView
+{
+  return self;
+}
+
+- (BOOL)extendsRanges
+{
+  return YES;
+}
+
+- (CGFloat)rowHeight
+{
+  return TextSize + 7;
+}
+
+#pragma mark - Columns
+
+- (NSArray *)itemsOfFolder:(NSString *)folder
+{
+  return GWSortedItems([GWFolderModel modelForPath:folder].items, GWSortByName, YES);
+}
+
+- (NSArray *)currentItems
+{
+  return GWSortedItems(_collection.items ?: @[], GWSortByName, YES);
+}
+
+- (void)reloadItems
+{
+  NSString *root = _rootPath ?: _folderPath;
+  if (![_folderPath isEqualToString:root] &&
+      ![_folderPath hasPrefix:[root stringByAppendingString:@"/"]] &&
+      ![root isEqualToString:@"/"]) {
+    root = _folderPath;
+  }
+  _rootPath = [root copy];
+  [_paths removeAllObjects];
+  [_listings removeAllObjects];
+  NSMutableArray *chain = [NSMutableArray array];
+  for (NSString *p = _folderPath; p != nil;) {
+    [chain insertObject:p atIndex:0];
+    if ([p isEqualToString:root] || [p isEqualToString:@"/"]) {
+      break;
+    }
+    p = [p stringByDeletingLastPathComponent];
+  }
+  for (NSString *p in chain) {
+    [_paths addObject:p];
+    [_listings
+        addObject:[p isEqualToString:_folderPath] ? [self currentItems] : [self itemsOfFolder:p]];
+  }
+  _current = [_paths count] - 1;
+  _previewed = nil;
+  NSArray *selected = [_collection selectedItems];
+  if ([selected count] == 1) {
+    GWItem *only = [selected firstObject];
+    [_paths addObject:only.path];
+    if (only.kind == GWItemKindFolder) {
+      [_listings addObject:[self itemsOfFolder:only.path]];
+    }
+    else {
+      /* One selected file gets its preview column; several get none (S-VIEW-201). */
+      [_listings addObject:[NSNull null]];
+      _previewed = only;
+    }
+  }
+  NSScrollView *scroll = [self enclosingScrollView];
+  NSSize visible = scroll != nil ? [scroll contentSize] : [self frame].size;
+  NSUInteger rows = 0;
+  for (id listing in _listings) {
+    if ([listing isKindOfClass:[NSArray class]]) {
+      rows = MAX(rows, [listing count]);
+    }
+  }
+  [self setFrameSize:NSMakeSize(MAX(visible.width, [_paths count] * _columnWidth),
+                                MAX(visible.height, rows * [self rowHeight]))];
+  [self setNeedsDisplay:YES];
+  /* The deepest column is scrolled into view whole (S-VIEW-202). */
+  NSRect last =
+      NSMakeRect(([_paths count] - 1) * _columnWidth, NSMinY([self visibleRect]), _columnWidth, 1);
+  [self scrollRectToVisible:last];
+}
+
+- (void)refreshSelection
+{
+  /* The column after the current one follows the selection. */
+  [self reloadItems];
+}
+
+- (NSArray *)columnDescriptions
+{
+  NSMutableArray *columns = [NSMutableArray array];
+  for (NSUInteger i = 0; i < [_paths count]; i++) {
+    [columns addObject:@{
+      @"path" : [_paths objectAtIndex:i],
+      @"preview" : @(![[_listings objectAtIndex:i] isKindOfClass:[NSArray class]]),
+      @"frame" : [NSValue
+          valueWithRect:NSMakeRect(i * _columnWidth, 0, _columnWidth, NSHeight([self bounds]))]
+    }];
+  }
+  return columns;
+}
+
+- (NSRect)rectOfRow:(NSUInteger)row column:(NSUInteger)column
+{
+  return NSMakeRect(column * _columnWidth, row * [self rowHeight], _columnWidth - 1,
+                    [self rowHeight]);
+}
+
+#pragma mark - GWLayoutView
+
+- (NSArray *)displayedItems
+{
+  return _current < [_listings count] ? [_listings objectAtIndex:_current] : @[];
+}
+
+- (NSArray *)lastListingItems
+{
+  for (id listing in [_listings reverseObjectEnumerator]) {
+    if ([listing isKindOfClass:[NSArray class]]) {
+      return listing;
+    }
+  }
+  return @[];
+}
+
+- (NSRect)rectOfPart:(GWItemPart)part forItem:(GWItem *)item
+{
+  /* The collection's column first, then any other by path. */
+  NSUInteger column = _current;
+  NSUInteger row = [[[self displayedItems] valueForKey:@"identity"] indexOfObject:item.identity];
+  for (NSUInteger c = 0; row == NSNotFound && c < [_listings count]; c++) {
+    id listing = [_listings objectAtIndex:c];
+    if ([listing isKindOfClass:[NSArray class]]) {
+      row = [[listing valueForKey:@"path"] indexOfObject:item.path];
+      column = c;
+    }
+  }
+  if (row == NSNotFound) {
+    return NSZeroRect;
+  }
+  NSRect whole = [self rectOfRow:row column:column];
+  NSRect icon = NSMakeRect(NSMinX(whole) + 4, NSMinY(whole) + 1, IconSize, IconSize);
+  if (part == GWItemPartIcon) {
+    return icon;
+  }
+  if (part == GWItemPartLabel) {
+    return NSMakeRect(NSMaxX(icon) + 4, NSMinY(whole), NSMaxX(whole) - NSMaxX(icon) - 20,
+                      NSHeight(whole));
+  }
+  return whole;
+}
+
+- (NSUInteger)columnAtX:(CGFloat)x
+{
+  return x < 0 ? NSNotFound : (NSUInteger)floor(x / _columnWidth);
+}
+
+- (GWItem *)itemAtPoint:(NSPoint)point
+{
+  if ([self columnAtX:point.x] != _current) {
+    return nil;
+  }
+  NSInteger row = (NSInteger)floor(point.y / [self rowHeight]);
+  NSArray *items = [self displayedItems];
+  return row >= 0 && row < (NSInteger)[items count] ? [items objectAtIndex:(NSUInteger)row] : nil;
+}
+
+- (NSArray *)itemsInRect:(NSRect)rect
+{
+  NSMutableArray *found = [NSMutableArray array];
+  for (GWItem *item in [self displayedItems]) {
+    if (NSIntersectsRect(rect, [self rectOfPart:GWItemPartWhole forItem:item])) {
+      [found addObject:item];
+    }
+  }
+  return found;
+}
+
+- (GWItem *)itemInDirection:(GWDirection)direction from:(GWItem *)item
+{
+  NSArray *items = [self displayedItems];
+  if (direction == GWDirectionLeft || direction == GWDirectionRight) {
+    return nil;
+  }
+  if (item == nil) {
+    return [items firstObject];
+  }
+  NSInteger row = (NSInteger)[items indexOfObject:item] + (direction == GWDirectionDown ? 1 : -1);
+  return row >= 0 && row < (NSInteger)[items count] ? [items objectAtIndex:(NSUInteger)row] : nil;
+}
+
+- (void)scrollItemToVisible:(GWItem *)item
+{
+  [self scrollRectToVisible:[self rectOfPart:GWItemPartWhole forItem:item]];
+}
+
+- (void)setBandRect:(NSRect)band
+{
+  _band = band;
+  [self setNeedsDisplay:YES];
+}
+
+#pragma mark - Drawing
+
+- (void)drawRect:(NSRect)dirty
+{
+  [[NSColor whiteColor] set];
+  NSRectFill(dirty);
+  NSDictionary *plain = @{ NSFontAttributeName : [NSFont systemFontOfSize:TextSize] };
+  BOOL active = [[self window] isKeyWindow];
+  for (NSUInteger c = 0; c < [_paths count]; c++) {
+    CGFloat x = c * _columnWidth;
+    [[NSColor lightGrayColor] set];
+    NSRectFill(NSMakeRect(x + _columnWidth - 1, NSMinY(dirty), 1, NSHeight(dirty)));
+    id listing = [_listings objectAtIndex:c];
+    if (![listing isKindOfClass:[NSArray class]]) {
+      [self drawPreviewInColumn:c attributes:plain];
+      continue;
+    }
+    /* Earlier columns highlight the folder the next column shows. */
+    NSString *next = c + 1 < [_paths count] ? [_paths objectAtIndex:c + 1] : nil;
+    NSUInteger row = 0;
+    for (GWItem *item in listing) {
+      NSRect r = [self rectOfRow:row++ column:c];
+      if (!NSIntersectsRect(r, dirty)) {
+        continue;
+      }
+      BOOL highlighted = c == _current ? [_collection isSelected:item]
+                                       : (c < _current && [item.path isEqualToString:next]);
+      NSDictionary *attributes = plain;
+      if (highlighted) {
+        [(active && c == _current ? [NSColor selectedTextBackgroundColor]
+                                  : [NSColor lightGrayColor]) set];
+        NSRectFill(r);
+        if (active && c == _current) {
+          attributes = @{
+            NSFontAttributeName : [NSFont systemFontOfSize:TextSize],
+            NSForegroundColorAttributeName : [NSColor selectedTextColor]
+          };
+        }
+      }
+      [GWIconForItem(item, IconSize)
+          drawInRect:NSMakeRect(NSMinX(r) + 4, NSMinY(r) + 1, IconSize, IconSize)
+            fromRect:NSZeroRect
+           operation:NSCompositeSourceOver
+            fraction:item.cut ? 0.4 : 1.0];
+      [item.displayName drawInRect:NSMakeRect(NSMinX(r) + IconSize + 8, NSMinY(r) + 2,
+                                              _columnWidth - IconSize - 28, NSHeight(r))
+                    withAttributes:attributes];
+      if (item.kind == GWItemKindFolder) {
+        [@">" drawAtPoint:NSMakePoint(NSMaxX(r) - 12, NSMinY(r) + 2) withAttributes:plain];
+      }
+    }
+  }
+  if (!NSIsEmptyRect(_band)) {
+    [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.2] set];
+    NSRectFillUsingOperation(_band, NSCompositeSourceOver);
+  }
+}
+
+/* The large icon, then Name, Kind, Size, Created and Modified (S-VIEW-214). */
+- (void)drawPreviewInColumn:(NSUInteger)column attributes:(NSDictionary *)attributes
+{
+  GWItem *item = _previewed;
+  CGFloat x = column * _columnWidth;
+  CGFloat size = 128;
+  [GWIconForItem(item, size) drawInRect:NSMakeRect(x + (_columnWidth - size) / 2, 16, size, size)
+                               fromRect:NSZeroRect
+                              operation:NSCompositeSourceOver
+                               fraction:1.0];
+  NSArray *lines = @[
+    item.displayName ?: @"", item.kindDescription ?: @"", GWSizeText(item.size),
+    [@"Created " stringByAppendingString:GWDateText(item.creationDate, NO)],
+    [@"Modified " stringByAppendingString:GWDateText(item.modificationDate, NO)]
+  ];
+  CGFloat y = 16 + size + 10;
+  for (NSString *line in lines) {
+    [line drawInRect:NSMakeRect(x + 8, y, _columnWidth - 16, 16) withAttributes:attributes];
+    y += 17;
+  }
+}
+
+#pragma mark - Pointer and keys
+
+- (NSPoint)localPoint:(NSEvent *)event
+{
+  return [self convertPoint:[event locationInWindow] fromView:nil];
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  [[self window] makeFirstResponder:self];
+  NSPoint point = [self localPoint:event];
+  NSUInteger column = [self columnAtX:point.x];
+  if (column == _current) {
+    [_collection pressAt:point clickCount:[event clickCount] modifiers:[event modifierFlags]];
+    return;
+  }
+  if (column >= [_listings count] ||
+      ![[_listings objectAtIndex:column] isKindOfClass:[NSArray class]]) {
+    return;
+  }
+  NSArray *listing = [_listings objectAtIndex:column];
+  NSInteger row = (NSInteger)floor(point.y / [self rowHeight]);
+  GWItem *item =
+      row >= 0 && row < (NSInteger)[listing count] ? [listing objectAtIndex:(NSUInteger)row] : nil;
+  NSString *folder = [_paths objectAtIndex:column];
+  /* A click in another column moves the window to that column's folder
+   * with the item selected. */
+  [_delegate columnLayout:self showFolder:folder selecting:item.name];
+}
+
+- (void)mouseDragged:(NSEvent *)event
+{
+  [_collection dragTo:[self localPoint:event]];
+}
+
+- (void)mouseUp:(NSEvent *)event
+{
+  [_collection releaseAt:[self localPoint:event]];
+}
+
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+  return [_collection contextMenuAt:[self localPoint:event]];
+}
+
+- (void)keyDown:(NSEvent *)event
+{
+  NSString *characters = [event characters];
+  unichar key = [characters length] > 0 ? [characters characterAtIndex:0] : 0;
+  if (key == NSLeftArrowFunctionKey && _current > 0) {
+    /* Left goes up a column (S-VIEW-216). */
+    [_delegate columnLayout:self
+                 showFolder:[_paths objectAtIndex:_current - 1]
+                  selecting:[_folderPath lastPathComponent]];
+    return;
+  }
+  if (key == NSRightArrowFunctionKey) {
+    NSArray *selected = [_collection selectedItems];
+    GWItem *only = [selected count] == 1 ? [selected firstObject] : nil;
+    if (only.kind == GWItemKindFolder) {
+      NSArray *inside = [self itemsOfFolder:only.path];
+      [_delegate columnLayout:self showFolder:only.path selecting:[[inside firstObject] name]];
+    }
+    return;
+  }
+  if (![_collection handleKeyDown:event]) {
+    [super keyDown:event];
+  }
+}
+
+@end

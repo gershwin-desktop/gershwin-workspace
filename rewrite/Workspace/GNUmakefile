@@ -11,7 +11,8 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 
 APP_NAME = WorkspaceNext
 WorkspaceNext_OBJC_FILES = main.m GWAppDelegate.m GWCommandTable.m GWDesktopWindowController.m \
-	GWIconLayout.m GWListLayout.m GWViewerWindowController.m GWTestProtocolServer.m
+	GWIconLayout.m GWListLayout.m GWColumnLayout.m GWItemCollectionController.m GWFileActions.m \
+	GWViewerChrome.m GWViewOptionsPanel.m GWViewerWindowController.m GWTestProtocolServer.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

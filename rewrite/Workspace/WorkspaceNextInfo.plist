@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+/* Copyright (c) 2026 Simon Peter */
+{
+  /* Both applications share one defaults domain during the A/B phase
+   * (PLAN section 6.1), so the new one takes the old one's identifier. */
+  CFBundleIdentifier = "org.gnustep.Workspace";
+}

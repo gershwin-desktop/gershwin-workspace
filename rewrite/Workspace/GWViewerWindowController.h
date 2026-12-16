@@ -3,59 +3,94 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* One window that shows one folder: the model, the selection and the
- * commands.  The two layouts (icons, list) are interchangeable views over
- * the same state, so switching never loses the selection. */
+/* One viewer window (Views.md section 4): one folder in one of four views
+ * under a spatial or browsing policy.  It owns the folder model, the item
+ * collection controller, the chrome and the folder's stored state; the
+ * layouts are interchangeable views over the same collection, so a view
+ * change keeps the selection. */
 
-#import "GWLayoutHost.h"
+#import "GWItemCollectionController.h"
+#import "GWViewerChrome.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWCore.h>
 
-typedef NS_ENUM(NSInteger, GWViewType) { GWViewTypeIcon = 0, GWViewTypeList };
-
 @class GWViewerWindowController;
+
+extern NSString *const GWViewTypeIcon;
+extern NSString *const GWViewTypeList;
+extern NSString *const GWViewTypeColumn;
+extern NSString *const GWViewTypeFlow;
 
 @protocol GWViewerOwner <NSObject>
 - (void)viewerDidBecomeActive:(GWViewerWindowController *)viewer;
 - (void)viewerWillClose:(GWViewerWindowController *)viewer;
-- (void)viewer:(GWViewerWindowController *)viewer openFolderAtPath:(NSString *)path;
+/* Folders opened from a spatial window open in windows of their own. */
+- (void)viewer:(GWViewerWindowController *)viewer openFolder:(NSString *)path;
+/* View > View Behavior: replace viewer by one of the other kind. */
+- (void)viewer:(GWViewerWindowController *)viewer switchToSpatial:(BOOL)spatial;
 @end
 
-@interface GWViewerWindowController : NSWindowController <GWFolderModelObserver,
-                                                           GWSelectionObserver,
-                                                           GWLayoutHost,
-                                                           NSWindowDelegate>
+@interface GWViewerWindowController : NSWindowController <NSWindowDelegate>
 @property (nonatomic, weak) id<GWViewerOwner> viewerOwner;
 @property (nonatomic, readonly, copy) NSString *path;
-@property (nonatomic) GWViewType viewType;
-/* When something last changed on screen; the test protocol's idle check
- * lets a change settle first. */
+@property (nonatomic, readonly) BOOL spatial;
+@property (nonatomic, readonly, copy) NSString *viewType;
+@property (nonatomic, readonly, strong) GWItemCollectionController *collection;
+/* When something last changed on screen; the idle check waits for quiet. */
 @property (nonatomic, readonly, strong) NSDate *lastActivity;
+@property (nonatomic, readonly) BOOL toolbarShown;
+@property (nonatomic, readonly) BOOL sidebarShown;
+@property (nonatomic, readonly) BOOL pathBarShown;
+@property (nonatomic, readonly) BOOL statusBarShown;
+@property (nonatomic, readonly) BOOL fullScreen;
 
-- (instancetype)initWithPath:(NSString *)path frameIndex:(NSUInteger)frameIndex;
+/* The stored frame of the folder when it has one (S-VIEW-302). */
++ (NSInteger)storedKindOfFolder:(NSString *)path;
 
-- (NSArray *)items;
-- (NSArray *)selectedPaths;
-/* Selects exactly the items with these displayed (or file) names; the
- * name of the first one not found is returned, nil when all were. */
-- (NSString *)selectItemsNamed:(NSArray *)names;
-- (NSString *)viewTypeName;
+/* A window for path.  frame nil: the stored frame, else a cascade from
+ * cascadeFrom (the key window), else the default place.  viewType nil:
+ * the stored type or icons. */
+- (instancetype)initWithPath:(NSString *)path
+                     spatial:(BOOL)spatial
+                       frame:(NSValue *)frame
+                    viewType:(NSString *)viewType
+                 cascadeFrom:(NSWindow *)cascadeFrom;
+
+/* Browsing windows show another folder in place (S-VIEW-301). */
+- (void)showFolder:(NSString *)path selecting:(NSArray *)names;
+
 - (BOOL)setViewTypeNamed:(NSString *)name;
+- (NSArray *)selectedPaths;
+/* Selects exactly the named items; answers the first name not found. */
+- (NSString *)selectItemsNamed:(NSArray *)names;
 
-/* Geometry for the test protocol, in screen coordinates. */
-- (NSRect)screenRectOfPart:(GWItemPart)part forItemAtIndex:(NSUInteger)index;
-- (BOOL)itemAtIndexIsVisible:(NSUInteger)index;
-- (NSView *)layoutView;
-- (NSScrollView *)activeScrollView;
+/* Geometry for the test protocol.  The items it reports: those shown,
+ * in a column view those of the last listing column. */
+- (NSArray *)protocolItems;
+- (id<GWLayoutView>)layout;
+- (NSScrollView *)itemScrollView;
+- (NSRect)screenRectOfPart:(GWItemPart)part forItem:(GWItem *)item;
+- (BOOL)itemIsVisible:(GWItem *)item;
+- (NSPoint)scrollOffset;
 - (void)scrollToOffset:(NSPoint)offset;
+/* Screen point to the layout's document coordinates. */
+- (NSPoint)documentPointForScreenPoint:(NSPoint)point;
+- (NSArray *)columnDescriptions;
+- (NSArray *)toolbarItemDescriptions;
+- (void)typeIntoSearchField:(NSString *)text;
 
-/* Commands, reached through the responder chain or the test protocol. */
-- (void)cut:(id)sender;
-- (void)copy:(id)sender;
-- (void)selectAll:(id)sender;
-- (void)viewAsIcons:(id)sender;
-- (void)viewAsList:(id)sender;
-- (void)closeViewerWindow:(id)sender;
-- (void)toggleViewerFullScreen:(id)sender;
+/* View options, as the panel and the test protocol set them. */
+- (id)viewOption:(NSString *)key ofRecord:(NSString *)code;
+- (void)setViewOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code;
+- (NSArray *)visibleListColumns;
+- (void)setVisibleListColumns:(NSArray *)names;
+- (void)setBackgroundPicture:(NSString *)path;
+
+/* The frame was set as the user would set it (the test protocol). */
+- (void)noteUserFrameChange;
+
+/* Writes what the user changed; called on close and before a switch. */
+- (void)saveState;
+
 - (BOOL)validateMenuItem:(NSMenuItem *)item;
 @end

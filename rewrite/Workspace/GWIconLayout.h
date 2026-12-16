@@ -3,17 +3,44 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* The icon view: one cell per item, an icon above a name plate, filled in
- * reading order.  It only lays out, draws and hit-tests; what a click
- * means is the host's business. */
+/* The icon view (Views.md section 1): an icon above or beside a name plate,
+ * on a grid or where the user put it.  It lays out, draws and hit-tests;
+ * what a press or a key means is the collection controller's business.
+ * Places are icon centres in the store's coordinates (origin top left, y
+ * down), which are this flipped view's own. */
 
 #import "GWLayoutHost.h"
 
-@interface GWIconLayout : NSView <GWLayoutView>
-@property (nonatomic, weak) id<GWLayoutHost> host;
+@protocol GWIconLayoutDelegate <NSObject>
+/* The places the user changed by dragging icons inside the view. */
+- (void)iconLayoutDidMoveItems;
+@end
 
-/* Re-flows the cells for a visible width; the view is at least minHeight
- * tall so it fills the scroll view. */
-- (void)tileForWidth:(CGFloat)width minimumHeight:(CGFloat)minHeight;
-- (NSInteger)indexOfItemAtPoint:(NSPoint)point;
+@interface GWIconLayout : NSView <GWLayoutView>
+@property (nonatomic, weak) id<GWIconLayoutDelegate> delegate;
+
+/* View options (S-VIEW-001, S-VIEW-007, S-VIEW-008). */
+@property (nonatomic) CGFloat iconSize;
+@property (nonatomic) CGFloat textSize;
+@property (nonatomic) CGFloat gridSpacing;
+@property (nonatomic) BOOL labelOnRight;
+@property (nonatomic) BOOL showItemInfo;
+@property (nonatomic) BOOL snapToGrid;
+/* Icons kept in the folder's order, stored places ignored (S-VIEW-015). */
+@property (nonatomic) BOOL arranged;
+
+/* Stored places by item name. */
+@property (nonatomic, copy) NSDictionary *storedPlaces;
+/* The place of every shown item, as the layout shows it. */
+- (NSDictionary *)shownPlaces;
+/* Puts items on the grid in this order and stores the places (Clean Up). */
+- (void)placeOnGridInOrder:(NSArray *)items;
+/* Items that will appear by these names land at point (S-VIEW-035 b). */
+- (void)expectNames:(NSArray *)names atPoint:(NSPoint)point;
+
+/* Re-tiles for the visible size of the scroll view (S-VIEW-006). */
+- (void)tileForVisibleSize:(NSSize)size;
+- (void)setBandRect:(NSRect)band;
+/* Moves items by offset and stores their places (S-CORE-087). */
+- (void)moveItems:(NSArray *)items by:(NSSize)offset;
 @end

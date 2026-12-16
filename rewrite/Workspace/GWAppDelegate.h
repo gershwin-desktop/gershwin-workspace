@@ -3,9 +3,10 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* Owns the windows: the desktop and the viewers.  Also the last stop of
- * the responder chain for the window commands, so a menu item reaches the
- * active viewer even while no viewer is key. */
+/* Owns the windows: the desktop and the viewers, with the one open entry
+ * point every way of opening a folder goes through (S-VIEW-305).  Also the
+ * last stop of the responder chain for window commands, so a menu item
+ * reaches the active viewer even while no viewer is key. */
 
 #import "GWViewerWindowController.h"
 #import <AppKit/AppKit.h>
@@ -18,6 +19,7 @@
 /* The key viewer, else the one that was key last. */
 @property (nonatomic, readonly) GWViewerWindowController *activeViewer;
 
-/* Opens or raises the window of a folder. */
-- (GWViewerWindowController *)openFolderAtPath:(NSString *)path;
+/* Opens a folder as a double click would, or in a new browsing window. */
+- (GWViewerWindowController *)openFolderAtPath:(NSString *)path newBrowser:(BOOL)newBrowser;
+- (BOOL)validateMenuItem:(NSMenuItem *)item;
 @end

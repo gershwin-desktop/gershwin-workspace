@@ -4,13 +4,12 @@
  */
 
 #import "GWIconLayout.h"
-#import <GWCore/GWCore.h>
+#import "GWItemCollectionController.h"
 
-static const CGFloat CellWidth = 96;
-static const CGFloat CellHeight = 88;
 static const CGFloat Margin = 8;
-static const CGFloat IconSize = 48;
-static const CGFloat PlateHeight = 28;
+static const CGFloat IconTop = 4;
+static const CGFloat PlateGap = 3;
+static const CGFloat DragThreshold = 3;
 
 NSImage *GWIconForItem(GWItem *item, CGFloat size)
 {
@@ -34,8 +33,72 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
   return image;
 }
 
+/* A name broken onto at most two lines (S-VIEW-024): after the last space,
+ * hyphen or underscore that keeps the first line within width, else as
+ * many characters as fit; a cut second line ends in an ellipsis. */
+static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat width)
+{
+  if ([name sizeWithAttributes:attributes].width <= width) {
+    return @[ name ];
+  }
+  NSUInteger fit = 1;
+  while (fit < [name length] &&
+         [[name substringToIndex:fit + 1] sizeWithAttributes:attributes].width <= width) {
+    fit++;
+  }
+  NSUInteger cut = fit;
+  NSCharacterSet *breaks = [NSCharacterSet characterSetWithCharactersInString:@" -_"];
+  NSRange found = [name rangeOfCharacterFromSet:breaks
+                                        options:NSBackwardsSearch
+                                          range:NSMakeRange(0, fit)];
+  if (found.location != NSNotFound && found.location > 0) {
+    cut = found.location + 1;
+  }
+  NSString *first = [name substringToIndex:cut];
+  NSString *rest = [name substringFromIndex:cut];
+  if ([rest sizeWithAttributes:attributes].width > width) {
+    NSString *ellipsis = [NSString stringWithFormat:@"%C", (unichar)0x2026];
+    while ([rest length] > 1 &&
+           [[rest stringByAppendingString:ellipsis] sizeWithAttributes:attributes].width > width) {
+      rest = [rest substringToIndex:[rest length] - 1];
+    }
+    rest = [rest stringByAppendingString:ellipsis];
+  }
+  return @[ first, rest ];
+}
+
 @implementation GWIconLayout {
-  NSUInteger _columns;
+  GWIconGrid *_grid;
+  NSArray *_items;
+  NSMutableDictionary *_places;   /* identity -> NSValue, as shown */
+  NSMutableDictionary *_plates;   /* name -> NSArray of lines, measured once (S-VIEW-026) */
+  NSMutableDictionary *_expected; /* name -> NSValue */
+  NSSize _visible;
+  NSRect _band;
+  NSPoint _pressPoint;
+  BOOL _pressOnItem;
+  BOOL _dragStarted;
+  NSPoint _dragOrigin;
+}
+
+@synthesize collection = _collection;
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+  self = [super initWithFrame:frame];
+  if (self != nil) {
+    _grid = [[GWIconGrid alloc] init];
+    _iconSize = 64;
+    _textSize = 12;
+    _gridSpacing = 54;
+    _storedPlaces = @{};
+    _places = [NSMutableDictionary dictionary];
+    _plates = [NSMutableDictionary dictionary];
+    _expected = [NSMutableDictionary dictionary];
+    _items = @[];
+    [self registerForDraggedTypes:@[ NSFilenamesPboardType ]];
+  }
+  return self;
 }
 
 - (BOOL)isFlipped
@@ -53,61 +116,134 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
   return YES;
 }
 
-#pragma mark - Geometry
-
-- (NSRect)cellRectAtIndex:(NSUInteger)index
+- (NSView *)documentView
 {
-  NSUInteger columns = MAX(_columns, (NSUInteger)1);
-  return NSMakeRect(Margin + (index % columns) * CellWidth, Margin + (index / columns) * CellHeight,
-                    CellWidth, CellHeight);
+  return self;
 }
 
-- (NSRect)rectOfPart:(GWItemPart)part forItemAtIndex:(NSUInteger)index
+- (BOOL)extendsRanges
 {
-  NSRect cell = [self cellRectAtIndex:index];
-  switch (part) {
-    case GWItemPartIcon:
-      return NSMakeRect(NSMidX(cell) - IconSize / 2, NSMinY(cell) + 4, IconSize, IconSize);
-    case GWItemPartLabel:
-      return NSMakeRect(NSMinX(cell) + 4, NSMinY(cell) + IconSize + 8, CellWidth - 8, PlateHeight);
-    case GWItemPartWhole:
-      break;
+  return NO;
+}
+
+#pragma mark - Metrics
+
+- (NSDictionary *)textAttributes
+{
+  return @{ NSFontAttributeName : [NSFont systemFontOfSize:_textSize] };
+}
+
+- (CGFloat)lineHeight
+{
+  return ceil(_textSize * 1.25);
+}
+
+- (CGFloat)plateWidth
+{
+  return _labelOnRight ? MAX(_iconSize * 2, 120) : _grid.cellWidth - 4;
+}
+
+/* The pitch holds the icon, a two-line plate and the info line at every
+ * text size (S-VIEW-002). */
+- (void)updateGrid
+{
+  CGFloat lines = 2 + (_showItemInfo ? 1 : 0);
+  if (_labelOnRight) {
+    _grid.cellWidth = _iconSize + 8 + MAX(_iconSize * 2, 120);
+    _grid.cellHeight = MAX(_iconSize + 2 * IconTop, lines * [self lineHeight] + 4);
+    _grid.iconOffset = NSMakePoint(4 + _iconSize / 2, _grid.cellHeight / 2);
   }
-  return cell;
-}
-
-- (void)tileForWidth:(CGFloat)width minimumHeight:(CGFloat)minHeight
-{
-  NSUInteger count = [[self.host layoutItems] count];
-  _columns = MAX((NSUInteger)1, (NSUInteger)((width - 2 * Margin) / CellWidth));
-  NSUInteger rows = (count + _columns - 1) / _columns;
-  CGFloat height = MAX(minHeight, 2 * Margin + rows * CellHeight);
-  [self setFrameSize:NSMakeSize(width, height)];
-  [self setNeedsDisplay:YES];
-}
-
-- (NSInteger)indexOfItemAtPoint:(NSPoint)point
-{
-  NSUInteger count = [[self.host layoutItems] count];
-  CGFloat x = point.x - Margin;
-  CGFloat y = point.y - Margin;
-  if (x < 0 || y < 0) {
-    return -1;
+  else {
+    CGFloat pitch = MAX(_iconSize + _gridSpacing - 22,
+                        IconTop + _iconSize + PlateGap + lines * [self lineHeight] + 6);
+    pitch = MAX(pitch, _iconSize + 24);
+    _grid.cellWidth = pitch;
+    _grid.cellHeight = pitch;
+    _grid.iconOffset = NSMakePoint(pitch / 2, IconTop + _iconSize / 2);
   }
-  NSUInteger column = (NSUInteger)(x / CellWidth);
-  NSUInteger row = (NSUInteger)(y / CellHeight);
-  NSUInteger index = row * MAX(_columns, (NSUInteger)1) + column;
-  if (column >= _columns || index >= count) {
-    return -1;
-  }
-  return (NSInteger)index;
+  _grid.margin = Margin;
+  _grid.width = MAX(_visible.width, _grid.cellWidth + 2 * Margin);
+  _grid.snapToGrid = _snapToGrid;
+  _grid.arranged = _arranged;
 }
 
-#pragma mark - Updating
+- (NSArray *)plateLinesFor:(GWItem *)item
+{
+  NSString *key =
+      [NSString stringWithFormat:@"%@\n%g\n%g", item.displayName, _textSize, [self plateWidth]];
+  NSArray *lines = [_plates objectForKey:key];
+  if (lines == nil) {
+    /* A long label may draw wider, up to twice the cell (S-VIEW-025). */
+    NSDictionary *attributes = [self textAttributes];
+    CGFloat width = [self plateWidth];
+    lines = PlateLines(item.displayName, attributes, width);
+    [_plates setObject:lines forKey:key];
+  }
+  return lines;
+}
+
+- (NSString *)infoLineFor:(GWItem *)item
+{
+  if (!_showItemInfo) {
+    return nil;
+  }
+  if (item.kind == GWItemKindFolder) {
+    NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:item.path
+                                                                         error:NULL];
+    return GWItemCountText([names count]);
+  }
+  return nil;
+}
+
+#pragma mark - Layout
+
+- (void)tileForVisibleSize:(NSSize)size
+{
+  _visible = size;
+  [self reloadItems];
+}
+
+- (void)expectNames:(NSArray *)names atPoint:(NSPoint)point
+{
+  CGFloat step = 0;
+  for (NSString *name in names) {
+    [_expected setObject:[NSValue valueWithPoint:NSMakePoint(point.x + step, point.y + step)]
+                  forKey:name];
+    step += 16;
+  }
+}
 
 - (void)reloadItems
 {
-  [self tileForWidth:NSWidth([self frame]) minimumHeight:NSHeight([[self superview] bounds])];
+  _items = [_collection.items copy] ?: @[];
+  [self updateGrid];
+  NSMutableDictionary *stored = [_storedPlaces mutableCopy];
+  for (GWItem *item in _items) {
+    NSValue *expected = [_expected objectForKey:item.name];
+    if (expected != nil) {
+      [stored setObject:expected forKey:item.name];
+      [_expected removeObjectForKey:item.name];
+    }
+  }
+  _storedPlaces = [stored copy];
+  NSMutableArray *wanted = [NSMutableArray arrayWithCapacity:[_items count]];
+  for (GWItem *item in _items) {
+    [wanted addObject:[_storedPlaces objectForKey:item.name] ?: [NSNull null]];
+  }
+  NSArray *places = [_grid placesForStoredPlaces:wanted];
+  [_places removeAllObjects];
+  NSSize content = NSMakeSize(_visible.width, _visible.height);
+  for (NSUInteger i = 0; i < [_items count]; i++) {
+    GWItem *item = [_items objectAtIndex:i];
+    [_places setObject:[places objectAtIndex:i] forKey:item.identity];
+    NSRect whole = [self rectOfPart:GWItemPartWhole forItem:item];
+    content.width = MAX(content.width, NSMaxX(whole) + Margin);
+    content.height = MAX(content.height, NSMaxY(whole) + Margin);
+  }
+  /* An icon view that can never need a horizontal scroller shows none
+   * (S-VIEW-342): only icons placed by hand widen it. */
+  [self setFrameSize:content];
+  [self setNeedsDisplay:YES];
 }
 
 - (void)refreshSelection
@@ -115,70 +251,316 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
   [self setNeedsDisplay:YES];
 }
 
+- (NSDictionary *)shownPlaces
+{
+  NSMutableDictionary *shown = [NSMutableDictionary dictionary];
+  for (GWItem *item in _items) {
+    NSValue *place = [_places objectForKey:item.identity];
+    if (place != nil) {
+      [shown setObject:place forKey:item.name];
+    }
+  }
+  return shown;
+}
+
+- (void)placeOnGridInOrder:(NSArray *)items
+{
+  NSMutableDictionary *stored = [NSMutableDictionary dictionary];
+  NSUInteger cell = 0;
+  for (GWItem *item in items) {
+    [stored setObject:[NSValue valueWithPoint:[_grid placeOfCell:cell++]] forKey:item.name];
+  }
+  _storedPlaces = [stored copy];
+  [self reloadItems];
+}
+
+- (NSRect)rectOfPart:(GWItemPart)part forItem:(GWItem *)item
+{
+  NSValue *place = [_places objectForKey:item.identity];
+  if (place == nil) {
+    return NSZeroRect;
+  }
+  NSPoint c = [place pointValue];
+  NSRect icon = NSMakeRect(c.x - _iconSize / 2, c.y - _iconSize / 2, _iconSize, _iconSize);
+  if (part == GWItemPartIcon) {
+    return icon;
+  }
+  NSArray *lines = [self plateLinesFor:item];
+  NSDictionary *attributes = [self textAttributes];
+  CGFloat width = 0;
+  for (NSString *line in lines) {
+    width = MAX(width, [line sizeWithAttributes:attributes].width);
+  }
+  width = ceil(width) + 6;
+  CGFloat height =
+      [lines count] * [self lineHeight] + ([self infoLineFor:item] != nil ? [self lineHeight] : 0);
+  NSRect label = _labelOnRight
+                     ? NSMakeRect(NSMaxX(icon) + 4, c.y - height / 2, width, height)
+                     : NSMakeRect(c.x - width / 2, NSMaxY(icon) + PlateGap, width, height);
+  if (part == GWItemPartLabel) {
+    return label;
+  }
+  return NSUnionRect(icon, label);
+}
+
+- (GWItem *)itemAtPoint:(NSPoint)point
+{
+  for (GWItem *item in [_items reverseObjectEnumerator]) {
+    if (NSPointInRect(point, [self rectOfPart:GWItemPartIcon forItem:item]) ||
+        NSPointInRect(point, [self rectOfPart:GWItemPartLabel forItem:item])) {
+      return item;
+    }
+  }
+  return nil;
+}
+
+- (NSArray *)itemsInRect:(NSRect)rect
+{
+  NSMutableArray *found = [NSMutableArray array];
+  for (GWItem *item in _items) {
+    if (NSIntersectsRect(rect, [self rectOfPart:GWItemPartIcon forItem:item]) ||
+        NSIntersectsRect(rect, [self rectOfPart:GWItemPartLabel forItem:item])) {
+      [found addObject:item];
+    }
+  }
+  return found;
+}
+
+- (NSArray *)displayedItems
+{
+  /* Reading order: top row first, left to right; places on one row may
+   * differ by a few points. */
+  return [_items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
+    NSPoint pa = [[self->_places objectForKey:a.identity] pointValue];
+    NSPoint pb = [[self->_places objectForKey:b.identity] pointValue];
+    CGFloat rowA = floor(pa.y / 10), rowB = floor(pb.y / 10);
+    if (rowA != rowB) {
+      return rowA < rowB ? NSOrderedAscending : NSOrderedDescending;
+    }
+    if (pa.x != pb.x) {
+      return pa.x < pb.x ? NSOrderedAscending : NSOrderedDescending;
+    }
+    return NSOrderedSame;
+  }];
+}
+
+- (GWItem *)itemInDirection:(GWDirection)direction from:(GWItem *)item
+{
+  NSArray *ordered = [self displayedItems];
+  if (item == nil) {
+    /* The first arrow with nothing selected takes the top left (S-CORE-066). */
+    return [ordered firstObject];
+  }
+  NSMutableArray *rects = [NSMutableArray arrayWithCapacity:[ordered count]];
+  for (GWItem *each in ordered) {
+    [rects addObject:[NSValue valueWithRect:[self rectOfPart:GWItemPartIcon forItem:each]]];
+  }
+  NSUInteger index = GWNearestRectInDirection(rects, [ordered indexOfObject:item], direction);
+  return index == NSNotFound ? nil : [ordered objectAtIndex:index];
+}
+
+- (void)scrollItemToVisible:(GWItem *)item
+{
+  [self scrollRectToVisible:NSInsetRect([self rectOfPart:GWItemPartWhole forItem:item], -4, -4)];
+}
+
+- (void)setBandRect:(NSRect)band
+{
+  _band = band;
+  [self setNeedsDisplay:YES];
+}
+
 #pragma mark - Drawing
 
 - (void)drawRect:(NSRect)dirty
 {
-  [[NSColor controlBackgroundColor] set];
+  [[NSColor whiteColor] set];
   NSRectFill(dirty);
-
-  NSArray *items = [self.host layoutItems];
-  NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init];
-  [style setAlignment:NSCenterTextAlignment];
-  [style setLineBreakMode:NSLineBreakByTruncatingMiddle];
-  for (NSUInteger i = 0; i < [items count]; i++) {
-    if (!NSIntersectsRect([self cellRectAtIndex:i], dirty)) {
+  NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
+  [centred setAlignment:_labelOnRight ? NSLeftTextAlignment : NSCenterTextAlignment];
+  BOOL active = [[self window] isKeyWindow];
+  for (GWItem *item in _items) {
+    NSRect whole = [self rectOfPart:GWItemPartWhole forItem:item];
+    if (!NSIntersectsRect(whole, dirty)) {
       continue;
     }
-    GWItem *item = [items objectAtIndex:i];
-    BOOL selected = [self.host layoutItemIsSelected:item];
+    BOOL selected = [_collection isSelected:item];
+    /* A cut item is drawn dimmed (S-CORE-031). */
     CGFloat fraction = item.cut ? 0.4 : 1.0;
-    NSImage *icon = GWIconForItem(item, IconSize);
-    NSRect iconRect = [self rectOfPart:GWItemPartIcon forItemAtIndex:i];
-    NSRect plate = [self rectOfPart:GWItemPartLabel forItemAtIndex:i];
-    [icon drawInRect:iconRect
-            fromRect:NSZeroRect
-           operation:NSCompositeSourceOver
-            fraction:fraction];
+    NSRect icon = [self rectOfPart:GWItemPartIcon forItem:item];
     if (selected) {
-      [[NSColor selectedTextBackgroundColor] set];
-      NSRectFill(NSInsetRect(plate, 0, 4));
+      [[NSColor colorWithCalibratedWhite:0 alpha:0.15] set];
+      NSRectFillUsingOperation(NSInsetRect(icon, -3, -3), NSCompositeSourceOver);
     }
-    NSColor *color = selected ? [NSColor selectedTextColor] : [NSColor textColor];
+    [GWIconForItem(item, _iconSize) drawInRect:icon
+                                      fromRect:NSZeroRect
+                                     operation:NSCompositeSourceOver
+                                      fraction:fraction];
+    NSRect plate = [self rectOfPart:GWItemPartLabel forItem:item];
+    NSColor *text = [NSColor textColor];
+    if (selected) {
+      /* An inactive window keeps its selection in grey (S-CORE-054). */
+      [(active ? [NSColor selectedTextBackgroundColor] : [NSColor lightGrayColor]) set];
+      [[NSBezierPath bezierPathWithRoundedRect:plate xRadius:4 yRadius:4] fill];
+      text = active ? [NSColor selectedTextColor] : [NSColor textColor];
+    }
     if (item.cut) {
-      color = [color colorWithAlphaComponent:0.4];
+      text = [text colorWithAlphaComponent:0.4];
     }
-    [item.displayName drawInRect:NSInsetRect(plate, 0, 4)
-                  withAttributes:@{
-                    NSFontAttributeName : [NSFont systemFontOfSize:11],
-                    NSForegroundColorAttributeName : color,
-                    NSParagraphStyleAttributeName : style
-                  }];
+    NSDictionary *attributes = @{
+      NSFontAttributeName : [NSFont systemFontOfSize:_textSize],
+      NSForegroundColorAttributeName : text,
+      NSParagraphStyleAttributeName : centred
+    };
+    CGFloat y = NSMinY(plate);
+    NSMutableArray *lines = [[self plateLinesFor:item] mutableCopy];
+    NSString *info = [self infoLineFor:item];
+    if (info != nil) {
+      [lines addObject:info];
+    }
+    for (NSString *line in lines) {
+      [line drawInRect:NSMakeRect(NSMinX(plate), y, NSWidth(plate), [self lineHeight])
+          withAttributes:attributes];
+      y += [self lineHeight];
+    }
+    if (item.label != GWLabelNone) {
+      /* The label dot belongs to the icon picture (S-VIEW-011). */
+      static const CGFloat colours[8][3] = { { 0, 0, 0 },       { 0.6, 0.6, 0.6 },
+                                             { 0.4, 0.8, 0.2 }, { 0.7, 0.4, 0.8 },
+                                             { 0.3, 0.5, 1.0 }, { 1.0, 0.9, 0.2 },
+                                             { 1.0, 0.3, 0.3 }, { 1.0, 0.6, 0.2 } };
+      const CGFloat *rgb = colours[item.label & 7];
+      [[NSColor colorWithCalibratedRed:rgb[0] green:rgb[1] blue:rgb[2] alpha:1] set];
+      [[NSBezierPath
+          bezierPathWithOvalInRect:NSMakeRect(NSMaxX(icon) - 12, NSMaxY(icon) - 12, 10, 10)] fill];
+    }
+  }
+  if (!NSIsEmptyRect(_band)) {
+    [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.2] set];
+    NSRectFillUsingOperation(_band, NSCompositeSourceOver);
+    [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.8] set];
+    NSFrameRect(_band);
   }
 }
 
-#pragma mark - Input
+#pragma mark - Pointer
+
+- (NSPoint)localPoint:(NSEvent *)event
+{
+  return [self convertPoint:[event locationInWindow] fromView:nil];
+}
 
 - (void)mouseDown:(NSEvent *)event
 {
-  NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
-  NSInteger index = [self indexOfItemAtPoint:point];
-  NSArray *items = [self.host layoutItems];
-  GWItem *item = index >= 0 ? [items objectAtIndex:(NSUInteger)index] : nil;
   [[self window] makeFirstResponder:self];
-  [self.host layoutClickItem:item modifiers:[event modifierFlags]];
-  if (item != nil && [event clickCount] == 2) {
-    [self.host layoutOpenItem:item];
+  if ([event modifierFlags] & NSControlKeyMask) {
+    [NSMenu popUpContextMenu:[self menuForEvent:event] withEvent:event forView:self];
+    return;
   }
+  _pressPoint = [self localPoint:event];
+  _pressOnItem = [self itemAtPoint:_pressPoint] != nil;
+  _dragStarted = NO;
+  [_collection pressAt:_pressPoint clickCount:[event clickCount] modifiers:[event modifierFlags]];
+}
+
+- (void)mouseDragged:(NSEvent *)event
+{
+  NSPoint point = [self localPoint:event];
+  if (_pressOnItem) {
+    if (!_dragStarted && hypot(point.x - _pressPoint.x, point.y - _pressPoint.y) > DragThreshold) {
+      _dragStarted = YES;
+      [self beginDragFrom:event];
+    }
+    return;
+  }
+  [_collection dragTo:point];
+  [self autoscroll:event];
+}
+
+- (void)mouseUp:(NSEvent *)event
+{
+  if (!_dragStarted) {
+    [_collection releaseAt:[self localPoint:event]];
+  }
+  _pressOnItem = NO;
+}
+
+- (NSMenu *)menuForEvent:(NSEvent *)event
+{
+  return [_collection contextMenuAt:[self localPoint:event]];
 }
 
 - (void)keyDown:(NSEvent *)event
 {
-  if ([[event characters] isEqualToString:@"\033"]) {
-    [self.host layoutCancelOperation];
-    return;
+  if (![_collection handleKeyDown:event]) {
+    [super keyDown:event];
   }
-  [super keyDown:event];
+}
+
+#pragma mark - Drag and drop
+
+- (void)beginDragFrom:(NSEvent *)event
+{
+  _dragOrigin = _pressPoint;
+  GWItem *first = [[_collection selectedItems] firstObject];
+  NSRect icon = [self rectOfPart:GWItemPartIcon forItem:first];
+  [_collection beginDragFromView:self event:event imageAt:NSMakePoint(NSMinX(icon), NSMaxY(icon))];
+}
+
+- (NSDragOperation)draggingSourceOperationMaskForLocal:(BOOL)local
+{
+  return NSDragOperationMove | NSDragOperationCopy | NSDragOperationLink;
+}
+
+/* A drag of icons onto the background of their own window moves them
+ * there and runs no file operation (S-CORE-087). */
+- (BOOL)isMoveInside:(id<NSDraggingInfo>)info point:(NSPoint)point
+{
+  return [info draggingSource] == self &&
+         [[_collection destinationAtPoint:point]
+             isEqualToString:[_collection.owner collectionFolderPath]];
+}
+
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)info
+{
+  NSPoint point = [self convertPoint:[info draggingLocation] fromView:nil];
+  if ([self isMoveInside:info point:point]) {
+    return NSDragOperationMove;
+  }
+  return [_collection operationForDrag:info atPoint:point];
+}
+
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
+{
+  return [self draggingUpdated:info];
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info
+{
+  NSPoint point = [self convertPoint:[info draggingLocation] fromView:nil];
+  if ([self isMoveInside:info point:point]) {
+    [_collection.owner
+        collectionMoveItems:[_collection selectedItems]
+                         by:NSMakeSize(point.x - _dragOrigin.x, point.y - _dragOrigin.y)];
+    return YES;
+  }
+  return [_collection performDrag:info atPoint:point];
+}
+
+/* Moves items by offset and stores their places (S-CORE-087).  In a view
+ * kept arranged they go back to their places in the order. */
+- (void)moveItems:(NSArray *)items by:(NSSize)offset
+{
+  NSMutableDictionary *stored = [[self shownPlaces] mutableCopy];
+  for (GWItem *item in items) {
+    NSPoint p = [[_places objectForKey:item.identity] pointValue];
+    p.x = MAX(_iconSize / 2, p.x + offset.width);
+    p.y = MAX(_iconSize / 2, p.y + offset.height);
+    [stored setObject:[NSValue valueWithPoint:p] forKey:item.name];
+  }
+  _storedPlaces = [stored copy];
+  [self reloadItems];
+  [_delegate iconLayoutDidMoveItems];
 }
 
 @end

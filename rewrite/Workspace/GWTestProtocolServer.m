@@ -18,7 +18,6 @@ static NSDictionary *WTPFail(NSString *reason)
   return @{WTPKeyOK : @NO, WTPKeyError : reason};
 }
 
-
 /* Arguments arrive as proxies of the caller's objects, and fast
  * enumeration over a proxy cannot cross the connection.  Take a local copy
  * of every argument before using it. */
@@ -90,22 +89,19 @@ static id Plain(id value)
   return nil;
 }
 
-- (NSWindow *)windowNumbered:(NSNumber *)number
-{
-  GWViewerWindowController *viewer = [self viewerNumbered:number];
-  if (viewer != nil) {
-    return [viewer window];
-  }
-  NSWindow *desktop = [[_delegate desktop] window];
-  if ([[NSNumber numberWithInteger:[desktop windowNumber]] isEqual:number]) {
-    return desktop;
-  }
-  return nil;
-}
-
 static NSNumber *NumberOf(NSWindow *window)
 {
   return [NSNumber numberWithInteger:[window windowNumber]];
+}
+
+- (NSWindow *)windowNumbered:(NSNumber *)number
+{
+  for (NSWindow *window in [NSApp windows]) {
+    if ([NumberOf(window) isEqual:number]) {
+      return window;
+    }
+  }
+  return nil;
 }
 
 #pragma mark - Queries
@@ -117,8 +113,7 @@ static NSNumber *NumberOf(NSWindow *window)
 
 - (BOOL)needsDisplay
 {
-  for (GWViewerWindowController *viewer in [_delegate viewers]) {
-    NSWindow *window = [viewer window];
+  for (NSWindow *window in [NSApp windows]) {
     if ([window isVisible]) {
       /* Display happens at the end of a run loop pass; do it here so a
        * test is not kept waiting for one. */
@@ -153,32 +148,46 @@ static NSNumber *NumberOf(NSWindow *window)
   return WTPFail(@"timed out waiting for idle");
 }
 
+- (NSString *)kindOfWindow:(NSWindow *)window viewer:(GWViewerWindowController *)viewer
+{
+  if (viewer != nil) {
+    return WTPKindViewer;
+  }
+  if (window == [[_delegate desktop] window]) {
+    return WTPKindDesktop;
+  }
+  return [window isKindOfClass:[NSPanel class]] ? WTPKindPanel : WTPKindOther;
+}
+
 - (NSDictionary *)describeWindow:(NSWindow *)window viewer:(GWViewerWindowController *)viewer
 {
   NSMutableDictionary *d = [NSMutableDictionary dictionary];
-  NSScrollView *scroll = [viewer activeScrollView];
+  NSScrollView *scroll = [viewer itemScrollView];
   [d setObject:NumberOf(window) forKey:WTPWindowNumber];
-  [d setObject:viewer != nil ? WTPKindViewer : WTPKindDesktop forKey:WTPWindowKind];
+  [d setObject:[self kindOfWindow:window viewer:viewer] forKey:WTPWindowKind];
   [d setObject:[window title] ?: @"" forKey:WTPWindowTitle];
   [d setObject:NSStringFromRect([window frame]) forKey:WTPWindowFrame];
-  [d setObject:@(NO) forKey:WTPWindowSpatial];
+  [d setObject:@(viewer.spatial) forKey:WTPWindowSpatial];
   [d setObject:@([window isKeyWindow]) forKey:WTPWindowKey];
   [d setObject:@([window isMainWindow]) forKey:WTPWindowMain];
-  [d setObject:@(NO) forKey:WTPWindowModal];
+  [d setObject:@([NSApp modalWindow] == window) forKey:WTPWindowModal];
   [d setObject:@([window isVisible]) forKey:WTPWindowVisible];
-  [d setObject:@(NO) forKey:WTPWindowFullScreen];
-  [d setObject:@(NO) forKey:WTPWindowToolbar];
-  [d setObject:@(NO) forKey:WTPWindowSidebar];
-  [d setObject:@(NO) forKey:WTPWindowPathBar];
-  [d setObject:@(NO) forKey:WTPWindowStatusBar];
-  [d setObject:@(scroll != nil && [scroll hasVerticalScroller]) forKey:WTPWindowHasVScroller];
-  [d setObject:@(scroll != nil && [scroll hasHorizontalScroller]) forKey:WTPWindowHasHScroller];
+  [d setObject:@(viewer.fullScreen) forKey:WTPWindowFullScreen];
+  [d setObject:@(viewer.toolbarShown) forKey:WTPWindowToolbar];
+  [d setObject:@(viewer.sidebarShown) forKey:WTPWindowSidebar];
+  [d setObject:@(viewer.pathBarShown) forKey:WTPWindowPathBar];
+  [d setObject:@(viewer.statusBarShown) forKey:WTPWindowStatusBar];
+  [d setObject:@(scroll != nil && [[scroll verticalScroller] superview] != nil &&
+                 ![[scroll verticalScroller] isHidden] && [scroll hasVerticalScroller])
+        forKey:WTPWindowHasVScroller];
+  [d setObject:@(scroll != nil && [[scroll horizontalScroller] superview] != nil &&
+                 ![[scroll horizontalScroller] isHidden] && [scroll hasHorizontalScroller])
+        forKey:WTPWindowHasHScroller];
   [d setObject:[viewer selectedPaths] ?: @[] forKey:WTPWindowSelectedPaths];
   if (viewer != nil) {
     [d setObject:viewer.path forKey:WTPWindowPath];
-    [d setObject:[viewer viewTypeName] forKey:WTPWindowViewType];
-    [d setObject:NSStringFromPoint([[viewer layoutView] visibleRect].origin)
-          forKey:WTPWindowScrollOffset];
+    [d setObject:viewer.viewType forKey:WTPWindowViewType];
+    [d setObject:NSStringFromPoint([viewer scrollOffset]) forKey:WTPWindowScrollOffset];
   }
   return d;
 }
@@ -186,12 +195,21 @@ static NSNumber *NumberOf(NSWindow *window)
 - (NSArray *)windows
 {
   NSMutableArray *all = [NSMutableArray array];
-  NSWindow *desktop = [[_delegate desktop] window];
-  if (desktop != nil) {
-    [all addObject:[self describeWindow:desktop viewer:nil]];
-  }
-  for (GWViewerWindowController *viewer in [_delegate viewers]) {
-    [all addObject:[self describeWindow:[viewer window] viewer:viewer]];
+  NSArray *viewers = [_delegate viewers];
+  for (NSWindow *window in [NSApp windows]) {
+    GWViewerWindowController *viewer = nil;
+    for (GWViewerWindowController *each in viewers) {
+      if ([each window] == window) {
+        viewer = each;
+      }
+    }
+    /* Closed panels and menus are no windows a user sees. */
+    if (viewer == nil && window != [[_delegate desktop] window] &&
+        (![window isVisible] ||
+         [NSStringFromClass([window class]) rangeOfString:@"Menu"].location != NSNotFound)) {
+      continue;
+    }
+    [all addObject:[self describeWindow:window viewer:viewer]];
   }
   return all;
 }
@@ -201,22 +219,19 @@ static NSNumber *NumberOf(NSWindow *window)
   window = Plain(window);
   GWViewerWindowController *viewer = [self viewerNumbered:window];
   NSMutableArray *result = [NSMutableArray array];
-  NSArray *items = [viewer items];
-  for (NSUInteger i = 0; i < [items count]; i++) {
-    GWItem *item = [items objectAtIndex:i];
+  GWItemCollectionController *collection = viewer.collection;
+  for (GWItem *item in [viewer protocolItems]) {
     [result addObject:@{
       WTPItemName : item.name,
       WTPItemPath : item.path,
-      WTPItemFrame : NSStringFromRect([viewer screenRectOfPart:GWItemPartWhole forItemAtIndex:i]),
-      WTPItemIconFrame :
-          NSStringFromRect([viewer screenRectOfPart:GWItemPartIcon forItemAtIndex:i]),
-      WTPItemLabelFrame :
-          NSStringFromRect([viewer screenRectOfPart:GWItemPartLabel forItemAtIndex:i]),
-      WTPItemSelected : @([viewer layoutItemIsSelected:item]),
+      WTPItemFrame : NSStringFromRect([viewer screenRectOfPart:GWItemPartWhole forItem:item]),
+      WTPItemIconFrame : NSStringFromRect([viewer screenRectOfPart:GWItemPartIcon forItem:item]),
+      WTPItemLabelFrame : NSStringFromRect([viewer screenRectOfPart:GWItemPartLabel forItem:item]),
+      WTPItemSelected : @([collection isSelected:item]),
       WTPItemDimmed : @(item.cut),
       WTPItemLabel : @((int)item.label),
-      WTPItemEditing : @NO,
-      WTPItemVisible : @([viewer itemAtIndexIsVisible:i])
+      WTPItemEditing : @([collection isRenaming] && [collection isSelected:item]),
+      WTPItemVisible : @([viewer itemIsVisible:item])
     }];
   }
   return result;
@@ -232,25 +247,54 @@ static NSNumber *NumberOf(NSWindow *window)
   return @[];
 }
 
+/* Rects as strings, every other value as it is. */
+static NSArray *PlainDescriptions(NSArray *descriptions)
+{
+  NSMutableArray *result = [NSMutableArray array];
+  for (NSDictionary *description in descriptions) {
+    NSMutableDictionary *d = [NSMutableDictionary dictionary];
+    for (NSString *key in description) {
+      id value = [description objectForKey:key];
+      if ([value isKindOfClass:[NSValue class]] && ![value isKindOfClass:[NSNumber class]]) {
+        value = NSStringFromRect([value rectValue]);
+      }
+      [d setObject:value forKey:key];
+    }
+    [result addObject:d];
+  }
+  return result;
+}
+
 - (NSArray *)columnsInWindow:(NSNumber *)window
 {
-  return @[];
+  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
+  NSMutableArray *columns = [NSMutableArray array];
+  for (NSDictionary *column in PlainDescriptions([viewer columnDescriptions])) {
+    NSMutableDictionary *d = [column mutableCopy];
+    [d setObject:@"{0, 0}" forKey:WTPColumnScrollOffset];
+    [columns addObject:d];
+  }
+  return columns;
 }
 
 - (NSArray *)toolbarItemsInWindow:(NSNumber *)window
 {
-  return @[];
+  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
+  return PlainDescriptions([viewer toolbarItemDescriptions]);
 }
 
 #pragma mark - Menus
 
-/* The viewer a window command acts on, or the delegate when there is none
- * and the command belongs to the application. */
+/* Who performs a menu command: the active viewer, else the application's
+ * delegate, else the application. */
 - (id)targetForAction:(SEL)action
 {
   GWViewerWindowController *viewer = [_delegate activeViewer];
   if (viewer != nil && [viewer respondsToSelector:action]) {
     return viewer;
+  }
+  if ([_delegate respondsToSelector:action]) {
+    return _delegate;
   }
   if ([NSApp respondsToSelector:action]) {
     return NSApp;
@@ -267,10 +311,25 @@ static NSNumber *NumberOf(NSWindow *window)
   if (target == nil) {
     return NO;
   }
+  if (target == NSApp) {
+    return [_delegate validateMenuItem:item];
+  }
   if ([target respondsToSelector:@selector(validateMenuItem:)]) {
     return [target validateMenuItem:item];
   }
   return YES;
+}
+
+static NSDictionary *MenuItemDescription(NSMenuItem *item, NSString *path, BOOL enabled)
+{
+  return @{
+    WTPMenuPath : path,
+    WTPMenuTitle : [item title],
+    WTPMenuEnabled : @(enabled),
+    WTPMenuState : @((int)[item state]),
+    WTPMenuKey : [item keyEquivalent] ?: @"",
+    WTPMenuModifiers : @((unsigned long)[item keyEquivalentModifierMask])
+  };
 }
 
 - (NSArray *)menuItemsUnder:(NSString *)menuPath
@@ -285,17 +344,10 @@ static NSNumber *NumberOf(NSWindow *window)
     if ([item isSeparatorItem]) {
       continue;
     }
-    NSString *path = [menuPath length] > 0
-                         ? [[menuPath stringByAppendingString:@" > "] stringByAppendingString:[item title]]
-                         : [item title];
-    [result addObject:@{
-      WTPMenuPath : path,
-      WTPMenuTitle : [item title],
-      WTPMenuEnabled : @([self validateItem:item]),
-      WTPMenuState : @((int)[item state]),
-      WTPMenuKey : [item keyEquivalent] ?: @"",
-      WTPMenuModifiers : @((unsigned long)[item keyEquivalentModifierMask])
-    }];
+    NSString *path = [menuPath length] > 0 ? [[menuPath stringByAppendingString:@" > "]
+                                                 stringByAppendingString:[item title]]
+                                           : [item title];
+    [result addObject:MenuItemDescription(item, path, [self validateItem:item])];
   }
   return result;
 }
@@ -312,7 +364,7 @@ static NSNumber *NumberOf(NSWindow *window)
     id target = [self targetForAction:[item action]];
     [NSApp sendAction:[item action] to:target from:item];
   }
-  return @{WTPKeyOK : @YES, WTPKeyEnabled : @(enabled)};
+  return @{ WTPKeyOK : @YES, WTPKeyEnabled : @(enabled) };
 }
 
 #pragma mark - Commands
@@ -327,8 +379,8 @@ static NSNumber *NumberOf(NSWindow *window)
   if (!isFolder) {
     return WTPFail(@"not a folder");
   }
-  GWViewerWindowController *viewer = [_delegate openFolderAtPath:path];
-  return @{WTPKeyOK : @YES, WTPKeyWindow : NumberOf([viewer window])};
+  GWViewerWindowController *viewer = [_delegate openFolderAtPath:path newBrowser:newBrowser];
+  return @{ WTPKeyOK : @YES, WTPKeyWindow : NumberOf([viewer window]) };
 }
 
 - (NSDictionary *)selectItems:(NSArray *)names inWindow:(NSNumber *)window
@@ -340,6 +392,7 @@ static NSNumber *NumberOf(NSWindow *window)
     return WTPFail(@"no such viewer window");
   }
   [[viewer window] makeKeyAndOrderFront:nil];
+  [_delegate viewerDidBecomeActive:viewer];
   NSString *missing = [viewer selectItemsNamed:names];
   if (missing != nil) {
     return WTPFail([NSString stringWithFormat:@"no item named %@", missing]);
@@ -376,11 +429,14 @@ static NSUInteger ModifierMask(NSString *list)
     NSString *name = [part stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
     if ([name isEqualToString:@"cmd"]) {
       mask |= NSCommandKeyMask;
-    } else if ([name isEqualToString:@"alt"]) {
+    }
+    else if ([name isEqualToString:@"alt"]) {
       mask |= NSAlternateKeyMask;
-    } else if ([name isEqualToString:@"ctrl"]) {
+    }
+    else if ([name isEqualToString:@"ctrl"]) {
       mask |= NSControlKeyMask;
-    } else if ([name isEqualToString:@"shift"]) {
+    }
+    else if ([name isEqualToString:@"shift"]) {
       mask |= NSShiftKeyMask;
     }
   }
@@ -440,7 +496,8 @@ static NSUInteger ModifierMask(NSString *list)
              modifiers:ModifierMask([mods componentsJoinedByString:@","])
               toWindow:target];
       i = close.location + 1;
-    } else {
+    }
+    else {
       [self deliverKey:[keys substringWithRange:NSMakeRange(i, 1)] modifiers:0 toWindow:target];
       i++;
     }
@@ -461,24 +518,42 @@ static NSUInteger ModifierMask(NSString *list)
   if (viewer == nil) {
     return WTPFail(@"no such viewer window");
   }
+  NSMutableArray *paths = [NSMutableArray array];
   for (NSString *name in names) {
-    BOOL found = NO;
-    for (GWItem *item in [viewer items]) {
-      found = found || [item.displayName isEqualToString:name] || [item.name isEqualToString:name];
-    }
-    if (!found) {
+    GWItem *item = [viewer.collection itemNamed:name];
+    if (item == nil) {
       return WTPFail([NSString stringWithFormat:@"no item named %@", name]);
     }
+    [paths addObject:item.path];
   }
-  /* The target is judged as a drop would judge it. */
-  BOOL isFolder = NO;
-  if (![[NSFileManager defaultManager] fileExistsAtPath:destination isDirectory:&isFolder]) {
-    return WTPFail(@"the destination does not exist");
+  /* A drag starts from an item whether or not it was selected (S-VIEW-117);
+   * the target judges it as a drop would. */
+  GWItemCollectionController *collection = viewer.collection;
+  NSDragOperation operation = [collection operationForPaths:paths
+                                            ontoDestination:[destination stringByStandardizingPath]
+                                                  modifiers:ModifierMask(modifiers)];
+  if (operation == NSDragOperationNone) {
+    return WTPFail(@"the destination refuses the drop");
   }
-  if (!isFolder) {
-    return WTPFail(@"the destination is not a folder");
-  }
-  return WTPFail(@"not implemented");
+  /* After the answer, as the drop may ask a modal question. */
+  NSDictionary *drop = @{
+    @"paths" : paths,
+    @"destination" : [destination stringByStandardizingPath],
+    @"operation" : @(operation),
+    @"viewer" : viewer
+  };
+  [self performSelector:@selector(runDrop:) withObject:drop afterDelay:0];
+  return WTPOK();
+}
+
+- (void)runDrop:(NSDictionary *)drop
+{
+  GWViewerWindowController *viewer = [drop objectForKey:@"viewer"];
+  [viewer.collection dropPaths:[drop objectForKey:@"paths"]
+               ontoDestination:[drop objectForKey:@"destination"]
+                     operation:[[drop objectForKey:@"operation"] unsignedIntegerValue]
+                       atPoint:[drop objectForKey:@"point"]
+                         error:NULL];
 }
 
 - (NSDictionary *)setFrame:(NSString *)frame ofWindow:(NSNumber *)window
@@ -489,7 +564,19 @@ static NSUInteger ModifierMask(NSString *list)
   if (target == nil) {
     return WTPFail(@"no such window");
   }
-  [target setFrame:NSRectFromString(frame) display:YES];
+  /* As a user's resize would: within the window's own limits. */
+  NSRect rect = NSRectFromString(frame);
+  NSSize min = [target minSize], max = [target maxSize];
+  rect.size.width = MAX(rect.size.width, min.width);
+  rect.size.height = MAX(rect.size.height, min.height);
+  if (max.width > 0) {
+    rect.size.width = MIN(rect.size.width, max.width);
+  }
+  if (max.height > 0) {
+    rect.size.height = MIN(rect.size.height, max.height);
+  }
+  [target setFrame:rect display:YES];
+  [[self viewerNumbered:window] noteUserFrameChange];
   return WTPOK();
 }
 
@@ -502,19 +589,18 @@ static NSUInteger ModifierMask(NSString *list)
     return WTPFail(@"no such viewer window");
   }
   if (![viewer setViewTypeNamed:viewType]) {
-    return WTPFail(@"not implemented");
+    return WTPFail(@"no such view type");
   }
   return WTPOK();
 }
 
 - (NSDictionary *)closeWindow:(NSNumber *)window
 {
-  window = Plain(window);
-  GWViewerWindowController *viewer = [self viewerNumbered:window];
-  if (viewer == nil) {
-    return WTPFail(@"no such viewer window");
+  NSWindow *target = [self windowNumbered:Plain(window)];
+  if (target == nil || target == [[_delegate desktop] window]) {
+    return WTPFail(@"no such window");
   }
-  [[viewer window] close];
+  [target close];
   return WTPOK();
 }
 
@@ -549,35 +635,172 @@ static NSUInteger ModifierMask(NSString *list)
 
 - (NSDictionary *)typeIntoSearchField:(NSString *)text inWindow:(NSNumber *)window
 {
-  return WTPFail(@"not implemented");
+  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
+  if (viewer == nil || !viewer.toolbarShown) {
+    return WTPFail(@"no search field in that window");
+  }
+  [viewer typeIntoSearchField:Plain(text)];
+  return WTPOK();
+}
+
+#pragma mark - Mouse
+
+- (void)sendMouse:(NSEventType)type
+               at:(NSPoint)base
+           clicks:(NSInteger)clicks
+        modifiers:(NSUInteger)modifiers
+               to:(NSView *)view
+           window:(NSWindow *)window
+{
+  NSEvent *event = [NSEvent mouseEventWithType:type
+                                      location:base
+                                 modifierFlags:modifiers
+                                     timestamp:[[NSProcessInfo processInfo] systemUptime]
+                                  windowNumber:[window windowNumber]
+                                       context:nil
+                                   eventNumber:0
+                                    clickCount:clicks
+                                      pressure:type == NSLeftMouseUp ? 0.0 : 1.0];
+  /* Straight to the view the press hits, as the window would send it,
+   * without the window manager's focus in the way. */
+  if (type == NSLeftMouseDown) {
+    [view mouseDown:event];
+  }
+  else if (type == NSLeftMouseDragged) {
+    [view mouseDragged:event];
+  }
+  else {
+    [view mouseUp:event];
+  }
+}
+
+- (NSView *)viewAt:(NSPoint)base inWindow:(NSWindow *)window
+{
+  NSView *frameView = [[window contentView] superview] ?: [window contentView];
+  return [frameView hitTest:base];
 }
 
 - (NSDictionary *)mouse:(bycopy NSDictionary *)action inWindow:(NSNumber *)window
 {
-  return WTPFail(@"not implemented");
+  action = Plain(action);
+  window = Plain(window);
+  NSWindow *target = [self windowNumbered:window];
+  GWViewerWindowController *viewer = [self viewerNumbered:window];
+  if (target == nil) {
+    return WTPFail(@"no such window");
+  }
+  NSString *kind = [action objectForKey:WTPMouseKind];
+  NSPoint point = NSPointFromString([action objectForKey:WTPMousePoint]);
+  NSInteger clicks = MAX(1, [[action objectForKey:WTPMouseClicks] integerValue]);
+  NSUInteger modifiers = ModifierMask([action objectForKey:WTPMouseModifiers] ?: @"");
+  NSPoint base = [target convertScreenToBase:point];
+  NSView *view = [self viewAt:base inWindow:target];
+  if (view == nil) {
+    return WTPFail(@"the point is outside the window");
+  }
+  [target makeKeyAndOrderFront:nil];
+  if ([kind isEqualToString:@"click"]) {
+    for (NSInteger i = 1; i <= clicks; i++) {
+      [self sendMouse:NSLeftMouseDown at:base clicks:i modifiers:modifiers to:view window:target];
+      [self sendMouse:NSLeftMouseUp at:base clicks:i modifiers:modifiers to:view window:target];
+    }
+    return WTPOK();
+  }
+  if ([kind isEqualToString:@"drag"]) {
+    if (viewer != nil &&
+        [[viewer layout] itemAtPoint:[viewer documentPointForScreenPoint:point]] != nil) {
+      return WTPFail(
+          @"a drag from an item is a drag-and-drop session; use dragItems or dropPayload");
+    }
+    NSPoint to =
+        [target convertScreenToBase:NSPointFromString([action objectForKey:WTPMouseToPoint])];
+    [self sendMouse:NSLeftMouseDown
+                 at:base
+             clicks:clicks
+          modifiers:modifiers
+                 to:view
+             window:target];
+    for (NSInteger step = 1; step <= 8; step++) {
+      NSPoint p =
+          NSMakePoint(base.x + (to.x - base.x) * step / 8, base.y + (to.y - base.y) * step / 8);
+      [self sendMouse:NSLeftMouseDragged
+                   at:p
+               clicks:clicks
+            modifiers:modifiers
+                   to:view
+               window:target];
+    }
+    [self sendMouse:NSLeftMouseUp at:to clicks:clicks modifiers:modifiers to:view window:target];
+    return WTPOK();
+  }
+  return WTPFail(@"unknown mouse action");
+}
+
+#pragma mark - Context menus
+
+- (NSMenu *)contextMenuAt:(NSString *)point inViewer:(GWViewerWindowController *)viewer
+{
+  NSPoint local = [viewer documentPointForScreenPoint:NSPointFromString(point)];
+  NSView *document = [[viewer layout] documentView];
+  if (!NSPointInRect(local, [document visibleRect])) {
+    return nil;
+  }
+  [[viewer window] makeKeyAndOrderFront:nil];
+  return [viewer.collection contextMenuAt:local];
 }
 
 - (NSArray *)contextMenuItemsAtPoint:(NSString *)point inWindow:(NSNumber *)window
 {
-  return @[];
+  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
+  NSMenu *menu = [self contextMenuAt:Plain(point) inViewer:viewer];
+  NSMutableArray *result = [NSMutableArray array];
+  for (NSMenuItem *item in [menu itemArray]) {
+    if (![item isSeparatorItem]) {
+      BOOL enabled = [item hasSubmenu] || [viewer validateMenuItem:item];
+      [result addObject:MenuItemDescription(item, [item title], enabled)];
+    }
+  }
+  return result;
 }
 
 - (NSDictionary *)performContextMenuItem:(NSString *)title
                                  atPoint:(NSString *)point
                                 inWindow:(NSNumber *)window
 {
-  return WTPFail(@"not implemented");
+  title = Plain(title);
+  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
+  NSMenu *menu = [self contextMenuAt:Plain(point) inViewer:viewer];
+  NSMutableArray *candidates = [NSMutableArray arrayWithArray:[menu itemArray]];
+  for (NSMenuItem *item in [menu itemArray]) {
+    [candidates addObjectsFromArray:[[item submenu] itemArray]];
+  }
+  for (NSMenuItem *item in candidates) {
+    if ([[item title] isEqualToString:title] && ![item hasSubmenu]) {
+      if (![viewer validateMenuItem:item]) {
+        return WTPFail(@"the item is disabled");
+      }
+      /* After the answer, as the command may ask a modal question. */
+      [self performSelector:@selector(runMenuItem:) withObject:item afterDelay:0];
+      return WTPOK();
+    }
+  }
+  return WTPFail([NSString stringWithFormat:@"no context menu item %@", title]);
 }
+
+- (void)runMenuItem:(NSMenuItem *)item
+{
+  [NSApp sendAction:[item action] to:[item target] from:item];
+}
+
+#pragma mark - Scrolling, drops, view options
 
 - (NSDictionary *)scrollWindow:(NSNumber *)window toOffset:(NSString *)offset
 {
-  window = Plain(window);
-  offset = Plain(offset);
-  GWViewerWindowController *viewer = [self viewerNumbered:window];
+  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
   if (viewer == nil) {
     return WTPFail(@"no such viewer window");
   }
-  [viewer scrollToOffset:NSPointFromString(offset)];
+  [viewer scrollToOffset:NSPointFromString(Plain(offset))];
   return WTPOK();
 }
 
@@ -585,12 +808,76 @@ static NSUInteger ModifierMask(NSString *list)
                      inWindow:(NSNumber *)window
                       atPoint:(NSString *)point
 {
-  return WTPFail(@"not implemented");
+  payload = Plain(payload);
+  point = Plain(point);
+  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
+  if (viewer == nil) {
+    return WTPFail(@"no such viewer window");
+  }
+  NSArray *paths = [payload objectForKey:WTPDropPaths];
+  if ([paths count] == 0) {
+    return WTPFail(@"only files can be dropped on a folder window");
+  }
+  NSView *document = [[viewer layout] documentView];
+  NSPoint local;
+  if ([point length] == 0) {
+    NSRect visible = [document visibleRect];
+    local = NSMakePoint(NSMidX(visible), NSMidY(visible));
+  }
+  else {
+    local = [viewer documentPointForScreenPoint:NSPointFromString(point)];
+  }
+  GWItemCollectionController *collection = viewer.collection;
+  NSString *destination = [collection destinationAtPoint:local];
+  NSDragOperation operation = [collection operationForPaths:paths
+                                            ontoDestination:destination
+                                                  modifiers:0];
+  NSString *wanted = [payload objectForKey:WTPDropOperation];
+  if (operation != NSDragOperationNone && wanted != nil) {
+    NSDictionary *operations = @{
+      @"move" : @(NSDragOperationMove),
+      @"copy" : @(NSDragOperationCopy),
+      @"link" : @(NSDragOperationLink)
+    };
+    operation = [[operations objectForKey:wanted] unsignedIntegerValue];
+  }
+  NSString *error = nil;
+  BOOL onBackground = [destination isEqualToString:viewer.path];
+  if (![collection dropPaths:paths
+             ontoDestination:destination
+                   operation:operation
+                     atPoint:onBackground ? [NSValue valueWithPoint:local] : nil
+                       error:&error]) {
+    return WTPFail(error ?: @"the drop failed");
+  }
+  return WTPOK();
 }
 
-- (NSDictionary *)setViewOption:(NSString *)option toValue:(bycopy id)value ofWindow:(NSNumber *)window
+- (NSDictionary *)setViewOption:(NSString *)option
+                        toValue:(bycopy id)value
+                       ofWindow:(NSNumber *)window
 {
-  return WTPFail(@"not implemented");
+  option = Plain(option);
+  value = Plain(value);
+  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
+  if (viewer == nil) {
+    return WTPFail(@"no such viewer window");
+  }
+  if ([option isEqualToString:@"listColumns"]) {
+    if (![viewer.viewType isEqualToString:@"list"]) {
+      return WTPFail(@"the window shows no list");
+    }
+    [viewer setVisibleListColumns:value];
+    return WTPOK();
+  }
+  if ([option isEqualToString:@"backgroundPicture"]) {
+    if (![viewer.viewType isEqualToString:@"icon"]) {
+      return WTPFail(@"the window shows no icon view");
+    }
+    [viewer setBackgroundPicture:value];
+    return WTPOK();
+  }
+  return WTPFail(@"no such view option");
 }
 
 @end

@@ -1,0 +1,579 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWItemCollectionController.h"
+#import "GWFileActions.h"
+
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* The one rename session of the application (S-CORE-076). */
+static __weak GWItemCollectionController *RenamingCollection;
+
+@interface GWItemCollectionController () <NSTextFieldDelegate>
+@end
+
+@implementation GWItemCollectionController {
+  GWTypeSelect *_typeSelect;
+  GWItem *_pressItem;
+  NSInteger _pressClicks;
+  NSUInteger _pressModifiers;
+  BOOL _banding;
+  NSPoint _bandStart;
+  NSArray *_bandBase;
+  NSTextField *_editor;
+  GWItem *_renamed;
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil) {
+    _selection = [[GWSelection alloc] init];
+    _selection.observer = self;
+    _typeSelect = [[GWTypeSelect alloc] init];
+    _items = @[];
+  }
+  return self;
+}
+
+#pragma mark - Items and selection
+
+- (void)setItems:(NSArray *)items
+{
+  _items = [items copy];
+  [_selection setOrderedIdentities:[_items valueForKey:@"identity"]];
+  if (_renamed != nil && ![[_items valueForKey:@"identity"] containsObject:_renamed.identity]) {
+    [self endRename:NO];
+  }
+}
+
+- (NSArray *)selectedItems
+{
+  NSMutableArray *selected = [NSMutableArray array];
+  for (GWItem *item in _items) {
+    if ([_selection containsIdentity:item.identity]) {
+      [selected addObject:item];
+    }
+  }
+  return selected;
+}
+
+- (BOOL)isSelected:(GWItem *)item
+{
+  return [_selection containsIdentity:item.identity];
+}
+
+- (GWItem *)itemNamed:(NSString *)name
+{
+  for (GWItem *item in _items) {
+    if ([item.name isEqualToString:name] || [item.displayName isEqualToString:name]) {
+      return item;
+    }
+  }
+  return nil;
+}
+
+- (GWItem *)itemWithIdentity:(GWItemIdentity *)identity
+{
+  for (GWItem *item in _items) {
+    if ([item.identity isEqual:identity]) {
+      return item;
+    }
+  }
+  return nil;
+}
+
+- (void)selectItems:(NSArray *)items
+{
+  [_selection setSelectedIdentities:[items valueForKey:@"identity"]];
+}
+
+- (void)selectionDidChange:(GWSelection *)selection
+{
+  /* A selection change ends a rename in progress (S-CORE-052). */
+  if (_renamed != nil && !([[self selectedItems] count] == 1 && [self isSelected:_renamed])) {
+    [self endRename:YES];
+  }
+  [_layout refreshSelection];
+  [_owner collectionSelectionDidChange];
+}
+
+#pragma mark - Pointer
+
+- (void)pressAt:(NSPoint)point clickCount:(NSInteger)clicks modifiers:(NSUInteger)modifiers
+{
+  if (_renamed != nil) {
+    [self endRename:YES];
+  }
+  GWItem *item = [_layout itemAtPoint:point];
+  _pressItem = item;
+  _pressClicks = clicks;
+  _pressModifiers = modifiers;
+  _banding = NO;
+  if (item != nil) {
+    if (modifiers & NSCommandKeyMask) {
+      [_selection toggle:item.identity];
+    }
+    else if (modifiers & NSShiftKeyMask) {
+      if ([_layout extendsRanges]) {
+        [_selection extendTo:item.identity];
+      }
+      else {
+        [_selection toggle:item.identity];
+      }
+    }
+    else if (![self isSelected:item]) {
+      /* A press on a selected item keeps the selection, so it can be
+       * dragged as a whole (S-CORE-060). */
+      [_selection selectOnly:item.identity];
+    }
+    return;
+  }
+  BOOL keep = (modifiers & (NSShiftKeyMask | NSCommandKeyMask)) != 0;
+  if (!keep) {
+    [_selection clear];
+  }
+  _banding = YES;
+  _bandStart = point;
+  _bandBase = [_selection.identities copy];
+}
+
+- (BOOL)dragTo:(NSPoint)point
+{
+  if (!_banding) {
+    return _pressItem == nil;
+  }
+  NSRect band = NSMakeRect(MIN(point.x, _bandStart.x), MIN(point.y, _bandStart.y),
+                           fabs(point.x - _bandStart.x), fabs(point.y - _bandStart.y));
+  NSArray *touched = [[_layout itemsInRect:band] valueForKey:@"identity"];
+  NSMutableArray *chosen = [NSMutableArray arrayWithArray:touched];
+  if (_pressModifiers & (NSShiftKeyMask | NSCommandKeyMask)) {
+    if ([_layout extendsRanges]) {
+      /* A list adds what the band covers. */
+      for (GWItemIdentity *identity in _bandBase) {
+        if (![chosen containsObject:identity]) {
+          [chosen addObject:identity];
+        }
+      }
+    }
+    else {
+      /* An icon view toggles it against the selection at the start (S-CORE-061). */
+      chosen = [NSMutableArray array];
+      for (GWItemIdentity *identity in _bandBase) {
+        if (![touched containsObject:identity]) {
+          [chosen addObject:identity];
+        }
+      }
+      for (GWItemIdentity *identity in touched) {
+        if (![_bandBase containsObject:identity]) {
+          [chosen addObject:identity];
+        }
+      }
+    }
+  }
+  [_selection beginGesture];
+  [_selection setSelectedIdentities:chosen];
+  [_selection endGesture];
+  if ([(id)_layout respondsToSelector:@selector(setBandRect:)]) {
+    [(id)_layout setBandRect:band];
+  }
+  return YES;
+}
+
+- (void)releaseAt:(NSPoint)point
+{
+  if (_banding) {
+    /* The final position counts even when the button came up first. */
+    [self dragTo:point];
+    _banding = NO;
+    if ([(id)_layout respondsToSelector:@selector(setBandRect:)]) {
+      [(id)_layout setBandRect:NSZeroRect];
+    }
+    return;
+  }
+  GWItem *item = _pressItem;
+  _pressItem = nil;
+  if (item == nil) {
+    return;
+  }
+  if (_pressClicks >= 2 && [_layout itemAtPoint:point] == item) {
+    [_owner collectionOpenItems:[self selectedItems]];
+    return;
+  }
+  /* A list shrinks a multiple selection to the item clicked once the
+   * button comes up without a drag; an icon view does not (S-CORE-060). */
+  if ([_layout extendsRanges] && (_pressModifiers & (NSShiftKeyMask | NSCommandKeyMask)) == 0 &&
+      [[self selectedItems] count] > 1) {
+    [_selection selectOnly:item.identity];
+  }
+}
+
+- (NSMenu *)contextMenuAt:(NSPoint)point
+{
+  GWItem *item = [_layout itemAtPoint:point];
+  if (item == nil) {
+    /* The empty-space menu, and the selection goes as a click there
+     * would take it (S-VIEW-043). */
+    [_selection clear];
+    return [_owner collectionMenuForItems:nil];
+  }
+  if (![self isSelected:item]) {
+    [_selection selectOnly:item.identity];
+  }
+  return [_owner collectionMenuForItems:[self selectedItems]];
+}
+
+#pragma mark - Keyboard
+
+- (GWItem *)cursorItem
+{
+  GWItem *cursor = [self itemWithIdentity:_selection.cursor];
+  if (cursor != nil && [self isSelected:cursor]) {
+    return cursor;
+  }
+  return [[self selectedItems] lastObject];
+}
+
+- (void)moveInDirection:(GWDirection)direction extend:(BOOL)extend
+{
+  GWItem *from = [self cursorItem];
+  GWItem *target = [_layout itemInDirection:direction from:from];
+  if (target == nil) {
+    /* At the edge a plain arrow collapses a multiple selection (S-CORE-066). */
+    if (!extend && from != nil && [[self selectedItems] count] > 1) {
+      [_selection selectOnly:from.identity];
+    }
+    return;
+  }
+  if (extend && [_layout extendsRanges]) {
+    [_selection extendTo:target.identity];
+  }
+  else if (extend) {
+    if (![self isSelected:target]) {
+      [_selection toggle:target.identity];
+    }
+  }
+  else {
+    [_selection selectOnly:target.identity];
+  }
+  [_layout scrollItemToVisible:target];
+}
+
+- (NSArray *)itemsInNameOrder
+{
+  return [_items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
+    return GWCompareNames(a.displayName, b.displayName);
+  }];
+}
+
+- (void)stepInNameOrder:(NSInteger)step
+{
+  NSArray *ordered = [self itemsInNameOrder];
+  GWItem *from = [self cursorItem];
+  NSInteger index = from != nil ? (NSInteger)[ordered indexOfObject:from] + step
+                                : (step > 0 ? 0 : (NSInteger)[ordered count] - 1);
+  if (index >= 0 && index < (NSInteger)[ordered count]) {
+    GWItem *target = [ordered objectAtIndex:(NSUInteger)index];
+    [_selection selectOnly:target.identity];
+    [_layout scrollItemToVisible:target];
+  }
+}
+
+- (void)scrollPage:(unichar)key
+{
+  NSView *document = [_layout documentView];
+  NSClipView *clip = (NSClipView *)[document superview];
+  if (![clip isKindOfClass:[NSClipView class]]) {
+    return;
+  }
+  NSRect visible = [clip documentVisibleRect];
+  NSPoint origin = visible.origin;
+  CGFloat page = NSHeight(visible) - 20;
+  CGFloat bottom = MAX(0, NSHeight([document frame]) - NSHeight(visible));
+  switch (key) {
+    case NSPageUpFunctionKey:
+      origin.y -= page;
+      break;
+    case NSPageDownFunctionKey:
+      origin.y += page;
+      break;
+    case NSHomeFunctionKey:
+      origin.y = 0;
+      break;
+    default:
+      origin.y = bottom;
+      break;
+  }
+  origin.y = MIN(MAX(origin.y, 0), bottom);
+  if (![document isFlipped]) {
+    origin.y = bottom - origin.y;
+  }
+  [clip scrollToPoint:origin];
+  [(NSScrollView *)[clip superview] reflectScrolledClipView:clip];
+}
+
+- (BOOL)handleKeyDown:(NSEvent *)event
+{
+  NSUInteger modifiers = [event modifierFlags];
+  NSString *characters = [event characters];
+  if ((modifiers & (NSCommandKeyMask | NSControlKeyMask)) != 0 || [characters length] == 0 ||
+      _renamed != nil) {
+    return NO;
+  }
+  unichar key = [characters characterAtIndex:0];
+  BOOL shift = (modifiers & NSShiftKeyMask) != 0;
+  switch (key) {
+    case 0x1b:
+      /* Escape first ends a pending Cut, else drops the selection (S-CORE-099). */
+      if ([[[GWCutSet sharedCutSet] paths] count] > 0) {
+        [[GWCutSet sharedCutSet] clear];
+      }
+      else {
+        [_selection clear];
+        [_typeSelect reset];
+      }
+      return YES;
+    case '\r':
+    case 0x03:
+      if ([[self selectedItems] count] == 1) {
+        [self beginRenameOfItem:[[self selectedItems] firstObject]];
+      }
+      return YES;
+    case '\t':
+      [self stepInNameOrder:shift ? -1 : 1];
+      return YES;
+    case 0x19: /* back tab */
+      [self stepInNameOrder:-1];
+      return YES;
+    case NSLeftArrowFunctionKey:
+      [self moveInDirection:GWDirectionLeft extend:shift];
+      return YES;
+    case NSRightArrowFunctionKey:
+      [self moveInDirection:GWDirectionRight extend:shift];
+      return YES;
+    case NSUpArrowFunctionKey:
+      [self moveInDirection:GWDirectionUp extend:shift];
+      return YES;
+    case NSDownArrowFunctionKey:
+      [self moveInDirection:GWDirectionDown extend:shift];
+      return YES;
+    case NSPageUpFunctionKey:
+    case NSPageDownFunctionKey:
+    case NSHomeFunctionKey:
+    case NSEndFunctionKey:
+      /* These scroll and leave the selection alone (S-CORE-069). */
+      [self scrollPage:key];
+      return YES;
+    default:
+      break;
+  }
+  NSArray *ordered = [self itemsInNameOrder];
+  NSUInteger index = [_typeSelect indexAfterTyping:characters
+                                            atTime:[NSDate timeIntervalSinceReferenceDate]
+                                           inNames:[ordered valueForKey:@"displayName"]];
+  if (index == NSNotFound) {
+    return NO;
+  }
+  GWItem *target = [ordered objectAtIndex:index];
+  [_selection selectOnly:target.identity];
+  [_layout scrollItemToVisible:target];
+  return YES;
+}
+
+#pragma mark - Rename
+
+- (BOOL)isRenaming
+{
+  return _renamed != nil;
+}
+
+- (void)beginRenameOfItem:(GWItem *)item
+{
+  if (item == nil || item.nameLocked) {
+    return;
+  }
+  [RenamingCollection endRename:YES];
+  NSView *document = [_layout documentView];
+  NSRect frame = NSInsetRect([_layout rectOfPart:GWItemPartLabel forItem:item], -2, -2);
+  if (NSIsEmptyRect(frame)) {
+    return;
+  }
+  _renamed = item;
+  RenamingCollection = self;
+  _editor = [[NSTextField alloc] initWithFrame:frame];
+  [_editor setStringValue:item.displayName];
+  [_editor setDelegate:self];
+  [_editor setFont:[NSFont systemFontOfSize:12]];
+  [document addSubview:_editor];
+  [[document window] makeFirstResponder:_editor];
+  /* The base name without its extension is selected, except for folders
+   * and names whose extension is hidden (S-CORE-077). */
+  NSText *text = [[document window] fieldEditor:YES forObject:_editor];
+  NSString *shown = item.displayName;
+  BOOL whole = item.kind == GWItemKindFolder || ![shown isEqualToString:item.name] ||
+               [[shown pathExtension] length] == 0;
+  [text setSelectedRange:NSMakeRange(0, whole ? [shown length]
+                                              : [[shown stringByDeletingPathExtension] length])];
+}
+
+- (void)endRename:(BOOL)commit
+{
+  if (_renamed == nil) {
+    return;
+  }
+  GWItem *item = _renamed;
+  NSString *typed = [_editor stringValue];
+  NSView *document = [_layout documentView];
+  /* The session ends before the editor goes, so removing it is no second
+   * change (S-CORE-083). */
+  _renamed = nil;
+  RenamingCollection = nil;
+  [_editor removeFromSuperview];
+  _editor = nil;
+  [[document window] makeFirstResponder:document];
+  if (!commit || [typed isEqualToString:item.displayName]) {
+    return;
+  }
+  /* The name written back keeps a hidden extension (S-CORE-082). */
+  NSString *name = typed;
+  if (![item.displayName isEqualToString:item.name] && [[typed pathExtension] length] == 0) {
+    name = [typed stringByAppendingPathExtension:[item.name pathExtension]];
+  }
+  NSString *error = nil;
+  if (![GWFileActions renamePath:item.path toName:name error:&error] && error != nil) {
+    NSRunAlertPanel(@"Rename", @"%@", @"OK", nil, nil, error);
+  }
+}
+
+- (void)controlTextDidEndEditing:(NSNotification *)note
+{
+  [self endRename:YES];
+}
+
+- (BOOL)control:(NSControl *)control textView:(NSTextView *)view doCommandBySelector:(SEL)command
+{
+  if (sel_isEqual(command, @selector(cancelOperation:))) {
+    [self endRename:NO];
+    return YES;
+  }
+  return NO;
+}
+
+#pragma mark - Drops
+
+static BOOL Writable(NSString *folder)
+{
+  return access([folder fileSystemRepresentation], W_OK) == 0;
+}
+
+static BOOL SameDevice(NSString *a, NSString *b)
+{
+  struct stat sa, sb;
+  return stat([a fileSystemRepresentation], &sa) == 0 &&
+         stat([b fileSystemRepresentation], &sb) == 0 && sa.st_dev == sb.st_dev;
+}
+
+- (NSDragOperation)operationForPaths:(NSArray *)paths
+                     ontoDestination:(NSString *)destination
+                           modifiers:(NSUInteger)modifiers
+{
+  BOOL folder = NO;
+  if ([paths count] == 0 ||
+      ![[NSFileManager defaultManager] fileExistsAtPath:destination isDirectory:&folder] ||
+      !folder) {
+    return NSDragOperationNone;
+  }
+  BOOL canLeave = YES;
+  for (NSString *path in paths) {
+    NSString *parent = [path stringByDeletingLastPathComponent];
+    /* Into itself, below itself, or where it already is (S-CORE-088). */
+    if ([destination isEqualToString:path] ||
+        [destination hasPrefix:[path stringByAppendingString:@"/"]] ||
+        [parent isEqualToString:destination]) {
+      return NSDragOperationNone;
+    }
+    canLeave = canLeave && Writable(parent) && SameDevice(parent, destination);
+  }
+  if (modifiers & NSCommandKeyMask) {
+    return NSDragOperationLink;
+  }
+  if ((modifiers & NSAlternateKeyMask) || !canLeave) {
+    return NSDragOperationCopy;
+  }
+  return NSDragOperationMove;
+}
+
+- (BOOL)dropPaths:(NSArray *)paths
+    ontoDestination:(NSString *)destination
+          operation:(NSDragOperation)operation
+            atPoint:(NSValue *)point
+              error:(NSString **)error
+{
+  if (operation == NSDragOperationNone) {
+    if (error != NULL) {
+      *error = @"the destination refuses the drop";
+    }
+    return NO;
+  }
+  if (point != nil) {
+    /* The icons appear when the folder reports the names, where they were
+     * dropped (S-CORE-091, S-VIEW-035 b). */
+    [_owner collectionWillReceiveNames:[paths valueForKey:@"lastPathComponent"]
+                               atPoint:[point pointValue]];
+  }
+  return [GWFileActions perform:operation paths:paths toFolder:destination error:error];
+}
+
+- (NSString *)destinationAtPoint:(NSPoint)point
+{
+  GWItem *item = [_layout itemAtPoint:point];
+  if (item != nil && item.kind == GWItemKindFolder && ![GWFileActions isPackage:item.path]) {
+    return item.path;
+  }
+  return [_owner collectionFolderPath];
+}
+
+#pragma mark - Drag and drop
+
+- (void)beginDragFromView:(NSView *)view event:(NSEvent *)event imageAt:(NSPoint)point
+{
+  NSArray *selected = [self selectedItems];
+  if ([selected count] == 0) {
+    return;
+  }
+  NSPasteboard *board = [NSPasteboard pasteboardWithName:NSDragPboard];
+  [board declareTypes:@[ NSFilenamesPboardType ] owner:nil];
+  [board setPropertyList:[selected valueForKey:@"path"] forType:NSFilenamesPboardType];
+  [view dragImage:GWIconForItem([selected firstObject], 32)
+               at:point
+           offset:NSZeroSize
+            event:event
+       pasteboard:board
+           source:view
+        slideBack:YES];
+}
+
+- (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
+{
+  NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
+  return [self operationForPaths:paths
+                 ontoDestination:[self destinationAtPoint:point]
+                       modifiers:[[NSApp currentEvent] modifierFlags]];
+}
+
+- (BOOL)performDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
+{
+  NSString *destination = [self destinationAtPoint:point];
+  NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
+  BOOL onBackground = [destination isEqualToString:[_owner collectionFolderPath]];
+  return [self dropPaths:paths
+         ontoDestination:destination
+               operation:[self operationForDrag:info atPoint:point]
+                 atPoint:onBackground ? [NSValue valueWithPoint:point] : nil
+                   error:NULL];
+}
+
+@end

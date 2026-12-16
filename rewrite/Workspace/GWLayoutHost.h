@@ -3,39 +3,48 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* What a layout view asks of its window controller and what the controller
- * asks of a layout.  The layouts only draw and hit-test; selection, opening
- * and commands stay in the controller, so every view type behaves the same
- * (PLAN section 7). */
+/* What a layout offers the item collection controller.  Layouts only lay
+ * out, draw, hit-test and scroll; selection, type-ahead, keyboard
+ * navigation, renaming, drops and Cut dimming are written once in the
+ * controller (PLAN section 7, item 2). */
 
 #import <AppKit/AppKit.h>
 
-@class GWItem;
+@class GWItem, GWItemCollectionController;
 
-typedef NS_ENUM(NSInteger, GWItemPart) {
-  GWItemPartWhole = 0,
-  GWItemPartIcon,
-  GWItemPartLabel
+typedef NS_ENUM(NSInteger, GWItemPart) { GWItemPartWhole = 0, GWItemPartIcon, GWItemPartLabel };
+
+/* Arrow directions, y growing downward as in every layout. */
+typedef NS_ENUM(NSInteger, GWDirection) {
+  GWDirectionLeft = 0,
+  GWDirectionRight,
+  GWDirectionUp,
+  GWDirectionDown
 };
 
-@protocol GWLayoutHost <NSObject>
-/* The shown items in model order. */
-- (NSArray *)layoutItems;
-- (BOOL)layoutItemIsSelected:(GWItem *)item;
-/* One click gesture; item is nil on the background. */
-- (void)layoutClickItem:(GWItem *)item modifiers:(NSUInteger)modifiers;
-/* A layout with a selection of its own (a table) reports the whole set. */
-- (void)layoutSetSelectedItems:(NSArray *)items;
-- (void)layoutOpenItem:(GWItem *)item;
-/* Escape: give up the pending Cut. */
-- (void)layoutCancelOperation;
-@end
-
 @protocol GWLayoutView <NSObject>
+@property (nonatomic, weak) GWItemCollectionController *collection;
+/* The item list or the view options changed. */
 - (void)reloadItems;
+/* Selection or decoration changed; nothing moved. */
 - (void)refreshSelection;
-/* In the layout view's own coordinates. */
-- (NSRect)rectOfPart:(GWItemPart)part forItemAtIndex:(NSUInteger)index;
+/* The items in the order a reader meets them on screen. */
+- (NSArray *)displayedItems;
+/* In the coordinates of -documentView; NSZeroRect when not shown. */
+- (NSRect)rectOfPart:(GWItemPart)part forItem:(GWItem *)item;
+- (GWItem *)itemAtPoint:(NSPoint)point;
+- (NSArray *)itemsInRect:(NSRect)rect;
+/* The arrow key target from item (nil: the first arrow with nothing
+ * selected, S-CORE-066), or nil when there is none. */
+- (GWItem *)itemInDirection:(GWDirection)direction from:(GWItem *)item;
+- (void)scrollItemToVisible:(GWItem *)item;
+/* The view the items are drawn in, inside the scroll view. */
+- (NSView *)documentView;
+/* Shift extends a range (list and column) or toggles (icons) (S-CORE-058). */
+- (BOOL)extendsRanges;
+@optional
+/* The rubber band of a selection drag, NSZeroRect when it ends. */
+- (void)setBandRect:(NSRect)band;
 @end
 
 /* The picture of an item at a square size; cached by kind and extension
