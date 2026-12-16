@@ -1,0 +1,263 @@
+id	title	cause	test_status	test_ref	contract	decision	decision_note
+Q-B-0001	AVFS claims only archive formats	ours	missing		unit	carry	The rule that archives go to AVFS, SFTP to sshfs and ISO to fuseiso is a pure routing function of path and format; pin it first.
+Q-B-0002	Related user data is looked up only in standard user locations	ours	missing		file-effect	carry	Related-data discovery stays limited to standard user locations; check the list of paths offered under a scratch HOME.
+Q-B-0003	Reverse-DNS identifiers also match on their last segment	ours	missing		unit	carry	The last-segment name candidate is a pure naming rule.
+Q-B-0004	Trashing user data skips failures and renames on collision	ours	missing		file-effect	carry	Safety rule: one failing item never blocks the others or the bundle; check Trash contents after a run with a failing item.
+Q-B-0005	Preference files start unticked in the data-trash dialog	ours	missing		unit	carry	Safety rule: settings files start unticked; test as a default-selection function.
+Q-B-0006	Data-trash dialog is a hand-built window with reflowing text	gnustep	missing		manual	isolate-external	libs-gui NSAlert has no accessory view (checked in the headers), so one small custom panel class stays in the UI shim; see U-B-01.
+Q-B-0007	Custom dialog beeps explicitly	eau	missing		manual	isolate-external	Beep comes only with the theme's own alert panel; the custom panel beeps itself, solved together with Q-B-0006 (U-B-01).
+Q-B-0008	Checkbox toggles in the data-trash dialog do not close it	ours (was gnustep)	missing		manual	design-away	Per-row checkbox buttons in a scroll view replace the table and its edit callbacks, so the case cannot arise; cause is our dialog design, not GNUstep.
+Q-B-0009	AppImage symlink chains are bounded	ours	pinned	Tests/Workspace/t_AppImageDirIconCycle.m:24	unit	carry	Safety rule: a hostile image cannot recurse; the test pins the self-referencing icon link.
+Q-B-0010	AppImage probe verdicts are cached by file identity	ours	partial	Tests/Workspace/t_AppImageProbeCache.m:122 (invalidation by mtime/size change and the 512-entry cap are not asserted)	unit	carry	Per-file probe cache with identity check is a performance rule worth keeping.
+Q-B-0011	Ordinary files are rejected without touching the disk	ours	pinned	Tests/Workspace/t_AppImageProbeCache.m:89	unit	carry	Fast reject of plainly named regular files is pinned.
+Q-B-0012	Only regular files are probed, and the probe never blocks	os	missing		wtp	carry	Safety rule: listing a folder with a FIFO or device node must not hang; open the folder and wait-for-idle on a fixture.
+Q-B-0013	AppImage icon loads use a small fixed thread pool	ours	missing		manual	carry	Bounded icon-loading worker pool; check thread count with the perf harness on a folder of many images.
+Q-B-0014	No libdispatch worker runs Objective-C	gnustep	missing		manual	dup-of Q-A-0060	Same rule: no libdispatch worker runs Objective-C; the new tree uses no libdispatch at all.
+Q-B-0015	AppImage squashfs is read in place	ours	partial	Tests/Workspace/t_AppImageIconDiskCache.m:12 (uses real squashfs images but never asserts that no temporary copy is made)	file-effect	carry	Reading in place can be checked by an empty temp directory after extraction.
+Q-B-0016	Stored AppImage icon is decoded for the first paint	ours	pinned	Tests/Workspace/t_AppImageIconDiskCache.m:177	unit	carry	Stored icon is used without probing; pinned by extraction counting.
+Q-B-0017	Refresh after icon loads is coalesced	ours	missing		wtp	design-away	FolderModel publishes one diff batch and views redraw once, so no per-icon refresh coalescing is needed (7.1).
+Q-B-0018	Icon views and list views pick up new icons differently	ours	missing		wtp	design-away	One model notification updates icon, list and column presentations alike (7.1, 7.3).
+Q-B-0019	Method swap uses the runtime, not a class message in load	ours	pinned	Tests/Workspace/t_AppImageLoadCost.m:77	unit	design-away	The method swap in +load disappears when icon decoration is a FolderModel metadata decorator (7.1); card said missing but a test exists.
+Q-B-0020	All layout numbers come from one metrics header	ours	missing		manual	carry	Layout numbers come from one metrics header; pixel goldens guard it.
+Q-B-0021	Info window geometry is narrower than a dialog	ours	missing		manual	carry	Info window metrics stay in the same header; pixel golden of Get Info.
+Q-B-0022	Bus traffic is served from the run loop, not by polling	ours	missing		wtp	design-away	Services (7.9) serve DBus from run-loop sources only; assert with dbus-send ShowFolders and a windows query.
+Q-B-0023	Bus library thread support is enabled before shared use	os	missing		manual	carry	Documented libdbus requirement, not a defect; Services layer enables threads before first use.
+Q-B-0024	Unhandled bus calls are logged, except properties calls	ours	missing		manual	drop	Log verbosity for properties calls is not behaviour; no contract.
+Q-B-0025	File-manager URIs are decoded byte for byte	ours	missing		unit	keep-spec	File URI decoding with byte-exact percent decoding is the freedesktop FileManager1 and RFC 8089 shape.
+Q-B-0026	File-manager bus interface uses fixed freedesktop names	ours	missing		wtp	keep-spec	The FileManager1 service, path and method names are fixed by freedesktop; check with dbus-send plus windows query.
+Q-B-0027	Global shortcut connection is driven by the run loop	x11	missing		manual	design-away	Platform/X11 drives its single connection from a run-loop file-descriptor source (7.6); no timer to poll.
+Q-B-0028	Shortcut connection deliberately has no per-pass hook	gnustep	missing		manual	design-away	The new shortcut connection has no per-pass hook by construction (7.6).
+Q-B-0029	Key grabs are flushed explicitly	x11	missing		manual	design-away	The Platform/X11 wrapper flushes after every grab request.
+Q-B-0030	Shortcut grabs go to the main display and each window	x11	missing		manual	isolate-external	Alt+W must be grabbed on the app display and per window so menu key handling still works; see U-B-02 (suspected, needs confirmation).
+Q-B-0031	Grab refusals are absorbed	x11	missing		manual	keep-spec	A refused key grab is an X protocol error answered by an error handler; Platform/X11 owns that handler.
+Q-B-0032	Desktop Command key is Alt; lock keys are ignored	x11	missing		unit	keep-spec	Mapping Command to Alt and masking Caps and Num Lock are X11 modifier-mask rules; test the mask normaliser.
+Q-B-0033	Shortcut manager has one explicit state machine	ours	pinned	Tests/Workspace/t_GSGlobalShortcutsState.m:8	unit	carry	Stopped, Running and Suspended explicit state machine is reusable as is (section 5).
+Q-B-0034	First Alt-Space combo is kept and the leak avoided	ours	missing		unit	carry	First binding of a duplicate combo wins; the leak is a code detail and drops.
+Q-B-0035	Shortcut alerts run on the main thread	ours	missing		manual	design-away	All UI work runs from the main run loop in the new tree, so alerts never leave the main thread.
+Q-B-0036	Global shortcuts are inert on Windows	os	missing		manual	isolate-external	Windows has no key grabs, so the manager is a Platform stub; Windows CI proves the stub; OS limitation note in U-B-OS.
+Q-B-0037	Option is a configurable key, read from the keyboard when needed	x11	partial	Tests/Workspace/t_GWMenuCommands.m:83 (the Mode_switch fallback and re-reading the keyboard mapping are not asserted)	unit	carry	Option as a configurable keysym list with a default is our own rule; Menu part is in Q-B-0091.
+Q-B-0038	Option counterparts swap places and match exactly	ours (was gnustep)	pinned	Tests/Workspace/t_GWMenuCommands.m:7	unit	carry	Home/Computer and Applications swaps are pure functions and pinned; cause is our own feature.
+Q-B-0039	Terminal folder and typed application names	ours	pinned	Tests/Workspace/t_GWMenuCommands.m:7	unit	carry	Terminal folder choice and typed application name are pinned pure functions.
+Q-B-0040	Only text commands are enabled in modal dialogs	ours	pinned	Tests/Workspace/t_GWModalEditMenu.m:9	unit	carry	Only text commands enabled in modal dialogs is pinned; rule stays in the command table.
+Q-B-0041	Workspace children get the normal out-of-memory score	os	pinned	Tests/Workspace/t_GWOOMProtection.m:67	unit	carry	Children get the normal OOM score; checked against real kernel values on Linux.
+Q-B-0042	Every launched task is released at once	os	partial	Tests/Workspace/t_GWOOMProtection.m:121 (only children it starts itself are checked, not that every launch path uses the single builder)	unit	design-away	One task builder in Services (7.9) is the only launch path, so the choke point is structural.
+Q-B-0043	Open animation plays only once the open is committed	ours	pinned	Tests/Workspace/t_GWOpenAnimationGate.m:22	unit	carry	Open animation only after commitment; pinned by the gate test.
+Q-B-0044	Open animation stays inside its source window	ours	pinned	Tests/Workspace/t_GWOpenItemAnimation.m:111	unit	carry	Overlay geometry and aspect fit are pinned headless.
+Q-B-0045	Process exit is detected by the kernel	os	partial	Tests/Dock/t_GWProcessWatch.m:59 (the kernel mechanism and main-thread delivery are not asserted)	unit	isolate-external	pidfd or kqueue exit watching is OS adaptation that stays in the Platform layer; see U-B-OS.
+Q-B-0046	Exit registrations have explicit states	ours	pinned	Tests/Dock/t_GWProcessWatch.m:8	unit	carry	Watching, Exited, Cancelled states are pinned and reusable.
+Q-B-0047	Monitor thread cannot hang on its own pipe	os	missing		manual	design-away	The new process watch uses kernel handles as run-loop sources with no private monitor thread or wakeup pipe.
+Q-B-0048	Zombies and live children count for process-based launches	os	partial	Tests/Dock/t_DockBounceLiveness.m:32 (exact and 15-character name match is covered; live children and zombies are not)	unit	carry	Launcher chains keep a launch alive; the 15-character limit is a kernel fact.
+Q-B-0049	BSD child lookup enumerates the process table	os	missing		unit	isolate-external	BSD cannot filter the process list by parent; Platform enumerates the table; limitation in U-B-OS.
+Q-B-0050	Windows exit detection by polling	os	missing		manual	isolate-external	Windows exit detection by handle polling is a Platform stub; Windows CI; limitation in U-B-OS.
+Q-B-0051	A process belongs to this session by user and display	x11	pinned	Tests/Workspace/t_GWProcessOwnership.m:59	unit	carry	Same user and same display and screen is a pinned ownership rule.
+Q-B-0052	Launched-by relation includes wrapper chains	ours	partial	Tests/Workspace/t_GWWindowOwnership.m:15 (the 64-step cap and stopping at init are not asserted)	unit	carry	Descendant relation through wrapper chains is partly pinned by a made-up process tree.
+Q-B-0053	Platform process-table differences	os	partial	Tests/Workspace/t_GWProcessOwnership.m:89 (only the host platform's table layout is exercised)	unit	isolate-external	Per-OS process table differences stay in one Platform adapter; limitation in U-B-OS.
+Q-B-0054	Scale factor default and text form	ours	pinned	Tests/Workspace/t_GWScaleFactor.m:44	unit	carry	Default 1.0 and dot-decimal text form are pinned.
+Q-B-0055	Every application launch passes the scale factor on	ours	pinned	Tests/Workspace/t_GWScaleFactor.m:11	unit	carry	Single task builder passes only the scale variable to children.
+Q-B-0056	One Workspace per X display	x11	partial	Tests/Workspace/t_GWSingleInstance.m:31 (the kill after two seconds and Windows case are not asserted)	manual	keep-spec	Per-display single instance by owning a manager selection follows the ICCCM convention.
+Q-B-0057	Stationery pads open as copies	finder-spec	pinned	Tests/Workspace/t_GWStationery.m:2	file-effect	keep-spec	Stationery pad copy semantics are Finder behaviour and pinned.
+Q-B-0058	Termination signals are handled on the run loop	gnustep (was x11)	pinned	Tests/Workspace/t_GWTerminationSignal.m:7	unit	isolate-external	libs-back handles SIGTERM by calling terminate from the signal handler, which deadlocks in Xlib; see U-B-03.
+Q-B-0059	Tools are never taken from relative PATH entries	ours	pinned	Tests/Workspace/t_GWToolPath.m:5	unit	carry	Security rule: never run tools from relative PATH entries; pinned.
+Q-B-0060	Rebuilding tools run once at a time, and once more when needed	ours	pinned	Tests/Workspace/t_GWFontCacheUpdate.m:40	unit	carry	One run at a time and once more after a change is pinned by the start/end/start/end record.
+Q-B-0061	Active mount points come from the kernel mount table	os	pinned	Tests/Workspace/t_VolumeManagerMountDetection.m:1	unit	carry	Mount state comes from the kernel table, never a stat; pinned against the live table.
+Q-B-0062	Disk images attach on a background thread	ours	partial	Tests/Workspace/t_VolumeManagerMountNotice.m:8 (the ten-second background attach, settle delay and alert order are not asserted)	unit	design-away	Operations engine runs the attach and completes on the main run loop (7.8).
+Q-B-0063	Mount bookkeeping stays on the main thread	ours	pinned	Tests/Workspace/t_VolumeManagerMountNotice.m:8	unit	design-away	Notices are only posted from the run loop in the new tree (7.9).
+Q-B-0064	Disk image tools are tried in turn	ours	missing		manual	carry	Try each image tool in turn and show one combined alert; needs fake tools on PATH.
+Q-B-0065	Image unmount, empty mount directories, AVFS daemon	ours	missing		manual	carry	FUSE image unmount by ending the server and removing only empty mount directories; needs a FUSE helper.
+Q-B-0066	Application launch: stderr log and error alert	ours	pinned	Tests/Workspace/t_GWApplicationLauncher.m:179	unit	carry	Ten-second watch with full stderr in an alert is pinned.
+Q-B-0067	Launch error alert is scheduled outside the run-loop performer	gnustep	pinned	Tests/Workspace/t_GWApplicationLauncher.m:9	unit	design-away	Alerts are raised from a command source outside any performer, so no modal loop starves other performers.
+Q-B-0068	Application registry rebuilds only when needed	ours	pinned	Tests/Workspace/t_GWApplicationRegistry.m:129	unit	carry	Rebuild only when unknown or changed is pinned.
+Q-B-0069	Application list change notice is the libs-gui contract	gnustep	pinned	Tests/Workspace/t_GWApplicationRegistry.m:24	unit	keep-spec	The list-change notice is the documented libs-gui workspace contract.
+Q-B-0070	Failed rebuild entries are remembered	ours	partial	Tests/Workspace/t_GWApplicationRegistry.m:164 (remembering the date of a broken entry to avoid rebuild loops is not asserted)	unit	carry	Remember failed entries; extend the existing test.
+Q-B-0071	Archive output appears only when complete	ours	partial	Tests/Workspace/t_GWArchiveOperationStop.m:52 (removal of partial output and refusal when output exists are not asserted)	file-effect	carry	No partial archive may remain after stop or failure.
+Q-B-0072	Context-menu commands name their window	gnustep	pinned	Tests/Workspace/t_GWCommandWindow.m:49	unit	design-away	Commands carry their target window in the static table and responder chain (7.4).
+Q-B-0073	Helper daemons start in daemon mode and quit when idle	ours	missing		manual	carry	Helper daemons start with daemon-mode and quit-when-idle flags; check process lists after clients exit.
+Q-B-0074	User shell commands run detached from Workspace	ours	partial	Tests/Workspace/t_GWDetachedCommand.m:8 (own session and null stdio are not asserted)	unit	carry	Detached shortcut commands inherit no descriptors; pinned for descriptors.
+Q-B-0075	Detached command preparation before fork	os	partial	Tests/Workspace/t_GWDetachedCommand.m:37 (pre-fork preparation is not observable)	unit	design-away	Use spawn with file actions so no code runs between fork and exec in a threaded process.
+Q-B-0076	Extensions cannot crash Workspace	ours	missing		unit	carry	A throwing extension must not abort Workspace; fixture bundle that raises.
+Q-B-0077	Font changes rebuild the font cache, debounced	gnustep	partial	Tests/Workspace/t_GWFontCacheUpdate.m:62 (two-second restarting debounce is not asserted)	unit	carry	Debounced one-run cache rebuild then font-list notice.
+Q-B-0078	Font cache tool environment	os	pinned	Tests/Workspace/t_GWFontCacheUpdate.m:68	unit	carry	Tool environment (HOME, config dir) is pinned.
+Q-B-0079	Icon position writes go through one store, debounced	ours (was finder-spec)	missing		file-effect	design-away	One writer in the Metadata layer (7.7) handles debounce and per-file attribute; bytes compared with the DS_Store oracle.
+Q-B-0080	Icon position writes happen in three phases	ours	missing		file-effect	design-away	Metadata layer has no shared cache to invalidate, so phase ordering is structural.
+Q-B-0081	Idle memory trim after a quiet period	os	pinned	Tests/Workspace/t_GWIdleHeapTrim.m:9	unit	isolate-external	glibc keeps freed pages; the idle trim stays in the Platform layer; see U-B-OS.
+Q-B-0082	Toolkit integration variables are table-driven	ours	missing		unit	carry	Table-driven toolkit variables with required-path groups; DetachedCommand test only includes the file but asserts nothing here.
+Q-B-0083	Foreign-OS binaries get a different environment	os	missing		unit	carry	Foreign ELF detection selects a variable-free environment; test with crafted ELF headers.
+Q-B-0084	Services listener serves modal panels too	gnustep	pinned	Tests/Workspace/t_GWListenerModes.m:89	unit	design-away	Services register their connections for common modes through one helper (7.9).
+Q-B-0085	Menu validation and commands for the Go and Open With items	ours	pinned	Tests/Workspace/t_GWMenuCommands.m:48	unit	carry	Headless decision functions are pinned.
+Q-B-0086	Shortcut keys chosen to avoid clashes	ours	missing		wtp	carry	No two menu items share a key; check keyEquivalent and modifiers via menuItemsUnder.
+Q-B-0087	Menus are built with change messages off	gnustep	missing		manual	design-away	The menu is built once from a static table (7.4), so change messages are irrelevant.
+Q-B-0088	Container items must not grey out their menu	gnustep	missing		wtp	isolate-external	libs-gui auto-enabling greys out submenu titles without action; see U-B-04.
+Q-B-0089	Shared submenus for window and menu bar	ours	missing		wtp	design-away	One command table builds both window context and menu-bar submenus (7.4).
+Q-B-0090	Option-free Open With and Hide Options	gnustep	missing		manual	isolate-external	libs-gui pop-up menus do not support alternate items; window_context_menus.uitest is the nearest check; see U-B-05.
+Q-B-0091	Modifier-free menu items read Option from the keyboard	x11	partial	Tests/Workspace/t_GWMenuCommands.m:83 (reading Option from the keyboard at activation time is not asserted)	manual	isolate-external	The global Menu sends activations with no modifier state; see U-B-06.
+Q-B-0092	Menu items are validated for the target window at validation time	menu	missing		wtp	design-away	Responder-chain validation per command replaces the central validation chain (7.4); the named test covers command resolution, not this.
+Q-B-0093	Menu commands find their target when the menu bar is detached	menu	missing		wtp	isolate-external	With Menu in another process no window is key during validation; target policy function key then main then first viewer; see U-B-06.
+Q-B-0094	Undo and Redo are application-wide	ours	partial	Tests/Undo/t_UndoStack.m:97 (use of the same operation controller and its progress window are not asserted)	wtp	carry	Application-wide undo with named titles is pinned for titles and stack rules.
+Q-B-0095	Path bar and view-type settings apply to all windows	ours	missing		wtp	carry	Path bar toggle applies to all windows; check windows pathBar key and menu state.
+Q-B-0096	Recent folder and rewind submenus are cheap	menu	partial	Tests/FileViewer/t_GWRewind.m:8 (rebuild-on-open and re-entry flag are not asserted)	wtp	design-away	Submenus filled lazily from the model when opened; no flags needed (7.4).
+Q-B-0097	Context menus are built per view	ours	partial	Tests/window_context_menus.uitest:17 (Open as Folder, Open With and Duplicate conditions are not asserted)	manual	design-away	Single command table with conditions replaces per-view menu builders (7.4).
+Q-B-0098	Desktop sorts the root and volumes first	ours	missing		wtp	carry	Desktop root and volumes sort first; itemsInWindow on the desktop.
+Q-B-0099	Toolbar and view-setting commands land on the front window only	ours	missing		wtp	carry	View commands act on the front window only.
+Q-B-0100	Informational notices do not open modal panels	ours	missing		wtp	design-away	Operations report informational results through progress rows or the log, never as modal alerts (7.8).
+Q-B-0101	Recycle waits for the real confirmation	ours (was eau)	missing		manual	design-away	Operations engine posts a confirmed-start event the flight subscribes to (7.8); Tests named by the card test an unrelated window property; cause corrected from eau.
+Q-B-0102	Recycle hides nothing until it is confirmed	ours	pinned	Tests/FSNodeIcons/t_FSNIconsViewHiddenLabel.m:94	wtp	design-away	Item collection controller hides item and label together (7.2).
+Q-B-0103	Flight sources come from the windows that show the items	ours	missing		manual	carry	Flight sources from key window then other on-screen windows; the named test is for the drag image window; animation checked by pixel golden.
+Q-B-0104	External trash requests run on the main thread	ours	missing		file-effect	carry	External trash requests validated, grouped by parent, run on the main thread; check Trash after the bus call.
+Q-B-0105	Workspace bus protocol is one-way	gnustep	missing		manual	carry	One-way calls on the Workspace bus protocol; WTP.h is a header, not a test.
+Q-B-0106	Workspace removes its own watchers before unmount	os	missing		wtp	carry	Watchers under a path removed before unmount and user unmounts recorded; the named test covers unmount commands only.
+Q-B-0107	Ejecting the root file system is refused	ours	missing		wtp	carry	Ejecting the root is refused with an alert; drive Eject on root via performMenuItem.
+Q-B-0108	Removable volume mount roots	os	missing		unit	keep-spec	Media mount roots and priority follow the freedesktop and udisks conventions; the named test covers FUSE image kinds instead.
+Q-B-0109	Non-GNUstep application entries use timers	ours	missing		wtp	design-away	Process watch and Dock service events replace per-application timers (5.1 polling timers).
+Q-B-0110	Startup order: Dock after desktop, menu after desktop	ours	missing		manual	carry	Startup order: Dock after running apps are known, menu after desktop; measure with the perf harness.
+Q-B-0111	Shared constants and set-up at start-up	ours	missing		file-effect	carry	Standard user folders created when missing; injection part dissolves with layering.
+Q-B-0112	Information panel is built once	gnustep	missing		wtp	isolate-external	libs-gui about panel initialiser keeps an unretained dictionary; build once; see U-B-07.
+Q-B-0113	SIGPIPE stays ignored	os	missing		manual	isolate-external	Some library resets SIGPIPE to default; re-assert it in the Platform layer; see U-B-08.
+Q-B-0114	Open URLs through the desktop's own opener	gnustep	partial	Tests/Workspace/t_GWScaleFactor.m:11 (opening through the desktop opener and re-reading the registry per open are not asserted)	unit	carry	Own URL opener instead of xdg-open.
+Q-B-0115	URL scheme precedence	os	pinned	Tests/Workspace/t_GWURLSchemeRegistry.m:218	unit	keep-spec	Precedence follows the freedesktop mime-apps specification.
+Q-B-0116	Desktop entries are read strictly	os	pinned	Tests/Workspace/t_GWURLSchemeRegistry.m:259	unit	keep-spec	Strict desktop entry parsing follows the Desktop Entry specification.
+Q-B-0117	Unmount tries the least forceful route first	os	partial	Tests/Workspace/t_GWUnmountForce.m:70 (FUSE-as-user routes and disk-arbitration route order are not asserted)	unit	carry	Least forceful route first; ordering partly pinned.
+Q-B-0118	Busy volumes are not forced by default	ours	pinned	Tests/Workspace/t_GWUnmountForce.m:7	unit	carry	Never force or lazy-unmount by default; pinned.
+Q-B-0119	Volume names from the system label directories	os	pinned	Tests/Workspace/t_GWVolumeNaming.m:38	unit	keep-spec	Label directory naming with hex escapes follows the udev by-label convention.
+Q-B-0120	Desktop volume list read from the mount table only	os (was gnustep)	pinned	Tests/Desktop/t_GWVolumeIDMountTable.m:81	unit	carry	Never stat mount points; read the table; cause corrected to os (hung network mounts).
+Q-B-0121	Low disk warning skips read-only and overlay roots	os	partial	Tests/Workspace/t_LowDiskOverlayRoot.m:7 (read-only volume skip is not asserted)	unit	carry	Skip read-only and overlay roots; overlay part pinned.
+Q-B-0122	Low disk panel is built through the toolkit's own path	gnustep	missing		manual	isolate-external	The theme builds the warning panel only on the modal run path; see U-B-01.
+Q-B-0123	Window geometry in X root coordinates	x11	pinned	Tests/Workspace/t_GWWindowAnimationGeometry.m:12	unit	keep-spec	Icon rectangle in root coordinates is the EWMH icon geometry convention.
+Q-B-0124	Window ownership: process first, WM_CLASS second, never title	x11	pinned	Tests/Workspace/t_GWWindowOwnership.m:133	unit	carry	Process, then WM_CLASS, never title; pinned.
+Q-B-0125	Bundle property lists are read directly	gnustep	partial	Tests/Workspace/t_GWWindowOwnership.m:57 (reading plists directly instead of through the bundle class is not asserted)	unit	isolate-external	libs-base NSBundle keeps every bundle forever; see U-B-09.
+Q-B-0126	Deterministic duplicate resolution	ours	partial	Tests/Workspace/t_GWWindowOwnership.m:151 (ordering of two bundles claiming the same class is not asserted)	unit	carry	Sorted by name for determinism.
+Q-B-0127	Ancestry answered once per process	ours	partial	Tests/Workspace/t_GWWindowOwnership.m:15 (one ancestry answer per process is not asserted)	unit	design-away	Dock tiles hold one process-watch per application, asked once (7.6).
+Q-B-0128	Dock pointer polling is distance-based	ours	pinned	Tests/Dock/t_DockPoll.m:3	unit	carry	Distance-based pointer poll rate is a pure function; card named the magnification test.
+Q-B-0129	Bounce liveness answer is cached briefly	ours	pinned	Tests/Dock/t_DockBounceLiveness.m:20	unit	carry	Liveness answer cached for half a second; card named the launch-state test.
+Q-B-0130	Unknown Dock style falls back to Classic	ours	pinned	Tests/Dock/t_DockStyle.m:5	unit	carry	Unknown style falls back to Classic.
+Q-B-0131	Launch scan timer runs only while an icon bounces	ours	partial	Tests/Dock/t_DockLaunchRefreshThread.m:1 (timer-only-while-bouncing is not asserted)	wtp	design-away	Dock tile state is driven by process-watch and client-list events, no scan timer (7.6).
+Q-B-0132	One persistent launch-refresh thread per Dock	ours	pinned	Tests/Dock/t_DockLaunchRefreshThread.m:2	manual	design-away	No refresh thread exists in the new Dock.
+Q-B-0133	Dock worker threads need a run-loop source	gnustep	pinned	Tests/Dock/t_DockLaunchRefreshThread.m:97	manual	design-away	No worker run loops in the new tree.
+Q-B-0134	Stopping a Dock worker cancels only that thread	ours	partial	Tests/Dock/t_DockTeardown.m:6 (per-thread stop flag is not asserted)	manual	design-away	No worker threads or retaining timers in the Dock (7.6).
+Q-B-0135	Magnification room is reserved before it is seen	wm	missing		wtp	isolate-external	Resizing the Dock window during magnification flickers because the WindowManager moves the window late; fixed-size window workaround; see U-B-10.
+Q-B-0136	Dock window is sized to the screen rectangle	ours	missing		wtp	design-away	Dock window is a fixed-size Platform window sized to the screen rectangle (7.6); card named geometry test does not check it.
+Q-B-0137	Magnification settings are not written back at quit	ours	missing		file-effect	design-away	Typed Settings object writes only on explicit change (7.10).
+Q-B-0138	Magnify timer runs in every run-loop mode	gnustep	missing		manual	design-away	Timers are registered for common modes by one helper (7.9); named test is geometry only.
+Q-B-0139	Pointer position is read from the X pointer	x11	partial	Tests/Dock/t_DockPoll.m:3 (the X pointer query itself is not asserted)	manual	isolate-external	X11 delivers no pointer events outside the window; query pointer per frame in Platform/X11; see U-B-OS.
+Q-B-0140	Input shape limits the Dock at rest	x11	missing		manual	carry	At rest only the bar takes input; X shape set only when changed; checked by clicking through the room with xdotool.
+Q-B-0141	Dock background is drawn opaque-safe	gnustep	missing		manual	isolate-external	Filling with alpha on an ARGB window replaces instead of blending under libs-back; see U-B-11 (suspected).
+Q-B-0142	Dock context menu sits beside the bar	gnustep	missing		manual	isolate-external	Pop-up at pointer near a screen edge selects an item on a short click; see U-B-12.
+Q-B-0143	Dock order is saved at once after a drag	ours	partial	Tests/Dock/t_DockDragRemoval.m:107 (save-immediately-after-reorder is not asserted)	file-effect	design-away	Settings write on every change (7.10).
+Q-B-0144	Dock style is applied before layout	ours	missing		wtp	design-away	Layout is a pure function of the style value (7.3).
+Q-B-0145	Magnified icons are drawn at their enlarged size	ours	partial	Tests/Dock/t_DockStyleGeometry.m:70 (the 48-point cap is not asserted)	unit	carry	Magnified icon drawing rules.
+Q-B-0146	Dock stays on the primary monitor	ours	partial	Tests/Desktop/t_PrimaryMonitor.m:7 (divider-only-between-icons is not asserted)	unit	carry	Dock on primary monitor is pinned.
+Q-B-0147	Magnification curve comes from an expired patent	ours	pinned	Tests/Dock/t_DockMagnification.m:5	unit	carry	Patent-derived constants pinned (expired patent).
+Q-B-0148	Magnification narrows its region before shrinking icons	ours	pinned	Tests/Dock/t_DockMagnification.m:87	unit	carry	Narrow region before shrinking is pinned.
+Q-B-0149	Applications saved with name and path	ours	missing		file-effect	carry	Saved Dock entries carry name and path; the named startup test is unrelated.
+Q-B-0150	Adopting running X11 applications at start-up	x11	pinned	Tests/Dock/t_DockAdoption.m:147	unit	carry	Unambiguous class match only is pinned.
+Q-B-0151	Skip-taskbar windows never identify an application	x11	pinned	Tests/Dock/t_DockAdoption.m:25	unit	keep-spec	Skip-taskbar windows ignored is the EWMH state rule.
+Q-B-0152	Dock adoption header is dual-licensed	ours	missing		manual	drop	Licence note only; the new header rule is in section 3.
+Q-B-0153	Libs-gui dock tile is declared locally	gnustep	missing		manual	isolate-external	libs-gui dock tile method missing from the header; see U-B-13.
+Q-B-0154	Reflections come from pixels, not drawing	gnustep	missing		unit	isolate-external	NSImage lock-focus needs an off-screen window per image; pixel-built reflection is the workaround; see U-B-14.
+Q-B-0155	Icon art box is cached per image	ours	missing		manual	design-away	Dock tiles rasterise once per size; perf harness (7.3).
+Q-B-0156	Soft patch drawn with a gradient	gnustep	missing		manual	isolate-external	Stretching a bitmap converts it on every draw; see U-B-15 with Q-B-0200.
+Q-B-0157	Spring-flash owns the highlight during a drag	ours	missing		manual	design-away	One drag-negotiation owner for highlight (7.2).
+Q-B-0158	Drag loop needs an explicit display flush	gnustep	missing		manual	isolate-external	The drag loop does not flush the display; see U-B-16.
+Q-B-0159	Application exit is taken from the kernel process monitor	os	partial	Tests/Dock/t_GWProcessWatch.m:59 (retain-free handler and cancel-before-release in the icon are not asserted)	unit	design-away	Tiles own a cancellable process-watch token (7.6).
+Q-B-0160	Pinned icon survives its application quitting	ours	pinned	Tests/dock_pin_unpin.uitest:3	wtp	carry	Pinned icon survives quit.
+Q-B-0161	Bouncing icon tolerates launchers and failed starts	ours	partial	Tests/Dock/t_DockBounceLiveness.m:22 (grace-period name check is not asserted)	unit	carry	Launcher-aware liveness.
+Q-B-0162	X11 scans use a connection per thread	x11	partial	Tests/Workspace/t_GWX11ScanThread.m:80 (closing the per-thread connection needs a display and is not asserted)	manual	dup-of Q-B-0251	Same rule: threads close their X connections.
+Q-B-0163	X11 application found after restart or sudo	x11	partial	Tests/Workspace/t_GWWindowOwnership.m:59 (sudo re-exec case not asserted)	unit	carry	Class-based rediscovery after restart or sudo.
+Q-B-0164	Running dot persists without windows	ours	partial	Tests/Dock/t_DockLaunchState.m:2 (running dot without windows not asserted)	wtp	carry	Dot reflects liveness.
+Q-B-0165	Bounce ends at the first visible window	ours	pinned	Tests/Dock/t_DockLaunchState.m:4	unit	carry	Bounce ends at first window.
+Q-B-0166	Launch pid learned only when missing	ours	partial	Tests/Dock/t_DockLaunchState.m:2 (keep-known-pid is not asserted)	unit	carry	Known pid kept.
+Q-B-0167	Dead launches leave or remove icons by kind	ours	partial	Tests/Dock/t_DockLaunchState.m:2 (unpinned icon removed on dead launch and sudo check not asserted)	wtp	carry	Dead launch removes unpinned icons only.
+Q-B-0168	Folder stack opens on the first click	ours	missing		manual	carry	Folder stack opens on the first click of a double click; xdotool double click.
+Q-B-0169	Count badge is capped and uses the dock-tile API	gnustep	missing		manual	keep-spec	NSDockTile badge API is the documented 10.4-era interface; WTP has no badge key, add one.
+Q-B-0170	Insertion animation keeps the bar centred	ours	pinned	Tests/Dock/t_DockInsertion.m:39	unit	carry	Insertion animation timing pinned.
+Q-B-0171	Icon name labels replace tooltips	gnustep	partial	Tests/Dock/t_DockLabelPlacement.m:83 (0.35-second delay and tracking-mode poll are not asserted)	unit	carry	Own label window replaces tooltips.
+Q-B-0172	Label window has a clear border and no key status	wm	partial	Tests/Dock/t_DockLabelPlacement.m:83 (four-pixel clear border not asserted)	manual	isolate-external	The WindowManager shadows the whole rectangle of transparent windows; see U-B-17.
+Q-B-0173	Label moves with the magnified icon	ours	partial	Tests/Dock/t_DockLabelPlacement.m:83 (following a magnified icon with a still pointer is not asserted)	unit	carry	Label follows icon.
+Q-B-0174	Launch state is one value, not two flags	ours	pinned	Tests/Dock/t_DockLaunchState.m:7	unit	carry	One launch state value is pinned.
+Q-B-0175	Dock miniatures answered through the window manager protocol	wm	partial	Tests/Dock/t_DockMiniatures.m:42 (rectangle-before-answer ordering is not asserted)	manual	isolate-external	Miniature protocol ordering with the WindowManager; see U-B-18.
+Q-B-0176	Miniature watcher has its own X connection	x11	missing		manual	design-away	Platform/X11 owns all connections (7.6).
+Q-B-0177	Miniature watcher wakes on the X socket	x11	missing		manual	design-away	X socket is a run-loop source in the new tree; named test is about pointer polling.
+Q-B-0178	Miniature limit of eight windows	wm	pinned	Tests/Dock/t_DockMiniatures.m:42	unit	carry	Eight-tile limit pinned.
+Q-B-0179	Separator menu items are data	ours	pinned	Tests/Dock/t_DockSeparatorMenu.m:94	unit	design-away	Menu data and preferences share one Settings setter set (7.10).
+Q-B-0180	Dock service calls are one-way	gnustep	missing		manual	dup-of Q-B-0105	Same rule: calls to the bus services are one-way.
+Q-B-0181	Dock service socket differs by platform	os	missing		manual	isolate-external	NSMessagePort is not usable on Linux while sockets are; transport choice stays in Services; see U-B-OS.
+Q-B-0182	Service app name is never empty	ours	missing		unit	carry	App name fallback is a pure function.
+Q-B-0183	Progress from dead clients is cleared	ours	missing		manual	carry	Progress from dead clients is cleared; the named test checks only the connection set-up.
+Q-B-0184	Suppressed application icons are honoured	gnustep	missing		wtp	carry	Suppression default honoured; dockTiles must not list the window manager.
+Q-B-0185	Service connection serves modal modes too	gnustep	missing		manual	dup-of Q-B-0084	Same rule: connections serve modal modes.
+Q-B-0186	Folder stack dismissal and placement	wm	partial	Tests/Dock/t_DockStackPointer.m:1 (Escape and refused-activation keyboard are not asserted)	manual	isolate-external	WindowManager may refuse focus to a borderless window; see U-B-19.
+Q-B-0187	Folder stack list is a capped menu	gnustep (was menu)	missing		manual	design-away	Stack list is an item collection in a panel, which scrolls natively; cause corrected from menu to libs-gui NSMenu.
+Q-B-0188	Stack menu state is cleaned up on dismissal	ours	missing		manual	design-away	Stack is one panel with an explicit dismissal state machine (5.1).
+Q-B-0189	Folder stack sorts like folder windows	ours	missing		wtp	design-away	Stack reads its order from FolderModel, the same as folder windows (7.1).
+Q-B-0190	Stack scroller visibility is fixed	gnustep	missing		wtp	isolate-external	libs-gui autohide scroller re-tiles in a loop when document height equals view height; see U-B-20.
+Q-B-0191	Stack menu lifetime and submenus	gnustep	missing		manual	design-away	No NSMenu in the stack, so no submenu lifetime issues.
+Q-B-0192	Start-up shows the Dock once, with a bound	ours	pinned	Tests/Dock/t_DockStartup.m:28	unit	carry	Dock appears once with a bound.
+Q-B-0193	Art fills a target fraction of the bar	ours	pinned	Tests/Dock/t_DockStyleGeometry.m:70	unit	carry	Art placement geometry.
+Q-B-0194	Borders and corners are pixel-exact	ours	pinned	Tests/Dock/t_DockStyleGeometry.m:132	unit	carry	Half-pixel inset borders.
+Q-B-0195	Dock window is an X dock-type window	x11	missing		manual	keep-spec	Dock window type and strut are EWMH; the set-again-after-mapping step is a WM quirk in Platform; check with xprop.
+Q-B-0196	Dock window level sits below the menu bar	gnustep (was wm)	missing		manual	isolate-external	libs-back resets window level after ordering front; cause corrected from wm; see U-B-21.
+Q-B-0197	Dock drops end the drag	ours	partial	Tests/Dock/t_DockDragRemoval.m:5 (drop-ends-drag and spring-opened close not asserted)	wtp	design-away	One drag negotiation owner (7.2).
+Q-B-0198	X11 Dock state and struts	x11	partial	Tests/Desktop/t_PrimaryMonitor.m:7 (bar-only strut not asserted)	unit	keep-spec	EWMH strut rules.
+Q-B-0199	Dock position values are permanent	ours	missing		unit	carry	Stored position values are permanent; assert numeric values.
+Q-B-0200	Background PNG alpha is flagged	gnustep	pinned	Tests/Desktop/t_GWDesktopBackImageBitmap.m:10	unit	isolate-external	PNG reader flags alpha as non-premultiplied; see U-B-15.
+Q-B-0201	Desktop coordinates are in scaled points	gnustep	pinned	Tests/Desktop/t_GWDesktopGridGeometry.m:7	unit	carry	Scaled-point grid is pinned.
+Q-B-0202	Desktop icons only on the primary monitor	ours	pinned	Tests/Desktop/t_GWDesktopGridGeometry.m:7	unit	carry	Icons on primary monitor only.
+Q-B-0203	Desktop icons reuse the file-icon machinery	ours	missing		wtp	design-away	DesktopLayout is an IconLayout variant (7.3).
+Q-B-0204	Desktop settings notice follows the change	ours	missing		manual	design-away	Typed Settings posts specific notifications after applying a change (7.10).
+Q-B-0205	Desktop waits for the Dock's sources, bounded	ours	pinned	Tests/Dock/t_DockStartup.m:28	unit	dup-of Q-B-0192	Same bounded wait.
+Q-B-0206	Desktop takes the global menu on activation	menu	missing		manual	isolate-external	Menu server needs an active window; see U-B-06.
+Q-B-0207	Dock reappears on reactivation	ours	missing		wtp	carry	Dock reappears on reactivation.
+Q-B-0208	Defaults written by other tools are read fresh	ours	missing		file-effect	design-away	Settings object is single writer; no order-sensitive notices (7.10).
+Q-B-0209	Resolution change re-tiles after the backend settles	gnustep	missing		manual	isolate-external	libs-back converts coordinates with old height after resolution change; see U-B-22.
+Q-B-0210	Struts follow the Dock	x11	partial	Tests/Desktop/t_PrimaryMonitor.m:7 (updating after Dock move not asserted)	manual	keep-spec	Struts follow the Dock per EWMH.
+Q-B-0211	Desktop refreshes only while visible	ours	missing		wtp	design-away	FolderModel diffs; hidden desktop skips redraw (7.1).
+Q-B-0212	Volume checks run off the main thread	ours	partial	Tests/Desktop/t_GWVolumeIDMountTable.m:1 (background verification not asserted)	unit	design-away	Mount state read from Platform mount table, no stats (7.6).
+Q-B-0213	Unmount also closes viewers	ours	partial	Tests/Desktop/t_GWVolumeRemovalTracker.m:2 (viewer closing not asserted)	wtp	dup-of Q-C-0146	Same rule: viewers close on unmount.
+Q-B-0214	Mount watcher results use modal-safe modes	gnustep	partial	Tests/Desktop/t_GWMountWatchStateDiff.m:21 (modal-mode delivery not asserted)	manual	design-away	Common modes helper (7.9).
+Q-B-0215	Mount polling fallbacks per platform	os	partial	Tests/Desktop/t_GWVolumeIDMountTable.m:81 (per-platform watch fallbacks not asserted)	manual	isolate-external	Mount change watching differs per OS; see U-B-OS.
+Q-B-0216	Stopping the mount watcher uses a pipe	ours	missing		manual	design-away	Mount watcher is a Platform event source, no thread and pipe.
+Q-B-0217	Desktop volumes are not checked by status call	ours (was gnustep)	partial	Tests/Desktop/t_GWMountWatchStateDiff.m:21 (FUSE mounts visible in desktop list not asserted)	wtp	design-away	One mount table feeds sidebar, desktop and Info; cause corrected from gnustep.
+Q-B-0218	Unmount announcement covers one removal	ours	pinned	Tests/Desktop/t_GWVolumeRemovalTracker.m:79	unit	carry	Single removal announcement semantics.
+Q-B-0219	Removing a volume closes its viewers	ours	pinned	Tests/Desktop/t_GWVolumeRemovalTracker.m:100	wtp	dup-of Q-C-0146	Same rule.
+Q-B-0220	Desktop picture keeps physical size	ours	pinned	Tests/Desktop/t_GWDesktopBackImageGeometry.m:2	unit	carry	Per-monitor wallpaper pinned.
+Q-B-0221	Removed volumes need a user-unmount record	os	missing		wtp	dup-of Q-B-0106	Same user-unmount record rule.
+Q-B-0222	Mounted check reads the mount table	os	pinned	Tests/Workspace/t_VolumeManagerMountDetection.m:1	unit	dup-of Q-B-0061	Same table-not-stat rule.
+Q-B-0223	Disk image mounts run off the main thread	ours	partial	Tests/Workspace/t_VolumeManagerMountNotice.m:8	unit	dup-of Q-B-0062	Same background attach.
+Q-B-0224	Alerts and mount state stay on the main thread	ours	pinned	Tests/Workspace/t_VolumeManagerMountNotice.m:8	unit	dup-of Q-B-0063	Same main-thread rule.
+Q-B-0225	Mount bookkeeping is shared and synchronised	ours	missing		manual	dup-of Q-B-0064	Same shared check rule.
+Q-B-0226	Disk image tools tried in turn	ours	missing		manual	dup-of Q-B-0064	Same.
+Q-B-0227	FUSE images unmounted by ending their server	os	missing		manual	dup-of Q-B-0065	Same.
+Q-B-0228	UI testing protocol is opt-in	os	missing		wtp	carry	WTP enabled only with -d; connect without -d must fail; Windows part is a stub.
+Q-B-0229	Menu paths drive the UI tests	ours	missing		manual	drop	Replaced by WTP performMenuItem (4.2).
+Q-B-0230	Workspace header keeps database layer out	ours (was os)	missing		manual	drop	DBKit replaced by SQLite (decision 2).
+Q-B-0231	Non-GNUstep application dots use timers	ours	missing		wtp	dup-of Q-B-0109	Same.
+Q-B-0232	Application termination arrives by several paths	gnustep	missing		wtp	design-away	One termination source: process-watch token.
+Q-B-0233	Distributed-object calls have timeouts	gnustep	missing		manual	isolate-external	libs-base root proxy convenience call has no timeout; see U-B-23.
+Q-B-0234	Activation falls back across mechanisms	x11	missing		manual	keep-spec	Activation across EWMH routes.
+Q-B-0235	Stop and hide of X11 applications	x11	missing		manual	keep-spec	Hide, unhide and graceful quit by WM_DELETE_WINDOW and iconify.
+Q-B-0236	Recycling an application bundle offers its data	ours	missing		file-effect	carry	Offer app data trashing once at the one recycle choke point.
+Q-B-0237	Launched application records are kept	ours	missing		wtp	design-away	One application registry (7.6).
+Q-B-0238	Externally launched apps registered by process id	gnustep	missing		wtp	design-away	Register by pid; no synchronous DO connect.
+Q-B-0239	Start-up finds running X11 applications off the main thread	x11	missing		wtp	design-away	Client-list property watching on main run loop.
+Q-B-0240	Opening files runs AppImages in the background	os	missing		manual	carry	Use system runappimage when present.
+Q-B-0241	Aliases and stationery open by Finder flags	finder-spec	missing		unit	keep-spec	Finder flags decide alias and stationery.
+Q-B-0242	Network path dispatch is shallow	ours	missing		unit	carry	Shallow network dispatch; named test is main-thread mount.
+Q-B-0243	Document packages nobody claims	ours (was gnustep)	missing		wtp	carry	Unclaimed packages offer Open as Folder.
+Q-B-0244	Smart folders and open-with windows	ours	missing		wtp	carry	Smart folder brought to front.
+Q-B-0245	Option forms of Go shortcuts run directly	menu (was gnustep)	pinned	Tests/Workspace/t_GWMenuCommands.m:7	unit	isolate-external	Option forms are run directly because activations carry no modifiers; see U-B-06; cause corrected from gnustep.
+Q-B-0246	Cycle Windows reaches every window	ours	missing		wtp	carry	Cycle Windows raises backmost window.
+Q-B-0247	Trash flight window overlay	x11	partial	Tests/Workspace/t_GWTrashFlightWindow.m:7 (per-frame reshaping not asserted)	manual	isolate-external	Same WM shadow issue; see U-B-17.
+Q-B-0248	Trash flight timing and path	ours	partial	Tests/Workspace/t_GWTrashFlightPath.m:15 (wall-clock timing not asserted)	unit	carry	Flight path pinned.
+Q-B-0249	Window geometry and cascade	x11	pinned	Tests/Workspace/t_GWWindowAnimationGeometry.m:12	unit	dup-of Q-B-0123	Same rectangle rule.
+Q-B-0250	X11 window scans are cheap and bounded	ours	partial	Tests/Workspace/t_GWX11ScanThread.m:7 (back-off and attempt cap not asserted)	unit	design-away	No scanning in the new tree (7.6).
+Q-B-0251	X11 threads close their connections	x11	partial	Tests/Workspace/t_GWX11ScanThread.m:80 (connection closing not asserted)	manual	design-away	No threads with connections.
+Q-B-0252	X11 windows are found by their owner	wm	partial	Tests/Workspace/t_GWX11AppSupport.m:197 (owner-by-process-not-environment not asserted)	manual	keep-spec	EWMH activation.
+Q-B-0253	Frame extents and persisted geometry	x11	partial	Tests/Workspace/t_GWX11AppSupport.m:207 (real client geometry and work area not asserted)	manual	keep-spec	EWMH frame extents and work area.
+Q-B-0254	Pointer over another application's window	gnustep	missing		manual	isolate-external	libs-back window-at-point returns zero; see U-B-24.
+Q-B-0255	X error handler swallows vanished windows	x11	missing		manual	design-away	Platform/X11 owns the error handler.
+Q-B-0256	X client messages follow the EWMH shape	x11	missing		unit	keep-spec	EWMH client message layout.
+Q-B-0257	Toolkit's private window property and class hint	gnustep	partial	Tests/Workspace/t_GWWindowOwnership.m:122 (volume-named-like-app not asserted)	unit	isolate-external	libs-back class hint carries only the app name and the pid property is not set; see U-B-25.
+Q-B-0258	Own launch notices are ignored by scans	ours	pinned	Tests/Workspace/t_GWX11StaleResults.m:83	unit	design-away	No async scan results.
+Q-B-0259	Windows build has no X queries	os	missing		manual	isolate-external	Windows stub; see U-B-OS.
+Q-B-0260	Process liveness by signal zero	ours	missing		manual	design-away	Liveness from process watch, not ticks.
+Q-B-0261	Pointer-transparent windows honoured by hand	gnustep	missing		manual	isolate-external	libs-back ignores ignores-mouse on X11; see U-B-26.
+Q-B-0262	Helper modes run before the single-instance check	ours	missing		manual	carry	Helper modes before single-instance check; debug variable; only Workspace writes the thumbnail store.

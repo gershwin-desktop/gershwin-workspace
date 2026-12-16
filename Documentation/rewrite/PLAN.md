@@ -604,9 +604,10 @@ allowed paths.  Spec writers never produce code.
    rewritten clean-room.
 5. **Legal review:** not needed.  The clean-room guardrails of section 3
    still apply.
-6. **Dropped:** StepTalk scripting, the path-icons bar (`GWViewerIconsPath`;
-   the path bar stays), and preferences no UI path reads (the audit lists
-   them first).  **Kept:** Item Flow (optional build).
+6. **Dropped:** StepTalk scripting, the old equal-cell icon-strip mode of
+   the path bar (`GWViewerIconsPath` itself is the path bar and stays, in
+   its compact mode only), and preferences no UI path reads (the audit
+   lists them first).  **Kept:** Item Flow (optional build).
 7. **Platforms:** Linux, FreeBSD, OpenBSD **and Windows**.
 8. **Follow the 10.4-10.6 public API where helpful** (section 7.2, guardrail
    3.7).  Reimplemented Core Services shapes keep their **documented names
