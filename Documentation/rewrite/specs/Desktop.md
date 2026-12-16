@@ -809,7 +809,11 @@ not a separate process.
   the pointer stands still, and goes away when a drag or a menu begins.  The
   label window has a clear border of 4 pixels (the window manager draws no
   shadow for transparent edges), is never key or main, and its frame is in
-  pixels.  Cards: Q-B-0171, Q-B-0172, Q-B-0173.  Test: missing (old unit:
+  pixels.  The box is 20 points high, 8 points wider than the name on each
+  side, 8 points from the tile, with an arrow 6 points deep; it takes no
+  clicks and stays inside the screen with its border.  Without magnification
+  the pointer is read once a frame while a label is up and four times a
+  second otherwise.  Cards: Q-B-0171, Q-B-0172, Q-B-0173.  Test: missing (old unit:
   Tests/Dock/t_DockLabelPlacement.m).
 
 ### 2.10 Badges, progress and urgency

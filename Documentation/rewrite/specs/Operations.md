@@ -794,7 +794,7 @@ the user browses on.
   Tab still moves into the controls.  Cards: none.  Test: missing (white-box
   `Tests/Inspector/t_InfoWindowFocus.m`).
 - **S-INSP-005** Sections, in order: Comments, General, Name & Extension,
-  Preview, Ownership & Permissions and, where the system has the facts,
+  Open with (S-PREF-401), Preview, Ownership & Permissions and, where the system has the facts,
   Unix.  Each has a disclosure triangle (drawn by the application: the theme
   has none, pointing right when closed and down when open).  Which sections
   are open is remembered for all windows in `InfoWindowOpenSections`, stored

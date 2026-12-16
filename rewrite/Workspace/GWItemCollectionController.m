@@ -4,7 +4,11 @@
  */
 
 #import "GWItemCollectionController.h"
+#import "GWDragPicture.h"
+#import "GWInteractionRules.h"
+#import "GWOpenAnimation.h"
 #import "GWOperations.h"
+#import "GWSpringLoader.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -28,6 +32,9 @@ static __weak GWItemCollectionController *RenamingCollection;
   NSArray *_bandBase;
   NSTextField *_editor;
   GWItem *_renamed;
+  /* The press may start a rename once the double-click interval has passed
+   * (T-034, S-CORE-063, S-CORE-075). */
+  BOOL _pressRenames;
 }
 
 - (instancetype)init
@@ -128,10 +135,20 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (void)pressAt:(NSPoint)point clickCount:(NSInteger)clicks modifiers:(NSUInteger)modifiers
 {
+  /* A second press within the interval is a double click, never a rename
+   * (T-034, S-CORE-063). */
+  [self cancelRenameAfterClick];
   if (_renamed != nil) {
     [self endRename:YES];
   }
   GWItem *item = [_layout itemAtPoint:point];
+  /* Only a single click on the name of the only selected item, with no
+   * modifier but Option, renames; the name is hit in the item's own part
+   * rectangle (T-034, S-CORE-064, S-CORE-075). */
+  _pressRenames = item != nil && clicks == 1 &&
+                  (modifiers & (NSCommandKeyMask | NSShiftKeyMask | NSControlKeyMask)) == 0 &&
+                  [[self selectedItems] count] == 1 && [self isSelected:item] &&
+                  NSPointInRect(point, [_layout rectOfPart:GWItemPartLabel forItem:item]);
   _pressItem = item;
   _pressClicks = clicks;
   _pressModifiers = modifiers;
@@ -222,7 +239,20 @@ static __weak GWItemCollectionController *RenamingCollection;
   if (item == nil) {
     return;
   }
+  if (_pressRenames && [_layout itemAtPoint:point] == item) {
+    _pressRenames = NO;
+    [self performSelector:@selector(renameAfterClick:)
+               withObject:item.identity
+               afterDelay:GWRenameClickDelay([NSEvent doubleClickInterval])];
+    return;
+  }
   if (_pressClicks >= 2 && [_layout itemAtPoint:point] == item) {
+    /* A document grows from its icon as it opens (T-034, S-PLAT-311);
+     * folders have their windows' own birth animation. */
+    if (item.kind != GWItemKindFolder) {
+      GWAnimateOpening(GWIconForItem(item, 64), [_layout rectOfPart:GWItemPartIcon forItem:item],
+                       [_layout documentView]);
+    }
     [_owner collectionOpenItems:[self selectedItems]];
     return;
   }
@@ -340,8 +370,17 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (BOOL)handleKeyDown:(NSEvent *)event
 {
+  /* Typing cancels a rename the click would start (T-034). */
+  [self cancelRenameAfterClick];
   NSUInteger modifiers = [event modifierFlags];
   NSString *characters = [event characters];
+  /* Escape that reaches the items while a name is edited (the name field
+   * has no editor yet when its window was not key) still cancels (T-034,
+   * S-CORE-078). */
+  if (_renamed != nil && [characters isEqualToString:@"\033"]) {
+    [self endRename:NO];
+    return YES;
+  }
   if ((modifiers & (NSCommandKeyMask | NSControlKeyMask)) != 0 || [characters length] == 0 ||
       _renamed != nil) {
     return NO;
@@ -417,6 +456,25 @@ static __weak GWItemCollectionController *RenamingCollection;
   return _renamed != nil;
 }
 
+/* T-034: the click's rename, if nothing changed the selection meanwhile. */
+- (void)renameAfterClick:(GWItemIdentity *)identity
+{
+  GWItem *item = [self itemWithIdentity:identity];
+  if (item != nil && _renamed == nil && [[self selectedItems] count] == 1 &&
+      [self isSelected:item]) {
+    /* The name field edits only in the key window. */
+    [[[_layout documentView] window] makeKeyWindow];
+    [self beginRenameOfItem:item];
+  }
+}
+
+- (void)cancelRenameAfterClick
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(renameAfterClick:)
+                                             object:nil];
+}
+
 - (void)beginRenameOfItem:(GWItem *)item
 {
   if (item == nil || item.nameLocked) {
@@ -469,10 +527,72 @@ static __weak GWItemCollectionController *RenamingCollection;
   if (![item.displayName isEqualToString:item.name] && [[typed pathExtension] length] == 0) {
     name = [typed stringByAppendingPathExtension:[item.name pathExtension]];
   }
+  /* A hidden name, a changed extension or a folder given one is asked
+   * about after the current event, so the request that ended the edit is
+   * answered first (T-034, S-CORE-081). */
+  BOOL plainFolder = item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path];
+  GWRenameQuestion questions = GWRenameQuestionsFor(item.name, name, plainFolder);
+  if (questions != GWRenameQuestionNone) {
+    [self performSelector:@selector(askAndRename:)
+               withObject:@[ item.path, name, @(questions) ]
+               afterDelay:0];
+    return;
+  }
+  [self renamePath:item.path toName:name];
+}
+
+- (void)renamePath:(NSString *)path toName:(NSString *)name
+{
   NSString *error = nil;
-  if (![[GWOperations sharedOperations] renamePath:item.path toName:name error:&error] &&
-      error != nil) {
+  if (![[GWOperations sharedOperations] renamePath:path toName:name error:&error] && error != nil) {
     NSRunAlertPanel(@"Rename", @"%@", @"OK", nil, nil, error);
+  }
+}
+
+/* T-034, S-CORE-081: each question in turn; Cancel stops the rename. */
+- (void)askAndRename:(NSArray *)request
+{
+  NSString *path = [request objectAtIndex:0];
+  NSString *name = [request objectAtIndex:1];
+  GWRenameQuestion questions = [[request objectAtIndex:2] unsignedIntegerValue];
+  NSString *oldName = [path lastPathComponent];
+  const unichar open = 0x201C, close = 0x201D;
+  if ((questions & GWRenameQuestionHidden) &&
+      NSRunAlertPanel(@"Rename",
+                      @"Are you sure you want to use a name that begins with a dot? Such names "
+                      @"are hidden, so %C%@%C will no longer be shown.",
+                      @"Cancel", @"Use Name", nil, open, name, close) != NSAlertAlternateReturn) {
+    return;
+  }
+  if (questions & GWRenameQuestionExtension) {
+    NSString *before = GWNameExtension(oldName);
+    NSString *after = GWNameExtension(name);
+    NSString *keep = [NSString stringWithFormat:@"Keep .%@", before];
+    NSInteger answer =
+        [after length] > 0
+            ? NSRunAlertPanel(@"Rename",
+                              @"Are you sure you want to change the extension from %C.%@%C to "
+                              @"%C.%@%C? The item may then open in a different application.",
+                              keep, [NSString stringWithFormat:@"Use .%@", after], nil, open,
+                              before, close, open, after, close)
+            : NSRunAlertPanel(@"Rename",
+                              @"Are you sure you want to remove the extension %C.%@%C? The item "
+                              @"may then open in a different application.",
+                              keep, @"Remove", nil, open, before, close);
+    if (answer == NSAlertDefaultReturn) {
+      name = GWNameWithExtension(name, before);
+    }
+  }
+  if ((questions & GWRenameQuestionFolderExtension) &&
+      NSRunAlertPanel(@"Rename",
+                      @"Are you sure you want to add the extension %C.%@%C to the end of the "
+                      @"name? The folder may then appear as a single file.",
+                      @"Cancel", @"Add", nil, open, GWNameExtension(name),
+                      close) != NSAlertAlternateReturn) {
+    return;
+  }
+  if (![name isEqualToString:oldName]) {
+    [self renamePath:path toName:name];
   }
 }
 
@@ -483,7 +603,10 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (BOOL)control:(NSControl *)control textView:(NSTextView *)view doCommandBySelector:(SEL)command
 {
-  if (sel_isEqual(command, @selector(cancelOperation:))) {
+  /* GNUstep binds Escape to complete:, other toolkits to cancelOperation:
+   * (T-034, S-CORE-078). */
+  if (sel_isEqual(command, @selector(cancelOperation:)) ||
+      sel_isEqual(command, @selector(complete:))) {
     [self endRename:NO];
     return YES;
   }
@@ -633,8 +756,13 @@ static NSString *DraggedLink(NSPasteboard *board)
   NSPasteboard *board = [NSPasteboard pasteboardWithName:NSDragPboard];
   [board declareTypes:@[ NSFilenamesPboardType ] owner:nil];
   [board setPropertyList:[selected valueForKey:@"path"] forType:NSFilenamesPboardType];
-  [view dragImage:GWIconForItem([selected firstObject], 32)
-               at:point
+  /* Every dragged icon where it sits (T-034, S-CORE-085); the toolkit
+   * badges the pointer with the operation the target answers (S-CORE-086). */
+  NSPoint origin = point;
+  NSImage *picture =
+      view == [_layout documentView] ? GWDragPictureOfItems(selected, _layout, &origin) : nil;
+  [view dragImage:picture ?: GWIconForItem([selected firstObject], 32)
+               at:picture != nil ? origin : point
            offset:NSZeroSize
             event:event
        pasteboard:board
@@ -642,8 +770,18 @@ static NSString *DraggedLink(NSPasteboard *board)
         slideBack:YES];
 }
 
+- (void)noteDragOver:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
+{
+  [[GWSpringLoader sharedLoader]
+      dragOverCollection:self
+                    item:[_layout itemAtPoint:point]
+                   paths:[[info draggingPasteboard] propertyListForType:NSFilenamesPboardType]];
+}
+
 - (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
 {
+  /* Spring-loading hears every update (T-034, S-CORE-093). */
+  [self noteDragOver:info atPoint:point];
   if (DraggedLink([info draggingPasteboard]) != nil) {
     /* A link becomes a location file: a copy whatever the keys (S-CORE-088). */
     return Writable([self destinationAtPoint:point]) ? NSDragOperationCopy : NSDragOperationNone;
@@ -656,6 +794,8 @@ static NSString *DraggedLink(NSPasteboard *board)
 
 - (BOOL)performDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
 {
+  /* This window stays, the others opened for the drag close (T-034, S-CORE-096). */
+  [[GWSpringLoader sharedLoader] dropInCollection:self];
   NSString *destination = [self destinationAtPoint:point];
   NSString *link = DraggedLink([info draggingPasteboard]);
   if (link != nil) {
@@ -667,11 +807,29 @@ static NSString *DraggedLink(NSPasteboard *board)
   }
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
   BOOL onBackground = [destination isEqualToString:[_owner collectionFolderPath]];
-  return [self dropPaths:paths
-         ontoDestination:destination
-               operation:[self operationForDrag:info atPoint:point]
-                 atPoint:onBackground ? [NSValue valueWithPoint:point] : nil
-                   error:NULL];
+  NSDragOperation operation = [self operationForDrag:info atPoint:point];
+  if (operation == NSDragOperationNone || [paths count] == 0) {
+    return NO;
+  }
+  /* The drop runs once the drag has ended, so the drag picture is gone
+   * before any question the drop raises (T-034, S-CORE-085). */
+  [self performSelector:@selector(runDrop:)
+             withObject:@[
+               paths, destination, @(operation),
+               onBackground ? [NSValue valueWithPoint:point] : [NSNull null]
+             ]
+             afterDelay:0];
+  return YES;
+}
+
+- (void)runDrop:(NSArray *)drop
+{
+  id point = [drop objectAtIndex:3];
+  [self dropPaths:[drop objectAtIndex:0]
+      ontoDestination:[drop objectAtIndex:1]
+            operation:[[drop objectAtIndex:2] unsignedIntegerValue]
+              atPoint:point == [NSNull null] ? nil : point
+                error:NULL];
 }
 
 @end

@@ -39,6 +39,10 @@ WorkspaceNext_OBJC_FILES += GWDiskRename.m GWRequestServices.m GWCustomIcons.m \
 	GWSavedSearchCommands.m
 # Folder backgrounds and window effects of the viewers (T-033).
 WorkspaceNext_OBJC_FILES += GWFolderBackground.m GWViewerEffects.m
+# Open With, rename questions, spring-loading, the drag picture and the
+# Dock's name labels (T-034).
+WorkspaceNext_OBJC_FILES += GWInteractionRules.m GWOpenWith.m GWSpringLoader.m GWDragPicture.m \
+	GWDockLabel.m GWOpenAnimation.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

@@ -1,0 +1,472 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWOpenWith.h"
+#import "GWInteractionRules.h"
+#import "GWItemCollectionController.h"
+#import "GWOperations.h"
+#import <GWCore/GWCore.h>
+
+NSString *const GWAppForExtensionDidChangeNotification = @"GWAppForExtensionDidChangeNotification";
+
+static NSString *const OtherTitle = @"Other...";
+
+static NSWorkspace *Workspace(void)
+{
+  return [NSWorkspace sharedWorkspace];
+}
+
+/* An application the registry names but that was deleted since is left out
+ * of a menu about to open. */
+static BOOL ApplicationExists(NSString *name)
+{
+  NSString *path = [Workspace() fullPathForApplication:name];
+  return path != nil && [[NSFileManager defaultManager] fileExistsAtPath:path];
+}
+
+/* Folders and applications open in their own way; only documents have an
+ * application of their own. */
+static BOOL IsDocument(NSString *path)
+{
+  BOOL folder = NO;
+  if (![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder]) {
+    return NO;
+  }
+  return !folder ||
+         ([GWOperations isPackage:path] && ![[path pathExtension] isEqualToString:@"app"]);
+}
+
+@implementation GWOpenWith {
+  __weak NSMenu *_menu;
+  NSArray * (^_selection)(void);
+}
+
++ (GWOpenWith *)sharedOpenWith
+{
+  static GWOpenWith *shared;
+  if (shared == nil) {
+    shared = [[GWOpenWith alloc] init];
+  }
+  return shared;
+}
+
+#pragma mark - Applications
+
++ (NSArray *)applicationsForPath:(NSString *)path defaultName:(NSString **)def
+{
+  NSString *extension = [path pathExtension];
+  NSString *best = nil;
+  NSMutableArray *names = [NSMutableArray array];
+  if (IsDocument(path) && [extension length] > 0) {
+    for (NSString *name in [[Workspace() infoForExtension:extension] allKeys]) {
+      if (ApplicationExists(name)) {
+        [names addObject:name];
+      }
+    }
+    best = [Workspace() getBestAppInRole:nil forExtension:extension];
+    if (best != nil && !ApplicationExists(best)) {
+      best = nil;
+    }
+  }
+  if (def != NULL) {
+    *def = best;
+  }
+  return GWOpenWithOrder(names, best);
+}
+
++ (NSString *)boundApplicationOfPath:(NSString *)path
+{
+  NSData *fork = [GWAlias resourceForkAtPath:path];
+  NSString *application = GWApplicationInBindingResource([GWAlias resourceOfType:"usro"
+                                                                      resourceID:0
+                                                                  inResourceFork:fork]);
+  return [[NSFileManager defaultManager] fileExistsAtPath:application] ? application : nil;
+}
+
++ (BOOL)bindPath:(NSString *)path toApplication:(NSString *)application error:(NSString **)error
+{
+  NSData *resource = GWApplicationBindingResource(application);
+  NSData *fork = [GWAlias resourceForkAtPath:path];
+  NSString *reason = nil;
+  if (resource == nil) {
+    reason = @"The application's path is too long.";
+  }
+  else if (fork != nil && [GWAlias resourceOfType:"usro" resourceID:0 inResourceFork:fork] == nil) {
+    /* The fork holds a custom icon or an alias record, which one binding
+     * must not replace. */
+    reason = @"The file keeps other Finder data that a binding would replace.";
+  }
+  else if (![GWAlias storeFinderInfo:[GWAlias finderInfoAtPath:path]
+                        resourceFork:[GWAlias resourceForkWithType:"usro"
+                                                        resourceID:0
+                                                              data:resource]
+                              atPath:path
+                          useSidecar:NO
+                               error:NULL]) {
+    reason = @"The file's Finder data cannot be written.";
+  }
+  if (reason != nil && error != NULL) {
+    *error = reason;
+  }
+  return reason == nil;
+}
+
++ (void)changeAllLike:(NSString *)path toApplication:(NSString *)application
+{
+  NSString *extension = [path pathExtension];
+  if ([extension length] == 0 || [application length] == 0) {
+    return;
+  }
+  [Workspace() setBestApp:application inRole:nil forExtension:extension];
+  [[NSDistributedNotificationCenter defaultCenter]
+      postNotificationName:GWAppForExtensionDidChangeNotification
+                    object:nil
+                  userInfo:GWAppForExtensionUserInfo(application, @[ extension ])];
+}
+
+- (void)startListening
+{
+  [[NSDistributedNotificationCenter defaultCenter]
+      addObserver:self
+         selector:@selector(applicationForExtensionChanged:)
+             name:GWAppForExtensionDidChangeNotification
+           object:nil];
+}
+
+/* The system workspace keeps a role per extension; a program that changed
+ * one tells every other, which updates its own (S-PREF-401). */
+- (void)applicationForExtensionChanged:(NSNotification *)note
+{
+  NSString *application = [[note userInfo] objectForKey:@"app"];
+  NSArray *extensions = [[note userInfo] objectForKey:@"exts"];
+  if (![application isKindOfClass:[NSString class]] ||
+      ![extensions isKindOfClass:[NSArray class]]) {
+    return;
+  }
+  for (NSString *extension in extensions) {
+    if ([extension isKindOfClass:[NSString class]] &&
+        ![[Workspace() getBestAppInRole:nil forExtension:extension] isEqual:application]) {
+      [Workspace() setBestApp:application inRole:nil forExtension:extension];
+    }
+  }
+}
+
+#pragma mark - Opening
+
++ (BOOL)openPath:(NSString *)path
+{
+  NSString *bound = [self boundApplicationOfPath:path];
+  if (bound != nil) {
+    return [Workspace() openFile:path withApplication:bound];
+  }
+  NSString *application = nil, *type = nil;
+  [Workspace() getInfoForFile:path application:&application type:&type];
+  BOOL executable = [[NSFileManager defaultManager] isExecutableFileAtPath:path];
+  if (application == nil && IsDocument(path) && !executable) {
+    /* Nobody claims it: the user is asked, as with Other.... */
+    [self chooseApplicationForPaths:@[ path ]];
+    return NO;
+  }
+  return [Workspace() openFile:path];
+}
+
++ (void)openPaths:(NSArray *)paths withApplication:(NSString *)application
+{
+  for (NSString *path in paths) {
+    [Workspace() openFile:path withApplication:application];
+  }
+}
+
++ (void)chooseApplicationForPaths:(NSArray *)paths
+{
+  if ([paths count] == 0) {
+    return;
+  }
+  /* After the current event, so a menu command or a protocol request is
+   * answered before the modal panel runs. */
+  [[self sharedOpenWith] performSelector:@selector(runChooserForPaths:)
+                              withObject:[paths copy]
+                              afterDelay:0];
+}
+
+- (void)runChooserForPaths:(NSArray *)paths
+{
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  [panel setTitle:@"Choose Application"];
+  [panel setPrompt:@"Open"];
+  [panel setCanChooseDirectories:NO];
+  [panel setAllowsMultipleSelection:NO];
+  NSButton *always = nil;
+  if ([paths count] == 1) {
+    always = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 22)];
+    [always setButtonType:NSSwitchButton];
+    [always setTitle:@"Always Open With"];
+    [always sizeToFit];
+    [panel setAccessoryView:always];
+  }
+  NSString *folder = @"/Applications";
+  if (![[NSFileManager defaultManager] fileExistsAtPath:folder]) {
+    folder = @"/System/Applications";
+  }
+  if ([panel runModalForDirectory:folder file:nil types:@[ @"app" ]] != NSOKButton) {
+    return;
+  }
+  NSString *application = [panel filename];
+  NSString *name = [[application lastPathComponent] stringByDeletingPathExtension];
+  /* An application the registry does not know yet is looked for once, so
+   * the menus and every running program learn it (S-PREF-401). */
+  if (![[Workspace() fullPathForApplication:name] isEqual:application]) {
+    [Workspace() findApplications];
+  }
+  if ([always state] == NSOnState) {
+    NSString *error = nil;
+    if (![GWOpenWith bindPath:[paths firstObject] toApplication:application error:&error]) {
+      NSRunAlertPanel(@"Open With", @"%@", @"OK", nil, nil, error);
+    }
+  }
+  [GWOpenWith openPaths:paths withApplication:application];
+}
+
+#pragma mark - Menus
+
+/* The applications every path can open with, the first path's default
+ * first. */
++ (NSArray *)applicationsForPaths:(NSArray *)paths defaultName:(NSString **)def
+{
+  NSArray *common = nil;
+  NSString *best = nil;
+  for (NSString *path in paths) {
+    NSString *mine = nil;
+    NSArray *names = [self applicationsForPath:path defaultName:&mine];
+    if (common == nil) {
+      common = names;
+      best = mine;
+      continue;
+    }
+    common =
+        [common filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF IN %@", names]];
+  }
+  if (![common containsObject:best]) {
+    best = nil;
+  }
+  if (def != NULL) {
+    *def = best;
+  }
+  return common ?: @[];
+}
+
+/* main is YES for the menu bar's submenu, whose commands go to the
+ * responder chain and act on the selection of the moment. */
+- (void)fillMenu:(NSMenu *)menu forPaths:(NSArray *)paths main:(BOOL)main
+{
+  while ([menu numberOfItems] > 0) {
+    [menu removeItemAtIndex:0];
+  }
+  NSString *best = nil;
+  NSArray *names = [GWOpenWith applicationsForPaths:paths defaultName:&best];
+  for (NSString *name in names) {
+    NSString *title =
+        [name isEqualToString:best] ? [NSString stringWithFormat:@"%@ (default)", name] : name;
+    NSMenuItem *item = [[NSMenuItem alloc]
+        initWithTitle:title
+               action:main ? @selector(openWithApplication:) : @selector(openWithChosen:)
+        keyEquivalent:@""];
+    [item setRepresentedObject:main ? name : @{ @"app" : name, @"paths" : paths }];
+    if (!main) {
+      [item setTarget:self];
+    }
+    [menu addItem:item];
+    if ([name isEqualToString:best] && [names count] > 1) {
+      [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+    }
+  }
+  if ([names count] > 0) {
+    [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+  }
+  NSMenuItem *other = [[NSMenuItem alloc]
+      initWithTitle:OtherTitle
+             action:main ? @selector(openWithOther:) : @selector(openWithChosen:)
+      keyEquivalent:@""];
+  if (!main) {
+    [other setTarget:self];
+    [other setRepresentedObject:@{ @"paths" : paths }];
+  }
+  [menu addItem:other];
+}
+
+- (void)attachToMenu:(NSMenu *)menu selection:(NSArray * (^)(void))selection
+{
+  _menu = menu;
+  _selection = [selection copy];
+  /* Filled when the selection or the key window changes, not as a menu
+   * delegate: GNUstep updates a delegate's menu in the middle of a key
+   * equivalent search that counted its items before, so a menu that
+   * shrinks there raises. */
+  NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  [center addObserver:self
+             selector:@selector(refreshMenu:)
+                 name:GWItemCollectionSelectionDidChangeNotification
+               object:nil];
+  [center addObserver:self
+             selector:@selector(refreshMenu:)
+                 name:NSWindowDidBecomeKeyNotification
+               object:nil];
+  [self refreshMenu:nil];
+}
+
+- (void)refreshMenu:(NSNotification *)note
+{
+  if (_menu != nil) {
+    [self fillMenu:_menu forPaths:_selection != nil ? _selection() : @[] main:YES];
+  }
+}
+
++ (NSMenuItem *)menuItemForPaths:(NSArray *)paths
+{
+  /* Folders and applications have no application to choose. */
+  NSUInteger documents = 0;
+  for (NSString *path in paths) {
+    documents += IsDocument(path) ? 1 : 0;
+  }
+  if (documents == 0) {
+    return nil;
+  }
+  NSMenu *submenu = [[NSMenu alloc] initWithTitle:@"Open With"];
+  [[self sharedOpenWith] fillMenu:submenu forPaths:paths main:NO];
+  NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Open With" action:NULL keyEquivalent:@""];
+  [item setSubmenu:submenu];
+  return item;
+}
+
+- (void)openWithChosen:(id)sender
+{
+  NSDictionary *choice = [sender representedObject];
+  NSString *application = [choice objectForKey:@"app"];
+  if (application != nil) {
+    [GWOpenWith openPaths:[choice objectForKey:@"paths"] withApplication:application];
+  }
+  else {
+    [GWOpenWith chooseApplicationForPaths:[choice objectForKey:@"paths"]];
+  }
+}
+
+@end
+
+#pragma mark - Info window section
+
+@implementation GWOpenWithSection {
+  NSString *_path;
+  NSPopUpButton *_popUp;
+  NSButton *_changeAll;
+  NSTextField *_note;
+}
+
+- (instancetype)initWithPath:(NSString *)path
+{
+  self = [super init];
+  if (self != nil) {
+    _path = [path copy];
+  }
+  return self;
+}
+
+static NSTextField *NoteLabel(NSString *text, NSRect frame)
+{
+  NSTextField *label = [[NSTextField alloc] initWithFrame:frame];
+  [label setStringValue:text];
+  [label setEditable:NO];
+  [label setSelectable:NO];
+  [label setBordered:NO];
+  [label setDrawsBackground:NO];
+  [label setFont:[NSFont systemFontOfSize:11]];
+  return label;
+}
+
+- (CGFloat)fillBody:(NSView *)body width:(CGFloat)width margin:(CGFloat)margin
+{
+  CGFloat inner = width - 2 * margin;
+  if (!IsDocument(_path) || [[_path pathExtension] length] == 0) {
+    _note = NoteLabel(IsDocument(_path) ? @"Files without an extension open as the system decides."
+                                        : @"Opens in Workspace.",
+                      NSMakeRect(margin, 2, inner, 17));
+    [body setSubviews:@[ _note ]];
+    return 23;
+  }
+  NSString *best = nil;
+  NSArray *names = [GWOpenWith applicationsForPath:_path defaultName:&best];
+  NSString *bound = [GWOpenWith boundApplicationOfPath:_path];
+  NSString *chosen =
+      bound != nil ? [[bound lastPathComponent] stringByDeletingPathExtension] : best;
+  if (_popUp == nil) {
+    _popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(margin, 2, inner, 22) pullsDown:NO];
+    [_popUp setTarget:self];
+    [_popUp setAction:@selector(choose:)];
+    _changeAll = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 100, 22)];
+    [_changeAll setTitle:@"Change All..."];
+    [_changeAll setBezelStyle:NSRoundedBezelStyle];
+    [_changeAll setTarget:self];
+    [_changeAll setAction:@selector(changeAll:)];
+    [_changeAll sizeToFit];
+  }
+  [_popUp removeAllItems];
+  NSMutableArray *titles = [NSMutableArray arrayWithArray:names];
+  if (chosen != nil && ![titles containsObject:chosen]) {
+    [titles insertObject:chosen atIndex:0];
+  }
+  for (NSString *name in titles) {
+    [_popUp addItemWithTitle:[name isEqualToString:best]
+                                 ? [NSString stringWithFormat:@"%@ (default)", name]
+                                 : name];
+    [[_popUp lastItem] setRepresentedObject:name];
+  }
+  [_popUp addItemWithTitle:OtherTitle];
+  if (chosen != nil) {
+    [_popUp selectItemAtIndex:(NSInteger)[titles indexOfObject:chosen]];
+  }
+  _note = NoteLabel(@"Use this application to open all documents like this one.",
+                    NSMakeRect(margin, 28, inner, 17));
+  [_changeAll setFrameOrigin:NSMakePoint(width - margin - NSWidth([_changeAll frame]), 48)];
+  [_changeAll setEnabled:chosen != nil];
+  [body setSubviews:@[ _popUp, _note, _changeAll ]];
+  return NSMaxY([_changeAll frame]) + 4;
+}
+
+- (NSString *)chosenApplication
+{
+  return [[_popUp selectedItem] representedObject];
+}
+
+- (void)choose:(id)sender
+{
+  NSString *name = [self chosenApplication];
+  if (name == nil) {
+    /* Other... chooses, binds and opens through the panel. */
+    [GWOpenWith chooseApplicationForPaths:@[ _path ]];
+    return;
+  }
+  NSString *application = [Workspace() fullPathForApplication:name];
+  NSString *error = nil;
+  if (application == nil || ![GWOpenWith bindPath:_path toApplication:application error:&error]) {
+    NSRunAlertPanel(@"Open With", @"%@", @"OK", nil, nil,
+                    error ?: @"The application cannot be found.");
+  }
+  [_changeAll setEnabled:YES];
+}
+
+- (void)changeAll:(id)sender
+{
+  NSString *name = [self chosenApplication];
+  if (name == nil) {
+    return;
+  }
+  NSInteger answer = NSRunAlertPanel(
+      @"Change All", @"Open all documents with the extension %C.%@%C with %@?", @"Continue",
+      @"Cancel", nil, (unichar)0x201C, [_path pathExtension], (unichar)0x201D, name);
+  if (answer == NSAlertDefaultReturn) {
+    [GWOpenWith changeAllLike:_path toApplication:name];
+  }
+}
+
+@end

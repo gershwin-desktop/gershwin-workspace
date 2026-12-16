@@ -11,6 +11,7 @@
 #import "GWExtensionsManager.h"
 #import "GWLookInsidePanel.h"
 #import "GWNetworkCommands.h"
+#import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
 #import "GWRecentFolders.h"
@@ -71,6 +72,15 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [NSApp setMainMenu:[GWCommandTable buildMainMenu]];
   [[GWRecentFolders sharedRecentFolders]
       attachToMenu:[[GWCommandTable menuItemAtPath:@"Go > Recent Folders"] submenu]];
+  __weak GWAppDelegate *weakSelf = self;
+  [[GWOpenWith sharedOpenWith]
+      attachToMenu:[[GWCommandTable menuItemAtPath:@"File > Open With"] submenu]
+         selection:^NSArray * {
+           id target = [weakSelf commandTarget];
+           return [target respondsToSelector:@selector(selectedPaths)] ? [target selectedPaths]
+                                                                       : @[];
+         }];
+  [[GWOpenWith sharedOpenWith] startListening];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note
@@ -412,6 +422,22 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [[GWRecentFolders sharedRecentFolders] clear];
 }
 
+- (NSArray *)selectedPathsForOpenWith
+{
+  id target = [self commandTarget];
+  return [target respondsToSelector:@selector(selectedPaths)] ? [target selectedPaths] : @[];
+}
+
+- (void)openWithApplication:(id)sender
+{
+  [GWOpenWith openPaths:[self selectedPathsForOpenWith] withApplication:[sender representedObject]];
+}
+
+- (void)openWithOther:(id)sender
+{
+  [GWOpenWith chooseApplicationForPaths:[self selectedPathsForOpenWith]];
+}
+
 #pragma mark - Window commands, forwarded to the active viewer
 
 - (BOOL)isApplicationCommand:(SEL)action
@@ -481,6 +507,10 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   }
   if (sel_isEqual(action, @selector(writeImageToDisk:))) {
     return [self canWriteImageToDisk];
+  }
+  if (sel_isEqual(action, @selector(openWithApplication:)) ||
+      sel_isEqual(action, @selector(openWithOther:))) {
+    return [[self selectedPathsForOpenWith] count] > 0;
   }
   if ([self isApplicationCommand:action] || sel_isEqual(action, @selector(terminate:))) {
     return YES;

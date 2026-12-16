@@ -540,7 +540,10 @@ Cards: Q-C-0131, Q-C-0091, Q-C-0108.  Test: Viewers/t_Keyboard.m.
 selected item (no modifier except Option) and the double-click interval passes
 with no second press; or Return or Enter is pressed with one item selected.  A
 second click inside the interval opens the item instead and cancels the rename.
-Cards: Q-A-0198, Q-A-0197.  Test: missing.
+A key typed meanwhile also cancels it.  The interval is the toolkit's
+double-click interval; a toolkit that reports none (GNUstep answers 0) counts
+as 0.5 seconds.
+Cards: Q-A-0198, Q-A-0197.  Test: Items/t_Rename.m.
 
 **S-CORE-076** While editing, the name is in a text field placed over the item's
 name, sized for the theme's bezel and font.  Only one rename session exists
@@ -575,8 +578,13 @@ Cards: Q-A-0199.  Test: missing.
 confirmation, saying the item will be hidden.  Changing or removing the extension
 asks "keep the old extension or use the new one"; keeping is the default button and
 re-applies the old extension.  Giving a plain folder an extension asks first, since
-the folder may then appear as a single file.
-Cards: Q-A-0199.  Test: missing.
+the folder may then appear as a single file.  The questions come in that order,
+after the editor is gone, each as an alert titled "Rename": the dot question with
+"Cancel" (default) and "Use Name"; the extension question with "Keep .old"
+(default) and "Use .new", or "Remove" when the new name has no extension; the
+folder question with "Cancel" (default) and "Add".  Cancel leaves the old name.
+A name starting with a dot begins no extension, nor does a dot at the end.
+Cards: Q-A-0199.  Test: Items/t_Rename.m.
 
 **S-CORE-082** The displayed name of an item follows the extension display setting.
 The text edited is what is displayed, and the name written back keeps a hidden
@@ -602,12 +610,17 @@ Cards: Q-A-0144.  Test: missing (Items/WTP-NEEDS.md).
 that a compositor does not draw a shadow around the whole square.  It is hidden
 before a drop begins running, so that it never floats over a confirmation panel
 that the drop may raise; a press that becomes a drag keeps its window in front.
+The picture holds at most 32 icons, drawn at three quarters opacity where they
+sit in the view, inside a clear margin of 4 points.  A drop answers the drag at
+once and starts its file operation after the drag has ended.
 Cards: Q-A-0158, Q-A-0161.  Test: missing (needs a drag that can be held;
 Items/WTP-NEEDS.md).
 
 **S-CORE-086** The pointer shows the operation: a plus badge for copy, a bent arrow
 for link, no badge for move, nothing for a refused drop.  The badge follows the
-current answer (S-CORE-088), not the keys alone.
+current answer (S-CORE-088), not the keys alone.  On GNUstep the toolkit draws
+these badges (its drag copy and drag link cursors) from the operation the
+target answers, so the view only has to answer correctly.
 Cards: Q-A-0144, Q-A-0155.  Test: missing.
 
 **S-CORE-087** Moving icons to another place inside the same free-position view
@@ -691,7 +704,11 @@ Cards: Q-A-0306.  Test: missing.
 
 **S-CORE-097** Drag updates repeat every 30 ms while a drag is over one of our
 windows.  If none arrives for 0.6 seconds the drag is taken to have ended and
-spring-opened windows close.  While a large folder is opening, the time is counted
+spring-opened windows close.  The toolkit also goes quiet while the pointer
+rests, so silence counts as an end only once the pointer has moved since the
+last update.  Opening a folder this way uses the window's own way of opening
+(a browsing window moves down, a spatial window opens a window); the windows
+that appear are the ones opened for the drag.  While a large folder is opening, the time is counted
 from the end of the opening, so a slow open does not look like a finished drag.
 Cards: Q-A-0306 (isolate-external, platform fact), Q-A-0307.  Test: missing.
 

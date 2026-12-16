@@ -5,6 +5,7 @@
 
 #import "GWDockWindowController.h"
 #import "GWDesktopWindowController.h"
+#import "GWDockLabel.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
 #import "GWOperations.h"
@@ -52,6 +53,10 @@ static NSString *const SpringKey = @"SpringLoadedFolders";
 static NSString *const LiveMiniaturesKey = @"GWDockLiveMiniatures";
 static NSString *const MiniatureLimitKey = @"GWDockLiveMiniatureLimit";
 static const NSInteger DefaultMiniatureLimit = 8;
+/* A name label waits for the pointer to rest (S-DOCK-056); a new tile
+ * grows in (S-DOCK-044). */
+static const NSTimeInterval LabelDelay = 0.35;
+static const NSTimeInterval GrowTime = 0.3;
 /* How long a sprung tile flashes before it opens (S-DOCK-043). */
 static const NSTimeInterval FlashTime = 0.25;
 
@@ -252,6 +257,14 @@ static BOOL IsPlainFolder(NSString *path)
   GWLiveMiniatures *_miniatures;
   BOOL _liveMiniatures;
   NSUInteger _miniatureLimit;
+  /* The name label and the tile it is for (S-DOCK-056). */
+  GWDockLabel *_label;
+  GWDockTile *_labelTile;
+  NSTimeInterval _labelSince;
+  NSTimeInterval _labelRead;
+  NSPoint _labelPointer;
+  /* Tiles growing in, to when they were added (S-DOCK-044). */
+  NSMapTable *_growing;
 }
 
 - (instancetype)init
@@ -261,6 +274,7 @@ static BOOL IsPlainFolder(NSString *path)
     return nil;
   }
   _tiles = [NSMutableArray array];
+  _growing = [NSMapTable strongToStrongObjectsMapTable];
   _restFrames = [NSMutableArray array];
   _frames = [NSMutableArray array];
   _edge = GWScreenEdgeBottom;
@@ -635,6 +649,7 @@ static BOOL IsPlainFolder(NSString *path)
     tile = [[GWDockTile alloc] initWithKind:GWDockTileApplication name:name path:path];
     tile.image = [self imageForTile:tile];
     [_tiles insertObject:tile atIndex:[self applicationSectionEnd]];
+    [self growIn:tile];
   }
   /* The process of the launch is recorded only when none is known
    * (S-DOCK-022). */
@@ -867,11 +882,33 @@ static BOOL IsPlainFolder(NSString *path)
  * copy that runs and starts no second one (S-DOCK-014). */
 - (void)bringToFront:(GWDockTile *)tile
 {
-  NSRunningApplication *running =
-      tile.pid > 0 ? [NSRunningApplication runningApplicationWithProcessIdentifier:tile.pid] : nil;
-  if (running == nil || ![running activateWithOptions:NSApplicationActivateIgnoringOtherApps]) {
+  if (![self activateRunningTile:tile]) {
     [[NSWorkspace sharedWorkspace] launchApplication:tile.path ?: tile.name];
   }
+}
+
+/* T-034, S-PLAT-303: the application's own route first (a missing proxy
+ * does nothing), then an activate-window request on a window of it or of a
+ * process it started, then a raise by process id. */
+- (BOOL)activateRunningTile:(GWDockTile *)tile
+{
+  if (tile.pid <= 0) {
+    return NO;
+  }
+  NSRunningApplication *running =
+      [NSRunningApplication runningApplicationWithProcessIdentifier:tile.pid];
+  if (running != nil && [running activateWithOptions:NSApplicationActivateIgnoringOtherApps]) {
+    return YES;
+  }
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  NSSet *processes = [[GWProcessTree currentTree] processesStartedBy:tile.pid];
+  for (GWClientWindow *window in [server clientWindowsForTaskbar:NO]) {
+    if ((window.pid == tile.pid || [processes containsObject:@(window.pid)]) &&
+        [server activateWindow:window.windowID]) {
+      return YES;
+    }
+  }
+  return [server activateApplicationWithPid:tile.pid];
 }
 
 #pragma mark - Geometry
@@ -969,18 +1006,30 @@ static BOOL IsPlainFolder(NSString *path)
   NSUInteger count = [_tiles count];
   NSUInteger divider = [self applicationSectionEnd];
   CGFloat rest = _icon + 2 * Pad;
-  CGFloat total = count * rest + DividerLength;
+  /* A tile growing in takes part of its place, so the others slide apart
+   * (S-DOCK-044). */
+  CGFloat grown[count];
+  CGFloat total = DividerLength;
+  for (NSUInteger i = 0; i < count; i++) {
+    grown[i] = [self growthOf:[_tiles objectAtIndex:i]];
+    total += rest * grown[i];
+  }
   CGFloat barStart = floor(([self monitorLength] - total) / 2);
   CGFloat starts[count], centres[count], lengths[count];
+  CGFloat next = barStart;
   for (NSUInteger i = 0; i < count; i++) {
-    starts[i] = barStart + i * rest + (i >= divider ? DividerLength : 0);
-    centres[i] = starts[i] + rest / 2;
+    starts[i] = next + (i == divider ? DividerLength : 0);
+    next = starts[i] + rest * grown[i];
+    centres[i] = starts[i] + rest * grown[i] / 2;
   }
   /* A pointer past an end counts as at that end, so the end stays put
    * and the icons do not walk off (S-DOCK-050). */
   CGFloat pointer = count > 0 ? MIN(MAX(_pointerAlong, starts[0]), starts[count - 1] + rest) : 0;
   GWDockMagnifiedLengths(centres, count, rest, _largeIcon + 2 * Pad, Spread, pointer, progress,
                          lengths);
+  for (NSUInteger i = 0; i < count; i++) {
+    lengths[i] *= grown[i];
+  }
   CGFloat start = barStart - GWDockGrowthBefore(starts, lengths, count, rest, pointer);
   CGFloat span = DividerLength;
   for (NSUInteger i = 0; i < count; i++) {
@@ -1160,6 +1209,10 @@ static BOOL IsPlainFolder(NSString *path)
   if ([self anyLaunching]) {
     [_view setNeedsDisplay:YES];
   }
+  if ([_growing count] > 0) {
+    [self stepGrowth:now];
+  }
+  [self updateLabel:now];
   if (!_magnify || _hidden || !_shown) {
     return;
   }
@@ -1199,6 +1252,99 @@ static BOOL IsPlainFolder(NSString *path)
   [self computeFramesInto:_frames progress:_progress];
   [_view setNeedsDisplay:YES];
   [self touch];
+}
+
+#pragma mark - Growing in and labels
+
+/* T-034, S-DOCK-044: from nothing to its full place, fast at first and
+ * gently at the end; only once the Dock is on the screen. */
+- (void)growIn:(GWDockTile *)tile
+{
+  if (_shown) {
+    [_growing setObject:@([NSDate timeIntervalSinceReferenceDate]) forKey:tile];
+    [self ensureTimer];
+  }
+}
+
+- (CGFloat)growthOf:(GWDockTile *)tile
+{
+  NSNumber *start = [_growing objectForKey:tile];
+  if (start == nil) {
+    return 1;
+  }
+  CGFloat t =
+      MIN(MAX(([NSDate timeIntervalSinceReferenceDate] - [start doubleValue]) / GrowTime, 0), 1);
+  return 1 - (1 - t) * (1 - t) * (1 - t);
+}
+
+- (void)stepGrowth:(NSTimeInterval)now
+{
+  for (GWDockTile *tile in [[_growing keyEnumerator] allObjects]) {
+    if (now - [[_growing objectForKey:tile] doubleValue] >= GrowTime ||
+        ![_tiles containsObject:tile]) {
+      [_growing removeObjectForKey:tile];
+    }
+  }
+  [self computeFramesInto:_restFrames progress:0];
+  [self computeFramesInto:_frames progress:_progress];
+  [_view setNeedsDisplay:YES];
+  if ([_growing count] == 0) {
+    [self reserveEdge];
+  }
+}
+
+- (void)hideLabel
+{
+  [_label hide];
+  _labelTile = nil;
+}
+
+/* T-034, S-DOCK-056: the label comes after the pointer rests on a tile,
+ * moves at once to the next tile, follows a magnified tile and goes when
+ * the pointer leaves, a drag begins or a menu opens. */
+- (void)updateLabel:(NSTimeInterval)now
+{
+  if (!_shown || _hidden || _dragging || _springTile != nil || _flashTile != nil) {
+    [self hideLabel];
+    return;
+  }
+  NSPoint pointer = _lastPointer;
+  if (!_magnify) {
+    /* Without magnification nothing else reads the pointer. */
+    NSTimeInterval interval = _labelTile != nil ? FrameInterval : SlowReadInterval;
+    if (now - _labelRead >= interval && [self readPointer:&_labelPointer]) {
+      _labelRead = now;
+    }
+    pointer = _labelPointer;
+  }
+  GWDockTile *tile = nil;
+  NSUInteger index = NSNotFound;
+  for (NSUInteger i = 0; i < [_frames count] && i < [_tiles count]; i++) {
+    if (NSPointInRect(pointer, [[_frames objectAtIndex:i] rectValue])) {
+      tile = [_tiles objectAtIndex:i];
+      index = i;
+      break;
+    }
+  }
+  if (tile != _labelTile) {
+    BOOL showing = [_label visible];
+    _labelTile = tile;
+    _labelSince = showing ? now - LabelDelay : now;
+  }
+  if (tile == nil || [tile.name length] == 0) {
+    [_label hide];
+    return;
+  }
+  if (now - _labelSince < LabelDelay) {
+    return;
+  }
+  if (_label == nil) {
+    _label = [[GWDockLabel alloc] init];
+  }
+  NSRect frame = [[self window] frame];
+  NSRect cell =
+      NSOffsetRect([[_frames objectAtIndex:index] rectValue], NSMinX(frame), NSMinY(frame));
+  [_label showText:tile.name forTile:cell edge:_edge screen:_monitor];
 }
 
 #pragma mark - Drawing
@@ -1390,6 +1536,7 @@ static BOOL IsPlainFolder(NSString *path)
    * Workspace and Trash tiles stay where they are (S-DOCK-036). */
   if (hypot(point.x - _pressPoint.x, point.y - _pressPoint.y) > DragThreshold) {
     _dragging = YES;
+    [self hideLabel];
     if (_pressed.kind == GWDockTileWorkspace || _pressed.kind == GWDockTileTrash ||
         _pressed.kind == GWDockTileMiniature) {
       _pressed = nil;
@@ -1472,6 +1619,8 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (NSMenu *)menuAt:(NSPoint)point
 {
+  /* A menu takes the label's place (S-DOCK-056). */
+  [self hideLabel];
   NSUInteger index = [self indexOfTileAt:point];
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
   [menu setAutoenablesItems:NO];
@@ -1942,6 +2091,7 @@ static BOOL IsKeepable(NSString *path)
  * S-DOCK-042). */
 - (NSDragOperation)dropOperation:(id<NSDraggingInfo>)info
 {
+  [self hideLabel];
   NSArray *paths = [self draggedPaths:info];
   GWDockTile *tile = [self tileForDrop:info];
   [self trackSpringOver:[paths count] > 0 ? tile : nil];
@@ -2037,6 +2187,7 @@ static BOOL IsKeepable(NSString *path)
       tile.image = [self imageForTile:tile];
       NSUInteger index = application ? [self applicationSectionEnd] : [self folderSectionEnd];
       [_tiles insertObject:tile atIndex:index];
+      [self growIn:tile];
       [self layOut];
     }
     tile.pinned = YES;
@@ -2085,6 +2236,7 @@ static BOOL IsKeepable(NSString *path)
                                          name:[title length] > 0 ? title : @"Window"
                                          path:nil];
       tile.windowID = [window unsignedLongValue];
+      [self growIn:tile];
     }
     [_tiles insertObject:tile atIndex:index++];
   }

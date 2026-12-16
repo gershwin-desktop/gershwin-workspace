@@ -13,6 +13,7 @@
 #import "GWListLayout.h"
 #import "GWLookInsidePanel.h"
 #import "GWNetworkCommands.h"
+#import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWRecentFolders.h"
 #import "GWSavedSearchCommands.h"
@@ -1137,7 +1138,8 @@ static BOOL GlobalFlag(NSString *key)
       }
     }
     else {
-      [[NSWorkspace sharedWorkspace] openFile:item.path];
+      /* Its own binding, its kind's application, then ask (S-PREF-401, T-034). */
+      [GWOpenWith openPath:item.path];
     }
   }
 }
@@ -1166,7 +1168,7 @@ static BOOL GlobalFlag(NSString *key)
                                          [[items firstObject] name], (unichar)0x201D]
             : [NSString stringWithFormat:@"Compress %lu Items", (unsigned long)[items count]];
     paths = @[
-      @"File > Open", @"File > Open as Folder", @"-", @"File > Move to Trash", @"-",
+      @"File > Open", @"Open With", @"File > Open as Folder", @"-", @"File > Move to Trash", @"-",
       @"File > Duplicate", @"File > Make Alias", @"File > Show Original", compress,
       @"File > Look Inside", @"File > Get Info", @"-", @"Edit > Copy", @"Edit > Cut", @"-",
       @"File > Label"
@@ -1175,6 +1177,14 @@ static BOOL GlobalFlag(NSString *key)
   for (NSString *path in paths) {
     if ([path isEqualToString:@"-"]) {
       [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+      continue;
+    }
+    /* The applications of the items, built for them (T-034). */
+    if ([path isEqualToString:@"Open With"]) {
+      NSMenuItem *openWith = [GWOpenWith menuItemForPaths:[items valueForKey:@"path"]];
+      if (openWith != nil) {
+        [menu addItem:openWith];
+      }
       continue;
     }
     NSMenuItem *item = [path hasPrefix:@"Compress"]

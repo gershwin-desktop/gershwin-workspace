@@ -92,6 +92,9 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
  * carries the selection as file names; a drop runs as negotiated above. */
 - (void)beginDragFromView:(NSView *)view event:(NSEvent *)event imageAt:(NSPoint)point;
 - (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point;
+/* A drag update that a layout answers itself; spring-loading still hears
+ * of it (T-034). */
+- (void)noteDragOver:(id<NSDraggingInfo>)info atPoint:(NSPoint)point;
 - (BOOL)performDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point;
 
 @end

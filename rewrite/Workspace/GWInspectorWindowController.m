@@ -7,6 +7,7 @@
 #import "GWCustomIcons.h"
 #import "GWDiskRename.h"
 #import "GWInspectorViews.h"
+#import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
 #import <GWCore/GWCore.h>
@@ -32,6 +33,8 @@ static const GWInspectorSection Sections[] = {
   { "Comments", "fillComments:" },
   { "General", "fillGeneral:" },
   { "Name & Extension", "fillName:" },
+  /* Where an item's application is chosen (S-PREF-401). */
+  { "Open with", "fillOpenWith:" },
   { "Preview", "fillPreview:" },
   { "Ownership & Permissions", "fillPermissions:" },
 #if !defined(_WIN32)
@@ -68,6 +71,7 @@ static NSString *SectionTitle(NSUInteger index)
   NSString *_folderSize;
   /* The finished count of a folder, for the header. */
   GWSizeCounter *_counted;
+  GWOpenWithSection *_openWith;
 }
 
 - (instancetype)initWithPath:(NSString *)path owner:(id<GWInspectorOwner>)owner
@@ -386,6 +390,14 @@ static NSString *SectionTitle(NSUInteger index)
     y = GWInspectorAddControlRow(body, @"", locked, y);
   }
   return y;
+}
+
+- (CGFloat)fillOpenWith:(NSView *)body
+{
+  if (_openWith == nil) {
+    _openWith = [[GWOpenWithSection alloc] initWithPath:_path];
+  }
+  return [_openWith fillBody:body width:WindowWidth margin:Margin];
 }
 
 - (CGFloat)fillName:(NSView *)body
@@ -726,6 +738,7 @@ static NSString *SectionTitle(NSUInteger index)
   }
   _info = info;
   _previewKey = nil;
+  _openWith = nil;
   [self render];
 }
 

@@ -592,6 +592,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 {
   NSPoint point = [self convertPoint:[info draggingLocation] fromView:nil];
   if ([self isMoveInside:info point:point]) {
+    [_collection noteDragOver:info atPoint:point];
     return NSDragOperationMove;
   }
   return [_collection operationForDrag:info atPoint:point];

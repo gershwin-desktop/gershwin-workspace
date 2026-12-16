@@ -8,6 +8,7 @@
 #import "GWCommandTable.h"
 #import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
+#import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
 #import "GWSavedSearchCommands.h"
@@ -561,7 +562,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
       [_desktopOwner desktopOpenFolder:item.path];
     }
     else {
-      [[NSWorkspace sharedWorkspace] openFile:item.path];
+      [GWOpenWith openPath:item.path];
     }
   }
 }
@@ -607,8 +608,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   }
   else {
     NSMutableArray *list = [NSMutableArray arrayWithArray:@[
-      @"File > Open", @"-", @"File > Move to Trash", @"-", @"File > Duplicate", @"File > Get Info",
-      @"-", @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
+      @"File > Open", @"Open With", @"-", @"File > Move to Trash", @"-", @"File > Duplicate",
+      @"File > Get Info", @"-", @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
     ]];
     [list insertObject:@"File > Make Alias" atIndex:[list indexOfObject:@"File > Get Info"]];
     if ([self validateAction:@selector(showOriginal:)]) {
@@ -622,6 +623,14 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   for (NSString *path in paths) {
     if ([path isEqualToString:@"-"]) {
       [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+      continue;
+    }
+    if ([path isEqualToString:@"Open With"]) {
+      NSMenuItem *openWith =
+          [GWOpenWith menuItemForPaths:[[self selectedFiles] valueForKey:@"path"]];
+      if (openWith != nil) {
+        [menu addItem:openWith];
+      }
       continue;
     }
     NSMenuItem *item = [GWCommandTable itemForPath:path title:nil];

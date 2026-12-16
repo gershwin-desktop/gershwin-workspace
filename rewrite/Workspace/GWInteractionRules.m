@@ -1,0 +1,192 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWInteractionRules.h"
+
+const NSTimeInterval GWSpringFlashStep = 0.06;
+const CGFloat GWDragPictureMargin = 4;
+
+static const NSTimeInterval SpringDefaultDelay = 0.5;
+static const NSTimeInterval SpringShortestDelay = 0.1;
+static const NSTimeInterval SpringLongestDelay = 2.0;
+static const NSUInteger BindingPathSpace = 1024;
+
+#pragma mark - Rename questions
+
+NSString *GWNameExtension(NSString *name)
+{
+  NSRange dot = [name rangeOfString:@"." options:NSBackwardsSearch];
+  if (dot.location == NSNotFound || dot.location == 0 || NSMaxRange(dot) == [name length]) {
+    return @"";
+  }
+  return [name substringFromIndex:NSMaxRange(dot)];
+}
+
+GWRenameQuestion GWRenameQuestionsFor(NSString *oldName, NSString *newName, BOOL plainFolder)
+{
+  GWRenameQuestion questions = GWRenameQuestionNone;
+  if ([newName hasPrefix:@"."] && ![oldName hasPrefix:@"."]) {
+    questions |= GWRenameQuestionHidden;
+  }
+  NSString *before = GWNameExtension(oldName);
+  NSString *after = GWNameExtension(newName);
+  if (plainFolder) {
+    /* The folder may then appear as one file of that kind. */
+    if ([before length] == 0 && [after length] > 0) {
+      questions |= GWRenameQuestionFolderExtension;
+    }
+  }
+  else if ([before length] > 0 && ![before isEqualToString:after]) {
+    questions |= GWRenameQuestionExtension;
+  }
+  return questions;
+}
+
+NSString *GWNameWithExtension(NSString *name, NSString *extension)
+{
+  NSString *current = GWNameExtension(name);
+  NSString *base =
+      [current length] > 0 ? [name substringToIndex:[name length] - [current length] - 1] : name;
+  return [extension length] > 0 ? [NSString stringWithFormat:@"%@.%@", base, extension] : base;
+}
+
+NSTimeInterval GWRenameClickDelay(NSTimeInterval toolkitInterval)
+{
+  return toolkitInterval > 0 ? toolkitInterval : 0.5;
+}
+
+#pragma mark - Spring-loading
+
+BOOL GWSpringEnabledFromValue(id value)
+{
+  return ![value respondsToSelector:@selector(boolValue)] || [value boolValue];
+}
+
+NSTimeInterval GWSpringDelayFromValue(id value)
+{
+  if ([value isKindOfClass:[NSString class]]) {
+    NSScanner *scanner = [NSScanner scannerWithString:value];
+    double number = 0;
+    if (![scanner scanDouble:&number] || ![scanner isAtEnd]) {
+      return SpringDefaultDelay;
+    }
+    value = [NSNumber numberWithDouble:number];
+  }
+  if (![value isKindOfClass:[NSNumber class]]) {
+    return SpringDefaultDelay;
+  }
+  return MIN(MAX([value doubleValue], SpringShortestDelay), SpringLongestDelay);
+}
+
+BOOL GWSpringFlashHighlighted(NSUInteger step)
+{
+  return (step % 2) == 1;
+}
+
+BOOL GWSpringPathIsDragged(NSString *folder, NSArray *dragged)
+{
+  for (NSString *path in dragged) {
+    if ([folder isEqualToString:path] ||
+        [folder hasPrefix:[path hasSuffix:@"/"] ? path : [path stringByAppendingString:@"/"]]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+#pragma mark - Drag picture
+
+NSRect GWDragPictureFrame(NSArray *iconRects, CGFloat margin)
+{
+  NSRect frame = NSZeroRect;
+  for (NSValue *value in iconRects) {
+    frame = NSIsEmptyRect(frame) ? [value rectValue] : NSUnionRect(frame, [value rectValue]);
+  }
+  return NSIsEmptyRect(frame) ? NSZeroRect : NSInsetRect(frame, -margin, -margin);
+}
+
+#pragma mark - Dock label
+
+NSRect GWDockLabelBox(NSRect tile, NSSize size, GWScreenEdge edge, NSRect screen, CGFloat gap)
+{
+  NSRect box = NSMakeRect(NSMidX(tile) - size.width / 2, NSMidY(tile) - size.height / 2, size.width,
+                          size.height);
+  switch (edge) {
+    case GWScreenEdgeBottom:
+      box.origin.y = NSMaxY(tile) + gap;
+      break;
+    case GWScreenEdgeTop:
+      box.origin.y = NSMinY(tile) - gap - size.height;
+      break;
+    case GWScreenEdgeLeft:
+      box.origin.x = NSMaxX(tile) + gap;
+      break;
+    case GWScreenEdgeRight:
+      box.origin.x = NSMinX(tile) - gap - size.width;
+      break;
+  }
+  box.origin.x = MAX(NSMinX(screen), MIN(NSMinX(box), NSMaxX(screen) - size.width));
+  box.origin.y = MAX(NSMinY(screen), MIN(NSMinY(box), NSMaxY(screen) - size.height));
+  return box;
+}
+
+#pragma mark - Open With
+
+NSData *GWApplicationBindingResource(NSString *applicationPath)
+{
+  const char *utf8 = [applicationPath UTF8String];
+  size_t length = utf8 != NULL ? strlen(utf8) : 0;
+  if (length == 0 || length >= BindingPathSpace) {
+    return nil;
+  }
+  NSMutableData *data = [NSMutableData dataWithLength:4 + BindingPathSpace];
+  unsigned char *bytes = [data mutableBytes];
+  bytes[0] = (unsigned char)(length >> 24);
+  bytes[1] = (unsigned char)(length >> 16);
+  bytes[2] = (unsigned char)(length >> 8);
+  bytes[3] = (unsigned char)length;
+  memcpy(bytes + 4, utf8, length);
+  return data;
+}
+
+NSString *GWApplicationInBindingResource(NSData *resource)
+{
+  const unsigned char *bytes = [resource bytes];
+  if ([resource length] < 4) {
+    return nil;
+  }
+  NSUInteger length = ((NSUInteger)bytes[0] << 24) | ((NSUInteger)bytes[1] << 16) |
+                      ((NSUInteger)bytes[2] << 8) | bytes[3];
+  if (length == 0 || length > BindingPathSpace || length > [resource length] - 4) {
+    return nil;
+  }
+  NSString *path = [[NSString alloc] initWithBytes:bytes + 4
+                                            length:length
+                                          encoding:NSUTF8StringEncoding];
+#if !__has_feature(objc_arc)
+  [path autorelease];
+#endif
+  return path;
+}
+
+NSArray *GWOpenWithOrder(NSArray *names, NSString *defaultName)
+{
+  NSMutableArray *others = [NSMutableArray array];
+  for (NSString *name in names) {
+    if (![name isEqualToString:defaultName] && ![others containsObject:name]) {
+      [others addObject:name];
+    }
+  }
+  [others sortUsingSelector:@selector(caseInsensitiveCompare:)];
+  if ([defaultName length] > 0) {
+    [others insertObject:defaultName atIndex:0];
+  }
+  return others;
+}
+
+NSDictionary *GWAppForExtensionUserInfo(NSString *application, NSArray *extensions)
+{
+  return [NSDictionary dictionaryWithObjectsAndKeys:application, @"app", extensions, @"exts", nil];
+}

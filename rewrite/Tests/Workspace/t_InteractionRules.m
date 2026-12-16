@@ -1,0 +1,120 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The decisions of T-034 that need no window: rename questions
+ * (S-CORE-081), spring-loading settings and targets (S-CORE-093,
+ * S-CORE-094), the drag picture (S-CORE-085), the Dock's name label
+ * (S-DOCK-056) and Open With (S-PREF-401). */
+
+#include "GWInteractionRules.m"
+#import "Testing.h"
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+
+  START_SET("rename questions")
+  PASS_EQUAL(GWNameExtension(@"report.txt"), @"txt", "the extension follows the last dot");
+  PASS_EQUAL(GWNameExtension(@".profile"), @"", "a leading dot begins no extension");
+  PASS_EQUAL(GWNameExtension(@"notes."), @"", "a trailing dot begins no extension");
+  PASS_EQUAL(GWNameExtension(@"archive.tar.gz"), @"gz", "only the last part counts");
+  PASS(GWRenameQuestionsFor(@"a.txt", @"b.txt", NO) == GWRenameQuestionNone,
+       "a new base name asks nothing");
+  PASS(GWRenameQuestionsFor(@"a.txt", @".a.txt", NO) == GWRenameQuestionHidden,
+       "a name that starts with a dot asks about hiding");
+  PASS(GWRenameQuestionsFor(@".a", @".b", NO) == GWRenameQuestionNone,
+       "a hidden item that stays hidden asks nothing");
+  PASS(GWRenameQuestionsFor(@"a.txt", @"a.md", NO) == GWRenameQuestionExtension,
+       "a changed extension asks which to keep");
+  PASS(GWRenameQuestionsFor(@"a.txt", @"a", NO) == GWRenameQuestionExtension,
+       "a removed extension asks which to keep");
+  PASS(GWRenameQuestionsFor(@"a", @"a.txt", NO) == GWRenameQuestionNone,
+       "adding an extension to a file without one asks nothing");
+  PASS(GWRenameQuestionsFor(@"Folder", @"Folder.app", YES) == GWRenameQuestionFolderExtension,
+       "a plain folder given an extension asks first");
+  PASS(GWRenameQuestionsFor(@"Folder.old", @"Folder.new", YES) == GWRenameQuestionNone,
+       "a folder that had an extension asks nothing");
+  PASS(GWRenameQuestionsFor(@"a.txt", @".a.md", NO) ==
+           (GWRenameQuestionHidden | GWRenameQuestionExtension),
+       "both questions can be due");
+  PASS_EQUAL(GWNameWithExtension(@"b.md", @"txt"), @"b.txt",
+             "keeping re-applies the old extension");
+  PASS_EQUAL(GWNameWithExtension(@"b", @"txt"), @"b.txt", "keeping adds back a removed one");
+  PASS_EQUAL(GWNameWithExtension(@"b.md", @""), @"b", "an empty extension removes it");
+  PASS(GWRenameClickDelay(0.3) == 0.3, "a click on a name waits for the double-click interval");
+  PASS(GWRenameClickDelay(0) == 0.5, "or half a second when the toolkit reports none");
+  END_SET("rename questions")
+
+  START_SET("spring-loading")
+  PASS(GWSpringEnabledFromValue(nil), "spring-loading is on by default");
+  PASS(!GWSpringEnabledFromValue([NSNumber numberWithBool:NO]), "it can be switched off");
+  PASS(GWSpringDelayFromValue(nil) == 0.5, "the delay is 0.5 seconds by default");
+  PASS(GWSpringDelayFromValue([NSNumber numberWithDouble:0.01]) == 0.1, "a short delay is clamped");
+  PASS(GWSpringDelayFromValue(@"9") == 2.0, "a long delay is clamped");
+  PASS(GWSpringDelayFromValue(@"junk") == 0.5, "an unreadable delay is the default");
+  PASS(GWSpringFlashStep > 0.03, "a flash step is longer than the 30 ms between drag updates");
+  PASS(!GWSpringFlashHighlighted(0) && GWSpringFlashHighlighted(1) &&
+           !GWSpringFlashHighlighted(2) && GWSpringFlashHighlighted(3),
+       "the folder flashes twice in four steps");
+  NSArray *dragged = [NSArray arrayWithObjects:@"/tmp/a", @"/tmp/b", nil];
+  PASS(GWSpringPathIsDragged(@"/tmp/a", dragged), "a dragged folder does not spring");
+  PASS(GWSpringPathIsDragged(@"/tmp/a/sub", dragged), "a folder inside a dragged one does not");
+  PASS(!GWSpringPathIsDragged(@"/tmp/ab", dragged), "a sibling with a longer name does");
+  END_SET("spring-loading")
+
+  START_SET("drag picture")
+  NSArray *rects =
+      [NSArray arrayWithObjects:[NSValue valueWithRect:NSMakeRect(10, 10, 32, 32)],
+                                [NSValue valueWithRect:NSMakeRect(100, 50, 32, 32)], nil];
+  PASS(NSEqualRects(GWDragPictureFrame(rects, 4), NSMakeRect(6, 6, 130, 80)),
+       "the picture covers every icon with a clear margin");
+  PASS(NSIsEmptyRect(GWDragPictureFrame([NSArray array], 4)), "no icons, no picture");
+  PASS(GWDragPictureMargin >= 4, "the margin keeps a compositor from shadowing the square");
+  END_SET("drag picture")
+
+  START_SET("Dock label")
+  NSRect screen = NSMakeRect(0, 0, 800, 600);
+  NSRect box =
+      GWDockLabelBox(NSMakeRect(380, 0, 48, 48), NSMakeSize(80, 20), GWScreenEdgeBottom, screen, 6);
+  PASS(NSEqualRects(box, NSMakeRect(364, 54, 80, 20)), "above a bottom Dock, centred on the tile");
+  box = GWDockLabelBox(NSMakeRect(0, 300, 48, 48), NSMakeSize(80, 20), GWScreenEdgeLeft, screen, 6);
+  PASS(NSEqualRects(box, NSMakeRect(54, 314, 80, 20)), "right of a left Dock");
+  box = GWDockLabelBox(NSMakeRect(752, 300, 48, 48), NSMakeSize(80, 20), GWScreenEdgeRight, screen,
+                       6);
+  PASS(NSEqualRects(box, NSMakeRect(666, 314, 80, 20)), "left of a right Dock");
+  box =
+      GWDockLabelBox(NSMakeRect(380, 552, 48, 48), NSMakeSize(80, 20), GWScreenEdgeTop, screen, 6);
+  PASS(NSEqualRects(box, NSMakeRect(364, 526, 80, 20)), "below a top Dock");
+  box =
+      GWDockLabelBox(NSMakeRect(0, 0, 48, 48), NSMakeSize(200, 20), GWScreenEdgeBottom, screen, 6);
+  PASS(NSMinX(box) == 0, "a label at the corner is kept on the screen");
+  END_SET("Dock label")
+
+  START_SET("Open With")
+  NSData *resource = GWApplicationBindingResource(@"/Applications/TextEdit.app");
+  PASS([resource length] == 1028, "the binding resource is 1028 bytes");
+  PASS(((const unsigned char *)[resource bytes])[3] == 26, "it starts with the path's length");
+  PASS_EQUAL(GWApplicationInBindingResource(resource), @"/Applications/TextEdit.app",
+             "the binding reads back");
+  PASS(GWApplicationInBindingResource([NSData dataWithBytes:"\0\0\4\0" length:4]) == nil,
+       "a length beyond the data is refused");
+  PASS(GWApplicationBindingResource([@"" stringByPaddingToLength:1100
+                                                      withString:@"x"
+                                                 startingAtIndex:0]) == nil,
+       "a path too long for the resource is refused");
+  NSArray *order = GWOpenWithOrder(
+      [NSArray arrayWithObjects:@"zed", @"TextEdit", @"Atom", @"TextEdit", nil], @"TextEdit");
+  PASS_EQUAL(order, ([NSArray arrayWithObjects:@"TextEdit", @"Atom", @"zed", nil]),
+             "the default first, then the others by name, each once");
+  PASS_EQUAL(GWOpenWithOrder([NSArray arrayWithObject:@"b"], @"a"),
+             ([NSArray arrayWithObjects:@"a", @"b", nil]), "a default nobody lists still leads");
+  NSDictionary *info = GWAppForExtensionUserInfo(@"TextEdit", [NSArray arrayWithObject:@"txt"]);
+  PASS_EQUAL([info objectForKey:@"app"], @"TextEdit", "the notice names the application");
+  PASS_EQUAL([info objectForKey:@"exts"], [NSArray arrayWithObject:@"txt"], "and the extensions");
+  END_SET("Open With")
+
+  [pool release];
+  return 0;
+}

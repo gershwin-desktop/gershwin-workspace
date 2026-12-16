@@ -1,0 +1,66 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The decisions behind renaming questions, spring-loading, the drag
+ * picture, the Dock's name labels and Open With, as plain functions with no
+ * window or object state, so the unit tests can include this file (T-034). */
+
+#import <Foundation/Foundation.h>
+#import <GWPlatform/GWGeometry.h>
+
+/* The questions a rename asks before it runs (S-CORE-081). */
+typedef NS_OPTIONS(NSUInteger, GWRenameQuestion) {
+  GWRenameQuestionNone = 0,
+  GWRenameQuestionHidden = 1 << 0,         /* the new name starts with a dot */
+  GWRenameQuestionExtension = 1 << 1,      /* the extension changed or went */
+  GWRenameQuestionFolderExtension = 1 << 2 /* a plain folder got an extension */
+};
+
+/* The extension of a name, without its dot; "" when it has none.  A dot
+ * at the start (a hidden name) or at the end begins no extension. */
+NSString *GWNameExtension(NSString *name);
+GWRenameQuestion GWRenameQuestionsFor(NSString *oldName, NSString *newName, BOOL plainFolder);
+/* name with its extension replaced by extension ("" removes it). */
+NSString *GWNameWithExtension(NSString *name, NSString *extension);
+
+/* How long a click on a name waits before the rename starts (S-CORE-075):
+ * the toolkit's double-click interval, or 0.5 seconds when it reports
+ * none. */
+NSTimeInterval GWRenameClickDelay(NSTimeInterval toolkitInterval);
+
+/* Spring-loading (S-CORE-093, S-CORE-094). */
+extern const NSTimeInterval GWSpringFlashStep;
+enum { GWSpringFlashSteps = 4 };
+/* The stored settings as they count: on unless switched off; the delay
+ * clamped to 0.1 to 2.0, 0.5 when unset or unreadable. */
+BOOL GWSpringEnabledFromValue(id value);
+NSTimeInterval GWSpringDelayFromValue(id value);
+/* Whether the folder is highlighted at a step of the flash before it opens. */
+BOOL GWSpringFlashHighlighted(NSUInteger step);
+/* YES when folder is one of the dragged paths or lies inside one. */
+BOOL GWSpringPathIsDragged(NSString *folder, NSArray *dragged);
+
+/* The drag picture (S-CORE-085): at most this many icons are drawn, and
+ * the picture is the union of their rectangles with a clear margin. */
+enum { GWDragPictureIconLimit = 32 };
+extern const CGFloat GWDragPictureMargin;
+NSRect GWDragPictureFrame(NSArray *iconRects, CGFloat margin);
+
+/* The Dock's name label (S-DOCK-056): the rectangle of the box of size
+ * for a tile on a Dock at edge, gap away from the tile on the side that
+ * faces the middle of the screen, kept inside screen. */
+NSRect GWDockLabelBox(NSRect tile, NSSize size, GWScreenEdge edge, NSRect screen, CGFloat gap);
+
+/* The per-file application binding in Finder's form (S-PREF-401): resource
+ * 'usro' id 0, the length of the application's path as a big-endian 32-bit
+ * number and then the path in UTF-8, padded with zeros to 1024 bytes. */
+NSData *GWApplicationBindingResource(NSString *applicationPath);
+NSString *GWApplicationInBindingResource(NSData *resource);
+
+/* The applications of an Open With menu in order: the default first, the
+ * others by name ignoring case, each once. */
+NSArray *GWOpenWithOrder(NSArray *names, NSString *defaultName);
+/* The user info of GWAppForExtensionDidChangeNotification. */
+NSDictionary *GWAppForExtensionUserInfo(NSString *application, NSArray *extensions);
