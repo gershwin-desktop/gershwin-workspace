@@ -43,6 +43,10 @@ GWPlatform_OBJC_FILES += GWShellPaths.m
 GWPlatform_HEADER_FILES += GWDockIcon.h
 GWPlatform_OBJC_FILES += GWDockIcon.m
 
+# The live miniature protocol of the window manager (T-031).
+GWPlatform_HEADER_FILES += GWLiveMiniatures.h DockMiniatures.h
+GWPlatform_OBJC_FILES += GWLiveMiniatures.m
+
 # Network browsing and mounting, and writing disk images to disks (T-030).
 # NBNSProbe.m and WSDiscoveryProbe.m are reused (rewrite/REUSE.txt); their
 # headers and GWImageCopy.c stay private to the framework and the helper.

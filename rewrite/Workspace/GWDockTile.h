@@ -15,7 +15,9 @@ typedef NS_ENUM(NSInteger, GWDockTileKind) {
   GWDockTileWorkspace = 0,
   GWDockTileApplication,
   GWDockTileFolder,
-  GWDockTileTrash
+  GWDockTileTrash,
+  /* A minimized window shown live (S-DOCK-060); name is its title. */
+  GWDockTileMiniature
 };
 
 /* S-DOCK-021: one value, changed only by the four events. */
@@ -68,6 +70,9 @@ CGFloat GWDockGrowthBefore(const CGFloat *restStarts, const CGFloat *lengths, NS
 /* What the application shows on its tile: count, progress, urgency
  * (S-DOCK-057). */
 @property (nonatomic, readonly, strong) GWDockIndicators *indicators;
+
+/* The client window of a miniature tile; 0 for the other kinds. */
+@property (nonatomic) unsigned long windowID;
 
 /* Applies a launch event; answers whether the state changed. */
 - (BOOL)handleLaunchEvent:(GWLaunchEvent)event;

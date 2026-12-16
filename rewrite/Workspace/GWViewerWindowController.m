@@ -7,6 +7,7 @@
 #import "GWAliasCommands.h"
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
+#import "GWExtensionsManager.h"
 #import "GWIconLayout.h"
 #import "GWListLayout.h"
 #import "GWNetworkCommands.h"
@@ -920,6 +921,11 @@ static BOOL GlobalFlag(NSString *key)
       [sub setTarget:self];
     }
     [menu addItem:item];
+  }
+  /* Extensions add to the menu of a selection (S-EXT-020). */
+  if (items != nil) {
+    [[GWExtensionsManager sharedManager] appendItemsToMenu:menu
+                                                  forPaths:[items valueForKey:@"path"]];
   }
   return menu;
 }

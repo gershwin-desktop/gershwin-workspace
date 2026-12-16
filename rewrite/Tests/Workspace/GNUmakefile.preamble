@@ -1,0 +1,19 @@
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+
+# Tests of the application's rules that need no window.  Each test
+# includes the one source file it covers, written without object state so
+# that it builds the same with the manual reference counting the
+# ObjectTesting macros use.
+ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
+ADDITIONAL_TOOL_LIBS += -lgnustep-gui
+
+# The tree's headers before installed ones.
+include ../../LocalHeaders.make
+
+# Menus need the application, and so a display: the tests start a private
+# Xvfb with the Platform tests' helper.
+ADDITIONAL_TOOL_LIBS += $(shell pkg-config --libs x11 2>/dev/null)
+ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags x11 2>/dev/null)

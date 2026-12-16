@@ -5,6 +5,7 @@
 
 #import "GWIconLayout.h"
 #import "GWAliasCommands.h"
+#import "GWExtensionsManager.h"
 #import "GWItemCollectionController.h"
 #import "GWThumbnails.h"
 
@@ -119,8 +120,24 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     _expected = [NSMutableDictionary dictionary];
     _items = @[];
     [self registerForDraggedTypes:[GWItemCollectionController dropTypes]];
+    /* An extension's badges come and go with work it does in the
+     * background (S-EXT-027). */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(extensionBadgesDidChange:)
+                                                 name:GWExtensionBadgesDidChangeNotification
+                                               object:nil];
   }
   return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)extensionBadgesDidChange:(NSNotification *)note
+{
+  [self setNeedsDisplay:YES];
 }
 
 - (BOOL)isFlipped
@@ -430,6 +447,9 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
                                       fromRect:NSZeroRect
                                      operation:NSCompositeSourceOver
                                       fraction:fraction];
+    [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
+                                                inIconRect:icon
+                                                   flipped:[self isFlipped]];
     NSRect plate = [self rectOfPart:GWItemPartLabel forItem:item];
     NSColor *text = _lightNames ? [NSColor whiteColor] : [NSColor textColor];
     if (selected) {

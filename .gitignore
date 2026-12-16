@@ -38,6 +38,7 @@ derived_src
 
 # Build results
 *.app
+*.gwext
 *.thumb
 *.mdm
 *.finder

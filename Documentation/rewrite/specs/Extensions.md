@@ -1,0 +1,251 @@
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- Copyright (c) 2026 Simon Peter -->
+
+# Behaviour spec: extensions, and the Git and Cloud extensions
+
+Status: draft 1 for review by the planner, 2026-12-16 (task T-031).
+Written clean room (PLAN section 3) from the card, the reused rclone
+client (listed in REUSE.txt), and public documentation: git(1),
+git-status(1) (the porcelain v1 format), git-config(1) and git(1)
+ENVIRONMENT, rclone's rc and rcd documentation (remote control, `--rc-addr`,
+`--rc-user`, `--rc-pass`, the `RCLONE_` environment form of every option,
+`config/*`, `mount/*`, `operations/list`).  Prose only.
+
+Scope:
+
+1. The extension mechanism of WorkspaceNext: where bundles are found, the
+   order they load in, how a failing bundle is kept from harming the
+   application, and the calls for menus and badges.
+2. The Git extension.
+3. The Cloud extension.
+
+The Dock's tiles of minimized windows are S-DOCK-060, S-DOCK-061 and
+S-DOCK-064 in Desktop.md.
+
+Conventions.  Rule ids are S-EXT-NNN; the hundreds digit names the part
+(0 mechanism, 1 Git, 2 Cloud).  Each rule ends with its cards and its
+test.  Tests are paths below `Tests/Contract/`, or white-box paths below
+`rewrite/Tests/` where named; "Test: missing" means neither exists.
+"Decision" marks a choice taken here that departs from the old
+application.  "Gap" marks what the rewrite does not do yet.
+
+---
+
+## 1. The mechanism (0xx)
+
+Purpose.  Features that are not every user's (git, cloud storage) live in
+bundles of their own.  The application knows nothing of any one of them:
+it finds the bundles, starts each once, and hands them the selection.
+
+### 1.1 Finding and loading
+
+- **S-EXT-001** Extensions load once, at start-up, before the desktop is
+  shown, so the first icons already wear their badges.  There is no unload
+  and no reload: a changed bundle takes effect at the next start.  Cards:
+  none.  Test: Shell/t_Extensions.m (the installed extensions answer).
+- **S-EXT-002** An extension is a bundle whose name ends in `.gwext`, in
+  the folder `WorkspaceNext/Extensions` of each domain's Library folder:
+  the user's, then the local, network and system domains.  Decision:
+  WorkspaceNext does not look in `Library/Bundles`, where the shipping
+  application finds its own extensions, so neither application loads the
+  other's; the extensions of this tree install into
+  `/System/Library/WorkspaceNext/Extensions`.  The default
+  `GWExtensionFolders` (an array of folders) replaces the list, for tests.
+  Cards: none.  Test: white-box `rewrite/Tests/Workspace/t_Extensions.m`.
+- **S-EXT-003** A name loads once: the first folder in the list that has
+  it wins, so a user's copy replaces the system's.  Names listed in the
+  default `GWDisabledExtensions` do not load.  Bundles load sorted by name
+  (code point order), whatever folder they come from, so the order of
+  their menu items does not depend on where they were installed.  An entry
+  that is a file and not a folder is skipped.  Cards: none.  Test:
+  white-box `rewrite/Tests/Workspace/t_Extensions.m`.
+- **S-EXT-004** The bundle's principal class must adopt the
+  `GWWorkspaceExtension` protocol (`rewrite/Workspace/GWExtension.h`).  It
+  is made once with `-init` and kept for the life of the process; the
+  optional `-extensionDidLoadWithHost:` then hands it the host, through
+  which it reaches the application: open a folder in a window, copy paths
+  into a folder with the application's own Copy (progress, conflicts and
+  errors included), show an error, and say that its badges changed.
+  Cards: none.  Test: white-box `rewrite/Tests/Workspace/t_Extensions.m`
+  (the class check).
+
+### 1.2 Failure isolation
+
+- **S-EXT-010** A bundle that does not load, names no class adopting the
+  protocol, or raises while it starts is left out and logged; the other
+  bundles load all the same.  Cards: none.  Test: missing (loading a
+  broken bundle needs a built one).
+- **S-EXT-011** Every call into an extension is made on the main thread
+  and wrapped so that an exception stays inside it.  An extension adds its
+  menu items to a menu of its own; they reach the context menu only when
+  the whole call returned, so an extension that raises halfway leaves no
+  half of its items behind.  A badge call that raises draws no badge.
+  Cards: none.  Test: white-box `rewrite/Tests/Workspace/t_Extensions.m`.
+- **S-EXT-012** An extension that raised three times is not called again
+  until the next start, and this is logged once.  Cards: none.  Test:
+  missing.
+- **S-EXT-013** What isolation cannot catch is the extension's duty: it
+  never blocks the main thread (tools, files beyond a few attributes and
+  servers are used on a thread or a task of its own, with their output
+  read as it comes), never touches the user interface off the main thread,
+  and never waits for a prompt.  The two extensions of this tree keep to
+  it (S-EXT-103, S-EXT-203).  Cards: none.  Test: missing.
+
+### 1.3 Menus and badges
+
+- **S-EXT-020** The context menu of a selection, in a folder window (all
+  views) and on the desktop, offers the extensions' items after the
+  application's own, after one separator, in load order.  Each extension
+  is given the selected paths, absolute and in selection order; on the
+  desktop only the selected files and folders, never the disks.  An
+  extension that implements `-extensionCanHandlePaths:` and answers NO
+  adds nothing.  The menu of empty space has no extension items.  An
+  item validates with its own target, as menus do.  Cards: none.  Test:
+  Shell/t_Extensions.m (the Git and Cloud submenus come last).
+- **S-EXT-025** A badge is a picture, a count or both, asked of each
+  extension in load order; the first picture and the first count above
+  zero are drawn.  Both are asked each time an icon is drawn, so an
+  extension answers from what it already knows.  Cards: none.  Test:
+  white-box `rewrite/Tests/Workspace/t_Extensions.m`.
+- **S-EXT-026** The picture is drawn over the lower right of the icon at
+  four tenths of its side (at least 10 points), where the alias arrow
+  (lower left) leaves room; the count is a red pill with a white bold
+  number at the top right, "99+" above 99.  Gap: badges are drawn in the
+  icon view and on the desktop, not in the list and column views.  Cards:
+  none.  Test: missing (seen on screen).
+- **S-EXT-027** When an extension says its badges changed, every icon view
+  is drawn again once, however many changes came in one pass.  Cards:
+  none.  Test: missing.
+- **S-EXT-028** Gap: the protocol header is not installed; an extension is
+  built in this tree against `rewrite/Workspace/GWExtension.h`.  Extensions
+  written for the shipping application's protocol (which hands over nodes
+  of its own framework) do not load in WorkspaceNext.  Cards: none.  Test:
+  missing.
+
+---
+
+## 2. Git (1xx)
+
+Purpose.  A folder kept with git shows how much changed, and the common
+commands are a right click away.  Everything runs the installed `git`; no
+part of git is built in.
+
+- **S-EXT-101** The Git submenu is offered when every selected item lies in
+  the same git working tree and `git` is found on the search path.  The
+  tree is the nearest folder upwards, the item itself included, that holds
+  a `.git` entry (a folder, or the file of a linked tree or submodule).
+  Items inside a `.git` folder are in no tree.  Finding the tree runs no
+  git.  Cards: none.  Test: Shell/t_Extensions.m; white-box
+  `rewrite/Tests/Extensions/t_Git.m`.
+- **S-EXT-102** The submenu holds Status, Log and Diff; Add, Discard
+  Changes... and Commit...; Pull and Push, in three groups.  Status, Log,
+  Diff, Add and Discard Changes act on the selected items (given to git
+  relative to the tree, the tree's top as "."); Commit, Pull and Push act
+  on the whole tree.  Log shows the last 200 commits, one line each (short
+  hash, date, author, subject).  Commit commits what is staged, as git
+  does; Add stages the selection.  Pull only fast-forwards, so it never
+  makes a merge commit on its own.  Cards: none.  Test:
+  Shell/t_Extensions.m (Status); white-box
+  `rewrite/Tests/Extensions/t_Git.m`.
+- **S-EXT-103** Every command is a task of its own whose output (both
+  streams) is read in the background as it comes, so neither git nor the
+  application can block on a full pipe.  Git never waits for input: its
+  standard input is empty, `GIT_TERMINAL_PROMPT` is 0, the ask-pass
+  programs are empty, ssh runs in batch mode, the editor is `true` and the
+  pager `cat`; output comes in the C locale and without colour codes.  A
+  local command that runs longer than 60 seconds, Pull or Push longer than
+  300, is stopped and says so.  Cards: none.  Test: Shell/t_Extensions.m
+  (the output window); white-box `rewrite/Tests/Extensions/t_Git.m`.
+- **S-EXT-104** Discard Changes asks first, with Cancel as the default
+  button, since the changes are lost.  Commit asks for the message in a
+  small panel; an empty or blank message commits nothing.  Cards: none.
+  Test: white-box `rewrite/Tests/Extensions/t_Git.m` (the empty message).
+- **S-EXT-105** Status, Log, Diff, Commit, Pull and Push show their output
+  in a window of their own titled "Git <command> - <tree name>", in a
+  fixed-width font, ending with git's exit status when it is not zero.
+  Add and Discard Changes show a window only when git fails.  Cards: none.
+  Test: Shell/t_Extensions.m.
+- **S-EXT-106** The top folder of a working tree wears the Git badge (an
+  orange tile with a branch), whether or not git is installed.  With git,
+  it also wears the number of changed entries (`git status
+  --porcelain=v1 -z`, renamed entries counted once).  The number is read
+  in the background, at most once in 10 seconds per tree and only while
+  the folder's icon is drawn, at most four trees at a time; after a
+  command of the menu on a tree it is read again.  Cards: none.  Test:
+  white-box `rewrite/Tests/Extensions/t_Git.m` (the status format).
+- **S-EXT-107** Gap: the count does not follow changes made outside
+  Workspace until the icon is drawn again after the 10 seconds.  Cards:
+  none.  Test: missing.
+- **S-EXT-108** No command needs a network in a test: the contract test
+  makes a local repository with `git init` and runs Status only.  Cards:
+  none.  Test: Shell/t_Extensions.m.
+
+---
+
+## 3. Cloud (2xx)
+
+Purpose.  Files go to a cloud storage, and a storage opens as a folder.
+The work is done by rclone's remote control daemon, which the Cloud tab of
+the Sharing preferences sets up; the extension is its client.
+
+- **S-EXT-201** Cloud Storage is on while the settings file
+  `~/.config/rclone/gershwin-rc.plist` exists with the daemon's address
+  (`URL`), user (`User`) and password (`Password`); the Sharing preferences
+  write it and remove it.  While it is off there is no Cloud submenu.
+  Cards: none.  Test: Shell/t_Extensions.m; white-box
+  `rewrite/Tests/Extensions/t_Cloud.m`.
+- **S-EXT-202** The Cloud submenu of a selection holds: Copy to (one entry
+  per storage), Open (one entry per storage, an open one checked),
+  Disconnect (only the open storages, left out when none is open), a
+  separator, Add Storage..., and Remove Storage (one entry per storage).
+  Without storages, Copy to, Open and Remove Storage are shown disabled.
+  Storages are listed sorted by name, ignoring case.  Cards:
+  none.  Test: Shell/t_Extensions.m; white-box
+  `rewrite/Tests/Extensions/t_Cloud.m`.
+- **S-EXT-203** The menu never waits for the daemon.  The storages and
+  the open ones are read in the background when the extension starts,
+  each time the menu is built and after every change; the menu shows what
+  was read last.  Every call to the daemon runs on a thread of its own,
+  and its result comes back on the main thread, also while a modal panel
+  runs.  The shared cookie store of URL connections is made on the main
+  thread when the extension starts, because making it on a worker thread
+  makes that thread take in the application's other Distributed Objects
+  requests.  Cards: none.  Test: Shell/t_Extensions.m (the menu is
+  answered while the daemon does not answer).
+- **S-EXT-204** When the daemon does not answer, the extension starts it:
+  `rclone rcd --rc-addr <host>:<port>` with the user and password in
+  `RCLONE_RC_USER` and `RCLONE_RC_PASS`, never on the command line, where
+  every user of the computer could read them.  The port is the address's,
+  else rclone's default 5572.  It is started only for an address on this
+  computer (127.0.0.1, localhost, ::1), only with a user, at most once in
+  30 seconds, and only when rclone is found on the search path.  Cards:
+  none.  Test: white-box `rewrite/Tests/Extensions/t_Cloud.m`.
+- **S-EXT-205** Open mounts the storage, unless it is mounted, on
+  `~/Cloud/<storage name>` (made when missing) and opens that folder.
+  Copy to mounts it the same way and copies the selection into it with
+  the application's own Copy, whose progress, conflict and error panels
+  show the upload.  Disconnect unmounts it.  The mount uses rclone's write
+  cache, so programs that write a file in place work.  Cards: none.  Test:
+  missing (needs a storage).
+- **S-EXT-206** Add Storage... asks the daemon for the kinds the installed
+  rclone supports and then shows a panel
+  with the name, the kind and the fields that kind takes, labelled as the
+  kind names them (Server, Region, Bucket, Email, Access Key...).  A name
+  has letters, digits, spaces and `_ . + @ -`, does not start with a space
+  or a hyphen, does not end with a space and is not taken; the server field is checked as the kind
+  needs (a share after a Windows server, a bucket after an account).  For
+  a kind the user signs in to in the web browser, the browser opens the
+  service's page and a panel waits, whose Stop ends the sign-in.  The new
+  storage is then listed once in the background; when it cannot be
+  reached, the user chooses whether to keep it (Remove is the default).
+  Cards: none.  Test: white-box `rewrite/Tests/Extensions/t_Cloud.m` (the
+  name rule).
+- **S-EXT-207** Remove Storage asks first, says that the files stay in the
+  cloud, unmounts the storage when it is open and forgets its settings.
+  Cards: none.  Test: missing.
+- **S-EXT-208** An error of the daemon is shown in the application's alert
+  with the daemon's own message.  Cards: none.  Test: missing.
+- **S-EXT-209** Gap: Cloud Storage is turned on and off in the Sharing
+  preferences, which WorkspaceNext does not have; the shipping
+  application's preferences, or a hand-written settings file, turn it on.
+  Cards: none.  Test: missing.

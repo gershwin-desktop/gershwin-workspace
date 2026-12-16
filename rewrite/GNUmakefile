@@ -11,6 +11,6 @@ PACKAGE_NAME = workspace-next
 include $(GNUSTEP_MAKEFILES)/common.make
 GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 
-SUBPROJECTS = CoreServices Core Platform Workspace
+SUBPROJECTS = CoreServices Core Platform Workspace Extensions
 
 include $(GNUSTEP_MAKEFILES)/aggregate.make

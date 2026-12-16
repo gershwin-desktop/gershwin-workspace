@@ -1,0 +1,66 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The decisions of the Git extension that need no window and no git run
+ * (Extensions.md, S-EXT-101 to S-EXT-108): which working tree a selection
+ * belongs to, what a command runs, how git's status output reads.  Plain
+ * functions without object state, so the tests include them as they are. */
+
+#ifndef GW_GIT_RULES_H
+#define GW_GIT_RULES_H
+
+#import <Foundation/Foundation.h>
+
+/* The commands of the Git menu. */
+typedef NS_ENUM(NSInteger, GWGitCommand) {
+  GWGitCommandStatus = 0,
+  GWGitCommandLog,
+  GWGitCommandDiff,
+  GWGitCommandAdd,
+  GWGitCommandDiscard,
+  GWGitCommandCommit,
+  GWGitCommandPull,
+  GWGitCommandPush,
+  GWGitCommandCount /* the badge count: status for the machine */
+};
+
+/* The executable named name in the colon-separated search path, or nil. */
+NSString *GWGitFindExecutable(NSString *name, NSString *searchPath);
+
+/* The top folder of the working tree that holds path: the nearest folder,
+ * path itself included, that has a .git entry (a folder, or the file of a
+ * linked tree).  nil outside a tree and for anything inside a .git
+ * folder. */
+NSString *GWGitWorkTreeRoot(NSString *path);
+
+/* The one working tree all paths are in, or nil. */
+NSString *GWGitCommonWorkTree(NSArray *paths);
+
+/* Whether path is the top of a working tree (S-EXT-106). */
+BOOL GWGitIsWorkTreeRoot(NSString *path);
+
+/* paths relative to root, "." for root itself. */
+NSArray *GWGitRelativePaths(NSArray *paths, NSString *root);
+
+/* The arguments of git for command on the relative paths; message is the
+ * commit message.  nil when the command cannot run (an empty message). */
+NSArray *GWGitArguments(GWGitCommand command, NSArray *relativePaths, NSString *message);
+
+/* The menu title and the window title word of command. */
+NSString *GWGitCommandTitle(GWGitCommand command);
+
+/* Whether command reaches a server, which allows it a longer time. */
+BOOL GWGitCommandUsesNetwork(GWGitCommand command);
+
+/* The environment git runs in: base, but never waiting for a password or
+ * an editor (S-EXT-103). */
+NSDictionary *GWGitEnvironment(NSDictionary *base);
+
+/* The entries of "git status --porcelain=v1 -z": dictionaries with
+ * "status" (the two letters) and "path"; a rename or copy also has
+ * "from". */
+NSArray *GWGitParseStatus(NSData *output);
+
+#endif

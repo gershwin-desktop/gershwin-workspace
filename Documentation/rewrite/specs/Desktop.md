@@ -853,8 +853,12 @@ not a separate process.
   keeps a tile for each in the order they came, those already shown keeping
   their places.  A window beyond the limit gets no tile and minimizes into
   its application's icon as every minimized window did before; it stays out
-  while it is listed, because a tile made later would show nothing.  Cards:
-  Q-B-0178.  Test: missing (old unit: Tests/Dock/t_DockMiniatures.m).
+  while it is listed, because a tile made later would show nothing.  The
+  window manager cannot take an answer back, so a tile already shown stays
+  while its window is listed, also when the limit is lowered or the setting
+  turned off; those stop only new tiles.  Cards: Q-B-0178.  Test:
+  Shell/t_Extensions.m; white-box `rewrite/Tests/Platform/t_LiveMiniatures.m`
+  (old unit: Tests/Dock/t_DockMiniatures.m).
 - **S-DOCK-061** The Dock answers the window manager's protocol for each
   listed window, and the window manager paints the live content at the
   tile's rectangle, following the magnification.  The rectangle is written
@@ -863,8 +867,18 @@ not a separate process.
   icon's rectangle.  The watcher uses its own X connection (the backend reads
   all events on its own and root property changes need a separate display)
   and wakes on the connection's socket, with no polling timer.  Cards:
-  Q-B-0175, Q-B-0176, Q-B-0177.  Test: missing (old unit:
-  Tests/Dock/t_DockMiniatures.m, Tests/Dock/t_DockPoll.m).
+  Q-B-0175, Q-B-0176, Q-B-0177.  Test: white-box
+  `rewrite/Tests/Platform/t_LiveMiniatures.m` (plays the window manager on a
+  private X server; old unit: Tests/Dock/t_DockMiniatures.m,
+  Tests/Dock/t_DockPoll.m).
+- **S-DOCK-064** A miniature tile stands after the folder tiles, before the
+  Trash.  The Dock draws a frame for it and the window manager paints the
+  window inside.  A click on it, or Restore in its menu, brings the window
+  back and the tile goes; Close in its menu closes the window.  It cannot be
+  dragged or kept.  Its name is the window's `_NET_WM_NAME`, else its
+  `WM_NAME`.  No new tile is made while the setting is off or the Dock is
+  hidden.  Cards: T-031.  Test: Shell/t_Extensions.m (a tile before the
+  Trash while the window is minimized, gone after it is restored).
 
 ### 2.12 Start-up
 

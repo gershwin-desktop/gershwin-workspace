@@ -30,6 +30,8 @@ WorkspaceNext_OBJC_FILES += GWShellServices.m GWGoToFolderPanel.m
 WorkspaceNext_OBJC_FILES += GWDockStack.m
 # Recent Folders and the About panel (T-028).
 WorkspaceNext_OBJC_FILES += GWRecentFolders.m GWAboutPanel.m
+# Extensions and the Dock's live miniatures (T-031).
+WorkspaceNext_OBJC_FILES += GWExtensionRules.m GWExtensionsManager.m
 # Network browsing, Connect to Server and Write Image to Disk (T-030).
 WorkspaceNext_OBJC_FILES += GWNetworkCommands.m GWImageWriteOperation.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication

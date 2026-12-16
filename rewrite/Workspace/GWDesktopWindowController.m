@@ -6,6 +6,7 @@
 #import "GWDesktopWindowController.h"
 #import "GWAliasCommands.h"
 #import "GWCommandTable.h"
+#import "GWExtensionsManager.h"
 #import "GWOperations.h"
 #import <GWPlatform/GWPlatform.h>
 
@@ -620,6 +621,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
                                                  keyEquivalent:@""];
     [background setTarget:self];
     [menu addItem:background];
+  }
+  /* Extensions add to the menu of the selected files (S-EXT-020). */
+  if (items != nil) {
+    [[GWExtensionsManager sharedManager] appendItemsToMenu:menu
+                                                  forPaths:[self selectedFilePaths]];
   }
   return menu;
 }

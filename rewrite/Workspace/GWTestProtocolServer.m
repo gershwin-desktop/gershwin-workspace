@@ -802,6 +802,19 @@ static NSUInteger ModifierMask(NSString *list)
 
 #pragma mark - Context menus
 
+/* An item validates with its own target, as the menu would: an
+ * extension's items have the extension as theirs (S-EXT-020). */
+static BOOL ContextItemEnabled(NSMenuItem *item, id viewer)
+{
+  id target = [item target] ?: viewer;
+  if (target != viewer) {
+    return [target respondsToSelector:@selector(validateMenuItem:)]
+               ? [target validateMenuItem:item]
+               : [item isEnabled];
+  }
+  return [viewer validateMenuItem:item];
+}
+
 - (NSMenu *)contextMenuAt:(NSString *)point inViewer:(id)viewer
 {
   NSPoint local = [viewer documentPointForScreenPoint:NSPointFromString(point)];
@@ -829,7 +842,7 @@ static NSUInteger ModifierMask(NSString *list)
   NSMutableArray *result = [NSMutableArray array];
   for (NSMenuItem *item in [menu itemArray]) {
     if (![item isSeparatorItem]) {
-      BOOL enabled = [item hasSubmenu] || [viewer validateMenuItem:item];
+      BOOL enabled = [item hasSubmenu] || ContextItemEnabled(item, viewer);
       [result addObject:MenuItemDescription(item, [item title], enabled)];
     }
   }
@@ -849,7 +862,7 @@ static NSUInteger ModifierMask(NSString *list)
   }
   for (NSMenuItem *item in candidates) {
     if ([[item title] isEqualToString:title] && ![item hasSubmenu]) {
-      if (![viewer validateMenuItem:item]) {
+      if (!ContextItemEnabled(item, viewer)) {
         return WTPFail(@"the item is disabled");
       }
       /* After the answer, as the command may ask a modal question. */

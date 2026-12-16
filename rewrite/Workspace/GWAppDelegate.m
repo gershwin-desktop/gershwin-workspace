@@ -8,6 +8,7 @@
 #import "GWCommandTable.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
+#import "GWExtensionsManager.h"
 #import "GWLookInsidePanel.h"
 #import "GWNetworkCommands.h"
 #import "GWOperations.h"
@@ -74,6 +75,9 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note
 {
+  /* Before the desktop, so its first icons already wear their badges
+   * (S-EXT-001). */
+  [[GWExtensionsManager sharedManager] loadExtensions];
   [self startDesktopAndDock];
 
   /* Trash requests of other processes (S-OPS-603). */

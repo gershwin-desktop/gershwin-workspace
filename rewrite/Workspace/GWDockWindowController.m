@@ -49,6 +49,9 @@ static NSString *const ApplicationsKey = @"applications";
 static NSString *const FoldersKey = @"folders";
 static NSString *const StacksKey = @"folderstacks";
 static NSString *const SpringKey = @"SpringLoadedFolders";
+static NSString *const LiveMiniaturesKey = @"GWDockLiveMiniatures";
+static NSString *const MiniatureLimitKey = @"GWDockLiveMiniatureLimit";
+static const NSInteger DefaultMiniatureLimit = 8;
 /* How long a sprung tile flashes before it opens (S-DOCK-043). */
 static const NSTimeInterval FlashTime = 0.25;
 
@@ -193,7 +196,8 @@ static BOOL IsPlainFolder(NSString *path)
 
 #pragma mark - Controller
 
-@interface GWDockWindowController () <GWFolderModelObserver, GWDockIconDelegate, GWDockStackOwner>
+@interface GWDockWindowController () <GWFolderModelObserver, GWDockIconDelegate, GWDockStackOwner,
+                                      GWLiveMiniaturesDelegate>
 @end
 
 @implementation GWDockWindowController {
@@ -244,6 +248,10 @@ static BOOL IsPlainFolder(NSString *path)
   GWDockTile *_flashTile;
   /* The press began on the tile of the open stack. */
   BOOL _pressOnStack;
+  /* Minimized windows shown live (S-DOCK-060, S-DOCK-061). */
+  GWLiveMiniatures *_miniatures;
+  BOOL _liveMiniatures;
+  NSUInteger _miniatureLimit;
 }
 
 - (instancetype)init
@@ -295,6 +303,13 @@ static BOOL IsPlainFolder(NSString *path)
     _iconService = nil;
   }
 
+  /* The window manager's list is read on a connection of its own; the
+   * watch runs also while the setting is off, so turning it on needs no
+   * restart. */
+  _miniatures = [[GWLiveMiniatures alloc] initWithDisplayName:nil];
+  _miniatures.delegate = self;
+  [_miniatures start];
+
   NSNotificationCenter *workspace = [[NSWorkspace sharedWorkspace] notificationCenter];
   [workspace addObserver:self
                 selector:@selector(applicationDidLaunch:)
@@ -321,6 +336,7 @@ static BOOL IsPlainFolder(NSString *path)
 {
   [NSObject cancelPreviousPerformRequestsWithTarget:self];
   [_iconService unregister];
+  [_miniatures stop];
   [_stack close];
   [_timer invalidate];
   [_trashModel removeObserver:self];
@@ -363,6 +379,10 @@ static BOOL IsPlainFolder(NSString *path)
   _magnify = [defaults objectForKey:MagnifyKey] == nil || [defaults boolForKey:MagnifyKey];
   id large = [defaults objectForKey:LargeSizeKey];
   _largeIcon = large != nil ? MIN([large doubleValue], LargestIcon) : DefaultLargeIcon;
+  _liveMiniatures =
+      [defaults objectForKey:LiveMiniaturesKey] == nil || [defaults boolForKey:LiveMiniaturesKey];
+  id limit = [defaults objectForKey:MiniatureLimitKey];
+  _miniatureLimit = limit != nil ? (NSUInteger)MAX(0, [limit integerValue]) : DefaultMiniatureLimit;
 }
 
 /* Another tool, the preferences or the divider menu changed a setting: it
@@ -379,6 +399,7 @@ static BOOL IsPlainFolder(NSString *path)
     [self layOut];
     [self show];
   }
+  [self updateMiniatureTiles];
 }
 
 - (void)screenChanged:(NSNotification *)note
@@ -544,9 +565,14 @@ static BOOL IsPlainFolder(NSString *path)
   return end;
 }
 
+/* Kept folders end where the miniatures, or else the Trash, begin. */
 - (NSUInteger)folderSectionEnd
 {
-  return [_tiles count] - 1;
+  NSUInteger end = [_tiles count] - 1;
+  while (end > 0 && [(GWDockTile *)[_tiles objectAtIndex:end - 1] kind] == GWDockTileMiniature) {
+    end--;
+  }
+  return end;
 }
 
 - (void)tilesChanged
@@ -808,6 +834,11 @@ static BOOL IsPlainFolder(NSString *path)
     case GWDockTileFolder:
       [self toggleStackOf:tile];
       return;
+    case GWDockTileMiniature:
+      /* The window manager restores a minimized window made active, out
+       * of its tile. */
+      [[GWWindowServer sharedServer] activateWindow:tile.windowID];
+      return;
     case GWDockTileApplication:
       break;
   }
@@ -968,6 +999,9 @@ static BOOL IsPlainFolder(NSString *path)
     [frames addObject:[NSValue valueWithRect:[self rectAlong:along length:lengths[i]]]];
     along += lengths[i];
   }
+  if (frames == _frames) {
+    [self placeMiniatures];
+  }
 }
 
 - (NSRect)unionOfFrames:(NSArray *)frames
@@ -1032,6 +1066,7 @@ static BOOL IsPlainFolder(NSString *path)
   _shown = YES;
   [self show];
   [self ensureTimer];
+  [self updateMiniatureTiles];
 }
 
 - (void)show
@@ -1168,6 +1203,21 @@ static BOOL IsPlainFolder(NSString *path)
 
 #pragma mark - Drawing
 
+/* The icon inside a tile's cell, clear of the running dot. */
+- (NSRect)iconRectInCell:(NSRect)cell
+{
+  CGFloat length = _edge == GWScreenEdgeBottom ? NSWidth(cell) : NSHeight(cell);
+  CGFloat size = length - 2 * Pad;
+  switch (_edge) {
+    case GWScreenEdgeLeft:
+      return NSMakeRect(NSMinX(cell) + DotSpace + Pad, NSMinY(cell) + Pad, size, size);
+    case GWScreenEdgeRight:
+      return NSMakeRect(NSMinX(cell) + Pad, NSMinY(cell) + Pad, size, size);
+    default:
+      return NSMakeRect(NSMinX(cell) + Pad, NSMinY(cell) + DotSpace + Pad, size, size);
+  }
+}
+
 - (void)drawTilesInView:(GWDockView *)view dirty:(NSRect)dirty
 {
   [[NSColor clearColor] set];
@@ -1188,20 +1238,7 @@ static BOOL IsPlainFolder(NSString *path)
     if (!NSIntersectsRect(cell, dirty)) {
       continue;
     }
-    CGFloat length = _edge == GWScreenEdgeBottom ? NSWidth(cell) : NSHeight(cell);
-    CGFloat size = length - 2 * Pad;
-    NSRect icon;
-    switch (_edge) {
-      case GWScreenEdgeLeft:
-        icon = NSMakeRect(NSMinX(cell) + DotSpace + Pad, NSMinY(cell) + Pad, size, size);
-        break;
-      case GWScreenEdgeRight:
-        icon = NSMakeRect(NSMinX(cell) + Pad, NSMinY(cell) + Pad, size, size);
-        break;
-      default:
-        icon = NSMakeRect(NSMinX(cell) + Pad, NSMinY(cell) + DotSpace + Pad, size, size);
-        break;
-    }
+    NSRect icon = [self iconRectInCell:cell];
     if (tile.launchState == GWLaunchStateLaunching) {
       /* A hop, then a pause, until the state changes (S-DOCK-022). */
       NSTimeInterval phase =
@@ -1213,6 +1250,9 @@ static BOOL IsPlainFolder(NSString *path)
     }
     if (tile.indicators.urgent || tile == _flashTile || tile == _stackTile) {
       [self drawGlowBehind:icon urgent:tile.indicators.urgent];
+    }
+    if (tile.kind == GWDockTileMiniature) {
+      [self drawMiniatureFrame:icon];
     }
     if (tile == _pressed && _dragging) {
       [tile.image drawInRect:icon fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:0.5];
@@ -1256,6 +1296,20 @@ static BOOL IsPlainFolder(NSString *path)
                                 toPoint:NSMakePoint(NSMaxX(bar) - 6, y)];
     }
   }
+}
+
+/* A miniature's tile draws only a frame; the window manager's compositor
+ * paints the window's live content into it (S-DOCK-061). */
+- (void)drawMiniatureFrame:(NSRect)icon
+{
+  NSBezierPath *path =
+      [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(NSInsetRect(icon, -2, -2), 0.5, 0.5)
+                                      xRadius:3
+                                      yRadius:3];
+  [[NSColor colorWithCalibratedWhite:1.0 alpha:0.35] set];
+  [path fill];
+  [[NSColor colorWithCalibratedWhite:0.0 alpha:0.35] set];
+  [path stroke];
 }
 
 /* Urgent is an orange glow behind the tile; a sprung or open tile gets
@@ -1336,7 +1390,8 @@ static BOOL IsPlainFolder(NSString *path)
    * Workspace and Trash tiles stay where they are (S-DOCK-036). */
   if (hypot(point.x - _pressPoint.x, point.y - _pressPoint.y) > DragThreshold) {
     _dragging = YES;
-    if (_pressed.kind == GWDockTileWorkspace || _pressed.kind == GWDockTileTrash) {
+    if (_pressed.kind == GWDockTileWorkspace || _pressed.kind == GWDockTileTrash ||
+        _pressed.kind == GWDockTileMiniature) {
       _pressed = nil;
     }
     [_view setNeedsDisplay:YES];
@@ -1363,7 +1418,9 @@ static BOOL IsPlainFolder(NSString *path)
   }
   /* A folder answers the first click; waiting for a double click would
    * make the stack late, and its second click is ignored (S-DOCK-045). */
-  NSInteger wanted = tile.kind == GWDockTileFolder ? 1 : ([self singleClickLaunches] ? 1 : 2);
+  NSInteger wanted = tile.kind == GWDockTileFolder || tile.kind == GWDockTileMiniature
+                         ? 1
+                         : ([self singleClickLaunches] ? 1 : 2);
   if ([self indexOfTileAt:point] == [_tiles indexOfObjectIdenticalTo:tile] && clicks == wanted) {
     [self activateTile:tile];
   }
@@ -1440,6 +1497,10 @@ static BOOL IsPlainFolder(NSString *path)
       [self addStackChoicesFor:tile to:menu];
       [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
       [self addItem:@"Remove from Dock" action:@selector(removeTile:) tile:tile to:menu];
+      break;
+    case GWDockTileMiniature:
+      [self addItem:@"Restore" action:@selector(restoreMiniature:) tile:tile to:menu];
+      [self addItem:@"Close" action:@selector(closeMiniature:) tile:tile to:menu];
       break;
     case GWDockTileApplication: {
       [self addItem:@"Show In File Viewer" action:@selector(revealTile:) tile:tile to:menu];
@@ -1982,6 +2043,87 @@ static BOOL IsKeepable(NSString *path)
     [self moveTile:tile toAlong:along];
   }
   [self saveConfiguration];
+}
+
+#pragma mark - Live miniatures
+
+- (void)liveMiniaturesDidChange:(GWLiveMiniatures *)miniatures
+{
+  [self updateMiniatureTiles];
+}
+
+/* One tile per window the rule shows, in its order, between the kept
+ * folders and the Trash (S-DOCK-060, S-DOCK-064).  No new tile while the
+ * setting is off or the Dock is hidden: the window then minimizes into
+ * its application's icon. */
+- (void)updateMiniatureTiles
+{
+  NSUInteger limit = (_liveMiniatures && _shown && !_hidden) ? _miniatureLimit : 0;
+  NSArray *show = [_miniatures windowsToShowWithLimit:limit];
+  NSMutableArray *old = [NSMutableArray array];
+  for (GWDockTile *tile in _tiles) {
+    if (tile.kind == GWDockTileMiniature) {
+      [old addObject:@(tile.windowID)];
+    }
+  }
+  if ([old isEqualToArray:show]) {
+    return;
+  }
+  NSMutableDictionary *kept = [NSMutableDictionary dictionary];
+  for (GWDockTile *tile in [_tiles copy]) {
+    if (tile.kind == GWDockTileMiniature) {
+      [kept setObject:tile forKey:@(tile.windowID)];
+      [_tiles removeObjectIdenticalTo:tile];
+    }
+  }
+  NSUInteger index = [_tiles count] - 1;
+  for (NSNumber *window in show) {
+    GWDockTile *tile = [kept objectForKey:window];
+    if (tile == nil) {
+      NSString *title = [_miniatures titleOfWindow:[window unsignedLongValue]];
+      tile = [[GWDockTile alloc] initWithKind:GWDockTileMiniature
+                                         name:[title length] > 0 ? title : @"Window"
+                                         path:nil];
+      tile.windowID = [window unsignedLongValue];
+    }
+    [_tiles insertObject:tile atIndex:index++];
+  }
+  [self tilesChanged];
+}
+
+/* Each shown window learns its tile's rectangle, following the
+ * magnification; the watcher writes only what changed (S-DOCK-061). */
+- (void)placeMiniatures
+{
+  if (_miniatures == nil || !_shown || _hidden) {
+    return;
+  }
+  GWWindowID dock = [[GWWindowServer sharedServer] windowIDForWindow:[self window]];
+  if (dock == 0) {
+    return;
+  }
+  NSRect frame = [[self window] frame];
+  for (NSUInteger i = 0; i < [_tiles count] && i < [_frames count]; i++) {
+    GWDockTile *tile = [_tiles objectAtIndex:i];
+    if (tile.kind != GWDockTileMiniature) {
+      continue;
+    }
+    NSRect icon = [self iconRectInCell:[[_frames objectAtIndex:i] rectValue]];
+    NSRect root = [_monitors rootRectForScreenRect:NSOffsetRect(icon, NSMinX(frame), NSMinY(frame))];
+    [_miniatures placeWindow:tile.windowID atRect:root aboveWindow:dock];
+  }
+}
+
+- (void)restoreMiniature:(NSMenuItem *)sender
+{
+  GWDockTile *tile = [sender representedObject];
+  [[GWWindowServer sharedServer] activateWindow:tile.windowID];
+}
+
+- (void)closeMiniature:(NSMenuItem *)sender
+{
+  GWDockTile *tile = [sender representedObject];
+  [[GWWindowServer sharedServer] closeWindow:tile.windowID];
 }
 
 #pragma mark - Test protocol
