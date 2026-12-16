@@ -19,7 +19,8 @@ GWCore_HEADER_FILES = \
 	GWHiddenPolicy.h \
 	GWFolderModel.h \
 	GWSelection.h \
-	GWSettings.h
+	GWSettings.h \
+	GWPollingChangeSource.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
 

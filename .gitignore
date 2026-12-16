@@ -29,6 +29,8 @@ Workspace/GNUmakefile
 # The rewrite has no configure step; its makefiles are sources.
 !rewrite/**/GNUmakefile
 !rewrite/GNUmakefile
+# except the ones gnustep-tests writes into each suite
+rewrite/Tests/*/GNUmakefile
 
 # Build directories
 obj

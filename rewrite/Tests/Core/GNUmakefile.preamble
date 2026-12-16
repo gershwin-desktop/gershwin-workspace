@@ -1,0 +1,12 @@
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+
+# The tests link the built GWCore framework (build ../../Core first).  They
+# use manual reference counting because the ObjectTesting macros do.
+FRAMEWORK_DIR = $(CURDIR)/../../Core/GWCore.framework/Versions/1
+ADDITIONAL_INCLUDE_DIRS += -I../../Core
+ADDITIONAL_LIB_DIRS += -L$(FRAMEWORK_DIR)
+ADDITIONAL_TOOL_LIBS += -lGWCore
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(FRAMEWORK_DIR)

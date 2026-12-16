@@ -93,6 +93,12 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
 
 @end
 
+/* Posted after the cut set changes; every live model reports the items
+ * that left or joined the set as changed (S-CORE-031).  The info holds the
+ * affected paths under GWCutSetPathsKey. */
+extern NSString *const GWCutSetDidChangeNotification;
+extern NSString *const GWCutSetPathsKey;
+
 /* The items the user cut, shared by all models (S-CORE-031). */
 @interface GWCutSet : NSObject
 + (instancetype)sharedCutSet;

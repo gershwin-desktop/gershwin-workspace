@@ -26,7 +26,8 @@ typedef NS_ENUM(NSInteger, GWSortKey) {
 NSComparisonResult GWCompareNames(NSString *a, NSString *b);
 
 /* The order of key, ties broken by name (S-CORE-016 to S-CORE-020).
- * ascending NO reverses the primary key only. */
+ * ascending is the key's natural direction (A to Z, newest first, folders
+ * then largest first); NO reverses the primary key only. */
 NSComparisonResult GWCompareItems(GWItem *a, GWItem *b, GWSortKey key, BOOL ascending);
 
 /* items sorted by key; reads each needed attribute once per item

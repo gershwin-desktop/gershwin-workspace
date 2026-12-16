@@ -1,0 +1,560 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWFolderModel.h"
+#import "GWFolderListing.h"
+#import "GWHiddenPolicy.h"
+#import "GWItem.h"
+#import "GWItemPrivate.h"
+#import "GWPollingChangeSource.h"
+#import "GWSettings.h"
+
+#include <fcntl.h>
+#include <unistd.h>
+
+/* A burst of file operations lands in one batch (S-CORE-035). */
+static const NSTimeInterval GWCoalescingDelay = 0.05;
+
+/* The registry holds models weakly: a model lives only while someone
+ * observes it or holds it.  (A weak map table is not reliable on every
+ * GNUstep runtime, so the weak reference sits in a small box.) */
+@interface GWModelBox : NSObject
+@property (nonatomic, weak) GWFolderModel *model;
+@end
+
+@implementation GWModelBox
+@end
+
+static NSMutableDictionary *LiveModels; /* path -> GWModelBox */
+static id<GWChangeSource> ChangeSource;
+
+static GWFolderModel *RegisteredModel(NSString *path)
+{
+  return [(GWModelBox *)[LiveModels objectForKey:path] model];
+}
+
+static void Register(GWFolderModel *model, NSString *path)
+{
+  GWModelBox *box = [[GWModelBox alloc] init];
+  box.model = model;
+  [LiveModels setObject:box forKey:path];
+}
+
+/* Every model still alive; boxes of models that are gone are dropped. */
+static NSArray *AllLiveModels(void)
+{
+  NSMutableArray *models = [NSMutableArray array];
+  for (NSString *path in [LiveModels allKeys]) {
+    GWFolderModel *model = RegisteredModel(path);
+    if (model != nil) {
+      [models addObject:model];
+    }
+    else {
+      [LiveModels removeObjectForKey:path];
+    }
+  }
+  return models;
+}
+
+@implementation GWFolderModel {
+  NSArray *_entries; /* every listed item, hidden or not */
+  NSSet *_folderHiddenNames;
+  GWHiddenPolicy *_policy;
+  NSDictionary *_indexByIdentity;
+  NSDictionary *_itemsByName;
+  NSHashTable *_observers;
+  GWFolderModel *_keepAlive; /* a model lives while somebody observes it */
+  id _watchToken;
+  int _folderDescriptor;
+  NSMutableSet *_pendingNames;
+  BOOL _flushScheduled;
+  BOOL _vanished;
+  NSMutableDictionary *_expectedPositions;
+}
+
+@synthesize items = _items;
+
+#pragma mark - Registry
+
++ (void)initialize
+{
+  if (self != [GWFolderModel class]) {
+    return;
+  }
+  LiveModels = [NSMutableDictionary dictionary];
+  NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  [center addObserver:self
+             selector:@selector(settingsChanged:)
+                 name:GWSettingsDidChangeNotification
+               object:[GWSettings sharedSettings]];
+  [center addObserver:self
+             selector:@selector(cutSetChanged:)
+                 name:GWCutSetDidChangeNotification
+               object:nil];
+}
+
++ (instancetype)modelForPath:(NSString *)path
+{
+  NSString *key = [path stringByStandardizingPath];
+  GWFolderModel *model = RegisteredModel(key);
+  if (model == nil) {
+    model = [[self alloc] initWithPath:key];
+    Register(model, key);
+  }
+  return model;
+}
+
++ (void)setChangeSource:(id<GWChangeSource>)source
+{
+  ChangeSource = source;
+}
+
++ (id<GWChangeSource>)changeSource
+{
+  if (ChangeSource == nil) {
+    ChangeSource = [[GWPollingChangeSource alloc] init];
+  }
+  return ChangeSource;
+}
+
++ (void)settingsChanged:(NSNotification *)note
+{
+  if (![[note.userInfo objectForKey:GWSettingsGroupKey] isEqual:GWSettingsGroupHiddenFiles]) {
+    return;
+  }
+  GWHiddenPolicy *policy = [GWHiddenPolicy currentPolicy];
+  for (GWFolderModel *model in AllLiveModels()) {
+    [model applyHiddenPolicy:policy];
+  }
+}
+
++ (void)cutSetChanged:(NSNotification *)note
+{
+  NSSet *paths = [note.userInfo objectForKey:GWCutSetPathsKey];
+  for (GWFolderModel *model in AllLiveModels()) {
+    [model cutStateChangedForPaths:paths];
+  }
+}
+
+#pragma mark - Life cycle
+
+- (instancetype)initWithPath:(NSString *)path
+{
+  self = [super init];
+  if (self != nil) {
+    _path = [path copy];
+    _folderDescriptor = -1;
+    _observers = [NSHashTable weakObjectsHashTable];
+    _expectedPositions = [NSMutableDictionary dictionary];
+    _policy = [GWHiddenPolicy currentPolicy];
+    _sortKey = [[GWSettings sharedSettings] defaultSortKey];
+    _ascending = YES;
+    [self loadSilently];
+  }
+  return self;
+}
+
+- (void)dealloc
+{
+  [self stopWatching];
+}
+
+- (NSArray *)liveObservers
+{
+  return [_observers allObjects];
+}
+
+- (void)addObserver:(id<GWFolderModelObserver>)observer
+{
+  if ([_observers containsObject:observer]) {
+    return;
+  }
+  if ([[self liveObservers] count] == 0) {
+    _keepAlive = self;
+    /* Nobody was told about changes meanwhile: catch up before anyone listens. */
+    [self reloadWithHints:nil];
+    [self startWatching];
+  }
+  [_observers addObject:observer];
+}
+
+- (void)removeObserver:(id<GWFolderModelObserver>)observer
+{
+  [_observers removeObject:observer];
+  if ([[self liveObservers] count] == 0) {
+    [self stopWatching];
+    _keepAlive = nil;
+  }
+}
+
+#pragma mark - Watching
+
+- (void)startWatching
+{
+  if (_watchToken != nil || _vanished) {
+    return;
+  }
+  __weak GWFolderModel *weakSelf = self;
+  _watchToken = [[GWFolderModel changeSource] watchPath:_path
+                                                handler:^(NSSet *names) {
+                                                  [weakSelf sourceReported:names];
+                                                }];
+  /* An open descriptor follows the folder when it moves (S-CORE-043). */
+  _folderDescriptor = open([_path fileSystemRepresentation], O_RDONLY);
+}
+
+- (void)stopWatching
+{
+  if (_watchToken != nil) {
+    [[GWFolderModel changeSource] unwatch:_watchToken];
+    _watchToken = nil;
+  }
+  if (_folderDescriptor >= 0) {
+    close(_folderDescriptor);
+    _folderDescriptor = -1;
+  }
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(flushPending)
+                                             object:nil];
+  _flushScheduled = NO;
+  _pendingNames = nil;
+}
+
+- (void)sourceReported:(NSSet *)names
+{
+  if (_pendingNames == nil) {
+    _pendingNames = [NSMutableSet set];
+  }
+  /* Saving the folder's store must not stir the windows (S-CORE-007). */
+  BOOL onlyUnlisted = [names count] > 0;
+  for (NSString *name in names) {
+    if (![GWHiddenPolicy isAlwaysHiddenName:name]) {
+      [_pendingNames addObject:name];
+      onlyUnlisted = NO;
+    }
+  }
+  if (onlyUnlisted) {
+    return;
+  }
+  if (!_flushScheduled) {
+    _flushScheduled = YES;
+    [self performSelector:@selector(flushPending) withObject:nil afterDelay:GWCoalescingDelay];
+  }
+}
+
+- (void)flushPending
+{
+  NSSet *hints = _pendingNames ?: [NSSet set];
+  _pendingNames = nil;
+  _flushScheduled = NO;
+  [self reloadWithHints:hints];
+}
+
+#pragma mark - Reading the folder
+
+- (void)reload
+{
+  [self reloadWithHints:nil];
+}
+
+- (void)loadSilently
+{
+  NSArray *entries = [GWFolderListing itemsInFolder:_path];
+  _folderHiddenNames = [GWFolderListing hiddenNamesInFolder:_path];
+  _entries = entries ?: @[];
+  NSArray *sorted = GWSortedItems([self shownEntries], _sortKey, _ascending);
+  [self installItems:sorted];
+}
+
+- (NSArray *)shownEntries
+{
+  NSMutableArray *shown = [NSMutableArray arrayWithCapacity:[_entries count]];
+  NSSet *cut = [[GWCutSet sharedCutSet] paths];
+  for (GWItem *item in _entries) {
+    if ([_policy showsItem:item folderHiddenNames:_folderHiddenNames]) {
+      item.cut = [cut containsObject:item.path];
+      [shown addObject:item];
+    }
+  }
+  return shown;
+}
+
+- (void)installItems:(NSArray *)sorted
+{
+  NSMutableDictionary *index = [NSMutableDictionary dictionaryWithCapacity:[sorted count]];
+  NSMutableDictionary *names = [NSMutableDictionary dictionaryWithCapacity:[sorted count]];
+  [sorted enumerateObjectsUsingBlock:^(GWItem *item, NSUInteger position, BOOL *stop) {
+    [index setObject:@(position) forKey:item.identity];
+    [names setObject:item forKey:item.name];
+  }];
+  _items = [sorted copy];
+  _indexByIdentity = index;
+  _itemsByName = names;
+}
+
+/* hints are names the source said changed; they count as changed even if
+ * nothing visible differs. */
+- (void)reloadWithHints:(NSSet *)hints
+{
+  if (_vanished) {
+    return;
+  }
+  NSArray *entries = [GWFolderListing itemsInFolder:_path];
+  if (entries == nil) {
+    [self folderUnreadable];
+    return;
+  }
+  _folderHiddenNames = [GWFolderListing hiddenNamesInFolder:_path];
+  _entries = entries;
+  [self publishDifferenceWithHints:hints];
+}
+
+#pragma mark - Diff
+
+- (void)publishDifferenceWithHints:(NSSet *)hints
+{
+  NSMutableArray *next = [NSMutableArray array];
+  NSMutableArray *inserted = [NSMutableArray array];
+  NSMutableArray *changed = [NSMutableArray array];
+  NSMutableDictionary *nextIdentityByName = [NSMutableDictionary dictionary];
+
+  for (GWItem *fresh in [self shownEntries]) {
+    GWItem *old = [_itemsByName objectForKey:fresh.name];
+    [nextIdentityByName setObject:fresh.identity forKey:fresh.name];
+    if (old == nil || ![old.identity isEqual:fresh.identity]) {
+      [inserted addObject:fresh];
+      [next addObject:fresh];
+    }
+    else if ([hints containsObject:fresh.name] || [old isStaleComparedTo:fresh]) {
+      [old copyModelDecorationTo:fresh];
+      [changed addObject:fresh];
+      [next addObject:fresh];
+    }
+    else {
+      [next addObject:old];
+    }
+  }
+
+  NSMutableDictionary *removedByIdentity = [NSMutableDictionary dictionary];
+  for (GWItem *old in _items) {
+    if (![[nextIdentityByName objectForKey:old.name] isEqual:old.identity]) {
+      [removedByIdentity setObject:old forKey:old.identity];
+    }
+  }
+
+  /* The same identity under another name is a rename, not two events. */
+  NSMutableDictionary *renamed = [NSMutableDictionary dictionary];
+  for (GWItem *item in [inserted copy]) {
+    GWItem *before = [removedByIdentity objectForKey:item.identity];
+    if (before != nil) {
+      [before copyModelDecorationTo:item];
+      [renamed setObject:item forKey:before.identity];
+      [removedByIdentity removeObjectForKey:before.identity];
+      [inserted removeObject:item];
+    }
+  }
+
+  NSArray *sorted = GWSortedItems(next, _sortKey, _ascending);
+  GWFolderChange *change = [[GWFolderChange alloc] initWithInserted:inserted
+                                                            removed:[removedByIdentity allValues]
+                                                            changed:changed
+                                                            renamed:renamed
+                                                       orderChanged:[self order:sorted
+                                                                        differsFromCurrent:_items]];
+  if ([change isEmpty]) {
+    return;
+  }
+  [self installItems:sorted];
+  [self publish:change];
+}
+
+/* Whether the items both lists share are in another relative order. */
+- (BOOL)order:(NSArray *)next differsFromCurrent:(NSArray *)current
+{
+  NSMutableArray *before = [NSMutableArray array];
+  NSMutableArray *after = [NSMutableArray array];
+  NSMutableSet *nextIdentities = [NSMutableSet setWithCapacity:[next count]];
+  for (GWItem *item in next) {
+    [nextIdentities addObject:item.identity];
+  }
+  for (GWItem *item in current) {
+    if ([nextIdentities containsObject:item.identity]) {
+      [before addObject:item.identity];
+    }
+  }
+  NSSet *kept = [NSSet setWithArray:before];
+  for (GWItem *item in next) {
+    if ([kept containsObject:item.identity]) {
+      [after addObject:item.identity];
+    }
+  }
+  return ![before isEqualToArray:after];
+}
+
+- (void)publish:(GWFolderChange *)change
+{
+  /* Every observer hears the batch before any of them reacts to it by
+   * changing its selection, because they are all told in this one loop. */
+  for (id<GWFolderModelObserver> observer in [self liveObservers]) {
+    [observer folderModel:self didChange:change];
+  }
+}
+
+#pragma mark - Folder gone or moved
+
+- (void)folderUnreadable
+{
+  NSString *now = [self pathOfOpenFolder];
+  if (now != nil && [self isMoveTarget:now]) {
+    [self followFolderTo:now];
+  }
+  else {
+    [self vanish];
+  }
+}
+
+/* Where the folder is now, from the descriptor opened while watching.
+ * Only where the system can name a descriptor's path; elsewhere a folder
+ * that cannot be listed counts as gone. */
+- (NSString *)pathOfOpenFolder
+{
+#if defined(__linux__)
+  if (_folderDescriptor < 0) {
+    return nil;
+  }
+  char buffer[4096];
+  NSString *link = [NSString stringWithFormat:@"/proc/self/fd/%d", _folderDescriptor];
+  ssize_t length = readlink([link fileSystemRepresentation], buffer, sizeof(buffer) - 1);
+  if (length <= 0) {
+    return nil;
+  }
+  buffer[length] = '\0';
+  NSString *path = [NSString stringWithUTF8String:buffer];
+  return [path hasSuffix:@" (deleted)"] ? nil : path;
+#else
+  return nil;
+#endif
+}
+
+- (BOOL)isMoveTarget:(NSString *)now
+{
+  NSString *parent = [[_path stringByDeletingLastPathComponent] stringByResolvingSymlinksInPath];
+  NSString *resolvedOld = [parent stringByAppendingPathComponent:[_path lastPathComponent]];
+  return ![now isEqualToString:resolvedOld];
+}
+
+- (void)followFolderTo:(NSString *)newPath
+{
+  NSString *oldPath = _path;
+  BOOL watching = _watchToken != nil;
+  [self stopWatching];
+  [LiveModels removeObjectForKey:oldPath];
+  _path = [newPath copy];
+  if (RegisteredModel(_path) == nil) {
+    Register(self, _path);
+  }
+  /* Items carry their folder's path, so they are made again. */
+  [self loadSilently];
+  if (watching) {
+    [self startWatching];
+  }
+  for (id<GWFolderModelObserver> observer in [self liveObservers]) {
+    if ([observer respondsToSelector:@selector(folderModel:didMoveFromPath:)]) {
+      [observer folderModel:self didMoveFromPath:oldPath];
+    }
+  }
+}
+
+- (void)vanish
+{
+  _vanished = YES;
+  [self stopWatching];
+  [LiveModels removeObjectForKey:_path];
+  for (id<GWFolderModelObserver> observer in [self liveObservers]) {
+    if ([observer respondsToSelector:@selector(folderModelDidVanish:)]) {
+      [observer folderModelDidVanish:self];
+    }
+  }
+}
+
+#pragma mark - Order, policy, lookup
+
+- (void)setSortKey:(GWSortKey)sortKey
+{
+  if (sortKey != _sortKey) {
+    _sortKey = sortKey;
+    [self publishDifferenceWithHints:nil];
+  }
+}
+
+- (void)setAscending:(BOOL)ascending
+{
+  if (ascending != _ascending) {
+    _ascending = ascending;
+    [self publishDifferenceWithHints:nil];
+  }
+}
+
+- (void)applyHiddenPolicy:(GWHiddenPolicy *)policy
+{
+  _policy = policy;
+  [self publishDifferenceWithHints:nil];
+}
+
+- (NSUInteger)indexOfItemWithIdentity:(GWItemIdentity *)identity
+{
+  NSNumber *index = [_indexByIdentity objectForKey:identity];
+  return index != nil ? [index unsignedIntegerValue] : NSNotFound;
+}
+
+- (GWItem *)itemWithIdentity:(GWItemIdentity *)identity
+{
+  NSUInteger index = [self indexOfItemWithIdentity:identity];
+  return index != NSNotFound ? [_items objectAtIndex:index] : nil;
+}
+
+- (GWItem *)itemNamed:(NSString *)name
+{
+  return [_itemsByName objectForKey:name];
+}
+
+#pragma mark - Cut state and expected positions
+
+- (void)cutStateChangedForPaths:(NSSet *)paths
+{
+  NSSet *cut = [[GWCutSet sharedCutSet] paths];
+  NSMutableArray *changed = [NSMutableArray array];
+  for (NSString *path in paths) {
+    if (![[path stringByDeletingLastPathComponent] isEqualToString:_path]) {
+      continue;
+    }
+    GWItem *item = [_itemsByName objectForKey:[path lastPathComponent]];
+    if (item != nil) {
+      item.cut = [cut containsObject:path];
+      [changed addObject:item];
+    }
+  }
+  if ([changed count] > 0) {
+    [self publish:[[GWFolderChange alloc] initWithInserted:nil
+                                                   removed:nil
+                                                   changed:changed
+                                                   renamed:nil
+                                              orderChanged:NO]];
+  }
+}
+
+- (void)expectItemsAtPositions:(NSDictionary *)positions
+{
+  [_expectedPositions addEntriesFromDictionary:positions];
+}
+
+- (NSValue *)takeExpectedPositionForName:(NSString *)name
+{
+  NSValue *position = [_expectedPositions objectForKey:name];
+  [_expectedPositions removeObjectForKey:name];
+  return position;
+}
+
+@end

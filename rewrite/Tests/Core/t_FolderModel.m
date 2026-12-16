@@ -1,0 +1,307 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The shared folder model: snapshot, watching, batches, vanishing
+ * (S-CORE-001 to S-CORE-007, 034 to 048). */
+
+#import "CoreTestSupport.h"
+#import "GWHiddenPolicy.h"
+#import "Testing.h"
+#import <Foundation/Foundation.h>
+#import <fcntl.h>
+#import <unistd.h>
+
+static FakeChangeSource *source;
+
+static void Flush(void)
+{
+  SpinRunLoop(0.3);
+}
+
+static void Fire(NSString *folder, NSString *name)
+{
+  [source fire:(name != nil ? [NSSet setWithObject:name] : nil) forPath:folder];
+}
+
+static void Rename(NSString *folder, NSString *from, NSString *to)
+{
+  [[NSFileManager defaultManager] moveItemAtPath:[folder stringByAppendingPathComponent:from]
+                                          toPath:[folder stringByAppendingPathComponent:to]
+                                           error:NULL];
+}
+
+static void Remove(NSString *folder, NSString *name)
+{
+  [[NSFileManager defaultManager] removeItemAtPath:[folder stringByAppendingPathComponent:name]
+                                             error:NULL];
+}
+
+/* The undecodable name cannot be removed through a string path. */
+static void UnlinkUndecodable(NSString *folder)
+{
+  NSMutableData *path = [NSMutableData dataWithBytes:[folder fileSystemRepresentation]
+                                              length:strlen([folder fileSystemRepresentation])];
+  [path appendBytes:"/caf\xe9\0" length:6];
+  unlink([path bytes]);
+}
+
+int main(void)
+{
+  @autoreleasepool {
+    source = [[FakeChangeSource alloc] init];
+    [GWFolderModel setChangeSource:source];
+
+    NSString *folder = MakeTempFolder();
+    WriteFile(folder, @"b.txt", 10);
+    WriteFile(folder, @"a10.txt", 20);
+    WriteFile(folder, @"a2.txt", 30);
+    MakeFolder(folder, @"dir");
+    WriteFile(folder, @".DS_Store", 1);
+    WriteFile(folder, @"._b.txt", 1);
+    WriteFile(folder, @".profile", 1);
+    /* A name that is not valid UTF-8 cannot lead back to its file. */
+    NSMutableData *rawName =
+        [NSMutableData dataWithBytes:[folder fileSystemRepresentation]
+                              length:strlen([folder fileSystemRepresentation])];
+    [rawName appendBytes:"/caf\xe9\0" length:6];
+    close(open([rawName bytes], O_CREAT | O_WRONLY, 0644));
+
+    NSUInteger count;
+    GWFolderChange *change;
+    GWFolderModel *model = [GWFolderModel modelForPath:folder];
+    /* The user's own settings must not decide what the test sees. */
+    [model applyHiddenPolicy:[[GWHiddenPolicy alloc] initWithHideDotFiles:NO hiddenPaths:nil]];
+    RecordingObserver *observer = [[RecordingObserver alloc] init];
+    RecordingObserver *second = [[RecordingObserver alloc] init];
+
+    START_SET("snapshot and sharing")
+    PASS([GWFolderModel modelForPath:folder] == model, "one model per path")
+    PASS([GWFolderModel modelForPath:[folder stringByAppendingString:@"/"]] == model,
+         "however the path is spelled")
+    PASS(([NamesOf(model.items) isEqual:@[ @".profile", @"a2.txt", @"a10.txt", @"b.txt", @"dir" ]]),
+         "items in name order; store, companion and undecodable names left out")
+    PASS([model itemNamed:@"dir"].kind == GWItemKindFolder &&
+             [model itemNamed:@"b.txt"].kind == GWItemKindFile,
+         "the coarse kind comes from the directory pass")
+    GWItem *b = [model itemNamed:@"b.txt"];
+    PASS([model indexOfItemWithIdentity:b.identity] == 3 &&
+             [model itemWithIdentity:b.identity] == b,
+         "an item is found by identity")
+    PASS([model indexOfItemWithIdentity:[GWItemIdentity identityWithDevice:1
+                                                                     inode:1]] == NSNotFound,
+         "an unknown identity is not found")
+    PASS(source.activeWatches == 0, "an unobserved model watches nothing")
+    [model addObserver:observer];
+    [model addObserver:second];
+    PASS(source.watchCount == 1 && source.activeWatches == 1, "one watch however many observers")
+    [model removeObserver:second];
+    PASS(source.activeWatches == 1, "the watch stays while an observer remains")
+    END_SET("snapshot and sharing")
+
+    START_SET("batches")
+    WriteFile(folder, @"new.txt", 5);
+    Fire(folder, @"new.txt");
+    PASS([observer.batches count] == 0, "a batch is not published before the burst settles")
+    Flush();
+    change = [observer.batches lastObject];
+    PASS([observer.batches count] == 1 && [NamesOf(change.insertedItems) isEqual:@[ @"new.txt" ]] &&
+             [change.removedItems count] == 0 && [change.changedItems count] == 0,
+         "an insertion arrives as one batch")
+    PASS([NamesOf(model.items) containsObject:@"new.txt"], "and the model already shows it")
+
+    Remove(folder, @"new.txt");
+    Fire(folder, @"new.txt");
+    Flush();
+    change = [observer.batches lastObject];
+    PASS([observer.batches count] == 2 && [NamesOf(change.removedItems) isEqual:@[ @"new.txt" ]],
+         "a removal reports the item of the previous snapshot")
+
+    count = [observer.batches count];
+    for (int i = 0; i < 20; i++) {
+      WriteFile(folder, [NSString stringWithFormat:@"burst%02d", i], 1);
+      Fire(folder, [NSString stringWithFormat:@"burst%02d", i]);
+    }
+    Flush();
+    PASS([observer.batches count] == count + 1 &&
+             [[[observer.batches lastObject] insertedItems] count] == 20,
+         "a burst of events is one batch")
+
+    count = [observer.batches count];
+    WriteFile(folder, @".DS_Store", 99);
+    Fire(folder, @".DS_Store");
+    Fire(folder, @"._b.txt");
+    Flush();
+    PASS([observer.batches count] == count, "events for names that are never shown make no batch")
+
+    GWItem *a2 = [model itemNamed:@"a2.txt"];
+    PASS(a2.size == 30, "size is read on first use")
+    WriteFile(folder, @"a2.txt", 77);
+    Fire(folder, @"a2.txt");
+    Flush();
+    change = [observer.batches lastObject];
+    PASS([NamesOf(change.changedItems) isEqual:@[ @"a2.txt" ]] &&
+             [model itemNamed:@"a2.txt"].size == 77,
+         "a named change reports the item as changed with fresh values")
+
+    WriteFile(folder, @"a2.txt", 78);
+    Fire(folder, nil);
+    Flush();
+    PASS([NamesOf([[observer.batches lastObject] changedItems]) isEqual:@[ @"a2.txt" ]],
+         "events lost: a full comparison still finds an item whose values moved")
+
+    count = [observer.batches count];
+    Fire(folder, nil);
+    Flush();
+    PASS([observer.batches count] == count, "and finds nothing when nothing moved")
+    for (int i = 0; i < 20; i++) {
+      Remove(folder, [NSString stringWithFormat:@"burst%02d", i]);
+    }
+    Fire(folder, nil);
+    Flush();
+    END_SET("batches")
+
+    START_SET("attribute only changes")
+    GWItem *item = [model itemNamed:@"b.txt"];
+    PASS(item.label == GWLabelNone, "no label to begin with")
+    if (!WriteLabel([folder stringByAppendingPathComponent:@"b.txt"], GWLabelRed)) {
+      SKIP("this file system keeps no extended attributes")
+    }
+    count = [observer.batches count];
+    Fire(folder, nil);
+    Flush();
+    PASS([observer.batches count] == count + 1 &&
+             [NamesOf([[observer.batches lastObject] changedItems]) isEqual:@[ @"b.txt" ]],
+         "a label written by another tool counts as a change")
+    PASS([model itemNamed:@"b.txt"].label == GWLabelRed, "and the new item shows the label")
+    END_SET("attribute only changes")
+
+    START_SET("renames")
+    GWItem *before = [model itemNamed:@"a10.txt"];
+    GWItemIdentity *identity = before.identity;
+    NSUInteger position = [model indexOfItemWithIdentity:identity];
+    Rename(folder, @"a10.txt", @"zz.txt");
+    Fire(folder, nil);
+    Flush();
+    change = [observer.batches lastObject];
+    PASS([change.insertedItems count] == 0 && [change.removedItems count] == 0,
+         "a rename is no removal plus insertion")
+    PASS([[(GWItem *)[change.renamedItems objectForKey:identity] name] isEqualToString:@"zz.txt"],
+         "it pairs the identity with the new item")
+    PASS([model itemWithIdentity:identity] != nil &&
+             [model indexOfItemWithIdentity:identity] != position,
+         "the identity still leads to the item, at its new place")
+    PASS(change.orderChanged, "the order changed")
+    END_SET("renames")
+
+    START_SET("order and hidden policy")
+    count = [observer.batches count];
+    model.sortKey = GWSortBySize;
+    change = [observer.batches lastObject];
+    PASS([observer.batches count] == count + 1 && change.orderChanged &&
+             [change.insertedItems count] == 0,
+         "a new order is a batch with only the order changed")
+    PASS([[NamesOf(model.items) firstObject] isEqualToString:@"dir"],
+         "size order puts folders first")
+    model.sortKey = GWSortByName;
+    model.ascending = NO;
+    PASS([[NamesOf(model.items) firstObject] isEqualToString:@"zz.txt"], "name descending")
+    model.ascending = YES;
+
+    count = [observer.batches count];
+    [model applyHiddenPolicy:[[GWHiddenPolicy alloc] initWithHideDotFiles:YES hiddenPaths:nil]];
+    change = [observer.batches lastObject];
+    PASS([observer.batches count] == count + 1 &&
+             [NamesOf(change.removedItems) isEqual:@[ @".profile" ]],
+         "hiding dot files is an ordinary removal")
+    [model applyHiddenPolicy:[[GWHiddenPolicy alloc] initWithHideDotFiles:NO hiddenPaths:nil]];
+    PASS([NamesOf([[observer.batches lastObject] insertedItems]) isEqual:@[ @".profile" ]],
+         "showing them is an insertion")
+
+    [@"b.txt\nzz.txt\n" writeToFile:[folder stringByAppendingPathComponent:@".hidden"]
+                         atomically:NO
+                           encoding:NSUTF8StringEncoding
+                              error:NULL];
+    Fire(folder, @".hidden");
+    Flush();
+    PASS(![NamesOf(model.items) containsObject:@"b.txt"] &&
+             ![NamesOf(model.items) containsObject:@"zz.txt"] &&
+             [NamesOf(model.items) containsObject:@"a2.txt"],
+         "names in a .hidden file are hidden")
+    Remove(folder, @".hidden");
+    Fire(folder, @".hidden");
+    Flush();
+    PASS([NamesOf(model.items) containsObject:@"b.txt"], "and shown again when it goes")
+    END_SET("order and hidden policy")
+
+    START_SET("cut state and positions")
+    NSString *bPath = [folder stringByAppendingPathComponent:@"b.txt"];
+    count = [observer.batches count];
+    [GWCutSet sharedCutSet].paths = [NSSet setWithObject:bPath];
+    change = [observer.batches lastObject];
+    PASS([observer.batches count] == count + 1 &&
+             [NamesOf(change.changedItems) isEqual:@[ @"b.txt" ]] && [model itemNamed:@"b.txt"].cut,
+         "cutting reports the item as changed and marks it")
+    [[GWCutSet sharedCutSet] clear];
+    PASS(![model itemNamed:@"b.txt"].cut && [observer.batches count] == count + 2,
+         "clearing undims it")
+    [model expectItemsAtPositions:@{ @"drop.txt" : [NSValue valueWithPoint:NSMakePoint(10, 20)] }];
+    PASS(NSEqualPoints([[model takeExpectedPositionForName:@"drop.txt"] pointValue],
+                       NSMakePoint(10, 20)),
+         "an expected position is handed out")
+    PASS([model takeExpectedPositionForName:@"drop.txt"] == nil, "once")
+    END_SET("cut state and positions")
+
+    START_SET("a folder that moves or vanishes")
+    NSString *moved = [folder stringByAppendingString:@"-moved"];
+#if defined(__linux__)
+    [[NSFileManager defaultManager] moveItemAtPath:folder toPath:moved error:NULL];
+    [source fire:[NSSet set] forPath:folder];
+    Flush();
+    PASS([observer.movedFrom isEqualToArray:@[ folder ]] && [model.path isEqualToString:moved] &&
+             observer.vanishCount == 0,
+         "a renamed folder is followed")
+    PASS([[model itemNamed:@"a2.txt"].path hasPrefix:moved] &&
+             [GWFolderModel modelForPath:moved] == model,
+         "its items and the registry follow too")
+    PASS(source.activeWatches == 1, "the watch moved with it")
+    UnlinkUndecodable(moved);
+    [[NSFileManager defaultManager] removeItemAtPath:moved error:NULL];
+    Fire(moved, nil);
+    Flush();
+    PASS(observer.vanishCount == 1, "a removed folder is announced as gone")
+    Fire(moved, nil);
+    Flush();
+    PASS(observer.vanishCount == 1 && source.activeWatches == 0, "once, and the watch is released")
+#else
+    [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
+    Fire(folder, nil);
+    Flush();
+    PASS(observer.vanishCount == 1, "a removed folder is announced as gone")
+#endif
+    [model removeObserver:observer];
+    END_SET("a folder that moves or vanishes")
+
+    START_SET("large folders")
+    NSString *big = MakeTempFolder();
+    for (int i = 0; i < 5000; i++) {
+      WriteFile(big, [NSString stringWithFormat:@"file%d.dat", i], 0);
+    }
+    GWFolderModel *large = [GWFolderModel modelForPath:big];
+    NSDate *start = [NSDate date];
+    for (GWItem *each in large.items) {
+      if ([large indexOfItemWithIdentity:each.identity] == NSNotFound) {
+        break;
+      }
+    }
+    PASS([large.items count] == 5000 && [[NSDate date] timeIntervalSinceDate:start] < 2.0,
+         "five thousand items are listed and found by identity")
+    PASS([[NamesOf(large.items) objectAtIndex:9] isEqualToString:@"file9.dat"] &&
+             [[NamesOf(large.items) objectAtIndex:10] isEqualToString:@"file10.dat"],
+         "numeric name order across a large folder")
+    RemoveFolder(big);
+    END_SET("large folders")
+  }
+  return 0;
+}

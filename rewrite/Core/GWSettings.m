@@ -1,0 +1,151 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWSettings.h"
+
+NSString *const GWSettingsDidChangeNotification = @"GWSettingsDidChangeNotification";
+NSString *const GWSettingsGroupKey = @"group";
+NSString *const GWSettingsKeyKey = @"key";
+
+NSString *const GWSettingsGroupHiddenFiles = @"HiddenFiles";
+NSString *const GWSettingsGroupSorting = @"Sorting";
+NSString *const GWSettingsGroupNames = @"Names";
+NSString *const GWSettingsGroupViews = @"Views";
+
+/* The keys of the shipping application; existing configurations keep
+ * working only while these stay as they are. */
+static NSString *const HideDotFilesKey = @"GSFileBrowserHideDotFiles";
+static NSString *const HiddenPathsKey = @"hiddendirs";
+static NSString *const SortOrderKey = @"default_sortorder";
+static NSString *const ExtensionModeKey = @"GSFilenameExtensionDisplayMode";
+static NSString *const SpringDelayKey = @"SpringLoadedFoldersDelay";
+static NSString *const ScaleFactorKey = @"GSScaleFactor";
+static NSString *const PreviewKey = @"GWShowPreviewByViewType";
+
+static const NSTimeInterval SpringDelayDefault = 0.5;
+static const NSTimeInterval SpringDelayMinimum = 0.1;
+static const NSTimeInterval SpringDelayMaximum = 2.0;
+
+@implementation GWSettings {
+  NSUserDefaults *_defaults;
+}
+
++ (instancetype)sharedSettings
+{
+  static GWSettings *shared;
+  if (shared == nil) {
+    shared = [[self alloc] initWithDefaults:[NSUserDefaults standardUserDefaults]];
+  }
+  return shared;
+}
+
+- (instancetype)initWithDefaults:(NSUserDefaults *)defaults
+{
+  self = [super init];
+  if (self != nil) {
+    _defaults = defaults;
+  }
+  return self;
+}
+
+#pragma mark - Typed reads and the one write path
+
+/* Stores first, announces after, so an observer never reads the old value
+ * (S-CORE-103). */
+- (void)store:(id)value forKey:(NSString *)key group:(NSString *)group
+{
+  [_defaults setObject:value forKey:key];
+  NSDictionary *info = @{ GWSettingsGroupKey : group, GWSettingsKeyKey : key };
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWSettingsDidChangeNotification
+                                                      object:self
+                                                    userInfo:info];
+}
+
+- (BOOL)hideDotFiles
+{
+  return [_defaults boolForKey:HideDotFilesKey];
+}
+
+- (void)setHideDotFiles:(BOOL)hideDotFiles
+{
+  [self store:@(hideDotFiles) forKey:HideDotFilesKey group:GWSettingsGroupHiddenFiles];
+}
+
+- (NSArray *)hiddenPaths
+{
+  NSArray *paths = [_defaults arrayForKey:HiddenPathsKey];
+  return paths != nil ? paths : @[];
+}
+
+- (void)setHiddenPaths:(NSArray *)hiddenPaths
+{
+  [self store:[hiddenPaths copy] forKey:HiddenPathsKey group:GWSettingsGroupHiddenFiles];
+}
+
+- (GWSortKey)defaultSortKey
+{
+  id stored = [_defaults objectForKey:SortOrderKey];
+  NSInteger value = [stored respondsToSelector:@selector(integerValue)] ? [stored integerValue] : 0;
+  return (value >= GWSortByName && value <= GWSortByLabel) ? (GWSortKey)value : GWSortByName;
+}
+
+- (void)setDefaultSortKey:(GWSortKey)defaultSortKey
+{
+  [self store:@(defaultSortKey) forKey:SortOrderKey group:GWSettingsGroupSorting];
+}
+
+- (GWExtensionDisplayMode)extensionDisplayMode
+{
+  id stored = [_defaults objectForKey:ExtensionModeKey];
+  NSInteger value =
+      [stored respondsToSelector:@selector(integerValue)] ? [stored integerValue] : -1;
+  if (value < GWExtensionsShowAll || value > GWExtensionsHideAll) {
+    return GWExtensionsHidePackagesAndFlagged;
+  }
+  return (GWExtensionDisplayMode)value;
+}
+
+- (NSTimeInterval)springLoadingDelay
+{
+  id stored = [_defaults objectForKey:SpringDelayKey];
+  if (![stored respondsToSelector:@selector(doubleValue)]) {
+    return SpringDelayDefault;
+  }
+  NSTimeInterval delay = [stored doubleValue];
+  return MIN(MAX(delay, SpringDelayMinimum), SpringDelayMaximum);
+}
+
+- (double)scaleFactor
+{
+  id stored = [_defaults objectForKey:ScaleFactorKey];
+  if ([stored isKindOfClass:[NSNumber class]]) {
+    return [stored doubleValue] > 0 ? [stored doubleValue] : 1.0;
+  }
+  if (![stored isKindOfClass:[NSString class]]) {
+    return 1.0;
+  }
+  /* A nil locale parses with a dot, whatever the user's locale says. */
+  NSDecimalNumber *number = [NSDecimalNumber decimalNumberWithString:stored locale:nil];
+  double value = [number doubleValue];
+  return ([number isEqual:[NSDecimalNumber notANumber]] || value <= 0) ? 1.0 : value;
+}
+
+- (BOOL)showsPreviewForViewType:(NSString *)viewType
+{
+  NSDictionary *byType = [_defaults dictionaryForKey:PreviewKey];
+  return [[byType objectForKey:viewType] boolValue];
+}
+
+- (void)setShowsPreview:(BOOL)shows forViewType:(NSString *)viewType
+{
+  NSMutableDictionary *byType = [[_defaults dictionaryForKey:PreviewKey] mutableCopy];
+  if (byType == nil) {
+    byType = [NSMutableDictionary dictionary];
+  }
+  [byType setObject:@(shows) forKey:viewType];
+  [self store:byType forKey:PreviewKey group:GWSettingsGroupViews];
+}
+
+@end

@@ -23,10 +23,11 @@ extern NSString *const GWSettingsGroupSorting;
 extern NSString *const GWSettingsGroupNames;
 extern NSString *const GWSettingsGroupViews;
 
+/* The stored numbers of `GSFilenameExtensionDisplayMode` (Core.md 3.3). */
 typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
-  GWExtensionsHidden = 0,
-  GWExtensionsShownPerFile = 1,
-  GWExtensionsAlwaysShown = 2
+  GWExtensionsShowAll = 0,
+  GWExtensionsHidePackagesAndFlagged = 1, /* packages, and files whose own flag says so */
+  GWExtensionsHideAll = 2
 };
 
 @interface GWSettings : NSObject
