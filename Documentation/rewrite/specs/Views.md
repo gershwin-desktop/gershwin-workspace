@@ -151,17 +151,17 @@ them.
 - **S-VIEW-021** On the Desktop, Clean Up orders the root volume first, then
   other mounted volumes, then everything else in the chosen order.  Cards:
   none.  Test: missing.
-- **S-VIEW-022** Arrange Logically is a deterministic semantic arrangement
-  offered for folder windows (not for the Desktop).  It classifies the visible
-  items by role, puts entry material (a README and its notes) near the top,
-  the main artifact in the centre, preparation (sources, build files) on
-  the left, reference (documentation, examples) on the right, secondary
-  material lower and technical machinery (dot files, CI configuration) on the
-  far edge.  Every row is centred on a shared set of rows and columns, a
-  long label reserves extra empty columns instead of widening the pitch, and
-  the only variation is a stable hash of folder path and item name, so the
-  same folder always produces the same result.  A window with no stored
-  geometry is arranged logically before it first appears.  Cards: Q-C-0073.
+- **S-VIEW-022** Arrange Logically is a deterministic, one-shot semantic
+  arrangement offered for folder windows in icon view (not for the Desktop).
+  It classifies the shown items by role, puts entry material (a README and
+  its notes, then examples) in a band at the top, the main artifact centered
+  below it, and everything else in one shared grid below that, ordered by
+  importance.  Every row is centered on the visible width, all rows share one
+  column pitch, and a long label reserves extra empty columns instead of
+  widening the pitch.  There is no random or hashed variation: the same items
+  in the same view give the same positions.  A source checkout opened for the
+  first time is arranged logically before its window first appears.  The full
+  algorithm is section 1.6 (S-VIEW-050 to S-VIEW-066).  Cards: Q-C-0073.
   Test: Viewers/t_SpatialWindows.m (Q-C-0073).
 
 ### 1.3 Name plates
@@ -271,6 +271,222 @@ them.
   folder that still exists.  Cards: Q-A-0153.  Test: Misc/t_Navigation.m.
 - **S-VIEW-046** A drop lands only where it was released and never on window
   chrome (title bar, edge).  Cards: Q-A-0160.  Test: Misc/t_Navigation.m.
+
+### 1.6 Arrange Logically
+
+The rules below are the complete algorithm behind S-VIEW-022.  They are
+written so that two implementations give the same positions for the same
+folder, view options and window width.  Where the old app behaved
+differently and that was judged a bug, the rule states the fixed behavior
+and says so.
+
+- **S-VIEW-050** Command.  View > Arrange Logically sits directly after
+  Clean Up By and before the separator above Show Sidebar.  The empty-space
+  menu of a folder window offers the same item directly after Clean Up By
+  and acts on the window it was opened in; the Desktop's empty-space menu
+  never offers it.  It has no key equivalent.  From the main menu it acts on
+  the folder window in front, resolved as for Clean Up (S-VIEW-020), except
+  that it never falls back to the Desktop.  It is enabled only when that
+  window shows an icon view; it is disabled for list, column and Item Flow
+  views and when no folder window is in front.  It is one-shot: it changes
+  neither the sort order nor the stored arrangement value of S-VIEW-015.
+  (Bug in the old app, not carried: the item was enabled for any folder
+  window, also in list or column view, where choosing it raised an internal
+  error and did nothing; with the Desktop in front it acted on some other
+  open folder window.)  Cards: none.  Test: missing.
+- **S-VIEW-051** Preconditions.  Nothing happens, and nothing is written,
+  when the view shows no items, or when the icon view is narrower or lower
+  than 80 points.  The items considered are exactly the items the view
+  shows (hidden files only when the view shows them).  Cards: none.  Test:
+  missing.
+- **S-VIEW-052** Name terms used below.  The *name* is the on-disk name,
+  never the display name, compared in lower case.  The *extension* is the
+  part after the last dot, in lower case; a name with no dot, or whose only
+  dot is its first character, has none.  The *stem* is the lower-case name
+  without its last dot and extension.  An item is a *folder* when it is a
+  directory or a symbolic link to one; every other item is a *file*.
+  Cards: none.  Test: missing.
+- **S-VIEW-053** Role of a folder, first match wins:
+  1. an application (a bundle the system opens as an application) is the
+     *main artifact* (bug fix: the old app tested folders first, so a real
+     application bundle never became the main artifact by kind, only test
+     fixtures that were plain files named `*.app` did);
+  2. `.github`, `.git`, `.svn`, `.hg`, `.circleci`, `.gitlab`, `.idea`,
+     `.vscode`, and (bug fix, see the list of bugs in section 6) any other
+     name that starts with a dot: *infrastructure*;
+  3. `src`, `source`, `sources`, `lib`, `libs`, `include`, `includes`,
+     `library`, `libraries`, `code`, `impl`, `implementation`: *source*;
+  4. `docs`, `doc`, `documentation`, `manual`, `manuals`, `guide`,
+     `guides`, `reference`, `ref`, `help`, `documents`: *documentation*;
+  5. `example`, `examples`, `sample`, `samples`, `demo`, `demos`,
+     `tutorial`, `tutorials`: *example*;
+  6. `test`, `tests`, `spec`, `specs`, `fixtures`, `snapshots`, `testing`:
+     *test*;
+  7. `asset`, `assets`, `resources`, `images`, `img`, `icons`, `icon`,
+     `fonts`, `sounds`, `audio`, `music`, `themes`, `theme`, `templates`,
+     `artwork`, `media`: *asset*;
+  8. `util`, `utils`, `utilities`, `tools`, `bin`, `helpers`, `scripts`,
+     `tool`: *utility*;
+  9. any other folder: *container*.
+
+  The folder lists compare the whole lower-case name.  Cards: none.  Test:
+  missing (white-box `Tests/FileViewer/t_GWAlignLogically.m` covers the old
+  roles).
+- **S-VIEW-054** Role of a file, first match wins:
+  1. the extension is `app`, `exe`, `dmg`, `pkg` or `installer`: *main
+     artifact*;
+  2. the stem is `readme`, or starts with `readme.`, or is one of
+     `welcome`, `start`, `start-here`, `getting-started`, `install`,
+     `index`, `about`, or starts with `install-`: *entry point* (so
+     `index.html` and `install.sh` are entry points);
+  3. the stem is one of `license`, `licence`, `copying`, `authors`,
+     `contributors`, `contributing`, `history`, `notice`, `copyright`:
+     *project metadata*;
+  4. the stem is one of `todo`, `changelog`, `changes`, `news`,
+     `release-notes`, `faq`, `credits`, `thanks`, `roadmap`,
+     `known-issues`: *entry note*;
+  5. the name is `gnumakefile`: *main artifact*;
+  6. the name is one of `makefile`, `cmakelists.txt`, `package.json`,
+     `cargo.toml`, `setup.py`, `configure`, `configure.ac`, `setup`,
+     `install.sh`, `build.sh`, `build`, `cmake`; or the extension is `mk`
+     or `cmake`; or the extension is `sh` and the stem starts with `build`
+     or `setup`: *build*;
+  7. the name starts with a dot: *project metadata* for `.env.example`,
+     `.editorconfig`, `.envrc`, `.gitmessage`, *infrastructure* for every
+     other one;
+  8. the extension is one of `c`, `h`, `m`, `mm`, `cpp`, `cc`, `cxx`, `hpp`,
+     `swift`, `py`, `rb`, `js`, `ts`, `tsx`, `jsx`, `go`, `rs`, `java`,
+     `kt`, `kts`, `scala`, `php`, `pl`, `sh`, `s`, `asm`, `cs`, `m4`, `y`,
+     `yy`, `l`, `ll`, `xib`, `nib`: *source*;
+  9. the extension is one of `md`, `markdown`, `txt`, `rtf`, `pdf`, `html`,
+     `htm`, `tex`, `rst`, `adoc`, `asciidoc`, `info`, `man`:
+     *documentation*;
+  10. the name ends in `_test`, `-test` or `.test`, or the extension is
+      `spec`: *test*;
+  11. the extension is one of `png`, `jpg`, `jpeg`, `gif`, `svg`, `ico`,
+      `tiff`, `bmp`, `webp`, `heic`, `wav`, `mp3`, `ogg`, `flac`, `aiff`,
+      `otf`, `ttf`, `woff`, `woff2`, `css`, `scss`, `less`, `json`, `xml`,
+      `yaml`, `yml`, `plist`: *asset*;
+  12. anything else: *unknown*.
+
+  Cards: none.  Test: missing (white-box `t_GWAlignLogically.m`).
+- **S-VIEW-055** Importance of each role, used for ordering: entry point
+  1.0, main artifact 1.0, entry note 0.8, source 0.8, documentation 0.75,
+  example 0.6, container 0.55, build 0.5, asset 0.5, test 0.45, utility 0.4,
+  unknown 0.4, project metadata 0.3, infrastructure 0.15.  Cards: none.
+  Test: missing.
+- **S-VIEW-056** One entry point.  When several items have the entry point
+  role, each gets a rank: stem `readme` with extension `md` or `markdown`
+  1.0, with no extension 0.9, with `txt` 0.8, with any other extension 0.6;
+  stem `welcome`, `start`, `start-here`, `getting-started` or `index` 0.7;
+  stem `about`, or a stem starting with `install`, 0.5; anything else (for
+  example `readme.de`) 0.0.  The highest rank wins, ties going to the name
+  that sorts first by plain character-code comparison of the on-disk
+  names.  Every other entry point becomes *documentation* (importance 0.75).
+  Cards: none.  Test: missing.
+- **S-VIEW-057** Main artifacts.  Every item whose stem equals the stem of
+  the folder's own name (both in lower case, the folder's stem taken the same
+  way) becomes a *main artifact* with importance 1.0, whatever its role was.
+  The main row (S-VIEW-058) holds every item that is a main artifact.  When
+  there is none, the first *source* item in the view's current item order
+  (the folder's sort order, S-VIEW-017) goes to the main row instead,
+  keeping its role and importance.  Cards: none.  Test: missing.
+- **S-VIEW-058** Bands, top to bottom, each starting on a new row:
+  1. the entry point (at most one item);
+  2. the entry notes;
+  3. the examples;
+  4. one empty row, only when at least one row was used above;
+  5. the main row group (S-VIEW-057);
+  6. all other items together in one group: source, build, documentation,
+     container, asset, test, utility, unknown, project metadata and
+     infrastructure.  There is no left/right split by role; importance
+     alone orders them (S-VIEW-061).
+
+  There is no empty row between groups 5 and 6.  A group with no items
+  uses no rows.  Cards: none.  Test: missing.
+- **S-VIEW-059** Grid.  Let S be the icon size of the view (48 when it has
+  none) and W the width of the visible content area of the window's icon
+  view, measured as if the vertical scroller were always shown (the view's
+  own width when that is unknown or under 80).  The column pitch is S + 44
+  and the row pitch S + 28.  The usable width is W - 28.  The column count
+  is the usable width divided by the pitch, rounded down, at least 1, and
+  reduced by one when it is even, so it is always odd.  The grid width is
+  column count times pitch, and the grid starts at x = 14 + (usable width -
+  grid width) / 2, so the middle column is centered on W / 2.  Columns are
+  numbered from 0; the center column is (count - 1) / 2.  The same grid is
+  used for every group.  Example: S = 48, W = 500 gives pitch 92 by 76,
+  five columns, grid start x = 20, center column 2 at x = 250.  Cards:
+  none.  Test: missing (white-box `t_GWAlignLogically.m` checks the shared
+  vertical grid lines).
+- **S-VIEW-060** Column span of an item.  Measure the full on-disk name on
+  one line in the regular system font at the view's text size (13 when it
+  has none) and add 16; where no font can be measured, use 8 per character
+  plus 24 instead.  The item's width is the larger of the column pitch and
+  that value plus 8, but no more than the grid width.  Its span is that
+  width divided by the pitch, rounded up, at least 1, raised by one when
+  even (so the icon stays on a column line), and at most the column count.
+  The extra columns of a span stay empty: a long name overhangs into them
+  instead of widening the pitch.  Cards: none.  Test: missing (white-box
+  `t_GWAlignLogically.m`: labels never overlap).
+- **S-VIEW-061** Order and rows within a group.  The items of a group are
+  ordered by: files before folders; then the larger span first; then the
+  higher importance first; then the on-disk name by plain character-code
+  comparison.  Rows are then filled greedily in that order: a row takes
+  items while they are of the same kind (file or folder) as its first item
+  and while (items in the row + 1) times the largest span in the row,
+  counting the candidate, is no more than the column count.  Every item in
+  a row takes the row's largest span, so spacing within a row is even.  A
+  row never mixes files and folders.  Cards: none.  Test: missing
+  (white-box `t_GWAlignLogically.m`: at most one sparse row).
+- **S-VIEW-062** Placing a row.  Let n be the number of items in the row,
+  s the shared span and the row span n times s.  When the row span is odd,
+  the items take adjacent blocks of s columns, the first block starting at
+  column center - (row span - 1) / 2.  When it is even (n even), the first
+  n / 2 items take adjacent blocks starting at column center - row span / 2,
+  the center column stays empty, and the other n / 2 items take adjacent
+  blocks starting at center + 1.  An item's center is x = grid start +
+  (middle column of its block + 0.5) times pitch, and y = 14 + (row index +
+  0.5) times row pitch, where row index counts from 0 at the top of the
+  view (y grows downward, as the stored positions do, S-VIEW-030).  Cards:
+  none.  Test: missing (white-box `t_GWAlignLogically.m`: README centered).
+- **S-VIEW-063** No variation.  The positions depend only on the shown
+  items, their kinds and names, the folder name, the view's icon size, text
+  size and font metrics, the visible width, and (for the fallback of
+  S-VIEW-057 only) the view's item order.  No hash, random value or time
+  enters the result.  (The header of the old implementation promised a
+  stable hash of folder path and item name, and S-VIEW-022 repeated it; the
+  old code never used one.)  Cards: none.  Test: missing.
+- **S-VIEW-064** Applying and storing.  Every shown icon takes its computed
+  center and becomes manually placed (S-VIEW-004).  The positions are
+  written like a Clean Up (S-VIEW-035 a): one batch per folder, the folder
+  store first, then the FinderInfo of each item; stored coordinates are
+  whole points, truncated toward zero.  The icons move with the Clean Up
+  animation (0.35 s, ease in and out) from where they were.  Decided:
+  when an arrangement is in force (S-VIEW-015,
+  S-VIEW-016), Arrange Logically first sets it to none, so the result shows;
+  the old app wrote the new positions while the arrangement kept the icons
+  where they were, so nothing visibly happened.  Cards: none.  Test:
+  missing.
+- **S-VIEW-065** Labels.  Before the positions are written, the chosen entry
+  point (S-VIEW-056) gets the Green label (Finder color number 2) and every
+  item whose name is `gnumakefile` gets the Blue label (Finder color number
+  4), each stored both in the item's FinderInfo and in the folder store's
+  label record, and drawn at once.  Existing labels of those items are
+  replaced.  This changes user data beyond positions; it is kept because
+  the user asked for the arrangement by its command (decided, section 6),
+  and never happens on the first open of S-VIEW-066.  Cards: none.  Test:
+  missing.
+- **S-VIEW-066** First open of a source checkout.  When a folder window
+  opens with no stored window frame for its folder, the window's view is an
+  icon view, the folder holds a directory named `.git` (a `.git` file, as in
+  a worktree or submodule, does not count), and none of its shown icons has
+  a stored or user-given position, the folder is arranged logically before
+  the window first appears, without animation, so it looks as if it had
+  always been arranged.  Any other folder opens with the normal automatic
+  placement.  This arrangement only lays the icons out: it writes no
+  positions and sets no labels (S-VIEW-036, decided in section 6); the old
+  app wrote both as a side effect of opening.  Cards: Q-C-0073.  Test: Viewers/t_SpatialWindows.m
+  (Q-C-0073, frame only).
 
 Design-away notes (area 1).
 
@@ -807,10 +1023,16 @@ is persisted; everything else is shared.
   which a spatial window opens in its own window and a browsing window shows
   in place.  Cards: Q-C-0072, Q-C-0075, Q-C-0153.  Test:
   Misc/t_ViewOptionsPanel.m (the property).
-- **S-VIEW-341** Rewind (restoring from a snapshot) never overwrites: a
-  restored item takes its own name when free, else a numbered name before
-  the extension; availability is cheap because it runs on every menu
-  validation.  Cards: Q-C-0059, Q-C-0063.  Test: missing in Contract.
+- **S-VIEW-341** Rewind (restoring from a snapshot) never overwrites.  A
+  restored item takes its own name when no entry of that name exists in the
+  target folder (a dangling symbolic link counts as an entry).  Otherwise it
+  takes the first free name of "STEM (restored).EXT", "STEM (restored
+  2).EXT", "STEM (restored 3).EXT" and so on, where STEM is the name without
+  its last extension and ".EXT" is left out when the name has no extension
+  (the word "restored" is localizable).  Availability is cheap because it
+  runs on every menu validation.  The rest of Rewind is section 4.8
+  (S-VIEW-350 to S-VIEW-362).  Cards: Q-C-0059, Q-C-0063.  Test: missing in
+  Contract (white-box `Tests/FileViewer/t_GWRewind.m`).
 
 ### 4.6 Scrollers and layout during resize
 
@@ -834,6 +1056,178 @@ is persisted; everything else is shared.
   stored flow view shows as list view.  Its `vstl` is `Flwv` with the code
   for flow.  Cards: Q-C-0108.  Test: Viewers/t_Keyboard.m (Q-C-0108,
   skips until WTP can set the view type).
+
+### 4.8 Rewind
+
+Purpose.  Let the user see the past versions of a folder that file system
+snapshots hold, open one read-only, and copy items from it back into the
+folder, without ever replacing anything.  The snapshots are taken by a
+system job outside Workspace; Workspace only reads them and edits the job's
+schedule file.
+
+- **S-VIEW-350** Snapshot source.  Only ZFS snapshots are used, through the
+  snapshot directory every ZFS file system exposes at its root as
+  `.zfs/snapshot` (reachable even when the file system keeps it hidden).
+  The *snapshot root* of a folder is found by walking from the folder up
+  through its parents, staying on the folder's own file system (the device
+  of each path, links followed, must equal the folder's): the first path on
+  the way that has a directory `.zfs/snapshot` is the root.  There is no
+  root when the walk leaves the file system or reaches `/` first, when the
+  folder path is empty or relative, or when the path already lies inside a
+  snapshot (it has a component `.zfs` directly followed by `snapshot`), as
+  snapshots are read-only and have no snapshots of their own.  Stopping at
+  the file system boundary keeps a disk mounted inside a ZFS file system
+  from borrowing its snapshots.  Other snapshot schemes (btrfs, snapper,
+  LVM, the snapshots of UFS or HAMMER) are not looked for; decision: out of
+  scope, as in the old app.  Cards: Q-C-0063.  Test: missing in Contract.
+- **S-VIEW-351** Snapshots of a folder.  The folder's path relative to its
+  snapshot root is looked up in every entry of the root's `.zfs/snapshot`
+  directory; an entry counts only when that relative path is a directory in
+  it, so a snapshot taken before the folder existed is not listed.  An
+  entry's name is the snapshot name.  A name of exactly the form
+  `rewind-YYYYMMDD-HHMMSS` (22 characters, digits where the letters are) is
+  a *dated* snapshot taken at that local time, provided the date and time
+  are real (a month 13 or a minute 60 makes it undated).  The list is: dated
+  snapshots newest first, then undated ones by name in plain character-code
+  order.  Cards: Q-C-0060.  Test: missing in Contract (white-box
+  `t_GWRewind.m`).
+- **S-VIEW-352** Menu items.  When the Go menu opens, it is rebuilt at its
+  end: if Rewind is available for the front folder or the schedule is
+  available, a separator follows Connect to Server..., then "Rewind..." when
+  Rewind is available, then "Rewind Schedule..." when the schedule is
+  available.  Neither item is present otherwise, so the Go menu is unchanged
+  on systems and folders without snapshots.  Neither has a key equivalent.
+  Rewind is available when the folder shown by the folder window in front
+  (the key window, else the main window; never the Desktop and never any
+  other window) has a snapshot root (S-VIEW-350); this does not list the
+  snapshots.  The schedule is available when the user's home folder is
+  itself a snapshot root and the snapshot job is installed (an executable
+  file at `/usr/libexec/nextbsd/rewind`).  Validation checks both again,
+  because the front window can change while the menu stays built.
+  "Rewind..." opens the Rewind window on that folder; "Rewind Schedule..."
+  opens the Rewind window on the home folder if it is not already on
+  screen, then the schedule sheet on it.  Cards: Q-B-0096, Q-C-0063.  Test:
+  missing.
+- **S-VIEW-353** The Rewind window.  One shared, non-modal panel titled
+  "Rewind", closable and resizable, 640 by 420 points of content when first
+  made, centered on first show, and its frame saved and restored across
+  launches.  Minimum size: the minimum window width of the UI metrics and
+  300 points high.  From top to bottom: a title line 18 points high, "Past
+  versions of NAME" with NAME the folder's display name; below it two
+  bordered lists with vertical scrollers side by side, the left one 220
+  points wide with the single column "Snapshot" (grows in height only), the
+  right one filling the rest with the single column "Name" (grows in both
+  directions); and a bottom row with "Schedule..." on the left, a small
+  spinner 16 points square and a status line in the small system font to
+  its right, and on the right "Show Snapshot" then "Restore", which is the
+  default button (Return).  Margins, button sizes and spacings follow the
+  UI metrics (gershwin-ui-metrics); "Show Snapshot" is 20 points wider than
+  the minimum button width.  "Schedule..." is hidden when the schedule is
+  not available (S-VIEW-352).  Showing the window for another folder
+  replaces its whole content.  Cards: none.  Test: missing.
+- **S-VIEW-354** List contents.  The snapshot list shows each snapshot of
+  S-VIEW-351 in that order: a dated snapshot as its date and time in the
+  user's locale, medium date style and short time style; any other by its
+  raw name.  When the listing arrives the first (newest) row is selected.
+  The item list shows the names of the entries of the selected snapshot's
+  copy of the folder, leaving out names that start with a dot, in localized
+  case-insensitive order, as plain text without icons; it allows multiple
+  selection and loses its selection whenever another snapshot is selected.
+  Cards: none.  Test: missing.
+- **S-VIEW-355** Buttons.  "Show Snapshot" is enabled when a snapshot is
+  selected and opens a folder window on the selected snapshot's copy of the
+  folder (read-only; Rewind is not available there, S-VIEW-350).  "Restore"
+  is enabled when a snapshot is selected, at least one item is selected and
+  no restore is running.  "Schedule..." opens the schedule sheet on the
+  window unless a sheet is already attached.  Cards: none.  Test: missing.
+- **S-VIEW-356** Spinner and status line.  Two activities can run at the same
+  time: listing (looking for snapshots) and restoring.  The spinner turns
+  while either runs and is hidden when both are idle.  The status line
+  belongs to a running restore first, then to a running listing, else it
+  keeps what the last activity to end left there.  Texts: while listing,
+  "Looking for snapshots..."; when a listing ends with snapshots, empty;
+  when it ends with none, "No snapshot has this folder in it yet."; while
+  restoring, "Restoring..."; when a restore ends, "Looking for snapshots..."
+  if a listing still runs, else "N items restored." with N the number of
+  items copied (decision: "1 item restored." for one; the old app said "1
+  items restored.").  A listing that ends while a restore runs leaves
+  "Restoring..." in place.  Cards: none.  Test: missing (white-box
+  `t_GWRewindActivity.m`).
+- **S-VIEW-357** Threading.  Nothing that touches a snapshot runs on the
+  main thread: looking into a snapshot directory can make the system mount
+  it, which takes a while with hundreds of snapshots.  Listing the snapshots
+  of a folder, listing the items of the selected snapshot, and copying
+  restored items each run in the background and report to the main thread.
+  Every listing carries the number of the request it answers; a result for
+  a folder or snapshot the window has since left is dropped, so a slow
+  listing never overwrites the one shown.  (Bug in the old app, not
+  carried: the items of a selected snapshot were listed on the main
+  thread.)  Only the cheap availability check of S-VIEW-352 runs on the main
+  thread.  Cards: Q-C-0062.  Test: missing.
+- **S-VIEW-358** Restore.  Restore copies the selected items, in list order,
+  from the selected snapshot into the folder the window shows, each with
+  its contents and to the name of S-VIEW-341.  It stops at the first item
+  that fails; items copied before it stay.  An item that is no longer in the
+  snapshot fails with "NAME is not in the snapshot."; a failed copy fails
+  with the system's description of the error.  On failure an alert titled
+  "Rewind" shows that text with the single button "OK", after the status
+  line has been set (S-VIEW-356).  Decided: a
+  partially copied item of a failed copy is removed, since only Rewind made
+  it; the old app left it.  The folder window shows the restored items
+  through the normal file system change notifications.  Cards: Q-C-0059.
+  Test: missing in Contract (white-box `t_GWRewind.m`).
+- **S-VIEW-359** Schedule sheet.  A sheet titled "Rewind Schedule", 460
+  points wide, on the Rewind window.  From top to bottom: the check box
+  "Take snapshots of my home folder"; the right-aligned label "Take one:"
+  with a pop-up of "Every 15 Minutes", "Every Hour", "Every Day", "Every
+  Week"; "At:" with a time field 60 points wide, tool tip "The time of day,
+  as HH:MM"; "Keep them for:" with a pop-up of "1 Week", "2 Weeks", "30
+  Days", "90 Days"; the check boxes "After two days, keep one snapshot a
+  day", "Take a snapshot before each system update" and "Remove the oldest
+  when the disk is almost full"; a status line in the small system font,
+  two lines high; and a button row with "Snapshot Now" (20 points wider than
+  the minimum) on the left and "Cancel" (Escape) and "Save" (Return) on the
+  right.  Labels are 120 points wide and pop-ups 180.  With the first check
+  box off, every other control is disabled; the time field is enabled only
+  for Every Day and Every Week.  The status line shows, when the job has
+  written a status: "C snapshots, the latest from DATE, using U." when the
+  latest snapshot name is dated (DATE in medium date and short time style),
+  else "C snapshots, using U.", with U the used bytes divided by 1,048,576,
+  one decimal, then " MB"; empty when there is no status.  Cards: none.
+  Test: missing.
+- **S-VIEW-360** Schedule file, reading.  The schedule is the text file
+  `Library/Rewind/Schedule` in the home folder, read the way the job reads
+  it: lines of KEY=VALUE, the key trimmed of blanks; for each key the last
+  line counts; the value is trimmed of blanks and cut at the first
+  character that is not a letter, a digit or a colon.  Keys and defaults
+  used when a key is missing or its value is not allowed: `enabled` (on only
+  for `1`), `freq` (`15m`, `hourly`, `daily`, `weekly`; default `hourly`),
+  `at` (exactly HH:MM with hours under 24 and minutes under 60; default
+  `02:00`), `keep` (7, 14, 30 or 90 written without leading zeros; default
+  14), `thin`, `before`, `low` (each off only for `0`).  The pop-ups map in
+  order: the four frequencies, and 7, 14, 30, 90 days to the four keep
+  choices.  Every other non-blank line is kept as it is.  Cards: Q-C-0061.
+  Test: missing in Contract (white-box `t_GWRewind.m`).
+- **S-VIEW-361** Schedule file, writing.  Save refuses a value the job does
+  not allow (in practice a badly typed time) with an alert titled "Rewind",
+  text "The schedule has a value Rewind does not accept." and button "OK",
+  and keeps the sheet up so it can be corrected.  Otherwise it writes, in
+  this order, `enabled`, `freq`, `at`, `keep`, `thin`, `before`, `low` as
+  KEY=VALUE lines (flags as 1 or 0), then the kept lines, each ending in a
+  newline, creating `Library/Rewind` when needed, atomically, because the
+  job reads the file every minute and must never see half of it; then the
+  sheet closes.  Cancel closes it without writing.  Cards: Q-C-0058.  Test:
+  missing in Contract (white-box `t_GWRewind.m`).
+- **S-VIEW-362** Snapshot Now and status.  Snapshot Now writes an empty file
+  `Library/Rewind/SnapshotNow` in the home folder (atomically, creating the
+  folder when needed), which asks the job for a snapshot on its next run,
+  and sets the sheet's status line to "A snapshot will be taken within a
+  minute."; a failure shows the alert of S-VIEW-361 with the system's
+  description of the error.  The job reports in `Library/Rewind/Status`,
+  KEY=VALUE lines read with the value trimmed but not cut, of which `count`,
+  `latest` (a snapshot name) and `used` (bytes) are shown (S-VIEW-359).
+  Decision: "1 snapshot" for one (the old app said "1 snapshots").  Cards:
+  Q-C-0058.  Test: missing.
 
 Design-away notes (area 4).
 
@@ -869,16 +1263,16 @@ spec and `upstream.md`.
 
 Covered (cited above): Q-A-0030, 0139, 0140, 0153, 0160, 0164 to 0169,
 0171 to 0178, 0182, 0183, 0194, 0195, 0208 to 0217, 0222, 0223, 0225, 0231
-to 0239, 0240 to 0262, 0279, 0305, 0308; Q-B-0043, 0099, 0102, 0123, 0244,
-0246; Q-C-0013 to 0021, 0022, 0026 to 0050, 0051 to 0063, 0066 to 0075,
+to 0239, 0240 to 0262, 0279, 0305, 0308; Q-B-0043, 0096, 0099, 0102, 0123,
+0244, 0246; Q-C-0013 to 0021, 0022, 0026 to 0050, 0051 to 0063, 0066 to 0075,
 0077 to 0086, 0088 to 0112, 0113 to 0133, 0134 to 0160, 0243 to 0251.
 
 Left out here because another spec owns them: Q-A-0151, 0152, 0157, 0158,
 0159, 0161 to 0163, 0184, 0185, 0197, 0206, 0230, 0306 (drag image,
 decoration queue API, selection, double click, spring loading, toolkit
 plumbing); Q-B-0021, 0044, 0103, 0124, 0247, 0249, 0252 (Info window, open
-and Trash flight animations, window ownership, activation); Q-C-0058, 0061
-(Rewind schedule), 0062, 0064, 0065 (dropped), 0076 (duplicate), 0087
+and Trash flight animations, window ownership, activation); Q-C-0064,
+0065 (dropped), 0076 (duplicate), 0087
 (dropped), 0053 (dropped), 0162 to 0166 (volume identity, mount table);
 Q-C-0023 to 0025 (record format mapping, owned by the Metadata spec),
 Q-C-0031 (reverse-engineered `lsvo`), Q-C-0141 (help text size), Q-C-0151,
@@ -911,27 +1305,35 @@ Open:
 1. Default icon text size and icon size for a folder with no `icvp` are not in
    any card or evidence.  Pick values (Finder: icon 64, text 12 is assumed,
    unmeasured).
-2. Arrange Logically has no written spec file in the tree; the description in
-   S-VIEW-022 comes from a header comment of our own file.  The Desktop spec
-   is to carry the full algorithm.  Not implemented in the rewrite yet
-   (T-033 left it for a card of its own).  Proposed detail, to be confirmed:
-   roles by name, case ignored, first match wins: machinery (a leading dot,
-   CI files such as `.gitlab-ci.yml`), entry (README, NOTES, INSTALL,
-   CHANGELOG), preparation (src, source, build files: Makefile, GNUmakefile,
-   configure, CMakeLists.txt, meson.build, *.c, *.m, *.h), reference (doc,
-   docs, examples, LICENSE, COPYING, *.md, *.txt), main artifact (an
-   application, or the item whose name without extension is the folder's),
-   everything else secondary.  Entry takes the top row, centred; the main
-   artifact the centre of the next row; preparation fills columns to its
-   left and reference to its right, top down, in name order; secondary rows
-   follow below, centred; machinery takes the rightmost column from the
-   bottom up.  The cell grid is the view's own; a label wider than its cell
-   leaves the next cell of its row empty; the only variation is a shift by
-   one cell chosen by a stable hash (FNV-1a) of folder path and item name,
-   applied only where the target cell is free.
-5. Rewind (S-VIEW-341) has only its restore rule: no spec names the snapshot
-   source (file system snapshots, their mount points or naming) or the
-   Rewind window, so it is not implemented (T-033).
+2. Arrange Logically is now specified in full (section 1.6, S-VIEW-050 to
+   S-VIEW-066, written from the old app's behavior on 2026-12-16).  It
+   replaces the proposal that stood here: the old app has no left/right
+   split, no machinery column and no hash (S-VIEW-058, S-VIEW-063).  Decided
+   on 2026-12-16: (a) the command sets the README and GNUmakefile labels
+   (S-VIEW-065), as the user asked for it; (b) the first-open arrangement
+   (S-VIEW-066) lays the icons out without writing positions or labels
+   (S-VIEW-036); (c) an active arrangement is turned off first (S-VIEW-064).
+5. Rewind is now specified in full (section 4.8, S-VIEW-341, S-VIEW-350 to
+   S-VIEW-362): ZFS `.zfs/snapshot` as the only snapshot source, the Go menu
+   items, the Rewind window, restore, threading, and the schedule sheet and
+   files.  Decided
+   on 2026-12-16: (a) a partial copy of a failed restore is removed
+   (S-VIEW-358); (b) restoring stays a plain background copy, as in the old
+   app; (c) ZFS is the only snapshot source until other schemes are asked
+   for (S-VIEW-350).
+6. Bugs of the old app found while writing sections 1.6 and 4.8, listed so
+   they are not carried: Arrange Logically was enabled in list and column
+   views, where it raised an internal error (S-VIEW-050); with the Desktop
+   in front it arranged some other folder window (S-VIEW-050); application
+   bundles were classified as plain folders, never as the main artifact
+   (S-VIEW-053); dot folders other than the eight listed ones were treated
+   as ordinary folders instead of infrastructure, unlike dot files
+   (S-VIEW-053); with an arrangement active, Arrange Logically rewrote the
+   stored positions while nothing moved (S-VIEW-064); the items of a
+   snapshot were listed on the main thread (S-VIEW-357); "1 items
+   restored." and "1 snapshots" (S-VIEW-356, S-VIEW-362).  Dead logic that
+   needs no rule: a per-role "user-facing" score and a ranking among several
+   main artifacts were computed but never changed a position.
 3. Full screen (S-VIEW-335) and scroller fractional-scale autohide
    (S-VIEW-343) have no cards yet; they need cards from the PLAN items.
 4. Many rules here wait for WTP calls (scroll, mouse events, list columns,
