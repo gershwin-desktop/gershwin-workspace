@@ -12,6 +12,9 @@
 #import <GWCore/GWPollingChangeSource.h>
 #import <GWCore/GWEventsChangeSource.h>
 #import <GWCore/GWDSStore.h>
+#import <GWCore/GWFolderViewState.h>
+#import <GWCore/GWCollectionRules.h>
+#import <GWCore/GWNavigationHistory.h>
 #import <GWCore/GWOperation.h>
 #import <GWCore/GWOperationQueue.h>
 #import <GWCore/GWTrash.h>

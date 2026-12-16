@@ -1,0 +1,137 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* Where a folder's view state is read from and written to (S-VIEW-325,
+ * S-VIEW-326, S-VIEW-328, S-VIEW-036, S-VIEW-327). */
+
+#import "CoreTestSupport.h"
+#import "GWDSStore.h"
+#import "GWFolderViewState.h"
+#import "Testing.h"
+#include <sys/stat.h>
+#include <unistd.h>
+
+static NSString *Store(NSString *folder)
+{
+  return [folder stringByAppendingPathComponent:@".DS_Store"];
+}
+
+int main(void)
+{
+  @autoreleasepool {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSString *root = MakeTempFolder();
+    NSFileManager *fm = [NSFileManager defaultManager];
+
+    START_SET("reading never writes")
+    MakeFolder(root, @"k1");
+    NSString *k1 = [root stringByAppendingPathComponent:@"k1"];
+    WriteFile(k1, @"a.txt", 1);
+    GWFolderViewState *s = [[[GWFolderViewState alloc] initWithFolder:k1
+                                                              spatial:NO
+                                                             defaults:defaults] autorelease];
+    PASS(!s.hasStoredState && !s.dirty, "a fresh folder has no state and nothing to write")
+    [s saveWithBarSnapshot:nil];
+    PASS(![fm fileExistsAtPath:Store(root)] && ![fm fileExistsAtPath:Store(k1)],
+         "S-VIEW-036 no store appears")
+    END_SET("reading never writes")
+
+    START_SET("the parent's store")
+    NSString *k1 = [root stringByAppendingPathComponent:@"k1"];
+    GWFolderViewState *s = [[[GWFolderViewState alloc] initWithFolder:k1
+                                                              spatial:NO
+                                                             defaults:defaults] autorelease];
+    [s setWindowFrame:NSMakeRect(60, 100, 420, 300)];
+    s.viewType = @"list";
+    [s saveWithBarSnapshot:[NSDictionary dictionaryWithObject:[NSNumber numberWithBool:YES]
+                                                       forKey:@"ShowPathbar"]];
+    GWDSStore *parent = [GWDSStore storeAtPath:Store(root)];
+    NSDictionary *bwsp = [parent plistForName:@"k1" code:@"bwsp"];
+    PASS(bwsp != nil && [[bwsp objectForKey:@"ShowPathbar"] boolValue] &&
+             [bwsp objectForKey:@"SidebarWidth"] != nil &&
+             [[bwsp objectForKey:@"ShowToolbar"] boolValue],
+         "the window record goes under the folder's name with Finder's full key set")
+    PASS([parent typeCodeForName:@"k1" code:@"vstl"] == nil,
+         "no view style is written for a folder that had none")
+    PASS(![fm fileExistsAtPath:Store(k1)], "the folder's own store is not touched")
+    GWFolderViewState *again = [[[GWFolderViewState alloc] initWithFolder:k1
+                                                                  spatial:NO
+                                                                 defaults:defaults] autorelease];
+    NSRect f = NSZeroRect;
+    PASS([again getWindowFrame:&f] && NSEqualRects(f, NSMakeRect(60, 100, 420, 300)),
+         "the frame reads back")
+    PASS([again.viewType isEqual:@"list"], "the view type comes back from the remainder")
+    PASS([again storedShowToolbar] == 1, "S-VIEW-302 a browsing window stored ShowToolbar 1")
+    NSDictionary *rest = [defaults dictionaryForKey:[GWFolderViewState defaultsKeyForPath:k1
+                                                                                  spatial:NO]];
+    PASS(rest != nil && [rest objectForKey:@"frame"] == nil &&
+             [rest objectForKey:@"geometry"] == nil,
+         "the remainder is in the defaults without geometry")
+    NSData *before = [NSData dataWithContentsOfFile:Store(root)];
+    [again saveWithBarSnapshot:nil];
+    PASS([before isEqual:[NSData dataWithContentsOfFile:Store(root)]],
+         "an untouched save leaves the bytes")
+    END_SET("the parent's store")
+
+    START_SET("read-only parent")
+    MakeFolder(root, @"ro");
+    NSString *ro = [root stringByAppendingPathComponent:@"ro"];
+    MakeFolder(ro, @"child");
+    NSString *child = [ro stringByAppendingPathComponent:@"child"];
+    chmod([ro fileSystemRepresentation], 0555);
+    if (geteuid() == 0) {
+      SKIP("file permissions do not bind root")
+    }
+    GWFolderViewState *s = [[[GWFolderViewState alloc] initWithFolder:child
+                                                              spatial:NO
+                                                             defaults:defaults] autorelease];
+    [s setWindowFrame:NSMakeRect(90, 150, 450, 330)];
+    [s saveWithBarSnapshot:nil];
+    PASS(![fm fileExistsAtPath:Store(ro)], "nothing is written into the read-only parent")
+    GWFolderViewState *again = [[[GWFolderViewState alloc] initWithFolder:child
+                                                                  spatial:NO
+                                                                 defaults:defaults] autorelease];
+    NSRect f = NSZeroRect;
+    PASS([again getWindowFrame:&f] && NSEqualRects(f, NSMakeRect(90, 150, 450, 330)),
+         "the per-volume cache restores the frame")
+    chmod([ro fileSystemRepresentation], 0755);
+    END_SET("read-only parent")
+
+    START_SET("positions and legacy settings")
+    MakeFolder(root, @"pos");
+    NSString *pos = [root stringByAppendingPathComponent:@"pos"];
+    WriteFile(pos, @"a.txt", 1);
+    GWFolderViewState *s = [[[GWFolderViewState alloc] initWithFolder:pos
+                                                              spatial:YES
+                                                             defaults:defaults] autorelease];
+    [s setIconPositions:[NSDictionary
+                            dictionaryWithObjectsAndKeys:[NSValue
+                                                             valueWithPoint:NSMakePoint(40, 50)],
+                                                         @"a.txt",
+                                                         [NSValue valueWithPoint:NSMakePoint(1, 1)],
+                                                         @"ghost", nil]];
+    [s saveWithBarSnapshot:nil];
+    GWDSStore *own = [GWDSStore storeAtPath:Store(pos)];
+    NSPoint p = NSZeroPoint;
+    PASS([own getIconLocation:&p forName:@"a.txt"] && p.x == 40 && p.y == 50,
+         "positions go to the folder's own store")
+    PASS([own recordForName:@"ghost" code:@"Iloc"] == nil,
+         "S-VIEW-034 names that are no child are not written")
+    NSDictionary *legacy = [NSDictionary dictionaryWithObject:@"List" forKey:@"viewtype"];
+    MakeFolder(root, @"old");
+    NSString *old = [root stringByAppendingPathComponent:@"old"];
+    [legacy writeToFile:[old stringByAppendingPathComponent:@".gwdir"] atomically:NO];
+    GWFolderViewState *migrated = [[[GWFolderViewState alloc] initWithFolder:old
+                                                                     spatial:YES
+                                                                    defaults:defaults] autorelease];
+    PASS([migrated.viewType isEqual:@"list"] &&
+             ![fm fileExistsAtPath:[old stringByAppendingPathComponent:@".gwdir"]],
+         "S-VIEW-327 the legacy settings fill in once and are deleted")
+    END_SET("positions and legacy settings")
+
+    RemoveFolder(root);
+  }
+  return 0;
+}

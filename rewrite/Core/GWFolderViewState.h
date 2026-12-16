@@ -1,0 +1,74 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The stored view state of one folder (Views.md 1.4 and 4.4): the window
+ * record (bwsp), the icon and list view options (icvp, lsvp) and the view
+ * style (vstl) under the folder's name in its parent's store, the icon
+ * positions (Iloc) in the folder's own store, the per-volume cache where a
+ * store cannot be written, and the remainder in the user defaults.
+ *
+ * Reading never writes (S-VIEW-036).  A save writes only what was changed
+ * through this object, over what is on disk at that time, so records other
+ * programs wrote meanwhile survive (S-VIEW-328). */
+
+#import <Foundation/Foundation.h>
+
+/* Record codes, as the store names them. */
+extern NSString *const GWViewRecordWindow; /* bwsp */
+extern NSString *const GWViewRecordIcons;  /* icvp */
+extern NSString *const GWViewRecordList;   /* lsvp */
+
+@interface GWFolderViewState : NSObject
+
+/* Reads the state of the folder at path for a spatial or a browsing
+ * window; defaults may be nil for the standard user defaults. */
+- (instancetype)initWithFolder:(NSString *)path
+                       spatial:(BOOL)spatial
+                      defaults:(NSUserDefaults *)defaults;
+
+@property (nonatomic, readonly, copy) NSString *path;
+@property (nonatomic, readonly) BOOL spatial;
+
+/* Whether any record was found for the folder (store, cache or defaults). */
+@property (nonatomic, readonly) BOOL hasStoredState;
+
+/* The stored WindowBounds: the whole window, origin bottom left. */
+- (BOOL)getWindowFrame:(NSRect *)frame;
+- (void)setWindowFrame:(NSRect)frame;
+
+/* ShowToolbar of the window record: 1 browsing, 0 spatial, -1 none stored
+ * (S-VIEW-302). */
+@property (nonatomic, readonly) NSInteger storedShowToolbar;
+@property (nonatomic) CGFloat sidebarWidth;
+
+/* "icon", "list", "column" or "flow"; nil when nothing chose one. */
+@property (nonatomic, copy) NSString *viewType;
+
+/* One value of a view options record (icvp or lsvp), stored or default. */
+- (id)option:(NSString *)key ofRecord:(NSString *)code;
+- (void)setOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code;
+
+/* Icon positions: name -> NSValue of the icon centre in store
+ * coordinates (origin top left, y down). */
+@property (nonatomic, readonly, copy) NSDictionary *iconPositions;
+- (void)setIconPositions:(NSDictionary *)positions;
+
+/* Settings Finder does not store: kept in the defaults under the folder's
+ * key (S-VIEW-326, S-VIEW-333). */
+- (id)remainderValueForKey:(NSString *)key;
+- (void)setRemainderValue:(id)value forKey:(NSString *)key;
+
+@property (nonatomic, readonly, getter=isDirty) BOOL dirty;
+
+/* Writes what changed.  bars is the snapshot of the global bar flags
+ * written into the window record (S-VIEW-316). */
+- (void)saveWithBarSnapshot:(NSDictionary *)bars;
+
+/* The per-volume cache file that serves path. */
++ (NSString *)cacheFileForPath:(NSString *)path;
+/* The defaults key of a viewer of path (S-VIEW-333). */
++ (NSString *)defaultsKeyForPath:(NSString *)path spatial:(BOOL)spatial;
+
+@end

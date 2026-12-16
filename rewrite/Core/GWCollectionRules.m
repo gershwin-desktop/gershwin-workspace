@@ -1,0 +1,251 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWCollectionRules.h"
+#import "GWSort.h"
+
+#include <math.h>
+
+@implementation GWTypeSelect {
+  NSMutableString *_typed;
+  NSTimeInterval _last;
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil) {
+    _timeout = 1.0;
+    _typed = [NSMutableString string];
+  }
+  return self;
+}
+
+- (void)reset
+{
+  [_typed setString:@""];
+}
+
+- (NSUInteger)indexAfterTyping:(NSString *)characters
+                        atTime:(NSTimeInterval)time
+                       inNames:(NSArray *)names
+{
+  if ([characters length] == 0) {
+    return NSNotFound;
+  }
+  unichar first = [characters characterAtIndex:0];
+  if (first < 0x20 || first == 0x7f || (first >= 0xF700 && first <= 0xF8FF)) {
+    return NSNotFound;
+  }
+  if (time - _last > _timeout) {
+    [self reset];
+  }
+  /* A space opening a run is no text; Look Inside takes it (S-CORE-073). */
+  if ([_typed length] == 0 && first == ' ') {
+    return NSNotFound;
+  }
+  _last = time;
+  [_typed appendString:characters];
+  if ([names count] == 0) {
+    return NSNotFound;
+  }
+  NSUInteger index = 0;
+  for (NSString *name in names) {
+    if ([name length] >= [_typed length] &&
+        [name compare:_typed
+              options:NSCaseInsensitiveSearch
+                range:NSMakeRange(0, [_typed length])] == NSOrderedSame) {
+      return index;
+    }
+    index++;
+  }
+  index = 0;
+  for (NSString *name in names) {
+    if (GWCompareNames(name, _typed) == NSOrderedDescending) {
+      return index;
+    }
+    index++;
+  }
+  return [names count] - 1;
+}
+
+@end
+
+NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger direction)
+{
+  if (from >= [rects count]) {
+    return NSNotFound;
+  }
+  NSRect origin = [[rects objectAtIndex:from] rectValue];
+  BOOL horizontal = direction == 0 || direction == 1;
+  CGFloat sign = (direction == 1 || direction == 3) ? 1 : -1;
+  NSUInteger best = NSNotFound;
+  CGFloat bestScore = INFINITY;
+  NSUInteger index = 0;
+  for (NSValue *box in rects) {
+    NSRect r = [box rectValue];
+    if (index != from) {
+      CGFloat along =
+          horizontal ? (NSMidX(r) - NSMidX(origin)) * sign : (NSMidY(r) - NSMidY(origin)) * sign;
+      CGFloat across =
+          horizontal ? fabs(NSMidY(r) - NSMidY(origin)) : fabs(NSMidX(r) - NSMidX(origin));
+      BOOL inLine = horizontal ? (NSMinY(r) < NSMaxY(origin) && NSMaxY(r) > NSMinY(origin))
+                               : (NSMinX(r) < NSMaxX(origin) && NSMaxX(r) > NSMinX(origin));
+      if (along > 0.5) {
+        CGFloat score = INFINITY;
+        if (inLine) {
+          score = along + across * 0.01;
+        }
+        else if (across <= along) {
+          /* After every item in line, and the farther off course the worse. */
+          score = 1e6 + along + 2 * across;
+        }
+        if (score < bestScore) {
+          bestScore = score;
+          best = index;
+        }
+      }
+    }
+    index++;
+  }
+  return best;
+}
+
+@implementation GWIconGrid
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil) {
+    _cellWidth = 96;
+    _cellHeight = 96;
+    _margin = 8;
+    _width = 400;
+    _iconOffset = NSMakePoint(48, 36);
+  }
+  return self;
+}
+
+- (NSUInteger)columns
+{
+  return MAX((NSUInteger)1, (NSUInteger)floor((_width - 2 * _margin) / _cellWidth));
+}
+
+- (NSPoint)placeOfCell:(NSUInteger)index
+{
+  NSUInteger columns = [self columns];
+  return NSMakePoint(_margin + (index % columns) * _cellWidth + _iconOffset.x,
+                     _margin + (index / columns) * _cellHeight + _iconOffset.y);
+}
+
+- (NSUInteger)cellNearestPoint:(NSPoint)point
+{
+  NSUInteger columns = [self columns];
+  CGFloat column = round((point.x - _margin - _iconOffset.x) / _cellWidth);
+  CGFloat row = round((point.y - _margin - _iconOffset.y) / _cellHeight);
+  column = MIN(MAX(column, 0), (CGFloat)(columns - 1));
+  row = MAX(row, 0);
+  return (NSUInteger)row * columns + (NSUInteger)column;
+}
+
+- (NSArray *)placesForStoredPlaces:(NSArray *)stored
+{
+  NSUInteger count = [stored count];
+  NSMutableArray *places = [NSMutableArray arrayWithCapacity:count];
+  NSMutableIndexSet *occupied = [NSMutableIndexSet indexSet];
+  NSMutableSet *claimed = [NSMutableSet set];
+  for (NSUInteger i = 0; i < count; i++) {
+    id entry = [stored objectAtIndex:i];
+    NSValue *place = nil;
+    if (!_arranged && [entry isKindOfClass:[NSValue class]]) {
+      NSPoint p = [entry pointValue];
+      if (p.x >= 0 && p.y >= 0) {
+        NSUInteger cell = [self cellNearestPoint:p];
+        if (_snapToGrid) {
+          place = [NSValue valueWithPoint:[self placeOfCell:cell]];
+        }
+        else if (![claimed containsObject:entry]) {
+          [claimed addObject:entry];
+          place = entry;
+        }
+        if (place != nil) {
+          [occupied addIndex:cell];
+        }
+      }
+    }
+    [places addObject:place ?: (id)[NSNull null]];
+  }
+  NSUInteger next = 0;
+  for (NSUInteger i = 0; i < count; i++) {
+    if ([places objectAtIndex:i] != [NSNull null]) {
+      continue;
+    }
+    while ([occupied containsIndex:next]) {
+      next++;
+    }
+    [places replaceObjectAtIndex:i withObject:[NSValue valueWithPoint:[self placeOfCell:next]]];
+    next++;
+  }
+  return places;
+}
+
+@end
+
+NSString *GWSizeText(unsigned long long bytes)
+{
+  if (bytes < 1000) {
+    return bytes == 1 ? @"1 byte" : [NSString stringWithFormat:@"%llu bytes", bytes];
+  }
+  if (bytes < 1000000) {
+    return [NSString stringWithFormat:@"%.0f KB", ceil(bytes / 1000.0)];
+  }
+  NSArray *units = @[ @"MB", @"GB", @"TB", @"PB" ];
+  double value = bytes / 1e6;
+  NSUInteger unit = 0;
+  while (value >= 1000 && unit + 1 < [units count]) {
+    value /= 1000;
+    unit++;
+  }
+  double tenths = round(value * 10) / 10;
+  if (tenths < 10 && fmod(tenths, 1.0) != 0) {
+    return [NSString stringWithFormat:@"%.1f %@", tenths, [units objectAtIndex:unit]];
+  }
+  return [NSString stringWithFormat:@"%.0f %@", round(value), [units objectAtIndex:unit]];
+}
+
+NSString *GWItemCountText(NSUInteger count)
+{
+  if (count == 0) {
+    return @"Zero items";
+  }
+  return count == 1 ? @"1 item" : [NSString stringWithFormat:@"%lu items", (unsigned long)count];
+}
+
+NSString *GWDateText(NSDate *date, BOOL relative)
+{
+  if (date == nil) {
+    return @"--";
+  }
+  NSDateFormatter *time = [[NSDateFormatter alloc] init];
+  [time setDateStyle:NSDateFormatterNoStyle];
+  [time setTimeStyle:NSDateFormatterShortStyle];
+  if (relative) {
+    NSCalendar *calendar = [NSCalendar currentCalendar];
+    unsigned units = NSYearCalendarUnit | NSMonthCalendarUnit | NSDayCalendarUnit;
+    NSDate *today = [calendar dateFromComponents:[calendar components:units
+                                                             fromDate:[NSDate date]]];
+    NSTimeInterval since = [date timeIntervalSinceDate:today];
+    if (since >= 0 && since < 86400) {
+      return [NSString stringWithFormat:@"Today, %@", [time stringFromDate:date]];
+    }
+    if (since < 0 && since >= -86400) {
+      return [NSString stringWithFormat:@"Yesterday, %@", [time stringFromDate:date]];
+    }
+  }
+  NSDateFormatter *full = [[NSDateFormatter alloc] init];
+  [full setDateStyle:NSDateFormatterShortStyle];
+  [full setTimeStyle:NSDateFormatterShortStyle];
+  return [full stringFromDate:date];
+}

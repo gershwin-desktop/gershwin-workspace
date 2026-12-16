@@ -1,0 +1,61 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The view-independent rules of the item collection (Core.md 2.3, 2.4)
+ * and of the icon grid (Views.md 1.1, 1.2): pure functions over names and
+ * rectangles, so they are tested without a window. */
+
+#import <Foundation/Foundation.h>
+
+/* Type-ahead (S-CORE-072, S-CORE-073): the typed prefix lives for the
+ * timeout between keystrokes. */
+@interface GWTypeSelect : NSObject
+@property (nonatomic) NSTimeInterval timeout; /* 1.0 by default */
+/* The index in names (in name order) to select after typing characters
+ * at time, or NSNotFound when the keystroke is not text. */
+- (NSUInteger)indexAfterTyping:(NSString *)characters
+                        atTime:(NSTimeInterval)time
+                       inNames:(NSArray *)names;
+- (void)reset;
+@end
+
+/* Arrow keys in a free layout (S-CORE-065): the index of the nearest rect
+ * from rects[from] in direction (0 left, 1 right, 2 up, 3 down; y grows
+ * downward), or NSNotFound.  Rects in line come first, then those within
+ * 45 degrees of the arrow, the more off course the farther. */
+NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger direction);
+
+/* An icon grid (S-VIEW-001 to S-VIEW-006, S-VIEW-012 to S-VIEW-015,
+ * S-VIEW-032).  Coordinates are those of the store: origin top left, y
+ * down; a place is the icon centre. */
+@interface GWIconGrid : NSObject
+@property (nonatomic) CGFloat cellWidth;
+@property (nonatomic) CGFloat cellHeight;
+@property (nonatomic) CGFloat margin;
+/* Offset of the icon centre from the top left of its cell. */
+@property (nonatomic) NSPoint iconOffset;
+/* The width that is filled before a new row starts. */
+@property (nonatomic) CGFloat width;
+/* Cell centres instead of stored places (S-VIEW-013). */
+@property (nonatomic) BOOL snapToGrid;
+/* Every icon in reading order, stored places ignored (S-VIEW-015). */
+@property (nonatomic) BOOL arranged;
+
+/* The centre of cell index in reading order. */
+- (NSPoint)placeOfCell:(NSUInteger)index;
+/* The cell whose centre is nearest point. */
+- (NSUInteger)cellNearestPoint:(NSPoint)point;
+
+/* Places for count items in order; stored holds an NSValue (NSPoint) or
+ * NSNull per item.  Items without a usable place fill the free cells in
+ * reading order; of two items claiming one stored place only the first
+ * keeps it, unless snapping put them in one cell on purpose. */
+- (NSArray *)placesForStoredPlaces:(NSArray *)stored;
+@end
+
+/* Text for decoration (S-VIEW-121, S-VIEW-118, S-VIEW-008). */
+NSString *GWSizeText(unsigned long long bytes);
+NSString *GWItemCountText(NSUInteger count);
+NSString *GWDateText(NSDate *date, BOOL relative);

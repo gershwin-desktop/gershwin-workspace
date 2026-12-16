@@ -23,6 +23,9 @@ GWCore_HEADER_FILES = \
 	GWPollingChangeSource.h \
 	GWEventsChangeSource.h \
 	GWDSStore.h \
+	GWFolderViewState.h \
+	GWCollectionRules.h \
+	GWNavigationHistory.h \
 	GWOperation.h \
 	GWOperationQueue.h \
 	GWTrash.h \

@@ -1,0 +1,520 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWFolderViewState.h"
+#import "GWDSStore.h"
+#import "GWHiddenPolicy.h"
+
+#include <sys/stat.h>
+#include <unistd.h>
+
+NSString *const GWViewRecordWindow = @"bwsp";
+NSString *const GWViewRecordIcons = @"icvp";
+NSString *const GWViewRecordList = @"lsvp";
+static NSString *const ViewStyleCode = @"vstl";
+static NSString *const StoreName = @".DS_Store";
+static NSString *const LegacySettingsName = @".gwdir";
+
+/* The view style codes of vstl and the names the app uses. */
+static NSDictionary *ViewStyleNames(void)
+{
+  return @{ @"icnv" : @"icon", @"Nlsv" : @"list", @"clmv" : @"column", @"Flwv" : @"flow" };
+}
+
+/* The full key sets Finder writes, since Finder ignores a record that
+ * lacks a key it needs (S-VIEW-328). */
+static NSDictionary *DefaultRecord(NSString *code)
+{
+  if ([code isEqualToString:GWViewRecordWindow]) {
+    return @{
+      @"ShowPathbar" : @NO,
+      @"ShowSidebar" : @YES,
+      @"ShowStatusBar" : @NO,
+      @"ShowToolbar" : @YES,
+      @"SidebarWidth" : @192
+    };
+  }
+  if ([code isEqualToString:GWViewRecordIcons]) {
+    return @{
+      @"arrangeBy" : @"none",
+      @"backgroundColorBlue" : @1.0,
+      @"backgroundColorGreen" : @1.0,
+      @"backgroundColorRed" : @1.0,
+      @"backgroundType" : @0,
+      @"gridOffsetX" : @0.0,
+      @"gridOffsetY" : @0.0,
+      @"gridSpacing" : @54.0,
+      @"iconSize" : @64.0,
+      @"labelOnBottom" : @YES,
+      @"showIconPreview" : @YES,
+      @"showItemInfo" : @NO,
+      @"textSize" : @12.0,
+      @"viewOptionsVersion" : @0
+    };
+  }
+  NSDictionary * (^column)(int, int, BOOL, BOOL) = ^(int index, int width, BOOL visible, BOOL up) {
+    return
+        @{@"index" : @(index),
+          @"width" : @(width),
+          @"visible" : @(visible),
+          @"ascending" : @(up)};
+  };
+  return @{
+    @"calculateAllSizes" : @NO,
+    @"columns" : @{
+      @"name" : column(0, 300, YES, YES),
+      @"dateModified" : column(1, 181, YES, NO),
+      @"dateCreated" : column(2, 181, NO, NO),
+      @"size" : column(3, 97, YES, NO),
+      @"kind" : column(4, 115, YES, YES),
+      @"label" : column(5, 100, NO, YES),
+      @"version" : column(6, 75, NO, YES),
+      @"comments" : column(7, 300, NO, YES),
+      @"dateLastOpened" : column(8, 200, NO, NO)
+    },
+    @"iconSize" : @16.0,
+    @"showIconPreview" : @YES,
+    @"sortColumn" : @"name",
+    @"textSize" : @12.0,
+    @"useRelativeDates" : @NO,
+    @"viewOptionsVersion" : @0
+  };
+}
+
+static NSArray *RecordCodes(void)
+{
+  return @[ GWViewRecordWindow, GWViewRecordIcons, GWViewRecordList ];
+}
+
+static BOOL DirectoryIsWritable(NSString *path)
+{
+  return access([path fileSystemRepresentation], W_OK | X_OK) == 0;
+}
+
+@implementation GWFolderViewState {
+  NSUserDefaults *_defaults;
+  /* Per record code: the values as read (defaults below them) and the keys
+   * this object changed. */
+  NSMutableDictionary *_values;
+  NSMutableDictionary *_changedKeys;
+  BOOL _hadViewStyle;
+  BOOL _viewStyleChanged;
+  NSMutableDictionary *_positions;
+  BOOL _positionsChanged;
+  NSMutableDictionary *_remainder;
+  BOOL _remainderChanged;
+  BOOL _haveFrame;
+  BOOL _haveWindowRecord;
+  NSRect _frame;
+}
+
+@synthesize viewType = _viewType;
+
++ (NSString *)defaultsKeyForPath:(NSString *)path spatial:(BOOL)spatial
+{
+  return [(spatial ? @"spatial_viewer_at_" : @"viewer_at_") stringByAppendingString:path];
+}
+
++ (NSString *)cacheFileForPath:(NSString *)path
+{
+  struct stat st;
+  unsigned long long device =
+      stat([path fileSystemRepresentation], &st) == 0 ? (unsigned long long)st.st_dev : 0;
+  NSString *caches =
+      [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/com.apple.finder"];
+  return [caches
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"%llx%@", device, StoreName]];
+}
+
+/* A volume root and the home folder have no parent record and keep their
+ * own as "." in their own store (S-VIEW-325). */
+- (BOOL)keepsOwnRecord
+{
+  NSString *home = [[NSHomeDirectory() stringByStandardizingPath] stringByResolvingSymlinksInPath];
+  return [_path isEqualToString:@"/"] || [_path isEqualToString:home];
+}
+
+- (NSString *)recordStoreDirectory
+{
+  return [self keepsOwnRecord] ? _path : [_path stringByDeletingLastPathComponent];
+}
+
+- (NSString *)recordName
+{
+  return [self keepsOwnRecord] ? @"." : [_path lastPathComponent];
+}
+
+- (instancetype)initWithFolder:(NSString *)path
+                       spatial:(BOOL)spatial
+                      defaults:(NSUserDefaults *)defaults
+{
+  self = [super init];
+  if (self == nil) {
+    return nil;
+  }
+  _path = [[[path stringByStandardizingPath] stringByResolvingSymlinksInPath] copy];
+  _spatial = spatial;
+  _defaults = defaults ?: [NSUserDefaults standardUserDefaults];
+  _values = [NSMutableDictionary dictionary];
+  _changedKeys = [NSMutableDictionary dictionary];
+  for (NSString *code in RecordCodes()) {
+    [_values setObject:[DefaultRecord(code) mutableCopy] forKey:code];
+    [_changedKeys setObject:[NSMutableSet set] forKey:code];
+  }
+  [self readRecords];
+  [self readPositions];
+  NSDictionary *remainder =
+      [_defaults dictionaryForKey:[GWFolderViewState defaultsKeyForPath:_path spatial:spatial]];
+  _remainder = remainder != nil ? [remainder mutableCopy] : [NSMutableDictionary dictionary];
+  _hasStoredState = _hasStoredState || remainder != nil;
+  if (_viewType == nil) {
+    _viewType = [[_remainder objectForKey:@"viewtype"] copy];
+  }
+  [self migrateLegacySettings];
+  return self;
+}
+
+#pragma mark - Reading
+
+/* Takes the folder records found in store under name; answers whether
+ * there were any. */
+- (BOOL)takeRecordsFromStore:(GWDSStore *)store name:(NSString *)name
+{
+  BOOL found = NO;
+  for (NSString *code in RecordCodes()) {
+    NSDictionary *stored = [store plistForName:name code:code];
+    if (stored != nil) {
+      [[_values objectForKey:code] addEntriesFromDictionary:stored];
+      _haveWindowRecord = _haveWindowRecord || [code isEqualToString:GWViewRecordWindow];
+      found = YES;
+    }
+  }
+  NSString *style = [store typeCodeForName:name code:ViewStyleCode];
+  if (style != nil) {
+    _hadViewStyle = YES;
+    /* A style the views cannot show stays stored and reads as none
+     * (S-VIEW-018). */
+    _viewType = [[ViewStyleNames() objectForKey:style] copy];
+    found = YES;
+  }
+  return found;
+}
+
+- (void)readRecords
+{
+  NSString *name = [self recordName];
+  GWDSStore *store = [GWDSStore
+      storeAtPath:[[self recordStoreDirectory] stringByAppendingPathComponent:StoreName]];
+  BOOL found = [self takeRecordsFromStore:store name:name];
+  if (!found && ![self keepsOwnRecord]) {
+    /* The parent rule: the parent's record wins, a "." of the folder's own
+     * store is the fallback. */
+    GWDSStore *own = [GWDSStore storeAtPath:[_path stringByAppendingPathComponent:StoreName]];
+    found = [self takeRecordsFromStore:own name:@"."];
+  }
+  if (!found) {
+    GWDSStore *cache = [GWDSStore storeAtPath:[GWFolderViewState cacheFileForPath:_path]];
+    found = [self takeRecordsFromStore:cache name:_path];
+  }
+  _hasStoredState = found;
+  NSString *bounds = [[_values objectForKey:GWViewRecordWindow] objectForKey:@"WindowBounds"];
+  if ([bounds isKindOfClass:[NSString class]]) {
+    NSRect frame = NSRectFromString(bounds);
+    if (frame.size.width > 0 && frame.size.height > 0) {
+      _frame = frame;
+      _haveFrame = YES;
+    }
+  }
+}
+
+- (void)readPositions
+{
+  _positions = [NSMutableDictionary dictionary];
+  GWDSStore *store = [GWDSStore storeAtPath:[_path stringByAppendingPathComponent:StoreName]];
+  NSSet *children = [NSSet
+      setWithArray:[[NSFileManager defaultManager] contentsOfDirectoryAtPath:_path error:NULL]];
+  for (NSString *name in [store names]) {
+    NSPoint point;
+    /* Entries whose name is not a child are ghosts (S-VIEW-034). */
+    if ([children containsObject:name] && [store getIconLocation:&point forName:name]) {
+      [_positions setObject:[NSValue valueWithPoint:point] forKey:name];
+    }
+  }
+}
+
+/* A settings file of old Workspace versions fills what the records left
+ * open, once, and is deleted (S-VIEW-327). */
+- (void)migrateLegacySettings
+{
+  NSString *legacyPath = [_path stringByAppendingPathComponent:LegacySettingsName];
+  NSDictionary *legacy = [NSDictionary dictionaryWithContentsOfFile:legacyPath];
+  if (legacy == nil) {
+    return;
+  }
+  NSString *type = [[legacy objectForKey:@"viewtype"] description];
+  if (_viewType == nil && type != nil) {
+    NSDictionary *names = @{ @"Icon" : @"icon", @"List" : @"list", @"Browser" : @"column" };
+    NSString *mapped = [names objectForKey:type];
+    if (mapped != nil) {
+      [self setViewType:mapped];
+    }
+  }
+  id iconSize = [legacy objectForKey:@"iconsize"];
+  if (iconSize != nil && !_hasStoredState) {
+    [self setOption:@([iconSize doubleValue]) forKey:@"iconSize" ofRecord:GWViewRecordIcons];
+  }
+  [[NSFileManager defaultManager] removeItemAtPath:legacyPath error:NULL];
+}
+
+#pragma mark - Values
+
+- (BOOL)getWindowFrame:(NSRect *)frame
+{
+  if (_haveFrame) {
+    *frame = _frame;
+  }
+  return _haveFrame;
+}
+
+- (void)setWindowFrame:(NSRect)frame
+{
+  if (_haveFrame && NSEqualRects(frame, _frame)) {
+    return;
+  }
+  _frame = frame;
+  _haveFrame = YES;
+  [self setOption:NSStringFromRect(frame) forKey:@"WindowBounds" ofRecord:GWViewRecordWindow];
+}
+
+- (NSInteger)storedShowToolbar
+{
+  if (!_haveWindowRecord) {
+    return -1;
+  }
+  id value = [[_values objectForKey:GWViewRecordWindow] objectForKey:@"ShowToolbar"];
+  return value != nil ? (NSInteger)[value boolValue] : -1;
+}
+
+- (CGFloat)sidebarWidth
+{
+  return [[self option:@"SidebarWidth" ofRecord:GWViewRecordWindow] doubleValue];
+}
+
+- (void)setSidebarWidth:(CGFloat)width
+{
+  [self setOption:@((int)width) forKey:@"SidebarWidth" ofRecord:GWViewRecordWindow];
+}
+
+- (void)setViewType:(NSString *)viewType
+{
+  if ([viewType isEqualToString:_viewType]) {
+    return;
+  }
+  _viewType = [viewType copy];
+  /* vstl is written only where the folder already had one (S-VIEW-328);
+   * the choice itself is kept with the remainder. */
+  _viewStyleChanged = _hadViewStyle;
+  [self setRemainderValue:viewType forKey:@"viewtype"];
+}
+
+- (id)option:(NSString *)key ofRecord:(NSString *)code
+{
+  return [[_values objectForKey:code] objectForKey:key];
+}
+
+- (void)setOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
+{
+  NSMutableDictionary *values = [_values objectForKey:code];
+  if (values == nil || [[values objectForKey:key] isEqual:value]) {
+    return;
+  }
+  if (value != nil) {
+    [values setObject:value forKey:key];
+  }
+  else {
+    [values removeObjectForKey:key];
+  }
+  [[_changedKeys objectForKey:code] addObject:key];
+}
+
+- (NSDictionary *)iconPositions
+{
+  return [_positions copy];
+}
+
+- (void)setIconPositions:(NSDictionary *)positions
+{
+  if ([positions isEqualToDictionary:_positions]) {
+    return;
+  }
+  _positions = [positions mutableCopy];
+  _positionsChanged = YES;
+}
+
+- (id)remainderValueForKey:(NSString *)key
+{
+  return [_remainder objectForKey:key];
+}
+
+- (void)setRemainderValue:(id)value forKey:(NSString *)key
+{
+  if ([[_remainder objectForKey:key] isEqual:value]) {
+    return;
+  }
+  if (value != nil) {
+    [_remainder setObject:value forKey:key];
+  }
+  else {
+    [_remainder removeObjectForKey:key];
+  }
+  _remainderChanged = YES;
+}
+
+- (BOOL)recordsChanged
+{
+  for (NSString *code in RecordCodes()) {
+    if ([[_changedKeys objectForKey:code] count] > 0) {
+      return YES;
+    }
+  }
+  return _viewStyleChanged;
+}
+
+- (BOOL)isDirty
+{
+  return [self recordsChanged] || _positionsChanged || _remainderChanged;
+}
+
+#pragma mark - Saving
+
+/* Folds the changed records into store under name, over what it holds. */
+- (void)applyRecordsToStore:(GWDSStore *)store name:(NSString *)name bars:(NSDictionary *)bars
+{
+  for (NSString *code in RecordCodes()) {
+    NSSet *changed = [_changedKeys objectForKey:code];
+    if ([changed count] == 0) {
+      continue;
+    }
+    /* Defaults, then what is stored now, then ours (S-VIEW-328). */
+    NSMutableDictionary *record = [DefaultRecord(code) mutableCopy];
+    NSDictionary *stored = [store plistForName:name code:code];
+    if (stored != nil) {
+      [record addEntriesFromDictionary:stored];
+    }
+    NSDictionary *values = [_values objectForKey:code];
+    for (NSString *key in changed) {
+      id value = [values objectForKey:key];
+      if (value != nil && ![[record objectForKey:key] isEqual:value]) {
+        [record setObject:value forKey:key];
+      }
+    }
+    if ([code isEqualToString:GWViewRecordWindow]) {
+      if ([record objectForKey:@"WindowBounds"] == nil) {
+        /* A window record without a known frame is not written. */
+        continue;
+      }
+      [record addEntriesFromDictionary:bars];
+      [record setObject:@(!_spatial) forKey:@"ShowToolbar"];
+    }
+    [store setPlist:record forName:name code:code];
+  }
+  if (_viewStyleChanged) {
+    NSString *code = [[ViewStyleNames() allKeysForObject:_viewType] firstObject];
+    if (code != nil) {
+      [store setTypeCode:code forName:name code:ViewStyleCode];
+    }
+  }
+}
+
+- (BOOL)saveRecordsWithBars:(NSDictionary *)bars
+{
+  NSString *directory = [self recordStoreDirectory];
+  NSString *storePath = [directory stringByAppendingPathComponent:StoreName];
+  NSString *cachePath = [GWFolderViewState cacheFileForPath:_path];
+  if (DirectoryIsWritable(directory)) {
+    GWDSStore *store = [GWDSStore storeAtPath:storePath];
+    if (store != nil) {
+      [self applyRecordsToStore:store name:[self recordName] bars:bars];
+      if ([store writeToPath:storePath]) {
+        /* The cache held the record only while the store could not. */
+        GWDSStore *cache = [GWDSStore storeAtPath:cachePath];
+        if ([[cache names] containsObject:_path]) {
+          [cache removeRecordsForName:_path codes:nil];
+          [cache writeToPath:cachePath];
+        }
+        return YES;
+      }
+    }
+  }
+  [[NSFileManager defaultManager]
+            createDirectoryAtPath:[cachePath stringByDeletingLastPathComponent]
+      withIntermediateDirectories:YES
+                       attributes:nil
+                            error:NULL];
+  GWDSStore *cache = [GWDSStore storeAtPath:cachePath] ?: [[GWDSStore alloc] init];
+  [self applyRecordsToStore:cache name:_path bars:bars];
+  return [cache writeToPath:cachePath];
+}
+
+- (void)savePositions
+{
+  NSString *storePath = [_path stringByAppendingPathComponent:StoreName];
+  BOOL ownStore = DirectoryIsWritable(_path);
+  NSString *target = ownStore ? storePath : [GWFolderViewState cacheFileForPath:_path];
+  GWDSStore *store = [GWDSStore storeAtPath:target];
+  if (store == nil) {
+    return;
+  }
+  NSSet *children = [NSSet
+      setWithArray:[[NSFileManager defaultManager] contentsOfDirectoryAtPath:_path error:NULL]];
+  if (ownStore) {
+    /* The layout shown replaces every stored position, and entries of
+     * names that are gone are removed (S-VIEW-034, S-VIEW-035). */
+    for (NSString *name in [store names]) {
+      if ([store recordForName:name code:@"Iloc"] != nil &&
+          (![children containsObject:name] || [_positions objectForKey:name] == nil)) {
+        [store removeRecordsForName:name codes:[NSSet setWithObject:@"Iloc"]];
+      }
+    }
+  }
+  for (NSString *name in _positions) {
+    if ([children containsObject:name] && ![GWHiddenPolicy isAlwaysHiddenName:name]) {
+      [store setIconLocation:[[_positions objectForKey:name] pointValue] forName:name];
+    }
+  }
+  if (ownStore || ![store isEmpty]) {
+    [[NSFileManager defaultManager] createDirectoryAtPath:[target stringByDeletingLastPathComponent]
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    [store writeToPath:target];
+  }
+}
+
+- (void)saveWithBarSnapshot:(NSDictionary *)bars
+{
+  if ([self recordsChanged] && [self saveRecordsWithBars:bars ?: @{}]) {
+    for (NSString *code in RecordCodes()) {
+      [[_changedKeys objectForKey:code] removeAllObjects];
+    }
+    _hadViewStyle = _hadViewStyle || _viewStyleChanged;
+    _viewStyleChanged = NO;
+  }
+  if (_positionsChanged) {
+    [self savePositions];
+    _positionsChanged = NO;
+  }
+  if (_remainderChanged) {
+    /* The geometry lives in the records, never here (Q-C-0083). */
+    [_remainder removeObjectForKey:@"geometry"];
+    [_remainder removeObjectForKey:@"frame"];
+    [_defaults setObject:[_remainder copy]
+                  forKey:[GWFolderViewState defaultsKeyForPath:_path spatial:_spatial]];
+    [_defaults synchronize];
+    _remainderChanged = NO;
+  }
+}
+
+@end
