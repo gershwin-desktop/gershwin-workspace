@@ -1,0 +1,51 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The Trash flight (S-OPS-409, S-PLAT-312): after a Move to Trash has
+ * started, the icons of the items fly from where they are shown to the
+ * Dock's Trash icon, in a borderless window above all others that is
+ * shaped to the icons on every frame and never takes a click.  The curve
+ * is GWTrashFlightPath's; the position comes from the time elapsed. */
+
+#import "GWLayoutHost.h"
+#import <AppKit/AppKit.h>
+
+@class GWItemCollectionController;
+
+/* Where icons fly from. */
+@protocol GWTrashFlightSource <NSObject>
+/* Screen rectangles (NSValue) of the icons it shows of paths, by path;
+ * asked once per flight for the whole set. */
+- (NSDictionary *)flightRectsForPaths:(NSArray *)paths;
+/* Hides the icons of paths, or shows them again for nil.  Only icon views
+ * hide: list rows and browser cells keep their item until the change
+ * notice removes it. */
+- (void)setFlyingPaths:(NSSet *)paths;
+@end
+
+/* What a viewer window and the desktop offer to be a source. */
+@protocol GWTrashFlightWindow <NSObject>
+- (NSWindow *)window;
+- (GWItemCollectionController *)collection;
+- (id<GWLayoutView>)layout;
+- (NSRect)screenRectOfPart:(GWItemPart)part forItem:(GWItem *)item;
+- (BOOL)itemIsVisible:(GWItem *)item;
+@end
+
+/* A source over such a window; one that is not on screen shows nothing,
+ * its rectangles would be stale. */
+id<GWTrashFlightSource> GWTrashFlightSourceForWindow(id<GWTrashFlightWindow> window);
+
+/* Each path flies from the first source in order that shows it, and from
+ * that one only: pairs of source and its rectangles, sources that show
+ * none left out. */
+NSArray *GWTrashFlightPlan(NSArray *sources, NSArray *paths);
+
+@interface GWTrashFlight : NSObject
+/* Flies the icons of paths to target (screen coordinates).  Nothing plays
+ * without a target, without a visible icon, or with reduced motion; every
+ * icon hidden is shown again at the end. */
++ (void)flyPaths:(NSArray *)paths fromSources:(NSArray *)sources toRect:(NSRect)target;
+@end

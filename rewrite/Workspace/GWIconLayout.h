@@ -45,6 +45,12 @@
 @property (nonatomic) BOOL snapToGrid;
 /* Icons kept in the folder's order, stored places ignored (S-VIEW-015). */
 @property (nonatomic) BOOL arranged;
+/* (T-036) Pictures of content rather than type icons (S-PREF-301,
+ * S-VIEW-009). */
+@property (nonatomic) BOOL showsIconPreview;
+/* (T-036) Items flying to the Trash: icon and name are not drawn
+ * (S-OPS-409). */
+@property (nonatomic, copy) NSSet *flyingPaths;
 
 /* Stored places by item name. */
 @property (nonatomic, copy) NSDictionary *storedPlaces;

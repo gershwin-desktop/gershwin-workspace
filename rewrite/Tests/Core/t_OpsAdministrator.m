@@ -1,0 +1,207 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* Operations on items the user may not change (S-OPS-012 to S-OPS-014).
+ * The administrator side is this test tool itself, started without any
+ * elevation on files in a temporary folder: it never runs as root on
+ * system files.  Run as root, the tool first becomes nobody, since root may
+ * change everything and the scan would find nothing. */
+
+#import "GWAdministrator.h"
+#import "GWPrivilegedChannel.h"
+#import "OpsTestSupport.h"
+#import "Testing.h"
+#include <pwd.h>
+#include <unistd.h>
+
+@interface AuthDelegate : ScriptedDelegate
+@property (nonatomic) BOOL authenticate;
+@property (nonatomic, copy) NSString *askedPath;
+@end
+
+@implementation AuthDelegate
+@synthesize authenticate, askedPath;
+- (void)operation:(GWOperation *)operation
+    authenticateForPath:(NSString *)path
+                  reply:(void (^)(BOOL))reply
+{
+  self.askedPath = path;
+  reply(authenticate);
+}
+@end
+
+/* The other side for the S-OPS-013 checks: ready, then gone. */
+static int ReadyThenGone(BOOL says)
+{
+  GWPrivilegedWriteAll(STDOUT_FILENO, GWPrivilegedEncodeMessage(@[ GWPrivilegedReady ]));
+  if (says) {
+    fprintf(stderr, "the disk caught fire\n");
+  }
+  return 2;
+}
+
+static GWOperation *RunAs(GWOperationQueue *queue, GWOperationRequest *request,
+                          id<GWOperationDelegate> delegate)
+{
+  request.asAdministrator = YES;
+  return RunRequest(queue, request, delegate, NULL);
+}
+
+static GWOperationRequest *Req(GWOperationKind kind, NSString *s, NSString *d, NSArray *names)
+{
+  return [GWOperationRequest requestWithKind:kind source:s destination:d names:names];
+}
+
+int main(int argc, char **argv)
+{
+  if (argc == 2 && strcmp(argv[1], GWFileOperationHelperFlag) == 0) {
+    return GWAdministratorMain();
+  }
+  if (argc == 2 && strncmp(argv[1], "--ready-then-", 13) == 0) {
+    return ReadyThenGone(strcmp(argv[1], "--ready-then-fail") == 0);
+  }
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  char self[PATH_MAX];
+  realpath(argv[0], self);
+  NSString *tool = [NSString stringWithUTF8String:self];
+  /* Not the temporary folder of the user, which may be closed to others. */
+  char pattern[] = "/tmp/gwadmin-XXXXXX";
+  NSString *root = [NSString stringWithUTF8String:mkdtemp(pattern)];
+  if (geteuid() == 0) {
+    struct passwd *nobody = getpwnam("nobody");
+    chown([root fileSystemRepresentation], nobody -> pw_uid, nobody -> pw_gid);
+    if (setgid(nobody->pw_gid) != 0 || setuid(nobody->pw_uid) != 0) {
+      return 1;
+    }
+  }
+  NSString *src = P(root, @"src");
+  NSString *dst = P(root, @"dst");
+  NSString *locked = P(root, @"locked");
+  MakeFolder(root, @"src");
+  MakeFolder(root, @"dst");
+  MakeFolder(root, @"locked");
+  WriteText(P(src, @"a.txt"), @"a");
+  WriteText(P(src, @"b.txt"), @"b");
+  MakeFolder(src, @"f");
+  WriteText(P(P(src, @"f"), @"inner.txt"), @"inner");
+  MakeFolder(src, @"tree");
+  MakeFolder(P(src, @"tree"), @"fixed");
+  WriteText(P(P(P(src, @"tree"), @"fixed"), @"x.txt"), @"x");
+  chmod([P(P(src, @"tree"), @"fixed") fileSystemRepresentation], 0555);
+  WriteText(P(locked, @"c.txt"), @"c");
+  chmod([locked fileSystemRepresentation], 0555);
+  GWOperationQueue *queue = MakeQueue(root);
+  queue.administratorCommand = @[ tool, [NSString stringWithUTF8String:GWFileOperationHelperFlag] ];
+  ScriptedDelegate *delegate = [[ScriptedDelegate new] autorelease];
+  GWOperation *op = nil;
+
+  START_SET("the channel (S-OPS-014)")
+  NSMutableData *buffer = [NSMutableData dataWithData:GWPrivilegedEncodeMessage(@[ @"a" ])];
+  NSData *second = GWPrivilegedEncodeMessage(@[ @"b", @"line\nwith\x01 control" ]);
+  [buffer appendData:[second subdataWithRange:NSMakeRange(0, 6)]];
+  BOOL malformed = YES;
+  NSArray *taken = GWPrivilegedTakeMessages(buffer, &malformed);
+  PASS([taken count] == 1 && !malformed && [buffer length] == 6,
+       "a message cut short waits for the rest")
+  [buffer appendData:[second subdataWithRange:NSMakeRange(6, [second length] - 6)]];
+  taken = GWPrivilegedTakeMessages(buffer, &malformed);
+  PASS([[[taken firstObject] lastObject] isEqual:@"line\nwith\x01 control"],
+       "names with control characters arrive whole")
+  unsigned char junk[] = { 0, 0, 0, 3, 'a', 'b', 'c' };
+  [buffer appendBytes:junk length:sizeof(junk)];
+  taken = GWPrivilegedTakeMessages(buffer, &malformed);
+  PASS([taken count] == 0 && malformed, "a malformed message stops the reading")
+  END_SET("the channel (S-OPS-014)")
+
+  START_SET("the permission scan (S-OPS-012)")
+  PASS(GWPathNeedingAdministrator(Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), queue.trash) ==
+           nil,
+       "nothing to ask when the user may do it all")
+  PASS([GWPathNeedingAdministrator(Req(GWOperationKindCopy, src, locked, @[ @"a.txt" ]),
+                                   queue.trash) isEqual:locked],
+       "a destination the user may not add to")
+  PASS([GWPathNeedingAdministrator(Req(GWOperationKindTrash, locked, nil, @[ @"c.txt" ]),
+                                   queue.trash) isEqual:locked],
+       "a source folder the user may not take from")
+  PASS([GWPathNeedingAdministrator(Req(GWOperationKindDelete, src, src, @[ @"tree" ]), queue.trash)
+           isEqual:P(P(src, @"tree"), @"fixed")],
+       "a delete looks through the whole tree")
+  PASS(GWPathNeedingAdministrator(Req(GWOperationKindTrash, src, nil, @[ @"tree" ]), queue.trash) ==
+           nil,
+       "a move on one volume does not need the tree")
+  END_SET("the permission scan (S-OPS-012)")
+
+  START_SET("the question (S-OPS-012)")
+  AuthDelegate *refuser = [[AuthDelegate new] autorelease];
+  op = RunRequest(queue, Req(GWOperationKindTrash, locked, nil, @[ @"c.txt" ]), refuser, NULL);
+  PASS([refuser.askedPath isEqual:locked], "the user is asked, naming the folder")
+  PASS(op.state == GWOperationStateDone && refuser.startCount == 0 && Exists(P(locked, @"c.txt")),
+       "Cancel ends the operation with nothing done")
+  AuthDelegate *granter = [[AuthDelegate new] autorelease];
+  granter.authenticate = YES;
+  op = RunRequest(queue, Req(GWOperationKindTrash, locked, nil, @[ @"c.txt" ]), granter, NULL);
+  PASS(granter.askedPath != nil && [granter.errors count] == 1,
+       "Authenticate runs it on the other side, whose item errors come back")
+  PASS([op.skippedPaths isEqual:@[ P(locked, @"c.txt") ]] && Exists(P(locked, @"c.txt")),
+       "and what it skipped")
+  ScriptedDelegate *headless = [[ScriptedDelegate new] autorelease];
+  op = RunRequest(queue, Req(GWOperationKindTrash, locked, nil, @[ @"c.txt" ]), headless, NULL);
+  PASS(op.state == GWOperationStateDone && [op.skippedPaths count] == 1,
+       "a caller that cannot ask runs it as the user")
+  END_SET("the question (S-OPS-012)")
+
+  START_SET("the run on the other side")
+  op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt", @"f" ]), delegate);
+  PASS(op.state == GWOperationStateDone && delegate.finishCount == 1 &&
+           [ReadText(P(P(dst, @"f"), @"inner.txt")) isEqual:@"inner"],
+       "a copy runs there to its end")
+  PASS([op.completedItems count] == 2 &&
+           [[[op.completedItems lastObject] toPath] isEqual:P(dst, @"f")] &&
+           [[op.completedItems lastObject] identity] != nil,
+       "its items come back with their identities")
+  PASS([[op.status objectForKey:GWOperationProgressKey] doubleValue] == 1,
+       "the progress ends complete")
+  [delegate.conflictAnswers addObject:Answer(GWConflictChoiceKeepBoth, NO)];
+  op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
+  PASS([delegate.conflicts count] == 1 &&
+           [(GWOperationConflict *)[delegate.conflicts firstObject] type] == GWConflictTypeFiles &&
+           Exists(P(dst, @"a copy.txt")),
+       "a name clash is asked here and answered there")
+  op = RunAs(queue, Req(GWOperationKindTrash, src, nil, @[ @"b.txt" ]), delegate);
+  PASS(Exists(P(queue.trash.path, @"b.txt")) &&
+           [[queue.trash originalPathForName:@"b.txt"] isEqual:P(src, @"b.txt")],
+       "a trash records its origins on this side")
+  NSString *link = P(root, @"link");
+  symlink([src fileSystemRepresentation], [link fileSystemRepresentation]);
+  MakeFolder(root, @"dst2");
+  op = RunAs(queue, Req(GWOperationKindCopy, link, P(root, @"dst2"), @[ @"f" ]), delegate);
+  PASS([[[op.completedItems firstObject] fromPath] isEqual:P(link, @"f")],
+       "paths come back as the request named them")
+  END_SET("the run on the other side")
+
+  START_SET("an administrator run that ends early (S-OPS-013)")
+  queue.administratorCommand = @[ @"/bin/sh", @"-c", @"echo 'no password' >&2; exit 1" ];
+  op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
+  PASS(op.state == GWOperationStateFailed &&
+           [op.error code] == GWOperationErrorAdministratorRefused,
+       "a refused password ends it as refused")
+  queue.administratorCommand = @[ tool, @"--ready-then-fail" ];
+  op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
+  PASS([op.error code] == GWOperationErrorAdministratorEnded &&
+           [[op.error localizedDescription] isEqual:@"the disk caught fire"],
+       "a side that ended early reports what it wrote")
+  queue.administratorCommand = @[ tool, @"--ready-then-quit" ];
+  op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
+  PASS([[op.error localizedDescription]
+           isEqual:@"The operation as administrator ended unexpectedly."],
+       "or says that it ended unexpectedly")
+  END_SET("an administrator run that ends early (S-OPS-013)")
+
+  chmod([locked fileSystemRepresentation], 0755);
+  chmod([P(P(src, @"tree"), @"fixed") fileSystemRepresentation], 0755);
+  RemoveFolder(root);
+  [pool release];
+  return 0;
+}

@@ -34,3 +34,5 @@
 #import <GWCore/GWListSupport.h>
 /* Removable and network destinations (T-035). */
 #import <GWCore/GWDestination.h>
+/* Operations as the administrator (T-036). */
+#import <GWCore/GWAdministrator.h>

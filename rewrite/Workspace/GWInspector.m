@@ -144,13 +144,7 @@ static const CGFloat CascadeStep = 22;
          setLocked:(BOOL)locked
             ofPath:(NSString *)path
 {
-  NSString *sudo = nil;
-  for (NSString *candidate in @[ @"/usr/bin/sudo", @"/usr/sbin/sudo", @"/usr/local/bin/sudo" ]) {
-    if ([[NSFileManager defaultManager] isExecutableFileAtPath:candidate]) {
-      sudo = candidate;
-      break;
-    }
-  }
+  NSString *sudo = GWElevationToolPath(); /* (T-036) shared lookup */
   NSString *binary = [[NSBundle mainBundle] executablePath];
   if (sudo == nil || binary == nil) {
     [controller reportFailure:@"Locking this item needs administrator rights."];

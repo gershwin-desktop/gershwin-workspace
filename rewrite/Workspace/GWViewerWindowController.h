@@ -105,4 +105,7 @@ extern NSString *const GWViewTypeFlow;
 - (BOOL)validateMenuItem:(NSMenuItem *)item;
 /* Shows a saved search in this window and runs it (S-SRCH-007). */
 - (void)showSavedSearch:(GWSearchSpec *)spec title:(NSString *)title;
+/* (T-036) The saved search file shown, so opening it again brings this
+ * window to the front (S-SRCH-007); nil once the search is left. */
+@property (nonatomic, copy) NSString *savedSearchPath;
 @end

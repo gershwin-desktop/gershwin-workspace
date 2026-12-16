@@ -1,0 +1,101 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* Which view each icon of a Trash flight leaves from (S-OPS-409,
+ * S-PLAT-312): every path flies once, from the first view that shows it,
+ * and a flight with no target or with reduced motion hides nothing. */
+
+#include "GWTrashFlight.m"
+#include "GWTrashFlightPath.m"
+#import "Testing.h"
+
+/* The flight's pictures and motion setting come from the application;
+ * these tests look at the plan only. */
+NSImage *GWIconForItem(GWItem *item, CGFloat size)
+{
+  return nil;
+}
+
+static BOOL reducedMotion;
+
+BOOL GWReducedMotion(void)
+{
+  return reducedMotion;
+}
+
+/* A view that shows some paths at fixed rectangles. */
+@interface FakeSource : NSObject <GWTrashFlightSource>
+@property (nonatomic, copy) NSDictionary *shown;
+@property (nonatomic) NSUInteger asked;
+@property (nonatomic, copy) NSSet *flying;
+@property (nonatomic) BOOL toldFlying;
+@end
+
+@implementation FakeSource
+@synthesize shown, asked, flying, toldFlying;
+
+- (NSDictionary *)flightRectsForPaths:(NSArray *)paths
+{
+  asked++;
+  NSMutableDictionary *rects = [NSMutableDictionary dictionary];
+  for (NSString *path in paths) {
+    if ([shown objectForKey:path] != nil) {
+      [rects setObject:[shown objectForKey:path] forKey:path];
+    }
+  }
+  return rects;
+}
+
+- (void)setFlyingPaths:(NSSet *)paths
+{
+  self.toldFlying = YES;
+  self.flying = paths;
+}
+@end
+
+static FakeSource *Source(NSArray *paths)
+{
+  FakeSource *source = [[FakeSource new] autorelease];
+  NSMutableDictionary *shown = [NSMutableDictionary dictionary];
+  for (NSString *path in paths) {
+    [shown setObject:[NSValue valueWithRect:NSMakeRect(10, 10, 48, 48)] forKey:path];
+  }
+  source.shown = shown;
+  return source;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  FakeSource *key = Source(@[ @"/a", @"/b" ]);
+  FakeSource *other = Source(@[ @"/b", @"/c" ]);
+  FakeSource *desktop = Source(@[ @"/d" ]);
+  NSArray *plan = nil;
+
+  START_SET("the plan")
+  plan = GWTrashFlightPlan(@[ key, other, desktop ], @[ @"/a", @"/b", @"/c" ]);
+  PASS([plan count] == 2, "views that show none of the paths are left out")
+  PASS([[plan objectAtIndex:0] objectAtIndex:0] == key &&
+           [[[[plan objectAtIndex:0] objectAtIndex:1] allKeys] count] == 2,
+       "the first view flies every path it shows")
+  PASS([[[[plan objectAtIndex:1] objectAtIndex:1] allKeys] isEqual:@[ @"/c" ]],
+       "a later view flies only what is left, so no icon flies twice")
+  PASS(key.asked == 1 && other.asked == 1 && desktop.asked == 0,
+       "each view is asked once, and none once every path has a view")
+  plan = GWTrashFlightPlan(@[ desktop ], @[ @"/x" ]);
+  PASS([plan count] == 0, "a path no view shows does not fly")
+  END_SET("the plan")
+
+  START_SET("no flight")
+  [GWTrashFlight flyPaths:@[ @"/d" ] fromSources:@[ desktop ] toRect:NSZeroRect];
+  PASS(!desktop.toldFlying, "without a Trash on screen nothing is hidden")
+  reducedMotion = YES;
+  [GWTrashFlight flyPaths:@[ @"/d" ] fromSources:@[ desktop ] toRect:NSMakeRect(500, 0, 48, 48)];
+  PASS(!desktop.toldFlying, "with reduced motion nothing is hidden")
+  END_SET("no flight")
+
+  [pool release];
+  return 0;
+}

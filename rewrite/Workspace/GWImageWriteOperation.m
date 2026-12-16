@@ -337,16 +337,6 @@ static const double VerifyShare = 0.05;
   return [paths count] == 1 && GWIsDiskImagePath([paths firstObject]);
 }
 
-static NSString *ElevationTool(void)
-{
-  for (NSString *path in @[ @"/usr/bin/sudo", @"/usr/local/bin/sudo", @"/bin/sudo" ]) {
-    if ([[NSFileManager defaultManager] isExecutableFileAtPath:path]) {
-      return path;
-    }
-  }
-  return nil;
-}
-
 /* S-ISO-101: the disk and whether to verify; nil when cancelled. */
 + (GWDisk *)chooseDiskFrom:(NSArray *)disks forImage:(NSString *)name verify:(BOOL *)verify
 {
@@ -406,7 +396,7 @@ static NSString *ElevationTool(void)
   NSMutableArray *usable = [NSMutableArray array];
   NSMutableString *refused = [NSMutableString string];
   NSString *helper = [[NSBundle mainBundle] pathForResource:@"gwimagewrite" ofType:nil];
-  NSString *elevator = ElevationTool();
+  NSString *elevator = GWElevationToolPath(); /* (T-036) shared lookup */
   NSString *volumeNames, *message = nil;
   NSAlert *alert;
   GWDisk *disk;
@@ -488,7 +478,7 @@ static NSString *ElevationTool(void)
   unsigned long long size = [[[NSFileManager defaultManager] attributesOfItemAtPath:path
                                                                               error:NULL] fileSize];
   NSString *helper = [[NSBundle mainBundle] pathForResource:@"gwimagewrite" ofType:nil];
-  NSString *elevator = ElevationTool();
+  NSString *elevator = GWElevationToolPath();
   /* Q-C-0193: a refused drop says why.  Panels are queued: the drop runs
    * from the run loop, after the drag. */
   NSString *refusal = [disk refusalForImageSize:size];

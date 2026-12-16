@@ -73,7 +73,14 @@ static NSArray *AllLiveModels(void)
   BOOL _flushScheduled;
   BOOL _vanished;
   NSMutableDictionary *_expectedPositions;
+  /* (T-036) Listings read off the main thread carry the generation they
+   * were started in; any later listing makes them stale (S-CORE-047). */
+  NSUInteger _generation;
+  NSMutableSet *_hintsInFlight;
 }
+
+/* Listings still being read; touched on the main thread only. */
+static NSUInteger LoadsInFlight;
 
 @synthesize items = _items;
 
@@ -176,7 +183,7 @@ static NSArray *AllLiveModels(void)
   if ([[self liveObservers] count] == 0) {
     _keepAlive = self;
     /* Nobody was told about changes meanwhile: catch up before anyone listens. */
-    [self reloadWithHints:nil];
+    [self listNow];
     [self startWatching];
   }
   [_observers addObject:observer];
@@ -246,19 +253,58 @@ static NSArray *AllLiveModels(void)
   }
 }
 
+/* (T-036) A watcher's report is read off the main thread, so a folder of
+ * tens of thousands of entries leaves the window usable (S-CORE-047).  The
+ * hints wait in _hintsInFlight until a listing that is not stale lands. */
 - (void)flushPending
 {
-  NSSet *hints = _pendingNames ?: [NSSet set];
+  if (_hintsInFlight == nil) {
+    _hintsInFlight = [NSMutableSet set];
+  }
+  [_hintsInFlight unionSet:_pendingNames ?: [NSSet set]];
   _pendingNames = nil;
   _flushScheduled = NO;
-  [self reloadWithHints:hints];
+  if (_vanished) {
+    return;
+  }
+  _generation++;
+  LoadsInFlight++;
+  [NSThread detachNewThreadSelector:@selector(listInBackground:)
+                           toTarget:self
+                         withObject:@[ _path, @(_generation) ]];
+}
+
+- (void)listInBackground:(NSArray *)job
+{
+  @autoreleasepool {
+    NSString *path = [job objectAtIndex:0];
+    NSArray *entries = [GWFolderListing itemsInFolder:path];
+    NSArray *result = @[
+      [job objectAtIndex:1], entries ?: [NSNull null], [GWFolderListing hiddenNamesInFolder:path]
+    ];
+    [self performSelectorOnMainThread:@selector(finishListing:) withObject:result waitUntilDone:NO];
+  }
+}
+
+- (void)finishListing:(NSArray *)result
+{
+  LoadsInFlight--;
+  if ([[result objectAtIndex:0] unsignedIntegerValue] != _generation || _vanished) {
+    return;
+  }
+  [self applyEntries:[result objectAtIndex:1] hiddenNames:[result objectAtIndex:2]];
+}
+
++ (BOOL)isLoading
+{
+  return LoadsInFlight > 0;
 }
 
 #pragma mark - Reading the folder
 
 - (void)reload
 {
-  [self reloadWithHints:nil];
+  [self listNow];
 }
 
 - (void)loadSilently
@@ -296,19 +342,31 @@ static NSArray *AllLiveModels(void)
   _itemsByName = names;
 }
 
-/* hints are names the source said changed; they count as changed even if
+/* Reads the folder on the main thread.  Hints waiting for a listing in
+ * flight are names the source said changed; they count as changed even if
  * nothing visible differs. */
-- (void)reloadWithHints:(NSSet *)hints
+- (void)listNow
 {
   if (_vanished) {
     return;
   }
+  /* (T-036) A listing read now makes one still in flight stale. */
+  _generation++;
   NSArray *entries = [GWFolderListing itemsInFolder:_path];
-  if (entries == nil) {
+  [self applyEntries:entries ?: (id)[NSNull null]
+         hiddenNames:[GWFolderListing hiddenNamesInFolder:_path]];
+}
+
+/* entries is NSNull when the folder could not be read. */
+- (void)applyEntries:(id)entries hiddenNames:(NSSet *)hiddenNames
+{
+  NSSet *hints = [_hintsInFlight copy];
+  _hintsInFlight = nil;
+  if (entries == [NSNull null]) {
     [self folderUnreadable];
     return;
   }
-  _folderHiddenNames = [GWFolderListing hiddenNamesInFolder:_path];
+  _folderHiddenNames = hiddenNames;
   _entries = entries;
   [self publishDifferenceWithHints:hints];
 }

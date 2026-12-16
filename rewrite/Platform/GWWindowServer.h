@@ -140,6 +140,11 @@ typedef struct {
  * empty rect removes the shape. */
 - (BOOL)setInputRect:(NSRect)rect forWindow:(GWWindowID)window;
 
+/* (T-036) S-PLAT-312: the visible region of window, NSValue rects in
+ * pixels from its top left; the window never takes the pointer.  Called
+ * before the first display and again on each change. */
+- (BOOL)setShapeRects:(NSArray *)rects forWindow:(GWWindowID)window;
+
 /* S-PLAT-103, S-PLAT-104: reserves barRect at edge with both strut
  * properties; an empty barRect releases the edge. */
 - (BOOL)reserveRect:(NSRect)barRect atEdge:(GWScreenEdge)edge forWindow:(GWWindowID)window;

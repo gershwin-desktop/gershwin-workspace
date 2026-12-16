@@ -18,8 +18,13 @@ static const CGFloat DragThreshold = 3;
 
 NSImage *GWIconForItem(GWItem *item, CGFloat size)
 {
+  return GWIconForItemShowingPreview(item, size, YES);
+}
+
+NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
+{
   /* A picture's own content, once it is ready (S-LOOK-400). */
-  NSImage *thumbnail = GWThumbnailForItem(item, size);
+  NSImage *thumbnail = preview ? GWThumbnailForItem(item, size) : nil;
   if (thumbnail != nil) {
     return thumbnail;
   }
@@ -129,6 +134,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     _iconSize = 64;
     _textSize = 12;
     _gridSpacing = 54;
+    _showsIconPreview = YES;
     _storedPlaces = @{};
     _places = [NSMutableDictionary dictionary];
     _plates = [NSMutableDictionary dictionary];
@@ -418,6 +424,20 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   [self scrollRectToVisible:NSInsetRect([self rectOfPart:GWItemPartWhole forItem:item], -4, -4)];
 }
 
+- (void)setFlyingPaths:(NSSet *)paths
+{
+  _flyingPaths = [paths copy];
+  [self setNeedsDisplay:YES];
+}
+
+- (void)setShowsIconPreview:(BOOL)preview
+{
+  if (preview != _showsIconPreview) {
+    _showsIconPreview = preview;
+    [self setNeedsDisplay:YES];
+  }
+}
+
 - (void)setBandRect:(NSRect)band
 {
   _band = band;
@@ -447,7 +467,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   }
   for (GWItem *item in _items) {
     NSRect whole = [self rectOfPart:GWItemPartWhole forItem:item];
-    if (!NSIntersectsRect(whole, dirty)) {
+    if (!NSIntersectsRect(whole, dirty) || [_flyingPaths containsObject:item.path]) {
       continue;
     }
     BOOL selected = [_collection isSelected:item];
@@ -458,10 +478,11 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
       [[NSColor colorWithCalibratedWhite:0 alpha:0.15] set];
       NSRectFillUsingOperation(NSInsetRect(icon, -3, -3), NSCompositeSourceOver);
     }
-    [GWIconForItem(item, _iconSize) drawInRect:icon
-                                      fromRect:NSZeroRect
-                                     operation:NSCompositeSourceOver
-                                      fraction:fraction];
+    [GWIconForItemShowingPreview(item, _iconSize, _showsIconPreview)
+        drawInRect:icon
+          fromRect:NSZeroRect
+         operation:NSCompositeSourceOver
+          fraction:fraction];
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                 inIconRect:icon
                                                    flipped:[self isFlipped]];

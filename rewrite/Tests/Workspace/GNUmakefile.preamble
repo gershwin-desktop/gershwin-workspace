@@ -17,3 +17,11 @@ include ../../LocalHeaders.make
 # Xvfb with the Platform tests' helper.
 ADDITIONAL_TOOL_LIBS += $(shell pkg-config --libs x11 2>/dev/null)
 ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags x11 2>/dev/null)
+
+# (T-036) The Trash flight names items and shapes its window, so its test
+# links the tree's Core and Platform.
+ADDITIONAL_LIB_DIRS += -L../../Core/GWCore.framework/Versions/1 \
+  -L../../Platform/GWPlatform.framework/Versions/1
+ADDITIONAL_TOOL_LIBS += -lGWCore -lGWPlatform
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Core/GWCore.framework/Versions/1 \
+  -Wl,-rpath,$(CURDIR)/../../Platform/GWPlatform.framework/Versions/1

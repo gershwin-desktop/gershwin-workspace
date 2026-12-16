@@ -151,6 +151,9 @@ static NSString *RecordTitle(NSString *prefix, GWUndoRecord *record)
   self = [super init];
   if (self != nil) {
     _queue = [GWOperationQueue sharedQueue];
+    /* (T-036) The application's own binary is the administrator side
+     * (S-OPS-012). */
+    _queue.administratorCommand = GWAdministratorCommand([[NSBundle mainBundle] executablePath]);
     _completions = [NSMapTable strongToStrongObjectsMapTable];
     _quiet = [NSHashTable weakObjectsHashTable];
   }
@@ -858,6 +861,23 @@ static NSString *ProtocolState(GWOperationState state)
                            }];
 }
 
+/* (T-036) S-OPS-012: one alert for the whole operation. */
+- (void)operation:(GWOperation *)operation
+    authenticateForPath:(NSString *)path
+                  reply:(void (^)(BOOL authenticate))reply
+{
+  void (^answer)(BOOL) = [reply copy];
+  [GWOperationsQuestion
+         askTitle:[NSString stringWithFormat:@"You don't have permission to change %@.",
+                                             Quoted([path lastPathComponent])]
+             text:@"To go on, authenticate as an administrator."
+          buttons:@[ @"Authenticate", @"Cancel" ]
+      cancelIndex:1
+            reply:^(NSUInteger index) {
+              answer(index == 0);
+            }];
+}
+
 static BOOL ShowsProgress(GWOperationKind kind)
 {
   /* Rename, new folder and new file show no progress (S-OPS-008). */
@@ -867,6 +887,14 @@ static BOOL ShowsProgress(GWOperationKind kind)
 
 - (void)operationDidStart:(GWOperation *)operation
 {
+  GWOperationRequest *request = operation.request;
+  if (operation.kind == GWOperationKindTrash) {
+    NSMutableArray *paths = [NSMutableArray array];
+    for (NSString *name in request.names) {
+      [paths addObject:[request.source stringByAppendingPathComponent:name]];
+    }
+    [_host operationsDidStartTrashingPaths:paths];
+  }
   if (ShowsProgress(operation.kind)) {
     [[GWOperationsProgress sharedProgress] addOperation:operation];
   }
@@ -884,9 +912,12 @@ static BOOL ShowsProgress(GWOperationKind kind)
   /* Errors that are not about one item end the operation with one alert
    * (S-OPS-113); a stop by the user is no failure. */
   NSError *error = operation.error;
-  if (operation.state == GWOperationStateFailed && error != nil &&
-      !([[error domain] isEqual:GWOperationErrorDomain] &&
-        [error code] == GWOperationErrorUserCancelled)) {
+  /* (T-036) A refused password was reported by the password prompt
+   * already (S-OPS-013). */
+  BOOL said = [[error domain] isEqual:GWOperationErrorDomain] &&
+              ([error code] == GWOperationErrorUserCancelled ||
+               [error code] == GWOperationErrorAdministratorRefused);
+  if (operation.state == GWOperationStateFailed && error != nil && !said) {
     [GWOperationsQuestion tellTitle:@"The operation can't be completed."
                                text:GWErrorSentence([error localizedDescription])];
   }

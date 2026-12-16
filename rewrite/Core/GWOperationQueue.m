@@ -4,6 +4,7 @@
  */
 
 #import "GWOperationQueue.h"
+#import "GWAdministrator.h"
 #import "GWFileCopier.h"
 #import "GWOperationPrivate.h"
 #import "GWTrash.h"
@@ -403,7 +404,7 @@ static BOOL IsFolder(NSString *path)
       }
       strongOp.confirmationPending = NO;
       if (proceed) {
-        [weakSelf startWaitingOperations];
+        [weakSelf admit:strongOp];
       }
       else {
         [strongOp endWithoutRunning];
@@ -411,9 +412,48 @@ static BOOL IsFolder(NSString *path)
     }];
   }
   else {
-    [self startWaitingOperations];
+    [self admit:op];
   }
   return op;
+}
+
+/* (T-036) After the confirmation: what the user may not do runs as the
+ * administrator when the user authenticates, and not at all when the user
+ * cancels (S-OPS-012). */
+- (void)admit:(GWOperation *)op
+{
+  GWOperationRequest *request = op.request;
+  if (request.asAdministrator && _administratorCommand != nil) {
+    op.administratorCommand = _administratorCommand;
+  }
+  NSString *blocked = nil;
+  if (_administratorCommand != nil && op.administratorCommand == nil &&
+      [op.delegate respondsToSelector:@selector(operation:authenticateForPath:reply:)]) {
+    blocked = GWPathNeedingAdministrator(request, _trash);
+  }
+  if (blocked == nil) {
+    [self startWaitingOperations];
+    return;
+  }
+  op.confirmationPending = YES;
+  __weak GWOperationQueue *weakSelf = self;
+  __weak GWOperation *weakOp = op;
+  NSArray *command = _administratorCommand;
+  [op requestAuthenticationForPath:blocked
+                              done:^(BOOL authenticate) {
+                                GWOperation *strongOp = weakOp;
+                                if (strongOp == nil) {
+                                  return;
+                                }
+                                strongOp.confirmationPending = NO;
+                                if (authenticate) {
+                                  strongOp.administratorCommand = command;
+                                  [weakSelf startWaitingOperations];
+                                }
+                                else {
+                                  [strongOp endWithoutRunning];
+                                }
+                              }];
 }
 
 - (NSArray *)addRequests:(NSArray *)requests

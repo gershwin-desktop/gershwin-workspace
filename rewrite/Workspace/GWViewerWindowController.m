@@ -554,6 +554,8 @@ static BOOL GlobalFlag(NSString *key)
   _iconLayout.gridSpacing = [[_state option:@"gridSpacing" ofRecord:icons] doubleValue];
   _iconLayout.labelOnRight = ![[_state option:@"labelOnBottom" ofRecord:icons] boolValue];
   _iconLayout.showItemInfo = [[_state option:@"showItemInfo" ofRecord:icons] boolValue];
+  /* (T-036) S-PREF-301 */
+  _iconLayout.showsIconPreview = [[_state option:@"showIconPreview" ofRecord:icons] boolValue];
   NSString *arrange = [_state option:@"arrangeBy" ofRecord:icons];
   _iconLayout.snapToGrid = [arrange isEqual:@"grid"];
   _iconLayout.arranged =
@@ -1313,6 +1315,15 @@ static BOOL GlobalFlag(NSString *key)
   [self showFolder:path selecting:nil];
 }
 
+/* (T-036) The built-in searches look through the home folder (S-SRCH-505),
+ * so the window shows it first and the search leaves back to it. */
+- (void)showSearchFromChrome:(GWSearchSpec *)spec title:(NSString *)title
+{
+  [self leaveSearch];
+  [self showFolder:spec.scope selecting:nil];
+  [self showSavedSearch:spec title:title];
+}
+
 #pragma mark - Validation
 
 - (BOOL)validateAction:(SEL)action
@@ -1739,6 +1750,7 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)showSavedSearch:(GWSearchSpec *)spec title:(NSString *)title
 {
+  _savedSearchPath = nil;
   [self find:nil];
   [_search showSavedSpec:spec title:title];
   [([_toolbar searchField] ?: _search.barField) setStringValue:[_search specText] ?: @""];
@@ -1775,6 +1787,7 @@ static BOOL GlobalFlag(NSString *key)
     return;
   }
   [_search end];
+  _savedSearchPath = nil;
   [[_toolbar searchField] setStringValue:@""];
   _searchText = nil;
   [[self window] setTitle:[self titleForPath:_path]];

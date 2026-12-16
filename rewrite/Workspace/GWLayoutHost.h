@@ -50,3 +50,6 @@ typedef NS_ENUM(NSInteger, GWDirection) {
 /* The picture of an item at a square size; cached by kind and extension
  * so a folder of thousands of files asks the system a handful of times. */
 NSImage *GWIconForItem(GWItem *item, CGFloat size);
+/* (T-036) The same; without preview never the picture of the content
+ * (S-VIEW-009). */
+NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview);

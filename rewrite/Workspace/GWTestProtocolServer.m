@@ -152,7 +152,8 @@ static NSNumber *NumberOf(NSWindow *window)
     [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
                              beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
     /* A file operation still running is no idle application. */
-    BOOL settled = ![self needsDisplay] && [[GWOperations sharedOperations] isIdle];
+    BOOL settled = ![self needsDisplay] && [[GWOperations sharedOperations] isIdle] &&
+                   ![GWFolderModel isLoading] /* (T-036) a listing off the main thread */;
     for (GWViewerWindowController *viewer in [_delegate viewers]) {
       if (-[viewer.lastActivity timeIntervalSinceNow] < quiet) {
         settled = NO;

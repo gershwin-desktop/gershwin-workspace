@@ -303,6 +303,31 @@ int main(void)
     PASS([[NamesOf(large.items) objectAtIndex:9] isEqualToString:@"file9.dat"] &&
              [[NamesOf(large.items) objectAtIndex:10] isEqualToString:@"file10.dat"],
          "numeric name order across a large folder")
+    /* (T-036) A watcher's report is listed off the main thread, and a
+     * listing read meanwhile makes it stale (S-CORE-047). */
+    RecordingObserver *bigObserver = [[RecordingObserver alloc] init];
+    [large addObserver:bigObserver];
+    WriteFile(big, @"late.dat", 0);
+    Fire(big, @"late.dat");
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:2.0];
+    while (![GWFolderModel isLoading] && [limit timeIntervalSinceNow] > 0) {
+      [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                               beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
+    }
+    PASS([GWFolderModel isLoading] && ![NamesOf(large.items) containsObject:@"late.dat"],
+         "the listing is read while the run loop goes on")
+    Remove(big, @"late.dat");
+    [large reload];
+    Flush();
+    PASS(![GWFolderModel isLoading] && ![NamesOf(large.items) containsObject:@"late.dat"] &&
+             [bigObserver.batches count] == 0,
+         "a listing older than a reload is dropped")
+    WriteFile(big, @"later.dat", 0);
+    Fire(big, @"later.dat");
+    Flush();
+    PASS([NamesOf(large.items) containsObject:@"later.dat"] && [bigObserver.batches count] == 1,
+         "a listing that is not stale is published")
+    [large removeObserver:bigObserver];
     RemoveFolder(big);
     END_SET("large folders")
   }

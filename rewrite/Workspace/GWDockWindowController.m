@@ -2302,6 +2302,23 @@ static BOOL IsKeepable(NSString *path)
 
 #pragma mark - Test protocol
 
+/* (T-036) S-OPS-409 */
+- (NSRect)trashScreenFrame
+{
+  NSWindow *window = [self window];
+  if (_hidden || ![window isVisible]) {
+    return NSZeroRect;
+  }
+  for (NSUInteger i = 0; i < [_tiles count] && i < [_frames count]; i++) {
+    if ([(GWDockTile *)[_tiles objectAtIndex:i] kind] == GWDockTileTrash) {
+      NSRect frame = NSOffsetRect([[_frames objectAtIndex:i] rectValue], NSMinX([window frame]),
+                                  NSMinY([window frame]));
+      return NSContainsRect([[window screen] frame], frame) ? frame : NSZeroRect;
+    }
+  }
+  return NSZeroRect;
+}
+
 - (NSArray *)protocolTiles
 {
   NSMutableArray *result = [NSMutableArray array];

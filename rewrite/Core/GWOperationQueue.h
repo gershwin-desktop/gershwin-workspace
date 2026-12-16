@@ -37,6 +37,11 @@
  * YES for the shared queue. */
 @property (nonatomic) BOOL postsDistributedNotifications;
 
+/* (T-036) The command that runs an operation as the administrator, whose
+ * side then speaks GWAdministrator.h's protocol; nil when there is no
+ * administrator route, so nobody is asked (S-OPS-012). */
+@property (nonatomic, copy) NSArray *administratorCommand;
+
 /* For tests: handle every move as one across volumes (copy, then remove). */
 @property (nonatomic) BOOL treatsMovesAsCrossVolume;
 

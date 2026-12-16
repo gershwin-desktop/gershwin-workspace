@@ -55,6 +55,7 @@
 #include <X11/extensions/Xrandr.h>
 #include <X11/extensions/shape.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 /* S-PLAT-003.  The error handler is process-wide, so it is installed only
@@ -649,6 +650,32 @@ static const long sourceApplication = 1;
   }
   [self endTrap];
   [_inputRects setObject:[NSValue valueWithRect:rounded] forKey:@(window)];
+  return YES;
+}
+
+- (BOOL)setShapeRects:(NSArray *)rects forWindow:(GWWindowID)window
+{
+  NSUInteger count = [rects count];
+  XRectangle *areas;
+
+  if (_display == NULL || window == 0) {
+    return NO;
+  }
+  areas = calloc(count > 0 ? count : 1, sizeof(XRectangle));
+  for (NSUInteger i = 0; i < count; i++) {
+    NSRect rounded = GWRoundRectOutward([[rects objectAtIndex:i] rectValue]);
+    areas[i].x = (short)NSMinX(rounded);
+    areas[i].y = (short)NSMinY(rounded);
+    areas[i].width = (unsigned short)NSWidth(rounded);
+    areas[i].height = (unsigned short)NSHeight(rounded);
+  }
+  [self beginTrap];
+  XShapeCombineRectangles(_display, window, ShapeBounding, 0, 0, areas, (int)count, ShapeSet,
+                          Unsorted);
+  /* An empty input region: clicks go to the windows below. */
+  XShapeCombineRectangles(_display, window, ShapeInput, 0, 0, NULL, 0, ShapeSet, Unsorted);
+  [self endTrap];
+  free(areas);
   return YES;
 }
 
@@ -1249,6 +1276,11 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)setInputRect:(NSRect)rect forWindow:(GWWindowID)window
+{
+  return NO;
+}
+
+- (BOOL)setShapeRects:(NSArray *)rects forWindow:(GWWindowID)window
 {
   return NO;
 }

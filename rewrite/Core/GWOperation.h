@@ -99,7 +99,13 @@ typedef NS_ENUM(NSInteger, GWOperationErrorCode) {
   GWOperationErrorNameTaken,       /* S-OPS-505 */
   GWOperationErrorItemReplaced,    /* S-OPS-505 */
   GWOperationErrorNothingToUndo,
-  GWOperationErrorSourceChanged /* S-OPS-309: written to while it was copied, so it stays */
+  GWOperationErrorSourceChanged, /* S-OPS-309: written to while it was copied, so it stays */
+  /* (T-036) The administrator run was refused: the password prompt has
+   * said so already (S-OPS-013). */
+  GWOperationErrorAdministratorRefused,
+  /* (T-036) The administrator side ended early; the description is what
+   * it wrote (S-OPS-013). */
+  GWOperationErrorAdministratorEnded
 };
 
 /* The path an error is about, in the error's info. */
@@ -183,6 +189,11 @@ NSString *GWErrorSentence(NSString *reason);
  * the refusal (S-OPS-006). */
 @property (nonatomic) BOOL duplicatesInPlace;
 
+/* (T-036) Runs as the administrator through the queue's
+ * administratorCommand without the question of S-OPS-012: the caller has
+ * already asked. */
+@property (nonatomic) BOOL asAdministrator;
+
 @end
 
 /* A name clash put to the delegate (S-OPS-101). */
@@ -221,6 +232,12 @@ NSString *GWErrorSentence(NSString *reason);
 - (void)operation:(GWOperation *)operation
       handleError:(NSError *)error
             reply:(void (^)(GWErrorChoice choice))reply;
+/* (T-036) The user may not change path; YES runs the whole operation as
+ * the administrator, NO ends it with nothing done (S-OPS-012).  Without
+ * this method the operation runs as the user. */
+- (void)operation:(GWOperation *)operation
+    authenticateForPath:(NSString *)path
+                  reply:(void (^)(BOOL authenticate))reply;
 - (void)operationDidStart:(GWOperation *)operation;
 /* At most every 0.1 s (S-OPS-208); read -status and -currentPath. */
 - (void)operationDidUpdateProgress:(GWOperation *)operation;

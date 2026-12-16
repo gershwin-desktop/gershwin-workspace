@@ -159,6 +159,9 @@ static NSString *StringFromRecord(GWDSRecord *record)
 
 - (BOOL)recordOrigins:(NSDictionary *)originalPathsByName
 {
+  if (_keepsOriginsUnchanged) {
+    return YES;
+  }
   /* A store that exists but cannot be read is never replaced: it may hold
    * what another program put there (S-OPS-403). */
   GWDSStore *store = [GWDSStore storeAtPath:[self storePath]];
@@ -190,6 +193,9 @@ static NSString *StringFromRecord(GWDSRecord *record)
 - (BOOL)pruneOrigins
 {
   struct stat st;
+  if (_keepsOriginsUnchanged) {
+    return YES;
+  }
   if (lstat([[self storePath] fileSystemRepresentation], &st) != 0) {
     return YES;
   }

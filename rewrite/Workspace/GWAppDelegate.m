@@ -17,6 +17,7 @@
 #import "GWRecentFolders.h"
 #import "GWShellServices.h"
 #import "GWTestProtocolServer.h"
+#import "GWTrashFlight.h"
 
 #include <unistd.h>
 
@@ -388,6 +389,29 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   }
   GWViewerWindowController *viewer = [self openFolderAtPath:folder newBrowser:NO];
   [viewer showFolder:viewer.path selecting:names];
+}
+
+/* (T-036) The key window first, then the other windows, then the Desktop
+ * (S-OPS-409). */
+- (void)operationsDidStartTrashingPaths:(NSArray *)paths
+{
+  NSMutableArray *windows = [NSMutableArray array];
+  for (GWViewerWindowController *viewer in _viewers) {
+    if ([[viewer window] isKeyWindow]) {
+      [windows insertObject:viewer atIndex:0];
+    }
+    else {
+      [windows addObject:viewer];
+    }
+  }
+  if (_desktop != nil) {
+    [windows addObject:_desktop];
+  }
+  NSMutableArray *sources = [NSMutableArray array];
+  for (id window in windows) {
+    [sources addObject:GWTrashFlightSourceForWindow(window)];
+  }
+  [GWTrashFlight flyPaths:paths fromSources:sources toRect:[_dock trashScreenFrame]];
 }
 
 #pragma mark - Look Inside and preferences (S-LOOK-001, S-PREF-001)

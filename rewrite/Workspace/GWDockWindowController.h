@@ -37,4 +37,8 @@
 /* The tiles in order for the test protocol: name, path, running, frame,
  * and the badge text, progress (-2 when hidden) and urgency. */
 - (NSArray *)protocolTiles;
+
+/* (T-036) The Trash tile in screen coordinates, or NSZeroRect when it is
+ * not on screen (S-OPS-409). */
+- (NSRect)trashScreenFrame;
 @end

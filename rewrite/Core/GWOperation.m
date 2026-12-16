@@ -4,6 +4,7 @@
  */
 
 #import "GWOperation.h"
+#import "GWAdministrator.h"
 #import "GWAlias.h"
 #import "GWDestination.h"
 #import "GWFileCopier.h"
@@ -267,6 +268,7 @@ static BOOL IsCompanionSidecar(NSString *name, NSArray *siblings)
   copy.options = _options;
   copy.undoRole = _undoRole;
   copy.duplicatesInPlace = _duplicatesInPlace;
+  copy.asAdministrator = _asAdministrator;
   return copy;
 }
 
@@ -329,6 +331,11 @@ static BOOL IsCompanionSidecar(NSString *name, NSArray *siblings)
 /* The outcome of one step: done, failed but go on, or end the operation. */
 typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
 
+/* (T-036) The run as the administrator hears the other side through the
+ * worker thread (S-OPS-012). */
+@interface GWOperation () <GWAdministratorRelay>
+@end
+
 @implementation GWOperation {
   __weak GWOperationQueue *_queue;
   GWTrash *_trash;
@@ -374,6 +381,9 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   BOOL _defersRemoval;
   NSString *_resolvedSource;
   NSMutableArray *_snapshots; /* sources copied, in the order copied */
+
+  /* (T-036) What the administrator question names. */
+  NSString *_blockedPath;
 
   double _lastReport;
   BOOL _reportPending;
@@ -1599,53 +1609,144 @@ static int OpenFolderNoFollow(NSString *path)
   }
 }
 
+#pragma mark Run as the administrator (T-036)
+
+/* The whole operation runs on the other side; this thread relays its
+ * questions and progress and takes over its results (S-OPS-012). */
+- (void)runAsAdministrator
+{
+  NSError *failure = nil;
+  /* Made here, so the Trash is the user's folder, not root's. */
+  if (_kind == GWOperationKindTrash && ![_trash ensureExists:&failure]) {
+    [_condition lock];
+    _error = failure;
+    [_condition unlock];
+    return;
+  }
+  NSDictionary *end =
+      GWRunAsAdministrator(_administratorCommand, _request, _trash.path, self, &failure);
+  NSMutableDictionary *origins = [NSMutableDictionary dictionary];
+  for (NSArray *pair in [end objectForKey:GWAdministratorCompletedKey]) {
+    NSString *from = [[pair objectAtIndex:0] length] > 0 ? [pair objectAtIndex:0] : nil;
+    NSString *to = [[pair objectAtIndex:1] length] > 0 ? [pair objectAtIndex:1] : nil;
+    [self recordFrom:from to:to];
+    if (_kind == GWOperationKindTrash && from != nil && [_trash containsPath:to]) {
+      [origins setObject:from forKey:[to lastPathComponent]];
+    }
+  }
+  /* The other side never writes the store, so it stays the user's file. */
+  if ([origins count] > 0) {
+    [_trash recordOrigins:origins];
+  }
+  [_condition lock];
+  if (end != nil) {
+    [_skipped setArray:[end objectForKey:GWAdministratorSkippedKey]];
+    [_removedFolders setArray:[end objectForKey:GWAdministratorRemovedKey]];
+    [_removedModes setDictionary:[end objectForKey:GWAdministratorModesKey]];
+  }
+  _error = end != nil ? [end objectForKey:GWAdministratorErrorKey] : failure;
+  [_condition unlock];
+}
+
+- (void)administratorReportedStatus:(NSDictionary *)status currentPath:(NSString *)path
+{
+  self.stage = GWOperationStageRunning;
+  self.currentPath = [path length] > 0 ? path : nil;
+  [_condition lock];
+  _totalBytes = [[status objectForKey:GWOperationTotalBytesKey] unsignedLongLongValue];
+  _doneBytes = [[status objectForKey:GWOperationBytesCompleteKey] unsignedLongLongValue];
+  _totalObjects = [[status objectForKey:GWOperationTotalObjectsKey] unsignedLongLongValue];
+  _doneObjects = [[status objectForKey:GWOperationObjectsCompleteKey] unsignedLongLongValue];
+  _totalVisible =
+      [[status objectForKey:GWOperationTotalUserVisibleObjectsKey] unsignedLongLongValue];
+  _doneVisible =
+      [[status objectForKey:GWOperationUserVisibleObjectsCompleteKey] unsignedLongLongValue];
+  _throughput = [[status objectForKey:GWOperationThroughputKey] doubleValue];
+  [self updateProgressLocked];
+  [_condition unlock];
+  [self noteProgress];
+}
+
+- (GWConflictChoice)administratorAsksConflict:(GWConflictType)type
+                                       source:(NSString *)source
+                                  destination:(NSString *)destination
+                                   applyToAll:(BOOL *)all
+{
+  GWConflictChoice choice = [self resolveConflictFrom:source
+                                                   to:destination
+                                            sourceDir:type != GWConflictTypeFiles
+                                       destinationDir:type == GWConflictTypeFolders];
+  *all = [_applyToAll objectForKey:@(type)] != nil;
+  return choice;
+}
+
+- (GWErrorChoice)administratorAsksAboutError:(NSError *)error
+{
+  NSString *path = [[error userInfo] objectForKey:GWOperationErrorPathKey] ?: @"";
+  if ([self itemError:error path:path] == GWStepStop) {
+    return GWErrorChoiceStop;
+  }
+  return _skipAllErrors ? GWErrorChoiceSkipAll : GWErrorChoiceSkip;
+}
+
+/* The operation's own work, in this process. */
+- (void)runAsUser
+{
+  [self preflight];
+  self.stage = GWOperationStageRunning;
+  if (_kind == GWOperationKindCopy || _kind == GWOperationKindMove ||
+      _kind == GWOperationKindPutBack) {
+    [self prepareDestination:_request.destination];
+  }
+  else if (_kind == GWOperationKindDuplicate) {
+    [self prepareDestination:_request.source];
+  }
+  if (!self.isStopped) {
+    switch (_kind) {
+      case GWOperationKindCopy:
+      case GWOperationKindMove:
+      case GWOperationKindLink:
+        [self runTransfer];
+        break;
+      case GWOperationKindDuplicate:
+        [self runDuplicate];
+        break;
+      case GWOperationKindTrash:
+        [self runTrash];
+        break;
+      case GWOperationKindPutBack:
+        [self runPutBack];
+        break;
+      case GWOperationKindDelete:
+      case GWOperationKindEmptyTrash:
+        [self runDelete];
+        break;
+      case GWOperationKindRename:
+        [self runRename];
+        break;
+      case GWOperationKindNewFolder:
+      case GWOperationKindNewFile:
+        [self runCreate];
+        break;
+      case GWOperationKindAlias:
+        [self runAlias];
+        break;
+    }
+  }
+  [self finishDestination];
+}
+
 - (void)threadMain
 {
   @autoreleasepool {
     [[NSThread currentThread] setName:@"GWOperation"];
     self.stage = GWOperationStagePreflighting;
-    [self preflight];
-    self.stage = GWOperationStageRunning;
-    if (_kind == GWOperationKindCopy || _kind == GWOperationKindMove ||
-        _kind == GWOperationKindPutBack) {
-      [self prepareDestination:_request.destination];
+    if (_administratorCommand != nil) {
+      [self runAsAdministrator];
     }
-    else if (_kind == GWOperationKindDuplicate) {
-      [self prepareDestination:_request.source];
+    else {
+      [self runAsUser];
     }
-    if (!self.isStopped) {
-      switch (_kind) {
-        case GWOperationKindCopy:
-        case GWOperationKindMove:
-        case GWOperationKindLink:
-          [self runTransfer];
-          break;
-        case GWOperationKindDuplicate:
-          [self runDuplicate];
-          break;
-        case GWOperationKindTrash:
-          [self runTrash];
-          break;
-        case GWOperationKindPutBack:
-          [self runPutBack];
-          break;
-        case GWOperationKindDelete:
-        case GWOperationKindEmptyTrash:
-          [self runDelete];
-          break;
-        case GWOperationKindRename:
-          [self runRename];
-          break;
-        case GWOperationKindNewFolder:
-        case GWOperationKindNewFile:
-          [self runCreate];
-          break;
-        case GWOperationKindAlias:
-          [self runAlias];
-          break;
-      }
-    }
-    [self finishDestination];
     /* Whatever left the Trash takes its record with it. */
     if ([_trash containsPath:_request.source] || _kind == GWOperationKindEmptyTrash) {
       [_trash pruneOrigins];
@@ -1673,18 +1774,32 @@ static int OpenFolderNoFollow(NSString *path)
 
 - (void)requestConfirmation:(void (^)(BOOL proceed))done
 {
+  [self ask:@selector(askConfirmation:) onNextTurn:done];
+}
+
+- (void)requestAuthenticationForPath:(NSString *)path done:(void (^)(BOOL authenticate))done
+{
+  _blockedPath = [path copy];
+  [self ask:@selector(askAuthentication:) onNextTurn:done];
+}
+
+/* Asked on the next turn, so adding a request never runs a panel inside
+ * the caller (S-OPS-011); an operation that ended meanwhile asks nothing,
+ * and only the first answer counts. */
+- (void)ask:(SEL)question onNextTurn:(void (^)(BOOL answer))done
+{
   void (^handler)(BOOL) = [done copy];
   __weak GWOperation *weakSelf = self;
-  /* Asked on the next turn, so adding a request never runs a panel inside
-   * the caller (S-OPS-011). */
-  [[NSRunLoop mainRunLoop] performSelector:@selector(askConfirmation:)
+  __block BOOL once = NO;
+  [[NSRunLoop mainRunLoop] performSelector:question
                                     target:self
-                                  argument:^(BOOL proceed) {
+                                  argument:^(BOOL answer) {
                                     GWOperation *strongSelf = weakSelf;
-                                    if (strongSelf == nil || strongSelf->_ended) {
+                                    if (once || strongSelf == nil || strongSelf->_ended) {
                                       return;
                                     }
-                                    handler(proceed);
+                                    once = YES;
+                                    handler(answer);
                                   }
                                      order:0
                                      modes:MainModes()];
@@ -1700,15 +1815,21 @@ static int OpenFolderNoFollow(NSString *path)
     reply(YES);
     return;
   }
-  __block BOOL once = NO;
-  [delegate operation:self
-      confirmWithReply:^(BOOL proceed) {
-        if (once) {
-          return;
-        }
-        once = YES;
-        reply(proceed);
-      }];
+  [delegate operation:self confirmWithReply:reply];
+}
+
+/* (T-036) S-OPS-012: a delegate that went away meanwhile cancels. */
+- (void)askAuthentication:(void (^)(BOOL authenticate))reply
+{
+  id<GWOperationDelegate> delegate = self.delegate;
+  if (_ended) {
+    return;
+  }
+  if (![delegate respondsToSelector:@selector(operation:authenticateForPath:reply:)]) {
+    reply(NO);
+    return;
+  }
+  [delegate operation:self authenticateForPath:_blockedPath reply:reply];
 }
 
 - (NSString *)noticeDestination

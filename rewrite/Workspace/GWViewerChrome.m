@@ -7,6 +7,8 @@
 #import "GWInspector.h"
 #import "GWLayoutHost.h"
 #import "GWLookInsidePreview.h"
+#import "GWSavedSearchCommands.h"
+#import "GWSidebarSearches.h"
 
 static NSFont *ChromeFont(void)
 {
@@ -205,13 +207,102 @@ static NSFont *ChromeFont(void)
   self = [super initWithFrame:frame];
   if (self != nil) {
     [self rebuild];
+    /* (T-036) Listing or unlisting a saved search updates every sidebar
+     * (S-SRCH-505). */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(searchesChanged:)
+                                                 name:GWSidebarSearchesDidChangeNotification
+                                               object:nil];
   }
   return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (BOOL)isFlipped
 {
   return YES;
+}
+
+- (void)searchesChanged:(NSNotification *)notification
+{
+  [self rebuild];
+}
+
+- (NSButton *)addRowAtY:(CGFloat)y title:(NSString *)title image:(NSImage *)image action:(SEL)action
+{
+  NSButton *button =
+      [[NSButton alloc] initWithFrame:NSMakeRect(6, y, NSWidth([self bounds]) - 12, 20)];
+  [button setTitle:title];
+  [button setFont:ChromeFont()];
+  [button setBordered:NO];
+  [button setAlignment:NSLeftTextAlignment];
+  [button setImage:image];
+  [button setImagePosition:NSImageLeft];
+  [button setTarget:self];
+  [button setAction:action];
+  [button setAutoresizingMask:NSViewWidthSizable];
+  [self addSubview:button];
+  return button;
+}
+
+/* (T-036) "Search For" with the built-in searches, then the listed saved
+ * searches (S-SRCH-505). */
+- (CGFloat)addSearchesAtY:(CGFloat)y
+{
+  NSTextField *header =
+      [[NSTextField alloc] initWithFrame:NSMakeRect(6, y + 6, NSWidth([self bounds]) - 12, 16)];
+  [header setStringValue:@"Search For"];
+  [header setFont:[NSFont boldSystemFontOfSize:[ChromeFont() pointSize] - 1]];
+  [header setTextColor:[NSColor darkGrayColor]];
+  [header setEditable:NO];
+  [header setSelectable:NO];
+  [header setBordered:NO];
+  [header setDrawsBackground:NO];
+  [header setAutoresizingMask:NSViewWidthSizable];
+  [self addSubview:header];
+  y += 26;
+  NSImage *folder = GWIconForItem([GWItem itemAtPath:GWSavedSearchesFolder()], 16);
+  for (NSString *title in GWSidebarBuiltInSearchTitles()) {
+    [self addRowAtY:y title:title image:folder action:@selector(builtInSearchClicked:)];
+    y += 22;
+  }
+  for (NSString *path in GWSidebarSavedSearchPaths()) {
+    NSButton *button = [self addRowAtY:y
+                                 title:[[path lastPathComponent] stringByDeletingPathExtension]
+                                 image:GWIconForItem([GWItem itemAtPath:path], 16)
+                                action:@selector(savedSearchClicked:)];
+    [button setToolTip:path];
+    NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+    NSMenuItem *remove = [[NSMenuItem alloc] initWithTitle:@"Remove from Sidebar"
+                                                    action:@selector(removeSavedSearch:)
+                                             keyEquivalent:@""];
+    [menu addItem:remove];
+    [remove setTarget:self];
+    [remove setRepresentedObject:path];
+    [button setMenu:menu];
+    y += 22;
+  }
+  return y;
+}
+
+- (void)builtInSearchClicked:(NSButton *)sender
+{
+  [_target showSearchFromChrome:GWSidebarBuiltInSearch([sender title], [NSDate date])
+                          title:[sender title]];
+}
+
+- (void)savedSearchClicked:(NSButton *)sender
+{
+  GWOpenSavedSearchItem([GWItem itemAtPath:[sender toolTip]]);
+}
+
+- (void)removeSavedSearch:(NSMenuItem *)sender
+{
+  GWSidebarRemoveSavedSearch([sender representedObject]);
 }
 
 - (void)rebuild
@@ -238,21 +329,14 @@ static NSFont *ChromeFont(void)
   CGFloat y = 8;
   for (NSString *path in _places) {
     NSString *title = [path isEqualToString:@"/"] ? @"Computer" : [path lastPathComponent];
-    NSButton *button =
-        [[NSButton alloc] initWithFrame:NSMakeRect(6, y, NSWidth([self bounds]) - 12, 20)];
-    [button setTitle:title];
-    [button setFont:ChromeFont()];
-    [button setBordered:NO];
-    [button setAlignment:NSLeftTextAlignment];
-    [button setImage:GWIconForItem([GWItem itemAtPath:path], 16)];
-    [button setImagePosition:NSImageLeft];
+    NSButton *button = [self addRowAtY:y
+                                 title:title
+                                 image:GWIconForItem([GWItem itemAtPath:path], 16)
+                                action:@selector(placeClicked:)];
     [button setToolTip:path];
-    [button setTarget:self];
-    [button setAction:@selector(placeClicked:)];
-    [button setAutoresizingMask:NSViewWidthSizable];
-    [self addSubview:button];
     y += 22;
   }
+  [self addSearchesAtY:y];
 }
 
 - (void)setHighlightedPath:(NSString *)path
@@ -270,8 +354,11 @@ static NSFont *ChromeFont(void)
 {
   [[NSColor colorWithCalibratedRed:0.9 green:0.92 blue:0.95 alpha:1] set];
   NSRectFill(dirty);
-  for (NSButton *button in [self subviews]) {
-    if ([[button toolTip] isEqualToString:_highlightedPath]) {
+  for (NSView *button in [self subviews]) {
+    /* (T-036) Only places highlight; saved searches never do (S-SRCH-005). */
+    if ([button isKindOfClass:[NSButton class]] &&
+        sel_isEqual([(NSButton *)button action], @selector(placeClicked:)) &&
+        [[button toolTip] isEqualToString:_highlightedPath]) {
       [[NSColor colorWithCalibratedRed:0.75 green:0.8 blue:0.9 alpha:1] set];
       NSRectFill(NSInsetRect([button frame], -4, 0));
     }

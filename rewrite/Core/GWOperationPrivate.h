@@ -41,10 +41,15 @@
 @property (nonatomic) BOOL started;
 /* Waiting for the user's answer to the confirmation. */
 @property (nonatomic) BOOL confirmationPending;
+/* (T-036) Set when the operation runs as the administrator through this
+ * command (S-OPS-012). */
+@property (nonatomic, copy) NSArray *administratorCommand;
 
 /* Asks the delegate for confirmation on the next turn of the main loop and
  * calls back with the answer. */
 - (void)requestConfirmation:(void (^)(BOOL proceed))done;
+/* (T-036) The same for the administrator question about path. */
+- (void)requestAuthenticationForPath:(NSString *)path done:(void (^)(BOOL authenticate))done;
 /* Posts the will-change notice and starts the thread. */
 - (void)start;
 /* Ends an operation that never started (cancelled confirmation, Stop while

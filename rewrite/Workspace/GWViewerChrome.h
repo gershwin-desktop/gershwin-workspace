@@ -28,6 +28,8 @@
 
 @protocol GWPathTarget <NSObject>
 - (void)showFolderFromChrome:(NSString *)path;
+/* (T-036) A search the sidebar lists under "Search For" (S-SRCH-001). */
+- (void)showSearchFromChrome:(GWSearchSpec *)spec title:(NSString *)title;
 @end
 
 /* Path components at their natural width (S-VIEW-314). */
@@ -36,7 +38,7 @@
 @property (nonatomic, copy) NSString *path;
 @end
 
-/* Places, then disks (S-VIEW-312). */
+/* Places, then disks (S-VIEW-312), then searches (S-SRCH-505). */
 @interface GWSidebar : NSView
 @property (nonatomic, weak) id<GWPathTarget> target;
 @property (nonatomic, copy) NSString *highlightedPath;

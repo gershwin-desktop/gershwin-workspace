@@ -21,6 +21,10 @@
 
 @property (nonatomic, readonly, copy) NSString *path;
 
+/* (T-036) The origins are read but never written: the administrator side
+ * leaves the store to the user's side, so it never becomes root's file. */
+@property (nonatomic) BOOL keepsOriginsUnchanged;
+
 /* Makes the folder if it is missing. */
 - (BOOL)ensureExists:(NSError **)error;
 

@@ -6,6 +6,7 @@
 #import "GWSavedSearchCommands.h"
 #import "GWAppDelegate.h"
 #import "GWOperationsQuestion.h"
+#import "GWSidebarSearches.h"
 
 static NSString *const Extension = @"savedSearch";
 
@@ -37,6 +38,13 @@ void GWSaveSearchSpec(GWSearchSpec *spec, NSString *suggestedName)
   NSSavePanel *panel = [NSSavePanel savePanel];
   [panel setTitle:@"Save Search"];
   [panel setRequiredFileType:Extension];
+  /* (T-036) The panel offers listing the search in the sidebar
+   * (S-SRCH-500, S-SRCH-505). */
+  NSButton *addToSidebar = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 24)];
+  [addToSidebar setButtonType:NSSwitchButton];
+  [addToSidebar setTitle:@"Add to sidebar"];
+  [addToSidebar sizeToFit];
+  [panel setAccessoryView:addToSidebar];
   NSString *name = [suggestedName length] > 0 ? suggestedName : @"Untitled";
   if ([panel runModalForDirectory:folder file:name] != NSOKButton) {
     return;
@@ -47,6 +55,10 @@ void GWSaveSearchSpec(GWSearchSpec *spec, NSString *suggestedName)
   }
   if (![GWSavedSearch writeSpec:spec toFile:path error:&reason]) {
     [GWOperationsQuestion tellTitle:@"The search cannot be saved." text:reason];
+    return;
+  }
+  if ([addToSidebar state] == NSOnState) {
+    GWSidebarAddSavedSearch(path);
   }
 }
 
@@ -55,6 +67,14 @@ BOOL GWOpenSavedSearchItem(GWItem *item)
   if (item.kind != GWItemKindFile ||
       [[item.path pathExtension] caseInsensitiveCompare:Extension] != NSOrderedSame) {
     return NO;
+  }
+  GWAppDelegate *app = (GWAppDelegate *)[NSApp delegate];
+  /* (T-036) A window already showing it comes to the front (S-SRCH-007). */
+  for (GWViewerWindowController *open in app.viewers) {
+    if ([open.savedSearchPath isEqualToString:item.path]) {
+      [open showWindow:nil];
+      return YES;
+    }
   }
   NSString *reason = nil;
   GWSearchSpec *spec = [GWSavedSearch specWithContentsOfFile:item.path error:&reason];
@@ -80,8 +100,8 @@ BOOL GWOpenSavedSearchItem(GWItem *item)
       spec.scope = folder;
     }
   }
-  GWAppDelegate *app = (GWAppDelegate *)[NSApp delegate];
   GWViewerWindowController *viewer = [app openFolderAtPath:folder newBrowser:NO];
   [viewer showSavedSearch:spec title:[[item.path lastPathComponent] stringByDeletingPathExtension]];
+  viewer.savedSearchPath = item.path;
   return YES;
 }

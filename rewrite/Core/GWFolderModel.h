@@ -82,6 +82,10 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
 /* Lists the folder again and publishes what differs from the snapshot. */
 - (void)reload;
 
+/* (T-036) Whether a listing the watcher asked for is still being read off
+ * the main thread (S-CORE-047); test drivers wait for it. */
++ (BOOL)isLoading;
+
 /* Applies a new hidden policy and publishes the difference as an ordinary
  * batch (S-CORE-011).  Sent to every live model when the settings change. */
 - (void)applyHiddenPolicy:(GWHiddenPolicy *)policy;

@@ -1,0 +1,221 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWTrashFlight.h"
+#import "GWItemCollectionController.h"
+#import "GWOpenAnimation.h"
+#import "GWTrashFlightPath.h"
+#import <GWPlatform/GWPlatform.h>
+
+static const NSTimeInterval FlightDuration = 0.6;
+static const NSTimeInterval FrameInterval = 1.0 / 60;
+/* Samples of the curve that bound the overlay window. */
+static const int BoundSamples = 24;
+
+#pragma mark - Sources
+
+@interface GWTrashFlightWindowSource : NSObject <GWTrashFlightSource>
+@property (nonatomic, strong) id<GWTrashFlightWindow> owner;
+@end
+
+@implementation GWTrashFlightWindowSource
+
+- (NSDictionary *)flightRectsForPaths:(NSArray *)paths
+{
+  NSWindow *window = [_owner window];
+  NSMutableDictionary *rects = [NSMutableDictionary dictionary];
+  BOOL onScreen = [window isVisible] && ![window isMiniaturized] &&
+                  NSIntersectsRect([window frame], [[window screen] frame]);
+  if (!onScreen) {
+    return rects;
+  }
+  NSSet *wanted = [NSSet setWithArray:paths];
+  for (GWItem *item in [[_owner collection] items]) {
+    if ([wanted containsObject:item.path] && [_owner itemIsVisible:item]) {
+      NSRect rect = [_owner screenRectOfPart:GWItemPartIcon forItem:item];
+      if (!NSIsEmptyRect(rect)) {
+        [rects setObject:[NSValue valueWithRect:rect] forKey:item.path];
+      }
+    }
+  }
+  return rects;
+}
+
+- (void)setFlyingPaths:(NSSet *)paths
+{
+  /* Only the icon layout hides its icons and their shared name label. */
+  id layout = [_owner layout];
+  if ([layout respondsToSelector:@selector(setFlyingPaths:)]) {
+    [layout setFlyingPaths:paths];
+  }
+}
+
+@end
+
+id<GWTrashFlightSource> GWTrashFlightSourceForWindow(id<GWTrashFlightWindow> window)
+{
+  GWTrashFlightWindowSource *source = [[GWTrashFlightWindowSource alloc] init];
+  source.owner = window;
+  return source;
+}
+
+NSArray *GWTrashFlightPlan(NSArray *sources, NSArray *paths)
+{
+  NSMutableArray *plan = [NSMutableArray array];
+  NSMutableArray *left = [paths mutableCopy];
+  for (id<GWTrashFlightSource> source in sources) {
+    if ([left count] == 0) {
+      break;
+    }
+    NSDictionary *rects = [source flightRectsForPaths:left];
+    if ([rects count] > 0) {
+      [left removeObjectsInArray:[rects allKeys]];
+      [plan addObject:@[ source, rects ]];
+    }
+  }
+  return plan;
+}
+
+#pragma mark - The overlay (S-PLAT-312)
+
+@interface GWTrashFlightView : NSView
+@property (nonatomic, copy) NSArray *images;
+@property (nonatomic, copy) NSArray *rects; /* NSValue, window coordinates */
+@end
+
+@implementation GWTrashFlightView
+
+- (void)drawRect:(NSRect)dirty
+{
+  [[NSColor clearColor] set];
+  NSRectFill(dirty);
+  for (NSUInteger i = 0; i < [_rects count] && i < [_images count]; i++) {
+    [[_images objectAtIndex:i] drawInRect:[[_rects objectAtIndex:i] rectValue]
+                                 fromRect:NSZeroRect
+                                operation:NSCompositeSourceOver
+                                 fraction:1];
+  }
+}
+
+@end
+
+@implementation GWTrashFlight {
+  NSArray *_plan;
+  NSArray *_starts; /* NSValue, screen */
+  NSRect _target;
+  NSWindow *_overlay;
+  GWTrashFlightView *_view;
+  NSTimer *_timer;
+  NSTimeInterval _began;
+  /* The flight keeps itself until it has landed. */
+  GWTrashFlight *_keepAlive;
+}
+
++ (void)flyPaths:(NSArray *)paths fromSources:(NSArray *)sources toRect:(NSRect)target
+{
+  if (NSIsEmptyRect(target) || [paths count] == 0 || GWReducedMotion()) {
+    return;
+  }
+  NSArray *plan = GWTrashFlightPlan(sources, paths);
+  if ([plan count] == 0) {
+    return;
+  }
+  [[[self alloc] init] flyPlan:plan toRect:target];
+}
+
+- (void)flyPlan:(NSArray *)plan toRect:(NSRect)target
+{
+  NSMutableArray *starts = [NSMutableArray array];
+  NSMutableArray *images = [NSMutableArray array];
+  NSRect bounds = target;
+  for (NSArray *step in plan) {
+    NSDictionary *rects = [step lastObject];
+    for (NSString *path in rects) {
+      NSRect start = [[rects objectForKey:path] rectValue];
+      [starts addObject:[rects objectForKey:path]];
+      [images addObject:GWIconForItem([GWItem itemAtPath:path], NSWidth(start))
+                            ?: [[NSImage alloc] initWithSize:start.size]];
+      for (int i = 0; i <= BoundSamples; i++) {
+        bounds =
+            NSUnionRect(bounds, GWTrashFlightRectAtTime(start, target, (CGFloat)i / BoundSamples));
+      }
+    }
+    [[step firstObject] setFlyingPaths:[NSSet setWithArray:[rects allKeys]]];
+  }
+  _plan = plan;
+  _starts = starts;
+  _target = target;
+  bounds = NSIntegralRect(NSInsetRect(bounds, -2, -2));
+  _overlay = [[NSWindow alloc] initWithContentRect:bounds
+                                         styleMask:NSBorderlessWindowMask
+                                           backing:NSBackingStoreBuffered
+                                             defer:NO];
+  [_overlay setReleasedWhenClosed:NO];
+  [_overlay setLevel:NSScreenSaverWindowLevel];
+  [_overlay setIgnoresMouseEvents:YES];
+  [_overlay setBackgroundColor:[NSColor clearColor]];
+  _view =
+      [[GWTrashFlightView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(bounds), NSHeight(bounds))];
+  _view.images = images;
+  [_overlay setContentView:_view];
+  _keepAlive = self;
+  _began = [NSDate timeIntervalSinceReferenceDate];
+  /* Shaped before the first display: unshaped, the whole window would
+   * show for a moment. */
+  [self step:nil];
+  [_overlay orderFront:nil];
+  _timer = [NSTimer timerWithTimeInterval:FrameInterval
+                                   target:self
+                                 selector:@selector(step:)
+                                 userInfo:nil
+                                  repeats:YES];
+  for (NSString *mode in
+       @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode ]) {
+    [[NSRunLoop currentRunLoop] addTimer:_timer forMode:mode];
+  }
+}
+
+- (void)step:(NSTimer *)timer
+{
+  /* The position comes from the time elapsed, so a slow frame never
+   * slows the flight down. */
+  CGFloat t = (CGFloat)(([NSDate timeIntervalSinceReferenceDate] - _began) / FlightDuration);
+  if (t >= 1) {
+    [self land];
+    return;
+  }
+  NSRect frame = [_overlay frame];
+  CGFloat scale = [_overlay userSpaceScaleFactor] > 0 ? [_overlay userSpaceScaleFactor] : 1;
+  NSMutableArray *local = [NSMutableArray array];
+  NSMutableArray *pixels = [NSMutableArray array];
+  for (NSValue *start in _starts) {
+    NSRect rect = NSOffsetRect(GWTrashFlightRectAtTime([start rectValue], _target, t),
+                               -NSMinX(frame), -NSMinY(frame));
+    [local addObject:[NSValue valueWithRect:rect]];
+    [pixels addObject:[NSValue
+                          valueWithRect:NSMakeRect(NSMinX(rect) * scale,
+                                                   (NSHeight(frame) - NSMaxY(rect)) * scale,
+                                                   NSWidth(rect) * scale, NSHeight(rect) * scale)]];
+  }
+  /* The icons shrink as they go, so the shape follows every frame. */
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  [server setShapeRects:pixels forWindow:[server windowIDForWindow:_overlay]];
+  _view.rects = local;
+  [_view setNeedsDisplay:YES];
+}
+
+- (void)land
+{
+  [_timer invalidate];
+  _timer = nil;
+  [_overlay orderOut:nil];
+  [_overlay close];
+  for (NSArray *step in _plan) {
+    [[step firstObject] setFlyingPaths:nil];
+  }
+  _keepAlive = nil;
+}
+
+@end
