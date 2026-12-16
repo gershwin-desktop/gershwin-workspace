@@ -16,11 +16,12 @@
 #import "DSParse.h"
 #include "DSParse.inc"
 
-static DSFile *storeAfterOpening(WTPClient *client, NSString *root)
+static DSFile *storeAfterCleanUp(WTPClient *client, NSString *root)
 {
   NSString *path = [root stringByAppendingPathComponent: @".DS_Store"];
   NSNumber *win = ItemsOpen(client, root);
 
+  ItemsCleanUp(client);
   ITEMS_WAIT([[NSFileManager defaultManager] fileExistsAtPath: path], 5.0);
   ItemsClose(client, win);
   usleep(300000);
@@ -60,7 +61,7 @@ int main(void)
 
     small = ItemsTempRoot(@"store-small");
     ItemsMakeFiles(small, 5);
-    s = storeAfterOpening(client, small);
+    s = storeAfterCleanUp(client, small);
     PASS(s != nil && [s problem] == nil, "the store of an opened folder parses (%s)", WTPStr([s problem]))
     PASS([[s records] count] > 0 && [[s records] count] == [s recordCountWord],
          "the superblock record count matches the records found")
@@ -113,7 +114,7 @@ int main(void)
 
     big = ItemsTempRoot(@"store-big");
     ItemsMakeFiles(big, 150);
-    b = storeAfterOpening(client, big);
+    b = storeAfterCleanUp(client, big);
     PASS(b != nil && [b problem] == nil && [b depth] >= 2, "a 150 item folder gives a store with an internal level (%s)", WTPStr([b problem]))
     PASS([b levels] == [b depth] - 1, "Q-A-0021 level count is depth minus one (%u for depth %lu)",
          [b levels], (unsigned long)[b depth])
@@ -150,7 +151,7 @@ int main(void)
     /* A third level needs several thousand items. */
     huge = ItemsTempRoot(@"store-huge");
     ItemsMakeFiles(huge, 6500);
-    h = storeAfterOpening(client, huge);
+    h = storeAfterCleanUp(client, huge);
     PASS(h != nil && [h problem] == nil && [h depth] >= 3, "a 6500 item folder gives a three level store (%s, depth %lu)",
          WTPStr([h problem]), (unsigned long)[h depth])
     PASS([h levels] == [h depth] - 1, "Q-A-0021 level count is depth minus one for a three level tree (%u)", [h levels])

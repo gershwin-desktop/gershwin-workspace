@@ -65,6 +65,15 @@ static inline void ItemsClose(WTPClient *client, NSNumber *window)
     }
 }
 
+/* A change the user makes, so the window has state to store: an untouched
+ * folder that is opened and closed writes nothing (Q-C-0098).  Clean Up
+ * places every icon, so each item gets a position record. */
+static inline void ItemsCleanUp(WTPClient *client)
+{
+  [client.app performMenuItem: @"View > Clean Up"];
+  [client waitUntilIdle: 30.0];
+}
+
 /* Poll cond (an expression) every 50 ms for up to secs seconds. */
 #define ITEMS_WAIT(cond, secs)                                                                   \
   ({                                                                                             \

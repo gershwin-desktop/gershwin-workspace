@@ -60,6 +60,7 @@ int main(void)
          "the crafted store parses with four records")
 
     win = ItemsOpen(client, root);
+    ItemsCleanUp(client);
     ITEMS_WAIT([[[DSFile fileAtPath: path] recordsNamed: @"a.txt"] count] > 2, 5.0);
     ItemsClose(client, win);
     usleep(300000);
