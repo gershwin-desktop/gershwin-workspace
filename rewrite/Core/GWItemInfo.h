@@ -85,6 +85,8 @@ NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes);
 @property (nonatomic, readonly) BOOL extensionHidden;
 @property (nonatomic, readonly) BOOL stationery;
 @property (nonatomic, readonly, copy) NSString *comment;
+/* The tags, colour tags included, in the order stored; empty for none. */
+@property (nonatomic, readonly, copy) NSArray *tags;
 /* A file with an extension (a folder's extension is part of what it is). */
 @property (nonatomic, readonly) BOOL hasHideableExtension;
 /* Comment, label, stationery and hidden extension can be written. */
@@ -129,6 +131,8 @@ NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes);
 /* The colour label in the Finder flags (S-CORE-026, S-INSP-203); the other
  * bytes of the Finder information are kept. */
 + (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path error:(NSString **)error;
+/* Replaces the tags; an empty array or nil removes them. */
++ (BOOL)setTags:(NSArray *)tags ofPath:(NSString *)path error:(NSString **)error;
 /* Without privilege where the system allows it; elevated answers YES for a
  * change that needs the privileged helper (Linux). */
 + (BOOL)setLocked:(BOOL)locked
@@ -178,6 +182,6 @@ int GWWriteExtendedAttribute(NSString *path, NSString *name, NSData *data);
  * S-ALIAS-002).  nil when the item has none. */
 NSData *GWReadFinderInfo(NSString *path);
 /* Writes them as the attribute; where the system or the file system
- * refuses attributes, into the sidecar, keeping a resource fork it holds.
- * Answers 0 or an errno value. */
+ * refuses attributes, into the sidecar, keeping the resource fork and the
+ * attributes it holds.  Answers 0 or an errno value. */
 int GWWriteFinderInfo(NSString *path, NSData *info);

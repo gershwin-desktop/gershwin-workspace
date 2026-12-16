@@ -8,6 +8,11 @@
  */
 
 #import "GWAlias.h"
+#import "FSNAlias.h"
+#import "FSNAliasFile.h"
+#import "GSAppleDouble.h"
+#import "GSFileMetadata.h"
+#import "GWAliasSearch.h"
 #import "GWFileCopier.h"
 #import "GWItemInfo.h"
 
@@ -34,24 +39,14 @@ enum {
   TagPath = 18,
   TagMountPoint = 19,
   TagEnd = 0xFFFF,
-  /* The resource fork (S-ALIAS-004). */
-  ForkDataOffset = 256,
-  ForkMapHeader = 28,
   /* Finder information (S-ALIAS-003). */
   FinderInfoLength = 32,
   FinderFlagsOffset = 8,
   FinderFlagIsAlias = 0x8000,
   AliasFinderFlags = 0x8400,
-  /* AppleDouble version 2. */
-  AppleDoubleMagic = 0x00051607,
-  AppleDoubleVersion = 0x00020000,
-  AppleDoubleHeader = 26,
-  AppleDoubleEntryLength = 12,
+  /* AppleDouble entries. */
   EntryResourceFork = 2,
   EntryFinderInfo = 9,
-  /* The search of S-ALIAS-101. */
-  SearchDepth = 3,
-  SearchBudget = 10000
 };
 
 /* A record is a few hundred bytes; anything far larger is not one. */
@@ -70,15 +65,6 @@ static void Put32(NSMutableData *data, uint32_t value)
   unsigned char b[4] = { (unsigned char)(value >> 24), (unsigned char)(value >> 16),
                          (unsigned char)(value >> 8), (unsigned char)value };
   [data appendBytes:b length:4];
-}
-
-static void Set32(NSMutableData *data, NSUInteger at, uint32_t value)
-{
-  unsigned char *b = (unsigned char *)[data mutableBytes] + at;
-  b[0] = (unsigned char)(value >> 24);
-  b[1] = (unsigned char)(value >> 16);
-  b[2] = (unsigned char)(value >> 8);
-  b[3] = (unsigned char)value;
 }
 
 static uint16_t Get16(const unsigned char *b)
@@ -330,12 +316,35 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   return data;
 }
 
+/* An alias read by the reused parser, in this class's terms.  Its path is
+ * the full path; its id is the one it recorded, zero when it recorded
+ * none (then resolution goes by the path alone). */
++ (instancetype)aliasWithParsedAlias:(FSNAlias *)parsed
+{
+  NSString *full = [parsed posixPath];
+  if (full == nil) {
+    return nil;
+  }
+  GWAlias *alias = [[self alloc] init];
+  alias->_isFolder = [parsed isDirectory];
+  alias->_targetName = [parsed targetName] ?: [full lastPathComponent];
+  alias->_volumeName = [parsed volumeName] ?: @"";
+  alias->_targetID = [parsed targetCNID];
+  alias->_mountPoint = [parsed volumeMountPoint];
+  alias->_posixPath = full;
+  alias->_targetPath = full;
+  return alias;
+}
+
 + (instancetype)aliasWithRecord:(NSData *)record
 {
   NSUInteger length = [record length];
   const unsigned char *b = [record bytes];
-  if (length < RecordHeaderLength || length > MetadataMax || Get16(b + 6) != 2) {
+  if (length > MetadataMax) {
     return nil;
+  }
+  if (length < RecordHeaderLength || Get16(b + 6) != 2) {
+    return [self aliasWithParsedAlias:[[FSNAlias alloc] initWithData:record]];
   }
   NSUInteger stated = Get16(b + 4);
   if (stated >= RecordHeaderLength && stated < length) {
@@ -392,11 +401,11 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
 
 #pragma mark - Resolution
 
-/* The item below root, at most depth levels down, with the target's id and
- * kind; budget counts the entries seen in all searches together. */
-- (NSString *)searchBelow:(NSString *)root budget:(NSUInteger *)budget
+NSString *GWAliasFindItem(NSString *root, NSString *skip, uint32_t inode, BOOL isFolder,
+                          NSUInteger *budget)
 {
   char *roots[2] = { strdup([root fileSystemRepresentation]), NULL };
+  const char *skipped = [skip fileSystemRepresentation];
   FTS *walk = fts_open(roots, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, NULL);
   NSString *found = nil;
   if (walk != NULL) {
@@ -406,13 +415,15 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
         continue;
       }
       (*budget)--;
-      if (entry->fts_level >= SearchDepth && entry->fts_info == FTS_D) {
+      if (entry->fts_info == FTS_D &&
+          (entry->fts_level >= GWAliasSearchDepth ||
+           (skipped != NULL && strcmp(entry->fts_path, skipped) == 0))) {
         fts_set(walk, entry, FTS_SKIP);
       }
-      if (entry->fts_statp == NULL || (uint32_t)entry->fts_statp->st_ino != _targetID) {
+      if (entry->fts_statp == NULL || (uint32_t)entry->fts_statp->st_ino != inode) {
         continue;
       }
-      if (S_ISDIR(entry->fts_statp->st_mode) == _isFolder) {
+      if (S_ISDIR(entry->fts_statp->st_mode) == isFolder) {
         found = [[NSFileManager defaultManager]
             stringWithFileSystemRepresentation:entry->fts_path
                                         length:strlen(entry->fts_path)];
@@ -422,6 +433,32 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   }
   free(roots[0]);
   return found;
+}
+
+NSString *GWAliasFindMovedItem(NSString *path, NSString *mountPoint, uint32_t inode, BOOL isFolder)
+{
+  NSString *folder = [path stringByDeletingLastPathComponent];
+  BOOL isDir = NO;
+  while ([folder length] > 1 &&
+         !([[NSFileManager defaultManager] fileExistsAtPath:folder isDirectory:&isDir] && isDir)) {
+    folder = [folder stringByDeletingLastPathComponent];
+  }
+  NSUInteger budget = GWAliasSearchBudget;
+  NSString *searched = nil;
+  /* Each folder up the path is searched once, without the subtree the
+   * search before it already covered. */
+  while ([folder length] > 1 && budget > 0) {
+    NSString *found = GWAliasFindItem(folder, searched, inode, isFolder, &budget);
+    if (found != nil) {
+      return found;
+    }
+    if (mountPoint != nil && [folder isEqualToString:mountPoint]) {
+      break;
+    }
+    searched = folder;
+    folder = [folder stringByDeletingLastPathComponent];
+  }
+  return nil;
 }
 
 - (NSString *)resolvedPath
@@ -439,24 +476,7 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   if (_targetID == 0) {
     return nil;
   }
-  NSString *folder = [path stringByDeletingLastPathComponent];
-  BOOL isDir = NO;
-  while (![folder isEqualToString:@"/"] &&
-         !([[NSFileManager defaultManager] fileExistsAtPath:folder isDirectory:&isDir] && isDir)) {
-    folder = [folder stringByDeletingLastPathComponent];
-  }
-  NSUInteger budget = SearchBudget;
-  while (![folder isEqualToString:@"/"] && budget > 0) {
-    NSString *found = [self searchBelow:folder budget:&budget];
-    if (found != nil) {
-      return found;
-    }
-    if (_mountPoint != nil && [folder isEqualToString:_mountPoint]) {
-      break;
-    }
-    folder = [folder stringByDeletingLastPathComponent];
-  }
-  return nil;
+  return GWAliasFindMovedItem(path, _mountPoint, _targetID, _isFolder);
 }
 
 #pragma mark - Containers
@@ -476,163 +496,53 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   return [self resourceForkWithType:"alis" resourceID:0 data:record];
 }
 
-+ (NSData *)resourceForkWithType:(const char *)type resourceID:(int16_t)ident data:(NSData *)record
+/* A four-char code as the reused resource fork code takes it. */
+static GSOType TypeCode(const char *type)
 {
-  uint32_t dataLength = 4 + (uint32_t)[record length];
-  uint32_t mapOffset = ForkDataOffset + dataLength;
-  /* Map header, one type entry, one reference, no names. */
-  uint32_t mapLength = ForkMapHeader + 2 + 8 + 12;
-  NSMutableData *fork = [NSMutableData dataWithLength:ForkDataOffset];
-  Set32(fork, 0, ForkDataOffset);
-  Set32(fork, 4, mapOffset);
-  Set32(fork, 8, dataLength);
-  Set32(fork, 12, mapLength);
-  Put32(fork, (uint32_t)[record length]);
-  [fork appendData:record];
-  /* The map repeats the header; the next two fields are the Resource
-   * Manager's own and stay zero on disk. */
-  NSData *header = [fork subdataWithRange:NSMakeRange(0, 16)];
-  [fork appendData:header];
-  Put32(fork, 0);
-  Put16(fork, 0);
-  Put16(fork, 0);
-  Put16(fork, ForkMapHeader);
-  Put16(fork, mapLength);
-  /* The type list: one type holding one resource. */
-  Put16(fork, 0);
-  [fork appendBytes:type length:4];
-  Put16(fork, 0);
-  Put16(fork, 2 + 8);
-  /* The reference: no name, no attributes, at the start of data. */
-  Put16(fork, (uint16_t)ident);
-  Put16(fork, 0xFFFF);
-  Put32(fork, 0);
-  Put32(fork, 0);
-  return fork;
+  const unsigned char *t = (const unsigned char *)type;
+  return ((uint32_t)t[0] << 24) | ((uint32_t)t[1] << 16) | ((uint32_t)t[2] << 8) | t[3];
 }
 
-/* The resource of type with id wanted; with fallback, else the first of
- * that type.  nil when there is none or the fork is malformed. */
-static NSData *ResourceInFork(NSData *fork, const char *type, int wanted, BOOL fallback)
+/* The fork and AppleDouble formats are kept once in GWCore, by the reused
+ * interop code (GSFileMetadata, GSAppleDouble); these keep their callers'
+ * API. */
++ (NSData *)resourceForkWithType:(const char *)type resourceID:(int16_t)ident data:(NSData *)record
 {
-  const unsigned char *b = [fork bytes];
-  NSUInteger length = [fork length];
-  if (length < 16) {
-    return nil;
-  }
-  uint64_t dataOffset = Get32(b);
-  uint64_t mapOffset = Get32(b + 4);
-  uint64_t mapLength = Get32(b + 12);
-  if (mapOffset + mapLength > length || mapLength < ForkMapHeader + 2) {
-    return nil;
-  }
-  const unsigned char *map = b + mapOffset;
-  NSUInteger typeList = Get16(map + 24);
-  if (typeList + 2 > mapLength) {
-    return nil;
-  }
-  NSUInteger types = (NSUInteger)Get16(map + typeList) + 1;
-  int64_t first = -1;
-  int64_t zero = -1;
-  for (NSUInteger t = 0; t < types && zero < 0; t++) {
-    NSUInteger entry = typeList + 2 + t * 8;
-    if (entry + 8 > mapLength) {
-      return nil;
-    }
-    if (memcmp(map + entry, type, 4) != 0) {
-      continue;
-    }
-    NSUInteger count = (NSUInteger)Get16(map + entry + 4) + 1;
-    NSUInteger references = typeList + Get16(map + entry + 6);
-    for (NSUInteger r = 0; r < count; r++) {
-      NSUInteger reference = references + r * 12;
-      if (reference + 12 > mapLength) {
-        return nil;
-      }
-      const unsigned char *ref = map + reference;
-      int64_t offset = ((int64_t)ref[5] << 16) | (ref[6] << 8) | ref[7];
-      /* Id 0 is the record an alias file means; another is a fallback. */
-      if ((int16_t)Get16(ref) == wanted) {
-        zero = offset;
-        break;
-      }
-      if (first < 0) {
-        first = offset;
-      }
-    }
-  }
-  int64_t chosen = zero >= 0 ? zero : (fallback ? first : -1);
-  if (chosen < 0 || dataOffset + (uint64_t)chosen + 4 > length) {
-    return nil;
-  }
-  uint64_t start = dataOffset + (uint64_t)chosen;
-  uint64_t size = Get32(b + start);
-  if (start + 4 + size > length) {
-    return nil;
-  }
-  return [fork subdataWithRange:NSMakeRange((NSUInteger)start + 4, (NSUInteger)size)];
+  return [GSFileMetadata
+      resourceForkWithResources:@[ [GSFileMetadata resourceEntryWithType:TypeCode(type)
+                                                              resourceID:ident
+                                                                    data:record] ]];
 }
 
 + (NSData *)recordInResourceFork:(NSData *)fork
 {
-  return ResourceInFork(fork, "alis", 0, YES);
+  /* Id 0 is the record an alias file means; another is a fallback. */
+  GSOType alis = TypeCode("alis");
+  return [GSFileMetadata dataForResourceType:alis resourceID:0 inFork:fork]
+             ?: [GSFileMetadata firstDataForResourceType:alis inFork:fork];
 }
 
 + (NSData *)resourceOfType:(const char *)type
                 resourceID:(int16_t)ident
             inResourceFork:(NSData *)fork
 {
-  return ResourceInFork(fork, type, ident, NO);
+  return [GSFileMetadata dataForResourceType:TypeCode(type) resourceID:ident inFork:fork];
 }
 
 + (NSData *)appleDoubleWithFinderInfo:(NSData *)finderInfo resourceFork:(NSData *)fork
 {
-  NSMutableData *data = [NSMutableData data];
-  Put32(data, AppleDoubleMagic);
-  Put32(data, AppleDoubleVersion);
-  [data increaseLengthBy:16];
-  Put16(data, 2);
-  uint32_t first = AppleDoubleHeader + 2 * AppleDoubleEntryLength;
-  Put32(data, EntryFinderInfo);
-  Put32(data, first);
-  Put32(data, (uint32_t)[finderInfo length]);
-  Put32(data, EntryResourceFork);
-  Put32(data, first + (uint32_t)[finderInfo length]);
-  Put32(data, (uint32_t)[fork length]);
-  [data appendData:finderInfo];
-  [data appendData:fork];
-  return data;
+  GSAppleDouble *sidecar = [[GSAppleDouble alloc] init];
+  [sidecar setFinderInfo:finderInfo];
+  [sidecar setResourceFork:fork];
+  return [sidecar appleDoubleData];
 }
 
 + (NSData *)entry:(uint32_t)wanted inAppleDouble:(NSData *)data
 {
-  const unsigned char *b = [data bytes];
-  NSUInteger length = [data length];
-  if (length < AppleDoubleHeader || Get32(b) != AppleDoubleMagic ||
-      Get32(b + 4) != AppleDoubleVersion) {
+  if ([data length] == 0) {
     return nil;
   }
-  NSUInteger count = Get16(b + 24);
-  for (NSUInteger i = 0; i < count; i++) {
-    NSUInteger at = AppleDoubleHeader + i * AppleDoubleEntryLength;
-    if (at + AppleDoubleEntryLength > length) {
-      return nil;
-    }
-    if (Get32(b + at) != wanted) {
-      continue;
-    }
-    uint64_t offset = Get32(b + at + 4);
-    uint64_t size = Get32(b + at + 8);
-    if (offset + size > length) {
-      return nil;
-    }
-    /* A Finder information entry may carry more behind its 32 bytes. */
-    if (wanted == EntryFinderInfo && size > FinderInfoLength) {
-      size = FinderInfoLength;
-    }
-    return [data subdataWithRange:NSMakeRange((NSUInteger)offset, (NSUInteger)size)];
-  }
-  return nil;
+  return [[[GSAppleDouble alloc] initWithData:data] dataForEntry:(GSAppleDoubleEntryID)wanted];
 }
 
 #pragma mark - Storage
@@ -643,24 +553,15 @@ static NSData *ResourceInFork(NSData *fork, const char *type, int wanted, BOOL f
              useSidecar:(BOOL)useSidecar
                   error:(NSError **)error
 {
-  if (!useSidecar) {
-    int failure = GWWriteExtendedAttribute(path, FinderInfoAttribute, finderInfo);
-    if (failure == 0) {
-      failure = GWWriteExtendedAttribute(path, ResourceForkAttribute, fork);
-    }
-    if (failure == 0) {
-      return YES;
-    }
-    /* Half an alias in attributes would hide the sidecar's whole one. */
-    GWWriteExtendedAttribute(path, FinderInfoAttribute, nil);
-    GWWriteExtendedAttribute(path, ResourceForkAttribute, nil);
-  }
-  NSString *sidecar = GWSidecarPath(path);
-  NSData *data = [self appleDoubleWithFinderInfo:finderInfo resourceFork:fork];
-  if (![data writeToFile:sidecar atomically:YES]) {
-    return Fail(error, errno != 0 ? errno : EIO, sidecar);
-  }
-  return YES;
+  /* GSFileMetadata writes attributes where the volume keeps them and the
+   * sidecar where it does not (or when asked), merging into a sidecar that
+   * is there so attributes another system put in it survive.  Half an alias
+   * in attributes is undone there too. */
+  GSFileMetadata *metadata = [[GSFileMetadata alloc] init];
+  [metadata setFinderInfo:finderInfo];
+  [metadata setResourceFork:fork];
+  metadata.forceSidecar = useSidecar;
+  return [metadata writeToFileAtPath:path error:error];
 }
 
 static NSData *SidecarData(NSString *path)
@@ -741,8 +642,14 @@ static BOOL IsSymbolicLink(NSString *path)
   if (![self isAliasFileAtPath:path]) {
     return nil;
   }
-  NSData *record = [self recordInResourceFork:[self resourceForkAtPath:path]];
-  return record != nil ? [self aliasWithRecord:record] : nil;
+  NSData *fork = [self resourceForkAtPath:path];
+  NSData *record = [self recordInResourceFork:fork];
+  GWAlias *alias = record != nil ? [self aliasWithRecord:record] : nil;
+  /* Other forms (version 3 records, the first writer's fork, bookmarks in
+   * either fork) are read by the reused parser. */
+  return alias
+             ?: [self aliasWithParsedAlias:[FSNAlias aliasWithResourceFork:fork
+                                                            dataForkAtPath:path]];
 }
 
 + (NSString *)originalOfItemAtPath:(NSString *)path

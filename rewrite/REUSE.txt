@@ -273,3 +273,17 @@ Workspace/Preferences/GWImageFileWell.h
 Workspace/ViewOptions/GWViewOptionsModel.m
 Workspace/ViewOptions/GWViewOptionsPanel.h
 Workspace/Workspace+WTP.h
+#
+# (T-041) Copied into rewrite/ by hand, kept here so a rerun of the script
+# does not lose the record (append this block again after regenerating):
+#   rewrite/Core: GSAppleDouble.{h,m}, GSFileMetadata.{h,m}, FSNAlias.h,
+#     FSNAliasFile.{h,m} (listed above), adapted to GWCore (AppKit and the
+#     path cache removed, review fixes, see the T-041 report);
+#   rewrite/Core/FSNAlias.m from FSNode/FSNAlias.m, a reuse-after-fix file:
+#     the three GPL-origin lines of provenance-moved-lines.tsv (the inode
+#     search in -resolvePath) are replaced by GWCore's own bounded search, so
+#     the original stays off this list;
+#   rewrite/Tests/Core/Interop/Reference: DSStore.{h,m}, DSBuddyAllocator.{h,m},
+#     DSStoreEntry.{h,m}, SimpleColor.{h,m}, the tests' reference engine; the
+#     copies of DSStore.m and DSBuddyAllocator.* carry the ds_store MIT notice
+#     that reuse-holds.tsv asks for, the originals still lack it.

@@ -389,6 +389,11 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   BOOL _defersRemoval;
   NSString *_resolvedSource;
   NSMutableArray *_snapshots; /* sources copied, in the order copied */
+  /* Sidecars written from attributes (S-OPS-302); a source sidecar copied
+   * later must not replace one, which already holds it. */
+  NSMutableSet *_writtenSidecars;
+  NSString *_sidecarFolder;
+  BOOL _sidecarFolderAnswer;
 
   /* (T-036) What the administrator question names. */
   NSString *_blockedPath;
@@ -976,7 +981,11 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
         return GWStepStop;
       }
     }
-    if (!GWCopyFolderMetadata(source, destination)) {
+    BOOL carried = GWCopyFolderMetadata(source, destination);
+    if (!carried || [self keepsMetadataInSidecarAt:destination]) {
+      carried = [self moveMetadataOf:source toSidecarOf:destination];
+    }
+    if (!carried) {
       *complete = NO;
       step = [self posixError:ENOTSUP path:source];
     }
@@ -996,6 +1005,11 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
     GWCopyFolderMetadata(source, destination);
   }
   else if (S_ISREG(st.st_mode)) {
+    if ([_writtenSidecars containsObject:destination]) {
+      /* Its content is in the sidecar written from the attributes. */
+      [self addObjects:1 visible:0];
+      return GWStepDone;
+    }
     NSError *error = nil;
     BOOL attributesFailed = NO;
     __weak GWOperation *weakSelf = self;
@@ -1014,6 +1028,11 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
         return GWStepStop;
       }
       return [self itemError:error path:source];
+    }
+    /* Where attributes are refused, or the volume shows sidecars only, the
+     * metadata goes into the sidecar (S-OPS-302). */
+    if (attributesFailed || [self keepsMetadataInSidecarAt:destination]) {
+      attributesFailed = ![self moveMetadataOf:source toSidecarOf:destination];
     }
     if (attributesFailed) {
       /* The copy exists, but its metadata did not travel (S-OPS-302). */
@@ -1174,6 +1193,34 @@ static int OpenFolderNoFollow(NSString *path)
   }
 }
 
+/* Whether destination's folder keeps metadata in sidecars; asked once per
+ * folder, as a tree is copied folder by folder. */
+- (BOOL)keepsMetadataInSidecarAt:(NSString *)destination
+{
+  NSString *folder = [destination stringByDeletingLastPathComponent];
+  if (![folder isEqualToString:_sidecarFolder]) {
+    _sidecarFolder = [folder copy];
+    _sidecarFolderAnswer = GWFolderKeepsMetadataInSidecars(folder);
+  }
+  return _sidecarFolderAnswer;
+}
+
+- (BOOL)moveMetadataOf:(NSString *)source toSidecarOf:(NSString *)destination
+{
+  if (!GWMoveMetadataToSidecar(source, destination)) {
+    return NO;
+  }
+  NSString *sidecar = GWSidecarPath(destination);
+  struct stat st;
+  if (lstat([sidecar fileSystemRepresentation], &st) == 0) {
+    if (_writtenSidecars == nil) {
+      _writtenSidecars = [NSMutableSet set];
+    }
+    [_writtenSidecars addObject:sidecar];
+  }
+  return YES;
+}
+
 /* Brings the sidecar of source along to destination's sidecar. */
 - (void)carrySidecarFrom:(NSString *)source to:(NSString *)destination move:(BOOL)move
 {
@@ -1182,6 +1229,13 @@ static int OpenFolderNoFollow(NSString *path)
     return;
   }
   NSString *to = GWSidecarPath(destination);
+  if ([_writtenSidecars containsObject:to]) {
+    /* Already merged into the sidecar written from the attributes. */
+    if (move) {
+      unlink([from fileSystemRepresentation]);
+    }
+    return;
+  }
   unlink([to fileSystemRepresentation]);
   if (move && rename([from fileSystemRepresentation], [to fileSystemRepresentation]) == 0) {
     return;

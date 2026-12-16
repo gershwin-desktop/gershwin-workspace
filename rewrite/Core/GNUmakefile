@@ -60,4 +60,15 @@ GWCore_LIBRARIES_DEPEND_UPON += -L$(CORESERVICES_DIR) -lGWCoreServices
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall -Werror=implicit-function-declaration
 
+# (T-041) The interop stack reused from the Workspace (rewrite/REUSE.txt):
+# the AppleDouble, Finder metadata and alias codecs, verified against
+# Finder 10.6 fixtures.  They are kept as written, with manual reference
+# counting, so ARC and its preprocessor switch are taken off for them.  The
+# store engine is GWDSStore; the reused one referees it from the tests
+# (Tests/Core/Interop/Reference).
+REUSED_MRC_FILES = GSAppleDouble.m GSFileMetadata.m FSNAlias.m FSNAliasFile.m
+$(foreach f,$(REUSED_MRC_FILES),$(eval $(f)_FILE_FILTER_OUT_FLAGS = \
+	-fobjc-arc -fobjc-arc-exceptions -DGS_WITH_ARC=1))
+$(foreach f,$(REUSED_MRC_FILES),$(eval $(f)_FILE_FLAGS = -fno-objc-arc))
+
 include $(GNUSTEP_MAKEFILES)/framework.make

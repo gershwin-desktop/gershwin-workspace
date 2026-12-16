@@ -9,11 +9,15 @@
 #endif
 
 #import "GWFileCopier.h"
+#import "GSAppleDouble.h"
+#import "GSFileMetadata.h"
 #import "GWDestination.h"
+#import "GWExtendedAttributes.h"
 
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/time.h>
@@ -103,7 +107,7 @@ BOOL GWCopyExtendedAttributes(int fromFD, int toFD)
     }
     NSMutableData *value = [NSMutableData dataWithLength:(NSUInteger)length];
     length = fgetxattr(fromFD, cursor, [value mutableBytes], (size_t)length);
-    if (length < 0 || fsetxattr(toFD, cursor, [value bytes], (size_t)length, 0) != 0) {
+    if (length < 0 || GWXattrSetOnDescriptor(toFD, cursor, [value bytes], (size_t)length) != 0) {
       ok = NO;
     }
   }
@@ -139,8 +143,10 @@ BOOL GWCopyExtendedAttributes(int fromFD, int toFD)
     NSMutableData *value = [NSMutableData dataWithLength:(NSUInteger)valueLength];
     valueLength = extattr_get_fd(fromFD, EXTATTR_NAMESPACE_USER, name, [value mutableBytes],
                                  (size_t)valueLength);
-    if (valueLength < 0 || extattr_set_fd(toFD, EXTATTR_NAMESPACE_USER, name, [value bytes],
-                                          (size_t)valueLength) < 0) {
+    char key[262];
+    snprintf(key, sizeof(key), "user.%s", name);
+    if (valueLength < 0 ||
+        GWXattrSetOnDescriptor(toFD, key, [value bytes], (size_t)valueLength) != 0) {
       ok = NO;
     }
   }
@@ -393,6 +399,101 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
      * (S-OPS-111). */
     unlink([destination fileSystemRepresentation]);
     return Fail(error, result, result == ECANCELED ? destination : source);
+  }
+  return YES;
+}
+
+#pragma mark - Metadata in the sidecar (S-OPS-302)
+
+BOOL GWFolderKeepsMetadataInSidecars(NSString *folder)
+{
+  NSString *type = GWFileSystemTypeAtPath(folder);
+  return type != nil && GWFileSystemTypeWantsAppleDouble(type);
+}
+
+/* The user attribute names of path, without their namespace. */
+static NSArray *UserAttributeNames(NSString *path)
+{
+  const char *file = [path fileSystemRepresentation];
+  ssize_t size = GWXattrList(file, NULL, 0);
+  if (size <= 0) {
+    return @[];
+  }
+  NSMutableData *list = [NSMutableData dataWithLength:(NSUInteger)size];
+  size = GWXattrList(file, [list mutableBytes], [list length]);
+  NSMutableArray *names = [NSMutableArray array];
+  const char *cursor = [list bytes];
+  const char *end = cursor + (size > 0 ? size : 0);
+  for (; cursor < end; cursor += strlen(cursor) + 1) {
+    if (strncmp(cursor, "user.", 5) == 0 && cursor[5] != '\0') {
+      [names addObject:[NSString stringWithUTF8String:cursor + 5]];
+    }
+  }
+  return names;
+}
+
+static NSData *UserAttribute(NSString *path, NSString *name)
+{
+  const char *file = [path fileSystemRepresentation];
+  const char *key = [[@"user." stringByAppendingString:name] UTF8String];
+  ssize_t size = GWXattrGet(file, key, NULL, 0);
+  if (size < 0) {
+    return nil;
+  }
+  NSMutableData *value = [NSMutableData dataWithLength:(NSUInteger)size];
+  size = GWXattrGet(file, key, [value mutableBytes], [value length]);
+  if (size < 0) {
+    return nil;
+  }
+  [value setLength:(NSUInteger)size];
+  return value;
+}
+
+BOOL GWMoveMetadataToSidecar(NSString *source, NSString *destination)
+{
+  NSArray *names = UserAttributeNames(source);
+  NSData *own = nil;
+  struct stat st;
+  NSString *ownPath = GWSidecarPath(source);
+  if (lstat([ownPath fileSystemRepresentation], &st) == 0 && S_ISREG(st.st_mode)) {
+    own = [NSData dataWithContentsOfFile:ownPath];
+  }
+  if ([names count] == 0 && own == nil) {
+    return YES;
+  }
+  /* The source's own sidecar first, then its attributes over it, as the
+   * attributes are what it shows here. */
+  GSAppleDouble *sidecar = own != nil ? [[GSAppleDouble alloc] initWithData:own] : nil;
+  if (sidecar == nil) {
+    sidecar = [[GSAppleDouble alloc] init];
+  }
+  for (NSString *name in names) {
+    NSData *value = UserAttribute(source, name);
+    if (value == nil) {
+      return NO;
+    }
+    if ([name isEqualToString:@"com.apple.FinderInfo"]) {
+      [sidecar setFinderInfo:value];
+    }
+    else if ([name isEqualToString:@"com.apple.ResourceFork"]) {
+      [sidecar setResourceFork:value];
+    }
+    else {
+      [sidecar setXattr:value forKey:name];
+    }
+  }
+  NSString *folder = [destination stringByDeletingLastPathComponent];
+  NSData *data = GWFolderKeepsMetadataInSidecars(folder)
+                     ? [GSFileMetadata macVolumeSidecarDataFor:sidecar keepQuarantine:YES]
+                     : [sidecar appleDoubleData];
+  if (data != nil && ![data writeToFile:GWSidecarPath(destination) atomically:YES]) {
+    return NO;
+  }
+  /* The attributes already written would show something else than the
+   * sidecar where they are kept after all. */
+  const char *file = [destination fileSystemRepresentation];
+  for (NSString *name in names) {
+    (void)GWXattrRemove(file, [[@"user." stringByAppendingString:name] UTF8String]);
   }
   return YES;
 }

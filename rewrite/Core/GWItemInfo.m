@@ -12,9 +12,11 @@
 #endif
 
 #import "GWItemInfo.h"
+#import "GSFileMetadata.h"
 #import "GWAlias.h"
 #import "GWCollectionRules.h"
 #import "GWDSStore.h"
+#import "GWExtendedAttributes.h"
 #import "GWFileCopier.h"
 
 #include <errno.h>
@@ -33,28 +35,16 @@
 #include <mntent.h>
 #include <sys/ioctl.h>
 #include <sys/sysmacros.h>
-#include <sys/xattr.h>
 #else
 #include <sys/mount.h>
 #include <sys/param.h>
 #endif
-#if defined(__FreeBSD__)
-#include <sys/extattr.h>
-#endif
-
 #if defined(__linux__)
 #define GW_TIME(st, field) ((st).st_##field##tim)
 #else
 #define GW_TIME(st, field) ((st).st_##field##timespec)
 #endif
 
-/* Where the platform keeps user extended attributes at all. */
-#if defined(__linux__) || defined(__FreeBSD__)
-#define GW_HAVE_XATTR 1
-#endif
-
-static NSString *const FinderInfoAttribute = @"com.apple.FinderInfo";
-static NSString *const CommentAttribute = @"com.apple.metadata:kMDItemFinderComment";
 static NSString *const CommentRecordCode = @"cmmt";
 
 enum {
@@ -67,71 +57,64 @@ enum {
 
 #pragma mark - Extended attributes
 
+/* Over GWCore's one attribute layer (GWExtendedAttributes), which adds the
+ * namespace, keeps links unfollowed and answers ENOTSUP where the system
+ * keeps no attributes. */
 static NSData *ReadAttribute(NSString *path, NSString *name)
 {
-#if defined(__linux__)
+  const char *file = [path fileSystemRepresentation];
   const char *key = [[@"user." stringByAppendingString:name] UTF8String];
-  ssize_t length = lgetxattr([path fileSystemRepresentation], key, NULL, 0);
+  ssize_t length = GWXattrGet(file, key, NULL, 0);
   if (length <= 0) {
     return nil;
   }
   NSMutableData *data = [NSMutableData dataWithLength:(NSUInteger)length];
-  length = lgetxattr([path fileSystemRepresentation], key, [data mutableBytes], [data length]);
+  length = GWXattrGet(file, key, [data mutableBytes], [data length]);
   if (length < 0) {
     return nil;
   }
   [data setLength:(NSUInteger)length];
   return data;
-#elif defined(__FreeBSD__)
-  const char *key = [name UTF8String];
-  ssize_t length =
-      extattr_get_link([path fileSystemRepresentation], EXTATTR_NAMESPACE_USER, key, NULL, 0);
-  if (length <= 0) {
-    return nil;
+}
+
+/* The answer for an attribute that is not there: ENODATA on Linux,
+ * ENOATTR on the BSDs. */
+static BOOL IsMissingAttribute(int code)
+{
+#if defined(ENODATA)
+  if (code == ENODATA) {
+    return YES;
   }
-  NSMutableData *data = [NSMutableData dataWithLength:(NSUInteger)length];
-  length = extattr_get_link([path fileSystemRepresentation], EXTATTR_NAMESPACE_USER, key,
-                            [data mutableBytes], [data length]);
-  if (length < 0) {
-    return nil;
-  }
-  [data setLength:(NSUInteger)length];
-  return data;
-#else
-  return nil;
 #endif
+#if defined(ENOATTR)
+  if (code == ENOATTR) {
+    return YES;
+  }
+#endif
+  return NO;
 }
 
 /* data nil removes the attribute; a missing one is no failure then. */
 static int WriteAttribute(NSString *path, NSString *name, NSData *data)
 {
-#if defined(__linux__)
+  const char *file = [path fileSystemRepresentation];
   const char *key = [[@"user." stringByAppendingString:name] UTF8String];
   if (data == nil) {
-    if (lremovexattr([path fileSystemRepresentation], key) != 0 && errno != ENODATA) {
+    if (GWXattrRemove(file, key) != 0 && !IsMissingAttribute(errno)) {
       return errno;
     }
     return 0;
   }
-  return lsetxattr([path fileSystemRepresentation], key, [data bytes], [data length], 0) == 0
-             ? 0
-             : errno;
-#elif defined(__FreeBSD__)
-  const char *key = [name UTF8String];
-  if (data == nil) {
-    if (extattr_delete_link([path fileSystemRepresentation], EXTATTR_NAMESPACE_USER, key) != 0 &&
-        errno != ENOATTR) {
-      return errno;
-    }
-    return 0;
+  return GWXattrSet(file, key, [data bytes], [data length]) == 0 ? 0 : errno;
+}
+
+/* The errno value behind a metadata write that failed. */
+static int FailureCode(NSError *error)
+{
+  if ([[error domain] isEqualToString:NSPOSIXErrorDomain] && [error code] != 0) {
+    return (int)[error code];
   }
-  return extattr_set_link([path fileSystemRepresentation], EXTATTR_NAMESPACE_USER, key,
-                          [data bytes], [data length]) >= 0
-             ? 0
-             : errno;
-#else
-  return ENOTSUP;
-#endif
+  return EIO;
 }
 
 static NSString *ErrorText(int code)
@@ -442,8 +425,11 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     _isAlias = YES;
     _originalPath = [GWAlias originalOfItemAtPath:_path];
   }
-  NSData *comment = _isSymbolicLink ? nil : ReadAttribute(_path, CommentAttribute);
-  _comment = [[self class] commentFromData:comment] ?: @"";
+  /* The comment and tags as the attributes keep them, or the attributes in
+   * a sidecar's entry 9 where the volume refuses attributes. */
+  GSFileMetadata *metadata = _isSymbolicLink ? nil : [GSFileMetadata metadataForFileAtPath:_path];
+  _comment = [metadata finderComment] ?: @"";
+  _tags = [metadata userTags] ?: @[];
 }
 
 - (unsigned)finderFlags
@@ -453,25 +439,6 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   }
   const unsigned char *bytes = [_finderInfo bytes];
   return ((unsigned)bytes[FinderFlagsOffset] << 8) | bytes[FinderFlagsOffset + 1];
-}
-
-/* The comment is stored as a property list holding one string; plain
- * UTF-8 from other tools is read as well. */
-+ (NSString *)commentFromData:(NSData *)data
-{
-  if ([data length] == 0) {
-    return nil;
-  }
-  if ([data length] >= 8 && memcmp([data bytes], "bplist00", 8) == 0) {
-    id plist = [NSPropertyListSerialization propertyListWithData:data
-                                                         options:NSPropertyListImmutable
-                                                          format:NULL
-                                                           error:NULL];
-    if ([plist isKindOfClass:[NSString class]]) {
-      return plist;
-    }
-  }
-  return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
 }
 
 - (void)readVolume
@@ -542,13 +509,10 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   BOOL mine = me == 0 || me == _stat.st_uid;
   /* A mode change would follow the link and alter its target. */
   _canChangePermissions = mine && !_isSymbolicLink;
-#if defined(GW_HAVE_XATTR)
   /* User attributes need write access, which a locked item lacks only
-   * until the writer unlocks it. */
+   * until the writer unlocks it.  Where attributes are refused the "._"
+   * sidecar keeps the Finder information instead. */
   _canWriteFinderInfo = !_isSymbolicLink && (mine || write);
-#else
-  _canWriteFinderInfo = NO;
-#endif
   _hasHideableExtension = !_isFolder && [[_name pathExtension] length] > 0;
   NSString *parent = [_path stringByDeletingLastPathComponent];
   _canRename = !_isVolumeRoot && ([self finderFlags] & FinderFlagNameLocked) == 0 &&
@@ -701,21 +665,17 @@ static NSData *StoreString(NSString *string)
 {
   __block int failure = 0;
   BOOL empty = [comment length] == 0;
-  BOOL written = [self
-      performUnlocked:path
-                block:^BOOL {
-                  NSData *data = empty ? nil
-                                       : [NSPropertyListSerialization
-                                             dataWithPropertyList:comment
-                                                           format:NSPropertyListBinaryFormat_v1_0
-                                                          options:0
-                                                            error:NULL];
-                  if (!empty && data == nil) {
-                    data = [comment dataUsingEncoding:NSUTF8StringEncoding];
-                  }
-                  failure = WriteAttribute(path, CommentAttribute, data);
-                  return failure == 0;
-                }];
+  BOOL written = [self performUnlocked:path
+                                 block:^BOOL {
+                                   /* The attribute, or the sidecar where it is refused. */
+                                   GSFileMetadata *metadata = [[GSFileMetadata alloc] init];
+                                   NSError *problem = nil;
+                                   [metadata setFinderComment:empty ? nil : comment];
+                                   if (![metadata writeToFileAtPath:path error:&problem]) {
+                                     failure = FailureCode(problem);
+                                   }
+                                   return failure == 0;
+                                 }];
   if (!written) {
     if (error != NULL) {
       *error = ErrorText(failure);
@@ -787,10 +747,46 @@ static NSData *StoreString(NSString *string)
 
 + (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path error:(NSString **)error
 {
-  return [self setFinderFlags:((unsigned)label & 7u) << 1
-                         mask:FinderFlagLabelMask
-                       ofPath:path
-                        error:error];
+  __block int failure = 0;
+  BOOL written = [self
+      performUnlocked:path
+                block:^BOOL {
+                  /* The colour tag goes with the flag bits, so a system that
+                   * shows tags shows the same colour; other tags stay. */
+                  /* An item with no metadata yet reads as nil. */
+                  GSFileMetadata *metadata =
+                      [GSFileMetadata metadataForFileAtPath:path] ?: [[GSFileMetadata alloc] init];
+                  NSError *problem = nil;
+                  [metadata
+                      setLabelNumber:[GSFileMetadata labelForFinderColor:(unsigned)label & 7u]];
+                  if (![metadata writeToFileAtPath:path error:&problem]) {
+                    failure = FailureCode(problem);
+                  }
+                  return failure == 0;
+                }];
+  if (!written && error != NULL) {
+    *error = ErrorText(failure);
+  }
+  return written;
+}
+
++ (BOOL)setTags:(NSArray *)tags ofPath:(NSString *)path error:(NSString **)error
+{
+  __block int failure = 0;
+  BOOL written = [self performUnlocked:path
+                                 block:^BOOL {
+                                   GSFileMetadata *metadata = [[GSFileMetadata alloc] init];
+                                   NSError *problem = nil;
+                                   [metadata setUserTags:[tags count] > 0 ? tags : nil];
+                                   if (![metadata writeToFileAtPath:path error:&problem]) {
+                                     failure = FailureCode(problem);
+                                   }
+                                   return failure == 0;
+                                 }];
+  if (!written && error != NULL) {
+    *error = ErrorText(failure);
+  }
+  return written;
 }
 
 + (BOOL)setMode:(unsigned)mode ofPath:(NSString *)path error:(NSString **)error
@@ -994,30 +990,11 @@ NSData *GWReadFinderInfo(NSString *path)
 
 int GWWriteFinderInfo(NSString *path, NSData *info)
 {
-  int failure = WriteAttribute(path, FinderInfoAttribute, info);
-  if (failure == 0) {
-    return 0;
-  }
-  /* Only a refusal of attributes as such moves the data to the sidecar; a
-   * permission error stays an error. */
-  if (failure != ENOTSUP && failure != EOPNOTSUPP) {
-    return failure;
-  }
-  NSString *sidecar = GWSidecarPath(path);
-  NSData *old = nil;
-  struct stat st;
-  if (lstat([sidecar fileSystemRepresentation], &st) == 0) {
-    if (!S_ISREG(st.st_mode)) {
-      return EEXIST;
-    }
-    old = [NSData dataWithContentsOfFile:sidecar];
-    /* A "._" file of something else is never replaced. */
-    if ([old length] > 0 && [GWAlias entry:9 inAppleDouble:old] == nil &&
-        [GWAlias entry:2 inAppleDouble:old] == nil) {
-      return EEXIST;
-    }
-  }
-  NSData *fork = [GWAlias entry:2 inAppleDouble:old] ?: [NSData data];
-  NSData *data = [GWAlias appleDoubleWithFinderInfo:info resourceFork:fork];
-  return [data writeToFile:sidecar atomically:YES] ? 0 : (errno != 0 ? errno : EIO);
+  /* GSFileMetadata writes the attribute, or the sidecar where attributes
+   * are refused or the volume is read by systems that only see sidecars;
+   * a sidecar there is updated, its fork and attributes kept. */
+  GSFileMetadata *metadata = [[GSFileMetadata alloc] init];
+  NSError *problem = nil;
+  [metadata setFinderInfo:info];
+  return [metadata writeToFileAtPath:path error:&problem] ? 0 : FailureCode(problem);
 }

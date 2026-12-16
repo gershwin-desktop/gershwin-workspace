@@ -1,0 +1,25 @@
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+
+# (T-041) The tests of the interop stack reused from the Workspace: the
+# AppleDouble, Finder metadata and alias codecs, which now live in
+# GWCore.  They link the built framework as the other Core tests do, and
+# read the Finder 10.6 fixtures where they are kept, under the repository's
+# Tests/GWMetadata/interop/fixtures, instead of a copy.  The reused store
+# engine is not in GWCore (GWDSStore is); the store tests compile it in from
+# Reference/ (see Reference/DSStoreReference.m).
+FRAMEWORK_DIR = $(CURDIR)/../../../Core/GWCore.framework/Versions/1
+ADDITIONAL_INCLUDE_DIRS += -I../../../Core -I.. -IReference
+ADDITIONAL_LIB_DIRS += -L$(FRAMEWORK_DIR)
+ADDITIONAL_TOOL_LIBS += -lGWCore
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(FRAMEWORK_DIR)
+EVENTS_DIR = $(CURDIR)/../../../CoreServices/GWCoreServices.framework/Versions/1
+ADDITIONAL_INCLUDE_DIRS += -I../../../CoreServices
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(EVENTS_DIR) -L$(EVENTS_DIR) -Wl,--disable-new-dtags
+ADDITIONAL_LDFLAGS += -L$(FRAMEWORK_DIR)
+ADDITIONAL_OBJCFLAGS += -Wall
+
+# The tree's headers before installed ones.
+include ../../../LocalHeaders.make

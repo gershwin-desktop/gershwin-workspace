@@ -47,6 +47,17 @@ BOOL GWCopyFolderMetadata(NSString *source, NSString *destination);
  * path is gone. */
 BOOL GWRemoveTree(NSString *path, BOOL (^onError)(NSError *error));
 
+/* YES where the volume is read by systems that see "._" sidecars only
+ * (FAT, exFAT, NTFS, SMB): the metadata of a copy goes there (S-OPS-302). */
+BOOL GWFolderKeepsMetadataInSidecars(NSString *folder);
+
+/* Puts every user attribute of source, and what source's own sidecar
+ * holds, into destination's sidecar, laid out as the Finder lays it out
+ * on such a volume, and removes the attributes from destination.  For a
+ * destination that refuses attributes or keeps metadata in sidecars
+ * (S-OPS-302).  YES when nothing was to carry. */
+BOOL GWMoveMetadataToSidecar(NSString *source, NSString *destination);
+
 /* The sidecar of an item: "._name" beside it. */
 NSString *GWSidecarPath(NSString *path);
 
