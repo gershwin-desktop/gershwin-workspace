@@ -58,7 +58,8 @@ it finds the bundles, starts each once, and hands them the selection.
   (code point order), whatever folder they come from, so the order of
   their menu items does not depend on where they were installed.  An entry
   that is a file and not a folder is skipped.  Cards: none.  Test:
-  white-box `rewrite/Tests/Workspace/t_Extensions.m`.
+  Shell/t_Extensions.m (Cloud before Git); white-box
+  `rewrite/Tests/Workspace/t_Extensions.m`.
 - **S-EXT-004** The bundle's principal class must adopt the
   `GWWorkspaceExtension` protocol (`rewrite/Workspace/GWExtension.h`).  It
   is made once with `-init` and kept for the life of the process; the
@@ -135,7 +136,9 @@ part of git is built in.
   tree is the nearest folder upwards, the item itself included, that holds
   a `.git` entry (a folder, or the file of a linked tree or submodule).
   Items inside a `.git` folder are in no tree.  Finding the tree runs no
-  git.  Cards: none.  Test: Shell/t_Extensions.m; white-box
+  git.  Decision: the shipping application offers its Git submenu on any
+  folder; a menu of commands that can only fail there is left out.  Cards:
+  none.  Test: Shell/t_Extensions.m; white-box
   `rewrite/Tests/Extensions/t_Git.m`.
 - **S-EXT-102** The submenu holds Status, Log and Diff; Add, Discard
   Changes... and Commit...; Pull and Push, in three groups.  Status, Log,

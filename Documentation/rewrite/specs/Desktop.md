@@ -867,7 +867,8 @@ not a separate process.
   icon's rectangle.  The watcher uses its own X connection (the backend reads
   all events on its own and root property changes need a separate display)
   and wakes on the connection's socket, with no polling timer.  Cards:
-  Q-B-0175, Q-B-0176, Q-B-0177.  Test: white-box
+  Q-B-0175, Q-B-0176, Q-B-0177.  Test: Shell/t_Extensions.m (the answer
+  names the Dock's window and the rectangle lies inside it); white-box
   `rewrite/Tests/Platform/t_LiveMiniatures.m` (plays the window manager on a
   private X server; old unit: Tests/Dock/t_DockMiniatures.m,
   Tests/Dock/t_DockPoll.m).

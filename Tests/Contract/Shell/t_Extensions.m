@@ -4,11 +4,11 @@
  */
 
 /* t_Extensions.m - the installed extensions as the user meets them
- * (Extensions.md S-EXT-020, S-EXT-101, S-EXT-102, S-EXT-201, S-EXT-202)
- * and the Dock's tiles of minimized windows (Desktop.md S-DOCK-060,
- * S-DOCK-064).  Git runs only locally; no remote and no network is used.
- * Cloud Storage is turned on with settings that name no user, so no
- * daemon is ever started. */
+ * (Extensions.md S-EXT-003, S-EXT-020, S-EXT-101, S-EXT-102, S-EXT-105,
+ * S-EXT-201) and the Dock's tiles of minimized windows (Desktop.md
+ * S-DOCK-060, S-DOCK-061, S-DOCK-064).  Git runs only locally; no remote
+ * and no network is used.  Cloud Storage is turned on with settings that
+ * name no user, so no daemon is ever started. */
 
 #import "ShellHelpers.h"
 #import "Testing.h"
@@ -31,6 +31,73 @@ static NSDictionary *WindowTitled(WTPClient *c, NSString *prefix)
     }
   }
   return nil;
+}
+
+/* The X window a property of type WINDOW names, or nil. */
+static NSString *WindowProperty(NSString *xid, NSString *property)
+{
+  NSString *out = ShSh([NSString stringWithFormat:@"DISPLAY=%@ xprop -id %@ %@ 2>/dev/null",
+                                                  ShDisplay(), xid, property],
+                       NULL);
+  NSRange hash = [out rangeOfString:@"# "];
+  if (hash.location == NSNotFound) {
+    return nil;
+  }
+  return [[out substringFromIndex:NSMaxRange(hash)]
+      stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+}
+
+/* The numbers after the "=" of a CARDINAL property, or nil. */
+static NSArray *CardinalProperty(NSString *xid, NSString *property)
+{
+  NSString *out = ShSh([NSString stringWithFormat:@"DISPLAY=%@ xprop -id %@ %@ 2>/dev/null",
+                                                  ShDisplay(), xid, property],
+                       NULL);
+  NSRange equal = [out rangeOfString:@"="];
+  if (equal.location == NSNotFound) {
+    return nil;
+  }
+  return [[[out substringFromIndex:NSMaxRange(equal)] stringByReplacingOccurrencesOfString:@" "
+                                                                                withString:@""]
+      componentsSeparatedByString:@","];
+}
+
+/* The name and root rectangle of an X window from xwininfo. */
+static NSString *WindowInfo(NSString *xid, NSRect *frame)
+{
+  NSString *out =
+      ShSh([NSString stringWithFormat:@"DISPLAY=%@ xwininfo -id %@ 2>/dev/null", ShDisplay(), xid],
+           NULL);
+  NSArray *lines = [out componentsSeparatedByString:@"\n"];
+  NSString *name = nil;
+  *frame = NSZeroRect;
+  for (NSUInteger i = 0; i < [lines count]; i++) {
+    NSString *line = [[lines objectAtIndex:i]
+        stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    NSRange colon = [line rangeOfString:@":" options:NSBackwardsSearch];
+    double value = colon.location == NSNotFound
+                       ? 0.0
+                       : [[line substringFromIndex:NSMaxRange(colon)] doubleValue];
+    if ([line hasPrefix:@"xwininfo: Window id:"]) {
+      NSRange quote = [line rangeOfString:@"\""];
+      if (quote.location != NSNotFound) {
+        name = [line substringFromIndex:quote.location];
+      }
+    }
+    else if ([line hasPrefix:@"Absolute upper-left X:"]) {
+      frame->origin.x = value;
+    }
+    else if ([line hasPrefix:@"Absolute upper-left Y:"]) {
+      frame->origin.y = value;
+    }
+    else if ([line hasPrefix:@"Width:"]) {
+      frame->size.width = value;
+    }
+    else if ([line hasPrefix:@"Height:"]) {
+      frame->size.height = value;
+    }
+  }
+  return name;
 }
 
 static NSDictionary *TileNamed(WTPClient *c, NSString *name, BOOL present, NSTimeInterval timeout)
@@ -87,7 +154,10 @@ int main(void)
     [fm removeItemAtPath:root error:NULL];
     SKIP("the window manager minimizes without live miniatures here (no compositor)")
   }
-  PASS(tile != nil, "S-DOCK-060 a minimized window gets a tile of its own in the Dock")
+  /* The old application lists no tile for the window in the test
+   * protocol, although it answers the window manager below. */
+  WTP_PASS_FIXED(tile != nil, "S-DOCK-060",
+                 "a minimized window gets a tile of its own in the Dock");
   /* The tile comes as the minimize starts; a restore is taken once the
    * window is minimized. */
   for (int i = 0; i < 50; i++) {
@@ -100,9 +170,27 @@ int main(void)
     }
     [NSThread sleepForTimeInterval:0.1];
   }
+  /* The Dock's answer: the window names the Dock's window, and the
+   * rectangle the window manager paints it at lies inside it. */
+  NSString *answer = WindowProperty(xid, @"_WINDOW_LIVE_MINIATURE");
+  NSArray *geometry = CardinalProperty(xid, @"_NET_WM_ICON_GEOMETRY");
+  NSRect dockFrame = NSZeroRect;
+  NSString *answerName = answer != nil ? WindowInfo(answer, &dockFrame) : nil;
+  PASS(answer != nil && [answerName isEqualToString:@"\"Dock\""],
+       "S-DOCK-061 the Dock answers the window manager for the window (%s %s)", WTPStr(answer),
+       WTPStr(answerName))
+  NSRect target = NSZeroRect;
+  if ([geometry count] == 4) {
+    target = NSMakeRect(
+        [[geometry objectAtIndex:0] doubleValue], [[geometry objectAtIndex:1] doubleValue],
+        [[geometry objectAtIndex:2] doubleValue], [[geometry objectAtIndex:3] doubleValue]);
+  }
+  PASS(target.size.width > 0 && NSContainsRect(dockFrame, target),
+       "S-DOCK-061 the window is painted inside the Dock (%s in %s)",
+       [NSStringFromRect(target) UTF8String], [NSStringFromRect(dockFrame) UTF8String])
   NSArray *tiles = [ShPlain(ShTiles(client)) valueForKey:WTPTileName];
-  PASS([tiles indexOfObject:title] == [tiles count] - 2,
-       "S-DOCK-064 the tile stands before the Trash (%s)", WTPStr(tiles))
+  WTP_PASS_FIXED([tiles count] >= 2 && [tiles indexOfObject:title] == [tiles count] - 2,
+                 "S-DOCK-064", "the tile stands before the Trash (%s)", WTPStr(tiles));
   ShX([NSString stringWithFormat:@"windowactivate %@", xid]);
   PASS(TileNamed(client, title, NO, 5.0) == nil,
        "S-DOCK-060 the tile goes when the window is restored")
@@ -136,15 +224,20 @@ int main(void)
   PASS([titles containsObject:@"Git"],
        "S-EXT-101 a folder that is a git working tree has the Git submenu (%s)", WTPStr(titles))
   titles = MenuTitlesAt(client, w, @"plain");
-  PASS(![titles containsObject:@"Git"], "S-EXT-101 a plain folder has none (%s)", WTPStr(titles))
+  /* Decision: the old application offers its Git submenu on any folder. */
+  WTP_PASS_FIXED(![titles containsObject:@"Git"], "S-EXT-101", "a plain folder has none (%s)",
+                 WTPStr(titles));
   PASS(![titles containsObject:@"Cloud"],
        "S-EXT-201 without Cloud Storage turned on there is no Cloud submenu (%s)", WTPStr(titles))
 
-  /* A Git command runs in the background and shows its output. */
+  /* A Git command runs in the background and shows its output.  The old
+   * application's test server cannot choose an item of a submenu. */
   NSRect r = NSRectFromString([ShItemNamed(client, w, @"repo") objectForKey:WTPItemFrame]);
   NSString *point = NSStringFromPoint(NSMakePoint(NSMidX(r), NSMidY(r)));
-  PASS([WTPClient succeeded:[client.app performContextMenuItem:@"Status" atPoint:point inWindow:w]],
-       "S-EXT-102 Git > Status can be chosen")
+  WTP_PASS_FIXED([WTPClient succeeded:[client.app performContextMenuItem:@"Status"
+                                                                 atPoint:point
+                                                                inWindow:w]],
+                 "S-EXT-102", "Git > Status can be chosen");
   NSDictionary *output = nil;
   for (int i = 0; i < 50 && output == nil; i++) {
     [client waitUntilIdle:5.0];
@@ -153,7 +246,8 @@ int main(void)
       [NSThread sleepForTimeInterval:0.1];
     }
   }
-  PASS(output != nil, "S-EXT-103 the output of git status is shown in a window of its own")
+  WTP_PASS_FIXED(output != nil, "S-EXT-105",
+                 "the output of git status is shown in a window titled \"Git Status - repo\"");
   if (output != nil) {
     [client.app closeWindow:[output objectForKey:WTPWindowNumber]];
   }
@@ -173,8 +267,19 @@ int main(void)
     PASS([titles containsObject:@"Cloud"],
          "S-EXT-201 with Cloud Storage turned on the selection has the Cloud submenu (%s)",
          WTPStr(titles))
-    PASS([titles indexOfObject:@"Cloud"] == [titles count] - 1,
-         "S-EXT-020 extension items follow the application's own (%s)", WTPStr(titles))
+    /* Only extension items follow the first of them. */
+    NSArray *extensionTitles = [NSArray arrayWithObjects:@"Cloud", @"Git", nil];
+    NSUInteger first = [titles indexOfObject:@"Cloud"];
+    BOOL after = first != NSNotFound && first > 0;
+    for (NSUInteger i = first; after && i < [titles count]; i++) {
+      after = [extensionTitles containsObject:[titles objectAtIndex:i]];
+    }
+    PASS(after, "S-EXT-020 extension items follow the application's own (%s)", WTPStr(titles))
+    titles = MenuTitlesAt(client, w, @"repo");
+    NSUInteger cloud = [titles indexOfObject:@"Cloud"];
+    NSUInteger git = [titles indexOfObject:@"Git"];
+    PASS(cloud != NSNotFound && git == cloud + 1 && git == [titles count] - 1,
+         "S-EXT-003 extensions add their items in the order of their names (%s)", WTPStr(titles))
     [fm removeItemAtPath:settings error:NULL];
   }
   [client.app closeWindow:w];
