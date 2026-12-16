@@ -172,7 +172,7 @@ jobs:
         run: |
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite
-          cd gershwin-workspace/rewrite/Tests && gnustep-tests CoreServices Core
+          cd gershwin-workspace/rewrite/Tests && gnustep-tests CoreServices Core Platform Workspace Extensions
 
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
@@ -215,6 +215,27 @@ jobs:
         with:
           name: contract-logs-archlinux-x86_64
           path: contract-logs
+          if-no-files-found: ignore
+
+      - name: Contract suites against the rewrite
+        # The same suites against WorkspaceNext, installed beside the old app
+        # (it has its own application and framework names): parity means
+        # every check passes here (PLAN section 8, P8).
+        run: |
+          . /System/Library/Makefiles/GNUstep.sh
+          make -C gershwin-workspace/rewrite install
+          mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
+          chmod a+rwx "$GITHUB_WORKSPACE/contract-logs-next"
+          runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
+            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
+            sh gershwin-workspace/Tests/run-contract.sh
+
+      - name: Upload rewrite contract logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-logs-next-archlinux-x86_64
+          path: contract-logs-next
           if-no-files-found: ignore
 
   build-debian-x86_64:
@@ -273,7 +294,7 @@ jobs:
         run: |
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite
-          cd gershwin-workspace/rewrite/Tests && gnustep-tests CoreServices Core
+          cd gershwin-workspace/rewrite/Tests && gnustep-tests CoreServices Core Platform Workspace Extensions
 
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
@@ -316,6 +337,27 @@ jobs:
         with:
           name: contract-logs-debian-x86_64
           path: contract-logs
+          if-no-files-found: ignore
+
+      - name: Contract suites against the rewrite
+        # The same suites against WorkspaceNext, installed beside the old app
+        # (it has its own application and framework names): parity means
+        # every check passes here (PLAN section 8, P8).
+        run: |
+          . /System/Library/Makefiles/GNUstep.sh
+          make -C gershwin-workspace/rewrite install
+          mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
+          chmod a+rwx "$GITHUB_WORKSPACE/contract-logs-next"
+          runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
+            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
+            sh gershwin-workspace/Tests/run-contract.sh
+
+      - name: Upload rewrite contract logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-logs-next-debian-x86_64
+          path: contract-logs-next
           if-no-files-found: ignore
 
   build-openbsd-78-amd64:
