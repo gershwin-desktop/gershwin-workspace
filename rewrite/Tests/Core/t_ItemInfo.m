@@ -202,6 +202,11 @@ int main(void)
     if (plain.lockingSupported) {
       BOOL elevated = NO;
       BOOL locked = [GWItemInfo setLocked:YES ofPath:file needsElevation:&elevated error:&error];
+      /* Root inside a container may lack the capability the immutable
+       * flag needs; elevation could not help there. */
+      if (!locked && !elevated && geteuid() == 0) {
+        SKIP("root lacks the capability to set the immutable flag here")
+      }
       PASS(locked || elevated, "locking works or asks for the privileged helper")
       if (locked) {
         PASS([GWItemInfo infoForPath:file].locked, "the lock is read back")
