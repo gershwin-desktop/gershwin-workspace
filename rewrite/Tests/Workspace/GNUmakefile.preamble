@@ -8,6 +8,10 @@
 # that it builds the same with the manual reference counting the
 # ObjectTesting macros use.
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
+# The application's sources name the tree's frameworks as <GWCore/...> and
+# <GWPlatform/...>: their headers as built, so that nothing need be
+# installed first (the CI runs these before any install).
+ADDITIONAL_INCLUDE_DIRS += -I../../Core/derived_src -I../../Platform/derived_src
 ADDITIONAL_TOOL_LIBS += -lgnustep-gui
 
 # The tree's headers before installed ones.
@@ -23,5 +27,8 @@ ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags x11 2>/dev/null)
 ADDITIONAL_LIB_DIRS += -L../../Core/GWCore.framework/Versions/1 \
   -L../../Platform/GWPlatform.framework/Versions/1
 ADDITIONAL_TOOL_LIBS += -lGWCore -lGWPlatform
+# GWCore needs GWCoreServices, from the tree as well.
+ADDITIONAL_LIB_DIRS += -L../../CoreServices/GWCoreServices.framework/Versions/1
 ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Core/GWCore.framework/Versions/1 \
-  -Wl,-rpath,$(CURDIR)/../../Platform/GWPlatform.framework/Versions/1
+  -Wl,-rpath,$(CURDIR)/../../Platform/GWPlatform.framework/Versions/1 \
+  -Wl,-rpath,$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
