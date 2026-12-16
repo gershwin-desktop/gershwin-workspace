@@ -42,10 +42,12 @@ env:
   #   - the sibling apps        -> not needed to build corelibs + workspace
   # Everything else (libdispatch, libobjc2, tools-make, libs-base/gui/back,
   # gershwin-system, gershwin-components, gershwin-assets) is still cloned.
-  # On the rewrite branch gershwin-windowmanager and gershwin-eau-theme are
-  # cloned as well: the contract suites drive menus, key windows and modal
-  # panels, which need a window manager, and the session's theme (Eau, set in
-  # the global defaults) shapes the application menu and window frames.
+  # On the rewrite branch the window manager, the Eau theme, Terminal and
+  # TextEdit are cloned as well: the contract suites drive menus, key
+  # windows and modal panels, which need a window manager; the session's
+  # theme (Eau, set in the global defaults) shapes the application menu and
+  # window frames; and the Dock tests reorder and launch the applications
+  # the session keeps in the Dock.
   # NOTE: gershwin-systempreferences is deliberately NOT skipped.  The
   # workspace MDIndexing prefPane links the PreferencePanes framework it
   # installs; without it <PreferencePanes/PreferencePanes.h> is not found and
@@ -53,8 +55,6 @@ env:
   # workspace target, which builds systempreferences first) before workspace.
   SKIP_REPOS: >-
     gershwin-workspace
-    gershwin-terminal
-    gershwin-textedit
 
 jobs:
   rewrite-guard:
@@ -191,9 +191,9 @@ jobs:
           path: multihead-logs
           if-no-files-found: ignore
 
-      - name: Build the window manager and theme for the contract suites
+      - name: Build the window manager, theme and kept applications for the contract suites
         working-directory: gershwin-developer
-        run: make windowmanager eau-theme
+        run: make windowmanager eau-theme terminal textedit
 
       - name: Contract suites against the old app
         # Tests/Contract drives the installed Workspace over its test
@@ -292,9 +292,9 @@ jobs:
           path: multihead-logs
           if-no-files-found: ignore
 
-      - name: Build the window manager and theme for the contract suites
+      - name: Build the window manager, theme and kept applications for the contract suites
         working-directory: gershwin-developer
-        run: make windowmanager eau-theme
+        run: make windowmanager eau-theme terminal textedit
 
       - name: Contract suites against the old app
         # Tests/Contract drives the installed Workspace over its test

@@ -266,49 +266,55 @@ int main(void)
               [apps addObject: nm];
             }
         }
-      moved = [apps objectAtIndex: 0];
-      lastName = [apps lastObject];
-      r1 = FrameOf(TileWithPrefix(client, moved), WTPTileFrame);
-      r3 = FrameOf(TileWithPrefix(client, lastName), WTPTileFrame);
-      x1 = (int)NSMidX(r1);
-      y1 = 600 - (int)(NSHeight(r1) / 2);
-      x3 = (int)NSMidX(r3) + 20;
-      ShX([NSString stringWithFormat: @"mousemove %d %d", x1, y1]);
-      [NSThread sleepForTimeInterval: 0.4];
-      ShX(@"mousedown 1");
-      for (k = 1; k <= 10; k++)
+      /* Reordering needs two kept applications; the session's defaults keep
+       * several, a bare system may have fewer. */
+      PASS([apps count] >= 2, "the Dock keeps at least two applications to reorder (%s)", WTPStr(apps))
+      if ([apps count] >= 2)
         {
-          ShX([NSString stringWithFormat: @"mousemove %d %d", x1 + (x3 - x1) * k / 10, y1]);
-          [NSThread sleepForTimeInterval: 0.08];
-        }
-      ShX(@"mouseup 1");
-      [NSThread sleepForTimeInterval: 0.6];
-      saved = SavedApps();
-      PASS([saved count] == [apps count]
-               && [[[saved lastObject] objectForKey: @"name"] isEqual: moved],
-           "Q-B-0143 the new Dock order is on disk right after the drag")
-      entry = [saved count] > 0 ? [saved objectAtIndex: 0] : nil;
-      PASS([entry isKindOfClass: [NSDictionary class]] && [[entry objectForKey: @"name"] length] > 0
-               && [[[entry objectForKey: @"path"] description] hasSuffix: @".app"],
-           "Q-B-0149 a kept application is saved with both name and path")
-      PointerAway();
+          moved = [apps objectAtIndex: 0];
+          lastName = [apps lastObject];
+          r1 = FrameOf(TileWithPrefix(client, moved), WTPTileFrame);
+          r3 = FrameOf(TileWithPrefix(client, lastName), WTPTileFrame);
+          x1 = (int)NSMidX(r1);
+          y1 = 600 - (int)(NSHeight(r1) / 2);
+          x3 = (int)NSMidX(r3) + 20;
+          ShX([NSString stringWithFormat: @"mousemove %d %d", x1, y1]);
+          [NSThread sleepForTimeInterval: 0.4];
+          ShX(@"mousedown 1");
+          for (k = 1; k <= 10; k++)
+            {
+              ShX([NSString stringWithFormat: @"mousemove %d %d", x1 + (x3 - x1) * k / 10, y1]);
+              [NSThread sleepForTimeInterval: 0.08];
+            }
+          ShX(@"mouseup 1");
+          [NSThread sleepForTimeInterval: 0.6];
+          saved = SavedApps();
+          PASS([saved count] == [apps count]
+                   && [[[saved lastObject] objectForKey: @"name"] isEqual: moved],
+               "Q-B-0143 the new Dock order is on disk right after the drag")
+          entry = [saved count] > 0 ? [saved objectAtIndex: 0] : nil;
+          PASS([entry isKindOfClass: [NSDictionary class]] && [[entry objectForKey: @"name"] length] > 0
+                   && [[[entry objectForKey: @"path"] description] hasSuffix: @".app"],
+               "Q-B-0149 a kept application is saved with both name and path")
+          PointerAway();
 
-      /* put it back in front */
-      r1 = FrameOf(TileWithPrefix(client, moved), WTPTileFrame);
-      r3 = FrameOf(TileWithPrefix(client, [apps objectAtIndex: 1]), WTPTileFrame);
-      x1 = (int)NSMidX(r1);
-      x3 = (int)NSMinX(r3) - 5;
-      ShX([NSString stringWithFormat: @"mousemove %d %d", x1, y1]);
-      [NSThread sleepForTimeInterval: 0.4];
-      ShX(@"mousedown 1");
-      for (k = 1; k <= 10; k++)
-        {
-          ShX([NSString stringWithFormat: @"mousemove %d %d", x1 + (x3 - x1) * k / 10, y1]);
-          [NSThread sleepForTimeInterval: 0.08];
+          /* put it back in front */
+          r1 = FrameOf(TileWithPrefix(client, moved), WTPTileFrame);
+          r3 = FrameOf(TileWithPrefix(client, [apps objectAtIndex: 1]), WTPTileFrame);
+          x1 = (int)NSMidX(r1);
+          x3 = (int)NSMinX(r3) - 5;
+          ShX([NSString stringWithFormat: @"mousemove %d %d", x1, y1]);
+          [NSThread sleepForTimeInterval: 0.4];
+          ShX(@"mousedown 1");
+          for (k = 1; k <= 10; k++)
+            {
+              ShX([NSString stringWithFormat: @"mousemove %d %d", x1 + (x3 - x1) * k / 10, y1]);
+              [NSThread sleepForTimeInterval: 0.08];
+            }
+          ShX(@"mouseup 1");
+          [NSThread sleepForTimeInterval: 0.6];
+          PointerAway();
         }
-      ShX(@"mouseup 1");
-      [NSThread sleepForTimeInterval: 0.6];
-      PointerAway();
     }
 
     /* Applications: launched from outside, as a command line would. */
