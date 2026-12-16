@@ -13,6 +13,7 @@
 #import "GWOperations.h"
 #import "GWSearchController.h"
 #import "GWViewOptionsPanel.h"
+#import <GWPlatform/GWShellPaths.h>
 
 #include <sys/stat.h>
 
@@ -817,6 +818,19 @@ static BOOL GlobalFlag(NSString *key)
   /* An alias opens its original (S-ALIAS-204). */
   items = GWItemsOpeningAliases(items);
   for (GWItem *item in items) {
+    /* A document package goes to the application that claims it; one
+     * nobody claims comes back as a folder in a window of its own, so the
+     * window it was opened from keeps its folder (Q-B-0243, Q-B-0197). */
+    if (item.kind == GWItemKindFolder && GWHasPackageLayout(item.path)) {
+      if ([[NSWorkspace sharedWorkspace] getBestAppInRole:nil
+                                             forExtension:[item.path pathExtension]] != nil) {
+        [[NSWorkspace sharedWorkspace] openFile:item.path];
+      }
+      else {
+        [_viewerOwner viewer:self openFolder:item.path];
+      }
+      continue;
+    }
     if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
       if (_spatial) {
         [_viewerOwner viewer:self openFolder:item.path];

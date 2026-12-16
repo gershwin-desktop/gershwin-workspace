@@ -35,6 +35,10 @@ GWPlatform_OBJC_FILES = \
 	GWServices.m \
 	GWFileManagerBus.m
 
+# The path decisions of Go to Folder, Open in Terminal and unmounts (T-027).
+GWPlatform_HEADER_FILES += GWShellPaths.h
+GWPlatform_OBJC_FILES += GWShellPaths.m
+
 # X11 and the session bus are found with pkg-config where it knows them
 # (the BSDs keep X11 outside the default search paths).  Without X11 the
 # window server answers "none" everywhere (S-PLAT-801), and without the bus

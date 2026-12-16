@@ -59,6 +59,7 @@
     { @"File", @"New Folder", @"n", cmd | shift, "newFolder:", 0 },
     { @"File", @"Open", @"o", cmd, "openSelection:", 0 },
     { @"File", @"Open as Folder", down, cmd | shift, "openAsFolder:", 0 },
+    { @"File", @"Open in Terminal", @"T", cmd | shift, "openInTerminal:", 0 },
     { @"File", @"Close Window", @"w", cmd, "closeViewerWindow:", 0 },
     { @"File", @"Get Info", @"i", cmd, "getInfo:", 0 },
     { @"File", @"-", @"", 0, NULL, 0 },
@@ -123,6 +124,8 @@
     { @"Go", @"Home", @"h", cmd | shift, "goToHome:", 0 },
     { @"Go", @"Desktop", @"d", cmd | shift, "goToDesktop:", 0 },
     { @"Go", @"Network", @"k", cmd | shift, "goToNetwork:", 0 },
+    { @"Go", @"-", @"", 0, NULL, 0 },
+    { @"Go", @"Go to Folder...", @"G", cmd | shift, "goToFolder:", 0 },
     { @"Window", @"Cycle Through Windows", @"`", cmd, "cycleWindows:", 0 },
   };
   NSMutableArray *rows = [NSMutableArray array];

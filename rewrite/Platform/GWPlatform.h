@@ -11,5 +11,6 @@
 #import "GWGeometry.h"
 #import "GWMonitors.h"
 #import "GWServices.h"
+#import "GWShellPaths.h"
 #import "GWVolumes.h"
 #import "GWWindowServer.h"

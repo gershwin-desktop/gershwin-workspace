@@ -10,6 +10,7 @@
 #import "GWLookInsidePanel.h"
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
+#import "GWShellServices.h"
 #import "GWTestProtocolServer.h"
 
 #include <unistd.h>
@@ -73,6 +74,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   /* Trash requests of other processes (S-OPS-603). */
   [GWOperations sharedOperations].host = self;
   [[GWOperations sharedOperations] startRequestService];
+  /* The file manager bus service and the volume watch (T-027). */
+  [GWShellServices startForOwner:self];
 
   if ([[[NSProcessInfo processInfo] arguments] containsObject:@"-d"]) {
     _server = [[GWTestProtocolServer alloc] initWithDelegate:self];
@@ -387,6 +390,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
          sel_isEqual(action, @selector(goToHome:)) ||
          sel_isEqual(action, @selector(goToDesktop:)) ||
          sel_isEqual(action, @selector(goToNetwork:)) ||
+         sel_isEqual(action, @selector(goToFolder:)) ||
          sel_isEqual(action, @selector(undoFileOperation:)) ||
          sel_isEqual(action, @selector(redoFileOperation:)) ||
          sel_isEqual(action, @selector(emptyTrash:)) ||
