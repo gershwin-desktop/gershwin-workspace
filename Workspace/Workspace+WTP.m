@@ -164,6 +164,7 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
   [d setObject: NSStringFromRect([win frame]) forKey: WTPWindowFrame];
   [d setObject: WTPBool([win isKeyWindow]) forKey: WTPWindowKey];
   [d setObject: WTPBool([win isMainWindow]) forKey: WTPWindowMain];
+  [d setObject: WTPBool([NSApp modalWindow] == win) forKey: WTPWindowModal];
   [d setObject: WTPBool([win isVisible]) forKey: WTPWindowVisible];
   [d setObject: WTPBool(NO) forKey: WTPWindowFullScreen];
 
@@ -475,14 +476,21 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
 - (NSDictionary *)waitForIdle:(NSTimeInterval)timeout
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+  /* Inside a modal session the loop must keep running that session's mode. */
+  NSString *mode = [[NSRunLoop currentRunLoop] currentMode];
   int quiet = 0;
+
+  if (mode == nil)
+    {
+      mode = NSDefaultRunLoopMode;
+    }
 
   /* Slices keep the loop - timers, display, the connection itself - running;
    * idle means several quiet slices in a row, which also covers timers that
    * were due within the next few tens of milliseconds. */
   while ([deadline timeIntervalSinceNow] > 0)
     {
-      [[NSRunLoop currentRunLoop] runMode: NSDefaultRunLoopMode
+      [[NSRunLoop currentRunLoop] runMode: mode
                                beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]];
       if ([self isBusy])
         {
@@ -855,6 +863,53 @@ static NSString *WTPScreenRect(NSView *view, NSRect rect)
   return WTPOK();
 }
 
+/* The button titled title among the views under view, or nil. */
+static NSButton *WTPButtonTitled(NSView *view, NSString *title)
+{
+  NSEnumerator *e;
+  NSView *sub;
+
+  if ([view isKindOfClass: [NSButton class]] && [[(NSButton *)view title] isEqual: title])
+    {
+      return (NSButton *)view;
+    }
+  e = [[view subviews] objectEnumerator];
+  while ((sub = [e nextObject]) != nil)
+    {
+      NSButton *found = WTPButtonTitled(sub, title);
+
+      if (found != nil)
+        {
+          return found;
+        }
+    }
+  return nil;
+}
+
+- (NSDictionary *)pressButton:(NSString *)title inWindow:(NSNumber *)window
+{
+  NSWindow *win = [self windowNumbered: window];
+  NSButton *button;
+
+  if (win == nil)
+    {
+      return WTPFail(@"no such window");
+    }
+  button = WTPButtonTitled([win contentView], title);
+  if (button == nil)
+    {
+      return WTPFail([NSString stringWithFormat: @"no button titled %@", title]);
+    }
+  /* Pressing a modal panel's button ends its session; deferred so the
+   * answer to this call goes out first. */
+  [button performSelector: @selector(performClick:)
+               withObject: nil
+               afterDelay: 0.0
+                  inModes: [NSArray arrayWithObjects: NSDefaultRunLoopMode,
+                                    NSModalPanelRunLoopMode, nil]];
+  return WTPOK();
+}
+
 @end
 
 void WTPStartServer(void)
@@ -869,6 +924,9 @@ void WTPStartServer(void)
   server = [WTPServer new];
   connection = [[NSConnection alloc] init];
   [connection setRootObject: server];
+  /* A test must reach the app while an alert or sheet runs its modal
+   * session, or the first panel would wedge every later call. */
+  [connection addRequestMode: NSModalPanelRunLoopMode];
   if (![connection registerName: WTPConnectionName])
     {
       NSLog(@"WTP: could not register %@", WTPConnectionName);
