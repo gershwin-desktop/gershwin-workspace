@@ -612,7 +612,8 @@ Cards: Q-A-0158, Q-A-0165, Q-A-0171.  Test: Items/t_StoreLayout.m (positions).
 
 - Nothing dragged, a folder dropped into itself or into its own descendant, or items
   dropped into the folder they already are in: refused.  A drop into a folder that
-  already holds a subfolder with the same name as a dragged folder is also refused.
+  already holds a subfolder with the same name as a dragged folder is not refused: it
+  raises the merge question of the operations (S-OPS-1xx, Q-A-0108).
 - Otherwise, with no key held the items are moved; Option copies; Command makes an
   alias (link); Command with Option makes an alias too (the cursor shows the alias
   arrow).
