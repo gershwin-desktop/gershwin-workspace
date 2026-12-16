@@ -176,7 +176,9 @@ int main(void)
         {
           NSString *t = [[go objectAtIndex: i] objectForKey: WTPMenuPath];
 
-          if ([t isEqualToString: @"Go > Transfer"])
+          /* Back and Forward follow the window's history (S-VIEW-311). */
+          if ([t isEqualToString: @"Go > Transfer"] || [t isEqualToString: @"Go > Back"]
+              || [t isEqualToString: @"Go > Forward"])
             {
               continue;
             }
@@ -187,6 +189,9 @@ int main(void)
         }
     }
     PASS(allOn, "Q-B-0092 the Go items are enabled with a viewer in front")
+    /* The window never went back, so there is no later folder to go to. */
+    WTP_PASS_FIXED(!Enabled(client, @"Go > Forward"), "Q-B-0092",
+                   "Forward is disabled when the window has no later folder");
 
     /* Q-B-0093: target resolution without a key window.  Focus is taken
      * away from the application on the X side. */
