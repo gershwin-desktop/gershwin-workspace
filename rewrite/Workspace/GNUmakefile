@@ -10,12 +10,14 @@ include $(GNUSTEP_MAKEFILES)/common.make
 GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 
 APP_NAME = WorkspaceNext
-WorkspaceNext_OBJC_FILES = main.m
+WorkspaceNext_OBJC_FILES = main.m GWAppDelegate.m GWCommandTable.m GWDesktopWindowController.m \
+	GWIconLayout.m GWListLayout.m GWViewerWindowController.m GWTestProtocolServer.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall
-ADDITIONAL_INCLUDE_DIRS += -I../Core/derived_src -I..
+# WTP.h is the shared test protocol; the application implements it.
+ADDITIONAL_INCLUDE_DIRS += -I../Core/derived_src -I.. -I../../Tests/Contract
 ADDITIONAL_LIB_DIRS += -L../Core/GWCore.framework/Versions/Current \
 	-L../CoreServices/GWCoreServices.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices

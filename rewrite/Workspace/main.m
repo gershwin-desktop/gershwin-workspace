@@ -3,9 +3,17 @@
  * Copyright (c) 2026 Simon Peter
  */
 
+#import "GWAppDelegate.h"
 #import <AppKit/AppKit.h>
 
 int main(int argc, const char *argv[])
 {
-  return NSApplicationMain(argc, argv);
+  @autoreleasepool {
+    [NSApplication sharedApplication];
+    /* NSApp keeps its delegate unretained. */
+    GWAppDelegate *delegate = [[GWAppDelegate alloc] init];
+    [NSApp setDelegate:delegate];
+    [NSApp run];
+  }
+  return 0;
 }
