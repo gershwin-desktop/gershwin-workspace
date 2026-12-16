@@ -136,6 +136,86 @@ int main(void)
   [foreign release];
   END_SET("file")
 
+  START_SET("S-SRCH-506 live search folders")
+  NSDictionary *nameRow = @{@"what" : @"draft", @"how" : @3, @"caseInsensitive" : @YES};
+  NSDictionary *info = @{
+    @"searchpaths" : @[ folder ],
+    @"criteria" : @{ @"FModuleName" : nameRow, @"FModuleContents" : @{ @"what" : @"budget" } }
+  };
+  NSString *why = nil;
+  GWSearchSpec *spec = [GWSavedSearch specWithLiveSearchFolderInfo:info error:&why];
+  /* The modules are read in name order, so contents comes first. */
+  GWSearchRow *first = [spec.rows lastObject];
+  GWSearchRow *second = [spec.rows firstObject];
+  PASS([spec.scope isEqual:folder] && [spec.rows count] == 2 &&
+           [first.criterion isEqual:GWSearchName] && [first.op isEqual:GWSearchStartsWith] &&
+           [first.value isEqual:@"draft"] && [second.criterion isEqual:GWSearchContents] &&
+           [second.op isEqual:GWSearchContains] && [second.value isEqual:@"budget"],
+       "a name and a contents module become a Name and a Contents row in the one folder")
+  NSArray *hows = @[ GWSearchContains, GWSearchIs, GWSearchNotContains ];
+  BOOL every = YES;
+  for (NSUInteger how = 0; how < [hows count]; how++) {
+    NSDictionary *row = @{@"what" : @"x", @"how" : @(how), @"caseInsensitive" : @YES};
+    GWSearchSpec *one = [GWSavedSearch specWithLiveSearchFolderInfo:@{
+      @"searchpaths" : @[ folder ],
+      @"criteria" : @{ @"FModuleName" : row }
+    }
+                                                              error:NULL];
+    every = every && [[[one.rows firstObject] op] isEqual:[hows objectAtIndex:how]];
+  }
+  PASS(every, "the name operators 0 to 2 are contains, is and does not contain")
+  NSDictionary *caseRow = @{@"what" : @"x", @"how" : @0, @"caseInsensitive" : @NO};
+  NSDictionary *caseInfo =
+      @{@"searchpaths" : @[ folder ],
+        @"criteria" : @{ @"FModuleName" : caseRow }};
+  BOOL refused = [GWSavedSearch specWithLiveSearchFolderInfo:caseInfo error:NULL] == nil;
+  PASS(refused, "a case-sensitive name search does not convert")
+  NSDictionary *twoFolders =
+      @{@"searchpaths" : @[ folder, @"/tmp" ],
+        @"criteria" : info[@"criteria"]};
+  NSDictionary *flat =
+      @{@"searchpaths" : @[ folder ],
+        @"recursion" : @NO,
+        @"criteria" : info[@"criteria"]};
+  NSDictionary *sizes = @{@"searchpaths" : @[ folder ], @"criteria" : @{ @"FModuleSize" : @{} }};
+  why = nil;
+  refused = [GWSavedSearch specWithLiveSearchFolderInfo:twoFolders error:NULL] == nil &&
+            [GWSavedSearch specWithLiveSearchFolderInfo:flat error:NULL] == nil &&
+            [GWSavedSearch specWithLiveSearchFolderInfo:sizes error:&why] == nil &&
+            [why length] > 0;
+  PASS(refused, "two folders, no recursion or another module do not convert, with a reason")
+
+  NSString *lsf = [folder stringByAppendingPathComponent:@"Drafts.lsf"];
+  NSString *bad = [folder stringByAppendingPathComponent:@"Sizes.lsf"];
+  NSString *into = [folder stringByAppendingPathComponent:@"Saved Searches"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:lsf
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  [[NSFileManager defaultManager] createDirectoryAtPath:bad
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  [[NSFileManager defaultManager] createDirectoryAtPath:into
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  [info writeToFile:[lsf stringByAppendingPathComponent:@"lsf.info"] atomically:YES];
+  [sizes writeToFile:[bad stringByAppendingPathComponent:@"lsf.info"] atomically:YES];
+  [@"taken" writeToFile:[into stringByAppendingPathComponent:@"Drafts.savedSearch"]
+             atomically:YES
+               encoding:NSUTF8StringEncoding
+                  error:NULL];
+  NSArray *made = [GWSavedSearch convertLiveSearchFolders:@[ lsf, bad ] intoFolder:into];
+  NSString *expected = [into stringByAppendingPathComponent:@"Drafts 2.savedSearch"];
+  BOOL converted = [made count] == 1 && [[made firstObject] isEqual:expected] &&
+                   [[GWSavedSearch specWithContentsOfFile:expected error:NULL].rows count] == 2;
+  PASS(converted,
+       "a folder that converts is written under a free name; one that does not is skipped")
+  PASS([[NSFileManager defaultManager] fileExistsAtPath:bad],
+       "a live search folder that does not convert is left as it is")
+  END_SET("S-SRCH-506 live search folders")
+
   RemoveFolder(folder);
   [pool release];
   return 0;

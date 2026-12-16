@@ -4,6 +4,7 @@
  */
 
 #import "GWSidebarSearches.h"
+#import "GWSavedSearchCommands.h"
 
 NSString *const GWSidebarSearchesDidChangeNotification = @"GWSidebarSearchesDidChange";
 
@@ -62,6 +63,26 @@ void GWSidebarRemoveSavedSearch(NSString *path)
   }
   [paths removeObject:path];
   StorePaths(paths);
+}
+
+void GWSidebarConvertLiveSearchFolders(void)
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSArray *earlier = [defaults arrayForKey:@"lsfolders_paths"];
+  if (earlier == nil) {
+    return;
+  }
+  NSString *folder = GWSavedSearchesFolder();
+  [[NSFileManager defaultManager] createDirectoryAtPath:folder
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  for (NSString *path in [GWSavedSearch convertLiveSearchFolders:earlier intoFolder:folder]) {
+    GWSidebarAddSavedSearch(path);
+  }
+  /* The list belonged to the live search folders; reading it once is the
+   * conversion. */
+  [defaults removeObjectForKey:@"lsfolders_paths"];
 }
 
 NSArray *GWSidebarBuiltInSearchTitles(void)

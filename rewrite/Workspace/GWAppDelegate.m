@@ -16,6 +16,7 @@
 #import "GWPreferencesWindow.h"
 #import "GWRecentFolders.h"
 #import "GWShellServices.h"
+#import "GWSidebarSearches.h"
 #import "GWTestProtocolServer.h"
 #import "GWTrashFlight.h"
 
@@ -94,6 +95,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   /* Trash requests of other processes (S-OPS-603). */
   [GWOperations sharedOperations].host = self;
   [[GWOperations sharedOperations] startRequestService];
+  /* Before any sidebar is built (S-SRCH-506). */
+  GWSidebarConvertLiveSearchFolders();
   /* The file manager bus service and the volume watch (T-027). */
   [GWShellServices startForOwner:self];
   /* Fills the Network folder (S-NET-002). */

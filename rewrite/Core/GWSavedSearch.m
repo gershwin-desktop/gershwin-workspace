@@ -630,4 +630,118 @@ static NSString *CriterionOfAttribute(NSString *attribute)
   return [self specWithPropertyList:plist error:error];
 }
 
+#pragma mark Live search folders (S-SRCH-506)
+
+/* The Name row of the old name module; nil when it has none here. */
+static GWSearchRow *LiveNameRow(NSDictionary *module)
+{
+  NSArray *operators =
+      @[ GWSearchContains, GWSearchIs, GWSearchNotContains, GWSearchStartsWith, GWSearchEndsWith ];
+  id what = [module objectForKey:@"what"];
+  id how = [module objectForKey:@"how"];
+  /* A search here never tells case apart. */
+  if (![what isKindOfClass:[NSString class]] || ![how respondsToSelector:@selector(integerValue)] ||
+      ![[module objectForKey:@"caseInsensitive"] boolValue]) {
+    return nil;
+  }
+  NSInteger index = [how integerValue];
+  if (index < 0 || index >= (NSInteger)[operators count]) {
+    return nil;
+  }
+  return [GWSearchRow rowWithCriterion:GWSearchName
+                              operator:[operators objectAtIndex:index]
+                                 value:what];
+}
+
+static GWSearchRow *LiveContentsRow(NSDictionary *module)
+{
+  id what = [module objectForKey:@"what"];
+  if (![what isKindOfClass:[NSString class]]) {
+    return nil;
+  }
+  return [GWSearchRow rowWithCriterion:GWSearchContents operator:GWSearchContains value:what];
+}
+
++ (GWSearchSpec *)specWithLiveSearchFolderInfo:(NSDictionary *)info error:(NSString **)error
+{
+  NSString *reason = nil;
+  NSArray *paths =
+      [info isKindOfClass:[NSDictionary class]] ? [info objectForKey:@"searchpaths"] : nil;
+  NSDictionary *criteria =
+      [info isKindOfClass:[NSDictionary class]] ? [info objectForKey:@"criteria"] : nil;
+  id recursion = [info isKindOfClass:[NSDictionary class]] ? [info objectForKey:@"recursion"] : nil;
+  NSMutableArray *rows = [NSMutableArray array];
+  if (![paths isKindOfClass:[NSArray class]] || [paths count] != 1 ||
+      ![[paths firstObject] isKindOfClass:[NSString class]]) {
+    reason = @"it does not search exactly one folder";
+  }
+  else if (recursion != nil && ![recursion boolValue]) {
+    reason = @"it does not search the folders inside";
+  }
+  else if (![criteria isKindOfClass:[NSDictionary class]] || [criteria count] == 0) {
+    reason = @"it has no criteria";
+  }
+  /* Sorted, so the rows come out the same on every run. */
+  for (NSString *name in [[criteria allKeys] sortedArrayUsingSelector:@selector(compare:)]) {
+    if (reason != nil) {
+      break;
+    }
+    NSDictionary *module = [criteria objectForKey:name];
+    GWSearchRow *row = nil;
+    if ([module isKindOfClass:[NSDictionary class]] && [name isEqual:@"FModuleName"]) {
+      row = LiveNameRow(module);
+    }
+    else if ([module isKindOfClass:[NSDictionary class]] && [name isEqual:@"FModuleContents"]) {
+      row = LiveContentsRow(module);
+    }
+    if (row == nil) {
+      reason = [NSString stringWithFormat:@"a saved search cannot hold its %@ criterion", name];
+    }
+    else {
+      [rows addObject:row];
+    }
+  }
+  if (reason != nil) {
+    if (error != NULL) {
+      *error = reason;
+    }
+    return nil;
+  }
+  GWSearchSpec *spec = [[GWSearchSpec alloc] init];
+  spec.scope = [paths firstObject];
+  spec.text = @"";
+  spec.rows = rows;
+  return spec;
+}
+
++ (NSArray *)convertLiveSearchFolders:(NSArray *)paths intoFolder:(NSString *)folder
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  NSMutableArray *written = [NSMutableArray array];
+  for (NSString *lsf in paths) {
+    if (![lsf isKindOfClass:[NSString class]]) {
+      continue;
+    }
+    NSString *reason = nil;
+    NSDictionary *info = [NSDictionary
+        dictionaryWithContentsOfFile:[lsf stringByAppendingPathComponent:@"lsf.info"]];
+    GWSearchSpec *spec = info != nil ? [self specWithLiveSearchFolderInfo:info error:&reason] : nil;
+    NSString *name = [[lsf lastPathComponent] stringByDeletingPathExtension];
+    NSString *target = [[folder stringByAppendingPathComponent:name]
+        stringByAppendingPathExtension:@"savedSearch"];
+    for (NSUInteger n = 2; [files fileExistsAtPath:target]; n++) {
+      target = [[folder stringByAppendingPathComponent:[NSString stringWithFormat:@"%@ %lu", name,
+                                                                                  (unsigned long)n]]
+          stringByAppendingPathExtension:@"savedSearch"];
+    }
+    if (spec == nil || ![self writeSpec:spec toFile:target error:&reason]) {
+      NSLog(@"The live search folder %@ is left as it is: %@", lsf,
+            reason ?: @"its lsf.info cannot be read");
+      continue;
+    }
+    [written addObject:target];
+  }
+  return written;
+}
+
 @end

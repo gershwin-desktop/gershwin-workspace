@@ -378,9 +378,26 @@ the old app writes and what the oracle accepts.
 - **S-SRCH-506** Live search folders (`.lsf`) written by earlier versions are
   converted once to saved searches in the Saved Searches folder, and the
   sidebar lists the saved searches as it listed those (the old list is in the
-  defaults key `lsfolders_paths`).  A live search folder that a saved search
-  cannot hold is left as it is and still opens.  Cards: Q-C-0179.  Test:
-  missing.
+  defaults key `lsfolders_paths`, an array of absolute paths of the `.lsf`
+  folders).  A live search folder is a folder; its file `lsf.info` is a
+  property list dictionary with `searchpaths` (an array of folder paths),
+  `recursion` (a boolean, absent meaning yes) and `criteria` (a dictionary
+  from a module name to that module's dictionary).  It converts when it has
+  exactly one search path, recursion is not off, and every module is one of
+  these two:
+  - `FModuleName` with `what` (the text), `how` (0 contains, 1 is, 2 does
+    not contain, 3 starts with, 4 ends with) and `caseInsensitive` yes: a
+    Name row with that operator and text (a search here never tells case
+    apart, so a case-sensitive one does not convert);
+  - `FModuleContents` with `what`: a Contents row "contains" that text.
+
+  The saved search is named after the `.lsf` folder without its extension,
+  with " 2", " 3" and so on added when the name is taken, and searches the
+  one path.  Once the list was read, the key is removed, so the conversion
+  happens once; the converted searches are added to the sidebar list in the
+  old order.  A live search folder that does not convert, or whose
+  `lsf.info` cannot be read, is left as it is on disk and logged.
+  Cards: Q-C-0179.  Test: rewrite/Tests/Core/t_SavedSearch.m (conversion).
 - **S-SRCH-507** Opening a saved search, and restarting after a file was saved,
   runs the stored query again, resolving relative dates at that moment.
   Cards: Q-C-0176.  Test: missing.

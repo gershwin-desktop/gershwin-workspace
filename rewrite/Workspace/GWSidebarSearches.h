@@ -16,6 +16,10 @@ extern NSString *const GWSidebarSearchesDidChangeNotification;
 NSArray *GWSidebarSavedSearchPaths(void);
 void GWSidebarAddSavedSearch(NSString *path);
 void GWSidebarRemoveSavedSearch(NSString *path);
+/* Once: the live search folders of earlier versions, listed under the
+ * defaults key lsfolders_paths, become listed saved searches
+ * (S-SRCH-506). */
+void GWSidebarConvertLiveSearchFolders(void);
 
 /* The titles of the built-in searches, in sidebar order. */
 NSArray *GWSidebarBuiltInSearchTitles(void);

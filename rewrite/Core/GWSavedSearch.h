@@ -36,4 +36,13 @@ enum { GWSavedSearchVersion = 1 };
 /* The rows of a raw query; nil with the reason. */
 + (NSArray *)rowsOfRawQuery:(NSString *)query error:(NSString **)error;
 
+/* Live search folders of earlier versions (S-SRCH-506).  The spec the
+ * dictionary of a folder's lsf.info stands for; nil with the reason when a
+ * saved search cannot hold it. */
++ (GWSearchSpec *)specWithLiveSearchFolderInfo:(NSDictionary *)info error:(NSString **)error;
+/* Writes a saved search into folder for each live search folder that
+ * converts, named after it; the paths written, in the order given.  The
+ * others are left as they are and logged. */
++ (NSArray *)convertLiveSearchFolders:(NSArray *)paths intoFolder:(NSString *)folder;
+
 @end
