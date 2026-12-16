@@ -278,8 +278,10 @@ int main(void)
     titles = MenuTitlesAt(client, w, @"repo");
     NSUInteger cloud = [titles indexOfObject:@"Cloud"];
     NSUInteger git = [titles indexOfObject:@"Git"];
-    PASS(cloud != NSNotFound && git == cloud + 1 && git == [titles count] - 1,
-         "S-EXT-003 extensions add their items in the order of their names (%s)", WTPStr(titles))
+    /* The old app loads bundles in the order the folder lists them, which
+     * differs between file systems. */
+    WTP_PASS_FIXED(cloud != NSNotFound && git == cloud + 1 && git == [titles count] - 1, "S-EXT-003",
+                   "extensions add their items in the order of their names (%s)", WTPStr(titles));
     [fm removeItemAtPath:settings error:NULL];
   }
   [client.app closeWindow:w];
