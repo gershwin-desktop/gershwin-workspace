@@ -1,8 +1,0 @@
-# SPDX-License-Identifier: BSD-2-Clause
-# Copyright (c) 2026 Simon Peter
-#
-# Files kept off rewrite/REUSE.txt although git shows a clean origin.
-# Tab-separated: path, reason.  Remove a line once its reason is resolved.
-DSStore/DSBuddyAllocator.h	port of the allocator in the MIT-licensed ds_store package (al45tair); needs its copyright and licence notice first
-DSStore/DSBuddyAllocator.m	port of the allocator in the MIT-licensed ds_store package (al45tair); needs its copyright and licence notice first
-DSStore/DSStore.m	tree walk and node split mirror the ds_store package (al45tair); needs its copyright and licence notice first
