@@ -1,0 +1,895 @@
+<!-- SPDX-License-Identifier: BSD-2-Clause
+     Copyright (c) 2026 Simon Peter -->
+
+# Core behaviour spec: FolderModel, selection and item collection, settings
+
+Status: draft for review (task T-010).  Written in prose only, from observed
+behaviour, the quirk cards (`quirks/`), the triage tables and the contract
+tests in `Tests/Contract/`.  Nothing here names or reproduces an inherited
+class, method, comment or structure.  Rules describe what a user or a black-box
+test can observe; they are the acceptance criteria for PLAN section 7 items 1,
+2 and 10.
+
+Conventions:
+
+- "Item" means one entry of a folder shown in any presentation (icon, list row,
+  column cell, desktop icon).
+- Orders and units are stated where they matter.  Times are seconds.
+- Every rule ends with its source cards and its test.  "Test: missing" means
+  no contract test pins it yet; the writer of the test should start from the
+  rule.  Contract tests are cited by file under `Tests/Contract/`.
+- Where the old application is known to be wrong, the rule states the correct
+  behaviour and the note says so.  Contract tests for such rules use the
+  expected-failure wrapper `WTP_PASS_FIXED` (green on the old app as an
+  expected failure, hard failure on the new one).  The new code must not
+  reproduce those defects (see README in `Tests/Contract/`).
+- "Finder" means the reference behaviour of Finder 10.6.
+
+---
+
+## 1. FolderModel
+
+Purpose: one live model per folder path, shared by every window, view and the
+desktop that shows the folder.  It owns the directory snapshot, the sort, the
+filter and hidden-file policy, and the metadata decoration of items (label,
+badge, cut state).  It watches the folder once and tells all observers what
+changed as a batch of inserted, removed and changed items.  Presentations draw
+and lay out; they never read the folder themselves.
+
+### 1.1 Snapshot and sharing
+
+**S-CORE-001** There is at most one model per folder path at a time.  Two
+windows (or a window and the desktop) showing the same folder always list the
+same items in the same order and receive the same changes.
+Cards: Q-A-0288, Q-B-0018.  Test: missing.
+
+**S-CORE-002** The order of a folder is a property of the folder, stored in the
+folder's own view record, not of a window.  Changing it in one window changes it
+in every window and in the folder's Info window.
+Cards: Q-A-0288.  Test: missing.
+
+**S-CORE-003** A snapshot is built from one pass over the directory.  Each entry
+carries its name, its coarse kind (folder, plain file, symbolic link, other),
+and its device and inode numbers, all taken from that pass.  Building the
+snapshot must not examine each entry separately.
+Cards: Q-A-0187, Q-A-0236.  Test: missing (performance rule; see 1.7).
+
+**S-CORE-004** Size, modification and creation dates, owner and the like are
+read once per item, and only when a sort order or visible column needs them.
+They are never read twice per comparison during a sort.
+Cards: Q-A-0236, Q-A-0272.  Test: missing.
+
+**S-CORE-005** The entries "." and ".." are never listed.  An entry whose name
+cannot be decoded in the file system's encoding (for example an old
+single-byte name) is left out, because no string leads back to the file.
+Cards: Q-A-0187 (snapshot rules).  Test: missing.
+
+### 1.2 Hidden files and filtering
+
+**S-CORE-006** The following names are never shown, whatever the settings:
+the Finder store `.DS_Store` and the temporary names it is saved under, the
+legacy sort-order file of the old application, companion files whose names
+start with "._", the folder that archive tools add to hold such companions, and
+the file named "Icon" followed by a carriage return that holds a folder's custom
+icon.
+Cards: Q-A-0181, Q-A-0283.  Test: missing.
+
+**S-CORE-007** A change batch made up only of names from S-CORE-006 produces no
+diff and no redraw.  Saving a folder's store must not make windows flicker.
+Cards: Q-A-0181.  Test: missing.
+
+**S-CORE-008** When the setting `GSFileBrowserHideDotFiles` is on, every name
+starting with a dot is hidden, and so is every item the Finder metadata marks
+invisible.  When it is off (the default) both kinds are shown.
+Cards: Q-A-0283 (the custom icon file stays hidden even when off).  Test: missing.
+
+**S-CORE-009** Names listed one per line in a file called `.hidden` in the
+folder are hidden in that folder, whatever the dot-file setting.
+Cards: none (behaviour read from the old code and kept).  Test: missing.
+
+**S-CORE-010** Paths in the user's hidden-path list (`hiddendirs`) are hidden
+wherever they appear, whatever the dot-file setting.
+Cards: none.  Test: missing.
+
+**S-CORE-011** Turning the dot-file setting on or off, or editing the hidden-path
+list, re-filters every open model.  The affected items appear or disappear as an
+ordinary insert or remove batch; open windows keep their position and selection
+where the selected items remain.  The change is driven by the setting, so the
+View menu command and the distributed notice (section 3) behave the same.
+Cards: Q-C-0237 (typed settings notices).  Test: missing.
+Note: the old application only reads the key at launch and its menu command is
+a stub that says "not implemented".  The new behaviour is the rule above.
+
+**S-CORE-012** A selected item that becomes hidden is dropped from the selection
+at the same time it leaves the model.  Hidden items cannot be reached by
+type-ahead or the arrow keys.
+Cards: Q-A-0186.  Test: missing.
+
+### 1.3 Sorting and arranging
+
+**S-CORE-013** The orders offered are: name, kind, date modified, date created,
+size, label, and (as list columns) owner and the other Finder list columns.
+The default order for a folder without a stored order is the setting
+`default_sortorder` (0 name, 1 kind, 2 date modified, 3 size, 4 owner; default 0).
+Cards: Q-A-0139, Q-A-0260.  Test: Items/t_FolderModel.m (name, kind, date, size,
+label).
+
+**S-CORE-014** Name order ignores case, compares each run of decimal digits by
+its numeric value (leading zeros do not count, a longer run is the larger
+number), puts a digit before any non-digit, and gives folders no precedence over
+files.  "file2" sorts before "file10".  Non-ASCII letters sort among their
+base letters ("e" with an accent sorts before "Z").
+Cards: Q-A-0139, Q-A-0140.  Test: Items/t_FolderModel.m (name order a.png, b.txt,
+c.zip, d.txt, dir, e.dat); Misc/t_Navigation.m for the numeric and accent cases
+(Q-B-0189 in a Dock stack).
+
+**S-CORE-015** Name order uses the name as displayed: an application bundle is
+sorted without its ".app" suffix.  The displayed name depends on the extension
+display setting (section 3).
+Cards: Q-A-0275.  Test: missing.
+
+**S-CORE-016** Date orders put the newest item first.
+Cards: Q-A-0139.  Test: Items/t_FolderModel.m.
+
+**S-CORE-017** Size order puts folders first, then files from largest to
+smallest.  The size of a folder is never used.  This is a deliberate difference
+from Finder, which lists the smallest file first.
+Cards: Q-A-0139 (decided by the project).  Test: Items/t_FolderModel.m.
+
+**S-CORE-018** Kind order keeps items of one kind together and orders each group
+by name.  Groups follow the alphabetical order of the kind description in the
+user's language, folders taking no precedence.
+Cards: Q-A-0139.  Test: Items/t_FolderModel.m (groups only).
+Note: the old application orders folders, then executables, then the rest by
+extension.  Not kept (section 4).
+
+**S-CORE-019** Label order puts unlabelled items first, then items by the
+localized name of their label (not by label number).  With the English names
+the labelled order is Blue, Gray, Green, Orange, Purple, Red, Yellow.
+Cards: Q-A-0139, Q-A-0251 (dup).  Test: Items/t_FolderModel.m (Blue, Green, Red
+after unlabelled).
+
+**S-CORE-020** Items with equal sort values are ordered by name, whichever
+direction the order runs.  Reversing a list column reverses the primary key
+only.
+Cards: Q-A-0252.  Test: missing.
+
+**S-CORE-021** A list remembers a sort direction per column: leaving a column and
+coming back restores the direction it last had.  A click on a column header
+sorts; a drag that reorders columns does not.
+Cards: Q-A-0249, Q-A-0257.  Test: missing (needs mouse events in WTP).
+
+**S-CORE-022** "Arrange By" an order lays icons out in reading order of that
+order and ignores any saved free positions; arrangement "None" keeps items where
+the user placed them and leaves new items to automatic placement.  The saved
+positions themselves are not discarded by arranging.
+Cards: Q-A-0168, Q-A-0165.  Test: Items/t_FolderModel.m (icons laid out in the
+sorted order); positions in Items/t_StoreLayout.m.
+
+**S-CORE-023** On the desktop the mounted volumes and the root come before the
+ordinary items of the Desktop folder, whatever the order.
+Cards: Q-B-0098.  Test: Shell/t_Desktop.m (skips until WTP lists the desktop).
+
+**S-CORE-024** A list view does not reorder its rows while values are still
+arriving (sizes and dates read later), and during a drag it applies arrivals
+only when the drag settles, so rows never move under the pointer.
+Cards: Q-A-0246.  Test: missing.
+
+### 1.4 Metadata decoration
+
+**S-CORE-025** Each item may carry: a Finder label (none, or one of seven), a
+name-locked flag, a hidden-extension flag, an invisible flag, a saved icon
+position, a badge supplied by an observer (for example a repository status
+count) and a cut flag.  The metadata layer (store records, extended attributes,
+file flags) is part of the core and always answers; there is no "no provider"
+mode.
+Cards: Q-A-0266, Q-A-0289, Q-A-0229.  Test: Items/t_StoreCarry.m, t_StoreLayout.m
+for the store half.
+
+**S-CORE-026** A label is stored in the FinderInfo extended attribute, in the
+three bits of the label field (value 6 in the label field is Red).  An item
+whose FinderInfo is absent has no label.
+Cards: Q-A-0228, Q-A-0309.  Test: Items/t_FolderModel.m (writes the attribute
+from outside the application).
+
+**S-CORE-027** Decoration is read lazily and in priority order: items in view
+first, then the rest.  Work is queued per requesting view, an item is queued at
+most once per view, stale requests (from before a reload) are dropped, and
+closing a view cancels only its own requests.  A window of thousands of icons
+must remain usable while decoration continues.
+Cards: Q-A-0162, Q-A-0235.  Test: missing.
+
+**S-CORE-028** The label menu lists "None" first, then the seven colours in the
+order of the label numbers, each with a coloured dot.  The string table key for
+the gray label is "Grey".  Choosing a label writes it to the item and the model
+reports the item as changed.
+Cards: Q-A-0228.  Test: Items/t_FolderModel.m (labels set through the menu).
+
+**S-CORE-029** The label dot is part of the icon picture, not a second drawing
+pass.  A presentation that draws the icon draws the dot with it.
+Cards: Q-A-0234.  Test: missing (pixel test).
+
+**S-CORE-030** A name-locked item cannot be renamed in place.  The flag is the
+Finder's name-locked bit; it is independent of the lock used by file operations.
+Cards: Q-A-0271.  Test: missing.
+
+**S-CORE-031** Cut state belongs to the model.  After Cut, the cut items are
+reported as changed in every model that lists them, and every presentation
+draws them dimmed.  Cutting again replaces the set; Copy clears it; Escape
+clears it (S-CORE-066); starting the paste clears it.  Presentations do not
+listen for the cut set per icon.
+Cards: Q-A-0154 (design-away), Q-A-0290 context.  Test: Smoke/t_WTPSmoke.m
+(dimmed after Cut, undimmed after Escape).
+
+**S-CORE-032** Text shown for decoration follows Finder: a size is written in
+units of 1000 with no fraction below one megabyte and one decimal from there on
+up to 10 (no ".0"); a date drops the time first when space is short, then falls
+back to the numeric short date.
+Cards: Q-A-0226, Q-A-0233.  Test: missing.
+
+**S-CORE-033** A disk is named by its file system label, the root file system is
+"System Disk", and a rename of a disk changes the label and reports the new name
+to every observer.
+Cards: Q-A-0273, Q-A-0286.  Test: missing.
+
+### 1.5 Change watching and the diffs it publishes
+
+**S-CORE-034** The model asks the watcher service for one watch per folder,
+however many views show it, and releases the watch when the last observer
+leaves.
+
+Cards: Q-A-0317 context.  Test: missing.
+
+**S-CORE-035** A change is published as one batch: the inserted items, the
+removed items, the changed items, and for renames the pairing of old and new
+identity.  A batch reaches every observer before any observer acts on selection,
+and observers redraw once per batch.  A burst of file operations in the folder
+results in few batches, not one per file.
+Cards: Q-B-0017, Q-B-0211, Q-A-0200.  Test: missing.
+
+**S-CORE-036** Changes to extended attributes (labels, tags, comments) count as
+changes of the item even when neither content nor modification time changes.
+The new label appears in the display within a few seconds of another tool
+writing it.
+Cards: Q-A-0309, Q-A-0317.  Test: Items/t_FolderModel.m (`WTP_PASS_FIXED`, Linux).
+Note: the old application misses an attribute-only change.  The new model must
+not.
+
+**S-CORE-037** When the platform reports that events were lost (event queue
+overflow), the model lists the folder again and compares with its snapshot to
+find what changed.  Watched files are reported as changed.
+Cards: Q-A-0310.  Test: Tools-level test for the watcher service
+(`Tools/t_FSWatcherInotifyLostEvents.m`); no contract test.
+
+**S-CORE-038** Events about the watched object itself (it was deleted or moved)
+carry no name.  They are accepted for a watched file and mean "the folder itself"
+for a watched folder.  Dropping them leaves a stale watch.
+Cards: Q-A-0311.  Test: Tools-level test (`t_FSWatcherInotifyWatchLifecycle.m`).
+
+**S-CORE-039** A watch whose path no longer denotes the watched object is
+released.  A backend that cannot report a vanished path (polling) treats a
+listing that can no longer be read as "the path is gone".
+Cards: Q-A-0312, Q-A-0316.  Test: Tools-level test for the first; contract test
+for the visible effect in S-CORE-043.
+
+**S-CORE-040** A backend that only says "something in this folder changed"
+(without names) is handled by comparing listings, so the published batch has the
+same shape as from the other backends.  Behaviour at the model does not depend on
+the operating system.
+Cards: Q-A-0317, Q-A-0314.  Test: missing.
+
+**S-CORE-041** A selected item survives a reload or a rename.  It is identified
+by device and inode (a symbolic link is not followed); where inodes are not
+available the name decides.  The identities of the old path are recorded before
+the rename is applied, since afterwards nothing can examine the old path.
+Cards: Q-A-0186, Q-A-0201.  Test: missing.
+
+**S-CORE-042** When a drop or paste brings new items into a folder, the model
+learns about them from the watcher, not from the drop.  The positions the user
+wanted are remembered at drop time and applied when the items appear, so icons
+land where they were dropped.
+Cards: Q-A-0178.  Test: missing (needs a drop at a point in WTP).
+
+### 1.6 When the folder or an ancestor vanishes
+
+**S-CORE-043** When the folder shown by a window is removed or its volume is
+unmounted, the window closes.  No window is left showing a folder that no longer
+exists, and the application keeps running.  When the folder is renamed or moved,
+the window follows it and shows it under its new path.
+Cards: Q-A-0316, Q-A-0153, Q-C-0146 (volumes, dup of Q-B-0219).  Test:
+Items/t_FolderModel.m (window of a removed folder closes); Misc/t_Navigation.m
+(no window left showing the removed folder).
+
+**S-CORE-044** The model announces "folder gone" once.  Every observer decides
+for itself: a window whose own folder is gone closes; a presentation showing a
+folder below its window's folder (a column or an expanded row) moves to the
+nearest folder that still exists.  There is no per-view search for a surviving
+ancestor.
+Cards: Q-A-0153 (design-away).  Test: Misc/t_Navigation.m for the window half;
+the in-window half needs `-openFolder:inWindow:` (see Misc/WTP-NEEDS.md).
+
+**S-CORE-045** If an ancestor of the shown folder vanishes, the folder vanishes
+with it.  The same announcement and the same results apply.  The model learns of
+it from the loss of the folder's own watch or from the ancestor's removal event,
+whichever comes first.
+Cards: Q-A-0153, Q-A-0312.  Test: missing.
+
+**S-CORE-046** A selected item that no longer exists is dropped from the
+selection with its row.  A pending rename of it is cancelled.
+Cards: Q-A-0202, Q-C-0093.  Test: missing.
+
+### 1.7 Very large folders
+
+**S-CORE-047** A folder of tens of thousands of entries opens by reading the
+directory once.  The window is usable (scrolling, typing) while decoration and
+thumbnails are still being read.  An asynchronous load carries a generation
+number, and a result from an older generation (for example after a quick
+re-open or a reload) is discarded.
+Cards: Q-C-0062, Q-A-0187, Q-A-0236.  Test: missing.
+
+**S-CORE-048** Finding an item's position (for selection, diffs and drawing) takes
+constant time, not a search.  Selecting thousands of items, or sorting them, does
+not turn quadratic.
+Cards: Q-A-0188, Q-A-0239.  Test: missing (a scale test is described in
+Tests/FSNodeSelection/t_FSNSelectionScale.m for the old code; the contract test
+should use thousands of fixture files).
+
+**S-CORE-049** Option-click expansion of a list tree expands at most 1000 rows,
+so a huge tree cannot freeze the list.
+Cards: Q-A-0253.  Test: missing.
+
+**S-CORE-050** Showing, sorting or selecting in a large folder does not draw the
+name of an item twice or compute a display name more than once per sort.
+Cards: Q-A-0272, Q-A-0222.  Test: missing.
+
+### 1.8 Source cards and design notes (FolderModel)
+
+Cards covered: Q-A-0139, 0140, 0153, 0154, 0162, 0165, 0168, 0178, 0181, 0186,
+0187, 0188, 0200, 0201, 0202, 0222, 0226, 0228, 0229, 0233, 0234, 0235, 0236,
+0239, 0246, 0249, 0251 (dup), 0252, 0253, 0257, 0260, 0266, 0271, 0272, 0273,
+0275, 0283, 0286, 0288, 0289, 0290, 0309, 0310, 0311, 0312, 0314, 0316, 0317;
+Q-B-0017, 0018, 0098, 0189, 0211, 0219 (dup); Q-C-0062, 0093, 0146, 0237.
+
+Decided design-away and the root cause the new design removes:
+
+| Card | Root cause of the old workaround | How the new design avoids it |
+|---|---|---|
+| Q-A-0153 | Each presentation re-derived "nearest surviving folder" itself and could leave an empty view. | The model announces "folder gone" once; windows close or move on that one signal (S-CORE-044). |
+| Q-A-0154 | The cut set was a process-wide structure that every icon consulted from drawing code, with a thread rule to keep it safe. | Cut is a model decoration changed through the model on the main thread; presentations only read the decoration (S-CORE-031). |
+| Q-A-0187 | Inodes were fetched by an extra call per entry. | The snapshot takes device and inode from the single directory pass (S-CORE-003). |
+| Q-A-0188 | Positions were found by scanning. | Identity-keyed index in the model (S-CORE-048). |
+| Q-A-0200 / 0201 | Views applied a rename in their own order, and the old path could no longer be examined. | One diff carries old and new identity, reaches all observers first, then selection moves (S-CORE-035, 041). |
+| Q-A-0229 | The icon drew first and read the label later, with a flag meaning "not read yet". | Decoration is part of the model with priorities; a presentation asks for it through the queue (S-CORE-027). |
+| Q-A-0236 | The browser built rows with a call per entry. | Snapshot rows without per-entry calls (S-CORE-003, 004). |
+| Q-A-0266 | The framework worked with an optional provider for Finder facts, so each fact had an "absent" answer. | The metadata layer is a core dependency (S-CORE-025). |
+| Q-A-0289 | A delegate computed the badge count and was told per icon. | Badges are decoration that observers publish through the model. |
+| Q-B-0017 / 0018 | Icon, list and column views each refreshed after icon loads on their own and differently. | One model notification feeds all presentations (S-CORE-035). |
+| Q-B-0211 | The desktop refreshed on its own schedule and only when visible. | The model publishes batches; a hidden presentation ignores them and redraws on becoming visible. |
+| Q-C-0062 | Each view tagged asynchronous listings with its own generation. | The model owns asynchronous loads and drops stale results (S-CORE-047). |
+| Q-C-0093 | Item counts came from selection events. | Counts come from the model's batches. |
+| Q-C-0237 | Panels and views re-read all defaults on every defaults change. | Typed settings with specific change notices (section 3). |
+
+---
+
+## 2. Selection and item collection
+
+Purpose: one selection model and one collection controller, written once, serve
+the icon view, list view, column view and desktop.  They own selection rules,
+type-ahead, keyboard navigation, the rename session, drag source and drop target
+negotiation, spring-loading, cut dimming and Escape.  Presentations supply
+geometry only: item rectangles, hit testing and scrolling.
+
+### 2.1 Selection model
+
+**S-CORE-051** The selection is a set of items from the model, ordered as the
+model orders them.  It also has an anchor (where a Shift range starts) and a
+cursor (where the next arrow key starts).  Items are known by identity, so two
+items with equal names stay two items.
+Cards: Q-A-0188, Q-A-0185 (design-away).  Test: Smoke/t_WTPSmoke.m (basic
+select).
+
+**S-CORE-052** A selection change is reported to listeners once per gesture, not
+once per item passed over (a band or a Shift range reports once at the end).  A
+selection change ends any rename in progress, and a pending rename of the old
+selection is cancelled.
+Cards: Q-A-0184.  Test: missing.
+
+**S-CORE-053** When the model hands the same items in the same order again (views
+do this before every event), the selection and the Shift range stay as they are.
+A selection set from outside the model (for example by the Look Inside panel or
+a Select command) forgets the Shift range.  When the item order changes, positions
+and the Shift range are cleared and the selected items are carried over by
+identity.
+Cards: Q-A-0189, Q-A-0190.  Test: missing.
+
+**S-CORE-054** An inactive window keeps its selection and draws it in the
+inactive (grey) colour while another window has the focus.
+Cards: Q-A-0290.  Test: missing (pixel test).
+
+**S-CORE-055** Select All selects every item the model shows; there are no
+reserved names beyond those of S-CORE-006, which are never shown.
+Cards: none.  Test: missing.
+
+### 2.2 Mouse selection
+
+**S-CORE-056** A plain click selects only the clicked item and makes it anchor and
+cursor.  A press on empty space deselects everything, unless Shift or Command is
+held, in which case the selection is left alone.
+Cards: Q-A-0194.  Test: missing (needs mouse events in WTP).
+
+**S-CORE-057** Command-click toggles the clicked item.  Even a click that
+deselects it moves the anchor there, so the next Shift range starts from it.
+Cards: Q-A-0191.  Test: missing.
+
+**S-CORE-058** Shift-click in a list or column view extends the range from the
+anchor to the clicked item; a second Shift-click replaces the range added by the
+first and leaves every other selected item alone.  Shift-click in an icon view
+toggles the clicked item.
+Cards: Q-A-0191, Q-A-0189.  Test: missing.
+
+**S-CORE-059** Control does not change the selection: a Control-click (or
+right-click) on an item acts through the menu only.  Option-click is a plain click.
+Cards: Q-A-0191, Q-A-0195.  Test: missing.
+
+**S-CORE-060** A press on an item that is already part of a multiple selection
+keeps the whole selection so it can be dragged.  In a list or column view, if the
+button comes up without a drag, the selection then shrinks to that item; in an
+icon view it does not.
+Cards: Q-A-0191.  Test: missing.
+
+**S-CORE-061** A click-drag on empty space draws a band.  Without modifiers the
+band replaces the selection; with Shift or Command held in an icon view it toggles
+the items it covers relative to the selection at the start; in a list it adds.
+The band follows the newest pointer position only (the display server delivers
+motion faster than it can be drawn) but always applies the final position, even
+if the button came up first.  After the band, the next arrow key starts from the
+last selected item.
+Cards: Q-A-0194.  Test: missing.
+
+**S-CORE-062** A right-click or Control-click on an unselected item makes it the
+selection and opens a menu about it; on a selected item it keeps the selection and
+the menu covers the whole selection.  A right-click on empty space opens the folder
+menu.  A one-button mouse uses Control-click.  A right-click on a row of an
+unselected row in a list selects that row before the menu is built.
+Cards: Q-A-0195, Q-C-0109.  Test: missing (Viewers/WTP-NEEDS.md).
+
+**S-CORE-063** A second press following a click within the double-click interval
+is the second click of a double click: it may start a drag as usual, and the item
+opens when the button comes up where it went down.  A single click on a name
+starts a rename (S-CORE-075) only after the interval has passed without another
+press.
+Cards: Q-A-0197.  Test: missing (Items/WTP-NEEDS.md, mouse events with click
+counts).
+
+**S-CORE-064** Hit testing for a rename click uses the pointer position in the
+item's own coordinates.  A click on the name label of any item, wherever it sits
+in the window, starts a rename of that item only.
+Cards: Q-A-0196.  Test: Desktop contract not yet written.
+
+### 2.3 Keyboard navigation
+
+**S-CORE-065** An arrow key moves to the nearest item in that direction.  Items in
+line with the current one (overlapping in the other axis) count first; icons
+placed by hand that are not lined up still count if they lie within 45 degrees of
+the arrow, after every lined-up one, and the more off course the farther.  Moving
+never wraps from the end of a row to the next row.
+Cards: Q-A-0193.  Test: missing (unit-level geometry test is a candidate).
+
+**S-CORE-066** With nothing selected the first arrow key selects the top-left item
+in an icon view, whichever arrow it is; in a list or column the Down arrow selects
+the first row and the Up arrow the last.  At the edge a plain arrow key collapses a
+multiple selection onto the cursor item and otherwise does nothing.
+Cards: Q-A-0191, Q-A-0193.  Test: missing.
+
+**S-CORE-067** Shift plus an arrow extends the selection.  In an icon view it adds
+the item moved to; in a list it moves the end of a range anchored at the anchor
+item, so moving back gives rows up again.
+Cards: Q-A-0191.  Test: missing.
+
+**S-CORE-068** Tab selects the next item and Shift-Tab the previous one in name
+order (the order views sort by name in), stopping at the ends.  Tab never leaves the
+item view for a sidebar or toolbar.  Command or Control with Tab stay with the
+window.
+Cards: Q-A-0191.  Test: missing.
+
+**S-CORE-069** Page Up, Page Down, Home and End scroll the view and do not change
+the selection.  They also end a name edit in progress first.
+Cards: Q-A-0225.  Test: Misc/t_Navigation.m (selection stays, view scrolls).
+
+**S-CORE-070** Return (and Enter) on exactly one selected item with no modifiers
+starts renaming it.  Opening is Command-O or Command-Down.
+Cards: Q-A-0198.  Test: missing.
+
+**S-CORE-071** Select All is Command-A and works from the keyboard even when the
+item view has not been clicked.
+Cards: Q-C-0131.  Test: Viewers/t_Keyboard.m (Command-A selects all).
+
+### 2.4 Type-ahead
+
+**S-CORE-072** Typing printable characters selects the first item, in name order,
+whose name starts (ignoring case) with everything typed within the type-select
+timeout.  The timeout is 1.0 second between keystrokes; after it the typed prefix
+starts again.
+Cards: Q-A-0192, Q-A-0191.  Test: Viewers/t_Keyboard.m (single letter selects the
+matching item and only it).
+
+**S-CORE-073** When no name starts with the typed prefix, the item that would
+follow the typed text in name order is selected, or the last item if none follows.
+A space typed as the first character of a run is not text (it is left to Look
+Inside).
+Cards: Q-A-0192.  Test: missing.
+
+**S-CORE-074** Typing reaches the item view of a folder window whichever part has
+focus (a window just opened, or after a click in the sidebar), except combinations
+with Command or Control, which stay with the window and its menu.  The same holds
+in list view, and in the carousel view the keys go to the list under it.
+Cards: Q-C-0131, Q-C-0091, Q-C-0108.  Test: Viewers/t_Keyboard.m.
+
+### 2.5 Rename session
+
+**S-CORE-075** Renaming starts when: a single click lands on the name of the only
+selected item (no modifier except Option) and the double-click interval passes
+with no second press; or Return or Enter is pressed with one item selected.  A
+second click inside the interval opens the item instead and cancels the rename.
+Cards: Q-A-0198, Q-A-0197.  Test: missing.
+
+**S-CORE-076** While editing, the name is in a text field placed over the item's
+name, sized for the theme's bezel and font.  Only one rename session exists
+application-wide.  A session belongs to its view: it is cancelled without any
+question when the view goes away.
+Cards: Q-A-0198, Q-A-0202.  Test: missing.
+
+**S-CORE-077** The initial text selection is the base name without extension, unless
+the item is a plain folder or the text differs from the real name (extension
+hidden), in which case all of it.
+Cards: Q-A-0198, Q-A-0203.  Test: missing.
+
+**S-CORE-078** Return, Enter and Tab commit the new name and leave the item selected
+(Tab does not move on).  Escape cancels and keeps the old name.  Clicking elsewhere
+or moving the focus commits.  Switching to another window or application keeps the
+text typed.
+Cards: Q-A-0198.  Test: missing.
+
+**S-CORE-079** An item can be renamed only if it is not name-locked and the user may
+rename it.  A disk is renamed through its label, with no extension logic.  An item
+inside the Trash cannot be renamed and the user is told so.  Without permission the
+user is told the item cannot be renamed.
+Cards: Q-A-0271, Q-A-0199.  Test: missing.
+
+**S-CORE-080** A new name is refused with a message when it is empty, is "." or
+"..", is longer than 255 bytes in UTF-8, or contains a slash, a colon or a control
+character.  A name that is the same as another item in the folder is refused with
+a message naming it; the same name as the old one is not a change.
+Cards: Q-A-0199.  Test: missing.
+
+**S-CORE-081** A new name that starts with a dot when the old one did not asks for
+confirmation, saying the item will be hidden.  Changing or removing the extension
+asks "keep the old extension or use the new one"; keeping is the default button and
+re-applies the old extension.  Giving a plain folder an extension asks first, since
+the folder may then appear as a single file.
+Cards: Q-A-0199.  Test: missing.
+
+**S-CORE-082** The displayed name of an item follows the extension display setting.
+The text edited is what is displayed, and the name written back keeps a hidden
+extension.  The dot in front of an extension belongs to the extension, so a
+displayed name without its extension never ends in a dot.
+Cards: Q-A-0203.  Test: missing.
+
+**S-CORE-083** A rename is carried out as a file operation (so it can be undone
+and redone) and goes through after every observer has taken the change in.  The
+renamed item stays selected, also through undo and redo.  The session ends before
+the editor is removed, so ending the edit is not reported as a second change.
+Renaming goes on while an unrelated panel is open beside the window.
+Cards: Q-A-0199, Q-A-0200, Q-A-0201.  Test: missing.
+
+### 2.6 Drag source
+
+**S-CORE-084** Dragging from an item that is part of the selection drags the whole
+selection; dragging an unselected item drags that item (and makes it the
+selection).  The drag offers a list of file paths, and permits move, copy and link.
+Cards: Q-A-0144.  Test: missing (Items/WTP-NEEDS.md).
+
+**S-CORE-085** The drag picture shows the dragged icons.  It keeps a clear margin so
+that a compositor does not draw a shadow around the whole square.  It is hidden
+before a drop begins running, so that it never floats over a confirmation panel
+that the drop may raise; a press that becomes a drag keeps its window in front.
+Cards: Q-A-0158, Q-A-0161.  Test: missing (needs a drag that can be held;
+Items/WTP-NEEDS.md).
+
+**S-CORE-086** The pointer shows the operation: a plus badge for copy, a bent arrow
+for link, no badge for move, nothing for a refused drop.  The badge follows the
+current answer (S-CORE-088), not the keys alone.
+Cards: Q-A-0144, Q-A-0155.  Test: missing.
+
+**S-CORE-087** Moving icons to another place inside the same free-position view
+repositions them and starts no file operation, and records the new positions in the
+folder's store.
+Cards: Q-A-0158, Q-A-0165, Q-A-0171.  Test: Items/t_StoreLayout.m (positions).
+
+### 2.7 Drop target
+
+**S-CORE-088** What a drop does:
+
+- Nothing dragged, a folder dropped into itself or into its own descendant, or items
+  dropped into the folder they already are in: refused.  A drop into a folder that
+  already holds a subfolder with the same name as a dragged folder is also refused.
+- Otherwise, with no key held the items are moved; Option copies; Command makes an
+  alias (link); Command with Option makes an alias too (the cursor shows the alias
+  arrow).
+- When the items cannot leave where they are (the destination is on another volume,
+  or the source folder is not writable) the answer for "no key" is copy, and Command
+  still links.
+- Items dragged out of the Trash are put back (a move to where they came from); with
+  no source folder the drop is a plain operation.
+- A link dragged to become a location file is always a copy whatever the keys.
+Cards: Q-A-0144, Q-A-0145, Q-A-0146, Q-A-0156.  Test: missing (needs a drag in
+WTP).  Unit-level cases are in the old tests of the drop rules and should be
+rewritten as contract tests.
+
+**S-CORE-089** The answer is settled when the drag enters a place and kept until it
+leaves; held keys may change the operation while the offer stays.  Each view behind
+a drag is told about the entry even when the drag was not forwarded to it.
+Cards: Q-A-0145.  Test: missing (Items/WTP-NEEDS.md notes it is hard to test).
+
+**S-CORE-090** Dropping onto a folder icon puts the items into that folder;
+dropping on the background puts them into the window's folder.  A drop lands where
+the pointer was released.  Letting go on a title bar, a window edge or anywhere
+that takes no drop does nothing; nothing lands on window chrome.
+Cards: Q-A-0160.  Test: Misc/t_Navigation.m (drop lands in a subfolder, not the
+parent).
+
+**S-CORE-091** A drop does not create icons itself.  It starts a file operation;
+the icons appear when the model reports the new names, at the positions remembered
+at drop time (S-CORE-042).
+Cards: Q-A-0178.  Test: missing.
+
+**S-CORE-092** A URL or text dropped from another application onto a folder creates
+a location file named after the URL without its scheme and slashes; for an ftp
+location the name uses the protocol.  Location files are property lists written in
+the Finder's form with a classic fork and Finder Info, so older Finders show them.
+A relative URL is refused, and a name never contains a path separator.
+Cards: Q-A-0263, Q-A-0264, Q-A-0265.  Test: missing (Misc/WTP-NEEDS.md: drop
+text or URL).
+
+### 2.8 Spring-loading
+
+**S-CORE-093** Spring-loading is on by default (setting `SpringLoadedFolders`) with a
+delay of 0.5 seconds (`SpringLoadedFoldersDelay`, valid range 0.1 to 2.0, values
+outside are clamped).  When the pointer rests on a folder during a drag for the
+delay, the folder flashes twice (steps of 0.06 s, four steps) and then opens.  A
+step is longer than the 30 ms between drag updates so no half of the flash is lost.
+Cards: Q-A-0306.  Test: missing (Items/WTP-NEEDS.md: hover during a drag).
+
+**S-CORE-094** Only a readable, searchable folder that is not a package qualifies,
+and not one that is itself dragged or lies inside a dragged item (nothing could be
+dropped there).  A symbolic link to a folder opens its target.  The window manager
+side (the viewers) may refuse a folder.  The decision is made once per folder
+rested on, not on every update.
+Cards: Q-A-0306.  Test: missing.
+
+**S-CORE-095** Springing from a window closes whatever was sprung beyond it before,
+since the drag has left that branch.  A window opened this way closes again, last
+opened first, when the pointer has left it for 0.3 seconds, but crossing a border or
+the title bar on the way back in does not close it.
+Cards: Q-A-0306.  Test: missing.
+
+**S-CORE-096** When the drop happens, the window it lands in stays open (including
+every level of a browsing window that moved down), and every window opened for the
+drag elsewhere closes.  If the drag ends without a drop (refused, dropped on another
+application, cancelled) all windows opened for it close.
+Cards: Q-A-0306.  Test: missing.
+
+**S-CORE-097** Drag updates repeat every 30 ms while a drag is over one of our
+windows.  If none arrives for 0.6 seconds the drag is taken to have ended and
+spring-opened windows close.  While a large folder is opening, the time is counted
+from the end of the opening, so a slow open does not look like a finished drag.
+Cards: Q-A-0306 (isolate-external, platform fact), Q-A-0307.  Test: missing.
+
+### 2.9 Cut dimming and Escape
+
+**S-CORE-098** Edit > Cut puts the selected paths on the pasteboard and dims them in
+every window showing them; Edit > Copy puts them on the pasteboard and clears any
+dimming.  Items stay where they are until pasted.
+Cards: Q-A-0154.  Test: Smoke/t_WTPSmoke.m (dimmed after Cut).
+
+**S-CORE-099** Escape in an item view first ends a pending Cut (items undim, nothing
+is deselected); with no pending Cut it deselects everything and forgets the typed
+prefix.  While a rename is open, Escape cancels the rename instead.
+Cards: Q-A-0154.  Test: Smoke/t_WTPSmoke.m (Escape undims).
+
+**S-CORE-100** Starting a Paste of cut items clears the dimming.  The paste of items
+cut from the Trash is a put-back.
+Cards: Q-A-0146.  Test: missing.
+
+### 2.10 Source cards and design notes (Selection and collection)
+
+Cards covered: Q-A-0144, 0145, 0146, 0155, 0156, 0158, 0160, 0161, 0165, 0171,
+0178, 0184, 0185, 0186, 0188, 0189, 0190, 0191, 0192, 0193, 0194, 0195, 0196,
+0197, 0198, 0199, 0200, 0201, 0202, 0203, 0225, 0237, 0239, 0256, 0263, 0264,
+0265, 0290, 0306, 0307; Q-C-0091, 0108, 0109, 0131.  Cards 0155, 0157 and 0306
+are platform (isolate-external) facts that the presentation layer must tolerate;
+they appear above only where they set an observable timing.
+
+| Card | Root cause of the old workaround | How the new design avoids it |
+|---|---|---|
+| Q-A-0158 | Three views each moved the drag picture window and each tried to hide it at a different time. | One drag source controller owns the picture and hides it before the drop runs (S-CORE-085). |
+| Q-A-0184 | Each view reported selection per icon, and rename lived in the view. | One selection model reports per gesture and cancels rename on change (S-CORE-052). |
+| Q-A-0185 | Views decided per icon what the model had already decided for all. | Presentations never decide; they apply the model (S-CORE-051). |
+| Q-A-0196 | Hit tests in each cell class used window coordinates. | The collection controller converts to item coordinates once (S-CORE-064). |
+| Q-A-0200 | Each view applied a rename change at its own time. | One diff reaches all views, then selection moves (S-CORE-083). |
+| Q-A-0202 | A timer for a delayed rename could outlive its view. | The rename session is owned by the collection controller and ends with it (S-CORE-076). |
+| Q-A-0237 / 0239 / 0256 | Matrix and table kept selection by row number and copied it per call. | Selection by identity; presentations are told only what changed (S-CORE-051, 053). |
+
+---
+
+## 3. Settings
+
+Purpose: one typed settings object over the user defaults, with the same keys as
+today so existing configurations keep working.  It reads each key with the default
+stated here, writes only when the user changes something, and posts a specific
+change notice per group so views do not re-read everything on
+`NSUserDefaultsDidChangeNotification`.  Panels are generated from the setting
+descriptions, with labels sized to their text and items found by identity, not by
+position (cards Q-C-0238 and Q-C-0239, design-away: the old panels indexed their
+controls by position and fixed label widths, so reordering a panel or translating
+a label broke them; generated panels remove both causes).
+
+### 3.1 Rules
+
+**S-CORE-101** A setting that is absent reads as its default (table below).  The
+object never writes a default value back just because it read it, with the one
+exception that the application records its own process name under
+`GSWorkspaceApplication` at launch.
+Cards: Q-C-0237.  Test: missing.
+
+**S-CORE-102** Settings written by other tools while the application runs are
+picked up (the defaults domain file is `org.gnustep.Workspace` under the user's
+preferences folder).  The application's own writes do not undo another tool's
+change: a key is written only when the user changes it through the application,
+not at quit.  Keys that tools often set by hand (`dockmagnification` is the known
+example) are never rewritten along with unrelated keys.
+Cards: Q-B-0208.  Test: Misc/t_Settings.m (an external value survives the
+application's own writes).
+
+**S-CORE-103** Writing several keys that belong together is atomic from an
+observer's point of view: the change notice is posted after the last key is
+written, so observers never read a mix of old and new values.
+Cards: Q-B-0208.  Test: missing.
+
+**S-CORE-104** A change notice names the group that changed and, where useful, the
+key.  A view that does not show that group does no work.  Changes of unrelated
+keys (window geometry saves, viewer state written on open and close) cause no
+relabelling or redraw of any item view.
+Cards: Q-C-0237 (design-away).  Test: missing.
+
+**S-CORE-105** A panel listening to settings (for example the Dock panel) updates
+while open when the setting changes elsewhere, whether by another panel, the menu,
+or the `defaults` tool.
+Cards: Q-C-0237.  Test: missing (Shell/WTP-NEEDS.md).
+
+**S-CORE-106** The extension display mode (`GSFilenameExtensionDisplayMode`) is
+read on each use, not cached.  A change makes every shown name relabel, once.
+Cards: Q-A-0275, Q-C-0237.  Test: missing.
+
+**S-CORE-107** Invalid values are corrected on read, not written back: an unknown
+extension display mode reads as 1; a history limit under 4 reads as 20; a spring
+delay outside 0.1 to 2.0 is clamped; an extended-info name with no installed module
+reads as "name".
+Cards: Q-A-0306 (delay range), Q-B-0054 (text form).  Test: missing.
+
+**S-CORE-108** The scale factor setting `GSScaleFactor` defaults to 1.0 and is read
+and written in dot-decimal text, whatever the user's locale.
+Cards: Q-B-0054.  Test: pinned by the old unit tests; no contract test.
+
+**S-CORE-109** The "show preview" switch of a viewer is remembered per view type
+(icon, list, column) in the defaults; switching view type shows each type's own
+value.
+Cards: Q-C-0074.  Test: Viewers/t_ViewStateStore.m (`WTP_PASS_FIXED`).
+
+### 3.2 Observable change notices
+
+Notices that other tools or other parts of the application can observe.  The
+distributed ones are an external interface and keep their names.
+
+| Notice | Kind | Posted when | Payload |
+|---|---|---|---|
+| `GSHideDotFilesDidChangeNotification` | distributed | another tool or panel changes the dot-file setting | `hide` boolean in the info |
+| `GWSortTypeDidChangeNotification` | distributed | the default order changes (no object), or a folder's order changes (object is the folder path) | the order value |
+| `GSReservedMountNamesDidChangeNotification` | distributed | the reserved mount names change | none |
+| `GWAppForExtensionDidChangeNotification` | distributed | an application is assigned to file extensions | `app`, `exts` |
+| `GWDefaultEditorChangedNotification` | local | the default editor changes in preferences | none |
+| `GWBrowserColumnWidthChangedNotification` | local | the default browser column width changes | none |
+| `GSWorkspacePreferencesChanged` | local | the application registry changes | none |
+| Dock settings change | local | the Dock position, style, size or magnification changes | none (Dock spec owns it) |
+| `NSUserDefaultsDidChangeNotification` | AppKit | any defaults write | none; views must not rely on it |
+
+Cards: Q-C-0237, Q-B-0208.  Test: missing.  S-CORE-110 below is the rule.
+
+**S-CORE-110** Each notice in the table is posted after the values it announces are
+stored, and at most once per user action.  A distributed notice posted by another
+tool is applied as if the user had made the change.
+Cards: Q-B-0208.  Test: missing.
+
+### 3.3 Keys owned by Core
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `GSFileBrowserHideDotFiles` | bool | false | Hide dot-prefixed names and items marked invisible (S-CORE-008).  Write on change. |
+| `hiddendirs` | array of paths | empty | Paths hidden everywhere (S-CORE-010). |
+| `default_sortorder` | integer | 0 | Order of folders without their own (0 name, 1 kind, 2 date, 3 size, 4 owner). |
+| `fsn_info_type` | integer | 0 | Text shown under an icon: 0 name, 1 kind, 2 date, 3 size, 4 owner, 5 parent, 6 extended module, 7 description. A folder record can override it. |
+| `extended_info_type` | string | none | Menu name of the extra-information module used when `fsn_info_type` is 6.  If no module of that name is installed the value reads as name. |
+| `iconsize` | integer | 48 | Icon edge in points for icon views; folder record overrides. |
+| `labeltxtsize` | integer | 12 | Point size of icon names; folder record overrides. |
+| `iconposition` | integer | label below the icon | Label position relative to the icon; folder record overrides. |
+| `FSNWrapsIconLabels` | bool | true | Long names go on two lines (only with the label below the icon). |
+| `hligh_table_col` | integer | per list | Identifies the highlighted (sort) column of a list; folder record overrides. |
+| `use_thumbnails` | bool | true | Show previews instead of generic icons. |
+| `GSFilenameExtensionDisplayMode` | integer | 1 | 0 show all extensions, 1 hide extensions of packages, 2 hide all extensions. |
+| `SpringLoadedFolders` | bool | true | Spring-loading on or off. |
+| `SpringLoadedFoldersDelay` | seconds | 0.5 | Rest time before a folder springs, clamped to 0.1 to 2.0. |
+| `history_cache` | integer | 20 | Number of navigation steps kept; values under 4 read as 20. |
+| `defaultViewerType` | integer | browsing | Whether a new folder window is browsing or spatial. |
+| `browserColsWidth` | text | per theme | Default width of a column in column view. |
+| `NoWarnOnQuit` | bool | false | Skip the confirmation on quit. |
+| `no_desktop` | bool | false | Do not show the desktop. |
+| `fopstatusnotshown` | bool | false | True hides the progress window of file operations. |
+| `moveConfirm`, `copyConfirm`, `linkConfirm`, `recycleConfirm`, `duplicateConfirm`, `destroyConfirm` | bool each | false | A true value skips the confirmation for that operation; the key is the operation name followed by "Confirm". |
+| `defaulteditor` | string | built-in | Name of the editor application. |
+| `defxterm`, `defaultxtermargs`, `terminal_services` | string, string, bool | built-in, none, false | Terminal program, its arguments, and whether the terminal service is used. |
+| `GSMetadataIndexingEnabled` | bool | false | Start the content indexer. |
+| `DSDontWriteNetworkStores` | bool | false | Do not write folder stores on network volumes. |
+| `GSScaleFactor` | text | 1.0 | Interface scale (S-CORE-108). |
+| `GSReduceMotion`, `GSWindowAnimationEnabled` | bool | false, true | Reduce or disable open and close animations. |
+
+Cards: Q-A-0139, Q-A-0306, Q-B-0054, Q-B-0208.  Test: Misc/t_Settings.m for the
+external-write rule; the defaults themselves are missing a contract test (a test
+with a scratch HOME and no preferences file should read each default through WTP
+once it can report settings).
+
+### 3.4 Keys owned by other specs (listed for completeness)
+
+Per-folder viewer state and window geometry (`viewersinfo`, `geometry`,
+`viewtype`, `lastselection`, `sidebarwidth`, `iconspos`, `iconsarr`, the
+ColumnView* keys, the per-viewer preference dictionaries); Dock and desktop
+(`dockposition`, `dockstyle`, `dockmagnification`, `dockmagnifiedsize`,
+`docklargesize`, `hidedock`, `singleclicklaunch`, `applications`, `folders`,
+`folderstacks`, `desktopinfo`, `xbundle`, `GWDockLiveMiniatures`,
+`GWDockLiveMiniatureLimit`); panels (`GWLookInsideFrameSize`,
+`GWViewOptionsPanelPlacement`, `GWProgressPanelTopLeft`, `InfoWindowOpenSections`);
+search and network (`lsfolders_paths`, `SidebarSmartFolders`, `GWSMBHostCacheV1`);
+system (`GSFirstAlternateKey`, `GSSecondAlternateKey`, `NSMenuInterfaceStyle`,
+`GSReservedMountNames`).  Their meaning and defaults belong to the Viewers, Shell
+and Dock specs.
+
+---
+
+## 4. Decided and open questions
+
+Decided (2026-12-16):
+
+- Kind order (S-CORE-018) follows the card: alphabetical by kind string, then
+  by name; folders take no precedence.  The old grouping is not kept.
+- Hide-dot-files (S-CORE-011): the View menu item and Command-Shift-period
+  toggle it, the choice persists in `GSFileBrowserHideDotFiles` and the
+  distributed notice is posted.  Finder-invisible items follow the same switch.
+- A folder renamed or moved while its window is open (S-CORE-043): the window
+  follows the folder, as Finder does.  Only removal closes it.
+- The legacy `.gwsort` file (S-CORE-006) is not read or migrated: the folder
+  store is the only source of the sort order.  It stays hidden.  With that, the
+  reserved-names list of the old application has no entry left and is dropped
+  (S-CORE-055).
+- `defaultViewerType` keeps its stored values and default.
+
+Open:
+
+1. Unreadable folder (permissions removed while open).  Empty list with a
+   message, or close the window?  The old behaviour was not found in the cards.
+2. Count of settings keys.  PLAN says 216 keys; this spec found about 100
+   distinct key names in the product code (more exist inside per-folder
+   dictionaries).  Recount when the Settings area is built.
+3. Option-Return and Control-Return in an item view open the item in a new
+   window in the old application.  Keep or drop?
+4. Mouse and drag contract tests need WTP additions (point-level mouse events,
+   held drags, drops at a point; see `Tests/Contract/Items/WTP-NEEDS.md`).
+   Until they exist, S-CORE-056 to 064 and 084 to 097 have no contract test.
