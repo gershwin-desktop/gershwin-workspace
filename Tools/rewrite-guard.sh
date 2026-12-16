@@ -12,7 +12,8 @@
 #   - includes or imports a header of an inherited framework by its
 #     framework name (<FSNode/...>, <Operation/...>, ...);
 #   - names a file outside rewrite/ in a GNUmakefile, unless that file is
-#     on the reuse whitelist rewrite/REUSE.txt.
+#     on the reuse whitelist rewrite/REUSE.txt or part of the shared test
+#     protocol in Tests/Contract.
 #
 # A reused file is copied into rewrite/ from the whitelist, so its own
 # imports are local again.  Run from anywhere: sh Tools/rewrite-guard.sh
@@ -83,6 +84,11 @@ for f in $sources; do
           [ -e "$dir/$ref" ] || { echo "FAIL: $f names $ref, which does not exist"; continue; }
           target=$(abspath "$dir/$ref")
           rel=${target#"$PWD"/}
+          # The test protocol is shared by both applications on purpose
+          # (PLAN section 6.1); every file there is BSD-2-Clause only.
+          case $rel in
+            Tests/Contract|Tests/Contract/*) continue ;;
+          esac
           whitelisted "$rel" || echo "FAIL: $f names $ref, outside rewrite/ and not whitelisted"
         done
       ;;
