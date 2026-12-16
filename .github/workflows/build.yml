@@ -156,6 +156,14 @@ jobs:
           sh gershwin-workspace/Tests/ci-install-gershwin-fonts.sh gershwin-developer
           sh gershwin-workspace/Tests/run-suites.sh
 
+      - name: Build and test the rewrite
+        # rewrite/ builds on its own against the installed GNUstep; its unit
+        # suites need no display.
+        run: |
+          . /System/Library/Makefiles/GNUstep.sh
+          make -C gershwin-workspace/rewrite
+          cd gershwin-workspace/rewrite/Tests && gnustep-tests Core
+
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
         # RandR outputs; see gershwin-workspace/Tests/run-multihead.sh.  The
@@ -222,6 +230,14 @@ jobs:
           apt-get -y install xvfb
           sh gershwin-workspace/Tests/ci-install-gershwin-fonts.sh gershwin-developer
           sh gershwin-workspace/Tests/run-suites.sh
+
+      - name: Build and test the rewrite
+        # rewrite/ builds on its own against the installed GNUstep; its unit
+        # suites need no display.
+        run: |
+          . /System/Library/Makefiles/GNUstep.sh
+          make -C gershwin-workspace/rewrite
+          cd gershwin-workspace/rewrite/Tests && gnustep-tests Core
 
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
