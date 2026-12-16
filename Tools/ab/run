@@ -169,8 +169,18 @@ def cmd_contract(args):
         src = os.path.join(sm.REPO_ON_HOST, "Tests")
         shutil.copytree(os.path.join(src, args.suite), os.path.join(hwork, args.suite),
                         ignore=shutil.ignore_patterns("obj", "tests.log", "tests.sum"))
-        for f in ("GNUmakefile.super", "GWTestFailFast.m"):
-            shutil.copy(os.path.join(src, f), hwork)
+        # A suite builds against the plain files of every directory above it
+        # (Tests/GNUmakefile.super, Contract/WTPClient.m, ...), so those are
+        # copied too.
+        parent = os.path.dirname(args.suite)
+        while True:
+            for f in os.listdir(os.path.join(src, parent)):
+                path = os.path.join(src, parent, f)
+                if os.path.isfile(path) and f not in ("tests.log", "tests.sum"):
+                    shutil.copy(path, os.path.join(hwork, parent))
+            if not parent:
+                break
+            parent = os.path.dirname(parent)
         os.symlink(sm.REPO_IN_CHROOT + "/Tests/Fixtures", os.path.join(hwork, "Fixtures"))
         os.system("chown -R %d:%d %s" % (s.uid, s.uid, hwork))
         env = {"WTP_DISPLAY": ":%d" % s.display, "WTP_USER": s.user,
