@@ -26,6 +26,15 @@ NSError *GWPOSIXError(int code, NSString *path);
 BOOL GWCopyFileData(NSString *source, NSString *destination, GWStopCheck stop,
                     GWBytesProgress progress, BOOL *attributesFailed, NSError **error);
 
+/* The same, writing through to the device in windows when writeThrough
+ * is given (S-OPS-307): progress never runs more than a window ahead of
+ * what is on the device, and a late write failure reported on closing
+ * fails the copy. */
+@class GWWriteThrough;
+BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck stop,
+                           GWBytesProgress progress, GWWriteThrough *writeThrough,
+                           BOOL *attributesFailed, NSError **error);
+
 /* Copies every user extended attribute of one open file to another (none
  * on systems without extended attributes). */
 BOOL GWCopyExtendedAttributes(int fromFD, int toFD);

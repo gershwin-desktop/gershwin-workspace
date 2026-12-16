@@ -30,4 +30,9 @@
 + (BOOL)canWritePaths:(NSArray *)paths;
 /* The whole dialogue: disk, confirmation, unmount, then the operation. */
 + (void)writeImageAtPath:(NSString *)path;
+/* S-ISO-005: a drop of one image onto the volume mounted at mountPoint
+ * writes the image to that volume's disk after the erase question.  NO,
+ * doing nothing, when the drop is no image or mountPoint is no volume of a
+ * disk; YES when it was taken (a refusal is told). */
++ (BOOL)writeDroppedPaths:(NSArray *)paths ontoVolume:(NSString *)mountPoint;
 @end

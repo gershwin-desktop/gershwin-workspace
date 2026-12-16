@@ -88,7 +88,8 @@ interface.
 - **S-SRCH-006** While a search is shown the window accepts no drops into the
   list; the status line shows the result count, not the folder's item count.
   Selection, Get Info, Look Inside, Open and Move to Trash work on results as
-  on any items.  Cards: none.  Test: missing.
+  on any items.  Cards: none.  Test: Items/t_Search.m (a drop is refused,
+  `WTP_PASS_FIXED`).
 - **S-SRCH-007** A saved search (smart folder) is opened by double-click or
   from the sidebar.  If its window is already open it comes to the front;
   otherwise it opens a window over the folder it searches, showing the
@@ -307,7 +308,7 @@ back end only is marked in the table.
 - **S-SRCH-402** An item in the list is opened, selected, renamed, copied,
   dragged out and moved to the Trash like any other.  Dragging items into the
   list is refused; a list of results is not a folder.  Cards: none.  Test:
-  missing.
+  Items/t_Search.m (`WTP_PASS_FIXED`).
 - **S-SRCH-403** The sort order of a search window is its own: a search never
   changes the folder's stored sort or columns, which return when the folder is
   shown again.  Cards: none.  Test: missing.
@@ -462,7 +463,9 @@ thumbnails and their store.
   the panel open it switches full screen on and off.  Any other modifier with
   Space is not ours.  Command-Space is not ours either.  On a desktop where
   the menu process grabs Option-Space, the Full Screen button and the menu
-  command are the way to it.  Cards: Q-C-0206.  Test: missing.
+  command are the way to it.  From a folder window or the Desktop the
+  key opens the panel on the selection and goes full screen at once.  Cards:
+  Q-C-0206.  Test: Items/t_LookInside.m (`WTP_PASS_FIXED`).
 - **S-LOOK-003** Full screen asks the window manager (the standard full
   screen state), so title bar, menu bar and Dock step aside; it never moves
   the window above them by raising its level.  There is no animation into
@@ -548,7 +551,12 @@ off at the end; everything else generic.
   (isolate-external, libs-gui draft G6).  Test: missing.
 - **S-LOOK-105** Audio: icon, facts and, when the system can play the
   format, a Play button; embedded cover art is used as the picture when the
-  file has some (S-LOOK-303).  Cards: none.  Test: missing.
+  file has some (S-LOOK-303).  Cover art is read from the first 4 MiB of the
+  file: an ID3v2 tag (versions 2.2 to 2.4, `APIC` or `PIC` frames, the front
+  cover preferred over any other picture) or a FLAC `PICTURE` block; it is
+  decoded on a worker thread.  Play is offered when the toolkit's sound class
+  lists the extension.  Cards: none.  Test: white-box
+  `rewrite/Tests/Core/t_LookInsideModel.m`.
 - **S-LOOK-106** Folder: icon, name, kind, item count ("3 items" with the
   singular for one) and modified date; the size is added up on a worker
   thread and appears when ready.  The count is of the items a folder window
@@ -583,8 +591,9 @@ off at the end; everything else generic.
   Info..." button that opens the Info window).  The window's content gives
   up exactly that width and takes it back when the pane is hidden; the layout
   is computed by the window's own layout, not by tiling views by hand.  The
-  pane shows nothing for a selection of several items and shows a count.
-  Cards: Q-C-0077 (design-away).  Test: Viewers WTP needs (frame of the pane
+  pane shows nothing for a selection of several items and shows a count
+  ("3 items").  Nothing is built while the pane is hidden; a changed frame
+  builds a new preview view (S-LOOK-202).  Cards: Q-C-0077 (design-away).  Test: Viewers WTP needs (frame of the pane
   is layout detail).
 - **S-LOOK-201** Whether the preview pane shows is remembered separately for
   icon, list and column views and stored in the defaults; switching view type
@@ -603,8 +612,9 @@ off at the end; everything else generic.
   document: upright, in the shape of a letter page, framed and shadowed, set
   at a small size (9 points) and rendered at twice the size and shown at
   half, because a text view drawn scaled down piles its glyphs.  The page fills
-  the picture area as far as the room allows, centered.  Cards: none.  Test:
-  missing.
+  the picture area as far as the room allows, centered.  The page shows the
+  start of the text only (what fits on one page).  Cards: none.  Test:
+  missing (drawing detail).
 - **S-LOOK-204** Whatever takes long in a preview (page rendering, a poster
   frame, a folder size) runs in the background; the icon and facts show until
   the picture arrives, and a result for an item that is no longer shown is
@@ -634,9 +644,13 @@ type.
   Test: missing.
 - **S-LOOK-302** Built-in generators serve the types of 2.2.  Outside
   generators (a bundle in `Library/Previewers` of any domain) may add
-  types and are called off the main thread with a fixed 2 second limit; a generator that
-  fails or runs past the limit is ignored for that file and the generic
-  preview is shown.  Cards: none.  Test: missing.
+  types and are called off the main thread with a fixed 2 second limit; a
+  generator that fails or runs past the limit is ignored for that file and
+  the generic preview is shown.  A generator bundle lists the extensions it
+  serves under `GWPreviewExtensions` in its Info.plist, and its principal
+  class answers `-previewImageForPath:maximumSize:` with an image or nil;
+  the user's domain is searched first, and the first bundle that lists an
+  extension serves it.  Cards: none.  Test: missing.
 - **S-LOOK-303** The same registry serves thumbnails: the thumbnail of a path
   is the image a generator makes for it at the stored size (S-LOOK-401).  The
   built-in generators for thumbnails are: images (the decoded picture) and
@@ -755,15 +769,26 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   the background, those whose `Software` text names this application; entries
   of other programs are left alone, and entries the store already has win.  A
   bare file name in an old index is kept as an entry without a stamp and
-  adopted.  The store does not write the freedesktop layout (decided in section 5).  Cards: Q-A-0296.  Test: missing.
+  adopted.  The store does not write the freedesktop layout (decided in
+  section 5).  An entry's source is its `Thumb::URI` (or the earlier
+  build's own path key); one whose file changed since (its `Thumb::MTime`)
+  is dropped, and every moved file is removed from the old layout.  A
+  marker file in the store records that the move was made.  Cards:
+  Q-A-0296.  Test: white-box `rewrite/Tests/Core/t_ThumbnailStore.m`.
 - **S-LOOK-411** Application and AppImage icons use the same store.  A
   recorded AppImage verdict (is it an AppImage) is kept per path and
   re-checked only when its modification time or size changes; a stored icon
   paints immediately after a restart, a path with no entry costs one lookup
   and shows the generic icon with no later swap, and a broken AppImage is
-  recorded as failed so it is not opened again on every start.  Cards:
-  Q-B-0010, Q-B-0016, Q-A-0287.  Test: none under Contract (old tests pin the
-  cache).
+  recorded as failed so it is not opened again on every start.  An AppImage
+  is a file ending in `.AppImage` (any case) whose head is ELF with the
+  AppImage magic; the icon is its `.DirIcon` (or the file that link names),
+  read with `unsquashfs` at the offset where the ELF file ends, on a worker
+  thread.  The first sighting shows the generic icon, and the windows redraw
+  once when the extracted icon is stored.  Without `unsquashfs` nothing is
+  recorded and the generic icon stays.  Cards: Q-B-0010, Q-B-0016,
+  Q-A-0287.  Test: white-box `rewrite/Tests/Core/t_ThumbnailStore.m`
+  (verdicts and the payload offset; old tests pin the cache).
 
 ### 2.6 Design notes (Look Inside)
 
@@ -803,11 +828,11 @@ Options panel, 4xx history and default applications.
   by 310 near the top left, resized to the pane that shows.  Cards: none.  Test: missing.
 - **S-PREF-002** The window chooses its pane by a pop-up at its top, in this
   order: Editor, Terminal, Browser, Sorting Order, Icons, Spring-loading,
-  Hidden Files, Desktop, File Operations, History.  The pop-up and the
+  Hidden Files, Desktop, File Operations, History, Sharing.  The pop-up and the
   shown pane stay in step whether the user picks one or another part of the
   application asks for a pane (the Dock menu's "Dock Preferences..." shows
   the Desktop pane on its Dock tab).  The last pane shown is not remembered;
-  the window opens on the first.  Decided: a tab row is not used (ten panes
+  the window opens on the first.  Decided: a tab row is not used (eleven panes
   do not fit).  Cards: Q-C-0238.  Test: missing.
 - **S-PREF-003** Items inside a pane are found by what they are, not by their
   position; reordering or translating a pane's items cannot send a setting to
@@ -917,6 +942,14 @@ and types are those in Core 3.3 unless stated.
   or View menu: Set Browsing as Default, Set Spatial as Default), the path bar
   and status bar (View menu, global to all windows), hidden-file display (View
   menu).  Cards: Q-B-0095.  Test: missing.
+- **S-PREF-111** Sharing.  One switch, "Use Cloud Storage", with a note that
+  the Cloud menu then appears in folder windows (S-EXT-209).  It is on when
+  `~/.config/rclone/gershwin-rc.plist` exists.  Turning it on writes that
+  file, readable by the user only and never over an existing one, with the
+  daemon's address `http://127.0.0.1:5572/`, the user's login name and a new
+  random password of 24 hexadecimal digits; turning it off removes the file.
+  Cards: none.  Test: white-box
+  `rewrite/Tests/Core/t_PreferencesDescriptions.m` (the pane list).
 
 ### 3.3 Generation from setting descriptions
 

@@ -32,3 +32,5 @@
 #import <GWCore/GWSavedSearch.h>
 /* List view values and rules (T-033). */
 #import <GWCore/GWListSupport.h>
+/* Removable and network destinations (T-035). */
+#import <GWCore/GWDestination.h>

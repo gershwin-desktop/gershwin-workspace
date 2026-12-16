@@ -63,4 +63,12 @@ NSDictionary *GWGitEnvironment(NSDictionary *base);
  * "from". */
 NSArray *GWGitParseStatus(NSData *output);
 
+/* S-EXT-107: whether a change the event stream reports in folder may
+ * change the count of the working tree root.  Inside .git a change while
+ * a count runs, or within GWGitQuietTime after it, is git's own refresh of
+ * its index and is ignored, or every count would start the next one. */
+extern const NSTimeInterval GWGitQuietTime;
+BOOL GWGitChangeAffectsCount(NSString *root, NSString *folder, BOOL counting,
+                             NSTimeInterval sinceCount);
+
 #endif

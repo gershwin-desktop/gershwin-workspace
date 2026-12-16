@@ -4,7 +4,9 @@
  */
 
 #import "GWViewerChrome.h"
+#import "GWInspector.h"
 #import "GWLayoutHost.h"
+#import "GWLookInsidePreview.h"
 
 static NSFont *ChromeFont(void)
 {
@@ -326,7 +328,13 @@ static NSFont *ChromeFont(void)
 
 #pragma mark - Preview pane
 
-@implementation GWPreviewPane
+@implementation GWPreviewPane {
+  /* (T-035) The compact preview of Look Inside, built for one frame
+   * (S-LOOK-200, S-LOOK-202), and the button to the Info window. */
+  NSView *_preview;
+  NSButton *_moreInfo;
+  NSUInteger _count;
+}
 
 - (BOOL)isFlipped
 {
@@ -335,8 +343,77 @@ static NSFont *ChromeFont(void)
 
 - (void)setItem:(GWItem *)item
 {
+  [self setItems:item != nil ? @[ item ] : @[]];
+}
+
+- (void)setItems:(NSArray *)items
+{
+  GWItem *item = [items count] == 1 ? [items firstObject] : nil;
+  BOOL same = _count == [items count] &&
+              (item == nil ? _item == nil : [item.path isEqualToString:_item.path]);
   _item = item;
+  _count = [items count];
+  if (!same) {
+    [self rebuild];
+  }
+}
+
+- (void)setFrameSize:(NSSize)size
+{
+  BOOL changed = !NSEqualSizes(size, [self frame].size);
+  [super setFrameSize:size];
+  if (changed) {
+    [self rebuild];
+  }
+}
+
+- (void)setHidden:(BOOL)hidden
+{
+  BOOL showing = [self isHidden] && !hidden;
+  [super setHidden:hidden];
+  if (showing) {
+    [self rebuild];
+  }
+}
+
+- (void)rebuild
+{
+  [_preview removeFromSuperview];
+  _preview = nil;
+  if ([self isHidden]) {
+    /* A hidden pane builds nothing; it is built when it shows. */
+    return;
+  }
+  if (_moreInfo == nil) {
+    _moreInfo = [[NSButton alloc] initWithFrame:NSZeroRect];
+    [_moreInfo setTitle:@"More Info..."];
+    [_moreInfo setFont:ChromeFont()];
+    [_moreInfo setBezelStyle:NSRoundedBezelStyle];
+    [_moreInfo setTarget:self];
+    [_moreInfo setAction:@selector(moreInfo:)];
+    [_moreInfo sizeToFit];
+    [self addSubview:_moreInfo];
+  }
+  NSRect bounds = [self bounds];
+  NSSize button = [_moreInfo frame].size;
+  [_moreInfo setFrameOrigin:NSMakePoint(floor((NSWidth(bounds) - button.width) / 2),
+                                        NSHeight(bounds) - button.height - 8)];
+  [_moreInfo setHidden:_item == nil];
+  if (_item != nil && NSHeight(bounds) > button.height + 40) {
+    NSRect area = NSMakeRect(1, 0, NSWidth(bounds) - 1, NSHeight(bounds) - button.height - 16);
+    _preview = [GWLookInsidePreview viewForPath:_item.path frame:area style:GWPreviewStyleCompact];
+    if (_preview != nil) {
+      [self addSubview:_preview];
+    }
+  }
   [self setNeedsDisplay:YES];
+}
+
+- (void)moreInfo:(id)sender
+{
+  if (_item != nil) {
+    [[GWInspector sharedInspector] showInfoForPaths:@[ _item.path ]];
+  }
 }
 
 - (void)drawRect:(NSRect)dirty
@@ -345,28 +422,19 @@ static NSFont *ChromeFont(void)
   NSRectFill(dirty);
   [[NSColor grayColor] set];
   NSRectFill(NSMakeRect(0, 0, 1, NSHeight([self bounds])));
-  if (_item == nil) {
+  if (_count < 2) {
     return;
   }
-  /* Only what the item record already holds: reading the file here could
-   * block or fail on an odd item (S-VIEW-317). */
-  CGFloat size = MIN(128, NSWidth([self bounds]) - 32);
-  [GWIconForItem(_item, size)
-      drawInRect:NSMakeRect((NSWidth([self bounds]) - size) / 2, 16, size, size)
-        fromRect:NSZeroRect
-       operation:NSCompositeSourceOver
-        fraction:1.0];
-  NSArray *lines = @[
-    _item.displayName ?: @"", _item.kindDescription ?: @"",
-    _item.kind == GWItemKindFolder ? @"--" : GWSizeText(_item.size),
-    GWDateText(_item.modificationDate, NO)
-  ];
-  CGFloat y = 24 + size;
-  for (NSString *line in lines) {
-    [line drawInRect:NSMakeRect(8, y, NSWidth([self bounds]) - 16, 16)
-        withAttributes:@{ NSFontAttributeName : ChromeFont() }];
-    y += 17;
-  }
+  /* Several items get no preview, only their count. */
+  NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
+  [centred setAlignment:NSCenterTextAlignment];
+  NSString *text = [NSString stringWithFormat:@"%lu items", (unsigned long)_count];
+  [text drawInRect:NSMakeRect(8, floor(NSHeight([self bounds]) / 2) - 8,
+                              NSWidth([self bounds]) - 16, 18)
+      withAttributes:@{
+        NSFontAttributeName : ChromeFont(),
+        NSParagraphStyleAttributeName : centred
+      }];
 }
 
 @end

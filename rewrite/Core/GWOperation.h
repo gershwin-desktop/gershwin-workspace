@@ -98,7 +98,8 @@ typedef NS_ENUM(NSInteger, GWOperationErrorCode) {
   GWOperationErrorItemGone,        /* S-OPS-505 */
   GWOperationErrorNameTaken,       /* S-OPS-505 */
   GWOperationErrorItemReplaced,    /* S-OPS-505 */
-  GWOperationErrorNothingToUndo
+  GWOperationErrorNothingToUndo,
+  GWOperationErrorSourceChanged /* S-OPS-309: written to while it was copied, so it stays */
 };
 
 /* The path an error is about, in the error's info. */

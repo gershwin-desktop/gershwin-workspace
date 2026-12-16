@@ -14,3 +14,15 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 SUBPROJECTS = Git Cloud
 
 include $(GNUSTEP_MAKEFILES)/aggregate.make
+
+# The extension interface is installed for extensions built outside this
+# tree, which import <WorkspaceNext/GWExtension.h> (S-EXT-028).
+EXTENSION_HEADERS_DIR = $(DESTDIR)$(GNUSTEP_SYSTEM_HEADERS)/WorkspaceNext
+
+after-install::
+	$(ECHO_NOTHING)$(MKDIRS) $(EXTENSION_HEADERS_DIR); \
+	$(INSTALL_DATA) ../Workspace/GWExtension.h $(EXTENSION_HEADERS_DIR)/GWExtension.h$(END_ECHO)
+
+after-uninstall::
+	$(ECHO_NOTHING)rm -f $(EXTENSION_HEADERS_DIR)/GWExtension.h; \
+	rmdir $(EXTENSION_HEADERS_DIR) 2>/dev/null || true$(END_ECHO)

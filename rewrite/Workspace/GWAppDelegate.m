@@ -398,6 +398,15 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [[GWLookInsidePanel sharedPreviewPanel] toggleForCollection:[[self commandTarget] collection]];
 }
 
+/* (T-035) Option-Space from a folder window or the Desktop (S-LOOK-002). */
+- (void)lookInsideFullScreen:(id)sender
+{
+  GWItemCollectionController *collection = [sender isKindOfClass:[GWItemCollectionController class]]
+                                               ? sender
+                                               : [[self commandTarget] collection];
+  [[GWLookInsidePanel sharedPreviewPanel] fullScreenForCollection:collection];
+}
+
 - (void)showPreferences:(id)sender
 {
   [[GWPreferencesWindow sharedWindow] showWindow:sender];

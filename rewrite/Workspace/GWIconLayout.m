@@ -5,6 +5,7 @@
 
 #import "GWIconLayout.h"
 #import "GWAliasCommands.h"
+#import "GWAppImageIcons.h"
 #import "GWCustomIcons.h"
 #import "GWExtensionsManager.h"
 #import "GWItemCollectionController.h"
@@ -28,6 +29,12 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
                         : GWCustomIconForItem(item, size);
   if (custom != nil) {
     return custom;
+  }
+  /* (T-035) An AppImage wears its own icon from the store (S-LOOK-411). */
+  NSImage *appImage =
+      [item conformsToProtocol:@protocol(GWItemPicture)] ? nil : GWAppImageIconForItem(item, size);
+  if (appImage != nil) {
+    return appImage;
   }
   if (![item conformsToProtocol:@protocol(GWItemPicture)] && item.isAlias) {
     /* Aliases and links wear the arrow (S-ALIAS-206). */

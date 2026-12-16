@@ -8,6 +8,7 @@
 #import "GWDockLabel.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
+#import "GWDockWindowMatch.h" /* (T-035) */
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
 #import <GWCore/GWCore.h>
@@ -407,7 +408,15 @@ static BOOL IsPlainFolder(NSString *path)
   BOOL hidden = _hidden, magnify = _magnify;
   CGFloat large = _largeIcon;
   [self readSettings];
-  if (edge != _edge || hidden != _hidden || magnify != _magnify || large != _largeIcon) {
+  /* (T-035) A changed scale factor is laid out at once (S-DESK-009). */
+  double scale = [[GWSettings sharedSettings] scaleFactor];
+  scale = scale > 0 ? scale : 1.0;
+  BOOL rescaled = fabs(scale - [_monitors scale]) > 0.001;
+  if (rescaled) {
+    _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer] scale:scale];
+  }
+  if (rescaled || edge != _edge || hidden != _hidden || magnify != _magnify ||
+      large != _largeIcon) {
     _progress = 0;
     _armed = NO;
     [self layOut];
@@ -738,6 +747,7 @@ static BOOL IsPlainFolder(NSString *path)
   _lastLiveness = now;
   [self updateWorkspaceBadge];
   BOOL foldersGone = NO;
+  NSArray *clients = nil; /* (T-035) */
   for (GWDockTile *tile in [_tiles copy]) {
     if (tile.kind == GWDockTileFolder && !IsPlainFolder(tile.path)) {
       /* A kept folder deleted or moved away leaves the Dock (S-DOCK-015). */
@@ -747,6 +757,18 @@ static BOOL IsPlainFolder(NSString *path)
     }
     if (tile.kind != GWDockTileApplication) {
       continue;
+    }
+    /* (T-035) S-PLAT-508: a program that never connects to Workspace is
+     * found by its window and then watched like any other process. */
+    if (tile.launchState == GWLaunchStateLaunching && tile.pid == 0 && tile.path != nil) {
+      if (clients == nil) {
+        clients = [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES];
+      }
+      int pid = GWProcessOfWindowNamed(clients, GWWindowClassNamesOfBundle(tile.path));
+      if (pid > 0) {
+        [self noteLaunchOf:tile.name path:tile.path pid:pid];
+        continue;
+      }
     }
     if (tile.launchState == GWLaunchStateRunning && tile.pid > 0 && ![GWProcessTree processIsRunning:tile.pid]) {
       [self applicationEnded:tile];

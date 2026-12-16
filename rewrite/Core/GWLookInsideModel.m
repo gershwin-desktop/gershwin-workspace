@@ -5,6 +5,8 @@
 
 #import "GWLookInsideModel.h"
 
+#include <string.h>
+
 #include <sys/stat.h>
 
 static NSSet *Extensions(NSString *list)
@@ -146,4 +148,147 @@ NSRect GWLookInsidePanelFrame(NSRect usable, NSSize stored)
   size.height = MAX(size.height, MIN(300, NSHeight(usable)));
   return NSMakeRect(floor(NSMidX(usable) - size.width / 2), floor(NSMidY(usable) - size.height / 2),
                     size.width, size.height);
+}
+
+#pragma mark - Cover art
+
+const NSUInteger GWCoverArtHeadLength = 4 * 1024 * 1024;
+
+static uint32_t BigEndian(const unsigned char *b, NSUInteger n)
+{
+  uint32_t v = 0;
+  for (NSUInteger i = 0; i < n; i++) {
+    v = (v << 8) | b[i];
+  }
+  return v;
+}
+
+static uint32_t SyncSafe(const unsigned char *b)
+{
+  return ((uint32_t)(b[0] & 0x7f) << 21) | ((uint32_t)(b[1] & 0x7f) << 14) |
+         ((uint32_t)(b[2] & 0x7f) << 7) | (uint32_t)(b[3] & 0x7f);
+}
+
+/* The end of a text in a frame: one zero byte, or two aligned ones for
+ * the UTF-16 encodings 1 and 2.  Answers the offset after it. */
+static NSUInteger SkipText(const unsigned char *b, NSUInteger at, NSUInteger end, int encoding)
+{
+  if (encoding == 1 || encoding == 2) {
+    for (; at + 1 < end; at += 2) {
+      if (b[at] == 0 && b[at + 1] == 0) {
+        return at + 2;
+      }
+    }
+    return end;
+  }
+  for (; at < end; at++) {
+    if (b[at] == 0) {
+      return at + 1;
+    }
+  }
+  return end;
+}
+
+static NSData *ID3Picture(const unsigned char *b, NSUInteger length)
+{
+  if (length < 10 || memcmp(b, "ID3", 3) != 0) {
+    return nil;
+  }
+  int version = b[3];
+  NSUInteger end = MIN(length, 10 + (NSUInteger)SyncSafe(b + 6));
+  NSUInteger at = 10;
+  if ((b[5] & 0x40) && version >= 3 && at + 4 <= end) {
+    /* An extended header: its size counts itself in 2.4 only. */
+    at += version == 4 ? SyncSafe(b + at) : BigEndian(b + at, 4) + 4;
+  }
+  NSData *first = nil;
+  BOOL small = version == 2;
+  NSUInteger headerLength = small ? 6 : 10;
+  while (at + headerLength <= end && b[at] != 0) {
+    NSUInteger size = small          ? BigEndian(b + at + 3, 3)
+                      : version == 4 ? SyncSafe(b + at + 4)
+                                     : BigEndian(b + at + 4, 4);
+    NSUInteger body = at + headerLength;
+    if (size == 0 || body + size > end) {
+      break;
+    }
+    BOOL picture = small ? memcmp(b + at, "PIC", 3) == 0 : memcmp(b + at, "APIC", 4) == 0;
+    if (picture && size > 2) {
+      NSUInteger frameEnd = body + size;
+      int encoding = b[body];
+      NSUInteger p = body + 1;
+      /* 2.2 names the format in three letters, later versions a MIME
+       * type ending in a zero byte. */
+      p = small ? p + 3 : SkipText(b, p, frameEnd, 0);
+      if (p < frameEnd) {
+        int type = b[p];
+        p = SkipText(b, p + 1, frameEnd, encoding);
+        if (p < frameEnd) {
+          NSData *data = [NSData dataWithBytes:b + p length:frameEnd - p];
+          if (type == 3) {
+            return data;
+          }
+          if (first == nil) {
+            first = data;
+          }
+        }
+      }
+    }
+    at = body + size;
+  }
+  return first;
+}
+
+static NSData *FLACPicture(const unsigned char *b, NSUInteger length)
+{
+  if (length < 8 || memcmp(b, "fLaC", 4) != 0) {
+    return nil;
+  }
+  NSUInteger at = 4;
+  NSData *first = nil;
+  while (at + 4 <= length) {
+    BOOL last = (b[at] & 0x80) != 0;
+    int type = b[at] & 0x7f;
+    NSUInteger size = BigEndian(b + at + 1, 3);
+    NSUInteger body = at + 4;
+    if (body + size > length) {
+      break;
+    }
+    if (type == 6 && size >= 32) {
+      NSUInteger p = body;
+      NSUInteger end = body + size;
+      uint32_t pictureType = BigEndian(b + p, 4);
+      p += 4;
+      p += 4 + BigEndian(b + p, 4); /* MIME type */
+      if (p + 4 <= end) {
+        p += 4 + BigEndian(b + p, 4); /* description */
+      }
+      p += 16; /* width, height, depth, colours */
+      if (p + 4 <= end) {
+        NSUInteger dataLength = BigEndian(b + p, 4);
+        p += 4;
+        if (p + dataLength <= end && dataLength > 0) {
+          NSData *data = [NSData dataWithBytes:b + p length:dataLength];
+          if (pictureType == 3) {
+            return data;
+          }
+          if (first == nil) {
+            first = data;
+          }
+        }
+      }
+    }
+    if (last) {
+      break;
+    }
+    at = body + size;
+  }
+  return first;
+}
+
+NSData *GWEmbeddedCoverArt(NSData *head)
+{
+  const unsigned char *b = [head bytes];
+  NSUInteger length = [head length];
+  return ID3Picture(b, length) ?: FLACPicture(b, length);
 }

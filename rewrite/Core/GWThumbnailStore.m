@@ -251,6 +251,17 @@ BOOL GWImageHeadSize(NSData *head, NSUInteger *width, NSUInteger *height)
     NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:[self indexPath]];
     _entries = [disk isKindOfClass:[NSDictionary class]] ? [disk mutableCopy]
                                                          : [NSMutableDictionary dictionary];
+    /* An earlier index kept a bare file name: an entry without a stamp,
+     * adopted when first looked up (S-LOOK-410). */
+    for (NSString *source in [_entries allKeys]) {
+      id entry = [_entries objectForKey:source];
+      if ([entry isKindOfClass:[NSString class]]) {
+        [_entries setObject:@{ @"file" : entry, @"kind" : GWThumbnailKindThumbnail } forKey:source];
+      }
+      else if (![entry isKindOfClass:[NSDictionary class]]) {
+        [_entries removeObjectForKey:source];
+      }
+    }
   }
   return _entries;
 }
@@ -276,6 +287,13 @@ static BOOL StampMatches(NSDictionary *entry, NSDictionary *stamp)
   }
   @synchronized(self) {
     NSDictionary *entry = [[self loadedEntries] objectForKey:source];
+    if (entry != nil && [entry objectForKey:@"mtime"] == nil && _writable) {
+      /* Adopted: the entry takes the source's stamp of now (S-LOOK-410). */
+      NSMutableDictionary *adopted = [entry mutableCopy];
+      [adopted addEntriesFromDictionary:stamp];
+      [self setEntry:adopted forSource:source];
+      return adopted;
+    }
     return StampMatches(entry, stamp) ? entry : nil;
   }
 }
@@ -394,6 +412,171 @@ static NSString *FileNameForSource(NSString *source)
       }
       [self setEntry:[NSNull null] forSource:source];
     }
+  }
+}
+
+#pragma mark Earlier layouts (S-LOOK-410)
+
+static NSData *FileHead(NSString *path, NSUInteger length)
+{
+  NSFileHandle *file = [NSFileHandle fileHandleForReadingAtPath:path];
+  NSData *head = [file readDataOfLength:length];
+  [file closeFile];
+  return head;
+}
+
+/* The source path a thumbnail of the freedesktop layout names. */
+static NSString *SourceOfText(NSDictionary *text)
+{
+  NSString *path = [text objectForKey:@"GW::Path"];
+  if ([path length] > 0) {
+    return path;
+  }
+  NSString *uri = [text objectForKey:@"Thumb::URI"];
+  if ([uri hasPrefix:@"file://"]) {
+    return [[NSURL URLWithString:uri] path];
+  }
+  return nil;
+}
+
+- (NSUInteger)migrateFreedesktopFolder:(NSString *)cacheFolder
+{
+  if (!_writable) {
+    return 0;
+  }
+  NSFileManager *manager = [NSFileManager defaultManager];
+  NSUInteger adopted = 0;
+  for (NSString *size in @[ @"normal", @"large", @"x-large", @"xx-large", @"fail" ]) {
+    NSString *folder = [cacheFolder stringByAppendingPathComponent:size];
+    NSMutableArray *files = [NSMutableArray array];
+    for (NSString *name in [manager contentsOfDirectoryAtPath:folder error:NULL]) {
+      if ([[[name pathExtension] lowercaseString] isEqualToString:@"png"]) {
+        [files addObject:[folder stringByAppendingPathComponent:name]];
+      }
+    }
+    /* The failure folder holds one folder per program. */
+    if ([size isEqualToString:@"fail"]) {
+      for (NSString *program in [manager contentsOfDirectoryAtPath:folder error:NULL]) {
+        NSString *inner = [folder stringByAppendingPathComponent:program];
+        for (NSString *name in [manager contentsOfDirectoryAtPath:inner error:NULL]) {
+          if ([[[name pathExtension] lowercaseString] isEqualToString:@"png"]) {
+            [files addObject:[inner stringByAppendingPathComponent:name]];
+          }
+        }
+      }
+    }
+    for (NSString *file in files) {
+      @autoreleasepool {
+        NSDictionary *text = GWPNGText(FileHead(file, 64 * 1024));
+        /* Entries of other programs are left alone. */
+        if ([[text objectForKey:@"Software"] rangeOfString:@"Workspace"
+                                                   options:NSCaseInsensitiveSearch]
+                .location == NSNotFound) {
+          continue;
+        }
+        NSString *source = SourceOfText(text);
+        NSDictionary *stamp = source != nil ? [GWThumbnailStore stampOfPath:source] : nil;
+        id mtime = [text objectForKey:@"Thumb::MTime"] ?: [text objectForKey:@"GW::MTime"];
+        id length = [text objectForKey:@"Thumb::Size"] ?: [text objectForKey:@"GW::Size"];
+        /* Only a picture that still describes its source moves; one the
+         * store already has stays the store's. */
+        BOOL current =
+            stamp != nil &&
+            (mtime == nil || [mtime doubleValue] == [[stamp objectForKey:@"mtime"] doubleValue]) &&
+            (length == nil ||
+             [length longLongValue] == [[stamp objectForKey:@"size"] longLongValue]);
+        BOOL known = NO;
+        @synchronized(self) {
+          known = source != nil && [[self loadedEntries] objectForKey:source] != nil;
+        }
+        if (current && !known) {
+          BOOL failure = [file rangeOfString:@"/fail/"].location != NSNotFound;
+          if (failure) {
+            [self recordFailureForSource:source];
+            adopted++;
+          }
+          else if ([self storePNG:[NSData dataWithContentsOfFile:file]
+                        forSource:source
+                             kind:GWThumbnailKindThumbnail]) {
+            adopted++;
+          }
+        }
+        [manager removeItemAtPath:file error:NULL];
+      }
+    }
+  }
+  return adopted;
+}
+
+#pragma mark AppImages (S-LOOK-411)
+
+BOOL GWIsAppImageHead(NSData *head)
+{
+  const unsigned char *b = [head bytes];
+  /* An ELF file with the AppImage magic of type 1 or 2 at offset 8. */
+  return [head length] >= 11 &&
+         memcmp(b,
+                "\x7f"
+                "ELF",
+                4) == 0 &&
+         b[8] == 'A' && b[9] == 'I' && (b[10] == 1 || b[10] == 2);
+}
+
+static unsigned long long ELFField(const unsigned char *b, NSUInteger at, NSUInteger width,
+                                   BOOL little)
+{
+  unsigned long long v = 0;
+  for (NSUInteger i = 0; i < width; i++) {
+    NSUInteger index = little ? at + width - 1 - i : at + i;
+    v = (v << 8) | b[index];
+  }
+  return v;
+}
+
+unsigned long long GWAppImagePayloadOffset(NSData *head)
+{
+  const unsigned char *b = [head bytes];
+  if ([head length] < 64 || memcmp(b,
+                                   "\x7f"
+                                   "ELF",
+                                   4) != 0) {
+    return 0;
+  }
+  BOOL wide = b[4] == 2;
+  BOOL little = b[5] == 1;
+  unsigned long long table = ELFField(b, wide ? 0x28 : 0x20, wide ? 8 : 4, little);
+  unsigned long long entry = ELFField(b, wide ? 0x3a : 0x2e, 2, little);
+  unsigned long long count = ELFField(b, wide ? 0x3c : 0x30, 2, little);
+  return table + entry * count;
+}
+
+- (GWAppImageVerdict)appImageVerdictForPath:(NSString *)path
+{
+  NSDictionary *entry = [self currentEntryForSource:path];
+  NSString *kind = [entry objectForKey:@"kind"];
+  if ([kind isEqual:GWThumbnailKindFailure] && [[entry objectForKey:@"appimage"] boolValue]) {
+    return GWAppImageBroken;
+  }
+  if ([kind isEqual:GWThumbnailKindIcon]) {
+    return GWAppImageWithIcon;
+  }
+  if ([entry objectForKey:@"appimage"] != nil) {
+    return [[entry objectForKey:@"appimage"] boolValue] ? GWAppImageWithoutIcon : GWAppImageNot;
+  }
+  return GWAppImageUnknown;
+}
+
+- (void)recordAppImageVerdict:(BOOL)isAppImage broken:(BOOL)broken forPath:(NSString *)path
+{
+  NSDictionary *stamp = [GWThumbnailStore stampOfPath:path];
+  if (!_writable || stamp == nil) {
+    return;
+  }
+  NSMutableDictionary *entry = [stamp mutableCopy];
+  [entry setObject:@(isAppImage) forKey:@"appimage"];
+  [entry setObject:broken ? GWThumbnailKindFailure : @"verdict" forKey:@"kind"];
+  @synchronized(self) {
+    [self setEntry:entry forSource:path];
   }
 }
 

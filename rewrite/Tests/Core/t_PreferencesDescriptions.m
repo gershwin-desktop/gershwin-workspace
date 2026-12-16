@@ -21,9 +21,9 @@ int main(void)
 
     START_SET("table")
     PASS([[[GWPreferencesDescriptions paneNames] firstObject] isEqual:@"Editor"] &&
-             [[[GWPreferencesDescriptions paneNames] lastObject] isEqual:@"History"] &&
-             [[GWPreferencesDescriptions paneNames] count] == 10,
-         "S-PREF-002 ten panes from Editor to History")
+             [[[GWPreferencesDescriptions paneNames] lastObject] isEqual:@"Sharing"] &&
+             [[GWPreferencesDescriptions paneNames] count] == 11,
+         "S-PREF-002 eleven panes from Editor to Sharing")
     for (GWSettingDescription *d in [GWPreferencesDescriptions allDescriptions]) {
       PASS([[GWPreferencesDescriptions paneNames] containsObject:d.pane],
            "S-PREF-204 %s belongs to a listed pane", [d.key UTF8String])

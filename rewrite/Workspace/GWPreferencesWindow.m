@@ -6,6 +6,10 @@
 #import "GWPreferencesWindow.h"
 #import <GWCore/GWCore.h>
 
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
 static const CGFloat Margin = 16;
 static const CGFloat Indent = 20;
 static const CGFloat LineGap = 8;
@@ -42,6 +46,8 @@ static NSFont *PaneFont(void)
   NSMutableArray *_hiddenPaths;
   NSTableView *_hiddenTable;
   NSButton *_activate;
+  /* Sharing: Cloud Storage on or off (S-PREF-111). */
+  NSButton *_cloud;
   BOOL _updating;
 }
 
@@ -135,6 +141,10 @@ static NSFont *PaneFont(void)
     group = setting.group;
     y = [self addControlFor:setting at:y] + LineGap;
   }
+  _cloud = nil;
+  if ([pane isEqualToString:@"Sharing"]) {
+    y = [self addSharingAt:y];
+  }
   if ([_textFields count] > 0) {
     _apply = [self buttonTitled:@"Set" action:@selector(applyTexts:)];
     [_apply setFrameOrigin:NSMakePoint(PaneWidth - Margin - NSWidth([_apply frame]), y)];
@@ -154,6 +164,88 @@ static NSFont *PaneFont(void)
   [_pane setFrame:NSMakeRect(0, 0, PaneWidth, height - top)];
   [[window contentView] addSubview:_pane];
   [_panes setFrame:NSMakeRect(Margin, height - 34, PaneWidth - 2 * Margin, 24)];
+}
+
+#pragma mark - Sharing
+
+/* The settings file of the Cloud extension, beside rclone's own
+ * configuration (S-EXT-201). */
+static NSString *CloudSettingsPath(void)
+{
+  return [NSHomeDirectory() stringByAppendingPathComponent:@".config/rclone/gershwin-rc.plist"];
+}
+
+/* The pane has no setting of the defaults: Cloud Storage is on while the
+ * settings file exists (S-PREF-111). */
+- (CGFloat)addSharingAt:(CGFloat)y
+{
+  y = [self addTitle:@"Cloud Storage" at:y] + 2;
+  _cloud = [[NSButton alloc] initWithFrame:NSZeroRect];
+  [_cloud setButtonType:NSSwitchButton];
+  [_cloud setTitle:@"Use Cloud Storage"];
+  [_cloud setFont:PaneFont()];
+  [_cloud sizeToFit];
+  [_cloud setFrameOrigin:NSMakePoint(Margin + Indent, y)];
+  [_cloud setTarget:self];
+  [_cloud setAction:@selector(cloudChanged:)];
+  [_cloud setState:[[NSFileManager defaultManager] fileExistsAtPath:CloudSettingsPath()]
+                       ? NSOnState
+                       : NSOffState];
+  [_pane addSubview:_cloud];
+  y = NSMaxY([_cloud frame]) + 4;
+  NSTextField *note = [self labelWithText:@"Copies files to cloud storages and opens them as "
+                                          @"folders, through rclone."];
+  [note setFrame:NSMakeRect(Margin + Indent, y, PaneWidth - 2 * Margin - Indent, 32)];
+  [[note cell] setWraps:YES];
+  [_pane addSubview:note];
+  return NSMaxY([note frame]) + LineGap;
+}
+
+/* On writes the settings of a daemon on this computer with a password of
+ * its own, readable by the user only; off removes them. */
+- (void)cloudChanged:(id)sender
+{
+  NSString *path = CloudSettingsPath();
+  if ([_cloud state] != NSOnState) {
+    [[NSFileManager defaultManager] removeItemAtPath:path error:NULL];
+    return;
+  }
+  if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
+    return;
+  }
+  NSString *folder = [path stringByDeletingLastPathComponent];
+  [[NSFileManager defaultManager] createDirectoryAtPath:folder
+                            withIntermediateDirectories:YES
+                                             attributes:@{ NSFilePosixPermissions : @0700 }
+                                                  error:NULL];
+  NSMutableString *password = [NSMutableString string];
+  NSFileHandle *random = [NSFileHandle fileHandleForReadingAtPath:@"/dev/urandom"];
+  NSData *bytes = [random readDataOfLength:12];
+  [random closeFile];
+  for (NSUInteger i = 0; i < [bytes length]; i++) {
+    [password appendFormat:@"%02x", ((const unsigned char *)[bytes bytes])[i]];
+  }
+  if ([password length] < 24) {
+    [password setString:[[NSProcessInfo processInfo] globallyUniqueString]];
+  }
+  NSDictionary *settings = @{
+    @"URL" : @"http://127.0.0.1:5572/",
+    @"User" : NSUserName() ?: @"workspace",
+    @"Password" : password
+  };
+  NSData *data = [NSPropertyListSerialization dataFromPropertyList:settings
+                                                            format:NSPropertyListXMLFormat_v1_0
+                                                  errorDescription:NULL];
+  /* Made private before the password is in it. */
+  int fd = open([path fileSystemRepresentation], O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+  BOOL written = fd >= 0 && write(fd, [data bytes], [data length]) == (ssize_t)[data length];
+  if (fd >= 0) {
+    close(fd);
+  }
+  if (!written) {
+    unlink([path fileSystemRepresentation]);
+    [_cloud setState:NSOffState];
+  }
 }
 
 - (CGFloat)addTitle:(NSString *)title at:(CGFloat)y

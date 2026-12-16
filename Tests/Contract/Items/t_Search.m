@@ -12,6 +12,7 @@
 #import "Testing.h"
 #import "WTPClient.h"
 #import "ItemsSupport.h"
+#import "WTPExpect.h"
 
 static NSNumber *startSearch(WTPClient *client, NSString *root)
 {
@@ -78,6 +79,28 @@ int main(void)
     names = [ItemsNames(client, win) sortedArrayUsingSelector: @selector(compare:)];
     PASS([names isEqual: want],
          "Q-C-0171 one search for the final text finds exactly its matches (%s)", WTPStr(names))
+
+    /* S-SRCH-006, S-SRCH-402: a list of results is not a folder. */
+    {
+      NSString *outside = ItemsTempRoot(@"searchdrop");
+      NSString *dropped = [outside stringByAppendingPathComponent: @"incoming.txt"];
+      NSDictionary *answer;
+
+      ItemsWrite(dropped, @"1");
+      answer = [client.app dropPayload: [NSDictionary dictionaryWithObject: [NSArray arrayWithObject: dropped]
+                                                                    forKey: WTPDropPaths]
+                              inWindow: win
+                               atPoint: @""];
+      usleep(500000);
+      [client waitUntilIdle: 20.0];
+      WTP_PASS_FIXED(![WTPClient succeeded: answer]
+                     && [[NSFileManager defaultManager] fileExistsAtPath: dropped]
+                     && ![[NSFileManager defaultManager] fileExistsAtPath:
+                            [root stringByAppendingPathComponent: @"incoming.txt"]],
+                     "S-SRCH-402", "a file dropped into the results is refused and stays where it was (%s)",
+                     WTPStr(answer));
+      [[NSFileManager defaultManager] removeItemAtPath: outside error: NULL];
+    }
     ItemsClose(client, win);
     [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
 

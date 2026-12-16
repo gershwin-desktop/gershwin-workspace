@@ -473,4 +473,75 @@ static NSString *ElevationTool(void)
                                        elevator:elevator] begin];
 }
 
++ (BOOL)writeDroppedPaths:(NSArray *)paths ontoVolume:(NSString *)mountPoint
+{
+  if (![self canWritePaths:paths]) {
+    return NO;
+  }
+  NSString *path = [paths firstObject];
+  NSArray *disks = [[[GWDiskScanner alloc] initWithSystem:GWCurrentSystem()] disks];
+  GWDisk *disk = GWDiskWithVolumeAt(disks, mountPoint);
+  if (disk == nil) {
+    return NO;
+  }
+  NSString *name = [path lastPathComponent];
+  unsigned long long size = [[[NSFileManager defaultManager] attributesOfItemAtPath:path
+                                                                              error:NULL] fileSize];
+  NSString *helper = [[NSBundle mainBundle] pathForResource:@"gwimagewrite" ofType:nil];
+  NSString *elevator = ElevationTool();
+  /* Q-C-0193: a refused drop says why.  Panels are queued: the drop runs
+   * from the run loop, after the drag. */
+  NSString *refusal = [disk refusalForImageSize:size];
+  if (refusal != nil) {
+    [GWOperationsQuestion
+        tellTitle:@"Write Image to Disk"
+             text:[NSString stringWithFormat:@"\"%@\" cannot be written to %@: %@", name,
+                                             [disk title], refusal]];
+    return YES;
+  }
+  if (helper == nil || elevator == nil) {
+    [GWOperationsQuestion
+        tellTitle:@"Write Image to Disk"
+             text:[NSString stringWithFormat:@"Writing images needs %@, which is not installed.",
+                                             helper == nil ? @"the helper gwimagewrite of Workspace"
+                                                           : @"sudo"]];
+    return YES;
+  }
+  NSString *volumeNames = [[disk.volumes valueForKey:@"name"] componentsJoinedByString:@"\", \""];
+  NSString *text = [NSString
+      stringWithFormat:@"Everything on the disk %@ will be erased, including the volumes \"%@\".  "
+                       @"This cannot be undone.",
+                       [disk title], volumeNames];
+  /* S-ISO-101: Return cancels. */
+  [GWOperationsQuestion
+         askTitle:[NSString stringWithFormat:@"Erase \"%@\" and write \"%@\" to it?",
+                                             disk.model ?: disk.name, name]
+             text:text
+          buttons:@[ @"Cancel", @"Erase and Write" ]
+      cancelIndex:0
+       checkboxes:@[ @"Verify after writing" ]
+           states:@[ @YES ]
+            reply:^(NSUInteger index, NSArray *checked) {
+              if (index != 1) {
+                return;
+              }
+              NSString *message = nil;
+              if (!GWUnmountDiskForWriting([GWVolumes systemVolumes], disk, &message)) {
+                [GWOperationsQuestion
+                    tellTitle:@"Write Image to Disk"
+                         text:[NSString stringWithFormat:@"%@ Nothing was written.",
+                                                         message
+                                                             ?: @"A volume of the disk could "
+                                                                @"not be unmounted."]];
+                return;
+              }
+              [[[GWImageWriteOperation alloc] initWithImage:path
+                                                       disk:disk
+                                                     verify:[[checked firstObject] boolValue]
+                                                     helper:helper
+                                                   elevator:elevator] begin];
+            }];
+  return YES;
+}
+
 @end

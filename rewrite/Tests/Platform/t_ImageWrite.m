@@ -164,6 +164,11 @@ int main(void)
     PASS(Named(disks, @"sdd").held && [Named(disks, @"sdd") refusalForImageSize:1] != nil,
          "a disk the device mapper holds is refused");
     PASS([[Named(disks, @"nvme0n1") refusalForImageSize:1] length] > 0, "a fixed disk is refused");
+    /* (T-035) S-ISO-005 */
+    PASS(GWDiskWithVolumeAt(disks, @"/media/ada/STICK/") == stick,
+         "a drop on a volume finds the disk it is mounted from");
+    PASS(GWDiskWithVolumeAt(disks, @"/media/ada") == nil && GWDiskWithVolumeAt(disks, @"/") == nil,
+         "a folder that is no volume, or the root, finds no disk");
     END_SET("S-ISO-002, S-ISO-003 Linux disks")
 
     START_SET("S-ISO-002, S-ISO-003 BSD disks")

@@ -411,9 +411,14 @@ history.
   later of two mounts on one point.  A directory of unknown file system is
   local.  The judgement is made from what the kernel already knows, with no
   synchronisation and no automount, so a dead server is never contacted just
-  to classify it.  Results are cached per device.  Cards: Q-A-0331 to
-  Q-A-0335, Q-A-0330.  Test: missing (white-box
-  `Tests/Operation/t_GWDestinationClassifier.m`).
+  to classify it.  Results are cached per device.  Network types are the
+  NFS, SMB/CIFS, NCP, AFS, SSHFS, WebDAV, AFP, 9P, Ceph and GlusterFS
+  families and the FUSE mounts of those, of rclone and of FTP; on Linux the
+  removable facts are read from `/sys/dev/block/MAJOR:MINOR` (a partition
+  asks its whole disk): the `removable` flag, a `usb` component in the
+  device path, an SD card's `device/type`, or a slot that reports itself
+  removable; on the BSDs the `da`, `mmcsd` and `sdda` disks.  Cards: Q-A-0331 to Q-A-0335, Q-A-0330.
+  Test: white-box `rewrite/Tests/Core/t_Destination.m`.
 - **S-OPS-307** Writing to removable and network destinations is done in
   windows that are waited for (written through to the device), because a
   plain write returns once the data is in memory and the copy would look
@@ -425,8 +430,11 @@ history.
   crawl), while a file bigger than a window is flushed before it counts as
   copied.  The BSDs, which have no range sync, use a whole-file flush.  A
   late write failure reported on closing a file (as network file systems do)
-  is an error of that item.  Cards: Q-A-0090 to Q-A-0092, Q-A-0088,
-  Q-A-0330.  Test: missing.
+  is an error of that item.  The window aims at a quarter of a second of
+  writing (half a second on a share), between 256 KiB and 64 MiB, and is
+  re-costed after every flush; the end-of-operation flush is a file-system
+  sync of the destination.  Cards: Q-A-0090 to Q-A-0092, Q-A-0088,
+  Q-A-0330.  Test: white-box `rewrite/Tests/Core/t_Destination.m`.
 - **S-OPS-308** Move.  Within a volume a move is a rename of each item.
   Across volumes it copies, and removes each source only after its copy is
   complete and its metadata arrived; for a removable device only after the
@@ -444,12 +452,16 @@ history.
   first, then the folders that became empty; a failed delete stops the rest,
   which stays.  On Windows no snapshot is taken and sources are kept.  The
   `._` sidecar and the comment record of a source go with it.  Cards:
-  Q-A-0114, Q-A-0115, Q-A-0116.  Test: missing (white-box
-  `Tests/Operation/t_GWDeferredMove.m`).
+  Q-A-0114, Q-A-0115, Q-A-0116.  The snapshot keeps the modification time
+  to the nanosecond; a removal that was stopped deletes nothing; a folder
+  that is not empty stays without a report (it held something that was not
+  moved).  A changed source is reported as an item error saying it changed
+  after it was copied.  Test: white-box `rewrite/Tests/Core/t_Destination.m`.
 - **S-OPS-310** Flush before asking: when data waits to be written to a
   removable device and a question is about to be shown, the data is written
   first, since the user may pull the device while the question is up.
-  Cards: Q-A-0113.  Test: missing.
+  Cards: Q-A-0113.  Test: white-box `rewrite/Tests/Core/t_Destination.m`
+  (a held conflict leaves nothing waiting).
 - **S-OPS-311** Duplicate puts a copy next to each original under the name
   of S-OPS-103, without asking.  Link makes a symbolic link in the
   destination named like the source, whose target is the source's absolute
@@ -1350,8 +1362,16 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   `Tests/Workspace/t_GWProcessOwnership.m`).
 - **S-PLAT-508** Non-GNUstep applications (which never make a bus connection)
   get their running dot from the process watch and the window scan, not
-  from per-application fallback timers.  Cards: Q-B-0109, Q-B-0231.  Test:
-  missing.
+  from per-application fallback timers.  While a tile launched from the
+  Dock waits for its launch notice and knows no process, each liveness pass
+  (once a second, until the launch timeout of S-DOCK-023) reads the client
+  list once for all such tiles; the first window that does not skip the
+  taskbar, publishes its process and whose class or instance names the
+  bundle (its name, or a class its Info.plist declares under
+  `GWWindowClass`, a string or a list, folded as in S-PLAT-502) gives the
+  tile its process, which is then watched like any other (S-PLAT-506).
+  Cards: Q-B-0109, Q-B-0231.  Test: white-box
+  `rewrite/Tests/Workspace/t_DockWindowMatch.m`.
 
 ## 3.7 Volumes, mount and eject (6xx)
 
@@ -1470,7 +1490,17 @@ shape.
   mount bookkeeping stay on the main thread, the record of finished mounts is
   one synchronised place, and cleanup works from a snapshot.  Cards:
   Q-B-0001, Q-B-0062, Q-B-0063, Q-B-0064, Q-B-0065, Q-B-0223 to Q-B-0227.
-  Test: missing (white-box `Tests/Network/t_NetworkMountOnMainThread.m`).
+  In the rewrite an image is an `iso`, `img`, `dmg`, `squashfs` or `sqfs`
+  file opened from a viewer or the desktop.  The tools, tried in this order
+  where installed: `fuseiso` for ISO and IMG, `darling-dmg` then
+  `apfs-fuse` for DMG, `squashfuse` for squashfs; then, on Linux and for
+  anything but DMG, `udisksctl loop-setup --no-user-interaction -r -f`, whose
+  loop device is mounted by the system.  A FUSE tool mounts on a folder
+  named after the image in `gershwin-images` under `$XDG_RUNTIME_DIR` (else
+  `~/.cache`); the mount is waited for ten times 0.3 seconds.  Unmounting
+  goes through the volume's Eject like any FUSE volume (S-PLAT-606).  The
+  rewrite has no archive file-system helper.  Test: white-box
+  `rewrite/Tests/Platform/t_DiskImages.m`.
 - **S-PLAT-610** Volume names come from the system's label directories (one
   entry per labelled file system, readable without privilege, its name
   escaping unusual bytes as `\x` and two hex digits); they are read again only
@@ -1580,7 +1610,15 @@ shape.
 - **S-PLAT-708** Helper programs the application starts (the file watcher,
   the database daemon, the disk and volume helpers) start in daemon mode so
   that they do not relaunch themselves, and quit when no client is left.
-  Cards: Q-B-0073.  Test: missing.
+  The rewrite starts no resident helper of its own: file watching is
+  in-process (CoreServices), and the volume, image and network tools run
+  once per request and exit.  The search helper reads its query from a pipe
+  and ends when the pipe closes, so it never outlives its client.  The one
+  daemon is the Cloud extension's `rclone rcd`, which is shared on purpose:
+  it holds the cloud mounts, so it is not stopped when Workspace quits, and
+  a second start finds the running one through its address instead of
+  starting another (S-EXT-204).  Cards: Q-B-0073.  Test: none (no helper to
+  observe).
 
 ## 3.9 Windows stubs (8xx)
 

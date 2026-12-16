@@ -5,6 +5,7 @@
 
 #import "GWGitExtension.h"
 #import "GWGitRules.h"
+#import <GWCoreServices/GWCoreServices.h>
 
 /* Local commands end within this time or are stopped; pull and push talk
  * to a server and get longer (S-EXT-103). */
@@ -14,6 +15,9 @@ static const NSTimeInterval NetworkTimeout = 300;
  * icon is drawn (S-EXT-106). */
 static const NSTimeInterval CountLifetime = 10;
 static const NSUInteger MostCountRuns = 4;
+/* Trees watched for changes made outside Workspace (S-EXT-107); the
+ * least recently counted goes first. */
+static const NSUInteger MostWatchedTrees = 16;
 
 #pragma mark - One run of git
 
@@ -119,6 +123,74 @@ static const NSUInteger MostCountRuns = 4;
 
 @end
 
+#pragma mark - Watching a tree
+
+@class GWGitExtension;
+
+@interface GWGitExtension ()
+- (void)changeInTree:(NSString *)root folders:(NSArray *)folders;
+@end
+
+/* One event stream over one working tree (S-EXT-107). */
+@interface GWGitWatch : NSObject
+@property (nonatomic, copy) NSString *root;
+@property (nonatomic, weak) GWGitExtension *owner;
+- (BOOL)start;
+- (void)stopWatching;
+@end
+
+static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t count, void *paths,
+                               const FSEventStreamEventFlags flags[],
+                               const FSEventStreamEventId ids[])
+{
+  GWGitWatch *watch = (__bridge GWGitWatch *)info;
+  NSMutableArray *folders = [NSMutableArray array];
+  for (size_t i = 0; i < count; i++) {
+    NSString *folder = [NSString stringWithUTF8String:((char **)paths)[i]];
+    if (folder != nil) {
+      [folders addObject:[folder stringByStandardizingPath]];
+    }
+  }
+  [watch.owner changeInTree:watch.root folders:folders];
+}
+
+@implementation GWGitWatch {
+  FSEventStreamRef _stream;
+}
+
+- (BOOL)start
+{
+  FSEventStreamContext context = { 0, (__bridge void *)self, NULL, NULL, NULL };
+  _stream = FSEventStreamCreate(kCFAllocatorDefault, GWGitWatchCallback, &context, @[ _root ],
+                                kFSEventStreamEventIdSinceNow, 1.0, kFSEventStreamCreateFlagNone);
+  if (_stream == NULL) {
+    return NO;
+  }
+  FSEventStreamScheduleWithRunLoop(_stream, [NSRunLoop mainRunLoop], kCFRunLoopDefaultMode);
+  if (!FSEventStreamStart(_stream)) {
+    [self stopWatching];
+    return NO;
+  }
+  return YES;
+}
+
+- (void)stopWatching
+{
+  if (_stream != NULL) {
+    FSEventStreamStop(_stream);
+    FSEventStreamInvalidate(_stream);
+    FSEventStreamRelease(_stream);
+    _stream = NULL;
+  }
+}
+
+- (void)dealloc
+{
+  [self stopWatching];
+}
+
+@end
+
 #pragma mark - The extension
 
 @implementation GWGitExtension {
@@ -128,6 +200,9 @@ static const NSUInteger MostCountRuns = 4;
   /* Tree -> @[ count, date read ]. */
   NSMutableDictionary *_counts;
   NSMutableSet *_counting;
+  /* Tree -> GWGitWatch, the most recently counted last in _watchOrder. */
+  NSMutableDictionary *_watches;
+  NSMutableArray *_watchOrder;
   /* Output windows stay while shown. */
   NSMutableArray *_windows;
 }
@@ -140,6 +215,8 @@ static const NSUInteger MostCountRuns = 4;
     _git = GWGitFindExecutable(@"git", search ?: @"/usr/local/bin:/usr/bin:/bin");
     _counts = [NSMutableDictionary dictionary];
     _counting = [NSMutableSet set];
+    _watches = [NSMutableDictionary dictionary];
+    _watchOrder = [NSMutableArray array];
     _windows = [NSMutableArray array];
   }
   return self;
@@ -442,8 +519,48 @@ static const NSUInteger MostCountRuns = 4;
   NSInteger count = output != nil ? [GWGitParseStatus(output) count] : 0;
   NSArray *old = [_counts objectForKey:root];
   [_counts setObject:@[ @(count), [NSDate date] ] forKey:root];
+  [self watchTree:root];
   if (old == nil || [[old objectAtIndex:0] integerValue] != count) {
     [_host extensionBadgesDidChange];
+  }
+}
+
+/* A counted tree is watched, so a change made outside Workspace is seen
+ * without waiting for the count to grow old (S-EXT-107). */
+- (void)watchTree:(NSString *)root
+{
+  [_watchOrder removeObject:root];
+  [_watchOrder addObject:root];
+  if ([_watches objectForKey:root] == nil) {
+    GWGitWatch *watch = [[GWGitWatch alloc] init];
+    watch.root = root;
+    watch.owner = self;
+    if ([watch start]) {
+      [_watches setObject:watch forKey:root];
+    }
+  }
+  while ([_watchOrder count] > MostWatchedTrees) {
+    NSString *oldest = [_watchOrder firstObject];
+    [(GWGitWatch *)[_watches objectForKey:oldest] stopWatching];
+    [_watches removeObjectForKey:oldest];
+    [_watchOrder removeObjectAtIndex:0];
+  }
+}
+
+- (void)changeInTree:(NSString *)root folders:(NSArray *)folders
+{
+  NSArray *entry = [_counts objectForKey:root];
+  NSTimeInterval since = entry != nil ? -[[entry objectAtIndex:1] timeIntervalSinceNow] : 1e9;
+  BOOL counting = [_counting containsObject:root];
+  for (NSString *folder in folders) {
+    if (GWGitChangeAffectsCount(root, folder, counting, since)) {
+      /* Stale now: the next drawing of the icon reads it again. */
+      if (entry != nil) {
+        [_counts setObject:@[ [entry objectAtIndex:0], [NSDate distantPast] ] forKey:root];
+      }
+      [_host extensionBadgesDidChange];
+      return;
+    }
   }
 }
 

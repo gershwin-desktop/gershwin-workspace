@@ -8,13 +8,14 @@
  * part 3).  The rest of the application includes only this. */
 
 #import "GWApplicationWindows.h"
+#import "GWDiskImages.h"
+#import "GWDockIcon.h"
 #import "GWGeometry.h"
+#import "GWImageWrite.h"
+#import "GWLiveMiniatures.h"
 #import "GWMonitors.h"
+#import "GWNetwork.h"
 #import "GWServices.h"
 #import "GWShellPaths.h"
 #import "GWVolumes.h"
 #import "GWWindowServer.h"
-#import "GWDockIcon.h"
-#import "GWLiveMiniatures.h"
-#import "GWNetwork.h"
-#import "GWImageWrite.h"

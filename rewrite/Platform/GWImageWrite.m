@@ -344,6 +344,22 @@ static BOOL HasEntries(NSString *directory)
 
 #pragma mark Unmounting before the write (S-ISO-102)
 
+GWDisk *GWDiskWithVolumeAt(NSArray *disks, NSString *mountPoint)
+{
+  NSString *wanted = [mountPoint stringByStandardizingPath];
+  if ([wanted length] == 0 || [wanted isEqualToString:@"/"]) {
+    return nil;
+  }
+  for (GWDisk *disk in disks) {
+    for (GWVolume *volume in disk.volumes) {
+      if ([[volume.mountPoint stringByStandardizingPath] isEqualToString:wanted]) {
+        return disk;
+      }
+    }
+  }
+  return nil;
+}
+
 BOOL GWUnmountDiskForWriting(GWVolumes *volumes, GWDisk *disk, NSString **message)
 {
   for (GWVolume *volume in disk.volumes) {

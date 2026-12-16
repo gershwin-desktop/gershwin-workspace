@@ -5,6 +5,7 @@
 
 #import "GWItemCollectionController.h"
 #import "GWDragPicture.h"
+#import "GWImageWriteOperation.h" /* (T-035) */
 #import "GWInteractionRules.h"
 #import "GWOpenAnimation.h"
 #import "GWOperations.h"
@@ -389,6 +390,15 @@ static __weak GWItemCollectionController *RenamingCollection;
   BOOL shift = (modifiers & NSShiftKeyMask) != 0;
   switch (key) {
     case ' ':
+      /* (T-035) Option-Space goes straight to full screen; Space with any
+       * other modifier is not ours (S-LOOK-002). */
+      if (modifiers & NSAlternateKeyMask) {
+        [NSApp sendAction:NSSelectorFromString(@"lookInsideFullScreen:") to:nil from:self];
+        return YES;
+      }
+      if (shift) {
+        return NO;
+      }
       /* Space toggles Look Inside, from any window (S-LOOK-001). */
       [NSApp sendAction:NSSelectorFromString(@"lookInside:") to:nil from:self];
       return YES;
@@ -627,12 +637,21 @@ static BOOL SameDevice(NSString *a, NSString *b)
          stat([b fileSystemRepresentation], &sb) == 0 && sa.st_dev == sb.st_dev;
 }
 
+/* (T-035) Search results are no folder: nothing is dropped among them
+ * (S-SRCH-006, S-SRCH-402). */
+- (BOOL)refusesDrops
+{
+  id<GWCollectionOwner> owner = _owner;
+  return [owner respondsToSelector:@selector(collectionRefusesDrops)] &&
+         [owner collectionRefusesDrops];
+}
+
 - (NSDragOperation)operationForPaths:(NSArray *)paths
                      ontoDestination:(NSString *)destination
                            modifiers:(NSUInteger)modifiers
 {
   BOOL folder = NO;
-  if ([paths count] == 0 ||
+  if ([self refusesDrops] || [paths count] == 0 ||
       ![[NSFileManager defaultManager] fileExistsAtPath:destination isDirectory:&folder] ||
       !folder) {
     return NSDragOperationNone;
@@ -697,7 +716,8 @@ static BOOL SameDevice(NSString *a, NSString *b)
             atPoint:(NSValue *)point
               error:(NSString **)error
 {
-  if ([GWLocationFile fileNameForURL:link] == nil || !Writable(destination)) {
+  if ([self refusesDrops] || [GWLocationFile fileNameForURL:link] == nil ||
+      !Writable(destination)) {
     if (error != NULL) {
       *error = @"only a link can be dropped into a writable folder";
     }
@@ -784,7 +804,8 @@ static NSString *DraggedLink(NSPasteboard *board)
   [self noteDragOver:info atPoint:point];
   if (DraggedLink([info draggingPasteboard]) != nil) {
     /* A link becomes a location file: a copy whatever the keys (S-CORE-088). */
-    return Writable([self destinationAtPoint:point]) ? NSDragOperationCopy : NSDragOperationNone;
+    return Writable([self destinationAtPoint:point]) && ![self refusesDrops] ? NSDragOperationCopy
+                                                                             : NSDragOperationNone;
   }
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
   return [self operationForPaths:paths
@@ -810,6 +831,13 @@ static NSString *DraggedLink(NSPasteboard *board)
   NSDragOperation operation = [self operationForDrag:info atPoint:point];
   if (operation == NSDragOperationNone || [paths count] == 0) {
     return NO;
+  }
+  /* (T-035) S-ISO-005: one image dropped on a volume's icon is written to
+   * its disk after the erase question; with Option it is copied. */
+  if (!onBackground &&
+      !([[NSApp currentEvent] modifierFlags] & (NSAlternateKeyMask | NSCommandKeyMask)) &&
+      [GWImageWriter writeDroppedPaths:paths ontoVolume:destination]) {
+    return YES;
   }
   /* The drop runs once the drag has ended, so the drag picture is gone
    * before any question the drop raises (T-034, S-CORE-085). */

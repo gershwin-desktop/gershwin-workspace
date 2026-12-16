@@ -59,6 +59,27 @@ extern const NSUInteger GWThumbnailPixelSize;
 /* Drops the entries of path and of everything below it (S-LOOK-408). */
 - (void)removeEntriesUnderPath:(NSString *)path;
 
+/* S-LOOK-410: moves the pictures an earlier build of this application
+ * left in the freedesktop layout under cacheFolder (~/.cache/thumbnails)
+ * into the store, and deletes them there; pictures of other programs are
+ * left alone and an entry the store has wins.  Answers how many entries
+ * were adopted.  Does file I/O: never on the main thread. */
+- (NSUInteger)migrateFreedesktopFolder:(NSString *)cacheFolder;
+
+/* S-LOOK-411: what the store knows of an executable at path, valid while
+ * its stamp is unchanged. */
+typedef NS_ENUM(NSInteger, GWAppImageVerdict) {
+  GWAppImageUnknown = 0, /* not looked at yet, or changed since */
+  GWAppImageNot,
+  GWAppImageWithoutIcon,
+  GWAppImageWithIcon, /* imagePathForSource: has it */
+  GWAppImageBroken    /* recorded as failed: not opened again */
+};
+- (GWAppImageVerdict)appImageVerdictForPath:(NSString *)path;
+/* Records the verdict after a look at the file; an icon is stored with
+ * storePNG:forSource:kind: and GWThumbnailKindIcon instead. */
+- (void)recordAppImageVerdict:(BOOL)isAppImage broken:(BOOL)broken forPath:(NSString *)path;
+
 /* Writes waiting index changes now (at quit, S-LOOK-407). */
 - (void)flush;
 
@@ -66,6 +87,14 @@ extern const NSUInteger GWThumbnailPixelSize;
 - (NSDictionary *)entries;
 
 @end
+
+/* Whether the head of a file is an AppImage's: ELF with the AppImage
+ * magic (S-LOOK-411). */
+BOOL GWIsAppImageHead(NSData *head);
+/* Where the file system image of a type 2 AppImage starts: the end of
+ * the ELF section headers; 0 when head (the first 64 bytes or more) is no
+ * ELF file. */
+unsigned long long GWAppImagePayloadOffset(NSData *head);
 
 /* PNG helpers (S-LOOK-402, S-LOOK-404). */
 /* png with its text chunks replaced by text, inserted ahead of the first

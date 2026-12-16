@@ -47,6 +47,10 @@ GWPlatform_OBJC_FILES += GWDockIcon.m
 GWPlatform_HEADER_FILES += GWLiveMiniatures.h DockMiniatures.h
 GWPlatform_OBJC_FILES += GWLiveMiniatures.m
 
+# Attaching disk images (T-035).
+GWPlatform_HEADER_FILES += GWDiskImages.h
+GWPlatform_OBJC_FILES += GWDiskImages.m
+
 # Network browsing and mounting, and writing disk images to disks (T-030).
 # NBNSProbe.m and WSDiscoveryProbe.m are reused (rewrite/REUSE.txt); their
 # headers and GWImageCopy.c stay private to the framework and the helper.

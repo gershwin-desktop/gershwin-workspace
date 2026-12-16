@@ -93,7 +93,9 @@ Dock and the menu bar.
   `GSScaleFactor` of the desktop.  Icons, margins, the picture and the Dock
   keep one physical size at every scale factor, and a factor below 1.0 is
   honoured.  A changed `GSScaleFactor` is laid out at once, not at the next
-  restart.  Cards: Q-B-0201, Q-B-0220.  Test: missing (old unit:
+  restart: the desktop watches the defaults, and a new factor rebuilds the
+  monitor geometry and lays out the desktop, its picture and the Dock again.
+  Cards: Q-B-0201, Q-B-0220.  Test: missing (old unit:
   Tests/Desktop/t_GWDesktopGridGeometry.m).
 - **S-DESK-010** The primary monitor is chosen by one rule, shared with the
   menu bar and the Dock so all three land on the same monitor: (1) the RandR

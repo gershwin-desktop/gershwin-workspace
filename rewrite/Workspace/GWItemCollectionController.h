@@ -27,6 +27,10 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 - (void)collectionMoveItems:(NSArray *)items by:(NSSize)offset;
 /* A drop from outside landed; positions of new icons are remembered. */
 - (void)collectionWillReceiveNames:(NSArray *)names atPoint:(NSPoint)point;
+@optional
+/* (T-035) YES while the items are not a folder's, so nothing may be
+ * dropped among them: search results (S-SRCH-006, S-SRCH-402). */
+- (BOOL)collectionRefusesDrops;
 @end
 
 @interface GWItemCollectionController : NSObject <GWSelectionObserver>

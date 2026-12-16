@@ -54,6 +54,9 @@
  * (S-VIEW-317). */
 @interface GWPreviewPane : NSView
 @property (nonatomic, strong) GWItem *item;
+/* (T-035) The selection: one item is previewed, several are counted
+ * (S-LOOK-200). */
+- (void)setItems:(NSArray *)items;
 @end
 
 /* The carousel over the list of an Item Flow view (S-VIEW-344). */

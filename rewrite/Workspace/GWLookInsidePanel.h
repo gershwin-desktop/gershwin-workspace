@@ -35,5 +35,8 @@
  * from a folder window's or the desktop's items. */
 - (void)toggleForCollection:(GWItemCollectionController *)collection;
 - (BOOL)canToggleForCollection:(GWItemCollectionController *)collection;
+/* Option-Space (S-LOOK-002): opens the panel on the selection straight
+ * into full screen, or switches full screen when it is open. */
+- (void)fullScreenForCollection:(GWItemCollectionController *)collection;
 
 @end

@@ -52,3 +52,11 @@ NSArray *GWLookInsideOverviewCells(NSUInteger count, NSSize bounds);
  * percent of the usable area; cut to the area, never below 420 by 300,
  * centered. */
 NSRect GWLookInsidePanelFrame(NSRect usable, NSSize stored);
+
+/* S-LOOK-105, S-LOOK-303: the embedded cover art of an audio file from its
+ * first bytes: the picture of an ID3v2 tag (2.2 to 2.4, the front cover
+ * preferred) or of a FLAC picture block; nil when it has none. */
+NSData *GWEmbeddedCoverArt(NSData *head);
+
+/* How many first bytes of an audio file GWEmbeddedCoverArt looks at. */
+extern const NSUInteger GWCoverArtHeadLength;

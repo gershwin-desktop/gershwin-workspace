@@ -9,6 +9,7 @@
 #endif
 
 #import "GWFileCopier.h"
+#import "GWDestination.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -166,13 +167,14 @@ static void ApplyMetadata(int fd, const struct stat *st)
 }
 
 /* The plain loop: every system has it. */
-static int CopyPlain(int in, int out, GWStopCheck stop, GWBytesProgress progress, char *buffer)
+static int CopyPlain(int in, int out, GWStopCheck stop, GWBytesProgress progress, char *buffer,
+                     size_t chunk)
 {
   for (;;) {
     if (stop != nil && stop()) {
       return ECANCELED;
     }
-    ssize_t got = read(in, buffer, GWCopyChunk);
+    ssize_t got = read(in, buffer, chunk);
     if (got < 0) {
       if (errno == EINTR) {
         continue;
@@ -203,14 +205,14 @@ static int CopyPlain(int in, int out, GWStopCheck stop, GWBytesProgress progress
 /* The kernel copies between files without the data passing through here.
  * Returns -1 when the kernel cannot copy between these two files at all,
  * so the caller uses the plain loop (S-OPS-305). */
-static int CopyInKernel(int in, int out, GWStopCheck stop, GWBytesProgress progress)
+static int CopyInKernel(int in, int out, GWStopCheck stop, GWBytesProgress progress, size_t chunk)
 {
   BOOL first = YES;
   for (;;) {
     if (stop != nil && stop()) {
       return ECANCELED;
     }
-    ssize_t got = copy_file_range(in, NULL, out, NULL, GWCopyChunk, 0);
+    ssize_t got = copy_file_range(in, NULL, out, NULL, chunk, 0);
     if (got < 0) {
       if (errno == EINTR) {
         continue;
@@ -232,8 +234,43 @@ static int CopyInKernel(int in, int out, GWStopCheck stop, GWBytesProgress progr
 }
 #endif
 
+static double Now(void)
+{
+  struct timeval tv;
+  gettimeofday(&tv, NULL);
+  return (double)tv.tv_sec + (double)tv.tv_usec / 1e6;
+}
+
+/* Waits until the bytes of the range are on the device (S-OPS-307).  The
+ * BSDs have no range flush and flush the whole file. */
+static int FlushRange(int fd, unsigned long long offset, unsigned long long length)
+{
+#if defined(__linux__)
+  if (sync_file_range(fd, (off_t)offset, (off_t)length,
+                      SYNC_FILE_RANGE_WAIT_BEFORE | SYNC_FILE_RANGE_WRITE |
+                          SYNC_FILE_RANGE_WAIT_AFTER) == 0) {
+    return 0;
+  }
+  if (errno != EINVAL && errno != ENOSYS && errno != ESPIPE && errno != EOPNOTSUPP) {
+    return errno;
+  }
+  return fdatasync(fd) == 0 ? 0 : errno;
+#else
+  (void)offset;
+  (void)length;
+  return fsync(fd) == 0 ? 0 : errno;
+#endif
+}
+
 BOOL GWCopyFileData(NSString *source, NSString *destination, GWStopCheck stop,
                     GWBytesProgress progress, BOOL *attributesFailed, NSError **error)
+{
+  return GWCopyFileDataThrough(source, destination, stop, progress, nil, attributesFailed, error);
+}
+
+BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck stop,
+                           GWBytesProgress progress, GWWriteThrough *writeThrough,
+                           BOOL *attributesFailed, NSError **error)
 {
   if (attributesFailed != NULL) {
     *attributesFailed = NO;
@@ -267,13 +304,44 @@ BOOL GWCopyFileData(NSString *source, NSString *destination, GWStopCheck stop,
     return Fail(error, code, destination);
   }
 
+  /* Write-through (S-OPS-307): progress is held back until each window is
+   * on the device; a file that never fills a window waits for the one
+   * flush of the file system. */
+  size_t chunk = GWCopyChunk;
+  GWBytesProgress step = progress;
+  GWStopCheck check = stop;
+  __block unsigned long long written = 0;
+  __block unsigned long long flushed = 0;
+  __block int flushError = 0;
+  if (writeThrough != nil) {
+    chunk = (size_t)MIN((unsigned long long)GWCopyChunk, writeThrough.windowSize);
+    step = ^(unsigned long long bytes) {
+      written += bytes;
+      if (written - flushed < writeThrough.windowSize || flushError != 0) {
+        return;
+      }
+      double started = Now();
+      flushError = FlushRange(out, flushed, written - flushed);
+      [writeThrough noteFlushOf:written - flushed seconds:Now() - started];
+      if (progress != nil) {
+        progress(written - flushed);
+      }
+      flushed = written;
+    };
+    check = ^BOOL {
+      return flushError != 0 || (stop != nil && stop());
+    };
+  }
+
   int result = -1;
 #if defined(__linux__)
-  result = CopyInKernel(in, out, stop, progress);
+  result = CopyInKernel(in, out, check, step, chunk);
   if (result > 0 && result != ECANCELED) {
     /* Any other kernel error is retried once the plain way. */
     if (lseek(in, 0, SEEK_SET) == 0 && ftruncate(out, 0) == 0 && lseek(out, 0, SEEK_SET) == 0) {
       result = -1;
+      written = 0;
+      flushed = 0;
     }
   }
 #endif
@@ -283,11 +351,21 @@ BOOL GWCopyFileData(NSString *source, NSString *destination, GWStopCheck stop,
       result = ENOMEM;
     }
     else {
-      result = CopyPlain(in, out, stop, progress, buffer);
+      result = CopyPlain(in, out, check, step, buffer, chunk);
       free(buffer);
     }
   }
 
+  if (flushError != 0) {
+    result = flushError;
+  }
+  if (result == 0 && writeThrough != nil && flushed > 0 && written > flushed) {
+    /* A big file counts as copied only once all of it is on the device. */
+    result = FlushRange(out, flushed, written - flushed);
+    if (result == 0 && progress != nil) {
+      progress(written - flushed);
+    }
+  }
   if (result == 0) {
     ApplyMetadata(out, &st);
     if (!GWCopyExtendedAttributes(in, out) && attributesFailed != NULL) {
@@ -303,6 +381,12 @@ BOOL GWCopyFileData(NSString *source, NSString *destination, GWStopCheck stop,
   /* Network file systems report late write failures on close. */
   if (close(out) != 0 && result == 0) {
     result = errno;
+  }
+  if (result == 0 && writeThrough != nil && flushed == 0) {
+    if (progress != nil) {
+      progress(written);
+    }
+    [writeThrough notePendingBytes:written];
   }
   if (result != 0) {
     /* Half a file looks like the real thing and is worse than none

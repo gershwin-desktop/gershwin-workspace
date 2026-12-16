@@ -117,11 +117,13 @@ it finds the bundles, starts each once, and hands them the selection.
 - **S-EXT-027** When an extension says its badges changed, every icon view
   is drawn again once, however many changes came in one pass.  Cards:
   none.  Test: missing.
-- **S-EXT-028** Gap: the protocol header is not installed; an extension is
-  built in this tree against `rewrite/Workspace/GWExtension.h`.  Extensions
-  written for the shipping application's protocol (which hands over nodes
-  of its own framework) do not load in WorkspaceNext.  Cards: none.  Test:
-  missing.
+- **S-EXT-028** The protocol header is installed with the extensions as
+  `<WorkspaceNext/GWExtension.h>` in the System headers, so an extension
+  can be built outside this tree; in the tree it is built against
+  `rewrite/Workspace/GWExtension.h`.  Extensions written for the shipping
+  application's protocol (which hands over nodes of its own framework) do
+  not load in WorkspaceNext.  Cards: none.  Test: missing (an install
+  check).
 
 ---
 
@@ -176,9 +178,14 @@ part of git is built in.
   the folder's icon is drawn, at most four trees at a time; after a
   command of the menu on a tree it is read again.  Cards: none.  Test:
   white-box `rewrite/Tests/Extensions/t_Git.m` (the status format).
-- **S-EXT-107** Gap: the count does not follow changes made outside
-  Workspace until the icon is drawn again after the 10 seconds.  Cards:
-  none.  Test: missing.
+- **S-EXT-107** The count follows changes made outside Workspace: each
+  counted tree (at most 16, the least recently counted dropped first) is
+  watched recursively through the file-event stream with a latency of one
+  second; a change in the tree marks its count stale and the badges are
+  drawn again, which counts it anew.  A change inside `.git` while a count
+  runs or within 3 seconds after it is git's own index refresh and is
+  ignored, or every count would start the next.  Cards: none.  Test:
+  white-box `rewrite/Tests/Extensions/t_Git.m` (which changes count).
 - **S-EXT-108** No command needs a network in a test: the contract test
   makes a local repository with `git init` and runs Status only.  Cards:
   none.  Test: Shell/t_Extensions.m.
@@ -248,7 +255,7 @@ the Sharing preferences sets up; the extension is its client.
   Cards: none.  Test: missing.
 - **S-EXT-208** An error of the daemon is shown in the application's alert
   with the daemon's own message.  Cards: none.  Test: missing.
-- **S-EXT-209** Gap: Cloud Storage is turned on and off in the Sharing
-  preferences, which WorkspaceNext does not have; the shipping
-  application's preferences, or a hand-written settings file, turn it on.
-  Cards: none.  Test: missing.
+- **S-EXT-209** Cloud Storage is turned on and off in the Sharing pane of
+  the preferences (S-PREF-111), which writes and removes the settings file
+  of S-EXT-201.  Cards: none.  Test: white-box
+  `rewrite/Tests/Core/t_PreferencesDescriptions.m` (the pane exists).

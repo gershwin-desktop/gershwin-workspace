@@ -44,6 +44,29 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
   if (self == [GWThumbnails class]) {
     /* Only the application writes the store; tools and tests read it. */
     [[GWThumbnailStore sharedStore] setWritable:YES];
+    /* (T-035) Pictures an earlier build left in the freedesktop layout
+     * move in once, in the background (S-LOOK-410). */
+    [NSThread detachNewThreadSelector:@selector(migrateEarlierLayout:)
+                             toTarget:self
+                           withObject:nil];
+  }
+}
+
++ (void)migrateEarlierLayout:(id)unused
+{
+  @autoreleasepool {
+    GWThumbnailStore *store = [GWThumbnailStore sharedStore];
+    NSString *marker = [store.folder stringByAppendingPathComponent:@".freedesktop-migrated"];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:marker]) {
+      return;
+    }
+    NSString *cache = [NSHomeDirectory() stringByAppendingPathComponent:@".cache/thumbnails"];
+    [store migrateFreedesktopFolder:cache];
+    [[NSFileManager defaultManager] createDirectoryAtPath:store.folder
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    [[NSData data] writeToFile:marker atomically:NO];
   }
 }
 

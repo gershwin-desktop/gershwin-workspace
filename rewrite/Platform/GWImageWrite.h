@@ -56,6 +56,10 @@ NSString *GWDiskSizeText(unsigned long long size);
 - (NSArray *)disks;
 @end
 
+/* S-ISO-005: the disk of disks that has a volume mounted at mountPoint,
+ * nil when none has. */
+GWDisk *GWDiskWithVolumeAt(NSArray *disks, NSString *mountPoint);
+
 /* S-ISO-102: unmounts (never ejects) every volume of disk.  A volume whose
  * unmount failed but which left the mount table counts as unmounted.  NO
  * and the volume's name when one stays. */

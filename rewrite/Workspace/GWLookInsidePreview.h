@@ -24,6 +24,16 @@ typedef NS_ENUM(NSInteger, GWPreviewStyle) {
 - (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style;
 @end
 
+/* An outside previewer (S-LOOK-302): the principal class of a bundle in
+ * Library/Previewers of any domain whose Info.plist lists the file name
+ * extensions it serves under GWPreviewExtensions.  It is asked on a worker
+ * thread, never the main one, for a picture of the file no larger than
+ * size; an answer later than two seconds, nil or an exception leaves the
+ * generic preview. */
+@protocol GWPreviewPlugIn <NSObject>
+- (NSImage *)previewImageForPath:(NSString *)path maximumSize:(NSSize)size;
+@end
+
 @interface GWLookInsidePreview : NSObject
 
 /* The extensions the image class decodes, lower case. */
@@ -31,6 +41,8 @@ typedef NS_ENUM(NSInteger, GWPreviewStyle) {
 /* The generator registered for kind, or the generic one. */
 + (id<GWPreviewGenerator>)generatorForKind:(GWPreviewKind)kind;
 + (void)registerGenerator:(id<GWPreviewGenerator>)generator forKind:(GWPreviewKind)kind;
+/* The outside previewer for a file name extension, or nil. */
++ (id<GWPreviewPlugIn>)plugInForExtension:(NSString *)extension;
 /* The preview of path; never nil for an existing path. */
 + (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style;
 

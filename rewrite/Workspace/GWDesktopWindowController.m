@@ -6,6 +6,7 @@
 #import "GWDesktopWindowController.h"
 #import "GWAliasCommands.h"
 #import "GWCommandTable.h"
+#import "GWDiskImageOpen.h"
 #import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
 #import "GWOpenWith.h"
@@ -429,6 +430,14 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 - (void)defaultsChanged:(NSNotification *)note
 {
   [self readBackground];
+  /* (T-035) A changed scale factor is laid out at once, not at the next
+   * start (S-DESK-009). */
+  double scale = [[GWSettings sharedSettings] scaleFactor];
+  scale = scale > 0 ? scale : 1.0;
+  if (fabs(scale - [_monitors scale]) > 0.001) {
+    _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer] scale:scale];
+    [self screenChanged:nil];
+  }
 }
 
 #pragma mark - Items
@@ -556,6 +565,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   items = GWItemsOpeningAliases(items);
   for (GWItem *item in items) {
     if (GWOpenSavedSearchItem(item)) {
+      continue;
+    }
+    /* (T-035) A disk image is attached and opened (S-PLAT-609). */
+    if (GWOpenDiskImageItem(item)) {
       continue;
     }
     if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {

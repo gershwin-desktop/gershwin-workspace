@@ -7,6 +7,7 @@
 #import "GWAliasCommands.h"
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
+#import "GWDiskImageOpen.h"
 #import "GWExtensionsManager.h"
 #import "GWFolderBackground.h"
 #import "GWIconLayout.h"
@@ -38,7 +39,7 @@ static const CGFloat ToolbarHeight = 34;
 static const CGFloat StatusHeight = 20;
 static const CGFloat PathBarHeight = 22;
 static const CGFloat SidebarWidth = 150;
-static const CGFloat PreviewWidth = 200;
+static const CGFloat PreviewWidth = 288; /* (T-035) S-LOOK-200 */
 static const CGFloat CarouselHeight = 150;
 static const CGFloat CascadeStep = 24;
 /* Moves the window manager makes right after mapping are no user change. */
@@ -389,7 +390,7 @@ static BOOL GlobalFlag(NSString *key)
   [_pathBar setPath:_path];
   /* Results highlight no place (S-SRCH-005). */
   [_sidebar setHighlightedPath:[_search isActive] ? nil : _path];
-  [_preview setItem:[selected count] == 1 ? [selected firstObject] : nil];
+  [_preview setItems:selected]; /* (T-035) a count for several (S-LOOK-200) */
   [_carousel setItems:[[self layout] displayedItems]];
   [_carousel setFrontItem:[selected lastObject]];
   [_toolbar validateItems];
@@ -1107,6 +1108,10 @@ static BOOL GlobalFlag(NSString *key)
     if (GWOpenSavedSearchItem(item)) {
       continue;
     }
+    /* (T-035) A disk image is attached and opened (S-PLAT-609). */
+    if (GWOpenDiskImageItem(item)) {
+      continue;
+    }
     /* A server of the Network folder is connected to (S-NET-103). */
     if ([GWNetworkCommands openNetworkEntry:item.path]) {
       continue;
@@ -1219,6 +1224,12 @@ static BOOL GlobalFlag(NSString *key)
 - (NSString *)collectionFolderPath
 {
   return _path;
+}
+
+/* (T-035) A list of results is not a folder (S-SRCH-402). */
+- (BOOL)collectionRefusesDrops
+{
+  return [_search isActive];
 }
 
 - (void)collectionMoveItems:(NSArray *)items by:(NSSize)offset

@@ -43,6 +43,8 @@ WorkspaceNext_OBJC_FILES += GWFolderBackground.m GWViewerEffects.m
 # Dock's name labels (T-034).
 WorkspaceNext_OBJC_FILES += GWInteractionRules.m GWOpenWith.m GWSpringLoader.m GWDragPicture.m \
 	GWDockLabel.m GWOpenAnimation.m
+# Disk images and AppImage icons (T-035).
+WorkspaceNext_OBJC_FILES += GWDiskImageOpen.m GWAppImageIcons.m GWDockWindowMatch.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

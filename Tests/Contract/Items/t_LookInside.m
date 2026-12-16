@@ -93,6 +93,56 @@ int main(void)
     [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
   END_SET("Items: Look Inside")
 
+  START_SET("S-LOOK-002 Option-Space opens Look Inside in full screen")
+    NSString *root;
+    NSNumber *win, *panel = nil, *desk = nil;
+    NSArray *ws;
+    NSRect panelFrame = NSZeroRect, deskFrame = NSZeroRect;
+    NSUInteger i;
+
+    client = [WTPClient connectWithTimeout: 3.0];
+    if (client == nil)
+      {
+        SKIP("no application answers on WorkspaceTestProtocol (start it with -d)")
+      }
+    root = ItemsTempRoot(@"lookinsidefull");
+    ItemsMakeFiles(root, 2);
+    win = ItemsOpen(client, root);
+    [client.app selectItems: [NSArray arrayWithObject: @"f001.txt"] inWindow: win];
+    [client waitUntilIdle: 20.0];
+    [client.app typeKeys: @"{alt+space}" inWindow: win];
+    [client waitUntilIdle: 20.0];
+    usleep(500000);
+    ws = [NSArray arrayWithArray: [client.app windows]];
+    for (i = 0; i < [ws count]; i++)
+      {
+        NSDictionary *d = [NSDictionary dictionaryWithDictionary: [ws objectAtIndex: i]];
+
+        if ([[d objectForKey: WTPWindowKind] isEqual: WTPKindOther] &&
+            [[d objectForKey: WTPWindowTitle] isEqual: @"f001.txt"])
+          {
+            panel = [d objectForKey: WTPWindowNumber];
+            panelFrame = NSRectFromString([d objectForKey: WTPWindowFrame]);
+          }
+        if ([[d objectForKey: WTPWindowKind] isEqual: WTPKindDesktop])
+          {
+            desk = [d objectForKey: WTPWindowNumber];
+            deskFrame = NSRectFromString([d objectForKey: WTPWindowFrame]);
+          }
+      }
+    WTP_PASS_FIXED(panel != nil && desk != nil && NSWidth(panelFrame) >= NSWidth(deskFrame) - 2
+                   && NSHeight(panelFrame) >= NSHeight(deskFrame) - 2,
+                   "S-LOOK-002", "the panel opens on the selection covering the screen (%s)",
+                   WTPStr(NSStringFromRect(panelFrame)));
+    if (panel != nil)
+      {
+        [client.app closeWindow: panel];
+        [client waitUntilIdle: 20.0];
+      }
+    ItemsClose(client, win);
+    [[NSFileManager defaultManager] removeItemAtPath: root error: NULL];
+  END_SET("S-LOOK-002 Option-Space opens Look Inside in full screen")
+
   START_SET("Items: Look Inside on the desktop")
     NSString *desk = [NSHomeDirectory() stringByAppendingPathComponent: @"Desktop"];
     NSString *name = @"wtp-lookinside.txt", *other = @"wtp-lookinside2.txt";

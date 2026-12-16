@@ -45,7 +45,7 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
 {
   return @[
     @"Editor", @"Terminal", @"Browser", @"Sorting Order", @"Icons", @"Spring-loading",
-    @"Hidden Files", @"Desktop", @"File Operations", @"History"
+    @"Hidden Files", @"Desktop", @"File Operations", @"History", @"Sharing"
   ];
 }
 

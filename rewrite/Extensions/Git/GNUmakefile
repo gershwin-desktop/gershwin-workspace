@@ -21,6 +21,11 @@ Git_OBJC_FILES = GWGitExtension.m GWGitRules.m
 ADDITIONAL_INCLUDE_DIRS += -I../../Workspace
 Git_BUNDLE_LIBS += -lgnustep-gui -lgnustep-base
 
+# The change events stream follows a counted tree (S-EXT-107).
+CORESERVICES_DIR = $(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
+ADDITIONAL_INCLUDE_DIRS += -I../../CoreServices/derived_src
+Git_BUNDLE_LIBS += -L$(CORESERVICES_DIR) -lGWCoreServices
+
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall
 

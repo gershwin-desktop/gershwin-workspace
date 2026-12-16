@@ -229,3 +229,20 @@ NSArray *GWGitParseStatus(NSData *output)
   }
   return entries;
 }
+
+const NSTimeInterval GWGitQuietTime = 3;
+
+BOOL GWGitChangeAffectsCount(NSString *root, NSString *folder, BOOL counting,
+                             NSTimeInterval sinceCount)
+{
+  if (![folder isEqualToString:root] && ![folder hasPrefix:[root stringByAppendingString:@"/"]]) {
+    return NO;
+  }
+  NSString *store = [root stringByAppendingPathComponent:@".git"];
+  BOOL inStore =
+      [folder isEqualToString:store] || [folder hasPrefix:[store stringByAppendingString:@"/"]];
+  if (inStore && (counting || sinceCount < GWGitQuietTime)) {
+    return NO;
+  }
+  return YES;
+}

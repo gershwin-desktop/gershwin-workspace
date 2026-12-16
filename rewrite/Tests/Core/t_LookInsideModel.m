@@ -77,6 +77,53 @@ int main(void)
     PASS(!GWSampleIsText([NSData dataWithBytes:bad length:3]), "invalid UTF-8 is no text")
     RemoveFolder(root);
     END_SET("kind of preview")
+
+    START_SET("S-LOOK-105 cover art")
+    NSData *jpeg = [NSData dataWithBytes:"\xff\xd8\xff\xe0JPEGDATA" length:12];
+    /* An ID3v2.3 tag: a text frame, a back cover, then the front cover. */
+    NSMutableData *tag = [NSMutableData data];
+    [tag appendBytes:"TIT2\0\0\0\x04\0\0\0abc" length:14];
+    [tag appendBytes:"APIC\0\0\0\x0f\0\0\0image/png\0\x04\0XY" length:25];
+    NSMutableData *front = [NSMutableData data];
+    [front appendBytes:"\0image/jpeg\0\x03"
+                       "desc\0"
+                length:18];
+    [front appendData:jpeg];
+    unsigned char header[10] = { 'A', 'P', 'I', 'C', 0, 0, 0, (unsigned char)[front length], 0, 0 };
+    [tag appendBytes:header length:10];
+    [tag appendData:front];
+    NSMutableData *file = [NSMutableData dataWithBytes:"ID3\x03\0\0" length:6];
+    unsigned char size[4] = { 0, 0, (unsigned char)([tag length] >> 7),
+                              (unsigned char)([tag length] & 0x7f) };
+    [file appendBytes:size length:4];
+    [file appendData:tag];
+    [file appendBytes:"\xff\xfb audio" length:8];
+    PASS_EQUAL(GWEmbeddedCoverArt(file), jpeg, "the front cover of an ID3v2.3 tag is found");
+    [tag setLength:39];
+    file = [NSMutableData dataWithBytes:"ID3\x03\0\0\0\0\0\x27" length:10];
+    [file appendData:tag];
+    PASS_EQUAL(GWEmbeddedCoverArt(file), [NSData dataWithBytes:"XY" length:2],
+               "another picture serves when there is no front cover");
+
+    /* A FLAC stream with a picture block. */
+    NSMutableData *flac = [NSMutableData dataWithBytes:"fLaC" length:4];
+    [flac appendBytes:"\0\0\0\x22" length:4];
+    [flac appendData:[NSMutableData dataWithLength:0x22]];
+    NSMutableData *block = [NSMutableData data];
+    [block appendBytes:"\0\0\0\x03\0\0\0\x0aimage/jpeg\0\0\0\0" length:22];
+    [block appendData:[NSMutableData dataWithLength:16]];
+    unsigned char dataLength[4] = { 0, 0, 0, (unsigned char)[jpeg length] };
+    [block appendBytes:dataLength length:4];
+    [block appendData:jpeg];
+    unsigned char blockHeader[4] = { 0x86, 0, 0, (unsigned char)[block length] };
+    [flac appendBytes:blockHeader length:4];
+    [flac appendData:block];
+    PASS_EQUAL(GWEmbeddedCoverArt(flac), jpeg, "the picture of a FLAC stream is found");
+    PASS(GWEmbeddedCoverArt([NSData dataWithBytes:"\xff\xfb plain" length:8]) == nil,
+         "a file without a tag has no cover art");
+    PASS(GWEmbeddedCoverArt([NSData dataWithBytes:"ID3\x03\0\0\0\0\x7f\x7f" length:10]) == nil,
+         "a tag cut short is no picture");
+    END_SET("S-LOOK-105 cover art")
   }
   return 0;
 }

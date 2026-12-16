@@ -5,6 +5,7 @@
 
 #import "GWOperation.h"
 #import "GWAlias.h"
+#import "GWDestination.h"
 #import "GWFileCopier.h"
 #import "GWItem.h"
 #import "GWOperationPrivate.h"
@@ -12,10 +13,20 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+
+#if defined(__linux__)
+#define GW_MTIME_SEC(st) ((st).st_mtim.tv_sec)
+#define GW_MTIME_NSEC(st) ((st).st_mtim.tv_nsec)
+#else
+#define GW_MTIME_SEC(st) ((st).st_mtimespec.tv_sec)
+#define GW_MTIME_NSEC(st) ((st).st_mtimespec.tv_nsec)
+#endif
 
 NSString *const GWOperationErrorDomain = @"GWOperationErrorDomain";
 NSString *const GWOperationErrorPathKey = @"GWOperationErrorPath";
@@ -357,6 +368,12 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   BOOL _answered;
   NSInteger _answer;
   BOOL _answerApplyToAll;
+
+  /* Removable and network destinations (S-OPS-307, S-OPS-309). */
+  GWWriteThrough *_writeThrough;
+  BOOL _defersRemoval;
+  NSString *_resolvedSource;
+  NSMutableArray *_snapshots; /* sources copied, in the order copied */
 
   double _lastReport;
   BOOL _reportPending;
@@ -747,6 +764,8 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
 
 - (void)beginQuestion
 {
+  /* The user may pull the device while the question is up (S-OPS-310). */
+  [_writeThrough flushAll];
   [_condition lock];
   _answered = NO;
   _state = GWOperationStateWaiting;
@@ -962,7 +981,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
     NSError *error = nil;
     BOOL attributesFailed = NO;
     __weak GWOperation *weakSelf = self;
-    BOOL ok = GWCopyFileData(
+    BOOL ok = GWCopyFileDataThrough(
         source, destination,
         ^BOOL {
           return weakSelf.isStopped;
@@ -970,7 +989,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
         ^(unsigned long long bytes) {
           [weakSelf addBytes:bytes];
         },
-        &attributesFailed, &error);
+        _writeThrough, &attributesFailed, &error);
     if (!ok) {
       *complete = NO;
       if (self.isStopped) {
@@ -995,8 +1014,146 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
     *complete = NO;
     return [self posixError:ENOTSUP path:source];
   }
+  if (step == GWStepDone) {
+    [self noteCopiedSource:source stat:&st];
+  }
   [self addObjects:1 visible:visible ? 1 : 0];
   return step;
+}
+
+#pragma mark Deferred removal (S-OPS-309)
+
+/* What a source looked like when its copy started: it is deleted later
+ * only if it still looks so. */
+- (void)noteCopiedSource:(NSString *)source stat:(const struct stat *)st
+{
+  if (!_defersRemoval || _resolvedSource == nil) {
+    return;
+  }
+  NSString *base = _request.source;
+  NSString *relative = nil;
+  if ([source hasPrefix:[base stringByAppendingString:@"/"]]) {
+    relative = [source substringFromIndex:[base length] + 1];
+  }
+  if (relative == nil) {
+    return;
+  }
+  [_snapshots addObject:@{
+    @"path" : [_resolvedSource stringByAppendingPathComponent:relative],
+    @"folder" : @(S_ISDIR(st->st_mode)),
+    @"size" : @((unsigned long long)st->st_size),
+    @"mtime" : @((long long)GW_MTIME_SEC(*st)),
+    @"mtimeNsec" : @((long long)GW_MTIME_NSEC(*st))
+  }];
+}
+
+/* The folder at path, opened one component inside the other without
+ * following a link, so a link swapped in cannot lead elsewhere. */
+static int OpenFolderNoFollow(NSString *path)
+{
+  int fd = open("/", O_RDONLY | O_DIRECTORY);
+  for (NSString *component in [path pathComponents]) {
+    if (fd < 0) {
+      break;
+    }
+    if ([component isEqualToString:@"/"]) {
+      continue;
+    }
+    int next =
+        openat(fd, [component fileSystemRepresentation], O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    close(fd);
+    fd = next;
+  }
+  return fd;
+}
+
+/* Deletes the copied sources once their data is on the device: files
+ * first, then the folders that became empty.  A changed source stays and
+ * is reported; a failed delete stops the rest. */
+- (void)removeDeferredSources
+{
+  for (int pass = 0; pass < 2; pass++) {
+    BOOL folders = pass == 1;
+    for (NSDictionary *snapshot in _snapshots) {
+      if ([[snapshot objectForKey:@"folder"] boolValue] != folders) {
+        continue;
+      }
+      NSString *path = [snapshot objectForKey:@"path"];
+      NSString *name = [path lastPathComponent];
+      int fd = OpenFolderNoFollow([path stringByDeletingLastPathComponent]);
+      if (fd < 0) {
+        [self posixError:errno path:path];
+        return;
+      }
+      struct stat st;
+      const char *cname = [name fileSystemRepresentation];
+      if (fstatat(fd, cname, &st, AT_SYMLINK_NOFOLLOW) != 0) {
+        close(fd);
+        continue;
+      }
+      BOOL same =
+          folders ||
+          ((unsigned long long)st.st_size ==
+               [[snapshot objectForKey:@"size"] unsignedLongLongValue] &&
+           (long long)GW_MTIME_SEC(st) == [[snapshot objectForKey:@"mtime"] longLongValue] &&
+           (long long)GW_MTIME_NSEC(st) == [[snapshot objectForKey:@"mtimeNsec"] longLongValue]);
+      if (!same) {
+        close(fd);
+        [self itemError:OperationError(GWOperationErrorSourceChanged, path,
+                                       @"the item changed while it was copied, so it was kept")
+                   path:path];
+        if (self.isStopped) {
+          return;
+        }
+        continue;
+      }
+      if (unlinkat(fd, cname, folders ? AT_REMOVEDIR : 0) != 0) {
+        int code = errno;
+        close(fd);
+        if (folders && (code == ENOTEMPTY || code == EEXIST)) {
+          /* It holds what stayed: a changed item or one never copied. */
+          continue;
+        }
+        [self posixError:code path:path];
+        return;
+      }
+      NSString *sidecar = [@"._" stringByAppendingString:name];
+      (void)unlinkat(fd, [sidecar fileSystemRepresentation], 0);
+      close(fd);
+    }
+  }
+}
+
+/* Called on the worker before the first item. */
+- (void)prepareDestination:(NSString *)folder
+{
+  GWDestinationClass destinationClass = GWDestinationClassOfPath(folder);
+  if (destinationClass == GWDestinationLocal) {
+    return;
+  }
+  _writeThrough = [[GWWriteThrough alloc] initWithFolder:folder
+                                                 network:destinationClass == GWDestinationNetwork];
+  if (_kind == GWOperationKindMove && destinationClass == GWDestinationRemovable &&
+      [self movesAcrossVolumesFrom:_request.source toFolder:folder]) {
+    char resolved[PATH_MAX];
+    if (realpath([_request.source fileSystemRepresentation], resolved) != NULL) {
+      _defersRemoval = YES;
+      _resolvedSource =
+          [[NSFileManager defaultManager] stringWithFileSystemRepresentation:resolved
+                                                                      length:strlen(resolved)];
+      _snapshots = [NSMutableArray array];
+    }
+  }
+}
+
+/* Called on the worker after the last item, also after Stop: what was
+ * written reaches the device before anything is deleted. */
+- (void)finishDestination
+{
+  [_writeThrough flushAll];
+  if (_defersRemoval && !self.isStopped) {
+    [self removeDeferredSources];
+  }
 }
 
 /* Brings the sidecar of source along to destination's sidecar. */
@@ -1069,6 +1226,10 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
     if (!complete) {
       return GWStepFailed;
     }
+    if (_defersRemoval) {
+      /* Deleted once all copied data is on the device (S-OPS-309). */
+      return complete ? GWStepDone : GWStepFailed;
+    }
     __weak GWOperation *weakSelf = self;
     BOOL removed = GWRemoveTree(source, ^BOOL(NSError *error) {
       return [weakSelf itemError:error path:source] != GWStepStop;
@@ -1118,7 +1279,9 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
 {
   struct stat st;
   BOOL move = [self isMoveKind];
+  BOOL stated = NO;
   if (move && lstat([source fileSystemRepresentation], &st) == 0) {
+    stated = YES;
     /* Listed before its children, so the list is parents first. */
     [_condition lock];
     [_removedFolders addObject:source];
@@ -1139,7 +1302,12 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
       return step;
     }
   }
-  if (move) {
+  if (move && _defersRemoval) {
+    if (stated) {
+      [self noteCopiedSource:source stat:&st];
+    }
+  }
+  else if (move) {
     /* Emptied source folders go once all their items arrived. */
     if (rmdir([source fileSystemRepresentation]) == 0) {
       unlink([GWSidecarPath(source) fileSystemRepresentation]);
@@ -1438,6 +1606,13 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
     self.stage = GWOperationStagePreflighting;
     [self preflight];
     self.stage = GWOperationStageRunning;
+    if (_kind == GWOperationKindCopy || _kind == GWOperationKindMove ||
+        _kind == GWOperationKindPutBack) {
+      [self prepareDestination:_request.destination];
+    }
+    else if (_kind == GWOperationKindDuplicate) {
+      [self prepareDestination:_request.source];
+    }
     if (!self.isStopped) {
       switch (_kind) {
         case GWOperationKindCopy:
@@ -1470,6 +1645,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
           break;
       }
     }
+    [self finishDestination];
     /* Whatever left the Trash takes its record with it. */
     if ([_trash containsPath:_request.source] || _kind == GWOperationKindEmptyTrash) {
       [_trash pruneOrigins];

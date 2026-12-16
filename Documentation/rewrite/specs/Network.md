@@ -263,9 +263,16 @@ progress window with Stop, and ends with one alert.
 - **S-ISO-004** With nothing that qualifies, the command says so in one alert
   that lists the disks seen and why each was refused.  Cards: Q-C-0193.
   Test: missing.
-- **S-ISO-005** Gap: dropping an image onto a volume's icon does not start a
-  write yet (the drop code of the views is another card's).  Cards:
-  Q-C-0187, Q-C-0193.  Test: missing.
+- **S-ISO-005** Dropping one image (S-ISO-001) onto the icon of a volume,
+  in a folder window or on the Desktop, writes it to the disk that volume is
+  mounted from (S-ISO-002): there is no disk chooser, the erase question of
+  S-ISO-101 is asked with "Verify after writing" on it, and the volumes are
+  unmounted as in S-ISO-102.  A disk that is refused (S-ISO-003) is told
+  in one alert saying why, and nothing is copied.  With Option (or Command)
+  held, or dropped on a folder that is no volume or on a window's
+  background, the drop is an ordinary copy.  The questions are queued, not
+  run inside the drop.  Cards: Q-C-0187, Q-C-0193.  Test: white-box
+  `rewrite/Tests/Platform/t_ImageWrite.m` (finding the disk of a volume).
 
 ## 2.2 The erase confirmation (1xx)
 
@@ -366,4 +373,3 @@ Open questions:
 
 1. A keyring for network passwords (S-NET-402).
 2. SMB without gvfs, and davfs2 (S-NET-301).
-3. Starting a write by dropping an image onto a volume (S-ISO-005).

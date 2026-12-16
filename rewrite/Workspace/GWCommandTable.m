@@ -62,7 +62,7 @@
     { @"File", @"New Workspace Window", @"n", cmd, "newViewerWindow:", 0 },
     { @"File", @"New Folder", @"n", cmd | shift, "newFolder:", 0 },
     { @"File", @"Open", @"o", cmd, "openSelection:", 0 },
-    /* The applications above this row follow the selection (S-PREF-401). */
+    /* The applications are filled in each time the submenu opens (S-PREF-401). */
     { @"File > Open With", @"Other...", @"", 0, "openWithOther:", 0 },
     { @"File", @"Open as Folder", down, cmd | shift, "openAsFolder:", 0 },
     { @"File", @"Open in Terminal", @"T", cmd | shift, "openInTerminal:", 0 },
@@ -196,7 +196,7 @@
   NSMenu *menu = [NSApp mainMenu];
   NSMenuItem *found = nil;
   for (NSString *title in [path componentsSeparatedByString:@" > "]) {
-    /* A menu its delegate fills on demand is brought up to date first. */
+    /* A submenu filled on demand is brought up to date first (T-034). */
     if ([[menu delegate] respondsToSelector:@selector(menuNeedsUpdate:)]) {
       [[menu delegate] menuNeedsUpdate:menu];
     }

@@ -6,6 +6,7 @@
 #import "GWLookInsidePanel.h"
 #import "GWLayoutHost.h"
 #import "GWLookInsidePreview.h"
+#import <GWPlatform/GWPlatform.h>
 
 static NSString *const FrameSizeKey = @"GWLookInsideFrameSize";
 static const CGFloat StripHeight = 34;
@@ -294,6 +295,29 @@ static GWLookInsidePanel *SharedPanel;
   }
 }
 
+- (void)fullScreenForCollection:(GWItemCollectionController *)collection
+{
+  if ([self isOpen]) {
+    [self toggleFullScreen:nil];
+    return;
+  }
+  if ([[collection selectedItems] count] == 0) {
+    return;
+  }
+  [self takeSelectionOf:collection];
+  [self open];
+  /* On the next pass, once the window manager has the window: a frame set
+   * before it is mapped is replaced by the manager's placement. */
+  [self performSelector:@selector(enterFullScreen) withObject:nil afterDelay:0.1];
+}
+
+- (void)enterFullScreen
+{
+  if ([self isOpen] && !_fullScreen) {
+    [self toggleFullScreen:nil];
+  }
+}
+
 - (void)open
 {
   NSWindow *window = [self window];
@@ -426,12 +450,23 @@ static GWLookInsidePanel *SharedPanel;
 - (void)toggleFullScreen:(id)sender
 {
   NSWindow *window = [self window];
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  GWWindowID xid = [server windowIDForWindow:window];
+  /* S-LOOK-003: the window manager's full screen state, so the title bar,
+   * menu bar and Dock step aside; the frame is set too for a manager that
+   * does not know the state. */
   if (_fullScreen) {
+    if (xid != 0) {
+      [server setFullScreen:NO forWindow:xid];
+    }
     [window setFrame:_frameBeforeFullScreen display:YES];
   }
   else {
     _frameBeforeFullScreen = [window frame];
-    [window setFrame:[[window screen] frame] display:YES];
+    [window setFrame:[([window screen] ?: [NSScreen mainScreen]) frame] display:YES];
+    if (xid != 0) {
+      [server setFullScreen:YES forWindow:xid];
+    }
   }
   _fullScreen = !_fullScreen;
   [self layOut];

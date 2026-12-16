@@ -10,6 +10,7 @@
 #import "GWThumbnailStore.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
+#include <unistd.h>
 
 /* A valid 1x1 PNG: signature, IHDR, one IDAT, IEND. */
 static NSData *TinyPNG(void)
@@ -99,6 +100,108 @@ int main(void)
          "S-LOOK-403 a missing source has no stamp")
     RemoveFolder(root);
     END_SET("store")
+
+    START_SET("S-LOOK-410 earlier layouts")
+    NSString *root = MakeTempFolder();
+    NSString *folder = [root stringByAppendingPathComponent:@"Thumbnails"];
+    NSString *cache = [root stringByAppendingPathComponent:@"cache"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath:[cache stringByAppendingPathComponent:@"normal"]
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+    [fm createDirectoryAtPath:[cache stringByAppendingPathComponent:@"fail/gershwin"]
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+    NSString *ours = [root stringByAppendingPathComponent:@"ours.png"];
+    NSString *theirs = [root stringByAppendingPathComponent:@"theirs.png"];
+    NSString *broken = [root stringByAppendingPathComponent:@"broken.png"];
+    [TinyPNG() writeToFile:ours atomically:NO];
+    [TinyPNG() writeToFile:theirs atomically:NO];
+    [@"x" writeToFile:broken atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    NSDictionary *stamp = [GWThumbnailStore stampOfPath:ours];
+    NSString *oursFile = [cache stringByAppendingPathComponent:@"normal/a.png"];
+    NSString *theirsFile = [cache stringByAppendingPathComponent:@"normal/b.png"];
+    NSString *failFile = [cache stringByAppendingPathComponent:@"fail/gershwin/c.png"];
+    [GWPNGWithText(TinyPNG(), @{
+      @"Thumb::URI" : [[NSURL fileURLWithPath:ours] absoluteString],
+      @"Thumb::MTime" : [[stamp objectForKey:@"mtime"] description],
+      @"Software" : @"Gershwin Workspace"
+    }) writeToFile:oursFile
+        atomically:NO];
+    [GWPNGWithText(TinyPNG(), @{
+      @"Thumb::URI" : [[NSURL fileURLWithPath:theirs] absoluteString],
+      @"Software" : @"Another Viewer"
+    }) writeToFile:theirsFile
+        atomically:NO];
+    [GWPNGWithText(TinyPNG(), @{ @"GW::Path" : broken, @"Software" : @"Gershwin Workspace" })
+        writeToFile:failFile
+         atomically:NO];
+    GWThumbnailStore *store = [[[GWThumbnailStore alloc] initWithFolder:folder
+                                                               writable:YES] autorelease];
+    store.writeDelay = 0;
+    NSUInteger moved = [store migrateFreedesktopFolder:cache];
+    PASS(moved == 2 && [store imagePathForSource:ours] != nil,
+         "a picture of this application moves into the store")
+    PASS([store hasFailureForSource:broken], "a recorded failure moves as a failure")
+    PASS(![fm fileExistsAtPath:oursFile] && ![fm fileExistsAtPath:failFile],
+         "what moved is gone from the old layout")
+    PASS([fm fileExistsAtPath:theirsFile] && [store imagePathForSource:theirs] == nil,
+         "pictures of other programs are left alone")
+
+    /* An index that kept a bare file name. */
+    NSString *bare = [root stringByAppendingPathComponent:@"bare"];
+    NSString *bareSource = [root stringByAppendingPathComponent:@"old.png"];
+    [TinyPNG() writeToFile:bareSource atomically:NO];
+    [fm createDirectoryAtPath:bare withIntermediateDirectories:YES attributes:nil error:NULL];
+    [TinyPNG() writeToFile:[bare stringByAppendingPathComponent:@"x.png"] atomically:NO];
+    [@{ bareSource : @"x.png" }
+        writeToFile:[bare stringByAppendingPathComponent:@"thumbnails.plist"]
+         atomically:NO];
+    GWThumbnailStore *old = [[[GWThumbnailStore alloc] initWithFolder:bare
+                                                             writable:YES] autorelease];
+    old.writeDelay = 0;
+    PASS([[old imagePathForSource:bareSource] hasSuffix:@"x.png"],
+         "a bare file name in an old index is adopted")
+    PASS([[[old entries] objectForKey:bareSource] objectForKey:@"mtime"] != nil,
+         "and stamped from then on")
+    RemoveFolder(root);
+    END_SET("S-LOOK-410 earlier layouts")
+
+    START_SET("S-LOOK-411 AppImages")
+    unsigned char elf[64] = { 0x7f, 'E', 'L', 'F', 2, 1, 1, 0, 'A', 'I', 2 };
+    elf[0x28] = 0x00;
+    elf[0x29] = 0x10; /* section headers at 0x1000 */
+    elf[0x3a] = 64;   /* 64 bytes each */
+    elf[0x3c] = 3;    /* three of them */
+    NSData *head = [NSData dataWithBytes:elf length:sizeof(elf)];
+    PASS(GWIsAppImageHead(head), "the AppImage magic is recognised")
+    PASS(GWAppImagePayloadOffset(head) == 0x1000 + 3 * 64,
+         "the file system starts after the section headers")
+    elf[8] = 0;
+    PASS(!GWIsAppImageHead([NSData dataWithBytes:elf length:sizeof(elf)]),
+         "a plain program is no AppImage")
+    NSString *root2 = MakeTempFolder();
+    NSString *app = [root2 stringByAppendingPathComponent:@"Tool.AppImage"];
+    [head writeToFile:app atomically:NO];
+    GWThumbnailStore *apps =
+        [[[GWThumbnailStore alloc] initWithFolder:[root2 stringByAppendingPathComponent:@"T"]
+                                         writable:YES] autorelease];
+    apps.writeDelay = 0;
+    PASS([apps appImageVerdictForPath:app] == GWAppImageUnknown, "a new path is not known")
+    [apps recordAppImageVerdict:YES broken:YES forPath:app];
+    PASS([apps appImageVerdictForPath:app] == GWAppImageBroken,
+         "a broken AppImage is recorded so it is not opened again")
+    sleep(1);
+    [[NSData dataWithBytes:elf length:sizeof(elf)] writeToFile:app atomically:NO];
+    [[NSFileManager defaultManager] setAttributes:@{ NSFileModificationDate : [NSDate date] }
+                                     ofItemAtPath:app
+                                            error:NULL];
+    PASS([apps appImageVerdictForPath:app] == GWAppImageUnknown,
+         "a changed file is looked at again")
+    RemoveFolder(root2);
+    END_SET("S-LOOK-411 AppImages")
   }
   return 0;
 }

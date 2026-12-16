@@ -130,6 +130,17 @@ int main(void)
   PASS([GWGitParseStatus([NSData data]) count] == 0, "a clean tree has no entries");
   END_SET("status output")
 
+  START_SET("S-EXT-107 changes made outside")
+  PASS(GWGitChangeAffectsCount(@"/r", @"/r/src", NO, 100), "a change in the tree counts");
+  PASS(GWGitChangeAffectsCount(@"/r", @"/r/src", YES, 0), "also while a count runs");
+  PASS(!GWGitChangeAffectsCount(@"/r", @"/rx/src", NO, 100), "a change beside the tree does not");
+  PASS(!GWGitChangeAffectsCount(@"/r", @"/r/.git", YES, 0),
+       "git's own refresh of its index during a count does not");
+  PASS(!GWGitChangeAffectsCount(@"/r", @"/r/.git/refs", NO, 1), "nor just after it");
+  PASS(GWGitChangeAffectsCount(@"/r", @"/r/.git", NO, 100),
+       "a commit made later in another program does");
+  END_SET("S-EXT-107 changes made outside")
+
   [pool release];
   return 0;
 }
