@@ -102,9 +102,13 @@ jobs:
             sh "$BASE/gershwin-workspace/Tests/ci-install-gershwin-fonts.sh" "$PWD"
             sh "$BASE/gershwin-workspace/Tests/run-suites.sh"
             # The rewrite builds on its own; this compiles its kqueue backend.
-            (. /System/Library/Makefiles/GNUstep.sh &&
+            # GNUstep.sh reads unset variables, and gnustep-tests needs bash,
+            # which the OpenBSD image does not have (run-suites.sh says so).
+            (set +u; . /System/Library/Makefiles/GNUstep.sh &&
               gmake -C "$BASE/gershwin-workspace/rewrite" &&
-              cd "$BASE/gershwin-workspace/rewrite/Tests" && gnustep-tests CoreServices Core)
+              if command -v bash >/dev/null 2>&1; then
+                cd "$BASE/gershwin-workspace/rewrite/Tests" && gnustep-tests CoreServices Core
+              fi)
             # Multi-monitor checks on a private Xorg with the dummy driver
             # (16 RandR outputs); the script picks a free display from :200.
             pkg install -y xorg-server xf86-video-dummy xrandr xwininfo xdpyinfo
@@ -319,9 +323,13 @@ jobs:
             sh "$BASE/gershwin-workspace/Tests/ci-install-gershwin-fonts.sh" "$PWD"
             sh "$BASE/gershwin-workspace/Tests/run-suites.sh"
             # The rewrite builds on its own; this compiles its kqueue backend.
-            (. /System/Library/Makefiles/GNUstep.sh &&
+            # GNUstep.sh reads unset variables, and gnustep-tests needs bash,
+            # which the OpenBSD image does not have (run-suites.sh says so).
+            (set +u; . /System/Library/Makefiles/GNUstep.sh &&
               gmake -C "$BASE/gershwin-workspace/rewrite" &&
-              cd "$BASE/gershwin-workspace/rewrite/Tests" && gnustep-tests CoreServices Core)
+              if command -v bash >/dev/null 2>&1; then
+                cd "$BASE/gershwin-workspace/rewrite/Tests" && gnustep-tests CoreServices Core
+              fi)
             # Multi-monitor tests are not run here: they need a private Xorg
             # with the dummy video driver, and it is not known to be installed
             # in this image.  Run Tests/run-multihead.sh once it is.
