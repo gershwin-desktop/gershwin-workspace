@@ -296,6 +296,23 @@ static void updateMenuTree(NSMenu *menu)
     }
 }
 
+/* The icon arrangement that keeps a Sort By order. */
+static FSNIconsArrangement GWArrangementForSortType(NSInteger sortType)
+{
+  switch (sortType) {
+  case FSNInfoNameType:
+    return FSNIconsArrangeName;
+  case FSNInfoKindType:
+    return FSNIconsArrangeKind;
+  case FSNInfoDateType:
+    return FSNIconsArrangeDateModified;
+  case FSNInfoSizeType:
+    return FSNIconsArrangeSize;
+  default:
+    return FSNIconsArrangeNone;
+  }
+}
+
 @implementation Workspace
 
 #ifndef byname
@@ -1268,8 +1285,16 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
    * may write; the check mark shows the order the front window uses. */
   if (sel_isEqual(action, @selector(sortBy:))) {
     NSString *dir = [self _sortableDirectoryForMenu];
-    BOOL current = (dir != nil && [[FSNodeRep sharedInstance] sortOrderForDirectory:dir] ==
-                                      (unsigned int)[anItem tag]);
+    id view = [[self _viewerForKeyWindow] nodeView];
+    BOOL current;
+
+    /* An icon view shows the arrangement it keeps; the others the order. */
+    if ([view isKindOfClass:[FSNIconsView class]]) {
+      current = (dir != nil && [view arrangement] == GWArrangementForSortType([anItem tag]));
+    } else {
+      current = (dir != nil && [[FSNodeRep sharedInstance] sortOrderForDirectory:dir] ==
+                                   (unsigned int)[anItem tag]);
+    }
 
     [anItem setState:current ? NSOnState : NSOffState];
     return (dir != nil);
@@ -3996,9 +4021,18 @@ static DSStoreLabelColor GSFileLabelToDSStoreLabelColor(GSFileLabel gsLabel)
 - (void)sortBy:(id)sender
 {
   NSString *dir = [self _sortableDirectoryForMenu];
+  id view = [[self _viewerForKeyWindow] nodeView];
 
-  if (dir != nil) {
-    [[FSNodeRep sharedInstance] setSortOrder:(FSNInfoType)[sender tag] forDirectory:dir];
+  if (dir == nil) {
+    return;
+  }
+  [[FSNodeRep sharedInstance] setSortOrder:(FSNInfoType)[sender tag] forDirectory:dir];
+  /* Icons keep the places they were given, so a new order alone would not
+   * move them: Sort By keeps them arranged by that key, as Finder's Keep
+   * Arranged By does.  The viewer stores the arrangement with the folder's
+   * other view options. */
+  if ([view isKindOfClass:[FSNIconsView class]]) {
+    [view setArrangement:GWArrangementForSortType([sender tag])];
   }
 }
 
