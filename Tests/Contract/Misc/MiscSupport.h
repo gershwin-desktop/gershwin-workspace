@@ -247,10 +247,18 @@ static inline NSData *MSMakePNG(int w, int h)
 
 /* Process id of the application under test: a process called Workspace
  * owned by the user this test runs as.  0 when none is found. */
+/* The process of the application under test, named by run-contract.sh
+ * (the old and the new application differ). */
 static inline int MSAppPid(void)
 {
   NSArray *procs = [[NSFileManager defaultManager] contentsOfDirectoryAtPath: @"/proc" error: NULL];
+  NSString *name = [[[NSProcessInfo processInfo] environment] objectForKey: @"WTP_APP_NAME"];
   NSUInteger i;
+
+  if ([name length] == 0)
+    {
+      name = @"Workspace";
+    }
 
   for (i = 0; i < [procs count]; i++)
     {
@@ -266,7 +274,7 @@ static inline int MSAppPid(void)
                                        encoding: NSUTF8StringEncoding
                                           error: NULL];
       comm = [comm stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-      if (comm != nil && [comm isEqualToString: @"Workspace"]
+      if (comm != nil && [comm isEqualToString: name]
           && stat([[@"/proc/" stringByAppendingString: pid] fileSystemRepresentation], &st) == 0
           && st.st_uid == getuid())
         {

@@ -340,9 +340,14 @@ static inline NSString *ShX(NSString *args)
 /* Pid of the application under test: the owner of the Distributed Objects
  * name is not exposed, so look for the process of the session user that
  * has the Workspace binary name. */
+/* The process of the application under test: run-contract.sh names its
+ * executable, which differs between the old and the new application. */
 static inline NSString *ShAppPid(void)
 {
-  NSString *p = ShSh(@"pgrep -u $(id -u) -x Workspace | head -n 1", NULL);
+  NSString *name = [[[NSProcessInfo processInfo] environment] objectForKey: @"WTP_APP_NAME"];
+  NSString *p = ShSh([NSString stringWithFormat: @"pgrep -u $(id -u) -x %@ | head -n 1",
+                                                 [name length] > 0 ? name : @"Workspace"],
+                     NULL);
 
   return [p stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }

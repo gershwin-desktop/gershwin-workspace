@@ -192,7 +192,7 @@ for suite in $suites; do
   fi
   status=0
   (cd "$work/Tests" &&
-    WTP_APP=$app WTP_DISPLAY=$DISPLAY WTP_USER=$user WTP_HOME=$home \
+    WTP_APP=$app WTP_APP_NAME=$(basename "$ws") WTP_DISPLAY=$DISPLAY WTP_USER=$user WTP_HOME=$home \
       gnustep-tests --sequential "$suite") >"$logs/$name.out" 2>&1 || status=$?
   for f in tests.log tests.sum; do
     cp "$work/Tests/$f" "$logs/$name-$f" 2>/dev/null
