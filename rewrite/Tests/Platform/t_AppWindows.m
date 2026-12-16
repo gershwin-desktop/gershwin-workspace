@@ -139,6 +139,24 @@ int main(void)
     }
     END_SET("process table (S-PLAT-507)")
 
+    START_SET("running process (S-PLAT-506)")
+    {
+      /* NSTask reaps every child of the process, so one that exits never
+       * lingers as a zombie that kill(pid, 0) would still find. */
+      NSTask *task = Sleeper(@"0.1");
+      int pid = [task processIdentifier];
+
+      PASS([GWProcessTree processIsRunning:getpid()], "this process is running");
+      PASS([GWProcessTree processIsRunning:pid], "a started child is running");
+      PASS(![GWProcessTree processIsRunning:0], "no process 0 is reported");
+      RunFor(5.0, ^BOOL {
+        return ![GWProcessTree processIsRunning:pid];
+      });
+      PASS(![GWProcessTree processIsRunning:pid], "a child that exited has ended");
+      [task waitUntilExit];
+    }
+    END_SET("running process (S-PLAT-506)")
+
     START_SET("process exit (S-PLAT-506)")
     {
       __block int fired = 0;

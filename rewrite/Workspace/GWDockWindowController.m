@@ -10,7 +10,6 @@
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
 
-#include <errno.h>
 #include <signal.h>
 #include <unistd.h>
 
@@ -46,23 +45,6 @@ static NSString *const SingleClickKey = @"singleclicklaunch";
 static NSString *const StyleKey = @"dockstyle";
 static NSString *const ApplicationsKey = @"applications";
 static NSString *const FoldersKey = @"folders";
-
-/* Whether pid is a live process and not a zombie waiting to be reaped. */
-static BOOL ProcessIsAlive(int pid)
-{
-  if (pid <= 0 || (kill(pid, 0) != 0 && errno == ESRCH)) {
-    return NO;
-  }
-  NSString *stat =
-      [NSString stringWithContentsOfFile:[NSString stringWithFormat:@"/proc/%d/stat", pid]
-                                encoding:NSUTF8StringEncoding
-                                   error:NULL];
-  NSRange close = [stat rangeOfString:@")" options:NSBackwardsSearch];
-  if (close.location != NSNotFound && close.location + 2 < [stat length]) {
-    return [stat characterAtIndex:close.location + 2] != 'Z';
-  }
-  return YES;
-}
 
 static BOOL IsApplicationPath(NSString *path)
 {
@@ -651,7 +633,7 @@ static BOOL IsPlainFolder(NSString *path)
     if (tile.kind != GWDockTileApplication) {
       continue;
     }
-    if (tile.launchState == GWLaunchStateRunning && tile.pid > 0 && !ProcessIsAlive(tile.pid)) {
+    if (tile.launchState == GWLaunchStateRunning && tile.pid > 0 && ![GWProcessTree processIsRunning:tile.pid]) {
       [self applicationEnded:tile];
     }
     else if (tile.launchState == GWLaunchStateLaunching &&

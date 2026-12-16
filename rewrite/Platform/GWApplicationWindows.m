@@ -9,7 +9,6 @@
 #import <AppKit/NSApplication.h> /* the modal run loop modes */
 
 #include <errno.h>
-#include <signal.h>
 #include <unistd.h>
 
 #if defined(__linux__)
@@ -250,7 +249,7 @@ static NSMutableDictionary *activeWatches; /* pid -> watch, main thread only */
 #if defined(_WIN32)
   return _process == NULL || WaitForSingleObject(_process, 0) == WAIT_OBJECT_0;
 #else
-  return kill(_pid, 0) != 0 && errno == ESRCH;
+  return ![GWProcessTree processIsRunning:_pid];
 #endif
 }
 

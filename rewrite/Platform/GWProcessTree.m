@@ -18,6 +18,10 @@
 #include <sys/sysctl.h>
 #endif
 #include <errno.h>
+#include <signal.h>
+#if defined(_WIN32)
+#include <windows.h>
+#endif
 #include <stdlib.h>
 
 @implementation GWProcessTree {
@@ -125,6 +129,24 @@ static NSDictionary *readParents(void)
   return @{};
 }
 #endif
+
++ (BOOL)processIsRunning:(int)pid
+{
+  if (pid <= 0) {
+    return NO;
+  }
+#if defined(_WIN32)
+  HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid);
+  BOOL running = process != NULL && WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+  if (process != NULL) {
+    CloseHandle(process);
+  }
+  return running;
+#else
+  /* EPERM: the process exists but belongs to another user. */
+  return kill(pid, 0) == 0 || errno != ESRCH;
+#endif
+}
 
 + (GWProcessTree *)currentTree
 {
