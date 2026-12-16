@@ -1,0 +1,1110 @@
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- Copyright (c) 2026 Simon Peter -->
+
+# Behaviour spec: search, Look Inside and previews, preferences
+
+Status: draft 1 for review by the lead, 2026-12-16.  Written clean room
+(PLAN section 3): prose only, no code, no identifiers of the inherited
+implementation.  Public AppKit and GNUstep names, documented 10.4-10.6 API
+names, the freedesktop thumbnail names, defaults keys, on-disk format keys and
+DO or notification names are used where they are the contract.
+
+Scope (PLAN section 7.1 rows "Search", "Look Inside", "Preferences + View
+options + Dialogs", "Thumbnailer + History"; section 7.2 rows "Search" and
+"Previews and thumbnails"): three areas, one section each.
+
+1. Search: the find bar and search field of a viewer window, criteria rows,
+   scopes, the result list, saved searches (smart folders), and the client
+   side of the metadata index.  The index itself (GWMetadata) stays outside
+   the rewrite (PLAN decision 1) and is reached through the interface it has
+   today.
+2. Look Inside and previews: the preview panel, the preview pane and column,
+   preview generators per type, thumbnails and their on-disk store.
+3. Preferences: the preferences window and its panes, the View Options panel
+   and how both are generated from setting descriptions, history, default
+   applications and editor.
+
+The typed Settings object, its change notices and the table of keys with
+their defaults belong to the Core spec (S-CORE-101 to 110, section 3.3); this
+spec says what each setting does for these areas and refers to those rules.
+The folder store records behind View Options (`icvp`, `lsvp`, `vstl`) belong
+to the Metadata and Views specs (S-VIEW-308).  The Info window, its "Open
+with" choice and its comments belong to the Inspector spec.  The progress
+window and confirmation dialogs belong to the Operations spec.
+
+Conventions.  Rule ids are S-SRCH-NNN, S-LOOK-NNN and S-PREF-NNN.  The
+hundreds digit names the sub-area inside each section (listed at its head).
+Each rule ends with its source cards and its test.  Tests are paths below
+`Tests/Contract/`; "missing" means no contract test exists yet.  "Finder"
+means Finder 10.6.8, the oracle of `Documentation/FEATURES.md`; "E<n>" cites
+`Documentation/interop/evidence.md`.  "Old app" means the inherited
+application.  Lengths are points unless stated.  "Decided" marks a choice
+taken on 2026-12-16.
+
+---
+
+## 1. Search
+
+Purpose.  Let the user find items by name, contents or attributes below one
+folder or on the whole computer, see them as a list in an ordinary folder
+window, act on them like on any items, and keep a search as a smart folder
+that other file managers can read.  A search is a view of a query, never a
+folder: nothing is created on disk until the user saves it.
+
+Sub-areas: 00x entering and leaving, 01x the bar and its rows, 1xx
+criteria, 2xx running, 4xx results, 5xx saved searches, 6xx the client
+interface.
+
+### 1.1 Entering and leaving a search
+
+- **S-SRCH-001** Three things start a search in a folder window: File > Find
+  (Command-F), typing in the toolbar's search field, and choosing one of the
+  searches the sidebar lists under "Search For" or a saved search.  Find
+  turns the window into a search of the folder it shows, shows the bar of
+  S-SRCH-010 and puts the focus in the toolbar search field.  The window
+  title becomes "Searching" followed by the folder's name in curly quotes,
+  or "Searching This Computer".  Cards: none (behaviour read from the old
+  app).  Test: Items/t_Search.m (title prefix "Searching").
+- **S-SRCH-002** The window keeps its place, size and toolbar while it
+  searches.  The folder it showed before is remembered with its view type.
+  Leaving the search returns to that folder and that view type, with the
+  selection cleared and the search field emptied.  Leaving happens when the
+  user empties the search field of a plain text search, uses Back, goes to
+  another folder, or closes the bar by choosing a place in the sidebar.  A
+  search with criteria rows or one opened from a saved search keeps
+  searching when the field is emptied; Back leaves it.  Cards: none.  Test:
+  missing.
+- **S-SRCH-003** The window's history treats a search as one step: Back from
+  a search shows the folder the window showed before, and Forward is not
+  offered into the search.  Cards: none.  Test: missing.
+- **S-SRCH-004** The text of the search field is read from the field itself
+  on every change, never from a value the field's cell passes along, which
+  can lag behind what is being typed.  Cards: Q-C-0125.  Test: missing
+  (Items/t_Search.m types keys into the field and indirectly depends on it).
+- **S-SRCH-005** A search never makes the folder it started from the shown
+  folder of the window for sidebar purposes: no place is highlighted while
+  results show, and saved searches never highlight a place.  Cards:
+  Q-C-0117.  Test: missing (Viewers/WTP-NEEDS.md).
+- **S-SRCH-006** While a search is shown the window accepts no drops into the
+  list; the status line shows the result count, not the folder's item count.
+  Selection, Get Info, Look Inside, Open and Move to Trash work on results as
+  on any items.  Cards: none.  Test: missing.
+- **S-SRCH-007** A saved search (smart folder) is opened by double-click or
+  from the sidebar.  If its window is already open it comes to the front;
+  otherwise it opens a window over the folder it searches, showing the
+  results of its stored query (S-SRCH-507).  The window title is the file's
+  name without its extension.  Cards: Q-B-0244.  Test: missing
+  (Viewers/WTP-NEEDS.md, needs a fixture).
+
+### 1.2 The bar, scope and rows
+
+- **S-SRCH-010** The bar sits above the result list and holds: the label
+  "Search:", the scope control, the match control, a row for each criterion,
+  a progress indicator, the result count, Stop, Save and the add button.  The
+  bar is as tall as its rows and the window re-lays itself out when rows are
+  added or removed.  Cards: none.  Test: missing.
+- **S-SRCH-011** The scope control has two segments: "This Computer" and the
+  folder the search started in, shown by its display name in curly quotes.
+  Changing it restarts the search at once and updates the window title.  The
+  folder is kept while the computer scope is chosen, so switching back finds
+  it again.  Cards: none.  Test: missing.
+- **S-SRCH-012** The match control has two segments, shown in this order:
+  "Contents" and "File Name".  The text typed in the search field is matched
+  against the chosen one.  Decided: the default is File Name, because a
+  contents search needs the index of GWMetadata, which is optional; Finder
+  defaults to Contents.  Note: the visible order of the segments and the
+  stored match values differ and the mapping between them must be one named
+  table with a test; the old app got it right only by a comment.  Cards:
+  Q-C-0170.  Test: missing (the old unit test pins the mapping).
+- **S-SRCH-013** The criteria rows come from the table of S-SRCH-100.  Each
+  row has a pop-up to choose the criterion, the controls of that criterion,
+  and a remove button; the first row shows the add button as well.  A new row
+  uses the first criterion not yet used, in the order of S-SRCH-101.  Each
+  criterion can be used by one row only.  The add button is disabled when all
+  criteria are in use.  Removing the last row leaves the scope row alone.
+  Cards: Q-C-0169.  Test: missing (old unit test pins the order).
+- **S-SRCH-014** A row whose criterion has nothing to search for yet (an
+  empty text) is left out of the query, so a freshly added row does not
+  change the results.  Changing any control of a row restarts the search
+  after the pause of S-SRCH-201.  Cards: Q-C-0171.  Test: missing.
+- **S-SRCH-015** The bar shows a spinning indicator and enables Stop while the
+  search runs; Stop ends the search and keeps the results found so far.  The
+  count reads "1 item" or "N items" and is updated as results arrive.  Save
+  is enabled only when a saved search can hold the query (S-SRCH-503).  Cards:
+  none.  Test: missing.
+- **S-SRCH-016** The criteria of a row are shown in the language of the user;
+  stored values are never labels.  The permission choices are stored under
+  stable numbers (S-SRCH-115) and the kind choices under stable kind ids
+  (S-SRCH-110), so a saved search written in one language or on one system
+  reads right on another.  Cards: Q-C-0182.  Test: missing.
+
+### 1.3 Criteria
+
+A criterion is a row of data: a name, the attribute it reads, the operators
+it offers, the shape of its value (text, number with unit, date, choice from
+a list) and the value it is stored as.  The bar, the matcher in the search
+helper, the index query and the saved-search conversion are all driven by
+this one table; there is no per-criterion code for building rows, which is
+how the old 5.8k lines shrink (PLAN 7.1).  A criterion that exists for one
+back end only is marked in the table.
+
+- **S-SRCH-100** The criteria are: Kind, Date modified, Date created, Name,
+  Size, Contents, Label, Tags, Owner, Permissions, Annotations (Finder
+  comment) and Attribute (any attribute the index offers).  Cards: Q-C-0169.
+  Test: missing.
+- **S-SRCH-101** Rows are offered in this order: the kinds of criterion the
+  search field cannot express first (Kind, then the two dates), then the rest
+  in the order above.  Cards: Q-C-0169.  Test: missing.
+- **S-SRCH-102** Name offers: contains, does not contain, starts with, ends
+  with, is.  Matching is case insensitive.  The search field's File Name text
+  is the same criterion, "contains".  A name row replaces the field's own text
+  criterion, because one criterion can be asked only once.  Cards: none.
+  Test: Items/t_Search.m (contains).
+- **S-SRCH-103** Contents offers "includes" with a text.  It reads the file;
+  see S-SRCH-210 for when the index answers instead.  The search field's
+  Contents text is the same criterion.  Cards: Q-C-0174.  Test: missing.
+- **S-SRCH-110** Kind offers "is" and "is not" with: plain file, folder, tool
+  (any executable regular file), symbolic link, application, image, movie,
+  music, document.  The groups of file name extensions behind image, movie,
+  music and document are data, compared without case; an extension in no
+  group is a plain file.  The stored value is the position-independent kind
+  id, not the pop-up index.  Cards: Q-C-0169.  Test: missing.
+- **S-SRCH-111** Date modified and Date created offer: is today, is within
+  (the last day, 2 days, 3 days, week, 2 weeks, 3 weeks, month, 2 months, 3
+  months, 6 months), is before, is after, is exactly, each with a date field
+  for the last three.  Dates are calendar days in the local time zone.  A
+  stored relative date ("today", "yesterday", "N days ago") is kept relative
+  and resolved when the search runs (S-SRCH-230).  Cards: Q-C-0176.  Test:
+  missing.
+- **S-SRCH-112** Size offers: greater than, less than, with a number and a
+  unit.  Comparison is in whole kilobytes (1024 bytes), as the smart folder
+  format needs.  Decided: the unit pop-up also offers MB and GB; the stored
+  value is bytes.  Cards: none.  Test: missing.
+- **S-SRCH-113** Label offers "is" and "is not" with None, Red, Orange,
+  Yellow, Green, Blue, Purple, Grey.  Tags offers "is" and "contains" with a
+  text, and no "is not": a file with several tags would match "is not" through
+  another tag.  Labels and tags are read from the file's metadata afresh for
+  each file in every search; no cache is shared between searches, because a
+  cached label would hide a change made since the last search.  Cards:
+  Q-C-0181, Q-C-0184.  Test: none under Contract (the old tests pin both).
+- **S-SRCH-114** Owner offers "is" and "is not" with an account name;
+  matching compares the file's owner account name.  It is a criterion of the
+  walker only (S-SRCH-210).  Cards: none.  Test: missing.
+- **S-SRCH-115** Permissions offers: is world-writable, is setuid or setgid,
+  is executable by everyone, has file flags set, has an extended ACL.  The
+  choices offered depend on the system (a system without file flags or ACLs
+  does not list them), so each is stored under a stable number and a saved
+  search that uses a choice the system lacks never matches.  The mode is read
+  from the item itself, never from its target: a link's own mode is always
+  rwx for all and following it would report the target's permissions under
+  the link's name.  Cards: Q-C-0182, Q-C-0183.  Test: missing (the old tests
+  pin both).
+- **S-SRCH-116** Annotations offers: contains one of, contains all of, with
+  exactly, without one of, each with a list of words separated by spaces, and
+  searches the Finder comment of the item.  It is a criterion of the walker
+  only, since the comment is read from the metadata store of the item.  Cards:
+  none.  Test: missing.
+- **S-SRCH-117** Attribute lists the attributes the index offers (sorted by
+  their display names), with operators matching their type: numbers offer is,
+  less than, greater than; text offers contains, is, starts with, ends with.
+  It is a criterion of the index only (S-SRCH-210).  Without an index the
+  Attribute criterion is not offered.  Cards: Q-C-0174.  Test: missing.
+- **S-SRCH-118** Criteria are plain data records in the saved form: a module
+  name, and a dictionary of "how", "what" and criterion-specific keys.  The
+  names are stable user data (they appear in the old `lsfolders_paths` and
+  live-search files) and the Settings spec lists them as literals.  Cards:
+  Q-C-0180 (design-away: one data table replaces one loadable module per
+  criterion; the creation and modification dates are one row definition with
+  two attributes).  Test: missing.
+
+### 1.4 Running a search
+
+- **S-SRCH-200** The search starts when the query has something to look for:
+  a non-empty field text or at least one non-empty row.  A query with nothing
+  to look for shows an empty list, never every file.  Cards: none.  Test:
+  missing.
+- **S-SRCH-201** Typing in the search field, and editing a text in a row,
+  waits for a pause of 0.4 seconds before a search starts; each new key
+  restarts the wait, and one search runs for the final text.  Choosing a scope,
+  a match or a criterion starts the search at once (after any pending
+  typing).  Starting a search stops one that runs, drops its results and
+  clears the list first.  Cards: Q-C-0171.  Test: Items/t_Search.m
+  (150 ms after a key nothing is searched; each key restarts the pause; one
+  search for the final text finds its matches).
+- **S-SRCH-202** The walk of the disk runs in a separate helper process named
+  `searchtool`, so a long search never stalls a window or the Dock.  The
+  helper reports found paths in batches, which the application adds to the
+  list on the main thread (S-SRCH-400).  The application answers events
+  within a second while a walk of a large tree runs.  The helper exits when
+  the application that asked for the search is gone, when it is told to stop,
+  and when its search ends; stopping does not wait for the walk to reach the
+  next directory.  The process name is part of the contract because the test
+  looks for it.  Cards: Q-C-0173, Q-A-0318.  Test: Items/t_Search.m (a search
+  of /usr shows a `searchtool` process and the application answers while it
+  runs).
+- **S-SRCH-203** If the helper does not announce itself within a few seconds
+  the search ends and the bar stops spinning; the user can search again.
+  Cards: none.  Test: missing.
+- **S-SRCH-210** Which back end runs.  The index answers a search when (a) it
+  has a contents criterion and every searched folder is covered by the user's
+  index, or (b) it has an Attribute criterion, in which case the folders the
+  index covers are searched and the walker is never used.  Every criterion in
+  such a query must mean the same to the index and to the walker, otherwise
+  the walker is used (a).  In all other cases the walker answers.  Reading
+  every file is what makes a contents search slow; the index already holds the
+  words of documents that only an extractor can read.  The result list looks
+  the same whichever answered.  Cards: Q-C-0174.  Test: missing
+  (Items/WTP-NEEDS.md lists "search scope and index choice").
+- **S-SRCH-211** Within the walker, the criteria run cheapest first: those
+  that need only the directory listing (name, kind, size, dates, owner,
+  permissions, from one lstat), then those that consult the metadata store
+  (label, tags, annotations), then those that read the file (contents).  A
+  file that fails a cheaper test is never opened.  A symbolic
+  link counts as a symbolic link for Kind and its permissions are its own.  Cards: Q-A-0320.  Test: missing.
+- **S-SRCH-212** A walk of the whole computer does not enter the kernel's
+  process, device, run-time and system views (on Linux `/proc`, `/dev`,
+  `/run`, `/sys`); some of them never end and none holds user files.  The
+  list is data in the query, not code in the walker.  A walk of a folder
+  inside such a path does enter it, since the user asked for it.  Cards:
+  Q-C-0175, Q-A-0319.  Test: missing.
+- **S-SRCH-213** A contents search reads each candidate file in chunks of
+  64 KiB; it is case insensitive.  Cards: none.  Test: missing.
+- **S-SRCH-220** Names that are internal metadata (the Finder store
+  `.DS_Store`, companion files beginning "._", and the other names of
+  S-CORE-006) are never results, so the list and the count agree.  The
+  folders that hold them are searched like any other.  Cards: Q-C-0172.  Test:
+  Items/t_Search.m (a companion file and a store file are left out).
+- **S-SRCH-230** Dates in the query are turned into calendar days when the
+  search runs, so a saved "today" means the day it is run on; "is today"
+  covers from the start of the day to now; a count of days before is
+  calculated on the calendar, so a day with a daylight saving shift is still
+  one day.  Cards: Q-C-0176.  Test: missing.
+- **S-SRCH-231** Results are a snapshot.  The search does not watch the
+  disk for new matches.  Files that the user moves, renames or deletes
+  afterwards leave the list when the window next reloads (on any file system
+  event for the searched folders) and the count follows; nothing else changes
+  the list.  Cards: Q-C-0064.  Test: missing.
+- **S-SRCH-232** Files created or changed while the walk is still running are
+  reported if the walker reaches them after the change; no promise is made
+  for files already passed.  Cards: none.  Test: missing.
+
+### 1.5 Results
+
+- **S-SRCH-400** Results appear as they arrive, in the order found, in the
+  window's list layout.  Decided (Finder 10.6): the list has the columns of
+  the list view and one more, "Where", the display path of the folder that
+  holds the item, so two items with the same name can be told apart; the user
+  can sort by any column and the sort applies to the results found so far and
+  to those that follow.  Results are not shown as icons or columns in the
+  first release (decided in section 5).  Cards: none.  Test: missing.
+- **S-SRCH-401** Paths already in the list are not added twice.  Adding is
+  batched so that thousands of results do not redraw the list for each one.
+  Cards: none.  Test: missing.
+- **S-SRCH-402** An item in the list is opened, selected, renamed, copied,
+  dragged out and moved to the Trash like any other.  Dragging items into the
+  list is refused; a list of results is not a folder.  Cards: none.  Test:
+  missing.
+- **S-SRCH-403** The sort order of a search window is its own: a search never
+  changes the folder's stored sort or columns, which return when the folder is
+  shown again.  Cards: none.  Test: missing.
+
+### 1.6 Saved searches (smart folders)
+
+A saved search is an XML property list with the extension `.savedSearch`,
+the format other file managers read and write (assertions in
+`Documentation/interop/assertions-smart.md`).  The save format follows what
+the old app writes and what the oracle accepts.
+
+- **S-SRCH-500** Save asks for a name and a place.  The default place is the
+  user's Library folder "Saved Searches"; the panel also offers "Add to
+  sidebar".  The file is written as an XML property list with the keys the
+  oracle needs: a format version of 1, the raw query, the raw query
+  dictionary with its search scopes, and the search criteria dictionary,
+  which Finder requires (a file without it crashes Finder 10.6.8; E36).  Cards:
+  Q-C-0177.  Test: missing (the old fixture tests pin the bytes).
+- **S-SRCH-501** A file whose format version is higher than the one this
+  application writes is refused with a message and never guessed.  Cards:
+  Q-C-0177.  Test: missing.
+- **S-SRCH-502** The scope of a saved search is the computer (the search
+  scope key for the whole computer or its indexed part), the home folder, or
+  an absolute folder path.  A network scope and any other value are reported
+  as not supported.  Cards: none.  Test: missing.
+- **S-SRCH-503** Only a query whose every criterion has the same meaning in a
+  search window and in the saved form can be saved or shown.  A criterion that
+  cannot be written (owner, annotations, kinds other than folder,
+  application, image, movie, music and document, a search of one folder level
+  only, text with wildcards that would change its meaning) makes Save fail
+  with a message that names the criterion; and a smart folder with a term the
+  bar cannot show is reported with its reason when opened, never run with the
+  term left out, because that would find other files than the file says.
+  Cards: Q-C-0178, Q-C-0185.  Test: missing (the old tests pin the
+  conversion).
+- **S-SRCH-504** The queries convert both ways.  The name criterion saves as
+  a case-insensitive comparison on the file name, the size as a byte
+  comparison, dates as relative or absolute times, tags and labels as their
+  attributes, content as a text-content comparison and kind as a content type
+  tree comparison.  A name or content row that the search field can show
+  becomes the field's text again when the file is opened.  Cards: Q-C-0185.
+  Test: missing.
+- **S-SRCH-505** Smart folders can be listed in the sidebar.  The list is
+  kept in the defaults key `SidebarSmartFolders` as paths, in order; a path
+  whose file has gone is not listed; adding or removing one posts a change
+  notice and the sidebar updates.  The sidebar also lists six built-in
+  searches under "Search For": Today, Yesterday, Past Week, All Images, All
+  Movies and All Documents; they look through the user's home folder, since a
+  walk of the whole disk is slow and the files people mean by these are
+  theirs.  Cards: Q-C-0117.  Test: missing.
+- **S-SRCH-506** Live search folders (`.lsf`) written by earlier versions are
+  converted once to saved searches in the Saved Searches folder, and the
+  sidebar lists the saved searches as it listed those (the old list is in the
+  defaults key `lsfolders_paths`).  A live search folder that a saved search
+  cannot hold is left as it is and still opens.  Cards: Q-C-0179.  Test:
+  missing.
+- **S-SRCH-507** Opening a saved search, and restarting after a file was saved,
+  runs the stored query again, resolving relative dates at that moment.
+  Cards: Q-C-0176.  Test: missing.
+
+### 1.7 The client interface (Quick shape: NSMetadataQuery)
+
+PLAN 7.2: the search UI and saved searches are independent of the index.
+
+- **S-SRCH-600** The search code talks to a query object with the documented
+  shape of `NSMetadataQuery` (10.4-10.6): a predicate, search scopes
+  (`NSMetadataQueryUserHomeScope`, `NSMetadataQueryLocalComputerScope`,
+  `NSMetadataQueryNetworkScope`, or an array of folder paths), sort
+  descriptors, `startQuery`, `stopQuery`, `isStarted`, `isGathering`,
+  `isStopped`, `resultCount`, `resultAtIndex:`, `results`,
+  `disableUpdates` and `enableUpdates`, the notifications
+  `NSMetadataQueryDidStartGatheringNotification`,
+  `NSMetadataQueryGatheringProgressNotification`,
+  `NSMetadataQueryDidFinishGatheringNotification` and
+  `NSMetadataQueryDidUpdateNotification`, and result items with the documented
+  attribute keys (`NSMetadataItemPathKey`, `NSMetadataItemFSNameKey`,
+  `NSMetadataItemDisplayNameKey`, `NSMetadataItemFSSizeKey`,
+  `NSMetadataItemFSContentChangeDateKey`, `NSMetadataItemFSCreationDateKey`,
+  `NSMetadataItemContentTypeTreeKey`, and the `kMDItem` names of the Finder
+  comment, text content and label).  The real class is used when GNUstep base
+  provides one that gathers, updates and sorts as documented; otherwise the
+  shape is implemented in the rewrite's own framework with the same names.
+  Which one is used is decided by a spike (open question 1).  Cards: none.
+  Test: missing.
+- **S-SRCH-601** The criteria table of S-SRCH-100 converts into an
+  `NSPredicate` with the documented metadata query comparison forms, and a
+  query is both the thing the bar edits and the thing a smart folder stores.
+  A back end (the walker, the index) is a source behind the query object; the
+  window knows nothing of which answers (S-SRCH-210).  Cards: Q-C-0174.  Test:
+  missing.
+- **S-SRCH-602** The query object delivers results in batches on the main
+  thread and posts the gathering notifications; the window listens to them
+  and nothing else.  A query that is stopped posts no further result notices.
+  Cards: Q-C-0173.  Test: Items/t_Search.m (the window stays responsive).
+
+### 1.8 Design notes (Search)
+
+- One query model (scope, text, match, rows) is shared by the bar, the run
+  controller and the saved-search writer.  Old code kept three views of it.
+- One criteria table replaces 12 loadable bundles; their size, name and kind
+  logic becomes table entries and a few matcher functions.  Budget: 2.5k
+  lines in PLAN 7.1.
+- The helper process stays: a separate process is the only way to stop a
+  walk that blocks inside the kernel (a hung network mount) without hanging
+  Workspace.  Its protocol (find paths in, found paths out in batches, stop)
+  is small and is not the old protocol; no connection name of the old app is
+  kept.
+- The sidebar, toolbar and window chrome around the bar belong to the Views
+  spec (S-VIEW-309, 311, 312).
+
+---
+
+## 2. Look Inside and previews
+
+Purpose.  Show what an item contains without opening it: a panel the Space
+bar opens over the selection, a preview pane and a preview column inside the
+viewer, picture thumbnails in icons, and the store that keeps the expensive
+ones.  The shape follows Quick Look (10.5, 10.6): a panel with a data source
+and delegate, and generators per type; the visuals follow what Finder's
+space bar preview does.  Wording and artwork not found in Finder are our own
+(tag [G] in `Documentation/interop/assertions-lookinside.md`).
+
+Sub-areas: 0xx the panel (open, close, keys), 1xx preview content per type,
+2xx the preview pane and the preview column, 3xx the generator model, 4xx
+thumbnails and their store.
+
+### 2.1 The panel
+
+- **S-LOOK-001** Space, File > Look Inside (Command-Y) and the toolbar button
+  toggle the panel.  One rule decides: closing always wins, from the panel or
+  from any folder window or the Desktop, whatever is selected now; an empty
+  selection with nothing open does nothing.  The same rule serves folder
+  windows and the Desktop.  Cards: Q-C-0199.  Test: missing (old headless unit
+  test pins the rule).
+- **S-LOOK-002** Option-Space opens the panel straight into full screen; with
+  the panel open it switches full screen on and off.  Any other modifier with
+  Space is not ours.  Command-Space is not ours either.  On a desktop where
+  the menu process grabs Option-Space, the Full Screen button and the menu
+  command are the way to it.  Cards: Q-C-0206.  Test: missing.
+- **S-LOOK-003** Full screen asks the window manager (the standard full
+  screen state), so title bar, menu bar and Dock step aside; it never moves
+  the window above them by raising its level.  There is no animation into
+  full screen.  Cards: Q-C-0206.  Test: missing.
+- **S-LOOK-004** The panel is an ordinary titled, closable and resizable
+  window, not a borderless one, titled with the shown item's name, so the
+  window manager plays its birth and close animations from and to the item's
+  icon exactly as for a folder window, requested through the same window
+  property.  Cards: Q-C-0205 (isolate-external, WindowManager draft W4).  Test:
+  missing.
+- **S-LOOK-005** An open panel follows the selection of the window it was
+  opened from, and also a selection made in another folder window or on the
+  Desktop: a click on another item, an arrow key or a rubber-band changes
+  what the panel shows.  A selection that becomes empty keeps the last
+  preview; a closed panel stays closed.  A folder window whose own folder is
+  its selection (a click on empty space) is "nothing selected", not a request
+  to look inside the folder.  Cards: Q-C-0200, Q-C-0202.  Test:
+  Items/t_LookInside.m (the panel opens titled with the item; follows moves).
+- **S-LOOK-006** Arrow keys typed in the panel with one item shown go to the
+  source window's view, which moves its own selection; the panel then follows
+  it.  The new selection is read from whichever accessor the source window
+  answers, because the Desktop does not report its selection the way folder
+  windows do.  With several items shown the arrow keys step through them
+  instead.  Cards: Q-C-0207.  Test: Items/t_LookInside.m (folder window and
+  Desktop).
+- **S-LOOK-007** With several items the control strip shows Previous and Next,
+  "n of m", and "All Items".  Stepping wraps around at both ends.  Up and Left
+  go back, Down and Right forward.  Command-Return, and Return while the
+  overview is up, toggles the overview of all items: a grid in reading order,
+  square cells no larger than 256, centered, where a click on a cell picks
+  that item and a click on a gap picks nothing.  The right of the strip
+  always shows "Full Screen" (or "Exit Full Screen") and "Open with" followed
+  by the application's name.  Cards: none.  Test: missing (old headless tests
+  pin the key map and the grid).
+- **S-LOOK-008** Escape closes the panel, also from the overview.  Command-O
+  and Command-Down open the item with its application and close the panel;
+  Command-Down is the chord a folder window uses to open an item, so the
+  panel never swallows it.  Cards: Q-C-0204.  Test: missing.
+- **S-LOOK-009** The panel opens at 80 percent of the usable screen area,
+  centered, and comes back at the size it had when it was last closed (the
+  stored size is in the defaults key `GWLookInsideFrameSize`), cut to the
+  usable area, never below 420 by 300, and centered; a full-screen size is
+  not remembered.  At a scale factor other than 1.0 the window is created
+  with its content size divided by the scale factor while the origin is
+  left alone; a value in device pixels is not treated as points.  Cards:
+  Q-C-0203 (isolate-external, libs-gui draft G1).  Test: missing (old headless
+  tests pin the geometry).
+- **S-LOOK-010** Closing the panel stops all its background work (a folder
+  size sum, page rendering, a playing sound) and releases its views.  Cards:
+  Q-C-0208.  Test: missing.
+
+### 2.2 Preview content per type
+
+The type of an item is decided in this order: nothing at that path; rich text
+by extension (rtf, rtfd; an rtfd is a directory but one document); folder (a
+package or application bundle counts as one item and gets the generic
+treatment); PDF by extension; image by an extension the system can decode;
+audio and video by extension lists; any other file by its first bytes: text if
+the sample has no zero byte and is valid UTF-8 allowing for a character cut
+off at the end; everything else generic.
+
+- **S-LOOK-100** Image: shown at its own size, scaled down only to fit, so a
+  small picture stays sharp.  Cards: none.  Test: missing.
+- **S-LOOK-101** Plain text: the first 512 KiB, read-only, in a scrolling text
+  view.  A file that is not valid UTF-8 is shown as Latin-1 text when it
+  decodes as such; a read that ends inside a multi-byte character drops up to
+  three trailing bytes.  A text with no content shows an empty page, not the
+  icon.  Cards: none.  Test: missing.
+- **S-LOOK-102** Rich text (rtf and rtfd): shown as rich text, read-only.
+  Cards: none.  Test: missing.
+- **S-LOOK-103** PDF: the first 20 pages shown one below the other, centered,
+  scaled down only when wider than the view, rendered by poppler's `pdftoppm`
+  when it is installed, in the background; the icon and facts layout shows
+  until the pages are there and remains when the tool is absent or fails.
+  The toolkit's image class reads no PDF, so the tool is an optional external
+  helper, never required.  Cards: Q-C-0210 (isolate-external, libs-gui draft
+  G6).  Test: missing.
+- **S-LOOK-104** Video: icon, facts and a poster frame (a representative
+  frame of the first ones, not the often black first frame) made by `ffmpeg`
+  when it is installed.  Play hands the file to the application that opens
+  it.  Without `ffmpeg` the preview is icon and facts.  The toolkit's movie
+  view is a stub and Workspace links no media library.  Cards: Q-C-0211
+  (isolate-external, libs-gui draft G6).  Test: missing.
+- **S-LOOK-105** Audio: icon, facts and, when the system can play the
+  format, a Play button; embedded cover art is used as the picture when the
+  file has some (S-LOOK-303).  Cards: none.  Test: missing.
+- **S-LOOK-106** Folder: icon, name, kind, item count ("3 items" with the
+  singular for one) and modified date; the size is added up on a worker
+  thread and appears when ready.  The count is of the items a folder window
+  shows, so dot files are not counted.  A result that arrives after the view
+  has moved on to another item is dropped.  Cards: Q-C-0208, Q-C-0214.  Test:
+  missing (the old headless tests pin the count and the stale result).
+- **S-LOOK-107** Everything else, empty files included: a large icon (at most
+  256 points, because drawn larger it only blurs) with name, kind, size and
+  modified date.  A missing item has no preview.  Cards: none.  Test:
+  missing.
+- **S-LOOK-108** The facts are: name, kind (the application's own kind
+  string), size as shown everywhere in the application (the size text rules of the Views spec),
+  and modified date.  They are localized and formatted; the size of a folder
+  is filled in later.  Cards: Q-A-0226.  Test: missing.
+- **S-LOOK-109** A preview text view has a minimum height equal to the
+  height of its scroll area, because at its defaults it grows to its container
+  and paints outside the clip view.  This is a toolkit workaround kept in one
+  place with its card id.  Cards: Q-C-0212 (isolate-external, libs-gui draft
+  G5).  Test: missing.
+- **S-LOOK-110** A preview is laid out again on every size change of its
+  view (window resize, full screen, pane width).  Cards: Q-C-0213.  Test:
+  missing.
+- **S-LOOK-111** Showing a preview can never break selection or opening: an
+  error while building one is logged and shows the generic preview.  Cards:
+  Q-C-0081.  Test: missing.
+
+### 2.3 The preview pane and the preview column
+
+- **S-LOOK-200** View > Show Preview shows a pane of fixed width (288) on the
+  right of the content of a folder window in any view type, with the preview of
+  the selected item (the same preview as the panel, with its facts and a "More
+  Info..." button that opens the Info window).  The window's content gives
+  up exactly that width and takes it back when the pane is hidden; the layout
+  is computed by the window's own layout, not by tiling views by hand.  The
+  pane shows nothing for a selection of several items and shows a count.
+  Cards: Q-C-0077 (design-away).  Test: Viewers WTP needs (frame of the pane
+  is layout detail).
+- **S-LOOK-201** Whether the preview pane shows is remembered separately for
+  icon, list and column views and stored in the defaults; switching view type
+  shows each type's own value.  Note: the old app shares one value between the
+  list and icon views, which is wrong.  Cards: Q-C-0074.  Test:
+  Viewers/t_ViewStateStore.m (`WTP_PASS_FIXED`).  See S-VIEW-215.
+- **S-LOOK-202** The preview column of the column view is the last column
+  after a single selected file (a selected folder gets its own column instead);
+  it shows the compact preview: the content picture for images, text, rich
+  text and PDF pages, and for every other item, including folders, audio and
+  video, the file's large icon.  Under the picture it lists name, kind, size,
+  created and modified dates.  A preview view is built for one frame and
+  never resized: a new frame asks the provider for a new view.  Cards:
+  Q-A-0213, Q-A-0214.  Test: missing.
+- **S-LOOK-203** In the compact style a text is drawn as the first page of a
+  document: upright, in the shape of a letter page, framed and shadowed, set
+  at a small size (9 points) and rendered at twice the size and shown at
+  half, because a text view drawn scaled down piles its glyphs.  The page fills
+  the picture area as far as the room allows, centered.  Cards: none.  Test:
+  missing.
+- **S-LOOK-204** Whatever takes long in a preview (page rendering, a poster
+  frame, a folder size) runs in the background; the icon and facts show until
+  the picture arrives, and a result for an item that is no longer shown is
+  dropped.  The
+  info contents of the Info window preview is rebuilt only when the item or
+  its contents changed.  Cards: Q-A-0084.  Test: missing.
+
+### 2.4 The generator model (Quick Look shape)
+
+PLAN 7.2: Look Inside and the thumbnailer share one plug-in model keyed by
+type.
+
+- **S-LOOK-300** The panel has the shape of `QLPreviewPanel` (10.6): a shared
+  panel, a data source answering the number of items and the item at an
+  index, a delegate that may veto, and `reloadData` after the selection
+  changes.  The data source is the folder window or the Desktop; the panel
+  itself knows no folder.  Preview items answer a path and a title.  Cards:
+  none.  Test: missing.
+- **S-LOOK-301** A generator is a small object registered for one or more
+  uniform type identifiers (the type system of the Core Services spec; image,
+  text, rich text, PDF, audio, video, folder, and the generic fallback).  A
+  generator makes a view for a preview in a given style (full or compact) and
+  a thumbnail image for a path and a pixel size.  The most specific type that
+  has a generator wins; conformance to a parent type is the fallback.  The
+  decision "what kind of preview does this path get" (the order in 2.2) is one
+  pure function shared by the panel, the pane and the column.  Cards: none.
+  Test: missing.
+- **S-LOOK-302** Built-in generators serve the types of 2.2.  Outside
+  generators (a bundle in `Library/Previewers` of any domain) may add
+  types and are called off the main thread with a fixed 2 second limit; a generator that
+  fails or runs past the limit is ignored for that file and the generic
+  preview is shown.  Cards: none.  Test: missing.
+- **S-LOOK-303** The same registry serves thumbnails: the thumbnail of a path
+  is the image a generator makes for it at the stored size (S-LOOK-401).  The
+  built-in generators for thumbnails are: images (the decoded picture) and
+  audio (embedded cover art); a plug-in may add more.  A document preview
+  (text, PDF) is a preview, not a thumbnail, and is made by the icon view's
+  own drawing when "Show icon preview" is on (S-VIEW-009).  Cards: none.
+  Test: missing.
+
+### 2.5 Thumbnails and the store
+
+A thumbnail is a small picture of a file's content used in place of its type
+icon when the user's "use thumbnails" setting is on (default on).  The
+thumbnail pipeline must never make the application slow: a burst of 120
+pictures settles in well under a second of CPU (measured on the old app at
+about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
+
+- **S-LOOK-400** Thumbnails are used for picture files (and audio with cover
+  art) in the icon and list layouts when the setting `use_thumbnails` is on
+  and "Show icon preview" is on for the folder.  With either off the type icon
+  shows (S-VIEW-009).  Turning the setting on or off changes all open windows
+  at once.  Cards: none.  Test: missing.
+- **S-LOOK-401** The store is one folder, `Thumbnails` in the user's Library
+  folder, with PNG files of one pixel size (512 points at the desktop's scale
+  factor, the largest an icon is ever drawn) and an index property list named
+  `thumbnails.plist`, keyed by source path.  An entry holds the PNG's file
+  name, the kind ("thumbnail", "icon", "failure"), and the source's
+  modification time and size, and its change time only where content can
+  change without touching the modification time (an icon kept in extended
+  attributes).  The store is the one place for every expensive image the
+  application keeps: thumbnails, application icons, AppImage icons, custom
+  icons.  Cards: Q-A-0291, Q-B-0016.  Test: Misc/t_Thumbnails.m (a
+  thumbnail of a fixture picture appears).
+- **S-LOOK-402** Each PNG carries the same facts in text chunks written ahead
+  of the image data: the source path, the kind, modification time, size, change
+  time, the source file where it differs from the path, and the software name
+  "Gershwin Workspace".  The keyword names are `GW::Path`, `GW::Kind`,
+  `GW::MTime`, `GW::Size`, `GW::CTime`, `GW::Source` and `Software`.  They
+  precede the first image data chunk so the head of a file is enough to read
+  them, and so the index can be rebuilt from the files after it is lost.  No
+  text chunk follows the image data.  Cards: Q-A-0300, Q-A-0302.  Test:
+  Misc/t_Thumbnails.m (names the source ahead of the image data; nothing
+  after it).
+- **S-LOOK-403** An entry is used only while it describes its source: the
+  modification time and size are equal, and the change time too where one is
+  recorded.  A source that changed gets a new thumbnail; a source that cannot
+  be stamped is never looked up or stored.  A file the user cannot read is not
+  looked up, stored, or recorded as failed.  Cards: Q-A-0302, Q-A-0293.  Test:
+  missing.
+- **S-LOOK-404** A thumbnail fits a square box keeping its aspect ratio and
+  never scales up: a picture smaller than the box is stored at its own size.
+  The picture is decoded and reduced in pieces with an area average that
+  weights colour by alpha, so large pictures never need their full bitmap in
+  memory and transparent pixels do not darken the edges.  Reading a PNG back
+  expands to RGBA only when the decoder can read it and the size is within a
+  bound; a picture too large to expand (60000 by 60000 in the contract
+  fixture) is not stored and does not hurt the application.  Cards: Q-A-0300,
+  Q-A-0301, Q-A-0303.  Test: Misc/t_Thumbnails.m (the oversized picture is
+  not stored and the application stays idle and alive).
+- **S-LOOK-405** A source that could not be turned into a thumbnail is
+  recorded as a failure for that exact source stamp, so a broken file is not
+  retried on every folder open; changing the file clears the record.  An
+  unreadable file is not recorded (S-LOOK-403).  Cards: Q-A-0293, Q-B-0016.
+  Test: missing.
+- **S-LOOK-406** Costs.  Every request is non-blocking for the view: a
+  picture in a visible cell appears when ready and the cell keeps its
+  current image meanwhile.  At most one worker runs per folder at a time; a
+  request for a folder that is busy is kept and runs after, and a newer
+  request replaces an older pending one, since only the latest wish counts; a
+  worker always reports that it finished, so a folder is never left marked
+  busy.  The workers are plain threads of the platform, never libdispatch.
+  A burst of finished loads (a folder of 120 pictures) refreshes the windows
+  once, not once per picture: the shared folder model publishes one batch and
+  views draw once.  Cards: Q-C-0242, Q-B-0017 (design-away), Q-A-0297.  Test:
+  Misc/t_Thumbnails.m (120 pictures settle within a bound of CPU and time
+  that is well above the old app and well under what a per-picture refresh
+  would cost: about 0.35 s of CPU was measured on the old app; the new
+  application should settle in well under a second).
+- **S-LOOK-407** Writing.  Only Workspace writes the store; every other
+  process that uses the framework (tools, tests) opens it read-only and its
+  store, remove and cleanup calls do nothing.  The store is opened lazily
+  when the first icon needs it, so a process that never draws an icon never
+  opens it.  Index changes are collected for one second and written in one
+  go; any still waiting are written when the application quits.  Two
+  processes sharing the folder merge each other's index changes under a file
+  lock, never undoing changes made while the file was written; the write is
+  atomic (a temporary name claimed exclusively, then renamed over).  Windows
+  differences (binary file mode, directory modes from the profile ACL,
+  exclusive lock, a different rename-over route, a link judged by its own
+  age) live in the Platform layer.  Cards: Q-A-0281, Q-A-0291, Q-A-0292,
+  Q-A-0294, Q-A-0295, Q-A-0298, Q-B-0262.  Test: missing.
+- **S-LOOK-408** Cleanup.  A background job, started a minute after launch
+  and then daily, on a low-priority thread, drops entries whose source is gone
+  or changed and files no entry names; a file no entry names but whose text
+  chunks still describe a live source (after an index update lost in a crash)
+  is adopted instead.  A source whose whole directory is missing only counts
+  as gone after 30 days, because it may be on unmounted removable media.  When
+  the application itself moves, renames, trashes or deletes files, the
+  entries of those files and of everything inside a moved folder are dropped
+  at once; a copy costs only a stat.  The files of the store itself are never
+  stored, and a directory of the store is never removed while entries
+  remain in it.  The cleanup does file I/O and never runs on the main
+  thread.  Cards: Q-C-0241, Q-C-0252, Q-A-0296, Q-A-0299, Q-A-0304.  Test:
+  missing (the old unit tests pin the format and the stale rules).
+- **S-LOOK-409** When entries appear or go, the application posts the
+  distributed notification `GWThumbnailsDidChangeNotification`, with the
+  source paths created and deleted, and the windows redraw those items.  The
+  first post of a distributed notification is made from the main thread: the
+  first post connects to the notification server, which takes a file lock and
+  may start it; a worker doing that while the process exits leaves the lock
+  behind and the user's processes then fail to register names for 15 seconds.
+  This is a library workaround kept in one place.  Cards: Q-C-0240
+  (isolate-external, libs-base draft L2).  Test: missing.
+- **S-LOOK-410** The entries an earlier build kept in the freedesktop thumbnail
+  layout (`~/.cache/thumbnails` with its `normal`, `large`, `x-large`,
+  `xx-large` and `fail` folders) are moved once into the store at start, in
+  the background, those whose `Software` text names this application; entries
+  of other programs are left alone, and entries the store already has win.  A
+  bare file name in an old index is kept as an entry without a stamp and
+  adopted.  The store does not write the freedesktop layout (decided in section 5).  Cards: Q-A-0296.  Test: missing.
+- **S-LOOK-411** Application and AppImage icons use the same store.  A
+  recorded AppImage verdict (is it an AppImage) is kept per path and
+  re-checked only when its modification time or size changes; a stored icon
+  paints immediately after a restart, a path with no entry costs one lookup
+  and shows the generic icon with no later swap, and a broken AppImage is
+  recorded as failed so it is not opened again on every start.  Cards:
+  Q-B-0010, Q-B-0016, Q-A-0287.  Test: none under Contract (old tests pin the
+  cache).
+
+### 2.6 Design notes (Look Inside)
+
+- One preview view (full and compact styles) serves the panel, the preview
+  pane and the preview column; there is one pure decision function for the
+  kind of preview.  Old code had a separate path for each.
+- The panel is a client of the preview model and not of a folder view: its
+  data source answers the selection and a path; the toggle rule is a tiny
+  pure function and needs no panel to test.
+- Preview extractors that the toolkit lacks (PDF, video poster) are optional
+  external tools in the Platform layer, with their card ids; a missing tool
+  degrades to icon and facts.
+- Thumbnails never block the draw: the cell paints with what it has.  A burst
+  is one folder-model batch, not a per-picture refresh.
+- Budget (PLAN 7.1): Look Inside 2.5k lines, Thumbnailer and History 0.8k.
+
+---
+
+## 3. Preferences
+
+Purpose.  One window of panes for the settings that have no other home, and
+the View Options panel, both generated from setting descriptions so the
+window, the menu items that mirror a setting and the defaults agree.  Each
+pane edits settings of the Settings object (S-CORE-101 to 110); a pane
+writes the setting when the user changes it, not when the window closes or
+the application quits.
+
+Sub-areas: 0xx the window, 1xx the panes, 2xx generation, 3xx the View
+Options panel, 4xx history and default applications.
+
+### 3.1 The window
+
+- **S-PREF-001** "Workspace Preferences" (menu Workspace > Preferences, a
+  standard Preferences item) opens one window.  A second request brings it
+  to the front.  Its place is remembered in the defaults as the window
+  system's frame name `preferencesWin`; the default is a window of about 396
+  by 310 near the top left, resized to the pane that shows.  Cards: none.  Test: missing.
+- **S-PREF-002** The window chooses its pane by a pop-up at its top, in this
+  order: Editor, Terminal, Browser, Sorting Order, Icons, Spring-loading,
+  Hidden Files, Desktop, File Operations, History.  The pop-up and the
+  shown pane stay in step whether the user picks one or another part of the
+  application asks for a pane (the Dock menu's "Dock Preferences..." shows
+  the Desktop pane on its Dock tab).  The last pane shown is not remembered;
+  the window opens on the first.  Decided: a tab row is not used (ten panes
+  do not fit).  Cards: Q-C-0238.  Test: missing.
+- **S-PREF-003** Items inside a pane are found by what they are, not by their
+  position; reordering or translating a pane's items cannot send a setting to
+  another.  Controls that depend on a switch sit indented under it, are
+  disabled with it, and their labels are sized to their text, so no label is
+  cut off in any language.  Cards: Q-C-0238, Q-C-0239 (design-away; the
+  generator in section 3.2 is the cause removed).  Test: missing.
+- **S-PREF-004** Every control writes its setting when the user changes it,
+  through the Settings object, which posts the change notice of its group
+  (S-CORE-104, 110).  A pane that shows a setting that can change elsewhere
+  (the `defaults` tool, a menu, another pane, the Dock's own menu) updates
+  while open (S-CORE-105).  A change the user cannot make without a button
+  (a text with an Apply button) is written when the button is pressed, and
+  the button is disabled again.  Cards: Q-C-0237, Q-B-0208.  Test:
+  Misc/t_Settings.m (an external value survives the application's own
+  writes).
+- **S-PREF-005** Nothing is written at quit that the user did not change.
+  Note: the old app writes a block of settings (editor, terminal, thumbnails,
+  history size, sort order, hidden paths) at quit, which overwrites values
+  that other tools set meanwhile (S-CORE-102).  Cards: Q-B-0208.  Test:
+  Misc/t_Settings.m.
+
+### 3.2 The panes
+
+For each pane: what it shows, what each control does and its key.  Defaults
+and types are those in Core 3.3 unless stated.
+
+- **S-PREF-100** Editor.  Shows the default editor application's icon and
+  name (or "No Default Editor") and a Choose button.  Choose opens a file
+  panel on the system applications folder that accepts application bundles
+  (`app`, `debug`, `profile`) and refuses anything that is not a valid
+  application with a message "is not a valid application!".  The choice is
+  stored under `defaulteditor` as the editor's name, and the local
+  notification `GWDefaultEditorChangedNotification` is posted so everything
+  that offers "Open in editor" updates.  A stored editor that is no longer an
+  application shows the "seems not a valid application!" message and the
+  placeholder.  Cards: none.  Test: missing.
+- **S-PREF-101** Terminal.  A checkbox "Use Terminal service" and two text
+  fields: the program and its arguments, plus a Set button.  While the service
+  is used the fields are not selectable and Set is disabled.  A program name
+  with a space is refused; the arguments may be empty but may not be only
+  spaces.  Keys: `terminal_services`, `defxterm`, `defaultxtermargs`.  A
+  change applies to the next Open in Terminal.  Cards: none.  Test: missing.
+- **S-PREF-102** Browser (column width).  A picture of three columns with a
+  draggable divider sets the default width of a column in column views, from
+  120 to 362, default 150; a button "Use Default Settings" resets it and is
+  disabled while the value is the default.  The value is stored as text under
+  `browserColsWidth` and the local notification
+  `GWBrowserColumnWidthChangedNotification` makes every open column view
+  re-tile at once.  Decided: the divider is a slider-like control from the
+  toolkit, not a hand-run event loop.  Cards: none.  Test: missing.
+- **S-PREF-103** Sorting Order.  A group of five: Name, Type, Date, Size,
+  Owner, with the text "The method will apply to all the folders that have no
+  order specified", and a Set button.  Choosing enables Set; Set stores
+  `default_sortorder` (0 name, 1 kind, 2 date, 3 size, 4 owner) and posts the
+  distributed notice `GWSortTypeDidChangeNotification` with no object; every
+  open window shows its new order at once.  A folder's stored sort wins
+  over this one (S-CORE-013 ff.).  Decided (generator): the Set button is
+  dropped and the choice applies at once, like every other setting.  Cards:
+  none.  Test: missing.
+- **S-PREF-104** Icons.  "use thumbnails" (`use_thumbnails`, default on), and
+  "Show long names on two lines" (`FSNWrapsIconLabels`, default on; the
+  second line applies only when the label is below the icon).  Both apply to
+  all open windows at once.  Cards: none.  Test: missing.
+- **S-PREF-105** Spring-loading.  A checkbox "Spring-loaded folders and
+  windows" (`SpringLoadedFolders`, default on) and under it a slider "Delay:"
+  from "Short" to "Long" (`SpringLoadedFoldersDelay`, 0.1 to 2.0 seconds,
+  default 0.5), disabled while the checkbox is off.  Changes apply to the
+  next drag.  The delay is stored in dot-decimal.  Cards: Q-C-0239, Q-A-0306.
+  Test: missing.
+- **S-PREF-106** Hidden Files.  Two tabs, Files and Folders.  Files lists the
+  items of the folder the user last selected (or the one the window shows) in
+  two lists, Hidden and Shown, with arrow buttons to move names across and an
+  "Activate changes" button that writes the names, one per line, into that
+  folder's `.hidden` file and tells the windows (S-CORE-009).  A Load button
+  picks another folder.  Folders lists the hidden paths (`hiddendirs`), with
+  Add and Remove and "Activate changes"; they apply at once when activated.  Dot files themselves are switched by the View menu and
+  Command-Shift-period (S-CORE-011), not here.  Cards: none.  Test: missing.
+- **S-PREF-107** Desktop.  Two tabs.  Background: a color well, "Use image"
+  with a Choose button and a drop target for a picture file, and the placement
+  center, fit, tile, scale.  General: "Omnipresent" (the desktop window shows
+  on all workspaces), "Single Click Launch" (`singleclicklaunch`) and a group
+  "Dock" with Show Dock, Position (Left, Right, Bottom), Style (Classic,
+  Modern) and the size and magnification settings.  The settings are owned by
+  the Desktop and Dock spec (S-DESK-..., Dock section); this pane is a client
+  and writes through the same settings path as the Dock's separator menu, so
+  the menu, the pane and the Dock cannot disagree; it updates while open when
+  the Dock settings change elsewhere.  Cards: Q-C-0237, Q-B-0179, Q-B-0204,
+  Q-B-0208.  Test: missing.
+- **S-PREF-108** File Operations.  A checkbox "Show status window" (stored
+  inverted as `fopstatusnotshown`), and a group "Confirmation" of six checkboxes:
+  Move, Copy, Link, Move to Trash, Duplicate, Delete Immediately; a ticked box
+  means the question is asked; unticked skips it, stored as true under the
+  operation name followed by "Confirm" (`moveConfirm`, `copyConfirm`,
+  `linkConfirm`, `recycleConfirm`, `duplicateConfirm`, `destroyConfirm`).
+   Cards: none.  Test: missing.  See
+  Operations spec for what each question asks.
+- **S-PREF-109** History.  A stepper and field "Number of saved paths" from 4
+  to 10000, default 20 (`history_cache`).  A stored value under 4 reads as 20
+  (S-CORE-107).  A change applies to the navigation history of every window at
+  once: a shorter limit drops the oldest steps.  Note: the old app keeps the
+  value in memory and writes it at quit; the new one writes on change.  Cards:
+  Q-C-0054, Q-C-0055.  Test: missing (Tests/FileViewer pins the history rules;
+  see Views S-VIEW 4.3).
+- **S-PREF-110** Panes that exist as a menu or toolbar setting only are not
+  duplicated here: the view type default (`defaultViewerType`, set in the Go
+  or View menu: Set Browsing as Default, Set Spatial as Default), the path bar
+  and status bar (View menu, global to all windows), hidden-file display (View
+  menu).  Cards: Q-B-0095.  Test: missing.
+
+### 3.3 Generation from setting descriptions
+
+- **S-PREF-200** A setting is described once, as data: its key, type
+  (boolean, integer in a range, real in a range, choice from a list, text,
+  path, application), default, label, help text, the group it belongs to, the
+  pane or panel that shows it, the change notice it posts and the controls it
+  needs (checkbox, pop-up, slider, stepper, text field with Apply, file
+  chooser, application chooser).  The preferences panes and the View Options
+  panel are built from the descriptions of their groups, with the control
+  chosen by the type, in the order of the descriptions.  A pane with a custom
+  control (the Browser column ruler, the Hidden Files lists, the Desktop
+  background picture) is built from the same descriptions for everything but
+  that control.  Budget: this is how Preferences, View Options and Dialogs
+  fit in 3.5k lines (PLAN 7.1).  Cards: Q-C-0238 (design-away), Q-C-0243
+  (design-away).  Test: missing.
+- **S-PREF-201** The labels are looked up by key in the localizable strings
+  of the pane, never concatenated from parts; a control sized to its text
+  and laid out by the toolkit's rules (the appearance metrics of the
+  Views spec), so a long German or
+  Finnish label widens the pane and the window follows.  Cards: Q-C-0239.
+  Test: missing.
+- **S-PREF-202** The generator reads and writes only through the Settings
+  object; the object clamps and defaults (S-CORE-101, 107).  A control shows a
+  value corrected on read; it never writes the correction back.  Cards:
+  Q-A-0208, Q-A-0209.  Test: missing.
+- **S-PREF-203** A setting shown in more than one place (the Dock position in
+  the Desktop pane, the Dock menu and the Dock's own settings; "Show Preview" in
+  the menu and the Info pane) is one description, with one change notice;
+  every place observes it.  Cards: Q-B-0179, Q-C-0243.  Test: missing.
+- **S-PREF-204** Settings of the other specs are described by those specs
+  with the same record, so a new setting needs one description and no pane
+  code.  The preferences window lists the panes by the groups that ask to be
+  shown in it.  Cards: none.  Test: missing.
+
+### 3.4 The View Options panel
+
+The panel is the generated editor of one folder's view settings.  Its
+behaviour as a window is S-VIEW-308; its content is here.
+
+- **S-PREF-300** View > Show View Options (Command-J) opens one panel for the
+  front viewer window; the title is "View Options" with the folder's name; it
+  has one pane for the kind of view the window shows (icons, list, columns),
+  and it follows the front window, showing "nothing to edit" when no viewer
+  is front.  The panel is not hidden when the application is deactivated and
+  keeps the window it acts on across the use of a menu in the menu process
+  (which deactivates it): the window it acts on is the one that was main last.
+  Cards: Q-C-0247, Q-C-0250 (isolate-external, Menu draft M1).  Test:
+  Viewers/t_FrontWindow.m (follows the front window).
+- **S-PREF-301** Icon view pane: Icon size slider 16 to 512 (the current
+  value shown), Grid spacing slider 54 to 100, Text size pop-up 10 to 16,
+  Label position (Bottom or Right), Show item info, Show icon preview,
+  Arrange By (None, Snap to Grid, Name, Kind, Date Modified, Date Created,
+  Size, Label), Background (White, Color with a color well, Picture with a
+  chooser and a picture well).  Ranges are clamped to the nearest value; an
+  arrangement the pop-up does not offer shows as None.  The stored record
+  keeps the alias of a background picture that is not on this system, so
+  saving the folder does not lose a picture another system set.  Cards:
+  Q-C-0245, Q-A-0169.  Test: missing (the old unit tests pin the ranges).
+- **S-PREF-302** List view pane: Text size pop-up 10 to 16, Icon size (Small
+  16, Large 32), the columns that can be ticked in Finder's order (Date
+  Modified, Date Created, Date Last Opened, Size, Kind, Label, Version,
+  Comments; the Name column is always shown), Use relative dates, Calculate
+  all sizes.  Cards: none.  Test: missing.
+- **S-PREF-303** Column view pane: Text size 10 to 16 (default 12), Show icons,
+  Show icon preview (no effect while icons are off), Show preview column,
+  Arrange By (None, Name, Kind, Date Modified, Date Created, Size, Label).
+  These are one set for every folder, kept once in the application's defaults
+  and shared by every column view, which follow a change at once; they are not
+  part of a folder's record, as in Finder (E30).  Each option writes only its
+  own key, so options never set stay unwritten and their defaults can still
+  change in a later release.  Note: two of Finder's own key names for these are
+  swapped (its show-preview key means show icons); the defaults keys here are
+  named by what they mean.  Cards: Q-C-0243, Q-A-0207, Q-A-0208, Q-A-0209.
+  Test: missing.
+- **S-PREF-304** A check box at the top, "Always open in icon view" (or list
+  view, column view), stores the view style for the folder.  It is the only
+  case where the style is written; unticked, the style is dropped from the
+  folder's record, since Finder stops counting the view as chosen without it.
+  Only the options of the kind of view shown are written to the folder's
+  record; a view the user has not set up is never written.  Cards: Q-C-0244.
+  Test: Misc/t_DSStoreState.m (Q-C-0044, related).
+- **S-PREF-305** Changes apply to the window at once and are written to the
+  folder's record 0.4 seconds after the last change, so a slider drag writes
+  once.  The panel shows "Saved" or "Unsaved" for whether the record holds what
+  the panel shows.  Moving to another window first writes a pending change to
+  the window it was made in; before this, moving on only cancelled the pending
+  write and a change made just before was lost.  Cards: Q-C-0248, Q-C-0249.
+  Test: missing.
+- **S-PREF-306** The panel's place is stored in the defaults key
+  `GWViewOptionsPanelPlacement` as its upper-left corner in screen pixels and
+  its width in points (520 to 800); only the width is adjustable and the
+  height follows the options of the view shown; the minimum width is given in
+  pixels like the frame and scaled by the user-space scale factor.  The window
+  system's frame autosave is not used because it loses the theme border (8
+  pixels of width, 4 of position) each time the panel opens.  Cards:
+  Q-C-0246, Q-C-0251 (isolate-external, libs-gui drafts G7 and G1).  Test:
+  Viewers/t_FrontWindow.m (Q-C-0251).
+
+### 3.5 History and default applications
+
+- **S-PREF-400** History is the navigation history of Views (S-VIEW 4.3): Back
+  and Forward, capped by `history_cache`.  This area states the limit and its
+  pane only (S-PREF-109).  The history is a pure model with no window or
+  node types, items compared by equality, and an item that is no longer valid
+  (a deleted folder) is dropped before any step; when the current folder has
+  vanished from the history the next item becomes current and the position is
+  clamped; going back and forth between two folders collapses the repeated
+  pair so Back does not walk through the same pair again and again.  Cards:
+  Q-C-0054, Q-C-0055, Q-C-0056, Q-C-0057.  Test: missing (the old unit tests
+  pin all four; no contract test yet, which needs WTP calls for history).
+- **S-PREF-401** Default application per type.  The application that opens a
+  type is chosen where Finder chooses it: in the Info window ("Open with",
+  with "Change All...") and in the Open With menu's Other entry, never in the
+  preferences window.  A choice for one file stores a per-file binding in its
+  Finder metadata; "Change All..." binds the application to every file of the
+  same extension (and its type) and posts the distributed notification
+  `GWAppForExtensionDidChangeNotification` with the application and the
+  extensions, which the running application turns into an update of the
+  system workspace's role for each extension.  Opening an item uses first the
+  item's own binding, then the application bound to its type or extension,
+  then the application the registry knows for it, then asks.  The list the
+  registry keeps of applications is rebuilt once when the file manager shows or
+  launches an application it does not know or whose Info.plist is newer, and
+  every running application is told to read it again; an application deleted
+  since is left out of a menu that is about to open.  The Inspector spec owns
+  the Info window part; the registry and the Launch Services shape belong to
+  the Core Services spec; this rule fixes the observable chain.  Cards: Q-B-0149
+  (Dock applications saved with name and path), Q-B-0085.  Test: missing.
+- **S-PREF-402** The default editor and terminal are separate, because they
+  are not tied to a type: Editor opens plain-text and "Open in editor"
+  requests; Terminal opens Open in Terminal.  Cards: none.  Test: missing.
+
+### 3.6 Design notes (Preferences)
+
+- One Settings object and one description table; the window, the View Options
+  panel, the Dock menu and the status bar toggle read the same descriptions.
+- The window is a pop-up and one pane, not tabs.
+- No setting is written at quit.  The old function that wrote 12 settings at
+  quit is gone: each setting writes when changed (Core 3.1).
+- Budget (PLAN 7.1): Preferences, View Options and Dialogs 3.5k lines
+  together.
+
+---
+
+## 4. Cards covered and left out
+
+Covered (cited above): Q-A-0084, 0169, 0207 to 0209, 0213, 0214, 0226,
+0281, 0287, 0291 to 0304, 0306, 0318 to 0320; Q-B-0010, 0016, 0017, 0085,
+0095, 0149, 0179, 0204, 0208, 0244, 0262; Q-C-0054 to 0057, 0064, 0074,
+0077, 0081, 0125, 0169 to 0185, 0199 to 0208, 0210 to 0214, 0237 to 0252.
+
+Left out here because another spec owns them: Q-A-0075 (link
+facts in the Info window, Inspector spec); Q-A-0133 (alias resolution, Metadata spec);
+Q-C-0058 (Rewind schedule); Q-C-0209 (an autorelease pool detail of a
+directory walk, dropped); Q-C-0201 (a testability seam, dropped: the new
+panel factory is injected its own way); Q-C-0240 is covered by S-LOOK-409;
+Q-A-0282 (saving the folder store atomically, Metadata spec); Q-A-0329
+(icon code takes its settings from the Settings object, design-away, Core
+spec); Q-B-0002 and 0005 (related user data in the data-trash dialog,
+Operations spec); Q-B-0032 to 0037 (global shortcut settings, Shell spec);
+Q-B-0055, 0059 (launch environment and tool path, Shell spec); Q-B-0131
+and 0137, 0199, 0208's Dock parts (Dock spec).
+
+Triage note.  The old unit suites under `Tests/Search`, `Tests/FindCriteria`,
+`Tests/FileViewer`, `Tests/Workspace` and `Tests/ViewOptions` pin most of the
+cards above at the unit level; they are not contract tests, so this spec
+marks "missing" where no `Tests/Contract` file exists.
+
+## 5. Decided and open questions
+
+Decided (2026-12-16):
+
+- The search bar defaults to File Name matching, not Contents (S-SRCH-012),
+  because the index is optional.  Finder defaults to Contents.
+- Scope defaults to the folder the window shows (S-SRCH-011), not the whole
+  computer.
+- Search results show in a list with an added Where column, as Finder 10.6
+  (S-SRCH-400).
+- A search is one history step; Back returns to the folder (S-SRCH-003).
+- Preview and thumbnail generators share one registry keyed by uniform type
+  (S-LOOK-301).
+- The thumbnail store keeps the old on-disk format (PNG with leading text
+  chunks, one index) and imports the old freedesktop cache once; it does not
+  write the freedesktop layout (S-LOOK-401, 410).
+- Look Inside follows Finder 10.6 (Space, Command-Y, Option-Space, arrows);
+  the overview key (Command-Return) and the strip layout are our own.
+- Preferences write on change and never at quit (S-PREF-005); the Sorting
+  Order pane applies at once (S-PREF-103).
+
+Decided after review (2026-12-16):
+
+- The freedesktop cache is read once on import and never written
+  (S-LOOK-410).  Sharing would double disk use for little gain.
+- The first release shows search results as a list only; icon and column
+  results come later if asked for.
+- No "When performing a search" preference.  A search always starts in the
+  folder the window shows, as the old app does.
+- The helper process keeps the name `searchtool`, so the contract test stays
+  as it is.
+- Outside preview generators are bundles in `Library/Previewers` of each
+  domain; the time limit is a fixed 2 seconds.
+- The Look Inside overview replaces an index sheet.
+- The Attribute criterion needs the index in the first release; walker-side
+  attributes wait for the GWMetadata rewrite.
+
+Open:
+
+1. NSMetadataQuery: does the GNUstep base class gather, update and sort as
+   documented?  A spike is needed before choosing real class or own shape
+   (S-SRCH-600).
