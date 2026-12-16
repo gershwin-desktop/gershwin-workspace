@@ -21,7 +21,10 @@ cd "$(dirname "$0")/.." || exit 2
 [ -d rewrite ] || { echo "no rewrite/ tree" >&2; exit 2; }
 
 # Absolute path of an existing file, without GNU realpath options.
-abspath() { echo "$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"; }
+abspath() {
+  if [ -d "$1" ]; then (cd "$1" && pwd -P)
+  else echo "$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"; fi
+}
 
 whitelisted() { grep -qxF "$1" rewrite/REUSE.txt; }
 
@@ -63,11 +66,15 @@ for f in $sources; do
       dir=$(dirname "$f")
       grep -oE '(\.\./)+[A-Za-z0-9_./+-]+' "$f" | sort -u |
         while read -r ref; do
-          [ -e "$dir/$ref" ] || { echo "FAIL: $f names $ref, which does not exist"; continue; }
-          target=$(abspath "$dir/$ref")
-          case $target in
+          # Build outputs do not exist yet; their nearest existing parent
+          # tells whether they are inside rewrite/.
+          near=$dir/${ref%/}
+          while [ ! -e "$near" ]; do near=$(dirname "$near"); done
+          case $(abspath "$near") in
             "$PWD"/rewrite|"$PWD"/rewrite/*) continue ;;
           esac
+          [ -e "$dir/$ref" ] || { echo "FAIL: $f names $ref, which does not exist"; continue; }
+          target=$(abspath "$dir/$ref")
           rel=${target#"$PWD"/}
           whitelisted "$rel" || echo "FAIL: $f names $ref, outside rewrite/ and not whitelisted"
         done
