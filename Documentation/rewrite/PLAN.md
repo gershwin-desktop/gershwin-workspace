@@ -502,12 +502,21 @@ Two kinds of reuse:
 | Aliases and bookmarks | Alias Manager records, 10.6 bookmark data | already ours (`FSNAlias`), keep | | |
 | Workspace services | `NSWorkspace` (`openFile:`, `selectFile:inFileViewerRootedAtPath:`, mount notifications) | real class, served by this app as GNUstep's workspace delegate | unchanged for other applications | low |
 
-**Naming of reimplemented APIs.** By default, reimplemented Core Services
-shapes keep the documented names and signatures in a separate framework
-(working name `GWCoreServices`).  Familiar names make the documentation
-the spec, and the framework could later move into libs-corebase.  Decision
-8 confirms this or picks prefixed names instead (for example
-`GWEventStream`).
+**Naming of reimplemented APIs (decision 8).** Reimplemented Core Services
+shapes keep the documented names and signatures, in a separate framework,
+`GWCoreServices`.  Familiar names make the documentation the spec, and the
+framework could later move into libs-corebase.  To keep that safe:
+
+- only names from the public documentation of 10.4-10.6 are defined, with
+  their documented types, so a later libs-corebase implementation can
+  replace ours without source changes;
+- the framework exports nothing else under those prefixes; helpers of our
+  own are `GW`-prefixed and private;
+- a link check in CI fails if any other library on the system already
+  exports one of these symbols, so a clash shows up at build time, not at
+  run time;
+- each function is covered by tests written from its documented behaviour,
+  which double as the conformance suite.
 
 **Expected effect on the budget.** Using `NSOutlineView` and `NSBrowser`
 for real could take the core from 14k to about 10-11k lines.  The budget
@@ -600,8 +609,9 @@ allowed paths.  Spec writers never produce code.
    them first).  **Kept:** Item Flow (optional build).
 7. **Platforms:** Linux, FreeBSD, OpenBSD **and Windows**.
 8. **Follow the 10.4-10.6 public API where helpful** (section 7.2, guardrail
-   3.7).  Open: reimplemented Core Services shapes keep their documented
-   names (default) or get a `GW` prefix.
+   3.7).  Reimplemented Core Services shapes keep their **documented names
+   and signatures** (for example `FSEventStreamCreate`, `UTTypeConformsTo`),
+   in the `GWCoreServices` framework.
 
 ## 11. Risks
 
