@@ -712,14 +712,12 @@ static NSUInteger WTPModifierMask(NSString *list)
 - (NSDictionary *)waitForIdle:(NSTimeInterval)timeout
 {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
-  /* Inside a modal session the loop must keep running that session's mode. */
-  NSString *mode = [[NSRunLoop currentRunLoop] currentMode];
+  /* Not the mode this request arrived in: while a request is served that
+   * can be a mode the file operations' connections do not listen in, so an
+   * operation's end would wait for this very loop to give up.  Inside a
+   * modal session the loop runs that session's mode, as the panel does. */
+  NSString *mode = ([NSApp modalWindow] != nil) ? NSModalPanelRunLoopMode : NSDefaultRunLoopMode;
   int quiet = 0;
-
-  if (mode == nil)
-    {
-      mode = NSDefaultRunLoopMode;
-    }
 
   /* Slices keep the loop - timers, display, the connection itself - running;
    * idle means several quiet slices in a row, which also covers timers that
