@@ -9,6 +9,7 @@
 #import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
 #import "GWOperations.h"
+#import "GWOperationsQuestion.h"
 #import "GWSavedSearchCommands.h"
 #import <GWPlatform/GWPlatform.h>
 
@@ -900,8 +901,12 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)ejectFailed:(NSDictionary *)result
 {
-  NSRunAlertPanel(@"Eject", @"\"%@\" could not be ejected. %@", @"OK", nil, nil,
-                  [result objectForKey:@"name"], [result objectForKey:@"message"]);
+  /* Queued, not run from this main thread performer: a modal loop started
+   * here can open while the main thread waits for a Distributed Objects
+   * reply, and holds that reply back until the alert is closed. */
+  [GWOperationsQuestion tellTitle:[NSString stringWithFormat:@"\"%@\" could not be ejected.",
+                                                             [result objectForKey:@"name"]]
+                             text:[result objectForKey:@"message"]];
 }
 
 - (NSString *)backgroundPreferencesPath

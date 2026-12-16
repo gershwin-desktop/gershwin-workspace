@@ -5,6 +5,7 @@
 
 #import "GWImageWriteOperation.h"
 #import "GWOperationsProgress.h"
+#import "GWOperationsQuestion.h"
 
 #import <GWPlatform/ISOWriteState.h>
 
@@ -298,21 +299,29 @@ static const double VerifyShare = 0.05;
   }
   /* The row goes first, so the alert is not shown over a busy row. */
   [[GWOperationsProgress sharedProgress] removeOperation:self];
+  /* Queued rather than run here: this is a main thread performer, which
+   * can fire while the main thread waits for a Distributed Objects reply,
+   * and a modal loop there holds that reply back. */
   switch (_writeState) {
     case ISOWriteStateCompleted:
-      NSRunAlertPanel(@"Write Complete",
-                      @"\"%@\" was written to %@.  Its volumes appear when the system has read "
-                      @"the disk again.",
-                      @"OK", nil, nil, name, [_disk title]);
+      [GWOperationsQuestion
+          tellTitle:@"Write Complete"
+               text:[NSString stringWithFormat:@"\"%@\" was written to %@.  Its volumes appear "
+                                               @"when the system has read the disk again.",
+                                               name, [_disk title]]];
       break;
     case ISOWriteStateCancelled:
-      NSRunAlertPanel(@"Write Stopped",
-                      @"Writing \"%@\" was stopped.  The disk may be unusable until it is erased.",
-                      @"OK", nil, nil, name);
+      [GWOperationsQuestion
+          tellTitle:@"Write Stopped"
+               text:[NSString stringWithFormat:@"Writing \"%@\" was stopped.  The disk may be "
+                                               @"unusable until it is erased.",
+                                               name]];
       break;
     default:
-      NSRunAlertPanel(@"Write Failed", @"\"%@\" could not be written to %@: %@", @"OK", nil, nil,
-                      name, [_disk title], _failure ?: @"");
+      [GWOperationsQuestion
+          tellTitle:@"Write Failed"
+               text:[NSString stringWithFormat:@"\"%@\" could not be written to %@: %@", name,
+                                               [_disk title], _failure ?: @""]];
       break;
   }
 }
