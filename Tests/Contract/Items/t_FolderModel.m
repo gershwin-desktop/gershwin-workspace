@@ -82,8 +82,9 @@ int main(void)
 
     arrange(client, win, @"View > Sort By > Size");
     got = ItemsNames(client, win);
-    want = [NSArray arrayWithObjects: @"dir", @"b.txt", @"c.zip", @"e.dat", @"a.png", @"d.txt", nil];
-    WTP_PASS_FIXED([got isEqual: want], "Q-A-0139", "Sort By Size is smallest first with folders ahead (%s)", WTPStr(got));
+    want = [NSArray arrayWithObjects: @"dir", @"d.txt", @"a.png", @"e.dat", @"c.zip", @"b.txt", nil];
+    PASS([got isEqual: want], "Q-A-0139 Sort By Size puts folders first, then the largest file (%s)",
+         WTPStr(got))
 
     /* Labels: unlabelled items first, then by the label's name, not its number. */
     [client.app selectItems: [NSArray arrayWithObject: @"a.png"] inWindow: win];

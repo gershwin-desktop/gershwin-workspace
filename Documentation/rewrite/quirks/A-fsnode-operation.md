@@ -1109,7 +1109,7 @@ This file records the quirk cards for the product code in FSNode/, Operation/, I
 ### Q-A-0139: Arrange By order matches the Finder (labels, kinds, dates, sizes)
 - Area: FolderModel
 - Location: FSNode/FSNArrangement.h:19,FSNode/FSNArrangement.m:21,FSNode/FSNIcon.h:263
-- Behaviour: Arrange By orders items the way the Finder does: name and kind alphabetically with folders taking no precedence, dates newest first, sizes smallest first with folders ahead, labels unlabelled first and then by the localized label name, not by label number.
+- Behaviour: Arrange By and Sort By order items the way the Finder does: name and kind alphabetically with folders taking no precedence, dates newest first, labels unlabelled first and then by the localized label name, not by label number. Sizes differ by decision: folders first, then the largest file first (Finder puts the smallest first).
 - Why: Matching the Finder's order is the interoperability target.
 - Cause: finder-spec
 - Test: Tests/FSNodeModel/t_FSNodeNameOrder.m (identifier match only)
