@@ -404,6 +404,33 @@ static BOOL IsFolder(NSString *path)
   return op;
 }
 
+- (NSArray *)addRequests:(NSArray *)requests
+                delegate:(id<GWOperationDelegate>)delegate
+                   error:(NSError **)error
+{
+  for (GWOperationRequest *request in requests) {
+    if (![self validateRequest:request error:error]) {
+      return nil;
+    }
+  }
+  NSMutableArray *ops = [NSMutableArray array];
+  NSUInteger outer = _currentGroup;
+  _currentGroup = _nextGroup++;
+  for (GWOperationRequest *request in requests) {
+    GWOperation *op = [self addRequest:request delegate:delegate error:error];
+    if (op == nil) {
+      for (GWOperation *added in ops) {
+        [added stop];
+      }
+      _currentGroup = outer;
+      return nil;
+    }
+    [ops addObject:op];
+  }
+  _currentGroup = outer;
+  return ops;
+}
+
 /* Starts each pending operation whose volumes are free; operations on the
  * same pair of volumes run one after the other. */
 - (void)startWaitingOperations

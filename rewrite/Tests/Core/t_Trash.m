@@ -157,6 +157,50 @@ int main(void)
   PASS([trash originalPathForName:@"note.txt"] == nil, "and the origins with them")
   END_SET("delete and Empty Trash")
 
+  START_SET("one action on items of several folders")
+  NSString *left = P(home, @"left");
+  NSString *right = P(home, @"right");
+  [[NSFileManager defaultManager] createDirectoryAtPath:left
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  [[NSFileManager defaultManager] createDirectoryAtPath:right
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  WriteText(P(left, @"l.txt"), @"l");
+  WriteText(P(right, @"r.txt"), @"r");
+  d = [[ScriptedDelegate new] autorelease];
+  NSError *error = nil;
+  NSArray *ops = [queue addRequests:@[
+    [GWOperationRequest requestWithKind:GWOperationKindTrash
+                                 source:left
+                            destination:nil
+                                  names:@[ @"l.txt" ]],
+    [GWOperationRequest requestWithKind:GWOperationKindTrash
+                                 source:right
+                            destination:nil
+                                  names:@[ @"r.txt" ]]
+  ]
+                           delegate:d
+                              error:&error];
+  PASS([ops count] == 2, "the requests of one action share the Trash without locking each other");
+  SpinUntilDone(ops, 15);
+  PASS(Exists(P(trashPath, @"l.txt")) && Exists(P(trashPath, @"r.txt")),
+       "the items of both folders are in the Trash")
+  PASS_EQUAL([trash originalPathForName:@"r.txt"], P(right, @"r.txt"), "each with its origin")
+  PASS_EQUAL([trash originalPathForName:@"l.txt"], P(left, @"l.txt"), "for every folder")
+  error = nil;
+  ops = [queue addRequests:@[ [GWOperationRequest requestWithKind:GWOperationKindTrash
+                                                           source:left
+                                                      destination:nil
+                                                            names:@[ @"gone.txt" ]] ]
+                  delegate:d
+                     error:&error];
+  PASS(ops == nil && [error code] == GWOperationErrorMissingItem,
+       "a refused request refuses the whole action")
+  END_SET("one action on items of several folders")
+
   RemoveFolder(root);
   [pool release];
   return 0;

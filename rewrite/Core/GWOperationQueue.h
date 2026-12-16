@@ -53,6 +53,14 @@
                    delegate:(id<GWOperationDelegate>)delegate
                       error:(NSError **)error;
 
+/* The requests of one user action on items of several folders, one per
+ * folder (S-OPS-002): they share the Trash or the destination and so never
+ * lock each other out (S-OPS-007).  All are checked before any starts; nil
+ * and the first reason when one is refused, and then none runs. */
+- (NSArray *)addRequests:(NSArray *)requests
+                delegate:(id<GWOperationDelegate>)delegate
+                   error:(NSError **)error;
+
 /* The checks of addRequest without starting anything. */
 - (BOOL)validateRequest:(GWOperationRequest *)request error:(NSError **)error;
 
