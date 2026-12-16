@@ -7,12 +7,17 @@
  * The administrator side is this test tool itself, started without any
  * elevation on files in a temporary folder: it never runs as root on
  * system files.  Run as root, the tool first becomes nobody, since root may
- * change everything and the scan would find nothing. */
+ * change everything and the scan would find nothing, and the other side
+ * is a copy that nobody can reach. */
+
+/* dladdr is an extension of the C library. */
+#define _GNU_SOURCE 1
 
 #import "GWAdministrator.h"
 #import "GWPrivilegedChannel.h"
 #import "OpsTestSupport.h"
 #import "Testing.h"
+#include <dlfcn.h>
 #include <pwd.h>
 #include <unistd.h>
 
@@ -54,6 +59,40 @@ static GWOperationRequest *Req(GWOperationKind kind, NSString *s, NSString *d, N
   return [GWOperationRequest requestWithKind:kind source:s destination:d names:names];
 }
 
+/* The command that starts the tool, copied into folder for owner with the
+ * tree's libraries it was loaded with: nobody may not reach a checkout
+ * under a private home, as in the CI.  The other side is started with a
+ * fixed environment, so the command itself names where the libraries are. */
+static NSArray *CopyToolInto(NSString *tool, NSString *folder, struct passwd *owner)
+{
+  NSFileManager *manager = [NSFileManager defaultManager];
+  /* One function of GWCore and one of the GWCoreServices it needs. */
+  const char *symbols[] = { "GWAdministratorMain", "FSEventStreamCreate" };
+  NSMutableArray *copies = [NSMutableArray arrayWithObject:P(folder, [tool lastPathComponent])];
+
+  [manager copyItemAtPath:tool toPath:[copies lastObject] error:NULL];
+  for (size_t i = 0; i < sizeof(symbols) / sizeof(symbols[0]); i++) {
+    Dl_info info;
+    void *address = dlsym(RTLD_DEFAULT, symbols[i]);
+    if (address != NULL && dladdr(address, &info) != 0 && info.dli_fname != NULL) {
+      /* Under the name the loader looks for, but the file, not its link. */
+      NSString *library = [manager stringWithFileSystemRepresentation:info.dli_fname
+                                                               length:strlen(info.dli_fname)];
+      [copies addObject:P(folder, [library lastPathComponent])];
+      [manager copyItemAtPath:[library stringByResolvingSymlinksInPath]
+                       toPath:[copies lastObject]
+                        error:NULL];
+    }
+  }
+  [copies addObject:folder];
+  for (NSString *copy in copies) {
+    chown([copy fileSystemRepresentation], owner -> pw_uid, owner -> pw_gid);
+  }
+  return @[
+    @"/usr/bin/env", [@"LD_LIBRARY_PATH=" stringByAppendingString:folder], [copies firstObject]
+  ];
+}
+
 int main(int argc, char **argv)
 {
   if (argc == 2 && strcmp(argv[1], GWFileOperationHelperFlag) == 0) {
@@ -65,13 +104,16 @@ int main(int argc, char **argv)
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   char self[PATH_MAX];
   realpath(argv[0], self);
-  NSString *tool = [NSString stringWithUTF8String:self];
+  NSArray *command = @[ [NSString stringWithUTF8String:self] ];
   /* Not the temporary folder of the user, which may be closed to others. */
   char pattern[] = "/tmp/gwadmin-XXXXXX";
   NSString *root = [NSString stringWithUTF8String:mkdtemp(pattern)];
   if (geteuid() == 0) {
     struct passwd *nobody = getpwnam("nobody");
     chown([root fileSystemRepresentation], nobody -> pw_uid, nobody -> pw_gid);
+    NSString *bin = P(root, @"bin");
+    MakeFolder(root, @"bin");
+    command = CopyToolInto([command firstObject], bin, nobody);
     if (setgid(nobody->pw_gid) != 0 || setuid(nobody->pw_uid) != 0) {
       return 1;
     }
@@ -93,7 +135,8 @@ int main(int argc, char **argv)
   WriteText(P(locked, @"c.txt"), @"c");
   chmod([locked fileSystemRepresentation], 0555);
   GWOperationQueue *queue = MakeQueue(root);
-  queue.administratorCommand = @[ tool, [NSString stringWithUTF8String:GWFileOperationHelperFlag] ];
+  queue.administratorCommand =
+      [command arrayByAddingObject:[NSString stringWithUTF8String:GWFileOperationHelperFlag]];
   ScriptedDelegate *delegate = [[ScriptedDelegate new] autorelease];
   GWOperation *op = nil;
 
@@ -187,12 +230,12 @@ int main(int argc, char **argv)
   PASS(op.state == GWOperationStateFailed &&
            [op.error code] == GWOperationErrorAdministratorRefused,
        "a refused password ends it as refused")
-  queue.administratorCommand = @[ tool, @"--ready-then-fail" ];
+  queue.administratorCommand = [command arrayByAddingObject:@"--ready-then-fail"];
   op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
   PASS([op.error code] == GWOperationErrorAdministratorEnded &&
            [[op.error localizedDescription] isEqual:@"the disk caught fire"],
        "a side that ended early reports what it wrote")
-  queue.administratorCommand = @[ tool, @"--ready-then-quit" ];
+  queue.administratorCommand = [command arrayByAddingObject:@"--ready-then-quit"];
   op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
   PASS([[op.error localizedDescription]
            isEqual:@"The operation as administrator ended unexpectedly."],
