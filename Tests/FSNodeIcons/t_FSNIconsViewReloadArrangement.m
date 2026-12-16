@@ -33,7 +33,7 @@ main(void)
   NSString *root = [NSTemporaryDirectory() stringByAppendingPathComponent:
                       [NSString stringWithFormat: @"fsnreloadarrange-%d", getpid()]];
   /* By name a, b, c; by size b, a, c. */
-  NSArray *bySize = [NSArray arrayWithObjects: @"b", @"a", @"c", nil];
+  NSArray *bySize = [NSArray arrayWithObjects: @"c", @"a", @"b", nil];
   NSScrollView *scroll;
   FSNIconsView *view;
   NSArray *arranged;
@@ -61,7 +61,7 @@ main(void)
   [view showContentsOfNode: [FSNode nodeWithPath: root]];
   [view setArrangement: FSNIconsArrangeSize];
   arranged = shownNames(view);
-  PASS_EQUAL(arranged, bySize, "arranged by size, the smallest file comes first");
+  PASS_EQUAL(arranged, bySize, "arranged by size, the largest file comes first");
 
   [view reloadContents];
   PASS_EQUAL(shownNames(view), arranged, "a reload keeps the arrangement");

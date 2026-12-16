@@ -57,19 +57,13 @@ FSNCompareNodesForArrangement(FSNode *a, FSNode *b,
         result = [[a typeDescription] caseInsensitiveCompare: [b typeDescription]];
         break;
       case FSNIconsArrangeDateModified:
-        result = [[b modificationDate] compare: [a modificationDate]];
+        result = [a compareAccordingToDate: b];
         break;
       case FSNIconsArrangeDateCreated:
-        result = [[b creationDate] compare: [a creationDate]];
+        result = [a compareAccordingToCrDate: b];
         break;
       case FSNIconsArrangeSize:
-        {
-          unsigned long long sa = [a isDirectory] ? 0 : [a fileSize];
-          unsigned long long sb = [b isDirectory] ? 0 : [b fileSize];
-
-          result = (sa == sb) ? NSOrderedSame
-            : ((sa < sb) ? NSOrderedAscending : NSOrderedDescending);
-        }
+        result = [a compareAccordingToSize: b];
         break;
       case FSNIconsArrangeLabel:
         {

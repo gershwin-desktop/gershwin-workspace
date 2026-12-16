@@ -385,9 +385,8 @@ main(void)
     PASS_EQUAL(textOrder(view), want, "MI-ICN-31 [O:2026-10-11 E25] arrange by name sorts A to Z, folders not first");
 
     [view setArrangement: FSNIconsArrangeSize];
-    want = [NSArray arrayWithObjects: @"a.txt", @"c.txt", @"b.txt", nil];
-    PASS_EQUAL(textOrder(view), want,
-               "MI-ICN-32 [O:2026-10-11 E25] arrange by size puts the smallest first");
+    want = [NSArray arrayWithObjects: @"b.txt", @"c.txt", @"a.txt", nil];
+    PASS_EQUAL(textOrder(view), want, "MI-ICN-32 arrange by size puts the largest first");
     PASS_EQUAL(leaf([[view icons] objectAtIndex: 0]), @"Folder",
                "MI-ICN-54 [O:2026-10-11 E25] and folders before files");
 

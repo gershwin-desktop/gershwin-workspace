@@ -16,10 +16,11 @@
 
 @class FSNode;
 
-/* Orders two nodes the way Finder arranges them (E25): name and kind A to Z
- * with folders taking no precedence, dates newest first, sizes smallest
- * first with the folders ahead, labels unlabelled first and then by the
- * label's name.  Ties fall back to the name, so the result does not depend
+/* Orders two nodes for Arrange By and Sort By: name and kind A to Z with
+ * folders taking no precedence, dates newest first, sizes largest first
+ * with the folders ahead, labels unlabelled first and then by the label's
+ * name (E25, except sizes: Finder puts the smallest first, Gershwin the
+ * largest).  Ties fall back to the name, so the result does not depend
  * on the order the directory was read in.  The label order asks the
  * metadata provider of FSNodeRep. */
 NSComparisonResult FSNCompareNodesForArrangement(FSNode *a, FSNode *b,
