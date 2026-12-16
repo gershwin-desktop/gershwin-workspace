@@ -330,6 +330,16 @@ a recorded answer to "why not at the root?".  For each card, try in order:
 
 ## 6. Running both versions side by side (requirement c)
 
+### 6.0 Branches
+
+All rewrite work lives on the `rewrite` branch: this plan and its audits,
+the quirk cards, `Tools/ab`, `Tests/Contract`, the test protocol server in
+the old app and later `rewrite/` itself.  `dev` carries only the shipping
+app.  A bug the contract tests find in the old app is fixed on `dev` with
+its own test, and `dev` is merged into `rewrite` regularly.  The commit
+that moved the work off `dev` (99159f5e) is merged here with the `ours`
+strategy, so later merges of `dev` keep these files.
+
 ### 6.1 Layout
 
 ```
