@@ -1509,7 +1509,7 @@ This file holds the quirk cards for the Workspace application and the Desktop an
 ### Q-B-0189: Folder stack sorts like folder windows
 - Area: Other
 - Location: Workspace/Desktop/Dock/DockStack.m:87-88
-- Behaviour: Items in a stack are ordered the same way as items in a folder window, by code point in the C locale.
+- Behaviour: Items in a stack are ordered the same way as items in a folder window (digits by value, case ignored), not by the code point order of the C locale.
 - Why: The two views must not show different orders.
 - Cause: ours
 - Test: missing
