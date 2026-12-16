@@ -15,6 +15,7 @@
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
 #import "GWRecentFolders.h"
+#import "GWRewindWindow.h"
 #import "GWShellServices.h"
 #import "GWSidebarSearches.h"
 #import "GWTestProtocolServer.h"
@@ -88,6 +89,11 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [[GWRecentFolders sharedRecentFolders]
       attachToMenu:[[GWCommandTable menuItemAtPath:@"Go > Recent Folders"] submenu]];
   __weak GWAppDelegate *weakSelf = self;
+  /* After Recent Folders, whose update it passes on (S-VIEW-352). */
+  [GWRewindWindow attachToGoMenu:[[GWCommandTable menuItemAtPath:@"Go"] submenu]
+                     frontFolder:^NSString * {
+                       return [weakSelf frontFolderPath];
+                     }];
   [[GWOpenWith sharedOpenWith]
       attachToMenu:[[GWCommandTable menuItemAtPath:@"File > Open With"] submenu]
          selection:^NSArray * {
@@ -470,6 +476,34 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [[GWRecentFolders sharedRecentFolders] clear];
 }
 
+/* The folder of the folder window in front: the key window, else the main
+ * window; never the desktop nor any other window (S-VIEW-352). */
+- (NSString *)frontFolderPath
+{
+  for (NSWindow *window in
+       @[ [NSApp keyWindow] ?: [NSNull null], [NSApp mainWindow] ?: [NSNull null] ]) {
+    for (GWViewerWindowController *viewer in _viewers) {
+      if ([viewer window] == window) {
+        return viewer.path;
+      }
+    }
+  }
+  return nil;
+}
+
+- (void)rewind:(id)sender
+{
+  NSString *folder = [self frontFolderPath];
+  if ([GWRewindWindow isAvailableForFolder:folder]) {
+    [[GWRewindWindow sharedWindow] showFolder:folder];
+  }
+}
+
+- (void)showRewindSchedule:(id)sender
+{
+  [[GWRewindWindow sharedWindow] showSchedule];
+}
+
 - (NSArray *)selectedPathsForOpenWith
 {
   id target = [self commandTarget];
@@ -506,7 +540,9 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
          sel_isEqual(action, @selector(showPreferences:)) ||
          sel_isEqual(action, @selector(showAboutPanel:)) ||
          sel_isEqual(action, @selector(openRecentFolder:)) ||
-         sel_isEqual(action, @selector(clearRecentFolders:));
+         sel_isEqual(action, @selector(clearRecentFolders:)) ||
+         sel_isEqual(action, @selector(rewind:)) ||
+         sel_isEqual(action, @selector(showRewindSchedule:));
 }
 
 - (BOOL)respondsToSelector:(SEL)selector
@@ -559,6 +595,13 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   if (sel_isEqual(action, @selector(openWithApplication:)) ||
       sel_isEqual(action, @selector(openWithOther:))) {
     return [[self selectedPathsForOpenWith] count] > 0;
+  }
+  /* The front window may have changed since the Go menu was built. */
+  if (sel_isEqual(action, @selector(rewind:))) {
+    return [GWRewindWindow isAvailableForFolder:[self frontFolderPath]];
+  }
+  if (sel_isEqual(action, @selector(showRewindSchedule:))) {
+    return [GWRewindWindow isScheduleAvailable];
   }
   if ([self isApplicationCommand:action] || sel_isEqual(action, @selector(terminate:))) {
     return YES;

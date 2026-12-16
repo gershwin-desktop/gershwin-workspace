@@ -145,6 +145,11 @@ NSString *GWOperationNameForKind(GWOperationKind kind);
  * extension, then " copy 2", " copy 3" and so on; the first that isTaken
  * rejects.  A name starting with a dot has no extension. */
 NSString *GWCopyName(NSString *name, BOOL (^isTaken)(NSString *candidate));
+/* The same with other words: suffix for the first candidate, then
+ * numberedSuffix (holding one %lu) from 2 on; Rewind uses " (restored)"
+ * (S-VIEW-341). */
+NSString *GWNumberedName(NSString *name, NSString *suffix, NSString *numberedSuffix,
+                         BOOL (^isTaken)(NSString *candidate));
 
 /* An error reason as a sentence (S-OPS-109): first letter capitalized,
  * trailing exclamation marks dropped, a full stop added. */

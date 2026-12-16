@@ -117,6 +117,12 @@ NSString *GWOperationNameForKind(GWOperationKind kind)
 
 NSString *GWCopyName(NSString *name, BOOL (^isTaken)(NSString *candidate))
 {
+  return GWNumberedName(name, @" copy", @" copy %lu", isTaken);
+}
+
+NSString *GWNumberedName(NSString *name, NSString *suffix, NSString *numberedSuffix,
+                         BOOL (^isTaken)(NSString *candidate))
+{
   NSString *base = name;
   NSString *extension = @"";
   NSRange dot = [name rangeOfString:@"." options:NSBackwardsSearch];
@@ -126,9 +132,11 @@ NSString *GWCopyName(NSString *name, BOOL (^isTaken)(NSString *candidate))
     extension = [name substringFromIndex:dot.location];
   }
   for (NSUInteger n = 1;; n++) {
-    NSString *suffix =
-        n == 1 ? @" copy" : [NSString stringWithFormat:@" copy %lu", (unsigned long)n];
-    NSString *candidate = [NSString stringWithFormat:@"%@%@%@", base, suffix, extension];
+    NSString *candidate = [NSString
+        stringWithFormat:@"%@%@%@", base,
+                         n == 1 ? suffix
+                                : [NSString stringWithFormat:numberedSuffix, (unsigned long)n],
+                         extension];
     if (isTaken == nil || !isTaken(candidate)) {
       return candidate;
     }

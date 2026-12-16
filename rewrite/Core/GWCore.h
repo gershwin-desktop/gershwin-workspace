@@ -36,3 +36,6 @@
 #import <GWCore/GWDestination.h>
 /* Operations as the administrator (T-036). */
 #import <GWCore/GWAdministrator.h>
+/* Arrange Logically and Rewind (T-037). */
+#import <GWCore/GWLogicalArrangement.h>
+#import <GWCore/GWRewind.h>

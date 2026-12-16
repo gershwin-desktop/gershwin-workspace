@@ -5,6 +5,7 @@
 
 #import "GWViewerWindowController.h"
 #import "GWAliasCommands.h"
+#import "GWArrangeLogically.h" /* (T-037) */
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
 #import "GWDiskImageOpen.h"
@@ -146,6 +147,7 @@ static BOOL GlobalFlag(NSString *key)
   [_history addItem:_path maxCount:20];
   [self loadFolder:_path selecting:nil];
   [self applyViewType:viewType ?: (_state.viewType ?: GWViewTypeIcon) store:NO];
+  [self arrangeOnFirstOpen]; /* (T-037) */
   [self restoreScroll];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(barsChanged:)
@@ -1168,8 +1170,9 @@ static BOOL GlobalFlag(NSString *key)
   NSArray *paths;
   if (items == nil) {
     paths = @[
-      @"File > New Folder", @"-", @"View > Clean Up", @"View > Clean Up By", @"View > Sort By",
-      @"-", @"View > Show View Options"
+      @"File > New Folder", @"-", @"View > Clean Up", @"View > Clean Up By",
+      @"View > Arrange Logically" /* (T-037) */, @"View > Sort By", @"-",
+      @"View > Show View Options"
     ];
   }
   else {
@@ -1362,7 +1365,8 @@ static BOOL GlobalFlag(NSString *key)
   if (sel_isEqual(action, @selector(goToEnclosingFolder:))) {
     return ![_path isEqualToString:@"/"];
   }
-  if (sel_isEqual(action, @selector(cleanUp:)) || sel_isEqual(action, @selector(cleanUpBy:))) {
+  if (sel_isEqual(action, @selector(cleanUp:)) || sel_isEqual(action, @selector(cleanUpBy:)) ||
+      sel_isEqual(action, @selector(arrangeLogically:)) /* (T-037) */) {
     return [_viewType isEqualToString:GWViewTypeIcon];
   }
   if (sel_isEqual(action, @selector(viewAsFlow:))) {
@@ -1588,17 +1592,79 @@ static BOOL GlobalFlag(NSString *key)
   [self positionsMoved];
 }
 
-- (void)cleanUpBy:(id)sender
+/* (T-037) Shared by Clean Up By and Arrange Logically (S-VIEW-064). */
+- (void)endArrangement
 {
-  /* Clean Up By places the icons once; a kept arrangement would put them
-   * back, so it ends. */
   if (_iconLayout.arranged) {
     [_state setOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
     [self applyIconOptions];
     _collection.items = [self filteredItems];
   }
+}
+
+- (void)cleanUpBy:(id)sender
+{
+  /* Clean Up By places the icons once; a kept arrangement would put them
+   * back, so it ends. */
+  [self endArrangement]; /* (T-037) */
   [_iconLayout placeOnGridInOrder:GWSortedItems(_collection.items, (GWSortKey)[sender tag], YES)];
   [self positionsMoved];
+}
+
+/* (T-037) Arrange Logically (S-VIEW-050 to S-VIEW-066). */
+- (GWLogicalArrangement *)logicalArrangement
+{
+  NSSize visible = [_scroll contentSize];
+  CGFloat width = [NSScrollView contentSizeForFrameSize:[_scroll frame].size
+                                  hasHorizontalScroller:NO
+                                    hasVerticalScroller:YES
+                                             borderType:[_scroll borderType]]
+                      .width;
+  return GWLogicalArrangementOfLayout(_iconLayout, _path, visible, width);
+}
+
+/* (T-037) One-shot: neither the sort order nor the arrangement value
+ * changes, but an arrangement in force would hide the result, so it ends
+ * (S-VIEW-064).  Labels first, then the positions, written at once so
+ * the steps of the animation are never stored. */
+- (void)arrangeLogically:(id)sender
+{
+  /* Taken in the order the view shows now (S-VIEW-057). */
+  GWLogicalArrangement *arrangement = [self logicalArrangement];
+  if (arrangement == nil) {
+    return;
+  }
+  [self endArrangement];
+  GWApplyLogicalLabels(arrangement, _collection.items);
+  NSDictionary *before = [_iconLayout shownPlaces];
+  _iconLayout.storedPlaces = arrangement.places;
+  [_iconLayout reloadItems];
+  [self positionsMoved];
+  [self saveMovedPositions];
+  GWAnimateIconsFromPlaces(_iconLayout, before);
+}
+
+/* (T-037) A source checkout opened for the first time looks arranged from
+ * its first frame on; nothing is written, nothing labeled (S-VIEW-066). */
+- (void)arrangeOnFirstOpen
+{
+  NSRect stored;
+  if ([_state getWindowFrame:&stored] || [self getLegacyFrame:&stored] ||
+      ![_viewType isEqualToString:GWViewTypeIcon] ||
+      ![GWLogicalArrangement isSourceCheckout:_path]) {
+    return;
+  }
+  NSDictionary *positions = _state.iconPositions;
+  for (GWItem *item in _collection.items) {
+    if ([positions objectForKey:item.name] != nil) {
+      return;
+    }
+  }
+  GWLogicalArrangement *arrangement = [self logicalArrangement];
+  if (arrangement != nil) {
+    _iconLayout.storedPlaces = arrangement.places;
+    [_iconLayout reloadItems];
+  }
 }
 
 - (void)sortBy:(id)sender

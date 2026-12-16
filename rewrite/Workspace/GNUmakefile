@@ -48,6 +48,8 @@ WorkspaceNext_OBJC_FILES += GWDiskImageOpen.m GWAppImageIcons.m GWDockWindowMatc
 # The Trash flight, its reused curve, and saved searches in the sidebar
 # (T-036).
 WorkspaceNext_OBJC_FILES += GWTrashFlight.m GWTrashFlightPath.m GWSidebarSearches.m
+# Arrange Logically and Rewind (T-037).
+WorkspaceNext_OBJC_FILES += GWArrangeLogically.m GWRewindWindow.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

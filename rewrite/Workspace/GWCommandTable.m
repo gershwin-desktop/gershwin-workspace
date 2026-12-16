@@ -106,6 +106,8 @@
     { @"View > Clean Up By", @"Date Created", @"", 0, "cleanUpBy:", GWSortByDateCreated },
     { @"View > Clean Up By", @"Size", @"", 0, "cleanUpBy:", GWSortBySize },
     { @"View > Clean Up By", @"Label", @"", 0, "cleanUpBy:", GWSortByLabel },
+    /* Folder windows only; the desktop never answers it (S-VIEW-050). */
+    { @"View", @"Arrange Logically", @"", 0, "arrangeLogically:", 0 },
     { @"View > Sort By", @"None", @"", 0, "sortBy:", GWCommandTagNone },
     { @"View > Sort By", @"Name", @"", 0, "sortBy:", GWSortByName },
     { @"View > Sort By", @"Kind", @"", 0, "sortBy:", GWSortByKind },
