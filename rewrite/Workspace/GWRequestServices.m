@@ -59,7 +59,28 @@ static void Later(id target, SEL action, id argument)
                                      modes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
 }
 
+void GWBecomeWorkspaceApplication(void)
+{
+  /* GNUstep's NSWorkspace hands its calls to the application that
+   * GSWorkspaceApplication names, "Workspace" in the global defaults.  This
+   * process serves that name, so its own NSWorkspace would send every open
+   * back here, where the open asks NSWorkspace again, without end.  Named
+   * itself, NSWorkspace does the work in place as in any workspace
+   * application.  The argument domain holds it, so nothing is written. */
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSMutableDictionary *arguments = [[defaults volatileDomainForName:NSArgumentDomain] mutableCopy]
+                                       ?: [NSMutableDictionary dictionary];
+  [arguments setObject:[[NSProcessInfo processInfo] processName] forKey:@"GSWorkspaceApplication"];
+  [defaults removeVolatileDomainForName:NSArgumentDomain];
+  [defaults setVolatileDomain:arguments forName:NSArgumentDomain];
+}
+
 @implementation GWOperations (GWRequestServices)
+
+- (BOOL)application:(id)sender openFile:(NSString *)path
+{
+  return [self openFile:path withApplication:nil andDeactivate:YES];
+}
 
 - (BOOL)openFile:(NSString *)path
     withApplication:(NSString *)application

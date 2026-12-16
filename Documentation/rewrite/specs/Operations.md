@@ -1575,10 +1575,14 @@ shape.
   checks its arguments (strings, absolute paths that exist; file names
   without a slash) and answers YES once accepted, the work running on a
   later turn of the main run loop; and the one-way `showExternalSelection:`
-  with a list of paths opens their Info windows (S-INSP-304).  A folder
-  named to `openFile:` without an application opens in its window.  The connection is
-  served also while a modal panel is up.  Cards: Q-B-0105, Q-B-0084.  Test:
-  Shell/t_Services.m (trash request).
+  with a list of paths opens their Info windows (S-INSP-304).  The
+  `application:openFile:` that `wopen` sends is `openFile:` without an
+  application.  A folder named to `openFile:` without an application opens
+  in its window.  The process that serves the name is the workspace
+  application of its own NSWorkspace (`GSWorkspaceApplication` set to its
+  name in the argument domain, nothing written), so an open it makes is
+  never sent back to itself.  The connection is served also while a modal
+  panel is up.  Cards: Q-B-0105, Q-B-0084.  Test: Shell/t_Services.m.
 - **S-PLAT-705** Dock service.  Under the Distributed Objects name `DockIcon`,
   clients (the window manager and applications) set a badge count, whether it
   is visible, a progress value, whether progress is visible, urgency, and

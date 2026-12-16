@@ -6,6 +6,7 @@
 #import "GWOperations.h"
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
+#import "GWRequestServices.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -618,6 +619,7 @@ static BOOL IsPreferenceFile(NSString *path)
   [connection addRequestMode:NSEventTrackingRunLoopMode];
   if ([connection registerName:@"Workspace"]) {
     _requests = connection;
+    GWBecomeWorkspaceApplication();
   }
 }
 

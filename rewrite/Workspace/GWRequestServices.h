@@ -20,6 +20,9 @@
 - (BOOL)openFile:(NSString *)path
     withApplication:(NSString *)application
       andDeactivate:(BOOL)deactivate;
+/* What the wopen command sends, the application delegate's call: the same
+ * as openFile: without an application. */
+- (BOOL)application:(id)sender openFile:(NSString *)path;
 - (BOOL)selectFile:(NSString *)path inFileViewerRootedAtPath:(NSString *)rootPath;
 /* S-OPS-602: operation is "move", "copy", "link", "destroy", "duplicate"
  * or "recycle"; tag gets the operation's number, or -1. */
@@ -33,6 +36,10 @@
 - (oneway void)showExternalSelection:(NSArray *)paths;
 
 @end
+
+/* Makes this process the workspace application of its own NSWorkspace,
+ * once it serves the name Workspace (S-PLAT-704). */
+void GWBecomeWorkspaceApplication(void);
 
 /* Plain absolute paths of what arrived, which may be proxies of the
  * caller's objects: entries that are no strings, relative or missing are

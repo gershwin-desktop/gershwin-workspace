@@ -18,6 +18,36 @@
 - (oneway void)trashExternalPaths:(NSArray *)paths alreadyConfirmed:(BOOL)confirmed;
 @end
 
+/* What the wopen command and NSWorkspace send to the name Workspace. */
+@protocol WtpOpenRequests
+- (BOOL)application:(id)sender openFile:(NSString *)path;
+- (BOOL)openFile:(NSString *)path withApplication:(NSString *)app andDeactivate:(BOOL)flag;
+@end
+
+/* Seconds of processor time the application under test has used so far,
+ * from ps, which every supported system has; -1 when it is not found. */
+static double AppCpuSeconds(void)
+{
+  NSString *out = ShSh(@"p=$(pgrep -n -u $(id -u) -x 'Workspace|WorkspaceNext') && "
+                       @"ps -o time= -p $p", NULL);
+  NSArray *parts = [[out stringByTrimmingCharactersInSet:
+                           [NSCharacterSet whitespaceAndNewlineCharacterSet]]
+                     componentsSeparatedByString: @":"];
+  double seconds = 0;
+  NSUInteger i;
+
+  if ([out length] == 0)
+    {
+      return -1;
+    }
+  /* [[dd-]hh:]mm:ss[.cc]; days do not occur in a test run. */
+  for (i = 0; i < [parts count]; i++)
+    {
+      seconds = seconds * 60 + [[parts objectAtIndex: i] doubleValue];
+    }
+  return seconds;
+}
+
 static NSArray *Dbus(NSString *method, NSArray *args, int *status, NSTimeInterval *elapsed)
 {
   NSMutableArray *argv = [NSMutableArray arrayWithObjects: @"dbus-send", @"--session",
@@ -156,6 +186,51 @@ int main(void)
                NULL);
         }
         ShCloseViewersUnder(client, root);
+
+        /* S-PLAT-704: wopen's request opens a folder in its window. */
+        [remote setProtocolForProxy: @protocol(WtpOpenRequests)];
+        {
+          BOOL accepted = NO;
+
+          NS_DURING
+            {
+              accepted = [(id<WtpOpenRequests>)remote application: nil openFile: b];
+            }
+          NS_HANDLER
+            {
+              accepted = NO;
+            }
+          NS_ENDHANDLER
+          PASS(accepted && ShViewerFor(client, b, 6.0) != nil,
+               "S-PLAT-704 the request wopen sends opens a folder in its window")
+          ShCloseViewersUnder(client, root);
+        }
+
+        /* S-PLAT-704: a document handed over goes to its application once;
+         * the application does not send the request on to itself. */
+        {
+          NSString *doc = [a stringByAppendingPathComponent: @"open-me.txt"];
+          double before, after;
+
+          ShWrite(doc, @"text");
+          [client waitUntilIdle: 10.0];
+          before = AppCpuSeconds();
+          NS_DURING
+            {
+              [(id<WtpOpenRequests>)remote openFile: doc withApplication: nil andDeactivate: NO];
+            }
+          NS_HANDLER
+            {
+            }
+          NS_ENDHANDLER
+          [[NSRunLoop currentRunLoop] runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 8.0]];
+          after = AppCpuSeconds();
+          PASS(before >= 0 && after >= 0 && after - before < 3.0,
+               "S-PLAT-704 opening a document for another program leaves the application idle "
+               "(%.1f s of processor time in 8 s)", after - before)
+          /* The editor the document opened in belongs to this test. */
+          ShSh(@"pkill -u $(id -u) -x TextEdit", NULL);
+        }
       }
 
     [fm removeItemAtPath: root error: NULL];
