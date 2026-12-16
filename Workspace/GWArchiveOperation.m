@@ -215,11 +215,25 @@ static const NSTimeInterval GWArchiveReportInterval = 0.1;
   if ([[_error domain] isEqual:NSCocoaErrorDomain] && [_error code] == NSUserCancelledError) {
     return;
   }
-  NSRunAlertPanel(_compress ? NSLocalizedString(@"“%@” could not be created.", @"")
-                            : NSLocalizedString(@"“%@” could not be expanded.", @""),
-                  @"%@", NSLocalizedString(@"OK", @""), nil, nil,
-                  [_compress ? _outputPath : [_paths objectAtIndex:0] lastPathComponent],
-                  [_error localizedDescription]);
+  /* Not from here: this runs as a main thread performer, also while the
+   * main thread waits for the reply of a Distributed Objects call, and an
+   * alert's modal loop there holds back that reply and every request
+   * behind it until the alert is closed.  A timer in the default mode
+   * fires outside that pass, as the launcher's error alerts do. */
+  [self performSelector:@selector(reportFailure)
+             withObject:nil
+             afterDelay:0.0
+                inModes:[NSArray arrayWithObject:NSDefaultRunLoopMode]];
+}
+
+- (void)reportFailure
+{
+  /* The title of an alert panel is not a format, only its message is. */
+  NSString *name = [_compress ? _outputPath : [_paths objectAtIndex:0] lastPathComponent];
+  NSString *format = _compress ? NSLocalizedString(@"“%@” could not be created.", @"")
+                               : NSLocalizedString(@"“%@” could not be expanded.", @"");
+  NSRunAlertPanel([NSString stringWithFormat:format, name], @"%@", NSLocalizedString(@"OK", @""),
+                  nil, nil, [_error localizedDescription]);
 }
 
 @end
