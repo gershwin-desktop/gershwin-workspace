@@ -41,7 +41,7 @@ int main(void)
       }
 
     PASS([client.app wtpVersion] == 1, "the protocol version is 1")
-    PASS([client waitForIdle: 20.0], "the application reaches idle")
+    PASS([client waitUntilIdle: 20.0], "the application reaches idle")
 
     [fm removeItemAtPath: root error: NULL];
     [fm createDirectoryAtPath: root withIntermediateDirectories: YES attributes: nil error: NULL];
@@ -53,46 +53,46 @@ int main(void)
       }
 
     answer = [client.app openFolder: root newBrowser: YES];
-    PASS([WTPClient succeeded: answer], "the fixture folder opens (%@)",
-         [answer objectForKey: WTPKeyError])
-    [client waitForIdle: 20.0];
+    PASS([WTPClient succeeded: answer], "the fixture folder opens (%s)",
+         WTPStr([answer objectForKey: WTPKeyError]))
+    [client waitUntilIdle: 20.0];
 
     w = [client windowForPath: root];
     PASS(w != nil, "a viewer window shows the fixture folder")
     win = [w objectForKey: WTPWindowNumber];
 
     names = [[client itemNamesInWindow: win] sortedArrayUsingSelector: @selector(compare:)];
-    PASS([names isEqual: expected], "the three items are listed (%@)", names)
+    PASS([names isEqual: expected], "the three items are listed (%s)", WTPStr(names))
 
     answer = [client.app selectItems: [NSArray arrayWithObject: @"b.txt"] inWindow: win];
     PASS([WTPClient succeeded: answer], "selecting b.txt is accepted")
-    [client waitForIdle: 20.0];
+    [client waitUntilIdle: 20.0];
     item = [client itemNamed: @"b.txt" inWindow: win];
     PASS([[item objectForKey: WTPItemSelected] boolValue], "b.txt is selected")
     PASS(![[[client itemNamed: @"a.txt" inWindow: win] objectForKey: WTPItemSelected] boolValue],
          "a.txt is not selected")
 
     answer = [client.app performMenuItem: @"View > as List"];
-    PASS([WTPClient succeeded: answer], "View > as List is performed (%@)",
-         [answer objectForKey: WTPKeyError])
-    [client waitForIdle: 20.0];
+    PASS([WTPClient succeeded: answer], "View > as List is performed (%s)",
+         WTPStr([answer objectForKey: WTPKeyError]))
+    [client waitUntilIdle: 20.0];
     w = [client windowNumbered: win];
     PASS([[w objectForKey: WTPWindowViewType] isEqual: WTPViewTypeList],
-         "the window shows a list (%@)", [w objectForKey: WTPWindowViewType])
+         "the window shows a list (%s)", WTPStr([w objectForKey: WTPWindowViewType]))
 
     /* The list view must keep the selection. */
     answer = [client.app selectItems: [NSArray arrayWithObject: @"b.txt"] inWindow: win];
-    [client waitForIdle: 20.0];
+    [client waitUntilIdle: 20.0];
     answer = [client.app performMenuItem: @"Edit > Cut"];
-    PASS([WTPClient succeeded: answer], "Edit > Cut is performed (%@)",
-         [answer objectForKey: WTPKeyError])
-    [client waitForIdle: 20.0];
+    PASS([WTPClient succeeded: answer], "Edit > Cut is performed (%s)",
+         WTPStr([answer objectForKey: WTPKeyError]))
+    [client waitUntilIdle: 20.0];
     item = [client itemNamed: @"b.txt" inWindow: win];
     PASS([[item objectForKey: WTPItemDimmed] boolValue], "b.txt is dimmed after Cut")
 
     answer = [client.app typeKeys: @"{escape}" inWindow: win];
     PASS([WTPClient succeeded: answer], "Escape is typed")
-    [client waitForIdle: 20.0];
+    [client waitUntilIdle: 20.0];
     item = [client itemNamed: @"b.txt" inWindow: win];
     PASS(![[item objectForKey: WTPItemDimmed] boolValue], "Escape undims b.txt")
 
@@ -102,7 +102,7 @@ int main(void)
 
     answer = [client.app closeWindow: win];
     PASS([WTPClient succeeded: answer], "the window is closed")
-    [client waitForIdle: 20.0];
+    [client waitUntilIdle: 20.0];
     PASS([client windowNumbered: win] == nil, "the closed window is gone from -windows")
 
     [fm removeItemAtPath: root error: NULL];

@@ -46,7 +46,7 @@
   return [[answer objectForKey: WTPKeyOK] boolValue];
 }
 
-- (BOOL)waitForIdle:(NSTimeInterval)timeout
+- (BOOL)waitUntilIdle:(NSTimeInterval)timeout
 {
   return [WTPClient succeeded: [_app waitForIdle: timeout]];
 }

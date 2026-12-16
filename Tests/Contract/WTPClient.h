@@ -10,6 +10,13 @@
 #import <Foundation/Foundation.h>
 #import "WTP.h"
 
+/* A C string describing object, for ObjectTesting messages: PASS formats
+ * with printf, which has no %@. */
+static inline const char *WTPStr(id object)
+{
+  return [[object description] UTF8String];
+}
+
 @interface WTPClient : NSObject
 {
   id _app;
@@ -21,7 +28,9 @@
 /* The remote object, for calls this class has no helper for. */
 - (id<WTP>)app;
 
-- (BOOL)waitForIdle:(NSTimeInterval)timeout;
+/* YES once the app reports idle.  Named apart from the protocol's
+ * -waitForIdle:, which answers a dictionary. */
+- (BOOL)waitUntilIdle:(NSTimeInterval)timeout;
 
 /* The window dictionary of the first viewer window showing path, or nil. */
 - (NSDictionary *)windowForPath:(NSString *)path;
