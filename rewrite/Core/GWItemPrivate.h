@@ -16,6 +16,7 @@ NSComparisonResult GWCompareFoldedNames(NSString *a, NSString *b);
 /* Name order of the displayed names; the folded form is cached with the
  * display name so a sort folds each name once (S-CORE-050). */
 - (NSComparisonResult)compareDisplayName:(GWItem *)other;
+- (NSString *)foldedDisplayName;
 
 /* YES when this item's attributes were read earlier and a fresh item for
  * the same entry shows that content, size, or metadata moved on since.

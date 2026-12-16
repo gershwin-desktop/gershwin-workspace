@@ -7,6 +7,8 @@
 #import "GWItem.h"
 #import "GWItemPrivate.h"
 
+#include <stdlib.h>
+
 /* GNUstep's numeric and diacritic-insensitive string options do not hold
  * together when combined, so name order is walked here: the names are
  * folded (case and accents dropped), digit runs compare by value and a
@@ -34,33 +36,37 @@ NSString *GWFoldedName(NSString *name)
 
 /* The end of the digit run starting at i, and its start with the leading
  * zeros skipped. */
-static NSUInteger DigitRun(NSString *s, NSUInteger i, NSUInteger *significantStart)
+static NSUInteger DigitRun(const unichar *s, NSUInteger length, NSUInteger i,
+                           NSUInteger *significantStart)
 {
   NSUInteger end = i;
-  while (end < [s length] && IsDigit([s characterAtIndex:end])) {
+  while (end < length && IsDigit(s[end])) {
     end++;
   }
   NSUInteger start = i;
-  while (start < end - 1 && [s characterAtIndex:start] == '0') {
+  while (start < end - 1 && s[start] == '0') {
     start++;
   }
   *significantStart = start;
   return end;
 }
 
-NSComparisonResult GWCompareFoldedNames(NSString *a, NSString *b)
+/* Works on character buffers: sorting a big folder compares names hundreds
+ * of thousands of times, and a message per character dominated it. */
+static NSComparisonResult CompareFoldedCharacters(const unichar *a, NSUInteger la, const unichar *b,
+                                                  NSUInteger lb)
 {
-  NSUInteger i = 0, j = 0, la = [a length], lb = [b length];
+  NSUInteger i = 0, j = 0;
   while (i < la && j < lb) {
-    unichar ca = [a characterAtIndex:i], cb = [b characterAtIndex:j];
+    unichar ca = a[i], cb = b[j];
     if (IsDigit(ca) && IsDigit(cb)) {
       NSUInteger sa, sb;
-      NSUInteger ea = DigitRun(a, i, &sa), eb = DigitRun(b, j, &sb);
+      NSUInteger ea = DigitRun(a, la, i, &sa), eb = DigitRun(b, lb, j, &sb);
       if (ea - sa != eb - sb) {
         return (ea - sa < eb - sb) ? NSOrderedAscending : NSOrderedDescending;
       }
       for (NSUInteger k = 0; k < ea - sa; k++) {
-        unichar da = [a characterAtIndex:sa + k], db = [b characterAtIndex:sb + k];
+        unichar da = a[sa + k], db = b[sb + k];
         if (da != db) {
           return da < db ? NSOrderedAscending : NSOrderedDescending;
         }
@@ -82,6 +88,16 @@ NSComparisonResult GWCompareFoldedNames(NSString *a, NSString *b)
     return NSOrderedDescending;
   }
   return j < lb ? NSOrderedAscending : NSOrderedSame;
+}
+
+NSComparisonResult GWCompareFoldedNames(NSString *a, NSString *b)
+{
+  NSUInteger la = [a length], lb = [b length];
+  NSMutableData *buffer = [NSMutableData dataWithLength:(la + lb) * sizeof(unichar)];
+  unichar *characters = [buffer mutableBytes];
+  [a getCharacters:characters range:NSMakeRange(0, la)];
+  [b getCharacters:characters + la range:NSMakeRange(0, lb)];
+  return CompareFoldedCharacters(characters, la, characters + la, lb);
 }
 
 NSComparisonResult GWCompareNames(NSString *a, NSString *b)
@@ -157,11 +173,75 @@ NSComparisonResult GWCompareItems(GWItem *a, GWItem *b, GWSortKey key, BOOL asce
   return [a compareDisplayName:b];
 }
 
+/* One item of a sort, with its folded name read out once. */
+typedef struct {
+  __unsafe_unretained GWItem *item;
+  __unsafe_unretained NSString *shown;
+  const unichar *folded;
+  NSUInteger length;
+  NSUInteger index;
+  GWSortKey key;
+  BOOL ascending;
+} SortEntry;
+
+/* GWCompareItems over prepared entries; equal items keep their order. */
+static int CompareEntries(const void *first, const void *second)
+{
+  const SortEntry *a = first, *b = second;
+  if (a->key != GWSortByName) {
+    NSComparisonResult primary = ComparePrimary(a->item, b->item, a->key);
+    if (primary != NSOrderedSame) {
+      return a->ascending ? (int)primary : -(int)primary;
+    }
+  }
+  NSComparisonResult name = CompareFoldedCharacters(a->folded, a->length, b->folded, b->length);
+  if (name == NSOrderedSame) {
+    name = [a->shown compare:b->shown];
+  }
+  if (name != NSOrderedSame) {
+    /* The name is the primary key only when sorting by name. */
+    return (a->key == GWSortByName && !a->ascending) ? -(int)name : (int)name;
+  }
+  if (a->index != b->index) {
+    return a->index < b->index ? -1 : 1;
+  }
+  return 0;
+}
+
 NSArray *GWSortedItems(NSArray *items, GWSortKey key, BOOL ascending)
 {
   /* Items cache what they read, so each attribute costs one read per item
-   * however many comparisons follow. */
-  return [items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
-    return GWCompareItems(a, b, key, ascending);
-  }];
+   * however many comparisons follow; the names are folded and copied out
+   * once per item, not once per comparison. */
+  NSUInteger count = [items count];
+  if (count < 2) {
+    return [items copy];
+  }
+  NSMutableData *entryData = [NSMutableData dataWithLength:count * sizeof(SortEntry)];
+  SortEntry *entries = [entryData mutableBytes];
+  NSUInteger total = 0;
+  for (NSUInteger i = 0; i < count; i++) {
+    GWItem *item = [items objectAtIndex:i];
+    entries[i].item = item;
+    entries[i].shown = item.displayName;
+    entries[i].length = [[item foldedDisplayName] length];
+    entries[i].index = i;
+    entries[i].key = key;
+    entries[i].ascending = ascending;
+    total += entries[i].length;
+  }
+  NSMutableData *characterData = [NSMutableData dataWithLength:MAX(total, 1) * sizeof(unichar)];
+  unichar *characters = [characterData mutableBytes];
+  for (NSUInteger i = 0; i < count; i++) {
+    [[entries[i].item foldedDisplayName] getCharacters:characters
+                                                 range:NSMakeRange(0, entries[i].length)];
+    entries[i].folded = characters;
+    characters += entries[i].length;
+  }
+  qsort(entries, count, sizeof(SortEntry), CompareEntries);
+  NSMutableArray *sorted = [NSMutableArray arrayWithCapacity:count];
+  for (NSUInteger i = 0; i < count; i++) {
+    [sorted addObject:entries[i].item];
+  }
+  return sorted;
 }

@@ -32,6 +32,8 @@
 - (void)setOrderedIdentities:(NSArray *)identities;
 
 - (BOOL)containsIdentity:(GWItemIdentity *)identity;
+/* How many are selected, without walking the model's order. */
+@property (nonatomic, readonly) NSUInteger count;
 
 /* Gestures; each reports at most once. */
 - (void)selectOnly:(GWItemIdentity *)identity;

@@ -77,10 +77,16 @@ static NSArray *AllLiveModels(void)
    * were started in; any later listing makes them stale (S-CORE-047). */
   NSUInteger _generation;
   NSMutableSet *_hintsInFlight;
+  /* Listed in this turn of the run loop, so nothing can have been missed
+   * yet: the first observer of a model just made needs no second listing
+   * of what may be tens of thousands of entries. */
+  BOOL _listedThisTurn;
 }
 
 /* Listings still being read; touched on the main thread only. */
 static NSUInteger LoadsInFlight;
+/* The end of the turn that listed a model is noted once for all models. */
+static BOOL AgeingScheduled;
 
 @synthesize items = _items;
 
@@ -183,9 +189,12 @@ static NSUInteger LoadsInFlight;
   if ([[self liveObservers] count] == 0) {
     _keepAlive = self;
     /* Nobody was told about changes meanwhile: catch up before anyone listens. */
-    [self listNow];
+    if (!_listedThisTurn) {
+      [self listNow];
+    }
     [self startWatching];
   }
+  _listedThisTurn = NO;
   [_observers addObject:observer];
 }
 
@@ -314,6 +323,21 @@ static NSUInteger LoadsInFlight;
   _entries = entries ?: @[];
   NSArray *sorted = GWSortedItems([self shownEntries], _sortKey, _ascending);
   [self installItems:sorted];
+  _listedThisTurn = YES;
+  if (!AgeingScheduled) {
+    AgeingScheduled = YES;
+    [GWFolderModel performSelector:@selector(listingsAged) withObject:nil afterDelay:0];
+  }
+}
+
+/* Held by the class, not the models, so a model that nobody keeps still
+ * goes away. */
++ (void)listingsAged
+{
+  AgeingScheduled = NO;
+  for (GWFolderModel *model in AllLiveModels()) {
+    model->_listedThisTurn = NO;
+  }
 }
 
 - (NSArray *)shownEntries

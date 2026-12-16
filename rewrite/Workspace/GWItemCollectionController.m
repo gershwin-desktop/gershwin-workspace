@@ -77,6 +77,11 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (NSArray *)selectedItems
 {
+  /* Menus are validated on every event; with nothing selected there is no
+   * reason to walk thousands of items for each menu item. */
+  if ([_selection count] == 0) {
+    return @[];
+  }
   NSMutableArray *selected = [NSMutableArray array];
   for (GWItem *item in [self allShownItems]) {
     if ([_selection containsIdentity:item.identity]) {

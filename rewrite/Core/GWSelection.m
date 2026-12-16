@@ -43,6 +43,11 @@
   return [_selected containsObject:identity];
 }
 
+- (NSUInteger)count
+{
+  return [_selected count];
+}
+
 - (NSInteger)positionOf:(GWItemIdentity *)identity
 {
   NSNumber *position = identity != nil ? [_positions objectForKey:identity] : nil;

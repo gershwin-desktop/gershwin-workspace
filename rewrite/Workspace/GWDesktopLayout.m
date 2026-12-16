@@ -62,10 +62,68 @@ NSRect GWBackgroundPictureRect(NSSize imageSize, NSRect monitor, GWBackgroundSty
   }
 }
 
+/* The picture in the bitmap layout the drawing backend takes as it is:
+ * 8-bit samples, RGBA, meshed.  A decoded photo has no alpha, and the
+ * backend converting a screen-sized one pixel by pixel took longer than
+ * all the rest of the desktop's start.  Other layouts are drawn as they
+ * come. */
+static NSImage *DrawablePicture(NSImage *picture)
+{
+  NSArray *reps = [picture representations];
+  if ([reps count] != 1 || ![[reps firstObject] isKindOfClass:[NSBitmapImageRep class]]) {
+    return picture;
+  }
+  NSBitmapImageRep *rep = [reps firstObject];
+  NSString *space = [rep colorSpaceName];
+  BOOL rgb = [space isEqualToString:NSCalibratedRGBColorSpace] ||
+             [space isEqualToString:NSDeviceRGBColorSpace];
+  BOOL opaqueBytes = [rep samplesPerPixel] == 3 && ![rep hasAlpha] && [rep bitsPerSample] == 8 &&
+                     [rep bitsPerPixel] == 24 && ![rep isPlanar] &&
+                     ([rep bitmapFormat] & NSFloatingPointSamplesBitmapFormat) == 0;
+  if (!rgb || !opaqueBytes) {
+    return picture;
+  }
+  NSInteger wide = [rep pixelsWide], high = [rep pixelsHigh];
+  NSBitmapImageRep *drawable = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+                                                                       pixelsWide:wide
+                                                                       pixelsHigh:high
+                                                                    bitsPerSample:8
+                                                                  samplesPerPixel:4
+                                                                         hasAlpha:YES
+                                                                         isPlanar:NO
+                                                                   colorSpaceName:space
+                                                                     bitmapFormat:0
+                                                                      bytesPerRow:0
+                                                                     bitsPerPixel:0];
+  if (drawable == nil || [rep bitmapData] == NULL) {
+    return picture;
+  }
+  const unsigned char *source = [rep bitmapData];
+  unsigned char *target = [drawable bitmapData];
+  NSInteger sourceRow = [rep bytesPerRow], targetRow = [drawable bytesPerRow];
+  for (NSInteger y = 0; y < high; y++) {
+    const unsigned char *from = source + y * sourceRow;
+    unsigned char *to = target + y * targetRow;
+    for (NSInteger x = 0; x < wide; x++) {
+      to[0] = from[0];
+      to[1] = from[1];
+      to[2] = from[2];
+      to[3] = 255;
+      from += 3;
+      to += 4;
+    }
+  }
+  [drawable setSize:[rep size]];
+  NSImage *result = [[NSImage alloc] initWithSize:[picture size]];
+  [result addRepresentation:drawable];
+  return result;
+}
+
 @implementation GWDesktopLayout {
   /* One rendering per monitor, kept until picture, style or geometry
    * change, so the picture is resampled once (S-DESK-028). */
   NSMutableDictionary *_renderings;
+  NSImage *_drawablePicture;
 }
 
 + (Class)gridClass
@@ -102,6 +160,7 @@ NSRect GWBackgroundPictureRect(NSSize imageSize, NSRect monitor, GWBackgroundSty
 {
   if (picture != _picture) {
     _picture = picture;
+    _drawablePicture = nil;
     [_renderings removeAllObjects];
     [self setNeedsDisplay:YES];
   }
@@ -148,20 +207,26 @@ NSRect GWBackgroundPictureRect(NSSize imageSize, NSRect monitor, GWBackgroundSty
   NSRectFill(NSMakeRect(0, 0, NSWidth(monitor), NSHeight(monitor)));
   NSSize size = [self pictureSize];
   NSRect place = GWBackgroundPictureRect(size, monitor, _pictureStyle);
+  if (_drawablePicture == nil) {
+    _drawablePicture = DrawablePicture(_picture);
+  }
   BOOL tiled = _pictureStyle == GWBackgroundTile &&
                !(size.width >= NSWidth(monitor) && size.height >= NSHeight(monitor));
   if (tiled) {
     for (CGFloat y = NSMinY(place); y > -size.height; y -= size.height) {
       for (CGFloat x = 0; x < NSWidth(monitor); x += size.width) {
-        [_picture drawInRect:NSMakeRect(x, y, size.width, size.height)
-                    fromRect:NSZeroRect
-                   operation:NSCompositeSourceOver
-                    fraction:1.0];
+        [_drawablePicture drawInRect:NSMakeRect(x, y, size.width, size.height)
+                            fromRect:NSZeroRect
+                           operation:NSCompositeSourceOver
+                            fraction:1.0];
       }
     }
   }
   else if (!NSIsEmptyRect(place)) {
-    [_picture drawInRect:place fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
+    [_drawablePicture drawInRect:place
+                        fromRect:NSZeroRect
+                       operation:NSCompositeSourceOver
+                        fraction:1.0];
   }
   [rendering unlockFocus];
   [_renderings setObject:rendering forKey:key];

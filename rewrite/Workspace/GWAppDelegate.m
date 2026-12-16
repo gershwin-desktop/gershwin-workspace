@@ -71,6 +71,19 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 - (void)applicationWillFinishLaunching:(NSNotification *)note
 {
+  /* Trash requests of other processes (S-OPS-603).  Served before anything
+   * asks NSWorkspace: until this process serves the workspace name,
+   * NSWorkspace looks for another workspace application, starts one and
+   * waits for it. */
+  [GWOperations sharedOperations].host = self;
+  [[GWOperations sharedOperations] startRequestService];
+  /* Before the desktop, so its first icons already wear their badges
+   * (S-EXT-001). */
+  [[GWExtensionsManager sharedManager] loadExtensions];
+  /* The desktop before the menu is built (S-DESK-008). */
+  if (![self startDesktop]) {
+    return;
+  }
   [NSApp setMainMenu:[GWCommandTable buildMainMenu]];
   [[GWRecentFolders sharedRecentFolders]
       attachToMenu:[[GWCommandTable menuItemAtPath:@"Go > Recent Folders"] submenu]];
@@ -87,14 +100,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note
 {
-  /* Before the desktop, so its first icons already wear their badges
-   * (S-EXT-001). */
-  [[GWExtensionsManager sharedManager] loadExtensions];
-  [self startDesktopAndDock];
-
-  /* Trash requests of other processes (S-OPS-603). */
-  [GWOperations sharedOperations].host = self;
-  [[GWOperations sharedOperations] startRequestService];
+  [self startDock];
   /* Before any sidebar is built (S-SRCH-506). */
   GWSidebarConvertLiveSearchFolders();
   /* The file manager bus service and the volume watch (T-027). */
@@ -112,9 +118,9 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 #pragma mark - Desktop and Dock
 
-/* The desktop first, so it is the first thing on the screen (S-DESK-008);
- * the Dock runs also without a desktop (S-DESK-007). */
-- (void)startDesktopAndDock
+/* The desktop is the first thing on the screen (S-DESK-008); NO when its
+ * folders cannot be made and the application ends. */
+- (BOOL)startDesktop
 {
   NSFileManager *files = [NSFileManager defaultManager];
   NSString *home = NSHomeDirectory();
@@ -126,7 +132,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
       /* Without these folders there is nothing to show (S-DESK-014). */
       NSRunAlertPanel(@"Workspace", @"The folder %@ cannot be created.", @"Quit", nil, nil, path);
       [NSApp terminate:nil];
-      return;
+      return NO;
     }
   }
   if (![[NSUserDefaults standardUserDefaults] boolForKey:@"no_desktop"]) {
@@ -134,6 +140,12 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
     _desktop.desktopOwner = self;
     [_desktop showDesktop];
   }
+  return YES;
+}
+
+/* The Dock runs also without a desktop (S-DESK-007). */
+- (void)startDock
+{
   _dock = [[GWDockWindowController alloc] init];
   _dock.dockOwner = self;
   [_dock showDock];

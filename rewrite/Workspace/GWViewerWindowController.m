@@ -372,8 +372,12 @@ static BOOL GlobalFlag(NSString *key)
     area.size.height -= CarouselHeight;
   }
   [_scroll setFrame:area];
+  /* Tiling the icon view lays it out already; a second pass would measure
+   * and place every icon of a big folder again. */
   [_iconLayout tileForVisibleSize:[_scroll contentSize]];
-  [[self layout] reloadItems];
+  if ([self layout] != (id)_iconLayout) {
+    [[self layout] reloadItems];
+  }
 }
 
 - (void)barsChanged:(NSNotification *)note

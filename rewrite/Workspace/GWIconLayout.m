@@ -73,9 +73,12 @@ NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
 /* A name broken onto at most two lines (S-VIEW-024): after the last space,
  * hyphen or underscore that keeps the first line within width, else as
  * many characters as fit; a cut second line ends in an ellipsis. */
-static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat width)
+static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat width, CGFloat *widest)
 {
-  if ([name sizeWithAttributes:attributes].width <= width) {
+  CGFloat whole = [name sizeWithAttributes:attributes].width;
+  if (whole <= width) {
+    /* The common case is measured once only. */
+    *widest = whole;
     return @[ name ];
   }
   NSUInteger fit = 1;
@@ -101,14 +104,33 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     }
     rest = [rest stringByAppendingString:ellipsis];
   }
+  *widest =
+      MAX([first sizeWithAttributes:attributes].width, [rest sizeWithAttributes:attributes].width);
   return @[ first, rest ];
 }
+
+/* A name plate as measured: its lines and the width of the widest. */
+@interface GWPlate : NSObject {
+@public
+  NSArray *_lines;
+  CGFloat _width;
+}
+@end
+
+@implementation GWPlate
+@end
 
 @implementation GWIconLayout {
   GWIconGrid *_grid;
   NSArray *_items;
-  NSMutableDictionary *_places;   /* identity -> NSValue, as shown */
-  NSMutableDictionary *_plates;   /* name -> NSArray of lines, measured once (S-VIEW-026) */
+  NSMutableDictionary *_places; /* identity -> NSValue, as shown */
+  /* Shown name -> GWPlate, measured once (S-VIEW-026): measuring text is
+   * the dearest part of laying out a big folder, and every hit test and
+   * redraw asks for the plate again. */
+  NSMutableDictionary *_plates;
+  CGFloat _platesTextSize;
+  CGFloat _platesWidth;
+  NSDictionary *_textAttributes;
   NSMutableDictionary *_expected; /* name -> NSValue */
   NSSize _visible;
   NSRect _band;
@@ -188,9 +210,22 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 
 #pragma mark - Metrics
 
+/* Looking a font up is far dearer than drawing with it, so the font of
+ * the current text size is kept. */
 - (NSDictionary *)textAttributes
 {
-  return @{ NSFontAttributeName : [NSFont systemFontOfSize:_textSize] };
+  if (_textAttributes == nil) {
+    _textAttributes = @{ NSFontAttributeName : [NSFont systemFontOfSize:_textSize] };
+  }
+  return _textAttributes;
+}
+
+- (void)setTextSize:(CGFloat)textSize
+{
+  if (textSize != _textSize) {
+    _textSize = textSize;
+    _textAttributes = nil;
+  }
 }
 
 - (CGFloat)lineHeight
@@ -227,19 +262,24 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   _grid.arranged = _arranged;
 }
 
-- (NSArray *)plateLinesFor:(GWItem *)item
+- (GWPlate *)plateFor:(GWItem *)item
 {
-  NSString *key =
-      [NSString stringWithFormat:@"%@\n%g\n%g", item.displayName, _textSize, [self plateWidth]];
-  NSArray *lines = [_plates objectForKey:key];
-  if (lines == nil) {
+  CGFloat width = [self plateWidth];
+  if (_platesTextSize != _textSize || _platesWidth != width) {
+    [_plates removeAllObjects];
+    _platesTextSize = _textSize;
+    _platesWidth = width;
+  }
+  NSString *name = item.displayName;
+  GWPlate *plate = [_plates objectForKey:name];
+  if (plate == nil) {
     /* A long label may draw wider, up to twice the cell (S-VIEW-025). */
     NSDictionary *attributes = [self textAttributes];
-    CGFloat width = [self plateWidth];
-    lines = PlateLines(item.displayName, attributes, width);
-    [_plates setObject:lines forKey:key];
+    plate = [[GWPlate alloc] init];
+    plate->_lines = PlateLines(name, attributes, width, &plate->_width);
+    [_plates setObject:plate forKey:name];
   }
-  return lines;
+  return plate;
 }
 
 - (NSString *)infoLineFor:(GWItem *)item
@@ -345,15 +385,10 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   if (part == GWItemPartIcon) {
     return icon;
   }
-  NSArray *lines = [self plateLinesFor:item];
-  NSDictionary *attributes = [self textAttributes];
-  CGFloat width = 0;
-  for (NSString *line in lines) {
-    width = MAX(width, [line sizeWithAttributes:attributes].width);
-  }
-  width = ceil(width) + 6;
-  CGFloat height =
-      [lines count] * [self lineHeight] + ([self infoLineFor:item] != nil ? [self lineHeight] : 0);
+  GWPlate *plate = [self plateFor:item];
+  CGFloat width = ceil(plate->_width) + 6;
+  CGFloat height = [plate->_lines count] * [self lineHeight] +
+                   ([self infoLineFor:item] != nil ? [self lineHeight] : 0);
   NSRect label = _labelOnRight
                      ? NSMakeRect(NSMaxX(icon) + 4, c.y - height / 2, width, height)
                      : NSMakeRect(c.x - width / 2, NSMaxY(icon) + PlateGap, width, height);
@@ -498,12 +533,12 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
       text = [text colorWithAlphaComponent:0.4];
     }
     NSDictionary *attributes = @{
-      NSFontAttributeName : [NSFont systemFontOfSize:_textSize],
+      NSFontAttributeName : [[self textAttributes] objectForKey:NSFontAttributeName],
       NSForegroundColorAttributeName : text,
       NSParagraphStyleAttributeName : centred
     };
     CGFloat y = NSMinY(plate);
-    NSMutableArray *lines = [[self plateLinesFor:item] mutableCopy];
+    NSMutableArray *lines = [[self plateFor:item]->_lines mutableCopy];
     NSString *info = [self infoLineFor:item];
     if (info != nil) {
       [lines addObject:info];
