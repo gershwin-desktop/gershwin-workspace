@@ -16,3 +16,11 @@ ADDITIONAL_LDFLAGS += -Wl,-rpath,$(FRAMEWORK_DIR)
 EVENTS_DIR = $(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
 ADDITIONAL_INCLUDE_DIRS += -I../../CoreServices
 ADDITIONAL_LDFLAGS += -Wl,-rpath,$(EVENTS_DIR) -L$(EVENTS_DIR) -Wl,--disable-new-dtags
+
+# The store tests check the files they write with the contract suite's
+# own strict reader of the format.
+ADDITIONAL_INCLUDE_DIRS += -I../../../Tests/Contract/Items
+
+# The built framework must win over an installed GWCore, whose directory
+# gnustep-make puts on the link line before ADDITIONAL_LIB_DIRS.
+ADDITIONAL_LDFLAGS += -L$(FRAMEWORK_DIR)

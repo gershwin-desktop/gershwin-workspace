@@ -11,3 +11,4 @@
 #import <GWCore/GWSettings.h>
 #import <GWCore/GWPollingChangeSource.h>
 #import <GWCore/GWEventsChangeSource.h>
+#import <GWCore/GWDSStore.h>

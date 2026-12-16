@@ -21,7 +21,8 @@ GWCore_HEADER_FILES = \
 	GWSelection.h \
 	GWSettings.h \
 	GWPollingChangeSource.h \
-	GWEventsChangeSource.h
+	GWEventsChangeSource.h \
+	GWDSStore.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
 
