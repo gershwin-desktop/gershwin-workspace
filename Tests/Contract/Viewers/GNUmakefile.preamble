@@ -14,3 +14,5 @@ t_NeedsWTP_OBJC_FILES += ../WTPClient.m
 t_SpatialWindows_OBJC_FILES += ../WTPClient.m
 t_ViewStateStore_OBJC_FILES += ../WTPClient.m
 t_Pointer_OBJC_FILES += ../WTPClient.m
+t_ListView_OBJC_FILES += ../WTPClient.m
+t_Arranging_OBJC_FILES += ../WTPClient.m

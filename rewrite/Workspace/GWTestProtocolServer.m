@@ -248,8 +248,11 @@ static NSNumber *NumberOf(NSWindow *window)
   id viewer = [self itemHostNumbered:window];
   NSMutableArray *result = [NSMutableArray array];
   GWItemCollectionController *collection = [viewer collection];
+  BOOL list =
+      [viewer isKindOfClass:[GWViewerWindowController class]] &&
+      ([[viewer viewType] isEqualToString:@"list"] || [[viewer viewType] isEqualToString:@"flow"]);
   for (GWItem *item in [viewer protocolItems]) {
-    [result addObject:@{
+    NSMutableDictionary *description = [NSMutableDictionary dictionaryWithDictionary:@{
       WTPItemName : item.name,
       WTPItemPath : item.path,
       WTPItemFrame : NSStringFromRect([viewer screenRectOfPart:GWItemPartWhole forItem:item]),
@@ -261,6 +264,12 @@ static NSNumber *NumberOf(NSWindow *window)
       WTPItemEditing : @([collection isRenaming] && [collection isSelected:item]),
       WTPItemVisible : @([viewer itemIsVisible:item])
     }];
+    if (list) {
+      /* The rows of expanded folders and the text of the cells (T-033). */
+      [description setObject:@([viewer listLevelOfItem:item]) forKey:WTPItemLevel];
+      [description setObject:[viewer listCellsOfItem:item] forKey:WTPItemCells];
+    }
+    [result addObject:description];
   }
   return result;
 }
@@ -966,6 +975,13 @@ static BOOL ContextItemEnabled(NSMenuItem *item, id viewer)
       return WTPFail(@"the window shows no list");
     }
     [viewer setVisibleListColumns:value];
+    return WTPOK();
+  }
+  if ([option isEqualToString:@"sortColumn"]) {
+    if (![viewer.viewType isEqualToString:@"list"]) {
+      return WTPFail(@"the window shows no list");
+    }
+    [viewer setListSortColumn:value];
     return WTPOK();
   }
   if ([option isEqualToString:@"backgroundPicture"]) {

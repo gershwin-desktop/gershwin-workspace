@@ -965,7 +965,8 @@ behaviour as a window is S-VIEW-308; its content is here.
   keeps the window it acts on across the use of a menu in the menu process
   (which deactivates it): the window it acts on is the one that was main last.
   Cards: Q-C-0247, Q-C-0250 (isolate-external, Menu draft M1).  Test:
-  Viewers/t_FrontWindow.m (follows the front window).
+  Viewers/t_FrontWindow.m (follows the front window), Misc/t_ViewOptionsPanel.m
+  (the title, "View Options: " and the folder's name).
 - **S-PREF-301** Icon view pane: Icon size slider 16 to 512 (the current
   value shown), Grid spacing slider 54 to 100, Text size pop-up 10 to 16,
   Label position (Bottom or Right), Show item info, Show icon preview,
@@ -974,13 +975,16 @@ behaviour as a window is S-VIEW-308; its content is here.
   chooser and a picture well).  Ranges are clamped to the nearest value; an
   arrangement the pop-up does not offer shows as None.  The stored record
   keeps the alias of a background picture that is not on this system, so
-  saving the folder does not lose a picture another system set.  Cards:
-  Q-C-0245, Q-A-0169.  Test: missing (the old unit tests pin the ranges).
+  saving the folder does not lose a picture another system set.  The
+  arrangement pop-up and View > Sort By set the same stored arrangement
+  (S-VIEW-016).  Cards: Q-C-0245, Q-A-0169.  Test: Misc/t_ViewOptionsPanel.m
+  (label position, item info, icon preview, background); ranges missing.
 - **S-PREF-302** List view pane: Text size pop-up 10 to 16, Icon size (Small
   16, Large 32), the columns that can be ticked in Finder's order (Date
   Modified, Date Created, Date Last Opened, Size, Kind, Label, Version,
   Comments; the Name column is always shown), Use relative dates, Calculate
-  all sizes.  Cards: none.  Test: missing.
+  all sizes.  Cards: none.  Test: Misc/t_ViewOptionsPanel.m,
+  Viewers/t_ListView.m (Calculate all sizes).
 - **S-PREF-303** Column view pane: Text size 10 to 16 (default 12), Show icons,
   Show icon preview (no effect while icons are off), Show preview column,
   Arrange By (None, Name, Kind, Date Modified, Date Created, Size, Label).
@@ -990,31 +994,39 @@ behaviour as a window is S-VIEW-308; its content is here.
   own key, so options never set stay unwritten and their defaults can still
   change in a later release.  Note: two of Finder's own key names for these are
   swapped (its show-preview key means show icons); the defaults keys here are
-  named by what they mean.  Cards: Q-C-0243, Q-A-0207, Q-A-0208, Q-A-0209.
-  Test: missing.
+  named by what they mean: `GWColumnViewTextSize`, `GWColumnViewShowIcons`,
+  `GWColumnViewShowIconPreview`, `GWColumnViewShowPreviewColumn` and
+  `GWColumnViewArrangeBy` (the icvp `arrangeBy` values).  Show preview
+  column off gives a selected file no preview column.  Cards: Q-C-0243,
+  Q-A-0207, Q-A-0208, Q-A-0209.  Test: Misc/t_ViewOptionsPanel.m (the pane
+  only).
 - **S-PREF-304** A check box at the top, "Always open in icon view" (or list
   view, column view), stores the view style for the folder.  It is the only
   case where the style is written; unticked, the style is dropped from the
   folder's record, since Finder stops counting the view as chosen without it.
   Only the options of the kind of view shown are written to the folder's
   record; a view the user has not set up is never written.  Cards: Q-C-0244.
-  Test: Misc/t_DSStoreState.m (Q-C-0044, related).
+  Test: Misc/t_ViewOptionsPanel.m, unit `rewrite/Tests/Core/t_FolderViewState.m`;
+  Misc/t_DSStoreState.m (Q-C-0044, related).
 - **S-PREF-305** Changes apply to the window at once and are written to the
   folder's record 0.4 seconds after the last change, so a slider drag writes
   once.  The panel shows "Saved" or "Unsaved" for whether the record holds what
   the panel shows.  Moving to another window first writes a pending change to
   the window it was made in; before this, moving on only cancelled the pending
-  write and a change made just before was lost.  Cards: Q-C-0248, Q-C-0249.
-  Test: missing.
+  write and a change made just before was lost.  Closing the panel writes a
+  pending change too.  Cards: Q-C-0248, Q-C-0249.  Test:
+  Misc/t_ViewOptionsPanel.m (written while the window stays open).
 - **S-PREF-306** The panel's place is stored in the defaults key
   `GWViewOptionsPanelPlacement` as its upper-left corner in screen pixels and
-  its width in points (520 to 800); only the width is adjustable and the
+  its width in points (520 to 800), a dictionary with the keys `left`, `top`
+  and `width`; only the width is adjustable and the
   height follows the options of the view shown; the minimum width is given in
   pixels like the frame and scaled by the user-space scale factor.  The window
   system's frame autosave is not used because it loses the theme border (8
   pixels of width, 4 of position) each time the panel opens.  Cards:
   Q-C-0246, Q-C-0251 (isolate-external, libs-gui drafts G7 and G1).  Test:
-  Viewers/t_FrontWindow.m (Q-C-0251).
+  Viewers/t_FrontWindow.m (Q-C-0251), Misc/t_ViewOptionsPanel.m (the place
+  survives closing).
 
 ### 3.5 History and default applications
 

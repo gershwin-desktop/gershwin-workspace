@@ -8,15 +8,17 @@
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
 #import "GWExtensionsManager.h"
+#import "GWFolderBackground.h"
 #import "GWIconLayout.h"
 #import "GWListLayout.h"
-#import "GWNetworkCommands.h"
 #import "GWLookInsidePanel.h"
+#import "GWNetworkCommands.h"
 #import "GWOperations.h"
 #import "GWRecentFolders.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSearchController.h"
 #import "GWViewOptionsPanel.h"
+#import "GWViewerEffects.h"
 #import <GWPlatform/GWShellPaths.h>
 
 #include <sys/stat.h>
@@ -80,6 +82,12 @@ static BOOL GlobalFlag(NSString *key)
   /* A search shown in this window, and the view it replaced (S-SRCH-002). */
   GWSearchController *_search;
   NSString *_viewTypeBeforeSearch;
+  /* Folder sizes of the list (S-VIEW-122, S-VIEW-123). */
+  GWFolderSizeCalculator *_sizer;
+  NSMutableDictionary *_folderSizes;
+  NSArray *_sizedPaths;
+  /* The path property and the window manager's navigation (S-VIEW-340). */
+  GWViewerEffects *_effects;
 }
 
 + (NSInteger)storedKindOfFolder:(NSString *)path
@@ -141,6 +149,10 @@ static BOOL GlobalFlag(NSString *key)
                                            selector:@selector(barsChanged:)
                                                name:BarsChangedNotification
                                              object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(columnOptionsChanged:)
+                                               name:GWColumnViewOptionsDidChangeNotification
+                                             object:nil];
   _pollTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
                                                 target:self
                                               selector:@selector(pollStore:)
@@ -157,7 +169,14 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)showWindow:(id)sender
 {
+  /* Grown from the icon the user opened, asked before the window maps
+   * (S-VIEW-339); a window already shown is reused and takes none. */
+  BOOL animated = [GWViewerEffects prepareBirthOfWindow:[self window]];
   [[self window] makeKeyAndOrderFront:sender];
+  if (animated) {
+    [[self window] display];
+  }
+  [self publishPath];
   /* A new window gives the keyboard to its items (S-VIEW-318). */
   [[self window] makeFirstResponder:[[self layout] documentView]];
   _shownAt = [NSDate date];
@@ -270,12 +289,13 @@ static BOOL GlobalFlag(NSString *key)
   [[_scroll contentView] setCopiesOnScroll:NO];
   [content addSubview:_scroll];
   NSRect zero = NSMakeRect(0, 0, 100, 100);
-  _iconLayout = [[GWIconLayout alloc] initWithFrame:zero];
+  _iconLayout = [[GWFolderIconLayout alloc] initWithFrame:zero];
   _iconLayout.delegate = self;
   _listLayout = [[GWListLayout alloc] initWithFrame:zero];
   _listLayout.delegate = self;
   _columnLayout = [[GWColumnLayout alloc] initWithFrame:zero];
   _columnLayout.delegate = self;
+  [self applyColumnOptions];
   for (id<GWLayoutView> layout in @[ _iconLayout, _listLayout, _columnLayout ]) {
     layout.collection = _collection;
   }
@@ -386,7 +406,27 @@ static BOOL GlobalFlag(NSString *key)
   if ([path isEqualToString:@"/"]) {
     return @"Computer";
   }
+  /* Never the hidden folder that holds the Trash (S-VIEW-306). */
+  if ([path isEqualToString:[[[GWOperations sharedOperations] queue] trash].path]) {
+    return @"Trash";
+  }
   return [[NSFileManager defaultManager] displayNameAtPath:path];
+}
+
+/* The key the icons are kept arranged by, or -1 (S-VIEW-016). */
+- (NSInteger)arrangementKey
+{
+  NSDictionary *keys = @{
+    @"name" : @(GWSortByName),
+    @"kind" : @(GWSortByKind),
+    @"dateModified" : @(GWSortByDateModified),
+    @"dateCreated" : @(GWSortByDateCreated),
+    @"size" : @(GWSortBySize),
+    @"label" : @(GWSortByLabel)
+  };
+  NSNumber *key =
+      [keys objectForKey:[_state option:@"arrangeBy" ofRecord:GWViewRecordIcons] ?: @""];
+  return key != nil ? [key integerValue] : -1;
 }
 
 - (NSArray *)filteredItems
@@ -395,6 +435,12 @@ static BOOL GlobalFlag(NSString *key)
     return [_search resultItems] ?: @[];
   }
   NSArray *items = _model.items ?: @[];
+  /* A kept arrangement is this window's order, whatever order other
+   * windows of the folder keep; new and changed items fall into place. */
+  NSInteger arrangement = [self arrangementKey];
+  if (arrangement >= 0) {
+    items = GWSortedItems(items, (GWSortKey)arrangement, YES);
+  }
   if ([_searchText length] == 0) {
     return items;
   }
@@ -416,10 +462,13 @@ static BOOL GlobalFlag(NSString *key)
   [_model addObserver:self];
   [[self window] setTitle:[self titleForPath:path]];
   [[GWRecentFolders sharedRecentFolders] noteFolder:path];
+  [_listLayout collapseAll];
+  [self forgetFolderSizes];
   _collection.items = [self filteredItems];
   [self applyIconOptions];
   [self applyListOptions];
   _columnLayout.folderPath = path;
+  [self publishPath];
   _storeStamp = [self storeStamp];
   NSMutableArray *chosen = [NSMutableArray array];
   for (NSString *name in names) {
@@ -462,6 +511,7 @@ static BOOL GlobalFlag(NSString *key)
   }
   _collection.items = [self filteredItems];
   [[self layout] reloadItems];
+  [self refreshFolderSizes];
   [self updateChrome];
   [self touch];
 }
@@ -487,6 +537,7 @@ static BOOL GlobalFlag(NSString *key)
 {
   _path = [model.path copy];
   [[self window] setTitle:[self titleForPath:_path]];
+  [self publishPath];
   [self updateChrome];
   [self touch];
 }
@@ -506,6 +557,15 @@ static BOOL GlobalFlag(NSString *key)
   _iconLayout.arranged =
       [arrange length] > 0 && ![arrange isEqual:@"none"] && ![arrange isEqual:@"grid"];
   _iconLayout.storedPlaces = _state.iconPositions;
+  GWFolderIconLayout *folderLayout = (GWFolderIconLayout *)_iconLayout;
+  folderLayout.backgroundType =
+      (GWFolderBackgroundType)[[_state option:@"backgroundType" ofRecord:icons] integerValue];
+  folderLayout.backgroundColor = [NSColor
+      colorWithCalibratedRed:[[_state option:@"backgroundColorRed" ofRecord:icons] doubleValue]
+                       green:[[_state option:@"backgroundColorGreen" ofRecord:icons] doubleValue]
+                        blue:[[_state option:@"backgroundColorBlue" ofRecord:icons] doubleValue]
+                       alpha:1];
+  folderLayout.backgroundPicturePath = [_state remainderValueForKey:@"backgroundPicture"];
 }
 
 - (void)applyListOptions
@@ -543,12 +603,190 @@ static BOOL GlobalFlag(NSString *key)
   [_state setOption:value forKey:key ofRecord:code];
   if ([code isEqualToString:GWViewRecordIcons]) {
     [self applyIconOptions];
+    if ([key isEqualToString:@"arrangeBy"]) {
+      _collection.items = [self filteredItems];
+    }
   }
   else {
     [self applyListOptions];
   }
   [self tile];
+  [self refreshFolderSizes];
+  [self updateChrome];
   [self touch];
+}
+
+#pragma mark - Folder sizes
+
+/* Packages are sized as one thing always; other folders only with
+ * Calculate All Sizes (S-VIEW-122).  Only a list shows sizes. */
+- (void)refreshFolderSizes
+{
+  NSMutableArray *paths = [NSMutableArray array];
+  BOOL list = [self layout] == (id<GWLayoutView>)_listLayout && ![_search isActive];
+  BOOL all = [[_state option:@"calculateAllSizes" ofRecord:GWViewRecordList] boolValue];
+  if (list) {
+    for (GWItem *item in [_listLayout displayedItems]) {
+      if (item.kind == GWItemKindFolder && (all || [GWOperations isPackage:item.path])) {
+        [paths addObject:item.path];
+      }
+    }
+  }
+  if ([paths isEqualToArray:_sizedPaths ?: @[]]) {
+    return;
+  }
+  if (!all) {
+    /* Turned off: the sizes are forgotten (S-VIEW-123). */
+    for (NSString *path in [_folderSizes allKeys]) {
+      if (![paths containsObject:path]) {
+        [_folderSizes removeObjectForKey:path];
+      }
+    }
+    _listLayout.folderSizes = _folderSizes;
+  }
+  _sizedPaths = [paths copy];
+  if ([paths count] == 0) {
+    [_sizer cancel];
+    [_listLayout sortWhenSettled];
+    return;
+  }
+  if (_folderSizes == nil) {
+    _folderSizes = [NSMutableDictionary dictionary];
+  }
+  if (_sizer == nil) {
+    __weak GWViewerWindowController *weakSelf = self;
+    _sizer = [[GWFolderSizeCalculator alloc]
+        initWithSizeHandler:^(NSString *path, unsigned long long size) {
+          [weakSelf folderSized:path size:size];
+        }
+        completion:^{
+          [weakSelf folderSizesDone];
+        }];
+  }
+  [_sizer calculatePaths:paths];
+  [self touch];
+}
+
+- (void)folderSized:(NSString *)path size:(unsigned long long)size
+{
+  [_folderSizes setObject:@(size) forKey:path];
+  /* The cell shows it at once; the rows keep their order (S-CORE-024). */
+  _listLayout.folderSizes = _folderSizes;
+  [self touch];
+}
+
+- (void)folderSizesDone
+{
+  /* The order is redone once the walk is over (S-VIEW-123). */
+  [_listLayout sortWhenSettled];
+  [self touch];
+}
+
+- (void)forgetFolderSizes
+{
+  [_sizer cancel];
+  _sizedPaths = nil;
+  [_folderSizes removeAllObjects];
+  _listLayout.folderSizes = nil;
+}
+
+@synthesize lastActivity = _lastActivity;
+
+/* A walk still running is no idle window, as a folder still loading. */
+- (NSDate *)lastActivity
+{
+  return _sizer.running ? [NSDate date] : _lastActivity;
+}
+
+- (void)setListSortColumn:(NSString *)column
+{
+  if (![column isEqualToString:_listLayout.sortColumn]) {
+    [_listLayout sortByColumn:column];
+  }
+}
+
+- (NSInteger)listLevelOfItem:(GWItem *)item
+{
+  return [_listLayout levelOfItem:item];
+}
+
+- (NSDictionary *)listCellsOfItem:(GWItem *)item
+{
+  return [_listLayout cellsOfItem:item];
+}
+
+#pragma mark - Window manager
+
+- (void)publishPath
+{
+  if (_effects == nil) {
+    __weak GWViewerWindowController *weakSelf = self;
+    _effects = [[GWViewerEffects alloc] initWithWindow:[self window]
+                                     navigationHandler:^(NSString *path) {
+                                       [weakSelf navigateTo:path];
+                                     }];
+  }
+  if ([[self window] isVisible]) {
+    [_effects publishPath:_path];
+  }
+}
+
+/* The window manager's path popup asks for another folder (S-VIEW-340). */
+- (void)navigateTo:(NSString *)path
+{
+  BOOL folder = NO;
+  if (![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] || !folder) {
+    return;
+  }
+  if (_spatial) {
+    [_viewerOwner viewer:self openFolder:path];
+  }
+  else {
+    [self showFolder:path selecting:nil];
+  }
+}
+
+/* The icon of this window's folder in a visible window showing its
+ * parent, in screen coordinates; empty when there is none to shrink into
+ * (S-VIEW-338). */
+- (NSRect)closeTarget
+{
+  for (NSWindow *window in [NSApp orderedWindows]) {
+    id controller = [window delegate];
+    if (window == [self window] || ![window isVisible] || [window isMiniaturized] ||
+        ![controller isKindOfClass:[GWViewerWindowController class]]) {
+      continue;
+    }
+    GWViewerWindowController *other = controller;
+    for (GWItem *item in [other protocolItems]) {
+      if ([item.path isEqualToString:_path] && [other itemIsVisible:item]) {
+        return [other screenRectOfPart:GWItemPartIcon forItem:item];
+      }
+    }
+  }
+  return NSZeroRect;
+}
+
+#pragma mark - View options panel
+
+- (BOOL)alwaysOpensInViewType
+{
+  return _state.alwaysOpensInViewType;
+}
+
+- (void)setAlwaysOpensInViewType:(BOOL)always
+{
+  if (always) {
+    /* The style written is the one shown. */
+    _state.viewType = _viewType;
+  }
+  _state.alwaysOpensInViewType = always;
+  [self touch];
+}
+
+- (BOOL)viewOptionsSaved
+{
+  return !_state.dirty && _state.hasStoredState;
 }
 
 - (NSArray *)visibleListColumns
@@ -579,6 +817,31 @@ static BOOL GlobalFlag(NSString *key)
              forKey:@"backgroundType"
            ofRecord:GWViewRecordIcons];
   [_state setRemainderValue:path forKey:@"backgroundPicture"];
+  [self applyIconOptions];
+  [self touch];
+}
+
+- (NSString *)backgroundPicture
+{
+  return [_state remainderValueForKey:@"backgroundPicture"];
+}
+
+/* One set for every column view, followed at once (S-PREF-303). */
+- (void)applyColumnOptions
+{
+  NSDictionary *options = GWColumnViewOptions();
+  _columnLayout.textSize = [[options objectForKey:@"textSize"] doubleValue];
+  _columnLayout.showsIcons = [[options objectForKey:@"showsIcons"] boolValue];
+  _columnLayout.showsPreviewColumn = [[options objectForKey:@"showsPreviewColumn"] boolValue];
+  _columnLayout.sortKey = [[options objectForKey:@"sortKey"] integerValue];
+}
+
+- (void)columnOptionsChanged:(NSNotification *)note
+{
+  [self applyColumnOptions];
+  if ([self layout] == (id<GWLayoutView>)_columnLayout) {
+    [_columnLayout reloadItems];
+  }
   [self touch];
 }
 
@@ -681,13 +944,16 @@ static BOOL GlobalFlag(NSString *key)
   }
   [_scroll setDocumentView:[[self layout] documentView]];
   [_scroll setHasHorizontalScroller:![type isEqualToString:GWViewTypeIcon]];
+  _collection.shownItems = nil;
   [self tile];
+  [self refreshFolderSizes];
   if (focused || store) {
     [[self window] makeFirstResponder:[[self layout] documentView]];
   }
   [self updateChrome];
-  if ([[GWViewOptionsPanel sharedPanel] isVisible] && [[self window] isKeyWindow]) {
-    [[GWViewOptionsPanel sharedPanel] followViewer:self];
+  GWViewOptionsPanel *panel = [GWViewOptionsPanel sharedPanel];
+  if ([panel isVisible] && ([[self window] isKeyWindow] || panel.viewer == self)) {
+    [panel followViewer:self];
   }
   [self touch];
 }
@@ -859,7 +1125,11 @@ static BOOL GlobalFlag(NSString *key)
     }
     if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
       if (_spatial) {
+        /* The window grows from the icon acted on, for this open only. */
+        [GWViewerEffects armBirthFromScreenRect:[self screenRectOfPart:GWItemPartIcon
+                                                               forItem:item]];
         [_viewerOwner viewer:self openFolder:item.path];
+        [GWViewerEffects disarmBirth];
       }
       else {
         [self showFolder:item.path selecting:nil];
@@ -874,6 +1144,7 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)collectionSelectionDidChange
 {
+  [_effects takeNavigationRequest];
   [self updateChrome];
   [self touch];
 }
@@ -955,6 +1226,13 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)iconLayoutDidMoveItems
 {
+  /* While kept arranged the icon goes back to its place and the stored
+   * positions stay, so turning the arrangement off brings them back. */
+  if ([self arrangementKey] >= 0) {
+    _iconLayout.storedPlaces = _state.iconPositions;
+    [_iconLayout reloadItems];
+    return;
+  }
   [self positionsMoved];
 }
 
@@ -987,6 +1265,13 @@ static BOOL GlobalFlag(NSString *key)
   }
   [_state setOption:list.columns forKey:@"columns" ofRecord:GWViewRecordList];
   [_state setOption:list.sortColumn forKey:@"sortColumn" ofRecord:GWViewRecordList];
+  [self updateChrome];
+  [self touch];
+}
+
+- (void)listLayoutDidChangeRows:(GWListLayout *)list
+{
+  [self refreshFolderSizes];
   [self updateChrome];
   [self touch];
 }
@@ -1093,8 +1378,8 @@ static BOOL GlobalFlag(NSString *key)
     state = _spatial;
   }
   else if (sel_isEqual(action, @selector(sortBy:))) {
-    state = _iconLayout.arranged ? [item tag] == (NSInteger)_model.sortKey
-                                 : [item tag] == GWCommandTagNone;
+    NSInteger arrangement = [self arrangementKey];
+    state = arrangement >= 0 ? [item tag] == arrangement : [item tag] == GWCommandTagNone;
   }
   else if (sel_isEqual(action, @selector(toggleViewerFullScreen:))) {
     [item setTitle:_fullScreen ? @"Exit Full Screen" : @"Enter Full Screen"];
@@ -1274,6 +1559,7 @@ static BOOL GlobalFlag(NSString *key)
   if (_iconLayout.arranged) {
     [_state setOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
     [self applyIconOptions];
+    _collection.items = [self filteredItems];
   }
   [_iconLayout placeOnGridInOrder:GWSortedItems(_collection.items, (GWSortKey)[sender tag], YES)];
   [self positionsMoved];
@@ -1294,7 +1580,8 @@ static BOOL GlobalFlag(NSString *key)
     @(GWSortBySize) : @"size",
     @(GWSortByLabel) : @"label"
   };
-  _model.sortKey = (GWSortKey)tag;
+  /* Kept for this window's folder only, not for the shared model
+   * (S-VIEW-016). */
   [self setViewOption:[codes objectForKey:@(tag)] forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
 }
 
@@ -1520,6 +1807,10 @@ static BOOL GlobalFlag(NSString *key)
     return;
   }
   _closing = YES;
+  /* While still mapped (S-VIEW-338). */
+  [GWViewerEffects closeWindow:[self window] intoScreenRect:[self closeTarget]];
+  [_effects stop];
+  [self forgetFolderSizes];
   [_collection endRename:YES];
   [self leaveSearch];
   [self saveState];

@@ -1214,7 +1214,9 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   shortly after the window is mapped, because the window reference is not
   ready earlier.  The navigation request the window manager writes in answer
   is read from the connection in the run loop (a write sends no event to this
-  application) and after each selection.  Cards: Q-C-0076, Q-C-0152,
+  application) and after each selection.  The Gershwin window manager names
+  them `_GW_SPATIAL_PATH` (the path, UTF8_STRING) and `_GW_SPATIAL_NAVIGATE`
+  (the folder asked for, UTF8_STRING, deleted once read).  Cards: Q-C-0076, Q-C-0152,
   Q-C-0153.  Test: missing (white-box `Tests/FileViewer/t_GWX11SpatialPath.m`).
 - **S-PLAT-308** Animation support.  Birth and close animations are asked of
   the window manager only when it advertises the protocol in its supported

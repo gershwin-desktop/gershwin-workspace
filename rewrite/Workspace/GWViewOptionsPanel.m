@@ -6,20 +6,106 @@
 #import "GWViewOptionsPanel.h"
 #import "GWViewerWindowController.h"
 
-static const CGFloat PanelHeight = 300;
+NSString *const GWViewOptionsPanelPlacementKey = @"GWViewOptionsPanelPlacement";
+NSString *const GWColumnViewOptionsDidChangeNotification = @"GWColumnViewOptionsDidChange";
 
+/* Each column option writes only its own key, so an option never set can
+ * still change its default later (S-PREF-303). */
+static NSString *const ColumnTextSizeKey = @"GWColumnViewTextSize";
+static NSString *const ColumnShowIconsKey = @"GWColumnViewShowIcons";
+static NSString *const ColumnShowIconPreviewKey = @"GWColumnViewShowIconPreview";
+static NSString *const ColumnArrangeByKey = @"GWColumnViewArrangeBy";
+static NSString *const ColumnShowPreviewKey = @"GWColumnViewShowPreviewColumn";
+
+/* Applied 0.4 s after the last change, so a slider drag writes once. */
+static const NSTimeInterval WriteDelay = 0.4;
+static const CGFloat MinWidth = 520;
+static const CGFloat MaxWidth = 800;
+static const CGFloat Margin = 16;
+static const CGFloat LabelWidth = 110;
+
+/* Store name and title of the optional list columns, in Finder's order
+ * (S-PREF-302). */
 static NSArray *OptionalColumns(void)
 {
   return @[
-    @"dateModified", @"dateCreated", @"size", @"kind", @"label", @"version", @"comments",
-    @"dateLastOpened"
+    @[ @"dateModified", @"Date Modified" ], @[ @"dateCreated", @"Date Created" ],
+    @[ @"dateLastOpened", @"Date Last Opened" ], @[ @"size", @"Size" ], @[ @"kind", @"Kind" ],
+    @[ @"label", @"Label" ], @[ @"version", @"Version" ], @[ @"comments", @"Comments" ]
   ];
 }
 
+/* Stored value and title of each arrangement (S-PREF-301, S-PREF-303). */
+static NSArray *Arrangements(BOOL grid)
+{
+  NSMutableArray *all = [NSMutableArray arrayWithObject:@[ @"none", @"None" ]];
+  if (grid) {
+    [all addObject:@[ @"grid", @"Snap to Grid" ]];
+  }
+  [all addObjectsFromArray:@[
+    @[ @"name", @"Name" ], @[ @"kind", @"Kind" ], @[ @"dateModified", @"Date Modified" ],
+    @[ @"dateCreated", @"Date Created" ], @[ @"size", @"Size" ], @[ @"label", @"Label" ]
+  ]];
+  return all;
+}
+
+/* Column index of pairs; -valueForKey: would reach into the inner arrays. */
+static NSArray *Column(NSArray *pairs, NSUInteger index)
+{
+  NSMutableArray *values = [NSMutableArray array];
+  for (NSArray *pair in pairs) {
+    [values addObject:[pair objectAtIndex:index]];
+  }
+  return values;
+}
+
+static NSNumber *SortKeyOfArrangement(NSString *arrangement)
+{
+  NSDictionary *keys = @{
+    @"kind" : @(GWSortByKind),
+    @"dateModified" : @(GWSortByDateModified),
+    @"dateCreated" : @(GWSortByDateCreated),
+    @"size" : @(GWSortBySize),
+    @"label" : @(GWSortByLabel)
+  };
+  return [keys objectForKey:arrangement ?: @""] ?: @(GWSortByName);
+}
+
+static id DefaultValue(NSString *key, id fallback)
+{
+  return [[NSUserDefaults standardUserDefaults] objectForKey:key] ?: fallback;
+}
+
+NSDictionary *GWColumnViewOptions(void)
+{
+  double textSize = [DefaultValue(ColumnTextSizeKey, @12) doubleValue];
+  return @{
+    @"textSize" : @(MIN(16, MAX(10, textSize))),
+    @"showsIcons" : DefaultValue(ColumnShowIconsKey, @YES),
+    @"showsIconPreview" : DefaultValue(ColumnShowIconPreviewKey, @YES),
+    @"showsPreviewColumn" : DefaultValue(ColumnShowPreviewKey, @YES),
+    @"sortKey" : SortKeyOfArrangement(DefaultValue(ColumnArrangeByKey, @"none"))
+  };
+}
+
+/* Laid out top down. */
+@interface GWViewOptionsContent : NSView
+@end
+
+@implementation GWViewOptionsContent
+- (BOOL)isFlipped
+{
+  return YES;
+}
+@end
+
 @implementation GWViewOptionsPanel {
-  __weak GWViewerWindowController *_viewer;
-  NSTextField *_heading;
-  NSView *_controls;
+  __weak GWViewerWindowController *_pendingViewer;
+  GWViewOptionsContent *_content;
+  NSTextField *_status;
+  NSMutableDictionary *_controls; /* name -> control */
+  CGFloat _y;
+  BOOL _placing;
 }
 
 + (instancetype)sharedPanel
@@ -27,7 +113,7 @@ static NSArray *OptionalColumns(void)
   static GWViewOptionsPanel *shared;
   if (shared == nil) {
     shared = [[self alloc]
-        initWithContentRect:NSMakeRect(600, 300, 220, PanelHeight)
+        initWithContentRect:NSMakeRect(600, 300, MinWidth, 300)
                   styleMask:NSTitledWindowMask | NSClosableWindowMask | NSResizableWindowMask
                     backing:NSBackingStoreBuffered
                       defer:NO];
@@ -46,208 +132,621 @@ static NSArray *OptionalColumns(void)
     [self setReleasedWhenClosed:NO];
     [self setFloatingPanel:YES];
     [self setBecomesKeyOnlyIfNeeded:YES];
-    /* Only the width is adjustable (S-VIEW-308). */
-    NSRect frame = [self frame];
-    [self setMinSize:NSMakeSize(160, NSHeight(frame))];
-    [self setMaxSize:NSMakeSize(600, NSHeight(frame))];
-    _heading = [[NSTextField alloc] initWithFrame:NSMakeRect(10, PanelHeight - 28, 200, 20)];
-    [_heading setEditable:NO];
-    [_heading setBordered:NO];
-    [_heading setDrawsBackground:NO];
-    [_heading setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
-    [[self contentView] addSubview:_heading];
+    /* It keeps its window while a menu in the menu process deactivates
+     * the application (S-PREF-300). */
+    [self setHidesOnDeactivate:NO];
+    [self setDelegate:self];
+    _controls = [NSMutableDictionary dictionary];
   }
   return self;
 }
 
-- (NSButton *)checkbox:(NSString *)title
-                    at:(CGFloat)y
-                 state:(BOOL)on
-                action:(SEL)action
-                   tag:(NSInteger)tag
+#pragma mark - Place (S-PREF-306)
+
+- (CGFloat)scale
 {
-  NSButton *box = [[NSButton alloc] initWithFrame:NSMakeRect(10, y, 200, 20)];
-  [box setButtonType:NSSwitchButton];
-  [box setTitle:title];
-  [box setState:on ? NSOnState : NSOffState];
-  [box setTarget:self];
-  [box setAction:action];
-  [box setTag:tag];
-  [_controls addSubview:box];
+  CGFloat scale = [self userSpaceScaleFactor];
+  return scale > 0 ? scale : 1;
+}
+
+/* The height follows the pane; only the width is the user's. */
+- (void)fitHeight:(CGFloat)contentHeight
+{
+  NSRect old = [self frame];
+  NSRect content = [self contentRectForFrameRect:old];
+  content.size.height = contentHeight;
+  NSRect frame = [self frameRectForContentRect:content];
+  frame.origin.y = NSMaxY(old) - NSHeight(frame);
+  /* Minimum and frame are both pixels here (Q-C-0251). */
+  CGFloat scale = [self scale];
+  [self setMinSize:NSMakeSize(MinWidth * scale, NSHeight(frame))];
+  [self setMaxSize:NSMakeSize(MaxWidth * scale, NSHeight(frame))];
+  _placing = YES;
+  [self setFrame:frame display:YES];
+  _placing = NO;
+}
+
+/* Not the window system's frame autosave, which loses the theme border a
+ * little each time the panel opens (Q-C-0246). */
+- (void)restorePlace
+{
+  NSDictionary *place =
+      [[NSUserDefaults standardUserDefaults] dictionaryForKey:GWViewOptionsPanelPlacementKey];
+  CGFloat scale = [self scale];
+  NSRect frame = [self frame];
+  if (place != nil) {
+    CGFloat width = MIN(MaxWidth, MAX(MinWidth, [[place objectForKey:@"width"] doubleValue]));
+    frame.size.width = width * scale;
+    frame.origin.x = [[place objectForKey:@"left"] doubleValue];
+    frame.origin.y = [[place objectForKey:@"top"] doubleValue] - NSHeight(frame);
+  }
+  else {
+    frame.size.width = MinWidth * scale;
+  }
+  _placing = YES;
+  [self setFrame:frame display:NO];
+  _placing = NO;
+}
+
+- (void)storePlace
+{
+  if (_placing || ![self isVisible]) {
+    return;
+  }
+  NSRect frame = [self frame];
+  [[NSUserDefaults standardUserDefaults] setObject:@{
+    @"left" : @(NSMinX(frame)),
+    @"top" : @(NSMaxY(frame)),
+    @"width" : @(round(NSWidth(frame) / [self scale]))
+  }
+                                            forKey:GWViewOptionsPanelPlacementKey];
+}
+
+- (void)windowDidMove:(NSNotification *)note
+{
+  [self storePlace];
+}
+
+- (void)windowDidResize:(NSNotification *)note
+{
+  [self storePlace];
+}
+
+- (void)orderFront:(id)sender
+{
+  if (![self isVisible]) {
+    [self restorePlace];
+  }
+  [super orderFront:sender];
+}
+
+- (void)close
+{
+  [self writePending];
+  [super close];
+}
+
+#pragma mark - Building
+
+- (CGFloat)contentWidth
+{
+  return NSWidth([[self contentView] bounds]);
+}
+
+- (NSTextField *)labelAt:(CGFloat)x width:(CGFloat)width text:(NSString *)text
+{
+  NSTextField *label = [[NSTextField alloc] initWithFrame:NSMakeRect(x, _y + 2, width, 18)];
+  [label setStringValue:text];
+  [label setEditable:NO];
+  [label setSelectable:NO];
+  [label setBordered:NO];
+  [label setDrawsBackground:NO];
+  [_content addSubview:label];
+  return label;
+}
+
+- (NSButton *)button:(NSString *)title
+                type:(NSButtonType)type
+                  at:(CGFloat)x
+               width:(CGFloat)width
+              action:(SEL)action
+                name:(NSString *)name
+{
+  NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(x, _y, width, 22)];
+  [button setButtonType:type];
+  [button setTitle:title];
+  [button setTarget:self];
+  [button setAction:action];
+  [_content addSubview:button];
+  [_controls setObject:button forKey:name];
+  return button;
+}
+
+- (NSButton *)checkbox:(NSString *)title action:(SEL)action name:(NSString *)name
+{
+  NSButton *box = [self button:title
+                          type:NSSwitchButton
+                            at:Margin
+                         width:[self contentWidth] - 2 * Margin
+                        action:action
+                          name:name];
+  [box setAutoresizingMask:NSViewWidthSizable];
+  _y += 24;
   return box;
 }
 
-- (NSSlider *)slider:(NSString *)title
-                  at:(CGFloat)y
+/* A row of radio buttons after a label; tags count from 0. */
+- (void)radios:(NSArray *)titles label:(NSString *)label action:(SEL)action name:(NSString *)name
+{
+  [self labelAt:Margin width:LabelWidth text:label];
+  CGFloat x = Margin + LabelWidth;
+  NSInteger tag = 0;
+  for (NSString *title in titles) {
+    NSButton *radio = [self button:title
+                              type:NSRadioButton
+                                at:x
+                             width:90
+                            action:action
+                              name:[NSString stringWithFormat:@"%@.%ld", name, (long)tag]];
+    [radio setTag:tag++];
+    x += 94;
+  }
+  _y += 26;
+}
+
+- (NSPopUpButton *)popUp:(NSArray *)titles
+                   label:(NSString *)label
+                  action:(SEL)action
+                    name:(NSString *)name
+{
+  [self labelAt:Margin width:LabelWidth text:label];
+  NSPopUpButton *popUp =
+      [[NSPopUpButton alloc] initWithFrame:NSMakeRect(Margin + LabelWidth, _y, 160, 24)
+                                 pullsDown:NO];
+  [popUp addItemsWithTitles:titles];
+  [popUp setTarget:self];
+  [popUp setAction:action];
+  [_content addSubview:popUp];
+  [_controls setObject:popUp forKey:name];
+  _y += 30;
+  return popUp;
+}
+
+- (NSSlider *)slider:(NSString *)label
                  min:(double)min
                  max:(double)max
-               value:(double)value
               action:(SEL)action
+                name:(NSString *)name
 {
-  NSTextField *label = [[NSTextField alloc] initWithFrame:NSMakeRect(10, y + 20, 200, 16)];
-  [label setStringValue:title];
-  [label setEditable:NO];
-  [label setBordered:NO];
-  [label setDrawsBackground:NO];
-  [_controls addSubview:label];
-  NSSlider *slider = [[NSSlider alloc] initWithFrame:NSMakeRect(10, y, 190, 20)];
+  [self labelAt:Margin width:LabelWidth text:label];
+  NSSlider *slider = [[NSSlider alloc]
+      initWithFrame:NSMakeRect(Margin + LabelWidth, _y,
+                               [self contentWidth] - 2 * Margin - LabelWidth - 90, 22)];
   [slider setMinValue:min];
   [slider setMaxValue:max];
-  [slider setDoubleValue:value];
   [slider setTarget:self];
   [slider setAction:action];
   [slider setAutoresizingMask:NSViewWidthSizable];
-  [_controls addSubview:slider];
+  [_content addSubview:slider];
+  [_controls setObject:slider forKey:name];
+  NSTextField *value = [self labelAt:[self contentWidth] - Margin - 84 width:84 text:@""];
+  [value setAutoresizingMask:NSViewMinXMargin];
+  [_controls setObject:value forKey:[name stringByAppendingString:@".value"]];
+  _y += 28;
   return slider;
+}
+
+- (void)separator
+{
+  NSBox *line =
+      [[NSBox alloc] initWithFrame:NSMakeRect(Margin, _y + 4, [self contentWidth] - 2 * Margin, 1)];
+  [line setBoxType:NSBoxSeparator];
+  [line setAutoresizingMask:NSViewWidthSizable];
+  [_content addSubview:line];
+  _y += 12;
+}
+
+- (NSArray *)textSizeTitles
+{
+  NSMutableArray *titles = [NSMutableArray array];
+  for (int size = 10; size <= 16; size++) {
+    [titles addObject:[NSString stringWithFormat:@"%d pt", size]];
+  }
+  return titles;
+}
+
+- (NSString *)viewName
+{
+  NSDictionary *names = @{
+    @"icon" : @"icon view",
+    @"list" : @"list view",
+    @"column" : @"column view",
+    @"flow" : @"Item Flow view"
+  };
+  return [names objectForKey:_viewer.viewType] ?: @"icon view";
 }
 
 - (void)followViewer:(GWViewerWindowController *)viewer
 {
+  /* A change made for the window shown so far is written to it first
+   * (Q-C-0248). */
+  if (_pendingViewer != nil && _pendingViewer != viewer) {
+    [self writePending];
+  }
   _viewer = viewer;
-  [_controls removeFromSuperview];
-  _controls = [[NSView alloc]
-      initWithFrame:NSMakeRect(0, 0, NSWidth([[self contentView] bounds]), PanelHeight - 36)];
-  [_controls setAutoresizingMask:NSViewWidthSizable];
-  [[self contentView] addSubview:_controls];
+  [_content removeFromSuperview];
+  [_controls removeAllObjects];
+  _content = [[GWViewOptionsContent alloc] initWithFrame:[[self contentView] bounds]];
+  [_content setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+  [[self contentView] addSubview:_content];
+  _y = Margin;
   if (viewer == nil) {
-    [_heading setStringValue:@""];
+    [self setTitle:@"View Options"];
+    [self labelAt:Margin width:[self contentWidth] - 2 * Margin text:@"Nothing to edit"];
+    _y += 30;
+    [self fitHeight:_y];
     return;
   }
-  [_heading setStringValue:[[viewer window] title]];
+  [self setTitle:[NSString stringWithFormat:@"View Options: %@", [[viewer window] title]]];
+  [self checkbox:[NSString stringWithFormat:@"Always open in %@", [self viewName]]
+          action:@selector(alwaysOpenChanged:)
+            name:@"always"];
+  [self separator];
   NSString *type = viewer.viewType;
-  CGFloat y = PanelHeight - 80;
   if ([type isEqualToString:@"icon"]) {
-    NSString *icons = GWViewRecordIcons;
-    [self slider:@"Icon size"
-              at:y
-             min:16
-             max:128
-           value:[[viewer viewOption:@"iconSize" ofRecord:icons] doubleValue]
-          action:@selector(iconSizeChanged:)];
-    y -= 46;
-    [self slider:@"Grid spacing"
-              at:y
-             min:1
-             max:100
-           value:[[viewer viewOption:@"gridSpacing" ofRecord:icons] doubleValue]
-          action:@selector(gridSpacingChanged:)];
-    y -= 46;
-    [self slider:@"Text size"
-              at:y
-             min:10
-             max:16
-           value:[[viewer viewOption:@"textSize" ofRecord:icons] doubleValue]
-          action:@selector(iconTextSizeChanged:)];
-    y -= 28;
-    [self checkbox:@"Label on right"
-                at:y
-             state:![[viewer viewOption:@"labelOnBottom" ofRecord:icons] boolValue]
-            action:@selector(labelPositionChanged:)
-               tag:0];
-    y -= 22;
-    [self checkbox:@"Show item info"
-                at:y
-             state:[[viewer viewOption:@"showItemInfo" ofRecord:icons] boolValue]
-            action:@selector(itemInfoChanged:)
-               tag:0];
-    y -= 22;
-    [self checkbox:@"Snap to grid"
-                at:y
-             state:[[viewer viewOption:@"arrangeBy" ofRecord:icons] isEqual:@"grid"]
-            action:@selector(snapChanged:)
-               tag:0];
+    [self buildIconPane];
+  }
+  else if ([type isEqualToString:@"column"]) {
+    [self buildColumnPane];
+  }
+  else {
+    [self buildListPane];
+  }
+  _status = [self labelAt:Margin width:[self contentWidth] - 2 * Margin text:@""];
+  _y += 24;
+  [self fitHeight:_y];
+  [_content setFrame:[[self contentView] bounds]];
+  [self syncControls];
+}
+
+- (void)buildIconPane
+{
+  [self slider:@"Icon size:" min:16 max:512 action:@selector(iconSizeChanged:) name:@"iconSize"];
+  [self slider:@"Grid spacing:"
+           min:54
+           max:100
+        action:@selector(gridSpacingChanged:)
+          name:@"gridSpacing"];
+  [self popUp:[self textSizeTitles]
+        label:@"Text size:"
+       action:@selector(textSizeChanged:)
+         name:@"textSize"];
+  [self radios:@[ @"Bottom", @"Right" ]
+         label:@"Label position:"
+        action:@selector(labelPositionChanged:)
+          name:@"label"];
+  [self checkbox:@"Show item info" action:@selector(itemInfoChanged:) name:@"itemInfo"];
+  [self checkbox:@"Show icon preview" action:@selector(iconPreviewChanged:) name:@"iconPreview"];
+  [self popUp:Column(Arrangements(YES), 1)
+        label:@"Arrange by:"
+       action:@selector(arrangeChanged:)
+         name:@"arrange"];
+  [self radios:@[ @"White", @"Color", @"Picture" ]
+         label:@"Background:"
+        action:@selector(backgroundChanged:)
+          name:@"background"];
+  CGFloat x = Margin + LabelWidth;
+  NSColorWell *well = [[NSColorWell alloc] initWithFrame:NSMakeRect(x, _y, 52, 26)];
+  [well setTarget:self];
+  [well setAction:@selector(colorChanged:)];
+  [_content addSubview:well];
+  [_controls setObject:well forKey:@"color"];
+  NSImageView *picture = [[NSImageView alloc] initWithFrame:NSMakeRect(x + 64, _y, 40, 40)];
+  [picture setImageFrameStyle:NSImageFrameGrayBezel];
+  [picture setImageScaling:NSImageScaleProportionallyDown];
+  [_content addSubview:picture];
+  [_controls setObject:picture forKey:@"picture"];
+  [self button:@"Choose..."
+          type:NSMomentaryPushInButton
+            at:x + 116
+         width:100
+        action:@selector(choosePicture:)
+          name:@"choose"];
+  _y += 48;
+}
+
+- (void)buildListPane
+{
+  [self popUp:[self textSizeTitles]
+        label:@"Text size:"
+       action:@selector(textSizeChanged:)
+         name:@"textSize"];
+  [self radios:@[ @"Small", @"Large" ]
+         label:@"Icon size:"
+        action:@selector(listIconSizeChanged:)
+          name:@"listIcon"];
+  [self labelAt:Margin width:LabelWidth text:@"Show columns:"];
+  _y += 22;
+  NSInteger tag = 0;
+  for (NSArray *column in OptionalColumns()) {
+    NSButton *box = [self checkbox:[column lastObject]
+                            action:@selector(columnToggled:)
+                              name:[@"column." stringByAppendingString:[column firstObject]]];
+    [box setTag:tag++];
+    NSRect frame = [box frame];
+    frame.origin.x += 20;
+    [box setFrame:frame];
+  }
+  [self separator];
+  [self checkbox:@"Use relative dates" action:@selector(relativeDatesChanged:) name:@"relative"];
+  [self checkbox:@"Calculate all sizes" action:@selector(calculateSizesChanged:) name:@"sizes"];
+}
+
+- (void)buildColumnPane
+{
+  [self popUp:[self textSizeTitles]
+        label:@"Text size:"
+       action:@selector(columnTextSizeChanged:)
+         name:@"textSize"];
+  [self checkbox:@"Show icons" action:@selector(columnIconsChanged:) name:@"showIcons"];
+  [self checkbox:@"Show icon preview"
+          action:@selector(columnIconPreviewChanged:)
+            name:@"iconPreview"];
+  [self checkbox:@"Show preview column"
+          action:@selector(previewColumnChanged:)
+            name:@"previewColumn"];
+  [self popUp:Column(Arrangements(NO), 1)
+        label:@"Arrange by:"
+       action:@selector(columnArrangeChanged:)
+         name:@"arrange"];
+}
+
+#pragma mark - Showing the values
+
+- (id)control:(NSString *)name
+{
+  return [_controls objectForKey:name];
+}
+
+- (void)setState:(BOOL)on of:(NSString *)name
+{
+  [[self control:name] setState:on ? NSOnState : NSOffState];
+}
+
+- (id)icon:(NSString *)key
+{
+  return [_viewer viewOption:key ofRecord:GWViewRecordIcons];
+}
+
+- (id)list:(NSString *)key
+{
+  return [_viewer viewOption:key ofRecord:GWViewRecordList];
+}
+
+- (void)selectTextSize:(double)size
+{
+  [[self control:@"textSize"] selectItemAtIndex:(NSInteger)MIN(16, MAX(10, round(size))) - 10];
+}
+
+/* An arrangement the pop-up does not offer shows as None (S-VIEW-018). */
+- (void)selectArrangement:(NSString *)value grid:(BOOL)grid
+{
+  NSArray *values = Column(Arrangements(grid), 0);
+  NSUInteger index = [values indexOfObject:value ?: @"none"];
+  [[self control:@"arrange"] selectItemAtIndex:index == NSNotFound ? 0 : (NSInteger)index];
+}
+
+- (void)syncControls
+{
+  GWViewerWindowController *viewer = _viewer;
+  if (viewer == nil) {
     return;
   }
-  if ([type isEqualToString:@"list"] || [type isEqualToString:@"flow"]) {
-    NSString *list = GWViewRecordList;
-    [self slider:@"Text size"
-              at:y
-             min:10
-             max:16
-           value:[[viewer viewOption:@"textSize" ofRecord:list] doubleValue]
-          action:@selector(listTextSizeChanged:)];
-    y -= 28;
-    [self checkbox:@"Use relative dates"
-                at:y
-             state:[[viewer viewOption:@"useRelativeDates" ofRecord:list] boolValue]
-            action:@selector(relativeDatesChanged:)
-               tag:0];
-    y -= 26;
-    NSArray *shown = [viewer visibleListColumns];
-    NSInteger tag = 0;
-    for (NSString *column in OptionalColumns()) {
-      [self checkbox:column
-                  at:y
-               state:[shown containsObject:column]
-              action:@selector(columnToggled:)
-                 tag:tag++];
-      y -= 20;
+  [self setState:viewer.alwaysOpensInViewType of:@"always"];
+  NSString *type = viewer.viewType;
+  if ([type isEqualToString:@"icon"]) {
+    double iconSize = MIN(512, MAX(16, [[self icon:@"iconSize"] doubleValue]));
+    [[self control:@"iconSize"] setDoubleValue:iconSize];
+    [[self control:@"iconSize.value"]
+        setStringValue:[NSString stringWithFormat:@"%d x %d", (int)iconSize, (int)iconSize]];
+    double spacing = MIN(100, MAX(54, [[self icon:@"gridSpacing"] doubleValue]));
+    [[self control:@"gridSpacing"] setDoubleValue:spacing];
+    [[self control:@"gridSpacing.value"]
+        setStringValue:[NSString stringWithFormat:@"%d", (int)spacing]];
+    [self selectTextSize:[[self icon:@"textSize"] doubleValue]];
+    BOOL bottom = [[self icon:@"labelOnBottom"] boolValue];
+    [self setState:bottom of:@"label.0"];
+    [self setState:!bottom of:@"label.1"];
+    [self setState:[[self icon:@"showItemInfo"] boolValue] of:@"itemInfo"];
+    [self setState:[[self icon:@"showIconPreview"] boolValue] of:@"iconPreview"];
+    [self selectArrangement:[self icon:@"arrangeBy"] grid:YES];
+    NSInteger background = [[self icon:@"backgroundType"] integerValue];
+    for (NSInteger i = 0; i < 3; i++) {
+      [self setState:background == i of:[NSString stringWithFormat:@"background.%ld", (long)i]];
     }
+    [[self control:@"color"]
+        setColor:[NSColor colorWithCalibratedRed:[[self icon:@"backgroundColorRed"] doubleValue]
+                                           green:[[self icon:@"backgroundColorGreen"] doubleValue]
+                                            blue:[[self icon:@"backgroundColorBlue"] doubleValue]
+                                           alpha:1]];
+    NSString *picture = [viewer backgroundPicture];
+    [[self control:@"picture"]
+        setImage:[picture length] > 0 ? [[NSImage alloc] initWithContentsOfFile:picture] : nil];
   }
+  else if ([type isEqualToString:@"column"]) {
+    NSDictionary *options = GWColumnViewOptions();
+    [self selectTextSize:[[options objectForKey:@"textSize"] doubleValue]];
+    [self setState:[[options objectForKey:@"showsIcons"] boolValue] of:@"showIcons"];
+    [self setState:[[options objectForKey:@"showsIconPreview"] boolValue] of:@"iconPreview"];
+    /* No effect while icons are off (S-PREF-303). */
+    [[self control:@"iconPreview"] setEnabled:[[options objectForKey:@"showsIcons"] boolValue]];
+    [self setState:[[options objectForKey:@"showsPreviewColumn"] boolValue] of:@"previewColumn"];
+    [self selectArrangement:DefaultValue(ColumnArrangeByKey, @"none") grid:NO];
+  }
+  else {
+    [self selectTextSize:[[self list:@"textSize"] doubleValue]];
+    BOOL large = [[self list:@"iconSize"] doubleValue] >= 32;
+    [self setState:!large of:@"listIcon.0"];
+    [self setState:large of:@"listIcon.1"];
+    NSArray *shown = [viewer visibleListColumns];
+    for (NSArray *column in OptionalColumns()) {
+      [self setState:[shown containsObject:[column firstObject]]
+                  of:[@"column." stringByAppendingString:[column firstObject]]];
+    }
+    [self setState:[[self list:@"useRelativeDates"] boolValue] of:@"relative"];
+    [self setState:[[self list:@"calculateAllSizes"] boolValue] of:@"sizes"];
+  }
+  [self showStatus];
+}
+
+/* Whether the folder's records hold what the panel shows (S-PREF-305). */
+- (void)showStatus
+{
+  BOOL saved = _pendingViewer == nil && [_viewer viewOptionsSaved];
+  [_status setStringValue:saved ? @"Saved" : @"Unsaved"];
+}
+
+#pragma mark - Writing
+
+- (void)changed
+{
+  _pendingViewer = _viewer;
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(writePending)
+                                             object:nil];
+  [self performSelector:@selector(writePending) withObject:nil afterDelay:WriteDelay];
+  [self syncControls];
+}
+
+- (void)writePending
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(writePending)
+                                             object:nil];
+  GWViewerWindowController *viewer = _pendingViewer;
+  _pendingViewer = nil;
+  [viewer saveState];
+  [self showStatus];
+}
+
+- (void)setIcon:(id)value forKey:(NSString *)key
+{
+  [_viewer setViewOption:value forKey:key ofRecord:GWViewRecordIcons];
+  [self changed];
+}
+
+- (void)setList:(id)value forKey:(NSString *)key
+{
+  [_viewer setViewOption:value forKey:key ofRecord:GWViewRecordList];
+  [self changed];
+}
+
+- (void)setColumnDefault:(id)value forKey:(NSString *)key
+{
+  [[NSUserDefaults standardUserDefaults] setObject:value forKey:key];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWColumnViewOptionsDidChangeNotification
+                    object:nil];
+  [self syncControls];
 }
 
 #pragma mark - Actions
 
+- (void)alwaysOpenChanged:(NSButton *)sender
+{
+  _viewer.alwaysOpensInViewType = [sender state] == NSOnState;
+  [self changed];
+}
+
 - (void)iconSizeChanged:(NSSlider *)sender
 {
-  [_viewer setViewOption:@(round([sender doubleValue]))
-                  forKey:@"iconSize"
-                ofRecord:GWViewRecordIcons];
+  [self setIcon:@(round([sender doubleValue])) forKey:@"iconSize"];
 }
 
 - (void)gridSpacingChanged:(NSSlider *)sender
 {
-  [_viewer setViewOption:@(round([sender doubleValue]))
-                  forKey:@"gridSpacing"
-                ofRecord:GWViewRecordIcons];
+  [self setIcon:@(round([sender doubleValue])) forKey:@"gridSpacing"];
 }
 
-- (void)iconTextSizeChanged:(NSSlider *)sender
+- (void)textSizeChanged:(NSPopUpButton *)sender
 {
-  [_viewer setViewOption:@(round([sender doubleValue]))
-                  forKey:@"textSize"
-                ofRecord:GWViewRecordIcons];
+  NSNumber *size = @([sender indexOfSelectedItem] + 10);
+  if ([_viewer.viewType isEqualToString:@"icon"]) {
+    [self setIcon:size forKey:@"textSize"];
+  }
+  else {
+    [self setList:size forKey:@"textSize"];
+  }
 }
 
 - (void)labelPositionChanged:(NSButton *)sender
 {
-  [_viewer setViewOption:@([sender state] != NSOnState)
-                  forKey:@"labelOnBottom"
-                ofRecord:GWViewRecordIcons];
+  [self setIcon:@([sender tag] == 0) forKey:@"labelOnBottom"];
 }
 
 - (void)itemInfoChanged:(NSButton *)sender
 {
-  [_viewer setViewOption:@([sender state] == NSOnState)
-                  forKey:@"showItemInfo"
+  [self setIcon:@([sender state] == NSOnState) forKey:@"showItemInfo"];
+}
+
+- (void)iconPreviewChanged:(NSButton *)sender
+{
+  [self setIcon:@([sender state] == NSOnState) forKey:@"showIconPreview"];
+}
+
+- (void)arrangeChanged:(NSPopUpButton *)sender
+{
+  NSArray *values = Column(Arrangements(YES), 0);
+  [self setIcon:[values objectAtIndex:(NSUInteger)MAX(0, [sender indexOfSelectedItem])]
+         forKey:@"arrangeBy"];
+}
+
+- (void)backgroundChanged:(NSButton *)sender
+{
+  if ([sender tag] == 2 && [[_viewer backgroundPicture] length] == 0) {
+    [self choosePicture:sender];
+    return;
+  }
+  [self setIcon:@([sender tag]) forKey:@"backgroundType"];
+}
+
+- (void)colorChanged:(NSColorWell *)sender
+{
+  NSColor *color = [[sender color] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  [_viewer setViewOption:@([color redComponent])
+                  forKey:@"backgroundColorRed"
                 ofRecord:GWViewRecordIcons];
-}
-
-- (void)snapChanged:(NSButton *)sender
-{
-  [_viewer setViewOption:[sender state] == NSOnState ? @"grid" : @"none"
-                  forKey:@"arrangeBy"
+  [_viewer setViewOption:@([color greenComponent])
+                  forKey:@"backgroundColorGreen"
                 ofRecord:GWViewRecordIcons];
+  [_viewer setViewOption:@([color blueComponent])
+                  forKey:@"backgroundColorBlue"
+                ofRecord:GWViewRecordIcons];
+  [self setIcon:@(1) forKey:@"backgroundType"];
 }
 
-- (void)listTextSizeChanged:(NSSlider *)sender
+- (void)choosePicture:(id)sender
 {
-  [_viewer setViewOption:@(round([sender doubleValue]))
-                  forKey:@"textSize"
-                ofRecord:GWViewRecordList];
+  NSOpenPanel *open = [NSOpenPanel openPanel];
+  [open setCanChooseDirectories:NO];
+  [open setAllowsMultipleSelection:NO];
+  if ([open runModalForTypes:[NSImage imageFileTypes]] != NSOKButton) {
+    [self syncControls];
+    return;
+  }
+  [_viewer setBackgroundPicture:[[open filenames] firstObject]];
+  [self changed];
 }
 
-- (void)relativeDatesChanged:(NSButton *)sender
+- (void)listIconSizeChanged:(NSButton *)sender
 {
-  [_viewer setViewOption:@([sender state] == NSOnState)
-                  forKey:@"useRelativeDates"
-                ofRecord:GWViewRecordList];
+  [self setList:@([sender tag] == 1 ? 32 : 16) forKey:@"iconSize"];
 }
 
 - (void)columnToggled:(NSButton *)sender
 {
   NSMutableArray *shown = [[_viewer visibleListColumns] mutableCopy];
-  NSString *column = [OptionalColumns() objectAtIndex:(NSUInteger)[sender tag]];
+  NSString *column = [[OptionalColumns() objectAtIndex:(NSUInteger)[sender tag]] firstObject];
   if ([sender state] == NSOnState) {
     [shown addObject:column];
   }
@@ -255,6 +754,44 @@ static NSArray *OptionalColumns(void)
     [shown removeObject:column];
   }
   [_viewer setVisibleListColumns:shown];
+  [self changed];
+}
+
+- (void)relativeDatesChanged:(NSButton *)sender
+{
+  [self setList:@([sender state] == NSOnState) forKey:@"useRelativeDates"];
+}
+
+- (void)calculateSizesChanged:(NSButton *)sender
+{
+  [self setList:@([sender state] == NSOnState) forKey:@"calculateAllSizes"];
+}
+
+- (void)columnTextSizeChanged:(NSPopUpButton *)sender
+{
+  [self setColumnDefault:@([sender indexOfSelectedItem] + 10) forKey:ColumnTextSizeKey];
+}
+
+- (void)columnIconsChanged:(NSButton *)sender
+{
+  [self setColumnDefault:@([sender state] == NSOnState) forKey:ColumnShowIconsKey];
+}
+
+- (void)columnIconPreviewChanged:(NSButton *)sender
+{
+  [self setColumnDefault:@([sender state] == NSOnState) forKey:ColumnShowIconPreviewKey];
+}
+
+- (void)previewColumnChanged:(NSButton *)sender
+{
+  [self setColumnDefault:@([sender state] == NSOnState) forKey:ColumnShowPreviewKey];
+}
+
+- (void)columnArrangeChanged:(NSPopUpButton *)sender
+{
+  NSArray *values = Column(Arrangements(NO), 0);
+  [self setColumnDefault:[values objectAtIndex:(NSUInteger)MAX(0, [sender indexOfSelectedItem])]
+                  forKey:ColumnArrangeByKey];
 }
 
 @end

@@ -1,0 +1,42 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* What a viewer window tells the window manager (Views.md 4.5): the folder
+ * path for the title bar's path popup and the navigation the window
+ * manager asks for in return (S-VIEW-340), the birth animation from the
+ * icon the user opened (S-VIEW-339) and the close animation into the
+ * folder's icon (S-VIEW-338).  Everything goes through GWWindowServer and
+ * does nothing where the window manager does not offer it. */
+
+#import <AppKit/AppKit.h>
+
+@interface GWViewerEffects : NSObject
+
+/* The icon the user acted on, in screen coordinates, for the one open
+ * request that follows; an open that reuses a window never takes it. */
++ (void)armBirthFromScreenRect:(NSRect)rect;
++ (void)disarmBirth;
+/* Called by a window that is about to appear for the first time, before
+ * it maps: asks for the birth animation if one is armed.  YES when it did,
+ * and the window should be drawn at once once mapped. */
++ (BOOL)prepareBirthOfWindow:(NSWindow *)window;
+
+/* Asks the window manager to shrink window into target (screen
+ * coordinates) or, with an empty target, to fade it; the window is kept
+ * alive, unchanged, until the animation is over.  Call while it is still
+ * mapped. */
++ (void)closeWindow:(NSWindow *)window intoScreenRect:(NSRect)target;
+
+/* Publishes path on window; handler runs with each path the window
+ * manager asks the window to show. */
+- (instancetype)initWithWindow:(NSWindow *)window
+             navigationHandler:(void (^)(NSString *path))handler;
+- (void)publishPath:(NSString *)path;
+/* A request written before the window was watched sends no event, so it
+ * is read once after each selection too. */
+- (void)takeNavigationRequest;
+- (void)stop;
+
+@end

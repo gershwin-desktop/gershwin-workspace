@@ -1,0 +1,156 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWViewerEffects.h"
+#import <GWCore/GWCore.h>
+#import <GWPlatform/GWWindowServer.h>
+
+/* The names the Gershwin window manager reads and writes (S-PLAT-307). */
+static NSString *const SpatialPathProperty = @"_GW_SPATIAL_PATH";
+static NSString *const NavigationProperty = @"_GW_SPATIAL_NAVIGATE";
+/* Longer than the window manager's zoom, so the window outlives it. */
+static const NSTimeInterval CloseHold = 1.0;
+
+static NSValue *ArmedBirth;
+static NSMutableSet *ClosingWindows;
+
+/* A connection of its own: the navigation request is read from its socket
+ * in the run loop (S-PLAT-307), and the close request goes out on it
+ * (S-PLAT-310).  Opened on first use, kept for the life of the process. */
+static GWWindowServer *OwnConnection(void)
+{
+  static GWWindowServer *server;
+  if (server == nil) {
+    server = [[GWWindowServer alloc] initWithDisplayName:nil];
+    server.spatialPathProperty = SpatialPathProperty;
+    server.navigationRequestProperty = NavigationProperty;
+  }
+  return server;
+}
+
+static NSRect RootRect(NSRect screen)
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  double scale = [[GWSettings sharedSettings] scaleFactor];
+  return GWRootRectFromScreenRect(screen, [server rootSize].height, scale > 0 ? scale : 1.0);
+}
+
+@implementation GWViewerEffects {
+  __weak NSWindow *_window;
+  void (^_handler)(NSString *);
+  GWWindowID _windowID;
+  NSString *_path;
+}
+
++ (void)armBirthFromScreenRect:(NSRect)rect
+{
+  ArmedBirth = NSIsEmptyRect(rect) ? nil : [NSValue valueWithRect:rect];
+}
+
++ (void)disarmBirth
+{
+  ArmedBirth = nil;
+}
+
++ (BOOL)prepareBirthOfWindow:(NSWindow *)window
+{
+  NSValue *source = ArmedBirth;
+  ArmedBirth = nil;
+  if (source == nil || [window isVisible]) {
+    return NO;
+  }
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  return [server requestBirthAnimationFrom:RootRect([source rectValue])
+                                        to:RootRect([window frame])
+                                      type:0
+                                 forWindow:[server windowIDForWindow:window]];
+}
+
++ (void)closeWindow:(NSWindow *)window intoScreenRect:(NSRect)target
+{
+  GWWindowServer *server = OwnConnection();
+  GWWindowID windowID = [[GWWindowServer sharedServer] windowIDForWindow:window];
+  if (windowID == 0 || ![window isVisible] ||
+      ![server
+          requestCloseAnimationOfWindow:windowID
+                                     to:NSIsEmptyRect(target) ? NSZeroRect : RootRect(target)]) {
+    return;
+  }
+  /* The window manager scales the live window: it must stay alive and keep
+   * its size until the zoom is over (S-VIEW-338). */
+  if (ClosingWindows == nil) {
+    ClosingWindows = [NSMutableSet set];
+  }
+  [ClosingWindows addObject:window];
+  [self performSelector:@selector(releaseClosedWindow:) withObject:window afterDelay:CloseHold];
+}
+
++ (void)releaseClosedWindow:(NSWindow *)window
+{
+  [ClosingWindows removeObject:window];
+}
+
+- (instancetype)initWithWindow:(NSWindow *)window
+             navigationHandler:(void (^)(NSString *path))handler
+{
+  self = [super init];
+  if (self != nil) {
+    _window = window;
+    _handler = [handler copy];
+  }
+  return self;
+}
+
+- (void)publishPath:(NSString *)path
+{
+  _path = [path copy];
+  /* Shortly after mapping, when the window reference is valid (Q-C-0152). */
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(writePath) object:nil];
+  [self performSelector:@selector(writePath) withObject:nil afterDelay:0.1];
+}
+
+- (void)writePath
+{
+  NSWindow *window = _window;
+  GWWindowServer *server = OwnConnection();
+  if (window == nil || _path == nil || !server.connected) {
+    return;
+  }
+  GWWindowID windowID = [[GWWindowServer sharedServer] windowIDForWindow:window];
+  if (windowID == 0) {
+    return;
+  }
+  [server setSpatialPath:_path forWindow:windowID];
+  if (windowID != _windowID) {
+    _windowID = windowID;
+    __weak GWViewerEffects *weakSelf = self;
+    [server watchPropertiesOfWindow:windowID
+                            handler:^(GWWindowID changed, NSString *property) {
+                              if ([property isEqualToString:NavigationProperty]) {
+                                [weakSelf takeNavigationRequest];
+                              }
+                            }];
+  }
+  [server synchronize];
+}
+
+- (void)takeNavigationRequest
+{
+  if (_windowID == 0) {
+    return;
+  }
+  NSString *request = [OwnConnection() takeNavigationRequestOfWindow:_windowID];
+  if ([request length] > 0 && _handler != nil) {
+    _handler(request);
+  }
+}
+
+- (void)stop
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(writePath) object:nil];
+  _handler = nil;
+}
+
+@end

@@ -86,6 +86,11 @@
 #define WTPItemLabel @"label"         /* NSNumber 0-7, Finder label index */
 #define WTPItemEditing @"editing"     /* BOOL: name editor open */
 #define WTPItemVisible @"visible"     /* BOOL: inside the visible rect */
+/* List views only (an addition, see below): */
+#define WTPItemLevel @"level"         /* NSNumber: 0 for the folder's own items, 1 for the
+                                         rows of an expanded folder among them, ... */
+#define WTPItemCells @"cells"         /* NSDictionary: list column name (as -setViewOption:
+                                         names it, plus "name") -> the text shown */
 
 /* Column description keys (-columnsInWindow:). */
 #define WTPColumnPath @"path"         /* folder listed, or the item previewed */
@@ -244,7 +249,8 @@
  * "listColumns" (array of the optional list columns shown, by name:
  * "dateModified", "dateCreated", "size", "kind", "label", "version",
  * "comments", "dateLastOpened"; the others are hidden, the name column is
- * always shown).  Answers an error when the window shows another kind of
+ * always shown), "sortColumn" (a list column name, as a click on its
+ * header would choose it the first time, in its own default direction).  Answers an error when the window shows another kind of
  * view. */
 - (NSDictionary *)setViewOption:(NSString *)option toValue:(bycopy id)value ofWindow:(NSNumber *)window;
 

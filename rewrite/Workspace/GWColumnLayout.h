@@ -27,6 +27,13 @@
 @property (nonatomic, copy) NSString *rootPath;
 @property (nonatomic, copy) NSString *folderPath;
 @property (nonatomic) CGFloat columnWidth;
+/* The options every column view shares (S-PREF-303): text size, whether
+ * the rows show icons, and the order (a GWSortKey). */
+@property (nonatomic) CGFloat textSize;
+@property (nonatomic) BOOL showsIcons;
+@property (nonatomic) NSInteger sortKey;
+/* One selected file gets a preview column unless this is off. */
+@property (nonatomic) BOOL showsPreviewColumn;
 
 /* Left to right: path, preview (BOOL) and frame (document coordinates). */
 - (NSArray *)columnDescriptions;

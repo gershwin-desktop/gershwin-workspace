@@ -119,7 +119,9 @@ them.
   key: the arrangement is stored with the folder's other view options and
   applies again whenever the folder is shown.  A new, renamed or changed
   item takes its place in the order without a manual action.  The submenu
-  offers the same keys as Clean Up By.  Cards: Q-C-0042.  Test: missing.
+  offers the same keys as Clean Up By.  The order is the window's own: other
+  windows of the same folder keep theirs.  Cards: Q-C-0042.  Test:
+  Viewers/t_Arranging.m.
 - **S-VIEW-017** The orders (also used by list and column sorting where
   named so): name is alphabetical, case-insensitive, with digit runs compared
   by value and folders taking no precedence; kind is alphabetical by the
@@ -380,8 +382,9 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   then shows the numeric short date.  Cards: Q-A-0233, Q-A-0232.  Test:
   missing.
 - **S-VIEW-120** Date Last Opened shows the last use date when one exists
-  and otherwise the best equivalent the platform has (access time).  Cards:
-  none.  Test: missing.
+  and otherwise the best equivalent the platform has (access time).  The
+  column sorts newest first, like the other dates.  Cards: none.  Test:
+  Viewers/t_ListView.m, unit `rewrite/Tests/Core/t_ListSupport.m`.
 
 ### 2.5 Sizes
 
@@ -392,14 +395,19 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
 - **S-VIEW-122** A folder's size is "--" until sizes are calculated, except
   packages, which are sized as one thing at once.  With Calculate All Sizes
   on, the size of a folder is the space of everything below it, symbolic
-  links not followed, other file systems mounted below not entered.  Cards:
-  Q-A-0250.  Test: missing.
+  links not followed, other file systems mounted below not entered.  A
+  folder's size counts its files as the size column shows each of them.
+  Cards: Q-A-0250.  Test: Viewers/t_ListView.m, unit
+  `rewrite/Tests/Core/t_ListSupport.m`.
 - **S-VIEW-123** Calculation runs on a background thread without building an
   object per entry, never blocks the list, is cancelled when the folder goes
   away (nothing of it is delivered later) and when the option is turned off
   (sizes are forgotten, folders show "--").  Folders sort by their calculated
-  size and the order is redone when the walk ends.  Cards: Q-A-0262.  Test:
-  missing.
+  size and the order is redone when the walk ends; in the size order folders
+  still come first (S-VIEW-017), the largest first, a folder not yet walked
+  as empty.  Each walk carries a generation; a result of an older one is
+  never delivered.  Cards: Q-A-0262.  Test: Viewers/t_ListView.m, unit
+  `rewrite/Tests/Core/t_ListSupport.m`.
 
 ### 2.6 Disclosure, scroll, storage
 
@@ -407,7 +415,17 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   expands recursively but stops after one thousand rows so a huge tree
   cannot hang the list.  Folder contents of expanded folders load on demand
   and reload when something at or below them changes.  Cards: Q-A-0253,
-  Q-A-0254.  Test: missing.
+  Q-A-0254.  Test: Viewers/t_ListView.m, unit
+  `rewrite/Tests/Core/t_ListSupport.m`.
+  Detail (T-033): the folder clicked always opens, as a plain click would;
+  the limit applies to the folders below it, taken in the order the list
+  shows them, each opened only while the rows added stay within one
+  thousand, and the first that does not fit ends the expansion.  A plain
+  click opens one level and keeps the open state of the folders below; an
+  option-click on an open folder folds it and every folder below it.  A
+  click on a triangle does not change the selection.  The rows of an open
+  folder are indented one step per level, sorted like the list, and can be
+  selected like the folder's own items.  Packages have no triangle.
 - **S-VIEW-125** The scroll position is stored per folder in `lsvp`
   (`scrollPositionX`, `scrollPositionY`) as in S-VIEW-039.  Cards: Q-A-0261.
   Test: missing.
@@ -572,7 +590,7 @@ is persisted; everything else is shared.
   Viewers/t_Browsing.m (Q-C-0132); Viewers/t_NeedsWTP.m (others).
 - **S-VIEW-306** A window titled for the Trash is titled "Trash", never by
   the hidden folder that holds it; a disk is titled by its own name.  Cards:
-  Q-C-0040.  Test: missing in Contract.
+  Q-C-0040.  Test: Misc/t_ViewOptionsPanel.m (Trash).
 - **S-VIEW-307** Window commands (toolbar and menu) act on the front window
   only; Cycle Windows lists windows front to back without the Desktop and
   panels and raises the backmost.  Cards: Q-B-0099, Q-B-0246.  Test:
@@ -784,8 +802,11 @@ is persisted; everything else is shared.
 - **S-VIEW-340** The folder path is published as a window property so the
   window manager can show a path popup when the title bar is clicked with
   its modifier; navigation requests it writes are read from the connection
-  in the run loop, with no polling.  Cards: Q-C-0072, Q-C-0075, Q-C-0153.
-  Test: missing.
+  in the run loop, with no polling.  Every viewer window publishes it, and
+  publishes it again when it shows another folder; a request names a folder,
+  which a spatial window opens in its own window and a browsing window shows
+  in place.  Cards: Q-C-0072, Q-C-0075, Q-C-0153.  Test:
+  Misc/t_ViewOptionsPanel.m (the property).
 - **S-VIEW-341** Rewind (restoring from a snapshot) never overwrites: a
   restored item takes its own name when free, else a numbered name before
   the extension; availability is cheap because it runs on every menu
@@ -892,7 +913,25 @@ Open:
    unmeasured).
 2. Arrange Logically has no written spec file in the tree; the description in
    S-VIEW-022 comes from a header comment of our own file.  The Desktop spec
-   is to carry the full algorithm.
+   is to carry the full algorithm.  Not implemented in the rewrite yet
+   (T-033 left it for a card of its own).  Proposed detail, to be confirmed:
+   roles by name, case ignored, first match wins: machinery (a leading dot,
+   CI files such as `.gitlab-ci.yml`), entry (README, NOTES, INSTALL,
+   CHANGELOG), preparation (src, source, build files: Makefile, GNUmakefile,
+   configure, CMakeLists.txt, meson.build, *.c, *.m, *.h), reference (doc,
+   docs, examples, LICENSE, COPYING, *.md, *.txt), main artifact (an
+   application, or the item whose name without extension is the folder's),
+   everything else secondary.  Entry takes the top row, centred; the main
+   artifact the centre of the next row; preparation fills columns to its
+   left and reference to its right, top down, in name order; secondary rows
+   follow below, centred; machinery takes the rightmost column from the
+   bottom up.  The cell grid is the view's own; a label wider than its cell
+   leaves the next cell of its row empty; the only variation is a shift by
+   one cell chosen by a stable hash (FNV-1a) of folder path and item name,
+   applied only where the target cell is free.
+5. Rewind (S-VIEW-341) has only its restore rule: no spec names the snapshot
+   source (file system snapshots, their mount points or naming) or the
+   Rewind window, so it is not implemented (T-033).
 3. Full screen (S-VIEW-335) and scroller fractional-scale autohide
    (S-VIEW-343) have no cards yet; they need cards from the PLAN items.
 4. Many rules here wait for WTP calls (scroll, mouse events, list columns,

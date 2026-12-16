@@ -37,6 +37,8 @@ WorkspaceNext_OBJC_FILES += GWNetworkCommands.m GWImageWriteOperation.m
 # Disk rename, custom icons, saved searches, request services (T-032).
 WorkspaceNext_OBJC_FILES += GWDiskRename.m GWRequestServices.m GWCustomIcons.m \
 	GWSavedSearchCommands.m
+# Folder backgrounds and window effects of the viewers (T-033).
+WorkspaceNext_OBJC_FILES += GWFolderBackground.m GWViewerEffects.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

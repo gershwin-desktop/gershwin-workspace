@@ -8,15 +8,19 @@
  * the top of the visible part while the rows scroll under it. */
 
 #import "GWLayoutHost.h"
+#import <GWCore/GWCore.h>
 
 @class GWListLayout;
 
 @protocol GWListLayoutDelegate <NSObject>
 /* The user sorted by another column or turned the direction. */
 - (void)listLayoutDidChangeSort:(GWListLayout *)list;
+@optional
+/* A folder was expanded or folded. */
+- (void)listLayoutDidChangeRows:(GWListLayout *)list;
 @end
 
-@interface GWListLayout : NSView <GWLayoutView>
+@interface GWListLayout : NSView <GWLayoutView, GWFolderModelObserver>
 @property (nonatomic, weak) id<GWListLayoutDelegate> delegate;
 @property (nonatomic) CGFloat textSize;
 @property (nonatomic) CGFloat iconSize;
@@ -30,4 +34,24 @@
 - (CGFloat)headerHeight;
 /* Clicks the header of a column as the user would (S-VIEW-109). */
 - (void)sortByColumn:(NSString *)name;
+
+/* Disclosure (S-VIEW-124): expands or folds the folder row at path;
+ * recursive expands below it as an option-click does, at most
+ * GWExpansionRowLimit rows (S-CORE-049), or folds it with all below. */
+- (void)toggleFolder:(NSString *)path recursive:(BOOL)recursive;
+/* Folds every folder, as when the window shows another folder. */
+- (void)collapseAll;
+/* 0 for the folder's own items, one more per expanded folder above. */
+- (NSInteger)levelOfItem:(GWItem *)item;
+
+/* Calculated folder sizes, path -> NSNumber (S-VIEW-122).  Setting them
+ * redraws the cells only; the rows keep their order (S-CORE-024) until
+ * -sortWhenSettled. */
+@property (nonatomic, copy) NSDictionary *folderSizes;
+/* Sorts again once no mouse button is held, so rows never move under the
+ * pointer during a drag (S-VIEW-113). */
+- (void)sortWhenSettled;
+
+/* The text of every shown column of item, by column name. */
+- (NSDictionary *)cellsOfItem:(GWItem *)item;
 @end

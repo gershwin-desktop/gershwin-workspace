@@ -41,7 +41,8 @@ GWCore_HEADER_FILES = \
 	GWAlias.h \
 	GWLocationFile.h \
 	GWCustomIcon.h \
-	GWSavedSearch.h
+	GWSavedSearch.h \
+	GWListSupport.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
 

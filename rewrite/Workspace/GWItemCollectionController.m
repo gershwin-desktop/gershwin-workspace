@@ -47,16 +47,30 @@ static __weak GWItemCollectionController *RenamingCollection;
 - (void)setItems:(NSArray *)items
 {
   _items = [items copy];
+  _shownItems = nil;
   [_selection setOrderedIdentities:[_items valueForKey:@"identity"]];
   if (_renamed != nil && ![[_items valueForKey:@"identity"] containsObject:_renamed.identity]) {
     [self endRename:NO];
   }
 }
 
+/* The rows of expanded folders take part in the selection like the
+ * folder's own items, in the order the list shows them (S-VIEW-124). */
+- (void)setShownItems:(NSArray *)shownItems
+{
+  _shownItems = [shownItems copy];
+  [_selection setOrderedIdentities:[[self allShownItems] valueForKey:@"identity"]];
+}
+
+- (NSArray *)allShownItems
+{
+  return _shownItems ?: _items;
+}
+
 - (NSArray *)selectedItems
 {
   NSMutableArray *selected = [NSMutableArray array];
-  for (GWItem *item in _items) {
+  for (GWItem *item in [self allShownItems]) {
     if ([_selection containsIdentity:item.identity]) {
       [selected addObject:item];
     }
@@ -71,9 +85,12 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (GWItem *)itemNamed:(NSString *)name
 {
-  for (GWItem *item in _items) {
-    if ([item.name isEqualToString:name] || [item.displayName isEqualToString:name]) {
-      return item;
+  /* The folder's own items first, then the rows of expanded folders. */
+  for (NSArray *list in @[ _items, _shownItems ?: @[] ]) {
+    for (GWItem *item in list) {
+      if ([item.name isEqualToString:name] || [item.displayName isEqualToString:name]) {
+        return item;
+      }
     }
   }
   return nil;
@@ -81,7 +98,7 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (GWItem *)itemWithIdentity:(GWItemIdentity *)identity
 {
-  for (GWItem *item in _items) {
+  for (GWItem *item in [self allShownItems]) {
     if ([item.identity isEqual:identity]) {
       return item;
     }

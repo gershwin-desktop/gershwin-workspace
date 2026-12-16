@@ -5,9 +5,14 @@
 
 #import "GWListLayout.h"
 #import "GWItemCollectionController.h"
+#import "GWOperations.h"
 
 static const CGFloat DragThreshold = 3;
 static const CGFloat CellPad = 4;
+/* Each level of an expanded folder moves the name column's content right
+ * by one indent; the triangle sits left of the icon (S-VIEW-124). */
+static const CGFloat Indent = 16;
+static const CGFloat TriangleWidth = 12;
 
 /* Store name, title, default width, default ascending (S-VIEW-101, S-VIEW-109). */
 static NSArray *ColumnTable(void)
@@ -51,6 +56,17 @@ static NSInteger SortKeyOfColumn(NSString *name)
   return key != nil ? [key integerValue] : GWSortByName;
 }
 
+/* GWSort takes the key's natural direction (A to Z, newest or largest
+ * first); the stored flag is literal, so for dates and size descending is
+ * the natural one (S-VIEW-109, E20). */
+static BOOL NaturalDirection(NSString *column, BOOL ascending)
+{
+  if ([@[ @"dateModified", @"dateCreated", @"dateLastOpened", @"size" ] containsObject:column]) {
+    return !ascending;
+  }
+  return ascending;
+}
+
 static NSString *LabelName(GWLabel label)
 {
   NSArray *names = @[ @"--", @"Gray", @"Green", @"Purple", @"Blue", @"Yellow", @"Red", @"Orange" ];
@@ -59,6 +75,10 @@ static NSString *LabelName(GWLabel label)
 
 @implementation GWListLayout {
   NSArray *_rows;
+  NSArray *_levels;                  /* NSNumber per row */
+  NSDictionary *_rowIndex;           /* GWItemIdentity -> NSNumber */
+  NSMutableSet *_expanded;           /* paths of expanded folders */
+  NSMutableDictionary *_childModels; /* path -> GWFolderModel, observed */
   NSArray *_shownColumns; /* of names */
   NSRect _band;
   NSPoint _pressPoint;
@@ -75,11 +95,22 @@ static NSString *LabelName(GWLabel label)
     _textSize = 12;
     _iconSize = 16;
     _rows = @[];
+    _levels = @[];
+    _rowIndex = @{};
+    _expanded = [NSMutableSet set];
+    _childModels = [NSMutableDictionary dictionary];
     _sortColumn = @"name";
     _columns = @{};
     [self registerForDraggedTypes:[GWItemCollectionController dropTypes]];
   }
   return self;
+}
+
+- (void)dealloc
+{
+  for (GWFolderModel *model in [_childModels allValues]) {
+    [model removeObserver:self];
+  }
 }
 
 - (BOOL)isFlipped
@@ -219,7 +250,16 @@ static NSString *LabelName(GWLabel label)
     return GWDateText(item.creationDate, _useRelativeDates);
   }
   if ([column isEqualToString:@"size"]) {
-    return item.kind == GWItemKindFolder ? @"--" : GWSizeText(item.size);
+    if (item.kind != GWItemKindFolder) {
+      return GWSizeText(item.size);
+    }
+    /* "--" until calculated; packages are sized as one thing (S-VIEW-122). */
+    NSNumber *size = [_folderSizes objectForKey:item.path];
+    return size != nil ? GWSizeText([size unsignedLongLongValue]) : @"--";
+  }
+  if ([column isEqualToString:@"dateLastOpened"]) {
+    NSDate *date = GWLastOpenedDate(item.path);
+    return date != nil ? GWDateText(date, _useRelativeDates) : @"--";
   }
   if ([column isEqualToString:@"kind"]) {
     return item.kindDescription ?: @"";
@@ -233,7 +273,160 @@ static NSString *LabelName(GWLabel label)
   return @"--";
 }
 
+- (NSDictionary *)cellsOfItem:(GWItem *)item
+{
+  NSMutableDictionary *cells = [NSMutableDictionary dictionary];
+  for (NSString *column in _shownColumns) {
+    [cells setObject:[self textOf:column item:item] forKey:column];
+  }
+  return cells;
+}
+
+#pragma mark - Disclosure
+
+- (BOOL)canExpand:(GWItem *)item
+{
+  return item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path];
+}
+
+- (NSArray *)sorted:(NSArray *)items
+{
+  BOOL natural = NaturalDirection(_sortColumn, [self ascendingOf:_sortColumn]);
+  if ([_sortColumn isEqualToString:@"dateLastOpened"]) {
+    return [items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
+      NSComparisonResult order = [GWLastOpenedDate(b.path) compare:GWLastOpenedDate(a.path)];
+      if (order == NSOrderedSame) {
+        return GWCompareItems(a, b, GWSortByName, YES);
+      }
+      return natural ? order : (NSComparisonResult)-order;
+    }];
+  }
+  return GWSortedItemsWithFolderSizes(items, (GWSortKey)SortKeyOfColumn(_sortColumn), natural,
+                                      _folderSizes);
+}
+
+/* The model of an expanded folder; observed so the rows follow it and
+ * read again when something below changes (Q-A-0254). */
+- (GWFolderModel *)modelOfFolder:(NSString *)path
+{
+  GWFolderModel *model = [_childModels objectForKey:path];
+  if (model == nil) {
+    model = [GWFolderModel modelForPath:path];
+    [model addObserver:self];
+    [_childModels setObject:model forKey:path];
+  }
+  return model;
+}
+
+- (void)forgetFolder:(NSString *)path
+{
+  [_expanded removeObject:path];
+  [[_childModels objectForKey:path] removeObserver:self];
+  [_childModels removeObjectForKey:path];
+}
+
+- (void)toggleFolder:(NSString *)path recursive:(BOOL)recursive
+{
+  if ([_expanded containsObject:path]) {
+    NSString *prefix = [path stringByAppendingString:@"/"];
+    for (NSString *open in [_expanded allObjects]) {
+      if ([open isEqualToString:path] || (recursive && [open hasPrefix:prefix])) {
+        [self forgetFolder:open];
+      }
+    }
+  }
+  else if (recursive) {
+    NSMutableSet *expandable = [NSMutableSet set];
+    __weak GWListLayout *weakSelf = self;
+    NSArray *folders = GWRecursiveExpansion(
+        path,
+        ^NSArray *(NSString *folder) {
+          NSMutableArray *paths = [NSMutableArray array];
+          NSArray *items = [weakSelf sorted:[GWFolderModel modelForPath:folder].items ?: @[]];
+          for (GWItem *item in items) {
+            [paths addObject:item.path];
+            if ([weakSelf canExpand:item]) {
+              [expandable addObject:item.path];
+            }
+          }
+          return paths;
+        },
+        ^BOOL(NSString *candidate) {
+          return [expandable containsObject:candidate];
+        },
+        GWExpansionRowLimit, NULL);
+    for (NSString *folder in folders) {
+      [_expanded addObject:folder];
+      [self modelOfFolder:folder];
+    }
+  }
+  else {
+    [_expanded addObject:path];
+    [self modelOfFolder:path];
+  }
+  [self reloadItems];
+}
+
+- (void)collapseAll
+{
+  for (NSString *path in [_expanded allObjects]) {
+    [self forgetFolder:path];
+  }
+}
+
+- (NSInteger)levelOfItem:(GWItem *)item
+{
+  NSNumber *row = [_rowIndex objectForKey:item.identity];
+  return row != nil ? [[_levels objectAtIndex:[row unsignedIntegerValue]] integerValue] : 0;
+}
+
+- (void)folderModel:(GWFolderModel *)model didChange:(GWFolderChange *)change
+{
+  [self reloadItems];
+}
+
+- (void)folderModelDidVanish:(GWFolderModel *)model
+{
+  [self forgetFolder:model.path];
+  [self reloadItems];
+}
+
+- (void)setFolderSizes:(NSDictionary *)folderSizes
+{
+  _folderSizes = [folderSizes copy];
+  [self setNeedsDisplay:YES];
+}
+
+- (void)sortWhenSettled
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(sortWhenSettled)
+                                             object:nil];
+  if ([NSEvent pressedMouseButtons] != 0) {
+    [self performSelector:@selector(sortWhenSettled) withObject:nil afterDelay:0.2];
+    return;
+  }
+  [self reloadItems];
+}
+
 #pragma mark - GWLayoutView
+
+- (void)addRows:(NSArray *)items
+          level:(NSInteger)level
+             to:(NSMutableArray *)rows
+         levels:(NSMutableArray *)levels
+{
+  for (GWItem *item in [self sorted:items]) {
+    [rows addObject:item];
+    [levels addObject:@(level)];
+    if ([_expanded containsObject:item.path] && [self canExpand:item]) {
+      [self addRows:[self modelOfFolder:item.path].items ?: @[]
+              level:level + 1
+                 to:rows
+             levels:levels];
+    }
+  }
+}
 
 - (void)reloadItems
 {
@@ -242,9 +435,19 @@ static NSString *LabelName(GWLabel label)
     /* A hidden sort column sorts by name (S-VIEW-110). */
     _sortColumn = @"name";
   }
-  NSArray *items = _collection.items ?: @[];
-  _rows =
-      GWSortedItems(items, (GWSortKey)SortKeyOfColumn(_sortColumn), [self ascendingOf:_sortColumn]);
+  NSMutableArray *rows = [NSMutableArray array];
+  NSMutableArray *levels = [NSMutableArray array];
+  [self addRows:_collection.items ?: @[] level:0 to:rows levels:levels];
+  _rows = rows;
+  _levels = levels;
+  NSMutableDictionary *index = [NSMutableDictionary dictionaryWithCapacity:[rows count]];
+  [rows enumerateObjectsUsingBlock:^(GWItem *item, NSUInteger i, BOOL *stop) {
+    [index setObject:@(i) forKey:item.identity];
+  }];
+  _rowIndex = index;
+  if (_collection != nil && _collection.layout == self) {
+    _collection.shownItems = [rows count] > [_collection.items count] ? rows : nil;
+  }
   NSScrollView *scroll = [self enclosingScrollView];
   NSSize visible = scroll != nil ? [scroll contentSize] : [self frame].size;
   CGFloat width = 0;
@@ -269,18 +472,16 @@ static NSString *LabelName(GWLabel label)
 
 - (NSRect)rectOfPart:(GWItemPart)part forItem:(GWItem *)item
 {
-  NSUInteger row = [_rows indexOfObjectIdenticalTo:item];
-  if (row == NSNotFound) {
-    row = [[_rows valueForKey:@"identity"] indexOfObject:item.identity];
-  }
-  if (row == NSNotFound) {
+  NSNumber *index = [_rowIndex objectForKey:item.identity];
+  if (index == nil) {
     return NSZeroRect;
   }
+  NSUInteger row = [index unsignedIntegerValue];
   CGFloat y = [self headerHeight] + row * [self rowHeight];
   CGFloat nameWidth = [self widthOf:@"name"];
   NSRect whole = NSMakeRect(0, y, NSWidth([self bounds]), [self rowHeight]);
-  NSRect icon =
-      NSMakeRect(CellPad, y + floor(([self rowHeight] - _iconSize) / 2), _iconSize, _iconSize);
+  NSRect icon = NSMakeRect([self iconXOfRow:row], y + floor(([self rowHeight] - _iconSize) / 2),
+                           _iconSize, _iconSize);
   if (part == GWItemPartIcon) {
     return icon;
   }
@@ -293,6 +494,19 @@ static NSString *LabelName(GWLabel label)
     return NSMakeRect(x, y, MIN(ceil(textWidth) + 4, nameWidth - x), [self rowHeight]);
   }
   return whole;
+}
+
+- (CGFloat)iconXOfRow:(NSUInteger)row
+{
+  return [[_levels objectAtIndex:row] doubleValue] * Indent + TriangleWidth + CellPad;
+}
+
+/* The triangle of a folder row, in this view's coordinates. */
+- (NSRect)triangleRectOfRow:(NSUInteger)row
+{
+  CGFloat y = [self headerHeight] + row * [self rowHeight];
+  CGFloat x = [[_levels objectAtIndex:row] doubleValue] * Indent + 2;
+  return NSMakeRect(x, y, TriangleWidth, [self rowHeight]);
 }
 
 - (GWItem *)itemAtPoint:(NSPoint)point
@@ -326,7 +540,11 @@ static NSString *LabelName(GWLabel label)
   if (item == nil) {
     return direction == GWDirectionDown ? [_rows firstObject] : [_rows lastObject];
   }
-  NSInteger row = (NSInteger)[_rows indexOfObject:item] + (direction == GWDirectionDown ? 1 : -1);
+  NSNumber *index = [_rowIndex objectForKey:item.identity];
+  if (index == nil) {
+    return nil;
+  }
+  NSInteger row = [index integerValue] + (direction == GWDirectionDown ? 1 : -1);
   if (row < 0 || row >= (NSInteger)[_rows count]) {
     return nil;
   }
@@ -373,7 +591,14 @@ static NSString *LabelName(GWLabel label)
     }
     NSDictionary *attributes =
         @{ NSFontAttributeName : font, NSForegroundColorAttributeName : text };
-    [GWIconForItem(item, _iconSize) drawInRect:[self rectOfPart:GWItemPartIcon forItem:item]
+    NSRect icon = [self rectOfPart:GWItemPartIcon forItem:item];
+    if ([self canExpand:item]) {
+      [self drawTriangleOpen:[_expanded containsObject:item.path]
+                      inRect:[self triangleRectOfRow:[[_rowIndex objectForKey:item.identity]
+                                                         unsignedIntegerValue]]
+                    selected:selected && active];
+    }
+    [GWIconForItem(item, _iconSize) drawInRect:icon
                                       fromRect:NSZeroRect
                                      operation:NSCompositeSourceOver
                                       fraction:item.cut ? 0.4 : 1.0];
@@ -382,8 +607,9 @@ static NSString *LabelName(GWLabel label)
       CGFloat x = [self xOfColumn:column];
       CGFloat width = [self widthOf:column];
       if ([column isEqualToString:@"name"]) {
-        x += _iconSize + 2 * CellPad;
-        width -= _iconSize + 2 * CellPad;
+        CGFloat used = NSMaxX(icon) + CellPad - x;
+        x += used - CellPad;
+        width -= used - CellPad;
       }
       [[self textOf:column
                item:item] drawInRect:NSMakeRect(x + CellPad, textY, width - 2 * CellPad, rowHeight)
@@ -395,6 +621,26 @@ static NSString *LabelName(GWLabel label)
     [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.2] set];
     NSRectFillUsingOperation(_band, NSCompositeSourceOver);
   }
+}
+
+/* A classic filled triangle: pointing right when folded, down when open. */
+- (void)drawTriangleOpen:(BOOL)open inRect:(NSRect)rect selected:(BOOL)selected
+{
+  CGFloat cx = NSMidX(rect), cy = NSMidY(rect);
+  NSBezierPath *triangle = [NSBezierPath bezierPath];
+  if (open) {
+    [triangle moveToPoint:NSMakePoint(cx - 4, cy - 2)];
+    [triangle lineToPoint:NSMakePoint(cx + 4, cy - 2)];
+    [triangle lineToPoint:NSMakePoint(cx, cy + 3)];
+  }
+  else {
+    [triangle moveToPoint:NSMakePoint(cx - 2, cy - 4)];
+    [triangle lineToPoint:NSMakePoint(cx + 3, cy)];
+    [triangle lineToPoint:NSMakePoint(cx - 2, cy + 4)];
+  }
+  [triangle closePath];
+  [(selected ? [NSColor selectedTextColor] : [NSColor darkGrayColor]) set];
+  [triangle fill];
 }
 
 - (void)drawHeader
@@ -470,8 +716,20 @@ static NSString *LabelName(GWLabel label)
     }
     return;
   }
+  GWItem *pressed = [self itemAtPoint:point];
+  if (pressed != nil && [self canExpand:pressed]) {
+    NSUInteger row = [[_rowIndex objectForKey:pressed.identity] unsignedIntegerValue];
+    if (NSPointInRect(point, [self triangleRectOfRow:row])) {
+      /* A triangle opens or folds; it does not select (S-VIEW-124). */
+      [self toggleFolder:pressed.path recursive:([event modifierFlags] & NSAlternateKeyMask) != 0];
+      if ([_delegate respondsToSelector:@selector(listLayoutDidChangeRows:)]) {
+        [_delegate listLayoutDidChangeRows:self];
+      }
+      return;
+    }
+  }
   _pressPoint = point;
-  _pressOnItem = [self itemAtPoint:point] != nil;
+  _pressOnItem = pressed != nil;
   _dragStarted = NO;
   [_collection pressAt:point clickCount:[event clickCount] modifiers:[event modifierFlags]];
 }

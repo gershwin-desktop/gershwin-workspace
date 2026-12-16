@@ -173,7 +173,10 @@ Cards: Q-B-0098.  Test: Shell/t_Desktop.m (skips until WTP lists the desktop).
 **S-CORE-024** A list view does not reorder its rows while values are still
 arriving (sizes and dates read later), and during a drag it applies arrivals
 only when the drag settles, so rows never move under the pointer.
-Cards: Q-A-0246.  Test: missing.
+Calculated folder sizes are the values that arrive late in this
+implementation: each shows in its cell at once, the rows are sorted again
+when the walk ends, and not while a mouse button is held.
+Cards: Q-A-0246.  Test: Viewers/t_ListView.m (the order after the walk).
 
 ### 1.4 Metadata decoration
 
@@ -340,8 +343,9 @@ Tests/FSNodeSelection/t_FSNSelectionScale.m for the old code; the contract test
 should use thousands of fixture files).
 
 **S-CORE-049** Option-click expansion of a list tree expands at most 1000 rows,
-so a huge tree cannot freeze the list.
-Cards: Q-A-0253.  Test: missing.
+so a huge tree cannot freeze the list (detail in S-VIEW-124).
+Cards: Q-A-0253.  Test: Viewers/t_ListView.m, unit
+`rewrite/Tests/Core/t_ListSupport.m`.
 
 **S-CORE-050** Showing, sorting or selecting in a large folder does not draw the
 name of an item twice or compute a display name more than once per sort.

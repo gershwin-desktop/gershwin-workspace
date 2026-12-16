@@ -30,3 +30,5 @@
 #import <GWCore/GWLocationFile.h>
 #import <GWCore/GWCustomIcon.h>
 #import <GWCore/GWSavedSearch.h>
+/* List view values and rules (T-033). */
+#import <GWCore/GWListSupport.h>

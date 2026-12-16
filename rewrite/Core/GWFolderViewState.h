@@ -51,6 +51,12 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 /* "icon", "list", "column" or "flow"; nil when nothing chose one. */
 @property (nonatomic, copy) NSString *viewType;
 
+/* "Always open in" (S-PREF-304): whether the folder's record holds its
+ * view style.  YES writes viewType as the style on the next save, NO drops
+ * the style from the record; it is the only way a style is written for a
+ * folder that had none. */
+@property (nonatomic) BOOL alwaysOpensInViewType;
+
 /* One value of a view options record (icvp or lsvp), stored or default. */
 - (id)option:(NSString *)key ofRecord:(NSString *)code;
 - (void)setOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code;

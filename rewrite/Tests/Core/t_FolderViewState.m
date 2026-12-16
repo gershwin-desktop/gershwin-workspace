@@ -163,6 +163,34 @@ int main(void)
          "fwi0 is never written, the one there stays")
     END_SET("legacy window record")
 
+    START_SET("always open in (S-PREF-304)")
+    MakeFolder(root, @"always");
+    NSString *folder = [root stringByAppendingPathComponent:@"always"];
+    GWFolderViewState *s = [[[GWFolderViewState alloc] initWithFolder:folder
+                                                              spatial:NO
+                                                             defaults:defaults] autorelease];
+    PASS(!s.alwaysOpensInViewType, "a folder without a style is not set to always open in one")
+    [s setWindowFrame:NSMakeRect(10, 10, 300, 200)];
+    s.viewType = @"list";
+    s.alwaysOpensInViewType = YES;
+    [s saveWithBarSnapshot:nil];
+    PASS([[[GWDSStore storeAtPath:Store(root)] typeCodeForName:@"always" code:@"vstl"]
+             isEqual:@"Nlsv"],
+         "ticking the box writes the style")
+    GWFolderViewState *again = [[[GWFolderViewState alloc] initWithFolder:folder
+                                                                  spatial:NO
+                                                                 defaults:defaults] autorelease];
+    PASS(again.alwaysOpensInViewType, "and reads back as ticked")
+    again.alwaysOpensInViewType = NO;
+    PASS(again.dirty, "unticking is a change")
+    [again saveWithBarSnapshot:nil];
+    GWDSStore *parent = [GWDSStore storeAtPath:Store(root)];
+    PASS([parent typeCodeForName:@"always" code:@"vstl"] == nil &&
+             [parent plistForName:@"always" code:@"bwsp"] != nil,
+         "unticking drops the style and keeps the other records")
+    PASS(!again.alwaysOpensInViewType, "and reads as unticked")
+    END_SET("always open in (S-PREF-304)")
+
     RemoveFolder(root);
   }
   return 0;

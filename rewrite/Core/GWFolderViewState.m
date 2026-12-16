@@ -102,6 +102,8 @@ static BOOL DirectoryIsWritable(NSString *path)
   NSMutableDictionary *_changedKeys;
   BOOL _hadViewStyle;
   BOOL _viewStyleChanged;
+  /* "Always open in" was unticked: the style goes from the record. */
+  BOOL _dropViewStyle;
   NSMutableDictionary *_positions;
   BOOL _positionsChanged;
   NSMutableDictionary *_remainder;
@@ -356,8 +358,23 @@ static BOOL DirectoryIsWritable(NSString *path)
   _viewType = [viewType copy];
   /* vstl is written only where the folder already had one (S-VIEW-328);
    * the choice itself is kept with the remainder. */
-  _viewStyleChanged = _hadViewStyle;
+  _viewStyleChanged = _viewStyleChanged || (_hadViewStyle && !_dropViewStyle);
   [self setRemainderValue:viewType forKey:@"viewtype"];
+}
+
+- (BOOL)alwaysOpensInViewType
+{
+  return (_hadViewStyle || _viewStyleChanged) && !_dropViewStyle;
+}
+
+- (void)setAlwaysOpensInViewType:(BOOL)always
+{
+  if (always == [self alwaysOpensInViewType]) {
+    return;
+  }
+  _dropViewStyle = !always;
+  /* Unticking a style that was never written changes nothing on disk. */
+  _viewStyleChanged = always || _hadViewStyle;
 }
 
 - (id)option:(NSString *)key ofRecord:(NSString *)code
@@ -461,7 +478,10 @@ static BOOL DirectoryIsWritable(NSString *path)
     }
     [store setPlist:record forName:name code:code];
   }
-  if (_viewStyleChanged) {
+  if (_viewStyleChanged && _dropViewStyle) {
+    [store removeRecordsForName:name codes:[NSSet setWithObject:ViewStyleCode]];
+  }
+  else if (_viewStyleChanged) {
     NSString *code = [[ViewStyleNames() allKeysForObject:_viewType] firstObject];
     if (code != nil) {
       [store setTypeCode:code forName:name code:ViewStyleCode];
@@ -540,8 +560,9 @@ static BOOL DirectoryIsWritable(NSString *path)
     for (NSString *code in RecordCodes()) {
       [[_changedKeys objectForKey:code] removeAllObjects];
     }
-    _hadViewStyle = _hadViewStyle || _viewStyleChanged;
+    _hadViewStyle = (_hadViewStyle || _viewStyleChanged) && !_dropViewStyle;
     _viewStyleChanged = NO;
+    _dropViewStyle = NO;
   }
   if (_positionsChanged) {
     [self savePositions];

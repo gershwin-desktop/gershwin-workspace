@@ -6,8 +6,7 @@
 #import "GWColumnLayout.h"
 #import "GWItemCollectionController.h"
 
-static const CGFloat TextSize = 12;
-static const CGFloat IconSize = 16;
+static const CGFloat ListIconSize = 16;
 
 @implementation GWColumnLayout {
   /* Per column: path, items (nil for a preview), the previewed item. */
@@ -25,6 +24,10 @@ static const CGFloat IconSize = 16;
   self = [super initWithFrame:frame];
   if (self != nil) {
     _columnWidth = 205;
+    _textSize = 12;
+    _showsIcons = YES;
+    _showsPreviewColumn = YES;
+    _sortKey = GWSortByName;
     _paths = [NSMutableArray array];
     _listings = [NSMutableArray array];
   }
@@ -53,19 +56,25 @@ static const CGFloat IconSize = 16;
 
 - (CGFloat)rowHeight
 {
-  return TextSize + 7;
+  return _textSize + 7;
 }
 
 #pragma mark - Columns
 
+/* No icons leave their room to the names (S-PREF-303). */
+- (CGFloat)iconSpace
+{
+  return _showsIcons ? ListIconSize : 0;
+}
+
 - (NSArray *)itemsOfFolder:(NSString *)folder
 {
-  return GWSortedItems([GWFolderModel modelForPath:folder].items, GWSortByName, YES);
+  return GWSortedItems([GWFolderModel modelForPath:folder].items, (GWSortKey)_sortKey, YES);
 }
 
 - (NSArray *)currentItems
 {
-  return GWSortedItems(_collection.items ?: @[], GWSortByName, YES);
+  return GWSortedItems(_collection.items ?: @[], (GWSortKey)_sortKey, YES);
 }
 
 - (void)reloadItems
@@ -101,10 +110,13 @@ static const CGFloat IconSize = 16;
     if (only.kind == GWItemKindFolder) {
       [_listings addObject:[self itemsOfFolder:only.path]];
     }
-    else {
+    else if (_showsPreviewColumn) {
       /* One selected file gets its preview column; several get none (S-VIEW-201). */
       [_listings addObject:[NSNull null]];
       _previewed = only;
+    }
+    else {
+      [_paths removeLastObject];
     }
   }
   NSScrollView *scroll = [self enclosingScrollView];
@@ -183,7 +195,8 @@ static const CGFloat IconSize = 16;
     return NSZeroRect;
   }
   NSRect whole = [self rectOfRow:row column:column];
-  NSRect icon = NSMakeRect(NSMinX(whole) + 4, NSMinY(whole) + 1, IconSize, IconSize);
+  NSRect icon =
+      NSMakeRect(NSMinX(whole) + 4, NSMinY(whole) + 1, [self iconSpace], [self iconSpace]);
   if (part == GWItemPartIcon) {
     return icon;
   }
@@ -250,7 +263,8 @@ static const CGFloat IconSize = 16;
 {
   [[NSColor whiteColor] set];
   NSRectFill(dirty);
-  NSDictionary *plain = @{ NSFontAttributeName : [NSFont systemFontOfSize:TextSize] };
+  NSDictionary *plain = @{ NSFontAttributeName : [NSFont systemFontOfSize:_textSize] };
+  CGFloat iconSpace = [self iconSpace];
   BOOL active = [[self window] isKeyWindow];
   for (NSUInteger c = 0; c < [_paths count]; c++) {
     CGFloat x = c * _columnWidth;
@@ -278,18 +292,20 @@ static const CGFloat IconSize = 16;
         NSRectFill(r);
         if (active && c == _current) {
           attributes = @{
-            NSFontAttributeName : [NSFont systemFontOfSize:TextSize],
+            NSFontAttributeName : [NSFont systemFontOfSize:_textSize],
             NSForegroundColorAttributeName : [NSColor selectedTextColor]
           };
         }
       }
-      [GWIconForItem(item, IconSize)
-          drawInRect:NSMakeRect(NSMinX(r) + 4, NSMinY(r) + 1, IconSize, IconSize)
-            fromRect:NSZeroRect
-           operation:NSCompositeSourceOver
-            fraction:item.cut ? 0.4 : 1.0];
-      [item.displayName drawInRect:NSMakeRect(NSMinX(r) + IconSize + 8, NSMinY(r) + 2,
-                                              _columnWidth - IconSize - 28, NSHeight(r))
+      if (_showsIcons) {
+        [GWIconForItem(item, iconSpace)
+            drawInRect:NSMakeRect(NSMinX(r) + 4, NSMinY(r) + 1, iconSpace, iconSpace)
+              fromRect:NSZeroRect
+             operation:NSCompositeSourceOver
+              fraction:item.cut ? 0.4 : 1.0];
+      }
+      [item.displayName drawInRect:NSMakeRect(NSMinX(r) + iconSpace + 8, NSMinY(r) + 2,
+                                              _columnWidth - iconSpace - 28, NSHeight(r))
                     withAttributes:attributes];
       if (item.kind == GWItemKindFolder) {
         [@">" drawAtPoint:NSMakePoint(NSMaxX(r) - 12, NSMinY(r) + 2) withAttributes:plain];

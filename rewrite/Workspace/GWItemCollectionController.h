@@ -36,6 +36,11 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 @property (nonatomic, readonly, strong) GWSelection *selection;
 /* The shown items in the folder's order. */
 @property (nonatomic, copy) NSArray *items;
+/* Every item shown, in display order, when the layout shows more than items
+ * (the rows of expanded folders in a list); nil when it shows items.
+ * Setting items clears it. */
+@property (nonatomic, copy) NSArray *shownItems;
+- (NSArray *)allShownItems;
 
 - (NSArray *)selectedItems;
 - (BOOL)isSelected:(GWItem *)item;
