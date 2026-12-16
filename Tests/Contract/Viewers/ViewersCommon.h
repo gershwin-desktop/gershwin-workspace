@@ -130,11 +130,32 @@ static inline void VClose(WTPClient *c, NSNumber *n)
 /* Brings window n to the front and waits until it is the key window: the
  * window manager hands over input focus asynchronously, so a menu command
  * sent before that would still reach the previous key window. */
-static inline void VFocus(WTPClient *c, NSNumber *n)
+/* Makes window n the one the user looks at.  The application marks a window
+ * key as soon as it asks for focus, but a focus change the window manager
+ * still had queued (for the window opened last, say) can arrive after that
+ * and take it away again; so n counts as focused once it has stayed key for
+ * half a second, and is asked again when it lost the focus. */
+static inline BOOL VFocus(WTPClient *c, NSNumber *n)
 {
-  [c.app selectItems: [NSArray array] inWindow: n];
-  [c waitUntilIdle: 20.0];
-  VPOLL(5.0, VFlag(c, n, WTPWindowKey));
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: 10.0];
+
+  while ([deadline timeIntervalSinceNow] > 0)
+    {
+      int stable = 0;
+
+      [c.app selectItems: [NSArray array] inWindow: n];
+      [c waitUntilIdle: 20.0];
+      while (stable < 5 && VFlag(c, n, WTPWindowKey))
+        {
+          stable++;
+          [NSThread sleepForTimeInterval: 0.1];
+        }
+      if (stable == 5)
+        {
+          return YES;
+        }
+    }
+  return NO;
 }
 
 static inline BOOL VMenu(WTPClient *c, NSString *path)
