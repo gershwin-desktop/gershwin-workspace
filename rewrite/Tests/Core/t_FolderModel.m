@@ -275,6 +275,9 @@ int main(void)
     Flush();
     PASS(observer.vanishCount == 1 && source.activeWatches == 0, "once, and the watch is released")
 #else
+    /* NSFileManager cannot remove a name it cannot decode, which would
+     * leave the folder in place. */
+    UnlinkUndecodable(folder);
     [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
     Fire(folder, nil);
     Flush();
