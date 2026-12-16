@@ -16,3 +16,17 @@ The three files were written separately, so the same defect can appear in
 more than one (for example toolbar validation in libs-gui, or the
 `findWindowAt` stub in libs-back).  Merging them into one list per
 component is the next step before anything is sent.
+
+## NSBrowser: item-based delegate receives the cell value, not the item
+
+- Found by: T-013 spike (`Documentation/rewrite/spikes.md`).
+- Where: libs-gui `NSBrowser.m`, `-_itemForColumn:` for columns above 0
+  without bindings returns `[cell objectValue]`.
+- Effect: a delegate that returns the name from `objectValueForItem:` gets
+  that string back in `numberOfChildrenOfItem:` and `child:ofItem:`, and
+  selecting a folder raises.
+- Expected: the item the delegate returned from `child:ofItem:`, as the
+  bound code path keeps per column.
+- Workaround in the rewrite: the item is the cell's object value and its
+  description is the shown name.
+

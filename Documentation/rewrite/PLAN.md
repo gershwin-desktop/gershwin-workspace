@@ -539,6 +539,13 @@ for real could take the core from 14k to about 10-11k lines.  The budget
 in 7.1 is not lowered until the P6 spikes prove the GNUstep classes at 10k
 items.  If they don't, the custom layouts of 7 stay.
 
+**Spike verdicts (T-013, `spikes.md`).** At 10k items every measured
+interaction stays under 25 ms and memory under 10 MB.  The list view uses
+`NSOutlineView` as it is.  The column view uses `NSBrowser` with one named
+workaround: the browser hands the delegate a cell's object value instead
+of the item for columns past the first, so the item itself is the object
+value and its description is the name (report drafted in `upstream.md`).
+
 ## 8. Phases and exit criteria
 
 | Phase | Work | Exit criterion |
