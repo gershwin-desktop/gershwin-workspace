@@ -1,13 +1,14 @@
 # Workspace rewrite plan (BSD-2-Clause, under half the code)
 
-Status: proposal, 2026-12-16.  Nothing in here is legal advice: the
+Status: decisions taken 2026-12-16 (section 10); ready for P1.  The
 licensing steps below are an engineering process that makes a clean origin
-easy to show, to be confirmed with a lawyer before release.
+easy to show.  No separate legal review is planned (decision 5).
 
 ## 1. Short answer
 
 Yes, a functional equivalent in less than 50% of today's code looks
-reachable, with a target of about 46%.  The margin is thin, so it has to be
+reachable, with a target of about 47% (80.5k of 172.7k lines, GWMetadata
+left out of scope by decision 1).  The margin is thin, so it has to be
 planned for.  The savings are not spread evenly:
 
 - **Inherited core (item views, viewer windows, desktop, app shell):** about
@@ -18,9 +19,8 @@ planned for.  The savings are not spread evenly:
 - **Our recent subsystems (.DS_Store, ISO write, network, cloud, Look
   Inside):** already lean.  They are reused almost 1:1 and shrink only where
   they glue onto the old architecture.
-- **Two decisions move the total by about 10 percentage points:** the scope
-  of GWMetadata (21.5k lines) and replacing DBKit (3.8k lines).  See
-  section 10.
+- **Scope:** GWMetadata (21.5k lines) stays as it is, outside the rewrite,
+  and DBKit is replaced by SQLite (section 10).
 
 ## 2. Baseline (measured at 30a73c76)
 
@@ -95,10 +95,10 @@ These files are **not** reusable as-is despite their header.  The full
 lists are in `provenance-moved-lines.tsv` and
 `provenance-inherited-files.tsv`, next to this file.
 
-**Other contributors.** Besides probonopd there are 8 other committers:
-mrtonik, Joe Maloney, wainohito, pkgdemon/pkdemon, Nick Ermakov.  Their
-lines in "our" files need their written consent to BSD-2-Clause, or a
-rewrite.
+**Other contributors.** Besides probonopd there are other committers:
+mrtonik, Joe Maloney, wainohito, pkgdemon/pkdemon, Nick Ermakov.  Joe
+Maloney's lines may be reused as they are.  The lines of the others are
+rewritten clean-room (decision 4).
 
 **Resources.** 410 resource files (`.tiff`, `.png`, `.gorm`, `.strings`,
 `.plist`), including 10 Gorm files, need the same audit.  Inherited
@@ -174,7 +174,9 @@ See section 4.
    - it has an SPDX header;
    - fewer than 5 lines trace to FSF-headed origins by `blame -C -C -M`
      (those lines are rewritten);
-   - all its non-probonopd authors have consented.
+   - no lines by mrtonik, wainohito, pkgdemon/pkdemon or Nick Ermakov
+     remain (those are rewritten first); lines by probonopd and Joe Maloney
+     are fine.
    CI fails if `rewrite/` includes, copies or `#import`s anything outside
    `rewrite/` and the whitelist.
 3. **APIs and formats are free to match.** That covers the documented
@@ -291,24 +293,26 @@ a recorded answer to "why not at the root?".  For each card, try in order:
    - Implicit states: explicit state machines; several exist already and
      are reusable, such as `FSNRenameController` and the global shortcuts
      lifecycle.
-2. **Fix it at the root in a Gershwin component** (libs-back, libs-gui,
-   WindowManager, Menu, Eau).  Gershwin maintains these, so a root fix is
-   usually possible and is upstreamed to GNUstep when it is general.
+2. **Isolate it when the cause lies outside Workspace** (libs-back,
+   libs-gui, WindowManager, Menu, Eau).  By decision 3 the rewrite changes
+   only this repository, so these stay workarounds, but never inline:
+   - each lives in the Platform layer, or one named policy function, with
+     its quirk ID in a comment (`/* Q-0123: libs-back findWindowAt is a
+     stub */`) and a test that pins the behaviour;
+   - the card carries a short bug report draft (symptom, reproduction,
+     suspected root, proposed fix) in `Documentation/rewrite/upstream.md`,
+     for you to hand to whoever maintains that component;
+   - a CI check lists all open external workarounds, so they stay visible
+     and can be deleted once the component is fixed.
+
    Candidates already known:
    - `windowNumberAtPoint` / `findWindowAt` stubs in libs-back;
    - the scroller autohide slack in libs-gui;
    - the control glyph shown as "^" in Menu;
    - the restack and threading issues.
-
-   This touches other repos.  The standing rule "ideally only change the
-   workspace repo" needs an explicit exception per fix, collected as one
-   list for approval (section 10).
 3. **Keep it, isolated, when it is the spec.** Finder format behaviour,
    EWMH reality across window managers, OS differences.  It lives in a
    small, named policy function with its test, not inline.
-4. **A temporary shim** only if a root fix is approved but not yet
-   released.  The shim is marked `/* Q-0123: remove when libs-back >= X */`,
-   and a CI check lists all open shims.
 
 ## 6. Running both versions side by side (requirement c)
 
@@ -439,14 +443,16 @@ one platform layer; reuse our proven pieces.
 | Operation | 9.8k | 6.0k | reuse ours, rewrite the inherited part |
 | DSStore | 3.7k | 3.7k | reuse 1:1 |
 | Tools (fswatcher, ddbd, helpers) | 9.7k | 5.0k | rewrite fswatcher; reuse helpers |
-| DBKit | 3.8k | 1.0k | small store, or sqlite (decision) |
-| GWMetadata | 21.5k | 8.0k | rewrite the inherited MDKit/gmds part (decision) |
+| DBKit | 3.8k | 1.0k | SQLite (decision 2) |
 | Cloud/Git context menus | 5.0k | 4.0k | ours, reuse |
-| **Total** | **~194k** | **~88.5k (46%)** | |
+| **Total** | **~172.7k** | **~80.5k (47%)** | |
 
-If GWMetadata leaves the scope, which is an optional build already, the
-total is about 80k against 172k (47%).  The limit stays tight because ours
-is ~46% of today's code.  The budget is tracked per area in CI with `cloc`,
+GWMetadata (21.5k) is outside the rewrite (decision 1).  The rewritten app
+keeps talking to it through the same interfaces it uses today, and the
+optional build stays as it is.  The limit stays tight because ours is about
+half of the remaining code.  The Windows build stays (decision 7); its
+stubs live only in the Platform layer.  Dropped features (decision 6) are
+not rebuilt.  The budget is tracked per area in CI with `cloc`,
 and an area over budget needs a review before it merges.
 
 ## 8. Phases and exit criteria
@@ -458,7 +464,7 @@ and an area over budget needs a review before it merges.
 | **P2 Specs and quirk inventory** | quirk cards (4.1); one behaviour spec per area (prose, by spec writers); `FEATURES.md` extended to non-Finder features (Dock, desktop, network, cloud, ISO) | every area has a spec; every quirk has a card |
 | **P3 Harness** | WTP in the old app; `Tools/ab` runner; pixel diff; perf harness; corpus | `ab run smoke --app old` green in CI |
 | **P4 Contract tests** | tests for every card and every spec rule, against the old app | 4.4 gate met per area |
-| **P5 Root fixes** | the approved fixes in libs-back, libs-gui, WindowManager, Menu and Eau land and are released (in parallel with P4 and P6) | each `fix-at-root` card closed or shimmed with a version |
+| **P5 External quirks** | every quirk caused outside Workspace gets its isolated workaround design, its test and its bug report draft in `upstream.md` (in parallel with P4 and P6) | no external quirk without an ID, a test and a report draft |
 | **P6 Skeleton** | `rewrite/` build; Core (FolderModel, Selection, Commands, Settings, Platform); reused Metadata; WTP in the new app | contract smoke tests green on new |
 | **P7 Areas, in this order** | FolderModel/fswatcher, icon layout, list, columns, viewer window (browsing, then spatial), desktop, Dock, operations UI, Inspector and Get Info, search, Look Inside, network, cloud, ISO, preferences, services (FileManager1, DO) | each area at parity in `coverage.md`, within its perf and size budget |
 | **P8 Parity and soak** | the new app becomes the opt-in session default; dogfood for at least 4 weeks; fix the gaps | zero open parity failures; perf no worse |
@@ -466,6 +472,9 @@ and an area over budget needs a review before it merges.
 
 P1 to P4 are the bulk of the risk reduction and run before any rewrite code
 exists.  P5 runs alongside.
+
+CI runs the rewrite on Linux, FreeBSD, OpenBSD and Windows, as the old app
+does today (decision 7).
 
 ## 9. Work breakdown for subagents
 
@@ -477,7 +486,7 @@ review:
 |---|---|
 | inexpensive (haiku) | scans, inventories, provenance tables, transcribing comments into card drafts, cloc and budget reports, golden capture, lint fixes |
 | standard (sonnet) | writing contract tests from specs, implementing well-specified Core and presentation modules, porting whitelisted files, WTP endpoints, perf scenarios |
-| planner (this session) | architecture and interfaces (headers first), spec review, root-cause investigations in GNUstep and WindowManager, reviewing every merge, parity calls |
+| planner (this session) | architecture and interfaces (headers first), spec review, root-cause investigations (read-only outside this repository), reviewing every merge, parity calls |
 
 **Task card format** (`Documentation/rewrite/tasks/T-xxx.md`):
 
@@ -508,32 +517,29 @@ planner has reviewed it.
    `Workspace+UITesting.m`.
 6. T-006 (sonnet): `Tools/ab` runner, perf harness and pixel diff.
 7. T-007 (sonnet, per area): contract tests from the specs and cards.
-8. T-008 (planner): the root-fix list for approval, with an effort
-   estimate per component.
+8. T-008 (planner): `upstream.md`, the bug report drafts for quirks caused
+   outside Workspace.
 
 Spec writers and implementers are different agent runs with different
 allowed paths.  Spec writers never produce code.
 
-## 10. Decisions needed
+## 10. Decisions (2026-12-16)
 
-1. **GWMetadata:** in the rewrite scope (rewrite its inherited half) or a
-   separate project later?
-2. **DBKit replacement:** sqlite (a new dependency, but standard on Linux,
-   FreeBSD and OpenBSD) or a minimal store of our own?
-3. **Root fixes in other Gershwin repos** (libs-back, libs-gui,
-   WindowManager, Menu, Eau): may agents change them, one approval per fix?
-4. **Contributor consent:** will you contact mrtonik, Joe Maloney,
-   wainohito, pkgdemon and Nick Ermakov, or should their lines be
-   rewritten?
-5. **Legal review** of the clean-room process before the first BSD release.
-6. **Legacy features to drop** (each needs a yes or no):
-   - StepTalk scripting;
-   - the old GWorkspace shelf and path-icons remnants;
-   - Item Flow (optional build);
-   - Gallery fallback;
-   - unused preferences.
-7. **Platforms:** Linux, FreeBSD and OpenBSD stay required.  Is the Windows
-   build (CI has one) also required for the rewrite?
+1. **GWMetadata:** later, as a separate project.  It stays outside the
+   rewrite, unchanged, as an optional build.
+2. **DBKit replacement:** SQLite.
+3. **Other Gershwin repositories:** not changed.  Workspace only; causes
+   outside it get isolated, tested workarounds plus bug report drafts
+   (section 5).
+4. **Other contributors:** Joe Maloney's lines may be reused as they are.
+   The lines of mrtonik, wainohito, pkgdemon/pkdemon and Nick Ermakov are
+   rewritten clean-room.
+5. **Legal review:** not needed.  The clean-room guardrails of section 3
+   still apply.
+6. **Dropped:** StepTalk scripting, the path-icons bar (`GWViewerIconsPath`;
+   the path bar stays), and preferences no UI path reads (the audit lists
+   them first).  **Kept:** Item Flow (optional build).
+7. **Platforms:** Linux, FreeBSD, OpenBSD **and Windows**.
 
 ## 11. Risks
 
@@ -542,6 +548,6 @@ allowed paths.  Spec writers never produce code.
 | Contract tests miss behaviour that the white-box tests covered | the quirk harvest is comment by comment; P8 soak; A/B pixel goldens |
 | Second-system effect: the rewrite grows features | the size budget is enforced per area; parity first, improvements after P9 |
 | Old and new diverge while both ship | bug fixes land in the old app with a contract test, so the new one inherits the test |
-| Root fixes stall in other repos | a shim with a quirk ID and a version gate; tracked list |
+| External bugs never get fixed, so workarounds stay forever | each is isolated in one place with an ID, a test and a bug report draft; a CI list keeps them visible |
 | Licence contamination by agents | allowed-path lists in every card; the CI include guard; the clone check; spec writers never write code |
 | The perf harness is flaky on CI | medians of 5 runs; nightly rather than per commit; thresholds with history |
