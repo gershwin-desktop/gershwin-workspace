@@ -19,6 +19,45 @@
 
 static NSFileManager *fm;
 
+/* Item names in the order a reader sees them: top row first (screen y
+ * grows upwards), left to right within a row. */
+static NSInteger byPlace(id a, id b, void *ctx)
+{
+  NSRect ra = NSRectFromString([a objectForKey: WTPItemFrame]);
+  NSRect rb = NSRectFromString([b objectForKey: WTPItemFrame]);
+  CGFloat rowA = floor(NSMidY(ra) / 10.0), rowB = floor(NSMidY(rb) / 10.0);
+
+  if (rowA != rowB)
+    {
+      return (rowA > rowB) ? NSOrderedAscending : NSOrderedDescending;
+    }
+  if (NSMinX(ra) == NSMinX(rb))
+    {
+      return NSOrderedSame;
+    }
+  return (NSMinX(ra) < NSMinX(rb)) ? NSOrderedAscending : NSOrderedDescending;
+}
+
+static NSArray *namesInPlaceOrder(WTPClient *client, NSNumber *win)
+{
+  NSMutableArray *items = [NSMutableArray array];
+  NSEnumerator *e = [ItemsNames(client, win) objectEnumerator];
+  NSString *name;
+
+  /* Local copies: the answer's dictionaries are proxies. */
+  while ((name = [e nextObject]) != nil)
+    {
+      NSDictionary *item = ItemsItem(client, name, win);
+
+      if (item != nil)
+        {
+          [items addObject: item];
+        }
+    }
+  [items sortUsingFunction: byPlace context: NULL];
+  return [items valueForKey: WTPItemName];
+}
+
 static void arrange(WTPClient *client, NSNumber *win, NSString *menu)
 {
   [client.app performMenuItem: menu];
@@ -84,6 +123,9 @@ int main(void)
     got = ItemsNames(client, win);
     want = [NSArray arrayWithObjects: @"dir", @"d.txt", @"a.png", @"e.dat", @"c.zip", @"b.txt", nil];
     PASS([got isEqual: want], "Q-A-0139 Sort By Size puts folders first, then the largest file (%s)",
+         WTPStr(got))
+    got = namesInPlaceOrder(client, win);
+    PASS([got isEqual: want], "Q-A-0139 in an icon view the icons are laid out in that order (%s)",
          WTPStr(got))
 
     /* Labels: unlabelled items first, then by the label's name, not its number. */
