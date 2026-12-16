@@ -1,0 +1,1624 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWOperation.h"
+#import "GWFileCopier.h"
+#import "GWItem.h"
+#import "GWOperationPrivate.h"
+#import "GWTrash.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+NSString *const GWOperationErrorDomain = @"GWOperationErrorDomain";
+NSString *const GWOperationErrorPathKey = @"GWOperationErrorPath";
+
+NSString *const GWOperationTotalBytesKey = @"TotalBytes";
+NSString *const GWOperationBytesCompleteKey = @"BytesComplete";
+NSString *const GWOperationBytesRemainingKey = @"BytesRemaining";
+NSString *const GWOperationTotalObjectsKey = @"TotalObjects";
+NSString *const GWOperationObjectsCompleteKey = @"ObjectsComplete";
+NSString *const GWOperationObjectsRemainingKey = @"ObjectsRemaining";
+NSString *const GWOperationTotalUserVisibleObjectsKey = @"TotalUserVisibleObjects";
+NSString *const GWOperationUserVisibleObjectsCompleteKey = @"UserVisibleObjectsComplete";
+NSString *const GWOperationUserVisibleObjectsRemainingKey = @"UserVisibleObjectsRemaining";
+NSString *const GWOperationThroughputKey = @"Throughput";
+NSString *const GWOperationProgressKey = @"Progress";
+
+NSString *const GWFileSystemWillChangeNotification = @"GWFileSystemWillChangeNotification";
+NSString *const GWFileSystemDidChangeNotification = @"GWFileSystemDidChangeNotification";
+NSString *const GWFileSystemOperationKey = @"operation";
+NSString *const GWFileSystemSourceKey = @"source";
+NSString *const GWFileSystemDestinationKey = @"destination";
+NSString *const GWFileSystemFilesKey = @"files";
+NSString *const GWFileSystemOrigFilesKey = @"origfiles";
+
+NSString *const GWOperationDidFinishNotification = @"GWOperationDidFinishNotification";
+
+/* What one item counts beside its bytes in the progress fraction
+ * (S-OPS-206): a small file still takes a create, a write and a close. */
+static const double GWBytesPerObject = 16384.0;
+/* Progress reports wait for the main thread, so they are spaced
+ * (S-OPS-208). */
+static const double GWReportInterval = 0.1;
+/* The throughput is sampled over at least this long, so a burst into the
+ * page cache does not count, and smoothed (S-OPS-207). */
+static const double GWRateSampleInterval = 0.5;
+static const double GWRateNewestWeight = 0.3;
+
+static double MonotonicNow(void)
+{
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+}
+
+/* The modes a hand-over to the main thread is served in: the common ones,
+ * a modal panel's and a waiting connection's, so the end of an operation is
+ * never held back by what the main thread is waiting for (S-OPS-801). */
+static NSArray *MainModes(void)
+{
+  static NSArray *modes;
+  if (modes == nil) {
+    modes = @[
+      NSDefaultRunLoopMode, NSRunLoopCommonModes, NSConnectionReplyMode, @"NSModalPanelRunLoopMode",
+      @"NSEventTrackingRunLoopMode"
+    ];
+  }
+  return modes;
+}
+
+NSString *GWOperationNameForKind(GWOperationKind kind)
+{
+  switch (kind) {
+    case GWOperationKindCopy:
+      return @"copy";
+    case GWOperationKindMove:
+    case GWOperationKindPutBack:
+      return @"move";
+    case GWOperationKindLink:
+      return @"link";
+    case GWOperationKindDuplicate:
+      return @"duplicate";
+    case GWOperationKindTrash:
+      return @"recycle";
+    case GWOperationKindDelete:
+    case GWOperationKindEmptyTrash:
+      return @"destroy";
+    case GWOperationKindRename:
+      return @"rename";
+    case GWOperationKindNewFolder:
+    case GWOperationKindNewFile:
+      return @"create";
+  }
+  return @"unknown";
+}
+
+NSString *GWCopyName(NSString *name, BOOL (^isTaken)(NSString *candidate))
+{
+  NSString *base = name;
+  NSString *extension = @"";
+  NSRange dot = [name rangeOfString:@"." options:NSBackwardsSearch];
+  /* A leading dot starts a hidden name, not an extension. */
+  if (dot.location != NSNotFound && dot.location > 0 && dot.location + 1 < [name length]) {
+    base = [name substringToIndex:dot.location];
+    extension = [name substringFromIndex:dot.location];
+  }
+  for (NSUInteger n = 1;; n++) {
+    NSString *suffix =
+        n == 1 ? @" copy" : [NSString stringWithFormat:@" copy %lu", (unsigned long)n];
+    NSString *candidate = [NSString stringWithFormat:@"%@%@%@", base, suffix, extension];
+    if (isTaken == nil || !isTaken(candidate)) {
+      return candidate;
+    }
+  }
+}
+
+NSString *GWErrorSentence(NSString *reason)
+{
+  NSString *text = [reason stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+  while ([text hasSuffix:@"!"]) {
+    text = [text substringToIndex:[text length] - 1];
+  }
+  if ([text length] == 0) {
+    return text;
+  }
+  text = [[[text substringToIndex:1] uppercaseString]
+      stringByAppendingString:[text substringFromIndex:1]];
+  if (![text hasSuffix:@"."]) {
+    text = [text stringByAppendingString:@"."];
+  }
+  return text;
+}
+
+static NSError *OperationError(GWOperationErrorCode code, NSString *path, NSString *reason)
+{
+  NSMutableDictionary *info = [NSMutableDictionary dictionary];
+  if (path != nil) {
+    [info setObject:path forKey:GWOperationErrorPathKey];
+    [info setObject:path forKey:NSFilePathErrorKey];
+  }
+  if (reason != nil) {
+    [info setObject:reason forKey:NSLocalizedDescriptionKey];
+  }
+  return [NSError errorWithDomain:GWOperationErrorDomain code:code userInfo:info];
+}
+
+static BOOL PathExists(NSString *path)
+{
+  struct stat st;
+  return lstat([path fileSystemRepresentation], &st) == 0;
+}
+
+static GWItemIdentity *IdentityOf(NSString *path)
+{
+  struct stat st;
+  if (path == nil || lstat([path fileSystemRepresentation], &st) != 0) {
+    return nil;
+  }
+  return [GWItemIdentity identityWithDevice:(unsigned long long)st.st_dev
+                                      inode:(unsigned long long)st.st_ino];
+}
+
+static NSArray *DirectoryNames(NSString *path)
+{
+  NSArray *names = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path error:NULL];
+  return [names sortedArrayUsingSelector:@selector(compare:)];
+}
+
+/* A "._name" entry whose item is beside it travels with that item. */
+static BOOL IsCompanionSidecar(NSString *name, NSArray *siblings)
+{
+  return [name hasPrefix:@"._"] && [siblings containsObject:[name substringFromIndex:2]];
+}
+
+#pragma mark - Request
+
+@implementation GWOperationRequest
+
++ (instancetype)requestWithKind:(GWOperationKind)kind
+                         source:(NSString *)source
+                    destination:(NSString *)destination
+                          names:(NSArray *)names
+{
+  GWOperationRequest *request = [[self alloc] init];
+  request->_kind = kind;
+  request->_source = [source copy];
+  request->_destination = [destination copy];
+  request->_names = [names copy];
+  return request;
+}
+
++ (instancetype)renameRequestFrom:(NSString *)oldPath to:(NSString *)newPath
+{
+  GWOperationRequest *request = [self requestWithKind:GWOperationKindRename
+                                               source:[oldPath stringByDeletingLastPathComponent]
+                                          destination:[newPath stringByDeletingLastPathComponent]
+                                                names:@[ [oldPath lastPathComponent] ]];
+  request.targetNames = @[ [newPath lastPathComponent] ];
+  return request;
+}
+
++ (instancetype)requestToCreate:(GWOperationKind)kind
+                       inFolder:(NSString *)folder
+                           name:(NSString *)name
+{
+  return [self requestWithKind:kind source:folder destination:folder names:@[ name ]];
+}
+
++ (instancetype)requestWithWorkspaceOperation:(NSString *)operation
+                                       source:(NSString *)source
+                                  destination:(NSString *)destination
+                                        files:(NSArray *)files
+{
+  NSDictionary *kinds = @{
+    @"move" : @(GWOperationKindMove),
+    @"copy" : @(GWOperationKindCopy),
+    @"link" : @(GWOperationKindLink),
+    @"destroy" : @(GWOperationKindDelete),
+    @"duplicate" : @(GWOperationKindDuplicate),
+    @"recycle" : @(GWOperationKindTrash)
+  };
+  NSNumber *kind = [kinds objectForKey:operation];
+  if (kind == nil) {
+    return nil;
+  }
+  GWOperationKind k = (GWOperationKind)[kind integerValue];
+  /* The documented call gives the folder as both for delete and duplicate. */
+  if (k == GWOperationKindDelete || k == GWOperationKindDuplicate || k == GWOperationKindTrash) {
+    destination = k == GWOperationKindDuplicate ? source : nil;
+  }
+  return [self requestWithKind:k source:source destination:destination names:files];
+}
+
+- (id)copyWithZone:(NSZone *)zone
+{
+  return [self copyWithKind:_kind];
+}
+
+- (instancetype)copyWithKind:(GWOperationKind)kind
+{
+  GWOperationRequest *copy = [GWOperationRequest requestWithKind:kind
+                                                          source:_source
+                                                     destination:_destination
+                                                           names:_names];
+  copy.targetNames = _targetNames;
+  copy.confirmed = _confirmed;
+  copy.options = _options;
+  copy.undoRole = _undoRole;
+  copy.duplicatesInPlace = _duplicatesInPlace;
+  return copy;
+}
+
+@end
+
+#pragma mark - Conflict and item
+
+@implementation GWOperationConflict
+
+- (instancetype)initWithType:(GWConflictType)type
+                      source:(NSString *)source
+                 destination:(NSString *)destination
+                  allowMerge:(BOOL)merge
+                      isCopy:(BOOL)isCopy
+{
+  self = [super init];
+  if (self != nil) {
+    _type = type;
+    _sourcePath = [source copy];
+    _destinationPath = [destination copy];
+    _isCopy = isCopy;
+    /* Replace deletes what is there: never the default, never beside it
+     * (S-OPS-101). */
+    if (merge) {
+      _choices = @[
+        @(GWConflictChoiceMerge), @(GWConflictChoiceKeepBoth), @(GWConflictChoiceSkip),
+        @(GWConflictChoiceReplace), @(GWConflictChoiceStop)
+      ];
+    }
+    else {
+      _choices = @[
+        @(GWConflictChoiceKeepBoth), @(GWConflictChoiceSkip), @(GWConflictChoiceReplace),
+        @(GWConflictChoiceStop)
+      ];
+    }
+    _defaultChoice = (GWConflictChoice)[[_choices firstObject] integerValue];
+  }
+  return self;
+}
+
+@end
+
+@implementation GWOperationItem
+
+- (instancetype)initWithFrom:(NSString *)from to:(NSString *)to identity:(GWItemIdentity *)identity
+{
+  self = [super init];
+  if (self != nil) {
+    _fromPath = [from copy];
+    _toPath = [to copy];
+    _identity = identity;
+  }
+  return self;
+}
+
+@end
+
+#pragma mark - Operation
+
+/* The outcome of one step: done, failed but go on, or end the operation. */
+typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
+
+@implementation GWOperation {
+  __weak GWOperationQueue *_queue;
+  GWTrash *_trash;
+
+  /* Guards the counters, the lists and the answer of a question. */
+  NSCondition *_condition;
+  GWOperationState _state;
+  GWOperationStage _stage;
+  BOOL _stopFlag;
+  BOOL _ended;
+  NSString *_currentPath;
+  NSError *_error;
+
+  unsigned long long _totalBytes;
+  unsigned long long _doneBytes;
+  unsigned long long _totalObjects;
+  unsigned long long _doneObjects;
+  unsigned long long _totalVisible;
+  unsigned long long _doneVisible;
+  double _throughput;
+  double _sampleTime;
+  unsigned long long _sampleBytes;
+  double _progress;
+
+  NSMutableArray *_completed;
+  NSMutableArray *_skipped;
+  NSMutableArray *_removedFolders;
+  NSMutableDictionary *_removedModes;
+  NSMutableDictionary *_origins; /* trash name -> original path */
+
+  /* Answers held for the rest of the operation (S-OPS-104, S-OPS-109). */
+  NSMutableDictionary *_applyToAll; /* NSNumber type -> NSNumber choice */
+  BOOL _skipAllErrors;
+  BOOL _dataMoves;
+
+  /* The question being asked. */
+  BOOL _answered;
+  NSInteger _answer;
+  BOOL _answerApplyToAll;
+
+  double _lastReport;
+  BOOL _reportPending;
+  NSUInteger _postedItems;
+  double _lastNotice;
+}
+
+- (instancetype)initWithRequest:(GWOperationRequest *)request
+                     identifier:(NSUInteger)identifier
+                          queue:(GWOperationQueue *)queue
+                          trash:(GWTrash *)trash
+{
+  self = [super init];
+  if (self != nil) {
+    _request = [request copy];
+    _kind = request.kind;
+    _identifier = identifier;
+    _queue = queue;
+    _trash = trash;
+    _condition = [[NSCondition alloc] init];
+    _completed = [NSMutableArray array];
+    _skipped = [NSMutableArray array];
+    _removedFolders = [NSMutableArray array];
+    _removedModes = [NSMutableDictionary dictionary];
+    _origins = [NSMutableDictionary dictionary];
+    _applyToAll = [NSMutableDictionary dictionary];
+    _lastReport = -1;
+  }
+  return self;
+}
+
+#pragma mark Thread-safe accessors
+
+- (GWOperationState)state
+{
+  [_condition lock];
+  GWOperationState state = _state;
+  [_condition unlock];
+  return state;
+}
+
+- (void)setState:(GWOperationState)state
+{
+  [_condition lock];
+  _state = state;
+  [_condition unlock];
+}
+
+- (GWOperationStage)stage
+{
+  [_condition lock];
+  GWOperationStage stage = _stage;
+  [_condition unlock];
+  return stage;
+}
+
+- (void)setStage:(GWOperationStage)stage
+{
+  [_condition lock];
+  _stage = stage;
+  [_condition unlock];
+}
+
+- (BOOL)isStopped
+{
+  [_condition lock];
+  BOOL stopped = _stopFlag;
+  [_condition unlock];
+  return stopped;
+}
+
+- (BOOL)needsConfirmation
+{
+  return [GWOperationQueue kindNeedsConfirmation:_kind defaults:_queue.defaults] &&
+         !_request.confirmed && _request.undoRole == GWUndoRoleNone;
+}
+
+- (NSString *)currentPath
+{
+  [_condition lock];
+  NSString *path = _currentPath;
+  [_condition unlock];
+  return path;
+}
+
+- (void)setCurrentPath:(NSString *)path
+{
+  [_condition lock];
+  _currentPath = [path copy];
+  [_condition unlock];
+}
+
+- (NSError *)error
+{
+  [_condition lock];
+  NSError *error = _error;
+  [_condition unlock];
+  return error;
+}
+
+- (NSArray *)completedItems
+{
+  [_condition lock];
+  NSArray *items = [_completed copy];
+  [_condition unlock];
+  return items;
+}
+
+- (NSArray *)skippedPaths
+{
+  [_condition lock];
+  NSArray *paths = [_skipped copy];
+  [_condition unlock];
+  return paths;
+}
+
+- (NSArray *)removedSourceFolders
+{
+  [_condition lock];
+  NSArray *folders = [_removedFolders copy];
+  [_condition unlock];
+  return folders;
+}
+
+- (NSDictionary *)removedSourceFolderModes
+{
+  [_condition lock];
+  NSDictionary *modes = [_removedModes copy];
+  [_condition unlock];
+  return modes;
+}
+
+- (NSDictionary *)status
+{
+  [_condition lock];
+  unsigned long long bytesLeft = _totalBytes > _doneBytes ? _totalBytes - _doneBytes : 0;
+  unsigned long long objectsLeft = _totalObjects > _doneObjects ? _totalObjects - _doneObjects : 0;
+  unsigned long long visibleLeft = _totalVisible > _doneVisible ? _totalVisible - _doneVisible : 0;
+  NSDictionary *status = @{
+    GWOperationTotalBytesKey : @(_totalBytes),
+    GWOperationBytesCompleteKey : @(MIN(_doneBytes, _totalBytes)),
+    GWOperationBytesRemainingKey : @(bytesLeft),
+    GWOperationTotalObjectsKey : @(_totalObjects),
+    GWOperationObjectsCompleteKey : @(MIN(_doneObjects, _totalObjects)),
+    GWOperationObjectsRemainingKey : @(objectsLeft),
+    GWOperationTotalUserVisibleObjectsKey : @(_totalVisible),
+    GWOperationUserVisibleObjectsCompleteKey : @(MIN(_doneVisible, _totalVisible)),
+    GWOperationUserVisibleObjectsRemainingKey : @(visibleLeft),
+    GWOperationThroughputKey : @(_throughput),
+    GWOperationProgressKey : @(_progress)
+  };
+  [_condition unlock];
+  return status;
+}
+
+/* Called with the lock held.  The bar never moves back (S-OPS-208). */
+- (void)updateProgressLocked
+{
+  double fraction = 0;
+  if (_totalBytes > 0) {
+    double total = (double)_totalBytes + GWBytesPerObject * (double)_totalObjects;
+    double done = (double)MIN(_doneBytes, _totalBytes) +
+                  GWBytesPerObject * (double)MIN(_doneObjects, _totalObjects);
+    fraction = done / total;
+  }
+  else if (_totalObjects > 0) {
+    fraction = (double)MIN(_doneObjects, _totalObjects) / (double)_totalObjects;
+  }
+  if (fraction > 1) {
+    fraction = 1;
+  }
+  if (fraction > _progress) {
+    _progress = fraction;
+  }
+}
+
+- (void)addBytes:(unsigned long long)bytes
+{
+  double now = MonotonicNow();
+  [_condition lock];
+  _doneBytes += bytes;
+  if (_sampleTime == 0) {
+    _sampleTime = now;
+    _sampleBytes = _doneBytes - bytes;
+  }
+  else if (now - _sampleTime >= GWRateSampleInterval) {
+    double rate = (double)(_doneBytes - _sampleBytes) / (now - _sampleTime);
+    _throughput = _throughput == 0
+                      ? rate
+                      : GWRateNewestWeight * rate + (1 - GWRateNewestWeight) * _throughput;
+    _sampleTime = now;
+    _sampleBytes = _doneBytes;
+  }
+  [self updateProgressLocked];
+  [_condition unlock];
+  [self noteProgress];
+}
+
+- (void)addObjects:(unsigned long long)objects visible:(unsigned long long)visible
+{
+  [_condition lock];
+  _doneObjects += objects;
+  _doneVisible += visible;
+  [self updateProgressLocked];
+  [_condition unlock];
+  [self noteProgress];
+}
+
+- (void)recordFrom:(NSString *)from to:(NSString *)to
+{
+  GWOperationItem *item = [[GWOperationItem alloc] initWithFrom:from to:to identity:IdentityOf(to)];
+  [_condition lock];
+  [_completed addObject:item];
+  [_condition unlock];
+}
+
+- (void)recordSkipped:(NSString *)path
+{
+  [_condition lock];
+  [_skipped addObject:path];
+  [_condition unlock];
+}
+
+#pragma mark Counting
+
+/* Counts the entries below and including path, and the bytes of its regular
+ * files.  Stops at once when Stop is pressed (S-OPS-206). */
+- (void)countPath:(NSString *)path
+          objects:(unsigned long long *)objects
+          visible:(unsigned long long *)visible
+            bytes:(unsigned long long *)bytes
+{
+  if (self.isStopped) {
+    return;
+  }
+  struct stat st;
+  if (lstat([path fileSystemRepresentation], &st) != 0) {
+    return;
+  }
+  *objects += 1;
+  if (![[path lastPathComponent] hasPrefix:@"."]) {
+    *visible += 1;
+  }
+  if (S_ISREG(st.st_mode)) {
+    *bytes += (unsigned long long)st.st_size;
+  }
+  else if (S_ISDIR(st.st_mode)) {
+    for (NSString *name in DirectoryNames(path)) {
+      [self countPath:[path stringByAppendingPathComponent:name]
+              objects:objects
+              visible:visible
+                bytes:bytes];
+    }
+  }
+}
+
+- (void)countDoneAtPath:(NSString *)path
+{
+  unsigned long long objects = 0;
+  unsigned long long visible = 0;
+  unsigned long long bytes = 0;
+  [self countPath:path objects:&objects visible:&visible bytes:&bytes];
+  [self addObjects:objects visible:visible];
+  if (_dataMoves) {
+    [self addBytes:bytes];
+  }
+}
+
+- (BOOL)movesAcrossVolumesFrom:(NSString *)source toFolder:(NSString *)folder
+{
+  if (_treatsMovesAsCrossVolume) {
+    return YES;
+  }
+  unsigned long long a = 0;
+  unsigned long long b = 0;
+  if (!GWDeviceOfPath(source, &a) || !GWDeviceOfPath(folder, &b)) {
+    return NO;
+  }
+  return a != b;
+}
+
+- (NSArray *)sourcePaths
+{
+  NSMutableArray *paths = [NSMutableArray array];
+  NSArray *names = _kind == GWOperationKindEmptyTrash ? [_trash visibleNames] : _request.names;
+  NSString *folder = _kind == GWOperationKindEmptyTrash ? _trash.path : _request.source;
+  for (NSString *name in names) {
+    [paths addObject:[folder stringByAppendingPathComponent:name]];
+  }
+  return paths;
+}
+
+- (void)preflight
+{
+  switch (_kind) {
+    case GWOperationKindCopy:
+    case GWOperationKindDuplicate:
+      _dataMoves = YES;
+      break;
+    case GWOperationKindMove:
+      _dataMoves = [self movesAcrossVolumesFrom:_request.source toFolder:_request.destination];
+      break;
+    case GWOperationKindTrash:
+      _dataMoves = [self movesAcrossVolumesFrom:_request.source toFolder:_trash.path];
+      break;
+    default:
+      _dataMoves = NO;
+  }
+  if (_request.options & GWOperationOptionSkipPreflight) {
+    return;
+  }
+  unsigned long long objects = 0;
+  unsigned long long visible = 0;
+  unsigned long long bytes = 0;
+  if (_kind == GWOperationKindNewFolder || _kind == GWOperationKindNewFile) {
+    objects = visible = 1;
+  }
+  else {
+    for (NSString *path in [self sourcePaths]) {
+      [self countPath:path objects:&objects visible:&visible bytes:&bytes];
+    }
+  }
+  [_condition lock];
+  _totalObjects = objects;
+  _totalVisible = visible;
+  _totalBytes = _dataMoves ? bytes : 0;
+  [_condition unlock];
+}
+
+#pragma mark Main-thread hand-over
+
+- (void)noteProgress
+{
+  double now = MonotonicNow();
+  [_condition lock];
+  BOOL due = !_reportPending && (_lastReport < 0 || now - _lastReport >= GWReportInterval);
+  if (due) {
+    _reportPending = YES;
+    _lastReport = now;
+  }
+  [_condition unlock];
+  if (due) {
+    [self performSelectorOnMainThread:@selector(deliverProgress)
+                           withObject:nil
+                        waitUntilDone:NO
+                                modes:MainModes()];
+  }
+}
+
+- (void)deliverProgress
+{
+  [_condition lock];
+  _reportPending = NO;
+  BOOL ended = _ended;
+  [_condition unlock];
+  if (ended) {
+    return;
+  }
+  id<GWOperationDelegate> delegate = self.delegate;
+  if ([delegate respondsToSelector:@selector(operationDidUpdateProgress:)]) {
+    [delegate operationDidUpdateProgress:self];
+  }
+  /* Views learn of results as they come, not only at the end (S-OPS-601),
+   * but at most once a second. */
+  double now = MonotonicNow();
+  if (now - _lastNotice >= 1.0) {
+    [self postDidChangeForNewItems];
+  }
+}
+
+/* Waits for the answer of a question put to the main thread.  Stop answers
+ * it (S-OPS-108).  Returns NO when stopped. */
+- (BOOL)waitForAnswer
+{
+  [_condition lock];
+  while (!_answered && !_stopFlag) {
+    [_condition wait];
+  }
+  BOOL answered = _answered && !_stopFlag;
+  _state = GWOperationStateRunning;
+  [_condition unlock];
+  return answered;
+}
+
+- (void)beginQuestion
+{
+  [_condition lock];
+  _answered = NO;
+  _state = GWOperationStateWaiting;
+  [_condition unlock];
+}
+
+- (void)answer:(NSInteger)answer applyToAll:(BOOL)all
+{
+  [_condition lock];
+  if (!_answered) {
+    _answered = YES;
+    _answer = answer;
+    _answerApplyToAll = all;
+    [_condition broadcast];
+  }
+  [_condition unlock];
+}
+
+- (void)askConflictOnMain:(GWOperationConflict *)conflict
+{
+  id<GWOperationDelegate> delegate = self.delegate;
+  if (![delegate respondsToSelector:@selector(operation:resolveConflict:reply:)]) {
+    /* Headless: a conflict stops the operation (S-OPS-907). */
+    [self answer:GWConflictChoiceStop applyToAll:NO];
+    return;
+  }
+  __weak GWOperation *weakSelf = self;
+  [delegate operation:self
+      resolveConflict:conflict
+                reply:^(GWConflictChoice choice, BOOL all) {
+                  [weakSelf answer:choice applyToAll:all];
+                }];
+}
+
+- (void)askErrorOnMain:(NSError *)error
+{
+  id<GWOperationDelegate> delegate = self.delegate;
+  if (![delegate respondsToSelector:@selector(operation:handleError:reply:)]) {
+    /* Headless: errors are skipped (S-OPS-907). */
+    [self answer:GWErrorChoiceSkip applyToAll:NO];
+    return;
+  }
+  __weak GWOperation *weakSelf = self;
+  [delegate operation:self
+          handleError:error
+                reply:^(GWErrorChoice choice) {
+                  [weakSelf answer:choice applyToAll:NO];
+                }];
+}
+
+#pragma mark Questions from the worker
+
+- (GWConflictChoice)resolveConflictFrom:(NSString *)source
+                                     to:(NSString *)destination
+                              sourceDir:(BOOL)sourceDir
+                         destinationDir:(BOOL)destinationDir
+{
+  GWConflictType type = GWConflictTypeMixed;
+  if (sourceDir && destinationDir) {
+    type = GWConflictTypeFolders;
+  }
+  else if (!sourceDir && !destinationDir) {
+    type = GWConflictTypeFiles;
+  }
+  NSNumber *held = [_applyToAll objectForKey:@(type)];
+  if (held != nil) {
+    return (GWConflictChoice)[held integerValue];
+  }
+  /* The documented overwrite flag replaces files only, never folders
+   * (S-OPS-906). */
+  if ((_request.options & GWOperationOptionOverwrite) && type == GWConflictTypeFiles) {
+    return GWConflictChoiceReplace;
+  }
+  BOOL merge = type == GWConflictTypeFolders &&
+               (_kind == GWOperationKindCopy || _kind == GWOperationKindMove);
+  GWOperationConflict *conflict =
+      [[GWOperationConflict alloc] initWithType:type
+                                         source:source
+                                    destination:destination
+                                     allowMerge:merge
+                                         isCopy:_kind != GWOperationKindMove];
+  [self beginQuestion];
+  [self performSelectorOnMainThread:@selector(askConflictOnMain:)
+                         withObject:conflict
+                      waitUntilDone:NO
+                              modes:MainModes()];
+  if (![self waitForAnswer]) {
+    return GWConflictChoiceStop;
+  }
+  [_condition lock];
+  NSInteger answer = _answer;
+  BOOL all = _answerApplyToAll;
+  [_condition unlock];
+  /* An answer that was not offered ends the operation (S-OPS-108). */
+  if (![conflict.choices containsObject:@(answer)]) {
+    return GWConflictChoiceStop;
+  }
+  if (all) {
+    [_applyToAll setObject:@(answer) forKey:@(type)];
+  }
+  return (GWConflictChoice)answer;
+}
+
+/* An error with one item (S-OPS-109).  Returns the step to take. */
+- (GWStep)itemError:(NSError *)error path:(NSString *)path
+{
+  [self recordSkipped:path];
+  NSMutableDictionary *info = [[error userInfo] mutableCopy] ?: [NSMutableDictionary dictionary];
+  [info setObject:path forKey:GWOperationErrorPathKey];
+  NSString *reason = [error localizedDescription];
+  if (reason != nil) {
+    [info setObject:GWErrorSentence(reason) forKey:NSLocalizedFailureReasonErrorKey];
+  }
+  NSError *full = [NSError errorWithDomain:[error domain] code:[error code] userInfo:info];
+  if (_skipAllErrors) {
+    return GWStepFailed;
+  }
+  BOOL permission = [[error domain] isEqual:NSPOSIXErrorDomain] &&
+                    ([error code] == EACCES || [error code] == EPERM);
+  if (permission && (_request.options & GWOperationOptionSkipPermissionErrors)) {
+    return GWStepFailed;
+  }
+  [self beginQuestion];
+  [self performSelectorOnMainThread:@selector(askErrorOnMain:)
+                         withObject:full
+                      waitUntilDone:NO
+                              modes:MainModes()];
+  if (![self waitForAnswer]) {
+    return GWStepStop;
+  }
+  [_condition lock];
+  NSInteger answer = _answer;
+  [_condition unlock];
+  switch (answer) {
+    case GWErrorChoiceSkip:
+      return GWStepFailed;
+    case GWErrorChoiceSkipAll:
+      _skipAllErrors = YES;
+      return GWStepFailed;
+    default:
+      [self stopFromWorker];
+      return GWStepStop;
+  }
+}
+
+- (GWStep)posixError:(int)code path:(NSString *)path
+{
+  return [self itemError:GWPOSIXError(code, path) path:path];
+}
+
+- (void)stopFromWorker
+{
+  [_condition lock];
+  _stopFlag = YES;
+  [_condition broadcast];
+  [_condition unlock];
+}
+
+#pragma mark Primitives
+
+/* Copies the tree at source to destination, which does not exist.
+ * complete is cleared when anything inside was lost (S-OPS-110). */
+- (GWStep)copyTree:(NSString *)source to:(NSString *)destination complete:(BOOL *)complete
+{
+  if (self.isStopped) {
+    *complete = NO;
+    return GWStepStop;
+  }
+  self.currentPath = source;
+  const char *src = [source fileSystemRepresentation];
+  const char *dst = [destination fileSystemRepresentation];
+  struct stat st;
+  if (lstat(src, &st) != 0) {
+    *complete = NO;
+    return [self posixError:errno path:source];
+  }
+  BOOL visible = ![[source lastPathComponent] hasPrefix:@"."];
+  GWStep step = GWStepDone;
+  if (S_ISDIR(st.st_mode)) {
+    /* Private until filled, then given the source's permissions. */
+    if (mkdir(dst, 0700) != 0) {
+      *complete = NO;
+      return [self posixError:errno path:destination];
+    }
+    for (NSString *name in DirectoryNames(source)) {
+      GWStep inner = [self copyTree:[source stringByAppendingPathComponent:name]
+                                 to:[destination stringByAppendingPathComponent:name]
+                           complete:complete];
+      if (inner == GWStepStop) {
+        return GWStepStop;
+      }
+    }
+    if (!GWCopyFolderMetadata(source, destination)) {
+      *complete = NO;
+      step = [self posixError:ENOTSUP path:source];
+    }
+  }
+  else if (S_ISLNK(st.st_mode)) {
+    char target[4096];
+    ssize_t length = readlink(src, target, sizeof(target) - 1);
+    if (length < 0) {
+      *complete = NO;
+      return [self posixError:errno path:source];
+    }
+    target[length] = '\0';
+    if (symlink(target, dst) != 0) {
+      *complete = NO;
+      return [self posixError:errno path:destination];
+    }
+    GWCopyFolderMetadata(source, destination);
+  }
+  else if (S_ISREG(st.st_mode)) {
+    NSError *error = nil;
+    BOOL attributesFailed = NO;
+    __weak GWOperation *weakSelf = self;
+    BOOL ok = GWCopyFileData(
+        source, destination,
+        ^BOOL {
+          return weakSelf.isStopped;
+        },
+        ^(unsigned long long bytes) {
+          [weakSelf addBytes:bytes];
+        },
+        &attributesFailed, &error);
+    if (!ok) {
+      *complete = NO;
+      if (self.isStopped) {
+        return GWStepStop;
+      }
+      return [self itemError:error path:source];
+    }
+    if (attributesFailed) {
+      /* The copy exists, but its metadata did not travel (S-OPS-302). */
+      *complete = NO;
+      step = [self posixError:ENOTSUP path:source];
+    }
+  }
+  else if (S_ISFIFO(st.st_mode)) {
+    if (mkfifo(dst, st.st_mode & 07777) != 0) {
+      *complete = NO;
+      return [self posixError:errno path:destination];
+    }
+  }
+  else {
+    /* Devices and sockets are not copied. */
+    *complete = NO;
+    return [self posixError:ENOTSUP path:source];
+  }
+  [self addObjects:1 visible:visible ? 1 : 0];
+  return step;
+}
+
+/* Brings the sidecar of source along to destination's sidecar. */
+- (void)carrySidecarFrom:(NSString *)source to:(NSString *)destination move:(BOOL)move
+{
+  NSString *from = GWSidecarPath(source);
+  if (!PathExists(from)) {
+    return;
+  }
+  NSString *to = GWSidecarPath(destination);
+  unlink([to fileSystemRepresentation]);
+  if (move && rename([from fileSystemRepresentation], [to fileSystemRepresentation]) == 0) {
+    return;
+  }
+  if (GWCopyFileData(from, to, nil, nil, NULL, NULL) && move) {
+    unlink([from fileSystemRepresentation]);
+  }
+}
+
+- (BOOL)isMoveKind
+{
+  return _kind == GWOperationKindMove || _kind == GWOperationKindTrash ||
+         _kind == GWOperationKindPutBack;
+}
+
+/* Puts source at destination, which is free. */
+- (GWStep)place:(NSString *)source at:(NSString *)destination
+{
+  self.currentPath = source;
+  if (_kind == GWOperationKindLink) {
+    if (symlink([source fileSystemRepresentation], [destination fileSystemRepresentation]) != 0) {
+      return [self posixError:errno path:destination];
+    }
+    [self addObjects:1 visible:1];
+    [self recordFrom:source to:destination];
+    return GWStepDone;
+  }
+  if ([self isMoveKind]) {
+    NSString *folder = [destination stringByDeletingLastPathComponent];
+    BOOL across = [self movesAcrossVolumesFrom:source toFolder:folder];
+    if (!across) {
+      /* An item renamed in place never falls back to a copy (S-OPS-308). */
+      if (rename([source fileSystemRepresentation], [destination fileSystemRepresentation]) != 0) {
+        return [self posixError:errno path:source];
+      }
+      [self carrySidecarFrom:source to:destination move:YES];
+      [self countDoneAtPath:destination];
+      [self recordFrom:source to:destination];
+      return GWStepDone;
+    }
+    if (_request.options & GWOperationOptionDoNotMoveAcrossVolumes) {
+      return [self itemError:OperationError(GWOperationErrorCrossVolume, source,
+                                            @"the item is on another volume")
+                        path:source];
+    }
+  }
+  BOOL complete = YES;
+  GWStep step = [self copyTree:source to:destination complete:&complete];
+  if (step == GWStepStop) {
+    return step;
+  }
+  if (!PathExists(destination)) {
+    return GWStepFailed;
+  }
+  [self carrySidecarFrom:source to:destination move:NO];
+  [self recordFrom:source to:destination];
+  if ([self isMoveKind]) {
+    /* A source that lost anything stays: it would exist nowhere else
+     * (S-OPS-110). */
+    if (!complete) {
+      return GWStepFailed;
+    }
+    __weak GWOperation *weakSelf = self;
+    BOOL removed = GWRemoveTree(source, ^BOOL(NSError *error) {
+      return [weakSelf itemError:error path:source] != GWStepStop;
+    });
+    if (removed) {
+      unlink([GWSidecarPath(source) fileSystemRepresentation]);
+    }
+  }
+  return complete ? GWStepDone : GWStepFailed;
+}
+
+/* Replace (S-OPS-106): the existing item is set aside with its sidecar, and
+ * deleted only once the new one is complete; otherwise it is put back. */
+- (GWStep)replace:(NSString *)destination with:(NSString *)source
+{
+  NSString *folder = [destination stringByDeletingLastPathComponent];
+  NSString *aside =
+      [folder stringByAppendingPathComponent:[NSString stringWithFormat:@".gw-replace-%@",
+                                                                        [[NSProcessInfo processInfo]
+                                                                            globallyUniqueString]]];
+  if (rename([destination fileSystemRepresentation], [aside fileSystemRepresentation]) != 0) {
+    return [self posixError:errno path:destination];
+  }
+  NSString *sidecar = GWSidecarPath(destination);
+  BOOL hadSidecar = PathExists(sidecar);
+  if (hadSidecar) {
+    rename([sidecar fileSystemRepresentation], [GWSidecarPath(aside) fileSystemRepresentation]);
+  }
+  GWStep step = [self place:source at:destination];
+  if (step == GWStepDone) {
+    GWRemoveTree(aside, nil);
+    GWRemoveTree(GWSidecarPath(aside), nil);
+    return step;
+  }
+  /* Whatever part of the new item arrived goes; the old one comes back. */
+  GWRemoveTree(destination, nil);
+  rename([aside fileSystemRepresentation], [destination fileSystemRepresentation]);
+  if (hadSidecar) {
+    rename([GWSidecarPath(aside) fileSystemRepresentation], [sidecar fileSystemRepresentation]);
+  }
+  return step;
+}
+
+/* Merging (S-OPS-105): the incoming folder's items go into the existing
+ * one; folders found in both merge in turn without asking. */
+- (GWStep)merge:(NSString *)source into:(NSString *)destination
+{
+  struct stat st;
+  BOOL move = [self isMoveKind];
+  if (move && lstat([source fileSystemRepresentation], &st) == 0) {
+    /* Listed before its children, so the list is parents first. */
+    [_condition lock];
+    [_removedFolders addObject:source];
+    [_removedModes setObject:@(st.st_mode & 07777) forKey:source];
+    [_condition unlock];
+  }
+  [self addObjects:1 visible:[[source lastPathComponent] hasPrefix:@"."] ? 0 : 1];
+  NSArray *names = DirectoryNames(source);
+  for (NSString *name in names) {
+    if (IsCompanionSidecar(name, names)) {
+      continue;
+    }
+    GWStep step = [self transfer:[source stringByAppendingPathComponent:name]
+                        toFolder:destination
+                            name:name
+                     insideMerge:YES];
+    if (step == GWStepStop) {
+      return step;
+    }
+  }
+  if (move) {
+    /* Emptied source folders go once all their items arrived. */
+    if (rmdir([source fileSystemRepresentation]) == 0) {
+      unlink([GWSidecarPath(source) fileSystemRepresentation]);
+    }
+    else {
+      [_condition lock];
+      [_removedFolders removeObject:source];
+      [_removedModes removeObjectForKey:source];
+      [_condition unlock];
+    }
+  }
+  return GWStepDone;
+}
+
+/* One item of a copy, move, link or put back, with its name clash. */
+- (GWStep)transfer:(NSString *)source
+          toFolder:(NSString *)folder
+              name:(NSString *)name
+       insideMerge:(BOOL)insideMerge
+{
+  if (self.isStopped) {
+    return GWStepStop;
+  }
+  self.currentPath = source;
+  struct stat sst;
+  struct stat dst;
+  if (lstat([source fileSystemRepresentation], &sst) != 0) {
+    return [self posixError:errno path:source];
+  }
+  NSString *destination = [folder stringByAppendingPathComponent:name];
+  if (lstat([destination fileSystemRepresentation], &dst) != 0) {
+    return [self place:source at:destination];
+  }
+  /* The same item reached two ways is never merged or replaced
+   * (S-OPS-107). */
+  if (sst.st_dev == dst.st_dev && sst.st_ino == dst.st_ino) {
+    return [self itemError:OperationError(GWOperationErrorSameItem, source,
+                                          @"the item is already at its destination")
+                      path:source];
+  }
+  BOOL sourceDir = S_ISDIR(sst.st_mode);
+  BOOL destinationDir = S_ISDIR(dst.st_mode);
+  BOOL mergeable = _kind == GWOperationKindCopy || _kind == GWOperationKindMove;
+  GWConflictChoice choice;
+  if (insideMerge && sourceDir && destinationDir && mergeable) {
+    choice = GWConflictChoiceMerge;
+  }
+  else {
+    choice = [self resolveConflictFrom:source
+                                    to:destination
+                             sourceDir:sourceDir
+                        destinationDir:destinationDir];
+  }
+  switch (choice) {
+    case GWConflictChoiceMerge:
+      return [self merge:source into:destination];
+    case GWConflictChoiceKeepBoth: {
+      NSString *free = GWCopyName(name, ^BOOL(NSString *candidate) {
+        return PathExists([folder stringByAppendingPathComponent:candidate]);
+      });
+      return [self place:source at:[folder stringByAppendingPathComponent:free]];
+    }
+    case GWConflictChoiceSkip:
+      [self recordSkipped:source];
+      [self countDoneAtPath:source];
+      return GWStepFailed;
+    case GWConflictChoiceReplace:
+      return [self replace:destination with:source];
+    default:
+      [self stopFromWorker];
+      return GWStepStop;
+  }
+}
+
+#pragma mark The operations
+
+- (void)runTransfer
+{
+  NSArray *names = _request.names;
+  NSArray *targets = _request.targetNames;
+  for (NSUInteger i = 0; i < [names count]; i++) {
+    NSString *name = [names objectAtIndex:i];
+    NSString *target = i < [targets count] ? [targets objectAtIndex:i] : name;
+    NSString *source = [_request.source stringByAppendingPathComponent:name];
+    if ([self transfer:source toFolder:_request.destination name:target
+            insideMerge:NO] == GWStepStop) {
+      return;
+    }
+  }
+}
+
+- (void)runDuplicate
+{
+  NSString *folder = _request.source;
+  NSArray *targets = _request.targetNames;
+  NSArray *names = _request.names;
+  for (NSUInteger i = 0; i < [names count]; i++) {
+    NSString *name = [names objectAtIndex:i];
+    NSString *target = i < [targets count] ? [targets objectAtIndex:i] : nil;
+    if (target == nil || PathExists([folder stringByAppendingPathComponent:target])) {
+      target = GWCopyName(name, ^BOOL(NSString *candidate) {
+        return PathExists([folder stringByAppendingPathComponent:candidate]);
+      });
+    }
+    if ([self place:[folder stringByAppendingPathComponent:name]
+                 at:[folder stringByAppendingPathComponent:target]] == GWStepStop) {
+      return;
+    }
+  }
+}
+
+- (void)runTrash
+{
+  NSError *error = nil;
+  if (![_trash ensureExists:&error]) {
+    [_condition lock];
+    _error = error;
+    [_condition unlock];
+    return;
+  }
+  for (NSString *name in _request.names) {
+    NSString *source = [_request.source stringByAppendingPathComponent:name];
+    /* A name already in the Trash keeps both, without a question
+     * (S-OPS-402). */
+    NSString *trashName = [_trash freeNameForName:name];
+    NSString *destination = [_trash.path stringByAppendingPathComponent:trashName];
+    GWStep step = [self place:source at:destination];
+    if (PathExists(destination)) {
+      [_origins setObject:source forKey:trashName];
+    }
+    if (step == GWStepStop) {
+      break;
+    }
+  }
+  /* Origins are written whatever happened, so a put back works for every
+   * item that arrived (S-OPS-403). */
+  [_trash recordOrigins:_origins];
+}
+
+- (void)runPutBack
+{
+  NSArray *targets = _request.targetNames;
+  NSArray *names = _request.names;
+  for (NSUInteger i = 0; i < [names count]; i++) {
+    NSString *name = [names objectAtIndex:i];
+    NSString *source = [_request.source stringByAppendingPathComponent:name];
+    NSString *original = [_trash originalPathForName:name];
+    if (i < [targets count] && original != nil) {
+      original = [[original stringByDeletingLastPathComponent]
+          stringByAppendingPathComponent:[targets objectAtIndex:i]];
+    }
+    BOOL isDir = NO;
+    GWStep step;
+    if (original == nil) {
+      step = [self itemError:OperationError(GWOperationErrorNoOrigin, source,
+                                            @"where the item came from is not known")
+                        path:source];
+    }
+    else if (![[NSFileManager defaultManager]
+                 fileExistsAtPath:[original stringByDeletingLastPathComponent]
+                      isDirectory:&isDir] ||
+             !isDir) {
+      step = [self itemError:OperationError(GWOperationErrorMissingItem, source,
+                                            @"the original folder no longer exists")
+                        path:source];
+    }
+    else if (PathExists(original)) {
+      step = [self itemError:OperationError(GWOperationErrorExists, original,
+                                            @"an item with the original name exists")
+                        path:source];
+    }
+    else {
+      step = [self place:source at:original];
+    }
+    if (step == GWStepStop) {
+      break;
+    }
+  }
+}
+
+- (void)runDelete
+{
+  for (NSString *path in [self sourcePaths]) {
+    if (self.isStopped) {
+      return;
+    }
+    self.currentPath = path;
+    unsigned long long objects = 0;
+    unsigned long long visible = 0;
+    unsigned long long bytes = 0;
+    [self countPath:path objects:&objects visible:&visible bytes:&bytes];
+    __block BOOL stop = NO;
+    __weak GWOperation *weakSelf = self;
+    BOOL removed = GWRemoveTree(path, ^BOOL(NSError *error) {
+      GWStep step = [weakSelf itemError:error
+                                   path:[error.userInfo objectForKey:NSFilePathErrorKey]];
+      stop = step == GWStepStop;
+      return !stop;
+    });
+    if (removed) {
+      unlink([GWSidecarPath(path) fileSystemRepresentation]);
+      [self recordFrom:path to:nil];
+    }
+    [self addObjects:objects visible:visible];
+    if (stop) {
+      return;
+    }
+  }
+}
+
+- (void)runRename
+{
+  NSString *source = [_request.source stringByAppendingPathComponent:[_request.names firstObject]];
+  NSString *destination =
+      [_request.destination stringByAppendingPathComponent:[_request.targetNames firstObject]];
+  self.currentPath = source;
+  struct stat a;
+  struct stat b;
+  /* A different item under the new name is never replaced; the same item
+   * (a change of case on a folding file system) may be renamed. */
+  if (lstat([destination fileSystemRepresentation], &b) == 0 &&
+      (lstat([source fileSystemRepresentation], &a) != 0 || a.st_ino != b.st_ino ||
+       a.st_dev != b.st_dev)) {
+    [self posixError:EEXIST path:destination];
+    return;
+  }
+  if (rename([source fileSystemRepresentation], [destination fileSystemRepresentation]) != 0) {
+    [self posixError:errno path:source];
+    return;
+  }
+  [self carrySidecarFrom:source to:destination move:YES];
+  [self recordFrom:source to:destination];
+  [self addObjects:1 visible:1];
+}
+
+- (void)runCreate
+{
+  NSString *path = [_request.source stringByAppendingPathComponent:[_request.names firstObject]];
+  self.currentPath = path;
+  if (_kind == GWOperationKindNewFolder) {
+    if (mkdir([path fileSystemRepresentation], 0777) != 0) {
+      [self posixError:errno path:path];
+      return;
+    }
+  }
+  else {
+    int fd = open([path fileSystemRepresentation], O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0666);
+    if (fd < 0) {
+      [self posixError:errno path:path];
+      return;
+    }
+    close(fd);
+  }
+  [self recordFrom:nil to:path];
+  [self addObjects:1 visible:1];
+}
+
+- (void)threadMain
+{
+  @autoreleasepool {
+    [[NSThread currentThread] setName:@"GWOperation"];
+    self.stage = GWOperationStagePreflighting;
+    [self preflight];
+    self.stage = GWOperationStageRunning;
+    if (!self.isStopped) {
+      switch (_kind) {
+        case GWOperationKindCopy:
+        case GWOperationKindMove:
+        case GWOperationKindLink:
+          [self runTransfer];
+          break;
+        case GWOperationKindDuplicate:
+          [self runDuplicate];
+          break;
+        case GWOperationKindTrash:
+          [self runTrash];
+          break;
+        case GWOperationKindPutBack:
+          [self runPutBack];
+          break;
+        case GWOperationKindDelete:
+        case GWOperationKindEmptyTrash:
+          [self runDelete];
+          break;
+        case GWOperationKindRename:
+          [self runRename];
+          break;
+        case GWOperationKindNewFolder:
+        case GWOperationKindNewFile:
+          [self runCreate];
+          break;
+      }
+    }
+    /* Whatever left the Trash takes its record with it. */
+    if ([_trash containsPath:_request.source] || _kind == GWOperationKindEmptyTrash) {
+      [_trash pruneOrigins];
+    }
+    [_condition lock];
+    if (!_stopFlag) {
+      _doneObjects = _totalObjects;
+      _doneVisible = _totalVisible;
+      _doneBytes = _totalBytes;
+      [self updateProgressLocked];
+      if (_totalObjects == 0 && _totalBytes == 0) {
+        _progress = 1;
+      }
+    }
+    _stage = GWOperationStageComplete;
+    [_condition unlock];
+    [self performSelectorOnMainThread:@selector(finishOnMain)
+                           withObject:nil
+                        waitUntilDone:NO
+                                modes:MainModes()];
+  }
+}
+
+#pragma mark Start and end (main thread)
+
+- (void)requestConfirmation:(void (^)(BOOL proceed))done
+{
+  void (^handler)(BOOL) = [done copy];
+  __weak GWOperation *weakSelf = self;
+  /* Asked on the next turn, so adding a request never runs a panel inside
+   * the caller (S-OPS-011). */
+  [[NSRunLoop mainRunLoop] performSelector:@selector(askConfirmation:)
+                                    target:self
+                                  argument:^(BOOL proceed) {
+                                    GWOperation *strongSelf = weakSelf;
+                                    if (strongSelf == nil || strongSelf->_ended) {
+                                      return;
+                                    }
+                                    handler(proceed);
+                                  }
+                                     order:0
+                                     modes:MainModes()];
+}
+
+- (void)askConfirmation:(void (^)(BOOL proceed))reply
+{
+  id<GWOperationDelegate> delegate = self.delegate;
+  if (_ended) {
+    return;
+  }
+  if (![delegate respondsToSelector:@selector(operation:confirmWithReply:)]) {
+    reply(YES);
+    return;
+  }
+  __block BOOL once = NO;
+  [delegate operation:self
+      confirmWithReply:^(BOOL proceed) {
+        if (once) {
+          return;
+        }
+        once = YES;
+        reply(proceed);
+      }];
+}
+
+- (NSString *)noticeDestination
+{
+  if (_kind == GWOperationKindTrash) {
+    return _trash.path;
+  }
+  if (_kind == GWOperationKindDelete || _kind == GWOperationKindEmptyTrash ||
+      _kind == GWOperationKindDuplicate || _request.destination == nil) {
+    return _request.source;
+  }
+  return _request.destination;
+}
+
+- (void)start
+{
+  self.started = YES;
+  self.state = GWOperationStateRunning;
+  NSArray *names = _kind == GWOperationKindEmptyTrash ? [_trash visibleNames] : _request.names;
+  NSString *source = _kind == GWOperationKindEmptyTrash ? _trash.path : _request.source;
+  [_queue postChange:GWFileSystemWillChangeNotification
+                info:@{
+                  GWFileSystemOperationKey : GWOperationNameForKind(_kind),
+                  GWFileSystemSourceKey : source ?: @"",
+                  GWFileSystemDestinationKey : [self noticeDestination] ?: @"",
+                  GWFileSystemFilesKey : names ?: @[],
+                  GWFileSystemOrigFilesKey : names ?: @[]
+                }];
+  _lastNotice = MonotonicNow();
+  id<GWOperationDelegate> delegate = self.delegate;
+  if ([delegate respondsToSelector:@selector(operationDidStart:)]) {
+    [delegate operationDidStart:self];
+  }
+  [NSThread detachNewThreadSelector:@selector(threadMain) toTarget:self withObject:nil];
+}
+
+/* Posts one notice per pair of folders for the items not yet announced. */
+- (void)postDidChangeForNewItems
+{
+  NSArray *items = self.completedItems;
+  if ([items count] <= _postedItems) {
+    return;
+  }
+  NSArray *fresh =
+      [items subarrayWithRange:NSMakeRange(_postedItems, [items count] - _postedItems)];
+  _postedItems = [items count];
+  _lastNotice = MonotonicNow();
+  NSMutableArray *order = [NSMutableArray array];
+  NSMutableDictionary *groups = [NSMutableDictionary dictionary];
+  for (GWOperationItem *item in fresh) {
+    NSString *from = item.fromPath != nil ? [item.fromPath stringByDeletingLastPathComponent]
+                                          : [item.toPath stringByDeletingLastPathComponent];
+    NSString *to = item.toPath != nil ? [item.toPath stringByDeletingLastPathComponent] : from;
+    NSArray *key = @[ from, to ];
+    NSMutableArray *group = [groups objectForKey:key];
+    if (group == nil) {
+      group = [NSMutableArray array];
+      [groups setObject:group forKey:key];
+      [order addObject:key];
+    }
+    [group addObject:item];
+  }
+  for (NSArray *key in order) {
+    NSMutableArray *files = [NSMutableArray array];
+    NSMutableArray *origfiles = [NSMutableArray array];
+    for (GWOperationItem *item in [groups objectForKey:key]) {
+      NSString *before = [(item.fromPath ?: item.toPath) lastPathComponent];
+      NSString *after = [(item.toPath ?: item.fromPath) lastPathComponent];
+      [origfiles addObject:before];
+      [files addObject:after];
+    }
+    [_queue postChange:GWFileSystemDidChangeNotification
+                  info:@{
+                    GWFileSystemOperationKey : GWOperationNameForKind(_kind),
+                    GWFileSystemSourceKey : [key objectAtIndex:0],
+                    GWFileSystemDestinationKey : [key objectAtIndex:1],
+                    GWFileSystemFilesKey : files,
+                    GWFileSystemOrigFilesKey : origfiles
+                  }];
+  }
+}
+
+/* Every way an operation ends comes here, and only the first counts
+ * (S-OPS-802). */
+- (void)finishOnMain
+{
+  [_condition lock];
+  if (_ended) {
+    [_condition unlock];
+    return;
+  }
+  _ended = YES;
+  if (_stopFlag && _error == nil) {
+    _error = OperationError(GWOperationErrorUserCancelled, nil, @"the operation was stopped");
+  }
+  _state = (_error != nil && !_stopFlag) ? GWOperationStateFailed : GWOperationStateDone;
+  _stage = GWOperationStageComplete;
+  [_condition unlock];
+  [self postDidChangeForNewItems];
+  [_queue operationDidEnd:self];
+  id<GWOperationDelegate> delegate = self.delegate;
+  if ([delegate respondsToSelector:@selector(operationDidFinish:)]) {
+    [delegate operationDidFinish:self];
+  }
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWOperationDidFinishNotification
+                                                      object:self];
+}
+
+- (void)endWithoutRunning
+{
+  [_condition lock];
+  _stopFlag = YES;
+  [_condition unlock];
+  [self finishOnMain];
+}
+
+- (void)stop
+{
+  [_condition lock];
+  _stopFlag = YES;
+  [_condition broadcast];
+  BOOL pending = _state == GWOperationStatePending && !_ended;
+  [_condition unlock];
+  if (pending && !self.started) {
+    GWOperationQueue *queue = _queue;
+    [queue performSelectorOnMainThread:@selector(cancelPendingOperation:)
+                            withObject:self
+                         waitUntilDone:NO
+                                 modes:MainModes()];
+  }
+}
+
+@end

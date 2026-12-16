@@ -1,0 +1,45 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The engine's file system primitives (S-OPS-301 to S-OPS-305, S-OPS-111,
+ * S-OPS-302).  Plain functions with plain inputs, so the rules are unit
+ * tested without an operation around them.  Errors are NSPOSIXErrorDomain
+ * errors carrying the path, whichever primitive reported them. */
+
+#import <Foundation/Foundation.h>
+
+/* Asked between write windows: YES ends the copy. */
+typedef BOOL (^GWStopCheck)(void);
+/* Bytes written since the last call. */
+typedef void (^GWBytesProgress)(unsigned long long bytes);
+
+NSError *GWPOSIXError(int code, NSString *path);
+
+/* Copies the data of the regular file source to a new file destination,
+ * made exclusively and private to the user, then gives it the source's
+ * owner (where allowed), permissions, modification date and extended
+ * attributes.  A FIFO or device source is refused.  A failed or stopped
+ * copy removes the partly written destination.  attributesFailed is set
+ * when the data arrived but the extended attributes did not. */
+BOOL GWCopyFileData(NSString *source, NSString *destination, GWStopCheck stop,
+                    GWBytesProgress progress, BOOL *attributesFailed, NSError **error);
+
+/* Copies every user extended attribute of one open file to another (none
+ * on systems without extended attributes). */
+BOOL GWCopyExtendedAttributes(int fromFD, int toFD);
+
+/* Gives a copied folder or link its source's metadata. */
+BOOL GWCopyFolderMetadata(NSString *source, NSString *destination);
+
+/* Removes path and everything below it without following links.  Each
+ * failure is passed to onError, which says whether to go on.  YES when
+ * path is gone. */
+BOOL GWRemoveTree(NSString *path, BOOL (^onError)(NSError *error));
+
+/* The sidecar of an item: "._name" beside it. */
+NSString *GWSidecarPath(NSString *path);
+
+/* Device of path's file system without following a link at path. */
+BOOL GWDeviceOfPath(NSString *path, unsigned long long *device);

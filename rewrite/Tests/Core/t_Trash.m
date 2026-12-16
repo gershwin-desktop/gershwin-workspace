@@ -1,0 +1,163 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The Trash (S-OPS-312, S-OPS-401 to S-OPS-406): moving in without a
+ * question, origins in the store, Put Back, delete and Empty Trash. */
+
+#import "GWDSStore.h"
+#import "OpsTestSupport.h"
+#import "Testing.h"
+#include <unistd.h>
+
+static NSString *StoreString(NSString *trash, NSString *name, NSString *code)
+{
+  GWDSStore *store = [GWDSStore storeAtPath:P(trash, @".DS_Store")];
+  GWDSRecord *record = [store recordForName:name code:code];
+  if (record == nil || ![[record type] isEqual:@"ustr"]) {
+    return nil;
+  }
+  NSData *value = [record value];
+  if ([value length] < 4) {
+    return nil;
+  }
+  const unsigned char *b = [value bytes];
+  NSUInteger count =
+      ((NSUInteger)b[0] << 24) | ((NSUInteger)b[1] << 16) | ((NSUInteger)b[2] << 8) | b[3];
+  if (4 + count * 2 > [value length]) {
+    return nil;
+  }
+  return [[[NSString alloc] initWithBytes:b + 4
+                                   length:count * 2
+                                 encoding:NSUTF16BigEndianStringEncoding] autorelease];
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSString *root = MakeTempFolder();
+  NSString *home = P(root, @"home");
+  NSString *docs = P(home, @"docs");
+  [[NSFileManager defaultManager] createDirectoryAtPath:docs
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  GWOperationQueue *queue = MakeQueue(root);
+  GWTrash *trash = queue.trash;
+  NSString *trashPath = trash.path;
+  GWOperation *op;
+  ScriptedDelegate *d;
+
+  START_SET("the Trash folder")
+  PASS_EQUAL([[[GWTrash defaultTrash] path] lastPathComponent], @".Trash",
+             "the user's Trash is .Trash in the home folder")
+  PASS_EQUAL([[[GWTrash defaultTrash] path] stringByDeletingLastPathComponent], NSHomeDirectory(),
+             "inside the home folder")
+  PASS([trash isEmpty], "a Trash that does not exist is empty")
+  END_SET("the Trash folder")
+
+  START_SET("move to Trash")
+  WriteText(P(docs, @"note.txt"), @"one");
+  WriteText(P(docs, @"._note.txt"), @"side");
+  d = [[ScriptedDelegate new] autorelease];
+  op = Run(queue, GWOperationKindTrash, docs, nil, @[ @"note.txt" ], d);
+  PASS(op.state == GWOperationStateDone && d.confirmCount == 0, "Move to Trash does not ask")
+  PASS([ReadText(P(trashPath, @"note.txt")) isEqual:@"one"] && !Exists(P(docs, @"note.txt")),
+       "the item is in the Trash")
+  PASS(Exists(P(trashPath, @"._note.txt")), "with its sidecar")
+  PASS_EQUAL(StoreString(trashPath, @"note.txt", @"ptbN"), @"note.txt",
+             "ptbN holds the original name")
+  NSString *folderForm = [[docs substringFromIndex:1] stringByAppendingString:@"/"];
+  PASS_EQUAL(StoreString(trashPath, @"note.txt", @"ptbL"), folderForm,
+             "ptbL holds the original folder without the leading slash, ending in a slash")
+  PASS_EQUAL([trash originalPathForName:@"note.txt"], P(docs, @"note.txt"), "the origin reads back")
+  PASS_EQUAL([trash visibleNames], @[ @"note.txt" ], "the store and sidecars are not visible items")
+
+  WriteText(P(docs, @"note.txt"), @"two");
+  d = [[ScriptedDelegate new] autorelease];
+  op = Run(queue, GWOperationKindTrash, docs, nil, @[ @"note.txt" ], d);
+  PASS([d.conflicts count] == 0 && [ReadText(P(trashPath, @"note copy.txt")) isEqual:@"two"],
+       "a name already in the Trash keeps both, without a question")
+  PASS_EQUAL([trash originalPathForName:@"note copy.txt"], P(docs, @"note.txt"),
+             "the renamed item remembers its original name")
+  END_SET("move to Trash")
+
+  START_SET("Put Back")
+  PASS([trash canPutBackNames:@[ @"note.txt" ]], "Put Back is possible when the origin is free")
+  NSArray *mixed = @[ @"note.txt", @"unknown" ];
+  PASS(![trash canPutBackNames:mixed],
+       "an item without an origin disables it for the whole selection")
+  WriteText(P(docs, @"note.txt"), @"blocker");
+  PASS(![trash canPutBackNames:@[ @"note.txt" ]], "something at the original path disables it")
+  [[NSFileManager defaultManager] removeItemAtPath:P(docs, @"note.txt") error:NULL];
+  symlink("nowhere", [P(docs, @"note.txt") fileSystemRepresentation]);
+  PASS(![trash canPutBackNames:@[ @"note.txt" ]], "a broken link there counts")
+  [[NSFileManager defaultManager] removeItemAtPath:P(docs, @"note.txt") error:NULL];
+
+  op = Run(queue, GWOperationKindPutBack, trashPath, nil, @[ @"note copy.txt" ], nil);
+  PASS(op.state == GWOperationStateDone && [ReadText(P(docs, @"note.txt")) isEqual:@"two"],
+       "Put Back moves the item home and renames it back")
+  PASS([trash originalPathForName:@"note copy.txt"] == nil, "its record goes")
+  PASS([trash originalPathForName:@"note.txt"] != nil, "other records stay")
+  PASS(Run(queue, GWOperationKindPutBack, trashPath, nil, @[ @"note.txt" ], nil)
+               .skippedPaths.count == 1,
+       "Put Back onto a taken name does nothing to the item")
+
+  MakeFolder(home, @"gone");
+  WriteText(P(P(home, @"gone"), @"lost"), @"l");
+  op = Run(queue, GWOperationKindTrash, P(home, @"gone"), nil, @[ @"lost" ], nil);
+  RemoveFolder(P(home, @"gone"));
+  PASS(![trash canPutBackNames:@[ @"lost" ]], "a missing original folder disables Put Back")
+
+  [@"not a store" writeToFile:P(trashPath, @".DS_Store")
+                   atomically:NO
+                     encoding:NSUTF8StringEncoding
+                        error:NULL];
+  WriteText(P(docs, @"late.txt"), @"late");
+  op = Run(queue, GWOperationKindTrash, docs, nil, @[ @"late.txt" ], nil);
+  PASS(Exists(P(trashPath, @"late.txt")), "an unreadable store does not stop the Trash")
+  PASS_EQUAL(ReadText(P(trashPath, @".DS_Store")), @"not a store", "and is left untouched")
+  [[NSFileManager defaultManager] removeItemAtPath:P(trashPath, @".DS_Store") error:NULL];
+
+  WriteText(P(docs, @"x"), @"x");
+  op = Run(queue, GWOperationKindTrash, docs, nil, @[ @"x" ], nil);
+  [[NSFileManager defaultManager] removeItemAtPath:P(trashPath, @"x") error:NULL];
+  WriteText(P(docs, @"y"), @"y");
+  op = Run(queue, GWOperationKindTrash, docs, nil, @[ @"y" ], nil);
+  PASS([trash originalPathForName:@"x"] == nil && [trash originalPathForName:@"y"] != nil,
+       "writing origins drops records of items no longer in the Trash")
+  END_SET("Put Back")
+
+  START_SET("delete and Empty Trash")
+  MakeFolder(docs, @"tree");
+  WriteText(P(docs, @"tree/leaf"), @"l");
+  WriteText(P(docs, @"._tree"), @"s");
+  d = [[ScriptedDelegate new] autorelease];
+  op = Run(queue, GWOperationKindDelete, docs, nil, @[ @"tree" ], d);
+  PASS(!Exists(P(docs, @"tree")) && !Exists(P(docs, @"._tree")),
+       "delete removes the item, its contents and its sidecar")
+  PASS(![[trash visibleNames] containsObject:@"tree"], "delete never moves to the Trash")
+  PASS(d.confirmCount == 1, "delete asks first")
+
+  d = [[ScriptedDelegate new] autorelease];
+  op = Run(queue, GWOperationKindDelete, trashPath, nil, @[ @"y" ], d);
+  PASS(!Exists(P(trashPath, @"y")), "delete applies inside the Trash")
+
+  PASS(![trash isEmpty], "the Trash holds items")
+  d = [[ScriptedDelegate new] autorelease];
+  op = RunRequest(queue,
+                  [GWOperationRequest requestWithKind:GWOperationKindEmptyTrash
+                                               source:trashPath
+                                          destination:trashPath
+                                                names:@[]],
+                  d, NULL);
+  PASS(d.confirmCount == 1, "Empty Trash asks first")
+  PASS([trash isEmpty] && [[trash visibleNames] count] == 0, "then erases every item")
+  PASS([trash originalPathForName:@"note.txt"] == nil, "and the origins with them")
+  END_SET("delete and Empty Trash")
+
+  RemoveFolder(root);
+  [pool release];
+  return 0;
+}

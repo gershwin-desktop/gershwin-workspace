@@ -1,0 +1,409 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#if defined(__linux__)
+/* copy_file_range and the fd-based attribute calls are GNU extensions. */
+#define _GNU_SOURCE 1
+#endif
+
+#import "GWFileCopier.h"
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <unistd.h>
+#if defined(__linux__)
+#include <sys/xattr.h>
+#elif defined(__FreeBSD__)
+#include <sys/extattr.h>
+#endif
+
+#if defined(__linux__)
+#define GW_ATIME(st) ((st).st_atim)
+#define GW_MTIME(st) ((st).st_mtim)
+#else
+#define GW_ATIME(st) ((st).st_atimespec)
+#define GW_MTIME(st) ((st).st_mtimespec)
+#endif
+
+/* One write window.  Small enough that Stop is honoured promptly and
+ * progress moves smoothly, big enough to keep the disk busy. */
+static const size_t GWCopyChunk = 1 << 20;
+
+NSError *GWPOSIXError(int code, NSString *path)
+{
+  NSMutableDictionary *info = [NSMutableDictionary dictionary];
+  [info setObject:[NSString stringWithUTF8String:strerror(code)] forKey:NSLocalizedDescriptionKey];
+  if (path != nil) {
+    [info setObject:path forKey:NSFilePathErrorKey];
+  }
+  return [NSError errorWithDomain:NSPOSIXErrorDomain code:code userInfo:info];
+}
+
+static BOOL Fail(NSError **error, int code, NSString *path)
+{
+  if (error != NULL) {
+    *error = GWPOSIXError(code, path);
+  }
+  return NO;
+}
+
+NSString *GWSidecarPath(NSString *path)
+{
+  NSString *name = [path lastPathComponent];
+  return [[path stringByDeletingLastPathComponent]
+      stringByAppendingPathComponent:[@"._" stringByAppendingString:name]];
+}
+
+BOOL GWDeviceOfPath(NSString *path, unsigned long long *device)
+{
+  struct stat st;
+  if (lstat([path fileSystemRepresentation], &st) != 0) {
+    return NO;
+  }
+  *device = (unsigned long long)st.st_dev;
+  return YES;
+}
+
+BOOL GWCopyExtendedAttributes(int fromFD, int toFD)
+{
+#if defined(__linux__)
+  ssize_t size = flistxattr(fromFD, NULL, 0);
+  if (size < 0) {
+    /* No attribute support on the source is nothing to carry. */
+    return errno == ENOTSUP;
+  }
+  if (size == 0) {
+    return YES;
+  }
+  NSMutableData *names = [NSMutableData dataWithLength:(NSUInteger)size];
+  size = flistxattr(fromFD, [names mutableBytes], (size_t)size);
+  if (size < 0) {
+    return NO;
+  }
+  const char *cursor = [names bytes];
+  const char *end = cursor + size;
+  BOOL ok = YES;
+  for (; cursor < end; cursor += strlen(cursor) + 1) {
+    /* Only user data travels; system and security names are the system's. */
+    if (strncmp(cursor, "user.", 5) != 0) {
+      continue;
+    }
+    ssize_t length = fgetxattr(fromFD, cursor, NULL, 0);
+    if (length < 0) {
+      ok = NO;
+      continue;
+    }
+    NSMutableData *value = [NSMutableData dataWithLength:(NSUInteger)length];
+    length = fgetxattr(fromFD, cursor, [value mutableBytes], (size_t)length);
+    if (length < 0 || fsetxattr(toFD, cursor, [value bytes], (size_t)length, 0) != 0) {
+      ok = NO;
+    }
+  }
+  return ok;
+#elif defined(__FreeBSD__)
+  ssize_t size = extattr_list_fd(fromFD, EXTATTR_NAMESPACE_USER, NULL, 0);
+  if (size < 0) {
+    return errno == EOPNOTSUPP;
+  }
+  if (size == 0) {
+    return YES;
+  }
+  NSMutableData *names = [NSMutableData dataWithLength:(NSUInteger)size];
+  size = extattr_list_fd(fromFD, EXTATTR_NAMESPACE_USER, [names mutableBytes], (size_t)size);
+  if (size < 0) {
+    return NO;
+  }
+  /* Each name is a length byte followed by that many bytes, no NUL. */
+  const unsigned char *cursor = [names bytes];
+  const unsigned char *end = cursor + size;
+  BOOL ok = YES;
+  while (cursor < end) {
+    size_t length = *cursor;
+    char name[256];
+    memcpy(name, cursor + 1, length);
+    name[length] = '\0';
+    cursor += 1 + length;
+    ssize_t valueLength = extattr_get_fd(fromFD, EXTATTR_NAMESPACE_USER, name, NULL, 0);
+    if (valueLength < 0) {
+      ok = NO;
+      continue;
+    }
+    NSMutableData *value = [NSMutableData dataWithLength:(NSUInteger)valueLength];
+    valueLength = extattr_get_fd(fromFD, EXTATTR_NAMESPACE_USER, name, [value mutableBytes],
+                                 (size_t)valueLength);
+    if (valueLength < 0 || extattr_set_fd(toFD, EXTATTR_NAMESPACE_USER, name, [value bytes],
+                                          (size_t)valueLength) < 0) {
+      ok = NO;
+    }
+  }
+  return ok;
+#else
+  /* OpenBSD and others have no extended attributes. */
+  (void)fromFD;
+  (void)toFD;
+  return YES;
+#endif
+}
+
+/* Gives fd the owner, permissions and dates of st.  The owner goes first so
+ * a set-user-ID file never exists while owned by someone else (S-OPS-303). */
+static void ApplyMetadata(int fd, const struct stat *st)
+{
+  if (fchown(fd, st->st_uid, st->st_gid) != 0) {
+    /* Only the superuser may give files away; the copy is then the user's. */
+    (void)fchown(fd, (uid_t)-1, st->st_gid);
+  }
+  (void)fchmod(fd, st->st_mode & 07777);
+  struct timespec times[2] = { GW_ATIME(*st), GW_MTIME(*st) };
+  (void)futimens(fd, times);
+}
+
+/* The plain loop: every system has it. */
+static int CopyPlain(int in, int out, GWStopCheck stop, GWBytesProgress progress, char *buffer)
+{
+  for (;;) {
+    if (stop != nil && stop()) {
+      return ECANCELED;
+    }
+    ssize_t got = read(in, buffer, GWCopyChunk);
+    if (got < 0) {
+      if (errno == EINTR) {
+        continue;
+      }
+      return errno;
+    }
+    if (got == 0) {
+      return 0;
+    }
+    ssize_t done = 0;
+    while (done < got) {
+      ssize_t put = write(out, buffer + done, (size_t)(got - done));
+      if (put < 0) {
+        if (errno == EINTR) {
+          continue;
+        }
+        return errno;
+      }
+      done += put;
+    }
+    if (progress != nil) {
+      progress((unsigned long long)got);
+    }
+  }
+}
+
+#if defined(__linux__)
+/* The kernel copies between files without the data passing through here.
+ * Returns -1 when the kernel cannot copy between these two files at all,
+ * so the caller uses the plain loop (S-OPS-305). */
+static int CopyInKernel(int in, int out, GWStopCheck stop, GWBytesProgress progress)
+{
+  BOOL first = YES;
+  for (;;) {
+    if (stop != nil && stop()) {
+      return ECANCELED;
+    }
+    ssize_t got = copy_file_range(in, NULL, out, NULL, GWCopyChunk, 0);
+    if (got < 0) {
+      if (errno == EINTR) {
+        continue;
+      }
+      if (first && (errno == EXDEV || errno == EINVAL || errno == ENOSYS || errno == EOPNOTSUPP ||
+                    errno == EBADF)) {
+        return -1;
+      }
+      return errno;
+    }
+    first = NO;
+    if (got == 0) {
+      return 0;
+    }
+    if (progress != nil) {
+      progress((unsigned long long)got);
+    }
+  }
+}
+#endif
+
+BOOL GWCopyFileData(NSString *source, NSString *destination, GWStopCheck stop,
+                    GWBytesProgress progress, BOOL *attributesFailed, NSError **error)
+{
+  if (attributesFailed != NULL) {
+    *attributesFailed = NO;
+  }
+  /* Never follow a link put at the source since it was examined, and never
+   * wait for a writer on a FIFO (S-OPS-304). */
+  int in = open([source fileSystemRepresentation], O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  if (in < 0) {
+    return Fail(error, errno, source);
+  }
+  struct stat st;
+  if (fstat(in, &st) != 0) {
+    int code = errno;
+    close(in);
+    return Fail(error, code, source);
+  }
+  if (!S_ISREG(st.st_mode)) {
+    close(in);
+    return Fail(error, EINVAL, source);
+  }
+  int flags = fcntl(in, F_GETFL);
+  if (flags >= 0) {
+    (void)fcntl(in, F_SETFL, flags & ~O_NONBLOCK);
+  }
+  /* Exclusive and private: never an existing file or a link put there. */
+  int out =
+      open([destination fileSystemRepresentation], O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+  if (out < 0) {
+    int code = errno;
+    close(in);
+    return Fail(error, code, destination);
+  }
+
+  int result = -1;
+#if defined(__linux__)
+  result = CopyInKernel(in, out, stop, progress);
+  if (result > 0 && result != ECANCELED) {
+    /* Any other kernel error is retried once the plain way. */
+    if (lseek(in, 0, SEEK_SET) == 0 && ftruncate(out, 0) == 0 && lseek(out, 0, SEEK_SET) == 0) {
+      result = -1;
+    }
+  }
+#endif
+  if (result == -1) {
+    char *buffer = malloc(GWCopyChunk);
+    if (buffer == NULL) {
+      result = ENOMEM;
+    }
+    else {
+      result = CopyPlain(in, out, stop, progress, buffer);
+      free(buffer);
+    }
+  }
+
+  if (result == 0) {
+    ApplyMetadata(out, &st);
+    if (!GWCopyExtendedAttributes(in, out) && attributesFailed != NULL) {
+      *attributesFailed = YES;
+    }
+#if defined(POSIX_FADV_DONTNEED)
+    /* Keep a big copy from pushing the user's programs out of memory. */
+    (void)posix_fadvise(out, 0, 0, POSIX_FADV_DONTNEED);
+    (void)posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
+#endif
+  }
+  close(in);
+  /* Network file systems report late write failures on close. */
+  if (close(out) != 0 && result == 0) {
+    result = errno;
+  }
+  if (result != 0) {
+    /* Half a file looks like the real thing and is worse than none
+     * (S-OPS-111). */
+    unlink([destination fileSystemRepresentation]);
+    return Fail(error, result, result == ECANCELED ? destination : source);
+  }
+  return YES;
+}
+
+BOOL GWCopyFolderMetadata(NSString *source, NSString *destination)
+{
+  struct stat st;
+  if (lstat([source fileSystemRepresentation], &st) != 0) {
+    return NO;
+  }
+  if (S_ISLNK(st.st_mode)) {
+    (void)lchown([destination fileSystemRepresentation], st.st_uid, st.st_gid);
+    return YES;
+  }
+  int from = open([source fileSystemRepresentation], O_RDONLY | O_NOFOLLOW | O_DIRECTORY);
+  int to = open([destination fileSystemRepresentation], O_RDONLY | O_NOFOLLOW | O_DIRECTORY);
+  BOOL ok = from >= 0 && to >= 0;
+  if (ok) {
+    ok = GWCopyExtendedAttributes(from, to);
+    ApplyMetadata(to, &st);
+  }
+  if (from >= 0) {
+    close(from);
+  }
+  if (to >= 0) {
+    close(to);
+  }
+  return ok;
+}
+
+/* Returns whether path is gone.  A failure is passed to onError; when it
+ * says stop, *stopped is set and nothing more is attempted.  A folder whose
+ * contents could not all go is left without a second question. */
+static BOOL RemoveTree(NSString *path, BOOL (^onError)(NSError *error), BOOL *stopped)
+{
+  const char *cpath = [path fileSystemRepresentation];
+  struct stat st;
+  if (lstat(cpath, &st) != 0) {
+    if (errno == ENOENT) {
+      return YES;
+    }
+    *stopped = onError == nil || !onError(GWPOSIXError(errno, path));
+    return NO;
+  }
+  if (!S_ISDIR(st.st_mode)) {
+    if (unlink(cpath) != 0) {
+      *stopped = onError == nil || !onError(GWPOSIXError(errno, path));
+      return NO;
+    }
+    return YES;
+  }
+  DIR *dir = opendir(cpath);
+  if (dir == NULL) {
+    *stopped = onError == nil || !onError(GWPOSIXError(errno, path));
+    return NO;
+  }
+  NSMutableArray *names = [NSMutableArray array];
+  struct dirent *entry;
+  BOOL undecodable = NO;
+  while ((entry = readdir(dir)) != NULL) {
+    if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+      continue;
+    }
+    NSString *name =
+        [[NSFileManager defaultManager] stringWithFileSystemRepresentation:entry->d_name
+                                                                    length:strlen(entry->d_name)];
+    if (name != nil) {
+      [names addObject:name];
+    }
+    else {
+      undecodable = YES;
+    }
+  }
+  closedir(dir);
+  BOOL all = !undecodable;
+  for (NSString *name in names) {
+    if (!RemoveTree([path stringByAppendingPathComponent:name], onError, stopped)) {
+      all = NO;
+    }
+    if (*stopped) {
+      return NO;
+    }
+  }
+  if (!all) {
+    return NO;
+  }
+  if (rmdir(cpath) != 0) {
+    *stopped = onError == nil || !onError(GWPOSIXError(errno, path));
+    return NO;
+  }
+  return YES;
+}
+
+BOOL GWRemoveTree(NSString *path, BOOL (^onError)(NSError *error))
+{
+  BOOL stopped = NO;
+  return RemoveTree(path, onError, &stopped);
+}

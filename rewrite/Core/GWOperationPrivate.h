@@ -1,0 +1,54 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* What the queue and the operation tell each other; not installed. */
+
+#import "GWOperation.h"
+#import "GWOperationQueue.h"
+
+@class GWTrash;
+
+@interface GWOperationRequest ()
+- (instancetype)copyWithKind:(GWOperationKind)kind;
+@end
+
+@interface GWOperationQueue ()
+/* Sent on the main thread, once, when an operation has ended. */
+- (void)operationDidEnd:(GWOperation *)operation;
+/* Sent on the main thread when a pending operation is stopped. */
+- (void)cancelPendingOperation:(GWOperation *)operation;
+- (void)postChange:(NSString *)name info:(NSDictionary *)info;
+@end
+
+@interface GWOperation ()
+
+- (instancetype)initWithRequest:(GWOperationRequest *)request
+                     identifier:(NSUInteger)identifier
+                          queue:(GWOperationQueue *)queue
+                          trash:(GWTrash *)trash;
+
+/* The paths the operation takes away or changes, and those it only reads
+ * (S-OPS-007). */
+@property (nonatomic, copy) NSArray *exclusivePaths;
+@property (nonatomic, copy) NSArray *sharedPaths;
+/* Operations of one undo or redo never lock each other out. */
+@property (nonatomic) NSUInteger group;
+/* Operations with the same key run one after the other. */
+@property (nonatomic, copy) NSString *volumeKey;
+@property (nonatomic) BOOL treatsMovesAsCrossVolume;
+@property (nonatomic) BOOL started;
+/* Waiting for the user's answer to the confirmation. */
+@property (nonatomic) BOOL confirmationPending;
+
+/* Asks the delegate for confirmation on the next turn of the main loop and
+ * calls back with the answer. */
+- (void)requestConfirmation:(void (^)(BOOL proceed))done;
+/* Posts the will-change notice and starts the thread. */
+- (void)start;
+/* Ends an operation that never started (cancelled confirmation, Stop while
+ * pending). */
+- (void)endWithoutRunning;
+
+@end
