@@ -4,15 +4,13 @@
  */
 
 #import "GWItem.h"
+#import "GWItemInfo.h"
 #import "GWItemPrivate.h"
 #import "GWSettings.h"
 
 #include <pwd.h>
 #include <sys/stat.h>
 #include <sys/types.h>
-#if defined(__linux__)
-#include <sys/xattr.h>
-#endif
 
 #if defined(__linux__)
 #define GW_MTIME(st) ((st).st_mtim)
@@ -24,7 +22,6 @@
 
 /* The Finder flags word inside the 32 byte FinderInfo value. */
 enum {
-  GWFinderInfoLength = 32,
   GWFinderFlagsOffset = 8,
   GWFinderFlagLabelMask = 0x000E,
   GWFinderFlagExtensionHidden = 0x0010,
@@ -33,11 +30,9 @@ enum {
   GWFinderFlagIsAlias = 0x8000
 };
 
-#if defined(__linux__)
-/* Linux only accepts attribute names inside a namespace; user data goes in
- * "user", so the literal name sits behind that prefix there. */
-static const char *const GWFinderInfoName = "user.com.apple.FinderInfo";
-#endif
+/* The attribute name; GWReadExtendedAttribute adds the namespace each
+ * system wants. */
+static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
 
 @implementation GWItemIdentity {
   unsigned long long _device;
@@ -260,11 +255,11 @@ static const char *const GWFinderInfoName = "user.com.apple.FinderInfo";
   _finderInfoLoaded = YES;
   /* Reading metadata makes the item one the model compares on reload. */
   [self loadAttributes];
-#if defined(__linux__)
-  unsigned char info[GWFinderInfoLength];
-  ssize_t length =
-      lgetxattr([_path fileSystemRepresentation], GWFinderInfoName, info, sizeof(info));
-  if (length >= GWFinderFlagsOffset + 2) {
+  /* Through the one attribute reader, so every system that keeps extended
+   * attributes shows labels, flags and alias badges. */
+  NSData *data = GWReadExtendedAttribute(_path, GWFinderInfoName);
+  if ([data length] >= GWFinderFlagsOffset + 2) {
+    const unsigned char *info = [data bytes];
     unsigned flags = ((unsigned)info[GWFinderFlagsOffset] << 8) | info[GWFinderFlagsOffset + 1];
     _label = (GWLabel)((flags & GWFinderFlagLabelMask) >> 1);
     _nameLocked = (flags & GWFinderFlagNameLocked) != 0;
@@ -272,7 +267,6 @@ static const char *const GWFinderInfoName = "user.com.apple.FinderInfo";
     _invisible = (flags & GWFinderFlagInvisible) != 0;
     _isAlias = _kind == GWItemKindFile && (flags & GWFinderFlagIsAlias) != 0;
   }
-#endif
 }
 
 - (BOOL)isAlias
