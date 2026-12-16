@@ -1,0 +1,991 @@
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- Copyright (c) 2026 Simon Peter -->
+
+# Behaviour spec: Desktop and Dock
+
+Status: draft 1 for review by the lead, 2026-12-16.  Written clean room
+(PLAN section 3): prose only, no code, no identifiers of the inherited
+implementation.  Public AppKit and GNUstep names, EWMH and freedesktop names,
+defaults keys, DO and DBus interface names are used where they are the
+contract.
+
+Scope (PLAN section 7, items 3 and 6): two areas, one section each.
+
+1. Desktop: the desktop window, its icons and layout rules, the root and the
+   volumes on the desktop, the background, Clean Up, drag and drop onto the
+   desktop, monitors, window type.
+2. Dock: tiles, pinned and running applications, the Trash tile, stacks,
+   magnification, position and style, persistence, launching, dead pinned
+   tiles, drag to reorder, badges and progress, miniatures.
+
+The icon grid, free placement, arranging and the persistence of positions are
+IconLayout rules (Views.md, S-VIEW-001 to S-VIEW-038) and appear here only
+where the desktop adds to them.  Selection, rename, drag and drop negotiation
+and spring loading belong to the SelectionModel spec.  Mount tables, the
+disk image helpers and X11 plumbing belong to the Volumes and Platform specs;
+only their observable results appear here.
+
+Conventions.  Rule ids are S-DESK-NNN and S-DOCK-NNN.  Each rule ends with
+its source cards and its test.  Tests are paths below `Tests/Contract/`;
+"missing" means no contract test exists yet.  Where the old unit tests under
+`Tests/Desktop/` and `Tests/Dock/` pin a rule white-box, the rule names them
+as "old unit"; they are evidence, not contract tests.  "Finder" means Finder
+10.6.8, the oracle of `Documentation/FEATURES.md`.  Lengths are points
+unless stated; "pixels" are device pixels.  Where a rule says "decision" it
+records a choice that departs from the old app or was taken on 2026-12-16.
+"Note" marks a place where the old app is wrong and the rule states the
+correct behaviour.
+
+---
+
+## 1. Desktop
+
+Purpose.  A full-screen window behind everything else that shows the
+contents of the user's Desktop folder, the root volume and the mounted
+volumes as icons over a picture or a colour.  Its icons are the same icons
+as in folder windows (one model, one set of behaviours); the Desktop adds
+placement rules, the volume list, the background and its relation to the
+Dock and the menu bar.
+
+### 1.1 The window
+
+- **S-DESK-001** There is one desktop window per session.  Its frame is the
+  whole X screen: the union of all monitors, taken from the X server itself
+  and not from the toolkit's screen list, because after a live RandR resize
+  the list keeps reporting the old geometry and the root window would show
+  through.  Cards: Q-B-0209.  Test: Shell/t_Desktop.m (there is one desktop
+  window).
+- **S-DESK-002** The window has the desktop window type
+  (`_NET_WM_WINDOW_TYPE_DESKTOP`), is below all other windows
+  (`_NET_WM_STATE_BELOW`), sticky on every workspace (`_NET_WM_DESKTOP` of
+  all desktops) and carries its process id (`_NET_WM_PID`), so the window
+  manager can tell a click on the desktop from the application whose window
+  already has the focus.  The properties are written after the window is
+  first ordered front, once the X window exists.  Its level in the toolkit
+  is the desktop level.  Cards: none.  Test: missing.
+- **S-DESK-003** The window covers exactly the screen.  A theme that shows
+  menus inside windows must not make it grow; its content size is the screen
+  size in every theme.  Cards: none.  Test: missing.
+- **S-DESK-004** A click on the desktop makes Workspace the frontmost
+  application, but only a click does: the desktop also receives the focus
+  when a folder window goes away or is replaced, and that must not activate
+  the application or take the active window from another one.  Cards: none.
+  Test: missing.
+- **S-DESK-005** A press on the desktop puts away an open Dock stack
+  (S-DOCK-047) and, through the desktop's own background click, clears the
+  selection of spatial viewers; it leaves a name being edited alone.  Cards:
+  Q-B-0186.  Test: missing.
+- **S-DESK-006** When the application activates, the desktop window takes
+  the global menu and is made the active X window, so the menu server shows
+  the menus at start-up; when the menu is cleared the desktop is off the menu
+  bar.  Cards: Q-B-0206.  Test: missing.
+- **S-DESK-007** The default `no_desktop` (bool, default false) starts
+  Workspace with no desktop window and no desktop icons.  The Dock still
+  runs (S-DOCK-001).  Cards: none.  Test: missing.
+- **S-DESK-008** The desktop is the first thing on the screen at start-up:
+  it is shown before the menu is built and before the Dock's last sources are
+  known, and no viewer window opens by itself.  Cards: Q-B-0110.  Test:
+  missing.
+
+### 1.2 Monitors, scale and the usable area
+
+- **S-DESK-009** Desktop coordinates are in points: device pixels divided by
+  `GSScaleFactor` of the desktop.  Icons, margins, the picture and the Dock
+  keep one physical size at every scale factor, and a factor below 1.0 is
+  honoured.  A changed `GSScaleFactor` is laid out at once, not at the next
+  restart.  Cards: Q-B-0201, Q-B-0220.  Test: missing (old unit:
+  Tests/Desktop/t_GWDesktopGridGeometry.m).
+- **S-DESK-010** The primary monitor is chosen by one rule, shared with the
+  menu bar and the Dock so all three land on the same monitor: (1) the RandR
+  primary output's rectangle, if one is set and lit; else (2) the lit monitor
+  that contains the origin of the root window; else (3) the first lit monitor
+  in output order; else (4) the whole X screen.  Cards: Q-B-0146, Q-B-0202,
+  Q-B-0198.  Test: missing (old unit: Tests/Desktop/t_PrimaryMonitor.m).
+- **S-DESK-011** Icons live only on the primary monitor.  The area they may
+  use is the primary monitor minus the menu bar strip at its top, minus a
+  small margin at top and bottom, minus the edge the Dock takes (its width at
+  the left or right, its height at the bottom).  Other monitors show only the
+  background.  A hidden Dock (S-DOCK-006) takes no part of the area.  Cards:
+  Q-B-0202, Q-A-0305.  Test: missing (old unit:
+  Tests/Desktop/t_GWDesktopGridGeometry.m).
+- **S-DESK-012** When the primary monitor changes, or a monitor is plugged
+  in or out, the window is re-framed to the server's current geometry, the
+  usable area is recomputed and the icons and Dock follow the new primary.
+  Re-tiling waits until the backend has settled, because right after a
+  resolution change the backend may still convert coordinates with the old
+  height; the re-frame is debounced and skipped when the frame already
+  matches.  Manual positions that now fall outside the usable area are
+  rescued (S-VIEW-033).  Cards: Q-B-0209, Q-B-0146.  Test: missing.
+- **S-DESK-013** The desktop reserves no strut of its own.  The Dock
+  reserves its strut (S-DOCK-004); the menu bar's strut belongs to the menu
+  application.  Cards: Q-B-0198.  Test: missing.
+
+### 1.3 Contents
+
+- **S-DESK-014** The desktop shows the contents of the Desktop folder in the
+  user's home folder, and the volumes of S-DESK-016.  The folder is created
+  when missing at start-up; if it cannot be created an alert says so and the
+  application ends.  The Trash folder in the home folder is created the same
+  way.  A file moved away from the folder disappears from the desktop and is
+  never kept as a phantom icon.  Cards: Q-B-0111.  Test: missing
+  (Shell/t_NeedsWTP.m skips: needs a restart fixture).
+- **S-DESK-015** The Desktop shows no Trash icon.  The Trash is the Dock's
+  last tile (S-DOCK-013), as in Finder.  Cards: none.  Test: missing.
+- **S-DESK-016** The root file system and every mounted volume appear as disk
+  icons on the desktop, before the items of the Desktop folder, whatever the
+  sort order (S-CORE-023).  The root is named by the localized name of the
+  system disk.  The list of volumes is read from the kernel mount table and
+  never by asking each mount for its status, because one hung network or FUSE
+  mount would freeze the desktop.  Pseudo file systems are excluded by the
+  same list the rest of the application uses; a device's partition number is
+  stripped by a heuristic for the name, and its type is read from the device
+  tree, not from the mount point.  Cards: Q-B-0098, Q-B-0120, Q-B-0061,
+  Q-B-0212.  Test: Shell/t_Desktop.m (root before files; skips until WTP
+  lists the desktop), old unit Tests/Desktop/t_GWVolumeIDMountTable.m.
+- **S-DESK-017** Once a path is a desktop disk, every presentation of that
+  path is a disk: the path bar, the window of its parent folder and the Info
+  window show the disk's icon and kind, not a folder's.  Volumes that the
+  workspace's own list does not report (FUSE mounts made by the network
+  volume manager) are tracked by the desktop itself.  Cards: Q-B-0217.  Test:
+  missing (Shell/t_NeedsWTP.m skips).
+- **S-DESK-018** A volume's icon reads its label again when it is shown, so
+  a rename made since is visible.  Cards: none.  Test: missing.
+
+### 1.4 Icons and layout
+
+- **S-DESK-019** New desktop icons fill the grid column by column, from the
+  top of the rightmost column downwards, then to the next column on the left.
+  This is Finder's desktop order.  The grid is a property of the desktop, not
+  a second algorithm (S-VIEW-003).  Cards: Q-A-0165.  Test: missing.
+- **S-DESK-020** The grid is right-aligned.  As many whole columns as fit in
+  the usable area are used; the rightmost column keeps half a gap from the
+  right edge of the area, as columns keep half a gap from each other; the
+  space left over is on the left.  Flush against the edge, long names would
+  run into it and the column would look out of step.  Cards: Q-B-0201.  Test:
+  missing (old unit: Tests/Desktop/t_GWDesktopGridGeometry.m).
+- **S-DESK-021** Icons honour saved positions.  A position comes from the
+  per-file FinderInfo location first and from the folder's `Iloc` record
+  second; a stored (0, 0) or (-1, -1) means "none" and the icon is placed
+  automatically.  Only icons without a stored position are placed by the
+  grid.  Cards: Q-A-0170.  Test: missing (Misc/t_DSStoreState.m covers the
+  record).
+- **S-DESK-022** Position writes follow S-VIEW-035, and on the desktop all of
+  them go through one writer: a drag, Clean Up, or a dropped file's wanted
+  position produces one coherent write, debounced by about 0.35 s, a later
+  position for a file replacing an earlier one, to the folder's store and the
+  per-file attribute (or the per-volume cache).  Cards: Q-B-0079, Q-A-0178.
+  Test: missing (Shell/t_NeedsWTP.m skips: needs a drop-at-point route).
+- **S-DESK-023** The usable area also decides what is "off screen": a stored
+  position under the Dock, under the menu bar or on another monitor is
+  rescued onto a reachable place by the single position conversion of
+  S-VIEW-033, never hidden.  Cards: Q-A-0305, Q-A-0172.  Test: missing.
+- **S-DESK-024** The desktop's view options (icon size, text size, label
+  position, info line) are those of the Desktop folder's own store, so a
+  size set in a folder window of the Desktop, or by Finder, shows on the
+  desktop too.  The `desktopinfo` default holds the same values as a
+  fallback for the time before the folder has a store (keys `iconsize`,
+  `labeltxtsize`, `iconposition`, `fsn_info_type`, `ext_info_type`) and
+  holds the background alone (S-DESK-029).  A setting is written to the
+  store only when it really changes, so a same-value apply does not touch
+  the folder or wake the watcher.  Cards: none.  Test: missing.
+- **S-DESK-025** Names on the desktop are drawn light, each with a shadow,
+  so they read over any picture; hit testing and renaming use the same cell
+  as in a folder window and the point is converted to the icon's own
+  coordinates before it is tested.  Note: the old label test used the window
+  point and started a rename on any icon when the click was near the window
+  origin.  Cards: Q-A-0196, Q-B-0203.  Test: missing (old unit:
+  Tests/Desktop/t_GWDesktopIconLabel.m).
+- **S-DESK-026** Clean Up and Clean Up By on the desktop follow S-VIEW-019 to
+  S-VIEW-021 with the desktop's grid (S-DESK-019, S-DESK-020): the root first,
+  then the other volumes, then the rest in the chosen order.  Both are in the
+  empty-space menu of the desktop and in the menu bar when no folder window
+  is in front.  Arrange Logically is not offered on the desktop.  Cards:
+  Q-B-0099, Q-B-0089.  Test: Shell/t_Desktop.m (the empty-space menu has
+  Clean Up and Clean Up By).
+
+### 1.5 Background
+
+- **S-DESK-027** The background is a colour, or a picture over a colour.  The
+  stored style is one of four codes: 0 center (default), 1 fit, 2 tile, 3
+  scale.  Center draws the picture at its own size at the middle of the
+  monitor; fit stretches it over the whole monitor; tile repeats it from the
+  top left; scale makes it as large as fits with its aspect kept and centers
+  it.  A picture that is not smaller than the monitor in both directions is
+  shown centered instead of tiled.  Note: the names "fit" and "scale" are
+  the stored codes and the preference labels; the behaviour above is what
+  they must keep to stay compatible with stored values.  Cards: none.  Test:
+  missing (old unit: Tests/Desktop/t_GWDesktopBackImageGeometry.m).
+- **S-DESK-028** The picture is rendered once per monitor into that monitor's
+  device pixels and drawn 1:1, so it is resampled once and is sharp at any
+  scale factor and with monitors of different scale.  A centered or tiled
+  picture has its own size at that monitor's scale, so its physical size does
+  not change with the factor.  The rendering is kept until the image, the
+  style or a monitor's geometry changes; a cache keyed by size alone is not
+  reused for another monitor of the same size.  The wallpaper never fills
+  with a stale monitor rectangle: when the screen list and the X geometry
+  disagree, the whole view is painted as one monitor.  Cards: Q-B-0220,
+  Q-B-0209, Q-B-0200.  Test: missing (old unit:
+  Tests/Desktop/t_GWDesktopBackImageGeometry.m,
+  Tests/Desktop/t_GWDesktopBackImageBitmap.m).
+- **S-DESK-029** The background's settings are in the `desktopinfo` default:
+  `usebackimage` (bool), `imagepath`, `imagestyle`, and `backcolor` with
+  `red`, `green`, `blue`, `alpha`.  They are written only when Workspace's
+  own preferences change the background, not at quit, and the write starts
+  from the stored dictionary so keys written elsewhere stay.  A change made
+  by another tool (the System Preferences pane, the `defaults` tool) while
+  Workspace runs is followed at once.  An image that cannot be read shows no
+  picture; the chosen style is still saved.  Cards: Q-B-0208.  Test: missing.
+- **S-DESK-030** The context menu of empty desktop space is the empty-space
+  menu of a folder window (it has the Clean Up and Label submenus, S-VIEW-020)
+  plus, after a separator, "Change Desktop Background..." when a System
+  Preferences pane for it is installed (it opens that pane) and "Workspace
+  Preferences".  A click on empty space first clears the selection.  Cards:
+  Q-B-0089.  Test: Shell/t_Desktop.m (the empty-space menu has the clean-up
+  submenus).
+- **S-DESK-031** A new or changed icon image (an application icon found
+  late, a label colour) reaches the desktop like every other presentation of
+  the item; no view keeps a generic icon for the rest of the session.  Cards:
+  Q-B-0018.  Test: Misc/t_NeedsWTP.m (Q-B-0018, skips: needs WTP).
+
+### 1.6 Interaction
+
+- **S-DESK-032** A press hits an icon only on its image or its name, the same
+  test a click goes through.  Double click opens (S-VIEW-305); the opening
+  entry point is the one used everywhere.  Return renames, Space and the arrow keys act as in folder windows, and a space typed while a name is edited is part of the name.  Cards:
+  Q-B-0203.  Test: missing.
+- **S-DESK-033** The desktop reports its selection like a viewer window does,
+  so Look Inside, the menus and WTP use one query, and an arrow key typed in
+  the Look Inside panel moves the desktop selection.  Cards: Q-C-0207.  Test:
+  Items/t_LookInside.m.
+- **S-DESK-034** A right click on a selected icon opens the item menu for the
+  whole selection; on an unselected icon it first selects only that icon.  The
+  menu of a disk has Eject.  Cards: Q-B-0203.  Test: Shell/t_Desktop.m (the
+  root disk can be selected and offers Eject).
+- **S-DESK-035** Ejecting the root file system is refused with an alert and
+  the root icon stays; other items in the same selection are not touched.
+  Cards: Q-B-0107.  Test: Shell/t_Desktop.m.
+
+### 1.7 Drag and drop onto the desktop
+
+- **S-DESK-036** Icons dragged inside the desktop only change position, with
+  no file operation.  Icons that left the desktop during the drag and come
+  back are put down where they were released, not "moved onto themselves".
+  Cards: Q-A-0165.  Test: missing (needs WTP drop-at-point).
+- **S-DESK-037** Files dropped on empty desktop space from elsewhere move
+  into the Desktop folder when their source folder is writable and are copied
+  otherwise; the copy and link modifiers do as in folder windows.
+  The wanted drop positions are recorded before the operation starts, so the
+  icons that appear when the file system change arrives land where they were
+  dropped (S-VIEW-035).  Files from the Trash are put out (S-CORE put-back
+  rule, Q-A-0146).  Cards: Q-A-0146, Q-B-0079.  Test: missing.
+- **S-DESK-038** A file or selection dropped on a folder icon of the desktop
+  moves into that folder at once, without a question (a move can be undone).
+  Cards: none.  Test: missing in Contract (`Tests/dnd_drop_onto_desktop_folder.uitest`
+  is a uitest, not contract).
+- **S-DESK-039** Disk icons are never moved into the Desktop folder by a drop;
+  a drag that contains only disks is a drag of disks (it can end on the Dock's
+  Trash, S-DOCK-040, where it ejects).  Cards: Q-B-0203.  Test: missing.
+- **S-DESK-040** While a drag is over the desktop, the feedback follows the
+  pointer without grid snapping; the drop target highlights are those of
+  folder windows.  Cards: none.  Test: missing.
+
+### 1.8 Volumes appearing and going
+
+- **S-DESK-041** A newly mounted volume gets its icon at once, also while an
+  alert is open (the watcher hands its result over in modes that include
+  modal alerts).  Viewers showing the volume's parent folder show it, the
+  sidebar lists it, and a viewer that was showing the parent folder
+  navigates to the new volume so the user sees its contents.  Cards:
+  Q-B-0214, Q-B-0217.  Test: missing (old unit:
+  Tests/Desktop/t_GWMountWatchStateDiff.m).
+- **S-DESK-042** Unmounting a volume removes its icon, closes every viewer
+  window that shows it and rebuilds the sidebar.  An ejected or unmounted
+  volume that is still in a tracked list is removed from it so a timer does
+  not process it again.  Cards: Q-B-0213, Q-B-0219.  Test: missing (old unit:
+  Tests/Desktop/t_GWVolumeRemovalTracker.m).
+- **S-DESK-043** A volume that disappears without having been announced shows
+  one alert, "Volume Removed Unexpectedly".  An announcement (from Workspace,
+  from another application, or from the eject and umount command line tools
+  through their flag file, which is read once and removed) covers exactly one
+  removal and expires after 30 seconds; a new mount resets it; a failed
+  unmount does not silence a later real removal.  Network volumes are flagged
+  as expected for a short time so a reconnecting share raises no alert;
+  ordinary volumes never are.  A volume that vanishes from the mount table
+  for a moment and is back is not removed.  The alert is not raised from
+  inside the mount watcher's own callback, because its modal loop would
+  re-enter the handler while the volume is still listed.  Cards: Q-B-0218,
+  Q-C-0225.  Test: missing (old unit: Tests/Desktop/t_GWVolumeRemovalTracker.m).
+- **S-DESK-044** The mount watcher blocks in the kernel for changes and never
+  runs a status call per mount on a timer.  The sources are the mount table
+  (polled on Linux, stopping on an invalid-descriptor event), the file system
+  change filter on the BSDs, the disk-arbitration helper on NextBSD, and
+  polling every 5 seconds on OpenBSD (1.5 seconds where polling is the
+  fallback).  Stopping the watcher wakes it through a pipe and waits a
+  bounded time.  Verification of volumes runs off the main thread; changes
+  to the desktop are always made on the main thread.  Cards: Q-B-0215,
+  Q-B-0216, Q-B-0212, Q-C-0227.  Test: missing (old unit:
+  Tests/Desktop/t_GWVolumeIDMountTable.m).
+
+### 1.9 Refresh and settings notices
+
+- **S-DESK-045** The desktop redraws and reloads for file operations and
+  changes only while it is visible and active, and only when its own folder
+  is affected.  A flood of thumbnail updates is one whole-desktop refresh.
+  The model publishes batches (S-CORE FolderModel); a hidden desktop ignores
+  them and redraws when shown.  Cards: Q-B-0211.  Test: Misc/t_NeedsWTP.m
+  (Q-B-0211, skips: needs a redraw counter).
+- **S-DESK-046** A change of a Desktop or Dock setting posts its settings
+  notice after the change is applied, so an observer that reads at once sees
+  the new state; a setter runs only for a real change, because the notice
+  also fires for the manager's own writes.  Cards: Q-B-0204, Q-B-0208.  Test:
+  missing.
+
+### 1.10 Design notes (Desktop)
+
+Designed away in the new architecture:
+
+- Q-B-0203, Q-A-0196: the desktop icon is the same cell as in a folder view,
+  with one hit test in icon-local coordinates; there is no desktop fork of
+  drag, drop and rename.
+- Q-B-0079: one position writer in the Metadata layer; debounce lives there.
+- Q-B-0211: a hidden presentation does not subscribe to model batches; no
+  schedule of its own.
+- Q-B-0204, Q-B-0208: the typed Settings object posts one notice per group
+  after the last key is written (S-CORE-103); there is no "notice before the
+  keys" ordering to get wrong.
+- Q-B-0212, Q-B-0214, Q-B-0215, Q-B-0216: the Volumes model owns the mount
+  table, the watcher and its stop; the desktop only renders model diffs on
+  the main thread.
+- Q-B-0201, Q-B-0220: one point-to-pixel conversion in the Platform layer;
+  the wallpaper renderer takes device pixels from it.
+- Q-B-0209: an observer of screen changes in the Platform layer delivers
+  the server's geometry; no thread is started by the desktop for it.
+
+Kept as isolated Platform workarounds (not designed away): the X-server
+geometry for the desktop frame (the toolkit's screen list is stale after a
+live RandR change; report in `upstream.md`), the PNG alpha flag the image
+reader sets even without alpha (Q-B-0200), and the desktop window properties
+written after the first order-front.
+
+---
+
+## 2. Dock
+
+Purpose.  A bar of tiles at one screen edge: the Workspace tile, the
+applications that are pinned or running, the folders the user keeps, and the
+Trash.  It starts and activates applications, shows what runs, takes drops
+and shows badges and progress.  It is part of the Workspace application,
+not a separate process.
+
+### 2.1 Window, edge, size and visibility
+
+- **S-DOCK-001** The Dock is its own window with the dock window type
+  (`_NET_WM_WINDOW_TYPE_DOCK`), floating, never key or main, on all
+  workspaces, asking to skip the taskbar and the pager and to be sticky, and
+  not asking to be above (a dock-typed window already has the dock layer;
+  above would place it over menus).  Its level is above normal windows and
+  below the main menu, and is set again after every order-front because the
+  windowing system may reset it.  The type, the state and the strut are set
+  before the window is mapped and again after.  It runs also when
+  `no_desktop` is set.  Cards: Q-B-0195, Q-B-0196, Q-B-0198.  Test: missing
+  in Contract (Shell/t_Dock.m only checks that the window exists).
+- **S-DOCK-002** There is one Dock per session and it is on the primary
+  monitor (S-DESK-010).  It follows when another monitor becomes primary.  On
+  a monitor that does not reach the root window's edge, the strut is its own
+  (S-DOCK-004).  Cards: Q-B-0146, Q-B-0198, Q-B-0210.  Test: missing (old
+  unit: Tests/Desktop/t_PrimaryMonitor.m).
+- **S-DOCK-003** The edge is the default `dockposition`: 0 left, 1 right
+  (default), 2 bottom.  The values are stored user data and never change.  An
+  unknown value is ignored and leaves the edge as it is.  Choosing an edge
+  re-lays out the Dock, the desktop's usable area (S-DESK-011) and the strut,
+  and is stored at once.  Cards: Q-B-0199.  Test: missing.
+- **S-DOCK-004** The Dock reserves a strut (`_NET_WM_STRUT` and
+  `_NET_WM_STRUT_PARTIAL`) for its bar only, not for the room it keeps for
+  magnification.  Struts are measured from the edges of the root window with
+  the y origin at the top; for a monitor that stops short of the root edge
+  the partial strut names that monitor's own span.  The strut is updated when
+  the Dock moves to another monitor, to another edge, or changes length or
+  height.  Cards: Q-B-0198, Q-B-0210.  Test: missing (old unit:
+  Tests/Desktop/t_PrimaryMonitor.m, bar-only strut not asserted).
+- **S-DOCK-005** At rest only the bar takes pointer input; clicks above or
+  beside it reach the windows and the desktop underneath.  While the pointer
+  is on the Dock and magnification has armed, the whole room the magnified
+  tiles grow into takes input.  The input shape is changed only when it
+  changes.  Cards: Q-B-0140.  Test: missing (manual: click through the room
+  with xdotool).
+- **S-DOCK-006** The default `hidedock` (bool, default false), "Show Dock" in
+  Workspace Preferences, hides the Dock window and its strut when true.  The
+  desktop's usable area then takes no space for it.  Switching it is applied
+  at once, by the preferences, the separator menu or another tool writing the
+  default.  Cards: Q-B-0204.  Test: missing.
+- **S-DOCK-007** When the application is deactivated the Dock window is
+  ordered out; reactivating the desktop shows it again, unless it is hidden
+  by S-DOCK-006.  Cards: Q-B-0207.  Test: Shell/t_Dock.m.
+- **S-DOCK-008** Tile size.  Icons are drawn at most 48 points, at least 16,
+  in steps of 4 when they must shrink; they are made smaller only when the
+  bar would use more than 95 percent of the screen's length along the Dock.
+  The divider between sections takes 12 points.  Tile frames scale with
+  `GSScaleFactor`; the icon art is never scaled above 48 points, only the
+  pointer's neighbourhood magnifies it.  Cards: Q-B-0145.  Test: missing
+  (old unit: Tests/Dock/t_DockStyleGeometry.m).
+- **S-DOCK-009** The Dock window is sized to the screen rectangle of the bar
+  (plus its magnification room), not to the frame of its view, because the
+  two differ during magnification.  The bar spans from the start of the first
+  tile to the end of the last.  Cards: Q-B-0136, Q-B-0145.  Test:
+  Shell/t_Dock.m (enlarged tiles stay inside the Dock window).
+
+### 2.2 Tiles, order and the divider
+
+- **S-DOCK-010** The tiles are, in order: the Workspace tile; application
+  tiles (pinned and running, in the order the user left them; a newly started
+  unpinned application goes after the last application); a divider; folder
+  tiles; the Trash tile.  Applications never go past the divider, whatever
+  index is stored.  The divider is drawn, with its menu (S-DOCK-034), only
+  when tiles lie on both sides of it.  At rest the tiles form one row (or
+  column) of equal, non-overlapping, evenly spaced icons, and asking again
+  gives the same layout.  Cards: Q-B-0146, Q-B-0144.  Test: Shell/t_Dock.m
+  (at rest one row of equal tiles; Workspace and Trash tiles exist).
+- **S-DOCK-011** The Workspace tile is always first and cannot be dragged or
+  removed.  A click opens the root viewer.  Its count badge is drawn from the
+  application's standard dock tile (`NSApplication` `dockTile` badge label),
+  so any code in Workspace sets it without the custom service.  Cards:
+  Q-B-0169, Q-B-0153.  Test: missing.
+- **S-DOCK-012** Workspace's own application never gets a second tile, and an
+  application that asks for none (the default `GSSuppressAppIcon` of that
+  application, such as the window manager) gets none.  Cards: Q-B-0184.  Test:
+  Shell/t_Dock.m (the window manager has no Dock tile).
+- **S-DOCK-013** The Trash tile is always last and cannot be dragged or
+  removed.  It shows a full icon while the Trash holds anything but its
+  reserved entries and an empty icon otherwise, updated as the Trash changes.
+  A click opens the Trash in a viewer by the user's default viewer mode (a
+  window titled "Trash", S-VIEW-306).  Its context menu is "Empty Trash".
+  Cards: Q-C-0040.  Test: Shell/t_Dock.m (tile named Trash exists); emptying:
+  missing.
+- **S-DOCK-014** Application tiles are keyed by application, not by process:
+  there is one tile for an application however it was started and whichever
+  path (domain copy, symlink) names it.  When a second launch notice arrives
+  while the first tile is still being created, the existing tile is used, not
+  a second one that would bounce for ever.  Starting the same application
+  from the Dock a second time activates the running copy and starts no second
+  one.  Cards: Q-B-0237, Q-B-0232.  Test: Shell/t_Dock.m (one process after a
+  second click).
+- **S-DOCK-015** Folder tiles are for directories only: a package, a file or
+  an invalid path is never kept, and a kept folder is never treated as an
+  application, whatever its name is.  A kept folder that is deleted or moved
+  away leaves the Dock like an application that is gone.  Folder tiles are
+  shown with the folder's own name, extension and all.  Cards: Q-B-0149.
+  Test: missing.
+
+### 2.3 Pinned applications and persistence
+
+- **S-DOCK-016** A pinned ("kept in Dock") tile stays when its application
+  quits or dies, not running; the tile of an application that is not pinned
+  exists only while it runs.  A running unpinned application's menu offers
+  "Keep in Dock"; a pinned tile's menu offers "Remove from Dock".  Removing
+  a pinned tile whose application is not running removes it at once; for a
+  running one the tile stays, unpinned, until it quits.  This holds also for
+  an application started through a shell wrapper whose process exit is not
+  reported as a termination.  Cards: Q-B-0160, Q-B-0167.  Test:
+  `Tests/dock_pin_unpin.uitest` (uitest); Shell/t_Dock.m (killed pinned
+  tile stays).
+- **S-DOCK-017** The stored configuration is three defaults: `applications`,
+  a dictionary keyed by position (a decimal string) whose value has the
+  application's `name` and `path`; `folders`, an array of paths; and
+  `folderstacks`, a dictionary keyed by folder path with the stack's `view`
+  and `sort` codes (S-DOCK-045).  An application is saved by both name and
+  path so applications that are not GNUstep applications are restored.  A
+  value that is a bare name string (the oldest format) is still read.  Cards:
+  Q-B-0149.  Test: Shell/t_Dock.m (the saved entry has name and path).
+- **S-DOCK-018** The configuration is saved at once after every change
+  (pin, unpin, reorder, a drop, a removal), never only at quit, so it
+  survives a Dock that is killed.  The save does not write the magnification
+  settings or any key the user did not change in Workspace; the obsolete key
+  `dockmagnifiedsize` is not read.  Cards: Q-B-0143, Q-B-0137, Q-B-0208.
+  Test: Shell/t_Dock.m (new order on disk right after a drag; magnifying and
+  leaving write nothing), Misc/t_Settings.m (a value written by another tool
+  survives).
+- **S-DOCK-019** Restoring.  Entries are read in position order.  An entry
+  whose path is missing is looked up by name; an entry that still finds no
+  application is dropped, and the stored list is rewritten without the dropped
+  entries (the key is removed when nothing is left).  A tile is created only
+  for something that really is an application.  The Workspace tile and the
+  Trash tile are not stored.  Cards: Q-B-0149.  Test: missing.
+- **S-DOCK-020** A dead pinned tile (its application is not running) is drawn
+  without a running dot.  A click launches it again, after the Dock has made
+  sure the application is not still alive under another process (after a
+  re-exec under sudo, or a restart of Workspace), in which case the click
+  activates it.  Cards: Q-B-0167, Q-B-0160.  Test: Shell/t_Dock.m (click
+  launches it again, one process).
+
+### 2.4 Running and launching
+
+- **S-DOCK-021** An application tile has one launch state: idle, launching or
+  running.  A launch request moves idle to launching, leaves launching as it
+  is, and leaves running as it is (the application is only activated).  The
+  application's did-launch notice and the sight of an on-screen window of the
+  application each move any state to running.  The end of the process, a
+  failed launch or a termination move any state to idle.  "Launching and
+  running" cannot occur: an application whose launch notice is late or lost
+  stops bouncing when its window appears.  Cards: Q-B-0174, Q-B-0165,
+  Q-B-0166.  Test: missing (old unit: Tests/Dock/t_DockLaunchState.m).
+- **S-DOCK-022** A launching tile bounces: it hops, pauses about half a second
+  and hops again, until the state changes.  The bounce stops at the first
+  on-screen window of the application, including utility windows and
+  panels, and not only at a launch notice.  The launch process id is
+  recorded only when none is known; a later notice naming another process
+  does not replace it.  Cards: Q-B-0165, Q-B-0166.  Test: missing (old unit:
+  Tests/Dock/t_DockBounceLiveness.m).
+- **S-DOCK-023** A failed launch must not bounce for ever.  A launch can be a
+  launcher or wrapper that exits after starting the program, so liveness is
+  decided by walking the process table: the launched process or any process
+  it started counts, a live child keeps the launch alive, a zombie does not,
+  and a name match uses the 15 characters the kernel keeps and only
+  processes of the same user.  A launch that leaves no process at all is
+  given a short grace period and then checked by the application's name.
+  When the launch is dead an unpinned tile is removed and a pinned tile goes
+  to idle.  Answers are cached for half a second.  Cards: Q-B-0161, Q-B-0048,
+  Q-B-0129, Q-B-0167.  Test: missing (old unit:
+  Tests/Dock/t_DockBounceLiveness.m).
+- **S-DOCK-024** A process counts as launched by another when it is a direct
+  child or a descendant through any number of intermediate processes, because
+  wrapper scripts put windows two or more levels below the launched pid.
+  The walk is capped at 64 steps and ends at the init process, because a pid
+  can be reused during the walk and close a cycle.  Cards: Q-B-0052.  Test:
+  missing (old unit: Tests/Workspace/t_GWProcessOwnership.m).
+- **S-DOCK-025** A window belongs to an application if its process is that
+  process or one it started.  Without a known process, the window's class
+  (`WM_CLASS` instance or class) must name the application (its bundle name
+  or a class the bundle declares), compared without case, spaces, hyphens or
+  underscores.  A title alone never identifies a window, and a window whose
+  class names another known bundle never belongs to this one.  Windows marked
+  skip-taskbar (tooltips, splash screens, helpers) never identify an
+  application.  The owner of a window is the process that owns it, not the
+  `DISPLAY` found in its environment, because one browser overwrites its
+  environment.  Cards: Q-B-0124, Q-B-0151, Q-B-0252.  Test: missing (old
+  unit: Tests/Dock/t_DockAdoption.m).
+- **S-DOCK-026** A running application shows the running dot under its tile
+  whether or not it has windows: the dot says the process is alive.  Its exit
+  is noticed through the kernel (a pidfd on Linux, exit notes on the BSDs,
+  with a polling fallback), the handler runs on the main thread at most
+  once, never after it is cancelled, and a second watch of the same process
+  replaces the first.  The dot for an application that has no connection
+  to Workspace (a plain X11 program) comes from a window scan instead; no
+  duplicate fallback timers exist for one application.  Cards: Q-B-0164,
+  Q-B-0045, Q-B-0046, Q-B-0159, Q-B-0109, Q-B-0231.  Test: missing (old
+  unit: Tests/Dock/t_GWProcessWatch.m, Tests/Dock/t_DockLaunchState.m;
+  Shell/t_Dock.m notes that the isolated session adopts no X11-only client).
+- **S-DOCK-027** Termination arrives by several paths (the application's
+  connection ending, the process exit, the workspace notice for applications
+  with no connection); each is handled once.  Entries are removed from the
+  list before the run loop runs again and released later, because releasing
+  a proxy talks to a dead peer.  Cards: Q-B-0232.  Test: Shell/t_Dock.m (a
+  killed application is noticed once, other tiles stay).
+- **S-DOCK-028** An application started outside Workspace (a terminal, a
+  launcher) gets a tile.  It is registered by its process id from the notice,
+  not by waiting on its connection; Workspace stays responsive while this
+  happens.  An application with no windows is reported to the window manager
+  as frontmost so the menu bar shows its menu.  Cards: Q-B-0238, Q-B-0252.
+  Test: Shell/t_Dock.m (TextEdit started from outside gets a tile; Workspace
+  stays responsive).
+- **S-DOCK-029** At start-up the Dock adopts applications that were already
+  running.  GNUstep applications come from the launched registry; X11
+  applications are matched to an application bundle by their window class only
+  when the match is unambiguous, and a process that fits no bundle, or
+  several, is left out (guessing would attach the wrong icon).  Adoption runs
+  after the registry, so a restored GNUstep application is not adopted twice.
+  After Workspace restarts or re-executes under sudo, an application whose
+  recorded process is gone is found again by its window class; while its
+  process lives, its windows and those of its children are its own.  Cards:
+  Q-B-0150, Q-B-0163, Q-B-0237, Q-B-0239.  Test: missing (Shell/t_NeedsWTP.m
+  skips: needs an X11 client before start).
+- **S-DOCK-030** Window scans run off the main thread and their result is
+  applied on the main thread, tagged with the launch they began for; a result
+  for a launch that is over is discarded.  One scan round and one X
+  connection serve all tiles; scanning runs only while a tile bounces or a
+  tile needs a scan (every 2 seconds for the regular round, every half
+  second for bouncing tiles).  Cards: Q-B-0131, Q-B-0132, Q-B-0133, Q-B-0134,
+  Q-B-0162.  Test: missing (old unit:
+  Tests/Dock/t_DockLaunchRefreshThread.m, Tests/Dock/t_DockTeardown.m).
+
+### 2.5 Clicking and menus
+
+- **S-DOCK-031** A click on an application tile launches or activates the
+  application: a stopped one starts (bouncing), a running one comes to the
+  front and unhides.  The default `singleclicklaunch` (bool) chooses whether
+  one click is enough or two are needed.  A press that moves is a drag
+  (S-DOCK-036), never a click.  Cards: Q-B-0237.  Test: Shell/t_Dock.m (one
+  click on a dead pinned tile launches it).  Open question 1.
+- **S-DOCK-032** The menu of an application tile has "Show In File Viewer";
+  for a running application "Hide" or "Unhide", "Bring to Front" and "Quit";
+  "Keep in Dock" for a running unpinned application and "Remove from Dock"
+  for a pinned one.  A choice for an application that ended while the menu
+  was open does nothing.  Cards: Q-B-0160.  Test: missing.
+- **S-DOCK-033** The menu of a folder tile has "Open", "Show In File Viewer",
+  "Remove from Dock" and the two stack choices of S-DOCK-045.  Cards: none.
+  Test: missing.
+- **S-DOCK-034** The divider has a menu of the Dock settings: "Position on
+  Screen" with Left, Bottom and Right (the current one checked), "Turn
+  Magnification On" or "Off", and "Dock Preferences...".  A choice is applied
+  through the same settings path as Workspace Preferences, so the menu, the
+  preferences panel and the Dock cannot disagree, and the preferences panel
+  that is open follows (S-CORE-105).  The check marks come from the settings,
+  not from validation.  Cards: Q-B-0179, Q-C-0237.  Test: missing (old unit:
+  Tests/Dock/t_DockSeparatorMenu.m).
+- **S-DOCK-035** A context menu of the Dock opens beside the bar, towards the
+  middle of the screen and clear of the pointer, not at the pointer: against
+  the screen edge the Dock sits on, the menu would be pushed back over the
+  pointer and a short click would choose the item under it.  Cards:
+  Q-B-0142.  Test: missing (old unit: Tests/Dock/t_DockSeparatorMenu.m).
+
+### 2.6 Drag and drop
+
+- **S-DOCK-036** A tile can be dragged along the Dock to reorder it.  A drag
+  stays in the tile's section (applications among applications, folders among
+  folders), a gap opens where it would land, the tile keeps its place drawn
+  until the drop is decided, and the new order is saved at once.  The
+  Workspace and Trash tiles cannot be dragged.  Cards: Q-B-0143, Q-B-0197.
+  Test: Shell/t_Dock.m (drag the first kept application behind the last; the
+  order is on disk right after the drag).
+- **S-DOCK-037** An item never leaves the Dock by being dragged.  Wherever
+  the drag ends (on the Dock, on the desktop, on the Trash, on a window, on
+  nothing, however far out) the tile stays where the Dock has it; "Remove
+  from Dock" in its menu is the only way out, so a drag that slips over the
+  edge never costs the user an item.  Decision (the old app, kept): this
+  differs from Finder, which removes a tile dropped outside the Dock.  Cards:
+  Q-B-0143, Q-B-0197.  Test: missing in Contract (old unit:
+  Tests/Dock/t_DockDragRemoval.m).
+- **S-DOCK-038** An application dropped from a window or a folder is kept in
+  the Dock after the application tile under the pointer, or last when the
+  pointer is past them; a copy of the same application reached by another
+  path (domain copy, symlink) is matched by name and produces no duplicate.
+  Several dropped applications are all kept.  The configuration is saved at
+  once.  Cards: none.  Test: missing.
+- **S-DOCK-039** Folders dropped on the Dock from outside it are kept as
+  folder tiles when the pointer is between icons (a gap opens) and only
+  folders qualify, never files.  Among the applications they can be kept only
+  at the start of the folder section.  A folder already in the Dock moves to
+  the place it is dropped.  The middle of a folder tile takes the items into
+  that folder (S-DOCK-041) and the middle of the Trash discards them
+  (S-DOCK-040); between icons nothing opens.  Cards: none.  Test: missing.
+- **S-DOCK-040** The Trash tile takes dropped items: they are recycled by the
+  same operation as "Move to Trash" but without the flight animation (the
+  dragged icons were already carried there).  The Trash refuses items that
+  are already in it, items that cannot be removed from their folder and a
+  folder the user may not change (an alert says so).  When the drag holds
+  only mount points the tile shows its Eject icon and the drop ejects the
+  volumes; the root is refused.  A drop ends the drag and leaves nothing
+  open; a spring-opened item is closed before the drop is handled.  Cards:
+  Q-B-0197, Q-B-0101.  Test: Shell/t_Opening.m (an item dropped on the Trash
+  tile is trashed).
+- **S-DOCK-041** Items dropped on a folder tile go into that folder, unless
+  they are already there, the folder is one of them, or the folder is inside
+  one of them, or the folder is not writable.  A move is the default when the
+  source folder is writable and a copy when it is not; the copy and link modifiers do as in folder windows; items dragged out of the Trash are put out.  Cards:
+  Q-A-0146.  Test: missing.
+- **S-DOCK-042** Plain files, and packages that are not applications, dropped
+  on an application tile are opened with that application.  Folders and
+  applications are refused by an application tile.  A file that the
+  application cannot open shows the cannot-open alert.  Cards: Q-A-0279.
+  Test: missing.
+- **S-DOCK-043** A file drag that rests on a tile springs it open after the
+  spring-loading delay: a running application comes to the front, the
+  Workspace tile opens the root disk, a folder opens.  While the tile flashes
+  before opening, the flash owns the highlight and drag updates are
+  suspended so the two do not fight.  The drag keeps working while the
+  window opens.  Cards: Q-B-0157.  Test: missing.
+- **S-DOCK-044** A newly added tile grows in: its cell opens from nothing
+  over 0.3 seconds with a fast start and a gentle end, the items beside it
+  slide apart instead of jumping, and the Dock window takes its whole new
+  size at once while the bar inside grows, so the tiles already there do not
+  move on the screen.  Cards: Q-B-0170.  Test: missing (old unit:
+  Tests/Dock/t_DockInsertion.m).
+
+### 2.7 Stacks
+
+- **S-DOCK-045** A click on a folder tile shows its stack, a click on the
+  tile of the stack that is open closes it, and the second click of a double
+  click is ignored (waiting for the double click would make the stack late).
+  The view is one of Automatic (0), Fan (1), Grid (2), List (3), stored per
+  folder as `view` in `folderstacks`; Automatic is a fan for up to 12 items on
+  a Dock at the bottom and a grid otherwise; a fan needs a Dock at the
+  bottom (beside a Dock on a side it would run off the screen) and a fan shows at most 15 items (more would reach far up the screen; the rest are in the folder, one click away).  The sort is Name (0), Date
+  Added (1), Date Modified (2), Kind (3), stored as `sort`; both are chosen
+  in the folder tile's menu ("View Content as", "Sort Content by").  Cards:
+  Q-B-0168, Q-B-0189.  Test: missing (Misc/t_NeedsWTP.m skips Q-B-0189).
+- **S-DOCK-046** Items in a stack are ordered by the same rule as a folder
+  window (numbers by value, case ignored), not by the code point order of
+  the C locale.  An item opens with a click and can be dragged out of the
+  stack; "Open in Workspace" opens the folder itself.  The list view is a
+  menu of at most 60 items (a menu longer than the screen cannot scroll);
+  folders in it are submenus filled when they open.  The scroller of a grid
+  or fan is always visible, not auto-hiding.  Cards: Q-B-0189, Q-B-0187,
+  Q-B-0190, Q-B-0191.  Test: missing (Misc/t_NeedsWTP.m skips Q-B-0189 and
+  Q-B-0190).
+- **S-DOCK-047** A stack is put away by: a press anywhere but in it (the
+  press is not passed on, so it does not reopen the stack on release), the
+  Escape key, a press on the desktop, a click on its tile, or its tile going
+  away.  The stack is not always the key window, so dismissal is learned from
+  the events its window passes on and not from loss of the keyboard.  The
+  stack holds the pointer until its menu is done, so a click elsewhere
+  reaches Workspace even when the window manager does not activate the
+  application; when its menu goes away the stack is unregistered so the next
+  click is not counted as a put-away.  A submenu is attached to its item only
+  after the item is in the list, because adding an item changes its action.
+  Cards: Q-B-0186, Q-B-0188, Q-B-0191.  Test: missing.
+
+### 2.8 Magnification and style
+
+- **S-DOCK-048** The settings are `dockmagnification` (bool, default true)
+  and `docklargesize` (real, default 96): the size, in the same units as the
+  tile's own size (48 at rest), that the tile under the pointer is drawn at.
+  Values up to 128 are used; a value at or below the resting size means no
+  magnification.  Both can be set by hand with the `defaults` tool and are
+  followed while Workspace runs; with magnification off the Dock does not
+  watch the pointer.  Neither is written back at quit or together with an
+  unrelated key.  Cards: Q-B-0137, Q-B-0208.  Test: Shell/t_Dock.m (magnifying
+  and leaving write no settings), Misc/t_Settings.m.
+- **S-DOCK-049** The effect.  The tile under the pointer grows to the large
+  size; tiles up to about three tiles away to either side grow less and less
+  smoothly (a sinusoidal falloff); tiles beyond are only moved away to make
+  room; neighbours always share an edge, so there are no gaps and no overlaps
+  at any pointer position, and the bar grows by twice the spread.  A growing
+  tile is drawn at its enlarged cell and is not clipped.  Cards: Q-B-0145,
+  Q-B-0147.  Test: Shell/t_Dock.m (pointing at the Dock magnifies the tiles
+  and they return to the same layout; old unit:
+  Tests/Dock/t_DockMagnification.m).  Open question 3.
+- **S-DOCK-050** The effect fits the room beside the bar.  The effect region
+  is narrowed first, so the tile under the pointer keeps its size; the icons
+  are drawn smaller only when even the narrowest region would push the bar
+  past the screen edge.  A pointer past the end of the bar is taken as at
+  the end it is coming for, so that end stays put and the Dock spreads the
+  other way, and the icons do not walk off as the pointer nears.  Cards:
+  Q-B-0148.  Test: missing (old unit: Tests/Dock/t_DockMagnification.m).
+- **S-DOCK-051** The effect eases up over about 0.2 seconds as the pointer
+  comes onto the Dock and back down after it leaves.  The window keeps the
+  room it needs from before the effect is visible until a moment after it is
+  gone, and keeps the same size while magnification is on; it is not resized
+  with the pointer, because the window manager moves a resized window after
+  Workspace has drawn, which flickers.  The tiles stay inside the window.
+  Cards: Q-B-0135, Q-B-0136.  Test: Shell/t_Dock.m (the window keeps its
+  frame while the tiles grow).
+- **S-DOCK-052** The pointer is read once per frame while it is near the Dock
+  and far less often when it is far away (a speed bound of about 1000 pixels
+  per second decides), because each read is a round trip to the X server.  It
+  is read also while a menu, a drag or a modal alert of Workspace is running,
+  so a Dock left half grown is brought back.  Cards: Q-B-0128, Q-B-0138,
+  Q-B-0139.  Test: missing (old unit: Tests/Dock/t_DockMagnification.m).
+- **S-DOCK-053** The style is `dockstyle`: 0 Classic (default), 1 Modern, 2
+  3D.  An unknown value is Classic, so a value written by a later version
+  never leaves the Dock unstyled.  Classic is a flat, opaque bar; Modern is a
+  light frosted translucent panel at the screen edge; 3D at the bottom is a
+  glass shelf seen from above that the icons appear to stand on (with a
+  reflection under each icon), and at a side a dark translucent panel.  The
+  style is applied before the layout is computed, and a style change
+  redraws every tile's highlight at once.  Classic is not opaque while it
+  holds room for magnification; only the bar is drawn.  Cards: Q-B-0130,
+  Q-B-0144, Q-B-0141.  Test: missing (old unit: Tests/Dock/t_DockStyle.m).
+- **S-DOCK-054** Art fills a fixed fraction of the tile with its larger side
+  and is never drawn smaller than that; it stands on the shelf line and a
+  magnified icon grows up and sideways.  A tilted art uses its bounding box,
+  and the geometry does not depend on the image's size.  Border lines are
+  drawn half a device pixel inside their rectangle so a one-pixel line covers
+  exactly one pixel row at every scale, and a corner radius is at most half
+  the shorter side.  Cards: Q-B-0193, Q-B-0194, Q-B-0154, Q-B-0155.  Test:
+  missing (old unit: Tests/Dock/t_DockStyleGeometry.m).
+- **S-DOCK-055** A tile's icon is a fresh image of the size it is drawn at, in
+  device pixels, rounded up to a step while magnifying so it is not made anew
+  for every frame.  Images load a moment after the tiles exist; the Dock is
+  not shown before the tiles' images are ready (S-DOCK-063).  A link's icon is
+  its target's icon with the link arrow drawn over it by the Dock.  Cards:
+  Q-B-0155.  Test: missing.
+
+### 2.9 Labels
+
+- **S-DOCK-056** A tile's name is shown in a label, not a native tooltip: a
+  rounded box with a small arrow pointing at the tile, on the side that
+  faces the middle of the screen and kept on the screen.  It appears 0.35
+  seconds after the pointer rests, so sweeping across the Dock flashes no
+  labels, moves at once to the next tile, follows a magnified tile even while
+  the pointer stands still, and goes away when a drag or a menu begins.  The
+  label window has a clear border of 4 pixels (the window manager draws no
+  shadow for transparent edges), is never key or main, and its frame is in
+  pixels.  Cards: Q-B-0171, Q-B-0172, Q-B-0173.  Test: missing (old unit:
+  Tests/Dock/t_DockLabelPlacement.m).
+
+### 2.10 Badges, progress and urgency
+
+- **S-DOCK-057** An application changes its own tile through a Distributed
+  Objects service registered as `DockIcon` on the default connection.  The
+  operations are: set the badge count, show or hide the count, set the
+  progress value, show or hide the progress, set urgent, and clear all.  The
+  Dock identifies the caller by the connection's process id, so an
+  application can change only its own tile and registers nothing.  Calls are
+  one-way, so a caller never waits for a reply.  The service answers also
+  while menus or modal panels are open.  An application name that is empty
+  falls back to the bundle name, and to the process name for a sudo re-exec
+  with no bundle.  Progress from a client that died mid-operation is cleared.
+  Cards: Q-B-0180, Q-B-0181, Q-B-0182, Q-B-0183, Q-B-0185.  Test: missing (old
+  unit: Tests/Dock/t_DockServiceConnection.m).
+- **S-DOCK-058** The same properties come over the session bus for legacy
+  applications that speak the Unity launcher protocol: service and interface
+  `com.canonical.Unity.LauncherEntry`, object path
+  `/com/canonical/unity/launcherentry`, method `Update(app_id, properties)`.
+  The `app_id` is `application://<Name>.desktop` or just `<Name>`; the prefix
+  and the suffix are stripped before it is matched with a tile.  Properties
+  are optional and only those present apply: `count` (int64, below 0 treated
+  as 0), `count-visible`, `progress` (double clamped to -1..1, -1 means
+  indeterminate), `progress-visible`, `urgent`.  The transport exists when
+  the build has DBus support.  Cards: Q-B-0169.  Test: missing.
+- **S-DOCK-059** Drawing.  A count badge is a red pill at the tile's top right
+  with a white bold count, a circle for one digit, wider for more, capped at
+  "99+".  Progress is a thin bar along the tile's lower edge: a dark track
+  with a green fill to the value, track only when indeterminate.  Urgent is
+  an orange glow behind the tile.  The label colour of the tile's item is a
+  dot drawn last, on top.  The running dot is centred under the tile, not under the part being redrawn.  Cards: Q-B-0169.  Test:
+  missing.
+
+### 2.11 Miniatures of minimized windows
+
+- **S-DOCK-060** Minimized windows can be shown as live miniature tiles.
+  `GWDockLiveMiniatures` (bool, default true) turns it off;
+  `GWDockLiveMiniatureLimit` (integer, default 8) is the most shown at once.
+  The window manager lists the windows being minimized or shown; the Dock
+  keeps a tile for each in the order they came, those already shown keeping
+  their places.  A window beyond the limit gets no tile and minimizes into
+  its application's icon as every minimized window did before; it stays out
+  while it is listed, because a tile made later would show nothing.  Cards:
+  Q-B-0178.  Test: missing (old unit: Tests/Dock/t_DockMiniatures.m).
+- **S-DOCK-061** The Dock answers the window manager's protocol for each
+  listed window, and the window manager paints the live content at the
+  tile's rectangle, following the magnification.  The rectangle is written
+  only when it changes, and the answer goes out after the rectangle, so the
+  window manager never sees a window answered while holding the application
+  icon's rectangle.  The watcher uses its own X connection (the backend reads
+  all events on its own and root property changes need a separate display)
+  and wakes on the connection's socket, with no polling timer.  Cards:
+  Q-B-0175, Q-B-0176, Q-B-0177.  Test: missing (old unit:
+  Tests/Dock/t_DockMiniatures.m, Tests/Dock/t_DockPoll.m).
+
+### 2.12 Start-up
+
+- **S-DOCK-062** The Dock appears once, with all its items: the saved tiles,
+  the adopted running applications and the Workspace and Trash tiles.  It
+  waits for the sources of running applications (the registry and the X
+  window scan, which runs off the main thread) only up to a bounded time, and
+  a user's switch of "Show Dock" in that time ends the wait.  Cards:
+  Q-B-0192, Q-B-0205, Q-B-0110, Q-B-0239.  Test: missing (old unit:
+  Tests/Dock/t_DockStartup.m).
+- **S-DOCK-063** The tiles' images are ready when the Dock is first shown, so
+  the bar does not appear with empty places that fill a few frames later.
+  Cards: none.  Test: missing.
+
+### 2.13 Design notes (Dock)
+
+Designed away in the new architecture:
+
+- Q-B-0174, Q-B-0166, Q-B-0129: the launch state is one value of an explicit
+  state machine, set only through its four events; there is no pair of flags.
+- Q-B-0131, Q-B-0132, Q-B-0133, Q-B-0134, Q-B-0162: no per-icon threads or
+  timers; one scan service on one worker with one connection, started on
+  demand and stopped by cancelling that worker only.
+- Q-B-0045, Q-B-0046, Q-B-0159: process exit watching is a Platform service
+  with explicit states Watching, Exited, Cancelled; tiles hold no handler that
+  retains them.
+- Q-B-0109, Q-B-0231: window scans give the running dot for plain X11
+  applications; there are no per-path fallback timers.
+- Q-B-0179, Q-B-0204, Q-B-0208, Q-C-0237: the divider menu, the preferences
+  panel and the Dock read one settings object; a change posts one notice
+  after the last key is written.
+- Q-B-0157, Q-B-0158: the drag and spring-load machinery is the item
+  collection controller's; the Dock only supplies drop targets.
+- Q-B-0189: stacks use the FolderModel's order, not a second sort.
+- Q-B-0155, Q-B-0154: the art box and the reflection are computed by one tile
+  renderer and cached in it.
+
+Kept as isolated Platform workarounds (not designed away):
+
+- Q-B-0195, Q-B-0196, Q-B-0198, Q-B-0140: the dock type, the level reset
+  after order-front, the strut writes and the input shape are the X11 window
+  manager's reality.
+- Q-B-0135, Q-B-0136: the window keeps its magnification room all the time
+  because resizing it per frame flickers (window manager).
+- Q-B-0139, Q-B-0138: the pointer is read from the X server on a timer in
+  every run loop mode, because no event reports it.
+- Q-B-0172: a 4 pixel clear border on the label window.
+- Q-B-0141: fills copy their alpha into the window, so lines over the glass
+  are drawn blended.
+- Q-B-0133, Q-B-0156, Q-B-0158, Q-B-0153, Q-A-0328: GNUstep toolkit
+  workarounds (a dummy run loop source for a waiting thread, a gradient
+  instead of a stretched bitmap, an explicit display flush in the drag loop,
+  the dock tile method that is implemented but undeclared).
+- Q-B-0187, Q-B-0190, Q-B-0191: Menu and scroller behaviour in stacks.
+- Q-B-0181: the service transport on Linux and the BSDs.
+
+---
+
+## 3. Cards covered and left out
+
+Covered (cited above): Q-A-0146, 0165, 0170, 0172, 0178, 0196, 0279, 0305,
+0328; Q-B-0018, 0045, 0046, 0048, 0052, 0061, 0079, 0089, 0098, 0099, 0101,
+0107, 0109, 0110, 0111, 0120, 0124, 0128, 0129, 0130, 0131, 0132, 0133,
+0134, 0135, 0136, 0137, 0138, 0139, 0140, 0141, 0142, 0143, 0144, 0145,
+0146, 0147, 0148, 0149, 0150, 0151, 0153, 0154, 0155, 0156, 0157, 0158,
+0159, 0160, 0161, 0162, 0163, 0164, 0165, 0166, 0167, 0168, 0169, 0170,
+0171, 0172, 0173, 0174, 0175, 0176, 0177, 0178, 0179, 0180, 0181, 0182,
+0183, 0184, 0185, 0186, 0187, 0188, 0189, 0190, 0191, 0192, 0193, 0194,
+0195, 0196, 0197, 0198, 0199, 0200, 0201, 0202, 0203, 0204, 0205, 0206,
+0207, 0208, 0209, 0210, 0211, 0212, 0213, 0214, 0215, 0216, 0217, 0218,
+0219, 0220, 0231, 0232, 0237, 0238, 0239, 0252; Q-C-0040, 0207, 0225, 0227,
+0237.
+
+Left out here because another spec owns them: Q-A-0100, 0111, 0125, 0126
+(Trash semantics and put-back, the Operations spec); Q-A-0216, Q-B-0103,
+0247, 0248 (Trash flight animations, viewer windows and opening specs);
+Q-B-0001 to 0008, 0236 (AVFS, data-trash dialog); Q-B-0021, 0043, 0044
+(Info window, open animation); Q-B-0026, 0104 (file-manager bus and external
+trash requests, Services spec); Q-B-0032 (Command key is Alt, Platform); Q-B-0152 (a licence note, no behaviour);
+Q-B-0054, 0055, 0062 to 0066, 0106, 0227 (mount helpers, disk images and
+mount bookkeeping, Volumes spec; the observable desktop results are in
+S-DESK-016, S-DESK-017 and S-DESK-041 to S-DESK-044); Q-B-0060, 0068, 0114 to
+0116 (application registry and URL opening); Q-B-0123, 0249 (window geometry
+for animations, Platform); Q-B-0243, 0244, 0246 (opening, smart folders,
+Cycle Windows, Views); Q-B-0262 (single instance, Services); Q-C-0067, 0115
+(sidebar, Views); Q-C-0161 (duplicate of Q-B-0222); Q-A-0293, Q-C-0190,
+0206, 0241 (thumbnails, ISO write, Look Inside).
+
+## 4. Decided and open questions
+
+Decided (carried from the old app and the contract tests; 2026-12-16 unless
+stated):
+
+- The Dock is a window of the Workspace application, not a process of its
+  own; it runs also when the desktop is disabled by `no_desktop`.
+- The Desktop shows no Trash icon; the Trash is the Dock's last tile.
+- An item leaves the Dock only through "Remove from Dock", never by a drag
+  (S-DOCK-037).  This keeps the old, tested behaviour and differs from
+  Finder.
+- The stored `dockposition` values (0 left, 1 right, 2 bottom) and the
+  `dockstyle` values (0 Classic, 1 Modern, 2 3D) are permanent
+  (S-DOCK-003, S-DOCK-053).
+- The three Dock configuration keys, `applications`, `folders` and
+  `folderstacks`, are saved after every change (S-DOCK-017, S-DOCK-018).
+- Pointer, strut and window-type behaviour follows EWMH exactly as the old
+  app's tests pin it (S-DOCK-001, S-DOCK-004).
+
+- A Dock tile launches with one click, as Finder's Dock does and the
+  contract test expects; `singleclicklaunch` absent reads as true and the key
+  stays as the opt-out for two clicks (S-DOCK-031).
+- The desktop grid keeps the measured margins: 26 points at the sides, 12 at
+  the top, 8 at the bottom, unless the IconLayout metrics define them.
+- The magnification curve is derived from the public text of the expired
+  patent (Q-B-0147) and the observable description of S-DOCK-049 and
+  S-DOCK-050; implementers never see the old formulas.
+
+Open:
+
+1. Hiding: should a hidden Dock (`hidedock`) offer an auto-hide that shows it
+   again at the screen edge?  The old app only hides it completely.
+2. Many rules here wait for WTP calls (the desktop's items and their
+   positions, a drop at a point, the Dock's tile list with badge and
+   progress, stack windows, label window); they are tested once WTP has them
+   (`Tests/Contract/Shell/WTP-NEEDS.md`).
