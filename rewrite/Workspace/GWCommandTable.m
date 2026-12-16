@@ -76,6 +76,7 @@
     { @"File", @"Look Inside", @"y", cmd, "lookInside:", 0 },
     { @"File", @"Find", @"f", cmd, "find:", 0 },
     { @"File", @"Eject", @"e", cmd, "eject:", 0 },
+    { @"File", @"Write Image to Disk...", @"", 0, "writeImageToDisk:", 0 },
     { @"File > Label", @"None", @"", 0, "setLabel:", GWLabelNone },
     { @"File > Label", @"Gray", @"", 0, "setLabel:", GWLabelGray },
     { @"File > Label", @"Green", @"", 0, "setLabel:", GWLabelGreen },
@@ -130,6 +131,7 @@
     { @"Go", @"Network", @"k", cmd | shift, "goToNetwork:", 0 },
     { @"Go", @"-", @"", 0, NULL, 0 },
     { @"Go", @"Go to Folder...", @"G", cmd | shift, "goToFolder:", 0 },
+    { @"Go", @"Connect to Server...", @"k", cmd, "connectToServer:", 0 },
     /* The folders themselves are filled in each time the submenu opens. */
     { @"Go > Recent Folders", @"Clear Menu", @"", 0, "clearRecentFolders:", 0 },
     { @"Window", @"Cycle Through Windows", @"`", cmd, "cycleWindows:", 0 },

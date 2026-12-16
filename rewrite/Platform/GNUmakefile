@@ -43,6 +43,14 @@ GWPlatform_OBJC_FILES += GWShellPaths.m
 GWPlatform_HEADER_FILES += GWDockIcon.h
 GWPlatform_OBJC_FILES += GWDockIcon.m
 
+# Network browsing and mounting, and writing disk images to disks (T-030).
+# NBNSProbe.m and WSDiscoveryProbe.m are reused (rewrite/REUSE.txt); their
+# headers and GWImageCopy.c stay private to the framework and the helper.
+GWPlatform_HEADER_FILES += GWNetwork.h GWImageWrite.h GWImageCopy.h ISOWriteState.h
+GWPlatform_OBJC_FILES += GWNetwork.m GWNetworkMounter.m GWNetworkBrowser.m NBNSProbe.m \
+	WSDiscoveryProbe.m GWImageWrite.m
+GWPlatform_C_FILES += GWImageCopy.c
+
 # X11 and the session bus are found with pkg-config where it knows them
 # (the BSDs keep X11 outside the default search paths).  Without X11 the
 # window server answers "none" everywhere (S-PLAT-801), and without the bus

@@ -9,6 +9,7 @@
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
 #import "GWLookInsidePanel.h"
+#import "GWNetworkCommands.h"
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
 #import "GWRecentFolders.h"
@@ -80,6 +81,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [[GWOperations sharedOperations] startRequestService];
   /* The file manager bus service and the volume watch (T-027). */
   [GWShellServices startForOwner:self];
+  /* Fills the Network folder (S-NET-002). */
+  [self startNetworkBrowsing];
 
   if ([[[NSProcessInfo processInfo] arguments] containsObject:@"-d"]) {
     _server = [[GWTestProtocolServer alloc] initWithDelegate:self];
@@ -414,6 +417,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
          sel_isEqual(action, @selector(goToDesktop:)) ||
          sel_isEqual(action, @selector(goToNetwork:)) ||
          sel_isEqual(action, @selector(goToFolder:)) ||
+         sel_isEqual(action, @selector(connectToServer:)) ||
+         sel_isEqual(action, @selector(writeImageToDisk:)) ||
          sel_isEqual(action, @selector(undoFileOperation:)) ||
          sel_isEqual(action, @selector(redoFileOperation:)) ||
          sel_isEqual(action, @selector(emptyTrash:)) ||
@@ -466,6 +471,9 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   if (sel_isEqual(action, @selector(lookInside:))) {
     return [[GWLookInsidePanel sharedPreviewPanel]
         canToggleForCollection:[[self commandTarget] collection]];
+  }
+  if (sel_isEqual(action, @selector(writeImageToDisk:))) {
+    return [self canWriteImageToDisk];
   }
   if ([self isApplicationCommand:action] || sel_isEqual(action, @selector(terminate:))) {
     return YES;

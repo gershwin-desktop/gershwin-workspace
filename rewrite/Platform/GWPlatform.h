@@ -15,3 +15,5 @@
 #import "GWVolumes.h"
 #import "GWWindowServer.h"
 #import "GWDockIcon.h"
+#import "GWNetwork.h"
+#import "GWImageWrite.h"

@@ -1,0 +1,369 @@
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<!-- Copyright (c) 2026 Simon Peter -->
+
+# Behaviour spec: network browsing and writing disk images
+
+Status: draft 1 for review by the planner, 2026-12-16 (task T-030).  Written
+clean room (PLAN section 3) from the quirk cards of the areas Network,
+ISOWrite and Volumes and from public documentation: DNS-SD and the Avahi
+client, RFC 1001/1002 (NetBIOS name service), WS-Discovery 2005/04 and the
+Devices Profile, gio(1), sshfs(1), ssh_config(5), sudo(8), the block device
+pages of the Linux, FreeBSD and OpenBSD manuals.  Prose only.
+
+Scope:
+
+1. Network: the services found on the local network and how sources are
+   merged, the Network window, Go > Network and Go > Connect to Server,
+   mounting and unmounting shares, credentials, failures.
+2. Image writing: which images and devices qualify, the erase
+   confirmation, the privileged write, progress and Stop, verification.
+
+Volumes in general (the mount table, unmount routes, the removal record)
+are S-PLAT-601 to S-PLAT-612 in Operations.md; the rules here only add to
+them.
+
+Conventions.  Rule ids are S-NET-NNN and S-ISO-NNN; the hundreds digit
+names the sub-area.  Each rule ends with its cards and its test.  Tests are
+paths below `Tests/Contract/`, or white-box paths below `rewrite/Tests/`
+where named; "Test: missing" means neither exists.  "Decision" marks a
+choice taken here that departs from the old application.  "Gap" marks a
+rule that the rewrite does not implement yet, with the reason.
+
+---
+
+# Part 1. Network
+
+Purpose.  The Network window lists the servers found on the local network.
+Opening one connects to it and shows its share as a folder.  Connect to
+Server does the same for a server typed by address.  The user never waits
+for discovery: the window opens at once and fills as servers are found.
+
+## 1.1 Discovery (0xx)
+
+- **S-NET-001** Discovery runs on a thread of its own with its own run loop.
+  The run loop is kept alive by a port source of its own, so it does not
+  return at once when no timer is scheduled.  Browser callbacks arrive on
+  that thread; what the user sees is handed to the main thread, also while
+  a modal panel runs.  No call made for discovery ever runs on the main
+  thread.  Cards: Q-C-0217, Q-C-0235.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m` for the merge it feeds).
+- **S-NET-002** Discovery starts a few seconds (3) after launch, so the
+  windows of the session are restored first.  Hosts remembered from the last
+  session are shown first, but only those that still answer at their
+  address (a connection to the service's port within one second); then the
+  first probe round runs.  Cards: Q-C-0220, Q-C-0234.  Test:
+  Shell/t_NeedsWTP.m (observing the start needs WTP).
+- **S-NET-003** Three sources are used: DNS-SD (mDNS) for the service types
+  `_smb._tcp`, `_sftp-ssh._tcp`, `_webdav._tcp` and `_webdavs._tcp`;
+  WS-Discovery (a Probe for `wsdp:Device` sent to 239.255.255.250 port 3702
+  from that port when free, ProbeMatches of type Computer kept, the host
+  name taken from the metadata exchange); and the NetBIOS name service (a
+  broadcast name query for the wildcard name, then a node status query to
+  each answering host).  The last two find SMB servers that never announce
+  over mDNS, which many do not.  Cards: Q-C-0215, Q-C-0219, Q-C-0236.  Test:
+  missing (white-box `rewrite/Tests/Platform/t_Network.m`: the wire
+  formats).
+- **S-NET-004** DNS-SD is used only when the base library was built with a
+  browser backend, and only once its daemon listens on its socket (for
+  Avahi `/run/avahi-daemon/socket` or `/var/run/avahi-daemon/socket`), since
+  the Avahi backend aborts the whole process when it browses without its
+  daemon.  The check is repeated before every round, so a daemon started
+  later is used.  The WS-Discovery and NetBIOS rounds need neither and run
+  regardless.  Cards: Q-C-0218, Q-C-0219, Q-C-0116.  Test:
+  Viewers/t_Browsing.m (Go > Network works with no daemon in the session).
+- **S-NET-005** SMB probe rounds: the first a few seconds after start, then
+  every five minutes, so hosts that went away disappear on a network where
+  nothing else would trigger a round.  A service announced over mDNS asks for
+  an extra round, because hosts that never announce show up only then.
+  Requests for a round are coalesced (one pending at most) and rounds start
+  at least 45 seconds apart; a request never blocks its caller.  Cards:
+  Q-C-0222, Q-C-0234.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`: the round planner).
+- **S-NET-006** A multicast datagram leaves through one interface only, so
+  the WS-Discovery probe is sent once for each local IPv4 address; a probe
+  is repeated four times 0.3 s apart (UDP loses datagrams and answers come
+  after a random delay).  Connections of the metadata exchange are
+  non-blocking with a hard timeout, so a host that does not answer cannot
+  stall a round.  Cards: Q-C-0216, Q-C-0235.  Test: missing (manual, needs
+  two interfaces).
+- **S-NET-007** Merging.  The sources describe one server in different
+  words, so a server is one host: two findings are the same host when they
+  share an IPv4 address, or when their names match ignoring case, a
+  trailing dot and a `.local` suffix (NetBIOS names are case-insensitive and
+  the same machine has an mDNS name in another spelling).  The name shown is
+  the mDNS instance name when there is one, else the WS-Discovery name, else
+  the NetBIOS name, else the address.  A host lists each kind of service it
+  offers once.  Cards: Q-C-0221.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-008** The local machine is never listed: a finding whose address is
+  one of this machine's IPv4 addresses, or whose name is this machine's name,
+  is dropped as soon as it is resolved.  Cards: Q-C-0216, Q-C-0223.  Test:
+  missing (white-box `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-009** A host found only by the SMB rounds leaves the list when a
+  round no longer finds it; a host announced over mDNS leaves when its
+  announcement is withdrawn.  A host found by both stays while either finds
+  it.  Cards: Q-C-0234.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`).
+
+## 1.2 The Network window (1xx)
+
+- **S-NET-101** Go > Network (Shift-Command-K) opens a folder window titled
+  "Network" on a folder that holds one entry per host.  The folder is the
+  application's own (in its per-user temporary folder), so it is an ordinary
+  folder to every view: icons, list and columns all show it, and entries
+  appear and go through the folder model as hosts come and go.  With no
+  discovery running it is simply empty, and it never blocks.  Cards:
+  Q-C-0116.  Test: Viewers/t_Browsing.m (Q-C-0116).
+- **S-NET-102** An entry is named after the host (a slash in the name becomes
+  a hyphen; not a colon, which GNUstep takes for a drive letter at the start
+  of a name) and records the host's services as links.  An entry is rewritten
+  only when what it records changed, so the window does not flicker on every
+  round.  Cards: none.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-103** Opening an entry connects instead of opening a file: only the
+  Network folder's direct children are entries; anything deeper (a folder
+  inside a mounted share, a file there that looks like an entry) is handled
+  as an ordinary item.  Cards: Q-B-0242, Q-C-0145.  Test: Viewers/t_NeedsWTP.m
+  (Q-C-0145).
+- **S-NET-104** A host with several services connects with the first of SMB,
+  SFTP, WebDAV over TLS, WebDAV.  Decision: Finder asks nothing here either;
+  the other services stay reachable through Connect to Server.  Cards: none.
+  Test: missing (white-box `rewrite/Tests/Platform/t_Network.m`).
+
+## 1.3 Connect to Server (2xx)
+
+- **S-NET-201** Go > Connect to Server... (Command-K) opens a panel with the
+  server address, a menu of recent servers (the last ten connected, newest
+  first) and the buttons Cancel and Connect.  Return connects, Escape
+  cancels.  Cards: none.  Test: missing.
+- **S-NET-202** Addresses: `smb://` (and `cifs://`), `sftp://` (and
+  `ssh://`), `dav://` or `http://` for WebDAV, `davs://` or `https://` for
+  WebDAV over TLS.  An address without a scheme is SMB.  A user name may be
+  given as `name@host`, a port after a colon, a share or folder after the
+  host.  A password in the address is refused (it would be stored with the
+  recent servers): the password is asked for.  Other schemes (`afp`, `ftp`,
+  `nfs`, `vnc`) are refused with a message naming the scheme.  Cards: none.
+  Test: missing (white-box `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-203** A value that would break out of quoting in what is passed on
+  (quotes, a backslash, a comma in an option list, control characters, a
+  leading dash) is refused, never escaped: no mount tool's quoting is relied
+  on.  Cards: Q-C-0229.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-204** An SMB address without a share lists the server's shares (with
+  `smbclient -L` where installed, anonymously first) and asks which one to
+  connect to; without the lister the share is asked for by name.  Cards:
+  none.  Test: missing.
+
+## 1.4 Mounting and unmounting (3xx)
+
+- **S-NET-301** Tools per protocol, each run without a shell, its arguments
+  as separate words: SFTP through `sshfs`; SMB and WebDAV through `gio mount`
+  (gvfs), whose share then appears under its FUSE folder, found with
+  `gio info`.  The mount runs off the main thread; the window opens on the
+  share only after a real mount.  Gap: SMB without gvfs (smbnetfs, or the
+  BSDs' `mount_smbfs`, which needs root) and WebDAV through davfs2 (needs an
+  fstab entry) are not offered; the message names gvfs as the missing
+  program.  Cards: Q-B-0062, Q-B-0223.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`: the commands).
+- **S-NET-302** sshfs mounts go to a folder named after the server and the
+  path, under `Volumes` in the application's per-user temporary folder,
+  created on demand.  A folder name in use gets a number.  Cards: none.
+  Test: missing (white-box `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-303** The SMB server is named by its IPv4 address when discovery
+  knows it, since NetBIOS and `.local` names do not resolve on every
+  network; likewise sshfs is given the address of a `.local` host on the
+  BSDs (whose resolvers may not do mDNS), with the host name kept as the
+  host key alias so the key check still uses the name.  Cards: Q-C-0228,
+  Q-C-0232.  Test: missing (white-box `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-304** A server already mounted (from an earlier session, or after
+  a crash) is found in the mount table and reused rather than mounted twice;
+  a mount found but not answering within three seconds is unmounted first.
+  Cards: Q-C-0224, Q-B-0061.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-305** Unmounting a share follows S-PLAT-606 and S-PLAT-608: it is a
+  user unmount (no removal alert), the viewers showing it close, a FUSE
+  share is unmounted as the user, a gvfs share with `gio mount -u`.  The
+  mount folder the application made is removed afterwards with rmdir only,
+  which refuses a folder that is not empty and never lists it (a listing of
+  a mount that is still there could hang).  Cards: Q-C-0225, Q-C-0226,
+  Q-B-0065, Q-B-0106, Q-B-0221, Q-B-0227.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-306** What a mount changes besides the mount itself (recent
+  servers, windows, alerts) happens on the main thread; the worker hands the
+  result over and does nothing else.  Cards: Q-C-0227, Q-B-0063, Q-B-0224.
+  Test: missing.
+- **S-NET-307** Every tool run for the network has a deadline (60 s for a
+  mount, 10 s for a listing, 3 s for a liveness check); a tool past its
+  deadline is ended and the attempt fails with "The server did not answer".
+  Decision: the old application had no deadline for mounts.  Cards:
+  Q-C-0231.  Test: missing (white-box `rewrite/Tests/Platform/t_Network.m`).
+
+## 1.5 Credentials (4xx)
+
+- **S-NET-401** The SSH host key is remembered on first sight in the
+  application's own known-hosts file, and must match afterwards: a changed
+  key fails the connection with a message saying the server's identity
+  changed.  A password is sent only to a server whose key was already
+  known: the first attempt runs without a password (so public key login
+  works, and the key gets recorded); only if it is refused is the password
+  asked for, and the second attempt demands the recorded key.  Only the
+  algorithms the SSH configuration deems safe are offered (no option weakens
+  them).  Cards: Q-C-0230.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`: the arguments).
+- **S-NET-402** SMB and WebDAV try without credentials first (SMB as guest);
+  when refused, a panel asks for name and password (SMB adds a "Guest"
+  choice).  The password reaches the tool on its standard input, never on
+  its command line, where other users could read it.  Decision: passwords
+  are not stored; a keyring is left to a later card.  Cards: none.  Test:
+  missing (white-box `rewrite/Tests/Platform/t_Network.m`).
+- **S-NET-403** Cancel in the credentials panel ends the attempt quietly.
+  Cards: none.  Test: missing.
+
+## 1.6 Failures (5xx)
+
+- **S-NET-501** One alert per failed connection, after every route tried,
+  naming the server and the reason as the tool gave it (its first error
+  line), or "The server did not answer" after the deadline, or which program
+  is missing.  Cards: Q-B-0064, Q-B-0226.  Test: missing.
+- **S-NET-502** A failed mount leaves nothing behind: the folder made for it
+  is removed with rmdir.  Cards: Q-C-0226.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_Network.m`).
+
+---
+
+# Part 2. Writing a disk image to a device
+
+Purpose.  File > Write Image to Disk... copies a disk image (a bootable
+installer, for example) block for block onto a removable disk, erasing it.
+It is one of the operations of Operations.md part 1: it has a row in the
+progress window with Stop, and ends with one alert.
+
+## 2.1 What qualifies (0xx)
+
+- **S-ISO-001** Images: a regular, readable, non-empty file whose extension
+  is `iso`, `img` or `raw` (any case).  The command is enabled only when
+  exactly one such item is selected.  Cards: none.  Test: missing
+  (white-box `rewrite/Tests/Platform/t_ImageWrite.m`).
+- **S-ISO-002** Devices: whole disks only, never a partition.  On Linux the
+  block devices of `/sys/block` except loop, RAM, zram, device-mapper, md,
+  optical and floppy devices; on FreeBSD the disks of the GEOM configuration
+  (`kern.geom.conftxt`); on OpenBSD those of `hw.disknames`, written through
+  their raw whole-disk node.  On the BSDs partitions are found from the
+  device names and the mount table, never by reading the raw device, which
+  needs privileges.  Cards: Q-C-0186.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_ImageWrite.m`, fixture sysfs and GEOM text).
+- **S-ISO-003** Never offered: the disk that holds the root, `/boot`,
+  `/boot/efi`, `/efi`, `/usr` or `/var`, or swap; a disk whose partitions are
+  held by the device mapper or RAID (on Linux, `holders`); a read-only disk;
+  a disk that is not removable (on Linux the removable flag, a USB or MMC
+  path; on FreeBSD `da` and `mmcsd`; on OpenBSD `sd` and `umass` disks that
+  hold no system mount); a disk smaller than the image, where its size is
+  known.  Each refusal has a sentence saying why.  Cards: Q-C-0187,
+  Q-C-0193.  Test: missing (white-box `rewrite/Tests/Platform/t_ImageWrite.m`).
+- **S-ISO-004** With nothing that qualifies, the command says so in one alert
+  that lists the disks seen and why each was refused.  Cards: Q-C-0193.
+  Test: missing.
+- **S-ISO-005** Gap: dropping an image onto a volume's icon does not start a
+  write yet (the drop code of the views is another card's).  Cards:
+  Q-C-0187, Q-C-0193.  Test: missing.
+
+## 2.2 The erase confirmation (1xx)
+
+- **S-ISO-101** A panel picks the disk (name, size and device of each one
+  that qualifies, the first preselected) and whether to verify (on by
+  default).  Then a critical alert asks once more, naming the image, the
+  disk, its size, its device and the volumes on it that will be erased;
+  its default button is Cancel, the other "Erase and Write".  Cards:
+  none.  Test: missing.
+- **S-ISO-102** After the confirmation every volume on the disk is unmounted,
+  not ejected, so the disk stays there to be written.  A volume whose
+  unmount failed but whose mount point is no longer in the table counts as
+  unmounted (a race with a disk that went away).  A volume that stays
+  mounted ends the request with an alert naming it, before anything is
+  written.  Cards: Q-C-0188, Q-B-0106.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_ImageWrite.m`).
+
+## 2.3 The privileged write (2xx)
+
+- **S-ISO-201** The write is done by a small helper inside the application
+  bundle, run as root through `sudo -A` (the askpass prompt).  The helper
+  is plain C, linked to nothing but the C library, so sudo clearing the
+  library path does not matter.  The image and the device reach it as
+  separate arguments, so no shell ever reads a file name.  Decision: the
+  old application wrapped a helper that needed the library path; this
+  design removes the wrapper.  Cards: Q-C-0189.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_ImageWrite.m`: the arguments).
+- **S-ISO-202** The helper checks again, as root, what it is given: the
+  image a regular file, the device under `/dev` and a disk device (a block
+  device on Linux, a block or character device on the BSDs), the image not
+  larger than the device.  On Linux it opens the device exclusively, so a
+  disk with a mounted partition is refused by the kernel.  Cards: Q-C-0187.
+  Test: missing (white-box `rewrite/Tests/Platform/t_ImageWrite.m`: a
+  regular file target is refused).
+- **S-ISO-203** The helper reports on its standard output, one line each:
+  `PROGRESS write <done> <total>`, `PROGRESS verify <done> <total>`, and
+  `ERROR <sentence>` before a failing exit.  The write counts as done only
+  when the helper exits with status 0; sudo refusing the password, or a
+  helper that was killed, prints no error line.  The reason shown is the
+  first error line, else the last line that is not a progress line, else
+  the exit status.  Cards: Q-C-0191, Q-C-0194.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_ImageWrite.m`).
+- **S-ISO-204** After writing, the helper flushes the device and, on Linux,
+  asks the kernel to read the partition table again.  The system then mounts
+  the new volumes by itself; a future disc burner must unmount, write,
+  rescan, wait for the automount and only then eject.  Cards: Q-C-0195.
+  Test: missing (manual, Linux only).
+
+## 2.4 Progress and Stop (3xx)
+
+- **S-ISO-301** The write is an operation with a row in the shared progress
+  window (S-OPS-201 to S-OPS-209), titled as a copy of the image to the
+  device, with the bytes written, the rate and the time left.  The row
+  reads the operation's status dictionary only.  Cards: Q-C-0190.  Test:
+  missing.
+- **S-ISO-302** The state of a write changes on the main thread only; the
+  thread that reads the helper reports to it.  The transitions are fixed:
+  idle, validating, confirming, unmounting, writing, verifying, then one of
+  completed, failed, cancelled, which are final.  A Stop that arrives after
+  the helper finished the image comes too late: the write is reported as
+  done.  Cards: Q-C-0198.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_ImageWrite.m`).
+- **S-ISO-303** Stop ends the helper (through sudo, which passes the signal
+  on); a helper left running would go on writing as root.  A stopped write
+  says the disk may be unusable until it is erased.  Cards: Q-C-0194.  Test:
+  missing.
+- **S-ISO-304** Reading the helper's output is driven by the run loop of the
+  reading thread, so Stop takes effect at once and does not wait for the
+  next output line.  Cards: Q-C-0192.  Test: missing.
+
+## 2.5 Verification (4xx)
+
+- **S-ISO-401** With verification on, the helper, still as root, reads back
+  three samples of 4 MiB (start, middle, end of the image) after dropping
+  the device's cache and compares them with the image.  A failed or short
+  read counts as a mismatch.  A mismatch fails the write with the place it
+  was found.  Cards: Q-C-0196.  Test: missing (white-box
+  `rewrite/Tests/Platform/t_ImageWrite.m`, on regular files).
+- **S-ISO-402** Verification cannot be stopped halfway (a partial check means
+  nothing); Stop is ignored while it runs, and the row keeps its bar moving
+  through the last part of the scale.
+  Cards: Q-C-0197.  Test: missing.
+
+---
+
+# Part 3. Cards covered and left out
+
+Covered: Q-C-0186 to Q-C-0198, Q-C-0215 to Q-C-0236, Q-C-0116 (network
+part), Q-C-0145, Q-B-0242, and for what they add to S-PLAT-6xx: Q-B-0061 to
+Q-B-0065, Q-B-0106, Q-B-0221 to Q-B-0227.
+
+Left to other specs: Q-B-0001, Q-B-0012, Q-B-0071, Q-B-0107, Q-B-0108,
+Q-B-0117 to Q-B-0121, Q-B-0213 to Q-B-0218 (Operations.md 3.7).  Q-C-0233
+(verbose flags) does not apply: no tool is run verbose.  Q-C-0236 (scanner
+versus parser) is an implementation choice; the parse results are pinned.
+
+Open questions:
+
+1. A keyring for network passwords (S-NET-402).
+2. SMB without gvfs, and davfs2 (S-NET-301).
+3. Starting a write by dropping an image onto a volume (S-ISO-005).

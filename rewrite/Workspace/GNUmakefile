@@ -30,6 +30,8 @@ WorkspaceNext_OBJC_FILES += GWShellServices.m GWGoToFolderPanel.m
 WorkspaceNext_OBJC_FILES += GWDockStack.m
 # Recent Folders and the About panel (T-028).
 WorkspaceNext_OBJC_FILES += GWRecentFolders.m GWAboutPanel.m
+# Network browsing, Connect to Server and Write Image to Disk (T-030).
+WorkspaceNext_OBJC_FILES += GWNetworkCommands.m GWImageWriteOperation.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1
@@ -57,3 +59,9 @@ include $(GNUSTEP_MAKEFILES)/tool.make
 
 after-all::
 	$(ECHO_NOTHING)cp $(GNUSTEP_OBJ_DIR)/searchtool WorkspaceNext.app/Resources/searchtool$(END_ECHO)
+
+# The image writer runs as root through sudo (S-ISO-201), so it is plain C
+# with no libraries to find; it lives in the bundle like searchtool.
+after-all::
+	$(ECHO_NOTHING)$(CC) -Wall -O2 -I../Platform -o WorkspaceNext.app/Resources/gwimagewrite \
+		GWImageWriteTool.c ../Platform/GWImageCopy.c$(END_ECHO)

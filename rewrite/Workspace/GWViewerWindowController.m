@@ -9,6 +9,7 @@
 #import "GWCommandTable.h"
 #import "GWIconLayout.h"
 #import "GWListLayout.h"
+#import "GWNetworkCommands.h"
 #import "GWLookInsidePanel.h"
 #import "GWOperations.h"
 #import "GWRecentFolders.h"
@@ -833,6 +834,10 @@ static BOOL GlobalFlag(NSString *key)
   /* An alias opens its original (S-ALIAS-204). */
   items = GWItemsOpeningAliases(items);
   for (GWItem *item in items) {
+    /* A server of the Network folder is connected to (S-NET-103). */
+    if ([GWNetworkCommands openNetworkEntry:item.path]) {
+      continue;
+    }
     /* A document package goes to the application that claims it; one
      * nobody claims comes back as a folder in a window of its own, so the
      * window it was opened from keeps its folder (Q-B-0243, Q-B-0197). */
