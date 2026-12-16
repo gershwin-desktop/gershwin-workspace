@@ -42,9 +42,10 @@ env:
   #   - the sibling apps        -> not needed to build corelibs + workspace
   # Everything else (libdispatch, libobjc2, tools-make, libs-base/gui/back,
   # gershwin-system, gershwin-components, gershwin-assets) is still cloned.
-  # On the rewrite branch gershwin-windowmanager is cloned as well: the
-  # contract suites drive menus, key windows and modal panels, which need a
-  # window manager.
+  # On the rewrite branch gershwin-windowmanager and gershwin-eau-theme are
+  # cloned as well: the contract suites drive menus, key windows and modal
+  # panels, which need a window manager, and the session's theme (Eau, set in
+  # the global defaults) shapes the application menu and window frames.
   # NOTE: gershwin-systempreferences is deliberately NOT skipped.  The
   # workspace MDIndexing prefPane links the PreferencePanes framework it
   # installs; without it <PreferencePanes/PreferencePanes.h> is not found and
@@ -52,7 +53,6 @@ env:
   # workspace target, which builds systempreferences first) before workspace.
   SKIP_REPOS: >-
     gershwin-workspace
-    gershwin-eau-theme
     gershwin-terminal
     gershwin-textedit
 
@@ -191,9 +191,9 @@ jobs:
           path: multihead-logs
           if-no-files-found: ignore
 
-      - name: Build the window manager for the contract suites
+      - name: Build the window manager and theme for the contract suites
         working-directory: gershwin-developer
-        run: make windowmanager
+        run: make windowmanager eau-theme
 
       - name: Contract suites against the old app
         # Tests/Contract drives the installed Workspace over its test
@@ -292,9 +292,9 @@ jobs:
           path: multihead-logs
           if-no-files-found: ignore
 
-      - name: Build the window manager for the contract suites
+      - name: Build the window manager and theme for the contract suites
         working-directory: gershwin-developer
-        run: make windowmanager
+        run: make windowmanager eau-theme
 
       - name: Contract suites against the old app
         # Tests/Contract drives the installed Workspace over its test
