@@ -16,7 +16,8 @@ WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall
 ADDITIONAL_INCLUDE_DIRS += -I../Core/derived_src -I..
-ADDITIONAL_LIB_DIRS += -L../Core/GWCore.framework/Versions/Current/$(GNUSTEP_TARGET_LDIR)
-ADDITIONAL_GUI_LIBS += -lGWCore
+ADDITIONAL_LIB_DIRS += -L../Core/GWCore.framework/Versions/Current \
+	-L../CoreServices/GWCoreServices.framework/Versions/Current
+ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices
 
 include $(GNUSTEP_MAKEFILES)/application.make

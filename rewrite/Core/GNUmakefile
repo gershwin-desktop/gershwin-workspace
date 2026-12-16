@@ -20,9 +20,17 @@ GWCore_HEADER_FILES = \
 	GWFolderModel.h \
 	GWSelection.h \
 	GWSettings.h \
-	GWPollingChangeSource.h
+	GWPollingChangeSource.h \
+	GWEventsChangeSource.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
+
+# The change events framework is built first (see ../GNUmakefile).  No
+# run path into the build tree: installed, both frameworks live in the
+# system library folder, and the test tools set their own.
+CORESERVICES_DIR = $(CURDIR)/../CoreServices/GWCoreServices.framework/Versions/1
+ADDITIONAL_INCLUDE_DIRS += -I../CoreServices
+GWCore_LIBRARIES_DEPEND_UPON += -L$(CORESERVICES_DIR) -lGWCoreServices
 
 GS_WITH_ARC = 1
 ADDITIONAL_OBJCFLAGS += -Wall -Werror=implicit-function-declaration

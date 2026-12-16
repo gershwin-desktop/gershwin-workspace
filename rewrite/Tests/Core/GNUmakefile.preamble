@@ -10,3 +10,9 @@ ADDITIONAL_INCLUDE_DIRS += -I../../Core
 ADDITIONAL_LIB_DIRS += -L$(FRAMEWORK_DIR)
 ADDITIONAL_TOOL_LIBS += -lGWCore
 ADDITIONAL_LDFLAGS += -Wl,-rpath,$(FRAMEWORK_DIR)
+# GWCore links GWCoreServices, which is found the same way.  A RUNPATH of
+# the tool would not apply to the libraries GWCore loads, so the classic
+# RPATH tag is used.
+EVENTS_DIR = $(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
+ADDITIONAL_INCLUDE_DIRS += -I../../CoreServices
+ADDITIONAL_LDFLAGS += -Wl,-rpath,$(EVENTS_DIR) -L$(EVENTS_DIR) -Wl,--disable-new-dtags

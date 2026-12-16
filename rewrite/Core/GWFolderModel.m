@@ -8,6 +8,7 @@
 #import "GWHiddenPolicy.h"
 #import "GWItem.h"
 #import "GWItemPrivate.h"
+#import "GWEventsChangeSource.h"
 #import "GWPollingChangeSource.h"
 #import "GWSettings.h"
 
@@ -114,7 +115,8 @@ static NSArray *AllLiveModels(void)
 + (id<GWChangeSource>)changeSource
 {
   if (ChangeSource == nil) {
-    ChangeSource = [[GWPollingChangeSource alloc] init];
+    ChangeSource = [GWEventsChangeSource isAvailable] ? [[GWEventsChangeSource alloc] init]
+                                                       : [[GWPollingChangeSource alloc] init];
   }
   return ChangeSource;
 }

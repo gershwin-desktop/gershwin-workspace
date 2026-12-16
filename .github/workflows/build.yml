@@ -101,6 +101,10 @@ jobs:
             # The unit suites run against what make workspace installed.
             sh "$BASE/gershwin-workspace/Tests/ci-install-gershwin-fonts.sh" "$PWD"
             sh "$BASE/gershwin-workspace/Tests/run-suites.sh"
+            # The rewrite builds on its own; this compiles its kqueue backend.
+            (. /System/Library/Makefiles/GNUstep.sh &&
+              gmake -C "$BASE/gershwin-workspace/rewrite" &&
+              cd "$BASE/gershwin-workspace/rewrite/Tests" && gnustep-tests CoreServices Core)
             # Multi-monitor checks on a private Xorg with the dummy driver
             # (16 RandR outputs); the script picks a free display from :200.
             pkg install -y xorg-server xf86-video-dummy xrandr xwininfo xdpyinfo
@@ -162,7 +166,7 @@ jobs:
         run: |
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite
-          cd gershwin-workspace/rewrite/Tests && gnustep-tests Core
+          cd gershwin-workspace/rewrite/Tests && gnustep-tests CoreServices Core
 
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
@@ -237,7 +241,7 @@ jobs:
         run: |
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite
-          cd gershwin-workspace/rewrite/Tests && gnustep-tests Core
+          cd gershwin-workspace/rewrite/Tests && gnustep-tests CoreServices Core
 
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
@@ -314,6 +318,10 @@ jobs:
             # The unit suites run against what make workspace installed.
             sh "$BASE/gershwin-workspace/Tests/ci-install-gershwin-fonts.sh" "$PWD"
             sh "$BASE/gershwin-workspace/Tests/run-suites.sh"
+            # The rewrite builds on its own; this compiles its kqueue backend.
+            (. /System/Library/Makefiles/GNUstep.sh &&
+              gmake -C "$BASE/gershwin-workspace/rewrite" &&
+              cd "$BASE/gershwin-workspace/rewrite/Tests" && gnustep-tests CoreServices Core)
             # Multi-monitor tests are not run here: they need a private Xorg
             # with the dummy video driver, and it is not known to be installed
             # in this image.  Run Tests/run-multihead.sh once it is.

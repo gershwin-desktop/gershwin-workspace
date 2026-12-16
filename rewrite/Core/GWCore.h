@@ -10,3 +10,4 @@
 #import <GWCore/GWSelection.h>
 #import <GWCore/GWSettings.h>
 #import <GWCore/GWPollingChangeSource.h>
+#import <GWCore/GWEventsChangeSource.h>
