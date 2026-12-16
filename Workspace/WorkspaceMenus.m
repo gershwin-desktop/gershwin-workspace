@@ -391,7 +391,6 @@ static void GWEndMenuBuilding(NSMenu *menu)
   
   menuItem = [menu addItemWithTitle:_(@"Recent Folders") action:NULL keyEquivalent:@""];
   recentFoldersMenu = GWNewMenuBeingBuilt ();
-  [recentFoldersMenu setDelegate: self];
   [menu setSubmenu: recentFoldersMenu forItem: menuItem];
 
   menuItem = [menu addItemWithTitle:_(@"Go to Folder...") action:@selector(goToFolder:) keyEquivalent:@"G"];

@@ -186,6 +186,7 @@ static BOOL folderTakesChanges(Class c, NSString *path)
 - (id)_frontFolderViewer;
 - (NSString *)_rewindFolder;
 - (void)_updateRewindItemsInGoMenu;
+- (void)_rebuildRecentFoldersMenu;
 - (id)iconViewForCommand:(id)sender;
 - (NSString *)shownFolderPathOfWindow:(id)window;
 - (void)showInfoOfShownFolder:(id)sender;
@@ -2167,30 +2168,35 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
   [self goToFolderAtPath: dirPath];
 }
 
-/* The submenu is rebuilt when it opens, so folders deleted meanwhile are
- * not offered and no viewer has to know about the menu. */
+/* Changing the items makes a menu update itself again, which would land
+ * in -menuNeedsUpdate: once more without end. */
+static BOOL rebuildingMenus = NO;
+
+/* The Go menu's update also rebuilds Recent Folders, so folders deleted
+ * meanwhile are not offered and no viewer has to know about the menu.  The
+ * submenu is not its own delegate: GNUstep's -performKeyEquivalent: counts
+ * a menu's items before it lets the delegate update that menu, and a list
+ * that shrank there was walked past its end. */
 - (void)menuNeedsUpdate:(NSMenu *)menu
 {
+  if (menu != goMenu || rebuildingMenus)
+    {
+      return;
+    }
+  rebuildingMenus = YES;
+  [self _updateRewindItemsInGoMenu];
+  [self _rebuildRecentFoldersMenu];
+  rebuildingMenus = NO;
+}
+
+- (void)_rebuildRecentFoldersMenu
+{
+  NSMenu *menu = recentFoldersMenu;
   NSEnumerator *e;
   NSString *path;
   NSArray *paths;
   id <NSMenuItem> item;
 
-  /* Changing the items makes the menu update itself again, which would
-   * land here once more without end. */
-  static BOOL rebuilding = NO;
-
-  if (menu == goMenu && rebuilding == NO)
-    {
-      rebuilding = YES;
-      [self _updateRewindItemsInGoMenu];
-      rebuilding = NO;
-      return;
-    }
-  if (menu != recentFoldersMenu || rebuilding)
-    {
-      return;
-    }
     /* Asked on every update of the menus; built again only when the folders
      * changed, as each item added is also sent to the menu server. */
     paths = [[GWRecentFolders sharedRecentFolders] folderPaths];
@@ -2198,7 +2204,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
       return;
     }
     ASSIGN(recentFolderPathsShown, paths);
-    rebuilding = YES;
     while ([menu numberOfItems] > 0) {
       [menu removeItemAtIndex: 0];
     }
@@ -2222,7 +2227,6 @@ static BOOL swizzled_getInfoForFile(id self, SEL _cmd, NSString *fullPath, NSStr
                   keyEquivalent: @""];
   [item setTarget: self];
   [item setEnabled:[paths count] > 0];
-  rebuilding = NO;
 }
 
 /* Marks the Go menu items Rewind adds, so they can be taken out again. */
