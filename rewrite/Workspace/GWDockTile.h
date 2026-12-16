@@ -1,0 +1,73 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* One tile of the Dock (Desktop.md section 2.2 to 2.4) and the pure rules
+ * the Dock is laid out by: the launch state machine and the magnified
+ * tile lengths.  No window is needed, so the rules are tested alone. */
+
+#import <AppKit/AppKit.h>
+
+typedef NS_ENUM(NSInteger, GWDockTileKind) {
+  GWDockTileWorkspace = 0,
+  GWDockTileApplication,
+  GWDockTileFolder,
+  GWDockTileTrash
+};
+
+/* S-DOCK-021: one value, changed only by the four events. */
+typedef NS_ENUM(NSInteger, GWLaunchState) {
+  GWLaunchStateIdle = 0,
+  GWLaunchStateLaunching,
+  GWLaunchStateRunning
+};
+
+typedef NS_ENUM(NSInteger, GWLaunchEvent) {
+  GWLaunchEventRequest = 0, /* the user asked for a launch */
+  GWLaunchEventDidLaunch,   /* the launch notice, or a window of it was seen */
+  GWLaunchEventEnded        /* the process ended, the launch failed or it quit */
+};
+
+GWLaunchState GWNextLaunchState(GWLaunchState state, GWLaunchEvent event);
+
+/* S-DOCK-049, S-DOCK-050: the lengths along the bar of tiles whose rest
+ * centres are restCentres (count of them, rest length restLength each)
+ * with the pointer at pointer, magnified by progress (0 at rest, 1 full)
+ * up to largeLength for the tile under it.  Tiles within spread rest
+ * lengths grow with a sinusoidal falloff; lengths are whole points so the
+ * same pointer always gives the same layout. */
+void GWDockMagnifiedLengths(const CGFloat *restCentres, NSUInteger count, CGFloat restLength,
+                            CGFloat largeLength, CGFloat spread, CGFloat pointer, CGFloat progress,
+                            CGFloat *lengths);
+
+/* How far the bar's start moves back so the point under the pointer stays
+ * put while tiles grow: the growth of the tiles before the pointer, and of
+ * the tile under it the part before the pointer. */
+CGFloat GWDockGrowthBefore(const CGFloat *restStarts, const CGFloat *lengths, NSUInteger count,
+                           CGFloat restLength, CGFloat pointer);
+
+@interface GWDockTile : NSObject
+- (instancetype)initWithKind:(GWDockTileKind)kind name:(NSString *)name path:(NSString *)path;
+
+@property (nonatomic, readonly) GWDockTileKind kind;
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, copy) NSString *path;
+/* Kept in the Dock when its application is not running (S-DOCK-016). */
+@property (nonatomic) BOOL pinned;
+@property (nonatomic, readonly) GWLaunchState launchState;
+@property (nonatomic, readonly) BOOL running;
+/* The process the launch is known by; 0 when none is (S-DOCK-022). */
+@property (nonatomic) int pid;
+@property (nonatomic, strong) NSDate *launchStarted;
+/* The exit watch of pid; replaced when pid changes. */
+@property (nonatomic, strong) id processWatch;
+@property (nonatomic, strong) NSImage *image;
+
+/* Applies a launch event; answers whether the state changed. */
+- (BOOL)handleLaunchEvent:(GWLaunchEvent)event;
+
+/* Whether name or path names this tile's application, however it is
+ * spelled (S-DOCK-014). */
+- (BOOL)matchesApplicationName:(NSString *)name path:(NSString *)path;
+@end

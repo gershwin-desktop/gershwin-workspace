@@ -11,6 +11,14 @@
 
 #import "GWLayoutHost.h"
 
+@class GWIconGrid;
+
+/* An item that brings its own picture, such as a disk on the desktop,
+ * whose path alone would give a folder's. */
+@protocol GWItemPicture
+- (NSImage *)itemPicture;
+@end
+
 @protocol GWIconLayoutDelegate <NSObject>
 /* The places the user changed by dragging icons inside the view. */
 - (void)iconLayoutDidMoveItems;
@@ -18,6 +26,15 @@
 
 @interface GWIconLayout : NSView <GWLayoutView>
 @property (nonatomic, weak) id<GWIconLayoutDelegate> delegate;
+
+/* The grid rules; a subclass with other rules (the desktop) names its own
+ * class, and configures the instance through -grid. */
++ (Class)gridClass;
+@property (nonatomic, readonly) GWIconGrid *grid;
+/* Paints behind the icons: white, unless a subclass paints a picture. */
+- (void)drawBackgroundInRect:(NSRect)rect;
+/* Names drawn light with a shadow, readable over a picture (S-DESK-025). */
+@property (nonatomic) BOOL lightNames;
 
 /* View options (S-VIEW-001, S-VIEW-007, S-VIEW-008). */
 @property (nonatomic) CGFloat iconSize;

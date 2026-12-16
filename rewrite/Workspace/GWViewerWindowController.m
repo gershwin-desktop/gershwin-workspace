@@ -6,9 +6,9 @@
 #import "GWViewerWindowController.h"
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
-#import "GWFileActions.h"
 #import "GWIconLayout.h"
 #import "GWListLayout.h"
+#import "GWOperations.h"
 #import "GWViewOptionsPanel.h"
 
 #include <sys/stat.h>
@@ -794,7 +794,7 @@ static BOOL GlobalFlag(NSString *key)
 - (void)collectionOpenItems:(NSArray *)items
 {
   for (GWItem *item in items) {
-    if (item.kind == GWItemKindFolder && ![GWFileActions isPackage:item.path]) {
+    if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
       if (_spatial) {
         [_viewerOwner viewer:self openFolder:item.path];
       }
@@ -919,11 +919,12 @@ static BOOL GlobalFlag(NSString *key)
   if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:)) ||
       sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
       sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(lookInside:)) ||
-      sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(openSelection:))) {
+      sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(openSelection:)) ||
+      sel_isEqual(action, @selector(deleteImmediately:))) {
     return any;
   }
   if (sel_isEqual(action, @selector(openAsFolder:))) {
-    return [selected count] == 1 && [GWFileActions isPackage:[[selected firstObject] path]];
+    return [selected count] == 1 && [GWOperations isPackage:[[selected firstObject] path]];
   }
   if (sel_isEqual(action, @selector(newFolder:)) || sel_isEqual(action, @selector(paste:))) {
     return writable;
@@ -989,6 +990,18 @@ static BOOL GlobalFlag(NSString *key)
   else if (sel_isEqual(action, @selector(toggleViewerFullScreen:))) {
     [item setTitle:_fullScreen ? @"Exit Full Screen" : @"Enter Full Screen"];
   }
+  else if (sel_isEqual(action, @selector(moveToTrash:))) {
+    /* Inside the Trash the command puts back, and only when every item
+     * can go back (S-OPS-404). */
+    GWOperations *operations = [GWOperations sharedOperations];
+    NSArray *paths = [self selectedPaths];
+    BOOL inTrash = [paths count] > 0 && [operations isInTrash:[paths firstObject]] &&
+                   ![[paths firstObject] isEqual:[[operations queue] trash].path];
+    [item setTitle:inTrash ? @"Put Back" : @"Move to Trash"];
+    if (inTrash) {
+      return [operations canPutBackPaths:paths];
+    }
+  }
   [item setState:state ? NSOnState : NSOffState];
   return [self validateAction:action];
 }
@@ -1021,32 +1034,49 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)newFolder:(id)sender
 {
-  NSString *created = [GWFileActions newFolderIn:_path];
-  if (created != nil) {
-    [_model reload];
-    _collection.items = [self filteredItems];
-    [[self layout] reloadItems];
-    GWItem *item = [_collection itemNamed:[created lastPathComponent]];
-    if (item != nil) {
-      [_collection selectItems:@[ item ]];
-      [_collection beginRenameOfItem:item];
-    }
+  /* The folder is made by the engine; it is selected and its name opened
+   * for editing once it exists. */
+  __weak GWViewerWindowController *weakSelf = self;
+  [[GWOperations sharedOperations] newFolderIn:_path
+                                    completion:^(NSString *created) {
+                                      [weakSelf selectNewFolder:created];
+                                    }];
+}
+
+- (void)selectNewFolder:(NSString *)created
+{
+  if (![[created stringByDeletingLastPathComponent] isEqual:_path]) {
+    return;
+  }
+  [_model reload];
+  _collection.items = [self filteredItems];
+  [[self layout] reloadItems];
+  GWItem *item = [_collection itemNamed:[created lastPathComponent]];
+  if (item != nil) {
+    [_collection selectItems:@[ item ]];
+    [_collection beginRenameOfItem:item];
   }
 }
 
 - (void)duplicate:(id)sender
 {
-  [GWFileActions duplicatePaths:[self selectedPaths]];
+  [[GWOperations sharedOperations] duplicatePaths:[self selectedPaths]];
 }
 
 - (void)moveToTrash:(id)sender
 {
-  [GWFileActions moveToTrash:[self selectedPaths]];
+  /* Items in the Trash go back where they came from (S-OPS-404). */
+  [[GWOperations sharedOperations] trashPaths:[self selectedPaths]];
+}
+
+- (void)deleteImmediately:(id)sender
+{
+  [[GWOperations sharedOperations] deletePaths:[self selectedPaths]];
 }
 
 - (void)compress:(id)sender
 {
-  [GWFileActions compressPaths:[self selectedPaths]];
+  [GWOperations compressPaths:[self selectedPaths]];
 }
 
 - (void)lookInside:(id)sender
@@ -1062,7 +1092,7 @@ static BOOL GlobalFlag(NSString *key)
 - (void)setLabel:(id)sender
 {
   for (GWItem *item in [_collection selectedItems]) {
-    if ([GWFileActions setLabel:(GWLabel)[sender tag] ofPath:item.path]) {
+    if ([GWOperations setLabel:(GWLabel)[sender tag] ofPath:item.path]) {
       item.label = (GWLabel)[sender tag];
     }
   }
@@ -1086,12 +1116,19 @@ static BOOL GlobalFlag(NSString *key)
 {
   NSArray *cut = [[[GWCutSet sharedCutSet] paths] allObjects];
   if ([cut count] > 0) {
-    [GWFileActions perform:NSDragOperationMove paths:cut toFolder:_path error:NULL];
+    /* Starting the paste clears the dimming (S-CORE-100). */
     [[GWCutSet sharedCutSet] clear];
+    [[GWOperations sharedOperations] transferPaths:cut
+                                          toFolder:_path
+                                         operation:NSDragOperationMove
+                                             error:NULL];
     return;
   }
   NSArray *paths = [[NSPasteboard generalPasteboard] propertyListForType:NSFilenamesPboardType];
-  [GWFileActions perform:NSDragOperationCopy paths:paths toFolder:_path error:NULL];
+  [[GWOperations sharedOperations] transferPaths:paths
+                                        toFolder:_path
+                                       operation:NSDragOperationCopy
+                                           error:NULL];
 }
 
 - (void)selectAll:(id)sender

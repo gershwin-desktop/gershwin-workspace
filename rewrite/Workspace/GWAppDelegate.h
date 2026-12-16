@@ -8,14 +8,19 @@
  * last stop of the responder chain for window commands, so a menu item
  * reaches the active viewer even while no viewer is key. */
 
+#import "GWOperations.h"
 #import "GWViewerWindowController.h"
 #import <AppKit/AppKit.h>
 
-@class GWDesktopWindowController;
+@class GWDesktopWindowController, GWDockWindowController;
 
-@interface GWAppDelegate : NSObject <NSApplicationDelegate, GWViewerOwner>
+@interface GWAppDelegate : NSObject <NSApplicationDelegate, GWViewerOwner, GWOperationsHost>
 @property (nonatomic, readonly) NSArray *viewers;
 @property (nonatomic, readonly) GWDesktopWindowController *desktop;
+@property (nonatomic, readonly) GWDockWindowController *dock;
+/* Who performs window commands: the desktop while it has the focus, else
+ * the active viewer (S-DESK-033). */
+- (id)commandTarget;
 /* The key viewer, else the one that was key last. */
 @property (nonatomic, readonly) GWViewerWindowController *activeViewer;
 

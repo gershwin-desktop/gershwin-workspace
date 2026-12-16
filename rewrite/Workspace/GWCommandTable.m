@@ -39,9 +39,11 @@
   }
   const NSUInteger cmd = NSCommandKeyMask;
   const NSUInteger shift = NSShiftKeyMask;
+  const NSUInteger option = NSAlternateKeyMask;
   NSString *up = [NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey];
   NSString *down = [NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey];
-  NSString *backspace = [NSString stringWithFormat:@"%C", (unichar)0x08];
+  /* The Backspace key arrives as the delete character. */
+  NSString *backspace = [NSString stringWithFormat:@"%C", (unichar)NSDeleteCharacter];
   struct {
     __unsafe_unretained NSString *path;
     __unsafe_unretained NSString *title;
@@ -50,6 +52,7 @@
     const char *action;
     NSInteger tag;
   } spec[] = {
+    { @"WorkspaceNext", @"Empty Trash...", backspace, cmd | shift, "emptyTrash:", 0 },
     { @"WorkspaceNext", @"Quit", @"q", cmd, "terminate:", 0 },
     { @"File", @"New Workspace Window", @"n", cmd, "newViewerWindow:", 0 },
     { @"File", @"New Folder", @"n", cmd | shift, "newFolder:", 0 },
@@ -59,8 +62,10 @@
     { @"File", @"-", @"", 0, NULL, 0 },
     { @"File", @"Duplicate", @"d", cmd, "duplicate:", 0 },
     { @"File", @"Move to Trash", backspace, cmd, "moveToTrash:", 0 },
+    { @"File", @"Delete Immediately", backspace, cmd | option, "deleteImmediately:", 0 },
     { @"File", @"Compress", @"", 0, "compress:", 0 },
     { @"File", @"Look Inside", @"y", cmd, "lookInside:", 0 },
+    { @"File", @"Eject", @"e", cmd, "eject:", 0 },
     { @"File > Label", @"None", @"", 0, "setLabel:", GWLabelNone },
     { @"File > Label", @"Gray", @"", 0, "setLabel:", GWLabelGray },
     { @"File > Label", @"Green", @"", 0, "setLabel:", GWLabelGreen },
@@ -69,6 +74,9 @@
     { @"File > Label", @"Yellow", @"", 0, "setLabel:", GWLabelYellow },
     { @"File > Label", @"Red", @"", 0, "setLabel:", GWLabelRed },
     { @"File > Label", @"Orange", @"", 0, "setLabel:", GWLabelOrange },
+    { @"Edit", @"Undo", @"z", cmd, "undoFileOperation:", 0 },
+    { @"Edit", @"Redo", @"z", cmd | shift, "redoFileOperation:", 0 },
+    { @"Edit", @"-", @"", 0, NULL, 0 },
     { @"Edit", @"Cut", @"x", cmd, "cut:", 0 },
     { @"Edit", @"Copy", @"c", cmd, "copy:", 0 },
     { @"Edit", @"Paste", @"v", cmd, "paste:", 0 },

@@ -3,11 +3,51 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* The desktop: a screen-sized window at the desktop level, so session
- * tools see that the application is up.  It holds no items yet. */
+/* The desktop (Desktop.md section 1): one window over the whole screen
+ * behind everything else, showing the root disk, the mounted volumes and
+ * the Desktop folder as icons over the background.  Its icons are the
+ * icon layout's, driven by the same item collection controller as a
+ * folder window, so selection, renaming, Cut and drops behave alike. */
 
+#import "GWDesktopLayout.h"
+#import "GWItemCollectionController.h"
 #import <AppKit/AppKit.h>
 
-@interface GWDesktopWindowController : NSWindowController
+/* Posted by the Dock when the part of the screen it takes changes; the
+ * info holds GWDockEdgeKey (NSNumber of a GWScreenEdge) and
+ * GWDockThicknessKey (points, 0 when the Dock is hidden). */
+extern NSString *const GWDockReservationDidChangeNotification;
+extern NSString *const GWDockEdgeKey;
+extern NSString *const GWDockThicknessKey;
+
+@protocol GWDesktopOwner <NSObject>
+/* Opens a folder as a double click on it in a window would. */
+- (void)desktopOpenFolder:(NSString *)path;
+/* The desktop took the focus: its commands go to it (S-DESK-033). */
+- (void)desktopDidBecomeActive;
+@end
+
+@interface GWDesktopWindowController : NSWindowController <NSWindowDelegate>
 - (instancetype)init;
+
+@property (nonatomic, weak) id<GWDesktopOwner> desktopOwner;
+@property (nonatomic, readonly, strong) GWItemCollectionController *collection;
+/* When something last changed on screen; the idle check waits for quiet. */
+@property (nonatomic, readonly, strong) NSDate *lastActivity;
+
+/* Shows the window first thing at start-up (S-DESK-008). */
+- (void)showDesktop;
+
+/* For the test protocol, as a viewer window answers them. */
+- (id<GWLayoutView>)layout;
+/* The disks first, then the files (WTP -itemsInWindow:). */
+- (NSArray *)protocolItems;
+- (NSRect)screenRectOfPart:(GWItemPart)part forItem:(GWItem *)item;
+- (BOOL)itemIsVisible:(GWItem *)item;
+- (NSArray *)selectedPaths;
+/* Selects exactly the named items; answers the first name not found. */
+- (NSString *)selectItemsNamed:(NSArray *)names;
+- (NSPoint)documentPointForScreenPoint:(NSPoint)point;
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item;
 @end

@@ -12,7 +12,9 @@ GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
 APP_NAME = WorkspaceNext
 WorkspaceNext_OBJC_FILES = main.m GWAppDelegate.m GWCommandTable.m GWDesktopWindowController.m \
 	GWIconLayout.m GWListLayout.m GWColumnLayout.m GWItemCollectionController.m GWFileActions.m \
-	GWViewerChrome.m GWViewOptionsPanel.m GWViewerWindowController.m GWTestProtocolServer.m
+	GWViewerChrome.m GWViewOptionsPanel.m GWViewerWindowController.m GWTestProtocolServer.m \
+	GWOperations.m GWOperationsQuestion.m GWOperationsProgress.m \
+	GWDesktopLayout.m GWDockTile.m GWDockWindowController.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1
@@ -22,5 +24,9 @@ ADDITIONAL_INCLUDE_DIRS += -I../Core/derived_src -I.. -I../../Tests/Contract
 ADDITIONAL_LIB_DIRS += -L../Core/GWCore.framework/Versions/Current \
 	-L../CoreServices/GWCoreServices.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices
+# The desktop and the Dock reach the window system through GWPlatform.
+ADDITIONAL_INCLUDE_DIRS += -I../Platform/derived_src
+ADDITIONAL_LIB_DIRS += -L../Platform/GWPlatform.framework/Versions/Current
+ADDITIONAL_GUI_LIBS += -lGWPlatform
 
 include $(GNUSTEP_MAKEFILES)/application.make

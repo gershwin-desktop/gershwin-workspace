@@ -6,6 +6,8 @@
 #import "GWAppDelegate.h"
 #import "GWCommandTable.h"
 #import "GWDesktopWindowController.h"
+#import "GWDockWindowController.h"
+#import "GWOperations.h"
 #import "GWTestProtocolServer.h"
 
 #include <unistd.h>
@@ -13,7 +15,12 @@
 /* The kind a folder without a stored flag opens in (S-VIEW-302). */
 static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
+@interface GWAppDelegate () <GWDesktopOwner, GWDockOwner>
+@end
+
 @implementation GWAppDelegate {
+  /* The desktop had the focus last, not a viewer. */
+  BOOL _desktopActive;
   NSMutableArray *_viewers;
   /* Viewers by the order they were last key, front first (S-VIEW-307). */
   NSMutableArray *_focusOrder;
@@ -22,6 +29,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 }
 
 @synthesize desktop = _desktop;
+@synthesize dock = _dock;
 
 - (instancetype)init
 {
@@ -58,8 +66,11 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note
 {
-  _desktop = [[GWDesktopWindowController alloc] init];
-  [[_desktop window] orderBack:nil];
+  [self startDesktopAndDock];
+
+  /* Trash requests of other processes (S-OPS-603). */
+  [GWOperations sharedOperations].host = self;
+  [[GWOperations sharedOperations] startRequestService];
 
   if ([[[NSProcessInfo processInfo] arguments] containsObject:@"-d"]) {
     _server = [[GWTestProtocolServer alloc] initWithDelegate:self];
@@ -67,6 +78,74 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
       NSLog(@"WorkspaceNext: the test protocol name is taken");
     }
   }
+}
+
+#pragma mark - Desktop and Dock
+
+/* The desktop first, so it is the first thing on the screen (S-DESK-008);
+ * the Dock runs also without a desktop (S-DESK-007). */
+- (void)startDesktopAndDock
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  NSString *home = NSHomeDirectory();
+  for (NSString *name in @[ @"Desktop", @".Trash" ]) {
+    NSString *path = [home stringByAppendingPathComponent:name];
+    BOOL folder = NO;
+    if (!([files fileExistsAtPath:path isDirectory:&folder] && folder) &&
+        ![files createDirectoryAtPath:path withIntermediateDirectories:YES attributes:nil error:NULL]) {
+      /* Without these folders there is nothing to show (S-DESK-014). */
+      NSRunAlertPanel(@"Workspace", @"The folder %@ cannot be created.", @"Quit", nil, nil, path);
+      [NSApp terminate:nil];
+      return;
+    }
+  }
+  if (![[NSUserDefaults standardUserDefaults] boolForKey:@"no_desktop"]) {
+    _desktop = [[GWDesktopWindowController alloc] init];
+    _desktop.desktopOwner = self;
+    [_desktop showDesktop];
+  }
+  _dock = [[GWDockWindowController alloc] init];
+  _dock.dockOwner = self;
+  [_dock showDock];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(applicationActivated:)
+                                               name:NSApplicationDidBecomeActiveNotification
+                                             object:NSApp];
+}
+
+- (void)applicationActivated:(NSNotification *)note
+{
+  [_dock applicationDidActivate];
+}
+
+- (void)desktopOpenFolder:(NSString *)path
+{
+  [self openFolderAtPath:path newBrowser:NO];
+}
+
+- (void)desktopDidBecomeActive
+{
+  _desktopActive = YES;
+}
+
+- (void)dockOpenFolder:(NSString *)path
+{
+  [self openFolderAtPath:path newBrowser:NO];
+}
+
+- (void)dockRevealPath:(NSString *)path
+{
+  GWViewerWindowController *viewer =
+      [self openFolderAtPath:[path stringByDeletingLastPathComponent] newBrowser:NO];
+  [viewer showFolder:viewer.path selecting:@[ [path lastPathComponent] ]];
+}
+
+- (id)commandTarget
+{
+  if (_desktop != nil && (_desktopActive || [[_desktop window] isKeyWindow])) {
+    return _desktop;
+  }
+  return [self activeViewer];
 }
 
 #pragma mark - Opening
@@ -107,6 +186,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [_viewers addObject:viewer];
   [viewer showWindow:nil];
   _active = viewer;
+  _desktopActive = NO;
   [self noteFocus:viewer];
   return viewer;
 }
@@ -152,6 +232,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 - (void)viewerDidBecomeActive:(GWViewerWindowController *)viewer
 {
+  _desktopActive = NO;
   _active = viewer;
   [self noteFocus:viewer];
 }
@@ -251,6 +332,35 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [[viewer window] setTitle:@"Network"];
 }
 
+#pragma mark - Operations commands, application wide (S-OPS-501, S-OPS-406)
+
+- (void)undoFileOperation:(id)sender
+{
+  [[GWOperations sharedOperations] undo];
+}
+
+- (void)redoFileOperation:(id)sender
+{
+  [[GWOperations sharedOperations] redo];
+}
+
+- (void)emptyTrash:(id)sender
+{
+  [[GWOperations sharedOperations] emptyTrash];
+}
+
+- (void)operationsShowItems:(NSArray *)names inFolder:(NSString *)folder
+{
+  /* Items on the Desktop stay there; others are shown in their window
+   * (S-OPS-603). */
+  NSString *desktop = [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"];
+  if ([[folder stringByStandardizingPath] isEqual:[desktop stringByStandardizingPath]]) {
+    return;
+  }
+  GWViewerWindowController *viewer = [self openFolderAtPath:folder newBrowser:NO];
+  [viewer showFolder:viewer.path selecting:names];
+}
+
 #pragma mark - Window commands, forwarded to the active viewer
 
 - (BOOL)isApplicationCommand:(SEL)action
@@ -261,7 +371,10 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
          sel_isEqual(action, @selector(goToComputer:)) ||
          sel_isEqual(action, @selector(goToHome:)) ||
          sel_isEqual(action, @selector(goToDesktop:)) ||
-         sel_isEqual(action, @selector(goToNetwork:));
+         sel_isEqual(action, @selector(goToNetwork:)) ||
+         sel_isEqual(action, @selector(undoFileOperation:)) ||
+         sel_isEqual(action, @selector(redoFileOperation:)) ||
+         sel_isEqual(action, @selector(emptyTrash:));
 }
 
 - (BOOL)respondsToSelector:(SEL)selector
@@ -271,7 +384,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   }
   for (GWCommand *command in [GWCommandTable commands]) {
     if (sel_isEqual(command.action, selector)) {
-      return [[self activeViewer] respondsToSelector:selector];
+      return [[self commandTarget] respondsToSelector:selector];
     }
   }
   return NO;
@@ -279,7 +392,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 
 - (id)forwardingTargetForSelector:(SEL)selector
 {
-  return [self activeViewer];
+  return [self commandTarget];
 }
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
@@ -292,12 +405,24 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
     }
     return visible > 1;
   }
+  GWOperations *operations = [GWOperations sharedOperations];
+  if (sel_isEqual(action, @selector(undoFileOperation:))) {
+    [item setTitle:[operations undoTitle]];
+    return [operations canUndo];
+  }
+  if (sel_isEqual(action, @selector(redoFileOperation:))) {
+    [item setTitle:[operations redoTitle]];
+    return [operations canRedo];
+  }
+  if (sel_isEqual(action, @selector(emptyTrash:))) {
+    return [operations trashHasItems];
+  }
   if ([self isApplicationCommand:action] || sel_isEqual(action, @selector(terminate:))) {
     return YES;
   }
-  GWViewerWindowController *viewer = [self activeViewer];
-  if (viewer != nil && [viewer respondsToSelector:action]) {
-    return [viewer validateMenuItem:item];
+  id target = [self commandTarget];
+  if (target != nil && [target respondsToSelector:action]) {
+    return [target validateMenuItem:item];
   }
   return NO;
 }

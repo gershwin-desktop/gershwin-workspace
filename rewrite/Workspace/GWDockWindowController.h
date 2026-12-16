@@ -1,0 +1,35 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The Dock (Desktop.md section 2): a bar of tiles at one edge of the
+ * primary monitor with the Workspace tile, the kept and the running
+ * applications, the kept folders and the Trash.  It starts and activates
+ * applications, follows them to their end, magnifies under the pointer,
+ * takes drops and keeps its configuration in the defaults. */
+
+#import <AppKit/AppKit.h>
+
+@protocol GWDockOwner <NSObject>
+/* Opens a folder in a window, as a double click on it would. */
+- (void)dockOpenFolder:(NSString *)path;
+/* Shows path selected in its folder's window. */
+- (void)dockRevealPath:(NSString *)path;
+@end
+
+@interface GWDockWindowController : NSWindowController
+- (instancetype)init;
+
+@property (nonatomic, weak) id<GWDockOwner> dockOwner;
+/* When something last changed on screen; the idle check waits for quiet. */
+@property (nonatomic, readonly, strong) NSDate *lastActivity;
+
+/* Shows the Dock with all its tiles, once (S-DOCK-062). */
+- (void)showDock;
+/* The application became active: the Dock is shown again (S-DOCK-007). */
+- (void)applicationDidActivate;
+
+/* The tiles in order for the test protocol: name, path, running, frame. */
+- (NSArray *)protocolTiles;
+@end

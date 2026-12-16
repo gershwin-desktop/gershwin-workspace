@@ -4,7 +4,7 @@
  */
 
 #import "GWItemCollectionController.h"
-#import "GWFileActions.h"
+#import "GWOperations.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -443,7 +443,8 @@ static __weak GWItemCollectionController *RenamingCollection;
     name = [typed stringByAppendingPathExtension:[item.name pathExtension]];
   }
   NSString *error = nil;
-  if (![GWFileActions renamePath:item.path toName:name error:&error] && error != nil) {
+  if (![[GWOperations sharedOperations] renamePath:item.path toName:name error:&error] &&
+      error != nil) {
     NSRunAlertPanel(@"Rename", @"%@", @"OK", nil, nil, error);
   }
 }
@@ -497,6 +498,12 @@ static BOOL SameDevice(NSString *a, NSString *b)
     }
     canLeave = canLeave && Writable(parent) && SameDevice(parent, destination);
   }
+  /* A drop on the Trash moves the items into it whatever the keys
+   * (S-OPS-402). */
+  GWTrash *trash = [[[GWOperations sharedOperations] queue] trash];
+  if ([[destination stringByStandardizingPath] isEqual:[trash.path stringByStandardizingPath]]) {
+    return NSDragOperationMove;
+  }
   if (modifiers & NSCommandKeyMask) {
     return NSDragOperationLink;
   }
@@ -524,13 +531,16 @@ static BOOL SameDevice(NSString *a, NSString *b)
     [_owner collectionWillReceiveNames:[paths valueForKey:@"lastPathComponent"]
                                atPoint:[point pointValue]];
   }
-  return [GWFileActions perform:operation paths:paths toFolder:destination error:error];
+  return [[GWOperations sharedOperations] transferPaths:paths
+                                               toFolder:destination
+                                              operation:operation
+                                                  error:error];
 }
 
 - (NSString *)destinationAtPoint:(NSPoint)point
 {
   GWItem *item = [_layout itemAtPoint:point];
-  if (item != nil && item.kind == GWItemKindFolder && ![GWFileActions isPackage:item.path]) {
+  if (item != nil && item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
     return item.path;
   }
   return [_owner collectionFolderPath];

@@ -1,0 +1,567 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWOperationsProgress.h"
+
+static NSString *const TopLeftKey = @"GWProgressPanelTopLeft";
+static NSString *const NotShownKey = @"fopstatusnotshown";
+
+static const CGFloat PanelWidth = 460;
+static const CGFloat RowHeight = 64;
+static const NSUInteger VisibleRows = 4;
+/* Quick operations never flash a window (S-OPS-201). */
+static const NSTimeInterval ShowDelay = 0.5;
+
+#pragma mark - Titles and time
+
+static NSString *Quoted(NSString *name)
+{
+  return [NSString stringWithFormat:@"“%@”", name ?: @""];
+}
+
+static NSString *PreparingTitle(GWOperationKind kind)
+{
+  switch (kind) {
+    case GWOperationKindCopy:
+      return @"Preparing to copy...";
+    case GWOperationKindMove:
+    case GWOperationKindPutBack:
+      return @"Preparing to move...";
+    case GWOperationKindDuplicate:
+      return @"Preparing to duplicate...";
+    case GWOperationKindLink:
+      return @"Preparing to link...";
+    case GWOperationKindDelete:
+      return @"Preparing to delete...";
+    case GWOperationKindTrash:
+      return @"Preparing to move to the Trash...";
+    case GWOperationKindEmptyTrash:
+      return @"Preparing to empty the Trash...";
+    default:
+      return @"Preparing...";
+  }
+}
+
+NSString *GWProgressTitle(GWOperationKind kind, NSArray *names, NSString *destination,
+                          GWOperationStage stage, NSDictionary *status)
+{
+  if (stage == GWOperationStageUndefined || stage == GWOperationStagePreflighting) {
+    return PreparingTitle(kind);
+  }
+  NSUInteger total = [[status objectForKey:GWOperationTotalObjectsKey] unsignedIntegerValue];
+  NSUInteger done = [[status objectForKey:GWOperationObjectsCompleteKey] unsignedIntegerValue];
+  NSString *item = Quoted([[names firstObject] lastPathComponent]);
+  NSString *to = Quoted([destination lastPathComponent]);
+  /* A one-item request that is a folder of many items uses the counted
+   * form; the count names the item being worked on, so it starts at 1 and
+   * never passes the total (S-OPS-205). */
+  if ([names count] == 1 && total <= 1) {
+    switch (kind) {
+      case GWOperationKindCopy:
+        return [NSString stringWithFormat:@"Copying %@ to %@", item, to];
+      case GWOperationKindMove:
+      case GWOperationKindPutBack:
+        return [NSString stringWithFormat:@"Moving %@ to %@", item, to];
+      case GWOperationKindTrash:
+        return [NSString stringWithFormat:@"Moving %@ to the Trash", item];
+      case GWOperationKindDuplicate:
+        return [NSString stringWithFormat:@"Duplicating %@", item];
+      case GWOperationKindLink:
+        return [NSString stringWithFormat:@"Linking %@ into %@", item, to];
+      case GWOperationKindDelete:
+        return [NSString stringWithFormat:@"Deleting %@", item];
+      case GWOperationKindEmptyTrash:
+        return @"Emptying the Trash";
+      default:
+        break;
+    }
+  }
+  NSUInteger current = MAX((NSUInteger)1, MIN(done + 1, MAX(total, (NSUInteger)1)));
+  NSUInteger all = MAX(total, current);
+  switch (kind) {
+    case GWOperationKindCopy:
+      return [NSString stringWithFormat:@"Copying %lu of %lu items to %@", (unsigned long)current,
+                                        (unsigned long)all, to];
+    case GWOperationKindMove:
+    case GWOperationKindPutBack:
+      return [NSString stringWithFormat:@"Moving %lu of %lu items to %@", (unsigned long)current,
+                                        (unsigned long)all, to];
+    case GWOperationKindTrash:
+      return [NSString stringWithFormat:@"Moving %lu of %lu items to the Trash",
+                                        (unsigned long)current, (unsigned long)all];
+    case GWOperationKindDuplicate:
+      return [NSString stringWithFormat:@"Duplicating %lu of %lu items", (unsigned long)current,
+                                        (unsigned long)all];
+    case GWOperationKindLink:
+      return [NSString stringWithFormat:@"Linking %lu of %lu items into %@", (unsigned long)current,
+                                        (unsigned long)all, to];
+    case GWOperationKindDelete:
+      return [NSString stringWithFormat:@"Deleting %lu of %lu items", (unsigned long)current,
+                                        (unsigned long)all];
+    case GWOperationKindEmptyTrash:
+      return [NSString stringWithFormat:@"Emptying the Trash: %lu of %lu items",
+                                        (unsigned long)current, (unsigned long)all];
+    default:
+      return @"";
+  }
+}
+
+NSString *GWRemainingTimeText(NSTimeInterval seconds)
+{
+  /* Coarse steps: a count that changes every second would promise a
+   * precision the estimate lacks (S-OPS-207). */
+  if (seconds <= 55) {
+    long rounded = (long)(ceil(MAX(seconds, 1) / 5.0) * 5);
+    return [NSString stringWithFormat:@"About %ld seconds", rounded];
+  }
+  if (seconds <= 90) {
+    return @"About a minute";
+  }
+  if (seconds < 59.5 * 60) {
+    return [NSString stringWithFormat:@"About %ld minutes", (long)MAX(2, lround(seconds / 60))];
+  }
+  if (seconds <= 90 * 60) {
+    return @"About an hour";
+  }
+  return [NSString stringWithFormat:@"About %ld hours", (long)MAX(2, lround(seconds / 3600))];
+}
+
+@implementation GWProgressEstimate {
+  NSTimeInterval _start;
+  NSTimeInterval _sampleTime;
+  double _sampleDone;
+  double _rate;
+  double _done;
+  double _total;
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil) {
+    _start = -1;
+  }
+  return self;
+}
+
+- (void)noteDone:(double)done ofTotal:(double)total atTime:(NSTimeInterval)now
+{
+  _done = done;
+  _total = total;
+  if (_start < 0) {
+    _start = now;
+    _sampleTime = now;
+    _sampleDone = done;
+    return;
+  }
+  /* A burst into the page cache must not count as speed: a sample spans
+   * at least half a second. */
+  NSTimeInterval span = now - _sampleTime;
+  if (span < 0.5) {
+    return;
+  }
+  double rate = (done - _sampleDone) / span;
+  _rate = _rate > 0 ? 0.7 * _rate + 0.3 * rate : rate;
+  _sampleTime = now;
+  _sampleDone = done;
+}
+
+- (NSTimeInterval)remainingAtTime:(NSTimeInterval)now
+{
+  if (_start < 0 || now - _start < 2.0 || _rate <= 0 || _total <= 0) {
+    return -1;
+  }
+  return MAX(0, (_total - _done) / _rate);
+}
+
+@end
+
+#pragma mark - Row
+
+@interface GWProgressRow : NSView
+@property (nonatomic, strong) GWOperation *operation;
+@property (nonatomic, copy) NSString *destination;
+@property (nonatomic) BOOL stopping;
+@end
+
+@implementation GWProgressRow {
+  NSImageView *_icon;
+  NSTextField *_title;
+  NSProgressIndicator *_bar;
+  NSTextField *_status;
+  NSButton *_stop;
+  GWProgressEstimate *_estimate;
+  double _shown;
+}
+
+static NSTextField *RowLabel(NSRect frame, CGFloat size)
+{
+  NSTextField *field = [[NSTextField alloc] initWithFrame:frame];
+  [field setFont:[NSFont systemFontOfSize:size]];
+  [field setEditable:NO];
+  [field setSelectable:NO];
+  [field setBezeled:NO];
+  [field setBordered:NO];
+  [field setDrawsBackground:NO];
+  [field setAutoresizingMask:NSViewWidthSizable];
+  return field;
+}
+
+static NSImage *IconFor(GWOperation *operation)
+{
+  GWOperationRequest *request = operation.request;
+  NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
+  if (request.kind == GWOperationKindEmptyTrash) {
+    NSImage *trash = [NSImage imageNamed:@"Trash"];
+    return trash ?: [workspace iconForFile:[[GWOperationQueue sharedQueue] trash].path];
+  }
+  NSMutableArray *paths = [NSMutableArray array];
+  for (NSString *name in request.names) {
+    [paths addObject:[request.source stringByAppendingPathComponent:name]];
+  }
+  if ([paths count] == 1) {
+    return [workspace iconForFile:[paths firstObject]];
+  }
+  return [workspace iconForFiles:paths];
+}
+
+- (instancetype)initWithOperation:(GWOperation *)operation destination:(NSString *)destination
+{
+  self = [super initWithFrame:NSMakeRect(0, 0, PanelWidth, RowHeight)];
+  if (self != nil) {
+    _operation = operation;
+    _destination = [destination copy];
+    _estimate = [[GWProgressEstimate alloc] init];
+    [self setAutoresizingMask:NSViewWidthSizable];
+    CGFloat left = 52;
+    CGFloat right = 30;
+    _icon = [[NSImageView alloc] initWithFrame:NSMakeRect(10, (RowHeight - 32) / 2, 32, 32)];
+    [_icon setImage:IconFor(operation)];
+    [_icon setEditable:NO];
+    [self addSubview:_icon];
+    _title = RowLabel(NSMakeRect(left, RowHeight - 24, PanelWidth - left - right, 16), 12);
+    [self addSubview:_title];
+    _bar = [[NSProgressIndicator alloc]
+        initWithFrame:NSMakeRect(left, 25, PanelWidth - left - right, 12)];
+    [_bar setIndeterminate:YES];
+    [_bar setMinValue:0];
+    [_bar setMaxValue:1];
+    [_bar setAutoresizingMask:NSViewWidthSizable];
+    [self addSubview:_bar];
+    _status = RowLabel(NSMakeRect(left, 6, PanelWidth - left - right, 15), 10);
+    [self addSubview:_status];
+    _stop = [[NSButton alloc] initWithFrame:NSMakeRect(PanelWidth - 22, 24, 14, 14)];
+    [_stop setTitle:@"x"];
+    [_stop setFont:[NSFont systemFontOfSize:9]];
+    [_stop setToolTip:@"Stop"];
+    [_stop setTarget:self];
+    [_stop setAction:@selector(stopOperation:)];
+    [_stop setAutoresizingMask:NSViewMinXMargin];
+    [self addSubview:_stop];
+    [self refresh];
+  }
+  return self;
+}
+
+- (void)stopOperation:(id)sender
+{
+  /* A second press would only queue a second stop (S-OPS-209). */
+  self.stopping = YES;
+  [_stop setEnabled:NO];
+  [_operation stop];
+  [self refresh];
+}
+
+- (void)refresh
+{
+  GWOperation *operation = _operation;
+  NSDictionary *status = [operation status];
+  GWOperationStage stage = operation.stage;
+  [_title setStringValue:GWProgressTitle(operation.kind, operation.request.names, _destination,
+                                         stage, status)];
+  BOOL counting = stage == GWOperationStageUndefined || stage == GWOperationStagePreflighting ||
+                  (operation.request.options & GWOperationOptionSkipPreflight);
+  if (counting) {
+    [_bar setIndeterminate:YES];
+  }
+  else {
+    /* The bar never moves backwards nor past its end (S-OPS-208). */
+    double progress = [[status objectForKey:GWOperationProgressKey] doubleValue];
+    _shown = MIN(1.0, MAX(_shown, progress));
+    [_bar setIndeterminate:NO];
+    [_bar setDoubleValue:_shown];
+  }
+
+  if (_stopping) {
+    [_status setStringValue:@"Stopping..."];
+    return;
+  }
+  unsigned long long totalBytes =
+      [[status objectForKey:GWOperationTotalBytesKey] unsignedLongLongValue];
+  unsigned long long doneBytes =
+      [[status objectForKey:GWOperationBytesCompleteKey] unsignedLongLongValue];
+  double total = totalBytes > 0 ? (double)totalBytes
+                                : [[status objectForKey:GWOperationTotalObjectsKey] doubleValue];
+  double done = totalBytes > 0 ? (double)doneBytes
+                               : [[status objectForKey:GWOperationObjectsCompleteKey] doubleValue];
+  NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+  NSString *time = nil;
+  if (!counting) {
+    [_estimate noteDone:done ofTotal:total atTime:now];
+    NSTimeInterval left = [_estimate remainingAtTime:now];
+    time = left >= 0 ? GWRemainingTimeText(left) : nil;
+  }
+  NSString *text = @"";
+  if (totalBytes > 0 && !counting) {
+    text = [NSString stringWithFormat:@"%@ of %@", GWSizeText(MIN(doneBytes, totalBytes)),
+                                      GWSizeText(totalBytes)];
+    if (time != nil) {
+      text = [text stringByAppendingFormat:@" - %@", time];
+    }
+  }
+  else if (time != nil) {
+    text = time;
+  }
+  [_status setStringValue:text];
+}
+
+@end
+
+#pragma mark - Window
+
+/* Rows from the top, separated by one-point lines (S-OPS-203). */
+@interface GWProgressStack : NSView
+@end
+
+@implementation GWProgressStack
+
+- (BOOL)isFlipped
+{
+  return YES;
+}
+
+- (void)drawRect:(NSRect)rect
+{
+  [[NSColor windowBackgroundColor] set];
+  NSRectFill(rect);
+  [[NSColor gridColor] set];
+  NSUInteger count = [[self subviews] count];
+  for (NSUInteger i = 1; i < count; i++) {
+    NSRectFill(NSMakeRect(0, (CGFloat)i * (RowHeight + 1) - 1, NSWidth([self bounds]), 1));
+  }
+}
+
+@end
+
+@implementation GWOperationsProgress {
+  NSMutableArray *_rows;
+  NSScrollView *_scroll;
+  GWProgressStack *_stack;
+  /* Set while the window is laid out by us, so that is not stored as the
+   * user's move (S-OPS-202). */
+  BOOL _arranging;
+}
+
++ (instancetype)sharedProgress
+{
+  static GWOperationsProgress *shared;
+  if (shared == nil) {
+    shared = [[self alloc] init];
+  }
+  return shared;
+}
+
++ (BOOL)isEnabled
+{
+  return ![[NSUserDefaults standardUserDefaults] boolForKey:NotShownKey];
+}
+
+- (instancetype)init
+{
+  self = [super init];
+  if (self != nil) {
+    _rows = [NSMutableArray array];
+  }
+  return self;
+}
+
+- (void)makeWindow
+{
+  /* Made with the first row, not when first shown: a window not yet on
+   * screen would be placed by the window manager on its own terms
+   * (S-OPS-201). */
+  _window = [[NSPanel alloc]
+      initWithContentRect:NSMakeRect(0, 0, PanelWidth, RowHeight)
+                styleMask:NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask
+                  backing:NSBackingStoreBuffered
+                    defer:NO];
+  [_window setTitle:@"Progress"];
+  [_window setReleasedWhenClosed:NO];
+  [_window setFloatingPanel:NO];
+  [_window setHidesOnDeactivate:NO];
+  [_window setBecomesKeyOnlyIfNeeded:YES];
+  _scroll = [[NSScrollView alloc] initWithFrame:[[_window contentView] bounds]];
+  [_scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+  [_scroll setHasVerticalScroller:NO];
+  [_scroll setBorderType:NSNoBorder];
+  _stack = [[GWProgressStack alloc] initWithFrame:NSMakeRect(0, 0, PanelWidth, RowHeight)];
+  [_scroll setDocumentView:_stack];
+  [[_window contentView] addSubview:_scroll];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(windowDidMove:)
+                                               name:NSWindowDidMoveNotification
+                                             object:_window];
+}
+
+- (GWProgressRow *)rowFor:(GWOperation *)operation
+{
+  for (GWProgressRow *row in _rows) {
+    if (row.operation == operation) {
+      return row;
+    }
+  }
+  return nil;
+}
+
+static NSString *DestinationOf(GWOperation *operation)
+{
+  GWOperationRequest *request = operation.request;
+  if (request.kind == GWOperationKindPutBack) {
+    NSString *origin =
+        [[[GWOperationQueue sharedQueue] trash] originalPathForName:[request.names firstObject]];
+    return [origin stringByDeletingLastPathComponent];
+  }
+  return request.destination;
+}
+
+- (void)addOperation:(GWOperation *)operation
+{
+  if (![[self class] isEnabled] || [self rowFor:operation] != nil) {
+    return;
+  }
+  if (_window == nil) {
+    [self makeWindow];
+  }
+  GWProgressRow *row = [[GWProgressRow alloc] initWithOperation:operation
+                                                    destination:DestinationOf(operation)];
+  [_rows addObject:row];
+  [_stack addSubview:row];
+  [self layoutRows];
+  [self performSelector:@selector(showIfStillRunning:)
+             withObject:operation
+             afterDelay:ShowDelay
+                inModes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
+}
+
+- (void)showIfStillRunning:(GWOperation *)operation
+{
+  if ([self rowFor:operation] == nil || [_window isVisible]) {
+    return;
+  }
+  [self placeWindow];
+  _arranging = YES;
+  [_window orderFront:nil];
+  _arranging = NO;
+  /* Rows changed while off screen are redrawn now (S-OPS-204). */
+  for (GWProgressRow *row in _rows) {
+    [row refresh];
+    [row setNeedsDisplay:YES];
+  }
+}
+
+- (void)updateOperation:(GWOperation *)operation
+{
+  [[self rowFor:operation] refresh];
+}
+
+- (void)removeOperation:(GWOperation *)operation
+{
+  GWProgressRow *row = [self rowFor:operation];
+  if (row == nil) {
+    return;
+  }
+  [row removeFromSuperview];
+  [_rows removeObject:row];
+  if ([_rows count] == 0) {
+    [_window orderOut:nil];
+    return;
+  }
+  [self layoutRows];
+}
+
+- (void)layoutRows
+{
+  NSUInteger count = [_rows count];
+  CGFloat y = 0;
+  for (GWProgressRow *row in _rows) {
+    [row setFrame:NSMakeRect(0, y, PanelWidth, RowHeight)];
+    y += RowHeight + 1;
+  }
+  [_stack setFrame:NSMakeRect(0, 0, PanelWidth, MAX(RowHeight, y - 1))];
+  [_stack setNeedsDisplay:YES];
+
+  /* At most four rows; a fifth brings the scroller, and the top edge stays
+   * where it is (S-OPS-203). */
+  NSUInteger shown = MIN(MAX(count, (NSUInteger)1), VisibleRows);
+  CGFloat height = (CGFloat)shown * RowHeight + (CGFloat)(shown - 1);
+  BOOL scrolls = count > VisibleRows;
+  [_scroll setHasVerticalScroller:scrolls];
+  NSRect content =
+      NSMakeRect(0, 0, PanelWidth + (scrolls ? [NSScroller scrollerWidth] : 0), height);
+  NSRect frame = [_window frameRectForContentRect:content];
+  NSRect old = [_window frame];
+  frame.origin.x = old.origin.x;
+  frame.origin.y = NSMaxY(old) - NSHeight(frame);
+  _arranging = YES;
+  [_window setFrame:frame display:[_window isVisible]];
+  _arranging = NO;
+}
+
+static BOOL OnOneScreen(NSRect frame)
+{
+  for (NSScreen *screen in [NSScreen screens]) {
+    if (NSContainsRect([screen frame], frame)) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)placeWindow
+{
+  NSRect frame = [_window frame];
+  NSString *stored = [[NSUserDefaults standardUserDefaults] stringForKey:TopLeftKey];
+  if (stored != nil) {
+    NSPoint topLeft = NSPointFromString(stored);
+    NSRect candidate = frame;
+    candidate.origin = NSMakePoint(topLeft.x, topLeft.y - NSHeight(frame));
+    if (OnOneScreen(candidate)) {
+      _arranging = YES;
+      [_window setFrame:candidate display:NO];
+      _arranging = NO;
+      return;
+    }
+  }
+  /* Centred near the top, below the menu bar, like the Go To panel. */
+  NSRect visible = [[NSScreen mainScreen] visibleFrame];
+  frame.origin.x = floor(NSMidX(visible) - NSWidth(frame) / 2);
+  frame.origin.y = NSMaxY(visible) - 80 - NSHeight(frame);
+  _arranging = YES;
+  [_window setFrame:frame display:NO];
+  _arranging = NO;
+}
+
+- (void)windowDidMove:(NSNotification *)note
+{
+  if (_arranging || ![_window isVisible]) {
+    return;
+  }
+  NSRect frame = [_window frame];
+  [[NSUserDefaults standardUserDefaults]
+      setObject:NSStringFromPoint(NSMakePoint(NSMinX(frame), NSMaxY(frame)))
+         forKey:TopLeftKey];
+}
+
+@end

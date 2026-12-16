@@ -4,24 +4,901 @@
  */
 
 #import "GWDesktopWindowController.h"
+#import "GWCommandTable.h"
+#import "GWOperations.h"
+#import <GWPlatform/GWPlatform.h>
 
-@implementation GWDesktopWindowController
+#include <unistd.h>
+
+NSString *const GWDockReservationDidChangeNotification = @"GWDockReservationDidChange";
+NSString *const GWDockEdgeKey = @"edge";
+NSString *const GWDockThicknessKey = @"thickness";
+
+/* The strip the menu bar takes at the top of the primary monitor. */
+static const CGFloat MenuBarHeight = 22;
+/* The measured margins of the desktop grid (Desktop.md section 4). */
+static const CGFloat SideMargin = 26;
+static const CGFloat TopMargin = 12;
+static const CGFloat BottomMargin = 8;
+/* Position writes are gathered for this long (S-DESK-022). */
+static const NSTimeInterval PositionWriteDelay = 0.35;
+/* A screen change is laid out once the backend has settled (S-DESK-012). */
+static const NSTimeInterval ScreenSettleDelay = 0.5;
+
+static NSString *const DesktopInfoKey = @"desktopinfo";
+
+#pragma mark - Disks
+
+/* A disk on the desktop: the root or a mounted volume, named by its label
+ * and drawn with a disk's picture (S-DESK-016, S-DESK-017). */
+@interface GWDesktopVolumeItem : GWItem <GWItemPicture>
+- (instancetype)initWithMountPoint:(NSString *)path name:(NSString *)name;
+@end
+
+@implementation GWDesktopVolumeItem {
+  NSString *_mountPoint;
+  NSString *_volumeName;
+}
+
+- (instancetype)initWithMountPoint:(NSString *)path name:(NSString *)name
+{
+  NSString *key = [@"volume:" stringByAppendingString:path];
+  self = [super initWithFolder:[path stringByDeletingLastPathComponent]
+                          name:[path lastPathComponent]
+                          kind:GWItemKindFolder
+                      identity:[GWItemIdentity identityWithName:key]];
+  if (self != nil) {
+    _mountPoint = [path copy];
+    _volumeName = [name copy];
+    /* A disk is renamed through its own tool, never as a file. */
+    self.nameLocked = YES;
+  }
+  return self;
+}
+
+- (NSString *)name
+{
+  return _volumeName;
+}
+
+- (NSString *)displayName
+{
+  return _volumeName;
+}
+
+- (NSString *)path
+{
+  return _mountPoint;
+}
+
+- (NSString *)kindDescription
+{
+  return @"Volume";
+}
+
+- (NSImage *)itemPicture
+{
+  NSImage *picture = nil;
+  if ([_mountPoint isEqualToString:@"/"]) {
+    picture = [NSImage imageNamed:@"NSComputer"];
+  }
+  return picture ?: [[NSWorkspace sharedWorkspace] iconForFile:_mountPoint];
+}
+
+@end
+
+#pragma mark - Window
+
+/* The desktop window takes the keyboard for its icons, and a click on it
+ * makes Workspace the active application; focus that arrives because a
+ * folder window went away does not (S-DESK-004). */
+@interface GWDesktopWindow : NSWindow
+@end
+
+@implementation GWDesktopWindow
+
+- (BOOL)canBecomeKeyWindow
+{
+  return YES;
+}
+
+- (BOOL)canBecomeMainWindow
+{
+  return NO;
+}
+
+- (void)sendEvent:(NSEvent *)event
+{
+  NSEventType type = [event type];
+  if ((type == NSLeftMouseDown || type == NSRightMouseDown) && ![NSApp isActive]) {
+    [NSApp activateIgnoringOtherApps:YES];
+  }
+  [super sendEvent:event];
+}
+
+@end
+
+#pragma mark - Controller
+
+@interface GWDesktopWindowController () <GWCollectionOwner, GWIconLayoutDelegate,
+                                         GWFolderModelObserver>
+@end
+
+@implementation GWDesktopWindowController {
+  NSString *_folder;
+  GWFolderModel *_model;
+  GWFolderViewState *_state;
+  GWDesktopLayout *_layout;
+  GWMonitors *_monitors;
+  GWVolumes *_volumes;
+  NSArray *_volumeItems;
+  /* Places of disks moved by hand; disks have no file in the folder to
+   * keep them with. */
+  NSMutableDictionary *_diskPlaces;
+  GWScreenEdge _dockEdge;
+  CGFloat _dockThickness;
+  NSDictionary *_backgroundInfo;
+  BOOL _propertiesWritten;
+}
 
 - (instancetype)init
 {
   self = [super initWithWindow:nil];
-  if (self != nil) {
-    NSWindow *window = [[NSWindow alloc] initWithContentRect:[[NSScreen mainScreen] frame]
-                                                   styleMask:NSBorderlessWindowMask
-                                                     backing:NSBackingStoreBuffered
-                                                       defer:NO];
-    [window setReleasedWhenClosed:NO];
-    [window setTitle:@"Desktop"];
-    [window setLevel:NSDesktopWindowLevel];
-    [window setBackgroundColor:[NSColor colorWithCalibratedWhite:0.35 alpha:1.0]];
-    [self setWindow:window];
+  if (self == nil) {
+    return nil;
   }
+  _folder = [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"];
+  _diskPlaces = [NSMutableDictionary dictionary];
+  _dockEdge = GWScreenEdgeBottom;
+  _volumeItems = @[];
+  double scale = [[GWSettings sharedSettings] scaleFactor];
+  _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]
+                                                 scale:scale > 0 ? scale : 1.0];
+  NSRect frame = [self screenFrame];
+  GWDesktopWindow *window = [[GWDesktopWindow alloc] initWithContentRect:frame
+                                                               styleMask:NSBorderlessWindowMask
+                                                                 backing:NSBackingStoreBuffered
+                                                                   defer:NO];
+  [window setReleasedWhenClosed:NO];
+  [window setTitle:@"Desktop"];
+  [window setLevel:NSDesktopWindowLevel];
+  [window setDelegate:self];
+  [window setHasShadow:NO];
+  [self setWindow:window];
+
+  _layout = [[GWDesktopLayout alloc] initWithFrame:[[window contentView] bounds]];
+  [_layout setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+  _collection = [[GWItemCollectionController alloc] init];
+  _collection.owner = self;
+  _collection.layout = _layout;
+  _layout.collection = _collection;
+  _layout.delegate = self;
+  [window setContentView:_layout];
+  [window makeFirstResponder:_layout];
+
+  _model = [GWFolderModel modelForPath:_folder];
+  [_model addObserver:self];
+  _state = [[GWFolderViewState alloc] initWithFolder:_folder spatial:YES defaults:nil];
+  [self applyIconOptions];
+  [self readBackground];
+  [self startVolumes];
+  [self layOutScreen];
+
+  NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  [center addObserver:self
+             selector:@selector(dockReservationChanged:)
+                 name:GWDockReservationDidChangeNotification
+               object:nil];
+  [center addObserver:self
+             selector:@selector(defaultsChanged:)
+                 name:NSUserDefaultsDidChangeNotification
+               object:nil];
+  [center addObserver:self
+             selector:@selector(screenChanged:)
+                 name:NSApplicationDidChangeScreenParametersNotification
+               object:nil];
+  [self touch];
   return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+  [_model removeObserver:self];
+  [_volumes stopWatching];
+}
+
+- (void)touch
+{
+  _lastActivity = [NSDate date];
+}
+
+- (void)showDesktop
+{
+  [[self window] orderBack:nil];
+  [self writeWindowProperties];
+}
+
+/* The type and the process id are written once the X window exists, after
+ * the first order-front (S-DESK-002). */
+- (void)writeWindowProperties
+{
+  if (_propertiesWritten) {
+    return;
+  }
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  GWWindowID xid = [server windowIDForWindow:[self window]];
+  if (xid == 0) {
+    return;
+  }
+  [server setType:GWWindowTypeDesktop forWindow:xid];
+  [server setPid:(int)getpid() forWindow:xid];
+  _propertiesWritten = YES;
+}
+
+#pragma mark - Geometry
+
+/* The whole screen from the X server, the toolkit's list as a fallback
+ * (S-DESK-001). */
+- (NSRect)screenFrame
+{
+  [_monitors refresh];
+  NSRect frame = [_monitors desktopScreenFrame];
+  if (NSIsEmptyRect(frame)) {
+    frame = [[NSScreen mainScreen] frame];
+  }
+  return frame;
+}
+
+/* A screen rectangle in the layout's coordinates (origin top left). */
+- (NSRect)localRectForScreenRect:(NSRect)rect
+{
+  NSRect frame = [[self window] frame];
+  return NSMakeRect(NSMinX(rect) - NSMinX(frame), NSMaxY(frame) - NSMaxY(rect), NSWidth(rect),
+                    NSHeight(rect));
+}
+
+/* The primary monitor without the menu bar, the Dock's edge and the grid
+ * margins (S-DESK-011). */
+- (NSRect)iconArea
+{
+  NSRect primary = [_monitors primaryScreenFrame];
+  if (NSIsEmptyRect(primary)) {
+    primary = [[self window] frame];
+  }
+  NSRect area = [self localRectForScreenRect:primary];
+  area.origin.y += MenuBarHeight;
+  area.size.height -= MenuBarHeight;
+  switch (_dockEdge) {
+    case GWScreenEdgeLeft:
+      area.origin.x += _dockThickness;
+      area.size.width -= _dockThickness;
+      break;
+    case GWScreenEdgeRight:
+      area.size.width -= _dockThickness;
+      break;
+    case GWScreenEdgeTop:
+      area.origin.y += _dockThickness;
+      area.size.height -= _dockThickness;
+      break;
+    case GWScreenEdgeBottom:
+      area.size.height -= _dockThickness;
+      break;
+  }
+  area.origin.x += SideMargin;
+  area.size.width -= 2 * SideMargin;
+  area.origin.y += TopMargin;
+  area.size.height -= TopMargin + BottomMargin;
+  return area;
+}
+
+- (void)layOutScreen
+{
+  NSRect frame = [self screenFrame];
+  if (!NSEqualRects(frame, [[self window] frame])) {
+    [[self window] setFrame:frame display:NO];
+  }
+  NSMutableArray *monitors = [NSMutableArray array];
+  for (NSValue *root in [_monitors monitors]) {
+    NSRect screen = [_monitors screenRectForRootRect:[root rectValue]];
+    [monitors addObject:[NSValue valueWithRect:[self localRectForScreenRect:screen]]];
+  }
+  if ([monitors count] == 0) {
+    /* The screen list and the server disagree: one monitor (S-DESK-028). */
+    [monitors addObject:[NSValue valueWithRect:[_layout bounds]]];
+  }
+  _layout.monitorRects = monitors;
+  [_layout setIconArea:[self iconArea]];
+  [_layout setFrame:[[[self window] contentView] bounds]];
+  [_layout tileForVisibleSize:frame.size];
+  [self reloadItems];
+}
+
+- (void)screenChanged:(NSNotification *)note
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(layOutScreen)
+                                             object:nil];
+  [self performSelector:@selector(layOutScreen) withObject:nil afterDelay:ScreenSettleDelay];
+}
+
+- (void)dockReservationChanged:(NSNotification *)note
+{
+  GWScreenEdge edge = (GWScreenEdge)[[[note userInfo] objectForKey:GWDockEdgeKey] integerValue];
+  CGFloat thickness = [[[note userInfo] objectForKey:GWDockThicknessKey] doubleValue];
+  if (edge == _dockEdge && thickness == _dockThickness) {
+    return;
+  }
+  _dockEdge = edge;
+  _dockThickness = thickness;
+  [self layOutScreen];
+}
+
+#pragma mark - Settings
+
+/* The Desktop folder's own store first, the desktopinfo default for the
+ * time before it has one (S-DESK-024). */
+- (void)applyIconOptions
+{
+  NSDictionary *info = [[NSUserDefaults standardUserDefaults] dictionaryForKey:DesktopInfoKey];
+  NSString *icons = GWViewRecordIcons;
+  CGFloat iconSize = [[_state option:@"iconSize" ofRecord:icons] doubleValue];
+  CGFloat textSize = [[_state option:@"textSize" ofRecord:icons] doubleValue];
+  if (!_state.hasStoredState) {
+    if ([info objectForKey:@"iconsize"] != nil) {
+      iconSize = [[info objectForKey:@"iconsize"] doubleValue];
+    }
+    if ([info objectForKey:@"labeltxtsize"] != nil) {
+      textSize = [[info objectForKey:@"labeltxtsize"] doubleValue];
+    }
+  }
+  _layout.iconSize = iconSize >= 16 ? iconSize : 48;
+  _layout.textSize = textSize >= 8 ? textSize : 12;
+  _layout.gridSpacing = [[_state option:@"gridSpacing" ofRecord:icons] doubleValue];
+  _layout.labelOnRight = ![[_state option:@"labelOnBottom" ofRecord:icons] boolValue];
+  if (!_state.hasStoredState) {
+    _layout.labelOnRight = [[info objectForKey:@"iconposition"] integerValue] == 1;
+  }
+  _layout.showItemInfo = [[_state option:@"showItemInfo" ofRecord:icons] boolValue];
+  [self applyStoredPlaces:_state.iconPositions];
+}
+
+- (void)applyStoredPlaces:(NSDictionary *)stored
+{
+  NSMutableDictionary *places = [NSMutableDictionary dictionary];
+  for (NSString *name in stored) {
+    NSPoint p = [[stored objectForKey:name] pointValue];
+    /* (0, 0) and (-1, -1) mean "none" (S-DESK-021). */
+    if (!(p.x <= 0 && p.y <= 0)) {
+      [places setObject:[stored objectForKey:name] forKey:name];
+    }
+  }
+  [places addEntriesFromDictionary:_diskPlaces];
+  _layout.storedPlaces = places;
+}
+
+/* The background (S-DESK-027, S-DESK-029), followed at once when another
+ * tool changes it. */
+- (void)readBackground
+{
+  NSDictionary *info = [[NSUserDefaults standardUserDefaults] dictionaryForKey:DesktopInfoKey];
+  if ([info isEqual:_backgroundInfo] && _backgroundInfo != nil) {
+    return;
+  }
+  _backgroundInfo = [info copy];
+  NSDictionary *colour = [info objectForKey:@"backcolor"];
+  if ([colour isKindOfClass:[NSDictionary class]]) {
+    _layout.backgroundColor =
+        [NSColor colorWithCalibratedRed:[[colour objectForKey:@"red"] doubleValue]
+                                  green:[[colour objectForKey:@"green"] doubleValue]
+                                   blue:[[colour objectForKey:@"blue"] doubleValue]
+                                  alpha:[colour objectForKey:@"alpha"] != nil
+                                            ? [[colour objectForKey:@"alpha"] doubleValue]
+                                            : 1.0];
+  }
+  NSString *path = [info objectForKey:@"imagepath"];
+  NSImage *picture = nil;
+  if ([[info objectForKey:@"usebackimage"] boolValue] && [path isKindOfClass:[NSString class]]) {
+    picture = [[NSImage alloc] initWithContentsOfFile:path];
+  }
+  _layout.pictureStyle = (GWBackgroundStyle)[[info objectForKey:@"imagestyle"] integerValue];
+  _layout.picture = picture;
+  [self touch];
+}
+
+- (void)defaultsChanged:(NSNotification *)note
+{
+  [self readBackground];
+}
+
+#pragma mark - Items
+
+- (void)startVolumes
+{
+  _volumes = [GWVolumes systemVolumes];
+  [self takeVolumes:[_volumes currentVolumes]];
+  __weak GWDesktopWindowController *weakSelf = self;
+  [_volumes startWatching:^(GWVolumeChanges *changes, NSArray *volumes) {
+    [weakSelf volumesChanged:changes volumes:volumes];
+  }];
+}
+
+/* The root first, then the volumes a user mounts: removable disks,
+ * images and network shares (S-DESK-016). */
+- (void)takeVolumes:(NSArray *)volumes
+{
+  NSBundle *bundle = [NSBundle mainBundle];
+  NSMutableArray *items = [NSMutableArray array];
+  [items addObject:[[GWDesktopVolumeItem alloc]
+                       initWithMountPoint:@"/"
+                                     name:[bundle localizedStringForKey:@"System Disk"
+                                                                  value:@"System Disk"
+                                                                  table:nil]]];
+  for (GWVolume *volume in volumes) {
+    if ([volume.mountPoint isEqualToString:@"/"]) {
+      continue;
+    }
+    if (volume.removable || volume.kind == GWVolumeKindNetwork ||
+        volume.kind == GWVolumeKindImage) {
+      [items addObject:[[GWDesktopVolumeItem alloc] initWithMountPoint:volume.mountPoint
+                                                                  name:volume.name]];
+    }
+  }
+  _volumeItems = items;
+}
+
+- (void)volumesChanged:(GWVolumeChanges *)changes volumes:(NSArray *)volumes
+{
+  [self takeVolumes:volumes];
+  [self reloadItems];
+  for (GWVolume *gone in changes.disappeared) {
+    if (!(gone.removable || gone.kind == GWVolumeKindImage)) {
+      continue;
+    }
+    /* An announced removal is silent; network shares come and go
+     * (S-DESK-043).  The alert waits until the watcher's call is over. */
+    if (![_volumes.removals takeExpectedRemovalOfPath:gone.mountPoint at:[NSDate date]]) {
+      [self performSelector:@selector(warnRemoval:) withObject:gone.name afterDelay:0];
+    }
+  }
+}
+
+- (void)warnRemoval:(NSString *)name
+{
+  NSRunAlertPanel(@"Volume Removed Unexpectedly",
+                  @"\"%@\" was removed without being ejected first.", @"OK", nil, nil, name);
+}
+
+- (BOOL)isDisk:(GWItem *)item
+{
+  return [item isKindOfClass:[GWDesktopVolumeItem class]];
+}
+
+- (NSArray *)fileItems
+{
+  return _model.items ?: @[];
+}
+
+- (void)reloadItems
+{
+  _collection.items = [_volumeItems arrayByAddingObjectsFromArray:[self fileItems]];
+  [_layout reloadItems];
+  [self touch];
+}
+
+- (void)folderModel:(GWFolderModel *)model didChange:(GWFolderChange *)change
+{
+  if (model == _model) {
+    [self reloadItems];
+  }
+}
+
+#pragma mark - Positions
+
+- (void)iconLayoutDidMoveItems
+{
+  [self scheduleWrite];
+}
+
+- (void)scheduleWrite
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(writePositions)
+                                             object:nil];
+  [self performSelector:@selector(writePositions) withObject:nil afterDelay:PositionWriteDelay];
+}
+
+/* One writer for every position change, files to the folder's store and
+ * disks kept in memory (S-DESK-022). */
+- (void)writePositions
+{
+  NSDictionary *shown = [_layout shownPlaces];
+  NSMutableDictionary *files = [NSMutableDictionary dictionary];
+  NSSet *diskNames = [NSSet setWithArray:[_volumeItems valueForKey:@"name"]];
+  for (NSString *name in shown) {
+    if ([diskNames containsObject:name]) {
+      [_diskPlaces setObject:[shown objectForKey:name] forKey:name];
+    }
+    else if ([_model itemNamed:name] != nil) {
+      [files setObject:[shown objectForKey:name] forKey:name];
+    }
+  }
+  [_state setIconPositions:files];
+  [_state saveWithBarSnapshot:@{}];
+  [self touch];
+}
+
+#pragma mark - Collection owner
+
+- (void)collectionOpenItems:(NSArray *)items
+{
+  for (GWItem *item in items) {
+    if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
+      [_desktopOwner desktopOpenFolder:item.path];
+    }
+    else {
+      [[NSWorkspace sharedWorkspace] openFile:item.path];
+    }
+  }
+}
+
+- (void)collectionSelectionDidChange
+{
+  [self touch];
+}
+
+- (NSArray *)selectedFiles
+{
+  NSMutableArray *files = [NSMutableArray array];
+  for (GWItem *item in [_collection selectedItems]) {
+    if (![self isDisk:item]) {
+      [files addObject:item];
+    }
+  }
+  return files;
+}
+
+- (NSArray *)selectedDisks
+{
+  NSMutableArray *disks = [NSMutableArray array];
+  for (GWItem *item in [_collection selectedItems]) {
+    if ([self isDisk:item]) {
+      [disks addObject:item];
+    }
+  }
+  return disks;
+}
+
+/* The menus of folder windows, with the desktop's additions (S-DESK-030,
+ * S-DESK-034). */
+- (NSMenu *)collectionMenuForItems:(NSArray *)items
+{
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+  NSArray *paths;
+  if (items == nil) {
+    paths = @[ @"File > New Folder", @"-", @"View > Clean Up", @"View > Clean Up By" ];
+  }
+  else if ([[self selectedFiles] count] == 0) {
+    paths = @[ @"File > Open", @"-", @"File > Eject" ];
+  }
+  else {
+    NSMutableArray *list = [NSMutableArray arrayWithArray:@[
+      @"File > Open", @"-", @"File > Move to Trash", @"-", @"File > Duplicate", @"-",
+      @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
+    ]];
+    if ([[self selectedDisks] count] > 0) {
+      [list addObjectsFromArray:@[ @"-", @"File > Eject" ]];
+    }
+    paths = list;
+  }
+  for (NSString *path in paths) {
+    if ([path isEqualToString:@"-"]) {
+      [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+      continue;
+    }
+    NSMenuItem *item = [GWCommandTable itemForPath:path title:nil];
+    if (item == nil) {
+      continue;
+    }
+    [item setTarget:self];
+    for (NSMenuItem *sub in [[item submenu] itemArray]) {
+      [sub setTarget:self];
+    }
+    [menu addItem:item];
+  }
+  if (items == nil && [self backgroundPreferencesPath] != nil) {
+    [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+    NSMenuItem *background = [[NSMenuItem alloc] initWithTitle:@"Change Desktop Background..."
+                                                        action:@selector(changeDesktopBackground:)
+                                                 keyEquivalent:@""];
+    [background setTarget:self];
+    [menu addItem:background];
+  }
+  return menu;
+}
+
+- (NSString *)collectionFolderPath
+{
+  return _folder;
+}
+
+- (void)collectionMoveItems:(NSArray *)items by:(NSSize)offset
+{
+  [_layout moveItems:items by:offset];
+}
+
+- (void)collectionWillReceiveNames:(NSArray *)names atPoint:(NSPoint)point
+{
+  [_layout expectNames:names atPoint:point];
+  [self scheduleWrite];
+}
+
+#pragma mark - Test protocol geometry
+
+- (id<GWLayoutView>)layout
+{
+  return _layout;
+}
+
+- (NSArray *)protocolItems
+{
+  return _collection.items;
+}
+
+- (NSRect)screenRectOfPart:(GWItemPart)part forItem:(GWItem *)item
+{
+  NSRect local = [_layout rectOfPart:part forItem:item];
+  if (NSIsEmptyRect(local)) {
+    return NSZeroRect;
+  }
+  return [[self window] convertRectToScreen:[_layout convertRect:local toView:nil]];
+}
+
+- (BOOL)itemIsVisible:(GWItem *)item
+{
+  return NSIntersectsRect([_layout rectOfPart:GWItemPartWhole forItem:item], [_layout bounds]);
+}
+
+- (NSArray *)selectedPaths
+{
+  return [[_collection selectedItems] valueForKey:@"path"];
+}
+
+- (NSString *)selectItemsNamed:(NSArray *)names
+{
+  NSMutableArray *items = [NSMutableArray array];
+  for (NSString *name in names) {
+    GWItem *item = [_collection itemNamed:name];
+    if (item == nil) {
+      return name;
+    }
+    [items addObject:item];
+  }
+  [_collection selectItems:items];
+  [_desktopOwner desktopDidBecomeActive];
+  return nil;
+}
+
+- (NSPoint)documentPointForScreenPoint:(NSPoint)point
+{
+  return [_layout convertPoint:[[self window] convertScreenToBase:point] fromView:nil];
+}
+
+#pragma mark - Validation
+
+- (BOOL)validateAction:(SEL)action
+{
+  BOOL files = [[self selectedFiles] count] > 0;
+  if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:)) ||
+      sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
+      sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(setLabel:))) {
+    return files;
+  }
+  if (sel_isEqual(action, @selector(openSelection:))) {
+    return [[_collection selectedItems] count] > 0;
+  }
+  if (sel_isEqual(action, @selector(eject:))) {
+    return [[self selectedDisks] count] > 0;
+  }
+  if (sel_isEqual(action, @selector(newFolder:)) || sel_isEqual(action, @selector(paste:))) {
+    return [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
+  }
+  return [self respondsToSelector:action];
+}
+
+- (BOOL)validateMenuItem:(NSMenuItem *)item
+{
+  return [self validateAction:[item action]];
+}
+
+#pragma mark - Commands
+
+- (void)openSelection:(id)sender
+{
+  [self collectionOpenItems:[_collection selectedItems]];
+}
+
+- (NSArray *)selectedFilePaths
+{
+  return [[self selectedFiles] valueForKey:@"path"];
+}
+
+- (void)newFolder:(id)sender
+{
+  /* The engine makes the folder; it is selected for renaming once it is
+   * there. */
+  __weak GWDesktopWindowController *weakSelf = self;
+  [[GWOperations sharedOperations] newFolderIn:_folder
+                                    completion:^(NSString *created) {
+                                      [weakSelf selectNewFolder:created];
+                                    }];
+}
+
+- (void)selectNewFolder:(NSString *)created
+{
+  if (created == nil) {
+    return;
+  }
+  [_model reload];
+  [self reloadItems];
+  GWItem *item = [_collection itemNamed:[created lastPathComponent]];
+  if (item != nil) {
+    [_collection selectItems:@[ item ]];
+    [_collection beginRenameOfItem:item];
+  }
+}
+
+- (void)duplicate:(id)sender
+{
+  [[GWOperations sharedOperations] duplicatePaths:[self selectedFilePaths]];
+}
+
+- (void)moveToTrash:(id)sender
+{
+  /* Disks are never moved by a file command (S-DESK-039). */
+  [[GWOperations sharedOperations] trashPaths:[self selectedFilePaths]];
+}
+
+- (void)compress:(id)sender
+{
+  [GWOperations compressPaths:[self selectedFilePaths]];
+}
+
+- (void)setLabel:(id)sender
+{
+  for (GWItem *item in [self selectedFiles]) {
+    if ([GWOperations setLabel:(GWLabel)[sender tag] ofPath:item.path]) {
+      item.label = (GWLabel)[sender tag];
+    }
+  }
+  [_layout refreshSelection];
+}
+
+- (void)cut:(id)sender
+{
+  [[GWCutSet sharedCutSet] setPaths:[NSSet setWithArray:[self selectedFilePaths]]];
+}
+
+- (void)copy:(id)sender
+{
+  NSPasteboard *board = [NSPasteboard generalPasteboard];
+  [board declareTypes:@[ NSFilenamesPboardType ] owner:nil];
+  [board setPropertyList:[self selectedFilePaths] forType:NSFilenamesPboardType];
+  [[GWCutSet sharedCutSet] clear];
+}
+
+- (void)paste:(id)sender
+{
+  NSArray *cut = [[[GWCutSet sharedCutSet] paths] allObjects];
+  GWOperations *operations = [GWOperations sharedOperations];
+  if ([cut count] > 0) {
+    [[GWCutSet sharedCutSet] clear];
+    [operations transferPaths:cut toFolder:_folder operation:NSDragOperationMove error:NULL];
+    return;
+  }
+  NSArray *paths = [[NSPasteboard generalPasteboard] propertyListForType:NSFilenamesPboardType];
+  [operations transferPaths:paths toFolder:_folder operation:NSDragOperationCopy error:NULL];
+}
+
+- (void)selectAll:(id)sender
+{
+  [_collection.selection selectAll];
+}
+
+/* Clean Up keeps the disks first, the root before the others (S-DESK-026). */
+- (void)cleanUp:(id)sender
+{
+  NSMutableArray *order = [NSMutableArray arrayWithArray:_volumeItems];
+  for (GWItem *item in [_layout displayedItems]) {
+    if (![self isDisk:item]) {
+      [order addObject:item];
+    }
+  }
+  [_diskPlaces removeAllObjects];
+  [_layout placeOnGridInOrder:order];
+  [self writePositions];
+}
+
+- (void)cleanUpBy:(id)sender
+{
+  NSArray *files = GWSortedItems([self fileItems], (GWSortKey)[sender tag], YES);
+  [_diskPlaces removeAllObjects];
+  [_layout placeOnGridInOrder:[_volumeItems arrayByAddingObjectsFromArray:files]];
+  [self writePositions];
+}
+
+/* The root is never ejected; other items of the selection are not touched
+ * by the refusal (S-DESK-035). */
+- (void)eject:(id)sender
+{
+  for (GWItem *item in [self selectedDisks]) {
+    if ([item.path isEqualToString:@"/"]) {
+      NSRunAlertPanel(@"Eject", @"\"%@\" cannot be ejected, because the system runs from it.",
+                      @"OK", nil, nil, item.name);
+      continue;
+    }
+    GWVolume *volume = [_volumes volumeAtPath:item.path];
+    if (volume != nil) {
+      [NSThread detachNewThreadSelector:@selector(ejectInBackground:)
+                               toTarget:self
+                             withObject:volume];
+    }
+  }
+}
+
+/* Unmounting runs tools and waits for them, so it stays off the main
+ * thread; the answer comes back to it. */
+- (void)ejectInBackground:(GWVolume *)volume
+{
+  @autoreleasepool {
+    NSString *message = nil;
+    GWUnmountStatus status = [_volumes ejectVolume:volume error:&message];
+    if (status != GWUnmountDone) {
+      NSDictionary *result = @{ @"name" : volume.name ?: @"", @"message" : message ?: @"" };
+      [self performSelectorOnMainThread:@selector(ejectFailed:) withObject:result waitUntilDone:NO];
+    }
+  }
+}
+
+- (void)ejectFailed:(NSDictionary *)result
+{
+  NSRunAlertPanel(@"Eject", @"\"%@\" could not be ejected. %@", @"OK", nil, nil,
+                  [result objectForKey:@"name"], [result objectForKey:@"message"]);
+}
+
+- (NSString *)backgroundPreferencesPath
+{
+  NSArray *candidates = @[
+    @"/System/Library/Bundles/SystemPreferences/Desktop.prefPane",
+    @"/System/Applications/SystemPreferences.app"
+  ];
+  for (NSString *path in candidates) {
+    if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
+      return path;
+    }
+  }
+  return nil;
+}
+
+- (void)changeDesktopBackground:(id)sender
+{
+  NSString *path = [self backgroundPreferencesPath];
+  if (path != nil) {
+    [[NSWorkspace sharedWorkspace] openFile:path];
+  }
+}
+
+#pragma mark - Window delegate
+
+- (void)windowDidBecomeKey:(NSNotification *)note
+{
+  [_desktopOwner desktopDidBecomeActive];
+  [_layout refreshSelection];
+}
+
+- (void)windowDidResignKey:(NSNotification *)note
+{
+  [_layout refreshSelection];
 }
 
 @end

@@ -1,0 +1,79 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The thin layer over the GWCore operations engine (Operations.md part 1):
+ * every file change the application starts goes through here and on to the
+ * shared GWOperationQueue.  It asks the user the questions the engine puts
+ * to its delegate (S-OPS-009, S-OPS-101, S-OPS-109), shows refusals and
+ * progress, and serves Undo and Redo.  The views never change files
+ * themselves; they see the results through their folder models. */
+
+#import <AppKit/AppKit.h>
+#import <GWCore/GWCore.h>
+
+/* Where the application shows items a request from another process names
+ * (S-OPS-603); the application delegate implements it. */
+@protocol GWOperationsHost <NSObject>
+- (void)operationsShowItems:(NSArray *)names inFolder:(NSString *)folder;
+@end
+
+@interface GWOperations : NSObject <GWOperationDelegate>
+
++ (instancetype)sharedOperations;
+
+@property (nonatomic, readonly, strong) GWOperationQueue *queue;
+@property (nonatomic, weak) id<GWOperationsHost> host;
+
+/* A drop or a paste (S-OPS-003): move, copy or link paths into folder as
+ * the drag operation says.  Items out of the Trash are moved out of it, a
+ * move into the Trash is a Move to Trash.  NO and the reason, also shown
+ * to the user, when the request is refused before it starts. */
+- (BOOL)transferPaths:(NSArray *)paths
+             toFolder:(NSString *)folder
+            operation:(NSDragOperation)operation
+                error:(NSString **)error;
+
+- (void)duplicatePaths:(NSArray *)paths;
+/* Move to Trash (S-OPS-402); a bundle offers its user data first
+ * (S-OPS-408); items already in the Trash are put back instead. */
+- (void)trashPaths:(NSArray *)paths;
+- (void)putBackPaths:(NSArray *)paths;
+- (BOOL)canPutBackPaths:(NSArray *)paths;
+- (BOOL)isInTrash:(NSString *)path;
+/* Delete Immediately (S-OPS-405), after the question of S-OPS-009. */
+- (void)deletePaths:(NSArray *)paths;
+- (void)emptyTrash;
+- (BOOL)trashHasItems;
+
+/* "untitled folder", numbered when taken; done gets the new path. */
+- (void)newFolderIn:(NSString *)folder completion:(void (^)(NSString *path))done;
+/* NO and the reason when the name cannot be used (S-CORE-080). */
+- (BOOL)renamePath:(NSString *)path toName:(NSString *)name error:(NSString **)error;
+
+/* Edit > Undo and Redo (S-OPS-501). */
+- (NSString *)undoTitle;
+- (NSString *)redoTitle;
+- (BOOL)canUndo;
+- (BOOL)canRedo;
+- (void)undo;
+- (void)redo;
+
+/* A trash request from another process (S-OPS-603). */
+- (oneway void)trashExternalPaths:(NSArray *)paths alreadyConfirmed:(BOOL)confirmed;
+/* Vends the object that takes those requests under the Distributed
+ * Objects name "Workspace", when the name is free. */
+- (void)startRequestService;
+
+/* The test protocol's operations query (S-OPS-803). */
+- (NSArray *)protocolDescriptions;
+/* No operation runs (one waiting for an answer does not count). */
+- (BOOL)isIdle;
+
+/* Helpers the viewers share. */
++ (BOOL)isPackage:(NSString *)path;
++ (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path;
++ (BOOL)compressPaths:(NSArray *)paths;
+
+@end

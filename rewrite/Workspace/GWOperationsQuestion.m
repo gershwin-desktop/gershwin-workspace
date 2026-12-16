@@ -1,0 +1,267 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import "GWOperationsQuestion.h"
+
+static const CGFloat Margin = 20;
+static const CGFloat IconSide = 48;
+static const CGFloat ButtonHeight = 24;
+static const CGFloat ButtonGap = 12;
+static const CGFloat MinimumButtonWidth = 72;
+static const CGFloat MinimumWidth = 420;
+
+/* The modes a panel may be started in: a question can arrive while another
+ * application panel or a test protocol request runs the loop. */
+static NSArray *QuestionModes(void)
+{
+  return @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode ];
+}
+
+@interface GWQuestion : NSObject
+@property (nonatomic, copy) NSString *title;
+@property (nonatomic, copy) NSString *text;
+@property (nonatomic, copy) NSArray *buttons;
+@property (nonatomic) NSInteger cancelIndex;
+@property (nonatomic, copy) NSArray *checkboxes;
+@property (nonatomic, copy) NSArray *states;
+@property (nonatomic, copy) void (^reply)(NSUInteger index, NSArray *checked);
+@end
+
+@implementation GWQuestion
+@end
+
+/* The panel's buttons end its session with their index. */
+@interface GWQuestionTarget : NSObject
+- (void)answer:(id)sender;
+@end
+
+@implementation GWQuestionTarget
+- (void)answer:(id)sender
+{
+  [NSApp stopModalWithCode:[sender tag]];
+}
+@end
+
+static NSMutableArray *Pending;
+static BOOL Showing;
+
+@implementation GWOperationsQuestion
+
++ (BOOL)isAsking
+{
+  return Showing || [Pending count] > 0;
+}
+
++ (void)askTitle:(NSString *)title
+            text:(NSString *)text
+         buttons:(NSArray *)buttons
+     cancelIndex:(NSInteger)cancelIndex
+      checkboxes:(NSArray *)checkboxes
+          states:(NSArray *)states
+           reply:(void (^)(NSUInteger index, NSArray *checked))reply
+{
+  GWQuestion *question = [[GWQuestion alloc] init];
+  question.title = title;
+  question.text = text;
+  question.buttons = [buttons count] > 0 ? buttons : @[ @"OK" ];
+  question.cancelIndex = cancelIndex;
+  question.checkboxes = checkboxes;
+  question.states = states;
+  question.reply = reply;
+  if (Pending == nil) {
+    Pending = [NSMutableArray array];
+  }
+  [Pending addObject:question];
+  [self scheduleNext];
+}
+
++ (void)askTitle:(NSString *)title
+            text:(NSString *)text
+         buttons:(NSArray *)buttons
+     cancelIndex:(NSInteger)cancelIndex
+           reply:(void (^)(NSUInteger index))reply
+{
+  void (^done)(NSUInteger) = [reply copy];
+  [self askTitle:title
+             text:text
+          buttons:buttons
+      cancelIndex:cancelIndex
+       checkboxes:nil
+           states:nil
+            reply:^(NSUInteger index, NSArray *checked) {
+              if (done != nil) {
+                done(index);
+              }
+            }];
+}
+
++ (void)tellTitle:(NSString *)title text:(NSString *)text
+{
+  [self askTitle:title text:text buttons:@[ @"OK" ] cancelIndex:0 reply:nil];
+}
+
++ (void)scheduleNext
+{
+  if (Showing || [Pending count] == 0) {
+    return;
+  }
+  [[NSRunLoop mainRunLoop] performSelector:@selector(showNext:)
+                                    target:self
+                                  argument:nil
+                                     order:0
+                                     modes:QuestionModes()];
+}
+
+static CGFloat TextHeight(NSString *text, NSFont *font, CGFloat width)
+{
+  if ([text length] == 0) {
+    return 0;
+  }
+  NSRect r = [text boundingRectWithSize:NSMakeSize(width, 1e6)
+                                options:NSStringDrawingUsesLineFragmentOrigin
+                             attributes:@{ NSFontAttributeName : font }];
+  return ceil(NSHeight(r)) + 4;
+}
+
+static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
+{
+  NSTextField *field = [[NSTextField alloc] initWithFrame:frame];
+  [field setStringValue:text ?: @""];
+  [field setFont:font];
+  [field setEditable:NO];
+  [field setSelectable:NO];
+  [field setBezeled:NO];
+  [field setBordered:NO];
+  [field setDrawsBackground:NO];
+  [[field cell] setWraps:YES];
+  return field;
+}
+
++ (NSPanel *)panelFor:(GWQuestion *)question
+               target:(GWQuestionTarget *)target
+           checkboxes:(NSMutableArray *)boxes
+{
+  NSFont *titleFont = [NSFont boldSystemFontOfSize:13];
+  NSFont *textFont = [NSFont systemFontOfSize:11];
+  NSFont *buttonFont = [NSFont systemFontOfSize:12];
+
+  /* Buttons are as wide as their titles so translations never clip. */
+  NSMutableArray *widths = [NSMutableArray array];
+  CGFloat buttonsWidth = 0;
+  for (NSString *title in question.buttons) {
+    CGFloat w = ceil([title sizeWithAttributes:@{ NSFontAttributeName : buttonFont }].width) + 28;
+    w = MAX(w, MinimumButtonWidth);
+    [widths addObject:@(w)];
+    buttonsWidth += w + ButtonGap;
+  }
+  CGFloat width = MAX(MinimumWidth, buttonsWidth - ButtonGap + 2 * Margin);
+  CGFloat textLeft = Margin + IconSide + 16;
+  CGFloat textWidth = width - textLeft - Margin;
+  CGFloat titleHeight = TextHeight(question.title, titleFont, textWidth);
+  CGFloat textHeight = TextHeight(question.text, textFont, textWidth);
+  CGFloat checkHeight = 22 * (CGFloat)[question.checkboxes count];
+  CGFloat textBlock = titleHeight + (textHeight > 0 ? 8 + textHeight : 0) +
+                      (checkHeight > 0 ? 10 + checkHeight : 0);
+  CGFloat height = Margin + MAX(IconSide, textBlock) + 20 + ButtonHeight + Margin;
+
+  NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
+                                              styleMask:NSTitledWindowMask
+                                                backing:NSBackingStoreBuffered
+                                                  defer:NO];
+  [panel setTitle:@""];
+  [panel setReleasedWhenClosed:NO];
+  NSView *content = [panel contentView];
+
+  NSImageView *icon = [[NSImageView alloc]
+      initWithFrame:NSMakeRect(Margin, height - Margin - IconSide, IconSide, IconSide)];
+  [icon setImage:[NSApp applicationIconImage]];
+  [icon setEditable:NO];
+  [content addSubview:icon];
+
+  CGFloat y = height - Margin;
+  [content addSubview:Label(question.title, titleFont,
+                            NSMakeRect(textLeft, y - titleHeight, textWidth, titleHeight))];
+  y -= titleHeight;
+  if (textHeight > 0) {
+    y -= 8;
+    [content addSubview:Label(question.text, textFont,
+                              NSMakeRect(textLeft, y - textHeight, textWidth, textHeight))];
+    y -= textHeight;
+  }
+  if (checkHeight > 0) {
+    y -= 10;
+  }
+  for (NSUInteger i = 0; i < [question.checkboxes count]; i++) {
+    y -= 22;
+    NSButton *box = [[NSButton alloc] initWithFrame:NSMakeRect(textLeft, y, textWidth, 22)];
+    [box setButtonType:NSSwitchButton];
+    [box setTitle:[question.checkboxes objectAtIndex:i]];
+    [box setFont:textFont];
+    BOOL on = i < [question.states count] && [[question.states objectAtIndex:i] boolValue];
+    [box setState:on ? NSOnState : NSOffState];
+    [content addSubview:box];
+    [boxes addObject:box];
+  }
+
+  /* The default sits at the right edge and the others follow it leftwards
+   * in the order given, so a destructive choice listed later never sits
+   * beside the default (S-OPS-101). */
+  CGFloat x = width - Margin;
+  NSInteger cancel =
+      question.cancelIndex >= 0 ? question.cancelIndex : (NSInteger)[question.buttons count] - 1;
+  for (NSUInteger i = 0; i < [question.buttons count]; i++) {
+    CGFloat w = [[widths objectAtIndex:i] doubleValue];
+    x -= w;
+    NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(x, Margin, w, ButtonHeight)];
+    [button setTitle:[question.buttons objectAtIndex:i]];
+    [button setFont:buttonFont];
+    [button setBezelStyle:NSRoundedBezelStyle];
+    [button setTag:(NSInteger)i];
+    [button setTarget:target];
+    [button setAction:@selector(answer:)];
+    if (i == 0) {
+      [button setKeyEquivalent:@"\r"];
+    }
+    else if ((NSInteger)i == cancel) {
+      [button setKeyEquivalent:@"\e"];
+    }
+    [content addSubview:button];
+    x -= ButtonGap;
+  }
+  return panel;
+}
+
++ (void)showNext:(id)unused
+{
+  if (Showing || [Pending count] == 0) {
+    return;
+  }
+  GWQuestion *question = [Pending firstObject];
+  [Pending removeObjectAtIndex:0];
+  Showing = YES;
+  GWQuestionTarget *target = [[GWQuestionTarget alloc] init];
+  NSMutableArray *boxes = [NSMutableArray array];
+  NSPanel *panel = [self panelFor:question target:target checkboxes:boxes];
+  [panel center];
+  NSInteger answer = [NSApp runModalForWindow:panel];
+  NSMutableArray *checked = [NSMutableArray array];
+  for (NSButton *box in boxes) {
+    [checked addObject:@([box state] == NSOnState)];
+  }
+  [panel orderOut:nil];
+  Showing = NO;
+  if (answer < 0 || answer >= (NSInteger)[question.buttons count]) {
+    /* A session ended by anything but a button counts as the cancel
+     * choice, never as the default. */
+    answer =
+        question.cancelIndex >= 0 ? question.cancelIndex : (NSInteger)[question.buttons count] - 1;
+  }
+  if (question.reply != nil) {
+    question.reply((NSUInteger)answer, checked);
+  }
+  [self scheduleNext];
+}
+
+@end

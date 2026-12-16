@@ -7,6 +7,7 @@
 #import "GWAppDelegate.h"
 #import "GWCommandTable.h"
 #import "GWDesktopWindowController.h"
+#import "GWDockWindowController.h"
 
 static NSDictionary *WTPOK(void)
 {
@@ -94,6 +95,21 @@ static NSNumber *NumberOf(NSWindow *window)
   return [NSNumber numberWithInteger:[window windowNumber]];
 }
 
+/* A window with items: a viewer, or the desktop, which answers the same
+ * questions (S-DESK-033). */
+- (id)itemHostNumbered:(NSNumber *)number
+{
+  GWViewerWindowController *viewer = [self viewerNumbered:number];
+  if (viewer != nil) {
+    return viewer;
+  }
+  GWDesktopWindowController *desktop = [_delegate desktop];
+  if (desktop != nil && [NumberOf([desktop window]) isEqual:number]) {
+    return desktop;
+  }
+  return nil;
+}
+
 - (NSWindow *)windowNumbered:(NSNumber *)number
 {
   for (NSWindow *window in [NSApp windows]) {
@@ -135,11 +151,16 @@ static NSNumber *NumberOf(NSWindow *window)
   while ([deadline timeIntervalSinceNow] > 0) {
     [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
                              beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
-    BOOL settled = ![self needsDisplay];
+    /* A file operation still running is no idle application. */
+    BOOL settled = ![self needsDisplay] && [[GWOperations sharedOperations] isIdle];
     for (GWViewerWindowController *viewer in [_delegate viewers]) {
       if (-[viewer.lastActivity timeIntervalSinceNow] < quiet) {
         settled = NO;
       }
+    }
+    if (-[[_delegate desktop].lastActivity timeIntervalSinceNow] < quiet ||
+        -[[_delegate dock].lastActivity timeIntervalSinceNow] < quiet) {
+      settled = NO;
     }
     if (settled) {
       return WTPOK();
@@ -155,6 +176,9 @@ static NSNumber *NumberOf(NSWindow *window)
   }
   if (window == [[_delegate desktop] window]) {
     return WTPKindDesktop;
+  }
+  if (window == [[_delegate dock] window]) {
+    return WTPKindDock;
   }
   return [window isKindOfClass:[NSPanel class]] ? WTPKindPanel : WTPKindOther;
 }
@@ -183,7 +207,11 @@ static NSNumber *NumberOf(NSWindow *window)
   [d setObject:@(scroll != nil && [[scroll horizontalScroller] superview] != nil &&
                  ![[scroll horizontalScroller] isHidden] && [scroll hasHorizontalScroller])
         forKey:WTPWindowHasHScroller];
-  [d setObject:[viewer selectedPaths] ?: @[] forKey:WTPWindowSelectedPaths];
+  [d setObject:[viewer selectedPaths]
+                    ?: (window == [[_delegate desktop] window] ? [[_delegate desktop] selectedPaths]
+                                                                : nil)
+                    ?: @[]
+        forKey:WTPWindowSelectedPaths];
   if (viewer != nil) {
     [d setObject:viewer.path forKey:WTPWindowPath];
     [d setObject:viewer.viewType forKey:WTPWindowViewType];
@@ -217,9 +245,9 @@ static NSNumber *NumberOf(NSWindow *window)
 - (NSArray *)itemsInWindow:(NSNumber *)window
 {
   window = Plain(window);
-  GWViewerWindowController *viewer = [self viewerNumbered:window];
+  id viewer = [self itemHostNumbered:window];
   NSMutableArray *result = [NSMutableArray array];
-  GWItemCollectionController *collection = viewer.collection;
+  GWItemCollectionController *collection = [viewer collection];
   for (GWItem *item in [viewer protocolItems]) {
     [result addObject:@{
       WTPItemName : item.name,
@@ -239,12 +267,12 @@ static NSNumber *NumberOf(NSWindow *window)
 
 - (NSArray *)dockTiles
 {
-  return @[];
+  return [[_delegate dock] protocolTiles] ?: @[];
 }
 
 - (NSArray *)operations
 {
-  return @[];
+  return [[GWOperations sharedOperations] protocolDescriptions];
 }
 
 /* Rects as strings, every other value as it is. */
@@ -289,7 +317,7 @@ static NSArray *PlainDescriptions(NSArray *descriptions)
  * delegate, else the application. */
 - (id)targetForAction:(SEL)action
 {
-  GWViewerWindowController *viewer = [_delegate activeViewer];
+  id viewer = [_delegate commandTarget];
   if (viewer != nil && [viewer respondsToSelector:action]) {
     return viewer;
   }
@@ -387,6 +415,13 @@ static NSDictionary *MenuItemDescription(NSMenuItem *item, NSString *path, BOOL 
 {
   names = Plain(names);
   window = Plain(window);
+  GWDesktopWindowController *desktop = [_delegate desktop];
+  if (desktop != nil && [NumberOf([desktop window]) isEqual:window]) {
+    [[desktop window] makeKeyWindow];
+    NSString *missing = [desktop selectItemsNamed:names];
+    return missing != nil ? WTPFail([NSString stringWithFormat:@"no item named %@", missing])
+                          : WTPOK();
+  }
   GWViewerWindowController *viewer = [self viewerNumbered:window];
   if (viewer == nil) {
     return WTPFail(@"no such viewer window");
@@ -629,8 +664,28 @@ static NSUInteger ModifierMask(NSString *list)
   }
   /* After the answer, as the window may be a modal question whose session
    * would otherwise keep this request from returning. */
-  [button performSelector:@selector(performClick:) withObject:nil afterDelay:0];
+  [self performSelector:@selector(clickButton:)
+             withObject:button
+             afterDelay:0
+                inModes:@[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode ]];
   return WTPOK();
+}
+
+/* A modal session notices that it was stopped only when an event arrives;
+ * a click made here brings none, so an empty one follows it. */
+- (void)clickButton:(NSButton *)button
+{
+  [button performClick:nil];
+  NSEvent *wake = [NSEvent otherEventWithType:NSApplicationDefined
+                                     location:NSZeroPoint
+                                modifierFlags:0
+                                    timestamp:0
+                                 windowNumber:0
+                                      context:nil
+                                      subtype:0
+                                        data1:0
+                                        data2:0];
+  [NSApp postEvent:wake atStart:NO];
 }
 
 - (NSDictionary *)typeIntoSearchField:(NSString *)text inWindow:(NSNumber *)window
@@ -738,20 +793,29 @@ static NSUInteger ModifierMask(NSString *list)
 
 #pragma mark - Context menus
 
-- (NSMenu *)contextMenuAt:(NSString *)point inViewer:(GWViewerWindowController *)viewer
+- (NSMenu *)contextMenuAt:(NSString *)point inViewer:(id)viewer
 {
   NSPoint local = [viewer documentPointForScreenPoint:NSPointFromString(point)];
-  NSView *document = [[viewer layout] documentView];
+  /* -layout is also an NSView method, so the receiver needs its class. */
+  id<GWLayoutView> layout = [viewer isKindOfClass:[GWDesktopWindowController class]]
+                                ? [(GWDesktopWindowController *)viewer layout]
+                                : [(GWViewerWindowController *)viewer layout];
+  NSView *document = [layout documentView];
   if (!NSPointInRect(local, [document visibleRect])) {
     return nil;
   }
-  [[viewer window] makeKeyAndOrderFront:nil];
-  return [viewer.collection contextMenuAt:local];
+  if ([viewer isKindOfClass:[GWDesktopWindowController class]]) {
+    [[viewer window] makeKeyWindow];
+  }
+  else {
+    [[viewer window] makeKeyAndOrderFront:nil];
+  }
+  return [[viewer collection] contextMenuAt:local];
 }
 
 - (NSArray *)contextMenuItemsAtPoint:(NSString *)point inWindow:(NSNumber *)window
 {
-  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
+  id viewer = [self itemHostNumbered:Plain(window)];
   NSMenu *menu = [self contextMenuAt:Plain(point) inViewer:viewer];
   NSMutableArray *result = [NSMutableArray array];
   for (NSMenuItem *item in [menu itemArray]) {
@@ -768,7 +832,7 @@ static NSUInteger ModifierMask(NSString *list)
                                 inWindow:(NSNumber *)window
 {
   title = Plain(title);
-  GWViewerWindowController *viewer = [self viewerNumbered:Plain(window)];
+  id viewer = [self itemHostNumbered:Plain(window)];
   NSMenu *menu = [self contextMenuAt:Plain(point) inViewer:viewer];
   NSMutableArray *candidates = [NSMutableArray arrayWithArray:[menu itemArray]];
   for (NSMenuItem *item in [menu itemArray]) {

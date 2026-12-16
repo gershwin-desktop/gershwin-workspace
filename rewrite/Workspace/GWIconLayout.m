@@ -21,9 +21,14 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
   /* Bundles carry their own picture, so each is its own key. */
   NSString *token = [extension isEqualToString:@"app"] ? item.path : extension;
   NSString *key = [NSString stringWithFormat:@"%d:%@:%d", (int)item.kind, token, (int)size];
+  if ([item conformsToProtocol:@protocol(GWItemPicture)]) {
+    key = [NSString stringWithFormat:@"picture:%@:%d", item.path, (int)size];
+  }
   NSImage *image = [cache objectForKey:key];
   if (image == nil) {
-    image = [[[NSWorkspace sharedWorkspace] iconForFile:item.path] copy];
+    image = [item conformsToProtocol:@protocol(GWItemPicture)]
+                ? [[(id<GWItemPicture>)item itemPicture] copy]
+                : [[[NSWorkspace sharedWorkspace] iconForFile:item.path] copy];
     if (image == nil) {
       return nil;
     }
@@ -82,12 +87,18 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 }
 
 @synthesize collection = _collection;
+@synthesize grid = _grid;
+
++ (Class)gridClass
+{
+  return [GWIconGrid class];
+}
 
 - (instancetype)initWithFrame:(NSRect)frame
 {
   self = [super initWithFrame:frame];
   if (self != nil) {
-    _grid = [[GWIconGrid alloc] init];
+    _grid = [[[[self class] gridClass] alloc] init];
     _iconSize = 64;
     _textSize = 12;
     _gridSpacing = 54;
@@ -372,13 +383,25 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 
 #pragma mark - Drawing
 
-- (void)drawRect:(NSRect)dirty
+- (void)drawBackgroundInRect:(NSRect)rect
 {
   [[NSColor whiteColor] set];
-  NSRectFill(dirty);
+  NSRectFill(rect);
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+  [self drawBackgroundInRect:dirty];
   NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
   [centred setAlignment:_labelOnRight ? NSLeftTextAlignment : NSCenterTextAlignment];
   BOOL active = [[self window] isKeyWindow];
+  NSShadow *nameShadow = nil;
+  if (_lightNames) {
+    nameShadow = [[NSShadow alloc] init];
+    [nameShadow setShadowColor:[NSColor colorWithCalibratedWhite:0 alpha:0.8]];
+    [nameShadow setShadowOffset:NSMakeSize(1, -1)];
+    [nameShadow setShadowBlurRadius:2];
+  }
   for (GWItem *item in _items) {
     NSRect whole = [self rectOfPart:GWItemPartWhole forItem:item];
     if (!NSIntersectsRect(whole, dirty)) {
@@ -397,7 +420,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
                                      operation:NSCompositeSourceOver
                                       fraction:fraction];
     NSRect plate = [self rectOfPart:GWItemPartLabel forItem:item];
-    NSColor *text = [NSColor textColor];
+    NSColor *text = _lightNames ? [NSColor whiteColor] : [NSColor textColor];
     if (selected) {
       /* An inactive window keeps its selection in grey (S-CORE-054). */
       [(active ? [NSColor selectedTextBackgroundColor] : [NSColor lightGrayColor]) set];
@@ -418,11 +441,16 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     if (info != nil) {
       [lines addObject:info];
     }
+    [NSGraphicsContext saveGraphicsState];
+    if (_lightNames && !selected) {
+      [nameShadow set];
+    }
     for (NSString *line in lines) {
       [line drawInRect:NSMakeRect(NSMinX(plate), y, NSWidth(plate), [self lineHeight])
           withAttributes:attributes];
       y += [self lineHeight];
     }
+    [NSGraphicsContext restoreGraphicsState];
     if (item.label != GWLabelNone) {
       /* The label dot belongs to the icon picture (S-VIEW-011). */
       static const CGFloat colours[8][3] = { { 0, 0, 0 },       { 0.6, 0.6, 0.6 },
