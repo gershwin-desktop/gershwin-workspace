@@ -4,6 +4,7 @@
  */
 
 #import "GWAppDelegate.h"
+#import "GWAppIcon.h"
 #import "GWInspector.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWCore.h>
@@ -21,6 +22,9 @@ int main(int argc, const char *argv[])
   }
   @autoreleasepool {
     [NSApplication sharedApplication];
+    /* (T-039) Before the Dock and the menu take it; 128 pixels stay sharp
+     * at the largest magnified size (S-DOCK-048). */
+    [NSApp setApplicationIconImage:GWWorkspaceIcon(128)];
     /* NSApp keeps its delegate unretained. */
     GWAppDelegate *delegate = [[GWAppDelegate alloc] init];
     [NSApp setDelegate:delegate];

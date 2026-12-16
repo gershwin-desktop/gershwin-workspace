@@ -9,7 +9,7 @@
  * on folders of their own, and the submenu offers what the storages
  * allow.  No daemon and no network is needed. */
 
-#import "../Platform/PlatformTestSupport.h"
+#import "../Platform/ApplicationTestSupport.h"
 #import "CloudRCClient.h"
 #include "GWCloudRules.m"
 #import "Testing.h"
@@ -74,12 +74,9 @@ int main(void)
   START_SET("submenu")
   /* Menus are windows in this toolkit, so they need the application and
    * a display: a private one. */
-  NSString *display = StartPrivateServer();
-  if (display == nil) {
+  if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")
   }
-  setenv("DISPLAY", [display UTF8String], 1);
-  [NSApplication sharedApplication];
 
   NSMenu *none = GWCloudSubmenu(@[], @{}, nil);
   PASS_EQUAL(Titles(none), (@[ @"Copy to", @"Open", @"-", @"Add Storage...", @"Remove Storage" ]),

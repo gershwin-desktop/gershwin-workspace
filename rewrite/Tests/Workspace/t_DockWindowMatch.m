@@ -70,6 +70,38 @@ int main(void)
   [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
   END_SET("S-PLAT-508 window scan")
 
+  /* (T-039) */
+  START_SET("S-DOCK-012 applications that ask for no tile")
+  NSString *place = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"t_DockNoTile-%d", (int)getpid()]];
+  NSString *quiet = [place stringByAppendingPathComponent:@"Quiet.app"];
+  NSString *plain = [place stringByAppendingPathComponent:@"Plain.app"];
+  for (NSString *bundle in @[ quiet, plain ]) {
+    [[NSFileManager defaultManager]
+              createDirectoryAtPath:[bundle stringByAppendingPathComponent:@"Resources"]
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+  }
+  /* A window manager declares it in its bundle and has no identifier. */
+  [@{ @"GSSuppressAppIcon" : @"YES", @"NSExecutable" : @"Quiet" }
+      writeToFile:[quiet stringByAppendingPathComponent:@"Resources/Info-gnustep.plist"]
+       atomically:YES];
+  [@{ @"NSExecutable" : @"Plain" }
+      writeToFile:[plain stringByAppendingPathComponent:@"Resources/Info-gnustep.plist"]
+       atomically:YES];
+  PASS(GWBundleAsksForNoDockTile(quiet), "the bundle's own GSSuppressAppIcon is honoured");
+  PASS(!GWBundleAsksForNoDockTile(plain), "a bundle that does not ask gets a tile");
+  [[NSUserDefaults standardUserDefaults] setPersistentDomain:@{
+    @"GSSuppressAppIcon" : @YES
+  }
+                                                     forName:@"Plain"];
+  PASS(GWBundleAsksForNoDockTile(plain),
+       "the default in the domain named after the executable is honoured");
+  [[NSUserDefaults standardUserDefaults] removePersistentDomainForName:@"Plain"];
+  [[NSFileManager defaultManager] removeItemAtPath:place error:NULL];
+  END_SET("S-DOCK-012 applications that ask for no tile")
+
   [pool release];
   return 0;
 }

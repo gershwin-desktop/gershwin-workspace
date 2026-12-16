@@ -58,3 +58,17 @@ int GWProcessOfWindowNamed(NSArray *windows, NSArray *names)
   }
   return 0;
 }
+
+/* (T-039) */
+BOOL GWBundleAsksForNoDockTile(NSString *path)
+{
+  NSDictionary *info = [[NSBundle bundleWithPath:path] infoDictionary];
+  if ([[[info objectForKey:@"GSSuppressAppIcon"] description] boolValue]) {
+    return YES;
+  }
+  NSString *domain = [info objectForKey:@"CFBundleIdentifier"]
+                         ?: ([info objectForKey:@"NSExecutable"]
+                                 ?: [[path lastPathComponent] stringByDeletingPathExtension]);
+  NSDictionary *defaults = [[NSUserDefaults standardUserDefaults] persistentDomainForName:domain];
+  return [[[defaults objectForKey:@"GSSuppressAppIcon"] description] boolValue];
+}

@@ -16,6 +16,7 @@
 #import "GWPreferencesWindow.h"
 #import "GWRecentFolders.h"
 #import "GWRewindWindow.h"
+#import "GWRunPanel.h" /* (T-039) */
 #import "GWShellServices.h"
 #import "GWSidebarSearches.h"
 #import "GWTestProtocolServer.h"
@@ -520,6 +521,30 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [GWOpenWith chooseApplicationForPaths:[self selectedPathsForOpenWith]];
 }
 
+#pragma mark - Tools and Help (T-039)
+
+- (void)runCommand:(id)sender
+{
+  /* After the menu has let go of its highlight, which a modal dialog
+   * started from inside the menu's action would keep lit. */
+  [GWRunPanel performSelector:@selector(run) withObject:nil afterDelay:0];
+}
+
+/* The pages of the Help menu (S-DESK-048). */
+- (void)openHelpLink:(id)sender
+{
+  NSArray *links = @[
+    @"https://github.com/gershwin-desktop/gershwin-desktop/wiki",
+    @"https://github.com/orgs/gershwin-desktop/discussions",
+    @"https://raw.githubusercontent.com/gershwin-desktop/gershwin-workspace/refs/heads/main/COPYING"
+  ];
+  NSInteger tag = [sender tag];
+  if (tag < 0 || tag >= (NSInteger)[links count] ||
+      ![[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:[links objectAtIndex:tag]]]) {
+    NSBeep();
+  }
+}
+
 #pragma mark - Window commands, forwarded to the active viewer
 
 - (BOOL)isApplicationCommand:(SEL)action
@@ -566,6 +591,11 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
   SEL action = [item action];
+  /* (T-039) Tools and Help need nothing in front. */
+  if (sel_isEqual(action, @selector(runCommand:)) ||
+      sel_isEqual(action, @selector(openHelpLink:))) {
+    return YES;
+  }
   if (sel_isEqual(action, @selector(cycleWindows:))) {
     NSUInteger visible = 0;
     for (GWViewerWindowController *viewer in _viewers) {

@@ -513,11 +513,15 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
       [[NSColor colorWithCalibratedWhite:0 alpha:0.15] set];
       NSRectFillUsingOperation(NSInsetRect(icon, -3, -3), NSCompositeSourceOver);
     }
+    /* (T-039) The view is flipped; without respecting that the toolkit
+     * draws every icon upside down. */
     [GWIconForItemShowingPreview(item, _iconSize, _showsIconPreview)
-        drawInRect:icon
-          fromRect:NSZeroRect
-         operation:NSCompositeSourceOver
-          fraction:fraction];
+            drawInRect:icon
+              fromRect:NSZeroRect
+             operation:NSCompositeSourceOver
+              fraction:fraction
+        respectFlipped:YES
+                 hints:nil];
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                 inIconRect:icon
                                                    flipped:[self isFlipped]];

@@ -7,7 +7,7 @@
  * load in which order, which classes qualify, and that an extension that
  * raises leaves the menu and the icons as they were. */
 
-#import "../Platform/PlatformTestSupport.h"
+#import "../Platform/ApplicationTestSupport.h"
 #include "GWExtensionRules.m"
 #import "Testing.h"
 
@@ -122,12 +122,9 @@ int main(void)
   START_SET("isolation")
   /* Menus are windows in this toolkit, so they need the application and
    * a display: a private one. */
-  NSString *display = StartPrivateServer();
-  if (display == nil) {
+  if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")
   }
-  setenv("DISPLAY", [display UTF8String], 1);
-  [NSApplication sharedApplication];
   NSMenu *menu = [[[NSMenu alloc] initWithTitle:@""] autorelease];
   NSString *failure = nil;
   GoodExtension *good = [[GoodExtension new] autorelease];

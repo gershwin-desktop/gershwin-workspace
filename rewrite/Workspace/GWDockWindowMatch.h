@@ -25,4 +25,10 @@ NSString *GWFoldedWindowClass(NSString *name);
  * publishes its process; 0 when there is none. */
 int GWProcessOfWindowNamed(NSArray *windows, NSArray *names);
 
+/* (T-039) The application at path asks for no Dock tile (S-DOCK-012):
+ * GSSuppressAppIcon is set in its bundle's information, or in its defaults
+ * domain, which GNUstep names by the bundle identifier or, without one, by
+ * the executable. */
+BOOL GWBundleAsksForNoDockTile(NSString *path);
+
 #endif

@@ -138,7 +138,14 @@
     { @"Go", @"Connect to Server...", @"k", cmd, "connectToServer:", 0 },
     /* The folders themselves are filled in each time the submenu opens. */
     { @"Go > Recent Folders", @"Clear Menu", @"", 0, "clearRecentFolders:", 0 },
+    /* (T-039) Tools and Help, in the order of the menu bar (S-DESK-047). */
+    { @"Tools", @"Run...", @"R", cmd | shift, "runCommand:", 0 },
     { @"Window", @"Cycle Through Windows", @"`", cmd, "cycleWindows:", 0 },
+    { @"Help", @"Workspace Help", @"", 0, "showHelp:", 0 },
+    { @"Help", @"Gershwin Help", @"", 0, "openHelpLink:", GWHelpLinkGershwin },
+    { @"Help", @"-", @"", 0, NULL, 0 },
+    { @"Help", @"Feedback", @"", 0, "openHelpLink:", GWHelpLinkFeedback },
+    { @"Help", @"Legal & Regulatory", @"", 0, "openHelpLink:", GWHelpLinkLegal },
   };
   NSMutableArray *rows = [NSMutableArray array];
   for (size_t i = 0; i < sizeof(spec) / sizeof(spec[0]); i++) {

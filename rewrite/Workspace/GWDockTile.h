@@ -51,6 +51,16 @@ void GWDockMagnifiedLengths(const CGFloat *restCentres, NSUInteger count, CGFloa
 CGFloat GWDockGrowthBefore(const CGFloat *restStarts, const CGFloat *lengths, NSUInteger count,
                            CGFloat restLength, CGFloat pointer);
 
+/* (T-039) S-DOCK-054: the part of image that is not transparent, as a
+ * fraction of the image (origin bottom left); the unit rect when all of it
+ * is, or nothing can be read. */
+NSRect GWOpaqueFractionOfImage(NSImage *image);
+
+/* (T-039) S-DOCK-054: where art of the given proportions is drawn in a
+ * square box: its larger side fills the box, centred, so icons with wide
+ * transparent margins look as large as those without. */
+NSRect GWDockArtRect(NSSize art, NSRect box);
+
 @interface GWDockTile : NSObject
 - (instancetype)initWithKind:(GWDockTileKind)kind name:(NSString *)name path:(NSString *)path;
 
@@ -67,6 +77,8 @@ CGFloat GWDockGrowthBefore(const CGFloat *restStarts, const CGFloat *lengths, NS
 /* The exit watch of pid; replaced when pid changes. */
 @property (nonatomic, strong) id processWatch;
 @property (nonatomic, strong) NSImage *image;
+/* (T-039) GWOpaqueFractionOfImage of image, measured once when it is set. */
+@property (nonatomic, readonly) NSRect artFraction;
 /* What the application shows on its tile: count, progress, urgency
  * (S-DOCK-057). */
 @property (nonatomic, readonly, strong) GWDockIndicators *indicators;

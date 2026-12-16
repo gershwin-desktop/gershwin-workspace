@@ -15,6 +15,9 @@
 /* Tags of the Sort By and Clean Up By items: a GWSortKey, or none. */
 enum { GWCommandTagNone = -1 };
 
+/* (T-039) The pages the Help menu opens, by tag (S-DESK-048). */
+enum { GWHelpLinkGershwin = 0, GWHelpLinkFeedback = 1, GWHelpLinkLegal = 2 };
+
 @interface GWCommand : NSObject
 /* "View > Sort By" for an item of that submenu. */
 @property (nonatomic, readonly, copy) NSString *menuPath;

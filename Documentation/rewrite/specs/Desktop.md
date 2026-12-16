@@ -141,8 +141,10 @@ Dock and the menu bar.
   mount would freeze the desktop.  Pseudo file systems are excluded by the
   same list the rest of the application uses; a device's partition number is
   stripped by a heuristic for the name, and its type is read from the device
-  tree, not from the mount point.  Cards: Q-B-0098, Q-B-0120, Q-B-0061,
-  Q-B-0212.  Test: Shell/t_Desktop.m (root before files; skips until WTP
+  tree, not from the mount point.  The root is drawn with the hard disk
+  picture the installed theme provides (a grey drive seen from above), not
+  with a computer or monitor picture (T-039).  Cards: Q-B-0098, Q-B-0120,
+  Q-B-0061, Q-B-0212.  Test: Shell/t_Desktop.m (root before files; skips until WTP
   lists the desktop), old unit Tests/Desktop/t_GWVolumeIDMountTable.m.
 - **S-DESK-017** Once a path is a desktop disk, every presentation of that
   path is a disk: the path bar, the window of its parent folder and the Info
@@ -158,12 +160,21 @@ Dock and the menu bar.
 - **S-DESK-019** New desktop icons fill the grid column by column, from the
   top of the rightmost column downwards, then to the next column on the left.
   This is Finder's desktop order.  The grid is a property of the desktop, not
-  a second algorithm (S-VIEW-003).  Cards: Q-A-0165.  Test: missing.
+  a second algorithm (S-VIEW-003).  The icons of the first row have their
+  top at the top of the usable area, 12 points below the menu bar, and a
+  name starts 3 points below its icon, as in folder windows (T-039).
+  Cards: Q-A-0165.  Test: Shell/t_Look.m (the system disk's icon and name).
 - **S-DESK-020** The grid is right-aligned.  As many whole columns as fit in
   the usable area are used; the rightmost column keeps half a gap from the
   right edge of the area, as columns keep half a gap from each other; the
   space left over is on the left.  Flush against the edge, long names would
-  run into it and the column would look out of step.  Cards: Q-B-0201.  Test:
+  run into it and the column would look out of step.  Desktop columns are
+  at least 128 points wide, so names of a full plate in neighbouring columns
+  never touch; the half column is the whole margin at the right edge (the
+  monitor's edge, or the Dock's when it is at the right), and the side
+  margin applies at the left only.  With the default icons the system
+  disk's centre is then 64 points from the right edge, as in the old
+  application's empty desktop (T-039).  Cards: Q-B-0201.  Test:
   missing (old unit: Tests/Desktop/t_GWDesktopGridGeometry.m).
 - **S-DESK-021** Icons honour saved positions.  A position comes from the
   per-file FinderInfo location first and from the folder's `Iloc` record
@@ -187,9 +198,13 @@ Dock and the menu bar.
   desktop too.  The `desktopinfo` default holds the same values as a
   fallback for the time before the folder has a store (keys `iconsize`,
   `labeltxtsize`, `iconposition`, `fsn_info_type`, `ext_info_type`) and
-  holds the background alone (S-DESK-029).  A setting is written to the
+  holds the background alone (S-DESK-029).  With neither (a new account)
+  the desktop's icons are 48 points with 12-point names, the desktop's own
+  defaults, never a folder window's 64-point default (T-039).  A setting is
+  written to the
   store only when it really changes, so a same-value apply does not touch
-  the folder or wake the watcher.  Cards: none.  Test: missing.
+  the folder or wake the watcher.  Cards: none.  Test: Shell/t_Look.m
+  (48-point icons without stored options).
 - **S-DESK-025** Names on the desktop are drawn light, each with a shadow,
   so they read over any picture; hit testing and renaming use the same cell
   as in a folder window and the point is converted to the icon's own
@@ -225,10 +240,15 @@ Dock and the menu bar.
   style or a monitor's geometry changes; a cache keyed by size alone is not
   reused for another monitor of the same size.  The wallpaper never fills
   with a stale monitor rectangle: when the screen list and the X geometry
-  disagree, the whole view is painted as one monitor.  Cards: Q-B-0220,
-  Q-B-0209, Q-B-0200.  Test: missing (old unit:
-  Tests/Desktop/t_GWDesktopBackImageGeometry.m,
-  Tests/Desktop/t_GWDesktopBackImageBitmap.m).
+  disagree, the whole view is painted as one monitor.  The picture is
+  upright: its top edge is at the top of the monitor.  The desktop's view
+  counts y downwards and a rendering is a cached image, which the toolkit
+  draws upside down into such a view unless told to respect the flip; the
+  same holds for every icon drawn into a flipped view (T-039).  Cards:
+  Q-B-0220, Q-B-0209, Q-B-0200.  Test:
+  rewrite/Tests/Workspace/t_DesktopBackground.m (upright in a flipped and a
+  plain view); old unit: Tests/Desktop/t_GWDesktopBackImageGeometry.m,
+  Tests/Desktop/t_GWDesktopBackImageBitmap.m.
 - **S-DESK-029** The background's settings are in the `desktopinfo` default:
   `usebackimage` (bool), `imagepath`, `imagestyle`, and `backcolor` with
   `red`, `green`, `blue`, `alpha`.  They are written only when Workspace's
@@ -342,7 +362,39 @@ Dock and the menu bar.
   also fires for the manager's own writes.  Cards: Q-B-0204, Q-B-0208.  Test:
   missing.
 
-### 1.10 Design notes (Desktop)
+### 1.10 The menu bar
+
+- **S-DESK-047** The menu bar reads, from the left: Workspace, File, Edit,
+  View, Go, Tools, Window, Help.  The first menu is the application menu and
+  carries the product's name, Workspace, whatever the executable is called
+  (WorkspaceNext during A/B); there is no second menu named after the
+  executable.  The toolkit puts a menu named after the application in front
+  of the menu bar unless one of that name exists, so the application's
+  information names it Workspace.  Cards: none (T-039, from the old
+  application's screenshots).  Test: Shell/t_Look.m.
+- **S-DESK-048** Tools has one item, "Run..." on Command-Shift-R.  It opens a
+  dialog with no title text, 500 points wide, centred horizontally just
+  below the menu bar: the line "Type the command to execute:", a text field,
+  and the buttons Cancel and Run (the default).  Run splits the line into
+  words at spaces, double quotes keeping spaces inside one word, and starts
+  the program the first word names (a path, or a name looked up in `PATH`)
+  with the rest as its arguments, without a shell: `~`, `$HOME` and the like
+  stay as typed.  A program that cannot be found or started is refused
+  with a beep and the dialog stays with the line in it; Cancel and Escape
+  close it.  Help has, in order: "Workspace Help" (the toolkit's standard
+  help, which says how to get help on an element when the application
+  ships no help book), "Gershwin Help" (opens
+  https://github.com/gershwin-desktop/gershwin-desktop/wiki), a separator,
+  "Feedback" (opens https://github.com/orgs/gershwin-desktop/discussions)
+  and "Legal & Regulatory" (opens the licence text,
+  https://raw.githubusercontent.com/gershwin-desktop/gershwin-workspace/refs/heads/main/COPYING).
+  A page that no application opens is answered with a beep.  Decision: the
+  old application asks for an application with its Open With dialog in that
+  case; the rewrite does not, as no file is being opened.  Cards: none
+  (T-039).  Test: Shell/t_Look.m (titles and the key),
+  rewrite/Tests/Workspace/t_RunPanel.m (the line).
+
+### 1.11 Design notes (Desktop)
 
 Designed away in the new architecture:
 
@@ -426,10 +478,14 @@ not a separate process.
 - **S-DOCK-008** Tile size.  Icons are drawn at most 48 points, at least 16,
   in steps of 4 when they must shrink; they are made smaller only when the
   bar would use more than 95 percent of the screen's length along the Dock.
+  A tile is its icon with 8 points of room on every side, so 64 by 64
+  points at rest; the bar is as thick as a tile, and the running dot sits
+  in the room between the icon and the screen edge (T-039).
   The divider between sections takes 12 points.  Tile frames scale with
   `GSScaleFactor`; the icon art is never scaled above 48 points, only the
-  pointer's neighbourhood magnifies it.  Cards: Q-B-0145.  Test: missing
-  (old unit: Tests/Dock/t_DockStyleGeometry.m).
+  pointer's neighbourhood magnifies it.  Cards: Q-B-0145.  Test:
+  Shell/t_Look.m (tiles 64 points along the Dock); old unit:
+  Tests/Dock/t_DockStyleGeometry.m.
 - **S-DOCK-009** The Dock window is sized to the screen rectangle of the bar
   (plus its magnification room), not to the frame of its view, because the
   two differ during magnification.  The bar spans from the start of the first
@@ -450,12 +506,23 @@ not a separate process.
 - **S-DOCK-011** The Workspace tile is always first and cannot be dragged or
   removed.  A click opens the root viewer.  Its count badge is drawn from the
   application's standard dock tile (`NSApplication` `dockTile` badge label),
-  so any code in Workspace sets it without the custom service.  Cards:
-  Q-B-0169, Q-B-0153.  Test: missing.
+  so any code in Workspace sets it without the custom service.  The tile
+  shows the application's own icon, the one the menu and the window manager
+  show too: a dark slate rounded square with a light metal rim and the
+  Command key sign in white.  An application bundle without an icon shows
+  the toolkit's black and white logo instead, so Workspace always has one.
+  The tile carries the running dot, as Workspace is running (T-039).
+  Cards: Q-B-0169, Q-B-0153.  Test: Shell/t_Look.m (first tile,
+  running), rewrite/Tests/Workspace/t_AppIcon.m.
 - **S-DOCK-012** Workspace's own application never gets a second tile, and an
-  application that asks for none (the default `GSSuppressAppIcon` of that
-  application, such as the window manager) gets none.  Cards: Q-B-0184.  Test:
-  Shell/t_Dock.m (the window manager has no Dock tile).
+  application that asks for none gets none: `GSSuppressAppIcon` set in its
+  bundle's information (the window manager declares it there) or in its
+  defaults domain, which is named by the bundle identifier or, without one,
+  by the executable.  Reading only the domain of the bundle identifier gave
+  the window manager, which has no identifier, a tile with its "X" picture
+  (T-039).  Cards: Q-B-0184.  Test: Shell/t_Dock.m (the window manager has
+  no Dock tile), Shell/t_Look.m (no tile for a bundle that sets the key),
+  rewrite/Tests/Workspace/t_DockWindowMatch.m.
 - **S-DOCK-013** The Trash tile is always last and cannot be dragged or
   removed.  It shows a full icon while the Trash holds anything but its
   reserved entries and an empty icon otherwise, updated as the Trash changes.
@@ -779,7 +846,11 @@ not a separate process.
 - **S-DOCK-053** The style is `dockstyle`: 0 Classic (default), 1 Modern, 2
   3D.  An unknown value is Classic, so a value written by a later version
   never leaves the Dock unstyled.  Classic is a flat, opaque bar; Modern is a
-  light frosted translucent panel at the screen edge; 3D at the bottom is a
+  light frosted translucent panel at the screen edge (white at 95 percent
+  brightness and 60 percent opacity, a one-pixel line of the same white at
+  90 percent opacity around it, the corners away from the screen edge
+  rounded with a radius of 6 points and those at the edge square, flush
+  with the tiles: T-039); 3D at the bottom is a
   glass shelf seen from above that the icons appear to stand on (with a
   reflection under each icon), and at a side a dark translucent panel.  The
   style is applied before the layout is computed, and a style change
@@ -787,13 +858,17 @@ not a separate process.
   holds room for magnification; only the bar is drawn.  Cards: Q-B-0130,
   Q-B-0144, Q-B-0141.  Test: missing (old unit: Tests/Dock/t_DockStyle.m).
 - **S-DOCK-054** Art fills a fixed fraction of the tile with its larger side
-  and is never drawn smaller than that; it stands on the shelf line and a
+  (the icon box, 48 of 64 points at rest), measured on its visible part:
+  transparent margins of the image are left out, and the visible part is
+  centred in the box, so an icon with wide margins looks as large as one
+  without (T-039).  It is never drawn smaller than that; it stands on the shelf line and a
   magnified icon grows up and sideways.  A tilted art uses its bounding box,
   and the geometry does not depend on the image's size.  Border lines are
   drawn half a device pixel inside their rectangle so a one-pixel line covers
   exactly one pixel row at every scale, and a corner radius is at most half
   the shorter side.  Cards: Q-B-0193, Q-B-0194, Q-B-0154, Q-B-0155.  Test:
-  missing (old unit: Tests/Dock/t_DockStyleGeometry.m).
+  rewrite/Tests/Workspace/t_DockArt.m; old unit:
+  Tests/Dock/t_DockStyleGeometry.m.
 - **S-DOCK-055** A tile's icon is a fresh image of the size it is drawn at, in
   device pixels, rounded up to a step while magnifying so it is not made anew
   for every frame.  Images load a moment after the tiles exist; the Dock is
@@ -847,7 +922,7 @@ not a separate process.
   "99+".  Progress is a thin bar along the tile's lower edge: a dark track
   with a green fill to the value, track only when indeterminate.  Urgent is
   an orange glow behind the tile.  The label colour of the tile's item is a
-  dot drawn last, on top.  The running dot is centred under the tile, not under the part being redrawn.  Cards: Q-B-0169.  Test:
+  dot drawn last, on top.  The running dot is centred under the tile, not under the part being redrawn; it is 3 points across, 1.5 points from the screen edge (T-039).  Cards: Q-B-0169.  Test:
   missing.
 
 ### 2.11 Miniatures of minimized windows
@@ -996,8 +1071,9 @@ stated):
 - A Dock tile launches with one click, as Finder's Dock does and the
   contract test expects; `singleclicklaunch` absent reads as true and the key
   stays as the opt-out for two clicks (S-DOCK-031).
-- The desktop grid keeps the measured margins: 26 points at the sides, 12 at
-  the top, 8 at the bottom, unless the IconLayout metrics define them.
+- The desktop grid keeps the measured margins: 26 points at the left side,
+  12 at the top, 8 at the bottom, unless the IconLayout metrics define them;
+  at the right side the half column of S-DESK-020 is the margin (T-039).
 - The magnification curve is derived from the public text of the expired
   patent (Q-B-0147) and the observable description of S-DOCK-049 and
   S-DOCK-050; implementers never see the old formulas.

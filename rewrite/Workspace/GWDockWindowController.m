@@ -21,8 +21,12 @@
 static const CGFloat RestIcon = 48;
 static const CGFloat SmallestIcon = 16;
 static const CGFloat IconStep = 4;
-static const CGFloat Pad = 4;
-static const CGFloat DotSpace = 6;
+/* (T-039) A tile is the icon with this much room on every side: 64 points
+ * at rest, and the running dot sits in the room under the icon
+ * (S-DOCK-008). */
+static const CGFloat Pad = 8;
+/* (T-039) The look of the Modern bar (S-DOCK-053). */
+static const CGFloat BarRadius = 6;
 static const CGFloat DividerLength = 12;
 /* Magnification (S-DOCK-048 to S-DOCK-052). */
 static const CGFloat DefaultLargeIcon = 96;
@@ -630,16 +634,9 @@ static BOOL IsPlainFolder(NSString *path)
           isEqualToString:[[NSProcessInfo processInfo] processName]]) {
     return NO;
   }
-  NSString *identifier =
-      [[[NSBundle bundleWithPath:path] infoDictionary] objectForKey:@"CFBundleIdentifier"];
-  if (identifier != nil) {
-    NSDictionary *domain =
-        [[NSUserDefaults standardUserDefaults] persistentDomainForName:identifier];
-    if ([[domain objectForKey:@"GSSuppressAppIcon"] boolValue]) {
-      return NO;
-    }
-  }
-  return YES;
+  /* (T-039) The window manager declares it in its bundle, not in its
+   * defaults. */
+  return !GWBundleAsksForNoDockTile(path);
 }
 
 /* A launch notice, or an application found running at start-up
@@ -948,7 +945,7 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (CGFloat)restThickness
 {
-  return _icon + 2 * Pad + DotSpace;
+  return _icon + 2 * Pad;
 }
 
 - (NSRect)windowFrame
@@ -970,7 +967,7 @@ static BOOL IsPlainFolder(NSString *path)
 - (NSRect)rectAlong:(CGFloat)along length:(CGFloat)length
 {
   NSRect window = [self windowFrame];
-  CGFloat across = length + DotSpace;
+  CGFloat across = length;
   switch (_edge) {
     case GWScreenEdgeLeft:
       return NSMakeRect(0, NSHeight(window) - along - length, across, length);
@@ -1371,32 +1368,29 @@ static BOOL IsPlainFolder(NSString *path)
 
 #pragma mark - Drawing
 
-/* The icon inside a tile's cell, clear of the running dot. */
+/* The icon inside a tile's cell; the running dot is in the room between
+ * the icon and the screen edge. */
 - (NSRect)iconRectInCell:(NSRect)cell
 {
   CGFloat length = _edge == GWScreenEdgeBottom ? NSWidth(cell) : NSHeight(cell);
   CGFloat size = length - 2 * Pad;
-  switch (_edge) {
-    case GWScreenEdgeLeft:
-      return NSMakeRect(NSMinX(cell) + DotSpace + Pad, NSMinY(cell) + Pad, size, size);
-    case GWScreenEdgeRight:
-      return NSMakeRect(NSMinX(cell) + Pad, NSMinY(cell) + Pad, size, size);
-    default:
-      return NSMakeRect(NSMinX(cell) + Pad, NSMinY(cell) + DotSpace + Pad, size, size);
-  }
+  return NSMakeRect(NSMinX(cell) + Pad, NSMinY(cell) + Pad, size, size);
 }
 
 - (void)drawTilesInView:(GWDockView *)view dirty:(NSRect)dirty
 {
   [[NSColor clearColor] set];
   NSRectFill(dirty);
-  NSRect bar = NSInsetRect([self unionOfFrames:_frames], -2, 0);
+  NSRect bar = [self unionOfFrames:_frames];
   NSInteger style = [self style];
-  NSColor *fill = style == 1   ? [NSColor colorWithCalibratedWhite:0.95 alpha:0.75]
-                  : style == 2 ? [NSColor colorWithCalibratedWhite:0.1 alpha:0.55]
-                               : [NSColor colorWithCalibratedWhite:0.25 alpha:1.0];
-  [fill set];
-  [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:4 yRadius:4] fill];
+  if (style == 1) {
+    [self drawModernBar:bar];
+  }
+  else {
+    [(style == 2 ? [NSColor colorWithCalibratedWhite:0.1 alpha:0.55]
+                 : [NSColor colorWithCalibratedWhite:0.25 alpha:1.0]) set];
+    [[NSBezierPath bezierPathWithRoundedRect:bar xRadius:4 yRadius:4] fill];
+  }
   NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
   NSColor *dot = style == 1 ? [NSColor colorWithCalibratedWhite:0.15 alpha:1]
                             : [NSColor colorWithCalibratedWhite:0.9 alpha:1];
@@ -1422,24 +1416,29 @@ static BOOL IsPlainFolder(NSString *path)
     if (tile.kind == GWDockTileMiniature) {
       [self drawMiniatureFrame:icon];
     }
-    if (tile == _pressed && _dragging) {
-      [tile.image drawInRect:icon fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:0.5];
-    }
-    else {
-      [tile.image drawInRect:icon fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
-    }
-    if (tile.kind == GWDockTileApplication && tile.running) {
-      /* Centred under the whole tile (S-DOCK-059). */
+    /* (T-039) The visible part of the art fills the icon box (S-DOCK-054). */
+    NSSize imageSize = [tile.image size];
+    NSRect part = tile.artFraction;
+    NSRect from = NSMakeRect(NSMinX(part) * imageSize.width, NSMinY(part) * imageSize.height,
+                             NSWidth(part) * imageSize.width, NSHeight(part) * imageSize.height);
+    [tile.image drawInRect:GWDockArtRect(from.size, icon)
+                  fromRect:from
+                 operation:NSCompositeSourceOver
+                  fraction:(tile == _pressed && _dragging) ? 0.5 : 1.0];
+    /* (T-039) Workspace's own tile shows it too (S-DOCK-011). */
+    if ((tile.kind == GWDockTileApplication || tile.kind == GWDockTileWorkspace) && tile.running) {
+      /* Centred under the whole tile (S-DOCK-059); (T-039) a small dot
+       * close to the screen edge. */
       NSRect mark;
       switch (_edge) {
         case GWScreenEdgeLeft:
-          mark = NSMakeRect(NSMinX(cell) + 1, NSMidY(cell) - 2, 4, 4);
+          mark = NSMakeRect(NSMinX(cell) + 1.5, NSMidY(cell) - 1.5, 3, 3);
           break;
         case GWScreenEdgeRight:
-          mark = NSMakeRect(NSMaxX(cell) - 5, NSMidY(cell) - 2, 4, 4);
+          mark = NSMakeRect(NSMaxX(cell) - 4.5, NSMidY(cell) - 1.5, 3, 3);
           break;
         default:
-          mark = NSMakeRect(NSMidX(cell) - 2, NSMinY(cell) + 1, 4, 4);
+          mark = NSMakeRect(NSMidX(cell) - 1.5, NSMinY(cell) + 1.5, 3, 3);
           break;
       }
       [dot set];
@@ -1464,6 +1463,39 @@ static BOOL IsPlainFolder(NSString *path)
                                 toPoint:NSMakePoint(NSMaxX(bar) - 6, y)];
     }
   }
+}
+
+/* (T-039) A light frosted panel flush with the tiles, its corners at the
+ * screen edge square and the others rounded, with a light line around it
+ * drawn half a pixel inside (S-DOCK-053, S-DOCK-054). */
+- (void)drawModernBar:(NSRect)bar
+{
+  NSRect r = NSInsetRect(bar, 0.5, 0.5);
+  /* Corners from the bottom left, anticlockwise; those on the screen edge
+   * stay square. */
+  NSPoint corners[4] = { NSMakePoint(NSMinX(r), NSMinY(r)), NSMakePoint(NSMaxX(r), NSMinY(r)),
+                         NSMakePoint(NSMaxX(r), NSMaxY(r)), NSMakePoint(NSMinX(r), NSMaxY(r)) };
+  BOOL square[4] = { _edge == GWScreenEdgeBottom || _edge == GWScreenEdgeLeft,
+                     _edge == GWScreenEdgeBottom || _edge == GWScreenEdgeRight,
+                     _edge == GWScreenEdgeRight, _edge == GWScreenEdgeLeft };
+  NSBezierPath *panel = [NSBezierPath bezierPath];
+  [panel moveToPoint:NSMakePoint((corners[0].x + corners[1].x) / 2, corners[0].y)];
+  for (NSUInteger i = 1; i <= 4; i++) {
+    NSPoint corner = corners[i % 4];
+    NSPoint next = corners[(i + 1) % 4];
+    if (square[i % 4]) {
+      [panel lineToPoint:corner];
+    }
+    else {
+      [panel appendBezierPathWithArcFromPoint:corner toPoint:next radius:BarRadius];
+    }
+  }
+  [panel closePath];
+  [[NSColor colorWithCalibratedWhite:0.95 alpha:0.6] set];
+  [panel fill];
+  [[NSColor colorWithCalibratedWhite:0.95 alpha:0.9] set];
+  [panel setLineWidth:1];
+  [panel stroke];
 }
 
 /* A miniature's tile draws only a frame; the window manager's compositor

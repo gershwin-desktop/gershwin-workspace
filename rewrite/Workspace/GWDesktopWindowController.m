@@ -13,6 +13,7 @@
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
 #import "GWSavedSearchCommands.h"
+#import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWPlatform.h>
 
 #include <unistd.h>
@@ -27,6 +28,8 @@ static const CGFloat MenuBarHeight = 22;
 static const CGFloat SideMargin = 26;
 static const CGFloat TopMargin = 12;
 static const CGFloat BottomMargin = 8;
+/* (T-039) The icon size of a desktop with no stored view options. */
+static const CGFloat DesktopIconSize = 48;
 /* Position writes are gathered for this long (S-DESK-022). */
 static const NSTimeInterval PositionWriteDelay = 0.35;
 /* A screen change is laid out once the backend has settled (S-DESK-012). */
@@ -87,7 +90,13 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 {
   NSImage *picture = nil;
   if ([_mountPoint isEqualToString:@"/"]) {
-    picture = [NSImage imageNamed:@"NSComputer"];
+    /* (T-039) The system disk is a hard disk, not a computer (S-DESK-016).
+     * The theme files its disk picture under the identifier of the file
+     * icon framework, so no image name of this application reaches it. */
+    NSString *path = [[[GSTheme theme] bundle] pathForResource:@"HardDisk"
+                                                        ofType:@"tiff"
+                                                   inDirectory:@"ThemeImages/org.gnustep.FSNode"];
+    picture = path != nil ? [[NSImage alloc] initWithContentsOfFile:path] : nil;
   }
   return picture ?: [[NSWorkspace sharedWorkspace] iconForFile:_mountPoint];
 }
@@ -306,8 +315,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
       area.size.height -= _dockThickness;
       break;
   }
+  /* (T-039) The rightmost column's half width is its margin from the
+   * edge (S-DESK-020); the side margin keeps the left side clear. */
   area.origin.x += SideMargin;
-  area.size.width -= 2 * SideMargin;
+  area.size.width -= SideMargin;
   area.origin.y += TopMargin;
   area.size.height -= TopMargin + BottomMargin;
   return area;
@@ -366,6 +377,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   CGFloat iconSize = [[_state option:@"iconSize" ofRecord:icons] doubleValue];
   CGFloat textSize = [[_state option:@"textSize" ofRecord:icons] doubleValue];
   if (!_state.hasStoredState) {
+    /* (T-039) The desktop's own size, not a folder window's (S-DESK-024). */
+    iconSize = DesktopIconSize;
     if ([info objectForKey:@"iconsize"] != nil) {
       iconSize = [[info objectForKey:@"iconsize"] doubleValue];
     }
@@ -373,7 +386,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
       textSize = [[info objectForKey:@"labeltxtsize"] doubleValue];
     }
   }
-  _layout.iconSize = iconSize >= 16 ? iconSize : 48;
+  _layout.iconSize = iconSize >= 16 ? iconSize : DesktopIconSize;
   _layout.textSize = textSize >= 8 ? textSize : 12;
   _layout.gridSpacing = [[_state option:@"gridSpacing" ofRecord:icons] doubleValue];
   _layout.labelOnRight = ![[_state option:@"labelOnBottom" ofRecord:icons] boolValue];
