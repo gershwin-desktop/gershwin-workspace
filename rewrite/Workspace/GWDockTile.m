@@ -58,6 +58,7 @@ CGFloat GWDockGrowthBefore(const CGFloat *restStarts, const CGFloat *lengths, NS
     _kind = kind;
     _name = [name copy];
     _path = [path copy];
+    _indicators = [[GWDockIndicators alloc] init];
   }
   return self;
 }

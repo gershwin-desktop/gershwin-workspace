@@ -4,6 +4,7 @@
  */
 
 #import "GWShellServices.h"
+#import "GWDockWindowController.h"
 #import "GWGoToFolderPanel.h"
 #import "GWInspector.h"
 
@@ -84,6 +85,12 @@ static GWShellServices *Shared;
   if ([paths count] > 0) {
     [NSApp activateIgnoringOtherApps:YES];
   }
+}
+
+/* Launcher entry signals go to the Dock's tiles (S-PLAT-706). */
+- (void)launcherEntry:(NSString *)applicationURI didUpdate:(NSDictionary *)properties
+{
+  [[_owner dock] launcherEntry:applicationURI didUpdate:properties];
 }
 
 #pragma mark - Volumes (S-PLAT-608)

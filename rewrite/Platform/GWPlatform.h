@@ -14,3 +14,4 @@
 #import "GWShellPaths.h"
 #import "GWVolumes.h"
 #import "GWWindowServer.h"
+#import "GWDockIcon.h"

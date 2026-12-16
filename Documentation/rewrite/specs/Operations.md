@@ -1521,7 +1521,11 @@ shape.
 - **S-PLAT-705** Dock service.  Under the Distributed Objects name `DockIcon`,
   clients (the window manager and applications) set a badge count, whether it
   is visible, a progress value, whether progress is visible, urgency, and
-  clear all of them: six one-way calls.  They must be one-way, because the
+  clear all of them: six one-way calls, `setBadgeCount:` (a 64-bit count),
+  `setCountVisible:`, `setProgressValue:`, `setProgressVisible:`, `setUrgent:`
+  and `clearAll`, the selectors existing clients send (the protocol is
+  `DockService` in `Workspace/Desktop/Dock/DockService.h`, listed in
+  REUSE.txt).  They must be one-way, because the
   window manager reports its progress through this service and stopped
   drawing the screen while it waited for a reply.  The calling application is
   found by the peer's process id (socket credentials where the socket carries

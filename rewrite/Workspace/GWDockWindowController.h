@@ -30,6 +30,11 @@
 /* The application became active: the Dock is shown again (S-DOCK-007). */
 - (void)applicationDidActivate;
 
-/* The tiles in order for the test protocol: name, path, running, frame. */
+/* A launcher entry update from the session bus for
+ * application://name.desktop (S-DOCK-058, S-PLAT-706). */
+- (void)launcherEntry:(NSString *)applicationID didUpdate:(NSDictionary *)properties;
+
+/* The tiles in order for the test protocol: name, path, running, frame,
+ * and the badge text, progress (-2 when hidden) and urgency. */
 - (NSArray *)protocolTiles;
 @end

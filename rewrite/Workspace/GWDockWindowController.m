@@ -5,8 +5,10 @@
 
 #import "GWDockWindowController.h"
 #import "GWDesktopWindowController.h"
+#import "GWDockStack.h"
 #import "GWDockTile.h"
 #import "GWOperations.h"
+#import "GWPreferencesWindow.h"
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -45,6 +47,15 @@ static NSString *const SingleClickKey = @"singleclicklaunch";
 static NSString *const StyleKey = @"dockstyle";
 static NSString *const ApplicationsKey = @"applications";
 static NSString *const FoldersKey = @"folders";
+static NSString *const StacksKey = @"folderstacks";
+static NSString *const SpringKey = @"SpringLoadedFolders";
+/* How long a sprung tile flashes before it opens (S-DOCK-043). */
+static const NSTimeInterval FlashTime = 0.25;
+
+/* Declared by the toolkit's implementation but not by its header. */
+@interface NSApplication (GWDockTile)
+- (NSDockTile *)dockTile;
+@end
 
 static BOOL IsApplicationPath(NSString *path)
 {
@@ -89,6 +100,8 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)dragTo:(NSPoint)point;
 - (void)releaseAt:(NSPoint)point clicks:(NSInteger)clicks;
 - (NSMenu *)menuAt:(NSPoint)point;
+- (NSPoint)menuLocationFor:(NSMenu *)menu at:(NSPoint)point;
+- (void)dragEnded;
 - (NSDragOperation)dropOperation:(id<NSDraggingInfo>)info;
 - (BOOL)performDrop:(id<NSDraggingInfo>)info;
 @end
@@ -143,9 +156,15 @@ static BOOL IsPlainFolder(NSString *path)
   [_controller releaseAt:[self localPoint:event] clicks:[event clickCount]];
 }
 
-- (NSMenu *)menuForEvent:(NSEvent *)event
+/* Beside the bar, not at the pointer: against the screen edge the menu
+ * would be pushed back under the pointer (S-DOCK-035). */
+- (void)rightMouseDown:(NSEvent *)event
 {
-  return [_controller menuAt:[self localPoint:event]];
+  NSPoint point = [self localPoint:event];
+  NSMenu *menu = [_controller menuAt:point];
+  if (menu != nil) {
+    GWDockPopUpMenu(menu, [_controller menuLocationFor:menu at:point], self);
+  }
 }
 
 - (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
@@ -160,14 +179,21 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (BOOL)performDragOperation:(id<NSDraggingInfo>)info
 {
-  return [_controller performDrop:info];
+  BOOL done = [_controller performDrop:info];
+  [_controller dragEnded];
+  return done;
+}
+
+- (void)draggingExited:(id<NSDraggingInfo>)info
+{
+  [_controller dragEnded];
 }
 
 @end
 
 #pragma mark - Controller
 
-@interface GWDockWindowController () <GWFolderModelObserver>
+@interface GWDockWindowController () <GWFolderModelObserver, GWDockIconDelegate, GWDockStackOwner>
 @end
 
 @implementation GWDockWindowController {
@@ -206,6 +232,18 @@ static BOOL IsPlainFolder(NSString *path)
   GWDockTile *_pressed;
   NSPoint _pressPoint;
   BOOL _dragging;
+
+  /* Badges and progress of applications (S-DOCK-057). */
+  GWDockIconService *_iconService;
+  NSImage *_workspaceIcon;
+  /* The open stack and the tile it belongs to (S-DOCK-045). */
+  GWDockStack *_stack;
+  GWDockTile *_stackTile;
+  /* A file drag resting on a tile (S-DOCK-043). */
+  GWDockTile *_springTile;
+  GWDockTile *_flashTile;
+  /* The press began on the tile of the open stack. */
+  BOOL _pressOnStack;
 }
 
 - (instancetype)init
@@ -237,6 +275,9 @@ static BOOL IsPlainFolder(NSString *path)
   [_view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
   [panel setContentView:_view];
   [self setWindow:panel];
+  /* The icon without the badge the toolkit's own tile would draw on it;
+   * the Dock draws the badge itself (S-DOCK-011). */
+  _workspaceIcon = [[NSApp applicationIconImage] copy];
 
   [self readSettings];
   [self buildTiles];
@@ -246,6 +287,13 @@ static BOOL IsPlainFolder(NSString *path)
   _trashModel = [GWFolderModel modelForPath:trash];
   [_trashModel addObserver:self];
   [self updateTrashImage];
+
+  /* Applications change their own tiles through this (S-PLAT-705). */
+  _iconService = [[GWDockIconService alloc] initWithDelegate:self];
+  if (![_iconService registerName:GWDockIconServiceName]) {
+    NSLog(@"WorkspaceNext: the Dock icon service name is taken");
+    _iconService = nil;
+  }
 
   NSNotificationCenter *workspace = [[NSWorkspace sharedWorkspace] notificationCenter];
   [workspace addObserver:self
@@ -271,6 +319,9 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (void)dealloc
 {
+  [NSObject cancelPreviousPerformRequestsWithTarget:self];
+  [_iconService unregister];
+  [_stack close];
   [_timer invalidate];
   [_trashModel removeObserver:self];
   [[[NSWorkspace sharedWorkspace] notificationCenter] removeObserver:self];
@@ -354,7 +405,7 @@ static BOOL IsPlainFolder(NSString *path)
 {
   switch (tile.kind) {
     case GWDockTileWorkspace:
-      return [NSApp applicationIconImage];
+      return _workspaceIcon ?: [NSApp applicationIconImage];
     case GWDockTileTrash:
       return [NSImage imageNamed:[[GWTrash defaultTrash] isEmpty] ? @"common_RecyclerEmpty"
                                                                   : @"common_RecyclerFull"];
@@ -606,10 +657,25 @@ static BOOL IsPlainFolder(NSString *path)
     return;
   }
   [tile handleLaunchEvent:GWLaunchEventEnded];
+  /* No stuck badge or progress stays on a tile whose application is gone
+   * (S-DOCK-057). */
+  [tile.indicators clear];
   if (!tile.pinned) {
-    [_tiles removeObjectIdenticalTo:tile];
+    [self removeTileFromList:tile];
   }
   [self tilesChanged];
+}
+
+/* A tile leaves the list; its stack goes with it (S-DOCK-047). */
+- (void)removeTileFromList:(GWDockTile *)tile
+{
+  if (tile == _stackTile) {
+    [_stack close];
+  }
+  if (tile == _springTile) {
+    [self dragEnded];
+  }
+  [_tiles removeObjectIdenticalTo:tile];
 }
 
 - (void)adoptRunningApplications
@@ -629,7 +695,15 @@ static BOOL IsPlainFolder(NSString *path)
     return;
   }
   _lastLiveness = now;
+  [self updateWorkspaceBadge];
+  BOOL foldersGone = NO;
   for (GWDockTile *tile in [_tiles copy]) {
+    if (tile.kind == GWDockTileFolder && !IsPlainFolder(tile.path)) {
+      /* A kept folder deleted or moved away leaves the Dock (S-DOCK-015). */
+      [self removeTileFromList:tile];
+      foldersGone = YES;
+      continue;
+    }
     if (tile.kind != GWDockTileApplication) {
       continue;
     }
@@ -640,6 +714,83 @@ static BOOL IsPlainFolder(NSString *path)
              -[tile.launchStarted timeIntervalSinceNow] > LaunchTimeout) {
       [self applicationEnded:tile];
     }
+  }
+  if (foldersGone) {
+    [self saveConfiguration];
+    [self tilesChanged];
+  }
+}
+
+#pragma mark - Badges, progress and urgency
+
+/* Workspace's own count comes from the toolkit's standard tile, so any
+ * code in Workspace can set it without the service (S-DOCK-011). */
+- (void)updateWorkspaceBadge
+{
+  GWDockTile *workspace = [_tiles firstObject];
+  NSString *label =
+      [NSApp respondsToSelector:@selector(dockTile)] ? [[NSApp dockTile] badgeLabel] : nil;
+  long long count = [label longLongValue];
+  NSDictionary *properties =
+      @{ GWDockCountKey : @(count), GWDockCountVisibleKey : @([label length] > 0 && count > 0) };
+  if ([workspace.indicators applyProperties:properties]) {
+    [_view setNeedsDisplay:YES];
+  }
+}
+
+/* The tile of a process: its own, the one of a process that started it
+ * (a wrapper), or the tile of its application by name (S-PLAT-705). */
+- (GWDockTile *)tileForProcess:(int)pid
+{
+  GWProcessTree *tree = nil;
+  int current = pid;
+  for (NSUInteger step = 0; step < 64 && current > 1; step++) {
+    GWDockTile *tile = [self tileWithPid:current];
+    if (tile != nil) {
+      return tile;
+    }
+    if (tree == nil) {
+      tree = [GWProcessTree currentTree];
+    }
+    current = [tree parentOfPid:current];
+  }
+  NSRunningApplication *running =
+      [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+  NSString *path = [[running bundleURL] path];
+  NSString *name = [running localizedName];
+  if ([name length] == 0) {
+    name = [[path lastPathComponent] stringByDeletingPathExtension];
+  }
+  return [name length] > 0 || path != nil ? [self applicationTileFor:name path:path] : nil;
+}
+
+- (void)applyIndicators:(NSDictionary *)properties cleared:(BOOL)cleared toTile:(GWDockTile *)tile
+{
+  if (tile == nil || tile.kind == GWDockTileWorkspace || tile.kind == GWDockTileTrash) {
+    return;
+  }
+  BOOL changed = cleared ? [tile.indicators clear] : [tile.indicators applyProperties:properties];
+  if (changed) {
+    [_view setNeedsDisplay:YES];
+    [self touch];
+  }
+}
+
+- (void)dockIconProcess:(int)pid didUpdate:(NSDictionary *)properties cleared:(BOOL)cleared
+{
+  [self applyIndicators:properties cleared:cleared toTile:[self tileForProcess:pid]];
+}
+
+- (void)dockIconProcessDidDisconnect:(int)pid
+{
+  [self applyIndicators:nil cleared:YES toTile:[self tileWithPid:pid]];
+}
+
+- (void)launcherEntry:(NSString *)applicationID didUpdate:(NSDictionary *)properties
+{
+  NSString *name = GWLauncherEntryApplicationName(applicationID);
+  if (name != nil) {
+    [self applyIndicators:properties cleared:NO toTile:[self applicationTileFor:name path:nil]];
   }
 }
 
@@ -652,8 +803,10 @@ static BOOL IsPlainFolder(NSString *path)
       [_dockOwner dockOpenFolder:@"/"];
       return;
     case GWDockTileTrash:
-    case GWDockTileFolder:
       [_dockOwner dockOpenFolder:tile.path];
+      return;
+    case GWDockTileFolder:
+      [self toggleStackOf:tile];
       return;
     case GWDockTileApplication:
       break;
@@ -1058,6 +1211,9 @@ static BOOL IsPlainFolder(NSString *path)
                  ? NSOffsetRect(icon, 0, hop)
                  : NSOffsetRect(icon, _edge == GWScreenEdgeLeft ? hop : -hop, 0);
     }
+    if (tile.indicators.urgent || tile == _flashTile || tile == _stackTile) {
+      [self drawGlowBehind:icon urgent:tile.indicators.urgent];
+    }
     if (tile == _pressed && _dragging) {
       [tile.image drawInRect:icon fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:0.5];
     }
@@ -1081,6 +1237,7 @@ static BOOL IsPlainFolder(NSString *path)
       [dot set];
       [[NSBezierPath bezierPathWithOvalInRect:mark] fill];
     }
+    [self drawIndicators:tile.indicators onIcon:icon];
   }
   /* The divider, drawn when tiles lie on both sides (S-DOCK-010). */
   NSUInteger divider = [self applicationSectionEnd];
@@ -1101,6 +1258,54 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
+/* Urgent is an orange glow behind the tile; a sprung or open tile gets
+ * a plain highlight (S-DOCK-043, S-DOCK-059). */
+- (void)drawGlowBehind:(NSRect)icon urgent:(BOOL)urgent
+{
+  NSColor *color = urgent ? [NSColor colorWithCalibratedRed:1 green:0.55 blue:0.1 alpha:0.55]
+                          : [NSColor colorWithCalibratedWhite:1 alpha:0.3];
+  [color set];
+  [[NSBezierPath bezierPathWithOvalInRect:NSInsetRect(icon, -3, -3)] fill];
+}
+
+/* A red pill at the top right with the count, a thin bar along the lower
+ * edge for progress (S-DOCK-059). */
+- (void)drawIndicators:(GWDockIndicators *)indicators onIcon:(NSRect)icon
+{
+  if (indicators.progressVisible) {
+    NSRect track = NSMakeRect(NSMinX(icon) + 3, NSMinY(icon) + 2, NSWidth(icon) - 6, 5);
+    [[NSColor colorWithCalibratedWhite:0.1 alpha:0.85] set];
+    [[NSBezierPath bezierPathWithRoundedRect:track xRadius:2.5 yRadius:2.5] fill];
+    if (indicators.progress >= 0) {
+      /* Track only while the progress is indeterminate. */
+      NSRect fill = NSInsetRect(track, 1, 1);
+      fill.size.width = round(NSWidth(fill) * indicators.progress);
+      if (NSWidth(fill) > 0) {
+        [[NSColor colorWithCalibratedRed:0.2 green:0.78 blue:0.3 alpha:1] set];
+        [[NSBezierPath bezierPathWithRoundedRect:fill xRadius:1.5 yRadius:1.5] fill];
+      }
+    }
+  }
+  NSString *text = indicators.badgeText;
+  if (text == nil) {
+    return;
+  }
+  CGFloat height = MAX(14, round(NSHeight(icon) * 0.36));
+  NSDictionary *attributes = @{
+    NSFontAttributeName : [NSFont boldSystemFontOfSize:round(height * 0.7)],
+    NSForegroundColorAttributeName : [NSColor whiteColor]
+  };
+  NSSize size = [text sizeWithAttributes:attributes];
+  /* A circle for one digit, a pill for more. */
+  CGFloat width = MAX(height, ceil(size.width) + height * 0.6);
+  NSRect pill = NSMakeRect(NSMaxX(icon) - width + 2, NSMaxY(icon) - height + 2, width, height);
+  [[NSColor colorWithCalibratedRed:0.85 green:0.1 blue:0.1 alpha:1] set];
+  [[NSBezierPath bezierPathWithRoundedRect:pill xRadius:height / 2 yRadius:height / 2] fill];
+  [text drawAtPoint:NSMakePoint(round(NSMidX(pill) - size.width / 2),
+                                round(NSMidY(pill) - size.height / 2))
+      withAttributes:attributes];
+}
+
 #pragma mark - Pointer gestures
 
 - (NSUInteger)indexOfTileAt:(NSPoint)point
@@ -1117,6 +1322,7 @@ static BOOL IsPlainFolder(NSString *path)
 {
   NSUInteger index = [self indexOfTileAt:point];
   _pressed = index != NSNotFound ? [_tiles objectAtIndex:index] : nil;
+  _pressOnStack = _pressed != nil && _pressed == _stackTile;
   _pressPoint = point;
   _dragging = NO;
 }
@@ -1150,8 +1356,15 @@ static BOOL IsPlainFolder(NSString *path)
     [self moveTile:tile toAlong:[self alongOfPoint:point]];
     return;
   }
-  if ([self indexOfTileAt:point] == [_tiles indexOfObjectIdenticalTo:tile] &&
-      clicks == ([self singleClickLaunches] ? 1 : 2)) {
+  if (_pressOnStack && tile != _stackTile) {
+    /* The press already put the stack away; its release must not open
+     * it again (S-DOCK-047). */
+    return;
+  }
+  /* A folder answers the first click; waiting for a double click would
+   * make the stack late, and its second click is ignored (S-DOCK-045). */
+  NSInteger wanted = tile.kind == GWDockTileFolder ? 1 : ([self singleClickLaunches] ? 1 : 2);
+  if ([self indexOfTileAt:point] == [_tiles indexOfObjectIdenticalTo:tile] && clicks == wanted) {
     [self activateTile:tile];
   }
 }
@@ -1224,6 +1437,8 @@ static BOOL IsPlainFolder(NSString *path)
       [self addItem:@"Open" action:@selector(openTile:) tile:tile to:menu];
       [self addItem:@"Show In File Viewer" action:@selector(revealTile:) tile:tile to:menu];
       [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+      [self addStackChoicesFor:tile to:menu];
+      [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
       [self addItem:@"Remove from Dock" action:@selector(removeTile:) tile:tile to:menu];
       break;
     case GWDockTileApplication: {
@@ -1280,12 +1495,45 @@ static BOOL IsPlainFolder(NSString *path)
          action:@selector(toggleMagnification:)
            tile:nil
              to:menu];
+  [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+  [self addItem:@"Dock Preferences..." action:@selector(showDockPreferences:) tile:nil to:menu];
   return menu;
+}
+
+- (void)showDockPreferences:(NSMenuItem *)sender
+{
+  GWPreferencesWindow *preferences = [GWPreferencesWindow sharedWindow];
+  [preferences showWindow:nil];
+  /* The pane that holds the Dock settings (S-PREF-107). */
+  [preferences showPane:@"Desktop"];
+  [NSApp activateIgnoringOtherApps:YES];
+}
+
+/* The menu's top left corner, beside the bar on the side that faces the
+ * middle of the screen and clear of the pointer (S-DOCK-035). */
+- (NSPoint)menuLocationFor:(NSMenu *)menu at:(NSPoint)point
+{
+  NSRect bar = [self unionOfFrames:_frames];
+  NSSize size = GWDockMenuSize(menu);
+  switch (_edge) {
+    case GWScreenEdgeLeft:
+      return NSMakePoint(NSMaxX(bar) + 4, point.y + size.height / 2);
+    case GWScreenEdgeRight:
+      return NSMakePoint(NSMinX(bar) - 4 - size.width, point.y + size.height / 2);
+    default:
+      return NSMakePoint(point.x - size.width / 2, NSMaxY(bar) + 4 + size.height);
+  }
 }
 
 - (void)openTile:(NSMenuItem *)sender
 {
-  [self activateTile:[sender representedObject]];
+  GWDockTile *tile = [sender representedObject];
+  /* "Open" on a folder opens the folder itself, not its stack. */
+  if (tile.kind == GWDockTileFolder) {
+    [_dockOwner dockOpenFolder:tile.path];
+    return;
+  }
+  [self activateTile:tile];
 }
 
 - (void)revealTile:(NSMenuItem *)sender
@@ -1344,9 +1592,15 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)removeTile:(NSMenuItem *)sender
 {
   GWDockTile *tile = [sender representedObject];
+  if ([_tiles indexOfObjectIdenticalTo:tile] == NSNotFound) {
+    return;
+  }
   tile.pinned = NO;
+  if (tile.kind == GWDockTileFolder) {
+    [self forgetStackOfPath:tile.path];
+  }
   if (tile.kind == GWDockTileFolder || !tile.running) {
-    [_tiles removeObjectIdenticalTo:tile];
+    [self removeTileFromList:tile];
   }
   [self saveConfiguration];
   [self tilesChanged];
@@ -1370,6 +1624,222 @@ static BOOL IsPlainFolder(NSString *path)
   [[NSUserDefaults standardUserDefaults] setBool:!_magnify forKey:MagnifyKey];
   [[NSUserDefaults standardUserDefaults] synchronize];
   [self defaultsChanged:nil];
+}
+
+#pragma mark - Stacks
+
+/* The tile's rectangle on the screen. */
+- (NSRect)screenRectOfTile:(GWDockTile *)tile
+{
+  NSUInteger index = [_tiles indexOfObjectIdenticalTo:tile];
+  if (index == NSNotFound || index >= [_frames count]) {
+    return NSZeroRect;
+  }
+  NSRect window = [[self window] frame];
+  return NSOffsetRect([[_frames objectAtIndex:index] rectValue], NSMinX(window), NSMinY(window));
+}
+
+/* The view and sort codes kept for a folder (S-DOCK-017). */
+- (NSInteger)stackSetting:(NSString *)key ofTile:(GWDockTile *)tile
+{
+  NSDictionary *stacks = [[NSUserDefaults standardUserDefaults] dictionaryForKey:StacksKey];
+  id entry = [stacks objectForKey:tile.path];
+  NSInteger value =
+      [entry isKindOfClass:[NSDictionary class]] ? [[entry objectForKey:key] integerValue] : 0;
+  return value >= 0 && value <= 3 ? value : 0;
+}
+
+- (void)setStackSetting:(NSString *)key value:(NSInteger)value ofTile:(GWDockTile *)tile
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSMutableDictionary *stacks =
+      [[defaults dictionaryForKey:StacksKey] mutableCopy] ?: [NSMutableDictionary dictionary];
+  NSMutableDictionary *entry = [[stacks objectForKey:tile.path] mutableCopy];
+  if (![entry isKindOfClass:[NSMutableDictionary class]]) {
+    entry = [NSMutableDictionary dictionaryWithDictionary:@{ @"view" : @0, @"sort" : @0 }];
+  }
+  [entry setObject:@(value) forKey:key];
+  [stacks setObject:entry forKey:tile.path];
+  [defaults setObject:stacks forKey:StacksKey];
+  [defaults synchronize];
+}
+
+/* A removed folder takes its stack settings along. */
+- (void)forgetStackOfPath:(NSString *)path
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  NSDictionary *stacks = [defaults dictionaryForKey:StacksKey];
+  if (path != nil && [stacks objectForKey:path] != nil) {
+    NSMutableDictionary *rest = [stacks mutableCopy];
+    [rest removeObjectForKey:path];
+    [defaults setObject:rest forKey:StacksKey];
+    [defaults synchronize];
+  }
+}
+
+- (void)addStackChoicesFor:(GWDockTile *)tile to:(NSMenu *)menu
+{
+  NSArray *groups = @[
+    @[ @"View Content as", @"view", @[ @"Automatic", @"Fan", @"Grid", @"List" ] ],
+    @[ @"Sort Content by", @"sort", @[ @"Name", @"Date Added", @"Date Modified", @"Kind" ] ]
+  ];
+  for (NSArray *group in groups) {
+    NSString *key = [group objectAtIndex:1];
+    NSInteger current = [self stackSetting:key ofTile:tile];
+    NSMenu *choices = [[NSMenu alloc] initWithTitle:[group objectAtIndex:0]];
+    [choices setAutoenablesItems:NO];
+    NSArray *titles = [group objectAtIndex:2];
+    for (NSUInteger code = 0; code < [titles count]; code++) {
+      NSMenuItem *item = [self addItem:[titles objectAtIndex:code]
+                                action:@selector(chooseStackSetting:)
+                                  tile:tile
+                                    to:choices];
+      [item setTag:(NSInteger)code];
+      [item setState:(NSInteger)code == current ? NSOnState : NSOffState];
+    }
+    NSMenuItem *parent = [[NSMenuItem alloc] initWithTitle:[group objectAtIndex:0]
+                                                    action:NULL
+                                             keyEquivalent:@""];
+    [menu addItem:parent];
+    [menu setSubmenu:choices forItem:parent];
+  }
+}
+
+- (void)chooseStackSetting:(NSMenuItem *)sender
+{
+  GWDockTile *tile = [sender representedObject];
+  if ([_tiles indexOfObjectIdenticalTo:tile] == NSNotFound) {
+    return;
+  }
+  NSString *key = [[[sender menu] title] isEqualToString:@"View Content as"] ? @"view" : @"sort";
+  [self setStackSetting:key value:[sender tag] ofTile:tile];
+}
+
+/* A click on a folder shows its stack; a click on the tile of the open
+ * stack closes it (S-DOCK-045, S-DOCK-047). */
+- (void)toggleStackOf:(GWDockTile *)tile
+{
+  BOOL wasOpen = tile == _stackTile;
+  [_stack close];
+  if (wasOpen) {
+    return;
+  }
+  GWDockStack *stack =
+      [[GWDockStack alloc] initWithFolder:tile.path
+                                     view:(GWDockStackView)[self stackSetting:@"view" ofTile:tile]
+                                     sort:(GWDockStackSort)[self stackSetting:@"sort" ofTile:tile]
+                                     edge:_edge
+                                 tileRect:[self screenRectOfTile:tile]
+                                    owner:self];
+  _stack = stack;
+  _stackTile = tile;
+  [_view setNeedsDisplay:YES];
+  [stack showFromView:_view];
+}
+
+- (void)stack:(GWDockStack *)stack openPath:(NSString *)path
+{
+  BOOL folder = NO;
+  if ([[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] && folder &&
+      ![GWOperations isPackage:path]) {
+    [_dockOwner dockOpenFolder:path];
+  }
+  else {
+    [[NSWorkspace sharedWorkspace] openFile:path];
+  }
+}
+
+- (void)stackDidClose:(GWDockStack *)stack
+{
+  if (stack != _stack) {
+    return;
+  }
+  _stack = nil;
+  _stackTile = nil;
+  [_view setNeedsDisplay:YES];
+}
+
+#pragma mark - Spring-loading
+
+- (BOOL)springLoadingOn
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  return [defaults objectForKey:SpringKey] == nil || [defaults boolForKey:SpringKey];
+}
+
+/* A file drag that rests on a tile springs it open after the delay of
+ * folder windows (S-DOCK-043). */
+- (void)trackSpringOver:(GWDockTile *)tile
+{
+  if (_flashTile != nil) {
+    /* The flash owns the highlight; drag updates wait for it. */
+    return;
+  }
+  BOOL springs = tile != nil && [self springLoadingOn] &&
+                 (tile.kind == GWDockTileWorkspace || tile.kind == GWDockTileFolder ||
+                  (tile.kind == GWDockTileApplication && tile.running));
+  if (!springs) {
+    tile = nil;
+  }
+  if (tile == _springTile) {
+    return;
+  }
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(spring) object:nil];
+  _springTile = tile;
+  if (tile != nil) {
+    [self performSelector:@selector(spring)
+               withObject:nil
+               afterDelay:[[GWSettings sharedSettings] springLoadingDelay]
+                  inModes:@[ NSDefaultRunLoopMode, NSEventTrackingRunLoopMode ]];
+  }
+}
+
+- (void)spring
+{
+  if (_springTile == nil) {
+    return;
+  }
+  _flashTile = _springTile;
+  [_view setNeedsDisplay:YES];
+  [self performSelector:@selector(springOpen)
+             withObject:nil
+             afterDelay:FlashTime
+                inModes:@[ NSDefaultRunLoopMode, NSEventTrackingRunLoopMode ]];
+}
+
+- (void)springOpen
+{
+  GWDockTile *tile = _flashTile;
+  _flashTile = nil;
+  _springTile = nil;
+  [_view setNeedsDisplay:YES];
+  if (tile == nil || [_tiles indexOfObjectIdenticalTo:tile] == NSNotFound) {
+    return;
+  }
+  switch (tile.kind) {
+    case GWDockTileWorkspace:
+      [_dockOwner dockOpenFolder:@"/"];
+      break;
+    case GWDockTileFolder:
+      [_dockOwner dockOpenFolder:tile.path];
+      break;
+    case GWDockTileApplication:
+      [self bringToFront:tile];
+      break;
+    default:
+      break;
+  }
+}
+
+- (void)dragEnded
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(spring) object:nil];
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(springOpen) object:nil];
+  _springTile = nil;
+  if (_flashTile != nil) {
+    _flashTile = nil;
+    [_view setNeedsDisplay:YES];
+  }
 }
 
 #pragma mark - Drops
@@ -1413,6 +1883,7 @@ static BOOL IsKeepable(NSString *path)
 {
   NSArray *paths = [self draggedPaths:info];
   GWDockTile *tile = [self tileForDrop:info];
+  [self trackSpringOver:[paths count] > 0 ? tile : nil];
   if ([paths count] == 0 || (tile != nil && tile.kind == GWDockTileWorkspace)) {
     return NSDragOperationNone;
   }
@@ -1527,7 +1998,10 @@ static BOOL IsKeepable(NSString *path)
       @"name" : tile.name ?: @"",
       @"path" : tile.path ?: @"",
       @"running" : @(tile.running),
-      @"frame" : NSStringFromRect(frame)
+      @"frame" : NSStringFromRect(frame),
+      @"badge" : tile.indicators.badgeText ?: @"",
+      @"progress" : @(tile.indicators.progressVisible ? tile.indicators.progress : -2),
+      @"urgent" : @(tile.indicators.urgent)
     }];
   }
   return result;

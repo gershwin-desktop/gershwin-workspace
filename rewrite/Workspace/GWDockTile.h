@@ -9,6 +9,8 @@
 
 #import <AppKit/AppKit.h>
 
+@class GWDockIndicators;
+
 typedef NS_ENUM(NSInteger, GWDockTileKind) {
   GWDockTileWorkspace = 0,
   GWDockTileApplication,
@@ -63,6 +65,9 @@ CGFloat GWDockGrowthBefore(const CGFloat *restStarts, const CGFloat *lengths, NS
 /* The exit watch of pid; replaced when pid changes. */
 @property (nonatomic, strong) id processWatch;
 @property (nonatomic, strong) NSImage *image;
+/* What the application shows on its tile: count, progress, urgency
+ * (S-DOCK-057). */
+@property (nonatomic, readonly, strong) GWDockIndicators *indicators;
 
 /* Applies a launch event; answers whether the state changed. */
 - (BOOL)handleLaunchEvent:(GWLaunchEvent)event;

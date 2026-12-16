@@ -39,6 +39,10 @@ GWPlatform_OBJC_FILES = \
 GWPlatform_HEADER_FILES += GWShellPaths.h
 GWPlatform_OBJC_FILES += GWShellPaths.m
 
+# The Dock icon service: badges, progress and urgency of tiles (T-029).
+GWPlatform_HEADER_FILES += GWDockIcon.h
+GWPlatform_OBJC_FILES += GWDockIcon.m
+
 # X11 and the session bus are found with pkg-config where it knows them
 # (the BSDs keep X11 outside the default search paths).  Without X11 the
 # window server answers "none" everywhere (S-PLAT-801), and without the bus
