@@ -194,6 +194,14 @@ See section 4.
 6. **Linking:** GNUstep base, gui and back are LGPL, which a BSD
    application can link.  Optional dependencies (poppler-utils,
    libarchive, sqlite) have their licences checked in P0.
+7. **Public 10.4-10.6 API shapes may be reimplemented** (section 7.2): class,
+   function and constant names, signatures and documented semantics, taken
+   from the public reference documentation only.  No vendor code is
+   copied: no sample code, SDK header bodies or open-source releases,
+   unless the licence explicitly permits it and is compatible with
+   distributing the tree as BSD-2-Clause.  The source used for each
+   reimplemented API is cited in the header comment: the name of the
+   documentation page, never a copied text block.
 
 ## 4. Safety net before the rewrite (requirement a)
 
@@ -400,11 +408,13 @@ one platform layer; reuse our proven pieces.
    columns), `DesktopLayout` (icon layout plus desktop rules), and Dock
    tiles.  Shared cell drawing (icon plus name plate) reuses
    `FSNNamePlate*` and `FSNTextCell` drawing where whitelisted.
-4. **CommandRegistry:** each command is declared once with its id, title
-   (and alternate title), key equivalent, enabled predicate and action.
-   Menus, context menus, the toolbar and WTP all read the same table.  This
-   replaces the `validateMenuItem:` if-chain and per-window
-   `validateItem:`.
+4. **Commands through the responder chain** (see 7.2): each controller
+   implements the actions it owns and validates them with
+   `-validateUserInterfaceItem:`, as the 10.4-10.6 API intends.  A small
+   static table only describes the menus (title, alternate title, key
+   equivalent, action selector) for the menu bar, context menus, the
+   toolbar and WTP.  This replaces the central `validateMenuItem:` if-chain
+   and per-window `validateItem:`.
 5. **ViewerWindowController:** one class.  The spatial or browsing policy
    is an object (sidebar, toolbar, path bar, navigation history, window
    per folder).  It persists window state through the Metadata layer
@@ -455,6 +465,55 @@ stubs live only in the Platform layer.  Dropped features (decision 6) are
 not rebuilt.  The budget is tracked per area in CI with `cloc`,
 and an area over budget needs a review before it merges.
 
+### 7.2 Following the 10.4-10.6 public API where it helps
+
+The rewrite follows the structure and documented public API of the
+2005-2009 desktop (10.4 to 10.6) **where that makes the code smaller,
+clearer or more familiar**, never for its own sake.  Finder itself has no
+public architecture, so only its observable behaviour is the spec; what
+can be followed is the public API underneath it.
+
+Two kinds of reuse:
+
+- **Use the real class** where GNUstep already provides it and the perf
+  harness shows it holds up with 10k items.
+- **Reimplement the API shape inside this repository** where GNUstep has
+  nothing (it has no Core Services layer: no FSEvents, file operations,
+  UTIs, Disk Arbitration or Quick Look).  Same concepts, signatures and
+  semantics as the public documentation, in our own framework, so the code
+  reads like the familiar API and its documented behaviour is the test
+  oracle.
+
+| Area | Model API (10.4-10.6) | Use | Expected benefit | Risk / check |
+|---|---|---|---|---|
+| Window structure | `NSWindowController`, `NSViewController` (10.5) | real class | standard ownership and lifetimes for viewer windows, sidebar, path bar, status bar | low |
+| Command validation | responder chain, `NSUserInterfaceValidations` | real mechanism | no central if-chain; each controller owns its commands; the same path for menus, toolbar and keys | low |
+| List view | `NSOutlineView` with a data source | real class | disclosure, column sort, resize and keyboard handling come free; replaces most of `FSNListView` (5.5k lines) | GNUstep speed with 10k rows; Finder-like row look.  Spike in P6 |
+| Column view | `NSBrowser` with the 10.6 item-based delegate | real class | replaces the custom `FSNBrowser`, column and matrix classes (about 3.5k lines) | item-based delegate support in libs-gui; spike in P6 |
+| Icon view | `NSCollectionView` / `NSCollectionViewItem` ideas (10.5) | concepts only | items as lightweight controllers over a represented object; one layout object | GNUstep's class is too generic for free placement and name plates, so the icon layout stays ours, shaped after it |
+| Directory model | `NSFileManager` 10.5 API (`contentsOfDirectoryAtPath:error:`, `attributesOfItemAtPath:error:`, `moveItemAtPath:toPath:error:` with its delegate) | real class | less custom file-system code in FolderModel and Operations | check the error and delegate paths in GNUstep base |
+| Change events | `FSEvents` (10.5): stream, latency, coalescing, event ids, "must scan subdirs" flag | reimplemented shape (over inotify, kqueue and Win32 change notification) | one clean, documented contract replaces the fswatcher protocol; FolderModel subscribes once | event-id persistence is optional; start without it |
+| File operations | `FSFileOperation` (10.5): async copy and move, status dictionary (total and completed bytes and objects, throughput), stages, cancel | reimplemented shape (Objective-C) over our engine | the Operations engine gets a small documented interface; the progress UI only reads status dictionaries | low; the engine is mostly ours already |
+| Types | Uniform Type Identifiers (10.4): `UTTypeConformsTo`, tag conversion (extension, MIME), declarations in bundle Info.plists | reimplemented shape | one type system for kinds, icons, "open with" and Finder metadata; replaces scattered extension tables | needs a declaration set for common types (our own data) |
+| Application binding | Launch Services concepts: default handler per type and URL scheme, role, register application | reimplemented shape over the existing registry | `GWApplicationRegistry` and URL schemes fit one documented model | keep the freedesktop `.desktop` and mimeapps bridge |
+| Volumes | Disk Arbitration (10.4): session, disk description dictionary, mount, unmount and eject callbacks, approval callbacks | reimplemented shape over `gw-diskarb` | volume handling (desktop icons, sidebar, eject) talks to one documented interface | the BSDs and Windows back ends differ; the contract tests per OS decide |
+| Previews and thumbnails | Quick Look (10.5/10.6): `QLPreviewPanel` data source and delegate; generator plug-ins per UTI | reimplemented shape | Look Inside and the thumbnailer bundles share one plug-in model keyed by UTI | low |
+| Search | `NSMetadataQuery` (10.4) | real class if GNUstep base's is usable, otherwise its shape | the search UI and saved searches are independent of the index (GWMetadata stays as is) | GWMetadata stays outside the rewrite, so this is only the client side |
+| Aliases and bookmarks | Alias Manager records, 10.6 bookmark data | already ours (`FSNAlias`), keep | | |
+| Workspace services | `NSWorkspace` (`openFile:`, `selectFile:inFileViewerRootedAtPath:`, mount notifications) | real class, served by this app as GNUstep's workspace delegate | unchanged for other applications | low |
+
+**Naming of reimplemented APIs.** By default, reimplemented Core Services
+shapes keep the documented names and signatures in a separate framework
+(working name `GWCoreServices`).  Familiar names make the documentation
+the spec, and the framework could later move into libs-corebase.  Decision
+8 confirms this or picks prefixed names instead (for example
+`GWEventStream`).
+
+**Expected effect on the budget.** Using `NSOutlineView` and `NSBrowser`
+for real could take the core from 14k to about 10-11k lines.  The budget
+in 7.1 is not lowered until the P6 spikes prove the GNUstep classes at 10k
+items.  If they don't, the custom layouts of 7 stay.
+
 ## 8. Phases and exit criteria
 
 | Phase | Work | Exit criterion |
@@ -465,7 +524,7 @@ and an area over budget needs a review before it merges.
 | **P3 Harness** | WTP in the old app; `Tools/ab` runner; pixel diff; perf harness; corpus | `ab run smoke --app old` green in CI |
 | **P4 Contract tests** | tests for every card and every spec rule, against the old app | 4.4 gate met per area |
 | **P5 External quirks** | every quirk caused outside Workspace gets its isolated workaround design, its test and its bug report draft in `upstream.md` (in parallel with P4 and P6) | no external quirk without an ID, a test and a report draft |
-| **P6 Skeleton** | `rewrite/` build; Core (FolderModel, Selection, Commands, Settings, Platform); reused Metadata; WTP in the new app | contract smoke tests green on new |
+| **P6 Skeleton** | `rewrite/` build; Core (FolderModel, Selection, Commands, Settings, Platform); `GWCoreServices` shapes (events, file operations, UTIs) needed by the first areas; reused Metadata; WTP in the new app; spikes of `NSOutlineView` and `NSBrowser` at 10k items | contract smoke tests green on new; spike verdicts recorded in 7.2 |
 | **P7 Areas, in this order** | FolderModel/fswatcher, icon layout, list, columns, viewer window (browsing, then spatial), desktop, Dock, operations UI, Inspector and Get Info, search, Look Inside, network, cloud, ISO, preferences, services (FileManager1, DO) | each area at parity in `coverage.md`, within its perf and size budget |
 | **P8 Parity and soak** | the new app becomes the opt-in session default; dogfood for at least 4 weeks; fix the gaps | zero open parity failures; perf no worse |
 | **P9 Switch** | `rewrite/Workspace` becomes `Workspace/`; the old tree moves to `legacy/` for one release, then is removed | legacy removed; the licence of the whole repo is BSD-2-Clause |
@@ -540,6 +599,9 @@ allowed paths.  Spec writers never produce code.
    the path bar stays), and preferences no UI path reads (the audit lists
    them first).  **Kept:** Item Flow (optional build).
 7. **Platforms:** Linux, FreeBSD, OpenBSD **and Windows**.
+8. **Follow the 10.4-10.6 public API where helpful** (section 7.2, guardrail
+   3.7).  Open: reimplemented Core Services shapes keep their documented
+   names (default) or get a `GW` prefix.
 
 ## 11. Risks
 
