@@ -5,11 +5,13 @@
 
 /* The FileManager1 URIs and calls, the launcher entry signal and the
  * Distributed Objects registrations (S-PLAT-701 to S-PLAT-707).  The bus
- * tests run a private session bus and call it with the bus tools. */
+ * tests run a private session bus and call it with dbus-send, or the bus
+ * library where dbus-send cannot express an argument. */
 
 #import "GWServices.h"
 #import "Testing.h"
 #import <AppKit/NSApplication.h>
+#include <dbus/dbus.h>
 
 @interface Recorder : NSObject <GWFileManagerDelegate>
 @property (nonatomic, retain) NSMutableArray *calls;
@@ -84,6 +86,58 @@ static NSString *Call(NSString *address, NSString *tool, NSArray *arguments, int
     *status = [task terminationStatus];
   }
   return [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
+}
+
+/* One a{sv} entry of a launcher entry update. */
+static void AppendProperty(DBusMessageIter *array, const char *key, int type, const char *signature,
+                           const void *value)
+{
+  DBusMessageIter entry, variant;
+
+  dbus_message_iter_open_container(array, DBUS_TYPE_DICT_ENTRY, NULL, &entry);
+  dbus_message_iter_append_basic(&entry, DBUS_TYPE_STRING, &key);
+  dbus_message_iter_open_container(&entry, DBUS_TYPE_VARIANT, signature, &variant);
+  dbus_message_iter_append_basic(&variant, type, value);
+  dbus_message_iter_close_container(&entry, &variant);
+  dbus_message_iter_close_container(array, &entry);
+}
+
+/* Sends the launcher entry signal with the bus library itself: dbus-send
+ * cannot build its a{sv} argument. */
+static BOOL EmitLauncherEntry(NSString *address)
+{
+  DBusConnection *connection = dbus_connection_open_private([address UTF8String], NULL);
+  DBusMessage *message;
+  DBusMessageIter arguments, array;
+  const char *uri = "application://textedit.desktop";
+  dbus_int64_t count = 5;
+  dbus_bool_t visible = TRUE;
+  double progress = 0.25;
+  BOOL sent;
+
+  if (connection == NULL) {
+    return NO;
+  }
+  if (!dbus_bus_register(connection, NULL)) {
+    dbus_connection_close(connection);
+    dbus_connection_unref(connection);
+    return NO;
+  }
+  message = dbus_message_new_signal("/com/canonical/unity/launcherentry/1",
+                                    "com.canonical.Unity.LauncherEntry", "Update");
+  dbus_message_iter_init_append(message, &arguments);
+  dbus_message_iter_append_basic(&arguments, DBUS_TYPE_STRING, &uri);
+  dbus_message_iter_open_container(&arguments, DBUS_TYPE_ARRAY, "{sv}", &array);
+  AppendProperty(&array, "count", DBUS_TYPE_INT64, "x", &count);
+  AppendProperty(&array, "count-visible", DBUS_TYPE_BOOLEAN, "b", &visible);
+  AppendProperty(&array, "progress", DBUS_TYPE_DOUBLE, "d", &progress);
+  dbus_message_iter_close_container(&arguments, &array);
+  sent = dbus_connection_send(connection, message, NULL);
+  dbus_connection_flush(connection);
+  dbus_message_unref(message);
+  dbus_connection_close(connection);
+  dbus_connection_unref(connection);
+  return sent;
 }
 
 static NSTask *bus;
@@ -256,28 +310,19 @@ int main(void)
                      NSNotFound,
              "an unknown method gets the standard unknown-method error");
 
-        if ([[NSFileManager defaultManager] isExecutableFileAtPath:@"/usr/bin/gdbus"]) {
-          [[recorder calls] removeAllObjects];
-          Call(address, @"/usr/bin/gdbus",
-               @[
-                 @"emit", @"--session", @"--object-path", @"/com/canonical/unity/launcherentry/1",
-                 @"--signal", @"com.canonical.Unity.LauncherEntry.Update",
-                 @"'application://textedit.desktop'",
-                 @"{'count': <int64 5>, 'count-visible': <true>, 'progress': <0.25>}"
-               ],
-               &status);
-          RunUntil(2, ^BOOL {
-            return [[recorder calls] count] > 0;
-          });
-          {
-            NSArray *update = [[recorder calls] lastObject];
-            NSDictionary *properties = [update lastObject];
-            PASS([[update objectAtIndex:1] isEqual:@"application://textedit.desktop"] &&
-                     [[properties objectForKey:@"count"] intValue] == 5 &&
-                     [[properties objectForKey:@"count-visible"] boolValue] &&
-                     [[properties objectForKey:@"progress"] doubleValue] == 0.25,
-                 "a launcher entry update reaches the delegate with its properties");
-          }
+        [[recorder calls] removeAllObjects];
+        PASS(EmitLauncherEntry(address), "a launcher entry update is sent");
+        RunUntil(2, ^BOOL {
+          return [[recorder calls] count] > 0;
+        });
+        {
+          NSArray *update = [[recorder calls] lastObject];
+          NSDictionary *properties = [update lastObject];
+          PASS([[update objectAtIndex:1] isEqual:@"application://textedit.desktop"] &&
+                   [[properties objectForKey:@"count"] intValue] == 5 &&
+                   [[properties objectForKey:@"count-visible"] boolValue] &&
+                   [[properties objectForKey:@"progress"] doubleValue] == 0.25,
+               "a launcher entry update reaches the delegate with its properties");
         }
         [service unregister];
       }

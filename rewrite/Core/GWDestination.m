@@ -121,7 +121,7 @@ static BOOL IsNetworkType(NSString *type)
                                   @"afpfs", @"davfs", @"webdav", @"ceph", @"glusterfs", @"9p",
                                   @"fuse.sshfs", @"sshfs", @"fusefs.sshfs", @"fuse.rclone",
                                   @"fuse.davfs2", @"fuse.afpfs", @"fuse.glusterfs",
-                                  @"fuse.curlftpfs", nil];
+                                  @"fuse.curlftpfs", @"fuse.smbnetfs", @"fusefs.smbnetfs", nil];
   }
   return [types containsObject:type];
 }

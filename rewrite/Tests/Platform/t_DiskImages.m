@@ -16,14 +16,14 @@ static NSArray *table;
 
 static GWDiskImageAttacher *Attacher(NSString *folder, NSArray *installed)
 {
-  GWDiskImageAttacher *attacher =
-      [[[GWDiskImageAttacher alloc] initWithSystem:GWSystemLinux] autorelease];
+  GWDiskImageAttacher *attacher = [[[GWDiskImageAttacher alloc] init] autorelease];
   attacher.mountFolder = folder;
   attacher.retries = 1;
   attacher.retryDelay = 0.01;
   attacher.toolLocator = ^NSString *(NSString *name) {
-    return [installed containsObject:name] ? [@"/usr/bin" stringByAppendingPathComponent:name]
-                                           : nil;
+    return installed == nil || [installed containsObject:name]
+               ? [@"/usr/bin" stringByAppendingPathComponent:name]
+               : nil;
   };
   attacher.runner = ^int(NSString *tool, NSArray *arguments, NSString **output) {
     [ran addObject:[tool lastPathComponent]];
@@ -53,44 +53,48 @@ int main(void)
   PASS(GWIsAttachableImagePath(@"/a/Disc.ISO") && GWIsAttachableImagePath(@"/a/b.dmg") &&
            !GWIsAttachableImagePath(@"/a/b.txt"),
        "disk images are known by their extension")
-  GWDiskImageAttacher *attacher = Attacher(folder, @[ @"fuseiso", @"udisksctl" ]);
+  /* Every tool installed. */
+  GWDiskImageAttacher *attacher = Attacher(folder, nil);
   NSArray *commands = [attacher commandsForImage:@"/x/Disc.iso" mountPoint:@"/m/Disc"];
+  PASS([commands isEqual:(@[ @[ @"/usr/bin/fuseiso", @"/x/Disc.iso", @"/m/Disc" ] ])],
+       "only the FUSE program, no disk service, whatever else is installed (PLAN 7)")
+  commands = [Attacher(folder, @[ @"darling-dmg", @"apfs-fuse" ]) commandsForImage:@"/x/Disk.dmg"
+                                                                        mountPoint:@"/m/Disk"];
   PASS([commands count] == 2 &&
-           [[[commands objectAtIndex:0] firstObject] isEqual:@"/usr/bin/fuseiso"] &&
-           [[[commands objectAtIndex:1] firstObject] isEqual:@"/usr/bin/udisksctl"],
-       "the FUSE program goes first, then the disk service")
+           [[[commands objectAtIndex:0] firstObject] isEqual:@"/usr/bin/darling-dmg"] &&
+           [[[commands objectAtIndex:1] firstObject] isEqual:@"/usr/bin/apfs-fuse"],
+       "the tools of a kind are tried in order")
   PASS([[Attacher(folder, @[]) commandsForImage:@"/x/Disc.iso" mountPoint:@"/m"] count] == 0,
        "only installed tools are tried")
   END_SET("S-PLAT-609 which images and tools")
 
   START_SET("S-PLAT-609 attaching")
   NSString *message = nil;
-  /* The FUSE program fails, the disk service maps the image and mounts
-   * its partition. */
-  [answers setObject:@[ @1, @"fuseiso: bad image" ] forKey:@"fuseiso"];
-  [answers setObject:@[ @0, @"Mapped file /x/Disc.iso as /dev/loop7." ] forKey:@"udisksctl"];
-  table = @[ [[[GWMountEntry alloc] initWithMountPoint:@"/run/media/u/DISC"
-                                                device:@"/dev/loop7p1"
-                                        fileSystemType:@"iso9660"
+  /* The first program fails, the second mounts the image. */
+  NSString *point = [folder stringByAppendingPathComponent:@"Disk"];
+  [answers setObject:@[ @1, @"darling-dmg: bad image" ] forKey:@"darling-dmg"];
+  [answers setObject:@[ @0, @"" ] forKey:@"apfs-fuse"];
+  table = @[ [[[GWMountEntry alloc] initWithMountPoint:point
+                                                device:@"apfs-fuse"
+                                        fileSystemType:@"fuse.apfs-fuse"
                                                options:@"ro"] autorelease] ];
-  GWDiskImageAttacher *attacher = Attacher(folder, @[ @"fuseiso", @"udisksctl" ]);
-  NSString *mounted = [attacher attachImage:@"/x/Disc.iso" error:&message];
-  PASS([mounted isEqual:@"/run/media/u/DISC"], "a later tool succeeds after a quiet failure")
-  PASS([ran isEqual:(@[ @"fuseiso", @"udisksctl" ])], "the tools are tried in turn")
-  PASS(![[NSFileManager defaultManager]
-           fileExistsAtPath:[folder stringByAppendingPathComponent:@"Disc"]],
-       "the empty folder of the failed FUSE mount is removed")
+  GWDiskImageAttacher *attacher = Attacher(folder, @[ @"darling-dmg", @"apfs-fuse" ]);
+  NSString *mounted = [attacher attachImage:@"/x/Disk.dmg" error:&message];
+  PASS([mounted isEqual:point], "a later tool succeeds after a quiet failure")
+  PASS([ran isEqual:(@[ @"darling-dmg", @"apfs-fuse" ])], "the tools are tried in turn")
 
   [ran removeAllObjects];
-  [answers setObject:@[ @1, @"udisksctl: not authorized" ] forKey:@"udisksctl"];
+  [answers setObject:@[ @1, @"apfs-fuse: not an APFS volume" ] forKey:@"apfs-fuse"];
   table = @[];
-  mounted = [attacher attachImage:@"/x/Disc.iso" error:&message];
+  mounted = [attacher attachImage:@"/x/Disk.dmg" error:&message];
   PASS(mounted == nil && [message rangeOfString:@"bad image"].location != NSNotFound &&
-           [message rangeOfString:@"not authorized"].location != NSNotFound,
+           [message rangeOfString:@"not an APFS volume"].location != NSNotFound,
        "when every tool failed one combined reason is given")
+  PASS(![[NSFileManager defaultManager] fileExistsAtPath:point],
+       "the empty folder of a failed mount is removed")
 
   /* Contents that appear without a table entry count as a mount. */
-  [answers setObject:@[ @0, @"" ] forKey:@"fuseiso"];
+  attacher = Attacher(folder, @[ @"fuseiso" ]);
   attacher.runner = ^int(NSString *tool, NSArray *arguments, NSString **output) {
     NSString *point = [arguments lastObject];
     [@"x" writeToFile:[point stringByAppendingPathComponent:@"README"]

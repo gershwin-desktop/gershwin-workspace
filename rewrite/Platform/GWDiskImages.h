@@ -19,8 +19,6 @@ BOOL GWIsAttachableImagePath(NSString *path);
 
 @interface GWDiskImageAttacher : NSObject
 
-- (instancetype)initWithSystem:(GWSystem)system;
-
 /* As GWVolumes: tools are run, found and the table read through these. */
 @property (nonatomic, copy) GWCommandRunner runner;
 @property (nonatomic, copy) NSString * (^toolLocator)(NSString *name);

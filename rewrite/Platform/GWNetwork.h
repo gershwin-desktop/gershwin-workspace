@@ -147,17 +147,39 @@ typedef NS_ENUM(NSInteger, GWMountResult) {
   GWMountFailed
 };
 
-/* S-NET-301 to S-NET-307, S-NET-401, S-NET-402. */
+/* A tool that keeps running while it serves a mount, as smbnetfs does in
+ * the foreground: the process is the mount (S-NET-308).  NSTask is one. */
+@protocol GWNetworkProcess <NSObject>
+- (BOOL)isRunning;
+- (void)terminate;
+- (void)waitUntilExit;
+@end
+
+/* Starts tool without a shell, environment its whole environment, its
+ * output (standard output and error) in outputFile.  Answers the process,
+ * nil when it could not start. */
+typedef id<GWNetworkProcess> (^GWNetworkStarter)(NSString *tool, NSArray *arguments,
+                                                 NSDictionary *environment, NSString *outputFile);
+
+/* S-NET-301 to S-NET-308, S-NET-401, S-NET-402. */
 @interface GWNetworkMounter : NSObject
 - (instancetype)initWithSystem:(GWSystem)system;
 @property (nonatomic, copy) GWNetworkRunner runner;
+@property (nonatomic, copy) GWNetworkStarter starter;
 /* Defaults to the system's own directories. */
 @property (nonatomic, copy) NSString * (^toolLocator)(NSString *name);
 @property (nonatomic, copy) NSArray * (^tableReader)(void);
-/* Where sshfs mounts go (S-NET-302). */
+/* Whether a mount is up at path: its device differs from its parent's. */
+@property (nonatomic, copy) BOOL (^mountProbe)(NSString *path);
+/* Where mounts go (S-NET-302). */
 @property (nonatomic, copy) NSString *mountFolder;
+/* Where the private smbnetfs configuration of each mount goes, a folder
+ * named as its mount folder (S-NET-308). */
+@property (nonatomic, copy) NSString *configurationFolder;
 /* The application's known hosts file (S-NET-401). */
 @property (nonatomic, copy) NSString *knownHostsFile;
+/* How long a mount may take to come up: 60 s (S-NET-307). */
+@property (nonatomic) NSTimeInterval mountDeadline;
 
 /* Mounts address and answers the folder to open in mountPoint.  user and
  * password are nil on the first attempt (S-NET-401, S-NET-402); guest asks
@@ -179,7 +201,12 @@ typedef NS_ENUM(NSInteger, GWMountResult) {
 - (NSArray *)sshfsArgumentsFor:(GWServerAddress *)address
                     mountPoint:(NSString *)mountPoint
                   withPassword:(BOOL)password;
-- (NSString *)gioURLFor:(GWServerAddress *)address user:(NSString *)user;
+/* S-NET-308: the smbnetfs configuration for user (nil or empty: the
+ * guest), nil with the reason in message when a value cannot be passed. */
+- (NSString *)smbnetfsConfigurationFor:(GWServerAddress *)address
+                                  user:(NSString *)user
+                              password:(NSString *)password
+                                 error:(NSString **)message;
 /* S-NET-304: the mount table entry of an sshfs mount of address. */
 - (GWMountEntry *)existingMountOf:(GWServerAddress *)address;
 /* S-NET-302: a free folder for address under mountFolder (not made). */

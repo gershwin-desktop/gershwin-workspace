@@ -77,6 +77,134 @@ static GWNetworkMounter *Mounter(GWSystem system, NSString *root, NSArray *table
   return mounter;
 }
 
+/* smbnetfs in the foreground: running until it is ended, or until the
+ * test ends it as an unmount by another tool would. */
+@interface FakeProcess : NSObject <GWNetworkProcess> {
+  NSCondition *_ended;
+  BOOL _running;
+}
+@property (nonatomic) BOOL terminated;
+- (instancetype)initRunning:(BOOL)running;
+@end
+
+@implementation FakeProcess
+- (instancetype)initRunning:(BOOL)running
+{
+  self = [super init];
+  if (self != nil) {
+    _ended = [[NSCondition alloc] init];
+    _running = running;
+  }
+  return self;
+}
+- (void)dealloc
+{
+  [_ended release];
+  [super dealloc];
+}
+- (BOOL)isRunning
+{
+  BOOL running;
+  [_ended lock];
+  running = _running;
+  [_ended unlock];
+  return running;
+}
+- (void)end
+{
+  [_ended lock];
+  _running = NO;
+  [_ended broadcast];
+  [_ended unlock];
+}
+- (void)terminate
+{
+  self.terminated = YES;
+  [self end];
+}
+- (void)waitUntilExit
+{
+  [_ended lock];
+  while (_running) {
+    [_ended wait];
+  }
+  [_ended unlock];
+}
+@end
+
+/* What the injected starter was given, and what it found in the private
+ * folder when smbnetfs would have read it. */
+static NSArray *started;
+static NSDictionary *startedEnvironment;
+static NSString *startedConfiguration;
+static NSString *startedSMBConf;
+static NSUInteger startedModes[3]; /* the folder, .smb, smbnetfs.conf */
+static FakeProcess *process;
+static BOOL processRuns;         /* NO: it ends at once */
+static NSString *processSays;    /* written to its output */
+static NSUInteger probesUntilUp; /* 0: never up */
+static NSUInteger probes;
+
+static NSUInteger Mode(NSString *path)
+{
+  return [[[[NSFileManager defaultManager] attributesOfItemAtPath:path error:NULL]
+      objectForKey:NSFilePosixPermissions] unsignedIntegerValue];
+}
+
+static void FakeSMB(GWNetworkMounter *mounter)
+{
+  mounter.starter = [[^id<GWNetworkProcess>(NSString *tool, NSArray *arguments,
+                                            NSDictionary *environment, NSString *outputFile) {
+    NSString *home = [environment objectForKey:@"HOME"];
+    NSString *smb = [home stringByAppendingPathComponent:@".smb"];
+    [started release];
+    started = [[@[ [tool lastPathComponent] ] arrayByAddingObjectsFromArray:arguments] retain];
+    [startedEnvironment release];
+    startedEnvironment = [environment copy];
+    [startedConfiguration release];
+    startedConfiguration = [[NSString alloc]
+        initWithContentsOfFile:[smb stringByAppendingPathComponent:@"smbnetfs.conf"]
+                      encoding:NSUTF8StringEncoding
+                         error:NULL];
+    [startedSMBConf release];
+    startedSMBConf =
+        [[NSString alloc] initWithContentsOfFile:[smb stringByAppendingPathComponent:@"smb.conf"]
+                                        encoding:NSUTF8StringEncoding
+                                           error:NULL];
+    startedModes[0] = Mode(home);
+    startedModes[1] = Mode(smb);
+    startedModes[2] = Mode([smb stringByAppendingPathComponent:@"smbnetfs.conf"]);
+    [processSays writeToFile:outputFile atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    [process release];
+    process = [[FakeProcess alloc] initRunning:processRuns];
+    return process;
+  } copy] autorelease];
+  mounter.mountProbe = [[^BOOL(NSString *path) {
+    probes++;
+    return probesUntilUp > 0 && probes >= probesUntilUp;
+  } copy] autorelease];
+  mounter.configurationFolder = [[mounter.mountFolder stringByDeletingLastPathComponent]
+      stringByAppendingPathComponent:@"SMB"];
+}
+
+static void ResetSMB(NSUInteger upAfter, BOOL runs, NSString *says)
+{
+  [commands removeAllObjects];
+  [inputs removeAllObjects];
+  [answers removeAllObjects];
+  [started release];
+  started = nil;
+  probes = 0;
+  probesUntilUp = upAfter;
+  processRuns = runs;
+  processSays = says;
+}
+
+static BOOL Gone(NSString *path)
+{
+  return ![[NSFileManager defaultManager] fileExistsAtPath:path];
+}
+
 int main(void)
 {
   @autoreleasepool {
@@ -261,9 +389,6 @@ int main(void)
     PASS([joined hasPrefix:@"10.0.0.7:"] &&
              [joined rangeOfString:@"HostKeyAlias=pi.local"].location != NSNotFound,
          "the BSDs get the address of a .local host, the key stays the name's (S-NET-303)");
-    PASS([[mounter gioURLFor:[GWServerAddress addressWithString:@"smb://nas/Music" error:NULL]
-                        user:@"ada"] isEqual:@"smb://ada@nas/Music"],
-         "gio gets the URL with the user");
 
     [commands removeAllObjects];
     Answer(@"sshfs",
@@ -323,31 +448,6 @@ int main(void)
          "a dead mount is unmounted first, then mounted again");
     [files removeItemAtPath:[again mountPointFor:sftp] error:NULL];
 
-    GWServerAddress *smb = [GWServerAddress addressWithString:@"smb://nas/Music" error:NULL];
-    [commands removeAllObjects];
-    Answer(@"gio", @[
-      @[ @0, @"" ],
-      @[ @0, @"name: Music\nlocal path: /run/user/1000/gvfs/smb-share:server=nas,share=music\n" ]
-    ]);
-    result = [mounter mount:smb user:nil password:nil guest:NO mountPoint:&mounted error:&error];
-    PASS(result == GWMountDone &&
-             [mounted isEqual:@"/run/user/1000/gvfs/smb-share:server=nas,share=music"],
-         "an SMB share mounts with gio and is found with gio info (S-NET-301)");
-    PASS([Joined(0) isEqual:@"gio mount -a smb://nas/Music"] &&
-             [Joined(1) isEqual:@"gio info smb://nas/Music"],
-         "the first SMB attempt is anonymous");
-    [commands removeAllObjects];
-    Answer(@"gio", @[ @[ @2, @"gio: smb://nas/Music: Permission denied" ] ]);
-    PASS([mounter mount:smb user:nil password:nil guest:NO mountPoint:&mounted
-                  error:&error] == GWMountNeedsPassword,
-         "a refused guest login asks for credentials");
-    [commands removeAllObjects];
-    [inputs removeAllObjects];
-    Answer(@"gio", @[ @[ @0, @"" ], @[ @0, @"local path: /g/music\n" ] ]);
-    [mounter mount:smb user:@"ada" password:@"pw" guest:NO mountPoint:&mounted error:&error];
-    PASS([Joined(0) isEqual:@"gio mount smb://ada@nas/Music"] &&
-             [[inputs firstObject] isEqual:@"ada\n\npw\n"],
-         "user and password go to gio's prompts on standard input");
     GWServerAddress *bare = [GWServerAddress addressWithString:@"smb://nas" error:NULL];
     PASS([mounter mount:bare user:nil password:nil guest:NO mountPoint:&mounted
                   error:&error] == GWMountNeedsShare,
@@ -356,15 +456,6 @@ int main(void)
            @[ @[ @0, @"Disk|Music|\nDisk|Photos|family\nIPC|IPC$|IPC Service\nDisk|print$|\n" ] ]);
     PASS([[mounter sharesOfServer:bare] isEqual:(@[ @"Music", @"Photos" ])],
          "the share list keeps disk shares, not the hidden ones");
-    GWNetworkMounter *noGio = Mounter(GWSystemOpenBSD, root, @[]);
-    noGio.toolLocator = [[^NSString *(NSString *name) {
-      return (NSString *)nil;
-    } copy] autorelease];
-    error = nil;
-    PASS([noGio mount:smb user:nil password:nil guest:NO mountPoint:&mounted
-                  error:&error] == GWMountFailed &&
-             [error rangeOfString:@"gio"].location != NSNotFound,
-         "without gvfs the message names the missing program");
     END_SET("S-NET-301 to S-NET-304, S-NET-401 mounting")
 
     START_SET("S-NET-305 unmounting")
@@ -381,14 +472,183 @@ int main(void)
              [Joined(0) isEqual:[@"fusermount3 -u " stringByAppendingString:made]],
          "an sshfs share is unmounted as the user");
     PASS(![files fileExistsAtPath:made], "the empty mount folder is removed");
-    [commands removeAllObjects];
-    Answer(@"gio", @[ @[ @0, @"" ] ]);
-    PASS([unmounter unmountPath:@"/run/user/1000/gvfs/smb-share:server=nas,share=music"
-                          error:&error] &&
-             [Joined(0)
-                 isEqual:@"gio mount -u /run/user/1000/gvfs/smb-share:server=nas,share=music"],
-         "a gvfs share is unmounted with gio");
     END_SET("S-NET-305 unmounting")
+
+    START_SET("S-NET-308, S-NET-402 SMB through smbnetfs")
+    GWNetworkMounter *smbMounter = Mounter(GWSystemLinux, root, @[]);
+    NSString *mounted = nil;
+    GWMountResult result;
+    FakeSMB(smbMounter);
+    GWServerAddress *smb = [GWServerAddress addressWithString:@"smb://nas/Music" error:NULL];
+    NSString *configuration = [smbMounter smbnetfsConfigurationFor:smb
+                                                              user:nil
+                                                          password:nil
+                                                             error:NULL];
+    NSArray *lines = [configuration componentsSeparatedByString:@"\n"];
+    PASS([lines containsObject:@"smbnetfs_debug 0"] &&
+             [lines containsObject:@"smb_debug_level 0"] &&
+             [lines containsObject:@"smb_timeout 8000"] &&
+             [lines containsObject:@"show_$_shares \"false\""],
+         "no debug output, an 8 s timeout and hidden $ shares");
+    PASS([lines containsObject:@"use_libsecret \"false\""],
+         "no desktop keyring is asked for passwords (S-NET-402)");
+    PASS([lines containsObject:@"auth \"nas\" \"guest\" \"\""] &&
+             [lines containsObject:@"host \"nas\" visible=true"],
+         "without a user name the guest, and one host line for the server");
+    configuration = [smbMounter smbnetfsConfigurationFor:smb
+                                                    user:@"HOME\\ada"
+                                                password:@"se cret"
+                                                   error:NULL];
+    PASS([[configuration componentsSeparatedByString:@"\n"]
+             containsObject:@"auth \"nas\" \"HOME/ada\" \"se cret\""],
+         "DOMAIN\\user is passed as DOMAIN/user, with the password");
+    error = nil;
+    PASS([smbMounter smbnetfsConfigurationFor:smb user:@"ada" password:@"a\"b"
+                                        error:&error] == nil &&
+             [error isEqual:@"The user name or password contains a character that cannot be "
+                            @"passed to smbnetfs."],
+         "a double quote is refused, not escaped");
+    PASS([smbMounter smbnetfsConfigurationFor:smb user:@"a\nb" password:@"" error:NULL] == nil &&
+             [smbMounter smbnetfsConfigurationFor:smb user:@"ada" password:@"a\rb"
+                                            error:NULL] == nil,
+         "so is a line break");
+    GWServerAddress *found =
+        [GWServerAddress addressWithService:Service(@"NAS", @"nas.local", @"10.0.0.9",
+                                                    GWNetworkProtocolSMB, GWNetworkSourceMDNS)];
+    PASS([[[smbMounter smbnetfsConfigurationFor:found user:nil password:nil
+                                          error:NULL] componentsSeparatedByString:@"\n"]
+             containsObject:@"host \"10.0.0.9\" visible=true"],
+         "a found server is named by its address (S-NET-303)");
+
+    NSString *smbPoint = [smbMounter mountPointFor:smb];
+    NSString *private = [smbMounter.configurationFolder
+        stringByAppendingPathComponent:[smbPoint lastPathComponent]];
+    ResetSMB(3, YES, @"");
+    error = nil;
+    result = [smbMounter mount:smb
+                          user:@"ada"
+                      password:@"pw"
+                         guest:NO
+                    mountPoint:&mounted
+                         error:&error];
+    PASS(result == GWMountDone &&
+             [mounted isEqual:[smbPoint stringByAppendingPathComponent:@"nas/Music"]],
+         "the share opens as MOUNTPOINT/SERVER/SHARE");
+    PASS([started isEqual:(@[ @"smbnetfs", @"-f", smbPoint ])],
+         "smbnetfs runs in the foreground on the mount folder (S-NET-301)");
+    PASS([[startedEnvironment objectForKey:@"HOME"] isEqual:private],
+         "its home is the private folder of this mount");
+    PASS(startedModes[0] == 0700 && startedModes[1] == 0700 && startedModes[2] == 0600,
+         "the private folder is 0700, the configuration 0600");
+    PASS([startedSMBConf isEqual:@""], "an empty smb.conf is given");
+    PASS([startedConfiguration rangeOfString:@"auth \"nas\" \"ada\" \"pw\""].location !=
+                 NSNotFound &&
+             [[started componentsJoinedByString:@" "] rangeOfString:@"pw"].location == NSNotFound,
+         "the password is in the configuration, never on the command line (S-NET-402)");
+    NSString *listing =
+        [@"ls " stringByAppendingString:[smbPoint stringByAppendingPathComponent:@"nas"]];
+    PASS(probes == 3 && [Joined(0) isEqual:listing],
+         "the mount is waited for, then the server's folder is listed once");
+    FakeProcess *serving = [[process retain] autorelease];
+    PASS([smbMounter unmountPath:smbPoint error:&error] && serving.terminated,
+         "unmounting ends the process (S-NET-305)");
+    PASS(Gone(private) && Gone(smbPoint), "and removes the private and the mount folder");
+
+    ResetSMB(1, YES, @"");
+    [smbMounter mount:smb user:nil password:nil guest:NO mountPoint:&mounted error:&error];
+    serving = [[process retain] autorelease];
+    [serving end];
+    {
+      NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:5];
+      while (!Gone(private) && [limit timeIntervalSinceNow] > 0) {
+        usleep(20000);
+      }
+    }
+    PASS(Gone(private) && Gone(smbPoint),
+         "a mount ended by another tool still loses its private folder");
+
+    ResetSMB(1, YES, @"");
+    Answer(@"ls", @[ @[ @2, @"ls: cannot open directory: Permission denied" ] ]);
+    result = [smbMounter mount:smb user:nil password:nil guest:NO mountPoint:&mounted error:&error];
+    PASS(result == GWMountNeedsPassword &&
+             [startedConfiguration rangeOfString:@"\"guest\""].location != NSNotFound,
+         "the guest is tried first; refused, credentials are asked for");
+    PASS(process.terminated && Gone(private) && Gone(smbPoint),
+         "the failed attempt ends the tool and leaves nothing behind (S-NET-502)");
+
+    ResetSMB(1, YES, @"");
+    Answer(@"ls", @[ @[ @2, @"Permission denied" ] ]);
+    error = nil;
+    result = [smbMounter mount:smb
+                          user:@"ada"
+                      password:@"bad"
+                         guest:NO
+                    mountPoint:&mounted
+                         error:&error];
+    PASS(result == GWMountFailed &&
+             [error isEqual:@"Could not connect to nas.  Check the user name and password."] &&
+             Gone(private) && Gone(smbPoint),
+         "refused credentials fail the attempt with the message");
+
+    ResetSMB(0, NO, @"fuse: device not found, try 'modprobe fuse' first\n");
+    error = nil;
+    result = [smbMounter mount:smb
+                          user:nil
+                      password:nil
+                         guest:YES
+                    mountPoint:&mounted
+                         error:&error];
+    PASS(result == GWMountFailed &&
+             [error rangeOfString:@"device not found"].location != NSNotFound && Gone(private) &&
+             Gone(smbPoint),
+         "a tool that ends before the mount fails with its first error line");
+
+    ResetSMB(0, YES, @"");
+    smbMounter.mountDeadline = 0.6;
+    error = nil;
+    result = [smbMounter mount:smb
+                          user:nil
+                      password:nil
+                         guest:YES
+                    mountPoint:&mounted
+                         error:&error];
+    PASS(result == GWMountFailed &&
+             [error rangeOfString:@"did not answer"].location != NSNotFound && process.terminated &&
+             Gone(private) && Gone(smbPoint),
+         "a mount that does not come up in time is ended (S-NET-307)");
+
+    [files createDirectoryAtPath:[smbMounter.configurationFolder
+                                     stringByAppendingPathComponent:@"Left over"]
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+    ResetSMB(1, YES, @"");
+    [smbMounter mount:smb user:nil password:nil guest:YES mountPoint:&mounted error:&error];
+    PASS(Gone([smbMounter.configurationFolder stringByAppendingPathComponent:@"Left over"]),
+         "a private folder of a mount that is gone is removed");
+    [smbMounter unmountPath:smbPoint error:NULL];
+
+    GWNetworkMounter *noTool = Mounter(GWSystemOpenBSD, root, @[]);
+    noTool.toolLocator = [[^NSString *(NSString *name) {
+      return (NSString *)nil;
+    } copy] autorelease];
+    error = nil;
+    PASS([noTool mount:smb user:nil password:nil guest:NO mountPoint:&mounted
+                  error:&error] == GWMountFailed &&
+             [error isEqual:@"smbnetfs is needed to connect to SMB servers, and it is not "
+                            @"installed."],
+         "without smbnetfs the message names it (S-NET-301)");
+    ResetSMB(1, YES, @"");
+    error = nil;
+    PASS([smbMounter mount:[GWServerAddress addressWithString:@"davs://cloud/files" error:NULL]
+                      user:nil
+                  password:nil
+                     guest:NO
+                mountPoint:&mounted
+                     error:&error] == GWMountFailed &&
+             [error length] > 0 && started == nil && [commands count] == 0,
+         "WebDAV servers are not mounted");
+    END_SET("S-NET-308, S-NET-402 SMB through smbnetfs")
 
     START_SET("S-NET-003 the reused probes")
     PASS([[NBNSProbe firstLevelEncodedName:@"*"

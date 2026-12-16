@@ -60,15 +60,12 @@ static NSString *FindTool(NSString *name)
   return nil;
 }
 
-@implementation GWDiskImageAttacher {
-  GWSystem _system;
-}
+@implementation GWDiskImageAttacher
 
-- (instancetype)initWithSystem:(GWSystem)system
+- (instancetype)init
 {
   self = [super init];
   if (self != nil) {
-    _system = system;
     _runner = ^int(NSString *tool, NSArray *arguments, NSString **output) {
       return RunTool(tool, arguments, output);
     };
@@ -89,8 +86,8 @@ static NSString *FindTool(NSString *name)
   return self;
 }
 
-/* The FUSE programs serve one kind of image each; the disk service maps
- * any image to a loop device and mounts what it finds on it. */
+/* The FUSE programs serve one kind of image each and run as the user, so
+ * no disk service is asked to map images (PLAN section 7). */
 - (NSArray *)commandsForImage:(NSString *)image mountPoint:(NSString *)mountPoint
 {
   NSString *extension = [[image pathExtension] lowercaseString];
@@ -109,13 +106,6 @@ static NSString *FindTool(NSString *name)
     NSString *tool = _toolLocator(name);
     if (tool != nil) {
       [commands addObject:@[ tool, image, mountPoint ]];
-    }
-  }
-  if (_system == GWSystemLinux && ![extension isEqualToString:@"dmg"]) {
-    NSString *udisks = _toolLocator(@"udisksctl");
-    if (udisks != nil) {
-      [commands
-          addObject:@[ udisks, @"loop-setup", @"--no-user-interaction", @"-r", @"-f", image ]];
     }
   }
   return commands;
@@ -152,41 +142,21 @@ static NSString *FindTool(NSString *name)
   return NO;
 }
 
-/* The loop device the disk service names in "Mapped file X as /dev/loop7." */
-static NSString *LoopDevice(NSString *output)
-{
-  NSRange as = [output rangeOfString:@" as /dev/" options:NSBackwardsSearch];
-  if (as.location == NSNotFound) {
-    return nil;
-  }
-  NSString *rest = [output substringFromIndex:as.location + 4];
-  NSCharacterSet *end = [NSCharacterSet characterSetWithCharactersInString:@". \n"];
-  NSRange stop = [rest rangeOfCharacterFromSet:end];
-  return stop.location == NSNotFound ? rest : [rest substringToIndex:stop.location];
-}
-
-/* Waits until the mount shows: for a FUSE tool its folder, for the disk
- * service any partition of its loop device.  Contents that appear count
+/* Waits until the mount shows in the table.  Contents that appear count
  * as a mount too. */
-- (NSString *)waitForMountOf:(NSString *)mountPoint device:(NSString *)device
+- (BOOL)waitForMountOf:(NSString *)mountPoint
 {
   for (NSUInteger attempt = 0; attempt <= _retries; attempt++) {
-    for (GWMountEntry *entry in _tableReader()) {
-      if (device != nil ? [[entry device] hasPrefix:device]
-                        : [[entry mountPoint] isEqualToString:mountPoint]) {
-        return [entry mountPoint];
-      }
-    }
-    if (device == nil &&
+    if ([self isMounted:mountPoint] ||
         [[[NSFileManager defaultManager] contentsOfDirectoryAtPath:mountPoint
                                                              error:NULL] count] > 0) {
-      return mountPoint;
+      return YES;
     }
     if (attempt < _retries) {
       [NSThread sleepForTimeInterval:_retryDelay];
     }
   }
-  return nil;
+  return NO;
 }
 
 - (NSString *)attachImage:(NSString *)image error:(NSString **)message
@@ -203,21 +173,13 @@ static NSString *LoopDevice(NSString *output)
   for (NSArray *command in commands) {
     NSString *tool = [command firstObject];
     NSArray *arguments = [command subarrayWithRange:NSMakeRange(1, [command count] - 1)];
-    BOOL fuse = [arguments containsObject:mountPoint];
-    if (fuse) {
-      [[NSFileManager defaultManager] createDirectoryAtPath:mountPoint
-                                withIntermediateDirectories:YES
-                                                 attributes:nil
-                                                      error:NULL];
-    }
+    [[NSFileManager defaultManager] createDirectoryAtPath:mountPoint
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
     NSString *output = nil;
-    int status = _runner(tool, arguments, &output);
-    NSString *mounted = nil;
-    if (status == 0) {
-      mounted = [self waitForMountOf:mountPoint device:fuse ? nil : LoopDevice(output)];
-    }
-    if (mounted != nil) {
-      return mounted;
+    if (_runner(tool, arguments, &output) == 0 && [self waitForMountOf:mountPoint]) {
+      return mountPoint;
     }
     /* Quiet until every tool has failed. */
     NSString *reason =
@@ -225,10 +187,8 @@ static NSString *LoopDevice(NSString *output)
     [reasons addObject:[NSString
                            stringWithFormat:@"%@: %@", [tool lastPathComponent],
                                             [reason length] > 0 ? reason : @"nothing was mounted"]];
-    if (fuse) {
-      /* The folder goes only when empty: never a mount's contents. */
-      rmdir([mountPoint fileSystemRepresentation]);
-    }
+    /* The folder goes only when empty: never a mount's contents. */
+    rmdir([mountPoint fileSystemRepresentation]);
   }
   if (message != NULL) {
     *message = [reasons componentsJoinedByString:@"\n"];

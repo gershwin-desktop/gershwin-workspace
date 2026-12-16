@@ -3,17 +3,21 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* Mounting and unmounting shares (S-NET-301 to S-NET-307, S-NET-401,
- * S-NET-402), written from the sshfs(1), ssh_config(5), gio(1) and
- * smbclient(1) manuals.  Every tool runs without a shell, with a deadline,
- * through the injectable runner. */
+/* Mounting and unmounting shares (S-NET-301 to S-NET-308, S-NET-401,
+ * S-NET-402), written from the sshfs(1), ssh_config(5), smbnetfs(1),
+ * smbnetfs's sample configuration and smbclient(1).  Every tool runs
+ * without a shell, through the injectable runner with a deadline, or the
+ * injectable starter for smbnetfs, whose process is the mount. */
 
 #import "GWNetwork.h"
 
 #include <signal.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static const NSTimeInterval MountDeadline = 60;
+/* How often an smbnetfs mount is looked for while it comes up (S-NET-308). */
+static const NSTimeInterval MountPollInterval = 0.25;
 static const NSTimeInterval ListDeadline = 10;
 static const NSTimeInterval AliveDeadline = 3;
 
@@ -94,6 +98,50 @@ static NSString *SystemTool(NSString *name)
   return nil;
 }
 
+/* The protocol only names what NSTask already does. */
+@interface NSTask (GWNetworkProcess) <GWNetworkProcess>
+@end
+
+@implementation NSTask (GWNetworkProcess)
+@end
+
+static id<GWNetworkProcess> StartTool(NSString *tool, NSArray *arguments, NSDictionary *environment,
+                                      NSString *outputFile)
+{
+  NSTask *task = [[NSTask alloc] init];
+  NSFileHandle *sink;
+
+  [[NSFileManager defaultManager] createFileAtPath:outputFile
+                                          contents:nil
+                                        attributes:@{
+                                          NSFilePosixPermissions : @0600
+                                        }];
+  sink = [NSFileHandle fileHandleForWritingAtPath:outputFile];
+  [task setLaunchPath:tool];
+  [task setArguments:arguments];
+  [task setEnvironment:environment];
+  [task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
+  [task setStandardOutput:sink];
+  [task setStandardError:sink];
+  @try {
+    [task launch];
+  }
+  @catch (NSException *exception) {
+    return nil;
+  }
+  return task;
+}
+
+/* A mount shows as a folder on another device than its parent. */
+static BOOL IsMountPoint(NSString *path)
+{
+  struct stat folder, parent;
+
+  return stat([path fileSystemRepresentation], &folder) == 0 &&
+         stat([[path stringByDeletingLastPathComponent] fileSystemRepresentation], &parent) == 0 &&
+         folder.st_dev != parent.st_dev;
+}
+
 static BOOL Says(NSString *output, NSString *phrase)
 {
   return [output rangeOfString:phrase options:NSCaseInsensitiveSearch].location != NSNotFound;
@@ -120,8 +168,26 @@ static NSString *FirstErrorLine(NSString *output)
   return fallback ?: @"The connection failed.";
 }
 
+/* The smbnetfs mounts of this process, by mount folder: their process and
+ * private folder.  Shared by every mounter, since the unmount may come
+ * through another one than the mount. */
+static NSMutableDictionary *SMBMounts;
+
+/* S-NET-303: an SMB server by its address when discovery knows it. */
+static NSString *SMBServer(GWServerAddress *address)
+{
+  return address.address ?: address.host;
+}
+
 @implementation GWNetworkMounter {
   GWSystem _system;
+}
+
++ (void)initialize
+{
+  if (self == [GWNetworkMounter class]) {
+    SMBMounts = [NSMutableDictionary dictionary];
+  }
 }
 
 - (instancetype)initWithSystem:(GWSystem)system
@@ -137,11 +203,21 @@ static NSString *FirstErrorLine(NSString *output)
     _toolLocator = ^NSString *(NSString *name) {
       return SystemTool(name);
     };
+    _starter = ^id<GWNetworkProcess>(NSString *tool, NSArray *arguments, NSDictionary *environment,
+                                     NSString *outputFile)
+    {
+      return StartTool(tool, arguments, environment, outputFile);
+    };
     _tableReader = ^NSArray *(void) {
       return [GWMountEntry currentEntries];
     };
+    _mountProbe = ^BOOL(NSString *path) {
+      return IsMountPoint(path);
+    };
     _mountFolder = [base stringByAppendingPathComponent:@"Volumes"];
+    _configurationFolder = [base stringByAppendingPathComponent:@"SMB"];
     _knownHostsFile = [base stringByAppendingPathComponent:@"known_hosts"];
+    _mountDeadline = MountDeadline;
   }
   return self;
 }
@@ -197,24 +273,41 @@ static NSString *FirstErrorLine(NSString *output)
   return arguments;
 }
 
-- (NSString *)gioURLFor:(GWServerAddress *)address user:(NSString *)user
+static BOOL Passable(NSString *value)
 {
-  /* S-NET-303: an SMB server by its address when discovery knows it. */
-  NSString *where = (address.protocol == GWNetworkProtocolSMB && address.address != nil)
-                        ? address.address
-                        : address.host;
-  NSMutableString *url =
-      [NSMutableString stringWithFormat:@"%@://", GWNetworkSchemeOfProtocol(address.protocol)];
+  return
+      [value rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"\"\n\r"]]
+          .location == NSNotFound;
+}
 
-  if (user ?: address.user) {
-    [url appendFormat:@"%@@", user ?: address.user];
+- (NSString *)smbnetfsConfigurationFor:(GWServerAddress *)address
+                                  user:(NSString *)user
+                              password:(NSString *)password
+                                 error:(NSString **)message
+{
+  NSString *server = SMBServer(address);
+  /* smbnetfs separates the domain with a slash. */
+  NSString *login = [user length] > 0
+                        ? [user stringByReplacingOccurrencesOfString:@"\\" withString:@"/"]
+                        : @"guest";
+
+  password = [user length] > 0 ? (password ?: @"") : @"";
+  if (!Passable(server) || !Passable(login) || !Passable(password)) {
+    if (message != NULL) {
+      *message = @"The user name or password contains a character that cannot be passed to "
+                 @"smbnetfs.";
+    }
+    return nil;
   }
-  [url appendString:where];
-  if (address.port > 0) {
-    [url appendFormat:@":%ld", (long)address.port];
-  }
-  [url appendString:address.path];
-  return url;
+  /* smbnetfs asks a desktop keyring unless told not to (S-NET-402). */
+  return [NSString stringWithFormat:@"smbnetfs_debug 0\n"
+                                    @"smb_debug_level 0\n"
+                                    @"smb_timeout 8000\n"
+                                    @"show_$_shares \"false\"\n"
+                                    @"use_libsecret \"false\"\n"
+                                    @"auth \"%@\" \"%@\" \"%@\"\n"
+                                    @"host \"%@\" visible=true\n",
+                                    server, login, password, server];
 }
 
 - (GWMountEntry *)existingMountOf:(GWServerAddress *)address
@@ -351,64 +444,181 @@ static GWMountResult Failed(NSString **message, NSString *text)
   return Failed(message, FirstErrorLine(output));
 }
 
-- (GWMountResult)mountWithGio:(GWServerAddress *)address
-                         user:(NSString *)user
-                     password:(NSString *)password
-                        guest:(BOOL)guest
-                   mountPoint:(NSString **)mountPoint
-                        error:(NSString **)message
+/* Removes what an smbnetfs mount was given; rmdir only for the mount
+ * folder, which refuses a folder that is not empty and never lists it. */
+static void DiscardSMBMount(NSString *mountPoint, NSString *private)
 {
-  NSString *gio = _toolLocator(@"gio");
-  BOOL anonymous = guest || (password == nil && address.protocol == GWNetworkProtocolSMB);
-  NSString *url = [self gioURLFor:address user:anonymous ? nil : user];
-  NSMutableArray *arguments = [NSMutableArray arrayWithObject:@"mount"];
-  NSString *input = nil, *output = nil;
+  [[NSFileManager defaultManager] removeItemAtPath:private error:NULL];
+  rmdir([mountPoint fileSystemRepresentation]);
+}
+
+/* Ends a mount whose process is still running. */
+static void EndSMBMount(id<GWNetworkProcess> process, NSString *mountPoint, NSString *private)
+{
+  [process terminate];
+  [process waitUntilExit];
+  DiscardSMBMount(mountPoint, private);
+}
+
+/* On a thread of its own for as long as the mount lives: whichever tool
+ * ends it, the password in its private folder goes with it. */
++ (void)watchSMBMount:(NSArray *)mount
+{
+  @autoreleasepool {
+    [(id<GWNetworkProcess>)[mount objectAtIndex:0] waitUntilExit];
+    @synchronized(SMBMounts) {
+      [SMBMounts removeObjectForKey:[mount objectAtIndex:1]];
+    }
+    DiscardSMBMount([mount objectAtIndex:1], [mount objectAtIndex:2]);
+  }
+}
+
+/* The private folders of mounts that ended while no one watched them, as
+ * after a crash, still hold their passwords. */
+- (void)removeStalePrivateFolders
+{
+  NSMutableSet *mounted = [NSMutableSet set];
+
+  for (GWMountEntry *entry in _tableReader()) {
+    [mounted addObject:[entry mountPoint]];
+  }
+  @synchronized(SMBMounts) {
+    [mounted addObjectsFromArray:[SMBMounts allKeys]];
+  }
+  for (NSString *name in
+       [[NSFileManager defaultManager] contentsOfDirectoryAtPath:_configurationFolder error:NULL]) {
+    if (![mounted containsObject:[_mountFolder stringByAppendingPathComponent:name]]) {
+      [[NSFileManager defaultManager]
+          removeItemAtPath:[_configurationFolder stringByAppendingPathComponent:name]
+                     error:NULL];
+    }
+  }
+}
+
+/* Writes the private folder smbnetfs gets as its home (S-NET-308). */
+- (BOOL)writePrivateFolder:(NSString *)private configuration:(NSString *)configuration
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  NSDictionary *folderMode = @{ NSFilePosixPermissions : @0700 };
+  NSDictionary *fileMode = @{ NSFilePosixPermissions : @0600 };
+  NSString *smb = [private stringByAppendingPathComponent:@".smb"];
+
+  [files createDirectoryAtPath:_configurationFolder
+      withIntermediateDirectories:YES
+                       attributes:folderMode
+                            error:NULL];
+  [files removeItemAtPath:private error:NULL];
+  /* One folder at a time: each gets the mode, not only the last. */
+  return [files createDirectoryAtPath:private
+             withIntermediateDirectories:NO
+                              attributes:folderMode
+                                   error:NULL] &&
+         [files createDirectoryAtPath:smb
+             withIntermediateDirectories:NO
+                              attributes:folderMode
+                                   error:NULL] &&
+         [files createFileAtPath:[smb stringByAppendingPathComponent:@"smb.conf"]
+                        contents:[NSData data]
+                      attributes:fileMode] &&
+         [files createFileAtPath:[smb stringByAppendingPathComponent:@"smbnetfs.conf"]
+                        contents:[configuration dataUsingEncoding:NSUTF8StringEncoding]
+                      attributes:fileMode];
+}
+
+- (GWMountResult)mountSMB:(GWServerAddress *)address
+                     user:(NSString *)user
+                 password:(NSString *)password
+                    guest:(BOOL)guest
+               mountPoint:(NSString **)mountPoint
+                    error:(NSString **)message
+{
+  NSString *smbnetfs = _toolLocator(@"smbnetfs");
+  NSString *ls = _toolLocator(@"ls");
+  /* S-NET-402: the guest first. */
+  BOOL asGuest = guest || password == nil;
+  NSString *configuration = [self smbnetfsConfigurationFor:address
+                                                      user:asGuest ? nil : user
+                                                  password:password
+                                                     error:message];
+  NSString *server = SMBServer(address);
+  NSString *point, *private, *output;
+  NSMutableDictionary *environment;
+  NSDate *limit;
+  id<GWNetworkProcess> process;
+  BOOL up = NO;
   int status;
 
-  if (gio == nil) {
-    return Failed(
-        message,
-        [NSString stringWithFormat:@"Connecting to %@ servers needs the program "
-                                   @"gio (gvfs), which is not installed.",
-                                   address.protocol == GWNetworkProtocolSMB ? @"SMB" : @"WebDAV"]);
+  if (smbnetfs == nil) {
+    return Failed(message, @"smbnetfs is needed to connect to SMB servers, and it is not "
+                           @"installed.");
   }
-  if (anonymous) {
-    [arguments addObject:@"-a"];
+  if (configuration == nil) {
+    return GWMountFailed;
   }
-  else if (password != nil) {
-    /* gio's prompts: user, then for SMB the domain (its default kept),
-     * then the password. */
-    input = address.protocol == GWNetworkProtocolSMB
-                ? [NSString stringWithFormat:@"%@\n\n%@\n", user ?: @"", password]
-                : [NSString stringWithFormat:@"%@\n%@\n", user ?: @"", password];
+  [self removeStalePrivateFolders];
+  point = [self mountPointFor:address];
+  private = [_configurationFolder stringByAppendingPathComponent:[point lastPathComponent]];
+  [[NSFileManager defaultManager] createDirectoryAtPath:point
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  if (![self writePrivateFolder:private configuration:configuration]) {
+    DiscardSMBMount(point, private);
+    return Failed(message, @"The configuration for smbnetfs could not be written.");
   }
-  [arguments addObject:url];
-  status = _runner(gio, arguments, input, MountDeadline, &output);
-  if (status == -2) {
+  environment = [[[NSProcessInfo processInfo] environment] mutableCopy];
+  [environment setObject:private forKey:@"HOME"];
+  process = _starter(smbnetfs, @[ @"-f", point ], environment,
+                     [private stringByAppendingPathComponent:@"output"]);
+  if (process == nil) {
+    DiscardSMBMount(point, private);
+    return Failed(message, @"smbnetfs could not be started.");
+  }
+  limit = [NSDate dateWithTimeIntervalSinceNow:_mountDeadline];
+  while (!up && [process isRunning] && [limit timeIntervalSinceNow] > 0) {
+    up = _mountProbe(point);
+    if (!up) {
+      [NSThread sleepForTimeInterval:MountPollInterval];
+    }
+  }
+  if (!up) {
+    if (![process isRunning]) {
+      output = [NSString stringWithContentsOfFile:[private stringByAppendingPathComponent:@"output"]
+                                         encoding:NSUTF8StringEncoding
+                                            error:NULL];
+      DiscardSMBMount(point, private);
+      return Failed(message, FirstErrorLine(output));
+    }
+    EndSMBMount(process, point, private);
     return Failed(message, @"The server did not answer.");
   }
-  if (status != 0 && !Says(output, @"already mounted")) {
-    if (password == nil && !guest &&
-        (Says(output, @"denied") || Says(output, @"password") || Says(output, @"authenticat") ||
-         Says(output, @"login") || Says(output, @"logon"))) {
+  /* Only a listing shows whether the server takes the login. */
+  status = ls != nil ? _runner(ls, @[ [point stringByAppendingPathComponent:server] ], nil,
+                               ListDeadline, NULL)
+                     : -1;
+  if (status != 0) {
+    EndSMBMount(process, point, private);
+    if (status == -2) {
+      return Failed(message, @"The server did not answer.");
+    }
+    if (password == nil && !guest) {
       return GWMountNeedsPassword;
     }
-    return Failed(message, FirstErrorLine(output));
+    return Failed(message, [NSString stringWithFormat:@"Could not connect to %@.  Check the user "
+                                                      @"name and password.",
+                                                      server]);
   }
-  status = _runner(gio, @[ @"info", url ], nil, ListDeadline, &output);
-  for (NSString *line in [output componentsSeparatedByString:@"\n"]) {
-    NSString *trimmed =
-        [line stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-    if ([trimmed hasPrefix:@"local path:"]) {
-      if (mountPoint != NULL) {
-        *mountPoint = [[trimmed substringFromIndex:11]
-            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
-      }
-      return GWMountDone;
-    }
+  @synchronized(SMBMounts) {
+    [SMBMounts setObject:@[ process, private ] forKey:point];
   }
-  return Failed(message, @"The share is connected, but it has no folder (gvfs-fuse is not "
-                         @"running).");
+  [NSThread detachNewThreadSelector:@selector(watchSMBMount:)
+                           toTarget:[GWNetworkMounter class]
+                         withObject:@[ process, point, private ]];
+  if (mountPoint != NULL) {
+    *mountPoint =
+        [[point stringByAppendingPathComponent:server] stringByAppendingString:address.path];
+  }
+  return GWMountDone;
 }
 
 - (GWMountResult)mount:(GWServerAddress *)address
@@ -424,15 +634,19 @@ static GWMountResult Failed(NSString **message, NSString *text)
     }
     return [self mountSFTP:address password:password mountPoint:mountPoint error:message];
   }
-  if (address.protocol == GWNetworkProtocolSMB && [address share] == nil) {
+  if (address.protocol != GWNetworkProtocolSMB) {
+    return Failed(message, @"WebDAV servers are listed, but connecting to them is not "
+                           @"supported.");
+  }
+  if ([address share] == nil) {
     return GWMountNeedsShare;
   }
-  return [self mountWithGio:address
-                       user:user
-                   password:password
-                      guest:guest
-                 mountPoint:mountPoint
-                      error:message];
+  return [self mountSMB:address
+                   user:user
+               password:password
+                  guest:guest
+             mountPoint:mountPoint
+                  error:message];
 }
 
 - (NSArray *)sharesOfServer:(GWServerAddress *)address
@@ -440,7 +654,7 @@ static GWMountResult Failed(NSString **message, NSString *text)
   NSString *smbclient = _toolLocator(@"smbclient");
   NSString *output = nil;
   NSMutableArray *shares = [NSMutableArray array];
-  NSString *where = address.address ?: address.host;
+  NSString *where = SMBServer(address);
 
   if (smbclient == nil) {
     return nil;
@@ -465,18 +679,21 @@ static GWMountResult Failed(NSString **message, NSString *text)
 - (BOOL)unmountPath:(NSString *)path error:(NSString **)message
 {
   NSString *output = nil;
+  NSArray *smb;
   BOOL done = NO;
 
-  if ([path rangeOfString:@"/gvfs/"].location != NSNotFound) {
-    NSString *gio = _toolLocator(@"gio");
-    done = gio != nil && _runner(gio, @[ @"mount", @"-u", path ], nil, ListDeadline, &output) == 0;
+  @synchronized(SMBMounts) {
+    smb = [SMBMounts objectForKey:path];
   }
-  else {
-    for (GWMountEntry *entry in _tableReader()) {
-      if ([[entry mountPoint] isEqual:path] && [entry fuseProgram] != nil) {
-        done = [self unmountFUSE:path output:&output];
-        break;
-      }
+  if (smb != nil) {
+    /* S-NET-308: smbnetfs in the foreground is the mount. */
+    EndSMBMount([smb objectAtIndex:0], path, [smb objectAtIndex:1]);
+    return YES;
+  }
+  for (GWMountEntry *entry in _tableReader()) {
+    if ([[entry mountPoint] isEqual:path] && [entry fuseProgram] != nil) {
+      done = [self unmountFUSE:path output:&output];
+      break;
     }
   }
   if (!done) {

@@ -17,7 +17,7 @@ BOOL GWOpenDiskImageItem(GWItem *item)
   /* Images being attached: a second open of one waits for the first. */
   static NSMutableSet *attaching;
   if (attacher == nil) {
-    attacher = [[GWDiskImageAttacher alloc] initWithSystem:GWCurrentSystem()];
+    attacher = [[GWDiskImageAttacher alloc] init];
     attaching = [NSMutableSet set];
   }
   NSString *image = item.path;

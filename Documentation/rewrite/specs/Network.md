@@ -171,7 +171,9 @@ for discovery: the window opens at once and fills as servers are found.
   the unmount.  Its configuration is written to a private folder made for
   this mount only (mode 0700, the files 0600), which the tool is given as
   its home: an empty `.smb/smb.conf`, and `.smb/smbnetfs.conf` with no
-  debug output, an 8 s SMB timeout, hidden `$` shares, one `auth` line
+  debug output, an 8 s SMB timeout, hidden `$` shares, the desktop
+  keyring lookup off (`use_libsecret "false"`, whose default is on), one
+  `auth` line
   (server, user, password, each in double quotes) and one `host` line for
   the server.  A user name written `DOMAIN\user` is passed as
   `DOMAIN/user`; an empty user name is the guest.  A server, user or

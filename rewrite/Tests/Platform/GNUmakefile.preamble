@@ -20,6 +20,11 @@ X11_LIBS := $(shell pkg-config --libs x11 xext 2>/dev/null)
 ADDITIONAL_OBJCFLAGS += $(X11_FLAGS)
 ADDITIONAL_TOOL_LIBS += $(X11_LIBS)
 
+# The services test sends a signal dbus-send cannot express through the
+# bus library itself.
+ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags dbus-1 2>/dev/null)
+ADDITIONAL_TOOL_LIBS += $(shell pkg-config --libs dbus-1 2>/dev/null)
+
 # The built framework must win over an installed GWPlatform, whose
 # directory gnustep-make puts on the link line before ADDITIONAL_LIB_DIRS.
 ADDITIONAL_LDFLAGS += -L$(FRAMEWORK_DIR)
