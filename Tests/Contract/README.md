@@ -35,6 +35,10 @@ Tests create their fixtures under `$TMPDIR` and remove them again.
 - `WTPClient.h/.m` - connects with a timeout and has typed helpers
   (`windowForPath:`, `itemNamed:inWindow:`, ...).  It names no class of
   either application.
+- `WTPExpect.h` - `WTP_PASS_FIXED` for known bugs of the old app: the
+  test asserts the correct behaviour; against the old app (`WTP_APP=old`)
+  a failure is an expected failure, against any other app a hard one.
+  Never assert buggy behaviour.
 - `Smoke/` - the first scenario: open a folder, select, switch view,
   Cut and undim, full screen enabled, close.
 

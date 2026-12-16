@@ -321,6 +321,12 @@ a recorded answer to "why not at the root?".  For each card, try in order:
 3. **Keep it, isolated, when it is the spec.** Finder format behaviour,
    EWMH reality across window managers, OS differences.  It lives in a
    small, named policy function with its test, not inline.
+4. **Never inherit a bug of the old app.**  A test states the correct
+   behaviour, never the buggy one.  Where the old app gets it wrong, the
+   assertion is `WTP_PASS_FIXED` (`Tests/Contract/WTPExpect.h`): an expected
+   failure against the old app, a hard failure against the new one.  So the
+   bug is caught, documented by its quirk ID, and the rewrite cannot pass
+   while it still has it.
 
 ## 6. Running both versions side by side (requirement c)
 
