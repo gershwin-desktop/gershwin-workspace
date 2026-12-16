@@ -1,0 +1,87 @@
+#!/bin/sh
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+# Clean-room guard for the rewrite tree (Documentation/rewrite/PLAN.md,
+# section 3).  Fails when a file under rewrite/
+#
+#   - is source or build input without an SPDX header that allows
+#     BSD-2-Clause;
+#   - includes or imports, by a quoted path, a file outside rewrite/;
+#   - includes or imports a header of an inherited framework by its
+#     framework name (<FSNode/...>, <Operation/...>, ...);
+#   - names a file outside rewrite/ in a GNUmakefile, unless that file is
+#     on the reuse whitelist rewrite/REUSE.txt.
+#
+# A reused file is copied into rewrite/ from the whitelist, so its own
+# imports are local again.  Run from anywhere: sh Tools/rewrite-guard.sh
+
+cd "$(dirname "$0")/.." || exit 2
+[ -d rewrite ] || { echo "no rewrite/ tree" >&2; exit 2; }
+
+# Absolute path of an existing file, without GNU realpath options.
+abspath() { echo "$(cd "$(dirname "$1")" && pwd -P)/$(basename "$1")"; }
+
+whitelisted() { grep -qxF "$1" rewrite/REUSE.txt; }
+
+# The frameworks and libraries of the inherited tree.
+inherited='FSNode|Operation|Inspector|DBKit|GWMetadata|GSMetadata|DSStore|Workspace'
+
+sources=$(find rewrite -type f \( -name '*.m' -o -name '*.h' -o -name '*.c' \
+  -o -name 'GNUmakefile*' -o -name '*.sh' -o -name '*.py' \) | sort)
+
+for f in $sources; do
+  head -n 12 "$f" | grep -q 'SPDX-License-Identifier:.*BSD-2-Clause' ||
+    echo "FAIL: $f has no SPDX header that allows BSD-2-Clause"
+
+  case $f in
+    *.m|*.h|*.c)
+      dir=$(dirname "$f")
+      # Quoted includes resolve against the file's own directory first.
+      grep -E '^[[:space:]]*#[[:space:]]*(import|include)[[:space:]]*"' "$f" |
+        sed 's/^[^"]*"\([^"]*\)".*/\1/' |
+        while read -r inc; do
+          case $inc in
+            /*) target=$inc ;;
+            *) target=$dir/$inc ;;
+          esac
+          if [ -e "$target" ]; then
+            real=$(abspath "$target")
+            case $real in
+              "$PWD"/rewrite/*) ;;
+              *) echo "FAIL: $f includes \"$inc\", which is outside rewrite/" ;;
+            esac
+          fi
+        done
+      grep -nE "^[[:space:]]*#[[:space:]]*(import|include)[[:space:]]*<($inherited)/" "$f" |
+        while IFS= read -r line; do
+          echo "FAIL: $f:$line names an inherited framework"
+        done
+      ;;
+    */GNUmakefile*)
+      dir=$(dirname "$f")
+      grep -oE '(\.\./)+[A-Za-z0-9_./+-]+' "$f" | sort -u |
+        while read -r ref; do
+          [ -e "$dir/$ref" ] || { echo "FAIL: $f names $ref, which does not exist"; continue; }
+          target=$(abspath "$dir/$ref")
+          case $target in
+            "$PWD"/rewrite|"$PWD"/rewrite/*) continue ;;
+          esac
+          rel=${target#"$PWD"/}
+          whitelisted "$rel" || echo "FAIL: $f names $ref, outside rewrite/ and not whitelisted"
+        done
+      ;;
+  esac
+done > "guard.out.$$"
+
+# The pipelines above run in subshells, so the findings are counted here.
+fails=$(grep -c '^FAIL' guard.out.$$)
+cat guard.out.$$
+rm -f guard.out.$$
+
+if [ $fails -gt 0 ]; then
+  echo "rewrite guard: $fails problem(s)"
+  exit 1
+fi
+echo "rewrite guard: $(echo "$sources" | grep -c .) files clean"

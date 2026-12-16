@@ -55,6 +55,16 @@ env:
     gershwin-windowmanager
 
 jobs:
+  rewrite-guard:
+    name: Rewrite clean-room guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: No inherited code in rewrite/
+        # See Tools/rewrite-guard.sh and Documentation/rewrite/PLAN.md, section 3.
+        run: sh Tools/rewrite-guard.sh
+
   build-freebsd-14-amd64:
     name: FreeBSD x86_64
     runs-on: ubuntu-latest
