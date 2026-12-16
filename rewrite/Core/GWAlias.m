@@ -473,6 +473,11 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
 
 + (NSData *)resourceForkWithRecord:(NSData *)record
 {
+  return [self resourceForkWithType:"alis" resourceID:0 data:record];
+}
+
++ (NSData *)resourceForkWithType:(const char *)type resourceID:(int16_t)ident data:(NSData *)record
+{
   uint32_t dataLength = 4 + (uint32_t)[record length];
   uint32_t mapOffset = ForkDataOffset + dataLength;
   /* Map header, one type entry, one reference, no names. */
@@ -493,13 +498,13 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   Put16(fork, 0);
   Put16(fork, ForkMapHeader);
   Put16(fork, mapLength);
-  /* The type list: one type, alis, holding one resource. */
+  /* The type list: one type holding one resource. */
   Put16(fork, 0);
-  [fork appendBytes:"alis" length:4];
+  [fork appendBytes:type length:4];
   Put16(fork, 0);
   Put16(fork, 2 + 8);
-  /* The reference: id 0, no name, no attributes, at the start of data. */
-  Put16(fork, 0);
+  /* The reference: no name, no attributes, at the start of data. */
+  Put16(fork, (uint16_t)ident);
   Put16(fork, 0xFFFF);
   Put32(fork, 0);
   Put32(fork, 0);

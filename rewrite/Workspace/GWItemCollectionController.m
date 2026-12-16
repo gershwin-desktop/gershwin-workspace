@@ -552,6 +552,50 @@ static BOOL SameDevice(NSString *a, NSString *b)
                                                   error:error];
 }
 
+- (BOOL)dropLink:(NSString *)link
+    ontoDestination:(NSString *)destination
+            atPoint:(NSValue *)point
+              error:(NSString **)error
+{
+  if ([GWLocationFile fileNameForURL:link] == nil || !Writable(destination)) {
+    if (error != NULL) {
+      *error = @"only a link can be dropped into a writable folder";
+    }
+    return NO;
+  }
+  NSString *written = [GWLocationFile writeLocationForURL:link inFolder:destination error:error];
+  if (written == nil) {
+    return NO;
+  }
+  if (point != nil) {
+    /* The file arrives through the folder's watch like any other. */
+    [_owner collectionWillReceiveNames:@[ [written lastPathComponent] ]
+                               atPoint:[point pointValue]];
+  }
+  return YES;
+}
+
++ (NSArray *)dropTypes
+{
+  return @[ NSFilenamesPboardType, NSURLPboardType, NSStringPboardType ];
+}
+
+/* The link a drag from another program carries, when it carries no files. */
+static NSString *DraggedLink(NSPasteboard *board)
+{
+  if ([[board types] containsObject:NSFilenamesPboardType]) {
+    return nil;
+  }
+  NSString *link = nil;
+  if ([[board types] containsObject:NSURLPboardType]) {
+    link = [[NSURL URLFromPasteboard:board] absoluteString];
+  }
+  if (link == nil) {
+    link = [board stringForType:NSStringPboardType];
+  }
+  return [GWLocationFile fileNameForURL:link] != nil ? link : nil;
+}
+
 - (NSString *)destinationAtPoint:(NSPoint)point
 {
   GWItem *item = [_layout itemAtPoint:point];
@@ -583,6 +627,10 @@ static BOOL SameDevice(NSString *a, NSString *b)
 
 - (NSDragOperation)operationForDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
 {
+  if (DraggedLink([info draggingPasteboard]) != nil) {
+    /* A link becomes a location file: a copy whatever the keys (S-CORE-088). */
+    return Writable([self destinationAtPoint:point]) ? NSDragOperationCopy : NSDragOperationNone;
+  }
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
   return [self operationForPaths:paths
                  ontoDestination:[self destinationAtPoint:point]
@@ -592,6 +640,14 @@ static BOOL SameDevice(NSString *a, NSString *b)
 - (BOOL)performDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point
 {
   NSString *destination = [self destinationAtPoint:point];
+  NSString *link = DraggedLink([info draggingPasteboard]);
+  if (link != nil) {
+    BOOL onFolder = ![destination isEqualToString:[_owner collectionFolderPath]];
+    return [self dropLink:link
+          ontoDestination:destination
+                  atPoint:onFolder ? nil : [NSValue valueWithPoint:point]
+                    error:NULL];
+  }
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
   BOOL onBackground = [destination isEqualToString:[_owner collectionFolderPath]];
   return [self dropPaths:paths

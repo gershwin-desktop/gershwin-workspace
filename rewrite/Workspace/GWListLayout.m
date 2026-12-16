@@ -77,7 +77,7 @@ static NSString *LabelName(GWLabel label)
     _rows = @[];
     _sortColumn = @"name";
     _columns = @{};
-    [self registerForDraggedTypes:@[ NSFilenamesPboardType ]];
+    [self registerForDraggedTypes:[GWItemCollectionController dropTypes]];
   }
   return self;
 }

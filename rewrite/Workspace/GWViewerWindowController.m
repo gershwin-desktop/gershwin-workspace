@@ -11,6 +11,7 @@
 #import "GWListLayout.h"
 #import "GWLookInsidePanel.h"
 #import "GWOperations.h"
+#import "GWRecentFolders.h"
 #import "GWSearchController.h"
 #import "GWViewOptionsPanel.h"
 #import <GWPlatform/GWShellPaths.h>
@@ -108,7 +109,7 @@ static BOOL GlobalFlag(NSString *key)
   if (frame != nil) {
     rect = [frame rectValue];
   }
-  else if (![_state getWindowFrame:&rect]) {
+  else if (![_state getWindowFrame:&rect] && ![self getLegacyFrame:&rect]) {
     rect = [self cascadedFrameFrom:cascadeFrom];
   }
   if (frame == nil) {
@@ -172,6 +173,19 @@ static BOOL GlobalFlag(NSString *key)
   rect.origin.x = MIN(MAX(NSMinX(rect), NSMinX(screen)), NSMaxX(screen) - NSWidth(rect));
   rect.origin.y = MIN(MAX(NSMinY(rect), NSMinY(screen)), NSMaxY(screen) - NSHeight(rect));
   return rect;
+}
+
+/* A legacy fwi0 rectangle counts from the top of the screen, y down. */
+- (BOOL)getLegacyFrame:(NSRect *)frame
+{
+  NSRect legacy;
+  if (![_state getLegacyWindowRect:&legacy]) {
+    return NO;
+  }
+  NSRect screen = [[NSScreen mainScreen] frame];
+  *frame = NSMakeRect(NSMinX(legacy), NSMaxY(screen) - NSMaxY(legacy), NSWidth(legacy),
+                      NSHeight(legacy));
+  return YES;
 }
 
 - (NSRect)cascadedFrameFrom:(NSWindow *)window
@@ -398,6 +412,7 @@ static BOOL GlobalFlag(NSString *key)
   _model = [GWFolderModel modelForPath:path];
   [_model addObserver:self];
   [[self window] setTitle:[self titleForPath:path]];
+  [[GWRecentFolders sharedRecentFolders] noteFolder:path];
   _collection.items = [self filteredItems];
   [self applyIconOptions];
   [self applyListOptions];
@@ -924,8 +939,27 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)iconLayoutDidMoveItems
 {
+  [self positionsMoved];
+}
+
+/* After a drag or a Clean Up the new positions are written as one batch
+ * once the event is over (S-VIEW-035 a), not only when the window closes,
+ * so other programs and a crash see them. */
+- (void)positionsMoved
+{
   _positionsChanged = YES;
   [self touch];
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(saveMovedPositions)
+                                             object:nil];
+  [self performSelector:@selector(saveMovedPositions) withObject:nil afterDelay:0];
+}
+
+- (void)saveMovedPositions
+{
+  if (!_closing) {
+    [self saveState];
+  }
 }
 
 - (void)listLayoutDidChangeSort:(GWListLayout *)list
@@ -1214,8 +1248,7 @@ static BOOL GlobalFlag(NSString *key)
 {
   /* To the nearest free cells, in reading order. */
   [_iconLayout placeOnGridInOrder:[_iconLayout displayedItems]];
-  _positionsChanged = YES;
-  [self touch];
+  [self positionsMoved];
 }
 
 - (void)cleanUpBy:(id)sender
@@ -1227,8 +1260,7 @@ static BOOL GlobalFlag(NSString *key)
     [self applyIconOptions];
   }
   [_iconLayout placeOnGridInOrder:GWSortedItems(_collection.items, (GWSortKey)[sender tag], YES)];
-  _positionsChanged = YES;
-  [self touch];
+  [self positionsMoved];
 }
 
 - (void)sortBy:(id)sender

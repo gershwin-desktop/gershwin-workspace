@@ -71,6 +71,15 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
           operation:(NSDragOperation)operation
             atPoint:(NSValue *)point
               error:(NSString **)error;
+/* A link (or text that is one) dropped from another program becomes a
+ * location file in destination (S-CORE-092); always a copy.  NO with
+ * error set when it is refused. */
+- (BOOL)dropLink:(NSString *)link
+    ontoDestination:(NSString *)destination
+            atPoint:(NSValue *)point
+              error:(NSString **)error;
+/* The pasteboard types the item views take in a drop. */
++ (NSArray *)dropTypes;
 /* The destination of a drop at point: a folder icon or the window's folder. */
 - (NSString *)destinationAtPoint:(NSPoint)point;
 

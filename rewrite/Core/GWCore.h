@@ -27,3 +27,4 @@
 #import <GWCore/GWLookInsideModel.h>
 #import <GWCore/GWPreferencesDescriptions.h>
 #import <GWCore/GWAlias.h>
+#import <GWCore/GWLocationFile.h>

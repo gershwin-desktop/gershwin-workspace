@@ -52,9 +52,13 @@
     const char *action;
     NSInteger tag;
   } spec[] = {
-    { @"WorkspaceNext", @"Preferences...", @",", cmd, "showPreferences:", 0 },
-    { @"WorkspaceNext", @"Empty Trash...", backspace, cmd | shift, "emptyTrash:", 0 },
-    { @"WorkspaceNext", @"Quit", @"q", cmd, "terminate:", 0 },
+    /* The application menu goes by the product's name, which the English
+     * menu paths use, whatever the executable is called during A/B. */
+    { @"Workspace", @"About Workspace", @"", 0, "showAboutPanel:", 0 },
+    { @"Workspace", @"-", @"", 0, NULL, 0 },
+    { @"Workspace", @"Preferences...", @",", cmd, "showPreferences:", 0 },
+    { @"Workspace", @"Empty Trash...", backspace, cmd | shift, "emptyTrash:", 0 },
+    { @"Workspace", @"Quit", @"q", cmd, "terminate:", 0 },
     { @"File", @"New Workspace Window", @"n", cmd, "newViewerWindow:", 0 },
     { @"File", @"New Folder", @"n", cmd | shift, "newFolder:", 0 },
     { @"File", @"Open", @"o", cmd, "openSelection:", 0 },
@@ -126,6 +130,8 @@
     { @"Go", @"Network", @"k", cmd | shift, "goToNetwork:", 0 },
     { @"Go", @"-", @"", 0, NULL, 0 },
     { @"Go", @"Go to Folder...", @"G", cmd | shift, "goToFolder:", 0 },
+    /* The folders themselves are filled in each time the submenu opens. */
+    { @"Go > Recent Folders", @"Clear Menu", @"", 0, "clearRecentFolders:", 0 },
     { @"Window", @"Cycle Through Windows", @"`", cmd, "cycleWindows:", 0 },
   };
   NSMutableArray *rows = [NSMutableArray array];

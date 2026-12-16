@@ -51,6 +51,9 @@ NSString *GWAliasName(NSString *name, BOOL folder, BOOL (^isTaken)(NSString *can
 /* The containers (S-ALIAS-003, S-ALIAS-004). */
 - (NSData *)finderInfo;
 + (NSData *)resourceForkWithRecord:(NSData *)record;
+/* A classic resource fork that holds one resource: type is four
+ * characters, the resource has no name. */
++ (NSData *)resourceForkWithType:(const char *)type resourceID:(int16_t)ident data:(NSData *)data;
 /* The alis resource with id 0, else the first alis resource; nil when
  * fork holds none or is malformed. */
 + (NSData *)recordInResourceFork:(NSData *)fork;

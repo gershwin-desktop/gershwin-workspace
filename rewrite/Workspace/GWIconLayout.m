@@ -118,7 +118,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     _plates = [NSMutableDictionary dictionary];
     _expected = [NSMutableDictionary dictionary];
     _items = @[];
-    [self registerForDraggedTypes:@[ NSFilenamesPboardType ]];
+    [self registerForDraggedTypes:[GWItemCollectionController dropTypes]];
   }
   return self;
 }

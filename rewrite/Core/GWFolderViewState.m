@@ -14,6 +14,7 @@ NSString *const GWViewRecordWindow = @"bwsp";
 NSString *const GWViewRecordIcons = @"icvp";
 NSString *const GWViewRecordList = @"lsvp";
 static NSString *const ViewStyleCode = @"vstl";
+static NSString *const LegacyWindowCode = @"fwi0";
 static NSString *const StoreName = @".DS_Store";
 static NSString *const LegacySettingsName = @".gwdir";
 
@@ -108,6 +109,8 @@ static BOOL DirectoryIsWritable(NSString *path)
   BOOL _haveFrame;
   BOOL _haveWindowRecord;
   NSRect _frame;
+  BOOL _haveLegacyRect;
+  NSRect _legacyRect;
 }
 
 @synthesize viewType = _viewType;
@@ -199,7 +202,36 @@ static BOOL DirectoryIsWritable(NSString *path)
     _viewType = [[ViewStyleNames() objectForKey:style] copy];
     found = YES;
   }
+  if ([self takeLegacyWindowFromStore:store name:name]) {
+    found = YES;
+  }
   return found;
+}
+
+/* fwi0: top, left, bottom, right as big-endian 16-bit words, then the view
+ * style.  It fills only what the modern records left open (S-VIEW-327). */
+- (BOOL)takeLegacyWindowFromStore:(GWDSStore *)store name:(NSString *)name
+{
+  NSData *blob = [[store recordForName:name code:LegacyWindowCode] blob];
+  if ([blob length] < 12) {
+    return NO;
+  }
+  const unsigned char *b = [blob bytes];
+  int16_t top = (int16_t)((b[0] << 8) | b[1]);
+  int16_t left = (int16_t)((b[2] << 8) | b[3]);
+  int16_t bottom = (int16_t)((b[4] << 8) | b[5]);
+  int16_t right = (int16_t)((b[6] << 8) | b[7]);
+  if (right > left && bottom > top) {
+    _legacyRect = NSMakeRect(left, top, right - left, bottom - top);
+    _haveLegacyRect = YES;
+  }
+  if (_viewType == nil) {
+    NSString *style = [[NSString alloc] initWithBytes:b + 8
+                                               length:4
+                                             encoding:NSASCIIStringEncoding];
+    _viewType = [[ViewStyleNames() objectForKey:style] copy];
+  }
+  return YES;
 }
 
 - (void)readRecords
@@ -276,6 +308,15 @@ static BOOL DirectoryIsWritable(NSString *path)
     *frame = _frame;
   }
   return _haveFrame;
+}
+
+- (BOOL)getLegacyWindowRect:(NSRect *)rect
+{
+  if (_haveLegacyRect && !_haveFrame) {
+    *rect = _legacyRect;
+    return YES;
+  }
+  return NO;
 }
 
 - (void)setWindowFrame:(NSRect)frame

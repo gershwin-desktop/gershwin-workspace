@@ -131,6 +131,38 @@ int main(void)
          "S-VIEW-327 the legacy settings fill in once and are deleted")
     END_SET("positions and legacy settings")
 
+    START_SET("legacy window record")
+    /* fwi0 of 10,20 300 x 400: top 20, left 10, bottom 420, right 310,
+     * after the length word of the blob. */
+    const unsigned char fwi0[] = { 0,   0,   0,   16,  0,   20,  0, 10, 1, 164,
+                                   1,   54,  'N', 'l', 's', 'v', 0, 0,  0, 0 };
+    NSData *blob = [NSData dataWithBytes:fwi0 length:sizeof(fwi0)];
+    MakeFolder(root, @"legacy");
+    NSString *legacyFolder = [root stringByAppendingPathComponent:@"legacy"];
+    GWDSStore *own = [[[GWDSStore alloc] init] autorelease];
+    [own setRecord:[[[GWDSRecord alloc] initWithName:@"."
+                                                code:@"fwi0"
+                                                type:@"blob"
+                                               value:blob] autorelease]];
+    [own writeToPath:Store(legacyFolder)];
+    GWFolderViewState *s = [[[GWFolderViewState alloc] initWithFolder:legacyFolder
+                                                              spatial:NO
+                                                             defaults:defaults] autorelease];
+    NSRect r = NSZeroRect;
+    PASS(![s getWindowFrame:&r] && [s getLegacyWindowRect:&r] &&
+             NSEqualRects(r, NSMakeRect(10, 20, 300, 400)),
+         "S-VIEW-327 fwi0 alone gives the window rectangle, top left")
+    PASS([s.viewType isEqual:@"list"], "S-VIEW-327 and the view style left open")
+    [s setWindowFrame:NSMakeRect(1, 2, 300, 200)];
+    PASS(![s getLegacyWindowRect:&r], "a modern frame wins over fwi0")
+    [s saveWithBarSnapshot:nil];
+    GWDSStore *after = [GWDSStore storeAtPath:Store(legacyFolder)];
+    GWDSStore *parent = [GWDSStore storeAtPath:Store(root)];
+    PASS([parent recordForName:@"legacy" code:@"fwi0"] == nil &&
+             [after recordForName:@"." code:@"fwi0"] != nil,
+         "fwi0 is never written, the one there stays")
+    END_SET("legacy window record")
+
     RemoveFolder(root);
   }
   return 0;

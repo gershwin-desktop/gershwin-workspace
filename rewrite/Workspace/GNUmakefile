@@ -26,6 +26,8 @@ WorkspaceNext_OBJC_FILES += GWSearchController.m GWThumbnails.m GWLookInsidePane
 WorkspaceNext_OBJC_FILES += GWAliasCommands.m
 # Go to Folder, Open in Terminal, the file manager bus and volume watch (T-027).
 WorkspaceNext_OBJC_FILES += GWShellServices.m GWGoToFolderPanel.m
+# Recent Folders and the About panel (T-028).
+WorkspaceNext_OBJC_FILES += GWRecentFolders.m GWAboutPanel.m
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

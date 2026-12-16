@@ -38,7 +38,8 @@ GWCore_HEADER_FILES = \
 	GWThumbnailStore.h \
 	GWLookInsideModel.h \
 	GWPreferencesDescriptions.h \
-	GWAlias.h
+	GWAlias.h \
+	GWLocationFile.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
 

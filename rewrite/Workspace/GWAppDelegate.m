@@ -4,12 +4,14 @@
  */
 
 #import "GWAppDelegate.h"
+#import "GWAboutPanel.h"
 #import "GWCommandTable.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
 #import "GWLookInsidePanel.h"
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
+#import "GWRecentFolders.h"
 #import "GWShellServices.h"
 #import "GWTestProtocolServer.h"
 
@@ -65,6 +67,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
 - (void)applicationWillFinishLaunching:(NSNotification *)note
 {
   [NSApp setMainMenu:[GWCommandTable buildMainMenu]];
+  [[GWRecentFolders sharedRecentFolders]
+      attachToMenu:[[GWCommandTable menuItemAtPath:@"Go > Recent Folders"] submenu]];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note
@@ -379,6 +383,25 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   [[GWPreferencesWindow sharedWindow] showWindow:sender];
 }
 
+- (void)showAboutPanel:(id)sender
+{
+  [GWAboutPanel show];
+}
+
+- (void)openRecentFolder:(id)sender
+{
+  NSString *path = [sender representedObject];
+  BOOL folder = NO;
+  if ([[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] && folder) {
+    [self goToPlace:path];
+  }
+}
+
+- (void)clearRecentFolders:(id)sender
+{
+  [[GWRecentFolders sharedRecentFolders] clear];
+}
+
 #pragma mark - Window commands, forwarded to the active viewer
 
 - (BOOL)isApplicationCommand:(SEL)action
@@ -394,7 +417,10 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
          sel_isEqual(action, @selector(undoFileOperation:)) ||
          sel_isEqual(action, @selector(redoFileOperation:)) ||
          sel_isEqual(action, @selector(emptyTrash:)) ||
-         sel_isEqual(action, @selector(showPreferences:));
+         sel_isEqual(action, @selector(showPreferences:)) ||
+         sel_isEqual(action, @selector(showAboutPanel:)) ||
+         sel_isEqual(action, @selector(openRecentFolder:)) ||
+         sel_isEqual(action, @selector(clearRecentFolders:));
 }
 
 - (BOOL)respondsToSelector:(SEL)selector

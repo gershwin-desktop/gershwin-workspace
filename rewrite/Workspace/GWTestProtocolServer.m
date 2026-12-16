@@ -367,6 +367,11 @@ static NSDictionary *MenuItemDescription(NSMenuItem *item, NSString *path, BOOL 
   if ([menuPath length] > 0) {
     menu = [[GWCommandTable menuItemAtPath:menuPath] submenu];
   }
+  /* Listing a menu stands for opening it, which lets a menu that is
+   * filled on demand (Recent Folders) bring itself up to date. */
+  if ([[menu delegate] respondsToSelector:@selector(menuNeedsUpdate:)]) {
+    [[menu delegate] menuNeedsUpdate:menu];
+  }
   NSMutableArray *result = [NSMutableArray array];
   for (NSMenuItem *item in [menu itemArray]) {
     if ([item isSeparatorItem]) {
@@ -451,7 +456,11 @@ static NSString *KeyCharacters(NSString *name)
       @"up" : [NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey],
       @"down" : [NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
       @"left" : [NSString stringWithFormat:@"%C", (unichar)NSLeftArrowFunctionKey],
-      @"right" : [NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey]
+      @"right" : [NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey],
+      @"pageup" : [NSString stringWithFormat:@"%C", (unichar)NSPageUpFunctionKey],
+      @"pagedown" : [NSString stringWithFormat:@"%C", (unichar)NSPageDownFunctionKey],
+      @"home" : [NSString stringWithFormat:@"%C", (unichar)NSHomeFunctionKey],
+      @"end" : [NSString stringWithFormat:@"%C", (unichar)NSEndFunctionKey]
     };
   }
   return [named objectForKey:[name lowercaseString]] ?: name;
@@ -879,8 +888,9 @@ static NSUInteger ModifierMask(NSString *list)
     return WTPFail(@"no such viewer window");
   }
   NSArray *paths = [payload objectForKey:WTPDropPaths];
-  if ([paths count] == 0) {
-    return WTPFail(@"only files can be dropped on a folder window");
+  NSString *link = [payload objectForKey:WTPDropURL] ?: [payload objectForKey:WTPDropText];
+  if ([paths count] == 0 && [link length] == 0) {
+    return WTPFail(@"the payload carries nothing to drop");
   }
   NSView *document = [[viewer layout] documentView];
   NSPoint local;
@@ -893,6 +903,17 @@ static NSUInteger ModifierMask(NSString *list)
   }
   GWItemCollectionController *collection = viewer.collection;
   NSString *destination = [collection destinationAtPoint:local];
+  if ([paths count] == 0) {
+    NSString *error = nil;
+    BOOL onBackground = [destination isEqualToString:viewer.path];
+    if (![collection dropLink:link
+              ontoDestination:destination
+                      atPoint:onBackground ? [NSValue valueWithPoint:local] : nil
+                        error:&error]) {
+      return WTPFail(error ?: @"the drop failed");
+    }
+    return WTPOK();
+  }
   NSDragOperation operation = [collection operationForPaths:paths
                                             ontoDestination:destination
                                                   modifiers:0];

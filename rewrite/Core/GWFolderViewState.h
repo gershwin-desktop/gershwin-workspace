@@ -38,6 +38,11 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 - (BOOL)getWindowFrame:(NSRect *)frame;
 - (void)setWindowFrame:(NSRect)frame;
 
+/* The window rectangle of a legacy fwi0 record, read only when no modern
+ * record gives the bounds (S-VIEW-327): origin top left, y down, in
+ * screen points as that record stores it.  It is never written. */
+- (BOOL)getLegacyWindowRect:(NSRect *)rect;
+
 /* ShowToolbar of the window record: 1 browsing, 0 spatial, -1 none stored
  * (S-VIEW-302). */
 @property (nonatomic, readonly) NSInteger storedShowToolbar;
