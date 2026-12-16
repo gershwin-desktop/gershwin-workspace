@@ -1281,6 +1281,9 @@ static NSArray *pathBarComponents(FSNode *base, FSNode *node)
       NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
       [updatedprefs removeObjectForKey: @"geometry"];
       [defaults setObject: updatedprefs forKey: defaultsKeyStr];
+      /* As for spatial windows: written now, not at the next periodic
+       * save, so other readers see it and a crash does not lose it. */
+      [defaults synchronize];
     }
     
     ASSIGN (viewerPrefs, [updatedprefs makeImmutableCopyOnFail: NO]);
