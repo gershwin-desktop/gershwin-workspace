@@ -1,0 +1,22 @@
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+# The new application.  During the A/B phase it is WorkspaceNext.app, so
+# both can be installed; only one runs per X session (PLAN section 6.1).
+
+PACKAGE_NAME = workspace-next
+include $(GNUSTEP_MAKEFILES)/common.make
+GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
+
+APP_NAME = WorkspaceNext
+WorkspaceNext_OBJC_FILES = main.m
+WorkspaceNext_PRINCIPAL_CLASS = NSApplication
+
+GS_WITH_ARC = 1
+ADDITIONAL_OBJCFLAGS += -Wall
+ADDITIONAL_INCLUDE_DIRS += -I../Core/derived_src -I..
+ADDITIONAL_LIB_DIRS += -L../Core/GWCore.framework/Versions/Current/$(GNUSTEP_TARGET_LDIR)
+ADDITIONAL_GUI_LIBS += -lGWCore
+
+include $(GNUSTEP_MAKEFILES)/application.make

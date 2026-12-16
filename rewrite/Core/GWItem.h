@@ -1,0 +1,75 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* One entry of a folder as every presentation sees it (Core.md 1.1, 1.4).
+ * The name, coarse kind and identity come from the single directory pass
+ * that built the snapshot (S-CORE-003); everything else is read once, on
+ * first use (S-CORE-004), and decoration may be replaced by the model as
+ * metadata arrives (S-CORE-027). */
+
+#import <Foundation/Foundation.h>
+
+typedef NS_ENUM(NSInteger, GWItemKind) {
+  GWItemKindOther = 0,
+  GWItemKindFolder,
+  GWItemKindFile,
+  GWItemKindSymbolicLink
+};
+
+/* Finder label numbers (S-CORE-026): 0 is no label. */
+typedef NS_ENUM(NSInteger, GWLabel) {
+  GWLabelNone = 0,
+  GWLabelGray = 1,
+  GWLabelGreen = 2,
+  GWLabelPurple = 3,
+  GWLabelBlue = 4,
+  GWLabelYellow = 5,
+  GWLabelRed = 6,
+  GWLabelOrange = 7
+};
+
+/* What identifies an item across reloads and renames (S-CORE-041): device
+ * and inode where the file system has them, the name otherwise.  Usable as
+ * a dictionary key. */
+@interface GWItemIdentity : NSObject <NSCopying>
++ (instancetype)identityWithDevice:(unsigned long long)device inode:(unsigned long long)inode;
++ (instancetype)identityWithName:(NSString *)name;
+@end
+
+@interface GWItem : NSObject
+
+/* The item at path as one directory pass described it.  Callers outside
+ * the model use +itemAtPath:, which examines the path itself. */
+- (instancetype)initWithFolder:(NSString *)folder
+                          name:(NSString *)name
+                          kind:(GWItemKind)kind
+                      identity:(GWItemIdentity *)identity;
++ (instancetype)itemAtPath:(NSString *)path;
+
+@property (nonatomic, readonly, copy) NSString *name;
+@property (nonatomic, readonly, copy) NSString *path;
+@property (nonatomic, readonly) GWItemKind kind;
+@property (nonatomic, readonly, strong) GWItemIdentity *identity;
+
+/* The name as shown: depends on the extension display setting and drops
+ * ".app" from application bundles (S-CORE-015). */
+@property (nonatomic, readonly, copy) NSString *displayName;
+
+/* Read on first use and cached for the life of the item (S-CORE-004). */
+@property (nonatomic, readonly) unsigned long long size;
+@property (nonatomic, readonly, strong) NSDate *modificationDate;
+@property (nonatomic, readonly, strong) NSDate *creationDate;
+@property (nonatomic, readonly, copy) NSString *owner;
+@property (nonatomic, readonly, copy) NSString *kindDescription;
+
+/* Decoration (S-CORE-025).  Set by the model only. */
+@property (nonatomic) GWLabel label;
+@property (nonatomic) BOOL nameLocked;
+@property (nonatomic) BOOL extensionHidden;
+@property (nonatomic) BOOL invisible;
+@property (nonatomic) BOOL cut;
+@property (nonatomic, copy) NSString *badge;
+
+@end

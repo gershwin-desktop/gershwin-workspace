@@ -1,0 +1,101 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* One live model per folder path, shared by every window, view and the
+ * desktop showing that folder (Core.md section 1).  Presentations observe
+ * it and never read the folder themselves. */
+
+#import <Foundation/Foundation.h>
+#import "GWSort.h"
+
+@class GWItem, GWItemIdentity, GWFolderModel, GWHiddenPolicy;
+
+/* One batch of changes (S-CORE-035).  Removed items are those of the
+ * previous snapshot; renames pair the identity before with the item after
+ * and do not appear as a removal plus an insertion. */
+@interface GWFolderChange : NSObject
+@property (nonatomic, readonly, copy) NSArray *insertedItems;
+@property (nonatomic, readonly, copy) NSArray *removedItems;
+@property (nonatomic, readonly, copy) NSArray *changedItems;
+@property (nonatomic, readonly, copy) NSDictionary *renamedItems; /* GWItemIdentity -> GWItem */
+@property (nonatomic, readonly) BOOL orderChanged;
+- (instancetype)initWithInserted:(NSArray *)inserted
+                         removed:(NSArray *)removed
+                         changed:(NSArray *)changed
+                         renamed:(NSDictionary *)renamed
+                    orderChanged:(BOOL)orderChanged;
+@property (nonatomic, readonly, getter=isEmpty) BOOL empty;
+@end
+
+@protocol GWFolderModelObserver <NSObject>
+/* Sent once per batch, to every observer, before any of them acts on its
+ * selection (S-CORE-035). */
+- (void)folderModel:(GWFolderModel *)model didChange:(GWFolderChange *)change;
+@optional
+/* The folder, or an ancestor, is gone; sent once (S-CORE-044, S-CORE-045). */
+- (void)folderModelDidVanish:(GWFolderModel *)model;
+/* The folder was renamed or moved and the model now shows newPath
+ * (S-CORE-043). */
+- (void)folderModel:(GWFolderModel *)model didMoveFromPath:(NSString *)oldPath;
+@end
+
+/* What the model needs from the platform's change notification service:
+ * one watch per folder (S-CORE-034).  The handler runs on the main thread
+ * with the names that changed, an empty set when the folder itself changed
+ * (S-CORE-038), or nil when events were lost or the backend cannot name
+ * them, which asks for a full comparison (S-CORE-037, S-CORE-040). */
+typedef void (^GWChangeHandler)(NSSet *changedNames);
+
+@protocol GWChangeSource <NSObject>
+- (id)watchPath:(NSString *)path handler:(GWChangeHandler)handler;
+- (void)unwatch:(id)token;
+@end
+
+@interface GWFolderModel : NSObject
+
+/* The shared model of path, created on first request (S-CORE-001).  It
+ * lives while it has observers and watches its folder only meanwhile. */
++ (instancetype)modelForPath:(NSString *)path;
+
+/* The change source every model uses; tests install their own. */
++ (void)setChangeSource:(id<GWChangeSource>)source;
++ (id<GWChangeSource>)changeSource;
+
+@property (nonatomic, readonly, copy) NSString *path;
+
+/* The shown items in the folder's order (S-CORE-002). */
+@property (nonatomic, readonly, copy) NSArray *items;
+@property (nonatomic) GWSortKey sortKey;
+@property (nonatomic) BOOL ascending;
+
+/* The position of an item in items, or NSNotFound; constant time
+ * (S-CORE-048). */
+- (NSUInteger)indexOfItemWithIdentity:(GWItemIdentity *)identity;
+- (GWItem *)itemWithIdentity:(GWItemIdentity *)identity;
+- (GWItem *)itemNamed:(NSString *)name;
+
+- (void)addObserver:(id<GWFolderModelObserver>)observer;
+- (void)removeObserver:(id<GWFolderModelObserver>)observer;
+
+/* Lists the folder again and publishes what differs from the snapshot. */
+- (void)reload;
+
+/* Applies a new hidden policy and publishes the difference as an ordinary
+ * batch (S-CORE-011).  Sent to every live model when the settings change. */
+- (void)applyHiddenPolicy:(GWHiddenPolicy *)policy;
+
+/* Positions wanted for items that a drop or paste is bringing in; applied
+ * when the watcher reports them (S-CORE-042).  name -> NSValue (NSPoint). */
+- (void)expectItemsAtPositions:(NSDictionary *)positions;
+- (NSValue *)takeExpectedPositionForName:(NSString *)name;
+
+@end
+
+/* The items the user cut, shared by all models (S-CORE-031). */
+@interface GWCutSet : NSObject
++ (instancetype)sharedCutSet;
+@property (nonatomic, copy) NSSet *paths;
+- (void)clear;
+@end

@@ -1,0 +1,57 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* One typed settings object over the user defaults, with the keys of the
+ * shipping application (Core.md section 3).  Absent keys read as their
+ * default and nothing is written back on read (S-CORE-101); a key is
+ * written only when the user changes it (S-CORE-102). */
+
+#import <Foundation/Foundation.h>
+#import "GWSort.h"
+
+/* Posted on the local center after the values are stored, once per change
+ * (S-CORE-103, S-CORE-110); the info names the group and, where useful,
+ * the key. */
+extern NSString *const GWSettingsDidChangeNotification;
+extern NSString *const GWSettingsGroupKey;
+extern NSString *const GWSettingsKeyKey;
+
+extern NSString *const GWSettingsGroupHiddenFiles;
+extern NSString *const GWSettingsGroupSorting;
+extern NSString *const GWSettingsGroupNames;
+extern NSString *const GWSettingsGroupViews;
+
+typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
+  GWExtensionsHidden = 0,
+  GWExtensionsShownPerFile = 1,
+  GWExtensionsAlwaysShown = 2
+};
+
+@interface GWSettings : NSObject
+
++ (instancetype)sharedSettings;
+
+/* Over another defaults object; tests pass a private one. */
+- (instancetype)initWithDefaults:(NSUserDefaults *)defaults;
+
+@property (nonatomic) BOOL hideDotFiles;            /* GSFileBrowserHideDotFiles */
+@property (nonatomic, copy) NSArray *hiddenPaths;   /* hiddendirs */
+@property (nonatomic) GWSortKey defaultSortKey;     /* default_sortorder */
+
+/* Read on each use, never cached (S-CORE-106); an unknown value reads as
+ * shown per file (S-CORE-107). */
+@property (nonatomic, readonly) GWExtensionDisplayMode extensionDisplayMode;
+
+/* Clamped on read to 0.1 to 2.0 seconds (S-CORE-107). */
+@property (nonatomic, readonly) NSTimeInterval springLoadingDelay;
+
+/* Dot-decimal whatever the locale (S-CORE-108). */
+@property (nonatomic, readonly) double scaleFactor;
+
+/* The show preview switch per view type (S-CORE-109). */
+- (BOOL)showsPreviewForViewType:(NSString *)viewType;
+- (void)setShowsPreview:(BOOL)shows forViewType:(NSString *)viewType;
+
+@end

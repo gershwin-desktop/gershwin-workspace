@@ -1,0 +1,29 @@
+#
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2026 Simon Peter
+#
+# GWCore: the folder model, selection and settings shared by every view
+# (PLAN section 7, items 1, 2 and 10; Documentation/rewrite/specs/Core.md).
+
+PACKAGE_NAME = workspace-next
+include $(GNUSTEP_MAKEFILES)/common.make
+GNUSTEP_INSTALLATION_DOMAIN = SYSTEM
+
+FRAMEWORK_NAME = GWCore
+GWCore_CURRENT_VERSION_NAME = 1
+
+GWCore_HEADER_FILES = \
+	GWCore.h \
+	GWItem.h \
+	GWSort.h \
+	GWHiddenPolicy.h \
+	GWFolderModel.h \
+	GWSelection.h \
+	GWSettings.h
+
+GWCore_OBJC_FILES = $(wildcard *.m)
+
+GS_WITH_ARC = 1
+ADDITIONAL_OBJCFLAGS += -Wall -Werror=implicit-function-declaration
+
+include $(GNUSTEP_MAKEFILES)/framework.make

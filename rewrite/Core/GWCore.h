@@ -1,0 +1,11 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+#import <GWCore/GWItem.h>
+#import <GWCore/GWSort.h>
+#import <GWCore/GWHiddenPolicy.h>
+#import <GWCore/GWFolderModel.h>
+#import <GWCore/GWSelection.h>
+#import <GWCore/GWSettings.h>

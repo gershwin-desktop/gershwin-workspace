@@ -26,6 +26,9 @@ config.h
 GNUmakefile
 Tools/fswatcher/GNUmakefile
 Workspace/GNUmakefile
+# The rewrite has no configure step; its makefiles are sources.
+!rewrite/**/GNUmakefile
+!rewrite/GNUmakefile
 
 # Build directories
 obj
