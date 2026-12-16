@@ -158,6 +158,16 @@ buspid=$!
 have_bus() { [ -S "$work/bus" ]; }
 wait_for 10 have_bus || { echo "FATAL: the session bus did not start" >&2; exit 1; }
 
+# The message port name server keeps its names, and the lock guarding
+# them, here.  GNUstep breaks that lock only once it is 15 s old, so a run
+# killed while holding it would leave the window manager of the next run,
+# started within those seconds, unable to register.  Nothing of the
+# scratch account runs yet, so whatever is here is left over.
+clear_names() {
+  rm -rf "${TMPDIR:-/tmp}/GNUstepSecure$(id -u)"
+}
+clear_names
+
 "$wm" >"$logs/wm.log" 2>&1 &
 wmpid=$!
 have_wm() { xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; }
@@ -169,11 +179,11 @@ have_desktop() {
   xwininfo -root -tree 2>/dev/null | grep -q '"Desktop":'
 }
 
-# A home as the A/B sessions start with: empty but for the marker.  A
-# killed run can also leave the message port name server locked.
+# A home as the A/B sessions start with: empty but for the marker, and
+# no names left by the last suite's application.
 fresh_home() {
   find "$home" -mindepth 1 -maxdepth 1 ! -name .contract-scratch -exec rm -rf {} +
-  rm -rf "${TMPDIR:-/tmp}/GNUstepSecure$(id -u)"
+  clear_names
 }
 
 failed=""
