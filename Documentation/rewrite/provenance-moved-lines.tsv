@@ -1,0 +1,129 @@
+458	Workspace/WorkspaceMenus.m	{'Workspace/Workspace.m': 458}
+423	Workspace/Desktop/Dock/Dock+Dragging.m	{'Workspace/Desktop/Dock/Dock.m': 411, 'Workspace/Workspace.m': 4, 'FSNode/FSNBrowserMatrix.m': 3}
+228	Workspace/WorkspaceVolumes.m	{'Workspace/Workspace.m': 228}
+161	Workspace/Desktop/Dock/Dock+Miniatures.m	{'Workspace/Desktop/Dock/Dock.m': 161}
+95	Tools/fswatcher/fswatcher-descriptor.m	{'Tools/fswatcher/fswatcher-inotify.m': 95}
+85	Workspace/Desktop/Dock/Dock+Insertion.m	{'Workspace/Desktop/Dock/Dock.m': 85}
+82	DBKit/DBKRecordsFile.m	{'DBKit/DBKVarLenRecordsFile.m': 79, 'DBKit/DBKFixLenRecordsFile.m': 3}
+63	Workspace/Desktop/Dock/Dock+NodeRepContainer.m	{'Workspace/Desktop/Dock/Dock.m': 26, 'FSNode/FSNBrowser.m': 17, 'Workspace/Desktop/GWDesktopView.m': 7}
+60	DBKit/DBKDaemonProtocols.h	{'Tools/ddbd/ddbd.h': 19, 'GWMetadata/gmds/gmds/gmds.h': 18, 'Workspace/Workspace.h': 15}
+53	Workspace/WorkspaceOpening.m	{'Workspace/Workspace.m': 42, 'FSNode/FSNFunctions.m': 9, 'Workspace/FileViewer/GWViewerSidebar.m': 1}
+50	Workspace/Finder/Modules/FModuleLabel/FModuleLabel.m	{'Workspace/Finder/Modules/FModuleSize/FModuleSize.m': 23, 'Workspace/Finder/Modules/FModuleKind/FModuleKind.m': 11, 'Workspace/Finder/Modules/FModuleModDate/FModuleModDate.m': 10}
+45	Workspace/Finder/Modules/FModuleTags/FModuleTags.m	{'Workspace/Finder/Modules/FModuleName/FModuleName.m': 15, 'Workspace/Finder/Modules/FModuleSize/FModuleSize.m': 11, 'Workspace/Finder/Modules/FModuleModDate/FModuleModDate.m': 10}
+43	Workspace/Desktop/Dock/DockPrivate.h	{'Workspace/Desktop/Dock/Dock.m': 43}
+34	Workspace/Finder/Modules/FModulePermissions/FModulePermissions.m	{'Workspace/Finder/Modules/FModuleSize/FModuleSize.m': 24, 'Workspace/Finder/Modules/FModuleName/FModuleName.m': 7, 'GWMetadata/gmds/gmds/gmds.m': 3}
+23	Workspace/Preferences/SpringLoadingPref.m	{'Workspace/Preferences/XTermPref.m': 12, 'Workspace/Preferences/OperationPrefs.m': 11}
+23	Tools/fswatcher/fswatcher-descriptor.h	{'Tools/fswatcher/fswatcher-inotify.m': 15, 'Tools/fswatcher/fswatcher-kqueue.m': 8}
+21	FSNode/FSNContainerSupport.m	{'FSNode/FSNListView.m': 19, 'FSNode/FSNode.m': 1, 'Workspace/Workspace.m': 1}
+21	DBKit/DBKRecordsFile.h	{'DBKit/DBKVarLenRecordsFile.h': 21}
+18	FSNode/FSNColumnViewOptions.m	{'FSNode/FSNIconsView.m': 16, 'Workspace/FileViewer/GWSpatialViewer.m': 2}
+17	Workspace/WorkspaceServices.m	{'Workspace/Workspace.m': 17}
+17	GWMetadata/gmds/mdextractor/Extractors/ExtractorsProtocol.h	{'GWMetadata/gmds/mdextractor/mdextractor.h': 17}
+16	DBKit/DBKDaemon.m	{'Tools/fswatcher/fswatcher.m': 15, 'Workspace/Desktop/GWDesktopManager.m': 1}
+15	CloudContextMenu/CloudContextMenu.m	{'Workspace/Workspace.h': 5, 'Workspace/WorkspaceApplication.m': 4, 'Workspace/Workspace.m': 3}
+14	Workspace/GWToolRun.m	{'Workspace/GWFontWatcher.m': 10, 'Workspace/Workspace.m': 2, 'Workspace/WorkspaceApplication.m': 2}
+14	Workspace/Desktop/Dock/DockStack.m	{'FSNode/FSNIconsView.m': 4, 'FSNode/FSNode.m': 3, 'Workspace/Desktop/GWDesktopWindow.m': 3}
+13	Workspace/GWApplicationRegistry.m	{'Workspace/GWFontWatcher.m': 11, 'Workspace/Workspace.m': 1, 'Workspace/Thumbnailer/GWThumbnailer.m': 1}
+12	Workspace/FileViewer/GWSearchResultsView.m	{'FSNode/FSNListView.m': 4, 'Workspace/Desktop/GWDesktopView.m': 4, 'FSNode/FSNListView.h': 4}
+12	Operation/GWFileOperationHelper.m	{'Operation/FileOpInfo.m': 10, 'Workspace/WorkspaceApplication.m': 2}
+12	GWMetadata/GSIconFamily.m	{'FSNode/FSNodeRepIcons.m': 8, 'Workspace/Desktop/Dock/DockIcon.m': 4}
+11	Workspace/Desktop/Dock/DockLabel.m	{'Workspace/Desktop/Dock/GWDockWindow.m': 11}
+11	FSNode/FSNArrangement.m	{'FSNode/FSNIconsView.m': 11}
+10	Workspace/LookInside/GWLookInsideOverviewView.m	{'Workspace/FileViewer/GWViewerSidebar.m': 6, 'FSNode/FSNIconsView.m': 4}
+9	Workspace/LookInside/GWLookInsidePreviewView.m	{'Workspace/Workspace.m': 4, 'Workspace/main.m': 2, 'Workspace/WorkspaceApplication.m': 2}
+9	Workspace/Finder/Modules/FModuleAttribute/FModuleAttribute.m	{'Workspace/Finder/Modules/FModuleSize/FModuleSize.m': 9}
+9	Workspace/FileViewer/GWFolderViewOptions.m	{'FSNode/FSNListView.m': 6, 'Workspace/FileViewer/GWViewerBase.m': 3}
+9	Inspector/InfoIconWell.m	{'FSNode/FSNIconsView.m': 9}
+8	FSNode/FSNRenameController.m	{'Workspace/Workspace.m': 3, 'Workspace/FileViewer/GWViewerIconsPath.m': 3, 'Workspace/Preferences/HiddenFilesPref.m': 1}
+8	FSNode/FSNIconPreview.m	{'FSNode/FSNIcon.m': 8}
+7	Workspace/ViewOptions/GWViewOptionsPanel.m	{'Workspace/FileViewer/GWViewerSidebar.m': 4, 'FSNode/FSNIconsView.m': 2, 'Workspace/Workspace.m': 1}
+7	Workspace/GWProcessAlive.h	{'Workspace/WorkspaceApplication.m': 7}
+7	Inspector/InfoWindow.m	{'Workspace/Workspace.m': 5, 'FSNode/FSNIconsView.m': 2}
+7	FSNode/FSNBitmap.h	{'FSNode/FSNodeRepIcons.m': 5, 'FSNode/FSNFunctions.m': 2}
+6	Workspace/GWIdleHeapTrim.m	{'Workspace/Desktop/Dock/Dock.m': 5, 'Workspace/Preferences/HiddenFilesPref.m': 1}
+6	Workspace/Desktop/DockPosition.h	{'Workspace/Desktop/GWDesktopManager.h': 6}
+6	Operation/GWFileUndoRecord.m	{'Operation/Operation.m': 2, 'Workspace/Workspace.m': 2, 'Workspace/Workspace+UITesting.m': 1}
+6	FSNode/FSNLocationFile.m	{'Workspace/Desktop/GWDesktopView.m': 2, 'Workspace/Thumbnailer/ImageThumbnailer/ImageThumbnailer.m': 2, 'Workspace/Workspace.m': 1}
+5	Workspace/ViewOptions/GWViewOptionsModel.h	{'Workspace/main.m': 3, 'FSNode/FSNListView.h': 2}
+5	Workspace/LookInside/GWLookInsidePanel.m	{'Workspace/main.m': 2, 'Workspace/FileViewer/GWViewerWindow.m': 2, 'Workspace/FileViewer/GWViewersManager.m': 1}
+5	Workspace/GWTrashFlight.m	{'FSNode/FSNIconsView.m': 4, 'Workspace/Desktop/Dock/DockIcon.m': 1}
+5	Workspace/GWExtensionsManager.m	{'Workspace/Thumbnailer/GWThumbnailer.m': 4, 'Workspace/Workspace.m': 1}
+5	Workspace/GWDaemonLink.m	{'Workspace/Workspace.m': 3, 'Operation/FileOpInfo.m': 2}
+5	Workspace/Finder/GWSearchBar.m	{'Workspace/FileViewer/GWViewerSidebar.m': 3, 'Workspace/Preferences/HiddenFilesPref.m': 2}
+5	Workspace/FileViewer/GWViewerItemFlow.m	{'Workspace/FileViewer/GWViewerSidebar.m': 5}
+5	Workspace/FileViewer/GWKeyHandover.m	{'Workspace/FileViewer/GWViewerSidebar.m': 3, 'Workspace/Workspace.m': 1, 'Workspace/WorkspaceApplication.m': 1}
+5	Operation/GWProgressPanel.m	{'FSNode/FSNIcon.m': 3, 'FSNode/FSNPathComponentsViewer.m': 1, 'Workspace/FileViewer/GWViewerSidebar.m': 1}
+5	Operation/GWPrivilegedExecutor.m	{'Workspace/Workspace.m': 2, 'Tools/fswatcher/fswatcher-inotify.m': 2, 'Inspector/Inspector.m': 1}
+5	FSNode/FSNSelectionIdentity.m	{'Workspace/Desktop/Dock/Dock.m': 5}
+5	FSNode/FSNIconLoader.m	{'Workspace/ISOWrite/ISOWriteHandler.m': 5}
+5	FSNode/FSNIconDragSession.m	{'FSNode/FSNIconsView.m': 4, 'Workspace/Desktop/Dock/DockIcon.m': 1}
+4	Workspace/Preferences/GWImageFileWell.m	{'FSNode/FSNIconsView.m': 4}
+4	Workspace/GWWindowOwnership.m	{'FSNode/FSNBrowserColumn.m': 3, 'Workspace/Desktop/GWDesktopManager.m': 1}
+4	Workspace/Finder/GWSearchEngine.m	{'Tools/fswatcher/fswatcher.m': 2, 'Workspace/Workspace.m': 1, 'Workspace/Desktop/GWDesktopView.m': 1}
+4	Workspace/FileViewer/GWViewerGeometry.h	{'Workspace/FileViewer/GWSpatialViewer.h': 4}
+4	Workspace/FileViewer/GWSidebarVolumes.m	{'Workspace/FileViewer/GWViewerSidebar.m': 3, 'Workspace/Workspace+UITesting.m': 1}
+4	Operation/GWMetadataCopier.m	{'Workspace/Workspace+UITesting.m': 2, 'Workspace/Workspace.m': 2}
+3	Workspace/Preferences/SpringLoadingPref.h	{'Workspace/main.m': 3}
+3	Workspace/GWTrashFlight.h	{'Workspace/main.m': 3}
+3	Workspace/GWTerminationSignal.m	{'Workspace/FileViewer/GWViewerSidebar.m': 2, 'Tools/fswatcher/fswatcher-inotify.m': 1}
+3	Workspace/GWOOMProtection.m	{'Workspace/main.m': 3}
+3	Workspace/Finder/Modules/FModuleControls.h	{'Workspace/main.m': 3}
+3	Workspace/Finder/GWSmartFolders.m	{'Workspace/Workspace+UITesting.m': 1, 'Workspace/Preferences/IconsPref.m': 1, 'Workspace/Workspace.m': 1}
+3	Workspace/Finder/GWSearchKinds.h	{'Tools/gw-unmount/gw-unmount.m': 3}
+3	Workspace/FileViewer/GWSidebarPlaces.m	{'FSNode/FSNodeRep.m': 3}
+3	Workspace/Desktop/Dock/DockStack.h	{'Workspace/main.m': 3}
+3	Workspace/Desktop/Dock/DockMiniatureWatcher.m	{'Workspace/FileViewer/GWViewersManager.m': 3}
+3	Operation/GWFileManager.m	{'Operation/FileOpInfo.h': 3}
+3	Operation/GWConflictPanel.m	{'Workspace/Workspace.m': 3}
+3	Inspector/SummaryInfoModel.m	{'Workspace/Workspace+UITesting.m': 1, 'Workspace/Workspace.m': 1, 'Workspace/Desktop/GWDesktopManager.m': 1}
+3	Inspector/FinderInfoLocker.m	{'Workspace/main.m': 3}
+3	GitContextMenu/GitContextMenu.m	{'Workspace/Workspace.m': 3}
+3	GWMetadata/MDKit/GWSavedSearch.m	{'Workspace/main.m': 3}
+3	FSNode/GWThumbnailStore.m	{'Workspace/Workspace.m': 3}
+3	FSNode/FSNSpringLoader.h	{'Workspace/main.m': 3}
+3	FSNode/FSNNameCompare.m	{'FSNode/FSNode.m': 3}
+3	FSNode/FSNIconDragSession.h	{'Workspace/main.m': 3}
+3	FSNode/FSNAliasIcon.m	{'Workspace/Desktop/Dock/DockIcon.m': 3}
+3	FSNode/FSNAlias.m	{'Workspace/Workspace+UITesting.m': 2, 'Workspace/Dialogs/CompletionField.m': 1}
+2	Workspace/ISOWrite/GWHelperTask.m	{'Workspace/Workspace+UITesting.m': 1, 'Workspace/WorkspaceApplication.m': 1}
+2	Workspace/ISOWrite/DiskFormatOperation.m	{'Workspace/Workspace.m': 2}
+2	Workspace/GWStationery.m	{'Workspace/Workspace.m': 2}
+2	Workspace/GWScaleFactor.m	{'Workspace/Desktop/GWDesktopWindow.m': 2}
+2	Workspace/GWOpenItemAnimation.m	{'Workspace/WorkspaceApplication.m': 1, 'FSNode/FSNIconsView.m': 1}
+2	Workspace/GWModifierState.m	{'Workspace/Desktop/GWDesktopWindow.m': 2}
+2	Workspace/Finder/GWSearchController.m	{'Workspace/Workspace.m': 1, 'Workspace/FileViewer/GWViewerSidebar.m': 1}
+2	Workspace/FileViewer/GWSidebarChanges.m	{'FSNode/FSNode.m': 2}
+2	Workspace/FileViewer/GWRewindScheduleSheet.m	{'Workspace/Workspace.m': 2}
+2	Workspace/FileViewer/GWRewindPanel.m	{'Workspace/FileViewer/GWSpatialViewer.m': 2}
+2	Workspace/FileViewer/GWRewind.m	{'Workspace/Workspace+UITesting.m': 2}
+2	Workspace/DBusConnection.m	{'Workspace/Workspace.m': 2}
+2	Inspector/InfoModel.m	{'Workspace/Workspace.m': 2}
+2	GWMetadata/gmds/mdextractor/Extractors/ExtractorWords.h	{'GWMetadata/gmds/mdextractor/Extractors/XmlExtractor/XmlExtractor.m': 1, 'Workspace/Workspace+UITesting.m': 1}
+2	GWMetadata/MDKit/MDKIndexStatus.m	{'Workspace/Preferences/OperationPrefs.m': 2}
+2	FSNode/FSNSpringLoader.m	{'Workspace/Desktop/Dock/DockIcon.m': 1, 'Workspace/Workspace.m': 1}
+2	FSNode/FSNNameCompare.h	{'FSNode/FSNode.m': 2}
+1	Workspace/Network/SMBDiscovery.m	{'Workspace/WorkspaceApplication.m': 1}
+1	Workspace/LookInside/GWLookInsidePreviewKind.m	{'Workspace/Workspace.m': 1}
+1	Workspace/GWToolPath.m	{'Workspace/Workspace.m': 1}
+1	Workspace/GWMenuCommands.m	{'Workspace/Desktop/GWDesktopView.m': 1}
+1	Workspace/GWLaunchEnvironment.m	{'Workspace/FileViewer/GWViewer.m': 1}
+1	Workspace/GWArchiveOperation.m	{'Workspace/Workspace.m': 1}
+1	Workspace/GWAlignLogically.m	{'Workspace/FileViewer/GWViewer.m': 1}
+1	Workspace/Finder/SmartFolder/GWFindCriteria.m	{'FSNode/FSNIconsView.m': 1}
+1	Workspace/Finder/GWSearchResultSet.m	{'GWMetadata/gmds/mdextractor/updater.m': 1}
+1	Workspace/Finder/GWSearchQuery.m	{'Workspace/Finder/Modules/FModuleSize/FModuleSize.m': 1}
+1	Workspace/FileViewer/GWViewerToolbar.m	{'Workspace/FileViewer/GWViewersManager.m': 1}
+1	Workspace/Desktop/GWPreferencePane.m	{'Workspace/Workspace.m': 1}
+1	Workspace/Desktop/GWDesktopGridGeometry.h	{'Workspace/Desktop/GWDesktopView.m': 1}
+1	Tools/mac-oracle/dstool.m	{'GWMetadata/gmds/mdextractor/updater.m': 1}
+1	Tools/mac-metadata-interop/write-sidecars.m	{'Workspace/Workspace+UITesting.m': 1}
+1	Tools/mac-alias-interop/gw-alias-writer.m	{'Tools/uitest/uitest.m': 1}
+1	Tools/mac-alias-interop/gen_alias_for_mac.m	{'Workspace/Workspace+UITesting.m': 1}
+1	Tools/ddbd/DDBUpdateQueue.m	{'Workspace/WorkspaceApplication.m': 1}
+1	Operation/GWTrashOrigins.m	{'Workspace/Workspace+UITesting.m': 1}
+1	Operation/GWDestinationClassifier.m	{'Workspace/Workspace.m': 1}
+1	GWMetadata/gmds/mdextractor/GMDSFinderAttributes.m	{'Workspace/Workspace+UITesting.m': 1}
+1	FSNode/GWThumbnailFormat.m	{'Workspace/Workspace+UITesting.m': 1}
+1	FSNode/FSNListRowModel.m	{'GWMetadata/gmds/mdextractor/updater.m': 1}
+1	FSNode/FSNKindNames.m	{'FSNode/FSNFunctions.m': 1}
+1	FSNode/FSNAuthorization.m	{'Workspace/Workspace.m': 1}
