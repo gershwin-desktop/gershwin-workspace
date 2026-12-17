@@ -27,8 +27,11 @@ ADDITIONAL_OBJCFLAGS += $(shell pkg-config --cflags x11 2>/dev/null)
 ADDITIONAL_LIB_DIRS += -L../../Core/GWCore.framework/Versions/1 \
   -L../../Platform/GWPlatform.framework/Versions/1
 ADDITIONAL_TOOL_LIBS += -lGWCore -lGWPlatform
-# GWCore needs GWCoreServices, from the tree as well.
+# GWCore needs GWCoreServices, from the tree as well.  The search path is
+# an RPATH, not a RUNPATH: only an RPATH also serves the libraries' own
+# dependencies, and nothing is installed where the CI runs these.
 ADDITIONAL_LIB_DIRS += -L../../CoreServices/GWCoreServices.framework/Versions/1
 ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Core/GWCore.framework/Versions/1 \
   -Wl,-rpath,$(CURDIR)/../../Platform/GWPlatform.framework/Versions/1 \
-  -Wl,-rpath,$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1
+  -Wl,-rpath,$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1 \
+  -Wl,--disable-new-dtags
