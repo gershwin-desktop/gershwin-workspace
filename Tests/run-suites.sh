@@ -111,18 +111,5 @@ if [ -s "$locklog" ]; then
   cat "$locklog"
 fi
 rm -f "$locklog"
-awk '
-  /^Testing .*\.\.\.$/ { flush(); n = 0 }
-  { buf[n++] = $0 }
-  /^Failed |aborted without|Error [0-9]|error:/ { bad = 1 }
-  function flush(  i, from) {
-    if (bad) {
-      from = (n > 120) ? n - 120 : 0
-      print "----- " buf[0]
-      for (i = from; i < n; i++) print buf[i]
-    }
-    bad = 0
-  }
-  END { flush() }
-' tests.log
+sh ./print-failed-tests.sh tests.log
 exit 1

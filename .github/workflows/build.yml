@@ -109,7 +109,8 @@ jobs:
             (set +u; . /System/Library/Makefiles/GNUstep.sh &&
               gmake -C "$BASE/gershwin-workspace/rewrite" &&
               if command -v bash >/dev/null 2>&1; then
-                cd "$BASE/gershwin-workspace/rewrite/Tests" && gnustep-tests CoreServices Core
+                cd "$BASE/gershwin-workspace/rewrite/Tests" && { gnustep-tests CoreServices Core ||
+                  { sh ../../Tests/print-failed-tests.sh; exit 1; }; }
               fi)
             # Multi-monitor checks on a private Xorg with the dummy driver
             # (16 RandR outputs); the script picks a free display from :200.
@@ -172,7 +173,8 @@ jobs:
         run: |
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite
-          cd gershwin-workspace/rewrite/Tests && gnustep-tests CoreServices Core Platform Workspace Extensions
+          cd gershwin-workspace/rewrite/Tests && { gnustep-tests CoreServices Core Platform Workspace Extensions ||
+            { sh ../../Tests/print-failed-tests.sh; exit 1; }; }
 
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
@@ -294,7 +296,8 @@ jobs:
         run: |
           . /System/Library/Makefiles/GNUstep.sh
           make -C gershwin-workspace/rewrite
-          cd gershwin-workspace/rewrite/Tests && gnustep-tests CoreServices Core Platform Workspace Extensions
+          cd gershwin-workspace/rewrite/Tests && { gnustep-tests CoreServices Core Platform Workspace Extensions ||
+            { sh ../../Tests/print-failed-tests.sh; exit 1; }; }
 
       - name: Multi-monitor tests (Xorg dummy driver)
         # Desktop suites and a live unplug check on a private Xorg with 16
@@ -424,7 +427,8 @@ jobs:
             (set +u; . /System/Library/Makefiles/GNUstep.sh &&
               gmake -C "$BASE/gershwin-workspace/rewrite" &&
               if command -v bash >/dev/null 2>&1; then
-                cd "$BASE/gershwin-workspace/rewrite/Tests" && gnustep-tests CoreServices Core
+                cd "$BASE/gershwin-workspace/rewrite/Tests" && { gnustep-tests CoreServices Core ||
+                  { sh ../../Tests/print-failed-tests.sh; exit 1; }; }
               fi)
             # Multi-monitor tests are not run here: they need a private Xorg
             # with the dummy video driver, and it is not known to be installed
