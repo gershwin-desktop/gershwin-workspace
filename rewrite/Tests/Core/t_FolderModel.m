@@ -7,13 +7,46 @@
  * (S-CORE-001 to S-CORE-007, 034 to 048). */
 
 #import "CoreTestSupport.h"
+#import "GWFolderListing.h"
 #import "GWHiddenPolicy.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 #import <fcntl.h>
+#import <objc/runtime.h>
 #import <unistd.h>
 
 static FakeChangeSource *source;
+
+/* Holds background listings while closed, so that a check made while one
+ * is in flight does not depend on how fast the machine lists a folder.  A
+ * listing on the main thread (a reload) passes. */
+static NSCondition *listingGate;
+static BOOL listingGateClosed;
+static NSArray *(*originalItemsInFolder)(id, SEL, NSString *);
+
+static NSArray *GatedItemsInFolder(id self, SEL _cmd, NSString *path)
+{
+  [listingGate lock];
+  while (listingGateClosed && ![NSThread isMainThread]) {
+    [listingGate wait];
+  }
+  [listingGate unlock];
+  return originalItemsInFolder(self, _cmd, path);
+}
+
+static void SetListingGateClosed(BOOL closed)
+{
+  if (listingGate == nil) {
+    listingGate = [NSCondition new];
+    Method method = class_getClassMethod([GWFolderListing class], @selector(itemsInFolder:));
+    originalItemsInFolder = (NSArray * (*)(id, SEL, NSString *))
+        method_setImplementation(method, (IMP)GatedItemsInFolder);
+  }
+  [listingGate lock];
+  listingGateClosed = closed;
+  [listingGate broadcast];
+  [listingGate unlock];
+}
 
 static void Flush(void)
 {
@@ -308,6 +341,7 @@ int main(void)
     RecordingObserver *bigObserver = [[RecordingObserver alloc] init];
     [large addObserver:bigObserver];
     WriteFile(big, @"late.dat", 0);
+    SetListingGateClosed(YES);
     Fire(big, @"late.dat");
     NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:2.0];
     while (![GWFolderModel isLoading] && [limit timeIntervalSinceNow] > 0) {
@@ -318,6 +352,7 @@ int main(void)
          "the listing is read while the run loop goes on")
     Remove(big, @"late.dat");
     [large reload];
+    SetListingGateClosed(NO);
     Flush();
     PASS(![GWFolderModel isLoading] && ![NamesOf(large.items) containsObject:@"late.dat"] &&
              [bigObserver.batches count] == 0,
