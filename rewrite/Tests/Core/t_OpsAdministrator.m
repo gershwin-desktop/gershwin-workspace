@@ -197,6 +197,10 @@ int main(int argc, char **argv)
 
   START_SET("the run on the other side")
   op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt", @"f" ]), delegate);
+  if (op.error != nil) {
+    /* What the other side said is the only trace of why it failed. */
+    NSLog(@"the other side failed: %@", op.error);
+  }
   PASS(op.state == GWOperationStateDone && delegate.finishCount == 1 &&
            [ReadText(P(P(dst, @"f"), @"inner.txt")) isEqual:@"inner"],
        "a copy runs there to its end")
