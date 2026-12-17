@@ -59,11 +59,29 @@ static GWOperationRequest *Req(GWOperationKind kind, NSString *s, NSString *d, N
   return [GWOperationRequest requestWithKind:kind source:s destination:d names:names];
 }
 
-/* The command that starts the tool, copied into folder for owner with the
- * tree's libraries it was loaded with: nobody may not reach a checkout
- * under a private home, as in the CI.  The other side is started with a
- * fixed environment, so the command itself names where the libraries are. */
-static NSArray *CopyToolInto(NSString *tool, NSString *folder, struct passwd *owner)
+/* The command that starts tool.  The other side gets a fixed environment,
+ * so the command itself names where the libraries are: those the tool
+ * found by LD_LIBRARY_PATH, such as GNUstep's where no loader
+ * configuration names them, after any in libraries. */
+static NSArray *ToolCommand(NSString *tool, NSString *libraries)
+{
+  NSMutableArray *folders = [NSMutableArray array];
+  const char *inherited = getenv("LD_LIBRARY_PATH");
+  if (libraries != nil) {
+    [folders addObject:libraries];
+  }
+  if (inherited != NULL && *inherited != '\0') {
+    [folders addObject:[NSString stringWithUTF8String:inherited]];
+  }
+  return @[
+    @"/usr/bin/env",
+    [@"LD_LIBRARY_PATH=" stringByAppendingString:[folders componentsJoinedByString:@":"]], tool
+  ];
+}
+
+/* The tool, copied into folder for owner with the tree's libraries it was
+ * loaded with: nobody may not reach a checkout under a private home. */
+static NSString *CopyToolInto(NSString *tool, NSString *folder, struct passwd *owner)
 {
   NSFileManager *manager = [NSFileManager defaultManager];
   /* One function of GWCore and one of the GWCoreServices it needs. */
@@ -88,9 +106,7 @@ static NSArray *CopyToolInto(NSString *tool, NSString *folder, struct passwd *ow
   for (NSString *copy in copies) {
     chown([copy fileSystemRepresentation], owner -> pw_uid, owner -> pw_gid);
   }
-  return @[
-    @"/usr/bin/env", [@"LD_LIBRARY_PATH=" stringByAppendingString:folder], [copies firstObject]
-  ];
+  return [copies firstObject];
 }
 
 int main(int argc, char **argv)
@@ -104,7 +120,8 @@ int main(int argc, char **argv)
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   char self[PATH_MAX];
   realpath(argv[0], self);
-  NSArray *command = @[ [NSString stringWithUTF8String:self] ];
+  NSString *tool = [NSString stringWithUTF8String:self];
+  NSString *libraries = nil;
   /* Not the temporary folder of the user, which may be closed to others. */
   char pattern[] = "/tmp/gwadmin-XXXXXX";
   NSString *root = [NSString stringWithUTF8String:mkdtemp(pattern)];
@@ -113,11 +130,13 @@ int main(int argc, char **argv)
     chown([root fileSystemRepresentation], nobody -> pw_uid, nobody -> pw_gid);
     NSString *bin = P(root, @"bin");
     MakeFolder(root, @"bin");
-    command = CopyToolInto([command firstObject], bin, nobody);
+    tool = CopyToolInto(tool, bin, nobody);
+    libraries = bin;
     if (setgid(nobody->pw_gid) != 0 || setuid(nobody->pw_uid) != 0) {
       return 1;
     }
   }
+  NSArray *command = ToolCommand(tool, libraries);
   NSString *src = P(root, @"src");
   NSString *dst = P(root, @"dst");
   NSString *locked = P(root, @"locked");
