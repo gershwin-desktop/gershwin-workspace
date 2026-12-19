@@ -692,6 +692,9 @@ static NSUInteger WTPModifierMask(NSString *list)
   return WTPProtocolVersion;
 }
 
+/* Calls deferred by -performSoon:target:argument: that have not run yet. */
+static NSMutableArray *WTPSoonCalls = nil;
+
 - (BOOL)isBusy
 {
   NSArray *all = [NSApp windows];
@@ -705,6 +708,11 @@ static NSUInteger WTPModifierMask(NSString *list)
         {
           return YES;
         }
+    }
+  /* A press or other call answered before it ran is still to come. */
+  if ([WTPSoonCalls count] > 0)
+    {
+      return YES;
     }
   return [[[[self app] valueForKey: @"fileOpsManager"] valueForKey: @"fileOperations"] count] > 0;
 }
@@ -1190,8 +1198,22 @@ static NSButton *WTPButtonTitled(NSView *view, NSString *title)
     }
   /* Pressing a modal panel's button ends its session; deferred so the
    * answer to this call goes out first. */
-  [self performSoon: @selector(performClick:) target: button argument: nil];
+  [self performSoon: @selector(pressButton:) target: self argument: button];
   return WTPOK();
+}
+
+/* What -performClick: does, less its highlight: that runs the run loop for
+ * a tenth of a second with the button's window as the current graphics
+ * context, and the next request served there can close the panel (a sheet
+ * goes with its parent viewer), freeing that context under the press. */
+- (void)pressButton:(NSButton *)button
+{
+  if (![button isEnabled])
+    {
+      return;
+    }
+  [button setNextState];
+  [button sendAction: [button action] to: [button target]];
 }
 
 /* The point of a screen point in a window's own coordinates. */
@@ -1361,9 +1383,6 @@ static NSView *WTPHitView(NSWindow *win, NSPoint windowPoint)
     }
   return out;
 }
-
-/* Calls deferred by -performSoon:target:argument: that have not run yet. */
-static NSMutableArray *WTPSoonCalls = nil;
 
 /* Runs target's selector once the current request has been answered, in
  * the default or a modal panel's mode, whichever the loop runs next.  The
