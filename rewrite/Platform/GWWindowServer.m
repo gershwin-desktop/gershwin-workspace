@@ -478,6 +478,7 @@ static BOOL haveLastFramedExtents;
   Window root;
   XRRScreenResources *resources;
   RROutput primary;
+  NSSize rootSize;
   int i;
 
   if (primaryIndex != NULL) {
@@ -487,6 +488,7 @@ static BOOL haveLastFramedExtents;
     return rects;
   }
   root = DefaultRootWindow(_display);
+  rootSize = [self rootSize];
   [self beginTrap];
   resources = XRRGetScreenResourcesCurrent(_display, root);
   primary = XRRGetOutputPrimary(_display, root);
@@ -497,14 +499,18 @@ static BOOL haveLastFramedExtents;
     if (output != NULL && output->connection == RR_Connected && output->crtc != None) {
       crtc = XRRGetCrtcInfo(_display, resources, output->crtc);
     }
-    /* Lit means a mode on a crtc of non-zero size; a connected output
-     * that is switched off has none. */
-    if (crtc != NULL && crtc->width > 0 && crtc->height > 0) {
-      if (resources->outputs[i] == primary && primaryIndex != NULL) {
-        *primaryIndex = (NSInteger)[rects count];
+    /* Lit means a mode on a crtc that shows part of the root; a connected
+     * output that is switched off has none. */
+    if (crtc != NULL) {
+      NSRect shown = GWMonitorRectOnRoot(NSMakeRect(crtc->x, crtc->y, crtc->width, crtc->height),
+                                         rootSize);
+
+      if (!NSIsEmptyRect(shown)) {
+        if (resources->outputs[i] == primary && primaryIndex != NULL) {
+          *primaryIndex = (NSInteger)[rects count];
+        }
+        [rects addObject:[NSValue valueWithRect:shown]];
       }
-      [rects addObject:[NSValue
-                           valueWithRect:NSMakeRect(crtc->x, crtc->y, crtc->width, crtc->height)]];
     }
     if (crtc != NULL) {
       XRRFreeCrtcInfo(crtc);

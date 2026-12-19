@@ -41,6 +41,12 @@ NSRect GWScreenRectFromRootRect(NSRect rootRect, CGFloat rootHeight, CGFloat sca
  * them or -1.  -1 only for no monitors, where the whole screen is used. */
 NSInteger GWPrimaryMonitorIndex(const NSRect *monitors, NSUInteger count, NSInteger randrPrimary);
 
+/* S-PLAT-201: the part of a crtc (root coordinates) that the root of
+ * rootSize holds, empty when none.  Some servers report a crtc larger than
+ * the root (Xvfb on Arch: 1280 by 1024 on a 1024 by 768 root), and nothing
+ * beyond the root can be shown. */
+NSRect GWMonitorRectOnRoot(NSRect crtc, NSSize rootSize);
+
 /* S-PLAT-103: the twelve values of _NET_WM_STRUT_PARTIAL (the first four
  * are _NET_WM_STRUT) that reserve exactly barRect (root coordinates) at
  * edge of a root of rootSize.  Measured from the root edge, limited to the

@@ -67,6 +67,11 @@ NSInteger GWPrimaryMonitorIndex(const NSRect *monitors, NSUInteger count, NSInte
   return 0;
 }
 
+NSRect GWMonitorRectOnRoot(NSRect crtc, NSSize rootSize)
+{
+  return NSIntersectionRect(crtc, NSMakeRect(0, 0, rootSize.width, rootSize.height));
+}
+
 void GWStrutForBar(NSRect barRect, NSSize rootSize, GWScreenEdge edge, long strut[12])
 {
   NSRect bar = GWRoundRectOutward(barRect);

@@ -58,6 +58,14 @@ int main(void)
       PASS(GWPrimaryMonitorIndex(offset, 2, -1) == 0, "else the first lit monitor");
       PASS(GWPrimaryMonitorIndex(offset, 0, -1) == -1, "with none, the whole screen (-1)");
       PASS(GWPrimaryMonitorIndex(sideBySide, 2, 5) == 1, "a primary that is not lit is ignored");
+      PASS(NSEqualRects(GWMonitorRectOnRoot(NSMakeRect(0, 0, 1280, 1024), NSMakeSize(1024, 768)),
+                        NSMakeRect(0, 0, 1024, 768)),
+           "a crtc reported larger than the root shows only the root");
+      PASS(NSEqualRects(GWMonitorRectOnRoot(NSMakeRect(1920, 0, 1280, 1024), NSMakeSize(3200, 1080)),
+                        NSMakeRect(1920, 0, 1280, 1024)),
+           "a crtc within the root is kept as it is");
+      PASS(NSIsEmptyRect(GWMonitorRectOnRoot(NSMakeRect(1024, 0, 800, 600), NSMakeSize(1024, 768))),
+           "a crtc wholly off the root shows nothing");
     }
     END_SET("primary monitor (S-PLAT-201)")
 
