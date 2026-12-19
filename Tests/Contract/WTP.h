@@ -37,6 +37,7 @@
 /* Keys of every answer. */
 #define WTPKeyOK @"ok"
 #define WTPKeyError @"error"
+#define WTPErrorNested @"nested" /* -waitForIdle: served inside a wait */
 #define WTPKeyWindow @"window"   /* -openFolder:newBrowser: window number */
 #define WTPKeyEnabled @"enabled" /* -performMenuItem: validation result */
 
@@ -144,7 +145,11 @@
 
 /* Answers once the run loop has no pending work: no queued display, no
  * pending timers due within the next 50 ms, no file operation running, no
- * directory still loading.  WTPKeyOK is NO when timeout elapsed first. */
+ * directory still loading.  WTPKeyOK is NO when timeout elapsed first, or
+ * with WTPKeyError WTPErrorNested at once when the request was served
+ * inside a wait of the application's own (for the answer to a call it
+ * made, or a modal session already answered): what it waits for goes on
+ * only after this request returns, so the caller asks again. */
 - (NSDictionary *)waitForIdle:(NSTimeInterval)timeout;
 
 /* Queries. */

@@ -48,7 +48,18 @@
 
 - (BOOL)waitUntilIdle:(NSTimeInterval)timeout
 {
-  return [WTPClient succeeded: [_app waitForIdle: timeout]];
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow: timeout];
+  NSDictionary *answer = [_app waitForIdle: timeout];
+
+  /* Asked again once the application has left the wait it was in. */
+  while (![WTPClient succeeded: answer]
+         && [[answer objectForKey: WTPKeyError] isEqual: WTPErrorNested]
+         && [deadline timeIntervalSinceNow] > 0)
+    {
+      [NSThread sleepForTimeInterval: 0.05];
+      answer = [_app waitForIdle: MAX([deadline timeIntervalSinceNow], 0.0)];
+    }
+  return [WTPClient succeeded: answer];
 }
 
 - (NSDictionary *)windowForPath:(NSString *)path

@@ -724,8 +724,17 @@ static NSMutableArray *WTPSoonCalls = nil;
    * can be a mode the file operations' connections do not listen in, so an
    * operation's end would wait for this very loop to give up.  Inside a
    * modal session the loop runs that session's mode, as the panel does. */
-  NSString *mode = ([NSApp modalWindow] != nil) ? NSModalPanelRunLoopMode : NSDefaultRunLoopMode;
+  NSWindow *modal = [NSApp modalWindow];
+  NSString *mode = (modal != nil) ? NSModalPanelRunLoopMode : NSDefaultRunLoopMode;
   int quiet = 0;
+
+  /* Served while the application waits for the answer to a call of its own
+   * (an operation thread's, a distributed notification's): that call holds
+   * up the work this would wait for. */
+  if ([[[NSRunLoop currentRunLoop] currentMode] isEqual: NSConnectionReplyMode])
+    {
+      return WTPFail(WTPErrorNested);
+    }
 
   /* Slices keep the loop - timers, display, the connection itself - running;
    * idle means several quiet slices in a row, which also covers timers that
@@ -734,6 +743,13 @@ static NSMutableArray *WTPSoonCalls = nil;
     {
       [[NSRunLoop currentRunLoop] runMode: mode
                                beforeDate: [NSDate dateWithTimeIntervalSinceNow: 0.02]];
+      /* Served inside a modal session that has since been answered: what
+       * the answer starts (an operation ending, say) runs only once that
+       * session returns, after this request. */
+      if (modal != nil && [NSApp modalWindow] != modal)
+        {
+          return WTPFail(WTPErrorNested);
+        }
       if ([self isBusy])
         {
           quiet = 0;
