@@ -148,13 +148,18 @@ int main(void)
                "Q-B-0071 the report can be dismissed")
         }
     }
+    /* Closed while the press may still be under way: the report can be
+     * attached to this viewer, and the application must survive losing it
+     * together with its parent. */
+    ShCloseViewersUnder(client, root);
+    PASS([client.app wtpVersion] > 0,
+         "closing the viewer right after the report is answered leaves the application running")
     [client waitUntilIdle: 30.0];
     added = NewEntries(root, known);
     PASS([added count] == 0,
          "Q-B-0071 a compression that could not read one file leaves no archive behind (%s)",
          WTPStr(added))
 
-    ShCloseViewersUnder(client, root);
     chmod([[bad stringByAppendingPathComponent: @"secret.txt"] fileSystemRepresentation], 0644);
     [fm removeItemAtPath: root error: NULL];
   END_SET("archive")
