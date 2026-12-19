@@ -104,7 +104,9 @@ int main(void)
        * the X server does. */
       GWMonitors *monitors = [[[GWMonitors alloc] initWithWindowServer:server scale:2] autorelease];
       PASS(NSEqualRects([monitors primaryRootFrame], NSMakeRect(0, 0, 1024, 768)),
-           "the only monitor (or the whole screen) is primary");
+           "the only monitor (or the whole screen) is primary (%s of %s)",
+           [NSStringFromRect([monitors primaryRootFrame]) UTF8String],
+           [[[server monitorRectsWithPrimaryIndex:NULL] description] UTF8String]);
       PASS(NSEqualRects([monitors desktopScreenFrame], NSMakeRect(0, 0, 512, 384)),
            "the desktop covers the root in points at scale 2");
       PASS(NSEqualRects([monitors rootRectForScreenRect:NSMakeRect(0, 0, 10, 10)],
