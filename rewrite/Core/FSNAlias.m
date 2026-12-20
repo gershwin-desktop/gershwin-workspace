@@ -216,18 +216,48 @@ fsnaUtf16TlvValue(NSString *s)
   return v;
 }
 
+/* A short name is in the Finder encoding, where a colon separates path
+ * components, so a colon inside a name is stored as a slash. */
 static NSString *
 readPascalString(const uint8_t *b, NSUInteger off, NSUInteger fieldSize)
 {
   NSUInteger len = MIN((NSUInteger)b[off], fieldSize - 1);
+  NSString *name;
 
   if (len == 0)
     {
       return nil;
     }
-  return [[NSString alloc] initWithBytes: b + off + 1
+  name = [[NSString alloc] initWithBytes: b + off + 1
 				  length: len
-				encoding: NSUTF8StringEncoding];
+				encoding: NSMacOSRomanStringEncoding];
+  if (name == nil)
+    {
+      return nil;
+    }
+  return [[name autorelease] stringByReplacingOccurrencesOfString: @"/"
+						       withString: @":"];
+}
+
+/* Tags 14 and 15: a character count, then the UTF-16 characters. */
+static NSString *
+readUnicodeTag(const uint8_t *b, NSUInteger off, NSUInteger tlen)
+{
+  NSUInteger count;
+
+  if (tlen < 2)
+    {
+      return nil;
+    }
+  count = readU16(b, off);
+  if (2 + count * 2 > tlen)
+    {
+      return nil;
+    }
+  return [[[NSString alloc] initWithBytes: b + off + 2
+				   length: count * 2
+				 encoding: NSUTF16BigEndianStringEncoding]
+	   autorelease];
 }
 
 static void
@@ -1047,23 +1077,24 @@ NSString * const FSNWorkspaceCreateAliasOperation =
   else if (newCanon)
     {
       _isDirectory = (readU16(b, 12) == 1);
-      _volumeName = readPascalString(b, 14, 32);
-      _targetName = readPascalString(b, 54, 32);
+      _volumeName = [readPascalString(b, 14, 32) retain];
+      _targetName = [readPascalString(b, 54, 32) retain];
       _targetCNID = readU32(b, 86);
     }
   else if (oldCanon)
     {
       _isDirectory = (readU16(b, 10) == 1);
-      _volumeName = readPascalString(b, 12, 28);
-      _targetName = readPascalString(b, 56, 64);
+      _volumeName = [readPascalString(b, 12, 28) retain];
+      _targetName = [readPascalString(b, 56, 64) retain];
       _targetCNID = readU32(b, 114);
     }
   else
     {
       _isDirectory = (readU16(b, 8) == 1);
-      _volumeName = readPascalString(b, 10, 28);
-      _targetName = readPascalString(b, 50, 64);
+      _volumeName = [readPascalString(b, 10, 28) retain];
+      _targetName = [readPascalString(b, 50, 64) retain];
       _targetCNID = readU32(b, 114);
+      _parentCNID = readU32(b, 46);
     }
 
   /* Tag-length-value data; odd lengths are followed by a pad byte. */
@@ -1099,23 +1130,27 @@ NSString * const FSNWorkspaceCreateAliasOperation =
 					   length: tlen
 					 encoding:NSUTF8StringEncoding];
 	      break;
+	    /* The long names win: the short ones are cut to their fields and
+	     * lose what the Finder encoding cannot hold. */
 	    case TLV_UNICODE_NAME:
-	      if (_targetName == nil)
-		{
-		  _targetName = [[NSString alloc]
-				  initWithBytes: b + valueOff
-					 length: tlen
-				       encoding: NSUTF16BigEndianStringEncoding];
-		}
+	      {
+		NSString *name = readUnicodeTag(b, valueOff, tlen);
+
+		if (name != nil)
+		  {
+		    ASSIGN(_targetName, name);
+		  }
+	      }
 	      break;
 	    case TLV_UNICODE_VOLUME:
-	      if (_volumeName == nil)
-		{
-		  _volumeName = [[NSString alloc]
-				  initWithBytes: b + valueOff
-					 length: tlen
-				       encoding: NSUTF16BigEndianStringEncoding];
-		}
+	      {
+		NSString *name = readUnicodeTag(b, valueOff, tlen);
+
+		if (name != nil)
+		  {
+		    ASSIGN(_volumeName, name);
+		  }
+	      }
 	      break;
 	    default:
 	      break;
@@ -1146,6 +1181,13 @@ NSString * const FSNWorkspaceCreateAliasOperation =
 	}
       DESTROY(_posixPath);
       _posixPath = [abs retain];
+    }
+  /* Without a mount point the form of the path tells the volume: only the
+   * startup volume's paths lack the leading slash. */
+  else if (_posixPath != nil && [_volumeMountPoint length] == 0
+	   && [_posixPath hasPrefix: @"/"] == NO)
+    {
+      ASSIGN(_posixPath, [@"/" stringByAppendingString: _posixPath]);
     }
 
   return self;
@@ -1383,6 +1425,11 @@ fsnaStoreForks(NSString *path, NSData *finderInfo, NSData *resourceFork)
 - (uint32_t)targetCNID
 {
   return _targetCNID;
+}
+
+- (uint32_t)parentCNID
+{
+  return _parentCNID;
 }
 
 @end

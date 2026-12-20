@@ -6,6 +6,7 @@
 /* Alias files (Operations.md part 5): the record, its containers, storage,
  * resolution, Show Original and the make alias operation. */
 
+#import "FSNAlias.h"
 #import "GWAlias.h"
 #import "GWExtendedAttributes.h"
 #import "GWItemInfo.h"
@@ -61,6 +62,27 @@ static NSString *TagString(NSData *record, uint16_t wanted)
     pos += 4 + length + (length & 1);
   }
   return nil;
+}
+
+/* The record with a tag renamed to one no reader knows, so it is skipped. */
+static NSData *WithoutTag(NSData *record, uint16_t unwanted)
+{
+  NSMutableData *copy = [[record mutableCopy] autorelease];
+  unsigned char *b = [copy mutableBytes];
+  NSUInteger pos = 150;
+  while (pos + 4 <= [copy length]) {
+    uint16_t tag = BE16(b + pos);
+    uint16_t length = BE16(b + pos + 2);
+    if (tag == 0xFFFF) {
+      break;
+    }
+    if (tag == unwanted) {
+      b[pos] = 0x77;
+      b[pos + 1] = 0x77;
+    }
+    pos += 4 + length + (length & 1);
+  }
+  return copy;
 }
 
 static BOOL HasAttributes(NSString *path)
@@ -150,6 +172,25 @@ int main(void)
   NSMutableData *v3 = [[record mutableCopy] autorelease];
   ((unsigned char *)[v3 mutableBytes])[7] = 3;
   PASS([GWAlias aliasWithRecord:v3] == nil, "only version 2 records are read")
+
+  /* Reading (S-ALIAS-005): the long forms win, the short ones stand in. */
+  NSString *longName = [@"" stringByPaddingToLength:70 withString:@"n" startingAtIndex:0];
+  WriteText(P(docs, longName), @"");
+  NSData *longRecord = [[GWAlias aliasForPath:P(docs, longName)] record];
+  PASS_EQUAL([GWAlias aliasWithRecord:longRecord].targetName, longName,
+             "a name longer than its short field reads back whole from tag 14")
+  NSString *accented = @"caf\u00e9 a:b";
+  WriteText(P(docs, accented), @"");
+  NSData *shortOnly = WithoutTag([[GWAlias aliasForPath:P(docs, accented)] record], 14);
+  PASS_EQUAL([[[FSNAlias alloc] initWithData:shortOnly] autorelease].targetName, accented,
+             "without tag 14 the short name reads in the Finder encoding, slash as colon")
+  NSMutableData *withParent = [[record mutableCopy] autorelease];
+  memcpy((unsigned char *)[withParent mutableBytes] + 46, "\x00\x01\x02\x03", 4);
+  PASS([GWAlias aliasWithRecord:withParent].parentID == 0x00010203, "the parent id reads back")
+  if ([mount isEqual:@"/"]) {
+    PASS_EQUAL([GWAlias aliasWithRecord:WithoutTag(record, 19)].targetPath, target,
+               "without a mount point a path without a slash is on the startup volume")
+  }
   PASS([[GWAlias aliasForPath:docs] isFolder], "a folder's record says folder")
   GWAlias *rootAlias = [GWAlias aliasForPath:@"/"];
   PASS([rootAlias.mountPoint isEqual:@"/"] && [rootAlias.volumeName isEqual:@"System Disk"],

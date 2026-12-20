@@ -29,7 +29,6 @@ static NSString *const ResourceForkAttribute = @"com.apple.ResourceFork";
 
 enum {
   /* The record (S-ALIAS-005). */
-  RecordHeaderLength = 150,
   RecordVolumeNameMax = 27,
   RecordTargetNameMax = 63,
   TagParentName = 0,
@@ -73,11 +72,6 @@ static uint16_t Get16(const unsigned char *b)
   return (uint16_t)((b[0] << 8) | b[1]);
 }
 
-static uint32_t Get32(const unsigned char *b)
-{
-  return ((uint32_t)b[0] << 24) | ((uint32_t)b[1] << 16) | ((uint32_t)b[2] << 8) | b[3];
-}
-
 /* A name in the Finder encoding: a colon separates path components
  * there, so a colon inside a name is written as a slash. */
 static NSData *ShortName(NSString *name, NSUInteger limit)
@@ -103,15 +97,6 @@ static void PutPascal(NSMutableData *data, NSString *name, NSUInteger limit)
   [data increaseLengthBy:limit - [bytes length]];
 }
 
-static NSString *GetPascal(const unsigned char *b, NSUInteger limit)
-{
-  NSUInteger length = MIN((NSUInteger)b[0], limit);
-  NSString *name = [[NSString alloc] initWithBytes:b + 1
-                                            length:length
-                                          encoding:NSMacOSRomanStringEncoding];
-  return [name stringByReplacingOccurrencesOfString:@"/" withString:@":"];
-}
-
 static void PutTag(NSMutableData *data, unsigned tag, NSData *value)
 {
   Put16(data, tag);
@@ -131,30 +116,6 @@ static NSData *UnicodeTag(NSString *name)
     Put16(data, [name characterAtIndex:i]);
   }
   return data;
-}
-
-static NSString *GetUnicode(NSData *value)
-{
-  const unsigned char *b = [value bytes];
-  if ([value length] < 2) {
-    return nil;
-  }
-  NSUInteger count = Get16(b);
-  if (2 + count * 2 > [value length]) {
-    return nil;
-  }
-  unichar *characters = malloc(count * sizeof(unichar) + 1);
-  for (NSUInteger i = 0; i < count; i++) {
-    characters[i] = Get16(b + 2 + i * 2);
-  }
-  NSString *name = [[NSString alloc] initWithCharacters:characters length:count];
-  free(characters);
-  return name;
-}
-
-static NSString *UTF8Of(NSData *value)
-{
-  return [[NSString alloc] initWithData:value encoding:NSUTF8StringEncoding];
 }
 
 static NSError *PosixError(int code, NSString *path)
@@ -208,14 +169,15 @@ static NSString *MountPointOf(NSString *path, dev_t device)
   return @"/";
 }
 
-static NSString *JoinMount(NSString *mount, NSString *relative)
+/* A path below mount as tag 18 holds it (S-ALIAS-006): without a leading
+ * slash on the startup volume, with one on any other. */
+static NSString *RelativeToMount(NSString *full, NSString *mount)
 {
-  NSString *joined = [mount isEqualToString:@"/"] ? [@"/" stringByAppendingString:relative]
-                                                  : [mount stringByAppendingString:relative];
-  if ([joined length] > 1 && [joined hasSuffix:@"/"]) {
-    joined = [joined substringToIndex:[joined length] - 1];
+  if (mount == nil || [mount isEqualToString:@"/"]) {
+    return [full hasPrefix:@"/"] ? [full substringFromIndex:1] : full;
   }
-  return joined;
+  NSString *relative = [full hasPrefix:mount] ? [full substringFromIndex:[mount length]] : full;
+  return [relative length] == 0 ? @"/" : relative;
 }
 
 @implementation GWAlias {
@@ -246,15 +208,7 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   NSString *mount = MountPointOf(full, st.st_dev);
   alias->_mountPoint = mount;
   alias->_volumeName = [mount isEqualToString:@"/"] ? @"System Disk" : [mount lastPathComponent];
-  NSString *relative = [full substringFromIndex:[mount length]];
-  if ([mount isEqualToString:@"/"]) {
-    /* The startup volume's paths have no leading slash. */
-    relative = [full substringFromIndex:1];
-  }
-  else if ([relative length] == 0) {
-    relative = @"/";
-  }
-  alias->_posixPath = relative;
+  alias->_posixPath = RelativeToMount(full, mount);
   alias->_targetPath = full;
   struct stat pst;
   NSString *parent = [full stringByDeletingLastPathComponent];
@@ -321,9 +275,10 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   return data;
 }
 
-/* An alias read by the reused parser, in this class's terms.  Its path is
- * the full path; its id is the one it recorded, zero when it recorded
- * none (then resolution goes by the path alone). */
+/* The record parsed by the one reader, FSNAlias, which takes every form
+ * other systems write; in this class's terms.  Its id is the one it
+ * recorded, zero when it recorded none (then resolution goes by the path
+ * alone). */
 + (instancetype)aliasWithParsedAlias:(FSNAlias *)parsed
 {
   NSString *full = [parsed posixPath];
@@ -335,73 +290,19 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   alias->_targetName = [parsed targetName] ?: [full lastPathComponent];
   alias->_volumeName = [parsed volumeName] ?: @"";
   alias->_targetID = [parsed targetCNID];
+  alias->_parentID = [parsed parentCNID];
   alias->_mountPoint = [parsed volumeMountPoint];
-  alias->_posixPath = full;
+  alias->_posixPath = RelativeToMount(full, alias->_mountPoint);
   alias->_targetPath = full;
   return alias;
 }
 
 + (instancetype)aliasWithRecord:(NSData *)record
 {
-  NSUInteger length = [record length];
-  const unsigned char *b = [record bytes];
-  if (length > MetadataMax) {
+  if ([record length] > MetadataMax) {
     return nil;
   }
-  if (length < RecordHeaderLength || Get16(b + 6) != 2) {
-    return [self aliasWithParsedAlias:[[FSNAlias alloc] initWithData:record]];
-  }
-  NSUInteger stated = Get16(b + 4);
-  if (stated >= RecordHeaderLength && stated < length) {
-    length = stated;
-  }
-  GWAlias *alias = [[self alloc] init];
-  alias->_isFolder = Get16(b + 8) == 1;
-  alias->_volumeName = GetPascal(b + 10, RecordVolumeNameMax);
-  alias->_parentID = Get32(b + 46);
-  alias->_targetName = GetPascal(b + 50, RecordTargetNameMax);
-  alias->_targetID = Get32(b + 114);
-  NSUInteger pos = RecordHeaderLength;
-  while (pos + 4 <= length) {
-    unsigned tag = Get16(b + pos);
-    NSUInteger size = Get16(b + pos + 2);
-    if (tag == TagEnd || pos + 4 + size > length) {
-      break;
-    }
-    NSData *value = [record subdataWithRange:NSMakeRange(pos + 4, size)];
-    switch (tag) {
-      case TagParentName:
-        alias->_parentName = [[NSString alloc] initWithData:value
-                                                   encoding:NSMacOSRomanStringEncoding];
-        break;
-      case TagUnicodeName:
-        alias->_targetName = GetUnicode(value) ?: alias->_targetName;
-        break;
-      case TagUnicodeVolume:
-        alias->_volumeName = GetUnicode(value) ?: alias->_volumeName;
-        break;
-      case TagPath:
-        alias->_posixPath = UTF8Of(value);
-        break;
-      case TagMountPoint:
-        alias->_mountPoint = UTF8Of(value);
-        break;
-      default:
-        break;
-    }
-    pos += 4 + size + (size & 1);
-  }
-  if (alias->_posixPath != nil) {
-    /* Without a mount point tag the form of the path tells the startup
-     * volume from another one. */
-    NSString *mount = alias->_mountPoint;
-    if (mount == nil) {
-      mount = [alias->_posixPath hasPrefix:@"/"] ? @"" : @"/";
-    }
-    alias->_targetPath =
-        [mount length] == 0 ? alias->_posixPath : JoinMount(mount, alias->_posixPath);
-  }
-  return alias;
+  return [self aliasWithParsedAlias:[[FSNAlias alloc] initWithData:record]];
 }
 
 #pragma mark - Resolution
