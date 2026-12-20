@@ -92,6 +92,11 @@ them.
   thumbnail and a document draws a content preview.  With it off, every file
   draws the document type icon of its type, never a blank generic icon
   (E26).  Cards: none.  Test: missing.
+  Detail (T-040): items that look alike share one cached picture, but the
+  root, the home folder, the folders in them and every application bundle
+  each keep their own, since the system may draw them as a disk or a
+  special folder; none lends its picture to a plain folder.  Test: unit
+  `rewrite/Tests/Workspace/t_IconCacheToken.m`.
 - **S-VIEW-010** Icon images and tag colours arrive after the first paint.
   The rows or cells in view are decorated first and synchronously, bounded to
   one screenful, so the first paint is complete; the rest is decorated in the

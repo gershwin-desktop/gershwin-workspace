@@ -53,9 +53,7 @@ NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
   if (cache == nil) {
     cache = [NSMutableDictionary dictionary];
   }
-  NSString *extension = [[item.name pathExtension] lowercaseString];
-  /* Bundles carry their own picture, so each is its own key. */
-  NSString *token = [extension isEqualToString:@"app"] ? item.path : extension;
+  NSString *token = GWIconCacheToken(item.path, item.kind == GWItemKindFolder);
   NSString *key = [NSString stringWithFormat:@"%d:%@:%d", (int)item.kind, token, (int)size];
   if ([item conformsToProtocol:@protocol(GWItemPicture)]) {
     key = [NSString stringWithFormat:@"picture:%@:%d", item.path, (int)size];

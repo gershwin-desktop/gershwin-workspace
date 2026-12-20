@@ -54,6 +54,25 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size);
  * (S-VIEW-009). */
 NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview);
 
+/* What an item's picture is cached under besides kind and size: items
+ * that look alike share a key. */
+static inline NSString *GWIconCacheToken(NSString *path, BOOL folder)
+{
+  NSString *extension = [[path pathExtension] lowercaseString];
+  /* Bundles carry their own picture, so each is its own key. */
+  if ([extension isEqualToString:@"app"]) {
+    return path;
+  }
+  /* So do the root, the home folder and the folders in them, which the
+   * system may draw as a disk or a special folder rather than a plain one. */
+  NSArray *places = @[ @"/", NSHomeDirectory() ];
+  if (folder && ([places containsObject:path] ||
+                 [places containsObject:[path stringByDeletingLastPathComponent]])) {
+    return path;
+  }
+  return extension;
+}
+
 /* Draws image into rect of the focused view the right way up: the plain
  * -drawInRect:fromRect:operation:fraction: ignores a flipped view in
  * GNUstep and draws the picture upside down there. */
