@@ -13,3 +13,5 @@ extern NSArray *GWStubSelectedItems;
 extern NSUInteger GWStubThumbnailRequests;
 /* The labels set through the operations layer: {name, label number}. */
 NSMutableArray *GWStubLabelRequests(void);
+/* The previews the column view built: {path, frame, style}. */
+NSMutableArray *GWStubPreviewRequests(void);

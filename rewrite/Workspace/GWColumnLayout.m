@@ -5,6 +5,7 @@
 
 #import "GWColumnLayout.h"
 #import "GWItemCollectionController.h"
+#import "GWLookInsidePreview.h"
 
 static const CGFloat ListIconSize = 16;
 
@@ -13,6 +14,8 @@ static const CGFloat ListIconSize = 16;
   NSMutableArray *_paths;
   NSMutableArray *_listings;
   GWItem *_previewed;
+  /* The compact content picture of the previewed item, if it has one (S-LOOK-202). */
+  NSView *_previewView;
   NSUInteger _current; /* index of the collection's column */
   NSRect _band;
 }
@@ -38,6 +41,7 @@ static const CGFloat ListIconSize = 16;
 - (void)setColumnWidth:(CGFloat)columnWidth
 {
   _columnWidth = MAX(100, round(columnWidth));
+  [self placePreviewView];
 }
 
 - (BOOL)isFlipped
@@ -125,6 +129,7 @@ static const CGFloat ListIconSize = 16;
       [_paths removeLastObject];
     }
   }
+  [self placePreviewView];
   NSUInteger rows = 0;
   for (id listing in _listings) {
     if ([listing isKindOfClass:[NSArray class]]) {
@@ -321,20 +326,58 @@ static const CGFloat ListIconSize = 16;
   }
 }
 
-/* The large icon, then Name, Kind, Size, Created and Modified (S-VIEW-214). */
+/* Images, text, rich text and PDF show their content in the preview column;
+ * everything else shows its large icon (S-LOOK-202).  A preview view is
+ * built for one frame and never resized, so a new frame builds a new one. */
+- (NSRect)pictureRect
+{
+  return NSMakeRect(([_paths count] - 1) * _columnWidth, 8, _columnWidth - 1, _columnWidth - 16);
+}
+
+- (void)placePreviewView
+{
+  [_previewView removeFromSuperview];
+  _previewView = nil;
+  if (_previewed == nil) {
+    return;
+  }
+  switch (GWPreviewKindOfPath(_previewed.path, [GWLookInsidePreview imageExtensions])) {
+    case GWPreviewKindImage:
+    case GWPreviewKindText:
+    case GWPreviewKindRichText:
+    case GWPreviewKindPDF:
+      _previewView = [GWLookInsidePreview viewForPath:_previewed.path
+                                                frame:[self pictureRect]
+                                                style:GWPreviewStyleCompact];
+      if (_previewView != nil) {
+        [self addSubview:_previewView];
+      }
+      break;
+    default:
+      break;
+  }
+}
+
+/* The picture or large icon, then Name, Kind, Size, Created and Modified
+ * (S-VIEW-214). */
 - (void)drawPreviewInColumn:(NSUInteger)column attributes:(NSDictionary *)attributes
 {
   GWItem *item = _previewed;
   CGFloat x = column * _columnWidth;
   CGFloat size = 128;
-  GWDrawImageUpright(GWIconForItem(item, size),
-                     NSMakeRect(x + (_columnWidth - size) / 2, 16, size, size), 1.0);
+  CGFloat y = 16 + size + 10;
+  if (_previewView != nil) {
+    y = NSMaxY([self pictureRect]) + 6;
+  }
+  else {
+    GWDrawImageUpright(GWIconForItem(item, size),
+                       NSMakeRect(x + (_columnWidth - size) / 2, 16, size, size), 1.0);
+  }
   NSArray *lines = @[
     item.displayName ?: @"", item.kindDescription ?: @"", GWSizeText(item.size),
     [@"Created " stringByAppendingString:GWDateText(item.creationDate, NO)],
     [@"Modified " stringByAppendingString:GWDateText(item.modificationDate, NO)]
   ];
-  CGFloat y = 16 + size + 10;
   for (NSString *line in lines) {
     [line drawInRect:NSMakeRect(x + 8, y, _columnWidth - 16, 16) withAttributes:attributes];
     y += 17;

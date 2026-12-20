@@ -14,6 +14,7 @@
 #import "GWColumnLayout.h"
 #import "GWItemCollectionController.h"
 #import "GWListLayout.h"
+#import "GWLookInsidePreview.h"
 #import "IconLayoutStubs.h"
 #import "Testing.h"
 
@@ -308,6 +309,40 @@ int main(void)
   PASS([[browser columnDescriptions] count] == 1, "unless the preview is switched off");
   GWStubSelectedItems = nil;
   END_SET("S-VIEW-214 a selected folder gets its own column, a file its preview")
+
+  START_SET("S-LOOK-202 the preview column shows the content picture of a text, the icon otherwise")
+  NSString *notesPath = [root stringByAppendingPathComponent:@"notes.txt"];
+  [@"some words" writeToFile:notesPath atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  GWItem *notes = [GWItem itemAtPath:notesPath];
+  GWItemCollectionController *own = [[[GWItemCollectionController alloc] init] autorelease];
+  own.items = @[ notes, plain ];
+  GWColumnLayout *pane =
+      [[[GWColumnLayout alloc] initWithFrame:NSMakeRect(0, 0, 800, 400)] autorelease];
+  pane.collection = own;
+  pane.rootPath = root;
+  pane.folderPath = root;
+  [GWStubPreviewRequests() removeAllObjects];
+  GWStubSelectedItems = [@[ plain ] retain];
+  [pane reloadItems];
+  PASS([GWStubPreviewRequests() count] == 0 && [[pane subviews] count] == 0,
+       "a file with no content picture asks for none and shows its large icon");
+  GWStubSelectedItems = [@[ notes ] retain];
+  [pane reloadItems];
+  NSArray *asked = [GWStubPreviewRequests() lastObject];
+  PASS([[pane subviews] count] == 1 && [[asked objectAtIndex:0] isEqual:notesPath] &&
+           [[asked objectAtIndex:2] integerValue] == GWPreviewStyleCompact,
+       "a text file gets the compact preview from the provider in its column");
+  PASS(NSEqualRects([[[pane subviews] lastObject] frame], NSMakeRect(205, 8, 204, 189)),
+       "built for the picture area of the last column");
+  pane.columnWidth = 300;
+  PASS([[pane subviews] count] == 1 && NSWidth([[[pane subviews] lastObject] frame]) == 299 &&
+           [GWStubPreviewRequests() count] == 2,
+       "a new column width asks for a new view instead of resizing the old one");
+  GWStubSelectedItems = [@[] retain];
+  [pane reloadItems];
+  PASS([[pane subviews] count] == 0, "no selection leaves no preview view behind");
+  GWStubSelectedItems = nil;
+  END_SET("S-LOOK-202 the preview column shows the content picture of a text, the icon otherwise")
 
   [files removeItemAtPath:root error:NULL];
   [pool release];

@@ -15,6 +15,7 @@
 #import "GWExtensionsManager.h"
 #import "GWItemCollectionController.h"
 #import "GWLabelDot.h"
+#import "GWLookInsidePreview.h"
 #import "GWOperations.h"
 #import "GWThumbnails.h"
 
@@ -97,5 +98,27 @@ NSMutableArray *GWStubLabelRequests(void)
 {
   [GWStubLabelRequests() addObject:@[ [path lastPathComponent], @(label) ]];
   return YES;
+}
+@end
+
+/* The previews the column view asked for: {path, frame, style}. */
+NSMutableArray *GWStubPreviewRequests(void)
+{
+  static NSMutableArray *requests;
+  if (requests == nil) {
+    requests = [[NSMutableArray alloc] init];
+  }
+  return requests;
+}
+
+@implementation GWLookInsidePreview
++ (NSSet *)imageExtensions
+{
+  return [NSSet setWithObject:@"png"];
+}
++ (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style
+{
+  [GWStubPreviewRequests() addObject:@[ path, [NSValue valueWithRect:frame], @(style) ]];
+  return [[NSView alloc] initWithFrame:frame];
 }
 @end
