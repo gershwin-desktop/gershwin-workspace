@@ -5,8 +5,9 @@
 
 /* t_FolderLook.m - the look of a browsing window as the old application
  * shows it (T-040): the standard folders the sidebar lists (S-VIEW-345)
- * the default frame (S-VIEW-348), the toolbar (S-VIEW-347) and the icon
- * grid (S-VIEW-001, S-VIEW-349). */
+ * the default frame (S-VIEW-348), the toolbar (S-VIEW-347), the icon
+ * grid (S-VIEW-001, S-VIEW-349) and the list's cells and metrics (S-VIEW-105,
+ * S-VIEW-118, S-VIEW-121, S-VIEW-127). */
 
 #import "ViewersCommon.h"
 
@@ -62,9 +63,10 @@ int main(void)
   WTPClient *client;
 
   START_SET("Viewers: folder window look")
-    NSString *root, *home;
+    NSString *root, *zero, *date, *home;
     NSNumber *w;
-    NSDictionary *screen, *back, *search, *view, *look, *action, *first, *second, *fifth;
+    NSDictionary *screen, *row, *cells, *back, *search, *view, *look, *action, *first, *second,
+        *fifth;
     NSArray *tiles, *toolbar, *all;
     NSRect frame, r;
     CGFloat dockTop = 0;
@@ -95,6 +97,8 @@ int main(void)
     PASS(ok, "S-VIEW-345 the home folder has the standard folders the sidebar lists")
 
     root = VTempRoot(@"folderlook");
+    zero = [root stringByAppendingPathComponent: @"zero.txt"];
+    [[NSData data] writeToFile: zero atomically: NO];
     for (i = 1; i < 6; i++)
       {
         VTouch(root, [NSString stringWithFormat: @"item%lu", (unsigned long)i]);
@@ -162,6 +166,28 @@ int main(void)
          "S-VIEW-001 the cells are 140 by 90 at 48 points")
     PASS(LNear(NSMidX(r) - NSMinX(frame), 166 + 94),
          "S-VIEW-001 the first icon's centre is 94 points into the area")
+    /* S-VIEW-105, S-VIEW-118, S-VIEW-121, S-VIEW-127: the list. */
+    LShow(client, w, WTPViewTypeList);
+    row = [client itemNamed: @"zero.txt" inWindow: w];
+    cells = WTPPlain([row objectForKey: WTPItemCells]);
+    date = [cells objectForKey: @"dateModified"];
+    /* The old application's protocol has no list cells and reports the
+     * list's and columns' geometry otherwise; its screenshots show the
+     * same (T-040), so these dash there. */
+    WTP_PASS_FIXED([[cells objectForKey: @"size"] isEqual: @"Zero bytes"], "T-040",
+                   "S-VIEW-121 an empty file's size reads Zero bytes (%s)", WTPStr(cells));
+    WTP_PASS_FIXED(date != nil && [date rangeOfString: @","].location == NSNotFound
+                   && [date rangeOfString: @" "].location != NSNotFound, "T-040",
+                   "S-VIEW-118 the date and time are joined by a space, not a comma");
+    WTP_PASS_FIXED([cells objectForKey: @"kind"] != nil
+                   && [cells objectForKey: @"description"] != nil, "T-040",
+                   "S-VIEW-105 the list shows Kind and Description");
+    WTP_PASS_FIXED(LNear(NSHeight(LRect(row, WTPItemFrame)), 19)
+                   && LNear(NSMinX(LRect(row, WTPItemIconFrame)) - NSMinX(frame), 166 + 27),
+                   "T-040", "S-VIEW-127 rows are 19 tall and the icon starts 27 points in (%s)",
+                   WTPStr(row));
+    PASS(!VFlag(client, w, WTPWindowHasHScroller),
+         "S-VIEW-127 a list that fits shows no horizontal scroller")
 
     VClose(client, w);
     VRemove(root);

@@ -604,7 +604,11 @@ static BOOL GlobalFlag(NSString *key)
   _listLayout.textSize = MAX(8, [[_state option:@"textSize" ofRecord:list] doubleValue]);
   _listLayout.iconSize = [[_state option:@"iconSize" ofRecord:list] doubleValue] >= 32 ? 32 : 16;
   _listLayout.useRelativeDates = [[_state option:@"useRelativeDates" ofRecord:list] boolValue];
-  _listLayout.columns = [_state option:@"columns" ofRecord:list] ?: @{};
+  /* Columns another application stored by default would bring its widths;
+   * a folder with no columns of its own shows the list's (S-VIEW-105). */
+  _listLayout.columns = [_state hasStoredOption:@"columns" ofRecord:list]
+                            ? ([_state option:@"columns" ofRecord:list] ?: @{})
+                            : @{};
   _listLayout.sortColumn = [_state option:@"sortColumn" ofRecord:list] ?: @"name";
 }
 
@@ -628,14 +632,18 @@ static BOOL GlobalFlag(NSString *key)
   return [_state option:key ofRecord:code];
 }
 
-/* A record is written whole, so an icon size the folder shows from the
- * app's default rather than Finder's is pinned first and the look is kept
- * (S-VIEW-349). */
+/* A record is written whole, so what the folder shows from the app's own
+ * defaults rather than the stored ones is pinned first and the look is
+ * kept (S-VIEW-349). */
 - (void)setStateOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
 {
   if ([code isEqualToString:GWViewRecordIcons] && ![_state hasStoredOption:@"iconSize"
                                                                   ofRecord:code]) {
     [_state setOption:@(_iconLayout.iconSize) forKey:@"iconSize" ofRecord:code];
+  }
+  if ([code isEqualToString:GWViewRecordList] && ![_state hasStoredOption:@"columns"
+                                                                 ofRecord:code]) {
+    [_state setOption:[_listLayout effectiveColumns] forKey:@"columns" ofRecord:code];
   }
   [_state setOption:value forKey:key ofRecord:code];
 }
@@ -840,10 +848,10 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)setVisibleListColumns:(NSArray *)names
 {
-  NSMutableDictionary *columns = [[_state option:@"columns" ofRecord:GWViewRecordList] mutableCopy]
-                                     ?: [NSMutableDictionary dictionary];
+  /* Every column is written as shown, so the others keep their look. */
+  NSMutableDictionary *columns = [[_listLayout effectiveColumns] mutableCopy];
   for (NSString *column in [columns allKeys]) {
-    if ([column isEqualToString:@"name"]) {
+    if ([column isEqualToString:@"name"] || [column isEqualToString:@"where"]) {
       continue;
     }
     NSMutableDictionary *settings = [[columns objectForKey:column] mutableCopy];
@@ -1325,8 +1333,8 @@ static BOOL GlobalFlag(NSString *key)
     [self touch];
     return;
   }
-  [_state setOption:list.columns forKey:@"columns" ofRecord:GWViewRecordList];
-  [_state setOption:list.sortColumn forKey:@"sortColumn" ofRecord:GWViewRecordList];
+  [_state setOption:[list effectiveColumns] forKey:@"columns" ofRecord:GWViewRecordList];
+  [self setStateOption:list.sortColumn forKey:@"sortColumn" ofRecord:GWViewRecordList];
   [self updateChrome];
   [self touch];
 }

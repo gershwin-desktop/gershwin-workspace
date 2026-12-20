@@ -543,6 +543,12 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   to the flexible columns; a folder with no column data of its own shows all
   default columns when they fit.  A user-set width is kept.  Cards: Q-A-0244.
   Test: missing.
+  Detail (T-040): a folder with no columns of its own shows Name 201, Date
+  Modified 126, Size 90, Kind 101 and Description 100 points wide, in that
+  order; the last column shown takes the room left.  Description is not a
+  column of the stored format's defaults: it shows the item's comment,
+  blank when there is none, and is stored only when the user's change
+  writes all the columns.  Test: Viewers/t_FolderLook.m.
 - **S-VIEW-106** A column header click sorts; a header drag that reorders
   columns does not.  The sort happens on click, not on mouse down.  Cards:
   Q-A-0257.  Test: Items/t_NeedsWTP.m.
@@ -595,6 +601,21 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   press on any row starts a drag in any direction without selecting first.
   Cards: Q-C-0109, Q-C-0167, Q-A-0258.  Test: Viewers/t_Browsing.m
   (Q-C-0167); Viewers/t_NeedsWTP.m (Q-C-0109).
+- **S-VIEW-127** Look of the list (T-040, from the old application).  The
+  column titles are the scroll view's header, 17 points tall, drawn with the
+  theme's table header cells, the sort column's cell highlighted with its
+  arrow 5 points from the right edge; the vertical scroller starts below
+  the header and the corner above it is the theme's.  Rows are 19 points
+  tall at the default text size (S-VIEW-114) and alternate the theme's
+  row colors down to the bottom of the view, empty rows included.  The
+  name's icon starts 27 points into the column (one indent further per
+  level, the disclosure triangle left of it), its text 7 points after the
+  icon; the other columns' text starts 14 points in; sizes end 13 points
+  before the column's right edge.  Each title starts a point left of its
+  cells' text (Name's two points), and the Size title ends 17 points
+  before the edge.  A list that fits the width never shows a horizontal
+  scroller, also once the vertical scroller appears.  Cards: none.  Test:
+  Viewers/t_FolderLook.m.
 
 ### 2.4 Dates
 

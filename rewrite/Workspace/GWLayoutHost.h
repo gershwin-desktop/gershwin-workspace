@@ -66,3 +66,29 @@ static inline void GWDrawImageUpright(NSImage *image, NSRect rect, CGFloat fract
       respectFlipped:YES
                hints:nil];
 }
+
+/* The room a document of the given height gets in the scroll view around
+ * view, below a header of headerHeight.  The vertical scroller takes its
+ * width only when the height overflows, so a document sized to this never
+ * shows a needless horizontal scroller once the vertical one appears. */
+static inline NSSize GWRoomForDocumentHeight(NSView *view, CGFloat height, CGFloat headerHeight)
+{
+  NSScrollView *scroll = [view enclosingScrollView];
+  if (scroll == nil) {
+    return [view frame].size;
+  }
+  NSSize frame = [scroll frame].size;
+  frame.height -= headerHeight;
+  NSSize room = [NSScrollView contentSizeForFrameSize:frame
+                                hasHorizontalScroller:NO
+                                  hasVerticalScroller:NO
+                                           borderType:[scroll borderType]];
+  if (height > room.height) {
+    room.width = [NSScrollView contentSizeForFrameSize:frame
+                                 hasHorizontalScroller:NO
+                                   hasVerticalScroller:YES
+                                            borderType:[scroll borderType]]
+                     .width;
+  }
+  return room;
+}
