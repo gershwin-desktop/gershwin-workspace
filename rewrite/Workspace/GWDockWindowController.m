@@ -5,12 +5,14 @@
 
 #import "GWDockWindowController.h"
 #import "GWDesktopWindowController.h"
-#import "GWDockLabel.h"
+#import "GWDockAdoption.h"
 #import "GWDockAppControl.h"
+#import "GWDockLabel.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
-#import "GWDockAdoption.h"
 #import "GWDockWindowMatch.h" /* (T-035) */
+#import "GWInteractionRules.h"
+#import "GWLinkArrow.h"
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
 #import <GWCore/GWCore.h>
@@ -65,6 +67,8 @@ static const NSInteger DefaultMiniatureLimit = 8;
 static const NSTimeInterval LabelDelay = 0.35;
 static const NSTimeInterval GrowTime = 0.3;
 /* How long a sprung tile flashes before it opens (S-DOCK-043). */
+/* The longest the Dock waits for the running applications (S-DOCK-062). */
+static const NSTimeInterval StartupWait = 1.5;
 static const NSTimeInterval FlashTime = 0.25;
 
 /* Declared by the toolkit's implementation but not by its header. */
@@ -266,6 +270,10 @@ static BOOL IsPlainFolder(NSString *path)
   /* S-PLAT-504, S-PLAT-505: the start-up scans and which one is current. */
   GWScanSchedule *_adoptionSchedule;
   NSUInteger _adoptionScan;
+  /* The first scan was applied; until then the Dock waits to be shown
+   * (S-DOCK-062). */
+  BOOL _startupScanned;
+  BOOL _showWaiting;
   BOOL _liveMiniatures;
   NSUInteger _miniatureLimit;
   /* The name label and the tile it is for (S-DOCK-056). */
@@ -429,6 +437,10 @@ static BOOL IsPlainFolder(NSString *path)
   if (rescaled) {
     _monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer] scale:scale];
   }
+  /* A switch of Show Dock ends the wait at once (S-DOCK-062). */
+  if (_showWaiting && hidden != _hidden) {
+    [self presentDock];
+  }
   if (rescaled || edge != _edge || hidden != _hidden || magnify != _magnify ||
       large != _largeIcon) {
     _progress = 0;
@@ -470,6 +482,15 @@ static BOOL IsPlainFolder(NSString *path)
     default:
       return tile.path != nil ? [[NSWorkspace sharedWorkspace] iconForFile:tile.path] : nil;
   }
+}
+
+/* The icon of a link is its target's, with the arrow drawn over it when the
+ * tile is drawn (S-DOCK-055). */
+- (void)loadImageOf:(GWDockTile *)tile
+{
+  tile.image = [self imageForTile:tile];
+  tile.isLink = tile.path != nil &&
+                [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:tile.path] != nil;
 }
 
 - (NSString *)pathForApplicationNamed:(NSString *)name
@@ -536,7 +557,7 @@ static BOOL IsPlainFolder(NSString *path)
                                                 name:@"Trash"
                                                 path:[[GWTrash defaultTrash] path]]];
   for (GWDockTile *tile in _tiles) {
-    tile.image = [self imageForTile:tile];
+    [self loadImageOf:tile];
   }
   if (dropped) {
     [self saveConfiguration];
@@ -663,7 +684,7 @@ static BOOL IsPlainFolder(NSString *path)
   if (tile == nil) {
     /* A newly started application goes after the last application. */
     tile = [[GWDockTile alloc] initWithKind:GWDockTileApplication name:name path:path];
-    tile.image = [self imageForTile:tile];
+    [self loadImageOf:tile];
     [_tiles insertObject:tile atIndex:[self applicationSectionEnd]];
     [self growIn:tile];
   }
@@ -794,6 +815,10 @@ static BOOL IsPlainFolder(NSString *path)
   }
   if ([[result objectAtIndex:0] unsignedIntegerValue] != _adoptionScan) {
     return;
+  }
+  _startupScanned = YES;
+  if (_showWaiting) {
+    [self presentDock];
   }
   NSTimeInterval delay = [_adoptionSchedule nextDelay];
   if (delay >= 0) {
@@ -1205,8 +1230,24 @@ static BOOL IsPlainFolder(NSString *path)
 
 #pragma mark - Showing
 
+/* The Dock appears once, with the applications the window scan finds, or
+ * when the wait for it ends (S-DOCK-062). */
 - (void)showDock
 {
+  if (_startupScanned) {
+    [self presentDock];
+    return;
+  }
+  _showWaiting = YES;
+  [self performSelector:@selector(presentDock) withObject:nil afterDelay:StartupWait];
+}
+
+- (void)presentDock
+{
+  _showWaiting = NO;
+  [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                           selector:@selector(presentDock)
+                                             object:nil];
   [self layOut];
   _shown = YES;
   [self show];
@@ -1494,14 +1535,21 @@ static BOOL IsPlainFolder(NSString *path)
       [self drawMiniatureFrame:icon];
     }
     /* (T-039) The visible part of the art fills the icon box (S-DOCK-054). */
-    NSSize imageSize = [tile.image size];
+    /* (S-DOCK-055) The image is made for the pixels it is drawn at. */
+    double scale = [_monitors scale];
+    NSImage *image = [tile imageForPixels:GWDockIconPixels(NSWidth(icon), scale)];
+    NSSize imageSize = [image size];
     NSRect part = tile.artFraction;
     NSRect from = NSMakeRect(NSMinX(part) * imageSize.width, NSMinY(part) * imageSize.height,
                              NSWidth(part) * imageSize.width, NSHeight(part) * imageSize.height);
-    [tile.image drawInRect:GWDockArtRect(from.size, icon)
-                  fromRect:from
-                 operation:NSCompositeSourceOver
-                  fraction:(tile == _pressed && _dragging) ? 0.5 : 1.0];
+    NSRect art = GWDockArtRect(from.size, icon);
+    [image drawInRect:art
+             fromRect:from
+            operation:NSCompositeSourceOver
+             fraction:(tile == _pressed && _dragging) ? 0.5 : 1.0];
+    if (tile.isLink) {
+      GWDrawLinkArrow(art);
+    }
     /* (T-039) Workspace's own tile shows it too (S-DOCK-011). */
     if ((tile.kind == GWDockTileApplication || tile.kind == GWDockTileWorkspace) && tile.running) {
       /* Centred under the whole tile (S-DOCK-059); (T-039) a small dot
@@ -2312,7 +2360,7 @@ static BOOL IsKeepable(NSString *path)
       return NSDragOperationDelete;
     }
     case GWDockTileFolder:
-      return NSDragOperationMove;
+      return GWFolderDropOperation(paths, tile.path, [[NSApp currentEvent] modifierFlags], NO);
     case GWDockTileApplication:
       return [self allPaths:paths pass:IsOpenableFile] ? NSDragOperationCopy : NSDragOperationNone;
     default:
@@ -2324,7 +2372,8 @@ static BOOL IsKeepable(NSString *path)
 {
   NSArray *paths = [self draggedPaths:info];
   GWDockTile *tile = [self tileForDrop:info];
-  if ([self dropOperation:info] == NSDragOperationNone) {
+  NSDragOperation operation = [self dropOperation:info];
+  if (operation == NSDragOperationNone) {
     return NO;
   }
   if (tile == nil) {
@@ -2335,16 +2384,12 @@ static BOOL IsKeepable(NSString *path)
   switch (tile.kind) {
     case GWDockTileTrash:
       return [self trashPaths:paths];
-    case GWDockTileFolder: {
-      NSUInteger modifiers = [[NSApp currentEvent] modifierFlags];
-      NSDragOperation operation = (modifiers & NSAlternateKeyMask) ? NSDragOperationCopy
-                                  : (modifiers & NSCommandKeyMask) ? NSDragOperationLink
-                                                                   : NSDragOperationMove;
+    case GWDockTileFolder:
+      /* The operation is the one the drag was answered with (S-DOCK-041). */
       return [[GWOperations sharedOperations] transferPaths:paths
                                                    toFolder:tile.path
                                                   operation:operation
                                                       error:NULL];
-    }
     case GWDockTileApplication:
       for (NSString *path in paths) {
         [[NSWorkspace sharedWorkspace] openFile:path withApplication:tile.path ?: tile.name];
@@ -2385,7 +2430,7 @@ static BOOL IsKeepable(NSString *path)
       tile = [[GWDockTile alloc] initWithKind:application ? GWDockTileApplication : GWDockTileFolder
                                          name:application ? name : [path lastPathComponent]
                                          path:path];
-      tile.image = [self imageForTile:tile];
+      [self loadImageOf:tile];
       NSUInteger index = application ? [self applicationSectionEnd] : [self folderSectionEnd];
       [_tiles insertObject:tile atIndex:index];
       [self growIn:tile];

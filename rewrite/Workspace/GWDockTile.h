@@ -61,6 +61,11 @@ NSRect GWOpaqueFractionOfImage(NSImage *image);
  * transparent margins look as large as those without. */
 NSRect GWDockArtRect(NSSize art, NSRect box);
 
+/* (S-DOCK-055) The size in device pixels that art points long is drawn at
+ * on a display scaled by scale, rounded up to a whole step so a magnifying
+ * Dock does not make a new image for every frame. */
+NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale);
+
 @interface GWDockTile : NSObject
 - (instancetype)initWithKind:(GWDockTileKind)kind name:(NSString *)name path:(NSString *)path;
 
@@ -79,6 +84,12 @@ NSRect GWDockArtRect(NSSize art, NSRect box);
 @property (nonatomic, strong) NSImage *image;
 /* (T-039) GWOpaqueFractionOfImage of image, measured once when it is set. */
 @property (nonatomic, readonly) NSRect artFraction;
+/* Its path is a link: the icon is its target's and the Dock draws the link
+ * arrow over it (S-DOCK-055). */
+@property (nonatomic) BOOL isLink;
+/* A fresh image of image whose longer side is pixels, made once for each
+ * size (S-DOCK-055). */
+- (NSImage *)imageForPixels:(NSUInteger)pixels;
 /* What the application shows on its tile: count, progress, urgency
  * (S-DOCK-057). */
 @property (nonatomic, readonly, strong) GWDockIndicators *indicators;

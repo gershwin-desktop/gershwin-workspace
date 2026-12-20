@@ -17,6 +17,7 @@
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
 #import <objc/runtime.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 extern BOOL ShimIsApplicationPath(NSString *path);
@@ -138,6 +139,7 @@ static void UseMemoryDefaults(void)
 - (void)keepTile:(NSMenuItem *)sender;
 - (void)defaultsChanged:(NSNotification *)note;
 - (void)checkLiveness:(NSTimeInterval)now;
+- (void)applyAdoptions:(NSArray *)result;
 @end
 
 /* A drag of file names that rests at a point of the Dock's view. */
@@ -187,6 +189,8 @@ static GWDockWindowController *MakeDock(NSDictionary *settings)
   [Memory.store removeAllObjects];
   [Memory.store addEntriesFromDictionary:settings];
   GWDockWindowController *dock = [[GWDockWindowController alloc] init];
+  /* Most tests are not about the start-up wait (S-DOCK-062). */
+  [dock setValue:@YES forKey:@"_startupScanned"];
   [dock layOut];
   return [dock autorelease];
 }
@@ -719,6 +723,36 @@ int main(void)
        "a folder already in the Dock moves to the place it is dropped");
   END_SET("S-DOCK-039 folders dropped on the Dock")
 
+  START_SET("S-DOCK-041 Q-A-0146 items dropped on a folder tile")
+  NSString *inDocs = P(docs, @"inside.txt");
+  NSString *subDocs = P(docs, @"Sub");
+  MakeFolder(subDocs);
+  [@"x" writeToFile:inDocs atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  dock = MakeDock(@{@"folders" : @[ docs, more, subDocs ]});
+  NSPoint onDocs = CentreOf(dock, TileNamed(dock, @"Docs"));
+  PASS(OperationFor(dock, @[ note ], onDocs) == NSDragOperationMove,
+       "items from a writable folder are moved into the folder");
+  PASS(OperationFor(dock, @[ inDocs ], onDocs) == NSDragOperationNone,
+       "items already in the folder are refused");
+  PASS(OperationFor(dock, @[ docs ], onDocs) == NSDragOperationNone,
+       "the folder itself is refused");
+  PASS(OperationFor(dock, @[ docs, note ], CentreOf(dock, TileNamed(dock, @"Sub"))) ==
+           NSDragOperationNone,
+       "a folder inside one of the items is refused");
+  NSString *other =
+      [@"/dev/shm" stringByAppendingPathComponent:[NSString stringWithFormat:@"t_DockController-%d",
+                                                                             (int)getpid()]];
+  MakeFolder(other);
+  [@"x" writeToFile:P(other, @"far.txt") atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  struct stat nearInfo, farInfo;
+  if (stat([docs fileSystemRepresentation], &nearInfo) == 0 &&
+      stat([other fileSystemRepresentation], &farInfo) == 0 && nearInfo.st_dev != farInfo.st_dev) {
+    PASS(OperationFor(dock, @[ P(other, @"far.txt") ], onDocs) == NSDragOperationCopy,
+         "items that cannot leave their folder are copied");
+  }
+  [manager removeItemAtPath:other error:NULL];
+  END_SET("S-DOCK-041 Q-A-0146 items dropped on a folder tile")
+
   START_SET("S-DOCK-042 Q-A-0279 files dropped on an application tile")
   dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
   NSPoint onAlpha = CentreOf(dock, TileNamed(dock, @"Alpha"));
@@ -804,6 +838,51 @@ int main(void)
        "a pointer past the end of the bar is taken as at that end, which stays put while the Dock "
        "spreads the other way");
   END_SET("S-DOCK-050 Q-B-0148 the effect fits the room beside the bar")
+
+  START_SET("S-DOCK-055 Q-B-0155 a tile's icon is a fresh image of the size it is drawn at")
+  PASS(GWDockIconPixels(48, 1) == 48 && GWDockIconPixels(49, 1) == 64 &&
+           GWDockIconPixels(48, 2) == 96 && GWDockIconPixels(50, 1.5) == 80,
+       "the size in device pixels is rounded up to a step");
+  NSString *folderLink = P(root, @"links/DocsLink");
+  [manager createSymbolicLinkAtPath:folderLink withDestinationPath:docs error:NULL];
+  dock = MakeDock(@{@"folders" : @[ docs, folderLink ]});
+  GWDockTile *docsTile = TileNamed(dock, @"Docs");
+  NSImage *sized = [docsTile imageForPixels:64];
+  PASS(sized != nil && sized != docsTile.image && fabs([sized size].width - 64) < 1 &&
+           fabs([sized size].height - 64) < 1,
+       "the image is a fresh one whose longer side is that many pixels");
+  PASS([docsTile imageForPixels:64] == sized, "made once for a size");
+  PASS([docsTile imageForPixels:80] != sized, "and made again for another");
+  PASS(TileNamed(dock, @"DocsLink").isLink && !docsTile.isLink,
+       "a link's tile is marked, so the Dock draws the arrow over its target's icon");
+  END_SET("S-DOCK-055 Q-B-0155 a tile's icon is a fresh image of the size it is drawn at")
+
+  START_SET("S-DOCK-062 Q-B-0192 the Dock appears once, when its sources are in")
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  [dock setValue:@NO forKey:@"_startupScanned"];
+  [dock showDock];
+  PASS(![[dock valueForKey:@"_shown"] boolValue], "it is not shown before the window scan is in");
+  NSUInteger scan = [[dock valueForKey:@"_adoptionScan"] unsignedIntegerValue];
+  [dock applyAdoptions:@[ @(scan + 1), @[] ]];
+  PASS(![[dock valueForKey:@"_shown"] boolValue],
+       "a result of a scan that was replaced does not show it");
+  [dock applyAdoptions:@[ @(scan), @[] ]];
+  PASS([[dock valueForKey:@"_shown"] boolValue], "the result of the current scan shows it");
+  dock = MakeDock(@{});
+  [dock setValue:@NO forKey:@"_startupScanned"];
+  [dock showDock];
+  [Memory.store setObject:@YES forKey:@"hidedock"];
+  [dock defaultsChanged:nil];
+  PASS([[dock valueForKey:@"_shown"] boolValue], "a switch of Show Dock ends the wait");
+  dock = MakeDock(@{});
+  [dock setValue:@NO forKey:@"_startupScanned"];
+  [dock showDock];
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:4];
+  while (![[dock valueForKey:@"_shown"] boolValue] && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+  }
+  PASS([[dock valueForKey:@"_shown"] boolValue], "and it is shown within a bounded time");
+  END_SET("S-DOCK-062 Q-B-0192 the Dock appears once, when its sources are in")
 
   START_SET("S-DOCK-063 the tiles' images are ready when the Dock is first shown")
   dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }, @"folders" : @[ docs ]});

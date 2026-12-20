@@ -681,8 +681,12 @@ not a separate process.
   connection serve all tiles; scanning runs only while a tile bounces or a
   tile needs a scan (every 2 seconds for the regular round, every half
   second for bouncing tiles).  Cards: Q-B-0131, Q-B-0132, Q-B-0133, Q-B-0134,
-  Q-B-0162.  Test: missing (old unit:
-  Tests/Dock/t_DockLaunchRefreshThread.m, Tests/Dock/t_DockTeardown.m).
+  Q-B-0162.  Test: the start-up scan (off the main thread, tagged with its
+  scan, a replaced one discarded) is covered by `rewrite/Tests/Workspace/t_DockAdoption.m`.
+  Not built as written, and left for a decision: the 2-second and
+  half-second rounds contradict the back-off schedule of S-PLAT-505 and the
+  once-a-second liveness pass of S-PLAT-508, which reads the client list on
+  the main thread (T-035).
 
 ### 2.5 Clicking and menus
 
@@ -755,8 +759,14 @@ not a separate process.
 - **S-DOCK-041** Items dropped on a folder tile go into that folder, unless
   they are already there, the folder is one of them, or the folder is inside
   one of them, or the folder is not writable.  A move is the default when the
-  source folder is writable and a copy when it is not; the copy and link modifiers do as in folder windows; items dragged out of the Trash are put out.  Cards:
-  Q-A-0146.  Test: missing.
+  source folder is writable and on the same volume as the folder, and a copy
+  when it is not; the copy and link modifiers do as in folder windows
+  (S-CORE-088, one shared rule); items dragged out of the Trash are put out
+  by the operation.  The pointer's answer and the drop use the same
+  operation.  Cards: Q-A-0146.  Test: unit
+  `rewrite/Tests/Workspace/t_DockController.m` (the copy for a source that is
+  not writable is not tested, since the tests run with rights that ignore it;
+  a source on another volume is).
 - **S-DOCK-042** Plain files, and packages that are not applications, dropped
   on an application tile are opened with that application.  Folders and
   applications are refused by an application tile.  A file that the
@@ -878,7 +888,9 @@ not a separate process.
   for every frame.  Images load a moment after the tiles exist; the Dock is
   not shown before the tiles' images are ready (S-DOCK-063).  A link's icon is
   its target's icon with the link arrow drawn over it by the Dock.  Cards:
-  Q-B-0155.  Test: missing.
+  Q-B-0155.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.  The
+  rounding step is 16 pixels; the image is made while drawing and kept for
+  its size.
 
 ### 2.9 Labels
 
@@ -970,8 +982,9 @@ not a separate process.
   waits for the sources of running applications (the registry and the X
   window scan, which runs off the main thread) only up to a bounded time, and
   a user's switch of "Show Dock" in that time ends the wait.  Cards:
-  Q-B-0192, Q-B-0205, Q-B-0110, Q-B-0239.  Test: missing (old unit:
-  Tests/Dock/t_DockStartup.m).
+  Q-B-0192, Q-B-0205, Q-B-0110, Q-B-0239.  The wait is at most 1.5 seconds
+  and ends when the first window scan is applied.  Test: unit
+  `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-063** The tiles' images are ready when the Dock is first shown, so
   the bar does not appear with empty places that fill a few frames later.
   Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.

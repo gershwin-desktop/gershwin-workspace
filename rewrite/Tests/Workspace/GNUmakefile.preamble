@@ -175,9 +175,10 @@ t_ListColumnLayout_OBJC_FILES += ../../Workspace/GWListLayout.m ../../Workspace/
 # (S-ALIAS-204, S-ALIAS-205) The alias commands are built in as they are,
 # with ARC like the application; stand-ins replace the operations engine and
 # the window controllers, and the question panels record what they are asked.
-t_AliasCommands_OBJC_FILES += ../../Workspace/GWAliasCommands.m Support/AliasCommandsStubs.m \
-  Support/OperationWordsStubs.m
+t_AliasCommands_OBJC_FILES += ../../Workspace/GWAliasCommands.m ../../Workspace/GWLinkArrow.m \
+  Support/AliasCommandsStubs.m Support/OperationWordsStubs.m
 ../../Workspace/GWAliasCommands.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWLinkArrow.m_FILE_FLAGS += -fobjc-arc
 Support/AliasCommandsStubs.m_FILE_FLAGS += -fobjc-arc
 
 # (S-PLAT-504, S-PLAT-505) Start-up adoption is built in as it is, with
@@ -200,7 +201,8 @@ t_DesktopArea_OBJC_FILES += ../../Workspace/GWDesktopArea.m
 t_DockController_OBJC_FILES += Support/DockControllerShim.m Support/DockControllerStubs.m \
   ../../Workspace/GWDockStack.m ../../Workspace/GWDockTile.m ../../Workspace/GWDockLabel.m \
   ../../Workspace/GWDockAppControl.m ../../Workspace/GWDockAdoption.m \
-  ../../Workspace/GWDockWindowMatch.m ../../Workspace/GWInteractionRules.m
+  ../../Workspace/GWDockWindowMatch.m ../../Workspace/GWInteractionRules.m \
+  ../../Workspace/GWLinkArrow.m
 Support/DockControllerShim.m_FILE_FLAGS += -fobjc-arc
 Support/DockControllerStubs.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWDockTile.m_FILE_FLAGS += -fobjc-arc

@@ -52,6 +52,8 @@ CGFloat GWDockGrowthBefore(const CGFloat *restStarts, const CGFloat *lengths, NS
 /* (T-039) The scan is made at this many pixels on a side: enough to find
  * margins of a pixel at the Dock's resting size. */
 static const NSInteger ArtScanPixels = 64;
+/* (S-DOCK-055) Pixel sizes of icons go up in steps of this. */
+static const NSUInteger IconPixelStep = 16;
 /* Alpha below this is a margin, not art: soft shadows end in it. */
 static const unsigned char ArtAlphaThreshold = 24;
 
@@ -112,7 +114,16 @@ NSRect GWDockArtRect(NSSize art, NSRect box)
                     size.height);
 }
 
-@implementation GWDockTile
+NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale)
+{
+  CGFloat pixels = MAX(points, 1) * MAX(scale, 1);
+  return (NSUInteger)ceil(pixels / IconPixelStep) * IconPixelStep;
+}
+
+@implementation GWDockTile {
+  NSImage *_sized;
+  NSUInteger _sizedPixels;
+}
 
 - (instancetype)initWithKind:(GWDockTileKind)kind name:(NSString *)name path:(NSString *)path
 {
@@ -129,7 +140,29 @@ NSRect GWDockArtRect(NSSize art, NSRect box)
 - (void)setImage:(NSImage *)image
 {
   _image = image;
+  _sized = nil;
   _artFraction = GWOpaqueFractionOfImage(image);
+}
+
+- (NSImage *)imageForPixels:(NSUInteger)pixels
+{
+  NSSize size = [_image size];
+  if (_image == nil || size.width <= 0 || size.height <= 0) {
+    return _image;
+  }
+  if (_sized == nil || _sizedPixels != pixels) {
+    CGFloat scale = pixels / MAX(size.width, size.height);
+    NSSize target = NSMakeSize(size.width * scale, size.height * scale);
+    _sized = [[NSImage alloc] initWithSize:target];
+    [_sized lockFocus];
+    [_image drawInRect:NSMakeRect(0, 0, target.width, target.height)
+              fromRect:NSZeroRect
+             operation:NSCompositeCopy
+              fraction:1.0];
+    [_sized unlockFocus];
+    _sizedPixels = pixels;
+  }
+  return _sized;
 }
 
 - (BOOL)running
