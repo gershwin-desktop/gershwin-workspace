@@ -131,6 +131,28 @@ int main(void)
   }
   END_SET("a record of a type the store does not know is written back as read")
 
+  START_SET("reloading a store frees what it read before")
+  {
+    DSStore *s = [DSStore createStoreAtPath:path withEntries:nil];
+    int before;
+
+    [s setEntry:[DSStoreEntry longEntryForFile:@"a" code:@"c000" value:1]];
+    PASS([s save], "store saved");
+    GSDebugAllocationActive(YES);
+    before = GSDebugAllocationCount([DSBuddyAllocator class]);
+    {
+      NSAutoreleasePool *pool = [NSAutoreleasePool new];
+
+      [s load];
+      [s load];
+      [pool release];
+    }
+    PASS(GSDebugAllocationCount([DSBuddyAllocator class]) <= before + 1,
+         "one allocator per store");
+    GSDebugAllocationActive(NO);
+  }
+  END_SET("reloading a store frees what it read before")
+
   [[NSFileManager defaultManager] removeItemAtPath:[path stringByDeletingLastPathComponent]
                                              error:NULL];
   [arp release];

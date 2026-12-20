@@ -70,7 +70,8 @@ NSString * const DSStoreCommentErrorDomain = @"DSStoreCommentErrorDomain";
 }
 
 - (BOOL)load {
-    // Initialize buddy allocator
+    // Initialize buddy allocator; a reload replaces the one before.
+    [_allocator release];
     _allocator = [[DSBuddyAllocator alloc] initWithFile:_filePath];
     if (![_allocator open]) {
         return NO;

@@ -94,6 +94,8 @@ static const uint8_t kHeaderTrailer[16] = {
     if (fileData == nil || [fileData length] < 36) {
         return NO;
     }
+    /* Reopening replaces the bytes read before. */
+    [_data release];
     _data = [[NSMutableData alloc] initWithData:fileData];
 
     /* Header */
@@ -168,6 +170,7 @@ static const uint8_t kHeaderTrailer[16] = {
 
 - (BOOL)openForWriting
 {
+    [_data release];
     _data = [[NSMutableData alloc] init];
 
     /* Header (root offset/size are rewritten in flush). */
