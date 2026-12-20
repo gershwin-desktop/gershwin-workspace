@@ -4,6 +4,8 @@
  */
 
 #import "GWInteractionRules.h"
+#include <sys/stat.h>
+#include <unistd.h>
 
 const NSTimeInterval GWSpringFlashStep = 0.06;
 const CGFloat GWDragPictureMargin = 4;
@@ -94,6 +96,52 @@ BOOL GWSpringPathIsDragged(NSString *folder, NSArray *dragged)
     }
   }
   return NO;
+}
+
+#pragma mark - Drops
+
+BOOL GWPathIsWritable(NSString *folder)
+{
+  return access([folder fileSystemRepresentation], W_OK) == 0;
+}
+
+static BOOL SameDevice(NSString *a, NSString *b)
+{
+  struct stat sa, sb;
+  return stat([a fileSystemRepresentation], &sa) == 0 &&
+         stat([b fileSystemRepresentation], &sb) == 0 && sa.st_dev == sb.st_dev;
+}
+
+NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSUInteger modifiers,
+                                      BOOL destinationIsTrash)
+{
+  BOOL folder = NO;
+  if ([paths count] == 0 ||
+      ![[NSFileManager defaultManager] fileExistsAtPath:destination isDirectory:&folder] ||
+      !folder || !GWPathIsWritable(destination) || GWSpringPathIsDragged(destination, paths)) {
+    return NSDragOperationNone;
+  }
+  BOOL canLeave = YES;
+  for (NSString *path in paths) {
+    NSString *parent = [path stringByDeletingLastPathComponent];
+    if ([parent isEqualToString:destination]) {
+      return NSDragOperationNone;
+    }
+    canLeave = canLeave && GWPathIsWritable(parent) && SameDevice(parent, destination);
+  }
+  if (destinationIsTrash) {
+    return NSDragOperationMove;
+  }
+  if ((modifiers & NSCommandKeyMask) && (modifiers & NSAlternateKeyMask)) {
+    /* Command-Option makes aliases (S-ALIAS-203); Generic tells the drop
+     * apart from a Command link. */
+    return NSDragOperationLink | NSDragOperationGeneric;
+  }
+  if (modifiers & NSCommandKeyMask) {
+    return NSDragOperationLink;
+  }
+  return ((modifiers & NSAlternateKeyMask) || !canLeave) ? NSDragOperationCopy
+                                                         : NSDragOperationMove;
 }
 
 #pragma mark - Drag picture

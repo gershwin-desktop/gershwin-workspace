@@ -7,7 +7,7 @@
  * picture, the Dock's name labels and Open With, as plain functions with no
  * window or object state, so the unit tests can include this file (T-034). */
 
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 #import <GWPlatform/GWGeometry.h>
 
 /* The questions a rename asks before it runs (S-CORE-081). */
@@ -41,6 +41,18 @@ NSTimeInterval GWSpringDelayFromValue(id value);
 BOOL GWSpringFlashHighlighted(NSUInteger step);
 /* YES when folder is one of the dragged paths or lies inside one. */
 BOOL GWSpringPathIsDragged(NSString *folder, NSArray *dragged);
+
+/* YES when the user may write in folder. */
+BOOL GWPathIsWritable(NSString *folder);
+/* What a drop of paths onto the folder destination does with the keys of
+ * modifiers held (S-CORE-088, S-DOCK-041): None when nothing is dragged,
+ * the folder is not writable, is one of the items or inside one, or an
+ * item is already there.  A drop on the Trash (destinationIsTrash) moves
+ * whatever the keys.  Otherwise Move, unless an item cannot leave (its
+ * folder is not writable or is on another volume): then Copy.  Option
+ * copies, Command links, Command with Option links with Generic set. */
+NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSUInteger modifiers,
+                                      BOOL destinationIsTrash);
 
 /* The drag picture (S-CORE-085): at most this many icons are drawn, and
  * the picture is the union of their rectangles with a clear margin. */

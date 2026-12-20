@@ -656,18 +656,6 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 #pragma mark - Drops
 
-static BOOL Writable(NSString *folder)
-{
-  return access([folder fileSystemRepresentation], W_OK) == 0;
-}
-
-static BOOL SameDevice(NSString *a, NSString *b)
-{
-  struct stat sa, sb;
-  return stat([a fileSystemRepresentation], &sa) == 0 &&
-         stat([b fileSystemRepresentation], &sb) == 0 && sa.st_dev == sb.st_dev;
-}
-
 /* (T-035) Search results are no folder: nothing is dropped among them
  * (S-SRCH-006, S-SRCH-402). */
 - (BOOL)refusesDrops
@@ -681,41 +669,15 @@ static BOOL SameDevice(NSString *a, NSString *b)
                      ontoDestination:(NSString *)destination
                            modifiers:(NSUInteger)modifiers
 {
-  BOOL folder = NO;
-  if ([self refusesDrops] || [paths count] == 0 ||
-      ![[NSFileManager defaultManager] fileExistsAtPath:destination isDirectory:&folder] ||
-      !folder) {
+  if ([self refusesDrops]) {
     return NSDragOperationNone;
-  }
-  BOOL canLeave = YES;
-  for (NSString *path in paths) {
-    NSString *parent = [path stringByDeletingLastPathComponent];
-    /* Into itself, below itself, or where it already is (S-CORE-088). */
-    if ([destination isEqualToString:path] ||
-        [destination hasPrefix:[path stringByAppendingString:@"/"]] ||
-        [parent isEqualToString:destination]) {
-      return NSDragOperationNone;
-    }
-    canLeave = canLeave && Writable(parent) && SameDevice(parent, destination);
   }
   /* A drop on the Trash moves the items into it whatever the keys
    * (S-OPS-402). */
   GWTrash *trash = [[[GWOperations sharedOperations] queue] trash];
-  if ([[destination stringByStandardizingPath] isEqual:[trash.path stringByStandardizingPath]]) {
-    return NSDragOperationMove;
-  }
-  if ((modifiers & NSCommandKeyMask) && (modifiers & NSAlternateKeyMask)) {
-    /* Command-Option makes aliases (S-ALIAS-203); Generic tells the drop
-     * apart from a Command link. */
-    return NSDragOperationLink | NSDragOperationGeneric;
-  }
-  if (modifiers & NSCommandKeyMask) {
-    return NSDragOperationLink;
-  }
-  if ((modifiers & NSAlternateKeyMask) || !canLeave) {
-    return NSDragOperationCopy;
-  }
-  return NSDragOperationMove;
+  BOOL onTrash =
+      [[destination stringByStandardizingPath] isEqual:[trash.path stringByStandardizingPath]];
+  return GWFolderDropOperation(paths, destination, modifiers, onTrash);
 }
 
 - (BOOL)dropPaths:(NSArray *)paths
@@ -748,7 +710,7 @@ static BOOL SameDevice(NSString *a, NSString *b)
               error:(NSString **)error
 {
   if ([self refusesDrops] || [GWLocationFile fileNameForURL:link] == nil ||
-      !Writable(destination)) {
+      !GWPathIsWritable(destination)) {
     if (error != NULL) {
       *error = @"only a link can be dropped into a writable folder";
     }
@@ -835,8 +797,9 @@ static NSString *DraggedLink(NSPasteboard *board)
   [self noteDragOver:info atPoint:point];
   if (DraggedLink([info draggingPasteboard]) != nil) {
     /* A link becomes a location file: a copy whatever the keys (S-CORE-088). */
-    return Writable([self destinationAtPoint:point]) && ![self refusesDrops] ? NSDragOperationCopy
-                                                                             : NSDragOperationNone;
+    return GWPathIsWritable([self destinationAtPoint:point]) && ![self refusesDrops]
+               ? NSDragOperationCopy
+               : NSDragOperationNone;
   }
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
   return [self operationForPaths:paths
