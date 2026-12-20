@@ -199,7 +199,9 @@ int main(void)
     }
     PASS([ShTiles(client) isEqual: tiles], "Q-B-0144 asking again gives the same layout")
 
-    /* Q-B-0135, Q-B-0136, Q-B-0137 */
+    /* Q-B-0135, Q-B-0136, Q-B-0137: settings earlier steps changed are on
+     * disk once the application is idle. */
+    [client waitUntilIdle: 10.0];
     before = [NSData dataWithContentsOfFile: PlistPath()];
     {
       NSDictionary *tile = [tiles objectAtIndex: 0];

@@ -164,6 +164,9 @@ static NSNumber *NumberOf(NSWindow *window)
       settled = NO;
     }
     if (settled) {
+      /* A settings change not yet on disk is work still to come: the
+       * library writes it only at its next housekeeping, at any moment. */
+      [[NSUserDefaults standardUserDefaults] synchronize];
       return WTPOK();
     }
   }
