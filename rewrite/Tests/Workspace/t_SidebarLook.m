@@ -3,9 +3,9 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* The sidebar as the old app shows it (S-VIEW-345): the sections and
- * their rows, the system disk, and the pixels of a section title and an
- * entry. */
+/* The sidebar and the path bar as the old application shows them
+ * (S-VIEW-345, S-VIEW-346): the sections and their rows, the system disk,
+ * and the pixels of a section title, an entry and the bar's lines. */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWSidebar.h"
@@ -93,7 +93,7 @@ static CGFloat Darkest(NSBitmapImageRep *rep, NSRect rect)
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  START_SET("T-040 sidebar look")
+  START_SET("T-040 sidebar and path bar look")
   if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")
   }
@@ -133,7 +133,22 @@ int main(void)
            Darkest(rep, NSMakeRect(34, homeTop, 5, 20)) > 0.8,
        "S-VIEW-345 an entry's name starts 40 points in");
 
-  END_SET("T-040 sidebar look")
+  GWPathBar *bar = [[[GWPathBar alloc] initWithFrame:NSMakeRect(0, 0, 400, 30)] autorelease];
+  bar.path = @"/tmp";
+  NSArray *components = [bar componentDescriptions];
+  PASS([components count] == 2 &&
+           [[[components objectAtIndex:0] objectForKey:@"title"] isEqual:@"System Disk"] &&
+           [[[components objectAtIndex:1] objectForKey:@"title"] isEqual:@"tmp"],
+       "S-VIEW-346 the path starts at the System Disk");
+  rep = Capture(bar);
+  PASS(fabs(Gray(rep, 300, 0) - 0.66) < 0.03 && fabs(Gray(rep, 300, 29) - 0.855) < 0.03,
+       "S-VIEW-346 the bar has its top and bottom lines");
+  /* The separator triangle: centred two points above the middle. */
+  CGFloat separator = NSMaxX([[[components objectAtIndex:0] objectForKey:@"frame"] rectValue]) + 5;
+  PASS(Darkest(rep, NSMakeRect(separator, 10, 5, 7)) < 0.5 &&
+           Darkest(rep, NSMakeRect(separator, 18, 5, 4)) > 0.8,
+       "S-VIEW-346 the separator sits two points above the middle");
+  END_SET("T-040 sidebar and path bar look")
 
   [pool release];
   return 0;

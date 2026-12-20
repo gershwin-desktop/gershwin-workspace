@@ -10,15 +10,26 @@
 #import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWVolumes.h>
 
-/* Measured on the old app's window (S-VIEW-345). */
+/* Measured on the old app's window (S-VIEW-345, S-VIEW-346). */
 static const CGFloat RowHeight = 20;
 static const CGFloat TriangleX = 3;
 static const CGFloat SectionTitleX = 16.5;
 static const CGFloat RowIconX = 17;
 static const CGFloat RowIconSize = 16;
 static const CGFloat RowTitleX = 40;
+static const CGFloat PathIconSize = 20;
+static const CGFloat PathLeft = 8;
+static const CGFloat PathIconGap = 3;
+static const CGFloat PathSeparatorGap = 5;
+static const CGFloat PathSeparatorWidth = 6;
+static const CGFloat PathComponentGap = 12;
 
 NSString *const GWSidebarVolumesDidChangeNotification = @"GWSidebarVolumesDidChange";
+
+static NSFont *PlaceFont(void)
+{
+  return [NSFont systemFontOfSize:12];
+}
 
 static NSString *SystemDiskTitle(void)
 {
@@ -348,23 +359,22 @@ static NSMutableSet *FoldedSections(void)
 
 #pragma mark - Path bar
 
-static NSFont *PathFont(void)
-{
-  return [NSFont systemFontOfSize:11];
+@implementation GWPathBar {
+  NSArray *_components; /* {title, path, image, frame} */
 }
 
-@implementation GWPathBar
+- (BOOL)isFlipped
+{
+  return YES;
+}
 
 - (void)setPath:(NSString *)path
 {
-  /* Rebuilt only for another folder, so an open menu stays (S-VIEW-311). */
+  /* Rebuilt only for another folder (S-VIEW-311). */
   if ([path isEqualToString:_path]) {
     return;
   }
   _path = [path copy];
-  for (NSView *view in [[self subviews] copy]) {
-    [view removeFromSuperview];
-  }
   NSMutableArray *chain = [NSMutableArray array];
   for (NSString *p = path;[p length] > 0;) {
     [chain insertObject:p atIndex:0];
@@ -373,37 +383,78 @@ static NSFont *PathFont(void)
     }
     p = [p stringByDeletingLastPathComponent];
   }
-  CGFloat x = 4;
+  NSDictionary *attributes = @{ NSFontAttributeName : PlaceFont() };
+  NSMutableArray *components = [NSMutableArray array];
+  CGFloat x = PathLeft;
   for (NSString *p in chain) {
-    NSString *title = [p isEqualToString:@"/"] ? @"Computer" : [p lastPathComponent];
-    CGFloat width =
-        ceil([title sizeWithAttributes:@{ NSFontAttributeName : PathFont() }].width) + 24;
-    NSButton *button =
-        [[NSButton alloc] initWithFrame:NSMakeRect(x, 1, width, NSHeight([self bounds]) - 2)];
-    [button setTitle:title];
-    [button setFont:PathFont()];
-    [button setBordered:NO];
-    [button setImage:GWIconForItem([GWItem itemAtPath:p], 14)];
-    [button setImagePosition:NSImageLeft];
-    [button setToolTip:p];
-    [button setTarget:self];
-    [button setAction:@selector(componentClicked:)];
-    [self addSubview:button];
-    x += width + 6;
+    NSString *title = PlaceTitle(p);
+    CGFloat width = PathIconSize + PathIconGap + ceil([title sizeWithAttributes:attributes].width);
+    NSMutableDictionary *component = [NSMutableDictionary dictionary];
+    [component setObject:title forKey:@"title"];
+    [component setObject:p forKey:@"path"];
+    [component setObject:[NSValue valueWithRect:NSMakeRect(x, 0, width, NSHeight([self bounds]))]
+                  forKey:@"frame"];
+    NSImage *image = GWPlaceImage(p, PathIconSize);
+    if (image != nil) {
+      [component setObject:image forKey:@"image"];
+    }
+    [components addObject:component];
+    x += width + PathSeparatorGap + PathSeparatorWidth + PathComponentGap;
   }
+  _components = components;
+  [self setNeedsDisplay:YES];
 }
 
-- (void)componentClicked:(NSButton *)sender
+- (NSArray *)componentDescriptions
 {
-  [_target showFolderFromChrome:[sender toolTip]];
+  NSMutableArray *descriptions = [NSMutableArray array];
+  for (NSDictionary *component in _components) {
+    [descriptions addObject:@{
+      @"title" : [component objectForKey:@"title"],
+      @"path" : [component objectForKey:@"path"],
+      @"frame" : [component objectForKey:@"frame"]
+    }];
+  }
+  return descriptions;
+}
+
+- (void)mouseDown:(NSEvent *)event
+{
+  NSPoint point = [self convertPoint:[event locationInWindow] fromView:nil];
+  for (NSDictionary *component in _components) {
+    if (NSPointInRect(point, [[component objectForKey:@"frame"] rectValue])) {
+      [_target showFolderFromChrome:[component objectForKey:@"path"]];
+      return;
+    }
+  }
 }
 
 - (void)drawRect:(NSRect)dirty
 {
-  [[NSColor controlColor] set];
+  [[NSColor windowBackgroundColor] set];
   NSRectFill(dirty);
-  [[NSColor grayColor] set];
+  [[NSColor colorWithCalibratedWhite:0.66 alpha:1] set];
+  NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
+  [[NSColor colorWithCalibratedWhite:0.855 alpha:1] set];
   NSRectFill(NSMakeRect(0, NSHeight([self bounds]) - 1, NSWidth([self bounds]), 1));
+  NSDictionary *attributes = @{ NSFontAttributeName : PlaceFont() };
+  /* The components sit two points above the middle, as in the old bar. */
+  CGFloat middle = floor(NSHeight([self bounds]) / 2) - 2;
+  for (NSDictionary *component in _components) {
+    NSRect frame = [[component objectForKey:@"frame"] rectValue];
+    GWDrawImageUpright(
+        [component objectForKey:@"image"],
+        NSMakeRect(NSMinX(frame), middle - PathIconSize / 2 + 1, PathIconSize, PathIconSize), 1.0);
+    NSString *title = [component objectForKey:@"title"];
+    NSSize size = [title sizeWithAttributes:attributes];
+    [title drawAtPoint:NSMakePoint(NSMinX(frame) + PathIconSize + PathIconGap,
+                                   middle - floor(size.height / 2))
+        withAttributes:attributes];
+    if (component != [_components lastObject]) {
+      FillTriangle(NSMakeRect(NSMaxX(frame) + PathSeparatorGap, middle - 3, PathSeparatorWidth, 7),
+                   NO);
+    }
+  }
 }
 
 @end

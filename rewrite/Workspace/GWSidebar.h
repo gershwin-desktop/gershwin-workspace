@@ -37,8 +37,11 @@ NSArray *GWSidebarSections(void);
 @property (nonatomic, copy) NSString *highlightedPath;
 @end
 
-/* Path components at their natural width (S-VIEW-314). */
+/* Path components at their natural width, with separators (S-VIEW-314,
+ * S-VIEW-346). */
 @interface GWPathBar : NSView
 @property (nonatomic, weak) id<GWPathTarget> target;
 @property (nonatomic, copy) NSString *path;
+/* The components left to right: "title", "path" and "frame" (NSValue). */
+- (NSArray *)componentDescriptions;
 @end

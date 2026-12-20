@@ -882,6 +882,12 @@ is persisted; everything else is shared.
   icon plus its name at its natural width with a small gap, never in equal
   cells.  Visibility is a global setting of all windows ("Show Path Bar").
   Cards: Q-C-0105.  Test: missing.
+- **S-VIEW-346** The path bar looks like the old app's: it starts at the
+  "System Disk" with the theme's hard disk, each component a 20-point
+  picture of its place and its name in the 12-point system font, a small
+  solid triangle between components two points above the middle, a
+  darker line at the top and a lighter one at the bottom.  Cards: T-040.
+  Test: unit `rewrite/Tests/Workspace/t_SidebarLook.m`.
 - **S-VIEW-315** Status bar.  Under the contents: "N items" or "N of M
   selected", followed by ", X available" when the disk reports free space and
   nothing when it does not.  Visibility is global ("Show Status Bar").  It
