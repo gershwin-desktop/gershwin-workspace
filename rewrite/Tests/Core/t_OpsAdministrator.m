@@ -47,6 +47,37 @@ static int ReadyThenGone(BOOL says)
   return 2;
 }
 
+/* The other side for Q-A-0339: ready, then a question about a kind of
+ * conflict that does not exist; it reports on standard error what the
+ * answer was, and ends. */
+static int AskAboutUnknownKind(void)
+{
+  GWPrivilegedWriteAll(STDOUT_FILENO, GWPrivilegedEncodeMessage(@[ GWPrivilegedReady ]));
+  GWPrivilegedWriteAll(STDOUT_FILENO,
+                       GWPrivilegedEncodeMessage(@[ GWPrivilegedAskConflict, @99, @"/a", @"/b" ]));
+  NSMutableData *buffer = [NSMutableData data];
+  for (;;) {
+    char bytes[4096];
+    ssize_t count = read(STDIN_FILENO, bytes, sizeof(bytes));
+    if (count <= 0) {
+      fprintf(stderr, "no answer\n");
+      return 2;
+    }
+    [buffer appendBytes:bytes length:(NSUInteger)count];
+    BOOL malformed = NO;
+    for (NSArray *message in GWPrivilegedTakeMessages(buffer, &malformed)) {
+      if ([[message objectAtIndex:0] isEqual:GWPrivilegedAnswer]) {
+        fprintf(stderr, "answer %ld\n", (long)[[message objectAtIndex:1] integerValue]);
+        return 2;
+      }
+    }
+    if (malformed) {
+      fprintf(stderr, "malformed\n");
+      return 2;
+    }
+  }
+}
+
 static GWOperation *RunAs(GWOperationQueue *queue, GWOperationRequest *request,
                           id<GWOperationDelegate> delegate)
 {
@@ -114,6 +145,9 @@ int main(int argc, char **argv)
   if (argc == 2 && strcmp(argv[1], GWFileOperationHelperFlag) == 0) {
     return GWAdministratorMain();
   }
+  if (argc == 2 && strcmp(argv[1], "--ready-then-ask-unknown-kind") == 0) {
+    return AskAboutUnknownKind();
+  }
   if (argc == 2 && strncmp(argv[1], "--ready-then-", 13) == 0) {
     return ReadyThenGone(strcmp(argv[1], "--ready-then-fail") == 0);
   }
@@ -171,6 +205,10 @@ int main(int argc, char **argv)
   taken = GWPrivilegedTakeMessages(buffer, &malformed);
   PASS([[[taken firstObject] lastObject] isEqual:@"line\nwith\x01 control"],
        "names with control characters arrive whole")
+  NSData *framed = GWPrivilegedEncodeMessage(@[ @"a" ]);
+  PASS([framed length] > 12 &&
+           memcmp((const char *)[framed bytes] + 4, "bplist00", 8) == 0,
+       "Q-A-0336 messages are binary property lists")
   unsigned char junk[] = { 0, 0, 0, 3, 'a', 'b', 'c' };
   [buffer appendBytes:junk length:sizeof(junk)];
   taken = GWPrivilegedTakeMessages(buffer, &malformed);
@@ -253,11 +291,20 @@ int main(int argc, char **argv)
   PASS(op.state == GWOperationStateFailed &&
            [op.error code] == GWOperationErrorAdministratorRefused,
        "a refused password ends it as refused")
+  PASS([[op.error localizedDescription] isEqual:@"no password"],
+       "Q-A-0338 the elevation tool's own error text is kept for the user")
   queue.administratorCommand = [command arrayByAddingObject:@"--ready-then-fail"];
   op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
   PASS([op.error code] == GWOperationErrorAdministratorEnded &&
            [[op.error localizedDescription] isEqual:@"the disk caught fire"],
        "a side that ended early reports what it wrote")
+  queue.administratorCommand = [command arrayByAddingObject:@"--ready-then-ask-unknown-kind"];
+  NSUInteger askedBefore = [delegate.conflicts count];
+  op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
+  PASS([delegate.conflicts count] == askedBefore,
+       "Q-A-0339 a conflict kind outside the known range is not put to the user")
+  NSString *stopAnswer = [NSString stringWithFormat:@"answer %ld", (long)GWConflictChoiceStop];
+  PASS([[op.error localizedDescription] isEqual:stopAnswer], "and is answered with Stop")
   queue.administratorCommand = [command arrayByAddingObject:@"--ready-then-quit"];
   op = RunAs(queue, Req(GWOperationKindCopy, src, dst, @[ @"a.txt" ]), delegate);
   PASS([[op.error localizedDescription]

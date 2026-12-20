@@ -125,6 +125,18 @@ int main(void)
   GWDestinationSetClassForTesting(nil, GWDestinationLocal);
   END_SET("S-OPS-306 classification")
 
+  START_SET("Q-A-0335 FAT and exFAT count as removable")
+  /* No sysfs is given, so only the file system type can decide. */
+  NSArray *fat = @[ @"vfat", @"msdos", @"msdosfs", @"exfat", @"fuse.exfat", @"fat" ];
+  for (NSString *type in fat) {
+    PASS(GWDestinationClassOfMount(Mount(type, @"/dev/sdz1", @"8:225"), nil) ==
+             GWDestinationRemovable,
+         "%s counts as removable", [type UTF8String])
+  }
+  PASS(GWDestinationClassOfMount(Mount(@"ext4", @"/dev/sdz1", @"8:225"), nil) == GWDestinationLocal,
+       "an ordinary Linux file system does not")
+  END_SET("Q-A-0335 FAT and exFAT count as removable")
+
   START_SET("S-OPS-307 the window")
   unsigned long long w = GWWriteThroughMinimumWindow;
   unsigned long long next = GWWriteThroughNextWindow(w, w, 0.0001, NO);
