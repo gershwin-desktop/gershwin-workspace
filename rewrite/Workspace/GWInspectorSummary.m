@@ -168,28 +168,14 @@ static const CGFloat Margin = 12;
   [window setFrame:next display:[window isVisible]];
 }
 
-/* One writer for every item; failures are counted into one alert
- * (S-INSP-402). */
+/* The labels are written, then the items read again. */
 - (void)chooseLabel:(NSPopUpButton *)sender
 {
   NSInteger tag = [[sender selectedItem] tag];
   if (tag < 0) {
     return;
   }
-  NSUInteger failed = 0;
-  for (NSString *path in _paths) {
-    BOOL done = [GWItemInfo performUnlocked:path
-                                      block:^BOOL {
-                                        return [GWOperations setLabel:(GWLabel)tag ofPath:path];
-                                      }];
-    failed += done ? 0 : 1;
-  }
-  if (failed > 0) {
-    [GWOperationsQuestion
-        tellTitle:@"Summary Info"
-             text:[NSString stringWithFormat:@"The label could not be set on %lu items.",
-                                             (unsigned long)failed]];
-  }
+  [self labelItems:(GWLabel)tag];
   NSMutableArray *infos = [NSMutableArray array];
   for (NSString *path in _paths) {
     GWItemInfo *info = [GWItemInfo infoForPath:path];
@@ -199,6 +185,26 @@ static const CGFloat Margin = 12;
   }
   _infos = infos;
   [self render];
+}
+
+/* One writer for every item; failures are counted into one alert
+ * (S-INSP-402). */
+- (void)labelItems:(GWLabel)label
+{
+  NSUInteger failed = 0;
+  for (NSString *path in _paths) {
+    BOOL done = [GWItemInfo performUnlocked:path
+                                      block:^BOOL {
+                                        return [GWOperations setLabel:label ofPath:path];
+                                      }];
+    failed += done ? 0 : 1;
+  }
+  if (failed > 0) {
+    [GWOperationsQuestion
+        tellTitle:@"Summary Info"
+             text:[NSString stringWithFormat:@"The label could not be set on %lu items.",
+                                             (unsigned long)failed]];
+  }
 }
 
 - (void)windowWillClose:(NSNotification *)note
