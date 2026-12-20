@@ -234,7 +234,7 @@ jobs:
           chmod a+rwx "$GITHUB_WORKSPACE/contract-logs-next"
           display=$(sh gershwin-workspace/Tests/ci-contract-xorg.sh "$GITHUB_WORKSPACE/contract-logs-next")
           runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
-            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
+            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new \
             CONTRACT_DISPLAY="$display" sh gershwin-workspace/Tests/run-contract.sh
 
       - name: Upload rewrite contract logs
@@ -358,7 +358,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
           chmod a+rwx "$GITHUB_WORKSPACE/contract-logs-next"
           runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
-            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
+            CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new \
             sh gershwin-workspace/Tests/run-contract.sh
 
       - name: Upload rewrite contract logs
