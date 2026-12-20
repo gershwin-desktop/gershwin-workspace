@@ -4,6 +4,7 @@
  */
 
 #import "GWExtensionsManager.h"
+#import "GWLayoutHost.h"
 #import "GWAppDelegate.h"
 #import "GWExtensionRules.h"
 #import "GWOperations.h"
@@ -180,10 +181,8 @@ static const NSUInteger FailureLimit = 3;
   if (image != nil) {
     CGFloat side = MAX(10, floor(NSWidth(icon) * 0.4));
     CGFloat y = flipped ? NSMaxY(icon) - side : NSMinY(icon);
-    [image drawInRect:NSMakeRect(NSMaxX(icon) - side, y, side, side)
-             fromRect:NSZeroRect
-            operation:NSCompositeSourceOver
-             fraction:1.0];
+    /* Upright in a flipped icon view too. */
+    GWDrawImageUpright(image, NSMakeRect(NSMaxX(icon) - side, y, side, side), 1.0);
   }
   NSInteger count = [self badgeCountForPath:path];
   if (count <= 0) {
