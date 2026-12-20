@@ -113,6 +113,24 @@ int main(void)
   }
   END_SET("removing an item's records does not compare every record")
 
+  START_SET("a record of a type the store does not know is written back as read")
+  {
+    NSData *payload = [NSData dataWithBytes:"hello" length:5];
+    DSStoreEntry *e = [[[DSStoreEntry alloc] initWithFilename:@"a"
+                                                         code:@"zzzz"
+                                                         type:@"xyzw"
+                                                        value:payload] autorelease];
+    DSStore *s = [DSStore createStoreAtPath:path withEntries:[NSArray arrayWithObject:e]];
+    DSStore *back;
+
+    PASS([[e encode] length] == [e byteLength], "the record is as long as it counts itself");
+    PASS([s save], "store saved");
+    back = [DSStore storeWithPath:path];
+    PASS_EQUAL([[back entryForFilename:@"a" code:@"zzzz"] value], payload,
+               "the bytes read back unchanged");
+  }
+  END_SET("a record of a type the store does not know is written back as read")
+
   [[NSFileManager defaultManager] removeItemAtPath:[path stringByDeletingLastPathComponent]
                                              error:NULL];
   [arp release];

@@ -73,6 +73,10 @@ static inline uint16_t swapInt16BigToHost(uint16_t x) {
         length += 4;
     } else if ([entryType isEqualToString:@"comp"] || [entryType isEqualToString:@"dutc"]) {
         length += 8;
+    } else if ([self.value isKindOfClass:[NSData class]]) {
+        /* A type this code does not know is kept as length + bytes, the
+         * way -[DSStore _readRecord:] read it. */
+        length += 4 + [(NSData *)self.value length];
     }
     
     return length;
@@ -163,6 +167,10 @@ static uint64_t swapBytes64(uint64_t value) {
     } else if ([self.type isEqualToString:@"comp"] || [self.type isEqualToString:@"dutc"]) {
         uint64_t longLongValue = swapBytes64([self.value unsignedLongLongValue]);
         [data appendBytes:&longLongValue length:8];
+    } else if ([self.value isKindOfClass:[NSData class]]) {
+        uint32_t valueLength = swapBytes32((uint32_t)[(NSData *)self.value length]);
+        [data appendBytes:&valueLength length:4];
+        [data appendData:(NSData *)self.value];
     }
     
     return data;
