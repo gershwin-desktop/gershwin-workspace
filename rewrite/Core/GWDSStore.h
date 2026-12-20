@@ -52,6 +52,9 @@
 /* Typed access to the record types the views use. */
 - (NSDictionary *)plistForName:(NSString *)name code:(NSString *)code;
 - (void)setPlist:(NSDictionary *)plist forName:(NSString *)name code:(NSString *)code;
+/* A ustr record (a comment, a trash origin): nil for another type. */
+- (NSString *)stringForName:(NSString *)name code:(NSString *)code;
+- (void)setString:(NSString *)value forName:(NSString *)name code:(NSString *)code;
 - (NSString *)typeCodeForName:(NSString *)name code:(NSString *)code;
 - (void)setTypeCode:(NSString *)value forName:(NSString *)name code:(NSString *)code;
 /* An icon position (Iloc) in store coordinates: origin top left, y down. */

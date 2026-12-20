@@ -373,6 +373,34 @@ static NSData *BlockAt(NSData *file, uint32_t address)
   [self setRecord:[[GWDSRecord alloc] initWithName:name code:code type:@"blob" value:value]];
 }
 
+/* A ustr value: the count of UTF-16 units, then the units, big-endian. */
+- (NSString *)stringForName:(NSString *)name code:(NSString *)code
+{
+  GWDSRecord *record = [self recordForName:name code:code];
+  NSData *value = record.value;
+  if (![record.type isEqualToString:@"ustr"] || [value length] < 4) {
+    return nil;
+  }
+  NSUInteger count = ReadWord([value bytes]);
+  if (4 + count * 2 > [value length]) {
+    return nil;
+  }
+  return [[NSString alloc] initWithBytes:(const unsigned char *)[value bytes] + 4
+                                  length:count * 2
+                                encoding:NSUTF16BigEndianStringEncoding];
+}
+
+- (void)setString:(NSString *)value forName:(NSString *)name code:(NSString *)code
+{
+  NSData *units = [value dataUsingEncoding:NSUTF16BigEndianStringEncoding];
+  uint32_t count = (uint32_t)([units length] / 2);
+  unsigned char length[4] = {(unsigned char)(count >> 24), (unsigned char)(count >> 16),
+                             (unsigned char)(count >> 8), (unsigned char)count};
+  NSMutableData *bytes = [NSMutableData dataWithBytes:length length:4];
+  [bytes appendData:units];
+  [self setRecord:[[GWDSRecord alloc] initWithName:name code:code type:@"ustr" value:bytes]];
+}
+
 - (NSString *)typeCodeForName:(NSString *)name code:(NSString *)code
 {
   GWDSRecord *record = [self recordForName:name code:code];

@@ -13,38 +13,6 @@ static NSString *const GWStoreName = @".DS_Store";
 static NSString *const GWOriginNameCode = @"ptbN";
 static NSString *const GWOriginFolderCode = @"ptbL";
 
-/* A "ustr" value: the count of UTF-16 units, then the units big-endian. */
-static NSData *StringValue(NSString *string)
-{
-  NSData *units = [string dataUsingEncoding:NSUTF16BigEndianStringEncoding];
-  uint32_t count = (uint32_t)([units length] / 2);
-  unsigned char length[4] = { (unsigned char)(count >> 24), (unsigned char)(count >> 16),
-                              (unsigned char)(count >> 8), (unsigned char)count };
-  NSMutableData *value = [NSMutableData dataWithBytes:length length:4];
-  [value appendData:units];
-  return value;
-}
-
-static NSString *StringFromRecord(GWDSRecord *record)
-{
-  if (record == nil || ![[record type] isEqual:@"ustr"]) {
-    return nil;
-  }
-  NSData *value = [record value];
-  if ([value length] < 4) {
-    return nil;
-  }
-  const unsigned char *bytes = [value bytes];
-  NSUInteger count = ((NSUInteger)bytes[0] << 24) | ((NSUInteger)bytes[1] << 16) |
-                     ((NSUInteger)bytes[2] << 8) | bytes[3];
-  if (4 + count * 2 > [value length]) {
-    return nil;
-  }
-  return [[NSString alloc] initWithBytes:bytes + 4
-                                  length:count * 2
-                                encoding:NSUTF16BigEndianStringEncoding];
-}
-
 @implementation GWTrash
 
 + (instancetype)defaultTrash
@@ -122,8 +90,8 @@ static NSString *StringFromRecord(GWDSRecord *record)
 - (NSString *)originalPathForName:(NSString *)name
 {
   GWDSStore *store = [GWDSStore storeAtPath:[self storePath]];
-  NSString *original = StringFromRecord([store recordForName:name code:GWOriginNameCode]);
-  NSString *folder = StringFromRecord([store recordForName:name code:GWOriginFolderCode]);
+  NSString *original = [store stringForName:name code:GWOriginNameCode];
+  NSString *folder = [store stringForName:name code:GWOriginFolderCode];
   if (original == nil || folder == nil) {
     return nil;
   }
@@ -177,14 +145,8 @@ static NSString *StringFromRecord(GWDSRecord *record)
     if ([folder length] > 1) {
       location = [[folder substringFromIndex:1] stringByAppendingString:@"/"];
     }
-    [store setRecord:[[GWDSRecord alloc] initWithName:name
-                                                 code:GWOriginNameCode
-                                                 type:@"ustr"
-                                                value:StringValue([original lastPathComponent])]];
-    [store setRecord:[[GWDSRecord alloc] initWithName:name
-                                                 code:GWOriginFolderCode
-                                                 type:@"ustr"
-                                                value:StringValue(location)]];
+    [store setString:[original lastPathComponent] forName:name code:GWOriginNameCode];
+    [store setString:location forName:name code:GWOriginFolderCode];
   }
   [self pruneStore:store];
   return [self saveStore:store];

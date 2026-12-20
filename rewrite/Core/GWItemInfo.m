@@ -639,18 +639,6 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   return done;
 }
 
-/* A ustr value of the store: the count of UTF-16 units, then the units. */
-static NSData *StoreString(NSString *string)
-{
-  NSData *units = [string dataUsingEncoding:NSUTF16BigEndianStringEncoding];
-  uint32_t count = (uint32_t)([units length] / 2);
-  unsigned char length[4] = { (unsigned char)(count >> 24), (unsigned char)(count >> 16),
-                              (unsigned char)(count >> 8), (unsigned char)count };
-  NSMutableData *value = [NSMutableData dataWithBytes:length length:4];
-  [value appendData:units];
-  return value;
-}
-
 + (BOOL)setComment:(NSString *)comment ofPath:(NSString *)path error:(NSString **)error
 {
   __block int failure = 0;
@@ -688,10 +676,7 @@ static NSData *StoreString(NSString *string)
     [store removeRecordsForName:name codes:[NSSet setWithObject:CommentRecordCode]];
   }
   else {
-    [store setRecord:[[GWDSRecord alloc] initWithName:name
-                                                 code:CommentRecordCode
-                                                 type:@"ustr"
-                                                value:StoreString(comment)]];
+    [store setString:comment forName:name code:CommentRecordCode];
   }
   if (![store writeToPath:storePath] && error != NULL) {
     *error = @"The comment could not be stored in the folder.";

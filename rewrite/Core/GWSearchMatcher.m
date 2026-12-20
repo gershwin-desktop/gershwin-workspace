@@ -163,20 +163,7 @@ static BOOL PermissionMatches(NSInteger choice, const struct stat *st)
     _storeFolder = [folder copy];
     _store = [GWDSStore storeAtPath:[folder stringByAppendingPathComponent:@".DS_Store"]];
   }
-  GWDSRecord *record = [_store recordForName:[path lastPathComponent] code:@"cmmt"];
-  NSData *value = record.value;
-  if ([value length] < 4) {
-    return nil;
-  }
-  const unsigned char *b = [value bytes];
-  NSUInteger chars = ((NSUInteger)b[0] << 24) | ((NSUInteger)b[1] << 16) | ((NSUInteger)b[2] << 8) |
-                     (NSUInteger)b[3];
-  if (4 + chars * 2 > [value length]) {
-    return nil;
-  }
-  return [[NSString alloc] initWithBytes:b + 4
-                                  length:chars * 2
-                                encoding:NSUTF16BigEndianStringEncoding];
+  return [_store stringForName:[path lastPathComponent] code:@"cmmt"];
 }
 
 static BOOL WordsMatch(NSString *comment, NSString *op, NSString *text)
@@ -339,10 +326,9 @@ NSArray *GWSearchTagsOfPath(NSString *path)
     /* Read afresh as well (S-SRCH-113). */
     for (NSString *tag in GWSearchTagsOfPath(path)) {
       NSString *want = row.value;
-      if ([row.op isEqualToString:GWSearchIs] ? [tag caseInsensitiveCompare:want] == NSOrderedSame
-                                              : [tag rangeOfString:want
-                                                           options:NSCaseInsensitiveSearch]
-                                                        .location != NSNotFound) {
+      if ([row.op isEqualToString:GWSearchIs]
+              ? [tag caseInsensitiveCompare:want] == NSOrderedSame
+              : [tag rangeOfString:want options:NSCaseInsensitiveSearch].location != NSNotFound) {
         return YES;
       }
     }

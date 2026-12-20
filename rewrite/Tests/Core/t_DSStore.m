@@ -59,6 +59,23 @@ int main(void)
     PASS([back getIconLocation:&p forName:@"f003.txt"] && p.x == 30 && p.y == 20, "a position reads back")
     END_SET("small store")
 
+    START_SET("strings")
+    GWDSStore *strings = [[[GWDSStore alloc] init] autorelease];
+    [strings setString:@"Quarterly \u00e9" forName:@"a.txt" code:@"cmmt"];
+    GWDSRecord *raw = [strings recordForName:@"a.txt" code:@"cmmt"];
+    const unsigned char *rb = [raw.value bytes];
+    PASS([raw.type isEqual:@"ustr"] && [raw.value length] == 4 + 11 * 2 && rb[3] == 11,
+         "a string is a ustr: the count of UTF-16 units, then the units")
+    GWDSStore *read = [[[GWDSStore alloc] initWithData:[strings fileData]] autorelease];
+    PASS_EQUAL([read stringForName:@"a.txt" code:@"cmmt"], @"Quarterly \u00e9", "and reads back")
+    [strings setTypeCode:@"icnv" forName:@"a.txt" code:@"vstl"];
+    PASS([strings stringForName:@"a.txt" code:@"vstl"] == nil, "another type is no string")
+    NSData *cut = [NSData dataWithBytes:"\0\0\0\x09" "ab" length:6];
+    [strings setRecord:[[[GWDSRecord alloc] initWithName:@"b" code:@"cmmt" type:@"ustr"
+                                                   value:cut] autorelease]];
+    PASS([strings stringForName:@"b" code:@"cmmt"] == nil, "a count past the value is no string")
+    END_SET("strings")
+
     START_SET("deep stores")
     DSFile *f = [DSFile fileWithData:[StoreWithIcons(150) fileData]];
     PASS([f problem] == nil && [f depth] >= 2 && [f levels] == [f depth] - 1, "150 items: an internal level")
