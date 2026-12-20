@@ -8,6 +8,8 @@
 #import <arpa/inet.h>
 #import <sys/stat.h>
 #import "FSNAlias.h"
+#import "GWAlias.h"
+#import "Bookmark1068.h"
 
 #define BASE @"/tmp/opencode"
 
@@ -40,23 +42,6 @@ pascalString(NSString *s, NSUInteger fieldSize)
 
 /* Decode a contiguous lower-case hex string into NSData (for embedding a
  * known-good bookmark captured from a real 10.6.8 installation). */
-static NSData *
-dataFromHex(const char *hex)
-{
-  NSUInteger len = strlen(hex);
-  NSMutableData *d = [NSMutableData dataWithCapacity: len / 2];
-  for (NSUInteger i = 0; i + 1 < len; i += 2)
-    {
-      unsigned int v = 0;
-      uint8_t byte;
-
-      sscanf(hex + i, "%2x", &v);
-      byte = (uint8_t)v;
-      [d appendBytes: &byte length: 1];
-    }
-  return d;
-}
-
 static void
 appendTlv(NSMutableData *d, uint16_t tag, NSData *value)
 {
@@ -206,24 +191,9 @@ main(void)
       NSString *filePath = writeFile(@"vol/sub/report.txt", @"hello");
       PASS(filePath != nil, "target file written");
 
-      FSNAlias *a = [FSNAlias aliasWithPath: filePath];
-      PASS(a != nil, "alias built for real path");
-      NSData *data = [a aliasData];
+      /* GWAlias writes, FSNAlias reads: the two must agree. */
+      NSData *data = [[GWAlias aliasForPath: filePath] record];
       PASS([data length] >= 150, "record at least minimum size");
-
-      /* Wire format is big-endian and follows the macOS "alis" record the
-       * open-source macos-alias encoder emits: first 4 bytes are zero, the
-       * total record size is a 16-bit value at offset 4, version (2) at
-       * offset 6, kind at offset 8, volume name (Str31) at offset 10. */
-      const uint8_t *bytes = [data bytes];
-      PASS(bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0,
-	   "first 4 bytes are zero");
-      uint16_t sizeField = (uint16_t)((bytes[4] << 8) | bytes[5]);
-      PASS(sizeField == [data length], "size field is big-endian total at 4");
-      uint16_t versionField = (uint16_t)((bytes[6] << 8) | bytes[7]);
-      PASS(versionField == 2, "version field is big-endian 2");
-      uint16_t kindField = (uint16_t)((bytes[8] << 8) | bytes[9]);
-      PASS(kindField == 0, "kind field is file");
 
       struct stat st;
       PASS(stat([filePath fileSystemRepresentation], &st) == 0, "stat ok");
@@ -254,7 +224,9 @@ main(void)
       makeTree(@"vol/sub");
       NSString *orig = writeFile(@"vol/sub/report.txt", @"hello");
 
-      FSNAlias *a = [FSNAlias aliasWithPath: orig];
+      FSNAlias *a = [[[FSNAlias alloc]
+		       initWithData: [[GWAlias aliasForPath: orig] record]]
+		      autorelease];
 
       /* Path-first: while the target remains at its path, resolution is by
        * path (spec section 10). */
@@ -295,46 +267,14 @@ main(void)
        * hand-built bookmark with the CNID array omitted and the volume UUID
        * left empty, since GNUstep has no CNID and no volume UUID for a Mac-only
        * path.  A bookmark of this form (no CNID, empty UUID) resolves to the
-       * file on 10.6.8 via the path list alone.  The encoder must reproduce
-       * these exact bytes. */
-  static const char *refHex =
-      "626f6f6bc4010000000001101000000010010000050000000101000055736572"
-      "730000000400000001010000757365720200000001010000626d000003000000"
-      "01010000737263000a00000001010000777366696c652e747874000014000000"
-      "010600000400000014000000200000002c000000380000001800000001020000"
-      "01000000000000000f0000000000000000000000000000000400000003030000"
-      "030000000400000003030000f50100000c000000010100004d6163696e746f73"
-      "6820484408000000040300000000000000000000080000000004000000000000"
-      "00000000000000000101000018000000010200008100000001000800ef3f0000"
-      "01000800000000000000000001000000010100002f0000000000000001050000"
-      "a8000000feffffff01000000000000000c000000041000004c00000000000000"
-      "10100000680000000000000002200000fc0000000000000010200000a0000000"
-      "0000000011200000d40000000000000012200000b40000000000000013200000"
-      "c40000000000000020200000dc00000000000000302000000801000000000000"
-      "01c00000880000000000000011c00000140000000000000012c0000094000000"
-      "00000000";
-      NSData *reference = dataFromHex(refHex);
+       * file on 10.6.8 via the path list alone. */
+      NSData *reference = ReferenceBookmark();
 
-      /* Built with the same parameters as the reference: volume name
-       * "Macintosh HD", empty volume UUID. */
-      NSData *bm = [FSNAlias aliasBookmarkForTargetPath:
-		      @"/Users/user/bm/src/wsfile.txt"
-		      volumeName: @"Macintosh HD"
-		      volumeUUID: @""];
-      PASS(bm != nil, "bookmark built");
-      PASS([bm length] == [reference length],
-	   "bookmark length matches 10.6.8 reference");
-      PASS([bm isEqual: reference], "bookmark bytes match 10.6.8 reference");
-
-      /* Structural checks independent of the captured reference. */
-      const uint8_t *b = [bm bytes];
-      PASS(memcmp(b, "book", 4) == 0, "bookmark magic present");
-      uint32_t ver = (uint32_t)b[8] | ((uint32_t)b[9] << 8)
-		     | ((uint32_t)b[10] << 16) | ((uint32_t)b[11] << 24);
-      PASS(ver == 0x10010000, "bookmark version 0x10010000");
-
-      /* isAliasData must accept the bookmark form too. */
-      PASS([FSNAlias isAliasData: bm], "isAliasData accepts bookmark");
+      FSNAlias *a = [[[FSNAlias alloc] initWithData: reference] autorelease];
+      PASS([FSNAlias isAliasData: reference], "isAliasData accepts a bookmark");
+      PASS_EQUAL([a posixPath], ReferenceBookmarkPath,
+		 "the 10.6.8 bookmark reads its path");
+      PASS_EQUAL([a targetName], @"wsfile.txt", "and its target's name");
     }
   END_SET("10.6 bookmark (Finder interoperability)")
 

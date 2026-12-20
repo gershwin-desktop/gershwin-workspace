@@ -9,6 +9,7 @@
 #import <Foundation/Foundation.h>
 #import "Testing.h"
 #import "FSNAlias.h"
+#import "GWAlias.h"
 #include <unistd.h>
 #include <fcntl.h>
 
@@ -37,42 +38,31 @@ main(int argc, char **argv)
   NSString *target = [root stringByAppendingPathComponent: @"notes.txt"];
   NSString *log = [root stringByAppendingPathComponent: @"stderr.log"];
 
-  START_SET("alias factories own their strings")
+  START_SET("a parsed alias owns its strings")
     {
       [fm createDirectoryAtPath: root withIntermediateDirectories: YES
 		     attributes: nil error: NULL];
       PASS([@"data" writeToFile: target atomically: YES], "target written");
 
-      FSNAlias *fromPath;
-      FSNAlias *fromTarget;
+      FSNAlias *parsed;
       {
 	NSAutoreleasePool *inner = [NSAutoreleasePool new];
-	NSString *path = [NSString stringWithFormat: @"%@", target];
+	NSData *record = [[GWAlias aliasForPath: target] record];
 
-	fromPath = [[FSNAlias aliasWithPath: path] retain];
-	fromTarget = [[FSNAlias aliasWithTargetPath: path
-					 volumeName: [NSString stringWithFormat: @"%@", @"Vol"]] retain];
+	parsed = [[FSNAlias alloc] initWithData: record];
 	[inner release];
       }
-      /* The factories follow the convenience-constructor rule: once their
-       * pool drains, only the caller's retain keeps each alias alive. */
-      PASS([fromPath retainCount] == 1, "aliasWithPath: returns an autoreleased alias");
-      PASS([fromTarget retainCount] == 1,
-	   "aliasWithTargetPath:volumeName: returns an autoreleased alias");
 
       /* Zombies log to stderr; catch that instead of a crash. */
       int saved = dup(2);
       int fd = open([log fileSystemRepresentation], O_WRONLY | O_CREAT | O_TRUNC, 0600);
       dup2(fd, 2);
       close(fd);
-      NSString *n1 = [[fromPath targetName] copy];
-      NSString *p1 = [[fromPath posixPath] copy];
-      NSString *v1 = [[fromPath volumeMountPoint] copy];
-      NSString *n2 = [[fromTarget targetName] copy];
-      NSString *p2 = [[fromTarget posixPath] copy];
-      NSString *v2 = [[fromTarget volumeName] copy];
-      [fromPath release];
-      [fromTarget release];
+      NSString *name = [[parsed targetName] copy];
+      NSString *path = [[parsed posixPath] copy];
+      NSString *mount = [[parsed volumeMountPoint] copy];
+      NSString *volume = [[parsed volumeName] copy];
+      [parsed release];
       fflush(stderr);
       dup2(saved, 2);
       close(saved);
@@ -80,17 +70,13 @@ main(int argc, char **argv)
       NSString *captured = [NSString stringWithContentsOfFile: log];
       PASS([captured rangeOfString: @"deallocated"].location == NSNotFound,
 	   "no message reached a deallocated string (%s)", [captured UTF8String]);
-      PASS_EQUAL(n1, @"notes.txt", "target name survives the pool");
-      PASS_EQUAL(p1, target, "posix path survives the pool");
-      PASS(v1 != nil, "mount point survives the pool");
-      PASS_EQUAL(n2, @"notes.txt", "target name survives the pool (volume factory)");
-      PASS_EQUAL(p2, target, "posix path survives the pool (volume factory)");
-      PASS_EQUAL(v2, @"Vol", "volume name survives the pool (volume factory)");
-      [n1 release]; [p1 release]; [v1 release];
-      [n2 release]; [p2 release]; [v2 release];
+      PASS_EQUAL(name, @"notes.txt", "target name survives the pool");
+      PASS_EQUAL(path, target, "posix path survives the pool");
+      PASS(mount != nil && volume != nil, "mount point and volume name survive the pool");
+      [name release]; [path release]; [mount release]; [volume release];
       [fm removeItemAtPath: root error: NULL];
     }
-  END_SET("alias factories own their strings")
+  END_SET("a parsed alias owns its strings")
 
   [arp release];
   return 0;

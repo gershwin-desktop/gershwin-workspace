@@ -282,7 +282,8 @@ Workspace/Workspace+WTP.h
 #   rewrite/Core/FSNAlias.m from FSNode/FSNAlias.m, a reuse-after-fix file:
 #     the three GPL-origin lines of provenance-moved-lines.tsv (the inode
 #     search in -resolvePath) are replaced by GWCore's own bounded search, so
-#     the original stays off this list;
+#     the original stays off this list; only its reader is kept, GWAlias
+#     writes alias records;
 #   rewrite/Tests/Core/Interop/Reference: DSStore.{h,m}, DSBuddyAllocator.{h,m},
 #     DSStoreEntry.{h,m}, SimpleColor.{h,m}, the tests' reference engine; the
 #     copies of DSStore.m and DSBuddyAllocator.* carry the ds_store MIT notice

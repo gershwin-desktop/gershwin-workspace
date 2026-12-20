@@ -9,6 +9,7 @@
  * process, so a crash or a hang fails one check instead of the tool. */
 
 #import "FSNAlias.h"
+#import "GWAlias.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 #include <signal.h>
@@ -192,18 +193,18 @@ int main(void)
     NSString *file = [folder stringByAppendingPathComponent:@"f"];
     NSData *record;
 
-    PASS(isMountOf([[FSNAlias aliasWithPath:here] volumeMountPoint], here),
+    PASS(isMountOf([[GWAlias aliasForPath:here] mountPoint], here),
          "the mount point of a file in the source tree");
-    PASS(isMountOf([[FSNAlias aliasWithPath:@"/"] volumeMountPoint], @"/"),
+    PASS(isMountOf([[GWAlias aliasForPath:@"/"] mountPoint], @"/"),
          "the mount point of the root folder");
     [[NSFileManager defaultManager] createDirectoryAtPath:folder
                               withIntermediateDirectories:YES
                                                attributes:nil
                                                     error:NULL];
     [[NSFileManager defaultManager] createFileAtPath:file contents:[NSData data] attributes:nil];
-    PASS(isMountOf([[FSNAlias aliasWithPath:file] volumeMountPoint], file),
+    PASS(isMountOf([[GWAlias aliasForPath:file] mountPoint], file),
          "the mount point of a temporary file");
-    record = [[FSNAlias aliasWithPath:file] aliasData];
+    record = [[GWAlias aliasForPath:file] record];
     /* Tag 0, the first after the 150-byte header, is the parent's name. */
     PASS([record length] > 154 + 13 &&
              memcmp((const char *)[record bytes] + 150, "\0\0\0\x0d", 4) == 0 &&

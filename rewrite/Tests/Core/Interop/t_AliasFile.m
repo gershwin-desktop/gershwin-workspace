@@ -8,6 +8,7 @@
 #import "GWAlias.h"
 #import "FSNAliasFile.h"
 #import "GSFileMetadata.h"
+#import "Bookmark1068.h"
 #include <unistd.h>
 #ifdef __linux__
 # include <sys/xattr.h>
@@ -135,39 +136,27 @@ main(void)
   NSString *target = [root stringByAppendingPathComponent: @"notes.txt"];
   [@"data" writeToFile: target atomically: YES];
 
+  GWAlias *written = [GWAlias aliasForPath: target];
+  NSData *record = [written record];
+  NSData *fork = [GWAlias resourceForkWithRecord: record];
+
   START_SET("alias file written by us resolves again")
     {
-      NSString *p = [FSNAlias writeAliasFileForPath: target inDirectory: root];
-      FSNAlias *a = [FSNAlias aliasWithContentsOfFile: p];
+      NSString *p = [root stringByAppendingPathComponent: @"notes alias.txt"];
 
+      PASS([GWAlias makeAliasOfPath: target atPath: p error: NULL],
+	   "GWAlias writes the alias file");
+      FSNAlias *a = [FSNAlias aliasWithContentsOfFile: p];
       PASS(a != nil, "classic form: resource fork 'alis' found");
       PASS_EQUAL([a resolvePath], target, "classic form resolves");
-
-      p = [FSNAlias writeAliasBookmarkForTargetPath: target inDirectory: root];
-      a = [FSNAlias aliasWithContentsOfFile: p];
-      PASS(a != nil, "bookmark form: data fork 'book' found");
-      PASS_EQUAL([a resolvePath], target, "bookmark form resolves");
     }
   END_SET("alias file written by us resolves again")
 
   START_SET("resource fork parsing follows the Resource Manager layout")
     {
-      FSNAlias *src = [FSNAlias aliasWithPath: target];
-      NSData *fork;
-      NSData *rec;
-
-      /* (T-041) GWCore draws no icons; the application hands in the badge. */
-      [FSNAlias setAliasBadgeProvider: ^NSData *(BOOL isDirectory) {
-        return [NSData dataWithBytes: "icns\0\0\0\x08" length: 8];
-      }];
-      fork = [src aliasResourceForkData];
-      [FSNAlias setAliasBadgeProvider: nil];
-      rec = firstResource(@"alis", fork);
-
-      PASS_EQUAL(rec, [src aliasData], "alis resource returned byte for byte");
-      PASS(firstResource(@"icns", fork) != nil
-	   && firstResource(@"TEXT", fork) == nil,
-	   "the badge icon is there, a type nobody wrote is absent");
+      PASS_EQUAL(firstResource(@"alis", fork), record,
+		 "alis resource returned byte for byte");
+      PASS(firstResource(@"TEXT", fork) == nil, "a type nobody wrote is absent");
       PASS(firstResource(@"alis", [fork subdataWithRange:
 					       NSMakeRange(0, 100)]) == nil,
 	   "truncated fork rejected");
@@ -189,9 +178,7 @@ main(void)
 
   START_SET("which files count as aliases")
     {
-      FSNAlias *src = [FSNAlias aliasWithPath: target];
-      NSData *fork = [src aliasResourceForkData];
-      NSData *bookmark = [FSNAlias aliasBookmarkForTargetPath: target];
+      NSData *bookmark = ReferenceBookmark();
 
       /* 10.6 Finder form: empty data fork, 'alis' resource, kIsAlias. */
       put(@"a.bin", [NSData data]);
@@ -205,7 +192,7 @@ main(void)
       put(@"._c.bin", appleDouble(finderInfo(YES), [NSData data]));
       a = [FSNAlias aliasWithContentsOfFile:
 	       [root stringByAppendingPathComponent: @"c.bin"]];
-      PASS_EQUAL([a resolvePath], target, "data fork bookmark resolves");
+      PASS_EQUAL([a posixPath], ReferenceBookmarkPath, "data fork bookmark is read");
 
       /* Same bytes without kIsAlias: just a file that starts with "book". */
       put(@"d.bin", bookmark);
@@ -234,9 +221,8 @@ main(void)
 
   START_SET("aliases written by the first writer still open")
     {
-      FSNAlias *src = [FSNAlias aliasWithPath: target];
-      NSData *fi = [src aliasFinderInfoData];
-      NSData *oldFork = oldWriterFork([src aliasData]);
+      NSData *fi = [written finderInfo];
+      NSData *oldFork = oldWriterFork(record);
 
       /* That writer stored a "._" sidecar with kIsAlias and the fork above
        * next to an empty data fork. */
@@ -251,8 +237,6 @@ main(void)
   START_SET("extended attributes carry the forks")
     {
       NSString *p = [root stringByAppendingPathComponent: @"x.bin"];
-      FSNAlias *src = [FSNAlias aliasWithPath: target];
-      NSData *fork = [src aliasResourceForkData];
       NSData *fi = finderInfo(YES);
 
       put(@"x.bin", [NSData data]);

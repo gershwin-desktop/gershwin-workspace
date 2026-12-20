@@ -1882,8 +1882,8 @@ resolution, 2xx the commands.
 ## 5.4 Cards covered and left out
 
 Covered: Q-A-0128 to Q-A-0136, Q-A-0138.  Q-A-0127 is covered only for
-the classic record: reading and writing the 10.6 bookmark form is left
-out (decision for a later card).  Left out: Q-A-0137 (Windows calls; the
+the classic record: the 10.6 bookmark form is read (FSNAlias, the one
+reader) but never written (GWAlias, the one writer).  Left out: Q-A-0137 (Windows calls; the
 rewrite has no Windows build yet) and the alias icon resource (the custom
 icon flag of S-ALIAS-003 is set as Finder expects, but no icon is stored,
 so Finder shows its generic alias icon).
