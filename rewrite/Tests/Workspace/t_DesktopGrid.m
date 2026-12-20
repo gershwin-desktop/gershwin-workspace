@@ -58,6 +58,23 @@ int main(void)
   PASS([grid cellNearestPoint:fourth] == 3, "a place maps back to its own cell");
   END_SET("Q-A-0165 desktop grid is column-major from the top right")
 
+  START_SET("S-DESK-020 the grid is right-aligned with half a gap at the edge")
+  GWDesktopGrid *wide = [[[GWDesktopGrid alloc] init] autorelease];
+  wide.cellWidth = 100;
+  PASS(wide.cellWidth == 128, "a column is never narrower than 128 points");
+  wide.cellWidth = 200;
+  PASS(wide.cellWidth == 200, "a wider column is kept");
+  wide.cellHeight = 100;
+  wide.iconSize = 48;
+  wide.area = NSMakeRect(0, 0, 1000, 300);
+  NSPoint c0 = [wide placeOfCell:0];
+  NSPoint c3 = [wide placeOfCell:3];
+  PASS(c0.x == 1000 - 100, "the rightmost column's centre is half a column from the right edge");
+  PASS(c0.x - c3.x == 200, "columns are one cell width apart");
+  PASS([wide cellNearestPoint:NSMakePoint(c3.x, c3.y)] == 3,
+       "a place far from the right edge maps back to its cell");
+  END_SET("S-DESK-020 the grid is right-aligned with half a gap at the edge")
+
   [pool release];
   return 0;
 }

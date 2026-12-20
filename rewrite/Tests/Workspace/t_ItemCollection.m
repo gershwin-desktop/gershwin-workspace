@@ -1,0 +1,361 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The selection, keyboard, name-lock and drop rules of the item collection
+ * (S-CORE-056 to S-CORE-062, S-CORE-066 to S-CORE-070, S-CORE-079,
+ * S-CORE-088), driven without a window through a stand-in layout. */
+
+#import "GWItemCollectionController.h"
+#import "ItemCollectionStubs.h"
+#import "Testing.h"
+#import <Foundation/Foundation.h>
+#include <sys/stat.h>
+
+@interface StubOwner : NSObject <GWCollectionOwner>
+@property (nonatomic) NSUInteger menusBuilt;
+@property (nonatomic, copy) NSArray *lastMenuItems;
+@end
+
+@implementation StubOwner
+- (void)collectionOpenItems:(NSArray *)items
+{
+}
+- (void)collectionSelectionDidChange
+{
+}
+- (NSMenu *)collectionMenuForItems:(NSArray *)items
+{
+  _menusBuilt++;
+  self.lastMenuItems = items;
+  /* A real menu needs the application object and a display. */
+  return nil;
+}
+- (NSString *)collectionFolderPath
+{
+  return @"/tmp";
+}
+- (void)collectionMoveItems:(NSArray *)items by:(NSSize)offset
+{
+}
+- (void)collectionWillReceiveNames:(NSArray *)names atPoint:(NSPoint)point
+{
+}
+@end
+
+static NSArray *MakeItems(NSString *folder, NSArray *names)
+{
+  NSMutableArray *items = [NSMutableArray array];
+  for (NSUInteger i = 0; i < [names count]; i++) {
+    GWItem *item = [[[GWItem alloc] initWithFolder:folder
+                                              name:[names objectAtIndex:i]
+                                              kind:GWItemKindFile
+                                          identity:[GWItemIdentity identityWithDevice:1
+                                                                                inode:10 + i]]
+        autorelease];
+    [items addObject:item];
+  }
+  return items;
+}
+
+static NSEvent *KeyEvent(NSString *characters, NSUInteger modifiers)
+{
+  return [NSEvent keyEventWithType:NSKeyDown
+                          location:NSZeroPoint
+                     modifierFlags:modifiers
+                         timestamp:0
+                      windowNumber:0
+                           context:nil
+                        characters:characters
+       charactersIgnoringModifiers:characters
+                         isARepeat:NO
+                           keyCode:0];
+}
+
+static NSArray *Names(NSArray *items)
+{
+  return [items valueForKey:@"name"];
+}
+
+static GWItemCollectionController *Collection(NSArray *items, BOOL list, GWFakeLayout **layoutOut,
+                                              StubOwner *owner)
+{
+  GWItemCollectionController *collection = [[[GWItemCollectionController alloc] init] autorelease];
+  GWFakeLayout *layout = [[[GWFakeLayout alloc] init] autorelease];
+  layout.items = items;
+  layout.listLike = list;
+  collection.layout = layout;
+  collection.owner = owner;
+  collection.items = items;
+  *layoutOut = layout;
+  return collection;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSString *root = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[@"gwcollection-"
+                                         stringByAppendingString:[[NSProcessInfo processInfo]
+                                                                     globallyUniqueString]]];
+  [[NSFileManager defaultManager] createDirectoryAtPath:root
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  root = [root stringByResolvingSymlinksInPath];
+  StubOwner *owner = [[StubOwner alloc] init];
+  NSArray *items = MakeItems(root, @[ @"a.txt", @"b.txt", @"c.txt", @"d.txt", @"e.txt" ]);
+  GWFakeLayout *layout = nil;
+  GWItemCollectionController *collection = Collection(items, NO, &layout, owner);
+  GWFakeLayout *listLayout = nil;
+  GWItemCollectionController *list = Collection(items, YES, &listLayout, owner);
+  GWItemIdentity *(^ident)(NSUInteger) = ^(NSUInteger i) {
+    return [(GWItem *)[items objectAtIndex:i] identity];
+  };
+
+  START_SET("S-CORE-056 plain click and press on empty space")
+  [collection pressAt:[layout pointInItemAtIndex:1] clickCount:1 modifiers:0];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"b.txt" ]), "a click selects only that item");
+  PASS([collection.selection.anchor isEqual:ident(1)] &&
+           [collection.selection.cursor isEqual:ident(1)],
+       "and makes it anchor and cursor");
+  [collection releaseAt:[layout pointInItemAtIndex:1]];
+  [collection pressAt:NSMakePoint(950, 90) clickCount:1 modifiers:0];
+  PASS([[collection selectedItems] count] == 0, "a press on empty space deselects everything");
+  [collection releaseAt:NSMakePoint(950, 90)];
+  [collection selectItems:@[ [items objectAtIndex:2] ]];
+  [collection pressAt:NSMakePoint(950, 90) clickCount:1 modifiers:NSShiftKeyMask];
+  [collection releaseAt:NSMakePoint(950, 90)];
+  PASS([[collection selectedItems] count] == 1, "with Shift held the selection is left alone");
+  [collection pressAt:NSMakePoint(950, 90) clickCount:1 modifiers:NSCommandKeyMask];
+  [collection releaseAt:NSMakePoint(950, 90)];
+  PASS([[collection selectedItems] count] == 1, "and so it is with Command held");
+  END_SET("S-CORE-056 plain click and press on empty space")
+
+  START_SET("S-CORE-057 Command-click toggles and moves the anchor")
+  [collection selectItems:@[ [items objectAtIndex:1], [items objectAtIndex:3] ]];
+  [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:NSCommandKeyMask];
+  [collection releaseAt:[layout pointInItemAtIndex:3]];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"b.txt" ]), "a Command-click deselects");
+  PASS([collection.selection.anchor isEqual:ident(3)],
+       "even then the anchor moves to the clicked item");
+  [collection pressAt:[layout pointInItemAtIndex:0] clickCount:1 modifiers:NSCommandKeyMask];
+  [collection releaseAt:[layout pointInItemAtIndex:0]];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt", @"b.txt" ]),
+             "a Command-click on an unselected item adds it");
+  END_SET("S-CORE-057 Command-click toggles and moves the anchor")
+
+  START_SET("S-CORE-058 Shift-click in a list and in an icon view")
+  [list pressAt:[listLayout pointInItemAtIndex:1] clickCount:1 modifiers:0];
+  [list releaseAt:[listLayout pointInItemAtIndex:1]];
+  [list pressAt:[listLayout pointInItemAtIndex:3] clickCount:1 modifiers:NSShiftKeyMask];
+  [list releaseAt:[listLayout pointInItemAtIndex:3]];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt", @"c.txt", @"d.txt" ]),
+             "a list extends the range from the anchor");
+  [list pressAt:[listLayout pointInItemAtIndex:4] clickCount:1 modifiers:NSShiftKeyMask];
+  [list releaseAt:[listLayout pointInItemAtIndex:4]];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt", @"c.txt", @"d.txt", @"e.txt" ]),
+             "a second Shift-click replaces the first range");
+  [list pressAt:[listLayout pointInItemAtIndex:2] clickCount:1 modifiers:NSShiftKeyMask];
+  [list releaseAt:[listLayout pointInItemAtIndex:2]];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt", @"c.txt" ]),
+             "going back shrinks the range to the new end");
+  [collection selectItems:@[ [items objectAtIndex:0] ]];
+  [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:NSShiftKeyMask];
+  [collection releaseAt:[layout pointInItemAtIndex:3]];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt", @"d.txt" ]),
+             "an icon view toggles the clicked item");
+  END_SET("S-CORE-058 Shift-click in a list and in an icon view")
+
+  START_SET("S-CORE-059 Option-click is a plain click")
+  [collection selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:1] ]];
+  [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:NSAlternateKeyMask];
+  [collection releaseAt:[layout pointInItemAtIndex:3]];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"d.txt" ]),
+             "Option-click selects only the clicked item");
+  END_SET("S-CORE-059 Option-click is a plain click")
+
+  START_SET("S-CORE-060 a press on a selected item keeps the selection")
+  [collection selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:1] ]];
+  [collection pressAt:[layout pointInItemAtIndex:1] clickCount:1 modifiers:0];
+  PASS([[collection selectedItems] count] == 2, "the whole selection stays for a drag");
+  [collection releaseAt:[layout pointInItemAtIndex:1]];
+  PASS([[collection selectedItems] count] == 2, "an icon view keeps it when the button comes up");
+  [list selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:1] ]];
+  [list pressAt:[listLayout pointInItemAtIndex:1] clickCount:1 modifiers:0];
+  [list releaseAt:[listLayout pointInItemAtIndex:1]];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt" ]),
+             "a list shrinks it to the item when the button comes up with no drag");
+  END_SET("S-CORE-060 a press on a selected item keeps the selection")
+
+  START_SET("S-CORE-061 the band")
+  [collection selectItems:@[ [items objectAtIndex:4] ]];
+  [collection pressAt:NSMakePoint(10, 95) clickCount:1 modifiers:0];
+  [collection dragTo:NSMakePoint(190, 30)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt", @"b.txt" ]),
+             "a band without modifiers replaces the selection");
+  PASS(NSEqualRects(layout.lastBand, NSMakeRect(10, 30, 180, 65)), "and is shown");
+  /* The button comes up at a further point than the last motion. */
+  [collection releaseAt:NSMakePoint(290, 30)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt", @"b.txt", @"c.txt" ]),
+             "the final position is applied even if no motion reported it");
+  PASS(NSIsEmptyRect(layout.lastBand), "the band goes when the button comes up");
+  [collection selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:4] ]];
+  [collection pressAt:NSMakePoint(10, 95) clickCount:1 modifiers:NSCommandKeyMask];
+  [collection dragTo:NSMakePoint(190, 30)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"b.txt", @"e.txt" ]),
+             "in an icon view a modified band toggles what it covers");
+  [collection releaseAt:NSMakePoint(190, 30)];
+  [list selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:4] ]];
+  [list pressAt:NSMakePoint(110, 95) clickCount:1 modifiers:NSCommandKeyMask];
+  [list dragTo:NSMakePoint(290, 30)];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"a.txt", @"b.txt", @"c.txt", @"e.txt" ]),
+             "in a list it adds");
+  [list releaseAt:NSMakePoint(290, 30)];
+  END_SET("S-CORE-061 the band")
+
+  START_SET("S-CORE-062 the menu")
+  [collection selectItems:@[ [items objectAtIndex:0] ]];
+  owner.menusBuilt = 0;
+  [collection contextMenuAt:[layout pointInItemAtIndex:2]];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"c.txt" ]),
+             "a menu on an unselected item selects it first");
+  PASS(owner.menusBuilt == 1 && [owner.lastMenuItems count] == 1, "and is about that item");
+  [collection selectItems:@[ [items objectAtIndex:1], [items objectAtIndex:2] ]];
+  [collection contextMenuAt:[layout pointInItemAtIndex:2]];
+  PASS([[collection selectedItems] count] == 2 && [owner.lastMenuItems count] == 2,
+       "on a selected item the menu covers the whole selection");
+  [collection contextMenuAt:NSMakePoint(950, 90)];
+  PASS([[collection selectedItems] count] == 0 && owner.lastMenuItems == nil,
+       "on empty space it is the folder menu");
+  END_SET("S-CORE-062 the menu")
+
+  START_SET("S-CORE-066 arrows at the edge and with nothing selected")
+  [collection selectItems:@[]];
+  [collection handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey], 0)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt" ]),
+             "an icon view starts at the first item");
+  [list selectItems:@[]];
+  [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey], 0)];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"e.txt" ]), "a list: Up selects the last row");
+  [list selectItems:@[]];
+  [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey], 0)];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"a.txt" ]), "and Down the first");
+  [collection selectItems:@[ [items objectAtIndex:3], [items objectAtIndex:4] ]];
+  [collection handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey], 0)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"e.txt" ]),
+             "at the edge a multiple selection collapses onto the cursor");
+  [collection handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey], 0)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"e.txt" ]), "and then nothing happens");
+  END_SET("S-CORE-066 arrows at the edge and with nothing selected")
+
+  START_SET("S-CORE-067 Shift with an arrow")
+  [collection selectItems:@[ [items objectAtIndex:1] ]];
+  [collection handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey], NSShiftKeyMask)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"b.txt", @"c.txt" ]),
+             "an icon view adds the item moved to");
+  [list pressAt:[listLayout pointInItemAtIndex:1] clickCount:1 modifiers:0];
+  [list releaseAt:[listLayout pointInItemAtIndex:1]];
+  [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey], NSShiftKeyMask)];
+  [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSRightArrowFunctionKey], NSShiftKeyMask)];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt", @"c.txt", @"d.txt" ]),
+             "a list moves the end of a range from the anchor");
+  [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSLeftArrowFunctionKey], NSShiftKeyMask)];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"b.txt", @"c.txt" ]), "moving back gives rows up");
+  END_SET("S-CORE-067 Shift with an arrow")
+
+  START_SET("S-CORE-068 Tab")
+  [collection selectItems:@[ [items objectAtIndex:1] ]];
+  PASS([collection handleKeyDown:KeyEvent(@"\t", 0)], "Tab is taken by the items");
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"c.txt" ]), "Tab selects the next item");
+  [collection handleKeyDown:KeyEvent(@"\t", NSShiftKeyMask)];
+  [collection handleKeyDown:KeyEvent(@"\t", NSShiftKeyMask)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt" ]), "Shift-Tab the previous one");
+  [collection handleKeyDown:KeyEvent(@"\t", NSShiftKeyMask)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt" ]), "and stops at the start");
+  [collection selectItems:@[ [items objectAtIndex:4] ]];
+  [collection handleKeyDown:KeyEvent(@"\t", 0)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"e.txt" ]), "and at the end");
+  PASS(![collection handleKeyDown:KeyEvent(@"\t", NSControlKeyMask)] &&
+           ![collection handleKeyDown:KeyEvent(@"\t", NSCommandKeyMask)],
+       "Control or Command with Tab stay with the window");
+  END_SET("S-CORE-068 Tab")
+
+  START_SET("S-CORE-070 Return")
+  [collection selectItems:@[ [items objectAtIndex:1] ]];
+  PASS(![collection handleKeyDown:KeyEvent(@"\r", NSCommandKeyMask)] && ![collection isRenaming],
+       "Command-Return is not a rename");
+  [collection selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:1] ]];
+  PASS([collection handleKeyDown:KeyEvent(@"\r", 0)] && ![collection isRenaming],
+       "Return on a multiple selection renames nothing");
+  END_SET("S-CORE-070 Return")
+
+  START_SET("S-CORE-079 name-locked items")
+  GWItem *locked = [items objectAtIndex:2];
+  locked.nameLocked = YES;
+  [collection beginRenameOfItem:locked];
+  PASS(![collection isRenaming], "a name-locked item cannot be renamed in place");
+  locked.nameLocked = NO;
+  END_SET("S-CORE-079 name-locked items")
+
+  START_SET("S-CORE-088 what a drop does")
+  NSString *dest = [root stringByAppendingPathComponent:@"dest"];
+  NSString *src = [root stringByAppendingPathComponent:@"src"];
+  NSString *other2 = [root stringByAppendingPathComponent:@"other"];
+  for (NSString *d in @[ dest, src, other2, [src stringByAppendingPathComponent:@"inner"] ]) {
+    [[NSFileManager defaultManager] createDirectoryAtPath:d
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+  }
+  NSString *file = [src stringByAppendingPathComponent:@"f.txt"];
+  [@"x" writeToFile:file atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  NSDragOperation op = [collection operationForPaths:@[ file ] ontoDestination:dest modifiers:0];
+  PASS(op == NSDragOperationMove, "no key: the items are moved");
+  PASS([collection operationForPaths:@[ file ]
+                     ontoDestination:dest
+                           modifiers:NSAlternateKeyMask] == NSDragOperationCopy,
+       "Option copies");
+  PASS([collection operationForPaths:@[ file ]
+                     ontoDestination:dest
+                           modifiers:NSCommandKeyMask] == NSDragOperationLink,
+       "Command makes an alias");
+  op = [collection operationForPaths:@[ file ]
+                     ontoDestination:dest
+                           modifiers:NSCommandKeyMask | NSAlternateKeyMask];
+  PASS((op & NSDragOperationLink) != 0, "Command with Option makes an alias too");
+  PASS([collection operationForPaths:@[] ontoDestination:dest modifiers:0] == NSDragOperationNone,
+       "nothing dragged is refused");
+  PASS([collection operationForPaths:@[ src ] ontoDestination:src modifiers:0] ==
+           NSDragOperationNone,
+       "a folder into itself is refused");
+  PASS([collection operationForPaths:@[ src ]
+                     ontoDestination:[src stringByAppendingPathComponent:@"inner"]
+                           modifiers:0] == NSDragOperationNone,
+       "a folder into its own descendant is refused");
+  PASS([collection operationForPaths:@[ file ] ontoDestination:src modifiers:0] ==
+           NSDragOperationNone,
+       "items into the folder they are in are refused");
+  PASS([collection operationForPaths:@[ file ]
+                     ontoDestination:[root stringByAppendingPathComponent:@"missing"]
+                           modifiers:0] == NSDragOperationNone,
+       "a destination that is no folder is refused");
+  /* The source folder is read-only: the items cannot leave, so no key means copy. */
+  chmod([src fileSystemRepresentation], 0555);
+  if (access([src fileSystemRepresentation], W_OK) != 0) {
+    PASS([collection operationForPaths:@[ file ] ontoDestination:dest modifiers:0] ==
+             NSDragOperationCopy,
+         "items that cannot leave their folder are copied");
+    PASS([collection operationForPaths:@[ file ]
+                       ontoDestination:dest
+                             modifiers:NSCommandKeyMask] == NSDragOperationLink,
+         "and Command still links");
+  }
+  chmod([src fileSystemRepresentation], 0755);
+  END_SET("S-CORE-088 what a drop does")
+
+  [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
+  [pool drain];
+  return 0;
+}

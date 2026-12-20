@@ -83,6 +83,33 @@ int main(void)
   }
   END_SET("Q-B-0166 launch state and process")
 
+  START_SET("S-DOCK-021 the launch state machine")
+  {
+    GWLaunchState states[3] = {GWLaunchStateIdle, GWLaunchStateLaunching, GWLaunchStateRunning};
+    NSUInteger i;
+    PASS(GWNextLaunchState(GWLaunchStateIdle, GWLaunchEventRequest) == GWLaunchStateLaunching,
+         "a request moves idle to launching");
+    PASS(GWNextLaunchState(GWLaunchStateLaunching, GWLaunchEventRequest) == GWLaunchStateLaunching,
+         "a request leaves launching as it is");
+    PASS(GWNextLaunchState(GWLaunchStateRunning, GWLaunchEventRequest) == GWLaunchStateRunning,
+         "a request leaves running as it is (the application is only activated)");
+    for (i = 0; i < 3; i++) {
+      PASS(GWNextLaunchState(states[i], GWLaunchEventDidLaunch) == GWLaunchStateRunning,
+           "the launch notice or a window moves any state to running");
+      PASS(GWNextLaunchState(states[i], GWLaunchEventEnded) == GWLaunchStateIdle,
+           "the end of the process moves any state to idle");
+    }
+    GWDockTile *tile = [[[GWDockTile alloc] initWithKind:GWDockTileApplication
+                                                    name:@"Late"
+                                                    path:@"/Applications/Late.app"]
+        autorelease];
+    [tile handleLaunchEvent:GWLaunchEventRequest];
+    [tile handleLaunchEvent:GWLaunchEventDidLaunch];
+    PASS(tile.launchState == GWLaunchStateRunning && tile.running,
+         "an application whose window appears is running, so it stops bouncing");
+  }
+  END_SET("S-DOCK-021 the launch state machine")
+
   [pool release];
   return 0;
 }

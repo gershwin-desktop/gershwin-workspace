@@ -28,6 +28,7 @@ static GWNetworkService *Service(NSString *name, NSString *host, NSString *addre
 /* What the injected runner was asked, and what it answers by tool name. */
 static NSMutableArray *commands;
 static NSMutableArray *inputs;
+static NSMutableArray *deadlines; /* what each run was allowed, in seconds */
 static NSMutableDictionary *answers; /* tool name -> array of @[status, output], used in turn */
 
 static GWNetworkRunner Runner(void)
@@ -41,6 +42,7 @@ static GWNetworkRunner Runner(void)
     }
     [commands addObject:[@[ [tool lastPathComponent] ] arrayByAddingObjectsFromArray:arguments]];
     [inputs addObject:input ?: @""];
+    [deadlines addObject:[NSNumber numberWithDouble:deadline]];
     if (output != NULL) {
       *output = answer != nil ? [answer objectAtIndex:1] : @"";
     }
@@ -214,6 +216,7 @@ int main(void)
     [files createDirectoryAtPath:root withIntermediateDirectories:YES attributes:nil error:NULL];
     commands = [NSMutableArray array];
     inputs = [NSMutableArray array];
+    deadlines = [NSMutableArray array];
     answers = [NSMutableDictionary dictionary];
     __block NSString *error = nil;
 
@@ -701,6 +704,84 @@ int main(void)
     PASS([[WSDiscoveryProbe probeXML] rangeOfString:@"wsdp:Device"].location != NSNotFound,
          "the probe asks for devices, as Windows requires");
     END_SET("S-NET-003 the reused probes")
+
+    START_SET("S-NET-104 the service a host connects with")
+    GWNetworkHostList *several =
+        [[[GWNetworkHostList alloc] initWithLocalAddresses:@[] localName:@"me"] autorelease];
+    [several addService:Service(@"box", nil, @"10.0.0.40", GWNetworkProtocolWebDAV,
+                                GWNetworkSourceMDNS)];
+    PASS([[[several hosts] firstObject] preferredService].protocol == GWNetworkProtocolWebDAV,
+         "a host with one service connects with it");
+    [several addService:Service(@"box", nil, @"10.0.0.40", GWNetworkProtocolWebDAVS,
+                                GWNetworkSourceMDNS)];
+    PASS([[[several hosts] firstObject] preferredService].protocol == GWNetworkProtocolWebDAVS,
+         "WebDAV over TLS comes before WebDAV");
+    [several addService:Service(@"box", nil, @"10.0.0.40", GWNetworkProtocolSFTP,
+                                GWNetworkSourceMDNS)];
+    PASS([[[several hosts] firstObject] preferredService].protocol == GWNetworkProtocolSFTP,
+         "SFTP comes before both WebDAV kinds");
+    [several addService:Service(@"box", nil, @"10.0.0.40", GWNetworkProtocolSMB,
+                                GWNetworkSourceNetBIOS)];
+    PASS([[[several hosts] firstObject] preferredService].protocol == GWNetworkProtocolSMB,
+         "SMB comes first of all");
+    END_SET("S-NET-104 the service a host connects with")
+
+    START_SET("S-NET-203 values that break out of quoting")
+    PASS([GWServerAddress addressWithString:@"smb://h/a\x01b" error:NULL] == nil &&
+             [GWServerAddress addressWithString:@"smb://h/a\nb" error:NULL] == nil &&
+             [GWServerAddress addressWithString:@"sftp://a\tb@h" error:NULL] == nil,
+         "control characters in the path or the user are refused (Q-C-0229)");
+    PASS([GWServerAddress addressWithString:@"smb://h/it's" error:NULL] == nil &&
+             [GWServerAddress addressWithString:@"smb://h/a`b" error:NULL] == nil,
+         "single quotes and backticks are refused");
+    PASS([GWServerAddress addressWithString:@"sftp://-x@h" error:NULL] == nil &&
+             [GWServerAddress addressWithString:@"smb://-h/s" error:NULL] == nil,
+         "a leading dash in the user or the host is refused");
+    error = nil;
+    PASS([GWServerAddress addressWithString:@"smb://h/s\"x" error:&error] == nil &&
+             [error length] > 0,
+         "a refusal says why");
+    END_SET("S-NET-203 values that break out of quoting")
+
+    START_SET("S-NET-307, S-NET-501 deadlines and the reason shown")
+    GWNetworkMounter *timed = Mounter(GWSystemLinux, root, @[]);
+    GWServerAddress *timedAddress = [GWServerAddress addressWithString:@"sftp://ada@pi.local/srv"
+                                                                 error:NULL];
+    NSString *timedPoint = nil;
+    NSString *reason = nil;
+    [deadlines removeAllObjects];
+    Answer(@"sshfs", @[ @[ @1, @"\n  \nsome banner\nfuse: failed to open /dev/fuse\nmore\n" ] ]);
+    GWMountResult timedResult = [timed mount:timedAddress
+                                        user:nil
+                                    password:nil
+                                       guest:NO
+                                  mountPoint:&timedPoint
+                                       error:&reason];
+    PASS(timedResult == GWMountFailed && [reason isEqual:@"fuse: failed to open /dev/fuse"],
+         "the reason is the first error line of the tool (S-NET-501)");
+    PASS([deadlines count] == 1 && [[deadlines lastObject] doubleValue] == 60,
+         "a mount may take 60 seconds (S-NET-307)");
+    Answer(@"sshfs", @[ @[ @1, @"" ] ]);
+    reason = nil;
+    [timed mount:timedAddress user:nil password:nil guest:NO mountPoint:&timedPoint error:&reason];
+    PASS([reason length] > 0, "a tool that says nothing still gives a reason");
+    GWMountEntry *alive = [[[GWMountEntry alloc] initWithMountPoint:@"/tmp/x/srv on pi.local"
+                                                            device:@"ada@pi.local:/srv"
+                                                    fileSystemType:@"fuse.sshfs"
+                                                           options:@"rw"] autorelease];
+    GWNetworkMounter *checker = Mounter(GWSystemLinux, root, @[ alive ]);
+    [deadlines removeAllObjects];
+    Answer(@"stat", @[ @[ @0, @"" ] ]);
+    [checker mount:timedAddress user:nil password:nil guest:NO mountPoint:&timedPoint error:&reason];
+    PASS([deadlines count] == 1 && [[deadlines lastObject] doubleValue] == 3,
+         "a liveness check may take 3 seconds (S-NET-307)");
+    GWNetworkMounter *lister = Mounter(GWSystemLinux, root, @[]);
+    [deadlines removeAllObjects];
+    Answer(@"smbclient", @[ @[ @0, @"Disk|Music|\n" ] ]);
+    [lister sharesOfServer:[GWServerAddress addressWithString:@"smb://nas" error:NULL]];
+    PASS([deadlines count] >= 1 && [[deadlines firstObject] doubleValue] == 10,
+         "a listing may take 10 seconds (S-NET-307)");
+    END_SET("S-NET-307, S-NET-501 deadlines and the reason shown")
 
     [files removeItemAtPath:root error:NULL];
   }

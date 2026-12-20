@@ -477,6 +477,40 @@ int main(void)
     }
     END_SET("watching (S-PLAT-604, S-PLAT-612)")
 
+    START_SET("what the unmount tools answer (S-PLAT-606)")
+    list = [volumes currentVolumes];
+    [answers removeAllObjects];
+    [answers setObject:@[ @3, @"not a volume it manages" ] forKey:@"umount"];
+    [answers setObject:@[ @3, @"not a volume it manages" ] forKey:@"sudo"];
+    PASS([volumes unmountVolume:Named(list, @"/media/ada/DATA") force:NO
+                          error:&message] == GWUnmountNotManaged,
+         "status 3 is a volume the tool does not manage");
+    [answers setObject:@[ @1, @"refused" ] forKey:@"umount"];
+    [answers setObject:@[ @1, @"refused" ] forKey:@"sudo"];
+    PASS([volumes unmountVolume:Named(list, @"/media/ada/DATA") force:NO
+                          error:&message] == GWUnmountFailed &&
+             [message isEqual:@"refused"],
+         "status 1 is a refusal, with its reason");
+    [commands removeAllObjects];
+    [answers setObject:@[ @4, @"" ] forKey:@"umount"];
+    PASS([volumes unmountVolume:Named(list, @"/media/ada/DATA") force:NO
+                          error:&message] == GWUnmountBusy &&
+             [commands count] == 1,
+         "status 4 is a busy volume: the call fails and nothing is forced");
+    [answers removeAllObjects];
+    END_SET("what the unmount tools answer (S-PLAT-606)")
+
+    START_SET("the file system type of a path (S-PLAT-603)")
+    {
+      NSString *type = GWFileSystemTypeOfPath(top);
+
+      PASS(GWFileSystemTypeOfPath([top stringByAppendingPathComponent:@"gone/none"]) == nil,
+           "a path that does not exist has no type");
+      PASS(type == nil || ([type length] > 0 && [type isEqual:[type lowercaseString]]),
+           "a type is the system's own name, in lower case, or unknown");
+    }
+    END_SET("the file system type of a path (S-PLAT-603)")
+
     [volumes release];
     [manager removeItemAtPath:top error:NULL];
   }

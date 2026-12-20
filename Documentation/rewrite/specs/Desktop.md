@@ -62,7 +62,7 @@ Dock and the menu bar.
   manager can tell a click on the desktop from the application whose window
   already has the focus.  The properties are written after the window is
   first ordered front, once the X window exists.  Its level in the toolkit
-  is the desktop level.  Cards: none.  Test: missing.
+  is the desktop level.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-DESK-003** The window covers exactly the screen.  A theme that shows
   menus inside windows must not make it grow; its content size is the screen
   size in every theme.  Cards: none.  Test: missing.
@@ -102,7 +102,7 @@ Dock and the menu bar.
   primary output's rectangle, if one is set and lit; else (2) the lit monitor
   that contains the origin of the root window; else (3) the first lit monitor
   in output order; else (4) the whole X screen.  Cards: Q-B-0146, Q-B-0202,
-  Q-B-0198.  Test: missing (old unit: Tests/Desktop/t_PrimaryMonitor.m).
+  Q-B-0198.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
 - **S-DESK-011** Icons live only on the primary monitor.  The area they may
   use is the primary monitor minus the menu bar strip at its top, minus a
   small margin at top and bottom, minus the edge the Dock takes (its width at
@@ -174,8 +174,7 @@ Dock and the menu bar.
   monitor's edge, or the Dock's when it is at the right), and the side
   margin applies at the left only.  With the default icons the system
   disk's centre is then 64 points from the right edge, as in the old
-  application's empty desktop (T-039).  Cards: Q-B-0201.  Test:
-  missing (old unit: Tests/Desktop/t_GWDesktopGridGeometry.m).
+  application's empty desktop (T-039).  Cards: Q-B-0201.  Test: unit `rewrite/Tests/Workspace/t_DesktopGrid.m`.
 - **S-DESK-021** Icons honour saved positions.  A position comes from the
   per-file FinderInfo location first and from the folder's `Iloc` record
   second; a stored (0, 0) or (-1, -1) means "none" and the icon is placed
@@ -191,7 +190,7 @@ Dock and the menu bar.
 - **S-DESK-023** The usable area also decides what is "off screen": a stored
   position under the Dock, under the menu bar or on another monitor is
   rescued onto a reachable place by the single position conversion of
-  S-VIEW-033, never hidden.  Cards: Q-A-0305, Q-A-0172.  Test: missing.
+  S-VIEW-033, never hidden.  Cards: Q-A-0305, Q-A-0172.  Test: unit `rewrite/Tests/Workspace/t_PositionRescue.m`.
 - **S-DESK-024** The desktop's view options (icon size, text size, label
   position, info line) are those of the Desktop folder's own store, so a
   size set in a folder window of the Desktop, or by Finder, shows on the
@@ -230,8 +229,7 @@ Dock and the menu bar.
   it.  A picture that is not smaller than the monitor in both directions is
   shown centered instead of tiled.  Note: the names "fit" and "scale" are
   the stored codes and the preference labels; the behaviour above is what
-  they must keep to stay compatible with stored values.  Cards: none.  Test:
-  missing (old unit: Tests/Desktop/t_GWDesktopBackImageGeometry.m).
+  they must keep to stay compatible with stored values.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DesktopPicture.m`.
 - **S-DESK-028** The picture is rendered once per monitor into that monitor's
   device pixels and drawn 1:1, so it is resampled once and is sharp at any
   scale factor and with monitors of different scale.  A centered or tiled
@@ -336,7 +334,7 @@ Dock and the menu bar.
   for a moment and is back is not removed.  The alert is not raised from
   inside the mount watcher's own callback, because its modal loop would
   re-enter the handler while the volume is still listed.  Cards: Q-B-0218,
-  Q-C-0225.  Test: missing (old unit: Tests/Desktop/t_GWVolumeRemovalTracker.m).
+  Q-C-0225.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-DESK-044** The mount watcher blocks in the kernel for changes and never
   runs a status call per mount on a timer.  The sources are the mount table
   (polled on Linux, stopping on an invalid-descriptor event), the file system
@@ -345,8 +343,7 @@ Dock and the menu bar.
   fallback).  Stopping the watcher wakes it through a pipe and waits a
   bounded time.  Verification of volumes runs off the main thread; changes
   to the desktop are always made on the main thread.  Cards: Q-B-0215,
-  Q-B-0216, Q-B-0212, Q-C-0227.  Test: missing (old unit:
-  Tests/Desktop/t_GWVolumeIDMountTable.m).
+  Q-B-0216, Q-B-0212, Q-C-0227.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 
 - **S-DESK-049** When the startup disk has less than 3% free, a notice titled
   "Low Disk Space" says "The startup disk has less than 3% free space." and
@@ -471,8 +468,7 @@ not a separate process.
 - **S-DOCK-002** There is one Dock per session and it is on the primary
   monitor (S-DESK-010).  It follows when another monitor becomes primary.  On
   a monitor that does not reach the root window's edge, the strut is its own
-  (S-DOCK-004).  Cards: Q-B-0146, Q-B-0198, Q-B-0210.  Test: missing (old
-  unit: Tests/Desktop/t_PrimaryMonitor.m).
+  (S-DOCK-004).  Cards: Q-B-0146, Q-B-0198, Q-B-0210.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
 - **S-DOCK-003** The edge is the default `dockposition`: 0 left, 1 right
   (default), 2 bottom.  The values are stored user data and never change.  An
   unknown value is ignored and leaves the edge as it is.  Choosing an edge
@@ -484,8 +480,7 @@ not a separate process.
   the y origin at the top; for a monitor that stops short of the root edge
   the partial strut names that monitor's own span.  The strut is updated when
   the Dock moves to another monitor, to another edge, or changes length or
-  height.  Cards: Q-B-0198, Q-B-0210.  Test: missing (old unit:
-  Tests/Desktop/t_PrimaryMonitor.m, bar-only strut not asserted).
+  height.  Cards: Q-B-0198, Q-B-0210.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
 - **S-DOCK-005** At rest only the bar takes pointer input; clicks above or
   beside it reach the windows and the desktop underneath.  While the pointer
   is on the Dock and magnification has armed, the whole room the magnified
@@ -621,7 +616,7 @@ not a separate process.
   failed launch or a termination move any state to idle.  "Launching and
   running" cannot occur: an application whose launch notice is late or lost
   stops bouncing when its window appears.  Cards: Q-B-0174, Q-B-0165,
-  Q-B-0166.  Test: missing (old unit: Tests/Dock/t_DockLaunchState.m).
+  Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockMagnification.m`.
 - **S-DOCK-022** A launching tile bounces: it hops, pauses about half a second
   and hops again, until the state changes.  The bounce stops at the first
   on-screen window of the application, including utility windows and
@@ -638,14 +633,12 @@ not a separate process.
   given a short grace period and then checked by the application's name.
   When the launch is dead an unpinned tile is removed and a pinned tile goes
   to idle.  Answers are cached for half a second.  Cards: Q-B-0161, Q-B-0048,
-  Q-B-0129, Q-B-0167.  Test: missing (old unit:
-  Tests/Dock/t_DockBounceLiveness.m).
+  Q-B-0129, Q-B-0167.  Test: unit `rewrite/Tests/Platform/t_ProcessLiveness.m`.
 - **S-DOCK-024** A process counts as launched by another when it is a direct
   child or a descendant through any number of intermediate processes, because
   wrapper scripts put windows two or more levels below the launched pid.
   The walk is capped at 64 steps and ends at the init process, because a pid
-  can be reused during the walk and close a cycle.  Cards: Q-B-0052.  Test:
-  missing (old unit: Tests/Workspace/t_GWProcessOwnership.m).
+  can be reused during the walk and close a cycle.  Cards: Q-B-0052.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m`.
 - **S-DOCK-025** A window belongs to an application if its process is that
   process or one it started.  Without a known process, the window's class
   (`WM_CLASS` instance or class) must name the application (its bundle name
@@ -655,8 +648,7 @@ not a separate process.
   skip-taskbar (tooltips, splash screens, helpers) never identify an
   application.  The owner of a window is the process that owns it, not the
   `DISPLAY` found in its environment, because one browser overwrites its
-  environment.  Cards: Q-B-0124, Q-B-0151, Q-B-0252.  Test: missing (old
-  unit: Tests/Dock/t_DockAdoption.m).
+  environment.  Cards: Q-B-0124, Q-B-0151, Q-B-0252.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m`.
 - **S-DOCK-026** A running application shows the running dot under its tile
   whether or not it has windows: the dot says the process is alive.  Its exit
   is noticed through the kernel (a pidfd on Linux, exit notes on the BSDs,
@@ -665,9 +657,7 @@ not a separate process.
   replaces the first.  The dot for an application that has no connection
   to Workspace (a plain X11 program) comes from a window scan instead; no
   duplicate fallback timers exist for one application.  Cards: Q-B-0164,
-  Q-B-0045, Q-B-0046, Q-B-0159, Q-B-0109, Q-B-0231.  Test: missing (old
-  unit: Tests/Dock/t_GWProcessWatch.m, Tests/Dock/t_DockLaunchState.m;
-  Shell/t_Dock.m notes that the isolated session adopts no X11-only client).
+  Q-B-0045, Q-B-0046, Q-B-0159, Q-B-0109, Q-B-0231.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m`.
 - **S-DOCK-027** Termination arrives by several paths (the application's
   connection ending, the process exit, the workspace notice for applications
   with no connection); each is handled once.  Entries are removed from the
@@ -690,8 +680,7 @@ not a separate process.
   After Workspace restarts or re-executes under sudo, an application whose
   recorded process is gone is found again by its window class; while its
   process lives, its windows and those of its children are its own.  Cards:
-  Q-B-0150, Q-B-0163, Q-B-0237, Q-B-0239.  Test: missing (Shell/t_NeedsWTP.m
-  skips: needs an X11 client before start).
+  Q-B-0150, Q-B-0163, Q-B-0237, Q-B-0239.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m`.
 - **S-DOCK-030** Window scans run off the main thread and their result is
   applied on the main thread, tagged with the launch they began for; a result
   for a launch that is over is discarded.  One scan round and one X
@@ -786,7 +775,7 @@ not a separate process.
   Workspace tile opens the root disk, a folder opens.  While the tile flashes
   before opening, the flash owns the highlight and drag updates are
   suspended so the two do not fight.  The drag keeps working while the
-  window opens.  Cards: Q-B-0157.  Test: missing.
+  window opens.  Cards: Q-B-0157.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
 - **S-DOCK-044** A newly added tile grows in: its cell opens from nothing
   over 0.3 seconds with a fast start and a gentle end, the items beside it
   slide apart instead of jumping, and the Dock window takes its whole new
@@ -805,7 +794,7 @@ not a separate process.
   bottom (beside a Dock on a side it would run off the screen) and a fan shows at most 15 items (more would reach far up the screen; the rest are in the folder, one click away).  The sort is Name (0), Date
   Added (1), Date Modified (2), Kind (3), stored as `sort`; both are chosen
   in the folder tile's menu ("View Content as", "Sort Content by").  Cards:
-  Q-B-0168, Q-B-0189.  Test: missing (Misc/t_NeedsWTP.m skips Q-B-0189).
+  Q-B-0168, Q-B-0189.  Test: unit `rewrite/Tests/Workspace/t_DockStack.m`.
 - **S-DOCK-046** Items in a stack are ordered by the same rule as a folder
   window (numbers by value, case ignored), not by the code point order of
   the C locale.  An item opens with a click and can be dragged out of the
@@ -813,8 +802,7 @@ not a separate process.
   menu of at most 60 items (a menu longer than the screen cannot scroll);
   folders in it are submenus filled when they open.  The scroller of a grid
   or fan is always visible, not auto-hiding.  Cards: Q-B-0189, Q-B-0187,
-  Q-B-0190, Q-B-0191.  Test: missing (Misc/t_NeedsWTP.m skips Q-B-0189 and
-  Q-B-0190).
+  Q-B-0190, Q-B-0191.  Test: unit `rewrite/Tests/Workspace/t_DockStack.m`.
 - **S-DOCK-047** A stack is put away by: a press anywhere but in it (the
   press is not passed on, so it does not reopen the stack on release), the
   Escape key, a press on the desktop, a click on its tile, or its tile going
@@ -867,7 +855,7 @@ not a separate process.
   per second decides), because each read is a round trip to the X server.  It
   is read also while a menu, a drag or a modal alert of Workspace is running,
   so a Dock left half grown is brought back.  Cards: Q-B-0128, Q-B-0138,
-  Q-B-0139.  Test: missing (old unit: Tests/Dock/t_DockMagnification.m).
+  Q-B-0139.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
 - **S-DOCK-053** The style is `dockstyle`: 0 Classic (default), 1 Modern, 2
   3D.  An unknown value is Classic, so a value written by a later version
   never leaves the Dock unstyled.  Classic is a flat, opaque bar; Modern is a
@@ -915,8 +903,7 @@ not a separate process.
   side, 8 points from the tile, with an arrow 6 points deep; it takes no
   clicks and stays inside the screen with its border.  Without magnification
   the pointer is read once a frame while a label is up and four times a
-  second otherwise.  Cards: Q-B-0171, Q-B-0172, Q-B-0173.  Test: missing (old unit:
-  Tests/Dock/t_DockLabelPlacement.m).
+  second otherwise.  Cards: Q-B-0171, Q-B-0172, Q-B-0173.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
 
 ### 2.10 Badges, progress and urgency
 
@@ -930,8 +917,7 @@ not a separate process.
   while menus or modal panels are open.  An application name that is empty
   falls back to the bundle name, and to the process name for a sudo re-exec
   with no bundle.  Progress from a client that died mid-operation is cleared.
-  Cards: Q-B-0180, Q-B-0181, Q-B-0182, Q-B-0183, Q-B-0185.  Test: missing (old
-  unit: Tests/Dock/t_DockServiceConnection.m).
+  Cards: Q-B-0180, Q-B-0181, Q-B-0182, Q-B-0183, Q-B-0185.  Test: unit `rewrite/Tests/Platform/t_DockIcon.m`.
 - **S-DOCK-058** The same properties come over the session bus for legacy
   applications that speak the Unity launcher protocol: service and interface
   `com.canonical.Unity.LauncherEntry`, object path
@@ -941,14 +927,13 @@ not a separate process.
   are optional and only those present apply: `count` (int64, below 0 treated
   as 0), `count-visible`, `progress` (double clamped to -1..1, -1 means
   indeterminate), `progress-visible`, `urgent`.  The transport exists when
-  the build has DBus support.  Cards: Q-B-0169.  Test: missing.
+  the build has DBus support.  Cards: Q-B-0169.  Test: unit `rewrite/Tests/Platform/t_DockIcon.m`.
 - **S-DOCK-059** Drawing.  A count badge is a red pill at the tile's top right
   with a white bold count, a circle for one digit, wider for more, capped at
   "99+".  Progress is a thin bar along the tile's lower edge: a dark track
   with a green fill to the value, track only when indeterminate.  Urgent is
   an orange glow behind the tile.  The label colour of the tile's item is a
-  dot drawn last, on top.  The running dot is centred under the tile, not under the part being redrawn; it is 3 points across, 1.5 points from the screen edge (T-039).  Cards: Q-B-0169.  Test:
-  missing.
+  dot drawn last, on top.  The running dot is centred under the tile, not under the part being redrawn; it is 3 points across, 1.5 points from the screen edge (T-039).  Cards: Q-B-0169.  Test: unit `rewrite/Tests/Platform/t_DockIcon.m`.
 
 ### 2.11 Miniatures of minimized windows
 

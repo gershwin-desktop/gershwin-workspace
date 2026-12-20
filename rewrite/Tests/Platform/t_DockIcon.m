@@ -10,6 +10,7 @@
 
 #import "GWDockIcon.h"
 #import "Testing.h"
+#include <objc/runtime.h>
 
 @interface DockRecorder : NSObject <GWDockIconDelegate>
 @property (nonatomic, retain) NSMutableArray *updates;
@@ -161,6 +162,36 @@ int main(int argc, char **argv)
     [service unregister];
   }
   END_SET("the service (S-PLAT-705)")
+
+  START_SET("the six calls (S-PLAT-705)")
+  {
+    SEL selectors[] = { @selector(setBadgeCount:),     @selector(setCountVisible:),
+                        @selector(setProgressValue:),  @selector(setProgressVisible:),
+                        @selector(setUrgent:),         @selector(clearAll) };
+    GWDockIconService *service = [[[GWDockIconService alloc] initWithDelegate:nil] autorelease];
+    BOOL allOneWay = YES;
+    BOOL allServed = YES;
+    size_t i;
+
+    for (i = 0; i < sizeof(selectors) / sizeof(selectors[0]); i++) {
+      struct objc_method_description method =
+          protocol_getMethodDescription(@protocol(GWDockIconProtocol), selectors[i], YES, YES);
+
+      /* One-way calls carry the V qualifier in front of the return type. */
+      allOneWay = allOneWay && method.types != NULL && strchr(method.types, 'V') != NULL &&
+                  strchr(method.types, 'V') < strchr(method.types, 'v');
+      allServed = allServed && [service respondsToSelector:selectors[i]];
+    }
+    PASS(sizeof(selectors) / sizeof(selectors[0]) == 6 && allOneWay,
+         "the protocol has six one-way calls with the selectors clients send");
+    PASS(allServed, "and the service answers all six");
+    PASS(strstr(protocol_getMethodDescription(@protocol(GWDockIconProtocol),
+                                              @selector(setBadgeCount:), YES, YES)
+                    .types,
+                "q") != NULL,
+         "a badge count is 64 bits wide");
+  }
+  END_SET("the six calls (S-PLAT-705)")
 
   [pool release];
   return 0;

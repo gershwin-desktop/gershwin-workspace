@@ -76,6 +76,25 @@ int main(void)
     PASS([strings stringForName:@"b" code:@"cmmt"] == nil, "a count past the value is no string")
     END_SET("strings")
 
+    START_SET("S-VIEW-037 a position record is patched in place")
+    GWDSStore *patched = [[[GWDSStore alloc] init] autorelease];
+    /* An 8-byte position, six flag bytes, two more and four bytes a
+     * foreign program keeps after them. */
+    unsigned char old[20] = {0, 0, 0, 10, 0, 0, 0, 20, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0,
+                             'T',  'A',  'I',  'L'};
+    NSMutableData *value = [NSMutableData dataWithBytes:"\0\0\0\x14" length:4];
+    [value appendBytes:old length:20];
+    [patched setRecord:[[[GWDSRecord alloc] initWithName:@"a.txt" code:@"Iloc" type:@"blob"
+                                                   value:value] autorelease]];
+    [patched setIconLocation:NSMakePoint(300, 400) forName:@"a.txt"];
+    NSData *blob = [[patched recordForName:@"a.txt" code:@"Iloc"] blob];
+    PASS([blob length] == 20 && memcmp((const char *)[blob bytes] + 16, "TAIL", 4) == 0,
+         "the trailing bytes another program wrote stay")
+    NSPoint at = NSZeroPoint;
+    PASS([patched getIconLocation:&at forName:@"a.txt"] && at.x == 300 && at.y == 400,
+         "and the position is the new one")
+    END_SET("S-VIEW-037 a position record is patched in place")
+
     START_SET("deep stores")
     DSFile *f = [DSFile fileWithData:[StoreWithIcons(150) fileData]];
     PASS([f problem] == nil && [f depth] >= 2 && [f levels] == [f depth] - 1, "150 items: an internal level")

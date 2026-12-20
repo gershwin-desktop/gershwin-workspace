@@ -327,6 +327,56 @@ int main(void)
          "completed is final");
     END_SET("S-ISO-302 the state of a write")
 
+    START_SET("S-ISO-302 every transition of a write")
+    PASS(ISOWriteStateAfterEvent(ISOWriteStateIdle, ISOWriteEventValidate) ==
+                 ISOWriteStateValidating &&
+             ISOWriteStateAfterEvent(ISOWriteStateValidating, ISOWriteEventConfirm) ==
+                 ISOWriteStateConfirming &&
+             ISOWriteStateAfterEvent(ISOWriteStateConfirming, ISOWriteEventUnmount) ==
+                 ISOWriteStateUnmounting &&
+             ISOWriteStateAfterEvent(ISOWriteStateUnmounting, ISOWriteEventWrite) ==
+                 ISOWriteStateWriting,
+         "each step follows only its predecessor");
+    PASS(ISOWriteStateAfterEvent(ISOWriteStateConfirming, ISOWriteEventDecline) ==
+             ISOWriteStateCancelled,
+         "declining the erase question cancels");
+    PASS(ISOWriteStateAfterEvent(ISOWriteStateIdle, ISOWriteEventWrite) == ISOWriteStateIdle &&
+             ISOWriteStateAfterEvent(ISOWriteStateValidating, ISOWriteEventUnmount) ==
+                 ISOWriteStateValidating &&
+             ISOWriteStateAfterEvent(ISOWriteStateWriting, ISOWriteEventConfirm) ==
+                 ISOWriteStateWriting,
+         "a step out of order changes nothing");
+    PASS(ISOWriteStateAfterEvent(ISOWriteStateWriting, ISOWriteEventStopped) ==
+                 ISOWriteStateCancelled &&
+             ISOWriteStateAfterEvent(ISOWriteStateUnmounting, ISOWriteEventStopped) ==
+                 ISOWriteStateUnmounting,
+         "Stop cancels a write, and only a write");
+    PASS(ISOWriteStateAfterEvent(ISOWriteStateWriting, ISOWriteEventSucceed) ==
+                 ISOWriteStateCompleted &&
+             ISOWriteStateAfterEvent(ISOWriteStateVerifying, ISOWriteEventSucceed) ==
+                 ISOWriteStateCompleted,
+         "a helper that finished the image completes it, a late Stop or not");
+    PASS(ISOWriteStateAfterEvent(ISOWriteStateUnmounting, ISOWriteEventFail) ==
+                 ISOWriteStateFailed &&
+             ISOWriteStateAfterEvent(ISOWriteStateVerifying, ISOWriteEventFail) ==
+                 ISOWriteStateFailed,
+         "any unfinished state can fail");
+    {
+      ISOWriteState finals[] = { ISOWriteStateCompleted, ISOWriteStateFailed,
+                                 ISOWriteStateCancelled };
+      BOOL stay = YES;
+      for (size_t f = 0; f < 3; f++) {
+        PASS(ISOWriteStateIsFinished(finals[f]), "completed, failed and cancelled are final");
+        for (int e = ISOWriteEventValidate; e <= ISOWriteEventFail; e++) {
+          if (ISOWriteStateAfterEvent(finals[f], (ISOWriteEvent)e) != finals[f]) {
+            stay = NO;
+          }
+        }
+      }
+      PASS(stay, "no event leaves a final state");
+    }
+    END_SET("S-ISO-302 every transition of a write")
+
     [files removeItemAtPath:root error:NULL];
   }
   return 0;

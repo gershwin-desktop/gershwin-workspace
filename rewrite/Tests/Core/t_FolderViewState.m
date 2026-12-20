@@ -25,6 +25,16 @@ int main(void)
     NSString *root = MakeTempFolder();
     NSFileManager *fm = [NSFileManager defaultManager];
 
+    START_SET("S-VIEW-333 the settings key encodes the kind of window and the path")
+    NSString *keyBrowsing = [GWFolderViewState defaultsKeyForPath:@"/tmp/k" spatial:NO];
+    NSString *keySpatial = [GWFolderViewState defaultsKeyForPath:@"/tmp/k" spatial:YES];
+    PASS(![keyBrowsing isEqual:keySpatial], "a browsing and a spatial window have keys of their own")
+    PASS([keyBrowsing hasSuffix:@"/tmp/k"] && [keySpatial hasSuffix:@"/tmp/k"],
+         "and both carry the path")
+    PASS(![keyBrowsing isEqual:[GWFolderViewState defaultsKeyForPath:@"/tmp/j" spatial:NO]],
+         "another folder has another key")
+    END_SET("S-VIEW-333 the settings key encodes the kind of window and the path")
+
     START_SET("reading never writes")
     MakeFolder(root, @"k1");
     NSString *k1 = [root stringByAppendingPathComponent:@"k1"];

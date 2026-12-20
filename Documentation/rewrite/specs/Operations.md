@@ -65,7 +65,7 @@ history.
   destination to the Trash.  Delete and Empty Trash have the Trash or the
   folder as both.  Items are always named inside one source folder: a
   caller with items from several folders makes one request per folder.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m`.
 - **S-OPS-003** Drop and paste mapping.  Dropping items on a folder moves
   them when no modifier is held and the destination is on the same
   volume, and copies them when the destination is on another volume; Option
@@ -80,21 +80,20 @@ history.
   item must exist (a broken symbolic link counts as existing).  If not, an
   alert names the missing path and says it does not exist, and the views are
   told the item is gone by the same change notices as a delete, so a stale
-  icon disappears.  Nothing else is done.  Cards: none.  Test: missing.
+  icon disappears.  Nothing else is done.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsRefusals.m`, `rewrite/Tests/Workspace/t_OperationWords.m`.
 - **S-OPS-005** Moving, trashing, deleting or renaming the user's
   Applications, Library, Documents or Desktop folder (in any domain) is
   refused with an alert saying the folder is protected.  Copying them is
-  allowed.  Cards: none.  Test: missing.
+  allowed.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsRefusals.m`, `rewrite/Tests/Workspace/t_OperationWords.m`.
 - **S-OPS-006** Copy, move, link and put back refuse, with an alert and
   without starting, to put items into the folder they are already in ("The
   items are already in this folder.") and to put a folder into itself or
   into something inside it ("\"name\" cannot be put into itself.").  The
   comparison resolves symbolic links in the folders, so a link leading into
   the item is caught, but not in the items themselves: a link is copied or
-  moved as the link.  Cards: none.  Test: missing (white-box
-  `Tests/Operation/t_OperationRefusesIntoItself.m`).  Exception: an
-  Option-drag (copy) into the folder the items are already in makes
-  duplicates, as Finder does (section 4.2).
+  moved as the link.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsRefusals.m`, `rewrite/Tests/Core/t_OpsSpecPins.m`.
+  Exception: an Option-drag (copy) into the folder the items are already in
+  makes duplicates, as Finder does (section 4.2).
 - **S-OPS-007** One operation may not touch what another running operation
   works on.  A new request is refused with the alert "Some files are in use
   by another operation!" when any of its paths is, or is inside, or holds,
@@ -102,8 +101,7 @@ history.
   Trash or rename takes away may not be touched at all, while a copy may
   still be read as a source.  The destination of any running operation
   and the folders around and inside it are locked against changes.  A
-  delete locks only the paths it deletes.  Cards: none.  Test: missing
-  (white-box `Tests/Operation/t_OperationLocks.m`).
+  delete locks only the paths it deletes.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsRefusals.m`.
 - **S-OPS-008** Confirmation.  Delete immediately and Empty Trash ask
   before they start; no other operation asks by default, because a copy or
   move the user just dragged needs no second thought and the others can be
@@ -111,8 +109,7 @@ history.
   (`<operation>Confirm` in the defaults, set from the Operation
   preferences) turns the question on or off for any operation.  Rename,
   new folder and new file never ask and never show progress.  Cards:
-  Q-A-0111.  Test: missing (white-box
-  `Tests/Operation/t_OperationConfirmDefaults.m`).
+  Q-A-0111.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`, `rewrite/Tests/Core/t_OpsRefusals.m`.
 - **S-OPS-009** The questions are whole sentences, each one a single
   localizable string with its placeholders, never assembled from fragments
   (word order and the place of paths differ between languages).  In
@@ -130,8 +127,7 @@ history.
     item from: A to: B?"), buttons OK and Cancel.  Trash moves name the
     Trash instead of a destination.
   Paths and names in the text are never used as a format string.  Cards:
-  Q-A-0112, Q-A-0005.  Test: missing (white-box
-  `Tests/Operation/t_FileOpInfoConfirmText.m`).
+  Q-A-0112, Q-A-0005.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`.
 - **S-OPS-010** A caller that has already asked the user (the data-trash
   dialog of S-OPS-408, an external Trash request with its confirmed flag,
   Undo) passes that fact with the request and the operation does not ask
@@ -142,7 +138,7 @@ history.
   happening (hiding icons for the Trash flight, the flight itself, undo
   records) act only after the user's answer, never on the return of the
   request, and nothing is left hidden or half-done when the user cancels.
-  Cards: Q-B-0101, Q-B-0102.  Test: missing.
+  Cards: Q-B-0101, Q-B-0102.  Test: unit `rewrite/Tests/Core/t_OpsRefusals.m`.
 - **S-OPS-012** Administrator rights.  Before starting, the engine finds
   out whether the user may do all of it (add to the destination folder,
   remove the sources, or for a cross-volume move or a delete, remove every
@@ -155,8 +151,7 @@ history.
   with nothing done.  Where nobody could do it (a read-only volume) or
   there is no administrator route, no question is asked: the operation runs
   as the user and reports what it cannot do item by item (S-OPS-013).
-  Cards: Q-A-0109, Q-A-0110.  Test: missing (white-box
-  `Tests/Operation/t_FileOpInfoAuthorizationRefused.m`).
+  Cards: Q-A-0109, Q-A-0110.  Test: unit `rewrite/Tests/Core/t_OpsAdministrator.m`, `rewrite/Tests/Workspace/t_OperationWords.m`.
 - **S-OPS-013** When the administrator run is refused (no password, or the
   wrong one three times) the operation ends silently, because the password
   prompt has already said so.  When the administrator side ends early for
@@ -164,16 +159,14 @@ history.
   can't be completed."; if it wrote nothing, the alert says "The operation
   as administrator ended unexpectedly."  Either way the progress row goes
   and the operation is reported finished (S-OPS-801).  Cards: Q-A-0109,
-  Q-A-0338.  Test: missing (white-box
-  `Tests/Operation/t_GWPrivilegedExecutor.m`).
+  Q-A-0338.  Test: unit `rewrite/Tests/Core/t_OpsAdministrator.m`.
 - **S-OPS-014** The channel to the administrator side carries structured
   messages in a binary form (file names may hold control characters that
   text forms cannot write).  A message cut short waits for the rest; a
   message that is malformed is dropped and stops the reading; a missing or
   wrong argument yields nothing rather than a crash.  The administrator side
   refuses a conflict kind it does not know, since the choices offered must
-  match the kind.  Cards: Q-A-0336, Q-A-0337, Q-A-0339.  Test: missing
-  (white-box `Tests/Operation/t_GWPrivilegedChannel.m`).
+  match the kind.  Cards: Q-A-0336, Q-A-0337, Q-A-0339.  Test: unit `rewrite/Tests/Core/t_OpsAdministrator.m`.
 
 ## 1.2 Conflicts and errors (1xx)
 
@@ -194,7 +187,7 @@ history.
   never the default and never sits next to the default button, because it
   deletes what is there.  The dialog has five choices and an "Apply to All"
   checkbox, so it cannot be a plain alert.  Cards: Q-A-0106, Q-A-0062.
-  Test: missing (white-box `Tests/Operation/t_FileOpConflicts.m`).
+  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
 - **S-OPS-102** Wording, in English.  Two folders: "A folder named "name"
   already exists in this location. Do you want to merge it with the one
   you're moving?" (or "copying" for a copy), with the explanation "Merge
@@ -204,18 +197,16 @@ history.
   with the one you're moving?" (or "copying"), with "Keep Both keeps the
   existing item and gives the new one another name."; when either is a
   folder the explanation adds that Replace deletes the existing item and,
-  if it is a folder, everything in it.  Cards: Q-A-0106.  Test: missing
-  (white-box `Tests/Operation/t_FileOpConflicts.m`).
+  if it is a folder, everything in it.  Cards: Q-A-0106.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`.
 - **S-OPS-103** The name given by Keep Both and by Duplicate is the
   original name with " copy" inserted before the extension ("report
   copy.txt"), then " copy 2", " copy 3" and so on, taking the first one that
-  is free in the destination.  Cards: none.  Test: missing (white-box
-  `Tests/Operation/t_FileOpInfoCopyName.m`).
+  is free in the destination.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-104** "Apply to All" makes the choice hold for every later clash
   of the same kind in the same operation, without asking again.  The kinds
   are remembered separately, so an Apply to All Replace for files never
   silently deletes a folder: a later folder clash is still asked.  Cards:
-  Q-A-0107.  Test: missing.
+  Q-A-0107.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
 - **S-OPS-105** Merging.  Two folders with the same name merge without
   asking when a merge was chosen; the folders found inside both merge in
   turn without asking, and only the clashes between non-folders (or between
@@ -230,30 +221,28 @@ history.
   deletes the old one only when the new one is complete.  If putting the new
   item in place fails, the old one is put back and the error is handled as
   any item error.  The user never sees a moment with neither.  Cards:
-  Q-A-0118.  Test: missing (white-box
-  `Tests/Operation/t_FileOpReplaceKeepsOriginal.m`).
+  Q-A-0118.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
 - **S-OPS-107** A source and a destination that are the same item (also
   through a symbolic link in a parent folder) are never merged or
   replaced; it counts as an error for that item ("The item is already at its
-  destination") and goes through S-OPS-109.  Cards: none.  Test: missing.
+  destination") and goes through S-OPS-109.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m`.
 - **S-OPS-108** Stop in a question, or an answer that was not among the
   choices offered, ends the operation at once.  What was already done stays
   done and is on the undo list.  A stop pressed while a question is up is
-  taken as Stop.  Cards: Q-A-0339.  Test: missing.
+  taken as Stop.  Cards: Q-A-0339.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
 - **S-OPS-109** An error with one item asks "The operation can't be
   completed because of a problem with "name"." with the reason as a
   sentence (first letter capitalized, trailing exclamation marks dropped,
   a full stop added) and the buttons Skip (default), Skip All and Stop.
   Skip goes on without the item; Skip All also skips later errors of this
-  operation without asking; Stop ends the operation.  Cards: none.  Test:
-  missing (white-box `Tests/Operation/t_FileOpErrorAnswers.m`).
+  operation without asking; Stop ends the operation.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`, `rewrite/Tests/Workspace/t_OperationWords.m`.
 - **S-OPS-110** An item that lost any file to a skipped error, or whose
   metadata could not be carried over (S-OPS-302), is not removed from its
   source by a move across volumes: it then exists nowhere else.  Cards:
-  none.  Test: missing.
+  none.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
 - **S-OPS-111** A failed or stopped copy of a file's data removes the
   partly written destination file.  Half a file looks like the real thing
-  and is worse than none.  Cards: none.  Test: missing.
+  and is worse than none.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-112** Informational results never open a modal panel.  Skipped
   items, partial results and warnings go to the progress row or a log.  The
   modal panels that remain are those that need an answer (S-OPS-009,
@@ -309,8 +298,7 @@ history.
   "Documents"" and the same pattern for the others ("Duplicating 3 of 9
   items", "Emptying the Trash: 5 of 20 items").  The count names the item
   being worked on, so the first item shows "1 of 3", never "0 of 3" and
-  never more than the total.  Cards: none.  Test: missing (white-box
-  `Tests/Operation/t_FileOpInfoProgressTitle.m`).
+  never more than the total.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ProgressRules.m`.
 - **S-OPS-206** Totals are counted before the work: the number of items
   (every folder entry) and, where the data is what takes the time (copy,
   duplicate, and a move that crosses volumes), the number of bytes of
@@ -318,7 +306,7 @@ history.
   move, link, alias, Trash move, delete) are measured in items alone.  The
   bar weighs bytes and a small constant per item together when there are
   bytes, and items alone otherwise.  Counting stops at once when Stop is
-  pressed.  Cards: Q-A-0122.  Test: missing.
+  pressed.  Cards: Q-A-0122.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m`, `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-207** The status line shows, for a byte-measured operation, "1.2
   GB of 4.5 GB - About 30 seconds" (sizes in the units of the list view's
   Size column), and for others only the time.  No time is shown during the
@@ -329,12 +317,11 @@ history.
   up to 90 seconds, "About N minutes" up to 59.5 minutes, "About an hour"
   up to 90 minutes, then "About N hours".  A count that changes every
   second would promise a precision the estimate lacks.  Cards: Q-A-0121.
-  Test: missing (white-box `Tests/Operation/t_GWProgressEstimate.m`).
+  Test: unit `rewrite/Tests/Workspace/t_ProgressRules.m`, `rewrite/Tests/Workspace/t_RemainingTime.m`.
 - **S-OPS-208** The bar never moves backwards, not even when a retry after
   an error seems to restart a step, and never beyond its maximum.  Reports
   from the engine reach the row at most every 0.1 s, because each report
-  waits for the main thread.  Cards: Q-A-0120.  Test: missing (white-box
-  `Tests/Operation/t_GWProgressEstimate.m`).
+  waits for the main thread.  Cards: Q-A-0120.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-209** Stop.  The Stop button ends that one operation and no other:
   each operation has its own stop state, which the engine reads between items
   and between write windows.  After the press the button is disabled (a
@@ -342,8 +329,7 @@ history.
   "Stopping...".  What was done stays done; the file being written is
   removed (S-OPS-111); a move leaves the sources it has not finished.  The
   row goes and the operation is reported finished promptly (S-OPS-801).
-  Cards: none.  Test: missing (white-box
-  `Tests/Operation/t_FileOpInfoStopIsPerOperation.m`).
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m`, `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-210** After the data of a copy to a removable device, the status
   line tells what happens next instead of the byte count: "Writing the
   copied data to the device...", then "Deleting name" for each original of
@@ -363,8 +349,7 @@ history.
   system file manager; only the data of regular files goes through the
   engine's own copier.  Errors from the data copier have the same shape as
   the file manager's, so the handler cannot tell which of them reported.
-  Cards: Q-A-0096, Q-A-0097.  Test: missing (white-box
-  `Tests/Operation/t_GWFileManager.m`).
+  Cards: Q-A-0096, Q-A-0097.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-302** Everything kept beside the data travels with copies,
   duplicates and moves across volumes: every `user.` extended attribute
   under its own name (quarantine mark, tags, comments, attributes of other
@@ -377,8 +362,7 @@ history.
   attributes cannot be carried, the copy still exists but the failure is
   asked like an item error (S-OPS-109) and the source of a move stays
   (S-OPS-110).  Symbolic links and special files have no metadata and are
-  skipped.  Cards: Q-A-0119.  Test: missing (white-box under
-  `Tests/Operation/GWMetadata`).
+  skipped.  Cards: Q-A-0119.  Test: unit `rewrite/Tests/Core/t_OpsSidecarExport.m`, `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-303** A new destination file is created exclusively (never
   opening an existing file or following a link put there) and private to the
   copying user.  It receives its owner first and its permissions afterwards,
@@ -392,7 +376,7 @@ history.
   rather than opened (it would wait for a writer).  Reads never wait, and
   the data copy works on blocking descriptors.  A copy starts at the
   destination's current end and may append to a file that already holds
-  data.  Cards: Q-A-0099, Q-A-0094.  Test: missing.
+  data.  Cards: Q-A-0099, Q-A-0094.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m`, `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-305** Speed.  Where the kernel can copy between two files, it is
   asked to, and the plain read and write loop is used only when the kernel
   says it cannot copy between these two files at all; any other error is
@@ -400,8 +384,7 @@ history.
   theirs for sockets only) the plain loop is used.  Data written by a big
   copy is dropped from the page cache afterwards so the user's other open
   programs are not pushed out of memory.  Speed is measured on a monotonic
-  clock.  Cards: Q-A-0086, Q-A-0087, Q-A-0089, Q-A-0093.  Test: missing
-  (white-box `Tests/Operation/t_GWFileDataCopier.m`).
+  clock.  Cards: Q-A-0086, Q-A-0087, Q-A-0089, Q-A-0093.  Test: unit `rewrite/Tests/Core/t_InfoQuirks.m`.
 - **S-OPS-306** The destination is classified before the copy as local,
   removable or network.  Removable means: the kernel says the device is
   removable, or it hangs off a removable USB port or PCIe slot, or it is an
@@ -439,7 +422,7 @@ history.
   Across volumes it copies, and removes each source only after its copy is
   complete and its metadata arrived; for a removable device only after the
   final flush (S-OPS-309).  An item renamed in place never falls back to a
-  copy.  Cards: Q-A-0113, Q-A-0118.  Test: missing.
+  copy.  Cards: Q-A-0113, Q-A-0118.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-309** Deferred removal of sources.  After a move to a removable
   device nothing is deleted until all copied data is on the device.  Each
   source is then deleted only if it is still the file that was copied (the
@@ -472,7 +455,7 @@ history.
 - **S-OPS-312** Delete (and the delete half of Empty Trash) removes each
   item and its `._` sidecar; it never moves anything to the Trash.  A folder
   is removed with its contents; the first error is asked (S-OPS-109).  Cards:
-  none.  Test: missing.
+  none.  Test: unit `rewrite/Tests/Core/t_Trash.m`.
 - **S-OPS-313** Rename is an atomic rename of the item plus its sidecar,
   made through the same engine, never a copy and delete.  New folder and new
   file create the named item in the destination, take no confirmation and
@@ -480,14 +463,14 @@ history.
   keeps permissions).
 - **S-OPS-314** After every change the affected views, windows and the Dock
   learn of it through the change notices of S-OPS-601; the engine does not
-  poke views itself.  Cards: none.  Test: missing.
+  poke views itself.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
 
 ## 1.5 Trash (4xx)
 
 - **S-OPS-401** The Trash is the folder `.Trash` in the user's home
   directory.  A window showing it is titled "Trash".  Everywhere the user
   sees the word it is "Trash", not "Recycler" (decision: the old application
-  mixes the two; section 4.2).  Cards: Q-C-0040.  Test: missing.
+  mixes the two; section 4.2).  Cards: Q-C-0040.  Test: unit `rewrite/Tests/Core/t_Trash.m`.
 - **S-OPS-402** Move to Trash (File menu, Command-Delete, context menu,
   Dock drop, external request) moves the items into the Trash without
   asking.  An item whose name is already in the Trash keeps both: it gets
@@ -513,19 +496,18 @@ history.
   renamed in the Trash to avoid a clash is renamed back as it goes.
   Dragging items out of the Trash, or cutting in it and pasting, moves them
   as a move out of the Trash and is not a Put Back.  Cards: Q-A-0125,
-  Q-A-0146.  Test: missing (white-box
-  `Tests/Operation/t_GWTrashOrigins.m`).  See open question 3.
+  Q-A-0146.  Test: unit `rewrite/Tests/Core/t_Trash.m`.
 - **S-OPS-405** Delete Immediately (Command-Option-Delete) deletes the
   selected items without the Trash after the question of S-OPS-009.  It also
   applies to items inside the Trash.  It cannot be undone.  Cards: Q-A-0100.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_Trash.m`.
 - **S-OPS-406** Empty Trash (Finder menu, Dock Trash menu) is enabled only
   when the Trash holds something the user can see (the store file and other
   reserved entries do not count).  It asks (S-OPS-009), then erases every
   item.  Its row shows the Trash icon and "Emptying the Trash: N of M items".
   It cannot be undone.  The Trash icons update when the contents change,
   through any operation that touches the Trash folder.  Cards: Q-A-0100.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_Trash.m`.
 - **S-OPS-407** Mounted volumes are not trashed.  Move to Trash on a
   volume's icon ejects it instead (S-PLAT-607); in a mixed selection the
   volumes are ejected and the rest trashed; the root file system is refused
@@ -562,9 +544,8 @@ history.
   from elapsed time, never a frame count, follows a curve bowed upward that
   ends exactly on the target, and never waits on a cancelled operation.  No
   flight plays when there is nothing visible to animate from.  Cards:
-  Q-B-0101 to Q-B-0103, Q-B-0248.  Test: missing (white-box
-  `Tests/Workspace/t_GWTrashFlightPath.m`).  The overlay window is in
-  S-PLAT-312.
+  Q-B-0101 to Q-B-0103, Q-B-0248.  Test: unit `rewrite/Tests/Workspace/t_TrashFlightPath.m`, `rewrite/Tests/Workspace/t_TrashFlight.m`.  The overlay window is
+  in S-PLAT-312.
 
 ## 1.6 Undo and redo (5xx)
 
@@ -573,25 +554,23 @@ history.
   Items", "Undo Duplicate of "x"", "Undo Move of "x" to Trash", "Undo Make
   Alias of "x"", "Undo Rename of "x"", "Undo New Folder"; with nothing to
   undo the title is plain "Undo".  Redo likewise.  A put back and a move out
-  of the Trash read as "Move of ...".  Cards: Q-B-0094.  Test: missing
-  (white-box `Tests/Undo/t_UndoStack.m`).
+  of the Trash read as "Move of ...".  Cards: Q-B-0094.  Test: unit `rewrite/Tests/Workspace/t_OperationWords.m`.
 - **S-OPS-502** Undoable: move, move out of the Trash, copy, duplicate,
   rename, move to Trash, make alias and new folder.  Not undoable: delete
   immediately and Empty Trash (nothing is left to restore, as in Finder).
   Creating a link is undoable like make alias (section 4.2).  Cards:
-  Q-A-0100.  Test: missing (white-box `Tests/Undo/t_UndoRecord.m`).
+  Q-A-0100.  Test: unit `rewrite/Tests/Core/t_Undo.m`, `rewrite/Tests/Core/t_UndoQuirks.m`.
 - **S-OPS-503** The history holds twenty operations (Finder keeps one; more
   costs nothing); the oldest goes beyond that.  A new action empties the
   redo list; undoing never records itself; redoing keeps the rest of the
   redo list.  The history is not persisted across a quit.  Cards: Q-A-0105.
-  Test: missing (white-box `Tests/Undo/t_UndoStack.m`).
+  Test: unit `rewrite/Tests/Core/t_Undo.m`.
 - **S-OPS-504** Undo reverses by performing ordinary operations: a move goes
   back, a trashed item is put back, a rename is renamed back, and a copy,
   duplicate, alias or new folder is moved to the Trash (never deleted).  One
   operation is made per pair of folders the items travelled between, so a
   merged move yields one per source folder.  Redo performs the original
-  again.  Cards: Q-A-0103.  Test: missing (white-box
-  `Tests/Undo/t_UndoOperations.m`).
+  again.  Cards: Q-A-0103.  Test: unit `rewrite/Tests/Core/t_Undo.m`.
 - **S-OPS-505** Before undoing, every item the operation produced must still
   be the very item (identified by the file system, not by its name) and every
   name it goes back to must be free.  If anything changed nothing is done,
@@ -599,16 +578,15 @@ history.
   name is taken, or the item was replaced.  Redo checks the same for the
   originals.  A merged folder is not itself checked; only the items that moved
   into or out of it must exist, the destination must still be there and the
-  name free.  Cards: Q-A-0101, Q-A-0104.  Test: missing (white-box
-  `Tests/Undo/t_UndoRecord.m`).
+  name free.  Cards: Q-A-0101, Q-A-0104.  Test: unit `rewrite/Tests/Core/t_Undo.m`.
 - **S-OPS-506** Source folders a merged move removed are made again, with
   their permissions, parents first, before the undo operations run, since
   those run on their own and cannot wait for a folder to be made.  Cards:
-  Q-A-0102.  Test: missing (white-box `Tests/Undo/t_UndoRecord.m`).
+  Q-A-0102.  Test: unit `rewrite/Tests/Core/t_Undo.m`.
 - **S-OPS-507** Undo and Redo run through the same controller as any
   operation: they get progress, locks and change notices, and are refused if
   an operation is working on the same items.  An undo does not push a record
-  and a redo does not clear the redo list.  Cards: Q-B-0094.  Test: missing.
+  and a redo does not clear the redo list.  Cards: Q-B-0094.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m`, `rewrite/Tests/Core/t_Undo.m`.
 
 ## 1.7 Requests from other processes (6xx)
 
@@ -623,12 +601,12 @@ history.
   "did change" notice is posted when progress has produced results, and
   always at the end, also after an error or a Stop, if any item changed.
   Views, Info windows, the Dock and the file watcher's clients rely on
-  them.  Cards: none.  Test: missing.
+  them.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`, `rewrite/Tests/Core/t_OpsSpecPins.m`.
 - **S-OPS-602** The public `NSWorkspace` call `performFileOperation:source:
   destination:files:tag:` with its documented operation names (move, copy,
   link, destroy, duplicate, recycle) is served by the same engine, with the
   confirmation rules above; it returns once the request is accepted, not when
-  the operation is done.  Cards: none.  Test: missing.
+  the operation is done.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-603** Trash request from another application, over Distributed
   Objects (S-PLAT-704): a one-way message with a list of paths and a flag
   "already confirmed".  The paths must be strings and absolute; anything else
@@ -667,14 +645,12 @@ history.
   new engine delivers its end through a run-loop source in all common modes
   (and the modes a modal panel and a waiting protocol request use), never by
   a call that waits for the main thread's next turn.  Cards: none (found by
-  the contract harness; see the 20 s waits in `Items/t_FileOps.m`).  Test:
-  missing: a copy of a small folder must be reported done within 2 s of the
-  request; `Items/t_FileOps.m` waits up to 20 s today, which hides the delay.
+  the contract harness; see the 20 s waits in `Items/t_FileOps.m`).  Test: unit `rewrite/Tests/Core/t_OpsBasics.m`.
 - **S-OPS-802** The end of an operation is reported exactly once, even though
   error handlers can end it early and the run ends it again afterwards; the
   undo history gets the first end that has something to undo, once.  After
   Stop the row goes and the controller hears of the end once.  Cards: none.
-  Test: missing (white-box `Tests/Operation/t_FileOpInfoEndsOnce.m`).
+  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m`.
 - **S-OPS-803** The test protocol's operations query lists each running
   operation with an id, its kind ("copy", "move", "link", "trash",
   "delete", ...), a state (running, waiting for an answer to a question,
@@ -737,14 +713,13 @@ the source of each is cited in the header comment as the documentation page.
   with the documented error instead of copying), and skip preflight (no
   totals; the bar is indeterminate).  Without overwrite an existing target is
   a documented "exists" error, which the Workspace layer turns into the
-  conflict question of S-OPS-101.  Cards: none.  Test: missing.
+  conflict question of S-OPS-101.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`, `rewrite/Tests/Core/t_OpsBasics.m`, `rewrite/Tests/Core/t_OpsSpecPins.m`.
 - **S-OPS-907** The engine itself asks nothing.  Conflicts, errors and the
   administrator question are put to an observer owned by the Workspace layer
   (private, `GW`-prefixed, not part of the documented shape); with no
   observer the headless policy is Skip for errors and Stop for conflicts, so
   tests and the bus can drive the engine without panels.  The observer's
-  answers are the ones of S-OPS-101 and S-OPS-109.  Cards: Q-A-0062.  Test:
-  missing.
+  answers are the ones of S-OPS-101 and S-OPS-109.  Cards: Q-A-0062.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`.
 
 ## 1.11 Operations design notes
 
@@ -820,8 +795,7 @@ the user browses on.
 
 - **S-INSP-101** The header shows the item's icon, its name, its size as the
   list view's Size column shows it (the size on disk) and its modification
-  date.  A folder shows "--" until its size is known.  Cards: none.  Test:
-  missing.
+  date.  A folder shows "--" until its size is known.  Cards: none.  Test: unit `rewrite/Tests/Core/t_InspectorModel.m`.
 - **S-INSP-102** General rows, in order: Kind (the item's kind; "Alias"
   for a Finder alias or a symbolic link, whatever it leads to), Size, Where
   (the parent folder's path), Created (only where the date is known),
@@ -830,14 +804,14 @@ the user browses on.
   written for a link; empty when an alias's original is gone), then the
   Label pop-up, the Stationery Pad check box (files only) and the Locked
   check box (only where locking is supported).  Cards: Q-A-0068, Q-A-0075,
-  Q-A-0065.  Test: missing (white-box `Tests/Inspector/t_InfoModel.m`).
+  Q-A-0065.  Test: unit `rewrite/Tests/Core/t_InspectorModel.m`, `rewrite/Tests/Core/t_ItemInfo.m`.
 - **S-INSP-103** For a disk (a volume root) General shows Kind, Format,
   Capacity, Available, Used, Where, dates and the label; the size row is
   replaced by these.  The Format is the name people know ("MS-DOS (FAT)" for
   vfat), not the system's type name; a disk whose format is unknown has no
   Format row at all.  File-system type names that differ by system are
   mapped to one set (vfat and msdosfs, iso9660 and cd9660).  Cards:
-  Q-A-0071.  Test: missing.
+  Q-A-0071.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`.
 - **S-INSP-104** Size.  A file shows its size in the readable unit, then
   "on disk" and the exact byte count: "1.2 MB on disk (1,234,567 bytes)".
   A folder shows "Calculating..." first and then "size for N items", where
@@ -845,37 +819,32 @@ the user browses on.
   into another volume does not count that volume) and the items are
   everything below.  The walk runs in the background; the window is released
   on the main thread, never on the worker.  Closing the window stops it.
-  Cards: Q-A-0080, Q-A-0081.  Test: missing (white-box
-  `Tests/Inspector/t_SummaryInfoModel.m`).
+  Cards: Q-A-0080, Q-A-0081.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`.
 - **S-INSP-105** Name & Extension holds the Name field and the Hide extension
   check box.  The field shows the name exactly as it is on disk, extension
   included and untranslated; for a disk it shows the label.  The check box is
   only for files that have an extension (a folder's extension, as of a
   package, is part of what it is), and is enabled only when the extension is
-  there and the item can be written.  Cards: Q-A-0083.  Test: missing.
+  there and the item can be written.  Cards: Q-A-0083.  Test: unit `rewrite/Tests/Core/t_InspectorModel.m`, `rewrite/Tests/Core/t_InfoQuirks.m`.
 - **S-INSP-106** The Comments box is a plain field until its text outgrows
   it; no empty scroller stands beside a short comment, and one appears when
   the text needs it.  It is editable only when the item's Finder information
-  can be written.  Cards: none.  Test: missing (white-box
-  `Tests/Inspector/t_InfoWindowComments.m`).
+  can be written.  Cards: none.  Test: unit `rewrite/Tests/Core/t_InspectorModel.m`.
 - **S-INSP-107** Preview shows the item's contents through the same
   provider as the column view's preview column (S-VIEW 3.3), or the item's
   icon at 128 for what the provider cannot show.  The picture is rebuilt only
   when the item or its modification date changed, not on every refresh.
-  Cards: Q-A-0084.  Test: missing (white-box
-  `Tests/Inspector/t_InfoWindowPreview.m`).
+  Cards: Q-A-0084.  Test: unit `rewrite/Tests/Core/t_InfoQuirks.m`.
 - **S-INSP-108** Ownership & Permissions shows "You can:" (Read & Write,
   Read only, Write only (Drop Box), No Access, for the current user), the
   owner and group names, and one pop-up each for Owner, Group and Others
   with the same four values.  The values are derived from the permission bits
-  of the class.  Cards: Q-A-0072.  Test: missing (white-box
-  `Tests/Inspector/t_InfoWindowPermissions.m`).
+  of the class.  Cards: Q-A-0072.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`, `rewrite/Tests/Core/t_InspectorModel.m`.
 - **S-INSP-109** Where the system has Unix facts (not on Windows, S-PLAT-801),
   the same section also has the octal mode field, the Execute check boxes for
   Owner, Group and Others (files only; a folder is searched by its read
   access) and the Special check boxes setuid, setgid and sticky.  All follow
-  the mode on disk.  Cards: Q-A-0070.  Test: missing (white-box
-  `Tests/Inspector/t_InfoWindowPermissions.m`).
+  the mode on disk.  Cards: Q-A-0070.  Test: unit `rewrite/Tests/Core/t_InfoWindowRules.m`.
 - **S-INSP-110** The Unix section is a list of rows taken from `lstat`:
   inode, device, link count, size in bytes, size on disk ("N bytes in M
   blocks"), block size, device numbers (only for special files), access,
@@ -885,8 +854,7 @@ the user browses on.
   records one (FreeBSD, and Linux where the file system keeps it); not on
   OpenBSD.  A link's target that fills the whole buffer is refused rather than
   shown truncated.  The facts of a symbolic link are those of the link, never
-  of its target.  Cards: Q-A-0068, Q-A-0073, Q-A-0074, Q-A-0075.  Test:
-  missing (white-box `Tests/Inspector/t_InfoModelUnix.m`).
+  of its target.  Cards: Q-A-0068, Q-A-0073, Q-A-0074, Q-A-0075.  Test: unit `rewrite/Tests/Core/t_InfoWindowRules.m` and `rewrite/Tests/Core/t_ItemInfo.m`.
 - **S-INSP-111** There is no ACL section.  The old application has code for
   it compiled out; it is dropped, not rebuilt, until a rework is planned
   (decision).  Cards: Q-A-0069, Q-A-0076, Q-A-0077, Q-A-0079.  Test: none
@@ -915,7 +883,7 @@ the user browses on.
   refreshes at once; a failure shows the alert of S-INSP-201.  The pop-up
   lists the seven colours and "none" with their colour swatches and is
   disabled when the item's Finder information cannot be written.  Cards:
-  Q-A-0082.  Test: missing (white-box `Tests/Inspector/t_SummaryInfoModel.m`).
+  Q-A-0082.  Test: unit `rewrite/Tests/Core/t_FinderInfo.m`.
 - **S-INSP-204** Comment.  The comment is committed when editing ends (focus
   leaves the box, the window closes) and only if the text changed.  It is
   written twice: as the item's extended attribute and as its comment record
@@ -930,23 +898,20 @@ the user browses on.
   privileged helper acts only on an absolute path that is a regular file or a
   folder owned by the invoking user, never on a symbolic link, and opens the
   item once and changes the open descriptor, so a path swapped after the check
-  cannot redirect it.  Cards: Q-A-0063, Q-A-0064.  Test: missing (white-box
-  `Tests/Inspector/t_FinderInfoLocker.m`).
+  cannot redirect it.  Cards: Q-A-0063, Q-A-0064.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`.
 - **S-INSP-206** Writing metadata of a locked item (comment, label, icon,
   hide extension) first unlocks it for the write and locks it again after,
   because locked items refuse attribute writes.  The same rule serves the
   operations that carry attributes to a locked destination.  Cards:
-  Q-A-0067.  Test: missing (white-box `Tests/Operation/t_OperationLocks.m`).
+  Q-A-0067.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`.
 - **S-INSP-207** Stationery Pad and type and creator codes exist for files
   only.  A folder has no type, creator or stationery; its custom icon is kept
   in a file named "Icon" followed by a carriage return inside it, and its
   Finder window rectangle is kept where a file keeps type and creator.  A
   code field is valid when empty or exactly four printable characters.
-  Cards: Q-A-0065.  Test: missing (white-box
-  `Tests/Inspector/t_FinderInfoModel.m`).
+  Cards: Q-A-0065.  Test: unit `rewrite/Tests/Core/t_InfoWindowRules.m` and `rewrite/Tests/Core/t_CustomIcon.m`.
 - **S-INSP-208** Hide extension writes the item's hidden-extension flag; the
-  displayed name in every window follows (Core spec).  Cards: none.  Test:
-  missing.
+  displayed name in every window follows (Core spec).  Cards: none.  Test: unit `rewrite/Tests/Core/t_InfoWindowRules.m`.
 - **S-INSP-209** The icon at the top is a well.  One click selects it; then
   Copy puts the item's custom icon on the pasteboard as an icon family (and a
   picture for other applications), Paste or a drop of an icon family, a
@@ -964,8 +929,7 @@ the user browses on.
   record and refuses a custom icon.
   It is enabled only for an item that is not a disk, whose Finder
   information can be written and which the user can write.  After a change
-  every window showing the item draws it anew.  Cards: none.  Test: missing
-  (white-box `Tests/Inspector/t_InfoIconWell.m`).
+  every window showing the item draws it anew.  Cards: none.  Test: unit `rewrite/Tests/Core/t_CustomIcon.m`.
 - **S-INSP-210** Permission edits.  Changing a pop-up, an Execute or Special
   box or the octal field changes the mode at once.  The octal field takes
   three or four octal digits; anything else shows "The mode must be three or
@@ -974,8 +938,7 @@ the user browses on.
   All of these controls are disabled when the user may not change the
   permissions (not the owner and not root), and always for a symbolic link,
   because the change would follow the link and alter its target.  Cards:
-  Q-A-0072, Q-A-0078.  Test: missing (white-box
-  `Tests/Inspector/t_InfoWindowPermissions.m`).
+  Q-A-0072, Q-A-0078.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`.
 
 ## 2.4 Live updates (3xx)
 
@@ -994,8 +957,7 @@ the user browses on.
 - **S-INSP-304** Another process can open Info windows: the bus method
   `ShowItemProperties` (S-PLAT-701) and the one-way Distributed Objects
   message to show an external selection (S-PLAT-704) both open the same
-  windows as the menu, on the main thread.  Cards: Q-B-0026.  Test:
-  missing.
+  windows as the menu, on the main thread.  Cards: Q-B-0026.  Test: unit `rewrite/Tests/Platform/t_Services.m`.
 
 ## 2.5 Summary window (4xx)
 
@@ -1055,7 +1017,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   every other part of the application asks it for results (windows of a
   process, activation, work area, struts, animation, pointer).  On backends
   without X11 the same interface answers "none", NO or empty (S-PLAT-801).
-  Cards: Q-A-0149.  Test: missing.
+  Cards: Q-A-0149.  Test: unit `rewrite/Tests/Platform/t_X11Boundary.m`.
 - **S-PLAT-002** Connections.  The module uses the display connection the
   toolkit's back end already holds for the main thread's work and never
   closes it.  A thread that queries windows opens its own connection and
@@ -1064,20 +1026,18 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   icons) are served from one reading of the client list on the asking
   thread's connection.  One persistent connection serves the atom
   operations of the main thread.  Cards: Q-B-0162, Q-B-0251, Q-C-0155,
-  Q-B-0198, Q-B-0250.  Test: missing (white-box
-  `Tests/Workspace/t_GWX11ScanThread.m`).
+  Q-B-0198, Q-B-0250.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-003** Errors.  A window that vanishes between discovery and use
   is normal: bad-window and bad-match errors from the application's own
   calls are logged and ignored, with the previous handler saved and restored
   around those calls only (the handler is process-wide, and a global one
   would hide errors of the toolkit's own connection).  A broken connection
   logs which connection broke and why before the process exits.  Cards:
-  Q-B-0255, Q-C-0151.  Test: missing (white-box
-  `Tests/FileViewer/t_GWX11SpatialPath.m`).
+  Q-B-0255, Q-C-0151.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-004** Client messages follow the EWMH layout: one window, a
   message type, up to five 32-bit values, sent to the window or, for the
   root-directed ones, to the root window with the redirect masks, source
-  indication "application".  Cards: Q-B-0256.  Test: missing.
+  indication "application".  Cards: Q-B-0256.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-005** Events waiting in Xlib's queue are drained after each
   synchronisation and again when control is back in the run loop, never from
   inside code that is still changing a viewer, because a sync moves events
@@ -1085,12 +1045,12 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   that watches the connection does so through the run loop on the socket, with
   no polling timer, and a request written to a property without an event
   (S-PLAT-307) is also read once after each selection.  Cards: Q-C-0153,
-  Q-C-0154.  Test: missing (white-box `Tests/FileViewer/t_GWX11SpatialPath.m`).
+  Q-C-0154.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-006** Compositing.  A non-opaque window is shaped when no
   compositing manager is running (the window-system back end has no
   background for it); a compositing manager is detected through the EWMH
   selection owner for the screen.  The window device is an X display only on
-  the X11 back end.  Cards: Q-A-0149.  Test: missing.
+  the X11 back end.  Cards: Q-A-0149.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 
 ## 3.2 Window types and properties (1xx)
 
@@ -1102,15 +1062,14 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   is refreshed from the first event of a burst when a monitor is unplugged
   and the desktop would keep the old, wider size.  Its size in points is that
   size divided by the scale factor, so icons keep a constant physical size at
-  any scale.  Cards: none.  Test: missing.
+  any scale.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-102** The Dock window is of type DOCK; its state is SKIP_TASKBAR,
   SKIP_PAGER and STICKY, on all workspaces, and not ABOVE (the dock layer of
   a compliant window manager is right already, and ABOVE competes with menus
   and tooltips).  Its input shape is limited to the bar's rectangle, in
   pixels from the top left and rounded outwards, so the bar's edge pixels
   still take the pointer and the rest of the window passes events through.
-  The shape is set again only when it changed.  Cards: Q-B-0198.  Test:
-  missing.
+  The shape is set again only when it changed.  Cards: Q-B-0198.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` and `rewrite/Tests/Platform/t_WindowShape.m`.
 - **S-PLAT-103** Struts.  The Dock reserves its edge with both the older
   four-value strut and the twelve-value partial strut, measured from the
   edges of the root window in root coordinates with Y from the top.  Only the
@@ -1120,16 +1079,14 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   edge (a shorter one, one with another beside it, one below another)
   reserves from the root edge to its inner side with the start and end of its
   own extent, which the window manager applies to that monitor only.  Cards:
-  Q-B-0198, Q-B-0210.  Test: missing (white-box
-  `Tests/Desktop/t_PrimaryMonitor.m`).
+  Q-B-0198, Q-B-0210.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-104** The struts follow the Dock: when it moves to another monitor,
   changes height, edge, size, or hides, the reserved edges are updated at
-  once.  A stale strut leaves a gap or an overlap.  Cards: Q-B-0210.  Test:
-  missing.
+  once.  A stale strut leaves a gap or an overlap.  Cards: Q-B-0210.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
 - **S-PLAT-105** Windows the application asks to be of normal type (folder
   windows, Info windows, panels) are left to the toolkit.  Every window of
   the application carries the process id of the application, with the
-  caveat of S-PLAT-505.  Cards: Q-B-0257.  Test: missing.
+  caveat of S-PLAT-505.  Cards: Q-B-0257.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 
 ## 3.3 Monitors, work area and frame extents (2xx)
 
@@ -1140,8 +1097,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   with no lit output or no RandR, the whole X screen.  The monitor list is
   asked of the server rather than taken from the toolkit's screen list, which
   can lag after a RandR change and whose first entry is the primary only while
-  a primary is set.  Cards: none.  Test: missing (white-box
-  `Tests/Desktop/t_PrimaryMonitor.m`).
+  a primary is set.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-202** Coordinate conversion.  Root coordinates have the origin at
   the top left, Y down, in device pixels; the toolkit's screen coordinates
   have it at the bottom left, Y up, in points (device pixels divided by the
@@ -1149,12 +1105,11 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   window manager (struts, animation rectangles, icon geometry) are in root
   coordinates, converted from the toolkit's, and rounded to whole pixels; the
   conversion uses the server's current screen height, not a cached one.
-  Cards: Q-B-0249.  Test: missing (white-box
-  `Tests/Workspace/t_GWWindowAnimationGeometry.m`).
+  Cards: Q-B-0249.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-203** The work area is read from the window manager's published
   work area (the screen less the menu bar, the Dock and any other strut);
   when none is published the answer is "none", and callers must cope.  Cards:
-  Q-B-0253.  Test: missing.
+  Q-B-0253.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-204** Frame extents.  The window manager sets a window's frame
   extents (the sizes of its decorations) asynchronously after framing, and
   may first report zeros; a zero top means "not framed yet", and the reader
@@ -1164,8 +1119,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   computed from the live extents, never from cached decoration offsets, which
   are unknown before the first window of a session is framed (the cached
   route was 22 pixels wrong on the first open only).  Cards: Q-C-0071,
-  Q-C-0072, Q-C-0097, Q-C-0102.  Test: missing (white-box
-  `Tests/FileViewer/t_GWSpatialScrollResize.m`).
+  Q-C-0072, Q-C-0097, Q-C-0102.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-205** Geometry that is saved.  Windows are saved and restored by
   their content rectangle (without title bar and border), measured from the
   client window's real X geometry, not from the toolkit's tracked frame, which
@@ -1173,11 +1127,10 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   Geometry is saved only for a window that is mapped (viewable) and framed
   (positive top extent); a ghost window that was never mapped or one caught
   mid-framing sits at a bogus place and would poison the store for every
-  later open.  Cards: Q-C-0100, Q-C-0101, Q-B-0253.  Test: missing (white-box
-  `Tests/Workspace/t_GWX11StaleResults.m`).
+  later open.  Cards: Q-C-0100, Q-C-0101, Q-B-0253.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-206** When a scale factor is in force window sizes and frames are
   device pixels while other sizes are points; the conversions of S-PLAT-202
-  are the only place they meet.  Cards: Q-C-0021, Q-C-0088.  Test: missing.
+  are the only place they meet.  Cards: Q-C-0021, Q-C-0088.  Test: unit `rewrite/Tests/Platform/t_Geometry.m`.
 
 ## 3.4 Activation, full screen, hiding, animations (3xx)
 
@@ -1185,8 +1138,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   that another application's window covers, sends the activate-window
   request to the window manager (`_NET_ACTIVE_WINDOW`, source "application"),
   which also restores a minimized window.  Ordering front alone does not raise
-  above another application's windows.  Cards: Q-C-0139, Q-B-0234.  Test:
-  missing.
+  above another application's windows.  Cards: Q-C-0139, Q-B-0234.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-302** Activating an application that has no window (or whose
   desktop was clicked) makes it the frontmost one without focusing a window,
   with a vendor activate-application message, so that the global menu bar
@@ -1194,7 +1146,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   (nothing for focus to move from), the calling application becomes
   frontmost so the menu bar does not keep the menu of an application that is
   gone.  The menu server needs an active window or this message to show a
-  menu at all.  Cards: Q-B-0252, Q-B-0206.  Test: missing.
+  menu at all.  Cards: Q-B-0252, Q-B-0206.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-303** Activation falls back across mechanisms: first the
   Distributed Objects route to a GNUstep application (a missing proxy does
   nothing), then the activate-window request on the application's windows,
@@ -1206,7 +1158,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   never moves or resizes the window itself, because that leaves the title
   bar, menu bar and Dock on top.  Whether a window is full screen is read
   from the window's state list.  Leaving restores the frame.  Cards: Q-C-0206.
-  Test: missing (Smoke checks only that the command is enabled).
+  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-305** Hide, unhide and quit of X11 applications that do not
   announce them: Hide minimizes their windows (the hidden state, which they do
   not report, is recorded by Workspace), Unhide restores them, Hide Others and
@@ -1232,14 +1184,14 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   application) and after each selection.  The Gershwin window manager names
   them `_GW_SPATIAL_PATH` (the path, UTF8_STRING) and `_GW_SPATIAL_NAVIGATE`
   (the folder asked for, UTF8_STRING, deleted once read).  Cards: Q-C-0076, Q-C-0152,
-  Q-C-0153.  Test: missing (white-box `Tests/FileViewer/t_GWX11SpatialPath.m`).
+  Q-C-0153.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-308** Animation support.  Birth and close animations are asked of
   the window manager only when it advertises the protocol in its supported
   list (`_WINDOW_BIRTH_ANIMATION` and `_WINDOW_CLOSE_ANIMATION`); without it
   the application plays its own plain fade and writes nothing.  The code is
   compiled on every X11 platform, not just Linux (a Linux-only guard once
   silently disabled the birth animation on the BSDs).  It is off on Windows.
-  Cards: Q-C-0148, Q-C-0136, Q-C-0137, Q-B-0253.  Test: missing.
+  Cards: Q-C-0148, Q-C-0136, Q-C-0137, Q-B-0253.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-309** Birth animation request.  A window that opens from an icon
   gets a property of nine values, written as the platform's long type (Xlib
   reads 32-bit data from long elements; a 32-bit array would corrupt the
@@ -1255,8 +1207,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   the open delays the animation: the window manager holds a frozen picture of
   a window whose sheet was just dismissed for about half a second, so the
   animation plays only after the open is committed and not before.  Cards:
-  Q-C-0133, Q-C-0134, Q-C-0149, Q-C-0150, Q-C-0157, Q-C-0158, Q-C-0103.  Test:
-  missing (white-box `Tests/FileViewer/t_GWWindowBirthRequest.m`).
+  Q-C-0133, Q-C-0134, Q-C-0149, Q-C-0150, Q-C-0157, Q-C-0158, Q-C-0103.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-310** Close animation request.  A vendor client message
   (`_WINDOW_CLOSE_ANIMATION`) carries the window and the target rectangle in
   root coordinates (or zero for a plain fade).  It is sent while the window is
@@ -1264,20 +1215,17 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   before the window is unmapped.  The window stays alive, and may not change
   size (as detaching a toolbar does), until the animation has finished; a
   window that changes before it is ordered out loses its animation.  Cards:
-  Q-C-0038, Q-C-0039, Q-B-0253.  Test: missing (white-box
-  `Tests/FileViewer/t_GWCloseAnimationHold.m`).
+  Q-C-0038, Q-C-0039, Q-B-0253.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-311** Open-item animation.  The icon grows and fades in a
   transparent overlay in the window that shows it, so it can never leave that
   window; its picture is fitted to its aspect ratio and never stretched.  No
   animation plays without a window, for an empty rectangle, or when the user
-  asked for reduced motion.  Cards: Q-B-0044.  Test: missing (white-box
-  `Tests/Workspace/t_GWOpenItemAnimation.m`).
+  asked for reduced motion.  Cards: Q-B-0044.  Test: unit `rewrite/Tests/Workspace/t_OpenAnimation.m`.
 - **S-PLAT-312** The Trash flight overlay (S-OPS-409) is a borderless window
   above all windows that is never a click target and is reshaped on every frame
   to the current icon rectangles, because the icons shrink; the shape is
   applied before the first display (an unshaped first display leaves the pixels
-  of the whole window) and again on each change.  Cards: Q-B-0247.  Test:
-  missing (white-box `Tests/Workspace/t_GWTrashFlightWindow.m`).
+  of the whole window) and again on each change.  Cards: Q-B-0247.  Test: unit `rewrite/Tests/Platform/t_WindowShape.m`.
 
 ## 3.5 Pointer (4xx)
 
@@ -1292,14 +1240,13 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   move in the middle for no visible reason.  A window of unknown owner is not
   foreign.  Windows counted as on screen include mapped utility windows;
   activation counts only taskbar windows.  Cards: Q-B-0254, Q-B-0261,
-  Q-B-0252.  Test: missing.
+  Q-B-0252.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-402** The Dock has no pointer events while the pointer is outside
   its window, so its position is read from the X server (a round trip each).
   It is read every frame while the pointer is near the bar and rarely when it
   is far; "near" is decided by distance and by the pointer's speed (about
   1000 pixels per second is the measured bound; a higher one kept polling at
-  twelve times a second at rest).  Cards: Q-B-0128, Q-B-0139.  Test: missing
-  (white-box `Tests/Dock/t_DockMagnification.m`).
+  twelve times a second at rest).  Cards: Q-B-0128, Q-B-0139.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
 
 ## 3.6 Client list and application windows (5xx)
 
@@ -1310,8 +1257,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   the taskbar (tooltips, splash screens, helpers, utility windows) never
   identifies an application and does not count as a window of it for
   "has windows"; the unfiltered, mapped list is available separately for
-  decisions about on-screen windows.  Cards: Q-B-0151, Q-B-0252.  Test:
-  missing (white-box `Tests/Workspace/t_GWX11AppSupport.m`).
+  decisions about on-screen windows.  Cards: Q-B-0151, Q-B-0252.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-502** A window belongs to an application if its process is that
   process or one the application started (found through the process tree).
   When the process is unknown, its `WM_CLASS` instance or class must name the
@@ -1321,14 +1267,12 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   this one.  A bundle may declare its window class for wrapper applications.
   The owner is the process owner, not the display variable in the
   environment, since one browser overwrites its environment.  Cards:
-  Q-B-0124, Q-B-0252.  Test: missing (white-box
-  `Tests/Workspace/t_GWWindowOwnership.m`).
+  Q-B-0124, Q-B-0252.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m`.
 - **S-PLAT-503** GNUstep windows carry a private property and a class hint
   that holds only the application name, so neither identifies one window; and
   GNUstep applications may not set the process property, so they are also told
   apart by their class hint (a viewer on a volume named like an application
-  is not that application).  Cards: Q-B-0257.  Test: missing (white-box
-  `Tests/Workspace/t_GWWindowOwnership.m`).
+  is not that application).  Cards: Q-B-0257.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m`.
 - **S-PLAT-504** At start-up applications already running are adopted for the
   Dock: the client windows of this user and display are read on a worker
   thread and applied on the main thread, matching a process to a bundle by its
@@ -1338,8 +1282,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   restarts or runs again under another user's rights, a running X11
   application is found again by its window class once its recorded process is
   gone, since the process id changed; while it lives its windows and children
-  are its own.  Cards: Q-B-0150, Q-B-0239, Q-B-0163.  Test: missing (white-box
-  `Tests/Dock/t_DockAdoption.m`).
+  are its own.  Cards: Q-B-0150, Q-B-0239, Q-B-0163.  Test: unit `rewrite/Tests/Workspace/t_DockAdoption.m` (the matching and the Dock's start-up scan wiring; the restart-by-class-after-sudo part is not built).
 - **S-PLAT-505** Scanning is bounded.  The scan for a launched application's
   windows backs off, doubling to a cap of ten seconds, and gives up after
   twenty attempts for an application that never shows a window.  Liveness is
@@ -1348,21 +1291,18 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   workspace's own launch notices are ignored by the scans (watching its own
   windows would keep the scan alive for the whole session), and a result still
   in flight from an earlier instance of the same name is dropped.  Cards:
-  Q-B-0250, Q-B-0258, Q-B-0260.  Test: missing (white-box
-  `Tests/Workspace/t_GWX11ScanThread.m`).
+  Q-B-0250, Q-B-0258, Q-B-0260.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m` and `rewrite/Tests/Workspace/t_DockAdoption.m` (start-up rescans follow the schedule; stale results and redundant launch notices are dropped).
 - **S-PLAT-506** Process exit is noticed by the kernel where it can tell (a
   process descriptor on Linux, exit notes on the BSDs) with a polling fallback;
   the handler runs once, on the main thread, never after being cancelled, and a
-  second watch of one process replaces the first.  Cards: Q-B-0045.  Test:
-  missing (white-box `Tests/Dock/t_GWProcessWatch.m`).
+  second watch of one process replaces the first.  Cards: Q-B-0045.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m`.
 - **S-PLAT-507** The process table is read per system through one adapter:
   OpenBSD has no executable-path query (it is the first word of the
   arguments, whose vector is pointer-relocated); FreeBSD and OpenBSD order the
   name fields differently; environments are NUL-separated on Linux, FreeBSD
   and NetBSD; a missing process is success with no record; size retries stop at
   4 MB and early when the kernel asks for less than the buffer; Windows
-  assumes one session.  Cards: Q-B-0053.  Test: missing (white-box
-  `Tests/Workspace/t_GWProcessOwnership.m`).
+  assumes one session.  Cards: Q-B-0053.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m`.
 - **S-PLAT-508** Non-GNUstep applications (which never make a bus connection)
   get their running dot from the process watch and the window scan, not
   from per-application fallback timers.  While a tile launched from the
@@ -1395,8 +1335,7 @@ shape.
   table only, with the same exclusion list of pseudo file systems as the rest
   of the application, and tracks mounts itself, since some FUSE mounts
   (network volumes) are not in the workspace's list.  Cards: Q-B-0061,
-  Q-B-0120, Q-B-0217, Q-B-0222, Q-C-0161, Q-C-0163, Q-C-0068, Q-A-0268.  Test:
-  missing (white-box `Tests/Workspace/t_VolumeManagerMountDetection.m`).
+  Q-B-0120, Q-B-0217, Q-B-0222, Q-C-0161, Q-C-0163, Q-C-0068, Q-A-0268.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-PLAT-602** Where volumes live: removable and user-mounted volumes appear
   under `/media`, `/Volumes`, the per-user run media folder and the per-user
   media folder, in that priority.  A disk's kind is read from its device name
@@ -1404,8 +1343,7 @@ shape.
   and svnd are where images attach on the BSDs).  A disk image mounted by a
   FUSE program is a disc wherever it is mounted, also when it was mounted
   before the application started; network shares FUSE places under the volumes
-  folder are not images.  Cards: Q-B-0108, Q-A-0267, Q-A-0284.  Test: missing
-  (white-box `Tests/FSNode/t_FSNMountTable.m`).
+  folder are not images.  Cards: Q-B-0108, Q-A-0267, Q-A-0284.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-PLAT-603** The mount that owns a path is the deepest mount point that is
   a directory prefix of it, from one read of the table.  Type detection uses
   the system's own: a name on the BSDs, a number on Linux, and the Linux
@@ -1413,7 +1351,7 @@ shape.
   layout is filed is taken from the file system itself (its volume identifier),
   not from the device-based id, which changes on every insert, otherwise the
   layout is never found again.  Cards: Q-C-0162, Q-C-0164, Q-C-0165,
-  Q-C-0166.  Test: missing (white-box `Tests/FileViewer/t_GWVolumeID.m`).
+  Q-C-0166.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-PLAT-604** Mount watching.  The watcher blocks in the kernel for a
   change and never runs a status call per mount on a timer (one hung helper
   once froze every Workspace).  On Linux it waits on the mount table's poll
@@ -1427,8 +1365,7 @@ shape.
   modal panels, so a disk plugged in while an alert is open still gets its
   icon.  The helper keeps its session across a restart of the arbitration
   daemon, or the application would silently stop hearing of disks.  Cards:
-  Q-B-0214, Q-B-0215, Q-B-0216, Q-A-0327.  Test: missing (white-box
-  `Tests/Desktop/t_GWMountWatchStateDiff.m`).
+  Q-B-0214, Q-B-0215, Q-B-0216, Q-A-0327.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-PLAT-605** The Disk Arbitration shape (names as documented):
   `DASessionCreate`, scheduling on a run loop (not on a dispatch queue,
   PLAN section 7), `DADiskCreateFromBSDName`, `DADiskCreateFromVolumePath`,
@@ -1455,8 +1392,7 @@ shape.
   the call fails, the user is asked, and only after they agree is it forced,
   since forcing drops what open files still hold.  A lazy unmount is never
   used, since it hides a volume that is still in use while the medium could
-  be pulled.  Cards: Q-B-0117, Q-B-0118.  Test: missing (white-box
-  `Tests/Workspace/t_GWUnmountForce.m`).
+  be pulled.  Cards: Q-B-0117, Q-B-0118.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-PLAT-607** Eject unmounts every volume on the whole disk first (the
   medium is powered off as a whole), then ejects.  A disk that refuses the
   eject itself after all its volumes are unmounted (most USB sticks have no
@@ -1475,8 +1411,7 @@ shape.
   that shows the path or a folder inside it, not only a viewer whose base is
   the volume (browsing viewers start at the root and navigate), and rebuilds
   the sidebar through the change notice.  Cards: Q-B-0106, Q-B-0213,
-  Q-B-0218, Q-B-0219, Q-B-0221, Q-C-0146.  Test: missing (white-box
-  `Tests/Desktop/t_GWVolumeRemovalTracker.m`).
+  Q-B-0218, Q-B-0219, Q-B-0221, Q-C-0146.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-PLAT-609** Disk images.  Attaching an image can take ten seconds, so it
   runs on a background thread and the result (mount point or none) is handed
   to the main thread after a half-second settle; a failure alert is shown
@@ -1508,8 +1443,7 @@ shape.
   escaping unusual bytes as `\x` and two hex digits); they are read again only
   when the mount table changes; OpenBSD has no label directory.  The
   application shows the label as the disk's name everywhere (desktop, sidebar,
-  Info, path bar).  Cards: Q-B-0119.  Test: missing (white-box
-  `Tests/Workspace/t_GWVolumeNaming.m`).
+  Info, path bar).  Cards: Q-B-0119.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-PLAT-611** Renaming a disk.  It is offered only where the label can
   also be read back without privilege (Linux label links, FreeBSD GEOM
   labels), since a rename that cannot be checked would fail silently.  The
@@ -1531,10 +1465,10 @@ shape.
   and runs the program with execve and a fixed environment.  After a rename
   the application announces it; the desktop shows the new name at once and
   Info windows of the disk read it again (S-INSP-301).  Cards: Q-B-0119, Q-A-0321 to
-  Q-A-0325.  Test: missing (white-box `Tests/Workspace/t_GWVolumeNaming.m`).
+  Q-A-0325.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` and `rewrite/Tests/Workspace/t_VolumeLabelHelper.m`.
 - **S-PLAT-612** Volume checks that may touch a hung mount run off the main
   thread; what they find is handed back to the main thread.  Cards:
-  Q-B-0212.  Test: missing (white-box `Tests/Desktop/t_GWVolumeIDMountTable.m`).
+  Q-B-0212.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 
 ## 3.8 Services (7xx)
 
@@ -1564,7 +1498,7 @@ shape.
   Q-B-0024.  Test: Shell/t_Services.m (replies arrive within 4 s).
 - **S-PLAT-703** Startup notification.  The startup id passed to the three
   methods is accepted and ignored (section 4.2).  Cards: Q-B-0026.
-  Test: missing.
+  Test: unit `rewrite/Tests/Platform/t_Services.m`.
 - **S-PLAT-704** Distributed Objects services of the application, under the
   connection name `Workspace`: opening files for other programs (the
   `wopen` command uses it), showing an external selection (S-INSP-304) and
@@ -1600,8 +1534,7 @@ shape.
   the launched application, else of the bundle, else of the process).  Progress
   and badge of a client that dies are cleared, so no stuck indicator stays on
   the Dock.  Connections are served in the modal modes too.  Cards: Q-B-0105,
-  Q-B-0180, Q-B-0182, Q-B-0183, Q-B-0185, Q-B-0084.  Test: missing (white-box
-  `Tests/Dock/t_DockServiceConnection.m`).
+  Q-B-0180, Q-B-0182, Q-B-0183, Q-B-0185, Q-B-0084.  Test: unit `rewrite/Tests/Platform/t_DockIcon.m`.
 - **S-PLAT-706** The same Dock service is offered on the session bus as
   `com.canonical.Unity.LauncherEntry` at `/com/canonical/unity/launcherentry`,
   so applications that already speak that launcher interface show badges and
@@ -1645,11 +1578,10 @@ shape.
     themselves, since a cursor cannot be read back to draw on.
   - Volume unmount of FUSE and image mounts reports "no such process".
   Cards: Q-B-0036, Q-B-0050, Q-B-0259, Q-C-0156, Q-C-0137, Q-A-0137,
-  Q-A-0117, Q-A-0095, Q-A-0070, Q-A-0155.  Test: missing (needs a Windows
-  build or a compile switch that selects the stubs on Linux).
+  Q-A-0117, Q-A-0095, Q-A-0070, Q-A-0155.  Test: unit `rewrite/Tests/Platform/t_Stubs.m`.
 - **S-PLAT-802** A stub never raises and never blocks.  The interface of a
   stub is identical to the real module's, so no caller is conditional on the
-  system.  Cards: none.  Test: missing.
+  system.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Stubs.m`.
 
 ## 3.10 Platform design notes
 
@@ -1772,8 +1704,7 @@ resolution, 2xx the commands.
 - **S-ALIAS-001** A file is an alias only when its Finder information says
   so (the alias flag, from the extended attribute or the `._` sidecar) and
   it is a regular file.  A data fork that looks like a record does not make
-  a file an alias.  Cards: Q-A-0135.  Test: missing (white-box
-  `rewrite/Tests/Core/t_Alias.m`).
+  a file an alias.  Cards: Q-A-0135.  Test: unit `rewrite/Tests/Core/t_Alias.m`.
 - **S-ALIAS-002** An alias is written as metadata: an empty data fork, the
   Finder information as the extended attribute `com.apple.FinderInfo` and
   the resource fork as `com.apple.ResourceFork` (under `user.` on Linux, in
@@ -1835,11 +1766,10 @@ resolution, 2xx the commands.
   each, never below `/`, never across a mount point, and at most 10000
   entries in all; a match has the same id and the same kind (folder or
   not).  Without an id nothing is guessed and the alias is unresolved.
-  Cards: Q-A-0133, Q-A-0134.  Test: missing (white-box).
+  Cards: Q-A-0133, Q-A-0134.  Test: unit `rewrite/Tests/Core/t_Alias.m` and `rewrite/Tests/Core/t_AliasSearch.m`.
 - **S-ALIAS-102** The original of a symbolic link is its target, a
   relative target taken from the link's folder.  For aliases and links
-  alike the original exists or there is none.  Cards: Q-A-0136.  Test:
-  missing (white-box).
+  alike the original exists or there is none.  Cards: Q-A-0136.  Test: unit `rewrite/Tests/Core/t_Alias.m`.
 
 ## 5.3 Commands (2xx)
 
@@ -1857,30 +1787,29 @@ resolution, 2xx the commands.
   Items/t_Alias.m.
 - **S-ALIAS-202** Make Alias is undoable: "Undo Make Alias of "x"" moves
   the aliases to the Trash (S-OPS-504) and Redo makes them again under the
-  same names when those are free.  Cards: Q-A-0138.  Test: missing
-  (white-box `rewrite/Tests/Core/t_Alias.m`).
+  same names when those are free.  Cards: Q-A-0138.  Test: unit `rewrite/Tests/Core/t_Alias.m`.
 - **S-ALIAS-203** A drop with Command and Option makes aliases of the
   dragged items in the destination folder, through the same operation;
   Command alone keeps making symbolic links (S-CORE-088).  Cards: none.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 - **S-ALIAS-204** Opening an alias opens its original: a folder as a
   folder (in place in a browsing window, in a window of its own from a
   spatial one), anything else as the item itself would be opened.  An
   alias without an original shows the alert "The alias "x" could not be
   opened, because the original item cannot be found." and nothing else
-  happens.  Cards: none.  Test: missing.
+  happens.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_AliasCommands.m`.
 - **S-ALIAS-205** File > Show Original (Command-R), also in the context
   menu, is enabled for exactly one selected alias or symbolic link, also
   when its original is gone, so the command can say so.  It shows the
   original selected in a window of its folder (the folder's own window, or
   the browsing window itself; an original in the Desktop folder is selected
   on the desktop); without an original it shows the alert "The
-  original of "x" could not be found.".  Cards: Q-A-0136.  Test: missing.
+  original of "x" could not be found.".  Cards: Q-A-0136.  Test: unit `rewrite/Tests/Workspace/t_AliasCommands.m` and `rewrite/Tests/Core/t_Alias.m`.
 - **S-ALIAS-206** The icon of an alias or a symbolic link is the icon its
   name and kind would have, with a small curved arrow on its lower left
   corner.  The Info window shows Kind "Alias" and the Original row
   (S-INSP-102): the resolved path of an alias, empty when it has none.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_Alias.m`.
 
 ## 5.4 Cards covered and left out
 

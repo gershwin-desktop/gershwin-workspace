@@ -74,8 +74,7 @@ it finds the bundles, starts each once, and hands them the selection.
 
 - **S-EXT-010** A bundle that does not load, names no class adopting the
   protocol, or raises while it starts is left out and logged; the other
-  bundles load all the same.  Cards: none.  Test: missing (loading a
-  broken bundle needs a built one).
+  bundles load all the same.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionsManager.m` (a bundle that does not load; the other branches need a built bundle).
 - **S-EXT-011** Every call into an extension is made on the main thread
   and wrapped so that an exception stays inside it.  An extension adds its
   menu items to a menu of its own; they reach the context menu only when
@@ -83,8 +82,7 @@ it finds the bundles, starts each once, and hands them the selection.
   half of its items behind.  A badge call that raises draws no badge.
   Cards: none.  Test: white-box `rewrite/Tests/Workspace/t_Extensions.m`.
 - **S-EXT-012** An extension that raised three times is not called again
-  until the next start, and this is logged once.  Cards: none.  Test:
-  missing.
+  until the next start, and this is logged once.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionsManager.m`.
 - **S-EXT-013** What isolation cannot catch is the extension's duty: it
   never blocks the main thread (tools, files beyond a few attributes and
   servers are used on a thread or a task of its own, with their output
@@ -116,7 +114,7 @@ it finds the bundles, starts each once, and hands them the selection.
   none.  Test: missing (seen on screen).
 - **S-EXT-027** When an extension says its badges changed, every icon view
   is drawn again once, however many changes came in one pass.  Cards:
-  none.  Test: missing.
+  none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionsManager.m`.
 - **S-EXT-028** The protocol header is installed with the extensions as
   `<WorkspaceNext/GWExtension.h>` in the System headers, so an extension
   can be built outside this tree; in the tree it is built against

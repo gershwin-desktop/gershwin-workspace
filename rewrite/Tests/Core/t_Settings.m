@@ -146,6 +146,9 @@ int main(void)
     settings.defaultSortKey = GWSortByDateModified;
     PASS([[recorder.notices lastObject][GWSettingsGroupKey] isEqual:GWSettingsGroupSorting],
          "the sort group")
+    PASS([[recorder.notices[1] objectForKey:GWSettingsGroupKey] isEqual:GWSettingsGroupHiddenFiles] &&
+             [[recorder.notices[2] objectForKey:GWSettingsGroupKey] isEqual:GWSettingsGroupViews],
+         "S-CORE-104 each notice names the group that changed, so other groups do no work")
     [defaults setBool:NO forKey:@"GSFileBrowserHideDotFiles"];
     PASS([recorder.notices count] == 4 && !settings.hideDotFiles,
          "writes by other tools are read, with no notice of ours")

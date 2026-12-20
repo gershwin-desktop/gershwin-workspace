@@ -170,6 +170,83 @@ int main(void)
          "S-VIEW-060 a name wider than the grid takes every column, one per row")
     END_SET("grid and bands")
 
+    START_SET("S-VIEW-052 name terms, S-VIEW-056 one entry point, S-VIEW-062 placing a row")
+    PASS(GWLogicalRoleOfName(@"Setup.EXE", NO) == GWLogicalRoleMainArtifact,
+         "S-VIEW-052 the extension is compared in lower case")
+    PASS(GWLogicalRoleOfName(@".app", NO) == GWLogicalRoleInfrastructure,
+         "S-VIEW-052 a name whose only dot is its first has no extension")
+    PASS(GWLogicalRoleOfName(@"SRC", YES) == GWLogicalRoleSource,
+         "S-VIEW-052 a folder name is compared in lower case")
+    PASS(GWLogicalRoleOfName(@"README", NO) == GWLogicalRoleEntryPoint &&
+             GWLogicalRoleOfName(@"readme.final.txt", NO) == GWLogicalRoleEntryPoint,
+         "S-VIEW-052 the stem is the name without its last extension")
+    GWLogicalNameWidth narrow = ^CGFloat(NSString *name) {
+      return 10;
+    };
+    NSSet *none = [NSSet set];
+    GWLogicalArrangement *r = [[GWLogicalArrangement alloc] initWithNames:@[ @"README.txt", @"README" ]
+                                                                  folders:none
+                                                            inFolderNamed:@"x"
+                                                                 iconSize:48
+                                                                    width:500
+                                                                nameWidth:narrow];
+    PASS_EQUAL(r.entryPoint, @"README", "S-VIEW-056 no extension (0.9) beats txt (0.8)")
+    r = [[GWLogicalArrangement alloc] initWithNames:@[ @"README.de", @"index.html" ]
+                                            folders:none
+                                      inFolderNamed:@"x"
+                                           iconSize:48
+                                              width:500
+                                          nameWidth:narrow];
+    PASS_EQUAL(r.entryPoint, @"index.html", "S-VIEW-056 readme.de ranks 0.0, index 0.7")
+    r = [[GWLogicalArrangement alloc] initWithNames:@[ @"about.html", @"start.html" ]
+                                            folders:none
+                                      inFolderNamed:@"x"
+                                           iconSize:48
+                                              width:500
+                                          nameWidth:narrow];
+    PASS_EQUAL(r.entryPoint, @"start.html", "S-VIEW-056 start 0.7 beats about 0.5")
+    r = [[GWLogicalArrangement alloc] initWithNames:@[ @"readme.md", @"README.md" ]
+                                            folders:none
+                                      inFolderNamed:@"x"
+                                           iconSize:48
+                                              width:500
+                                          nameWidth:narrow];
+    PASS_EQUAL(r.entryPoint, @"README.md", "S-VIEW-056 ties go to the name that sorts first by character code")
+    r = [[GWLogicalArrangement alloc] initWithNames:@[ @"README.md", @"README.txt" ]
+                                            folders:none
+                                      inFolderNamed:@"x"
+                                           iconSize:48
+                                              width:500
+                                          nameWidth:narrow];
+    PASS(At(r, @"README.md", 250, 52) && At(r, @"README.txt", 250, 204),
+         "S-VIEW-056 the other entry point becomes documentation, below the empty row")
+    r = [[GWLogicalArrangement alloc] initWithNames:@[ @"a.dat", @"b.dat", @"c.dat" ]
+                                            folders:none
+                                      inFolderNamed:@"x"
+                                           iconSize:48
+                                              width:500
+                                          nameWidth:narrow];
+    PASS(At(r, @"a.dat", 158, 52) && At(r, @"b.dat", 250, 52) && At(r, @"c.dat", 342, 52),
+         "S-VIEW-062 an odd row takes adjacent columns around the center one")
+    r = [[GWLogicalArrangement alloc] initWithNames:@[ @"a.dat", @"b.dat", @"c.dat", @"d.dat" ]
+                                            folders:none
+                                      inFolderNamed:@"x"
+                                           iconSize:48
+                                              width:500
+                                          nameWidth:narrow];
+    PASS(At(r, @"a.dat", 66, 52) && At(r, @"b.dat", 158, 52) && At(r, @"c.dat", 342, 52) &&
+             At(r, @"d.dat", 434, 52),
+         "S-VIEW-062 an even row leaves the center column empty")
+    r = [[GWLogicalArrangement alloc] initWithNames:@[ @"a.dat", @"b.dat", @"c.dat", @"d.dat", @"e.dat", @"f.dat" ]
+                                            folders:none
+                                      inFolderNamed:@"x"
+                                           iconSize:48
+                                              width:500
+                                          nameWidth:narrow];
+    PASS(At(r, @"e.dat", 434, 52) && At(r, @"f.dat", 250, 128),
+         "S-VIEW-061 a row takes items while (items + 1) times its span fits the columns")
+    END_SET("S-VIEW-052 name terms, S-VIEW-056 one entry point, S-VIEW-062 placing a row")
+
     START_SET("source checkouts")
     NSString *root = MakeTempFolder();
     PASS(![GWLogicalArrangement isSourceCheckout:root], "a plain folder is no checkout")

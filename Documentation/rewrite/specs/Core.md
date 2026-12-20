@@ -41,28 +41,28 @@ and lay out; they never read the folder themselves.
 **S-CORE-001** There is at most one model per folder path at a time.  Two
 windows (or a window and the desktop) showing the same folder always list the
 same items in the same order and receive the same changes.
-Cards: Q-A-0288, Q-B-0018.  Test: missing.
+Cards: Q-A-0288, Q-B-0018.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 **S-CORE-002** The order of a folder is a property of the folder, stored in the
 folder's own view record, not of a window.  Changing it in one window changes it
 in every window and in the folder's Info window.
-Cards: Q-A-0288.  Test: missing.
+Cards: Q-A-0288.  Test: unit `rewrite/Tests/Core/t_ItemOrderQuirks.m`.
 
 **S-CORE-003** A snapshot is built from one pass over the directory.  Each entry
 carries its name, its coarse kind (folder, plain file, symbolic link, other),
 and its device and inode numbers, all taken from that pass.  Building the
 snapshot must not examine each entry separately.
-Cards: Q-A-0187, Q-A-0236.  Test: missing (performance rule; see 1.7).
+Cards: Q-A-0187, Q-A-0236.  Test: unit `rewrite/Tests/Core/t_CoreRules.m`.
 
 **S-CORE-004** Size, modification and creation dates, owner and the like are
 read once per item, and only when a sort order or visible column needs them.
 They are never read twice per comparison during a sort.
-Cards: Q-A-0236, Q-A-0272.  Test: missing.
+Cards: Q-A-0236, Q-A-0272.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 **S-CORE-005** The entries "." and ".." are never listed.  An entry whose name
 cannot be decoded in the file system's encoding (for example an old
 single-byte name) is left out, because no string leads back to the file.
-Cards: Q-A-0187 (snapshot rules).  Test: missing.
+Cards: Q-A-0187 (snapshot rules).  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 ### 1.2 Hidden files and filtering
 
@@ -72,38 +72,38 @@ legacy sort-order file of the old application, companion files whose names
 start with "._", the folder that archive tools add to hold such companions, and
 the file named "Icon" followed by a carriage return that holds a folder's custom
 icon.
-Cards: Q-A-0181, Q-A-0283.  Test: missing.
+Cards: Q-A-0181, Q-A-0283.  Test: unit `rewrite/Tests/Core/t_Hidden.m`.
 
 **S-CORE-007** A change batch made up only of names from S-CORE-006 produces no
 diff and no redraw.  Saving a folder's store must not make windows flicker.
-Cards: Q-A-0181.  Test: missing.
+Cards: Q-A-0181.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 **S-CORE-008** When the setting `GSFileBrowserHideDotFiles` is on, every name
 starting with a dot is hidden, and so is every item the Finder metadata marks
 invisible.  When it is off (the default) both kinds are shown.
-Cards: Q-A-0283 (the custom icon file stays hidden even when off).  Test: missing.
+Cards: Q-A-0283 (the custom icon file stays hidden even when off).  Test: unit `rewrite/Tests/Core/t_Hidden.m`.
 
 **S-CORE-009** Names listed one per line in a file called `.hidden` in the
 folder are hidden in that folder, whatever the dot-file setting.
-Cards: none (behaviour read from the old code and kept).  Test: missing.
+Cards: none (behaviour read from the old code and kept).  Test: unit `rewrite/Tests/Core/t_Hidden.m`.
 
 **S-CORE-010** Paths in the user's hidden-path list (`hiddendirs`) are hidden
 wherever they appear, whatever the dot-file setting.
-Cards: none.  Test: missing.
+Cards: none.  Test: unit `rewrite/Tests/Core/t_Hidden.m`.
 
 **S-CORE-011** Turning the dot-file setting on or off, or editing the hidden-path
 list, re-filters every open model.  The affected items appear or disappear as an
 ordinary insert or remove batch; open windows keep their position and selection
 where the selected items remain.  The change is driven by the setting, so the
 View menu command and the distributed notice (section 3) behave the same.
-Cards: Q-C-0237 (typed settings notices).  Test: missing.
+Cards: Q-C-0237 (typed settings notices).  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 Note: the old application only reads the key at launch and its menu command is
 a stub that says "not implemented".  The new behaviour is the rule above.
 
 **S-CORE-012** A selected item that becomes hidden is dropped from the selection
 at the same time it leaves the model.  Hidden items cannot be reached by
 type-ahead or the arrow keys.
-Cards: Q-A-0186.  Test: missing.
+Cards: Q-A-0186.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 
 ### 1.3 Sorting and arranging
 
@@ -126,7 +126,7 @@ c.zip, d.txt, dir, e.dat); Misc/t_Navigation.m for the numeric and accent cases
 **S-CORE-015** Name order uses the name as displayed: an application bundle is
 sorted without its ".app" suffix.  The displayed name depends on the extension
 display setting (section 3).
-Cards: Q-A-0275.  Test: missing.
+Cards: Q-A-0275.  Test: unit `rewrite/Tests/Core/t_ItemOrderQuirks.m`.
 
 **S-CORE-016** Date orders put the newest item first.
 Cards: Q-A-0139.  Test: Items/t_FolderModel.m.
@@ -152,7 +152,7 @@ after unlabelled).
 **S-CORE-020** Items with equal sort values are ordered by name, whichever
 direction the order runs.  Reversing a list column reverses the primary key
 only.
-Cards: Q-A-0252.  Test: missing.
+Cards: Q-A-0252.  Test: unit `rewrite/Tests/Core/t_ItemOrderQuirks.m`.
 
 **S-CORE-021** A list remembers a sort direction per column: leaving a column and
 coming back restores the direction it last had.  A click on a column header
@@ -219,7 +219,7 @@ Cards: Q-A-0234.  Test: Workspace/t_LabelDot.m (pixel test).
 
 **S-CORE-030** A name-locked item cannot be renamed in place.  The flag is the
 Finder's name-locked bit; it is independent of the lock used by file operations.
-Cards: Q-A-0271.  Test: missing.
+Cards: Q-A-0271.  Test: unit `rewrite/Tests/Core/t_ItemOrderQuirks.m`.
 
 **S-CORE-031** Cut state belongs to the model.  After Cut, the cut items are
 reported as changed in every model that lists them, and every presentation
@@ -238,7 +238,7 @@ Cards: Q-A-0226, Q-A-0233.  Test: Core/t_CollectionRules.m (dates; sizes S-VIEW-
 **S-CORE-033** A disk is named by its file system label, the root file system is
 "System Disk", and a rename of a disk changes the label and reports the new name
 to every observer.
-Cards: Q-A-0273, Q-A-0286.  Test: missing.
+Cards: Q-A-0273, Q-A-0286.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 
 ### 1.5 Change watching and the diffs it publishes
 
@@ -246,14 +246,14 @@ Cards: Q-A-0273, Q-A-0286.  Test: missing.
 however many views show it, and releases the watch when the last observer
 leaves.
 
-Cards: Q-A-0317 context.  Test: missing.
+Cards: Q-A-0317 context.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 **S-CORE-035** A change is published as one batch: the inserted items, the
 removed items, the changed items, and for renames the pairing of old and new
 identity.  A batch reaches every observer before any observer acts on selection,
 and observers redraw once per batch.  A burst of file operations in the folder
 results in few batches, not one per file.
-Cards: Q-B-0017, Q-B-0211, Q-A-0200.  Test: missing.
+Cards: Q-B-0017, Q-B-0211, Q-A-0200.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 **S-CORE-036** Changes to extended attributes (labels, tags, comments) count as
 changes of the item even when neither content nor modification time changes.
@@ -284,19 +284,19 @@ for the visible effect in S-CORE-043.
 (without names) is handled by comparing listings, so the published batch has the
 same shape as from the other backends.  Behaviour at the model does not depend on
 the operating system.
-Cards: Q-A-0317, Q-A-0314.  Test: missing.
+Cards: Q-A-0317, Q-A-0314.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 **S-CORE-041** A selected item survives a reload or a rename.  It is identified
 by device and inode (a symbolic link is not followed); where inodes are not
 available the name decides.  The identities of the old path are recorded before
 the rename is applied, since afterwards nothing can examine the old path.
-Cards: Q-A-0186, Q-A-0201.  Test: missing.
+Cards: Q-A-0186, Q-A-0201.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 **S-CORE-042** When a drop or paste brings new items into a folder, the model
 learns about them from the watcher, not from the drop.  The positions the user
 wanted are remembered at drop time and applied when the items appear, so icons
 land where they were dropped.
-Cards: Q-A-0178.  Test: missing (needs a drop at a point in WTP).
+Cards: Q-A-0178.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 ### 1.6 When the folder or an ancestor vanishes
 
@@ -320,7 +320,7 @@ the in-window half needs `-openFolder:inWindow:` (see Misc/WTP-NEEDS.md).
 with it.  The same announcement and the same results apply.  The model learns of
 it from the loss of the folder's own watch or from the ancestor's removal event,
 whichever comes first.
-Cards: Q-A-0153, Q-A-0312.  Test: missing.
+Cards: Q-A-0153, Q-A-0312.  Test: unit `rewrite/Tests/Core/t_CoreRules.m`.
 
 **S-CORE-046** A selected item that no longer exists is dropped from the
 selection with its row.  A pending rename of it is cancelled.
@@ -333,7 +333,7 @@ directory once.  The window is usable (scrolling, typing) while decoration and
 thumbnails are still being read.  An asynchronous load carries a generation
 number, and a result from an older generation (for example after a quick
 re-open or a reload) is discarded.
-Cards: Q-C-0062, Q-A-0187, Q-A-0236.  Test: missing.
+Cards: Q-C-0062, Q-A-0187, Q-A-0236.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 **S-CORE-111** When a file operation ends, the models of the folders it
 touched list them again at once instead of waiting for the change service,
@@ -343,9 +343,7 @@ which can report late under load.  Cards: Q-B-0094.  Test: unit
 **S-CORE-048** Finding an item's position (for selection, diffs and drawing) takes
 constant time, not a search.  Selecting thousands of items, or sorting them, does
 not turn quadratic.
-Cards: Q-A-0188, Q-A-0239.  Test: missing (a scale test is described in
-Tests/FSNodeSelection/t_FSNSelectionScale.m for the old code; the contract test
-should use thousands of fixture files).
+Cards: Q-A-0188, Q-A-0239.  Test: unit `rewrite/Tests/Core/t_FolderModel.m`.
 
 **S-CORE-049** Option-click expansion of a list tree expands at most 1000 rows,
 so a huge tree cannot freeze the list (detail in S-VIEW-124).
@@ -354,7 +352,7 @@ Cards: Q-A-0253.  Test: Viewers/t_ListView.m, unit
 
 **S-CORE-050** Showing, sorting or selecting in a large folder does not draw the
 name of an item twice or compute a display name more than once per sort.
-Cards: Q-A-0272, Q-A-0222.  Test: missing.
+Cards: Q-A-0272, Q-A-0222.  Test: unit `rewrite/Tests/Core/t_CoreRules.m`.
 
 ### 1.8 Source cards and design notes (FolderModel)
 
@@ -449,7 +447,7 @@ Cards: Q-A-0191, Q-A-0195.  Test: missing.
 keeps the whole selection so it can be dragged.  In a list or column view, if the
 button comes up without a drag, the selection then shrinks to that item; in an
 icon view it does not.
-Cards: Q-A-0191.  Test: missing.
+Cards: Q-A-0191.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-061** A click-drag on empty space draws a band.  Without modifiers the
 band replaces the selection; with Shift or Command held in an icon view it toggles
@@ -458,14 +456,14 @@ The band follows the newest pointer position only (the display server delivers
 motion faster than it can be drawn) but always applies the final position, even
 if the button came up first.  After the band, the next arrow key starts from the
 last selected item.
-Cards: Q-A-0194.  Test: missing.
+Cards: Q-A-0194.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-062** A right-click or Control-click on an unselected item makes it the
 selection and opens a menu about it; on a selected item it keeps the selection and
 the menu covers the whole selection.  A right-click on empty space opens the folder
 menu.  A one-button mouse uses Control-click.  A right-click on a row of an
 unselected row in a list selects that row before the menu is built.
-Cards: Q-A-0195, Q-C-0109.  Test: missing (Viewers/WTP-NEEDS.md).
+Cards: Q-A-0195, Q-C-0109.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-063** A second press following a click within the double-click interval
 is the second click of a double click: it may start a drag as usual, and the item
@@ -487,24 +485,24 @@ line with the current one (overlapping in the other axis) count first; icons
 placed by hand that are not lined up still count if they lie within 45 degrees of
 the arrow, after every lined-up one, and the more off course the farther.  Moving
 never wraps from the end of a row to the next row.
-Cards: Q-A-0193.  Test: missing (unit-level geometry test is a candidate).
+Cards: Q-A-0193.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`.
 
 **S-CORE-066** With nothing selected the first arrow key selects the top-left item
 in an icon view, whichever arrow it is; in a list or column the Down arrow selects
 the first row and the Up arrow the last.  At the edge a plain arrow key collapses a
 multiple selection onto the cursor item and otherwise does nothing.
-Cards: Q-A-0191, Q-A-0193.  Test: missing.
+Cards: Q-A-0191, Q-A-0193.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-067** Shift plus an arrow extends the selection.  In an icon view it adds
 the item moved to; in a list it moves the end of a range anchored at the anchor
 item, so moving back gives rows up again.
-Cards: Q-A-0191.  Test: missing.
+Cards: Q-A-0191.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-068** Tab selects the next item and Shift-Tab the previous one in name
 order (the order views sort by name in), stopping at the ends.  Tab never leaves the
 item view for a sidebar or toolbar.  Command or Control with Tab stay with the
 window.
-Cards: Q-A-0191.  Test: missing.
+Cards: Q-A-0191.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-069** Page Up, Page Down, Home and End scroll the view and do not change
 the selection.  They also end a name edit in progress first.
@@ -512,7 +510,7 @@ Cards: Q-A-0225.  Test: Misc/t_Navigation.m (selection stays, view scrolls).
 
 **S-CORE-070** Return (and Enter) on exactly one selected item with no modifiers
 starts renaming it.  Opening is Command-O or Command-Down.
-Cards: Q-A-0198.  Test: missing.
+Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-071** Select All is Command-A and works from the keyboard even when the
 item view has not been clicked.
@@ -531,7 +529,7 @@ matching item and only it).
 follow the typed text in name order is selected, or the last item if none follows.
 A space typed as the first character of a run is not text (it is left to Look
 Inside).
-Cards: Q-A-0192.  Test: missing.
+Cards: Q-A-0192.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`.
 
 **S-CORE-074** Typing reaches the item view of a folder window whichever part has
 focus (a window just opened, or after a click in the sidebar), except combinations
@@ -653,9 +651,8 @@ unit `rewrite/Tests/Workspace/t_GroupMove.m` (the edges).
 - Items dragged out of the Trash are put back (a move to where they came from); with
   no source folder the drop is a plain operation.
 - A link dragged to become a location file is always a copy whatever the keys.
-Cards: Q-A-0144, Q-A-0145, Q-A-0146, Q-A-0156.  Test: missing (needs a drag in
-WTP).  Unit-level cases are in the old tests of the drop rules and should be
-rewritten as contract tests.
+Cards: Q-A-0144, Q-A-0145, Q-A-0146, Q-A-0156.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m` (the answer for each
+key and place; the drag itself needs WTP).
 
 **S-CORE-089** The answer is settled when the drag enters a place and kept until it
 leaves; held keys may change the operation while the offer stays.  Each view behind
@@ -679,8 +676,7 @@ a location file named after the URL without its scheme and slashes; for an ftp
 location the name uses the protocol.  Location files are property lists written in
 the Finder's form with a classic fork and Finder Info, so older Finders show them.
 A relative URL is refused, and a name never contains a path separator.
-Cards: Q-A-0263, Q-A-0264, Q-A-0265.  Test: missing (Misc/WTP-NEEDS.md: drop
-text or URL).
+Cards: Q-A-0263, Q-A-0264, Q-A-0265.  Test: unit `rewrite/Tests/Core/t_LocationFile.m`.
 
 ### 2.8 Spring-loading
 
@@ -689,7 +685,7 @@ delay of 0.5 seconds (`SpringLoadedFoldersDelay`, valid range 0.1 to 2.0, values
 outside are clamped).  When the pointer rests on a folder during a drag for the
 delay, the folder flashes twice (steps of 0.06 s, four steps) and then opens.  A
 step is longer than the 30 ms between drag updates so no half of the flash is lost.
-Cards: Q-A-0306.  Test: missing (Items/WTP-NEEDS.md: hover during a drag).
+Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m`.
 
 **S-CORE-094** Only a readable, searchable folder that is not a package qualifies,
 and not one that is itself dragged or lies inside a dragged item (nothing could be
@@ -775,7 +771,7 @@ a label broke them; generated panels remove both causes).
 object never writes a default value back just because it read it, with the one
 exception that the application records its own process name under
 `GSWorkspaceApplication` at launch.
-Cards: Q-C-0237.  Test: missing.
+Cards: Q-C-0237.  Test: unit `rewrite/Tests/Core/t_Settings.m`.
 
 **S-CORE-102** Settings written by other tools while the application runs are
 picked up (the defaults domain file is `org.gnustep.Workspace` under the user's
@@ -795,7 +791,7 @@ Cards: Q-B-0208.  Test: missing.
 key.  A view that does not show that group does no work.  Changes of unrelated
 keys (window geometry saves, viewer state written on open and close) cause no
 relabelling or redraw of any item view.
-Cards: Q-C-0237 (design-away).  Test: missing.
+Cards: Q-C-0237 (design-away).  Test: unit `rewrite/Tests/Core/t_Settings.m`.
 
 **S-CORE-105** A panel listening to settings (for example the Dock panel) updates
 while open when the setting changes elsewhere, whether by another panel, the menu,
@@ -804,7 +800,7 @@ Cards: Q-C-0237.  Test: missing (Shell/WTP-NEEDS.md).
 
 **S-CORE-106** The extension display mode (`GSFilenameExtensionDisplayMode`) is
 read on each use, not cached.  A change makes every shown name relabel, once.
-Cards: Q-A-0275, Q-C-0237.  Test: missing.
+Cards: Q-A-0275, Q-C-0237.  Test: unit `rewrite/Tests/Core/t_Settings.m`.
 
 **S-CORE-107** Invalid values are corrected on read, not written back: an unknown
 extension display mode reads as 1; a history limit under 4 reads as 20; a spring

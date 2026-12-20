@@ -1,0 +1,13 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* What the icon view's test reads of its stand-ins (IconLayoutStubs.m). */
+
+#import <Foundation/Foundation.h>
+
+/* How many times the view asked for an item's own thumbnail. */
+extern NSUInteger GWStubThumbnailRequests;
+/* The labels set through the operations layer: {name, label number}. */
+NSMutableArray *GWStubLabelRequests(void);

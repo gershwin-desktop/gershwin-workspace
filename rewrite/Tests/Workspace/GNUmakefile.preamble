@@ -65,3 +65,79 @@ t_RunCompletion_OBJC_FILES += ../../Workspace/GWRunCompletion.m
 # application.
 t_LabelDot_OBJC_FILES += ../../Workspace/GWLabelDot.m
 ../../Workspace/GWLabelDot.m_FILE_FLAGS += -fobjc-arc
+
+# (S-DOCK-045, S-DOCK-046) The stack's view and ordering rules are built in
+# as they are, with ARC like the application.
+t_DockStack_OBJC_FILES += ../../Workspace/GWDockStack.m
+../../Workspace/GWDockStack.m_FILE_FLAGS += -fobjc-arc
+
+# (S-ISO-301 to S-ISO-303, S-ISO-402) The image write operation is built in
+# as it is, with ARC like the application, with the progress window's model
+# it reports to.
+t_ImageWriteOperation_OBJC_FILES += ../../Workspace/GWImageWriteOperation.m \
+  ../../Workspace/GWOperationsProgress.m ../../Workspace/GWOperationsQuestion.m
+../../Workspace/GWImageWriteOperation.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWOperationsProgress.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWOperationsQuestion.m_FILE_FLAGS += -fobjc-arc
+
+# (S-VIEW-002 to S-VIEW-065) The icon view and the Arrange Logically glue are
+# built in as they are, with ARC like the application.
+t_IconLayout_OBJC_FILES += ../../Workspace/GWIconLayout.m ../../Workspace/GWArrangeLogically.m \
+  Support/IconLayoutStubs.m
+../../Workspace/GWIconLayout.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWArrangeLogically.m_FILE_FLAGS += -fobjc-arc
+Support/IconLayoutStubs.m_FILE_FLAGS += -fobjc-arc
+
+# (S-EXT-010, S-EXT-012, S-EXT-027) The extension manager is built in as it
+# is, with ARC like the application, with the rules it calls.
+t_ExtensionsManager_OBJC_FILES += ../../Workspace/GWExtensionsManager.m \
+  ../../Workspace/GWExtensionRules.m
+../../Workspace/GWExtensionsManager.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWExtensionRules.m_FILE_FLAGS += -fobjc-arc
+
+# (S-CORE-056 to S-CORE-088) The item collection controller is built in as it
+# is, with ARC like the application; stand-ins replace the operations layer,
+# spring-loading, the drag picture and the layout.
+t_ItemCollection_OBJC_FILES += ../../Workspace/GWItemCollectionController.m \
+  ../../Workspace/GWInteractionRules.m Support/ItemCollectionStubs.m
+../../Workspace/GWItemCollectionController.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWInteractionRules.m_FILE_FLAGS += -fobjc-arc
+Support/ItemCollectionStubs.m_FILE_FLAGS += -fobjc-arc
+
+# (S-OPS-501, S-OPS-004 to S-OPS-007) The words of the undo menu and of the
+# refusals are static helpers of the operations controller, so its source is
+# reached through a shim that includes its source as it is, with the question
+# and progress panels it names.
+# The shim holds it, built with ARC like the application.
+# The panels are replaced by a stand-in that records what was asked.
+t_OperationWords_OBJC_FILES += Support/OperationWordsShim.m Support/OperationWordsStubs.m \
+  ../../Workspace/GWOperationsProgress.m ../../Workspace/GWLowDiskWarning.m
+Support/OperationWordsShim.m_FILE_FLAGS += -fobjc-arc
+Support/OperationWordsStubs.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWOperationsProgress.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWLowDiskWarning.m_FILE_FLAGS += -fobjc-arc
+
+# (S-VIEW-105 to S-VIEW-115, S-VIEW-202) The list and column views are built in
+# as they are, with ARC like the application, with the icon view for the
+# pictures they draw and the stand-ins of Support/IconLayoutStubs.m.
+t_ListColumnLayout_OBJC_FILES += ../../Workspace/GWListLayout.m ../../Workspace/GWColumnLayout.m \
+  ../../Workspace/GWIconLayout.m Support/IconLayoutStubs.m
+../../Workspace/GWListLayout.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWColumnLayout.m_FILE_FLAGS += -fobjc-arc
+
+# (S-ALIAS-204, S-ALIAS-205) The alias commands are built in as they are,
+# with ARC like the application; stand-ins replace the operations engine and
+# the window controllers, and the question panels record what they are asked.
+t_AliasCommands_OBJC_FILES += ../../Workspace/GWAliasCommands.m Support/AliasCommandsStubs.m \
+  Support/OperationWordsStubs.m
+../../Workspace/GWAliasCommands.m_FILE_FLAGS += -fobjc-arc
+Support/AliasCommandsStubs.m_FILE_FLAGS += -fobjc-arc
+
+# (S-PLAT-504, S-PLAT-505) Start-up adoption is built in as it is, with
+# ARC like the application.
+t_DockAdoption_OBJC_FILES += ../../Workspace/GWDockAdoption.m ../../Workspace/GWDockWindowMatch.m
+../../Workspace/GWDockAdoption.m_FILE_FLAGS += -fobjc-arc
+
+# Stand-ins shared by several tests live in Support/, where gnustep-tests
+# does not take them for tests of their own.
+ADDITIONAL_INCLUDE_DIRS += -ISupport

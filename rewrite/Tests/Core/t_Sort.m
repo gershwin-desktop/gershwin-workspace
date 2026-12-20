@@ -119,6 +119,9 @@ int main(void)
     PASS(([Sorted(@[ @"l1", @"l2", @"l3", @"l4" ], folder, GWSortByLabel, YES)
              isEqual:@[ @"l4", @"l2", @"l3", @"l1" ]]),
          "unlabelled first, then by label name: Blue, Green, Red")
+    PASS(([Sorted(@[ @"l1", @"l2", @"l3", @"l4" ], folder, GWSortByLabel, NO)
+             isEqual:@[ @"l1", @"l3", @"l2", @"l4" ]]),
+         "S-VIEW-111 the label order reverses exactly")
     END_SET("label order")
 
     RemoveFolder(folder);

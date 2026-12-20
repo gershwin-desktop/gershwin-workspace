@@ -116,7 +116,7 @@ interface.
   defaults to Contents.  Note: the visible order of the segments and the
   stored match values differ and the mapping between them must be one named
   table with a test; the old app got it right only by a comment.  Cards:
-  Q-C-0170.  Test: missing (the old unit test pins the mapping).
+  Q-C-0170.  Test: unit `rewrite/Tests/Core/t_SearchCriteria.m`.
 - **S-SRCH-013** The criteria rows come from the table of S-SRCH-100.  Each
   row has a pop-up to choose the criterion, the controls of that criterion,
   and a remove button; the first row shows the add button as well.  A new row
@@ -127,7 +127,7 @@ interface.
 - **S-SRCH-014** A row whose criterion has nothing to search for yet (an
   empty text) is left out of the query, so a freshly added row does not
   change the results.  Changing any control of a row restarts the search
-  after the pause of S-SRCH-201.  Cards: Q-C-0171.  Test: missing.
+  after the pause of S-SRCH-201.  Cards: Q-C-0171.  Test: unit `rewrite/Tests/Core/t_SearchCriteria.m`.
 - **S-SRCH-015** The bar shows a spinning indicator and enables Stop while the
   search runs; Stop ends the search and keeps the results found so far.  The
   count reads "1 item" or "N items" and is updated as results arrive.  Save
@@ -137,7 +137,7 @@ interface.
   stored values are never labels.  The permission choices are stored under
   stable numbers (S-SRCH-115) and the kind choices under stable kind ids
   (S-SRCH-110), so a saved search written in one language or on one system
-  reads right on another.  Cards: Q-C-0182.  Test: missing.
+  reads right on another.  Cards: Q-C-0182.  Test: unit `rewrite/Tests/Core/t_SearchCriteria.m`.
 
 ### 1.3 Criteria
 
@@ -152,10 +152,10 @@ back end only is marked in the table.
 - **S-SRCH-100** The criteria are: Kind, Date modified, Date created, Name,
   Size, Contents, Label, Tags, Owner, Permissions, Annotations (Finder
   comment) and Attribute (any attribute the index offers).  Cards: Q-C-0169.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-101** Rows are offered in this order: the kinds of criterion the
   search field cannot express first (Kind, then the two dates), then the rest
-  in the order above.  Cards: Q-C-0169.  Test: missing.
+  in the order above.  Cards: Q-C-0169.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-102** Name offers: contains, does not contain, starts with, ends
   with, is.  Matching is case insensitive.  The search field's File Name text
   is the same criterion, "contains".  A name row replaces the field's own text
@@ -163,24 +163,23 @@ back end only is marked in the table.
   Test: Items/t_Search.m (contains).
 - **S-SRCH-103** Contents offers "includes" with a text.  It reads the file;
   see S-SRCH-210 for when the index answers instead.  The search field's
-  Contents text is the same criterion.  Cards: Q-C-0174.  Test: missing.
+  Contents text is the same criterion.  Cards: Q-C-0174.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-110** Kind offers "is" and "is not" with: plain file, folder, tool
   (any executable regular file), symbolic link, application, image, movie,
   music, document.  The groups of file name extensions behind image, movie,
   music and document are data, compared without case; an extension in no
   group is a plain file.  The stored value is the position-independent kind
-  id, not the pop-up index.  Cards: Q-C-0169.  Test: missing.
+  id, not the pop-up index.  Cards: Q-C-0169.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-111** Date modified and Date created offer: is today, is within
   (the last day, 2 days, 3 days, week, 2 weeks, 3 weeks, month, 2 months, 3
   months, 6 months), is before, is after, is exactly, each with a date field
   for the last three.  Dates are calendar days in the local time zone.  A
   stored relative date ("today", "yesterday", "N days ago") is kept relative
-  and resolved when the search runs (S-SRCH-230).  Cards: Q-C-0176.  Test:
-  missing.
+  and resolved when the search runs (S-SRCH-230).  Cards: Q-C-0176.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-112** Size offers: greater than, less than, with a number and a
   unit.  Comparison is in whole kilobytes (1024 bytes), as the smart folder
   format needs.  Decided: the unit pop-up also offers MB and GB; the stored
-  value is bytes.  Cards: none.  Test: missing.
+  value is bytes.  Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-113** Label offers "is" and "is not" with None, Red, Orange,
   Yellow, Green, Blue, Purple, Grey.  Tags offers "is" and "contains" with a
   text, and no "is not": a file with several tags would match "is not" through
@@ -194,7 +193,7 @@ back end only is marked in the table.
   Q-C-0181, Q-C-0184.  Test: none under Contract (the old tests pin both).
 - **S-SRCH-114** Owner offers "is" and "is not" with an account name;
   matching compares the file's owner account name.  It is a criterion of the
-  walker only (S-SRCH-210).  Cards: none.  Test: missing.
+  walker only (S-SRCH-210).  Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-115** Permissions offers: is world-writable, is setuid or setgid,
   is executable by everyone, has file flags set, has an extended ACL.  The
   choices offered depend on the system (a system without file flags or ACLs
@@ -202,13 +201,12 @@ back end only is marked in the table.
   search that uses a choice the system lacks never matches.  The mode is read
   from the item itself, never from its target: a link's own mode is always
   rwx for all and following it would report the target's permissions under
-  the link's name.  Cards: Q-C-0182, Q-C-0183.  Test: missing (the old tests
-  pin both).
+  the link's name.  Cards: Q-C-0182, Q-C-0183.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-116** Annotations offers: contains one of, contains all of, with
   exactly, without one of, each with a list of words separated by spaces, and
   searches the Finder comment of the item.  It is a criterion of the walker
   only, since the comment is read from the metadata store of the item.  Cards:
-  none.  Test: missing.
+  none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-117** Attribute lists the attributes the index offers (sorted by
   their display names), with operators matching their type: numbers offer is,
   less than, greater than; text offers contains, is, starts with, ends with.
@@ -220,14 +218,13 @@ back end only is marked in the table.
   live-search files) and the Settings spec lists them as literals.  Cards:
   Q-C-0180 (design-away: one data table replaces one loadable module per
   criterion; the creation and modification dates are one row definition with
-  two attributes).  Test: missing.
+  two attributes).  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 
 ### 1.4 Running a search
 
 - **S-SRCH-200** The search starts when the query has something to look for:
   a non-empty field text or at least one non-empty row.  A query with nothing
-  to look for shows an empty list, never every file.  Cards: none.  Test:
-  missing.
+  to look for shows an empty list, never every file.  Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-201** Typing in the search field, and editing a text in a row,
   waits for a pause of 0.4 seconds before a search starts; each new key
   restarts the wait, and one search runs for the final text.  Choosing a scope,
@@ -249,7 +246,7 @@ back end only is marked in the table.
   runs).
 - **S-SRCH-203** If the helper does not announce itself within a few seconds
   the search ends and the bar stops spinning; the user can search again.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-210** Which back end runs.  The index answers a search when (a) it
   has a contents criterion and every searched folder is covered by the user's
   index, or (b) it has an Attribute criterion, in which case the folders the
@@ -265,15 +262,15 @@ back end only is marked in the table.
   permissions, from one lstat), then those that consult the metadata store
   (label, tags, annotations), then those that read the file (contents).  A
   file that fails a cheaper test is never opened.  A symbolic
-  link counts as a symbolic link for Kind and its permissions are its own.  Cards: Q-A-0320.  Test: missing.
+  link counts as a symbolic link for Kind and its permissions are its own.  Cards: Q-A-0320.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-212** A walk of the whole computer does not enter the kernel's
   process, device, run-time and system views (on Linux `/proc`, `/dev`,
   `/run`, `/sys`); some of them never end and none holds user files.  The
   list is data in the query, not code in the walker.  A walk of a folder
   inside such a path does enter it, since the user asked for it.  Cards:
-  Q-C-0175, Q-A-0319.  Test: missing.
+  Q-C-0175, Q-A-0319.  Test: unit `rewrite/Tests/Core/t_SearchCriteria.m`.
 - **S-SRCH-213** A contents search reads each candidate file in chunks of
-  64 KiB; it is case insensitive.  Cards: none.  Test: missing.
+  64 KiB; it is case insensitive.  Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-220** Names that are internal metadata (the Finder store
   `.DS_Store`, companion files beginning "._", and the other names of
   S-CORE-006) are never results, so the list and the count agree.  The
@@ -283,7 +280,7 @@ back end only is marked in the table.
   search runs, so a saved "today" means the day it is run on; "is today"
   covers from the start of the day to now; a count of days before is
   calculated on the calendar, so a day with a daylight saving shift is still
-  one day.  Cards: Q-C-0176.  Test: missing.
+  one day.  Cards: Q-C-0176.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-231** Results are a snapshot.  The search does not watch the
   disk for new matches.  Files that the user moves, renames or deletes
   afterwards leave the list when the window next reloads (on any file system
@@ -291,7 +288,7 @@ back end only is marked in the table.
   the list.  Cards: Q-C-0064.  Test: missing.
 - **S-SRCH-232** Files created or changed while the walk is still running are
   reported if the walker reaches them after the change; no promise is made
-  for files already passed.  Cards: none.  Test: missing.
+  for files already passed.  Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 
 ### 1.5 Results
 
@@ -304,7 +301,7 @@ back end only is marked in the table.
   first release (decided in section 5).  Cards: none.  Test: missing.
 - **S-SRCH-401** Paths already in the list are not added twice.  Adding is
   batched so that thousands of results do not redraw the list for each one.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-402** An item in the list is opened, selected, renamed, copied,
   dragged out and moved to the Trash like any other.  Dragging items into the
   list is refused; a list of results is not a folder.  Cards: none.  Test:
@@ -326,14 +323,14 @@ the old app writes and what the oracle accepts.
   oracle needs: a format version of 1, the raw query, the raw query
   dictionary with its search scopes, and the search criteria dictionary,
   which Finder requires (a file without it crashes Finder 10.6.8; E36).  Cards:
-  Q-C-0177.  Test: missing (the old fixture tests pin the bytes).
+  Q-C-0177.  Test: unit `rewrite/Tests/Core/t_SavedSearch.m`.
 - **S-SRCH-501** A file whose format version is higher than the one this
   application writes is refused with a message and never guessed.  Cards:
-  Q-C-0177.  Test: missing.
+  Q-C-0177.  Test: unit `rewrite/Tests/Core/t_SavedSearch.m`.
 - **S-SRCH-502** The scope of a saved search is the computer (the search
   scope key for the whole computer or its indexed part), the home folder, or
   an absolute folder path.  A network scope and any other value are reported
-  as not supported.  Cards: none.  Test: missing.
+  as not supported.  Cards: none.  Test: unit `rewrite/Tests/Core/t_SavedSearch.m`.
 - **S-SRCH-503** Only a query whose every criterion has the same meaning in a
   search window and in the saved form can be saved or shown.  A criterion that
   cannot be written (owner, annotations, kinds other than folder,
@@ -342,8 +339,7 @@ the old app writes and what the oracle accepts.
   with a message that names the criterion; and a smart folder with a term the
   bar cannot show is reported with its reason when opened, never run with the
   term left out, because that would find other files than the file says.
-  Cards: Q-C-0178, Q-C-0185.  Test: missing (the old tests pin the
-  conversion).
+  Cards: Q-C-0178, Q-C-0185.  Test: unit `rewrite/Tests/Core/t_SavedSearch.m`.
 - **S-SRCH-504** The queries convert both ways.  The name criterion saves as
   a case-insensitive comparison on the file name, the size as a byte
   comparison, dates as relative or absolute times, tags and labels as their
@@ -366,7 +362,7 @@ the old app writes and what the oracle accepts.
   `CurrentFolderPath`, `FXScopeArrayOfPaths` and an empty
   `FXCriteriaSlices` (open: whether Finder 10.6.8 needs the slices filled
   is to be checked against the oracle).  Cards: Q-C-0185.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-505** Smart folders can be listed in the sidebar.  The list is
   kept in the defaults key `SidebarSmartFolders` as paths, in order; a path
   whose file has gone is not listed; adding or removing one posts a change
@@ -374,7 +370,7 @@ the old app writes and what the oracle accepts.
   searches under "Search For": Today, Yesterday, Past Week, All Images, All
   Movies and All Documents; they look through the user's home folder, since a
   walk of the whole disk is slow and the files people mean by these are
-  theirs.  Cards: Q-C-0117.  Test: missing.
+  theirs.  Cards: Q-C-0117.  Test: unit `rewrite/Tests/Workspace/t_SidebarSearches.m`.
 - **S-SRCH-506** Live search folders (`.lsf`) written by earlier versions are
   converted once to saved searches in the Saved Searches folder, and the
   sidebar lists the saved searches as it listed those (the old list is in the
@@ -400,7 +396,7 @@ the old app writes and what the oracle accepts.
   Cards: Q-C-0179.  Test: rewrite/Tests/Core/t_SavedSearch.m (conversion).
 - **S-SRCH-507** Opening a saved search, and restarting after a file was saved,
   runs the stored query again, resolving relative dates at that moment.
-  Cards: Q-C-0176.  Test: missing.
+  Cards: Q-C-0176.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 
 ### 1.7 The client interface (Quick shape: NSMetadataQuery)
 
@@ -475,8 +471,8 @@ thumbnails and their store.
   toggle the panel.  One rule decides: closing always wins, from the panel or
   from any folder window or the Desktop, whatever is selected now; an empty
   selection with nothing open does nothing.  The same rule serves folder
-  windows and the Desktop.  Cards: Q-C-0199.  Test: missing (old headless unit
-  test pins the rule).
+  windows and the Desktop.  Cards: Q-C-0199.  Test: unit
+  `rewrite/Tests/Core/t_LookInsideModel.m`.
 - **S-LOOK-002** Option-Space opens the panel straight into full screen; with
   the panel open it switches full screen on and off.  Any other modifier with
   Space is not ours.  Command-Space is not ours either.  On a desktop where
@@ -516,8 +512,9 @@ thumbnails and their store.
   square cells no larger than 256, centered, where a click on a cell picks
   that item and a click on a gap picks nothing.  The right of the strip
   always shows "Full Screen" (or "Exit Full Screen") and "Open with" followed
-  by the application's name.  Cards: none.  Test: missing (old headless tests
-  pin the key map and the grid).
+  by the application's name.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m` (stepping and grid; the key map needs
+  a window).
 - **S-LOOK-008** Escape closes the panel, also from the overview.  Command-O
   and Command-Down open the item with its application and close the panel;
   Command-Down is the chord a folder window uses to open an item, so the
@@ -529,8 +526,9 @@ thumbnails and their store.
   not remembered.  At a scale factor other than 1.0 the window is created
   with its content size divided by the scale factor while the origin is
   left alone; a value in device pixels is not treated as points.  Cards:
-  Q-C-0203 (isolate-external, libs-gui draft G1).  Test: missing (old headless
-  tests pin the geometry).
+  Q-C-0203 (isolate-external, libs-gui draft G1).  Test: unit
+  `rewrite/Tests/Core/t_LookInsideModel.m` (the frame rule; the scale factor
+  needs a window).
 - **S-LOOK-010** Closing the panel stops all its background work (a folder
   size sum, page rendering, a playing sound) and releases its views.  Cards:
   Q-C-0208.  Test: missing.
@@ -580,7 +578,7 @@ off at the end; everything else generic.
   thread and appears when ready.  The count is of the items a folder window
   shows, so dot files are not counted.  A result that arrives after the view
   has moved on to another item is dropped.  Cards: Q-C-0208, Q-C-0214.  Test:
-  missing (the old headless tests pin the count and the stale result).
+  unit `rewrite/Tests/Workspace/t_LookInsideFacts.m`.
 - **S-LOOK-107** Everything else, empty files included: a large icon (at most
   256 points, because drawn larger it only blurs) with name, kind, size and
   modified date.  A missing item has no preview.  Cards: none.  Test:
@@ -716,7 +714,8 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   recorded.  A source that changed gets a new thumbnail; a source that cannot
   be stamped is never looked up or stored.  A file the user cannot read is not
   looked up, stored, or recorded as failed.  Cards: Q-A-0302, Q-A-0293.  Test:
-  missing.
+  unit `rewrite/Tests/Core/t_SearchSpecPins.m` (modification time and size;
+  the change time is not recorded by the rewrite).
 - **S-LOOK-404** A thumbnail fits a square box keeping its aspect ratio and
   never scales up: a picture smaller than the box is stored at its own size.
   The picture is decoded and reduced in pieces with an area average that
@@ -731,7 +730,7 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   recorded as a failure for that exact source stamp, so a broken file is not
   retried on every folder open; changing the file clears the record.  An
   unreadable file is not recorded (S-LOOK-403).  Cards: Q-A-0293, Q-B-0016.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_ThumbnailStore.m`.
 - **S-LOOK-406** Costs.  Every request is non-blocking for the view: a
   picture in a visible cell appears when ready and the cell keeps its
   current image meanwhile.  At most one worker runs per folder at a time; a
@@ -758,7 +757,8 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   differences (binary file mode, directory modes from the profile ACL,
   exclusive lock, a different rename-over route, a link judged by its own
   age) live in the Platform layer.  Cards: Q-A-0281, Q-A-0291, Q-A-0292,
-  Q-A-0294, Q-A-0295, Q-A-0298, Q-B-0262.  Test: missing.
+  Q-A-0294, Q-A-0295, Q-A-0298, Q-B-0262.  Test: unit
+  `rewrite/Tests/Core/t_ThumbnailStore.m` and `t_ThumbnailQuirks.m`.
 - **S-LOOK-408** Cleanup.  A background job, started a minute after launch
   and then daily, on a low-priority thread, drops entries whose source is gone
   or changed and files no entry names; a file no entry names but whose text
@@ -780,7 +780,9 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   may start it; a worker doing that while the process exits leaves the lock
   behind and the user's processes then fail to register names for 15 seconds.
   This is a library workaround kept in one place.  Cards: Q-C-0240
-  (isolate-external, libs-base draft L2).  Test: missing.
+  (isolate-external, libs-base draft L2).  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m` (the local notice with its two
+  lists; the distributed post is not made by the store).
 - **S-LOOK-410** The entries an earlier build kept in the freedesktop thumbnail
   layout (`~/.cache/thumbnails` with its `normal`, `large`, `x-large`,
   `xx-large` and `fail` folders) are moved once into the store at start, in
@@ -851,7 +853,9 @@ Options panel, 4xx history and default applications.
   application asks for a pane (the Dock menu's "Dock Preferences..." shows
   the Desktop pane on its Dock tab).  The last pane shown is not remembered;
   the window opens on the first.  Decided: a tab row is not used (eleven panes
-  do not fit).  Cards: Q-C-0238.  Test: missing.
+  do not fit).  Cards: Q-C-0238.  Test: unit
+  `rewrite/Tests/Core/t_PreferencesDescriptions.m` (pane order; the pop-up
+  needs a window).
 - **S-PREF-003** Items inside a pane are found by what they are, not by their
   position; reordering or translating a pane's items cannot send a setting to
   another.  Controls that depend on a switch sit indented under it, are
@@ -887,13 +891,16 @@ and types are those in Core 3.3 unless stated.
   notification `GWDefaultEditorChangedNotification` is posted so everything
   that offers "Open in editor" updates.  A stored editor that is no longer an
   application shows the "seems not a valid application!" message and the
-  placeholder.  Cards: none.  Test: missing.
+  placeholder.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m` (key, notice; the file panel needs
+  a window).
 - **S-PREF-101** Terminal.  A checkbox "Use Terminal service" and two text
   fields: the program and its arguments, plus a Set button.  While the service
   is used the fields are not selectable and Set is disabled.  A program name
   with a space is refused; the arguments may be empty but may not be only
   spaces.  Keys: `terminal_services`, `defxterm`, `defaultxtermargs`.  A
-  change applies to the next Open in Terminal.  Cards: none.  Test: missing.
+  change applies to the next Open in Terminal.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m` and `t_PreferencesDescriptions.m`.
 - **S-PREF-102** Browser (column width).  A picture of three columns with a
   draggable divider sets the default width of a column in column views, from
   120 to 362, default 150; a button "Use Default Settings" resets it and is
@@ -901,7 +908,8 @@ and types are those in Core 3.3 unless stated.
   `browserColsWidth` and the local notification
   `GWBrowserColumnWidthChangedNotification` makes every open column view
   re-tile at once.  Decided: the divider is a slider-like control from the
-  toolkit, not a hand-run event loop.  Cards: none.  Test: missing.
+  toolkit, not a hand-run event loop.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m` (range, key, notice).
 - **S-PREF-103** Sorting Order.  A group of five: Name, Type, Date, Size,
   Owner, with the text "The method will apply to all the folders that have no
   order specified", and a Set button.  Choosing enables Set; Set stores
@@ -910,17 +918,18 @@ and types are those in Core 3.3 unless stated.
   open window shows its new order at once.  A folder's stored sort wins
   over this one (S-CORE-013 ff.).  Decided (generator): the Set button is
   dropped and the choice applies at once, like every other setting.  Cards:
-  none.  Test: missing.
+  none.  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`.
 - **S-PREF-104** Icons.  "use thumbnails" (`use_thumbnails`, default on), and
   "Show long names on two lines" (`FSNWrapsIconLabels`, default on; the
   second line applies only when the label is below the icon).  Both apply to
-  all open windows at once.  Cards: none.  Test: missing.
+  all open windows at once.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m` (defaults; the live update needs windows).
 - **S-PREF-105** Spring-loading.  A checkbox "Spring-loaded folders and
   windows" (`SpringLoadedFolders`, default on) and under it a slider "Delay:"
   from "Short" to "Long" (`SpringLoadedFoldersDelay`, 0.1 to 2.0 seconds,
   default 0.5), disabled while the checkbox is off.  Changes apply to the
   next drag.  The delay is stored in dot-decimal.  Cards: Q-C-0239, Q-A-0306.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`.
 - **S-PREF-106** Hidden Files.  Two tabs, Files and Folders.  Files lists the
   items of the folder the user last selected (or the one the window shows) in
   two lists, Hidden and Shown, with arrow buttons to move names across and an
@@ -928,7 +937,9 @@ and types are those in Core 3.3 unless stated.
   folder's `.hidden` file and tells the windows (S-CORE-009).  A Load button
   picks another folder.  Folders lists the hidden paths (`hiddendirs`), with
   Add and Remove and "Activate changes"; they apply at once when activated.  Dot files themselves are switched by the View menu and
-  Command-Shift-period (S-CORE-011), not here.  Cards: none.  Test: missing.
+  Command-Shift-period (S-CORE-011), not here.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m` (the `hiddendirs` record only; the
+  lists and `.hidden` file writing are in the window).
 - **S-PREF-107** Desktop.  Two tabs.  Background: a color well, "Use image"
   with a Choose button and a drop target for a picture file, and the placement
   center, fit, tile, scale.  General: "Omnipresent" (the desktop window shows
@@ -946,20 +957,22 @@ and types are those in Core 3.3 unless stated.
   means the question is asked; unticked skips it, stored as true under the
   operation name followed by "Confirm" (`moveConfirm`, `copyConfirm`,
   `linkConfirm`, `recycleConfirm`, `duplicateConfirm`, `destroyConfirm`).
-   Cards: none.  Test: missing.  See
+   Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`.  See
   Operations spec for what each question asks.
 - **S-PREF-109** History.  A stepper and field "Number of saved paths" from 4
   to 10000, default 20 (`history_cache`).  A stored value under 4 reads as 20
   (S-CORE-107).  A change applies to the navigation history of every window at
   once: a shorter limit drops the oldest steps.  Note: the old app keeps the
   value in memory and writes it at quit; the new one writes on change.  Cards:
-  Q-C-0054, Q-C-0055.  Test: missing (Tests/FileViewer pins the history rules;
+  Q-C-0054, Q-C-0055.  Test: unit `rewrite/Tests/Core/t_SearchSpecPins.m`
+  (the limit and notice; `t_NavigationHistory.m` pins the history rules;
   see Views S-VIEW 4.3).
 - **S-PREF-110** Panes that exist as a menu or toolbar setting only are not
   duplicated here: the view type default (`defaultViewerType`, set in the Go
   or View menu: Set Browsing as Default, Set Spatial as Default), the path bar
   and status bar (View menu, global to all windows), hidden-file display (View
-  menu).  Cards: Q-B-0095.  Test: missing.
+  menu).  Cards: Q-B-0095.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m`.
 - **S-PREF-111** Sharing.  One switch, "Use Cloud Storage", with a note that
   the Cloud menu then appears in folder windows (S-EXT-209).  It is on when
   `~/.config/rclone/gershwin-rc.plist` exists.  Turning it on writes that
@@ -983,7 +996,8 @@ and types are those in Core 3.3 unless stated.
   background picture) is built from the same descriptions for everything but
   that control.  Budget: this is how Preferences, View Options and Dialogs
   fit in 3.5k lines (PLAN 7.1).  Cards: Q-C-0238 (design-away), Q-C-0243
-  (design-away).  Test: missing.
+  (design-away).  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m` and `t_PreferencesDescriptions.m`.
 - **S-PREF-201** The labels are looked up by key in the localizable strings
   of the pane, never concatenated from parts; a control sized to its text
   and laid out by the toolkit's rules (the appearance metrics of the
@@ -993,7 +1007,8 @@ and types are those in Core 3.3 unless stated.
 - **S-PREF-202** The generator reads and writes only through the Settings
   object; the object clamps and defaults (S-CORE-101, 107).  A control shows a
   value corrected on read; it never writes the correction back.  Cards:
-  Q-A-0208, Q-A-0209.  Test: missing.
+  Q-A-0208, Q-A-0209.  Test: unit
+  `rewrite/Tests/Core/t_PreferencesDescriptions.m`.
 - **S-PREF-203** A setting shown in more than one place (the Dock position in
   the Desktop pane, the Dock menu and the Dock's own settings; "Show Preview" in
   the menu and the Info pane) is one description, with one change notice;
@@ -1001,7 +1016,8 @@ and types are those in Core 3.3 unless stated.
 - **S-PREF-204** Settings of the other specs are described by those specs
   with the same record, so a new setting needs one description and no pane
   code.  The preferences window lists the panes by the groups that ask to be
-  shown in it.  Cards: none.  Test: missing.
+  shown in it.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_PreferencesDescriptions.m`.
 
 ### 3.4 The View Options panel
 
@@ -1089,8 +1105,9 @@ behaviour as a window is S-VIEW-308; its content is here.
   vanished from the history the next item becomes current and the position is
   clamped; going back and forth between two folders collapses the repeated
   pair so Back does not walk through the same pair again and again.  Cards:
-  Q-C-0054, Q-C-0055, Q-C-0056, Q-C-0057.  Test: missing (the old unit tests
-  pin all four; no contract test yet, which needs WTP calls for history).
+  Q-C-0054, Q-C-0055, Q-C-0056, Q-C-0057.  Test: unit
+  `rewrite/Tests/Core/t_NavigationHistory.m` (no contract test yet, which
+  needs WTP calls for history).
 - **S-PREF-401** Default application per type.  The application that opens a
   type is chosen where Finder chooses it: in the Info window ("Open with",
   with "Change All...") and in the Open With menu's Other entry, never in the
@@ -1128,7 +1145,8 @@ behaviour as a window is S-VIEW-308; its content is here.
   notice are unit tested (rewrite Tests/Workspace/t_InteractionRules.m).
 - **S-PREF-402** The default editor and terminal are separate, because they
   are not tied to a type: Editor opens plain-text and "Open in editor"
-  requests; Terminal opens Open in Terminal.  Cards: none.  Test: missing.
+  requests; Terminal opens Open in Terminal.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m`.
 
 ### 3.6 Design notes (Preferences)
 

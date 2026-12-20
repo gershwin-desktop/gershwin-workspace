@@ -60,14 +60,14 @@ them.
 - **S-VIEW-002** A cell is tall enough for the name plate (up to two lines)
   plus the item info line at every text size from 10 to 16, so that a name
   never overlaps the icon of the row below.  Cards: none (assertion list
-  MI-ICN-55).  Test: missing.
+  MI-ICN-55).  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`.
 - **S-VIEW-003** Icons without a saved position fill the grid in reading
   order: left to right, top to bottom.  The Desktop fills column by column
   from the top right; that direction is a property of the grid given by the
-  client, not a second algorithm.  Cards: Q-A-0165.  Test: missing.
+  client, not a second algorithm.  Cards: Q-A-0165.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`.
 - **S-VIEW-004** Each icon has a placement mode: automatic (the layout may
   move it when it reflows) or manual (the user placed it, and only the user
-  or an arrangement moves it).  Cards: Q-A-0165.  Test: missing.
+  or an arrangement moves it).  Cards: Q-A-0165.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`.
 - **S-VIEW-005** Automatically placed icons are packed at the plain cell
   width.  An icon whose frame was widened for a long name (S-VIEW-025) that
   falls into automatic placement drops the widening so it does not overlap
@@ -75,7 +75,7 @@ them.
 - **S-VIEW-006** When the area is resized, automatically placed icons reflow
   at once; manually placed icons keep their positions.  An area that cannot
   scroll has exactly the size of its holder, so the layout never grows it to
-  reach an icon outside.  Cards: Q-A-0173.  Test: missing.
+  reach an icon outside.  Cards: Q-A-0173.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (placement and reflow; the holder-sized frame is not).
 - **S-VIEW-007** Icon size is 16 to 512 points (Finder `iconSize`), text
   size 10 to 16 (clamped on read and write), label position bottom or right
   of the icon.  Sizes are read as reals or integers and written as reals.
@@ -86,12 +86,11 @@ them.
   count as the folder lists them), an image shows its pixel size with a
   multiplication sign and the language's thousands separator, other items
   show nothing.  The cell grows by the line when the option is on and
-  returns to its old height when it is turned off (E23).  Cards: none.  Test:
-  missing.
+  returns to its old height when it is turned off (E23).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (folder count; the image size line is not built).
 - **S-VIEW-009** Icon preview is on by default: an image file draws its own
   thumbnail and a document draws a content preview.  With it off, every file
   draws the document type icon of its type, never a blank generic icon
-  (E26).  Cards: none.  Test: missing.
+  (E26).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (partly).
   Detail (T-040): items that look alike share one cached picture, but the
   root, the home folder, the folders in them and every application bundle
   each keep their own, since the system may draw them as a disk or a
@@ -123,10 +122,10 @@ them.
   centre of the nearest cell; the saved positions are not rewritten by the
   switch.  An icon dropped on an occupied cell takes that cell too; no
   collision handling exists, and both items keep the same stored position
-  (E25).  Cards: Q-A-0167, Q-A-0166.  Test: missing.
+  (E25).  Cards: Q-A-0167, Q-A-0166.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m` and `rewrite/Tests/Core/t_IconPlacement.m`.
 - **S-VIEW-014** Saved positions are mapped to the nearest cell whenever a
   grid is in force (snap or arrangement fallback).  Two icons may share a
-  cell.  Cards: Q-A-0166.  Test: missing.
+  cell.  Cards: Q-A-0166.  Test: unit `rewrite/Tests/Core/t_IconPlacement.m`.
 - **S-VIEW-015** Arrange By (the arrangement) lays icons out in reading
   order of the chosen key and ignores their saved positions.  "None" keeps
   every icon where it is.  An arrangement wins over Snap to Grid; the store
@@ -159,7 +158,7 @@ them.
   grid in name order, the icons animate to their new cells, and the new
   positions are written to the folder store.  Wide-label icons leave the
   cells they would overlap empty.  Clean Up is a one-shot action; it does not
-  turn on an arrangement.  Cards: Q-A-0174.  Test: missing.
+  turn on an arrangement.  Cards: Q-A-0174.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (partly).
 - **S-VIEW-020** Clean Up By does the same by the chosen key (Name, Kind,
   Date Modified, Date Created, Size, Label) after dropping every manual
   position.  With no folder window in front it tidies the Desktop.  Both are
@@ -187,20 +186,18 @@ them.
 
 - **S-VIEW-023** A name is drawn on a plate at the chosen text size: below
   the icon, centred, or to its right.  A title keeps a small margin on the
-  left that it must leave free or be shortened.  Cards: Q-A-0308.  Test:
-  missing (pixel golden).
+  left that it must leave free or be shortened.  Cards: Q-A-0308.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (placement; the pixels are not).
 - **S-VIEW-024** Titles of icons are shortened to at most two lines.  The
   break is after the last space, hyphen or underscore that keeps the first
   line within the width; when no such character exists the first line takes
   as many characters as fit, at least one, so the name always advances.  When
   the second line is cut it ends in an ellipsis with no space before it.
-  Cards: Q-A-0222, Q-A-0223.  Test: missing (unit: Tests/FSNodeModel does
-  not run against the rewrite).
+  Cards: Q-A-0222, Q-A-0223.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (including no space before the ellipsis).
 - **S-VIEW-025** A long label widens its icon's frame up to twice the cell
   width so more of the name draws before it is shortened.  Cards: Q-A-0174.
   Test: missing.
 - **S-VIEW-026** A title is measured once and the measurement reused, since
-  icon views redraw labels many times.  Cards: Q-A-0231.  Test: missing (perf).
+  icon views redraw labels many times.  Cards: Q-A-0231.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`.
 - **S-VIEW-027** Plate metrics and colours follow the theme (default theme
   and Eau) and the user-space scale factor; the plate has a descender margin
   so letters like g and y are not clipped.  A selected plate and the dimmed
@@ -229,7 +226,7 @@ them.
   it; later ones fall back to automatic placement so that a store that was
   edited elsewhere does not stack icons.  (Contrast with S-VIEW-013, where a
   grid is in force by the user's choice.)  Cards: none (interop notes).
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`.
 - **S-VIEW-033** A stored position that maps off screen is rescued onto a
   reachable place through one position conversion.  A view that cannot
   scroll drops positions outside its usable area and uses the grid.  The
@@ -255,8 +252,7 @@ them.
   survive, and only options the user changed are written.  Cards: Q-C-0098,
   Q-C-0014.  Test: Viewers/t_ViewStateStore.m.
 - **S-VIEW-037** An existing position record is patched in place, keeping
-  trailing bytes written by another program.  Cards: Q-C-0032.  Test:
-  missing in Contract (Tests/FileViewer/t_DSStorePreserve.m is white-box).
+  trailing bytes written by another program.  Cards: Q-C-0032.  Test: unit `rewrite/Tests/Core/t_DSStore.m`.
 - **S-VIEW-038** A selection that was in view when the folder changed is
   followed with a scroll; a selection the user had scrolled away from is not
   pulled back.  Cards: Q-A-0183.  Test: Items/t_NeedsWTP.m (needs scroll).
@@ -316,15 +312,14 @@ and says so.
 - **S-VIEW-051** Preconditions.  Nothing happens, and nothing is written,
   when the view shows no items, or when the icon view is narrower or lower
   than 80 points.  The items considered are exactly the items the view
-  shows (hidden files only when the view shows them).  Cards: none.  Test:
-  missing.
+  shows (hidden files only when the view shows them).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`.
 - **S-VIEW-052** Name terms used below.  The *name* is the on-disk name,
   never the display name, compared in lower case.  The *extension* is the
   part after the last dot, in lower case; a name with no dot, or whose only
   dot is its first character, has none.  The *stem* is the lower-case name
   without its last dot and extension.  An item is a *folder* when it is a
   directory or a symbolic link to one; every other item is a *file*.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-053** Role of a folder, first match wins:
   1. an application (a bundle the system opens as an application) is the
      *main artifact* (bug fix: the old app tested folders first, so a real
@@ -348,9 +343,7 @@ and says so.
      `tool`: *utility*;
   9. any other folder: *container*.
 
-  The folder lists compare the whole lower-case name.  Cards: none.  Test:
-  missing (white-box `Tests/FileViewer/t_GWAlignLogically.m` covers the old
-  roles).
+  The folder lists compare the whole lower-case name.  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-054** Role of a file, first match wins:
   1. the extension is `app`, `exe`, `dmg`, `pkg` or `installer`: *main
      artifact*;
@@ -388,12 +381,12 @@ and says so.
       `yaml`, `yml`, `plist`: *asset*;
   12. anything else: *unknown*.
 
-  Cards: none.  Test: missing (white-box `t_GWAlignLogically.m`).
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-055** Importance of each role, used for ordering: entry point
   1.0, main artifact 1.0, entry note 0.8, source 0.8, documentation 0.75,
   example 0.6, container 0.55, build 0.5, asset 0.5, test 0.45, utility 0.4,
   unknown 0.4, project metadata 0.3, infrastructure 0.15.  Cards: none.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-056** One entry point.  When several items have the entry point
   role, each gets a rank: stem `readme` with extension `md` or `markdown`
   1.0, with no extension 0.9, with `txt` 0.8, with any other extension 0.6;
@@ -402,14 +395,14 @@ and says so.
   example `readme.de`) 0.0.  The highest rank wins, ties going to the name
   that sorts first by plain character-code comparison of the on-disk
   names.  Every other entry point becomes *documentation* (importance 0.75).
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-057** Main artifacts.  Every item whose stem equals the stem of
   the folder's own name (both in lower case, the folder's stem taken the same
   way) becomes a *main artifact* with importance 1.0, whatever its role was.
   The main row (S-VIEW-058) holds every item that is a main artifact.  When
   there is none, the first *source* item in the view's current item order
   (the folder's sort order, S-VIEW-017) goes to the main row instead,
-  keeping its role and importance.  Cards: none.  Test: missing.
+  keeping its role and importance.  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-058** Bands, top to bottom, each starting on a new row:
   1. the entry point (at most one item);
   2. the entry notes;
@@ -422,7 +415,7 @@ and says so.
      alone orders them (S-VIEW-061).
 
   There is no empty row between groups 5 and 6.  A group with no items
-  uses no rows.  Cards: none.  Test: missing.
+  uses no rows.  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-059** Grid.  Let S be the icon size of the view (48 when it has
   none) and W the width of the visible content area of the window's icon
   view, measured as if the vertical scroller were always shown (the view's
@@ -435,8 +428,7 @@ and says so.
   numbered from 0; the center column is (count - 1) / 2.  The same grid is
   used for every group.  Example: S = 48, W = 500 gives pitch 92 by 76,
   five columns, grid start x = 20, center column 2 at x = 250.  Cards:
-  none.  Test: missing (white-box `t_GWAlignLogically.m` checks the shared
-  vertical grid lines).
+  none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-060** Column span of an item.  Measure the full on-disk name on
   one line in the regular system font at the view's text size (13 when it
   has none) and add 16; where no font can be measured, use 8 per character
@@ -445,8 +437,7 @@ and says so.
   width divided by the pitch, rounded up, at least 1, raised by one when
   even (so the icon stays on a column line), and at most the column count.
   The extra columns of a span stay empty: a long name overhangs into them
-  instead of widening the pitch.  Cards: none.  Test: missing (white-box
-  `t_GWAlignLogically.m`: labels never overlap).
+  instead of widening the pitch.  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-061** Order and rows within a group.  The items of a group are
   ordered by: files before folders; then the larger span first; then the
   higher importance first; then the on-disk name by plain character-code
@@ -455,8 +446,7 @@ and says so.
   and while (items in the row + 1) times the largest span in the row,
   counting the candidate, is no more than the column count.  Every item in
   a row takes the row's largest span, so spacing within a row is even.  A
-  row never mixes files and folders.  Cards: none.  Test: missing
-  (white-box `t_GWAlignLogically.m`: at most one sparse row).
+  row never mixes files and folders.  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-062** Placing a row.  Let n be the number of items in the row,
   s the shared span and the row span n times s.  When the row span is odd,
   the items take adjacent blocks of s columns, the first block starting at
@@ -467,14 +457,14 @@ and says so.
   (middle column of its block + 0.5) times pitch, and y = 14 + (row index +
   0.5) times row pitch, where row index counts from 0 at the top of the
   view (y grows downward, as the stored positions do, S-VIEW-030).  Cards:
-  none.  Test: missing (white-box `t_GWAlignLogically.m`: README centered).
+  none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-063** No variation.  The positions depend only on the shown
   items, their kinds and names, the folder name, the view's icon size, text
   size and font metrics, the visible width, and (for the fallback of
   S-VIEW-057 only) the view's item order.  No hash, random value or time
   enters the result.  (The header of the old implementation promised a
   stable hash of folder path and item name, and S-VIEW-022 repeated it; the
-  old code never used one.)  Cards: none.  Test: missing.
+  old code never used one.)  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-064** Applying and storing.  Every shown icon takes its computed
   center and becomes manually placed (S-VIEW-004).  The positions are
   written like a Clean Up (S-VIEW-035 a): one batch per folder, the folder
@@ -484,8 +474,7 @@ and says so.
   when an arrangement is in force (S-VIEW-015,
   S-VIEW-016), Arrange Logically first sets it to none, so the result shows;
   the old app wrote the new positions while the arrangement kept the icons
-  where they were, so nothing visibly happened.  Cards: none.  Test:
-  missing.
+  where they were, so nothing visibly happened.  Cards: none.  Test: unit `rewrite/Tests/Core/t_LogicalArrangement.m` (positions; applying and animating are not).
 - **S-VIEW-065** Labels.  Before the positions are written, the chosen entry
   point (S-VIEW-056) gets the Green label (Finder color number 2) and every
   item whose name is `gnumakefile` gets the Blue label (Finder color number
@@ -493,8 +482,7 @@ and says so.
   label record, and drawn at once.  Existing labels of those items are
   replaced.  This changes user data beyond positions; it is kept because
   the user asked for the arrangement by its command (decided, section 6),
-  and never happens on the first open of S-VIEW-066.  Cards: none.  Test:
-  missing.
+  and never happens on the first open of S-VIEW-066.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` and `rewrite/Tests/Core/t_LogicalArrangement.m`.
 - **S-VIEW-066** First open of a source checkout.  When a folder window
   opens with no stored window frame for its folder, the window's view is an
   icon view, the folder holds a directory named `.git` (a `.git` file, as in
@@ -551,7 +539,7 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   not resized are refitted from their default widths and the room gained goes
   to the flexible columns; a folder with no column data of its own shows all
   default columns when they fit.  A user-set width is kept.  Cards: Q-A-0244.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
   Detail (T-040): a folder with no columns of its own shows Name 201, Date
   Modified 126, Size 90, Kind 101 and Description 100 points wide, in that
   order; the last column shown takes the room left.  Description is not a
@@ -578,13 +566,12 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   Q-A-0249.  Test: Items/t_NeedsWTP.m.
 - **S-VIEW-110** Hiding the sort column sorts by Name in the direction Name
   last had; the hidden column keeps its own direction.  Cards: none (E20).
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
 - **S-VIEW-111** Rows with equal sort values keep a stable order by name, in
   either direction.  Label sorts as in S-VIEW-017 and reverses exactly.
-  Cards: Q-A-0252, Q-A-0251.  Test: missing.
+  Cards: Q-A-0252, Q-A-0251.  Test: unit `rewrite/Tests/Core/t_ItemOrderQuirks.m` and `rewrite/Tests/Core/t_Sort.m`.
 - **S-VIEW-112** The selection is kept by item identity across a sort, so the
-  same items stay selected after rows move.  Cards: Q-A-0256.  Test:
-  missing.
+  same items stay selected after rows move.  Cards: Q-A-0256.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 - **S-VIEW-113** Rows move only after the numbers they depend on have
   arrived; a batch of arrivals during a mouse drag reports the new order once
   the drag settles, so rows do not reshuffle under the pointer.  Cards:
@@ -595,13 +582,12 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
 - **S-VIEW-114** Row height is the text size plus 7 with 16-point icons (10 to
   16 gives 17 to 23), and 39 for every text size with 32-point icons.  A text
   size larger than the icon needs makes the rows taller by the same rule.
-  List icon sizes are 16 and 32 only.  Cards: Q-A-0247.  Test: missing
-  (E24).
+  List icon sizes are 16 and 32 only.  Cards: Q-A-0247.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
 - **S-VIEW-115** The text size is 10 to 16 and applies to every column's cell.
   The Label column shows the localized label name (no label shows "--"), the
   Comments and Version columns show "--" when empty, a package's version is
   its short version string, else its build version.  Cards: none (E22,
-  E24).  Test: missing.
+  E24).  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (version cell, text size clamp).
 - **S-VIEW-116** Icon and tag colour come later through the same
   decoration queue as in the icon view.  Cards: Q-A-0255, Q-A-0235.  Test:
   missing.
@@ -688,7 +674,7 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   selected like the folder's own items.  Packages have no triangle.
 - **S-VIEW-125** The scroll position is stored per folder in `lsvp`
   (`scrollPositionX`, `scrollPositionY`) as in S-VIEW-039.  Cards: Q-A-0261.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_ItemOrderQuirks.m`.
 - **S-VIEW-126** The `lsvp` record holds `sortColumn`, `textSize`, `iconSize`,
   `calculateAllSizes`, `useRelativeDates` and a `columns` dictionary with
   `ascending`, `index`, `visible` and `width` per column.  A column width
@@ -727,7 +713,7 @@ global, not per folder (E30).
   never below 100.  Columns do not stretch to fill the view; empty columns
   fill the remaining space.  The column at the right edge is cut off, not
   squeezed, and the deepest column is scrolled into view whole.  Cards:
-  Q-A-0211.  Test: missing.
+  Q-A-0211.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (width limits).
   Detail (T-040): a row's icon starts 3 points into its column, its name 7
   points after the icon; columns that fit the width show no horizontal
   scroller, also once a vertical one appears.  Test: Viewers/t_FolderLook.m.
@@ -765,7 +751,7 @@ global, not per folder (E30).
   missing in Contract (white-box in `Tests/FSNodeBrowser`).
 - **S-VIEW-210** Text size is 10 to 16, default 12; icons, icon preview and
   the preview column are on by default; columns are 205 wide; arranged by
-  name (E30).  Cards: Q-A-0209.  Test: missing.
+  name (E30).  Cards: Q-A-0209.  Test: unit `rewrite/Tests/Workspace/t_ColumnOptionQuirks.m` and `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
 - **S-VIEW-211** Arrange By codes are `dnam` (name), `modd` (date modified),
   `ascd` (date created), `phys` (size), `kipl` (kind), `labl` (label); "none"
   (the folder's own order) exists only in Workspace.  In column view, size
@@ -969,8 +955,7 @@ is persisted; everything else is shared.
   are dropped before any step; when the current folder has vanished the next
   item becomes current and the position is clamped; going back and forth
   between two folders collapses to one pair.  Cards: Q-C-0054, Q-C-0055,
-  Q-C-0056, Q-C-0057.  Test: missing in Contract
-  (`Tests/FileViewer/t_GWNavigationHistory.m` white-box; Misc/t_Navigation.m
+  Q-C-0056, Q-C-0057.  Test: unit `rewrite/Tests/Core/t_NavigationHistory.m`.m
   covers keys).
 - **S-VIEW-322** Unmounting a volume closes every window that shows the
   mount path or any folder below it.  A folder window whose folder is
@@ -1055,7 +1040,7 @@ is persisted; everything else is shared.
 - **S-VIEW-333** The settings key of a viewer encodes the kind of window
   (browsing or spatial), the path, and a uniquing number for extra root
   windows; a legacy key shared by both kinds is read only as a fallback and
-  never written.  Cards: Q-C-0110.  Test: missing in Contract.
+  never written.  Cards: Q-C-0110.  Test: unit `rewrite/Tests/Core/t_FolderViewState.m` (kind and path; the uniquing number is not built).
 - **S-VIEW-334** Background picture: stored as an alias record that Finder
   resolves by path (the older path records still written for old Workspace
   versions); the volume name is the mount point name, the name the oracle gives
@@ -1112,8 +1097,7 @@ is persisted; everything else is shared.
   its last extension and ".EXT" is left out when the name has no extension
   (the word "restored" is localizable).  Availability is cheap because it
   runs on every menu validation.  The rest of Rewind is section 4.8
-  (S-VIEW-350 to S-VIEW-362).  Cards: Q-C-0059, Q-C-0063.  Test: missing in
-  Contract (white-box `Tests/FileViewer/t_GWRewind.m`).
+  (S-VIEW-350 to S-VIEW-362).  Cards: Q-C-0059, Q-C-0063.  Test: unit `rewrite/Tests/Core/t_Rewind.m`.
 
 ### 4.6 Scrollers and layout during resize
 
@@ -1160,7 +1144,7 @@ schedule file.
   the file system boundary keeps a disk mounted inside a ZFS file system
   from borrowing its snapshots.  Other snapshot schemes (btrfs, snapper,
   LVM, the snapshots of UFS or HAMMER) are not looked for; decision: out of
-  scope, as in the old app.  Cards: Q-C-0063.  Test: missing in Contract.
+  scope, as in the old app.  Cards: Q-C-0063.  Test: unit `rewrite/Tests/Core/t_Rewind.m`.
 - **S-VIEW-351** Snapshots of a folder.  The folder's path relative to its
   snapshot root is looked up in every entry of the root's `.zfs/snapshot`
   directory; an entry counts only when that relative path is a directory in
@@ -1170,8 +1154,7 @@ schedule file.
   a *dated* snapshot taken at that local time, provided the date and time
   are real (a month 13 or a minute 60 makes it undated).  The list is: dated
   snapshots newest first, then undated ones by name in plain character-code
-  order.  Cards: Q-C-0060.  Test: missing in Contract (white-box
-  `t_GWRewind.m`).
+  order.  Cards: Q-C-0060.  Test: unit `rewrite/Tests/Core/t_Rewind.m`.
 - **S-VIEW-352** Menu items.  When the Go menu opens, it is rebuilt at its
   end: if Rewind is available for the front folder or the schedule is
   available, a separator follows Connect to Server..., then "Rewind..." when
@@ -1187,8 +1170,7 @@ schedule file.
   because the front window can change while the menu stays built.
   "Rewind..." opens the Rewind window on that folder; "Rewind Schedule..."
   opens the Rewind window on the home folder if it is not already on
-  screen, then the schedule sheet on it.  Cards: Q-B-0096, Q-C-0063.  Test:
-  missing.
+  screen, then the schedule sheet on it.  Cards: Q-B-0096, Q-C-0063.  Test: unit `rewrite/Tests/Core/t_Rewind.m` (partly).
 - **S-VIEW-353** The Rewind window.  One shared, non-modal panel titled
   "Rewind", closable and resizable, 640 by 420 points of content when first
   made, centered on first show, and its frame saved and restored across
@@ -1214,13 +1196,13 @@ schedule file.
   copy of the folder, leaving out names that start with a dot, in localized
   case-insensitive order, as plain text without icons; it allows multiple
   selection and loses its selection whenever another snapshot is selected.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Core/t_Rewind.m` (partly).
 - **S-VIEW-355** Buttons.  "Show Snapshot" is enabled when a snapshot is
   selected and opens a folder window on the selected snapshot's copy of the
   folder (read-only; Rewind is not available there, S-VIEW-350).  "Restore"
   is enabled when a snapshot is selected, at least one item is selected and
   no restore is running.  "Schedule..." opens the schedule sheet on the
-  window unless a sheet is already attached.  Cards: none.  Test: missing.
+  window unless a sheet is already attached.  Cards: none.  Test: unit `rewrite/Tests/Core/t_Rewind.m` (partly).
 - **S-VIEW-356** Spinner and status line.  Two activities can run at the same
   time: listing (looking for snapshots) and restoring.  The spinner turns
   while either runs and is hidden when both are idle.  The status line
@@ -1232,8 +1214,7 @@ schedule file.
   if a listing still runs, else "N items restored." with N the number of
   items copied (decision: "1 item restored." for one; the old app said "1
   items restored.").  A listing that ends while a restore runs leaves
-  "Restoring..." in place.  Cards: none.  Test: missing (white-box
-  `t_GWRewindActivity.m`).
+  "Restoring..." in place.  Cards: none.  Test: unit `rewrite/Tests/Core/t_Rewind.m`.
 - **S-VIEW-357** Threading.  Nothing that touches a snapshot runs on the
   main thread: looking into a snapshot directory can make the system mount
   it, which takes a while with hundreds of snapshots.  Listing the snapshots
@@ -1256,7 +1237,7 @@ schedule file.
   partially copied item of a failed copy is removed, since only Rewind made
   it; the old app left it.  The folder window shows the restored items
   through the normal file system change notifications.  Cards: Q-C-0059.
-  Test: missing in Contract (white-box `t_GWRewind.m`).
+  Test: unit `rewrite/Tests/Core/t_Rewind.m` (partly).
 - **S-VIEW-359** Schedule sheet.  A sheet titled "Rewind Schedule", 460
   points wide, on the Rewind window.  From top to bottom: the check box
   "Take snapshots of my home folder"; the right-aligned label "Take one:"
@@ -1275,7 +1256,7 @@ schedule file.
   latest snapshot name is dated (DATE in medium date and short time style),
   else "C snapshots, using U.", with U the used bytes divided by 1,048,576,
   one decimal, then " MB"; empty when there is no status.  Cards: none.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_Rewind.m` (partly).
 - **S-VIEW-360** Schedule file, reading.  The schedule is the text file
   `Library/Rewind/Schedule` in the home folder, read the way the job reads
   it: lines of KEY=VALUE, the key trimmed of blanks; for each key the last
@@ -1288,7 +1269,7 @@ schedule file.
   14), `thin`, `before`, `low` (each off only for `0`).  The pop-ups map in
   order: the four frequencies, and 7, 14, 30, 90 days to the four keep
   choices.  Every other non-blank line is kept as it is.  Cards: Q-C-0061.
-  Test: missing in Contract (white-box `t_GWRewind.m`).
+  Test: unit `rewrite/Tests/Core/t_Rewind.m`.
 - **S-VIEW-361** Schedule file, writing.  Save refuses a value the job does
   not allow (in practice a badly typed time) with an alert titled "Rewind",
   text "The schedule has a value Rewind does not accept." and button "OK",
@@ -1297,8 +1278,7 @@ schedule file.
   KEY=VALUE lines (flags as 1 or 0), then the kept lines, each ending in a
   newline, creating `Library/Rewind` when needed, atomically, because the
   job reads the file every minute and must never see half of it; then the
-  sheet closes.  Cancel closes it without writing.  Cards: Q-C-0058.  Test:
-  missing in Contract (white-box `t_GWRewind.m`).
+  sheet closes.  Cancel closes it without writing.  Cards: Q-C-0058.  Test: unit `rewrite/Tests/Core/t_Rewind.m`.
 - **S-VIEW-362** Snapshot Now and status.  Snapshot Now writes an empty file
   `Library/Rewind/SnapshotNow` in the home folder (atomically, creating the
   folder when needed), which asks the job for a snapshot on its next run,
@@ -1308,7 +1288,7 @@ schedule file.
   KEY=VALUE lines read with the value trimmed but not cut, of which `count`,
   `latest` (a snapshot name) and `used` (bytes) are shown (S-VIEW-359).
   Decision: "1 snapshot" for one (the old app said "1 snapshots").  Cards:
-  Q-C-0058.  Test: missing.
+  Q-C-0058.  Test: unit `rewrite/Tests/Core/t_Rewind.m`.
 
 Design-away notes (area 4).
 

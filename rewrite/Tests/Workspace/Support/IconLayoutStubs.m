@@ -1,0 +1,96 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* Stand-ins for the services the icon view reaches: the collection
+ * controller (which only holds the items here), the pictures from other
+ * sources and the operations layer, so that a test drives the layout's own
+ * rules with no window and no file operation. */
+
+#import "IconLayoutStubs.h"
+#import "GWAliasCommands.h"
+#import "GWAppImageIcons.h"
+#import "GWCustomIcons.h"
+#import "GWExtensionsManager.h"
+#import "GWItemCollectionController.h"
+#import "GWLabelDot.h"
+#import "GWOperations.h"
+#import "GWThumbnails.h"
+
+#pragma clang diagnostic ignored "-Wincomplete-implementation"
+#pragma clang diagnostic ignored "-Wprotocol"
+#pragma clang diagnostic ignored "-Wobjc-protocol-property-synthesis"
+
+@implementation GWItemCollectionController
+@synthesize items = _items;
+@synthesize owner = _owner;
+@synthesize layout = _layout;
++ (NSArray *)dropTypes
+{
+  /* A view registers for drops with at least one type. */
+  return @[ NSFilenamesPboardType ];
+}
+- (BOOL)isSelected:(GWItem *)item
+{
+  return NO;
+}
+@end
+
+@implementation GWExtensionsManager
++ (GWExtensionsManager *)sharedManager
+{
+  return nil;
+}
+@end
+
+NSString *const GWExtensionBadgesDidChangeNotification = @"GWStubBadgesDidChange";
+
+NSUInteger GWStubThumbnailRequests = 0;
+
+NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
+{
+  GWStubThumbnailRequests++;
+  return nil;
+}
+
+NSImage *GWCustomIconForItem(GWItem *item, CGFloat size)
+{
+  return nil;
+}
+
+NSImage *GWAppImageIconForItem(GWItem *item, CGFloat size)
+{
+  return nil;
+}
+
+NSImage *GWAliasIconForItem(GWItem *item, CGFloat size)
+{
+  return nil;
+}
+
+NSImage *GWImageWithLabel(NSImage *image, GWLabel label)
+{
+  return image;
+}
+
+NSMutableArray *GWStubLabelRequests(void)
+{
+  static NSMutableArray *requests;
+  if (requests == nil) {
+    requests = [[NSMutableArray alloc] init];
+  }
+  return requests;
+}
+
+@implementation GWOperations
++ (BOOL)isPackage:(NSString *)path
+{
+  return [[path pathExtension] isEqualToString:@"app"];
+}
++ (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path
+{
+  [GWStubLabelRequests() addObject:@[ [path lastPathComponent], @(label) ]];
+  return YES;
+}
+@end

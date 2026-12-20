@@ -368,6 +368,18 @@ int main(void)
     XUnmapWindow(wm, utility);
     XSync(wm, False);
     PASS([[server clientWindowsForTaskbar:NO] count] == 2, "unmapped windows are not on screen");
+    {
+      /* Minimized windows stay in the list, marked hidden, so the Dock
+       * can still tell that the application has a window. */
+      long hiddenState = (long)A("_NET_WM_STATE_HIDDEN");
+
+      SetCardinals(framed, "_NET_WM_STATE", "ATOM", &hiddenState, 1);
+      XSync(wm, False);
+      values = [server clientWindowsForTaskbar:YES];
+      PASS([values count] == 1 && [[values lastObject] hidden] &&
+               ![[values lastObject] skipsTaskbar],
+           "a minimized window is hidden but does not skip the taskbar");
+    }
     END_SET("client list (S-PLAT-501)")
 
     START_SET("pointer (S-PLAT-401, S-PLAT-402)")
