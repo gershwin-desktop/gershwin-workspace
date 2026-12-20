@@ -5,7 +5,8 @@
 
 #import "GWRunPanel.h"
 
-#include <unistd.h>
+#import "GWCompletionEditor.h"
+#import "GWRunCompletion.h"
 
 static const CGFloat Margin = 20;
 static const CGFloat PanelWidth = 500;
@@ -18,61 +19,14 @@ static const CGFloat ButtonGap = 12;
 static const CGFloat BelowMenuBar = 14;
 static const CGFloat MenuBarHeight = 22;
 
-NSArray *GWRunCommandWords(NSString *line)
-{
-  NSMutableArray *words = [NSMutableArray array];
-  NSMutableString *word = nil;
-  BOOL quoted = NO;
-  for (NSUInteger i = 0; i < [line length]; i++) {
-    unichar c = [line characterAtIndex:i];
-    if (c == '"') {
-      quoted = !quoted;
-      /* "" is an empty word, not nothing. */
-      word = word ?: [NSMutableString string];
-    }
-    else if (!quoted && (c == ' ' || c == '\t')) {
-      if (word != nil) {
-        [words addObject:[word copy]];
-        word = nil;
-      }
-    }
-    else {
-      word = word ?: [NSMutableString string];
-      [word appendFormat:@"%C", c];
-    }
-  }
-  if (word != nil) {
-    [words addObject:[word copy]];
-  }
-  return (quoted || [words count] == 0) ? nil : words;
-}
-
-NSString *GWRunCommandExecutable(NSString *word)
-{
-  if ([word length] == 0) {
-    return nil;
-  }
-  if ([word rangeOfString:@"/"].location != NSNotFound) {
-    return access([word fileSystemRepresentation], X_OK) == 0 ? word : nil;
-  }
-  NSString *path = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
-  for (NSString *folder in [path componentsSeparatedByString:@":"]) {
-    if ([folder length] == 0) {
-      continue;
-    }
-    NSString *candidate = [folder stringByAppendingPathComponent:word];
-    BOOL directory = NO;
-    if ([[NSFileManager defaultManager] fileExistsAtPath:candidate isDirectory:&directory] &&
-        !directory && access([candidate fileSystemRepresentation], X_OK) == 0) {
-      return candidate;
-    }
-  }
-  return nil;
-}
+@interface GWRunPanel () <NSWindowDelegate>
+@end
 
 @implementation GWRunPanel {
   NSPanel *_panel;
   NSTextField *_field;
+  GWCompletionEditor *_editor;
+  GWListingCache *_listings;
   BOOL _running;
 }
 
@@ -104,6 +58,7 @@ NSString *GWRunCommandExecutable(NSString *word)
   /* The question says what it is; the title bar carries no text. */
   [_panel setTitle:@""];
   [_panel setReleasedWhenClosed:NO];
+  [_panel setDelegate:self];
 
   CGFloat y = height - Margin - LabelHeight;
   NSTextField *label = [[NSTextField alloc]
@@ -132,6 +87,29 @@ NSString *GWRunCommandExecutable(NSString *word)
                                       x:PanelWidth - Margin - 2 * ButtonWidth - ButtonGap];
   [cancel setKeyEquivalent:@"\e"];
   [_panel setInitialFirstResponder:_field];
+
+  /* Listings are reused for a few seconds, so typing does not rescan. */
+  _listings = [[GWListingCache alloc]
+      initWithClock:^NSTimeInterval {
+        return [NSDate timeIntervalSinceReferenceDate];
+      }];
+  _editor = [[GWCompletionEditor alloc] initWithFrame:NSZeroRect];
+  [_editor setFieldEditor:YES];
+  __weak GWRunPanel *weakSelf = self;
+  _editor.cancelHandler = ^{
+    [weakSelf cancel:nil];
+  };
+  _editor.suggestionProvider = ^NSString *(NSString *typed, BOOL explicitTab) {
+    GWRunPanel *panel = weakSelf;
+    return panel == nil ? nil
+                        : GWRunCompletionSuffix(typed, explicitTab, GWRunApplicationFolders(),
+                                                GWRunPathFolders(), panel->_listings);
+  };
+}
+
+- (id)windowWillReturnFieldEditor:(NSWindow *)window toObject:(id)object
+{
+  return object == _field ? _editor : nil;
 }
 
 - (void)runModal
@@ -147,6 +125,7 @@ NSString *GWRunCommandExecutable(NSString *word)
   [_panel makeFirstResponder:_field];
   _running = YES;
   [NSApp runModalForWindow:_panel];
+  [_editor stopSuggesting];
   [_panel orderOut:nil];
 }
 
@@ -168,25 +147,42 @@ NSString *GWRunCommandExecutable(NSString *word)
   if (!_running) {
     return;
   }
-  NSArray *words = GWRunCommandWords([_field stringValue]);
-  NSString *executable = words != nil ? GWRunCommandExecutable([words firstObject]) : nil;
-  if (executable != nil) {
-    NSTask *task = [[NSTask alloc] init];
-    [task setLaunchPath:executable];
-    [task setArguments:[words subarrayWithRange:NSMakeRange(1, [words count] - 1)]];
-    [task setCurrentDirectoryPath:NSHomeDirectory()];
-    @try {
-      [task launch];
-      [self finish];
-      return;
-    }
-    @catch (NSException *exception) {
-      NSLog(@"Run: %@ did not start: %@", executable, [exception reason]);
-    }
+  GWRunTarget *target = GWRunTargetForLine([_field stringValue], GWRunApplicationFolders());
+  if ([self open:target]) {
+    [self finish];
+    return;
   }
   /* Refused in place, so the line can be corrected. */
   NSBeep();
   [_panel makeFirstResponder:_field];
+}
+
+/* YES when the target was started. */
+- (BOOL)open:(GWRunTarget *)target
+{
+  if (target == nil) {
+    return NO;
+  }
+  NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
+  if (target.kind == GWRunTargetURL) {
+    NSURL *url = [NSURL URLWithString:target.location];
+    return url != nil && [workspace openURL:url];
+  }
+  if (target.kind == GWRunTargetApplication) {
+    return [workspace launchApplication:target.location];
+  }
+  NSTask *task = [[NSTask alloc] init];
+  [task setLaunchPath:target.location];
+  [task setArguments:target.arguments];
+  [task setCurrentDirectoryPath:NSHomeDirectory()];
+  @try {
+    [task launch];
+    return YES;
+  }
+  @catch (NSException *exception) {
+    NSLog(@"Run: %@ did not start: %@", target.location, [exception reason]);
+    return NO;
+  }
 }
 
 @end

@@ -5,7 +5,7 @@
 
 /* Tools > Run... reads its line without a shell (S-DESK-048, T-039). */
 
-#include "GWRunPanel.m"
+#import "GWRunCompletion.h"
 #import "Testing.h"
 
 int main(void)

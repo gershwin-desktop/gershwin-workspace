@@ -11,13 +11,6 @@
 
 #import <AppKit/AppKit.h>
 
-/* The words of a command line; nil for an empty line or an open quote. */
-NSArray *GWRunCommandWords(NSString *line);
-
-/* The executable a command word names: a path as it is, a bare name
- * looked up in the directories of PATH; nil when there is none. */
-NSString *GWRunCommandExecutable(NSString *word);
-
 @interface GWRunPanel : NSObject
 /* Runs the dialog until a command started or it was cancelled. */
 + (void)run;

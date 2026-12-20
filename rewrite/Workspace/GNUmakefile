@@ -27,7 +27,7 @@ WorkspaceNext_OBJC_FILES += GWSearchController.m GWThumbnails.m GWLookInsidePane
 # Make Alias, Show Original and the alias badge (T-026).
 WorkspaceNext_OBJC_FILES += GWAliasCommands.m
 # Go to Folder, Open in Terminal, the file manager bus and volume watch (T-027).
-WorkspaceNext_OBJC_FILES += GWShellServices.m GWGoToFolderPanel.m
+WorkspaceNext_OBJC_FILES += GWShellServices.m GWGoToFolderPanel.m GWCompletionEditor.m
 # Folder stacks of the Dock (T-029).
 WorkspaceNext_OBJC_FILES += GWDockStack.m
 # Recent Folders and the About panel (T-028).
@@ -54,7 +54,7 @@ WorkspaceNext_OBJC_FILES += GWTrashFlight.m GWTrashFlightPath.m GWSidebarSearche
 WorkspaceNext_OBJC_FILES += GWArrangeLogically.m GWRewindWindow.m
 # The desktop picture, the application icon and the Tools and Help menus
 # (T-039).
-WorkspaceNext_OBJC_FILES += GWDesktopBackground.m GWAppIcon.m GWRunPanel.m
+WorkspaceNext_OBJC_FILES += GWDesktopBackground.m GWAppIcon.m GWRunPanel.m GWRunCompletion.m
 # The sidebar and path bar of folder windows (T-040).
 WorkspaceNext_OBJC_FILES += GWSidebar.m
 WorkspaceNext_OBJC_FILES += GWLowDiskWarning.m

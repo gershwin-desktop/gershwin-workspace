@@ -391,7 +391,17 @@ Dock and the menu bar.
   words at spaces, double quotes keeping spaces inside one word, and starts
   the program the first word names (a path, or a name looked up in `PATH`)
   with the rest as its arguments, without a shell: `~`, `$HOME` and the like
-  stay as typed.  A program that cannot be found or started is refused
+  stay as typed.  When the first word names nothing, the longest run of words
+  joined by spaces that names a program or an application bundle in the
+  application folders is the program and the rest are arguments (Q-C-0012);
+  a URL is started as it is, without a file check (Q-C-0011).  The field
+  completes in grey after a pause, taken over with Right Arrow or Tab, using
+  the editor Go to Folder shares: a word with a slash or a leading `~`
+  completes like a folder; a name completes from the application folders
+  first (bundles without ".app"), and from the `PATH` folders only on an
+  explicit Tab (Q-C-0003, Q-C-0005); the first name in name order wins
+  (Q-C-0004); directory listings are reused for 10 seconds (Q-C-0002).
+  A program that cannot be found or started is refused
   with a beep and the dialog stays with the line in it; Cancel and Escape
   close it.  Help has, in order: "Workspace Help" (the toolkit's standard
   help, which says how to get help on an element when the application
@@ -402,9 +412,12 @@ Dock and the menu bar.
   https://raw.githubusercontent.com/gershwin-desktop/gershwin-workspace/refs/heads/main/COPYING).
   A page that no application opens is answered with a beep.  Decision: the
   old application asks for an application with its Open With dialog in that
-  case; the rewrite does not, as no file is being opened.  Cards: none
-  (T-039).  Test: Shell/t_Look.m (titles and the key),
-  rewrite/Tests/Workspace/t_RunPanel.m (the line).
+  case; the rewrite does not, as no file is being opened.  Cards: Q-C-0002,
+  Q-C-0003, Q-C-0004, Q-C-0005, Q-C-0011, Q-C-0012 (T-039).  Test:
+  Shell/t_Look.m (titles and the key), rewrite/Tests/Workspace/t_RunPanel.m
+  (the line), rewrite/Tests/Workspace/t_RunCompletion.m (completion, cache,
+  targets).  The 50 ms pause and the caret rules (Q-C-0007 to Q-C-0009) are
+  GUI-only and not covered.
 
 ### 1.11 Design notes (Desktop)
 
