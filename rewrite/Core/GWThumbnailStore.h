@@ -124,3 +124,7 @@ NSDictionary *GWPNGText(NSData *png);
 /* Pixel size from the head of a PNG, GIF, JPEG or BMP file; NO when the
  * format is not one of these or the head is cut short. */
 BOOL GWImageHeadSize(NSData *head, NSUInteger *width, NSUInteger *height);
+
+/* A handle on path when it is a regular file, else nil: a pipe or device
+ * named like a picture would block its reader forever (Q-A-0276). */
+NSFileHandle *GWRegularFileHandle(NSString *path);

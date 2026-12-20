@@ -165,6 +165,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   NSArray *_shownColumns;            /* of names */
   NSMutableDictionary *_comments;    /* path -> comment, read when first shown */
   NSMutableDictionary *_versions;    /* path -> version text, read when first shown */
+  CGFloat _sizeRoom;                 /* width of the longest size text with its insets */
   GWListHeaderView *_header;
   GWListCornerView *_corner;
   NSRect _band;
@@ -271,10 +272,17 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
                       : [[ColumnRow(name) objectAtIndex:2] doubleValue];
 }
 
+/* The stored width, but never less than the Size column needs (S-VIEW-108). */
+- (CGFloat)neededWidthOf:(NSString *)name
+{
+  CGFloat width = [self storedWidthOf:name];
+  return [name isEqualToString:@"size"] ? MAX(width, _sizeRoom) : width;
+}
+
 /* The last column shown takes the room left (S-VIEW-105). */
 - (CGFloat)widthOf:(NSString *)name
 {
-  CGFloat width = [self storedWidthOf:name];
+  CGFloat width = [self neededWidthOf:name];
   if ([name isEqualToString:[_shownColumns lastObject]]) {
     width = MAX(width, NSWidth([self bounds]) - [self xOfColumn:name]);
   }
@@ -579,7 +587,20 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
 - (void)setFolderSizes:(NSDictionary *)folderSizes
 {
   _folderSizes = [folderSizes copy];
+  [self measureSizeRoom];
   [self setNeedsDisplay:YES];
+}
+
+/* The longest size text decides how wide Size must be; measured when the rows or the folder
+ * sizes change, not at every draw. */
+- (void)measureSizeRoom
+{
+  NSDictionary *attributes = @{NSFontAttributeName : [NSFont systemFontOfSize:_textSize]};
+  CGFloat longest = 0;
+  for (GWItem *item in _rows) {
+    longest = MAX(longest, [[self textOf:@"size" item:item] sizeWithAttributes:attributes].width);
+  }
+  _sizeRoom = ceil(longest) + TextInset + SizeRightInset;
 }
 
 - (void)sortWhenSettled
@@ -630,6 +651,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     [index setObject:@(i) forKey:item.identity];
   }];
   _rowIndex = index;
+  [self measureSizeRoom];
   [_comments removeAllObjects];
   [_versions removeAllObjects];
   if (_collection != nil && _collection.layout == self) {
@@ -639,7 +661,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   NSSize room = GWRoomForDocumentHeight(self, height, HeaderHeight);
   CGFloat width = 0;
   for (NSString *name in _shownColumns) {
-    width += [self storedWidthOf:name];
+    width += [self neededWidthOf:name];
   }
   [self setFrameSize:NSMakeSize(MAX(width, room.width), MAX(height, room.height))];
   [_header setFrameSize:NSMakeSize(NSWidth([self frame]), HeaderHeight)];

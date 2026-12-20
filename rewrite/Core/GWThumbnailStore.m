@@ -151,6 +151,21 @@ NSDictionary *GWPNGText(NSData *png)
   return text;
 }
 
+NSFileHandle *GWRegularFileHandle(NSString *path)
+{
+  /* Opening without blocking lets the check run before any read. */
+  int fd = open([path fileSystemRepresentation], O_RDONLY | O_NONBLOCK);
+  struct stat info;
+  if (fd < 0) {
+    return nil;
+  }
+  if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode)) {
+    close(fd);
+    return nil;
+  }
+  return [[NSFileHandle alloc] initWithFileDescriptor:fd closeOnDealloc:YES];
+}
+
 BOOL GWImageHeadSize(NSData *head, NSUInteger *width, NSUInteger *height)
 {
   const unsigned char *b = [head bytes];

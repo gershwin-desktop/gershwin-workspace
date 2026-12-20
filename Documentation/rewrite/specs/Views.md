@@ -86,7 +86,7 @@ them.
   count as the folder lists them), an image shows its pixel size with a
   multiplication sign and the language's thousands separator, other items
   show nothing.  The cell grows by the line when the option is on and
-  returns to its old height when it is turned off (E23).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (folder count; the image size line is not built).
+  returns to its old height when it is turned off (E23).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (folder count, image size line).  The size is read from the file head with `GWImageHeadSize` (PNG, GIF, JPEG, BMP) and cached per item and modification date.
 - **S-VIEW-009** Icon preview is on by default: an image file draws its own
   thumbnail and a document draws a content preview.  With it off, every file
   draws the document type icon of its type, never a blank generic icon
@@ -553,7 +553,9 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   down for descending, drawn by the list itself.  Cards: Q-A-0242.  Test:
   missing (pixel golden).
 - **S-VIEW-108** The Size column is never truncated: it keeps room for the
-  longest size.  Cards: Q-A-0248.  Test: missing.
+  longest size: the column is never narrower than the widest size text
+  plus its insets, whatever width is stored.  Cards: Q-A-0248.  Test: unit
+  `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
 
 ### 2.2 Sorting
 

@@ -5,10 +5,6 @@
 
 #import "GWThumbnails.h"
 
-#include <fcntl.h>
-#include <sys/stat.h>
-#include <unistd.h>
-
 /* Pictures larger than this are not expanded (S-LOOK-404): 60000 by 60000
  * would need gigabytes. */
 static const unsigned long long MaxPixels = 40ULL * 1000 * 1000;
@@ -318,19 +314,10 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
 
 + (NSBitmapImageRep *)reducedImageOfPath:(NSString *)path pixels:(NSUInteger)box
 {
-  /* Only a regular file is read: a pipe or device named like a picture
-   * would block the worker forever (Q-A-0276).  Opening without blocking
-   * lets the check run before any read. */
-  int fd = open([path fileSystemRepresentation], O_RDONLY | O_NONBLOCK);
-  struct stat info;
-  if (fd < 0) {
+  NSFileHandle *file = GWRegularFileHandle(path);
+  if (file == nil) {
     return nil;
   }
-  if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode)) {
-    close(fd);
-    return nil;
-  }
-  NSFileHandle *file = [[NSFileHandle alloc] initWithFileDescriptor:fd closeOnDealloc:YES];
   NSData *head = [file readDataOfLength:64 * 1024];
   NSUInteger width = 0, height = 0;
   if (GWImageHeadSize(head, &width, &height)) {
@@ -340,7 +327,7 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
       return nil;
     }
   }
-  else if ((unsigned long long)info.st_size > MaxUnknownBytes) {
+  else if ([file seekToEndOfFile] > MaxUnknownBytes) {
     return nil;
   }
   [file seekToFileOffset:0];

@@ -146,6 +146,22 @@ int main(void)
        "the text size is clamped to 10 to 16");
   END_SET("S-VIEW-115 what the cells say")
 
+  START_SET("S-VIEW-108 the Size column keeps room for the longest size")
+  NSString *wide = [root stringByAppendingPathComponent:@"wide.txt"];
+  [[NSMutableData dataWithLength:999] writeToFile:wide atomically:NO];
+  GWItem *wideItem = [GWItem itemAtPath:wide];
+  list = ListOf(@[ wideItem ]);
+  list.columns = @{@"size" : @{@"width" : @40}};
+  [list reloadItems];
+  NSDictionary *face = @{NSFontAttributeName : [NSFont systemFontOfSize:list.textSize]};
+  CGFloat text = ceil([@"999 bytes" sizeWithAttributes:face].width);
+  PASS([list widthOf:@"size"] >= text + 27,
+       "a narrow stored width grows to the text and its insets");
+  list.columns = @{@"size" : @{@"width" : @300}};
+  [list reloadItems];
+  PASS([list widthOf:@"size"] == 300, "a wider stored width is kept");
+  END_SET("S-VIEW-108 the Size column keeps room for the longest size")
+
   START_SET("S-VIEW-202 a column is 205 wide, in whole points, never below 100")
   GWColumnLayout *columns = [[[GWColumnLayout alloc] initWithFrame:NSMakeRect(0, 0, 800, 400)]
       autorelease];

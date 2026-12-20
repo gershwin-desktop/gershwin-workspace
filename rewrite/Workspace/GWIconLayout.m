@@ -157,6 +157,10 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
    * the dearest part of laying out a big folder, and every hit test and
    * redraw asks for the plate again. */
   NSMutableDictionary *_plates;
+  /* Identity -> @[modification date, size text or NSNull], so the file
+   * head is read once per version of a file, not at every redraw
+   * (S-VIEW-008). */
+  NSMutableDictionary *_imageSizes;
   CGFloat _platesTextSize;
   CGFloat _platesWidth;
   NSDictionary *_textAttributes;
@@ -189,6 +193,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     _storedPlaces = @{};
     _places = [NSMutableDictionary dictionary];
     _plates = [NSMutableDictionary dictionary];
+    _imageSizes = [NSMutableDictionary dictionary];
     _expected = [NSMutableDictionary dictionary];
     _items = @[];
     [self registerForDraggedTypes:[GWItemCollectionController dropTypes]];
@@ -331,7 +336,31 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
                                                                          error:NULL];
     return GWItemCountText([names count]);
   }
-  return nil;
+  return item.kind == GWItemKindFile ? [self pixelSizeTextFor:item] : nil;
+}
+
+/* "1,920 x 1,080" (with a multiplication sign and the locale's grouping)
+ * for a picture whose head says its size; nil for any other file. */
+- (NSString *)pixelSizeTextFor:(GWItem *)item
+{
+  NSArray *known = [_imageSizes objectForKey:item.identity];
+  if (known == nil || ![[known objectAtIndex:0] isEqual:item.modificationDate]) {
+    NSString *text = nil;
+    NSFileHandle *file = GWRegularFileHandle(item.path);
+    NSUInteger width = 0, height = 0;
+    if (GWImageHeadSize([file readDataOfLength:64 * 1024], &width, &height)) {
+      NSNumberFormatterStyle style = NSNumberFormatterDecimalStyle;
+      text = [NSString stringWithFormat:@"%@ \u00D7 %@",
+                                        [NSNumberFormatter localizedStringFromNumber:@(width)
+                                                                         numberStyle:style],
+                                        [NSNumberFormatter localizedStringFromNumber:@(height)
+                                                                         numberStyle:style]];
+    }
+    known = @[ item.modificationDate ?: [NSNull null], text ?: [NSNull null] ];
+    [_imageSizes setObject:known forKey:item.identity];
+  }
+  NSString *text = [known objectAtIndex:1];
+  return [text isKindOfClass:[NSString class]] ? text : nil;
 }
 
 #pragma mark - Layout

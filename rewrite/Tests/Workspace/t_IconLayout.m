@@ -22,6 +22,7 @@
 @interface GWIconLayout (Testing)
 - (id)plateFor:(GWItem *)item;
 - (CGFloat)plateWidth;
+- (NSString *)infoLineFor:(GWItem *)item;
 @end
 
 static NSString *MakeTempFolder(void)
@@ -165,6 +166,27 @@ int main(void)
            layout.grid.cellHeight == cellOff,
        "S-VIEW-008 turning it off returns the plate and the cell to the old height");
   END_SET("S-VIEW-008 the info line is off by default and a folder counts its items")
+
+  START_SET("S-VIEW-008 a picture's info line is its pixel size")
+  /* Only the head of a PNG: signature, IHDR length and name, then 1920 by 1080. */
+  const unsigned char head[24] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13,
+                                  'I',  'H', 'D', 'R', 0,    0,    0x07, 0x80, 0, 0, 0x04, 0x38};
+  [[NSData dataWithBytes:head length:sizeof(head)]
+      writeToFile:[root stringByAppendingPathComponent:@"shot.png"]
+       atomically:NO];
+  GWItem *shot = ItemNamed(root, @"shot.png");
+  layout = LayoutOf(@[ shot, file ]);
+  layout.showItemInfo = YES;
+  NSString *expected = [NSString
+      stringWithFormat:@"%@ \u00D7 %@",
+                       [NSNumberFormatter localizedStringFromNumber:@1920
+                                                        numberStyle:NSNumberFormatterDecimalStyle],
+                       [NSNumberFormatter localizedStringFromNumber:@1080
+                                                        numberStyle:NSNumberFormatterDecimalStyle]];
+  PASS_EQUAL([layout infoLineFor:shot], expected,
+             "a PNG shows width, a multiplication sign and height, grouped by the locale");
+  PASS([layout infoLineFor:file] == nil, "another file shows nothing");
+  END_SET("S-VIEW-008 a picture's info line is its pixel size")
 
   START_SET("S-VIEW-009 with the preview off no thumbnail is asked for")
   GWStubThumbnailRequests = 0;
