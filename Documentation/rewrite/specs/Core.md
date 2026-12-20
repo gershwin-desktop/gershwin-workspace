@@ -732,9 +732,12 @@ is deselected); with no pending Cut it deselects everything and forgets the type
 prefix.  While a rename is open, Escape cancels the rename instead.
 Cards: Q-A-0154.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m`; also Smoke/t_WTPSmoke.m (Escape undims).
 
-**S-CORE-100** Starting a Paste of cut items clears the dimming.  The paste of items
-cut from the Trash is a put-back.
-Cards: Q-A-0146.  Test: missing.
+**S-CORE-100** Starting a Paste of cut items clears the dimming.  Decided: items
+cut from the Trash move to where they are pasted, as any cut item does
+(S-OPS-404); Put Back is the command that returns them to where they came
+from.
+Cards: Q-A-0146.  Test: missing (the paste is started by the window
+controllers, which need windows).
 
 ### 2.10 Source cards and design notes (Selection and collection)
 
