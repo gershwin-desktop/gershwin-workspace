@@ -56,3 +56,11 @@ t_DSStoreReplaceEntry_OBJC_FILES += ../../DSStore/DSStore.m \
                                     ../../DSStore/DSBuddyAllocator.m \
                                     ../../DSStore/SimpleColor.m
 t_DSStoreReplaceEntry_TOOL_LIBS += -lgnustep-gui
+
+# Regressions found when the store was reviewed for reuse in the rewrite.
+t_DSStoreReview_OBJC_FILES += ../../DSStore/DSStore.m \
+                              ../../DSStore/DSStoreCodecs.m \
+                              ../../DSStore/DSStoreEntry.m \
+                              ../../DSStore/DSBuddyAllocator.m \
+                              ../../DSStore/SimpleColor.m
+t_DSStoreReview_TOOL_LIBS += -lgnustep-gui

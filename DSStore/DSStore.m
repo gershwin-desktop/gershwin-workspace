@@ -1,7 +1,31 @@
 /*
  * Copyright (c) 2025-26 Simon Peter
  *
- * SPDX-License-Identifier: BSD-2-Clause
+ * SPDX-License-Identifier: BSD-2-Clause AND MIT
+ *
+ * Parts of this file port the allocator and the B-tree writer of the
+ * ds_store package, which carries this notice:
+ *
+ *   Copyright (c) 2014 Alastair Houghton
+ *
+ *   Permission is hereby granted, free of charge, to any person obtaining a
+ *   copy of this software and associated documentation files (the
+ *   "Software"), to deal in the Software without restriction, including
+ *   without limitation the rights to use, copy, modify, merge, publish,
+ *   distribute, sublicense, and/or sell copies of the Software, and to
+ *   permit persons to whom the Software is furnished to do so, subject to
+ *   the following conditions:
+ *
+ *   The above copyright notice and this permission notice shall be included
+ *   in all copies or substantial portions of the Software.
+ *
+ *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ *   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ *   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ *   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ *   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ *   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ *   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
 #import "DSStore.h"
@@ -70,7 +94,8 @@ NSString * const DSStoreCommentErrorDomain = @"DSStoreCommentErrorDomain";
 }
 
 - (BOOL)load {
-    // Initialize buddy allocator
+    // Initialize buddy allocator; a reload replaces the one before.
+    [_allocator release];
     _allocator = [[DSBuddyAllocator alloc] initWithFile:_filePath];
     if (![_allocator open]) {
         return NO;
@@ -262,12 +287,15 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
     NSData *unicodeData = [block readBytes:filenameLength * 2];
     NSString *filename = [[[NSString alloc] initWithData:unicodeData
                                               encoding:NSUTF16BigEndianStringEncoding] autorelease];
+    /* Four-char codes are bytes in the old single-byte encoding, not
+     * ASCII text: decoded as ASCII a code with a high byte came back nil
+     * and was written back as zeros. */
     NSData *codeData = [block readBytes:4];
     NSString *code = [[[NSString alloc] initWithData:codeData
-                                          encoding:NSASCIIStringEncoding] autorelease];
+                                          encoding:NSMacOSRomanStringEncoding] autorelease];
     NSData *typeData = [block readBytes:4];
     NSString *type = [[[NSString alloc] initWithData:typeData
-                                          encoding:NSASCIIStringEncoding] autorelease];
+                                          encoding:NSMacOSRomanStringEncoding] autorelease];
 
     id value = nil;
     if ([type isEqualToString:@"bool"]) {
@@ -291,7 +319,7 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
                                        encoding:NSUTF16BigEndianStringEncoding] autorelease];
     } else if ([type isEqualToString:@"type"]) {
         value = [[[NSString alloc] initWithData:[block readBytes:4]
-                                       encoding:NSASCIIStringEncoding] autorelease];
+                                       encoding:NSMacOSRomanStringEncoding] autorelease];
     } else if ([type isEqualToString:@"comp"] || [type isEqualToString:@"dutc"]) {
         value = [NSNumber numberWithUnsignedLongLong:[block readUInt64]];
     } else {
@@ -644,7 +672,8 @@ static NSString *entryKey(NSString *filename, NSString *code)
     
     DSStoreEntry *entry = [self entryForFilename:filename code:code];
     if (entry) {
-        [_entries removeObject:entry];
+        /* By identity: -removeObject: compared it with every record. */
+        [_entries removeObjectIdenticalTo:entry];
         DESTROY(_entryIndex);
         _dirty = YES;  // Mark as modified
     }
@@ -693,11 +722,12 @@ static NSString *entryKey(NSString *filename, NSString *code)
     DSStoreEntry *entry = [self entryForFilename:@"." code:@"fwi0"];
     if (entry && [[entry value] isKindOfClass:[NSData class]] && [[entry value] length] >= 8) {
         const unsigned char *fb = [(NSData *)[entry value] bytes];
-        /* stored big-endian: top/left/bottom/right (2 bytes each) */
-        uint16_t top    = (uint16_t)((fb[0] << 8) | fb[1]);
-        uint16_t left   = (uint16_t)((fb[2] << 8) | fb[3]);
-        uint16_t bottom = (uint16_t)((fb[4] << 8) | fb[5]);
-        uint16_t right  = (uint16_t)((fb[6] << 8) | fb[7]);
+        /* stored big-endian: top/left/bottom/right (2 bytes each), signed:
+         * a window on a screen left of or above the main one is negative. */
+        int16_t top    = (int16_t)((fb[0] << 8) | fb[1]);
+        int16_t left   = (int16_t)((fb[2] << 8) | fb[3]);
+        int16_t bottom = (int16_t)((fb[4] << 8) | fb[5]);
+        int16_t right  = (int16_t)((fb[6] << 8) | fb[7]);
         return NSMakeRect(left, top, right - left, bottom - top);
     }
     return NSZeroRect;
@@ -1200,19 +1230,7 @@ static NSUInteger indexOfColumn(NSArray *columns, NSString *columnName) {
 // Directory entry management methods
 
 - (void)removeAllEntriesForFilename:(NSString *)filename {
-    NSMutableArray *toRemove = [NSMutableArray array];
-    
-    for (DSStoreEntry *entry in _entries) {
-        if ([[entry filename] isEqualToString:filename]) {
-            [toRemove addObject:entry];
-        }
-    }
-    
-    for (DSStoreEntry *entry in toRemove) {
-        [_entries removeObject:entry];
-        _dirty = YES;
-    }
-    DESTROY(_entryIndex);
+    [self removeAllEntriesForFilenames:[NSSet setWithObject:filename]];
 }
 
 - (void)removeAllEntriesForFilenames:(NSSet *)filenames {
@@ -1231,17 +1249,18 @@ static NSUInteger indexOfColumn(NSArray *columns, NSString *columnName) {
 }
 
 - (void)removeEntriesForFilename:(NSString *)filename codes:(NSSet *)codes {
-    NSMutableArray *toRemove = [NSMutableArray array];
-    
+    /* One pass keeping the rest: removing each match with -removeObject:
+     * compared it with every record, quadratic for an item with many. */
+    NSMutableArray *kept = [NSMutableArray arrayWithCapacity:[_entries count]];
+
     for (DSStoreEntry *entry in _entries) {
-        if ([[entry filename] isEqualToString:filename]
-            && [codes containsObject: [entry code]]) {
-            [toRemove addObject:entry];
+        if (!([[entry filename] isEqualToString:filename]
+              && [codes containsObject: [entry code]])) {
+            [kept addObject:entry];
         }
     }
-    
-    for (DSStoreEntry *entry in toRemove) {
-        [_entries removeObject:entry];
+    if ([kept count] != [_entries count]) {
+        [_entries setArray:kept];
         _dirty = YES;
     }
     DESTROY(_entryIndex);

@@ -73,27 +73,23 @@ static inline uint16_t swapInt16BigToHost(uint16_t x) {
         length += 4;
     } else if ([entryType isEqualToString:@"comp"] || [entryType isEqualToString:@"dutc"]) {
         length += 8;
+    } else if ([self.value isKindOfClass:[NSData class]]) {
+        /* A type this code does not know is kept as length + bytes, the
+         * way -[DSStore _readRecord:] read it. */
+        length += 4 + [(NSData *)self.value length];
     }
     
     return length;
 }
 
+/* The store is big-endian on disk; an unconditional swap wrote it
+ * little-endian on a big-endian host (OpenBSD runs on some). */
 static uint32_t swapBytes32(uint32_t value) {
-    return ((value & 0xFF000000) >> 24) |
-           ((value & 0x00FF0000) >> 8) |
-           ((value & 0x0000FF00) << 8) |
-           ((value & 0x000000FF) << 24);
+    return NSSwapHostIntToBig(value);
 }
 
 static uint64_t swapBytes64(uint64_t value) {
-    return ((value & 0xFF00000000000000ULL) >> 56) |
-           ((value & 0x00FF000000000000ULL) >> 40) |
-           ((value & 0x0000FF0000000000ULL) >> 24) |
-           ((value & 0x000000FF00000000ULL) >> 8) |
-           ((value & 0x00000000FF000000ULL) << 8) |
-           ((value & 0x0000000000FF0000ULL) << 24) |
-           ((value & 0x000000000000FF00ULL) << 40) |
-           ((value & 0x00000000000000FFULL) << 56);
+    return NSSwapHostLongLongToBig(value);
 }
 
 - (NSData *)encode {
@@ -106,7 +102,8 @@ static uint64_t swapBytes64(uint64_t value) {
     [data appendData:utf16Data];
     
     // Write code (4 bytes)
-    NSData *codeData = [self.code dataUsingEncoding:NSASCIIStringEncoding];
+    /* Four-char codes are single-byte (see -[DSStore _readRecord:]). */
+    NSData *codeData = [self.code dataUsingEncoding:NSMacOSRomanStringEncoding];
     if ([codeData length] >= 4) {
         [data appendBytes:[codeData bytes] length:4];
     } else {
@@ -117,7 +114,7 @@ static uint64_t swapBytes64(uint64_t value) {
     }
     
     // Write type (4 bytes)  
-    NSData *typeData = [self.type dataUsingEncoding:NSASCIIStringEncoding];
+    NSData *typeData = [self.type dataUsingEncoding:NSMacOSRomanStringEncoding];
     if ([typeData length] >= 4) {
         [data appendBytes:[typeData bytes] length:4];
     } else {
@@ -150,19 +147,22 @@ static uint64_t swapBytes64(uint64_t value) {
             [data appendData:valueUtf16];
         }
     } else if ([self.type isEqualToString:@"type"]) {
+        /* Always four bytes, as -byteLength counts them: a record cut short
+         * misaligns every record after it in the node. */
+        NSData *typeValue = nil;
+        char typeBuf[4] = {0};
         if ([self.value isKindOfClass:[NSString class]]) {
-            NSData *typeValue = [(NSString *)self.value dataUsingEncoding:NSASCIIStringEncoding];
-            if ([typeValue length] >= 4) {
-                [data appendBytes:[typeValue bytes] length:4];
-            } else {
-                char typeBuf[4] = {0};
-                memcpy(typeBuf, [typeValue bytes], [typeValue length]);
-                [data appendBytes:typeBuf length:4];
-            }
+            typeValue = [(NSString *)self.value dataUsingEncoding:NSMacOSRomanStringEncoding];
         }
+        memcpy(typeBuf, [typeValue bytes], MIN([typeValue length], (NSUInteger)4));
+        [data appendBytes:typeBuf length:4];
     } else if ([self.type isEqualToString:@"comp"] || [self.type isEqualToString:@"dutc"]) {
         uint64_t longLongValue = swapBytes64([self.value unsignedLongLongValue]);
         [data appendBytes:&longLongValue length:8];
+    } else if ([self.value isKindOfClass:[NSData class]]) {
+        uint32_t valueLength = swapBytes32((uint32_t)[(NSData *)self.value length]);
+        [data appendBytes:&valueLength length:4];
+        [data appendData:(NSData *)self.value];
     }
     
     return data;
@@ -454,14 +454,15 @@ static DSStoreEntry *patchedPlistEntry(NSString *filename, NSString *code,
 }
 
 + (DSStoreEntry *)windowGeometryEntryForFile:(NSString *)filename rect:(NSRect)rect viewStyle:(NSString *)viewStyle {
-    /* fwi0: 16 bytes: top/left/bottom/right (2-byte big-endian each), then a
+    /* fwi0: 16 bytes: top/left/bottom/right (2-byte big-endian each, signed:
+     * a negative double cast straight to unsigned is undefined), then a
      * 4-byte view-style 4CC, then 4 bytes of flags/unknown. */
     NSMutableData *data = [NSMutableData dataWithCapacity:16];
 
-    uint16_t top    = swapInt16HostToBig((uint16_t)rect.origin.y);
-    uint16_t left   = swapInt16HostToBig((uint16_t)rect.origin.x);
-    uint16_t bottom = swapInt16HostToBig((uint16_t)(rect.origin.y + rect.size.height));
-    uint16_t right  = swapInt16HostToBig((uint16_t)(rect.origin.x + rect.size.width));
+    uint16_t top    = swapInt16HostToBig((uint16_t)(int16_t)rect.origin.y);
+    uint16_t left   = swapInt16HostToBig((uint16_t)(int16_t)rect.origin.x);
+    uint16_t bottom = swapInt16HostToBig((uint16_t)(int16_t)(rect.origin.y + rect.size.height));
+    uint16_t right  = swapInt16HostToBig((uint16_t)(int16_t)(rect.origin.x + rect.size.width));
 
     [data appendBytes:&top length:2];
     [data appendBytes:&left length:2];
@@ -583,10 +584,10 @@ static DSStoreEntry *patchedPlistEntry(NSString *filename, NSString *code,
     /* fwi0: top/left/bottom/right(0-7) style4CC(8-11) flags(12-15).
      * Workspace owns the bounds and the view style; the trailing flags/unknown
      * bytes are carried forward. */
-    uint16_t top    = swapInt16HostToBig((uint16_t)rect.origin.y);
-    uint16_t left   = swapInt16HostToBig((uint16_t)rect.origin.x);
-    uint16_t bottom = swapInt16HostToBig((uint16_t)(rect.origin.y + rect.size.height));
-    uint16_t right  = swapInt16HostToBig((uint16_t)(rect.origin.x + rect.size.width));
+    uint16_t top    = swapInt16HostToBig((uint16_t)(int16_t)rect.origin.y);
+    uint16_t left   = swapInt16HostToBig((uint16_t)(int16_t)rect.origin.x);
+    uint16_t bottom = swapInt16HostToBig((uint16_t)(int16_t)(rect.origin.y + rect.size.height));
+    uint16_t right  = swapInt16HostToBig((uint16_t)(int16_t)(rect.origin.x + rect.size.width));
 
     char style[4] = {'i', 'c', 'n', 'v'};
     if (viewStyle) {

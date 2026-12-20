@@ -1,7 +1,31 @@
 /*
  * Copyright (c) 2026 Simon Peter
  *
- * SPDX-License-Identifier: BSD-2-Clause OR GPL-3.0-or-later
+ * SPDX-License-Identifier: (BSD-2-Clause OR GPL-3.0-or-later) AND MIT
+ *
+ * Parts of this file port the allocator and the B-tree writer of the
+ * ds_store package, which carries this notice:
+ *
+ *   Copyright (c) 2014 Alastair Houghton
+ *
+ *   Permission is hereby granted, free of charge, to any person obtaining a
+ *   copy of this software and associated documentation files (the
+ *   "Software"), to deal in the Software without restriction, including
+ *   without limitation the rights to use, copy, modify, merge, publish,
+ *   distribute, sublicense, and/or sell copies of the Software, and to
+ *   permit persons to whom the Software is furnished to do so, subject to
+ *   the following conditions:
+ *
+ *   The above copyright notice and this permission notice shall be included
+ *   in all copies or substantial portions of the Software.
+ *
+ *   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+ *   OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+ *   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+ *   IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+ *   CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+ *   TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+ *   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 /*
  * See DSBuddyAllocator.h for the rationale.  Ported from the reference
@@ -15,6 +39,15 @@ static inline uint32_t BE32(uint32_t x) { return NSSwapHostIntToBig(x); }
 static inline uint32_t fromBE32(uint32_t x) { return NSSwapBigIntToHost(x); }
 static inline uint16_t fromBE16(uint16_t x) { return NSSwapBigShortToHost(x); }
 static inline uint16_t BE16(uint16_t x) { return NSSwapHostShortToBig(x); }
+
+/* Offsets in the header come from the file and need not be aligned;
+ * dereferencing them as uint32_t traps on strict-alignment CPUs. */
+static inline uint32_t readBE32At(const void *bytes, NSUInteger offset)
+{
+    uint32_t v;
+    memcpy(&v, (const uint8_t *)bytes + offset, 4);
+    return fromBE32(v);
+}
 
 static NSUInteger bitLengthOf(NSUInteger n)
 {
@@ -75,6 +108,21 @@ static const uint8_t kHeaderTrailer[16] = {
     return [_data subdataWithRange:NSMakeRange(offset, length)];
 }
 
+/* Copies bytes straight out of the file image, zero past its end, for the
+ * fixed-size reads that used to build an NSData per number. */
+- (void)getBytes:(void *)buffer atOffset:(NSUInteger)offset length:(NSUInteger)length
+{
+    NSUInteger have = 0;
+
+    if (offset < [_data length]) {
+        have = MIN(length, [_data length] - offset);
+        memcpy(buffer, (const uint8_t *)[_data bytes] + offset, have);
+    }
+    if (have < length) {
+        memset((uint8_t *)buffer + have, 0, length - have);
+    }
+}
+
 - (void)setData:(NSData *)data atOffset:(NSUInteger)offset
 {
     NSUInteger end = offset + [data length];
@@ -94,38 +142,38 @@ static const uint8_t kHeaderTrailer[16] = {
     if (fileData == nil || [fileData length] < 36) {
         return NO;
     }
+    /* Reopening replaces the bytes read before. */
+    [_data release];
     _data = [[NSMutableData alloc] initWithData:fileData];
 
     /* Header */
-    if (fromBE32(*(const uint32_t *)[_data bytes]) != 1) return NO;
+    if (readBE32At([_data bytes], 0) != 1) return NO;
     if (memcmp([_data bytes] + 4, "Bud1", 4) != 0) return NO;
 
-    uint32_t rootOffset = fromBE32(*(const uint32_t *)([_data bytes] + 8));
+    uint32_t rootOffset = readBE32At([_data bytes], 8);
     memcpy(_unknown1, [_data bytes] + 20, 16);
     _rootBlock = rootOffset;
 
     /* Root block content at rootOffset + 4 */
-    NSUInteger base = rootOffset + 4;
+    NSUInteger base = (NSUInteger)rootOffset + 4;
     if (base + 8 > [_data length]) return NO;
 
-    uint32_t offsetCount = fromBE32(*(const uint32_t *)([_data bytes] + base));
-    uint32_t unknown2    = fromBE32(*(const uint32_t *)([_data bytes] + base + 4));
+    uint32_t offsetCount = readBE32At([_data bytes], base);
+    uint32_t unknown2    = readBE32At([_data bytes], base + 4);
     _unknown2 = unknown2;
 
     [_offsets removeAllObjects];
-    const uint32_t *otab =
-        (const uint32_t *)([_data bytes] + base + 8);
     /* A truncated file may claim more offsets than it holds. */
     uint32_t offsetsPresent = (uint32_t)(([_data length] - (base + 8)) / 4);
     if (offsetCount > offsetsPresent) offsetCount = offsetsPresent;
     for (uint32_t i = 0; i < offsetCount && i < 256; i++) {
-        [_offsets addObject:[NSNumber numberWithUnsignedInt:fromBE32(otab[i])]];
+        [_offsets addObject:[NSNumber numberWithUnsignedInt:readBE32At([_data bytes], base + 8 + 4 * (NSUInteger)i)]];
     }
 
     /* TOC */
     NSUInteger p = base + 8 + 256 * 4;
     if (p + 4 > [_data length]) return NO;
-    uint32_t tocCount = fromBE32(*(const uint32_t *)([_data bytes] + p));
+    uint32_t tocCount = readBE32At([_data bytes], p);
     p += 4;
     [_toc removeAllObjects];
     for (uint32_t i = 0; i < tocCount; i++) {
@@ -137,7 +185,7 @@ static const uint8_t kHeaderTrailer[16] = {
                                                   length:nlen
                                                 encoding:NSASCIIStringEncoding];
         p += nlen;
-        uint32_t bnum = fromBE32(*(const uint32_t *)([_data bytes] + p));
+        uint32_t bnum = readBE32At([_data bytes], p);
         p += 4;
         if (name) {
             [_toc setObject:[NSNumber numberWithUnsignedInt:bnum] forKey:name];
@@ -150,12 +198,12 @@ static const uint8_t kHeaderTrailer[16] = {
     for (int i = 0; i < 32; i++) [_free addObject:[NSMutableArray array]];
     for (int i = 0; i < 32; i++) {
         if (p + 4 > [_data length]) return NO;
-        uint32_t cnt = fromBE32(*(const uint32_t *)([_data bytes] + p));
+        uint32_t cnt = readBE32At([_data bytes], p);
         p += 4;
         NSMutableArray *bucket = [NSMutableArray arrayWithCapacity:cnt];
         for (uint32_t j = 0; j < cnt; j++) {
             if (p + 4 > [_data length]) return NO;
-            uint32_t off = fromBE32(*(const uint32_t *)([_data bytes] + p));
+            uint32_t off = readBE32At([_data bytes], p);
             p += 4;
             [bucket addObject:[NSNumber numberWithUnsignedInt:off]];
         }
@@ -168,6 +216,7 @@ static const uint8_t kHeaderTrailer[16] = {
 
 - (BOOL)openForWriting
 {
+    [_data release];
     _data = [[NSMutableData alloc] init];
 
     /* Header (root offset/size are rewritten in flush). */
@@ -503,26 +552,31 @@ static const uint8_t kHeaderTrailer[16] = {
 
 - (uint8_t)readUInt8
 {
-    NSData *d = [self readBytes:1];
-    return d.length ? *(const uint8_t *)[d bytes] : 0;
+    uint8_t v;
+    [_allocator getBytes:&v atOffset:(_contentOffset + _pos) length:1];
+    _pos += 1;
+    return v;
 }
 - (uint16_t)readUInt16
 {
-    NSData *d = [self readBytes:2];
-    if ([d length] < 2) return 0;
-    uint16_t v; memcpy(&v, [d bytes], 2); return fromBE16(v);
+    uint16_t v;
+    [_allocator getBytes:&v atOffset:(_contentOffset + _pos) length:2];
+    _pos += 2;
+    return fromBE16(v);
 }
 - (uint32_t)readUInt32
 {
-    NSData *d = [self readBytes:4];
-    if ([d length] < 4) return 0;
-    uint32_t v; memcpy(&v, [d bytes], 4); return fromBE32(v);
+    uint32_t v;
+    [_allocator getBytes:&v atOffset:(_contentOffset + _pos) length:4];
+    _pos += 4;
+    return fromBE32(v);
 }
 - (uint64_t)readUInt64
 {
-    NSData *d = [self readBytes:8];
-    if ([d length] < 8) return 0;
-    uint64_t v; memcpy(&v, [d bytes], 8); return NSSwapBigLongLongToHost(v);
+    uint64_t v;
+    [_allocator getBytes:&v atOffset:(_contentOffset + _pos) length:8];
+    _pos += 8;
+    return NSSwapBigLongLongToHost(v);
 }
 
 - (void)writeUInt8:(uint8_t)value
