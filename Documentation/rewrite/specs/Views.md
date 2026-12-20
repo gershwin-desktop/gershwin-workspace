@@ -890,6 +890,11 @@ is persisted; everything else is shared.
 - **S-VIEW-320** The top one-point separator exists in spatial windows only,
   does not catch clicks, and stays pinned to the top on resize.  Cards:
   Q-C-0111.  Test: missing.
+- **S-VIEW-345** At launch the standard folders of the home folder
+  (Applications, Documents, Downloads, Music, Pictures, Public, Templates,
+  Videos) are made when missing, as the old app makes them, so the sidebar
+  has them to list.  One that cannot be made is not listed.  Cards: T-040.
+  Test: Viewers/t_FolderLook.m.
 
 ### 4.3 Navigation
 
