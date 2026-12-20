@@ -202,6 +202,7 @@ BOOL GWImageHeadSize(NSData *head, NSUInteger *width, NSUInteger *height)
   NSMutableArray *_created;
   NSMutableArray *_deleted;
   BOOL _flushScheduled;
+  NSCondition *_cleanupWake; /* names the running cleanup thread; nil when stopped */
 }
 
 + (instancetype)sharedStore
@@ -439,6 +440,17 @@ static NSString *SourceOfText(NSDictionary *text)
   return nil;
 }
 
+/* Whether the text chunks of a stored picture describe the source as its
+ * stamp is now; a chunk the picture lacks does not count against it. */
+static BOOL TextDescribesStamp(NSDictionary *text, NSDictionary *stamp)
+{
+  id mtime = [text objectForKey:@"Thumb::MTime"] ?: [text objectForKey:@"GW::MTime"];
+  id length = [text objectForKey:@"Thumb::Size"] ?: [text objectForKey:@"GW::Size"];
+  return stamp != nil &&
+         (mtime == nil || [mtime doubleValue] == [[stamp objectForKey:@"mtime"] doubleValue]) &&
+         (length == nil || [length longLongValue] == [[stamp objectForKey:@"size"] longLongValue]);
+}
+
 - (NSUInteger)migrateFreedesktopFolder:(NSString *)cacheFolder
 {
   if (!_writable) {
@@ -476,15 +488,9 @@ static NSString *SourceOfText(NSDictionary *text)
         }
         NSString *source = SourceOfText(text);
         NSDictionary *stamp = source != nil ? [GWThumbnailStore stampOfPath:source] : nil;
-        id mtime = [text objectForKey:@"Thumb::MTime"] ?: [text objectForKey:@"GW::MTime"];
-        id length = [text objectForKey:@"Thumb::Size"] ?: [text objectForKey:@"GW::Size"];
         /* Only a picture that still describes its source moves; one the
          * store already has stays the store's. */
-        BOOL current =
-            stamp != nil &&
-            (mtime == nil || [mtime doubleValue] == [[stamp objectForKey:@"mtime"] doubleValue]) &&
-            (length == nil ||
-             [length longLongValue] == [[stamp objectForKey:@"size"] longLongValue]);
+        BOOL current = TextDescribesStamp(text, stamp);
         BOOL known = NO;
         @synchronized(self) {
           known = source != nil && [[self loadedEntries] objectForKey:source] != nil;
@@ -506,6 +512,159 @@ static NSString *SourceOfText(NSDictionary *text)
     }
   }
   return adopted;
+}
+
+#pragma mark Cleanup (S-LOOK-408)
+
+const NSTimeInterval GWThumbnailMissingGrace = 30.0 * 24 * 3600;
+/* A PNG this young may be one whose entry is about to be set. */
+static const NSTimeInterval OrphanGrace = 60;
+
+static BOOL PathExists(NSString *path)
+{
+  struct stat st;
+  return stat([path fileSystemRepresentation], &st) == 0;
+}
+
+/* NO when the entry's source is gone for good or changed; sets *since to
+ * the time a missing directory was first seen (0 when it is there). */
+- (BOOL)keepEntry:(NSDictionary *)entry
+        forSource:(NSString *)source
+               at:(NSTimeInterval)now
+            since:(NSTimeInterval *)since
+{
+  *since = 0;
+  if (!PathExists(source)) {
+    if (PathExists([source stringByDeletingLastPathComponent])) {
+      return NO;
+    }
+    *since = [[entry objectForKey:@"missingSince"] doubleValue] ?: now;
+    return now - *since < GWThumbnailMissingGrace;
+  }
+  NSDictionary *stamp = [GWThumbnailStore stampOfPath:source];
+  /* An adopted entry has no stamp yet; an unreadable source cannot be judged. */
+  return [entry objectForKey:@"mtime"] == nil || stamp == nil || StampMatches(entry, stamp);
+}
+
+- (NSUInteger)cleanupAtTime:(NSTimeInterval)now
+{
+  if (!_writable) {
+    return 0;
+  }
+  /* The sources and files are judged without the lock, so lookups from
+   * the main thread are not held up by a slow disk; a change is applied
+   * only to an entry nobody replaced meanwhile. */
+  NSFileManager *manager = [NSFileManager defaultManager];
+  NSDictionary *all = [self entries];
+  NSMutableDictionary *changes = [NSMutableDictionary dictionary];
+  NSMutableSet *named = [NSMutableSet set];
+  for (NSString *source in all) {
+    NSDictionary *entry = [all objectForKey:source];
+    NSTimeInterval since = 0;
+    if (![self keepEntry:entry forSource:source at:now since:&since]) {
+      [changes setObject:[NSNull null] forKey:source];
+      continue;
+    }
+    if ([entry objectForKey:@"file"] != nil) {
+      [named addObject:[entry objectForKey:@"file"]];
+    }
+    if (since != [[entry objectForKey:@"missingSince"] doubleValue]) {
+      NSMutableDictionary *marked = [entry mutableCopy];
+      [marked setObject:@(since) forKey:@"missingSince"];
+      if (since == 0) {
+        [marked removeObjectForKey:@"missingSince"];
+      }
+      [changes setObject:marked forKey:source];
+    }
+  }
+  /* Files no entry names: adopted when their text still describes a live
+   * source (an index update lost in a crash), else removed.  Only PNG
+   * files are looked at, never the index, lock or marker. */
+  NSMutableArray *orphans = [NSMutableArray array];
+  for (NSString *name in [manager contentsOfDirectoryAtPath:_folder error:NULL]) {
+    NSString *path = [_folder stringByAppendingPathComponent:name];
+    NSDate *modified = [[manager attributesOfItemAtPath:path error:NULL] fileModificationDate];
+    if (![[name pathExtension] isEqualToString:@"png"] || [named containsObject:name] ||
+        now - [modified timeIntervalSince1970] < OrphanGrace) {
+      continue;
+    }
+    NSDictionary *text = GWPNGText(FileHead(path, 64 * 1024));
+    NSString *source = [text objectForKey:@"GW::Path"];
+    NSMutableDictionary *entry = [[GWThumbnailStore stampOfPath:source] mutableCopy];
+    if (entry != nil && [all objectForKey:source] == nil && TextDescribesStamp(text, entry)) {
+      [entry setObject:name forKey:@"file"];
+      [entry setObject:[text objectForKey:@"GW::Kind"] ?: GWThumbnailKindThumbnail
+                forKey:@"kind"];
+      [changes setObject:entry forKey:source];
+    }
+    else {
+      [orphans addObject:path];
+    }
+  }
+  NSUInteger dropped = 0;
+  NSMutableArray *gone = [NSMutableArray arrayWithArray:orphans];
+  @synchronized(self) {
+    for (NSString *source in changes) {
+      NSDictionary *before = [all objectForKey:source];
+      NSDictionary *current = [[self loadedEntries] objectForKey:source];
+      if (current != before && ![current isEqual:before]) {
+        continue;
+      }
+      id change = [changes objectForKey:source];
+      if (change == [NSNull null] && [before objectForKey:@"file"] != nil) {
+        [gone addObject:[_folder stringByAppendingPathComponent:[before objectForKey:@"file"]]];
+      }
+      dropped += change == [NSNull null] ? 1 : 0;
+      [self setEntry:change forSource:source];
+    }
+  }
+  for (NSString *path in gone) {
+    [manager removeItemAtPath:path error:NULL];
+  }
+  return dropped;
+}
+
+- (void)startCleanupAfter:(NSTimeInterval)delay interval:(NSTimeInterval)interval
+{
+  [self stopCleanup];
+  _cleanupWake = [[NSCondition alloc] init];
+  [NSThread detachNewThreadSelector:@selector(cleanupLoop:)
+                           toTarget:self
+                         withObject:@[ @(delay), @(interval) ]];
+}
+
+- (void)stopCleanup
+{
+  NSCondition *wake = _cleanupWake;
+  [wake lock];
+  _cleanupWake = nil;
+  [wake broadcast];
+  [wake unlock];
+}
+
+- (void)cleanupLoop:(NSArray *)times
+{
+  @autoreleasepool {
+    [NSThread setThreadPriority:0.1];
+    NSCondition *wake = _cleanupWake;
+    NSTimeInterval wait = [[times objectAtIndex:0] doubleValue];
+    for (;;) {
+      [wake lock];
+      NSDate *until = [NSDate dateWithTimeIntervalSinceNow:wait];
+      while (_cleanupWake == wake && [until timeIntervalSinceNow] > 0) {
+        [wake waitUntilDate:until];
+      }
+      BOOL run = _cleanupWake == wake;
+      [wake unlock];
+      if (!run) {
+        return;
+      }
+      @autoreleasepool {
+        [self cleanupAtTime:_clock != nil ? _clock() : [[NSDate date] timeIntervalSince1970]];
+      }
+      wait = [[times objectAtIndex:1] doubleValue];
+    }
+  }
 }
 
 #pragma mark AppImages (S-LOOK-411)

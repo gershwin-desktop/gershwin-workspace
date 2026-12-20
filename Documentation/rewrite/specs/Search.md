@@ -770,8 +770,14 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   at once; a copy costs only a stat.  The files of the store itself are never
   stored, and a directory of the store is never removed while entries
   remain in it.  The cleanup does file I/O and never runs on the main
-  thread.  Cards: Q-C-0241, Q-C-0252, Q-A-0296, Q-A-0299, Q-A-0304.  Test:
-  missing (the old unit tests pin the format and the stale rules).
+  thread.  Cards: Q-C-0241, Q-C-0252, Q-A-0296, Q-A-0299, Q-A-0304.  Built:
+  `GWThumbnailStore` cleanupAtTime: (injectable clock, `clock` block and
+  short delays for tests), startCleanupAfter:interval: (a plain NSThread at
+  low priority, started by the application with 60 s and 24 h) and
+  removeEntriesUnderPath:.  A files-only orphan younger than a minute is
+  left, as its entry may be coming.  Not yet wired: the call of
+  removeEntriesUnderPath: from the operations that move, trash or delete.
+  Test: unit `rewrite/Tests/Core/t_ThumbnailCleanup.m`.
 - **S-LOOK-409** When entries appear or go, the application posts the
   distributed notification `GWThumbnailsDidChangeNotification`, with the
   source paths created and deleted, and the windows redraw those items.  The

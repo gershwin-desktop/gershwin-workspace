@@ -53,6 +53,8 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
     [NSThread detachNewThreadSelector:@selector(migrateEarlierLayout:)
                              toTarget:self
                            withObject:nil];
+    /* (S-LOOK-408) The cleanup starts a minute after launch, then daily. */
+    [[GWThumbnailStore sharedStore] startCleanupAfter:60 interval:24 * 3600];
   }
 }
 

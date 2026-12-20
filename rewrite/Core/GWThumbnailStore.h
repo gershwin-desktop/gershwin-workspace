@@ -28,6 +28,9 @@ extern NSString *const GWThumbnailsDidChangeNotification;
 extern NSString *const GWThumbnailCreatedKey;
 extern NSString *const GWThumbnailDeletedKey;
 
+/* How long a source whose directory is missing is kept (removable media). */
+extern const NSTimeInterval GWThumbnailMissingGrace;
+
 /* The pixel box a thumbnail fits (512 points at scale 1). */
 extern const NSUInteger GWThumbnailPixelSize;
 
@@ -58,6 +61,21 @@ extern const NSUInteger GWThumbnailPixelSize;
 - (void)recordFailureForSource:(NSString *)source;
 /* Drops the entries of path and of everything below it (S-LOOK-408). */
 - (void)removeEntriesUnderPath:(NSString *)path;
+
+/* S-LOOK-408: one pass of the cleanup at time `now` (seconds since 1970).
+ * Drops entries whose source is gone or changed, deletes PNG files no entry
+ * names (adopting one whose text still describes a live source), and
+ * answers how many entries were dropped.  A source whose directory is
+ * missing is dropped only after GWThumbnailMissingGrace seconds of being
+ * missing.  Only the store's PNG files are touched.  Does file I/O: never
+ * on the main thread. */
+- (NSUInteger)cleanupAtTime:(NSTimeInterval)now;
+/* Runs the cleanup on a low-priority thread, first after `delay` seconds
+ * and then every `interval`; the clock decides `now` (default: the real
+ * time).  Tests pass short times and their own clock. */
+- (void)startCleanupAfter:(NSTimeInterval)delay interval:(NSTimeInterval)interval;
+- (void)stopCleanup;
+@property (nonatomic, copy) NSTimeInterval (^clock)(void);
 
 /* S-LOOK-410: moves the pictures an earlier build of this application
  * left in the freedesktop layout under cacheFolder (~/.cache/thumbnails)
