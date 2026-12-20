@@ -485,9 +485,16 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
 - (NSArray *)sorted:(NSArray *)items
 {
   BOOL natural = NaturalDirection(_sortColumn, [self ascendingOf:_sortColumn]);
-  if ([_sortColumn isEqualToString:@"dateLastOpened"]) {
+  /* Columns the shared sort does not know: the last opened date, newest
+   * first, and a result's folder (S-SRCH-400); ties go by name. */
+  BOOL opened = [_sortColumn isEqualToString:@"dateLastOpened"];
+  if (opened || [_sortColumn isEqualToString:@"where"]) {
     return [items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
-      NSComparisonResult order = [GWLastOpenedDate(b.path) compare:GWLastOpenedDate(a.path)];
+      NSComparisonResult order = opened
+                                     ? [GWLastOpenedDate(b.path) compare:GWLastOpenedDate(a.path)]
+                                     : [[a.path stringByDeletingLastPathComponent]
+                                           compare:[b.path stringByDeletingLastPathComponent]
+                                           options:NSCaseInsensitiveSearch | NSNumericSearch];
       if (order == NSOrderedSame) {
         return GWCompareItems(a, b, GWSortByName, YES);
       }
