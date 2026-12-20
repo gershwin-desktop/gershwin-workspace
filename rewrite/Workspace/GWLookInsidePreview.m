@@ -79,11 +79,12 @@ static NSFont *FactsFont(GWPreviewStyle style)
   return YES;
 }
 
-- (void)viewDidMoveToWindow
+- (void)viewWillMoveToWindow:(NSWindow *)window
 {
-  [super viewDidMoveToWindow];
-  if ([self window] == nil) {
-    /* Closing stops the background work (S-LOOK-010). */
+  [super viewWillMoveToWindow:window];
+  /* Closing stops the background work (S-LOOK-010).  Being put into a view
+   * that is not in a window yet is no close. */
+  if (window == nil && [self window] != nil) {
     _cancelled = YES;
     [_sound stop];
     _sound = nil;

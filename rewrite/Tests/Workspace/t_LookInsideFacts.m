@@ -60,8 +60,14 @@ int main(void)
   START_SET("Q-C-0208 a folder size that arrives late is dropped")
   NSView *gone = [GWLookInsidePreview viewForPath:root frame:frame style:GWPreviewStyleCompact];
   PASS_EQUAL(FieldOf(gone, "_size"), @"--", "the size is not known at first");
-  /* The view left its window: the result of the worker must not show. */
-  [gone viewDidMoveToWindow];
+  /* The view leaves its window: the result of the worker must not show. */
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:frame
+                                                 styleMask:NSBorderlessWindowMask
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:YES];
+  [[window contentView] addSubview:gone];
+  [gone removeFromSuperview];
+  [window release];
   [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
   PASS_EQUAL(FieldOf(gone, "_size"), @"--", "a cancelled view keeps showing no size");
 
