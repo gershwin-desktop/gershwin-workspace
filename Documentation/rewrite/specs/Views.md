@@ -604,10 +604,11 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
 
 ### 2.5 Sizes
 
-- **S-VIEW-121** Sizes are base 10 and mean the space the item takes: bytes
-  below 1000, then KB without a fraction, MB and larger with one decimal
-  when below 10 and not .0 ("4 KB", "1 MB", "5.5 MB" with the language's
-  decimal separator) (E23).  Cards: none.  Test: missing.
+- **S-VIEW-121** Sizes are base 10 and mean the space the item takes:
+  "Zero bytes" for none, like an empty count, bytes below 1000, then KB
+  without a fraction, MB and larger with one decimal when below 10 and not
+  .0 ("4 KB", "1 MB", "5.5 MB" with the language's decimal separator)
+  (E23).  Cards: none.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`.
 - **S-VIEW-122** A folder's size is "--" until sizes are calculated, except
   packages, which are sized as one thing at once.  With Calculate All Sizes
   on, the size of a folder is the space of everything below it, symbolic

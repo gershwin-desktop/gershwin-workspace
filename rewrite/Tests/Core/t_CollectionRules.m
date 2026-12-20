@@ -89,6 +89,7 @@ int main(void)
     END_SET("icon grid")
 
     START_SET("decoration text")
+    PASS([GWSizeText(0) isEqual:@"Zero bytes"], "S-VIEW-121 no bytes read Zero bytes")
     PASS([GWSizeText(999) isEqual:@"999 bytes"], "bytes below 1000")
     PASS([GWSizeText(4000) isEqual:@"4 KB"], "KB without a fraction")
     PASS([GWSizeText(1000000) isEqual:@"1 MB"], "no .0")

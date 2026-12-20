@@ -196,6 +196,9 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
 NSString *GWSizeText(unsigned long long bytes)
 {
   if (bytes < 1000) {
+    if (bytes == 0) {
+      return @"Zero bytes"; /* worded like an empty count (S-VIEW-121) */
+    }
     return bytes == 1 ? @"1 byte" : [NSString stringWithFormat:@"%llu bytes", bytes];
   }
   if (bytes < 1000000) {
