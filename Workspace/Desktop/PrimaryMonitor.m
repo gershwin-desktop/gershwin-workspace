@@ -150,6 +150,16 @@ BOOL PrimaryMonitorQuery(Display *dpy, NSRect *xRect, NSSize *rootSize)
   return YES;
 }
 
+NSRect PrimaryMonitorScreenFrame(Display *dpy)
+{
+  NSRect xRect;
+  NSSize rootSize;
+
+  if (!PrimaryMonitorQuery(dpy, &xRect, &rootSize))
+    return NSZeroRect;
+  return PrimaryMonitorFlipRect(xRect, rootSize.height);
+}
+
 /* Struts are whole pixels; a panel at a fractional scale must not reserve
  * less than it covers, so the inner side rounds outward. */
 static unsigned long StrutValue(CGFloat v)
