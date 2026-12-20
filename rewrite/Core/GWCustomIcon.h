@@ -13,9 +13,6 @@
 
 #import <Foundation/Foundation.h>
 
-/* The Finder flag of an item with a custom icon. */
-enum { GWFinderFlagHasCustomIcon = 0x0400 };
-
 /* The resource id of a custom icon. */
 enum { GWCustomIconResourceID = -16455 };
 

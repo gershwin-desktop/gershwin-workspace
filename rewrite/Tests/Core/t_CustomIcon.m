@@ -28,9 +28,7 @@ static NSData *FakePNG(NSUInteger length)
 
 static unsigned FlagsAt(NSString *path)
 {
-  NSData *info = GWReadFinderInfo(path);
-  const unsigned char *b = [info bytes];
-  return [info length] >= 32 ? (((unsigned)b[8] << 8) | b[9]) : 0;
+  return GWFinderFlagsOf(GWReadFinderInfo(path));
 }
 
 int main(void)

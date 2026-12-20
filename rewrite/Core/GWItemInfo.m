@@ -47,13 +47,7 @@
 
 static NSString *const CommentRecordCode = @"cmmt";
 
-enum {
-  FinderInfoLength = 32,
-  FinderFlagsOffset = 8,
-  FinderFlagLabelMask = 0x000E,
-  FinderFlagNameLocked = 0x1000,
-  FinderFlagAlias = 0x8000
-};
+enum { FinderInfoLength = 32, FinderFlagsOffset = 8 };
 
 #pragma mark - Extended attributes
 
@@ -415,10 +409,10 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   }
   _finderInfo = _isSymbolicLink ? nil : GWReadFinderInfo(_path);
   unsigned flags = [self finderFlags];
-  _label = (GWLabel)((flags & FinderFlagLabelMask) >> 1);
-  _extensionHidden = (flags & GWFinderFlagHiddenExtensionBit) != 0;
-  _stationery = !_isFolder && (flags & GWFinderFlagStationeryBit) != 0;
-  _isAlias = _isSymbolicLink || (!_isFolder && (flags & FinderFlagAlias) != 0);
+  _label = (GWLabel)((flags & GWFinderFlagLabelMask) >> 1);
+  _extensionHidden = (flags & GWFinderFlagExtensionHidden) != 0;
+  _stationery = !_isFolder && (flags & GWFinderFlagStationery) != 0;
+  _isAlias = _isSymbolicLink || (!_isFolder && (flags & GWFinderFlagIsAlias) != 0);
   /* An alias may keep its Finder information in a sidecar, and its
    * original is where the record leads, not a link text (S-ALIAS-206). */
   if (!_isSymbolicLink && !_isFolder && [GWAlias isAliasFileAtPath:_path]) {
@@ -434,11 +428,7 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
 
 - (unsigned)finderFlags
 {
-  if ([_finderInfo length] < FinderFlagsOffset + 2) {
-    return 0;
-  }
-  const unsigned char *bytes = [_finderInfo bytes];
-  return ((unsigned)bytes[FinderFlagsOffset] << 8) | bytes[FinderFlagsOffset + 1];
+  return GWFinderFlagsOf(_finderInfo);
 }
 
 - (void)readVolume
@@ -515,7 +505,7 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
   _canWriteFinderInfo = !_isSymbolicLink && (mine || write);
   _hasHideableExtension = !_isFolder && [[_name pathExtension] length] > 0;
   NSString *parent = [_path stringByDeletingLastPathComponent];
-  _canRename = !_isVolumeRoot && ([self finderFlags] & FinderFlagNameLocked) == 0 &&
+  _canRename = !_isVolumeRoot && ([self finderFlags] & GWFinderFlagNameLocked) == 0 &&
                access([parent fileSystemRepresentation], W_OK) == 0;
 }
 
@@ -717,23 +707,13 @@ static NSData *StoreString(NSString *string)
                  error:(NSString **)error
 {
   __block int failure = 0;
-  BOOL written = [self
-      performUnlocked:path
-                block:^BOOL {
-                  NSMutableData *info = [NSMutableData dataWithLength:FinderInfoLength];
-                  NSData *old = GWReadFinderInfo(path);
-                  if ([old length] >= FinderInfoLength) {
-                    [info setData:[old subdataWithRange:NSMakeRange(0, FinderInfoLength)]];
-                  }
-                  unsigned char *bytes = [info mutableBytes];
-                  unsigned flags =
-                      ((unsigned)bytes[FinderFlagsOffset] << 8) | bytes[FinderFlagsOffset + 1];
-                  flags = (flags & ~mask) | (value & mask);
-                  bytes[FinderFlagsOffset] = (unsigned char)(flags >> 8);
-                  bytes[FinderFlagsOffset + 1] = (unsigned char)flags;
-                  failure = GWWriteFinderInfo(path, info);
-                  return failure == 0;
-                }];
+  BOOL written =
+      [self performUnlocked:path
+                      block:^BOOL {
+                        failure = GWWriteFinderInfo(
+                            path, GWFinderInfoWithFlags(GWReadFinderInfo(path), value, mask));
+                        return failure == 0;
+                      }];
   if (!written && error != NULL) {
     *error = ErrorText(failure);
   }
@@ -979,6 +959,27 @@ NSData *GWReadExtendedAttribute(NSString *path, NSString *name)
 int GWWriteExtendedAttribute(NSString *path, NSString *name, NSData *data)
 {
   return WriteAttribute(path, name, data);
+}
+
+unsigned GWFinderFlagsOf(NSData *finderInfo)
+{
+  if ([finderInfo length] < FinderFlagsOffset + 2) {
+    return 0;
+  }
+  const unsigned char *bytes = [finderInfo bytes];
+  return ((unsigned)bytes[FinderFlagsOffset] << 8) | bytes[FinderFlagsOffset + 1];
+}
+
+NSData *GWFinderInfoWithFlags(NSData *finderInfo, unsigned flags, unsigned mask)
+{
+  NSMutableData *info = [NSMutableData dataWithLength:FinderInfoLength];
+  [info replaceBytesInRange:NSMakeRange(0, MIN([finderInfo length], (NSUInteger)FinderInfoLength))
+                  withBytes:[finderInfo bytes]];
+  unsigned word = (GWFinderFlagsOf(info) & ~mask) | (flags & mask);
+  unsigned char *bytes = [info mutableBytes];
+  bytes[FinderFlagsOffset] = (unsigned char)(word >> 8);
+  bytes[FinderFlagsOffset + 1] = (unsigned char)word;
+  return info;
 }
 
 NSData *GWReadFinderInfo(NSString *path)

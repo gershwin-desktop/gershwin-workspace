@@ -623,12 +623,12 @@ static NSString *SectionTitle(NSUInteger index)
 
 - (void)toggleStationery:(NSButton *)sender
 {
-  [self writeFlag:GWFinderFlagStationeryBit on:[sender state] == NSOnState];
+  [self writeFlag:GWFinderFlagStationery on:[sender state] == NSOnState];
 }
 
 - (void)toggleHideExtension:(NSButton *)sender
 {
-  [self writeFlag:GWFinderFlagHiddenExtensionBit on:[sender state] == NSOnState];
+  [self writeFlag:GWFinderFlagExtensionHidden on:[sender state] == NSOnState];
 }
 
 - (void)toggleLocked:(NSButton *)sender

@@ -41,8 +41,7 @@ enum {
   TagEnd = 0xFFFF,
   /* Finder information (S-ALIAS-003). */
   FinderInfoLength = 32,
-  FinderFlagsOffset = 8,
-  FinderFlagIsAlias = 0x8000,
+  /* The alias and custom icon flags (S-ALIAS-003). */
   AliasFinderFlags = 0x8400,
   /* AppleDouble entries. */
   EntryResourceFork = 2,
@@ -65,11 +64,6 @@ static void Put32(NSMutableData *data, uint32_t value)
   unsigned char b[4] = { (unsigned char)(value >> 24), (unsigned char)(value >> 16),
                          (unsigned char)(value >> 8), (unsigned char)value };
   [data appendBytes:b length:4];
-}
-
-static uint16_t Get16(const unsigned char *b)
-{
-  return (uint16_t)((b[0] << 8) | b[1]);
 }
 
 /* A name in the Finder encoding: a colon separates path components
@@ -389,12 +383,10 @@ NSString *GWAliasFindMovedItem(NSString *path, NSString *mountPoint, uint32_t in
 
 - (NSData *)finderInfo
 {
-  NSMutableData *info = [NSMutableData dataWithLength:FinderInfoLength];
-  unsigned char *b = [info mutableBytes];
+  NSMutableData *info =
+      [GWFinderInfoWithFlags(nil, AliasFinderFlags, AliasFinderFlags) mutableCopy];
   /* The Finder types an alias of a folder fdrp, any other alis. */
-  memcpy(b, _isFolder ? "fdrpMACS" : "alisMACS", 8);
-  b[FinderFlagsOffset] = (unsigned char)(AliasFinderFlags >> 8);
-  b[FinderFlagsOffset + 1] = (unsigned char)AliasFinderFlags;
+  memcpy([info mutableBytes], _isFolder ? "fdrpMACS" : "alisMACS", 8);
   return info;
 }
 
@@ -541,7 +533,7 @@ static BOOL IsSymbolicLink(NSString *path)
   if ([info length] < FinderInfoLength) {
     return NO;
   }
-  return (Get16((const unsigned char *)[info bytes] + FinderFlagsOffset) & FinderFlagIsAlias) != 0;
+  return (GWFinderFlagsOf(info) & GWFinderFlagIsAlias) != 0;
 }
 
 + (instancetype)aliasOfFileAtPath:(NSString *)path

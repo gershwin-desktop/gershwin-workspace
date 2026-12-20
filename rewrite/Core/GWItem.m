@@ -20,16 +20,6 @@
 #define GW_CTIME(st) ((st).st_ctimespec)
 #endif
 
-/* The Finder flags word inside the 32 byte FinderInfo value. */
-enum {
-  GWFinderFlagsOffset = 8,
-  GWFinderFlagLabelMask = 0x000E,
-  GWFinderFlagExtensionHidden = 0x0010,
-  GWFinderFlagNameLocked = 0x1000,
-  GWFinderFlagInvisible = 0x4000,
-  GWFinderFlagIsAlias = 0x8000
-};
-
 /* The attribute name; GWReadExtendedAttribute adds the namespace each
  * system wants. */
 static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
@@ -259,20 +249,19 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
   /* Through the one attribute reader, so every system that keeps extended
    * attributes shows labels, flags and alias badges. */
   NSData *data = GWReadExtendedAttribute(_path, GWFinderInfoName);
-  if ([data length] < GWFinderFlagsOffset + 2 && _kind != GWItemKindSymbolicLink) {
+  if ([data length] < 32 && _kind != GWItemKindSymbolicLink) {
     /* Where attributes are refused the same bytes live in the "._"
      * sidecar (S-ALIAS-002), so aliases and labels show there too. */
     data = GWReadFinderInfo(_path);
   }
-  if ([data length] >= GWFinderFlagsOffset + 2) {
-    const unsigned char *info = [data bytes];
-    unsigned flags = ((unsigned)info[GWFinderFlagsOffset] << 8) | info[GWFinderFlagsOffset + 1];
+  if ([data length] >= 10) {
+    unsigned flags = GWFinderFlagsOf(data);
     _label = (GWLabel)((flags & GWFinderFlagLabelMask) >> 1);
     _nameLocked = (flags & GWFinderFlagNameLocked) != 0;
     _extensionHidden = (flags & GWFinderFlagExtensionHidden) != 0;
     _invisible = (flags & GWFinderFlagInvisible) != 0;
     _isAlias = _kind == GWItemKindFile && (flags & GWFinderFlagIsAlias) != 0;
-    _hasCustomIcon = (flags & 0x0400) != 0;
+    _hasCustomIcon = (flags & GWFinderFlagHasCustomIcon) != 0;
   }
 }
 

@@ -147,8 +147,22 @@ NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes);
 + (int)helperSetLocked:(BOOL)locked ofPath:(NSString *)path invokingUser:(uid_t)invokingUser;
 @end
 
-/* Finder flag bits the writers take. */
-enum { GWFinderFlagStationeryBit = 0x0800, GWFinderFlagHiddenExtensionBit = 0x0010 };
+/* The bits of the Finder flags word, the big-endian word at byte 8 of the
+ * Finder information. */
+enum {
+  GWFinderFlagLabelMask = 0x000E,
+  GWFinderFlagExtensionHidden = 0x0010,
+  GWFinderFlagHasCustomIcon = 0x0400,
+  GWFinderFlagStationery = 0x0800,
+  GWFinderFlagNameLocked = 0x1000,
+  GWFinderFlagInvisible = 0x4000,
+  GWFinderFlagIsAlias = 0x8000
+};
+/* The flags of the Finder information; 0 when it is too short to hold them. */
+unsigned GWFinderFlagsOf(NSData *finderInfo);
+/* The 32 bytes of finderInfo (zeros where it has none) with the bits of mask
+ * set as in flags. */
+NSData *GWFinderInfoWithFlags(NSData *finderInfo, unsigned flags, unsigned mask);
 
 /* Counts below items in the background (S-INSP-104, 401): regular files'
  * bytes and blocks, without following links, and every entry below. */

@@ -81,6 +81,22 @@ int main(void)
     PASS(GWVolumeFormatName(@"weirdfs") == nil, "an unknown format has no name")
     END_SET("text")
 
+    START_SET("the Finder flags word")
+    unsigned char raw[32] = { 0 };
+    raw[8] = 0x84;
+    raw[9] = 0x0E;
+    NSData *info = [NSData dataWithBytes:raw length:32];
+    PASS(GWFinderFlagsOf(info) == 0x840E, "the flags are the big-endian word at byte 8")
+    PASS(GWFinderFlagsOf([NSData dataWithBytes:raw length:9]) == 0 && GWFinderFlagsOf(nil) == 0,
+         "information too short to hold them has none")
+    NSData *changed = GWFinderInfoWithFlags(info, GWFinderFlagStationery, 0x0C00);
+    PASS([changed length] == 32 && GWFinderFlagsOf(changed) == 0x880E,
+         "only the bits of the mask change")
+    NSData *fresh = GWFinderInfoWithFlags(nil, GWFinderFlagInvisible, GWFinderFlagInvisible);
+    PASS([fresh length] == 32 && GWFinderFlagsOf(fresh) == GWFinderFlagInvisible,
+         "flags set on no information give 32 bytes holding them")
+    END_SET("the Finder flags word")
+
     START_SET("a file")
     GWItemInfo *info = [GWItemInfo infoForPath:file];
     PASS(info != nil, "the model reads an existing file")
@@ -173,12 +189,12 @@ int main(void)
     PASS(![GWItemInfo setMode:0644 ofPath:linkPath error:&error], "a link's mode is never changed")
 #if defined(__linux__) || defined(__FreeBSD__)
     if (WriteLabel(file, GWLabelNone)) {
-      PASS([GWItemInfo setFinderFlag:GWFinderFlagStationeryBit on:YES ofPath:file error:&error],
+      PASS([GWItemInfo setFinderFlag:GWFinderFlagStationery on:YES ofPath:file error:&error],
            "the stationery flag is written")
       GWItemInfo *flagged = [GWItemInfo infoForPath:file];
       PASS(flagged.stationery && !flagged.extensionHidden, "and only that flag is set")
-      [GWItemInfo setFinderFlag:GWFinderFlagHiddenExtensionBit on:YES ofPath:file error:NULL];
-      [GWItemInfo setFinderFlag:GWFinderFlagStationeryBit on:NO ofPath:file error:NULL];
+      [GWItemInfo setFinderFlag:GWFinderFlagExtensionHidden on:YES ofPath:file error:NULL];
+      [GWItemInfo setFinderFlag:GWFinderFlagStationery on:NO ofPath:file error:NULL];
       flagged = [GWItemInfo infoForPath:file];
       PASS(!flagged.stationery && flagged.extensionHidden, "flags change one at a time")
 

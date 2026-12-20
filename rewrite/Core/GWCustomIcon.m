@@ -19,9 +19,6 @@
 NSString *const GWCustomIconDidChangeNotification = @"GWCustomIconDidChangeNotification";
 
 enum {
-  FinderFlagsOffset = 8,
-  FinderFlagInvisible = 0x4000,
-  FinderFlagIsAlias = 0x8000,
   FamilyHeader = 8,
   /* Nothing a well hands over is bigger; a larger fork is not read. */
   FamilyMax = 16 * 1024 * 1024
@@ -112,22 +109,6 @@ static NSData *FinderInfoOrEmpty(NSString *path)
   return info ?: [NSMutableData dataWithLength:32];
 }
 
-static unsigned FlagsOf(NSData *info)
-{
-  const unsigned char *b = [info bytes];
-  return ([info length] >= 32) ? (((unsigned)b[FinderFlagsOffset] << 8) | b[FinderFlagsOffset + 1])
-                               : 0;
-}
-
-static NSData *WithFlags(NSData *info, unsigned flags)
-{
-  NSMutableData *copy = [info mutableCopy];
-  unsigned char *b = [copy mutableBytes];
-  b[FinderFlagsOffset] = (unsigned char)(flags >> 8);
-  b[FinderFlagsOffset + 1] = (unsigned char)flags;
-  return copy;
-}
-
 static BOOL IsFolder(NSString *path)
 {
   struct stat st;
@@ -146,7 +127,7 @@ static BOOL IsFolder(NSString *path)
 
 + (NSData *)iconFamilyAtPath:(NSString *)path
 {
-  if ((FlagsOf(GWReadFinderInfo(path)) & GWFinderFlagHasCustomIcon) == 0) {
+  if ((GWFinderFlagsOf(GWReadFinderInfo(path)) & GWFinderFlagHasCustomIcon) == 0) {
     return nil;
   }
   NSString *file = [self iconFileOfPath:path];
@@ -163,7 +144,7 @@ static BOOL IsFolder(NSString *path)
   NSData *info = FinderInfoOrEmpty(path);
   /* An alias file's fork is its record; a second resource there is not
    * worth an alias that no longer resolves elsewhere. */
-  if (!folder && (FlagsOf(info) & FinderFlagIsAlias) != 0) {
+  if (!folder && (GWFinderFlagsOf(info) & GWFinderFlagIsAlias) != 0) {
     if (error != NULL) {
       *error = @"An alias cannot have a custom icon.";
     }
@@ -183,7 +164,7 @@ static BOOL IsFolder(NSString *path)
           fileSystemRepresentation]);
     }
     else if ([GWAlias resourceForkAtPath:file] != nil &&
-             ![GWAlias storeFinderInfo:WithFlags(info, FlagsOf(info) & ~GWFinderFlagHasCustomIcon)
+             ![GWAlias storeFinderInfo:GWFinderInfoWithFlags(info, 0, GWFinderFlagHasCustomIcon)
                           resourceFork:nil
                                 atPath:file
                             useSidecar:NO
@@ -209,10 +190,10 @@ static BOOL IsFolder(NSString *path)
       }
       close(fd);
       /* The icon file itself is never shown (S-CORE-008). */
-      fileInfo = WithFlags([NSMutableData dataWithLength:32], FinderFlagInvisible);
+      fileInfo = GWFinderInfoWithFlags(nil, GWFinderFlagInvisible, GWFinderFlagInvisible);
     }
     else {
-      fileInfo = WithFlags(info, FlagsOf(info) | GWFinderFlagHasCustomIcon);
+      fileInfo = GWFinderInfoWithFlags(info, GWFinderFlagHasCustomIcon, GWFinderFlagHasCustomIcon);
     }
     if (![GWAlias storeFinderInfo:fileInfo
                      resourceFork:fork
