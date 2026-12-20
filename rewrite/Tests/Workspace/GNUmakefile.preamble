@@ -104,6 +104,12 @@ t_ItemCollection_OBJC_FILES += ../../Workspace/GWItemCollectionController.m \
 ../../Workspace/GWInteractionRules.m_FILE_FLAGS += -fobjc-arc
 Support/ItemCollectionStubs.m_FILE_FLAGS += -fobjc-arc
 
+# (S-CORE-046, S-CORE-063, S-CORE-076, S-CORE-078, S-CORE-082, S-CORE-091,
+# S-CORE-099) The rename session and drop rules are driven through the same
+# controller and stand-ins.
+t_RenameSession_OBJC_FILES += ../../Workspace/GWItemCollectionController.m \
+  ../../Workspace/GWInteractionRules.m Support/ItemCollectionStubs.m
+
 # (S-OPS-501, S-OPS-004 to S-OPS-007) The words of the undo menu and of the
 # refusals are static helpers of the operations controller, so its source is
 # reached through a shim that includes its source as it is, with the question
@@ -116,6 +122,46 @@ Support/OperationWordsShim.m_FILE_FLAGS += -fobjc-arc
 Support/OperationWordsStubs.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWOperationsProgress.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWLowDiskWarning.m_FILE_FLAGS += -fobjc-arc
+
+# (S-OPS-112, S-OPS-113) The end of an operation is reported by the same
+# controller, with the same stand-ins as the words above.
+t_OperationAlerts_OBJC_FILES += Support/OperationWordsShim.m Support/OperationWordsStubs.m \
+  ../../Workspace/GWOperationsProgress.m ../../Workspace/GWLowDiskWarning.m
+
+# (S-INSP-005, Q-A-0085) The Info window controller is built in as it is, with
+# ARC like the application, with the sources it names; the question panels
+# are the recording stand-in.
+t_InfoWindowSections_OBJC_FILES += Support/InfoWindowShim.m Support/OperationWordsShim.m \
+  Support/OperationWordsStubs.m Support/InfoWindowStubs.m \
+  ../../Workspace/GWInteractionRules.m ../../Workspace/GWInspectorViews.m ../../Workspace/GWOpenWith.m \
+  ../../Workspace/GWDiskRename.m ../../Workspace/GWCustomIcons.m \
+  ../../Workspace/GWOperationsProgress.m ../../Workspace/GWLowDiskWarning.m
+Support/InfoWindowShim.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWInspectorViews.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWOpenWith.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWDiskRename.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWCustomIcons.m_FILE_FLAGS += -fobjc-arc
+
+# (S-INSP-401, S-INSP-402) The summary window is built in as it is, with ARC
+# like the application, with the same sources and stand-ins as above.
+t_InfoSummary_OBJC_FILES += Support/InfoSummaryShim.m Support/OperationWordsShim.m \
+  Support/OperationWordsStubs.m Support/InfoWindowStubs.m \
+  ../../Workspace/GWInteractionRules.m ../../Workspace/GWInspectorViews.m \
+  ../../Workspace/GWOpenWith.m ../../Workspace/GWDiskRename.m ../../Workspace/GWCustomIcons.m \
+  ../../Workspace/GWOperationsProgress.m ../../Workspace/GWLowDiskWarning.m
+Support/InfoSummaryShim.m_FILE_FLAGS += -fobjc-arc
+
+# (S-INSP-302, S-INSP-303) The Info window owner is built in as it is, with
+# ARC like the application, with the sources it names and stand-ins for the
+# viewer and desktop controllers.
+t_InfoWindowFollow_OBJC_FILES += Support/InspectorOwnerShim.m Support/InfoWindowShim.m \
+  Support/OperationWordsShim.m Support/OperationWordsStubs.m Support/InfoWindowStubs.m \
+  ../../Workspace/GWInspectorSummary.m ../../Workspace/GWInteractionRules.m \
+  ../../Workspace/GWInspectorViews.m ../../Workspace/GWOpenWith.m ../../Workspace/GWDiskRename.m \
+  ../../Workspace/GWCustomIcons.m ../../Workspace/GWOperationsProgress.m \
+  ../../Workspace/GWLowDiskWarning.m
+Support/InspectorOwnerShim.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWInspectorSummary.m_FILE_FLAGS += -fobjc-arc
 
 # (S-VIEW-105 to S-VIEW-115, S-VIEW-202) The list and column views are built in
 # as they are, with ARC like the application, with the icon view for the
@@ -146,3 +192,58 @@ ADDITIONAL_INCLUDE_DIRS += -ISupport
 # ARC like the application.
 t_DesktopArea_OBJC_FILES += ../../Workspace/GWDesktopArea.m
 ../../Workspace/GWDesktopArea.m_FILE_FLAGS += -fobjc-arc
+
+# (S-DOCK-003 to S-DOCK-063) The Dock's window controller is built in as it
+# is, with ARC like the application, with the rest of the Dock's sources;
+# stand-ins replace the operations engine and the preferences window.
+t_DockController_OBJC_FILES += Support/DockControllerShim.m Support/DockControllerStubs.m \
+  ../../Workspace/GWDockStack.m ../../Workspace/GWDockTile.m ../../Workspace/GWDockLabel.m \
+  ../../Workspace/GWDockAppControl.m ../../Workspace/GWDockAdoption.m \
+  ../../Workspace/GWDockWindowMatch.m ../../Workspace/GWInteractionRules.m
+Support/DockControllerShim.m_FILE_FLAGS += -fobjc-arc
+Support/DockControllerStubs.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWDockTile.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWDockLabel.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWDockAppControl.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWDockAdoption.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWDockWindowMatch.m_FILE_FLAGS += -fobjc-arc
+
+# (S-SRCH-004, S-SRCH-010, S-SRCH-011, S-SRCH-013, S-SRCH-015) The search bar
+# is built in as it is, with ARC like the application; the test stands in for
+# the saving of a search.
+t_SearchBar_OBJC_FILES += ../../Workspace/GWSearchController.m
+../../Workspace/GWSearchController.m_FILE_FLAGS += -fobjc-arc
+
+# (S-LOOK-100 to S-LOOK-111, S-LOOK-301) The previews are built in as they are,
+# with ARC like the application.
+t_LookInsidePreviews_OBJC_FILES += ../../Workspace/GWLookInsidePreview.m
+
+# (S-SRCH-400) The list that shows search results is built in as it
+# is, with ARC like the application, with the stand-ins of
+# Support/IconLayoutStubs.m.
+t_SearchResults_OBJC_FILES += ../../Workspace/GWListLayout.m ../../Workspace/GWColumnLayout.m \
+  ../../Workspace/GWIconLayout.m Support/IconLayoutStubs.m
+
+# (S-CORE-094) The spring-loader's folder test is built in as it is, with ARC
+# like the application; a stand-in supplies the operations layer's package
+# test.
+t_SpringLoader_OBJC_FILES += ../../Workspace/GWSpringLoader.m \
+  ../../Workspace/GWInteractionRules.m Support/SpringLoaderStubs.m
+Support/SpringLoaderStubs.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWSpringLoader.m_FILE_FLAGS += -fobjc-arc
+
+# (S-PREF-001, S-PREF-003) The preferences window is built in as it is, with
+# ARC like the application.
+t_PreferencesWindow_OBJC_FILES += ../../Workspace/GWPreferencesWindow.m
+../../Workspace/GWPreferencesWindow.m_FILE_FLAGS += -fobjc-arc
+
+# (S-LOOK-400) The thumbnail setting is read by the thumbnail reader, built in
+# as it is, with ARC like the application.
+t_ThumbnailSetting_OBJC_FILES += ../../Workspace/GWThumbnails.m
+
+# (S-CORE-085) The drag picture is built in as it is, with ARC like the
+# application; the test stands in for the layout and the pictures.
+t_DragPicture_OBJC_FILES += ../../Workspace/GWDragPicture.m \
+  ../../Workspace/GWInteractionRules.m
+../../Workspace/GWDragPicture.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWInteractionRules.m_FILE_FLAGS += -fobjc-arc

@@ -148,6 +148,20 @@ int main(void)
   PASS(Darkest(rep, NSMakeRect(separator, 10, 5, 7)) < 0.5 &&
            Darkest(rep, NSMakeRect(separator, 18, 5, 4)) > 0.8,
        "S-VIEW-346 the separator sits two points above the middle");
+  /* S-VIEW-314, Q-C-0105: each component is as wide as its own name needs. */
+  bar.path = @"/tmp/a/a-rather-long-folder-name";
+  components = [bar componentDescriptions];
+  CGFloat shortWidth = NSWidth([[[components objectAtIndex:2] objectForKey:@"frame"] rectValue]);
+  CGFloat longWidth = NSWidth([[[components objectAtIndex:3] objectForKey:@"frame"] rectValue]);
+  PASS([components count] == 4 && longWidth > shortWidth + 40,
+       "S-VIEW-314 a long name takes a wider component than a short one, not an equal cell");
+  BOOL gapped = YES;
+  for (NSUInteger i = 1; i < [components count]; i++) {
+    NSRect previous = [[[components objectAtIndex:i - 1] objectForKey:@"frame"] rectValue];
+    NSRect next = [[[components objectAtIndex:i] objectForKey:@"frame"] rectValue];
+    gapped = gapped && NSMinX(next) > NSMaxX(previous);
+  }
+  PASS(gapped, "S-VIEW-314 a gap lies between every two components");
   END_SET("T-040 sidebar and path bar look")
 
   [pool release];

@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+/* What the stand-in collection reports as selected; nil for nothing. */
+extern NSArray *GWStubSelectedItems;
 /* How many times the view asked for an item's own thumbnail. */
 extern NSUInteger GWStubThumbnailRequests;
 /* The labels set through the operations layer: {name, label number}. */

@@ -248,11 +248,11 @@ history.
   modal panels that remain are those that need an answer (S-OPS-009,
   S-OPS-012, S-OPS-101, S-OPS-109), refusals before an operation starts
   (S-OPS-004 to S-OPS-007), and the failure alerts of S-OPS-113.  Cards:
-  Q-B-0100.  Test: missing.
+  Q-B-0100.  Test: unit `rewrite/Tests/Workspace/t_OperationAlerts.m`.
 - **S-OPS-113** An error that is not about one item (the administrator route
   failed, the executor could not start) shows one alert titled "The
   operation can't be completed." with the reason and an OK button, then ends
-  the operation.  Cards: none.  Test: missing.
+  the operation.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_OperationAlerts.m`.
 
 ## 1.3 Progress window and rows (2xx)
 
@@ -661,7 +661,7 @@ history.
 - **S-OPS-804** The engine runs each operation on a thread of its own,
   never on libdispatch.  The last reference to the connection that carries
   its reports is dropped on the thread that created it, never on the
-  executor.  Cards: Q-A-0060, Q-A-0061.  Test: missing.
+  executor.  Cards: Q-A-0060, Q-A-0061.  Test: unit `rewrite/Tests/Core/t_OpsThreads.m` (the worker thread and no libdispatch).
 
 ## 1.10 The FSFileOperation shape (9xx)
 
@@ -787,10 +787,10 @@ the user browses on.
   has none, pointing right when closed and down when open).  Which sections
   are open is remembered for all windows in `InfoWindowOpenSections`, stored
   with the English section titles whatever the language shown; the first
-  time only General is open.  Cards: Q-A-0085.  Test: missing.
+  time only General is open.  Cards: Q-A-0085.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowSections.m`.
 - **S-INSP-006** Closing a window first writes a pending comment edit and
   cancels a running size calculation.  An item that vanishes or can no
-  longer be read closes its window.  Cards: Q-A-0080.  Test: missing.
+  longer be read closes its window.  Cards: Q-A-0080.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m` (the cancelled count only).
 
 ## 2.2 What each section shows (1xx)
 
@@ -868,7 +868,7 @@ the user browses on.
   disk (a mode the file system rounded, a refused change).  A change that
   fails shows one alert titled with the window's title and the reason, or
   "The change could not be made." when none is known; the controls then show
-  the true state.  Cards: none.  Test: missing.
+  the true state.  Cards: none.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`, `rewrite/Tests/Workspace/t_InfoWindowFollow.m`.
 - **S-INSP-202** Name.  Pressing Return in the Name field renames the item
   through the same rename controller as renaming in a window, so it gets the
   same checks and questions (name taken, extension change, name too long) and
@@ -946,15 +946,15 @@ the user browses on.
 - **S-INSP-301** A visible Info window re-reads its item whenever it becomes
   key, whenever the file-system change notice of S-OPS-601 arrives, and when
   a disk is renamed.  A field the user is editing (name, comment, mode) is
-  not overwritten while it is being edited.  Cards: none.  Test: missing.
+  not overwritten while it is being edited.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowFollow.m` (the change notice only).
 - **S-INSP-302** When the shown item is renamed (by anyone, also from a
   viewer), the window moves to the new path and keeps its place and open
   sections; its title and name field show the new name.  When the item is
-  deleted or moved away the window closes.  Cards: none.  Test: missing.
+  deleted or moved away the window closes.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowFollow.m`.
 - **S-INSP-303** When items are shown in several windows (a viewer, the
   desktop, Info windows) a label, comment or icon change made in one shows in
   all, through the change notice and the custom-icon-changed notice, not by
-  the windows asking each other.  Cards: Q-A-0082.  Test: missing.
+  the windows asking each other.  Cards: Q-A-0082.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowFollow.m` (the change notice only).
 - **S-INSP-304** Another process can open Info windows: the bus method
   `ShowItemProperties` (S-PLAT-701) and the one-way Distributed Objects
   message to show an external selection (S-PLAT-704) both open the same
@@ -969,11 +969,11 @@ the user browses on.
   kind with its count, sorted), the Label pop-up and, where locking is
   supported, Locked ("Yes", "No", "Mixed").  The counting runs in the
   background: Size and the Label pop-up show "Calculating..." and the pop-up
-  is disabled until the walk is done.  Cards: Q-A-0080.  Test: missing.
+  is disabled until the walk is done.  Cards: Q-A-0080.  Test: unit `rewrite/Tests/Workspace/t_InfoSummary.m` (kinds, Locked row).
 - **S-INSP-402** Choosing a label applies it to every item through the one
   labelling writer; items that fail are counted and one alert says "The
   label could not be set on N items."  The pop-up shows the label the items
-  have in common, or the mixed state.  Cards: Q-A-0082.  Test: missing.
+  have in common, or the mixed state.  Cards: Q-A-0082.  Test: unit `rewrite/Tests/Workspace/t_InfoSummary.m`.
 
 ## 2.6 Inspector design notes
 

@@ -157,7 +157,7 @@ Cards: Q-A-0252.  Test: unit `rewrite/Tests/Core/t_ItemOrderQuirks.m`.
 **S-CORE-021** A list remembers a sort direction per column: leaving a column and
 coming back restores the direction it last had.  A click on a column header
 sorts; a drag that reorders columns does not.
-Cards: Q-A-0249, Q-A-0257.  Test: missing (needs mouse events in WTP).
+Cards: Q-A-0249, Q-A-0257.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the per-column direction; a header click against a drag needs mouse events in WTP).
 
 **S-CORE-022** "Arrange By" an order lays icons out in reading order of that
 order and ignores any saved free positions; arrangement "None" keeps items where
@@ -324,7 +324,7 @@ Cards: Q-A-0153, Q-A-0312.  Test: unit `rewrite/Tests/Core/t_CoreRules.m`.
 
 **S-CORE-046** A selected item that no longer exists is dropped from the
 selection with its row.  A pending rename of it is cancelled.
-Cards: Q-A-0202, Q-C-0093.  Test: missing.
+Cards: Q-A-0202, Q-C-0093.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m`.
 
 ### 1.7 Very large folders
 
@@ -470,8 +470,7 @@ is the second click of a double click: it may start a drag as usual, and the ite
 opens when the button comes up where it went down.  A single click on a name
 starts a rename (S-CORE-075) only after the interval has passed without another
 press.
-Cards: Q-A-0197.  Test: missing (Items/WTP-NEEDS.md, mouse events with click
-counts).
+Cards: Q-A-0197.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (red: the click's pending rename is not cancelled by the second press).
 
 **S-CORE-064** Hit testing for a rename click uses the pointer position in the
 item's own coordinates.  A click on the name label of any item, wherever it sits
@@ -552,7 +551,7 @@ Cards: Q-A-0198, Q-A-0197.  Test: Items/t_Rename.m.
 name, sized for the theme's bezel and font.  Only one rename session exists
 application-wide.  A session belongs to its view: it is cancelled without any
 question when the view goes away.
-Cards: Q-A-0198, Q-A-0202.  Test: missing.
+Cards: Q-A-0198, Q-A-0202.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (one session, the field; the view going away is not covered).
 
 **S-CORE-077** The initial text selection is the base name without extension, unless
 the item is a plain folder or the text differs from the real name (extension
@@ -563,7 +562,7 @@ Cards: Q-A-0198, Q-A-0203.  Test: missing.
 (Tab does not move on).  Escape cancels and keeps the old name.  Clicking elsewhere
 or moving the focus commits.  Switching to another window or application keeps the
 text typed.
-Cards: Q-A-0198.  Test: missing.
+Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (Escape, end of editing, click elsewhere; the Return key itself needs a window).
 
 **S-CORE-079** An item can be renamed only if it is not name-locked and the user may
 rename it.  A disk is renamed through its label, with no extension logic.  An item
@@ -593,7 +592,7 @@ Cards: Q-A-0199.  Test: Items/t_Rename.m.
 The text edited is what is displayed, and the name written back keeps a hidden
 extension.  The dot in front of an extension belongs to the extension, so a
 displayed name without its extension never ends in a dot.
-Cards: Q-A-0203.  Test: missing.
+Cards: Q-A-0203.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` and `rewrite/Tests/Core/t_ItemOrderQuirks.m` (Q-A-0203).
 
 **S-CORE-083** A rename is carried out as a file operation (so it can be undone
 and redone) and goes through after every observer has taken the change in.  The
@@ -616,8 +615,7 @@ that the drop may raise; a press that becomes a drag keeps its window in front.
 The picture holds at most 32 icons, drawn at three quarters opacity where they
 sit in the view, inside a clear margin of 4 points.  A drop answers the drag at
 once and starts its file operation after the drag has ended.
-Cards: Q-A-0158, Q-A-0161.  Test: missing (needs a drag that can be held;
-Items/WTP-NEEDS.md).
+Cards: Q-A-0158, Q-A-0161.  Test: unit `rewrite/Tests/Workspace/t_DragPicture.m` (the hold-back of the picture before a drop needs a drag that can be held; Items/WTP-NEEDS.md).
 
 **S-CORE-086** The pointer shows the operation: a plus badge for copy, a bent arrow
 for link, no badge for move, nothing for a refused drop.  The badge follows the
@@ -669,7 +667,7 @@ parent).
 **S-CORE-091** A drop does not create icons itself.  It starts a file operation;
 the icons appear when the model reports the new names, at the positions remembered
 at drop time (S-CORE-042).
-Cards: Q-A-0178.  Test: missing.
+Cards: Q-A-0178.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m`.
 
 **S-CORE-092** A URL or text dropped from another application onto a folder creates
 a location file named after the URL without its scheme and slashes; for an ftp
@@ -692,7 +690,7 @@ and not one that is itself dragged or lies inside a dragged item (nothing could 
 dropped there).  A symbolic link to a folder opens its target.  The window manager
 side (the viewers) may refuse a folder.  The decision is made once per folder
 rested on, not on every update.
-Cards: Q-A-0306.  Test: missing.
+Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringLoader.m`.
 
 **S-CORE-095** Springing from a window closes whatever was sprung beyond it before,
 since the drag has left that branch.  A window opened this way closes again, last
@@ -726,7 +724,7 @@ Cards: Q-A-0154.  Test: Smoke/t_WTPSmoke.m (dimmed after Cut).
 **S-CORE-099** Escape in an item view first ends a pending Cut (items undim, nothing
 is deselected); with no pending Cut it deselects everything and forgets the typed
 prefix.  While a rename is open, Escape cancels the rename instead.
-Cards: Q-A-0154.  Test: Smoke/t_WTPSmoke.m (Escape undims).
+Cards: Q-A-0154.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m`; also Smoke/t_WTPSmoke.m (Escape undims).
 
 **S-CORE-100** Starting a Paste of cut items clears the dimming.  The paste of items
 cut from the Trash is a put-back.
@@ -808,7 +806,7 @@ Cards: Q-A-0275, Q-C-0237.  Test: unit `rewrite/Tests/Core/t_Settings.m`.
 extension display mode reads as 1; a history limit under 4 reads as 20; a spring
 delay outside 0.1 to 2.0 is clamped; an extended-info name with no installed module
 reads as "name".
-Cards: Q-A-0306 (delay range), Q-B-0054 (text form).  Test: missing.
+Cards: Q-A-0306 (delay range), Q-B-0054 (text form).  Test: unit `rewrite/Tests/Core/t_Settings.m` (mode, delay) and `rewrite/Tests/Core/t_CoreRules.m` (history limit); the extended-info name has no code yet.
 
 **S-CORE-108** The scale factor setting `GSScaleFactor` defaults to 1.0 and is read
 and written in dot-decimal text, whatever the user's locale.

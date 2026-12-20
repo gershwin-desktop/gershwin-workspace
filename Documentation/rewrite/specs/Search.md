@@ -79,8 +79,7 @@ interface.
   offered into the search.  Cards: none.  Test: missing.
 - **S-SRCH-004** The text of the search field is read from the field itself
   on every change, never from a value the field's cell passes along, which
-  can lag behind what is being typed.  Cards: Q-C-0125.  Test: missing
-  (Items/t_Search.m types keys into the field and indirectly depends on it).
+  can lag behind what is being typed.  Cards: Q-C-0125.  Test: unit `rewrite/Tests/Workspace/t_SearchBar.m`.
 - **S-SRCH-005** A search never makes the folder it started from the shown
   folder of the window for sidebar purposes: no place is highlighted while
   results show, and saved searches never highlight a place.  Cards:
@@ -103,12 +102,12 @@ interface.
   "Search:", the scope control, the match control, a row for each criterion,
   a progress indicator, the result count, Stop, Save and the add button.  The
   bar is as tall as its rows and the window re-lays itself out when rows are
-  added or removed.  Cards: none.  Test: missing.
+  added or removed.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_SearchBar.m` (the parts of the bar).
 - **S-SRCH-011** The scope control has two segments: "This Computer" and the
   folder the search started in, shown by its display name in curly quotes.
   Changing it restarts the search at once and updates the window title.  The
   folder is kept while the computer scope is chosen, so switching back finds
-  it again.  Cards: none.  Test: missing.
+  it again.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_SearchBar.m`.
 - **S-SRCH-012** The match control has two segments, shown in this order:
   "Contents" and "File Name".  The text typed in the search field is matched
   against the chosen one.  Decided: the default is File Name, because a
@@ -123,7 +122,7 @@ interface.
   uses the first criterion not yet used, in the order of S-SRCH-101.  Each
   criterion can be used by one row only.  The add button is disabled when all
   criteria are in use.  Removing the last row leaves the scope row alone.
-  Cards: Q-C-0169.  Test: missing (old unit test pins the order).
+  Cards: Q-C-0169.  Test: unit `rewrite/Tests/Workspace/t_SearchBar.m`.
 - **S-SRCH-014** A row whose criterion has nothing to search for yet (an
   empty text) is left out of the query, so a freshly added row does not
   change the results.  Changing any control of a row restarts the search
@@ -132,7 +131,7 @@ interface.
   search runs; Stop ends the search and keeps the results found so far.  The
   count reads "1 item" or "N items" and is updated as results arrive.  Save
   is enabled only when a saved search can hold the query (S-SRCH-503).  Cards:
-  none.  Test: missing.
+  none.  Test: unit `rewrite/Tests/Workspace/t_SearchBar.m` (count and buttons at rest; the running spinner is not covered).
 - **S-SRCH-016** The criteria of a row are shown in the language of the user;
   stored values are never labels.  The permission choices are stored under
   stable numbers (S-SRCH-115) and the kind choices under stable kind ids
@@ -211,7 +210,7 @@ back end only is marked in the table.
   their display names), with operators matching their type: numbers offer is,
   less than, greater than; text offers contains, is, starts with, ends with.
   It is a criterion of the index only (S-SRCH-210).  Without an index the
-  Attribute criterion is not offered.  Cards: Q-C-0174.  Test: missing.
+  Attribute criterion is not offered.  Cards: Q-C-0174.  Test: unit `rewrite/Tests/Core/t_SearchRules.m` (only that it is not offered without an index; the criterion itself is absent).
 - **S-SRCH-118** Criteria are plain data records in the saved form: a module
   name, and a dictionary of "how", "what" and criterion-specific keys.  The
   names are stable user data (they appear in the old `lsfolders_paths` and
@@ -255,8 +254,7 @@ back end only is marked in the table.
   the walker is used (a).  In all other cases the walker answers.  Reading
   every file is what makes a contents search slow; the index already holds the
   words of documents that only an extractor can read.  The result list looks
-  the same whichever answered.  Cards: Q-C-0174.  Test: missing
-  (Items/WTP-NEEDS.md lists "search scope and index choice").
+  the same whichever answered.  Cards: Q-C-0174.  Test: unit `rewrite/Tests/Core/t_SearchRules.m` (the criteria that both back ends can answer; the index choice is absent).
 - **S-SRCH-211** Within the walker, the criteria run cheapest first: those
   that need only the directory listing (name, kind, size, dates, owner,
   permissions, from one lstat), then those that consult the metadata store
@@ -298,7 +296,7 @@ back end only is marked in the table.
   holds the item, so two items with the same name can be told apart; the user
   can sort by any column and the sort applies to the results found so far and
   to those that follow.  Results are not shown as icons or columns in the
-  first release (decided in section 5).  Cards: none.  Test: missing.
+  first release (decided in section 5).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_SearchResults.m` (the Where column and its sort).
 - **S-SRCH-401** Paths already in the list are not added twice.  Adding is
   batched so that thousands of results do not redraw the list for each one.
   Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
@@ -531,7 +529,7 @@ thumbnails and their store.
   needs a window).
 - **S-LOOK-010** Closing the panel stops all its background work (a folder
   size sum, page rendering, a playing sound) and releases its views.  Cards:
-  Q-C-0208.  Test: missing.
+  Q-C-0208.  Test: unit `rewrite/Tests/Workspace/t_LookInsideFacts.m` (the folder size sum is dropped when the view leaves; stopping a playing sound is not covered).
 
 ### 2.2 Preview content per type
 
@@ -544,14 +542,14 @@ the sample has no zero byte and is valid UTF-8 allowing for a character cut
 off at the end; everything else generic.
 
 - **S-LOOK-100** Image: shown at its own size, scaled down only to fit, so a
-  small picture stays sharp.  Cards: none.  Test: missing.
+  small picture stays sharp.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-101** Plain text: the first 512 KiB, read-only, in a scrolling text
   view.  A file that is not valid UTF-8 is shown as Latin-1 text when it
   decodes as such; a read that ends inside a multi-byte character drops up to
   three trailing bytes.  A text with no content shows an empty page, not the
-  icon.  Cards: none.  Test: missing.
+  icon.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-102** Rich text (rtf and rtfd): shown as rich text, read-only.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-103** PDF: the first 20 pages shown one below the other, centered,
   scaled down only when wider than the view, rendered by poppler's `pdftoppm`
   when it is installed, in the background; the icon and facts layout shows
@@ -581,23 +579,22 @@ off at the end; everything else generic.
   unit `rewrite/Tests/Workspace/t_LookInsideFacts.m`.
 - **S-LOOK-107** Everything else, empty files included: a large icon (at most
   256 points, because drawn larger it only blurs) with name, kind, size and
-  modified date.  A missing item has no preview.  Cards: none.  Test:
-  missing.
+  modified date.  A missing item has no preview.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-108** The facts are: name, kind (the application's own kind
   string), size as shown everywhere in the application (the size text rules of the Views spec),
   and modified date.  They are localized and formatted; the size of a folder
-  is filled in later.  Cards: Q-A-0226.  Test: missing.
+  is filled in later.  Cards: Q-A-0226.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m` (the size text).
 - **S-LOOK-109** A preview text view has a minimum height equal to the
   height of its scroll area, because at its defaults it grows to its container
   and paints outside the clip view.  This is a toolkit workaround kept in one
   place with its card id.  Cards: Q-C-0212 (isolate-external, libs-gui draft
-  G5).  Test: missing.
+  G5).  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-110** A preview is laid out again on every size change of its
   view (window resize, full screen, pane width).  Cards: Q-C-0213.  Test:
   missing.
 - **S-LOOK-111** Showing a preview can never break selection or opening: an
   error while building one is logged and shows the generic preview.  Cards:
-  Q-C-0081.  Test: missing.
+  Q-C-0081.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 
 ### 2.3 The preview pane and the preview column
 
@@ -636,7 +633,7 @@ off at the end; everything else generic.
   the picture arrives, and a result for an item that is no longer shown is
   dropped.  The
   info contents of the Info window preview is rebuilt only when the item or
-  its contents changed.  Cards: Q-A-0084.  Test: missing.
+  its contents changed.  Cards: Q-A-0084.  Test: unit `rewrite/Tests/Workspace/t_LookInsideFacts.m` (a late folder size is dropped; the rest is not covered).
 
 ### 2.4 The generator model (Quick Look shape)
 
@@ -657,7 +654,7 @@ type.
   has a generator wins; conformance to a parent type is the fallback.  The
   decision "what kind of preview does this path get" (the order in 2.2) is one
   pure function shared by the panel, the pane and the column.  Cards: none.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m` (registry by kind and its fallback; the type identifier keying is absent).
 - **S-LOOK-302** Built-in generators serve the types of 2.2.  Outside
   generators (a bundle in `Library/Previewers` of any domain) may add
   types and are called off the main thread with a fixed 2 second limit; a
@@ -687,7 +684,7 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   art) in the icon and list layouts when the setting `use_thumbnails` is on
   and "Show icon preview" is on for the folder.  With either off the type icon
   shows (S-VIEW-009).  Turning the setting on or off changes all open windows
-  at once.  Cards: none.  Test: missing.
+  at once.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ThumbnailSetting.m` (the setting; the folder option and the windows refresh are not covered).
 - **S-LOOK-401** The store is one folder, `Thumbnails` in the user's Library
   folder, with PNG files of one pixel size (512 points at the desktop's scale
   factor, the largest an icon is ever drawn) and an index property list named
@@ -853,7 +850,7 @@ Options panel, 4xx history and default applications.
   standard Preferences item) opens one window.  A second request brings it
   to the front.  Its place is remembered in the defaults as the window
   system's frame name `preferencesWin`; the default is a window of about 396
-  by 310 near the top left, resized to the pane that shows.  Cards: none.  Test: missing.
+  by 310 near the top left, resized to the pane that shows.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_PreferencesWindow.m`.
 - **S-PREF-002** The window chooses its pane by a pop-up at its top, in this
   order: Editor, Terminal, Browser, Sorting Order, Icons, Spring-loading,
   Hidden Files, Desktop, File Operations, History, Sharing.  The pop-up and the
@@ -869,7 +866,7 @@ Options panel, 4xx history and default applications.
   another.  Controls that depend on a switch sit indented under it, are
   disabled with it, and their labels are sized to their text, so no label is
   cut off in any language.  Cards: Q-C-0238, Q-C-0239 (design-away; the
-  generator in section 3.2 is the cause removed).  Test: missing.
+  generator in section 3.2 is the cause removed).  Test: unit `rewrite/Tests/Workspace/t_PreferencesWindow.m`.
 - **S-PREF-004** Every control writes its setting when the user changes it,
   through the Settings object, which posts the change notice of its group
   (S-CORE-104, 110).  A pane that shows a setting that can change elsewhere

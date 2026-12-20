@@ -6,7 +6,9 @@
 /* The list and column views' own rules that need no pointer: the default
  * columns and their widths (S-VIEW-105), a hidden sort column (S-VIEW-110),
  * row heights (S-VIEW-114), what the cells say (S-VIEW-115) and the width
- * of a column (S-VIEW-202). */
+ * of a column (S-VIEW-202), hidden columns (S-VIEW-103), stored options
+ * (S-VIEW-104), sorting once settled (S-VIEW-113) and the preview column
+ * (S-VIEW-214). */
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWColumnLayout.h"
@@ -19,6 +21,18 @@
 - (CGFloat)rowHeight;
 - (CGFloat)widthOf:(NSString *)name;
 - (BOOL)ascendingOf:(NSString *)name;
+@end
+
+/* Counts the sorts a user asked for (S-VIEW-104). */
+@interface ListChangeCounter : NSObject <GWListLayoutDelegate>
+@property (nonatomic) NSUInteger changes;
+@end
+
+@implementation ListChangeCounter
+- (void)listLayoutDidChangeSort:(GWListLayout *)list
+{
+  self.changes++;
+}
 @end
 
 static NSString *MakeTempFolder(void)
@@ -36,7 +50,8 @@ static NSString *MakeTempFolder(void)
 
 static GWListLayout *ListOf(NSArray *items)
 {
-  GWListLayout *list = [[[GWListLayout alloc] initWithFrame:NSMakeRect(0, 0, 1000, 400)] autorelease];
+  GWListLayout *list =
+      [[[GWListLayout alloc] initWithFrame:NSMakeRect(0, 0, 1000, 400)] autorelease];
   GWItemCollectionController *collection = [[[GWItemCollectionController alloc] init] autorelease];
   collection.items = items;
   list.collection = collection;
@@ -73,8 +88,10 @@ int main(void)
        "the last column shown takes the room left");
   list.columns = @{@"size" : @{@"width" : @150}};
   [list reloadItems];
-  PASS([[[[list effectiveColumns] objectForKey:@"size"] objectForKey:@"width"] doubleValue] == 150 &&
-           [[[[list effectiveColumns] objectForKey:@"kind"] objectForKey:@"width"] doubleValue] == 101,
+  PASS([[[[list effectiveColumns] objectForKey:@"size"] objectForKey:@"width"] doubleValue] ==
+               150 &&
+           [[[[list effectiveColumns] objectForKey:@"kind"] objectForKey:@"width"] doubleValue] ==
+               101,
        "a width the user set is kept, the others stay at their defaults");
   END_SET("S-VIEW-105 the default columns and their widths")
 
@@ -91,6 +108,20 @@ int main(void)
   PASS([[[list.columns objectForKey:@"size"] objectForKey:@"ascending"] boolValue],
        "the hidden column keeps its own direction");
   END_SET("S-VIEW-110 hiding the sort column sorts by Name")
+
+  START_SET("S-CORE-021 a list remembers a sort direction per column")
+  list = ListOf(@[]);
+  list.columns = @{};
+  [list sortByColumn:@"size"];
+  [list sortByColumn:@"size"];
+  BOOL sizeDirection = [list ascendingOf:@"size"];
+  [list sortByColumn:@"name"];
+  PASS_EQUAL(list.sortColumn, @"name", "a click on another header sorts by that column");
+  [list sortByColumn:@"size"];
+  PASS_EQUAL(list.sortColumn, @"size", "and coming back sorts by Size");
+  PASS([list ascendingOf:@"size"] == sizeDirection,
+       "coming back to a column restores the direction it last had");
+  END_SET("S-CORE-021 a list remembers a sort direction per column")
 
   START_SET("S-VIEW-114 row height follows the text and icon size")
   list = ListOf(@[]);
@@ -171,6 +202,112 @@ int main(void)
   columns.columnWidth = 150.6;
   PASS(columns.columnWidth == floor(columns.columnWidth), "a width is a whole number of points");
   END_SET("S-VIEW-202 a column is 205 wide, in whole points, never below 100")
+
+  START_SET("S-VIEW-103 a hidden column keeps its place, width and direction")
+  list = ListOf(@[]);
+  list.columns = @{
+    @"name" : @{ @"index" : @0 },
+    @"size" : @{ @"index" : @1, @"width" : @130, @"visible" : @NO, @"ascending" : @NO },
+    @"kind" : @{ @"index" : @2 },
+    @"dateModified" : @{ @"index" : @3 }
+  };
+  [list reloadItems];
+  PASS(![[list visibleColumnNames] containsObject:@"size"], "a hidden column is not shown");
+  NSDictionary *hidden = [[list effectiveColumns] objectForKey:@"size"];
+  PASS([[hidden objectForKey:@"index"] integerValue] == 1 &&
+           [[hidden objectForKey:@"width"] doubleValue] == 130 &&
+           ![[hidden objectForKey:@"ascending"] boolValue],
+       "but its place, width and direction are still there");
+  NSMutableDictionary *back = [[list effectiveColumns] mutableCopy];
+  NSMutableDictionary *shown = [[back objectForKey:@"size"] mutableCopy];
+  [shown setObject:@YES forKey:@"visible"];
+  [back setObject:shown forKey:@"size"];
+  list.columns = back;
+  [list reloadItems];
+  PASS_EQUAL([[list visibleColumnNames] subarrayWithRange:NSMakeRange(0, 2)],
+             (@[ @"name", @"size" ]), "it comes back at its old place");
+  PASS([list widthOf:@"size"] == 130 && ![list ascendingOf:@"size"],
+       "with its own width and direction");
+  END_SET("S-VIEW-103 a hidden column keeps its place, width and direction")
+
+  START_SET("S-VIEW-104 Q-C-0043 Q-A-0259 stored list options announce no user change")
+  ListChangeCounter *counter = [[[ListChangeCounter alloc] init] autorelease];
+  list = ListOf(@[ plain ]);
+  list.delegate = counter;
+  NSDictionary *stored = @{
+    @"name" : @{ @"index" : @0 },
+    @"size" : @{ @"index" : @1, @"visible" : @NO, @"ascending" : @YES },
+    @"kind" : @{ @"index" : @2, @"visible" : @YES }
+  };
+  /* The order the app applies them in, then the other way round: the stored
+   * sort column is hidden, so the result must not depend on the order. */
+  list.columns = stored;
+  list.sortColumn = @"size";
+  list.textSize = 14;
+  list.iconSize = 32;
+  list.useRelativeDates = YES;
+  [list reloadItems];
+  NSArray *shownNow = [list visibleColumnNames];
+  PASS_EQUAL(list.sortColumn, @"name", "a hidden stored sort column is replaced by Name");
+  GWListLayout *other = ListOf(@[ plain ]);
+  other.sortColumn = @"size";
+  other.columns = stored;
+  [other reloadItems];
+  PASS_EQUAL(other.sortColumn, list.sortColumn,
+             "whichever of the two is applied first, the sort column is a shown one");
+  PASS_EQUAL([other visibleColumnNames], shownNow, "and the same columns are shown");
+  PASS(counter.changes == 0, "applying stored options announces no change");
+  [list sortByColumn:@"kind"];
+  PASS(counter.changes == 1, "a user's own sort is announced once");
+  END_SET("S-VIEW-104 Q-C-0043 Q-A-0259 stored list options announce no user change")
+
+  START_SET("S-VIEW-113 rows move only when the sort is settled")
+  NSString *bigger = [root stringByAppendingPathComponent:@"fb"];
+  NSString *smaller = [root stringByAppendingPathComponent:@"fa"];
+  [files createDirectoryAtPath:bigger withIntermediateDirectories:NO attributes:nil error:NULL];
+  [files createDirectoryAtPath:smaller withIntermediateDirectories:NO attributes:nil error:NULL];
+  GWItem *fb = [GWItem itemAtPath:bigger];
+  GWItem *fa = [GWItem itemAtPath:smaller];
+  list = ListOf(@[ fa, fb ]);
+  list.sortColumn = @"size";
+  [list reloadItems];
+  NSArray *before = [[list displayedItems] valueForKey:@"name"];
+  PASS_EQUAL(before, (@[ @"fa", @"fb" ]), "with no sizes yet the folders are in name order");
+  list.folderSizes = @{bigger : @5000, smaller : @10};
+  PASS_EQUAL([[list displayedItems] valueForKey:@"name"], before,
+             "the numbers arriving redraw the cells and move no row");
+  [list sortWhenSettled];
+  PASS_EQUAL([[list displayedItems] valueForKey:@"name"], (@[ @"fb", @"fa" ]),
+             "the rows move once the sort is settled, the larger folder first");
+  END_SET("S-VIEW-113 rows move only when the sort is settled")
+
+  START_SET("S-VIEW-214 a selected folder gets its own column, a file its preview")
+  NSString *sub = [root stringByAppendingPathComponent:@"sub"];
+  [files createDirectoryAtPath:sub withIntermediateDirectories:NO attributes:nil error:NULL];
+  GWItem *subItem = [GWItem itemAtPath:sub];
+  GWItemCollectionController *collection = [[[GWItemCollectionController alloc] init] autorelease];
+  collection.items = @[ subItem, plain ];
+  GWColumnLayout *browser =
+      [[[GWColumnLayout alloc] initWithFrame:NSMakeRect(0, 0, 800, 400)] autorelease];
+  browser.collection = collection;
+  browser.rootPath = root;
+  browser.folderPath = root;
+  GWStubSelectedItems = [@[ subItem ] retain];
+  [browser reloadItems];
+  NSArray *described = [browser columnDescriptions];
+  PASS([described count] == 2 && [[[described lastObject] objectForKey:@"path"] isEqual:sub] &&
+           ![[[described lastObject] objectForKey:@"preview"] boolValue],
+       "a selected folder shows its contents in a column of its own");
+  GWStubSelectedItems = [@[ plain ] retain];
+  [browser reloadItems];
+  described = [browser columnDescriptions];
+  PASS([described count] == 2 && [[[described lastObject] objectForKey:@"preview"] boolValue],
+       "a selected file gets the preview column");
+  browser.showsPreviewColumn = NO;
+  [browser reloadItems];
+  PASS([[browser columnDescriptions] count] == 1, "unless the preview is switched off");
+  GWStubSelectedItems = nil;
+  END_SET("S-VIEW-214 a selected folder gets its own column, a file its preview")
 
   [files removeItemAtPath:root error:NULL];
   [pool release];

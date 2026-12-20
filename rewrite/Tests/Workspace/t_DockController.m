@@ -1,0 +1,813 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The Dock's own rules, on the application's window controller with a
+ * private X server and defaults that live in memory (S-DOCK-001 to
+ * S-DOCK-063).  The Trash tile reads the real Trash folder and nothing
+ * else outside the temporary folder is touched. */
+
+#import "../Platform/ApplicationTestSupport.h"
+#import "GWDesktopWindowController.h"
+#import "GWDockStack.h"
+#import "GWDockTile.h"
+#import "GWDockWindowController.h"
+#import "Testing.h"
+#import <GWCore/GWCore.h>
+#import <GWPlatform/GWPlatform.h>
+#import <objc/runtime.h>
+#include <unistd.h>
+
+extern BOOL ShimIsApplicationPath(NSString *path);
+extern BOOL ShimIsPlainFolder(NSString *path);
+extern NSMutableArray *GWStubTrashed(void);
+
+/* Defaults that live in memory only, so a test never touches the user's. */
+@interface MemoryDefaults : NSUserDefaults {
+  NSMutableDictionary *_store;
+}
+@property (nonatomic, readonly) NSMutableDictionary *store;
+@end
+
+@implementation MemoryDefaults
+- (NSMutableDictionary *)store
+{
+  if (_store == nil) {
+    _store = [[NSMutableDictionary alloc] init];
+  }
+  return _store;
+}
+- (id)objectForKey:(NSString *)key
+{
+  return [self.store objectForKey:key];
+}
+- (void)setObject:(id)value forKey:(NSString *)key
+{
+  [self.store setObject:value forKey:key];
+}
+- (void)removeObjectForKey:(NSString *)key
+{
+  [self.store removeObjectForKey:key];
+}
+- (BOOL)boolForKey:(NSString *)key
+{
+  return [[self.store objectForKey:key] boolValue];
+}
+- (NSInteger)integerForKey:(NSString *)key
+{
+  return [[self.store objectForKey:key] integerValue];
+}
+- (NSArray *)arrayForKey:(NSString *)key
+{
+  id value = [self.store objectForKey:key];
+  return [value isKindOfClass:[NSArray class]] ? value : nil;
+}
+- (NSDictionary *)dictionaryForKey:(NSString *)key
+{
+  id value = [self.store objectForKey:key];
+  return [value isKindOfClass:[NSDictionary class]] ? value : nil;
+}
+- (void)setBool:(BOOL)value forKey:(NSString *)key
+{
+  [self.store setObject:@(value) forKey:key];
+}
+- (void)setInteger:(NSInteger)value forKey:(NSString *)key
+{
+  [self.store setObject:@(value) forKey:key];
+}
+- (NSDictionary *)persistentDomainForName:(NSString *)name
+{
+  return nil;
+}
+- (BOOL)synchronize
+{
+  return YES;
+}
+@end
+
+static MemoryDefaults *Memory;
+
+static id MemoryStandardDefaults(id self, SEL _cmd)
+{
+  return Memory;
+}
+
+/* The Dock reads and writes the shared defaults: they are replaced for
+ * the whole process before anything else uses them. */
+static void UseMemoryDefaults(void)
+{
+  Memory = [[MemoryDefaults alloc] init];
+  Method method = class_getClassMethod([NSUserDefaults class], @selector(standardUserDefaults));
+  method_setImplementation(method, (IMP)MemoryStandardDefaults);
+}
+
+/* The Dock's private calls that the tests make. */
+@interface GWDockWindowController (TestAccess)
+- (void)buildTiles;
+- (void)readSettings;
+- (void)layOut;
+- (void)computeFramesInto:(NSMutableArray *)frames progress:(CGFloat)progress;
+- (GWDockTile *)applicationTileFor:(NSString *)name path:(NSString *)path;
+- (void)noteLaunchOf:(NSString *)name path:(NSString *)path pid:(int)pid;
+- (NSUInteger)applicationSectionEnd;
+- (NSUInteger)folderSectionEnd;
+- (NSMenu *)menuAt:(NSPoint)point;
+- (NSMenu *)dividerMenu;
+- (NSPoint)menuLocationFor:(NSMenu *)menu at:(NSPoint)point;
+- (void)pressAt:(NSPoint)point;
+- (void)dragTo:(NSPoint)point;
+- (void)releaseAt:(NSPoint)point clicks:(NSInteger)clicks;
+- (void)keepPaths:(NSArray *)paths atAlong:(CGFloat)along;
+- (NSDragOperation)dropOperation:(id<NSDraggingInfo>)info;
+- (void)dragEnded;
+- (void)growIn:(GWDockTile *)tile;
+- (CGFloat)growthOf:(GWDockTile *)tile;
+- (NSRect)windowFrame;
+- (NSRect)restBar;
+- (void)updateInputShape;
+- (void)hideTile:(NSMenuItem *)sender;
+- (void)quitTile:(NSMenuItem *)sender;
+- (void)bringTileToFront:(NSMenuItem *)sender;
+- (void)removeTile:(NSMenuItem *)sender;
+- (void)keepTile:(NSMenuItem *)sender;
+- (void)defaultsChanged:(NSNotification *)note;
+- (void)checkLiveness:(NSTimeInterval)now;
+@end
+
+/* A drag of file names that rests at a point of the Dock's view. */
+@interface FakePasteboard : NSObject
+@property (nonatomic, copy) NSArray *paths;
+@end
+@implementation FakePasteboard
+@synthesize paths;
+- (id)propertyListForType:(NSString *)type
+{
+  return paths;
+}
+@end
+
+@interface FakeDrag : NSObject
+@property (nonatomic, retain) FakePasteboard *board;
+@property (nonatomic) NSPoint location;
+@end
+@implementation FakeDrag
+@synthesize board, location;
+- (NSPasteboard *)draggingPasteboard
+{
+  return (NSPasteboard *)board;
+}
+- (NSPoint)draggingLocation
+{
+  return location;
+}
+@end
+
+static NSString *P(NSString *folder, NSString *name)
+{
+  return [folder stringByAppendingPathComponent:name];
+}
+
+static void MakeFolder(NSString *path)
+{
+  [[NSFileManager defaultManager] createDirectoryAtPath:path
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+}
+
+/* A Dock built from the given defaults, with its own layout. */
+static GWDockWindowController *MakeDock(NSDictionary *settings)
+{
+  [Memory.store removeAllObjects];
+  [Memory.store addEntriesFromDictionary:settings];
+  GWDockWindowController *dock = [[GWDockWindowController alloc] init];
+  [dock layOut];
+  return [dock autorelease];
+}
+
+static NSMutableArray *Tiles(GWDockWindowController *dock)
+{
+  return [dock valueForKey:@"_tiles"];
+}
+
+static NSArray *Names(GWDockWindowController *dock, GWDockTileKind kind)
+{
+  NSMutableArray *names = [NSMutableArray array];
+  for (GWDockTile *tile in Tiles(dock)) {
+    if (tile.kind == kind) {
+      [names addObject:tile.name];
+    }
+  }
+  return names;
+}
+
+static GWDockTile *TileNamed(GWDockWindowController *dock, NSString *name)
+{
+  for (GWDockTile *tile in Tiles(dock)) {
+    if ([tile.name isEqualToString:name]) {
+      return tile;
+    }
+  }
+  return nil;
+}
+
+static NSRect FrameOf(GWDockWindowController *dock, GWDockTile *tile)
+{
+  NSUInteger index = [Tiles(dock) indexOfObjectIdenticalTo:tile];
+  return [[[dock valueForKey:@"_frames"] objectAtIndex:index] rectValue];
+}
+
+static NSPoint CentreOf(GWDockWindowController *dock, GWDockTile *tile)
+{
+  NSRect frame = FrameOf(dock, tile);
+  return NSMakePoint(NSMidX(frame), NSMidY(frame));
+}
+
+/* The place along the bar that a point of the view has. */
+static CGFloat AlongOf(GWDockWindowController *dock, NSPoint point)
+{
+  GWScreenEdge edge = (GWScreenEdge)[[dock valueForKey:@"_edge"] integerValue];
+  return edge == GWScreenEdgeBottom ? point.x : NSHeight([dock windowFrame]) - point.y;
+}
+
+/* The first and last place along the bar that the frames take. */
+static void AlongExtent(GWDockWindowController *dock, NSArray *frames, CGFloat *low, CGFloat *high)
+{
+  *low = 1e9;
+  *high = -1e9;
+  for (NSValue *value in frames) {
+    NSRect r = [value rectValue];
+    CGFloat a = AlongOf(dock, NSMakePoint(NSMidX(r), NSMinY(r)));
+    CGFloat b = AlongOf(dock, NSMakePoint(NSMidX(r), NSMaxY(r)));
+    *low = MIN(*low, MIN(a, b));
+    *high = MAX(*high, MAX(a, b));
+  }
+}
+
+static NSArray *Titles(NSMenu *menu)
+{
+  NSMutableArray *titles = [NSMutableArray array];
+  for (NSMenuItem *item in [menu itemArray]) {
+    if (![item isSeparatorItem]) {
+      [titles addObject:[item title]];
+    }
+  }
+  return titles;
+}
+
+static NSMenuItem *ItemTitled(NSMenu *menu, NSString *title)
+{
+  for (NSMenuItem *item in [menu itemArray]) {
+    if ([[item title] isEqualToString:title]) {
+      return item;
+    }
+  }
+  return nil;
+}
+
+static NSDragOperation OperationFor(GWDockWindowController *dock, NSArray *paths, NSPoint point)
+{
+  FakeDrag *drag = [[[FakeDrag alloc] init] autorelease];
+  drag.board = [[[FakePasteboard alloc] init] autorelease];
+  drag.board.paths = paths;
+  /* The point is in the view; the drag knows it in the window. */
+  drag.location = [[dock valueForKey:@"_view"] convertPoint:point toView:nil];
+  NSDragOperation operation = [dock dropOperation:(id<NSDraggingInfo>)drag];
+  [dock dragEnded];
+  return operation;
+}
+
+/* A place on the bar that no tile covers. */
+static NSPoint EmptyPlace(GWDockWindowController *dock)
+{
+  GWScreenEdge edge = (GWScreenEdge)[[dock valueForKey:@"_edge"] integerValue];
+  NSRect window = [dock windowFrame];
+  return edge == GWScreenEdgeBottom ? NSMakePoint(2, 8) : NSMakePoint(8, NSHeight(window) - 2);
+}
+
+static NSDictionary *Entry(NSString *name, NSString *path)
+{
+  return @{ @"name" : name, @"path" : path };
+}
+
+@interface Observer : NSObject
+@property (nonatomic, retain) NSMutableArray *thicknesses; /* the notices' user info */
+@end
+@implementation Observer
+@synthesize thicknesses;
+- (void)note:(NSNotification *)note
+{
+  [thicknesses addObject:note.userInfo];
+}
+@end
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSString *root = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString
+                                         stringWithFormat:@"t_DockController-%d", (int)getpid()]];
+  NSFileManager *manager = [NSFileManager defaultManager];
+  [manager removeItemAtPath:root error:NULL];
+  UseMemoryDefaults();
+
+  NSString *alpha = P(root, @"apps/Alpha.app");
+  NSString *beta = P(root, @"apps/Beta.app");
+  NSString *gamma = P(root, @"apps/Gamma.app");
+  NSString *copyOfAlpha = P(root, @"other/Alpha.app");
+  NSString *docs = P(root, @"docs/Docs");
+  NSString *more = P(root, @"docs/My.Folder");
+  NSString *gone = P(root, @"docs/Gone");
+  NSString *delta = P(root, @"apps/Delta.app");
+  NSString *link = P(root, @"links/Alpha.app");
+  NSString *note = P(root, @"files/note.txt");
+  NSString *bundle = P(root, @"files/Thing.bundle");
+  NSString *fake = P(root, @"files/Fake.app");
+  for (NSString *folder in @[ alpha, beta, gamma, delta, copyOfAlpha, docs, more, gone, bundle ]) {
+    MakeFolder(folder);
+  }
+  MakeFolder(P(root, @"files"));
+  MakeFolder(P(root, @"links"));
+  [manager createSymbolicLinkAtPath:link withDestinationPath:alpha error:NULL];
+  [@"x" writeToFile:note atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [@"x" writeToFile:fake atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+
+  GWDockWindowController *dock = nil;
+  Observer *observer = nil;
+  NSMenu *menu = nil;
+  NSWindow *window = nil;
+  GWDockTile *alphaTile = nil;
+  NSRect frame, bar;
+
+  START_SET("S-DOCK-015 Q-B-0149 folder tiles are for directories only")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  PASS(ShimIsPlainFolder(docs) && !ShimIsPlainFolder(bundle) && !ShimIsPlainFolder(note) &&
+           !ShimIsPlainFolder(P(root, @"missing")),
+       "only a directory that is not a package is a plain folder");
+  PASS(!ShimIsPlainFolder(alpha), "an application is a package, not a folder to keep");
+  PASS(ShimIsApplicationPath(alpha) && !ShimIsApplicationPath(fake) && !ShimIsApplicationPath(docs),
+       "an application is a directory with the application extension");
+  dock = MakeDock(@{@"folders" : @[ docs, bundle, note, P(root, @"missing"), more, alpha, gone ]});
+  PASS_EQUAL(Names(dock, GWDockTileFolder), (@[ @"Docs", @"My.Folder", @"Gone" ]),
+             "a package, a file, an invalid path and an application are never kept as folders");
+  PASS_EQUAL([Memory.store objectForKey:@"folders"], (@[ docs, more, gone ]),
+             "the stored list is rewritten without them");
+  PASS(TileNamed(dock, @"My.Folder") != nil,
+       "a folder tile shows the folder's name, extension and all");
+  GWDockTile *folderTile = TileNamed(dock, @"Docs");
+  PASS(![folderTile matchesApplicationName:@"Docs" path:docs] &&
+           [dock applicationTileFor:@"Docs" path:docs] == nil,
+       "a kept folder is never treated as an application, whatever its name is");
+  /* Deleted: it leaves the Dock like an application that is gone. */
+  [manager removeItemAtPath:gone error:NULL];
+  [dock checkLiveness:[NSDate timeIntervalSinceReferenceDate] + 100];
+  PASS(TileNamed(dock, @"Gone") == nil && TileNamed(dock, @"Docs") != nil,
+       "a kept folder that is deleted leaves the Dock like an application that is gone");
+  END_SET("S-DOCK-015 Q-B-0149 folder tiles are for directories only")
+
+  START_SET("S-DOCK-019 Q-B-0149 restoring the kept applications")
+  NSString *textEdit = @"/System/Applications/TextEdit.app";
+  BOOL haveTextEdit = [manager fileExistsAtPath:textEdit];
+  NSMutableDictionary *stored = [NSMutableDictionary dictionary];
+  [stored setObject:Entry(@"Beta", beta) forKey:@"10"];
+  [stored setObject:Entry(@"Alpha", alpha) forKey:@"2"];
+  [stored setObject:Entry(@"Gone", @"/nowhere/Gone.app") forKey:@"3"];
+  [stored setObject:Entry(@"Fake", fake) forKey:@"4"];
+  [stored setObject:@"NoSuchApplication" forKey:@"5"];
+  if (haveTextEdit) {
+    [stored setObject:Entry(@"TextEdit", @"/nowhere/TextEdit.app") forKey:@"1"];
+  }
+  dock = MakeDock(@{ @"applications" : stored });
+  NSArray *expected = haveTextEdit ? @[ @"TextEdit", @"Alpha", @"Beta" ] : @[ @"Alpha", @"Beta" ];
+  PASS_EQUAL(
+      Names(dock, GWDockTileApplication), expected,
+      "entries are read in position order, numerically; a missing path is looked up by name; "
+      "what finds no application is dropped");
+  PASS(!ShimIsApplicationPath(fake) && TileNamed(dock, @"Fake") == nil,
+       "a tile is made only for something that really is an application");
+  NSDictionary *rewritten = [Memory.store objectForKey:@"applications"];
+  PASS([rewritten count] == [expected count],
+       "the stored list is rewritten without the dropped entries");
+  BOOL stray = NO;
+  for (NSDictionary *entry in [rewritten allValues]) {
+    NSString *path = [entry objectForKey:@"path"];
+    stray = stray || ![path hasSuffix:@".app"] ||
+            [path isEqualToString:[[NSBundle mainBundle] bundlePath]];
+  }
+  PASS(!stray && ((GWDockTile *)[Tiles(dock) firstObject]).kind == GWDockTileWorkspace &&
+           ((GWDockTile *)[Tiles(dock) lastObject]).kind == GWDockTileTrash,
+       "the Workspace tile and the Trash tile are first and last, and not stored");
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Gone", @"/nowhere/Gone.app") }});
+  PASS([Memory.store objectForKey:@"applications"] == nil,
+       "the key is removed when nothing is left");
+  END_SET("S-DOCK-019 Q-B-0149 restoring the kept applications")
+
+  START_SET("S-DOCK-003 Q-B-0199 the edge of the Dock")
+  PASS_EQUAL([[MakeDock(
+                 @{@"dockposition" : @0}) valueForKey:@"_edge"] description],
+             [@(GWScreenEdgeLeft) description], "0 is the left edge");
+  PASS_EQUAL([[MakeDock(
+                 @{@"dockposition" : @1}) valueForKey:@"_edge"] description],
+             [@(GWScreenEdgeRight) description], "1 is the right edge");
+  PASS_EQUAL([[MakeDock(
+                 @{@"dockposition" : @2}) valueForKey:@"_edge"] description],
+             [@(GWScreenEdgeBottom) description], "2 is the bottom edge");
+  PASS_EQUAL([[MakeDock(@{}) valueForKey:@"_edge"] description], [@(GWScreenEdgeRight) description],
+             "the default is the right edge");
+  dock = MakeDock(@{@"dockposition" : @0});
+  [Memory.store setObject:@7 forKey:@"dockposition"];
+  [dock readSettings];
+  PASS_EQUAL([[dock valueForKey:@"_edge"] description], [@(GWScreenEdgeLeft) description],
+             "an unknown value is ignored and leaves the edge as it is");
+  observer = [[[Observer alloc] init] autorelease];
+  observer.thicknesses = [NSMutableArray array];
+  [[NSNotificationCenter defaultCenter] addObserver:observer
+                                           selector:@selector(note:)
+                                               name:GWDockReservationDidChangeNotification
+                                             object:dock];
+  menu = [dock dividerMenu];
+  NSMenuItem *bottom = ItemTitled([ItemTitled(menu, @"Position on Screen") submenu], @"Bottom");
+  [(id)[bottom target] performSelector:[bottom action] withObject:bottom];
+  PASS([[Memory.store objectForKey:@"dockposition"] integerValue] == 2,
+       "choosing an edge is stored at once, with the stored value of the edge");
+  PASS_EQUAL([[dock valueForKey:@"_edge"] description], [@(GWScreenEdgeBottom) description],
+             "and the Dock takes the edge");
+  PASS(NSWidth([dock windowFrame]) > NSHeight([dock windowFrame]),
+       "and is laid out along the bottom");
+  NSDictionary *last = [observer.thicknesses lastObject];
+  PASS(last != nil && [[last objectForKey:GWDockEdgeKey] integerValue] == GWScreenEdgeBottom,
+       "and the desktop and the strut are told (S-DESK-011)");
+  [[NSNotificationCenter defaultCenter] removeObserver:observer];
+  END_SET("S-DOCK-003 Q-B-0199 the edge of the Dock")
+
+  START_SET("S-DOCK-001 S-DOCK-006 the Dock window and Show Dock")
+  dock = MakeDock(@{@"dockposition" : @1});
+  window = [dock window];
+  PASS([window isKindOfClass:[NSPanel class]] && [(NSPanel *)window isFloatingPanel],
+       "the Dock is its own floating panel");
+  PASS(![window canBecomeKeyWindow] && ![window canBecomeMainWindow], "never key or main");
+  observer = [[[Observer alloc] init] autorelease];
+  observer.thicknesses = [NSMutableArray array];
+  [[NSNotificationCenter defaultCenter] addObserver:observer
+                                           selector:@selector(note:)
+                                               name:GWDockReservationDidChangeNotification
+                                             object:dock];
+  [dock showDock];
+  PASS([window isVisible], "showing the Dock puts the window on the screen");
+  PASS([window level] == NSDockWindowLevel, "its level is the Dock's, above windows");
+  [window setLevel:NSNormalWindowLevel];
+  [dock applicationDidActivate];
+  PASS([window level] == NSDockWindowLevel, "the level is set again after every order-front");
+  PASS([[[observer.thicknesses lastObject] objectForKey:GWDockThicknessKey] doubleValue] > 0,
+       "the Dock reserves the room of its bar");
+  [Memory.store setObject:@YES forKey:@"hidedock"];
+  [dock defaultsChanged:nil];
+  PASS(![window isVisible], "hidedock hides the window at once");
+  PASS([[[observer.thicknesses lastObject] objectForKey:GWDockThicknessKey] doubleValue] == 0,
+       "and the desktop's usable area takes no space for it");
+  [Memory.store setObject:@NO forKey:@"hidedock"];
+  [dock defaultsChanged:nil];
+  PASS([window isVisible] &&
+           [[[observer.thicknesses lastObject] objectForKey:GWDockThicknessKey] doubleValue] > 0,
+       "switching it back brings the window and its strut back");
+  [[NSNotificationCenter defaultCenter] removeObserver:observer];
+  END_SET("S-DOCK-001 S-DOCK-006 the Dock window and Show Dock")
+
+  START_SET("S-DOCK-005 Q-B-0140 the input shape of the Dock")
+  dock = MakeDock(@{@"dockposition" : @2});
+  [dock showDock];
+  frame = [dock windowFrame];
+  bar = [dock restBar];
+  NSRect atRest =
+      NSMakeRect(NSMinX(bar), NSHeight(frame) - NSMaxY(bar), NSWidth(bar), NSHeight(bar));
+  NSRect shape = [[dock valueForKey:@"_inputRect"] rectValue];
+  PASS(NSEqualRects(shape, atRest) && NSHeight(shape) < NSHeight(frame),
+       "at rest only the bar takes pointer input");
+  [dock setValue:@YES forKey:@"_armed"];
+  [dock updateInputShape];
+  shape = [[dock valueForKey:@"_inputRect"] rectValue];
+  PASS(NSEqualRects(shape, NSMakeRect(0, 0, NSWidth(frame), NSHeight(frame))),
+       "once magnification is armed the whole room does");
+  [dock updateInputShape];
+  PASS(NSEqualRects([[dock valueForKey:@"_inputRect"] rectValue], shape),
+       "asking again leaves the shape as it is");
+  [dock setValue:@NO forKey:@"_armed"];
+  [dock updateInputShape];
+  PASS(NSEqualRects([[dock valueForKey:@"_inputRect"] rectValue], atRest),
+       "and it goes back to the bar when the pointer is gone");
+  END_SET("S-DOCK-005 Q-B-0140 the input shape of the Dock")
+
+  START_SET("S-DOCK-022 Q-B-0166 the launch process is recorded only when none is known")
+  NSTask *first = [NSTask launchedTaskWithLaunchPath:@"/bin/sleep" arguments:@[ @"30" ]];
+  dock = MakeDock(@{});
+  [dock noteLaunchOf:@"Gamma" path:gamma pid:[first processIdentifier]];
+  GWDockTile *launched = TileNamed(dock, @"Gamma");
+  PASS(launched != nil && launched.pid == [first processIdentifier] && launched.running,
+       "a launch notice makes a tile with the process it names");
+  [dock noteLaunchOf:@"Gamma" path:gamma pid:(int)getppid()];
+  PASS(launched.pid == [first processIdentifier] && [Names(dock, GWDockTileApplication) count] == 1,
+       "a later notice naming another process does not replace it, nor make a second tile");
+  [first terminate];
+  [first waitUntilExit];
+  END_SET("S-DOCK-022 Q-B-0166 the launch process is recorded only when none is known")
+
+  START_SET("S-DOCK-032 Q-B-0160 the menu of an application tile")
+  dock = MakeDock(
+      @{@"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }});
+  alphaTile = TileNamed(dock, @"Alpha");
+  GWDockTile *betaTile = TileNamed(dock, @"Beta");
+  NSArray *idle = @[ @"Show In File Viewer", @"Remove from Dock" ];
+  PASS_EQUAL(Titles([dock menuAt:CentreOf(dock, betaTile)]), idle,
+             "a pinned application that is not running: show and remove");
+  [alphaTile handleLaunchEvent:GWLaunchEventDidLaunch];
+  alphaTile.pid = 77777;
+  NSArray *running =
+      @[ @"Show In File Viewer", @"Hide", @"Bring to Front", @"Quit", @"Remove from Dock" ];
+  PASS_EQUAL(Titles([dock menuAt:CentreOf(dock, alphaTile)]), running,
+             "a running pinned application: hide, bring to front, quit and remove");
+  alphaTile.pinned = NO;
+  NSArray *unpinned =
+      @[ @"Show In File Viewer", @"Hide", @"Bring to Front", @"Quit", @"Keep in Dock" ];
+  PASS_EQUAL(Titles([dock menuAt:CentreOf(dock, alphaTile)]), unpinned,
+             "a running application that is not kept offers Keep in Dock");
+  [dock setValue:[NSMutableSet setWithObject:@77777] forKey:@"_hiddenPids"];
+  menu = [dock menuAt:CentreOf(dock, alphaTile)];
+  PASS(ItemTitled(menu, @"Unhide") != nil && ItemTitled(menu, @"Hide") == nil,
+       "a hidden application offers Unhide");
+  NSMenuItem *hide = ItemTitled(menu, @"Unhide");
+  NSMenuItem *quit = ItemTitled(menu, @"Quit");
+  NSMenuItem *front = ItemTitled(menu, @"Bring to Front");
+  [alphaTile handleLaunchEvent:GWLaunchEventEnded];
+  [dock hideTile:hide];
+  [dock quitTile:quit];
+  [dock bringTileToFront:front];
+  PASS([[dock valueForKey:@"_hiddenPids"] containsObject:@77777] && !alphaTile.running &&
+           alphaTile.pid == 0,
+       "a choice for an application that ended while the menu was open does nothing");
+  END_SET("S-DOCK-032 Q-B-0160 the menu of an application tile")
+
+  START_SET("S-DOCK-033 the menu of a folder tile")
+  dock = MakeDock(@{@"folders" : @[ docs ]});
+  menu = [dock menuAt:CentreOf(dock, TileNamed(dock, @"Docs"))];
+  PASS_EQUAL(
+      Titles(menu), (@[
+        @"Open", @"Show In File Viewer", @"View Content as", @"Sort Content by", @"Remove from Dock"
+      ]),
+      "open, show, the two stack choices and remove");
+  PASS([[[ItemTitled(menu, @"View Content as") submenu] itemArray] count] == 4 &&
+           [[[ItemTitled(menu, @"Sort Content by") submenu] itemArray] count] == 4,
+       "each stack choice offers its four ways");
+  END_SET("S-DOCK-033 the menu of a folder tile")
+
+  START_SET("S-DOCK-034 the menu of the divider")
+  dock = MakeDock(@{@"dockposition" : @1, @"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  menu = [dock dividerMenu];
+  PASS_EQUAL(Titles(menu),
+             (@[ @"Position on Screen", @"Turn Magnification Off", @"Dock Preferences..." ]),
+             "position, magnification and preferences");
+  NSMenu *positions = [ItemTitled(menu, @"Position on Screen") submenu];
+  PASS_EQUAL(Titles(positions), (@[ @"Left", @"Bottom", @"Right" ]), "left, bottom and right");
+  PASS([ItemTitled(positions, @"Right") state] == NSOnState &&
+           [ItemTitled(positions, @"Left") state] == NSOffState &&
+           [ItemTitled(positions, @"Bottom") state] == NSOffState,
+       "the current edge is checked, read from the settings");
+  NSMenuItem *left = ItemTitled(positions, @"Left");
+  [(id)[left target] performSelector:[left action] withObject:left];
+  PASS([[Memory.store objectForKey:@"dockposition"] integerValue] == 0 &&
+           [[[dock valueForKey:@"_edge"] description] isEqual:[@(GWScreenEdgeLeft) description]],
+       "a choice goes through the settings, and the Dock follows");
+  menu = [dock dividerMenu];
+  PASS([ItemTitled([ItemTitled(menu, @"Position on Screen") submenu], @"Left") state] == NSOnState,
+       "and the check mark moves");
+  NSMenuItem *magnify = ItemTitled(menu, @"Turn Magnification Off");
+  [(id)[magnify target] performSelector:[magnify action] withObject:magnify];
+  PASS(![[Memory.store objectForKey:@"dockmagnification"] boolValue] &&
+           ItemTitled([dock dividerMenu], @"Turn Magnification On") != nil,
+       "magnification is switched through the settings and the menu says so");
+  NSRect rest = [[[dock valueForKey:@"_restFrames"] objectAtIndex:1] rectValue];
+  CGFloat alongDivider = [[dock valueForKey:@"_dividerAlong"] doubleValue] + 6;
+  NSPoint onDivider = NSMakePoint(NSMidX(rest), NSHeight([dock windowFrame]) - alongDivider);
+  PASS_EQUAL(Titles([dock menuAt:onDivider]), Titles([dock dividerMenu]),
+             "a click on the divider offers it");
+  END_SET("S-DOCK-034 the menu of the divider")
+
+  START_SET("S-DOCK-035 Q-B-0142 the context menu sits beside the bar")
+  GWScreenEdge edges[3] = { GWScreenEdgeLeft, GWScreenEdgeRight, GWScreenEdgeBottom };
+  for (int i = 0; i < 3; i++) {
+    dock = MakeDock(@{
+      @"dockposition" : @[ @0, @1, @2 ][i],
+      @"applications" : @{ @"0" : Entry(@"Alpha", alpha) }
+    });
+    menu = [dock dividerMenu];
+    NSSize size = GWDockMenuSize(menu);
+    NSRect barRect = NSZeroRect;
+    for (NSValue *value in [dock valueForKey:@"_frames"]) {
+      barRect =
+          NSIsEmptyRect(barRect) ? [value rectValue] : NSUnionRect(barRect, [value rectValue]);
+    }
+    NSPoint pointer = CentreOf(dock, TileNamed(dock, @"Alpha"));
+    NSPoint place = [dock menuLocationFor:menu at:pointer];
+    BOOL beside = NO;
+    switch (edges[i]) {
+      case GWScreenEdgeLeft:
+        beside = place.x >= NSMaxX(barRect) && place.x > pointer.x;
+        break;
+      case GWScreenEdgeRight:
+        beside = place.x + size.width <= NSMinX(barRect) && place.x + size.width < pointer.x;
+        break;
+      default:
+        beside = place.y - size.height >= NSMaxY(barRect) && place.y - size.height > pointer.y;
+        break;
+    }
+    PASS(beside, "the menu opens beside the bar towards the middle, clear of the pointer (edge %d)",
+         (int)edges[i]);
+  }
+  END_SET("S-DOCK-035 Q-B-0142 the context menu sits beside the bar")
+
+  START_SET("S-DOCK-037 Q-B-0143 Q-B-0197 an item never leaves the Dock by being dragged")
+  dock = MakeDock(@{
+    @"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) },
+    @"folders" : @[ docs ]
+  });
+  NSUInteger count = [Tiles(dock) count];
+  for (NSString *name in @[ @"Alpha", @"Docs", @"Workspace", @"Trash" ]) {
+    GWDockTile *tile = TileNamed(dock, name);
+    NSPoint from = CentreOf(dock, tile);
+    [dock pressAt:from];
+    [dock dragTo:NSMakePoint(from.x - 40, from.y - 40)];
+    [dock dragTo:NSMakePoint(-3000, -3000)];
+    [dock releaseAt:NSMakePoint(-3000, -3000) clicks:1];
+    PASS([Tiles(dock) count] == count && [Tiles(dock) indexOfObjectIdenticalTo:tile] != NSNotFound,
+         "a tile dragged far out of the Dock stays: %s", [name UTF8String]);
+  }
+  PASS(TileNamed(dock, @"Alpha").pinned && TileNamed(dock, @"Docs").pinned &&
+           [[Memory.store objectForKey:@"applications"] count] == 2 &&
+           [[Memory.store objectForKey:@"folders"] count] == 1,
+       "and it is still kept in the stored configuration");
+  GWDockTile *betaDragged = TileNamed(dock, @"Beta");
+  NSPoint betaFrom = CentreOf(dock, betaDragged);
+  [dock pressAt:betaFrom];
+  [dock dragTo:NSMakePoint(betaFrom.x - 40, betaFrom.y - 40)];
+  [dock releaseAt:CentreOf(dock, TileNamed(dock, @"Alpha")) clicks:1];
+  PASS_EQUAL(Names(dock, GWDockTileApplication), (@[ @"Beta", @"Alpha" ]),
+             "a drag along the Dock reorders it, and the order is saved at once (Q-B-0143)");
+  END_SET("S-DOCK-037 Q-B-0143 Q-B-0197 an item never leaves the Dock by being dragged")
+
+  START_SET("S-DOCK-038 applications dropped on the Dock")
+  dock = MakeDock(
+      @{@"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }});
+  alphaTile = TileNamed(dock, @"Alpha");
+  [dock keepPaths:@[ gamma ] atAlong:AlongOf(dock, CentreOf(dock, alphaTile)) + 5];
+  PASS_EQUAL(Names(dock, GWDockTileApplication), (@[ @"Alpha", @"Gamma", @"Beta" ]),
+             "an application is kept after the application tile under the pointer");
+  PASS(TileNamed(dock, @"Gamma").pinned, "and is pinned");
+  [dock keepPaths:@[ delta ] atAlong:5000];
+  PASS_EQUAL(Names(dock, GWDockTileApplication), (@[ @"Alpha", @"Gamma", @"Beta", @"Delta" ]),
+             "past the applications it is kept last");
+  NSUInteger before = [Tiles(dock) count];
+  [dock keepPaths:@[ copyOfAlpha, link ] atAlong:5000];
+  PASS([Tiles(dock) count] == before,
+       "a copy by another path or a symlink is matched by name: no duplicate");
+  PASS([[Memory.store objectForKey:@"applications"] count] == 4,
+       "the configuration is saved at once");
+  dock = MakeDock(@{});
+  [dock keepPaths:@[ alpha, beta ] atAlong:5000];
+  PASS_EQUAL(Names(dock, GWDockTileApplication), (@[ @"Alpha", @"Beta" ]),
+             "several dropped applications are all kept");
+  END_SET("S-DOCK-038 applications dropped on the Dock")
+
+  START_SET("S-DOCK-039 folders dropped on the Dock")
+  dock = MakeDock(@{
+    @"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) },
+    @"folders" : @[ docs ]
+  });
+  NSPoint gap = EmptyPlace(dock);
+  PASS([dock valueForKey:@"_view"] != nil && [dock valueForKey:@"_frames"] != nil, "a view");
+  PASS(OperationFor(dock, @[ more ], gap) == NSDragOperationCopy,
+       "a folder between icons would be kept");
+  PASS(OperationFor(dock, @[ note ], gap) == NSDragOperationNone,
+       "a file between icons is never kept");
+  PASS(OperationFor(dock, @[ more, note ], gap) == NSDragOperationNone, "nor folders with a file");
+  PASS(OperationFor(dock, @[ more ], CentreOf(dock, TileNamed(dock, @"Docs"))) ==
+           NSDragOperationMove,
+       "the middle of a folder tile takes the items into that folder");
+  PASS(OperationFor(dock, @[ note ], CentreOf(dock, TileNamed(dock, @"Trash"))) ==
+           NSDragOperationDelete,
+       "the middle of the Trash discards them");
+  [dock keepPaths:@[ more ] atAlong:AlongOf(dock, CentreOf(dock, TileNamed(dock, @"Alpha")))];
+  NSUInteger firstFolder = [Tiles(dock) indexOfObjectIdenticalTo:TileNamed(dock, @"Docs")];
+  PASS([Tiles(dock) indexOfObjectIdenticalTo:TileNamed(dock, @"My.Folder")] == firstFolder - 1,
+       "among the applications a folder is kept only at the start of the folder section");
+  PASS([Tiles(dock) indexOfObjectIdenticalTo:TileNamed(dock, @"My.Folder")] >=
+           [dock applicationSectionEnd],
+       "a folder never lands among the applications");
+  NSUInteger tileCount = [Tiles(dock) count];
+  [dock keepPaths:@[ docs ] atAlong:5000];
+  NSArray *folders = Names(dock, GWDockTileFolder);
+  PASS([Tiles(dock) count] == tileCount && [[folders lastObject] isEqual:@"Docs"],
+       "a folder already in the Dock moves to the place it is dropped");
+  END_SET("S-DOCK-039 folders dropped on the Dock")
+
+  START_SET("S-DOCK-042 Q-A-0279 files dropped on an application tile")
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  NSPoint onAlpha = CentreOf(dock, TileNamed(dock, @"Alpha"));
+  PASS(OperationFor(dock, @[ note ], onAlpha) == NSDragOperationCopy,
+       "a plain file is opened with the application");
+  PASS(OperationFor(dock, @[ bundle ], onAlpha) == NSDragOperationCopy,
+       "so is a package that is not an application");
+  PASS(OperationFor(dock, @[ docs ], onAlpha) == NSDragOperationNone, "a folder is refused");
+  PASS(OperationFor(dock, @[ beta ], onAlpha) == NSDragOperationNone, "an application is refused");
+  END_SET("S-DOCK-042 Q-A-0279 files dropped on an application tile")
+
+  START_SET("S-DOCK-044 Q-B-0170 a new tile grows in")
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});
+  [dock showDock];
+  NSRect windowBefore = [dock windowFrame];
+  [dock keepPaths:@[ gamma ] atAlong:5000];
+  GWDockTile *grower = TileNamed(dock, @"Gamma");
+  NSMapTable *growing = [dock valueForKey:@"_growing"];
+  PASS([growing objectForKey:grower] != nil, "a tile added to a shown Dock grows in");
+  NSTimeInterval started = [NSDate timeIntervalSinceReferenceDate];
+  CGFloat samples[7];
+  for (int i = 0; i < 7; i++) {
+    [growing setObject:@(started - 0.05 * i) forKey:grower];
+    samples[i] = [dock growthOf:grower];
+  }
+  PASS(samples[0] < 0.05 && samples[6] == 1,
+       "it grows from nothing to its full place over 0.3 seconds");
+  BOOL rising = YES;
+  for (int i = 1; i < 7; i++) {
+    rising = rising && samples[i] >= samples[i - 1];
+  }
+  PASS(rising && samples[2] > 0.5 && (samples[1] - samples[0]) > (samples[6] - samples[5]),
+       "with a fast start and a gentle end");
+  CGFloat sides[2];
+  for (int i = 0; i < 2; i++) {
+    [growing setObject:@(started - (i == 0 ? 0 : 0.15)) forKey:grower];
+    [dock computeFramesInto:[dock valueForKey:@"_frames"] progress:0];
+    sides[i] = NSMinY([[[dock valueForKey:@"_frames"] objectAtIndex:0] rectValue]);
+  }
+  [growing removeAllObjects];
+  [dock computeFramesInto:[dock valueForKey:@"_frames"] progress:0];
+  CGFloat settled = NSMinY([[[dock valueForKey:@"_frames"] objectAtIndex:0] rectValue]);
+  PASS(fabs(sides[0] - settled) > fabs(sides[1] - settled) && sides[0] != settled,
+       "the items beside it slide apart instead of jumping");
+  PASS(NSEqualRects([dock windowFrame], windowBefore),
+       "the Dock window keeps its whole size while the bar inside grows");
+  END_SET("S-DOCK-044 Q-B-0170 a new tile grows in")
+
+  START_SET("S-DOCK-050 Q-B-0148 the effect fits the room beside the bar")
+  /* On the right edge the bar runs along the screen's height, 768 points: 11
+   * tiles take 716 at rest and about 860 with the effect on the middle. */
+  dock = MakeDock(@{@"dockposition" : @1});
+  for (int i = 0; i < 9; i++) {
+    GWDockTile *extra = [[[GWDockTile alloc] initWithKind:GWDockTileApplication
+                                                     name:[NSString stringWithFormat:@"Extra%d", i]
+                                                     path:nil] autorelease];
+    [Tiles(dock) insertObject:extra atIndex:1];
+  }
+  [dock layOut];
+  CGFloat length = NSHeight([dock windowFrame]);
+  CGFloat low, high, restLow, restHigh;
+  GWDockTile *pointed = [Tiles(dock) objectAtIndex:5];
+  [dock setValue:@1 forKey:@"_progress"];
+  [dock setValue:@(AlongOf(dock, CentreOf(dock, pointed))) forKey:@"_pointerAlong"];
+  [dock computeFramesInto:[dock valueForKey:@"_frames"] progress:1];
+  AlongExtent(dock, [dock valueForKey:@"_frames"], &low, &high);
+  PASS(low >= 0 && high <= length, "a crowded bar with the effect never passes the screen edge: "
+                                   "the region narrows or the icons shrink");
+  PASS(NSWidth(FrameOf(dock, pointed)) >
+           NSWidth([[[dock valueForKey:@"_restFrames"] objectAtIndex:5] rectValue]),
+       "the tile under the pointer is the largest");
+  /* A bar with room to spare: an end the pointer is coming for stays put. */
+  dock = MakeDock(@{
+    @"dockposition" : @1,
+    @"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }
+  });
+  [dock setValue:@1 forKey:@"_progress"];
+  [dock setValue:@(NSHeight([dock windowFrame]) * 4) forKey:@"_pointerAlong"];
+  [dock computeFramesInto:[dock valueForKey:@"_frames"] progress:1];
+  AlongExtent(dock, [dock valueForKey:@"_frames"], &low, &high);
+  AlongExtent(dock, [dock valueForKey:@"_restFrames"], &restLow, &restHigh);
+  PASS(fabs(high - restHigh) < 1 && low < restLow,
+       "a pointer past the end of the bar is taken as at that end, which stays put while the Dock "
+       "spreads the other way");
+  END_SET("S-DOCK-050 Q-B-0148 the effect fits the room beside the bar")
+
+  START_SET("S-DOCK-063 the tiles' images are ready when the Dock is first shown")
+  dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }, @"folders" : @[ docs ]});
+  BOOL ready = YES;
+  for (GWDockTile *tile in Tiles(dock)) {
+    ready = ready && tile.image != nil;
+  }
+  PASS(ready && ![[dock valueForKey:@"_shown"] boolValue],
+       "every tile has its image before the Dock is shown");
+  END_SET("S-DOCK-063 the tiles' images are ready when the Dock is first shown")
+
+  [manager removeItemAtPath:root error:NULL];
+  [pool release];
+  return 0;
+}

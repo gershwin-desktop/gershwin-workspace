@@ -217,7 +217,7 @@ them.
 - **S-VIEW-030** A position is the icon centre in the store's own
   coordinates: origin top left, y downward, as the `Iloc` record of the
   .DS_Store of the folder that contains the item (16 bytes).  Views flip y by
-  the view height.  Cards: Q-A-0030.  Test: Items/t_StoreLayout.m.
+  the view height.  Cards: Q-A-0030.  Test: Items/t_StoreLayout.m, unit `rewrite/Tests/Core/t_StoreLayoutRules.m`.
 - **S-VIEW-031** Restoring: the position carried by the file itself
   (the FinderInfo `fdLocation`) is read first, then the folder store, then the
   per-volume cache.  A position of (0, 0) in `fdLocation` means "none",
@@ -529,12 +529,12 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   (E21).  Cards: Q-A-0245.  Test: Items/t_NeedsWTP.m (needs list columns).
 - **S-VIEW-103** A hidden column keeps its place in the column order, its
   width and its own sort direction.  It comes back with them.  Cards:
-  Q-C-0049.  Test: Misc/t_DSStoreState.m.
+  Q-C-0049.  Test: Misc/t_DSStoreState.m, unit `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
 - **S-VIEW-104** Applying stored list options happens in a fixed order:
   visibility, order, sort, widths, text size, icon size, relative dates,
   calculate all sizes, so the sort column is a visible one when it is applied.
   Applying stored options announces no user change; only a user's own change
-  is announced and stored.  Cards: Q-C-0043, Q-A-0259.  Test: missing.
+  is announced and stored.  Cards: Q-C-0043, Q-A-0259.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (announcement and a hidden sort column; the apply order is moot since the layout takes one dictionary).
 - **S-VIEW-105** When the width of the list changes, the columns the user has
   not resized are refitted from their default widths and the room gained goes
   to the flexible columns; a folder with no column data of its own shows all
@@ -577,7 +577,7 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
 - **S-VIEW-113** Rows move only after the numbers they depend on have
   arrived; a batch of arrivals during a mouse drag reports the new order once
   the drag settles, so rows do not reshuffle under the pointer.  Cards:
-  Q-A-0246.  Test: missing.
+  Q-A-0246.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the deferral while a button is held is not).
 
 ### 2.3 Rows, text and icons
 
@@ -776,7 +776,7 @@ global, not per folder (E30).
   one exists, otherwise the file's large icon, and under it Name, Kind, Size,
   Created and Modified.  A provider's view is built for one frame and never
   resized: a new size asks for a new view.  A selected folder gets its own
-  column instead.  Cards: Q-A-0213, Q-A-0214.  Test: missing.
+  column instead.  Cards: Q-A-0213, Q-A-0214.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the column of a folder or a file; the provider's view is not built yet).
 - **S-VIEW-215** The show-preview setting of the window's inspector pane is
   remembered per view type (icons, list, columns).  Cards: Q-C-0074.  Test:
   Viewers/t_ViewStateStore.m.
@@ -905,7 +905,7 @@ is persisted; everything else is shared.
 - **S-VIEW-314** Path bar.  A compact bar shows the path components, each an
   icon plus its name at its natural width with a small gap, never in equal
   cells.  Visibility is a global setting of all windows ("Show Path Bar").
-  Cards: Q-C-0105.  Test: missing.
+  Cards: Q-C-0105.  Test: unit `rewrite/Tests/Workspace/t_SidebarLook.m`.
 - **S-VIEW-346** The path bar looks like the old app's: it starts at the
   "System Disk" with the theme's hard disk, each component a 20-point
   picture of its place and its name in the 12-point system font, a small
@@ -1057,12 +1057,11 @@ is persisted; everything else is shared.
 - **S-VIEW-335** Full screen (View > Enter Full Screen, Control-Command-F) is
   asked of the window manager through `_NET_WM_STATE_FULLSCREEN`; the app
   never resizes the window itself.  Leaving restores the earlier frame.
-  Cards: none in this area (PLAN section 4.1, an inventory example).  Test:
-  missing.
+  Cards: none in this area (PLAN section 4.1, an inventory example).  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_WM_STATE request only; the viewer still sets the frame itself).
 - **S-VIEW-336** Revealing a window another application asked for activates
   it through the window manager (`_NET_ACTIVE_WINDOW`), which also restores a
   minimized window; ordering front alone does not raise it above another
-  application's windows.  Cards: Q-C-0139.  Test: missing.
+  application's windows.  Cards: Q-C-0139.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_ACTIVE_WINDOW request only; the viewer's use of it is missing).
 - **S-VIEW-337** A window taking the keyboard from the closing key window
   keeps a handover in force until the window manager has left focus alone
   for a while; during it a window refuses the manager's focus offers, so a
@@ -1073,7 +1072,7 @@ is persisted; everything else is shared.
   shows it, with the rectangle in root coordinates (top-left origin, whole
   pixels), or to fade when the icon is not visible.  The window and its
   chrome stay alive and unchanged in size until the animation has finished.
-  Cards: Q-C-0038, Q-C-0039, Q-C-0099, Q-C-0135, Q-B-0123.  Test: missing.
+  Cards: Q-C-0038, Q-C-0039, Q-C-0099, Q-C-0135, Q-B-0123.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` and `t_Geometry.m` (the request and the root rectangle; the viewer part is missing).
 - **S-VIEW-339** Birth animation.  A window that opens from an icon grows from
   a source rectangle at least 16 by 16 that belongs to that one open request
   only; an open that reuses a window drops it.  The animation property is

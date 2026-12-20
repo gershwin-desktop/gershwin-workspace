@@ -1,0 +1,170 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* Stand-ins for the operations engine and the preferences window that the
+ * Dock's controller calls: they record what they are asked, and a package
+ * is a folder with one of a few extensions. */
+
+#import "DockControllerStubs.h"
+#import "GWDesktopWindowController.h"
+#import "GWOperations.h"
+#import "GWPreferencesWindow.h"
+
+NSString *const GWDockReservationDidChangeNotification = @"GWDockReservationDidChange";
+NSString *const GWDockEdgeKey = @"edge";
+NSString *const GWDockThicknessKey = @"thickness";
+
+NSMutableArray *GWStubTrashed(void)
+{
+  static NSMutableArray *paths;
+  if (paths == nil) {
+    paths = [[NSMutableArray alloc] init];
+  }
+  return paths;
+}
+
+@implementation GWOperations
+@synthesize queue = _queue;
+@synthesize host = _host;
+
++ (instancetype)sharedOperations
+{
+  static GWOperations *shared;
+  if (shared == nil) {
+    shared = [[self alloc] init];
+  }
+  return shared;
+}
+
++ (BOOL)isPackage:(NSString *)path
+{
+  NSString *extension = [path pathExtension];
+  return [extension isEqualToString:@"app"] || [extension isEqualToString:@"bundle"];
+}
+
+- (void)trashPaths:(NSArray *)paths
+{
+  [GWStubTrashed() addObjectsFromArray:paths];
+}
+
+- (void)emptyTrash
+{
+}
+
+- (void)warnIfStartupDiskIsLow
+{
+}
+- (void)duplicatePaths:(NSArray *)paths
+{
+}
+- (void)putBackPaths:(NSArray *)paths
+{
+}
+- (BOOL)canPutBackPaths:(NSArray *)paths
+{
+  return NO;
+}
+- (BOOL)isInTrash:(NSString *)path
+{
+  return NO;
+}
+- (void)deletePaths:(NSArray *)paths
+{
+}
+- (BOOL)trashHasItems
+{
+  return NO;
+}
+- (void)newFolderIn:(NSString *)folder completion:(void (^)(NSString *path))done
+{
+}
+- (BOOL)renamePath:(NSString *)path toName:(NSString *)name error:(NSString **)error
+{
+  return YES;
+}
+- (NSString *)undoTitle
+{
+  return @"Undo";
+}
+- (NSString *)redoTitle
+{
+  return @"Redo";
+}
+- (BOOL)canUndo
+{
+  return NO;
+}
+- (BOOL)canRedo
+{
+  return NO;
+}
+- (void)undo
+{
+}
+- (void)redo
+{
+}
+- (oneway void)trashExternalPaths:(NSArray *)paths alreadyConfirmed:(BOOL)confirmed
+{
+}
+- (void)startRequestService
+{
+}
+- (void)afterOperation:(GWOperation *)operation perform:(void (^)(void))block
+{
+}
+- (NSArray *)protocolDescriptions
+{
+  return @[];
+}
+- (BOOL)isIdle
+{
+  return YES;
+}
++ (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path
+{
+  return YES;
+}
++ (BOOL)compressPaths:(NSArray *)paths
+{
+  return YES;
+}
+
+- (BOOL)transferPaths:(NSArray *)paths
+             toFolder:(NSString *)folder
+            operation:(NSDragOperation)operation
+                error:(NSString **)error
+{
+  return YES;
+}
+
+/* The engine's own delegate methods are not part of this test. */
+- (void)operation:(GWOperation *)operation confirmWithReply:(void (^)(BOOL))reply
+{
+  reply(NO);
+}
+
+- (void)operation:(GWOperation *)operation
+    resolveConflict:(GWOperationConflict *)conflict
+              reply:(void (^)(GWConflictChoice, BOOL))reply
+{
+  reply(GWConflictChoiceStop, NO);
+}
+@end
+
+@implementation GWPreferencesWindow
++ (instancetype)sharedWindow
+{
+  static GWPreferencesWindow *shared;
+  if (shared == nil) {
+    shared = [[self alloc] initWithWindow:nil];
+  }
+  return shared;
+}
+
+- (void)showPane:(NSString *)pane
+{
+}
+@end

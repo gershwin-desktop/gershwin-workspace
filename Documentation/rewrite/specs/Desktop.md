@@ -65,7 +65,7 @@ Dock and the menu bar.
   is the desktop level.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-DESK-003** The window covers exactly the screen.  A theme that shows
   menus inside windows must not make it grow; its content size is the screen
-  size in every theme.  Cards: none.  Test: missing.
+  size in every theme.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the frame covers the root; the theme part needs a window).
 - **S-DESK-004** A click on the desktop makes Workspace the frontmost
   application, but only a click does: the desktop also receives the focus
   when a folder window goes away or is replaced, and that must not activate
@@ -95,8 +95,7 @@ Dock and the menu bar.
   honoured.  A changed `GSScaleFactor` is laid out at once, not at the next
   restart: the desktop watches the defaults, and a new factor rebuilds the
   monitor geometry and lays out the desktop, its picture and the Dock again.
-  Cards: Q-B-0201, Q-B-0220.  Test: missing (old unit:
-  Tests/Desktop/t_GWDesktopGridGeometry.m).
+  Cards: Q-B-0201, Q-B-0220.  Test: unit `rewrite/Tests/Workspace/t_DesktopRules.m` (old unit: Tests/Desktop/t_GWDesktopGridGeometry.m; the watch of the defaults needs the desktop).
 - **S-DESK-010** The primary monitor is chosen by one rule, shared with the
   menu bar and the Dock so all three land on the same monitor: (1) the RandR
   primary output's rectangle, if one is set and lit; else (2) the lit monitor
@@ -179,8 +178,7 @@ Dock and the menu bar.
   per-file FinderInfo location first and from the folder's `Iloc` record
   second; a stored (0, 0) or (-1, -1) means "none" and the icon is placed
   automatically.  Only icons without a stored position are placed by the
-  grid.  Cards: Q-A-0170.  Test: missing (Misc/t_DSStoreState.m covers the
-  record).
+  grid.  Cards: Q-A-0170.  Test: unit `rewrite/Tests/Workspace/t_DesktopRules.m` (none-means-none; the per-file location read first is not implemented).
 - **S-DESK-022** Position writes follow S-VIEW-035, and on the desktop all of
   them go through one writer: a drag, Clean Up, or a dropped file's wanted
   position produces one coherent write, debounced by about 0.35 s, a later
@@ -316,13 +314,11 @@ Dock and the menu bar.
   modal alerts).  Viewers showing the volume's parent folder show it, the
   sidebar lists it, and a viewer that was showing the parent folder
   navigates to the new volume so the user sees its contents.  Cards:
-  Q-B-0214, Q-B-0217.  Test: missing (old unit:
-  Tests/Desktop/t_GWMountWatchStateDiff.m).
+  Q-B-0214, Q-B-0217.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (the diff of mounts; the icon, viewers and sidebar need the desktop).
 - **S-DESK-042** Unmounting a volume removes its icon, closes every viewer
   window that shows it and rebuilds the sidebar.  An ejected or unmounted
   volume that is still in a tracked list is removed from it so a timer does
-  not process it again.  Cards: Q-B-0213, Q-B-0219.  Test: missing (old unit:
-  Tests/Desktop/t_GWVolumeRemovalTracker.m).
+  not process it again.  Cards: Q-B-0213, Q-B-0219.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (the diff and the removal record; the windows need the desktop).
 - **S-DESK-043** A volume that disappears without having been announced shows
   one alert, "Volume Removed Unexpectedly".  An announcement (from Workspace,
   from another application, or from the eject and umount command line tools
@@ -464,8 +460,7 @@ not a separate process.
   below the main menu, and is set again after every order-front because the
   windowing system may reset it.  The type, the state and the strut are set
   before the window is mapped and again after.  It runs also when
-  `no_desktop` is set.  Cards: Q-B-0195, Q-B-0196, Q-B-0198.  Test: missing
-  in Contract (Shell/t_Dock.m only checks that the window exists).
+  `no_desktop` is set.  Cards: Q-B-0195, Q-B-0196, Q-B-0198.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (panel, level; type, state and strut: `rewrite/Tests/Platform/t_WindowServer.m`).
 - **S-DOCK-002** There is one Dock per session and it is on the primary
   monitor (S-DESK-010).  It follows when another monitor becomes primary.  On
   a monitor that does not reach the root window's edge, the strut is its own
@@ -474,7 +469,7 @@ not a separate process.
   (default), 2 bottom.  The values are stored user data and never change.  An
   unknown value is ignored and leaves the edge as it is.  Choosing an edge
   re-lays out the Dock, the desktop's usable area (S-DESK-011) and the strut,
-  and is stored at once.  Cards: Q-B-0199.  Test: missing.
+  and is stored at once.  Cards: Q-B-0199.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-004** The Dock reserves a strut (`_NET_WM_STRUT` and
   `_NET_WM_STRUT_PARTIAL`) for its bar only, not for the room it keeps for
   magnification.  Struts are measured from the edges of the root window with
@@ -486,13 +481,12 @@ not a separate process.
   beside it reach the windows and the desktop underneath.  While the pointer
   is on the Dock and magnification has armed, the whole room the magnified
   tiles grow into takes input.  The input shape is changed only when it
-  changes.  Cards: Q-B-0140.  Test: missing (manual: click through the room
-  with xdotool).
+  changes.  Cards: Q-B-0140.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (input shape; the click-through itself stays manual with xdotool).
 - **S-DOCK-006** The default `hidedock` (bool, default false), "Show Dock" in
   Workspace Preferences, hides the Dock window and its strut when true.  The
   desktop's usable area then takes no space for it.  Switching it is applied
   at once, by the preferences, the separator menu or another tool writing the
-  default.  Cards: Q-B-0204.  Test: missing.
+  default.  Cards: Q-B-0204.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-007** When the application is deactivated the Dock window is
   ordered out; reactivating the desktop shows it again, unless it is hidden
   by S-DOCK-006.  Cards: Q-B-0207.  Test: Shell/t_Dock.m.
@@ -564,7 +558,7 @@ not a separate process.
   application, whatever its name is.  A kept folder that is deleted or moved
   away leaves the Dock like an application that is gone.  Folder tiles are
   shown with the folder's own name, extension and all.  Cards: Q-B-0149.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 
 ### 2.3 Pinned applications and persistence
 
@@ -599,7 +593,7 @@ not a separate process.
   application is dropped, and the stored list is rewritten without the dropped
   entries (the key is removed when nothing is left).  A tile is created only
   for something that really is an application.  The Workspace tile and the
-  Trash tile are not stored.  Cards: Q-B-0149.  Test: missing.
+  Trash tile are not stored.  Cards: Q-B-0149.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-020** A dead pinned tile (its application is not running) is drawn
   without a running dot.  A click launches it again, after the Dock has made
   sure the application is not still alive under another process (after a
@@ -623,8 +617,7 @@ not a separate process.
   on-screen window of the application, including utility windows and
   panels, and not only at a launch notice.  The launch process id is
   recorded only when none is known; a later notice naming another process
-  does not replace it.  Cards: Q-B-0165, Q-B-0166.  Test: missing (old unit:
-  Tests/Dock/t_DockBounceLiveness.m).
+  does not replace it.  Cards: Q-B-0165, Q-B-0166.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (the process rule; the window rule is not pinned).
 - **S-DOCK-023** A failed launch must not bounce for ever.  A launch can be a
   launcher or wrapper that exits after starting the program, so liveness is
   decided by walking the process table: the launched process or any process
@@ -703,23 +696,22 @@ not a separate process.
   for a running application "Hide" or "Unhide", "Bring to Front" and "Quit";
   "Keep in Dock" for a running unpinned application and "Remove from Dock"
   for a pinned one.  A choice for an application that ended while the menu
-  was open does nothing.  Cards: Q-B-0160.  Test: missing.
+  was open does nothing.  Cards: Q-B-0160.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-033** The menu of a folder tile has "Open", "Show In File Viewer",
   "Remove from Dock" and the two stack choices of S-DOCK-045.  Cards: none.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-034** The divider has a menu of the Dock settings: "Position on
   Screen" with Left, Bottom and Right (the current one checked), "Turn
   Magnification On" or "Off", and "Dock Preferences...".  A choice is applied
   through the same settings path as Workspace Preferences, so the menu, the
   preferences panel and the Dock cannot disagree, and the preferences panel
   that is open follows (S-CORE-105).  The check marks come from the settings,
-  not from validation.  Cards: Q-B-0179, Q-C-0237.  Test: missing (old unit:
-  Tests/Dock/t_DockSeparatorMenu.m).
+  not from validation.  Cards: Q-B-0179, Q-C-0237.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-035** A context menu of the Dock opens beside the bar, towards the
   middle of the screen and clear of the pointer, not at the pointer: against
   the screen edge the Dock sits on, the menu would be pushed back over the
   pointer and a short click would choose the item under it.  Cards:
-  Q-B-0142.  Test: missing (old unit: Tests/Dock/t_DockSeparatorMenu.m).
+  Q-B-0142.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 
 ### 2.6 Drag and drop
 
@@ -736,21 +728,20 @@ not a separate process.
   from Dock" in its menu is the only way out, so a drag that slips over the
   edge never costs the user an item.  Decision (the old app, kept): this
   differs from Finder, which removes a tile dropped outside the Dock.  Cards:
-  Q-B-0143, Q-B-0197.  Test: missing in Contract (old unit:
-  Tests/Dock/t_DockDragRemoval.m).
+  Q-B-0143, Q-B-0197.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-038** An application dropped from a window or a folder is kept in
   the Dock after the application tile under the pointer, or last when the
   pointer is past them; a copy of the same application reached by another
   path (domain copy, symlink) is matched by name and produces no duplicate.
   Several dropped applications are all kept.  The configuration is saved at
-  once.  Cards: none.  Test: missing.
+  once.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-039** Folders dropped on the Dock from outside it are kept as
   folder tiles when the pointer is between icons (a gap opens) and only
   folders qualify, never files.  Among the applications they can be kept only
   at the start of the folder section.  A folder already in the Dock moves to
   the place it is dropped.  The middle of a folder tile takes the items into
   that folder (S-DOCK-041) and the middle of the Trash discards them
-  (S-DOCK-040); between icons nothing opens.  Cards: none.  Test: missing.
+  (S-DOCK-040); between icons nothing opens.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-040** The Trash tile takes dropped items: they are recycled by the
   same operation as "Move to Trash" but without the flight animation (the
   dragged icons were already carried there).  The Trash refuses items that
@@ -770,7 +761,7 @@ not a separate process.
   on an application tile are opened with that application.  Folders and
   applications are refused by an application tile.  A file that the
   application cannot open shows the cannot-open alert.  Cards: Q-A-0279.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (offer rules; the cannot-open alert is not in the rewrite).
 - **S-DOCK-043** A file drag that rests on a tile springs it open after the
   spring-loading delay: a running application comes to the front, the
   Workspace tile opens the root disk, a folder opens.  While the tile flashes
@@ -781,8 +772,7 @@ not a separate process.
   over 0.3 seconds with a fast start and a gentle end, the items beside it
   slide apart instead of jumping, and the Dock window takes its whole new
   size at once while the bar inside grows, so the tiles already there do not
-  move on the screen.  Cards: Q-B-0170.  Test: missing (old unit:
-  Tests/Dock/t_DockInsertion.m).
+  move on the screen.  Cards: Q-B-0170.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 
 ### 2.7 Stacks
 
@@ -842,7 +832,7 @@ not a separate process.
   past the screen edge.  A pointer past the end of the bar is taken as at
   the end it is coming for, so that end stays put and the Dock spreads the
   other way, and the icons do not walk off as the pointer nears.  Cards:
-  Q-B-0148.  Test: missing (old unit: Tests/Dock/t_DockMagnification.m).
+  Q-B-0148.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (red: a crowded bar passes the screen edge).
 - **S-DOCK-051** The effect eases up over about 0.2 seconds as the pointer
   comes onto the Dock and back down after it leaves.  The window keeps the
   room it needs from before the effect is visible until a moment after it is
@@ -984,7 +974,7 @@ not a separate process.
   Tests/Dock/t_DockStartup.m).
 - **S-DOCK-063** The tiles' images are ready when the Dock is first shown, so
   the bar does not appear with empty places that fill a few frames later.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 
 ### 2.13 Design notes (Dock)
 

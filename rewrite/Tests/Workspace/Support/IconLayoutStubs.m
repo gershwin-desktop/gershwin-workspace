@@ -35,6 +35,10 @@
 {
   return NO;
 }
+- (NSArray *)selectedItems
+{
+  return GWStubSelectedItems ?: @[];
+}
 @end
 
 @implementation GWExtensionsManager
@@ -47,6 +51,7 @@
 NSString *const GWExtensionBadgesDidChangeNotification = @"GWStubBadgesDidChange";
 
 NSUInteger GWStubThumbnailRequests = 0;
+NSArray *GWStubSelectedItems = nil;
 
 NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
 {
