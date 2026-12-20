@@ -24,6 +24,13 @@ int main(void)
 
   END_SET("S-DESK-049 low disk space")
 
+  START_SET("Q-B-0121 live and install media are not watched")
+  PASS(GWStartupDiskIsWatched(@"ext4", NO), "a writable disk is watched");
+  PASS(!GWStartupDiskIsWatched(@"ext4", YES), "a read-only one is not");
+  PASS(!GWStartupDiskIsWatched(@"overlay", NO),
+       "nor a writable overlay, whose lower layers are read-only media");
+  END_SET("Q-B-0121 live and install media are not watched")
+
   [pool release];
   return 0;
 }

@@ -4,6 +4,9 @@
  */
 
 #import "GWLowDiskWarning.h"
+#import <GWPlatform/GWPlatform.h>
+
+#include <sys/statvfs.h>
 
 static const double LowShare = 0.03;
 
@@ -18,8 +21,18 @@ NSString *GWLowDiskText(unsigned long long size, unsigned long long free)
                                     free / (1024 * 1024)];
 }
 
+BOOL GWStartupDiskIsWatched(NSString *type, BOOL readOnly)
+{
+  return !readOnly && ![type isEqualToString:@"overlay"];
+}
+
 NSString *GWStartupDiskLowText(void)
 {
+  struct statvfs root;
+  if (statvfs("/", &root) != 0 ||
+      !GWStartupDiskIsWatched(GWFileSystemTypeOfPath(@"/"), (root.f_flag & ST_RDONLY) != 0)) {
+    return nil;
+  }
   NSDictionary *disk = [[NSFileManager defaultManager] attributesOfFileSystemForPath:@"/"
                                                                                error:NULL];
   return GWLowDiskText([[disk objectForKey:NSFileSystemSize] unsignedLongLongValue],

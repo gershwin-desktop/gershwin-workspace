@@ -355,7 +355,9 @@ Dock and the menu bar.
   one OK button, at launch.  It floats above the windows like an alert but
   holds up nothing: no operation, question or window waits for it, and it
   never becomes the key window, so typing and menu commands keep going to
-  the window the user works in.  Cards: none (seen in the old application's A/B shots).  Test: unit
+  the window the user works in.  A read-only root, or an overlay root over
+  read-only layers (live and install media), gets no notice.  Cards: Q-B-0121
+  (and the old application's A/B shots).  Test: unit
   `rewrite/Tests/Workspace/t_LowDiskWarning.m`.
 
 ### 1.9 Refresh and settings notices

@@ -11,5 +11,11 @@
  * when at least 3 percent is free. */
 NSString *GWLowDiskText(unsigned long long size, unsigned long long free);
 
-/* The same for the startup disk as it is now. */
+/* Whether free space on a startup disk of this type is worth a warning: not
+ * on read-only media, nor on an overlay, whose lower layers are read-only
+ * (live and install media, Q-B-0121). */
+BOOL GWStartupDiskIsWatched(NSString *type, BOOL readOnly);
+
+/* The text for the startup disk as it is now; nil also when it is not
+ * watched. */
 NSString *GWStartupDiskLowText(void);
