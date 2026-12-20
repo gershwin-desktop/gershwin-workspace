@@ -271,8 +271,9 @@ history.
   lies wholly on a screen; otherwise horizontally centred near the top of the
   screen, below the menu bar, like the Go To and Run panels.  Only moves of a
   visible window are stored; the layout done before the first show is not the
-  user's move.  Cards: none.  Test: missing (white-box
-  `Tests/Operation/t_GWProgressPanelPlace.m`).
+  user's move.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_WindowPlace.m` (the placement; the move storing
+  is not covered).
 - **S-OPS-203** Geometry.  The window is 460 wide and as tall as its rows,
   at most four rows; a fifth row makes a vertical scroller appear.  When
   rows come and go the top edge stays where it is.  It is titled, closable
@@ -775,8 +776,9 @@ the user browses on.
 - **S-INSP-003** Windows opened together cascade: each steps down and to the
   right from the last one; a window taller than the screen still steps on
   while its upper half shows; the steps start over at the top when one would
-  not fit.  Cards: none.  Test: missing (white-box
-  `Tests/Inspector/t_InfoWindowCascade.m`).
+  not fit.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_WindowPlace.m` (the stepping; the one-window-per-item
+  part is not covered).
 - **S-INSP-004** A window comes up with nothing chosen in it: the icon is
   not highlighted and no field is being edited until the user clicks one;
   Tab still moves into the controls.  Cards: none.  Test: missing (white-box

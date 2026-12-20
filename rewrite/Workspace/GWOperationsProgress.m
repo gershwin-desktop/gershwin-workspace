@@ -4,6 +4,7 @@
  */
 
 #import "GWOperationsProgress.h"
+#import "GWWindowPlace.h"
 
 static NSString *const TopLeftKey = @"GWProgressPanelTopLeft";
 static NSString *const NotShownKey = @"fopstatusnotshown";
@@ -529,35 +530,16 @@ static NSString *DestinationOf(GWOperation *operation)
   _arranging = NO;
 }
 
-static BOOL OnOneScreen(NSRect frame)
-{
-  for (NSScreen *screen in [NSScreen screens]) {
-    if (NSContainsRect([screen frame], frame)) {
-      return YES;
-    }
-  }
-  return NO;
-}
-
 - (void)placeWindow
 {
-  NSRect frame = [_window frame];
   NSString *stored = [[NSUserDefaults standardUserDefaults] stringForKey:TopLeftKey];
-  if (stored != nil) {
-    NSPoint topLeft = NSPointFromString(stored);
-    NSRect candidate = frame;
-    candidate.origin = NSMakePoint(topLeft.x, topLeft.y - NSHeight(frame));
-    if (OnOneScreen(candidate)) {
-      _arranging = YES;
-      [_window setFrame:candidate display:NO];
-      _arranging = NO;
-      return;
-    }
+  NSMutableArray *screens = [NSMutableArray array];
+  for (NSScreen *screen in [NSScreen screens]) {
+    [screens addObject:[NSValue valueWithRect:[screen frame]]];
   }
-  /* Centred near the top, below the menu bar, like the Go To panel. */
-  NSRect visible = [[NSScreen mainScreen] visibleFrame];
-  frame.origin.x = floor(NSMidX(visible) - NSWidth(frame) / 2);
-  frame.origin.y = NSMaxY(visible) - 80 - NSHeight(frame);
+  NSRect frame = GWProgressPanelFrame([_window frame], stored != nil,
+                                      stored ? NSPointFromString(stored) : NSZeroPoint, screens,
+                                      [[NSScreen mainScreen] visibleFrame]);
   _arranging = YES;
   [_window setFrame:frame display:NO];
   _arranging = NO;

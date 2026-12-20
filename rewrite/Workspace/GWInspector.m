@@ -9,6 +9,7 @@
 #import "GWInspector.h"
 #import "GWDesktopWindowController.h"
 #import "GWInspectorSummary.h"
+#import "GWWindowPlace.h"
 #import "GWViewerWindowController.h"
 #import <GWCore/GWCore.h>
 
@@ -112,17 +113,8 @@ static const CGFloat CascadeStep = 22;
  * top when one would not fit (S-INSP-003). */
 - (void)place:(NSWindow *)window
 {
-  NSRect visible = [[NSScreen mainScreen] visibleFrame];
-  NSRect frame = [window frame];
-  NSPoint start = NSMakePoint(NSMinX(visible) + 60, NSMaxY(visible) - 30);
-  NSPoint topLeft = start;
-  if ([_windows count] > 0) {
-    topLeft = NSMakePoint(_lastTopLeft.x + CascadeStep, _lastTopLeft.y - CascadeStep);
-  }
-  if (topLeft.y - NSHeight(frame) / 2 < NSMinY(visible) ||
-      topLeft.x + NSWidth(frame) > NSMaxX(visible)) {
-    topLeft = start;
-  }
+  NSPoint topLeft = GWCascadeTopLeft(_lastTopLeft, [_windows count] > 0, [window frame].size,
+                                     [[NSScreen mainScreen] visibleFrame], CascadeStep);
   [window setFrameTopLeftPoint:topLeft];
   _lastTopLeft = topLeft;
 }
