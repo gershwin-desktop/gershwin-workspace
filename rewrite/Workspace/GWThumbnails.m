@@ -16,6 +16,7 @@ static const NSTimeInterval RefreshDelay = 0.1;
 
 @interface GWThumbnails ()
 + (instancetype)shared;
++ (NSBitmapImageRep *)reducedCoverArtOfPath:(NSString *)path pixels:(NSUInteger)box;
 - (NSImage *)imageForItem:(GWItem *)item size:(CGFloat)size;
 @end
 
@@ -138,7 +139,10 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
 
 - (NSImage *)imageForItem:(GWItem *)item size:(CGFloat)size
 {
-  if (![_extensions containsObject:[[item.name pathExtension] lowercaseString]]) {
+  NSString *extension = [[item.name pathExtension] lowercaseString];
+  /* Pictures, and audio for its embedded cover art (S-LOOK-303). */
+  if (![_extensions containsObject:extension] &&
+      GWPreviewKindOfExtension(extension) != GWPreviewKindAudio) {
     return nil;
   }
   /* The item's own stamp: a changed file is a new key (S-LOOK-403). */
@@ -292,7 +296,10 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
   if ([store hasFailureForSource:path]) {
     return nil;
   }
-  NSBitmapImageRep *reduced = [GWThumbnails reducedImageOfPath:path pixels:GWThumbnailPixelSize];
+  NSBitmapImageRep *reduced =
+      GWPreviewKindOfExtension([[path pathExtension] lowercaseString]) == GWPreviewKindAudio
+          ? [GWThumbnails reducedCoverArtOfPath:path pixels:GWThumbnailPixelSize]
+          : [GWThumbnails reducedImageOfPath:path pixels:GWThumbnailPixelSize];
   NSData *png = [reduced representationUsingType:NSPNGFileType properties:@{}];
   if (png == nil) {
     /* Not retried on every folder open (S-LOOK-405). */
@@ -337,6 +344,17 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
     return nil;
   }
   return [self reduce:source box:box];
+}
+
+/* The embedded cover art of an audio file, reduced like a picture
+ * (S-LOOK-303); nil when it has none. */
++ (NSBitmapImageRep *)reducedCoverArtOfPath:(NSString *)path pixels:(NSUInteger)box
+{
+  NSFileHandle *file = GWRegularFileHandle(path);
+  NSData *art =
+      file != nil ? GWEmbeddedCoverArt([file readDataOfLength:GWCoverArtHeadLength]) : nil;
+  NSBitmapImageRep *source = art != nil ? [NSBitmapImageRep imageRepWithData:art] : nil;
+  return source != nil ? [self reduce:source box:box] : nil;
 }
 
 /* An area average weighted by alpha, so transparent pixels do not darken

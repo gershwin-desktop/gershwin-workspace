@@ -22,6 +22,11 @@ typedef NS_ENUM(NSInteger, GWPreviewKind) {
   GWPreviewKindGeneric
 };
 
+/* What the extension alone says: rich text, PDF, audio or video; None when
+ * it says nothing.  No file is touched, so the main thread may ask
+ * (S-LOOK-303). */
+GWPreviewKind GWPreviewKindOfExtension(NSString *extension);
+
 /* The decision of section 2.2, in its order.  imageExtensions are those
  * the system can decode (lower case); the first bytes of a file are read
  * only when no extension decides. */

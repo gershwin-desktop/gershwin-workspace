@@ -28,25 +28,13 @@ BOOL GWSampleIsText(NSData *sample)
   return YES;
 }
 
-GWPreviewKind GWPreviewKindOfPath(NSString *path, NSSet *imageExtensions)
+GWPreviewKind GWPreviewKindOfExtension(NSString *extension)
 {
-  struct stat st;
-  if (path == nil || stat([path fileSystemRepresentation], &st) != 0) {
-    return GWPreviewKindNone;
-  }
-  NSString *extension = [[path pathExtension] lowercaseString];
-  /* An rtfd is a folder but one document. */
   if ([extension isEqualToString:@"rtf"] || [extension isEqualToString:@"rtfd"]) {
     return GWPreviewKindRichText;
   }
-  if (S_ISDIR(st.st_mode)) {
-    return GWPreviewKindFolder;
-  }
   if ([extension isEqualToString:@"pdf"]) {
     return GWPreviewKindPDF;
-  }
-  if ([imageExtensions containsObject:extension]) {
-    return GWPreviewKindImage;
   }
   if ([Extensions(@"mp3 m4a aac wav aif aiff flac ogg oga opus wma mid midi")
           containsObject:extension]) {
@@ -54,6 +42,33 @@ GWPreviewKind GWPreviewKindOfPath(NSString *path, NSSet *imageExtensions)
   }
   if ([Extensions(@"mov mp4 m4v avi mkv mpg mpeg webm ogv wmv flv 3gp") containsObject:extension]) {
     return GWPreviewKindVideo;
+  }
+  return GWPreviewKindNone;
+}
+
+GWPreviewKind GWPreviewKindOfPath(NSString *path, NSSet *imageExtensions)
+{
+  struct stat st;
+  if (path == nil || stat([path fileSystemRepresentation], &st) != 0) {
+    return GWPreviewKindNone;
+  }
+  NSString *extension = [[path pathExtension] lowercaseString];
+  GWPreviewKind byExtension = GWPreviewKindOfExtension(extension);
+  /* An rtfd is a folder but one document. */
+  if (byExtension == GWPreviewKindRichText) {
+    return byExtension;
+  }
+  if (S_ISDIR(st.st_mode)) {
+    return GWPreviewKindFolder;
+  }
+  if (byExtension == GWPreviewKindPDF) {
+    return byExtension;
+  }
+  if ([imageExtensions containsObject:extension]) {
+    return GWPreviewKindImage;
+  }
+  if (byExtension != GWPreviewKindNone) {
+    return byExtension;
   }
   NSFileHandle *file = [NSFileHandle fileHandleForReadingAtPath:path];
   NSData *sample = [file readDataOfLength:4096];
