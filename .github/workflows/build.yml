@@ -167,6 +167,12 @@ jobs:
           sh gershwin-workspace/Tests/ci-install-gershwin-fonts.sh gershwin-developer
           sh gershwin-workspace/Tests/run-suites.sh
 
+      - name: Build the window manager, theme and kept applications for the contract suites
+        # Before the rewrite's unit suites: the sidebar's pictures and colors
+        # come from the session's theme, Eau.
+        working-directory: gershwin-developer
+        run: make windowmanager eau-theme terminal textedit
+
       - name: Build and test the rewrite
         # rewrite/ builds on its own against the installed GNUstep; its unit
         # suites need no display.
@@ -193,10 +199,6 @@ jobs:
           name: multihead-logs-archlinux-x86_64
           path: multihead-logs
           if-no-files-found: ignore
-
-      - name: Build the window manager, theme and kept applications for the contract suites
-        working-directory: gershwin-developer
-        run: make windowmanager eau-theme terminal textedit
 
       - name: Contract suites against the old app
         # Tests/Contract drives the installed Workspace over its test
@@ -295,6 +297,12 @@ jobs:
           sh gershwin-workspace/Tests/ci-install-gershwin-fonts.sh gershwin-developer
           sh gershwin-workspace/Tests/run-suites.sh
 
+      - name: Build the window manager, theme and kept applications for the contract suites
+        # Before the rewrite's unit suites: the sidebar's pictures and colors
+        # come from the session's theme, Eau.
+        working-directory: gershwin-developer
+        run: make windowmanager eau-theme terminal textedit
+
       - name: Build and test the rewrite
         # rewrite/ builds on its own against the installed GNUstep; its unit
         # suites need no display.
@@ -321,10 +329,6 @@ jobs:
           name: multihead-logs-debian-x86_64
           path: multihead-logs
           if-no-files-found: ignore
-
-      - name: Build the window manager, theme and kept applications for the contract suites
-        working-directory: gershwin-developer
-        run: make windowmanager eau-theme terminal textedit
 
       - name: Contract suites against the old app
         # Tests/Contract drives the installed Workspace over its test
