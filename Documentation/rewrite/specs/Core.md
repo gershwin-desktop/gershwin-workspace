@@ -441,7 +441,7 @@ Cards: Q-A-0191, Q-A-0189.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection
 
 **S-CORE-059** Control does not change the selection: a Control-click (or
 right-click) on an item acts through the menu only.  Option-click is a plain click.
-Cards: Q-A-0191, Q-A-0195.  Test: missing.
+Cards: Q-A-0191, Q-A-0195.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-060** A press on an item that is already part of a multiple selection
 keeps the whole selection so it can be dragged.  In a list or column view, if the

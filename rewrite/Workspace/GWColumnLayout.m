@@ -354,6 +354,10 @@ static const CGFloat ListIconSize = 16;
   NSPoint point = [self localPoint:event];
   NSUInteger column = [self columnAtX:point.x];
   if (column == _current) {
+    if ([event modifierFlags] & NSControlKeyMask) {
+      [NSMenu popUpContextMenu:[self menuForEvent:event] withEvent:event forView:self];
+      return;
+    }
     [_collection pressAt:point clickCount:[event clickCount] modifiers:[event modifierFlags]];
     return;
   }

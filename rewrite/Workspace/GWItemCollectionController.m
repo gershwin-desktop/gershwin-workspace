@@ -148,11 +148,18 @@ static __weak GWItemCollectionController *RenamingCollection;
     [self endRename:YES];
   }
   GWItem *item = [_layout itemAtPoint:point];
+  if (modifiers & NSControlKeyMask) {
+    /* Control leaves the selection to the menu (S-CORE-059). */
+    _pressItem = nil;
+    _pressRenames = NO;
+    _banding = NO;
+    return;
+  }
   /* Only a single click on the name of the only selected item, with no
    * modifier but Option, renames; the name is hit in the item's own part
    * rectangle (T-034, S-CORE-064, S-CORE-075). */
   _pressRenames = item != nil && clicks == 1 &&
-                  (modifiers & (NSCommandKeyMask | NSShiftKeyMask | NSControlKeyMask)) == 0 &&
+                  (modifiers & (NSCommandKeyMask | NSShiftKeyMask)) == 0 &&
                   [[self selectedItems] count] == 1 && [self isSelected:item] &&
                   NSPointInRect(point, [_layout rectOfPart:GWItemPartLabel forItem:item]);
   _pressItem = item;

@@ -168,6 +168,17 @@ int main(void)
              "an icon view toggles the clicked item");
   END_SET("S-CORE-058 Shift-click in a list and in an icon view")
 
+  START_SET("S-CORE-059 Control-click leaves the selection alone")
+  [collection selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:1] ]];
+  [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:NSControlKeyMask];
+  [collection releaseAt:[layout pointInItemAtIndex:3]];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"a.txt", @"b.txt" ]),
+             "Control-click on an unselected item does not select it");
+  [collection pressAt:NSMakePoint(950, 90) clickCount:1 modifiers:NSControlKeyMask];
+  [collection releaseAt:NSMakePoint(950, 90)];
+  PASS([[collection selectedItems] count] == 2, "nor does Control on empty space clear it");
+  END_SET("S-CORE-059 Control-click leaves the selection alone")
+
   START_SET("S-CORE-059 Option-click is a plain click")
   [collection selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:1] ]];
   [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:NSAlternateKeyMask];
