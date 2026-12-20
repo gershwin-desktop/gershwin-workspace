@@ -239,6 +239,24 @@ jobs:
             CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new \
             CONTRACT_DISPLAY="$display" sh gershwin-workspace/Tests/run-contract.sh
 
+      - name: Multi-monitor check of the rewrite
+        # The live check of run-multihead.sh (the desktop covers both
+        # monitors and follows an unplug) against WorkspaceNext, installed
+        # by the contract step above.
+        run: |
+          . /System/Library/Makefiles/GNUstep.sh
+          MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs-next" \
+            MULTIHEAD_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
+            sh gershwin-workspace/Tests/run-multihead.sh
+
+      - name: Upload rewrite multi-monitor logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multihead-logs-next-archlinux-x86_64
+          path: multihead-logs-next
+          if-no-files-found: ignore
+
       - name: Upload rewrite contract logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -364,6 +382,24 @@ jobs:
           runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
             CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext CONTRACT_APP=new \
             sh gershwin-workspace/Tests/run-contract.sh
+
+      - name: Multi-monitor check of the rewrite
+        # The live check of run-multihead.sh (the desktop covers both
+        # monitors and follows an unplug) against WorkspaceNext, installed
+        # by the contract step above.
+        run: |
+          . /System/Library/Makefiles/GNUstep.sh
+          MULTIHEAD_REQUIRE=1 MULTIHEAD_KEEP="$GITHUB_WORKSPACE/multihead-logs-next" \
+            MULTIHEAD_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
+            sh gershwin-workspace/Tests/run-multihead.sh
+
+      - name: Upload rewrite multi-monitor logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multihead-logs-next-debian-x86_64
+          path: multihead-logs-next
+          if-no-files-found: ignore
 
       - name: Upload rewrite contract logs
         if: always()
