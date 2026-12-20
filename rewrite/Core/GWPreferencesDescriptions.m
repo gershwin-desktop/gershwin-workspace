@@ -254,6 +254,12 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
     case GWSettingPathList:
       break;
   }
+  /* The notice also fires for our own writes, so only a real change is
+   * written and announced (S-DESK-046). */
+  id current = [defaults objectForKey:s.key];
+  if (current == stored || [current isEqual:stored]) {
+    return YES;
+  }
   if (stored == nil) {
     [defaults removeObjectForKey:s.key];
   }

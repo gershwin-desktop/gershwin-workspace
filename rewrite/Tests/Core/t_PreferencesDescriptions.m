@@ -8,6 +8,7 @@
 
 #import "CoreTestSupport.h"
 #import "GWPreferencesDescriptions.h"
+#import "GWSettings.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 
@@ -68,6 +69,31 @@ int main(void)
     PASS([[defaults objectForKey:@"browserColsWidth"] isEqual:@"362"],
          "S-PREF-102 the column width is clamped and kept as text")
     END_SET("writing")
+
+    START_SET("S-DESK-046 the notice follows a real change")
+    GWSettingDescription *click =
+        [GWPreferencesDescriptions descriptionForKey:@"singleclicklaunch"];
+    /* Another domain may already hold a value: start from the opposite. */
+    BOOL changed = ![defaults boolForKey:@"singleclicklaunch"];
+    __block NSInteger notices = 0;
+    __block id seen = nil;
+    id token = [[NSNotificationCenter defaultCenter]
+        addObserverForName:GWSettingsDidChangeNotification
+                    object:nil
+                     queue:nil
+                usingBlock:^(NSNotification *note) {
+                  notices++;
+                  seen = [defaults objectForKey:@"singleclicklaunch"];
+                }];
+    [GWPreferencesDescriptions setValue:@(changed) of:click in:defaults];
+    PASS(notices == 1 && [seen boolValue] == changed,
+         "a change posts one notice, after the value is stored")
+    [GWPreferencesDescriptions setValue:@(changed) of:click in:defaults];
+    PASS(notices == 1, "setting the value it already has posts nothing")
+    [GWPreferencesDescriptions setValue:@(!changed) of:click in:defaults];
+    PASS(notices == 2 && [seen boolValue] != changed, "the next real change posts again")
+    [[NSNotificationCenter defaultCenter] removeObserver:token];
+    END_SET("S-DESK-046 the notice follows a real change")
 
     [defaults removePersistentDomainForName:domain];
   }
