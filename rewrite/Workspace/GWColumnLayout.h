@@ -31,6 +31,8 @@
  * the rows show icons, and the order (a GWSortKey). */
 @property (nonatomic) CGFloat textSize;
 @property (nonatomic) BOOL showsIcons;
+/* Off draws type icons instead of content previews (S-VIEW-212). */
+@property (nonatomic) BOOL showsIconPreview;
 @property (nonatomic) NSInteger sortKey;
 /* One selected file gets a preview column unless this is off. */
 @property (nonatomic) BOOL showsPreviewColumn;

@@ -922,6 +922,7 @@ static BOOL GlobalFlag(NSString *key)
   _columnLayout.textSize = [[options objectForKey:@"textSize"] doubleValue];
   _columnLayout.columnWidth = [[options objectForKey:@"columnWidth"] doubleValue];
   _columnLayout.showsIcons = [[options objectForKey:@"showsIcons"] boolValue];
+  _columnLayout.showsIconPreview = [[options objectForKey:@"showsIconPreview"] boolValue];
   _columnLayout.showsPreviewColumn = [[options objectForKey:@"showsPreviewColumn"] boolValue];
   _columnLayout.sortKey = [[options objectForKey:@"sortKey"] integerValue];
 }

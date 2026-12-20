@@ -30,6 +30,7 @@ static const CGFloat ListIconSize = 16;
     _textSize = 12;
     _showsIcons = YES;
     _showsPreviewColumn = YES;
+    _showsIconPreview = YES;
     _sortKey = GWSortByName;
     _paths = [NSMutableArray array];
     _listings = [NSMutableArray array];
@@ -318,7 +319,7 @@ static const CGFloat ListIconSize = 16;
         }
       }
       if (_showsIcons) {
-        GWDrawImageUpright(GWIconForItemInLayout(self, item, iconSpace, YES),
+        GWDrawImageUpright(GWIconForItemInLayout(self, item, iconSpace, _showsIconPreview),
                            NSMakeRect(NSMinX(r) + 3, NSMinY(r) + 1, iconSpace, iconSpace),
                            item.cut ? 0.4 : 1.0);
       }
