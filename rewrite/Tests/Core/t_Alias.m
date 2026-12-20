@@ -7,6 +7,7 @@
  * resolution, Show Original and the make alias operation. */
 
 #import "GWAlias.h"
+#import "GWExtendedAttributes.h"
 #import "GWItemInfo.h"
 #import "OpsTestSupport.h"
 #import "Testing.h"
@@ -111,12 +112,23 @@ int main(void)
   PASS(b[50] == 12 && memcmp(b + 51, "original.txt", 12) == 0, "the short target name")
   PASS(memcmp(b + 42, "H+", 2) == 0 && BE16(b + 130) == 0xFFFF && BE16(b + 132) == 0xFFFF,
        "file system H+ and unknown folder levels")
+  PASS(GWFileSystemTypeHasCatalogIDs(@"hfsplus") && GWFileSystemTypeHasCatalogIDs(@"hfs") &&
+           GWFileSystemTypeHasCatalogIDs(@"fusefs.hfsfuse") &&
+           !GWFileSystemTypeHasCatalogIDs(@"ext4") && !GWFileSystemTypeHasCatalogIDs(@"apfs") &&
+           !GWFileSystemTypeHasCatalogIDs(nil),
+       "only HFS volumes number their items with catalog ids")
+  /* Another system takes the ids for catalog ids, so a volume without
+   * them gives none rather than a number that means nothing there. */
+  BOOL catalog = GWFileSystemTypeHasCatalogIDs(GWFileSystemTypeAtPath(target));
   struct stat st;
   lstat([target fileSystemRepresentation], &st);
-  PASS(BE32(b + 114) == (uint32_t)st.st_ino && alias.targetID == (uint32_t)st.st_ino,
-       "the target id is the low part of the inode number")
+  uint32_t targetID = catalog ? (uint32_t)st.st_ino : 0;
+  PASS(BE32(b + 114) == targetID && alias.targetID == targetID,
+       "the target id is the inode number on HFS, zero elsewhere")
   lstat([docs fileSystemRepresentation], &st);
-  PASS(BE32(b + 46) == (uint32_t)st.st_ino, "the parent id is the folder's inode number")
+  uint32_t parentID = catalog ? (uint32_t)st.st_ino : 0;
+  PASS(BE32(b + 46) == parentID && alias.parentID == parentID,
+       "the parent id is the folder's inode number on HFS, zero elsewhere")
   NSArray *expected = @[ @0, @1, @2, @14, @15, @18, @19, @0xFFFF ];
   PASS_EQUAL(TagsOf(record), expected, "the tags in Finder's order, ended")
   NSString *posix = TagString(record, 18);
@@ -215,9 +227,23 @@ int main(void)
   MakeFolder(docs, @"Archive");
   MakeFolder(deeper, @"2026");
   NSString *moved = P(P(deeper, @"2026"), @"renamed.txt");
+  struct stat original;
+  lstat([target fileSystemRepresentation], &original);
+  /* The record as an HFS volume would have it: with the target's id. */
+  NSMutableData *identified =
+      [[[[GWAlias aliasOfFileAtPath:aliasPath] record] mutableCopy] autorelease];
+  unsigned char *ib = [identified mutableBytes];
+  ib[114] = (unsigned char)(original.st_ino >> 24);
+  ib[115] = (unsigned char)(original.st_ino >> 16);
+  ib[116] = (unsigned char)(original.st_ino >> 8);
+  ib[117] = (unsigned char)original.st_ino;
   rename([target fileSystemRepresentation], [moved fileSystemRepresentation]);
-  PASS_EQUAL([GWAlias originalOfItemAtPath:aliasPath], moved,
-             "a moved original is found below its old folder")
+  PASS_EQUAL([[GWAlias aliasWithRecord:identified] resolvedPath], moved,
+             "a moved original with an id is found below its old folder")
+  if (!GWFileSystemTypeHasCatalogIDs(GWFileSystemTypeAtPath(moved))) {
+    PASS([GWAlias originalOfItemAtPath:aliasPath] == nil,
+         "an alias made on a volume without catalog ids goes by its path alone")
+  }
   WriteText(target, @"new");
   PASS_EQUAL([GWAlias originalOfItemAtPath:aliasPath], target,
              "an item at the old path wins: path first")

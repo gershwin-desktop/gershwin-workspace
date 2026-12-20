@@ -41,6 +41,9 @@ BOOL GWXattrRefused(int code);
 NSString *GWFileSystemTypeAtPath(NSString *path);
 /* Network shares of the SMB family. */
 BOOL GWFileSystemTypeIsSMB(NSString *type);
+/* HFS and HFS Plus volumes, whose inode numbers are the catalog ids
+ * other systems resolve aliases by. */
+BOOL GWFileSystemTypeHasCatalogIDs(NSString *type);
 /* 1 for volumes another system reads through "._" files rather than
  * extended attributes (FAT, exFAT, NTFS, SMB shares), 0 otherwise. */
 NSInteger GWFileSystemTypeWantsAppleDouble(NSString *type);

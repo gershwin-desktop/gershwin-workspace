@@ -13,6 +13,7 @@
 #import "GSAppleDouble.h"
 #import "GSFileMetadata.h"
 #import "GWAliasSearch.h"
+#import "GWExtendedAttributes.h"
 #import "GWFileCopier.h"
 #import "GWItemInfo.h"
 
@@ -238,7 +239,10 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   GWAlias *alias = [[self alloc] init];
   alias->_isFolder = S_ISDIR(st.st_mode);
   alias->_targetName = [full isEqualToString:@"/"] ? @"" : name;
-  alias->_targetID = (uint32_t)st.st_ino;
+  /* Other systems resolve by the ids as catalog ids, so only a volume that
+   * has them gives them (S-ALIAS-007). */
+  BOOL catalog = GWFileSystemTypeHasCatalogIDs(GWFileSystemTypeAtPath(full));
+  alias->_targetID = catalog ? (uint32_t)st.st_ino : 0;
   NSString *mount = MountPointOf(full, st.st_dev);
   alias->_mountPoint = mount;
   alias->_volumeName = [mount isEqualToString:@"/"] ? @"System Disk" : [mount lastPathComponent];
@@ -254,7 +258,8 @@ static NSString *JoinMount(NSString *mount, NSString *relative)
   alias->_targetPath = full;
   struct stat pst;
   NSString *parent = [full stringByDeletingLastPathComponent];
-  if (![full isEqualToString:@"/"] && stat([parent fileSystemRepresentation], &pst) == 0) {
+  if (catalog && ![full isEqualToString:@"/"] &&
+      stat([parent fileSystemRepresentation], &pst) == 0) {
     alias->_parentID = (uint32_t)pst.st_ino;
   }
   alias->_parentName =

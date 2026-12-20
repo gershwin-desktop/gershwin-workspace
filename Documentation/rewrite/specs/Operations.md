@@ -1809,11 +1809,13 @@ resolution, 2xx the commands.
   absolute path is the mount point joined with tag 18.  The volume name is
   "System Disk" for `/`, else the mount point's last component.  Cards:
   Q-A-0128.  Test: Items/t_Alias.m.
-- **S-ALIAS-007** The ids of the target and of its folder are the low 32
-  bits of their inode numbers (on an HFS+ volume the inode is the catalog
-  id itself); tag 1 holds the folder's id and the target's id, both
-  big-endian.  They are zero when the item cannot be examined.  Cards:
-  Q-A-0129.  Test: missing (white-box).
+- **S-ALIAS-007** On an HFS or HFS Plus volume the ids of the target and
+  of its folder are the low 32 bits of their inode numbers, which there are
+  the catalog ids; on any other volume, and when the item cannot be
+  examined, they are zero, since another system resolves by them as
+  catalog ids and an inode number means nothing there (user decision,
+  2026-12-20).  Tag 1 holds the folder's id and the target's id, both
+  big-endian.  Cards: Q-A-0129, Q-A-0134.  Test: Core/t_Alias.m (record).
 - **S-ALIAS-008** An alias is named after its original: "name alias" in
   front of the extension of a file ("report alias.txt"), after the whole
   name of a folder ("Projects alias"); a name starting with a dot has no

@@ -194,7 +194,8 @@ static NSString *TypeForMagic(unsigned long magic)
     { 0x4d44, "vfat" },        { 0x2011BAB0, "exfat" }, { 0x5346544e, "ntfs" },
     { 0xFF534D42, "cifs" },    { 0xFE534D42, "smb3" },  { 0x517B, "smbfs" },
     { 0x6969, "nfs" },         { 0x9660, "iso9660" },   { 0x15013346, "udf" },
-    { 0x794c7630, "overlay" }, { 0x65735546, "fuse" },
+    { 0x794c7630, "overlay" }, { 0x65735546, "fuse" },  { 0x482b, "hfsplus" },
+    { 0x4244, "hfs" },
   };
   for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
     if (types[i].magic == magic) {
@@ -257,6 +258,14 @@ BOOL GWFileSystemTypeIsSMB(NSString *type)
   NSString *lower = [type lowercaseString];
   return [lower isEqualToString:@"cifs"] || [lower isEqualToString:@"smb3"] ||
          [lower isEqualToString:@"smb2"] || [lower isEqualToString:@"smbfs"];
+}
+
+BOOL GWFileSystemTypeHasCatalogIDs(NSString *type)
+{
+  /* The kernel drivers and the FUSE one of the BSDs. */
+  NSString *lower = [type lowercaseString];
+  return [lower isEqualToString:@"hfsplus"] || [lower isEqualToString:@"hfs"] ||
+         [lower isEqualToString:@"fusefs.hfsfuse"] || [lower isEqualToString:@"fuse.hfsfuse"];
 }
 
 NSInteger GWFileSystemTypeWantsAppleDouble(NSString *type)
