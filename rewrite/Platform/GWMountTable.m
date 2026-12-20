@@ -453,6 +453,12 @@ NSUInteger GWLabelLengthLimit(NSString *type)
   return [_mountPoint hash];
 }
 
+- (BOOL)userMounted
+{
+  return ![_mountPoint isEqualToString:@"/"] &&
+         (_removable || _kind == GWVolumeKindNetwork || _kind == GWVolumeKindImage);
+}
+
 - (NSString *)description
 {
   return [NSString stringWithFormat:@"<volume \"%@\" %@ on %@ kind %ld%@>", _name, _device,

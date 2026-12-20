@@ -178,6 +178,10 @@ int main(void)
     PASS([Named(list, @"/run/media/ada/Win") kind] == GWVolumeKindDisk &&
              [Named(list, @"/run/media/ada/Win") removable],
          "a FUSE mount that names no program is a disk, under the per-user run media folder");
+    PASS([Named(list, @"/media/ada/USB STICK") userMounted] &&
+             [Named(list, @"/media/ada/Image") userMounted] &&
+             [Named(list, @"/mnt/nfs") userMounted] && ![Named(list, @"/") userMounted],
+         "removable disks, images and network shares are mounted by a user, the root is not");
     {
       GWVolumeClassifier *bsd = [[[GWVolumeClassifier alloc] initWithSystem:GWSystemFreeBSD
                                                                        user:@"ada"

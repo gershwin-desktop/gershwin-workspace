@@ -93,6 +93,9 @@ NSUInteger GWLabelLengthLimit(NSString *fileSystemType);
 @property (nonatomic, readonly) BOOL removable; /* under a volume folder */
 @property (nonatomic, readonly) BOOL ejectable;
 @property (nonatomic, readonly) BOOL isFUSE;
+/* A volume a user mounts: a removable disk, an image or a network share,
+ * never the root; the desktop and the sidebar list these (S-DESK-016). */
+@property (nonatomic, readonly) BOOL userMounted;
 @end
 
 /* Turns table entries into volumes: classification and names. */

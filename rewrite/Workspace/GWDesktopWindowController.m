@@ -477,11 +477,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
                                                                   value:@"System Disk"
                                                                   table:nil]]];
   for (GWVolume *volume in volumes) {
-    if ([volume.mountPoint isEqualToString:@"/"]) {
-      continue;
-    }
-    if (volume.removable || volume.kind == GWVolumeKindNetwork ||
-        volume.kind == GWVolumeKindImage) {
+    if (volume.userMounted) {
       [items addObject:[[GWDesktopVolumeItem alloc] initWithMountPoint:volume.mountPoint
                                                                   name:volume.name]];
     }
