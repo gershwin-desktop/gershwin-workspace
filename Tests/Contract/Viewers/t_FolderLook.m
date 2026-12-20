@@ -5,7 +5,8 @@
 
 /* t_FolderLook.m - the look of a browsing window as the old application
  * shows it (T-040): the standard folders the sidebar lists (S-VIEW-345)
- * the default frame (S-VIEW-348) and the toolbar (S-VIEW-347). */
+ * the default frame (S-VIEW-348), the toolbar (S-VIEW-347) and the icon
+ * grid (S-VIEW-001, S-VIEW-349). */
 
 #import "ViewersCommon.h"
 
@@ -49,6 +50,12 @@ static NSDictionary *LToolbarItem(NSArray *items, NSString *label)
   return nil;
 }
 
+static void LShow(WTPClient *c, NSNumber *w, NSString *viewType)
+{
+  [c.app setViewType: viewType ofWindow: w];
+  [c waitUntilIdle: 20.0];
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -57,7 +64,7 @@ int main(void)
   START_SET("Viewers: folder window look")
     NSString *root, *home;
     NSNumber *w;
-    NSDictionary *screen, *back, *search, *view, *look, *action;
+    NSDictionary *screen, *back, *search, *view, *look, *action, *first, *second, *fifth;
     NSArray *tiles, *toolbar, *all;
     NSRect frame, r;
     CGFloat dockTop = 0;
@@ -88,6 +95,10 @@ int main(void)
     PASS(ok, "S-VIEW-345 the home folder has the standard folders the sidebar lists")
 
     root = VTempRoot(@"folderlook");
+    for (i = 1; i < 6; i++)
+      {
+        VTouch(root, [NSString stringWithFormat: @"item%lu", (unsigned long)i]);
+      }
 
     /* S-VIEW-348: with no stored frame the window fills the work area.
      * Other viewers would make it cascade, so they close first. */
@@ -137,6 +148,20 @@ int main(void)
          && LNear(NSMinX(LRect(look, WTPToolbarFrame)) - NSMaxX(LRect(view, WTPToolbarFrame)), 20)
          && LNear(NSMinX(LRect(action, WTPToolbarFrame)) - NSMaxX(LRect(look, WTPToolbarFrame)), 20),
          "S-VIEW-347 the view control, Look Inside and Action stand 20 points apart, 57 wide")
+
+    /* S-VIEW-001: wide cells, packed from the left. */
+    LShow(client, w, WTPViewTypeIcon);
+    first = [client itemNamed: @"item1" inWindow: w];
+    second = [client itemNamed: @"item2" inWindow: w];
+    fifth = [client itemNamed: @"item5" inWindow: w];
+    r = LRect(first, WTPItemIconFrame);
+    PASS(LNear(NSWidth(r), 48), "S-VIEW-349 a folder without records shows 48-point icons (%s)",
+         WTPStr(NSStringFromRect(r)))
+    PASS(LNear(NSMidX(LRect(second, WTPItemIconFrame)) - NSMidX(r), 140)
+         && LNear(NSMidY(r) - NSMidY(LRect(fifth, WTPItemIconFrame)), 90),
+         "S-VIEW-001 the cells are 140 by 90 at 48 points")
+    PASS(LNear(NSMidX(r) - NSMinX(frame), 166 + 94),
+         "S-VIEW-001 the first icon's centre is 94 points into the area")
 
     VClose(client, w);
     VRemove(root);

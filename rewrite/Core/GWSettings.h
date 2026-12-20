@@ -51,6 +51,10 @@ typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
 /* Dot-decimal whatever the locale (S-CORE-108). */
 @property (nonatomic, readonly) double scaleFactor;
 
+/* iconsize: the icon size of a folder whose record has none, 16 to 512,
+ * 48 when unset (Core.md 3.3, S-VIEW-349). */
+@property (nonatomic, readonly) double iconSize;
+
 /* The show preview switch per view type (S-CORE-109). */
 - (BOOL)showsPreviewForViewType:(NSString *)viewType;
 - (void)setShowsPreview:(BOOL)shows forViewType:(NSString *)viewType;

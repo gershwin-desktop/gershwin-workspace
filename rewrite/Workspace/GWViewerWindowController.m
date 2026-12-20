@@ -572,7 +572,10 @@ static BOOL GlobalFlag(NSString *key)
 - (void)applyIconOptions
 {
   NSString *icons = GWViewRecordIcons;
-  _iconLayout.iconSize = MAX(16, [[_state option:@"iconSize" ofRecord:icons] doubleValue]);
+  /* A folder with no icon size of its own takes the app's (S-VIEW-349). */
+  _iconLayout.iconSize = [_state hasStoredOption:@"iconSize" ofRecord:icons]
+                             ? MAX(16, [[_state option:@"iconSize" ofRecord:icons] doubleValue])
+                             : [[GWSettings sharedSettings] iconSize];
   _iconLayout.textSize = MAX(8, [[_state option:@"textSize" ofRecord:icons] doubleValue]);
   _iconLayout.gridSpacing = [[_state option:@"gridSpacing" ofRecord:icons] doubleValue];
   _iconLayout.labelOnRight = ![[_state option:@"labelOnBottom" ofRecord:icons] boolValue];
@@ -625,9 +628,21 @@ static BOOL GlobalFlag(NSString *key)
   return [_state option:key ofRecord:code];
 }
 
+/* A record is written whole, so an icon size the folder shows from the
+ * app's default rather than Finder's is pinned first and the look is kept
+ * (S-VIEW-349). */
+- (void)setStateOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
+{
+  if ([code isEqualToString:GWViewRecordIcons] && ![_state hasStoredOption:@"iconSize"
+                                                                  ofRecord:code]) {
+    [_state setOption:@(_iconLayout.iconSize) forKey:@"iconSize" ofRecord:code];
+  }
+  [_state setOption:value forKey:key ofRecord:code];
+}
+
 - (void)setViewOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code
 {
-  [_state setOption:value forKey:key ofRecord:code];
+  [self setStateOption:value forKey:key ofRecord:code];
   if ([code isEqualToString:GWViewRecordIcons]) {
     [self applyIconOptions];
     if ([key isEqualToString:@"arrangeBy"]) {
@@ -840,9 +855,9 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)setBackgroundPicture:(NSString *)path
 {
-  [_state setOption:@([path length] > 0 ? 2 : 0)
-             forKey:@"backgroundType"
-           ofRecord:GWViewRecordIcons];
+  [self setStateOption:@([path length] > 0 ? 2 : 0)
+                forKey:@"backgroundType"
+              ofRecord:GWViewRecordIcons];
   [_state setRemainderValue:path forKey:@"backgroundPicture"];
   [self applyIconOptions];
   [self touch];
@@ -912,8 +927,8 @@ static BOOL GlobalFlag(NSString *key)
   NSPoint offset = [self scrollOffset];
   if (fabs(offset.x - _restoredScroll.x) > 1 || fabs(offset.y - _restoredScroll.y) > 1) {
     NSString *record = [self scrollRecord];
-    [_state setOption:@(offset.x) forKey:@"scrollPositionX" ofRecord:record];
-    [_state setOption:@(offset.y) forKey:@"scrollPositionY" ofRecord:record];
+    [self setStateOption:@(offset.x) forKey:@"scrollPositionX" ofRecord:record];
+    [self setStateOption:@(offset.y) forKey:@"scrollPositionY" ofRecord:record];
     _restoredScroll = offset;
   }
   if (_positionsChanged) {
@@ -1625,7 +1640,7 @@ static BOOL GlobalFlag(NSString *key)
 - (void)endArrangement
 {
   if (_iconLayout.arranged) {
-    [_state setOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
+    [self setStateOption:@"none" forKey:@"arrangeBy" ofRecord:GWViewRecordIcons];
     [self applyIconOptions];
     _collection.items = [self filteredItems];
   }

@@ -41,6 +41,9 @@
 @property (nonatomic) CGFloat textSize;
 @property (nonatomic) CGFloat gridSpacing;
 @property (nonatomic) BOOL labelOnRight;
+/* Cells wider than tall with the label below, as folder windows lay them
+ * out (S-VIEW-001); the desktop keeps square ones. */
+@property (nonatomic) BOOL wideCells;
 @property (nonatomic) BOOL showItemInfo;
 @property (nonatomic) BOOL snapToGrid;
 /* Icons kept in the folder's order, stored places ignored (S-VIEW-015). */

@@ -44,9 +44,19 @@ them.
 ### 1.1 Grid and cell
 
 - **S-VIEW-001** The grid cell pitch is the distance between the starts of
-  neighbouring cells, the same in both directions.  A stored grid spacing of
-  0 means "computed from icon size and text size".  The options panel offers
-  54 to 100.  Cards: Q-A-0169.  Test: missing.
+  neighbouring cells.  On the Desktop it is the same in both directions.
+  Folder windows use the old app's wide cells: as wide as twice the icon
+  (at least 120) plus 20, as tall as the icon plus 42 or the name plate
+  and info line if taller, 140 by 90 at 48 points, the first icon's centre
+  94 points in; a stored spacing above the default 54 widens both.  A
+  stored grid spacing of 0 means "computed from icon size and text size".
+  The options panel offers 54 to 100.  Cards: Q-A-0169, T-040.  Test:
+  Viewers/t_FolderLook.m.
+- **S-VIEW-349** A folder whose icon record holds no icon size shows the
+  app's (`iconsize`, 48 points), not the size of Finder's default record.
+  The first change to the folder's icon options writes the size it shows,
+  so the look is kept.  Cards: T-040.  Test: Viewers/t_FolderLook.m, unit
+  `rewrite/Tests/Core/t_FolderViewState.m`, `rewrite/Tests/Core/t_Settings.m`.
 - **S-VIEW-002** A cell is tall enough for the name plate (up to two lines)
   plus the item info line at every text size from 10 to 16, so that a name
   never overlaps the icon of the row below.  Cards: none (assertion list

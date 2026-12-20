@@ -89,6 +89,7 @@ int main(void)
          "extension mode defaults to 1")
     PASS(settings.springLoadingDelay == 0.5, "spring delay defaults to half a second")
     PASS(settings.scaleFactor == 1.0, "scale defaults to 1.0")
+    PASS(settings.iconSize == 48, "icons default to 48 points (S-VIEW-349)")
     PASS([settings showsPreviewForViewType:@"icon"] == NO, "no preview by default")
     PASS([defaults.store count] == 0, "reading wrote nothing back")
     END_SET("defaults on read")
@@ -108,6 +109,12 @@ int main(void)
     PASS(settings.scaleFactor == 1.75, "the scale factor reads dot-decimal text")
     [defaults setObject:@"garbage" forKey:@"GSScaleFactor"];
     PASS(settings.scaleFactor == 1.0, "a bad scale reads as 1.0")
+    [defaults setObject:@8 forKey:@"iconsize"];
+    PASS(settings.iconSize == 16, "a small icon size is clamped up")
+    [defaults setObject:@"1024" forKey:@"iconsize"];
+    PASS(settings.iconSize == 512, "a large icon size is clamped down")
+    [defaults setObject:@"garbage" forKey:@"iconsize"];
+    PASS(settings.iconSize == 48, "a bad icon size reads as 48")
     [defaults setObject:@99 forKey:@"default_sortorder"];
     PASS(settings.defaultSortKey == GWSortByName, "an unknown sort order reads as name")
     [defaults setObject:@3 forKey:@"default_sortorder"];

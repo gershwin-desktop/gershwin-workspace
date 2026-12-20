@@ -191,6 +191,27 @@ int main(void)
     PASS(!again.alwaysOpensInViewType, "and reads as unticked")
     END_SET("always open in (S-PREF-304)")
 
+    START_SET("stored options tell themselves from defaults (S-VIEW-349)")
+    MakeFolder(root, @"stored");
+    NSString *folder = [root stringByAppendingPathComponent:@"stored"];
+    GWFolderViewState *s = [[[GWFolderViewState alloc] initWithFolder:folder
+                                                              spatial:NO
+                                                             defaults:defaults] autorelease];
+    PASS([s option:@"iconSize" ofRecord:GWViewRecordIcons] != nil &&
+             ![s hasStoredOption:@"iconSize" ofRecord:GWViewRecordIcons],
+         "a folder without records has the default value but no stored one")
+    [s setWindowFrame:NSMakeRect(10, 10, 300, 200)];
+    [s setOption:@96 forKey:@"iconSize" ofRecord:GWViewRecordIcons];
+    PASS([s hasStoredOption:@"iconSize" ofRecord:GWViewRecordIcons], "a value set counts as stored")
+    [s saveWithBarSnapshot:nil];
+    GWFolderViewState *again = [[[GWFolderViewState alloc] initWithFolder:folder
+                                                                  spatial:NO
+                                                                 defaults:defaults] autorelease];
+    PASS([again hasStoredOption:@"iconSize" ofRecord:GWViewRecordIcons] &&
+             ![again hasStoredOption:@"textSize" ofRecord:GWViewRecordList],
+         "after a reload only what the store holds counts")
+    END_SET("stored options tell themselves from defaults (S-VIEW-349)")
+
     RemoveFolder(root);
   }
   return 0;

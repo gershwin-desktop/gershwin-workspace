@@ -14,6 +14,10 @@
 static const CGFloat Margin = 8;
 static const CGFloat IconTop = 4;
 static const CGFloat PlateGap = 3;
+/* Wide cells start further in from the left and top edges (S-VIEW-001). */
+static const CGFloat WideCellIndent = 16;
+static const CGFloat WideCellTop = 8;
+static const CGFloat WidePlateGap = 5;
 static const CGFloat DragThreshold = 3;
 
 NSImage *GWIconForItem(GWItem *item, CGFloat size)
@@ -248,6 +252,16 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     _grid.cellHeight = MAX(_iconSize + 2 * IconTop, lines * [self lineHeight] + 4);
     _grid.iconOffset = NSMakePoint(4 + _iconSize / 2, _grid.cellHeight / 2);
   }
+  else if (_wideCells) {
+    /* A stored spacing widens both ways from the default of 54; the
+     * height still holds the plate and the info line (S-VIEW-002). */
+    CGFloat extra = (_gridSpacing > 0 ? _gridSpacing : 54) - 54;
+    _grid.cellWidth = MAX(_iconSize * 2, 120) + 20 + extra;
+    _grid.cellHeight =
+        MAX(_iconSize + 42 + extra, _iconSize + WidePlateGap + lines * [self lineHeight] + 7);
+    _grid.iconOffset =
+        NSMakePoint(_grid.cellWidth / 2 + WideCellIndent, WideCellTop + _iconSize / 2);
+  }
   else {
     CGFloat pitch = MAX(_iconSize + _gridSpacing - 22,
                         IconTop + _iconSize + PlateGap + lines * [self lineHeight] + 6);
@@ -389,9 +403,10 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   CGFloat width = ceil(plate->_width) + 6;
   CGFloat height = [plate->_lines count] * [self lineHeight] +
                    ([self infoLineFor:item] != nil ? [self lineHeight] : 0);
-  NSRect label = _labelOnRight
-                     ? NSMakeRect(NSMaxX(icon) + 4, c.y - height / 2, width, height)
-                     : NSMakeRect(c.x - width / 2, NSMaxY(icon) + PlateGap, width, height);
+  NSRect label = _labelOnRight ? NSMakeRect(NSMaxX(icon) + 4, c.y - height / 2, width, height)
+                               : NSMakeRect(c.x - width / 2,
+                                            NSMaxY(icon) + (_wideCells ? WidePlateGap : PlateGap),
+                                            width, height);
   if (part == GWItemPartLabel) {
     return label;
   }
