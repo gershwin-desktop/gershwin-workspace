@@ -425,13 +425,14 @@ PLAN 7.2: the search UI and saved searches are independent of the index.
   provides one that gathers, updates and sorts as documented; otherwise the
   shape is implemented in the rewrite's own framework with the same names.
   Which one is used is decided by a spike (open question 1).  Cards: none.
-  Test: missing.
+  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-601** The criteria table of S-SRCH-100 converts into an
   `NSPredicate` with the documented metadata query comparison forms, and a
   query is both the thing the bar edits and the thing a smart folder stores.
   A back end (the walker, the index) is a source behind the query object; the
-  window knows nothing of which answers (S-SRCH-210).  Cards: Q-C-0174.  Test:
-  missing.
+  window knows nothing of which answers (S-SRCH-210).  A Kind compares its
+  content type (`GWSearchKindContentTypes`, shared with the saved form).
+  Cards: Q-C-0174.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-602** The query object delivers results in batches on the main
   thread and posts the gathering notifications; the window listens to them
   and nothing else.  A query that is stopped posts no further result notices.

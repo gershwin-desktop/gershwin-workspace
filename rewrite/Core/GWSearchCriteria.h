@@ -102,6 +102,10 @@ NSArray *GWSearchSpanTitles(void);
  * document by extension, compared without case). */
 NSString *GWSearchKindOfExtension(NSString *extension);
 
+/* The content type each Kind choice stands for in a metadata query and a
+ * saved search (S-SRCH-601, S-SRCH-504); kinds without one are missing. */
+NSDictionary *GWSearchKindContentTypes(void);
+
 /* One row of the bar: a criterion, its operator and its value. */
 @interface GWSearchRow : NSObject <NSCopying>
 + (instancetype)rowWithCriterion:(NSString *)identifier operator:(NSString *)op value:(id)value;

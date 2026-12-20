@@ -479,6 +479,18 @@ static NSPredicate *Compare(NSString *attribute, NSPredicateOperatorType type, i
                           options:options];
 }
 
+NSDictionary *GWSearchKindContentTypes(void)
+{
+  return @{
+    @"folder" : @"public.folder",
+    @"application" : @"com.apple.application",
+    @"image" : @"public.image",
+    @"movie" : @"public.movie",
+    @"music" : @"public.audio",
+    @"document" : @"public.content"
+  };
+}
+
 static NSPredicate *PredicateForRow(GWSearchRow *row, NSDate *now)
 {
   GWSearchCriterion *c = [GWSearchCriterion criterionWithIdentifier:row.criterion];
@@ -528,7 +540,9 @@ static NSPredicate *PredicateForRow(GWSearchRow *row, NSDate *now)
     return [NSCompoundPredicate andPredicateWithSubpredicates:parts];
   }
   if (c.valueType == GWSearchValueChoice && [a length] > 0) {
-    NSPredicate *p = Compare(a, NSEqualToPredicateOperatorType, row.value, 0);
+    /* A kind compares its content type, as the saved form does. */
+    id value = [GWSearchKindContentTypes() objectForKey:row.value] ?: row.value;
+    NSPredicate *p = Compare(a, NSEqualToPredicateOperatorType, value, 0);
     return [row.op isEqualToString:GWSearchIsNot]
                ? [NSCompoundPredicate notPredicateWithSubpredicate:p]
                : p;

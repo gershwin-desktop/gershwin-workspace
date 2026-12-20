@@ -20,19 +20,6 @@ static NSString *const SpecKey = @"WorkspaceQuery";
 static NSString *const ScopeComputer = @"kMDQueryScopeComputer";
 static NSString *const ScopeHome = @"kMDQueryScopeHome";
 
-/* Kind ids and the content types that say the same (S-SRCH-503). */
-static NSDictionary *KindTypes(void)
-{
-  return @{
-    @"folder" : @"public.folder",
-    @"application" : @"com.apple.application",
-    @"image" : @"public.image",
-    @"movie" : @"public.movie",
-    @"music" : @"public.audio",
-    @"document" : @"public.content"
-  };
-}
-
 static id Fail(NSString **error, NSString *reason)
 {
   if (error != NULL) {
@@ -122,7 +109,7 @@ static NSArray *TermsOfRow(GWSearchRow *row, NSString **error)
   }
   if ([c isEqualToString:GWSearchKind]) {
     NSString *type =
-        [value isKindOfClass:[NSString class]] ? [KindTypes() objectForKey:value] : nil;
+        [value isKindOfClass:[NSString class]] ? [GWSearchKindContentTypes() objectForKey:value] : nil;
     if (type == nil) {
       Fail(error, @"This Kind cannot be saved: only folders, applications, images, movies, "
                   @"music and documents can.");
@@ -490,7 +477,7 @@ static NSString *CriterionOfAttribute(NSString *attribute)
     }
     else if ([c isEqual:GWSearchKind] && term.isString &&
              ([term.op isEqual:@"=="] || [term.op isEqual:@"!="])) {
-      NSString *kind = [[KindTypes() allKeysForObject:term.value] firstObject];
+      NSString *kind = [[GWSearchKindContentTypes() allKeysForObject:term.value] firstObject];
       if (kind != nil) {
         row = [GWSearchRow rowWithCriterion:c
                                    operator:[term.op isEqual:@"=="] ? GWSearchIs : GWSearchIsNot
