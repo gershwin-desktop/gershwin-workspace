@@ -48,6 +48,8 @@
 - (void)putBackPaths:(NSArray *)paths;
 - (BOOL)canPutBackPaths:(NSArray *)paths;
 - (BOOL)isInTrash:(NSString *)path;
+/* The reason the item at path cannot be renamed, or nil (S-CORE-079). */
+- (NSString *)renameRefusalForPath:(NSString *)path;
 /* Delete Immediately (S-OPS-405), after the question of S-OPS-009. */
 - (void)deletePaths:(NSArray *)paths;
 - (void)emptyTrash;

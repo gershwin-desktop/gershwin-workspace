@@ -16,6 +16,8 @@
 #import "GWOperations.h"
 #import "GWSpringLoader.h"
 
+NSString *GWStubTrashedPrefix;
+
 NSMutableArray *GWStubRenameRequests(void)
 {
   static NSMutableArray *requests;
@@ -77,6 +79,12 @@ NSMutableArray *GWStubRenameRequests(void)
 }
 - (void)newFolderIn:(NSString *)folder completion:(void (^)(NSString *path))done
 {
+}
+- (NSString *)renameRefusalForPath:(NSString *)path
+{
+  return GWStubTrashedPrefix != nil && [path hasPrefix:GWStubTrashedPrefix]
+             ? @"An item in the Trash cannot be renamed."
+             : nil;
 }
 - (BOOL)renamePath:(NSString *)path toName:(NSString *)name error:(NSString **)error
 {

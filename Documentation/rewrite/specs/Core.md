@@ -568,7 +568,7 @@ Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (Escape
 rename it.  A disk is renamed through its label, with no extension logic.  An item
 inside the Trash cannot be renamed and the user is told so.  Without permission the
 user is told the item cannot be renamed.
-Cards: Q-A-0271, Q-A-0199.  Test: missing.
+Cards: Q-A-0271, Q-A-0199.  Test: unit `rewrite/Tests/Core/t_Trash.m` (the Trash's refusal), `rewrite/Tests/Workspace/t_RenameSession.m` (the name field never opens in the Trash; GWOperations refuses the queued rename with the same text); name-locked in `t_ItemCollection.m`, disk and permission in `t_InspectorModel.m`.
 
 **S-CORE-080** A new name is refused with a message when it is empty, is "." or
 "..", is longer than 255 bytes in UTF-8, or contains a slash, a colon or a control

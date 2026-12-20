@@ -67,6 +67,8 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 - (void)beginRenameOfItem:(GWItem *)item;
 - (BOOL)isRenaming;
 - (void)endRename:(BOOL)commit;
+/* Tells the user why a rename was refused. */
+- (void)reportRenameRefusal:(NSString *)text;
 
 /* Drops (S-CORE-088): the operation a drop of paths onto destination
  * would run with modifiers held, NSDragOperationNone when refused. */

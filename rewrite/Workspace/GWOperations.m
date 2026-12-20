@@ -208,6 +208,11 @@ static NSArray *RequestsByFolder(GWOperationKind kind, NSArray *paths, NSString 
   return [_queue.trash containsPath:[path stringByStandardizingPath]];
 }
 
+- (NSString *)renameRefusalForPath:(NSString *)path
+{
+  return [_queue.trash renameRefusalForPath:path];
+}
+
 - (BOOL)isTrashFolder:(NSString *)path
 {
   return [[path stringByStandardizingPath] isEqual:[_queue.trash.path stringByStandardizingPath]];
@@ -479,6 +484,13 @@ static BOOL IsPreferenceFile(NSString *path)
 
 - (BOOL)renamePath:(NSString *)path toName:(NSString *)name error:(NSString **)error
 {
+  NSString *refusal = [self renameRefusalForPath:path];
+  if (refusal != nil) {
+    if (error != NULL) {
+      *error = refusal;
+    }
+    return NO;
+  }
   if (!GWNameIsUsable(name)) {
     if (error != NULL) {
       *error = [NSString stringWithFormat:@"The name %@ cannot be used.", Quoted(name)];

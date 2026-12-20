@@ -118,6 +118,17 @@ static NSTextField *EditorOf(GWFakeLayout *layout)
   return nil;
 }
 
+/* A collection that records the refusal instead of running a panel. */
+@interface RefusingCollection : GWItemCollectionController
+@property (nonatomic, copy) NSString *told;
+@end
+@implementation RefusingCollection
+- (void)reportRenameRefusal:(NSString *)text
+{
+  self.told = text;
+}
+@end
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -191,6 +202,25 @@ int main(void)
   PASS(EditorOf(layout) == nil, "the first view's field is gone");
   [other endRename:NO];
   END_SET("S-CORE-076 one rename session in the application")
+
+  START_SET("S-CORE-079 an item in the Trash is not renamed")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  RefusingCollection *trashed = [[[RefusingCollection alloc] init] autorelease];
+  trashed.layout = layout;
+  trashed.owner = owner;
+  trashed.items = items;
+  GWStubTrashedPrefix = folder;
+  [trashed beginRenameOfItem:[items objectAtIndex:0]];
+  PASS(![trashed isRenaming] && EditorOf(layout) == nil, "the name field never opens");
+  PASS_EQUAL(trashed.told, @"An item in the Trash cannot be renamed.", "and the user is told");
+  GWStubTrashedPrefix = nil;
+  trashed.told = nil;
+  [trashed beginRenameOfItem:[items objectAtIndex:0]];
+  PASS([trashed isRenaming] && trashed.told == nil, "elsewhere it opens");
+  [trashed endRename:NO];
+  END_SET("S-CORE-079 an item in the Trash is not renamed")
 
   START_SET("S-CORE-078 how a session ends")
   if (!haveApplication) {

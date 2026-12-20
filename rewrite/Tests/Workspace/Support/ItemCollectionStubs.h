@@ -9,6 +9,8 @@
 #import <Foundation/Foundation.h>
 
 NSMutableArray *GWStubRenameRequests(void);
+/* Paths starting with this are "in the Trash" for the stand-in; nil for none. */
+extern NSString *GWStubTrashedPrefix;
 
 #import "GWLayoutHost.h"
 

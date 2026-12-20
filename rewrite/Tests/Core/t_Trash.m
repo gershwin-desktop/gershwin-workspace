@@ -57,6 +57,14 @@ int main(void)
   PASS([trash isEmpty], "a Trash that does not exist is empty")
   END_SET("the Trash folder")
 
+  START_SET("S-CORE-079 nothing inside the Trash is renamed")
+  PASS([trash renameRefusalForPath:P(trashPath, @"a.txt")] != nil,
+       "an item in the Trash has a reason why it cannot be renamed")
+  PASS([[trash renameRefusalForPath:P(trashPath, @"a.txt")] rangeOfString:@"Trash"].length > 0,
+       "and the reason names the Trash")
+  PASS([trash renameRefusalForPath:P(docs, @"a.txt")] == nil, "an item elsewhere has none")
+  END_SET("S-CORE-079 nothing inside the Trash is renamed")
+
   START_SET("move to Trash")
   WriteText(P(docs, @"note.txt"), @"one");
   WriteText(P(docs, @"._note.txt"), @"side");

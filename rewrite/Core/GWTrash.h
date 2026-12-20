@@ -31,6 +31,10 @@
 /* YES when path is the Trash folder or inside it. */
 - (BOOL)containsPath:(NSString *)path;
 
+/* Why the item at path cannot be renamed, or nil: nothing in the Trash can
+ * be (S-CORE-079). */
+- (NSString *)renameRefusalForPath:(NSString *)path;
+
 /* name, or its copy name when name is taken in the Trash (S-OPS-402). */
 - (NSString *)freeNameForName:(NSString *)name;
 

@@ -53,6 +53,11 @@ static NSString *const GWOriginFolderCode = @"ptbL";
   return [standard isEqual:_path] || [standard hasPrefix:[_path stringByAppendingString:@"/"]];
 }
 
+- (NSString *)renameRefusalForPath:(NSString *)path
+{
+  return [self containsPath:path] ? @"An item in the Trash cannot be renamed." : nil;
+}
+
 - (NSString *)freeNameForName:(NSString *)name
 {
   struct stat st;

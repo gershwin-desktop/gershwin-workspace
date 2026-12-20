@@ -511,6 +511,11 @@ static __weak GWItemCollectionController *RenamingCollection;
   if (item == nil || item.nameLocked) {
     return;
   }
+  NSString *refusal = [[GWOperations sharedOperations] renameRefusalForPath:item.path];
+  if (refusal != nil) {
+    [self reportRenameRefusal:refusal];
+    return;
+  }
   [RenamingCollection endRename:YES];
   NSView *document = [_layout documentView];
   NSRect frame = NSInsetRect([_layout rectOfPart:GWItemPartLabel forItem:item], -2, -2);
@@ -572,11 +577,16 @@ static __weak GWItemCollectionController *RenamingCollection;
   [self renamePath:item.path toName:name];
 }
 
+- (void)reportRenameRefusal:(NSString *)text
+{
+  NSRunAlertPanel(@"Rename", @"%@", @"OK", nil, nil, text);
+}
+
 - (void)renamePath:(NSString *)path toName:(NSString *)name
 {
   NSString *error = nil;
   if (![[GWOperations sharedOperations] renamePath:path toName:name error:&error] && error != nil) {
-    NSRunAlertPanel(@"Rename", @"%@", @"OK", nil, nil, error);
+    [self reportRenameRefusal:error];
   }
 }
 
