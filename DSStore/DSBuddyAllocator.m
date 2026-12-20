@@ -16,6 +16,15 @@ static inline uint32_t fromBE32(uint32_t x) { return NSSwapBigIntToHost(x); }
 static inline uint16_t fromBE16(uint16_t x) { return NSSwapBigShortToHost(x); }
 static inline uint16_t BE16(uint16_t x) { return NSSwapHostShortToBig(x); }
 
+/* Offsets in the header come from the file and need not be aligned;
+ * dereferencing them as uint32_t traps on strict-alignment CPUs. */
+static inline uint32_t readBE32At(const void *bytes, NSUInteger offset)
+{
+    uint32_t v;
+    memcpy(&v, (const uint8_t *)bytes + offset, 4);
+    return fromBE32(v);
+}
+
 static NSUInteger bitLengthOf(NSUInteger n)
 {
     NSUInteger bits = 0;
@@ -99,35 +108,33 @@ static const uint8_t kHeaderTrailer[16] = {
     _data = [[NSMutableData alloc] initWithData:fileData];
 
     /* Header */
-    if (fromBE32(*(const uint32_t *)[_data bytes]) != 1) return NO;
+    if (readBE32At([_data bytes], 0) != 1) return NO;
     if (memcmp([_data bytes] + 4, "Bud1", 4) != 0) return NO;
 
-    uint32_t rootOffset = fromBE32(*(const uint32_t *)([_data bytes] + 8));
+    uint32_t rootOffset = readBE32At([_data bytes], 8);
     memcpy(_unknown1, [_data bytes] + 20, 16);
     _rootBlock = rootOffset;
 
     /* Root block content at rootOffset + 4 */
-    NSUInteger base = rootOffset + 4;
+    NSUInteger base = (NSUInteger)rootOffset + 4;
     if (base + 8 > [_data length]) return NO;
 
-    uint32_t offsetCount = fromBE32(*(const uint32_t *)([_data bytes] + base));
-    uint32_t unknown2    = fromBE32(*(const uint32_t *)([_data bytes] + base + 4));
+    uint32_t offsetCount = readBE32At([_data bytes], base);
+    uint32_t unknown2    = readBE32At([_data bytes], base + 4);
     _unknown2 = unknown2;
 
     [_offsets removeAllObjects];
-    const uint32_t *otab =
-        (const uint32_t *)([_data bytes] + base + 8);
     /* A truncated file may claim more offsets than it holds. */
     uint32_t offsetsPresent = (uint32_t)(([_data length] - (base + 8)) / 4);
     if (offsetCount > offsetsPresent) offsetCount = offsetsPresent;
     for (uint32_t i = 0; i < offsetCount && i < 256; i++) {
-        [_offsets addObject:[NSNumber numberWithUnsignedInt:fromBE32(otab[i])]];
+        [_offsets addObject:[NSNumber numberWithUnsignedInt:readBE32At([_data bytes], base + 8 + 4 * (NSUInteger)i)]];
     }
 
     /* TOC */
     NSUInteger p = base + 8 + 256 * 4;
     if (p + 4 > [_data length]) return NO;
-    uint32_t tocCount = fromBE32(*(const uint32_t *)([_data bytes] + p));
+    uint32_t tocCount = readBE32At([_data bytes], p);
     p += 4;
     [_toc removeAllObjects];
     for (uint32_t i = 0; i < tocCount; i++) {
@@ -139,7 +146,7 @@ static const uint8_t kHeaderTrailer[16] = {
                                                   length:nlen
                                                 encoding:NSASCIIStringEncoding];
         p += nlen;
-        uint32_t bnum = fromBE32(*(const uint32_t *)([_data bytes] + p));
+        uint32_t bnum = readBE32At([_data bytes], p);
         p += 4;
         if (name) {
             [_toc setObject:[NSNumber numberWithUnsignedInt:bnum] forKey:name];
@@ -152,12 +159,12 @@ static const uint8_t kHeaderTrailer[16] = {
     for (int i = 0; i < 32; i++) [_free addObject:[NSMutableArray array]];
     for (int i = 0; i < 32; i++) {
         if (p + 4 > [_data length]) return NO;
-        uint32_t cnt = fromBE32(*(const uint32_t *)([_data bytes] + p));
+        uint32_t cnt = readBE32At([_data bytes], p);
         p += 4;
         NSMutableArray *bucket = [NSMutableArray arrayWithCapacity:cnt];
         for (uint32_t j = 0; j < cnt; j++) {
             if (p + 4 > [_data length]) return NO;
-            uint32_t off = fromBE32(*(const uint32_t *)([_data bytes] + p));
+            uint32_t off = readBE32At([_data bytes], p);
             p += 4;
             [bucket addObject:[NSNumber numberWithUnsignedInt:off]];
         }
