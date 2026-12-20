@@ -84,7 +84,6 @@ static BOOL GlobalFlag(NSString *key)
   NSPoint _restoredScroll;
   NSString *_storeStamp;
   NSTimer *_pollTimer;
-  NSRect _frameBeforeFullScreen;
   BOOL _closing;
   /* A search shown in this window, and the view it replaced (S-SRCH-002). */
   GWSearchController *_search;
@@ -97,16 +96,9 @@ static BOOL GlobalFlag(NSString *key)
   GWViewerEffects *_effects;
 }
 
-+ (NSInteger)storedKindOfFolder:(NSString *)path
-{
-  GWFolderViewState *state = [[GWFolderViewState alloc] initWithFolder:path
-                                                               spatial:NO
-                                                              defaults:nil];
-  return state.storedShowToolbar;
-}
-
 - (instancetype)initWithPath:(NSString *)path
                      spatial:(BOOL)spatial
+                       state:(GWFolderViewState *)state
                        frame:(NSValue *)frame
                     viewType:(NSString *)viewType
                  cascadeFrom:(NSWindow *)cascadeFrom
@@ -121,7 +113,7 @@ static BOOL GlobalFlag(NSString *key)
   _collection = [[GWItemCollectionController alloc] init];
   _collection.owner = self;
   _lastActivity = [NSDate date];
-  _state = [[GWFolderViewState alloc] initWithFolder:path spatial:spatial defaults:nil];
+  _state = state ?: [[GWFolderViewState alloc] initWithFolder:path spatial:spatial defaults:nil];
 
   NSRect rect;
   if (frame != nil) {
@@ -1797,17 +1789,12 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)toggleViewerFullScreen:(id)sender
 {
-  /* The window manager decides; leaving restores the earlier frame
-   * (S-VIEW-335). */
-  if (_fullScreen) {
-    [[self window] setFrame:_frameBeforeFullScreen display:YES];
+  /* The window manager decides and restores the earlier frame itself on
+   * leaving (S-VIEW-335); without one nothing changes. */
+  if ([GWViewerEffects setFullScreen:!_fullScreen ofWindow:[self window]]) {
+    _fullScreen = !_fullScreen;
+    [self touch];
   }
-  else {
-    _frameBeforeFullScreen = [[self window] frame];
-    [[self window] setFrame:[[[self window] screen] frame] display:YES];
-  }
-  _fullScreen = !_fullScreen;
-  [self touch];
 }
 
 - (void)goBack:(id)sender

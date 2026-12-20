@@ -29,6 +29,14 @@
  * mapped. */
 + (void)closeWindow:(NSWindow *)window intoScreenRect:(NSRect)target;
 
+/* Asks the window manager to make window full screen or to leave it
+ * (S-VIEW-335); NO where it cannot, and the window is then left alone. */
++ (BOOL)setFullScreen:(BOOL)fullScreen ofWindow:(NSWindow *)window;
+/* Brings window to the front and has the window manager activate it, which
+ * also raises it above other applications' windows and restores it from
+ * minimized (S-VIEW-336). */
++ (void)activateWindow:(NSWindow *)window;
+
 /* Publishes path on window; handler runs with each path the window
  * manager asks the window to show. */
 - (instancetype)initWithWindow:(NSWindow *)window

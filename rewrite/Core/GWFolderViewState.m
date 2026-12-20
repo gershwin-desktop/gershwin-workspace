@@ -111,6 +111,10 @@ static BOOL DirectoryIsWritable(NSString *path)
   BOOL _positionsChanged;
   NSMutableDictionary *_remainder;
   BOOL _remainderChanged;
+  /* What the records alone found, and whether the view type came from the
+   * remainder, for -adoptSpatial:. */
+  BOOL _recordsHadState;
+  BOOL _viewTypeFromRemainder;
   BOOL _haveFrame;
   BOOL _haveWindowRecord;
   NSRect _frame;
@@ -175,18 +179,38 @@ static BOOL DirectoryIsWritable(NSString *path)
   }
   [self readRecords];
   [self readPositions];
-  NSDictionary *remainder =
-      [_defaults dictionaryForKey:[GWFolderViewState defaultsKeyForPath:_path spatial:spatial]];
-  _remainder = remainder != nil ? [remainder mutableCopy] : [NSMutableDictionary dictionary];
-  _hasStoredState = _hasStoredState || remainder != nil;
-  if (_viewType == nil) {
-    _viewType = [[_remainder objectForKey:@"viewtype"] copy];
-  }
+  _recordsHadState = _hasStoredState;
+  [self readRemainder];
   [self migrateLegacySettings];
   return self;
 }
 
 #pragma mark - Reading
+
+/* The values kept in the defaults under the key of this kind of window. */
+- (void)readRemainder
+{
+  NSDictionary *remainder =
+      [_defaults dictionaryForKey:[GWFolderViewState defaultsKeyForPath:_path spatial:_spatial]];
+  _remainder = remainder != nil ? [remainder mutableCopy] : [NSMutableDictionary dictionary];
+  _hasStoredState = _recordsHadState || remainder != nil;
+  _viewTypeFromRemainder = _viewType == nil && [_remainder objectForKey:@"viewtype"] != nil;
+  if (_viewTypeFromRemainder) {
+    _viewType = [[_remainder objectForKey:@"viewtype"] copy];
+  }
+}
+
+- (void)adoptSpatial:(BOOL)spatial
+{
+  if (spatial == _spatial) {
+    return;
+  }
+  _spatial = spatial;
+  if (_viewTypeFromRemainder) {
+    _viewType = nil;
+  }
+  [self readRemainder];
+}
 
 /* Takes the folder records found in store under name; answers whether
  * there were any. */

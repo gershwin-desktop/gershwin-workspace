@@ -18,6 +18,9 @@
 #import "GWRewindWindow.h"
 #import "GWRunPanel.h" /* (T-039) */
 #import "GWShellServices.h"
+#import "GWSidebar.h"
+#import "GWViewerEffects.h"
+#import "GWViewerWindowRules.h"
 #import "GWSidebarSearches.h"
 #import "GWTestProtocolServer.h"
 #import "GWTrashFlight.h"
@@ -132,6 +135,10 @@ static void CreateStandardFolders(void)
   /* Fills the Network folder (S-NET-002). */
   [self startNetworkBrowsing];
   [[GWOperations sharedOperations] warnIfStartupDiskIsLow];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(volumesChanged:)
+                                               name:GWSidebarVolumesDidChangeNotification
+                                             object:nil];
 
   if ([[[NSProcessInfo processInfo] arguments] containsObject:@"-d"]) {
     _server = [[GWTestProtocolServer alloc] initWithDelegate:self];
@@ -240,12 +247,14 @@ static void CreateStandardFolders(void)
 
 - (GWViewerWindowController *)addViewerFor:(NSString *)path
                                    spatial:(BOOL)spatial
+                                     state:(GWFolderViewState *)state
                                      frame:(NSValue *)frame
                                   viewType:(NSString *)viewType
 {
   GWViewerWindowController *viewer =
       [[GWViewerWindowController alloc] initWithPath:path
                                              spatial:spatial
+                                               state:state
                                                frame:frame
                                             viewType:viewType
                                          cascadeFrom:[self keyViewerWindow]];
@@ -262,19 +271,24 @@ static void CreateStandardFolders(void)
 {
   NSString *standard = [path stringByStandardizingPath];
   if (newBrowser) {
-    return [self addViewerFor:standard spatial:NO frame:nil viewType:nil];
+    return [self addViewerFor:standard spatial:NO state:nil frame:nil viewType:nil];
   }
   /* The stored flag picks the kind; a window is reused only when it is of
    * that kind (S-VIEW-302, S-VIEW-303). */
-  NSInteger stored = [GWViewerWindowController storedKindOfFolder:standard];
-  BOOL spatial = stored < 0 ? [self defaultSpatial] : stored == 0;
+  GWFolderViewState *state = [[GWFolderViewState alloc] initWithFolder:standard
+                                                               spatial:NO
+                                                              defaults:nil];
+  BOOL spatial = GWViewerOpensSpatial(state.storedShowToolbar, [self defaultSpatial]);
+  /* The records are the same for both kinds; the window takes this read
+   * instead of making its own (S-VIEW-324). */
+  [state adoptSpatial:spatial];
   GWViewerWindowController *existing = [self viewerShowing:standard spatial:spatial];
   if (existing != nil) {
-    [[existing window] makeKeyAndOrderFront:nil];
+    [GWViewerEffects activateWindow:[existing window]];
     _active = existing;
     return existing;
   }
-  return [self addViewerFor:standard spatial:spatial frame:nil viewType:nil];
+  return [self addViewerFor:standard spatial:spatial state:state frame:nil viewType:nil];
 }
 
 - (void)viewer:(GWViewerWindowController *)viewer openFolder:(NSString *)path
@@ -291,6 +305,7 @@ static void CreateStandardFolders(void)
   GWViewerWindowController *replacement =
       [self addViewerFor:viewer.path
                  spatial:spatial
+                   state:nil
                    frame:[NSValue valueWithRect:[[viewer window] frame]]
                 viewType:viewer.viewType];
   [replacement noteUserFrameChange];
@@ -308,6 +323,18 @@ static void CreateStandardFolders(void)
 {
   [_focusOrder removeObjectIdenticalTo:viewer];
   [_focusOrder insertObject:viewer atIndex:0];
+}
+
+/* A volume that went takes the windows that show it or anything on it
+ * (S-VIEW-322). */
+- (void)volumesChanged:(NSNotification *)note
+{
+  NSArray *gone = [[note userInfo] objectForKey:GWSidebarVolumesGoneKey];
+  for (GWViewerWindowController *viewer in [_viewers copy]) {
+    if (GWViewerPathIsOnGoneMount(viewer.path, gone)) {
+      [[viewer window] close];
+    }
+  }
 }
 
 - (void)viewerWillClose:(GWViewerWindowController *)viewer

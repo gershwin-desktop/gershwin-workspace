@@ -477,8 +477,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 {
   [self takeVolumes:volumes];
   [self reloadItems];
+  NSArray *gone = [changes.disappeared valueForKey:@"mountPoint"];
   [[NSNotificationCenter defaultCenter] postNotificationName:GWSidebarVolumesDidChangeNotification
-                                                      object:nil];
+                                                      object:nil
+                                                    userInfo:@{GWSidebarVolumesGoneKey : gone}];
   for (GWVolume *gone in changes.disappeared) {
     if (!(gone.removable || gone.kind == GWVolumeKindImage)) {
       continue;

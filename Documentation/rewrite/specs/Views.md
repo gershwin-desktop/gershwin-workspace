@@ -964,7 +964,11 @@ is persisted; everything else is shared.
 - **S-VIEW-322** Unmounting a volume closes every window that shows the
   mount path or any folder below it.  A folder window whose folder is
   deleted closes or moves to the nearest existing folder per S-VIEW-045.
-  Cards: Q-C-0146.  Test: missing.
+  The desktop's volume watch names the mount points that went in its
+  volumes-changed notice; the application closes every viewer whose folder
+  is one of them or below one (never the root).  Cards: Q-C-0146.
+  Test: unit `rewrite/Tests/Workspace/t_ViewerWindowRules.m` (the path rule;
+  closing the windows needs the application).
 - **S-VIEW-323** A new window of a folder with no stored place opens down and
   to the right of the key window by a cascade step scaled by the user-space
   scale factor, past any window already at that corner, within the screen.
@@ -977,8 +981,12 @@ is persisted; everything else is shared.
   points, the toolbar's gradient) sit beside it under the items.  Cards:
   T-040.  Test: Viewers/t_FolderLook.m.
 - **S-VIEW-324** A window beginning to show a folder it has not read before
-  reads that folder's records once and hands them to the window, not twice.
-  Cards: Q-C-0144.  Test: missing.
+  reads that folder's records once and hands them to the window, not twice:
+  the stored kind of window is read from the state, which is then turned to
+  that kind (`adoptSpatial:`, only the defaults are read again) and passed
+  to the window.  Cards: Q-C-0144.  Test: unit
+  `rewrite/Tests/Core/t_FolderViewState.m` (`adoptSpatial:`); the hand-over
+  needs the application.
 
 ### 4.4 Persistence
 
@@ -1056,12 +1064,13 @@ is persisted; everything else is shared.
 
 - **S-VIEW-335** Full screen (View > Enter Full Screen, Control-Command-F) is
   asked of the window manager through `_NET_WM_STATE_FULLSCREEN`; the app
-  never resizes the window itself.  Leaving restores the earlier frame.
-  Cards: none in this area (PLAN section 4.1, an inventory example).  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_WM_STATE request only; the viewer still sets the frame itself).
+  never resizes the window itself.  Leaving restores the earlier frame
+  (the window manager does).  Without a window manager nothing changes.
+  Cards: none in this area (PLAN section 4.1, an inventory example).  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_WM_STATE request only; the viewer's use of it needs a window).
 - **S-VIEW-336** Revealing a window another application asked for activates
   it through the window manager (`_NET_ACTIVE_WINDOW`), which also restores a
   minimized window; ordering front alone does not raise it above another
-  application's windows.  Cards: Q-C-0139.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_ACTIVE_WINDOW request only; the viewer's use of it is missing).
+  application's windows.  Cards: Q-C-0139.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` (the _NET_ACTIVE_WINDOW request only; the viewer's use of it, from opening a folder that is already shown, needs a window).
 - **S-VIEW-337** A window taking the keyboard from the closing key window
   keeps a handover in force until the window manager has left focus alone
   for a while; during it a window refuses the manager's focus offers, so a

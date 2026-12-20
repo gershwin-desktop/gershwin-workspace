@@ -25,6 +25,7 @@ static const CGFloat PathSeparatorWidth = 6;
 static const CGFloat PathComponentGap = 12;
 
 NSString *const GWSidebarVolumesDidChangeNotification = @"GWSidebarVolumesDidChange";
+NSString *const GWSidebarVolumesGoneKey = @"GWSidebarVolumesGone";
 
 static NSFont *PlaceFont(void)
 {

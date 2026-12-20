@@ -44,6 +44,19 @@ static NSRect RootRect(NSRect screen)
   NSString *_path;
 }
 
++ (BOOL)setFullScreen:(BOOL)fullScreen ofWindow:(NSWindow *)window
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  return [server setFullScreen:fullScreen forWindow:[server windowIDForWindow:window]];
+}
+
++ (void)activateWindow:(NSWindow *)window
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  [window makeKeyAndOrderFront:nil];
+  [server activateWindow:[server windowIDForWindow:window]];
+}
+
 + (void)armBirthFromScreenRect:(NSRect)rect
 {
   ArmedBirth = NSIsEmptyRect(rect) ? nil : [NSValue valueWithRect:rect];

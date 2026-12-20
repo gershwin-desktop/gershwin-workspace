@@ -31,6 +31,12 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 @property (nonatomic, readonly, copy) NSString *path;
 @property (nonatomic, readonly) BOOL spatial;
 
+/* Turns a state read for the other kind of window into one for this kind
+ * (S-VIEW-324): the records of the store are the same for both, only the
+ * values kept in the defaults differ, so those alone are read again.  Before
+ * any change was made. */
+- (void)adoptSpatial:(BOOL)spatial;
+
 /* Whether any record was found for the folder (store, cache or defaults). */
 @property (nonatomic, readonly) BOOL hasStoredState;
 

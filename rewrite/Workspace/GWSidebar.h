@@ -18,6 +18,8 @@
 /* Posted when the mounted volumes change, so every sidebar lists them
  * again (S-VIEW-313); the desktop's volume watch posts it. */
 extern NSString *const GWSidebarVolumesDidChangeNotification;
+/* In its userInfo: the mount points of the volumes that went (S-VIEW-322). */
+extern NSString *const GWSidebarVolumesGoneKey;
 
 /* The picture of a place at a square size (S-VIEW-345): the system disk is
  * the theme's hard disk, the standard folders wear the theme's folder of

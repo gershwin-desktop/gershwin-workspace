@@ -44,14 +44,14 @@ extern NSString *const GWViewTypeFlow;
 @property (nonatomic, readonly) BOOL statusBarShown;
 @property (nonatomic, readonly) BOOL fullScreen;
 
-/* The stored frame of the folder when it has one (S-VIEW-302). */
-+ (NSInteger)storedKindOfFolder:(NSString *)path;
-
-/* A window for path.  frame nil: the stored frame, else a cascade from
- * cascadeFrom (the key window), else the default place.  viewType nil:
+/* A window for path.  state: what is stored for the folder when the caller
+ * already read it for this kind of window (S-VIEW-324), else nil.  frame
+ * nil: the stored frame, else a cascade from cascadeFrom (the key window),
+ * else the default place.  viewType nil:
  * the stored type or icons. */
 - (instancetype)initWithPath:(NSString *)path
                      spatial:(BOOL)spatial
+                       state:(GWFolderViewState *)state
                        frame:(NSValue *)frame
                     viewType:(NSString *)viewType
                  cascadeFrom:(NSWindow *)cascadeFrom;

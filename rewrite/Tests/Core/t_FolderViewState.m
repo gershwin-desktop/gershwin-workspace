@@ -222,6 +222,30 @@ int main(void)
          "after a reload only what the store holds counts")
     END_SET("stored options tell themselves from defaults (S-VIEW-349)")
 
+    START_SET("S-VIEW-324 a state read for one kind of window becomes the other's")
+    MakeFolder(root, @"kinds");
+    NSString *kinds = [root stringByAppendingPathComponent:@"kinds"];
+    NSString *browsingKey = [GWFolderViewState defaultsKeyForPath:kinds spatial:NO];
+    NSString *spatialKey = [GWFolderViewState defaultsKeyForPath:kinds spatial:YES];
+    [defaults setObject:[NSDictionary dictionaryWithObject:@"list" forKey:@"viewtype"]
+                 forKey:browsingKey];
+    GWFolderViewState *k = [[[GWFolderViewState alloc] initWithFolder:kinds
+                                                              spatial:NO
+                                                             defaults:defaults] autorelease];
+    PASS([k.viewType isEqual:@"list"] && k.hasStoredState, "the browsing settings are read")
+    [k adoptSpatial:YES];
+    PASS(k.spatial && k.viewType == nil && !k.hasStoredState,
+         "taken as spatial, the browsing settings no longer apply")
+    [defaults setObject:[NSDictionary dictionaryWithObject:@"column" forKey:@"viewtype"]
+                 forKey:spatialKey];
+    [k adoptSpatial:NO];
+    [k adoptSpatial:YES];
+    PASS([k.viewType isEqual:@"column"] && k.hasStoredState,
+         "and the spatial settings are the ones in force")
+    [defaults removeObjectForKey:browsingKey];
+    [defaults removeObjectForKey:spatialKey];
+    END_SET("S-VIEW-324 a state read for one kind of window becomes the other's")
+
     RemoveFolder(root);
   }
   return 0;
