@@ -88,7 +88,10 @@ it finds the bundles, starts each once, and hands them the selection.
   servers are used on a thread or a task of its own, with their output
   read as it comes), never touches the user interface off the main thread,
   and never waits for a prompt.  The two extensions of this tree keep to
-  it (S-EXT-103, S-EXT-203).  Cards: none.  Test: missing.
+  it (S-EXT-103, S-EXT-203).  Cards: none.  Test: unit
+  `rewrite/Tests/Extensions/t_CloudExtension.m` (the Remove Storage action:
+  daemon calls off the main thread, errors shown on it; the Git extension and
+  the other Cloud actions are not covered).
 
 ### 1.3 Menus and badges
 
@@ -111,7 +114,8 @@ it finds the bundles, starts each once, and hands them the selection.
   (lower left) leaves room; the count is a red pill with a white bold
   number at the top right, "99+" above 99.  Gap: badges are drawn in the
   icon view and on the desktop, not in the list and column views.  Cards:
-  none.  Test: missing (seen on screen).
+  none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionBadges.m` (the sizes and
+  places in a bitmap; the missing list and column badges are the gap).
 - **S-EXT-027** When an extension says its badges changed, every icon view
   is drawn again once, however many changes came in one pass.  Cards:
   none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionsManager.m`.
@@ -250,9 +254,10 @@ the Sharing preferences sets up; the extension is its client.
   name rule).
 - **S-EXT-207** Remove Storage asks first, says that the files stay in the
   cloud, unmounts the storage when it is open and forgets its settings.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Extensions/t_CloudExtension.m`.
 - **S-EXT-208** An error of the daemon is shown in the application's alert
-  with the daemon's own message.  Cards: none.  Test: missing.
+  with the daemon's own message.  Cards: none.  Test: unit
+  `rewrite/Tests/Extensions/t_CloudExtension.m` (Remove Storage only).
 - **S-EXT-209** Cloud Storage is turned on and off in the Sharing pane of
   the preferences (S-PREF-111), which writes and removes the settings file
   of S-EXT-201.  Cards: none.  Test: white-box

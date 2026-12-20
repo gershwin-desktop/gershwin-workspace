@@ -83,7 +83,9 @@ interface.
 - **S-SRCH-005** A search never makes the folder it started from the shown
   folder of the window for sidebar purposes: no place is highlighted while
   results show, and saved searches never highlight a place.  Cards:
-  Q-C-0117.  Test: missing (Viewers/WTP-NEEDS.md).
+  Q-C-0117.  Test: unit `rewrite/Tests/Workspace/t_SidebarHighlight.m` (the
+  sidebar side; the window controller passing no path while results show is
+  not covered).
 - **S-SRCH-006** While a search is shown the window accepts no drops into the
   list; the status line shows the result count, not the folder's item count.
   Selection, Get Info, Look Inside, Open and Move to Trash work on results as
@@ -482,7 +484,9 @@ thumbnails and their store.
 - **S-LOOK-003** Full screen asks the window manager (the standard full
   screen state), so title bar, menu bar and Dock step aside; it never moves
   the window above them by raising its level.  There is no animation into
-  full screen.  Cards: Q-C-0206.  Test: missing.
+  full screen.  Cards: Q-C-0206.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePanel.m`
+  (the level and the frame; the window manager's state and the missing
+  animation need a window manager).
 - **S-LOOK-004** The panel is an ordinary titled, closable and resizable
   window, not a borderless one, titled with the shown item's name, so the
   window manager plays its birth and close animations from and to the item's
@@ -517,7 +521,9 @@ thumbnails and their store.
 - **S-LOOK-008** Escape closes the panel, also from the overview.  Command-O
   and Command-Down open the item with its application and close the panel;
   Command-Down is the chord a folder window uses to open an item, so the
-  panel never swallows it.  Cards: Q-C-0204.  Test: missing.
+  panel never swallows it.  Cards: Q-C-0204.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePanel.m`
+  (the keys are taken and the panel closes; that the item opens with its
+  application is not asserted).
 - **S-LOOK-009** The panel opens at 80 percent of the usable screen area,
   centered, and comes back at the size it had when it was last closed (the
   stored size is in the defaults key `GWLookInsideFrameSize`), cut to the
@@ -646,7 +652,8 @@ type.
   index, a delegate that may veto, and `reloadData` after the selection
   changes.  The data source is the folder window or the Desktop; the panel
   itself knows no folder.  Preview items answer a path and a title.  Cards:
-  none.  Test: missing.
+  none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePanel.m` (shared
+  panel, data source, reloadData; there is no delegate veto yet).
 - **S-LOOK-301** A generator is a small object registered for one or more
   uniform type identifiers (the type system of the Core Services spec; image,
   text, rich text, PDF, audio, video, folder, and the generic fallback).  A
@@ -664,7 +671,9 @@ type.
   serves under `GWPreviewExtensions` in its Info.plist, and its principal
   class answers `-previewImageForPath:maximumSize:` with an image or nil;
   the user's domain is searched first, and the first bundle that lists an
-  extension serves it.  Cards: none.  Test: missing.
+  extension serves it.  Cards: none.  Test: unit
+  `rewrite/Tests/Workspace/t_LookInsidePlugIn.m` (the picture, a failure and
+  the limit; the bundle lookup needs a compiled bundle in a real Library).
 - **S-LOOK-303** The same registry serves thumbnails: the thumbnail of a path
   is the image a generator makes for it at the stored size (S-LOOK-401).  The
   built-in generators for thumbnails are: images (the decoded picture) and
@@ -959,7 +968,10 @@ and types are those in Core 3.3 unless stated.
   and writes through the same settings path as the Dock's separator menu, so
   the menu, the pane and the Dock cannot disagree; it updates while open when
   the Dock settings change elsewhere.  Cards: Q-C-0237, Q-B-0179, Q-B-0204,
-  Q-B-0208.  Test: missing.
+  Q-B-0208.  Test: unit `rewrite/Tests/Core/t_PrefsDesktopPane.m` (Single Click
+  Launch, Position and Magnification only; the Background tab, Omnipresent,
+  Show Dock, Style and the size setting are absent from the rewrite; the live
+  update is `Tests/Workspace/t_PrefsLive.m`).
 - **S-PREF-108** File Operations.  A checkbox "Show status window" (stored
   inverted as `fopstatusnotshown`), and a group "Confirmation" of six checkboxes:
   Move, Copy, Link, Move to Trash, Duplicate, Delete Immediately; a ticked box

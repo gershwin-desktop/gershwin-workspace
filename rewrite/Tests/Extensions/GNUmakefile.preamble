@@ -21,3 +21,12 @@ include ../../LocalHeaders.make
 # The reused rclone client is built in as it is.
 t_Cloud_OBJC_FILES += ../../Extensions/Cloud/CloudRCClient.m
 t_CloudKinds_OBJC_FILES += ../../Extensions/Cloud/CloudRCClient.m
+
+# (S-EXT-013, S-EXT-207, S-EXT-208) The Cloud extension is built in as it is,
+# with ARC like the extension, with the client and sign-in it names.
+t_CloudExtension_OBJC_FILES += Support/CloudExtensionShim.m \
+  ../../Extensions/Cloud/CloudRCClient.m ../../Extensions/Cloud/CloudSignIn.m \
+  ../../Extensions/Cloud/GWCloudRules.m
+Support/CloudExtensionShim.m_FILE_FLAGS += -fobjc-arc
+../../Extensions/Cloud/GWCloudRules.m_FILE_FLAGS += -fobjc-arc
+ADDITIONAL_INCLUDE_DIRS += -ISupport

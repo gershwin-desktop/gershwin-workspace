@@ -45,8 +45,11 @@ for discovery: the window opens at once and fills as servers are found.
   return at once when no timer is scheduled.  Browser callbacks arrive on
   that thread; what the user sees is handed to the main thread, also while
   a modal panel runs.  No call made for discovery ever runs on the main
-  thread.  Cards: Q-C-0217, Q-C-0235.  Test: missing (white-box
-  `rewrite/Tests/Platform/t_Network.m` for the merge it feeds).
+  thread.  Cards: Q-C-0217, Q-C-0235.  Test: unit
+  `rewrite/Tests/Platform/t_NetworkBrowserThread.m` (the thread, its port, the
+  hand-over in modal mode, Stop; that no discovery call runs on the main
+  thread is not asserted beyond that) and white-box `rewrite/Tests/Platform/t_Network.m`
+  for the merge it feeds.
 - **S-NET-002** Discovery starts a few seconds (3) after launch, so the
   windows of the session are restored first.  Hosts remembered from the last
   session are shown first, but only those that still answer at their
@@ -82,7 +85,7 @@ for discovery: the window opens at once and fills as servers are found.
   after a random delay).  Connections of the metadata exchange are
   non-blocking with a hard timeout, so a host that does not answer cannot
   stall a round.  Cards: Q-C-0216, Q-C-0235.  Test: missing (manual, needs
-  two interfaces).
+  two interfaces; the probe sends real multicast datagrams).
 - **S-NET-007** Merging.  The sources describe one server in different
   words, so a server is one host: two findings are the same host when they
   share an IPv4 address, or when their names match ignoring case, a
@@ -128,7 +131,8 @@ for discovery: the window opens at once and fills as servers are found.
 - **S-NET-201** Go > Connect to Server... (Command-K) opens a panel with the
   server address, a menu of recent servers (the last ten connected, newest
   first) and the buttons Cancel and Connect.  Return connects, Escape
-  cancels.  Cards: none.  Test: missing.
+  cancels.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_NetworkConnect.m`
+  (recent list, buttons and their keys; pressing the keys is not simulated).
 - **S-NET-202** Addresses: `smb://` (and `cifs://`), `sftp://` (and
   `ssh://`), `dav://` or `http://` for WebDAV, `davs://` or `https://` for
   WebDAV over TLS.  An address without a scheme is SMB.  A user name may be
@@ -204,7 +208,7 @@ for discovery: the window opens at once and fills as servers are found.
 - **S-NET-306** What a mount changes besides the mount itself (recent
   servers, windows, alerts) happens on the main thread; the worker hands the
   result over and does nothing else.  Cards: Q-C-0227, Q-B-0063, Q-B-0224.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_NetworkConnect.m`.
 - **S-NET-307** Every tool run for the network has a deadline (60 s for a
   mount, 10 s for a listing, 3 s for a liveness check); a tool past its
   deadline is ended and the attempt fails with "The server did not answer".
@@ -229,7 +233,7 @@ for discovery: the window opens at once and fills as servers are found.
   configuration (S-NET-308).  Decision: passwords are not stored, and no
   desktop keyring service (GNOME Keyring, libsecret, KWallet) is used.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Network.m`.
 - **S-NET-403** Cancel in the credentials panel ends the attempt quietly.
-  Cards: none.  Test: missing.
+  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_NetworkConnect.m`.
 
 ## 1.6 Failures (5xx)
 
@@ -271,7 +275,8 @@ progress window with Stop, and ends with one alert.
   Q-C-0193.  Test: unit `rewrite/Tests/Platform/t_ImageWrite.m`.
 - **S-ISO-004** With nothing that qualifies, the command says so in one alert
   that lists the disks seen and why each was refused.  Cards: Q-C-0193.
-  Test: missing.
+  Test: missing (a modal alert over the real disks; the refusals it lists are
+  `Tests/Platform/t_ImageWrite.m`).
 - **S-ISO-005** Dropping one image (S-ISO-001) onto the icon of a volume,
   in a folder window or on the Desktop, writes it to the disk that volume is
   mounted from (S-ISO-002): there is no disk chooser, the erase question of
@@ -290,7 +295,7 @@ progress window with Stop, and ends with one alert.
   default).  Then a critical alert asks once more, naming the image, the
   disk, its size, its device and the volumes on it that will be erased;
   its default button is Cancel, the other "Erase and Write".  Cards:
-  none.  Test: missing.
+  none.  Test: missing (modal panel and alert over the real disks).
 - **S-ISO-102** After the confirmation every volume on the disk is unmounted,
   not ejected, so the disk stays there to be written.  A volume whose
   unmount failed but whose mount point is no longer in the table counts as
@@ -343,7 +348,8 @@ progress window with Stop, and ends with one alert.
   says the disk may be unusable until it is erased.  Cards: Q-C-0194.  Test: unit `rewrite/Tests/Workspace/t_ImageWriteOperation.m` (Stop is asked for only while writing; ending the helper needs a process).
 - **S-ISO-304** Reading the helper's output is driven by the run loop of the
   reading thread, so Stop takes effect at once and does not wait for the
-  next output line.  Cards: Q-C-0192.  Test: missing.
+  next output line.  Cards: Q-C-0192.  Test: unit
+  `rewrite/Tests/Workspace/t_ImageWriteStop.m`.
 
 ## 2.5 Verification (4xx)
 

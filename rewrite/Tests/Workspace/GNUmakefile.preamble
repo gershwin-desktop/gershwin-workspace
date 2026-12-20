@@ -318,3 +318,40 @@ t_PrefsLive_OBJC_FILES += ../../Workspace/GWPreferencesWindow.m
 # stand-ins of the search results test.
 t_InactiveSelection_OBJC_FILES += ../../Workspace/GWListLayout.m ../../Workspace/GWColumnLayout.m \
   ../../Workspace/GWIconLayout.m Support/IconLayoutStubs.m
+
+# (S-SRCH-005) The sidebar's highlight rules are built in as they are, with
+# ARC like the application, with the stand-ins of t_SidebarHighlight.m.
+t_SidebarHighlight_OBJC_FILES += ../../Workspace/GWSidebar.m
+
+# (S-LOOK-003, S-LOOK-008, S-LOOK-300) The Look Inside panel is built in as it
+# is, with ARC like the application, with its previews and the item
+# collection controller it names, driven through the stand-ins of the item
+# collection test.
+t_LookInsidePanel_OBJC_FILES += ../../Workspace/GWLookInsidePanel.m \
+  ../../Workspace/GWLookInsidePreview.m ../../Workspace/GWExternalTool.m \
+  ../../Workspace/GWItemCollectionController.m ../../Workspace/GWInteractionRules.m \
+  Support/ItemCollectionStubs.m
+../../Workspace/GWLookInsidePanel.m_FILE_FLAGS += -fobjc-arc
+
+# (S-LOOK-302) The outside previewers are asked by the previews,
+# built in as they are, with ARC like the application.
+t_LookInsidePlugIn_OBJC_FILES += ../../Workspace/GWLookInsidePreview.m \
+  ../../Workspace/GWExternalTool.m
+
+# (S-NET-201, S-NET-306, S-NET-403) The network commands are built in as they
+# are, with ARC like the application, with the image writer they name; the
+# application delegate is a stand-in of the shim.
+t_NetworkConnect_OBJC_FILES += Support/NetworkCommandsShim.m \
+  ../../Workspace/GWImageWriteOperation.m ../../Workspace/GWOperationsProgress.m \
+  ../../Workspace/GWOperationsQuestion.m
+Support/NetworkCommandsShim.m_FILE_FLAGS += -fobjc-arc
+
+# (S-ISO-304) The write operation's reader is built in as it is, with the
+# same sources as t_ImageWriteOperation.
+t_ImageWriteStop_OBJC_FILES += ../../Workspace/GWImageWriteOperation.m \
+  ../../Workspace/GWOperationsProgress.m ../../Workspace/GWOperationsQuestion.m
+
+# (S-EXT-026) The badges are drawn by the extension manager, built in as it
+# is, with ARC like the application, with the rules it calls.
+t_ExtensionBadges_OBJC_FILES += ../../Workspace/GWExtensionsManager.m \
+  ../../Workspace/GWExtensionRules.m
