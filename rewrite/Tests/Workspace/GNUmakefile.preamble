@@ -39,3 +39,18 @@ ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Core/GWCore.framework/Versions/
 # (T-040) The sidebar is built in as it is, with ARC like the application.
 t_SidebarLook_OBJC_FILES += ../../Workspace/GWSidebar.m
 ../../Workspace/GWSidebar.m_FILE_FLAGS += -fobjc-arc
+
+# (Q-C-0208, Q-C-0214) The folder preview is built in as it is, with ARC
+# like the application.
+t_LookInsideFacts_OBJC_FILES += ../../Workspace/GWLookInsidePreview.m
+../../Workspace/GWLookInsidePreview.m_FILE_FLAGS += -fobjc-arc
+
+# (Q-A-0207, Q-A-0209) The view options panel is built in as it is, with
+# ARC like the application, for the column options it reads.
+t_ColumnOptionQuirks_OBJC_FILES += ../../Workspace/GWViewOptionsPanel.m
+../../Workspace/GWViewOptionsPanel.m_FILE_FLAGS += -fobjc-arc
+
+# (Q-A-0276) The thumbnail reader is built in as it is, with ARC like the
+# application.
+t_ThumbnailOpenQuirks_OBJC_FILES += ../../Workspace/GWThumbnails.m
+../../Workspace/GWThumbnails.m_FILE_FLAGS += -fobjc-arc

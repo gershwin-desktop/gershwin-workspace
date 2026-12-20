@@ -20,3 +20,4 @@ include ../../LocalHeaders.make
 
 # The reused rclone client is built in as it is.
 t_Cloud_OBJC_FILES += ../../Extensions/Cloud/CloudRCClient.m
+t_CloudKinds_OBJC_FILES += ../../Extensions/Cloud/CloudRCClient.m

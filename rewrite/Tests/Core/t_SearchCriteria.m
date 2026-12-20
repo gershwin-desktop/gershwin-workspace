@@ -198,6 +198,41 @@ int main(void)
     PASS([Walk(has) isEqual:@[ @"tagged.txt" ]], "S-SRCH-113 contains matches part of a tag")
     RemoveFolder(root);
     END_SET("tags")
+    START_SET("Q-C-0181 labels are read afresh for each search")
+    NSString *labelRoot = MakeTempFolder();
+    WriteFile(labelRoot, @"one.txt", 1);
+    NSString *one = [labelRoot stringByAppendingPathComponent:@"one.txt"];
+    if (!WriteLabel(one, 6)) {
+      SKIP("this file system keeps no extended attributes")
+    }
+    GWSearchSpec *red = NameSpec(labelRoot, @"");
+    red.rows = @[ [GWSearchRow rowWithCriterion:GWSearchLabel operator:GWSearchIs value:@6] ];
+    PASS([Walk(red) isEqual:@[ @"one.txt" ]], "a red file is found by the red label")
+    /* A cache shared between searches would still answer red here. */
+    PASS(WriteLabel(one, 4) && [Walk(red) count] == 0,
+         "a label changed since the last search is seen by the next one")
+    GWSearchSpec *blue = NameSpec(labelRoot, @"");
+    blue.rows = @[ [GWSearchRow rowWithCriterion:GWSearchLabel operator:GWSearchIs value:@4] ];
+    PASS([Walk(blue) isEqual:@[ @"one.txt" ]], "and finds the file under its new label")
+    RemoveFolder(labelRoot);
+    END_SET("Q-C-0181 labels are read afresh for each search")
+
+    START_SET("Q-C-0182 permission choices have stable numbers")
+    GWSearchCriterion *perm = [GWSearchCriterion criterionWithIdentifier:GWSearchPermissions];
+    PASS([[perm.choices subarrayWithRange:NSMakeRange(0, 3)] isEqual:(@[ @1, @2, @3 ])],
+         "world-writable, setuid or setgid and executable-by-everyone are always 1, 2 and 3")
+    PASS([[perm.choiceTitles objectAtIndex:0] isEqual:@"is world-writable"] &&
+             [[perm.choiceTitles objectAtIndex:1] isEqual:@"is setuid or setgid"] &&
+             [[perm.choiceTitles objectAtIndex:2] isEqual:@"is executable by everyone"],
+         "each number keeps its meaning whatever else the system offers")
+    PASS([perm.choices count] == [perm.choiceTitles count], "one title per number")
+    /* A saved search stores the number, not the position in a pop-up. */
+    GWSearchRow *stored = [GWSearchRow rowWithCriterion:GWSearchPermissions
+                                               operator:GWSearchIs
+                                                  value:@2];
+    GWSearchRow *loaded = [GWSearchRow rowWithPropertyList:[stored propertyList]];
+    PASS([loaded.value integerValue] == 2, "the number survives the saved form")
+    END_SET("Q-C-0182 permission choices have stable numbers")
   }
   return 0;
 }
