@@ -290,7 +290,9 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 
 - (CGFloat)plateWidth
 {
-  return _labelOnRight ? MAX(_iconSize * 2, 120) : _grid.cellWidth - 4;
+  /* Below the icon a long name may widen its plate to twice the cell, 6 points of padding
+   * included (S-VIEW-025); packing stays at the cell width. */
+  return _labelOnRight ? MAX(_iconSize * 2, 120) : 2 * _grid.cellWidth - 6;
 }
 
 /* The pitch holds the icon, a two-line plate and the info line at every
@@ -338,7 +340,6 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   NSString *name = item.displayName;
   GWPlate *plate = [_plates objectForKey:name];
   if (plate == nil) {
-    /* A long label may draw wider, up to twice the cell (S-VIEW-025). */
     NSDictionary *attributes = [self textAttributes];
     plate = [[GWPlate alloc] init];
     plate->_lines = PlateLines(name, attributes, width, &plate->_width);

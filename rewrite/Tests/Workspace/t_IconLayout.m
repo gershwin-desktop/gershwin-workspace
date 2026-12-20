@@ -249,7 +249,9 @@ int main(void)
   name = [stem stringByAppendingString:@" WWW"];
   PASS_EQUAL([LinesOf(layout, root, name) objectAtIndex:0], [stem stringByAppendingString:@" "],
              "and a space");
-  name = @"abcdefghijklmnopqrstuvwxyz";
+  /* Long enough to need two lines at any plate width. */
+  NSString *alphabet = @"abcdefghijklmnopqrstuvwxyz";
+  name = [[alphabet stringByAppendingString:alphabet] stringByAppendingString:alphabet];
   lines = LinesOf(layout, root, name);
   NSString *firstLine = [lines objectAtIndex:0];
   PASS([firstLine length] >= 1 && [name hasPrefix:firstLine] &&
@@ -262,7 +264,8 @@ int main(void)
                isEqualToString:[name substringWithRange:NSMakeRange([firstLine length], 1)]],
        "and the second line continues where the first ended");
   NSString *ellipsis = [NSString stringWithFormat:@"%C", (unichar)0x2026];
-  name = @"abcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz";
+  name = [NSString
+      stringWithFormat:@"%@ %@ %@ %@ %@", alphabet, alphabet, alphabet, alphabet, alphabet];
   lines = LinesOf(layout, root, name);
   PASS([lines count] == 2 && [[lines lastObject] hasSuffix:ellipsis] &&
            [[lines lastObject] sizeWithAttributes:attributes].width <= room,
