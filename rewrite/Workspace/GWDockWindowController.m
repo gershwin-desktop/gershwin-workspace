@@ -350,6 +350,10 @@ static BOOL IsPlainFolder(NSString *path)
                  name:NSUserDefaultsDidChangeNotification
                object:nil];
   [center addObserver:self
+             selector:@selector(defaultsChanged:)
+                 name:GWSettingsDidChangeNotification
+               object:nil];
+  [center addObserver:self
              selector:@selector(screenChanged:)
                  name:NSApplicationDidChangeScreenParametersNotification
                object:nil];
@@ -2005,16 +2009,22 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (void)choosePosition:(NSMenuItem *)sender
 {
-  [[NSUserDefaults standardUserDefaults] setInteger:[sender tag] forKey:PositionKey];
-  [[NSUserDefaults standardUserDefaults] synchronize];
-  [self defaultsChanged:nil];
+  [self setSetting:PositionKey to:@([sender tag])];
 }
 
 - (void)toggleMagnification:(NSMenuItem *)sender
 {
-  [[NSUserDefaults standardUserDefaults] setBool:!_magnify forKey:MagnifyKey];
+  [self setSetting:MagnifyKey to:@(!_magnify)];
+}
+
+/* The menu writes through the description the Desktop pane uses, so both
+ * post the one notice this controller observes (S-PREF-203). */
+- (void)setSetting:(NSString *)key to:(id)value
+{
+  [GWPreferencesDescriptions setValue:value
+                                   of:[GWPreferencesDescriptions descriptionForKey:key]
+                                   in:[NSUserDefaults standardUserDefaults]];
   [[NSUserDefaults standardUserDefaults] synchronize];
-  [self defaultsChanged:nil];
 }
 
 #pragma mark - Stacks

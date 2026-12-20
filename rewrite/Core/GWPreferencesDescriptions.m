@@ -114,6 +114,16 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
   [t addObject:Describe(@"Desktop", @"singleclicklaunch", GWSettingBool, @NO,
                         @"Single Click Launch")];
 
+  /* S-PREF-203: the Dock menu and the Desktop pane share these records.  The
+   * choices are numbered as the stored codes. */
+  d = Describe(@"Desktop", @"dockposition", GWSettingChoice, @1, @"Position:");
+  d.group = @"Dock";
+  d.choiceTitles = @[ @"Left", @"Right", @"Bottom" ];
+  [t addObject:d];
+  d = Describe(@"Desktop", @"dockmagnification", GWSettingBool, @YES, @"Magnification");
+  d.group = @"Dock";
+  [t addObject:d];
+
   /* S-PREF-108 */
   d = Describe(@"File Operations", @"fopstatusnotshown", GWSettingBool, @YES,
                @"Show status window");

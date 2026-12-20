@@ -53,15 +53,27 @@ static const NSTimeInterval SpringDelayMaximum = 2.0;
 
 #pragma mark - Typed reads and the one write path
 
-/* Stores first, announces after, so an observer never reads the old value
- * (S-CORE-103). */
-- (void)store:(id)value forKey:(NSString *)key group:(NSString *)group
+/* Stores every key first, announces once after the last, so an observer
+ * never reads a mix of old and new values (S-CORE-103).  The notice names
+ * the key only when there is one. */
+- (void)setValues:(NSDictionary *)values forGroup:(NSString *)group
 {
-  [_defaults setObject:value forKey:key];
-  NSDictionary *info = @{ GWSettingsGroupKey : group, GWSettingsKeyKey : key };
+  for (NSString *key in values) {
+    [_defaults setObject:[values objectForKey:key] forKey:key];
+  }
+  NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:group
+                                                                 forKey:GWSettingsGroupKey];
+  if ([values count] == 1) {
+    [info setObject:[[values allKeys] firstObject] forKey:GWSettingsKeyKey];
+  }
   [[NSNotificationCenter defaultCenter] postNotificationName:GWSettingsDidChangeNotification
                                                       object:self
                                                     userInfo:info];
+}
+
+- (void)store:(id)value forKey:(NSString *)key group:(NSString *)group
+{
+  [self setValues:@{key : value} forGroup:group];
 }
 
 - (BOOL)hideDotFiles

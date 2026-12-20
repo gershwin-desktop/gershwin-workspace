@@ -1020,7 +1020,12 @@ and types are those in Core 3.3 unless stated.
 - **S-PREF-203** A setting shown in more than one place (the Dock position in
   the Desktop pane, the Dock menu and the Dock's own settings; "Show Preview" in
   the menu and the Info pane) is one description, with one change notice;
-  every place observes it.  Cards: Q-B-0179, Q-C-0243.  Test: missing.
+  every place observes it.  Done for the Dock position and magnification:
+  the descriptions `dockposition` and `dockmagnification` (Desktop pane)
+  are written by the Dock menu through the same description, and the Dock
+  observes the settings notice.  "Show Preview" already goes through the
+  one Settings object.  Cards: Q-B-0179, Q-C-0243.  Test: unit
+  `rewrite/Tests/Core/t_SettingsGroups.m`.
 - **S-PREF-204** Settings of the other specs are described by those specs
   with the same record, so a new setting needs one description and no pane
   code.  The preferences window lists the panes by the groups that ask to be

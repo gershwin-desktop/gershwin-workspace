@@ -55,6 +55,10 @@ typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
  * 48 when unset (Core.md 3.3, S-VIEW-349). */
 @property (nonatomic, readonly) double iconSize;
 
+/* Writes keys that belong together and posts one notice after the last
+ * (S-CORE-103). */
+- (void)setValues:(NSDictionary *)values forGroup:(NSString *)group;
+
 /* The show preview switch per view type (S-CORE-109). */
 - (BOOL)showsPreviewForViewType:(NSString *)viewType;
 - (void)setShowsPreview:(BOOL)shows forViewType:(NSString *)viewType;

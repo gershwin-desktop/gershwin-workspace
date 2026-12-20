@@ -784,8 +784,10 @@ application's own writes).
 
 **S-CORE-103** Writing several keys that belong together is atomic from an
 observer's point of view: the change notice is posted after the last key is
-written, so observers never read a mix of old and new values.
-Cards: Q-B-0208.  Test: missing.
+written, so observers never read a mix of old and new values.  The Settings
+object writes such keys with `setValues:forGroup:`: one notice naming the group
+(and the key only when one key was written).
+Cards: Q-B-0208.  Test: unit `rewrite/Tests/Core/t_SettingsGroups.m`.
 
 **S-CORE-104** A change notice names the group that changed and, where useful, the
 key.  A view that does not show that group does no work.  Changes of unrelated
