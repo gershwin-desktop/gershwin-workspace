@@ -321,7 +321,10 @@ static NSImage *IconFor(GWOperation *operation)
     time = left >= 0 ? GWRemainingTimeText(left) : nil;
   }
   NSString *text = @"";
-  if (totalBytes > 0 && !counting) {
+  if (operation.statusNote != nil) {
+    text = operation.statusNote;
+  }
+  else if (totalBytes > 0 && !counting) {
     text = [NSString stringWithFormat:@"%@ of %@", GWSizeText(MIN(doneBytes, totalBytes)),
                                       GWSizeText(totalBytes)];
     if (time != nil) {

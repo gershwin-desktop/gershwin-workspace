@@ -380,6 +380,10 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   /* Removable and network destinations (S-OPS-307, S-OPS-309). */
   GWWriteThrough *_writeThrough;
   BOOL _defersRemoval;
+  /* What the status line says instead of the byte count (S-OPS-210);
+   * _flushing while the flush to the device cannot be cut short. */
+  NSString *_note;
+  BOOL _flushing;
   NSString *_resolvedSource;
   NSMutableArray *_snapshots; /* sources copied, in the order copied */
   /* Sidecars written from attributes (S-OPS-302); a source sidecar copied
@@ -459,6 +463,23 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   BOOL stopped = _stopFlag;
   [_condition unlock];
   return stopped;
+}
+
+- (NSString *)statusNote
+{
+  [_condition lock];
+  NSString *note = _note;
+  [_condition unlock];
+  return note;
+}
+
+- (void)setNote:(NSString *)note flushing:(BOOL)flushing
+{
+  [_condition lock];
+  _note = [note copy];
+  _flushing = flushing;
+  [_condition unlock];
+  [self noteProgress];
 }
 
 - (BOOL)needsConfirmation
@@ -904,6 +925,12 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   if (permission && (_request.options & GWOperationOptionSkipPermissionErrors)) {
     return GWStepFailed;
   }
+  return [self askError:full];
+}
+
+/* Puts error to the delegate and waits for the answer. */
+- (GWStep)askError:(NSError *)full
+{
   [self beginQuestion];
   [self performSelectorOnMainThread:@selector(askErrorOnMain:)
                          withObject:full
@@ -1102,6 +1129,7 @@ static int OpenFolderNoFollow(NSString *path)
  * is reported; a failed delete stops the rest. */
 - (void)removeDeferredSources
 {
+  NSMutableArray *changed = [NSMutableArray array];
   for (int pass = 0; pass < 2; pass++) {
     BOOL folders = pass == 1;
     for (NSDictionary *snapshot in _snapshots) {
@@ -1110,9 +1138,10 @@ static int OpenFolderNoFollow(NSString *path)
       }
       NSString *path = [snapshot objectForKey:@"path"];
       NSString *name = [path lastPathComponent];
+      [self setNote:[@"Deleting " stringByAppendingString:name] flushing:NO];
       int fd = OpenFolderNoFollow([path stringByDeletingLastPathComponent]);
       if (fd < 0) {
-        [self posixError:errno path:path];
+        [self reportNotDeleted:path code:errno];
         return;
       }
       struct stat st;
@@ -1129,12 +1158,7 @@ static int OpenFolderNoFollow(NSString *path)
            (long long)GW_MTIME_NSEC(st) == [[snapshot objectForKey:@"mtimeNsec"] longLongValue]);
       if (!same) {
         close(fd);
-        [self itemError:OperationError(GWOperationErrorSourceChanged, path,
-                                       @"the item changed while it was copied, so it was kept")
-                   path:path];
-        if (self.isStopped) {
-          return;
-        }
+        [changed addObject:name];
         continue;
       }
       if (unlinkat(fd, cname, folders ? AT_REMOVEDIR : 0) != 0) {
@@ -1144,7 +1168,7 @@ static int OpenFolderNoFollow(NSString *path)
           /* It holds what stayed: a changed item or one never copied. */
           continue;
         }
-        [self posixError:code path:path];
+        [self reportNotDeleted:path code:code];
         return;
       }
       NSString *sidecar = [@"._" stringByAppendingString:name];
@@ -1152,6 +1176,31 @@ static int OpenFolderNoFollow(NSString *path)
       close(fd);
     }
   }
+  if ([changed count] > 0) {
+    [self tellFinalError:OperationError(GWOperationErrorSourceChanged, _request.source,
+                                        @"These originals changed after they were copied and were "
+                                        @"kept:")
+                    text:[changed componentsJoinedByString:@"\n"]];
+  }
+}
+
+/* One alert for a failure after the data was copied (S-OPS-210); the
+ * alert has one button, so whatever it answers goes on. */
+- (void)tellFinalError:(NSError *)error text:(NSString *)text
+{
+  NSMutableDictionary *info = [[error userInfo] mutableCopy];
+  if (text != nil) {
+    [info setObject:text forKey:NSLocalizedRecoverySuggestionErrorKey];
+  }
+  (void)[self askError:[NSError errorWithDomain:[error domain] code:[error code] userInfo:info]];
+}
+
+- (void)reportNotDeleted:(NSString *)path code:(int)code
+{
+  NSString *title = [NSString stringWithFormat:@"%@ could not be deleted: %s",
+                                               [path lastPathComponent], strerror(code)];
+  [self tellFinalError:OperationError(GWOperationErrorSourceNotDeleted, path, title)
+                  text:@"The originals not deleted yet were kept."];
 }
 
 /* Called on the worker before the first item. */
@@ -1180,9 +1229,24 @@ static int OpenFolderNoFollow(NSString *path)
  * written reaches the device before anything is deleted. */
 - (void)finishDestination
 {
-  [_writeThrough flushAll];
-  if (_defersRemoval && !self.isStopped) {
+  /* On a device the flush cannot be cut short, and Stop during it ends
+   * the operation for the user while this thread waits for it. */
+  BOOL device = _writeThrough != nil && !_writeThrough.network;
+  if (device) {
+    [self setNote:@"Writing the copied data to the device..." flushing:YES];
+  }
+  int failure = [_writeThrough flushAll];
+  [self setNote:nil flushing:NO];
+  if (failure != 0 && !self.isStopped) {
+    NSString *title = [NSString stringWithFormat:
+                                    @"The copied data could not be written to the device: %s",
+                                    strerror(failure)];
+    [self tellFinalError:OperationError(GWOperationErrorDeviceFlush, _request.destination, title)
+                    text:_defersRemoval ? @"The originals were kept." : nil];
+  }
+  if (_defersRemoval && failure == 0 && !self.isStopped) {
     [self removeDeferredSources];
+    [self setNote:nil flushing:NO];
   }
 }
 
@@ -2007,7 +2071,14 @@ static int OpenFolderNoFollow(NSString *path)
   _stopFlag = YES;
   [_condition broadcast];
   BOOL pending = _state == GWOperationStatePending && !_ended;
+  BOOL flushing = _flushing && !_ended;
   [_condition unlock];
+  if (flushing) {
+    [self performSelectorOnMainThread:@selector(finishOnMain)
+                           withObject:nil
+                        waitUntilDone:NO
+                                modes:MainModes()];
+  }
   if (pending && !self.started) {
     GWOperationQueue *queue = _queue;
     [queue performSelectorOnMainThread:@selector(cancelPendingOperation:)

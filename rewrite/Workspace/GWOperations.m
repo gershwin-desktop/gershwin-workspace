@@ -850,6 +850,22 @@ static NSString *ProtocolState(GWOperationState state)
     reply(GWErrorChoiceSkipAll);
     return;
   }
+  if ([[error domain] isEqual:GWOperationErrorDomain] &&
+      ([error code] == GWOperationErrorDeviceFlush ||
+       [error code] == GWOperationErrorSourceNotDeleted ||
+       [error code] == GWOperationErrorSourceChanged)) {
+    /* The end of a copy to a device: the error's words are the alert (S-OPS-210). */
+    void (^done)(GWErrorChoice) = [reply copy];
+    NSString *text = [[error userInfo] objectForKey:NSLocalizedRecoverySuggestionErrorKey];
+    [GWOperationsQuestion askTitle:[error localizedDescription]
+                              text:text ?: @""
+                           buttons:@[ @"OK" ]
+                       cancelIndex:0
+                             reply:^(NSUInteger index) {
+                               done(GWErrorChoiceSkip);
+                             }];
+    return;
+  }
   NSString *path = [[error userInfo] objectForKey:GWOperationErrorPathKey]
                        ?: [[error userInfo] objectForKey:NSFilePathErrorKey];
   NSString *title =

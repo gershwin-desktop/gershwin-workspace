@@ -105,7 +105,13 @@ typedef NS_ENUM(NSInteger, GWOperationErrorCode) {
   GWOperationErrorAdministratorRefused,
   /* (T-036) The administrator side ended early; the description is what
    * it wrote (S-OPS-013). */
-  GWOperationErrorAdministratorEnded
+  GWOperationErrorAdministratorEnded,
+  /* (S-OPS-210) After the copy to a device: its flush failed, a source
+   * could not be deleted.  The description is the alert's title, the
+   * recovery suggestion its text.  SourceChanged is the list of those
+   * kept because they changed. */
+  GWOperationErrorDeviceFlush,
+  GWOperationErrorSourceNotDeleted
 };
 
 /* The path an error is about, in the error's info. */
@@ -268,6 +274,9 @@ extern NSString *const GWOperationDidFinishNotification;
 /* A thread-safe snapshot of the counters (S-OPS-905). */
 - (NSDictionary *)status;
 @property (readonly, copy) NSString *currentPath;
+/* What the status line says instead of the byte count, or nil: "Writing
+ * the copied data to the device..." and "Deleting name" (S-OPS-210). */
+@property (readonly, copy) NSString *statusNote;
 
 /* Valid once finished. */
 @property (readonly, copy) NSArray *completedItems; /* GWOperationItem */

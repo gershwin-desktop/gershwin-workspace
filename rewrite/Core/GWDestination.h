@@ -47,6 +47,10 @@ GWDestinationClass GWDestinationClassOfPath(NSString *path);
  * override). */
 void GWDestinationSetClassForTesting(NSString *prefix, GWDestinationClass destinationClass);
 
+/* For tests: stands in for the flush of a device, so one can be slow or
+ * fail.  The block returns 0 or an errno.  nil restores the real flush. */
+void GWDestinationSetFlushForTesting(int (^flush)(void));
+
 /* S-OPS-307: the window after one flush of bytes that took seconds.  The
  * aim is a flush of about a quarter of a second, half a second on a share
  * (a flush there costs a round trip); never more than a doubling or less
@@ -74,6 +78,7 @@ extern const unsigned long long GWWriteThroughMaximumWindow;
 /* A small file's data now waits for the file system flush; flushes at
  * once when a window has added up. */
 - (void)notePendingBytes:(unsigned long long)bytes;
-/* Writes everything waiting to the device and waits for it. */
-- (void)flushAll;
+/* Writes everything waiting to the device and waits for it; 0, or the
+ * errno of a failed flush (S-OPS-210). */
+- (int)flushAll;
 @end

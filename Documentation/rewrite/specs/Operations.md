@@ -340,8 +340,9 @@ history.
   (with "The originals were kept." for a move), "name could not be deleted:
   reason" with "The originals not deleted yet were kept.", and "These
   originals changed after they were copied and were kept:" with the list.
-  Cards: Q-A-0113, Q-A-0114.  Test: missing (needs a device whose flush can
-  be delayed; see the test needs in section 4.3).
+  The alert for the originals that changed is one alert for all of them.
+  Cards: Q-A-0113, Q-A-0114.  Test: unit `rewrite/Tests/Core/t_OpsDeviceEnd.m`
+  (the device's flush is replaced by a block that can be slow or fail).
 
 ## 1.4 Copy, move and the other engines (3xx)
 

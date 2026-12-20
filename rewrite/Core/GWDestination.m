@@ -10,6 +10,7 @@
 
 #import "GWDestination.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -227,6 +228,13 @@ GWDestinationClass GWDestinationClassOfMount(GWDestinationMount *mount, NSString
 static NSMutableDictionary *ClassCache;    /* device key -> class */
 static NSMutableDictionary *TestOverrides; /* prefix -> class */
 
+static int (^TestFlush)(void);
+
+void GWDestinationSetFlushForTesting(int (^flush)(void))
+{
+  TestFlush = [flush copy];
+}
+
 void GWDestinationSetClassForTesting(NSString *prefix, GWDestinationClass destinationClass)
 {
   @synchronized([GWDestinationMount class]) {
@@ -293,6 +301,7 @@ unsigned long long GWWriteThroughNextWindow(unsigned long long window, unsigned 
 
 @implementation GWWriteThrough {
   NSString *_folder;
+  int _failure;
 }
 
 - (instancetype)initWithFolder:(NSString *)folder network:(BOOL)network
@@ -321,26 +330,37 @@ unsigned long long GWWriteThroughNextWindow(unsigned long long window, unsigned 
   }
 }
 
-- (void)flushAll
+- (int)flushAll
 {
   if (_pendingBytes == 0) {
-    return;
+    return _failure;
   }
-#if defined(__linux__)
-  int fd = open([_folder fileSystemRepresentation], O_RDONLY | O_DIRECTORY);
-  if (fd >= 0) {
-    (void)syncfs(fd);
-    close(fd);
+  int result = 0;
+  if (TestFlush != nil) {
+    result = TestFlush();
   }
   else {
-    sync();
-  }
+#if defined(__linux__)
+    int fd = open([_folder fileSystemRepresentation], O_RDONLY | O_DIRECTORY);
+    if (fd >= 0) {
+      result = syncfs(fd) == 0 ? 0 : errno;
+      close(fd);
+    }
+    else {
+      sync();
+    }
 #else
-  /* The BSDs have no per-file-system flush. */
-  sync();
+    /* The BSDs have no per-file-system flush. */
+    sync();
 #endif
+  }
   _flushCount++;
   _pendingBytes = 0;
+  /* A failure of a flush made while copying is told at the end. */
+  if (_failure == 0) {
+    _failure = result;
+  }
+  return _failure;
 }
 
 @end
