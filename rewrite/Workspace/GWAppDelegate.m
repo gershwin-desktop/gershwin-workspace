@@ -106,6 +106,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
                                                                        : @[];
          }];
   [[GWOpenWith sharedOpenWith] startListening];
+  [[GWSettings sharedSettings] observeExternalChanges];
 }
 
 /* The standard folders of the home folder that the sidebar lists, made

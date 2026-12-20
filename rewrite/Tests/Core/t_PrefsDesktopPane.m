@@ -35,6 +35,24 @@ int main(void)
          "the Dock settings sit in a group titled Dock");
     PASS([position.choiceTitles isEqual:(@[ @"Left", @"Right", @"Bottom" ])],
          "Position offers Left, Right and Bottom");
+    for (NSString *key in @[ @"hidedock", @"dockstyle", @"docklargesize" ]) {
+      PASS([keys containsObject:key] &&
+               [[GWPreferencesDescriptions descriptionForKey:key].group isEqual:@"Dock"],
+           "the Dock group describes %s", [key UTF8String]);
+    }
+    GWSettingDescription *show = [GWPreferencesDescriptions descriptionForKey:@"hidedock"];
+    PASS(show.type == GWSettingBool && show.storage == GWSettingStoredInverted &&
+             [show.defaultValue isEqual:@YES],
+         "Show Dock is the opposite of hidedock and on by default");
+    GWSettingDescription *style = [GWPreferencesDescriptions descriptionForKey:@"dockstyle"];
+    PASS(style.type == GWSettingChoice && [style.choiceTitles count] >= 2 &&
+             [[style.choiceTitles objectAtIndex:0] isEqual:@"Classic"] &&
+             [[style.choiceTitles objectAtIndex:1] isEqual:@"Modern"],
+         "Style offers Classic and Modern under the stored codes");
+    GWSettingDescription *size = [GWPreferencesDescriptions descriptionForKey:@"docklargesize"];
+    PASS(size.type == GWSettingInteger && size.minimum == 16 && size.maximum == 128 &&
+             [size.defaultValue isEqual:@96],
+         "the size is the large icon edge, 16 to 128, 96 by default");
     END_SET("S-PREF-107 Q-C-0237 the Desktop pane's described settings")
   }
   return 0;

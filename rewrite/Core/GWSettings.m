@@ -4,10 +4,13 @@
  */
 
 #import "GWSettings.h"
+#import <unistd.h>
 
 NSString *const GWSettingsDidChangeNotification = @"GWSettingsDidChangeNotification";
 NSString *const GWSettingsGroupKey = @"group";
 NSString *const GWSettingsKeyKey = @"key";
+NSString *const GWSettingsSenderKey = @"GWSenderPID";
+NSString *const GWSettingsValueKey = @"value";
 
 NSString *const GWSettingsGroupHiddenFiles = @"HiddenFiles";
 NSString *const GWSettingsGroupSorting = @"Sorting";
@@ -74,6 +77,42 @@ static const NSTimeInterval SpringDelayMaximum = 2.0;
 - (void)store:(id)value forKey:(NSString *)key group:(NSString *)group
 {
   [self setValues:@{key : value} forGroup:group];
+}
+
+static NSString *const HideNotice = @"GSHideDotFilesDidChangeNotification";
+static NSString *const SortNotice = @"GWSortTypeDidChangeNotification";
+
+- (void)observeExternalChanges
+{
+  for (NSString *name in @[ HideNotice, SortNotice ]) {
+    [[NSDistributedNotificationCenter defaultCenter] addObserver:self
+                                                        selector:@selector(applyExternalNotice:)
+                                                            name:name
+                                                          object:nil];
+  }
+}
+
+/* The center also delivers a process's own posts to it; those were applied
+ * when the user acted.  A folder's own order (an object is named) is not the
+ * default. */
+- (void)applyExternalNotice:(NSNotification *)notice
+{
+  NSDictionary *info = [notice userInfo];
+  if ([[info objectForKey:GWSettingsSenderKey] intValue] == getpid()) {
+    return;
+  }
+  if ([[notice name] isEqualToString:HideNotice]) {
+    id hide = [info objectForKey:@"hide"];
+    if ([hide respondsToSelector:@selector(boolValue)]) {
+      [self setHideDotFiles:[hide boolValue]];
+    }
+  }
+  else if ([notice object] == nil) {
+    id order = [info objectForKey:GWSettingsValueKey];
+    if ([order respondsToSelector:@selector(integerValue)]) {
+      [self setDefaultSortKey:(GWSortKey)[order integerValue]];
+    }
+  }
 }
 
 - (BOOL)hideDotFiles

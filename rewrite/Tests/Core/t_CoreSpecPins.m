@@ -195,6 +195,56 @@ int main(void)
   [[NSNotificationCenter defaultCenter] removeObserver:local];
   END_SET("S-CORE-110 Q-B-0208 a notice follows the stored values, once per change")
 
+  START_SET(
+      "S-CORE-110 Q-B-0208 a distributed notice from another tool is applied as a user change")
+  PinDefaults *other = [[[PinDefaults alloc] init] autorelease];
+  GWSettings *observer = [[[GWSettings alloc] initWithDefaults:other] autorelease];
+  StoredAtNotice *seen = [[[StoredAtNotice alloc] init] autorelease];
+  seen.defaults = other;
+  seen.key = @"GSFileBrowserHideDotFiles";
+  [[NSNotificationCenter defaultCenter] addObserver:seen
+                                           selector:@selector(notice:)
+                                               name:GWSettingsDidChangeNotification
+                                             object:observer];
+  NSNumber *foreign = @(getpid() + 1);
+  [observer applyExternalNotice:[NSNotification
+                                    notificationWithName:@"GSHideDotFilesDidChangeNotification"
+                                                  object:nil
+                                                userInfo:@{
+                                                  @"hide" : @YES,
+                                                  GWSettingsSenderKey : foreign
+                                                }]];
+  PASS(observer.hideDotFiles && [seen.seen count] == 1,
+       "another tool's dot-file notice is stored and announced like a user change");
+  [observer applyExternalNotice:[NSNotification
+                                    notificationWithName:@"GSHideDotFilesDidChangeNotification"
+                                                  object:nil
+                                                userInfo:@{
+                                                  @"hide" : @NO,
+                                                  GWSettingsSenderKey : @(getpid())
+                                                }]];
+  PASS(observer.hideDotFiles && [seen.seen count] == 1,
+       "a notice this process posted itself is not applied a second time");
+  [observer
+      applyExternalNotice:[NSNotification notificationWithName:@"GWSortTypeDidChangeNotification"
+                                                        object:nil
+                                                      userInfo:@{
+                                                        GWSettingsValueKey : @(GWSortBySize),
+                                                        GWSettingsSenderKey : foreign
+                                                      }]];
+  PASS(observer.defaultSortKey == GWSortBySize,
+       "another tool's default order is stored as the user's");
+  [observer applyExternalNotice:[NSNotification
+                                    notificationWithName:@"GWSortTypeDidChangeNotification"
+                                                  object:@"/tmp/folder"
+                                                userInfo:@{
+                                                  GWSettingsValueKey : @(GWSortByDateModified),
+                                                  GWSettingsSenderKey : foreign
+                                                }]];
+  PASS(observer.defaultSortKey == GWSortBySize, "a folder's own order does not change the default");
+  [[NSNotificationCenter defaultCenter] removeObserver:seen];
+  END_SET("S-CORE-110 Q-B-0208 a distributed notice from another tool is applied as a user change")
+
   [pool drain];
   return 0;
 }

@@ -848,7 +848,7 @@ Cards: Q-C-0237, Q-B-0208.  Test: missing.  S-CORE-110 below is the rule.
 **S-CORE-110** Each notice in the table is posted after the values it announces are
 stored, and at most once per user action.  A distributed notice posted by another
 tool is applied as if the user had made the change.
-Cards: Q-B-0208.  Test: unit `rewrite/Tests/Core/t_CoreSpecPins.m` (stored before the notice, once per change; applying a distributed notice from another tool is not built yet).
+Cards: Q-B-0208.  Test: unit `rewrite/Tests/Core/t_CoreSpecPins.m` (stored before the notice, once per change).  `GWSettings observeExternalChanges` applies the distributed dot-file and default-order notices of other tools as user changes; a notice carrying this process's id (`GWSenderPID`) is ignored, and the order notice with an object (a folder's own order) is not the default.  Test: same file, set "a distributed notice from another tool is applied as a user change".  The reserved-mount-names and extension-application notices are not applied here.
 
 ### 3.3 Keys owned by Core
 

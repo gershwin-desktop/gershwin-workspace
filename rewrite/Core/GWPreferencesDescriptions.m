@@ -5,6 +5,7 @@
 
 #import "GWPreferencesDescriptions.h"
 #import "GWSettings.h"
+#import <unistd.h>
 
 @interface GWSettingDescription ()
 @property (nonatomic, readwrite, copy) NSString *key;
@@ -116,12 +117,27 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
 
   /* S-PREF-203: the Dock menu and the Desktop pane share these records.  The
    * choices are numbered as the stored codes. */
+  d = Describe(@"Desktop", @"hidedock", GWSettingBool, @YES, @"Show Dock");
+  d.storage = GWSettingStoredInverted;
+  d.group = @"Dock";
+  [t addObject:d];
   d = Describe(@"Desktop", @"dockposition", GWSettingChoice, @1, @"Position:");
   d.group = @"Dock";
   d.choiceTitles = @[ @"Left", @"Right", @"Bottom" ];
   [t addObject:d];
+  d = Describe(@"Desktop", @"dockstyle", GWSettingChoice, @0, @"Style:");
+  d.group = @"Dock";
+  d.choiceTitles = @[ @"Classic", @"Modern", @"3D" ];
+  [t addObject:d];
   d = Describe(@"Desktop", @"dockmagnification", GWSettingBool, @YES, @"Magnification");
   d.group = @"Dock";
+  [t addObject:d];
+  /* The edge of the largest icon; the Dock reads it as a number. */
+  d = Describe(@"Desktop", @"docklargesize", GWSettingInteger, @96, @"Size");
+  d.group = @"Dock";
+  d.minimum = 16;
+  d.maximum = 128;
+  d.rangeTitles = @[ @"Small", @"Large" ];
   [t addObject:d];
 
   /* S-PREF-108 */
@@ -282,8 +298,10 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
                   userInfo:@{ GWSettingsGroupKey : s.pane, GWSettingsKeyKey : s.key }];
   if ([s.notification length] > 0) {
     if (s.distributed) {
-      [[NSDistributedNotificationCenter defaultCenter] postNotificationName:s.notification
-                                                                     object:nil];
+      [[NSDistributedNotificationCenter defaultCenter]
+          postNotificationName:s.notification
+                        object:nil
+                      userInfo:@{ GWSettingsSenderKey : @(getpid()), GWSettingsValueKey : stored }];
     }
     else {
       [[NSNotificationCenter defaultCenter] postNotificationName:s.notification object:nil];

@@ -969,9 +969,10 @@ and types are those in Core 3.3 unless stated.
   the menu, the pane and the Dock cannot disagree; it updates while open when
   the Dock settings change elsewhere.  Cards: Q-C-0237, Q-B-0179, Q-B-0204,
   Q-B-0208.  Test: unit `rewrite/Tests/Core/t_PrefsDesktopPane.m` (Single Click
-  Launch, Position and Magnification only; the Background tab, Omnipresent,
-  Show Dock, Style and the size setting are absent from the rewrite; the live
-  update is `Tests/Workspace/t_PrefsLive.m`).
+  Launch and the Dock group: Show Dock as the opposite of `hidedock`, Position,
+  Style (`dockstyle`, Classic, Modern, 3D), the size (`docklargesize`, 16 to 128)
+  and Magnification; the Background tab and Omnipresent are absent from the
+  rewrite; the live update is `Tests/Workspace/t_PrefsLive.m`).
 - **S-PREF-108** File Operations.  A checkbox "Show status window" (stored
   inverted as `fopstatusnotshown`), and a group "Confirmation" of six checkboxes:
   Move, Copy, Link, Move to Trash, Duplicate, Delete Immediately; a ticked box

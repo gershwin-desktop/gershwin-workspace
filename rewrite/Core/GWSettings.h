@@ -17,6 +17,11 @@
 extern NSString *const GWSettingsDidChangeNotification;
 extern NSString *const GWSettingsGroupKey;
 extern NSString *const GWSettingsKeyKey;
+/* In the info of a distributed notice: the process that posted it, so the
+ * poster does not apply its own notice again (S-CORE-110); and the new value
+ * where the notice carries one. */
+extern NSString *const GWSettingsSenderKey;
+extern NSString *const GWSettingsValueKey;
 
 extern NSString *const GWSettingsGroupHiddenFiles;
 extern NSString *const GWSettingsGroupSorting;
@@ -54,6 +59,11 @@ typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
 /* iconsize: the icon size of a folder whose record has none, 16 to 512,
  * 48 when unset (Core.md 3.3, S-VIEW-349). */
 @property (nonatomic, readonly) double iconSize;
+
+/* Starts applying the distributed notices of other tools (dot files, default
+ * order) as if the user had made the change (S-CORE-110). */
+- (void)observeExternalChanges;
+- (void)applyExternalNotice:(NSNotification *)notice;
 
 /* Writes keys that belong together and posts one notice after the last
  * (S-CORE-103). */
