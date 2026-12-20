@@ -82,22 +82,14 @@ static inline uint16_t swapInt16BigToHost(uint16_t x) {
     return length;
 }
 
+/* The store is big-endian on disk; an unconditional swap wrote it
+ * little-endian on a big-endian host (OpenBSD runs on some). */
 static uint32_t swapBytes32(uint32_t value) {
-    return ((value & 0xFF000000) >> 24) |
-           ((value & 0x00FF0000) >> 8) |
-           ((value & 0x0000FF00) << 8) |
-           ((value & 0x000000FF) << 24);
+    return NSSwapHostIntToBig(value);
 }
 
 static uint64_t swapBytes64(uint64_t value) {
-    return ((value & 0xFF00000000000000ULL) >> 56) |
-           ((value & 0x00FF000000000000ULL) >> 40) |
-           ((value & 0x0000FF0000000000ULL) >> 24) |
-           ((value & 0x000000FF00000000ULL) >> 8) |
-           ((value & 0x00000000FF000000ULL) << 8) |
-           ((value & 0x0000000000FF0000ULL) << 24) |
-           ((value & 0x000000000000FF00ULL) << 40) |
-           ((value & 0x00000000000000FFULL) << 56);
+    return NSSwapHostLongLongToBig(value);
 }
 
 - (NSData *)encode {
