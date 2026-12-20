@@ -102,6 +102,42 @@ int main(void)
   PASS([(NSControl *)[byKey objectForKey:dependent.key] isEnabled], "and enabled when it is on");
   END_SET("S-PREF-003 dependent controls sit indented and disabled with their switch")
 
+  START_SET("S-PREF-201 labels come from the strings of the pane and a long one widens it")
+  GWSettingDescription *wording = nil;
+  for (GWSettingDescription *setting in [GWPreferencesDescriptions descriptionsForPane:@"Icons"]) {
+    if (wording == nil && setting.type == GWSettingBool && setting.group == nil &&
+        setting.dependsOn == nil) {
+      wording = setting;
+    }
+  }
+  PASS(wording != nil, "the Icons pane has a plain switch");
+  NSString *longLabel = [@"" stringByPaddingToLength:90
+                                          withString:@"Wortlaenge "
+                                     startingAtIndex:0];
+  NSString *bundlePath = [home stringByAppendingPathComponent:@"Strings.bundle"];
+  [[NSFileManager defaultManager]
+            createDirectoryAtPath:[bundlePath stringByAppendingPathComponent:@"Resources"]
+      withIntermediateDirectories:YES
+                       attributes:nil
+                            error:NULL];
+  NSString *strings = [NSString stringWithFormat:@"\"%@\" = \"%@\";\n", wording.label, longLabel];
+  [strings writeToFile:[bundlePath stringByAppendingPathComponent:@"Resources/Preferences.strings"]
+            atomically:NO
+              encoding:NSUTF8StringEncoding
+                 error:NULL];
+  prefs.stringsBundle = [NSBundle bundleWithPath:bundlePath];
+  [prefs showPane:@"Icons"];
+  NSButton *switchControl = [FieldOf(prefs, "_controlsByKey") objectForKey:wording.key];
+  PASS_EQUAL([switchControl title], longLabel, "the label is looked up by its key in the strings");
+  CGFloat contentWidth = NSWidth([window contentRectForFrameRect:[window frame]]);
+  PASS(contentWidth > 396 && NSMaxX([switchControl frame]) <= contentWidth,
+       "a long label widens the pane and the window follows");
+  prefs.stringsBundle = [NSBundle mainBundle];
+  [prefs showPane:@"Icons"];
+  PASS(NSWidth([window contentRectForFrameRect:[window frame]]) == 396,
+       "and a short one leaves it at 396");
+  END_SET("S-PREF-201 labels come from the strings of the pane and a long one widens it")
+
   [[NSFileManager defaultManager] removeItemAtPath:home error:NULL];
   [pool release];
   return 0;

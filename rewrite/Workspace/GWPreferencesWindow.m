@@ -60,8 +60,16 @@ static NSFont *PaneFont(void)
   return shared;
 }
 
+/* The label as the user's language has it: looked up by its English text
+ * as the key, never put together from parts (S-PREF-201). */
+- (NSString *)localized:(NSString *)label
+{
+  return [_stringsBundle localizedStringForKey:label value:label table:@"Preferences"];
+}
+
 - (instancetype)init
 {
+  _stringsBundle = [NSBundle mainBundle];
   NSRect screen = [[NSScreen mainScreen] visibleFrame];
   NSRect content = NSMakeRect(NSMinX(screen) + 40, NSMaxY(screen) - 350, PaneWidth, 310);
   NSWindow *window = [[NSWindow alloc]
@@ -148,10 +156,19 @@ static NSFont *PaneFont(void)
   if ([_textFields count] > 0) {
     _apply = [self buttonTitled:@"Set" action:@selector(applyTexts:)];
     [_apply setFrameOrigin:NSMakePoint(PaneWidth - Margin - NSWidth([_apply frame]), y)];
+    [_apply setAutoresizingMask:NSViewMinXMargin];
     [_apply setEnabled:NO];
     y = NSMaxY([_apply frame]) + LineGap;
   }
   [self refreshValues];
+  /* The pane is as wide as its widest control needs, never under 396, and
+   * the window follows (S-PREF-201, S-PREF-001); controls anchored to the
+   * right edge move with it. */
+  CGFloat width = PaneWidth;
+  for (NSView *control in [_pane subviews]) {
+    width = MAX(width, NSMaxX([control frame]) + Margin);
+  }
+  [_pane setFrameSize:NSMakeSize(width, 100)];
   /* The window is resized to the pane that shows (S-PREF-001). */
   NSWindow *window = [self window];
   CGFloat top = 44;
@@ -159,11 +176,11 @@ static NSFont *PaneFont(void)
   NSRect content = [window contentRectForFrameRect:frame];
   CGFloat height = MAX(top + y + Margin, 160);
   content.origin.y += NSHeight(content) - height;
-  content.size = NSMakeSize(PaneWidth, height);
+  content.size = NSMakeSize(width, height);
   [window setFrame:[window frameRectForContentRect:content] display:YES];
-  [_pane setFrame:NSMakeRect(0, 0, PaneWidth, height - top)];
+  [_pane setFrame:NSMakeRect(0, 0, width, height - top)];
   [[window contentView] addSubview:_pane];
-  [_panes setFrame:NSMakeRect(Margin, height - 34, PaneWidth - 2 * Margin, 24)];
+  [_panes setFrame:NSMakeRect(Margin, height - 34, width - 2 * Margin, 24)];
 }
 
 #pragma mark - Sharing
@@ -182,7 +199,7 @@ static NSString *CloudSettingsPath(void)
   y = [self addTitle:@"Cloud Storage" at:y] + 2;
   _cloud = [[NSButton alloc] initWithFrame:NSZeroRect];
   [_cloud setButtonType:NSSwitchButton];
-  [_cloud setTitle:@"Use Cloud Storage"];
+  [_cloud setTitle:[self localized:@"Use Cloud Storage"]];
   [_cloud setFont:PaneFont()];
   [_cloud sizeToFit];
   [_cloud setFrameOrigin:NSMakePoint(Margin + Indent, y)];
@@ -261,7 +278,7 @@ static NSString *CloudSettingsPath(void)
 - (NSTextField *)labelWithText:(NSString *)text
 {
   NSTextField *label = [[NSTextField alloc] initWithFrame:NSZeroRect];
-  [label setStringValue:text];
+  [label setStringValue:[self localized:text]];
   [label setFont:PaneFont()];
   [label setEditable:NO];
   [label setSelectable:NO];
@@ -275,7 +292,7 @@ static NSString *CloudSettingsPath(void)
 - (NSButton *)buttonTitled:(NSString *)title action:(SEL)action
 {
   NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
-  [button setTitle:title];
+  [button setTitle:[self localized:title]];
   [button setFont:PaneFont()];
   [button setBezelStyle:NSRoundedBezelStyle];
   [button setTarget:self];
@@ -301,7 +318,7 @@ static NSString *CloudSettingsPath(void)
     case GWSettingBool: {
       NSButton *box = [[NSButton alloc] initWithFrame:NSZeroRect];
       [box setButtonType:NSSwitchButton];
-      [box setTitle:setting.label];
+      [box setTitle:[self localized:setting.label]];
       [box setFont:PaneFont()];
       [box sizeToFit];
       [box setFrameOrigin:NSMakePoint(x, y)];
@@ -387,6 +404,7 @@ static NSString *CloudSettingsPath(void)
       [_pane addSubview:name];
       NSButton *choose = [self buttonTitled:@"Choose..." action:@selector(chooseApplication:)];
       [choose setFrameOrigin:NSMakePoint(PaneWidth - Margin - NSWidth([choose frame]), y)];
+      [choose setAutoresizingMask:NSViewMinXMargin];
       [self remember:name for:setting];
       [_settingsByControl setObject:setting forKey:choose];
       return MAX(NSMaxY([choose frame]), NSMaxY([name frame]));

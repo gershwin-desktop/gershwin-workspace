@@ -17,4 +17,7 @@
 /* The pane shown, by name; the pop-up follows (S-PREF-002). */
 - (void)showPane:(NSString *)pane;
 @property (nonatomic, readonly, copy) NSString *shownPane;
+/* Where the labels are looked up, by their English text as the key, in the
+ * table "Preferences" (S-PREF-201); the application's bundle by default. */
+@property (nonatomic, strong) NSBundle *stringsBundle;
 @end

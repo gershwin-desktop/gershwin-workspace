@@ -557,13 +557,13 @@ off at the end; everything else generic.
   until the pages are there and remains when the tool is absent or fails.
   The toolkit's image class reads no PDF, so the tool is an optional external
   helper, never required.  Cards: Q-C-0210 (isolate-external, libs-gui draft
-  G6).  Test: missing.
+  G6).  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m` (pages and the swap from facts; skipped where poppler is absent).
 - **S-LOOK-104** Video: icon, facts and a poster frame (a representative
   frame of the first ones, not the often black first frame) made by `ffmpeg`
   when it is installed.  Play hands the file to the application that opens
   it.  Without `ffmpeg` the preview is icon and facts.  The toolkit's movie
   view is a stub and Workspace links no media library.  Cards: Q-C-0211
-  (isolate-external, libs-gui draft G6).  Test: missing.
+  (isolate-external, libs-gui draft G6).  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m` (the poster is the red part of a black then red clip).
 - **S-LOOK-105** Audio: icon, facts and, when the system can play the
   format, a Play button; embedded cover art is used as the picture when the
   file has some (S-LOOK-303).  Cover art is read from the first 4 MiB of the
@@ -621,7 +621,7 @@ off at the end; everything else generic.
   video, the file's large icon.  Under the picture it lists name, kind, size,
   created and modified dates.  A preview view is built for one frame and
   never resized: a new frame asks the provider for a new view.  Cards:
-  Q-A-0213, Q-A-0214.  Test: missing.
+  Q-A-0213, Q-A-0214.  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the provider is asked for the compact style in the picture area; a new width asks again).
 - **S-LOOK-203** In the compact style a text is drawn as the first page of a
   document: upright, in the shape of a letter page, framed and shadowed, set
   at a small size (9 points) and rendered at twice the size and shown at
@@ -671,7 +671,10 @@ type.
   audio (embedded cover art); a plug-in may add more.  A document preview
   (text, PDF) is a preview, not a thumbnail, and is made by the icon view's
   own drawing when "Show icon preview" is on (S-VIEW-009).  Cards: none.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_ThumbnailAudio.m` (cover art becomes a thumbnail; a song without it keeps its icon).  Done: the kind
+  of an extension comes from the one decision of 2.2 (`GWPreviewKindOfExtension`) and audio
+  cover art is reduced like a picture.  Not done: thumbnails still do not go through the
+  registry of generators, so a plug-in cannot add a thumbnail type.
 
 ### 2.5 Thumbnails and the store
 
@@ -1009,7 +1012,9 @@ and types are those in Core 3.3 unless stated.
   and laid out by the toolkit's rules (the appearance metrics of the
   Views spec), so a long German or
   Finnish label widens the pane and the window follows.  Cards: Q-C-0239.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_PreferencesWindow.m` (labels, group titles and
+  button titles are looked up in the table "Preferences" of the strings bundle by their English
+  text; pop-up entries are not yet).
 - **S-PREF-202** The generator reads and writes only through the Settings
   object; the object clamps and defaults (S-CORE-101, 107).  A control shows a
   value corrected on read; it never writes the correction back.  Cards:
