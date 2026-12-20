@@ -692,11 +692,20 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
  * kept arranged they go back to their places in the order. */
 - (void)moveItems:(NSArray *)items by:(NSSize)offset
 {
+  /* The icons stay inside the view, all moved by the same amount
+   * (S-CORE-087). */
+  NSRect group = NSZeroRect;
+  for (GWItem *item in items) {
+    NSPoint p = [[_places objectForKey:item.identity] pointValue];
+    NSRect icon = NSMakeRect(p.x - _iconSize / 2, p.y - _iconSize / 2, _iconSize, _iconSize);
+    group = NSIsEmptyRect(group) ? icon : NSUnionRect(group, icon);
+  }
+  offset = GWClampedGroupOffset(group, [self bounds], offset);
   NSMutableDictionary *stored = [[self shownPlaces] mutableCopy];
   for (GWItem *item in items) {
     NSPoint p = [[_places objectForKey:item.identity] pointValue];
-    p.x = MAX(_iconSize / 2, p.x + offset.width);
-    p.y = MAX(_iconSize / 2, p.y + offset.height);
+    p.x += offset.width;
+    p.y += offset.height;
     [stored setObject:[NSValue valueWithPoint:p] forKey:item.name];
   }
   _storedPlaces = [stored copy];

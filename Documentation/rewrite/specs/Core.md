@@ -630,8 +630,11 @@ Cards: Q-A-0144, Q-A-0155.  Test: missing.
 
 **S-CORE-087** Moving icons to another place inside the same free-position view
 repositions them and starts no file operation, and records the new positions in the
-folder's store.
-Cards: Q-A-0158, Q-A-0165, Q-A-0171.  Test: Items/t_StoreLayout.m (positions).
+folder's store.  The icons stay inside the view: a move that would take them past
+an edge stops there, by one offset for the whole selection, so a group meets the
+edge in formation (a group larger than the view keeps to its left or top edge).
+Cards: Q-A-0158, Q-A-0165, Q-A-0171.  Test: Items/t_StoreLayout.m (positions);
+unit `rewrite/Tests/Workspace/t_GroupMove.m` (the edges).
 
 ### 2.7 Drop target
 

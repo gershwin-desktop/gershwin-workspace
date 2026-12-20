@@ -54,6 +54,22 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size);
  * (S-VIEW-009). */
 NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview);
 
+/* The offset that moves group, the frame around the icons being moved, by
+ * offset as far as it stays inside bounds.  One offset for the whole group
+ * keeps a multiple selection in formation at an edge; a group larger than
+ * bounds keeps to its left (or near) edge. */
+static inline NSSize GWClampedGroupOffset(NSRect group, NSRect bounds, NSSize offset)
+{
+  NSRect moved = NSOffsetRect(group, offset.width, offset.height);
+  offset.width -= MAX(0, NSMaxX(moved) - NSMaxX(bounds));
+  moved.origin.x = NSMinX(group) + offset.width;
+  offset.width += MAX(0, NSMinX(bounds) - NSMinX(moved));
+  offset.height -= MAX(0, NSMaxY(moved) - NSMaxY(bounds));
+  moved.origin.y = NSMinY(group) + offset.height;
+  offset.height += MAX(0, NSMinY(bounds) - NSMinY(moved));
+  return offset;
+}
+
 /* What an item's picture is cached under besides kind and size: items
  * that look alike share a key. */
 static inline NSString *GWIconCacheToken(NSString *path, BOOL folder)
