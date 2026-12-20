@@ -4,6 +4,7 @@
  */
 
 #import "GWOperations.h"
+#import "GWLowDiskWarning.h"
 #import "GWOperationsProgress.h"
 #import "GWOperationsQuestion.h"
 #import "GWRequestServices.h"
@@ -704,6 +705,14 @@ static NSString *ProtocolState(GWOperationState state)
   return result;
 }
 
+- (void)warnIfStartupDiskIsLow
+{
+  NSString *text = [[GWLowDiskWarning sharedWarning] textForStartupDisk];
+  if (text != nil) {
+    [GWOperationsQuestion noteTitle:@"Low Disk Space" text:text];
+  }
+}
+
 - (BOOL)isIdle
 {
   /* An operation waiting for an answer is not running: whoever is asked
@@ -927,6 +936,7 @@ static BOOL ShowsProgress(GWOperationKind kind)
     [GWOperationsQuestion tellTitle:@"The operation can't be completed."
                                text:GWErrorSentence([error localizedDescription])];
   }
+  [self warnIfStartupDiskIsLow];
   void (^completion)(void) = [_completions objectForKey:operation];
   if (completion != nil) {
     [_completions removeObjectForKey:operation];

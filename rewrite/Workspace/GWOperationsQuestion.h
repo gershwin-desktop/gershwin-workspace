@@ -38,6 +38,11 @@
 /* An alert with one OK button (S-OPS-004 to S-OPS-007, S-OPS-113). */
 + (void)tellTitle:(NSString *)title text:(NSString *)text;
 
+/* The same panel as a notice that nothing waits for: it is not queued with
+ * the questions, holds up no operation and leaves the key window alone
+ * (S-DESK-049). */
++ (void)noteTitle:(NSString *)title text:(NSString *)text;
+
 /* YES while a panel is up or waiting to be shown. */
 + (BOOL)isAsking;
 

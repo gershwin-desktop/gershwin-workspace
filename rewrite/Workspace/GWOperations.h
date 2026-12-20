@@ -25,6 +25,9 @@
 @interface GWOperations : NSObject <GWOperationDelegate>
 
 + (instancetype)sharedOperations;
+/* Tells the user once each time the startup disk falls below 3 percent
+ * free (S-DESK-049); at launch and as every operation ends. */
+- (void)warnIfStartupDiskIsLow;
 
 @property (nonatomic, readonly, strong) GWOperationQueue *queue;
 @property (nonatomic, weak) id<GWOperationsHost> host;

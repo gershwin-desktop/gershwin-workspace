@@ -27,6 +27,8 @@ static NSArray *QuestionModes(void)
 @property (nonatomic, copy) NSArray *checkboxes;
 @property (nonatomic, copy) NSArray *states;
 @property (nonatomic, copy) void (^reply)(NSUInteger index, NSArray *checked);
+/* Shown beside the text; the application's icon when nil. */
+@property (nonatomic, strong) NSImage *picture;
 @end
 
 @implementation GWQuestion
@@ -41,6 +43,23 @@ static NSArray *QuestionModes(void)
 - (void)answer:(id)sender
 {
   [NSApp stopModalWithCode:[sender tag]];
+}
+@end
+
+/* Closes a notice, which no modal session waits for. */
+@interface GWNoticeTarget : NSObject
+@property (nonatomic, strong) NSPanel *panel;
+- (void)answer:(id)sender;
+@end
+
+/* The notices on screen, kept until their OK is pressed. */
+static NSMutableSet *Notices;
+
+@implementation GWNoticeTarget
+- (void)answer:(id)sender
+{
+  [_panel orderOut:nil];
+  [Notices removeObject:self];
 }
 @end
 
@@ -102,6 +121,28 @@ static BOOL Showing;
   [self askTitle:title text:text buttons:@[ @"OK" ] cancelIndex:0 reply:nil];
 }
 
++ (void)noteTitle:(NSString *)title text:(NSString *)text
+{
+  GWQuestion *notice = [[GWQuestion alloc] init];
+  notice.title = title;
+  notice.text = text;
+  notice.buttons = @[ @"OK" ];
+  notice.cancelIndex = 0;
+  /* A notice warns; the system's caution sign says so. */
+  notice.picture = [NSImage imageNamed:@"NSCaution"];
+  GWNoticeTarget *target = [[GWNoticeTarget alloc] init];
+  target.panel = [self panelFor:notice target:target checkboxes:[NSMutableArray array]];
+  if (Notices == nil) {
+    Notices = [NSMutableSet set];
+  }
+  [Notices addObject:target];
+  [target.panel center];
+  /* Above the windows opened after it, as an alert is, but the window
+   * the user works in stays key. */
+  [target.panel setLevel:NSModalPanelWindowLevel];
+  [target.panel orderFront:nil];
+}
+
 + (void)scheduleNext
 {
   if (Showing || [Pending count] == 0) {
@@ -140,7 +181,7 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
 }
 
 + (NSPanel *)panelFor:(GWQuestion *)question
-               target:(GWQuestionTarget *)target
+               target:(id)target
            checkboxes:(NSMutableArray *)boxes
 {
   NSFont *titleFont = [NSFont boldSystemFontOfSize:13];
@@ -176,7 +217,9 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
 
   NSImageView *icon = [[NSImageView alloc]
       initWithFrame:NSMakeRect(Margin, height - Margin - IconSide, IconSide, IconSide)];
-  [icon setImage:[NSApp applicationIconImage]];
+  [icon setImage:question.picture ?: [NSApp applicationIconImage]];
+  /* A smaller picture is brought up to the slot, as the application's is. */
+  [icon setImageScaling:NSImageScaleProportionallyUpOrDown];
   [icon setEditable:NO];
   [content addSubview:icon];
 

@@ -131,6 +131,7 @@ static void CreateStandardFolders(void)
   [GWShellServices startForOwner:self];
   /* Fills the Network folder (S-NET-002). */
   [self startNetworkBrowsing];
+  [[GWOperations sharedOperations] warnIfStartupDiskIsLow];
 
   if ([[[NSProcessInfo processInfo] arguments] containsObject:@"-d"]) {
     _server = [[GWTestProtocolServer alloc] initWithDelegate:self];
