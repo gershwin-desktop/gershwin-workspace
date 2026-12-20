@@ -19,9 +19,12 @@ extern NSString *const GWViewOptionsPanelPlacementKey;
 /* The column view options are one set for every folder, kept in the
  * defaults (S-PREF-303); every column view follows this notice. */
 extern NSString *const GWColumnViewOptionsDidChangeNotification;
-/* textSize (NSNumber), showsIcons, showsIconPreview, showsPreviewColumn
- * (BOOL) and sortKey (GWSortKey as NSNumber). */
+/* textSize, columnWidth (NSNumber), showsIcons, showsIconPreview,
+ * showsPreviewColumn (BOOL) and sortKey (GWSortKey as NSNumber). */
 NSDictionary *GWColumnViewOptions(void);
+/* Writes one option's own key (typed, S-VIEW-209) and announces it once;
+ * a value already stored writes and announces nothing. */
+void GWSetColumnViewDefault(NSString *key, id value);
 
 @interface GWViewOptionsPanel : NSPanel <NSWindowDelegate>
 + (instancetype)sharedPanel;

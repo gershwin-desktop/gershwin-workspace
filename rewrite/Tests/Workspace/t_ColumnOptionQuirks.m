@@ -50,7 +50,7 @@ int main(void)
     @"GWColumnViewShowIcons" : @NO,
     @"GWColumnViewShowPreviewColumn" : @YES,
     @"GWColumnViewShowIconPreview" : @NO,
-    @"GWColumnViewArrangeBy" : @"size"
+    @"GWColumnViewArrangeBy" : @"phys"
   });
   NSDictionary *set = GWColumnViewOptions();
   PASS(![[set objectForKey:@"showsIcons"] boolValue] &&
@@ -63,6 +63,54 @@ int main(void)
            [[GWColumnViewOptions() objectForKey:@"showsPreviewColumn"] boolValue],
        "one key set leaves the other options at their defaults")
   END_SET("Q-A-0207 column view options: one global set in defaults")
+
+  START_SET("Q-A-0208 S-VIEW-209 a setter writes only its own typed key, once, only on change")
+  SetArguments(@{});
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  [defaults removeObjectForKey:@"GWColumnViewTextSize"];
+  [defaults removeObjectForKey:@"GWColumnViewShowIcons"];
+  __block int notices = 0;
+  id token = [[NSNotificationCenter defaultCenter]
+      addObserverForName:GWColumnViewOptionsDidChangeNotification
+                  object:nil
+                   queue:nil
+              usingBlock:^(NSNotification *note) {
+                notices++;
+              }];
+  GWSetColumnViewDefault(@"GWColumnViewTextSize", @14);
+  PASS(notices == 1 && [[defaults objectForKey:@"GWColumnViewTextSize"] isEqual:@14],
+       "a change is written typed and announced once")
+  PASS([defaults objectForKey:@"GWColumnViewShowIcons"] == nil, "no other key is written")
+  GWSetColumnViewDefault(@"GWColumnViewTextSize", @14);
+  PASS(notices == 1, "the same value again announces nothing")
+  [defaults removeObjectForKey:@"GWColumnViewTextSize"];
+  [[NSNotificationCenter defaultCenter] removeObserver:token];
+  END_SET("Q-A-0208 S-VIEW-209 a setter writes only its own typed key, once, only on change")
+
+  START_SET("S-VIEW-209 S-VIEW-211 column width and Arrange By codes")
+  SetArguments(@{});
+  PASS([[GWColumnViewOptions() objectForKey:@"columnWidth"] doubleValue] == 205,
+       "columns are 205 wide when never set")
+  SetArguments(@{ @"GWColumnViewWidth" : @260 });
+  PASS([[GWColumnViewOptions() objectForKey:@"columnWidth"] doubleValue] == 260,
+       "the width is read from its own key")
+  NSDictionary *codes = @{
+    @"dnam" : @(GWSortByName),
+    @"modd" : @(GWSortByDateModified),
+    @"ascd" : @(GWSortByDateCreated),
+    @"phys" : @(GWSortBySize),
+    @"kipl" : @(GWSortByKind),
+    @"labl" : @(GWSortByLabel)
+  };
+  for (NSString *code in codes) {
+    SetArguments(@{ @"GWColumnViewArrangeBy" : code });
+    PASS([[GWColumnViewOptions() objectForKey:@"sortKey"] isEqual:[codes objectForKey:code]],
+         "%s arranges as its sort key", [code UTF8String])
+  }
+  SetArguments(@{ @"GWColumnViewArrangeBy" : @"none" });
+  PASS([[GWColumnViewOptions() objectForKey:@"sortKey"] integerValue] == GWSortByName,
+       "none falls back to name order")
+  END_SET("S-VIEW-209 S-VIEW-211 column width and Arrange By codes")
 
   SetArguments(@{});
   [pool release];

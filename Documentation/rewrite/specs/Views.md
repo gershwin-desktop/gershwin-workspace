@@ -747,8 +747,9 @@ global, not per folder (E30).
   column, arrange by, column width.  Each setter writes only its own key,
   so a default can still change later.  A change applies to every column
   view at once and is announced once; a change made in the defaults from
-  outside is taken over.  Cards: Q-A-0208, Q-A-0210, Q-C-0243.  Test:
-  missing in Contract (white-box in `Tests/FSNodeBrowser`).
+  outside is taken over (each viewer compares the options it applied).
+  `GWSetColumnViewDefault` writes only a changed value.  Cards: Q-A-0208,
+  Q-A-0210, Q-C-0243.  Test: unit `rewrite/Tests/Workspace/t_ColumnOptionQuirks.m`.
 - **S-VIEW-210** Text size is 10 to 16, default 12; icons, icon preview and
   the preview column are on by default; columns are 205 wide; arranged by
   name (E30).  Cards: Q-A-0209.  Test: unit `rewrite/Tests/Workspace/t_ColumnOptionQuirks.m` and `rewrite/Tests/Workspace/t_ListColumnLayout.m`.
@@ -756,8 +757,9 @@ global, not per folder (E30).
   `ascd` (date created), `phys` (size), `kipl` (kind), `labl` (label); "none"
   (the folder's own order) exists only in Workspace.  In column view, size
   puts folders first and the largest first, as in every other view
-  (S-VIEW-017), although Finder puts the smallest first (E31).  Cards: none.
-  Test: missing.
+  (S-VIEW-017), although Finder puts the smallest first (E31).  The column
+  width has its own key (`GWColumnViewWidth`, 205).  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ColumnOptionQuirks.m`
+  (codes); size order in `rewrite/Tests/Core/t_FolderModel.m`.
 - **S-VIEW-212** Column view icon preview off draws type icons, as in
   S-VIEW-009; Finder greys the option out while icons are off.  Cards: none.
   Test: missing.

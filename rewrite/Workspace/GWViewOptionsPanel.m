@@ -16,6 +16,7 @@ static NSString *const ColumnShowIconsKey = @"GWColumnViewShowIcons";
 static NSString *const ColumnShowIconPreviewKey = @"GWColumnViewShowIconPreview";
 static NSString *const ColumnArrangeByKey = @"GWColumnViewArrangeBy";
 static NSString *const ColumnShowPreviewKey = @"GWColumnViewShowPreviewColumn";
+static NSString *const ColumnWidthKey = @"GWColumnViewWidth";
 
 /* Applied 0.4 s after the last change, so a slider drag writes once. */
 static const NSTimeInterval WriteDelay = 0.4;
@@ -59,14 +60,28 @@ static NSArray *Column(NSArray *pairs, NSUInteger index)
   return values;
 }
 
+/* The column view stores its arrangement as a four-character code; "none"
+ * is the only value that has no code (S-VIEW-211). */
+static NSDictionary *ArrangementCodes(void)
+{
+  return @{
+    @"name" : @"dnam",
+    @"dateModified" : @"modd",
+    @"dateCreated" : @"ascd",
+    @"size" : @"phys",
+    @"kind" : @"kipl",
+    @"label" : @"labl"
+  };
+}
+
 static NSNumber *SortKeyOfArrangement(NSString *arrangement)
 {
   NSDictionary *keys = @{
-    @"kind" : @(GWSortByKind),
-    @"dateModified" : @(GWSortByDateModified),
-    @"dateCreated" : @(GWSortByDateCreated),
-    @"size" : @(GWSortBySize),
-    @"label" : @(GWSortByLabel)
+    @"kipl" : @(GWSortByKind),
+    @"modd" : @(GWSortByDateModified),
+    @"ascd" : @(GWSortByDateCreated),
+    @"phys" : @(GWSortBySize),
+    @"labl" : @(GWSortByLabel)
   };
   return [keys objectForKey:arrangement ?: @""] ?: @(GWSortByName);
 }
@@ -84,8 +99,21 @@ NSDictionary *GWColumnViewOptions(void)
     @"showsIcons" : DefaultValue(ColumnShowIconsKey, @YES),
     @"showsIconPreview" : DefaultValue(ColumnShowIconPreviewKey, @YES),
     @"showsPreviewColumn" : DefaultValue(ColumnShowPreviewKey, @YES),
+    @"columnWidth" : DefaultValue(ColumnWidthKey, @205),
     @"sortKey" : SortKeyOfArrangement(DefaultValue(ColumnArrangeByKey, @"none"))
   };
+}
+
+void GWSetColumnViewDefault(NSString *key, id value)
+{
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  if ([[defaults objectForKey:key] isEqual:value]) {
+    return;
+  }
+  [defaults setObject:value forKey:key];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWColumnViewOptionsDidChangeNotification
+                    object:nil];
 }
 
 /* Laid out top down. */
@@ -581,7 +609,9 @@ NSDictionary *GWColumnViewOptions(void)
     /* No effect while icons are off (S-PREF-303). */
     [[self control:@"iconPreview"] setEnabled:[[options objectForKey:@"showsIcons"] boolValue]];
     [self setState:[[options objectForKey:@"showsPreviewColumn"] boolValue] of:@"previewColumn"];
-    [self selectArrangement:DefaultValue(ColumnArrangeByKey, @"none") grid:NO];
+    NSString *code = DefaultValue(ColumnArrangeByKey, @"none");
+    [self selectArrangement:[[ArrangementCodes() allKeysForObject:code] firstObject] ?: code
+                       grid:NO];
   }
   else {
     [self selectTextSize:[[self list:@"textSize"] doubleValue]];
@@ -643,10 +673,7 @@ NSDictionary *GWColumnViewOptions(void)
 
 - (void)setColumnDefault:(id)value forKey:(NSString *)key
 {
-  [[NSUserDefaults standardUserDefaults] setObject:value forKey:key];
-  [[NSNotificationCenter defaultCenter]
-      postNotificationName:GWColumnViewOptionsDidChangeNotification
-                    object:nil];
+  GWSetColumnViewDefault(key, value);
   [self syncControls];
 }
 
@@ -790,7 +817,8 @@ NSDictionary *GWColumnViewOptions(void)
 - (void)columnArrangeChanged:(NSPopUpButton *)sender
 {
   NSArray *values = Column(Arrangements(NO), 0);
-  [self setColumnDefault:[values objectAtIndex:(NSUInteger)MAX(0, [sender indexOfSelectedItem])]
+  NSString *arrangement = [values objectAtIndex:(NSUInteger)MAX(0, [sender indexOfSelectedItem])];
+  [self setColumnDefault:[ArrangementCodes() objectForKey:arrangement] ?: arrangement
                   forKey:ColumnArrangeByKey];
 }
 

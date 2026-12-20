@@ -68,6 +68,7 @@ static BOOL GlobalFlag(NSString *key)
   GWIconLayout *_iconLayout;
   GWListLayout *_listLayout;
   GWColumnLayout *_columnLayout;
+  NSDictionary *_appliedColumnOptions;
   NSScrollView *_scroll;
   GWToolbarView *_toolbar;
   GWPathBar *_pathBar;
@@ -159,6 +160,10 @@ static BOOL GlobalFlag(NSString *key)
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(columnOptionsChanged:)
                                                name:GWColumnViewOptionsDidChangeNotification
+                                             object:nil];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(columnOptionsChanged:)
+                                               name:NSUserDefaultsDidChangeNotification
                                              object:nil];
   _pollTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
                                                 target:self
@@ -880,14 +885,22 @@ static BOOL GlobalFlag(NSString *key)
 - (void)applyColumnOptions
 {
   NSDictionary *options = GWColumnViewOptions();
+  _appliedColumnOptions = options;
   _columnLayout.textSize = [[options objectForKey:@"textSize"] doubleValue];
+  _columnLayout.columnWidth = [[options objectForKey:@"columnWidth"] doubleValue];
   _columnLayout.showsIcons = [[options objectForKey:@"showsIcons"] boolValue];
   _columnLayout.showsPreviewColumn = [[options objectForKey:@"showsPreviewColumn"] boolValue];
   _columnLayout.sortKey = [[options objectForKey:@"sortKey"] integerValue];
 }
 
+/* Also follows a change made in the defaults from outside; the setter's own
+ * notice and the defaults notice together apply once. */
 - (void)columnOptionsChanged:(NSNotification *)note
 {
+  NSDictionary *options = GWColumnViewOptions();
+  if ([options isEqualToDictionary:_appliedColumnOptions]) {
+    return;
+  }
   [self applyColumnOptions];
   if ([self layout] == (id<GWLayoutView>)_columnLayout) {
     [_columnLayout reloadItems];
