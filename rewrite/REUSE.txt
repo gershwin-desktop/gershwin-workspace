@@ -13,7 +13,10 @@ CloudContextMenu/CloudSignIn.m
 DBKit/DBKDaemon.h
 DBKit/DBKIndexingDefaults.h
 DBKit/DBKIndexingDefaults.m
+DSStore/DSBuddyAllocator.h
+DSStore/DSBuddyAllocator.m
 DSStore/DSStore.h
+DSStore/DSStore.m
 DSStore/DSStoreCodecs.h
 DSStore/DSStoreCodecs.m
 DSStore/DSStoreEntry.h
@@ -286,5 +289,5 @@ Workspace/Workspace+WTP.h
 #     writes alias records;
 #   rewrite/Tests/Core/Interop/Reference: DSStore.{h,m}, DSBuddyAllocator.{h,m},
 #     DSStoreEntry.{h,m}, SimpleColor.{h,m}, the tests' reference engine; the
-#     copies of DSStore.m and DSBuddyAllocator.* carry the ds_store MIT notice
-#     that reuse-holds.tsv asks for, the originals still lack it.
+#     originals carry the ds_store MIT notice and the review fixes since
+#     7b23957f, so they are listed above.
