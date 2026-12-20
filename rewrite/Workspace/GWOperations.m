@@ -707,7 +707,7 @@ static NSString *ProtocolState(GWOperationState state)
 
 - (void)warnIfStartupDiskIsLow
 {
-  NSString *text = [[GWLowDiskWarning sharedWarning] textForStartupDisk];
+  NSString *text = GWStartupDiskLowText();
   if (text != nil) {
     [GWOperationsQuestion noteTitle:@"Low Disk Space" text:text];
   }
@@ -936,7 +936,6 @@ static BOOL ShowsProgress(GWOperationKind kind)
     [GWOperationsQuestion tellTitle:@"The operation can't be completed."
                                text:GWErrorSentence([error localizedDescription])];
   }
-  [self warnIfStartupDiskIsLow];
   void (^completion)(void) = [_completions objectForKey:operation];
   if (completion != nil) {
     [_completions removeObjectForKey:operation];

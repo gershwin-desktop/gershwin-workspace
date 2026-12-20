@@ -18,39 +18,10 @@ NSString *GWLowDiskText(unsigned long long size, unsigned long long free)
                                     free / (1024 * 1024)];
 }
 
-@implementation GWLowDiskWarning {
-  BOOL _warned;
-}
-
-+ (instancetype)sharedWarning
-{
-  static GWLowDiskWarning *shared;
-  if (shared == nil) {
-    shared = [[self alloc] init];
-  }
-  return shared;
-}
-
-- (NSString *)textForSize:(unsigned long long)size free:(unsigned long long)free
-{
-  NSString *text = GWLowDiskText(size, free);
-  if (text == nil) {
-    _warned = NO;
-    return nil;
-  }
-  if (_warned) {
-    return nil;
-  }
-  _warned = YES;
-  return text;
-}
-
-- (NSString *)textForStartupDisk
+NSString *GWStartupDiskLowText(void)
 {
   NSDictionary *disk = [[NSFileManager defaultManager] attributesOfFileSystemForPath:@"/"
                                                                                error:NULL];
-  return [self textForSize:[[disk objectForKey:NSFileSystemSize] unsignedLongLongValue]
-                      free:[[disk objectForKey:NSFileSystemFreeSize] unsignedLongLongValue]];
+  return GWLowDiskText([[disk objectForKey:NSFileSystemSize] unsignedLongLongValue],
+                       [[disk objectForKey:NSFileSystemFreeSize] unsignedLongLongValue]);
 }
-
-@end

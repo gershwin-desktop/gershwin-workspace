@@ -46,6 +46,18 @@ static NSArray *QuestionModes(void)
 }
 @end
 
+/* A notice's panel: pressed with the pointer, never key, so the window the
+ * user types in keeps the keyboard (S-DESK-049). */
+@interface GWNoticePanel : NSPanel
+@end
+
+@implementation GWNoticePanel
+- (BOOL)canBecomeKeyWindow
+{
+  return NO;
+}
+@end
+
 /* Closes a notice, which no modal session waits for. */
 @interface GWNoticeTarget : NSObject
 @property (nonatomic, strong) NSPanel *panel;
@@ -131,14 +143,16 @@ static BOOL Showing;
   /* A notice warns; the system's caution sign says so. */
   notice.picture = [NSImage imageNamed:@"NSCaution"];
   GWNoticeTarget *target = [[GWNoticeTarget alloc] init];
-  target.panel = [self panelFor:notice target:target checkboxes:[NSMutableArray array]];
+  target.panel = [self panelOfClass:[GWNoticePanel class]
+                                for:notice
+                             target:target
+                         checkboxes:[NSMutableArray array]];
   if (Notices == nil) {
     Notices = [NSMutableSet set];
   }
   [Notices addObject:target];
   [target.panel center];
-  /* Above the windows opened after it, as an alert is, but the window
-   * the user works in stays key. */
+  /* Above the windows opened after it, as an alert is. */
   [target.panel setLevel:NSModalPanelWindowLevel];
   [target.panel orderFront:nil];
 }
@@ -184,6 +198,14 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
                target:(id)target
            checkboxes:(NSMutableArray *)boxes
 {
+  return [self panelOfClass:[NSPanel class] for:question target:target checkboxes:boxes];
+}
+
++ (NSPanel *)panelOfClass:(Class)panelClass
+                      for:(GWQuestion *)question
+                   target:(id)target
+               checkboxes:(NSMutableArray *)boxes
+{
   NSFont *titleFont = [NSFont boldSystemFontOfSize:13];
   NSFont *textFont = [NSFont systemFontOfSize:11];
   NSFont *buttonFont = [NSFont systemFontOfSize:12];
@@ -207,7 +229,7 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
                       (checkHeight > 0 ? 10 + checkHeight : 0);
   CGFloat height = Margin + MAX(IconSide, textBlock) + 20 + ButtonHeight + Margin;
 
-  NSPanel *panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
+  NSPanel *panel = [[panelClass alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
                                               styleMask:NSTitledWindowMask
                                                 backing:NSBackingStoreBuffered
                                                   defer:NO];

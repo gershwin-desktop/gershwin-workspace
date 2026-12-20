@@ -352,11 +352,10 @@ Dock and the menu bar.
   "Low Disk Space" says "The startup disk has less than 3% free space." and
   "Only 2.3% (5881 MB) available." with the share to one decimal and the
   megabytes (1024 x 1024 bytes) left, under the system's caution sign, with
-  one OK button.  It is looked for at launch and as every file operation
-  ends, and comes once each time the free space falls below the mark.  It
-  floats above the windows like an alert but holds up nothing: no
-  operation, question or window waits for it, and the key window stays
-  key.  Cards: none (seen in the old application's A/B shots).  Test: unit
+  one OK button, at launch.  It floats above the windows like an alert but
+  holds up nothing: no operation, question or window waits for it, and it
+  never becomes the key window, so typing and menu commands keep going to
+  the window the user works in.  Cards: none (seen in the old application's A/B shots).  Test: unit
   `rewrite/Tests/Workspace/t_LowDiskWarning.m`.
 
 ### 1.9 Refresh and settings notices

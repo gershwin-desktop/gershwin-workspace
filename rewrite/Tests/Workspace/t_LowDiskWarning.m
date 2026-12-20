@@ -3,8 +3,8 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* The warning about a nearly full startup disk (S-DESK-049): its wording
- * and that it comes once each time the free space falls below the mark. */
+/* The warning about a nearly full startup disk (S-DESK-049): when it
+ * comes and its wording. */
 
 #include "GWLowDiskWarning.m"
 #import "Testing.h"
@@ -22,11 +22,6 @@ int main(void)
   PASS(GWLowDiskText(size, size / 10) == nil, "a disk with room left gets no warning");
   PASS(GWLowDiskText(0, 0) == nil, "nor does a disk that reports no size");
 
-  GWLowDiskWarning *warning = [[[GWLowDiskWarning alloc] init] autorelease];
-  PASS([warning textForSize:size free:free] != nil, "the first look at a full disk warns");
-  PASS([warning textForSize:size free:free] == nil, "the next looks stay quiet");
-  PASS([warning textForSize:size free:size / 10] == nil, "space freed: quiet");
-  PASS([warning textForSize:size free:free] != nil, "full again: it warns again");
   END_SET("S-DESK-049 low disk space")
 
   [pool release];

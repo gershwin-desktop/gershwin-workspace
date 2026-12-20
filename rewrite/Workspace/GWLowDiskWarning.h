@@ -11,15 +11,5 @@
  * when at least 3 percent is free. */
 NSString *GWLowDiskText(unsigned long long size, unsigned long long free);
 
-@interface GWLowDiskWarning : NSObject
-
-+ (instancetype)sharedWarning;
-
-/* The text to show now, or nil: a warning comes once each time the free
- * space falls below the mark. */
-- (NSString *)textForSize:(unsigned long long)size free:(unsigned long long)free;
-
 /* The same for the startup disk as it is now. */
-- (NSString *)textForStartupDisk;
-
-@end
+NSString *GWStartupDiskLowText(void);
