@@ -407,7 +407,7 @@ int main(void)
     PASS(![volumes canRenameVolume:Named(list, @"/mnt/nfs")] &&
              ![volumes canRenameVolume:Named(list, @"/media/ada/Image")],
          "a share or an image cannot");
-    PASS(GWLabelLengthLimit(@"vfat") == 11 && GWLabelLengthLimit(@"exfat") == 15 &&
+    PASS(GWLabelLengthLimit(@"vfat") == 11 && GWLabelLengthLimit(@"exfat") == 11 &&
              GWLabelLengthLimit(@"ext4") == 16 && GWLabelLengthLimit(@"iso9660") == 0,
          "label limits per file system");
     [commands removeAllObjects];

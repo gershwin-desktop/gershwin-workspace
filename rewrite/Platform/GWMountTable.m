@@ -404,7 +404,7 @@ NSUInteger GWLabelLengthLimit(NSString *type)
       @"vfat" : @11,
       @"msdos" : @11,
       @"msdosfs" : @11,
-      @"exfat" : @15,
+      @"exfat" : @11,
       @"ext2" : @16,
       @"ext3" : @16,
       @"ext4" : @16,
