@@ -23,11 +23,14 @@ extern BOOL ShimIsApplicationPath(NSString *path);
 extern BOOL ShimIsPlainFolder(NSString *path);
 extern NSMutableArray *GWStubTrashed(void);
 
-/* Defaults that live in memory only, so a test never touches the user's. */
+/* Defaults that live in memory only, so a test never touches the user's.
+ * What the test has not set is read from the global domain, as it would
+ * be: the menu font comes from there. */
 @interface MemoryDefaults : NSUserDefaults {
   NSMutableDictionary *_store;
 }
 @property (nonatomic, readonly) NSMutableDictionary *store;
+@property (nonatomic, retain) NSDictionary *global;
 @end
 
 @implementation MemoryDefaults
@@ -40,7 +43,8 @@ extern NSMutableArray *GWStubTrashed(void);
 }
 - (id)objectForKey:(NSString *)key
 {
-  return [self.store objectForKey:key];
+  id value = [self.store objectForKey:key];
+  return value != nil ? value : [self.global objectForKey:key];
 }
 - (void)setObject:(id)value forKey:(NSString *)key
 {
@@ -98,6 +102,7 @@ static id MemoryStandardDefaults(id self, SEL _cmd)
 static void UseMemoryDefaults(void)
 {
   Memory = [[MemoryDefaults alloc] init];
+  Memory.global = [[NSUserDefaults standardUserDefaults] persistentDomainForName:NSGlobalDomain];
   Method method = class_getClassMethod([NSUserDefaults class], @selector(standardUserDefaults));
   method_setImplementation(method, (IMP)MemoryStandardDefaults);
 }
