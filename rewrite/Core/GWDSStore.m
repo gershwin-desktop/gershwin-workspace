@@ -442,8 +442,9 @@ static NSData *BlockAt(NSData *file, uint32_t address)
     blob = [NSMutableData dataWithLength:8];
     [blob appendBytes:tail length:8];
   }
-  PutWord(blob, 0, (uint32_t)(int32_t)lround(point.x));
-  PutWord(blob, 4, (uint32_t)(int32_t)lround(point.y));
+  /* Whole points, truncated toward zero (S-VIEW-064). */
+  PutWord(blob, 0, (uint32_t)(int32_t)point.x);
+  PutWord(blob, 4, (uint32_t)(int32_t)point.y);
   NSMutableData *value = [NSMutableData data];
   AppendWord(value, (uint32_t)[blob length]);
   [value appendData:blob];
