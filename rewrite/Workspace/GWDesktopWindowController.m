@@ -420,14 +420,9 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)applyStoredPlaces:(NSDictionary *)stored
 {
-  NSMutableDictionary *places = [NSMutableDictionary dictionary];
-  for (NSString *name in stored) {
-    NSPoint p = [[stored objectForKey:name] pointValue];
-    /* (0, 0) and (-1, -1) mean "none" (S-DESK-021). */
-    if (!(p.x <= 0 && p.y <= 0)) {
-      [places setObject:[stored objectForKey:name] forKey:name];
-    }
-  }
+  /* (0, 0) and (-1, -1), which mean "none" (S-DESK-021), lie outside the
+   * usable area and so take grid places like any unreachable one (S-VIEW-033). */
+  NSMutableDictionary *places = [stored mutableCopy] ?: [NSMutableDictionary dictionary];
   [places addEntriesFromDictionary:_diskPlaces];
   _layout.storedPlaces = places;
 }
