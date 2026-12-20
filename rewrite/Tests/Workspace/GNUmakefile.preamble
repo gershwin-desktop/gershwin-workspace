@@ -247,3 +247,8 @@ t_DragPicture_OBJC_FILES += ../../Workspace/GWDragPicture.m \
   ../../Workspace/GWInteractionRules.m
 ../../Workspace/GWDragPicture.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWInteractionRules.m_FILE_FLAGS += -fobjc-arc
+
+# (S-SRCH-231) The search controller is built in as it is, with ARC like the
+# application; the test stands in for the saving of a search.
+t_SearchSnapshot_OBJC_FILES += ../../Workspace/GWSearchController.m Support/ChangeNotice.m
+Support/ChangeNotice.m_FILE_FLAGS += -fobjc-arc

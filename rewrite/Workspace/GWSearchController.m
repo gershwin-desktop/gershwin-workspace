@@ -122,6 +122,10 @@ static NSString *Quoted(NSString *text)
        ]) {
     [center addObserver:self selector:@selector(queryChanged:) name:name object:_query];
   }
+  [center addObserver:self
+             selector:@selector(fileSystemChanged:)
+                 name:GWFileSystemDidChangeNotification
+               object:nil];
   _active = YES;
   [self buildBar];
   [self updateTitle];
@@ -667,6 +671,40 @@ static NSString *Quoted(NSString *text)
       [_items addObject:item];
     }
   }
+  _resultItems = [_items copy];
+  [self updateState];
+  [_host searchDidChange];
+}
+
+/* Results are a snapshot: a file the user deleted, moved or renamed
+ * leaves the list on the change notice of the operation, without a new
+ * search (S-SRCH-231).  Only results at or below the paths the operation
+ * named are looked at again. */
+- (void)fileSystemChanged:(NSNotification *)note
+{
+  NSString *source = [[note userInfo] objectForKey:GWFileSystemSourceKey];
+  NSMutableSet *touched = [NSMutableSet set];
+  for (NSString *name in [[note userInfo] objectForKey:GWFileSystemOrigFilesKey]) {
+    [touched addObject:[source stringByAppendingPathComponent:name]];
+  }
+  NSFileManager *files = [NSFileManager defaultManager];
+  NSMutableArray *kept = [NSMutableArray array];
+  for (GWItem *item in _items) {
+    BOOL gone = NO;
+    for (NSString *path = item.path; [path length] > 1 && !gone;
+         path = [path stringByDeletingLastPathComponent]) {
+      /* Attributes of the link itself, so a dangling link stays. */
+      gone = [touched containsObject:path] &&
+             [files attributesOfItemAtPath:item.path error:NULL] == nil;
+    }
+    if (!gone) {
+      [kept addObject:item];
+    }
+  }
+  if ([kept count] == [_items count]) {
+    return;
+  }
+  _items = kept;
   _resultItems = [_items copy];
   [self updateState];
   [_host searchDidChange];

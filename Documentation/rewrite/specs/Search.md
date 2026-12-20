@@ -281,9 +281,10 @@ back end only is marked in the table.
   one day.  Cards: Q-C-0176.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
 - **S-SRCH-231** Results are a snapshot.  The search does not watch the
   disk for new matches.  Files that the user moves, renames or deletes
-  afterwards leave the list when the window next reloads (on any file system
-  event for the searched folders) and the count follows; nothing else changes
-  the list.  Cards: Q-C-0064.  Test: missing.
+  afterwards leave the list on the next file system change notice
+  (GWFileSystemDidChangeNotification, S-OPS-601), without a new search, and
+  the count follows; nothing else changes the list.  Cards: Q-C-0064.  Test:
+  `rewrite/Tests/Workspace/t_SearchSnapshot.m`.
 - **S-SRCH-232** Files created or changed while the walk is still running are
   reported if the walker reaches them after the change; no promise is made
   for files already passed.  Cards: none.  Test: unit `rewrite/Tests/Core/t_SearchRules.m`.
