@@ -354,9 +354,20 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
     text = [self showWindowTitled:title];
   }
   [text setString:result ?: @""];
-  /* The tree's count may have changed with the command (S-EXT-106). */
-  [_counts removeObjectForKey:root];
+  /* The tree's count may have changed with the command (S-EXT-106); the old
+   * number stays on the badge until the recount returns (Q-A-0051). */
+  [self markCountStaleInTree:root];
   [_host extensionBadgesDidChange];
+}
+
+/* The next drawing of the tree's icons counts again, showing the old number
+ * meanwhile instead of a blank badge. */
+- (void)markCountStaleInTree:(NSString *)root
+{
+  NSArray *entry = [_counts objectForKey:root];
+  if (entry != nil) {
+    [_counts setObject:@[ [entry objectAtIndex:0], [NSDate distantPast] ] forKey:root];
+  }
 }
 
 /* A plain window with the output in a fixed-width font. */
@@ -554,10 +565,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   BOOL counting = [_counting containsObject:root];
   for (NSString *folder in folders) {
     if (GWGitChangeAffectsCount(root, folder, counting, since)) {
-      /* Stale now: the next drawing of the icon reads it again. */
-      if (entry != nil) {
-        [_counts setObject:@[ [entry objectAtIndex:0], [NSDate distantPast] ] forKey:root];
-      }
+      [self markCountStaleInTree:root];
       [_host extensionBadgesDidChange];
       return;
     }
