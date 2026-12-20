@@ -246,14 +246,11 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
   _finderInfoLoaded = YES;
   /* Reading metadata makes the item one the model compares on reload. */
   [self loadAttributes];
-  /* Through the one attribute reader, so every system that keeps extended
-   * attributes shows labels, flags and alias badges. */
-  NSData *data = GWReadExtendedAttribute(_path, GWFinderInfoName);
-  if ([data length] < 32 && _kind != GWItemKindSymbolicLink) {
-    /* Where attributes are refused the same bytes live in the "._"
-     * sidecar (S-ALIAS-002), so aliases and labels show there too. */
-    data = GWReadFinderInfo(_path);
-  }
+  /* The attribute, or where attributes are refused the "._" sidecar
+   * (S-ALIAS-002), so labels and alias badges show everywhere; read once,
+   * as most items have neither.  A link has no sidecar of its own. */
+  NSData *data = _kind == GWItemKindSymbolicLink ? GWReadExtendedAttribute(_path, GWFinderInfoName)
+                                                 : GWReadFinderInfo(_path);
   if ([data length] >= 10) {
     unsigned flags = GWFinderFlagsOf(data);
     _label = (GWLabel)((flags & GWFinderFlagLabelMask) >> 1);
