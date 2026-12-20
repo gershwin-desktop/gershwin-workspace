@@ -44,10 +44,13 @@ int main(void)
          "a new file has no birth time or a plausible one");
     NSString *stamped = [folder stringByAppendingPathComponent:@"old.txt"];
     WriteFile(folder, @"old.txt", 10);
-    struct timeval times[2] = { { 1000000000, 0 }, { 1000000000, 0 } };
+    /* A later time: on the BSDs a modification time before the birth time
+     * moves the birth time back with it, by design of the file system. */
+    struct timeval times[2] = { { (time_t)time(NULL) + 86400, 0 },
+                                { (time_t)time(NULL) + 86400, 0 } };
     utimes([stamped fileSystemRepresentation], times);
     GWItemInfo *old = [GWItemInfo infoForPath:stamped];
-    PASS(old.creationDate == nil || [old.creationDate timeIntervalSinceNow] > -86400.0 * 365,
+    PASS(old.creationDate == nil || fabs([old.creationDate timeIntervalSinceNow]) < 120,
          "setting the modification time does not move the birth time");
     END_SET("Q-A-0073 birth time only where recorded")
 

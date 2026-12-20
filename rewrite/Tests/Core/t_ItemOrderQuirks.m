@@ -11,10 +11,10 @@
 #import "GWFolderViewState.h"
 #import "GWItemInfo.h"
 #import "GWSort.h"
+#import "GWExtendedAttributes.h"
 #import "Testing.h"
 #import <Foundation/Foundation.h>
 #include <sys/stat.h>
-#include <sys/xattr.h>
 #include <utime.h>
 
 /* Defaults that live in memory only, so the view state never writes to the
@@ -133,8 +133,9 @@ int main(void)
     /* FinderInfo flags are the big-endian word at byte 8; 0x1000 locks the name. */
     unsigned char raw[32] = { 0 };
     raw[8] = 0x10;
-    int wrote = setxattr([[folder stringByAppendingPathComponent:@"fixed.txt"] fileSystemRepresentation],
-                         "user.com.apple.FinderInfo", raw, sizeof(raw), 0);
+    NSString *fixedPath = [folder stringByAppendingPathComponent:@"fixed.txt"];
+    int wrote = GWXattrSet([fixedPath fileSystemRepresentation], "user.com.apple.FinderInfo", raw,
+                           sizeof(raw));
     if (wrote != 0) {
       SKIP("this file system keeps no extended attributes")
     }
