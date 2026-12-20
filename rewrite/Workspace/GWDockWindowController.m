@@ -9,6 +9,7 @@
 #import "GWDockAppControl.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
+#import "GWDockAdoption.h"
 #import "GWDockWindowMatch.h" /* (T-035) */
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
@@ -262,6 +263,9 @@ static BOOL IsPlainFolder(NSString *path)
   BOOL _pressOnStack;
   /* Minimized windows shown live (S-DOCK-060, S-DOCK-061). */
   GWLiveMiniatures *_miniatures;
+  /* S-PLAT-504, S-PLAT-505: the start-up scans and which one is current. */
+  GWScanSchedule *_adoptionSchedule;
+  NSUInteger _adoptionScan;
   BOOL _liveMiniatures;
   NSUInteger _miniatureLimit;
   /* The name label and the tile it is for (S-DOCK-056). */
@@ -676,6 +680,11 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)applicationDidLaunch:(NSNotification *)note
 {
   NSDictionary *info = [note userInfo];
+  GWDockTile *known = [self applicationTileFor:[info objectForKey:@"NSApplicationName"]
+                                          path:[info objectForKey:@"NSApplicationPath"]];
+  if (known != nil && GWLaunchNoticeIsRedundant(known.pid)) {
+    return;
+  }
   [self noteLaunchOf:[info objectForKey:@"NSApplicationName"]
                 path:[info objectForKey:@"NSApplicationPath"]
                  pid:[[info objectForKey:@"NSApplicationProcessIdentifier"] intValue]];
@@ -733,6 +742,58 @@ static BOOL IsPlainFolder(NSString *path)
     [self noteLaunchOf:[info objectForKey:@"NSApplicationName"]
                   path:[info objectForKey:@"NSApplicationPath"]
                    pid:[[info objectForKey:@"NSApplicationProcessIdentifier"] intValue]];
+  }
+  /* X11 programs announce nothing: their windows are scanned, again along
+   * the back-off while applications are still starting (S-PLAT-504). */
+  _adoptionSchedule = [[GWScanSchedule alloc] initWithFirstDelay:0.5];
+  [self scanForRunningApplications];
+}
+
+/* The windows are read on a connection of the worker's own and applied on
+ * the main thread; the next scan is asked for only once this one has been
+ * applied, so one worker runs at a time. */
+- (void)scanForRunningApplications
+{
+  [NSThread detachNewThreadSelector:@selector(readClientWindows:)
+                           toTarget:self
+                         withObject:@(++_adoptionScan)];
+}
+
+- (void)readClientWindows:(NSNumber *)scan
+{
+  @autoreleasepool {
+    GWWindowServer *server = [[GWWindowServer alloc] initWithDisplayName:nil];
+    NSArray *adoptions = GWAdoptionsForWindows([server clientWindowsForTaskbar:YES],
+                                               GWInstalledApplicationPaths());
+    [server close];
+    [self performSelectorOnMainThread:@selector(applyAdoptions:)
+                           withObject:@[ scan, adoptions ]
+                        waitUntilDone:NO];
+  }
+}
+
+- (void)applyAdoptions:(NSArray *)result
+{
+  NSMutableDictionary *known = [NSMutableDictionary dictionary];
+  for (GWDockTile *tile in _tiles) {
+    if (tile.kind == GWDockTileApplication && tile.pid > 0 && tile.path != nil) {
+      [known setObject:@(tile.pid) forKey:tile.path];
+    }
+  }
+  NSArray *wanted = GWAdoptionsToApply([result objectAtIndex:1],
+                                       [[result objectAtIndex:0] unsignedIntegerValue],
+                                       _adoptionScan, known);
+  for (NSDictionary *adoption in wanted) {
+    [self noteLaunchOf:nil
+                  path:[adoption objectForKey:@"path"]
+                   pid:[[adoption objectForKey:@"pid"] intValue]];
+  }
+  if ([[result objectAtIndex:0] unsignedIntegerValue] != _adoptionScan) {
+    return;
+  }
+  NSTimeInterval delay = [_adoptionSchedule nextDelay];
+  if (delay >= 0) {
+    [self performSelector:@selector(scanForRunningApplications) withObject:nil afterDelay:delay];
   }
 }
 
