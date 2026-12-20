@@ -268,7 +268,11 @@ them.
 - **S-VIEW-040** The icon view reacts to size changes of its holder through
   the holder's own bounds change and re-tiles even where the scroll view does
   not propagate a resize; a change of backing scale is observed by name.
-  Cards: Q-A-0240, Q-A-0241.  Test: missing.
+  Cards: Q-A-0240, Q-A-0241.  Done for the holder: `GWIconLayout` observes
+  the frame of its superview and tiles for its size (a change the viewer
+  already tiled for is not laid out again).  The backing-scale change is not
+  observed (no such notification in this toolkit's headers).  Test:
+  Workspace/t_ViewAbsent.m "S-VIEW-040".
 
 ### 1.5 Interaction owned by the layout
 
@@ -737,7 +741,9 @@ global, not per folder (E30).
   per entry; the attributes needed by a size, date or label arrangement are
   fetched once per item during the sort.  Cards: Q-A-0236.  Test: unit `rewrite/Tests/Core/t_ViewRows.m` (the stat count itself is perf).
 - **S-VIEW-206** Selection changes apply to the column only when they differ
-  from the model's.  Cards: Q-A-0237.  Test: missing.
+  from the model's.  Cards: Q-A-0237.  `GWColumnLayout refreshSelection`
+  rebuilds the columns only when the selected paths differ from the ones
+  shown, else it redraws.  Test: Workspace/t_ViewAbsent.m "S-VIEW-206".
 - **S-VIEW-207** Items appear and vanish in place as the folder changes, each
   taking its place in the arrangement.  Cards: none (MI-CLM-52).  Test:
   missing.
@@ -941,7 +947,10 @@ is persisted; everything else is shared.
   Cards: Q-C-0089.  Test: Viewers/t_ViewStateStore.m.
 - **S-VIEW-320** The top one-point separator exists in spatial windows only,
   does not catch clicks, and stays pinned to the top on resize.  Cards:
-  Q-C-0111.  Test: missing.
+  Q-C-0111.  `GWTopSeparator` (hit test nil, width-sizable, top margin
+  flexible) is added over the content of spatial windows only.  Test:
+  Workspace/t_ViewAbsent.m "S-VIEW-320" (the view; the window wiring needs a
+  display).
 - **S-VIEW-345** At launch the standard folders of the home folder
   (Applications, Documents, Downloads, Music, Pictures, Public, Templates,
   Videos) are made when missing, as the old app makes them, so the sidebar
@@ -1036,8 +1045,10 @@ is persisted; everything else is shared.
   pixels under the GNUstep scale factor.  One conversion in the Platform
   layer serves read and write at every scale factor.  The path bar and
   status bar flags are snapshots (S-VIEW-316).  Cards: Q-C-0013, Q-C-0021,
-  Q-C-0022.  Test: missing in Contract (white-box
-  `Tests/FinderViewOptions/t_FinderRecords.m`).
+  Q-C-0022.  Not built as written: the contract (Q-C-0027, Q-C-0069 in
+  Misc/t_DSStoreState.m and Viewers/t_ViewStateStore.m, which the old app
+  passes) takes the stored size as the window frame's size, with no title
+  bar added or removed; a conversion needs a decision against those tests.
 - **S-VIEW-330** What is persisted is the content rectangle (without title bar
   and border), measured from the real window geometry, not a tracked frame
   that can be a few pixels off; restore adds the real frame extents so that
@@ -1127,7 +1138,9 @@ is persisted; everything else is shared.
   `t_GWSpatialScrollResize.m`); the perf harness counts relayouts.
 - **S-VIEW-343** Scroller autohide is exact at fractional scale factors; no
   slack leaves a scroller visible with nothing to scroll.  Cards: none in
-  this area (PLAN section 4.1).  Test: missing.
+  this area (PLAN section 4.1).  `GWDocumentExtent` (GWLayoutHost.h) gives
+  content that overshoots the room by under a point the room, in the icon,
+  list and column views.  Test: Workspace/t_ViewAbsent.m "S-VIEW-343".
 
 ### 4.7 Item Flow
 

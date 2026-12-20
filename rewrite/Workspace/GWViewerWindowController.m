@@ -20,6 +20,7 @@
 #import "GWRecentFolders.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSearchController.h"
+#import "GWTopSeparator.h"
 #import "GWViewOptionsPanel.h"
 #import "GWViewerEffects.h"
 #import <GWPlatform/GWMonitors.h>
@@ -372,6 +373,12 @@ static BOOL GlobalFlag(NSString *key)
   [content addSubview:_preview];
   _carousel = [[GWCarouselView alloc] initWithFrame:NSMakeRect(0, 0, 100, CarouselHeight)];
   [content addSubview:_carousel];
+  if (_spatial) {
+    /* Last, so it lies over the items (S-VIEW-320). */
+    NSRect bounds = [content bounds];
+    [content addSubview:[[GWTopSeparator alloc]
+                            initWithFrame:NSMakeRect(0, NSMaxY(bounds) - 1, NSWidth(bounds), 1)]];
+  }
 }
 
 /* Content and panes are laid out explicitly on every change (S-VIEW-317). */

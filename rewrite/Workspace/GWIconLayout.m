@@ -228,6 +228,30 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+/* The scroll view does not always pass a resize on to its document view,
+ * so the view follows the frame of its own holder (S-VIEW-040, Q-A-0240).
+ * A change the viewer already tiled for is not laid out again. */
+- (void)viewWillMoveToSuperview:(NSView *)superview
+{
+  NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  [center removeObserver:self name:NSViewFrameDidChangeNotification object:[self superview]];
+  if (superview != nil) {
+    [superview setPostsFrameChangedNotifications:YES];
+    [center addObserver:self
+               selector:@selector(holderFrameDidChange:)
+                   name:NSViewFrameDidChangeNotification
+                 object:superview];
+  }
+}
+
+- (void)holderFrameDidChange:(NSNotification *)note
+{
+  NSSize size = [[note object] frame].size;
+  if (!NSEqualSizes(size, _visible)) {
+    [self tileForVisibleSize:size];
+  }
+}
+
 - (void)decorationDidLoad
 {
   [self setNeedsDisplay:YES];
@@ -447,7 +471,8 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   }
   /* An icon view that can never need a horizontal scroller shows none
    * (S-VIEW-342): only icons placed by hand widen it. */
-  [self setFrameSize:content];
+  [self setFrameSize:NSMakeSize(GWDocumentExtent(content.width, _visible.width),
+                                GWDocumentExtent(content.height, _visible.height))];
   [self setNeedsDisplay:YES];
 }
 

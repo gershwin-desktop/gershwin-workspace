@@ -129,6 +129,15 @@ static inline void GWDrawImageUpright(NSImage *image, NSRect rect, CGFloat fract
                hints:nil];
 }
 
+/* S-VIEW-343: the size of a document whose content needs extent where room
+ * is available.  Content that overshoots the room by less than a point is
+ * the rounding of a fractional scale factor, not something to scroll to, so
+ * it gets the room and the scroller stays hidden. */
+static inline CGFloat GWDocumentExtent(CGFloat extent, CGFloat room)
+{
+  return extent - room < 1 ? room : extent;
+}
+
 /* The room a document of the given height gets in the scroll view around
  * view, below a header of headerHeight.  The vertical scroller takes its
  * width only when the height overflows, so a document sized to this never

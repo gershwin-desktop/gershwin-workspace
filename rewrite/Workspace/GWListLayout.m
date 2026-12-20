@@ -681,7 +681,8 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   for (NSString *name in _shownColumns) {
     width += [self neededWidthOf:name];
   }
-  [self setFrameSize:NSMakeSize(MAX(width, room.width), MAX(height, room.height))];
+  [self setFrameSize:NSMakeSize(GWDocumentExtent(width, room.width),
+                                GWDocumentExtent(height, room.height))];
   [_header setFrameSize:NSMakeSize(NSWidth([self frame]), HeaderHeight)];
   [_header setNeedsDisplay:YES];
   [self setNeedsDisplay:YES];

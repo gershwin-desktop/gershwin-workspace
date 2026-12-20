@@ -13,6 +13,8 @@ static const CGFloat ListIconSize = 16;
   /* Per column: path, items (nil for a preview), the previewed item. */
   NSMutableArray *_paths;
   NSMutableArray *_listings;
+  /* Paths of the selection the columns were built for (S-VIEW-206). */
+  NSArray *_shownSelection;
   GWItem *_previewed;
   /* The compact content picture of the previewed item, if it has one (S-LOOK-202). */
   NSView *_previewView;
@@ -125,6 +127,7 @@ static const CGFloat ListIconSize = 16;
   _current = [_paths count] - 1;
   _previewed = nil;
   NSArray *selected = [_collection selectedItems];
+  _shownSelection = [selected valueForKey:@"path"];
   if ([selected count] == 1) {
     GWItem *only = [selected firstObject];
     [_paths addObject:only.path];
@@ -148,8 +151,8 @@ static const CGFloat ListIconSize = 16;
     }
   }
   NSSize visible = GWRoomForDocumentHeight(self, rows * [self rowHeight], 0);
-  [self setFrameSize:NSMakeSize(MAX(visible.width, [_paths count] * _columnWidth),
-                                MAX(visible.height, rows * [self rowHeight]))];
+  [self setFrameSize:NSMakeSize(GWDocumentExtent([_paths count] * _columnWidth, visible.width),
+                                GWDocumentExtent(rows * [self rowHeight], visible.height))];
   [self setNeedsDisplay:YES];
   /* The deepest column is scrolled into view whole (S-VIEW-202). */
   NSRect last =
@@ -159,7 +162,14 @@ static const CGFloat ListIconSize = 16;
 
 - (void)refreshSelection
 {
-  /* The column after the current one follows the selection. */
+  /* The column after the current one follows the selection, but only a
+   * selection that differs from the one shown rebuilds the columns
+   * (S-VIEW-206); the rest only redraws, as for a change of key window. */
+  NSArray *selected = [[_collection selectedItems] valueForKey:@"path"];
+  if ([selected isEqual:_shownSelection]) {
+    [self setNeedsDisplay:YES];
+    return;
+  }
   [self reloadItems];
 }
 
