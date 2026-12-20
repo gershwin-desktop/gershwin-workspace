@@ -889,17 +889,23 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   [self writePositions];
 }
 
-/* The root is never ejected; other items of the selection are not touched
- * by the refusal (S-DESK-035). */
 - (void)eject:(id)sender
 {
-  for (GWItem *item in [self selectedDisks]) {
-    if ([item.path isEqualToString:@"/"]) {
+  [self ejectPaths:[[self selectedDisks] valueForKey:@"path"]];
+}
+
+/* The root is never ejected; other disks of the list are not touched by
+ * the refusal (S-DESK-035).  Also the end of a drop of disks on the
+ * Trash (S-DOCK-040). */
+- (void)ejectPaths:(NSArray *)paths
+{
+  for (NSString *path in paths) {
+    if ([path isEqualToString:@"/"]) {
       NSRunAlertPanel(@"Eject", @"\"%@\" cannot be ejected, because the system runs from it.",
-                      @"OK", nil, nil, item.name);
+                      @"OK", nil, nil, [[NSFileManager defaultManager] displayNameAtPath:path]);
       continue;
     }
-    GWVolume *volume = [_volumes volumeAtPath:item.path];
+    GWVolume *volume = [_volumes volumeAtPath:path];
     if (volume != nil) {
       [NSThread detachNewThreadSelector:@selector(ejectInBackground:)
                                toTarget:self

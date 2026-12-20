@@ -207,6 +207,11 @@ static void CreateStandardFolders(void)
   [self openFolderAtPath:path newBrowser:NO];
 }
 
+- (void)dockEjectPaths:(NSArray *)paths
+{
+  [_desktop ejectPaths:paths];
+}
+
 - (void)dockRevealPath:(NSString *)path
 {
   GWViewerWindowController *viewer =

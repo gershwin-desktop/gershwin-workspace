@@ -49,5 +49,8 @@ extern NSString *const GWDockThicknessKey;
 - (NSString *)selectItemsNamed:(NSArray *)names;
 - (NSPoint)documentPointForScreenPoint:(NSPoint)point;
 
+/* Ejects the volumes mounted at paths, as File > Eject does. */
+- (void)ejectPaths:(NSArray *)paths;
+
 - (BOOL)validateMenuItem:(NSMenuItem *)item;
 @end

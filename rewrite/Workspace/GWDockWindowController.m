@@ -2361,6 +2361,17 @@ static BOOL IsKeepable(NSString *path)
   }
   switch (tile.kind) {
     case GWDockTileTrash: {
+      /* Disks are ejected, never recycled; the root cannot be (S-DESK-039). */
+      NSArray *mounts = [GWMountEntry currentEntries];
+      BOOL anyDisk = NO;
+      for (NSString *path in paths) {
+        anyDisk = anyDisk || GWPathIsMountPoint(path, mounts);
+      }
+      if (anyDisk) {
+        return GWPathsAreAllMountPoints(paths, mounts) && ![paths containsObject:@"/"]
+                   ? NSDragOperationDelete
+                   : NSDragOperationNone;
+      }
       for (NSString *path in paths) {
         if ([[GWTrash defaultTrash] containsPath:path]) {
           return NSDragOperationNone;
@@ -2392,6 +2403,10 @@ static BOOL IsKeepable(NSString *path)
   }
   switch (tile.kind) {
     case GWDockTileTrash:
+      if (GWPathIsMountPoint([paths firstObject], [GWMountEntry currentEntries])) {
+        [_dockOwner dockEjectPaths:paths];
+        return YES;
+      }
       return [self trashPaths:paths];
     case GWDockTileFolder:
       /* The operation is the one the drag was answered with (S-DOCK-041). */

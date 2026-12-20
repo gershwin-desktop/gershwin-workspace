@@ -300,7 +300,9 @@ Dock and the menu bar.
   Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m` (S-CORE-088: a drop onto a folder is a move); missing in Contract (`Tests/dnd_drop_onto_desktop_folder.uitest` is a uitest, not contract).
 - **S-DESK-039** Disk icons are never moved into the Desktop folder by a drop;
   a drag that contains only disks is a drag of disks (it can end on the Dock's
-  Trash, S-DOCK-040, where it ejects).  Cards: Q-B-0203.  Test: missing.
+  Trash, S-DOCK-040, where it ejects).  The folder drop rule
+  (`GWFolderDropOperation`) refuses any drag that holds a mount point, by the
+  mount table.  Cards: Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m` (set S-DESK-039; the Trash eject needs the desktop).
 - **S-DESK-040** While a drag is over the desktop, the feedback follows the
   pointer without grid snapping; the drop target highlights are those of
   folder windows.  Cards: none.  Test: missing.

@@ -115,6 +115,29 @@ int main(void)
   PASS_EQUAL([info objectForKey:@"exts"], [NSArray arrayWithObject:@"txt"], "and the extensions");
   END_SET("Open With")
 
+  START_SET("S-DESK-039 disks are not dropped")
+  GWMountEntry *disk = [[[GWMountEntry alloc] initWithMountPoint:@"/Volumes/Disk"
+                                                          device:@"/dev/sdb1"
+                                                  fileSystemType:@"ext4"
+                                                         options:@"rw"] autorelease];
+  NSArray *table = [NSArray arrayWithObject:disk];
+  PASS(GWPathIsMountPoint(@"/Volumes/Disk/", table), "a mount point is a disk");
+  PASS(!GWPathIsMountPoint(@"/Volumes/Disk/file", table), "a file inside it is not");
+  PASS(GWPathsAreAllMountPoints([NSArray arrayWithObject:@"/Volumes/Disk"], table),
+       "a drag of only disks is a drag of disks");
+  PASS(!GWPathsAreAllMountPoints([NSArray arrayWithObjects:@"/Volumes/Disk", @"/tmp", nil], table),
+       "a mixed drag is not");
+  PASS(!GWPathsAreAllMountPoints([NSArray array], table), "an empty drag is not");
+  NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:@"t_desk039"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:folder
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  PASS(GWFolderDropOperation([NSArray arrayWithObject:@"/"], folder, 0, NO) == NSDragOperationNone,
+       "the root disk is not dropped on a folder");
+  [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
+  END_SET("S-DESK-039 disks are not dropped")
+
   [pool release];
   return 0;
 }

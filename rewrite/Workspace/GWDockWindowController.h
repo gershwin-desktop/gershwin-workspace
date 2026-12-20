@@ -16,6 +16,8 @@
 - (void)dockOpenFolder:(NSString *)path;
 /* Shows path selected in its folder's window. */
 - (void)dockRevealPath:(NSString *)path;
+/* Ejects the volumes mounted at paths (a drop of disks on the Trash). */
+- (void)dockEjectPaths:(NSArray *)paths;
 @end
 
 @interface GWDockWindowController : NSWindowController

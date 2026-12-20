@@ -9,6 +9,7 @@
 
 #import <AppKit/AppKit.h>
 #import <GWPlatform/GWGeometry.h>
+#import <GWPlatform/GWVolumes.h>
 
 /* The questions a rename asks before it runs (S-CORE-081). */
 typedef NS_OPTIONS(NSUInteger, GWRenameQuestion) {
@@ -42,13 +43,19 @@ BOOL GWSpringFlashHighlighted(NSUInteger step);
 /* YES when folder is one of the dragged paths or lies inside one. */
 BOOL GWSpringPathIsDragged(NSString *folder, NSArray *dragged);
 
+/* S-DESK-039: YES when path is the mount point of one of the mount table
+ * entries (GWMountEntry); a disk is dragged as a whole, never moved. */
+BOOL GWPathIsMountPoint(NSString *path, NSArray *entries);
+/* YES when paths is not empty and every one is a mount point. */
+BOOL GWPathsAreAllMountPoints(NSArray *paths, NSArray *entries);
+
 /* YES when the user may write in folder. */
 BOOL GWPathIsWritable(NSString *folder);
 /* What a drop of paths onto the folder destination does with the keys of
  * modifiers held (S-CORE-088, S-DOCK-041): None when nothing is dragged,
  * the folder is not writable, is one of the items or inside one, or an
- * item is already there.  A drop on the Trash (destinationIsTrash) moves
- * whatever the keys.  Otherwise Move, unless an item cannot leave (its
+ * item is already there, or an item is a disk (S-DESK-039).  A drop on the Trash
+ * (destinationIsTrash) moves whatever the keys.  Otherwise Move, unless an item cannot leave (its
  * folder is not writable or is on another volume): then Copy.  Option
  * copies, Command links, Command with Option links with Generic set. */
 NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSUInteger modifiers,

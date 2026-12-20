@@ -112,6 +112,27 @@ static BOOL SameDevice(NSString *a, NSString *b)
          stat([b fileSystemRepresentation], &sb) == 0 && sa.st_dev == sb.st_dev;
 }
 
+BOOL GWPathIsMountPoint(NSString *path, NSArray *entries)
+{
+  NSString *standard = [path stringByStandardizingPath];
+  for (GWMountEntry *entry in entries) {
+    if ([entry.mountPoint isEqualToString:standard]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+BOOL GWPathsAreAllMountPoints(NSArray *paths, NSArray *entries)
+{
+  for (NSString *path in paths) {
+    if (!GWPathIsMountPoint(path, entries)) {
+      return NO;
+    }
+  }
+  return [paths count] > 0;
+}
+
 NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSUInteger modifiers,
                                       BOOL destinationIsTrash)
 {
@@ -122,7 +143,11 @@ NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSU
     return NSDragOperationNone;
   }
   BOOL canLeave = YES;
+  NSArray *mounts = [GWMountEntry currentEntries];
   for (NSString *path in paths) {
+    if (GWPathIsMountPoint(path, mounts)) {
+      return NSDragOperationNone;
+    }
     NSString *parent = [path stringByDeletingLastPathComponent];
     if ([parent isEqualToString:destination]) {
       return NSDragOperationNone;
