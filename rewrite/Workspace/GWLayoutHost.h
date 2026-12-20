@@ -70,6 +70,26 @@ static inline NSSize GWClampedGroupOffset(NSRect group, NSRect bounds, NSSize of
   return offset;
 }
 
+/* The place to use for a stored icon centre, or nil for "none, use the
+ * grid".  The icon must lie whole inside usable.  A view that scrolls moves
+ * a place before its near edges onto the nearest one (its far side is
+ * reachable by scrolling); one that cannot scroll drops any place outside. */
+static inline NSValue *GWUsablePosition(NSPoint point, CGFloat iconSize, NSRect usable,
+                                        BOOL scrolls)
+{
+  CGFloat half = iconSize / 2;
+  CGFloat minX = NSMinX(usable) + half;
+  CGFloat minY = NSMinY(usable) + half;
+  if (scrolls) {
+    return [NSValue valueWithPoint:NSMakePoint(MAX(point.x, minX), MAX(point.y, minY))];
+  }
+  if (point.x < minX || point.y < minY || point.x > NSMaxX(usable) - half ||
+      point.y > NSMaxY(usable) - half) {
+    return nil;
+  }
+  return [NSValue valueWithPoint:point];
+}
+
 /* What an item's picture is cached under besides kind and size: items
  * that look alike share a key. */
 static inline NSString *GWIconCacheToken(NSString *path, BOOL folder)

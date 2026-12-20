@@ -235,7 +235,7 @@ them.
   scroll drops positions outside its usable area and uses the grid.  The
   usable area is the whole visible view, except on the Desktop where the
   Dock and menu bar strips are excluded so an icon never hides behind them.
-  Cards: Q-A-0172, Q-A-0305.  Test: missing.
+  Cards: Q-A-0172, Q-A-0305.  Test: Workspace/t_PositionRescue.m.
 - **S-VIEW-034** Position keys are the on-disk names, never the display
   names, so positions survive a change of language.  Entries whose name is not
   a child of the folder are ignored on read and removed on write.  Cards:

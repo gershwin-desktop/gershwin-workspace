@@ -350,6 +350,15 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   }
 }
 
+/* A stored place that cannot be reached is moved or dropped (S-VIEW-033);
+ * this view scrolls, so only its near edges bound it. */
+- (NSValue *)usablePlaceForStored:(NSValue *)stored
+{
+  return GWUsablePosition([stored pointValue], _iconSize,
+                          NSMakeRect(0, 0, _visible.width, _visible.height),
+                          YES);
+}
+
 - (void)reloadItems
 {
   _items = [_collection.items copy] ?: @[];
@@ -365,7 +374,8 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   _storedPlaces = [stored copy];
   NSMutableArray *wanted = [NSMutableArray arrayWithCapacity:[_items count]];
   for (GWItem *item in _items) {
-    [wanted addObject:[_storedPlaces objectForKey:item.name] ?: [NSNull null]];
+    NSValue *stored = [_storedPlaces objectForKey:item.name];
+    [wanted addObject:(stored != nil ? [self usablePlaceForStored:stored] : nil) ?: [NSNull null]];
   }
   NSArray *places = [_grid placesForStoredPlaces:wanted];
   [_places removeAllObjects];

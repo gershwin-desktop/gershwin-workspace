@@ -57,6 +57,8 @@
 
 /* Stored places by item name. */
 @property (nonatomic, copy) NSDictionary *storedPlaces;
+/* The place to lay a stored one out at, nil for the grid (S-VIEW-033). */
+- (NSValue *)usablePlaceForStored:(NSValue *)stored;
 /* The place of every shown item, as the layout shows it. */
 - (NSDictionary *)shownPlaces;
 /* Puts items on the grid in this order and stores the places (Clean Up). */

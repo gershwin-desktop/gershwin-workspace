@@ -76,6 +76,11 @@ static const CGFloat DesktopColumnWidth = 128;
   [(GWDesktopGrid *)self.grid setArea:area];
 }
 
+- (NSValue *)usablePlaceForStored:(NSValue *)stored
+{
+  return GWUsablePosition([stored pointValue], self.iconSize, _usableArea, NO);
+}
+
 - (void)setMonitorRects:(NSArray *)monitorRects
 {
   if (![monitorRects isEqual:_monitorRects]) {

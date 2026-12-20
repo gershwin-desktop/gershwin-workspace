@@ -289,9 +289,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
                     NSHeight(rect));
 }
 
-/* The primary monitor without the menu bar, the Dock's edge and the grid
- * margins (S-DESK-011). */
-- (NSRect)iconArea
+/* The primary monitor without the menu bar and the Dock's edge (S-DESK-011). */
+- (NSRect)primaryUsableArea
 {
   NSRect primary = [_monitors primaryScreenFrame];
   if (NSIsEmptyRect(primary)) {
@@ -316,6 +315,26 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
       area.size.height -= _dockThickness;
       break;
   }
+  return area;
+}
+
+/* The primary usable area and the other monitors, where a stored place may
+ * be (S-VIEW-033). */
+- (NSRect)placeArea
+{
+  NSRect area = [self primaryUsableArea];
+  for (NSValue *monitor in _layout.monitorRects) {
+    if (!NSIntersectsRect([monitor rectValue], area)) {
+      area = NSUnionRect(area, [monitor rectValue]);
+    }
+  }
+  return area;
+}
+
+/* The usable area without the grid margins (S-DESK-011). */
+- (NSRect)iconArea
+{
+  NSRect area = [self primaryUsableArea];
   /* (T-039) The rightmost column's half width is its margin from the
    * edge (S-DESK-020); the side margin keeps the left side clear. */
   area.origin.x += SideMargin;
@@ -342,6 +361,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   }
   _layout.monitorRects = monitors;
   [_layout setIconArea:[self iconArea]];
+  _layout.usableArea = [self placeArea];
   [_layout setFrame:[[[self window] contentView] bounds]];
   [_layout tileForVisibleSize:frame.size];
   [self reloadItems];

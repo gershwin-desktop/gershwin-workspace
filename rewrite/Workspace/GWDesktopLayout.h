@@ -31,4 +31,8 @@
 @property (nonatomic) GWBackgroundStyle pictureStyle;
 /* The usable area of S-DESK-011 in the layout's coordinates. */
 - (void)setIconArea:(NSRect)area;
+/* Where a stored place may be: the monitors without the menu bar and
+ * Dock strips.  The desktop cannot scroll, so a place outside is dropped
+ * and the icon takes a grid place (S-VIEW-033). */
+@property (nonatomic) NSRect usableArea;
 @end
