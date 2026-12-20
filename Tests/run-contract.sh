@@ -151,15 +151,25 @@ wait_for 20 reported || { echo "FATAL: Xvfb did not report a display" >&2; exit 
 num=$(head -n 1 "$dfile")
 export DISPLAY=:$num
 
-# Xvfb on Arch reports its only crtc as 1280x1024 on this 800x600 screen,
-# and the toolkit and the desktop then lay out for a monitor larger than the
-# screen.  The screen's own size is set as its mode, and the suites run only
-# on the one 800x600 monitor they were recorded at.
-xrandr -s 800x600 >>"$logs/xvfb.log" 2>&1
-xrandr --listmonitors >>"$logs/xvfb.log" 2>&1
-xrandr --listmonitors | grep -q ' 800/[0-9]*x600/[0-9]*+0+0 ' || {
+# The suites run on the one 800x600 monitor they were recorded at.  Xvfb on
+# Arch lights its only output with a 1280x1024 mode, the only one it offers,
+# on this 800x600 screen, and the toolkit and the desktop then lay out for a
+# monitor larger than the screen: that output is given the screen's size.
+one_monitor() {
+  xrandr --listmonitors | grep -q ' 800/[0-9]*x600/[0-9]*+0+0 '
+}
+xrandr >>"$logs/xvfb.log" 2>&1
+if ! one_monitor; then
+  output=$(xrandr | awk '/ connected/ { print $1; exit }')
+  xrandr --newmode contract800x600 40.00 800 840 968 1056 600 601 605 628 \
+    >>"$logs/xvfb.log" 2>&1
+  xrandr --addmode "$output" contract800x600 >>"$logs/xvfb.log" 2>&1
+  xrandr --output "$output" --mode contract800x600 >>"$logs/xvfb.log" 2>&1
+fi
+one_monitor || {
   echo "FATAL: Xvfb does not report one 800x600 monitor:" >&2
-  xrandr >&2
+  cat "$logs/xvfb.log" >&2
+  xrandr --verbose >&2
   exit 1
 }
 
