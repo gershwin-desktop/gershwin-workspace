@@ -1310,8 +1310,8 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   get their running dot from the process watch and the window scan, not
   from per-application fallback timers.  While a tile launched from the
   Dock waits for its launch notice and knows no process, each liveness pass
-  (once a second, until the launch timeout of S-DOCK-023) reads the client
-  list once for all such tiles; the first window that does not skip the
+  (on the schedule of S-DOCK-030, until the launch timeout of S-DOCK-023)
+  reads the client list once for all such tiles; the first window that does not skip the
   taskbar, publishes its process and whose class or instance names the
   bundle (its name, or a class its Info.plist declares under
   `GWWindowClass`, a string or a list, folded as in S-PLAT-502) gives the

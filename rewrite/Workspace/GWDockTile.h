@@ -79,6 +79,10 @@ NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale);
 /* The process the launch is known by; 0 when none is (S-DOCK-022). */
 @property (nonatomic) int pid;
 @property (nonatomic, strong) NSDate *launchStarted;
+/* While a launch waits and knows no process, whether its window is to be
+ * looked for at now: half a second after the launch starts, then backing
+ * off (S-DOCK-030, S-PLAT-505).  A YES moves the next look on. */
+- (BOOL)windowLookIsDueAt:(NSTimeInterval)now;
 /* The exit watch of pid; replaced when pid changes. */
 @property (nonatomic, strong) id processWatch;
 @property (nonatomic, strong) NSImage *image;

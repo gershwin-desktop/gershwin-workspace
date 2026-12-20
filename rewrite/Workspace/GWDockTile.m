@@ -54,6 +54,8 @@ CGFloat GWDockGrowthBefore(const CGFloat *restStarts, const CGFloat *lengths, NS
 static const NSInteger ArtScanPixels = 64;
 /* (S-DOCK-055) Pixel sizes of icons go up in steps of this. */
 static const NSUInteger IconPixelStep = 16;
+/* A launched program's window is first looked for this soon (S-DOCK-030). */
+static const NSTimeInterval FirstWindowLook = 0.5;
 /* Alpha below this is a margin, not art: soft shadows end in it. */
 static const unsigned char ArtAlphaThreshold = 24;
 
@@ -123,6 +125,8 @@ NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale)
 @implementation GWDockTile {
   NSImage *_sized;
   NSUInteger _sizedPixels;
+  GWScanSchedule *_windowLooks;
+  NSTimeInterval _nextWindowLook;
 }
 
 - (instancetype)initWithKind:(GWDockTileKind)kind name:(NSString *)name path:(NSString *)path
@@ -176,6 +180,11 @@ NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale)
   if (event == GWLaunchEventRequest && next == GWLaunchStateLaunching &&
       _launchState != GWLaunchStateLaunching) {
     _launchStarted = [NSDate date];
+    _windowLooks = [[GWScanSchedule alloc] initWithFirstDelay:FirstWindowLook];
+    _nextWindowLook = [_launchStarted timeIntervalSinceReferenceDate] + [_windowLooks nextDelay];
+  }
+  if (next != GWLaunchStateLaunching) {
+    _windowLooks = nil;
   }
   if (next == GWLaunchStateIdle) {
     [(GWProcessWatch *)_processWatch cancel];
@@ -187,6 +196,16 @@ NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale)
     return NO;
   }
   _launchState = next;
+  return YES;
+}
+
+- (BOOL)windowLookIsDueAt:(NSTimeInterval)now
+{
+  if (_windowLooks == nil || now < _nextWindowLook) {
+    return NO;
+  }
+  NSTimeInterval delay = [_windowLooks nextDelay];
+  _nextWindowLook = delay >= 0 ? now + delay : INFINITY;
   return YES;
 }
 

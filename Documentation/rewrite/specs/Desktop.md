@@ -677,16 +677,16 @@ not a separate process.
   Q-B-0150, Q-B-0163, Q-B-0237, Q-B-0239.  Test: unit `rewrite/Tests/Platform/t_AppWindows.m`.
 - **S-DOCK-030** Window scans run off the main thread and their result is
   applied on the main thread, tagged with the launch they began for; a result
-  for a launch that is over is discarded.  One scan round and one X
-  connection serve all tiles; scanning runs only while a tile bounces or a
-  tile needs a scan (every 2 seconds for the regular round, every half
-  second for bouncing tiles).  Cards: Q-B-0131, Q-B-0132, Q-B-0133, Q-B-0134,
-  Q-B-0162.  Test: the start-up scan (off the main thread, tagged with its
-  scan, a replaced one discarded) is covered by `rewrite/Tests/Workspace/t_DockAdoption.m`.
-  Not built as written, and left for a decision: the 2-second and
-  half-second rounds contradict the back-off schedule of S-PLAT-505 and the
-  once-a-second liveness pass of S-PLAT-508, which reads the client list on
-  the main thread (T-035).
+  for a launch that is over is discarded.  One X connection and one read of
+  the client list serve all tiles.  Decided: while a tile bounces and knows
+  no process, its window is looked for half a second after the launch
+  starts, then backing off as in S-PLAT-505 (1, 2, 4, 8, then every 10
+  seconds) until the launch is seen or times out (S-DOCK-023); the old
+  fixed 2-second round is not kept, so an idle Dock does not wake for it.
+  Cards: Q-B-0131, Q-B-0132, Q-B-0133, Q-B-0134, Q-B-0162.  Test: unit
+  `rewrite/Tests/Workspace/t_DockController.m` (the looks of a launch) and
+  `rewrite/Tests/Workspace/t_DockAdoption.m` (the start-up scan off the main
+  thread, tagged with its scan, a replaced one discarded).
 
 ### 2.5 Clicking and menus
 

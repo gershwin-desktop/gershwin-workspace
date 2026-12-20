@@ -606,6 +606,25 @@ int main(void)
              "a click on the divider offers it");
   END_SET("S-DOCK-034 the menu of the divider")
 
+  START_SET("S-DOCK-030 a launched program's window is looked for soon, then less often")
+  GWDockTile *launching = [[GWDockTile alloc] initWithKind:GWDockTileApplication
+                                                      name:@"Alpha"
+                                                      path:alpha];
+  PASS(![launching windowLookIsDueAt:[NSDate timeIntervalSinceReferenceDate] + 100],
+       "a tile that is not launching is not looked for");
+  [launching handleLaunchEvent:GWLaunchEventRequest];
+  NSTimeInterval start = [launching.launchStarted timeIntervalSinceReferenceDate];
+  PASS(![launching windowLookIsDueAt:start + 0.4], "not before half a second");
+  PASS([launching windowLookIsDueAt:start + 0.5], "the first look is half a second in");
+  PASS(![launching windowLookIsDueAt:start + 1.4] && [launching windowLookIsDueAt:start + 1.5],
+       "the next one a second later");
+  PASS(![launching windowLookIsDueAt:start + 3.4] && [launching windowLookIsDueAt:start + 3.5],
+       "then two seconds: the looks back off");
+  [launching handleLaunchEvent:GWLaunchEventDidLaunch];
+  PASS(![launching windowLookIsDueAt:start + 100], "a launch that is over is not looked for");
+  [launching release];
+  END_SET("S-DOCK-030 a launched program's window is looked for soon, then less often")
+
   START_SET("S-DOCK-035 Q-B-0142 the context menu sits beside the bar")
   GWScreenEdge edges[3] = { GWScreenEdgeLeft, GWScreenEdgeRight, GWScreenEdgeBottom };
   for (int i = 0; i < 3; i++) {

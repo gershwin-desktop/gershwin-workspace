@@ -826,6 +826,27 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
+/* (T-035) S-PLAT-508: a program that never connects to Workspace is found
+ * by its window and then watched like any other process.  The client list
+ * is read once for all tiles whose look is due (S-DOCK-030). */
+- (void)lookForLaunchedWindows:(NSTimeInterval)now
+{
+  NSArray *clients = nil;
+  for (GWDockTile *tile in [_tiles copy]) {
+    if (tile.kind != GWDockTileApplication || tile.launchState != GWLaunchStateLaunching ||
+        tile.pid != 0 || tile.path == nil || ![tile windowLookIsDueAt:now]) {
+      continue;
+    }
+    if (clients == nil) {
+      clients = [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES];
+    }
+    int pid = GWProcessOfWindowNamed(clients, GWWindowClassNamesOfBundle(tile.path));
+    if (pid > 0) {
+      [self noteLaunchOf:tile.name path:tile.path pid:pid];
+    }
+  }
+}
+
 /* The exit watch is the primary source; this catches a process whose end
  * no watch reported, and a launch that never came (S-DOCK-023). */
 - (void)checkLiveness:(NSTimeInterval)now
@@ -836,7 +857,6 @@ static BOOL IsPlainFolder(NSString *path)
   _lastLiveness = now;
   [self updateWorkspaceBadge];
   BOOL foldersGone = NO;
-  NSArray *clients = nil; /* (T-035) */
   for (GWDockTile *tile in [_tiles copy]) {
     if (tile.kind == GWDockTileFolder && !IsPlainFolder(tile.path)) {
       /* A kept folder deleted or moved away leaves the Dock (S-DOCK-015). */
@@ -846,18 +866,6 @@ static BOOL IsPlainFolder(NSString *path)
     }
     if (tile.kind != GWDockTileApplication) {
       continue;
-    }
-    /* (T-035) S-PLAT-508: a program that never connects to Workspace is
-     * found by its window and then watched like any other process. */
-    if (tile.launchState == GWLaunchStateLaunching && tile.pid == 0 && tile.path != nil) {
-      if (clients == nil) {
-        clients = [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES];
-      }
-      int pid = GWProcessOfWindowNamed(clients, GWWindowClassNamesOfBundle(tile.path));
-      if (pid > 0) {
-        [self noteLaunchOf:tile.name path:tile.path pid:pid];
-        continue;
-      }
     }
     if (tile.launchState == GWLaunchStateRunning && tile.pid > 0 && ![GWProcessTree processIsRunning:tile.pid]) {
       [self applicationEnded:tile];
@@ -1342,6 +1350,7 @@ static BOOL IsPlainFolder(NSString *path)
   NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
   NSTimeInterval elapsed = _lastTick > 0 ? MIN(now - _lastTick, 0.1) : FrameInterval;
   _lastTick = now;
+  [self lookForLaunchedWindows:now];
   [self checkLiveness:now];
   if ([self anyLaunching]) {
     [_view setNeedsDisplay:YES];
