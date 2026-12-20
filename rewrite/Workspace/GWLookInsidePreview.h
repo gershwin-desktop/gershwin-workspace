@@ -43,6 +43,13 @@ typedef NS_ENUM(NSInteger, GWPreviewStyle) {
 + (void)registerGenerator:(id<GWPreviewGenerator>)generator forKind:(GWPreviewKind)kind;
 /* The outside previewer for a file name extension, or nil. */
 + (id<GWPreviewPlugIn>)plugInForExtension:(NSString *)extension;
+/* S-LOOK-103: the first 20 pages of a PDF as pictures, rendered by poppler's
+ * pdftoppm; nil when the tool is absent or fails.  Blocks: call it off the
+ * main thread. */
++ (NSArray *)pageImagesOfPDFAtPath:(NSString *)path;
+/* S-LOOK-104: a representative frame of a video made by ffmpeg; nil when
+ * the tool is absent or fails.  Blocks: call it off the main thread. */
++ (NSImage *)posterFrameOfVideoAtPath:(NSString *)path;
 /* The preview of path; never nil for an existing path. */
 + (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style;
 

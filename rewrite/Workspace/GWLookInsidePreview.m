@@ -4,11 +4,16 @@
  */
 
 #import "GWLookInsidePreview.h"
+#import "GWExternalTool.h"
 #import "GWLayoutHost.h"
 #import <objc/runtime.h>
 
 /* A text preview shows this much of the file (S-LOOK-101). */
 static const NSUInteger TextLimit = 512 * 1024;
+/* A PDF preview shows this many pages (S-LOOK-103). */
+static const NSUInteger PDFPageLimit = 20;
+/* A helper program gets this long for one file (S-LOOK-103, S-LOOK-104). */
+static const NSTimeInterval HelperLimit = 20;
 /* Drawn larger an icon only blurs (S-LOOK-107). */
 static const CGFloat LargestIcon = 256;
 
@@ -294,6 +299,168 @@ static NSFont *FactsFont(GWPreviewStyle style)
 }
 @end
 
+#pragma mark - PDF pages and video posters (S-LOOK-103, S-LOOK-104)
+
+/* The pictures a helper program wrote into a fresh folder, in name order;
+ * the folder is removed.  nil when the program is absent or fails. */
+static NSArray *HelperPictures(NSString *program, NSArray * (^arguments)(NSString *folder))
+{
+  NSString *tool = GWFindTool(program);
+  if (tool == nil) {
+    return nil;
+  }
+  NSFileManager *files = [NSFileManager defaultManager];
+  NSString *folder = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[@"gwpreview-"
+                                         stringByAppendingString:[[NSProcessInfo processInfo]
+                                                                     globallyUniqueString]]];
+  [files createDirectoryAtPath:folder withIntermediateDirectories:YES attributes:nil error:NULL];
+  NSMutableArray *pictures = nil;
+  if (GWRunTool(tool, arguments(folder), HelperLimit)) {
+    pictures = [NSMutableArray array];
+    for (NSString *name in [[files contentsOfDirectoryAtPath:folder error:NULL]
+             sortedArrayUsingSelector:@selector(compare:)]) {
+      /* Read whole, so the pictures outlive the folder. */
+      NSData *data = [NSData dataWithContentsOfFile:[folder stringByAppendingPathComponent:name]];
+      NSImage *picture = data != nil ? [[NSImage alloc] initWithData:data] : nil;
+      if (picture != nil) {
+        [pictures addObject:picture];
+      }
+    }
+  }
+  [files removeItemAtPath:folder error:NULL];
+  return [pictures count] > 0 ? pictures : nil;
+}
+
+/* The pages one below the other, centered, each scaled down only when wider
+ * than the view; built for one width and never resized. */
+@interface GWPageStackView : NSView
+- (instancetype)initWithWidth:(CGFloat)width pages:(NSArray *)pages;
+@end
+
+@implementation GWPageStackView {
+  NSArray *_pages;
+  NSArray *_rects;
+}
+
+- (instancetype)initWithWidth:(CGFloat)width pages:(NSArray *)pages
+{
+  self = [super initWithFrame:NSZeroRect];
+  if (self == nil) {
+    return nil;
+  }
+  _pages = pages;
+  NSMutableArray *rects = [NSMutableArray array];
+  CGFloat y = 8;
+  for (NSImage *page in pages) {
+    NSSize size = [page size];
+    CGFloat scale = MIN(1, (width - 16) / MAX(size.width, 1));
+    NSSize fitted = NSMakeSize(floor(size.width * scale), floor(size.height * scale));
+    [rects addObject:[NSValue valueWithRect:NSMakeRect(floor((width - fitted.width) / 2), y,
+                                                       fitted.width, fitted.height)]];
+    y += fitted.height + 8;
+  }
+  _rects = rects;
+  [self setFrame:NSMakeRect(0, 0, width, y)];
+  return self;
+}
+
+- (BOOL)isFlipped
+{
+  return YES;
+}
+
+- (void)drawRect:(NSRect)dirty
+{
+  [[NSColor colorWithCalibratedWhite:0.85 alpha:1] set];
+  NSRectFill(dirty);
+  for (NSUInteger i = 0; i < [_pages count]; i++) {
+    NSRect rect = [[_rects objectAtIndex:i] rectValue];
+    if (NSIntersectsRect(rect, dirty)) {
+      NSImage *page = [_pages objectAtIndex:i];
+      [page drawInRect:rect
+                fromRect:NSZeroRect
+               operation:NSCompositeSourceOver
+                fraction:1.0
+          respectFlipped:YES
+                   hints:nil];
+    }
+  }
+}
+
+@end
+
+/* The icon and facts, with the pages or poster set in when a worker has
+ * made them (S-LOOK-204); a result for a view that is gone is dropped. */
+@interface GWHelperPreview : NSObject
+@property (nonatomic, weak) NSView *container;
+@property (nonatomic, weak) GWFactsView *facts;
+@property (nonatomic, copy) NSString *path;
+@property (nonatomic) BOOL video;
+@end
+
+@implementation GWHelperPreview
+
+- (void)run:(id)unused
+{
+  @autoreleasepool {
+    id result = _video ? [GWLookInsidePreview posterFrameOfVideoAtPath:_path]
+                       : [GWLookInsidePreview pageImagesOfPDFAtPath:_path];
+    if (result != nil) {
+      [self performSelectorOnMainThread:@selector(show:) withObject:result waitUntilDone:NO];
+    }
+  }
+}
+
+- (void)show:(id)result
+{
+  GWFactsView *facts = _facts;
+  NSView *container = _container;
+  if (facts == nil || facts.cancelled) {
+    return;
+  }
+  if (_video) {
+    facts.picture = result;
+    return;
+  }
+  NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:[container bounds]];
+  [scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+  [scroll setHasVerticalScroller:YES];
+  [scroll setBorderType:NSNoBorder];
+  [scroll setDocumentView:[[GWPageStackView alloc] initWithWidth:[scroll contentSize].width
+                                                           pages:result]];
+  [container addSubview:scroll];
+}
+
+@end
+
+/* Icon and facts now; the pages (PDF) or the poster (video) when ready. */
+@interface GWHelperGenerator : NSObject <GWPreviewGenerator>
+@property (nonatomic) BOOL video;
+@end
+
+@implementation GWHelperGenerator
+- (NSView *)viewForPath:(NSString *)path frame:(NSRect)frame style:(GWPreviewStyle)style
+{
+  GWFactsView *facts = [[GWFactsView alloc] initWithFrame:frame path:path style:style];
+  GWHelperPreview *job = [[GWHelperPreview alloc] init];
+  job.facts = facts;
+  job.path = path;
+  job.video = _video;
+  NSView *view = facts;
+  if (!_video) {
+    view = [[NSView alloc] initWithFrame:frame];
+    [facts setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+    [view addSubview:facts];
+  }
+  job.container = view;
+  [NSThread detachNewThreadSelector:@selector(run:) toTarget:job withObject:nil];
+  /* The view holds its job; the job holds the view weakly. */
+  objc_setAssociatedObject(facts, @selector(run:), job, OBJC_ASSOCIATION_RETAIN);
+  return view;
+}
+@end
+
 #pragma mark - Outside previewers (S-LOOK-302)
 
 /* An outside generator is called off the main thread and has this long. */
@@ -528,8 +695,12 @@ static NSMutableDictionary *Generators;
   [Generators setObject:[[GWTextGenerator alloc] init] forKey:@(GWPreviewKindText)];
   [Generators setObject:[[GWRichTextGenerator alloc] init] forKey:@(GWPreviewKindRichText)];
   [Generators setObject:[[GWAudioGenerator alloc] init] forKey:@(GWPreviewKindAudio)];
-  /* Folders, PDF, audio and video show icon and facts; page and poster
-   * pictures need optional external tools (S-LOOK-103, S-LOOK-104). */
+  GWHelperGenerator *pdf = [[GWHelperGenerator alloc] init];
+  GWHelperGenerator *video = [[GWHelperGenerator alloc] init];
+  video.video = YES;
+  [Generators setObject:pdf forKey:@(GWPreviewKindPDF)];
+  [Generators setObject:video forKey:@(GWPreviewKindVideo)];
+  /* Folders show icon and facts. */
   [Generators setObject:[[GWGenericGenerator alloc] init] forKey:@(GWPreviewKindGeneric)];
 }
 
@@ -592,6 +763,28 @@ static NSMutableDictionary *Generators;
     [loaded setObject:plugIn ?: [NSNull null] forKey:bundlePath];
   }
   return plugIn == [NSNull null] ? nil : plugIn;
+}
+
++ (NSArray *)pageImagesOfPDFAtPath:(NSString *)path
+{
+  return HelperPictures(@"pdftoppm", ^NSArray *(NSString *folder) {
+    return @[
+      @"-f", @"1", @"-l", [NSString stringWithFormat:@"%lu", (unsigned long)PDFPageLimit], @"-r",
+      @"96", @"-png", path, [folder stringByAppendingPathComponent:@"page"]
+    ];
+  });
+}
+
++ (NSImage *)posterFrameOfVideoAtPath:(NSString *)path
+{
+  /* The thumbnail filter picks a typical frame of the first ones, not the
+   * often black first frame. */
+  return [HelperPictures(@"ffmpeg", ^NSArray *(NSString *folder) {
+    return @[
+      @"-v", @"error", @"-i", path, @"-vf", @"thumbnail,scale='min(512,iw)':-2", @"-frames:v", @"1",
+      [folder stringByAppendingPathComponent:@"poster.png"]
+    ];
+  }) firstObject];
 }
 
 + (void)registerGenerator:(id<GWPreviewGenerator>)generator forKind:(GWPreviewKind)kind

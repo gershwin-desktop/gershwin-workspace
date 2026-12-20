@@ -7,6 +7,7 @@
  * registry of generators behaves (2.4): the views are built, not drawn. */
 
 #import "../Platform/ApplicationTestSupport.h"
+#import "GWExternalTool.h"
 #import "GWLookInsidePreview.h"
 #import "Testing.h"
 #import <objc/runtime.h>
@@ -86,6 +87,46 @@ static NSTextView *TextViewOf(NSView *view)
   }
   id document = [(NSScrollView *)view documentView];
   return [document isKindOfClass:[NSTextView class]] ? document : nil;
+}
+
+/* A PDF of count empty pages, written by hand; poppler repairs the missing
+ * cross-reference table. */
+static NSData *PagesPDF(NSUInteger count)
+{
+  NSMutableString *pdf =
+      [NSMutableString stringWithString:@"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"];
+  NSMutableString *kids = [NSMutableString string];
+  for (NSUInteger i = 0; i < count; i++) {
+    [kids appendFormat:@"%lu 0 R ", (unsigned long)(3 + i)];
+  }
+  [pdf appendFormat:@"2 0 obj<</Type/Pages/Count %lu/Kids[%@]>>endobj\n", (unsigned long)count,
+                    kids];
+  for (NSUInteger i = 0; i < count; i++) {
+    [pdf appendFormat:@"%lu 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 140]>>endobj\n",
+                      (unsigned long)(3 + i)];
+  }
+  [pdf appendFormat:@"trailer<</Root 1 0 R/Size %lu>>\n%%%%EOF\n", (unsigned long)(3 + count)];
+  return [pdf dataUsingEncoding:NSASCIIStringEncoding];
+}
+
+/* Runs the loop until done answers YES or seconds pass. */
+static BOOL WaitFor(BOOL (^done)(void), NSTimeInterval seconds)
+{
+  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:seconds];
+  while (!done() && [limit timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  return done();
+}
+
+static BOOL HasSubview(NSView *view, Class kind)
+{
+  for (NSView *sub in [view subviews]) {
+    if ([sub isKindOfClass:kind]) {
+      return YES;
+    }
+  }
+  return NO;
 }
 
 int main(void)
@@ -218,11 +259,77 @@ int main(void)
   NSView *made = [GWLookInsidePreview viewForPath:cutPath frame:frame style:GWPreviewStyleFull];
   PASS([[made identifier] isEqual:@"marker"] && [marker.askedPath isEqual:cutPath],
        "the generator registered for the kind of the path is the one asked");
-  PASS([GWLookInsidePreview generatorForKind:GWPreviewKindVideo] ==
+  PASS([GWLookInsidePreview generatorForKind:GWPreviewKindFolder] ==
            [GWLookInsidePreview generatorForKind:GWPreviewKindGeneric],
        "a kind with no generator of its own falls back to the generic one");
   [GWLookInsidePreview registerGenerator:original forKind:GWPreviewKindText];
   END_SET("S-LOOK-111 S-LOOK-301 the registry and its failures")
+
+  START_SET("S-LOOK-103 PDF pages from pdftoppm")
+  NSString *pdfPath = [root stringByAppendingPathComponent:@"doc.pdf"];
+  [PagesPDF(25) writeToFile:pdfPath atomically:NO];
+  BOOL haveRaster = GWFindTool(@"pdftoppm") != nil;
+  NSArray *pages = [GWLookInsidePreview pageImagesOfPDFAtPath:pdfPath];
+  if (haveRaster) {
+    PASS([pages count] == 20, "the first 20 pages are rendered");
+    PASS([[pages firstObject] size].width > 0 && [[pages firstObject] size].height > 0,
+         "each page is a picture");
+  }
+  else {
+    PASS(pages == nil, "without pdftoppm there are no pages");
+  }
+  NSView *pdfView = [GWLookInsidePreview viewForPath:pdfPath frame:frame style:GWPreviewStyleFull];
+  PASS(pdfView != nil && HasSubview(pdfView, NSClassFromString(@"GWFactsView")),
+       "the icon and facts show until the pages are there");
+  if (haveRaster) {
+    PASS(WaitFor(
+             ^BOOL {
+               return HasSubview(pdfView, [NSScrollView class]);
+             },
+             10),
+         "the pages replace them when rendered in the background");
+  }
+  END_SET("S-LOOK-103 PDF pages from pdftoppm")
+
+  START_SET("S-LOOK-104 video poster frame from ffmpeg")
+  NSString *videoPath = [root stringByAppendingPathComponent:@"clip.mp4"];
+  NSString *ffmpeg = GWFindTool(@"ffmpeg");
+  BOOL madeVideo = ffmpeg != nil &&
+                   GWRunTool(ffmpeg,
+                             @[
+                               @"-v", @"error", @"-y", @"-f", @"lavfi", @"-i",
+                               @"color=black:s=64x64:r=10:d=0.2[a];color=red:s=64x64:r=10:d=2[b];"
+                               @"[a][b]concat=n=2:v=1:a=0",
+                               @"-c:v", @"mpeg4", videoPath
+                             ],
+                             20);
+  if (ffmpeg == nil) {
+    [@"x" writeToFile:videoPath atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    PASS([GWLookInsidePreview posterFrameOfVideoAtPath:videoPath] == nil,
+         "without ffmpeg there is no poster frame");
+  }
+  else {
+    PASS(madeVideo, "the fixture video is made");
+    NSImage *poster = [GWLookInsidePreview posterFrameOfVideoAtPath:videoPath];
+    PASS(poster != nil && [poster size].width == 64, "a poster frame is made");
+    NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:[poster TIFFRepresentation]];
+    NSColor *middle = [rep colorAtX:32 y:32];
+    PASS([middle redComponent] > 0.5, "it is a representative frame, not the black first one");
+  }
+  NSView *videoView = [GWLookInsidePreview viewForPath:videoPath
+                                                 frame:frame
+                                                 style:GWPreviewStyleFull];
+  PASS([videoView isKindOfClass:NSClassFromString(@"GWFactsView")],
+       "the video preview is icon and facts, with the poster set when it arrives");
+  if (madeVideo) {
+    PASS(WaitFor(
+             ^BOOL {
+               return FieldOf(videoView, "_picture") != nil;
+             },
+             10),
+         "the poster frame arrives in the background");
+  }
+  END_SET("S-LOOK-104 video poster frame from ffmpeg")
 
   [files removeItemAtPath:root error:NULL];
   [pool release];

@@ -42,7 +42,8 @@ t_SidebarLook_OBJC_FILES += ../../Workspace/GWSidebar.m
 
 # (Q-C-0208, Q-C-0214) The folder preview is built in as it is, with ARC
 # like the application.
-t_LookInsideFacts_OBJC_FILES += ../../Workspace/GWLookInsidePreview.m
+t_LookInsideFacts_OBJC_FILES += ../../Workspace/GWLookInsidePreview.m \
+  ../../Workspace/GWExternalTool.m
 ../../Workspace/GWLookInsidePreview.m_FILE_FLAGS += -fobjc-arc
 
 # (Q-A-0207, Q-A-0209) The view options panel is built in as it is, with
@@ -216,7 +217,9 @@ t_SearchBar_OBJC_FILES += ../../Workspace/GWSearchController.m
 
 # (S-LOOK-100 to S-LOOK-111, S-LOOK-301) The previews are built in as they are,
 # with ARC like the application.
-t_LookInsidePreviews_OBJC_FILES += ../../Workspace/GWLookInsidePreview.m
+t_LookInsidePreviews_OBJC_FILES += ../../Workspace/GWLookInsidePreview.m \
+  ../../Workspace/GWExternalTool.m
+../../Workspace/GWExternalTool.m_FILE_FLAGS += -fobjc-arc
 
 # (S-SRCH-400) The list that shows search results is built in as it
 # is, with ARC like the application, with the stand-ins of
@@ -252,3 +255,7 @@ t_DragPicture_OBJC_FILES += ../../Workspace/GWDragPicture.m \
 # application; the test stands in for the saving of a search.
 t_SearchSnapshot_OBJC_FILES += ../../Workspace/GWSearchController.m Support/ChangeNotice.m
 Support/ChangeNotice.m_FILE_FLAGS += -fobjc-arc
+
+# (S-LOOK-303) The thumbnail reader is built in as it is, with ARC like the
+# application, to see an audio file's cover art become a thumbnail.
+t_ThumbnailAudio_OBJC_FILES += ../../Workspace/GWThumbnails.m

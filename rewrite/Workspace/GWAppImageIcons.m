@@ -4,6 +4,7 @@
  */
 
 #import "GWAppImageIcons.h"
+#import "GWExternalTool.h"
 #import <Foundation/Foundation.h>
 
 /* The extraction tool gets this long per run. */
@@ -21,45 +22,6 @@ NSImage *GWAppImageIconForItem(GWItem *item, CGFloat size)
     return nil;
   }
   return [[GWAppImageIcons shared] iconForItem:item size:size];
-}
-
-static NSString *FindTool(NSString *name)
-{
-  NSString *search = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
-  for (NSString *folder in [search ?: @"/usr/bin:/bin" componentsSeparatedByString:@":"]) {
-    NSString *path = [folder stringByAppendingPathComponent:name];
-    if ([folder length] > 0 && [[NSFileManager defaultManager] isExecutableFileAtPath:path]) {
-      return path;
-    }
-  }
-  return nil;
-}
-
-/* Runs tool, never through a shell, for at most ToolLimit; YES when it
- * ended with status 0. */
-static BOOL RunTool(NSString *tool, NSArray *arguments)
-{
-  NSTask *task = [[NSTask alloc] init];
-  [task setLaunchPath:tool];
-  [task setArguments:arguments];
-  [task setStandardOutput:[NSFileHandle fileHandleWithNullDevice]];
-  [task setStandardError:[NSFileHandle fileHandleWithNullDevice]];
-  @try {
-    [task launch];
-  }
-  @catch (NSException *e) {
-    return NO;
-  }
-  NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:ToolLimit];
-  while ([task isRunning] && [limit timeIntervalSinceNow] > 0) {
-    [NSThread sleepForTimeInterval:0.05];
-  }
-  if ([task isRunning]) {
-    [task terminate];
-    [task waitUntilExit];
-    return NO;
-  }
-  return [task terminationStatus] == 0;
 }
 
 @implementation GWAppImageIcons {
@@ -168,7 +130,7 @@ static BOOL RunTool(NSString *tool, NSArray *arguments)
     return NO;
   }
   unsigned long long offset = GWAppImagePayloadOffset(head);
-  NSString *tool = FindTool(@"unsquashfs");
+  NSString *tool = GWFindTool(@"unsquashfs");
   if (((const unsigned char *)[head bytes])[10] != 2 || offset == 0) {
     /* A type 1 image is an ISO file system; its icon is not read. */
     [store recordAppImageVerdict:YES broken:NO forPath:path];
@@ -184,7 +146,7 @@ static BOOL RunTool(NSString *tool, NSArray *arguments)
                                                                     globallyUniqueString]]];
   NSString *offsetText = [NSString stringWithFormat:@"%llu", offset];
   NSArray *base = @[ @"-no-progress", @"-o", offsetText, @"-d", folder, path ];
-  BOOL ok = RunTool(tool, [base arrayByAddingObject:@".DirIcon"]);
+  BOOL ok = GWRunTool(tool, [base arrayByAddingObject:@".DirIcon"], ToolLimit);
   NSString *icon = [folder stringByAppendingPathComponent:@".DirIcon"];
   NSString *target = [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:icon];
   if (ok && target != nil) {
@@ -194,7 +156,7 @@ static BOOL RunTool(NSString *tool, NSArray *arguments)
     }
     [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
     ok = [target length] > 0 && [target rangeOfString:@".."].location == NSNotFound &&
-         RunTool(tool, [base arrayByAddingObject:target]);
+         GWRunTool(tool, [base arrayByAddingObject:target], ToolLimit);
     icon = [folder stringByAppendingPathComponent:target];
   }
   /* The icon is stored as the image carries it: drawing is left to the
