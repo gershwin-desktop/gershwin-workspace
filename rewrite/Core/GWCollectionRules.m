@@ -231,9 +231,14 @@ NSString *GWDateText(NSDate *date, BOOL relative)
   if (date == nil) {
     return @"--";
   }
-  NSDateFormatter *time = [[NSDateFormatter alloc] init];
-  [time setDateStyle:NSDateFormatterNoStyle];
-  [time setTimeStyle:NSDateFormatterShortStyle];
+  NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+  [formatter setDateStyle:NSDateFormatterNoStyle];
+  [formatter setTimeStyle:NSDateFormatterShortStyle];
+  /* Newer locale data puts a narrow space before AM and PM; the list
+   * shows a plain one (S-VIEW-118). */
+  NSString *time = [[formatter stringFromDate:date]
+      stringByReplacingOccurrencesOfString:[NSString stringWithFormat:@"%C", (unichar)0x202F]
+                                withString:@" "];
   if (relative) {
     NSCalendar *calendar = [NSCalendar currentCalendar];
     unsigned units = NSYearCalendarUnit | NSMonthCalendarUnit | NSDayCalendarUnit;
@@ -241,14 +246,15 @@ NSString *GWDateText(NSDate *date, BOOL relative)
                                                              fromDate:[NSDate date]]];
     NSTimeInterval since = [date timeIntervalSinceDate:today];
     if (since >= 0 && since < 86400) {
-      return [NSString stringWithFormat:@"Today, %@", [time stringFromDate:date]];
+      return [@"Today " stringByAppendingString:time];
     }
     if (since < 0 && since >= -86400) {
-      return [NSString stringWithFormat:@"Yesterday, %@", [time stringFromDate:date]];
+      return [@"Yesterday " stringByAppendingString:time];
     }
   }
-  NSDateFormatter *full = [[NSDateFormatter alloc] init];
-  [full setDateStyle:NSDateFormatterShortStyle];
-  [full setTimeStyle:NSDateFormatterShortStyle];
-  return [full stringFromDate:date];
+  /* The date and the time joined by a space, never the formatter's comma,
+   * as the old app's list shows them (S-VIEW-118). */
+  [formatter setDateStyle:NSDateFormatterShortStyle];
+  [formatter setTimeStyle:NSDateFormatterNoStyle];
+  return [NSString stringWithFormat:@"%@ %@", [formatter stringFromDate:date], time];
 }

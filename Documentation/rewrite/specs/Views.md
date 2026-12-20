@@ -591,9 +591,11 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
 - **S-VIEW-118** Dates are plain by default: a short date and time in the
   user's language without seconds or weekday.  With relative dates on, today
   reads "Today" plus the time, yesterday "Yesterday" plus the time (the words
-  and the join come from the localization), and every other date, including
-  future dates, the plain short form.  The three date columns share the
-  wording (E22).  Cards: none.  Test: missing.
+  come from the localization), and every other date, including future
+  dates, the plain short form.  Date and time are joined by a space, never
+  a comma, as the old app shows them.  The three date columns share the
+  wording (E22).  Cards: T-040.  Test: unit
+  `rewrite/Tests/Core/t_CollectionRules.m`.
 - **S-VIEW-119** A date cell too narrow for its text drops the time first,
   then shows the numeric short date.  Cards: Q-A-0233, Q-A-0232.  Test:
   missing.
