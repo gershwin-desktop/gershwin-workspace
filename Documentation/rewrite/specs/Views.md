@@ -718,6 +718,9 @@ global, not per folder (E30).
   fill the remaining space.  The column at the right edge is cut off, not
   squeezed, and the deepest column is scrolled into view whole.  Cards:
   Q-A-0211.  Test: missing.
+  Detail (T-040): a row's icon starts 3 points into its column, its name 7
+  points after the icon; columns that fit the width show no horizontal
+  scroller, also once a vertical one appears.  Test: Viewers/t_FolderLook.m.
 - **S-VIEW-203** A plain drag of a column's grip, which sits under the
   column's vertical scroller, widens only that column for this window only
   and stores nothing.  An Option-drag at the end of the drag widens every

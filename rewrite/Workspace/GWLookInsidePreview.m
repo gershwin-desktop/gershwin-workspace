@@ -152,8 +152,7 @@ static NSFont *FactsFont(GWPreviewStyle style)
                    hints:nil];
   }
   else {
-    NSImage *icon = GWIconForItem(_item, side);
-    [icon drawInRect:box fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
+    GWDrawImageUpright(GWIconForItem(_item, side), box, 1.0);
   }
   NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
   [centred setAlignment:NSCenterTextAlignment];

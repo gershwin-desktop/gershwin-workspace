@@ -4,6 +4,7 @@
  */
 
 #import "GWDockStack.h"
+#import "GWLayoutHost.h"
 #import "GWOperations.h"
 #import <GWCore/GWCore.h>
 
@@ -213,10 +214,8 @@ NSSize GWDockMenuSize(NSMenu *menu)
     }
     GWItem *item = [_items objectAtIndex:i];
     NSRect icon = [self iconRectInCell:cell];
-    NSImage *image = [[NSWorkspace sharedWorkspace] iconForFile:item.path];
-    [image setFlipped:YES];
-    [image drawInRect:icon fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
-    [image setFlipped:NO];
+    /* Not by flipping the shared picture, which other views draw too. */
+    GWDrawImageUpright([[NSWorkspace sharedWorkspace] iconForFile:item.path], icon, 1.0);
     NSRect label =
         _fan ? NSMakeRect(NSMinX(cell) + 4, NSMidY(cell) - 8, NSMinX(icon) - NSMinX(cell) - 12, 16)
              : NSMakeRect(NSMinX(cell) + 2, NSMaxY(icon) + 2, NSWidth(cell) - 4, 28);

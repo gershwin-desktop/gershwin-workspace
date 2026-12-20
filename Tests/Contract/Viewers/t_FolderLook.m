@@ -6,8 +6,8 @@
 /* t_FolderLook.m - the look of a browsing window as the old application
  * shows it (T-040): the standard folders the sidebar lists (S-VIEW-345)
  * the default frame (S-VIEW-348), the toolbar (S-VIEW-347), the icon
- * grid (S-VIEW-001, S-VIEW-349) and the list's cells and metrics (S-VIEW-105,
- * S-VIEW-118, S-VIEW-121, S-VIEW-127). */
+ * grid (S-VIEW-001, S-VIEW-349), the list's cells and metrics (S-VIEW-105,
+ * S-VIEW-118, S-VIEW-121, S-VIEW-127) and the column rows (S-VIEW-202). */
 
 #import "ViewersCommon.h"
 
@@ -67,7 +67,7 @@ int main(void)
     NSNumber *w;
     NSDictionary *screen, *row, *cells, *back, *search, *view, *look, *action, *first, *second,
         *fifth;
-    NSArray *tiles, *toolbar, *all;
+    NSArray *tiles, *toolbar, *columns, *all;
     NSRect frame, r;
     CGFloat dockTop = 0;
     NSUInteger i;
@@ -188,6 +188,18 @@ int main(void)
                    WTPStr(row));
     PASS(!VFlag(client, w, WTPWindowHasHScroller),
          "S-VIEW-127 a list that fits shows no horizontal scroller")
+
+    /* S-VIEW-202: the column rows. */
+    LShow(client, w, WTPViewTypeColumn);
+    columns = WTPPlain([client.app columnsInWindow: w]);
+    row = [client itemNamed: @"zero.txt" inWindow: w];
+    WTP_PASS_FIXED([columns count] > 0
+                   && LNear(NSMinX(LRect(row, WTPItemIconFrame))
+                            - NSMinX(LRect([columns objectAtIndex: 0], WTPColumnFrame)), 3),
+                   "T-040", "S-VIEW-202 a row's icon starts 3 points into its column (%s)",
+                   WTPStr(row));
+    WTP_PASS_FIXED(!VFlag(client, w, WTPWindowHasHScroller), "T-040",
+                   "S-VIEW-127 columns that fit show no horizontal scroller");
 
     VClose(client, w);
     VRemove(root);

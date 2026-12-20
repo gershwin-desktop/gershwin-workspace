@@ -96,11 +96,8 @@ static NSFont *StripFont(void)
     NSRect cell = NSInsetRect([[cells objectAtIndex:i] rectValue], 6, 6);
     GWItem *item = [GWItem itemAtPath:[_overviewPaths objectAtIndex:i]];
     CGFloat side = MIN(NSWidth(cell), NSHeight(cell) - 16);
-    [GWIconForItem(item, side)
-        drawInRect:NSMakeRect(NSMidX(cell) - side / 2, NSMinY(cell), side, side)
-          fromRect:NSZeroRect
-         operation:NSCompositeSourceOver
-          fraction:1.0];
+    GWDrawImageUpright(GWIconForItem(item, side),
+                       NSMakeRect(NSMidX(cell) - side / 2, NSMinY(cell), side, side), 1.0);
     NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
     [centred setAlignment:NSCenterTextAlignment];
     [centred setLineBreakMode:NSLineBreakByTruncatingMiddle];
