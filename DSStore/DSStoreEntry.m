@@ -454,14 +454,15 @@ static DSStoreEntry *patchedPlistEntry(NSString *filename, NSString *code,
 }
 
 + (DSStoreEntry *)windowGeometryEntryForFile:(NSString *)filename rect:(NSRect)rect viewStyle:(NSString *)viewStyle {
-    /* fwi0: 16 bytes: top/left/bottom/right (2-byte big-endian each), then a
+    /* fwi0: 16 bytes: top/left/bottom/right (2-byte big-endian each, signed:
+     * a negative double cast straight to unsigned is undefined), then a
      * 4-byte view-style 4CC, then 4 bytes of flags/unknown. */
     NSMutableData *data = [NSMutableData dataWithCapacity:16];
 
-    uint16_t top    = swapInt16HostToBig((uint16_t)rect.origin.y);
-    uint16_t left   = swapInt16HostToBig((uint16_t)rect.origin.x);
-    uint16_t bottom = swapInt16HostToBig((uint16_t)(rect.origin.y + rect.size.height));
-    uint16_t right  = swapInt16HostToBig((uint16_t)(rect.origin.x + rect.size.width));
+    uint16_t top    = swapInt16HostToBig((uint16_t)(int16_t)rect.origin.y);
+    uint16_t left   = swapInt16HostToBig((uint16_t)(int16_t)rect.origin.x);
+    uint16_t bottom = swapInt16HostToBig((uint16_t)(int16_t)(rect.origin.y + rect.size.height));
+    uint16_t right  = swapInt16HostToBig((uint16_t)(int16_t)(rect.origin.x + rect.size.width));
 
     [data appendBytes:&top length:2];
     [data appendBytes:&left length:2];
@@ -583,10 +584,10 @@ static DSStoreEntry *patchedPlistEntry(NSString *filename, NSString *code,
     /* fwi0: top/left/bottom/right(0-7) style4CC(8-11) flags(12-15).
      * Workspace owns the bounds and the view style; the trailing flags/unknown
      * bytes are carried forward. */
-    uint16_t top    = swapInt16HostToBig((uint16_t)rect.origin.y);
-    uint16_t left   = swapInt16HostToBig((uint16_t)rect.origin.x);
-    uint16_t bottom = swapInt16HostToBig((uint16_t)(rect.origin.y + rect.size.height));
-    uint16_t right  = swapInt16HostToBig((uint16_t)(rect.origin.x + rect.size.width));
+    uint16_t top    = swapInt16HostToBig((uint16_t)(int16_t)rect.origin.y);
+    uint16_t left   = swapInt16HostToBig((uint16_t)(int16_t)rect.origin.x);
+    uint16_t bottom = swapInt16HostToBig((uint16_t)(int16_t)(rect.origin.y + rect.size.height));
+    uint16_t right  = swapInt16HostToBig((uint16_t)(int16_t)(rect.origin.x + rect.size.width));
 
     char style[4] = {'i', 'c', 'n', 'v'};
     if (viewStyle) {

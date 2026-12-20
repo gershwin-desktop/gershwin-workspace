@@ -696,11 +696,12 @@ static NSString *entryKey(NSString *filename, NSString *code)
     DSStoreEntry *entry = [self entryForFilename:@"." code:@"fwi0"];
     if (entry && [[entry value] isKindOfClass:[NSData class]] && [[entry value] length] >= 8) {
         const unsigned char *fb = [(NSData *)[entry value] bytes];
-        /* stored big-endian: top/left/bottom/right (2 bytes each) */
-        uint16_t top    = (uint16_t)((fb[0] << 8) | fb[1]);
-        uint16_t left   = (uint16_t)((fb[2] << 8) | fb[3]);
-        uint16_t bottom = (uint16_t)((fb[4] << 8) | fb[5]);
-        uint16_t right  = (uint16_t)((fb[6] << 8) | fb[7]);
+        /* stored big-endian: top/left/bottom/right (2 bytes each), signed:
+         * a window on a screen left of or above the main one is negative. */
+        int16_t top    = (int16_t)((fb[0] << 8) | fb[1]);
+        int16_t left   = (int16_t)((fb[2] << 8) | fb[3]);
+        int16_t bottom = (int16_t)((fb[4] << 8) | fb[5]);
+        int16_t right  = (int16_t)((fb[6] << 8) | fb[7]);
         return NSMakeRect(left, top, right - left, bottom - top);
     }
     return NSZeroRect;

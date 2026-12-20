@@ -68,6 +68,28 @@ int main(void)
   }
   END_SET("a four-char value outside ASCII survives a save")
 
+  START_SET("a negative window origin reads back negative")
+  {
+    /* top -20, left -30, bottom 400, right 500, big-endian int16. */
+    static const unsigned char fwi0[16] = { 0xFF, 0xEC, 0xFF, 0xE2, 0x01, 0x90, 0x01, 0xF4,
+                                            'i',  'c',  'n',  'v',  0,    0,    0,    0 };
+    DSStoreEntry *e = [[[DSStoreEntry alloc]
+        initWithFilename:@"."
+                    code:@"fwi0"
+                    type:@"blob"
+                   value:[NSData dataWithBytes:fwi0 length:sizeof(fwi0)]] autorelease];
+    DSStore *s = [DSStore createStoreAtPath:path withEntries:[NSArray arrayWithObject:e]];
+    NSRect r = [s windowGeometryRectForDirectory];
+
+    PASS(r.origin.x == -30 && r.origin.y == -20 && r.size.width == 530 && r.size.height == 420,
+         "window bounds keep their sign");
+    e = [DSStoreEntry windowGeometryEntryForFile:@"."
+                                            rect:NSMakeRect(-30, -20, 530, 420)
+                                       viewStyle:@"icnv"];
+    PASS(memcmp([[e value] bytes], fwi0, 8) == 0, "negative bounds are written signed");
+  }
+  END_SET("a negative window origin reads back negative")
+
   [[NSFileManager defaultManager] removeItemAtPath:[path stringByDeletingLastPathComponent]
                                              error:NULL];
   [arp release];
