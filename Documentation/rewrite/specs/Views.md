@@ -105,7 +105,11 @@ them.
   missing (perf scenario "open a 10k-item folder").
 - **S-VIEW-011** A label colour is part of the picture drawn for the item,
   as a dot composited into the icon image, so it costs no second drawing
-  pass.  Cards: Q-A-0234.  Test: missing.
+  pass.  One function (`GWImageWithLabel`) draws a dot with a darker rim at the
+  bottom-right corner, 10 points wide and 2 in on a 64-point icon; the icon, list,
+  column and desktop presentations all get it through `GWIconForItem`, which
+  caches the composed picture by item, label and size.  Cards: Q-A-0234.
+  Test: unit `rewrite/Tests/Workspace/t_LabelDot.m`.
 
 ### 1.2 Free placement, snap to grid, arranging
 

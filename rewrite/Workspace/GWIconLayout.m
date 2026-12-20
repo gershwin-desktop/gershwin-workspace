@@ -9,6 +9,7 @@
 #import "GWCustomIcons.h"
 #import "GWExtensionsManager.h"
 #import "GWItemCollectionController.h"
+#import "GWLabelDot.h"
 #import "GWThumbnails.h"
 
 static const CGFloat Margin = 8;
@@ -25,7 +26,7 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
   return GWIconForItemShowingPreview(item, size, YES);
 }
 
-NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
+static NSImage *BareIconForItem(GWItem *item, CGFloat size, BOOL preview)
 {
   /* A picture's own content, once it is ready (S-LOOK-400). */
   NSImage *thumbnail = preview ? GWThumbnailForItem(item, size) : nil;
@@ -70,6 +71,30 @@ NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
     [cache setObject:image forKey:key];
   }
   return image;
+}
+
+NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
+{
+  NSImage *bare = BareIconForItem(item, size, preview);
+  if (item.label == GWLabelNone || bare == nil) {
+    return bare;
+  }
+  /* The picture with its label dot, made once.  The key holds the label, and the entry the bare
+   * picture it was made from, so a picture that changed (a thumbnail arriving) is composed
+   * again. */
+  static NSCache *marked;
+  if (marked == nil) {
+    marked = [[NSCache alloc] init];
+    [marked setCountLimit:1024]; /* bounded: a long session visits many folders */
+  }
+  NSString *key =
+      [NSString stringWithFormat:@"%@:%d:%d:%d", item.path, (int)item.label, (int)size, preview];
+  NSArray *entry = [marked objectForKey:key];
+  if (entry == nil || [entry objectAtIndex:0] != bare) {
+    entry = @[ bare, GWImageWithLabel(bare, item.label) ];
+    [marked setObject:entry forKey:key];
+  }
+  return [entry objectAtIndex:1];
 }
 
 /* A name broken onto at most two lines (S-VIEW-024): after the last space,
@@ -563,17 +588,6 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
       y += [self lineHeight];
     }
     [NSGraphicsContext restoreGraphicsState];
-    if (item.label != GWLabelNone) {
-      /* The label dot belongs to the icon picture (S-VIEW-011). */
-      static const CGFloat colours[8][3] = { { 0, 0, 0 },       { 0.6, 0.6, 0.6 },
-                                             { 0.4, 0.8, 0.2 }, { 0.7, 0.4, 0.8 },
-                                             { 0.3, 0.5, 1.0 }, { 1.0, 0.9, 0.2 },
-                                             { 1.0, 0.3, 0.3 }, { 1.0, 0.6, 0.2 } };
-      const CGFloat *rgb = colours[item.label & 7];
-      [[NSColor colorWithCalibratedRed:rgb[0] green:rgb[1] blue:rgb[2] alpha:1] set];
-      [[NSBezierPath
-          bezierPathWithOvalInRect:NSMakeRect(NSMaxX(icon) - 12, NSMaxY(icon) - 12, 10, 10)] fill];
-    }
   }
   if (!NSIsEmptyRect(_band)) {
     [[NSColor colorWithCalibratedRed:0.3 green:0.5 blue:0.9 alpha:0.2] set];

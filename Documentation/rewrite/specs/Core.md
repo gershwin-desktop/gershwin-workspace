@@ -215,7 +215,7 @@ Cards: Q-A-0228.  Test: Items/t_FolderModel.m (labels set through the menu).
 
 **S-CORE-029** The label dot is part of the icon picture, not a second drawing
 pass.  A presentation that draws the icon draws the dot with it.
-Cards: Q-A-0234.  Test: missing (pixel test).
+Cards: Q-A-0234.  Test: Workspace/t_LabelDot.m (pixel test).
 
 **S-CORE-030** A name-locked item cannot be renamed in place.  The flag is the
 Finder's name-locked bit; it is independent of the lock used by file operations.

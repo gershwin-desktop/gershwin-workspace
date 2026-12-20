@@ -54,3 +54,14 @@ t_ColumnOptionQuirks_OBJC_FILES += ../../Workspace/GWViewOptionsPanel.m
 # application.
 t_ThumbnailOpenQuirks_OBJC_FILES += ../../Workspace/GWThumbnails.m
 ../../Workspace/GWThumbnails.m_FILE_FLAGS += -fobjc-arc
+
+# (S-DESK-048, Q-C-0002, Q-C-0003, Q-C-0005, Q-C-0011, Q-C-0012) The Run
+# command rules are built in as they are, with ARC like the application.
+t_RunPanel_OBJC_FILES += ../../Workspace/GWRunCompletion.m
+t_RunCompletion_OBJC_FILES += ../../Workspace/GWRunCompletion.m
+../../Workspace/GWRunCompletion.m_FILE_FLAGS += -fobjc-arc
+
+# (S-VIEW-011) The label dot compositing is built in as it is, with ARC like the
+# application.
+t_LabelDot_OBJC_FILES += ../../Workspace/GWLabelDot.m
+../../Workspace/GWLabelDot.m_FILE_FLAGS += -fobjc-arc
