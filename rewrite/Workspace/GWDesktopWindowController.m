@@ -6,6 +6,7 @@
 #import "GWDesktopWindowController.h"
 #import "GWAliasCommands.h"
 #import "GWCommandTable.h"
+#import "GWDesktopArea.h"
 #import "GWDiskImageOpen.h"
 #import "GWDiskRename.h"
 #import "GWExtensionsManager.h"
@@ -25,10 +26,6 @@ NSString *const GWDockThicknessKey = @"thickness";
 
 /* The strip the menu bar takes at the top of the primary monitor. */
 static const CGFloat MenuBarHeight = 22;
-/* The measured margins of the desktop grid (Desktop.md section 4). */
-static const CGFloat SideMargin = 26;
-static const CGFloat TopMargin = 12;
-static const CGFloat BottomMargin = 8;
 /* (T-039) The icon size of a desktop with no stored view options. */
 static const CGFloat DesktopIconSize = 48;
 /* Position writes are gathered for this long (S-DESK-022). */
@@ -297,25 +294,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     primary = [[self window] frame];
   }
   NSRect area = [self localRectForScreenRect:primary];
-  area.origin.y += MenuBarHeight;
-  area.size.height -= MenuBarHeight;
-  switch (_dockEdge) {
-    case GWScreenEdgeLeft:
-      area.origin.x += _dockThickness;
-      area.size.width -= _dockThickness;
-      break;
-    case GWScreenEdgeRight:
-      area.size.width -= _dockThickness;
-      break;
-    case GWScreenEdgeTop:
-      area.origin.y += _dockThickness;
-      area.size.height -= _dockThickness;
-      break;
-    case GWScreenEdgeBottom:
-      area.size.height -= _dockThickness;
-      break;
-  }
-  return area;
+  return GWDesktopUsableArea(area, MenuBarHeight, _dockEdge, _dockThickness);
 }
 
 /* The primary usable area and the other monitors, where a stored place may
@@ -334,14 +313,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 /* The usable area without the grid margins (S-DESK-011). */
 - (NSRect)iconArea
 {
-  NSRect area = [self primaryUsableArea];
-  /* (T-039) The rightmost column's half width is its margin from the
-   * edge (S-DESK-020); the side margin keeps the left side clear. */
-  area.origin.x += SideMargin;
-  area.size.width -= SideMargin;
-  area.origin.y += TopMargin;
-  area.size.height -= TopMargin + BottomMargin;
-  return area;
+  return GWDesktopIconArea([self primaryUsableArea]);
 }
 
 - (void)layOutScreen

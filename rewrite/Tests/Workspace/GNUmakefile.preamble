@@ -141,3 +141,8 @@ t_DockAdoption_OBJC_FILES += ../../Workspace/GWDockAdoption.m ../../Workspace/GW
 # Stand-ins shared by several tests live in Support/, where gnustep-tests
 # does not take them for tests of their own.
 ADDITIONAL_INCLUDE_DIRS += -ISupport
+
+# (S-DESK-011) The desktop's icon area rules are built in as they are, with
+# ARC like the application.
+t_DesktopArea_OBJC_FILES += ../../Workspace/GWDesktopArea.m
+../../Workspace/GWDesktopArea.m_FILE_FLAGS += -fobjc-arc

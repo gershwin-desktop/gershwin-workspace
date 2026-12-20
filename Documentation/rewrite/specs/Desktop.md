@@ -108,8 +108,8 @@ Dock and the menu bar.
   small margin at top and bottom, minus the edge the Dock takes (its width at
   the left or right, its height at the bottom).  Other monitors show only the
   background.  A hidden Dock (S-DOCK-006) takes no part of the area.  Cards:
-  Q-B-0202, Q-A-0305.  Test: missing (old unit:
-  Tests/Desktop/t_GWDesktopGridGeometry.m).
+  Q-B-0202, Q-A-0305.  Test: unit `rewrite/Tests/Workspace/t_DesktopArea.m`
+  (GWDesktopUsableArea and GWDesktopIconArea).
 - **S-DESK-012** When the primary monitor changes, or a monitor is plugged
   in or out, the window is re-framed to the server's current geometry, the
   usable area is recomputed and the icons and Dock follow the new primary.
@@ -369,7 +369,8 @@ Dock and the menu bar.
   notice after the change is applied, so an observer that reads at once sees
   the new state; a setter runs only for a real change, because the notice
   also fires for the manager's own writes.  Cards: Q-B-0204, Q-B-0208.  Test:
-  missing.
+  unit `rewrite/Tests/Core/t_PreferencesDescriptions.m` (the set
+  "S-DESK-046").
 
 ### 1.10 The menu bar
 

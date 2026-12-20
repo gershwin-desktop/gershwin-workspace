@@ -58,7 +58,7 @@ WorkspaceNext_OBJC_FILES += GWArrangeLogically.m GWRewindWindow.m
 WorkspaceNext_OBJC_FILES += GWDesktopBackground.m GWAppIcon.m GWRunPanel.m GWRunCompletion.m
 # The sidebar and path bar of folder windows (T-040).
 WorkspaceNext_OBJC_FILES += GWSidebar.m
-WorkspaceNext_OBJC_FILES += GWLowDiskWarning.m
+WorkspaceNext_OBJC_FILES += GWLowDiskWarning.m GWDesktopArea.m
 # The toolbar's pictures, the old app's own (T-040).
 WorkspaceNext_RESOURCE_FILES = $(wildcard Resources/*.tiff)
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
