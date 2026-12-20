@@ -910,8 +910,17 @@ is persisted; everything else is shared.
 - **S-VIEW-345** At launch the standard folders of the home folder
   (Applications, Documents, Downloads, Music, Pictures, Public, Templates,
   Videos) are made when missing, as the old app makes them, so the sidebar
-  has them to list.  One that cannot be made is not listed.  Cards: T-040.
-  Test: Viewers/t_FolderLook.m.
+  has them to list.  One that cannot be made is not listed.  The sidebar
+  shows the old app's foldable sections: LOCAL USER (Desktop, the home
+  folder under the user's name, then Applications, Documents, Downloads,
+  Music, Pictures and Videos that exist), DOMAINS (/Local, /Network,
+  /System that exist), VOLUMES (the System Disk, then the volumes a user
+  mounted), NETWORK and SEARCH FOR.  Rows are 20 points, icons 16 points
+  at 17 with the theme's picture of the folder's role or the hard disk,
+  names from 40; a section title has its fold triangle at 3 and its bold
+  title from 16.5.  Folding is shared by every window of the session.
+  Cards: T-040.  Test: Viewers/t_FolderLook.m, unit
+  `rewrite/Tests/Workspace/t_SidebarLook.m`.
 
 ### 4.3 Navigation
 

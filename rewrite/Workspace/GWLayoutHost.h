@@ -53,3 +53,16 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size);
 /* (T-036) The same; without preview never the picture of the content
  * (S-VIEW-009). */
 NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview);
+
+/* Draws image into rect of the focused view the right way up: the plain
+ * -drawInRect:fromRect:operation:fraction: ignores a flipped view in
+ * GNUstep and draws the picture upside down there. */
+static inline void GWDrawImageUpright(NSImage *image, NSRect rect, CGFloat fraction)
+{
+  [image drawInRect:rect
+            fromRect:NSZeroRect
+           operation:NSCompositeSourceOver
+            fraction:fraction
+      respectFlipped:YES
+               hints:nil];
+}

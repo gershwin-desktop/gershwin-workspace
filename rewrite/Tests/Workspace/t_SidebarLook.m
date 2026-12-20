@@ -1,0 +1,140 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The sidebar as the old app shows it (S-VIEW-345): the sections and
+ * their rows, the system disk, and the pixels of a section title and an
+ * entry. */
+
+#import "../Platform/ApplicationTestSupport.h"
+#import "GWSidebar.h"
+#import "Testing.h"
+
+/* What GWSidebar.m takes from the rest of the application: no searches
+ * are saved, and items draw no picture of their own. */
+NSImage *GWIconForItem(GWItem *item, CGFloat size)
+{
+  return nil;
+}
+
+BOOL GWOpenSavedSearchItem(GWItem *item)
+{
+  return NO;
+}
+
+NSArray *GWSidebarBuiltInSearchTitles(void)
+{
+  return [NSArray arrayWithObjects:@"Today", @"Yesterday", nil];
+}
+
+GWSearchSpec *GWSidebarBuiltInSearch(NSString *title, NSDate *now)
+{
+  return nil;
+}
+
+NSArray *GWSidebarSavedSearchPaths(void)
+{
+  return [NSArray array];
+}
+
+void GWSidebarRemoveSavedSearch(NSString *path) {}
+
+NSString *const GWSidebarSearchesDidChangeNotification = @"GWSidebarSearchesDidChange";
+
+static NSDictionary *Section(NSArray *sections, NSString *title)
+{
+  for (NSDictionary *section in sections) {
+    if ([[section objectForKey:@"title"] isEqual:title]) {
+      return section;
+    }
+  }
+  return nil;
+}
+
+/* The view's pixels; bitmap rows count from the top like the view's. */
+static NSBitmapImageRep *Capture(NSView *view)
+{
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:[view frame]
+                                                 styleMask:NSBorderlessWindowMask
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:NO];
+  [window setContentView:view];
+  [window orderFront:nil];
+  [view lockFocus];
+  [view drawRect:[view bounds]];
+  NSBitmapImageRep *rep =
+      [[[NSBitmapImageRep alloc] initWithFocusedViewRect:[view bounds]] autorelease];
+  [view unlockFocus];
+  [window orderOut:nil];
+  [window autorelease];
+  return rep;
+}
+
+static CGFloat Gray(NSBitmapImageRep *rep, NSInteger x, NSInteger y)
+{
+  NSUInteger pixel[5] = { 0 };
+  [rep getPixel:pixel atX:x y:y];
+  return (pixel[0] + pixel[1] + pixel[2]) / (3 * 255.0);
+}
+
+/* The darkest pixel of a rectangle. */
+static CGFloat Darkest(NSBitmapImageRep *rep, NSRect rect)
+{
+  CGFloat darkest = 1;
+  for (NSInteger y = NSMinY(rect); y < NSMaxY(rect); y++) {
+    for (NSInteger x = NSMinX(rect); x < NSMaxX(rect); x++) {
+      darkest = MIN(darkest, Gray(rep, x, y));
+    }
+  }
+  return darkest;
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  START_SET("T-040 sidebar look")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+
+  NSArray *sections = GWSidebarSections();
+  NSArray *titles = [sections valueForKey:@"title"];
+  NSArray *want = [NSArray
+      arrayWithObjects:@"LOCAL USER", @"DOMAINS", @"VOLUMES", @"NETWORK", @"SEARCH FOR", nil];
+  BOOL sameTitles = [titles isEqual:want];
+  PASS(sameTitles, "S-VIEW-345 the sections in order");
+
+  NSArray *user = [Section(sections, @"LOCAL USER") objectForKey:@"rows"];
+  NSDictionary *home = [NSDictionary
+      dictionaryWithObjectsAndKeys:NSUserName(), @"title", NSHomeDirectory(), @"path", nil];
+  BOOL listsHome = [user containsObject:home];
+  PASS(listsHome, "S-VIEW-345 the home folder is listed under the user's name");
+
+  NSDictionary *disk = [[Section(sections, @"VOLUMES") objectForKey:@"rows"] firstObject];
+  PASS([[disk objectForKey:@"title"] isEqual:@"System Disk"] &&
+           [[disk objectForKey:@"path"] isEqual:@"/"],
+       "S-VIEW-345 VOLUMES starts with the system disk");
+  NSImage *diskImage = GWPlaceImage(@"/", 16);
+  PASS(diskImage != nil && NSEqualSizes([diskImage size], NSMakeSize(16, 16)),
+       "S-VIEW-345 the system disk has a 16-point picture of its own");
+
+  GWSidebar *sidebar = [[[GWSidebar alloc] initWithFrame:NSMakeRect(0, 0, 166, 200)] autorelease];
+  NSBitmapImageRep *rep = Capture(sidebar);
+  /* Row 0 is LOCAL USER: its triangle at 3 and its title from 16.5. */
+  PASS(Darkest(rep, NSMakeRect(3, 6, 6, 6)) < 0.5, "S-VIEW-345 a section has its fold triangle");
+  PASS(Darkest(rep, NSMakeRect(17, 4, 60, 12)) < 0.5 &&
+           Darkest(rep, NSMakeRect(10, 0, 6, 20)) > 0.8,
+       "S-VIEW-345 a section title starts 16.5 points in");
+  /* The home folder's row, after the section title: its name from 40,
+   * nothing between icon and name. */
+  CGFloat homeTop = 20 * (1 + [user indexOfObject:home]);
+  PASS(Darkest(rep, NSMakeRect(41, homeTop + 4, 20, 12)) < 0.5 &&
+           Darkest(rep, NSMakeRect(34, homeTop, 5, 20)) > 0.8,
+       "S-VIEW-345 an entry's name starts 40 points in");
+
+  END_SET("T-040 sidebar look")
+
+  [pool release];
+  return 0;
+}

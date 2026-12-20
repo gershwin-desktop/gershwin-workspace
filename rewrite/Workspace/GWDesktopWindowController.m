@@ -13,6 +13,7 @@
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
 #import "GWSavedSearchCommands.h"
+#import "GWSidebar.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -489,6 +490,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 {
   [self takeVolumes:volumes];
   [self reloadItems];
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWSidebarVolumesDidChangeNotification
+                                                      object:nil];
   for (GWVolume *gone in changes.disappeared) {
     if (!(gone.removable || gone.kind == GWVolumeKindImage)) {
       continue;

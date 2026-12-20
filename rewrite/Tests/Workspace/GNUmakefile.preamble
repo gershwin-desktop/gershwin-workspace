@@ -35,3 +35,7 @@ ADDITIONAL_LDFLAGS += -Wl,-rpath,$(CURDIR)/../../Core/GWCore.framework/Versions/
   -Wl,-rpath,$(CURDIR)/../../Platform/GWPlatform.framework/Versions/1 \
   -Wl,-rpath,$(CURDIR)/../../CoreServices/GWCoreServices.framework/Versions/1 \
   -Wl,--disable-new-dtags
+
+# (T-040) The sidebar is built in as it is, with ARC like the application.
+t_SidebarLook_OBJC_FILES += ../../Workspace/GWSidebar.m
+../../Workspace/GWSidebar.m_FILE_FLAGS += -fobjc-arc
