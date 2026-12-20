@@ -1778,8 +1778,8 @@ resolution, 2xx the commands.
   refuses either attribute, both go into a `._` sidecar in AppleDouble form
   (entry 9 the Finder information, entry 2 the fork) and no attribute is
   left behind.  Cards: Q-A-0132.  Test: Items/t_Alias.m.
-- **S-ALIAS-003** The Finder information is 32 bytes: type `alis`, creator
-  `MACS`, flags 0x8400 (alias and custom icon), everything else zero, so
+- **S-ALIAS-003** The Finder information is 32 bytes: type `alis` (`fdrp`
+  for an alias of a folder, as the Finder writes it), creator `MACS`, flags 0x8400 (alias and custom icon), everything else zero, so
   the has-been-inited bit stays clear and Finder looks at the file itself.
   Cards: Q-A-0131.  Test: Items/t_Alias.m (type).
 - **S-ALIAS-004** The resource fork holds exactly one resource, type

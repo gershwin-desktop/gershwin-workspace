@@ -391,7 +391,8 @@ NSString *GWAliasFindMovedItem(NSString *path, NSString *mountPoint, uint32_t in
 {
   NSMutableData *info = [NSMutableData dataWithLength:FinderInfoLength];
   unsigned char *b = [info mutableBytes];
-  memcpy(b, "alisMACS", 8);
+  /* The Finder types an alias of a folder fdrp, any other alis. */
+  memcpy(b, _isFolder ? "fdrpMACS" : "alisMACS", 8);
   b[FinderFlagsOffset] = (unsigned char)(AliasFinderFlags >> 8);
   b[FinderFlagsOffset + 1] = (unsigned char)AliasFinderFlags;
   return info;

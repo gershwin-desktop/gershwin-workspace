@@ -213,6 +213,9 @@ int main(void)
   const unsigned char *i = [info bytes];
   PASS([info length] == 32 && memcmp(i, "alisMACS", 8) == 0, "type alis, creator MACS")
   PASS(BE16(i + 8) == 0x8400, "the alias and custom icon flags, not inited")
+  NSData *folderInfo = [[GWAlias aliasForPath:docs] finderInfo];
+  PASS([folderInfo length] == 32 && memcmp([folderInfo bytes], "fdrpMACS", 8) == 0,
+       "an alias of a folder has type fdrp, as the Finder writes it")
   NSData *ad = [GWAlias appleDoubleWithFinderInfo:info resourceFork:fork];
   PASS(BE32([ad bytes]) == 0x00051607, "the sidecar is AppleDouble")
   PASS_EQUAL([GWAlias entry:9 inAppleDouble:ad], info, "the sidecar's Finder information")
