@@ -36,6 +36,9 @@ static __weak GWItemCollectionController *RenamingCollection;
   /* The press may start a rename once the double-click interval has passed
    * (T-034, S-CORE-063, S-CORE-075). */
   BOOL _pressRenames;
+  /* The item a slow second click renames once the double-click time is
+   * over; a cancel must name it, as the request was made with it. */
+  GWItemIdentity *_renameAfterClick;
 }
 
 - (instancetype)init
@@ -254,8 +257,9 @@ static __weak GWItemCollectionController *RenamingCollection;
   }
   if (_pressRenames && [_layout itemAtPoint:point] == item) {
     _pressRenames = NO;
+    _renameAfterClick = item.identity;
     [self performSelector:@selector(renameAfterClick:)
-               withObject:item.identity
+               withObject:_renameAfterClick
                afterDelay:GWRenameClickDelay([NSEvent doubleClickInterval])];
     return;
   }
@@ -481,6 +485,7 @@ static __weak GWItemCollectionController *RenamingCollection;
 /* T-034: the click's rename, if nothing changed the selection meanwhile. */
 - (void)renameAfterClick:(GWItemIdentity *)identity
 {
+  _renameAfterClick = nil;
   GWItem *item = [self itemWithIdentity:identity];
   if (item != nil && _renamed == nil && [[self selectedItems] count] == 1 &&
       [self isSelected:item]) {
@@ -492,9 +497,13 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (void)cancelRenameAfterClick
 {
+  if (_renameAfterClick == nil) {
+    return;
+  }
   [NSObject cancelPreviousPerformRequestsWithTarget:self
                                            selector:@selector(renameAfterClick:)
-                                             object:nil];
+                                             object:_renameAfterClick];
+  _renameAfterClick = nil;
 }
 
 - (void)beginRenameOfItem:(GWItem *)item
