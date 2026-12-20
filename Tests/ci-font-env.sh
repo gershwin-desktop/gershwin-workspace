@@ -15,6 +15,11 @@ export FONTCONFIG_FILE=$FONTCONFIG_PATH/fonts.conf
 if command -v fc-cache >/dev/null 2>&1; then
   fc-cache -f /System/Library/Fonts >/dev/null 2>&1
 fi
+# An installed system names Inter-Medium as NSFont in gershwin-system's
+# global defaults; without it GNUstep asks for Helvetica, which the Gershwin
+# fonts.conf does not provide, and a menu then has no font to measure with.
+defaults write NSGlobalDomain NSFont Inter-Medium
+defaults write NSGlobalDomain NSFontSize 13
 if [ -z "$(fc-list Inter 2>/dev/null | head -n 1)" ]; then
   echo "FATAL: the Gershwin fonts (Inter in /System/Library/Fonts, via $FONTCONFIG_FILE) are not installed; the view suites need them" >&2
   return 1 2>/dev/null || exit 1
