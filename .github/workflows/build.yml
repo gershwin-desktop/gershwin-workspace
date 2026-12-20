@@ -209,8 +209,11 @@ jobs:
           touch /home/contract/.contract-scratch
           mkdir -p "$GITHUB_WORKSPACE/contract-logs"
           chmod a+rwx "$GITHUB_WORKSPACE/contract-logs"
+          # Xvfb on Arch misreports its monitor; a dummy Xorg is the one
+          # 800x600 monitor instead (Tests/ci-contract-xorg.sh).
+          display=$(sh gershwin-workspace/Tests/ci-contract-xorg.sh "$GITHUB_WORKSPACE/contract-logs")
           runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs" \
-            sh gershwin-workspace/Tests/run-contract.sh
+            CONTRACT_DISPLAY="$display" sh gershwin-workspace/Tests/run-contract.sh
 
       - name: Upload contract logs
         if: always()
@@ -229,9 +232,10 @@ jobs:
           make -C gershwin-workspace/rewrite install
           mkdir -p "$GITHUB_WORKSPACE/contract-logs-next"
           chmod a+rwx "$GITHUB_WORKSPACE/contract-logs-next"
+          display=$(sh gershwin-workspace/Tests/ci-contract-xorg.sh "$GITHUB_WORKSPACE/contract-logs-next")
           runuser -u contract -- env CONTRACT_KEEP="$GITHUB_WORKSPACE/contract-logs-next" \
             CONTRACT_WS=/System/Applications/WorkspaceNext.app/WorkspaceNext \
-            sh gershwin-workspace/Tests/run-contract.sh
+            CONTRACT_DISPLAY="$display" sh gershwin-workspace/Tests/run-contract.sh
 
       - name: Upload rewrite contract logs
         if: always()

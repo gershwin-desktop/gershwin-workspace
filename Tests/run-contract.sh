@@ -20,6 +20,8 @@
 #                   the tests report a pinned bug of the old one as a dashed
 #                   hope, see Contract/WTPExpect.h
 #   CONTRACT_KEEP   directory for the logs (default: a fresh temp dir)
+#   CONTRACT_DISPLAY  an X server to use instead of a private Xvfb; it must
+#                   be one 800x600 monitor (see ci-contract-xorg.sh)
 #   CONTRACT_WM     window manager to run (default: the installed one);
 #                   the suites drive menus, key windows and modal panels,
 #                   so they do not run without one
@@ -28,9 +30,10 @@
 # GNUstep takes that directory from the password database, not from $HOME.
 # So the script runs only as a scratch account whose home holds the marker
 # file .contract-scratch; CI creates one.  It empties that home before each
-# suite and never uses an inherited DISPLAY.  Only the processes it started
-# are stopped.  Needs Xvfb, xdotool, xwininfo, dbus-daemon, tar, unzip and
-# the Gershwin fonts (see run-suites.sh).
+# suite and uses no inherited DISPLAY, only CONTRACT_DISPLAY.  Only the
+# processes it started are stopped.  Needs xrandr, xdotool, xwininfo,
+# dbus-daemon, tar, unzip, Xvfb unless CONTRACT_DISPLAY is set, and the
+# Gershwin fonts (see run-suites.sh).
 
 here=$(cd "$(dirname "$0")" && pwd)
 
@@ -58,9 +61,10 @@ home=$(getent passwd "$user" | cut -d: -f6)
 }
 
 missing=""
-for tool in Xvfb xrandr xdotool xwininfo xprop dbus-daemon tar unzip gnustep-tests; do
+for tool in xrandr xdotool xwininfo xprop dbus-daemon tar unzip gnustep-tests; do
   command -v $tool >/dev/null 2>&1 || missing="$missing $tool"
 done
+[ -n "${CONTRACT_DISPLAY:-}" ] || command -v Xvfb >/dev/null 2>&1 || missing="$missing Xvfb"
 [ -z "$missing" ] || { echo "FATAL: not installed:$missing" >&2; exit 2; }
 [ -x "$ws" ] || { echo "FATAL: no executable at $ws" >&2; exit 2; }
 [ -x "$wm" ] || { echo "FATAL: no window manager at $wm" >&2; exit 2; }
@@ -142,33 +146,23 @@ export XDG_RUNTIME_DIR=$work/xdg
 export FONTCONFIG_PATH=/System/Library/Preferences
 export FONTCONFIG_FILE=$FONTCONFIG_PATH/fonts.conf
 
-# The screen size every contract result so far was recorded at.
-dfile=$work/display
-Xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$dfile" 2>"$logs/xvfb.log" &
-xpid=$!
-reported() { [ -s "$dfile" ]; }
-wait_for 20 reported || { echo "FATAL: Xvfb did not report a display" >&2; exit 1; }
-num=$(head -n 1 "$dfile")
-export DISPLAY=:$num
-
-# The suites run on the one 800x600 monitor they were recorded at.  Xvfb on
-# Arch lights its only output with a 1280x1024 mode, the only one it offers,
-# on this 800x600 screen, and the toolkit and the desktop then lay out for a
-# monitor larger than the screen: that output is given the screen's size.
-one_monitor() {
-  xrandr --listmonitors | grep -q ' 800/[0-9]*x600/[0-9]*+0+0 '
-}
-xrandr >>"$logs/xvfb.log" 2>&1
-if ! one_monitor; then
-  output=$(xrandr | awk '/ connected/ { print $1; exit }')
-  xrandr --newmode contract800x600 40.00 800 840 968 1056 600 601 605 628 \
-    >>"$logs/xvfb.log" 2>&1
-  xrandr --addmode "$output" contract800x600 >>"$logs/xvfb.log" 2>&1
-  xrandr --output "$output" --mode contract800x600 >>"$logs/xvfb.log" 2>&1
+# The suites run on the one 800x600 monitor they were recorded at: a
+# private Xvfb, or the server CONTRACT_DISPLAY names where Xvfb misreports
+# its monitor (see ci-contract-xorg.sh).
+if [ -n "${CONTRACT_DISPLAY:-}" ]; then
+  export DISPLAY=$CONTRACT_DISPLAY
+  server="the X server $DISPLAY"
+else
+  dfile=$work/display
+  Xvfb -displayfd 3 -screen 0 800x600x24 -nolisten tcp 3>"$dfile" 2>"$logs/xvfb.log" &
+  xpid=$!
+  reported() { [ -s "$dfile" ]; }
+  wait_for 20 reported || { echo "FATAL: Xvfb did not report a display" >&2; exit 1; }
+  export DISPLAY=:$(head -n 1 "$dfile")
+  server="Xvfb $DISPLAY"
 fi
-one_monitor || {
-  echo "FATAL: Xvfb does not report one 800x600 monitor:" >&2
-  cat "$logs/xvfb.log" >&2
+xrandr --listmonitors | grep -q ' 800/[0-9]*x600/[0-9]*+0+0 ' || {
+  echo "FATAL: $server is not one 800x600 monitor:" >&2
   xrandr --verbose >&2
   exit 1
 }
@@ -195,7 +189,7 @@ wmpid=$!
 have_wm() { xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; }
 wait_for 30 have_wm || { echo "FATAL: the window manager did not start" >&2; tail -n 20 "$logs/wm.log"; exit 1; }
 
-echo "gershwin-workspace contract suites, $(uname -s), $app app on Xvfb $DISPLAY"
+echo "gershwin-workspace contract suites, $(uname -s), $app app on $server"
 
 have_desktop() {
   xwininfo -root -tree 2>/dev/null | grep -q '"Desktop":'
