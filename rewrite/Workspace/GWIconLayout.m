@@ -129,7 +129,9 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
            [[rest stringByAppendingString:ellipsis] sizeWithAttributes:attributes].width > width) {
       rest = [rest substringToIndex:[rest length] - 1];
     }
-    rest = [rest stringByAppendingString:ellipsis];
+    /* No space stands before the ellipsis. */
+    rest = [[rest stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]
+        stringByAppendingString:ellipsis];
   }
   *widest =
       MAX([first sizeWithAttributes:attributes].width, [rest sizeWithAttributes:attributes].width);

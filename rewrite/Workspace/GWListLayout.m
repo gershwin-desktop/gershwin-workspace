@@ -164,6 +164,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   NSMutableDictionary *_childModels; /* path -> GWFolderModel, observed */
   NSArray *_shownColumns;            /* of names */
   NSMutableDictionary *_comments;    /* path -> comment, read when first shown */
+  NSMutableDictionary *_versions;    /* path -> version text, read when first shown */
   GWListHeaderView *_header;
   GWListCornerView *_corner;
   NSRect _band;
@@ -188,6 +189,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     _sortColumn = @"name";
     _columns = @{};
     _comments = [NSMutableDictionary dictionary];
+    _versions = [NSMutableDictionary dictionary];
     _header = [[GWListHeaderView alloc] initWithFrame:NSMakeRect(0, 0, 0, HeaderHeight)];
     _header.list = self;
     _corner = [[GWListCornerView alloc]
@@ -392,6 +394,30 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   return [column isEqualToString:@"dateCreated"] ? item.creationDate : GWLastOpenedDate(item.path);
 }
 
+/* A package's short version string, else its build version, else "--"
+ * (S-VIEW-115).  Reading the plist on every draw is too slow, so a row is read once. */
+- (NSString *)versionTextOf:(GWItem *)item
+{
+  NSString *text = [_versions objectForKey:item.path];
+  if (text == nil) {
+    /* The plist of a GNUstep bundle or of the other layout. */
+    for (NSString *relative in @[ @"Resources/Info-gnustep.plist", @"Contents/Info.plist" ]) {
+      NSDictionary *plist = [NSDictionary
+          dictionaryWithContentsOfFile:[item.path stringByAppendingPathComponent:relative]];
+      text = [plist objectForKey:@"CFBundleShortVersionString"]
+                 ?: [plist objectForKey:@"CFBundleVersion"];
+      if (text != nil) {
+        break;
+      }
+    }
+    if (![text isKindOfClass:[NSString class]] || [text length] == 0) {
+      text = @"--";
+    }
+    [_versions setObject:text forKey:item.path];
+  }
+  return text;
+}
+
 - (NSString *)textOf:(NSString *)column item:(GWItem *)item
 {
   if ([column isEqualToString:@"name"]) {
@@ -422,6 +448,9 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     }
     /* Comments shows "--" when empty (S-VIEW-115), Description nothing. */
     return [comment length] > 0 || [column isEqualToString:@"description"] ? comment : @"--";
+  }
+  if ([column isEqualToString:@"version"]) {
+    return [self versionTextOf:item];
   }
   if ([column isEqualToString:@"where"]) {
     return [[item.path stringByDeletingLastPathComponent] stringByAbbreviatingWithTildeInPath];
@@ -602,6 +631,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   }];
   _rowIndex = index;
   [_comments removeAllObjects];
+  [_versions removeAllObjects];
   if (_collection != nil && _collection.layout == self) {
     _collection.shownItems = [rows count] > [_collection.items count] ? rows : nil;
   }

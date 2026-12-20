@@ -34,6 +34,12 @@ static const CGFloat ListIconSize = 16;
   return self;
 }
 
+/* Whole points, never below 100 (S-VIEW-202). */
+- (void)setColumnWidth:(CGFloat)columnWidth
+{
+  _columnWidth = MAX(100, round(columnWidth));
+}
+
 - (BOOL)isFlipped
 {
   return YES;

@@ -601,7 +601,7 @@ static BOOL GlobalFlag(NSString *key)
 - (void)applyListOptions
 {
   NSString *list = GWViewRecordList;
-  _listLayout.textSize = MAX(8, [[_state option:@"textSize" ofRecord:list] doubleValue]);
+  _listLayout.textSize = GWListTextSize([[_state option:@"textSize" ofRecord:list] doubleValue]);
   _listLayout.iconSize = [[_state option:@"iconSize" ofRecord:list] doubleValue] >= 32 ? 32 : 16;
   _listLayout.useRelativeDates = [[_state option:@"useRelativeDates" ofRecord:list] boolValue];
   /* Columns another application stored by default would bring its widths;

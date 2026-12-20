@@ -20,6 +20,12 @@
 - (void)listLayoutDidChangeRows:(GWListLayout *)list;
 @end
 
+/* The list's text size is 10 to 16 points (S-VIEW-115). */
+static inline CGFloat GWListTextSize(CGFloat size)
+{
+  return MIN(16, MAX(10, size));
+}
+
 @interface GWListLayout : NSView <GWLayoutView, GWFolderModelObserver>
 @property (nonatomic, weak) id<GWListLayoutDelegate> delegate;
 @property (nonatomic) CGFloat textSize;
