@@ -1,0 +1,116 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* How Info windows open: one per item up to ten and a summary beyond that,
+ * an item with a window gets that window and no second one (S-INSP-001),
+ * the window's title and make (S-INSP-002) and that it comes up with
+ * nothing chosen (S-INSP-004). */
+
+#import "../Platform/ApplicationTestSupport.h"
+#import "GWInspector.h"
+#import "Testing.h"
+#import <AppKit/AppKit.h>
+#import <GWCore/GWCore.h>
+
+extern NSMutableArray *GWStubAsked(void);
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSString *root = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"gwinfoopen-%@",
+                                                                [[NSProcessInfo processInfo]
+                                                                    globallyUniqueString]]];
+  [[NSFileManager defaultManager] createDirectoryAtPath:root
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  root = [root stringByResolvingSymlinksInPath];
+  NSMutableArray *paths = [NSMutableArray array];
+  for (int i = 0; i < 11; i++) {
+    NSString *path =
+        [root stringByAppendingPathComponent:[NSString stringWithFormat:@"f%02d.txt", i]];
+    [[NSMutableData dataWithLength:3] writeToFile:path atomically:NO];
+    [paths addObject:path];
+  }
+  GWInspector *inspector = nil;
+  NSArray *windows = nil;
+
+  START_SET("S-INSP-001 one Info window per item, the same window again, a summary beyond ten")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  inspector = [[[GWInspector alloc] init] autorelease];
+  [inspector showInfoForPaths:[paths subarrayWithRange:NSMakeRange(0, 3)]];
+  windows = [[[inspector infoWindows] copy] autorelease];
+  PASS([windows count] == 3, "three items open three windows");
+  [inspector showInfoForPaths:[paths subarrayWithRange:NSMakeRange(1, 2)]];
+  PASS_EQUAL([inspector infoWindows], windows, "an item with a window gets that one, not a second");
+  [inspector showInfoForPaths:[paths subarrayWithRange:NSMakeRange(0, 10)]];
+  PASS([[inspector infoWindows] count] == 10, "ten items open ten windows");
+  GWInspector *many = [[[GWInspector alloc] init] autorelease];
+  [many showInfoForPaths:paths];
+  PASS([[many infoWindows] count] == 0, "eleven items open the summary and no Info windows");
+  END_SET("S-INSP-001 one Info window per item, the same window again, a summary beyond ten")
+
+  START_SET("S-INSP-002 S-INSP-004 the window's title and make, and nothing chosen")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  GWInspector *single = [[[GWInspector alloc] init] autorelease];
+  [single showInfoForPaths:@[ [paths objectAtIndex:0] ]];
+  NSWindow *window = [[single infoWindows] objectAtIndex:0];
+  PASS_EQUAL([window title], @"f00.txt Info", "the title is the shown name and Info");
+  NSUInteger mask = [window styleMask];
+  PASS((mask & NSTitledWindowMask) && (mask & NSClosableWindowMask) &&
+           (mask & NSMiniaturizableWindowMask) && !(mask & NSResizableWindowMask),
+       "titled, closable and miniaturizable, not resizable");
+  PASS(NSWidth([[window contentView] frame]) == 300, "300 wide");
+  PASS(![window isKindOfClass:[NSPanel class]] || ![(NSPanel *)window isFloatingPanel],
+       "it does not float");
+  PASS([window initialFirstResponder] == [window contentView],
+       "the first responder is the plain content view, no field or icon");
+  PASS(![[window firstResponder] isKindOfClass:[NSTextView class]], "no field is being edited");
+  END_SET("S-INSP-002 S-INSP-004 the window's title and make, and nothing chosen")
+
+  START_SET("S-INSP-202 Return in the Name field goes through the rename checks")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  /* The Name section is closed the first time; the volatile domain keeps
+   * the setting out of the user's own defaults file. */
+  NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+  [defaults removeVolatileDomainForName:NSArgumentDomain];
+  [defaults setVolatileDomain:@{
+    GWInfoWindowOpenSectionsKey : @[ @"General", @"Name & Extension" ]
+  }
+                      forName:NSArgumentDomain];
+  GWInspector *renamer = [[[GWInspector alloc] init] autorelease];
+  NSString *taken = [paths objectAtIndex:1];
+  [renamer showInfoForPaths:@[ [paths objectAtIndex:0] ]];
+  NSWindow *renameWindow = [[renamer infoWindows] objectAtIndex:0];
+  NSTextField *field = [[renameWindow windowController] valueForKey:@"_nameField"];
+  PASS(field != nil && [field isEditable], "the Name field takes a name");
+  [GWStubAsked() removeAllObjects];
+  [field setStringValue:@"f01.txt"];
+  [[renameWindow windowController] performSelector:@selector(rename:) withObject:field];
+  PASS([GWStubAsked() count] == 1 &&
+           [[[GWStubAsked() lastObject] objectForKey:@"text"] rangeOfString:@"already taken"]
+                   .location != NSNotFound,
+       "a name already taken is refused with the rename's own sentence");
+  PASS_EQUAL([field stringValue], @"f00.txt", "and the field shows the real name again");
+  PASS([[NSFileManager defaultManager] fileExistsAtPath:taken] &&
+           [[NSFileManager defaultManager] fileExistsAtPath:[paths objectAtIndex:0]],
+       "nothing was renamed");
+  [field setStringValue:@"bad/name"];
+  [GWStubAsked() removeAllObjects];
+  [[renameWindow windowController] performSelector:@selector(rename:) withObject:field];
+  PASS([GWStubAsked() count] == 1, "a name that cannot be used is refused too");
+  END_SET("S-INSP-202 Return in the Name field goes through the rename checks")
+
+  [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
+  [pool drain];
+  return 0;
+}

@@ -71,7 +71,7 @@ them.
 - **S-VIEW-005** Automatically placed icons are packed at the plain cell
   width.  An icon whose frame was widened for a long name (S-VIEW-025) that
   falls into automatic placement drops the widening so it does not overlap
-  its neighbour.  Cards: Q-A-0175.  Test: missing.
+  its neighbour.  Cards: Q-A-0175.  Test: unit `rewrite/Tests/Workspace/t_ViewGaps.m`.
 - **S-VIEW-006** When the area is resized, automatically placed icons reflow
   at once; manually placed icons keep their positions.  An area that cannot
   scroll has exactly the size of its holder, so the layout never grows it to
@@ -195,7 +195,7 @@ them.
   Cards: Q-A-0222, Q-A-0223.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (including no space before the ellipsis).
 - **S-VIEW-025** A long label widens its icon's frame up to twice the cell
   width so more of the name draws before it is shortened.  Cards: Q-A-0174.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_ViewGaps.m`.
 - **S-VIEW-026** A title is measured once and the measurement reused, since
   icon views redraw labels many times.  Cards: Q-A-0231.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m`.
 - **S-VIEW-027** Plate metrics and colours follow the theme (default theme
@@ -311,7 +311,7 @@ and says so.
   (Bug in the old app, not carried: the item was enabled for any folder
   window, also in list or column view, where choosing it raised an internal
   error and did nothing; with the Desktop in front it acted on some other
-  open folder window.)  Cards: none.  Test: missing.
+  open folder window.)  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ViewGaps.m` (menu position and no key; enabling and context menu are not).
 - **S-VIEW-051** Preconditions.  Nothing happens, and nothing is written,
   when the view shows no items, or when the icon view is narrower or lower
   than 80 points.  The items considered are exactly the items the view
@@ -735,8 +735,7 @@ global, not per folder (E30).
   the next column already shows it.  Cards: Q-A-0212.  Test: Items/t_NeedsWTP.m.
 - **S-VIEW-205** Rows are built from the directory snapshot without a stat
   per entry; the attributes needed by a size, date or label arrangement are
-  fetched once per item during the sort.  Cards: Q-A-0236.  Test: missing
-  (perf).
+  fetched once per item during the sort.  Cards: Q-A-0236.  Test: unit `rewrite/Tests/Core/t_ViewRows.m` (the stat count itself is perf).
 - **S-VIEW-206** Selection changes apply to the column only when they differ
   from the model's.  Cards: Q-A-0237.  Test: missing.
 - **S-VIEW-207** Items appear and vanish in place as the folder changes, each
@@ -770,7 +769,7 @@ global, not per folder (E30).
   (codes); size order in `rewrite/Tests/Core/t_FolderModel.m`.
 - **S-VIEW-212** Column view icon preview off draws type icons, as in
   S-VIEW-009; Finder greys the option out while icons are off.  Cards: none.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_ViewGaps.m`.
 - **S-VIEW-213** The per-folder state is only the view style (`vstl` = `clmv`
   in the parent store) and the window record (`bwsp`).  No selected path or
   column scroll offset is stored per folder.  Cards: none (E33, E34).  Test:

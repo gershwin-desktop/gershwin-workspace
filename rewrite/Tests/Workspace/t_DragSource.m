@@ -1,0 +1,211 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* What a drag from the item views carries (S-CORE-084, Q-A-0144): the
+ * whole selection when the pressed item is part of it, the pressed item
+ * alone otherwise.  The controller is driven through the stand-in layout
+ * of Support/ItemCollectionStubs.m; the view is one that records what it
+ * is asked to drag. */
+
+#import "../Platform/ApplicationTestSupport.h"
+#import "GWItemCollectionController.h"
+#import "GWSpringLoader.h"
+#import "ItemCollectionStubs.h"
+#import "Testing.h"
+#import <Foundation/Foundation.h>
+#import <objc/runtime.h>
+#include <sys/stat.h>
+
+@interface RecordingView : NSView
+@property (nonatomic, copy) NSArray *draggedPaths;
+@property (nonatomic) NSUInteger drags;
+@end
+
+@implementation RecordingView
+- (void)dealloc
+{
+  [_draggedPaths release];
+  [super dealloc];
+}
+- (void)dragImage:(NSImage *)image
+               at:(NSPoint)point
+           offset:(NSSize)offset
+            event:(NSEvent *)event
+       pasteboard:(NSPasteboard *)pasteboard
+           source:(id)source
+        slideBack:(BOOL)slideBack
+{
+  self.draggedPaths = [pasteboard propertyListForType:NSFilenamesPboardType];
+  _drags++;
+}
+@end
+
+@interface DragOwner : NSObject <GWCollectionOwner>
+@end
+
+@implementation DragOwner
+- (void)collectionOpenItems:(NSArray *)items
+{
+}
+- (void)collectionSelectionDidChange
+{
+}
+- (NSMenu *)collectionMenuForItems:(NSArray *)items
+{
+  return nil;
+}
+- (NSString *)collectionFolderPath
+{
+  return @"/tmp";
+}
+- (void)collectionMoveItems:(NSArray *)items by:(NSSize)offset
+{
+}
+- (void)collectionWillReceiveNames:(NSArray *)names atPoint:(NSPoint)point
+{
+}
+@end
+
+/* The little of a dragging session the controller reads. */
+@interface FakeDrag : NSObject
+@property (nonatomic, strong) NSPasteboard *board;
+@end
+
+@implementation FakeDrag
+- (NSPasteboard *)draggingPasteboard
+{
+  return _board;
+}
+- (NSPoint)draggingLocation
+{
+  return NSMakePoint(50, 50);
+}
+@end
+
+@interface RefusingOwner : DragOwner
+@end
+
+@implementation RefusingOwner
+- (BOOL)collectionRefusesDrops
+{
+  return YES;
+}
+@end
+
+static NSMutableArray *LoaderCalls;
+
+static void RecordedDragOver(id self, SEL command, id collection, GWItem *item, NSArray *paths)
+{
+  [LoaderCalls addObject:@{@"collection" : collection, @"paths" : paths ?: @[]}];
+}
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  BOOL haveApplication = StartApplicationServer();
+  NSMutableArray *items = [NSMutableArray array];
+  for (NSUInteger i = 0; i < 4; i++) {
+    [items addObject:[[[GWItem alloc]
+                         initWithFolder:@"/tmp/gw-drag-source-never-created"
+                                   name:[NSString stringWithFormat:@"f%lu.txt", (unsigned long)i]
+                                   kind:GWItemKindFile
+                               identity:[GWItemIdentity identityWithDevice:1
+                                                                     inode:20 + i]] autorelease]];
+  }
+  DragOwner *owner = [[[DragOwner alloc] init] autorelease];
+  GWItemCollectionController *collection = [[[GWItemCollectionController alloc] init] autorelease];
+  GWFakeLayout *layout = [[[GWFakeLayout alloc] init] autorelease];
+  layout.items = items;
+  collection.layout = layout;
+  collection.owner = owner;
+  collection.items = items;
+  RecordingView *view =
+      [[[RecordingView alloc] initWithFrame:NSMakeRect(0, 0, 100, 100)] autorelease];
+  NSString *folder = @"/tmp/gw-drag-source-never-created/";
+
+  START_SET("S-CORE-084 Q-A-0144 a drag from the selection drags all of it")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  [collection selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:2] ]];
+  [collection pressAt:[layout pointInItemAtIndex:2] clickCount:1 modifiers:0];
+  PASS([[collection selectedItems] count] == 2, "a press on a selected item keeps the selection");
+  [collection beginDragFromView:view event:nil imageAt:NSZeroPoint];
+  PASS(view.drags == 1 && [view.draggedPaths count] == 2 &&
+           [view.draggedPaths containsObject:[folder stringByAppendingString:@"f0.txt"]] &&
+           [view.draggedPaths containsObject:[folder stringByAppendingString:@"f2.txt"]],
+       "the drag offers the paths of the whole selection");
+  [collection releaseAt:[layout pointInItemAtIndex:2]];
+  END_SET("S-CORE-084 Q-A-0144 a drag from the selection drags all of it")
+
+  START_SET("S-CORE-084 Q-A-0144 a drag from an unselected item drags that item")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  view.draggedPaths = nil;
+  [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:0];
+  PASS_EQUAL([[collection selectedItems] valueForKey:@"name"], (@[ @"f3.txt" ]),
+             "the pressed item becomes the selection");
+  [collection beginDragFromView:view event:nil imageAt:NSZeroPoint];
+  PASS_EQUAL(view.draggedPaths, (@[ [folder stringByAppendingString:@"f3.txt"] ]),
+             "and is what the drag offers");
+  [collection releaseAt:[layout pointInItemAtIndex:3]];
+  NSUInteger drags = view.drags;
+  [collection selectItems:@[]];
+  [collection beginDragFromView:view event:nil imageAt:NSZeroPoint];
+  PASS(view.drags == drags, "with nothing selected no drag starts");
+  END_SET("S-CORE-084 Q-A-0144 a drag from an unselected item drags that item")
+
+  START_SET("S-CORE-089 Q-A-0145 every view behind a drag is told, whatever it answers")
+  if (!haveApplication) {
+    SKIP("no Xvfb could start")
+  }
+  /* The spring-loader stand-in records what the collection tells it. */
+  Method method =
+      class_getInstanceMethod([GWSpringLoader class], @selector(dragOverCollection:item:paths:));
+  IMP original = method_getImplementation(method);
+  method_setImplementation(method, (IMP)RecordedDragOver);
+  LoaderCalls = [NSMutableArray array];
+  NSString *root = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[@"gwdrag-"
+                                         stringByAppendingString:[[NSProcessInfo processInfo]
+                                                                     globallyUniqueString]]];
+  NSString *dest = [root stringByAppendingPathComponent:@"dest"];
+  NSString *src = [root stringByAppendingPathComponent:@"src"];
+  for (NSString *d in @[ dest, src ]) {
+    [[NSFileManager defaultManager] createDirectoryAtPath:d
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+  }
+  NSString *file = [src stringByAppendingPathComponent:@"f.txt"];
+  [@"x" writeToFile:file atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  NSPasteboard *board = [NSPasteboard pasteboardWithUniqueName];
+  [board declareTypes:@[ NSFilenamesPboardType ] owner:nil];
+  [board setPropertyList:@[ file ] forType:NSFilenamesPboardType];
+  FakeDrag *drag = [[[FakeDrag alloc] init] autorelease];
+  drag.board = board;
+  GWItemCollectionController *entered = [[[GWItemCollectionController alloc] init] autorelease];
+  GWFakeLayout *enteredLayout = [[[GWFakeLayout alloc] init] autorelease];
+  enteredLayout.items = items;
+  entered.layout = enteredLayout;
+  RefusingOwner *refusing = [[[RefusingOwner alloc] init] autorelease];
+  entered.owner = refusing;
+  entered.items = items;
+  NSDragOperation answer = [entered operationForDrag:(id<NSDraggingInfo>)drag
+                                             atPoint:NSMakePoint(50, 50)];
+  PASS(answer == NSDragOperationNone, "a view that takes no drops answers none");
+  PASS([LoaderCalls count] == 1 && [[LoaderCalls lastObject][@"collection"] isEqual:entered] &&
+           [[LoaderCalls lastObject][@"paths"] isEqual:@[ file ]],
+       "and still tells spring-loading of the drag and what it carries");
+  [entered noteDragOver:(id<NSDraggingInfo>)drag atPoint:NSMakePoint(50, 50)];
+  PASS([LoaderCalls count] == 2, "a layout that answers the drag itself reports it the same way");
+  method_setImplementation(method, original);
+  [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
+  END_SET("S-CORE-089 Q-A-0145 every view behind a drag is told, whatever it answers")
+
+  [pool drain];
+  return 0;
+}

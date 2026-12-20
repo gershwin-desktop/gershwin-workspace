@@ -131,7 +131,7 @@ Dock and the menu bar.
   never kept as a phantom icon.  Cards: Q-B-0111.  Test: missing
   (Shell/t_NeedsWTP.m skips: needs a restart fixture).
 - **S-DESK-015** The Desktop shows no Trash icon.  The Trash is the Dock's
-  last tile (S-DOCK-013), as in Finder.  Cards: none.  Test: missing.
+  last tile (S-DOCK-013), as in Finder.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (the Trash is the last tile).
 - **S-DESK-016** The root file system and every mounted volume appear as disk
   icons on the desktop, before the items of the Desktop folder, whatever the
   sort order (S-CORE-023).  The root is named by the localized name of the
@@ -152,7 +152,7 @@ Dock and the menu bar.
   volume manager) are tracked by the desktop itself.  Cards: Q-B-0217.  Test:
   missing (Shell/t_NeedsWTP.m skips).
 - **S-DESK-018** A volume's icon reads its label again when it is shown, so
-  a rename made since is visible.  Cards: none.  Test: missing.
+  a rename made since is visible.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (a rename shows at once).
 
 ### 1.4 Icons and layout
 
@@ -207,8 +207,7 @@ Dock and the menu bar.
   as in a folder window and the point is converted to the icon's own
   coordinates before it is tested.  Note: the old label test used the window
   point and started a rename on any icon when the click was near the window
-  origin.  Cards: Q-A-0196, Q-B-0203.  Test: missing (old unit:
-  Tests/Desktop/t_GWDesktopIconLabel.m).
+  origin.  Cards: Q-A-0196, Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_DesktopHit.m` (old unit: Tests/Desktop/t_GWDesktopIconLabel.m).
 - **S-DESK-026** Clean Up and Clean Up By on the desktop follow S-VIEW-019 to
   S-VIEW-021 with the desktop's grid (S-DESK-019, S-DESK-020): the root first,
   then the other volumes, then the rest in the chosen order.  Both are in the
@@ -270,7 +269,7 @@ Dock and the menu bar.
 - **S-DESK-032** A press hits an icon only on its image or its name, the same
   test a click goes through.  Double click opens (S-VIEW-305); the opening
   entry point is the one used everywhere.  Return renames, Space and the arrow keys act as in folder windows, and a space typed while a name is edited is part of the name.  Cards:
-  Q-B-0203.  Test: missing.
+  Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_DesktopHit.m`.
 - **S-DESK-033** The desktop reports its selection like a viewer window does,
   so Look Inside, the menus and WTP use one query, and an arrow key typed in
   the Look Inside panel moves the desktop selection.  Cards: Q-C-0207.  Test:
@@ -295,11 +294,10 @@ Dock and the menu bar.
   The wanted drop positions are recorded before the operation starts, so the
   icons that appear when the file system change arrives land where they were
   dropped (S-VIEW-035).  Files from the Trash are put out (S-CORE put-back
-  rule, Q-A-0146).  Cards: Q-A-0146, Q-B-0079.  Test: missing.
+  rule, Q-A-0146).  Cards: Q-A-0146, Q-B-0079.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m` (S-CORE-088), `rewrite/Tests/Workspace/t_RenameSession.m` (S-CORE-091).
 - **S-DESK-038** A file or selection dropped on a folder icon of the desktop
   moves into that folder at once, without a question (a move can be undone).
-  Cards: none.  Test: missing in Contract (`Tests/dnd_drop_onto_desktop_folder.uitest`
-  is a uitest, not contract).
+  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m` (S-CORE-088: a drop onto a folder is a move); missing in Contract (`Tests/dnd_drop_onto_desktop_folder.uitest` is a uitest, not contract).
 - **S-DESK-039** Disk icons are never moved into the Desktop folder by a drop;
   a drag that contains only disks is a drag of disks (it can end on the Dock's
   Trash, S-DOCK-040, where it ejects).  Cards: Q-B-0203.  Test: missing.
@@ -814,7 +812,7 @@ not a separate process.
   application; when its menu goes away the stack is unregistered so the next
   click is not counted as a put-away.  A submenu is attached to its item only
   after the item is in the list, because adding an item changes its action.
-  Cards: Q-B-0186, Q-B-0188, Q-B-0191.  Test: missing.
+  Cards: Q-B-0186, Q-B-0188, Q-B-0191.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 
 ### 2.8 Magnification and style
 
@@ -870,7 +868,7 @@ not a separate process.
   style is applied before the layout is computed, and a style change
   redraws every tile's highlight at once.  Classic is not opaque while it
   holds room for magnification; only the bar is drawn.  Cards: Q-B-0130,
-  Q-B-0144, Q-B-0141.  Test: missing (old unit: Tests/Dock/t_DockStyle.m).
+  Q-B-0144, Q-B-0141.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (old unit: Tests/Dock/t_DockStyle.m).
 - **S-DOCK-054** Art fills a fixed fraction of the tile with its larger side
   (the icon box, 48 of 64 points at rest), measured on its visible part:
   transparent margins of the image are left out, and the visible part is

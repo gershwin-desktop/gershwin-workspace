@@ -279,15 +279,13 @@ history.
   rows come and go the top edge stays where it is.  It is titled, closable
   and miniaturizable, does not float, stays visible when the application is
   deactivated and takes the key only if needed.  Rows are separated by a
-  one-point line.  Cards: none.  Test: missing (white-box
-  `Tests/Operation/t_GWProgressRowLayout.m`).
+  one-point line.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_ProgressWindow.m` (the one-point line is not).
 - **S-OPS-204** A row shows, left to right, the icon (32) of what the
   operation works on, a title line, a progress bar, a status line and a Stop
   button (14 square, tooltip "Stop").  The icon is the item's own icon for
   one item, the stack-of-documents icon for several, and the Trash icon for
   Empty Trash.  Rows changed while the window is off screen are redrawn
-  explicitly when it is shown.  Cards: Q-A-0123.  Test: missing (white-box
-  `Tests/Operation/t_GWProgressRowLayout.m`).
+  explicitly when it is shown.  Cards: Q-A-0123.  Test: unit `rewrite/Tests/Workspace/t_ProgressWindow.m` (sizes and parts; the icon choice and the redraw are not).
 - **S-OPS-205** Titles.  While the items are being counted the row says
   "Preparing to copy..." (move, duplicate, link, make aliases, delete, "to
   move to the Trash", "to empty the Trash").  After counting, when the
@@ -689,14 +687,14 @@ the source of each is cited in the header comment as the documentation page.
   none.  Test: missing.
 - **S-OPS-903** `FSFileOperationCancel` stops the operation as the Stop
   button does (S-OPS-209); the callback then gets a final report with the
-  complete stage and a user-cancelled error.  Cards: none.  Test: missing.
+  complete stage and a user-cancelled error.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m` (the engine's Stop; `FSFileOperationCancel` itself is not built).
 - **S-OPS-904** The status callback receives the operation, the path of the
   item now being worked on, the stage (`kFSOperationStageUndefined`,
   `kFSOperationStagePreflighting` while the totals are counted,
   `kFSOperationStageRunning`, `kFSOperationStageComplete`), an error code
   (zero when none) and a status dictionary, at most once per interval, and
   once at the end.  The stages are the same as the "Preparing to ..." and
-  progress phases of S-OPS-205.  Cards: none.  Test: missing.
+  progress phases of S-OPS-205.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsStatusReport.m` (the engine's reports; the `FSFileOperation` callback is not built).
 - **S-OPS-905** The status dictionary uses the documented keys:
   `kFSOperationTotalBytesKey`, `kFSOperationBytesCompleteKey`,
   `kFSOperationBytesRemainingKey`, `kFSOperationTotalObjectsKey`,
@@ -764,15 +762,14 @@ the user browses on.
   Info open one Info window per selected item, up to ten.  With more than ten
   items one summary window with totals opens instead (S-INSP-401).  An item
   that already has an Info window gets that window brought forward and
-  made key, not a second one.  Cards: none.  Test: missing (white-box
-  `Tests/Inspector/t_InfoWindowCascade.m`).
+  made key, not a second one.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowOpen.m`.
 - **S-INSP-002** The window is titled "name Info" (the name as the item is
   shown, so a disk shows its label).  It is titled, closable and
   miniaturizable, not resizable, and is not a dialog: 300 wide, side margins of
   12, a header with a 32 icon beside the name, the size and the modification
   date ("Modified: date", long format), disclosure sections with no
   separator lines, rows 17 high.  It grows and shrinks with its open
-  sections and keeps its top edge fixed.  Cards: Q-B-0021.  Test: missing.
+  sections and keeps its top edge fixed.  Cards: Q-B-0021.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowOpen.m` (title, style, width; header and growth are not).
 - **S-INSP-003** Windows opened together cascade: each steps down and to the
   right from the last one; a window taller than the screen still steps on
   while its upper half shows; the steps start over at the top when one would
@@ -781,8 +778,7 @@ the user browses on.
   part is not covered).
 - **S-INSP-004** A window comes up with nothing chosen in it: the icon is
   not highlighted and no field is being edited until the user clicks one;
-  Tab still moves into the controls.  Cards: none.  Test: missing (white-box
-  `Tests/Inspector/t_InfoWindowFocus.m`).
+  Tab still moves into the controls.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowOpen.m`.
 - **S-INSP-005** Sections, in order: Comments, General, Name & Extension,
   Open with (S-PREF-401), Preview, Ownership & Permissions and, where the system has the facts,
   Unix.  Each has a disclosure triangle (drawn by the application: the theme
@@ -880,7 +876,7 @@ the user browses on.
   where its label can be written (S-PLAT-611); Return then renames the disk
   through the helper and the field, the title and the header show its label
   (the desktop's name of it), not the mount folder's name.  Cards: Q-A-0083.
-  Test: missing.
+  Test: unit `rewrite/Tests/Workspace/t_InfoWindowOpen.m` (refusals through the rename checks; the rename itself and the disk label are not).
 - **S-INSP-203** Label.  Choosing a label writes it through the one
   labelling writer used everywhere, so every open window showing the item
   refreshes at once; a failure shows the alert of S-INSP-201.  The pop-up

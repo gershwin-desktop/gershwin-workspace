@@ -112,6 +112,8 @@ static void UseMemoryDefaults(void)
 @interface GWDockWindowController (TestAccess)
 - (void)buildTiles;
 - (void)readSettings;
+- (NSInteger)style;
+- (void)removeTileFromList:(GWDockTile *)tile;
 - (void)layOut;
 - (void)computeFramesInto:(NSMutableArray *)frames progress:(CGFloat)progress;
 - (GWDockTile *)applicationTileFor:(NSString *)name path:(NSString *)path;
@@ -454,6 +456,60 @@ int main(void)
        "and the desktop and the strut are told (S-DESK-011)");
   [[NSNotificationCenter defaultCenter] removeObserver:observer];
   END_SET("S-DOCK-003 Q-B-0199 the edge of the Dock")
+
+  START_SET("S-DOCK-053 Q-B-0130 the style of the Dock")
+  PASS([MakeDock(@{}) style] == 0, "the default is Classic");
+  PASS([MakeDock(@{@"dockstyle" : @0}) style] == 0, "0 is Classic");
+  PASS([MakeDock(@{@"dockstyle" : @1}) style] == 1, "1 is Modern");
+  PASS([MakeDock(@{@"dockstyle" : @2}) style] == 2, "2 is 3D");
+  PASS([MakeDock(
+           @{@"dockstyle" : @3}) style] == 0 &&
+           [MakeDock(
+               @{@"dockstyle" : @99}) style] == 0 &&
+           [MakeDock(
+               @{@"dockstyle" : @-1}) style] == 0,
+       "a value from a later version is Classic, never an unstyled Dock");
+  dock = MakeDock(@{@"dockstyle" : @1});
+  [Memory.store setObject:@2 forKey:@"dockstyle"];
+  PASS([dock style] == 2, "a style written by hand is followed while running");
+  END_SET("S-DOCK-053 Q-B-0130 the style of the Dock")
+
+  START_SET("S-DOCK-047 Q-B-0186 a stack is put away")
+  dock = MakeDock(@{@"dockposition" : @1, @"folders" : @[ docs ]});
+  GWDockTile *stackTile = TileNamed(dock, @"Docs");
+  NSPoint stackAt = CentreOf(dock, stackTile);
+  [dock pressAt:stackAt];
+  [dock releaseAt:stackAt clicks:1];
+  PASS([dock valueForKey:@"_stack"] != nil, "a click on a folder tile opens its stack");
+  [dock pressAt:stackAt];
+  [dock releaseAt:stackAt clicks:1];
+  PASS([dock valueForKey:@"_stack"] == nil, "a click on the tile of the open stack puts it away");
+  [dock pressAt:stackAt];
+  [dock releaseAt:stackAt clicks:1];
+  id stack = [dock valueForKey:@"_stack"];
+  NSPanel *stackPanel = [stack valueForKey:@"_panel"];
+  PASS(stackPanel != nil && [stackPanel isVisible], "the open stack has a window on the screen");
+  NSEvent *escape = [NSEvent keyEventWithType:NSKeyDown
+                                     location:NSZeroPoint
+                                modifierFlags:0
+                                    timestamp:0
+                                 windowNumber:[stackPanel windowNumber]
+                                      context:nil
+                                   characters:@"\e"
+                  charactersIgnoringModifiers:@"\e"
+                                    isARepeat:NO
+                                      keyCode:53];
+  [stackPanel keyDown:escape];
+  PASS([dock valueForKey:@"_stack"] == nil && ![stackPanel isVisible],
+       "the Escape key puts it away");
+  [dock pressAt:stackAt];
+  [dock releaseAt:stackAt clicks:1];
+  stack = [dock valueForKey:@"_stack"];
+  stackPanel = [stack valueForKey:@"_panel"];
+  [dock removeTileFromList:stackTile];
+  PASS([dock valueForKey:@"_stack"] == nil && ![stackPanel isVisible],
+       "its tile going away puts it away");
+  END_SET("S-DOCK-047 Q-B-0186 a stack is put away")
 
   START_SET("S-DOCK-001 S-DOCK-006 the Dock window and Show Dock")
   dock = MakeDock(@{@"dockposition" : @1});

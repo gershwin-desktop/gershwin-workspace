@@ -261,3 +261,60 @@ Support/ChangeNotice.m_FILE_FLAGS += -fobjc-arc
 # (S-LOOK-303) The thumbnail reader is built in as it is, with ARC like the
 # application, to see an audio file's cover art become a thumbnail.
 t_ThumbnailAudio_OBJC_FILES += ../../Workspace/GWThumbnails.m
+
+# (S-VIEW-005, S-VIEW-025, S-VIEW-050, S-VIEW-212) The icon view, the column
+# view and the command table are built in as they are, with ARC like the
+# application, with the stand-ins of Support/IconLayoutStubs.m.
+t_ViewGaps_OBJC_FILES += ../../Workspace/GWIconLayout.m ../../Workspace/GWColumnLayout.m \
+  ../../Workspace/GWCommandTable.m Support/IconLayoutStubs.m
+../../Workspace/GWCommandTable.m_FILE_FLAGS += -fobjc-arc
+
+# (S-CORE-095 to S-CORE-097) The windows opened for a drag are closed by the
+# spring-loader as it is, with ARC like the application; the collection it
+# talks to is a stand-in of the test.
+t_SpringWindows_OBJC_FILES += ../../Workspace/GWSpringLoader.m \
+  ../../Workspace/GWInteractionRules.m Support/SpringLoaderStubs.m
+
+# (S-DESK-025, S-DESK-032) The desktop layout is built in as it is, on the icon
+# view, with ARC like the application, with the stand-ins of
+# Support/IconLayoutStubs.m.
+t_DesktopHit_OBJC_FILES += ../../Workspace/GWDesktopLayout.m ../../Workspace/GWDesktopBackground.m \
+  ../../Workspace/GWIconLayout.m ../../Workspace/GWArrangeLogically.m Support/IconLayoutStubs.m
+../../Workspace/GWDesktopLayout.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWDesktopBackground.m_FILE_FLAGS += -fobjc-arc
+
+# (S-INSP-001, S-INSP-002, S-INSP-004) The Info windows are made for real on a
+# private display; the sources are the ones of t_InfoWindowFollow.
+t_InfoWindowOpen_OBJC_FILES += Support/InspectorOwnerShim.m Support/InfoWindowShim.m \
+  Support/OperationWordsShim.m Support/OperationWordsStubs.m Support/InfoWindowStubs.m \
+  ../../Workspace/GWInspectorSummary.m ../../Workspace/GWInteractionRules.m \
+  ../../Workspace/GWInspectorViews.m ../../Workspace/GWOpenWith.m ../../Workspace/GWDiskRename.m \
+  ../../Workspace/GWCustomIcons.m ../../Workspace/GWOperationsProgress.m \
+  ../../Workspace/GWLowDiskWarning.m
+
+# (S-CORE-077, S-CORE-083, S-CORE-084) The start of a rename and the drag
+# from a selection are driven through the same controller and stand-ins as
+# the rename session.
+t_RenameStart_OBJC_FILES += ../../Workspace/GWItemCollectionController.m \
+  ../../Workspace/GWInteractionRules.m Support/ItemCollectionStubs.m
+t_DragSource_OBJC_FILES += ../../Workspace/GWItemCollectionController.m \
+  ../../Workspace/GWInteractionRules.m Support/ItemCollectionStubs.m
+
+# (S-CORE-084) The views offer move, copy and link to the target; the icon
+# and list views are built in as they are, with the stand-ins of the search
+# results test.
+t_DragMask_OBJC_FILES += ../../Workspace/GWListLayout.m ../../Workspace/GWColumnLayout.m \
+  ../../Workspace/GWIconLayout.m Support/IconLayoutStubs.m
+
+# (S-OPS-203, S-OPS-204) The Progress window is built in as it is, with ARC
+# like the application, over operations of a queue in a temporary Trash.
+t_ProgressWindow_OBJC_FILES += ../../Workspace/GWOperationsProgress.m
+
+# (S-CORE-105) A pane that is open follows a change made elsewhere; the
+# window is built in as it is, with ARC like the application.
+t_PrefsLive_OBJC_FILES += ../../Workspace/GWPreferencesWindow.m
+
+# (S-CORE-054) The list view draws its selection as it is, with the
+# stand-ins of the search results test.
+t_InactiveSelection_OBJC_FILES += ../../Workspace/GWListLayout.m ../../Workspace/GWColumnLayout.m \
+  ../../Workspace/GWIconLayout.m Support/IconLayoutStubs.m

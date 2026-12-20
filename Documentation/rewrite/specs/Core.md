@@ -422,7 +422,7 @@ Cards: Q-A-0189, Q-A-0190.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 
 **S-CORE-054** An inactive window keeps its selection and draws it in the
 inactive (grey) colour while another window has the focus.
-Cards: Q-A-0290.  Test: missing (pixel test).
+Cards: Q-A-0290.  Test: unit `rewrite/Tests/Workspace/t_InactiveSelection.m` (list view; the theme draws its active selection in the same grey, so only the inactive pixel is checked).
 
 **S-CORE-055** Select All selects every item the model shows; there are no
 reserved names beyond those of S-CORE-006, which are never shown.
@@ -562,7 +562,7 @@ Cards: Q-A-0198, Q-A-0202.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.
 **S-CORE-077** The initial text selection is the base name without extension, unless
 the item is a plain folder or the text differs from the real name (extension
 hidden), in which case all of it.
-Cards: Q-A-0198, Q-A-0203.  Test: missing.
+Cards: Q-A-0198, Q-A-0203.  Test: unit `rewrite/Tests/Workspace/t_RenameStart.m`.
 
 **S-CORE-078** Return, Enter and Tab commit the new name and leave the item selected
 (Tab does not move on).  Escape cancels and keeps the old name.  Clicking elsewhere
@@ -605,14 +605,14 @@ and redone) and goes through after every observer has taken the change in.  The
 renamed item stays selected, also through undo and redo.  The session ends before
 the editor is removed, so ending the edit is not reported as a second change.
 Renaming goes on while an unrelated panel is open beside the window.
-Cards: Q-A-0199, Q-A-0200, Q-A-0201.  Test: missing.
+Cards: Q-A-0199, Q-A-0200, Q-A-0201.  Test: unit `rewrite/Tests/Core/t_CoreSpecPins.m` (rename as an undoable operation, identity kept through undo and redo) and `rewrite/Tests/Workspace/t_RenameStart.m` (one request, session ends before the editor goes); the wait for every observer needs a live model.
 
 ### 2.6 Drag source
 
 **S-CORE-084** Dragging from an item that is part of the selection drags the whole
 selection; dragging an unselected item drags that item (and makes it the
 selection).  The drag offers a list of file paths, and permits move, copy and link.
-Cards: Q-A-0144.  Test: missing (Items/WTP-NEEDS.md).
+Cards: Q-A-0144.  Test: unit `rewrite/Tests/Workspace/t_DragSource.m` (what the drag carries) and `rewrite/Tests/Workspace/t_DragMask.m` (move, copy and link offered).
 
 **S-CORE-085** The drag picture shows the dragged icons.  It keeps a clear margin so
 that a compositor does not draw a shadow around the whole square.  It is hidden
@@ -628,7 +628,7 @@ for link, no badge for move, nothing for a refused drop.  The badge follows the
 current answer (S-CORE-088), not the keys alone.  On GNUstep the toolkit draws
 these badges (its drag copy and drag link cursors) from the operation the
 target answers, so the view only has to answer correctly.
-Cards: Q-A-0144, Q-A-0155.  Test: missing.
+Cards: Q-A-0144, Q-A-0155.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m` (S-CORE-088 set: the answer the view gives, which the toolkit badges; the cursor itself is not unit-testable).
 
 **S-CORE-087** Moving icons to another place inside the same free-position view
 repositions them and starts no file operation, and records the new positions in the
@@ -661,7 +661,7 @@ key and place; the drag itself needs WTP).
 **S-CORE-089** The answer is settled when the drag enters a place and kept until it
 leaves; held keys may change the operation while the offer stays.  Each view behind
 a drag is told about the entry even when the drag was not forwarded to it.
-Cards: Q-A-0145.  Test: missing (Items/WTP-NEEDS.md notes it is hard to test).
+Cards: Q-A-0145.  Test: unit `rewrite/Tests/Workspace/t_DragSource.m` (every view is told of the drag whatever it answers; the held-keys part needs a live drag).
 
 **S-CORE-090** Dropping onto a folder icon puts the items into that folder;
 dropping on the background puts them into the window's folder.  A drop lands where
@@ -702,13 +702,13 @@ Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringLoader.m`.
 since the drag has left that branch.  A window opened this way closes again, last
 opened first, when the pointer has left it for 0.3 seconds, but crossing a border or
 the title bar on the way back in does not close it.
-Cards: Q-A-0306.  Test: missing.
+Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`.
 
 **S-CORE-096** When the drop happens, the window it lands in stays open (including
 every level of a browsing window that moved down), and every window opened for the
 drag elsewhere closes.  If the drag ends without a drop (refused, dropped on another
 application, cancelled) all windows opened for it close.
-Cards: Q-A-0306.  Test: missing.
+Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`.
 
 **S-CORE-097** Drag updates repeat every 30 ms while a drag is over one of our
 windows.  If none arrives for 0.6 seconds the drag is taken to have ended and
@@ -718,7 +718,7 @@ last update.  Opening a folder this way uses the window's own way of opening
 (a browsing window moves down, a spatial window opens a window); the windows
 that appear are the ones opened for the drag.  While a large folder is opening, the time is counted
 from the end of the opening, so a slow open does not look like a finished drag.
-Cards: Q-A-0306 (isolate-external, platform fact), Q-A-0307.  Test: missing.
+Cards: Q-A-0306 (isolate-external, platform fact), Q-A-0307.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m` (silence only after the pointer moved, 0.6 s; the 30 ms repeat is the toolkit's).
 
 ### 2.9 Cut dimming and Escape
 
@@ -802,7 +802,7 @@ Cards: Q-C-0237 (design-away).  Test: unit `rewrite/Tests/Core/t_Settings.m`.
 **S-CORE-105** A panel listening to settings (for example the Dock panel) updates
 while open when the setting changes elsewhere, whether by another panel, the menu,
 or the `defaults` tool.
-Cards: Q-C-0237.  Test: missing (Shell/WTP-NEEDS.md).
+Cards: Q-C-0237.  Test: unit `rewrite/Tests/Workspace/t_PrefsLive.m`.
 
 **S-CORE-106** The extension display mode (`GSFilenameExtensionDisplayMode`) is
 read on each use, not cached.  A change makes every shown name relabel, once.
@@ -821,7 +821,7 @@ Cards: Q-B-0054.  Test: pinned by the old unit tests; no contract test.
 **S-CORE-109** The "show preview" switch of a viewer is remembered per view type
 (icon, list, column) in the defaults; switching view type shows each type's own
 value.
-Cards: Q-C-0074.  Test: Viewers/t_ViewStateStore.m (`WTP_PASS_FIXED`).
+Cards: Q-C-0074.  Test: unit `rewrite/Tests/Core/t_CoreSpecPins.m` (also `rewrite/Tests/Core/t_Settings.m`).
 
 ### 3.2 Observable change notices
 
@@ -845,7 +845,7 @@ Cards: Q-C-0237, Q-B-0208.  Test: missing.  S-CORE-110 below is the rule.
 **S-CORE-110** Each notice in the table is posted after the values it announces are
 stored, and at most once per user action.  A distributed notice posted by another
 tool is applied as if the user had made the change.
-Cards: Q-B-0208.  Test: missing.
+Cards: Q-B-0208.  Test: unit `rewrite/Tests/Core/t_CoreSpecPins.m` (stored before the notice, once per change; applying a distributed notice from another tool is not built yet).
 
 ### 3.3 Keys owned by Core
 
