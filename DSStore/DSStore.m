@@ -647,7 +647,8 @@ static NSString *entryKey(NSString *filename, NSString *code)
     
     DSStoreEntry *entry = [self entryForFilename:filename code:code];
     if (entry) {
-        [_entries removeObject:entry];
+        /* By identity: -removeObject: compared it with every record. */
+        [_entries removeObjectIdenticalTo:entry];
         DESTROY(_entryIndex);
         _dirty = YES;  // Mark as modified
     }
@@ -1204,19 +1205,7 @@ static NSUInteger indexOfColumn(NSArray *columns, NSString *columnName) {
 // Directory entry management methods
 
 - (void)removeAllEntriesForFilename:(NSString *)filename {
-    NSMutableArray *toRemove = [NSMutableArray array];
-    
-    for (DSStoreEntry *entry in _entries) {
-        if ([[entry filename] isEqualToString:filename]) {
-            [toRemove addObject:entry];
-        }
-    }
-    
-    for (DSStoreEntry *entry in toRemove) {
-        [_entries removeObject:entry];
-        _dirty = YES;
-    }
-    DESTROY(_entryIndex);
+    [self removeAllEntriesForFilenames:[NSSet setWithObject:filename]];
 }
 
 - (void)removeAllEntriesForFilenames:(NSSet *)filenames {
@@ -1235,17 +1224,18 @@ static NSUInteger indexOfColumn(NSArray *columns, NSString *columnName) {
 }
 
 - (void)removeEntriesForFilename:(NSString *)filename codes:(NSSet *)codes {
-    NSMutableArray *toRemove = [NSMutableArray array];
-    
+    /* One pass keeping the rest: removing each match with -removeObject:
+     * compared it with every record, quadratic for an item with many. */
+    NSMutableArray *kept = [NSMutableArray arrayWithCapacity:[_entries count]];
+
     for (DSStoreEntry *entry in _entries) {
-        if ([[entry filename] isEqualToString:filename]
-            && [codes containsObject: [entry code]]) {
-            [toRemove addObject:entry];
+        if (!([[entry filename] isEqualToString:filename]
+              && [codes containsObject: [entry code]])) {
+            [kept addObject:entry];
         }
     }
-    
-    for (DSStoreEntry *entry in toRemove) {
-        [_entries removeObject:entry];
+    if ([kept count] != [_entries count]) {
+        [_entries setArray:kept];
         _dirty = YES;
     }
     DESTROY(_entryIndex);

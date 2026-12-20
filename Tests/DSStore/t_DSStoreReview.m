@@ -90,6 +90,29 @@ int main(void)
   }
   END_SET("a negative window origin reads back negative")
 
+  START_SET("removing an item's records does not compare every record")
+  {
+    DSStore *s = [DSStore createStoreAtPath:path withEntries:nil];
+    int i;
+
+    for (i = 0; i < 500; i++) {
+      [s setEntry:[DSStoreEntry longEntryForFile:@"many"
+                                            code:[NSString stringWithFormat:@"c%03d", i]
+                                           value:i]];
+      [s setEntry:[DSStoreEntry iconLocationEntryForFile:[NSString stringWithFormat:@"f%d", i]
+                                                       x:i
+                                                       y:i]];
+    }
+    compared = 0;
+    [s removeAllEntriesForFilename:@"many"];
+    PASS(compared == 0 && [[s entries] count] == 500, "records dropped without comparing");
+    compared = 0;
+    [s removeEntriesForFilename:@"f1" codes:[NSSet setWithObject:@"Iloc"]];
+    [s removeEntryForFilename:@"f2" code:@"Iloc"];
+    PASS(compared == 0 && [[s entries] count] == 498, "single records dropped by identity");
+  }
+  END_SET("removing an item's records does not compare every record")
+
   [[NSFileManager defaultManager] removeItemAtPath:[path stringByDeletingLastPathComponent]
                                              error:NULL];
   [arp release];
