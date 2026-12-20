@@ -73,8 +73,12 @@ int main(void)
     const unsigned char cut[] = { 'a', 0xC3 };
     PASS(GWSampleIsText([NSData dataWithBytes:cut length:2]),
          "a character cut off at the end still reads as text")
-    const unsigned char bad[] = { 'a', 0xC3, 'b' };
-    PASS(!GWSampleIsText([NSData dataWithBytes:bad length:3]), "invalid UTF-8 is no text")
+    const unsigned char latin[] = { 'a', 0xC3, 'b' };
+    PASS(GWSampleIsText([NSData dataWithBytes:latin length:3]),
+         "S-LOOK-101 bytes that are no UTF-8 are text (shown as Latin-1)")
+    const unsigned char control[] = { 'a', 0x02, 'b' };
+    PASS(!GWSampleIsText([NSData dataWithBytes:control length:3]),
+         "a control byte that is no whitespace is no text")
     RemoveFolder(root);
     END_SET("kind of preview")
 

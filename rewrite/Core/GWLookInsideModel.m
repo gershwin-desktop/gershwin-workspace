@@ -16,37 +16,14 @@ static NSSet *Extensions(NSString *list)
 
 BOOL GWSampleIsText(NSData *sample)
 {
+  /* Any byte sequence decodes as Latin-1 when it is not UTF-8 (S-LOOK-101),
+   * so only control bytes tell a binary file: a zero byte or a C0 control
+   * that is no whitespace or escape. */
   const unsigned char *b = [sample bytes];
-  NSUInteger n = [sample length];
-  NSUInteger i = 0;
-  while (i < n) {
-    unsigned char c = b[i];
-    if (c == 0) {
+  for (NSUInteger i = 0; i < [sample length]; i++) {
+    if (b[i] < 0x20 && memchr("\t\n\v\f\r\033", b[i], 6) == NULL) {
       return NO;
     }
-    NSUInteger follow = c < 0x80           ? 0
-                        : (c >> 5) == 0x6  ? 1
-                        : (c >> 4) == 0xE  ? 2
-                        : (c >> 3) == 0x1E ? 3
-                                           : 9;
-    if (follow == 9) {
-      return NO;
-    }
-    if (i + follow >= n && follow > 0) {
-      /* A character cut off by the end of the sample is fine. */
-      for (NSUInteger k = i + 1; k < n; k++) {
-        if ((b[k] & 0xC0) != 0x80) {
-          return NO;
-        }
-      }
-      return YES;
-    }
-    for (NSUInteger k = 1; k <= follow; k++) {
-      if ((b[i + k] & 0xC0) != 0x80) {
-        return NO;
-      }
-    }
-    i += follow + 1;
   }
   return YES;
 }

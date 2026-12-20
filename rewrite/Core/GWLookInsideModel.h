@@ -27,8 +27,8 @@ typedef NS_ENUM(NSInteger, GWPreviewKind) {
  * only when no extension decides. */
 GWPreviewKind GWPreviewKindOfPath(NSString *path, NSSet *imageExtensions);
 
-/* Whether sample is text: no zero byte and valid UTF-8, allowing for a
- * character cut off at the end (section 2.2). */
+/* Whether sample is text: no zero byte and no control byte other than
+ * whitespace and escape; what is not UTF-8 shows as Latin-1 (S-LOOK-101). */
 BOOL GWSampleIsText(NSData *sample);
 
 /* What Space, Command-Y or the toolbar button do (S-LOOK-001). */
