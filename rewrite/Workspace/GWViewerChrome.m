@@ -37,9 +37,6 @@ static NSImage *ToolbarImage(NSString *name)
   return image;
 }
 
-@interface GWToolbarView () <NSTextFieldDelegate>
-@end
-
 @implementation GWToolbarView {
   /* Left to right: {label, control, action, segment (absent for a whole
    * control)}; the view control is one entry with an action per segment. */
@@ -70,7 +67,10 @@ static NSImage *ToolbarImage(NSString *name)
   _action = [self buttonWithImage:@"GWToolbarAction" action:@selector(showActionMenu:)];
   _search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
   [[_search cell] setPlaceholderString:@"Search"];
-  [_search setDelegate:self];
+  /* The cell sends its action on every key; the window pauses before
+   * searching (Q-C-0171). */
+  [_search setTarget:self];
+  [_search setAction:@selector(searchFieldChanged:)];
   [self addSubview:_search];
   _entries = [NSMutableArray array];
   [_entries addObject:@{
@@ -234,7 +234,7 @@ static NSImage *ToolbarImage(NSString *name)
   return _search;
 }
 
-- (void)controlTextDidChange:(NSNotification *)note
+- (void)searchFieldChanged:(id)sender
 {
   /* The text is read from the field itself (S-VIEW-311). */
   [_validator searchFieldChanged:[_search stringValue]];
