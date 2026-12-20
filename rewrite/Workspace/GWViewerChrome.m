@@ -506,17 +506,16 @@ static NSImage *ToolbarImage(NSString *name)
 
 - (void)drawRect:(NSRect)dirty
 {
-  [[NSColor controlColor] set];
-  NSRectFill(dirty);
-  [[NSColor grayColor] set];
-  NSRectFill(NSMakeRect(0, NSHeight([self bounds]) - 1, NSWidth([self bounds]), 1));
+  /* The toolbar's own gradient, as in the old application (S-VIEW-348). */
+  [[GSTheme theme] drawToolbarRect:dirty frame:[self bounds] borderMask:GSToolbarViewTopBorder];
   NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
   [centred setAlignment:NSCenterTextAlignment];
-  [_text drawInRect:NSMakeRect(0, 3, NSWidth([self bounds]), NSHeight([self bounds]) - 5)
-      withAttributes:@{
-        NSFontAttributeName : ChromeFont(),
-        NSParagraphStyleAttributeName : centred
-      }];
+  NSDictionary *attributes =
+      @{ NSFontAttributeName : ChromeFont(), NSParagraphStyleAttributeName : centred };
+  CGFloat height = [_text sizeWithAttributes:attributes].height;
+  [_text drawInRect:NSMakeRect(0, floor((NSHeight([self bounds]) - 1 - height) / 2),
+                               NSWidth([self bounds]), height)
+      withAttributes:attributes];
 }
 
 @end

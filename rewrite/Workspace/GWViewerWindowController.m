@@ -40,9 +40,9 @@ static NSString *const BarsChangedNotification = @"GWViewerBarsChanged";
 
 /* Measured on the old app's window (S-VIEW-347). */
 static const CGFloat ToolbarHeight = 41;
-static const CGFloat StatusHeight = 20;
-static const CGFloat PathBarHeight = 22;
-static const CGFloat SidebarWidth = 150;
+static const CGFloat StatusHeight = 17;
+static const CGFloat PathBarHeight = 30;
+static const CGFloat SidebarWidth = 166;
 static const CGFloat PreviewWidth = 288; /* (T-035) S-LOOK-200 */
 static const CGFloat CarouselHeight = 150;
 static const CGFloat CascadeStep = 24;
@@ -349,6 +349,14 @@ static BOOL GlobalFlag(NSString *key)
     [_search.bar setFrame:NSMakeRect(0, NSMaxY(area) - bar, NSWidth(area), bar)];
     area.size.height -= bar;
   }
+  /* The sidebar runs down to the window's bottom edge; the path bar and
+   * the status bar sit beside it, under the items, as in the old app
+   * (S-VIEW-348). */
+  if (_sidebar != nil) {
+    [_sidebar setFrame:NSMakeRect(0, NSMinY(area), SidebarWidth, NSHeight(area))];
+    area.origin.x += SidebarWidth;
+    area.size.width -= SidebarWidth;
+  }
   [_statusBar setHidden:![self statusBarShown]];
   if ([self statusBarShown]) {
     if (_spatial) {
@@ -357,21 +365,16 @@ static BOOL GlobalFlag(NSString *key)
       area.size.height -= StatusHeight;
     }
     else {
-      [_statusBar setFrame:NSMakeRect(0, 0, NSWidth(area), StatusHeight)];
+      [_statusBar setFrame:NSMakeRect(NSMinX(area), 0, NSWidth(area), StatusHeight)];
       area.origin.y += StatusHeight;
       area.size.height -= StatusHeight;
     }
   }
   [_pathBar setHidden:![self pathBarShown]];
   if ([self pathBarShown]) {
-    [_pathBar setFrame:NSMakeRect(0, NSMinY(area), NSWidth(area), PathBarHeight)];
+    [_pathBar setFrame:NSMakeRect(NSMinX(area), NSMinY(area), NSWidth(area), PathBarHeight)];
     area.origin.y += PathBarHeight;
     area.size.height -= PathBarHeight;
-  }
-  if (_sidebar != nil) {
-    [_sidebar setFrame:NSMakeRect(0, NSMinY(area), SidebarWidth, NSHeight(area))];
-    area.origin.x += SidebarWidth;
-    area.size.width -= SidebarWidth;
   }
   [_preview setHidden:![self previewShown]];
   if ([self previewShown]) {

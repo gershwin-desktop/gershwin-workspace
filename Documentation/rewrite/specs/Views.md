@@ -924,7 +924,10 @@ is persisted; everything else is shared.
 - **S-VIEW-348** The first browsing window of a folder with no stored place
   fills the screen's free area: the window manager's work area, which
   leaves out the menu bar and, where reserved, the Dock, as the old app
-  opens it.  Cards: T-040.  Test: Viewers/t_FolderLook.m.
+  opens it.  The sidebar, 166 points wide, runs from the toolbar to the
+  window's bottom edge; the path bar (30 points) and the status bar (17
+  points, the toolbar's gradient) sit beside it under the items.  Cards:
+  T-040.  Test: Viewers/t_FolderLook.m.
 - **S-VIEW-324** A window beginning to show a folder it has not read before
   reads that folder's records once and hands them to the window, not twice.
   Cards: Q-C-0144.  Test: missing.
