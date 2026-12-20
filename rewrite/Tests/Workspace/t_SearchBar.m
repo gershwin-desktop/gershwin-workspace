@@ -66,23 +66,31 @@ static void WaitForCount(NSTextField *count, NSButton *stop, NSString *text)
 }
 
 /* The helper links the tree's frameworks, which are not installed while
- * the tests run: it inherits a library path that names them first. */
-static void UseTreeLibraries(NSString *helper)
+ * the tests run.  A task gets the environment the process started with, so
+ * a script in folder starts the helper with a library path naming them. */
+static NSString *HelperWithTreeLibraries(NSString *helper, NSString *folder)
 {
   NSString *tree = helper;
   for (int i = 0; i < 4; i++) {
     tree = [tree stringByDeletingLastPathComponent];
   }
-  NSMutableArray *folders = [NSMutableArray
-      arrayWithObjects:
-          [tree stringByAppendingPathComponent:@"Core/GWCore.framework/Versions/1"],
-          [tree stringByAppendingPathComponent:@"CoreServices/GWCoreServices.framework/Versions/1"],
-          nil];
-  const char *inherited = getenv("LD_LIBRARY_PATH");
-  if (inherited != NULL && *inherited != '\0') {
-    [folders addObject:[NSString stringWithUTF8String:inherited]];
+  NSString *libraries = [NSString
+      stringWithFormat:@"%@:%@",
+                       [tree stringByAppendingPathComponent:@"Core/GWCore.framework/Versions/1"],
+                       [tree stringByAppendingPathComponent:
+                                 @"CoreServices/GWCoreServices.framework/Versions/1"]];
+  NSString *script = [NSString
+      stringWithFormat:@"#!/bin/sh\nLD_LIBRARY_PATH='%@'${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} "
+                       @"exec '%@' \"$@\"\n",
+                       libraries, helper];
+  NSString *path = [folder stringByAppendingPathComponent:@"searchtool"];
+  [script writeToFile:path atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  [[NSFileManager defaultManager] setAttributes:@{
+    NSFilePosixPermissions : @0755
   }
-  setenv("LD_LIBRARY_PATH", [[folders componentsJoinedByString:@":"] fileSystemRepresentation], 1);
+                                   ofItemAtPath:path
+                                          error:NULL];
+  return path;
 }
 
 /* The helper the application ships, found beside the tests' build. */
@@ -123,8 +131,7 @@ int main(void)
   }
   NSString *helper = FindHelper();
   if (helper != nil) {
-    UseTreeLibraries(helper);
-    [GWMetadataQuery setHelperPath:helper];
+    [GWMetadataQuery setHelperPath:HelperWithTreeLibraries(helper, root)];
   }
 
   BarHost *host = [[BarHost alloc] init];
