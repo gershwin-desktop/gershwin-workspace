@@ -59,8 +59,9 @@ extern const NSUInteger GWThumbnailPixelSize;
  * the store is read-only, the source unstampable or png no PNG. */
 - (BOOL)storePNG:(NSData *)png forSource:(NSString *)source kind:(NSString *)kind;
 - (void)recordFailureForSource:(NSString *)source;
-/* Drops the entries of path and of everything below it (S-LOOK-408). */
-- (void)removeEntriesUnderPath:(NSString *)path;
+/* Drops the entries of the paths and of everything below them, in one pass
+ * over the store (S-LOOK-408). */
+- (void)removeEntriesUnderPaths:(NSArray *)paths;
 
 /* S-LOOK-408: one pass of the cleanup at time `now` (seconds since 1970).
  * Drops entries whose source is gone or changed, deletes PNG files no entry

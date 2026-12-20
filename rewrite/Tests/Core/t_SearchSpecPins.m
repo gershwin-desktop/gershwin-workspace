@@ -133,7 +133,7 @@ int main(void)
     NSDictionary *info = [[recorder->notes lastObject] userInfo];
     PASS([[info objectForKey:GWThumbnailCreatedKey] containsObject:source],
          "the created source path is announced")
-    [store removeEntriesUnderPath:source];
+    [store removeEntriesUnderPaths:@[ source ]];
     [store flush];
     info = [[recorder->notes lastObject] userInfo];
     PASS([[info objectForKey:GWThumbnailDeletedKey] containsObject:source],

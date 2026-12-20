@@ -394,15 +394,26 @@ static NSString *FileNameForSource(NSString *source)
   }
 }
 
-- (void)removeEntriesUnderPath:(NSString *)path
+/* Whether path or one of the folders above it is in paths. */
+static BOOL IsUnderOneOf(NSString *path, NSSet *paths)
 {
-  if (!_writable) {
+  for (; [path length] > 1; path = [path stringByDeletingLastPathComponent]) {
+    if ([paths containsObject:path]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)removeEntriesUnderPaths:(NSArray *)paths
+{
+  if (!_writable || [paths count] == 0) {
     return;
   }
-  NSString *prefix = [path stringByAppendingString:@"/"];
+  NSSet *taken = [NSSet setWithArray:paths];
   @synchronized(self) {
     for (NSString *source in [[self loadedEntries] allKeys]) {
-      if (![source isEqualToString:path] && ![source hasPrefix:prefix]) {
+      if (!IsUnderOneOf(source, taken)) {
         continue;
       }
       NSString *file = [[[self loadedEntries] objectForKey:source] objectForKey:@"file"];

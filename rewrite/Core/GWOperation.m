@@ -10,6 +10,7 @@
 #import "GWFileCopier.h"
 #import "GWItem.h"
 #import "GWOperationPrivate.h"
+#import "GWThumbnailStore.h"
 #import "GWTrash.h"
 
 #include <errno.h>
@@ -384,6 +385,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
    * _flushing while the flush to the device cannot be cut short. */
   NSString *_note;
   BOOL _flushing;
+  NSMutableArray *_takenAway; /* old paths of items moved or deleted */
   NSString *_resolvedSource;
   NSMutableArray *_snapshots; /* sources copied, in the order copied */
   /* Sidecars written from attributes (S-OPS-302); a source sidecar copied
@@ -415,6 +417,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
     _trash = trash;
     _condition = [[NSCondition alloc] init];
     _completed = [NSMutableArray array];
+    _takenAway = [NSMutableArray array];
     _skipped = [NSMutableArray array];
     _removedFolders = [NSMutableArray array];
     _removedModes = [NSMutableDictionary dictionary];
@@ -625,6 +628,11 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   [_condition lock];
   [_completed addObject:item];
   [_condition unlock];
+  /* A path the operation took away loses its thumbnail entries at the end,
+   * in one pass over the store; a copy keeps them (S-LOOK-408). */
+  if (from != nil && (to == nil || [self isMoveKind] || _kind == GWOperationKindRename)) {
+    [_takenAway addObject:from];
+  }
 }
 
 - (void)recordSkipped:(NSString *)path
@@ -1866,6 +1874,8 @@ static int OpenFolderNoFollow(NSString *path)
     else {
       [self runAsUser];
     }
+    /* Only this thread adds to _takenAway; the store is told once. */
+    [[GWThumbnailStore sharedStore] removeEntriesUnderPaths:_takenAway];
     /* Whatever left the Trash takes its record with it. */
     if ([_trash containsPath:_request.source] || _kind == GWOperationKindEmptyTrash) {
       [_trash pruneOrigins];

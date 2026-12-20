@@ -93,7 +93,7 @@ int main(void)
         dictionaryWithContentsOfFile:[folder stringByAppendingPathComponent:@"thumbnails.plist"]];
     PASS([disk objectForKey:second] != nil && [disk objectForKey:source] != nil,
          "S-LOOK-407 two writers merge their entries")
-    [store removeEntriesUnderPath:root];
+    [store removeEntriesUnderPaths:@[ root ]];
     PASS([store imagePathForSource:source] == nil && [store imagePathForSource:second] == nil,
          "S-LOOK-408 entries below a moved folder go at once")
     PASS([GWThumbnailStore stampOfPath:[root stringByAppendingPathComponent:@"none"]] == nil,

@@ -774,10 +774,12 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   `GWThumbnailStore` cleanupAtTime: (injectable clock, `clock` block and
   short delays for tests), startCleanupAfter:interval: (a plain NSThread at
   low priority, started by the application with 60 s and 24 h) and
-  removeEntriesUnderPath:.  A files-only orphan younger than a minute is
-  left, as its entry may be coming.  Not yet wired: the call of
-  removeEntriesUnderPath: from the operations that move, trash or delete.
-  Test: unit `rewrite/Tests/Core/t_ThumbnailCleanup.m`.
+  removeEntriesUnderPaths:.  A files-only orphan younger than a minute is
+  left, as its entry may be coming.  Wired: at its end `GWOperation` calls
+  removeEntriesUnderPaths: once with the old paths of the items it moved,
+  renamed, trashed, put back or deleted; a copy keeps its entries.
+  Test: unit `rewrite/Tests/Core/t_ThumbnailCleanup.m`,
+  `rewrite/Tests/Core/t_OpsThumbnails.m`.
 - **S-LOOK-409** When entries appear or go, the application posts the
   distributed notification `GWThumbnailsDidChangeNotification`, with the
   source paths created and deleted, and the windows redraw those items.  The
