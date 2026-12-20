@@ -233,7 +233,7 @@ Cards: Q-A-0154 (design-away), Q-A-0290 context.  Test: Smoke/t_WTPSmoke.m
 units of 1000 with no fraction below one megabyte and one decimal from there on
 up to 10 (no ".0"); a date drops the time first when space is short, then falls
 back to the numeric short date.
-Cards: Q-A-0226, Q-A-0233.  Test: missing.
+Cards: Q-A-0226, Q-A-0233.  Test: Core/t_CollectionRules.m (dates; sizes S-VIEW-121).
 
 **S-CORE-033** A disk is named by its file system label, the root file system is
 "System Disk", and a rename of a disk changes the label and reports the new name

@@ -633,8 +633,9 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   wording (E22).  Cards: T-040.  Test: unit
   `rewrite/Tests/Core/t_CollectionRules.m`.
 - **S-VIEW-119** A date cell too narrow for its text drops the time first,
-  then shows the numeric short date.  Cards: Q-A-0233, Q-A-0232.  Test:
-  missing.
+  then shows the numeric short date (`GWDateTextFitting`, used where the
+  list draws dates).  Cards: Q-A-0233, Q-A-0232.  Test: unit
+  `rewrite/Tests/Core/t_CollectionRules.m`.
 - **S-VIEW-120** Date Last Opened shows the last use date when one exists
   and otherwise the best equivalent the platform has (access time).  The
   column sorts newest first, like the other dates.  Cards: none.  Test:

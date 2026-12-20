@@ -86,6 +86,11 @@ static BOOL NaturalDirection(NSString *column, BOOL ascending)
   return ascending;
 }
 
+static BOOL IsDateColumn(NSString *column)
+{
+  return [@[ @"dateModified", @"dateCreated", @"dateLastOpened" ] containsObject:column];
+}
+
 static NSString *LabelName(GWLabel label)
 {
   NSArray *names = @[ @"--", @"Gray", @"Green", @"Purple", @"Blue", @"Yellow", @"Red", @"Orange" ];
@@ -379,16 +384,21 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   return x;
 }
 
+- (NSDate *)dateOfColumn:(NSString *)column item:(GWItem *)item
+{
+  if ([column isEqualToString:@"dateModified"]) {
+    return item.modificationDate;
+  }
+  return [column isEqualToString:@"dateCreated"] ? item.creationDate : GWLastOpenedDate(item.path);
+}
+
 - (NSString *)textOf:(NSString *)column item:(GWItem *)item
 {
   if ([column isEqualToString:@"name"]) {
     return item.displayName;
   }
-  if ([column isEqualToString:@"dateModified"]) {
-    return GWDateText(item.modificationDate, _useRelativeDates);
-  }
-  if ([column isEqualToString:@"dateCreated"]) {
-    return GWDateText(item.creationDate, _useRelativeDates);
+  if (IsDateColumn(column)) {
+    return GWDateText([self dateOfColumn:column item:item], _useRelativeDates);
   }
   if ([column isEqualToString:@"size"]) {
     if (item.kind != GWItemKindFolder) {
@@ -397,10 +407,6 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     /* "--" until calculated; packages are sized as one thing (S-VIEW-122). */
     NSNumber *size = [_folderSizes objectForKey:item.path];
     return size != nil ? GWSizeText([size unsignedLongLongValue]) : @"--";
-  }
-  if ([column isEqualToString:@"dateLastOpened"]) {
-    NSDate *date = GWLastOpenedDate(item.path);
-    return date != nil ? GWDateText(date, _useRelativeDates) : @"--";
   }
   if ([column isEqualToString:@"kind"]) {
     return item.kindDescription ?: @"";
@@ -766,9 +772,16 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     GWDrawImageUpright(GWIconForItem(item, _iconSize), icon, item.cut ? 0.4 : 1.0);
     CGFloat textY = NSMinY(whole) + floor((rowHeight - [font defaultLineHeightForFont]) / 2);
     for (NSString *column in _shownColumns) {
-      DrawCellText([self textOf:column item:item],
-                   [self textRectOfColumn:column nameText:NSMaxX(icon) + NameTextGap y:textY],
-                   [column isEqualToString:@"size"], attributes);
+      NSRect cell = [self textRectOfColumn:column nameText:NSMaxX(icon) + NameTextGap y:textY];
+      /* A narrow date cell drops the time, then shows the numeric date (S-VIEW-119). */
+      NSString *text =
+          IsDateColumn(column)
+              ? GWDateTextFitting([self dateOfColumn:column item:item], _useRelativeDates,
+                                  NSWidth(cell), ^CGFloat(NSString *candidate) {
+                                    return [candidate sizeWithAttributes:attributes].width;
+                                  })
+              : [self textOf:column item:item];
+      DrawCellText(text, cell, [column isEqualToString:@"size"], attributes);
     }
   }
   if (!NSIsEmptyRect(_band)) {

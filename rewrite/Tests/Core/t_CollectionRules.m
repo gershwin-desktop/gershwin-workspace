@@ -106,6 +106,28 @@ int main(void)
     PASS([today hasPrefix:@"Today "] && [today rangeOfString:@","].location == NSNotFound,
          "S-VIEW-118 the relative date has no comma")
     END_SET("decoration text")
+
+    START_SET("S-VIEW-119 date cell too narrow")
+    NSDate *old = [NSDate dateWithTimeIntervalSince1970:1577880000];
+    /* One unit of width per character. */
+    CGFloat (^measure)(NSString *) = ^CGFloat(NSString *text) {
+      return (CGFloat)[text length];
+    };
+    NSString *whole = GWDateText(old, NO);
+    NSString *day = [[whole componentsSeparatedByString:@" "] objectAtIndex:0];
+    PASS([GWDateTextFitting(old, NO, [whole length], measure) isEqual:whole],
+         "a date that fits is shown whole")
+    PASS([GWDateTextFitting(old, NO, [whole length] - 1, measure) isEqual:day],
+         "a cell too narrow drops the time first")
+    PASS([GWDateTextFitting(old, NO, 1, measure) isEqual:day],
+         "a cell too narrow even for the day shows the numeric short date")
+    NSString *now = GWDateText([NSDate date], YES);
+    NSString *word = GWDateTextFitting([NSDate date], YES, [now length] - 1, measure);
+    PASS([word isEqual:@"Today"], "Today loses its time first")
+    NSString *numeric = GWDateTextFitting([NSDate date], YES, 1, measure);
+    PASS(![numeric isEqual:@"Today"] && [numeric rangeOfString:@"/"].location != NSNotFound,
+         "then Today gives way to the numeric short date")
+    END_SET("S-VIEW-119 date cell too narrow")
   }
   return 0;
 }

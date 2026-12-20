@@ -59,3 +59,7 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
 NSString *GWSizeText(unsigned long long bytes);
 NSString *GWItemCountText(NSUInteger count);
 NSString *GWDateText(NSDate *date, BOOL relative);
+/* (S-VIEW-119) The date for a cell width wide: the whole text if measure says it fits, else the
+ * day without its time, else the numeric short date (also when that does not fit either). */
+NSString *GWDateTextFitting(NSDate *date, BOOL relative, CGFloat width,
+                            CGFloat (^measure)(NSString *text));

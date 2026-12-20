@@ -226,7 +226,8 @@ NSString *GWItemCountText(NSUInteger count)
   return count == 1 ? @"1 item" : [NSString stringWithFormat:@"%lu items", (unsigned long)count];
 }
 
-NSString *GWDateText(NSDate *date, BOOL relative)
+/* The date as GWDateText writes it, with or without its time. */
+static NSString *DateTextWithTime(NSDate *date, BOOL relative, BOOL withTime)
 {
   if (date == nil) {
     return @"--";
@@ -245,16 +246,41 @@ NSString *GWDateText(NSDate *date, BOOL relative)
     NSDate *today = [calendar dateFromComponents:[calendar components:units
                                                              fromDate:[NSDate date]]];
     NSTimeInterval since = [date timeIntervalSinceDate:today];
+    NSString *word = nil;
     if (since >= 0 && since < 86400) {
-      return [@"Today " stringByAppendingString:time];
+      word = @"Today";
     }
-    if (since < 0 && since >= -86400) {
-      return [@"Yesterday " stringByAppendingString:time];
+    else if (since < 0 && since >= -86400) {
+      word = @"Yesterday";
+    }
+    if (word != nil) {
+      return withTime ? [NSString stringWithFormat:@"%@ %@", word, time] : word;
     }
   }
   /* The date and the time joined by a space, never the formatter's comma,
    * as the old app's list shows them (S-VIEW-118). */
   [formatter setDateStyle:NSDateFormatterShortStyle];
   [formatter setTimeStyle:NSDateFormatterNoStyle];
-  return [NSString stringWithFormat:@"%@ %@", [formatter stringFromDate:date], time];
+  NSString *day = [formatter stringFromDate:date];
+  return withTime ? [NSString stringWithFormat:@"%@ %@", day, time] : day;
+}
+
+NSString *GWDateText(NSDate *date, BOOL relative)
+{
+  return DateTextWithTime(date, relative, YES);
+}
+
+NSString *GWDateTextFitting(NSDate *date, BOOL relative, CGFloat width,
+                            CGFloat (^measure)(NSString *text))
+{
+  /* The whole text, then the day without its time, then the numeric short date. */
+  NSString *text = GWDateText(date, relative);
+  if (measure(text) <= width) {
+    return text;
+  }
+  text = DateTextWithTime(date, relative, NO);
+  if (measure(text) <= width) {
+    return text;
+  }
+  return DateTextWithTime(date, NO, NO);
 }
