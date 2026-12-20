@@ -1215,11 +1215,14 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   request (`WM_DELETE_WINDOW`, or the window manager's close-window request)
   to every window first and, after a five-second timeout, ends the process.  A
   process that is alive without windows keeps its running dot.  Cards:
-  Q-B-0235, Q-B-0164.  Test: missing.
+  Q-B-0235, Q-B-0164.  The Dock menu does this for tiles whose process
+  has no NSRunningApplication (`GWDockAppControl`); Hide Others and Show All
+  do not exist in the Dock menu.  Test: unit `rewrite/Tests/Workspace/t_DockQuit.m`,
+  `rewrite/Tests/Platform/t_WindowHide.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-306** Icon geometry.  For each window of an application the
   window manager is told where its Dock icon is (`_NET_WM_ICON_GEOMETRY`, root
   coordinates), except for windows the window manager shows as live
-  miniatures.  Cards: Q-B-0252.  Test: missing.
+  miniatures.  Cards: Q-B-0252.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-307** Spatial path property.  The folder path of a viewer window is
   published on the window as a property so the window manager can show a path
   popup on a click on the title bar with its modifier; the property is set

@@ -46,7 +46,7 @@ WorkspaceNext_OBJC_FILES += GWFolderBackground.m GWViewerEffects.m
 WorkspaceNext_OBJC_FILES += GWInteractionRules.m GWOpenWith.m GWSpringLoader.m GWDragPicture.m \
 	GWDockLabel.m GWOpenAnimation.m
 # Disk images and AppImage icons (T-035).
-WorkspaceNext_OBJC_FILES += GWDiskImageOpen.m GWAppImageIcons.m GWDockWindowMatch.m
+WorkspaceNext_OBJC_FILES += GWDiskImageOpen.m GWAppImageIcons.m GWDockWindowMatch.m GWDockAppControl.m
 # The Trash flight, its reused curve, and saved searches in the sidebar
 # (T-036).
 WorkspaceNext_OBJC_FILES += GWTrashFlight.m GWTrashFlightPath.m GWSidebarSearches.m

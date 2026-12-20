@@ -6,6 +6,7 @@
 #import "GWDockWindowController.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockLabel.h"
+#import "GWDockAppControl.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
 #import "GWDockWindowMatch.h" /* (T-035) */
@@ -213,6 +214,7 @@ static BOOL IsPlainFolder(NSString *path)
 @implementation GWDockWindowController {
   GWDockView *_view;
   NSMutableArray *_tiles;
+  NSMutableSet *_hiddenPids; /* applications that do not report hiding */
   GWMonitors *_monitors;
   GWFolderModel *_trashModel;
 
@@ -1710,8 +1712,9 @@ static BOOL IsPlainFolder(NSString *path)
       if (tile.running) {
         NSRunningApplication *app =
             [NSRunningApplication runningApplicationWithProcessIdentifier:tile.pid];
+        BOOL hidden = app != nil ? [app isHidden] : [_hiddenPids containsObject:@(tile.pid)];
         [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
-        [self addItem:[app isHidden] ? @"Unhide" : @"Hide"
+        [self addItem:hidden ? @"Unhide" : @"Hide"
                action:@selector(hideTile:)
                  tile:tile
                    to:menu];
@@ -1808,22 +1811,65 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (NSRunningApplication *)runningApplicationOf:(GWDockTile *)tile
 {
-  /* An application that ended while the menu was open is left alone
-   * (S-DOCK-032). */
-  if (!tile.running || tile.pid <= 0 || [_tiles indexOfObjectIdenticalTo:tile] == NSNotFound) {
-    return nil;
-  }
-  return [NSRunningApplication runningApplicationWithProcessIdentifier:tile.pid];
+  return [self tileIsLive:tile]
+             ? [NSRunningApplication runningApplicationWithProcessIdentifier:tile.pid]
+             : nil;
 }
 
+/* An application that ended while the menu was open is left alone
+ * (S-DOCK-032). */
+- (BOOL)tileIsLive:(GWDockTile *)tile
+{
+  return tile.running && tile.pid > 0 && [_tiles indexOfObjectIdenticalTo:tile] != NSNotFound;
+}
+
+/* S-PLAT-305: the window ids of the application and the processes it
+ * started. */
+- (NSArray *)windowIDsOfTile:(GWDockTile *)tile
+{
+  NSSet *processes = [[GWProcessTree currentTree] processesStartedBy:tile.pid];
+  return GWDockWindowIDsOfProcesses(
+      [[GWWindowServer sharedServer] clientWindowsForTaskbar:NO],
+      [processes setByAddingObject:@(tile.pid)]);
+}
+
+/* An application that announces itself hides itself; one that does not
+ * gets its windows minimized or restored, and Workspace records the state
+ * because it is not reported (S-PLAT-305). */
 - (void)hideTile:(NSMenuItem *)sender
 {
-  NSRunningApplication *app = [self runningApplicationOf:[sender representedObject]];
-  if ([app isHidden]) {
-    [app unhide];
+  GWDockTile *tile = [sender representedObject];
+  if (![self tileIsLive:tile]) {
+    return;
+  }
+  NSRunningApplication *app = [self runningApplicationOf:tile];
+  if (app != nil) {
+    if ([app isHidden]) {
+      [app unhide];
+    }
+    else {
+      [app hide];
+    }
+    return;
+  }
+  if (_hiddenPids == nil) {
+    _hiddenPids = [NSMutableSet set];
+  }
+  BOOL hide = ![_hiddenPids containsObject:@(tile.pid)];
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  for (NSNumber *window in [self windowIDsOfTile:tile]) {
+    if (hide) {
+      [server minimizeWindow:[window unsignedLongValue]];
+    }
+    else {
+      [server activateWindow:[window unsignedLongValue]];
+    }
+  }
+  if (hide) {
+    [_hiddenPids addObject:@(tile.pid)];
   }
   else {
-    [app hide];
+    [_hiddenPids removeObject:@(tile.pid)];
   }
 }
 
@@ -1835,12 +1881,32 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
+/* An application that announces itself terminates itself; for the others
+ * every window gets the close request and a process that still runs after
+ * the grace interval gets SIGTERM (S-PLAT-305). */
 - (void)quitTile:(NSMenuItem *)sender
 {
   GWDockTile *tile = [sender representedObject];
+  if (![self tileIsLive:tile]) {
+    return;
+  }
   NSRunningApplication *app = [self runningApplicationOf:tile];
-  if (app != nil && ![app terminate]) {
-    kill(tile.pid, SIGTERM);
+  if (app != nil && [app terminate]) {
+    return;
+  }
+  for (NSNumber *window in [self windowIDsOfTile:tile]) {
+    [[GWWindowServer sharedServer] closeWindow:[window unsignedLongValue]];
+  }
+  [self performSelector:@selector(terminateIfRunning:)
+             withObject:@(tile.pid)
+             afterDelay:GWDockQuitGraceInterval];
+}
+
+- (void)terminateIfRunning:(NSNumber *)pid
+{
+  [_hiddenPids removeObject:pid];
+  if ([GWProcessTree processIsRunning:[pid intValue]]) {
+    kill([pid intValue], SIGTERM);
   }
 }
 
