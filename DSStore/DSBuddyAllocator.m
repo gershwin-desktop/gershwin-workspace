@@ -84,6 +84,21 @@ static const uint8_t kHeaderTrailer[16] = {
     return [_data subdataWithRange:NSMakeRange(offset, length)];
 }
 
+/* Copies bytes straight out of the file image, zero past its end, for the
+ * fixed-size reads that used to build an NSData per number. */
+- (void)getBytes:(void *)buffer atOffset:(NSUInteger)offset length:(NSUInteger)length
+{
+    NSUInteger have = 0;
+
+    if (offset < [_data length]) {
+        have = MIN(length, [_data length] - offset);
+        memcpy(buffer, (const uint8_t *)[_data bytes] + offset, have);
+    }
+    if (have < length) {
+        memset((uint8_t *)buffer + have, 0, length - have);
+    }
+}
+
 - (void)setData:(NSData *)data atOffset:(NSUInteger)offset
 {
     NSUInteger end = offset + [data length];
@@ -513,26 +528,31 @@ static const uint8_t kHeaderTrailer[16] = {
 
 - (uint8_t)readUInt8
 {
-    NSData *d = [self readBytes:1];
-    return d.length ? *(const uint8_t *)[d bytes] : 0;
+    uint8_t v;
+    [_allocator getBytes:&v atOffset:(_contentOffset + _pos) length:1];
+    _pos += 1;
+    return v;
 }
 - (uint16_t)readUInt16
 {
-    NSData *d = [self readBytes:2];
-    if ([d length] < 2) return 0;
-    uint16_t v; memcpy(&v, [d bytes], 2); return fromBE16(v);
+    uint16_t v;
+    [_allocator getBytes:&v atOffset:(_contentOffset + _pos) length:2];
+    _pos += 2;
+    return fromBE16(v);
 }
 - (uint32_t)readUInt32
 {
-    NSData *d = [self readBytes:4];
-    if ([d length] < 4) return 0;
-    uint32_t v; memcpy(&v, [d bytes], 4); return fromBE32(v);
+    uint32_t v;
+    [_allocator getBytes:&v atOffset:(_contentOffset + _pos) length:4];
+    _pos += 4;
+    return fromBE32(v);
 }
 - (uint64_t)readUInt64
 {
-    NSData *d = [self readBytes:8];
-    if ([d length] < 8) return 0;
-    uint64_t v; memcpy(&v, [d bytes], 8); return NSSwapBigLongLongToHost(v);
+    uint64_t v;
+    [_allocator getBytes:&v atOffset:(_contentOffset + _pos) length:8];
+    _pos += 8;
+    return NSSwapBigLongLongToHost(v);
 }
 
 - (void)writeUInt8:(uint8_t)value

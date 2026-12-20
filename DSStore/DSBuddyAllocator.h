@@ -65,6 +65,7 @@
 
 /* Low-level byte access used by DSBuddyBlock. */
 - (NSData *)dataAtOffset:(NSUInteger)offset length:(NSUInteger)length;
+- (void)getBytes:(void *)buffer atOffset:(NSUInteger)offset length:(NSUInteger)length;
 - (void)setData:(NSData *)data atOffset:(NSUInteger)offset;
 
 @end
