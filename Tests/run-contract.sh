@@ -58,7 +58,7 @@ home=$(getent passwd "$user" | cut -d: -f6)
 }
 
 missing=""
-for tool in Xvfb xdotool xwininfo xprop dbus-daemon tar unzip gnustep-tests; do
+for tool in Xvfb xrandr xdotool xwininfo xprop dbus-daemon tar unzip gnustep-tests; do
   command -v $tool >/dev/null 2>&1 || missing="$missing $tool"
 done
 [ -z "$missing" ] || { echo "FATAL: not installed:$missing" >&2; exit 2; }
@@ -150,6 +150,18 @@ reported() { [ -s "$dfile" ]; }
 wait_for 20 reported || { echo "FATAL: Xvfb did not report a display" >&2; exit 1; }
 num=$(head -n 1 "$dfile")
 export DISPLAY=:$num
+
+# Xvfb on Arch reports its only crtc as 1280x1024 on this 800x600 screen,
+# and the toolkit and the desktop then lay out for a monitor larger than the
+# screen.  The screen's own size is set as its mode, and the suites run only
+# on the one 800x600 monitor they were recorded at.
+xrandr -s 800x600 >>"$logs/xvfb.log" 2>&1
+xrandr --listmonitors >>"$logs/xvfb.log" 2>&1
+xrandr --listmonitors | grep -q ' 800/[0-9]*x600/[0-9]*+0+0 ' || {
+  echo "FATAL: Xvfb does not report one 800x600 monitor:" >&2
+  xrandr >&2
+  exit 1
+}
 
 DBUS_SESSION_BUS_ADDRESS=unix:path=$work/bus
 export DBUS_SESSION_BUS_ADDRESS
