@@ -45,6 +45,18 @@ int main(void)
   PASS(PrimaryMonitorChooseIndex(NULL, 0, -1) == -1,
        "no monitor at all gives -1");
 
+  /* Xvfb on Arch reports its only crtc as 1280x1024 on a 1024x768 root. */
+  PASS(NSEqualRects(PrimaryMonitorClipToRoot(NSMakeRect(0, 0, 1280, 1024),
+                                             NSMakeSize(1024, 768)),
+                    NSMakeRect(0, 0, 1024, 768)),
+       "a crtc reported larger than the root shows only the root");
+  PASS(NSEqualRects(PrimaryMonitorClipToRoot(leftRight[1], NSMakeSize(3200, 1080)),
+                    leftRight[1]),
+       "a crtc within the root is kept as it is");
+  PASS(NSIsEmptyRect(PrimaryMonitorClipToRoot(NSMakeRect(1024, 0, 800, 600),
+                                              NSMakeSize(1024, 768))),
+       "a crtc wholly off the root shows nothing");
+
   {
     /* Root 3200x1080: the laptop (800 tall) is top-aligned, so in GNUstep
      * coordinates it starts 280 px above the bottom. */

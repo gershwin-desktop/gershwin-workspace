@@ -51,6 +51,12 @@ NSInteger PrimaryMonitorChooseIndex(const NSRect *xRects, NSUInteger count,
 /* Converts a rectangle between X root coordinates (origin top-left, y down)
  * and GNUstep screen coordinates (origin bottom-left, y up).  The mapping is
  * its own inverse, so it serves both directions. */
+/* The part of a CRTC rectangle (X coordinates) that a root of rootSize
+ * holds, empty when none.  Some servers report a CRTC larger than the root
+ * (Xvfb on Arch: 1280x1024 on a 1024x768 root), and nothing beyond the root
+ * can be shown, so a monitor is lit only where it shows part of the root. */
+NSRect PrimaryMonitorClipToRoot(NSRect crtc, NSSize rootSize);
+
 NSRect PrimaryMonitorFlipRect(NSRect rect, CGFloat rootHeight);
 
 /* The current size of the X screen (device pixels), asked of the server.
