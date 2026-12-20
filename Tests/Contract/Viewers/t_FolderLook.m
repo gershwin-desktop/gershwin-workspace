@@ -5,7 +5,7 @@
 
 /* t_FolderLook.m - the look of a browsing window as the old application
  * shows it (T-040): the standard folders the sidebar lists (S-VIEW-345)
- * and the default frame (S-VIEW-348). */
+ * the default frame (S-VIEW-348) and the toolbar (S-VIEW-347). */
 
 #import "ViewersCommon.h"
 
@@ -35,6 +35,20 @@ static NSDictionary *LWindowOfKind(WTPClient *c, NSString *kind)
   return nil;
 }
 
+static NSDictionary *LToolbarItem(NSArray *items, NSString *label)
+{
+  NSUInteger i;
+
+  for (i = 0; i < [items count]; i++)
+    {
+      if ([[[items objectAtIndex: i] objectForKey: WTPToolbarLabel] isEqual: label])
+        {
+          return [items objectAtIndex: i];
+        }
+    }
+  return nil;
+}
+
 int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
@@ -43,8 +57,8 @@ int main(void)
   START_SET("Viewers: folder window look")
     NSString *root, *home;
     NSNumber *w;
-    NSDictionary *screen;
-    NSArray *tiles, *all;
+    NSDictionary *screen, *back, *search, *view, *look, *action;
+    NSArray *tiles, *toolbar, *all;
     NSRect frame, r;
     CGFloat dockTop = 0;
     NSUInteger i;
@@ -103,6 +117,26 @@ int main(void)
     PASS(NSHeight(frame) + dockTop + 22 >= NSHeight(r) - 1,
          "S-VIEW-348 the window fills the height of the work area (%s, Dock top %g)",
          WTPStr(NSStringFromRect(frame)), dockTop)
+
+    /* S-VIEW-347: the toolbar's controls. */
+    toolbar = WTPPlain([client.app toolbarItemsInWindow: w]);
+    back = LToolbarItem(toolbar, @"Back");
+    search = LToolbarItem(toolbar, @"Search");
+    view = LToolbarItem(toolbar, @"View");
+    look = LToolbarItem(toolbar, @"Look Inside");
+    action = LToolbarItem(toolbar, @"Action");
+    PASS(back != nil && LNear(NSMinX(LRect(back, WTPToolbarFrame)) - NSMinX(frame), 10)
+         && LNear(NSHeight(LRect(back, WTPToolbarFrame)), 22),
+         "S-VIEW-347 Back is a 22-point control 10 points from the left (%s)", WTPStr(toolbar))
+    PASS(search != nil && LNear(NSWidth(LRect(search, WTPToolbarFrame)), 240)
+         && LNear(NSMaxX(frame) - NSMaxX(LRect(search, WTPToolbarFrame)), 11),
+         "S-VIEW-347 the search field is 240 wide and ends 11 points from the right")
+    PASS(view != nil && look != nil && action != nil
+         && LNear(NSWidth(LRect(look, WTPToolbarFrame)), 57)
+         && LNear(NSWidth(LRect(action, WTPToolbarFrame)), 57)
+         && LNear(NSMinX(LRect(look, WTPToolbarFrame)) - NSMaxX(LRect(view, WTPToolbarFrame)), 20)
+         && LNear(NSMinX(LRect(action, WTPToolbarFrame)) - NSMaxX(LRect(look, WTPToolbarFrame)), 20),
+         "S-VIEW-347 the view control, Look Inside and Action stand 20 points apart, 57 wide")
 
     VClose(client, w);
     VRemove(root);

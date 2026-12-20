@@ -832,6 +832,13 @@ is persisted; everything else is shared.
   Info, Eject, Connect, Customize, separator, space and flexible space.
   Item identifiers are stored user data and never change.  Cards: Q-C-0128,
   Q-C-0129.  Test: Viewers/t_NeedsWTP.m (Q-C-0128).
+- **S-VIEW-347** The toolbar looks like the old app's: 41 points tall,
+  drawn with the theme's toolbar gradient; Back and Forward one segmented
+  control of 28-point picture segments 10 points from the left; the view
+  control a segmented control of pictures that shows the current view;
+  Look Inside and Action 57-point picture buttons; the three centred
+  between, 20 points apart; a 240-point search field 11 points from the
+  right.  Cards: T-040.  Test: Viewers/t_FolderLook.m.
 - **S-VIEW-310** Toolbar actions go along the responder chain exactly like
   menu items, reaching the window or the application, and are enabled by the
   same validation.  Items revalidate after any change, also one that arrives

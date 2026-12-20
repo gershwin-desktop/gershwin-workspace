@@ -38,7 +38,8 @@ static NSString *const ShowPathBarKey = @"GWShowPathBar";
 static NSString *const ShowStatusBarKey = @"GWShowStatusBar";
 static NSString *const BarsChangedNotification = @"GWViewerBarsChanged";
 
-static const CGFloat ToolbarHeight = 34;
+/* Measured on the old app's window (S-VIEW-347). */
+static const CGFloat ToolbarHeight = 41;
 static const CGFloat StatusHeight = 20;
 static const CGFloat PathBarHeight = 22;
 static const CGFloat SidebarWidth = 150;
@@ -412,6 +413,7 @@ static BOOL GlobalFlag(NSString *key)
   [_carousel setItems:[[self layout] displayedItems]];
   [_carousel setFrontItem:[selected lastObject]];
   [_toolbar validateItems];
+  [_toolbar selectViewAction:[self actionOfViewType:_viewType]];
 }
 
 - (void)touch
@@ -1575,6 +1577,18 @@ static BOOL GlobalFlag(NSString *key)
 - (void)selectAll:(id)sender
 {
   [_collection.selection selectAll];
+}
+
+/* The command that shows a view type, for the toolbar's view control. */
+- (SEL)actionOfViewType:(NSString *)type
+{
+  NSDictionary *actions = @{
+    GWViewTypeIcon : @"viewAsIcons:",
+    GWViewTypeList : @"viewAsList:",
+    GWViewTypeColumn : @"viewAsColumns:",
+    GWViewTypeFlow : @"viewAsFlow:"
+  };
+  return NSSelectorFromString([actions objectForKey:type] ?: @"viewAsIcons:");
 }
 
 - (void)viewAsIcons:(id)sender

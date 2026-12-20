@@ -21,6 +21,8 @@
 @property (nonatomic, weak) id<GWToolbarValidator> validator;
 /* Revalidates every item; called after any change of the window. */
 - (void)validateItems;
+/* Shows which view the window shows (one of the viewAs... actions). */
+- (void)selectViewAction:(SEL)action;
 /* The items left to right: label, enabled, frame in this view. */
 - (NSArray *)itemDescriptions;
 - (NSTextField *)searchField;

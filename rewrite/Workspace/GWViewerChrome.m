@@ -9,6 +9,8 @@
 #import "GWLookInsidePreview.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSidebarSearches.h"
+#import <GNUstepGUI/GSTheme.h>
+#import <GNUstepGUI/GSToolbarView.h>
 
 static NSFont *ChromeFont(void)
 {
@@ -17,12 +19,37 @@ static NSFont *ChromeFont(void)
 
 #pragma mark - Toolbar
 
+/* Measured on the old application's toolbar (S-VIEW-347). */
+static const CGFloat ToolbarControlHeight = 22;
+static const CGFloat ToolbarControlTop = 9;
+static const CGFloat ToolbarEdge = 10;
+static const CGFloat ToolbarSearchEdge = 11;
+static const CGFloat ToolbarGap = 20;
+static const CGFloat SegmentWidth = 28;
+static const CGFloat ButtonWidth = 57;
+static const CGFloat SearchWidth = 240;
+
+static NSImage *ToolbarImage(NSString *name)
+{
+  /* A copy: a named image is shared, and its size is everybody's. */
+  NSImage *image = [[NSImage imageNamed:name] copy];
+  [image setSize:NSMakeSize(16, 16)];
+  return image;
+}
+
 @interface GWToolbarView () <NSTextFieldDelegate>
 @end
 
 @implementation GWToolbarView {
-  NSMutableArray *_entries; /* {label, views} */
-  NSTextField *_search;
+  /* Left to right: {label, control, action, segment (absent for a whole
+   * control)}; the view control is one entry with an action per segment. */
+  NSMutableArray *_entries;
+  NSSegmentedControl *_history;
+  NSSegmentedControl *_views;
+  NSArray *_viewActions;
+  NSButton *_lookInside;
+  NSButton *_action;
+  NSSearchField *_search;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame
@@ -31,70 +58,144 @@ static NSFont *ChromeFont(void)
   if (self == nil) {
     return nil;
   }
-  _entries = [NSMutableArray array];
   /* The default set (S-VIEW-309): Back and Forward, view mode, Look
    * Inside, Action, then Search at the right. */
-  CGFloat x = 8;
-  x = [self addEntry:@"Back" buttons:@[ @[ @"<", @"goBack:" ] ] at:x];
-  x = [self addEntry:@"Forward" buttons:@[ @[ @">", @"goForward:" ] ] at:x];
-  x += 12;
-  x = [self addEntry:@"View"
-             buttons:@[
-               @[ @"Icons", @"viewAsIcons:" ], @[ @"List", @"viewAsList:" ],
-               @[ @"Columns", @"viewAsColumns:" ], @[ @"Flow", @"viewAsFlow:" ]
-             ]
-                  at:x];
-  x += 12;
-  x = [self addEntry:@"Look Inside" buttons:@[ @[ @"Look Inside", @"lookInside:" ] ] at:x];
-  x = [self addEntry:@"Action" buttons:@[ @[ @"Action", @"showActionMenu:" ] ] at:x];
-  _search = [[NSTextField alloc] initWithFrame:NSMakeRect(NSWidth(frame) - 158, 6, 150, 22)];
-  [_search setAutoresizingMask:NSViewMinXMargin];
+  _history = [self segmentsWithImages:@[ @"GWToolbarBack", @"GWToolbarForward" ]];
+  [[_history cell] setTrackingMode:NSSegmentSwitchTrackingMomentary];
+  _viewActions = @[ @"viewAsIcons:", @"viewAsList:", @"viewAsColumns:", @"viewAsFlow:" ];
+  _views = [self segmentsWithImages:@[
+    @"GWToolbarIconView", @"GWToolbarListView", @"GWToolbarColumnView", @"GWToolbarItemFlowView"
+  ]];
+  _lookInside = [self buttonWithImage:@"GWToolbarLookInside" action:@selector(lookInside:)];
+  _action = [self buttonWithImage:@"GWToolbarAction" action:@selector(showActionMenu:)];
+  _search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
+  [[_search cell] setPlaceholderString:@"Search"];
   [_search setDelegate:self];
-  [_search setFont:ChromeFont()];
   [self addSubview:_search];
-  [_entries addObject:@{ @"label" : @"Search", @"views" : @[ _search ] }];
+  _entries = [NSMutableArray array];
+  [_entries addObject:@{
+    @"label" : @"Back",
+    @"control" : _history,
+    @"action" : @"goBack:",
+    @"segment" : @0
+  }];
+  [_entries addObject:@{
+    @"label" : @"Forward",
+    @"control" : _history,
+    @"action" : @"goForward:",
+    @"segment" : @1
+  }];
+  [_entries addObject:@{ @"label" : @"View", @"control" : _views }];
+  [_entries addObject:@{
+    @"label" : @"Look Inside",
+    @"control" : _lookInside,
+    @"action" : @"lookInside:"
+  }];
+  [_entries
+      addObject:@{ @"label" : @"Action", @"control" : _action, @"action" : @"showActionMenu:" }];
+  [_entries addObject:@{ @"label" : @"Search", @"control" : _search }];
+  [self layOutControls];
   return self;
 }
 
-- (CGFloat)addEntry:(NSString *)label buttons:(NSArray *)buttons at:(CGFloat)x
+- (NSSegmentedControl *)segmentsWithImages:(NSArray *)names
 {
-  NSMutableArray *views = [NSMutableArray array];
-  for (NSArray *spec in buttons) {
-    NSString *title = [spec objectAtIndex:0];
-    CGFloat width = MAX(
-        26, ceil([title sizeWithAttributes:@{ NSFontAttributeName : ChromeFont() }].width) + 16);
-    NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(x, 6, width, 22)];
-    [button setTitle:title];
-    [button setFont:ChromeFont()];
-    [button setBezelStyle:NSRoundedBezelStyle];
-    [button setAction:NSSelectorFromString([spec objectAtIndex:1])];
-    [self addSubview:button];
-    [views addObject:button];
-    x += width + 2;
+  NSSegmentedControl *control = [[NSSegmentedControl alloc]
+      initWithFrame:NSMakeRect(0, 0, SegmentWidth * [names count], ToolbarControlHeight)];
+  [control setSegmentCount:[names count]];
+  for (NSUInteger i = 0; i < [names count]; i++) {
+    [control setWidth:SegmentWidth forSegment:i];
+    [control setLabel:@"" forSegment:i];
+    [control setImage:ToolbarImage([names objectAtIndex:i]) forSegment:i];
   }
-  [_entries addObject:@{ @"label" : label, @"views" : views }];
-  return x + 4;
+  [control setTarget:self];
+  [control setAction:@selector(segmentClicked:)];
+  [self addSubview:control];
+  return control;
+}
+
+- (NSButton *)buttonWithImage:(NSString *)name action:(SEL)action
+{
+  NSButton *button =
+      [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, ButtonWidth, ToolbarControlHeight)];
+  [button setBezelStyle:NSTexturedRoundedBezelStyle];
+  [button setTitle:@""];
+  [button setImage:ToolbarImage(name)];
+  [button setImagePosition:NSImageOnly];
+  [button setAction:action];
+  [self addSubview:button];
+  return button;
+}
+
+/* Back and Forward at the left, Search at the right, the rest centred
+ * between them as two flexible spaces would leave it. */
+- (void)layOutControls
+{
+  CGFloat y = NSHeight([self bounds]) - ToolbarControlTop - ToolbarControlHeight;
+  [_history setFrameOrigin:NSMakePoint(ToolbarEdge, y)];
+  CGFloat searchX = NSWidth([self bounds]) - ToolbarSearchEdge - SearchWidth;
+  [_search setFrame:NSMakeRect(searchX, y, SearchWidth, ToolbarControlHeight)];
+  NSArray *centre = @[ _views, _lookInside, _action ];
+  CGFloat width = ToolbarGap * ([centre count] - 1);
+  for (NSView *view in centre) {
+    width += NSWidth([view frame]);
+  }
+  CGFloat x = floor((NSMaxX([_history frame]) + searchX - width) / 2);
+  for (NSView *view in centre) {
+    [view setFrameOrigin:NSMakePoint(x, y)];
+    x += NSWidth([view frame]) + ToolbarGap;
+  }
+}
+
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize
+{
+  [self layOutControls];
+}
+
+- (void)segmentClicked:(NSSegmentedControl *)sender
+{
+  NSInteger segment = [sender selectedSegment];
+  NSString *action = nil;
+  if (sender == _views) {
+    action = [_viewActions objectAtIndex:(NSUInteger)segment];
+  }
+  else {
+    action = segment == 0 ? @"goBack:" : @"goForward:";
+  }
+  [NSApp sendAction:NSSelectorFromString(action) to:_validator from:self];
 }
 
 - (void)setValidator:(id<GWToolbarValidator>)validator
 {
   _validator = validator;
-  for (NSDictionary *entry in _entries) {
-    for (NSControl *view in [entry objectForKey:@"views"]) {
-      if ([view isKindOfClass:[NSButton class]]) {
-        [view setTarget:validator];
-      }
-    }
-  }
+  [_lookInside setTarget:validator];
+  [_action setTarget:validator];
+}
+
+- (void)selectViewAction:(SEL)action
+{
+  [_views setSelectedSegment:[_viewActions indexOfObject:NSStringFromSelector(action)]];
 }
 
 - (void)validateItems
 {
+  for (NSUInteger i = 0; i < [_viewActions count]; i++) {
+    [_views setEnabled:[_validator validateToolbarAction:NSSelectorFromString(
+                                                             [_viewActions objectAtIndex:i])]
+            forSegment:i];
+  }
   for (NSDictionary *entry in _entries) {
-    for (NSControl *view in [entry objectForKey:@"views"]) {
-      if ([view isKindOfClass:[NSButton class]]) {
-        [view setEnabled:[_validator validateToolbarAction:[view action]]];
-      }
+    NSString *action = [entry objectForKey:@"action"];
+    if (action == nil) {
+      continue;
+    }
+    BOOL enabled = [_validator validateToolbarAction:NSSelectorFromString(action)];
+    NSNumber *segment = [entry objectForKey:@"segment"];
+    if (segment != nil) {
+      [_history setEnabled:enabled forSegment:[segment integerValue]];
+    }
+    else {
+      [[entry objectForKey:@"control"] setEnabled:enabled];
     }
   }
 }
@@ -103,11 +204,21 @@ static NSFont *ChromeFont(void)
 {
   NSMutableArray *items = [NSMutableArray array];
   for (NSDictionary *entry in _entries) {
-    NSRect frame = NSZeroRect;
-    BOOL enabled = NO;
-    for (NSControl *view in [entry objectForKey:@"views"]) {
-      frame = NSIsEmptyRect(frame) ? [view frame] : NSUnionRect(frame, [view frame]);
-      enabled = enabled || [view isEnabled];
+    NSControl *control = [entry objectForKey:@"control"];
+    NSRect frame = [control frame];
+    BOOL enabled = [control isEnabled];
+    NSNumber *segment = [entry objectForKey:@"segment"];
+    if (segment != nil) {
+      NSInteger index = [segment integerValue];
+      frame.origin.x += SegmentWidth * index;
+      frame.size.width = SegmentWidth;
+      enabled = [(NSSegmentedControl *)control isEnabledForSegment:index];
+    }
+    else if (control == _views) {
+      enabled = NO;
+      for (NSInteger i = 0; i < [_views segmentCount]; i++) {
+        enabled = enabled || [_views isEnabledForSegment:i];
+      }
     }
     [items addObject:@{
       @"label" : [entry objectForKey:@"label"],
@@ -131,10 +242,7 @@ static NSFont *ChromeFont(void)
 
 - (void)drawRect:(NSRect)dirty
 {
-  [[NSColor controlColor] set];
-  NSRectFill(dirty);
-  [[NSColor grayColor] set];
-  NSRectFill(NSMakeRect(0, 0, NSWidth([self bounds]), 1));
+  [[GSTheme theme] drawToolbarRect:dirty frame:[self bounds] borderMask:GSToolbarViewBottomBorder];
 }
 
 @end
