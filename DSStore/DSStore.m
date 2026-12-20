@@ -262,12 +262,15 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
     NSData *unicodeData = [block readBytes:filenameLength * 2];
     NSString *filename = [[[NSString alloc] initWithData:unicodeData
                                               encoding:NSUTF16BigEndianStringEncoding] autorelease];
+    /* Four-char codes are bytes in the old single-byte encoding, not
+     * ASCII text: decoded as ASCII a code with a high byte came back nil
+     * and was written back as zeros. */
     NSData *codeData = [block readBytes:4];
     NSString *code = [[[NSString alloc] initWithData:codeData
-                                          encoding:NSASCIIStringEncoding] autorelease];
+                                          encoding:NSMacOSRomanStringEncoding] autorelease];
     NSData *typeData = [block readBytes:4];
     NSString *type = [[[NSString alloc] initWithData:typeData
-                                          encoding:NSASCIIStringEncoding] autorelease];
+                                          encoding:NSMacOSRomanStringEncoding] autorelease];
 
     id value = nil;
     if ([type isEqualToString:@"bool"]) {
@@ -291,7 +294,7 @@ static NSData *readValueBytes(DSBuddyBlock *block, uint64_t length)
                                        encoding:NSUTF16BigEndianStringEncoding] autorelease];
     } else if ([type isEqualToString:@"type"]) {
         value = [[[NSString alloc] initWithData:[block readBytes:4]
-                                       encoding:NSASCIIStringEncoding] autorelease];
+                                       encoding:NSMacOSRomanStringEncoding] autorelease];
     } else if ([type isEqualToString:@"comp"] || [type isEqualToString:@"dutc"]) {
         value = [NSNumber numberWithUnsignedLongLong:[block readUInt64]];
     } else {

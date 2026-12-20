@@ -106,7 +106,8 @@ static uint64_t swapBytes64(uint64_t value) {
     [data appendData:utf16Data];
     
     // Write code (4 bytes)
-    NSData *codeData = [self.code dataUsingEncoding:NSASCIIStringEncoding];
+    /* Four-char codes are single-byte (see -[DSStore _readRecord:]). */
+    NSData *codeData = [self.code dataUsingEncoding:NSMacOSRomanStringEncoding];
     if ([codeData length] >= 4) {
         [data appendBytes:[codeData bytes] length:4];
     } else {
@@ -117,7 +118,7 @@ static uint64_t swapBytes64(uint64_t value) {
     }
     
     // Write type (4 bytes)  
-    NSData *typeData = [self.type dataUsingEncoding:NSASCIIStringEncoding];
+    NSData *typeData = [self.type dataUsingEncoding:NSMacOSRomanStringEncoding];
     if ([typeData length] >= 4) {
         [data appendBytes:[typeData bytes] length:4];
     } else {
@@ -150,16 +151,15 @@ static uint64_t swapBytes64(uint64_t value) {
             [data appendData:valueUtf16];
         }
     } else if ([self.type isEqualToString:@"type"]) {
+        /* Always four bytes, as -byteLength counts them: a record cut short
+         * misaligns every record after it in the node. */
+        NSData *typeValue = nil;
+        char typeBuf[4] = {0};
         if ([self.value isKindOfClass:[NSString class]]) {
-            NSData *typeValue = [(NSString *)self.value dataUsingEncoding:NSASCIIStringEncoding];
-            if ([typeValue length] >= 4) {
-                [data appendBytes:[typeValue bytes] length:4];
-            } else {
-                char typeBuf[4] = {0};
-                memcpy(typeBuf, [typeValue bytes], [typeValue length]);
-                [data appendBytes:typeBuf length:4];
-            }
+            typeValue = [(NSString *)self.value dataUsingEncoding:NSMacOSRomanStringEncoding];
         }
+        memcpy(typeBuf, [typeValue bytes], MIN([typeValue length], (NSUInteger)4));
+        [data appendBytes:typeBuf length:4];
     } else if ([self.type isEqualToString:@"comp"] || [self.type isEqualToString:@"dutc"]) {
         uint64_t longLongValue = swapBytes64([self.value unsignedLongLongValue]);
         [data appendBytes:&longLongValue length:8];
