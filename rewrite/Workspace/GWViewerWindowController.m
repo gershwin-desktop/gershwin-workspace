@@ -177,6 +177,7 @@ static BOOL GlobalFlag(NSString *key)
    * (S-VIEW-339); a window already shown is reused and takes none. */
   BOOL animated = [GWViewerEffects prepareBirthOfWindow:[self window]];
   [[self window] makeKeyAndOrderFront:sender];
+  [self waitForWindowManagerFrame];
   if (animated) {
     [[self window] display];
   }
@@ -188,6 +189,49 @@ static BOOL GlobalFlag(NSString *key)
 }
 
 #pragma mark - Frames
+
+- (GWMonitors *)monitors
+{
+  double scale = [[GWSettings sharedSettings] scaleFactor];
+  return [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]
+                                            scale:scale > 0 ? scale : 1.0];
+}
+
+/* The window manager frames a new window and puts it in its place a moment
+ * after it maps, and the toolkit reports the places in between and catches
+ * up later. Waiting until the toolkit's frame is the one the window manager
+ * gave means the frame seen once the window is shown is the one it keeps
+ * (Q-C-0073). */
+- (void)waitForWindowManagerFrame
+{
+  GWWindowServer *server = [GWWindowServer sharedServer];
+  GWWindowID xid = [server windowIDForWindow:[self window]];
+  NSDate *giveUp = [NSDate dateWithTimeIntervalSinceNow:SettleTime];
+  GWFrameExtents extents;
+  NSRect content;
+
+  if (xid == 0) {
+    return;
+  }
+  while ([giveUp timeIntervalSinceNow] > 0) {
+    /* The extents appear once the window manager has framed the window. */
+    if ([server getContentRect:&content ofWindow:xid] && [server getFrameExtents:&extents
+                                                                        ofWindow:xid
+                                                                        attempts:1]) {
+      NSRect placed = [[self monitors]
+          screenRectForRootRect:NSMakeRect(NSMinX(content) - extents.left,
+                                           NSMinY(content) - extents.top,
+                                           NSWidth(content) + extents.left + extents.right,
+                                           NSHeight(content) + extents.top + extents.bottom)];
+      NSRect now = [[self window] frame];
+      if (fabs(NSMinX(now) - NSMinX(placed)) < 1 && fabs(NSMinY(now) - NSMinY(placed)) < 1) {
+        return;
+      }
+    }
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
+  }
+}
 
 - (NSRect)frameOnScreen:(NSRect)rect
 {
@@ -222,10 +266,7 @@ static BOOL GlobalFlag(NSString *key)
      * out as the window manager's work area tells (S-VIEW-348). */
     NSRect work;
     if ([[GWWindowServer sharedServer] getWorkArea:&work]) {
-      double scale = [[GWSettings sharedSettings] scaleFactor];
-      GWMonitors *monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]
-                                                                scale:scale > 0 ? scale : 1.0];
-      NSRect free = NSIntersectionRect(screen, [monitors screenRectForRootRect:work]);
+      NSRect free = NSIntersectionRect(screen, [[self monitors] screenRectForRootRect:work]);
       if (!NSIsEmptyRect(free)) {
         screen = free;
       }
