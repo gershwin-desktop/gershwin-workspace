@@ -967,6 +967,34 @@ NSData *GWFinderInfoWithFlags(NSData *finderInfo, unsigned flags, unsigned mask)
   return info;
 }
 
+NSData *GWFinderInfoWithLocation(NSData *finderInfo, NSPoint point)
+{
+  NSMutableData *info = [NSMutableData dataWithLength:FinderInfoLength];
+  [info replaceBytesInRange:NSMakeRange(0, MIN([finderInfo length], (NSUInteger)FinderInfoLength))
+                  withBytes:[finderInfo bytes]];
+  unsigned char *bytes = [info mutableBytes];
+  /* v at bytes 10-11, h at bytes 12-13, big-endian. */
+  int16_t v = (int16_t)point.y;
+  int16_t h = (int16_t)point.x;
+  bytes[10] = (unsigned char)((uint16_t)v >> 8);
+  bytes[11] = (unsigned char)v;
+  bytes[12] = (unsigned char)((uint16_t)h >> 8);
+  bytes[13] = (unsigned char)h;
+  return info;
+}
+
+BOOL GWFinderInfoLocation(NSData *finderInfo, NSPoint *point)
+{
+  if ([finderInfo length] < 14) {
+    return NO;
+  }
+  const unsigned char *b = [finderInfo bytes];
+  int16_t v = (int16_t)((b[10] << 8) | b[11]);
+  int16_t h = (int16_t)((b[12] << 8) | b[13]);
+  *point = NSMakePoint(h, v);
+  return h != 0 || v != 0;
+}
+
 NSData *GWReadFinderInfo(NSString *path)
 {
   /* GWAlias reads the attribute first and the sidecar second. */

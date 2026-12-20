@@ -6,6 +6,7 @@
 #import "GWFolderViewState.h"
 #import "GWDSStore.h"
 #import "GWHiddenPolicy.h"
+#import "GWItemInfo.h"
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -109,6 +110,8 @@ static BOOL DirectoryIsWritable(NSString *path)
   BOOL _dropViewStyle;
   NSMutableDictionary *_positions;
   BOOL _positionsChanged;
+  /* Names whose position changed since the last save (S-VIEW-035 a). */
+  NSMutableSet *_movedNames;
   NSMutableDictionary *_remainder;
   BOOL _remainderChanged;
   /* What the records alone found, and whether the view type came from the
@@ -293,16 +296,28 @@ static BOOL DirectoryIsWritable(NSString *path)
   }
 }
 
+/* The per-volume cache holds the positions of folders that cannot keep a
+ * store, one shared file per volume, so its keys are full paths. */
+- (NSString *)cacheKeyForName:(NSString *)name
+{
+  return [_path stringByAppendingPathComponent:name];
+}
+
+/* The file's own position first, then the folder store, then the per-volume
+ * cache (S-VIEW-031). */
 - (void)readPositions
 {
   _positions = [NSMutableDictionary dictionary];
   GWDSStore *store = [GWDSStore storeAtPath:[_path stringByAppendingPathComponent:StoreName]];
-  NSSet *children = [NSSet
-      setWithArray:[[NSFileManager defaultManager] contentsOfDirectoryAtPath:_path error:NULL]];
-  for (NSString *name in [store names]) {
+  GWDSStore *cache = [GWDSStore storeAtPath:[GWFolderViewState cacheFileForPath:_path]];
+  /* Only children count; entries of other names are ghosts (S-VIEW-034). */
+  for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:_path
+                                                                             error:NULL]) {
     NSPoint point;
-    /* Entries whose name is not a child are ghosts (S-VIEW-034). */
-    if ([children containsObject:name] && [store getIconLocation:&point forName:name]) {
+    if (GWFinderInfoLocation(GWReadFinderInfo([_path stringByAppendingPathComponent:name]),
+                             &point) ||
+        [store getIconLocation:&point forName:name] ||
+        [cache getIconLocation:&point forName:[self cacheKeyForName:name]]) {
       [_positions setObject:[NSValue valueWithPoint:point] forKey:name];
     }
   }
@@ -443,6 +458,12 @@ static BOOL DirectoryIsWritable(NSString *path)
   if ([positions isEqualToDictionary:_positions]) {
     return;
   }
+  _movedNames = _movedNames ?: [NSMutableSet set];
+  for (NSString *name in positions) {
+    if (![[positions objectForKey:name] isEqual:[_positions objectForKey:name]]) {
+      [_movedNames addObject:name];
+    }
+  }
   _positions = [positions mutableCopy];
   _positionsChanged = YES;
 }
@@ -578,7 +599,8 @@ static BOOL DirectoryIsWritable(NSString *path)
   }
   for (NSString *name in _positions) {
     if ([children containsObject:name] && ![GWHiddenPolicy isAlwaysHiddenName:name]) {
-      [store setIconLocation:[[_positions objectForKey:name] pointValue] forName:name];
+      [store setIconLocation:[[_positions objectForKey:name] pointValue]
+                     forName:ownStore ? name : [self cacheKeyForName:name]];
     }
   }
   if (ownStore || ![store isEmpty]) {
@@ -588,6 +610,16 @@ static BOOL DirectoryIsWritable(NSString *path)
                                                     error:NULL];
     [store writeToPath:target];
   }
+  /* The folder store is written first, then the file's own position. */
+  for (NSString *name in _movedNames) {
+    NSString *path = [_path stringByAppendingPathComponent:name];
+    if ([children containsObject:name] && ![GWHiddenPolicy isAlwaysHiddenName:name]) {
+      GWWriteFinderInfo(path,
+                        GWFinderInfoWithLocation(GWReadFinderInfo(path),
+                                                 [[_positions objectForKey:name] pointValue]));
+    }
+  }
+  [_movedNames removeAllObjects];
 }
 
 - (void)saveWithBarSnapshot:(NSDictionary *)bars

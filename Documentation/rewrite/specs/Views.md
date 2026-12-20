@@ -221,7 +221,10 @@ them.
 - **S-VIEW-031** Restoring: the position carried by the file itself
   (the FinderInfo `fdLocation`) is read first, then the folder store, then the
   per-volume cache.  A position of (0, 0) in `fdLocation` means "none",
-  because Finder writes zero by default.  Cards: Q-A-0171.  Test: missing.
+  because Finder writes zero by default.  The per-volume cache is keyed by
+  full path, since one file serves the whole volume.  Cards: Q-A-0171.
+  Test: unit `rewrite/Tests/Core/t_IconPositionPriority.m` (reading;
+  writing is S-VIEW-035 a).
 - **S-VIEW-032** Only the first icon claiming a given stored position keeps
   it; later ones fall back to automatic placement so that a store that was
   edited elsewhere does not stack icons.  (Contrast with S-VIEW-013, where a
@@ -245,7 +248,7 @@ them.
   they were dropped.  (c) On window close the positions written are those the
   layout shows, replacing all stored per-file positions.  (d) A real removal
   forgets the transient position, so a file of the same name created later is
-  placed fresh.  Cards: Q-A-0178, Q-A-0182, Q-C-0016, Q-C-0098.  Test:
+  Items/t_StoreCarry.m (carry), unit `rewrite/Tests/Core/t_IconPositionPriority.m` (a, store then FinderInfo), missing for the drop case (needs WTP).
   Items/t_StoreCarry.m (carry), missing for the drop case (needs WTP).
 - **S-VIEW-036** Opening a folder never writes it.  A folder's settings are
   read before they are written so positions stored since the window opened
@@ -469,7 +472,7 @@ and says so.
   center and becomes manually placed (S-VIEW-004).  The positions are
   written like a Clean Up (S-VIEW-035 a): one batch per folder, the folder
   store first, then the FinderInfo of each item; stored coordinates are
-  whole points, truncated toward zero.  The icons move with the Clean Up
+  whole points, truncated toward zero (test: `t_IconPositionPriority.m`).  The icons move with the Clean Up
   animation (0.35 s, ease in and out) from where they were.  Decided:
   when an arrangement is in force (S-VIEW-015,
   S-VIEW-016), Arrange Logically first sets it to none, so the result shows;

@@ -163,6 +163,12 @@ unsigned GWFinderFlagsOf(NSData *finderInfo);
 /* The 32 bytes of finderInfo (zeros where it has none) with the bits of mask
  * set as in flags. */
 NSData *GWFinderInfoWithFlags(NSData *finderInfo, unsigned flags, unsigned mask);
+/* The 32 bytes of finderInfo with fdLocation (the icon position) set to
+ * point, in whole points truncated toward zero; the other bytes stay. */
+NSData *GWFinderInfoWithLocation(NSData *finderInfo, NSPoint point);
+/* Whether finderInfo holds an icon position, and which: (0, 0) is what
+ * other systems write by default, so it means none. */
+BOOL GWFinderInfoLocation(NSData *finderInfo, NSPoint *point);
 
 /* Counts below items in the background (S-INSP-104, 401): regular files'
  * bytes and blocks, without following links, and every entry below. */
