@@ -310,4 +310,7 @@ NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
 {
   _lastBand = band;
 }
+- (void)decorationDidLoad
+{
+}
 @end

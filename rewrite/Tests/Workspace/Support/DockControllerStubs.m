@@ -80,6 +80,10 @@ NSMutableArray *GWStubTrashed(void)
 - (void)newFolderIn:(NSString *)folder completion:(void (^)(NSString *path))done
 {
 }
+- (NSString *)renameRefusalForPath:(NSString *)path
+{
+  return nil;
+}
 - (BOOL)renamePath:(NSString *)path toName:(NSString *)name error:(NSString **)error
 {
   return YES;

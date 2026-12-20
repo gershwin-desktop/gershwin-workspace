@@ -272,8 +272,8 @@ int main(void)
   NSArray *pages = [GWLookInsidePreview pageImagesOfPDFAtPath:pdfPath];
   if (haveRaster) {
     PASS([pages count] == 20, "the first 20 pages are rendered");
-    PASS([[pages firstObject] size].width > 0 && [[pages firstObject] size].height > 0,
-         "each page is a picture");
+    NSSize first = ((NSImage *)[pages firstObject]).size;
+    PASS(first.width > 0 && first.height > 0, "each page is a picture");
   }
   else {
     PASS(pages == nil, "without pdftoppm there are no pages");
@@ -294,15 +294,15 @@ int main(void)
   START_SET("S-LOOK-104 video poster frame from ffmpeg")
   NSString *videoPath = [root stringByAppendingPathComponent:@"clip.mp4"];
   NSString *ffmpeg = GWFindTool(@"ffmpeg");
-  BOOL madeVideo = ffmpeg != nil &&
-                   GWRunTool(ffmpeg,
-                             @[
-                               @"-v", @"error", @"-y", @"-f", @"lavfi", @"-i",
-                               @"color=black:s=64x64:r=10:d=0.2[a];color=red:s=64x64:r=10:d=2[b];"
-                               @"[a][b]concat=n=2:v=1:a=0",
-                               @"-c:v", @"mpeg4", videoPath
-                             ],
-                             20);
+  /* Black for 0.2 s, then red: a poster from the first frame would be black. */
+  NSString *clip = @"color=black:s=64x64:r=10:d=0.2[a];color=red:s=64x64:r=10:d=2[b];"
+                   @"[a][b]concat=n=2:v=1:a=0";
+  BOOL madeVideo =
+      ffmpeg != nil &&
+      GWRunTool(
+          ffmpeg,
+          @[ @"-v", @"error", @"-y", @"-f", @"lavfi", @"-i", clip, @"-c:v", @"mpeg4", videoPath ],
+          20);
   if (ffmpeg == nil) {
     [@"x" writeToFile:videoPath atomically:NO encoding:NSUTF8StringEncoding error:NULL];
     PASS([GWLookInsidePreview posterFrameOfVideoAtPath:videoPath] == nil,
