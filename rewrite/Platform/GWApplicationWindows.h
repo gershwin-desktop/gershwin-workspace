@@ -62,9 +62,8 @@ extern const NSUInteger GWScanAttemptLimit;
 - (int)parentOfPid:(int)pid;
 /* pid and every process below it. */
 - (NSSet *)processesStartedBy:(int)pid;
-/* Whether pid is a process that has not ended.  No zombie check: NSTask
- * reaps this process's children, and other processes' children are not
- * ours to wait for. */
+/* Whether pid is a process that has not ended.  A zombie has ended: a
+ * launcher whose parent never waits for it stays in the table as one. */
 + (BOOL)processIsRunning:(int)pid;
 @end
 
