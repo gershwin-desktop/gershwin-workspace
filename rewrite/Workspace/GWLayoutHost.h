@@ -9,6 +9,7 @@
  * controller (PLAN section 7, item 2). */
 
 #import <AppKit/AppKit.h>
+#import <GWCore/GWDecorationQueue.h>
 
 @class GWItem, GWItemCollectionController;
 
@@ -22,7 +23,8 @@ typedef NS_ENUM(NSInteger, GWDirection) {
   GWDirectionDown
 };
 
-@protocol GWLayoutView <NSObject>
+/* A layout is the decoration queue's client: it redraws when items are read. */
+@protocol GWLayoutView <GWDecorationClient>
 @property (nonatomic, weak) GWItemCollectionController *collection;
 /* The item list or the view options changed. */
 - (void)reloadItems;
@@ -50,6 +52,11 @@ typedef NS_ENUM(NSInteger, GWDirection) {
 /* The picture of an item at a square size; cached by kind and extension
  * so a folder of thousands of files asks the system a handful of times. */
 NSImage *GWIconForItem(GWItem *item, CGFloat size);
+/* The picture of an item a layout draws.  An item whose decoration (label,
+ * alias flag, own icon) is not read yet shows its plain type picture and is
+ * queued, urgent, for layout (S-CORE-027, S-VIEW-116); layout redraws when
+ * it is read. */
+NSImage *GWIconForItemInLayout(id<GWLayoutView> layout, GWItem *item, CGFloat size, BOOL preview);
 /* (T-036) The same; without preview never the picture of the content
  * (S-VIEW-009). */
 NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview);

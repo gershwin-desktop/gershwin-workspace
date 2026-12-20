@@ -36,6 +36,7 @@ GWCore_HEADER_FILES = \
 	GWSearchMatcher.h \
 	GWMetadataQuery.h \
 	GWThumbnailStore.h \
+	GWDecorationQueue.h \
 	GWLookInsideModel.h \
 	GWDestination.h \
 	GWPreferencesDescriptions.h \

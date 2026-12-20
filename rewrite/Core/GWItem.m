@@ -262,6 +262,16 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
   }
 }
 
+- (BOOL)decorationLoaded
+{
+  return _finderInfoLoaded;
+}
+
+- (void)loadDecoration
+{
+  [self loadFinderInfo];
+}
+
 - (BOOL)hasCustomIcon
 {
   [self loadFinderInfo];

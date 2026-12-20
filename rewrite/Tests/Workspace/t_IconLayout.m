@@ -332,6 +332,22 @@ int main(void)
        "and drawn at once");
   END_SET("S-VIEW-065 the entry point is labeled green and a GNUmakefile blue")
 
+  START_SET("S-CORE-027 S-VIEW-116 a view draws before decoration is read and is redrawn after")
+  WriteFile(root, @"later.txt", 1);
+  GWItem *later = ItemNamed(root, @"later.txt");
+  layout = LayoutOf(@[ later ]);
+  [layout reloadItems];
+  GWDecorationQueue *queue = [GWDecorationQueue sharedQueue];
+  PASS(!later.decorationLoaded && [queue pendingCountForClient:layout] == 1,
+       "showing the items only queues them");
+  PASS(GWIconForItemInLayout(layout, later, 32, YES) != nil && !later.decorationLoaded,
+       "drawing the item reads no decoration");
+  PASS([queue pendingCountForClient:layout] == 1, "and the item is queued once");
+  [queue drainUpTo:8];
+  PASS(later.decorationLoaded, "the queue reads it");
+  [queue cancelClient:layout];
+  END_SET("S-CORE-027 S-VIEW-116 a view draws before decoration is read and is redrawn after")
+
   RemoveFolder(root);
   [pool release];
   return 0;

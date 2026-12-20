@@ -594,8 +594,11 @@ names them.  Rows are driven by FolderModel; selection is by item identity.
   its short version string, else its build version.  Cards: none (E22,
   E24).  Test: unit `rewrite/Tests/Workspace/t_ListColumnLayout.m` (version cell, text size clamp).
 - **S-VIEW-116** Icon and tag colour come later through the same
-  decoration queue as in the icon view.  Cards: Q-A-0255, Q-A-0235.  Test:
-  missing.
+  decoration queue as in the icon view (S-CORE-027): the list and column
+  views draw the plain picture and are redrawn when the queue has read the
+  item.  Cards: Q-A-0255, Q-A-0235.  Test: unit
+  `rewrite/Tests/Core/t_DecorationQueue.m`; the list view is not drawn in a
+  test.
 - **S-VIEW-117** A right click on an unselected row makes it the only
   selection before the menu is built; Control-click is the context menu.  A
   press on any row starts a drag in any direction without selecting first.

@@ -72,6 +72,12 @@ typedef NS_ENUM(NSInteger, GWLabel) {
 @property (nonatomic) BOOL cut;
 @property (nonatomic, copy) NSString *badge;
 
+/* Whether the Finder information above was read.  Reading it is a file
+ * system access, so views draw the plain picture until the decoration queue
+ * has read it (S-CORE-027); every getter above still reads it at first use. */
+@property (nonatomic, readonly) BOOL decorationLoaded;
+- (void)loadDecoration;
+
 /* A Finder alias file (alias flag in its Finder information attribute) or
  * a symbolic link: what the views badge with the alias arrow
  * (S-ALIAS-206).  Read with the other decoration. */

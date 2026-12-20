@@ -87,6 +87,16 @@ static const CGFloat ListIconSize = 16;
   return GWSortedItems(_collection.items ?: @[], (GWSortKey)_sortKey, YES);
 }
 
+- (void)dealloc
+{
+  [[GWDecorationQueue sharedQueue] cancelClient:self];
+}
+
+- (void)decorationDidLoad
+{
+  [self setNeedsDisplay:YES];
+}
+
 - (void)reloadItems
 {
   NSString *root = _rootPath ?: _folderPath;
@@ -308,7 +318,7 @@ static const CGFloat ListIconSize = 16;
         }
       }
       if (_showsIcons) {
-        GWDrawImageUpright(GWIconForItem(item, iconSpace),
+        GWDrawImageUpright(GWIconForItemInLayout(self, item, iconSpace, YES),
                            NSMakeRect(NSMinX(r) + 3, NSMinY(r) + 1, iconSpace, iconSpace),
                            item.cut ? 0.4 : 1.0);
       }

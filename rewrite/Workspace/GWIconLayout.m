@@ -26,6 +26,32 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
   return GWIconForItemShowingPreview(item, size, YES);
 }
 
+/* The picture that needs no decoration: what the system gives the type. */
+static NSImage *TypeIconForItem(GWItem *item, CGFloat size)
+{
+  static NSMutableDictionary *cache;
+  if (cache == nil) {
+    cache = [NSMutableDictionary dictionary];
+  }
+  NSString *token = GWIconCacheToken(item.path, item.kind == GWItemKindFolder);
+  NSString *key = [NSString stringWithFormat:@"%d:%@:%d", (int)item.kind, token, (int)size];
+  if ([item conformsToProtocol:@protocol(GWItemPicture)]) {
+    key = [NSString stringWithFormat:@"picture:%@:%d", item.path, (int)size];
+  }
+  NSImage *image = [cache objectForKey:key];
+  if (image == nil) {
+    image = [item conformsToProtocol:@protocol(GWItemPicture)]
+                ? [[(id<GWItemPicture>)item itemPicture] copy]
+                : [[[NSWorkspace sharedWorkspace] iconForFile:item.path] copy];
+    if (image == nil) {
+      return nil;
+    }
+    [image setSize:NSMakeSize(size, size)];
+    [cache setObject:image forKey:key];
+  }
+  return image;
+}
+
 static NSImage *BareIconForItem(GWItem *item, CGFloat size, BOOL preview)
 {
   /* A picture's own content, once it is ready (S-LOOK-400). */
@@ -50,27 +76,16 @@ static NSImage *BareIconForItem(GWItem *item, CGFloat size, BOOL preview)
     /* Aliases and links wear the arrow (S-ALIAS-206). */
     return GWAliasIconForItem(item, size);
   }
-  static NSMutableDictionary *cache;
-  if (cache == nil) {
-    cache = [NSMutableDictionary dictionary];
+  return TypeIconForItem(item, size);
+}
+
+NSImage *GWIconForItemInLayout(id<GWLayoutView> layout, GWItem *item, CGFloat size, BOOL preview)
+{
+  if (!item.decorationLoaded) {
+    [[GWDecorationQueue sharedQueue] requestItem:item forClient:layout urgent:YES];
+    return TypeIconForItem(item, size);
   }
-  NSString *token = GWIconCacheToken(item.path, item.kind == GWItemKindFolder);
-  NSString *key = [NSString stringWithFormat:@"%d:%@:%d", (int)item.kind, token, (int)size];
-  if ([item conformsToProtocol:@protocol(GWItemPicture)]) {
-    key = [NSString stringWithFormat:@"picture:%@:%d", item.path, (int)size];
-  }
-  NSImage *image = [cache objectForKey:key];
-  if (image == nil) {
-    image = [item conformsToProtocol:@protocol(GWItemPicture)]
-                ? [[(id<GWItemPicture>)item itemPicture] copy]
-                : [[[NSWorkspace sharedWorkspace] iconForFile:item.path] copy];
-    if (image == nil) {
-      return nil;
-    }
-    [image setSize:NSMakeSize(size, size)];
-    [cache setObject:image forKey:key];
-  }
-  return image;
+  return GWIconForItemShowingPreview(item, size, preview);
 }
 
 NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
@@ -209,7 +224,13 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 
 - (void)dealloc
 {
+  [[GWDecorationQueue sharedQueue] cancelClient:self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)decorationDidLoad
+{
+  [self setNeedsDisplay:YES];
 }
 
 - (void)extensionBadgesDidChange:(NSNotification *)note
@@ -393,6 +414,11 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 - (void)reloadItems
 {
   _items = [_collection.items copy] ?: @[];
+  /* Requests from before the reload are stale; the folder follows in bulk (S-CORE-027). */
+  [[GWDecorationQueue sharedQueue] cancelClient:self];
+  for (GWItem *item in _items) {
+    [[GWDecorationQueue sharedQueue] requestItem:item forClient:self urgent:NO];
+  }
   [self updateGrid];
   NSMutableDictionary *stored = [_storedPlaces mutableCopy];
   for (GWItem *item in _items) {
@@ -592,7 +618,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
       [[NSColor colorWithCalibratedWhite:0 alpha:0.15] set];
       NSRectFillUsingOperation(NSInsetRect(icon, -3, -3), NSCompositeSourceOver);
     }
-    GWDrawImageUpright(GWIconForItemShowingPreview(item, _iconSize, _showsIconPreview), icon,
+    GWDrawImageUpright(GWIconForItemInLayout(self, item, _iconSize, _showsIconPreview), icon,
                        fraction);
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                 inIconRect:icon

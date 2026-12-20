@@ -202,6 +202,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
 
 - (void)dealloc
 {
+  [[GWDecorationQueue sharedQueue] cancelClient:self];
   for (GWFolderModel *model in [_childModels allValues]) {
     [model removeObserver:self];
   }
@@ -641,6 +642,11 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   }
 }
 
+- (void)decorationDidLoad
+{
+  [self setNeedsDisplay:YES];
+}
+
 - (void)reloadItems
 {
   _shownColumns = [self visibleColumnNames];
@@ -653,6 +659,11 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   [self addRows:_collection.items ?: @[] level:0 to:rows levels:levels];
   _rows = rows;
   _levels = levels;
+  /* Requests from before the reload are stale; the rows follow in bulk (S-CORE-027, S-VIEW-116). */
+  [[GWDecorationQueue sharedQueue] cancelClient:self];
+  for (GWItem *item in rows) {
+    [[GWDecorationQueue sharedQueue] requestItem:item forClient:self urgent:NO];
+  }
   NSMutableDictionary *index = [NSMutableDictionary dictionaryWithCapacity:[rows count]];
   [rows enumerateObjectsUsingBlock:^(GWItem *item, NSUInteger i, BOOL *stop) {
     [index setObject:@(i) forKey:item.identity];
@@ -828,7 +839,8 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
                                                          unsignedIntegerValue]]
                     selected:selected && active];
     }
-    GWDrawImageUpright(GWIconForItem(item, _iconSize), icon, item.cut ? 0.4 : 1.0);
+    GWDrawImageUpright(GWIconForItemInLayout(self, item, _iconSize, YES), icon,
+                       item.cut ? 0.4 : 1.0);
     CGFloat textY = NSMinY(whole) + floor((rowHeight - [font defaultLineHeightForFont]) / 2);
     for (NSString *column in _shownColumns) {
       NSRect cell = [self textRectOfColumn:column nameText:NSMaxX(icon) + NameTextGap y:textY];

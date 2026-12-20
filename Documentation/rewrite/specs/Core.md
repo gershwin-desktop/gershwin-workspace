@@ -205,7 +205,13 @@ first, then the rest.  Work is queued per requesting view, an item is queued at
 most once per view, stale requests (from before a reload) are dropped, and
 closing a view cancels only its own requests.  A window of thousands of icons
 must remain usable while decoration continues.
-Cards: Q-A-0162, Q-A-0235.  Test: missing.
+Built as GWDecorationQueue: a view draws the plain type picture of an item
+whose Finder information is not read yet and queues it urgent; a reload
+cancels the view's waiting requests and queues the folder in bulk; the run
+loop reads 16 items per turn and the view redraws once per batch.  Stale
+requests are dropped by that cancel (nothing is in flight: all on the main
+thread).
+Cards: Q-A-0162, Q-A-0235.  Test: unit `rewrite/Tests/Core/t_DecorationQueue.m`, `rewrite/Tests/Workspace/t_IconLayout.m`.
 
 **S-CORE-028** The label menu lists "None" first, then the seven colours in the
 order of the label numbers, each with a coloured dot.  The string table key for

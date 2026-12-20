@@ -3,33 +3,34 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-#import <GWCore/GWItem.h>
-#import <GWCore/GWSort.h>
-#import <GWCore/GWHiddenPolicy.h>
-#import <GWCore/GWFolderModel.h>
-#import <GWCore/GWSelection.h>
-#import <GWCore/GWSettings.h>
-#import <GWCore/GWPollingChangeSource.h>
-#import <GWCore/GWEventsChangeSource.h>
-#import <GWCore/GWDSStore.h>
-#import <GWCore/GWFolderViewState.h>
+#import <GWCore/GWAlias.h>
 #import <GWCore/GWCollectionRules.h>
+#import <GWCore/GWCustomIcon.h>
+#import <GWCore/GWDSStore.h>
+#import <GWCore/GWDecorationQueue.h>
+#import <GWCore/GWEventsChangeSource.h>
+#import <GWCore/GWFolderModel.h>
+#import <GWCore/GWFolderViewState.h>
+#import <GWCore/GWHiddenPolicy.h>
+#import <GWCore/GWItem.h>
+#import <GWCore/GWItemInfo.h>
+#import <GWCore/GWLocationFile.h>
+#import <GWCore/GWLookInsideModel.h>
+#import <GWCore/GWMetadataQuery.h>
 #import <GWCore/GWNavigationHistory.h>
 #import <GWCore/GWOperation.h>
 #import <GWCore/GWOperationQueue.h>
-#import <GWCore/GWTrash.h>
-#import <GWCore/GWUndoStack.h>
-#import <GWCore/GWItemInfo.h>
+#import <GWCore/GWPollingChangeSource.h>
+#import <GWCore/GWPreferencesDescriptions.h>
+#import <GWCore/GWSavedSearch.h>
 #import <GWCore/GWSearchCriteria.h>
 #import <GWCore/GWSearchMatcher.h>
-#import <GWCore/GWMetadataQuery.h>
+#import <GWCore/GWSelection.h>
+#import <GWCore/GWSettings.h>
+#import <GWCore/GWSort.h>
 #import <GWCore/GWThumbnailStore.h>
-#import <GWCore/GWLookInsideModel.h>
-#import <GWCore/GWPreferencesDescriptions.h>
-#import <GWCore/GWAlias.h>
-#import <GWCore/GWLocationFile.h>
-#import <GWCore/GWCustomIcon.h>
-#import <GWCore/GWSavedSearch.h>
+#import <GWCore/GWTrash.h>
+#import <GWCore/GWUndoStack.h>
 /* List view values and rules (T-033). */
 #import <GWCore/GWListSupport.h>
 /* Removable and network destinations (T-035). */
