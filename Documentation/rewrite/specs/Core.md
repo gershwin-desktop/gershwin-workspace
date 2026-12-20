@@ -406,7 +406,7 @@ select).
 once per item passed over (a band or a Shift range reports once at the end).  A
 selection change ends any rename in progress, and a pending rename of the old
 selection is cancelled.
-Cards: Q-A-0184.  Test: missing.
+Cards: Q-A-0184.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 
 **S-CORE-053** When the model hands the same items in the same order again (views
 do this before every event), the selection and the Shift range stay as they are.
@@ -414,7 +414,7 @@ A selection set from outside the model (for example by the Look Inside panel or
 a Select command) forgets the Shift range.  When the item order changes, positions
 and the Shift range are cleared and the selected items are carried over by
 identity.
-Cards: Q-A-0189, Q-A-0190.  Test: missing.
+Cards: Q-A-0189, Q-A-0190.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 
 **S-CORE-054** An inactive window keeps its selection and draws it in the
 inactive (grey) colour while another window has the focus.
@@ -422,24 +422,24 @@ Cards: Q-A-0290.  Test: missing (pixel test).
 
 **S-CORE-055** Select All selects every item the model shows; there are no
 reserved names beyond those of S-CORE-006, which are never shown.
-Cards: none.  Test: missing.
+Cards: none.  Test: unit `rewrite/Tests/Core/t_Selection.m`.
 
 ### 2.2 Mouse selection
 
 **S-CORE-056** A plain click selects only the clicked item and makes it anchor and
 cursor.  A press on empty space deselects everything, unless Shift or Command is
 held, in which case the selection is left alone.
-Cards: Q-A-0194.  Test: missing (needs mouse events in WTP).
+Cards: Q-A-0194.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-057** Command-click toggles the clicked item.  Even a click that
 deselects it moves the anchor there, so the next Shift range starts from it.
-Cards: Q-A-0191.  Test: missing.
+Cards: Q-A-0191.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-058** Shift-click in a list or column view extends the range from the
 anchor to the clicked item; a second Shift-click replaces the range added by the
 first and leaves every other selected item alone.  Shift-click in an icon view
 toggles the clicked item.
-Cards: Q-A-0191, Q-A-0189.  Test: missing.
+Cards: Q-A-0191, Q-A-0189.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-059** Control does not change the selection: a Control-click (or
 right-click) on an item acts through the menu only.  Option-click is a plain click.

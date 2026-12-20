@@ -185,7 +185,8 @@
       [known addObject:identity];
     }
   }
-  _anchor = nil;
+  /* Set from outside: the Shift range starts afresh (S-CORE-053). */
+  _anchor = _cursor = nil;
   [self replaceSelectionWith:known];
 }
 

@@ -108,6 +108,15 @@ int main(void)
     PASS([[selection identities] count] == 0, "unknown identities are ignored")
     END_SET("order changes")
 
+    START_SET("S-CORE-053 a selection set from outside starts a new range")
+    [selection setOrderedIdentities:ids];
+    [selection selectOnly:ids[1]];
+    [selection setSelectedIdentities:@[ ids[5] ]];
+    [selection extendTo:ids[7]];
+    PASS(([[selection identities] isEqualToArray:[ids subarrayWithRange:NSMakeRange(5, 3)]]),
+         "the range starts at the item set from outside, not at the old cursor");
+    END_SET("S-CORE-053 a selection set from outside starts a new range")
+
     START_SET("scale")
     NSArray *many = Identities(20000);
     [selection setOrderedIdentities:many];
