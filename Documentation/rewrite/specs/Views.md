@@ -914,6 +914,10 @@ is persisted; everything else is shared.
   to the right of the key window by a cascade step scaled by the user-space
   scale factor, past any window already at that corner, within the screen.
   Cards: Q-C-0088, Q-C-0159.  Test: Viewers/t_FrontWindow.m.
+- **S-VIEW-348** The first browsing window of a folder with no stored place
+  fills the screen's free area: the window manager's work area, which
+  leaves out the menu bar and, where reserved, the Dock, as the old app
+  opens it.  Cards: T-040.  Test: Viewers/t_FolderLook.m.
 - **S-VIEW-324** A window beginning to show a folder it has not read before
   reads that folder's records once and hands them to the window, not twice.
   Cards: Q-C-0144.  Test: missing.

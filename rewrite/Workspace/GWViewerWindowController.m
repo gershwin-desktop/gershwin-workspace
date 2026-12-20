@@ -22,7 +22,9 @@
 #import "GWSearchController.h"
 #import "GWViewOptionsPanel.h"
 #import "GWViewerEffects.h"
+#import <GWPlatform/GWMonitors.h>
 #import <GWPlatform/GWShellPaths.h>
+#import <GWPlatform/GWWindowServer.h>
 
 #include <sys/stat.h>
 
@@ -218,9 +220,19 @@ static BOOL GlobalFlag(NSString *key)
 {
   NSRect screen = [[NSScreen mainScreen] visibleFrame];
   if (window == nil) {
-    NSSize size = NSMakeSize(MIN(680, NSWidth(screen) - 60), MIN(440, NSHeight(screen) - 60));
-    return NSMakeRect(NSMinX(screen) + 40, NSMaxY(screen) - 30 - size.height, size.width,
-                      size.height);
+    /* The first window fills the screen's free area, the Dock's edge left
+     * out as the window manager's work area tells (S-VIEW-348). */
+    NSRect work;
+    if ([[GWWindowServer sharedServer] getWorkArea:&work]) {
+      double scale = [[GWSettings sharedSettings] scaleFactor];
+      GWMonitors *monitors = [[GWMonitors alloc] initWithWindowServer:[GWWindowServer sharedServer]
+                                                                scale:scale > 0 ? scale : 1.0];
+      NSRect free = NSIntersectionRect(screen, [monitors screenRectForRootRect:work]);
+      if (!NSIsEmptyRect(free)) {
+        screen = free;
+      }
+    }
+    return screen;
   }
   /* Down and to the right of the key window (S-VIEW-323). */
   NSRect base = [window frame];
