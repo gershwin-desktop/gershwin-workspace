@@ -65,13 +65,6 @@ static const double GWReportInterval = 0.1;
 static const double GWRateSampleInterval = 0.5;
 static const double GWRateNewestWeight = 0.3;
 
-static double MonotonicNow(void)
-{
-  struct timespec ts;
-  clock_gettime(CLOCK_MONOTONIC, &ts);
-  return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
-}
-
 /* The modes a hand-over to the main thread is served in: the common ones,
  * a modal panel's and a waiting connection's, so the end of an operation is
  * never held back by what the main thread is waiting for (S-OPS-801). */
@@ -575,7 +568,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
 
 - (void)addBytes:(unsigned long long)bytes
 {
-  double now = MonotonicNow();
+  double now = GWMonotonicNow();
   [_condition lock];
   _doneBytes += bytes;
   if (_sampleTime == 0) {
@@ -734,7 +727,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
 
 - (void)noteProgress
 {
-  double now = MonotonicNow();
+  double now = GWMonotonicNow();
   [_condition lock];
   BOOL due = !_reportPending && (_lastReport < 0 || now - _lastReport >= GWReportInterval);
   if (due) {
@@ -765,7 +758,7 @@ typedef NS_ENUM(NSInteger, GWStep) { GWStepDone = 0, GWStepFailed, GWStepStop };
   }
   /* Views learn of results as they come, not only at the end (S-OPS-601),
    * but at most once a second. */
-  double now = MonotonicNow();
+  double now = GWMonotonicNow();
   if (now - _lastNotice >= 1.0) {
     [self postDidChangeForNewItems];
   }
@@ -1920,7 +1913,7 @@ static int OpenFolderNoFollow(NSString *path)
                   GWFileSystemFilesKey : names ?: @[],
                   GWFileSystemOrigFilesKey : names ?: @[]
                 }];
-  _lastNotice = MonotonicNow();
+  _lastNotice = GWMonotonicNow();
   id<GWOperationDelegate> delegate = self.delegate;
   if ([delegate respondsToSelector:@selector(operationDidStart:)]) {
     [delegate operationDidStart:self];
@@ -1938,7 +1931,7 @@ static int OpenFolderNoFollow(NSString *path)
   NSArray *fresh =
       [items subarrayWithRange:NSMakeRange(_postedItems, [items count] - _postedItems)];
   _postedItems = [items count];
-  _lastNotice = MonotonicNow();
+  _lastNotice = GWMonotonicNow();
   NSMutableArray *order = [NSMutableArray array];
   NSMutableDictionary *groups = [NSMutableDictionary dictionary];
   for (GWOperationItem *item in fresh) {

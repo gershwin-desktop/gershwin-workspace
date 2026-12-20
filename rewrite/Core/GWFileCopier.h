@@ -17,6 +17,10 @@ typedef void (^GWBytesProgress)(unsigned long long bytes);
 
 NSError *GWPOSIXError(int code, NSString *path);
 
+/* Seconds on a clock that setting the date does not move, for measuring
+ * how long something took (Q-A-0093). */
+double GWMonotonicNow(void);
+
 /* Copies the data of the regular file source to a new file destination,
  * made exclusively and private to the user, then gives it the source's
  * owner (where allowed), permissions, modification date and extended

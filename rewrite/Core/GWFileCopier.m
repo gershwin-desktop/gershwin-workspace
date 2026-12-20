@@ -20,8 +20,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/time.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 #if defined(__linux__)
 #include <sys/xattr.h>
@@ -240,11 +240,11 @@ static int CopyInKernel(int in, int out, GWStopCheck stop, GWBytesProgress progr
 }
 #endif
 
-static double Now(void)
+double GWMonotonicNow(void)
 {
-  struct timeval tv;
-  gettimeofday(&tv, NULL);
-  return (double)tv.tv_sec + (double)tv.tv_usec / 1e6;
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
 }
 
 /* Waits until the bytes of the range are on the device (S-OPS-307).  The
@@ -326,9 +326,9 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
       if (written - flushed < writeThrough.windowSize || flushError != 0) {
         return;
       }
-      double started = Now();
+      double started = GWMonotonicNow();
       flushError = FlushRange(out, flushed, written - flushed);
-      [writeThrough noteFlushOf:written - flushed seconds:Now() - started];
+      [writeThrough noteFlushOf:written - flushed seconds:GWMonotonicNow() - started];
       if (progress != nil) {
         progress(written - flushed);
       }
