@@ -375,6 +375,14 @@ int main(void)
     Flush();
     PASS([NamesOf(large.items) containsObject:@"later.dat"] && [bigObserver.batches count] == 1,
          "a listing that is not stale is published")
+    /* A report still waiting out its coalescing delay is pending work too,
+     * so a driver waiting for idle sees the change land (Q-B-0094). */
+    WriteFile(big, @"pending.dat", 0);
+    [GWFolderModel noteChangedNames:[NSSet set] inFolder:big];
+    PASS([GWFolderModel isLoading], "a report waiting to be listed counts as loading")
+    Flush();
+    PASS(![GWFolderModel isLoading] && [NamesOf(large.items) containsObject:@"pending.dat"],
+         "the waiting report is listed and loading ends")
     [large removeObserver:bigObserver];
     RemoveFolder(big);
     END_SET("large folders")

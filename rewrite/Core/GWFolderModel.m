@@ -83,7 +83,8 @@ static NSArray *AllLiveModels(void)
   BOOL _listedThisTurn;
 }
 
-/* Listings still being read; touched on the main thread only. */
+/* Listings still being read, and reports still waiting out their
+ * coalescing delay; touched on the main thread only. */
 static NSUInteger LoadsInFlight;
 /* The end of the turn that listed a model is noted once for all models. */
 static BOOL AgeingScheduled;
@@ -241,7 +242,10 @@ static BOOL AgeingScheduled;
   [NSObject cancelPreviousPerformRequestsWithTarget:self
                                            selector:@selector(flushPending)
                                              object:nil];
-  _flushScheduled = NO;
+  if (_flushScheduled) {
+    _flushScheduled = NO;
+    LoadsInFlight--;
+  }
   _pendingNames = nil;
 }
 
@@ -263,6 +267,7 @@ static BOOL AgeingScheduled;
   }
   if (!_flushScheduled) {
     _flushScheduled = YES;
+    LoadsInFlight++;
     [self performSelector:@selector(flushPending) withObject:nil afterDelay:GWCoalescingDelay];
   }
 }
@@ -278,6 +283,7 @@ static BOOL AgeingScheduled;
   [_hintsInFlight unionSet:_pendingNames ?: [NSSet set]];
   _pendingNames = nil;
   _flushScheduled = NO;
+  LoadsInFlight--;
   if (_vanished) {
     return;
   }
