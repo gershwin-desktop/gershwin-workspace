@@ -369,8 +369,11 @@ int main(void)
   END_SET("S-DOCK-015 Q-B-0149 folder tiles are for directories only")
 
   START_SET("S-DOCK-019 Q-B-0149 restoring the kept applications")
-  NSString *textEdit = @"/System/Applications/TextEdit.app";
-  BOOL haveTextEdit = [manager fileExistsAtPath:textEdit];
+  /* A name is looked up in the system's list of applications, which knows
+   * an application only once the services list has been rebuilt after it
+   * was installed: ask the list, not the disk. */
+  BOOL haveTextEdit =
+      ShimIsApplicationPath([[NSWorkspace sharedWorkspace] fullPathForApplication:@"TextEdit"]);
   NSMutableDictionary *stored = [NSMutableDictionary dictionary];
   [stored setObject:Entry(@"Beta", beta) forKey:@"10"];
   [stored setObject:Entry(@"Alpha", alpha) forKey:@"2"];
