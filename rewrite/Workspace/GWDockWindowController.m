@@ -1113,8 +1113,18 @@ static BOOL IsPlainFolder(NSString *path)
   CGFloat pointer = count > 0 ? MIN(MAX(_pointerAlong, starts[0]), starts[count - 1] + rest) : 0;
   GWDockMagnifiedLengths(centres, count, rest, _largeIcon + 2 * Pad, Spread, pointer, progress,
                          lengths);
+  /* A crowded bar grows only into the room the monitor has left, so it
+   * never runs past an end (S-DOCK-050, Q-B-0148). */
+  CGFloat extra = 0;
   for (NSUInteger i = 0; i < count; i++) {
     lengths[i] *= grown[i];
+    extra += lengths[i] - rest * grown[i];
+  }
+  CGFloat room = MAX(0, [self monitorLength] - total);
+  if (extra > room) {
+    for (NSUInteger i = 0; i < count; i++) {
+      lengths[i] = rest * grown[i] + (lengths[i] - rest * grown[i]) * room / extra;
+    }
   }
   CGFloat start = barStart - GWDockGrowthBefore(starts, lengths, count, rest, pointer);
   CGFloat span = DividerLength;
