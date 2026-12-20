@@ -218,6 +218,19 @@ NSString *GWSizeText(unsigned long long bytes)
   return [NSString stringWithFormat:@"%.0f %@", round(value), [units objectAtIndex:unit]];
 }
 
+BOOL GWNameIsUsable(NSString *name)
+{
+  static NSCharacterSet *refused;
+  if (refused == nil) {
+    NSMutableCharacterSet *set = [[NSCharacterSet controlCharacterSet] mutableCopy];
+    [set addCharactersInString:@"/:"];
+    refused = [set copy];
+  }
+  return [name length] > 0 && ![name isEqualToString:@"."] && ![name isEqualToString:@".."] &&
+         strlen([name UTF8String]) <= 255 &&
+         [name rangeOfCharacterFromSet:refused].location == NSNotFound;
+}
+
 NSString *GWItemCountText(NSUInteger count)
 {
   if (count == 0) {

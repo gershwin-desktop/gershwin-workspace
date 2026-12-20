@@ -479,10 +479,7 @@ static BOOL IsPreferenceFile(NSString *path)
 
 - (BOOL)renamePath:(NSString *)path toName:(NSString *)name error:(NSString **)error
 {
-  /* The names the file system or Finder cannot take (S-CORE-080). */
-  if ([name length] == 0 || [name isEqualToString:@"."] || [name isEqualToString:@".."] ||
-      [name rangeOfString:@"/"].location != NSNotFound ||
-      [name rangeOfString:@":"].location != NSNotFound || strlen([name UTF8String]) > 255) {
+  if (!GWNameIsUsable(name)) {
     if (error != NULL) {
       *error = [NSString stringWithFormat:@"The name %@ cannot be used.", Quoted(name)];
     }

@@ -128,6 +128,20 @@ int main(void)
     PASS(![numeric isEqual:@"Today"] && [numeric rangeOfString:@"/"].location != NSNotFound,
          "then Today gives way to the numeric short date")
     END_SET("S-VIEW-119 date cell too narrow")
+
+    START_SET("S-CORE-080 names a rename refuses")
+    PASS(GWNameIsUsable(@"Report 2.txt") && GWNameIsUsable(@".hidden"), "plain names are taken");
+    PASS(!GWNameIsUsable(@"") && !GWNameIsUsable(@".") && !GWNameIsUsable(@".."),
+         "nor are empty, . and ..");
+    PASS(!GWNameIsUsable(@"a/b") && !GWNameIsUsable(@"a:b"), "nor a slash or a colon");
+    PASS(!GWNameIsUsable(@"two\nlines") && !GWNameIsUsable(@"tab\there"),
+         "nor a control character");
+    PASS(GWNameIsUsable([@"" stringByPaddingToLength:255 withString:@"x" startingAtIndex:0]) &&
+             !GWNameIsUsable([@"" stringByPaddingToLength:256 withString:@"x" startingAtIndex:0]),
+         "at most 255 bytes");
+    PASS(!GWNameIsUsable([@"" stringByPaddingToLength:128 withString:@"\u00e9" startingAtIndex:0]),
+         "counted in UTF-8");
+    END_SET("S-CORE-080 names a rename refuses")
   }
   return 0;
 }

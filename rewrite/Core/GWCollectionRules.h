@@ -58,6 +58,10 @@ NSUInteger GWNearestRectInDirection(NSArray *rects, NSUInteger from, NSInteger d
 /* Text for decoration (S-VIEW-121, S-VIEW-118, S-VIEW-008). */
 NSString *GWSizeText(unsigned long long bytes);
 NSString *GWItemCountText(NSUInteger count);
+
+/* Whether an item may take name (S-CORE-080): not empty, "." or "..", at
+ * most 255 bytes in UTF-8, without a slash, a colon or a control character. */
+BOOL GWNameIsUsable(NSString *name);
 NSString *GWDateText(NSDate *date, BOOL relative);
 /* (S-VIEW-119) The date for a cell width wide: the whole text if measure says it fits, else the
  * day without its time, else the numeric short date (also when that does not fit either). */

@@ -577,7 +577,7 @@ Cards: Q-A-0271, Q-A-0199.  Test: missing.
 "..", is longer than 255 bytes in UTF-8, or contains a slash, a colon or a control
 character.  A name that is the same as another item in the folder is refused with
 a message naming it; the same name as the old one is not a change.
-Cards: Q-A-0199.  Test: missing.
+Cards: Q-A-0199.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m` (`GWNameIsUsable`).
 
 **S-CORE-081** A new name that starts with a dot when the old one did not asks for
 confirmation, saying the item will be hidden.  Changing or removing the extension
