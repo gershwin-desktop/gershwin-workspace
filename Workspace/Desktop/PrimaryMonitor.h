@@ -48,15 +48,15 @@ typedef enum {
 NSInteger PrimaryMonitorChooseIndex(const NSRect *xRects, NSUInteger count,
                                     NSInteger primaryIndex);
 
-/* Converts a rectangle between X root coordinates (origin top-left, y down)
- * and GNUstep screen coordinates (origin bottom-left, y up).  The mapping is
- * its own inverse, so it serves both directions. */
 /* The part of a CRTC rectangle (X coordinates) that a root of rootSize
  * holds, empty when none.  Some servers report a CRTC larger than the root
  * (Xvfb on Arch: 1280x1024 on a 1024x768 root), and nothing beyond the root
  * can be shown, so a monitor is lit only where it shows part of the root. */
 NSRect PrimaryMonitorClipToRoot(NSRect crtc, NSSize rootSize);
 
+/* Converts a rectangle between X root coordinates (origin top-left, y down)
+ * and GNUstep screen coordinates (origin bottom-left, y up).  The mapping is
+ * its own inverse, so it serves both directions. */
 NSRect PrimaryMonitorFlipRect(NSRect rect, CGFloat rootHeight);
 
 /* The current size of the X screen (device pixels), asked of the server.
@@ -69,6 +69,10 @@ NSSize PrimaryMonitorRootSize(Display *dpy);
  * in X root coordinates, rootSize the size of the X screen (both device
  * pixels).  Either pointer may be NULL.  Returns NO only when dpy is NULL. */
 BOOL PrimaryMonitorQuery(Display *dpy, NSRect *xRect, NSSize *rootSize);
+
+/* The primary monitor's frame in GNUstep screen coordinates (device pixels,
+ * like -[NSScreen frame]).  Returns NSZeroRect only when dpy is NULL. */
+NSRect PrimaryMonitorScreenFrame(Display *dpy);
 
 /* _NET_WM_STRUT_PARTIAL values (12 cardinals) for a panel whose window
  * occupies barXRect (X root coordinates) along the given edge of the
