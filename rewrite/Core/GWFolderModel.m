@@ -120,6 +120,11 @@ static BOOL AgeingScheduled;
   return model;
 }
 
++ (void)noteChangedNames:(NSSet *)names inFolder:(NSString *)folder
+{
+  [RegisteredModel([folder stringByStandardizingPath]) sourceReported:names];
+}
+
 + (void)setChangeSource:(id<GWChangeSource>)source
 {
   ChangeSource = source;

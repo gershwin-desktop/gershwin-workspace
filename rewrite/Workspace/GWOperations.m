@@ -909,6 +909,12 @@ static BOOL ShowsProgress(GWOperationKind kind)
 {
   _lastEnd = [NSDate timeIntervalSinceReferenceDate];
   [[GWOperationsProgress sharedProgress] removeOperation:operation];
+  /* The windows show the result as soon as the operation ends, not when
+   * the change service gets round to it. */
+  GWOperationRequest *request = operation.request;
+  for (NSString *folder in [NSSet setWithObjects:request.source, request.destination, nil]) {
+    [GWFolderModel noteChangedNames:[NSSet set] inFolder:folder];
+  }
   /* Errors that are not about one item end the operation with one alert
    * (S-OPS-113); a stop by the user is no failure. */
   NSError *error = operation.error;

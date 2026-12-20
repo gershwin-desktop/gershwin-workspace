@@ -59,6 +59,12 @@ typedef void (^GWChangeHandler)(NSSet *changedNames);
  * lives while it has observers and watches its folder only meanwhile. */
 + (instancetype)modelForPath:(NSString *)path;
 
+/* Reports names in folder that the application itself changed, as its
+ * change source would, so the folder's model does not wait for a change
+ * service that may be late under load.  An empty set means the whole
+ * folder.  Folders without a model are left alone. */
++ (void)noteChangedNames:(NSSet *)names inFolder:(NSString *)folder;
+
 /* The change source every model uses; tests install their own. */
 + (void)setChangeSource:(id<GWChangeSource>)source;
 + (id<GWChangeSource>)changeSource;

@@ -286,6 +286,19 @@ int main(void)
     PASS([model takeExpectedPositionForName:@"drop.txt"] == nil, "once")
     END_SET("cut state and positions")
 
+    START_SET("changes the application made")
+    /* The change source is silent here, as a late event service is. */
+    WriteFile(folder, @"made.txt", 0);
+    [GWFolderModel noteChangedNames:[NSSet setWithObject:@"made.txt"] inFolder:folder];
+    Flush();
+    PASS([model itemNamed:@"made.txt"] != nil,
+         "a change the application reports is shown without waiting for the change source")
+    Remove(folder, @"made.txt");
+    [GWFolderModel noteChangedNames:[NSSet setWithObject:@"made.txt"] inFolder:folder];
+    Flush();
+    PASS([model itemNamed:@"made.txt"] == nil, "and so is a removal")
+    END_SET("changes the application made")
+
     START_SET("a folder that moves or vanishes")
     NSString *moved = [folder stringByAppendingString:@"-moved"];
 #if defined(__linux__)

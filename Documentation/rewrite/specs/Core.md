@@ -335,6 +335,11 @@ number, and a result from an older generation (for example after a quick
 re-open or a reload) is discarded.
 Cards: Q-C-0062, Q-A-0187, Q-A-0236.  Test: missing.
 
+**S-CORE-111** When a file operation ends, the models of the folders it
+touched list them again at once instead of waiting for the change service,
+which can report late under load.  Cards: Q-B-0094.  Test: unit
+`rewrite/Tests/Core/t_FolderModel.m`.
+
 **S-CORE-048** Finding an item's position (for selection, diffs and drawing) takes
 constant time, not a search.  Selecting thousands of items, or sorting them, does
 not turn quadratic.
