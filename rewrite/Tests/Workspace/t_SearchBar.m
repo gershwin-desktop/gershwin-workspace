@@ -54,9 +54,35 @@ static NSString *Quoted(NSString *text)
   return [NSString stringWithFormat:@"%C%@%C", (unichar)0x201C, text, (unichar)0x201D];
 }
 
-static void Wait(NSTimeInterval seconds)
+/* Runs the loop until the search is over and the count reads text, or a
+ * deadline passes: a slow machine takes longer than any fixed pause. */
+static void WaitForCount(NSTextField *count, NSButton *stop, NSString *text)
 {
-  [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:15];
+  while (([stop isEnabled] || ![[count stringValue] isEqualToString:text]) &&
+         [deadline timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+}
+
+/* The helper links the tree's frameworks, which are not installed while
+ * the tests run: it inherits a library path that names them first. */
+static void UseTreeLibraries(NSString *helper)
+{
+  NSString *tree = helper;
+  for (int i = 0; i < 4; i++) {
+    tree = [tree stringByDeletingLastPathComponent];
+  }
+  NSMutableArray *folders = [NSMutableArray
+      arrayWithObjects:
+          [tree stringByAppendingPathComponent:@"Core/GWCore.framework/Versions/1"],
+          [tree stringByAppendingPathComponent:@"CoreServices/GWCoreServices.framework/Versions/1"],
+          nil];
+  const char *inherited = getenv("LD_LIBRARY_PATH");
+  if (inherited != NULL && *inherited != '\0') {
+    [folders addObject:[NSString stringWithUTF8String:inherited]];
+  }
+  setenv("LD_LIBRARY_PATH", [[folders componentsJoinedByString:@":"] fileSystemRepresentation], 1);
 }
 
 /* The helper the application ships, found beside the tests' build. */
@@ -97,6 +123,7 @@ int main(void)
   }
   NSString *helper = FindHelper();
   if (helper != nil) {
+    UseTreeLibraries(helper);
     [GWMetadataQuery setHelperPath:helper];
   }
 
@@ -201,13 +228,13 @@ int main(void)
   if (helper == nil) {
     SKIP("the search helper is not built")
   }
-  Wait(1.5);
+  WaitForCount(count, stop, @"2 items");
   PASS_EQUAL([count stringValue], @"2 items", "the count reads N items");
   PASS(![stop isEnabled], "Stop is disabled when the search is over");
   PASS([save isEnabled], "Save is enabled for a query a saved search can hold");
   [field setStringValue:@"beta"];
   [search fieldTextChanged:@"beta"];
-  Wait(1.5);
+  WaitForCount(count, stop, @"1 item");
   PASS_EQUAL([count stringValue], @"1 item", "one result reads 1 item");
   [search fieldTextChanged:@""];
   PASS(host.endRequests == 1, "emptying a plain text search asks the window to leave it");
