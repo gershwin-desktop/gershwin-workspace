@@ -452,3 +452,5 @@ t_TerminalChoice_OBJC_FILES += GWExternalTool.m
 t_ThumbnailPieces_OBJC_FILES += GWThumbnails.m
 ADDITIONAL_TOOL_LIBS += -lpng
 
+# (S-VIEW-023, Q-A-0308) The icon view is built in as for t_IconLayout; its ARC flag is set there.
+t_TitleMargin_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m

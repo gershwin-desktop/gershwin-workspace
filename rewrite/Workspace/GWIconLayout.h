@@ -19,6 +19,12 @@
 - (NSImage *)itemPicture;
 @end
 
+/* A title keeps this much free on its left (S-VIEW-023). */
+extern const CGFloat GWPlateTitleMargin;
+/* Where a plate's text is drawn: the plate less the margin on both sides, so a
+ * left aligned title never touches the edge. */
+NSRect GWPlateTitleRect(NSRect plate);
+
 @protocol GWIconLayoutDelegate <NSObject>
 /* The places the user changed by dragging icons inside the view. */
 - (void)iconLayoutDidMoveItems;

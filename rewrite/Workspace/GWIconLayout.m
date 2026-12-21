@@ -111,6 +111,13 @@ NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
   return [entry objectAtIndex:1];
 }
 
+const CGFloat GWPlateTitleMargin = 3;
+
+NSRect GWPlateTitleRect(NSRect plate)
+{
+  return NSInsetRect(plate, GWPlateTitleMargin, 0);
+}
+
 /* A name broken onto at most two lines (S-VIEW-024): after the last space,
  * hyphen or underscore that keeps the first line within width, else as
  * many characters as fit; a cut second line ends in an ellipsis. */
@@ -315,9 +322,10 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 
 - (CGFloat)plateWidth
 {
-  /* Below the icon a long name may widen its plate to twice the cell, 6 points of padding
-   * included (S-VIEW-025); packing stays at the cell width. */
-  return _labelOnRight ? MAX(_iconSize * 2, 120) : 2 * _grid.cellWidth - 6;
+  /* Below the icon a long name may widen its plate to twice the cell, the title margins
+   * included (S-VIEW-025, S-VIEW-023); packing stays at the cell width. */
+  CGFloat padding = 2 * GWPlateTitleMargin;
+  return _labelOnRight ? MAX(_iconSize * 2, 120) - padding : 2 * _grid.cellWidth - padding;
 }
 
 /* The pitch holds the icon, a two-line plate and the info line at every
@@ -526,7 +534,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     return icon;
   }
   GWPlate *plate = [self plateFor:item];
-  CGFloat width = ceil(plate->_width) + 6;
+  CGFloat width = ceil(plate->_width) + 2 * GWPlateTitleMargin;
   CGFloat height = [plate->_lines count] * [self lineHeight] +
                    ([self infoLineFor:item] != nil ? [self lineHeight] : 0);
   NSRect label = _labelOnRight ? NSMakeRect(NSMaxX(icon) + 4, c.y - height / 2, width, height)
@@ -686,8 +694,8 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
       [nameShadow set];
     }
     for (NSString *line in lines) {
-      [line drawInRect:NSMakeRect(NSMinX(plate), y, NSWidth(plate), [self lineHeight])
-          withAttributes:attributes];
+      NSRect row = NSMakeRect(NSMinX(plate), y, NSWidth(plate), [self lineHeight]);
+      [line drawInRect:GWPlateTitleRect(row) withAttributes:attributes];
       y += [self lineHeight];
     }
     [NSGraphicsContext restoreGraphicsState];

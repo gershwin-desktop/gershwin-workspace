@@ -190,7 +190,9 @@ them.
 
 - **S-VIEW-023** A name is drawn on a plate at the chosen text size: below
   the icon, centred, or to its right.  A title keeps a small margin on the
-  left that it must leave free or be shortened.  Cards: Q-A-0308.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (placement; the pixels are not).
+  left that it must leave free or be shortened: the text is drawn 3 points inside the plate
+  (`GWPlateTitleRect`) and the margins count against the plate width, so a long title is
+  shortened to leave them.  Cards: Q-A-0308.  Test: unit `rewrite/Tests/Workspace/t_IconLayout.m` (placement; the pixels are not), `rewrite/Tests/Workspace/t_TitleMargin.m`.
 - **S-VIEW-024** Titles of icons are shortened to at most two lines.  The
   break is after the last space, hyphen or underscore that keeps the first
   line within the width; when no such character exists the first line takes
