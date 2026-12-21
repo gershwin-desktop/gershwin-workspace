@@ -36,3 +36,6 @@ t_CloudExtension_OBJC_FILES += Support/CloudExtensionShim.m \
 Support/CloudExtensionShim.m_FILE_FLAGS += -fobjc-arc
 ../../Extensions/Cloud/GWCloudRules.m_FILE_FLAGS += -fobjc-arc
 ADDITIONAL_INCLUDE_DIRS += -ISupport
+
+# (Q-A-0011) The server spellings are split by the reused rclone client.
+t_CloudServerForms_OBJC_FILES += CloudRCClient.m
