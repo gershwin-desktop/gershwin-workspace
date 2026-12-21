@@ -130,6 +130,44 @@ int main(void)
   PASS([GWGitParseStatus([NSData data]) count] == 0, "a clean tree has no entries");
   END_SET("status output")
 
+  START_SET("S-EXT-109 count stops at the display cap")
+  /* Q-A-0049: the badge reads at most 99+, so no more than the limit is
+   * counted and the rest of a huge status is never read. */
+  const char sample[] = " M a\0?? b c\0R  d\0old d\0A  e\0";
+  NSData *sampleData = [NSData dataWithBytes:sample length:sizeof(sample) - 1];
+  BOOL chunkingsAgree = YES;
+  for (NSUInteger size = 1; size <= [sampleData length]; size++) {
+    GWGitStatusCounter *counter = [[[GWGitStatusCounter alloc] initWithLimit:100] autorelease];
+    for (NSUInteger at = 0; at < [sampleData length]; at += size) {
+      NSUInteger n = MIN(size, [sampleData length] - at);
+      [counter appendData:[sampleData subdataWithRange:NSMakeRange(at, n)]];
+    }
+    if ([counter count] != [GWGitParseStatus(sampleData) count] || [counter reachedLimit]) {
+      chunkingsAgree = NO;
+    }
+  }
+  PASS(chunkingsAgree, "any split of the output counts what the parser reads");
+  NSMutableData *huge = [NSMutableData data];
+  for (int i = 0; i < 200000; i++) {
+    [huge appendBytes:"?? file\0" length:8];
+  }
+  GWGitStatusCounter *capped = [[[GWGitStatusCounter alloc] initWithLimit:100] autorelease];
+  NSUInteger fed = 0;
+  while (fed < [huge length] && ![capped reachedLimit]) {
+    NSUInteger n = MIN((NSUInteger)4096, [huge length] - fed);
+    [capped appendData:[huge subdataWithRange:NSMakeRange(fed, n)]];
+    fed += n;
+  }
+  PASS([capped reachedLimit] && [capped count] == 100, "counting stops at the limit");
+  PASS(fed < 4096 * 2, "after about two chunks, not after the whole output (%lu bytes)",
+       (unsigned long)fed);
+  [capped appendData:[huge subdataWithRange:NSMakeRange(0, 4096)]];
+  PASS([capped count] == 100, "a chunk after the limit is ignored");
+  GWGitStatusCounter *partial = [[[GWGitStatusCounter alloc] initWithLimit:100] autorelease];
+  [partial appendData:[NSData dataWithBytes:"?? no end" length:9]];
+  PASS([partial count] == 0, "a field without its end is not counted, like the parser");
+  END_SET("S-EXT-109 count stops at the display cap")
+
   START_SET("S-EXT-107 changes made outside")
   PASS(GWGitChangeAffectsCount(@"/r", @"/r/src", NO, 100), "a change in the tree counts");
   PASS(GWGitChangeAffectsCount(@"/r", @"/r/src", YES, 0), "also while a count runs");

@@ -191,6 +191,16 @@ part of git is built in.
 - **S-EXT-108** No command needs a network in a test: the contract test
   makes a local repository with `git init` and runs Status only.  Cards:
   none.  Test: Shell/t_Extensions.m.
+- **S-EXT-109** The count is read as git writes it, not after the whole
+  output is held: the status is counted in pieces of any size, keeping only
+  the unfinished field, and when 100 entries are counted (one more than the
+  badge shows, "99+") git is stopped and the count is 100.  A tree with
+  millions of untracked files is never listed in full or held in memory.
+  A count that fails or times out before the limit is 0, as before.  Cards:
+  Q-A-0049.  Test: white-box `rewrite/Tests/Extensions/t_Git.m` (the
+  counter: any split of the output counts what the parser reads, it stops
+  at the limit after about two chunks, a field without its end is not
+  counted); the stop of the real git run needs a display and is not tested.
 
 ---
 

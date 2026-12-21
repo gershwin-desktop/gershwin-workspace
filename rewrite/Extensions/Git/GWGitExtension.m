@@ -25,6 +25,10 @@ static const NSUInteger MostWatchedTrees = 16;
  * comes, so a large output never blocks git or the application. */
 @interface GWGitRun : NSObject
 @property (nonatomic, copy) void (^completion)(int status, NSData *output, BOOL timedOut);
+/* When set, the output is handed over in pieces as it comes and not kept;
+ * the handler returns YES to say it has seen enough, and git is stopped
+ * (S-EXT-109).  The output given to the completion is then empty. */
+@property (nonatomic, copy) BOOL (^chunkHandler)(NSData *chunk);
 - (BOOL)runGit:(NSString *)git
      arguments:(NSArray *)arguments
         inTree:(NSString *)root
@@ -58,9 +62,11 @@ static const NSUInteger MostWatchedTrees = 16;
   [_task setStandardError:pipe];
   NSFileHandle *reader = [pipe fileHandleForReading];
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+  BOOL streaming = _chunkHandler != nil;
   [center addObserver:self
-             selector:@selector(outputRead:)
-                 name:NSFileHandleReadToEndOfFileCompletionNotification
+             selector:streaming ? @selector(chunkRead:) : @selector(outputRead:)
+                 name:streaming ? NSFileHandleReadCompletionNotification
+                                : NSFileHandleReadToEndOfFileCompletionNotification
                object:reader];
   [center addObserver:self
              selector:@selector(taskEnded:)
@@ -73,7 +79,12 @@ static const NSUInteger MostWatchedTrees = 16;
     [center removeObserver:self];
     return NO;
   }
-  [reader readToEndOfFileInBackgroundAndNotify];
+  if (streaming) {
+    [reader readInBackgroundAndNotify];
+  }
+  else {
+    [reader readToEndOfFileInBackgroundAndNotify];
+  }
   _timer = [NSTimer scheduledTimerWithTimeInterval:timeout
                                             target:self
                                           selector:@selector(timedOut:)
@@ -97,6 +108,27 @@ static const NSUInteger MostWatchedTrees = 16;
   _output = [[note userInfo] objectForKey:NSFileHandleNotificationDataItem];
   _read = YES;
   [self finishIfDone];
+}
+
+- (void)chunkRead:(NSNotification *)note
+{
+  NSData *chunk = [[note userInfo] objectForKey:NSFileHandleNotificationDataItem];
+  if ([chunk length] == 0) {
+    _read = YES;
+    [self finishIfDone];
+    return;
+  }
+  if (_chunkHandler(chunk)) {
+    /* Enough: git need not list the rest.  Nothing more is read; the run
+     * is over when git has ended. */
+    if ([_task isRunning]) {
+      [_task terminate];
+    }
+    _read = YES;
+    [self finishIfDone];
+    return;
+  }
+  [[note object] readInBackgroundAndNotify];
 }
 
 - (void)taskEnded:(NSNotification *)note
@@ -512,8 +544,16 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
 {
   GWGitRun *run = [[GWGitRun alloc] init];
   __weak GWGitExtension *weakSelf = self;
+  /* The badge shows 99+ at most, so the status is counted as it comes and
+   * git is stopped at the limit (S-EXT-109, Q-A-0049). */
+  GWGitStatusCounter *counter = [[GWGitStatusCounter alloc] initWithLimit:GWGitCountLimit];
+  run.chunkHandler = ^BOOL(NSData *chunk) {
+    [counter appendData:chunk];
+    return [counter reachedLimit];
+  };
   run.completion = ^(int status, NSData *output, BOOL timedOut) {
-    [weakSelf tree:root counted:(status == 0 && !timedOut) ? output : nil];
+    BOOL counted = [counter reachedLimit] || (status == 0 && !timedOut);
+    [weakSelf tree:root countedEntries:counted ? (NSInteger)[counter count] : 0];
   };
   [_counting addObject:root];
   if (![run runGit:_git
@@ -524,10 +564,9 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   }
 }
 
-- (void)tree:(NSString *)root counted:(NSData *)output
+- (void)tree:(NSString *)root countedEntries:(NSInteger)count
 {
   [_counting removeObject:root];
-  NSInteger count = output != nil ? [GWGitParseStatus(output) count] : 0;
   NSArray *old = [_counts objectForKey:root];
   [_counts setObject:@[ @(count), [NSDate date] ] forKey:root];
   [self watchTree:root];

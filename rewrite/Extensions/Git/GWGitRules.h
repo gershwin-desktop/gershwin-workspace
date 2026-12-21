@@ -63,6 +63,22 @@ NSDictionary *GWGitEnvironment(NSDictionary *base);
  * "from". */
 NSArray *GWGitParseStatus(NSData *output);
 
+/* The most the badge shows is "99+", so counting needs one entry more than
+ * 99 and no further (S-EXT-109). */
+extern const NSUInteger GWGitCountLimit;
+
+/* Counts the entries of "git status --porcelain=v1 -z" as the output
+ * arrives, in pieces of any size, keeping only the unfinished field: a
+ * working tree with millions of untracked files is never held in memory.
+ * It reads fields exactly as GWGitParseStatus does.  Once limit entries are
+ * counted it reports so and ignores the rest. */
+@interface GWGitStatusCounter : NSObject
+- (instancetype)initWithLimit:(NSUInteger)limit;
+- (void)appendData:(NSData *)chunk;
+@property (nonatomic, readonly) NSUInteger count;
+@property (nonatomic, readonly) BOOL reachedLimit;
+@end
+
 /* S-EXT-107: whether a change the event stream reports in folder may
  * change the count of the working tree root.  Inside .git a change while
  * a count runs, or within GWGitQuietTime after it, is git's own refresh of

@@ -230,6 +230,75 @@ NSArray *GWGitParseStatus(NSData *output)
   return entries;
 }
 
+const NSUInteger GWGitCountLimit = 100;
+
+@implementation GWGitStatusCounter {
+  NSUInteger _limit;
+  /* The bytes of the field that has not ended yet. */
+  NSMutableData *_pending;
+  BOOL _expectFrom;
+}
+
+- (instancetype)initWithLimit:(NSUInteger)limit
+{
+  self = [super init];
+  if (self != nil) {
+    _limit = limit;
+    _pending = [NSMutableData data];
+  }
+  return self;
+}
+
+- (BOOL)reachedLimit
+{
+  return _count >= _limit;
+}
+
+- (void)appendData:(NSData *)chunk
+{
+  const char *bytes = [chunk bytes];
+  NSUInteger length = [chunk length];
+  NSUInteger start = 0;
+  for (NSUInteger i = 0; i < length && ![self reachedLimit]; i++) {
+    if (bytes[i] != '\0') {
+      continue;
+    }
+    [_pending appendBytes:bytes + start length:i - start];
+    start = i + 1;
+    [self takeField:_pending];
+    [_pending setLength:0];
+  }
+  if (![self reachedLimit] && start < length) {
+    [_pending appendBytes:bytes + start length:length - start];
+  }
+}
+
+/* The same reading of a field as GWGitParseStatus. */
+- (void)takeField:(NSData *)data
+{
+  NSString *field = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+#if !__has_feature(objc_arc)
+  [field autorelease];
+#endif
+  if (field == nil) {
+    _expectFrom = NO;
+    return;
+  }
+  if (_expectFrom) {
+    /* The source of a rename or copy is not an entry of its own. */
+    _expectFrom = NO;
+    return;
+  }
+  if ([field length] < 4) {
+    return;
+  }
+  _count++;
+  NSString *status = [field substringToIndex:2];
+  _expectFrom = [status hasPrefix:@"R"] || [status hasPrefix:@"C"];
+}
+
+@end
+
 const NSTimeInterval GWGitQuietTime = 3;
 
 BOOL GWGitChangeAffectsCount(NSString *root, NSString *folder, BOOL counting,
