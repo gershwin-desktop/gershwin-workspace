@@ -4,6 +4,7 @@
  */
 
 #import "GWDockWindowMatch.h"
+#import <GWCore/GWCore.h>
 #import <GWPlatform/GWWindowServer.h>
 
 NSString *GWFoldedWindowClass(NSString *name)
@@ -25,7 +26,7 @@ NSArray *GWWindowClassNamesOfBundle(NSString *path)
   if ([name length] > 0) {
     [names addObject:GWFoldedWindowClass(name)];
   }
-  NSDictionary *info = [[NSBundle bundleWithPath:path] infoDictionary];
+  NSDictionary *info = GWBundleInfoAtPath(path);
   id declared = [info objectForKey:@"GWWindowClass"];
   if ([declared isKindOfClass:[NSString class]]) {
     declared = [NSArray arrayWithObject:declared];
@@ -62,7 +63,7 @@ int GWProcessOfWindowNamed(NSArray *windows, NSArray *names)
 /* (T-039) */
 BOOL GWBundleAsksForNoDockTile(NSString *path)
 {
-  NSDictionary *info = [[NSBundle bundleWithPath:path] infoDictionary];
+  NSDictionary *info = GWBundleInfoAtPath(path);
   if ([[[info objectForKey:@"GSSuppressAppIcon"] description] boolValue]) {
     return YES;
   }

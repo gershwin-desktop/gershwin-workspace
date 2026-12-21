@@ -247,6 +247,34 @@ NSString *GWGroupedNumber(unsigned long long value)
   return grouped;
 }
 
+NSDictionary *GWBundleInfoAtPath(NSString *path)
+{
+  NSArray *plists = @[
+    @"Resources/Info-gnustep.plist", @"Contents/Info.plist", @"Resources/Info.plist",
+    @"Info-gnustep.plist", @"Info.plist"
+  ];
+  for (NSString *relative in plists) {
+    NSDictionary *info =
+        [NSDictionary dictionaryWithContentsOfFile:[path stringByAppendingPathComponent:relative]];
+    if ([info isKindOfClass:[NSDictionary class]]) {
+      return info;
+    }
+  }
+  return nil;
+}
+
+NSString *GWBundleVersionAtPath(NSString *path)
+{
+  NSDictionary *info = GWBundleInfoAtPath(path);
+  for (NSString *key in @[ @"CFBundleShortVersionString", @"CFBundleVersion" ]) {
+    id version = [info objectForKey:key];
+    if ([version isKindOfClass:[NSString class]] && [version length] > 0) {
+      return version;
+    }
+  }
+  return nil;
+}
+
 NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes)
 {
   return [NSString stringWithFormat:@"%@ on disk (%@ %@)", GWSizeText(onDisk),
@@ -523,12 +551,7 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     _kindDescription = [[GWItem itemAtPath:_path] kindDescription];
   }
   if (_isApplication) {
-    NSDictionary *plist = [[NSBundle bundleWithPath:_path] infoDictionary];
-    _version = [plist objectForKey:@"CFBundleShortVersionString"]
-                   ?: [plist objectForKey:@"CFBundleVersion"];
-    if (![_version isKindOfClass:[NSString class]]) {
-      _version = nil;
-    }
+    _version = GWBundleVersionAtPath(_path);
   }
 }
 

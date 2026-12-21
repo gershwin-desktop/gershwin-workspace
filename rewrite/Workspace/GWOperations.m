@@ -353,19 +353,8 @@ static NSArray *RequestsByFolder(GWOperationKind kind, NSArray *paths, NSString 
 
 static NSString *BundleIdentifier(NSString *bundlePath)
 {
-  NSArray *plists = @[
-    @"Resources/Info-gnustep.plist", @"Contents/Info.plist", @"Resources/Info.plist",
-    @"Info-gnustep.plist", @"Info.plist"
-  ];
-  for (NSString *relative in plists) {
-    NSDictionary *info = [NSDictionary
-        dictionaryWithContentsOfFile:[bundlePath stringByAppendingPathComponent:relative]];
-    NSString *identifier = [info objectForKey:@"CFBundleIdentifier"];
-    if ([identifier isKindOfClass:[NSString class]] && [identifier length] > 0) {
-      return identifier;
-    }
-  }
-  return nil;
+  NSString *identifier = [GWBundleInfoAtPath(bundlePath) objectForKey:@"CFBundleIdentifier"];
+  return [identifier isKindOfClass:[NSString class]] && [identifier length] > 0 ? identifier : nil;
 }
 
 + (NSArray *)userDataOfBundle:(NSString *)bundlePath

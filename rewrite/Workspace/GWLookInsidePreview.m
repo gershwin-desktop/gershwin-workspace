@@ -738,7 +738,7 @@ static NSMutableDictionary *Generators;
       for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:folder
                                                                                  error:NULL]) {
         NSString *bundlePath = [folder stringByAppendingPathComponent:name];
-        NSDictionary *info = [[NSBundle bundleWithPath:bundlePath] infoDictionary];
+        NSDictionary *info = GWBundleInfoAtPath(bundlePath);
         id types = [info objectForKey:@"GWPreviewExtensions"];
         if (![types isKindOfClass:[NSArray class]]) {
           continue;

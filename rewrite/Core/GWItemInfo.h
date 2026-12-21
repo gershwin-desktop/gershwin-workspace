@@ -50,6 +50,12 @@ NSString *GWVolumeFormatName(NSString *fileSystemType);
 NSString *GWGroupedNumber(unsigned long long value);
 /* "1.2 MB on disk (1,234,567 bytes)" (S-INSP-104). */
 NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes);
+/* The information property list of a bundle in either layout, read as a
+ * plain file: an NSBundle stays in the toolkit's table for good, so a
+ * bundle that is only looked at is never made one (Q-B-0125). */
+NSDictionary *GWBundleInfoAtPath(NSString *path);
+/* A bundle's short version, else its build version; nil for neither. */
+NSString *GWBundleVersionAtPath(NSString *path);
 
 @interface GWItemInfo : NSObject
 

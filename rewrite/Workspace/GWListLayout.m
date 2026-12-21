@@ -409,19 +409,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
 {
   NSString *text = [_versions objectForKey:item.path];
   if (text == nil) {
-    /* The plist of a GNUstep bundle or of the other layout. */
-    for (NSString *relative in @[ @"Resources/Info-gnustep.plist", @"Contents/Info.plist" ]) {
-      NSDictionary *plist = [NSDictionary
-          dictionaryWithContentsOfFile:[item.path stringByAppendingPathComponent:relative]];
-      text = [plist objectForKey:@"CFBundleShortVersionString"]
-                 ?: [plist objectForKey:@"CFBundleVersion"];
-      if (text != nil) {
-        break;
-      }
-    }
-    if (![text isKindOfClass:[NSString class]] || [text length] == 0) {
-      text = @"--";
-    }
+    text = GWBundleVersionAtPath(item.path) ?: @"--";
     [_versions setObject:text forKey:item.path];
   }
   return text;
