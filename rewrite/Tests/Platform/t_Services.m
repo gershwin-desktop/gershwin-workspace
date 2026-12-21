@@ -60,14 +60,25 @@ static void RunUntil(NSTimeInterval seconds, BOOL (^done)(void))
   }
 }
 
+/* The environment for the system's bus tools. They need the system's
+ * libdbus; where libminibus stands in for it in the GNUstep library path,
+ * dbus-daemon cannot start, so they run without that path. */
+static NSMutableDictionary *SystemToolEnvironment(void)
+{
+  NSMutableDictionary *environment =
+      [[[[NSProcessInfo processInfo] environment] mutableCopy] autorelease];
+
+  [environment removeObjectForKey:@"LD_LIBRARY_PATH"];
+  return environment;
+}
+
 /* Runs a bus tool against address while serving the run loop; answers
  * its output, and its status through status. */
 static NSString *Call(NSString *address, NSString *tool, NSArray *arguments, int *status)
 {
   NSTask *task = [[[NSTask alloc] init] autorelease];
   NSPipe *pipe = [NSPipe pipe];
-  NSMutableDictionary *environment =
-      [[[[NSProcessInfo processInfo] environment] mutableCopy] autorelease];
+  NSMutableDictionary *environment = SystemToolEnvironment();
   NSData *data;
 
   [environment setObject:address forKey:@"DBUS_SESSION_BUS_ADDRESS"];
@@ -153,6 +164,7 @@ static NSString *StartBus(void)
     return nil;
   }
   bus = [[NSTask alloc] init];
+  [bus setEnvironment:SystemToolEnvironment()];
   [bus setLaunchPath:@"/usr/bin/dbus-daemon"];
   [bus setArguments:@[ @"--session", @"--nofork", @"--print-address=1" ]];
   [bus setStandardOutput:pipe];
