@@ -310,4 +310,31 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
   return YES;
 }
 
++ (NSDictionary *)desktopBackgroundIn:(NSUserDefaults *)defaults
+{
+  /* The color is the desktop's own, shown by the well when none is stored. */
+  NSDictionary *slate = @{ @"red" : @0.37, @"green" : @0.40, @"blue" : @0.44, @"alpha" : @1.0 };
+  NSMutableDictionary *info =
+      [NSMutableDictionary dictionaryWithObjectsAndKeys:@NO, @"usebackimage", @0, @"imagestyle",
+                                                        slate, @"backcolor", nil];
+  [info addEntriesFromDictionary:[defaults dictionaryForKey:@"desktopinfo"]];
+  return info;
+}
+
++ (void)setDesktopBackground:(NSDictionary *)changes in:(NSUserDefaults *)defaults
+{
+  NSMutableDictionary *stored =
+      [[defaults dictionaryForKey:@"desktopinfo"] mutableCopy] ?: [NSMutableDictionary dictionary];
+  NSDictionary *before = [stored copy];
+  [stored addEntriesFromDictionary:changes];
+  if ([stored isEqual:before]) {
+    return;
+  }
+  [defaults setObject:stored forKey:@"desktopinfo"];
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:GWSettingsDidChangeNotification
+                    object:nil
+                  userInfo:@{ GWSettingsGroupKey : @"Desktop", GWSettingsKeyKey : @"desktopinfo" }];
+}
+
 @end

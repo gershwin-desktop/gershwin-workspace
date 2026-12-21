@@ -69,4 +69,13 @@ typedef NS_ENUM(NSInteger, GWSettingStorage) {
  * the value is refused (S-PREF-101 rules for text). */
 + (BOOL)setValue:(id)value of:(GWSettingDescription *)setting in:(NSUserDefaults *)defaults;
 
+/* The Desktop pane's Background tab (S-PREF-107): the keys of `desktopinfo`
+ * the desktop follows (S-DESK-029), `usebackimage`, `imagepath`,
+ * `imagestyle` and `backcolor` (red, green, blue, alpha).  Reading
+ * defaults the missing ones and writes nothing. */
++ (NSDictionary *)desktopBackgroundIn:(NSUserDefaults *)defaults;
+/* Stores the given keys into the stored dictionary, leaving the others,
+ * and posts the settings notice once; nothing changes for equal values. */
++ (void)setDesktopBackground:(NSDictionary *)changes in:(NSUserDefaults *)defaults;
+
 @end

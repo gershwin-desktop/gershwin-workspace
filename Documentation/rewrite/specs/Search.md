@@ -971,8 +971,17 @@ and types are those in Core 3.3 unless stated.
   Q-B-0208.  Test: unit `rewrite/Tests/Core/t_PrefsDesktopPane.m` (Single Click
   Launch and the Dock group: Show Dock as the opposite of `hidedock`, Position,
   Style (`dockstyle`, Classic, Modern, 3D), the size (`docklargesize`, 16 to 128)
-  and Magnification; the Background tab and Omnipresent are absent from the
-  rewrite; the live update is `Tests/Workspace/t_PrefsLive.m`).
+  and Magnification; the live update is `Tests/Workspace/t_PrefsLive.m`).
+  The Background tab is a "Background" group above them with a color well,
+  "Use image" with a Choose button (which also switches the picture on) and
+  the placement pop-up; each control writes its keys into `desktopinfo` at
+  once (S-DESK-029), keeping the other keys, and the desktop follows.  A
+  color never stored shows the desktop's own.  Test: unit
+  `rewrite/Tests/Core/t_PrefsDesktopBackground.m` (the record) and
+  `rewrite/Tests/Workspace/t_PrefsBackground.m` (the controls).  Not built:
+  the drop target for a picture file, and Omnipresent, because the desktop
+  window is always on all workspaces (sticky, S-DESK-001) and there is no
+  switch to turn that off.
 - **S-PREF-108** File Operations.  A checkbox "Show status window" (stored
   inverted as `fopstatusnotshown`), and a group "Confirmation" of six checkboxes:
   Move, Copy, Link, Move to Trash, Duplicate, Delete Immediately; a ticked box

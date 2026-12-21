@@ -362,3 +362,7 @@ t_ExtensionBadges_OBJC_FILES += ../../Workspace/GWExtensionsManager.m \
 t_ViewAbsent_OBJC_FILES += ../../Workspace/GWIconLayout.m ../../Workspace/GWColumnLayout.m \
   ../../Workspace/GWTopSeparator.m Support/IconLayoutStubs.m
 ../../Workspace/GWTopSeparator.m_FILE_FLAGS += -fobjc-arc
+
+# (S-PREF-107) The Desktop pane's Background tab: the window is built in as
+# it is, with ARC like the application.
+t_PrefsBackground_OBJC_FILES += ../../Workspace/GWPreferencesWindow.m

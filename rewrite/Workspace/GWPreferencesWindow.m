@@ -46,6 +46,11 @@ static NSFont *PaneFont(void)
   NSMutableArray *_hiddenPaths;
   NSTableView *_hiddenTable;
   NSButton *_activate;
+  /* Desktop, Background tab: the color, the picture switch, its file name and placement. */
+  NSColorWell *_colorWell;
+  NSButton *_useImage;
+  NSTextField *_imageName;
+  NSPopUpButton *_imageStyle;
   /* Sharing: Cloud Storage on or off (S-PREF-111). */
   NSButton *_cloud;
   BOOL _updating;
@@ -139,8 +144,15 @@ static NSFont *PaneFont(void)
   _apply = nil;
   _hiddenTable = nil;
   _activate = nil;
+  _colorWell = nil;
+  _useImage = nil;
+  _imageName = nil;
+  _imageStyle = nil;
   _pane = [[GWPreferencesPaneView alloc] initWithFrame:NSMakeRect(0, 0, PaneWidth, 100)];
   CGFloat y = Margin;
+  if ([pane isEqualToString:@"Desktop"]) {
+    y = [self addBackgroundAt:y] + LineGap;
+  }
   NSString *group = nil;
   for (GWSettingDescription *setting in [GWPreferencesDescriptions descriptionsForPane:pane]) {
     if (setting.group != nil && ![setting.group isEqual:group]) {
@@ -448,6 +460,106 @@ static NSString *CloudSettingsPath(void)
   return NSMaxY([add frame]);
 }
 
+#pragma mark - Desktop background
+
+/* The Background tab (S-PREF-107): not a described setting, since it is one
+ * record of `desktopinfo` that the desktop follows (S-DESK-029). */
+- (CGFloat)addBackgroundAt:(CGFloat)y
+{
+  y = [self addTitle:@"Background" at:y] + 2;
+  NSTextField *colorLabel = [self labelWithText:@"Color:"];
+  [colorLabel setFrameOrigin:NSMakePoint(Margin + Indent, y + 4)];
+  [_pane addSubview:colorLabel];
+  _colorWell =
+      [[NSColorWell alloc] initWithFrame:NSMakeRect(NSMaxX([colorLabel frame]) + 6, y, 44, 24)];
+  [_colorWell setTarget:self];
+  [_colorWell setAction:@selector(backgroundChanged:)];
+  [_pane addSubview:_colorWell];
+  y = NSMaxY([_colorWell frame]) + LineGap;
+  _useImage = [[NSButton alloc] initWithFrame:NSZeroRect];
+  [_useImage setButtonType:NSSwitchButton];
+  [_useImage setTitle:[self localized:@"Use image"]];
+  [_useImage setFont:PaneFont()];
+  [_useImage sizeToFit];
+  [_useImage setFrameOrigin:NSMakePoint(Margin + Indent, y)];
+  [_useImage setTarget:self];
+  [_useImage setAction:@selector(backgroundChanged:)];
+  [_pane addSubview:_useImage];
+  NSButton *choose = [self buttonTitled:@"Choose..." action:@selector(chooseBackground:)];
+  [choose setFrameOrigin:NSMakePoint(PaneWidth - Margin - NSWidth([choose frame]), y)];
+  [choose setAutoresizingMask:NSViewMinXMargin];
+  _imageName = [self labelWithText:@""];
+  [_imageName setFrame:NSMakeRect(NSMaxX([_useImage frame]) + 6, y + 4,
+                                  NSMinX([choose frame]) - NSMaxX([_useImage frame]) - 12, 18)];
+  [[_imageName cell] setLineBreakMode:NSLineBreakByTruncatingMiddle];
+  [_pane addSubview:_imageName];
+  y = NSMaxY([choose frame]) + LineGap;
+  NSTextField *styleLabel = [self labelWithText:@"Placement:"];
+  [styleLabel setFrameOrigin:NSMakePoint(Margin + Indent, y + 4)];
+  [_pane addSubview:styleLabel];
+  _imageStyle =
+      [[NSPopUpButton alloc] initWithFrame:NSMakeRect(NSMaxX([styleLabel frame]) + 6, y, 120, 24)];
+  [_imageStyle setFont:PaneFont()];
+  for (NSString *title in @[ @"Center", @"Fit", @"Tile", @"Scale" ]) {
+    [_imageStyle addItemWithTitle:[self localized:title]];
+  }
+  [_imageStyle setTarget:self];
+  [_imageStyle setAction:@selector(backgroundChanged:)];
+  [_pane addSubview:_imageStyle];
+  return NSMaxY([_imageStyle frame]);
+}
+
+- (void)refreshBackground
+{
+  NSDictionary *info = [GWPreferencesDescriptions desktopBackgroundIn:[self defaults]];
+  NSDictionary *color = [info objectForKey:@"backcolor"];
+  if ([color isKindOfClass:[NSDictionary class]]) {
+    [_colorWell
+        setColor:[NSColor colorWithCalibratedRed:[[color objectForKey:@"red"] doubleValue]
+                                           green:[[color objectForKey:@"green"] doubleValue]
+                                            blue:[[color objectForKey:@"blue"] doubleValue]
+                                           alpha:[[color objectForKey:@"alpha"] doubleValue]]];
+  }
+  [_useImage setState:[[info objectForKey:@"usebackimage"] boolValue] ? NSOnState : NSOffState];
+  [_imageName setStringValue:[[info objectForKey:@"imagepath"] lastPathComponent] ?: @""];
+  [_imageStyle selectItemAtIndex:MAX(0, MIN(3, [[info objectForKey:@"imagestyle"] integerValue]))];
+}
+
+- (void)backgroundChanged:(id)sender
+{
+  if (_updating) {
+    return;
+  }
+  NSColor *color = [[_colorWell color] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  CGFloat red = 0, green = 0, blue = 0, alpha = 1;
+  [color getRed:&red green:&green blue:&blue alpha:&alpha];
+  _updating = YES;
+  [GWPreferencesDescriptions setDesktopBackground:@{
+    @"backcolor" :
+        @{ @"red" : @(red), @"green" : @(green), @"blue" : @(blue), @"alpha" : @(alpha) },
+    @"usebackimage" : @([_useImage state] == NSOnState),
+    @"imagestyle" : @([_imageStyle indexOfSelectedItem])
+  }
+                                               in:[self defaults]];
+  _updating = NO;
+}
+
+/* Choosing a picture also switches it on, as the user means to see it. */
+- (void)chooseBackground:(id)sender
+{
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  [panel setCanChooseDirectories:NO];
+  if ([panel runModalForDirectory:nil file:nil types:[NSImage imageFileTypes]] != NSOKButton) {
+    return;
+  }
+  _updating = YES;
+  [GWPreferencesDescriptions
+      setDesktopBackground:@{ @"imagepath" : [panel filename], @"usebackimage" : @YES }
+                        in:[self defaults]];
+  _updating = NO;
+  [self refreshValues];
+}
+
 #pragma mark - Values
 
 - (BOOL)dependencyHolds:(NSString *)dependsOn
@@ -515,6 +627,9 @@ static NSString *CloudSettingsPath(void)
         break;
     }
     [control setEnabled:enabled];
+  }
+  if (_colorWell != nil) {
+    [self refreshBackground];
   }
   if (_apply != nil) {
     [_apply setEnabled:[self textsDiffer] && [self dependencyHolds:@"!terminal_services"]];
