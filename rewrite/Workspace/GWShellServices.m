@@ -5,6 +5,7 @@
 
 #import "GWShellServices.h"
 #import "GWDockWindowController.h"
+#import "GWExternalTool.h"
 #import "GWGoToFolderPanel.h"
 #import "GWInspector.h"
 
@@ -117,18 +118,10 @@ static GWShellServices *Shared;
 
 static NSString *ExecutableInPath(NSString *program)
 {
-  NSFileManager *files = [NSFileManager defaultManager];
   if ([program isAbsolutePath]) {
-    return [files isExecutableFileAtPath:program] ? program : nil;
+    return [[NSFileManager defaultManager] isExecutableFileAtPath:program] ? program : nil;
   }
-  NSString *search = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
-  for (NSString *folder in [search componentsSeparatedByString:@":"]) {
-    NSString *candidate = [folder stringByAppendingPathComponent:program];
-    if ([folder length] > 0 && [files isExecutableFileAtPath:candidate]) {
-      return candidate;
-    }
-  }
-  return nil;
+  return GWFindTool(program);
 }
 
 + (void)openTerminalAt:(NSString *)folder

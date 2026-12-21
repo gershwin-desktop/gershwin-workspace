@@ -9,8 +9,10 @@ NSString *GWFindTool(NSString *name)
 {
   NSString *search = [[[NSProcessInfo processInfo] environment] objectForKey:@"PATH"];
   for (NSString *folder in [search ?: @"/usr/bin:/bin" componentsSeparatedByString:@":"]) {
+    /* A relative entry would find a program by the current folder, which is
+     * whatever folder Workspace happens to run in (Q-B-0059). */
     NSString *path = [folder stringByAppendingPathComponent:name];
-    if ([folder length] > 0 && [[NSFileManager defaultManager] isExecutableFileAtPath:path]) {
+    if ([folder isAbsolutePath] && [[NSFileManager defaultManager] isExecutableFileAtPath:path]) {
       return path;
     }
   }
