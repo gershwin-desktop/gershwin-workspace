@@ -867,26 +867,31 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   [_collection.selection selectAll];
 }
 
-/* Clean Up keeps the disks first, the root before the others (S-DESK-026). */
-- (void)cleanUp:(id)sender
+/* Clean Up keeps the disks first, the root before the others (S-VIEW-021). */
+- (void)placeCleanUp:(NSArray *)others
 {
-  NSMutableArray *order = [NSMutableArray arrayWithArray:_volumeItems];
-  for (GWItem *item in [_layout displayedItems]) {
-    if (![self isDisk:item]) {
-      [order addObject:item];
-    }
-  }
+  NSArray *order = GWDesktopCleanUpOrder(_volumeItems, others, ^BOOL(id disk) {
+    return [[disk path] isEqualToString:@"/"];
+  });
   [_diskPlaces removeAllObjects];
   [_layout placeOnGridInOrder:order];
   [self writePositions];
 }
 
+- (void)cleanUp:(id)sender
+{
+  NSMutableArray *others = [NSMutableArray array];
+  for (GWItem *item in [_layout displayedItems]) {
+    if (![self isDisk:item]) {
+      [others addObject:item];
+    }
+  }
+  [self placeCleanUp:others];
+}
+
 - (void)cleanUpBy:(id)sender
 {
-  NSArray *files = GWSortedItems([self fileItems], (GWSortKey)[sender tag], YES);
-  [_diskPlaces removeAllObjects];
-  [_layout placeOnGridInOrder:[_volumeItems arrayByAddingObjectsFromArray:files]];
-  [self writePositions];
+  [self placeCleanUp:GWSortedItems([self fileItems], (GWSortKey)[sender tag], YES)];
 }
 
 - (void)eject:(id)sender

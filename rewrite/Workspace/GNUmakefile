@@ -52,7 +52,7 @@ WorkspaceNext_OBJC_FILES += GWDiskImageOpen.m GWAppImageIcons.m GWExternalTool.m
 # (T-036).
 WorkspaceNext_OBJC_FILES += GWTrashFlight.m GWTrashFlightPath.m GWSidebarSearches.m
 # Arrange Logically and Rewind (T-037).
-WorkspaceNext_OBJC_FILES += GWArrangeLogically.m GWRewindWindow.m
+WorkspaceNext_OBJC_FILES += GWArrangeLogically.m GWRewindWindow.m GWRewindRules.m
 # The desktop picture, the application icon and the Tools and Help menus
 # (T-039).
 WorkspaceNext_OBJC_FILES += GWDesktopBackground.m GWAppIcon.m GWRunPanel.m GWRunCompletion.m

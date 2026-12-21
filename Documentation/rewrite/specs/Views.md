@@ -168,7 +168,7 @@ them.
   missing.
 - **S-VIEW-021** On the Desktop, Clean Up orders the root volume first, then
   other mounted volumes, then everything else in the chosen order.  Cards:
-  none.  Test: missing.
+  none.  Test: unit `rewrite/Tests/Workspace/t_CleanUpOrder.m`.
 - **S-VIEW-022** Arrange Logically is a deterministic, one-shot semantic
   arrangement offered for folder windows in icon view (not for the Desktop).
   It classifies the shown items by role, puts entry material (a README and
@@ -1217,7 +1217,7 @@ schedule file.
   UI metrics (gershwin-ui-metrics); "Show Snapshot" is 20 points wider than
   the minimum button width.  "Schedule..." is hidden when the schedule is
   not available (S-VIEW-352).  Showing the window for another folder
-  replaces its whole content.  Cards: none.  Test: missing.
+  replaces its whole content.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_RewindRules.m`.
 - **S-VIEW-354** List contents.  The snapshot list shows each snapshot of
   S-VIEW-351 in that order: a dated snapshot as its date and time in the
   user's locale, medium date style and short time style; any other by its
@@ -1255,7 +1255,7 @@ schedule file.
   listing never overwrites the one shown.  (Bug in the old app, not
   carried: the items of a selected snapshot were listed on the main
   thread.)  Only the cheap availability check of S-VIEW-352 runs on the main
-  thread.  Cards: Q-C-0062.  Test: missing.
+  thread.  Cards: Q-C-0062.  Test: unit `rewrite/Tests/Workspace/t_RewindRules.m` (request numbering).
 - **S-VIEW-358** Restore.  Restore copies the selected items, in list order,
   from the selected snapshot into the folder the window shows, each with
   its contents and to the name of S-VIEW-341.  It stops at the first item

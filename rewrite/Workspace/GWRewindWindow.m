@@ -6,18 +6,9 @@
 #import "GWRewindWindow.h"
 #import "GWAppDelegate.h"
 #import "GWRecentFolders.h"
+#import "GWRewindRules.h"
 #import <GWCore/GWCore.h>
 
-/* UI metrics shared with the other panels of the rewrite. */
-static const CGFloat Margin = 20;
-static const CGFloat Gap = 12;
-static const CGFloat ButtonHeight = 24;
-static const CGFloat MinimumButtonWidth = 72;
-static const CGFloat MinimumWindowWidth = 420;
-/* S-VIEW-353 */
-static const CGFloat TitleHeight = 18;
-static const CGFloat SnapshotListWidth = 220;
-static const CGFloat SpinnerSide = 16;
 /* S-VIEW-359 */
 static const CGFloat SheetWidth = 460;
 static const CGFloat LabelWidth = 120;
@@ -151,8 +142,8 @@ static void RunRewindAlert(NSString *text)
   NSArray *_itemNames;
   /* Request numbers: a result for a folder or snapshot the window has
    * left is dropped (S-VIEW-357). */
-  NSUInteger _listingRequest;
-  NSUInteger _itemsRequest;
+  GWRewindRequests *_listingRequests;
+  GWRewindRequests *_itemsRequests;
   GWRewindActivity *_activity;
   GWRewindScheduleSheet *_sheet;
 }
@@ -192,6 +183,8 @@ static GWRewindGoMenu *GoMenuDelegate;
   self = [super init];
   if (self != nil) {
     _activity = [[GWRewindActivity alloc] init];
+    _listingRequests = [[GWRewindRequests alloc] init];
+    _itemsRequests = [[GWRewindRequests alloc] init];
     _snapshots = @[];
     _itemNames = @[];
     [self buildPanel];
@@ -203,9 +196,10 @@ static GWRewindGoMenu *GoMenuDelegate;
 
 - (void)buildPanel
 {
-  const CGFloat width = 640, height = 420;
+  NSSize size = GWRewindContentSize();
+  GWRewindFrames frames = GWRewindLayoutFrames(size);
   _panel = [[NSPanel alloc]
-      initWithContentRect:NSMakeRect(0, 0, width, height)
+      initWithContentRect:NSMakeRect(0, 0, size.width, size.height)
                 styleMask:NSTitledWindowMask | NSClosableWindowMask | NSResizableWindowMask
                   backing:NSBackingStoreBuffered
                     defer:YES];
@@ -213,56 +207,41 @@ static GWRewindGoMenu *GoMenuDelegate;
   [_panel setReleasedWhenClosed:NO];
   [_panel setHidesOnDeactivate:NO];
   [_panel setFloatingPanel:NO];
-  [_panel setContentMinSize:NSMakeSize(MinimumWindowWidth, 300)];
+  [_panel setContentMinSize:GWRewindMinimumContentSize()];
   NSView *content = [_panel contentView];
 
-  _title = MakeLabel(
-      NSMakeRect(Margin, height - Margin - TitleHeight, width - 2 * Margin, TitleHeight), @"");
+  _title = MakeLabel(frames.title, @"");
   [_title setAutoresizingMask:NSViewWidthSizable | NSViewMinYMargin];
   [content addSubview:_title];
 
-  CGFloat listBottom = Margin + ButtonHeight + Gap;
-  CGFloat listHeight = height - Margin - TitleHeight - 8 - listBottom;
   NSScrollView *scroll = nil;
-  _snapshotList = MakeList(NSMakeRect(Margin, listBottom, SnapshotListWidth, listHeight),
-                           @"Snapshot", self, &scroll);
+  _snapshotList = MakeList(frames.snapshots, @"Snapshot", self, &scroll);
   [scroll setAutoresizingMask:NSViewHeightSizable];
   [content addSubview:scroll];
-  CGFloat itemsX = Margin + SnapshotListWidth + Gap;
-  _itemList = MakeList(NSMakeRect(itemsX, listBottom, width - Margin - itemsX, listHeight), @"Name",
-                       self, &scroll);
+  _itemList = MakeList(frames.items, @"Name", self, &scroll);
   [_itemList setAllowsMultipleSelection:YES];
   [scroll setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
   [content addSubview:scroll];
 
   _scheduleButton =
-      MakeButton(@"Schedule...", MinimumButtonWidth + 20, self, @selector(showScheduleSheet:));
-  [_scheduleButton setFrameOrigin:NSMakePoint(Margin, Margin)];
+      MakeButton(@"Schedule...", NSWidth(frames.schedule), self, @selector(showScheduleSheet:));
+  [_scheduleButton setFrameOrigin:frames.schedule.origin];
   [content addSubview:_scheduleButton];
-  _restoreButton = MakeButton(@"Restore", MinimumButtonWidth, self, @selector(restore:));
+  _restoreButton = MakeButton(@"Restore", NSWidth(frames.restore), self, @selector(restore:));
   [_restoreButton setKeyEquivalent:@"\r"];
-  [_restoreButton setFrameOrigin:NSMakePoint(width - Margin - MinimumButtonWidth, Margin)];
+  [_restoreButton setFrameOrigin:frames.restore.origin];
   [_restoreButton setAutoresizingMask:NSViewMinXMargin];
   [content addSubview:_restoreButton];
-  _showButton =
-      MakeButton(@"Show Snapshot", MinimumButtonWidth + 20, self, @selector(showSnapshot:));
-  [_showButton setFrameOrigin:NSMakePoint(NSMinX([_restoreButton frame]) - Gap -
-                                              NSWidth([_showButton frame]),
-                                          Margin)];
+  _showButton = MakeButton(@"Show Snapshot", NSWidth(frames.show), self, @selector(showSnapshot:));
+  [_showButton setFrameOrigin:frames.show.origin];
   [_showButton setAutoresizingMask:NSViewMinXMargin];
   [content addSubview:_showButton];
 
-  CGFloat spinnerX = NSMaxX([_scheduleButton frame]) + Gap;
-  _spinner = [[NSProgressIndicator alloc]
-      initWithFrame:NSMakeRect(spinnerX, Margin + (ButtonHeight - SpinnerSide) / 2, SpinnerSide,
-                               SpinnerSide)];
+  _spinner = [[NSProgressIndicator alloc] initWithFrame:frames.spinner];
   [_spinner setStyle:NSProgressIndicatorSpinningStyle];
   [_spinner setDisplayedWhenStopped:NO];
   [content addSubview:_spinner];
-  CGFloat statusX = spinnerX + SpinnerSide + 8;
-  _status = MakeLabel(NSMakeRect(statusX, Margin + 4, NSMinX([_showButton frame]) - Gap - statusX,
-                                 ButtonHeight - 8),
-                      @"");
+  _status = MakeLabel(frames.status, @"");
   [_status setFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
   [_status setAutoresizingMask:NSViewWidthSizable];
   [content addSubview:_status];
@@ -278,7 +257,7 @@ static GWRewindGoMenu *GoMenuDelegate;
   _folder = [folder copy];
   _snapshots = @[];
   _itemNames = @[];
-  _itemsRequest++;
+  [_itemsRequests begin];
   [_title setStringValue:[NSString stringWithFormat:@"Past versions of %@",
                                                     [[NSFileManager defaultManager]
                                                         displayNameAtPath:folder]]];
@@ -286,7 +265,7 @@ static GWRewindGoMenu *GoMenuDelegate;
   [_snapshotList reloadData];
   [_itemList reloadData];
   [_activity listingStarted];
-  NSUInteger request = ++_listingRequest;
+  NSUInteger request = [_listingRequests begin];
   [NSThread detachNewThreadSelector:@selector(listSnapshots:)
                            toTarget:self
                          withObject:@[ @(request), folder ]];
@@ -341,7 +320,7 @@ static GWRewindGoMenu *GoMenuDelegate;
 
 - (void)snapshotsListed:(NSArray *)result
 {
-  if ([[result objectAtIndex:0] unsignedIntegerValue] != _listingRequest) {
+  if (![_listingRequests isCurrent:[[result objectAtIndex:0] unsignedIntegerValue]]) {
     return;
   }
   _snapshots = [result objectAtIndex:1];
@@ -359,7 +338,7 @@ static GWRewindGoMenu *GoMenuDelegate;
   _itemNames = @[];
   [_itemList deselectAll:nil];
   [_itemList reloadData];
-  NSUInteger request = ++_itemsRequest;
+  NSUInteger request = [_itemsRequests begin];
   GWRewindSnapshot *snapshot = [self selectedSnapshot];
   if (snapshot != nil) {
     [NSThread detachNewThreadSelector:@selector(listItems:)
@@ -381,7 +360,7 @@ static GWRewindGoMenu *GoMenuDelegate;
 
 - (void)itemsListed:(NSArray *)result
 {
-  if ([[result objectAtIndex:0] unsignedIntegerValue] != _itemsRequest) {
+  if (![_itemsRequests isCurrent:[[result objectAtIndex:0] unsignedIntegerValue]]) {
     return;
   }
   _itemNames = [result objectAtIndex:1];

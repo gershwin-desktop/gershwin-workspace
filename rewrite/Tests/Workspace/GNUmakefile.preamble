@@ -371,3 +371,9 @@ t_PrefsBackground_OBJC_FILES += ../../Workspace/GWPreferencesWindow.m
 # desktop layout as in t_DesktopHit.
 t_DesktopDrag_OBJC_FILES += ../../Workspace/GWDesktopLayout.m ../../Workspace/GWDesktopBackground.m \
   ../../Workspace/GWIconLayout.m ../../Workspace/GWArrangeLogically.m Support/IconLayoutStubs.m
+
+# (S-VIEW-021, S-VIEW-353, S-VIEW-357) Pure rules of Clean Up and of the
+# Rewind panel, built in as they are, with ARC like the application.
+t_CleanUpOrder_OBJC_FILES += ../../Workspace/GWDesktopArea.m
+t_RewindRules_OBJC_FILES += ../../Workspace/GWRewindRules.m
+../../Workspace/GWRewindRules.m_FILE_FLAGS += -fobjc-arc

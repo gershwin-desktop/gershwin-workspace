@@ -46,3 +46,20 @@ NSRect GWDesktopIconArea(NSRect usable)
   area.size.height -= TopMargin + BottomMargin;
   return area;
 }
+
+NSArray *GWDesktopCleanUpOrder(NSArray *disks, NSArray *others, BOOL (^isRoot)(id disk))
+{
+  NSMutableArray *order = [NSMutableArray array];
+  for (id disk in disks) {
+    if (isRoot(disk)) {
+      [order addObject:disk];
+    }
+  }
+  for (id disk in disks) {
+    if (!isRoot(disk)) {
+      [order addObject:disk];
+    }
+  }
+  [order addObjectsFromArray:others];
+  return order;
+}
