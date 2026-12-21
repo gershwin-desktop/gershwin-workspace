@@ -12,6 +12,7 @@
 
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWColumnLayout.h"
+#import "GWExtensionsManager.h"
 #import "GWItemCollectionController.h"
 #import "GWListLayout.h"
 #import "GWLookInsidePreview.h"
@@ -57,6 +58,25 @@ static GWListLayout *ListOf(NSArray *items)
   collection.items = items;
   list.collection = collection;
   return list;
+}
+
+/* Draws a view once in a window, as the toolkit does on its own. */
+static void DrawOnce(NSView *view)
+{
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:[view frame]
+                                                 styleMask:NSBorderlessWindowMask
+                                                   backing:NSBackingStoreBuffered
+                                                     defer:NO];
+  [window setContentView:view];
+  [window orderFront:nil];
+  /* Showing the window drew the view once already; this draw is the one counted. */
+  [GWStubBadgeDraws() removeAllObjects];
+  [view lockFocus];
+  [view drawRect:[view bounds]];
+  [view unlockFocus];
+  [window orderOut:nil];
+  [window setContentView:nil];
+  [window release];
 }
 
 int main(void)
@@ -343,6 +363,41 @@ int main(void)
   PASS([[pane subviews] count] == 0, "no selection leaves no preview view behind");
   GWStubSelectedItems = nil;
   END_SET("S-LOOK-202 the preview column shows the content picture of a text, the icon otherwise")
+
+  START_SET("S-EXT-026 the list and column views draw an extension's badges over each icon")
+  list = ListOf(@[ plain ]);
+  [list reloadItems];
+  [GWStubBadgeDraws() removeAllObjects];
+  DrawOnce(list);
+  PASS([GWStubBadgeDraws() count] == 1 &&
+           [[[GWStubBadgeDraws() lastObject] objectAtIndex:0] isEqual:plain.path],
+       "a list row asks for the badges of its file");
+  NSRect listIcon = [[[GWStubBadgeDraws() lastObject] objectAtIndex:1] rectValue];
+  PASS(NSWidth(listIcon) == 16, "over the row's own icon");
+  GWItemCollectionController *badged = [[[GWItemCollectionController alloc] init] autorelease];
+  badged.items = @[ plain ];
+  GWColumnLayout *strip =
+      [[[GWColumnLayout alloc] initWithFrame:NSMakeRect(0, 0, 800, 400)] autorelease];
+  strip.collection = badged;
+  strip.rootPath = root;
+  strip.folderPath = root;
+  [strip reloadItems];
+  [GWStubBadgeDraws() removeAllObjects];
+  DrawOnce(strip);
+  PASS([GWStubBadgeDraws() count] == 1 &&
+           [[[GWStubBadgeDraws() lastObject] objectAtIndex:0] isEqual:plain.path],
+       "a column row asks for the badges of its file");
+  strip.showsIcons = NO;
+  [GWStubBadgeDraws() removeAllObjects];
+  DrawOnce(strip);
+  PASS([GWStubBadgeDraws() count] == 0, "and none when the column view shows no icons");
+  [list setNeedsDisplay:NO];
+  [strip setNeedsDisplay:NO];
+  [[NSNotificationCenter defaultCenter] postNotificationName:GWExtensionBadgesDidChangeNotification
+                                                      object:nil];
+  PASS([list needsDisplay] && [strip needsDisplay],
+       "both are drawn again when an extension says its badges changed (S-EXT-027)");
+  END_SET("S-EXT-026 the list and column views draw an extension's badges over each icon")
 
   [files removeItemAtPath:root error:NULL];
   [pool release];

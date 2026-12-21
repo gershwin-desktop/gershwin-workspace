@@ -15,3 +15,5 @@ extern NSUInteger GWStubThumbnailRequests;
 NSMutableArray *GWStubLabelRequests(void);
 /* The previews the column view built: {path, frame, style}. */
 NSMutableArray *GWStubPreviewRequests(void);
+/* The badge draws asked of the extension manager: {path, icon rect}. */
+NSMutableArray *GWStubBadgeDraws(void);

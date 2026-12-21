@@ -4,6 +4,7 @@
  */
 
 #import "GWColumnLayout.h"
+#import "GWExtensionsManager.h"
 #import "GWItemCollectionController.h"
 #import "GWLookInsidePreview.h"
 
@@ -36,6 +37,12 @@ static const CGFloat ListIconSize = 16;
     _sortKey = GWSortByName;
     _paths = [NSMutableArray array];
     _listings = [NSMutableArray array];
+    /* An extension's badges come and go with work it does in the
+     * background (S-EXT-027). */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(extensionBadgesDidChange:)
+                                                 name:GWExtensionBadgesDidChangeNotification
+                                               object:nil];
   }
   return self;
 }
@@ -93,6 +100,12 @@ static const CGFloat ListIconSize = 16;
 - (void)dealloc
 {
   [[GWDecorationQueue sharedQueue] cancelClient:self];
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)extensionBadgesDidChange:(NSNotification *)note
+{
+  [self setNeedsDisplay:YES];
 }
 
 - (void)decorationDidLoad
@@ -329,9 +342,12 @@ static const CGFloat ListIconSize = 16;
         }
       }
       if (_showsIcons) {
-        GWDrawImageUpright(GWIconForItemInLayout(self, item, iconSpace, _showsIconPreview),
-                           NSMakeRect(NSMinX(r) + 3, NSMinY(r) + 1, iconSpace, iconSpace),
+        NSRect icon = NSMakeRect(NSMinX(r) + 3, NSMinY(r) + 1, iconSpace, iconSpace);
+        GWDrawImageUpright(GWIconForItemInLayout(self, item, iconSpace, _showsIconPreview), icon,
                            item.cut ? 0.4 : 1.0);
+        [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
+                                                    inIconRect:icon
+                                                       flipped:[self isFlipped]];
       }
       [item.displayName drawInRect:NSMakeRect(NSMinX(r) + iconSpace + 7, NSMinY(r) + 2,
                                               _columnWidth - iconSpace - 28, NSHeight(r))

@@ -112,10 +112,14 @@ it finds the bundles, starts each once, and hands them the selection.
 - **S-EXT-026** The picture is drawn over the lower right of the icon at
   four tenths of its side (at least 10 points), where the alias arrow
   (lower left) leaves room; the count is a red pill with a white bold
-  number at the top right, "99+" above 99.  Gap: badges are drawn in the
-  icon view and on the desktop, not in the list and column views.  Cards:
+  number at the top right, "99+" above 99.  Badges are drawn in the
+  icon, list and column views and on the desktop, all through
+  `-drawBadgesForPath:inIconRect:flipped:` of the extension manager, over the
+  icon's own rectangle (the list's 16-point icon gets the 10-point minimum).  Cards:
   none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionBadges.m` (the sizes and
-  places in a bitmap; the missing list and column badges are the gap).
+  places in a bitmap) and `rewrite/Tests/Workspace/t_ListColumnLayout.m` (the list and
+  column views ask for each row's badges, and are drawn again when an extension
+  says they changed, S-EXT-027).
 - **S-EXT-027** When an extension says its badges changed, every icon view
   is drawn again once, however many changes came in one pass.  Cards:
   none.  Test: unit `rewrite/Tests/Workspace/t_ExtensionsManager.m`.

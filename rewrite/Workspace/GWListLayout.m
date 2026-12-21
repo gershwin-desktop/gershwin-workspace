@@ -4,6 +4,7 @@
  */
 
 #import "GWListLayout.h"
+#import "GWExtensionsManager.h"
 #import "GWItemCollectionController.h"
 #import "GWOperations.h"
 #import <GNUstepGUI/GSTheme.h>
@@ -196,6 +197,12 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     _corner = [[GWListCornerView alloc]
         initWithFrame:NSMakeRect(0, 0, [NSScroller scrollerWidth], HeaderHeight)];
     [self registerForDraggedTypes:[GWItemCollectionController dropTypes]];
+    /* An extension's badges come and go with work it does in the
+     * background (S-EXT-027). */
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(extensionBadgesDidChange:)
+                                                 name:GWExtensionBadgesDidChangeNotification
+                                               object:nil];
   }
   return self;
 }
@@ -203,6 +210,7 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
 - (void)dealloc
 {
   [[GWDecorationQueue sharedQueue] cancelClient:self];
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
   for (GWFolderModel *model in [_childModels allValues]) {
     [model removeObserver:self];
   }
@@ -630,6 +638,11 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   }
 }
 
+- (void)extensionBadgesDidChange:(NSNotification *)note
+{
+  [self setNeedsDisplay:YES];
+}
+
 - (void)decorationDidLoad
 {
   [self setNeedsDisplay:YES];
@@ -830,6 +843,9 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
     }
     GWDrawImageUpright(GWIconForItemInLayout(self, item, _iconSize, YES), icon,
                        item.cut ? 0.4 : 1.0);
+    [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
+                                                inIconRect:icon
+                                                   flipped:[self isFlipped]];
     CGFloat textY = NSMinY(whole) + floor((rowHeight - [font defaultLineHeightForFont]) / 2);
     for (NSString *column in _shownColumns) {
       NSRect cell = [self textRectOfColumn:column nameText:NSMaxX(icon) + NameTextGap y:textY];

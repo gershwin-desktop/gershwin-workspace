@@ -45,9 +45,28 @@
 @implementation GWExtensionsManager
 + (GWExtensionsManager *)sharedManager
 {
-  return nil;
+  static GWExtensionsManager *manager = nil;
+  if (manager == nil) {
+    manager = [[GWExtensionsManager alloc] init];
+  }
+  return manager;
+}
+/* Records the icon rectangle each badge was drawn over, so a test sees which
+ * views draw badges without the pictures being measured again here. */
+- (void)drawBadgesForPath:(NSString *)path inIconRect:(NSRect)icon flipped:(BOOL)flipped
+{
+  [GWStubBadgeDraws() addObject:@[ path ?: @"", [NSValue valueWithRect:icon] ]];
 }
 @end
+
+NSMutableArray *GWStubBadgeDraws(void)
+{
+  static NSMutableArray *draws = nil;
+  if (draws == nil) {
+    draws = [NSMutableArray array];
+  }
+  return draws;
+}
 
 NSString *const GWExtensionBadgesDidChangeNotification = @"GWStubBadgesDidChange";
 
