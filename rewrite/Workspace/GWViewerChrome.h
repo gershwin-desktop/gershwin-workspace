@@ -29,6 +29,9 @@ NSArray *GWToolbarDefaultIdentifiers(void);
 NSArray *GWToolbarAllowedIdentifiers(void);
 /* The picture buttons: identifier -> label, picture name, width, action. */
 NSDictionary *GWToolbarButtonSpecs(void);
+/* Whether the button of that action name opens its menu when the mouse goes
+ * down, not when it is released: Action and Path (S-VIEW-311). */
+BOOL GWToolbarActionOpensOnPress(NSString *action);
 /* The search field's width in the palette and in a wide window. */
 extern const CGFloat GWToolbarSearchMinWidth;
 extern const CGFloat GWToolbarSearchMaxWidth;

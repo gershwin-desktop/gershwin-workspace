@@ -945,8 +945,12 @@ is persisted; everything else is shared.
   New Folder needs a writable folder.  The search field's text is read from
   the field itself.  The path menu is rebuilt only when the window shows
   another folder, so an open menu is not replaced under the pointer.  The
-  Action button opens its menu when the mouse goes down, with the menu's top
-  left corner at the pointer and the button shown pressed while it is open.
+  Action button and the Path button open their menus when the mouse goes
+  down, with the menu's top left corner at the pointer and the button shown
+  pressed while it is open; the menu stays open when the button is released
+  (measured on the old application for both).  The Path menu lists the
+  folder and each folder above it up to the root, each with its small
+  picture, the root as "System Disk".
   The menu is always New Folder, Open, separator, Move to Trash, separator,
   Get Info, Compress (Compress "name" for one item, Compress N Items for
   several), Duplicate, Make Alias, Look Inside, separator, Copy, separator,

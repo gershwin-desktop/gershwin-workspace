@@ -2050,10 +2050,13 @@ static BOOL GlobalFlag(NSString *key)
 {
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
   for (NSString *path = _path;; path = [path stringByDeletingLastPathComponent]) {
-    id<NSMenuItem> item =
-        [menu addItemWithTitle:[[NSFileManager defaultManager] displayNameAtPath:path]
-                        action:@selector(showPathFromMenu:)
-                 keyEquivalent:@""];
+    /* Each folder with its picture, the root as the system disk, as the old
+     * application's menu shows them. */
+    GWItem *folder = [GWItem itemAtPath:path];
+    id<NSMenuItem> item = [menu addItemWithTitle:folder.displayName
+                                          action:@selector(showPathFromMenu:)
+                                   keyEquivalent:@""];
+    [item setImage:GWIconForItem(folder, 16)];
     [item setRepresentedObject:path];
     [item setTarget:self];
     if ([path isEqualToString:@"/"]) {

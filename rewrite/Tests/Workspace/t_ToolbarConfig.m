@@ -42,6 +42,19 @@ int main(void)
   BOOL complete = [allowed count] == [named count] + 4;
   BOOL inside = YES;
 
+  START_SET("S-VIEW-311 the buttons that open a menu do it on the press")
+  NSDictionary *specs = GWToolbarButtonSpecs();
+  PASS(GWToolbarActionOpensOnPress([[specs objectForKey:@"GWToolbarActionItem"] objectAtIndex:3]),
+       "Action opens its menu when the mouse goes down");
+  PASS(GWToolbarActionOpensOnPress([[specs objectForKey:@"GWToolbarPathItem"] objectAtIndex:3]),
+       "Path opens its menu when the mouse goes down, as in the old application");
+  PASS(!GWToolbarActionOpensOnPress(
+           [[specs objectForKey:@"GWToolbarNewFolderItem"] objectAtIndex:3]) &&
+           !GWToolbarActionOpensOnPress(
+               [[specs objectForKey:@"GWToolbarLookInsideItem"] objectAtIndex:3]),
+       "the other buttons act on the release");
+  END_SET("S-VIEW-311 the buttons that open a menu do it on the press")
+
   START_SET("Q-C-0128 Q-C-0129 S-VIEW-309 the identifiers of the toolbar")
   PASS([GWToolbarIdentifier isEqual:@"GWBrowsingViewerToolbar"],
        "one identifier for every browsing window, so they share one configuration");

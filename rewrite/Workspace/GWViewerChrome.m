@@ -75,6 +75,11 @@ static NSImage *ToolbarImage(NSString *name)
 }
 @end
 
+BOOL GWToolbarActionOpensOnPress(NSString *action)
+{
+  return [action isEqual:@"showActionMenu:"] || [action isEqual:@"showPathMenu:"];
+}
+
 /* The picture buttons: identifier -> label, picture, width, action. */
 NSDictionary *GWToolbarButtonSpecs(void)
 {
@@ -190,7 +195,7 @@ NSArray *GWToolbarAllowedIdentifiers(void)
     [button setImagePosition:NSImageOnly];
     [button setTarget:self];
     [button setAction:@selector(buttonClicked:)];
-    ((GWToolbarButton *)button).opensOnPress = [[spec objectAtIndex:3] isEqual:@"showActionMenu:"];
+    ((GWToolbarButton *)button).opensOnPress = GWToolbarActionOpensOnPress([spec objectAtIndex:3]);
     view = button;
     label = [spec objectAtIndex:0];
   }
