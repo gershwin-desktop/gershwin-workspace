@@ -544,7 +544,10 @@ not a separate process.
   above would place it over menus).  Its level is above normal windows and
   below the main menu, and is set again after every order-front because the
   windowing system may reset it.  The type, the state and the strut are set
-  before the window is mapped and again after.  It runs also when
+  before the window is mapped and again after, and once more after the level
+  is set, which would otherwise turn a panel into a dialog that the window
+  manager gives the focus to (leaving the application inactive, and its menu
+  bar hidden).  It runs also when
   `no_desktop` is set.  Cards: Q-B-0195, Q-B-0196, Q-B-0198.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (panel, level; type, state and strut: `rewrite/Tests/Platform/t_WindowServer.m`).
 - **S-DOCK-002** There is one Dock per session and it is on the primary
   monitor (S-DESK-010).  It follows when another monitor becomes primary.  On

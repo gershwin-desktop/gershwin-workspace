@@ -1435,6 +1435,12 @@ static BOOL IsPlainFolder(NSString *path)
   /* The window manager may reset the level; it is set after each
    * order-front. */
   [window setLevel:NSDockWindowLevel];
+  /* Setting the level has the toolkit mark a panel as a dialog again, which
+   * a window manager may hand the focus to; the Dock never takes it. */
+  xid = [server windowIDForWindow:window];
+  if (xid != 0) {
+    [server setType:GWWindowTypeDock forWindow:xid];
+  }
   _inputRect = NSZeroRect;
   [self reserveEdge];
   [self touch];
