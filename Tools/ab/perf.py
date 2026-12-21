@@ -30,6 +30,10 @@ BIG_FOLDER = "files10k"
 BIG_COUNT = 10000
 SMALL_FOLDER = "small"
 SMALL_COUNT = 24
+COPY_FOLDER = "copy1k"   # 1,000 small files, the source of copy_1k
+COPY_COUNT = 1000
+COPY_DEST = "copydst"    # empty folder that receives the copy
+INSPECTOR_RE = "Inspector|Info"  # title of the Get Info panel (checked below)
 
 SCENARIOS = []  # (name, description, function)
 
@@ -43,13 +47,17 @@ def scenario(name, description):
 
 def ensure_fixtures():
     """Create the fixture folders once; they are never modified by runs."""
-    for name, count in ((BIG_FOLDER, BIG_COUNT), (SMALL_FOLDER, SMALL_COUNT)):
+    for name, count, body in ((BIG_FOLDER, BIG_COUNT, b""),
+                              (SMALL_FOLDER, SMALL_COUNT, b""),
+                              (COPY_FOLDER, COPY_COUNT, b"x" * 64),
+                              (COPY_DEST, 0, b"")):
         d = host_path(FIXTURE_ROOT + "/" + name)
         if os.path.isdir(d) and len(os.listdir(d)) >= count:
             continue
         os.makedirs(d, exist_ok=True)
         for i in range(count):
-            open(os.path.join(d, "file%05d.txt" % i), "a").close()
+            with open(os.path.join(d, "file%05d.txt" % i), "wb") as f:
+                f.write(body)
     # Fixed times keep "Today 7:23 AM" columns out of the pixel goldens.
     stamp = 1577880000  # 2020-01-01 12:00 UTC
     for root, dirs, files in os.walk(host_path(FIXTURE_ROOT)):
@@ -94,6 +102,50 @@ class Context:
         if not self.started:
             self.start_session(launch_app=True)
             self.settle()
+            self.dismiss_alert()
+
+    def dismiss_alert(self):
+        """When the host disk is nearly full both apps open a modal "Low Disk
+        Space" panel at launch, which swallows every later key.  Find it (an
+        untitled window of the app, smaller than the screen) and click OK."""
+        s = self.session
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            found = []
+            for wid in s.find_windows(None, pid=s.pid()):
+                g = s.geometry(wid)
+                if g and 300 <= g[0] <= 700 and 120 <= g[1] <= 300:
+                    found.append((g[1], wid, g))
+            if found:
+                # The outer frame is the taller of frame and content window.
+                _, wid, g = max(found)
+                # Click the OK button, bottom right of the frame (its width
+                # differs between the apps; 70 px from the edge is inside it
+                # in both).
+                s.tool("xdotool mousemove %d %d click 1"
+                       % (g[2] + g[0] - 70, g[3] + g[1] - 32))
+                self.wait_alert_gone(wid)
+                self.settle()
+                return True
+            time.sleep(0.2)
+        return False
+
+    def wait_alert_gone(self, wid, timeout=5.0):
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            if wid not in self.session.find_windows(None, pid=self.session.pid()):
+                return
+            time.sleep(0.05)
+
+    def focus_view(self, wid):
+        """Raise a viewer and make its icon view the first responder.  Menu
+        key equivalents only reach the view after a click in it, and viewers
+        opened one after the other stack at the same place.  The click lands
+        in the gap between two icons of the default 800x600 icon view (same
+        layout in both apps), below the Get Info panel, so it selects nothing."""
+        self.session.tool("xdotool windowraise %d windowfocus %d "
+                          "mousemove 315 449 click 1" % (wid, wid))
+        self.settle()
 
     def settle(self, quiet=0.5, interval=0.1, timeout=90.0, max_ticks=1):
         """Wait until the app burned at most max_ticks per interval for a
@@ -177,6 +229,7 @@ def cold_start(ctx):
     res = ctx.finish((t0, 0), at=ready)
     quiet = ctx.settle()
     res["extra"]["settled_ms"] = round((quiet[0] - t0) * 1000.0)
+    ctx.dismiss_alert()
     return res
 
 
@@ -210,14 +263,103 @@ def live_resize(ctx):
                       drag_ms=round((dragged - start[0]) * 1000.0))
 
 
+@scenario("scroll_10k", "scroll the 10k viewer to the end and back with the "
+          "mouse wheel")
+def scroll_10k(ctx):
+    wid = ctx.ensure_viewer()
+    s = ctx.session
+    w, h = s.geometry(wid)[:2]
+    # 150 wheel clicks each way cover the 10k icons in the default window of
+    # both apps; the pointer must be over the content, not the title bar.
+    cmd = ("xdotool mousemove --window %d %d %d "
+           "click --repeat 150 --delay 5 5 "
+           "click --repeat 150 --delay 5 4" % (wid, w // 2, h // 2))
+    start = ctx.begin()
+    s.tool(cmd, timeout=120)
+    sent = time.monotonic()
+    quiet = ctx.settle()
+    return ctx.finish(start, at=quiet,
+                      send_ms=round((sent - start[0]) * 1000.0))
+
+
+@scenario("select_all_10k", "Select All (Alt+A) in the 10k viewer until idle")
+def select_all_10k(ctx):
+    wid = ctx.ensure_viewer()
+    s = ctx.session
+    ctx.focus_view(wid)
+    start = ctx.begin()
+    s.tool("xdotool key alt+a")
+    quiet = ctx.settle()
+    return ctx.finish(start, at=quiet)
+
+
+@scenario("get_info_10k", "Get Info (Alt+I) on the 10k selection until the "
+          "Inspector window is mapped and the app is idle")
+def get_info_10k(ctx):
+    wid = ctx.ensure_viewer()
+    s = ctx.session
+    # Same selection as select_all_10k (idempotent when run in the chain).
+    ctx.focus_view(wid)
+    s.tool("xdotool key alt+a")
+    ctx.settle()
+    # The panel may belong to a helper process (old app), so no pid filter.
+    before = set(s.find_windows(INSPECTOR_RE))
+    start = ctx.begin()
+    s.tool("xdotool key alt+i")
+    end = time.monotonic() + 120
+    while not (set(s.find_windows(INSPECTOR_RE)) - before):
+        if time.monotonic() > end:
+            raise SessionError("inspector window did not appear")
+        time.sleep(0.02)
+    shown = time.monotonic()
+    quiet = ctx.settle()
+    return ctx.finish(start, at=quiet,
+                      to_window_ms=round((shown - start[0]) * 1000.0))
+
+
+@scenario("copy_1k", "copy a folder of 1,000 small files into another "
+          "folder (Alt+C, Alt+V) until all are there and the app is idle")
+def copy_1k(ctx):
+    s = ctx.session
+    src = ctx.ensure_viewer(COPY_FOLDER)
+    dst = ctx.ensure_viewer(COPY_DEST)
+    # Both apps support Edit > Copy / Paste on the file selection, so the
+    # same keys drive the same code path in each.
+    ctx.focus_view(src)
+    s.tool("xdotool key alt+a")
+    ctx.settle()
+    s.tool("xdotool key alt+c")
+    ctx.settle()
+    ctx.focus_view(dst)
+    dst_dir = host_path(ctx.fixture_root + "/" + COPY_DEST)
+
+    def copied():
+        return sum(1 for n in os.listdir(dst_dir) if n.startswith("file"))
+
+    start = ctx.begin()
+    s.tool("xdotool key alt+v")
+    end = time.monotonic() + 180
+    while copied() < COPY_COUNT:
+        if time.monotonic() > end:
+            raise SessionError("copy incomplete: %d of %d files"
+                               % (copied(), COPY_COUNT))
+        time.sleep(0.02)
+    done = time.monotonic()
+    quiet = ctx.settle()
+    return ctx.finish(start, at=quiet,
+                      files_ms=round((done - start[0]) * 1000.0))
+
+
 @scenario("close_10k", "close the 10k viewer until its window is gone")
 def close_10k(ctx):
     wid = ctx.ensure_viewer()
     s = ctx.session
-    start = ctx.begin()
     # Alt is the command modifier of the desktop; focus first so the key
-    # reaches the viewer, not the desktop window.
-    s.tool("xdotool windowfocus %d key alt+w" % wid)
+    # reaches the viewer, not the desktop window or a panel opened by the
+    # scenarios before.
+    ctx.focus_view(wid)
+    start = ctx.begin()
+    s.tool("xdotool key alt+w")
     ctx.wait_gone("^%s$" % BIG_FOLDER)
     gone = (time.monotonic(), s.cpu_ticks())
     res = ctx.finish(start, at=gone)

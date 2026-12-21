@@ -99,3 +99,57 @@ span before the fix.
   bind root).
 - Contract suites on the new application (account contractci4): Smoke 21,
   Viewers 133, Items 138, Misc 93, Shell 129 passed, none failed.
+
+## 2026-12-21 - rewrite at 4e672494, four new scenarios
+
+`Tools/ab/run perf --app both --runs 5` (median of 5, fresh session per run,
+scale 1.0, default theme, 800x600 display).  Old is the installed Workspace;
+new is `rewrite/Workspace/WorkspaceNext.app` built from this tree.  Four
+scenarios were added to the harness: `scroll_10k`, `select_all_10k`,
+`get_info_10k`, `copy_1k` (see `Tools/ab/README.md`).  rss is the cumulative
+peak (VmHWM), so later rows include earlier ones.
+
+| scenario | old wall ms | old cpu ms | old rss MB | new wall ms | new cpu ms | new rss MB | wall ratio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| cold_start | 237 | 160 | 90 | 235 | 160 | 77 | 0.99 |
+| open_10k | 1618 | 1430 | 215 | 641 | 490 | 106 | 0.40 |
+| live_resize | 1126 | 230 | 215 | 1125 | 20 | 106 | 1.00 |
+| scroll_10k | 1579 | 1500 | 215 | 1674 | 1340 | 106 | 1.06 |
+| select_all_10k | 333 | 90 | 215 | 936 | 750 | 116 | 2.81 |
+| get_info_10k | 388 | 230 | 215 | 2018 | 1820 | 156 | 5.20 |
+| copy_1k | 839 | 940 | 223 | 333 | 200 | 156 | 0.40 |
+| close_10k | 535 | 230 | 225 | 366 | 20 | 156 | 0.68 |
+
+Notes:
+
+- `scroll_10k` wall is mostly the 1.6 s of wheel pacing.  The old app's wall
+  varies between 1.6 and 3.4 s from run to run (cpu 1.2 to 3.3 s), so the 6%
+  wall difference is noise; new cpu is lower in every run.
+- `get_info_10k` shows the panel at 190 ms in the old app and 1.1 s in the
+  new one (to_window_ms), then both finish.  copy_1k has all 1,000 files
+  after 336 ms (old) and 233 ms (new).
+- Helper processes (ddbd, fswatcher, any copy or inspector helper) are not
+  counted for either app.
+
+### Scenarios where new is worse than old by more than 5%
+
+Confirmed by two more runs of each scenario alone (`--scenarios`):
+
+| scenario | old wall / cpu ms | new wall / cpu ms | confirmation (2 runs) |
+|---|---|---|---|
+| select_all_10k | 333 / 90 | 936 / 750 | old 384 / 140, new 1087 / 900 |
+| get_info_10k | 388 / 230 | 2018 / 1820 | old 391 / 270, new 2155 / 2055 |
+
+Select All on 10,000 items costs the new app about 0.75 s of cpu against
+0.09 s, and Get Info on the 10,000-item selection about 1.8 s against 0.23 s
+(1.1 s before the panel is even mapped).  No fix is attempted here.
+
+### Harness notes
+
+- The host disk is nearly full (1.7% free), so both apps open a modal "Low
+  Disk Space" panel at launch that swallows every key.  The harness now
+  clicks its OK button after start (`Context.dismiss_alert`), and key
+  scenarios click a gap between icons first (`Context.focus_view`).  Earlier
+  numbers in this file were taken without key scenarios and are unaffected.
+- `close_10k` now focuses its viewer first; it follows scenarios that open
+  other windows.
