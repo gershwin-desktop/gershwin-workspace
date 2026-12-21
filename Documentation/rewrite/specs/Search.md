@@ -559,8 +559,8 @@ off at the end; everything else generic.
 - **S-LOOK-101** Plain text: the first 512 KiB, read-only, in a scrolling text
   view.  A file that is not valid UTF-8 is shown as Latin-1 text when it
   decodes as such; a read that ends inside a multi-byte character drops up to
-  three trailing bytes.  A text with no content shows an empty page, not the
-  icon.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
+  three trailing bytes.  An empty text file is not a text: it takes the icon
+  and facts layout of S-LOOK-107.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-102** Rich text (rtf and rtfd): shown as rich text, read-only.
   Cards: none.  Test: unit `rewrite/Tests/Workspace/t_LookInsidePreviews.m`.
 - **S-LOOK-103** PDF: the first 20 pages shown one below the other, centered,
