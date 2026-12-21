@@ -54,6 +54,7 @@
 #include <X11/Xutil.h>
 #include <X11/extensions/Xrandr.h>
 #include <X11/extensions/shape.h>
+#include <X11/keysym.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -1001,6 +1002,27 @@ static const long sourceApplication = 1;
   return YES;
 }
 
+#pragma mark Keyboard (S-PLAT-403)
+
+- (BOOL)optionKeyIsDown
+{
+  char keys[32];
+  KeyCode code;
+
+  if (_display == NULL) {
+    return NO;
+  }
+  code = XKeysymToKeycode(_display, XK_Alt_R);
+  if (code == 0) {
+    code = XKeysymToKeycode(_display, XK_Mode_switch);
+  }
+  if (code == 0) {
+    return NO;
+  }
+  XQueryKeymap(_display, keys);
+  return (keys[code / 8] & (1 << (code % 8))) != 0;
+}
+
 /* The process that claims window or one of its descendants (a frame of a
  * reparenting window manager holds the client), 0 when none does. */
 - (int)ownerOfWindow:(Window)window depth:(int)depth
@@ -1394,6 +1416,11 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)getPointerLocation:(NSPoint *)location
+{
+  return NO;
+}
+
+- (BOOL)optionKeyIsDown
 {
   return NO;
 }

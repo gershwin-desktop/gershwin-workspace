@@ -454,3 +454,10 @@ ADDITIONAL_TOOL_LIBS += -lpng
 
 # (S-VIEW-023, Q-A-0308) The icon view is built in as for t_IconLayout; its ARC flag is set there.
 t_TitleMargin_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
+
+# (S-VIEW-363) Option goes to the counterpart place of the other domain.
+# The sidebar tests build GWSidebar.m, which asks for it.
+t_PlaceCounterpart_OBJC_FILES += GWPlaceCounterpart.m
+t_SidebarLook_OBJC_FILES += GWPlaceCounterpart.m
+t_SidebarHighlight_OBJC_FILES += GWPlaceCounterpart.m
+t_SidebarPlaces_OBJC_FILES += GWPlaceCounterpart.m

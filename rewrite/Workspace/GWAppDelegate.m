@@ -14,17 +14,19 @@
 #import "GWNetworkCommands.h"
 #import "GWOpenWith.h"
 #import "GWOperations.h"
+#import "GWPlaceCounterpart.h"
 #import "GWPreferencesWindow.h"
 #import "GWRecentFolders.h"
 #import "GWRewindWindow.h"
 #import "GWRunPanel.h" /* (T-039) */
 #import "GWShellServices.h"
 #import "GWSidebar.h"
-#import "GWViewerEffects.h"
-#import "GWViewerWindowRules.h"
 #import "GWSidebarSearches.h"
 #import "GWTestProtocolServer.h"
 #import "GWTrashFlight.h"
+#import "GWViewerEffects.h"
+#import "GWViewerWindowRules.h"
+#import <GWPlatform/GWWindowServer.h>
 
 #include <unistd.h>
 
@@ -392,14 +394,34 @@ static void CreateStandardFolders(void)
   [self openFolderAtPath:path newBrowser:NO];
 }
 
+/* The places of the Go menu that have a counterpart: with Option held it
+ * is the same place of the other domain (S-VIEW-363).  The menu sends no
+ * modifier flags, so the keyboard is asked as well as the event
+ * (S-PLAT-403).  Recent folders are not such places and go as they are. */
+- (void)goToPlaceOrCounterpart:(NSString *)path
+{
+  BOOL option = ([[NSApp currentEvent] modifierFlags] & NSAlternateKeyMask) != 0 ||
+                [[GWWindowServer sharedServer] optionKeyIsDown];
+  [self goToPlace:GWPlaceForOption(path, option)];
+}
+
 - (void)goToComputer:(id)sender
 {
-  [self goToPlace:@"/"];
+  [self goToPlaceOrCounterpart:@"/"];
 }
 
 - (void)goToHome:(id)sender
 {
-  [self goToPlace:NSHomeDirectory()];
+  [self goToPlaceOrCounterpart:NSHomeDirectory()];
+}
+
+- (void)goToApplications:(id)sender
+{
+  /* The SYSTEM folder; Option turns it into the USER one. */
+  NSString *applications = GWSystemApplicationsPath();
+  if (applications != nil) {
+    [self goToPlaceOrCounterpart:applications];
+  }
 }
 
 - (void)goToDesktop:(id)sender
@@ -601,6 +623,7 @@ static void CreateStandardFolders(void)
          sel_isEqual(action, @selector(goToComputer:)) ||
          sel_isEqual(action, @selector(goToHome:)) ||
          sel_isEqual(action, @selector(goToDesktop:)) ||
+         sel_isEqual(action, @selector(goToApplications:)) ||
          sel_isEqual(action, @selector(goToNetwork:)) ||
          sel_isEqual(action, @selector(goToFolder:)) ||
          sel_isEqual(action, @selector(connectToServer:)) ||

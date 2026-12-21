@@ -205,6 +205,12 @@ typedef struct {
 
 /* S-PLAT-402: the pointer in root coordinates (a round trip). */
 - (BOOL)getPointerLocation:(NSPoint *)location;
+/* S-PLAT-403: whether the Option key is down on the keyboard right now,
+ * read from the keyboard state (a round trip).  The global menu sends a
+ * choice without modifier flags, so the key itself is asked.  Option is
+ * the right Alt key, or the key that stands in for it when that one is on
+ * no key.  NO whenever it cannot tell. */
+- (BOOL)optionKeyIsDown;
 /* S-PLAT-401: whether the pointer is over a window that a process other
  * than pid owns.  ownWindows are this process's pointer-transparent
  * windows, skipped by hand.  NO whenever it cannot tell. */

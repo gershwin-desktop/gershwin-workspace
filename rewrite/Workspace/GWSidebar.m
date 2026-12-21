@@ -5,6 +5,7 @@
 
 #import "GWSidebar.h"
 #import "GWLayoutHost.h"
+#import "GWPlaceCounterpart.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSidebarSearches.h"
 #import <GNUstepGUI/GSTheme.h>
@@ -290,7 +291,10 @@ static NSMutableSet *FoldedSections(void)
     GWOpenSavedSearchItem([GWItem itemAtPath:[row objectForKey:@"path"]]);
   }
   else {
-    [_target showFolderFromChrome:[row objectForKey:@"path"]];
+    /* Option goes to the same place of the other domain (S-VIEW-363). */
+    [_target
+        showFolderFromChrome:GWPlaceForOption([row objectForKey:@"path"],
+                                              ([event modifierFlags] & NSAlternateKeyMask) != 0)];
   }
 }
 

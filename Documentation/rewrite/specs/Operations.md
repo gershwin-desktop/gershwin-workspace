@@ -1261,6 +1261,13 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   is far; "near" is decided by distance and by the pointer's speed (about
   1000 pixels per second is the measured bound; a higher one kept polling at
   twelve times a second at rest).  Cards: Q-B-0128, Q-B-0139.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
+- **S-PLAT-403** Option is asked of the keyboard.  The global menu sends a
+  choice with no modifier flags, so a command that depends on Option reads
+  the key's state from the X server when it runs (a round trip).  Option is
+  the right Alt key; when that is on no key, the Mode_switch key stands in.
+  With no display the answer is no.  Cards: Q-B-0091, Q-B-0245.  Test:
+  unit `rewrite/Tests/Platform/t_Stubs.m` (no display), contract
+  `Tests/Contract/Shell/t_PlaceCounterpart.m` (with the key down).
 
 ## 3.6 Client list and application windows (5xx)
 

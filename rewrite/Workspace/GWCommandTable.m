@@ -133,6 +133,7 @@
     { @"Go", @"Home", @"h", cmd | shift, "goToHome:", 0 },
     { @"Go", @"Desktop", @"d", cmd | shift, "goToDesktop:", 0 },
     { @"Go", @"Network", @"k", cmd | shift, "goToNetwork:", 0 },
+    { @"Go", @"Applications", @"a", cmd | shift, "goToApplications:", 0 },
     { @"Go", @"-", @"", 0, NULL, 0 },
     { @"Go", @"Go to Folder...", @"G", cmd | shift, "goToFolder:", 0 },
     { @"Go", @"Connect to Server...", @"k", cmd, "connectToServer:", 0 },

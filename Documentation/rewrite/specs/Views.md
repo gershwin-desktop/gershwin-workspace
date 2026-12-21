@@ -909,8 +909,8 @@ is persisted; everything else is shared.
   disks and network services.  A mount point on the same device as its
   parent is an empty stub and is not listed.  A network mount made outside
   the app is recognized through the system mount table.  Saved searches are
-  not folders and never highlight a place.  Option on a place does what
-  Option on its Go menu item does.  Network discovery never blocks the
+  not folders and never highlight a place.  Option on a place goes to its
+  counterpart in the other domain (S-VIEW-363).  Network discovery never blocks the
   sidebar.  Cards: Q-C-0067, Q-C-0068, Q-C-0114, Q-C-0116, Q-C-0117,
   Q-C-0120.  Test: Viewers/t_Browsing.m (Q-C-0116), Viewers/t_NeedsWTP.m
   (Q-C-0117, Q-C-0120), `Tests/FileViewer/t_GWSidebarPlaces.m` (white-box).
@@ -1329,6 +1329,35 @@ schedule file.
   `latest` (a snapshot name) and `used` (bytes) are shown (S-VIEW-359).
   Decision: "1 snapshot" for one (the old app said "1 snapshots").  Cards:
   Q-C-0058.  Test: unit `rewrite/Tests/Core/t_Rewind.m`.
+- **S-VIEW-363** Option goes to the other domain.  Holding Option when a Go
+  menu item is chosen, or a sidebar place is clicked, opens the same place
+  of the other domain, SYSTEM against USER.  The pairs are exactly two:
+  Home (the user's home folder) with Computer (the root folder, "/"), and
+  Applications of the SYSTEM domain with Applications of the USER domain.
+  The Applications folders are the first answers of
+  `NSSearchPathForDirectoriesInDomains` for `NSApplicationDirectory` in
+  `NSSystemDomainMask` and `NSUserDomainMask` (on the installed system
+  `/System/Applications` and `~/Applications`), never written as strings.
+  The pairing is the same in both directions: Go > Home with Option opens
+  Computer, Go > Computer opens Home, Go > Applications (Shift-Command-A,
+  which opens the SYSTEM folder) opens the USER one; the sidebar's
+  Applications place (the USER folder) opens the SYSTEM one, and its Home
+  and Computer rows swap the same way.  Every other Go item and sidebar
+  place (Desktop, Documents, Downloads, Music, Pictures, Videos, Network,
+  the domain rows) has no counterpart and opens as without Option, and so
+  does the path bar.  Paths are compared standardized, so a trailing slash
+  does not matter; a home folder that is the root pairs with nothing.
+  The menu shows no alternate items: its items keep their titles while
+  Option is held, because the global menu sends the choice with no modifier
+  flags (S-PLAT-403); the command asks the keyboard for Option when it runs
+  (the event's flags count as well, which a click in the sidebar carries).
+  If the counterpart folder does not exist, the place itself opens, so the
+  choice never does nothing and no folder is created.  Decision: the old
+  app opens the counterpart the same way and shows no alternate titles;
+  the Utilities, Documents and the other places do nothing different with
+  Option there either.  Cards: Q-B-0038, Q-B-0091, Q-B-0245.  Test: unit
+  `rewrite/Tests/Workspace/t_PlaceCounterpart.m`; contract
+  `Tests/Contract/Shell/t_PlaceCounterpart.m` (both applications).
 
 Design-away notes (area 4).
 
