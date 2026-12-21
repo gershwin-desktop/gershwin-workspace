@@ -705,8 +705,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   }
   /* Extensions add to the menu of the selected files (S-EXT-020). */
   if (items != nil) {
-    [[GWExtensionsManager sharedManager] appendItemsToMenu:menu
-                                                  forPaths:[self selectedFilePaths]];
+    [[GWExtensionsManager sharedManager] appendItemsToMenu:menu forPaths:[self selectedItemPaths]];
   }
   return menu;
 }
@@ -797,19 +796,16 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (BOOL)validateAction:(SEL)action
 {
-  BOOL files = [[self selectedFiles] count] > 0;
-  /* Copy takes a disk too, and a label is always on offer, as in the old
-   * application; a label then marks only files. */
-  if (sel_isEqual(action, @selector(copy:))) {
+  /* A selected disk enables every command a file does, as in the old
+   * application (S-DESK-039); a label then marks only files. */
+  if (sel_isEqual(action, @selector(copy:)) || sel_isEqual(action, @selector(cut:)) ||
+      sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
+      sel_isEqual(action, @selector(compress:)) ||
+      sel_isEqual(action, @selector(deleteImmediately:))) {
     return [_collection hasSelectedItems];
   }
   if (sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(find:))) {
     return YES;
-  }
-  if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(duplicate:)) ||
-      sel_isEqual(action, @selector(moveToTrash:)) || sel_isEqual(action, @selector(compress:)) ||
-      sel_isEqual(action, @selector(deleteImmediately:))) {
-    return files;
   }
   if (sel_isEqual(action, @selector(openSelection:))) {
     return [[_collection selectedItems] count] > 0;
@@ -818,7 +814,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     return [[self selectedDisks] count] > 0;
   }
   if (sel_isEqual(action, @selector(makeAlias:))) {
-    return files && [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
+    /* The alias of a disk goes beside it, where the engine asks to
+     * authenticate when it must. */
+    return [[self selectedDisks] count] > 0 ||
+           ([[self selectedFiles] count] > 0 &&
+            [[NSFileManager defaultManager] isWritableFileAtPath:_folder]);
   }
   if (sel_isEqual(action, @selector(showOriginal:))) {
     return [GWAlias canShowOriginalForPaths:[[self selectedFiles] valueForKey:@"path"]];
@@ -860,6 +860,13 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   return [[self selectedFiles] valueForKey:@"path"];
 }
 
+/* The disks too: what Duplicate, Compress, Make Alias and the extensions act
+ * on, as in folder windows. */
+- (NSArray *)selectedItemPaths
+{
+  return [[_collection selectedItems] valueForKey:@"path"];
+}
+
 - (void)newFolder:(id)sender
 {
   /* The engine makes the folder; it is selected for renaming once it is
@@ -887,7 +894,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)duplicate:(id)sender
 {
-  [[GWOperations sharedOperations] duplicatePaths:[self selectedFilePaths]];
+  [[GWOperations sharedOperations] duplicatePaths:[self selectedItemPaths]];
 }
 
 - (void)moveToTrash:(id)sender
@@ -904,7 +911,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)compress:(id)sender
 {
-  [GWOperations compressPaths:[self selectedFilePaths]];
+  [GWOperations compressPaths:[self selectedItemPaths]];
 }
 
 - (void)setLabel:(id)sender

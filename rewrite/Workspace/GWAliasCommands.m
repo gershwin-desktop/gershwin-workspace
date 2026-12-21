@@ -15,6 +15,7 @@
 
 @interface GWDesktopWindowController (GWAliasesSelection)
 - (NSArray *)selectedFilePaths;
+- (NSArray *)selectedItemPaths;
 @end
 
 static NSString *Quoted(NSString *name)
@@ -200,9 +201,8 @@ static void SelectNewAliases(NSArray *operations, id window, NSString *folder)
 
 - (void)makeAlias:(id)sender
 {
-  /* Disks are never changed by a file command (S-DESK-039). */
   NSArray *operations =
-      [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedFilePaths]];
+      [[GWOperations sharedOperations] makeAliasesOfPaths:[self selectedItemPaths]];
   SelectNewAliases(operations, self,
                    [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"]);
 }

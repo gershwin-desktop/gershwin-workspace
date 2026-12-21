@@ -321,11 +321,21 @@ Dock and the menu bar.
   With only the desktop open the menu bar answers as the old application
   does: Look Inside, Find (a search of the Desktop folder, in a window of
   it), Print, the labels, New Folder and Clean Up are enabled with nothing
-  selected, a disk can be copied, Paste waits for something cut or copied,
-  and the Compress item names a single item by its last path component, so
-  the root disk is "/".  Cut, Duplicate, Make Alias, Move to Trash and
-  Compress themselves stay disabled for a disk (S-DESK-039).  Test:
-  Shell/t_DesktopMenus.m.
+  selected, Paste waits for something cut or copied, and the Compress item
+  names a single item by its last path component, so the root disk is "/".
+  With only the Desktop in front Close Window is dimmed (measured; it has
+  nothing to close).  A selected disk enables the same File and Edit items
+  a file does: Cut, Copy, Duplicate, Make Alias, Compress, Move to Trash and
+  Delete Immediately (measured on the old application); its context menu is
+  Open, Open in Terminal, Eject, Get Info, Look Inside, Copy and Git
+  (S-EXT-110), without Duplicate, Make Alias or Move to Trash.  Duplicate,
+  Compress and Make Alias act on the disk as on any item, beside it, where
+  the engine asks to authenticate when the folder is not writable: the old
+  application answers Make Alias on "/" with "You don't have permission to
+  change \"/\"" and the authenticate question.  Cut, Move to Trash and
+  Delete Immediately take no disk along (S-DESK-039): they were not tried on
+  the old application because trashing or deleting the root is destructive,
+  so they do nothing for a disk alone.  Test: Shell/t_DesktopMenus.m.
 - **S-DESK-035** Ejecting the root file system is refused with an alert and
   the root icon stays; other items in the same selection are not touched.
   Cards: Q-B-0107.  Test: Shell/t_Desktop.m.

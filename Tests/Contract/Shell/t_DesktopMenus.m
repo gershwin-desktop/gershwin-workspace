@@ -20,6 +20,25 @@ static BOOL Enabled(WTPClient *c, NSString *path)
   return [[[ShMenuItem(c, path) objectForKey:WTPMenuEnabled] description] boolValue];
 }
 
+/* Titles of the visible windows that are neither the Desktop, the Dock, a
+ * viewer nor a panel: the Look Inside window among them. */
+static NSArray *OtherWindowTitles(WTPClient *c)
+{
+  NSArray *all = ShWindows(c);
+  NSMutableArray *r = [NSMutableArray array];
+  NSUInteger i;
+
+  for (i = 0; i < [all count]; i++) {
+    NSDictionary *w = [all objectAtIndex:i];
+
+    if ([[w objectForKey:WTPWindowKind] isEqual:WTPKindOther] &&
+        [[w objectForKey:WTPWindowVisible] boolValue]) {
+      [r addObject:[w objectForKey:WTPWindowTitle]];
+    }
+  }
+  return r;
+}
+
 static NSString *ContextTitles(WTPClient *c, NSNumber *desktop, NSString *name)
 {
   NSRect r = NSRectFromString([ShItemNamed(c, desktop, name) objectForKey:WTPItemFrame]);
@@ -87,6 +106,30 @@ int main(void)
   PASS(Enabled(client, @"File > Look Inside"),
        "S-DESK-034 Look Inside is on offer with nothing selected")
   PASS(Enabled(client, @"File > Find"), "S-DESK-034 Find is on offer with nothing selected")
+  /* S-LOOK-011: choosing it shows the Desktop folder itself and choosing it
+   * again closes the panel.  S-DESK-034: Close Window has nothing to close
+   * with only the Desktop in front. */
+  PASS(!Enabled(client, @"File > Close Window"),
+       "S-DESK-034 Close Window is dimmed with only the Desktop in front")
+  [client.app performMenuItem:@"File > Look Inside"];
+  [NSThread sleepForTimeInterval:1.0];
+  [client waitUntilIdle:10.0];
+  {
+    NSArray *shown = OtherWindowTitles(client);
+
+    PASS([shown count] == 1, "S-LOOK-011 Look Inside opens a window with nothing selected (%s)",
+         WTPStr([shown description]))
+    /* The old application keeps the title of an earlier panel when one was
+     * shown before in the session. */
+    WTP_PASS_FIXED([shown containsObject:@"Desktop"], "S-LOOK-011",
+                   "and it shows the Desktop folder itself (%s)", WTPStr([shown description]));
+  }
+  [client.app performMenuItem:@"File > Look Inside"];
+  [NSThread sleepForTimeInterval:1.0];
+  [client waitUntilIdle:10.0];
+  PASS([OtherWindowTitles(client) count] == 0, "S-LOOK-011 and choosing it again closes it")
+  [client.app selectItems:[NSArray array] inWindow:dn];
+  [client waitUntilIdle:10.0];
   PASS(Enabled(client, @"File > Print"), "S-DESK-034 Print is on offer with nothing selected")
   PASS(Enabled(client, @"File > Get Summary Info"), "S-DESK-034 Get Summary Info is on offer")
   PASS(Enabled(client, @"File > New Folder") && Enabled(client, @"View > Clean Up"),
@@ -106,6 +149,13 @@ int main(void)
   [client.app selectItems:[NSArray arrayWithObject:@"System Disk"] inWindow:dn];
   [client waitUntilIdle:10.0];
   PASS(Enabled(client, @"Edit > Copy"), "S-DESK-034 a disk can be copied")
+  /* The old application treats a disk like any other item here. */
+  PASS(Enabled(client, @"Edit > Cut") && Enabled(client, @"File > Move to Trash") &&
+           Enabled(client, @"File > Duplicate") && Enabled(client, @"File > Make Alias"),
+       "S-DESK-034 a disk enables Cut, Move to Trash, Duplicate and Make Alias")
+  PASS(Enabled(client, @"File > Compress \u201C/\u201D") &&
+           Enabled(client, @"File > Delete Immediately..."),
+       "S-DESK-034 and Compress and Delete Immediately")
   PASS(Enabled(client, @"File > Look Inside") && Enabled(client, @"File > Find"),
        "S-DESK-034 Look Inside and Find are on offer with a disk selected")
   PASS(ShMenuItem(client, @"File > Compress \u201C/\u201D") != nil,
@@ -116,6 +166,11 @@ int main(void)
 
     PASS([titles rangeOfString:@"Copy"].location != NSNotFound,
          "S-DESK-034 the context menu of a disk offers Copy (%s)", WTPStr(titles))
+    PASS([titles rangeOfString:@"Git"].location != NSNotFound,
+         "S-EXT-110 and the Git submenu, as any folder's does (%s)", WTPStr(titles))
+    PASS([titles rangeOfString:@"Duplicate"].location == NSNotFound &&
+             [titles rangeOfString:@"Move to Trash"].location == NSNotFound,
+         "S-DESK-034 but not Duplicate or Move to Trash (%s)", WTPStr(titles))
   }
   [client.app selectItems:[NSArray array] inWindow:dn];
   [[NSFileManager defaultManager]
