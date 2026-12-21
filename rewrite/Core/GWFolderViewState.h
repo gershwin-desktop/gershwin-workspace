@@ -94,6 +94,9 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 
 /* The per-volume cache file that serves path. */
 + (NSString *)cacheFileForPath:(NSString *)path;
+/* The cache file of the volume mounted at mountPoint holding a file system of type; the
+ * device number is no input, as it changes on every insert (Q-C-0165). */
++ (NSString *)cacheFileForVolumeAtMountPoint:(NSString *)mountPoint fileSystemType:(NSString *)type;
 /* The defaults key of a viewer of path (S-VIEW-333). */
 + (NSString *)defaultsKeyForPath:(NSString *)path spatial:(BOOL)spatial;
 

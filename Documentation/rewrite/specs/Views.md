@@ -226,9 +226,11 @@ them.
   (the FinderInfo `fdLocation`) is read first, then the folder store, then the
   per-volume cache.  A position of (0, 0) in `fdLocation` means "none",
   because Finder writes zero by default.  The per-volume cache is keyed by
-  full path, since one file serves the whole volume.  Cards: Q-A-0171.
+  full path, since one file serves the whole volume.  The volume is named by its
+  mount point and file system type, never the device number, which changes on
+  every insert of a removable medium.  Cards: Q-A-0171, Q-C-0165.
   Test: unit `rewrite/Tests/Core/t_IconPositionPriority.m` (reading;
-  writing is S-VIEW-035 a).
+  writing is S-VIEW-035 a), `rewrite/Tests/Core/t_VolumeCacheKey.m`.
 - **S-VIEW-032** Only the first icon claiming a given stored position keeps
   it; later ones fall back to automatic placement so that a store that was
   edited elsewhere does not stack icons.  (Contrast with S-VIEW-013, where a

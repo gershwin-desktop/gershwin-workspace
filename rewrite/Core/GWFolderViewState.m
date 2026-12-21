@@ -8,7 +8,12 @@
 #import "GWHiddenPolicy.h"
 #import "GWItemInfo.h"
 
+#include <sys/mount.h>
+#include <sys/param.h>
 #include <sys/stat.h>
+#if defined(__linux__)
+#include <sys/vfs.h>
+#endif
 #include <unistd.h>
 
 NSString *const GWViewRecordWindow = @"bwsp";
@@ -132,15 +137,60 @@ static BOOL DirectoryIsWritable(NSString *path)
   return [(spatial ? @"spatial_viewer_at_" : @"viewer_at_") stringByAppendingString:path];
 }
 
-+ (NSString *)cacheFileForPath:(NSString *)path
+/* The mount point of the volume holding path: the highest ancestor on the same device.  The
+ * device number itself is only used to find it, never kept. */
+static NSString *MountPointOfPath(NSString *path)
 {
   struct stat st;
-  unsigned long long device =
-      stat([path fileSystemRepresentation], &st) == 0 ? (unsigned long long)st.st_dev : 0;
+  if (stat([path fileSystemRepresentation], &st) != 0) {
+    return @"";
+  }
+  dev_t device = st.st_dev;
+  NSString *mount = path;
+  while (![mount isEqualToString:@"/"]) {
+    NSString *parent = [mount stringByDeletingLastPathComponent];
+    if (stat([parent fileSystemRepresentation], &st) != 0 || st.st_dev != device) {
+      break;
+    }
+    mount = parent;
+  }
+  return mount;
+}
+
+/* The file system type as the platform reports it: a number on Linux, a name on the BSDs. */
+static NSString *FileSystemTypeOfPath(NSString *path)
+{
+  struct statfs fs;
+  if (statfs([path fileSystemRepresentation], &fs) != 0) {
+    return @"";
+  }
+#if defined(__linux__)
+  return [NSString stringWithFormat:@"%lx", (unsigned long)fs.f_type];
+#else
+  return [NSString stringWithUTF8String:fs.f_fstypename];
+#endif
+}
+
++ (NSString *)cacheFileForVolumeAtMountPoint:(NSString *)mountPoint fileSystemType:(NSString *)type
+{
+  /* 64 bit FNV-1a, since the hash of a string is not stable between runs. */
+  unsigned long long hash = 14695981039346656037ULL;
+  const char *bytes = [[NSString stringWithFormat:@"%@\n%@", mountPoint, type] UTF8String];
+  for (; *bytes != 0; bytes++) {
+    hash = (hash ^ (unsigned char)*bytes) * 1099511628211ULL;
+  }
   NSString *caches =
       [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Caches/com.apple.finder"];
   return [caches
-      stringByAppendingPathComponent:[NSString stringWithFormat:@"%llx%@", device, StoreName]];
+      stringByAppendingPathComponent:[NSString stringWithFormat:@"%llx%@", hash, StoreName]];
+}
+
++ (NSString *)cacheFileForPath:(NSString *)path
+{
+  /* The device number changes whenever a removable medium is inserted again, so the volume is
+   * named by where it is mounted and what it holds (Q-C-0165). */
+  return [self cacheFileForVolumeAtMountPoint:MountPointOfPath(path)
+                               fileSystemType:FileSystemTypeOfPath(path)];
 }
 
 /* A volume root and the home folder have no parent record and keep their
