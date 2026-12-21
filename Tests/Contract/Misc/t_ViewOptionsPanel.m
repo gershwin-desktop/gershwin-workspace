@@ -106,8 +106,13 @@ static BOOL PPathPublished(NSString *path)
     {
       return NO;
     }
+  /* The walk reads properties of windows it listed a moment earlier.  Without the grab, a window
+   * the application destroys in between (transient helper windows while the folder window opens)
+   * makes X_GetProperty fail with BadWindow, and Xlib's default handler then aborts the process. */
+  XGrabServer(dpy);
   found = PHasPathProperty(dpy, DefaultRootWindow(dpy), XInternAtom(dpy, "_GW_SPATIAL_PATH", False),
                            path, 0);
+  XUngrabServer(dpy);
   XCloseDisplay(dpy);
   return found;
 }
