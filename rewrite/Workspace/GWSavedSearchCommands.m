@@ -83,25 +83,18 @@ BOOL GWOpenSavedSearchItem(GWItem *item)
      * file says (S-SRCH-503). */
     [GWOperationsQuestion
         tellTitle:[NSString stringWithFormat:@"The saved search %@ cannot be shown.",
-                                             Quoted([[item.path lastPathComponent]
-                                                 stringByDeletingPathExtension])]
+                                             Quoted([GWSavedSearch titleOfFile:item.path])]
              text:reason];
     return YES;
   }
   /* The window opens over the folder searched; a search of the computer
    * over the home folder. */
-  NSString *folder = spec.scope;
-  BOOL isFolder = NO;
-  if ([folder isEqualToString:GWSearchScopeComputer] ||
-      ![[NSFileManager defaultManager] fileExistsAtPath:folder isDirectory:&isFolder] ||
-      !isFolder) {
-    folder = NSHomeDirectory();
-    if (![spec.scope isEqualToString:GWSearchScopeComputer]) {
-      spec.scope = folder;
-    }
+  NSString *folder = [GWSavedSearch openFolderForSpec:spec];
+  if (![spec.scope isEqualToString:GWSearchScopeComputer]) {
+    spec.scope = folder;
   }
   GWViewerWindowController *viewer = [app openFolderAtPath:folder newBrowser:NO];
-  [viewer showSavedSearch:spec title:[[item.path lastPathComponent] stringByDeletingPathExtension]];
+  [viewer showSavedSearch:spec title:[GWSavedSearch titleOfFile:item.path]];
   viewer.savedSearchPath = item.path;
   return YES;
 }

@@ -32,6 +32,11 @@
 - (BOOL)canGoBack;
 - (BOOL)canGoForward;
 
+/* Whether a step (-1 back, +1 forward) is on offer while the window shows a
+ * search or not.  A search is not a history step, so Back from it shows the
+ * folder again and Forward never leads into it (S-SRCH-003). */
+- (BOOL)canStep:(NSInteger)step searchActive:(BOOL)searchActive;
+
 /* Drops vanished items and repetitions, then returns the position one
  * step (-1 back, +1 forward) away, or NSNotFound when there is none.  The
  * position itself only moves once the window really shows that item. */

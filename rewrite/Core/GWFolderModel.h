@@ -114,4 +114,8 @@ extern NSString *const GWCutSetPathsKey;
 + (instancetype)sharedCutSet;
 @property (nonatomic, copy) NSSet *paths;
 - (void)clear;
+/* Starting a paste: the cut paths, with the cut set cleared so the items
+ * are no longer dimmed (S-CORE-100).  Items cut from the Trash are handed out
+ * like any other and are moved to where they are pasted. */
+- (NSArray *)takePathsForPaste;
 @end

@@ -66,6 +66,12 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 /* One value of a view options record (icvp or lsvp), stored or default. */
 - (id)option:(NSString *)key ofRecord:(NSString *)code;
 - (void)setOption:(id)value forKey:(NSString *)key ofRecord:(NSString *)code;
+/* Stores the list sort and columns of the folder, unless the window shows a
+ * search: its sort is its own and the folder keeps its own (S-SRCH-403).
+ * YES when stored. */
+- (BOOL)storeListSortColumn:(NSString *)column
+                    columns:(NSDictionary *)columns
+             whileSearching:(BOOL)searching;
 /* Whether the value of key came from a store or was set, not from the
  * default record Finder writes. */
 - (BOOL)hasStoredOption:(NSString *)key ofRecord:(NSString *)code;

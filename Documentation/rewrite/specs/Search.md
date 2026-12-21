@@ -76,7 +76,9 @@ interface.
   missing.
 - **S-SRCH-003** The window's history treats a search as one step: Back from
   a search shows the folder the window showed before, and Forward is not
-  offered into the search.  Cards: none.  Test: missing.
+  offered into the search.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_SearchWindowRules.m` (GWNavigationHistory
+  canStep:searchActive:, used by the window's Back and Forward).
 - **S-SRCH-004** The text of the search field is read from the field itself
   on every change, never from a value the field's cell passes along, which
   can lag behind what is being typed.  Cards: Q-C-0125.  Test: unit `rewrite/Tests/Workspace/t_SearchBar.m`.
@@ -95,8 +97,10 @@ interface.
   from the sidebar.  If its window is already open it comes to the front;
   otherwise it opens a window over the folder it searches, showing the
   results of its stored query (S-SRCH-507).  The window title is the file's
-  name without its extension.  Cards: Q-B-0244.  Test: missing
-  (Viewers/WTP-NEEDS.md, needs a fixture).
+  name without its extension.  Cards: Q-B-0244.  Test: unit
+  `rewrite/Tests/Core/t_SearchWindowRules.m` (GWSavedSearch
+  openFolderForSpec: and titleOfFile:; the window coming to the front is
+  window code).
 
 ### 1.2 The bar, scope and rows
 
@@ -309,7 +313,9 @@ back end only is marked in the table.
   Items/t_Search.m (`WTP_PASS_FIXED`).
 - **S-SRCH-403** The sort order of a search window is its own: a search never
   changes the folder's stored sort or columns, which return when the folder is
-  shown again.  Cards: none.  Test: missing.
+  shown again.  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_SearchWindowRules.m` (GWFolderViewState
+  storeListSortColumn:columns:whileSearching:).
 
 ### 1.6 Saved searches (smart folders)
 

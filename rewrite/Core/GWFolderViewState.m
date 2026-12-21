@@ -448,6 +448,18 @@ static BOOL DirectoryIsWritable(NSString *path)
   [[_changedKeys objectForKey:code] addObject:key];
 }
 
+- (BOOL)storeListSortColumn:(NSString *)column
+                    columns:(NSDictionary *)columns
+             whileSearching:(BOOL)searching
+{
+  if (searching) {
+    return NO;
+  }
+  [self setOption:columns forKey:@"columns" ofRecord:GWViewRecordList];
+  [self setOption:column forKey:@"sortColumn" ofRecord:GWViewRecordList];
+  return YES;
+}
+
 - (NSDictionary *)iconPositions
 {
   return [_positions copy];

@@ -23,6 +23,12 @@ enum { GWSavedSearchVersion = 1 };
 /* The search scopes as stored: the computer, the home folder or a path. */
 + (NSArray *)scopesOfSpec:(GWSearchSpec *)spec;
 
+/* The folder a saved search opens its window over (S-SRCH-007): the folder it
+ * searches, or the home folder when that is the computer or is gone. */
++ (NSString *)openFolderForSpec:(GWSearchSpec *)spec;
+/* The window title: the file name without its extension. */
++ (NSString *)titleOfFile:(NSString *)path;
+
 /* The whole property list (S-SRCH-500); nil with the reason. */
 + (NSDictionary *)propertyListOfSpec:(GWSearchSpec *)spec error:(NSString **)error;
 + (BOOL)writeSpec:(GWSearchSpec *)spec toFile:(NSString *)path error:(NSString **)error;

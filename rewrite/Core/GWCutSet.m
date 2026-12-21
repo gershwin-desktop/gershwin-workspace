@@ -51,4 +51,11 @@ NSString *const GWCutSetPathsKey = @"paths";
   self.paths = nil;
 }
 
+- (NSArray *)takePathsForPaste
+{
+  NSArray *taken = [_paths allObjects];
+  [self clear];
+  return taken;
+}
+
 @end

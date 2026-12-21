@@ -606,6 +606,22 @@ static NSString *CriterionOfAttribute(NSString *attribute)
   return spec;
 }
 
++ (NSString *)openFolderForSpec:(GWSearchSpec *)spec
+{
+  BOOL isFolder = NO;
+  if ([spec.scope isEqualToString:GWSearchScopeComputer] ||
+      ![[NSFileManager defaultManager] fileExistsAtPath:spec.scope isDirectory:&isFolder] ||
+      !isFolder) {
+    return NSHomeDirectory();
+  }
+  return spec.scope;
+}
+
++ (NSString *)titleOfFile:(NSString *)path
+{
+  return [[path lastPathComponent] stringByDeletingPathExtension];
+}
+
 + (GWSearchSpec *)specWithContentsOfFile:(NSString *)path error:(NSString **)error
 {
   NSData *data = [NSData dataWithContentsOfFile:path];

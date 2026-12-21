@@ -1383,13 +1383,11 @@ static BOOL GlobalFlag(NSString *key)
 - (void)listLayoutDidChangeSort:(GWListLayout *)list
 {
   /* A search sorts on its own; the folder's columns stay (S-SRCH-403). */
-  if ([_search isActive]) {
-    [self touch];
-    return;
+  if ([_state storeListSortColumn:list.sortColumn
+                          columns:[list effectiveColumns]
+                   whileSearching:[_search isActive]]) {
+    [self updateChrome];
   }
-  [_state setOption:[list effectiveColumns] forKey:@"columns" ofRecord:GWViewRecordList];
-  [self setStateOption:list.sortColumn forKey:@"sortColumn" ofRecord:GWViewRecordList];
-  [self updateChrome];
   [self touch];
 }
 
@@ -1451,10 +1449,10 @@ static BOOL GlobalFlag(NSString *key)
     return writable;
   }
   if (sel_isEqual(action, @selector(goBack:))) {
-    return (!_spatial && [_history canGoBack]) || [_search isActive];
+    return [_search isActive] || (!_spatial && [_history canStep:-1 searchActive:NO]);
   }
   if (sel_isEqual(action, @selector(goForward:))) {
-    return !_spatial && [_history canGoForward];
+    return !_spatial && [_history canStep:1 searchActive:[_search isActive]];
   }
   if (sel_isEqual(action, @selector(goToEnclosingFolder:))) {
     return ![_path isEqualToString:@"/"];
@@ -1637,10 +1635,9 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)paste:(id)sender
 {
-  NSArray *cut = [[[GWCutSet sharedCutSet] paths] allObjects];
+  /* Starting the paste clears the dimming (S-CORE-100). */
+  NSArray *cut = [[GWCutSet sharedCutSet] takePathsForPaste];
   if ([cut count] > 0) {
-    /* Starting the paste clears the dimming (S-CORE-100). */
-    [[GWCutSet sharedCutSet] clear];
     [[GWOperations sharedOperations] transferPaths:cut
                                           toFolder:_path
                                          operation:NSDragOperationMove

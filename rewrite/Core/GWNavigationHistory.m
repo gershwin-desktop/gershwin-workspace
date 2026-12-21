@@ -112,6 +112,14 @@ static BOOL itemIsValid(id item)
   return NO;
 }
 
+- (BOOL)canStep:(NSInteger)step searchActive:(BOOL)searchActive
+{
+  if (step < 0) {
+    return searchActive || [self canGoBack];
+  }
+  return [self canGoForward];
+}
+
 - (BOOL)canGoForward
 {
   NSInteger i;
