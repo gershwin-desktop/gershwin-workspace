@@ -318,16 +318,39 @@ static BOOL IsDocument(NSString *path)
 {
   NSArray *common = nil;
   NSString *best = nil;
+  /* What a document opens with depends on its extension alone, so the
+   * registry is asked once per extension, not once per path: this runs on
+   * every selection change, with ten thousand paths for Select All. */
+  NSMutableDictionary *byExtension = [NSMutableDictionary dictionary];
+  NSMutableSet *applied = [NSMutableSet set];
   for (NSString *path in paths) {
-    NSString *mine = nil;
-    NSArray *names = [self applicationsForPath:path defaultName:&mine];
+    if (common != nil && [common count] == 0) {
+      /* Nothing is common any more and nothing can add to it. */
+      break;
+    }
+    NSString *extension = [path pathExtension];
+    BOOL document = IsDocument(path) && [extension length] > 0;
+    NSString *key = document ? extension : @"";
+    NSArray *entry = [byExtension objectForKey:key];
+    if (entry == nil) {
+      NSString *mine = nil;
+      NSArray *names = document ? [self applicationsForPath:path defaultName:&mine] : @[];
+      entry = @[ names, mine ?: [NSNull null] ];
+      [byExtension setObject:entry forKey:key];
+    }
+    NSArray *names = [entry objectAtIndex:0];
     if (common == nil) {
       common = names;
-      best = mine;
+      id first = [entry objectAtIndex:1];
+      best = first == [NSNull null] ? nil : first;
+      [applied addObject:key];
       continue;
     }
-    common =
-        [common filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"SELF IN %@", names]];
+    /* Narrowing by the same list twice changes nothing. */
+    if (![applied containsObject:key]) {
+      common = GWOpenWithCommonNames(common, names);
+      [applied addObject:key];
+    }
   }
   if (![common containsObject:best]) {
     best = nil;

@@ -110,6 +110,17 @@ int main(void)
              "the default first, then the others by name, each once");
   PASS_EQUAL(GWOpenWithOrder([NSArray arrayWithObject:@"b"], @"a"),
              ([NSArray arrayWithObjects:@"a", @"b", nil]), "a default nobody lists still leads");
+  PASS_EQUAL(GWOpenWithCommonNames([NSArray arrayWithObjects:@"c", @"a", @"b", nil],
+                                   [NSArray arrayWithObjects:@"b", @"c", @"x", nil]),
+             ([NSArray arrayWithObjects:@"c", @"b", nil]),
+             "the common applications keep the order of the first list");
+  PASS([GWOpenWithCommonNames([NSArray arrayWithObject:@"a"], [NSArray array]) count] == 0,
+       "nothing in common leaves nothing");
+  PASS_EQUAL(
+      GWUniqueStandardPaths([NSArray
+          arrayWithObjects:@"/a/b", @"rel", @"/a/./b", @"/a//c", [NSNull null], @"/a/b", nil]),
+      ([NSArray arrayWithObjects:@"/a/b", @"/a/c", nil]),
+      "paths are made standard, once each in first-seen order, relative and odd ones left out");
   NSDictionary *info = GWAppForExtensionUserInfo(@"TextEdit", [NSArray arrayWithObject:@"txt"]);
   PASS_EQUAL([info objectForKey:@"app"], @"TextEdit", "the notice names the application");
   PASS_EQUAL([info objectForKey:@"exts"], [NSArray arrayWithObject:@"txt"], "and the extensions");

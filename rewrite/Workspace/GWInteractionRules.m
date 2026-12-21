@@ -270,6 +270,38 @@ NSArray *GWOpenWithOrder(NSArray *names, NSString *defaultName)
   return others;
 }
 
+NSArray *GWOpenWithCommonNames(NSArray *common, NSArray *names)
+{
+  /* One set lookup per name; a predicate walked the list once for each. */
+  NSSet *allowed = [NSSet setWithArray:names];
+  NSMutableArray *kept = [NSMutableArray arrayWithCapacity:[common count]];
+  for (NSString *name in common) {
+    if ([allowed containsObject:name]) {
+      [kept addObject:name];
+    }
+  }
+  return kept;
+}
+
+NSArray *GWUniqueStandardPaths(NSArray *paths)
+{
+  /* Each path is looked up in a set: searching the list built so far made
+   * this quadratic, which a selection of ten thousand items felt. */
+  NSMutableArray *unique = [NSMutableArray arrayWithCapacity:[paths count]];
+  NSMutableSet *seen = [NSMutableSet setWithCapacity:[paths count]];
+  for (id path in paths) {
+    if (![path isKindOfClass:[NSString class]] || ![path isAbsolutePath]) {
+      continue;
+    }
+    NSString *standard = [path stringByStandardizingPath];
+    if (![seen containsObject:standard]) {
+      [seen addObject:standard];
+      [unique addObject:standard];
+    }
+  }
+  return unique;
+}
+
 NSDictionary *GWAppForExtensionUserInfo(NSString *application, NSArray *extensions)
 {
   return [NSDictionary dictionaryWithObjectsAndKeys:application, @"app", extensions, @"exts",

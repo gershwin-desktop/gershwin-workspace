@@ -9,8 +9,9 @@
 #import "GWInspector.h"
 #import "GWDesktopWindowController.h"
 #import "GWInspectorSummary.h"
-#import "GWWindowPlace.h"
+#import "GWInteractionRules.h"
 #import "GWViewerWindowController.h"
+#import "GWWindowPlace.h"
 #import <GWCore/GWCore.h>
 
 #include <stdlib.h>
@@ -76,16 +77,7 @@ static const CGFloat CascadeStep = 22;
 
 - (void)showInfoForPaths:(NSArray *)paths
 {
-  NSMutableArray *items = [NSMutableArray array];
-  for (id path in paths) {
-    if (![path isKindOfClass:[NSString class]] || ![path isAbsolutePath]) {
-      continue;
-    }
-    NSString *standard = [path stringByStandardizingPath];
-    if (![items containsObject:standard]) {
-      [items addObject:standard];
-    }
-  }
+  NSArray *items = GWUniqueStandardPaths(paths);
   if ([items count] == 0) {
     return;
   }

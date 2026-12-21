@@ -86,6 +86,11 @@ NSString *GWApplicationInBindingResource(NSData *resource);
 /* The applications of an Open With menu in order: the default first, the
  * others by name ignoring case, each once. */
 NSArray *GWOpenWithOrder(NSArray *names, NSString *defaultName);
+/* The names of common that names also holds, in the order of common. */
+NSArray *GWOpenWithCommonNames(NSArray *common, NSArray *names);
+/* The absolute paths among paths in standard form, each once, in the order
+ * first seen. */
+NSArray *GWUniqueStandardPaths(NSArray *paths);
 /* The user info of GWAppForExtensionDidChangeNotification. */
 NSDictionary *GWAppForExtensionUserInfo(NSString *application, NSArray *extensions);
 
