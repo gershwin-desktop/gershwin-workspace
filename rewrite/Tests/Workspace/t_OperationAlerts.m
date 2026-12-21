@@ -172,6 +172,16 @@ int main(void)
   PASS([alert objectForKey:@"tell"] != nil, "it is an alert with one OK button")
   END_SET("S-OPS-113 an error that is not about one item shows one alert")
 
+  START_SET("S-CORE-079 a queued rename of an item in the Trash is refused")
+  /* The refusal comes before anything is looked up, so the item need not
+   * exist; the shared queue's Trash is the one asked. */
+  NSString *trashed =
+      [[[[GWOperationQueue sharedQueue] trash] path] stringByAppendingPathComponent:@"a.txt"];
+  NSString *told = nil;
+  PASS(![ops renamePath:trashed toName:@"b.txt" error:&told], "the rename is not made");
+  PASS_EQUAL(told, @"An item in the Trash cannot be renamed.", "and the user is told why");
+  END_SET("S-CORE-079 a queued rename of an item in the Trash is refused")
+
   [fm removeItemAtPath:root error:NULL];
   [pool release];
   return 0;
