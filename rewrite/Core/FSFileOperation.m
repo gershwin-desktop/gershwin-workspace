@@ -197,16 +197,18 @@ static OSStatus StatusOfError(NSError *error, BOOL clash)
 
 - (void)deliver:(NSNumber *)final
 {
-  /* A progress report still queued when the engine ends would read the
-   * complete stage and be heard as a second end (S-OPS-904). */
-  if (![final boolValue] && _operation.stage == GWOperationStageComplete) {
-    return;
-  }
   NSString *item = nil;
   FSFileOperationStage stage;
   OSStatus error;
   NSDictionary *status = nil;
   [self copyStatus:&item stage:&stage error:&error status:&status];
+  /* A progress report still queued when the engine ends would read the
+   * complete stage and be heard as a second end (S-OPS-904).  The engine
+   * moves on in its own thread, so the stage is judged from the one reading
+   * that is reported. */
+  if (![final boolValue] && stage == kFSOperationStageComplete) {
+    return;
+  }
   _callback((__bridge FSFileOperationRef)self, [item fileSystemRepresentation], stage, error,
             status, _context.info);
   if ([final boolValue]) {
