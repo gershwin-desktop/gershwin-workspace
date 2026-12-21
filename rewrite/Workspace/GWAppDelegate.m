@@ -670,6 +670,11 @@ static void CreateStandardFolders(void)
   }
   if (sel_isEqual(action, @selector(openWithApplication:)) ||
       sel_isEqual(action, @selector(openWithOther:))) {
+    /* Asked of every Open With item on every event: no list of paths. */
+    id target = [self commandTarget];
+    if ([target respondsToSelector:@selector(hasSelectedPaths)]) {
+      return [target hasSelectedPaths];
+    }
     return [[self selectedPathsForOpenWith] count] > 0;
   }
   /* The front window may have changed since the Go menu was built. */

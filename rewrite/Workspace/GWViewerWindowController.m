@@ -1081,6 +1081,11 @@ static BOOL GlobalFlag(NSString *key)
   return [[_collection selectedItems] valueForKey:@"path"];
 }
 
+- (BOOL)hasSelectedPaths
+{
+  return [_collection hasSelectedItems];
+}
+
 - (NSString *)selectItemsNamed:(NSArray *)names
 {
   NSMutableArray *items = [NSMutableArray array];
@@ -1431,26 +1436,26 @@ static BOOL GlobalFlag(NSString *key)
 
 - (BOOL)validateAction:(SEL)action
 {
-  NSArray *selected = [_collection selectedItems];
-  BOOL any = [selected count] > 0;
-  BOOL writable = [[NSFileManager defaultManager] isWritableFileAtPath:_path];
+  /* Every menu item is validated on every event: each answer reads only
+   * what it needs, and never the whole selection of a large folder. */
   if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:)) ||
       sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
       sel_isEqual(action, @selector(compress:)) ||
       sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(openSelection:)) ||
       sel_isEqual(action, @selector(deleteImmediately:))) {
-    return any;
+    return [_collection hasSelectedItems];
   }
   if (sel_isEqual(action, @selector(lookInside:))) {
     /* Closing always wins, whatever is selected (S-LOOK-001). */
-    return any || ([GWLookInsidePanel sharedPreviewPanelExists] &&
-                   [[GWLookInsidePanel sharedPreviewPanel] isOpen]);
+    return [_collection hasSelectedItems] || ([GWLookInsidePanel sharedPreviewPanelExists] &&
+                                              [[GWLookInsidePanel sharedPreviewPanel] isOpen]);
   }
   if (sel_isEqual(action, @selector(openAsFolder:))) {
+    NSArray *selected = [_collection selectedItemsUpTo:2];
     return [selected count] == 1 && [GWOperations isPackage:[[selected firstObject] path]];
   }
   if (sel_isEqual(action, @selector(newFolder:)) || sel_isEqual(action, @selector(paste:))) {
-    return writable;
+    return [[NSFileManager defaultManager] isWritableFileAtPath:_path];
   }
   if (sel_isEqual(action, @selector(goBack:))) {
     return [_search isActive] || (!_spatial && [_history canStep:-1 searchActive:NO]);
@@ -1469,10 +1474,12 @@ static BOOL GlobalFlag(NSString *key)
     return !_spatial;
   }
   if (sel_isEqual(action, @selector(makeAlias:))) {
-    return any && writable;
+    return [_collection hasSelectedItems] &&
+           [[NSFileManager defaultManager] isWritableFileAtPath:_path];
   }
   if (sel_isEqual(action, @selector(showOriginal:))) {
-    return [GWAlias canShowOriginalForPaths:[self selectedPaths]];
+    return
+        [GWAlias canShowOriginalForPaths:[[_collection selectedItemsUpTo:2] valueForKey:@"path"]];
   }
   return [self respondsToSelector:action];
 }
@@ -1524,12 +1531,12 @@ static BOOL GlobalFlag(NSString *key)
     /* Inside the Trash the command puts back, and only when every item
      * can go back (S-OPS-404). */
     GWOperations *operations = [GWOperations sharedOperations];
-    NSArray *paths = [self selectedPaths];
-    BOOL inTrash = [paths count] > 0 && [operations isInTrash:[paths firstObject]] &&
-                   ![[paths firstObject] isEqual:[[operations queue] trash].path];
+    NSString *first = [[[_collection selectedItemsUpTo:1] firstObject] path];
+    BOOL inTrash = first != nil && [operations isInTrash:first] &&
+                   ![first isEqual:[[operations queue] trash].path];
     [item setTitle:inTrash ? @"Put Back" : @"Move to Trash"];
     if (inTrash) {
-      return [operations canPutBackPaths:paths];
+      return [operations canPutBackPaths:[self selectedPaths]];
     }
   }
   [item setState:state ? NSOnState : NSOffState];

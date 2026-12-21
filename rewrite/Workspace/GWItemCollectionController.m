@@ -80,18 +80,33 @@ static __weak GWItemCollectionController *RenamingCollection;
 
 - (NSArray *)selectedItems
 {
-  /* Menus are validated on every event; with nothing selected there is no
-   * reason to walk thousands of items for each menu item. */
-  if ([_selection count] == 0) {
+  return [self selectedItemsUpTo:NSUIntegerMax];
+}
+
+- (NSArray *)selectedItemsUpTo:(NSUInteger)limit
+{
+  /* Menus are validated on every event and most commands only ask whether
+   * anything (or exactly one thing) is selected, so the walk over the
+   * shown items stops as soon as the answer is known: with thousands of
+   * items selected it ends at the first. */
+  if ([_selection count] == 0 || limit == 0) {
     return @[];
   }
   NSMutableArray *selected = [NSMutableArray array];
   for (GWItem *item in [self allShownItems]) {
     if ([_selection containsIdentity:item.identity]) {
       [selected addObject:item];
+      if ([selected count] >= limit) {
+        break;
+      }
     }
   }
   return selected;
+}
+
+- (BOOL)hasSelectedItems
+{
+  return [[self selectedItemsUpTo:1] count] > 0;
 }
 
 - (BOOL)isSelected:(GWItem *)item

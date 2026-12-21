@@ -61,6 +61,7 @@ extern NSString *const GWViewTypeFlow;
 
 - (BOOL)setViewTypeNamed:(NSString *)name;
 - (NSArray *)selectedPaths;
+- (BOOL)hasSelectedPaths;
 /* Selects exactly the named items; answers the first name not found. */
 - (NSString *)selectItemsNamed:(NSArray *)names;
 

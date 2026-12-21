@@ -49,6 +49,9 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 - (NSArray *)allShownItems;
 
 - (NSArray *)selectedItems;
+/* The first selected items in display order, at most limit of them. */
+- (NSArray *)selectedItemsUpTo:(NSUInteger)limit;
+- (BOOL)hasSelectedItems;
 - (BOOL)isSelected:(GWItem *)item;
 - (GWItem *)itemNamed:(NSString *)name;
 - (void)selectItems:(NSArray *)items;

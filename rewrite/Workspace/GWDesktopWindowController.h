@@ -45,6 +45,7 @@ extern NSString *const GWDockThicknessKey;
 - (NSRect)screenRectOfPart:(GWItemPart)part forItem:(GWItem *)item;
 - (BOOL)itemIsVisible:(GWItem *)item;
 - (NSArray *)selectedPaths;
+- (BOOL)hasSelectedPaths;
 /* Selects exactly the named items; answers the first name not found. */
 - (NSString *)selectItemsNamed:(NSArray *)names;
 - (NSPoint)documentPointForScreenPoint:(NSPoint)point;

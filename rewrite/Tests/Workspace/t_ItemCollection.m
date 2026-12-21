@@ -134,6 +134,20 @@ int main(void)
   PASS([[collection selectedItems] count] == 1, "and so it is with Command held");
   END_SET("S-CORE-056 plain click and press on empty space")
 
+  START_SET("selected items, limited")
+  [collection
+      selectItems:@[ [items objectAtIndex:1], [items objectAtIndex:3], [items objectAtIndex:4] ]];
+  PASS_EQUAL(Names([collection selectedItemsUpTo:2]), (@[ @"b.txt", @"d.txt" ]),
+             "a limit gives the first selected items in display order");
+  PASS_EQUAL(Names([collection selectedItemsUpTo:NSUIntegerMax]), Names([collection selectedItems]),
+             "no limit gives them all");
+  PASS([[collection selectedItemsUpTo:0] count] == 0, "a limit of none gives none");
+  PASS([collection hasSelectedItems], "a selection is found");
+  [collection selectItems:@[]];
+  PASS(![collection hasSelectedItems] && [[collection selectedItemsUpTo:3] count] == 0,
+       "no selection is found as none");
+  END_SET("selected items, limited")
+
   START_SET("S-CORE-057 Command-click toggles and moves the anchor")
   [collection selectItems:@[ [items objectAtIndex:1], [items objectAtIndex:3] ]];
   [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:NSCommandKeyMask];

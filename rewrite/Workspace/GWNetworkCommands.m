@@ -362,22 +362,24 @@ static NSTextField *Caption(NSRect frame, NSString *text)
   [GWNetworkCommands connectTo:address];
 }
 
-- (NSArray *)selectedPathsOfCommandTarget
+- (NSArray *)selectedPathsOfCommandTargetUpTo:(NSUInteger)limit
 {
   id target = [self commandTarget];
   GWItemCollectionController *collection =
       [target respondsToSelector:@selector(collection)] ? [target collection] : nil;
-  return [[collection selectedItems] valueForKey:@"path"] ?: @[];
+  return [[collection selectedItemsUpTo:limit] valueForKey:@"path"] ?: @[];
 }
 
 - (BOOL)canWriteImageToDisk
 {
-  return [GWImageWriter canWritePaths:[self selectedPathsOfCommandTarget]];
+  /* Validated on every event, and exactly one path qualifies: a second one
+   * is enough to say no, so a large selection is not listed. */
+  return [GWImageWriter canWritePaths:[self selectedPathsOfCommandTargetUpTo:2]];
 }
 
 - (void)writeImageToDisk:(id)sender
 {
-  NSArray *paths = [self selectedPathsOfCommandTarget];
+  NSArray *paths = [self selectedPathsOfCommandTargetUpTo:NSUIntegerMax];
   if ([GWImageWriter canWritePaths:paths]) {
     [GWImageWriter writeImageAtPath:[paths firstObject]];
   }

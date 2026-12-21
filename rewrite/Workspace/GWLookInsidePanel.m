@@ -274,7 +274,9 @@ static GWLookInsidePanel *SharedPanel;
 
 - (BOOL)canToggleForCollection:(GWItemCollectionController *)collection
 {
-  return GWLookInsideToggleFor([self isOpen], [[collection selectedItems] count]) !=
+  /* Asked of the menu item on every event: only whether anything is
+   * selected matters, not how many. */
+  return GWLookInsideToggleFor([self isOpen], [[collection selectedItemsUpTo:1] count]) !=
          GWLookInsideToggleNothing;
 }
 

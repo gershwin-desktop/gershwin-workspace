@@ -714,6 +714,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   return [[_collection selectedItems] valueForKey:@"path"];
 }
 
+- (BOOL)hasSelectedPaths
+{
+  return [_collection hasSelectedItems];
+}
+
 - (NSString *)selectItemsNamed:(NSArray *)names
 {
   NSMutableArray *items = [NSMutableArray array];
