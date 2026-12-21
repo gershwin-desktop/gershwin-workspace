@@ -1527,6 +1527,21 @@ shape.
   thread; what they find is handed back to the main thread.  Cards:
   Q-B-0212.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 
+## 3.7a Memory (65x)
+
+- **S-PLAT-650** Freed memory goes back to the system when the application
+  is idle.  On glibc the process keeps the memory of freed large objects
+  (only the top of the heap is returned by itself, so a closed large folder
+  leaves tens of megabytes resident); `GWHeapTrimNow` calls `malloc_trim(0)`
+  there and does nothing on other systems (guarded by `__GLIBC__`).
+  `GWIdleHeapTrim requestTrim` asks for one trim at the next idle point of
+  the main run loop (a posting at idle in the notification queue, not a
+  timer and not a poll): requests made before then are one trim, the trim
+  never runs between the events of a burst of work, and with no request
+  nothing runs.  A viewer window requests it when it closes.  Cards:
+  Q-A-0221, Q-B-0081 (upstream U-B-OS: the rule stays in this layer).
+  Test: unit `rewrite/Tests/Platform/t_IdleHeapTrim.m`.
+
 ## 3.8 Services (7xx)
 
 - **S-PLAT-701** Bus service `org.freedesktop.FileManager1`, object path

@@ -106,6 +106,10 @@ endif
 GWPlatform_HEADER_FILES += GWProcessOwnership.h
 GWPlatform_OBJC_FILES += GWProcessOwnership.m
 
+# Freed memory handed back to the system when idle (S-PLAT-650).
+GWPlatform_HEADER_FILES += GWIdleHeapTrim.h
+GWPlatform_OBJC_FILES += GWIdleHeapTrim.m
+
 # The process table is read with sysctl on the BSDs, so no libkvm.
 GWPlatform_LIBRARIES_DEPEND_UPON += -lgnustep-gui -lgnustep-base
 

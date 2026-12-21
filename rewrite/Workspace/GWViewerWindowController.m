@@ -25,6 +25,7 @@
 #import "GWViewOptionsPanel.h"
 #import "GWViewerEffects.h"
 #import "GWWindowPlace.h"
+#import <GWPlatform/GWIdleHeapTrim.h>
 #import <GWPlatform/GWMonitors.h>
 #import <GWPlatform/GWShellPaths.h>
 #import <GWPlatform/GWWindowServer.h>
@@ -2040,6 +2041,10 @@ static BOOL GlobalFlag(NSString *key)
   _pollTimer = nil;
   [_model removeObserver:self];
   [_viewerOwner viewerWillClose:self];
+  /* The folder's items are freed with the window; glibc keeps that memory
+   * unless asked, so it goes back to the system once the application is
+   * idle (S-PLAT-650). */
+  [[GWIdleHeapTrim sharedTrimmer] requestTrim];
 }
 
 @end

@@ -12,6 +12,7 @@
 #import "GWDiskImages.h"
 #import "GWDockIcon.h"
 #import "GWGeometry.h"
+#import "GWIdleHeapTrim.h"
 #import "GWImageWrite.h"
 #import "GWLaunchEnvironment.h"
 #import "GWLiveMiniatures.h"
