@@ -132,6 +132,26 @@
   return nil;
 }
 
++ (NSString *)destinationRefusalForOperation:(NSString *)operation
+                                 destination:(NSString *)destination
+{
+  BOOL isFolder = NO;
+
+  if (([operation isEqual:NSWorkspaceMoveOperation] ||
+       [operation isEqual:NSWorkspaceCopyOperation] ||
+       [operation isEqual:NSWorkspaceLinkOperation]) == NO) {
+    return nil;
+  }
+  if (destination == nil || [[NSFileManager defaultManager] fileExistsAtPath:destination
+                                                                 isDirectory:&isFolder] == NO) {
+    return @"The destination folder does not exist.";
+  }
+  if (isFolder == NO) {
+    return @"The destination is not a folder.";
+  }
+  return nil;
+}
+
 - (void)performOperation:(NSDictionary *)opdict
 {
   NSString *operation = [opdict objectForKey: @"operation"];
@@ -163,6 +183,20 @@
     }
 
   opfiles = files;
+
+  /* No panel: the executor would fail on the first item and ask, for each
+   * one, whether to skip it, and this can be called over Distributed
+   * Objects, whose caller then never gets its answer back.  A drag in a
+   * window offers no such target, so there is nobody to tell. */
+  {
+    NSString *badDestination = [Operation destinationRefusalForOperation:operation
+                                                             destination:destination];
+
+    if (badDestination != nil) {
+      NSLog(@"%@ refused: %@ (%@)", operation, badDestination, destination);
+      return;
+    }
+  }
 
   {
     NSString *refusal = [Operation refusalForOperation: operation

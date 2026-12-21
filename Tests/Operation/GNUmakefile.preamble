@@ -93,6 +93,11 @@ t_OperationRefusesIntoItself_OBJC_FILES += ../../Operation/Operation.m \
                                            $(FILEOP_OBJC_FILES)
 t_OperationRefusesIntoItself_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
 
+# Copying, moving or linking into a missing path or a plain file is refused.
+t_OperationRefusesBadDestination_OBJC_FILES += ../../Operation/Operation.m \
+                                               $(FILEOP_OBJC_FILES)
+t_OperationRefusesBadDestination_TOOL_LIBS += $(FILEOP_TOOL_LIBS)
+
 # The paths a running operation keeps other operations off.
 t_OperationLocks_OBJC_FILES += ../../Operation/Operation.m \
                                $(FILEOP_OBJC_FILES)
