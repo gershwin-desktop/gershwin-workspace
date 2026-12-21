@@ -266,11 +266,13 @@ static __weak GWItemCollectionController *RenamingCollection;
   if (_pressClicks >= 2 && [_layout itemAtPoint:point] == item) {
     /* A document grows from its icon as it opens (T-034, S-PLAT-311);
      * folders have their windows' own birth animation. */
-    if (item.kind != GWItemKindFolder) {
-      GWAnimateOpening(GWIconForItem(item, 64), [_layout rectOfPart:GWItemPartIcon forItem:item],
-                       [_layout documentView]);
+    /* The icon is taken now, but plays only once the open is committed. */
+    NSImage *icon = GWIconForItem(item, 64);
+    NSRect rect = [_layout rectOfPart:GWItemPartIcon forItem:item];
+    BOOL committed = [_owner collectionOpenItems:[self selectedItems]];
+    if (GWOpenAnimationPlays(item.kind == GWItemKindFolder, committed)) {
+      GWAnimateOpening(icon, rect, [_layout documentView]);
     }
-    [_owner collectionOpenItems:[self selectedItems]];
     return;
   }
   /* A list shrinks a multiple selection to the item clicked once the

@@ -552,8 +552,9 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 #pragma mark - Collection owner
 
-- (void)collectionOpenItems:(NSArray *)items
+- (BOOL)collectionOpenItems:(NSArray *)items
 {
+  BOOL committed = YES;
   /* An alias opens its original (S-ALIAS-204). */
   items = GWItemsOpeningAliases(items);
   for (GWItem *item in items) {
@@ -567,10 +568,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
       [_desktopOwner desktopOpenFolder:item.path];
     }
-    else {
-      [GWOpenWith openPath:item.path];
+    else if (![GWOpenWith openPath:item.path]) {
+      committed = NO;
     }
   }
+  return committed;
 }
 
 - (void)collectionSelectionDidChange

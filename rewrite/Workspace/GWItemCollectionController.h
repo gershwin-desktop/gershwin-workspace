@@ -16,8 +16,10 @@
 extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 
 @protocol GWCollectionOwner <NSObject>
-/* Open: folders in the window's way, other items through the system. */
-- (void)collectionOpenItems:(NSArray *)items;
+/* Open: folders in the window's way, other items through the system.  YES
+ * once every open is committed; NO when one was cancelled, is still being
+ * asked about, or failed (S-VIEW-339). */
+- (BOOL)collectionOpenItems:(NSArray *)items;
 - (void)collectionSelectionDidChange;
 /* The context menu for the selection, or for empty space (items nil). */
 - (NSMenu *)collectionMenuForItems:(NSArray *)items;

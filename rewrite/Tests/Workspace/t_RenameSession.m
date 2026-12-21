@@ -40,9 +40,10 @@
   [_receivedNames release];
   [super dealloc];
 }
-- (void)collectionOpenItems:(NSArray *)items
+- (BOOL)collectionOpenItems:(NSArray *)items
 {
   [_opened addObject:items];
+  return YES;
 }
 - (void)collectionSelectionDidChange
 {

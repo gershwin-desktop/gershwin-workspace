@@ -181,6 +181,11 @@ void GWAnimateOpening(NSImage *icon, NSRect rect, NSView *view)
 {
 }
 
+BOOL GWOpenAnimationPlays(BOOL folder, BOOL committed)
+{
+  return NO;
+}
+
 BOOL GWReducedMotion(void)
 {
   return YES;

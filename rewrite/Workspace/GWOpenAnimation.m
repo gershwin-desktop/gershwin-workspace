@@ -5,6 +5,11 @@
 
 #import "GWOpenAnimation.h"
 
+BOOL GWOpenAnimationPlays(BOOL folder, BOOL committed)
+{
+  return committed && !folder;
+}
+
 static const NSTimeInterval Duration = 0.25;
 static const NSTimeInterval Frame = 1.0 / 60;
 static const CGFloat Growth = 1.0;

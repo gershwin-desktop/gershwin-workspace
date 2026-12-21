@@ -46,8 +46,9 @@
 @end
 
 @implementation DragOwner
-- (void)collectionOpenItems:(NSArray *)items
+- (BOOL)collectionOpenItems:(NSArray *)items
 {
+  return YES;
 }
 - (void)collectionSelectionDidChange
 {

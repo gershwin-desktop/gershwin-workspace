@@ -1203,8 +1203,9 @@ static BOOL GlobalFlag(NSString *key)
 
 #pragma mark - Collection owner
 
-- (void)collectionOpenItems:(NSArray *)items
+- (BOOL)collectionOpenItems:(NSArray *)items
 {
+  BOOL committed = YES;
   /* An alias opens its original (S-ALIAS-204). */
   items = GWItemsOpeningAliases(items);
   for (GWItem *item in items) {
@@ -1243,14 +1244,15 @@ static BOOL GlobalFlag(NSString *key)
       }
       else {
         [self showFolder:item.path selecting:nil];
-        return;
+        return YES;
       }
     }
-    else {
-      /* Its own binding, its kind's application, then ask (S-PREF-401, T-034). */
-      [GWOpenWith openPath:item.path];
+    /* Its own binding, its kind's application, then ask (S-PREF-401, T-034). */
+    else if (![GWOpenWith openPath:item.path]) {
+      committed = NO;
     }
   }
+  return committed;
 }
 
 - (void)collectionSelectionDidChange

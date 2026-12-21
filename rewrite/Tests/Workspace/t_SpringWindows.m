@@ -36,7 +36,7 @@ static NSWindow *OpenedByOwner;
 @end
 
 @implementation DragOwner
-- (void)collectionOpenItems:(NSArray *)items
+- (BOOL)collectionOpenItems:(NSArray *)items
 {
   /* What opening a folder does: a window appears. */
   OpenedByOwner = [[NSWindow alloc] initWithContentRect:NSMakeRect(400, 400, 100, 100)
@@ -48,6 +48,7 @@ static NSWindow *OpenedByOwner;
       [[FolderWindowController alloc] initWithWindow:OpenedByOwner];
   [OpenedByOwner setWindowController:controller];
   [OpenedByOwner orderFront:nil];
+  return YES;
 }
 - (void)collectionSelectionDidChange
 {
