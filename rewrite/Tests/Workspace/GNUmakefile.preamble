@@ -366,3 +366,8 @@ t_ViewAbsent_OBJC_FILES += ../../Workspace/GWIconLayout.m ../../Workspace/GWColu
 # (S-PREF-107) The Desktop pane's Background tab: the window is built in as
 # it is, with ARC like the application.
 t_PrefsBackground_OBJC_FILES += ../../Workspace/GWPreferencesWindow.m
+
+# (S-DESK-036, S-DESK-040) The drag inside the desktop is driven through the
+# desktop layout as in t_DesktopHit.
+t_DesktopDrag_OBJC_FILES += ../../Workspace/GWDesktopLayout.m ../../Workspace/GWDesktopBackground.m \
+  ../../Workspace/GWIconLayout.m ../../Workspace/GWArrangeLogically.m Support/IconLayoutStubs.m

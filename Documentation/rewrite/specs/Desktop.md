@@ -74,7 +74,8 @@ Dock and the menu bar.
 - **S-DESK-005** A press on the desktop puts away an open Dock stack
   (S-DOCK-047) and, through the desktop's own background click, clears the
   selection of spatial viewers; it leaves a name being edited alone.  Cards:
-  Q-B-0186.  Test: missing.
+  Q-B-0186.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (the stack half; the
+  selection half needs a display).
 - **S-DESK-006** When the application activates, the desktop window takes
   the global menu and is made the active X window, so the menu server shows
   the menus at start-up; when the menu is cleared the desktop is off the menu
@@ -287,7 +288,7 @@ Dock and the menu bar.
 - **S-DESK-036** Icons dragged inside the desktop only change position, with
   no file operation.  Icons that left the desktop during the drag and come
   back are put down where they were released, not "moved onto themselves".
-  Cards: Q-A-0165.  Test: missing (needs WTP drop-at-point).
+  Cards: Q-A-0165.  Test: unit `rewrite/Tests/Workspace/t_DesktopDrag.m`.
 - **S-DESK-037** Files dropped on empty desktop space from elsewhere move
   into the Desktop folder when their source folder is writable and are copied
   otherwise; the copy and link modifiers do as in folder windows.
@@ -306,7 +307,7 @@ Dock and the menu bar.
   not change during a drag), not at every update.  Cards: Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m` (set S-DESK-039; the Trash eject needs the desktop).
 - **S-DESK-040** While a drag is over the desktop, the feedback follows the
   pointer without grid snapping; the drop target highlights are those of
-  folder windows.  Cards: none.  Test: missing.
+  folder windows.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DesktopDrag.m` (the layout gives the feedback at the pointer, snapToGrid off).
 
 ### 1.8 Volumes appearing and going
 
