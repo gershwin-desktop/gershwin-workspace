@@ -23,6 +23,12 @@ typedef NS_ENUM(NSInteger, GWBackgroundStyle) {
  * tile; a picture not smaller than the monitor is centred instead. */
 NSRect GWBackgroundPictureRect(NSSize imageSize, NSRect monitor, GWBackgroundStyle style);
 
+/* The colour of a stored `backcolor` record (red, green, blue, alpha; a
+ * missing alpha is opaque) and the record of a colour: the one conversion
+ * of the desktop and of the Preferences window (S-DESK-029). */
+NSColor *GWBackgroundColorFromRecord(NSDictionary *record);
+NSDictionary *GWBackgroundRecordFromColor(NSColor *color);
+
 /* The picture in a layout the drawing backend takes without converting
  * every pixel, or the picture itself when it already is one. */
 NSImage *GWDrawablePicture(NSImage *picture);

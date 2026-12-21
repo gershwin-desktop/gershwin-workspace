@@ -128,3 +128,23 @@ void GWDrawBackgroundRendering(NSImage *rendering, NSRect monitor)
          respectFlipped:YES
                   hints:nil];
 }
+
+NSColor *GWBackgroundColorFromRecord(NSDictionary *record)
+{
+  return [NSColor colorWithCalibratedRed:[[record objectForKey:@"red"] doubleValue]
+                                   green:[[record objectForKey:@"green"] doubleValue]
+                                    blue:[[record objectForKey:@"blue"] doubleValue]
+                                   alpha:[record objectForKey:@"alpha"] != nil
+                                             ? [[record objectForKey:@"alpha"] doubleValue]
+                                             : 1.0];
+}
+
+NSDictionary *GWBackgroundRecordFromColor(NSColor *color)
+{
+  CGFloat red = 0, green = 0, blue = 0, alpha = 1;
+  [[color colorUsingColorSpaceName:NSCalibratedRGBColorSpace] getRed:&red
+                                                               green:&green
+                                                                blue:&blue
+                                                               alpha:&alpha];
+  return @{ @"red" : @(red), @"green" : @(green), @"blue" : @(blue), @"alpha" : @(alpha) };
+}

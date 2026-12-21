@@ -310,13 +310,16 @@ static GWSettingDescription *Describe(NSString *pane, NSString *key, GWSettingTy
   return YES;
 }
 
++ (NSDictionary *)defaultDesktopBackgroundColor
+{
+  return @{ @"red" : @0.37, @"green" : @0.40, @"blue" : @0.44, @"alpha" : @1.0 };
+}
+
 + (NSDictionary *)desktopBackgroundIn:(NSUserDefaults *)defaults
 {
-  /* The color is the desktop's own, shown by the well when none is stored. */
-  NSDictionary *slate = @{ @"red" : @0.37, @"green" : @0.40, @"blue" : @0.44, @"alpha" : @1.0 };
-  NSMutableDictionary *info =
-      [NSMutableDictionary dictionaryWithObjectsAndKeys:@NO, @"usebackimage", @0, @"imagestyle",
-                                                        slate, @"backcolor", nil];
+  NSMutableDictionary *info = [NSMutableDictionary
+      dictionaryWithObjectsAndKeys:@NO, @"usebackimage", @0, @"imagestyle",
+                                   [self defaultDesktopBackgroundColor], @"backcolor", nil];
   [info addEntriesFromDictionary:[defaults dictionaryForKey:@"desktopinfo"]];
   return info;
 }

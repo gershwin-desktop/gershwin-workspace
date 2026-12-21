@@ -385,3 +385,11 @@ t_DesktopDrag_OBJC_FILES += GWDesktopLayout.m GWDesktopBackground.m \
 t_CleanUpOrder_OBJC_FILES += GWDesktopArea.m
 t_RewindRules_OBJC_FILES += GWRewindRules.m
 ../../Workspace/GWRewindRules.m_FILE_FLAGS += -fobjc-arc
+
+# (S-DESK-029) The one colour source: the layout is built in as in t_DesktopHit.
+t_BackgroundColor_OBJC_FILES += GWDesktopLayout.m GWDesktopBackground.m \
+  GWIconLayout.m GWArrangeLogically.m Support/IconLayoutStubs.m
+# The Preferences window uses the shared colour conversion.
+t_PreferencesWindow_OBJC_FILES += GWDesktopBackground.m
+t_PrefsLive_OBJC_FILES += GWDesktopBackground.m
+t_PrefsBackground_OBJC_FILES += GWDesktopBackground.m

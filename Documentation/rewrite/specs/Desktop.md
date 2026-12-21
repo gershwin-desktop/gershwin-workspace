@@ -252,7 +252,11 @@ Dock and the menu bar.
   from the stored dictionary so keys written elsewhere stay.  A change made
   by another tool (the System Preferences pane, the `defaults` tool) while
   Workspace runs is followed at once.  An image that cannot be read shows no
-  picture; the chosen style is still saved.  Cards: Q-B-0208.  Test: missing.
+  picture; the chosen style is still saved.  A removed `backcolor` brings
+  back the one default colour (GWPreferencesDescriptions), which the layout,
+  the desktop and the Preferences well all take through one conversion.
+  Cards: Q-B-0208.  Test: Workspace/t_BackgroundColor.m (the picture half
+  is missing).
 - **S-DESK-030** The context menu of empty desktop space is the empty-space
   menu of a folder window (it has the Clean Up and Label submenus, S-VIEW-020)
   plus, after a separator, "Change Desktop Background..." when a System

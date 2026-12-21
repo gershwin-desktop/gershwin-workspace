@@ -4,6 +4,7 @@
  */
 
 #import "GWPreferencesWindow.h"
+#import "GWDesktopBackground.h"
 #import <GWCore/GWCore.h>
 
 #include <fcntl.h>
@@ -512,14 +513,7 @@ static NSString *CloudSettingsPath(void)
 - (void)refreshBackground
 {
   NSDictionary *info = [GWPreferencesDescriptions desktopBackgroundIn:[self defaults]];
-  NSDictionary *color = [info objectForKey:@"backcolor"];
-  if ([color isKindOfClass:[NSDictionary class]]) {
-    [_colorWell
-        setColor:[NSColor colorWithCalibratedRed:[[color objectForKey:@"red"] doubleValue]
-                                           green:[[color objectForKey:@"green"] doubleValue]
-                                            blue:[[color objectForKey:@"blue"] doubleValue]
-                                           alpha:[[color objectForKey:@"alpha"] doubleValue]]];
-  }
+  [_colorWell setColor:GWBackgroundColorFromRecord([info objectForKey:@"backcolor"])];
   [_useImage setState:[[info objectForKey:@"usebackimage"] boolValue] ? NSOnState : NSOffState];
   [_imageName setStringValue:[[info objectForKey:@"imagepath"] lastPathComponent] ?: @""];
   [_imageStyle selectItemAtIndex:MAX(0, MIN(3, [[info objectForKey:@"imagestyle"] integerValue]))];
@@ -530,13 +524,9 @@ static NSString *CloudSettingsPath(void)
   if (_updating) {
     return;
   }
-  NSColor *color = [[_colorWell color] colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
-  CGFloat red = 0, green = 0, blue = 0, alpha = 1;
-  [color getRed:&red green:&green blue:&blue alpha:&alpha];
   _updating = YES;
   [GWPreferencesDescriptions setDesktopBackground:@{
-    @"backcolor" :
-        @{ @"red" : @(red), @"green" : @(green), @"blue" : @(blue), @"alpha" : @(alpha) },
+    @"backcolor" : GWBackgroundRecordFromColor([_colorWell color]),
     @"usebackimage" : @([_useImage state] == NSOnState),
     @"imagestyle" : @([_imageStyle indexOfSelectedItem])
   }

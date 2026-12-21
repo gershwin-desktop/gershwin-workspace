@@ -59,7 +59,8 @@ static const CGFloat DesktopColumnWidth = 128;
   self = [super initWithFrame:frame];
   if (self != nil) {
     _renderings = [NSMutableDictionary dictionary];
-    _backgroundColor = [NSColor colorWithCalibratedRed:0.37 green:0.40 blue:0.44 alpha:1];
+    _backgroundColor = GWBackgroundColorFromRecord(
+        [GWPreferencesDescriptions defaultDesktopBackgroundColor]);
     self.lightNames = YES;
   }
   return self;

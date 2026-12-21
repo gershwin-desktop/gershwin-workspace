@@ -403,21 +403,14 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
  * tool changes it. */
 - (void)readBackground
 {
-  NSDictionary *info = [[NSUserDefaults standardUserDefaults] dictionaryForKey:DesktopInfoKey];
-  if ([info isEqual:_backgroundInfo] && _backgroundInfo != nil) {
+  /* The stored record over the defaults, so a removed key falls back. */
+  NSDictionary *info =
+      [GWPreferencesDescriptions desktopBackgroundIn:[NSUserDefaults standardUserDefaults]];
+  if ([info isEqual:_backgroundInfo]) {
     return;
   }
   _backgroundInfo = [info copy];
-  NSDictionary *colour = [info objectForKey:@"backcolor"];
-  if ([colour isKindOfClass:[NSDictionary class]]) {
-    _layout.backgroundColor =
-        [NSColor colorWithCalibratedRed:[[colour objectForKey:@"red"] doubleValue]
-                                  green:[[colour objectForKey:@"green"] doubleValue]
-                                   blue:[[colour objectForKey:@"blue"] doubleValue]
-                                  alpha:[colour objectForKey:@"alpha"] != nil
-                                            ? [[colour objectForKey:@"alpha"] doubleValue]
-                                            : 1.0];
-  }
+  _layout.backgroundColor = GWBackgroundColorFromRecord([info objectForKey:@"backcolor"]);
   NSString *path = [info objectForKey:@"imagepath"];
   NSImage *picture = nil;
   if ([[info objectForKey:@"usebackimage"] boolValue] && [path isKindOfClass:[NSString class]]) {

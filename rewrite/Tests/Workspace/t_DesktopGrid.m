@@ -35,6 +35,10 @@ NSImage *GWBackgroundRendering(NSImage *picture, NSSize pictureSize, NSColor *co
 void GWDrawBackgroundRendering(NSImage *rendering, NSRect monitor)
 {
 }
+NSColor *GWBackgroundColorFromRecord(NSDictionary *record)
+{
+  return nil;
+}
 
 #include "GWDesktopLayout.m"
 
