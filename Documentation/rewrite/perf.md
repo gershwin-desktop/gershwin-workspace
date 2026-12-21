@@ -298,6 +298,8 @@ cpu, new 233 / 110 (bytes_ms 233 against 236), wall ratio 0.99.
 
 ## 2026-12-21 - rewrite at c294f762, all scenarios
 
+**The live_resize row is superseded** by the section "rewrite at 8856985c, live_resize driven through the window manager" below (measured with the harness bug, see there).
+
 `Tools/ab/run perf --app both --runs 5`, median of 5 runs, scale 1.0.
 
 | scenario | old wall ms | old cpu ms | old rss MB | new wall ms | new cpu ms | new rss MB | wall ratio |
@@ -373,8 +375,66 @@ Notes:
   its xdotool steps do not make the viewer lay the 10k folder out again (the
   old app's 240 ms in the table above was measured the same way).  The
   in-process figures are the evidence for the resize fix; making the harness
-  drive a real window resize is still open.
+  drive a real window resize is still open (done in the 8856985c section below).
 - `scroll_10k` cpu fell by about 46 %; the remaining 740 ms is mostly drawing
   the icons and plates of the visible items and the decoration queue.
 - Remaining cost of a width change (about 3 ms per step in-process) is the
   grid placing 10 000 `NSValue`s (`GWIconGrid placesForStoredPlaces:`).
+
+## 2026-12-21 - rewrite at 8856985c, live_resize driven through the window manager
+
+Why the old `live_resize` numbers were invalid: the scenario sent
+`xdotool windowsize` to the window found by name and pid.  That is either the
+window manager's frame or the client (the manager copies name and pid to its
+frame and sets WM_STATE on both, so the earlier "pick the window with
+WM_STATE" fix still returned either one).  A resize of the frame alone reaches
+the application as nothing (about 20 to 40 ms cpu in both apps), and the old
+app's 240 ms was the same non-event.  Fixes in `Tools/ab`:
+
+- `Session.client_windows` now picks the window with WM_CLASS (only the
+  client has it); `Session.frame_window` finds the frame through the parent
+  of the client.
+- `live_resize` presses the mouse on the bottom right corner of the frame,
+  drags 110 px inward and back in 2 px steps (111 steps, 10 ms apart) and
+  releases, so the manager resizes the client as for a user.  It fails if the
+  frame did not get narrower by about 110 px or does not end at its start
+  width.
+- `AB_NEW_APP` selects another build for the `new` slot and
+  `AB_LARGE_MIN_FREE_MB` lowers the free-space guard of `copy_large` (the host
+  had 1.5 GB free; the scenario writes 512 MB and removes it).
+
+Build: clean worktree of 8856985c, built and installed to SYSTEM only; the
+harness ran that binary.  `Tools/ab/run perf`, 5 runs per app, median, scale
+1.0, default theme, 800x600.  The old app is the in-tree build of
+`Workspace/Workspace.app` (unchanged since 2026-12-20).
+
+| scenario | old wall ms | old cpu ms | old rss MB | new wall ms | new cpu ms | new rss MB | wall ratio |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| cold_start | 238 | 170 | 80 | 236 | 150 | 76 | 0.99 |
+| open_10k | 1830 | 1500 | 215 | 515 | 350 | 110 | 0.28 |
+| live_resize | 1391 | 1180 | 215 | 1199 | 890 | 110 | 0.86 |
+| scroll_10k | 2485 | 2240 | 216 | 1589 | 730 | 110 | 0.64 |
+| select_all_10k | 432 | 160 | 216 | 534 | 210 | 110 | 1.24 |
+| get_info_10k | 382 | 250 | 216 | 708 | 450 | 127 | 1.85 |
+| copy_1k | 1144 | 1270 | 223 | 334 | 190 | 127 | 0.29 |
+| copy_large | 285 | 170 | 223 | 233 | 110 | 128 | 0.82 |
+| close_10k | 546 | 210 | 225 | 399 | 50 | 127 | 0.73 |
+| search_10k | 1336 | 1310 | 268 | 362 | 180 | 143 | 0.27 |
+
+Notes:
+
+- live_resize wall is mostly the 1.2 s of pacing; compare cpu: new 890 ms
+  against old 1180 ms (run to run 840 to 950 and 1140 to 1470).  The
+  in-process layout cost after the icon view change is 353 ms of the 890 ms;
+  the rest is drawing at each step (the window shows icons while dragged).
+- Worse than old: `select_all_10k` (wall 534 against 432, all five new runs
+  533 to 536, so about 300 ms of fixed delay, cpu 210 against 160) and
+  `get_info_10k` (708 / 450 against 382 / 250, window at 207 ms as in old).
+  Both were 232 / 60 and 285 / 260 at c294f762, so something after that
+  commit costs a flat 300 ms after Alt+A (first guess: the selection change
+  now triggers a deferred inspector or menu validation timer of about 0.3 s,
+  and Get Info pays for it too).  Not investigated.
+- `scroll_10k`, `open_10k`, `copy_1k` and `search_10k` are well ahead of old
+  (cpu 3x, 4x, 7x, 7x lower).  Old's scroll and search varied widely (cpu 1.7
+  to 3.3 s and 0.9 to 1.4 s).
+
