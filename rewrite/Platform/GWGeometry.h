@@ -84,6 +84,12 @@ NSRect GWLegacyRectFromContentRect(NSRect content, CGFloat screenHeight, CGFloat
  * elements. */
 void GWBirthAnimationValues(NSRect source, NSRect target, long type, long values[9]);
 
+/* S-PLAT-310: the five values of the close animation message: the type
+ * (0 shrinks into target, 2 is a plain fade, which an empty target asks
+ * for) and the target rectangle in root pixels, zero for a fade.  The
+ * window manager reads them in this order. */
+void GWCloseAnimationValues(NSRect target, long values[5]);
+
 /* S-PLAT-402: whether the Dock should read the pointer every frame.  It
  * does while the pointer is within nearDistance of the bar, and also
  * further away while it moves faster than about 1000 pixels per second

@@ -17,3 +17,22 @@ BOOL GWViewerOpensSpatial(NSInteger storedShowToolbar, BOOL defaultSpatial);
  * windows start at the root and navigate, so the window's own folder, not
  * its starting point, is what counts. */
 BOOL GWViewerPathIsOnGoneMount(NSString *path, NSArray *mounts);
+
+/* A window that can be the target of a close animation (S-VIEW-338): the
+ * desktop or a folder window. */
+@protocol GWCloseTargetSource <NSObject>
+/* Visible and not minimized. */
+- (BOOL)closeTargetWindowIsShown;
+/* The items it lists, each with a path. */
+- (NSArray *)protocolItems;
+- (BOOL)itemIsVisible:(id)item;
+/* In screen coordinates. */
+- (NSRect)iconScreenRectOfItem:(id)item;
+@end
+
+/* S-VIEW-338: where a window closing on path shrinks to, in screen
+ * coordinates, or the empty rectangle (a plain fade) when no window shows
+ * its folder.  sources are the other windows in order of preference (the
+ * desktop first, then the folder windows front to back); the first shown
+ * one with the folder's icon in sight wins. */
+NSRect GWViewerCloseTarget(NSString *path, NSArray<id<GWCloseTargetSource>> *sources);

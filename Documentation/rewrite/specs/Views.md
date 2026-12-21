@@ -1126,18 +1126,31 @@ is persisted; everything else is shared.
   (the rule, the limit and the endings; the window wiring needs a window
   manager) and contract Viewers/t_Keyboard.m Q-C-0091 (a new window is key).
 - **S-VIEW-338** Close animation.  A closing window asks the window manager to
-  shrink it into its folder's icon in the visible, unminimized window that
-  shows it, with the rectangle in root coordinates (top-left origin, whole
-  pixels), or to fade when the icon is not visible.  The window and its
-  chrome stay alive and unchanged in size until the animation has finished.
-  Cards: Q-C-0038, Q-C-0039, Q-C-0099, Q-C-0135, Q-B-0123.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` and `t_Geometry.m` (the request and the root rectangle; the viewer part is missing).
+  shrink it into its folder's icon (the icon image, 48 by 48 at the standard
+  size) or to fade when no icon is visible.  The icon is the first one found
+  in: the desktop, then the folder windows front to back (the key one
+  first); only in a window that is visible and not minimized, and only an
+  icon in sight in it (not scrolled out of view).  The desktop is preferred
+  even when the window was opened from a folder window.  Its rectangle is in
+  root coordinates (top-left origin, whole pixels, rounded outward).  The
+  request is made while the window is still mapped and a moment before it is
+  ordered out, the same for the close button, the keyboard and Option plus
+  the close button (Option does not close other windows).  The window and its chrome stay alive and unchanged
+  in size until the animation has finished.  Cards: Q-C-0038, Q-C-0039,
+  Q-C-0099, Q-C-0135, Q-B-0123.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`
+  and `t_Geometry.m` (the message values), `rewrite/Tests/Workspace/t_CloseTarget.m`
+  (which icon is the target).
 - **S-VIEW-339** Birth animation.  A window that opens from an icon grows from
   a source rectangle at least 16 by 16 that belongs to that one open request
   only; an open that reuses a window drops it.  The animation property is
   written only when the window manager lists the protocol as supported, is
   on the server before the window maps, uses the platform long type, and
   the window is drawn synchronously once mapped.  The icon is the one the
-  user acted on, taken at the request, and the animation plays only after
+  user acted on, taken at the request (a double click or Open from the
+  keyboard or menu, on the desktop as in a spatial folder window; an open
+  from outside, such as the command line, or into a browsing window that
+  navigates in place has none), the icon image rectangle in root
+  coordinates, and the animation plays only after
   the open is committed (after questions), not when it fails or is
   cancelled.  Cards: Q-C-0133, Q-C-0134, Q-C-0142, Q-C-0148, Q-C-0149,
   Q-C-0150, Q-C-0157, Q-C-0158, Q-C-0103, Q-B-0043.  Test:

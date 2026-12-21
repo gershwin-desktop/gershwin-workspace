@@ -110,6 +110,19 @@ int main(void)
     PASS(sizeof(values[0]) == sizeof(long), "the values are longs, as Xlib reads 32-bit data");
     END_SET("birth animation property (S-PLAT-309)")
 
+    START_SET("close animation message (S-PLAT-310)")
+    {
+      long close[5];
+
+      GWCloseAnimationValues(NSMakeRect(936.4, 213.2, 48, 48), close);
+      PASS(close[0] == 0 && close[1] == 936 && close[2] == 213 && close[3] == 49 && close[4] == 49,
+           "the type comes first (0: shrink into the icon), then the rectangle in whole pixels");
+      GWCloseAnimationValues(NSZeroRect, close);
+      PASS(close[0] == 2 && close[1] == 0 && close[2] == 0 && close[3] == 0 && close[4] == 0,
+           "an empty target is type 2 (plain fade) with a zero rectangle");
+    }
+    END_SET("close animation message (S-PLAT-310)")
+
     START_SET("Dock pointer reading (S-PLAT-402)")
     {
       NSRect bar = NSMakeRect(0, 1000, 1920, 80);

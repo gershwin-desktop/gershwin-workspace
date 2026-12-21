@@ -984,11 +984,12 @@ static const long sourceApplication = 1;
 
 - (BOOL)requestCloseAnimationOfWindow:(GWWindowID)window to:(NSRect)target
 {
-  NSRect rounded = NSIsEmptyRect(target) ? NSZeroRect : GWRoundRectOutward(target);
-  long values[5] = { (long)window, (long)NSMinX(rounded), (long)NSMinY(rounded),
-                     (long)NSWidth(rounded), (long)NSHeight(rounded) };
+  /* The message is about the window it is sent for; the window manager
+   * reads the type first, then the rectangle (S-PLAT-310). */
+  long values[5];
   BOOL sent;
 
+  GWCloseAnimationValues(target, values);
   if (window == 0 || ![self supportsWindowAnimations]) {
     return NO;
   }

@@ -16,6 +16,7 @@
 #import "GWOperationsQuestion.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSidebar.h"
+#import "GWViewerEffects.h"
 #import "GWVolumePictures.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWPlatform.h>
@@ -570,7 +571,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
       continue;
     }
     if (item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path]) {
+      /* The window grows from the icon acted on, for this open only
+       * (S-VIEW-339). */
+      [GWViewerEffects armBirthFromScreenRect:[self screenRectOfPart:GWItemPartIcon forItem:item]];
       [_desktopOwner desktopOpenFolder:item.path];
+      [GWViewerEffects disarmBirth];
     }
     else if (![GWOpenWith openPath:item.path]) {
       committed = NO;
@@ -706,6 +711,16 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     return NSZeroRect;
   }
   return [[self window] convertRectToScreen:[_layout convertRect:local toView:nil]];
+}
+
+- (BOOL)closeTargetWindowIsShown
+{
+  return [[self window] isVisible];
+}
+
+- (NSRect)iconScreenRectOfItem:(GWItem *)item
+{
+  return [self screenRectOfPart:GWItemPartIcon forItem:item];
 }
 
 - (BOOL)itemIsVisible:(GWItem *)item

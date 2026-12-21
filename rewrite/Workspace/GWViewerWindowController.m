@@ -8,10 +8,12 @@
 #import "GWArrangeLogically.h" /* (T-037) */
 #import "GWColumnLayout.h"
 #import "GWCommandTable.h"
+#import "GWDesktopWindowController.h"
 #import "GWDiskImageOpen.h"
 #import "GWExtensionsManager.h"
 #import "GWFolderBackground.h"
 #import "GWIconLayout.h"
+#import "GWKeyHandover.h"
 #import "GWLauncher.h"
 #import "GWListLayout.h"
 #import "GWLookInsidePanel.h"
@@ -23,8 +25,8 @@
 #import "GWSearchController.h"
 #import "GWTopSeparator.h"
 #import "GWViewOptionsPanel.h"
-#import "GWKeyHandover.h"
 #import "GWViewerEffects.h"
+#import "GWViewerWindowRules.h"
 #import "GWWindowPlace.h"
 #import <GWPlatform/GWGeometry.h>
 #import <GWPlatform/GWIdleHeapTrim.h>
@@ -873,25 +875,28 @@ static BOOL GlobalFlag(NSString *key)
   }
 }
 
-/* The icon of this window's folder in a visible window showing its
- * parent, in screen coordinates; empty when there is none to shrink into
+/* The icon of this window's folder in a shown window that has it in sight,
+ * in screen coordinates; empty when there is none to shrink into
  * (S-VIEW-338). */
 - (NSRect)closeTarget
 {
+  /* The desktop's icon is preferred, then the folder windows front to back
+   * (the key one first), as the old application chose it. */
+  NSMutableArray *desktops = [NSMutableArray array];
+  NSMutableArray *viewers = [NSMutableArray array];
   for (NSWindow *window in [NSApp orderedWindows]) {
     id controller = [window delegate];
-    if (window == [self window] || ![window isVisible] || [window isMiniaturized] ||
-        ![controller isKindOfClass:[GWViewerWindowController class]]) {
+    if (window == [self window]) {
       continue;
     }
-    GWViewerWindowController *other = controller;
-    for (GWItem *item in [other protocolItems]) {
-      if ([item.path isEqualToString:_path] && [other itemIsVisible:item]) {
-        return [other screenRectOfPart:GWItemPartIcon forItem:item];
-      }
+    if ([controller isKindOfClass:[GWDesktopWindowController class]]) {
+      [desktops addObject:controller];
+    }
+    else if ([controller isKindOfClass:[GWViewerWindowController class]]) {
+      [viewers addObject:controller];
     }
   }
-  return NSZeroRect;
+  return GWViewerCloseTarget(_path, [desktops arrayByAddingObjectsFromArray:viewers]);
 }
 
 #pragma mark - View options panel
@@ -1163,6 +1168,16 @@ static BOOL GlobalFlag(NSString *key)
     return NSZeroRect;
   }
   return [[self window] convertRectToScreen:[document convertRect:local toView:nil]];
+}
+
+- (BOOL)closeTargetWindowIsShown
+{
+  return [[self window] isVisible] && ![[self window] isMiniaturized];
+}
+
+- (NSRect)iconScreenRectOfItem:(GWItem *)item
+{
+  return [self screenRectOfPart:GWItemPartIcon forItem:item];
 }
 
 - (BOOL)itemIsVisible:(GWItem *)item

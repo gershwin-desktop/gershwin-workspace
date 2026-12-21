@@ -23,3 +23,19 @@ BOOL GWViewerPathIsOnGoneMount(NSString *path, NSArray *mounts)
   }
   return NO;
 }
+
+NSRect GWViewerCloseTarget(NSString *path, NSArray<id<GWCloseTargetSource>> *sources)
+{
+  for (id<GWCloseTargetSource> source in sources) {
+    if (![source closeTargetWindowIsShown]) {
+      continue;
+    }
+    for (id item in [source protocolItems]) {
+      if ([[item path] isEqualToString:path] && [source itemIsVisible:item]) {
+        /* An icon without a rectangle is nothing to shrink into. */
+        return [source iconScreenRectOfItem:item];
+      }
+    }
+  }
+  return NSZeroRect;
+}

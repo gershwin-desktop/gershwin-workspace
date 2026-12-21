@@ -186,6 +186,17 @@ void GWBirthAnimationValues(NSRect source, NSRect target, long type, long values
   values[8] = type;
 }
 
+void GWCloseAnimationValues(NSRect target, long values[5])
+{
+  NSRect to = NSIsEmptyRect(target) ? NSZeroRect : GWRoundRectOutward(target);
+
+  values[0] = NSIsEmptyRect(target) ? 2 : 0;
+  values[1] = (long)to.origin.x;
+  values[2] = (long)to.origin.y;
+  values[3] = (long)to.size.width;
+  values[4] = (long)to.size.height;
+}
+
 static CGFloat distanceToRect(NSRect rect, NSPoint point)
 {
   CGFloat dx = MAX(MAX(NSMinX(rect) - point.x, 0), point.x - NSMaxX(rect));

@@ -282,10 +282,15 @@ int main(void)
     PASS([server requestCloseAnimationOfWindow:window to:NSMakeRect(5, 6, 7, 8)],
          "a close animation is requested");
     message = NextMessage();
-    PASS(message.message_type == A("_WINDOW_CLOSE_ANIMATION") &&
-             (Window)message.data.l[0] == window && message.data.l[1] == 5 &&
-             message.data.l[4] == 8,
-         "with the window and the target rectangle");
+    PASS(message.message_type == A("_WINDOW_CLOSE_ANIMATION") && message.window == window &&
+             message.data.l[0] == 0 && message.data.l[1] == 5 && message.data.l[2] == 6 &&
+             message.data.l[3] == 7 && message.data.l[4] == 8,
+         "about the window, with the type (shrink) and the target rectangle");
+    PASS([server requestCloseAnimationOfWindow:window to:NSZeroRect], "a fade is requested");
+    message = NextMessage();
+    PASS(message.message_type == A("_WINDOW_CLOSE_ANIMATION") && message.data.l[0] == 2 &&
+             message.data.l[3] == 0 && message.data.l[4] == 0,
+         "an empty target is the plain fade, type 2");
 
     PASS([server setIconGeometry:NSMakeRect(1, 2, 48, 48) forWindow:window] &&
              [[Longs(server, "_NET_WM_ICON_GEOMETRY", window) objectAtIndex:2] intValue] == 48,

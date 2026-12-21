@@ -1223,13 +1223,19 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   animation plays only after the open is committed and not before.  Cards:
   Q-C-0133, Q-C-0134, Q-C-0149, Q-C-0150, Q-C-0157, Q-C-0158, Q-C-0103.  Test: unit `rewrite/Tests/Platform/t_Geometry.m` and `rewrite/Tests/Platform/t_WindowServer.m`.
 - **S-PLAT-310** Close animation request.  A vendor client message
-  (`_WINDOW_CLOSE_ANIMATION`) carries the window and the target rectangle in
-  root coordinates (or zero for a plain fade).  It is sent while the window is
-  still mapped, on a connection of its own, and the connection is synchronised
-  before the window is unmapped.  The window stays alive, and may not change
-  size (as detaching a toolbar does), until the animation has finished; a
-  window that changes before it is ordered out loses its animation.  Cards:
-  Q-C-0038, Q-C-0039, Q-B-0253.  Test: unit `rewrite/Tests/Platform/t_WindowServer.m`.
+  (`_WINDOW_CLOSE_ANIMATION`, format 32) about the closing window (its
+  `window` field), sent to the root with SubstructureRedirect and
+  SubstructureNotify, carries five values: the type (0 shrinks into the
+  rectangle, 2 is a plain fade) and the target rectangle x, y, width, height
+  in root pixels (zero for a fade).  The type comes first; the window is the
+  message's own window field, not a value.  It is sent while the window is
+  still mapped, on a connection of its own, and the connection is
+  synchronised before the window is unmapped (the old application unmaps
+  within 10 ms).  The window may not change size (as detaching a toolbar
+  does) between the request and the unmap, or it loses its animation.  It
+  may be destroyed at once after the unmap: the window manager paints a
+  snapshot taken at the request.  Cards: Q-C-0038, Q-C-0039, Q-B-0253.
+  Test: unit `rewrite/Tests/Platform/t_WindowServer.m` and `t_Geometry.m`.
 - **S-PLAT-311** Open-item animation.  The icon grows and fades in a
   transparent overlay in the window that shows it, so it can never leave that
   window; its picture is fitted to its aspect ratio and never stretched.  No

@@ -10,8 +10,8 @@
 /* The names the Gershwin window manager reads and writes (S-PLAT-307). */
 static NSString *const SpatialPathProperty = @"_GW_SPATIAL_PATH";
 static NSString *const NavigationProperty = @"_GW_SPATIAL_NAVIGATE";
-/* Longer than the window manager's zoom, so the window outlives it. */
-static const NSTimeInterval CloseHold = 1.0;
+/* Longer than the window manager's 0.2 s zoom, so the window outlives it. */
+static const NSTimeInterval CloseHold = 0.5;
 
 static NSValue *ArmedBirth;
 static NSMutableSet *ClosingWindows;
