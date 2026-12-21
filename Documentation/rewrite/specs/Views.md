@@ -1369,6 +1369,25 @@ schedule file.
   validated by the field itself, as always.  Cards: Q-B-0040.  Test: unit
   `rewrite/Tests/Workspace/t_ModalEditMenu.m` (the rule; the menu hook needs
   a running application and is not tested).
+- **S-VIEW-365** Stationery pads open as copies.  A file whose Finder
+  information carries the stationery flag (a folder never does) is a
+  template: opening it, by double-click, Open, the keyboard or Open With,
+  opens a new copy and never the pad, so the pad is never changed.  The copy
+  is made beside the pad and named as Duplicate names a copy (S-OPS-103:
+  "Letter copy.txt", then "Letter copy 2.txt"); when the pad's folder
+  cannot be written to it goes to a private folder of the user's temporary
+  files, under the same name.  The copy has the pad's data, type, creator,
+  label and comment, and not the stationery flag, so it opens as any file;
+  the pad keeps all of its own.  A copy that cannot be made opens nothing
+  (and is logged), because opening the pad itself would edit the template.
+  Decisions (the cards give no place or name): the Duplicate name and the
+  pad's own folder, so the new document is where the user sees it.  The
+  table that maps classic creator codes to application names (Q-B-0241,
+  second half) is not part of this: the application is the one that opens
+  the file's type as usual, so no table is needed.  Cards: Q-B-0241,
+  Q-B-0057.  Test: unit `rewrite/Tests/Workspace/t_Stationery.m` (the copy,
+  its metadata, the naming, the read-only folder); the open hook needs a
+  running application and is not tested.
 
 Design-away notes (area 4).
 

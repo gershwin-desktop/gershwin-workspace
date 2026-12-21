@@ -8,6 +8,7 @@
 #import "GWItemCollectionController.h"
 #import "GWLauncher.h"
 #import "GWOperations.h"
+#import "GWStationery.h"
 #import <GWCore/GWCore.h>
 
 NSString *const GWAppForExtensionDidChangeNotification = @"GWAppForExtensionDidChangeNotification";
@@ -238,6 +239,14 @@ static BOOL IsDocument(NSString *path)
   if (!GWPathOpensContents(path)) {
     return NO;
   }
+  /* A stationery pad opens as a fresh copy, never itself (S-VIEW-365). */
+  NSString *target = GWStationeryOpenTarget(path);
+  if (target == nil) {
+    return NO;
+  }
+  if (![target isEqualToString:path]) {
+    return [self openPath:target];
+  }
   NSString *bound = [self boundApplicationOfPath:path];
   if (bound != nil) {
     return [GWLauncher openFile:path withApplication:bound];
@@ -262,7 +271,10 @@ static BOOL IsDocument(NSString *path)
     [self noteApplication:application];
   }
   for (NSString *path in paths) {
-    [GWLauncher openFile:path withApplication:application];
+    NSString *target = GWStationeryOpenTarget(path);
+    if (target != nil) {
+      [GWLauncher openFile:target withApplication:application];
+    }
   }
 }
 

@@ -505,3 +505,13 @@ t_TerminationSignal_OBJC_FILES += GWTerminationSignal.m
 # (S-VIEW-364) Which menu commands stay enabled in a modal dialog.
 t_ModalEditMenu_OBJC_FILES += GWModalEditMenu.m
 ../../Workspace/GWModalEditMenu.m_FILE_FLAGS += -fobjc-arc
+
+# (S-VIEW-365) Opening a stationery pad opens a copy.
+t_Stationery_OBJC_FILES += GWStationery.m
+../../Workspace/GWStationery.m_FILE_FLAGS += -fobjc-arc
+
+# GWOpenWith opens stationery pads through GWStationery (S-VIEW-365).
+t_InfoWindowSections_OBJC_FILES += GWStationery.m
+t_InfoSummary_OBJC_FILES += GWStationery.m
+t_InfoWindowFollow_OBJC_FILES += GWStationery.m
+t_InfoWindowOpen_OBJC_FILES += GWStationery.m
