@@ -75,6 +75,38 @@ int main(void)
   PASS(![[window firstResponder] isKindOfClass:[NSTextView class]], "no field is being edited");
   END_SET("S-INSP-002 S-INSP-004 the window's title and make, and nothing chosen")
 
+  START_SET("S-INSP-002 a folder's window does not change size when its count finishes")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  /* The window comes up with "Calculating..." in the Size row and the
+   * count fills it in a moment later.  A window that then grows has been
+   * resized right after it was mapped, which the window manager's
+   * compositor can show as a stretched copy of the old picture until the
+   * next click.  The size row has room for the finished text from the
+   * start. */
+  NSString *folder = [root stringByAppendingPathComponent:@"counted"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:folder
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:NULL];
+  [[NSMutableData dataWithLength:5000] writeToFile:[folder stringByAppendingPathComponent:@"inside"]
+                                        atomically:NO];
+  GWInspector *counting = [[[GWInspector alloc] init] autorelease];
+  [counting showInfoForPaths:@[ folder ]];
+  NSWindow *countWindow = [[counting infoWindows] objectAtIndex:0];
+  id countController = [countWindow windowController];
+  NSRect before = [countWindow frame];
+  NSDate *giveUp = [NSDate dateWithTimeIntervalSinceNow:10];
+  while ([countController valueForKey:@"_folderSize"] == nil && [giveUp timeIntervalSinceNow] > 0) {
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode
+                             beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  }
+  PASS([countController valueForKey:@"_folderSize"] != nil, "the count finished");
+  PASS(NSEqualRects(before, [countWindow frame]),
+       "the window has the size it had before the count, and the same place");
+  END_SET("S-INSP-002 a folder's window does not change size when its count finishes")
+
   START_SET("S-INSP-202 Return in the Name field goes through the rename checks")
   if (!StartApplicationServer()) {
     SKIP("no Xvfb could start")

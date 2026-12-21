@@ -278,6 +278,8 @@ NSString *GWBundleVersionAtPath(NSString *path)
   return nil;
 }
 
+NSString *const GWInfoSizePendingText = @"Calculating...";
+
 /* Kilobytes and up count in thousands and are rounded, not rounded up: a 12
  * byte file that takes one 4096 byte block is "4 KB". */
 NSString *GWInfoSizeText(unsigned long long bytes, BOOL brief)
@@ -685,7 +687,7 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     add(@"Used:", GWVolumeSizeText(_volumeUsed));
   }
   else if (_isFolder) {
-    add(@"Size:", sizeText ?: @"Calculating...");
+    add(@"Size:", sizeText ?: GWInfoSizePendingText);
   }
   else {
     add(@"Size:", GWSizeOnDiskText(_sizeOnDisk, _size));

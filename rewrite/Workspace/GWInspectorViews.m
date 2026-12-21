@@ -325,10 +325,13 @@ CGFloat GWInspectorAddRows(NSView *body, NSArray *rows, CGFloat y)
     [value setStringValue:text];
     /* A path keeps its ends, which say most; other long values wrap onto
      * a second line rather than lose their middle.  A folder's size is
-     * always given room for two lines, as it grows while it is counted. */
+     * always given room for two lines, as it grows while it is counted:
+     * the window must not change size when the count arrives, right after
+     * it was shown. */
     CGFloat height = RowHeight;
     NSUInteger lines = [[text componentsSeparatedByString:@"\n"] count];
-    BOOL roomy = [[row objectAtIndex:0] isEqualToString:@"Size:"] && [text hasSuffix:@" items"];
+    BOOL roomy = [[row objectAtIndex:0] isEqualToString:@"Size:"] &&
+                 ([text hasSuffix:@" items"] || [text isEqualToString:GWInfoSizePendingText]);
     if (roomy || (![text hasPrefix:@"/"] &&
                   [text sizeWithAttributes:@{ NSFontAttributeName : font }].width > width - 4)) {
       [[value cell] setLineBreakMode:NSLineBreakByWordWrapping];

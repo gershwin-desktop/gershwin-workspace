@@ -51,6 +51,8 @@ NSString *GWGroupedNumber(unsigned long long value);
 /* A size as the Info windows write it: thousands, rounded, "Zero bytes", "4 KB",
  * "1.5 MB".  brief drops the decimal from three digits on, as the header does. */
 NSString *GWInfoSizeText(unsigned long long bytes, BOOL brief);
+/* What a folder's Size row says until its count is done. */
+extern NSString *const GWInfoSizePendingText;
 /* "12 bytes", "1 byte". */
 NSString *GWInfoBytesText(unsigned long long bytes);
 /* "1.2 MB on disk (1234567 bytes)" (S-INSP-104). */
