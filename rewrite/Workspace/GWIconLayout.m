@@ -179,6 +179,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   CGFloat _platesWidth;
   NSDictionary *_textAttributes;
   NSMutableDictionary *_expected; /* name -> NSValue */
+  NSMutableSet *_promoted;        /* names whose stored place came from _expected */
   NSSize _visible;
   NSRect _band;
   NSPoint _pressPoint;
@@ -209,6 +210,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     _plates = [NSMutableDictionary dictionary];
     _imageSizes = [NSMutableDictionary dictionary];
     _expected = [NSMutableDictionary dictionary];
+    _promoted = [NSMutableSet set];
     _items = @[];
     [self registerForDraggedTypes:[GWItemCollectionController dropTypes]];
     /* An extension's badges come and go with work it does in the
@@ -445,11 +447,20 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   }
   [self updateGrid];
   NSMutableDictionary *stored = [_storedPlaces mutableCopy];
+  /* A place that was only expected for a name ends with the item that took it, so a file
+   * made later under that name is placed fresh (Q-A-0182); folder places stay. */
+  NSMutableSet *gone = [_promoted mutableCopy];
+  for (GWItem *item in _items) {
+    [gone removeObject:item.name];
+  }
+  [stored removeObjectsForKeys:[gone allObjects]];
+  [_promoted minusSet:gone];
   for (GWItem *item in _items) {
     NSValue *expected = [_expected objectForKey:item.name];
     if (expected != nil) {
       [stored setObject:expected forKey:item.name];
       [_expected removeObjectForKey:item.name];
+      [_promoted addObject:item.name];
     }
   }
   _storedPlaces = [stored copy];
