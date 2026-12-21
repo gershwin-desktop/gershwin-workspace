@@ -205,7 +205,7 @@ t_DesktopArea_OBJC_FILES += GWDesktopArea.m
 t_DockController_OBJC_FILES += Support/DockControllerShim.m Support/DockControllerStubs.m \
   GWDockStack.m GWDockTile.m GWDockLabel.m \
   GWDockAppControl.m GWDockAdoption.m \
-  GWDockWindowMatch.m GWInteractionRules.m \
+  GWDockWindowMatch.m GWDockLiveness.m GWInteractionRules.m \
   GWLinkArrow.m
 Support/DockControllerShim.m_FILE_FLAGS += -fobjc-arc
 Support/DockControllerStubs.m_FILE_FLAGS += -fobjc-arc
@@ -425,7 +425,7 @@ t_ThumbnailQuirksA4_OBJC_FILES += GWThumbnails.m
 t_DockLabel_OBJC_FILES += Support/DockControllerShim.m Support/DockControllerStubs.m \
   GWDockStack.m GWDockTile.m GWDockLabel.m \
   GWDockAppControl.m GWDockAdoption.m \
-  GWDockWindowMatch.m GWInteractionRules.m \
+  GWDockWindowMatch.m GWDockLiveness.m GWInteractionRules.m \
   GWLinkArrow.m
 
 # (Q-A-0182, Q-A-0211, Q-A-0244, Q-A-0245) The icon, list and column views
@@ -436,3 +436,8 @@ t_QuirkPinsA3_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
 # (Q-A-0285, Q-A-0287) The icon caches empty on a theme change and are bounded; the icon
 # view is built in as for t_ViewGaps, with ARC like the application.
 t_IconCacheTheme_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
+
+# (S-DOCK-023, S-DOCK-057, Q-B-0129, Q-B-0161, Q-B-0163, Q-B-0182) Liveness of a
+# launched application, built in as it is, with ARC like the application.
+t_DockLiveness_OBJC_FILES += GWDockLiveness.m GWDockWindowMatch.m
+../../Workspace/GWDockLiveness.m_FILE_FLAGS += -fobjc-arc

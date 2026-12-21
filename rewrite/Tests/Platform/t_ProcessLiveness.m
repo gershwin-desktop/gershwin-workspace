@@ -53,6 +53,18 @@ int main(void)
   }
   END_SET("Q-B-0048 a live child counts")
 
+  START_SET("Q-B-0161 processes are named for the name check")
+  {
+    NSDictionary *own = [GWProcessTree processNamesOfUser:(int)getuid()];
+    NSString *mine = [own objectForKey:@(getpid())];
+
+    PASS([mine length] > 0 && [mine length] <= 15,
+         "this process has a name of at most 15 characters");
+    PASS([[GWProcessTree processNamesOfUser:-1] count] >= [own count],
+         "all users' processes include the user's own");
+  }
+  END_SET("Q-B-0161 processes are named for the name check")
+
   [pool release];
   return 0;
 }

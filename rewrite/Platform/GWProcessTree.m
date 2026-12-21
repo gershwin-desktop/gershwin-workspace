@@ -76,6 +76,29 @@ static NSDictionary *readParents(void)
   return parents;
 }
 
+static NSDictionary *readNames(int uid)
+{
+  NSMutableDictionary *names = [NSMutableDictionary dictionary];
+  NSFileManager *files = [NSFileManager defaultManager];
+
+  for (NSString *entry in [files contentsOfDirectoryAtPath:@"/proc" error:NULL]) {
+    int pid = [entry intValue];
+    NSString *folder = [@"/proc" stringByAppendingPathComponent:entry];
+    NSString *name =
+        pid > 0 ? [NSString stringWithContentsOfFile:[folder stringByAppendingPathComponent:@"comm"]
+                                            encoding:NSISOLatin1StringEncoding
+                                               error:NULL]
+                : nil;
+
+    if ([name length] > 0 && (uid < 0 || [[[files attributesOfItemAtPath:folder error:NULL]
+                                             objectForKey:NSFileOwnerAccountID] intValue] == uid)) {
+      [names setObject:[name stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]]
+                forKey:@(pid)];
+    }
+  }
+  return names;
+}
+
 static BOOL isZombie(int pid)
 {
   NSArray *fields = statFields(pid);
@@ -85,10 +108,10 @@ static BOOL isZombie(int pid)
 /* Beyond this a growing table is a kernel that misreports its size. */
 static const size_t tableSizeLimit = 4 * 1024 * 1024;
 
-static NSDictionary *readParents(void)
+/* The process table as a malloc'd array of records, or NULL. */
+static void *readTable(size_t *used)
 {
-  NSMutableDictionary *parents = [NSMutableDictionary dictionary];
-  size_t size = 0, used, i;
+  size_t size = 0;
   void *buffer = NULL;
 #if defined(__OpenBSD__)
   /* OpenBSD takes the record size and count in the name itself. */
@@ -100,30 +123,40 @@ static NSDictionary *readParents(void)
 #endif
 
   if (sysctl(mib, mibLength, NULL, &size, NULL, 0) != 0) {
-    return parents;
+    return NULL;
   }
   for (;;) {
     size += size / 8 + 4096; /* the table grows between the two calls */
     if (size > tableSizeLimit) {
-      return parents;
+      free(buffer);
+      return NULL;
     }
     buffer = realloc(buffer, size);
     if (buffer == NULL) {
-      return parents;
+      return NULL;
     }
-    used = size;
+    *used = size;
 #if defined(__OpenBSD__)
     mib[5] = (int)(size / sizeof(struct kinfo_proc));
 #endif
-    if (sysctl(mib, mibLength, buffer, &used, NULL, 0) == 0) {
-      break;
+    if (sysctl(mib, mibLength, buffer, used, NULL, 0) == 0) {
+      return buffer;
     }
     if (errno != ENOMEM) {
       free(buffer);
-      return parents;
+      return NULL;
     }
   }
-  for (i = 0; i + sizeof(struct kinfo_proc) <= used; i += sizeof(struct kinfo_proc)) {
+}
+
+static NSDictionary *readParents(void)
+{
+  NSMutableDictionary *parents = [NSMutableDictionary dictionary];
+  size_t used = 0, i;
+  void *buffer = readTable(&used);
+
+  for (i = 0; buffer != NULL && i + sizeof(struct kinfo_proc) <= used;
+       i += sizeof(struct kinfo_proc)) {
     struct kinfo_proc *record = (struct kinfo_proc *)((char *)buffer + i);
 #if defined(__OpenBSD__)
     [parents setObject:@(record->p_ppid) forKey:@(record->p_pid)];
@@ -133,6 +166,35 @@ static NSDictionary *readParents(void)
   }
   free(buffer);
   return parents;
+}
+
+static NSDictionary *readNames(int uid)
+{
+  NSMutableDictionary *names = [NSMutableDictionary dictionary];
+  size_t used = 0, i;
+  void *buffer = readTable(&used);
+
+  for (i = 0; buffer != NULL && i + sizeof(struct kinfo_proc) <= used;
+       i += sizeof(struct kinfo_proc)) {
+    struct kinfo_proc *record = (struct kinfo_proc *)((char *)buffer + i);
+#if defined(__OpenBSD__)
+    if (uid < 0 || record->p_uid == (uid_t)uid) {
+      /* Latin-1 takes any bytes, so a name that is not UTF-8 is never nil. */
+      [names setObject:[NSString stringWithCString:record->p_comm
+                                          encoding:NSISOLatin1StringEncoding]
+                forKey:@(record->p_pid)];
+    }
+#else
+    if (uid < 0 || record->ki_uid == (uid_t)uid) {
+      /* Latin-1 takes any bytes, so a name that is not UTF-8 is never nil. */
+      [names setObject:[NSString stringWithCString:record->ki_comm
+                                          encoding:NSISOLatin1StringEncoding]
+                forKey:@(record->ki_pid)];
+    }
+#endif
+  }
+  free(buffer);
+  return names;
 }
 
 static BOOL isZombie(int pid)
@@ -157,6 +219,10 @@ static BOOL isZombie(int pid)
 }
 #else
 static NSDictionary *readParents(void)
+{
+  return @{};
+}
+static NSDictionary *readNames(int uid)
 {
   return @{};
 }
@@ -185,6 +251,11 @@ static BOOL isZombie(int pid)
    * ended and only waits to be reaped, so it runs nothing (Q-B-0048). */
   return (kill(pid, 0) == 0 || errno != ESRCH) && !isZombie(pid);
 #endif
+}
+
++ (NSDictionary *)processNamesOfUser:(int)uid
+{
+  return readNames(uid);
 }
 
 + (GWProcessTree *)currentTree

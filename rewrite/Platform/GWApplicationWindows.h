@@ -65,6 +65,9 @@ extern const NSUInteger GWScanAttemptLimit;
 /* Whether pid is a process that has not ended.  A zombie has ended: a
  * launcher whose parent never waits for it stays in the table as one. */
 + (BOOL)processIsRunning:(int)pid;
+/* pid -> process name (the kernel keeps 15 characters) of the processes
+ * of user uid; of every process when uid is negative. */
++ (NSDictionary *)processNamesOfUser:(int)uid;
 @end
 
 /* S-PLAT-506: one watch of one process.  The handler runs once, on the

@@ -8,6 +8,7 @@
 #import "GWDockAdoption.h"
 #import "GWDockAppControl.h"
 #import "GWDockLabel.h"
+#import "GWDockLiveness.h"
 #import "GWDockStack.h"
 #import "GWDockTile.h"
 #import "GWDockWindowMatch.h" /* (T-035) */
@@ -41,7 +42,6 @@ static const NSTimeInterval FrameInterval = 1.0 / 30;
 static const NSTimeInterval SlowReadInterval = 0.25;
 static const CGFloat NearDistance = 120;
 /* A launch that never reports stops bouncing (S-DOCK-023). */
-static const NSTimeInterval LaunchTimeout = 30;
 static const NSTimeInterval BouncePeriod = 0.9;
 static const CGFloat BounceHeight = 14;
 /* How often the processes of running tiles are checked as a fallback. */
@@ -247,6 +247,7 @@ static BOOL IsPlainFolder(NSString *path)
   BOOL _readSoon;
   NSTimeInterval _lastTick;
   NSTimeInterval _lastLiveness;
+  GWLivenessCache *_processTree;
   NSRect _inputRect;
 
   /* A press on a tile, until it is a click or a drag. */
@@ -692,14 +693,19 @@ static BOOL IsPlainFolder(NSString *path)
    * (S-DOCK-022). */
   if (tile.pid == 0 && pid > 0) {
     tile.pid = pid;
-    __weak GWDockWindowController *weakSelf = self;
-    tile.processWatch = [GWProcessWatch watchProcess:pid
-                                             handler:^(int ended) {
-                                               [weakSelf processEnded:ended];
-                                             }];
+    [self watchProcessOfTile:tile];
   }
   [tile handleLaunchEvent:GWLaunchEventDidLaunch];
   [self tilesChanged];
+}
+
+- (void)watchProcessOfTile:(GWDockTile *)tile
+{
+  __weak GWDockWindowController *weakSelf = self;
+  tile.processWatch = [GWProcessWatch watchProcess:tile.pid
+                                           handler:^(int ended) {
+                                             [weakSelf processEnded:ended];
+                                           }];
 }
 
 - (void)applicationDidLaunch:(NSNotification *)note
@@ -729,7 +735,63 @@ static BOOL IsPlainFolder(NSString *path)
 
 - (void)processEnded:(int)pid
 {
-  [self applicationEnded:[self tileWithPid:pid]];
+  GWDockTile *tile = [self tileWithPid:pid];
+  /* A launcher ends while the program it started runs (S-DOCK-023). */
+  if (tile.launchState == GWLaunchStateLaunching ? ![self launchIsAlive:tile]
+                                                 : ![self rediscoverProcessOfTile:tile]) {
+    [self applicationEnded:tile];
+  }
+}
+
+/* After a restart or a re-exec under sudo the process id changed, so an
+ * application whose recorded process is gone is found again by the window
+ * class of its bundle (S-PLAT-504). */
+- (BOOL)rediscoverProcessOfTile:(GWDockTile *)tile
+{
+  if (tile == nil || tile.path == nil || tile.launchState != GWLaunchStateRunning) {
+    return NO;
+  }
+  int pid = GWRediscoveredProcess(
+      tile.pid,
+      ^BOOL(int candidate) {
+        return [GWProcessTree processIsRunning:candidate];
+      },
+      [[GWWindowServer sharedServer] clientWindowsForTaskbar:YES],
+      GWWindowClassNamesOfBundle(tile.path));
+  if (pid > 0 && pid != tile.pid) {
+    tile.pid = pid;
+    [self watchProcessOfTile:tile];
+  }
+  return pid > 0;
+}
+
+/* The process table, read at most twice a second however many tiles ask
+ * (S-DOCK-023). */
+- (GWProcessTree *)processTree
+{
+  if (_processTree == nil) {
+    _processTree = [GWLivenessCache new];
+  }
+  return [_processTree valueAt:[NSDate timeIntervalSinceReferenceDate]
+                          load:^id {
+                            return [GWProcessTree currentTree];
+                          }];
+}
+
+/* A launch lives while it or a process it started runs; one that left no
+ * process is given a grace period, then looked for by name (S-DOCK-023). */
+- (BOOL)launchIsAlive:(GWDockTile *)tile
+{
+  NSTimeInterval age = -[tile.launchStarted timeIntervalSinceNow];
+  NSSet *started = tile.pid > 0 ? [[self processTree] processesStartedBy:tile.pid] : nil;
+  NSDictionary *names =
+      age >= GWLaunchGraceInterval ? [GWProcessTree processNamesOfUser:(int)getuid()] : nil;
+  return GWLaunchIsAlive(
+      started,
+      ^BOOL(int pid) {
+        return [GWProcessTree processIsRunning:pid];
+      },
+      age, tile.name, names);
 }
 
 /* Every way an application ends is handled once: the first one moves the
@@ -868,10 +930,9 @@ static BOOL IsPlainFolder(NSString *path)
       continue;
     }
     if (tile.launchState == GWLaunchStateRunning && tile.pid > 0 && ![GWProcessTree processIsRunning:tile.pid]) {
-      [self applicationEnded:tile];
+      [self processEnded:tile.pid];
     }
-    else if (tile.launchState == GWLaunchStateLaunching &&
-             -[tile.launchStarted timeIntervalSinceNow] > LaunchTimeout) {
+    else if (tile.launchState == GWLaunchStateLaunching && ![self launchIsAlive:tile]) {
       [self applicationEnded:tile];
     }
   }
@@ -910,16 +971,19 @@ static BOOL IsPlainFolder(NSString *path)
       return tile;
     }
     if (tree == nil) {
-      tree = [GWProcessTree currentTree];
+      tree = [self processTree];
     }
     current = [tree parentOfPid:current];
   }
   NSRunningApplication *running =
       [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
   NSString *path = [[running bundleURL] path];
-  NSString *name = [running localizedName];
-  if ([name length] == 0) {
-    name = [[path lastPathComponent] stringByDeletingPathExtension];
+  /* A sudo re-exec has no bundle: its process name labels the tile
+   * (S-DOCK-057). */
+  NSString *name = GWDockApplicationName([running localizedName], path, nil);
+  if (name == nil) {
+    name = GWDockApplicationName(nil, nil,
+                                 [[GWProcessTree processNamesOfUser:-1] objectForKey:@(pid)]);
   }
   return [name length] > 0 || path != nil ? [self applicationTileFor:name path:path] : nil;
 }

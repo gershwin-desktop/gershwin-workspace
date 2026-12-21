@@ -640,7 +640,7 @@ not a separate process.
   given a short grace period and then checked by the application's name.
   When the launch is dead an unpinned tile is removed and a pinned tile goes
   to idle.  Answers are cached for half a second.  Cards: Q-B-0161, Q-B-0048,
-  Q-B-0129, Q-B-0167.  Test: unit `rewrite/Tests/Platform/t_ProcessLiveness.m`.
+  Q-B-0129, Q-B-0167.  Test: unit `rewrite/Tests/Platform/t_ProcessLiveness.m` (zombies, children, process names) and `rewrite/Tests/Workspace/t_DockLiveness.m` (the grace-then-name decision, the half-second cache).
 - **S-DOCK-024** A process counts as launched by another when it is a direct
   child or a descendant through any number of intermediate processes, because
   wrapper scripts put windows two or more levels below the launched pid.
@@ -934,7 +934,7 @@ not a separate process.
   while menus or modal panels are open.  An application name that is empty
   falls back to the bundle name, and to the process name for a sudo re-exec
   with no bundle.  Progress from a client that died mid-operation is cleared.
-  Cards: Q-B-0180, Q-B-0181, Q-B-0182, Q-B-0183, Q-B-0185.  Test: unit `rewrite/Tests/Platform/t_DockIcon.m`.
+  Cards: Q-B-0180, Q-B-0181, Q-B-0182, Q-B-0183, Q-B-0185.  Test: unit `rewrite/Tests/Platform/t_DockIcon.m` and, for the name fallback, `rewrite/Tests/Workspace/t_DockLiveness.m`.
 - **S-DOCK-058** The same properties come over the session bus for legacy
   applications that speak the Unity launcher protocol: service and interface
   `com.canonical.Unity.LauncherEntry`, object path

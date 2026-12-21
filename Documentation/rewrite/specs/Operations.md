@@ -1289,7 +1289,7 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   restarts or runs again under another user's rights, a running X11
   application is found again by its window class once its recorded process is
   gone, since the process id changed; while it lives its windows and children
-  are its own.  Cards: Q-B-0150, Q-B-0239, Q-B-0163.  Test: unit `rewrite/Tests/Workspace/t_DockAdoption.m` (the matching and the Dock's start-up scan wiring; the restart-by-class-after-sudo part is not built).
+  are its own.  Cards: Q-B-0150, Q-B-0239, Q-B-0163.  Test: unit `rewrite/Tests/Workspace/t_DockAdoption.m` (the matching and the Dock's start-up scan wiring) and `rewrite/Tests/Workspace/t_DockLiveness.m` (the rediscovery by class once the recorded process is gone).
 - **S-PLAT-505** Scanning is bounded.  The scan for a launched application's
   windows backs off, doubling to a cap of ten seconds, and gives up after
   twenty attempts for an application that never shows a window.  Liveness is
