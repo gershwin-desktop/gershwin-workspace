@@ -134,7 +134,25 @@ static BOOL DirectoryIsWritable(NSString *path)
 
 + (NSString *)defaultsKeyForPath:(NSString *)path spatial:(BOOL)spatial
 {
-  return [(spatial ? @"spatial_viewer_at_" : @"viewer_at_") stringByAppendingString:path];
+  return [GWFolderViewState defaultsKeyForPath:path spatial:spatial uniqueNumber:0];
+}
+
++ (NSString *)defaultsKeyForPath:(NSString *)path
+                         spatial:(BOOL)spatial
+                    uniqueNumber:(NSUInteger)number
+{
+  NSString *key = [(spatial ? @"spatial_viewer_at_" : @"viewer_at_") stringByAppendingString:path];
+  /* The number comes last so the key still starts with the kind and the path. */
+  return number == 0 ? key : [key stringByAppendingFormat:@"#%lu", (unsigned long)number];
+}
+
++ (NSUInteger)uniqueNumberAvoiding:(NSArray *)used
+{
+  NSUInteger number = 0;
+  while ([used containsObject:@(number)]) {
+    number++;
+  }
+  return number;
 }
 
 /* The mount point of the volume holding path: the highest ancestor on the same device.  The
@@ -215,10 +233,19 @@ static NSString *FileSystemTypeOfPath(NSString *path)
                        spatial:(BOOL)spatial
                       defaults:(NSUserDefaults *)defaults
 {
+  return [self initWithFolder:path spatial:spatial uniqueNumber:0 defaults:defaults];
+}
+
+- (instancetype)initWithFolder:(NSString *)path
+                       spatial:(BOOL)spatial
+                  uniqueNumber:(NSUInteger)number
+                      defaults:(NSUserDefaults *)defaults
+{
   self = [super init];
   if (self == nil) {
     return nil;
   }
+  _uniqueNumber = number;
   _path = [[[path stringByStandardizingPath] stringByResolvingSymlinksInPath] copy];
   _spatial = spatial;
   _defaults = defaults ?: [NSUserDefaults standardUserDefaults];
@@ -244,7 +271,9 @@ static NSString *FileSystemTypeOfPath(NSString *path)
 - (void)readRemainder
 {
   NSDictionary *remainder =
-      [_defaults dictionaryForKey:[GWFolderViewState defaultsKeyForPath:_path spatial:_spatial]];
+      [_defaults dictionaryForKey:[GWFolderViewState defaultsKeyForPath:_path
+                                                                spatial:_spatial
+                                                           uniqueNumber:_uniqueNumber]];
   _remainder = remainder != nil ? [remainder mutableCopy] : [NSMutableDictionary dictionary];
   _hasStoredState = _recordsHadState || remainder != nil;
   _viewTypeFromRemainder = _viewType == nil && [_remainder objectForKey:@"viewtype"] != nil;
@@ -703,7 +732,9 @@ static NSString *FileSystemTypeOfPath(NSString *path)
     [_remainder removeObjectForKey:@"geometry"];
     [_remainder removeObjectForKey:@"frame"];
     [_defaults setObject:[_remainder copy]
-                  forKey:[GWFolderViewState defaultsKeyForPath:_path spatial:_spatial]];
+                  forKey:[GWFolderViewState defaultsKeyForPath:_path
+                                                       spatial:_spatial
+                                                  uniqueNumber:_uniqueNumber]];
     [_defaults synchronize];
     _remainderChanged = NO;
   }

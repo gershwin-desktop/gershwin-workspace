@@ -1093,7 +1093,7 @@ is persisted; everything else is shared.
 - **S-VIEW-333** The settings key of a viewer encodes the kind of window
   (browsing or spatial), the path, and a uniquing number for extra root
   windows; a legacy key shared by both kinds is read only as a fallback and
-  never written.  Cards: Q-C-0110.  Test: unit `rewrite/Tests/Core/t_FolderViewState.m` (kind and path; the uniquing number is not built).
+  never written.  Cards: Q-C-0110.  Test: unit `rewrite/Tests/Core/t_FolderViewState.m` (kind, path and uniquing number).  Built: the number is 0 for the first window of a folder, whose key is the plain one so stored settings keep working, and 1, 2, ... (the lowest not in use) appended as `#n` for an extra browsing window of a folder that another window already shows (the New Browser command); a window keeps its number when it navigates.  The old key's exact text for the number is not documented in the cards, so this form is a decision.
 - **S-VIEW-334** Background picture: stored as an alias record that Finder
   resolves by path (the older path records still written for old Workspace
   versions); the volume name is the mount point name, the name the oracle gives

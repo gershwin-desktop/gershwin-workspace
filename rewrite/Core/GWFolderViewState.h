@@ -28,6 +28,15 @@ extern NSString *const GWViewRecordList;   /* lsvp */
                        spatial:(BOOL)spatial
                       defaults:(NSUserDefaults *)defaults;
 
+/* The same for an extra browsing window of a folder another window already
+ * shows: the number (1, 2, ...) gives it settings of its own; 0 is the first
+ * window of the folder (S-VIEW-333). */
+- (instancetype)initWithFolder:(NSString *)path
+                       spatial:(BOOL)spatial
+                  uniqueNumber:(NSUInteger)number
+                      defaults:(NSUserDefaults *)defaults;
+@property (nonatomic, readonly) NSUInteger uniqueNumber;
+
 @property (nonatomic, readonly, copy) NSString *path;
 @property (nonatomic, readonly) BOOL spatial;
 
@@ -104,5 +113,13 @@ extern NSString *const GWViewRecordList;   /* lsvp */
 + (NSString *)cacheFileForVolumeAtMountPoint:(NSString *)mountPoint fileSystemType:(NSString *)type;
 /* The defaults key of a viewer of path (S-VIEW-333). */
 + (NSString *)defaultsKeyForPath:(NSString *)path spatial:(BOOL)spatial;
+/* The key of the window with a uniquing number; 0 gives the plain key, so the
+ * settings stored before extra windows had their own are still found. */
++ (NSString *)defaultsKeyForPath:(NSString *)path
+                         spatial:(BOOL)spatial
+                    uniqueNumber:(NSUInteger)number;
+/* The lowest number (from 0) that none of the open windows of a folder
+ * uses, given the NSNumbers of those windows. */
++ (NSUInteger)uniqueNumberAvoiding:(NSArray *)used;
 
 @end

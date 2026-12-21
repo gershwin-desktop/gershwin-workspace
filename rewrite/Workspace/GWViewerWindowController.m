@@ -584,7 +584,10 @@ static BOOL GlobalFlag(NSString *key)
     return;
   }
   [self saveState];
-  _state = [[GWFolderViewState alloc] initWithFolder:path spatial:NO defaults:nil];
+  _state = [[GWFolderViewState alloc] initWithFolder:path
+                                             spatial:NO
+                                        uniqueNumber:_state.uniqueNumber
+                                            defaults:nil];
   _frameChanged = _positionsChanged = _listChanged = NO;
   _searchText = nil;
   [[_toolbar searchField] setStringValue:@""];
@@ -807,6 +810,11 @@ static BOOL GlobalFlag(NSString *key)
   _sizedPaths = nil;
   [_folderSizes removeAllObjects];
   _listLayout.folderSizes = nil;
+}
+
+- (NSUInteger)uniqueNumber
+{
+  return _state.uniqueNumber;
 }
 
 @synthesize lastActivity = _lastActivity;

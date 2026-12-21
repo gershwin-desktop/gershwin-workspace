@@ -303,7 +303,20 @@ static void CreateStandardFolders(void)
 {
   NSString *standard = [path stringByStandardizingPath];
   if (newBrowser) {
-    return [self addViewerFor:standard spatial:NO state:nil frame:nil viewType:nil];
+    /* Another browsing window of a folder that one already shows gets
+     * settings of its own (S-VIEW-333). */
+    NSMutableArray *used = [NSMutableArray array];
+    for (GWViewerWindowController *viewer in _viewers) {
+      if (!viewer.spatial && [viewer.path isEqualToString:standard]) {
+        [used addObject:@(viewer.uniqueNumber)];
+      }
+    }
+    GWFolderViewState *own =
+        [[GWFolderViewState alloc] initWithFolder:standard
+                                          spatial:NO
+                                     uniqueNumber:[GWFolderViewState uniqueNumberAvoiding:used]
+                                         defaults:nil];
+    return [self addViewerFor:standard spatial:NO state:own frame:nil viewType:nil];
   }
   /* The stored flag picks the kind; a window is reused only when it is of
    * that kind (S-VIEW-302, S-VIEW-303). */

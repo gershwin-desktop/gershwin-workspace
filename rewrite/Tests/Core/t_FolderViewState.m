@@ -33,6 +33,47 @@ int main(void)
          "and both carry the path")
     PASS(![keyBrowsing isEqual:[GWFolderViewState defaultsKeyForPath:@"/tmp/j" spatial:NO]],
          "another folder has another key")
+    PASS_EQUAL([GWFolderViewState defaultsKeyForPath:@"/" spatial:NO uniqueNumber:0],
+               [GWFolderViewState defaultsKeyForPath:@"/" spatial:NO],
+               "the first window of a folder keeps the key it always had, so stored settings stay")
+    NSString *extra1 = [GWFolderViewState defaultsKeyForPath:@"/" spatial:NO uniqueNumber:1];
+    NSString *extra2 = [GWFolderViewState defaultsKeyForPath:@"/" spatial:NO uniqueNumber:2];
+    PASS(![extra1 isEqual:extra2] && ![extra1 isEqual:[GWFolderViewState defaultsKeyForPath:@"/"
+                                                                                    spatial:NO]],
+         "an extra window of the same folder has a key of its own, one per number")
+    PASS([extra1 hasPrefix:[GWFolderViewState defaultsKeyForPath:@"/" spatial:NO]],
+         "which still starts with the plain key, so it names the kind and the path")
+    PASS([GWFolderViewState uniqueNumberAvoiding:@[]] == 0, "no window yet: the first gets 0")
+    PASS([GWFolderViewState uniqueNumberAvoiding:@[ @0 ]] == 1, "one open: the next gets 1")
+    NSArray *busy = @[ @0, @1, @3 ];
+    PASS([GWFolderViewState uniqueNumberAvoiding:busy] == 2,
+         "the lowest number not in use is taken again once its window is closed")
+    NSUserDefaults *uniqueDefaults = defaults;
+    NSString *uniqueFolder = [MakeTempFolder() stringByAppendingPathComponent:@"u"];
+    [fm createDirectoryAtPath:uniqueFolder
+        withIntermediateDirectories:YES
+                         attributes:nil
+                              error:NULL];
+    GWFolderViewState *first =
+        [[[GWFolderViewState alloc] initWithFolder:uniqueFolder
+                                           spatial:NO
+                                      uniqueNumber:0
+                                          defaults:uniqueDefaults] autorelease];
+    GWFolderViewState *second =
+        [[[GWFolderViewState alloc] initWithFolder:uniqueFolder
+                                           spatial:NO
+                                      uniqueNumber:1
+                                          defaults:uniqueDefaults] autorelease];
+    PASS(first.uniqueNumber == 0 && second.uniqueNumber == 1, "a state knows its number")
+    first.viewType = @"list";
+    [first saveWithBarSnapshot:nil];
+    GWFolderViewState *again =
+        [[[GWFolderViewState alloc] initWithFolder:uniqueFolder
+                                           spatial:NO
+                                      uniqueNumber:1
+                                          defaults:uniqueDefaults] autorelease];
+    PASS(![again.viewType isEqual:@"list"],
+         "what the first window stored is not read by the extra one")
     END_SET("S-VIEW-333 the settings key encodes the kind of window and the path")
 
     START_SET("reading never writes")

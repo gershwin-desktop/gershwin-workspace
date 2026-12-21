@@ -34,6 +34,8 @@ extern NSString *const GWViewTypeFlow;
 @property (nonatomic, weak) id<GWViewerOwner> viewerOwner;
 @property (nonatomic, readonly, copy) NSString *path;
 @property (nonatomic, readonly) BOOL spatial;
+/* The uniquing number of the window's settings (S-VIEW-333); 0 for the first window of a folder. */
+@property (nonatomic, readonly) NSUInteger uniqueNumber;
 @property (nonatomic, readonly, copy) NSString *viewType;
 @property (nonatomic, readonly, strong) GWItemCollectionController *collection;
 /* When something last changed on screen; the idle check waits for quiet. */
