@@ -328,6 +328,15 @@ int main(void)
   [browser reloadItems];
   PASS([[browser columnDescriptions] count] == 1, "unless the preview is switched off");
   GWStubSelectedItems = nil;
+  [browser reloadItems];
+  NSArray *columnItems = [browser displayedItems];
+  PASS([columnItems count] > 1 &&
+           [browser itemInDirection:GWDirectionRight from:nil] == [columnItems firstObject] &&
+           [browser itemInDirection:GWDirectionDown from:nil] == [columnItems firstObject] &&
+           [browser itemInDirection:GWDirectionUp from:nil] == [columnItems lastObject] &&
+           [browser itemInDirection:GWDirectionLeft from:nil] == nil,
+       "S-CORE-066: with nothing selected Right and Down start at the top, Up at the end");
+  PASS([browser escapeKeepsSelection], "S-VIEW-216 Escape leaves the selection of a column view");
   END_SET("S-VIEW-214 a selected folder gets its own column, a file its preview")
 
   START_SET("S-LOOK-202 the preview column shows the content picture of a text, the icon otherwise")
@@ -398,6 +407,38 @@ int main(void)
   PASS([list needsDisplay] && [strip needsDisplay],
        "both are drawn again when an extension says its badges changed (S-EXT-027)");
   END_SET("S-EXT-026 the list and column views draw an extension's badges over each icon")
+
+  START_SET("S-CORE-067 Left and Right in a list open, close and move between rows")
+  NSString *sub = [root stringByAppendingPathComponent:@"sub"];
+  [files createDirectoryAtPath:sub withIntermediateDirectories:YES attributes:nil error:NULL];
+  [[NSMutableData dataWithLength:1] writeToFile:[sub stringByAppendingPathComponent:@"inner.txt"]
+                                     atomically:NO];
+  GWItem *folder = [GWItem itemAtPath:sub];
+  list = ListOf(@[ folder, plain ]);
+  [list reloadItems];
+  PASS([list disclosureTargetForKey:GWDirectionRight onItem:plain plain:YES] == nil,
+       "Right on a file does nothing");
+  PASS([list disclosureTargetForKey:GWDirectionRight onItem:folder plain:YES] == nil &&
+           [[list displayedItems] count] == 3,
+       "Right on a closed folder opens it and keeps the selection on it");
+  NSArray *shownRows = [list displayedItems];
+  folder = [shownRows objectAtIndex:[[shownRows valueForKey:@"name"] indexOfObject:@"sub"]];
+  GWItem *inner =
+      [shownRows objectAtIndex:[[shownRows valueForKey:@"name"] indexOfObject:@"inner.txt"]];
+  PASS([[list disclosureTargetForKey:GWDirectionRight onItem:folder
+                               plain:YES].path isEqual:inner.path],
+       "Right on an open folder moves to its first row");
+  PASS([list disclosureTargetForKey:GWDirectionRight onItem:folder plain:NO] == nil,
+       "but with Shift or Option it leaves the selection on the folder");
+  PASS([[list disclosureTargetForKey:GWDirectionLeft onItem:inner
+                               plain:YES].path isEqual:folder.path],
+       "Left on a row moves to its folder");
+  PASS([list disclosureTargetForKey:GWDirectionLeft onItem:folder plain:YES] == nil &&
+           [[list displayedItems] count] == 2,
+       "Left on an open folder closes it");
+  PASS([list disclosureTargetForKey:GWDirectionLeft onItem:plain plain:YES] == nil,
+       "Left on a top level file does nothing");
+  END_SET("S-CORE-067 Left and Right in a list open, close and move between rows")
 
   [files removeItemAtPath:root error:NULL];
   [pool release];

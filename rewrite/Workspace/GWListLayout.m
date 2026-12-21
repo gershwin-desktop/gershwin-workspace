@@ -564,6 +564,43 @@ static void DrawCellText(NSString *text, NSRect rect, BOOL right, NSDictionary *
   [self reloadItems];
 }
 
+- (GWItem *)disclosureTargetForKey:(GWDirection)direction onItem:(GWItem *)item plain:(BOOL)plain
+{
+  NSNumber *index = item != nil ? [_rowIndex objectForKey:item.identity] : nil;
+  if (index == nil) {
+    return nil;
+  }
+  NSInteger row = [index integerValue];
+  NSInteger level = [self levelOfItem:item];
+  BOOL open = [self canExpand:item] && [_expanded containsObject:item.path];
+  if (direction == GWDirectionRight) {
+    if (![self canExpand:item]) {
+      return nil;
+    }
+    if (!open) {
+      [self toggleFolder:item.path recursive:NO];
+      return nil;
+    }
+    if (!plain) {
+      return nil;
+    }
+    GWItem *child =
+        row + 1 < (NSInteger)[_rows count] ? [_rows objectAtIndex:(NSUInteger)row + 1] : nil;
+    return child != nil && [self levelOfItem:child] > level ? child : nil;
+  }
+  if (open) {
+    [self toggleFolder:item.path recursive:NO];
+    return nil;
+  }
+  for (NSInteger up = row - 1; level > 0 && up >= 0; up--) {
+    GWItem *candidate = [_rows objectAtIndex:(NSUInteger)up];
+    if ([self levelOfItem:candidate] < level) {
+      return candidate;
+    }
+  }
+  return nil;
+}
+
 - (void)collapseAll
 {
   for (NSString *path in [_expanded allObjects]) {

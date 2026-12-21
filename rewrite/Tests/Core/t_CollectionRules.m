@@ -39,6 +39,11 @@ int main(void)
     [t reset];
     PASS([t indexAfterTyping:@"z" atTime:30 inNames:names] == 3, "nothing follows: the last name")
     [t reset];
+    PASS(![t isTypingAtTime:40], "no run is open after a reset")
+    [t indexAfterTyping:@"g" atTime:50 inNames:names];
+    PASS([t isTypingAtTime:50.5], "a run is open after a letter, so a space is text")
+    PASS(![t isTypingAtTime:52], "and closed after the timeout")
+    [t reset];
     PASS([t indexAfterTyping:@" " atTime:40 inNames:names] == NSNotFound,
          "a leading space is no text")
     PASS([t indexAfterTyping:@"\r" atTime:41 inNames:names] == NSNotFound, "nor is a control key")

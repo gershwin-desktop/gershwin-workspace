@@ -1693,7 +1693,21 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)openSelection:(id)sender
 {
-  [self collectionOpenItems:[_collection selectedItems]];
+  /* Open puts a folder in a window of its own; a double click and
+   * Command-Down go into it in place (S-CORE-070). */
+  NSMutableArray *others = [NSMutableArray array];
+  for (GWItem *item in GWItemsOpeningAliases([_collection selectedItems])) {
+    if (!_spatial && item.kind == GWItemKindFolder && ![GWOperations isPackage:item.path] &&
+        !GWHasPackageLayout(item.path)) {
+      [_viewerOwner viewer:self openFolder:item.path];
+    }
+    else {
+      [others addObject:item];
+    }
+  }
+  if ([others count] > 0) {
+    [self collectionOpenItems:others];
+  }
 }
 
 - (void)openAsFolder:(id)sender

@@ -807,7 +807,9 @@ global, not per folder (E30).
   goes up a column, and typing selects by name in the column that holds the
   keyboard.  A window that has just opened and has not been clicked gives
   the keyboard to its items.  Cards: Q-C-0091, Q-C-0131.  Test:
-  Viewers/t_Keyboard.m.
+  Viewers/t_Keyboard.m.  With nothing selected Right selects the first item
+  and Left does nothing; Escape leaves the selection alone (S-CORE-066,
+  S-CORE-099).  Test: Keys/t_KeyRules.m.
 - **S-VIEW-217** Typing in a folder window selects items in its item view
   whichever part (sidebar, toolbar, path bar) has focus, except Command and
   Control shortcuts, which stay with the window.  Cards: Q-C-0131.  Test:

@@ -495,13 +495,21 @@ Cards: Q-A-0193.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`.
 **S-CORE-066** With nothing selected the first arrow key selects the top-left item
 in an icon view, whichever arrow it is; in a list or column the Down arrow selects
 the first row and the Up arrow the last.  At the edge a plain arrow key collapses a
-multiple selection onto the cursor item and otherwise does nothing.
-Cards: Q-A-0191, Q-A-0193.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
+multiple selection onto the cursor item and otherwise does nothing.  A column view
+with nothing selected starts the same way, but Right also selects the first item and
+Left does nothing.  In a list or column view Option with Up selects the first row
+and Option with Down the last (Shift too); in an icon view Option changes nothing.
+Measured on the old application.
+Cards: Q-A-0191, Q-A-0193.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`, `t_ListColumnLayout.m`; contract `Keys/t_KeyRules.m`.
 
 **S-CORE-067** Shift plus an arrow extends the selection.  In an icon view it adds
 the item moved to; in a list it moves the end of a range anchored at the anchor
-item, so moving back gives rows up again.
-Cards: Q-A-0191.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
+item, so moving back gives rows up again.  In a list Left and Right open and close
+folders whatever the modifiers: Right on a closed folder opens it and keeps the
+selection on it, Left on an open one closes it.  A plain Right on an open folder
+selects its first row and a plain Left on a row selects its folder; with Shift or
+Option the selection stays.  Left and Right on a file do nothing.
+Cards: Q-A-0191.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`, `t_ListColumnLayout.m`; contract `Keys/t_KeyRules.m`.
 
 **S-CORE-068** Tab selects the next item and Shift-Tab the previous one in name
 order (the order views sort by name in), stopping at the ends.  Tab never leaves the
@@ -514,7 +522,10 @@ the selection.  They also end a name edit in progress first.
 Cards: Q-A-0225.  Test: Misc/t_Navigation.m (selection stays, view scrolls).
 
 **S-CORE-070** Return (and Enter) on exactly one selected item with no modifiers
-starts renaming it.  Opening is Command-O or Command-Down.
+starts renaming it (Shift-Return and Option-Return do nothing).  Command-Down opens
+the selection like a double click, so a folder opens in place in a browsing window.
+Command-O (File > Open), and Command-Shift-Down, put a folder in a window of its
+own; files open the same way in all of them.
 Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_ItemCollection.m`.
 
 **S-CORE-071** Select All is Command-A and works from the keyboard even when the
@@ -533,7 +544,8 @@ matching item and only it).
 **S-CORE-073** When no name starts with the typed prefix, the item that would
 follow the typed text in name order is selected, or the last item if none follows.
 A space typed as the first character of a run is not text (it is left to Look
-Inside).
+Inside); a space inside a run (within the timeout) is text, so "n" then Space selects
+"n n.txt".
 Cards: Q-A-0192.  Test: unit `rewrite/Tests/Core/t_CollectionRules.m`.
 
 **S-CORE-074** Typing reaches the item view of a folder window whichever part has
@@ -565,7 +577,7 @@ hidden), in which case all of it.
 Cards: Q-A-0198, Q-A-0203.  Test: unit `rewrite/Tests/Workspace/t_RenameStart.m`.
 
 **S-CORE-078** Return, Enter and Tab commit the new name and leave the item selected
-(Tab does not move on).  Escape cancels and keeps the old name.  Clicking elsewhere
+(Tab does not move on; the next Tab steps on from that item).  Escape cancels and keeps the old name.  Clicking elsewhere
 or moving the focus commits.  Switching to another window or application keeps the
 text typed.
 Cards: Q-A-0198.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m` (Escape, end of editing, click elsewhere; the Return key itself needs a window).
@@ -751,7 +763,8 @@ Cards: Q-A-0154.  Test: Smoke/t_WTPSmoke.m (dimmed after Cut).
 
 **S-CORE-099** Escape in an item view first ends a pending Cut (items undim, nothing
 is deselected); with no pending Cut it deselects everything and forgets the typed
-prefix.  While a rename is open, Escape cancels the rename instead.
+prefix.  A column view keeps its selection on Escape.  While a rename is open,
+Escape cancels the rename instead.
 Cards: Q-A-0154.  Test: unit `rewrite/Tests/Workspace/t_RenameSession.m`; also Smoke/t_WTPSmoke.m (Escape undims).
 
 **S-CORE-100** Starting a Paste of cut items clears the dimming.  Decided: items

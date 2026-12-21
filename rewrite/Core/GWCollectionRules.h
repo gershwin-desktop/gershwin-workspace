@@ -18,6 +18,9 @@
 - (NSUInteger)indexAfterTyping:(NSString *)characters
                         atTime:(NSTimeInterval)time
                        inNames:(NSArray *)names;
+/* YES while a typed run is open at time: a space then is text, not Look
+ * Inside (S-CORE-073). */
+- (BOOL)isTypingAtTime:(NSTimeInterval)time;
 - (void)reset;
 @end
 

@@ -28,6 +28,11 @@
   [_typed setString:@""];
 }
 
+- (BOOL)isTypingAtTime:(NSTimeInterval)time
+{
+  return [_typed length] > 0 && time - _last <= _timeout;
+}
+
 - (NSUInteger)indexAfterTyping:(NSString *)characters
                         atTime:(NSTimeInterval)time
                        inNames:(NSArray *)names

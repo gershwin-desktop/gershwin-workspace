@@ -520,8 +520,10 @@ static NSUInteger ModifierMask(NSString *list)
    * window may not be key yet under a window manager that is still
    * moving focus, so do not rely on NSApp's key window. */
   if ((flags & NSCommandKeyMask) != 0) {
-    if (![window performKeyEquivalent:event]) {
-      [[NSApp mainMenu] performKeyEquivalent:event];
+    if (![window performKeyEquivalent:event] && ![[NSApp mainMenu] performKeyEquivalent:event]) {
+      /* What no menu item takes goes to the key view, as the toolkit does
+       * (Command-Down opens the selection). */
+      [[window firstResponder] keyDown:event];
     }
     return;
   }

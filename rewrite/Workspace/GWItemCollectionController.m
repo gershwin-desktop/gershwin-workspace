@@ -339,9 +339,20 @@ static __weak GWItemCollectionController *RenamingCollection;
   return [[self selectedItems] lastObject];
 }
 
-- (void)moveInDirection:(GWDirection)direction extend:(BOOL)extend
+- (void)moveInDirection:(GWDirection)direction extend:(BOOL)extend plain:(BOOL)plain
 {
   GWItem *from = [self cursorItem];
+  /* A list's Left and Right open and close folders, whatever the modifiers
+   * (S-CORE-067). */
+  if ((direction == GWDirectionLeft || direction == GWDirectionRight) && from != nil &&
+      [_layout respondsToSelector:@selector(disclosureTargetForKey:onItem:plain:)]) {
+    GWItem *step = [_layout disclosureTargetForKey:direction onItem:from plain:plain];
+    if (step != nil) {
+      [_selection selectOnly:step.identity];
+      [_layout scrollItemToVisible:step];
+    }
+    return;
+  }
   GWItem *target = [_layout itemInDirection:direction from:from];
   if (target == nil) {
     /* At the edge a plain arrow collapses a multiple selection (S-CORE-066). */
@@ -430,12 +441,27 @@ static __weak GWItemCollectionController *RenamingCollection;
     [self endRename:NO];
     return YES;
   }
+  /* Command-Down opens the selection like a double click; with Shift it is
+   * Open, which puts a folder in a window of its own (S-CORE-070). */
+  if ((modifiers & NSCommandKeyMask) != 0 && (modifiers & NSControlKeyMask) == 0 &&
+      _renamed == nil && [characters length] > 0 &&
+      [characters characterAtIndex:0] == NSDownArrowFunctionKey) {
+    if ((modifiers & NSShiftKeyMask) != 0) {
+      [NSApp sendAction:@selector(openSelection:) to:nil from:self];
+    }
+    else if ([[self selectedItems] count] > 0) {
+      id<GWCollectionOwner> owner = _owner;
+      [owner collectionOpenItems:[self selectedItems]];
+    }
+    return YES;
+  }
   if ((modifiers & (NSCommandKeyMask | NSControlKeyMask)) != 0 || [characters length] == 0 ||
       _renamed != nil) {
     return NO;
   }
   unichar key = [characters characterAtIndex:0];
   BOOL shift = (modifiers & NSShiftKeyMask) != 0;
+  BOOL plain = (modifiers & (NSShiftKeyMask | NSAlternateKeyMask)) == 0;
   switch (key) {
     case ' ':
       /* (T-035) Option-Space goes straight to full screen; Space with any
@@ -447,6 +473,10 @@ static __weak GWItemCollectionController *RenamingCollection;
       if (shift) {
         return NO;
       }
+      /* Inside a typed run a space is part of the name (S-CORE-073). */
+      if ([_typeSelect isTypingAtTime:[NSDate timeIntervalSinceReferenceDate]]) {
+        break;
+      }
       /* Space toggles Look Inside, from any window (S-LOOK-001). */
       [NSApp sendAction:NSSelectorFromString(@"lookInside:") to:nil from:self];
       return YES;
@@ -455,14 +485,18 @@ static __weak GWItemCollectionController *RenamingCollection;
       if ([[[GWCutSet sharedCutSet] paths] count] > 0) {
         [[GWCutSet sharedCutSet] clear];
       }
-      else {
+      else if (![_layout respondsToSelector:@selector(escapeKeepsSelection)] ||
+               ![_layout escapeKeepsSelection]) {
         [_selection clear];
         [_typeSelect reset];
       }
       return YES;
     case '\r':
     case 0x03:
-      if ([[self selectedItems] count] == 1) {
+      /* Only a bare Return renames; with Shift, Option or Control it does
+       * nothing (S-CORE-070). */
+      if ((modifiers & (NSShiftKeyMask | NSAlternateKeyMask)) == 0 &&
+          [[self selectedItems] count] == 1) {
         [self beginRenameOfItem:[[self selectedItems] firstObject]];
       }
       return YES;
@@ -473,16 +507,27 @@ static __weak GWItemCollectionController *RenamingCollection;
       [self stepInNameOrder:-1];
       return YES;
     case NSLeftArrowFunctionKey:
-      [self moveInDirection:GWDirectionLeft extend:shift];
+      [self moveInDirection:GWDirectionLeft extend:shift plain:plain];
       return YES;
     case NSRightArrowFunctionKey:
-      [self moveInDirection:GWDirectionRight extend:shift];
+      [self moveInDirection:GWDirectionRight extend:shift plain:plain];
       return YES;
     case NSUpArrowFunctionKey:
-      [self moveInDirection:GWDirectionUp extend:shift];
-      return YES;
     case NSDownArrowFunctionKey:
-      [self moveInDirection:GWDirectionDown extend:shift];
+      /* Option jumps to the first or last row of a list or column
+       * (S-CORE-066); icons ignore it. */
+      if ((modifiers & NSAlternateKeyMask) != 0 && [_layout extendsRanges]) {
+        NSArray *rows = [_layout displayedItems];
+        GWItem *end = key == NSUpArrowFunctionKey ? [rows firstObject] : [rows lastObject];
+        if (end != nil) {
+          [_selection selectOnly:end.identity];
+          [_layout scrollItemToVisible:end];
+        }
+        return YES;
+      }
+      [self moveInDirection:key == NSUpArrowFunctionKey ? GWDirectionUp : GWDirectionDown
+                     extend:shift
+                      plain:plain];
       return YES;
     case NSPageUpFunctionKey:
     case NSPageDownFunctionKey:
@@ -561,6 +606,9 @@ static __weak GWItemCollectionController *RenamingCollection;
   [_editor setDelegate:self];
   [_editor setFont:[NSFont systemFontOfSize:12]];
   [document addSubview:_editor];
+  /* Tab ends the edit like Return and the focus goes back to the items, so
+   * the next Tab steps on from the renamed one (S-CORE-078). */
+  [_editor setNextKeyView:document];
   [[document window] makeFirstResponder:_editor];
   /* The base name without its extension is selected, except for folders
    * and names whose extension is hidden (S-CORE-077). */

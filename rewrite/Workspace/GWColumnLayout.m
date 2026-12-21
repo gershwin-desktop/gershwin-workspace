@@ -280,14 +280,24 @@ static const CGFloat ListIconSize = 16;
 - (GWItem *)itemInDirection:(GWDirection)direction from:(GWItem *)item
 {
   NSArray *items = [self displayedItems];
+  if (item == nil) {
+    /* With nothing selected Up starts at the end, Right and Down at the
+     * top and Left does nothing (S-CORE-066). */
+    if (direction == GWDirectionLeft) {
+      return nil;
+    }
+    return direction == GWDirectionUp ? [items lastObject] : [items firstObject];
+  }
   if (direction == GWDirectionLeft || direction == GWDirectionRight) {
     return nil;
   }
-  if (item == nil) {
-    return [items firstObject];
-  }
   NSInteger row = (NSInteger)[items indexOfObject:item] + (direction == GWDirectionDown ? 1 : -1);
   return row >= 0 && row < (NSInteger)[items count] ? [items objectAtIndex:(NSUInteger)row] : nil;
+}
+
+- (BOOL)escapeKeepsSelection
+{
+  return YES;
 }
 
 - (void)scrollItemToVisible:(GWItem *)item
@@ -481,7 +491,7 @@ static const CGFloat ListIconSize = 16;
                   selecting:[_folderPath lastPathComponent]];
     return;
   }
-  if (key == NSRightArrowFunctionKey) {
+  if (key == NSRightArrowFunctionKey && [[_collection selectedItems] count] > 0) {
     NSArray *selected = [_collection selectedItems];
     GWItem *only = [selected count] == 1 ? [selected firstObject] : nil;
     if (only.kind == GWItemKindFolder) {

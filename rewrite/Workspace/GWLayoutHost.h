@@ -46,6 +46,14 @@ typedef NS_ENUM(NSInteger, GWDirection) {
 /* Shift extends a range (list and column) or toggles (icons) (S-CORE-058). */
 - (BOOL)extendsRanges;
 @optional
+/* (S-VIEW-216) Escape leaves the selection of a column view alone; the
+ * other views drop it (S-CORE-099). */
+- (BOOL)escapeKeepsSelection;
+/* (S-CORE-067) Left and Right on item in a list expand, collapse, or move
+ * between a folder and its rows.  Does the expanding and returns the item
+ * to select instead (an open folder's first row only for a plain Right), or nil when the selection
+ * stays (or there is no such key action). */
+- (GWItem *)disclosureTargetForKey:(GWDirection)direction onItem:(GWItem *)item plain:(BOOL)plain;
 /* The rubber band of a selection drag, NSZeroRect when it ends. */
 - (void)setBandRect:(NSRect)band;
 @end

@@ -15,12 +15,14 @@
 
 @interface StubOwner : NSObject <GWCollectionOwner>
 @property (nonatomic) NSUInteger menusBuilt;
+@property (nonatomic) NSUInteger opened;
 @property (nonatomic, copy) NSArray *lastMenuItems;
 @end
 
 @implementation StubOwner
 - (BOOL)collectionOpenItems:(NSArray *)items
 {
+  _opened++;
   return YES;
 }
 - (void)collectionSelectionDidChange
@@ -346,7 +348,43 @@ int main(void)
   [collection selectItems:@[ [items objectAtIndex:0], [items objectAtIndex:1] ]];
   PASS([collection handleKeyDown:KeyEvent(@"\r", 0)] && ![collection isRenaming],
        "Return on a multiple selection renames nothing");
+  [collection selectItems:@[ [items objectAtIndex:1] ]];
+  PASS([collection handleKeyDown:KeyEvent(@"\r", NSShiftKeyMask)] && ![collection isRenaming],
+       "Shift-Return renames nothing");
+  PASS([collection handleKeyDown:KeyEvent(@"\r", NSAlternateKeyMask)] && ![collection isRenaming],
+       "and neither does Option-Return");
   END_SET("S-CORE-070 Return")
+
+  START_SET("S-CORE-070 Command-Down opens")
+  [collection selectItems:@[]];
+  PASS(
+      [collection
+          handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
+                                 NSCommandKeyMask)] &&
+          owner.opened == 0,
+      "with nothing selected Command-Down opens nothing");
+  [collection selectItems:@[ [items objectAtIndex:1] ]];
+  [collection
+      handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
+                             NSCommandKeyMask)];
+  PASS(owner.opened == 1, "Command-Down opens the selection like a double click");
+  END_SET("S-CORE-070 Command-Down opens")
+
+  START_SET("S-CORE-066 Option with Up and Down")
+  [list selectItems:@[ [items objectAtIndex:2] ]];
+  [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSUpArrowFunctionKey],
+                               NSAlternateKeyMask)];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"a.txt" ]),
+             "a list: Option-Up selects the first row");
+  [list handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
+                               NSAlternateKeyMask | NSShiftKeyMask)];
+  PASS_EQUAL(Names([list selectedItems]), (@[ @"e.txt" ]), "Option-Down the last, with Shift too");
+  [collection selectItems:@[ [items objectAtIndex:2] ]];
+  [collection
+      handleKeyDown:KeyEvent([NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
+                             NSAlternateKeyMask)];
+  PASS_EQUAL(Names([collection selectedItems]), (@[ @"c.txt" ]), "icons ignore Option here");
+  END_SET("S-CORE-066 Option with Up and Down")
 
   START_SET("S-CORE-079 name-locked items")
   GWItem *locked = [items objectAtIndex:2];
