@@ -735,13 +735,15 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
 - **S-LOOK-404** A thumbnail fits a square box keeping its aspect ratio and
   never scales up: a picture smaller than the box is stored at its own size.
   The picture is decoded and reduced in pieces with an area average that
-  weights colour by alpha, so large pictures never need their full bitmap in
-  memory and transparent pixels do not darken the edges.  Reading a PNG back
-  expands to RGBA only when the decoder can read it and the size is within a
-  bound; a picture too large to expand (60000 by 60000 in the contract
-  fixture) is not stored and does not hurt the application.  Cards: Q-A-0300,
+  weights colour by alpha, so transparent pixels do not darken the edges.  A
+  PNG that is not interlaced is read row by row and reduced as it comes, so
+  a picture of any size needs memory for one row; other formats are expanded
+  whole and only within a size bound.  A picture that cannot be read (a
+  60000 by 60000 header with no data in the contract fixture) is not stored
+  and does not hurt the application.  Cards: Q-A-0300,
   Q-A-0301, Q-A-0303.  Test: Misc/t_Thumbnails.m (the oversized picture is
-  not stored and the application stays idle and alive).
+  not stored and the application stays idle and alive); unit
+  `rewrite/Tests/Workspace/t_ThumbnailPieces.m`.
 - **S-LOOK-405** A source that could not be turned into a thumbnail is
   recorded as a failure for that exact source stamp, so a broken file is not
   retried on every folder open; changing the file clears the record.  An
@@ -774,7 +776,8 @@ about 0.35 s for 35 ticks; Misc/t_Thumbnails.m uses a generous bound).
   exclusive lock, a different rename-over route, a link judged by its own
   age) live in the Platform layer.  Cards: Q-A-0281, Q-A-0291, Q-A-0292,
   Q-A-0294, Q-A-0295, Q-A-0298, Q-B-0262.  Test: unit
-  `rewrite/Tests/Core/t_ThumbnailStore.m` and `t_ThumbnailQuirks.m`.
+  `rewrite/Tests/Core/t_ThumbnailStore.m`, `t_ThumbnailQuirks.m` and
+  `t_ThumbnailTempFile.m`.
 - **S-LOOK-408** Cleanup.  A background job, started a minute after launch
   and then daily, on a low-priority thread, drops entries whose source is gone
   or changed and files no entry names; a file no entry names but whose text

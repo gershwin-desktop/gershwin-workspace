@@ -445,3 +445,10 @@ t_DockLiveness_OBJC_FILES += GWDockLiveness.m GWDockWindowMatch.m
 # (Q-B-0085, S-PREF-402) The choice of folder and terminal program is built in
 # as it is.
 t_TerminalChoice_OBJC_FILES += GWExternalTool.m
+
+# (Q-A-0301, S-LOOK-404) The thumbnail reducer is built in as it is; both it and
+# the test read and write PNG rows with libpng, which every test that builds
+# the reducer in links.
+t_ThumbnailPieces_OBJC_FILES += GWThumbnails.m
+ADDITIONAL_TOOL_LIBS += -lpng
+

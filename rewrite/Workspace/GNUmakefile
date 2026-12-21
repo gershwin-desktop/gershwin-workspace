@@ -69,7 +69,7 @@ ADDITIONAL_OBJCFLAGS += -Wall
 ADDITIONAL_INCLUDE_DIRS += -I.. -I../../Tests/Contract
 ADDITIONAL_LIB_DIRS += -L../Core/GWCore.framework/Versions/Current \
 	-L../CoreServices/GWCoreServices.framework/Versions/Current
-ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices
+ADDITIONAL_GUI_LIBS += -lGWCore -lGWCoreServices -lpng
 # The desktop and the Dock reach the window system through GWPlatform.
 ADDITIONAL_LIB_DIRS += -L../Platform/GWPlatform.framework/Versions/Current
 ADDITIONAL_GUI_LIBS += -lGWPlatform

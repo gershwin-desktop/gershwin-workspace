@@ -6,6 +6,7 @@
 #import "GWThumbnailStore.h"
 
 #include <fcntl.h>
+#include <limits.h>
 #include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -843,11 +844,34 @@ unsigned long long GWAppImagePayloadOffset(NSData *head)
     }
   }];
   [_pending removeAllObjects];
-  /* A temporary name of our own, then renamed over the index. */
-  NSString *temporary = [[self indexPath]
-      stringByAppendingFormat:@".%d.tmp", (int)[[NSProcessInfo processInfo] processIdentifier]];
-  if ([merged writeToFile:temporary atomically:NO]) {
-    rename([temporary fileSystemRepresentation], [[self indexPath] fileSystemRepresentation]);
+  /* A temporary file claimed exclusively in the same folder, then renamed
+   * over the index (S-LOOK-407): a name planted beforehand is never used. */
+  NSString *index = [self indexPath];
+  NSData *plist = [NSPropertyListSerialization dataWithPropertyList:merged
+                                                             format:NSPropertyListXMLFormat_v1_0
+                                                            options:0
+                                                              error:NULL];
+  char temporary[PATH_MAX];
+  snprintf(temporary, sizeof(temporary), "%s.XXXXXX", [index fileSystemRepresentation]);
+  int out = plist != nil ? mkstemp(temporary) : -1;
+  if (out >= 0) {
+    /* mkstemp makes it private; the index is for readers like before. */
+    fchmod(out, 0644);
+    const char *bytes = [plist bytes];
+    size_t left = [plist length];
+    while (left > 0) {
+      ssize_t n = write(out, bytes, left);
+      if (n <= 0) {
+        break;
+      }
+      bytes += n;
+      left -= (size_t)n;
+    }
+    BOOL written = left == 0;
+    close(out);
+    if (!written || rename(temporary, [index fileSystemRepresentation]) != 0) {
+      unlink(temporary);
+    }
   }
   _entries = merged;
   if (lock >= 0) {

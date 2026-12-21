@@ -4,6 +4,8 @@
  */
 
 #import "GWThumbnails.h"
+#include <png.h>
+#include <setjmp.h>
 
 /* Pictures larger than this are not expanded (S-LOOK-404): 60000 by 60000
  * would need gigabytes. */
@@ -327,7 +329,21 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
   }
   NSData *head = [file readDataOfLength:64 * 1024];
   NSUInteger width = 0, height = 0;
-  if (GWImageHeadSize(head, &width, &height)) {
+  BOOL sized = GWImageHeadSize(head, &width, &height);
+  /* Byte 28 of a PNG is the interlace method of its header. */
+  const unsigned char *h = [head bytes];
+  if (sized && [head length] > 28 && memcmp(h, "\x89PNG\r\n\x1a\n", 8) == 0 && h[28] == 0) {
+    /* Decoded and reduced in pieces, so no size bound is needed. */
+    FILE *fp = fdopen(dup([file fileDescriptor]), "rb");
+    if (fp == NULL) {
+      return nil;
+    }
+    rewind(fp);
+    NSBitmapImageRep *reduced = ReducedPNG(fp, box);
+    fclose(fp);
+    return reduced;
+  }
+  if (sized) {
     /* Decided from the head, before anything is expanded (S-LOOK-404). */
     if (width == 0 || height == 0 || width > MaxSide || height > MaxSide ||
         (unsigned long long)width * height > MaxPixels) {
@@ -357,55 +373,55 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
   return source != nil ? [self reduce:source box:box] : nil;
 }
 
-/* An area average weighted by alpha, so transparent pixels do not darken
- * the edges; never scales up (S-LOOK-404). */
-+ (NSBitmapImageRep *)reduce:(NSBitmapImageRep *)source box:(NSUInteger)box
+/* The running area average: one row at a time, so a reader that decodes in
+ * pieces never needs the whole bitmap (S-LOOK-404). */
+typedef struct {
+  NSInteger sw, sh, tw, th;
+  double *sums; /* per target pixel: r, g, b, alpha, count */
+} Reducer;
+
+static BOOL ReducerStart(Reducer *r, NSInteger sw, NSInteger sh, NSUInteger box)
 {
-  NSInteger sw = [source pixelsWide], sh = [source pixelsHigh];
-  NSInteger spp = [source samplesPerPixel];
-  if (sw <= 0 || sh <= 0 || [source bitsPerSample] != 8 || [source isPlanar] || spp < 1 ||
-      spp > 4 || (unsigned long long)sw * sh > MaxPixels) {
-    return nil;
-  }
+  /* Never scales up. */
   double scale = MIN(1.0, MIN((double)box / sw, (double)box / sh));
-  NSInteger tw = MAX(1, (NSInteger)floor(sw * scale + 0.5));
-  NSInteger th = MAX(1, (NSInteger)floor(sh * scale + 0.5));
-  BOOL alpha = [source hasAlpha];
-  BOOL alphaFirst = ([source bitmapFormat] & NSAlphaFirstBitmapFormat) != 0;
-  BOOL premultiplied = alpha && ([source bitmapFormat] & NSAlphaNonpremultipliedBitmapFormat) == 0;
+  r->sw = sw;
+  r->sh = sh;
+  r->tw = MAX(1, (NSInteger)floor(sw * scale + 0.5));
+  r->th = MAX(1, (NSInteger)floor(sh * scale + 0.5));
+  r->sums = calloc((size_t)(r->tw * r->th * 5), sizeof(double));
+  return r->sums != NULL;
+}
+
+/* An area average weighted by alpha, so transparent pixels do not darken
+ * the edges. */
+static void ReducerAddRow(Reducer *r, NSInteger y, const unsigned char *row, NSInteger spp,
+                          BOOL alpha, BOOL alphaFirst, BOOL premultiplied)
+{
   NSInteger colors = alpha ? spp - 1 : spp;
-  NSInteger bpr = [source bytesPerRow];
-  const unsigned char *in = [source bitmapData];
-  double *sums = calloc((size_t)(tw * th * 5), sizeof(double));
-  if (sums == NULL || in == NULL) {
-    free(sums);
-    return nil;
-  }
-  for (NSInteger y = 0; y < sh; y++) {
-    const unsigned char *row = in + y * bpr;
-    double *line = sums + (y * th / sh) * tw * 5;
-    for (NSInteger x = 0; x < sw; x++) {
-      const unsigned char *p = row + x * spp;
-      const unsigned char *c = alphaFirst && alpha ? p + 1 : p;
-      double a = alpha ? (alphaFirst ? p[0] : p[spp - 1]) / 255.0 : 1.0;
-      double r = c[0], g = colors >= 3 ? c[1] : c[0], b = colors >= 3 ? c[2] : c[0];
-      if (premultiplied) {
-        /* Already weighted by alpha. */
-        a = MAX(a, 0.0);
-      }
-      else {
-        r *= a;
-        g *= a;
-        b *= a;
-      }
-      double *t = line + (x * tw / sw) * 5;
-      t[0] += r;
-      t[1] += g;
-      t[2] += b;
-      t[3] += a;
-      t[4] += 1;
+  double *line = r->sums + (y * r->th / r->sh) * r->tw * 5;
+  for (NSInteger x = 0; x < r->sw; x++) {
+    const unsigned char *p = row + x * spp;
+    const unsigned char *c = alphaFirst && alpha ? p + 1 : p;
+    double a = alpha ? (alphaFirst ? p[0] : p[spp - 1]) / 255.0 : 1.0;
+    double cr = c[0], cg = colors >= 3 ? c[1] : c[0], cb = colors >= 3 ? c[2] : c[0];
+    if (!premultiplied) {
+      /* A premultiplied pixel is already weighted by alpha. */
+      cr *= a;
+      cg *= a;
+      cb *= a;
     }
+    double *t = line + (x * r->tw / r->sw) * 5;
+    t[0] += cr;
+    t[1] += cg;
+    t[2] += cb;
+    t[3] += a;
+    t[4] += 1;
   }
+}
+
+static NSBitmapImageRep *ReducerFinish(Reducer *r)
+{
+  NSInteger tw = r->tw, th = r->th;
   NSBitmapImageRep *out =
       [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
                                               pixelsWide:tw
@@ -420,7 +436,7 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
                                             bitsPerPixel:32];
   unsigned char *o = [out bitmapData];
   for (NSInteger i = 0; i < tw * th; i++) {
-    double *t = sums + i * 5;
+    double *t = r->sums + i * 5;
     double weight = t[3];
     unsigned char *q = o + i * 4;
     if (weight <= 0 || t[4] <= 0) {
@@ -432,8 +448,75 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
     q[2] = (unsigned char)MIN(255.0, t[2] / weight + 0.5);
     q[3] = (unsigned char)MIN(255.0, 255.0 * weight / t[4] + 0.5);
   }
-  free(sums);
+  free(r->sums);
   return out;
+}
+
+/* A PNG that is not interlaced, read one row at a time with libpng (which
+ * the GNUstep image reader itself needs) and reduced as it comes, so a
+ * picture of any size needs memory for one row and the result only.  nil
+ * when the data is not a readable PNG. */
+static NSBitmapImageRep *ReducedPNG(FILE *fp, NSUInteger box)
+{
+  Reducer r = { 0 };
+  png_bytep row = NULL;
+  png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+  png_infop info = png != NULL ? png_create_info_struct(png) : NULL;
+  if (info == NULL || setjmp(png_jmpbuf(png))) {
+    /* A damaged file stops here; what was gathered is dropped. */
+    png_destroy_read_struct(&png, &info, NULL);
+    free(row);
+    free(r.sums);
+    return nil;
+  }
+  png_init_io(png, fp);
+  png_read_info(png, info);
+  png_uint_32 w = png_get_image_width(png, info), h = png_get_image_height(png, info);
+  /* One layout whatever the file holds: 8-bit RGBA. */
+  png_set_expand(png);
+  png_set_strip_16(png);
+  png_set_gray_to_rgb(png);
+  png_set_filler(png, 0xFF, PNG_FILLER_AFTER);
+  png_read_update_info(png, info);
+  if (w == 0 || h == 0 || w > INT32_MAX / 4 || h > INT32_MAX ||
+      png_get_rowbytes(png, info) != (size_t)w * 4 || !ReducerStart(&r, w, h, box)) {
+    png_longjmp(png, 1);
+  }
+  row = malloc((size_t)w * 4);
+  if (row == NULL) {
+    png_longjmp(png, 1);
+  }
+  for (png_uint_32 y = 0; y < h; y++) {
+    png_read_row(png, row, NULL);
+    ReducerAddRow(&r, y, row, 4, YES, NO, NO);
+  }
+  png_destroy_read_struct(&png, &info, NULL);
+  free(row);
+  return ReducerFinish(&r);
+}
+
+/* An area average weighted by alpha of a decoded bitmap; never scales up
+ * (S-LOOK-404). */
++ (NSBitmapImageRep *)reduce:(NSBitmapImageRep *)source box:(NSUInteger)box
+{
+  NSInteger sw = [source pixelsWide], sh = [source pixelsHigh];
+  NSInteger spp = [source samplesPerPixel];
+  if (sw <= 0 || sh <= 0 || [source bitsPerSample] != 8 || [source isPlanar] || spp < 1 ||
+      spp > 4 || (unsigned long long)sw * sh > MaxPixels) {
+    return nil;
+  }
+  BOOL alpha = [source hasAlpha];
+  BOOL alphaFirst = ([source bitmapFormat] & NSAlphaFirstBitmapFormat) != 0;
+  BOOL premultiplied = alpha && ([source bitmapFormat] & NSAlphaNonpremultipliedBitmapFormat) == 0;
+  const unsigned char *in = [source bitmapData];
+  Reducer r;
+  if (in == NULL || !ReducerStart(&r, sw, sh, box)) {
+    return nil;
+  }
+  for (NSInteger y = 0; y < sh; y++) {
+    ReducerAddRow(&r, y, in + y * [source bytesPerRow], spp, alpha, alphaFirst, premultiplied);
+  }
+  return ReducerFinish(&r);
 }
 
 @end
