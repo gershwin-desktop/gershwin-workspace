@@ -170,7 +170,10 @@ xrandr --listmonitors | grep -q ' 800/[0-9]*x600/[0-9]*+0+0 ' || {
 
 DBUS_SESSION_BUS_ADDRESS=unix:path=$work/bus
 export DBUS_SESSION_BUS_ADDRESS
-dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS" >"$logs/dbus.log" 2>&1 &
+# The system's daemon needs the system's libdbus; where libminibus stands in
+# for it in the GNUstep library path, the daemon cannot start with that path.
+LD_LIBRARY_PATH= dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS" \
+  >"$logs/dbus.log" 2>&1 &
 buspid=$!
 have_bus() { [ -S "$work/bus" ]; }
 wait_for 10 have_bus || { echo "FATAL: the session bus did not start" >&2; exit 1; }

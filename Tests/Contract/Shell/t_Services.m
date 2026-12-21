@@ -50,7 +50,10 @@ static double AppCpuSeconds(void)
 
 static NSArray *Dbus(NSString *method, NSArray *args, int *status, NSTimeInterval *elapsed)
 {
-  NSMutableArray *argv = [NSMutableArray arrayWithObjects: @"dbus-send", @"--session",
+  /* dbus-send needs the system's libdbus, not the libminibus the GNUstep
+   * library path may offer in its place. */
+  NSMutableArray *argv = [NSMutableArray arrayWithObjects: @"env", @"LD_LIBRARY_PATH=",
+      @"dbus-send", @"--session",
       @"--print-reply", @"--reply-timeout=8000", @"--dest=org.freedesktop.FileManager1",
       @"/org/freedesktop/FileManager1", method, nil];
   NSDate *start = [NSDate date];
@@ -108,7 +111,7 @@ int main(void)
     ShWrite([a stringByAppendingPathComponent: @"a.txt"], @"a");
     ShWrite([b stringByAppendingPathComponent: @"b.txt"], @"b");
     {
-      NSArray *names = [ShSh(@"dbus-send --session --print-reply --dest=org.freedesktop.DBus"
+      NSArray *names = [ShSh(@"LD_LIBRARY_PATH= dbus-send --session --print-reply --dest=org.freedesktop.DBus"
                              @" /org/freedesktop/DBus org.freedesktop.DBus.ListNames", NULL)
           componentsSeparatedByString: @"\n"];
       NSString *joined = [names componentsJoinedByString: @" "];
