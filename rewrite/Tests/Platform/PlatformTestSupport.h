@@ -39,9 +39,10 @@ static inline NSString *StartServer(BOOL forApplication)
     [privateServer setLaunchPath:@"/usr/bin/Xvfb"];
     NSMutableArray *arguments = [NSMutableArray
         arrayWithObjects:name, @"-screen", @"0", @"1024x768x24", @"-nolisten", @"tcp", nil];
-    if (forApplication) {
-      [arguments addObject:@"-terminate"];
-    }
+    /* A private server would otherwise reset when the probe below, its
+     * only client, disconnects, and refuse the test's own connection while
+     * it does. */
+    [arguments addObject:forApplication ? @"-terminate" : @"-noreset"];
     [privateServer setArguments:arguments];
     [privateServer setStandardError:[NSFileHandle fileHandleWithNullDevice]];
     @try {
