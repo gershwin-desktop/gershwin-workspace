@@ -36,7 +36,11 @@ SYSTEM_PATH = ("/System/Library/Tools:/usr/local/sbin:/usr/local/bin:"
 
 APPS = {
     "old": REPO_IN_CHROOT + "/Workspace/Workspace.app/Workspace",
-    "new": REPO_IN_CHROOT + "/rewrite/Workspace/WorkspaceNext.app/WorkspaceNext",
+    # AB_NEW_APP points the "new" slot at another build (a clean worktree of
+    # a commit), so a measurement does not depend on the working tree.
+    "new": os.environ.get(
+        "AB_NEW_APP",
+        REPO_IN_CHROOT + "/rewrite/Workspace/WorkspaceNext.app/WorkspaceNext"),
 }
 WINDOW_MANAGER = "/System/Library/Tools/WindowManager"
 
@@ -486,16 +490,22 @@ class Session:
 
     def client_windows(self, wids):
         """The application's own windows among wids.  The window manager
-        gives its frame the client's name and pid, and xdotool lists the two
-        in no fixed order; only the client carries WM_STATE, so only it
-        receives what is sent to it (a resize of the frame alone reaches
-        the application as nothing)."""
+        gives its frame the client's name and pid and also sets WM_STATE on
+        it, and xdotool lists the two in no fixed order; only the client
+        carries WM_CLASS, so only it receives what is sent to it."""
         out = []
         for wid in wids:
-            p = self.tool("xprop -id %d WM_STATE" % wid)
-            if p.returncode == 0 and b"WM_STATE(WM_STATE)" in p.stdout:
+            p = self.tool("xprop -id %d WM_CLASS" % wid)
+            if p.returncode == 0 and b"WM_CLASS(STRING)" in p.stdout:
                 out.append(wid)
         return out
+
+    def frame_window(self, wid):
+        """The window manager frame (decoration) around the client wid, the
+        window whose corner a user drags."""
+        p = self.tool("xwininfo -id %d -tree" % wid)
+        m = re.search(rb"Parent window id: (0x[0-9a-f]+)", p.stdout)
+        return int(m.group(1), 16) if m else None
 
     def geometry(self, wid):
         p = self.tool("xdotool getwindowgeometry --shell %d" % wid)

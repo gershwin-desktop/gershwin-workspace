@@ -46,7 +46,7 @@ include earlier ones).  Helper processes (ddbd, fswatcher) are not counted.
 |---|---|
 | cold_start | launch of the binary with `-d` until the Desktop window is mapped (extra: time until idle) |
 | open_10k | `wopen` of a folder with 10,000 empty files until the window is mapped and the app is idle (extra: time to window) |
-| live_resize | the open 10k viewer resized 110 px narrower and back in 2 px steps (111 steps, 10 ms apart, so wall is mostly the pacing; compare cpu) |
+| live_resize | the resize corner of the open 10k viewer dragged with the mouse 110 px inward and back in 2 px steps through the window manager (111 steps, 10 ms apart, so wall is mostly the pacing; compare cpu) |
 | scroll_10k | mouse wheel over the open 10k viewer, 150 clicks down then 150 up (wall is mostly the 1.6 s of pacing; compare cpu) |
 | select_all_10k | Alt+A in the 10k viewer until idle |
 | get_info_10k | Alt+I on the 10k selection until the "Summary Info" panel is mapped and the app is idle (extra: time to window) |

@@ -37,7 +37,8 @@ LARGE_FOLDER = "copybig"   # 4 files of 64 MB, the source of copy_large
 LARGE_DEST = "copybigdst"  # empty folder that receives it
 LARGE_FILES = 4
 LARGE_BYTES = 64 << 20
-LARGE_MIN_FREE = 2600 << 20  # 512 MB of data and never below 2 GB free
+LARGE_MIN_FREE = int(os.environ.get("AB_LARGE_MIN_FREE_MB", "2600")) << 20
+# 512 MB of data and never below 2 GB free; the override is for a tight host
 SEARCH_TERM = "file09999"    # one name in the 10k folder
 INSPECTOR_RE = "Inspector|Info"  # title of the Get Info panel (checked below)
 
@@ -252,21 +253,43 @@ def open_10k(ctx):
                       to_window_ms=round((shown - start[0]) * 1000.0))
 
 
-@scenario("live_resize", "resize the 10k viewer in 2 px steps 110 px "
-          "narrower and back")
+@scenario("live_resize", "drag the resize corner of the 10k viewer 110 px "
+          "inward and back in 2 px steps")
 def live_resize(ctx):
     wid = ctx.ensure_viewer()
     s = ctx.session
-    geom = s.geometry(wid)
-    w0, h0 = geom[0], geom[1]
-    steps = [w0 - d for d in range(2, 112, 2)] + [w0 - d for d in range(110, -1, -2)]
-    cmd = " sleep 0.01 ".join("windowsize %d %d %d" % (wid, w, h0) for w in steps)
+    # A user drags the corner of the window manager's frame; the manager then
+    # resizes the client, which is what relays out the icons.  Sending
+    # windowsize to the frame alone, or to the client, skips that path (the
+    # app barely reacts), so the scenario drives the real one with the mouse.
+    frame = s.frame_window(wid)
+    fw, fh, fx, fy = s.geometry(frame)
+    cx, cy = fx + fw - 2, fy + fh - 2   # inside the frame's bottom right corner
+    inward = [cx - d for d in range(2, 112, 2)]
+    outward = [cx - d for d in range(110, -1, -2)]
+
+    def drag(xs, first):
+        return ("xdotool " + ("mousemove %d %d mousedown 1 " % (cx, cy) if first else "")
+                + " ".join("mousemove %d %d sleep 0.01" % (x, cy) for x in xs)
+                + ("" if first else " mouseup 1"))
+
     start = ctx.begin()
-    s.tool("xdotool " + cmd, timeout=300)
+    s.tool(drag(inward, True), timeout=300)
+    # Fail loudly if the drag did not resize (the number would be meaningless).
+    mid = s.geometry(frame)
+    if fw - mid[0] < 90:
+        raise SessionError("live_resize: frame is %d px wide after the drag "
+                           "in, started at %d" % (mid[0], fw))
+    s.tool(drag(outward, False), timeout=300)
     dragged = time.monotonic()
     quiet = ctx.settle()
-    return ctx.finish(start, at=quiet, steps=len(steps),
-                      drag_ms=round((dragged - start[0]) * 1000.0))
+    res = ctx.finish(start, at=quiet, steps=len(inward) + len(outward),
+                     drag_ms=round((dragged - start[0]) * 1000.0))
+    after = s.geometry(frame)
+    if abs(after[0] - fw) > 4:
+        raise SessionError("live_resize ended %d px wide, started at %d"
+                           % (after[0], fw))
+    return res
 
 
 @scenario("scroll_10k", "scroll the 10k viewer to the end and back with the "
