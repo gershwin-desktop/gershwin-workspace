@@ -189,6 +189,38 @@ int main(void)
   PASS_EQUAL(GWGitWindowWord(GWGitCommandSwitchBranch), @"Switch Branch", "a branch window");
   END_SET("the menu")
 
+  START_SET("S-EXT-110 a folder outside any working tree")
+  NSString *outside = [root stringByAppendingPathComponent:@"outside"];
+  NSString *file = [outside stringByAppendingPathComponent:@"a.txt"];
+  MakeDir(outside);
+  [@"x" writeToFile:file atomically:NO];
+  PASS(GWGitOffersInitClone(@[ outside ]), "one folder in no tree is offered Initialize and Clone");
+  PASS(!GWGitOffersInitClone(@[ file ]), "a file is not");
+  PASS(!GWGitOffersInitClone(@[ outside, outside ]), "nor is a selection of several");
+  PASS(!GWGitOffersInitClone(@[]), "nor an empty selection");
+  PASS(!GWGitOffersInitClone(@[ @"/no/such/folder" ]), "nor a path that is not there");
+  PASS_EQUAL(GWGitPlainFolderCommands(), (@[ @(GWGitCommandInit), @(GWGitCommandClone) ]),
+             "the submenu is Initialize Repository Here, then Clone");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandInit), @"Initialize Repository Here", "init title");
+  PASS_EQUAL(GWGitCommandTitle(GWGitCommandClone), @"Clone...", "clone title");
+  PASS_EQUAL(GWGitArguments(GWGitCommandInit, @[], nil), (@[ @"init" ]), "init runs in the folder");
+  PASS_EQUAL(GWGitArguments(GWGitCommandClone, @[], @" https://example.org/a.git "),
+             (@[ @"clone", @"--", @"https://example.org/a.git" ]),
+             "clone takes the address, after -- so it is never an option");
+  PASS(GWGitArguments(GWGitCommandClone, @[], @"--upload-pack=x") == nil &&
+           GWGitArguments(GWGitCommandClone, @[], @"  ") == nil,
+       "an address that reads as an option, or none, runs nothing");
+  PASS(GWGitCommandUsesNetwork(GWGitCommandClone) && !GWGitCommandUsesNetwork(GWGitCommandInit),
+       "clone reaches a server, init does not");
+  PASS_EQUAL(GWGitWindowTitle(GWGitCommandInit, @"outside", nil), @"Git Init",
+             "the window of Initialize is titled as the old application's");
+  PASS_EQUAL(GWGitWindowTitle(GWGitCommandClone, @"outside", @"/src/repo"), @"Git Clone /src/repo",
+             "the window of Clone names the address");
+  PASS_EQUAL(GWGitWindowTitle(GWGitCommandStatus, @"repo", nil), @"Git Status - repo",
+             "the other windows name the tree");
+  [[NSFileManager defaultManager] removeItemAtPath:root error:NULL];
+  END_SET("S-EXT-110 a folder outside any working tree")
+
   START_SET("the address of the remote")
   PASS_EQUAL([GWGitRemoteWebURL(@"https://example.org/team/app.git\n") absoluteString],
              @"https://example.org/team/app", "a web address loses .git and the line end");

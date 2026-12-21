@@ -40,7 +40,9 @@ typedef NS_ENUM(NSInteger, GWGitCommand) {
   GWGitCommandOpenRemote,
   GWGitCommandRemoteURL, /* what Open Remote asks git for */
   GWGitCommandTerminal,
-  GWGitCommandCount /* the badge count: status for the machine */
+  GWGitCommandInit,  /* Initialize Repository Here, outside a tree */
+  GWGitCommandClone, /* Clone..., outside a tree */
+  GWGitCommandCount  /* the badge count: status for the machine */
 };
 
 /* The entries of the menu in groups (a separator between groups), as
@@ -48,6 +50,17 @@ typedef NS_ENUM(NSInteger, GWGitCommand) {
  * Add and Discard Changes, make a group of their own at the end and only
  * when the selection holds a file (S-EXT-102). */
 NSArray *GWGitMenuGroups(BOOL selectionHasFiles);
+
+/* A folder in no working tree offers the two commands that make one: the old
+ * application offers its Git submenu on every folder (S-EXT-110). */
+NSArray *GWGitPlainFolderCommands(void);
+/* Whether that submenu is for paths: one folder, in no tree. */
+BOOL GWGitOffersInitClone(NSArray *paths);
+
+/* The window title of a command's output: the old application's "Git Init"
+ * and "Git Clone <address>", else "Git <command> - <tree name>"; argument
+ * is the address of a clone. */
+NSString *GWGitWindowTitle(GWGitCommand command, NSString *treeName, NSString *argument);
 
 /* The commands of the Branch submenu. */
 NSArray *GWGitBranchCommands(void);

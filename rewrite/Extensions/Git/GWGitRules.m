@@ -89,7 +89,8 @@ NSArray *GWGitRelativePaths(NSArray *paths, NSString *root)
   return relative;
 }
 
-/* A branch name as git is given it: not empty, and not read as an option. */
+/* A branch name, or a clone address, as git is given it: not empty, and not
+ * read as an option. */
 static NSString *BranchName(NSString *name)
 {
   NSString *trimmed =
@@ -204,6 +205,20 @@ NSArray *GWGitArguments(GWGitCommand command, NSArray *relativePaths, NSString *
       [arguments addObjectsFromArray:@[ @"remote", @"get-url", @"origin" ]];
       withPaths = NO;
       break;
+    case GWGitCommandInit:
+      [arguments addObject:@"init"];
+      withPaths = NO;
+      break;
+    case GWGitCommandClone: {
+      NSString *address = BranchName(message);
+      if (address == nil) {
+        return nil;
+      }
+      /* The "--" keeps an address that is no option from being one. */
+      [arguments addObjectsFromArray:@[ @"clone", @"--", address ]];
+      withPaths = NO;
+      break;
+    }
     case GWGitCommandCount:
       [arguments addObjectsFromArray:@[ @"status", @"--porcelain=v1", @"-z" ]];
       withPaths = NO;
@@ -270,6 +285,10 @@ NSString *GWGitCommandTitle(GWGitCommand command)
       return @"Open Remote";
     case GWGitCommandTerminal:
       return @"Open Terminal Here";
+    case GWGitCommandInit:
+      return @"Initialize Repository Here";
+    case GWGitCommandClone:
+      return @"Clone...";
     case GWGitCommandCount:
       return @"Count";
   }
@@ -280,6 +299,9 @@ NSString *GWGitWindowWord(GWGitCommand command)
 {
   if (command == GWGitCommandSwitchBranch) {
     return @"Switch Branch";
+  }
+  if (command == GWGitCommandInit) {
+    return @"Init";
   }
   NSString *title = GWGitCommandTitle(command);
   NSRange dots = [title rangeOfString:@"..." options:NSBackwardsSearch];
@@ -321,6 +343,32 @@ NSArray *GWGitMenuGroups(BOOL selectionHasFiles)
   return groups;
 }
 
+NSArray *GWGitPlainFolderCommands(void)
+{
+  return [NSArray arrayWithObjects:[NSNumber numberWithInteger:GWGitCommandInit],
+                                   [NSNumber numberWithInteger:GWGitCommandClone], nil];
+}
+
+BOOL GWGitOffersInitClone(NSArray *paths)
+{
+  BOOL folder = NO;
+  return [paths count] == 1 &&
+         [[NSFileManager defaultManager] fileExistsAtPath:[paths objectAtIndex:0]
+                                              isDirectory:&folder] &&
+         folder && GWGitCommonWorkTree(paths) == nil;
+}
+
+NSString *GWGitWindowTitle(GWGitCommand command, NSString *treeName, NSString *argument)
+{
+  if (command == GWGitCommandInit) {
+    return @"Git Init";
+  }
+  if (command == GWGitCommandClone) {
+    return [NSString stringWithFormat:@"Git Clone %@", argument ?: @""];
+  }
+  return [NSString stringWithFormat:@"Git %@ - %@", GWGitWindowWord(command), treeName];
+}
+
 NSArray *GWGitBranchCommands(void)
 {
   return [NSArray arrayWithObjects:[NSNumber numberWithInteger:GWGitCommandSwitchBranch],
@@ -330,7 +378,8 @@ NSArray *GWGitBranchCommands(void)
 
 BOOL GWGitCommandUsesNetwork(GWGitCommand command)
 {
-  return command == GWGitCommandPull || command == GWGitCommandPush || command == GWGitCommandFetch;
+  return command == GWGitCommandPull || command == GWGitCommandPush ||
+         command == GWGitCommandFetch || command == GWGitCommandClone;
 }
 
 NSURL *GWGitRemoteWebURL(NSString *remote)

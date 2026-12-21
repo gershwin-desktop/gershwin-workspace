@@ -263,8 +263,9 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
 
 - (BOOL)extensionCanHandlePaths:(NSArray *)paths
 {
-  /* Without git there is nothing the menu could do (S-EXT-101). */
-  return _git != nil && GWGitCommonWorkTree(paths) != nil;
+  /* Without git there is nothing the menu could do (S-EXT-101); a folder in
+   * no tree offers the commands that make one (S-EXT-110). */
+  return _git != nil && (GWGitCommonWorkTree(paths) != nil || GWGitOffersInitClone(paths));
 }
 
 - (NSMenuItem *)menuItemFor:(GWGitCommand)command selection:(NSDictionary *)selection
@@ -282,6 +283,7 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
 {
   NSString *root = GWGitCommonWorkTree(paths);
   if (root == nil) {
+    [self appendPlainFolderMenuTo:menu forFolder:[paths firstObject]];
     return;
   }
   BOOL hasFiles = NO;
@@ -319,6 +321,23 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
   [menu setSubmenu:submenu forItem:top];
 }
 
+/* The Git submenu of a folder in no tree: Initialize and Clone, which run in
+ * the folder itself (S-EXT-110). */
+- (void)appendPlainFolderMenuTo:(NSMenu *)menu forFolder:(NSString *)folder
+{
+  if (!GWGitOffersInitClone(folder != nil ? @[ folder ] : @[])) {
+    return;
+  }
+  NSDictionary *selection = @{ @"root" : folder, @"paths" : @[] };
+  NSMenu *submenu = [[NSMenu alloc] initWithTitle:@"Git"];
+  for (NSNumber *number in GWGitPlainFolderCommands()) {
+    [submenu addItem:[self menuItemFor:(GWGitCommand)[number integerValue] selection:selection]];
+  }
+  NSMenuItem *top = [[NSMenuItem alloc] initWithTitle:@"Git" action:NULL keyEquivalent:@""];
+  [menu addItem:top];
+  [menu setSubmenu:submenu forItem:top];
+}
+
 - (void)runCommand:(NSMenuItem *)sender
 {
   @try {
@@ -330,6 +349,16 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
       case GWGitCommandTerminal:
         [_host extensionOpenTerminalAtFolder:root];
         return;
+      case GWGitCommandClone: {
+        NSString *address = [self askCloneAddress];
+        if (GWGitArguments(command, @[], address) != nil) {
+          [self runCommand:command
+                 arguments:GWGitArguments(command, @[], address)
+                    inTree:root
+                     title:GWGitWindowTitle(command, [root lastPathComponent], address)];
+        }
+        return;
+      }
       case GWGitCommandOpenRemote:
         [self openRemoteOfTree:root];
         return;
@@ -481,13 +510,22 @@ static void GWGitWatchCallback(ConstFSEventStreamRef stream, void *info, size_t 
 
 - (NSString *)windowTitleOf:(GWGitCommand)command inTree:(NSString *)root
 {
-  return [NSString
-      stringWithFormat:@"Git %@ - %@", GWGitWindowWord(command), [root lastPathComponent]];
+  return GWGitWindowTitle(command, [root lastPathComponent], nil);
 }
 
 - (void)runCommand:(GWGitCommand)command arguments:(NSArray *)arguments inTree:(NSString *)root
 {
-  NSString *title = [self windowTitleOf:command inTree:root];
+  [self runCommand:command
+         arguments:arguments
+            inTree:root
+             title:[self windowTitleOf:command inTree:root]];
+}
+
+- (void)runCommand:(GWGitCommand)command
+         arguments:(NSArray *)arguments
+            inTree:(NSString *)root
+             title:(NSString *)title
+{
   /* Commands that only change files show a window only when they fail. */
   BOOL quiet = command == GWGitCommandAdd || command == GWGitCommandDiscard;
   NSTextView *text = quiet ? nil : [self showWindowTitled:title];
@@ -669,6 +707,26 @@ static NSTextField *PanelLabel(NSString *text, NSRect frame)
     *stage = [staging state] == NSOnState;
   }
   return GWGitArguments(GWGitCommandCommit, @[], message) != nil ? message : nil;
+}
+
+/* The address of a repository to clone into the folder, asked in a small modal
+ * panel as the old application does; nil when cancelled. */
+- (NSString *)askCloneAddress
+{
+  __block NSTextField *field = nil;
+  BOOL done = [self runPanelTitled:@"Clone Repository"
+      size:NSMakeSize(420, 130)
+      content:^(NSView *content) {
+        [content addSubview:PanelLabel(@"Repository URL to clone into this folder:",
+                                       NSMakeRect(20, 92, 380, 18))];
+        field = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 60, 380, 22)];
+        [content addSubview:field];
+      }
+      doneButton:@"OK"
+      firstResponder:^NSView * {
+        return field;
+      }];
+  return done ? [field stringValue] : nil;
 }
 
 /* A branch, asked in a small modal panel: one of the choices in a pop-up,

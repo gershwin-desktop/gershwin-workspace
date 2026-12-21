@@ -144,8 +144,9 @@ part of git is built in.
   tree is the nearest folder upwards, the item itself included, that holds
   a `.git` entry (a folder, or the file of a linked tree or submodule).
   Items inside a `.git` folder are in no tree.  Finding the tree runs no
-  git.  Decision: the shipping application offers its Git submenu on any
-  folder; a menu of commands that can only fail there is left out.  Cards:
+  git.  The shipping application offers its Git submenu on any folder, so a
+  single folder in no tree gets the two commands that make a tree
+  (S-EXT-110) instead of commands that could only fail.  Cards:
   none.  Test: Shell/t_Extensions.m; white-box
   `rewrite/Tests/Extensions/t_Git.m`.
 - **S-EXT-102** The submenu holds, in five groups as the old application's
@@ -170,9 +171,28 @@ part of git is built in.
   `user@host:path` or `ssh://` form as the same host and path on https;
   without an origin or with a local path an alert says so.  Open Terminal
   Here opens a terminal in the tree's top as Open in Terminal does.  Where
-  the old menu differs, on purpose: it is offered only inside a working
-  tree (S-EXT-101).  Cards: none.  Test: Shell/t_Extensions.m (Status);
+  the old menu differs, on purpose: the full menu is offered only inside a
+  working tree (S-EXT-101, S-EXT-110).  Cards: none.  Test: Shell/t_Extensions.m (Status);
   white-box `rewrite/Tests/Extensions/t_Git.m`.
+- **S-EXT-110** A single folder that is in no working tree (a disk of the
+  Desktop included) has a Git submenu of two items: Initialize Repository
+  Here, which runs `git init` in the folder, and Clone..., which asks for
+  the address in a panel titled "Clone Repository" ("Repository URL to clone
+  into this folder:", OK and Cancel) and runs `git clone -- <address>` in the
+  folder, so the copy lands in a new folder named as git names it (measured
+  on the old application: `plain/src` for the address `/x/src`).  Their
+  output windows are titled "Git Init" and "Git Clone <address>", without the
+  tree's name, and show git's text as it is (both streams).  An address that
+  is empty or starts with a dash runs nothing.  A file, an empty space or a
+  selection of several items has no such submenu; a folder inside a tree
+  keeps the tree's menu (S-EXT-101), where the old application offers
+  Initialize and Clone again, which would nest a second tree.  The old
+  application also offers its full menu for a selection of several folders
+  of which one is a tree; here several items need one common tree.  Like the
+  rest of the Git menu it needs `git` on the search path.  Cards: none.
+  Test: Shell/t_Extensions.m (the submenu is there, Initialize runs; the old
+  test server cannot choose a submenu item); white-box
+  `rewrite/Tests/Extensions/t_Git.m`.
 - **S-EXT-103** Every command is a task of its own whose output (both
   streams) is read in the background as it comes, so neither git nor the
   application can block on a full pipe.  Git never waits for input: its

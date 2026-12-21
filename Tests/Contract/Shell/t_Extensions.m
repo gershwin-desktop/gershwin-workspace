@@ -224,9 +224,10 @@ int main(void)
   PASS([titles containsObject:@"Git"],
        "S-EXT-101 a folder that is a git working tree has the Git submenu (%s)", WTPStr(titles))
   titles = MenuTitlesAt(client, w, @"plain");
-  /* Decision: the old application offers its Git submenu on any folder. */
-  WTP_PASS_FIXED(![titles containsObject:@"Git"], "S-EXT-101", "a plain folder has none (%s)",
-                 WTPStr(titles));
+  /* The old application offers its Git submenu on any folder; outside a
+   * working tree it holds Initialize Repository Here and Clone (S-EXT-110). */
+  PASS([titles containsObject:@"Git"], "S-EXT-110 a plain folder has the Git submenu too (%s)",
+       WTPStr(titles))
   PASS(![titles containsObject:@"Cloud"],
        "S-EXT-201 without Cloud Storage turned on there is no Cloud submenu (%s)", WTPStr(titles))
 
@@ -248,6 +249,31 @@ int main(void)
   }
   WTP_PASS_FIXED(output != nil, "S-EXT-105",
                  "the output of git status is shown in a window titled \"Git Status - repo\"");
+  if (output != nil) {
+    [client.app closeWindow:[output objectForKey:WTPWindowNumber]];
+  }
+
+  /* S-EXT-110: Initialize Repository Here runs git init in the folder and
+   * shows its output in a window of its own, titled "Git Init". */
+  r = NSRectFromString([ShItemNamed(client, w, @"plain") objectForKey:WTPItemFrame]);
+  point = NSStringFromPoint(NSMakePoint(NSMidX(r), NSMidY(r)));
+  WTP_PASS_FIXED(
+      [WTPClient succeeded:[client.app performContextMenuItem:@"Initialize Repository Here"
+                                                      atPoint:point
+                                                     inWindow:w]],
+      "S-EXT-110", "Git > Initialize Repository Here can be chosen");
+  output = nil;
+  for (int i = 0; i < 50 && output == nil; i++) {
+    [client waitUntilIdle:5.0];
+    output = WindowTitled(client, @"Git Init");
+    if (output == nil) {
+      [NSThread sleepForTimeInterval:0.1];
+    }
+  }
+  WTP_PASS_FIXED(output != nil, "S-EXT-110", "its output is shown in a window titled \"Git Init\"");
+  WTP_PASS_FIXED([fm fileExistsAtPath:[[root stringByAppendingPathComponent:@"plain"]
+                                          stringByAppendingPathComponent:@".git"]],
+                 "S-EXT-110", "and the folder has a .git folder afterwards");
   if (output != nil) {
     [client.app closeWindow:[output objectForKey:WTPWindowNumber]];
   }
