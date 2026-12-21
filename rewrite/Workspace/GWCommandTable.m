@@ -155,7 +155,7 @@
     { @"View", @"Show Status Bar", @"", 0, "toggleStatusBar:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
     { @"View", @"Hide Toolbar", @"t", cmd | option, "toggleToolbar:", 0 },
-    /* Not built yet: with no responder the item stays dimmed. */
+    /* Dimmed while the front window has no toolbar to customize. */
     { @"View", @"Customize Toolbar...", @"", 0, "customizeToolbar:", 0 },
     { @"View", @"-", @"", 0, NULL, 0 },
     { @"View", @"Show View Options", @"j", cmd, "showViewOptions:", 0 },

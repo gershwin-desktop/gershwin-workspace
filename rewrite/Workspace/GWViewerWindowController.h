@@ -28,6 +28,8 @@ extern NSString *const GWViewTypeFlow;
 - (void)viewer:(GWViewerWindowController *)viewer openFolder:(NSString *)path;
 /* View > View Behavior: replace viewer by one of the other kind. */
 - (void)viewer:(GWViewerWindowController *)viewer switchToSpatial:(BOOL)spatial;
+/* The toolbar's Eject: disks among paths are ejected, the rest is left. */
+- (void)viewer:(GWViewerWindowController *)viewer ejectPaths:(NSArray *)paths;
 @end
 
 @interface GWViewerWindowController : NSWindowController <NSWindowDelegate>

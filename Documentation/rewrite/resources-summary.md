@@ -109,7 +109,7 @@ Gpl images under `Workspace/` and `FSNode/` (the ones the rewrite actually ships
 - `Workspace/Resources/Icons/switchOn.tiff`
 - `Workspace/Resources/Icons/watch.tiff`
 
-Check-class images (need a decision): none. `Workspace.png`, `CD.icns`, `Eject.icns` and `Network.icns` were confirmed as made by Simon Peter by the author on 2026-12-21 and are `ours`; the three `.icns` files ship unchanged in `rewrite/Workspace/Resources/` (GNUstep reads `.icns` itself, so no conversion was needed).
+Check-class images (need a decision): none. `Workspace.png`, `CD.icns`, `Eject.icns` and `Network.icns` were confirmed as made by Simon Peter by the author on 2026-12-21 and are `ours`; the three `.icns` files and the toolbar pictures `GWToolbar{Path,NewFolder,Delete,Connect,GetInfo}.tiff` (listed `ours` in `resources.tsv`) ship unchanged in `rewrite/Workspace/Resources/` (GNUstep reads `.icns` itself, so no conversion was needed).
 
 ## Gorm, nib and rtfd bundles
 

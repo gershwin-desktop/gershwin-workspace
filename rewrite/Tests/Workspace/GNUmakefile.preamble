@@ -427,6 +427,8 @@ t_GridSpacing_OBJC_FILES += GWIconLayout.m GWArrangeLogically.m \
 # (Q-C-0084) The status line text, built in as it is, with ARC like the
 # application.
 t_StatusBarText_OBJC_FILES += GWViewerChrome.m
+# (Q-C-0128) The toolbar's configuration, built in the same way.
+t_ToolbarConfig_OBJC_FILES += GWViewerChrome.m
 ../../Workspace/GWViewerChrome.m_FILE_FLAGS += -fobjc-arc
 
 # (Q-C-0200, Q-C-0202) The Look Inside panel follows a collection's

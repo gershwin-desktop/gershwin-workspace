@@ -17,230 +17,384 @@ static NSFont *ChromeFont(void)
 
 #pragma mark - Toolbar
 
-/* Measured on the old application's toolbar (S-VIEW-347). */
-static const CGFloat ToolbarControlHeight = 22;
-static const CGFloat ToolbarControlTop = 9;
-static const CGFloat ToolbarEdge = 10;
-static const CGFloat ToolbarSearchEdge = 11;
-static const CGFloat ToolbarGap = 20;
-static const CGFloat SegmentWidth = 28;
-static const CGFloat ButtonWidth = 57;
-static const CGFloat SearchWidth = 240;
+/* The identifiers are stored in the user's defaults and never change
+ * (S-VIEW-309). */
+NSString *const GWToolbarIdentifier = @"GWBrowsingViewerToolbar";
+static NSString *const BackForwardItem = @"GWToolbarBackForwardItem";
+static NSString *const ViewModeItem = @"GWToolbarViewModeItem";
+static NSString *const SearchItem = @"GWToolbarSearchItem";
+static NSString *const PathItem = @"GWToolbarPathItem";
 
+/* The pictures at 16 points in 22-point controls (S-VIEW-347). */
+static const CGFloat ToolbarControlHeight = 22;
+static const CGFloat SegmentWidth = 28;
+const CGFloat GWToolbarSearchMaxWidth = 240;
+/* The field shrinks to this in the palette and grows to the maximum in a
+ * wide window, as in the old application. */
+const CGFloat GWToolbarSearchMinWidth = 97;
+NSString *const GWToolbarBackForwardLabel = @"Back";
+
+/* The pictures are the old application's own 16-point TIFFs, drawn at
+ * their size (the Action picture is 24 points wide); the palette copies the
+ * controls by archiving, which keeps only the name of a picture. */
 static NSImage *ToolbarImage(NSString *name)
 {
-  /* A copy: a named image is shared, and its size is everybody's. */
-  NSImage *image = [[NSImage imageNamed:name] copy];
-  [image setSize:NSMakeSize(16, 16)];
-  return image;
+  return [NSImage imageNamed:name];
 }
 
-@implementation GWToolbarView {
-  /* Left to right: {label, control, action, segment (absent for a whole
-   * control)}; the view control is one entry with an action per segment. */
-  NSMutableArray *_entries;
-  NSSegmentedControl *_history;
-  NSSegmentedControl *_views;
-  NSArray *_viewActions;
-  NSButton *_lookInside;
-  NSButton *_action;
-  NSSearchField *_search;
-}
-
-- (instancetype)initWithFrame:(NSRect)frame
+/* The toolbar asks every control to size itself to its picture before it
+ * places it, which makes the segments 24 points tall; the controls keep
+ * the 22 points of S-VIEW-347. */
+@interface GWToolbarSegments : NSSegmentedControl
+@end
+@implementation GWToolbarSegments
+- (void)sizeToFit
 {
-  self = [super initWithFrame:frame];
+}
+@end
+
+@interface GWToolbarButton : NSButton
+@end
+@implementation GWToolbarButton
+- (void)sizeToFit
+{
+}
+@end
+
+/* The picture buttons: identifier -> label, picture, width, action. */
+NSDictionary *GWToolbarButtonSpecs(void)
+{
+  static NSDictionary *specs;
+  if (specs == nil) {
+    specs = @{
+      @"GWToolbarLookInsideItem" : @[ @"Look Inside", @"GWToolbarLookInside", @57, @"lookInside:" ],
+      @"GWToolbarActionItem" : @[ @"Action", @"GWToolbarAction", @57, @"showActionMenu:" ],
+      PathItem : @[ @"Path", @"GWToolbarPath", @44, @"showPathMenu:" ],
+      @"GWToolbarNewFolderItem" : @[ @"New Folder", @"GWToolbarNewFolder", @58, @"newFolder:" ],
+      @"GWToolbarDeleteItem" : @[ @"Delete", @"GWToolbarDelete", @40, @"moveToTrash:" ],
+      @"GWToolbarGetInfoItem" : @[ @"Get Info", @"GWToolbarGetInfo", @40, @"getInfo:" ],
+      @"GWToolbarEjectItem" : @[ @"Eject", @"GWToolbarEject", @40, @"ejectSelection:" ],
+      @"GWToolbarConnectItem" : @[ @"Connect", @"GWToolbarConnect", @40, @"connectToServer:" ]
+    };
+  }
+  return specs;
+}
+
+/* The segments of the two segmented items: picture and action. */
+static NSArray *SegmentSpecs(NSString *identifier)
+{
+  if ([identifier isEqual:BackForwardItem]) {
+    return @[
+      @[ @"Back", @"GWToolbarBack", @"goBack:" ],
+      @[ @"Forward", @"GWToolbarForward", @"goForward:" ]
+    ];
+  }
+  return @[
+    @[ @"Icons", @"GWToolbarIconView", @"viewAsIcons:" ],
+    @[ @"List", @"GWToolbarListView", @"viewAsList:" ],
+    @[ @"Columns", @"GWToolbarColumnView", @"viewAsColumns:" ],
+    @[ @"Item Flow", @"GWToolbarItemFlowView", @"viewAsFlow:" ]
+  ];
+}
+
+/* Back and Forward, view mode, Look Inside, Action, then Search at the
+ * right, the middle ones centred between flexible spaces (S-VIEW-309). */
+NSArray *GWToolbarDefaultIdentifiers(void)
+{
+  return @[
+    BackForwardItem, NSToolbarFlexibleSpaceItemIdentifier, ViewModeItem, @"GWToolbarLookInsideItem",
+    @"GWToolbarActionItem", NSToolbarFlexibleSpaceItemIdentifier, SearchItem
+  ];
+}
+
+/* The order of the palette. */
+NSArray *GWToolbarAllowedIdentifiers(void)
+{
+  return @[
+    BackForwardItem, PathItem, ViewModeItem, @"GWToolbarActionItem", @"GWToolbarEjectItem",
+    NSToolbarCustomizeToolbarItemIdentifier, @"GWToolbarNewFolderItem", @"GWToolbarDeleteItem",
+    @"GWToolbarConnectItem", @"GWToolbarGetInfoItem", SearchItem, @"GWToolbarLookInsideItem",
+    NSToolbarSeparatorItemIdentifier, NSToolbarSpaceItemIdentifier,
+    NSToolbarFlexibleSpaceItemIdentifier
+  ];
+}
+
+@implementation GWToolbar {
+  NSToolbar *_toolbar;
+}
+
+- (instancetype)init
+{
+  self = [super init];
   if (self == nil) {
     return nil;
   }
-  /* The default set (S-VIEW-309): Back and Forward, view mode, Look
-   * Inside, Action, then Search at the right. */
-  _history = [self segmentsWithImages:@[ @"GWToolbarBack", @"GWToolbarForward" ]];
-  [[_history cell] setTrackingMode:NSSegmentSwitchTrackingMomentary];
-  _viewActions = @[ @"viewAsIcons:", @"viewAsList:", @"viewAsColumns:", @"viewAsFlow:" ];
-  _views = [self segmentsWithImages:@[
-    @"GWToolbarIconView", @"GWToolbarListView", @"GWToolbarColumnView", @"GWToolbarItemFlowView"
-  ]];
-  _lookInside = [self buttonWithImage:@"GWToolbarLookInside" action:@selector(lookInside:)];
-  _action = [self buttonWithImage:@"GWToolbarAction" action:@selector(showActionMenu:)];
-  _search = [[NSSearchField alloc] initWithFrame:NSZeroRect];
-  [[_search cell] setPlaceholderString:@"Search"];
-  /* The cell sends its action on every key; the window pauses before
-   * searching (Q-C-0171). */
-  [_search setTarget:self];
-  [_search setAction:@selector(searchFieldChanged:)];
-  [self addSubview:_search];
-  _entries = [NSMutableArray array];
-  [_entries addObject:@{
-    @"label" : @"Back",
-    @"control" : _history,
-    @"action" : @"goBack:",
-    @"segment" : @0
-  }];
-  [_entries addObject:@{
-    @"label" : @"Forward",
-    @"control" : _history,
-    @"action" : @"goForward:",
-    @"segment" : @1
-  }];
-  [_entries addObject:@{ @"label" : @"View", @"control" : _views }];
-  [_entries addObject:@{
-    @"label" : @"Look Inside",
-    @"control" : _lookInside,
-    @"action" : @"lookInside:"
-  }];
-  [_entries
-      addObject:@{ @"label" : @"Action", @"control" : _action, @"action" : @"showActionMenu:" }];
-  [_entries addObject:@{ @"label" : @"Search", @"control" : _search }];
-  [self layOutControls];
+  /* One identifier for every browsing window, so the toolkit keeps their
+   * configurations alike and stores it once (S-VIEW-309). */
+  _toolbar = [[NSToolbar alloc] initWithIdentifier:GWToolbarIdentifier];
+  /* Before the delegate: setting the delegate loads the stored
+   * configuration, which keeps the user's display mode. */
+  [_toolbar setDisplayMode:NSToolbarDisplayModeIconOnly];
+  [_toolbar setDelegate:self];
+  [_toolbar setAllowsUserCustomization:YES];
+  [_toolbar setAutosavesConfiguration:YES];
   return self;
 }
 
-- (NSSegmentedControl *)segmentsWithImages:(NSArray *)names
+- (NSToolbar *)toolbar
 {
-  NSSegmentedControl *control = [[NSSegmentedControl alloc]
-      initWithFrame:NSMakeRect(0, 0, SegmentWidth * [names count], ToolbarControlHeight)];
-  [control setSegmentCount:[names count]];
-  for (NSUInteger i = 0; i < [names count]; i++) {
-    [control setWidth:SegmentWidth forSegment:i];
-    [control setLabel:@"" forSegment:i];
-    [control setImage:ToolbarImage([names objectAtIndex:i]) forSegment:i];
-  }
-  [control setTarget:self];
-  [control setAction:@selector(segmentClicked:)];
-  [self addSubview:control];
-  return control;
+  return _toolbar;
 }
 
-- (NSButton *)buttonWithImage:(NSString *)name action:(SEL)action
+#pragma mark Delegate
+
+- (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar *)toolbar
 {
-  NSButton *button =
-      [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, ButtonWidth, ToolbarControlHeight)];
-  [button setBezelStyle:NSTexturedRoundedBezelStyle];
-  [button setTitle:@""];
-  [button setImage:ToolbarImage(name)];
-  [button setImagePosition:NSImageOnly];
-  [button setAction:action];
-  [self addSubview:button];
-  return button;
+  return GWToolbarDefaultIdentifiers();
 }
 
-/* Back and Forward at the left, Search at the right, the rest centred
- * between them as two flexible spaces would leave it. */
-- (void)layOutControls
+- (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar *)toolbar
 {
-  CGFloat y = NSHeight([self bounds]) - ToolbarControlTop - ToolbarControlHeight;
-  [_history setFrameOrigin:NSMakePoint(ToolbarEdge, y)];
-  CGFloat searchX = NSWidth([self bounds]) - ToolbarSearchEdge - SearchWidth;
-  [_search setFrame:NSMakeRect(searchX, y, SearchWidth, ToolbarControlHeight)];
-  NSArray *centre = @[ _views, _lookInside, _action ];
-  CGFloat width = ToolbarGap * ([centre count] - 1);
-  for (NSView *view in centre) {
-    width += NSWidth([view frame]);
-  }
-  CGFloat x = floor((NSMaxX([_history frame]) + searchX - width) / 2);
-  for (NSView *view in centre) {
-    [view setFrameOrigin:NSMakePoint(x, y)];
-    x += NSWidth([view frame]) + ToolbarGap;
-  }
+  return GWToolbarAllowedIdentifiers();
 }
 
-- (void)resizeSubviewsWithOldSize:(NSSize)oldSize
+- (NSToolbarItem *)toolbar:(NSToolbar *)toolbar
+        itemForItemIdentifier:(NSString *)identifier
+    willBeInsertedIntoToolbar:(BOOL)inserted
 {
-  [self layOutControls];
+  NSToolbarItem *item = [[NSToolbarItem alloc] initWithItemIdentifier:identifier];
+  NSArray *spec = [GWToolbarButtonSpecs() objectForKey:identifier];
+  NSView *view = nil;
+  NSString *label = nil;
+  NSString *paletteLabel = nil;
+  if (spec != nil) {
+    NSButton *button = [[GWToolbarButton alloc]
+        initWithFrame:NSMakeRect(0, 0, [[spec objectAtIndex:2] doubleValue], ToolbarControlHeight)];
+    [button setBezelStyle:NSTexturedRoundedBezelStyle];
+    [button setTitle:@""];
+    [button setImage:ToolbarImage([spec objectAtIndex:1])];
+    [button setImagePosition:NSImageOnly];
+    [button setTarget:self];
+    [button setAction:@selector(buttonClicked:)];
+    view = button;
+    label = [spec objectAtIndex:0];
+  }
+  else if ([identifier isEqual:BackForwardItem] || [identifier isEqual:ViewModeItem]) {
+    NSArray *segments = SegmentSpecs(identifier);
+    NSSegmentedControl *control = [[GWToolbarSegments alloc]
+        initWithFrame:NSMakeRect(0, 0, SegmentWidth * [segments count], ToolbarControlHeight)];
+    [control setSegmentCount:[segments count]];
+    for (NSUInteger i = 0; i < [segments count]; i++) {
+      [control setWidth:SegmentWidth forSegment:i];
+      [control setLabel:@"" forSegment:i];
+      [control setImage:ToolbarImage([[segments objectAtIndex:i] objectAtIndex:1]) forSegment:i];
+    }
+    if ([identifier isEqual:BackForwardItem]) {
+      [[control cell] setTrackingMode:NSSegmentSwitchTrackingMomentary];
+    }
+    [control setTarget:self];
+    [control setAction:@selector(segmentClicked:)];
+    view = control;
+    label = [identifier isEqual:BackForwardItem] ? GWToolbarBackForwardLabel : @"View";
+    if ([identifier isEqual:BackForwardItem]) {
+      paletteLabel = @"Back/Forward";
+    }
+  }
+  else if ([identifier isEqual:SearchItem]) {
+    NSSearchField *search = [[NSSearchField alloc]
+        initWithFrame:NSMakeRect(0, 0, GWToolbarSearchMaxWidth, ToolbarControlHeight)];
+    [[search cell] setPlaceholderString:@"Search"];
+    /* The cell sends its action on every key; the window pauses before
+     * searching (Q-C-0171). */
+    [search setTarget:self];
+    [search setAction:@selector(searchFieldChanged:)];
+    view = search;
+    label = @"Search";
+  }
+  else if (![identifier isEqual:NSToolbarCustomizeToolbarItemIdentifier] &&
+           ![identifier isEqual:NSToolbarSeparatorItemIdentifier] &&
+           ![identifier isEqual:NSToolbarSpaceItemIdentifier] &&
+           ![identifier isEqual:NSToolbarFlexibleSpaceItemIdentifier]) {
+    return nil;
+  }
+  if (view != nil) {
+    [item setView:view];
+    NSSize size = [view frame].size;
+    [item setMaxSize:size];
+    size.width = [identifier isEqual:SearchItem] ? GWToolbarSearchMinWidth : size.width;
+    [item setMinSize:size];
+    [item setLabel:label];
+    /* A label wider than the control would widen the item, so the window
+     * says "Back" where the palette says "Back/Forward". */
+    [item setPaletteLabel:paletteLabel != nil ? paletteLabel : label];
+  }
+  return item;
+}
+
+#pragma mark Actions
+
+- (BOOL)enabledForAction:(SEL)action
+{
+  /* The window answers for what it handles, so a window behind another
+   * still shows its own state; the rest goes the menus' way (S-VIEW-310). */
+  if ([(id)_validator respondsToSelector:action]) {
+    return [_validator validateToolbarAction:action];
+  }
+  return [NSApp targetForAction:action to:nil from:self] != nil;
+}
+
+- (void)buttonClicked:(NSButton *)sender
+{
+  SEL action = [self actionOfButton:sender];
+  if (action != NULL) {
+    [NSApp sendAction:action
+                   to:[(id)_validator respondsToSelector:action] ? _validator : nil
+                 from:sender];
+  }
 }
 
 - (void)segmentClicked:(NSSegmentedControl *)sender
 {
-  NSInteger segment = [sender selectedSegment];
-  NSString *action = nil;
-  if (sender == _views) {
-    action = [_viewActions objectAtIndex:(NSUInteger)segment];
-  }
-  else {
-    action = segment == 0 ? @"goBack:" : @"goForward:";
-  }
-  [NSApp sendAction:NSSelectorFromString(action) to:_validator from:self];
-}
-
-- (void)setValidator:(id<GWToolbarValidator>)validator
-{
-  _validator = validator;
-  [_lookInside setTarget:validator];
-  [_action setTarget:validator];
-}
-
-- (void)selectViewAction:(SEL)action
-{
-  [_views setSelectedSegment:[_viewActions indexOfObject:NSStringFromSelector(action)]];
-}
-
-- (void)validateItems
-{
-  for (NSUInteger i = 0; i < [_viewActions count]; i++) {
-    [_views setEnabled:[_validator validateToolbarAction:NSSelectorFromString(
-                                                             [_viewActions objectAtIndex:i])]
-            forSegment:i];
-  }
-  for (NSDictionary *entry in _entries) {
-    NSString *action = [entry objectForKey:@"action"];
-    if (action == nil) {
-      continue;
-    }
-    BOOL enabled = [_validator validateToolbarAction:NSSelectorFromString(action)];
-    NSNumber *segment = [entry objectForKey:@"segment"];
-    if (segment != nil) {
-      [_history setEnabled:enabled forSegment:[segment integerValue]];
-    }
-    else {
-      [[entry objectForKey:@"control"] setEnabled:enabled];
-    }
-  }
-}
-
-- (NSArray *)itemDescriptions
-{
-  NSMutableArray *items = [NSMutableArray array];
-  for (NSDictionary *entry in _entries) {
-    NSControl *control = [entry objectForKey:@"control"];
-    NSRect frame = [control frame];
-    BOOL enabled = [control isEnabled];
-    NSNumber *segment = [entry objectForKey:@"segment"];
-    if (segment != nil) {
-      NSInteger index = [segment integerValue];
-      frame.origin.x += SegmentWidth * index;
-      frame.size.width = SegmentWidth;
-      enabled = [(NSSegmentedControl *)control isEnabledForSegment:index];
-    }
-    else if (control == _views) {
-      enabled = NO;
-      for (NSInteger i = 0; i < [_views segmentCount]; i++) {
-        enabled = enabled || [_views isEnabledForSegment:i];
-      }
-    }
-    [items addObject:@{
-      @"label" : [entry objectForKey:@"label"],
-      @"enabled" : @(enabled),
-      @"frame" : [NSValue valueWithRect:frame]
-    }];
-  }
-  return items;
-}
-
-- (NSTextField *)searchField
-{
-  return _search;
+  NSString *identifier = [self identifierOfView:sender];
+  NSArray *spec = [SegmentSpecs(identifier) objectAtIndex:(NSUInteger)[sender selectedSegment]];
+  [NSApp sendAction:NSSelectorFromString([spec objectAtIndex:2]) to:_validator from:self];
 }
 
 - (void)searchFieldChanged:(id)sender
 {
   /* The text is read from the field itself (S-VIEW-311). */
-  [_validator searchFieldChanged:[_search stringValue]];
+  [_validator searchFieldChanged:[[self searchField] stringValue]];
 }
 
-- (void)drawRect:(NSRect)dirty
+#pragma mark Items
+
+/* The identifier of the item that shows view. */
+- (NSString *)identifierOfView:(NSView *)view
 {
-  [[GSTheme theme] drawToolbarRect:dirty frame:[self bounds] borderMask:GSToolbarViewBottomBorder];
+  for (NSToolbarItem *item in [_toolbar items]) {
+    if ([item view] == view) {
+      return [item itemIdentifier];
+    }
+  }
+  return nil;
+}
+
+- (SEL)actionOfButton:(NSButton *)button
+{
+  NSString *name =
+      [[GWToolbarButtonSpecs() objectForKey:[self identifierOfView:button]] lastObject];
+  return name != nil ? NSSelectorFromString(name) : NULL;
+}
+
+- (NSView *)viewOfItem:(NSString *)identifier
+{
+  for (NSToolbarItem *item in [_toolbar items]) {
+    if ([[item itemIdentifier] isEqual:identifier]) {
+      return [item view];
+    }
+  }
+  return nil;
+}
+
+- (NSTextField *)searchField
+{
+  return (NSTextField *)[self viewOfItem:SearchItem];
+}
+
+- (void)setShown:(BOOL)shown
+{
+  if ([_toolbar isVisible] != shown) {
+    [_toolbar setVisible:shown];
+  }
+}
+
+- (BOOL)isCustomizing
+{
+  return [_toolbar customizationPaletteIsRunning];
+}
+
+- (void)customize
+{
+  if (![self isCustomizing]) {
+    [_toolbar runCustomizationPalette:nil];
+  }
+}
+
+- (void)selectViewAction:(SEL)action
+{
+  NSArray *segments = SegmentSpecs(ViewModeItem);
+  for (NSUInteger i = 0; i < [segments count]; i++) {
+    if ([[[segments objectAtIndex:i] lastObject] isEqual:NSStringFromSelector(action)]) {
+      [(NSSegmentedControl *)[self viewOfItem:ViewModeItem] setSelectedSegment:(NSInteger)i];
+    }
+  }
+}
+
+- (void)validateItems
+{
+  for (NSToolbarItem *item in [_toolbar items]) {
+    NSView *view = [item view];
+    if ([view isKindOfClass:[NSSegmentedControl class]]) {
+      NSArray *segments = SegmentSpecs([item itemIdentifier]);
+      for (NSUInteger i = 0; i < [segments count]; i++) {
+        [(NSSegmentedControl *)view
+            setEnabled:[self enabledForAction:NSSelectorFromString(
+                                                  [[segments objectAtIndex:i] objectAtIndex:2])]
+            forSegment:(NSInteger)i];
+      }
+    }
+    else if ([view isKindOfClass:[NSButton class]]) {
+      SEL action = [self actionOfButton:(NSButton *)view];
+      [(NSButton *)view setEnabled:action != NULL && [self enabledForAction:action]];
+    }
+  }
+}
+
+/* The controls left to right: label, enabled, frame in the window.  A
+ * segmented Back and Forward is two, the view control one. */
+- (NSArray *)itemDescriptions
+{
+  NSMutableArray *items = [NSMutableArray array];
+  for (NSToolbarItem *item in [_toolbar items]) {
+    NSView *view = [item view];
+    if ([view window] == nil) {
+      continue;
+    }
+    NSRect frame = [view convertRect:[view bounds] toView:nil];
+    if ([view isKindOfClass:[NSSegmentedControl class]]) {
+      NSSegmentedControl *control = (NSSegmentedControl *)view;
+      NSArray *segments = SegmentSpecs([item itemIdentifier]);
+      BOOL whole = [[item itemIdentifier] isEqual:ViewModeItem];
+      BOOL any = NO;
+      for (NSInteger i = 0; i < [control segmentCount]; i++) {
+        any = any || [control isEnabledForSegment:i];
+        if (!whole) {
+          NSRect part = NSMakeRect(NSMinX(frame) + SegmentWidth * i, NSMinY(frame), SegmentWidth,
+                                   NSHeight(frame));
+          [items addObject:@{
+            @"label" : [[segments objectAtIndex:(NSUInteger)i] objectAtIndex:0],
+            @"enabled" : @([control isEnabledForSegment:i]),
+            @"frame" : [NSValue valueWithRect:part]
+          }];
+        }
+      }
+      if (whole) {
+        [items addObject:@{
+          @"label" : @"View",
+          @"enabled" : @(any),
+          @"frame" : [NSValue valueWithRect:frame]
+        }];
+      }
+    }
+    else if ([view isKindOfClass:[NSControl class]]) {
+      [items addObject:@{
+        @"label" : [item label],
+        @"enabled" : @([(NSControl *)view isEnabled]),
+        @"frame" : [NSValue valueWithRect:frame]
+      }];
+    }
+  }
+  return items;
 }
 
 @end

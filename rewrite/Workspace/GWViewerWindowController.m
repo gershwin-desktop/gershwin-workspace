@@ -49,8 +49,6 @@ static NSString *const ShowToolbarKey = @"GWShowToolbar";
 static NSString *const ShowSidebarKey = @"GWShowSidebar";
 static NSString *const BarsChangedNotification = @"GWViewerBarsChanged";
 
-/* Measured on the old app's window (S-VIEW-347). */
-static const CGFloat ToolbarHeight = 41;
 static const CGFloat StatusHeight = 17;
 /* The viewer window's style, shared by its creation and its fit to the screen. */
 static const NSUInteger ViewerStyleMask =
@@ -87,7 +85,7 @@ static BOOL GlobalFlag(NSString *key)
   GWColumnLayout *_columnLayout;
   NSDictionary *_appliedColumnOptions;
   NSScrollView *_scroll;
-  GWToolbarView *_toolbar;
+  GWToolbar *_toolbar;
   GWPathBar *_pathBar;
   GWStatusBar *_statusBar;
   GWSidebar *_sidebar;
@@ -151,6 +149,13 @@ static BOOL GlobalFlag(NSString *key)
   [window setReleasedWhenClosed:NO];
   /* Small enough that a stored size is never raised (S-VIEW-319). */
   [window setMinSize:NSMakeSize(240, 160)];
+  if (!spatial) {
+    /* Before the frame: the toolbar takes its place inside the frame
+     * only when it is there first (S-VIEW-347). */
+    _toolbar = [[GWToolbar alloc] init];
+    _toolbar.validator = self;
+    [window setToolbar:[_toolbar toolbar]];
+  }
   /* The frame is final before the window first appears (Q-C-0073). */
   [window setFrame:[self frameOnScreen:rect] display:NO];
   [window setDelegate:self];
@@ -393,10 +398,6 @@ static BOOL GlobalFlag(NSString *key)
   _statusBar = [[GWStatusBar alloc] initWithFrame:NSMakeRect(0, 0, 100, StatusHeight)];
   [content addSubview:_statusBar];
   if (!_spatial) {
-    _toolbar = [[GWToolbarView alloc]
-        initWithFrame:NSMakeRect(0, 0, NSWidth([content bounds]), ToolbarHeight)];
-    _toolbar.validator = self;
-    [content addSubview:_toolbar];
     _pathBar = [[GWPathBar alloc] initWithFrame:NSMakeRect(0, 0, 100, PathBarHeight)];
     _pathBar.target = self;
     [content addSubview:_pathBar];
@@ -419,12 +420,10 @@ static BOOL GlobalFlag(NSString *key)
 /* Content and panes are laid out explicitly on every change (S-VIEW-317). */
 - (void)tile
 {
+  /* The toolkit keeps the toolbar above the content, so the content
+   * is measured once it is placed. */
+  [_toolbar setShown:[self toolbarShown]];
   NSRect area = [[[self window] contentView] bounds];
-  [_toolbar setHidden:![self toolbarShown]];
-  if (_toolbar != nil && [self toolbarShown]) {
-    [_toolbar setFrame:NSMakeRect(0, NSMaxY(area) - ToolbarHeight, NSWidth(area), ToolbarHeight)];
-    area.size.height -= ToolbarHeight;
-  }
   if ([_search isActive]) {
     CGFloat bar = [_search barHeight];
     [_search.bar setFrame:NSMakeRect(0, NSMaxY(area) - bar, NSWidth(area), bar)];
@@ -1027,11 +1026,14 @@ static BOOL GlobalFlag(NSString *key)
 }
 
 /* What the record holds for this window: the content rectangle measured
- * from the real geometry, converted by the one rule of S-VIEW-329. */
+ * from the real geometry, converted by the one rule of S-VIEW-329.  The
+ * toolbar belongs to it, so the class method is asked: the window's own
+ * leaves the toolbar out. */
 - (NSRect)storedBounds
 {
   NSWindow *window = [self window];
-  return GWStoredBoundsFromContentRect([window contentRectForFrameRect:[window frame]],
+  return GWStoredBoundsFromContentRect([NSWindow contentRectForFrameRect:[window frame]
+                                                               styleMask:ViewerStyleMask],
                                        [self storeScale]);
 }
 
@@ -1243,8 +1245,7 @@ static BOOL GlobalFlag(NSString *key)
   NSMutableArray *items = [NSMutableArray array];
   [_toolbar validateItems];
   for (NSDictionary *item in [_toolbar itemDescriptions]) {
-    NSRect local = [[item objectForKey:@"frame"] rectValue];
-    NSRect screen = [[self window] convertRectToScreen:[_toolbar convertRect:local toView:nil]];
+    NSRect screen = [[self window] convertRectToScreen:[[item objectForKey:@"frame"] rectValue]];
     NSMutableDictionary *d = [item mutableCopy];
     [d setObject:[NSValue valueWithRect:screen] forKey:@"frame"];
     [items addObject:d];
@@ -1540,8 +1541,12 @@ static BOOL GlobalFlag(NSString *key)
   if (sel_isEqual(action, @selector(toggleToolbar:))) {
     return !_spatial;
   }
-  if (sel_isEqual(action, @selector(toggleSidebar:))) {
+  if (sel_isEqual(action, @selector(toggleSidebar:)) ||
+      sel_isEqual(action, @selector(customizeToolbar:))) {
     return [self toolbarShown];
+  }
+  if (sel_isEqual(action, @selector(ejectSelection:))) {
+    return [_collection hasSelectedItems];
   }
   if (sel_isEqual(action, @selector(makeAlias:))) {
     return [_collection hasSelectedItems] &&
@@ -1556,6 +1561,11 @@ static BOOL GlobalFlag(NSString *key)
 
 - (BOOL)validateToolbarAction:(SEL)action
 {
+  /* The menu's Get Info also works on the folder itself; the toolbar's
+   * button needs a selection (S-VIEW-311). */
+  if (sel_isEqual(action, @selector(getInfo:))) {
+    return [_collection hasSelectedItems];
+  }
   return [self validateAction:action];
 }
 
@@ -1980,6 +1990,42 @@ static BOOL GlobalFlag(NSString *key)
   else {
     [self showFolder:parent selecting:@[ [_path lastPathComponent] ]];
   }
+}
+
+- (void)customizeToolbar:(id)sender
+{
+  [_toolbar customize];
+}
+
+/* The folders from here up to the root, as a pull-down. */
+- (void)showPathMenu:(id)sender
+{
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+  for (NSString *path = _path;; path = [path stringByDeletingLastPathComponent]) {
+    id<NSMenuItem> item =
+        [menu addItemWithTitle:[[NSFileManager defaultManager] displayNameAtPath:path]
+                        action:@selector(showPathFromMenu:)
+                 keyEquivalent:@""];
+    [item setRepresentedObject:path];
+    [item setTarget:self];
+    if ([path isEqualToString:@"/"]) {
+      break;
+    }
+  }
+  NSEvent *event = [NSApp currentEvent];
+  if (event != nil) {
+    [NSMenu popUpContextMenu:menu withEvent:event forView:sender];
+  }
+}
+
+- (void)showPathFromMenu:(NSMenuItem *)item
+{
+  [self showFolder:[item representedObject] selecting:nil];
+}
+
+- (void)ejectSelection:(id)sender
+{
+  [_viewerOwner viewer:self ejectPaths:[self selectedPaths]];
 }
 
 - (void)showActionMenu:(id)sender

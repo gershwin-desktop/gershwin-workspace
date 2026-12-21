@@ -358,6 +358,11 @@ static void CreateStandardFolders(void)
   [self openFolderAtPath:path newBrowser:NO];
 }
 
+- (void)viewer:(GWViewerWindowController *)viewer ejectPaths:(NSArray *)paths
+{
+  [_desktop ejectPaths:paths];
+}
+
 - (void)viewer:(GWViewerWindowController *)viewer switchToSpatial:(BOOL)spatial
 {
   /* The replacement takes the frame before it shows, and the old window

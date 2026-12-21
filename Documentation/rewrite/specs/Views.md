@@ -878,13 +878,37 @@ is persisted; everything else is shared.
 
 ### 4.2 Chrome
 
-- **S-VIEW-309** Toolbar.  One configuration is shared by all browsing
-  windows (one stored identifier, so customizing one changes all).  Default
-  items: Back and Forward, flexible space, view mode, Look Inside, Action,
-  flexible space, Search.  The palette adds Path, New Folder, Delete, Get
-  Info, Eject, Connect, Customize, separator, space and flexible space.
-  Item identifiers are stored user data and never change.  Cards: Q-C-0128,
-  Q-C-0129.  Test: Viewers/t_NeedsWTP.m (Q-C-0128).
+- **S-VIEW-309** Toolbar.  The toolkit's toolbar (identifier
+  `GWBrowsingViewerToolbar`, customizable, the choice stored by the toolkit
+  under the defaults key `NSToolbar Config GWBrowsingViewerToolbar` of the
+  application domain: `items`, `displayMode`, `sizeMode`, `isVisible`).  One
+  configuration is shared by all browsing windows, open ones included, so
+  customizing one changes all; a spatial window has none.  Default items:
+  Back and Forward, flexible space, view mode, Look Inside, Action, flexible
+  space, Search.  The palette, in this order, offers Back/Forward, Path, View,
+  Action, Eject, Customize, New Folder, Delete, Connect, Get Info, Search,
+  Look Inside, separator, space and flexible space; items are dragged in,
+  within the bar and out of it, and the palette has the display mode, the
+  small size and Reset.  View > Customize Toolbar... opens the palette and is
+  enabled only while the front window shows a toolbar (dimmed with no folder
+  window, with a spatial window and while the toolbar is hidden).  Path
+  pulls down the folders up to the root, Delete moves the selection to the
+  Trash, Eject ejects disks among the selection, Connect is Go > Connect to
+  Server....  Path, New Folder, Delete, Connect and Get Info are bordered
+  picture buttons like Look Inside and Action, with the old application's
+  16-point pictures drawn at their size (`GWToolbarPath`, `...NewFolder`,
+  `...Delete`, `...Connect`, `...GetInfo`) and 44, 58, 40, 40 and 40 points
+  wide, 22 high; Eject is 40 wide.  The Search field is 97 points wide in the
+  palette and grows to 240 in a wide window.  The window labels Back and
+  Forward "Back" (a wider label would widen the item), the palette
+  "Back/Forward"; Get Info needs a selection.  A stored display mode is kept
+  at the next start (the default is Icon Only).  Item identifiers (`GWToolbarBackForwardItem`, `...PathItem`,
+  `...ViewModeItem`, `...ActionItem`, `...EjectItem`, `...NewFolderItem`,
+  `...DeleteItem`, `...ConnectItem`, `...GetInfoItem`, `...SearchItem`,
+  `...LookInsideItem` and the toolkit's standard ones) are stored user data
+  and never change.  Cards: Q-C-0128, Q-C-0129.  Tests: Workspace/t_ToolbarConfig.m,
+  Viewers/t_ToolbarCustomize.m (the palette's dragging is not reachable
+  over WTP: Viewers/t_NeedsWTP.m).
 - **S-VIEW-347** The toolbar looks like the old app's: 41 points tall,
   drawn with the theme's toolbar gradient; Back and Forward one segmented
   control of 28-point picture segments 10 points from the left; the view

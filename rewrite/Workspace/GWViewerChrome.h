@@ -19,15 +19,39 @@
 - (void)searchFieldChanged:(NSString *)text;
 @end
 
-@interface GWToolbarView : NSView
+/* The toolbar of a browsing window: one identifier for all of them, so a
+ * change made through the customization palette reaches every window and
+ * is stored once (S-VIEW-309). */
+/* The stored identifiers: the toolbar's, the default set and the items of
+ * the palette (S-VIEW-309). */
+extern NSString *const GWToolbarIdentifier;
+NSArray *GWToolbarDefaultIdentifiers(void);
+NSArray *GWToolbarAllowedIdentifiers(void);
+/* The picture buttons: identifier -> label, picture name, width, action. */
+NSDictionary *GWToolbarButtonSpecs(void);
+/* The search field's width in the palette and in a wide window. */
+extern const CGFloat GWToolbarSearchMinWidth;
+extern const CGFloat GWToolbarSearchMaxWidth;
+/* What the window says where the palette says "Back/Forward". */
+extern NSString *const GWToolbarBackForwardLabel;
+
+@interface GWToolbar : NSObject <NSToolbarDelegate>
 @property (nonatomic, weak) id<GWToolbarValidator> validator;
+/* To hand to the window; the toolkit places it above the content. */
+- (NSToolbar *)toolbar;
+/* Hiding keeps the configuration. */
+- (void)setShown:(BOOL)shown;
 /* Revalidates every item; called after any change of the window. */
 - (void)validateItems;
 /* Shows which view the window shows (one of the viewAs... actions). */
 - (void)selectViewAction:(SEL)action;
-/* The items left to right: label, enabled, frame in this view. */
+/* The controls left to right: label, enabled, frame in the window. */
 - (NSArray *)itemDescriptions;
+/* Nil when the user took the item out. */
 - (NSTextField *)searchField;
+/* The palette of View > Customize Toolbar... */
+- (BOOL)isCustomizing;
+- (void)customize;
 @end
 
 /* "N items" or "N of M selected", then ", X available" (S-VIEW-315). */
