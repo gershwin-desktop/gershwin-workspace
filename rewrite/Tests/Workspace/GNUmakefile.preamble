@@ -501,3 +501,7 @@ t_ExtensionBadges_OBJC_FILES += GWLauncher.m
 # (S-SHELL-330) The termination signal listener.
 t_TerminationSignal_OBJC_FILES += GWTerminationSignal.m
 ../../Workspace/GWTerminationSignal.m_FILE_FLAGS += -fobjc-arc
+
+# (S-VIEW-364) Which menu commands stay enabled in a modal dialog.
+t_ModalEditMenu_OBJC_FILES += GWModalEditMenu.m
+../../Workspace/GWModalEditMenu.m_FILE_FLAGS += -fobjc-arc

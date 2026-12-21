@@ -1358,6 +1358,17 @@ schedule file.
   Option there either.  Cards: Q-B-0038, Q-B-0091, Q-B-0245.  Test: unit
   `rewrite/Tests/Workspace/t_PlaceCounterpart.m`; contract
   `Tests/Contract/Shell/t_PlaceCounterpart.m` (both applications).
+- **S-VIEW-364** Modal dialogs and the menu.  While a dialog runs modally,
+  the application's commands must not act behind it: every menu command the
+  application validates is disabled, except Cut, Copy, Paste, Select All,
+  Undo and Redo, which are enabled only when the dialog's first responder
+  can do them now.  Cut needs an editable text with a selection, Copy a
+  selection, Paste an editable text, Undo and Redo a step to undo or redo
+  in the responder's undo manager; Select All goes to the text with or
+  without a selection.  The editing items of a dialog's own text field are
+  validated by the field itself, as always.  Cards: Q-B-0040.  Test: unit
+  `rewrite/Tests/Workspace/t_ModalEditMenu.m` (the rule; the menu hook needs
+  a running application and is not tested).
 
 Design-away notes (area 4).
 

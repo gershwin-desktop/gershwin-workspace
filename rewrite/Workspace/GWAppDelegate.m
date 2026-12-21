@@ -12,6 +12,7 @@
 #import "GWExtensionsManager.h"
 #import "GWLauncher.h"
 #import "GWLookInsidePanel.h"
+#import "GWModalEditMenu.h"
 #import "GWNetworkCommands.h"
 #import "GWOpenWith.h"
 #import "GWOperations.h"
@@ -687,6 +688,13 @@ static void CreateStandardFolders(void)
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
   SEL action = [item action];
+  /* Application commands must not act behind a modal dialog: only the
+   * text commands stay, and only where the dialog can do them now
+   * (S-VIEW-364). */
+  NSWindow *modal = [NSApp modalWindow];
+  if (modal != nil) {
+    return GWModalMenuAllows(action, [modal firstResponder]);
+  }
   /* (T-039) Tools and Help need nothing in front. */
   if (sel_isEqual(action, @selector(runCommand:)) ||
       sel_isEqual(action, @selector(openHelpLink:))) {
