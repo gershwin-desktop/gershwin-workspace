@@ -5,14 +5,11 @@
 
 #import "GWShellServices.h"
 #import "GWDockWindowController.h"
-#import "GWExternalTool.h"
 #import "GWGoToFolderPanel.h"
 #import "GWInspector.h"
+#import "GWTerminalChoice.h"
 
 #import <GWPlatform/GWPlatform.h>
-
-/* What the terminal preference holds when nothing was chosen. */
-static NSString *const DefaultTerminal = @"xterm";
 
 @interface GWShellServices () <GWFileManagerDelegate>
 @end
@@ -116,14 +113,6 @@ static GWShellServices *Shared;
 
 #pragma mark - Terminal (S-PREF-101, S-PREF-402)
 
-static NSString *ExecutableInPath(NSString *program)
-{
-  if ([program isAbsolutePath]) {
-    return [[NSFileManager defaultManager] isExecutableFileAtPath:program] ? program : nil;
-  }
-  return GWFindTool(program);
-}
-
 + (void)openTerminalAt:(NSString *)folder
 {
   NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
@@ -131,11 +120,9 @@ static NSString *ExecutableInPath(NSString *program)
       [[NSWorkspace sharedWorkspace] openFile:folder withApplication:@"Terminal"]) {
     return;
   }
-  NSString *program = [defaults stringForKey:@"defxterm"];
-  if ([program length] == 0) {
-    program = DefaultTerminal;
-  }
-  NSString *launchPath = ExecutableInPath(program);
+  NSString *preference = [defaults stringForKey:@"defxterm"];
+  NSString *program = GWTerminalProgramName(preference);
+  NSString *launchPath = GWTerminalProgram(preference);
   if (launchPath == nil) {
     NSRunAlertPanel(@"Open in Terminal", @"The terminal program \"%@\" cannot be found.", @"OK",
                     nil, nil, program);
@@ -189,11 +176,8 @@ static NSString *ExecutableInPath(NSString *program)
 {
   NSArray *selected = [self.collection selectedItems];
   GWItem *item = [selected firstObject];
-  NSString *folder = self.path;
-  if ([selected count] == 1 && item.kind == GWItemKindFolder) {
-    folder = item.path;
-  }
-  [GWShellServices openTerminalAt:folder];
+  [GWShellServices openTerminalAt:GWTerminalFolder(self.path, [selected valueForKey:@"path"],
+                                                   item.kind == GWItemKindFolder)];
 }
 
 @end

@@ -1189,8 +1189,11 @@ behaviour as a window is S-VIEW-308; its content is here.
   notice are unit tested (rewrite Tests/Workspace/t_InteractionRules.m).
 - **S-PREF-402** The default editor and terminal are separate, because they
   are not tied to a type: Editor opens plain-text and "Open in editor"
-  requests; Terminal opens Open in Terminal.  Cards: none.  Test: unit
-  `rewrite/Tests/Core/t_SearchSpecPins.m`.
+  requests; Terminal opens Open in Terminal.  The folder (the one selected folder, else
+  the window's) and the program (the preference, xterm when empty; an
+  absolute path as it is, a name on the search path) are decided by plain
+  functions in `GWTerminalChoice`.  Cards: Q-B-0085.  Test: unit
+  `rewrite/Tests/Core/t_SearchSpecPins.m`, `rewrite/Tests/Workspace/t_TerminalChoice.m`.
 
 ### 3.6 Design notes (Preferences)
 

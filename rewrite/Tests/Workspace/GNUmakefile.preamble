@@ -441,3 +441,7 @@ t_IconCacheTheme_OBJC_FILES += GWIconLayout.m Support/IconLayoutStubs.m
 # launched application, built in as it is, with ARC like the application.
 t_DockLiveness_OBJC_FILES += GWDockLiveness.m GWDockWindowMatch.m
 ../../Workspace/GWDockLiveness.m_FILE_FLAGS += -fobjc-arc
+
+# (Q-B-0085, S-PREF-402) The choice of folder and terminal program is built in
+# as it is.
+t_TerminalChoice_OBJC_FILES += GWExternalTool.m
