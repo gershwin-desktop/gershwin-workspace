@@ -480,3 +480,11 @@ t_InfoWindowOpen_OBJC_FILES += GWLauncher.m
 t_InfoWindowSections_OBJC_FILES += GWLauncher.m
 t_LookInsidePanel_OBJC_FILES += GWLauncher.m
 t_LookInsideSelection_OBJC_FILES += GWLauncher.m
+
+# (S-SHELL-280 to S-SHELL-289) The font watcher is built in as it is, with
+# ARC like the application, with the tool lookup it calls; it watches
+# folders through the tree's CoreServices.
+t_FontWatcher_OBJC_FILES += GWFontWatcher.m GWExternalTool.m
+../../Workspace/GWFontWatcher.m_FILE_FLAGS += -fobjc-arc
+../../Workspace/GWExternalTool.m_FILE_FLAGS += -fobjc-arc
+t_FontWatcher_TOOL_LIBS += -lGWCoreServices

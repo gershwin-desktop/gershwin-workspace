@@ -5,9 +5,8 @@
 
 Status: part 1 (launching) written 2026-12-21 after the user's decisions of
 that day.  Other Shell topics named by the Search spec (global shortcuts,
-Q-B-0032 to 0037, the font watcher, the URL opener) are decided but not yet
-written here; they will be parts 2 and following with ids from
-S-SHELL-2xx.  Written clean room (PLAN section 3): prose only, no code.
+Q-B-0032 to 0037, the font watcher, the URL opener) are written as parts
+2 and following with ids from S-SHELL-2xx (part 2: global shortcuts).  Written clean room (PLAN section 3): prose only, no code.
 
 Scope: every way the application starts a program for the user: opening a
 file or folder bundle, double click, the Dock, Open With, Run, Open in
@@ -201,3 +200,62 @@ and belongs to a later part.
    its start (for instance a shell the user leaves with `exit 1`) shows the
    alert as well.  Say if launched terminals should be excluded.
 3. Opening a URL does not go through the launcher yet (see S-SHELL-104).
+
+# Part 3: font watcher (28x)
+
+Decision of 2026-12-21 (user): the font watcher (Q-B-0077, Q-B-0078) is
+added.  Written clean room from the cards.
+
+- **S-SHELL-280** Purpose.  A font put into or taken out of a font folder
+  shows up in running applications without a log out.  The folders are the
+  Fonts folder of each Library domain (user, local, network, system),
+  whether it exists yet or not.  Cards: Q-B-0077.
+- **S-SHELL-281** The watch starts when the application has launched and
+  ends when it quits.  It uses the same change events as the folder views,
+  with no polling of its own.  A Fonts folder that does not exist yet is
+  waited for: the nearest existing ancestor is watched for its own entries
+  only (not its tree), so the case of a user installing a first font, which
+  creates the folder, is covered whether or not the Library folder exists.
+  Each change of the ancestor looks again: when the folder appears it is
+  watched from then on and scanned once at once (a font may be in it
+  already); when only a nearer ancestor appears the watch moves there.  A
+  watch that cannot be set up is not an error: fonts then refresh at the
+  next start only.
+- **S-SHELL-282** Debounce.  A run starts two seconds after the last change
+  seen.  Each further change in any watched folder starts the two seconds
+  over.  Dropping a folder of fonts is a burst of changes and makes one run.
+  Card: Q-B-0077.
+- **S-SHELL-283** One run at a time.  A change seen while the tool runs
+  does not start a second one; it makes exactly one more run after the
+  first ended, once its own two seconds have passed.  Card: Q-B-0077.
+- **S-SHELL-284** The run is the font cache tool of fontconfig (`fc-cache`)
+  found on the search path, started as a plain helper process (not through
+  the launcher of part 1: it is not a program the user asked for), with the
+  changed watched folders as arguments, sorted, so only these are scanned.
+  Its output is discarded.  Card: Q-B-0077.
+- **S-SHELL-285** The end of the run is observed through the termination
+  notice of that process only.  Nothing waits for it.
+- **S-SHELL-286** When the tool ends with status 0, the font-list notice is
+  sent to all GNUstep applications, as the distributed notification
+  `GSFontManagerAvailableFontsDidChangeNotification`, which each
+  application's font manager observes (libs-gui NSFontManager observes it
+  on the distributed notification center in its init and refreshes its
+  available fonts).  After a failure nothing is sent.
+  Card: Q-B-0077.
+- **S-SHELL-287** When the tool is not installed, no run starts, nothing is
+  sent, and one line is logged for the whole session.  A tool that cannot be
+  started ends the run as a failure.
+- **S-SHELL-288** Environment of the tool: that of the application, with
+  HOME set to the home folder of the running user and FONTCONFIG_PATH set to
+  the Preferences folder of the system Library domain, which holds the
+  font configuration.  The user's fonts are found through HOME.  Card:
+  Q-B-0078.
+- **S-SHELL-289** After the watch ended (quit), a run still in progress is
+  left to finish and sends no notice.
+
+## Cards covered and open questions (part 3)
+
+Covered: Q-B-0077, Q-B-0078.
+
+1. The cards do not name the tool.  fontconfig's `fc-cache` is used, as
+   the base system's font configuration is fontconfig's.

@@ -26,6 +26,7 @@
 #import "GWTrashFlight.h"
 #import "GWViewerEffects.h"
 #import "GWViewerWindowRules.h"
+#import "GWFontWatcher.h"
 #import <GWPlatform/GWWindowServer.h>
 
 #include <unistd.h>
@@ -44,6 +45,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   NSMutableArray *_focusOrder;
   __weak GWViewerWindowController *_active;
   GWTestProtocolServer *_server;
+  GWFontWatcher *_fontWatcher;
 }
 
 @synthesize desktop = _desktop;
@@ -138,6 +140,9 @@ static void CreateStandardFolders(void)
   [GWShellServices startForOwner:self];
   /* Fills the Network folder (S-NET-002). */
   [self startNetworkBrowsing];
+  /* A font put into a font folder shows up without a log out (S-SHELL-280). */
+  _fontWatcher = [[GWFontWatcher alloc] init];
+  [_fontWatcher start];
   [[GWOperations sharedOperations] warnIfStartupDiskIsLow];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(volumesChanged:)
@@ -150,6 +155,11 @@ static void CreateStandardFolders(void)
       NSLog(@"WorkspaceNext: the test protocol name is taken");
     }
   }
+}
+
+- (void)applicationWillTerminate:(NSNotification *)note
+{
+  [_fontWatcher stop];
 }
 
 #pragma mark - Desktop and Dock
