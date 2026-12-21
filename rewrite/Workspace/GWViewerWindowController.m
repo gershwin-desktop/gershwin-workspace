@@ -44,6 +44,9 @@ NSString *const GWViewTypeFlow = @"flow";
 /* The global bar settings (S-VIEW-314, S-VIEW-315). */
 static NSString *const ShowPathBarKey = @"GWShowPathBar";
 static NSString *const ShowStatusBarKey = @"GWShowStatusBar";
+/* View > Hide Toolbar and Show Sidebar, global like the bars above. */
+static NSString *const ShowToolbarKey = @"GWShowToolbar";
+static NSString *const ShowSidebarKey = @"GWShowSidebar";
 static NSString *const BarsChangedNotification = @"GWViewerBarsChanged";
 
 /* Measured on the old app's window (S-VIEW-347). */
@@ -337,17 +340,19 @@ static BOOL GlobalFlag(NSString *key)
 
 - (BOOL)toolbarShown
 {
-  return !_spatial;
+  return !_spatial && GlobalFlag(ShowToolbarKey);
 }
 
+/* Hiding the toolbar takes the sidebar and the path bar with it, as it
+ * does in the old application. */
 - (BOOL)sidebarShown
 {
-  return !_spatial;
+  return [self toolbarShown] && GlobalFlag(ShowSidebarKey);
 }
 
 - (BOOL)pathBarShown
 {
-  return !_spatial && GlobalFlag(ShowPathBarKey);
+  return [self toolbarShown] && GlobalFlag(ShowPathBarKey);
 }
 
 - (BOOL)statusBarShown
@@ -411,7 +416,8 @@ static BOOL GlobalFlag(NSString *key)
 - (void)tile
 {
   NSRect area = [[[self window] contentView] bounds];
-  if (_toolbar != nil) {
+  [_toolbar setHidden:![self toolbarShown]];
+  if (_toolbar != nil && [self toolbarShown]) {
     [_toolbar setFrame:NSMakeRect(0, NSMaxY(area) - ToolbarHeight, NSWidth(area), ToolbarHeight)];
     area.size.height -= ToolbarHeight;
   }
@@ -423,7 +429,8 @@ static BOOL GlobalFlag(NSString *key)
   /* The sidebar runs down to the window's bottom edge; the path bar and
    * the status bar sit beside it, under the items, as in the old app
    * (S-VIEW-348). */
-  if (_sidebar != nil) {
+  [_sidebar setHidden:![self sidebarShown]];
+  if (_sidebar != nil && [self sidebarShown]) {
     [_sidebar setFrame:NSMakeRect(0, NSMinY(area), SidebarWidth, NSHeight(area))];
     area.origin.x += SidebarWidth;
     area.size.width -= SidebarWidth;
@@ -1327,22 +1334,19 @@ static BOOL GlobalFlag(NSString *key)
   NSArray *paths;
   if (items == nil) {
     paths = @[
-      @"File > New Folder", @"-", @"View > Clean Up", @"View > Clean Up By",
-      @"View > Arrange Logically" /* (T-037) */, @"View > Sort By", @"-",
-      @"View > Show View Options"
+      @"File > New Folder", @"File > Open in Terminal", @"File > Get Info", @"-", @"Edit > Paste",
+      @"-", @"View > Clean Up", @"View > Clean Up By", @"View > Arrange Logically" /* (T-037) */,
+      @"View > Sort By", @"-", @"View > Show View Options"
     ];
   }
   else {
-    NSString *compress =
-        [items count] == 1
-            ? [NSString stringWithFormat:@"Compress %C%@%C", (unichar)0x201C,
-                                         [[items firstObject] name], (unichar)0x201D]
-            : [NSString stringWithFormat:@"Compress %lu Items", (unsigned long)[items count]];
+    NSString *compress = [GWCommandTable compressTitleForCount:[items count]
+                                                     firstName:[[items firstObject] name]];
     paths = @[
-      @"File > Open", @"Open With", @"File > Open as Folder", @"-", @"File > Move to Trash", @"-",
-      @"File > Duplicate", @"File > Make Alias", @"File > Show Original", compress,
-      @"File > Look Inside", @"File > Get Info", @"-", @"Edit > Copy", @"Edit > Cut", @"-",
-      @"File > Label"
+      @"File > Open", @"Open With", @"File > Open as Folder", @"File > Open in Terminal", @"-",
+      @"File > Move to Trash", @"-", @"File > Get Info", compress, @"File > Duplicate",
+      @"File > Make Alias", @"File > Show Original", @"File > Look Inside", @"-", @"Edit > Copy",
+      @"Edit > Cut", @"-", @"File > Label"
     ];
   }
   for (NSString *path in paths) {
@@ -1527,6 +1531,14 @@ static BOOL GlobalFlag(NSString *key)
   if (sel_isEqual(action, @selector(viewAsFlow:))) {
     return !_spatial;
   }
+  /* A spatial window has no toolbar or sidebar to show or hide; the
+   * sidebar waits while the toolbar is hidden (S-VIEW-301). */
+  if (sel_isEqual(action, @selector(toggleToolbar:))) {
+    return !_spatial;
+  }
+  if (sel_isEqual(action, @selector(toggleSidebar:))) {
+    return [self toolbarShown];
+  }
   if (sel_isEqual(action, @selector(makeAlias:))) {
     return [_collection hasSelectedItems] &&
            [[NSFileManager defaultManager] isWritableFileAtPath:_path];
@@ -1564,6 +1576,17 @@ static BOOL GlobalFlag(NSString *key)
   }
   else if (sel_isEqual(action, @selector(toggleStatusBar:))) {
     state = GlobalFlag(ShowStatusBarKey);
+  }
+  else if (sel_isEqual(action, @selector(toggleSidebar:))) {
+    state = GlobalFlag(ShowSidebarKey);
+  }
+  else if (sel_isEqual(action, @selector(compress:))) {
+    [item setTitle:[GWCommandTable compressTitleForCount:_collection.selection.count
+                                               firstName:[[[_collection selectedItemsUpTo:1]
+                                                             firstObject] name]]];
+  }
+  else if (sel_isEqual(action, @selector(toggleToolbar:))) {
+    [item setTitle:GlobalFlag(ShowToolbarKey) ? @"Hide Toolbar" : @"Show Toolbar"];
   }
   else if (sel_isEqual(action, @selector(togglePreview:))) {
     state = [self previewShown];
@@ -1857,6 +1880,18 @@ static BOOL GlobalFlag(NSString *key)
 - (void)togglePathBar:(id)sender
 {
   [[NSUserDefaults standardUserDefaults] setBool:!GlobalFlag(ShowPathBarKey) forKey:ShowPathBarKey];
+  [[NSNotificationCenter defaultCenter] postNotificationName:BarsChangedNotification object:nil];
+}
+
+- (void)toggleSidebar:(id)sender
+{
+  [[NSUserDefaults standardUserDefaults] setBool:!GlobalFlag(ShowSidebarKey) forKey:ShowSidebarKey];
+  [[NSNotificationCenter defaultCenter] postNotificationName:BarsChangedNotification object:nil];
+}
+
+- (void)toggleToolbar:(id)sender
+{
+  [[NSUserDefaults standardUserDefaults] setBool:!GlobalFlag(ShowToolbarKey) forKey:ShowToolbarKey];
   [[NSNotificationCenter defaultCenter] postNotificationName:BarsChangedNotification object:nil];
 }
 

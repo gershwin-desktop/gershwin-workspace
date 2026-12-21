@@ -4,6 +4,7 @@
  */
 
 #import "GWShellServices.h"
+#import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
 #import "GWGoToFolderPanel.h"
 #import "GWInspector.h"
@@ -177,6 +178,23 @@ static GWShellServices *Shared;
   GWItem *item = [selected firstObject];
   [GWShellServices openTerminalAt:GWTerminalFolder(self.path, [selected valueForKey:@"path"],
                                                    item.kind == GWItemKindFolder)];
+}
+
+@end
+
+@implementation GWDesktopWindowController (GWShell)
+
+/* The folder the item is, or the Desktop folder with nothing selected. */
+- (void)openInTerminal:(id)sender
+{
+  NSArray *paths = [self selectedPaths];
+  BOOL folder = NO;
+  if ([paths count] > 0) {
+    [[NSFileManager defaultManager] fileExistsAtPath:[paths firstObject] isDirectory:&folder];
+  }
+  [GWShellServices
+      openTerminalAt:GWTerminalFolder([NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"],
+                                      paths, folder)];
 }
 
 @end

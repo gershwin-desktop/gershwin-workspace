@@ -10,8 +10,12 @@
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
 #import "GWExtensionsManager.h"
+#import "GWFontWatcher.h"
+#import "GWGlobalShortcuts.h"
+#import "GWKeyHandover.h"
 #import "GWLauncher.h"
 #import "GWLookInsidePanel.h"
+#import "GWMainMenuCommands.h"
 #import "GWModalEditMenu.h"
 #import "GWNetworkCommands.h"
 #import "GWOpenWith.h"
@@ -27,11 +31,8 @@
 #import "GWTerminationSignal.h"
 #import "GWTestProtocolServer.h"
 #import "GWTrashFlight.h"
-#import "GWKeyHandover.h"
 #import "GWViewerEffects.h"
 #import "GWViewerWindowRules.h"
-#import "GWFontWatcher.h"
-#import "GWGlobalShortcuts.h"
 #import <GWPlatform/GWWindowServer.h>
 
 #include <unistd.h>
@@ -102,6 +103,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
     return;
   }
   [NSApp setMainMenu:[GWCommandTable buildMainMenu]];
+  [self attachToolkitMenus];
   [[GWRecentFolders sharedRecentFolders]
       attachToMenu:[[GWCommandTable menuItemAtPath:@"Go > Recent Folders"] submenu]];
   __weak GWAppDelegate *weakSelf = self;
@@ -171,6 +173,14 @@ static void CreateStandardFolders(void)
       NSLog(@"WorkspaceNext: the test protocol name is taken");
     }
   }
+}
+
+/* Workspace runs for the whole session and has no Quit (S-DESK-047), so
+ * closing the last viewer must not end it, whatever the theme or menu
+ * style would do by default. */
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app
+{
+  return NO;
 }
 
 - (void)applicationWillTerminate:(NSNotification *)note
@@ -728,6 +738,10 @@ static void CreateStandardFolders(void)
   if (modal != nil) {
     return GWModalMenuAllows(action, [modal firstResponder]);
   }
+  BOOL answer = NO;
+  if ([self validateMainMenuItem:item answer:&answer]) {
+    return answer;
+  }
   /* (T-039) Tools and Help need nothing in front. */
   if (sel_isEqual(action, @selector(runCommand:)) ||
       sel_isEqual(action, @selector(openHelpLink:))) {
@@ -775,7 +789,7 @@ static void CreateStandardFolders(void)
   if (sel_isEqual(action, @selector(showRewindSchedule:))) {
     return [GWRewindWindow isScheduleAvailable];
   }
-  if ([self isApplicationCommand:action] || sel_isEqual(action, @selector(terminate:))) {
+  if ([self isApplicationCommand:action]) {
     return YES;
   }
   id target = [self commandTarget];

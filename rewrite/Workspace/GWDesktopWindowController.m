@@ -179,6 +179,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
                                                                    defer:NO];
   [window setReleasedWhenClosed:NO];
   [window setTitle:@"Desktop"];
+  /* Not in the Window menu: that lists the folder windows. */
+  [window setExcludedFromWindowsMenu:YES];
   [window setLevel:NSDesktopWindowLevel];
   [window setDelegate:self];
   [window setHasShadow:NO];
@@ -617,20 +619,32 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 {
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
   NSArray *paths;
+  /* The items of the old application's menus, in its order (see
+   * GWCommandTable). */
   if (items == nil) {
-    paths = @[ @"File > New Folder", @"-", @"View > Clean Up", @"View > Clean Up By" ];
+    paths = @[
+      @"File > New Folder", @"File > Open in Terminal", @"File > Get Info", @"-", @"Edit > Paste",
+      @"-", @"View > Clean Up", @"View > Clean Up By"
+    ];
   }
   else if ([[self selectedFiles] count] == 0) {
-    paths = @[ @"File > Open", @"File > Get Info", @"-", @"File > Eject" ];
+    paths = @[
+      @"File > Open", @"File > Open in Terminal", @"-", @"File > Eject", @"-", @"File > Get Info",
+      @"File > Look Inside"
+    ];
   }
   else {
+    NSArray *files = [self selectedFiles];
+    NSString *compress = [GWCommandTable compressTitleForCount:[files count]
+                                                     firstName:[[files firstObject] name]];
     NSMutableArray *list = [NSMutableArray arrayWithArray:@[
-      @"File > Open", @"Open With", @"-", @"File > Move to Trash", @"-", @"File > Duplicate",
-      @"File > Get Info", @"-", @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
+      @"File > Open", @"Open With", @"File > Open in Terminal", @"-", @"File > Move to Trash", @"-",
+      @"File > Get Info", compress, @"File > Duplicate", @"File > Make Alias",
+      @"File > Look Inside", @"-", @"Edit > Copy", @"Edit > Cut", @"-", @"File > Label"
     ]];
-    [list insertObject:@"File > Make Alias" atIndex:[list indexOfObject:@"File > Get Info"]];
     if ([self validateAction:@selector(showOriginal:)]) {
-      [list insertObject:@"File > Show Original" atIndex:[list indexOfObject:@"File > Get Info"]];
+      [list insertObject:@"File > Show Original"
+                 atIndex:[list indexOfObject:@"File > Look Inside"]];
     }
     if ([[self selectedDisks] count] > 0) {
       [list addObjectsFromArray:@[ @"-", @"File > Eject" ]];
@@ -650,7 +664,9 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
       }
       continue;
     }
-    NSMenuItem *item = [GWCommandTable itemForPath:path title:nil];
+    NSMenuItem *item = [path hasPrefix:@"Compress"]
+                           ? [GWCommandTable itemForPath:@"File > Compress" title:path]
+                           : [GWCommandTable itemForPath:path title:nil];
     if (item == nil) {
       continue;
     }
@@ -660,13 +676,21 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
     }
     [menu addItem:item];
   }
-  if (items == nil && [self backgroundPreferencesPath] != nil) {
+  if (items == nil) {
     [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
-    NSMenuItem *background = [[NSMenuItem alloc] initWithTitle:@"Change Desktop Background..."
-                                                        action:@selector(changeDesktopBackground:)
-                                                 keyEquivalent:@""];
-    [background setTarget:self];
-    [menu addItem:background];
+    if ([self backgroundPreferencesPath] != nil) {
+      NSMenuItem *background = [[NSMenuItem alloc] initWithTitle:@"Change Desktop Background..."
+                                                          action:@selector(changeDesktopBackground:)
+                                                   keyEquivalent:@""];
+      [background setTarget:self];
+      [menu addItem:background];
+    }
+    /* The application's own preferences, which the delegate shows. */
+    NSMenuItem *preferences = [[NSMenuItem alloc] initWithTitle:@"Workspace Preferences"
+                                                         action:@selector(showPreferences:)
+                                                  keyEquivalent:@""];
+    [preferences setTarget:[NSApp delegate]];
+    [menu addItem:preferences];
   }
   /* Extensions add to the menu of the selected files (S-EXT-020). */
   if (items != nil) {
@@ -788,6 +812,11 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
+  if (sel_isEqual([item action], @selector(compress:))) {
+    [item setTitle:[GWCommandTable compressTitleForCount:_collection.selection.count
+                                               firstName:[[[_collection selectedItemsUpTo:1]
+                                                             firstObject] name]]];
+  }
   return [self validateAction:[item action]];
 }
 

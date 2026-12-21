@@ -32,6 +32,8 @@ WorkspaceNext_OBJC_FILES += GWShellServices.m GWGoToFolderPanel.m GWCompletionEd
 WorkspaceNext_OBJC_FILES += GWDockStack.m
 # Recent Folders and the About panel (T-028).
 WorkspaceNext_OBJC_FILES += GWRecentFolders.m GWAboutPanel.m
+# Go > Recents and the commands of the menu bar that are not about a window.
+WorkspaceNext_OBJC_FILES += GWMainMenuCommands.m GWHistoryWindow.m
 # Option goes to the other domain's place (S-VIEW-363).
 WorkspaceNext_OBJC_FILES += GWPlaceCounterpart.m
 # Extensions and the Dock's live miniatures (T-031).

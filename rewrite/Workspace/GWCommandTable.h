@@ -36,4 +36,7 @@ enum { GWHelpLinkGershwin = 0, GWHelpLinkFeedback = 1, GWHelpLinkLegal = 2 };
 /* A menu item for the command at path, for a context menu; title may
  * replace the table's (a Compress item names what it compresses). */
 + (NSMenuItem *)itemForPath:(NSString *)path title:(NSString *)title;
+/* The title of File > Compress for a selection: it names the one item, or
+ * counts the several; plain "Compress" when nothing is selected. */
++ (NSString *)compressTitleForCount:(NSUInteger)count firstName:(NSString *)name;
 @end

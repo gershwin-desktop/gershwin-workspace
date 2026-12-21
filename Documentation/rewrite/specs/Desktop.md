@@ -413,6 +413,55 @@ Dock and the menu bar.
   of the menu bar unless one of that name exists, so the application's
   information names it Workspace.  Cards: none (T-039, from the old
   application's screenshots).  Test: Shell/t_Look.m.
+- **S-DESK-047a** The items of the menus, in order (a dash is a separator;
+  keys: C Command, S Shift, O Option, T Control).  Workspace: About
+  Workspace - Preferences... (C,) - Empty Trash... (CS Delete) - Services -
+  Hide Workspace (CH), Hide Others (COH), Show All.  There is no Quit,
+  in any menu, and closing the last window does not end Workspace: it runs
+  for the whole session, as the old application does.  Test:
+  Workspace/t_MainMenu.m (no Quit).
+  File: New Workspace Window (CN), New Folder (CSN) - Open (CO), Open With,
+  Open as Folder (CTO), Open in Terminal (CST), Print (CP), Close Window
+  (CW) - Get Info (CI), Get Summary Info (CTI) - Compress, Duplicate (CD),
+  Make Alias (CL), Show Original (CR), Look Inside (CY), Share - Move to
+  Trash (C Delete), Delete Immediately... - Find (CF), Label (None, Red,
+  Orange, Yellow, Green, Blue, Purple, Gray) - Eject (CE), Write Image to
+  Disk...  Edit: Undo (CZ), Redo (CSZ) - Cut, Copy, Paste, Select All.
+  View: as Icons (C1), as List (C2), as Columns (C3), as Item Flow (C4) -
+  Show Preview - View Behavior (Browsing CB, Spatial CS - Set Browsing as
+  Default, Set Spatial as Default; the default is checked) - Show (Role) -
+  Sort By - Clean Up, Clean Up By, Arrange Logically - Show Sidebar, Show
+  Path Bar, Show Status Bar - Hide Toolbar (COT; "Show Toolbar" while
+  hidden), Customize Toolbar... - Show View Options (CJ) - Enter Full
+  Screen (CTF).  Go: Back (C[), Forward (C]) - Enclosing Folder (CUp) -
+  Recents (CSF), Documents (CSO), Desktop (CSD), Downloads (CSL), Music
+  (CSM), Pictures (CSP), Videos (CSV), Home (CSH), Computer (CSC),
+  Transfer, Network (CSK), Applications (CSA), Utilities (CSU) - Recent
+  Folders - Go to Folder... (CSG), Connect to Server... (CK).  Tools and
+  Help: S-DESK-048.  Window: Minimize (CM), Zoom - Cycle Through Windows
+  (C`) - Bring All to Front, then the folder windows (not the Desktop).
+  Hiding the toolbar hides the sidebar and the path bar with it, and Show
+  Sidebar waits while it is hidden.  Recents opens a "History" window with
+  the Recent Folders list.  Show > Role, Transfer, Customize Toolbar... and
+  Share are items of the old menu with no function there or here yet: they
+  are present and dimmed (Share is an empty submenu).  Print sends the
+  selected files to `lp`.  Context menus, same order, no keys: a file:
+  Open, Open With, Open in Terminal - Move to Trash - Get Info, Compress,
+  Duplicate, Make Alias, Look Inside - Copy, Cut - Label; a disk on the
+  Desktop: Open, Open in Terminal - Eject - Get Info, Look Inside; empty
+  space of a folder window: New Folder, Open in Terminal, Get Info - Paste
+  - Clean Up, Clean Up By, Arrange Logically, Sort By - Show View Options;
+  empty Desktop space: the same up to Clean Up By - Change Desktop
+  Background... (when its pane is installed), Workspace Preferences.
+  Differences from the old menus, on purpose: items of the rewrite's own
+  (as Item Flow, Sort By None, Date Created and Label, Eject, Write Image to
+  Disk..., Cut in context menus, Sort By in the folder window's empty-space
+  menu); Command-Up on Enclosing Folder and Command-Option-Delete on
+  Delete Immediately..., which the specification names (S-OPS-405) and the
+  old menu does not show; the Git item that the old application's
+  extension adds to context menus (extensions are S-EXT).  Cards: Q-B-0086,
+  Q-B-0089.  Test: unit `rewrite/Tests/Workspace/t_MainMenu.m` (the whole
+  tree with separators), `Shell/t_MenuTree.m` (against both applications).
 - **S-DESK-048** Tools has one item, "Run..." on Command-Shift-R.  It opens a
   dialog with no title text, 500 points wide, centred horizontally just
   below the menu bar: the line "Type the command to execute:", a text field,
