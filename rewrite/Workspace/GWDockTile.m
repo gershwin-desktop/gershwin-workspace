@@ -116,6 +116,20 @@ NSRect GWDockArtRect(NSSize art, NSRect box)
                     size.height);
 }
 
+static const CGFloat ReflectionHeight = 0.25;
+static const CGFloat ReflectionStrength = 0.4;
+
+NSRect GWDockReflectionRect(NSRect art, CGFloat floor)
+{
+  CGFloat height = MIN(NSHeight(art) * ReflectionHeight, MAX(NSMinY(art) - floor, 0));
+  return NSMakeRect(NSMinX(art), NSMinY(art) - height, NSWidth(art), height);
+}
+
+CGFloat GWDockReflectionAlpha(CGFloat depth)
+{
+  return ReflectionStrength * (1 - MIN(MAX(depth, 0), 1));
+}
+
 NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale)
 {
   CGFloat pixels = MAX(points, 1) * MAX(scale, 1);
@@ -125,6 +139,8 @@ NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale)
 @implementation GWDockTile {
   NSImage *_sized;
   NSUInteger _sizedPixels;
+  NSImage *_reflection;
+  NSUInteger _reflectionPixels;
   GWScanSchedule *_windowLooks;
   NSTimeInterval _nextWindowLook;
 }
@@ -145,6 +161,7 @@ NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale)
 {
   _image = image;
   _sized = nil;
+  _reflection = nil;
   _artFraction = GWOpaqueFractionOfImage(image);
 }
 
@@ -167,6 +184,47 @@ NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale)
     _sizedPixels = pixels;
   }
   return _sized;
+}
+
+- (NSRect)artRectForPixels:(NSUInteger)pixels
+{
+  NSSize size = [[self imageForPixels:pixels] size];
+  return NSMakeRect(NSMinX(_artFraction) * size.width, NSMinY(_artFraction) * size.height,
+                    NSWidth(_artFraction) * size.width, NSHeight(_artFraction) * size.height);
+}
+
+- (NSImage *)reflectionForPixels:(NSUInteger)pixels
+{
+  NSImage *sized = [self imageForPixels:pixels];
+  if (sized == nil) {
+    return nil;
+  }
+  if (_reflection == nil || _reflectionPixels != pixels) {
+    NSRect from = [self artRectForPixels:pixels];
+    NSSize target = NSMakeSize(NSWidth(from), ceil(NSHeight(from) * ReflectionHeight));
+    _reflection = [[NSImage alloc] initWithSize:target];
+    [_reflection lockFocus];
+    /* Mirrored about the strip's top edge, so the art's bottom row comes first. */
+    NSAffineTransform *flip = [NSAffineTransform transform];
+    [flip translateXBy:0 yBy:target.height];
+    [flip scaleXBy:1 yBy:-1];
+    [flip concat];
+    [sized drawInRect:NSMakeRect(0, 0, target.width, NSHeight(from))
+             fromRect:from
+            operation:NSCompositeCopy
+             fraction:1.0];
+    [flip invert];
+    [flip concat];
+    /* Row by row, since a gradient fill does not mask on every backend. */
+    for (CGFloat row = 0; row < target.height; row++) {
+      CGFloat depth = 1 - (row + 0.5) / target.height;
+      [[NSColor colorWithCalibratedWhite:1 alpha:GWDockReflectionAlpha(depth)] set];
+      NSRectFillUsingOperation(NSMakeRect(0, row, target.width, 1), NSCompositeDestinationIn);
+    }
+    [_reflection unlockFocus];
+    _reflectionPixels = pixels;
+  }
+  return _reflection;
 }
 
 - (BOOL)running

@@ -66,6 +66,15 @@ NSRect GWDockArtRect(NSSize art, NSRect box);
  * Dock does not make a new image for every frame. */
 NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale);
 
+/* (S-DOCK-053, Q-B-0154) The reflection under an icon in the 3D style: the
+ * rectangle just below art, a quarter of its height, cut short where the
+ * room above floor ends. */
+NSRect GWDockReflectionRect(NSRect art, CGFloat floor);
+
+/* How opaque the reflection is at depth (0 at the icon, 1 at its far end):
+ * a fixed share of the icon at the top, fading to nothing. */
+CGFloat GWDockReflectionAlpha(CGFloat depth);
+
 @interface GWDockTile : NSObject
 - (instancetype)initWithKind:(GWDockTileKind)kind name:(NSString *)name path:(NSString *)path;
 
@@ -94,6 +103,12 @@ NSUInteger GWDockIconPixels(CGFloat points, CGFloat scale);
 /* A fresh image of image whose longer side is pixels, made once for each
  * size (S-DOCK-055). */
 - (NSImage *)imageForPixels:(NSUInteger)pixels;
+/* The part of imageForPixels: that is art, in that image's points. */
+- (NSRect)artRectForPixels:(NSUInteger)pixels;
+/* (S-DOCK-053, Q-B-0154) The mirrored, fading strip under the art of
+ * imageForPixels:, made once for each size and drawn from that, so a frame
+ * costs one draw and no pixel work. */
+- (NSImage *)reflectionForPixels:(NSUInteger)pixels;
 /* What the application shows on its tile: count, progress, urgency
  * (S-DOCK-057). */
 @property (nonatomic, readonly, strong) GWDockIndicators *indicators;

@@ -880,11 +880,14 @@ not a separate process.
   rounded with a radius of 6 points and those at the edge square, flush
   with the tiles: T-039); 3D at the bottom is a
   glass shelf seen from above that the icons appear to stand on (with a
-  reflection under each icon), and at a side a dark translucent panel.  The
+  reflection under each icon: a mirrored strip a quarter of the icon high,
+  at 40 percent opacity fading to nothing, cut where the bar ends, kept per
+  tile and size), and at a side a dark translucent panel.  The
   style is applied before the layout is computed, and a style change
   redraws every tile's highlight at once.  Classic is not opaque while it
   holds room for magnification; only the bar is drawn.  Cards: Q-B-0130,
-  Q-B-0144, Q-B-0141.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (old unit: Tests/Dock/t_DockStyle.m).
+  Q-B-0144, Q-B-0141, Q-B-0154.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`,
+  `rewrite/Tests/Workspace/t_DockReflection.m` (old unit: Tests/Dock/t_DockStyle.m).
 - **S-DOCK-054** Art fills a fixed fraction of the tile with its larger side
   (the icon box, 48 of 64 points at rest), measured on its visible part:
   transparent margins of the image are left out, and the visible part is

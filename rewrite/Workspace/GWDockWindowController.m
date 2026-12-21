@@ -1604,12 +1604,13 @@ static BOOL IsPlainFolder(NSString *path)
     /* (T-039) The visible part of the art fills the icon box (S-DOCK-054). */
     /* (S-DOCK-055) The image is made for the pixels it is drawn at. */
     double scale = [_monitors scale];
-    NSImage *image = [tile imageForPixels:GWDockIconPixels(NSWidth(icon), scale)];
-    NSSize imageSize = [image size];
-    NSRect part = tile.artFraction;
-    NSRect from = NSMakeRect(NSMinX(part) * imageSize.width, NSMinY(part) * imageSize.height,
-                             NSWidth(part) * imageSize.width, NSHeight(part) * imageSize.height);
+    NSUInteger pixels = GWDockIconPixels(NSWidth(icon), scale);
+    NSImage *image = [tile imageForPixels:pixels];
+    NSRect from = [tile artRectForPixels:pixels];
     NSRect art = GWDockArtRect(from.size, icon);
+    if (style == 2 && _edge == GWScreenEdgeBottom) {
+      [self drawReflectionOfTile:tile art:art floor:NSMinY(cell) pixels:pixels];
+    }
     [image drawInRect:art
              fromRect:from
             operation:NSCompositeSourceOver
@@ -1655,6 +1656,28 @@ static BOOL IsPlainFolder(NSString *path)
                                 toPoint:NSMakePoint(NSMaxX(bar) - 6, y)];
     }
   }
+}
+
+/* (S-DOCK-053, Q-B-0154) The 3D style's reflection under the icon, from the
+ * strip the tile keeps; cut short by the bar's lower edge, it shows the
+ * strip's upper part. */
+- (void)drawReflectionOfTile:(GWDockTile *)tile
+                         art:(NSRect)art
+                       floor:(CGFloat)floor
+                      pixels:(NSUInteger)pixels
+{
+  NSRect rect = GWDockReflectionRect(art, floor);
+  NSImage *strip = [tile reflectionForPixels:pixels];
+  if (NSHeight(rect) <= 0 || strip == nil) {
+    return;
+  }
+  NSSize size = [strip size];
+  CGFloat full = NSHeight(GWDockReflectionRect(art, NSMinY(art) - NSHeight(art)));
+  CGFloat shown = NSHeight(rect) / full;
+  [strip drawInRect:rect
+           fromRect:NSMakeRect(0, size.height * (1 - shown), size.width, size.height * shown)
+          operation:NSCompositeSourceOver
+           fraction:1.0];
 }
 
 /* (T-039) A light frosted panel flush with the tiles, its corners at the
