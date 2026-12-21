@@ -247,6 +247,13 @@ double GWMonotonicNow(void)
   return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
 }
 
+const double GWSourceCleanAfterSeconds = 60.0;
+
+BOOL GWSourceCacheMayBeDropped(double modified, double now)
+{
+  return now - modified > GWSourceCleanAfterSeconds;
+}
+
 /* Waits until the bytes of the range are on the device (S-OPS-307).  The
  * BSDs have no range flush and flush the whole file. */
 static int FlushRange(int fd, unsigned long long offset, unsigned long long length)
@@ -379,14 +386,17 @@ BOOL GWCopyFileDataThrough(NSString *source, NSString *destination, GWStopCheck 
     }
 #if defined(POSIX_FADV_DONTNEED)
     /* Keep a big copy from pushing the user's programs out of memory.  The
-     * source's pages are clean and go at no cost; the copy's go only once
+     * source's pages are normally clean and go at no cost; the copy's go only once
      * they are on the device.  Dropping dirty pages starts their writeback
      * and frees nothing until it ends, which made every paste wait for
-     * the disk. */
+     * the disk.  The same holds for a source written moments ago, so only
+     * one that has been quiet for a while is dropped. */
     if (flushed > 0) {
       (void)posix_fadvise(out, 0, 0, POSIX_FADV_DONTNEED);
     }
-    (void)posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
+    if (GWSourceCacheMayBeDropped((double)st.st_mtime, (double)time(NULL))) {
+      (void)posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED);
+    }
 #endif
   }
   close(in);

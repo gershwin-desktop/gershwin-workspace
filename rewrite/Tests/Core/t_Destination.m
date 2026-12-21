@@ -188,6 +188,16 @@ int main(void)
   PASS(small.flushCount == 1 && small.pendingBytes == 0, "the flush writes what waited")
   END_SET("S-OPS-307 writing through")
 
+  START_SET("S-OPS-305 dropping the source from the cache")
+  /* Dropping dirty pages starts their writeback and blocks until it is
+   * submitted, so a source written moments ago is left in the cache. */
+  PASS(!GWSourceCacheMayBeDropped(1000.0, 1010.0), "a file written 10 seconds ago may be dirty")
+  PASS(!GWSourceCacheMayBeDropped(1000.0, 1000.0), "a file written just now may be dirty")
+  PASS(!GWSourceCacheMayBeDropped(1010.0, 1000.0), "a time in the future may be dirty")
+  PASS(GWSourceCacheMayBeDropped(1000.0, 1000.0 + GWSourceCleanAfterSeconds + 1.0),
+       "a file untouched for a while is clean")
+  END_SET("S-OPS-305 dropping the source from the cache")
+
   START_SET("S-OPS-309 deferred removal")
   NSString *src = P(root, @"src");
   NSString *dst = P(root, @"stick");

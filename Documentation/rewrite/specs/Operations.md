@@ -382,10 +382,16 @@ history.
   asked to, and the plain read and write loop is used only when the kernel
   says it cannot copy between these two files at all; any other error is
   retried once the plain way.  Where there is no such call (the BSDs use
-  theirs for sockets only) the plain loop is used.  Data written by a big
-  copy is dropped from the page cache afterwards so the user's other open
-  programs are not pushed out of memory.  Speed is measured on a monotonic
-  clock.  Cards: Q-A-0086, Q-A-0087, Q-A-0089, Q-A-0093.  Test: unit `rewrite/Tests/Core/t_InfoQuirks.m`.
+  theirs for sockets only) the plain loop is used.  So that a big copy does
+  not push the user's other open programs out of memory, its pages are
+  dropped from the page cache afterwards where they are clean: the copy's
+  once write-through has put them on the device, the source's once it has
+  been left alone for a minute (`GWSourceCacheMayBeDropped`).  Dirty pages
+  are left to the kernel's own writeback: dropping them starts that
+  writeback and makes the copy wait for it while freeing nothing until it
+  ends.  Speed is measured on a monotonic clock.  Cards: Q-A-0086,
+  Q-A-0087, Q-A-0089, Q-A-0093.  Tests: unit `rewrite/Tests/Core/t_InfoQuirks.m`,
+  `rewrite/Tests/Core/t_Destination.m`; A/B scenario `copy_large`.
 - **S-OPS-306** The destination is classified before the copy as local,
   removable or network.  Removable means: the kernel says the device is
   removable, or it hangs off a removable USB port or PCIe slot, or it is an

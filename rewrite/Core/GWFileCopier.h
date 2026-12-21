@@ -21,6 +21,17 @@ NSError *GWPOSIXError(int code, NSString *path);
  * how long something took (Q-A-0093). */
 double GWMonotonicNow(void);
 
+/* How long a file must have been left alone before its pages count as
+ * written back (the kernel writes dirty pages out within about 30 seconds). */
+extern const double GWSourceCleanAfterSeconds;
+
+/* Whether the source's pages may be dropped from the cache after a copy
+ * (S-OPS-305).  Dropping dirty pages starts their writeback and blocks until
+ * it is submitted, which held a paste of just-written files back by 20 ms or
+ * more per 64 MB, so a source modified lately (mtime, now: seconds since the
+ * epoch) stays cached. */
+BOOL GWSourceCacheMayBeDropped(double modified, double now);
+
 /* Copies the data of the regular file source to a new file destination,
  * made exclusively and private to the user, then gives it the source's
  * owner (where allowed), permissions, modification date and extended

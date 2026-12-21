@@ -276,3 +276,22 @@ runs, `--scenarios copy_large`): old 234 ms wall / 130 ms cpu, new 284 /
 130 (before 434 / 160).  The remaining 50 ms of wall is still above the 5%
 rule and is being profiled; the bytes are on disk 50 ms later as well
 (bytes_ms 284 against 234), so it lies before or in the copy, not after.
+
+### copy_large, the last 50 ms (2026-12-21)
+
+`strace -f --seccomp-bpf -ttt -T` on the paste, no other tracing: Alt+V to
+the worker's first `openat` 135 ms (xdotool, the key event, the confirm-free
+paste, the progress panel; the same for both apps), then four files of
+about 26 ms of `copy_file_range` each.  Between the files, and after the
+last one, `posix_fadvise(in, 0, 0, POSIX_FADV_DONTNEED)` on the source took
+17 to 30 ms per 64 MB file (about 90 ms in all, 70 ms of it before the last
+byte).  The scenario writes the source moments before copying it, so its
+pages are still dirty, and DONTNEED on dirty pages starts their writeback
+and waits for the submission (clean cached pages cost 1 to 3 ms).  No
+sleeps, timers or delayed performs were found on the main thread or before
+the worker starts.
+
+Fix: `GWFileCopier.m` drops the source's pages only when its mtime is more
+than `GWSourceCleanAfterSeconds` (60) old (`GWSourceCacheMayBeDropped`,
+unit-tested in `t_Destination.m`).  After (5 runs): old 236 ms wall / 140
+cpu, new 233 / 110 (bytes_ms 233 against 236), wall ratio 0.99.
