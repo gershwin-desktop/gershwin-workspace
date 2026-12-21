@@ -169,6 +169,10 @@ typedef struct {
 /* S-PLAT-302: makes the application of pid frontmost without focusing a
  * window, with the message named by applicationActivationMessage. */
 - (BOOL)activateApplicationWithPid:(int)pid;
+/* S-PLAT-303: the X11 part of activating an application: an activate-window
+ * request on a window of pid or of a process in started, else the raise by
+ * process id above. */
+- (BOOL)activateApplicationWithPid:(int)pid startedProcesses:(NSSet *)started;
 
 /* S-PLAT-304 */
 - (BOOL)setFullScreen:(BOOL)fullScreen forWindow:(GWWindowID)window;

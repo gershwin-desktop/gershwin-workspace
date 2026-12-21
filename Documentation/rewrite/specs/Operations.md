@@ -1155,7 +1155,10 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   Distributed Objects route to a GNUstep application (a missing proxy does
   nothing), then the activate-window request on the application's windows,
   then a raise by process id.  Hide and activation fall back to windows of
-  processes the application started.  Cards: Q-B-0234.  Test: missing.
+  processes the application started.  The window and pid steps are
+  `activateApplicationWithPid:startedProcesses:` of the window server; the Dock
+  tries the Distributed Objects route before it.  Cards: Q-B-0234.  Test: unit
+  `rewrite/Tests/Platform/t_ActivationFallback.m`.
 - **S-PLAT-304** Full screen (the viewer's View menu, the Look Inside panel)
   is requested of the window manager by adding or removing the
   `_NET_WM_STATE_FULLSCREEN` state with a client message; the application

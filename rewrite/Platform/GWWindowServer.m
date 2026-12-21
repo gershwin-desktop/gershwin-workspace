@@ -827,6 +827,17 @@ static const long sourceApplication = 1;
                     toRoot:YES];
 }
 
+- (BOOL)activateApplicationWithPid:(int)pid startedProcesses:(NSSet *)started
+{
+  for (GWClientWindow *window in [self clientWindowsForTaskbar:NO]) {
+    if ((window.pid == pid || [started containsObject:@(window.pid)]) &&
+        [self activateWindow:window.windowID]) {
+      return YES;
+    }
+  }
+  return [self activateApplicationWithPid:pid];
+}
+
 - (BOOL)setFullScreen:(BOOL)fullScreen forWindow:(GWWindowID)window
 {
   long values[4];
@@ -1319,6 +1330,11 @@ static const long sourceApplication = 1;
 }
 
 - (BOOL)activateApplicationWithPid:(int)pid
+{
+  return NO;
+}
+
+- (BOOL)activateApplicationWithPid:(int)pid startedProcesses:(NSSet *)started
 {
   return NO;
 }

@@ -1019,15 +1019,9 @@ static BOOL IsPlainFolder(NSString *path)
   if (running != nil && [running activateWithOptions:NSApplicationActivateIgnoringOtherApps]) {
     return YES;
   }
-  GWWindowServer *server = [GWWindowServer sharedServer];
-  NSSet *processes = [[GWProcessTree currentTree] processesStartedBy:tile.pid];
-  for (GWClientWindow *window in [server clientWindowsForTaskbar:NO]) {
-    if ((window.pid == tile.pid || [processes containsObject:@(window.pid)]) &&
-        [server activateWindow:window.windowID]) {
-      return YES;
-    }
-  }
-  return [server activateApplicationWithPid:tile.pid];
+  return [[GWWindowServer sharedServer]
+      activateApplicationWithPid:tile.pid
+                startedProcesses:[[GWProcessTree currentTree] processesStartedBy:tile.pid]];
 }
 
 #pragma mark - Geometry
