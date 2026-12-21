@@ -27,6 +27,7 @@
 #import "GWTerminationSignal.h"
 #import "GWTestProtocolServer.h"
 #import "GWTrashFlight.h"
+#import "GWKeyHandover.h"
 #import "GWViewerEffects.h"
 #import "GWViewerWindowRules.h"
 #import "GWFontWatcher.h"
@@ -373,6 +374,7 @@ static void CreateStandardFolders(void)
   if (_active == viewer) {
     _active = nil;
   }
+  BOOL wasKey = [[viewer window] isKeyWindow];
   [_focusOrder removeObjectIdenticalTo:viewer];
   /* Kept alive until the close has finished running. */
   GWViewerWindowController *keep = viewer;
@@ -380,6 +382,24 @@ static void CreateStandardFolders(void)
   [keep performSelector:@selector(class) withObject:nil afterDelay:0];
   if (_active == nil) {
     _active = [_focusOrder firstObject];
+  }
+  if (wasKey) {
+    [self handKeyboardToNextViewer];
+  }
+}
+
+/* The window that was key last takes the keyboard from the closing one; the
+ * handover keeps the window manager's late offers from stealing it back
+ * (S-VIEW-337). */
+- (void)handKeyboardToNextViewer
+{
+  for (GWViewerWindowController *next in _focusOrder) {
+    NSWindow *window = [next window];
+    if ([window isVisible] && ![window isMiniaturized]) {
+      [[GWKeyHandover sharedHandover] beginForTaker:window at:[GWKeyHandover now]];
+      [window makeKeyAndOrderFront:nil];
+      return;
+    }
   }
 }
 

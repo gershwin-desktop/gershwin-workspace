@@ -515,3 +515,7 @@ t_InfoWindowSections_OBJC_FILES += GWStationery.m
 t_InfoSummary_OBJC_FILES += GWStationery.m
 t_InfoWindowFollow_OBJC_FILES += GWStationery.m
 t_InfoWindowOpen_OBJC_FILES += GWStationery.m
+
+# (S-VIEW-337) The key window handover when a viewer closes.
+t_KeyHandover_OBJC_FILES += GWKeyHandover.m
+../../Workspace/GWKeyHandover.m_FILE_FLAGS += -fobjc-arc

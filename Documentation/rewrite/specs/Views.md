@@ -1114,7 +1114,15 @@ is persisted; everything else is shared.
   keeps a handover in force until the window manager has left focus alone
   for a while; during it a window refuses the manager's focus offers, so a
   menu command never reaches the wrong window.  Cards: Q-C-0051, Q-C-0052.
-  Test: missing in Contract (white-box `Tests/FileViewer/t_GWKeyHandover.m`).
+  Built: `GWKeyHandover` (the rule, with the quiet interval of 0.5 s) and
+  `GWViewerWindow` (drops refused focus offers); the application
+  starts a handover for the previously key viewer when the key viewer closes.
+  Only the manager's focus offer (the toolkit's focus-in event) is
+  refused: a window the application makes key, or a mouse press in a
+  window, ends the handover, and it lasts at most 2 s however often the
+  manager offers focus.  Test: unit `rewrite/Tests/Workspace/t_KeyHandover.m`
+  (the rule, the limit and the endings; the window wiring needs a window
+  manager) and contract Viewers/t_Keyboard.m Q-C-0091 (a new window is key).
 - **S-VIEW-338** Close animation.  A closing window asks the window manager to
   shrink it into its folder's icon in the visible, unminimized window that
   shows it, with the rectangle in root coordinates (top-left origin, whole

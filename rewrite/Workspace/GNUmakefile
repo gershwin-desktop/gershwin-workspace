@@ -69,6 +69,8 @@ WorkspaceNext_OBJC_FILES += GWGlobalShortcuts.m
 WorkspaceNext_OBJC_FILES += GWTerminationSignal.m
 # Menu commands that stay enabled in a modal dialog (S-VIEW-364).
 WorkspaceNext_OBJC_FILES += GWModalEditMenu.m
+# The key window handover when a viewer closes (S-VIEW-337).
+WorkspaceNext_OBJC_FILES += GWKeyHandover.m
 # Opening a stationery pad opens a copy (S-VIEW-365).
 WorkspaceNext_OBJC_FILES += GWStationery.m
 # The sidebar and path bar of folder windows (T-040).

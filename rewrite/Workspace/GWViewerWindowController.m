@@ -23,6 +23,7 @@
 #import "GWSearchController.h"
 #import "GWTopSeparator.h"
 #import "GWViewOptionsPanel.h"
+#import "GWKeyHandover.h"
 #import "GWViewerEffects.h"
 #import "GWWindowPlace.h"
 #import <GWPlatform/GWGeometry.h>
@@ -134,7 +135,7 @@ static BOOL GlobalFlag(NSString *key)
     rect = [self frameClearOfOtherWindows:rect];
   }
   NSWindow *window =
-      [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 300)
+      [[GWViewerWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 300)
                                   styleMask:ViewerStyleMask
                                     backing:NSBackingStoreBuffered
                                       defer:NO];
