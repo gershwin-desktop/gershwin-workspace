@@ -21,6 +21,18 @@ static NSFont *PaneFont(void)
   return [NSFont systemFontOfSize:12];
 }
 
+/* Whether the file is one the toolkit reads as a picture. */
+static BOOL GWPathIsPicture(NSString *path)
+{
+  NSString *extension = [[path pathExtension] lowercaseString];
+  for (NSString *type in [NSImage imageFileTypes]) {
+    if ([[type lowercaseString] isEqualToString:extension]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
 @interface GWPreferencesPaneView : NSView
 @end
 
@@ -29,6 +41,72 @@ static NSFont *PaneFont(void)
 {
   return YES;
 }
+@end
+
+/* The picture file of a drag, or nil when it holds no single picture. */
+static NSString *DraggedPicture(id<NSDraggingInfo> info)
+{
+  NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
+  NSString *path = [paths count] == 1 ? [paths firstObject] : nil;
+  return path != nil && GWPathIsPicture(path) ? path : nil;
+}
+
+/* Where a picture file is dropped to become the desktop picture
+ * (S-PREF-107). */
+@interface GWPictureDropView : NSView
+@property (nonatomic, weak) GWPreferencesWindow *preferences;
+@property (nonatomic, copy) NSString *prompt;
+@property (nonatomic) BOOL targeted;
+@end
+
+@implementation GWPictureDropView
+
+- (instancetype)initWithFrame:(NSRect)frame
+{
+  self = [super initWithFrame:frame];
+  if (self != nil) {
+    [self registerForDraggedTypes:@[ NSFilenamesPboardType ]];
+  }
+  return self;
+}
+
+- (void)drawRect:(NSRect)rect
+{
+  NSRect box = NSInsetRect([self bounds], 0.5, 0.5);
+  [(_targeted ? [NSColor selectedControlColor] : [NSColor controlBackgroundColor]) set];
+  NSRectFill(box);
+  [[NSColor controlShadowColor] set];
+  NSFrameRect(box);
+  NSDictionary *attributes = @{
+    NSFontAttributeName : PaneFont(),
+    NSForegroundColorAttributeName : [NSColor disabledControlTextColor]
+  };
+  NSSize size = [_prompt sizeWithAttributes:attributes];
+  [_prompt drawAtPoint:NSMakePoint(NSMidX(box) - size.width / 2, NSMidY(box) - size.height / 2)
+        withAttributes:attributes];
+}
+
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)info
+{
+  _targeted = DraggedPicture(info) != nil;
+  [self setNeedsDisplay:YES];
+  return _targeted ? NSDragOperationCopy : NSDragOperationNone;
+}
+
+- (void)draggingExited:(id<NSDraggingInfo>)info
+{
+  _targeted = NO;
+  [self setNeedsDisplay:YES];
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)info
+{
+  _targeted = NO;
+  [self setNeedsDisplay:YES];
+  NSString *path = DraggedPicture(info);
+  return path != nil && [_preferences useBackgroundPicture:path];
+}
+
 @end
 
 @interface GWPreferencesWindow () <NSTableViewDataSource, NSTextFieldDelegate>
@@ -517,7 +595,14 @@ static NSString *CloudSettingsPath(void)
   [_imageStyle setTarget:self];
   [_imageStyle setAction:@selector(backgroundChanged:)];
   [_pane addSubview:_imageStyle];
-  return NSMaxY([_imageStyle frame]);
+  y = NSMaxY([_imageStyle frame]) + LineGap;
+  GWPictureDropView *drop = [[GWPictureDropView alloc]
+      initWithFrame:NSMakeRect(Margin + Indent, y, PaneWidth - 2 * Margin - Indent, 36)];
+  drop.preferences = self;
+  drop.prompt = [self localized:@"Drop a picture file here"];
+  [drop setAutoresizingMask:NSViewWidthSizable];
+  [_pane addSubview:drop];
+  return NSMaxY([drop frame]);
 }
 
 - (void)refreshBackground
@@ -544,7 +629,21 @@ static NSString *CloudSettingsPath(void)
   _updating = NO;
 }
 
-/* Choosing a picture also switches it on, as the user means to see it. */
+/* Choosing a picture, by the panel or by a drop, also switches it on, as
+ * the user means to see it. */
+- (BOOL)useBackgroundPicture:(NSString *)path
+{
+  if (!GWPathIsPicture(path)) {
+    return NO;
+  }
+  _updating = YES;
+  [GWPreferencesDescriptions setDesktopBackground:@{ @"imagepath" : path, @"usebackimage" : @YES }
+                                               in:[self defaults]];
+  _updating = NO;
+  [self refreshValues];
+  return YES;
+}
+
 - (void)chooseBackground:(id)sender
 {
   NSOpenPanel *panel = [NSOpenPanel openPanel];
@@ -552,12 +651,7 @@ static NSString *CloudSettingsPath(void)
   if ([panel runModalForDirectory:nil file:nil types:[NSImage imageFileTypes]] != NSOKButton) {
     return;
   }
-  _updating = YES;
-  [GWPreferencesDescriptions
-      setDesktopBackground:@{ @"imagepath" : [panel filename], @"usebackimage" : @YES }
-                        in:[self defaults]];
-  _updating = NO;
-  [self refreshValues];
+  [self useBackgroundPicture:[panel filename]];
 }
 
 #pragma mark - Values

@@ -72,6 +72,20 @@ int main(void)
                                                       object:defaults];
   PASS([style indexOfSelectedItem] == 0 && [use state] == NSOffState,
        "a change made elsewhere shows while the pane is open");
+  NSString *picture = [home stringByAppendingPathComponent:@"back.png"];
+  NSString *document = [home stringByAppendingPathComponent:@"notes.txt"];
+  [[NSData dataWithBytes:"x" length:1] writeToFile:picture atomically:NO];
+  [[NSData dataWithBytes:"x" length:1] writeToFile:document atomically:NO];
+  [defaults setObject:@{@"iconsize" : @64} forKey:@"desktopinfo"];
+  PASS(![prefs useBackgroundPicture:document], "a file that is no picture is not taken");
+  PASS([[defaults dictionaryForKey:@"desktopinfo"] objectForKey:@"imagepath"] == nil,
+       "and nothing is stored for it");
+  PASS([prefs useBackgroundPicture:picture], "a picture file dropped on the target is taken");
+  NSDictionary *stored = [defaults dictionaryForKey:@"desktopinfo"];
+  PASS_EQUAL([stored objectForKey:@"imagepath"], picture, "its path is stored");
+  PASS([[stored objectForKey:@"usebackimage"] isEqual:@YES] && [use state] == NSOnState,
+       "and the picture is switched on");
+  PASS([[stored objectForKey:@"iconsize"] isEqual:@64], "keys written elsewhere stay");
   END_SET("S-PREF-107 the Desktop pane's Background tab")
 
   [[NSFileManager defaultManager] removeItemAtPath:home error:NULL];

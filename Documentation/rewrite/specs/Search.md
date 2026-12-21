@@ -991,10 +991,14 @@ and types are those in Core 3.3 unless stated.
   once (S-DESK-029), keeping the other keys, and the desktop follows.  A
   color never stored shows the desktop's own.  Test: unit
   `rewrite/Tests/Core/t_PrefsDesktopBackground.m` (the record) and
-  `rewrite/Tests/Workspace/t_PrefsBackground.m` (the controls).  Not built:
-  the drop target for a picture file, and Omnipresent, because the desktop
-  window is always on all workspaces (sticky, S-DESK-001) and there is no
-  switch to turn that off.
+  `rewrite/Tests/Workspace/t_PrefsBackground.m` (the controls and the picture
+  drop).  Under the placement pop-up is a drop target: a single picture file
+  dropped on it (one the toolkit reads, by extension) becomes the desktop
+  picture and switches it on, as Choose does; any other drag is refused.  Not
+  built, on purpose: Omnipresent.  The desktop window is always on all
+  workspaces (sticky, S-DESK-001) and a switch to turn that off would leave
+  the desktop and its disks on one workspace only; the spec of the window wins
+  over the old pane.
 - **S-PREF-108** File Operations.  A checkbox "Show status window" (stored
   inverted as `fopstatusnotshown`), and a group "Confirmation" of six checkboxes:
   Move, Copy, Link, Move to Trash, Duplicate, Delete Immediately; a ticked box

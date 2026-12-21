@@ -201,4 +201,9 @@ NSMutableArray *GWStubNotedApplications(void)
 - (void)showPane:(NSString *)pane
 {
 }
+
+- (BOOL)useBackgroundPicture:(NSString *)path
+{
+  return NO;
+}
 @end
