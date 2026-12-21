@@ -17,6 +17,11 @@
  * (S-OPS-603); the application delegate implements it. */
 @protocol GWOperationsHost <NSObject>
 - (void)operationsShowItems:(NSArray *)names inFolder:(NSString *)folder;
+@optional
+/* A Duplicate, a Paste or an Undo made or brought back names in folder:
+ * the windows showing it select them (S-CORE-114). */
+- (void)operationsDidMakeItems:(NSArray *)names inFolder:(NSString *)folder;
+@required
 /* (T-036) A Move to Trash has started, after any question: the icons fly
  * (S-OPS-409, S-OPS-011). */
 - (void)operationsDidStartTrashingPaths:(NSArray *)paths;

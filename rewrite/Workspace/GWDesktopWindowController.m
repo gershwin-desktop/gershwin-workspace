@@ -787,6 +787,20 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   return nil;
 }
 
+- (void)selectResultNames:(NSArray *)names
+{
+  [_model reload];
+  [self reloadItems];
+  NSMutableArray *items = [NSMutableArray array];
+  for (NSString *name in names) {
+    GWItem *item = [_collection itemNamed:name];
+    if (item != nil) {
+      [items addObject:item];
+    }
+  }
+  [_collection selectItems:items];
+}
+
 - (NSPoint)documentPointForScreenPoint:(NSPoint)point
 {
   return [_layout convertPoint:[[self window] convertScreenToBase:point] fromView:nil];

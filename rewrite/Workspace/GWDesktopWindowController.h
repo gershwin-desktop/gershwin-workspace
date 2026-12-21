@@ -50,6 +50,8 @@ extern NSString *const GWDockThicknessKey;
 - (BOOL)hasSelectedPaths;
 /* Selects exactly the named items; answers the first name not found. */
 - (NSString *)selectItemsNamed:(NSArray *)names;
+/* Reads the folder again and selects the names a finished operation made. */
+- (void)selectResultNames:(NSArray *)names;
 - (NSPoint)documentPointForScreenPoint:(NSPoint)point;
 
 /* Ejects the volumes mounted at paths, as File > Eject does. */

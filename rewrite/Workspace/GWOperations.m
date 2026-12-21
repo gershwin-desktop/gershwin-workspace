@@ -928,6 +928,35 @@ static BOOL ShowsProgress(GWOperationKind kind)
   [[GWOperationsProgress sharedProgress] updateOperation:operation];
 }
 
+/* What Duplicate, a pasted copy, a put back and an undo or redo made is
+ * selected where it shows, as in the old application. */
+- (void)announceResultsOf:(GWOperation *)operation
+{
+  GWOperationKind kind = operation.request.kind;
+  BOOL selects = kind == GWOperationKindDuplicate || kind == GWOperationKindCopy ||
+                 kind == GWOperationKindPutBack || operation.request.undoRole != GWUndoRoleNone;
+  if (!selects || operation.state != GWOperationStateDone ||
+      ![_host respondsToSelector:@selector(operationsDidMakeItems:inFolder:)]) {
+    return;
+  }
+  NSMutableArray *folders = [NSMutableArray array];
+  NSMutableDictionary *names = [NSMutableDictionary dictionary];
+  for (GWOperationItem *item in operation.completedItems) {
+    NSString *folder = [item.toPath stringByDeletingLastPathComponent];
+    if ([item.toPath length] == 0 || [folder length] == 0) {
+      continue;
+    }
+    if ([names objectForKey:folder] == nil) {
+      [names setObject:[NSMutableArray array] forKey:folder];
+      [folders addObject:folder];
+    }
+    [[names objectForKey:folder] addObject:[item.toPath lastPathComponent]];
+  }
+  for (NSString *folder in folders) {
+    [_host operationsDidMakeItems:[names objectForKey:folder] inFolder:folder];
+  }
+}
+
 - (void)operationDidFinish:(GWOperation *)operation
 {
   _lastEnd = [NSDate timeIntervalSinceReferenceDate];
@@ -950,6 +979,7 @@ static BOOL ShowsProgress(GWOperationKind kind)
     [GWOperationsQuestion tellTitle:@"The operation can't be completed."
                                text:GWErrorSentence([error localizedDescription])];
   }
+  [self announceResultsOf:operation];
   void (^completion)(void) = [_completions objectForKey:operation];
   if (completion != nil) {
     [_completions removeObjectForKey:operation];

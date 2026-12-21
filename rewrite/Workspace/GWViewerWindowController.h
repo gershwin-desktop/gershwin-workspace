@@ -71,6 +71,8 @@ extern NSString *const GWViewTypeFlow;
 - (BOOL)hasSelectedPaths;
 /* Selects exactly the named items; answers the first name not found. */
 - (NSString *)selectItemsNamed:(NSArray *)names;
+/* Reads the folder again and selects the names a finished operation made. */
+- (void)selectResultNames:(NSArray *)names;
 
 /* Geometry for the test protocol.  The items it reports: those shown,
  * in a column view those of the last listing column. */

@@ -568,6 +568,20 @@ static void CreateStandardFolders(void)
   [[GWOperations sharedOperations] emptyTrash];
 }
 
+- (void)operationsDidMakeItems:(NSArray *)names inFolder:(NSString *)folder
+{
+  NSString *standard = [folder stringByStandardizingPath];
+  NSString *desktop = [NSHomeDirectory() stringByAppendingPathComponent:@"Desktop"];
+  if ([standard isEqual:[desktop stringByStandardizingPath]]) {
+    [_desktop selectResultNames:names];
+  }
+  for (GWViewerWindowController *viewer in _viewers) {
+    if ([viewer.path isEqualToString:standard]) {
+      [viewer selectResultNames:names];
+    }
+  }
+}
+
 - (void)operationsShowItems:(NSArray *)names inFolder:(NSString *)folder
 {
   /* Items on the Desktop stay there; others are shown in their window

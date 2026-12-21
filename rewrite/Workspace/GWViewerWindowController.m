@@ -1181,6 +1181,14 @@ static BOOL GlobalFlag(NSString *key)
   return nil;
 }
 
+- (void)selectResultNames:(NSArray *)names
+{
+  [_model reload];
+  _collection.items = [self filteredItems];
+  [[self layout] reloadItems];
+  [self selectItemsNamed:names];
+}
+
 - (NSArray *)protocolItems
 {
   if ([_viewType isEqualToString:GWViewTypeColumn]) {

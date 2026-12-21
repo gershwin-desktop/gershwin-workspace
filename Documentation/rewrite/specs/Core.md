@@ -576,6 +576,12 @@ inside the Trash cannot be renamed and the user is told so.  Without permission 
 user is told the item cannot be renamed.
 Cards: Q-A-0271, Q-A-0199.  Test: unit `rewrite/Tests/Core/t_Trash.m` (the Trash's refusal), `rewrite/Tests/Workspace/t_RenameSession.m` (the name field never opens in the Trash), `rewrite/Tests/Workspace/t_OperationAlerts.m` (GWOperations refuses the queued rename with the same text); name-locked in `t_ItemCollection.m`, disk and permission in `t_InspectorModel.m`.
 
+**S-CORE-114** After Duplicate, a Paste that copies and an Undo or Redo, the items the
+operation made or brought back are the selection in the windows showing their folder
+(the Desktop too); the old selection is dropped.  Moving to the Trash leaves nothing
+selected.  Measured on the old application.
+Test: contract `Keys/t_KeyRules.m` (Duplicate).
+
 **S-CORE-080** A new name is refused with a message when it is empty, is "." or
 "..", is longer than 255 bytes in UTF-8, or contains a slash, a colon or a control
 character.  A name that is the same as another item in the folder is refused with
