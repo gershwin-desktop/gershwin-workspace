@@ -91,7 +91,25 @@ stop() {
 # The helpers the application starts (notification and pasteboard servers,
 # file watcher, metadata daemon) outlive it and would serve the next suite
 # from the last one's home; the scratch account runs nothing else.
+#
+# Applications the suite had Workspace open (a text editor for a file, say)
+# are its children and outlive it, keeping their windows and Dock tiles on
+# the one X server the next suite starts on, where they take the focus and
+# are listed as running applications.  They are stopped first, deepest
+# first, so none is left to be adopted by init.
+descendants() {  # descendants PID: all child processes, children before parents
+  for c in $(pgrep -P "$1" 2>/dev/null); do
+    descendants "$c"
+    echo "$c"
+  done
+}
+
 stop_app() {
+  if [ -n "$wspid" ]; then
+    for p in $(descendants "$wspid"); do
+      stop "$p"
+    done
+  fi
   stop "$wspid"
   wspid=""
   for helper in gdnc gpbs fswatcher ddbd; do
