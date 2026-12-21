@@ -62,6 +62,35 @@ static inline NSRect GWWindowPlaceFit(NSRect content, NSRect visible, CGFloat ti
   return content;
 }
 
+/* The frame of a viewer window with no stored place (S-VIEW-323).  The
+ * first one has its top left 100 points in from the top left of the
+ * screen; each later one steps right 100 points and down 100 (a spatial
+ * window) or 141 (a browsing window) from the window in front, `last`.  The
+ * result stays 50 points clear of the right edge, and of the bottom of the
+ * free area (the screen without the menu bar and the Dock) when it is a
+ * browsing window, as far as the room allows, and is shrunk to the free
+ * area when it is larger.  Frames are in screen coordinates, origin bottom
+ * left. */
+static inline NSRect GWNewViewerFrame(NSSize size, BOOL spatial, NSRect last, BOOL hasLast,
+                                      NSRect screen, NSRect free)
+{
+  const CGFloat inset = 100, stepX = 100, margin = 50;
+  CGFloat stepY = spatial ? 100 : 141;
+  NSRect frame = NSMakeRect(NSMinX(screen) + inset, NSMaxY(screen) - inset - size.height,
+                            size.width, size.height);
+  if (hasLast) {
+    frame.origin.x = NSMinX(last) + stepX;
+    frame.origin.y = NSMaxY(last) - stepY - size.height;
+  }
+  frame.size.width = MIN(size.width, NSWidth(free));
+  frame.size.height = MIN(size.height, NSHeight(free));
+  CGFloat right = MIN(margin, NSWidth(free) - NSWidth(frame));
+  CGFloat bottom = spatial ? 0 : MIN(margin, NSHeight(free) - NSHeight(frame));
+  frame.origin.x = MIN(MAX(NSMinX(frame), NSMinX(free)), NSMaxX(free) - right - NSWidth(frame));
+  frame.origin.y = MIN(MAX(NSMinY(frame), NSMinY(free) + bottom), NSMaxY(free) - NSHeight(frame));
+  return frame;
+}
+
 /* A content rectangle measured in device pixels as the toolkit wants it at a
  * scale factor (S-LOOK-009, Q-C-0203): the toolkit multiplies the size by
  * the factor, so the size is divided by it; the origin is passed on as is. */

@@ -69,6 +69,52 @@ int main(void)
        "at 1.0 nothing changes")
   END_SET("Q-C-0203 content size at a scale factor")
 
+  START_SET("S-VIEW-323 where a new viewer window opens")
+  NSSize frameSize = NSMakeSize(860, 622);
+  NSRect screen = NSMakeRect(0, 0, 1920, 1080);
+  NSRect free = NSMakeRect(0, 64, 1920, 994);
+  NSRect one = GWNewViewerFrame(frameSize, NO, NSZeroRect, NO, screen, free);
+  PASS(NSEqualRects(one, NSMakeRect(100, 358, 860, 622)),
+       "the first window has its top left 100 points in from the top left of the screen");
+  NSRect two = GWNewViewerFrame(frameSize, NO, one, YES, screen, free);
+  PASS(NSEqualRects(two, NSMakeRect(200, 217, 860, 622)),
+       "the next steps 100 points right and 141 down from the one in front");
+  NSRect three = GWNewViewerFrame(frameSize, NO, two, YES, screen, free);
+  PASS(NSEqualRects(three, NSMakeRect(300, 114, 860, 622)),
+       "a window is kept 50 points above the bottom of the free area");
+  NSRect small1 = NSMakeRect(0, 0, 1024, 768);
+  NSRect smallFree = NSMakeRect(0, 64, 1024, 682);
+  one = GWNewViewerFrame(frameSize, NO, NSZeroRect, NO, small1, smallFree);
+  PASS(NSEqualRects(one, NSMakeRect(100, 114, 860, 622)),
+       "on a smaller screen the first window is pushed up to keep that distance");
+  two = GWNewViewerFrame(frameSize, NO, one, YES, small1, smallFree);
+  PASS(NSEqualRects(two, NSMakeRect(114, 114, 860, 622)),
+       "and the next is kept 50 points from the right edge");
+  one = GWNewViewerFrame(frameSize, NO, NSZeroRect, NO, NSMakeRect(0, 0, 800, 600),
+                         NSMakeRect(0, 64, 800, 514));
+  PASS(NSEqualRects(one, NSMakeRect(0, 64, 800, 514)),
+       "a window larger than the free area fills it");
+  NSSize spatialSize = NSMakeSize(516, 322);
+  NSRect s1 = GWNewViewerFrame(spatialSize, YES, NSZeroRect, NO, NSMakeRect(0, 0, 1280, 1024),
+                               NSMakeRect(0, 64, 1280, 958));
+  PASS(NSEqualRects(s1, NSMakeRect(100, 602, 516, 322)),
+       "the first spatial window is 516 by 322, 100 points from the top left");
+  NSRect s2 = GWNewViewerFrame(spatialSize, YES, s1, YES, NSMakeRect(0, 0, 1280, 1024),
+                               NSMakeRect(0, 64, 1280, 958));
+  PASS(NSEqualRects(s2, NSMakeRect(200, 502, 516, 322)),
+       "the next spatial window steps 100 right and 100 down");
+  NSRect tiny = NSMakeRect(0, 0, 800, 600);
+  NSRect tinyFree = NSMakeRect(0, 64, 800, 514);
+  s1 = GWNewViewerFrame(spatialSize, YES, NSZeroRect, NO, tiny, tinyFree);
+  s2 = GWNewViewerFrame(spatialSize, YES, s1, YES, tiny, tinyFree);
+  NSRect s3 = GWNewViewerFrame(spatialSize, YES, s2, YES, tiny, tinyFree);
+  PASS(NSEqualRects(s1, NSMakeRect(100, 178, 516, 322)) &&
+           NSEqualRects(s2, NSMakeRect(200, 78, 516, 322)),
+       "on a small screen the first spatial windows keep the steps");
+  PASS(NSEqualRects(s3, NSMakeRect(234, 64, 516, 322)),
+       "a spatial window may touch the bottom of the free area but stays 50 from the right edge");
+  END_SET("S-VIEW-323 where a new viewer window opens")
+
   [pool release];
   return 0;
 }

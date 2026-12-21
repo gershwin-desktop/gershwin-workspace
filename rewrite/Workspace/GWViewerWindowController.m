@@ -60,6 +60,9 @@ static const CGFloat SidebarWidth = 166;
 static const CGFloat PreviewWidth = 288; /* (T-035) S-LOOK-200 */
 static const CGFloat CarouselHeight = 150;
 static const CGFloat CascadeStep = 24;
+/* The content size of a window with no stored place (S-VIEW-323). */
+static const NSSize BrowsingContentSize = { 860, 600 };
+static const NSSize SpatialContentSize = { 516, 300 };
 /* Moves the window manager makes right after mapping are no user change. */
 static const NSTimeInterval SettleTime = 1.0;
 
@@ -291,23 +294,24 @@ static BOOL GlobalFlag(NSString *key)
 - (NSRect)cascadedFrameFrom:(NSWindow *)window
 {
   NSRect screen = [[NSScreen mainScreen] visibleFrame];
-  if (window == nil) {
-    /* The first window fills the screen's free area, the Dock's edge left
-     * out as the window manager's work area tells (S-VIEW-348). */
-    NSRect work;
-    if ([[GWWindowServer sharedServer] getWorkArea:&work]) {
-      NSRect free = NSIntersectionRect(screen, [[self monitors] screenRectForRootRect:work]);
-      if (!NSIsEmptyRect(free)) {
-        screen = free;
-      }
+  /* The free area leaves out the Dock's edge as the window manager's work
+   * area tells (S-VIEW-348). */
+  NSRect work;
+  NSRect free = screen;
+  if ([[GWWindowServer sharedServer] getWorkArea:&work]) {
+    NSRect shared = NSIntersectionRect(screen, [[self monitors] screenRectForRootRect:work]);
+    if (!NSIsEmptyRect(shared)) {
+      free = shared;
     }
-    return screen;
   }
-  /* Down and to the right of the key window (S-VIEW-323). */
-  NSRect base = [window frame];
-  base.origin.x += CascadeStep;
-  base.origin.y -= CascadeStep;
-  return base;
+  NSSize content = _spatial ? SpatialContentSize : BrowsingContentSize;
+  NSSize size = [NSWindow frameRectForContentRect:NSMakeRect(0, 0, content.width, content.height)
+                                        styleMask:ViewerStyleMask]
+                    .size;
+  /* The first window sits near the top left, each later one down and to
+   * the right of the key window (S-VIEW-323). */
+  return GWNewViewerFrame(size, _spatial, window != nil ? [window frame] : NSZeroRect,
+                          window != nil, [[NSScreen mainScreen] frame], free);
 }
 
 /* Past any viewer already at that corner (S-VIEW-323, Q-C-0088). */

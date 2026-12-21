@@ -1004,14 +1004,22 @@ is persisted; everything else is shared.
   is one of them or below one (never the root).  Cards: Q-C-0146.
   Test: unit `rewrite/Tests/Workspace/t_ViewerWindowRules.m` (the path rule;
   closing the windows needs the application).
-- **S-VIEW-323** A new window of a folder with no stored place opens down and
-  to the right of the key window by a cascade step scaled by the user-space
-  scale factor, past any window already at that corner, within the screen.
-  Cards: Q-C-0088, Q-C-0159.  Test: Viewers/t_FrontWindow.m.
+- **S-VIEW-323** A new window of a folder with no stored place has, inside,
+  860 by 600 points (a browsing window; 860 by 622 with the title bar) or
+  516 by 300 (a spatial one; 516 by 322), measured on the old application.
+  The first has its top left 100 points in from the top left of the screen;
+  each later one is 100 points right and 141 (browsing) or 100 (spatial)
+  down from the key window.  It stays 50 points clear of the right edge, and
+  a browsing window of the bottom of the free area (the screen without the
+  menu bar and the Dock), as far as the room allows; a window larger than the
+  free area is shrunk to it.  A window already at that corner is stepped past
+  (Q-C-0088).  Cards: Q-C-0088, Q-C-0159.  Test: unit
+  `rewrite/Tests/Workspace/t_WindowPlace.m` (the arithmetic) and
+  Viewers/t_WindowPlacement.m, Viewers/t_FrontWindow.m.
 - **S-VIEW-348** The first browsing window of a folder with no stored place
-  fills the screen's free area: the window manager's work area, which
-  leaves out the menu bar and, where reserved, the Dock, as the old app
-  opens it.  The sidebar, 166 points wide, runs from the toolbar to the
+  is as large as S-VIEW-323 says, and fills the screen's free area where
+  that is smaller: the window manager's work area, which leaves out the menu
+  bar and, where reserved, the Dock, as the old app opens it.  The sidebar, 166 points wide, runs from the toolbar to the
   window's bottom edge; the path bar (30 points) and the status bar (17
   points, the toolbar's gradient) sit beside it under the items.  Cards:
   T-040.  Test: Viewers/t_FolderLook.m.
