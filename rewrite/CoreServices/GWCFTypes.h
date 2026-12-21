@@ -23,6 +23,7 @@ typedef long CFIndex;
 typedef double CFTimeInterval;
 typedef const void *CFAllocatorRef;
 typedef NSArray *CFArrayRef;
+typedef NSDictionary *CFDictionaryRef;
 typedef NSString *CFStringRef;
 typedef NSRunLoop *CFRunLoopRef;
 typedef CFStringRef CFRunLoopMode;

@@ -47,7 +47,8 @@ GWCore_HEADER_FILES = \
 	GWListSupport.h \
 	GWAdministrator.h \
 	GWLogicalArrangement.h \
-	GWRewind.h
+	GWRewind.h \
+	FSFileOperation.h
 
 GWCore_OBJC_FILES = $(wildcard *.m)
 

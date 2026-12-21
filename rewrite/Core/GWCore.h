@@ -40,3 +40,5 @@
 /* Arrange Logically and Rewind (T-037). */
 #import <GWCore/GWLogicalArrangement.h>
 #import <GWCore/GWRewind.h>
+/* The asynchronous file operation calls (S-OPS-901). */
+#import <GWCore/FSFileOperation.h>

@@ -674,9 +674,11 @@ the source of each is cited in the header comment as the documentation page.
   one of the asynchronous calls, scheduled on a run loop with
   `FSFileOperationScheduleWithRunLoop` and unscheduled with
   `FSFileOperationUnscheduleFromRunLoop`.  Status callbacks are delivered
-  on the scheduled run loop, never on the engine's thread.  Cards: none.
-  Test: missing (conformance suite from the documentation, with
-  `GWCoreServices`).
+  on the scheduled run loop, never on the engine's thread.  Built in GWCore
+  (`rewrite/Core/FSFileOperation.h`; GWCore already links GWCoreServices, so
+  the engine cannot sit below it).  A start needs a scheduled loop and an
+  operation not yet started.  Cards: none.  Test: unit
+  `rewrite/Tests/CoreServices/t_FileOperation.m`.
 - **S-OPS-902** The start calls are the path-based forms
   `FSPathCopyObjectAsync`, `FSPathMoveObjectAsync` and
   `FSPathMoveObjectToTrashAsync`: source path, destination directory path
@@ -684,17 +686,18 @@ the source of each is cited in the header comment as the documentation page.
   interval and a client context.  The reference-based forms with `FSRef` are
   not offered (GNUstep has no `FSRef`; section 4.2).  Moving to the
   Trash uses the Trash of S-OPS-401 and records origins (S-OPS-403).  Cards:
-  none.  Test: missing.
+  none.  Test: unit `rewrite/Tests/CoreServices/t_FileOperation.m` (copy,
+  new name, missing source; the Trash call is not yet tested).
 - **S-OPS-903** `FSFileOperationCancel` stops the operation as the Stop
   button does (S-OPS-209); the callback then gets a final report with the
-  complete stage and a user-cancelled error.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m` (the engine's Stop; `FSFileOperationCancel` itself is not built).
+  complete stage and a user-cancelled error.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsSpecPins.m` (the engine's Stop) and `rewrite/Tests/CoreServices/t_FileOperation.m` (`FSFileOperationCancel`).
 - **S-OPS-904** The status callback receives the operation, the path of the
   item now being worked on, the stage (`kFSOperationStageUndefined`,
   `kFSOperationStagePreflighting` while the totals are counted,
   `kFSOperationStageRunning`, `kFSOperationStageComplete`), an error code
   (zero when none) and a status dictionary, at most once per interval, and
   once at the end.  The stages are the same as the "Preparing to ..." and
-  progress phases of S-OPS-205.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsStatusReport.m` (the engine's reports; the `FSFileOperation` callback is not built).
+  progress phases of S-OPS-205.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsStatusReport.m` (the engine's reports) and `rewrite/Tests/CoreServices/t_FileOperation.m` (the callback).
 - **S-OPS-905** The status dictionary uses the documented keys:
   `kFSOperationTotalBytesKey`, `kFSOperationBytesCompleteKey`,
   `kFSOperationBytesRemainingKey`, `kFSOperationTotalObjectsKey`,
@@ -704,15 +707,17 @@ the source of each is cited in the header comment as the documentation page.
   in S-OPS-207).  The progress row (S-OPS-204 to S-OPS-208) is a pure reader
   of this dictionary and of the item path; it knows nothing of the engine.
   `FSFileOperationCopyStatus` returns the same information at any time and
-  is what the test protocol's operations query reads.  Cards: none.  Test:
-  missing.
+  is what the test protocol's operations query reads (the query is not yet
+  wired to it).  Cards: none.  Test: unit
+  `rewrite/Tests/CoreServices/t_FileOperation.m` (the counters in the final
+  report).
 - **S-OPS-906** Option flags follow the documented ones: default options,
   overwrite (the engine treats it as Replace with Apply to All for files
   only, never for folders), skip source permission errors (Skip All for
   permission errors), do not move across volumes (a cross-volume move fails
   with the documented error instead of copying), and skip preflight (no
   totals; the bar is indeterminate).  Without overwrite an existing target is
-  a documented "exists" error, which the Workspace layer turns into the
+  a documented "exists" error (`dupFNErr`; the C calls map the engine's headless stop at a clash to it), which the Workspace layer turns into the
   conflict question of S-OPS-101.  Cards: none.  Test: unit `rewrite/Tests/Core/t_OpsConflicts.m`, `rewrite/Tests/Core/t_OpsBasics.m`, `rewrite/Tests/Core/t_OpsSpecPins.m`.
 - **S-OPS-907** The engine itself asks nothing.  Conflicts, errors and the
   administrator question are put to an observer owned by the Workspace layer
