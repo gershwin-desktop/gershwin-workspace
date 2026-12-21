@@ -86,11 +86,13 @@ static void GWEventsCallback(ConstFSEventStreamRef stream, void *info, size_t co
    * long the watch lives, and unwatch: ends the stream before it goes. */
   FSEventStreamContext context = { 0, (__bridge void *)watch, NULL, NULL, NULL };
   FSEventStreamRef stream = FSEventStreamCreate(
-      kCFAllocatorDefault, GWEventsCallback, &context, @[ path ], kFSEventStreamEventIdSinceNow,
+      GW_ALLOCATOR_DEFAULT, GWEventsCallback, &context, GW_CF_ARRAY(@[ path ]),
+      kFSEventStreamEventIdSinceNow,
       _latency, kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot);
   if (stream != NULL) {
     GWEventStreamSetRecursive(stream, 0);
-    FSEventStreamScheduleWithRunLoop(stream, [NSRunLoop mainRunLoop], kCFRunLoopDefaultMode);
+    FSEventStreamScheduleWithRunLoop(stream, GW_CF_RUNLOOP([NSRunLoop mainRunLoop]),
+                                     GW_RUNLOOP_DEFAULT_MODE);
     if (FSEventStreamStart(stream)) {
       watch.stream = stream;
       return watch;
