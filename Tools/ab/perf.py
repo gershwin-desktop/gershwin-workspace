@@ -33,6 +33,12 @@ SMALL_COUNT = 24
 COPY_FOLDER = "copy1k"   # 1,000 small files, the source of copy_1k
 COPY_COUNT = 1000
 COPY_DEST = "copydst"    # empty folder that receives the copy
+LARGE_FOLDER = "copybig"   # 4 files of 64 MB, the source of copy_large
+LARGE_DEST = "copybigdst"  # empty folder that receives it
+LARGE_FILES = 4
+LARGE_BYTES = 64 << 20
+LARGE_MIN_FREE = 2600 << 20  # 512 MB of data and never below 2 GB free
+SEARCH_TERM = "file09999"    # one name in the 10k folder
 INSPECTOR_RE = "Inspector|Info"  # title of the Get Info panel (checked below)
 
 SCENARIOS = []  # (name, description, function)
@@ -350,6 +356,84 @@ def copy_1k(ctx):
                       files_ms=round((done - start[0]) * 1000.0))
 
 
+@scenario("copy_large", "copy a folder of 4 files of 64 MB (256 MB) into "
+          "another folder (Alt+C, Alt+V) until all bytes are there and the "
+          "app is idle")
+def copy_large(ctx):
+    # PLAN 6.3 says 1 GB; the host disk cannot hold that twice.  The data is
+    # written into the run directory here (not the cached fixtures, which are
+    # copied for every run) and removed again at the end of the scenario.
+    free = shutil.disk_usage(host_path("/tmp")).free
+    if free < LARGE_MIN_FREE:
+        raise SessionError("copy_large needs %d MB free, host has %d MB"
+                           % (LARGE_MIN_FREE >> 20, free >> 20))
+    ctx.ensure_started()
+    s = ctx.session
+    src_dir = host_path(ctx.fixture_root + "/" + LARGE_FOLDER)
+    dst_dir = host_path(ctx.fixture_root + "/" + LARGE_DEST)
+    try:
+        os.makedirs(src_dir)
+        os.makedirs(dst_dir)
+        block = os.urandom(1 << 20)  # real bytes, not a sparse file
+        for i in range(LARGE_FILES):
+            with open(os.path.join(src_dir, "big%d.bin" % i), "wb") as f:
+                for _ in range(LARGE_BYTES >> 20):
+                    f.write(block)
+        os.system("chown -R %d:%d %s %s" % (s.uid, s.uid, src_dir, dst_dir))
+        src = ctx.ensure_viewer(LARGE_FOLDER)
+        dst = ctx.ensure_viewer(LARGE_DEST)
+        ctx.focus_view(src)
+        s.tool("xdotool key alt+a")
+        ctx.settle()
+        s.tool("xdotool key alt+c")
+        ctx.settle()
+        ctx.focus_view(dst)
+
+        def copied():
+            # Allocated blocks, not st_size: a copy may truncate to the full
+            # length first and fill the file afterwards.
+            total = 0
+            for n in os.listdir(dst_dir):
+                if n.startswith("big"):
+                    total += min(os.stat(os.path.join(dst_dir, n)).st_blocks
+                                 * 512, LARGE_BYTES)
+            return total
+
+        want = LARGE_FILES * LARGE_BYTES
+        start = ctx.begin()
+        s.tool("xdotool key alt+v")
+        end = time.monotonic() + 300
+        while copied() < want:
+            if time.monotonic() > end:
+                raise SessionError("copy incomplete: %d of %d MB"
+                                   % (copied() >> 20, want >> 20))
+            time.sleep(0.05)
+        done = time.monotonic()
+        quiet = ctx.settle()
+        res = ctx.finish(start, at=quiet,
+                         bytes_ms=round((done - start[0]) * 1000.0))
+        for i in range(LARGE_FILES):  # unmeasured: the copy is the real thing
+            a, b = (os.path.join(d, "big%d.bin" % i)
+                    for d in (src_dir, dst_dir))
+            if os.system("cmp -s %s %s" % (a, b)) != 0:
+                raise SessionError("copied %s differs from the source" % b)
+    finally:
+        # Close both viewers (so no window watches a vanished folder), then
+        # free the disk for the next run.
+        for name in (LARGE_DEST, LARGE_FOLDER):
+            wid = ctx.viewers.pop(name, None)
+            if wid:
+                try:
+                    ctx.focus_view(wid)
+                    s.tool("xdotool key alt+w")
+                    ctx.wait_gone("^%s$" % name, timeout=10)
+                except SessionError:
+                    pass
+        shutil.rmtree(src_dir, ignore_errors=True)
+        shutil.rmtree(dst_dir, ignore_errors=True)
+    return res
+
+
 @scenario("close_10k", "close the 10k viewer until its window is gone")
 def close_10k(ctx):
     wid = ctx.ensure_viewer()
@@ -367,6 +451,36 @@ def close_10k(ctx):
     quiet = ctx.settle()
     res["extra"]["settled_ms"] = round((quiet[0] - start[0]) * 1000.0)
     return res
+
+
+@scenario("search_10k", "type a file name into the toolbar Search field of "
+          "the 10k viewer and press Return until results are shown and the "
+          "app is idle")
+def search_10k(ctx):
+    # Runs after close_10k on purpose: the old app turns the viewer into a
+    # "Searching" window, the new one filters in place, so the 10k viewer is
+    # not reusable afterwards.  ensure_viewer reopens it unmeasured.
+    wid = ctx.ensure_viewer()
+    s = ctx.session
+    # The field sits at the same spot of the default 800x600 viewer in both
+    # apps (right end of the toolbar, window at 0,22).  Click it, then type
+    # the same string and press Return in both.  The span includes typing
+    # (same keystrokes and pacing for both).
+    s.tool("xdotool windowraise %d windowfocus %d mousemove 670 64 click 1"
+           % (wid, wid))
+    ctx.settle()
+    start = ctx.begin()
+    s.tool("xdotool type --delay 20 %s key Return" % SEARCH_TERM)
+    sent = time.monotonic()
+    # The app may not have started yet when the keys are out: wait for its
+    # first CPU burst (or 1 s) before judging idleness.
+    t0 = s.cpu_ticks()
+    end = time.monotonic() + 1.0
+    while s.cpu_ticks() == t0 and time.monotonic() < end:
+        time.sleep(0.02)
+    quiet = ctx.settle()
+    return ctx.finish(start, at=quiet,
+                      send_ms=round((sent - start[0]) * 1000.0))
 
 
 # --------------------------------------------------------------- runner ---

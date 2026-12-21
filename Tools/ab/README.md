@@ -51,7 +51,15 @@ include earlier ones).  Helper processes (ddbd, fswatcher) are not counted.
 | select_all_10k | Alt+A in the 10k viewer until idle |
 | get_info_10k | Alt+I on the 10k selection until the "Summary Info" panel is mapped and the app is idle (extra: time to window) |
 | copy_1k | Alt+A, Alt+C in a folder of 1,000 small files, Alt+V in an empty second folder, until all 1,000 files exist and the app is idle (extra: time to files). Both apps do this through Edit > Copy/Paste |
+| copy_large | Alt+A, Alt+C in a folder of 4 files of 64 MB, Alt+V in an empty second folder, until all 256 MB are allocated in the copy and the app is idle (extra: time to bytes). PLAN 6.3 says 1 GB; the host disk is too small for 1 GB twice, so it is 256 MB. The data is written into the run directory by the scenario (4 x 64 MB, random bytes), compared with `cmp` after the measurement, and removed again (the viewers are closed first); the scenario refuses to start with less than 2.6 GB free |
 | close_10k | Alt+W on that viewer until its window is gone (extra: time to idle) |
+
+`search_10k` runs after `close_10k` (it reopens the 10k viewer unmeasured):
+click the toolbar Search field (800x600 viewer, same spot in both apps),
+type `file09999` and press Return, until idle (wall includes the 180 ms of
+typing, extra: send time).  The trigger is identical but the apps differ in
+behavior: the old one turns the viewer into a "Searching" window (a
+recursive File Name search), the new one filters the open folder in place.
 
 Key scenarios first click a gap between two icons (`Context.focus_view`) so
 the icon view is the first responder.  When the host disk is nearly full

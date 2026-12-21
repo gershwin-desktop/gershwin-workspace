@@ -215,3 +215,64 @@ passed, contract suite Items 138 passed.  New tests: `selectedItemsUpTo:` in
   numbers in this file were taken without key scenarios and are unaffected.
 - `close_10k` now focuses its viewer first; it follows scenarios that open
   other windows.
+
+## 2026-12-21 - rewrite at 1e64a55a, copy_large and search_10k
+
+`Tools/ab/run perf --app both --runs 5 --scenarios copy_large,search_10k`
+(median of 5, fresh session per run, scale 1.0, default theme, 800x600
+display).  `WorkspaceNext.app` was rebuilt at HEAD first.  The last two
+scenarios of PLAN.md 6.3 were added to the harness:
+
+- `copy_large`: 4 files of 64 MB (256 MB), not 1 GB as PLAN says, because the
+  host disk (4.3 GB free) cannot hold 1 GB twice and stay above 2 GB free.
+  Alt+A, Alt+C in the source viewer, Alt+V in an empty one, until all bytes
+  are allocated in the copy (contents are compared with `cmp` afterwards)
+  and the app is idle.  The data is created per run and removed at the end
+  of the scenario.
+- `search_10k`: click the toolbar Search field, type `file09999`, Return, in
+  the 10k viewer.  The trigger is identical in both apps but the old one
+  opens a recursive "Searching" window while the new one filters the open
+  folder in place, so this compares the apps' search as users get it, not the
+  same algorithm.  Wall includes 200 ms of typing for both.
+
+| scenario | old wall ms | old cpu ms | old rss MB | new wall ms | new cpu ms | new rss MB | wall ratio | cpu ratio |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| copy_large | 236 | 140 | 107 | 434 | 160 | 85 | 1.84 | 1.14 |
+| search_10k | 722 | 650 | 218 | 321 | 260 | 107 | 0.44 | 0.40 |
+
+copy_large is worse than the old application by more than 5%.  Two more runs
+of the scenario alone (old 335/235 ms wall, 140 ms cpu; new 385/384 ms wall,
+170/150 ms cpu) confirm it: about +100 to +200 ms wall, +10 to +20 ms cpu.
+Both apps are fast here (the copy is page-cache bound), so the absolute
+difference is small and the median moves with the 100 ms idle granularity.
+The old application's wall moved between 233 and 334 ms across runs.
+
+Profile (`perf record -F 4000 --call-graph dwarf` attached to WorkspaceNext
+during the paste, 1095 samples, 273 ms).  63% of the samples are the copy
+thread (`GWOperation threadMain` > `runTransfer` > `copyTree:to:complete:` >
+`GWCopyFileDataThrough`), the main thread is 31% (mostly the run loop and
+the Dock pointer-poll timer):
+
+1. `Core/GWFileCopier.m:GWCopyFileDataThrough` > `CopyInKernel` >
+   `copy_file_range`: 41% of the samples, 26% of them the kernel `memcpy`
+   in `ext4_buffered_write_iter`.  copy_file_range falls back to a splice
+   copy on this file system (no reflink), so the data is still copied once.
+   This is the necessary work.
+2. `Core/GWFileCopier.m:GWCopyFileDataThrough`, the final
+   `posix_fadvise(out, 0, 0, POSIX_FADV_DONTNEED)` (and the one on `in`):
+   20% of the samples.  DONTNEED on the whole destination forces
+   synchronous writeback of the 256 MB just written
+   (`ext4_writepages`, `mpage_process_page_bufs`, `bio_add_page`).  This is
+   the candidate for the extra wall time: the file only counts as done after
+   it (not verified against the old application).
+3. Smaller: `objc_msgSend` and retain/release on the main thread 8%,
+   `Dock readPointer` / `XQueryPointer` (`GWDockWindowController.m`) about
+   1.5%, inotify events raised by each `copy_file_range` chunk 0.8%.
+
+Fix: the copy's pages are dropped only once write-through has put them on
+the device; the source's clean pages are still dropped.  Dropping dirty
+pages starts their writeback and frees nothing until it ends.  After (5
+runs, `--scenarios copy_large`): old 234 ms wall / 130 ms cpu, new 284 /
+130 (before 434 / 160).  The remaining 50 ms of wall is still above the 5%
+rule and is being profiled; the bytes are on disk 50 ms later as well
+(bytes_ms 284 against 234), so it lies before or in the copy, not after.
