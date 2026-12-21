@@ -356,12 +356,12 @@ FSEventStreamRef FSEventStreamCreate(CFAllocatorRef allocator, FSEventStreamCall
                                      FSEventStreamEventId sinceWhen, CFTimeInterval latency,
                                      FSEventStreamCreateFlags flags)
 {
-  if (callback == NULL || ![pathsToWatch isKindOfClass:[NSArray class]] ||
-      [pathsToWatch count] == 0) {
+  NSArray *watched = GW_NS_ARRAY(pathsToWatch);
+  if (callback == NULL || ![watched isKindOfClass:[NSArray class]] || [watched count] == 0) {
     return NULL;
   }
   NSMutableArray *paths = [NSMutableArray array];
-  for (id path in pathsToWatch) {
+  for (id path in watched) {
     if (![path isKindOfClass:[NSString class]] || [path length] == 0) {
       return NULL;
     }
@@ -389,13 +389,13 @@ void FSEventStreamRelease(FSEventStreamRef streamRef)
 void FSEventStreamScheduleWithRunLoop(FSEventStreamRef streamRef, CFRunLoopRef runLoop,
                                       CFStringRef runLoopMode)
 {
-  [StreamOf(streamRef) schedule:runLoop mode:runLoopMode];
+  [StreamOf(streamRef) schedule:GW_NS_RUNLOOP(runLoop) mode:GW_NS_STRING(runLoopMode)];
 }
 
 void FSEventStreamUnscheduleFromRunLoop(FSEventStreamRef streamRef, CFRunLoopRef runLoop,
                                         CFStringRef runLoopMode)
 {
-  [StreamOf(streamRef) unschedule:runLoop mode:runLoopMode];
+  [StreamOf(streamRef) unschedule:GW_NS_RUNLOOP(runLoop) mode:GW_NS_STRING(runLoopMode)];
 }
 
 Boolean FSEventStreamStart(FSEventStreamRef streamRef)
@@ -431,7 +431,7 @@ FSEventStreamEventId FSEventStreamGetLatestEventId(ConstFSEventStreamRef streamR
 
 CFArrayRef FSEventStreamCopyPathsBeingWatched(ConstFSEventStreamRef streamRef)
 {
-  return [StreamOf(streamRef) paths];
+  return GW_CF_ARRAY([StreamOf(streamRef) paths]);
 }
 
 FSEventStreamEventId FSEventsGetCurrentEventId(void)
