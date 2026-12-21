@@ -10,6 +10,7 @@
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
 #import "GWExtensionsManager.h"
+#import "GWLauncher.h"
 #import "GWLookInsidePanel.h"
 #import "GWNetworkCommands.h"
 #import "GWOpenWith.h"
@@ -623,7 +624,7 @@ static void CreateStandardFolders(void)
   ];
   NSInteger tag = [sender tag];
   if (tag < 0 || tag >= (NSInteger)[links count] ||
-      ![[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:[links objectAtIndex:tag]]]) {
+      ![GWLauncher openURL:[NSURL URLWithString:[links objectAtIndex:tag]]]) {
     NSBeep();
   }
 }

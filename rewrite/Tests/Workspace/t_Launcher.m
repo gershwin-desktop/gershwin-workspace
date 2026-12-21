@@ -205,6 +205,53 @@ int main(void)
     PASS(![GWLauncher launchApplication:@"/nonexistent/Quokka.app"], "a missing application fails");
     END_SET("applications (S-SHELL-104, S-SHELL-105)")
 
+    START_SET("addresses (S-SHELL-317, S-SHELL-318)")
+    [Alerts removeAllObjects];
+    NSString *xdg = [dir stringByAppendingPathComponent:@"xdg"];
+    NSString *apps = [xdg stringByAppendingPathComponent:@"share/applications"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:apps
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    NSString *seen = [dir stringByAppendingPathComponent:@"url.txt"];
+    NSString *browser = [dir stringByAppendingPathComponent:@"browser"];
+    WriteExecutable(
+        browser,
+        [NSString stringWithFormat:@"#!/bin/sh\necho \"$@|$QT_SCALE_FACTOR\" > %@\n", seen]);
+    [[NSString
+        stringWithFormat:@"[Desktop Entry]\nType=Application\nName=B\nExec=%@ --new %%u\n", browser]
+        writeToFile:[apps stringByAppendingPathComponent:@"b.desktop"]
+         atomically:NO
+           encoding:NSUTF8StringEncoding
+              error:NULL];
+    [@"[Default Applications]\nx-scheme-handler/zzweb=b.desktop\n"
+        writeToFile:[xdg stringByAppendingPathComponent:@"mimeapps.list"]
+         atomically:NO
+           encoding:NSUTF8StringEncoding
+              error:NULL];
+    [GWLauncher setURLEnvironment:@{
+      @"HOME" : dir,
+      @"XDG_CONFIG_HOME" : xdg,
+      @"XDG_CONFIG_DIRS" : @"/nonexistent",
+      @"XDG_DATA_HOME" : [xdg stringByAppendingPathComponent:@"share"],
+      @"XDG_DATA_DIRS" : @"/nonexistent",
+      @"PATH" : @"/bin:/usr/bin"
+    }];
+    PASS([GWLauncher openURL:[NSURL URLWithString:@"zzweb://host/p?a=1&b=2"]],
+         "an address with a registered handler starts it");
+    PASS(WaitForFile(seen), "which runs");
+    PASS([Slurp(seen) isEqualToString:@"--new zzweb://host/p?a=1&b=2|1"],
+         "with the address as one argument and the launch environment");
+    Spin(0.3);
+    PASS([Alerts count] == 0, "and no alert");
+    PASS(![GWLauncher openURL:[NSURL URLWithString:@"zznone://x"]],
+         "an address nobody handles fails");
+    PASS(WaitFor(AlertSeen, 5) && Contains([[Alerts firstObject] objectAtIndex:0], @"zznone"),
+         "and the user is told");
+    [Alerts removeAllObjects];
+    [GWLauncher setURLEnvironment:nil];
+    END_SET("addresses (S-SHELL-317, S-SHELL-318)")
+
     PASS([[GWLauncher toolkitTable] isKindOfClass:[NSArray class]], "the toolkit table is a list");
     [[NSFileManager defaultManager] removeItemAtPath:dir error:NULL];
   }

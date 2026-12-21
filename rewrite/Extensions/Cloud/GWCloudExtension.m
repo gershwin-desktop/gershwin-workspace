@@ -645,7 +645,7 @@ static NSDictionary *CheckedRemote(CloudRCClient *client, NSString *name)
 
 - (void)openLink:(NSURL *)link
 {
-  if (![[NSWorkspace sharedWorkspace] openURL:link]) {
+  if (![_host extensionOpenURL:link]) {
     [self showError:[NSString stringWithFormat:@"Open %@ in the web browser to sign in.",
                                                [link absoluteString]]
               title:@"The web browser did not open."];

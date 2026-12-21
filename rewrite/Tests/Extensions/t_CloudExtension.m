@@ -127,6 +127,10 @@ static void CountRefresh(id self, SEL _cmd)
   self.shownOffMain = self.shownOffMain || ![NSThread isMainThread];
   [_errors addObject:@[ message ?: @"", title ?: @"" ]];
 }
+- (BOOL)extensionOpenURL:(NSURL *)url
+{
+  return YES;
+}
 - (void)extensionBadgesDidChange
 {
 }

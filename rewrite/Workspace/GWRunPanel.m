@@ -165,7 +165,7 @@ static const CGFloat MenuBarHeight = 22;
   }
   if (target.kind == GWRunTargetURL) {
     NSURL *url = [NSURL URLWithString:target.location];
-    return url != nil && [[NSWorkspace sharedWorkspace] openURL:url];
+    return url != nil && [GWLauncher openURL:url];
   }
   if (target.kind == GWRunTargetApplication) {
     return [GWLauncher launchApplication:target.location];

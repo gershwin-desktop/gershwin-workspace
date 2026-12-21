@@ -493,3 +493,7 @@ t_FontWatcher_TOOL_LIBS += -lGWCoreServices
 # is, with ARC like the application; it starts programs through the launcher.
 t_GlobalShortcutsManager_OBJC_FILES += GWGlobalShortcuts.m GWLauncher.m
 ../../Workspace/GWGlobalShortcuts.m_FILE_FLAGS += -fobjc-arc
+
+# (S-SHELL-317) The extension manager opens addresses through the launcher.
+t_ExtensionsManager_OBJC_FILES += GWLauncher.m
+t_ExtensionBadges_OBJC_FILES += GWLauncher.m

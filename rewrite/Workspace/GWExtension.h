@@ -28,6 +28,9 @@
 - (void)extensionCopyPaths:(NSArray *)paths toFolder:(NSString *)folder;
 /* Shows an error to the user in the application's alert. */
 - (void)extensionShowError:(NSString *)message title:(NSString *)title;
+/* Opens the address in the program that handles it (the web browser for a
+ * page).  NO when nothing could be started. */
+- (BOOL)extensionOpenURL:(NSURL *)url;
 /* The extension's badges changed: the icons are drawn again. */
 - (void)extensionBadgesDidChange;
 @end

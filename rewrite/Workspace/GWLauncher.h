@@ -51,6 +51,18 @@ typedef NS_ENUM(NSInteger, GWLaunchOutcome) {
 /* Opens the file in the application; nil means the one that claims it. */
 + (BOOL)openFile:(NSString *)path withApplication:(NSString *)application;
 
+/* Opens the address in the program that handles its scheme (S-SHELL-300 to
+ * S-SHELL-318): a file address goes the way of a file; a GNUstep
+ * application that declares the scheme comes first; then the handler the
+ * freedesktop association files name, started like any program.  When
+ * nothing handles the scheme the user is told so.  YES when a handler runs
+ * or was started. */
++ (BOOL)openURL:(NSURL *)url;
+
+/* The seam of the tests: the variables (the XDG folders and PATH) the URL
+ * opener reads; nil restores the environment of the process. */
++ (void)setURLEnvironment:(NSDictionary *)environment;
+
 /* The list of the environment table, read once from the Library folders. */
 + (NSArray *)toolkitTable;
 

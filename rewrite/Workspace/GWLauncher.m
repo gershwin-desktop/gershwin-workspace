@@ -20,6 +20,7 @@ static const NSUInteger TailBytes = 4000;
 static const NSTimeInterval StartingSeconds = 30.0;
 
 static void (^AlertHandler)(NSString *, NSString *) = nil;
+static NSDictionary *URLEnvironment = nil;
 
 /* One watched launch: the task, when it started and where its stderr goes. */
 @interface GWLaunchWatch : NSObject
@@ -38,12 +39,13 @@ static void (^AlertHandler)(NSString *, NSString *) = nil;
 /* A file waiting for the application that is still starting. */
 @interface GWPendingOpen : NSObject
 @property (nonatomic, copy) NSString *path;
+@property (nonatomic, copy) NSURL *url; /* set instead of path for an address */
 @property (nonatomic, copy) NSString *application;
 @property (nonatomic, strong) NSDate *since;
 @end
 
 @implementation GWPendingOpen
-@synthesize path, application, since;
+@synthesize path, url, application, since;
 @end
 
 /* The alert of a failed launch.  It is an ordinary panel, not a modal
@@ -491,6 +493,67 @@ static void (^AlertHandler)(NSString *, NSString *) = nil;
   return [self startApplication:application arguments:@[ @"-GSFilePath", path ]];
 }
 
+#pragma mark - Addresses
+
++ (void)setURLEnvironment:(NSDictionary *)environment
+{
+  URLEnvironment = [environment copy];
+}
+
++ (BOOL)openURL:(NSURL *)url
+{
+  NSString *address = [url absoluteString];
+  NSString *scheme = [[url scheme] lowercaseString];
+  if ([url isFileURL]) {
+    return [self openFile:[url path]];
+  }
+  if ([scheme length] == 0) {
+    return NO;
+  }
+  /* A GNUstep application that declares the scheme in its bundle wins
+   * (S-SHELL-302).  The workspace's list of them is its own cache; the
+   * freedesktop files below are read again on every call. */
+  NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
+  NSString *application = [workspace getBestAppInRole:nil forScheme:scheme];
+  NSString *bundle = application != nil ? [self bundlePathOfApplication:application] : nil;
+  if (bundle != nil) {
+    if ([self isRunning:bundle]) {
+      return [workspace openURL:url];
+    }
+    if ([self isStarting:bundle]) {
+      GWPendingOpen *open = [[GWPendingOpen alloc] init];
+      open.url = url;
+      open.application = application;
+      open.since = [NSDate date];
+      [[self pending] addObject:open];
+      [self performSelector:@selector(retryPending) withObject:nil afterDelay:0.5];
+      return YES;
+    }
+    return [self startApplication:application arguments:@[ @"-GSOpenURL", address ]];
+  }
+
+  NSDictionary *environment = URLEnvironment ?: [[NSProcessInfo processInfo] environment];
+  NSArray *words = nil;
+  GWDesktopEntry *entry = GWURLHandlerForURL(address, environment, &words);
+  if (entry == nil) {
+    [self scheduleAlertWithTitle:GWNoURLHandlerTitle(scheme)
+                         message:GWNoURLHandlerMessage(address)];
+    return NO;
+  }
+  NSString *directory = [entry workingPath];
+  BOOL isFolder = NO;
+  if (directory != nil && !([[NSFileManager defaultManager] fileExistsAtPath:directory
+                                                                 isDirectory:&isFolder] &&
+                            isFolder)) {
+    directory = nil;
+  }
+  /* The same start as any program: environment, foreign binary check and
+   * the alert when it fails at once (S-SHELL-317). */
+  return [self launchProgramAtPath:[words objectAtIndex:0]
+                         arguments:[words subarrayWithRange:NSMakeRange(1, [words count] - 1)]
+                         directory:directory] == GWLaunchStarted;
+}
+
 + (void)retryPending
 {
   NSArray *waiting = [[self pending] copy];
@@ -499,7 +562,12 @@ static void (^AlertHandler)(NSString *, NSString *) = nil;
     NSString *bundle = [self bundlePathOfApplication:open.application];
     if ([self isRunning:bundle]) {
       [[self pending] removeObject:open];
-      [[NSWorkspace sharedWorkspace] openFile:open.path withApplication:open.application];
+      if (open.url != nil) {
+        [[NSWorkspace sharedWorkspace] openURL:open.url];
+      }
+      else {
+        [[NSWorkspace sharedWorkspace] openFile:open.path withApplication:open.application];
+      }
     }
     else if ([self isStarting:bundle] && -[open.since timeIntervalSinceNow] < StartingSeconds) {
       again = YES;

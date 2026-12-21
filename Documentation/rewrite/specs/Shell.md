@@ -451,3 +451,194 @@ Covered: Q-B-0077, Q-B-0078.
 
 1. The cards do not name the tool.  fontconfig's `fc-cache` is used, as
    the base system's font configuration is fontconfig's.
+
+# Part 4: URL opener (30x)
+
+Decision of 2026-12-21 (user): the rewrite gets its own URL opener
+(Q-B-0114, Q-B-0115, Q-B-0116).  It reads the freedesktop text files
+itself: the MIME Applications Associations specification
+(`mimeapps.list`, `mimeinfo.cache`), the Desktop Entry specification
+(`.desktop` files) and the XDG Base Directory specification, all public
+freedesktop.org specifications.  No GNOME, GLib, GTK or gio library and no
+`xdg-open`: the card says why (Q-B-0114: xdg-open is not on every system).
+This part replaces the sentence of S-SHELL-104 that leaves URLs with the
+system's handling: an address now ends in the launcher too.  Written clean
+room from the cards and the specifications.
+
+- **S-SHELL-300** Purpose.  Opening an address (a link of Help, a web page
+  of Cloud Storage's sign-in, a line of Run that is an address) starts the
+  program the user has chosen for its scheme.  Every `openURL:` of the
+  application goes through `GWLauncher openURL:`; none uses
+  `NSWorkspace openURL:` any more.  Cards: Q-B-0114.  Tests:
+  Workspace/t_Launcher.m ("addresses"), Platform/t_URLOpener.m.
+- **S-SHELL-301** Folders (XDG Base Directory specification).  Config
+  folders: `XDG_CONFIG_HOME` (default `$HOME/.config`) followed by
+  `XDG_CONFIG_DIRS` (default `/etc/xdg`).  Data folders: `XDG_DATA_HOME`
+  (default `$HOME/.local/share`) followed by `XDG_DATA_DIRS` (default
+  `/usr/local/share:/usr/share`).  A variable that is empty or has only
+  relative entries takes its default; a relative entry in a list is
+  ignored, as the specification says.  Duplicates are dropped.  Test:
+  Platform/t_URLOpener.m ("folders").
+- **S-SHELL-302** Routing and the GNUstep applications.  A file address is
+  opened as a file (the existing file path).  For any other address the
+  order is: (1) a GNUstep application that declares the scheme in the
+  `CFBundleURLTypes` of its bundle, as `NSWorkspace
+  getBestAppInRole:forScheme:` answers, wins over every desktop entry
+  (Q-B-0115).  It is asked through the workspace when it runs
+  (`NSWorkspace openURL:`, which hands it the address by distributed
+  objects), is started by the launcher with `-GSOpenURL <address>` when it
+  does not, and an address for one that is still starting waits for it like
+  a file does (S-SHELL-105).  (2) Else the freedesktop handler
+  (S-SHELL-304 to S-SHELL-308).  (3) Else S-SHELL-318.  The workspace's own
+  list of GNUstep applications is its cache, refreshed by the system; the
+  freedesktop files are read again on every open, so a handler installed
+  while Workspace runs counts at once (Q-B-0114).  Cards: Q-B-0114,
+  Q-B-0115.  Test: Workspace/t_Launcher.m only for the freedesktop side (the
+  GNUstep side needs an installed application list).
+- **S-SHELL-303** Reading an association list.  `mimeapps.list` and
+  `mimeinfo.cache` are read leniently: blank lines and `#` comments are
+  skipped, `[Group]` lines start a group, `key=value` lines add a key
+  (blanks around the key and the equal sign are ignored, the first of two
+  equal keys wins), and anything else, such as a stray line, a broken
+  group line or a line before the first group, is lost alone.  A value is a
+  list split at semicolons; `\;` is a semicolon inside an item and empty
+  items are dropped.  A file that cannot be read, or is not UTF-8, counts as
+  absent.  Card: Q-B-0116.  Test: Platform/t_URLOpener.m ("association
+  list").
+- **S-SHELL-304** Order of the lists (MIME Applications Associations
+  specification, "File locations").  For the type `x-scheme-handler/<scheme>`
+  (the scheme in lower case; a scheme that is not letter, then letters,
+  digits, `+`, `-`, `.` has no handler) the files are read in this order:
+  `XDG_CONFIG_HOME`, then each of `XDG_CONFIG_DIRS`, then the
+  `applications` folder of `XDG_DATA_HOME`, then of each of
+  `XDG_DATA_DIRS`.  Within a folder the list named for each desktop of
+  `XDG_CURRENT_DESKTOP` (a colon separated list, lower case, as
+  `<desktop>-mimeapps.list`) comes before `mimeapps.list`, and in each
+  `applications` folder `mimeinfo.cache` (group `MIME Cache`) comes after
+  its lists: "each directory's own list, then its cache" (Q-B-0115).  The
+  candidates are: first every `Default Applications` entry of every list in
+  that order, then the `Added Associations` entries and the cache entries in
+  the order of their files; duplicates keep their first place.  Card:
+  Q-B-0115.  Test: Platform/t_URLOpener.m ("precedence").
+- **S-SHELL-305** Removals.  A `Removed Associations` entry hides the
+  same desktop file id only in lists of lower precedence than its own file
+  (later in the order of S-SHELL-304); it hides nothing the same file adds
+  or names as default.  It applies to the defaults, the added entries and
+  the caches below it.  Card: Q-B-0115.  Test: Platform/t_URLOpener.m
+  ("precedence").
+- **S-SHELL-306** String escapes.  In the values of a desktop entry the
+  escapes `\s` (space), `\n`, `\t`, `\r` and `\\` are resolved; any other
+  backslash sequence, and a backslash at the end, stays as written, since
+  Exec lines in the wild depend on that (Q-B-0116).  Test:
+  Platform/t_URLOpener.m ("escapes").
+- **S-SHELL-307** Desktop file ids.  An id names a file below the
+  `applications` folder of a data folder; the folders are searched in the
+  order of S-SHELL-301.  An id must end in `.desktop` and have no slash or
+  leading dot.  A dash may stand for a subfolder (`a-b.desktop` is
+  `a-b.desktop` or `a/b.desktop`, the Desktop Entry specification's file
+  id rule).  A file that is refused by S-SHELL-310 does not hide a valid
+  file of the same id in a later folder (the choice made here; the
+  specification only says the first file is used).  Test:
+  Platform/t_URLOpener.m ("lookup by id").
+- **S-SHELL-308** The handler.  The first candidate (S-SHELL-304) that is
+  a valid entry (S-SHELL-310), is not `Terminal=true` (nothing here can
+  run a terminal program), can take this address (S-SHELL-314) and whose
+  program exists (S-SHELL-316) is the handler; the others are skipped
+  without a word.  `NoDisplay=true` does not disqualify an entry: it only
+  keeps it out of menus (Desktop Entry specification), and scheme handlers
+  often have it.  `OnlyShowIn` and `NotShowIn` are for menus too and are
+  not read.  `MimeType` is not checked for an id the user's own lists name.
+  Cards: Q-B-0114, Q-B-0115.  Test: Platform/t_URLOpener.m ("handler for a
+  URL").
+- **S-SHELL-310** Strict reading.  A desktop entry is read strictly,
+  because a handler launched from a misread line would run the wrong
+  command (Q-B-0116).  The file is refused when: it is not valid UTF-8;
+  its first group (leaving blank lines and comments aside) is not
+  `[Desktop Entry]`; a group line is not `[name]`, has `[` or `]` inside
+  the name, or a group occurs twice; a line is not a comment, blank, group
+  or `key=value`, or comes before the first group; a key name has other
+  characters than letters, digits and `-` (plus an optional `[locale]`
+  suffix) or occurs twice in its group.  Then the entry is refused when
+  `Type` is not `Application`, `Name` or `Exec` is missing or empty,
+  `Hidden` or `Terminal` is present and not exactly `true` or `false`,
+  `Hidden` is `true` (the entry was deleted), or `TryExec` names a program
+  that does not exist or cannot run (searched on the absolute `PATH`
+  entries of the process).  Keys of other groups (`[Desktop Action ...]`)
+  are checked for form only and then ignored.  Test: Platform/t_URLOpener.m
+  ("strict desktop entry").
+- **S-SHELL-311** Keys used.  `Name`, `Exec`, `TryExec`, `Icon`, `Path`
+  (the working directory, used when it is an existing folder) and
+  `Terminal`.  Localized keys (`Name[de]`) are ignored: the name is used
+  only for the `%c` code and in the log.  `DBusActivatable` is not used.
+- **S-SHELL-312** Exec words (Desktop Entry specification, "The Exec
+  key").  The value, after S-SHELL-306, is split at spaces.  A word may be
+  quoted in double quotes; inside quotes a backslash before `"`, `` ` ``,
+  `$` or `\` yields that character and a backslash before anything else is
+  kept with its character.  Outside quotes the reserved characters (space,
+  tab, newline, `"`, `'`, `\`, `>`, `<`, `~`, `|`, `&`, `;`, `$`, `*`, `?`,
+  `#`, `(`, `)`, `` ` ``) are refused: a command line that needs a shell
+  is refused, never run through one (so single quotes, `sh -c '...'` and
+  pipes make the entry unusable; open question 1).  An unclosed quote is
+  refused.  An empty quoted word stays an empty argument.  No shell and no
+  variable expansion is involved.  Test: Platform/t_URLOpener.m ("Exec
+  words").
+- **S-SHELL-313** Field codes.  `%%` is a percent sign.  `%u` and `%U` are
+  the address as one word (this opener opens one address at a time), `%f`
+  and `%F` the path of a file address, `%c` the `Name`, `%k` the path of the
+  desktop file, `%i` the two words `--icon <Icon>` (nothing when there is no
+  icon; it must be a word of its own).  The deprecated `%d %D %n %N %v %m`
+  expand to nothing, and a word that is only such a code disappears.  A code
+  may stand inside a word (`--url=%u`).  A code inside quotes (other than
+  `%%`), an unknown code, a lone `%` at the end, or a first word that holds
+  a code refuses the line (the specification says field codes do not belong
+  inside quotes; unknown codes are reserved, so a strict reader refuses
+  them).  Test: Platform/t_URLOpener.m ("Exec words").
+- **S-SHELL-314** What can take an address.  An entry whose Exec has no
+  `%u`, `%U`, `%f` or `%F` cannot receive the address and is not a handler
+  for any address.  `%f` and `%F` take only file addresses, so an entry with
+  only those is no handler for a web address.  Test: Platform/t_URLOpener.m
+  ("Exec words", "handler for a URL").
+- **S-SHELL-315** One address, one run.  Each call opens one address; no
+  second address is gathered into `%U`.
+- **S-SHELL-316** Program.  The first word is the program.  An absolute
+  path is used as it is; a word with a slash that is not absolute is
+  refused; any other name is searched in the absolute entries of `PATH` (a
+  relative entry is never searched, as with every tool lookup of the
+  application, Q-B-0059).  It must be an executable file.  Test:
+  Platform/t_URLOpener.m ("handler for a URL").
+- **S-SHELL-317** Start.  The program is started by `GWLauncher` like any
+  program the user asked for: the launch environment (S-SHELL-101 to
+  S-SHELL-103, so a Qt browser opens at the desktop scale), the foreign
+  binary check (S-SHELL-110), the out-of-memory reset and the ten second
+  watch with its alert (S-SHELL-120 to S-SHELL-124).  `YES` is returned
+  when the process started.  A failure of the program after that shows the
+  launcher's alert, not a second one.  Cards: Q-B-0114.  Test:
+  Workspace/t_Launcher.m ("addresses").
+- **S-SHELL-318** Nothing handles the address.  When no GNUstep application
+  and no valid freedesktop handler is found, nothing is started and the
+  non-blocking launcher alert says "No application opens <scheme> links."
+  with the address and a hint, as S-SHELL-123 does for a failed launch.
+  The call returns `NO`.  A handler that is registered but whose program is
+  gone does not alert on its own: it is skipped (S-SHELL-308), so the
+  next candidate or this alert follows; no error panel is raised for a
+  missing handler (Q-B-0114).  Cards: Q-B-0114.  Test:
+  Workspace/t_Launcher.m ("addresses"); Platform/t_URLOpener.m
+  ("handler for a URL").
+
+## Cards covered and open questions (part 4)
+
+Covered: Q-B-0114, Q-B-0115, Q-B-0116.
+
+1. Quoting is stricter than some desktops: an Exec line with single quotes,
+   a shell pipe or an unquoted `$` makes the entry unusable (S-SHELL-312),
+   as Q-B-0116 asks, with the consequence that some handlers in the wild are
+   skipped.  Say if single quotes should be understood.
+2. Q-B-0114 says Workspace "asks the user" when nothing is registered.
+   S-SHELL-318 shows a non-blocking alert and offers no chooser.  A chooser
+   (list of applications that claim any `x-scheme-handler`) would be new
+   work.
+3. `Terminal=true` entries are skipped (S-SHELL-308); a terminal could be
+   run through the configured terminal program of Open in Terminal.
+4. The GNUstep side (S-SHELL-302) uses the workspace's cached application
+   list; it is not re-read per open.
+5. `NSWorkspace`'s `Open URL` service fallback is not used.

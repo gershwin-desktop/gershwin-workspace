@@ -20,5 +20,6 @@
 #import "GWServices.h"
 #import "GWShortcuts.h"
 #import "GWShellPaths.h"
+#import "GWURLOpener.h"
 #import "GWVolumes.h"
 #import "GWWindowServer.h"

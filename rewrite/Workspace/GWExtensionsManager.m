@@ -4,6 +4,7 @@
  */
 
 #import "GWExtensionsManager.h"
+#import "GWLauncher.h"
 #import "GWLayoutHost.h"
 #import "GWAppDelegate.h"
 #import "GWExtensionRules.h"
@@ -227,6 +228,11 @@ static const NSUInteger FailureLimit = 3;
 - (void)extensionShowError:(NSString *)message title:(NSString *)title
 {
   NSRunAlertPanel(title ?: @"Workspace", @"%@", @"OK", nil, nil, message ?: @"");
+}
+
+- (BOOL)extensionOpenURL:(NSURL *)url
+{
+  return [GWLauncher openURL:url];
 }
 
 /* Many badge changes in one pass draw the icons once. */
