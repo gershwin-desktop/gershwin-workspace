@@ -393,6 +393,10 @@ t_PrefsBackground_OBJC_FILES += GWDesktopBackground.m
 # (S-DESK-004, S-DESK-014) The start-up rules of the desktop, built in as they are.
 t_DesktopStart_OBJC_FILES += GWDesktopArea.m
 
+# (Q-A-0169) The grid spacing of the icon view, built in as it is.
+t_GridSpacing_OBJC_FILES += GWIconLayout.m GWArrangeLogically.m \
+  Support/IconLayoutStubs.m
+
 # (Q-A-0182, Q-A-0211, Q-A-0244, Q-A-0245) The icon, list and column views
 # are built in as they are, with the stand-ins of Support/IconLayoutStubs.m.
 t_QuirkPinsA3_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
