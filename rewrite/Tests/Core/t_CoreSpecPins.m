@@ -243,6 +243,32 @@ int main(void)
                                                 }]];
   PASS(observer.defaultSortKey == GWSortBySize, "a folder's own order does not change the default");
   [[NSNotificationCenter defaultCenter] removeObserver:seen];
+  NSMutableArray *groups = [NSMutableArray array];
+  id token =
+      [[NSNotificationCenter defaultCenter] addObserverForName:GWSettingsDidChangeNotification
+                                                        object:observer
+                                                         queue:nil
+                                                    usingBlock:^(NSNotification *note) {
+                                                      [groups addObject:[note userInfo]];
+                                                    }];
+  [observer
+      applyExternalNotice:[NSNotification
+                              notificationWithName:@"GSReservedMountNamesDidChangeNotification"
+                                            object:nil
+                                          userInfo:@{ GWSettingsSenderKey : foreign }]];
+  PASS([groups count] == 1 &&
+           [[[groups lastObject] objectForKey:GWSettingsGroupKey] isEqual:GWSettingsGroupNames] &&
+           [[[groups lastObject] objectForKey:GWSettingsKeyKey] isEqual:@"GSReservedMountNames"],
+       "another tool's reserved mount names are announced as a user change");
+  [observer
+      applyExternalNotice:[NSNotification
+                              notificationWithName:@"GSReservedMountNamesDidChangeNotification"
+                                            object:nil
+                                          userInfo:@{
+                                            GWSettingsSenderKey : @(getpid())
+                                          }]];
+  PASS([groups count] == 1, "the reserved mount names this process changed are not applied again");
+  [[NSNotificationCenter defaultCenter] removeObserver:token];
   END_SET("S-CORE-110 Q-B-0208 a distributed notice from another tool is applied as a user change")
 
   [pool drain];

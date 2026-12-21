@@ -61,7 +61,7 @@ typedef NS_ENUM(NSInteger, GWExtensionDisplayMode) {
 @property (nonatomic, readonly) double iconSize;
 
 /* Starts applying the distributed notices of other tools (dot files, default
- * order) as if the user had made the change (S-CORE-110). */
+ * order, reserved mount names) as if the user had made the change (S-CORE-110). */
 - (void)observeExternalChanges;
 - (void)applyExternalNotice:(NSNotification *)notice;
 

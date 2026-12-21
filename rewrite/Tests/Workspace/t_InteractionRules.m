@@ -113,6 +113,8 @@ int main(void)
   NSDictionary *info = GWAppForExtensionUserInfo(@"TextEdit", [NSArray arrayWithObject:@"txt"]);
   PASS_EQUAL([info objectForKey:@"app"], @"TextEdit", "the notice names the application");
   PASS_EQUAL([info objectForKey:@"exts"], [NSArray arrayWithObject:@"txt"], "and the extensions");
+  PASS([[info objectForKey:GWSettingsSenderKey] intValue] == getpid(),
+       "and the sender, so the poster does not apply it again (S-CORE-110)");
   END_SET("Open With")
 
   START_SET("S-DESK-039 disks are not dropped")

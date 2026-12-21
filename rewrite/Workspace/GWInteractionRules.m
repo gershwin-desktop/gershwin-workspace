@@ -4,6 +4,7 @@
  */
 
 #import "GWInteractionRules.h"
+#import <GWCore/GWSettings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -271,5 +272,7 @@ NSArray *GWOpenWithOrder(NSArray *names, NSString *defaultName)
 
 NSDictionary *GWAppForExtensionUserInfo(NSString *application, NSArray *extensions)
 {
-  return [NSDictionary dictionaryWithObjectsAndKeys:application, @"app", extensions, @"exts", nil];
+  return [NSDictionary dictionaryWithObjectsAndKeys:application, @"app", extensions, @"exts",
+                                                    [NSNumber numberWithInt:getpid()],
+                                                    GWSettingsSenderKey, nil];
 }

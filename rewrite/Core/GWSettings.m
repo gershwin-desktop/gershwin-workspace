@@ -26,6 +26,7 @@ static NSString *const ExtensionModeKey = @"GSFilenameExtensionDisplayMode";
 static NSString *const SpringDelayKey = @"SpringLoadedFoldersDelay";
 static NSString *const ScaleFactorKey = @"GSScaleFactor";
 static NSString *const IconSizeKey = @"iconsize";
+static NSString *const MountNamesKey = @"GSReservedMountNames";
 static NSString *const PreviewKey = @"GWShowPreviewByViewType";
 
 static const NSTimeInterval SpringDelayDefault = 0.5;
@@ -64,10 +65,15 @@ static const NSTimeInterval SpringDelayMaximum = 2.0;
   for (NSString *key in values) {
     [_defaults setObject:[values objectForKey:key] forKey:key];
   }
+  [self announceGroup:group key:[values count] == 1 ? [[values allKeys] firstObject] : nil];
+}
+
+- (void)announceGroup:(NSString *)group key:(NSString *)key
+{
   NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:group
                                                                  forKey:GWSettingsGroupKey];
-  if ([values count] == 1) {
-    [info setObject:[[values allKeys] firstObject] forKey:GWSettingsKeyKey];
+  if (key != nil) {
+    [info setObject:key forKey:GWSettingsKeyKey];
   }
   [[NSNotificationCenter defaultCenter] postNotificationName:GWSettingsDidChangeNotification
                                                       object:self
@@ -81,10 +87,11 @@ static const NSTimeInterval SpringDelayMaximum = 2.0;
 
 static NSString *const HideNotice = @"GSHideDotFilesDidChangeNotification";
 static NSString *const SortNotice = @"GWSortTypeDidChangeNotification";
+static NSString *const MountNamesNotice = @"GSReservedMountNamesDidChangeNotification";
 
 - (void)observeExternalChanges
 {
-  for (NSString *name in @[ HideNotice, SortNotice ]) {
+  for (NSString *name in @[ HideNotice, SortNotice, MountNamesNotice ]) {
     [[NSDistributedNotificationCenter defaultCenter] addObserver:self
                                                         selector:@selector(applyExternalNotice:)
                                                             name:name
@@ -101,7 +108,13 @@ static NSString *const SortNotice = @"GWSortTypeDidChangeNotification";
   if ([[info objectForKey:GWSettingsSenderKey] intValue] == getpid()) {
     return;
   }
-  if ([[notice name] isEqualToString:HideNotice]) {
+  if ([[notice name] isEqualToString:MountNamesNotice]) {
+    /* The other tool already wrote the names; they carry no payload, so
+     * re-read the file and tell the views as for a user change. */
+    [_defaults synchronize];
+    [self announceGroup:GWSettingsGroupNames key:MountNamesKey];
+  }
+  else if ([[notice name] isEqualToString:HideNotice]) {
     id hide = [info objectForKey:@"hide"];
     if ([hide respondsToSelector:@selector(boolValue)]) {
       [self setHideDotFiles:[hide boolValue]];

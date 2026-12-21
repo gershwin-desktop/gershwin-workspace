@@ -139,6 +139,9 @@ static BOOL IsDocument(NSString *path)
  * one tells every other, which updates its own (S-PREF-401). */
 - (void)applicationForExtensionChanged:(NSNotification *)note
 {
+  if ([[[note userInfo] objectForKey:GWSettingsSenderKey] intValue] == getpid()) {
+    return;
+  }
   NSString *application = [[note userInfo] objectForKey:@"app"];
   NSArray *extensions = [[note userInfo] objectForKey:@"exts"];
   if (![application isKindOfClass:[NSString class]] ||
