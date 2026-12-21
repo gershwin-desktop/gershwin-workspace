@@ -1,12 +1,28 @@
 /* SPDX-License-Identifier: BSD-2-Clause */
 /* Copyright (c) 2026 Simon Peter */
 {
-  /* Both applications share one defaults domain during the A/B phase
-   * (PLAN section 6.1), so the new one takes the old one's identifier. */
-  CFBundleIdentifier = "org.gnustep.Workspace";
   /* (T-039) The toolkit names the application menu by this and, when no
    * menu of that name exists, puts one of its own in front; the product's
    * name keeps the menu bar Workspace, File, ... whatever the executable
    * is called during A/B (S-DESK-047). */
   ApplicationName = "Workspace";
+  ApplicationDescription = "The Gershwin Desktop Experience";
+  ApplicationRelease = 20261221;
+  Authors = ("Simon Peter");
+  /* Both applications share one defaults domain during the A/B phase
+   * (PLAN section 6.1), so the new one takes the old one's identifier. */
+  CFBundleIdentifier = "org.gnustep.Workspace";
+  Copyright = "Copyright (c) 2026 Simon Peter";
+  CopyrightDescription = "Released under the BSD 2-Clause License";
+  ApplicationIcon = "Workspace.png";
+  NSIcon = "Workspace.png";
+  NSRole = Viewer;
+  /* Saved searches open as smart folders in a viewer. */
+  NSTypes = (
+    {
+      NSIcon = "SmartFolder.tiff";
+      NSUnixExtensions = (savedSearch);
+    }
+  );
+  URL = "https://github.com/gershwin-desktop/gershwin-workspace";
 }
