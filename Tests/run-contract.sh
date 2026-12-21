@@ -184,6 +184,18 @@ clear_names() {
 }
 clear_names
 
+# A login session has its notification server running before the first
+# application.  Without one, the window manager and the helper it runs to
+# draw the desktop picture each start a server; the one that loses the name
+# exits, the window manager's launch notice to it fails, and that exception
+# ends the window manager before the first suite.
+gdnc --no-fork >"$logs/gdnc.log" 2>&1 &
+have_gdnc() {
+  # The name server keeps a file per name, the name base64 encoded.
+  [ -e "${TMPDIR:-/tmp}/GNUstepSecure$(id -u)/NSMessagePort/names/R0ROQ1NlcnZlcg==" ]
+}
+wait_for 10 have_gdnc || { echo "FATAL: the notification server did not start" >&2; exit 1; }
+
 "$wm" >"$logs/wm.log" 2>&1 &
 wmpid=$!
 have_wm() { xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; }
