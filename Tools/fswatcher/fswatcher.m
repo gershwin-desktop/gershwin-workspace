@@ -437,8 +437,15 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     FSWClientInfo *clinfo = [clientsInfo objectAtIndex: i];
   
 		if ([clinfo isWatchingPath: path]) {
-			[[clinfo client] watchedPathDidChange: data];
-		}
+      /* A client that went away just now raises here, before its
+       * connection's death was noticed; the others still hear. */
+      @try {
+        [[clinfo client] watchedPathDidChange:data];
+      }
+      @catch (NSException *e) {
+        NSLog(@"fswatcher: a client could not be told of %@: %@", path, e);
+      }
+    }
   }
 
   RELEASE (pool);  
@@ -452,7 +459,12 @@ static BOOL	auto_stop = NO;		/* Should we shut down when unused? */
     FSWClientInfo *clinfo = [clientsInfo objectAtIndex: i];
 
     if ([clinfo isGlobal]) {
-      [[clinfo client] globalWatchedPathDidChange: info];
+      @try {
+        [[clinfo client] globalWatchedPathDidChange:info];
+      }
+      @catch (NSException *e) {
+        NSLog(@"fswatcher: a global client could not be told: %@", e);
+      }
     }
   }
 }

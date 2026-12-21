@@ -304,182 +304,187 @@ static inline uint32_t eventType(uint32_t mask)
     }
 
     uint32_t type = eventType(eventp->mask);
+    /* A name that is not valid UTF-8 decodes to nil; the folder reader
+     * skips such a file too, so its event is skipped rather than raised on. */
+    NSString *eventName = (eventp->len ? [NSString stringWithUTF8String:eventp->name] : @"");
+    CREATE_AUTORELEASE_POOL(eventPool);
 
-    /* IN_DELETE_SELF/IN_MOVE_SELF describe the watched object itself, so the
-     * kernel never appends a trailing name (len stays 0); requiring
-     * eventp->len unconditionally silently dropped both events below,
-     * which is why the watch was never retired from our own bookkeeping
-     * when the kernel retired (or relocated) it. */
-    /* A watch on a file (not a folder) reports changes of that file with
-     * no name either, so those must pass; for a folder such an event
-     * describes the folder itself and is dropped below. */
-    if ((eventp->mask & IN_Q_OVERFLOW) == IN_Q_OVERFLOW) {
-      [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
-      [self recoverLostEvents];
+    /* One event the code cannot handle must not end the handler: it would
+     * leave the next read of the inotify descriptor unasked, and fswatcher
+     * would never hear of a change again. */
+    @try {
 
-    } else if (type != IN_IGNORED
-          && (eventp->len || type == IN_DELETE_SELF || type == IN_MOVE_SELF
-              || type == IN_MODIFY || type == IN_CLOSE_WRITE
-              || type == IN_ATTRIB)) {
-      Watcher *watcher = [self watcherWithWatchDescriptor: eventp->wd];
+      /* IN_DELETE_SELF/IN_MOVE_SELF describe the watched object itself, so the
+       * kernel never appends a trailing name (len stays 0); requiring
+       * eventp->len unconditionally silently dropped both events below,
+       * which is why the watch was never retired from our own bookkeeping
+       * when the kernel retired (or relocated) it. */
+      /* A watch on a file (not a folder) reports changes of that file with
+       * no name either, so those must pass; for a folder such an event
+       * describes the folder itself and is dropped below. */
+      if ((eventp->mask & IN_Q_OVERFLOW) == IN_Q_OVERFLOW) {
+        [self sendBatchedFiles:batchFiles inDirectory:batchPath event:batchEvent];
+        [self recoverLostEvents];
+      }
+      else if (type != IN_IGNORED && eventName != nil &&
+               (eventp->len || type == IN_DELETE_SELF || type == IN_MOVE_SELF ||
+                type == IN_MODIFY || type == IN_CLOSE_WRITE || type == IN_ATTRIB)) {
+        Watcher *watcher = [self watcherWithWatchDescriptor:eventp->wd];
 
-      if (watcher) {
-        CREATE_AUTORELEASE_POOL(arp);
-        NSMutableDictionary *notifdict = [NSMutableDictionary dictionary];
-        NSString *basepath = [watcher watchedPath];
-        NSString *fullpath = basepath;
-        /* No trailing name field exists when len == 0; reading eventp->name
-         * then would walk off the end of this event into unrelated bytes. */
-        NSString *fname = (eventp->len
-                              ? [NSString stringWithUTF8String: eventp->name]
-                              : @"");
-        BOOL dirwatch = [watcher isDirWatcher];
-        BOOL notify = (eventp->len || [watcher isDirWatcher] == NO
-                        || type == IN_DELETE_SELF || type == IN_MOVE_SELF);
-        /* Set when this event means the watched path itself no longer
-         * denotes what we are watching, so the watch must be dropped
-         * the same way fswatcher-kqueue.m's handleKevent: drops it on
-         * NOTE_DELETE/NOTE_RENAME/NOTE_REVOKE. */
-        BOOL watchedObjectGone = NO;
+        if (watcher) {
+          NSMutableDictionary *notifdict = [NSMutableDictionary dictionary];
+          NSString *basepath = [watcher watchedPath];
+          NSString *fullpath = basepath;
+          /* No trailing name field exists when len == 0; reading eventp->name
+           * then would walk off the end of this event into unrelated bytes. */
+          NSString *fname = eventName;
+          BOOL dirwatch = [watcher isDirWatcher];
+          BOOL notify = (eventp->len || [watcher isDirWatcher] == NO || type == IN_DELETE_SELF ||
+                         type == IN_MOVE_SELF);
+          /* Set when this event means the watched path itself no longer
+           * denotes what we are watching, so the watch must be dropped
+           * the same way fswatcher-kqueue.m's handleKevent: drops it on
+           * NOTE_DELETE/NOTE_RENAME/NOTE_REVOKE. */
+          BOOL watchedObjectGone = NO;
 
-        [notifdict setObject: basepath forKey: @"path"];
+          [notifdict setObject:basepath forKey:@"path"];
 
-        if (dirwatch) {
-          /* A moved folder is gone from the path its viewers show, as
-           * fswatcher-kqueue.m reports NOTE_RENAME; the watch follows the
-           * folder, so it is dropped to let the path be watched again. */
-          if (type == IN_DELETE_SELF || type == IN_MOVE_SELF) {
-            [notifdict setObject: GWWatchedPathDeleted forKey: @"event"];
-            watchedObjectGone = YES;
-
-          } else if (type == IN_DELETE || type == IN_MOVED_FROM) {
-            [notifdict setObject: [NSArray arrayWithObject: fname] 
-                          forKey: @"files"];            
-            [notifdict setObject: GWFileDeletedInWatchedDirectory 
-                          forKey: @"event"];
-            fullpath = [basepath stringByAppendingPathComponent: fname];
-            [watcher noteEntryRemoved: fname];
-                           
-          } else if (type == IN_CREATE || type == IN_MOVED_TO) {
-            [notifdict setObject: [NSArray arrayWithObject: fname] 
-                          forKey: @"files"];            
-            [notifdict setObject: GWFileCreatedInWatchedDirectory 
-                          forKey: @"event"];
-            fullpath = [basepath stringByAppendingPathComponent: fname];
-            [watcher noteEntryAdded: fname];
-              
-          } else if (type == IN_MODIFY || type == IN_ATTRIB) {
-            [notifdict setObject: GWWatchedFileModified forKey: @"event"];
-            fullpath = [basepath stringByAppendingPathComponent: fname];
-            
-            if ([self watcherForPath: fullpath] != nil) { 
-              [notifdict setObject: fullpath forKey: @"path"];
-            } else {
-              fullpath = basepath;
-              notify = NO;               
+          if (dirwatch) {
+            /* A moved folder is gone from the path its viewers show, as
+             * fswatcher-kqueue.m reports NOTE_RENAME; the watch follows the
+             * folder, so it is dropped to let the path be watched again. */
+            if (type == IN_DELETE_SELF || type == IN_MOVE_SELF) {
+              [notifdict setObject:GWWatchedPathDeleted forKey:@"event"];
+              watchedObjectGone = YES;
             }
-            
-          } else {
-            notify = NO;
-          }
-          
-        } else {
-          if (type == IN_MODIFY || type == IN_CLOSE_WRITE
-                || type == IN_ATTRIB) {
-            [notifdict setObject: GWWatchedFileModified forKey: @"event"];
-          } else if (type == IN_DELETE_SELF) {
-            [notifdict setObject: GWWatchedPathDeleted forKey: @"event"];
-            watchedObjectGone = YES;
-          } else if (type == IN_MOVE_SELF) {
-            [notifdict setObject: GWWatchedPathRenamed forKey: @"event"];
-            watchedObjectGone = YES;
-          } else {
-            notify = NO;
-          }
-        }
-
-        if (notify) {
-          NSString *event = [notifdict objectForKey: @"event"];
-          BOOL batchable = (dirwatch && eventp->len
-                            && (event == GWFileCreatedInWatchedDirectory
-                                || event == GWFileDeletedInWatchedDirectory));
-
-          if (batchable == NO || [basepath isEqual: batchPath] == NO
-              || event != batchEvent) {
-            [self sendBatchedFiles: batchFiles inDirectory: batchPath event: batchEvent];
-            ASSIGN (batchPath, basepath);
-            batchEvent = event;
-          }
-          if (batchable) {
-            [batchFiles addObject: fname];
-          } else {
-            [self notifyClients: notifdict];
-          }
-        }
-
-        if (watchedObjectGone) {
-          /* watcher is the sole strong reference held by the `watchers`
-           * map; nothing below this point uses the Watcher object itself
-           * (only the primitives already captured above), so it is safe
-           * to retire it here. */
-          [self removeWatcher: watcher];
-        }         
-                
-        notify = (notify && [self isGlobalValidPath: fullpath]);
-        
-        if (notify) {
-          [notifdict removeAllObjects]; 
-          
-          [notifdict setObject: fullpath forKey: @"path"];
-          
-          if (type == IN_DELETE || type == IN_DELETE_SELF) {       
-            [notifdict setObject: GWWatchedPathDeleted forKey: @"event"];
-            
-          } else if (type == IN_CREATE) {
-            [notifdict setObject: GWFileCreatedInWatchedDirectory 
-                          forKey: @"event"];        
-                     
-          } else if (type == IN_MODIFY || type == IN_ATTRIB
-                        || ((dirwatch == NO) && type == IN_CLOSE_WRITE)) {
-            [notifdict setObject: GWWatchedFileModified forKey: @"event"];        
-                 
-          } else if (type == IN_MOVED_FROM || type == IN_MOVE_SELF) {  
-            ASSIGN (lastMovedPath, fullpath);
-            moveCookie = eventp->cookie;          
-            notify = NO;
-            
-            [NSTimer scheduledTimerWithTimeInterval: 0.1 
-                                 target: self 
-          										 selector: @selector(checkLastMovedPath:) 
-                               userInfo: nil 
-                                repeats: NO];
-            
-          } else if (type == IN_MOVED_TO) {              
-            if ((eventp->cookie == moveCookie) && (lastMovedPath != nil)) {
-              [notifdict setObject: lastMovedPath forKey: @"oldpath"];
-              [notifdict setObject: GWWatchedPathRenamed forKey: @"event"];
-            
-            } else {
-              [notifdict setObject: GWFileCreatedInWatchedDirectory 
-                            forKey: @"event"];             
+            else if (type == IN_DELETE || type == IN_MOVED_FROM) {
+              [notifdict setObject:[NSArray arrayWithObject:fname] forKey:@"files"];
+              [notifdict setObject:GWFileDeletedInWatchedDirectory forKey:@"event"];
+              fullpath = [basepath stringByAppendingPathComponent:fname];
+              [watcher noteEntryRemoved:fname];
             }
-            
-            DESTROY (lastMovedPath);
-            moveCookie = 0;
-          
-          } else {
-            notify = NO;
+            else if (type == IN_CREATE || type == IN_MOVED_TO) {
+              [notifdict setObject:[NSArray arrayWithObject:fname] forKey:@"files"];
+              [notifdict setObject:GWFileCreatedInWatchedDirectory forKey:@"event"];
+              fullpath = [basepath stringByAppendingPathComponent:fname];
+              [watcher noteEntryAdded:fname];
+            }
+            else if (type == IN_MODIFY || type == IN_ATTRIB) {
+              [notifdict setObject:GWWatchedFileModified forKey:@"event"];
+              fullpath = [basepath stringByAppendingPathComponent:fname];
+
+              if ([self watcherForPath:fullpath] != nil) {
+                [notifdict setObject:fullpath forKey:@"path"];
+              }
+              else {
+                fullpath = basepath;
+                notify = NO;
+              }
+            }
+            else {
+              notify = NO;
+            }
           }
-          
+          else {
+            if (type == IN_MODIFY || type == IN_CLOSE_WRITE || type == IN_ATTRIB) {
+              [notifdict setObject:GWWatchedFileModified forKey:@"event"];
+            }
+            else if (type == IN_DELETE_SELF) {
+              [notifdict setObject:GWWatchedPathDeleted forKey:@"event"];
+              watchedObjectGone = YES;
+            }
+            else if (type == IN_MOVE_SELF) {
+              [notifdict setObject:GWWatchedPathRenamed forKey:@"event"];
+              watchedObjectGone = YES;
+            }
+            else {
+              notify = NO;
+            }
+          }
+
           if (notify) {
-            [self notifyGlobalWatchingClients: notifdict];
-          }                   
-        } 
-        
-        RELEASE (arp);
-      }    
+            NSString *event = [notifdict objectForKey:@"event"];
+            BOOL batchable = (dirwatch && eventp->len &&
+                              (event == GWFileCreatedInWatchedDirectory ||
+                               event == GWFileDeletedInWatchedDirectory));
+
+            if (batchable == NO || [basepath isEqual:batchPath] == NO || event != batchEvent) {
+              [self sendBatchedFiles:batchFiles inDirectory:batchPath event:batchEvent];
+              ASSIGN(batchPath, basepath);
+              batchEvent = event;
+            }
+            if (batchable) {
+              [batchFiles addObject:fname];
+            }
+            else {
+              [self notifyClients:notifdict];
+            }
+          }
+
+          if (watchedObjectGone) {
+            /* watcher is the sole strong reference held by the `watchers`
+             * map; nothing below this point uses the Watcher object itself
+             * (only the primitives already captured above), so it is safe
+             * to retire it here. */
+            [self removeWatcher:watcher];
+          }
+
+          notify = (notify && [self isGlobalValidPath:fullpath]);
+
+          if (notify) {
+            [notifdict removeAllObjects];
+
+            [notifdict setObject:fullpath forKey:@"path"];
+
+            if (type == IN_DELETE || type == IN_DELETE_SELF) {
+              [notifdict setObject:GWWatchedPathDeleted forKey:@"event"];
+            }
+            else if (type == IN_CREATE) {
+              [notifdict setObject:GWFileCreatedInWatchedDirectory forKey:@"event"];
+            }
+            else if (type == IN_MODIFY || type == IN_ATTRIB ||
+                     ((dirwatch == NO) && type == IN_CLOSE_WRITE)) {
+              [notifdict setObject:GWWatchedFileModified forKey:@"event"];
+            }
+            else if (type == IN_MOVED_FROM || type == IN_MOVE_SELF) {
+              ASSIGN(lastMovedPath, fullpath);
+              moveCookie = eventp->cookie;
+              notify = NO;
+
+              [NSTimer scheduledTimerWithTimeInterval:0.1
+                                               target:self
+                                             selector:@selector(checkLastMovedPath:)
+                                             userInfo:nil
+                                              repeats:NO];
+            }
+            else if (type == IN_MOVED_TO) {
+              if ((eventp->cookie == moveCookie) && (lastMovedPath != nil)) {
+                [notifdict setObject:lastMovedPath forKey:@"oldpath"];
+                [notifdict setObject:GWWatchedPathRenamed forKey:@"event"];
+              }
+              else {
+                [notifdict setObject:GWFileCreatedInWatchedDirectory forKey:@"event"];
+              }
+
+              DESTROY(lastMovedPath);
+              moveCookie = 0;
+            }
+            else {
+              notify = NO;
+            }
+
+            if (notify) {
+              [self notifyGlobalWatchingClients:notifdict];
+            }
+          }
+        }
+      }
     }
-    
+    @catch (NSException *e) {
+      NSLog(@"fswatcher: event of watch %d skipped: %@", (int)eventp->wd, e);
+    }
+    RELEASE(eventPool);
+
     bytes += recordSize;
   }
 
