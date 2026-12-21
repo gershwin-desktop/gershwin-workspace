@@ -152,6 +152,7 @@ static void UseMemoryDefaults(void)
 - (NSUInteger)applicationSectionEnd;
 - (NSUInteger)folderSectionEnd;
 - (NSMenu *)menuAt:(NSPoint)point;
+- (BOOL)performDrop:(id<NSDraggingInfo>)info;
 - (NSMenu *)dividerMenu;
 - (NSPoint)menuLocationFor:(NSMenu *)menu at:(NSPoint)point;
 - (void)pressAt:(NSPoint)point;
@@ -325,6 +326,17 @@ static NSDragOperation OperationFor(GWDockWindowController *dock, NSArray *paths
   NSDragOperation operation = [dock dropOperation:(id<NSDraggingInfo>)drag];
   [dock dragEnded];
   return operation;
+}
+
+static BOOL DropOn(GWDockWindowController *dock, NSArray *paths, NSPoint point)
+{
+  FakeDrag *drag = [[[FakeDrag alloc] init] autorelease];
+  drag.board = [[[FakePasteboard alloc] init] autorelease];
+  drag.board.paths = paths;
+  drag.location = [[dock valueForKey:@"_view"] convertPoint:point toView:nil];
+  BOOL done = [dock performDrop:(id<NSDraggingInfo>)drag];
+  [dock dragEnded];
+  return done;
 }
 
 /* A place on the bar that no tile covers. */
@@ -937,8 +949,37 @@ int main(void)
   PASS(OperationFor(dock, @[ bundle ], onAlpha) == NSDragOperationCopy,
        "so is a package that is not an application");
   PASS(OperationFor(dock, @[ docs ], onAlpha) == NSDragOperationNone, "a folder is refused");
-  PASS(OperationFor(dock, @[ beta ], onAlpha) == NSDragOperationNone, "an application is refused");
   END_SET("S-DOCK-042 Q-A-0279 files dropped on an application tile")
+
+  START_SET("S-DOCK-038 an application dropped on a tile is kept after it")
+  dock = MakeDock(
+      @{@"applications" : @{ @"0" : Entry(@"Alpha", alpha), @"1" : Entry(@"Beta", beta) }});
+  alphaTile = TileNamed(dock, @"Alpha");
+  NSPoint overAlpha = CentreOf(dock, alphaTile);
+  PASS(OperationFor(dock, @[ gamma ], overAlpha) == NSDragOperationCopy,
+       "an application is taken by an application tile, to be kept");
+  PASS(OperationFor(dock, @[ gamma, note ], overAlpha) == NSDragOperationNone,
+       "an application with a file is not");
+  PASS(OperationFor(dock, @[ docs ], overAlpha) == NSDragOperationNone, "a folder is refused");
+  /* The old Dock keeps it after the tile whichever half the pointer is on. */
+  PASS(DropOn(dock, @[ gamma ], NSMakePoint(overAlpha.x - 8, overAlpha.y)),
+       "a drop on the left half of the tile is taken");
+  PASS_EQUAL(Names(dock, GWDockTileApplication), (@[ @"Alpha", @"Gamma", @"Beta" ]),
+             "the application is kept after the tile under the pointer");
+  PASS(DropOn(dock, @[ delta ], CentreOf(dock, TileNamed(dock, @"Beta"))),
+       "and one dropped on the last tile");
+  PASS_EQUAL(Names(dock, GWDockTileApplication), (@[ @"Alpha", @"Gamma", @"Beta", @"Delta" ]),
+             "is kept last");
+  PASS(DropOn(dock, @[ copyOfAlpha ], CentreOf(dock, TileNamed(dock, @"Beta"))) &&
+           [Names(dock, GWDockTileApplication) count] == 4,
+       "a copy of one already kept makes no second tile");
+  END_SET("S-DOCK-038 an application dropped on a tile is kept after it")
+
+  START_SET("S-DOCK-011 the Workspace tile has no menu")
+  dock = MakeDock(@{});
+  PASS([dock menuAt:CentreOf(dock, [Tiles(dock) firstObject])] == nil,
+       "the old Dock shows nothing for the Workspace tile");
+  END_SET("S-DOCK-011 the Workspace tile has no menu")
 
   START_SET("S-DOCK-044 Q-B-0170 a new tile grows in")
   dock = MakeDock(@{@"applications" : @{ @"0" : Entry(@"Alpha", alpha) }});

@@ -1969,6 +1969,13 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
+/* The middle of a tile in the rest layout, along the Dock. */
+- (CGFloat)restAlongOfTileAtIndex:(NSUInteger)index
+{
+  NSRect rest = [[_restFrames objectAtIndex:index] rectValue];
+  return _edge == GWScreenEdgeBottom ? NSMidX(rest) : NSHeight([self windowFrame]) - NSMidY(rest);
+}
+
 /* A drag stays in its section; the place is decided by the rest layout,
  * which does not move under the pointer, and the order is saved at once
  * (S-DOCK-036).  An item never leaves the Dock this way (S-DOCK-037). */
@@ -1986,10 +1993,7 @@ static BOOL IsPlainFolder(NSString *path)
     if (other == tile) {
       continue;
     }
-    NSRect rest = [[_restFrames objectAtIndex:i] rectValue];
-    CGFloat centre =
-        _edge == GWScreenEdgeBottom ? NSMidX(rest) : NSHeight([self windowFrame]) - NSMidY(rest);
-    if (centre < along) {
+    if ([self restAlongOfTileAtIndex:i] < along) {
       place++;
     }
   }
@@ -2029,8 +2033,8 @@ static BOOL IsPlainFolder(NSString *path)
   GWDockTile *tile = [_tiles objectAtIndex:index];
   switch (tile.kind) {
     case GWDockTileWorkspace:
-      [self addItem:@"Open" action:@selector(openTile:) tile:tile to:menu];
-      break;
+      /* The old Dock shows nothing for the application's own tile. */
+      return nil;
     case GWDockTileTrash:
       [[self addItem:@"Empty Trash" action:@selector(emptyTrashFromTile:) tile:tile
                   to:menu] setEnabled:![[GWTrash defaultTrash] isEmpty]];
@@ -2595,7 +2599,17 @@ static BOOL IsKeepable(NSString *path)
                          GWPathsAreAllMountPoints(
                              paths, GWMountsOfDragSession([info draggingSequenceNumber]))];
   [self trackSpringOver:[paths count] > 0 ? tile : nil];
-  if ([paths count] == 0 || (tile != nil && tile.kind == GWDockTileWorkspace)) {
+  if ([paths count] == 0) {
+    return NSDragOperationNone;
+  }
+  /* Applications dropped on an application tile or on the Workspace tile
+   * are kept after it, wherever on the tile the pointer is, as in the old
+   * Dock (S-DOCK-038). */
+  if (tile != nil && (tile.kind == GWDockTileWorkspace || tile.kind == GWDockTileApplication) &&
+      [self allPaths:paths pass:IsApplicationPath]) {
+    return NSDragOperationCopy;
+  }
+  if (tile != nil && tile.kind == GWDockTileWorkspace) {
     return NSDragOperationNone;
   }
   if (tile == nil) {
@@ -2642,6 +2656,13 @@ static BOOL IsKeepable(NSString *path)
   if (tile == nil) {
     NSPoint point = [_view convertPoint:[info draggingLocation] fromView:nil];
     [self keepPaths:paths atAlong:[self alongOfPoint:point]];
+    return YES;
+  }
+  if ((tile.kind == GWDockTileWorkspace || tile.kind == GWDockTileApplication) &&
+      [self allPaths:paths pass:IsApplicationPath]) {
+    /* Just after the tile: its middle, and a little more. */
+    [self keepPaths:paths
+            atAlong:[self restAlongOfTileAtIndex:[_tiles indexOfObjectIdenticalTo:tile]] + 1];
     return YES;
   }
   switch (tile.kind) {

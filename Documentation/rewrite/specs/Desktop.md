@@ -622,7 +622,8 @@ not a separate process.
   gives the same layout.  Cards: Q-B-0146, Q-B-0144.  Test: Shell/t_Dock.m
   (at rest one row of equal tiles; Workspace and Trash tiles exist).
 - **S-DOCK-011** The Workspace tile is always first and cannot be dragged or
-  removed.  A click opens the root viewer.  Its count badge is drawn from the
+  removed.  A click opens the root viewer.  It has no context menu, as in
+  the old Dock.  Its count badge is drawn from the
   application's standard dock tile (`NSApplication` `dockTile` badge label),
   so any code in Workspace sets it without the custom service.  The tile
   shows the application's own icon, the one the menu and the window manager
@@ -854,8 +855,9 @@ not a separate process.
   differs from Finder, which removes a tile dropped outside the Dock.  Cards:
   Q-B-0143, Q-B-0197.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 - **S-DOCK-038** An application dropped from a window or a folder is kept in
-  the Dock after the application tile under the pointer, or last when the
-  pointer is past them; a copy of the same application reached by another
+  the Dock after the application tile under the pointer, on whichever half
+  of it the pointer is (the Workspace tile counts: the application is kept
+  first), or last when the pointer is past them; a copy of the same application reached by another
   path (domain copy, symlink) is matched by name and produces no duplicate.
   Several dropped applications are all kept.  The configuration is saved at
   once.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
@@ -890,8 +892,8 @@ not a separate process.
   not writable is not tested, since the tests run with rights that ignore it;
   a source on another volume is).
 - **S-DOCK-042** Plain files, and packages that are not applications, dropped
-  on an application tile are opened with that application.  Folders and
-  applications are refused by an application tile.  A file that the
+  on an application tile are opened with that application.  Folders are refused by an
+  application tile; applications are kept after it (S-DOCK-038).  A file that the
   application cannot open shows the cannot-open alert.  Cards: Q-A-0279.
   Test: unit `rewrite/Tests/Workspace/t_DockController.m` (offer rules; the cannot-open alert is not in the rewrite).
 - **S-DOCK-043** A file drag that rests on a tile springs it open after the
@@ -904,7 +906,9 @@ not a separate process.
   over 0.3 seconds with a fast start and a gentle end, the items beside it
   slide apart instead of jumping, and the Dock window takes its whole new
   size at once while the bar inside grows, so the tiles already there do not
-  move on the screen.  Cards: Q-B-0170.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
+  move on the screen.  (Deliberate difference: the old Dock instead opens a gap under an
+  application drag and shows the dropped tile at once; the grow-in after the
+  drop is kept here.)  Cards: Q-B-0170.  Test: unit `rewrite/Tests/Workspace/t_DockController.m`.
 
 ### 2.7 Stacks
 
