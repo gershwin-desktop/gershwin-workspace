@@ -710,6 +710,14 @@ drag elsewhere closes.  If the drag ends without a drop (refused, dropped on ano
 application, cancelled) all windows opened for it close.
 Cards: Q-A-0306.  Test: unit `rewrite/Tests/Workspace/t_SpringWindows.m`.
 
+**S-CORE-112** One rule decides a package: a folder whose name ends in a package
+extension (app, bundle, framework, plugin, service, prefpane), or that carries the
+has-bundle Finder flag whatever its name.  `GWPathIsPackage` and `GWItem.isPackage`
+are the only places; the displayed name still hides only ".app" (S-CORE-015).  Only files
+and folders (also through links) are opened for their contents: `GWPathOpensContents`
+refuses FIFOs, sockets and devices, and Open does nothing for them.
+Cards: Q-A-0270, Q-A-0224.  Test: unit `rewrite/Tests/Core/t_PackageRule.m`.
+
 **S-CORE-097** Drag updates repeat every 30 ms while a drag is over one of our
 windows.  If none arrives for 0.6 seconds the drag is taken to have ended and
 spring-opened windows close.  The toolkit also goes quiet while the pointer

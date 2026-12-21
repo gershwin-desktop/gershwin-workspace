@@ -161,9 +161,19 @@ enum {
   GWFinderFlagHasCustomIcon = 0x0400,
   GWFinderFlagStationery = 0x0800,
   GWFinderFlagNameLocked = 0x1000,
+  GWFinderFlagHasBundle = 0x2000,
   GWFinderFlagInvisible = 0x4000,
   GWFinderFlagIsAlias = 0x8000
 };
+/* The one package rule (Q-A-0270): a folder is a package by the extension of
+ * its name, or by the has-bundle Finder flag whatever its name. */
+BOOL GWNameIsPackage(NSString *name);
+BOOL GWPathIsPackage(NSString *path);
+/* Whether the item at path is opened for its contents: a file or folder,
+ * also through links.  A FIFO, socket or device is not, as reading a FIFO
+ * waits for a writer that may never come (Q-A-0224).  A missing path is
+ * answered YES, for the system to report. */
+BOOL GWPathOpensContents(NSString *path);
 /* The flags of the Finder information; 0 when it is too short to hold them. */
 unsigned GWFinderFlagsOf(NSData *finderInfo);
 /* The 32 bytes of finderInfo (zeros where it has none) with the bits of mask

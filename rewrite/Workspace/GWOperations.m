@@ -961,13 +961,7 @@ static BOOL ShowsProgress(GWOperationKind kind)
 
 + (BOOL)isPackage:(NSString *)path
 {
-  BOOL folder = NO;
-  if (![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] || !folder) {
-    return NO;
-  }
-  NSString *extension = [[path pathExtension] lowercaseString];
-  return [@[ @"app", @"bundle", @"framework", @"plugin", @"service", @"prefpane" ]
-      containsObject:extension];
+  return GWPathIsPackage(path);
 }
 
 + (BOOL)setLabel:(GWLabel)label ofPath:(NSString *)path

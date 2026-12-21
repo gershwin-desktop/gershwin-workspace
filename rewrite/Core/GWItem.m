@@ -86,6 +86,7 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
   BOOL _finderInfoLoaded;
   BOOL _isAlias;
   BOOL _hasCustomIcon;
+  BOOL _hasBundle;
   GWLabel _label;
   BOOL _nameLocked;
   BOOL _extensionHidden;
@@ -259,6 +260,7 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
     _invisible = (flags & GWFinderFlagInvisible) != 0;
     _isAlias = _kind == GWItemKindFile && (flags & GWFinderFlagIsAlias) != 0;
     _hasCustomIcon = (flags & GWFinderFlagHasCustomIcon) != 0;
+    _hasBundle = (flags & GWFinderFlagHasBundle) != 0;
   }
 }
 
@@ -276,6 +278,15 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
 {
   [self loadFinderInfo];
   return _hasCustomIcon;
+}
+
+- (BOOL)isPackage
+{
+  if (_kind != GWItemKindFolder) {
+    return NO;
+  }
+  [self loadFinderInfo];
+  return GWNameIsPackage(_name) || _hasBundle;
 }
 
 - (BOOL)isAlias

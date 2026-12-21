@@ -160,6 +160,10 @@ static BOOL IsDocument(NSString *path)
 
 + (BOOL)openPath:(NSString *)path
 {
+  /* Opening a FIFO would block, a device could misbehave (Q-A-0224). */
+  if (!GWPathOpensContents(path)) {
+    return NO;
+  }
   NSString *bound = [self boundApplicationOfPath:path];
   if (bound != nil) {
     return [Workspace() openFile:path withApplication:bound];

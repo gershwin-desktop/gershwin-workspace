@@ -82,6 +82,8 @@ typedef NS_ENUM(NSInteger, GWLabel) {
  * a symbolic link: what the views badge with the alias arrow
  * (S-ALIAS-206).  Read with the other decoration. */
 @property (nonatomic, readonly) BOOL isAlias;
+/* A folder that is one thing: by extension or the has-bundle flag (Q-A-0270). */
+@property (nonatomic, readonly) BOOL isPackage;
 
 /* The has-custom-icon bit of the Finder flags (S-INSP-209); the views
  * then draw the icon family the item keeps. */

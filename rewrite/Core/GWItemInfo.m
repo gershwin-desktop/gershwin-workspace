@@ -1018,6 +1018,31 @@ BOOL GWFinderInfoLocation(NSData *finderInfo, NSPoint *point)
   return h != 0 || v != 0;
 }
 
+BOOL GWNameIsPackage(NSString *name)
+{
+  return [@[ @"app", @"bundle", @"framework", @"plugin", @"service", @"prefpane" ]
+      containsObject:[[name pathExtension] lowercaseString]];
+}
+
+BOOL GWPathIsPackage(NSString *path)
+{
+  BOOL folder = NO;
+  if (![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] || !folder) {
+    return NO;
+  }
+  return GWNameIsPackage(path) ||
+         (GWFinderFlagsOf(GWReadFinderInfo(path)) & GWFinderFlagHasBundle) != 0;
+}
+
+BOOL GWPathOpensContents(NSString *path)
+{
+  struct stat st;
+  if (stat([path fileSystemRepresentation], &st) != 0) {
+    return YES;
+  }
+  return S_ISREG(st.st_mode) || S_ISDIR(st.st_mode);
+}
+
 NSData *GWReadFinderInfo(NSString *path)
 {
   /* GWAlias reads the attribute first and the sidecar second. */
