@@ -85,7 +85,31 @@ int main(void)
          "View > Customize Toolbar... is enabled with a toolbar in front")
     PASS(VMenu(client, @"View > Hide Toolbar"), "the toolbar is hidden")
     PASS(VPOLL(5.0, !VMenuEnabled(client, Customize)), "and the item is dimmed while it is hidden")
-    PASS(VMenu(client, @"View > Show Toolbar"), "the toolbar is shown again")
+
+    /* Hiding the toolbar turns the window into a spatial one, which opens
+     * where the folder's record puts it, not where the browsing window was
+     * (S-VIEW-304): a folder with no record gets the default size of a
+     * spatial window, 516 by 322 points with its title bar. */
+    {
+      NSArray *showing = VViewersShowing(client, d);
+      NSNumber *spatial = [showing lastObject];
+      NSRect frame = VFrame(client, spatial);
+
+      PASS([showing count] == 1 && VFlag(client, spatial, WTPWindowSpatial),
+           "Hide Toolbar leaves one spatial window of the folder (%lu)", (unsigned long)[showing count])
+      PASS(fabs(frame.size.width - 516) <= 2 && fabs(frame.size.height - 322) <= 2,
+           "and it has the default size of a spatial window (%s)", WTPStr(NSStringFromRect(frame)))
+      PASS(VMenuEnabled(client, @"View > Show Toolbar") && !VMenuEnabled(client, @"View > Show Sidebar")
+               && VMenuState(client, @"View > Show Sidebar") == VStateOn
+               && VMenuState(client, @"View > Show Path Bar") == VStateOn,
+           "the menu offers Show Toolbar; the Sidebar item waits, still marked, and the path bar mark stays")
+
+      PASS(VMenu(client, @"View > Show Toolbar"), "the toolbar is shown again")
+      showing = VViewersShowing(client, d);
+      w = [showing lastObject];
+      PASS([showing count] == 1 && !VFlag(client, w, WTPWindowSpatial) && VFlag(client, w, WTPWindowToolbar),
+           "Show Toolbar leaves one browsing window with a toolbar (%lu)", (unsigned long)[showing count])
+    }
     PASS(VPOLL(5.0, VMenuEnabled(client, Customize)), "and the item is enabled again")
 
     VClose(client, w);

@@ -28,6 +28,9 @@ extern NSString *const GWViewTypeFlow;
 - (void)viewer:(GWViewerWindowController *)viewer openFolder:(NSString *)path;
 /* View > View Behavior: replace viewer by one of the other kind. */
 - (void)viewer:(GWViewerWindowController *)viewer switchToSpatial:(BOOL)spatial;
+/* View > Hide Toolbar and Show Toolbar: replace viewer by a window of the
+ * other kind without changing the default kind (S-VIEW-304). */
+- (void)viewer:(GWViewerWindowController *)viewer setToolbarShown:(BOOL)shown;
 /* The toolbar's Eject: disks among paths are ejected, the rest is left. */
 - (void)viewer:(GWViewerWindowController *)viewer ejectPaths:(NSArray *)paths;
 @end
@@ -103,6 +106,9 @@ extern NSString *const GWViewTypeFlow;
 
 /* The frame was set as the user would set it (the test protocol). */
 - (void)noteUserFrameChange;
+/* Where a window of the other kind that replaces this one opens: the place
+ * the folder's record held for state, else the default of that kind. */
+- (NSValue *)placeForReplacementState:(GWFolderViewState *)state spatial:(BOOL)spatial;
 
 /* Writes what the user changed; called on close and before a switch. */
 - (void)saveState;

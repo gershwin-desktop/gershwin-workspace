@@ -379,6 +379,25 @@ static void CreateStandardFolders(void)
   [[viewer window] close];
 }
 
+- (void)viewer:(GWViewerWindowController *)viewer setToolbarShown:(BOOL)shown
+{
+  /* Unlike View Behavior this leaves the default kind alone.  The new window
+   * opens where the folder's record puts it, read before this window writes
+   * its own place, and this one closes last (S-VIEW-304). */
+  GWFolderViewState *state = [[GWFolderViewState alloc] initWithFolder:viewer.path
+                                                               spatial:!shown
+                                                              defaults:nil];
+  NSValue *place = [viewer placeForReplacementState:state spatial:!shown];
+  [viewer saveState];
+  GWViewerWindowController *replacement = [self addViewerFor:viewer.path
+                                                     spatial:!shown
+                                                       state:state
+                                                       frame:place
+                                                    viewType:viewer.viewType];
+  [replacement noteUserFrameChange];
+  [[viewer window] close];
+}
+
 - (void)viewerDidBecomeActive:(GWViewerWindowController *)viewer
 {
   _desktopActive = NO;

@@ -44,8 +44,6 @@ NSString *const GWViewTypeFlow = @"flow";
 /* The global bar settings (S-VIEW-314, S-VIEW-315). */
 static NSString *const ShowPathBarKey = @"GWShowPathBar";
 static NSString *const ShowStatusBarKey = @"GWShowStatusBar";
-/* View > Hide Toolbar and Show Sidebar, global like the bars above. */
-static NSString *const ShowToolbarKey = @"GWShowToolbar";
 static NSString *const ShowSidebarKey = @"GWShowSidebar";
 static NSString *const BarsChangedNotification = @"GWViewerBarsChanged";
 
@@ -280,12 +278,17 @@ static BOOL GlobalFlag(NSString *key)
  * load one. */
 - (BOOL)getStoredFrame:(NSRect *)frame
 {
+  return [self getStoredFrame:frame ofState:_state];
+}
+
+- (BOOL)getStoredFrame:(NSRect *)frame ofState:(GWFolderViewState *)state
+{
   NSRect stored;
   NSRect content;
-  if ([_state getWindowFrame:&stored]) {
+  if ([state getWindowFrame:&stored]) {
     content = GWContentRectFromStoredBounds(stored, [self storeScale]);
   }
-  else if ([_state getLegacyWindowRect:&stored]) {
+  else if ([state getLegacyWindowRect:&stored]) {
     content = GWContentRectFromLegacyRect(stored, NSHeight([[NSScreen mainScreen] frame]),
                                           [self storeScale]);
   }
@@ -298,6 +301,11 @@ static BOOL GlobalFlag(NSString *key)
 
 - (NSRect)cascadedFrameFrom:(NSWindow *)window
 {
+  return [self cascadedFrameFrom:window spatial:_spatial];
+}
+
+- (NSRect)cascadedFrameFrom:(NSWindow *)window spatial:(BOOL)spatial
+{
   NSRect screen = [[NSScreen mainScreen] visibleFrame];
   /* The free area leaves out the Dock's edge as the window manager's work
    * area tells (S-VIEW-348). */
@@ -309,14 +317,14 @@ static BOOL GlobalFlag(NSString *key)
       free = shared;
     }
   }
-  NSSize content = _spatial ? SpatialContentSize : BrowsingContentSize;
+  NSSize content = spatial ? SpatialContentSize : BrowsingContentSize;
   NSSize size = [NSWindow frameRectForContentRect:NSMakeRect(0, 0, content.width, content.height)
                                         styleMask:ViewerStyleMask]
                     .size;
   /* The first window sits near the top left, each later one down and to
    * the right of the key window (S-VIEW-323). */
-  return GWNewViewerFrame(size, _spatial, window != nil ? [window frame] : NSZeroRect,
-                          window != nil, [[NSScreen mainScreen] frame], free);
+  return GWNewViewerFrame(size, spatial, window != nil ? [window frame] : NSZeroRect, window != nil,
+                          [[NSScreen mainScreen] frame], free);
 }
 
 /* Past any viewer already at that corner (S-VIEW-323, Q-C-0088). */
@@ -340,6 +348,19 @@ static BOOL GlobalFlag(NSString *key)
   return rect;
 }
 
+/* Where the window that takes this one's place when the toolbar goes or
+ * comes back opens: the place the folder's record held when the switch began
+ * (this window has not written its own yet), else the first-window place of
+ * that kind.  Never this window's live frame (S-VIEW-304). */
+- (NSValue *)placeForReplacementState:(GWFolderViewState *)state spatial:(BOOL)spatial
+{
+  NSRect rect;
+  if (![self getStoredFrame:&rect ofState:state]) {
+    rect = [self cascadedFrameFrom:nil spatial:spatial];
+  }
+  return [NSValue valueWithRect:rect];
+}
+
 - (void)noteUserFrameChange
 {
   _frameChanged = YES;
@@ -349,11 +370,11 @@ static BOOL GlobalFlag(NSString *key)
 
 - (BOOL)toolbarShown
 {
-  return !_spatial && GlobalFlag(ShowToolbarKey);
+  return !_spatial;
 }
 
-/* Hiding the toolbar takes the sidebar and the path bar with it, as it
- * does in the old application. */
+/* Without a toolbar the window is spatial, which has no sidebar or path
+ * bar either (S-VIEW-301). */
 - (BOOL)sidebarShown
 {
   return [self toolbarShown] && GlobalFlag(ShowSidebarKey);
@@ -1333,6 +1354,28 @@ static BOOL GlobalFlag(NSString *key)
   [self touch];
 }
 
+/* The toolbar's Action menu, each command enabled by what the window has
+ * (S-VIEW-311).  Look Inside is always there, since it only toggles the
+ * panel (S-LOOK-001). */
+- (NSMenu *)actionMenu
+{
+  NSMenu *menu = [GWCommandTable
+      actionMenuForSelectionCount:_collection.selection.count
+                        firstName:[[[_collection selectedItemsUpTo:1] firstObject] name]];
+  for (NSMenuItem *item in [menu itemArray]) {
+    [item setTarget:self];
+    if (sel_isEqual([item action], @selector(lookInside:))) {
+      [item setAction:@selector(lookInsideFromActionMenu:)];
+    }
+  }
+  return menu;
+}
+
+- (void)lookInsideFromActionMenu:(id)sender
+{
+  [self lookInside:sender];
+}
+
 - (NSMenu *)collectionMenuForItems:(NSArray *)items
 {
   NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
@@ -1536,11 +1579,9 @@ static BOOL GlobalFlag(NSString *key)
   if (sel_isEqual(action, @selector(viewAsFlow:))) {
     return !_spatial;
   }
-  /* A spatial window has no toolbar or sidebar to show or hide; the
-   * sidebar waits while the toolbar is hidden (S-VIEW-301). */
-  if (sel_isEqual(action, @selector(toggleToolbar:))) {
-    return !_spatial;
-  }
+  /* A spatial window has no sidebar to show or hide, nor a toolbar to
+   * customize; the sidebar waits while the toolbar is hidden (S-VIEW-301).
+   * Show Toolbar and Hide Toolbar are always there (S-VIEW-304). */
   if (sel_isEqual(action, @selector(toggleSidebar:)) ||
       sel_isEqual(action, @selector(customizeToolbar:))) {
     return [self toolbarShown];
@@ -1600,7 +1641,7 @@ static BOOL GlobalFlag(NSString *key)
                                                              firstObject] name]]];
   }
   else if (sel_isEqual(action, @selector(toggleToolbar:))) {
-    [item setTitle:GlobalFlag(ShowToolbarKey) ? @"Hide Toolbar" : @"Show Toolbar"];
+    [item setTitle:_spatial ? @"Show Toolbar" : @"Hide Toolbar"];
   }
   else if (sel_isEqual(action, @selector(togglePreview:))) {
     state = [self previewShown];
@@ -1903,10 +1944,11 @@ static BOOL GlobalFlag(NSString *key)
   [[NSNotificationCenter defaultCenter] postNotificationName:BarsChangedNotification object:nil];
 }
 
+/* The window turns into one of the other kind: no toolbar is a spatial
+ * window, a toolbar a browsing one (S-VIEW-304). */
 - (void)toggleToolbar:(id)sender
 {
-  [[NSUserDefaults standardUserDefaults] setBool:!GlobalFlag(ShowToolbarKey) forKey:ShowToolbarKey];
-  [[NSNotificationCenter defaultCenter] postNotificationName:BarsChangedNotification object:nil];
+  [_viewerOwner viewer:self setToolbarShown:_spatial];
 }
 
 - (void)toggleStatusBar:(id)sender
@@ -2030,10 +2072,14 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)showActionMenu:(id)sender
 {
-  NSMenu *menu = [self collectionMenuForItems:[_collection selectedItems]];
+  /* Opened by the press, with its top left corner at the pointer, as the
+   * button does when the mouse goes down (S-VIEW-311). */
   NSEvent *event = [NSApp currentEvent];
   if (event != nil) {
-    [NSMenu popUpContextMenu:menu withEvent:event forView:[[self layout] documentView]];
+    [NSMenu popUpContextMenu:[self actionMenu]
+                   withEvent:event
+                     forView:[sender isKindOfClass:[NSView class]] ? sender
+                                                                   : [[self layout] documentView]];
   }
 }
 

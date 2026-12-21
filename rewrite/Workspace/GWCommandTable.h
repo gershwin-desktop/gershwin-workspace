@@ -39,4 +39,8 @@ enum { GWHelpLinkGershwin = 0, GWHelpLinkFeedback = 1, GWHelpLinkLegal = 2 };
 /* The title of File > Compress for a selection: it names the one item, or
  * counts the several; plain "Compress" when nothing is selected. */
 + (NSString *)compressTitleForCount:(NSUInteger)count firstName:(NSString *)name;
+/* The toolbar's Action menu: the same commands in the same order whatever
+ * is selected, titled by the selection (count items, the first named
+ * firstName), with no shortcuts shown.  The caller sets the targets. */
++ (NSMenu *)actionMenuForSelectionCount:(NSUInteger)count firstName:(NSString *)name;
 @end

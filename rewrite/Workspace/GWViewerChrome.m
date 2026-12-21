@@ -54,10 +54,24 @@ static NSImage *ToolbarImage(NSString *name)
 @end
 
 @interface GWToolbarButton : NSButton
+@property (nonatomic) BOOL opensOnPress;
 @end
 @implementation GWToolbarButton
 - (void)sizeToFit
 {
+}
+
+/* A button that opens a menu does it when the mouse goes down, and shows
+ * pressed while the menu is up (S-VIEW-311). */
+- (void)mouseDown:(NSEvent *)event
+{
+  if (!self.opensOnPress || ![self isEnabled]) {
+    [super mouseDown:event];
+    return;
+  }
+  [self highlight:YES];
+  [self sendAction:[self action] to:[self target]];
+  [self highlight:NO];
 }
 @end
 
@@ -176,6 +190,7 @@ NSArray *GWToolbarAllowedIdentifiers(void)
     [button setImagePosition:NSImageOnly];
     [button setTarget:self];
     [button setAction:@selector(buttonClicked:)];
+    ((GWToolbarButton *)button).opensOnPress = [[spec objectAtIndex:3] isEqual:@"showActionMenu:"];
     view = button;
     label = [spec objectAtIndex:0];
   }

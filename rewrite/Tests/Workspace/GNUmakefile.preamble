@@ -291,6 +291,8 @@ t_ViewGaps_OBJC_FILES += GWIconLayout.m GWColumnLayout.m \
 
 # (S-DESK-047) The menu bar's tree, from the command table as it is.
 t_MainMenu_OBJC_FILES += GWCommandTable.m
+t_ActionMenu_OBJC_FILES += GWCommandTable.m
+
 # (S-INSP-107) The Info window's icon at its sharpest size, built in as it is,
 # with ARC like the application.
 t_NativeImage_OBJC_FILES += GWNativeImage.m

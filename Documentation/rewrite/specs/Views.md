@@ -852,7 +852,25 @@ is persisted; everything else is shared.
 - **S-VIEW-304** A replacement window (kind change) inherits the old frame
   and identity before it is shown, and the old window closes last, so
   nothing flashes at another position.  Cards: Q-C-0140.  Test:
-  Viewers/t_FrontWindow.m.
+  Viewers/t_FrontWindow.m.  View > Hide Toolbar is a kind change of another
+  sort, measured on the old application: the window turns into a spatial
+  window of the same folder and View > Show Toolbar (the item's title in a
+  spatial window) turns it into a browsing window again, for that window
+  only; the default kind (S-VIEW-302) stays.  The new window does not take the
+  old window's live frame.  It opens where the folder's record (`bwsp`
+  WindowBounds, shared by both kinds) held the window when the switch began,
+  moved onto the free screen area if it overhangs, else at the default place
+  of its kind (spatial 516 by 322 points with its title bar at 100, 100 from
+  the top left, browsing 860 by 622 at 100, 32); the old window writes its own
+  frame only after that, so Hide then Show Toolbar returns a browsing window
+  to where it was and a window moved shortly before the switch may come
+  back where the record still had it.  In the spatial window Show Sidebar is
+  dimmed and keeps its mark, Customize Toolbar... is dimmed, and Show Path
+  Bar keeps the global setting's mark although no path bar is shown;
+  choosing it there changes the setting for browsing windows.  The status line
+  is shown.  The record's `ShowToolbar` is 0 once the spatial window has
+  written it.  Test: Viewers/t_ToolbarCustomize.m (default size, menu items,
+  and Show Toolbar bringing a browsing window back).
 - **S-VIEW-305** One open entry point serves double click, menus, Dock,
   Desktop, services and the bus.  A folder opens a window (growing from the
   source icon when it is visible); other items go to the system; packages
@@ -926,8 +944,19 @@ is persisted; everything else is shared.
   there is a later one; Get Info, Delete and Look Inside need a selection,
   New Folder needs a writable folder.  The search field's text is read from
   the field itself.  The path menu is rebuilt only when the window shows
-  another folder, so an open menu is not replaced under the pointer.  Cards:
-  Q-C-0125, Q-C-0126.  Test: Viewers/t_NeedsWTP.m.
+  another folder, so an open menu is not replaced under the pointer.  The
+  Action button opens its menu when the mouse goes down, with the menu's top
+  left corner at the pointer and the button shown pressed while it is open.
+  The menu is always New Folder, Open, separator, Move to Trash, separator,
+  Get Info, Compress (Compress "name" for one item, Compress N Items for
+  several), Duplicate, Make Alias, Look Inside, separator, Copy, separator,
+  Clean Up, Show View Options, with no shortcuts shown.  With nothing
+  selected Open, Move to Trash, Compress, Duplicate, Make Alias and Copy are
+  dimmed; New Folder needs a writable folder, Clean Up the icon view, and
+  Get Info and Look Inside are always enabled (Look Inside only toggles the
+  panel, S-LOOK-001).  The spatial and Desktop windows have no such button.
+  Cards: Q-C-0125, Q-C-0126.  Test: Viewers/t_NeedsWTP.m; unit
+  Workspace/t_ActionMenu.m (the list and titles).
 - **S-VIEW-312** Sidebar.  Sections list places (Desktop, then the home folder,
   then the standard folders that exist; the home folder is always listed),
   disks and network services.  A mount point on the same device as its

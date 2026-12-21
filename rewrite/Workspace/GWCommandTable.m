@@ -278,6 +278,29 @@
   return found;
 }
 
++ (NSMenu *)actionMenuForSelectionCount:(NSUInteger)count firstName:(NSString *)name
+{
+  NSMenu *menu = [[NSMenu alloc] initWithTitle:@""];
+  NSArray *paths = @[
+    @"File > New Folder", @"File > Open", @"-", @"File > Move to Trash", @"-", @"File > Get Info",
+    @"File > Compress", @"File > Duplicate", @"File > Make Alias", @"File > Look Inside", @"-",
+    @"Edit > Copy", @"-", @"View > Clean Up", @"View > Show View Options"
+  ];
+  for (NSString *path in paths) {
+    if ([path isEqualToString:@"-"]) {
+      [menu addItem:(NSMenuItem *)[NSMenuItem separatorItem]];
+      continue;
+    }
+    NSString *title = [path isEqualToString:@"File > Compress"]
+                          ? [self compressTitleForCount:count firstName:name]
+                          : nil;
+    NSMenuItem *item = [self itemForPath:path title:title];
+    [item setKeyEquivalent:@""];
+    [menu addItem:item];
+  }
+  return menu;
+}
+
 + (NSString *)compressTitleForCount:(NSUInteger)count firstName:(NSString *)name
 {
   if (count == 0) {
