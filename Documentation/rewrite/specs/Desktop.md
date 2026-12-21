@@ -207,7 +207,7 @@ Dock and the menu bar.
   per-file FinderInfo location first and from the folder's `Iloc` record
   second; a stored (0, 0) or (-1, -1) means "none" and the icon is placed
   automatically.  Only icons without a stored position are placed by the
-  grid.  Cards: Q-A-0170.  Test: unit `rewrite/Tests/Workspace/t_DesktopRules.m` (none-means-none; the per-file location read first is not implemented).
+  grid.  Cards: Q-A-0170.  Test: unit `rewrite/Tests/Workspace/t_DesktopRules.m` (none-means-none) and `rewrite/Tests/Core/t_IconPositionPriority.m` (the per-file location first, then the folder's store, then the cache).  Built: the desktop reads its positions through the same `GWFolderViewState` as every viewer (spatial reading, S-VIEW-031), so there is one rule and the per-file location is read first.
 - **S-DESK-022** Position writes follow S-VIEW-035, and on the desktop all of
   them go through one writer: a drag, Clean Up, or a dropped file's wanted
   position produces one coherent write, debounced by about 0.35 s, a later
