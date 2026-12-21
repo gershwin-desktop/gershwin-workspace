@@ -417,6 +417,9 @@ t_LookInsideSelection_OBJC_FILES += GWLookInsidePanel.m \
   GWItemCollectionController.m GWInteractionRules.m \
   Support/ItemCollectionStubs.m
 
+# (Q-A-0303) The thumbnail reducer is built in as it is, as for t_ThumbnailOpenQuirks.
+t_ThumbnailQuirksA4_OBJC_FILES += GWThumbnails.m
+
 # (Q-A-0182, Q-A-0211, Q-A-0244, Q-A-0245) The icon, list and column views
 # are built in as they are, with the stand-ins of Support/IconLayoutStubs.m.
 t_QuirkPinsA3_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
