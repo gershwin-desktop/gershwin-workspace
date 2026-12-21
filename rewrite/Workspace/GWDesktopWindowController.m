@@ -123,8 +123,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (void)sendEvent:(NSEvent *)event
 {
-  NSEventType type = [event type];
-  if ((type == NSLeftMouseDown || type == NSRightMouseDown) && ![NSApp isActive]) {
+  if (GWDesktopEventActivates([event type], [NSApp isActive])) {
     [NSApp activateIgnoringOtherApps:YES];
   }
   [super sendEvent:event];

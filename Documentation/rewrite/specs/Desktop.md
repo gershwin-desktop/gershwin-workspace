@@ -70,7 +70,8 @@ Dock and the menu bar.
   application, but only a click does: the desktop also receives the focus
   when a folder window goes away or is replaced, and that must not activate
   the application or take the active window from another one.  Cards: none.
-  Test: missing.
+  Test: Workspace/t_DesktopStart.m (the click rule, GWDesktopEventActivates;
+  the focus half is not unit: needs a live window server).
 - **S-DESK-005** A press on the desktop puts away an open Dock stack
   (S-DOCK-047) and, through the desktop's own background click, clears the
   selection of spatial viewers; it leaves a name being edited alone.  Cards:
@@ -79,10 +80,12 @@ Dock and the menu bar.
 - **S-DESK-006** When the application activates, the desktop window takes
   the global menu and is made the active X window, so the menu server shows
   the menus at start-up; when the menu is cleared the desktop is off the menu
-  bar.  Cards: Q-B-0206.  Test: missing.
+  bar.  Cards: Q-B-0206.
+  Test: not unit (needs a live window server and menu server).
 - **S-DESK-007** The default `no_desktop` (bool, default false) starts
   Workspace with no desktop window and no desktop icons.  The Dock still
-  runs (S-DOCK-001).  Cards: none.  Test: missing.
+  runs (S-DOCK-001).  Cards: none.  Test: not unit (one defaults read in
+  GWAppDelegate startDesktop, which needs NSApp).
 - **S-DESK-008** The desktop is the first thing on the screen at start-up:
   it is shown before the menu is built and before the Dock's last sources are
   known, and no viewer window opens by itself.  Cards: Q-B-0110.  Test:
@@ -117,10 +120,12 @@ Dock and the menu bar.
   resolution change the backend may still convert coordinates with the old
   height; the re-frame is debounced and skipped when the frame already
   matches.  Manual positions that now fall outside the usable area are
-  rescued (S-VIEW-033).  Cards: Q-B-0209, Q-B-0146.  Test: missing.
+  rescued (S-VIEW-033).  Cards: Q-B-0209, Q-B-0146.  Test: not unit (the debounced re-frame
+  needs a window and a window server; t_Geometry covers the conversion).
 - **S-DESK-013** The desktop reserves no strut of its own.  The Dock
   reserves its strut (S-DOCK-004); the menu bar's strut belongs to the menu
-  application.  Cards: Q-B-0198.  Test: missing.
+  application.  Cards: Q-B-0198.  Test: not unit (a negative property of a window; the
+  Dock strut is in t_Geometry, S-PLAT-103).
 
 ### 1.3 Contents
 
@@ -129,8 +134,9 @@ Dock and the menu bar.
   when missing at start-up; if it cannot be created an alert says so and the
   application ends.  The Trash folder in the home folder is created the same
   way.  A file moved away from the folder disappears from the desktop and is
-  never kept as a phantom icon.  Cards: Q-B-0111.  Test: missing
-  (Shell/t_NeedsWTP.m skips: needs a restart fixture).
+  never kept as a phantom icon.  Cards: Q-B-0111.  Test: Workspace/t_DesktopStart.m (the folders are made,
+  GWDesktopEnsureFolders; the alert and the vanishing file are not unit:
+  need NSApp and a watcher).
 - **S-DESK-015** The Desktop shows no Trash icon.  The Trash is the Dock's
   last tile (S-DOCK-013), as in Finder.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_DockController.m` (the Trash is the last tile).
 - **S-DESK-016** The root file system and every mounted volume appear as disk
@@ -185,7 +191,8 @@ Dock and the menu bar.
   position produces one coherent write, debounced by about 0.35 s, a later
   position for a file replacing an earlier one, to the folder's store and the
   per-file attribute (or the per-volume cache).  Cards: Q-B-0079, Q-A-0178.
-  Test: missing (Shell/t_NeedsWTP.m skips: needs a drop-at-point route).
+  Test: not unit (the one writer, scheduleWrite and writePositions, lives in
+  the window controller and needs a window and a folder store).
 - **S-DESK-023** The usable area also decides what is "off screen": a stored
   position under the Dock, under the menu bar or on another monitor is
   rescued onto a reachable place by the single position conversion of

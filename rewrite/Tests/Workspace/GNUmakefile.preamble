@@ -393,3 +393,6 @@ t_BackgroundColor_OBJC_FILES += GWDesktopLayout.m GWDesktopBackground.m \
 t_PreferencesWindow_OBJC_FILES += GWDesktopBackground.m
 t_PrefsLive_OBJC_FILES += GWDesktopBackground.m
 t_PrefsBackground_OBJC_FILES += GWDesktopBackground.m
+
+# (S-DESK-004, S-DESK-014) The start-up rules of the desktop, built in as they are.
+t_DesktopStart_OBJC_FILES += GWDesktopArea.m

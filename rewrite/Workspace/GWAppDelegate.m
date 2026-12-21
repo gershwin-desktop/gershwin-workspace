@@ -6,6 +6,7 @@
 #import "GWAppDelegate.h"
 #import "GWAboutPanel.h"
 #import "GWCommandTable.h"
+#import "GWDesktopArea.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
 #import "GWExtensionsManager.h"
@@ -155,18 +156,12 @@ static void CreateStandardFolders(void)
  * folders cannot be made and the application ends. */
 - (BOOL)startDesktop
 {
-  NSFileManager *files = [NSFileManager defaultManager];
-  NSString *home = NSHomeDirectory();
-  for (NSString *name in @[ @"Desktop", @".Trash" ]) {
-    NSString *path = [home stringByAppendingPathComponent:name];
-    BOOL folder = NO;
-    if (!([files fileExistsAtPath:path isDirectory:&folder] && folder) &&
-        ![files createDirectoryAtPath:path withIntermediateDirectories:YES attributes:nil error:NULL]) {
-      /* Without these folders there is nothing to show (S-DESK-014). */
-      NSRunAlertPanel(@"Workspace", @"The folder %@ cannot be created.", @"Quit", nil, nil, path);
-      [NSApp terminate:nil];
-      return NO;
-    }
+  NSString *failed = GWDesktopEnsureFolders(NSHomeDirectory(), @[ @"Desktop", @".Trash" ]);
+  if (failed != nil) {
+    /* Without these folders there is nothing to show (S-DESK-014). */
+    NSRunAlertPanel(@"Workspace", @"The folder %@ cannot be created.", @"Quit", nil, nil, failed);
+    [NSApp terminate:nil];
+    return NO;
   }
   if (![[NSUserDefaults standardUserDefaults] boolForKey:@"no_desktop"]) {
     _desktop = [[GWDesktopWindowController alloc] init];

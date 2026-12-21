@@ -63,3 +63,25 @@ NSArray *GWDesktopCleanUpOrder(NSArray *disks, NSArray *others, BOOL (^isRoot)(i
   [order addObjectsFromArray:others];
   return order;
 }
+
+BOOL GWDesktopEventActivates(NSEventType type, BOOL applicationActive)
+{
+  return (type == NSLeftMouseDown || type == NSRightMouseDown) && !applicationActive;
+}
+
+NSString *GWDesktopEnsureFolders(NSString *home, NSArray *names)
+{
+  NSFileManager *files = [NSFileManager defaultManager];
+  for (NSString *name in names) {
+    NSString *path = [home stringByAppendingPathComponent:name];
+    BOOL folder = NO;
+    if (!([files fileExistsAtPath:path isDirectory:&folder] && folder) &&
+        ![files createDirectoryAtPath:path
+            withIntermediateDirectories:YES
+                             attributes:nil
+                                  error:NULL]) {
+      return path;
+    }
+  }
+  return nil;
+}
