@@ -17,6 +17,7 @@
 #import "GWSavedSearchCommands.h"
 #import "GWSidebar.h"
 #import "GWViewerEffects.h"
+#import "GWViewerWindowController.h"
 #import "GWVolumePictures.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWPlatform.h>
@@ -821,6 +822,9 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   if (sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(find:))) {
     return YES;
   }
+  if (sel_isEqual(action, @selector(closeViewerWindow:))) {
+    return [self frontmostViewerWindow] != nil;
+  }
   if (sel_isEqual(action, @selector(openSelection:))) {
     return [[_collection selectedItems] count] > 0;
   }
@@ -863,6 +867,23 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 }
 
 #pragma mark - Commands
+
+/* The Desktop itself is never closed; with it key, Close Window closes the
+ * frontmost folder window instead, as in the old application (S-DESK-034). */
+- (NSWindow *)frontmostViewerWindow
+{
+  for (NSWindow *window in [NSApp orderedWindows]) {
+    if ([window isVisible] && [[window delegate] isKindOfClass:[GWViewerWindowController class]]) {
+      return window;
+    }
+  }
+  return nil;
+}
+
+- (void)closeViewerWindow:(id)sender
+{
+  [[self frontmostViewerWindow] performClose:sender];
+}
 
 - (void)openSelection:(id)sender
 {

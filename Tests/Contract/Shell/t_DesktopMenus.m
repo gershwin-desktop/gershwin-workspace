@@ -20,6 +20,24 @@ static BOOL Enabled(WTPClient *c, NSString *path)
   return [[[ShMenuItem(c, path) objectForKey:WTPMenuEnabled] description] boolValue];
 }
 
+/* Visible folder windows; only the one numbered window when it is given. */
+static NSUInteger VisibleViewerCount(WTPClient *c, NSNumber *window)
+{
+  NSArray *all = ShWindows(c);
+  NSUInteger i, count = 0;
+
+  for (i = 0; i < [all count]; i++) {
+    NSDictionary *w = [all objectAtIndex:i];
+
+    if ([[w objectForKey:WTPWindowKind] isEqual:WTPKindViewer] &&
+        [[w objectForKey:WTPWindowVisible] boolValue] &&
+        (window == nil || [[w objectForKey:WTPWindowNumber] isEqual:window])) {
+      count++;
+    }
+  }
+  return count;
+}
+
 /* Titles of the visible windows that are neither the Desktop, the Dock, a
  * viewer nor a panel: the Look Inside window among them. */
 static NSArray *OtherWindowTitles(WTPClient *c)
@@ -106,11 +124,37 @@ int main(void)
   PASS(Enabled(client, @"File > Look Inside"),
        "S-DESK-034 Look Inside is on offer with nothing selected")
   PASS(Enabled(client, @"File > Find"), "S-DESK-034 Find is on offer with nothing selected")
+  /* S-DESK-034: with the Desktop key, Close Window closes the frontmost
+   * folder window, as the old application does; with none open it is
+   * dimmed.  The folder window is moved off the point clicked to make the
+   * Desktop key again. */
+  {
+    NSNumber *vn = [[client.app openFolder:desk newBrowser:NO] objectForKey:WTPKeyWindow];
+    NSUInteger n;
+
+    [client waitUntilIdle:10.0];
+    [client.app setFrame:@"{{20, 20}, {200, 150}}" ofWindow:vn];
+    ShSh([NSString stringWithFormat:@"DISPLAY=%@; export DISPLAY; xdotool mousemove 300 300 click 1",
+                                    ShDisplay()],
+         NULL);
+    [NSThread sleepForTimeInterval:1.0];
+    [client waitUntilIdle:10.0];
+    PASS(Enabled(client, @"File > Close Window"),
+         "S-DESK-034 Close Window is on offer with the Desktop key and a folder window open")
+    [client.app performMenuItem:@"File > Close Window"];
+    [NSThread sleepForTimeInterval:1.0];
+    [client waitUntilIdle:10.0];
+    PASS(VisibleViewerCount(client, vn) == 0, "S-DESK-034 and it closes that folder window")
+    for (n = 0; n < 10 && VisibleViewerCount(client, nil) > 0; n++) {
+      [client.app performMenuItem:@"File > Close Window"];
+      [NSThread sleepForTimeInterval:1.0];
+      [client waitUntilIdle:10.0];
+    }
+    PASS(VisibleViewerCount(client, nil) == 0 && !Enabled(client, @"File > Close Window"),
+         "S-DESK-034 Close Window is dimmed with no folder window open")
+  }
   /* S-LOOK-011: choosing it shows the Desktop folder itself and choosing it
-   * again closes the panel.  S-DESK-034: Close Window has nothing to close
-   * with only the Desktop in front. */
-  PASS(!Enabled(client, @"File > Close Window"),
-       "S-DESK-034 Close Window is dimmed with only the Desktop in front")
+   * again closes the panel. */
   [client.app performMenuItem:@"File > Look Inside"];
   [NSThread sleepForTimeInterval:1.0];
   [client waitUntilIdle:10.0];

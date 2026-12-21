@@ -323,8 +323,9 @@ Dock and the menu bar.
   it), Print, the labels, New Folder and Clean Up are enabled with nothing
   selected, Paste waits for something cut or copied, and the Compress item
   names a single item by its last path component, so the root disk is "/".
-  With only the Desktop in front Close Window is dimmed (measured; it has
-  nothing to close).  A selected disk enables the same File and Edit items
+  With the Desktop key, Close Window closes the frontmost folder window, as
+  the old application does (it offers the item for the System Disk window it
+  opens at start); with no folder window open it is dimmed.  A selected disk enables the same File and Edit items
   a file does: Cut, Copy, Duplicate, Make Alias, Compress, Move to Trash and
   Delete Immediately (measured on the old application); its context menu is
   Open, Open in Terminal, Eject, Get Info, Look Inside, Copy and Git
