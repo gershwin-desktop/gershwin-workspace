@@ -133,8 +133,19 @@ BOOL GWPathsAreAllMountPoints(NSArray *paths, NSArray *entries)
   return [paths count] > 0;
 }
 
+NSArray *GWMountsOfDragSession(NSInteger sequence)
+{
+  static NSInteger heldSequence = -1;
+  static NSArray *held;
+  if (held == nil || sequence != heldSequence) {
+    held = [GWMountEntry currentEntries];
+    heldSequence = sequence;
+  }
+  return held;
+}
+
 NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSUInteger modifiers,
-                                      BOOL destinationIsTrash)
+                                      BOOL destinationIsTrash, NSArray *mounts)
 {
   BOOL folder = NO;
   if ([paths count] == 0 ||
@@ -143,7 +154,6 @@ NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSU
     return NSDragOperationNone;
   }
   BOOL canLeave = YES;
-  NSArray *mounts = [GWMountEntry currentEntries];
   for (NSString *path in paths) {
     if (GWPathIsMountPoint(path, mounts)) {
       return NSDragOperationNone;

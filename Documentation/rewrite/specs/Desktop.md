@@ -302,7 +302,8 @@ Dock and the menu bar.
   a drag that contains only disks is a drag of disks (it can end on the Dock's
   Trash, S-DOCK-040, where it ejects).  The folder drop rule
   (`GWFolderDropOperation`) refuses any drag that holds a mount point, by the
-  mount table.  Cards: Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m` (set S-DESK-039; the Trash eject needs the desktop).
+  mount table, which is read once per drag session (the dragged paths do
+  not change during a drag), not at every update.  Cards: Q-B-0203.  Test: unit `rewrite/Tests/Workspace/t_InteractionRules.m` (set S-DESK-039; the Trash eject needs the desktop).
 - **S-DESK-040** While a drag is over the desktop, the feedback follows the
   pointer without grid snapping; the drop target highlights are those of
   folder windows.  Cards: none.  Test: missing.

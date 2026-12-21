@@ -8,6 +8,7 @@
 #import "GWCommandTable.h"
 #import "GWDesktopWindowController.h"
 #import "GWDockWindowController.h"
+#import <GWPlatform/GWPlatform.h>
 
 static NSDictionary *WTPOK(void)
 {
@@ -588,7 +589,8 @@ static NSUInteger ModifierMask(NSString *list)
   GWItemCollectionController *collection = viewer.collection;
   NSDragOperation operation = [collection operationForPaths:paths
                                             ontoDestination:[destination stringByStandardizingPath]
-                                                  modifiers:ModifierMask(modifiers)];
+                                                  modifiers:ModifierMask(modifiers)
+                                                     mounts:[GWMountEntry currentEntries]];
   if (operation == NSDragOperationNone) {
     return WTPFail(@"the destination refuses the drop");
   }
@@ -942,7 +944,8 @@ static BOOL ContextItemEnabled(NSMenuItem *item, id viewer)
   }
   NSDragOperation operation = [collection operationForPaths:paths
                                             ontoDestination:destination
-                                                  modifiers:0];
+                                                  modifiers:0
+                                                     mounts:[GWMountEntry currentEntries]];
   NSString *wanted = [payload objectForKey:WTPDropOperation];
   if (operation != NSDragOperationNone && wanted != nil) {
     NSDictionary *operations = @{

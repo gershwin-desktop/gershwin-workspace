@@ -668,6 +668,7 @@ static __weak GWItemCollectionController *RenamingCollection;
 - (NSDragOperation)operationForPaths:(NSArray *)paths
                      ontoDestination:(NSString *)destination
                            modifiers:(NSUInteger)modifiers
+                              mounts:(NSArray *)mounts
 {
   if ([self refusesDrops]) {
     return NSDragOperationNone;
@@ -677,7 +678,7 @@ static __weak GWItemCollectionController *RenamingCollection;
   GWTrash *trash = [[[GWOperations sharedOperations] queue] trash];
   BOOL onTrash =
       [[destination stringByStandardizingPath] isEqual:[trash.path stringByStandardizingPath]];
-  return GWFolderDropOperation(paths, destination, modifiers, onTrash);
+  return GWFolderDropOperation(paths, destination, modifiers, onTrash, mounts);
 }
 
 - (BOOL)dropPaths:(NSArray *)paths
@@ -804,7 +805,8 @@ static NSString *DraggedLink(NSPasteboard *board)
   NSArray *paths = [[info draggingPasteboard] propertyListForType:NSFilenamesPboardType];
   return [self operationForPaths:paths
                  ontoDestination:[self destinationAtPoint:point]
-                       modifiers:[[NSApp currentEvent] modifierFlags]];
+                       modifiers:[[NSApp currentEvent] modifierFlags]
+                          mounts:GWMountsOfDragSession([info draggingSequenceNumber])];
 }
 
 - (BOOL)performDrag:(id<NSDraggingInfo>)info atPoint:(NSPoint)point

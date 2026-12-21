@@ -71,10 +71,11 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 - (void)reportRenameRefusal:(NSString *)text;
 
 /* Drops (S-CORE-088): the operation a drop of paths onto destination
- * would run with modifiers held, NSDragOperationNone when refused. */
+ * would run with modifiers held, judging disks by mounts, NSDragOperationNone when refused. */
 - (NSDragOperation)operationForPaths:(NSArray *)paths
                      ontoDestination:(NSString *)destination
-                           modifiers:(NSUInteger)modifiers;
+                           modifiers:(NSUInteger)modifiers
+                              mounts:(NSArray *)mounts;
 /* Carries the drop out; point (document view) is where new icons land,
  * nil for a drop on a folder icon.  NO when refused. */
 - (BOOL)dropPaths:(NSArray *)paths

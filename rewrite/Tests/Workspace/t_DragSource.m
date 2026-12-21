@@ -82,6 +82,10 @@
 {
   return NSMakePoint(50, 50);
 }
+- (NSInteger)draggingSequenceNumber
+{
+  return 1;
+}
 @end
 
 @interface RefusingOwner : DragOwner

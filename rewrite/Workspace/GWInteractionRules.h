@@ -54,12 +54,17 @@ BOOL GWPathIsWritable(NSString *folder);
 /* What a drop of paths onto the folder destination does with the keys of
  * modifiers held (S-CORE-088, S-DOCK-041): None when nothing is dragged,
  * the folder is not writable, is one of the items or inside one, or an
- * item is already there, or an item is a disk (S-DESK-039).  A drop on the Trash
+ * item is already there, or an item is a disk of mounts (S-DESK-039).  A drop on the Trash
  * (destinationIsTrash) moves whatever the keys.  Otherwise Move, unless an item cannot leave (its
  * folder is not writable or is on another volume): then Copy.  Option
  * copies, Command links, Command with Option links with Generic set. */
 NSDragOperation GWFolderDropOperation(NSArray *paths, NSString *destination, NSUInteger modifiers,
-                                      BOOL destinationIsTrash);
+                                      BOOL destinationIsTrash, NSArray *mounts);
+/* The mount table (GWMountEntry) for mounts, read once per drag session:
+ * the dragged paths do not change during a drag, so the many updates of one
+ * drag (sequence is the dragging info's sequence number) share one reading
+ * and the next drag reads anew. */
+NSArray *GWMountsOfDragSession(NSInteger sequence);
 
 /* The drag picture (S-CORE-085): at most this many icons are drawn, and
  * the picture is the union of their rectangles with a clear margin. */

@@ -170,6 +170,11 @@ static void UseMemoryDefaults(void)
 {
   return location;
 }
+- (NSInteger)draggingSequenceNumber
+{
+  static NSInteger next = 1000;
+  return next++;
+}
 @end
 
 static NSString *P(NSString *folder, NSString *name)

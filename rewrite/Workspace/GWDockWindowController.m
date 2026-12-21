@@ -2356,7 +2356,7 @@ static BOOL IsKeepable(NSString *path)
   switch (tile.kind) {
     case GWDockTileTrash: {
       /* Disks are ejected, never recycled; the root cannot be (S-DESK-039). */
-      NSArray *mounts = [GWMountEntry currentEntries];
+      NSArray *mounts = GWMountsOfDragSession([info draggingSequenceNumber]);
       BOOL anyDisk = NO;
       for (NSString *path in paths) {
         anyDisk = anyDisk || GWPathIsMountPoint(path, mounts);
@@ -2374,7 +2374,8 @@ static BOOL IsKeepable(NSString *path)
       return NSDragOperationDelete;
     }
     case GWDockTileFolder:
-      return GWFolderDropOperation(paths, tile.path, [[NSApp currentEvent] modifierFlags], NO);
+      return GWFolderDropOperation(paths, tile.path, [[NSApp currentEvent] modifierFlags], NO,
+                                   GWMountsOfDragSession([info draggingSequenceNumber]));
     case GWDockTileApplication:
       return [self allPaths:paths pass:IsOpenableFile] ? NSDragOperationCopy : NSDragOperationNone;
     default:
@@ -2397,7 +2398,8 @@ static BOOL IsKeepable(NSString *path)
   }
   switch (tile.kind) {
     case GWDockTileTrash:
-      if (GWPathIsMountPoint([paths firstObject], [GWMountEntry currentEntries])) {
+      if (GWPathIsMountPoint([paths firstObject],
+                             GWMountsOfDragSession([info draggingSequenceNumber]))) {
         [_dockOwner dockEjectPaths:paths];
         return YES;
       }

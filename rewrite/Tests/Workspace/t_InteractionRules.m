@@ -133,8 +133,12 @@ int main(void)
                             withIntermediateDirectories:YES
                                              attributes:nil
                                                   error:NULL];
-  PASS(GWFolderDropOperation([NSArray arrayWithObject:@"/"], folder, 0, NO) == NSDragOperationNone,
+  NSArray *first = GWMountsOfDragSession(7);
+  PASS(GWFolderDropOperation([NSArray arrayWithObject:@"/"], folder, 0, NO, first) ==
+           NSDragOperationNone,
        "the root disk is not dropped on a folder");
+  PASS(GWMountsOfDragSession(7) == first, "the updates of one drag share one reading of the table");
+  PASS(GWMountsOfDragSession(8) != first, "the next drag reads the table anew");
   [[NSFileManager defaultManager] removeItemAtPath:folder error:NULL];
   END_SET("S-DESK-039 disks are not dropped")
 

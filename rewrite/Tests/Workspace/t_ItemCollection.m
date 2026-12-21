@@ -322,45 +322,55 @@ int main(void)
   }
   NSString *file = [src stringByAppendingPathComponent:@"f.txt"];
   [@"x" writeToFile:file atomically:NO encoding:NSUTF8StringEncoding error:NULL];
-  NSDragOperation op = [collection operationForPaths:@[ file ] ontoDestination:dest modifiers:0];
+  NSDragOperation op = [collection operationForPaths:@[ file ]
+                                     ontoDestination:dest
+                                           modifiers:0
+                                              mounts:@[]];
   PASS(op == NSDragOperationMove, "no key: the items are moved");
   PASS([collection operationForPaths:@[ file ]
                      ontoDestination:dest
-                           modifiers:NSAlternateKeyMask] == NSDragOperationCopy,
+                           modifiers:NSAlternateKeyMask
+                              mounts:@[]] == NSDragOperationCopy,
        "Option copies");
   PASS([collection operationForPaths:@[ file ]
                      ontoDestination:dest
-                           modifiers:NSCommandKeyMask] == NSDragOperationLink,
+                           modifiers:NSCommandKeyMask
+                              mounts:@[]] == NSDragOperationLink,
        "Command makes an alias");
   op = [collection operationForPaths:@[ file ]
                      ontoDestination:dest
-                           modifiers:NSCommandKeyMask | NSAlternateKeyMask];
+                           modifiers:NSCommandKeyMask | NSAlternateKeyMask
+                              mounts:@[]];
   PASS((op & NSDragOperationLink) != 0, "Command with Option makes an alias too");
-  PASS([collection operationForPaths:@[] ontoDestination:dest modifiers:0] == NSDragOperationNone,
+  PASS([collection operationForPaths:@[] ontoDestination:dest modifiers:0
+                              mounts:@[]] == NSDragOperationNone,
        "nothing dragged is refused");
-  PASS([collection operationForPaths:@[ src ] ontoDestination:src modifiers:0] ==
-           NSDragOperationNone,
+  PASS([collection operationForPaths:@[ src ] ontoDestination:src modifiers:0
+                              mounts:@[]] == NSDragOperationNone,
        "a folder into itself is refused");
   PASS([collection operationForPaths:@[ src ]
                      ontoDestination:[src stringByAppendingPathComponent:@"inner"]
-                           modifiers:0] == NSDragOperationNone,
+                           modifiers:0
+                              mounts:@[]] == NSDragOperationNone,
        "a folder into its own descendant is refused");
-  PASS([collection operationForPaths:@[ file ] ontoDestination:src modifiers:0] ==
-           NSDragOperationNone,
+  PASS([collection operationForPaths:@[ file ] ontoDestination:src modifiers:0
+                              mounts:@[]] == NSDragOperationNone,
        "items into the folder they are in are refused");
   PASS([collection operationForPaths:@[ file ]
                      ontoDestination:[root stringByAppendingPathComponent:@"missing"]
-                           modifiers:0] == NSDragOperationNone,
+                           modifiers:0
+                              mounts:@[]] == NSDragOperationNone,
        "a destination that is no folder is refused");
   /* The source folder is read-only: the items cannot leave, so no key means copy. */
   chmod([src fileSystemRepresentation], 0555);
   if (access([src fileSystemRepresentation], W_OK) != 0) {
-    PASS([collection operationForPaths:@[ file ] ontoDestination:dest modifiers:0] ==
-             NSDragOperationCopy,
+    PASS([collection operationForPaths:@[ file ] ontoDestination:dest modifiers:0
+                                mounts:@[]] == NSDragOperationCopy,
          "items that cannot leave their folder are copied");
     PASS([collection operationForPaths:@[ file ]
                        ontoDestination:dest
-                             modifiers:NSCommandKeyMask] == NSDragOperationLink,
+                             modifiers:NSCommandKeyMask
+                                mounts:@[]] == NSDragOperationLink,
          "and Command still links");
   }
   chmod([src fileSystemRepresentation], 0755);
