@@ -29,9 +29,9 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
 /* The picture that needs no decoration: what the system gives the type. */
 static NSImage *TypeIconForItem(GWItem *item, CGFloat size)
 {
-  static NSMutableDictionary *cache;
+  static NSCache *cache;
   if (cache == nil) {
-    cache = [NSMutableDictionary dictionary];
+    cache = GWThemedIconCache(1024);
   }
   NSString *token = GWIconCacheToken(item.path, item.kind == GWItemKindFolder);
   NSString *key = [NSString stringWithFormat:@"%d:%@:%d", (int)item.kind, token, (int)size];
@@ -99,8 +99,7 @@ NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
    * again. */
   static NSCache *marked;
   if (marked == nil) {
-    marked = [[NSCache alloc] init];
-    [marked setCountLimit:1024]; /* bounded: a long session visits many folders */
+    marked = GWThemedIconCache(1024);
   }
   NSString *key =
       [NSString stringWithFormat:@"%@:%d:%d:%d", item.path, (int)item.label, (int)size, preview];

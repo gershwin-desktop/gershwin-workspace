@@ -9,7 +9,34 @@
  * which the cache forgets the item and every window draws again. */
 
 #import <AppKit/AppKit.h>
+#import <GNUstepGUI/GSTheme.h>
 #import <GWCore/GWCore.h>
+
+/* Draws every window's contents again. */
+static inline void GWRedrawAllWindows(void)
+{
+  for (NSWindow *window in [NSApp windows]) {
+    [[window contentView] setNeedsDisplay:YES];
+  }
+}
+
+/* A cache of pictures held for at most limit entries (the pictures are large, and a long session
+ * visits many folders, so an unbounded cache only grows), emptied when a theme is activated
+ * because its pictures come from the old theme.  The windows are drawn again to show the new
+ * ones (Q-A-0285, Q-A-0287). */
+static inline NSCache *GWThemedIconCache(NSUInteger limit)
+{
+  NSCache *cache = [[NSCache alloc] init];
+  [cache setCountLimit:limit];
+  [[NSNotificationCenter defaultCenter] addObserverForName:GSThemeDidActivateNotification
+                                                    object:nil
+                                                     queue:nil
+                                                usingBlock:^(NSNotification *note) {
+                                                  [cache removeAllObjects];
+                                                  GWRedrawAllWindows();
+                                                }];
+  return cache;
+}
 
 /* The pasteboard type of an icon family. */
 extern NSString *const GWIconFamilyPboardType;

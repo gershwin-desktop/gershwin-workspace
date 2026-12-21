@@ -10,20 +10,20 @@
 NSString *const GWIconFamilyPboardType = @"com.apple.icns";
 
 /* Pictures at the sizes drawn, by path and size; dropped on any change. */
-static NSMutableDictionary *Sized(void)
+static NSCache *Sized(void)
 {
-  static NSMutableDictionary *sized;
+  static NSCache *sized;
   if (sized == nil) {
-    sized = [NSMutableDictionary dictionary];
+    sized = GWThemedIconCache(1024);
   }
   return sized;
 }
 
-static NSMutableDictionary *Cache(void)
+static NSCache *Cache(void)
 {
-  static NSMutableDictionary *cache;
+  static NSCache *cache;
   if (cache == nil) {
-    cache = [NSMutableDictionary dictionary];
+    cache = GWThemedIconCache(1024);
     /* A change anywhere is drawn anew everywhere (S-INSP-303). */
     [[NSNotificationCenter defaultCenter] addObserverForName:GWCustomIconDidChangeNotification
                                                       object:nil
@@ -31,9 +31,7 @@ static NSMutableDictionary *Cache(void)
                                                   usingBlock:^(NSNotification *note) {
                                                     [cache removeObjectForKey:[note object]];
                                                     [Sized() removeAllObjects];
-                                                    for (NSWindow *window in [NSApp windows]) {
-                                                      [[window contentView] setNeedsDisplay:YES];
-                                                    }
+                                                    GWRedrawAllWindows();
                                                   }];
   }
   return cache;
@@ -42,7 +40,7 @@ static NSMutableDictionary *Cache(void)
 /* The family's picture, or NSNull when it has none that can be read. */
 static id PictureAtPath(NSString *path)
 {
-  NSMutableDictionary *cache = Cache();
+  NSCache *cache = Cache();
   id picture = [cache objectForKey:path];
   if (picture == nil) {
     NSData *png = GWLargestPNGInIconFamily([GWCustomIcon iconFamilyAtPath:path]);
