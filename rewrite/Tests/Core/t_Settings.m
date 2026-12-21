@@ -37,6 +37,8 @@
   NSMutableDictionary *_store;
 }
 @property (nonatomic, readonly) NSMutableDictionary *store;
+/* How often the extension mode was read from the store. */
+@property (nonatomic) NSUInteger modeReads;
 @end
 
 @implementation MemoryDefaults
@@ -49,11 +51,17 @@
 }
 - (id)objectForKey:(NSString *)key
 {
+  if ([key isEqualToString:@"GSFilenameExtensionDisplayMode"]) {
+    self.modeReads++;
+  }
   return [self.store objectForKey:key];
 }
+/* As the real defaults announce a change, once synchronized. */
 - (void)setObject:(id)value forKey:(NSString *)key
 {
   [self.store setObject:value forKey:key];
+  [[NSNotificationCenter defaultCenter] postNotificationName:NSUserDefaultsDidChangeNotification
+                                                      object:self];
 }
 - (BOOL)boolForKey:(NSString *)key
 {
@@ -100,7 +108,7 @@ int main(void)
          "an unknown extension mode reads as 1")
     [defaults setObject:@2 forKey:@"GSFilenameExtensionDisplayMode"];
     PASS(settings.extensionDisplayMode == GWExtensionsHideAll,
-         "the mode is read on each use, not cached")
+         "a changed mode is seen after the defaults announced the change")
     [defaults setObject:@0.01 forKey:@"SpringLoadedFoldersDelay"];
     PASS(settings.springLoadingDelay == 0.1, "a short spring delay is clamped up")
     [defaults setObject:@9 forKey:@"SpringLoadedFoldersDelay"];
@@ -123,6 +131,27 @@ int main(void)
              [[defaults objectForKey:@"SpringLoadedFoldersDelay"] doubleValue] == 9,
          "corrections are not written back")
     END_SET("values and corrections")
+
+    START_SET("S-CORE-106 the extension mode is kept until the defaults change")
+    MemoryDefaults *counted = [[MemoryDefaults alloc] init];
+    GWSettings *kept = [[GWSettings alloc] initWithDefaults:counted];
+    [counted setObject:@0 forKey:@"GSFilenameExtensionDisplayMode"];
+    for (int i = 0; i < 100; i++) {
+      (void)kept.extensionDisplayMode;
+    }
+    PASS(counted.modeReads == 1, "a hundred asks read the defaults once")
+    PASS(kept.extensionDisplayMode == GWExtensionsShowAll, "and give the stored mode")
+    [counted setObject:@2 forKey:@"GSFilenameExtensionDisplayMode"];
+    PASS(kept.extensionDisplayMode == GWExtensionsHideAll, "a change of the defaults is seen")
+    PASS(counted.modeReads == 2, "with one more read")
+    [counted.store setObject:@1 forKey:@"GSFilenameExtensionDisplayMode"];
+    PASS(kept.extensionDisplayMode == GWExtensionsHideAll,
+         "a store changed without any announcement is not looked at again")
+    [[NSNotificationCenter defaultCenter] postNotificationName:NSUserDefaultsDidChangeNotification
+                                                        object:counted];
+    PASS(kept.extensionDisplayMode == GWExtensionsHidePackagesAndFlagged,
+         "an announcement from the defaults, such as a synchronize, drops it")
+    END_SET("S-CORE-106 the extension mode is kept until the defaults change")
 
     START_SET("writes and notices")
     NoticeRecorder *recorder = [[NoticeRecorder alloc] init];

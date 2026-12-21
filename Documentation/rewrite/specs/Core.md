@@ -824,7 +824,11 @@ or the `defaults` tool.
 Cards: Q-C-0237.  Test: unit `rewrite/Tests/Workspace/t_PrefsLive.m`.
 
 **S-CORE-106** The extension display mode (`GSFilenameExtensionDisplayMode`) is
-read on each use, not cached.  A change makes every shown name relabel, once.
+read once and kept, because every name a view lays out or draws asks for it;
+the kept value is dropped when the defaults announce a change
+(`NSUserDefaultsDidChangeNotification`), when a setting is written through
+`GWSettings`, and when another process's notice is applied.  A change makes
+every shown name relabel, once.
 Cards: Q-A-0275, Q-C-0237.  Test: unit `rewrite/Tests/Core/t_Settings.m`.
 
 **S-CORE-107** Invalid values are corrected on read, not written back: an unknown

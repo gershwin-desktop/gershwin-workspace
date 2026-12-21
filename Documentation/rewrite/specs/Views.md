@@ -1415,6 +1415,31 @@ schedule file.
   viewer, Open With, the Dock stack, Look Inside, the desktop background and
   the request services), and `rewrite/Tests/Workspace/t_Launcher.m` shows the
   application is given the copy.
+- **S-VIEW-370** One layout per resize step.  The icon view lays out once for
+  a step of a live resize, however many parts of the window report the new
+  size: asking it to tile for the size it already has, with no option, item
+  or stored place changed since, does nothing, and a change of the visible
+  size alone keeps what does not depend on the size: the requests for the
+  items' decorations, the stored places and the measured name plates.  Every
+  other change of an input (icon or text size, spacing, the info line, label
+  position, cell shape, grid or arrangement, the items, the stored places, the
+  extension display mode) still lays out in full, and an explicit reload
+  always does.  Cards: none (performance; profile of the 10 000 item folder,
+  `Documentation/rewrite/perf.md`).  Test: unit
+  `rewrite/Tests/Workspace/t_IconLayoutScale.m` (counts of layouts and of
+  plates measured).
+- **S-VIEW-371** Drawing and hit tests touch only the items near them.  The
+  icon view keeps the icon, plate and whole rectangle of every item, built
+  when it lays out and rebuilt when icon size, text size, plate width, label
+  position, cell shape, the info line, the extension display mode or the items
+  change, and an index of the items by the top of their rectangle.  A redraw
+  of a dirty rect, the item under a point and the items in a rect look only at
+  the items whose rows the rect or point can reach, so their cost does not
+  grow with the size of the folder; freely placed icons are found as well as
+  grid ones, and the result is what a walk over every item would give (the
+  last item in order is on top).  Cards: none (performance).  Test: unit
+  `rewrite/Tests/Workspace/t_IconLayoutScale.m` (counts of rectangles
+  examined, and the same answers as the plain walk).
 
 Design-away notes (area 4).
 

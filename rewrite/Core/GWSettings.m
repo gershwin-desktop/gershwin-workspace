@@ -35,6 +35,10 @@ static const NSTimeInterval SpringDelayMaximum = 2.0;
 
 @implementation GWSettings {
   NSUserDefaults *_defaults;
+  /* The extension display mode is asked for on every name a view lays out or
+   * draws, and reading a default is dear, so it is kept until the defaults
+   * change (S-CORE-106).  -1: not read yet. */
+  NSInteger _extensionMode;
 }
 
 + (instancetype)sharedSettings
@@ -51,8 +55,25 @@ static const NSTimeInterval SpringDelayMaximum = 2.0;
   self = [super init];
   if (self != nil) {
     _defaults = defaults;
+    _extensionMode = -1;
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(defaultsDidChange:)
+                                                 name:NSUserDefaultsDidChangeNotification
+                                               object:defaults];
   }
   return self;
+}
+
+- (void)dealloc
+{
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+/* Any change of the defaults, this process's or a synchronized one from another, drops what
+ * was kept. */
+- (void)defaultsDidChange:(NSNotification *)note
+{
+  _extensionMode = -1;
 }
 
 #pragma mark - Typed reads and the one write path
@@ -65,6 +86,7 @@ static const NSTimeInterval SpringDelayMaximum = 2.0;
   for (NSString *key in values) {
     [_defaults setObject:[values objectForKey:key] forKey:key];
   }
+  _extensionMode = -1;
   [self announceGroup:group key:[values count] == 1 ? [[values allKeys] firstObject] : nil];
 }
 
@@ -108,6 +130,7 @@ static NSString *const MountNamesNotice = @"GSReservedMountNamesDidChangeNotific
   if ([[info objectForKey:GWSettingsSenderKey] intValue] == getpid()) {
     return;
   }
+  _extensionMode = -1;
   if ([[notice name] isEqualToString:MountNamesNotice]) {
     /* The other tool already wrote the names; they carry no payload, so
      * re-read the file and tell the views as for a user change. */
@@ -163,12 +186,16 @@ static NSString *const MountNamesNotice = @"GSReservedMountNamesDidChangeNotific
 
 - (GWExtensionDisplayMode)extensionDisplayMode
 {
+  if (_extensionMode >= 0) {
+    return (GWExtensionDisplayMode)_extensionMode;
+  }
   id stored = [_defaults objectForKey:ExtensionModeKey];
   NSInteger value =
       [stored respondsToSelector:@selector(integerValue)] ? [stored integerValue] : -1;
   if (value < GWExtensionsShowAll || value > GWExtensionsHideAll) {
-    return GWExtensionsHidePackagesAndFlagged;
+    value = GWExtensionsHidePackagesAndFlagged;
   }
+  _extensionMode = value;
   return (GWExtensionDisplayMode)value;
 }
 

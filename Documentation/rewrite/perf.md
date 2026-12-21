@@ -322,3 +322,59 @@ Notes:
 - One `live_resize` run of the new app took 5.1 s (cpu 4.9 s); the other
   four took 1.1 to 1.4 s.  Not reproduced yet.
 - The new app uses about half the memory in every scenario after the open.
+
+## 2026-12-21 - icon view of a big folder: one layout per step, cached rectangles
+
+Profile (perf, dwarf call graphs, 10 000 items, icon view): a live resize cost
+about 4.5 s of cpu for 111 steps (old app 240 ms) because each step laid the
+view out twice in full; `GWItem displayName` read the defaults on every call
+(20 to 35 % of layout and drawing); `drawRect:` and `itemAtPoint:` computed the
+rectangle of all 10 000 items to find the 40 that matter.
+
+Changes (S-VIEW-370, S-VIEW-371, S-CORE-106):
+
+1. `tileForVisibleSize:` does nothing when the size and every input of the
+   layout are unchanged, so the second call of a step (and the holder's
+   notice) cost nothing; a new size alone keeps the decoration requests, the
+   stored places and the measured plates.
+2. `GWSettings extensionDisplayMode` is read once and kept until the defaults
+   announce a change or a setting is written.
+3. The icon view keeps the icon, plate and whole rectangle of every item and an
+   index by the top of the rectangle; `drawRect:`, `itemAtPoint:` and
+   `itemsInRect:` binary search it.  The lookup of a place by identity is made
+   only when a single item asks.
+4. The width-only path of (1).
+
+In-process, 10 000 items, cpu time of the main thread (a throwaway test tool
+that called `tileForVisibleSize:` twice per step for 111 steps, 300
+`itemsInRect:` and 1000 `itemAtPoint:` calls, with the code of HEAD and with
+this change):
+
+| | before | after |
+|---|---:|---:|
+| first layout (open) | 122 to 147 ms | 74 to 87 ms |
+| 111 resize steps | 20 500 to 21 350 ms | 353 ms |
+| 300 rect queries (what a redraw asks) | 2 624 to 3 431 ms | 1 to 2 ms |
+| 1000 hit tests | 8 906 to 9 513 ms | 0 to 1 ms |
+
+`Tools/ab/run perf --app new --runs 5`, median of 5, scale 1.0:
+
+| scenario | before wall ms | before cpu ms | after wall ms | after cpu ms |
+|---|---:|---:|---:|---:|
+| open_10k | 699 | 520 | 489 | 350 |
+| live_resize | 1124 | 20 | 1125 | 20 |
+| scroll_10k | 1683 | 1380 | 1580 | 740 |
+| select_all_10k | 535 | 240 | 535 | 240 |
+| close_10k | 372 | 20 | 363 | 20 |
+
+Notes:
+
+- `live_resize` in the harness shows 20 ms of cpu both before and after, so
+  its xdotool steps do not make the viewer lay the 10k folder out again (the
+  old app's 240 ms in the table above was measured the same way).  The
+  in-process figures are the evidence for the resize fix; making the harness
+  drive a real window resize is still open.
+- `scroll_10k` cpu fell by about 46 %; the remaining 740 ms is mostly drawing
+  the icons and plates of the visible items and the decoration queue.
+- Remaining cost of a width change (about 3 ms per step in-process) is the
+  grid placing 10 000 `NSValue`s (`GWIconGrid placesForStoredPlaces:`).

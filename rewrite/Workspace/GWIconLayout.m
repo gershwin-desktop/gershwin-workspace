@@ -11,6 +11,7 @@
 #import "GWItemCollectionController.h"
 #import "GWLabelDot.h"
 #import "GWThumbnails.h"
+#import <GWCore/GWSettings.h>
 
 static const CGFloat Margin = 8;
 static const CGFloat IconTop = 4;
@@ -170,10 +171,74 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 @implementation GWPlate
 @end
 
+/* What the placed geometry of the shown items was made from.  A layout holds
+ * the rectangles of all its items so a redraw or a hit test touches only the few
+ * near the point, not every item of a big folder (S-VIEW-371). */
+typedef struct {
+  const void *items;
+  const void *stored;
+  CGFloat iconSize, textSize, spacing, plateWidth;
+  NSInteger mode;
+  BOOL labelOnRight, wideCells, showInfo, snap, arranged;
+} GWLayoutInputs;
+
+/* Everything a reload reads except the visible size. */
+static BOOL SameInputs(const GWLayoutInputs *a, const GWLayoutInputs *b)
+{
+  return a->items == b->items && a->stored == b->stored && a->iconSize == b->iconSize &&
+         a->textSize == b->textSize && a->spacing == b->spacing && a->plateWidth == b->plateWidth &&
+         a->mode == b->mode && a->labelOnRight == b->labelOnRight && a->wideCells == b->wideCells &&
+         a->showInfo == b->showInfo && a->snap == b->snap && a->arranged == b->arranged;
+}
+
+/* What the rectangles depend on; places only change in a reload, which
+ * always rebuilds them. */
+static BOOL SameGeometryInputs(const GWLayoutInputs *a, const GWLayoutInputs *b)
+{
+  return a->items == b->items && a->iconSize == b->iconSize && a->textSize == b->textSize &&
+         a->plateWidth == b->plateWidth && a->mode == b->mode &&
+         a->labelOnRight == b->labelOnRight && a->wideCells == b->wideCells &&
+         a->showInfo == b->showInfo;
+}
+
+/* What the size of a name plate depends on. */
+static BOOL SameLabelInputs(const GWLayoutInputs *a, const GWLayoutInputs *b)
+{
+  return a->items == b->items && a->textSize == b->textSize && a->plateWidth == b->plateWidth &&
+         a->mode == b->mode && a->showInfo == b->showInfo;
+}
+
+typedef struct {
+  NSRect icon, label, whole;
+} GWItemGeometry;
+
+/* How an item must meet what is asked for: its icon or plate holds the point, its icon or
+ * plate meets the rect, or the whole of both meets the rect. */
+typedef NS_ENUM(NSInteger, GWMeeting) { GWMeetingPoint, GWMeetingParts, GWMeetingWhole };
+
+/* An item's index, by the top of its rectangle. */
+typedef struct {
+  CGFloat top;
+  NSUInteger index;
+} GWRowEntry;
+
+static int CompareRows(const void *a, const void *b)
+{
+  CGFloat x = ((const GWRowEntry *)a)->top, y = ((const GWRowEntry *)b)->top;
+  return x < y ? -1 : (x > y ? 1 : 0);
+}
+
+static int CompareIndexes(const void *a, const void *b)
+{
+  NSUInteger x = *(const NSUInteger *)a, y = *(const NSUInteger *)b;
+  return x < y ? -1 : (x > y ? 1 : 0);
+}
+
 @implementation GWIconLayout {
   GWIconGrid *_grid;
   NSArray *_items;
-  NSMutableDictionary *_places; /* identity -> NSValue, as shown */
+  NSArray *_placeValues; /* NSValue per item of _items, as shown */
+  NSDictionary *_places; /* identity -> NSValue, made when first asked for */
   /* Shown name -> GWPlate, measured once (S-VIEW-026): measuring text is
    * the dearest part of laying out a big folder, and every hit test and
    * redraw asks for the plate again. */
@@ -188,6 +253,29 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   NSMutableDictionary *_expected; /* name -> NSValue */
   NSMutableSet *_promoted;        /* names whose stored place came from _expected */
   NSSize _visible;
+  /* The inputs of the last reload, so a resize that changed only the visible size
+   * keeps what it need not redo (S-VIEW-370). */
+  GWLayoutInputs _reloaded;
+  BOOL _hasReloaded;
+  /* The inputs name arrays by address, so these keep them alive: a freed array's address
+   * may be taken by a different one. */
+  NSArray *_reloadedItems, *_geometryItems, *_labelItems;
+  NSDictionary *_reloadedStored;
+  /* Per item, in the order of _items (S-VIEW-371). */
+  GWItemGeometry *_geometry;
+  NSSize *_labelSizes;
+  GWRowEntry *_rows;
+  NSUInteger _rowCount;
+  NSUInteger _geometryCount;
+  CGFloat _tallest;
+  GWLayoutInputs _geometryInputs;
+  GWLayoutInputs _labelInputs;
+  BOOL _hasGeometry;
+  BOOL _hasLabels;
+  /* Counted for the tests: relayouts, plates measured, rectangles examined. */
+  NSUInteger _reloadCount;
+  NSUInteger _measureCount;
+  NSUInteger _testCount;
   NSRect _band;
   NSPoint _pressPoint;
   BOOL _pressOnItem;
@@ -213,7 +301,6 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     _gridSpacing = 54;
     _showsIconPreview = YES;
     _storedPlaces = @{};
-    _places = [NSMutableDictionary dictionary];
     _plates = [NSMutableDictionary dictionary];
     _imageSizes = [NSMutableDictionary dictionary];
     _expected = [NSMutableDictionary dictionary];
@@ -234,6 +321,9 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 {
   [[GWDecorationQueue sharedQueue] cancelClient:self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
+  free(_geometry);
+  free(_labelSizes);
+  free(_rows);
 }
 
 /* The scroll view does not always pass a resize on to its document view,
@@ -420,10 +510,37 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 
 #pragma mark - Layout
 
+/* The inputs as they stand for the given items: the collection's for deciding whether a
+ * reload is due, the shown ones for the rectangles. */
+- (GWLayoutInputs)currentInputsForItems:(NSArray *)items
+{
+  GWLayoutInputs now = { .items = (__bridge const void *)items,
+                         .stored = (__bridge const void *)_storedPlaces,
+                         .iconSize = _iconSize,
+                         .textSize = _textSize,
+                         .spacing = _gridSpacing,
+                         .plateWidth = [self plateWidth],
+                         .mode = (NSInteger)[[GWSettings sharedSettings] extensionDisplayMode],
+                         .labelOnRight = _labelOnRight,
+                         .wideCells = _wideCells,
+                         .showInfo = _showItemInfo,
+                         .snap = _snapToGrid,
+                         .arranged = _arranged };
+  return now;
+}
+
+/* A resize step lays out once: the same size with nothing else changed is
+ * left as it is, and a new size alone keeps the decoration requests and the
+ * measured plates (S-VIEW-370). */
 - (void)tileForVisibleSize:(NSSize)size
 {
+  GWLayoutInputs now = [self currentInputsForItems:_collection.items];
+  BOOL unchanged = _hasReloaded && SameInputs(&now, &_reloaded) && [_expected count] == 0;
+  if (unchanged && NSEqualSizes(size, _visible)) {
+    return;
+  }
   _visible = size;
-  [self reloadItems];
+  [self reloadKeepingRequests:unchanged];
 }
 
 - (void)expectNames:(NSArray *)names atPoint:(NSPoint)point
@@ -447,43 +564,62 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 
 - (void)reloadItems
 {
+  [self reloadKeepingRequests:NO];
+}
+
+- (void)reloadKeepingRequests:(BOOL)keep
+{
+  _reloadCount++;
   _items = [_collection.items copy] ?: @[];
-  /* Requests from before the reload are stale; the folder follows in bulk (S-CORE-027). */
-  [[GWDecorationQueue sharedQueue] cancelClient:self];
-  for (GWItem *item in _items) {
-    [[GWDecorationQueue sharedQueue] requestItem:item forClient:self urgent:NO];
-  }
-  [self updateGrid];
-  NSMutableDictionary *stored = [_storedPlaces mutableCopy];
-  /* A place that was only expected for a name ends with the item that took it, so a file
-   * made later under that name is placed fresh (Q-A-0182); folder places stay. */
-  NSMutableSet *gone = [_promoted mutableCopy];
-  for (GWItem *item in _items) {
-    [gone removeObject:item.name];
-  }
-  [stored removeObjectsForKeys:[gone allObjects]];
-  [_promoted minusSet:gone];
-  for (GWItem *item in _items) {
-    NSValue *expected = [_expected objectForKey:item.name];
-    if (expected != nil) {
-      [stored setObject:expected forKey:item.name];
-      [_expected removeObjectForKey:item.name];
-      [_promoted addObject:item.name];
+  if (!keep) {
+    /* Requests from before the reload are stale; the folder follows in bulk (S-CORE-027). */
+    [[GWDecorationQueue sharedQueue] cancelClient:self];
+    for (GWItem *item in _items) {
+      [[GWDecorationQueue sharedQueue] requestItem:item forClient:self urgent:NO];
     }
   }
-  _storedPlaces = [stored copy];
+  [self updateGrid];
+  if (!keep) {
+    NSMutableDictionary *stored = [_storedPlaces mutableCopy];
+    /* A place that was only expected for a name ends with the item that took it, so a file
+     * made later under that name is placed fresh (Q-A-0182); folder places stay. */
+    NSMutableSet *gone = [_promoted mutableCopy];
+    for (GWItem *item in _items) {
+      [gone removeObject:item.name];
+    }
+    [stored removeObjectsForKeys:[gone allObjects]];
+    [_promoted minusSet:gone];
+    for (GWItem *item in _items) {
+      NSValue *expected = [_expected objectForKey:item.name];
+      if (expected != nil) {
+        [stored setObject:expected forKey:item.name];
+        [_expected removeObjectForKey:item.name];
+        [_promoted addObject:item.name];
+      }
+    }
+    _storedPlaces = [stored copy];
+  }
   NSMutableArray *wanted = [NSMutableArray arrayWithCapacity:[_items count]];
+  BOOL anyStored = [_storedPlaces count] > 0;
   for (GWItem *item in _items) {
-    NSValue *stored = [_storedPlaces objectForKey:item.name];
+    NSValue *stored = anyStored ? [_storedPlaces objectForKey:item.name] : nil;
     [wanted addObject:(stored != nil ? [self usablePlaceForStored:stored] : nil) ?: [NSNull null]];
   }
   NSArray *places = [_grid placesForStoredPlaces:wanted];
-  [_places removeAllObjects];
+  /* The lookup by identity is made only when something asks for one item's place: a resize
+   * step needs the places in order alone. */
+  _placeValues = places;
+  _places = nil;
+  /* The rectangles follow the places; the plates are measured again only when what they
+   * depend on changed. */
+  _hasGeometry = NO;
+  [self refreshGeometry];
   NSSize content = NSMakeSize(_visible.width, _visible.height);
-  for (NSUInteger i = 0; i < [_items count]; i++) {
-    GWItem *item = [_items objectAtIndex:i];
-    [_places setObject:[places objectAtIndex:i] forKey:item.identity];
-    NSRect whole = [self rectOfPart:GWItemPartWhole forItem:item];
+  for (NSUInteger i = 0; i < _geometryCount; i++) {
+    NSRect whole = _geometry[i].whole;
+    if (NSEqualRects(whole, NSZeroRect)) {
+      continue;
+    }
     content.width = MAX(content.width, NSMaxX(whole) + Margin);
     content.height = MAX(content.height, NSMaxY(whole) + Margin);
   }
@@ -491,7 +627,143 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
    * (S-VIEW-342): only icons placed by hand widen it. */
   [self setFrameSize:NSMakeSize(GWDocumentExtent(content.width, _visible.width),
                                 GWDocumentExtent(content.height, _visible.height))];
+  _reloaded = [self currentInputsForItems:_collection.items];
+  _reloadedItems = _collection.items;
+  _reloadedStored = _storedPlaces;
+  _hasReloaded = YES;
   [self setNeedsDisplay:YES];
+}
+
+#pragma mark - Geometry
+
+/* Where an item is shown, nil when it is not one of the shown items. */
+- (NSValue *)placeOfItem:(GWItem *)item
+{
+  if (_places == nil) {
+    NSMutableDictionary *byIdentity = [NSMutableDictionary dictionaryWithCapacity:[_items count]];
+    for (NSUInteger i = 0; i < [_items count] && i < [_placeValues count]; i++) {
+      [byIdentity setObject:[_placeValues objectAtIndex:i]
+                     forKey:[[_items objectAtIndex:i] identity]];
+    }
+    _places = byIdentity;
+  }
+  return [_places objectForKey:item.identity];
+}
+
+/* The size of an item's name plate with its info line. */
+- (NSSize)labelSizeForItem:(GWItem *)item
+{
+  _measureCount++;
+  GWPlate *plate = [self plateFor:item];
+  CGFloat width = ceil(plate->_width) + 2 * GWPlateTitleMargin;
+  CGFloat height = [plate->_lines count] * [self lineHeight] +
+                   ([self infoLineFor:item] != nil ? [self lineHeight] : 0);
+  return NSMakeSize(width, height);
+}
+
+/* The icon and the plate of an item at a place; the one rule for the cache and for a single
+ * item. */
+- (void)getIcon:(NSRect *)icon label:(NSRect *)label forCenter:(NSPoint)c labelSize:(NSSize)size
+{
+  *icon = NSMakeRect(c.x - _iconSize / 2, c.y - _iconSize / 2, _iconSize, _iconSize);
+  *label =
+      _labelOnRight
+          ? NSMakeRect(NSMaxX(*icon) + 4, c.y - size.height / 2, size.width, size.height)
+          : NSMakeRect(c.x - size.width / 2, NSMaxY(*icon) + (_wideCells ? WidePlateGap : PlateGap),
+                       size.width, size.height);
+}
+
+/* Brings the rectangles of all items up to date with what they depend on. */
+- (void)refreshGeometry
+{
+  GWLayoutInputs now = [self currentInputsForItems:_items];
+  if (_hasGeometry && SameGeometryInputs(&now, &_geometryInputs)) {
+    return;
+  }
+  NSUInteger count = [_items count];
+  if (!_hasLabels || !SameLabelInputs(&now, &_labelInputs) || _geometryCount != count) {
+    free(_labelSizes);
+    _labelSizes = calloc(count + 1, sizeof(NSSize));
+    for (NSUInteger i = 0; i < count; i++) {
+      _labelSizes[i] = [self labelSizeForItem:[_items objectAtIndex:i]];
+    }
+    _labelInputs = now;
+    _labelItems = _items;
+    _hasLabels = YES;
+  }
+  free(_geometry);
+  free(_rows);
+  _geometry = calloc(count + 1, sizeof(GWItemGeometry));
+  _rows = calloc(count + 1, sizeof(GWRowEntry));
+  _geometryCount = count;
+  _rowCount = 0;
+  _tallest = 0;
+  BOOL sorted = YES;
+  for (NSUInteger i = 0; i < count; i++) {
+    NSValue *place = i < [_placeValues count] ? [_placeValues objectAtIndex:i] : nil;
+    if (![place isKindOfClass:[NSValue class]]) {
+      continue;
+    }
+    GWItemGeometry *g = &_geometry[i];
+    [self getIcon:&g->icon label:&g->label forCenter:[place pointValue] labelSize:_labelSizes[i]];
+    g->whole = NSUnionRect(g->icon, g->label);
+    _tallest = MAX(_tallest, NSHeight(g->whole));
+    if (_rowCount > 0 && g->whole.origin.y < _rows[_rowCount - 1].top) {
+      sorted = NO;
+    }
+    _rows[_rowCount].top = g->whole.origin.y;
+    _rows[_rowCount].index = i;
+    _rowCount++;
+  }
+  /* A grid is laid out in reading order already; only free places need the sort. */
+  if (!sorted) {
+    qsort(_rows, _rowCount, sizeof(GWRowEntry), CompareRows);
+  }
+  _geometryInputs = now;
+  _geometryItems = _items;
+  _hasGeometry = YES;
+}
+
+/* The indexes of the items whose icon or plate meets rect, in item order; only the rows
+ * the rect reaches are looked at (S-VIEW-371). */
+- (NSMutableData *)indexesMeeting:(NSRect)rect mode:(GWMeeting)mode
+{
+  [self refreshGeometry];
+  NSMutableData *found = [NSMutableData data];
+  CGFloat low = NSMinY(rect) - _tallest, high = NSMaxY(rect);
+  NSUInteger start = 0, end = _rowCount;
+  while (start < end) {
+    NSUInteger middle = start + (end - start) / 2;
+    if (_rows[middle].top < low) {
+      start = middle + 1;
+    }
+    else {
+      end = middle;
+    }
+  }
+  for (NSUInteger r = start; r < _rowCount && _rows[r].top <= high; r++) {
+    _testCount++;
+    NSUInteger i = _rows[r].index;
+    const GWItemGeometry *g = &_geometry[i];
+    BOOL hit;
+    switch (mode) {
+      case GWMeetingPoint:
+        hit = NSPointInRect(rect.origin, g->icon) || NSPointInRect(rect.origin, g->label);
+        break;
+      case GWMeetingWhole:
+        hit = NSIntersectsRect(rect, g->whole);
+        break;
+      default:
+        hit = NSIntersectsRect(rect, g->icon) || NSIntersectsRect(rect, g->label);
+        break;
+    }
+    if (hit) {
+      [found appendBytes:&i length:sizeof(i)];
+    }
+  }
+  qsort([found mutableBytes], [found length] / sizeof(NSUInteger), sizeof(NSUInteger),
+        CompareIndexes);
+  return found;
 }
 
 - (void)refreshSelection
@@ -503,7 +775,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 {
   NSMutableDictionary *shown = [NSMutableDictionary dictionary];
   for (GWItem *item in _items) {
-    NSValue *place = [_places objectForKey:item.identity];
+    NSValue *place = [self placeOfItem:item];
     if (place != nil) {
       [shown setObject:place forKey:item.name];
     }
@@ -524,50 +796,41 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
 
 - (NSRect)rectOfPart:(GWItemPart)part forItem:(GWItem *)item
 {
-  NSValue *place = [_places objectForKey:item.identity];
+  NSValue *place = [self placeOfItem:item];
   if (place == nil) {
     return NSZeroRect;
   }
-  NSPoint c = [place pointValue];
-  NSRect icon = NSMakeRect(c.x - _iconSize / 2, c.y - _iconSize / 2, _iconSize, _iconSize);
+  NSRect icon, label;
+  [self getIcon:&icon
+          label:&label
+      forCenter:[place pointValue]
+      labelSize:part == GWItemPartIcon ? NSZeroSize : [self labelSizeForItem:item]];
   if (part == GWItemPartIcon) {
     return icon;
   }
-  GWPlate *plate = [self plateFor:item];
-  CGFloat width = ceil(plate->_width) + 2 * GWPlateTitleMargin;
-  CGFloat height = [plate->_lines count] * [self lineHeight] +
-                   ([self infoLineFor:item] != nil ? [self lineHeight] : 0);
-  NSRect label = _labelOnRight ? NSMakeRect(NSMaxX(icon) + 4, c.y - height / 2, width, height)
-                               : NSMakeRect(c.x - width / 2,
-                                            NSMaxY(icon) + (_wideCells ? WidePlateGap : PlateGap),
-                                            width, height);
-  if (part == GWItemPartLabel) {
-    return label;
-  }
-  return NSUnionRect(icon, label);
+  return part == GWItemPartLabel ? label : NSUnionRect(icon, label);
 }
 
 - (GWItem *)itemAtPoint:(NSPoint)point
 {
-  for (GWItem *item in [_items reverseObjectEnumerator]) {
-    if (NSPointInRect(point, [self rectOfPart:GWItemPartIcon forItem:item]) ||
-        NSPointInRect(point, [self rectOfPart:GWItemPartLabel forItem:item])) {
-      return item;
-    }
+  /* The last of the items that hold the point is the one drawn on top. */
+  NSData *found = [self indexesMeeting:NSMakeRect(point.x, point.y, 0, 0) mode:GWMeetingPoint];
+  NSUInteger count = [found length] / sizeof(NSUInteger);
+  if (count == 0) {
+    return nil;
   }
-  return nil;
+  return [_items objectAtIndex:((const NSUInteger *)[found bytes])[count - 1]];
 }
 
 - (NSArray *)itemsInRect:(NSRect)rect
 {
-  NSMutableArray *found = [NSMutableArray array];
-  for (GWItem *item in _items) {
-    if (NSIntersectsRect(rect, [self rectOfPart:GWItemPartIcon forItem:item]) ||
-        NSIntersectsRect(rect, [self rectOfPart:GWItemPartLabel forItem:item])) {
-      [found addObject:item];
-    }
+  NSData *found = [self indexesMeeting:rect mode:GWMeetingParts];
+  NSMutableArray *items = [NSMutableArray array];
+  const NSUInteger *indexes = [found bytes];
+  for (NSUInteger i = 0; i < [found length] / sizeof(NSUInteger); i++) {
+    [items addObject:[_items objectAtIndex:indexes[i]]];
   }
-  return found;
+  return items;
 }
 
 - (NSArray *)displayedItems
@@ -575,8 +838,8 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
   /* Reading order: top row first, left to right; places on one row may
    * differ by a few points. */
   return [_items sortedArrayUsingComparator:^NSComparisonResult(GWItem *a, GWItem *b) {
-    NSPoint pa = [[self->_places objectForKey:a.identity] pointValue];
-    NSPoint pb = [[self->_places objectForKey:b.identity] pointValue];
+    NSPoint pa = [[self placeOfItem:a] pointValue];
+    NSPoint pb = [[self placeOfItem:b] pointValue];
     CGFloat rowA = floor(pa.y / 10), rowB = floor(pb.y / 10);
     if (rowA != rowB) {
       return rowA < rowB ? NSOrderedAscending : NSOrderedDescending;
@@ -649,15 +912,18 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     [nameShadow setShadowOffset:NSMakeSize(1, -1)];
     [nameShadow setShadowBlurRadius:2];
   }
-  for (GWItem *item in _items) {
-    NSRect whole = [self rectOfPart:GWItemPartWhole forItem:item];
-    if (!NSIntersectsRect(whole, dirty) || [_flyingPaths containsObject:item.path]) {
+  /* Only the items near the dirty rect are looked at, not all of a big folder (S-VIEW-371). */
+  NSData *near = [self indexesMeeting:dirty mode:GWMeetingWhole];
+  const NSUInteger *indexes = [near bytes];
+  for (NSUInteger n = 0; n < [near length] / sizeof(NSUInteger); n++) {
+    GWItem *item = [_items objectAtIndex:indexes[n]];
+    if ([_flyingPaths containsObject:item.path]) {
       continue;
     }
     BOOL selected = [_collection isSelected:item];
     /* A cut item is drawn dimmed (S-CORE-031). */
     CGFloat fraction = item.cut ? 0.4 : 1.0;
-    NSRect icon = [self rectOfPart:GWItemPartIcon forItem:item];
+    NSRect icon = _geometry[indexes[n]].icon;
     if (selected) {
       [[NSColor colorWithCalibratedWhite:0 alpha:0.15] set];
       NSRectFillUsingOperation(NSInsetRect(icon, -3, -3), NSCompositeSourceOver);
@@ -667,7 +933,7 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
     [[GWExtensionsManager sharedManager] drawBadgesForPath:item.path
                                                 inIconRect:icon
                                                    flipped:[self isFlipped]];
-    NSRect plate = [self rectOfPart:GWItemPartLabel forItem:item];
+    NSRect plate = _geometry[indexes[n]].label;
     NSColor *text = _lightNames ? [NSColor whiteColor] : [NSColor textColor];
     if (selected) {
       /* An inactive window keeps its selection in grey (S-CORE-054). */
@@ -821,14 +1087,14 @@ static NSArray *PlateLines(NSString *name, NSDictionary *attributes, CGFloat wid
    * (S-CORE-087). */
   NSRect group = NSZeroRect;
   for (GWItem *item in items) {
-    NSPoint p = [[_places objectForKey:item.identity] pointValue];
+    NSPoint p = [[self placeOfItem:item] pointValue];
     NSRect icon = NSMakeRect(p.x - _iconSize / 2, p.y - _iconSize / 2, _iconSize, _iconSize);
     group = NSIsEmptyRect(group) ? icon : NSUnionRect(group, icon);
   }
   offset = GWClampedGroupOffset(group, [self bounds], offset);
   NSMutableDictionary *stored = [[self shownPlaces] mutableCopy];
   for (GWItem *item in items) {
-    NSPoint p = [[_places objectForKey:item.identity] pointValue];
+    NSPoint p = [[self placeOfItem:item] pointValue];
     p.x += offset.width;
     p.y += offset.height;
     [stored setObject:[NSValue valueWithPoint:p] forKey:item.name];
