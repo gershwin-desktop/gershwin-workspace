@@ -1166,7 +1166,13 @@ behaviour as a window is S-VIEW-308; its content is here.
   registry keeps of applications is rebuilt once when the file manager shows or
   launches an application it does not know or whose Info.plist is newer, and
   every running application is told to read it again; an application deleted
-  since is left out of a menu that is about to open.  The Inspector spec owns
+  since is left out of a menu that is about to open.  `GWOpenWith
+  noteApplication:` (called when an application is opened, launched with a
+  document or chosen by Other...) asks for that rebuild when the list does
+  not know the application or its Info.plist is newer than the last rebuild;
+  `GWRebuildGate` runs it on a thread one at a time, and requests during a
+  run cause one more run.  Test: `rewrite/Tests/Workspace/t_AppListRebuild.m`
+  (Q-B-0060, Q-B-0068).  The Inspector spec owns
   the Info window part; the registry and the Launch Services shape belong to
   the Core Services spec; this rule fixes the observable chain.  File >
   Open With (after Open) and the context menu of documents list the

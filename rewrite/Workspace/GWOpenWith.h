@@ -39,6 +39,9 @@ extern NSString *const GWAppForExtensionDidChangeNotification;
  * one the registry knows, then the user is asked. */
 + (BOOL)openPath:(NSString *)path;
 + (void)openPaths:(NSArray *)paths withApplication:(NSString *)application;
+/* An application shown or launched: the list of applications is rebuilt,
+ * one run at a time, when it is unknown or its Info.plist is newer. */
++ (void)noteApplication:(NSString *)path;
 /* Other...: lets the user pick an application, after the current event. */
 + (void)chooseApplicationForPaths:(NSArray *)paths;
 

@@ -276,3 +276,38 @@ NSDictionary *GWAppForExtensionUserInfo(NSString *application, NSArray *extensio
                                                     [NSNumber numberWithInt:getpid()],
                                                     GWSettingsSenderKey, nil];
 }
+
+@implementation GWRebuildGate {
+  BOOL _running;
+  BOOL _again;
+}
+
+- (BOOL)requestRun
+{
+  if (_running) {
+    _again = YES;
+    return NO;
+  }
+  _running = YES;
+  return YES;
+}
+
+- (BOOL)runFinished
+{
+  BOOL again = _again;
+  _again = NO;
+  _running = again;
+  return again;
+}
+
+@end
+
+BOOL GWApplicationListStale(NSString *registeredPath, NSString *path, NSDate *infoPlistDate,
+                            NSDate *lastRebuild)
+{
+  if (![registeredPath isEqualToString:path]) {
+    return YES;
+  }
+  return infoPlistDate != nil &&
+         (lastRebuild == nil || [infoPlistDate compare:lastRebuild] == NSOrderedDescending);
+}

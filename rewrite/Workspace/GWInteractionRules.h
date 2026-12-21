@@ -88,3 +88,20 @@ NSString *GWApplicationInBindingResource(NSData *resource);
 NSArray *GWOpenWithOrder(NSArray *names, NSString *defaultName);
 /* The user info of GWAppForExtensionDidChangeNotification. */
 NSDictionary *GWAppForExtensionUserInfo(NSString *application, NSArray *extensions);
+
+/* Runs of a rebuilding tool (the application list), one at a time and once
+ * more when a request came in during a run, however many did (S-PREF-401).
+ * Used on the main thread only. */
+@interface GWRebuildGate : NSObject
+/* YES when the caller starts a run now; NO when one is running, which then
+ * repeats once. */
+- (BOOL)requestRun;
+/* The running run ended: YES when it is to run once more. */
+- (BOOL)runFinished;
+@end
+
+/* Whether the application at path is unknown to the list (registeredPath is
+ * where the list finds its name, nil when nowhere) or has an Info.plist
+ * newer than the last rebuild (nil when there was none yet). */
+BOOL GWApplicationListStale(NSString *registeredPath, NSString *path, NSDate *infoPlistDate,
+                            NSDate *lastRebuild);

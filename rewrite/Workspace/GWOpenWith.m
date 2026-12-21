@@ -41,6 +41,9 @@ static BOOL IsDocument(NSString *path)
 @implementation GWOpenWith {
   __weak NSMenu *_menu;
   NSArray * (^_selection)(void);
+  GWRebuildGate *_gate;
+  NSDate *_lastRebuild;
+  NSTask *_rebuildTask;
 }
 
 + (GWOpenWith *)sharedOpenWith
@@ -156,6 +159,76 @@ static BOOL IsDocument(NSString *path)
   }
 }
 
+#pragma mark - Application list
+
+/* An application the list does not know, or whose Info.plist is newer than
+ * the last rebuild, is looked for once, so the menus and every running
+ * program learn it (S-PREF-401). */
++ (void)noteApplication:(NSString *)path
+{
+  GWOpenWith *me = [self sharedOpenWith];
+  NSString *name = [[path lastPathComponent] stringByDeletingPathExtension];
+  NSString *plist = [path stringByAppendingPathComponent:@"Contents/Info.plist"];
+  NSDate *changed = [[[NSFileManager defaultManager] attributesOfItemAtPath:plist error:NULL]
+      fileModificationDate];
+  if (GWApplicationListStale([Workspace() fullPathForApplication:name], path, changed,
+                             me -> _lastRebuild)) {
+    [me requestRebuild];
+  }
+}
+
+/* The rebuild reads every installed bundle, so it runs as its own process,
+ * one at a time; changes seen while it runs cause one more run. */
+- (void)requestRebuild
+{
+  if (_gate == nil) {
+    _gate = [[GWRebuildGate alloc] init];
+  }
+  if ([_gate requestRun]) {
+    [self startRebuild];
+  }
+}
+
+/* -findApplications runs the same tool but waits for it, and NSWorkspace's
+ * tables may only be touched on the main thread: the tool runs on its own
+ * and its end, seen on the run loop, has NSWorkspace read the tables again
+ * through the notification it listens for. */
+- (void)startRebuild
+{
+  _lastRebuild = [NSDate date];
+  NSString *tool = [NSTask launchPathForTool:@"make_services"];
+  if (tool != nil) {
+    _rebuildTask = [[NSTask alloc] init];
+    [_rebuildTask setLaunchPath:tool];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(rebuildFinished:)
+                                                 name:NSTaskDidTerminateNotification
+                                               object:_rebuildTask];
+    @try {
+      [_rebuildTask launch];
+      return;
+    }
+    @catch (NSException *exception) {
+      NSLog(@"The application list cannot be rebuilt: %@", [exception reason]);
+    }
+  }
+  [self rebuildFinished:nil];
+}
+
+- (void)rebuildFinished:(NSNotification *)notification
+{
+  if (_rebuildTask != nil) {
+    [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                    name:NSTaskDidTerminateNotification
+                                                  object:_rebuildTask];
+    _rebuildTask = nil;
+  }
+  [[NSNotificationCenter defaultCenter] postNotificationName:@"GSHousekeeping" object:nil];
+  if ([_gate runFinished]) {
+    [self startRebuild];
+  }
+}
+
 #pragma mark - Opening
 
 + (BOOL)openPath:(NSString *)path
@@ -171,6 +244,9 @@ static BOOL IsDocument(NSString *path)
   NSString *application = nil, *type = nil;
   [Workspace() getInfoForFile:path application:&application type:&type];
   BOOL executable = [[NSFileManager defaultManager] isExecutableFileAtPath:path];
+  if ([[path pathExtension] isEqualToString:@"app"]) {
+    [self noteApplication:path];
+  }
   if (application == nil && IsDocument(path) && !executable) {
     /* Nobody claims it: the user is asked, as with Other.... */
     [self chooseApplicationForPaths:@[ path ]];
@@ -181,6 +257,9 @@ static BOOL IsDocument(NSString *path)
 
 + (void)openPaths:(NSArray *)paths withApplication:(NSString *)application
 {
+  if ([application isAbsolutePath]) {
+    [self noteApplication:application];
+  }
   for (NSString *path in paths) {
     [Workspace() openFile:path withApplication:application];
   }
@@ -221,12 +300,7 @@ static BOOL IsDocument(NSString *path)
     return;
   }
   NSString *application = [panel filename];
-  NSString *name = [[application lastPathComponent] stringByDeletingPathExtension];
-  /* An application the registry does not know yet is looked for once, so
-   * the menus and every running program learn it (S-PREF-401). */
-  if (![[Workspace() fullPathForApplication:name] isEqual:application]) {
-    [Workspace() findApplications];
-  }
+  [GWOpenWith noteApplication:application];
   if ([always state] == NSOnState) {
     NSString *error = nil;
     if (![GWOpenWith bindPath:[paths firstObject] toApplication:application error:&error]) {
