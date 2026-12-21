@@ -14,6 +14,17 @@
 @interface GWInspectorFlippedView : NSView
 @end
 
+/* A text field that can be set to show a value it may not change: it keeps
+ * its box, which a disabled field loses, shows its text dimmed and takes no
+ * focus or click. */
+@interface GWInspectorField : NSTextField
+@property (nonatomic, getter=isReadOnly) BOOL readOnly;
+@end
+
+/* The content view of an Info window. */
+@interface GWInspectorSurface : GWInspectorFlippedView
+@end
+
 /* A section's title with the triangle the theme does not have: right when
  * closed, down when open (S-INSP-005).  A click anywhere on it toggles. */
 @interface GWInspectorDisclosure : NSButton
@@ -35,7 +46,7 @@
 NSTextField *GWInspectorLabel(NSFont *font, NSTextAlignment alignment);
 /* Rows of @[caption, value] from y down; answers the y below them. */
 CGFloat GWInspectorAddRows(NSView *body, NSArray *rows, CGFloat y);
-/* A caption and a control on one row; answers the y below it. */
+/* A caption and a control on one row; answers the y of its bottom edge. */
 CGFloat GWInspectorAddControlRow(NSView *body, NSString *caption, NSView *control, CGFloat y);
 NSButton *GWInspectorCheckbox(NSString *title, BOOL on);
 /* None and the seven colours with their swatches, tags the label

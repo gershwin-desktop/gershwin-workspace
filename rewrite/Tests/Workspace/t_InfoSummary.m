@@ -55,6 +55,10 @@ extern void ShimChooseLabel(id summary, NSInteger tag);
 {
   return _fakeKind;
 }
+- (BOOL)isSymbolicLink
+{
+  return [_fakeKind isEqualToString:@"Alias"];
+}
 - (BOOL)lockingSupported
 {
   return _fakeSupported;
@@ -98,7 +102,11 @@ int main(void)
     Fake(GWLabelNone, @"Text", NO, NO), Fake(GWLabelNone, @"Folder", NO, NO),
     Fake(GWLabelNone, @"Text", NO, NO)
   ]);
-  PASS_EQUAL(ShimKindLines(kinds), (@[ @"Folder (1)", @"Text (2)" ]), "sorted by kind")
+  PASS_EQUAL(ShimKindLines(kinds), (@[ @"Folder: 1", @"Text: 2" ]), "sorted by kind")
+  id links =
+      ShimSummary(@[ @"/a", @"/b" ],
+                  @[ Fake(GWLabelNone, @"Alias", NO, NO), Fake(GWLabelNone, @"Alias", NO, NO) ]);
+  PASS_EQUAL(ShimKindLines(links), (@[ @"symbolic link: 2" ]), "links count as symbolic links");
   END_SET("S-INSP-401 the kinds, one line each with its count, sorted")
 
   START_SET("S-INSP-401 Locked: Yes, No, Mixed, and nothing where locking is not supported")

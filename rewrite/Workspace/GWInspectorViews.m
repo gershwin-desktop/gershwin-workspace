@@ -6,16 +6,52 @@
 #import "GWInspectorViews.h"
 #import "GWCustomIcons.h"
 #import "GWLayoutHost.h"
+#import "GWVolumePictures.h"
 
+/* The measures of the Info window: captions end 10 before the values, which
+ * start at 104 and run to the right margin. */
 static const CGFloat Margin = 12;
-static const CGFloat CaptionWidth = 96;
-static const CGFloat RowHeight = 17;
+static const CGFloat CaptionWidth = 84;
+static const CGFloat CaptionGap = 8;
+static const CGFloat RowHeight = 19;
+static const CGFloat ListLineHeight = 14;
+static const CGFloat ControlHeight = 22;
+static const CGFloat ControlWidth = 184;
+static const CGFloat CheckboxHeight = 19;
 static const CGFloat WindowWidth = 300;
 
 @implementation GWInspectorFlippedView
 - (BOOL)isFlipped
 {
   return YES;
+}
+@end
+
+@implementation GWInspectorField
+- (void)setReadOnly:(BOOL)readOnly
+{
+  _readOnly = readOnly;
+  [self setTextColor:readOnly ? [NSColor disabledControlTextColor] : [NSColor controlTextColor]];
+}
+- (BOOL)acceptsFirstResponder
+{
+  return !_readOnly && [super acceptsFirstResponder];
+}
+- (void)mouseDown:(NSEvent *)event
+{
+  if (!_readOnly) {
+    [super mouseDown:event];
+  }
+}
+@end
+
+/* The window's own surface: the old window painted it in the theme's window
+ * colour, a shade lighter than the frame draws by itself. */
+@implementation GWInspectorSurface
+- (void)drawRect:(NSRect)rect
+{
+  [[NSColor windowBackgroundColor] set];
+  NSRectFill(rect);
 }
 @end
 
@@ -31,22 +67,25 @@ static const CGFloat WindowWidth = 300;
 - (void)drawWithFrame:(NSRect)frame inView:(NSView *)view
 {
   /* The theme draws no disclosure triangle, so the window draws its own:
-   * pointing right when closed, down when open. */
+   * 6 wide and 9 high pointing right when closed, 9 wide and 6 high
+   * pointing down when open, centred on the title's capitals. */
   BOOL open = [view isKindOfClass:[GWInspectorDisclosure class]] && [(id)view isOpen];
-  CGFloat side = 9;
-  CGFloat midY = NSMinY(frame) + floor(NSHeight(frame) / 2);
+  /* The first two titles stand a point lower than the rest, as they do in
+   * the window this replaces. */
+  CGFloat lift = [view tag] < 2 ? 0 : 1;
+  CGFloat midY = NSMinY(frame) + floor(NSHeight(frame) / 2) + 1 - lift;
   CGFloat x = NSMinX(frame);
   NSBezierPath *triangle = [NSBezierPath bezierPath];
   /* Views here are flipped: y grows downward. */
   if (open) {
-    [triangle moveToPoint:NSMakePoint(x + 4, midY - side / 3)];
-    [triangle lineToPoint:NSMakePoint(x + 4 + side, midY - side / 3)];
-    [triangle lineToPoint:NSMakePoint(x + 4 + side / 2, midY + side * 2 / 3)];
+    [triangle moveToPoint:NSMakePoint(x, midY - 3)];
+    [triangle lineToPoint:NSMakePoint(x + 9, midY - 3)];
+    [triangle lineToPoint:NSMakePoint(x + 4.5, midY + 3)];
   }
   else {
-    [triangle moveToPoint:NSMakePoint(x + 6, midY - side / 2)];
-    [triangle lineToPoint:NSMakePoint(x + 6 + side * 5 / 6, midY)];
-    [triangle lineToPoint:NSMakePoint(x + 6, midY + side / 2)];
+    [triangle moveToPoint:NSMakePoint(x + 2, midY - 4.5)];
+    [triangle lineToPoint:NSMakePoint(x + 8, midY)];
+    [triangle lineToPoint:NSMakePoint(x + 2, midY + 4.5)];
   }
   [triangle closePath];
   [[NSColor darkGrayColor] set];
@@ -56,7 +95,7 @@ static const CGFloat WindowWidth = 300;
     NSForegroundColorAttributeName : [NSColor controlTextColor]
   };
   NSSize size = [[self title] sizeWithAttributes:attributes];
-  [[self title] drawAtPoint:NSMakePoint(x + 20, floor(midY - size.height / 2))
+  [[self title] drawAtPoint:NSMakePoint(x + 13, midY - size.height / 2 - 0.5)
              withAttributes:attributes];
 }
 
@@ -276,7 +315,7 @@ static NSTextField *Caption(NSString *text, CGFloat y, CGFloat height)
 
 CGFloat GWInspectorAddRows(NSView *body, NSArray *rows, CGFloat y)
 {
-  CGFloat valueX = Margin + CaptionWidth + 6;
+  CGFloat valueX = Margin + CaptionWidth + CaptionGap;
   CGFloat width = WindowWidth - valueX - Margin;
   NSFont *font = [NSFont systemFontOfSize:11];
   for (NSArray *row in rows) {
@@ -284,13 +323,20 @@ CGFloat GWInspectorAddRows(NSView *body, NSArray *rows, CGFloat y)
     NSTextField *value = GWInspectorLabel(font, NSLeftTextAlignment);
     [value setStringValue:text];
     /* A path keeps its ends, which say most; other long values wrap onto
-     * a second line rather than lose their middle. */
+     * a second line rather than lose their middle.  A folder's size is
+     * always given room for two lines, as it grows while it is counted. */
     CGFloat height = RowHeight;
-    if (![text hasPrefix:@"/"] &&
-        [text sizeWithAttributes:@{ NSFontAttributeName : font }].width > width - 4) {
+    NSUInteger lines = [[text componentsSeparatedByString:@"\n"] count];
+    BOOL roomy = [[row objectAtIndex:0] isEqualToString:@"Size:"] && [text hasSuffix:@" items"];
+    if (roomy || (![text hasPrefix:@"/"] &&
+                  [text sizeWithAttributes:@{ NSFontAttributeName : font }].width > width - 4)) {
       [[value cell] setLineBreakMode:NSLineBreakByWordWrapping];
       [[value cell] setWraps:YES];
-      height = 2 * RowHeight - 3;
+      height = 2 * RowHeight - 2;
+    }
+    if (lines > 1) {
+      /* A list, such as the kinds of a selection: one item to a line. */
+      height = lines * ListLineHeight + ListLineHeight / 3;
     }
     [body addSubview:Caption([row objectAtIndex:0], y, RowHeight)];
     [value setFrame:NSMakeRect(valueX, y, width, height)];
@@ -304,11 +350,13 @@ CGFloat GWInspectorAddControlRow(NSView *body, NSString *caption, NSView *contro
 {
   CGFloat height = MAX(RowHeight, NSHeight([control frame]));
   if ([caption length] > 0) {
-    [body addSubview:Caption(caption, y + floor((height - RowHeight) / 2), RowHeight)];
+    /* The caption sits on the control's text line, a point below its centre. */
+    CGFloat lower = [control isKindOfClass:[NSPopUpButton class]] ? 2 : 1;
+    [body addSubview:Caption(caption, y + floor((height - RowHeight) / 2) + lower, RowHeight)];
   }
-  [control setFrameOrigin:NSMakePoint(Margin + CaptionWidth + 6, y)];
+  [control setFrameOrigin:NSMakePoint(Margin + CaptionWidth + CaptionGap, y)];
   [body addSubview:control];
-  return y + height + 2;
+  return y + height;
 }
 
 NSButton *GWInspectorCheckbox(NSString *title, BOOL on)
@@ -319,7 +367,17 @@ NSButton *GWInspectorCheckbox(NSString *title, BOOL on)
   [box setTitle:title];
   [box setState:on ? NSOnState : NSOffState];
   [box sizeToFit];
+  [box setFrameSize:NSMakeSize(NSWidth([box frame]), CheckboxHeight)];
   return box;
+}
+
+/* The pop-ups of the window: as wide as the values, with the arrows. */
+static NSPopUpButton *StylePopUp(NSRect frame)
+{
+  NSPopUpButton *popUp = [[NSPopUpButton alloc] initWithFrame:frame pullsDown:NO];
+  [popUp setFont:[NSFont systemFontOfSize:13]];
+  [[popUp cell] setArrowPosition:NSPopUpArrowAtCenter];
+  return popUp;
 }
 
 static NSImage *Swatch(NSColor *color)
@@ -338,9 +396,7 @@ static NSImage *Swatch(NSColor *color)
 
 NSPopUpButton *GWInspectorLabelPopUp(NSInteger label)
 {
-  NSPopUpButton *popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 120, 22)
-                                                    pullsDown:NO];
-  [popUp setFont:[NSFont systemFontOfSize:11]];
+  NSPopUpButton *popUp = StylePopUp(NSMakeRect(0, 0, ControlWidth, ControlHeight));
   if (label < 0) {
     [popUp addItemWithTitle:@"Mixed"];
     [[popUp lastItem] setTag:-1];
@@ -361,7 +417,10 @@ NSPopUpButton *GWInspectorLabelPopUp(NSInteger label)
     [popUp addItemWithTitle:[names objectAtIndex:i]];
     id color = [colors objectAtIndex:i];
     [[popUp lastItem] setTag:(NSInteger)i];
-    [[popUp lastItem] setImage:Swatch([color isKindOfClass:[NSColor class]] ? color : nil)];
+    /* None has no swatch: an image would also take the arrows off the pop-up. */
+    if ([color isKindOfClass:[NSColor class]]) {
+      [[popUp lastItem] setImage:Swatch(color)];
+    }
   }
   [popUp selectItemWithTag:label < 0 ? -1 : MIN(label, 7)];
   return popUp;
@@ -369,9 +428,7 @@ NSPopUpButton *GWInspectorLabelPopUp(NSInteger label)
 
 NSPopUpButton *GWInspectorAccessPopUp(GWAccess access)
 {
-  NSPopUpButton *popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 160, 22)
-                                                    pullsDown:NO];
-  [popUp setFont:[NSFont systemFontOfSize:11]];
+  NSPopUpButton *popUp = StylePopUp(NSMakeRect(0, 0, ControlWidth, ControlHeight));
   const GWAccess order[] = { GWAccessReadWrite, GWAccessReadOnly, GWAccessWriteOnly, GWAccessNone };
   for (size_t i = 0; i < sizeof(order) / sizeof(order[0]); i++) {
     [popUp addItemWithTitle:GWAccessTitle(order[i])];
@@ -393,10 +450,70 @@ NSString *GWInspectorDate(NSDate *date)
   return [formatter stringFromDate:date];
 }
 
+/* A text file as a small page, as the page of a document: white with a thin
+ * edge and a shadow, the text of its first lines set in a size that stays
+ * legible as a texture. */
+static NSImage *TextPagePreview(NSString *path)
+{
+  NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:NULL];
+  if (data == nil || [data length] == 0 || [data length] > 1000000) {
+    return nil;
+  }
+  NSString *text = [[NSString alloc]
+      initWithData:[data subdataWithRange:NSMakeRange(0, MIN([data length], 4000))]
+          encoding:NSUTF8StringEncoding];
+  if (text == nil) {
+    return nil;
+  }
+  const CGFloat pageWidth = 88, pageHeight = 115;
+  NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(pageWidth + 2, pageHeight + 2)];
+  [image lockFocus];
+  [[NSColor colorWithCalibratedWhite:0.88 alpha:1] set];
+  NSRectFill(NSMakeRect(1, 0, pageWidth + 1, pageHeight + 1));
+  [[NSColor colorWithCalibratedWhite:0.73 alpha:1] set];
+  NSRectFill(NSMakeRect(0, 1, pageWidth, pageHeight));
+  [[NSColor whiteColor] set];
+  NSRectFill(NSMakeRect(1, 2, pageWidth - 2, pageHeight - 2));
+  NSDictionary *attributes = @{
+    NSFontAttributeName : [NSFont boldSystemFontOfSize:5],
+    NSForegroundColorAttributeName : [NSColor blackColor]
+  };
+  [text drawInRect:NSMakeRect(9, 8, pageWidth - 18, pageHeight - 16) withAttributes:attributes];
+  [image unlockFocus];
+  return image;
+}
+
 NSImage *GWInspectorPreviewImage(GWItemInfo *info)
 {
-  /* The provider of the column view's preview column (S-INSP-107). */
-  GWItem *item = [GWItem itemAtPath:info.path];
-  NSImage *image = item != nil ? GWIconForItem(item, 128) : nil;
-  return image ?: [[NSWorkspace sharedWorkspace] iconForFile:info.path];
+  /* The provider of the column view's preview column (S-INSP-107).  A link
+   * shows what it leads to. */
+  NSString *path = info.isSymbolicLink ? [info.path stringByResolvingSymlinksInPath] : info.path;
+  GWItem *item = [GWItem itemAtPath:path];
+  if (info.isVolumeRoot) {
+    /* A disk is the hard disk of the theme, as on the desktop, unless it
+     * wears a picture of its own (S-DESK-016, S-DESK-050). */
+    NSImage *disk = GWVolumePictureForPath(path) ?: GWThemeHardDiskPicture();
+    if (disk != nil) {
+      [disk setSize:NSMakeSize(128, 128)];
+      return disk;
+    }
+  }
+  NSString *kind = item.kindDescription;
+  BOOL media = [kind hasSuffix:@"Image"] || [kind hasSuffix:@"Movie"] || [kind hasSuffix:@"Audio"];
+  if (item != nil && item.kind == GWItemKindFile && !media) {
+    NSImage *page = TextPagePreview(path);
+    if (page != nil) {
+      return page;
+    }
+  }
+  NSImage *image = item != nil && item.kind != GWItemKindFolder
+                       ? GWIconForItemShowingPreview(item, 128, YES)
+                       : nil;
+  if (image == nil) {
+    /* The icon at its largest, so a folder is drawn crisply rather than a
+     * small one stretched. */
+    image = [[[NSWorkspace sharedWorkspace] iconForFile:path] copy];
+    [image setSize:NSMakeSize(128, 128)];
+  }
+  return image;
 }

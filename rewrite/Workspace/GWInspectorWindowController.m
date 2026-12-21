@@ -7,7 +7,7 @@
 #import "GWCustomIcons.h"
 #import "GWDiskRename.h"
 #import "GWInspectorViews.h"
-#import "GWOpenWith.h"
+#import "GWLayoutHost.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
 #import "GWVolumePictures.h"
@@ -15,13 +15,22 @@
 
 NSString *const GWInfoWindowOpenSectionsKey = @"InfoWindowOpenSections";
 
-/* S-INSP-002: 300 wide, side margins of 12, rows 17 high, a 32 icon. */
+/* S-INSP-002: 300 wide, side margins of 12, rows 19 high, a 32 icon. */
 static const CGFloat WindowWidth = 300;
 static const CGFloat Margin = 12;
-static const CGFloat HeaderHeight = 62;
+static const CGFloat HeaderHeight = 54;
 static const CGFloat DisclosureHeight = 20;
-static const CGFloat SectionGap = 4;
-static const CGFloat BottomMargin = 10;
+static const CGFloat SectionGap = 6;
+static const CGFloat BottomMargin = 7;
+/* What the controls measure, and the gaps the window keeps between them. */
+static const CGFloat ControlHeight = 22;
+static const CGFloat BodyTop = 3;
+static const CGFloat BodyPad = 3;
+static const CGFloat BelowRows = 6;
+static const CGFloat BelowControl = 4;
+static const CGFloat BelowCheckbox = 2;
+static const CGFloat BelowAccess = 8;
+static const CGFloat BitBoxPitch = 61.5;
 
 /* The sections in order (S-INSP-005), each filled by a method that lays
  * out its body from the model and answers the body's height. */
@@ -34,8 +43,6 @@ static const GWInspectorSection Sections[] = {
   { "Comments", "fillComments:" },
   { "General", "fillGeneral:" },
   { "Name & Extension", "fillName:" },
-  /* Where an item's application is chosen (S-PREF-401). */
-  { "Open with", "fillOpenWith:" },
   { "Preview", "fillPreview:" },
   { "Ownership & Permissions", "fillPermissions:" },
 #if !defined(_WIN32)
@@ -64,15 +71,14 @@ static NSString *SectionTitle(NSUInteger index)
   NSScrollView *_commentScroll;
   NSTextView *_commentView;
   NSString *_commentOnDisk;
-  NSTextField *_nameField;
-  NSTextField *_modeField;
+  GWInspectorField *_nameField;
+  GWInspectorField *_modeField;
   NSImageView *_preview;
   NSString *_previewKey;
   GWSizeCounter *_counter;
   NSString *_folderSize;
   /* The finished count of a folder, for the header. */
   GWSizeCounter *_counted;
-  GWOpenWithSection *_openWith;
 }
 
 - (instancetype)initWithPath:(NSString *)path owner:(id<GWInspectorOwner>)owner
@@ -100,7 +106,7 @@ static NSString *SectionTitle(NSUInteger index)
   [panel setBecomesKeyOnlyIfNeeded:NO];
   [panel setReleasedWhenClosed:NO];
   [panel setDelegate:self];
-  [panel setContentView:[[GWInspectorFlippedView alloc] initWithFrame:[[panel contentView] frame]]];
+  [panel setContentView:[[GWInspectorSurface alloc] initWithFrame:[[panel contentView] frame]]];
   [self buildViews];
   [self startCounting];
   [self render];
@@ -147,12 +153,14 @@ static NSString *SectionTitle(NSUInteger index)
   [_header addSubview:_well];
   CGFloat textX = Margin + 32 + 8;
   CGFloat textWidth = WindowWidth - textX - Margin;
-  _nameLabel = GWInspectorLabel([NSFont boldSystemFontOfSize:12], NSLeftTextAlignment);
-  [_nameLabel setFrame:NSMakeRect(textX, 8, textWidth, 17)];
-  _sizeLabel = GWInspectorLabel([NSFont systemFontOfSize:11], NSLeftTextAlignment);
-  [_sizeLabel setFrame:NSMakeRect(textX, 25, textWidth, 15)];
+  /* The size stands at the right of the name's line, the date under it. */
+  CGFloat sizeWidth = 60;
+  _nameLabel = GWInspectorLabel([NSFont boldSystemFontOfSize:13], NSLeftTextAlignment);
+  [_nameLabel setFrame:NSMakeRect(textX, 12, textWidth - sizeWidth, 17)];
+  _sizeLabel = GWInspectorLabel([NSFont systemFontOfSize:11], NSRightTextAlignment);
+  [_sizeLabel setFrame:NSMakeRect(WindowWidth - Margin - sizeWidth, 13, sizeWidth, 15)];
   _dateLabel = GWInspectorLabel([NSFont systemFontOfSize:11], NSLeftTextAlignment);
-  [_dateLabel setFrame:NSMakeRect(textX, 40, textWidth, 15)];
+  [_dateLabel setFrame:NSMakeRect(textX, 29, textWidth, 15)];
   [_header addSubview:_nameLabel];
   [_header addSubview:_sizeLabel];
   [_header addSubview:_dateLabel];
@@ -162,7 +170,7 @@ static NSString *SectionTitle(NSUInteger index)
   _bodies = [NSMutableArray array];
   for (NSUInteger i = 0; i < SectionCount; i++) {
     GWInspectorDisclosure *disclosure = [[GWInspectorDisclosure alloc]
-        initWithFrame:NSMakeRect(Margin - 4, 0, WindowWidth - 2 * Margin, DisclosureHeight)];
+        initWithFrame:NSMakeRect(Margin, 0, WindowWidth - 2 * Margin, DisclosureHeight)];
     [disclosure setTitle:SectionTitle(i)];
     [disclosure setTag:(NSInteger)i];
     [disclosure setOpen:[self isOpen:i]];
@@ -201,7 +209,7 @@ static NSString *SectionTitle(NSUInteger index)
   if ([title isEqualToString:@"Name & Extension"]) {
     return _nameField;
   }
-  if ([title isEqualToString:@"Ownership & Permissions"]) {
+  if ([title isEqualToString:@"Unix"]) {
     return _modeField;
   }
   return nil;
@@ -220,14 +228,17 @@ static NSString *SectionTitle(NSUInteger index)
 - (void)render
 {
   [[self window] setTitle:[NSString stringWithFormat:@"%@ Info", [self shownName]]];
-  [_well setImage:GWCustomIconForItem([GWItem itemAtPath:_path], 32)
-                      ?: GWVolumePictureForPath(_path)
+  GWItem *item = [GWItem itemAtPath:_path];
+  [_well setImage:GWCustomIconForItem(item, 32)
+                      ?: (_info.isVolumeRoot ? GWVolumePictureForPath(_path) ?: GWThemeHardDiskPicture()
+                                             : nil)
+                      ?: GWIconForItemShowingPreview(item, 32, YES)
                       ?: [[NSWorkspace sharedWorkspace] iconForFile:_path]];
   [_well setPath:_path];
   [_well setEditable:GWCanChangeCustomIcon(_path)];
   [_nameLabel setStringValue:[self shownName]];
   [_sizeLabel setStringValue:(_info.isFolder && !_info.isVolumeRoot && _counted != nil)
-                                 ? GWSizeText(_counted.bytes)
+                                 ? GWInfoSizeText(_counted.bytesOnDisk, YES)
                                  : [_info headerSizeText]];
   [_dateLabel setStringValue:[NSString stringWithFormat:@"Modified: %@",
                                                         GWInspectorDate(_info.modificationDate)]];
@@ -259,7 +270,7 @@ static NSString *SectionTitle(NSUInteger index)
   CGFloat y = HeaderHeight;
   for (NSUInteger i = 0; i < SectionCount; i++) {
     GWInspectorDisclosure *disclosure = [_disclosures objectAtIndex:i];
-    [disclosure setFrameOrigin:NSMakePoint(Margin - 4, y)];
+    [disclosure setFrameOrigin:NSMakePoint(Margin, y)];
     y += DisclosureHeight;
     NSView *body = [_bodies objectAtIndex:i];
     if ([disclosure isOpen]) {
@@ -299,8 +310,8 @@ static NSString *SectionTitle(NSUInteger index)
 - (CGFloat)fillComments:(NSView *)body
 {
   if (_commentScroll == nil) {
-    _commentScroll =
-        [[NSScrollView alloc] initWithFrame:NSMakeRect(Margin, 2, WindowWidth - 2 * Margin, 52)];
+    _commentScroll = [[NSScrollView alloc]
+        initWithFrame:NSMakeRect(Margin, BodyTop, WindowWidth - 2 * Margin, 59)];
     [_commentScroll setBorderType:NSBezelBorder];
     [_commentScroll setHasHorizontalScroller:NO];
     NSSize size = [_commentScroll contentSize];
@@ -323,7 +334,7 @@ static NSString *SectionTitle(NSUInteger index)
   /* Only Finder information that can be written is editable (S-INSP-106). */
   [_commentView setEditable:_info.canWriteFinderInfo];
   [self updateCommentScroller];
-  return NSMaxY([_commentScroll frame]) + 2;
+  return NSMaxY([_commentScroll frame]);
 }
 
 /* A plain field until the text outgrows it: no empty scroller beside a
@@ -371,43 +382,37 @@ static NSString *SectionTitle(NSUInteger index)
 - (CGFloat)fillGeneral:(NSView *)body
 {
   [body setSubviews:@[]];
-  CGFloat y = GWInspectorAddRows(body, [_info generalRowsWithFolderSize:_folderSize], 0);
-  y += 4;
+  CGFloat y = GWInspectorAddRows(body, [_info generalRowsWithFolderSize:_folderSize], BodyTop);
+  y += BelowRows;
   NSPopUpButton *label = GWInspectorLabelPopUp(_info.label);
   [label setEnabled:_info.canWriteFinderInfo];
   [label setTarget:self];
   [label setAction:@selector(chooseLabel:)];
-  y = GWInspectorAddControlRow(body, @"Label:", label, y);
-  if (!_info.isFolder && !_info.isSymbolicLink) {
+  y = GWInspectorAddControlRow(body, @"Label:", label, y) + BelowControl;
+  if (!_info.isFolder) {
     NSButton *stationery = GWInspectorCheckbox(@"Stationery Pad", _info.stationery);
     [stationery setEnabled:_info.canWriteFinderInfo];
     [stationery setTarget:self];
     [stationery setAction:@selector(toggleStationery:)];
-    y = GWInspectorAddControlRow(body, @"", stationery, y);
+    y = GWInspectorAddControlRow(body, @"", stationery, y) + BelowCheckbox;
   }
-  if (_info.lockingSupported) {
+  /* The row stays for a link, dimmed, so the section keeps its shape. */
+  if (_info.lockingSupported || _info.isSymbolicLink) {
     NSButton *locked = GWInspectorCheckbox(@"Locked", _info.locked);
+    [locked setEnabled:_info.lockingSupported];
     [locked setTarget:self];
     [locked setAction:@selector(toggleLocked:)];
-    y = GWInspectorAddControlRow(body, @"", locked, y);
+    y = GWInspectorAddControlRow(body, @"", locked, y) + BelowCheckbox;
   }
-  return y;
-}
-
-- (CGFloat)fillOpenWith:(NSView *)body
-{
-  if (_openWith == nil) {
-    _openWith = [[GWOpenWithSection alloc] initWithPath:_path];
-  }
-  return [_openWith fillBody:body width:WindowWidth margin:Margin];
+  return y + BodyPad - BelowCheckbox;
 }
 
 - (CGFloat)fillName:(NSView *)body
 {
   if (_nameField == nil) {
-    _nameField =
-        [[NSTextField alloc] initWithFrame:NSMakeRect(Margin, 2, WindowWidth - 2 * Margin, 21)];
-    [_nameField setFont:[NSFont systemFontOfSize:12]];
+    _nameField = [[GWInspectorField alloc]
+        initWithFrame:NSMakeRect(Margin, BodyTop - 1, WindowWidth - 2 * Margin, ControlHeight)];
+    [_nameField setFont:[NSFont systemFontOfSize:11]];
     [_nameField setTarget:self];
     [_nameField setAction:@selector(rename:)];
   }
@@ -420,19 +425,22 @@ static NSString *SectionTitle(NSUInteger index)
   if (![self isEditing:_nameField]) {
     [_nameField setStringValue:_info.isVolumeRoot ? [self shownName] : _info.name];
   }
-  [_nameField setEditable:editable];
-  [_nameField setEnabled:editable];
-  CGFloat y = NSMaxY([_nameField frame]) + 4;
+  [_nameField setReadOnly:!editable];
+  CGFloat y = NSMaxY([_nameField frame]);
   if (!_info.isFolder) {
+    y += 4;
     NSButton *hide = GWInspectorCheckbox(@"Hide extension", _info.extensionHidden);
     [hide setEnabled:_info.hasHideableExtension && _info.canWriteFinderInfo];
     [hide setTarget:self];
     [hide setAction:@selector(toggleHideExtension:)];
     [hide setFrameOrigin:NSMakePoint(Margin, y)];
     [body addSubview:hide];
-    y = NSMaxY([hide frame]) + 2;
+    y = NSMaxY([hide frame]) - 2;
   }
-  return y;
+  else {
+    y += 2;
+  }
+  return y + BodyPad;
 }
 
 - (CGFloat)fillPreview:(NSView *)body
@@ -442,60 +450,44 @@ static NSString *SectionTitle(NSUInteger index)
   NSString *key =
       [NSString stringWithFormat:@"%@|%f", _path, [_info.modificationDate timeIntervalSince1970]];
   if (_preview != nil && [key isEqualToString:_previewKey]) {
-    return NSMaxY([_preview frame]) + 4;
+    return NSMaxY([_preview frame]) + 1;
   }
   _previewKey = key;
-  _preview =
-      [[NSImageView alloc] initWithFrame:NSMakeRect(Margin, 2, WindowWidth - 2 * Margin, 128)];
+  _preview = [[NSImageView alloc]
+      initWithFrame:NSMakeRect(Margin, BodyTop - 1, WindowWidth - 2 * Margin, 128)];
   [_preview setImageScaling:NSScaleProportionally];
   [_preview setImage:GWInspectorPreviewImage(_info)];
   [body setSubviews:@[ _preview ]];
-  return NSMaxY([_preview frame]) + 4;
+  return NSMaxY([_preview frame]) + 1;
 }
 
 - (CGFloat)fillPermissions:(NSView *)body
 {
   [body setSubviews:@[]];
-  NSArray *rows = @[
-    @[ @"You can:", GWAccessTitle(_info.currentUserAccess) ], @[ @"Owner:", _info.ownerName ],
-    @[ @"Group:", _info.groupName ]
-  ];
-  CGFloat y = GWInspectorAddRows(body, rows, 0) + 4;
   BOOL editable = _info.canChangePermissions;
-  NSArray *classes = @[ @"Owner can:", @"Group can:", @"Others can:" ];
+  CGFloat y =
+      GWInspectorAddRows(body, @[ @[ @"You can:", GWAccessTitle(_info.currentUserAccess) ] ],
+                         BodyTop - 1) +
+      BelowRows;
+  NSArray *captions = @[ @"Owner:", @"Group:", @"" ];
+  NSArray *names = @[ _info.ownerName, _info.groupName, @"" ];
+  NSArray *access = @[ @"Access:", @"Access:", @"Others:" ];
   for (NSUInteger c = 0; c < 3; c++) {
+    if ([[captions objectAtIndex:c] length] > 0) {
+      y = GWInspectorAddRows(body, @[ @[ [captions objectAtIndex:c], [names objectAtIndex:c] ] ],
+                             y);
+    }
     NSPopUpButton *popUp = GWInspectorAccessPopUp(GWAccessFromMode(_info.mode, (GWAccessClass)c));
     [popUp setTag:(NSInteger)c];
     [popUp setEnabled:editable];
     [popUp setTarget:self];
     [popUp setAction:@selector(chooseAccess:)];
-    y = GWInspectorAddControlRow(body, [classes objectAtIndex:c], popUp, y);
+    y = GWInspectorAddControlRow(body, [access objectAtIndex:c], popUp, y) + BelowAccess;
   }
-  /* The Unix facts of the mode (S-INSP-109). */
-  if (_modeField == nil) {
-    _modeField = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 60, 21)];
-    [_modeField setFont:[NSFont systemFontOfSize:11]];
-    [_modeField setTarget:self];
-    [_modeField setAction:@selector(enterMode:)];
-  }
-  [_modeField setStringValue:GWOctalModeText(_info.mode)];
-  [_modeField setEditable:editable];
-  [_modeField setEnabled:editable];
-  y = GWInspectorAddControlRow(body, @"Mode:", _modeField, y);
-  if (!_info.isFolder) {
-    NSArray *titles = @[ @"Owner", @"Group", @"Others" ];
-    NSArray *bits = @[ @0100, @010, @01 ];
-    y = [self addBitBoxes:titles bits:bits caption:@"Execute:" to:body y:y enabled:editable];
-  }
-  y = [self addBitBoxes:@[ @"setuid", @"setgid", @"sticky" ]
-                   bits:@[ @04000, @02000, @01000 ]
-                caption:@"Special:"
-                     to:body
-                      y:y
-                enabled:editable];
-  return y;
+  return y - BelowAccess + BodyPad;
 }
 
+/* A row of three check boxes on the grid of the values. */
 - (CGFloat)addBitBoxes:(NSArray *)titles
                   bits:(NSArray *)bits
                caption:(NSString *)caption
@@ -503,8 +495,7 @@ static NSString *SectionTitle(NSUInteger index)
                      y:(CGFloat)y
                enabled:(BOOL)enabled
 {
-  NSView *row = [[GWInspectorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, 170, 18)];
-  CGFloat x = 0;
+  NSView *row = [[GWInspectorFlippedView alloc] initWithFrame:NSMakeRect(0, 0, 184, 19)];
   for (NSUInteger i = 0; i < [titles count]; i++) {
     unsigned bit = [[bits objectAtIndex:i] unsignedIntValue];
     NSButton *box = GWInspectorCheckbox([titles objectAtIndex:i], (_info.mode & bit) != 0);
@@ -512,18 +503,43 @@ static NSString *SectionTitle(NSUInteger index)
     [box setEnabled:enabled];
     [box setTarget:self];
     [box setAction:@selector(toggleModeBit:)];
-    [box setFrameOrigin:NSMakePoint(x, 0)];
-    x += NSWidth([box frame]) + 4;
+    [box setFrameOrigin:NSMakePoint(floor(i * BitBoxPitch), 0)];
     [row addSubview:box];
   }
-  [row setFrameSize:NSMakeSize(x, 18)];
-  return GWInspectorAddControlRow(body, caption, row, y);
+  return GWInspectorAddControlRow(body, caption, row, y) + BelowCheckbox;
 }
 
 - (CGFloat)fillUnix:(NSView *)body
 {
   [body setSubviews:@[]];
-  return GWInspectorAddRows(body, [_info unixRows], 0);
+  BOOL editable = _info.canChangePermissions;
+  if (_modeField == nil) {
+    _modeField = [[GWInspectorField alloc] initWithFrame:NSMakeRect(0, 0, 56, ControlHeight)];
+    [_modeField setFont:[NSFont systemFontOfSize:11]];
+    /* Still a box when the mode may not be changed. */
+    [_modeField setBezeled:YES];
+    [_modeField setDrawsBackground:YES];
+    [_modeField setTarget:self];
+    [_modeField setAction:@selector(enterMode:)];
+  }
+  [_modeField setStringValue:GWOctalModeText(_info.mode)];
+  /* Not disabled outright: a disabled field loses its box, and a mode that
+   * may not be changed is still shown in one, only dimmed. */
+  [_modeField setReadOnly:!editable];
+  CGFloat y = GWInspectorAddControlRow(body, @"Mode:", _modeField, BodyTop - 1) + 2;
+  y = [self addBitBoxes:@[ @"Owner", @"Group", @"Others" ]
+                   bits:@[ @0100, @010, @01 ]
+                caption:@"Execute:"
+                     to:body
+                      y:y
+                enabled:editable];
+  y = [self addBitBoxes:@[ @"setuid", @"setgid", @"sticky" ]
+                   bits:@[ @04000, @02000, @01000 ]
+                caption:@"Special:"
+                     to:body
+                      y:y
+                enabled:editable];
+  return GWInspectorAddRows(body, [_info unixRows], y - BelowCheckbox + 8) + BodyPad;
 }
 
 #pragma mark - Editing (S-INSP-201 to S-INSP-210)
@@ -740,7 +756,6 @@ static NSString *SectionTitle(NSUInteger index)
   }
   _info = info;
   _previewKey = nil;
-  _openWith = nil;
   [self render];
 }
 

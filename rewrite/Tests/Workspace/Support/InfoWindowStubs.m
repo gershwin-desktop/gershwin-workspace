@@ -16,3 +16,8 @@ NSImage *GWIconForItem(GWItem *item, CGFloat size)
 {
   return nil;
 }
+
+NSImage *GWIconForItemShowingPreview(GWItem *item, CGFloat size, BOOL preview)
+{
+  return nil;
+}

@@ -18,9 +18,10 @@ int main(void)
 
   START_SET("S-INSP-003 Info window cascade")
   NSPoint first = GWCascadeTopLeft(NSZeroPoint, NO, small, visible, 22);
-  PASS(NSEqualPoints(first, NSMakePoint(60, 770)), "the first window starts at the top left");
+  PASS(NSEqualPoints(first, NSMakePoint(650, 776)),
+       "the first window starts right of the middle, below the top");
   NSPoint next = GWCascadeTopLeft(first, YES, small, visible, 22);
-  PASS(NSEqualPoints(next, NSMakePoint(82, 748)), "the next steps down and to the right");
+  PASS(NSEqualPoints(next, NSMakePoint(672, 754)), "the next steps down and to the right");
   NSSize tall = NSMakeSize(300, 1000);
   NSPoint t = GWCascadeTopLeft(NSMakePoint(100, 700), YES, tall, visible, 22);
   PASS(NSEqualPoints(t, NSMakePoint(122, 678)),

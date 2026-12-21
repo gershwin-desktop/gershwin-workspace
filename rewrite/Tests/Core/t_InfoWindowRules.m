@@ -87,7 +87,7 @@ int main(void)
            "size on disk reads N bytes in M blocks");
       PASS((Row(rows, @"Born:") != nil) == (info.creationDate != nil),
            "a birth time row only where the system records one");
-      PASS(Row(rows, @"Device numbers:") == nil && Row(rows, @"Link to:") == nil,
+      PASS(Row(rows, @"Device numbers:") == nil && Row(rows, @"Link target:") == nil,
            "no device numbers or link target for a plain file");
     }
     {
@@ -101,7 +101,7 @@ int main(void)
       NSString *dangling = [folder stringByAppendingPathComponent:@"gone"];
       symlink("no/such/target", [dangling fileSystemRepresentation]);
       GWItemInfo *link = [GWItemInfo infoForPath:dangling];
-      PASS(link != nil && [Row([link unixRows], @"Link to:") isEqual:@"no/such/target"],
+      PASS(link != nil && [Row([link unixRows], @"Link target:") isEqual:@"no/such/target"],
            "a link shows its target as written, also when it leads nowhere");
     }
     END_SET("S-INSP-110 rows of the Unix section")

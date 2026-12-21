@@ -48,7 +48,12 @@ NSString *GWOctalModeText(unsigned mode);
 NSString *GWVolumeFormatName(NSString *fileSystemType);
 /* A count with thousands separators: "1,234,567". */
 NSString *GWGroupedNumber(unsigned long long value);
-/* "1.2 MB on disk (1,234,567 bytes)" (S-INSP-104). */
+/* A size as the Info windows write it: thousands, rounded, "Zero bytes", "4 KB",
+ * "1.5 MB".  brief drops the decimal from three digits on, as the header does. */
+NSString *GWInfoSizeText(unsigned long long bytes, BOOL brief);
+/* "12 bytes", "1 byte". */
+NSString *GWInfoBytesText(unsigned long long bytes);
+/* "1.2 MB on disk (1234567 bytes)" (S-INSP-104). */
 NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes);
 /* The information property list of a bundle in either layout, read as a
  * plain file: an NSBundle stays in the toolkit's table for good, so a

@@ -9,8 +9,9 @@
 #import "GWOperationsQuestion.h"
 #import <GWCore/GWCore.h>
 
-static const CGFloat WindowWidth = 300;
+static const CGFloat WindowWidth = 360;
 static const CGFloat Margin = 12;
+static const CGFloat RowGap = 6;
 
 @implementation GWInspectorSummary {
   NSArray *_paths;
@@ -125,11 +126,12 @@ static const CGFloat Margin = 12;
 {
   NSCountedSet *kinds = [[NSCountedSet alloc] init];
   for (GWItemInfo *info in _infos) {
-    [kinds addObject:info.kindDescription ?: @""];
+    /* A link is counted as what it is, not as what it leads to. */
+    [kinds addObject:info.isSymbolicLink ? @"symbolic link" : (info.kindDescription ?: @"")];
   }
   NSMutableArray *lines = [NSMutableArray array];
   for (NSString *kind in [[kinds allObjects] sortedArrayUsingSelector:@selector(compare:)]) {
-    [lines addObject:[NSString stringWithFormat:@"%@ (%lu)", kind,
+    [lines addObject:[NSString stringWithFormat:@"%@: %lu", kind,
                                                 (unsigned long)[kinds countForObject:kind]]];
   }
   return lines;
@@ -156,28 +158,27 @@ static const CGFloat Margin = 12;
   BOOL counted = totals && read; /* what the label needs */
   NSView *content = [[self window] contentView];
   [content setSubviews:@[]];
-  NSImageView *icon = [[NSImageView alloc] initWithFrame:NSMakeRect(Margin, 12, 32, 32)];
+  NSImageView *icon = [[NSImageView alloc] initWithFrame:NSMakeRect(24, 14, 48, 48)];
   NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
   /* Where the system has no picture for many items, the first one's. */
   [icon setImage:[workspace iconForFiles:_paths] ?: [workspace iconForFile:[_paths firstObject]]];
   [content addSubview:icon];
-  NSTextField *count = GWInspectorLabel([NSFont boldSystemFontOfSize:12], NSLeftTextAlignment);
+  NSTextField *count = GWInspectorLabel([NSFont boldSystemFontOfSize:13], NSLeftTextAlignment);
   [count setStringValue:[NSString stringWithFormat:@"%lu items", (unsigned long)[_paths count]]];
-  [count setFrame:NSMakeRect(Margin + 40, 20, WindowWidth - 2 * Margin - 40, 17)];
+  [count setFrame:NSMakeRect(84, 28, WindowWidth - 84 - Margin, 17)];
   [content addSubview:count];
 
-  NSMutableArray *rows = [NSMutableArray array];
-  [rows addObject:@[
-    @"Items:", totals ? GWGroupedNumber([_paths count] + _counter.items) : @"Calculating..."
-  ]];
-  [rows addObject:@[
-    @"Size:", totals ? GWSizeOnDiskText(_counter.bytesOnDisk, _counter.bytes) : @"Calculating..."
-  ]];
-  NSArray *kinds = read ? [self kindLines] : @[ @"Calculating..." ];
-  for (NSUInteger i = 0; i < [kinds count]; i++) {
-    [rows addObject:@[ i == 0 ? @"Kinds:" : @"", [kinds objectAtIndex:i] ]];
-  }
-  CGFloat y = GWInspectorAddRows(content, rows, 56) + 4;
+  /* One row to a line of the window, a little apart (the items counted are
+   * the ones selected, not what a folder holds). */
+  NSString *calculating = @"Calculating...";
+  NSString *itemsText = [NSString stringWithFormat:@"%lu items", (unsigned long)[_paths count]];
+  CGFloat y = GWInspectorAddRows(content, @[ @[ @"Items:", itemsText ] ], 79) + RowGap;
+  NSString *sizeText =
+      totals ? GWSizeOnDiskText(_counter.bytesOnDisk, _counter.bytes) : calculating;
+  y = GWInspectorAddRows(content, @[ @[ @"Size:", sizeText ] ], y) + RowGap;
+  NSArray *kinds = read ? [self kindLines] : @[ calculating ];
+  y = GWInspectorAddRows(content, @[ @[ @"Kinds:", [kinds componentsJoinedByString:@"\n"] ] ], y) +
+      RowGap;
   NSPopUpButton *label;
   if (counted) {
     label = GWInspectorLabelPopUp([self commonLabel]);
@@ -185,17 +186,17 @@ static const CGFloat Margin = 12;
   else {
     /* Disabled until the walk is done (S-INSP-401). */
     label = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 120, 22) pullsDown:NO];
-    [label addItemWithTitle:@"Calculating..."];
+    [label addItemWithTitle:calculating];
   }
   [label setEnabled:counted];
   [label setTarget:self];
   [label setAction:@selector(chooseLabel:)];
-  y = GWInspectorAddControlRow(content, @"Label:", label, y);
+  y = GWInspectorAddControlRow(content, @"Label:", label, y) + 8;
   NSString *locked = read ? [self lockText] : nil;
   if (locked != nil) {
     y = GWInspectorAddRows(content, @[ @[ @"Locked:", locked ] ], y);
   }
-  y += 10;
+  y += 19;
   NSWindow *window = [self window];
   NSRect frame = [window frame];
   NSRect next = [window frameRectForContentRect:NSMakeRect(0, 0, WindowWidth, y)];

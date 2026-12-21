@@ -37,13 +37,14 @@ int main(void)
     GWItemInfo *info = [[GWItemInfo infoForPath:file] retain];
     GWItemInfo *link = nil;
 
-    START_SET("S-INSP-101 the header shows the list view's size")
-    PASS_EQUAL([info headerSizeText], GWSizeText(123456), "a file shows the Size column's text")
+    START_SET("S-INSP-101 the header shows the size on disk")
+    PASS_EQUAL([info headerSizeText], GWInfoSizeText(info.sizeOnDisk, YES),
+               "a file shows its size on disk, briefly")
     MakeFolder(folder, @"dir");
     GWItemInfo *dirInfo = [GWItemInfo infoForPath:[folder stringByAppendingPathComponent:@"dir"]];
     PASS_EQUAL([dirInfo headerSizeText], @"--", "a folder shows -- until its size is known")
     PASS(info.modificationDate != nil, "and the modification date")
-    END_SET("S-INSP-101 the header shows the list view's size")
+    END_SET("S-INSP-101 the header shows the size on disk")
 
     START_SET("S-INSP-102 the order of the General rows")
     [[NSFileManager defaultManager]

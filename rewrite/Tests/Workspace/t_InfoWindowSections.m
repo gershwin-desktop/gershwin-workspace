@@ -30,11 +30,10 @@ int main(void)
 
   START_SET("S-INSP-005 the sections in order")
   NSArray *expected = @[
-    @"Comments", @"General", @"Name & Extension", @"Open with", @"Preview",
-    @"Ownership & Permissions", @"Unix"
+    @"Comments", @"General", @"Name & Extension", @"Preview", @"Ownership & Permissions", @"Unix"
   ];
   PASS_EQUAL(titles, expected,
-             "Comments, General, Name & Extension, Open with, Preview, "
+             "Comments, General, Name & Extension, Preview, "
              "Ownership & Permissions, Unix")
   END_SET("S-INSP-005 the sections in order")
 

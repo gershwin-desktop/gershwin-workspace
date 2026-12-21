@@ -190,7 +190,9 @@ BOOL GWParseOctalMode(NSString *text, unsigned *mode)
 
 NSString *GWOctalModeText(unsigned mode)
 {
-  return [NSString stringWithFormat:@"%04o", mode & 07777];
+  /* Three digits as people type them; a fourth only for the special bits. */
+  return (mode & 07000) != 0 ? [NSString stringWithFormat:@"%04o", mode & 07777]
+                             : [NSString stringWithFormat:@"%03o", mode & 0777];
 }
 
 NSString *GWVolumeFormatName(NSString *fileSystemType)
@@ -266,7 +268,8 @@ NSDictionary *GWBundleInfoAtPath(NSString *path)
 NSString *GWBundleVersionAtPath(NSString *path)
 {
   NSDictionary *info = GWBundleInfoAtPath(path);
-  for (NSString *key in @[ @"CFBundleShortVersionString", @"CFBundleVersion" ]) {
+  for (NSString *key in
+       @[ @"CFBundleShortVersionString", @"CFBundleVersion", @"ApplicationRelease" ]) {
     id version = [info objectForKey:key];
     if ([version isKindOfClass:[NSString class]] && [version length] > 0) {
       return version;
@@ -275,10 +278,49 @@ NSString *GWBundleVersionAtPath(NSString *path)
   return nil;
 }
 
+/* Kilobytes and up count in thousands and are rounded, not rounded up: a 12
+ * byte file that takes one 4096 byte block is "4 KB". */
+NSString *GWInfoSizeText(unsigned long long bytes, BOOL brief)
+{
+  if (bytes == 0) {
+    return @"Zero bytes";
+  }
+  if (bytes < 1000) {
+    return [NSString stringWithFormat:@"%llu %@", bytes, bytes == 1 ? @"byte" : @"bytes"];
+  }
+  NSArray *units = @[ @"KB", @"MB", @"GB", @"TB", @"PB" ];
+  double value = bytes / 1e3;
+  NSUInteger unit = 0;
+  while (round(value) >= 1000 && unit + 1 < [units count]) {
+    value /= 1000;
+    unit++;
+  }
+  /* Kilobytes are whole; the brief form (the header) also drops the
+   * decimal from three digits on. */
+  BOOL decimal = unit > 0 && !(brief && round(value) >= 100);
+  NSString *text = decimal ? [NSString stringWithFormat:@"%.1f", value]
+                           : [NSString stringWithFormat:@"%.0f", value];
+  if ([text hasSuffix:@".0"]) {
+    text = [text substringToIndex:[text length] - 2];
+  }
+  return [NSString stringWithFormat:@"%@ %@", text, [units objectAtIndex:unit]];
+}
+
+NSString *GWInfoBytesText(unsigned long long bytes)
+{
+  return [NSString stringWithFormat:@"%llu %@", bytes, bytes == 1 ? @"byte" : @"bytes"];
+}
+
+/* A disk's figure with its exact byte count, "1.1 GB (1061441536 bytes)". */
+static NSString *GWVolumeSizeText(unsigned long long bytes)
+{
+  return [NSString stringWithFormat:@"%@ (%@)", GWInfoSizeText(bytes, NO), GWInfoBytesText(bytes)];
+}
+
 NSString *GWSizeOnDiskText(unsigned long long onDisk, unsigned long long bytes)
 {
-  return [NSString stringWithFormat:@"%@ on disk (%@ %@)", GWSizeText(onDisk),
-                                    GWGroupedNumber(bytes), bytes == 1 ? @"byte" : @"bytes"];
+  return [NSString
+      stringWithFormat:@"%@ on disk (%@)", GWInfoSizeText(onDisk, NO), GWInfoBytesText(bytes)];
 }
 
 static NSString *DateText(NSDate *date, NSDateFormatterStyle style)
@@ -289,7 +331,7 @@ static NSString *DateText(NSDate *date, NSDateFormatterStyle style)
   NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
   [formatter setFormatterBehavior:NSDateFormatterBehavior10_4];
   [formatter setDateStyle:style];
-  [formatter setTimeStyle:style == NSDateFormatterLongStyle ? NSDateFormatterShortStyle : style];
+  [formatter setTimeStyle:NSDateFormatterShortStyle];
   return [formatter stringFromDate:date];
 }
 
@@ -506,7 +548,8 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     unsigned long long unit = vfs.f_frsize > 0 ? vfs.f_frsize : vfs.f_bsize;
     _volumeCapacity = (unsigned long long)vfs.f_blocks * unit;
     _volumeAvailable = (unsigned long long)vfs.f_bavail * unit;
-    _volumeUsed = ((unsigned long long)vfs.f_blocks - (unsigned long long)vfs.f_bfree) * unit;
+    /* What is not available to the user counts as used, so the three add up. */
+    _volumeUsed = _volumeCapacity > _volumeAvailable ? _volumeCapacity - _volumeAvailable : 0;
   }
   _volumeFormat = GWVolumeFormatName([self fileSystemType]);
 }
@@ -619,11 +662,11 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
 - (NSString *)headerSizeText
 {
   if (_isVolumeRoot) {
-    return GWSizeText(_volumeCapacity);
+    return GWInfoSizeText(_volumeUsed, YES);
   }
   /* The list view's Size column text, so an item never shows two sizes
    * (Operations.md 2.6, note 5). */
-  return _isFolder ? @"--" : GWSizeText(_size);
+  return _isFolder ? @"--" : GWInfoSizeText(_sizeOnDisk, YES);
 }
 
 - (NSArray *)generalRowsWithFolderSize:(NSString *)sizeText
@@ -637,9 +680,9 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     if (_volumeFormat != nil) {
       add(@"Format:", _volumeFormat);
     }
-    add(@"Capacity:", GWSizeText(_volumeCapacity));
-    add(@"Available:", GWSizeText(_volumeAvailable));
-    add(@"Used:", GWSizeText(_volumeUsed));
+    add(@"Capacity:", GWVolumeSizeText(_volumeCapacity));
+    add(@"Available:", GWVolumeSizeText(_volumeAvailable));
+    add(@"Used:", GWVolumeSizeText(_volumeUsed));
   }
   else if (_isFolder) {
     add(@"Size:", sizeText ?: @"Calculating...");
@@ -668,13 +711,13 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     [rows addObject:@[ caption, text ]];
   };
   add(@"Inode:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_ino]);
-  add(@"Device:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_dev]);
+  add(@"Device:", [NSString stringWithFormat:@"%u, %u", (unsigned)major(_stat.st_dev),
+                                             (unsigned)minor(_stat.st_dev)]);
   add(@"Links:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_nlink]);
-  add(@"Size:", [NSString stringWithFormat:@"%@ bytes", GWGroupedNumber(_size)]);
-  add(@"On disk:",
-      [NSString stringWithFormat:@"%@ bytes in %llu blocks", GWGroupedNumber(_sizeOnDisk),
-                                 (unsigned long long)_stat.st_blocks]);
-  add(@"Block size:", [NSString stringWithFormat:@"%llu", (unsigned long long)_stat.st_blksize]);
+  add(@"Size:", GWInfoBytesText(_size));
+  add(@"On disk:", [NSString stringWithFormat:@"%@ in %llu blocks", GWInfoBytesText(_sizeOnDisk),
+                                              (unsigned long long)_stat.st_blocks]);
+  add(@"Block size:", GWInfoBytesText((unsigned long long)_stat.st_blksize));
   if (S_ISCHR(_stat.st_mode) || S_ISBLK(_stat.st_mode)) {
     add(@"Device numbers:", [NSString stringWithFormat:@"%u, %u", (unsigned)major(_stat.st_rdev),
                                                        (unsigned)minor(_stat.st_rdev)]);
@@ -686,7 +729,7 @@ static int SetLockedOnDescriptor(int fd, BOOL locked)
     add(@"Born:", DateText(_creationDate, NSDateFormatterMediumStyle));
   }
   if (_linkTarget != nil) {
-    add(@"Link to:", _linkTarget);
+    add(@"Link target:", _linkTarget);
   }
   return rows;
 }

@@ -187,6 +187,33 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
   return [NSString stringWithFormat:@"%u", (unsigned)_stat.st_uid];
 }
 
+/* What a file's name says it is, by extension. */
+static NSString *KindOfExtension(NSString *extension)
+{
+  static NSDictionary *kinds;
+  if (kinds == nil) {
+    kinds = @{
+      @"txt" : @"Plain Text Document",
+      @"png" : @"PNG Image",
+      @"jpg" : @"JPEG Image",
+      @"jpeg" : @"JPEG Image",
+      @"gif" : @"GIF Image",
+      @"bmp" : @"BMP Image",
+      @"ico" : @"Icon Image",
+      @"iso" : @"Disk Image",
+      @"avi" : @"AVI Movie",
+      @"flac" : @"FLAC Audio",
+      @"c" : @"C Source",
+      @"h" : @"C Header",
+      @"js" : @"JavaScript Source",
+      @"json" : @"JSON Document",
+      @"css" : @"CSS Stylesheet",
+      @"html" : @"HTML Document"
+    };
+  }
+  return [kinds objectForKey:[extension lowercaseString]];
+}
+
 - (NSString *)kindDescription
 {
   NSBundle *bundle = [NSBundle bundleForClass:[GWItem class]];
@@ -196,13 +223,17 @@ static NSString *const GWFinderInfoName = @"com.apple.FinderInfo";
                  ? [bundle localizedStringForKey:@"Application" value:@"Application" table:nil]
                  : [bundle localizedStringForKey:@"Folder" value:@"Folder" table:nil];
     case GWItemKindSymbolicLink:
-      return [bundle localizedStringForKey:@"Symbolic Link" value:@"Symbolic Link" table:nil];
+      return [bundle localizedStringForKey:@"symbolic link" value:@"symbolic link" table:nil];
     case GWItemKindFile: {
-      NSString *extension = [[_name pathExtension] uppercaseString];
-      if ([extension length] > 0) {
-        return [extension stringByAppendingString:@" File"];
+      NSString *known = KindOfExtension([_name pathExtension]);
+      if (known != nil) {
+        return [bundle localizedStringForKey:known value:known table:nil];
       }
-      return [bundle localizedStringForKey:@"Document" value:@"Document" table:nil];
+      /* A program is what its permissions say, not what its name says. */
+      [self loadAttributes];
+      BOOL executable = (_stat.st_mode & (S_IXUSR | S_IXGRP | S_IXOTH)) != 0;
+      NSString *kind = executable ? @"Executable" : @"Document";
+      return [bundle localizedStringForKey:kind value:kind table:nil];
     }
     case GWItemKindOther:
       break;

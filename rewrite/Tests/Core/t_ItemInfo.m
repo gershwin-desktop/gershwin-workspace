@@ -65,14 +65,23 @@ int main(void)
     PASS(!GWParseOctalMode(@"75", NULL) && !GWParseOctalMode(@"789", NULL) &&
              !GWParseOctalMode(@"07555", NULL) && !GWParseOctalMode(@"rwx", NULL),
          "anything else is refused")
-    PASS([GWOctalModeText(0755) isEqualToString:@"0755"], "the field shows four digits")
+    PASS([GWOctalModeText(0755) isEqualToString:@"755"] &&
+             [GWOctalModeText(04755) isEqualToString:@"4755"],
+         "the field shows three digits, four with a special bit")
     END_SET("permission values")
 
     START_SET("text")
     PASS([GWGroupedNumber(1234567) isEqualToString:@"1,234,567"], "thousands are grouped")
     PASS([GWGroupedNumber(999) isEqualToString:@"999"], "small numbers are not")
-    PASS([GWSizeOnDiskText(1200000, 1234567) isEqualToString:@"1.2 MB on disk (1,234,567 bytes)"],
+    PASS([GWSizeOnDiskText(1200000, 1234567) isEqualToString:@"1.2 MB on disk (1234567 bytes)"],
          "size on disk and exact bytes (S-INSP-104)")
+    PASS([GWInfoSizeText(0, NO) isEqualToString:@"Zero bytes"] &&
+             [GWInfoSizeText(4096, NO) isEqualToString:@"4 KB"] &&
+             [GWInfoSizeText(1500000, NO) isEqualToString:@"1.5 MB"] &&
+             [GWInfoSizeText(1000000, NO) isEqualToString:@"1 MB"] &&
+             [GWInfoSizeText(270553174016ULL, YES) isEqualToString:@"271 GB"] &&
+             [GWInfoSizeText(270553174016ULL, NO) isEqualToString:@"270.6 GB"],
+         "sizes read as a short count of units, the header without decimals from 100 (S-INSP-104)")
     PASS([GWVolumeFormatName(@"vfat") isEqualToString:@"MS-DOS (FAT)"] &&
              [GWVolumeFormatName(@"msdosfs") isEqualToString:@"MS-DOS (FAT)"],
          "vfat and msdosfs are one format (S-INSP-103)")
@@ -80,6 +89,27 @@ int main(void)
          "iso9660 and cd9660 are one format")
     PASS(GWVolumeFormatName(@"weirdfs") == nil, "an unknown format has no name")
     END_SET("text")
+
+    START_SET("kinds of files")
+    WriteFile(folder, @"pic.png", 10);
+    WriteFile(folder, @"data.unknown", 10);
+    WriteFile(folder, @"tool.unknown2", 10);
+    chmod([[folder stringByAppendingPathComponent:@"tool.unknown2"] fileSystemRepresentation],
+          0755);
+    PASS([[GWItemInfo infoForPath:[folder stringByAppendingPathComponent:@"report.txt"]]
+                 .kindDescription isEqualToString:@"Plain Text Document"],
+         "a text file is a Plain Text Document")
+    PASS(
+        [[GWItemInfo infoForPath:[folder stringByAppendingPathComponent:@"pic.png"]].kindDescription
+            isEqualToString:@"PNG Image"],
+        "a PNG is a PNG Image")
+    PASS([[GWItemInfo infoForPath:[folder stringByAppendingPathComponent:@"data.unknown"]]
+                 .kindDescription isEqualToString:@"Document"],
+         "an unknown file is a Document")
+    PASS([[GWItemInfo infoForPath:[folder stringByAppendingPathComponent:@"tool.unknown2"]]
+                 .kindDescription isEqualToString:@"Executable"],
+         "an unknown file with an execute bit is an Executable")
+    END_SET("kinds of files")
 
     START_SET("the Finder flags word")
     unsigned char raw[32] = { 0 };
@@ -105,7 +135,7 @@ int main(void)
     PASS(info.size == 5000, "the byte size")
     NSArray *rows = [info generalRowsWithFolderSize:nil];
     PASS([[Captions(rows) objectAtIndex:0] isEqualToString:@"Kind:"], "Kind comes first")
-    PASS([Row(rows, @"Size:") hasSuffix:@"(5,000 bytes)"], "Size names the exact bytes")
+    PASS([Row(rows, @"Size:") hasSuffix:@"(5000 bytes)"], "Size names the exact bytes")
     PASS([Row(rows, @"Where:") isEqualToString:folder], "Where is the parent folder")
     PASS(Row(rows, @"Modified:") != nil, "the modification date is shown")
     PASS(Row(rows, @"Version:") == nil && Row(rows, @"Original:") == nil,
@@ -114,10 +144,10 @@ int main(void)
     PASS(info.canChangePermissions, "the owner may change permissions")
     PASS(info.mode == 0644 || info.mode == 0664 || info.mode == 0600, "the mode is read")
     NSArray *facts = [info unixRows];
-    PASS([Row(facts, @"Size:") isEqualToString:@"5,000 bytes"], "Unix size in bytes")
+    PASS([Row(facts, @"Size:") isEqualToString:@"5000 bytes"], "Unix size in bytes")
     PASS([Row(facts, @"On disk:") rangeOfString:@" blocks"].location != NSNotFound,
          "size on disk in blocks")
-    PASS(Row(facts, @"Link to:") == nil && Row(facts, @"Device numbers:") == nil,
+    PASS(Row(facts, @"Link target:") == nil && Row(facts, @"Device numbers:") == nil,
          "facts that do not apply are left out (S-INSP-110)")
     PASS([[info headerSizeText] length] > 0, "the header has a size")
     END_SET("a file")
@@ -166,7 +196,7 @@ int main(void)
     PASS([linkInfo.kindDescription isEqualToString:@"Alias"], "its kind is Alias")
     NSArray *linkRows = [linkInfo generalRowsWithFolderSize:nil];
     PASS([Row(linkRows, @"Original:") isEqualToString:@"/"], "Original is the target as written")
-    PASS([Row([linkInfo unixRows], @"Link to:") isEqualToString:@"/"], "and the Unix row too")
+    PASS([Row([linkInfo unixRows], @"Link target:") isEqualToString:@"/"], "and the Unix row too")
     PASS(!linkInfo.canChangePermissions, "a link's permissions cannot be edited (S-INSP-210)")
     PASS(!linkInfo.isFolder, "the facts are those of the link, not of its target")
     END_SET("folders and links")

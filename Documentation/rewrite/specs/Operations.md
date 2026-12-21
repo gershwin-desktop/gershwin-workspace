@@ -778,12 +778,15 @@ the user browses on.
 - **S-INSP-002** The window is titled "name Info" (the name as the item is
   shown, so a disk shows its label).  It is titled, closable and
   miniaturizable, not resizable, and is not a dialog: 300 wide, side margins of
-  12, a header with a 32 icon beside the name, the size and the modification
-  date ("Modified: date", long format), disclosure sections with no
-  separator lines, rows 17 high.  It grows and shrinks with its open
+  12, a header with a 32 icon beside the name in bold, the size at the right
+  margin on the name's line and the modification date ("Modified: date", long
+  format) below, disclosure sections with no separator lines, rows 19 high
+  with captions right-aligned in a column that ends at 94 and values from 104.
+  The first window's top left is 150 right of the middle of the screen and 24
+  below the menu bar.  It grows and shrinks with its open
   sections and keeps its top edge fixed.  Cards: Q-B-0021.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowOpen.m` (title, style, width; header and growth are not).
 - **S-INSP-003** Windows opened together cascade: each steps down and to the
-  right from the last one; a window taller than the screen still steps on
+  right (22 each way) from the last one, also after that one was closed; a window taller than the screen still steps on
   while its upper half shows; the steps start over at the top when one would
   not fit.  Cards: none.  Test: unit
   `rewrite/Tests/Workspace/t_WindowPlace.m` (the stepping; the one-window-per-item
@@ -792,8 +795,9 @@ the user browses on.
   not highlighted and no field is being edited until the user clicks one;
   Tab still moves into the controls.  Cards: none.  Test: unit `rewrite/Tests/Workspace/t_InfoWindowOpen.m`.
 - **S-INSP-005** Sections, in order: Comments, General, Name & Extension,
-  Open with (S-PREF-401), Preview, Ownership & Permissions and, where the system has the facts,
-  Unix.  Each has a disclosure triangle (drawn by the application: the theme
+  Preview, Ownership & Permissions and, where the system has the facts,
+  Unix.  There is no "Open with" section; the application choice lives in
+  S-PREF-401's own place.  Each has a disclosure triangle (drawn by the application: the theme
   has none, pointing right when closed and down when open).  Which sections
   are open is remembered for all windows in `InfoWindowOpenSections`, stored
   with the English section titles whatever the language shown; the first
@@ -804,17 +808,22 @@ the user browses on.
 
 ## 2.2 What each section shows (1xx)
 
-- **S-INSP-101** The header shows the item's icon, its name, its size as the
-  list view's Size column shows it (the size on disk) and its modification
-  date.  A folder shows "--" until its size is known.  Cards: none.  Test: unit `rewrite/Tests/Core/t_InspectorModel.m`.
+- **S-INSP-101** The header shows the item's icon, its name, its size on
+  disk and its modification date.  The size is a short count of units:
+  kilobytes rounded to whole, megabytes and more with one decimal that
+  vanishes when zero ("4 KB", "1.5 MB", "Zero bytes"), without decimals from
+  100 on ("269 GB").  A disk shows what is used.  A folder shows "--" until
+  its size is known.  An image's header icon is a thumbnail of the image.  Cards: none.  Test: unit `rewrite/Tests/Core/t_InspectorModel.m`.
 - **S-INSP-102** General rows, in order: Kind (the item's kind; "Alias"
-  for a Finder alias or a symbolic link, whatever it leads to), Size, Where
+  for a Finder alias or a symbolic link, whatever it leads to; other kinds by
+  name, as "Plain Text Document", "PNG Image", "Executable" for a file with
+  an execute bit and "Document" for what is not known), Size, Where
   (the parent folder's path), Created (only where the date is known),
   Modified, Version (only for applications: the short version, else the
   release), Original (only for aliases and links: where they lead, as
   written for a link; empty when an alias's original is gone), then the
-  Label pop-up, the Stationery Pad check box (files only) and the Locked
-  check box (only where locking is supported).  Cards: Q-A-0068, Q-A-0075,
+  Label pop-up, the Stationery Pad check box (everything but folders) and the Locked
+  check box (only where locking is supported; dimmed for a link).  Cards: Q-A-0068, Q-A-0075,
   Q-A-0065.  Test: unit `rewrite/Tests/Core/t_InspectorModel.m`, `rewrite/Tests/Core/t_ItemInfo.m`.
 - **S-INSP-103** For a disk (a volume root) General shows Kind, Format,
   Capacity, Available, Used, Where, dates and the label; the size row is
@@ -824,7 +833,7 @@ the user browses on.
   mapped to one set (vfat and msdosfs, iso9660 and cd9660).  Cards:
   Q-A-0071.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`.
 - **S-INSP-104** Size.  A file shows its size in the readable unit, then
-  "on disk" and the exact byte count: "1.2 MB on disk (1,234,567 bytes)".
+  "on disk" and the exact byte count: "1.2 MB on disk (1234567 bytes)", with no thousands separator.
   A folder shows "Calculating..." first and then "size for N items", where
   the total counts regular files only (links are not followed, so a link
   into another volume does not count that volume) and the items are
@@ -843,7 +852,8 @@ the user browses on.
   can be written.  Cards: none.  Test: unit `rewrite/Tests/Core/t_InspectorModel.m`.
 - **S-INSP-107** Preview shows the item's contents through the same
   provider as the column view's preview column (S-VIEW 3.3), or the item's
-  icon at 128 for what the provider cannot show.  The picture is rebuilt only
+  icon at 128 for what the provider cannot show.  A text file shows a small
+  white page with its first lines, and a link what it leads to.  The picture is rebuilt only
   when the item or its modification date changed, not on every refresh.
   Cards: Q-A-0084.  Test: unit `rewrite/Tests/Core/t_InfoQuirks.m`.
 - **S-INSP-108** Ownership & Permissions shows "You can:" (Read & Write,
@@ -852,15 +862,16 @@ the user browses on.
   with the same four values.  The values are derived from the permission bits
   of the class.  Cards: Q-A-0072.  Test: unit `rewrite/Tests/Core/t_ItemInfo.m`, `rewrite/Tests/Core/t_InspectorModel.m`.
 - **S-INSP-109** Where the system has Unix facts (not on Windows, S-PLAT-801),
-  the same section also has the octal mode field, the Execute check boxes for
-  Owner, Group and Others (files only; a folder is searched by its read
-  access) and the Special check boxes setuid, setgid and sticky.  All follow
+  the same section also has the octal mode field (three digits, four with a special bit), the Execute
+  check boxes for Owner, Group and Others (also for a folder) and the Special
+  check boxes setuid, setgid and sticky.  The mode field stays a box, dimmed,
+  when the mode may not be changed.  All follow
   the mode on disk.  Cards: Q-A-0070.  Test: unit `rewrite/Tests/Core/t_InfoWindowRules.m`.
 - **S-INSP-110** The Unix section is a list of rows taken from `lstat`:
   inode, device, link count, size in bytes, size on disk ("N bytes in M
-  blocks"), block size, device numbers (only for special files), access,
-  modification, change and birth times (medium date style), and the link
-  target for a symbolic link.  A row whose value the system does not know is
+  blocks"), block size, the device as "major, minor", access,
+  modification, change and birth times (short time style, no seconds), and
+  "Link target:" for a symbolic link; sizes read "N bytes".  A row whose value the system does not know is
   not shown; nothing is guessed.  The birth time is shown only where the system
   records one (FreeBSD, and Linux where the file system keeps it); not on
   OpenBSD.  A link's target that fills the whole buffer is refused rather than
@@ -973,10 +984,11 @@ the user browses on.
 ## 2.5 Summary window (4xx)
 
 - **S-INSP-401** The summary window ("Summary Info") is one window, reused,
-  titled "Summary Info", centred, with nothing focused.  It shows the
-  multiple-selection icon and "N items", then Items, Size (the total in the
+  titled "Summary Info", 360 wide, centred, with nothing focused.  It shows
+  the multiple-selection icon and "N items", then Items (the number of items
+  selected, not what folders hold), Size (the total in the
   readable unit with the size on disk and exact bytes), Kinds (one line per
-  kind with its count, sorted), the Label pop-up and, where locking is
+  kind, "Folder: 1", sorted; links count as "symbolic link"), the Label pop-up and, where locking is
   supported, Locked ("Yes", "No", "Mixed").  The counting runs in the
   background: Size and the Label pop-up show "Calculating..." and the pop-up
   is disabled until the walk is done.  Cards: Q-A-0080.  Test: unit `rewrite/Tests/Workspace/t_InfoSummary.m` (kinds, Locked row).

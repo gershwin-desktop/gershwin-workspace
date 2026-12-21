@@ -26,6 +26,7 @@ static const CGFloat CascadeStep = 22;
   NSMutableArray *_windows;
   /* The top left corner of the window placed last. */
   NSPoint _lastTopLeft;
+  BOOL _hasPlaced;
   NSMutableDictionary *_lockRequests;
 }
 
@@ -105,10 +106,12 @@ static const CGFloat CascadeStep = 22;
  * top when one would not fit (S-INSP-003). */
 - (void)place:(NSWindow *)window
 {
-  NSPoint topLeft = GWCascadeTopLeft(_lastTopLeft, [_windows count] > 0, [window frame].size,
+  NSPoint topLeft = GWCascadeTopLeft(_lastTopLeft, _hasPlaced, [window frame].size,
                                      [[NSScreen mainScreen] visibleFrame], CascadeStep);
   [window setFrameTopLeftPoint:topLeft];
   _lastTopLeft = topLeft;
+  /* Closing windows does not send the next one back to the start. */
+  _hasPlaced = YES;
 }
 
 #pragma mark - GWInspectorOwner
