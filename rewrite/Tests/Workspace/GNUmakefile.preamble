@@ -469,17 +469,22 @@ t_SidebarPlaces_OBJC_FILES += GWPlaceCounterpart.m
 
 # (S-SHELL-100 to S-SHELL-132) The launcher starts real child processes.
 t_Launcher_OBJC_FILES += GWLauncher.m
+t_Launcher_OBJC_FILES += GWStationery.m
 ../../Workspace/GWLauncher.m_FILE_FLAGS += -fobjc-arc
 
 # The launcher is what these sources open files and applications through (S-SHELL-104).
 t_DockController_OBJC_FILES += GWLauncher.m
+t_DockController_OBJC_FILES += GWStationery.m
 t_DockLabel_OBJC_FILES += GWLauncher.m
+t_DockLabel_OBJC_FILES += GWStationery.m
 t_InfoSummary_OBJC_FILES += GWLauncher.m
 t_InfoWindowFollow_OBJC_FILES += GWLauncher.m
 t_InfoWindowOpen_OBJC_FILES += GWLauncher.m
 t_InfoWindowSections_OBJC_FILES += GWLauncher.m
 t_LookInsidePanel_OBJC_FILES += GWLauncher.m
+t_LookInsidePanel_OBJC_FILES += GWStationery.m
 t_LookInsideSelection_OBJC_FILES += GWLauncher.m
+t_LookInsideSelection_OBJC_FILES += GWStationery.m
 
 # (S-SHELL-280 to S-SHELL-289) The font watcher is built in as it is, with
 # ARC like the application, with the tool lookup it calls; it watches
@@ -492,11 +497,14 @@ t_FontWatcher_TOOL_LIBS += -lGWCoreServices
 # (S-SHELL-217 to S-SHELL-220) The global shortcut manager is built in as it
 # is, with ARC like the application; it starts programs through the launcher.
 t_GlobalShortcutsManager_OBJC_FILES += GWGlobalShortcuts.m GWLauncher.m
+t_GlobalShortcutsManager_OBJC_FILES += GWStationery.m
 ../../Workspace/GWGlobalShortcuts.m_FILE_FLAGS += -fobjc-arc
 
 # (S-SHELL-317) The extension manager opens addresses through the launcher.
 t_ExtensionsManager_OBJC_FILES += GWLauncher.m
+t_ExtensionsManager_OBJC_FILES += GWStationery.m
 t_ExtensionBadges_OBJC_FILES += GWLauncher.m
+t_ExtensionBadges_OBJC_FILES += GWStationery.m
 
 # (S-SHELL-330) The termination signal listener.
 t_TerminationSignal_OBJC_FILES += GWTerminationSignal.m
@@ -510,7 +518,7 @@ t_ModalEditMenu_OBJC_FILES += GWModalEditMenu.m
 t_Stationery_OBJC_FILES += GWStationery.m
 ../../Workspace/GWStationery.m_FILE_FLAGS += -fobjc-arc
 
-# GWOpenWith opens stationery pads through GWStationery (S-VIEW-365).
+# The launcher opens stationery pads as copies through GWStationery (S-VIEW-365).
 t_InfoWindowSections_OBJC_FILES += GWStationery.m
 t_InfoSummary_OBJC_FILES += GWStationery.m
 t_InfoWindowFollow_OBJC_FILES += GWStationery.m

@@ -4,6 +4,7 @@
  */
 
 #import "GWLauncher.h"
+#import "GWStationery.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
@@ -462,6 +463,13 @@ static NSDictionary *URLEnvironment = nil;
 
 + (BOOL)openFile:(NSString *)path withApplication:(NSString *)application
 {
+  /* Every file open of the program ends here, so a stationery pad opens as
+   * a fresh copy, never itself, whoever asks (S-VIEW-365).  nil: no copy
+   * could be made, and the pad is not opened in its place. */
+  path = GWStationeryOpenTarget(path);
+  if (path == nil) {
+    return NO;
+  }
   NSWorkspace *workspace = [NSWorkspace sharedWorkspace];
   if (application == nil) {
     NSString *claimed = nil, *type = nil;

@@ -1410,8 +1410,11 @@ schedule file.
   second half) is not part of this: the application is the one that opens
   the file's type as usual, so no table is needed.  Cards: Q-B-0241,
   Q-B-0057.  Test: unit `rewrite/Tests/Workspace/t_Stationery.m` (the copy,
-  its metadata, the naming, the read-only folder); the open hook needs a
-  running application and is not tested.
+  its metadata, the naming, the read-only folder); the rule sits in
+  `GWLauncher openFile:withApplication:`, where every file open ends (the
+  viewer, Open With, the Dock stack, Look Inside, the desktop background and
+  the request services), and `rewrite/Tests/Workspace/t_Launcher.m` shows the
+  application is given the copy.
 
 Design-away notes (area 4).
 

@@ -11,6 +11,7 @@
 #import "GWLauncher.h"
 #import "Testing.h"
 #import <AppKit/AppKit.h>
+#import <GWCore/GWCore.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -204,6 +205,31 @@ int main(void)
     PASS([Alerts count] == 0, "and no alert was raised");
     PASS(![GWLauncher launchApplication:@"/nonexistent/Quokka.app"], "a missing application fails");
     END_SET("applications (S-SHELL-104, S-SHELL-105)")
+
+    START_SET("S-VIEW-365 every file open of a stationery pad opens a copy")
+    /* The rule sits in the launcher, where the viewer, the Dock stack, Look
+     * Inside and the desktop all pass, so none of them opens the pad. */
+    NSString *padArgs = [dir stringByAppendingPathComponent:@"pad-args.txt"];
+    NSString *padApp = [dir stringByAppendingPathComponent:@"Pad.app"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:padApp
+                              withIntermediateDirectories:YES
+                                               attributes:nil
+                                                    error:NULL];
+    WriteExecutable([padApp stringByAppendingPathComponent:@"Pad"],
+                    [NSString stringWithFormat:@"#!/bin/sh\necho \"$@\" > %@\nsleep 1\n", padArgs]);
+    NSString *pad = [dir stringByAppendingPathComponent:@"Letter.txt"];
+    [@"Dear" writeToFile:pad atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+    NSMutableData *info = [NSMutableData dataWithLength:32];
+    ((unsigned char *)[info mutableBytes])[9] = GWFinderFlagStationery & 0xFF;
+    ((unsigned char *)[info mutableBytes])[8] = (GWFinderFlagStationery >> 8) & 0xFF;
+    GWWriteFinderInfo(pad, info);
+    PASS([GWLauncher openFile:pad withApplication:padApp], "a pad is opened by the launcher");
+    PASS(WaitForFile(padArgs), "the application starts");
+    NSString *copy = [dir stringByAppendingPathComponent:@"Letter copy.txt"];
+    PASS([Slurp(padArgs) isEqualToString:[@"-GSFilePath " stringByAppendingString:copy]],
+         "and is given the copy, not the pad (%s)", [Slurp(padArgs) UTF8String]);
+    PASS([[NSFileManager defaultManager] fileExistsAtPath:copy], "which exists beside the pad");
+    END_SET("S-VIEW-365 every file open of a stationery pad opens a copy")
 
     START_SET("addresses (S-SHELL-317, S-SHELL-318)")
     [Alerts removeAllObjects];
