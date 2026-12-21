@@ -8,12 +8,6 @@
 
 #import <Foundation/Foundation.h>
 
-/* UI metrics shared with the other panels of the rewrite. */
-static const CGFloat Margin = 20;
-static const CGFloat Gap = 12;
-static const CGFloat ButtonHeight = 24;
-static const CGFloat MinimumButtonWidth = 72;
-
 /* The frames of the panel's parts in its content view (origin bottom left). */
 typedef struct {
   NSRect title, snapshots, items, schedule, show, restore, spinner, status;

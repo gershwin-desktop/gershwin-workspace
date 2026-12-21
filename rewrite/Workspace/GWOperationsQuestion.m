@@ -4,12 +4,9 @@
  */
 
 #import "GWOperationsQuestion.h"
+#import "GWPanelMetrics.h"
 
-static const CGFloat Margin = 20;
 static const CGFloat IconSide = 48;
-static const CGFloat ButtonHeight = 24;
-static const CGFloat ButtonGap = 12;
-static const CGFloat MinimumButtonWidth = 72;
 static const CGFloat MinimumWidth = 420;
 
 /* The modes a panel may be started in: a question can arrive while another
@@ -215,19 +212,20 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   CGFloat buttonsWidth = 0;
   for (NSString *title in question.buttons) {
     CGFloat w = ceil([title sizeWithAttributes:@{ NSFontAttributeName : buttonFont }].width) + 28;
-    w = MAX(w, MinimumButtonWidth);
+    w = MAX(w, GWPanelMinimumButtonWidth);
     [widths addObject:@(w)];
-    buttonsWidth += w + ButtonGap;
+    buttonsWidth += w + GWPanelGap;
   }
-  CGFloat width = MAX(MinimumWidth, buttonsWidth - ButtonGap + 2 * Margin);
-  CGFloat textLeft = Margin + IconSide + 16;
-  CGFloat textWidth = width - textLeft - Margin;
+  CGFloat width = MAX(MinimumWidth, buttonsWidth - GWPanelGap + 2 * GWPanelMargin);
+  CGFloat textLeft = GWPanelMargin + IconSide + 16;
+  CGFloat textWidth = width - textLeft - GWPanelMargin;
   CGFloat titleHeight = TextHeight(question.title, titleFont, textWidth);
   CGFloat textHeight = TextHeight(question.text, textFont, textWidth);
   CGFloat checkHeight = 22 * (CGFloat)[question.checkboxes count];
   CGFloat textBlock = titleHeight + (textHeight > 0 ? 8 + textHeight : 0) +
                       (checkHeight > 0 ? 10 + checkHeight : 0);
-  CGFloat height = Margin + MAX(IconSide, textBlock) + 20 + ButtonHeight + Margin;
+  CGFloat height =
+      GWPanelMargin + MAX(IconSide, textBlock) + 20 + GWPanelButtonHeight + GWPanelMargin;
 
   NSPanel *panel = [[panelClass alloc] initWithContentRect:NSMakeRect(0, 0, width, height)
                                               styleMask:NSTitledWindowMask
@@ -238,14 +236,15 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   NSView *content = [panel contentView];
 
   NSImageView *icon = [[NSImageView alloc]
-      initWithFrame:NSMakeRect(Margin, height - Margin - IconSide, IconSide, IconSide)];
+      initWithFrame:NSMakeRect(GWPanelMargin, height - GWPanelMargin - IconSide, IconSide,
+                               IconSide)];
   [icon setImage:question.picture ?: [NSApp applicationIconImage]];
   /* A smaller picture is brought up to the slot, as the application's is. */
   [icon setImageScaling:NSImageScaleProportionallyUpOrDown];
   [icon setEditable:NO];
   [content addSubview:icon];
 
-  CGFloat y = height - Margin;
+  CGFloat y = height - GWPanelMargin;
   [content addSubview:Label(question.title, titleFont,
                             NSMakeRect(textLeft, y - titleHeight, textWidth, titleHeight))];
   y -= titleHeight;
@@ -273,13 +272,14 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
   /* The default sits at the right edge and the others follow it leftwards
    * in the order given, so a destructive choice listed later never sits
    * beside the default (S-OPS-101). */
-  CGFloat x = width - Margin;
+  CGFloat x = width - GWPanelMargin;
   NSInteger cancel =
       question.cancelIndex >= 0 ? question.cancelIndex : (NSInteger)[question.buttons count] - 1;
   for (NSUInteger i = 0; i < [question.buttons count]; i++) {
     CGFloat w = [[widths objectAtIndex:i] doubleValue];
     x -= w;
-    NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(x, Margin, w, ButtonHeight)];
+    NSButton *button =
+        [[NSButton alloc] initWithFrame:NSMakeRect(x, GWPanelMargin, w, GWPanelButtonHeight)];
     [button setTitle:[question.buttons objectAtIndex:i]];
     [button setFont:buttonFont];
     [button setBezelStyle:NSRoundedBezelStyle];
@@ -293,7 +293,7 @@ static NSTextField *Label(NSString *text, NSFont *font, NSRect frame)
       [button setKeyEquivalent:@"\e"];
     }
     [content addSubview:button];
-    x -= ButtonGap;
+    x -= GWPanelGap;
   }
   return panel;
 }

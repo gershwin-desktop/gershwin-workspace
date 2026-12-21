@@ -4,17 +4,14 @@
  */
 
 #import "GWRunPanel.h"
+#import "GWPanelMetrics.h"
 
 #import "GWCompletionEditor.h"
 #import "GWRunCompletion.h"
 
-static const CGFloat Margin = 20;
 static const CGFloat PanelWidth = 500;
 static const CGFloat LabelHeight = 18;
-static const CGFloat FieldHeight = 22;
-static const CGFloat ButtonHeight = 24;
 static const CGFloat ButtonWidth = 100;
-static const CGFloat ButtonGap = 12;
 /* The panel's top keeps this far below the menu bar. */
 static const CGFloat BelowMenuBar = 14;
 static const CGFloat MenuBarHeight = 22;
@@ -39,8 +36,8 @@ static const CGFloat MenuBarHeight = 22;
 
 - (NSButton *)buttonTitled:(NSString *)title action:(SEL)action x:(CGFloat)x
 {
-  NSButton *button =
-      [[NSButton alloc] initWithFrame:NSMakeRect(x, Margin, ButtonWidth, ButtonHeight)];
+  NSButton *button = [[NSButton alloc]
+      initWithFrame:NSMakeRect(x, GWPanelMargin, ButtonWidth, GWPanelButtonHeight)];
   [button setTitle:title];
   [button setTarget:self];
   [button setAction:action];
@@ -50,7 +47,8 @@ static const CGFloat MenuBarHeight = 22;
 
 - (void)buildPanel
 {
-  CGFloat height = Margin + LabelHeight + 8 + FieldHeight + Margin + ButtonHeight + Margin;
+  CGFloat height = GWPanelMargin + LabelHeight + 8 + GWPanelFieldHeight + GWPanelMargin +
+                   GWPanelButtonHeight + GWPanelMargin;
   _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, PanelWidth, height)
                                       styleMask:NSTitledWindowMask
                                         backing:NSBackingStoreBuffered
@@ -60,9 +58,9 @@ static const CGFloat MenuBarHeight = 22;
   [_panel setReleasedWhenClosed:NO];
   [_panel setDelegate:self];
 
-  CGFloat y = height - Margin - LabelHeight;
+  CGFloat y = height - GWPanelMargin - LabelHeight;
   NSTextField *label = [[NSTextField alloc]
-      initWithFrame:NSMakeRect(Margin, y, PanelWidth - 2 * Margin, LabelHeight)];
+      initWithFrame:NSMakeRect(GWPanelMargin, y, PanelWidth - 2 * GWPanelMargin, LabelHeight)];
   [label setStringValue:@"Type the command to execute:"];
   [label setEditable:NO];
   [label setSelectable:NO];
@@ -70,9 +68,10 @@ static const CGFloat MenuBarHeight = 22;
   [label setDrawsBackground:NO];
   [[_panel contentView] addSubview:label];
 
-  y -= 8 + FieldHeight;
+  y -= 8 + GWPanelFieldHeight;
   _field = [[NSTextField alloc]
-      initWithFrame:NSMakeRect(Margin, y, PanelWidth - 2 * Margin, FieldHeight)];
+      initWithFrame:NSMakeRect(GWPanelMargin, y, PanelWidth - 2 * GWPanelMargin,
+                               GWPanelFieldHeight)];
   [_field setTarget:self];
   [_field setAction:@selector(start:)];
   [[_field cell] setScrollable:YES];
@@ -80,11 +79,11 @@ static const CGFloat MenuBarHeight = 22;
 
   NSButton *run = [self buttonTitled:@"Run"
                               action:@selector(start:)
-                                   x:PanelWidth - Margin - ButtonWidth];
+                                   x:PanelWidth - GWPanelMargin - ButtonWidth];
   [run setKeyEquivalent:@"\r"];
   NSButton *cancel = [self buttonTitled:@"Cancel"
                                  action:@selector(cancel:)
-                                      x:PanelWidth - Margin - 2 * ButtonWidth - ButtonGap];
+                                      x:PanelWidth - GWPanelMargin - 2 * ButtonWidth - GWPanelGap];
   [cancel setKeyEquivalent:@"\e"];
   [_panel setInitialFirstResponder:_field];
 

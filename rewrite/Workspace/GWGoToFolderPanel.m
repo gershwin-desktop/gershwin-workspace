@@ -4,15 +4,13 @@
  */
 
 #import "GWGoToFolderPanel.h"
+#import "GWPanelMetrics.h"
 
 #import "GWCompletionEditor.h"
 
 #import <GWPlatform/GWShellPaths.h>
 
-static const CGFloat Margin = 20;
 static const CGFloat PanelWidth = 460;
-static const CGFloat FieldHeight = 22;
-static const CGFloat ButtonHeight = 24;
 static const CGFloat ButtonWidth = 80;
 
 @interface GWGoToFolderPanel () <NSWindowDelegate>
@@ -45,7 +43,8 @@ static const CGFloat ButtonWidth = 80;
 
 - (void)buildPanel
 {
-  CGFloat height = Margin + 18 + 8 + FieldHeight + Margin + ButtonHeight + Margin;
+  CGFloat height = GWPanelMargin + 18 + 8 + GWPanelFieldHeight + GWPanelMargin +
+                   GWPanelButtonHeight + GWPanelMargin;
   _panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, PanelWidth, height)
                                       styleMask:NSTitledWindowMask
                                         backing:NSBackingStoreBuffered
@@ -55,9 +54,9 @@ static const CGFloat ButtonWidth = 80;
   [_panel setDelegate:self];
   NSView *content = [_panel contentView];
 
-  CGFloat y = height - Margin - 18;
-  NSTextField *label =
-      [[NSTextField alloc] initWithFrame:NSMakeRect(Margin, y, PanelWidth - 2 * Margin, 18)];
+  CGFloat y = height - GWPanelMargin - 18;
+  NSTextField *label = [[NSTextField alloc]
+      initWithFrame:NSMakeRect(GWPanelMargin, y, PanelWidth - 2 * GWPanelMargin, 18)];
   [label setStringValue:@"Go to the folder:"];
   [label setEditable:NO];
   [label setSelectable:NO];
@@ -65,24 +64,26 @@ static const CGFloat ButtonWidth = 80;
   [label setDrawsBackground:NO];
   [content addSubview:label];
 
-  y -= 8 + FieldHeight;
+  y -= 8 + GWPanelFieldHeight;
   _field = [[NSTextField alloc]
-      initWithFrame:NSMakeRect(Margin, y, PanelWidth - 2 * Margin, FieldHeight)];
+      initWithFrame:NSMakeRect(GWPanelMargin, y, PanelWidth - 2 * GWPanelMargin,
+                               GWPanelFieldHeight)];
   [_field setTarget:self];
   [_field setAction:@selector(confirm:)];
   [[_field cell] setScrollable:YES];
   [content addSubview:_field];
 
-  NSButton *go = [[NSButton alloc] initWithFrame:NSMakeRect(PanelWidth - Margin - ButtonWidth,
-                                                            Margin, ButtonWidth, ButtonHeight)];
+  NSButton *go =
+      [[NSButton alloc] initWithFrame:NSMakeRect(PanelWidth - GWPanelMargin - ButtonWidth,
+                                                 GWPanelMargin, ButtonWidth, GWPanelButtonHeight)];
   [go setTitle:@"Go"];
   [go setTarget:self];
   [go setAction:@selector(confirm:)];
   [content addSubview:go];
 
-  NSButton *cancel =
-      [[NSButton alloc] initWithFrame:NSMakeRect(PanelWidth - Margin - 2 * ButtonWidth - 12, Margin,
-                                                 ButtonWidth, ButtonHeight)];
+  NSButton *cancel = [[NSButton alloc]
+      initWithFrame:NSMakeRect(PanelWidth - GWPanelMargin - 2 * ButtonWidth - GWPanelGap,
+                               GWPanelMargin, ButtonWidth, GWPanelButtonHeight)];
   [cancel setTitle:@"Cancel"];
   [cancel setTarget:self];
   [cancel setAction:@selector(cancel:)];

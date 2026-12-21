@@ -5,6 +5,7 @@
 
 #import "GWRewindWindow.h"
 #import "GWAppDelegate.h"
+#import "GWPanelMetrics.h"
 #import "GWRecentFolders.h"
 #import "GWRewindRules.h"
 #import <GWCore/GWCore.h>
@@ -21,7 +22,7 @@ static NSString *const FrameName = @"GWRewindWindow";
 
 static NSButton *MakeButton(NSString *title, CGFloat width, id target, SEL action)
 {
-  NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, width, ButtonHeight)];
+  NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, width, GWPanelButtonHeight)];
   [button setTitle:title];
   [button setBezelStyle:NSRoundedBezelStyle];
   [button setTarget:target];
@@ -459,8 +460,8 @@ static GWRewindGoMenu *GoMenuDelegate;
 
 - (NSButton *)addCheckBox:(NSString *)title to:(NSView *)view y:(CGFloat)y
 {
-  NSButton *box =
-      [[NSButton alloc] initWithFrame:NSMakeRect(Margin, y, SheetWidth - 2 * Margin, RowHeight)];
+  NSButton *box = [[NSButton alloc]
+      initWithFrame:NSMakeRect(GWPanelMargin, y, SheetWidth - 2 * GWPanelMargin, RowHeight)];
   [box setButtonType:NSSwitchButton];
   [box setTitle:title];
   [view addSubview:box];
@@ -469,7 +470,8 @@ static GWRewindGoMenu *GoMenuDelegate;
 
 - (void)addLabel:(NSString *)title to:(NSView *)view y:(CGFloat)y
 {
-  NSTextField *label = MakeLabel(NSMakeRect(Margin, y + 3, LabelWidth, RowHeight - 6), title);
+  NSTextField *label =
+      MakeLabel(NSMakeRect(GWPanelMargin, y + 3, LabelWidth, RowHeight - 6), title);
   [label setAlignment:NSRightTextAlignment];
   [view addSubview:label];
 }
@@ -477,7 +479,7 @@ static GWRewindGoMenu *GoMenuDelegate;
 - (NSPopUpButton *)addPopUp:(NSArray *)titles to:(NSView *)view y:(CGFloat)y
 {
   NSPopUpButton *popUp = [[NSPopUpButton alloc]
-      initWithFrame:NSMakeRect(Margin + LabelWidth + 8, y, PopUpWidth, RowHeight)
+      initWithFrame:NSMakeRect(GWPanelMargin + LabelWidth + 8, y, PopUpWidth, RowHeight)
           pullsDown:NO];
   [popUp addItemsWithTitles:titles];
   [popUp setTarget:self];
@@ -490,7 +492,8 @@ static GWRewindGoMenu *GoMenuDelegate;
 {
   GWRewindScheduleSheet *sheet = [[GWRewindScheduleSheet alloc] init];
   CGFloat statusHeight = 2 * ceil([NSFont smallSystemFontSize] * 1.3);
-  CGFloat height = Margin + 7 * (RowHeight + RowGap) + statusHeight + Gap + ButtonHeight + Margin;
+  CGFloat height = GWPanelMargin + 7 * (RowHeight + RowGap) + statusHeight + GWPanelGap +
+                   GWPanelButtonHeight + GWPanelMargin;
   sheet->_panel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, SheetWidth, height)
                                              styleMask:NSTitledWindowMask
                                                backing:NSBackingStoreBuffered
@@ -498,7 +501,7 @@ static GWRewindGoMenu *GoMenuDelegate;
   [sheet->_panel setTitle:@"Rewind Schedule"];
   [sheet->_panel setReleasedWhenClosed:NO];
   NSView *view = [sheet->_panel contentView];
-  CGFloat y = height - Margin - RowHeight;
+  CGFloat y = height - GWPanelMargin - RowHeight;
   sheet->_enabled = [self addCheckBox:@"Take snapshots of my home folder" to:view y:y];
   [sheet->_enabled setTarget:self];
   [sheet->_enabled setAction:@selector(scheduleControlChanged:)];
@@ -510,8 +513,9 @@ static GWRewindGoMenu *GoMenuDelegate;
                    y:y];
   y -= RowHeight + RowGap;
   [self addLabel:@"At:" to:view y:y];
-  sheet->_time = [[NSTextField alloc]
-      initWithFrame:NSMakeRect(Margin + LabelWidth + 8, y + 1, TimeFieldWidth, RowHeight - 2)];
+  sheet->_time =
+      [[NSTextField alloc] initWithFrame:NSMakeRect(GWPanelMargin + LabelWidth + 8, y + 1,
+                                                    TimeFieldWidth, RowHeight - 2)];
   [sheet->_time setToolTip:@"The time of day, as HH:MM"];
   [view addSubview:sheet->_time];
   y -= RowHeight + RowGap;
@@ -524,21 +528,25 @@ static GWRewindGoMenu *GoMenuDelegate;
   y -= RowHeight + RowGap;
   sheet->_low = [self addCheckBox:@"Remove the oldest when the disk is almost full" to:view y:y];
   y -= statusHeight + RowGap;
-  sheet->_status = MakeLabel(NSMakeRect(Margin, y, SheetWidth - 2 * Margin, statusHeight), @"");
+  sheet->_status =
+      MakeLabel(NSMakeRect(GWPanelMargin, y, SheetWidth - 2 * GWPanelMargin, statusHeight), @"");
   [sheet->_status setFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
   [view addSubview:sheet->_status];
 
   sheet->_snapshotNow =
-      MakeButton(@"Snapshot Now", MinimumButtonWidth + 20, self, @selector(snapshotNow:));
-  [sheet->_snapshotNow setFrameOrigin:NSMakePoint(Margin, Margin)];
+      MakeButton(@"Snapshot Now", GWPanelMinimumButtonWidth + 20, self, @selector(snapshotNow:));
+  [sheet->_snapshotNow setFrameOrigin:NSMakePoint(GWPanelMargin, GWPanelMargin)];
   [view addSubview:sheet->_snapshotNow];
-  NSButton *save = MakeButton(@"Save", MinimumButtonWidth, self, @selector(saveSchedule:));
+  NSButton *save = MakeButton(@"Save", GWPanelMinimumButtonWidth, self, @selector(saveSchedule:));
   [save setKeyEquivalent:@"\r"];
-  [save setFrameOrigin:NSMakePoint(SheetWidth - Margin - MinimumButtonWidth, Margin)];
+  [save setFrameOrigin:NSMakePoint(SheetWidth - GWPanelMargin - GWPanelMinimumButtonWidth,
+                                   GWPanelMargin)];
   [view addSubview:save];
-  NSButton *cancel = MakeButton(@"Cancel", MinimumButtonWidth, self, @selector(cancelSchedule:));
+  NSButton *cancel =
+      MakeButton(@"Cancel", GWPanelMinimumButtonWidth, self, @selector(cancelSchedule:));
   [cancel setKeyEquivalent:@"\e"];
-  [cancel setFrameOrigin:NSMakePoint(NSMinX([save frame]) - Gap - MinimumButtonWidth, Margin)];
+  [cancel setFrameOrigin:NSMakePoint(NSMinX([save frame]) - GWPanelGap - GWPanelMinimumButtonWidth,
+                                     GWPanelMargin)];
   [view addSubview:cancel];
   return sheet;
 }
