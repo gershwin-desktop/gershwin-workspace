@@ -641,6 +641,17 @@ not a separate process.
   When the launch is dead an unpinned tile is removed and a pinned tile goes
   to idle.  Answers are cached for half a second.  Cards: Q-B-0161, Q-B-0048,
   Q-B-0129, Q-B-0167.  Test: unit `rewrite/Tests/Platform/t_ProcessLiveness.m` (zombies, children, process names) and `rewrite/Tests/Workspace/t_DockLiveness.m` (the grace-then-name decision, the half-second cache).
+  A launch notice is acted on only when its program belongs to this
+  session: it runs as the current user and on the same X display and screen.
+  The per-user notification centre carries the launches of the user's other
+  sessions, so a notice of another user's process, or of a program on another
+  display or screen, gets no tile.  The display is the one the notice names
+  (`GWLaunchDisplay` in its user info), else the one in the program's
+  environment where the system lets it be read; ":N", ":N.S" and "unix:N"
+  are the local server, a missing screen is 0, and "localhost:N" is another
+  server (usually a forwarded connection).  A notice naming neither a process
+  nor a display is not ours; a fact the system cannot tell does not exclude a
+  notice.  Cards: Q-B-0051.  Test: unit `rewrite/Tests/Platform/t_ProcessOwnership.m`.
 - **S-DOCK-024** A process counts as launched by another when it is a direct
   child or a descendant through any number of intermediate processes, because
   wrapper scripts put windows two or more levels below the launched pid.

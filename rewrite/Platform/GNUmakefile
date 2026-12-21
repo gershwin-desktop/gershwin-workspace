@@ -102,6 +102,10 @@ ifeq ($(DBUS_PKG),yes)
   GWPlatform_LIBRARIES_DEPEND_UPON += $(shell pkg-config --libs dbus-1)
 endif
 
+# Which launch notices belong to this session (S-DOCK-023).
+GWPlatform_HEADER_FILES += GWProcessOwnership.h
+GWPlatform_OBJC_FILES += GWProcessOwnership.m
+
 # The process table is read with sysctl on the BSDs, so no libkvm.
 GWPlatform_LIBRARIES_DEPEND_UPON += -lgnustep-gui -lgnustep-base
 

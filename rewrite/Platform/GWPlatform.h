@@ -17,6 +17,7 @@
 #import "GWLiveMiniatures.h"
 #import "GWMonitors.h"
 #import "GWNetwork.h"
+#import "GWProcessOwnership.h"
 #import "GWServices.h"
 #import "GWShortcuts.h"
 #import "GWShellPaths.h"

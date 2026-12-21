@@ -713,6 +713,12 @@ static BOOL IsPlainFolder(NSString *path)
 - (void)applicationDidLaunch:(NSNotification *)note
 {
   NSDictionary *info = [note userInfo];
+  /* The per-user notification centre also carries the launches of the
+   * user's other sessions; only programs of this user on this display
+   * get a tile (S-DOCK-023). */
+  if (!GWLaunchNoticeBelongsToSession(info)) {
+    return;
+  }
   GWDockTile *known = [self applicationTileFor:[info objectForKey:@"NSApplicationName"]
                                           path:[info objectForKey:@"NSApplicationPath"]];
   if (known != nil && GWLaunchNoticeIsRedundant(known.pid)) {
