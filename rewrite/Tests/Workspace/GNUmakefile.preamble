@@ -420,6 +420,14 @@ t_LookInsideSelection_OBJC_FILES += GWLookInsidePanel.m \
 # (Q-A-0303) The thumbnail reducer is built in as it is, as for t_ThumbnailOpenQuirks.
 t_ThumbnailQuirksA4_OBJC_FILES += GWThumbnails.m
 
+# (S-DOCK-056, Q-B-0171, Q-B-0173) The Dock's name label is driven on the
+# window controller built in as for t_DockController.
+t_DockLabel_OBJC_FILES += Support/DockControllerShim.m Support/DockControllerStubs.m \
+  GWDockStack.m GWDockTile.m GWDockLabel.m \
+  GWDockAppControl.m GWDockAdoption.m \
+  GWDockWindowMatch.m GWInteractionRules.m \
+  GWLinkArrow.m
+
 # (Q-A-0182, Q-A-0211, Q-A-0244, Q-A-0245) The icon, list and column views
 # are built in as they are, with the stand-ins of Support/IconLayoutStubs.m.
 t_QuirkPinsA3_OBJC_FILES += GWListLayout.m GWColumnLayout.m \
