@@ -65,10 +65,16 @@
 static NSRecursiveLock *trapLock;
 static Display *trappedDisplay;
 static XErrorHandler previousHandler;
+/* Set when the trapped section was refused for access, which is how the
+ * server says another client holds a key grab (S-PLAT-405). */
+static BOOL trapSawBadAccess;
 
 static int trapHandler(Display *display, XErrorEvent *event)
 {
   if (display == trappedDisplay) {
+    if (event->error_code == BadAccess) {
+      trapSawBadAccess = YES;
+    }
     if (event->error_code != BadWindow && event->error_code != BadMatch &&
         event->error_code != BadDrawable) {
       NSLog(@"GWWindowServer: X error %d (request %d) on %s", event->error_code,
@@ -103,6 +109,8 @@ static BOOL haveLastFramedExtents;
   NSMutableDictionary *_inputRects;       /* window -> NSValue rect */
   NSMutableDictionary *_propertyHandlers; /* window -> block */
   NSFileHandle *_socket;
+  NSMutableArray *_grabs; /* @[keycode, modifiers] */
+  void (^_keyHandler)(NSString *keyName, GWKeyModifiers modifiers);
 }
 
 + (void)initialize
@@ -177,6 +185,8 @@ static BOOL haveLastFramedExtents;
 {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   _socket = nil;
+  _keyHandler = nil;
+  [_grabs removeAllObjects];
   [_propertyHandlers removeAllObjects];
   if (_ownsDisplay && _display != NULL) {
     XCloseDisplay(_display);
@@ -411,7 +421,10 @@ static BOOL haveLastFramedExtents;
   while (XPending(_display) > 0) {
     XEvent event;
     XNextEvent(_display, &event);
-    if (event.type == PropertyNotify) {
+    if (event.type == KeyPress) {
+      [self deliverKeyPress:&event.xkey];
+    }
+    else if (event.type == PropertyNotify) {
       void (^handler)(GWWindowID, NSString *) =
           [_propertyHandlers objectForKey:@(event.xproperty.window)];
       if (handler != nil) {
@@ -423,8 +436,6 @@ static BOOL haveLastFramedExtents;
 
 - (void)watchPropertiesOfWindow:(GWWindowID)window handler:(void (^)(GWWindowID, NSString *))handler
 {
-  NSArray *modes;
-
   /* The toolkit reads its own connection; events taken from it here would
    * be lost to it. */
   if (_display == NULL || !_ownsDisplay || window == 0) {
@@ -434,6 +445,15 @@ static BOOL haveLastFramedExtents;
   [self beginTrap];
   XSelectInput(_display, window, PropertyChangeMask);
   [self endTrap];
+  [self startWatchingSocket];
+}
+
+/* The run loop calls -socketReadable: when the connection has events, in
+ * the modes in which a modal panel or a tracking loop still runs. */
+- (void)startWatchingSocket
+{
+  NSArray *modes;
+
   if (_socket == nil) {
     _socket = [[NSFileHandle alloc] initWithFileDescriptor:ConnectionNumber(_display)
                                             closeOnDealloc:NO];
@@ -1002,6 +1022,195 @@ static const long sourceApplication = 1;
   return YES;
 }
 
+#pragma mark Key grabs (S-PLAT-404 to S-PLAT-406)
+
+/* The X modifier (a Mod bit) that the keycodes of the given keysyms set,
+ * 0 when none of them is a modifier.  skip is a bit not to answer. */
+- (unsigned int)modifierOfKeysyms:(const KeySym *)symbols
+                            count:(int)count
+                         skipping:(unsigned int)skip
+{
+  XModifierKeymap *map = XGetModifierMapping(_display);
+  unsigned int mask = 0;
+
+  for (int i = 0; map != NULL && i < count && mask == 0; i++) {
+    KeyCode code = XKeysymToKeycode(_display, symbols[i]);
+    for (int row = 3; code != 0 && row < 8 && mask == 0; row++) {
+      for (int column = 0; column < map->max_keypermod; column++) {
+        if (map->modifiermap[row * map->max_keypermod + column] == code && (1u << row) != skip) {
+          mask = 1u << row;
+          break;
+        }
+      }
+    }
+  }
+  if (map != NULL) {
+    XFreeModifiermap(map);
+  }
+  return mask;
+}
+
+/* The bit Num Lock sets in the modifier state: the modifier the keyboard
+ * maps it to, Mod2 where it says nothing. */
+- (unsigned int)numLockMask
+{
+  KeySym symbol = XK_Num_Lock;
+  unsigned int mask = [self modifierOfKeysyms:&symbol count:1 skipping:0];
+  return mask != 0 ? mask : Mod2Mask;
+}
+
+/* The bit of the Option key (S-PLAT-404): the modifier of the right Alt
+ * key, which may be the one of the left Alt key as well (the common
+ * keyboard; a press is then told apart by asking the keyboard).  Where the
+ * right Alt key is no modifier, the one of Mode_switch or the third level
+ * key stands in, as for S-PLAT-403. */
+- (unsigned int)optionMask
+{
+  KeySym right = XK_Alt_R;
+  KeySym stand[] = { XK_Mode_switch, XK_ISO_Level3_Shift };
+  unsigned int mask = [self modifierOfKeysyms:&right count:1 skipping:0];
+  if (mask == 0) {
+    mask = [self modifierOfKeysyms:stand count:2 skipping:0];
+  }
+  return mask != 0 ? mask : Mod1Mask;
+}
+
+/* The X modifier bits of a shortcut, 0 in *mask's place when the keyboard
+ * cannot say (a raw modifier that is the Num Lock bit).  NO when it
+ * cannot be grabbed. */
+- (BOOL)maskForModifiers:(GWKeyModifiers)modifiers into:(unsigned int *)result
+{
+  unsigned int mask = 0;
+  unsigned int numLock = [self numLockMask];
+
+  mask |= (modifiers & GWKeyModifierShift) ? ShiftMask : 0;
+  mask |= (modifiers & GWKeyModifierControl) ? ControlMask : 0;
+  mask |= (modifiers & GWKeyModifierCommand) ? Mod1Mask : 0;
+  mask |= (modifiers & GWKeyModifierSuper) ? Mod4Mask : 0;
+  mask |= (modifiers & GWKeyModifierOption) ? [self optionMask] : 0;
+  mask |= (modifiers & GWKeyModifierMod2) ? Mod2Mask : 0;
+  mask |= (modifiers & GWKeyModifierMod3) ? Mod3Mask : 0;
+  mask |= (modifiers & GWKeyModifierMod5) ? Mod5Mask : 0;
+  /* A shortcut cannot depend on a lock key, which every shortcut ignores. */
+  if ((mask & numLock) != 0) {
+    return NO;
+  }
+  *result = mask;
+  return YES;
+}
+
+- (BOOL)keyGrabsAvailable
+{
+  return _display != NULL && _ownsDisplay;
+}
+
+- (BOOL)grabKey:(NSString *)keyName modifiers:(GWKeyModifiers)modifiers
+{
+  if (![self keyGrabsAvailable] || [keyName length] == 0) {
+    return NO;
+  }
+  KeySym symbol = NoSymbol;
+  for (NSString *name in GWShortcutKeysymNames(keyName)) {
+    symbol = XStringToKeysym([name UTF8String]);
+    if (symbol != NoSymbol) {
+      break;
+    }
+  }
+  KeyCode code = symbol != NoSymbol ? XKeysymToKeycode(_display, symbol) : 0;
+  unsigned int mask = 0;
+  if (code == 0 || ![self maskForModifiers:modifiers into:&mask]) {
+    return NO;
+  }
+  unsigned int numLock = [self numLockMask];
+  /* Caps Lock and Num Lock must not change which shortcut a key is, and
+   * the server matches the modifier state exactly, so each combination of
+   * the two lock bits is grabbed on its own (Q-B-0032). */
+  unsigned int variants[4] = { 0, LockMask, numLock, LockMask | numLock };
+  BOOL granted = YES;
+
+  [self beginTrap];
+  trapSawBadAccess = NO;
+  for (int i = 0; i < 4; i++) {
+    XGrabKey(_display, code, mask | variants[i], DefaultRootWindow(_display), False, GrabModeAsync,
+             GrabModeAsync);
+  }
+  /* The sync collects the errors of the grabs. */
+  XSync(_display, False);
+  granted = !trapSawBadAccess;
+  if (!granted) {
+    /* A partial grab would take the key from the other client's shortcut
+     * in some lock states only. */
+    for (int i = 0; i < 4; i++) {
+      XUngrabKey(_display, code, mask | variants[i], DefaultRootWindow(_display));
+    }
+  }
+  [self endTrap];
+  if (granted) {
+    if (_grabs == nil) {
+      _grabs = [[NSMutableArray alloc] init];
+    }
+    [_grabs addObject:@[ @(code), @(mask) ]];
+    [self startWatchingSocket];
+  }
+  return granted;
+}
+
+- (void)releaseKeyGrabs
+{
+  if (_display == NULL) {
+    return;
+  }
+  [self beginTrap];
+  for (NSArray *grab in _grabs) {
+    unsigned int numLock = [self numLockMask];
+    unsigned int variants[4] = { 0, LockMask, numLock, LockMask | numLock };
+    for (int i = 0; i < 4; i++) {
+      XUngrabKey(_display, (KeyCode)[[grab objectAtIndex:0] unsignedIntValue],
+                 [[grab objectAtIndex:1] unsignedIntValue] | variants[i],
+                 DefaultRootWindow(_display));
+    }
+  }
+  [self endTrap];
+  [_grabs removeAllObjects];
+}
+
+- (void)setKeyHandler:(void (^)(NSString *, GWKeyModifiers))handler
+{
+  _keyHandler = [handler copy];
+}
+
+/* Turns a key press of a grab into the typed call.  The base symbol of
+ * the key is used, so Shift does not change the name, and the lock bits
+ * are dropped from the state. */
+- (void)deliverKeyPress:(XKeyEvent *)event
+{
+  KeySym symbol = XLookupKeysym(event, 0);
+  const char *name = symbol != NoSymbol ? XKeysymToString(symbol) : NULL;
+  unsigned int state = event->state & ~(LockMask | [self numLockMask]);
+  unsigned int option = [self optionMask];
+  GWKeyModifiers modifiers = 0;
+
+  if (_keyHandler == nil || name == NULL) {
+    return;
+  }
+  modifiers |= (state & ShiftMask) ? GWKeyModifierShift : 0;
+  modifiers |= (state & ControlMask) ? GWKeyModifierControl : 0;
+  modifiers |= (state & Mod4Mask) ? GWKeyModifierSuper : 0;
+  modifiers |= (state & Mod3Mask) && option != Mod3Mask ? GWKeyModifierMod3 : 0;
+  modifiers |= (state & Mod5Mask) && option != Mod5Mask ? GWKeyModifierMod5 : 0;
+  if (option == Mod1Mask) {
+    /* One bit for both Alt keys: the keyboard says which is down. */
+    if (state & Mod1Mask) {
+      modifiers |= [self optionKeyIsDown] ? GWKeyModifierOption : GWKeyModifierCommand;
+    }
+  }
+  else {
+    modifiers |= (state & Mod1Mask) ? GWKeyModifierCommand : 0;
+    modifiers |= (state & option) ? GWKeyModifierOption : 0;
+  }
+  _keyHandler([[NSString stringWithUTF8String:name] lowercaseString], modifiers);
+}
+
 #pragma mark Keyboard (S-PLAT-403)
 
 - (BOOL)optionKeyIsDown
@@ -1423,6 +1632,24 @@ static const long sourceApplication = 1;
 - (BOOL)optionKeyIsDown
 {
   return NO;
+}
+
+- (BOOL)keyGrabsAvailable
+{
+  return NO;
+}
+
+- (BOOL)grabKey:(NSString *)keyName modifiers:(GWKeyModifiers)modifiers
+{
+  return NO;
+}
+
+- (void)releaseKeyGrabs
+{
+}
+
+- (void)setKeyHandler:(void (^)(NSString *, GWKeyModifiers))handler
+{
 }
 
 - (BOOL)pointerIsOverForeignWindowOfPid:(int)pid skipping:(NSArray *)ownWindows

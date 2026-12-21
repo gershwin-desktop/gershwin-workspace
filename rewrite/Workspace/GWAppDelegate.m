@@ -27,6 +27,7 @@
 #import "GWViewerEffects.h"
 #import "GWViewerWindowRules.h"
 #import "GWFontWatcher.h"
+#import "GWGlobalShortcuts.h"
 #import <GWPlatform/GWWindowServer.h>
 
 #include <unistd.h>
@@ -46,6 +47,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   __weak GWViewerWindowController *_active;
   GWTestProtocolServer *_server;
   GWFontWatcher *_fontWatcher;
+  GWGlobalShortcuts *_shortcuts;
 }
 
 @synthesize desktop = _desktop;
@@ -143,6 +145,8 @@ static void CreateStandardFolders(void)
   /* A font put into a font folder shows up without a log out (S-SHELL-280). */
   _fontWatcher = [[GWFontWatcher alloc] init];
   [_fontWatcher start];
+  /* Key combinations that run the user's commands (S-SHELL-221). */
+  _shortcuts = [GWGlobalShortcuts startShared];
   [[GWOperations sharedOperations] warnIfStartupDiskIsLow];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(volumesChanged:)
@@ -160,6 +164,7 @@ static void CreateStandardFolders(void)
 - (void)applicationWillTerminate:(NSNotification *)note
 {
   [_fontWatcher stop];
+  [_shortcuts stop];
 }
 
 #pragma mark - Desktop and Dock

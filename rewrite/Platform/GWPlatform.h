@@ -18,6 +18,7 @@
 #import "GWMonitors.h"
 #import "GWNetwork.h"
 #import "GWServices.h"
+#import "GWShortcuts.h"
 #import "GWShellPaths.h"
 #import "GWVolumes.h"
 #import "GWWindowServer.h"

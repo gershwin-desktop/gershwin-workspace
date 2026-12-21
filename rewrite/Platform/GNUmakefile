@@ -68,6 +68,11 @@ GWPlatform_OBJC_FILES += GWNetwork.m GWNetworkMounter.m GWNetworkBrowser.m NBNSP
 	WSDiscoveryProbe.m GWImageWrite.m
 GWPlatform_C_FILES += GWImageCopy.c
 
+# The pure parts of the global shortcuts: combinations, table, state and
+# command line (S-SHELL-210 to S-SHELL-216).
+GWPlatform_HEADER_FILES += GWShortcuts.h
+GWPlatform_OBJC_FILES += GWShortcuts.m
+
 # X11 and the session bus are found with pkg-config where it knows them
 # (the BSDs keep X11 outside the default search paths).  Without X11 the
 # window server answers "none" everywhere (S-PLAT-801), and without the bus

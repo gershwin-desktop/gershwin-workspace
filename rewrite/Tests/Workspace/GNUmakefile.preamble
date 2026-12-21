@@ -488,3 +488,8 @@ t_FontWatcher_OBJC_FILES += GWFontWatcher.m GWExternalTool.m
 ../../Workspace/GWFontWatcher.m_FILE_FLAGS += -fobjc-arc
 ../../Workspace/GWExternalTool.m_FILE_FLAGS += -fobjc-arc
 t_FontWatcher_TOOL_LIBS += -lGWCoreServices
+
+# (S-SHELL-217 to S-SHELL-220) The global shortcut manager is built in as it
+# is, with ARC like the application; it starts programs through the launcher.
+t_GlobalShortcutsManager_OBJC_FILES += GWGlobalShortcuts.m GWLauncher.m
+../../Workspace/GWGlobalShortcuts.m_FILE_FLAGS += -fobjc-arc

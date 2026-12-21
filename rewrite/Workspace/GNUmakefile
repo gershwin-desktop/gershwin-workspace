@@ -63,6 +63,8 @@ WorkspaceNext_OBJC_FILES += GWDesktopBackground.m GWAppIcon.m GWRunPanel.m GWRun
 WorkspaceNext_OBJC_FILES += GWLauncher.m
 # The font cache watcher (S-SHELL-280 to S-SHELL-289).
 WorkspaceNext_OBJC_FILES += GWFontWatcher.m
+# The global shortcuts (S-SHELL-210 to S-SHELL-225).
+WorkspaceNext_OBJC_FILES += GWGlobalShortcuts.m
 # The sidebar and path bar of folder windows (T-040).
 WorkspaceNext_OBJC_FILES += GWSidebar.m
 WorkspaceNext_OBJC_FILES += GWLowDiskWarning.m GWDesktopArea.m

@@ -1269,6 +1269,36 @@ hiding, animations, 4xx pointer, 5xx client list and application windows,
   unit `rewrite/Tests/Platform/t_Stubs.m` (no display), contract
   `Tests/Contract/Shell/t_PlaceCounterpart.m` (with the key down).
 
+- **S-PLAT-404** Key grabs.  A window server on a connection of its own
+  grabs a key combination (a lower-case key name, tried as X spells it, for
+  instance Page_Up or XF86AudioRaiseVolume, and the modifiers of
+  S-SHELL-211) on the root window, so the key goes to the grabbing client
+  wherever the focus is; no modifier is allowed here, the caller decides.
+  Command is the X modifier Mod1, Super Mod4, Shift and Control as they
+  are, Mod3 and Mod5 raw.  Option is the modifier of the right Alt key, or
+  of Mode_switch or the third-level key where that is no modifier, else
+  Mod1.  Caps Lock and Num Lock must not change which shortcut a key is,
+  and the server matches the modifier state exactly, so the grab is made for
+  each of the four states of the two lock bits (the Num Lock bit is the one
+  the keyboard maps it to, Mod2 when it says nothing).  A combination that
+  includes the Num Lock bit, an unknown key, or a window server that is not
+  on a connection of its own (the toolkit's connection is never grabbed on)
+  answers no.  Cards: Q-B-0032.  Test: live
+  `rewrite/Tests/Platform/t_KeyGrabs.m`.
+- **S-PLAT-405** Another client holds the key.  When the server refuses the
+  grab for access, the combination is not grabbed in any lock state (a
+  partial grab is taken back) and the answer is no.  Releasing all grabs
+  frees every combination.  Cards: Q-B-0032.  Test: live
+  `rewrite/Tests/Platform/t_KeyGrabs.m`.
+- **S-PLAT-406** Key events.  A press of a grabbed combination is delivered
+  to the key handler on the main run loop as the name of the key without
+  Shift (the base symbol, in lower case) and the modifiers of the press
+  with the lock bits removed.  When Option and Command share the modifier
+  (both Alt keys on Mod1), the press counts as Option while the right Alt
+  key is down on the keyboard at that moment, else as Command.  Cards:
+  Q-B-0032.  Test: live `rewrite/Tests/Platform/t_KeyGrabs.m` (needs
+  xdotool; skipped without).
+
 ## 3.6 Client list and application windows (5xx)
 
 - **S-PLAT-501** The client list is the window manager's list of client
@@ -1594,7 +1624,8 @@ shape.
   - No X11: every window query, strut, animation, full screen, activation and
     pointer-ownership call answers "none", NO or empty; a window's spatial
     path object only keeps the path; the birth animation is off.
-  - Global shortcuts are inert; the manager reports it is not running.
+  - Global shortcuts are inert: key grabs answer no, so the manager does not
+    start and reports that it is not running (S-SHELL-223, S-PLAT-404).
   - Process exit is found by polling process handles from a timer on the main
     thread; children and process names are not tracked.
   - Names use the wide-character system calls (the file-system name encoding

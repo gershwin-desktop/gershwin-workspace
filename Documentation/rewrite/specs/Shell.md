@@ -201,6 +201,198 @@ and belongs to a later part.
    alert as well.  Say if launched terminals should be excluded.
 3. Opening a URL does not go through the launcher yet (see S-SHELL-104).
 
+# Part 2: global shortcuts (21x)
+
+Decision of 2026-12-21 (user): the global shortcut manager is ported into
+the new Workspace.  Written clean room from the cards.  A shortcut is a key
+combination that works whatever program has the focus and runs a command
+of the user.
+
+- **S-SHELL-210** Purpose.  The user keeps a table of key combinations and
+  command lines.  While the manager runs, pressing a combination anywhere
+  on the screen starts its command and the key does not reach the program
+  that has the focus.  Cards: Q-B-0032, Q-B-0074.  Test: unit
+  `rewrite/Tests/Workspace/t_GlobalShortcutsManager.m`.
+- **S-SHELL-211** Spelling.  The spelling is the one the Global Shortcuts
+  preferences pane writes and reads.  A combination is words joined by a
+  plus sign, in any case, with blanks allowed around the words (an older
+  spelling joins them with a minus sign when there is no plus sign; a
+  separator at the end is the key itself, so `cmd++` is Command and the
+  plus key).  The words are modifiers and exactly one key.  The modifiers:
+  `shift`; `ctrl` or `control`; `cmd`, `command` or `mod1`, the Command key,
+  which on this desktop is the Alt key at the left of the space bar (the X
+  modifier Mod1; the pane records it as `cmd`, Q-B-0032); `alt` or
+  `option`, the Option key, which is the right Alt key (the pane records the
+  toolkit's Alternate modifier as `alt`; S-PLAT-403); `super`, `win` or
+  `mod4`, the Super key (Mod4); `mod2`, `mod3` and `mod5`, the raw X
+  modifiers.  `mod2` is Num Lock on every usual keyboard, so a combination
+  with it cannot be grabbed (S-PLAT-404).  The key is a name as the window
+  system spells keys (`space`, `w`, `f1`, `page_up`, `backspace`, `left`,
+  `kp_enter`), read in any case, plus these names of the pane: `volume_up`,
+  `volume_down`, `volume_mute`, `mic_mute`, `play`, `media_pause`,
+  `media_stop`, `media_next`, `media_prev`, `brightness_up`,
+  `brightness_down` (the X names XF86AudioRaiseVolume and the like), `esc`,
+  `enter`, and the characters `+ - , . / \ ; ' = [ ] \``, which are read
+  as `plus`, `minus`, `comma`, `period`, `slash`, `backslash`, `semicolon`,
+  `apostrophe`, `equal`, `bracketleft`, `bracketright` and `grave`.  Without
+  a modifier only the multimedia keys (the X names that begin with xf86) and
+  Print are valid, because any other bare key would be taken from every
+  program.  A combination without a key or with two keys is not valid.  Two
+  texts that name the same modifiers and key are the same combination, whose
+  one spelling is the modifiers in the order ctrl, shift, option, cmd,
+  super, mod2, mod3, mod5 and then the key, joined by plus signs.  Cards:
+  Q-B-0032.  Test: unit `rewrite/Tests/Platform/t_GlobalShortcuts.m`.
+- **S-SHELL-212** Table.  The table is a dictionary from combination text to
+  command line.  Its lines are taken in the order of the combination
+  texts; a line is refused when the combination is not valid (reason
+  invalid), when its command is empty or blank (empty command), or when an
+  earlier line has the same combination (duplicate).  Of two spellings of
+  one combination the first in that order is kept, and the refused line is
+  reported, not dropped silently.  The refused lines are available to a
+  preferences window as a list of the text and the reason.  A table that
+  is not a dictionary has no lines.  Cards: Q-B-0034.  Test: unit
+  `rewrite/Tests/Platform/t_GlobalShortcuts.m`.
+- **S-SHELL-213** Change.  Two lists of lines are different when a pair of
+  combination and command is in one and not in the other; the spelling of a
+  combination does not matter.  Cards: Q-B-0033.  Test: unit
+  `rewrite/Tests/Platform/t_GlobalShortcuts.m`.
+- **S-SHELL-214** State.  The manager is in one of three states.  Stopped:
+  no connection to the window system and no grabs.  Running: the
+  combinations are grabbed and handled.  Suspended: the grabs are
+  released, the connection is kept.  Start leads from Stopped to Running,
+  stop from every state to Stopped, suspend from Running to Suspended and
+  resume from Suspended to Running; any other change is refused and
+  changes nothing.  Reconfiguring in Stopped does nothing; in Running or
+  Suspended it grabs the new combinations and the state is Running.  The
+  state is one value, so a start that fails halfway cannot leave a
+  connection open or a combination grabbed with the state still Stopped.
+  Cards: Q-B-0033.  Test: unit
+  `rewrite/Tests/Platform/t_GlobalShortcuts.m`.
+- **S-SHELL-215** Command line.  The command line is cut into words at
+  blanks.  Single quotes keep everything up to the closing quote; double
+  quotes keep blanks; a backslash outside single quotes takes the next
+  character literally; an empty quoted word is a word.  No shell runs, so
+  variables, backquotes and redirections are plain characters.  A line
+  with no word, an unclosed quote or a backslash at its end cannot be run
+  and the key does nothing, with a line in the log.  Cards: Q-B-0074.
+  Test: unit `rewrite/Tests/Platform/t_GlobalShortcuts.m`.
+- **S-SHELL-216** Program.  The first word is the program.  An absolute
+  path is used as it is; a leading tilde is the home folder; a name without
+  a slash is searched in the folders of the PATH of the application and the
+  first executable regular file is used.  A relative path with a slash is
+  not used.  When there is no program, the key does nothing, with a line
+  in the log.  Cards: Q-B-0074.  Test: unit
+  `rewrite/Tests/Platform/t_GlobalShortcuts.m`.
+- **S-SHELL-217** Start and stop.  Starting reads the table (S-SHELL-224), connects to
+  the window system with a connection of its own (S-PLAT-404) and grabs
+  every combination.  When the window system cannot grab keys (S-PLAT-801)
+  the start fails and the state stays Stopped.  A combination that
+  another program has grabbed is not grabbed, is reported (reason in use)
+  and does not keep the others from being grabbed.  Stopping releases
+  every grab and the key handler.  Cards: Q-B-0033.  Test: unit
+  `rewrite/Tests/Workspace/t_GlobalShortcutsManager.m`.
+- **S-SHELL-218** Suspend and resume.  The manager is suspended while the
+  preferences pane records a combination (so the pressed keys reach the
+  recording field; S-SHELL-224).  Suspending releases the
+  grabs and keeps the connection; resuming grabs the table again.  A key
+  pressed in the meantime does nothing.  Cards: Q-B-0033.  Test: unit
+  `rewrite/Tests/Workspace/t_GlobalShortcutsManager.m`.
+- **S-SHELL-219** Reload.  When the preferences change (S-SHELL-224), the
+  table is the one the change notice carries or else is read again, from a
+  fresh read of the defaults and not from a copy held in memory.  Only when a pair changed (S-SHELL-213) are the grabs released
+  and made again; a Suspended manager grabs the new table and runs,
+  because the user has just recorded it.  A Stopped manager ignores the
+  change.  Cards: Q-B-0033, Q-B-0034.  Test: unit
+  `rewrite/Tests/Workspace/t_GlobalShortcutsManager.m`.
+- **S-SHELL-220** Pressed key.  A pressed key that is the combination of a
+  grabbed line runs its command (S-SHELL-221) on the main run loop; the
+  modifiers must be exactly those of the line, the lock keys not counted
+  (S-PLAT-406).  In Suspended or Stopped nothing runs.  Cards: Q-B-0032.
+  Test: unit `rewrite/Tests/Workspace/t_GlobalShortcutsManager.m`.
+- **S-SHELL-221** Command.  The command is started through the launcher
+  (S-SHELL-100) with the home folder as its folder, so it gets the launch
+  environment, the foreign binary check, the out-of-memory reset and the
+  watch for an early failure with its alert (user decision of 2026-12-21),
+  and holds nothing of the application open: it is a separate process
+  that stays when the application quits.  The application starts the
+  manager when it has launched, whatever the table holds, and stops it when
+  it quits.  There is no switch of its own: the pane has none, and an empty
+  table grabs nothing.  Cards: Q-B-0074.  Test: unit
+  `rewrite/Tests/Workspace/t_GlobalShortcutsManager.m` (the command line
+  and the program), none for the start of a real program (see S-SHELL-100).
+- **S-SHELL-222** Events on the run loop.  The key events of the grabbing
+  connection are read when its descriptor is readable, in the default,
+  modal and tracking modes of the main run loop; there is no timer.  No
+  work of the manager runs on another thread.  Cards: Q-B-0027, Q-B-0028,
+  Q-B-0035.  Test: unit `rewrite/Tests/Platform/t_KeyGrabs.m`.
+- **S-SHELL-223** Windows.  Without grabs the manager does not start and
+  reports that it is not running (S-PLAT-801).  Cards: Q-B-0036.  Test:
+  unit `rewrite/Tests/Platform/t_WindowServer.m` (no display: grabs answer no).
+
+- **S-SHELL-224** The Global Shortcuts preferences pane (gershwin-components,
+  `GlobalShortcuts`) is the one place the user edits the table, and the
+  manager follows its storage and notices exactly.
+  - Table: the effective table is the plist
+    `/System/Library/Preferences/GlobalShortcuts.plist` (the system ships
+    Screenshot on cmd+shift+3, cmd+shift+4 and cmd+shift+5), laid over by
+    `/Library/Preferences/GlobalShortcuts.plist`, laid over by the user's
+    persistent defaults domain named `GlobalShortcuts`, whose dictionary is
+    the table itself (combination text to command line).  A later line with
+    the same text replaces an earlier one; a missing file is an empty table.
+    The user domain is read through a fresh defaults object (Q-B-0034).
+  - Notices, on the distributed notification center with the object
+    `GlobalShortcuts`: `GSGlobalShortcutsConfigurationChanged` after the
+    pane saved; its user info holds `shortcuts`, an array of dictionaries
+    with `key` (the combination text) and `command` of the merged table
+    (also `modifiers`, `keyStr` and `shortcutCount`, unused).  The manager
+    uses that table, or reads the files again when the user info has none or
+    is not such an array.  `GSGlobalShortcutsTemporaryDisable` while the
+    pane records a combination suspends the manager (S-SHELL-218);
+    `GSGlobalShortcutsReEnable` resumes it.  The pane sends the re-enable
+    when the key was recorded, before it saves, so the change notice then
+    finds the manager Running.  A notice in Stopped does nothing.  The
+    manager listens from its start until its stop.
+  - The pane sends no notice for a shortcut that is no longer valid, and
+    the manager does not edit the table; lines it cannot use are reported
+    (S-SHELL-212) in the log.
+  Cards: Q-B-0033, Q-B-0034.  Test: unit
+  `rewrite/Tests/Platform/t_GlobalShortcuts.m` (merge, payload) and
+  `rewrite/Tests/Workspace/t_GlobalShortcutsManager.m` (the notices, called
+  directly).
+
+## Cards covered and open questions (part 2)
+
+Covered: Q-B-0027, Q-B-0028, Q-B-0032, Q-B-0033, Q-B-0034, Q-B-0035,
+Q-B-0036, Q-B-0074 (as far as the rewrite has no descriptors to close: the
+launcher's task closes what it does not hand on).  Not covered: Q-B-0030
+(the combination also grabbed on the main display and on each window, which
+the triage marks as suspected and needing confirmation).
+
+Decisions of 2026-12-21 (user): no pane in Workspace; storage and defaults
+are those of the existing pane and system plist; a failing command shows the
+launcher's alert.
+
+1. The pane's own list shows `mod1` and `alt` as Option and `cmd`, `super`
+   and `mod4` as Command, but the cards make Command the Alt key, which X
+   calls Mod1.  The manager follows what the pane records for the physical
+   keys (`cmd` for Command, `alt` for Option) and the X meaning for the raw
+   names (`mod1` is Command, `mod4` is Super).  A hand-written `super+x`
+   therefore needs the Super key.
+2. Where the keyboard puts both Alt keys on one modifier (the usual layout),
+   an Option combination is grabbed on that modifier and the press is told
+   apart by asking the keyboard which Alt key is down when the event is
+   handled.  A press that was released before the manager looked is taken
+   for Command.
+3. The pane refuses a combination without a modifier and refuses Tab; the
+   manager accepts the multimedia keys and Print without a modifier (the
+   pane's README names `volume_up`) and any key the window system knows, so
+   hand-written lines work.
+4. The launcher keeps the standard error of a started program in a log; the
+   old command ran with the null device on all three standard streams.
+5. No notice tells the application that a modal session began, so the
+   manager is suspended only by the pane's recording notice.  A grabbed
+   combination still works above a modal panel.
+
 # Part 3: font watcher (28x)
 
 Decision of 2026-12-21 (user): the font watcher (Q-B-0077, Q-B-0078) is

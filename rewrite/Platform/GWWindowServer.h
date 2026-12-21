@@ -19,6 +19,7 @@
 #import <Foundation/Foundation.h>
 
 #import "GWGeometry.h"
+#import "GWShortcuts.h"
 
 @class NSWindow;
 
@@ -59,7 +60,7 @@ typedef struct {
                     mapped:(BOOL)mapped;
 @end
 
-@interface GWWindowServer : NSObject
+@interface GWWindowServer : NSObject <GWKeyGrabbing>
 
 /* S-PLAT-002: for the main thread.  Uses the toolkit's X display when its
  * back end is the X11 one, else a connection of its own, kept for the life
@@ -215,6 +216,10 @@ typedef struct {
  * than pid owns.  ownWindows are this process's pointer-transparent
  * windows, skipped by hand.  NO whenever it cannot tell. */
 - (BOOL)pointerIsOverForeignWindowOfPid:(int)pid skipping:(NSArray *)ownWindows;
+
+/* S-PLAT-404 to S-PLAT-406: global key grabs, the GWKeyGrabbing protocol.
+ * For a connection of its own: the keys arrive on its socket, which the
+ * run loop watches, and the toolkit's own connection is left alone. */
 
 /* S-PLAT-501: one reading of _NET_CLIENT_LIST.  taskbarOnly leaves out the
  * windows that skip the taskbar; otherwise only mapped windows count. */

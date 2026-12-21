@@ -423,6 +423,8 @@ int main(void)
              ![absent supportsWindowAnimations] &&
              [[absent clientWindowsForTaskbar:YES] count] == 0 &&
              ![absent pointerIsOverForeignWindowOfPid:1 skipping:nil] &&
+             ![absent keyGrabsAvailable] &&
+             ![absent grabKey:@"space" modifiers:GWKeyModifierCommand] &&
              NSEqualSizes([absent rootSize], NSZeroSize) &&
              [[absent monitorRectsWithPrimaryIndex:NULL] count] == 0,
          "every call answers none, NO or empty without raising");
