@@ -154,10 +154,24 @@ Dock and the menu bar.
   lists the desktop), old unit Tests/Desktop/t_GWVolumeIDMountTable.m.
 - **S-DESK-017** Once a path is a desktop disk, every presentation of that
   path is a disk: the path bar, the window of its parent folder and the Info
-  window show the disk's icon and kind, not a folder's.  Volumes that the
+  window show the disk's icon and kind, not a folder's (the pictures of a
+  disc and a share are S-DESK-050).  Volumes that the
   workspace's own list does not report (FUSE mounts made by the network
   volume manager) are tracked by the desktop itself.  Cards: Q-B-0217.  Test:
   missing (Shell/t_NeedsWTP.m skips).
+- **S-DESK-050** Two volumes wear a picture of the old application's own
+  instead of the theme's disk: a network share (a mount of a network file
+  system or of a FUSE program that is not a disc program) wears the globe
+  `Network.icns`, and an optical disc wears `CD.icns`.  A disc is a volume
+  of a drive named sr, scd, cd or acd with a number, of the file system
+  iso9660, cd9660 or udf, or mounted by the FUSE program fuseiso.  Any other
+  volume, an image of a hard disk mounted through a loop device included,
+  keeps the theme's picture.  The picture is the same wherever the volume is
+  drawn: the desktop icon, the path bar, the sidebar's rows and the Info
+  window; the three files ship as `.icns` in the application's Resources,
+  which GNUstep reads itself, so nothing is converted.  Cards: none (old
+  application's A/B shots).  Test: unit
+  `rewrite/Tests/Workspace/t_VolumePictures.m`.
 - **S-DESK-018** A volume's icon reads its label again when it is shown, so
   a rename made since is visible.  Cards: none.  Test: unit `rewrite/Tests/Platform/t_Volumes.m` (a rename shows at once).
 
@@ -536,9 +550,12 @@ not a separate process.
   application's standard dock tile (`NSApplication` `dockTile` badge label),
   so any code in Workspace sets it without the custom service.  The tile
   shows the application's own icon, the one the menu and the window manager
-  show too: a dark slate rounded square with a light metal rim and the
-  Command key sign in white.  An application bundle without an icon shows
-  the toolkit's black and white logo instead, so Workspace always has one.
+  show too: the Workspace picture (`Resources/Workspace.png`, made by the
+  author and cleared for the new tree on 2026-12-21; `ApplicationIcon` and
+  `NSIcon` in the Info.plist), set at launch as a 128 pixel bitmap redrawn
+  from it, before the Dock and the menu are made.  An application bundle
+  without an icon shows the toolkit's black and white logo instead, so
+  Workspace always has one.
   The tile carries the running dot, as Workspace is running (T-039).
   Cards: Q-B-0169, Q-B-0153.  Test: Shell/t_Look.m (first tile,
   running), rewrite/Tests/Workspace/t_AppIcon.m.
@@ -775,11 +792,13 @@ not a separate process.
   dragged icons were already carried there).  The Trash refuses items that
   are already in it, items that cannot be removed from their folder and a
   folder the user may not change (an alert says so).  When the drag holds
-  only mount points the tile shows its Eject icon and the drop ejects the
-  volumes; the root is refused.  A drop ends the drag and leaves nothing
+  only mount points the tile shows its Eject icon (`Eject.icns`, in place of
+  the bin, from the moment the drag is over the Dock anywhere until it
+  leaves or ends) and the drop ejects the volumes; the root is refused.  A drop ends the drag and leaves nothing
   open; a spring-opened item is closed before the drop is handled.  Cards:
   Q-B-0197, Q-B-0101.  Test: Shell/t_Opening.m (an item dropped on the Trash
-  tile is trashed).
+  tile is trashed); the picture of the tile: unit
+  `rewrite/Tests/Workspace/t_VolumePictures.m`.
 - **S-DOCK-041** Items dropped on a folder tile go into that folder, unless
   they are already there, the folder is one of them, or the folder is inside
   one of them, or the folder is not writable.  A move is the default when the

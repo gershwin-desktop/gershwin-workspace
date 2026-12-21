@@ -18,6 +18,7 @@
 #import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWPreferencesWindow.h"
+#import "GWVolumePictures.h"
 #import <GWCore/GWCore.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -224,6 +225,7 @@ static BOOL IsPlainFolder(NSString *path)
   NSMutableSet *_hiddenPids; /* applications that do not report hiding */
   GWMonitors *_monitors;
   GWFolderModel *_trashModel;
+  BOOL _trashShowsEject; /* a drag of disks is over the Dock (S-DOCK-040) */
 
   /* Settings as last applied. */
   GWScreenEdge _edge;
@@ -479,9 +481,10 @@ static BOOL IsPlainFolder(NSString *path)
   switch (tile.kind) {
     case GWDockTileWorkspace:
       return _workspaceIcon ?: [NSApp applicationIconImage];
-    case GWDockTileTrash:
-      return [NSImage imageNamed:[[GWTrash defaultTrash] isEmpty] ? @"common_RecyclerEmpty"
-                                                                  : @"common_RecyclerFull"];
+    case GWDockTileTrash: {
+      NSString *name = GWDockTrashPictureName([[GWTrash defaultTrash] isEmpty], _trashShowsEject);
+      return [name isEqualToString:GWPictureEject] ? GWOwnPicture(name) : [NSImage imageNamed:name];
+    }
     default:
       return tile.path != nil ? [[NSWorkspace sharedWorkspace] iconForFile:tile.path] : nil;
   }
@@ -2398,8 +2401,19 @@ static BOOL IsPlainFolder(NSString *path)
   }
 }
 
+/* The Trash tile turns into the eject symbol while disks are carried over
+ * the Dock, wherever on it the pointer is (S-DOCK-040). */
+- (void)showEjectOnTrash:(BOOL)show
+{
+  if (show != _trashShowsEject) {
+    _trashShowsEject = show;
+    [self updateTrashImage];
+  }
+}
+
 - (void)dragEnded
 {
+  [self showEjectOnTrash:NO];
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(spring) object:nil];
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(springOpen) object:nil];
   _springTile = nil;
@@ -2451,6 +2465,9 @@ static BOOL IsKeepable(NSString *path)
   [self hideLabel];
   NSArray *paths = [self draggedPaths:info];
   GWDockTile *tile = [self tileForDrop:info];
+  [self showEjectOnTrash:[paths count] > 0 &&
+                         GWPathsAreAllMountPoints(
+                             paths, GWMountsOfDragSession([info draggingSequenceNumber]))];
   [self trackSpringOver:[paths count] > 0 ? tile : nil];
   if ([paths count] == 0 || (tile != nil && tile.kind == GWDockTileWorkspace)) {
     return NSDragOperationNone;

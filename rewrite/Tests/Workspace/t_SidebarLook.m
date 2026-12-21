@@ -10,6 +10,7 @@
 #import "../Platform/ApplicationTestSupport.h"
 #import "GWSidebar.h"
 #import "Testing.h"
+#import <GWPlatform/GWPlatform.h>
 
 /* What GWSidebar.m takes from the rest of the application: no searches
  * are saved, and items draw no picture of their own. */
@@ -162,6 +163,12 @@ int main(void)
     gapped = gapped && NSMinX(next) > NSMaxX(previous);
   }
   PASS(gapped, "S-VIEW-314 a gap lies between every two components");
+  /* S-NET-110: the Network window's bar holds the one place. */
+  bar.path = [GWNetworkFolder defaultPath];
+  components = [bar componentDescriptions];
+  PASS([components count] == 1 &&
+           [[[components objectAtIndex:0] objectForKey:@"title"] isEqual:@"Network"],
+       "S-NET-110 the Network window's path bar shows only Network");
   END_SET("T-040 sidebar and path bar look")
 
   [pool release];

@@ -631,8 +631,8 @@ Workspace/Resources/German.lproj/LookInside.strings	strings	585	a4b9ae602d63	pro
 Workspace/Resources/German.lproj/ViewOptions.strings	strings	1425	de7abb5e63fa	probonopd	ours	added later by probonopd; keys 37: line-matched upstream 0, key-matched 0, later 37
 Workspace/Resources/Hungarian.lproj/Localizable.strings	strings	13087	2113dea3cdaf	probonopd	check	root import; no majority upstream match (keys 244: line-matched upstream 89, key-matched 91, later 153)
 Workspace/Resources/Hungarian.lproj/ViewOptions.strings	strings	1471	de7abb5e63fa	probonopd	ours	added later by probonopd; keys 37: line-matched upstream 0, key-matched 0, later 37
-Workspace/Resources/Icons/CD.icns	image-icns	63140	2113dea3cdaf	probonopd	check	root import (2113dea3) with no upstream file of the same name or content
-Workspace/Resources/Icons/Eject.icns	image-icns	45186	2113dea3cdaf	probonopd	check	root import (2113dea3) with no upstream file of the same name or content
+Workspace/Resources/Icons/CD.icns	image-icns	63140	2113dea3cdaf	probonopd	ours	made by Simon Peter (confirmed by the author 2026-12-21)
+Workspace/Resources/Icons/Eject.icns	image-icns	45186	2113dea3cdaf	probonopd	ours	made by Simon Peter (confirmed by the author 2026-12-21)
 Workspace/Resources/Icons/FileIcon_WebLink.tiff	image-tiff	15236	2113dea3cdaf	probonopd	gpl	identical blob in upstream history (GWorkspace/Resources/Icons/FileIcon_WebLink.tiff)
 Workspace/Resources/Icons/FileManager.tiff	image-tiff	9508	2113dea3cdaf	probonopd	gpl	identical blob in upstream history (GWorkspace/Resources/English.lproj/Help/Desktop.rtfd/FileManager.tiff)
 Workspace/Resources/Icons/GWToolbarAction.tiff	image-tiff	1840	ee5f2b1d0bd5	probonopd	ours	added after the root imports by probonopd; no upstream match
@@ -649,10 +649,10 @@ Workspace/Resources/Icons/GWToolbarListView.tiff	image-tiff	1024	ee5f2b1d0bd5	pr
 Workspace/Resources/Icons/GWToolbarLookInside.tiff	image-tiff	1588	ee5f2b1d0bd5	probonopd	ours	added after the root imports by probonopd; no upstream match
 Workspace/Resources/Icons/GWToolbarNewFolder.tiff	image-tiff	1308	ee5f2b1d0bd5	probonopd	ours	added after the root imports by probonopd; no upstream match
 Workspace/Resources/Icons/GWToolbarPath.tiff	image-tiff	1020	ee5f2b1d0bd5	probonopd	ours	added after the root imports by probonopd; no upstream match
-Workspace/Resources/Icons/Network.icns	image-icns	66018	2113dea3cdaf	probonopd	check	root import (2113dea3) with no upstream file of the same name or content
+Workspace/Resources/Icons/Network.icns	image-icns	66018	2113dea3cdaf	probonopd	ours	made by Simon Peter (confirmed by the author 2026-12-21)
 Workspace/Resources/Icons/RightArr.tiff	image-tiff	1296	2113dea3cdaf	probonopd	gpl	identical blob in upstream history (GWorkspace/Resources/Icons/RightArr.tiff)
 Workspace/Resources/Icons/SmartFolder.tiff	image-tiff	47458	94afed82596a	probonopd	ours	added after the root imports by probonopd; no upstream match
-Workspace/Resources/Icons/Workspace.png	image-png	45289	2113dea3cdaf	probonopd	check	root import (2113dea3) with no upstream file of the same name or content
+Workspace/Resources/Icons/Workspace.png	image-png	45289	2113dea3cdaf	probonopd	ours	made by Simon Peter (confirmed by the author 2026-12-21); no upstream file of the same name or content
 Workspace/Resources/Icons/add.tiff	image-tiff	1028	2113dea3cdaf	probonopd	gpl	identical blob in upstream history (GWMetadata/MDKit/Resources/Images/add.tiff)
 Workspace/Resources/Icons/anim-logo-0.tiff	image-tiff	846	2113dea3cdaf	probonopd	gpl	identical blob in upstream history (GWMetadata/MDKit/Resources/Images/anim-logo-0.tiff)
 Workspace/Resources/Icons/anim-logo-1.tiff	image-tiff	846	2113dea3cdaf	probonopd	gpl	identical blob in upstream history (GWMetadata/MDKit/Resources/Images/anim-logo-1.tiff)

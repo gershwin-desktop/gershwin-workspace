@@ -16,6 +16,7 @@
 #import "GWOperationsQuestion.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSidebar.h"
+#import "GWVolumePictures.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWPlatform.h>
 
@@ -97,6 +98,8 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
                                                    inDirectory:@"ThemeImages/org.gnustep.FSNode"];
     picture = path != nil ? [[NSImage alloc] initWithContentsOfFile:path] : nil;
   }
+  /* A disc and a share wear the application's own pictures (S-DESK-050). */
+  picture = picture ?: GWVolumePictureForPath(_mountPoint);
   return picture ?: [[NSWorkspace sharedWorkspace] iconForFile:_mountPoint];
 }
 

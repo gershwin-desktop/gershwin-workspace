@@ -929,7 +929,9 @@ is persisted; everything else is shared.
   "System Disk" with the theme's hard disk, each component a 20-point
   picture of its place and its name in the 12-point system font, a small
   solid triangle between components two points above the middle, a
-  darker line at the top and a lighter one at the bottom.  Cards: T-040.
+  darker line at the top and a lighter one at the bottom.  A disc and a
+  share wear their own pictures there (S-DESK-050) and the Network window's
+  bar holds only the Network place (S-NET-110).  Cards: T-040.
   Test: unit `rewrite/Tests/Workspace/t_SidebarLook.m`.
 - **S-VIEW-315** Status bar.  Under the contents: "N items" or "N of M
   selected", followed by ", X available" when the disk reports free space and

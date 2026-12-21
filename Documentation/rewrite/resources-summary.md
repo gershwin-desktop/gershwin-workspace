@@ -17,8 +17,8 @@ Total items: 710 (files and bundles).
 | class | items |
 |---|---|
 | gpl | 399 |
-| check | 56 |
-| ours | 255 |
+| check | 52 |
+| ours | 259 |
 
 ## Counts per kind and class
 
@@ -28,7 +28,7 @@ Total items: 710 (files and bundles).
 | other | 55 | 3 | 58 | 116 |
 | plist | 50 | 2 | 7 | 59 |
 | strings | 6 | 26 | 24 | 56 |
-| image-png | 10 | 1 | 31 | 42 |
+| image-png | 10 | 0 | 32 | 42 |
 | test-metadata | 33 | 0 | 0 | 33 |
 | appledouble-fixture | 0 | 0 | 30 | 30 |
 | text | 6 | 0 | 23 | 29 |
@@ -44,7 +44,7 @@ Total items: 710 (files and bundles).
 | marker | 3 | 0 | 0 | 3 |
 | alias-fixture | 0 | 0 | 3 | 3 |
 | recipe | 0 | 0 | 3 | 3 |
-| image-icns | 0 | 3 | 0 | 3 |
+| image-icns | 0 | 0 | 3 | 3 |
 | data-tsv | 0 | 0 | 2 | 2 |
 | hex-fixture | 0 | 0 | 2 | 2 |
 | manpage | 0 | 2 | 0 | 2 |
@@ -55,14 +55,14 @@ Total items: 710 (files and bundles).
 
 ## Images
 
-Image items (tiff, png, icns, svg, jpeg, gif, xpm, pdf): 274. gpl: 210. check: 4. ours: 60.
+Image items (tiff, png, icns, svg, jpeg, gif, xpm, pdf): 274. gpl: 210. check: 0. ours: 64.
 
 Images that need redrawing for a clean BSD-2-Clause tree: all `gpl` images (identical to upstream) and the `check` images that cannot be shown to be ours. The gpl images by tree:
 
 | tree | gpl images | check images |
 |---|---|---|
 | Apps_wrappers | 173 | 0 |
-| Workspace | 22 | 4 |
+| Workspace | 22 | 0 |
 | GWMetadata | 10 | 0 |
 | FSNode | 3 | 0 |
 | Documentation | 1 | 0 |
@@ -109,12 +109,7 @@ Gpl images under `Workspace/` and `FSNode/` (the ones the rewrite actually ships
 - `Workspace/Resources/Icons/switchOn.tiff`
 - `Workspace/Resources/Icons/watch.tiff`
 
-Check-class images (need a decision):
-
-- `Workspace/Resources/Icons/CD.icns` - root import (2113dea3) with no upstream file of the same name or content
-- `Workspace/Resources/Icons/Eject.icns` - root import (2113dea3) with no upstream file of the same name or content
-- `Workspace/Resources/Icons/Network.icns` - root import (2113dea3) with no upstream file of the same name or content
-- `Workspace/Resources/Icons/Workspace.png` - root import (2113dea3) with no upstream file of the same name or content
+Check-class images (need a decision): none. `Workspace.png`, `CD.icns`, `Eject.icns` and `Network.icns` were confirmed as made by Simon Peter by the author on 2026-12-21 and are `ours`; the three `.icns` files ship unchanged in `rewrite/Workspace/Resources/` (GNUstep reads `.icns` itself, so no conversion was needed).
 
 ## Gorm, nib and rtfd bundles
 

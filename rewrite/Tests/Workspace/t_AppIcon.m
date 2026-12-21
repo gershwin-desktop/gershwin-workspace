@@ -3,8 +3,8 @@
  * Copyright (c) 2026 Simon Peter
  */
 
-/* The application's own icon (S-DOCK-011, T-039): a dark face with a
- * light sign on it, transparent outside its rounded square. */
+/* The application's own icon (S-DOCK-011, T-039): the bundle's Workspace
+ * picture, redrawn as a square bitmap of the size asked for. */
 
 #import "../Platform/ApplicationTestSupport.h"
 #include "GWAppIcon.m"
@@ -26,25 +26,35 @@ int main(void)
     SKIP("no Xvfb could start")
   }
 
-  NSImage *icon = GWWorkspaceIcon(128);
+  NSImage *picture =
+      [[NSImage alloc] initWithContentsOfFile:@"../../Workspace/Resources/Workspace.png"];
+  PASS(picture != nil, "the bundle carries the Workspace picture");
+  NSImage *icon = GWWorkspaceIconFromImage(picture, 128);
   NSBitmapImageRep *rep = [[icon representations] firstObject];
-  PASS([rep isKindOfClass:[NSBitmapImageRep class]] && [rep pixelsWide] == 128,
+  PASS([rep isKindOfClass:[NSBitmapImageRep class]] && [rep pixelsWide] == 128 &&
+           [rep pixelsHigh] == 128,
        "the icon is a bitmap of the size asked for");
-  CGFloat alpha = 0;
-  Brightness(rep, 1, 1, &alpha);
-  PASS(alpha < 0.05, "outside the rounded square it is transparent");
-  CGFloat face = Brightness(rep, 24, 64, &alpha);
-  PASS(alpha > 0.95 && face < 0.4, "the face is dark and opaque");
-  NSUInteger light = 0;
-  for (NSInteger y = 40; y < 88; y++) {
-    for (NSInteger x = 40; x < 88; x++) {
-      if (Brightness(rep, x, y, &alpha) > 0.8) {
-        light++;
+  NSBitmapImageRep *source = [[NSBitmapImageRep alloc]
+      initWithData:[NSData dataWithContentsOfFile:@"../../Workspace/Resources/Workspace.png"]];
+  NSInteger scale = [source pixelsWide] / 128;
+  NSUInteger close = 0;
+  NSUInteger samples = 0;
+  for (NSInteger y = 8; y < 128; y += 16) {
+    for (NSInteger x = 8; x < 128; x += 16) {
+      CGFloat a1 = 0;
+      CGFloat a2 = 0;
+      CGFloat b1 = Brightness(rep, x, y, &a1);
+      CGFloat b2 =
+          Brightness(source, x * [source pixelsWide] / 128, y * [source pixelsHigh] / 128, &a2);
+      samples++;
+      if (fabs(a1 - a2) < 0.2 && (a2 < 0.2 || fabs(b1 - b2) < 0.2)) {
+        close++;
       }
     }
   }
-  NSLog(@"face %.2f, %lu light pixels in the middle", face, (unsigned long)light);
-  PASS(light > 150, "the sign is drawn light in the middle");
+  NSLog(@"%lu of %lu samples match the picture (scale %ld)", (unsigned long)close,
+        (unsigned long)samples, (long)scale);
+  PASS(close >= samples * 9 / 10, "the icon shows the picture, transparency included");
   END_SET("S-DOCK-011 the application icon")
 
   [pool release];

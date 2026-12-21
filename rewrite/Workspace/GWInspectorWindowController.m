@@ -10,6 +10,7 @@
 #import "GWOpenWith.h"
 #import "GWOperations.h"
 #import "GWOperationsQuestion.h"
+#import "GWVolumePictures.h"
 #import <GWCore/GWCore.h>
 
 NSString *const GWInfoWindowOpenSectionsKey = @"InfoWindowOpenSections";
@@ -220,6 +221,7 @@ static NSString *SectionTitle(NSUInteger index)
 {
   [[self window] setTitle:[NSString stringWithFormat:@"%@ Info", [self shownName]]];
   [_well setImage:GWCustomIconForItem([GWItem itemAtPath:_path], 32)
+                      ?: GWVolumePictureForPath(_path)
                       ?: [[NSWorkspace sharedWorkspace] iconForFile:_path]];
   [_well setPath:_path];
   [_well setEditable:GWCanChangeCustomIcon(_path)];

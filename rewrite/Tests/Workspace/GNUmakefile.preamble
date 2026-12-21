@@ -528,3 +528,17 @@ $(foreach tool,t_ThumbnailOpenQuirks t_ThumbnailSetting t_ThumbnailAudio t_Thumb
   t_ThumbnailPieces t_ThumbnailPlugIn t_LookInsideFacts t_LookInsidePreviews t_LookInsidePanel \
   t_LookInsidePlugIn t_LookInsideSelection,$(eval $(tool)_OBJC_FILES += GWPreviewPlugIns.m))
 ../../Workspace/GWPreviewPlugIns.m_FILE_FLAGS += -fobjc-arc
+
+# (S-DESK-050) The own pictures of discs, shares and the eject symbol are
+# asked for by the sidebar, the Info window and the Dock, which these tests
+# build in as they are; the choice itself is tested by t_VolumePictures.
+t_VolumePictures_OBJC_FILES += GWVolumePictures.m
+t_SidebarLook_OBJC_FILES += GWVolumePictures.m
+t_SidebarHighlight_OBJC_FILES += GWVolumePictures.m
+t_SidebarPlaces_OBJC_FILES += GWVolumePictures.m
+t_InfoWindowSections_OBJC_FILES += GWVolumePictures.m
+t_InfoWindowFollow_OBJC_FILES += GWVolumePictures.m
+t_InfoWindowOpen_OBJC_FILES += GWVolumePictures.m
+t_DockController_OBJC_FILES += GWVolumePictures.m
+t_DockLabel_OBJC_FILES += GWVolumePictures.m
+../../Workspace/GWVolumePictures.m_FILE_FLAGS += -fobjc-arc

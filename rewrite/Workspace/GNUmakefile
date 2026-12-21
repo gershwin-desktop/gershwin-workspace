@@ -74,10 +74,15 @@ WorkspaceNext_OBJC_FILES += GWKeyHandover.m
 # Opening a stationery pad opens a copy (S-VIEW-365).
 WorkspaceNext_OBJC_FILES += GWStationery.m
 # The sidebar and path bar of folder windows (T-040).
-WorkspaceNext_OBJC_FILES += GWSidebar.m
+WorkspaceNext_OBJC_FILES += GWSidebar.m GWVolumePictures.m
 WorkspaceNext_OBJC_FILES += GWLowDiskWarning.m GWDesktopArea.m
 # The toolbar's pictures, the old app's own (T-040).
 WorkspaceNext_RESOURCE_FILES = $(wildcard Resources/*.tiff)
+# The application icon (S-DOCK-011).
+WorkspaceNext_RESOURCE_FILES += Resources/Workspace.png
+# The disc, the share and the eject symbol, the old application's own
+# (S-DESK-050); GNUstep reads .icns itself, so the files ship as they are.
+WorkspaceNext_RESOURCE_FILES += Resources/CD.icns Resources/Network.icns Resources/Eject.icns
 WorkspaceNext_PRINCIPAL_CLASS = NSApplication
 
 GS_WITH_ARC = 1

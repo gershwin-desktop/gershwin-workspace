@@ -8,6 +8,7 @@
 #import "GWPlaceCounterpart.h"
 #import "GWSavedSearchCommands.h"
 #import "GWSidebarSearches.h"
+#import "GWVolumePictures.h"
 #import <GNUstepGUI/GSTheme.h>
 #import <GWPlatform/GWVolumes.h>
 
@@ -85,6 +86,8 @@ NSImage *GWPlaceImage(NSString *path, CGFloat size)
     NSString *name = ThemeImageNameOfPath(path);
     image = name != nil ? [[NSImage imageNamed:name] copy] : nil;
   }
+  /* A disc and a share wear the application's own pictures (S-DESK-050). */
+  image = image ?: GWVolumePictureForPath(path);
   if (image == nil) {
     image = [GWIconForItem([GWItem itemAtPath:path], size) copy];
   }
@@ -387,6 +390,11 @@ static NSMutableSet *FoldedSections(void)
       break;
     }
     p = [p stringByDeletingLastPathComponent];
+  }
+  if (GWPathIsNetworkPlace(path)) {
+    /* The Network window shows the one place, not where its folder lives
+     * (S-NET-110). */
+    chain = [NSMutableArray arrayWithObject:path];
   }
   NSDictionary *attributes = @{ NSFontAttributeName : PlaceFont() };
   NSMutableArray *components = [NSMutableArray array];

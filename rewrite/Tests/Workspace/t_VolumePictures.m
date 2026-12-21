@@ -1,0 +1,67 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The pictures of discs, shares and the eject symbol (S-DESK-050,
+ * S-DOCK-040): which one a volume or the Dock's last tile wears. */
+
+#import "GWVolumePictures.h"
+#import "Testing.h"
+
+int main(void)
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+
+  START_SET("S-DESK-050 the picture of a volume")
+  PASS_EQUAL(GWVolumePictureName(GWVolumeKindNetwork, @"fuse.sshfs", @"user@host:/share"),
+             @"Network", "a share through FUSE wears the globe");
+  PASS_EQUAL(GWVolumePictureName(GWVolumeKindNetwork, @"nfs4", @"host:/export"), @"Network",
+             "so does a kernel mount of a share");
+  PASS_EQUAL(GWVolumePictureName(GWVolumeKindImage, @"fuse.fuseiso", @"fuseiso"), @"CD",
+             "a disc image mounted through FUSE wears the disc");
+  PASS_EQUAL(GWVolumePictureName(GWVolumeKindDisk, @"iso9660", @"/dev/sr0"), @"CD",
+             "a disc in a drive does");
+  PASS_EQUAL(GWVolumePictureName(GWVolumeKindImage, @"iso9660", @"/dev/loop3"), @"CD",
+             "a loop mounted disc image does by its file system");
+  PASS_EQUAL(GWVolumePictureName(GWVolumeKindDisk, @"udf", @"/dev/sdb1"), @"CD", "a UDF disc does");
+  PASS_EQUAL(GWVolumePictureName(GWVolumeKindDisk, @"cd9660", @"/dev/cd0"), @"CD",
+             "a disc of a BSD drive does");
+  PASS_EQUAL(GWVolumePictureName(GWVolumeKindDisk, @"unknown", @"/dev/scd1"), @"CD",
+             "a drive is a drive whatever it holds");
+  PASS(GWVolumePictureName(GWVolumeKindDisk, @"ext4", @"/dev/sdb1") == nil,
+       "a disk keeps the theme's picture");
+  PASS(GWVolumePictureName(GWVolumeKindImage, @"ext4", @"/dev/loop0") == nil,
+       "so does an image of a disk");
+  PASS(GWVolumePictureName(GWVolumeKindDisk, @"vfat", @"/dev/sdc1") == nil, "and a stick");
+  PASS(GWVolumePictureName(GWVolumeKindOther, @"tmpfs", @"tmpfs") == nil, "and anything else");
+  PASS(GWVolumePictureName(GWVolumeKindDisk, @"ext4", @"/dev/cdrom-backup") == nil,
+       "a device name that only starts like a drive is none");
+  PASS(GWVolumePictureName(GWVolumeKindDisk, nil, nil) == nil, "nothing known is the theme's");
+  END_SET("S-DESK-050 the picture of a volume")
+
+  START_SET("S-NET-110 the Network place")
+  PASS(GWPathIsNetworkPlace([GWNetworkFolder defaultPath]), "the Network folder is the place");
+  PASS(!GWPathIsNetworkPlace(@"/tmp") && !GWPathIsNetworkPlace(@""), "no other folder is");
+  END_SET("S-NET-110 the Network place")
+
+  START_SET("S-DOCK-040 the Trash tile")
+  PASS_EQUAL(GWDockTrashPictureName(YES, NO), @"common_RecyclerEmpty", "an empty Trash");
+  PASS_EQUAL(GWDockTrashPictureName(NO, NO), @"common_RecyclerFull", "a full Trash");
+  PASS_EQUAL(GWDockTrashPictureName(YES, YES), @"Eject", "disks over the Dock make it Eject");
+  PASS_EQUAL(GWDockTrashPictureName(NO, YES), @"Eject", "also with something in the Trash");
+  END_SET("S-DOCK-040 the Trash tile")
+
+  START_SET("S-DESK-050 the picture files")
+  for (NSString *name in @[ @"CD", @"Network", @"Eject" ]) {
+    NSImage *image = GWPictureInDirectory(name, @"../../Workspace/Resources");
+    PASS(image != nil && [[image representations] count] > 0 && [image size].width > 0,
+         "%s loads as an image", [name UTF8String]);
+  }
+  PASS(GWPictureInDirectory(@"Nothing", @"../../Workspace/Resources") == nil,
+       "a missing picture is nil");
+  END_SET("S-DESK-050 the picture files")
+
+  [pool release];
+  return 0;
+}
