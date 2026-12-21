@@ -89,16 +89,9 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 
 - (NSImage *)itemPicture
 {
-  NSImage *picture = nil;
-  if ([_mountPoint isEqualToString:@"/"]) {
-    /* (T-039) The system disk is a hard disk, not a computer (S-DESK-016).
-     * The theme files its disk picture under the identifier of the file
-     * icon framework, so no image name of this application reaches it. */
-    NSString *path = [[[GSTheme theme] bundle] pathForResource:@"HardDisk"
-                                                        ofType:@"tiff"
-                                                   inDirectory:@"ThemeImages/org.gnustep.FSNode"];
-    picture = path != nil ? [[NSImage alloc] initWithContentsOfFile:path] : nil;
-  }
+  /* (T-039) The system disk is a hard disk, not a computer (S-DESK-016);
+   * so is every volume that is no disc and no share. */
+  NSImage *picture = [_mountPoint isEqualToString:@"/"] ? GWThemeHardDiskPicture() : nil;
   /* A disc and a share wear the application's own pictures (S-DESK-050). */
   picture = picture ?: GWVolumePictureForPath(_mountPoint);
   return picture ?: [[NSWorkspace sharedWorkspace] iconForFile:_mountPoint];
@@ -223,8 +216,19 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
              selector:@selector(diskDidRename:)
                  name:GWDiskDidRenameNotification
                object:nil];
+  /* The eject button of a sidebar row ejects like the disk's icon does
+   * (S-VIEW-372). */
+  [center addObserver:self
+             selector:@selector(sidebarEjectRequested:)
+                 name:GWSidebarEjectRequestNotification
+               object:nil];
   [self touch];
   return self;
+}
+
+- (void)sidebarEjectRequested:(NSNotification *)note
+{
+  [self ejectPaths:@[ [[note userInfo] objectForKey:GWSidebarEjectPathKey] ]];
 }
 
 - (void)diskDidRename:(NSNotification *)note

@@ -209,6 +209,45 @@ int main(void)
       PASS([[linuxRules volumeFromEntry:raid] kind] == GWVolumeKindDisk,
            "md is software RAID on Linux, a disk");
     }
+    {
+      /* The sidebar lists what is on a device under this user's folders
+       * (S-VIEW-312); the old application judges the mount point, not the
+       * owner of the files, and leaves out FUSE discs and shares. */
+      GWVolumeClassifier *rules = [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
+                                                                         user:@"ada"
+                                                             labelDirectories:@[]] autorelease];
+      NSArray *table =
+          [GWMountEntry entriesFromTable:@"/dev/loop5 /media/ada/Mine ext4 rw 0 0\n"
+                                          "/dev/loop6 /media/bob/His ext4 rw 0 0\n"
+                                          "/dev/loop7 /run/media/bob/His2 ext4 rw 0 0\n"
+                                          "/dev/sdb1 /media/Shared ext4 rw 0 0\n"
+                                          "/dev/sdb2 /mnt/Sys ext4 rw 0 0\n"
+                                          "/dev/loop9 /mnt/Loop ext4 rw 0 0\n"
+                                          "fuseiso /media/ada/Disc fuse.fuseiso ro 0 0\n"
+                                          "a@h:/ /media/ada/Share fuse.sshfs rw 0 0\n"];
+      NSArray *volumes = [rules volumesFromEntries:table];
+      PASS([Named(volumes, @"/media/ada/Mine") listedInSidebar] &&
+               [Named(volumes, @"/media/Shared") listedInSidebar],
+           "a volume of the user's folder and one in the shared folder are listed");
+      PASS(![Named(volumes, @"/media/bob/His") listedInSidebar] &&
+               [Named(volumes, @"/media/bob/His") ofAnotherUser] &&
+               ![Named(volumes, @"/run/media/bob/His2") listedInSidebar],
+           "another user's volume is not");
+      PASS(![Named(volumes, @"/mnt/Loop") userMounted] &&
+               [Named(volumes, @"/mnt/Loop") kind] == GWVolumeKindImage,
+           "an image mounted outside the volume folders is a system mount, not on the desktop");
+      PASS(![Named(volumes, @"/mnt/Sys") listedInSidebar],
+           "a mount outside the volume folders is not");
+      PASS(![Named(volumes, @"/media/ada/Disc") listedInSidebar] &&
+               ![Named(volumes, @"/media/ada/Share") listedInSidebar],
+           "a FUSE disc and a share are not, whoever mounted them");
+      PASS(GWMountPointIsOfAnotherUser(@"/media/bob/x/y", @"ada") &&
+               !GWMountPointIsOfAnotherUser(@"/media/bob", @"ada") &&
+               !GWMountPointIsOfAnotherUser(@"/media/ada/x", @"ada") &&
+               GWMountPointIsOfAnotherUser(@"/media/adam/x", @"ada") &&
+               !GWMountPointIsOfAnotherUser(@"/Volumes/bob/x", @"ada"),
+           "only a folder two levels under another user's name is theirs");
+    }
     PASS([GWVolumeFolders(@"ada")
              isEqual:(@[ @"/media", @"/Volumes", @"/run/media/ada", @"/media/ada" ])],
          "the volume folders in priority order");

@@ -4,6 +4,7 @@
  */
 
 #import "GWVolumePictures.h"
+#import <GNUstepGUI/GSTheme.h>
 
 NSString *const GWPictureDisc = @"CD";
 NSString *const GWPictureNetwork = @"Network";
@@ -45,6 +46,16 @@ NSString *GWDockTrashPictureName(BOOL trashIsEmpty, BOOL carryingOnlyDisks)
   return trashIsEmpty ? @"common_RecyclerEmpty" : @"common_RecyclerFull";
 }
 
+NSImage *GWThemeHardDiskPicture(void)
+{
+  /* The theme files its disk picture under the identifier of the file icon
+   * framework, so no image name of this application reaches it. */
+  NSString *path = [[[GSTheme theme] bundle] pathForResource:@"HardDisk"
+                                                      ofType:@"tiff"
+                                                 inDirectory:@"ThemeImages/org.gnustep.FSNode"];
+  return path != nil ? [[NSImage alloc] initWithContentsOfFile:path] : nil;
+}
+
 NSImage *GWPictureInDirectory(NSString *name, NSString *directory)
 {
   NSString *file =
@@ -78,6 +89,14 @@ BOOL GWPathIsNetworkPlace(NSString *path)
   return [path isEqualToString:[GWNetworkFolder defaultPath]];
 }
 
+NSImage *GWVolumePicture(GWVolume *volume)
+{
+  NSString *name = GWVolumePictureName([volume kind], [volume fileSystemType], [volume device]);
+  /* Any other volume is a hard disk, also an image of one; the own pictures
+   * are shared, so a caller who sets the size gets a copy. */
+  return name != nil ? [GWOwnPicture(name) copy] : GWThemeHardDiskPicture();
+}
+
 NSImage *GWVolumePictureForPath(NSString *path)
 {
   if (GWPathIsNetworkPlace(path)) {
@@ -86,7 +105,7 @@ NSImage *GWVolumePictureForPath(NSString *path)
   static NSArray *volumes;
   static NSDate *read;
   static GWVolumes *source;
-  NSImage *image = nil;
+  GWVolume *found = nil;
   @synchronized(GWPictureEject) {
     if (volumes == nil || [read timeIntervalSinceNow] < -1.0) {
       source = source ?: [GWVolumes systemVolumes];
@@ -95,13 +114,10 @@ NSImage *GWVolumePictureForPath(NSString *path)
     }
     for (GWVolume *volume in volumes) {
       if ([[volume mountPoint] isEqualToString:path]) {
-        NSString *name =
-            GWVolumePictureName([volume kind], [volume fileSystemType], [volume device]);
-        image = name != nil ? GWOwnPicture(name) : nil;
+        found = volume;
         break;
       }
     }
   }
-  /* A copy: a caller sets the size, and the picture is shared. */
-  return [image copy];
+  return found != nil ? GWVolumePicture(found) : nil;
 }

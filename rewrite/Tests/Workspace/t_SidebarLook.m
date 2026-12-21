@@ -171,6 +171,29 @@ int main(void)
        "S-NET-110 the Network window's path bar shows only Network");
   END_SET("T-040 sidebar and path bar look")
 
+  START_SET("S-VIEW-312, S-VIEW-372 volume rows with an eject button")
+  GWVolumeClassifier *rules = [[[GWVolumeClassifier alloc] initWithSystem:GWSystemLinux
+                                                                     user:@"ada"
+                                                         labelDirectories:@[]] autorelease];
+  NSArray *table = [GWMountEntry entriesFromTable:@"/dev/loop5 /media/ada/Mine ext4 rw 0 0\n"
+                                                   "/dev/loop9 /media/ada/alpha ext4 rw 0 0\n"
+                                                   "/dev/loop8 /mnt/Sys2 ext4 rw 0 0\n"
+                                                   "/dev/loop6 /media/bob/His ext4 rw 0 0\n"
+                                                   "fuseiso /media/ada/Disc fuse.fuseiso ro 0 0\n"
+                                                   "a@h:/ /media/ada/Share fuse.sshfs rw 0 0\n"
+                                                   "/dev/sdb1 /mnt/Sys ext4 rw 0 0\n"];
+  NSArray *rows = GWSidebarVolumeRows([rules volumesFromEntries:table]);
+  NSDictionary *mine =
+      [NSDictionary dictionaryWithObjectsAndKeys:@"Mine", @"title", @"/media/ada/Mine", @"path",
+                                                 [NSNumber numberWithBool:YES], @"eject", nil];
+  NSDictionary *alpha =
+      [NSDictionary dictionaryWithObjectsAndKeys:@"alpha", @"title", @"/media/ada/alpha", @"path",
+                                                 [NSNumber numberWithBool:YES], @"eject", nil];
+  NSArray *wanted = [NSArray arrayWithObjects:alpha, mine, nil];
+  PASS([rows isEqual:wanted],
+       "only the user's own disks are listed, by name, and they can be ejected");
+  END_SET("S-VIEW-312, S-VIEW-372 volume rows with an eject button")
+
   [pool release];
   return 0;
 }

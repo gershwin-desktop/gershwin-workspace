@@ -1400,7 +1400,10 @@ shape.
   and svnd are where images attach on the BSDs).  A disk image mounted by a
   FUSE program is a disc wherever it is mounted, also when it was mounted
   before the application started; network shares FUSE places under the volumes
-  folder are not images.  Cards: Q-B-0108, Q-A-0267, Q-A-0284.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
+  folder are not images.  A disk image another part of the system mounted
+  outside these folders (a loop device under `/mnt`) is a system mount and
+  not a user-mounted volume.  A mount two levels under another user's media
+  folder (`/media/<other>/x`) is that user's (S-VIEW-372).  Cards: Q-B-0108, Q-A-0267, Q-A-0284.  Test: unit `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-PLAT-603** The mount that owns a path is the deepest mount point that is
   a directory prefix of it, from one read of the table.  Type detection uses
   the system's own: a name on the BSDs, a number on Linux, and the Linux

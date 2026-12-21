@@ -279,6 +279,20 @@ NSArray *GWVolumeFolders(NSString *user)
   ];
 }
 
+BOOL GWMountPointIsOfAnotherUser(NSString *mountPoint, NSString *user)
+{
+  for (NSString *base in @[ @"/media/", @"/run/media/" ]) {
+    if (![mountPoint hasPrefix:base]) {
+      continue;
+    }
+    NSArray *parts = [[mountPoint substringFromIndex:[base length]] pathComponents];
+    /* Only /media/<name>/<volume> belongs to <name>; a mount directly under
+     * /media is shared by everybody. */
+    return [parts count] >= 2 && ![[parts objectAtIndex:0] isEqual:user];
+  }
+  return NO;
+}
+
 static BOOL isDigit(unichar c)
 {
   return c >= '0' && c <= '9';
@@ -432,6 +446,7 @@ NSUInteger GWLabelLengthLimit(NSString *type)
 @property (nonatomic) BOOL removable;
 @property (nonatomic) BOOL ejectable;
 @property (nonatomic) BOOL isFUSE;
+@property (nonatomic) BOOL ofAnotherUser;
 @end
 
 @implementation GWVolume
@@ -455,8 +470,16 @@ NSUInteger GWLabelLengthLimit(NSString *type)
 
 - (BOOL)userMounted
 {
+  /* An image another part of the system mounted outside the volume folders,
+   * a loop device under /mnt, is a system mount the old application leaves
+   * off the desktop; a disc through FUSE is listed wherever it is. */
   return ![_mountPoint isEqualToString:@"/"] &&
-         (_removable || _kind == GWVolumeKindNetwork || _kind == GWVolumeKindImage);
+         (_removable || _kind == GWVolumeKindNetwork || (_kind == GWVolumeKindImage && _isFUSE));
+}
+
+- (BOOL)listedInSidebar
+{
+  return [self userMounted] && !_ofAnotherUser && [_device hasPrefix:@"/dev/"];
 }
 
 - (NSString *)description
@@ -480,6 +503,7 @@ static long long statDevice(NSString *path)
 @implementation GWVolumeClassifier {
   GWSystem _system;
   NSArray *_folders;
+  NSString *_user;
   NSArray *_labelDirectories;
   NSDictionary *_labels; /* device path -> label, read when first needed */
 }
@@ -492,6 +516,7 @@ static long long statDevice(NSString *path)
   if (self != nil) {
     _system = system;
     _folders = GWVolumeFolders(user);
+    _user = [user copy];
     _labelDirectories = [labelDirectories copy];
     _deviceOfPath = ^long long(NSString *path)
     {
@@ -639,6 +664,7 @@ static void readLabelDirectory(NSString *directory, NSMutableDictionary *labels)
   [volume setWholeDisk:GWWholeDiskOfDevice([entry device], _system)];
   [volume setIsFUSE:program != nil];
   [volume setRemovable:[self isUnderVolumeFolder:[entry mountPoint]]];
+  [volume setOfAnotherUser:GWMountPointIsOfAnotherUser([entry mountPoint], _user)];
   if ([imagePrograms containsObject:program]) {
     /* A disc wherever it is mounted, also before the application ran. */
     [volume setKind:GWVolumeKindImage];

@@ -19,6 +19,9 @@ static const CGFloat SectionTitleX = 16.5;
 static const CGFloat RowIconX = 17;
 static const CGFloat RowIconSize = 16;
 static const CGFloat RowTitleX = 40;
+/* The eject button at the right end of a volume row, as in the old app. */
+static const CGFloat EjectSize = 14;
+static const CGFloat EjectRightInset = 19;
 static const CGFloat PathIconSize = 20;
 static const CGFloat PathLeft = 8;
 static const CGFloat PathIconGap = 3;
@@ -28,6 +31,8 @@ static const CGFloat PathComponentGap = 12;
 
 NSString *const GWSidebarVolumesDidChangeNotification = @"GWSidebarVolumesDidChange";
 NSString *const GWSidebarVolumesGoneKey = @"GWSidebarVolumesGone";
+NSString *const GWSidebarEjectRequestNotification = @"GWSidebarEjectRequest";
+NSString *const GWSidebarEjectPathKey = @"GWSidebarEjectPath";
 
 static NSFont *PlaceFont(void)
 {
@@ -75,12 +80,7 @@ NSImage *GWPlaceImage(NSString *path, CGFloat size)
 {
   NSImage *image = nil;
   if ([path isEqualToString:@"/"]) {
-    /* The theme files its disk picture under the identifier of the file
-     * icon framework, so no image name of this application reaches it. */
-    NSString *file = [[[GSTheme theme] bundle] pathForResource:@"HardDisk"
-                                                        ofType:@"tiff"
-                                                   inDirectory:@"ThemeImages/org.gnustep.FSNode"];
-    image = file != nil ? [[NSImage alloc] initWithContentsOfFile:file] : nil;
+    image = GWThemeHardDiskPicture();
   }
   else {
     NSString *name = ThemeImageNameOfPath(path);
@@ -105,6 +105,25 @@ static BOOL IsFolder(NSString *path)
 {
   BOOL folder = NO;
   return [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&folder] && folder;
+}
+
+NSArray *GWSidebarVolumeRows(NSArray *volumes)
+{
+  NSMutableArray *rows = [NSMutableArray array];
+  for (GWVolume *volume in volumes) {
+    if (volume.listedInSidebar) {
+      [rows addObject:@{
+        @"title" : volume.name,
+        @"path" : volume.mountPoint,
+        @"eject" : @(volume.ejectable)
+      }];
+    }
+  }
+  /* By name, whatever the order the disks were mounted in. */
+  [rows sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+    return [[a objectForKey:@"title"] caseInsensitiveCompare:[b objectForKey:@"title"]];
+  }];
+  return rows;
 }
 
 NSArray *GWSidebarSections(void)
@@ -132,12 +151,9 @@ NSArray *GWSidebarSections(void)
     }
   }
   NSMutableArray *volumes = [NSMutableArray arrayWithObject:PlaceRow(@"/")];
-  for (GWVolume *volume in [[GWVolumes systemVolumes] currentVolumes]) {
-    /* The volumes a user mounts, as on the desktop (S-DESK-016). */
-    if (volume.userMounted) {
-      [volumes addObject:@{ @"title" : volume.name, @"path" : volume.mountPoint }];
-    }
-  }
+  /* The disks of the user, as the old sidebar lists them; the desktop
+   * also shows discs and shares (S-DESK-016). */
+  [volumes addObjectsFromArray:GWSidebarVolumeRows([[GWVolumes systemVolumes] currentVolumes])];
   NSMutableArray *searches = [NSMutableArray array];
   for (NSString *title in GWSidebarBuiltInSearchTitles()) {
     [searches addObject:@{ @"title" : title, @"search" : title }];
@@ -271,6 +287,18 @@ static NSMutableSet *FoldedSections(void)
                                                         : nil;
 }
 
+/* The row's box, so the button is found where it is drawn. */
+- (NSUInteger)rowIndex:(NSDictionary *)row
+{
+  return [_rows indexOfObjectIdenticalTo:row];
+}
+
+- (NSRect)ejectRectInRow:(NSUInteger)index
+{
+  CGFloat top = index * RowHeight + (RowHeight - EjectSize) / 2;
+  return NSMakeRect(NSWidth([self bounds]) - EjectRightInset, top, EjectSize, EjectSize);
+}
+
 - (void)mouseDown:(NSEvent *)event
 {
   NSDictionary *row = [self rowAtPoint:[self convertPoint:[event locationInWindow] fromView:nil]];
@@ -292,6 +320,14 @@ static NSMutableSet *FoldedSections(void)
   }
   else if ([row objectForKey:@"saved"] != nil) {
     GWOpenSavedSearchItem([GWItem itemAtPath:[row objectForKey:@"path"]]);
+  }
+  else if ([[row objectForKey:@"eject"] boolValue] &&
+           NSPointInRect([self convertPoint:[event locationInWindow] fromView:nil],
+                         [self ejectRectInRow:[self rowIndex:row]])) {
+    [[NSNotificationCenter defaultCenter]
+        postNotificationName:GWSidebarEjectRequestNotification
+                      object:self
+                    userInfo:@{ GWSidebarEjectPathKey : [row objectForKey:@"path"] }];
   }
   else {
     /* Option goes to the same place of the other domain (S-VIEW-363). */
@@ -357,9 +393,14 @@ static NSMutableSet *FoldedSections(void)
     GWDrawImageUpright([row objectForKey:@"image"],
                        NSMakeRect(RowIconX, NSMinY(box) + 2, RowIconSize, RowIconSize), 1.0);
     NSSize size = [title sizeWithAttributes:plain];
-    [title drawInRect:NSMakeRect(RowTitleX, NSMidY(box) - size.height / 2, width - RowTitleX - 4,
+    BOOL ejectable = [[row objectForKey:@"eject"] boolValue];
+    CGFloat titleRight = ejectable ? NSMinX([self ejectRectInRow:i]) - 2 : width - 4;
+    [title drawInRect:NSMakeRect(RowTitleX, NSMidY(box) - size.height / 2, titleRight - RowTitleX,
                                  size.height)
         withAttributes:plain];
+    if (ejectable) {
+      GWDrawImageUpright([NSImage imageNamed:@"GWToolbarEject"], [self ejectRectInRow:i], 1.0);
+    }
   }
 }
 

@@ -56,6 +56,12 @@ typedef NS_ENUM(NSInteger, GWVolumeKind) {
 /* S-PLAT-601: pseudo file systems, never volumes. */
 BOOL GWIsPseudoFileSystem(NSString *type);
 
+/* S-PLAT-602: YES when mountPoint is a volume folder of another user: a
+ * folder two levels under /media or /run/media whose first level is not
+ * user.  The mount point is judged, not who owns its files (the old
+ * application lists a root-owned mount under the user's own folder). */
+BOOL GWMountPointIsOfAnotherUser(NSString *mountPoint, NSString *user);
+
 /* S-PLAT-603: the entry whose mount point is the deepest directory prefix
  * of path, from one read of the table. */
 GWMountEntry *GWMountEntryOwningPath(NSString *path, NSArray *entries);
@@ -96,6 +102,12 @@ NSUInteger GWLabelLengthLimit(NSString *fileSystemType);
 /* A volume a user mounts: a removable disk, an image or a network share,
  * never the root; the desktop and the sidebar list these (S-DESK-016). */
 @property (nonatomic, readonly) BOOL userMounted;
+/* Under another user's volume folder (S-PLAT-602). */
+@property (nonatomic, readonly) BOOL ofAnotherUser;
+/* A volume the sidebar lists (S-VIEW-312): user mounted, of this user,
+ * and held on a device.  A disc image or share mounted through FUSE has
+ * none and is only on the desktop. */
+@property (nonatomic, readonly) BOOL listedInSidebar;
 @end
 
 /* Turns table entries into volumes: classification and names. */

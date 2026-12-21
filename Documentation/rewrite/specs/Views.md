@@ -914,6 +914,17 @@ is persisted; everything else is shared.
   sidebar.  Cards: Q-C-0067, Q-C-0068, Q-C-0114, Q-C-0116, Q-C-0117,
   Q-C-0120.  Test: Viewers/t_Browsing.m (Q-C-0116), Viewers/t_NeedsWTP.m
   (Q-C-0117, Q-C-0120), `Tests/FileViewer/t_GWSidebarPlaces.m` (white-box).
+- **S-VIEW-372** The sidebar's volumes section lists the system disk and the
+  disks of this user, by name: a mount that is held on a device (`/dev/...`),
+  lies in a volume folder (S-PLAT-602) and not in another user's folder
+  (`/media/<other>/...`, `/run/media/<other>/...`; the folder is judged, not
+  the owner of the files).  A disc image or a share mounted through FUSE has
+  no device and is on the desktop only, as is a mount outside the volume
+  folders such as one under `/mnt`.  An ejectable disk has a small eject
+  glyph (`GWToolbarEject.tiff`) at the right end of its row; pressing it
+  ejects the disk exactly as Eject on the disk's desktop icon does
+  (S-DESK-035).  Cards: none (old application's A/B shots).  Test: unit
+  `rewrite/Tests/Workspace/t_SidebarLook.m`, `rewrite/Tests/Platform/t_Volumes.m`.
 - **S-VIEW-313** The sidebar changes when disks mount or unmount, when a
   listed folder or an ancestor moves or is removed, and when items change
   inside a mount root; other file operations do not refresh it.  Rows carry

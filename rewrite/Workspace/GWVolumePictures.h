@@ -21,6 +21,11 @@ NSString *GWVolumePictureName(GWVolumeKind kind, NSString *fileSystemType, NSStr
  * the Trash; otherwise the theme's full or empty bin (theme names). */
 NSString *GWDockTrashPictureName(BOOL trashIsEmpty, BOOL carryingOnlyDisks);
 
+/* S-DESK-016: the hard disk the installed theme provides, a new image each
+ * call; nil when the theme has none.  Every volume that has no picture of
+ * its own wears it. */
+NSImage *GWThemeHardDiskPicture(void);
+
 /* The picture file of name in directory, nil when it is missing. */
 NSImage *GWPictureInDirectory(NSString *name, NSString *directory);
 
@@ -30,8 +35,12 @@ NSImage *GWOwnPicture(NSString *name);
 /* S-NET-110: YES for the folder behind the Network window. */
 BOOL GWPathIsNetworkPlace(NSString *path);
 
+/* S-DESK-050: the picture of volume, always one: its own for a disc or a
+ * share, else the theme's hard disk (nil only when the theme has none). */
+NSImage *GWVolumePicture(GWVolume *volume);
+
 /* S-DESK-050, S-DESK-017: the picture of path when it is the mount point of
- * a volume that has one of its own, or the Network window's folder; nil for everything else, which
- * then wears the theme's.  The mount table is read at most once a second, so a window that builds
- * its path bar and its sidebar reads it once. */
+ * a volume (its own for a disc or a share, else the theme's hard disk), or
+ * the Network window's folder; nil for everything else.  The mount table is read at most once a
+ * second, so a window that builds its path bar and its sidebar reads it once. */
 NSImage *GWVolumePictureForPath(NSString *path);

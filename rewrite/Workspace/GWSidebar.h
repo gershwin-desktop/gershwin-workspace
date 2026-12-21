@@ -21,6 +21,12 @@ extern NSString *const GWSidebarVolumesDidChangeNotification;
 /* In its userInfo: the mount points of the volumes that went (S-VIEW-322). */
 extern NSString *const GWSidebarVolumesGoneKey;
 
+/* Posted when the eject button of a volume row is pressed; the desktop
+ * ejects the volume, as for its own icons (S-VIEW-372).  The userInfo has
+ * the mount point under GWSidebarEjectPathKey. */
+extern NSString *const GWSidebarEjectRequestNotification;
+extern NSString *const GWSidebarEjectPathKey;
+
 /* The picture of a place at a square size (S-VIEW-345): the system disk is
  * the theme's hard disk, the standard folders wear the theme's folder of
  * their role, everything else the picture of its item. */
@@ -31,6 +37,11 @@ NSImage *GWPlaceImage(NSString *path, CGFloat size);
  * or "search" (a built-in search title).  Searches saved by the user carry
  * both "path" and "saved". */
 NSArray *GWSidebarSections(void);
+
+/* S-VIEW-312, S-VIEW-372: the rows of the volumes section after the system
+ * disk, from GWVolume objects: those the sidebar lists, each with "eject"
+ * when it can be ejected. */
+NSArray *GWSidebarVolumeRows(NSArray *volumes);
 
 /* Places, then domains, volumes, network and searches (S-VIEW-312,
  * S-VIEW-345, S-SRCH-505). */

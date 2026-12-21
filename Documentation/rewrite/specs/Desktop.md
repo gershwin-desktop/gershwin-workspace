@@ -174,7 +174,8 @@ Dock and the menu bar.
   of a drive named sr, scd, cd or acd with a number, of the file system
   iso9660, cd9660 or udf, or mounted by the FUSE program fuseiso.  Any other
   volume, an image of a hard disk mounted through a loop device included,
-  keeps the theme's picture.  The picture is the same wherever the volume is
+  wears the hard disk of the installed theme (S-DESK-016), also in the path
+  bar, the sidebar and the Info window.  The picture is the same wherever the volume is
   drawn: the desktop icon, the path bar, the sidebar's rows and the Info
   window; the three files ship as `.icns` in the application's Resources,
   which GNUstep reads itself, so nothing is converted.  Cards: none (old
