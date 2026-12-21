@@ -117,6 +117,29 @@ int main(void)
   [window close];
   END_SET("Q-C-0200 Q-C-0202 Q-C-0213 S-LOOK-005 the panel follows the selection")
 
+  /* S-LOOK-011: the menu command, unlike Space, also works with nothing
+   * selected, and then shows the folder itself, as the old application does. */
+  START_SET("S-LOOK-011 File > Look Inside with nothing selected")
+  if (!StartApplicationServer()) {
+    SKIP("no Xvfb could start")
+  }
+  SelectionOwner *emptyOwner = [[[SelectionOwner alloc] init] autorelease];
+  GWItemCollectionController *empty = [[[GWItemCollectionController alloc] init] autorelease];
+  GWFakeLayout *emptyLayout = [[[GWFakeLayout alloc] init] autorelease];
+  empty.layout = emptyLayout;
+  empty.owner = emptyOwner;
+  GWLookInsidePanel *shown = [GWLookInsidePanel sharedPreviewPanel];
+  [[shown window] close];
+  [shown toggleForCollection:empty];
+  PASS(![shown isOpen], "Space and the button do nothing with nothing selected");
+  PASS([shown canToggleFromMenuForCollection:empty], "the menu item is on offer");
+  [shown toggleFromMenuForCollection:empty];
+  PASS([shown isOpen] && [[[shown window] title] isEqual:@"tmp"],
+       "the menu command opens the panel on the folder itself");
+  [shown toggleFromMenuForCollection:empty];
+  PASS(![shown isOpen], "and closes it again");
+  END_SET("S-LOOK-011 File > Look Inside with nothing selected")
+
   [files removeItemAtPath:root error:NULL];
   [pool release];
   return 0;

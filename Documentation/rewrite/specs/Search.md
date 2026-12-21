@@ -544,6 +544,22 @@ thumbnails and their store.
   size sum, page rendering, a playing sound) and releases its views.  Cards:
   Q-C-0208.  Test: unit `rewrite/Tests/Workspace/t_LookInsideFacts.m` (the folder size sum is dropped when the view leaves; stopping a playing sound is not covered).
 
+- **S-LOOK-011** File > Look Inside (Command-Y) is always on offer, in a
+  browsing window, a spatial window and on the Desktop.  With nothing
+  selected, and the panel closed, it opens the panel on the folder itself
+  (the Desktop folder on the Desktop), with the Full Screen and Open
+  buttons; choosing it again closes the panel.  Space with nothing selected
+  still does nothing, and the toolbar's button stays dimmed without a
+  selection (S-VIEW-311, Q-C-0122); the Action menu's item is the menu's.
+  As measured on the old application: its menu item is enabled in all three
+  places and the panel is titled with the folder's name; Space did nothing
+  and the button was dimmed.  The old application reuses the title of the
+  last panel when the Desktop opens it after a folder window did
+  (`WTP_PASS_FIXED`).  Cards: none.  Test: unit
+  `rewrite/Tests/Core/t_LookInsideModel.m` (the rule),
+  `rewrite/Tests/Workspace/t_LookInsideSelection.m` (the panel);
+  Viewers/t_LookInsideMenu.m, Shell/t_DesktopMenus.m.
+
 ### 2.2 Preview content per type
 
 The type of an item is decided in this order: nothing at that path; rich text

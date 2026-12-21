@@ -253,6 +253,11 @@ static GWLookInsidePanel *SharedPanel;
 {
   _source.collection = collection;
   _source.paths = [[collection selectedItems] valueForKey:@"path"];
+  /* The menu command with nothing selected shows the folder itself. */
+  NSString *folder = [collection.owner collectionFolderPath];
+  if ([_source.paths count] == 0 && folder != nil) {
+    _source.paths = @[ folder ];
+  }
   _dataSource = _source;
   _currentPreviewItemIndex = 0;
 }
@@ -273,14 +278,6 @@ static GWLookInsidePanel *SharedPanel;
 
 #pragma mark - Toggle
 
-- (BOOL)canToggleForCollection:(GWItemCollectionController *)collection
-{
-  /* Asked of the menu item on every event: only whether anything is
-   * selected matters, not how many. */
-  return GWLookInsideToggleFor([self isOpen], [[collection selectedItemsUpTo:1] count]) !=
-         GWLookInsideToggleNothing;
-}
-
 - (void)toggleForCollection:(GWItemCollectionController *)collection
 {
   switch (GWLookInsideToggleFor([self isOpen], [[collection selectedItems] count])) {
@@ -293,6 +290,36 @@ static GWLookInsidePanel *SharedPanel;
       break;
     case GWLookInsideToggleNothing:
       break;
+  }
+}
+
+- (BOOL)canToggleFromMenuForCollection:(GWItemCollectionController *)collection
+{
+  return collection != nil;
+}
+
+- (void)toggleFromMenuForCollection:(GWItemCollectionController *)collection
+{
+  switch (GWLookInsideMenuToggleFor([self isOpen])) {
+    case GWLookInsideToggleClose:
+      [[self window] close];
+      break;
+    case GWLookInsideToggleOpen:
+      [self takeSelectionOf:collection];
+      [self open];
+      break;
+    case GWLookInsideToggleNothing:
+      break;
+  }
+}
+
+- (void)toggleForCollection:(GWItemCollectionController *)collection sender:(id)sender
+{
+  if ([sender isKindOfClass:[GWItemCollectionController class]]) {
+    [self toggleForCollection:collection];
+  }
+  else {
+    [self toggleFromMenuForCollection:collection];
   }
 }
 

@@ -44,6 +44,11 @@ typedef NS_ENUM(NSInteger, GWLookInsideToggle) {
 };
 GWLookInsideToggle GWLookInsideToggleFor(BOOL panelOpen, NSUInteger selectedCount);
 
+/* The menu command differs from the key and the button in one thing: with
+ * nothing selected and the panel closed it opens, on the folder itself
+ * (S-LOOK-011). */
+GWLookInsideToggle GWLookInsideMenuToggleFor(BOOL panelOpen);
+
 /* The next index when stepping by step through count items, wrapping at
  * both ends (S-LOOK-007). */
 NSUInteger GWLookInsideStep(NSUInteger index, NSInteger step, NSUInteger count);

@@ -34,7 +34,13 @@
 /* The one toggle rule for Space, Command-Y and the toolbar (S-LOOK-001),
  * from a folder window's or the desktop's items. */
 - (void)toggleForCollection:(GWItemCollectionController *)collection;
-- (BOOL)canToggleForCollection:(GWItemCollectionController *)collection;
+/* File > Look Inside (S-LOOK-011): also with nothing selected, when it
+ * shows the folder of the collection itself. */
+- (void)toggleFromMenuForCollection:(GWItemCollectionController *)collection;
+- (BOOL)canToggleFromMenuForCollection:(GWItemCollectionController *)collection;
+/* The action's two senders: the collection itself for the Space key, which
+ * keeps the rule of the key; the menu or a button otherwise. */
+- (void)toggleForCollection:(GWItemCollectionController *)collection sender:(id)sender;
 /* Option-Space (S-LOOK-002): opens the panel on the selection straight
  * into full screen, or switches full screen when it is open. */
 - (void)fullScreenForCollection:(GWItemCollectionController *)collection;

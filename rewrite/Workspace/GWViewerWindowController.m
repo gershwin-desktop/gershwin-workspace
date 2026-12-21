@@ -1552,9 +1552,9 @@ static BOOL GlobalFlag(NSString *key)
     return [_collection hasSelectedItems];
   }
   if (sel_isEqual(action, @selector(lookInside:))) {
-    /* Closing always wins, whatever is selected (S-LOOK-001). */
-    return [_collection hasSelectedItems] || ([GWLookInsidePanel sharedPreviewPanelExists] &&
-                                              [[GWLookInsidePanel sharedPreviewPanel] isOpen]);
+    /* The menu item is always on offer, and shows the folder itself with
+     * nothing selected (S-LOOK-011). */
+    return YES;
   }
   if (sel_isEqual(action, @selector(openAsFolder:))) {
     NSArray *selected = [_collection selectedItemsUpTo:2];
@@ -1606,6 +1606,12 @@ static BOOL GlobalFlag(NSString *key)
    * button needs a selection (S-VIEW-311). */
   if (sel_isEqual(action, @selector(getInfo:))) {
     return [_collection hasSelectedItems];
+  }
+  /* The button needs a selection; closing always wins, whatever is
+   * selected (S-LOOK-001). */
+  if (sel_isEqual(action, @selector(lookInside:))) {
+    return [_collection hasSelectedItems] || ([GWLookInsidePanel sharedPreviewPanelExists] &&
+                                              [[GWLookInsidePanel sharedPreviewPanel] isOpen]);
   }
   return [self validateAction:action];
 }
@@ -1750,7 +1756,7 @@ static BOOL GlobalFlag(NSString *key)
 
 - (void)lookInside:(id)sender
 {
-  [[GWLookInsidePanel sharedPreviewPanel] toggleForCollection:_collection];
+  [[GWLookInsidePanel sharedPreviewPanel] toggleForCollection:_collection sender:sender];
 }
 
 - (void)setLabel:(id)sender

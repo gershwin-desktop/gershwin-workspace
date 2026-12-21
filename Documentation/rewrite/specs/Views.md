@@ -954,7 +954,8 @@ is persisted; everything else is shared.
   selected Open, Move to Trash, Compress, Duplicate, Make Alias and Copy are
   dimmed; New Folder needs a writable folder, Clean Up the icon view, and
   Get Info and Look Inside are always enabled (Look Inside only toggles the
-  panel, S-LOOK-001).  The spatial and Desktop windows have no such button.
+  panel, S-LOOK-001, S-LOOK-011).  The toolbar's own Look Inside button is
+  dimmed with nothing selected, unlike the menu item (S-LOOK-011).  The spatial and Desktop windows have no such button.
   Cards: Q-C-0125, Q-C-0126.  Test: Viewers/t_NeedsWTP.m; unit
   Workspace/t_ActionMenu.m (the list and titles).
 - **S-VIEW-312** Sidebar.  Sections list places (Desktop, then the home folder,

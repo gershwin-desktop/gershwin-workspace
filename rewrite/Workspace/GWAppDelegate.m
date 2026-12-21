@@ -611,7 +611,8 @@ static void CreateStandardFolders(void)
 - (void)lookInside:(id)sender
 {
   /* Reached for the desktop, whose items answer like a window's. */
-  [[GWLookInsidePanel sharedPreviewPanel] toggleForCollection:[[self commandTarget] collection]];
+  [[GWLookInsidePanel sharedPreviewPanel] toggleForCollection:[[self commandTarget] collection]
+                                                       sender:sender];
 }
 
 /* (T-035) Option-Space from a folder window or the Desktop (S-LOOK-002). */
@@ -798,11 +799,10 @@ static void CreateStandardFolders(void)
     return [operations trashHasItems];
   }
   if (sel_isEqual(action, @selector(lookInside:))) {
-    /* The desktop's item is there with nothing selected, as in the old
-     * application; it then does nothing. */
-    return [self commandTarget] == _desktop ||
-           [[GWLookInsidePanel sharedPreviewPanel]
-               canToggleForCollection:[[self commandTarget] collection]];
+    /* Always on offer in the old application; with nothing selected it
+     * shows the folder itself (S-LOOK-011). */
+    return [[GWLookInsidePanel sharedPreviewPanel]
+        canToggleFromMenuForCollection:[[self commandTarget] collection]];
   }
   if (sel_isEqual(action, @selector(writeImageToDisk:))) {
     return [self canWriteImageToDisk];

@@ -20,6 +20,9 @@ int main(void)
     PASS(GWLookInsideToggleFor(NO, 1) == GWLookInsideToggleOpen, "a selection opens the panel")
     PASS(GWLookInsideToggleFor(NO, 0) == GWLookInsideToggleNothing,
          "an empty selection with nothing open does nothing")
+    PASS(GWLookInsideMenuToggleFor(NO) == GWLookInsideToggleOpen &&
+             GWLookInsideMenuToggleFor(YES) == GWLookInsideToggleClose,
+         "S-LOOK-011 the menu command opens with nothing selected and closes an open panel")
     END_SET("toggle")
 
     START_SET("stepping and overview")

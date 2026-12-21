@@ -88,6 +88,11 @@ GWLookInsideToggle GWLookInsideToggleFor(BOOL panelOpen, NSUInteger selectedCoun
   return selectedCount > 0 ? GWLookInsideToggleOpen : GWLookInsideToggleNothing;
 }
 
+GWLookInsideToggle GWLookInsideMenuToggleFor(BOOL panelOpen)
+{
+  return panelOpen ? GWLookInsideToggleClose : GWLookInsideToggleOpen;
+}
+
 NSUInteger GWLookInsideStep(NSUInteger index, NSInteger step, NSUInteger count)
 {
   if (count == 0) {
