@@ -4,6 +4,7 @@
  */
 
 #import "GWTrashFlight.h"
+#import "GWImageDrawing.h"
 #import "GWItemCollectionController.h"
 #import "GWOpenAnimation.h"
 #import "GWTrashFlightPath.h"
@@ -92,10 +93,7 @@ NSArray *GWTrashFlightPlan(NSArray *sources, NSArray *paths)
   [[NSColor clearColor] set];
   NSRectFill(dirty);
   for (NSUInteger i = 0; i < [_rects count] && i < [_images count]; i++) {
-    [[_images objectAtIndex:i] drawInRect:[[_rects objectAtIndex:i] rectValue]
-                                 fromRect:NSZeroRect
-                                operation:NSCompositeSourceOver
-                                 fraction:1];
+    GWDrawImageUpright([_images objectAtIndex:i], [[_rects objectAtIndex:i] rectValue], 1);
   }
 }
 

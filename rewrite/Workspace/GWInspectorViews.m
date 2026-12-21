@@ -130,10 +130,7 @@ static const CGFloat WindowWidth = 300;
     [[NSColor selectedControlColor] set];
     [[NSBezierPath bezierPathWithRect:NSInsetRect([self bounds], 0, 0)] fill];
   }
-  [_image drawInRect:NSInsetRect([self bounds], 0, 0)
-            fromRect:NSZeroRect
-           operation:NSCompositeSourceOver
-            fraction:1.0];
+  GWDrawImageUpright(_image, NSInsetRect([self bounds], 0, 0), 1.0);
 }
 
 - (void)copy:(id)sender

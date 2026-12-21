@@ -4,6 +4,7 @@
  */
 
 #import "GWFolderBackground.h"
+#import "GWImageDrawing.h"
 
 @implementation GWFolderIconLayout {
   NSImage *_picture;
@@ -55,12 +56,7 @@
   NSRect place = NSMakeRect(0, 0, size.width, size.height);
   if (NSIntersectsRect(place, rect)) {
     /* The view is flipped; the picture stays upright. */
-    [_picture drawInRect:place
-                fromRect:NSZeroRect
-               operation:NSCompositeSourceOver
-                fraction:1.0
-          respectFlipped:YES
-                   hints:nil];
+    GWDrawImageUpright(_picture, place, 1.0);
   }
 }
 

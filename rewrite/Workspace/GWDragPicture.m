@@ -4,6 +4,7 @@
  */
 
 #import "GWDragPicture.h"
+#import "GWImageDrawing.h"
 #import "GWInteractionRules.h"
 #import <GWCore/GWCore.h>
 
@@ -39,7 +40,7 @@ NSImage *GWDragPictureOfItems(NSArray *items, id<GWLayoutView> layout, NSPoint *
                               flipped ? NSMaxY(frame) - NSMaxY(rect) : NSMinY(rect) - NSMinY(frame),
                               NSWidth(rect), NSHeight(rect));
     NSImage *icon = GWIconForItem([shown objectAtIndex:i], MAX(NSWidth(rect), NSHeight(rect)));
-    [icon drawInRect:local fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:0.75];
+    GWDrawImageUpright(icon, local, 0.75);
   }
   [picture unlockFocus];
   if (origin != NULL) {

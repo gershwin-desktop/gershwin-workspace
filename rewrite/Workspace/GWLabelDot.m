@@ -4,6 +4,7 @@
  */
 
 #import "GWLabelDot.h"
+#import "GWImageDrawing.h"
 
 NSColor *GWLabelColor(GWLabel label)
 {
@@ -25,13 +26,12 @@ NSImage *GWImageWithLabel(NSImage *image, GWLabel label)
   CGFloat side = 10 * unit, margin = 2 * unit;
   NSImage *marked = [[NSImage alloc] initWithSize:size];
   [marked lockFocus];
-  [image drawInRect:NSMakeRect(0, 0, size.width, size.height)
-           fromRect:NSZeroRect
-          operation:NSCompositeSourceOver
-           fraction:1.0];
+  GWDrawImageUpright(image, NSMakeRect(0, 0, size.width, size.height), 1.0);
   /* The rim keeps the dot visible on an icon of its own colour. */
-  NSBezierPath *dot = [NSBezierPath
-      bezierPathWithOvalInRect:NSInsetRect(NSMakeRect(size.width - margin - side, margin, side, side), 0.5, 0.5)];
+  NSBezierPath *dot =
+      [NSBezierPath bezierPathWithOvalInRect:NSInsetRect(NSMakeRect(size.width - margin - side,
+                                                                    margin, side, side),
+                                                         0.5, 0.5)];
   [GWLabelColor(label) set];
   [dot fill];
   [[GWLabelColor(label) shadowWithLevel:0.4] set];

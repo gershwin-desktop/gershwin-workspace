@@ -441,18 +441,13 @@ static NSImage *ToolbarImage(NSString *name)
         continue;
       }
       CGFloat x = cx + side * (big / 2 + offset * small * 0.7) - small / 2;
-      [GWIconForItem([_items objectAtIndex:(NSUInteger)index], small)
-          drawInRect:NSMakeRect(x, cy - small / 2, small, small)
-            fromRect:NSZeroRect
-           operation:NSCompositeSourceOver
-            fraction:0.7];
+      GWDrawImageUpright(GWIconForItem([_items objectAtIndex:(NSUInteger)index], small),
+                         NSMakeRect(x, cy - small / 2, small, small), 0.7);
     }
   }
   GWItem *item = [_items objectAtIndex:front];
-  [GWIconForItem(item, big) drawInRect:NSMakeRect(cx - big / 2, cy - big / 2, big, big)
-                              fromRect:NSZeroRect
-                             operation:NSCompositeSourceOver
-                              fraction:1.0];
+  GWDrawImageUpright(GWIconForItem(item, big), NSMakeRect(cx - big / 2, cy - big / 2, big, big),
+                     1.0);
   NSMutableParagraphStyle *centred = [[NSMutableParagraphStyle alloc] init];
   [centred setAlignment:NSCenterTextAlignment];
   [item.displayName drawInRect:NSMakeRect(0, 4, NSWidth(bounds), 16)

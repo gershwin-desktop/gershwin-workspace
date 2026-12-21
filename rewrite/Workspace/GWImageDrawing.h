@@ -1,0 +1,50 @@
+/*
+ * SPDX-License-Identifier: BSD-2-Clause
+ * Copyright (c) 2026 Simon Peter
+ */
+
+/* The one way the application draws a picture into something it has not
+ * made the orientation of, so no picture comes out upside down.  GNUstep
+ * puts a picture's top where the destination's y is largest unless it is
+ * told to respect a flipped destination, and a bitmap context has its
+ * origin at the first row of memory, so both need the same care. */
+
+#import <AppKit/AppKit.h>
+
+/* Draws image (the part of it in from, all of it for NSZeroRect) into rect of the
+ * focused view or image the right way up: the plain
+ * -drawInRect:fromRect:operation:fraction: ignores a flipped view and draws the picture upside
+ * down there. */
+static inline void GWDrawImage(NSImage *image, NSRect rect, NSRect from,
+                               NSCompositingOperation operation, CGFloat fraction)
+{
+  [image drawInRect:rect
+            fromRect:from
+           operation:operation
+            fraction:fraction
+      respectFlipped:YES
+               hints:nil];
+}
+
+/* The usual case of GWDrawImage: all of the picture over what is there. */
+static inline void GWDrawImageUpright(NSImage *image, NSRect rect, CGFloat fraction)
+{
+  GWDrawImage(image, rect, NSZeroRect, NSCompositeSourceOver, fraction);
+}
+
+/* The pixels of what draw puts into a transparent square or rectangle of size (in the
+ * coordinates of a view that is not flipped), row 0 at the top.  A bitmap is drawn through an
+ * image's focus: GNUstep's backend has no bitmap context, so a context made for a bitmap
+ * receives nothing and the bitmap stays blank. */
+static inline NSBitmapImageRep *GWBitmapByDrawing(NSSize size, void (^draw)(void))
+{
+  NSImage *canvas = [[NSImage alloc] initWithSize:size];
+  [canvas lockFocus];
+  [[NSColor clearColor] set];
+  NSRectFillUsingOperation(NSMakeRect(0, 0, size.width, size.height), NSCompositeCopy);
+  draw();
+  NSBitmapImageRep *rep =
+      [[NSBitmapImageRep alloc] initWithFocusedViewRect:NSMakeRect(0, 0, size.width, size.height)];
+  [canvas unlockFocus];
+  return rep;
+}

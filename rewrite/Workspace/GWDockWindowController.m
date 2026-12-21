@@ -12,6 +12,7 @@
 #import "GWDockStack.h"
 #import "GWDockTile.h"
 #import "GWDockWindowMatch.h" /* (T-035) */
+#import "GWImageDrawing.h"
 #import "GWInteractionRules.h"
 #import "GWLauncher.h"
 #import "GWLinkArrow.h"
@@ -1632,10 +1633,8 @@ static BOOL IsPlainFolder(NSString *path)
     if (style == 2 && _edge == GWScreenEdgeBottom) {
       [self drawReflectionOfTile:tile art:art floor:NSMinY(cell) pixels:pixels];
     }
-    [image drawInRect:art
-             fromRect:from
-            operation:NSCompositeSourceOver
-             fraction:(tile == _pressed && _dragging) ? 0.5 : 1.0];
+    GWDrawImage(image, art, from, NSCompositeSourceOver,
+                (tile == _pressed && _dragging) ? 0.5 : 1.0);
     if (tile.isLink) {
       GWDrawLinkArrow(art);
     }
@@ -1695,10 +1694,9 @@ static BOOL IsPlainFolder(NSString *path)
   NSSize size = [strip size];
   CGFloat full = NSHeight(GWDockReflectionRect(art, NSMinY(art) - NSHeight(art)));
   CGFloat shown = NSHeight(rect) / full;
-  [strip drawInRect:rect
-           fromRect:NSMakeRect(0, size.height * (1 - shown), size.width, size.height * shown)
-          operation:NSCompositeSourceOver
-           fraction:1.0];
+  GWDrawImage(strip, rect,
+              NSMakeRect(0, size.height * (1 - shown), size.width, size.height * shown),
+              NSCompositeSourceOver, 1.0);
 }
 
 /* (T-039) A light frosted panel flush with the tiles, its corners at the

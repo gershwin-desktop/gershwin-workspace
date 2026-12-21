@@ -4,6 +4,7 @@
  */
 
 #import "GWOpenAnimation.h"
+#import "GWImageDrawing.h"
 
 BOOL GWOpenAnimationPlays(BOOL folder, BOOL committed)
 {
@@ -90,10 +91,7 @@ static const CGFloat StartAlpha = 0.7;
     grown = NSMakeRect(NSMidX(grown) - size.width * fit / 2, NSMidY(grown) - size.height * fit / 2,
                        size.width * fit, size.height * fit);
   }
-  [_icon drawInRect:grown
-           fromRect:NSZeroRect
-          operation:NSCompositeSourceOver
-           fraction:StartAlpha * (1 - p)];
+  GWDrawImageUpright(_icon, grown, StartAlpha * (1 - p));
 }
 
 @end

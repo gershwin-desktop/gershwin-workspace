@@ -8,6 +8,7 @@
  * navigation, renaming, drops and Cut dimming are written once in the
  * controller (PLAN section 7, item 2). */
 
+#import "GWImageDrawing.h"
 #import <AppKit/AppKit.h>
 #import <GWCore/GWDecorationQueue.h>
 
@@ -114,19 +115,6 @@ static inline NSString *GWIconCacheToken(NSString *path, BOOL folder)
     return path;
   }
   return extension;
-}
-
-/* Draws image into rect of the focused view the right way up: the plain
- * -drawInRect:fromRect:operation:fraction: ignores a flipped view in
- * GNUstep and draws the picture upside down there. */
-static inline void GWDrawImageUpright(NSImage *image, NSRect rect, CGFloat fraction)
-{
-  [image drawInRect:rect
-            fromRect:NSZeroRect
-           operation:NSCompositeSourceOver
-            fraction:fraction
-      respectFlipped:YES
-               hints:nil];
 }
 
 /* S-VIEW-343: the size of a document whose content needs extent where room

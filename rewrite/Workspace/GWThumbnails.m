@@ -4,6 +4,7 @@
  */
 
 #import "GWThumbnails.h"
+#import "GWImageDrawing.h"
 #import "GWPreviewPlugIns.h"
 #include <png.h>
 #include <setjmp.h>
@@ -184,11 +185,10 @@ NSImage *GWThumbnailForItem(GWItem *item, CGFloat size)
   NSSize fitted = NSMakeSize(own.width * scale, own.height * scale);
   NSImage *square = [[NSImage alloc] initWithSize:NSMakeSize(size, size)];
   [square lockFocus];
-  [picture drawInRect:NSMakeRect((size - fitted.width) / 2, (size - fitted.height) / 2,
-                                 fitted.width, fitted.height)
-             fromRect:NSZeroRect
-            operation:NSCompositeSourceOver
-             fraction:1.0];
+  GWDrawImageUpright(picture,
+                     NSMakeRect((size - fitted.width) / 2, (size - fitted.height) / 2, fitted.width,
+                                fitted.height),
+                     1.0);
   [square unlockFocus];
   return square;
 }

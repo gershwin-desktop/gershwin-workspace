@@ -4,6 +4,7 @@
  */
 
 #import "GWDesktopBackground.h"
+#import "GWImageDrawing.h"
 
 NSRect GWBackgroundPictureRect(NSSize imageSize, NSRect monitor, GWBackgroundStyle style)
 {
@@ -121,12 +122,7 @@ NSImage *GWBackgroundRendering(NSImage *picture, NSSize pictureSize, NSColor *co
 
 void GWDrawBackgroundRendering(NSImage *rendering, NSRect monitor)
 {
-  [rendering drawInRect:monitor
-               fromRect:NSZeroRect
-              operation:NSCompositeCopy
-               fraction:1.0
-         respectFlipped:YES
-                  hints:nil];
+  GWDrawImage(rendering, monitor, NSZeroRect, NSCompositeCopy, 1.0);
 }
 
 NSColor *GWBackgroundColorFromRecord(NSDictionary *record)

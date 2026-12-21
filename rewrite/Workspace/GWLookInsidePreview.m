@@ -151,12 +151,7 @@ static NSFont *FactsFont(GWPreviewStyle style)
     NSRect fit = NSMakeRect(0, 0, floor(size.width * scale), floor(size.height * scale));
     fit.origin.x = NSMinX(box) + floor((side - NSWidth(fit)) / 2);
     fit.origin.y = NSMinY(box) + floor((side - NSHeight(fit)) / 2);
-    [_picture drawInRect:fit
-                fromRect:NSZeroRect
-               operation:NSCompositeSourceOver
-                fraction:1.0
-          respectFlipped:YES
-                   hints:nil];
+    GWDrawImageUpright(_picture, fit, 1.0);
   }
   else {
     GWDrawImageUpright(GWIconForItem(_item, side), box, 1.0);
@@ -380,12 +375,7 @@ static NSArray *HelperPictures(NSString *program, NSArray * (^arguments)(NSStrin
     NSRect rect = [[_rects objectAtIndex:i] rectValue];
     if (NSIntersectsRect(rect, dirty)) {
       NSImage *page = [_pages objectAtIndex:i];
-      [page drawInRect:rect
-                fromRect:NSZeroRect
-               operation:NSCompositeSourceOver
-                fraction:1.0
-          respectFlipped:YES
-                   hints:nil];
+      GWDrawImageUpright(page, rect, 1.0);
     }
   }
 }
@@ -623,12 +613,7 @@ static NSScrollView *TextScroller(NSRect frame, NSTextView **textView)
   }
   [[NSColor colorWithCalibratedWhite:0 alpha:0.25] set];
   NSRectFillUsingOperation(NSOffsetRect(page, 3, 3), NSCompositeSourceOver);
-  [_page drawInRect:page
-            fromRect:NSZeroRect
-           operation:NSCompositeSourceOver
-            fraction:1.0
-      respectFlipped:YES
-               hints:nil];
+  GWDrawImageUpright(_page, page, 1.0);
   [[NSColor grayColor] set];
   NSFrameRect(page);
 }

@@ -4,6 +4,7 @@
  */
 
 #import "GWCustomIcons.h"
+#import "GWImageDrawing.h"
 
 #include <unistd.h>
 
@@ -94,35 +95,15 @@ static void Announce(NSString *path)
 
 static NSData *PNGOfImage(NSImage *image, CGFloat side)
 {
-  NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
-                                                                  pixelsWide:(NSInteger)side
-                                                                  pixelsHigh:(NSInteger)side
-                                                               bitsPerSample:8
-                                                             samplesPerPixel:4
-                                                                    hasAlpha:YES
-                                                                    isPlanar:NO
-                                                              colorSpaceName:NSDeviceRGBColorSpace
-                                                                 bytesPerRow:0
-                                                                bitsPerPixel:0];
-  if (rep == nil) {
-    return nil;
-  }
-  memset([rep bitmapData], 0, (size_t)[rep bytesPerRow] * (size_t)side);
-  [NSGraphicsContext saveGraphicsState];
-  NSGraphicsContext *context = [NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
-  if (context == nil) {
-    [NSGraphicsContext restoreGraphicsState];
-    return nil;
-  }
-  [NSGraphicsContext setCurrentContext:context];
   /* The picture keeps its proportions, centred in the square. */
   NSSize size = [image size];
   CGFloat scale =
       (size.width > 0 && size.height > 0) ? MIN(side / size.width, side / size.height) : 1;
   NSRect target = NSMakeRect((side - size.width * scale) / 2, (side - size.height * scale) / 2,
                              size.width * scale, size.height * scale);
-  [image drawInRect:target fromRect:NSZeroRect operation:NSCompositeSourceOver fraction:1.0];
-  [NSGraphicsContext restoreGraphicsState];
+  NSBitmapImageRep *rep = GWBitmapByDrawing(NSMakeSize(side, side), ^{
+    GWDrawImageUpright(image, target, 1.0);
+  });
   return [rep representationUsingType:NSPNGFileType properties:@{}];
 }
 

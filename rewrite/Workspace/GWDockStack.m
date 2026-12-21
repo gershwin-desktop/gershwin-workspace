@@ -304,10 +304,7 @@ static NSImage *SmallIcon(NSString *path)
   NSImage *icon = [[NSWorkspace sharedWorkspace] iconForFile:path];
   NSImage *small = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
   [small lockFocus];
-  [icon drawInRect:NSMakeRect(0, 0, 16, 16)
-          fromRect:NSZeroRect
-         operation:NSCompositeSourceOver
-          fraction:1.0];
+  GWDrawImageUpright(icon, NSMakeRect(0, 0, 16, 16), 1.0);
   [small unlockFocus];
   return small;
 }

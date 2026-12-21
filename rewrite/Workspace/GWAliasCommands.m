@@ -4,6 +4,7 @@
  */
 
 #import "GWAliasCommands.h"
+#import "GWImageDrawing.h"
 #import "GWLinkArrow.h"
 #import "GWOperationsQuestion.h"
 
@@ -115,10 +116,7 @@ NSImage *GWAliasIconForItem(GWItem *item, CGFloat size)
   [plain setSize:NSMakeSize(size, size)];
   image = [[NSImage alloc] initWithSize:NSMakeSize(size, size)];
   [image lockFocus];
-  [plain drawInRect:NSMakeRect(0, 0, size, size)
-           fromRect:NSZeroRect
-          operation:NSCompositeSourceOver
-           fraction:1.0];
+  GWDrawImageUpright(plain, NSMakeRect(0, 0, size, size), 1.0);
   GWDrawLinkArrow(NSMakeRect(0, 0, size, size));
   [image unlockFocus];
   [cache setObject:image forKey:key];
