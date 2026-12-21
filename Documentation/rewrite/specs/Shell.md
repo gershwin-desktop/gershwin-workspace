@@ -642,3 +642,27 @@ Covered: Q-B-0114, Q-B-0115, Q-B-0116.
 4. The GNUstep side (S-SHELL-302) uses the workspace's cached application
    list; it is not re-read per open.
 5. `NSWorkspace`'s `Open URL` service fallback is not used.
+
+---
+
+# Part 5: ending on a signal (33x)
+
+Decision of 2026-12-21 (user): quit cleanly on SIGTERM and SIGINT
+(Q-B-0058) instead of dying.
+
+- **S-SHELL-330** SIGTERM and SIGINT end the application the way the Quit
+  command does, so the state of the windows is saved.  The signal handler
+  does no work: it writes the signal number to a pipe (a non-blocking pipe
+  with close-on-exec ends, so a full pipe drops a signal and never blocks the
+  handler), and the main run loop reads the pipe and runs the action, which
+  is the normal terminate.  Quitting from inside a handler that interrupted
+  a window system call can deadlock on the display lock.  The listener stays
+  armed after an action, so when the quit is refused (a dialog, a running
+  operation) the next signal still ends the application.  At the end of
+  termination both signals get their default back, so a second signal while
+  the application is stuck ending takes it down.  The listener is installed
+  once the toolkit has started, so that it replaces the toolkit's own
+  handler.  Cards: Q-B-0058 (isolate-external: the toolkit's backend quits
+  from its handler).  Test: unit `rewrite/Tests/Workspace/t_TerminationSignal.m`
+  (the action runs on the run loop and not in the handler, both signals,
+  armed again, default restored on stop).

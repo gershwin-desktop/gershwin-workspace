@@ -497,3 +497,7 @@ t_GlobalShortcutsManager_OBJC_FILES += GWGlobalShortcuts.m GWLauncher.m
 # (S-SHELL-317) The extension manager opens addresses through the launcher.
 t_ExtensionsManager_OBJC_FILES += GWLauncher.m
 t_ExtensionBadges_OBJC_FILES += GWLauncher.m
+
+# (S-SHELL-330) The termination signal listener.
+t_TerminationSignal_OBJC_FILES += GWTerminationSignal.m
+../../Workspace/GWTerminationSignal.m_FILE_FLAGS += -fobjc-arc

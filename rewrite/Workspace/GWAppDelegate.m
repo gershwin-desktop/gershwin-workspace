@@ -23,6 +23,7 @@
 #import "GWShellServices.h"
 #import "GWSidebar.h"
 #import "GWSidebarSearches.h"
+#import "GWTerminationSignal.h"
 #import "GWTestProtocolServer.h"
 #import "GWTrashFlight.h"
 #import "GWViewerEffects.h"
@@ -49,6 +50,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   GWTestProtocolServer *_server;
   GWFontWatcher *_fontWatcher;
   GWGlobalShortcuts *_shortcuts;
+  GWTerminationSignal *_termination;
 }
 
 @synthesize desktop = _desktop;
@@ -148,6 +150,13 @@ static void CreateStandardFolders(void)
   [_fontWatcher start];
   /* Key combinations that run the user's commands (S-SHELL-221). */
   _shortcuts = [GWGlobalShortcuts startShared];
+  /* SIGTERM and SIGINT quit like the Quit command, so the window state is
+   * saved; taken after the toolkit has set up its own handlers
+   * (S-SHELL-330). */
+  _termination = [[GWTerminationSignal alloc] init];
+  [_termination startWithAction:^(int signalNumber) {
+    [NSApp terminate:nil];
+  }];
   [[GWOperations sharedOperations] warnIfStartupDiskIsLow];
   [[NSNotificationCenter defaultCenter] addObserver:self
                                            selector:@selector(volumesChanged:)
@@ -166,6 +175,8 @@ static void CreateStandardFolders(void)
 {
   [_fontWatcher stop];
   [_shortcuts stop];
+  /* A second signal while the application ends takes the default way out. */
+  [_termination stop];
 }
 
 #pragma mark - Desktop and Dock

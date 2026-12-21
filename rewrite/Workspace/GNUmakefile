@@ -65,6 +65,8 @@ WorkspaceNext_OBJC_FILES += GWLauncher.m
 WorkspaceNext_OBJC_FILES += GWFontWatcher.m
 # The global shortcuts (S-SHELL-210 to S-SHELL-225).
 WorkspaceNext_OBJC_FILES += GWGlobalShortcuts.m
+# SIGTERM and SIGINT quit through the run loop (S-SHELL-330).
+WorkspaceNext_OBJC_FILES += GWTerminationSignal.m
 # The sidebar and path bar of folder windows (T-040).
 WorkspaceNext_OBJC_FILES += GWSidebar.m
 WorkspaceNext_OBJC_FILES += GWLowDiskWarning.m GWDesktopArea.m
