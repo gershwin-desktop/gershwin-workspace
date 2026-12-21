@@ -25,6 +25,8 @@ extern NSString *const GWDockThicknessKey;
 - (void)desktopOpenFolder:(NSString *)path;
 /* The desktop took the focus: its commands go to it (S-DESK-033). */
 - (void)desktopDidBecomeActive;
+/* Find on the desktop searches its folder, in a window of that folder. */
+- (void)desktopFindInFolder:(NSString *)path;
 @end
 
 @interface GWDesktopWindowController : NSWindowController <NSWindowDelegate>

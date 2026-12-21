@@ -124,6 +124,13 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   if (GWDesktopEventActivates([event type], [NSApp isActive])) {
     [NSApp activateIgnoringOtherApps:YES];
   }
+  /* The window lies at the desktop level, where the toolkit leaves a click
+   * from making it key; without a key window no menu command finds the
+   * desktop's icons. */
+  if (([event type] == NSLeftMouseDown || [event type] == NSRightMouseDown) &&
+      ![self isKeyWindow]) {
+    [self makeKeyWindow];
+  }
   [super sendEvent:event];
 }
 
@@ -634,7 +641,7 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   else if ([[self selectedFiles] count] == 0) {
     paths = @[
       @"File > Open", @"File > Open in Terminal", @"-", @"File > Eject", @"-", @"File > Get Info",
-      @"File > Look Inside"
+      @"File > Look Inside", @"-", @"Edit > Copy"
     ];
   }
   else {
@@ -791,9 +798,16 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 - (BOOL)validateAction:(SEL)action
 {
   BOOL files = [[self selectedFiles] count] > 0;
-  if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(copy:)) ||
-      sel_isEqual(action, @selector(duplicate:)) || sel_isEqual(action, @selector(moveToTrash:)) ||
-      sel_isEqual(action, @selector(compress:)) || sel_isEqual(action, @selector(setLabel:))) {
+  /* Copy takes a disk too, and a label is always on offer, as in the old
+   * application; a label then marks only files. */
+  if (sel_isEqual(action, @selector(copy:))) {
+    return [_collection hasSelectedItems];
+  }
+  if (sel_isEqual(action, @selector(setLabel:)) || sel_isEqual(action, @selector(find:))) {
+    return YES;
+  }
+  if (sel_isEqual(action, @selector(cut:)) || sel_isEqual(action, @selector(duplicate:)) ||
+      sel_isEqual(action, @selector(moveToTrash:)) || sel_isEqual(action, @selector(compress:))) {
     return files;
   }
   if (sel_isEqual(action, @selector(openSelection:))) {
@@ -808,7 +822,15 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   if (sel_isEqual(action, @selector(showOriginal:))) {
     return [GWAlias canShowOriginalForPaths:[[self selectedFiles] valueForKey:@"path"]];
   }
-  if (sel_isEqual(action, @selector(newFolder:)) || sel_isEqual(action, @selector(paste:))) {
+  if (sel_isEqual(action, @selector(paste:))) {
+    /* Only with something cut or copied to put here, as in the old
+     * application. */
+    BOOL pending =
+        [[[GWCutSet sharedCutSet] paths] count] > 0 ||
+        [[NSPasteboard generalPasteboard] availableTypeFromArray:@[ NSFilenamesPboardType ]] != nil;
+    return pending && [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
+  }
+  if (sel_isEqual(action, @selector(newFolder:))) {
     return [[NSFileManager defaultManager] isWritableFileAtPath:_folder];
   }
   return [self respondsToSelector:action];
@@ -817,9 +839,10 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
 - (BOOL)validateMenuItem:(NSMenuItem *)item
 {
   if (sel_isEqual([item action], @selector(compress:))) {
-    [item setTitle:[GWCommandTable compressTitleForCount:_collection.selection.count
-                                               firstName:[[[_collection selectedItemsUpTo:1]
-                                                             firstObject] name]]];
+    [item setTitle:[GWCommandTable
+                       compressTitleForCount:_collection.selection.count
+                                   firstName:[[[[_collection selectedItemsUpTo:1] firstObject] path]
+                                                 lastPathComponent]]];
   }
   return [self validateAction:[item action]];
 }
@@ -892,11 +915,17 @@ static NSString *const DesktopInfoKey = @"desktopinfo";
   [[GWCutSet sharedCutSet] setPaths:[NSSet setWithArray:[self selectedFilePaths]]];
 }
 
+- (void)find:(id)sender
+{
+  [_desktopOwner desktopFindInFolder:_folder];
+}
+
 - (void)copy:(id)sender
 {
   NSPasteboard *board = [NSPasteboard generalPasteboard];
   [board declareTypes:@[ NSFilenamesPboardType ] owner:nil];
-  [board setPropertyList:[self selectedFilePaths] forType:NSFilenamesPboardType];
+  [board setPropertyList:[[_collection selectedItems] valueForKey:@"path"]
+                 forType:NSFilenamesPboardType];
   [[GWCutSet sharedCutSet] clear];
 }
 

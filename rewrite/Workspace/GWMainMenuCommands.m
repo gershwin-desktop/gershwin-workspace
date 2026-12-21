@@ -161,7 +161,8 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
     return YES;
   }
   if (sel_isEqual(action, @selector(printFiles:))) {
-    *answer = [[self selectedPlainFiles] count] > 0;
+    /* The desktop's Print is always there, as in the old application. */
+    *answer = [self commandTarget] == [self desktop] || [[self selectedPlainFiles] count] > 0;
     return YES;
   }
   if (sel_isEqual(action, @selector(goToRecents:)) ||

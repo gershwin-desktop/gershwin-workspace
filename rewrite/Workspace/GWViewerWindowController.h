@@ -106,6 +106,8 @@ extern NSString *const GWViewTypeFlow;
 - (void)saveState;
 
 - (BOOL)validateMenuItem:(NSMenuItem *)item;
+/* Starts a search of this window's folder (File > Find). */
+- (void)find:(id)sender;
 /* Shows a saved search in this window and runs it (S-SRCH-007). */
 - (void)showSavedSearch:(GWSearchSpec *)spec title:(NSString *)title;
 /* (T-036) The saved search file shown, so opening it again brings this

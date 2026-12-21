@@ -21,3 +21,4 @@ t_Look_OBJC_FILES += ../WTPClient.m
 t_PlaceCounterpart_OBJC_FILES += ../WTPClient.m
 t_DesktopClicks_OBJC_FILES += ../WTPClient.m
 t_MenuTree_OBJC_FILES += ../WTPClient.m
+t_DesktopMenus_OBJC_FILES += ../WTPClient.m

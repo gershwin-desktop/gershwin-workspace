@@ -309,10 +309,23 @@ Dock and the menu bar.
   so Look Inside, the menus and WTP use one query, and an arrow key typed in
   the Look Inside panel moves the desktop selection.  Cards: Q-C-0207.  Test:
   Items/t_LookInside.m.
+  The desktop is also where the menu commands go when no folder window is in
+  front, and a click on it makes its window key, though it lies at the
+  desktop level; the window manager's focus lands on it, not on the Dock, so
+  the application stays active and its menu bar stays.  Test:
+  Shell/t_DesktopMenus.m.
 - **S-DESK-034** A right click on a selected icon opens the item menu for the
   whole selection; on an unselected icon it first selects only that icon.  The
-  menu of a disk has Eject.  Cards: Q-B-0203.  Test: Shell/t_Desktop.m (the
+  menu of a disk has Eject and Copy.  Cards: Q-B-0203.  Test: Shell/t_Desktop.m (the
   root disk can be selected and offers Eject).
+  With only the desktop open the menu bar answers as the old application
+  does: Look Inside, Find (a search of the Desktop folder, in a window of
+  it), Print, the labels, New Folder and Clean Up are enabled with nothing
+  selected, a disk can be copied, Paste waits for something cut or copied,
+  and the Compress item names a single item by its last path component, so
+  the root disk is "/".  Cut, Duplicate, Make Alias, Move to Trash and
+  Compress themselves stay disabled for a disk (S-DESK-039).  Test:
+  Shell/t_DesktopMenus.m.
 - **S-DESK-035** Ejecting the root file system is refused with an alert and
   the root icon stays; other items in the same selection are not touched.
   Cards: Q-B-0107.  Test: Shell/t_Desktop.m.

@@ -239,6 +239,11 @@ static void CreateStandardFolders(void)
   _desktopActive = YES;
 }
 
+- (void)desktopFindInFolder:(NSString *)path
+{
+  [[self openFolderAtPath:path newBrowser:NO] find:nil];
+}
+
 - (void)dockOpenFolder:(NSString *)path
 {
   [self openFolderAtPath:path newBrowser:NO];
@@ -261,7 +266,9 @@ static void CreateStandardFolders(void)
   if (_desktop != nil && (_desktopActive || [[_desktop window] isKeyWindow])) {
     return _desktop;
   }
-  return [self activeViewer];
+  /* With no folder window the commands are the desktop's, as in the old
+   * application. */
+  return [self activeViewer] ?: _desktop;
 }
 
 #pragma mark - Opening
@@ -767,8 +774,11 @@ static void CreateStandardFolders(void)
     return [operations trashHasItems];
   }
   if (sel_isEqual(action, @selector(lookInside:))) {
-    return [[GWLookInsidePanel sharedPreviewPanel]
-        canToggleForCollection:[[self commandTarget] collection]];
+    /* The desktop's item is there with nothing selected, as in the old
+     * application; it then does nothing. */
+    return [self commandTarget] == _desktop ||
+           [[GWLookInsidePanel sharedPreviewPanel]
+               canToggleForCollection:[[self commandTarget] collection]];
   }
   if (sel_isEqual(action, @selector(writeImageToDisk:))) {
     return [self canWriteImageToDisk];
