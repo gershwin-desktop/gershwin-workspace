@@ -97,7 +97,6 @@ static NSFont *PaneFont(void)
   _textFields = [NSMutableArray array];
   _panes = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 200, 24)];
   [_panes setFont:PaneFont()];
-  [_panes addItemsWithTitles:[GWPreferencesDescriptions paneNames]];
   [_panes setTarget:self];
   [_panes setAction:@selector(paneChosen:)];
   [[window contentView] addSubview:_panes];
@@ -128,7 +127,9 @@ static NSFont *PaneFont(void)
 
 - (void)paneChosen:(id)sender
 {
-  [self showPane:[_panes titleOfSelectedItem]];
+  /* The entries are localized, so the pane is chosen by place, not by title. */
+  [self
+      showPane:[[GWPreferencesDescriptions paneNames] objectAtIndex:[_panes indexOfSelectedItem]]];
 }
 
 - (void)showPane:(NSString *)pane
@@ -137,7 +138,14 @@ static NSFont *PaneFont(void)
     return;
   }
   _shownPane = [pane copy];
-  [_panes selectItemWithTitle:pane];
+  /* Looked up again each time, as the strings bundle can change after the
+   * window is made (S-PREF-201). */
+  NSArray *names = [GWPreferencesDescriptions paneNames];
+  [_panes removeAllItems];
+  for (NSString *name in names) {
+    [_panes addItemWithTitle:[self localized:name]];
+  }
+  [_panes selectItemAtIndex:[names indexOfObject:pane]];
   [_pane removeFromSuperview];
   [_controlsByKey removeAllObjects];
   [_settingsByControl removeAllObjects];
@@ -348,7 +356,9 @@ static NSString *CloudSettingsPath(void)
       [_pane addSubview:label];
       NSPopUpButton *popup = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(x, y + 38, 160, 24)];
       [popup setFont:PaneFont()];
-      [popup addItemsWithTitles:setting.choiceTitles];
+      for (NSString *title in setting.choiceTitles) {
+        [popup addItemWithTitle:[self localized:title]];
+      }
       [popup setTarget:self];
       [popup setAction:@selector(controlChanged:)];
       [_pane addSubview:popup];

@@ -1049,7 +1049,7 @@ and types are those in Core 3.3 unless stated.
   Finnish label widens the pane and the window follows.  Cards: Q-C-0239.
   Test: unit `rewrite/Tests/Workspace/t_PreferencesWindow.m` (labels, group titles and
   button titles are looked up in the table "Preferences" of the strings bundle by their English
-  text; pop-up entries are not yet).
+  text; the entries of pop-ups and of the pane chooser are looked up the same way).
 - **S-PREF-202** The generator reads and writes only through the Settings
   object; the object clamps and defaults (S-CORE-101, 107).  A control shows a
   value corrected on read; it never writes the correction back.  Cards:

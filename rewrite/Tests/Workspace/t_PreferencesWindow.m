@@ -120,7 +120,12 @@ int main(void)
       withIntermediateDirectories:YES
                        attributes:nil
                             error:NULL];
-  NSString *strings = [NSString stringWithFormat:@"\"%@\" = \"%@\";\n", wording.label, longLabel];
+  /* A pop-up entry of a choice and the pane chooser's entries are looked up too. */
+  GWSettingDescription *choice = [GWPreferencesDescriptions descriptionForKey:@"dockstyle"];
+  NSString *firstPane = [[GWPreferencesDescriptions paneNames] firstObject];
+  NSString *strings = [NSString
+      stringWithFormat:@"\"%@\" = \"%@\";\n\"%@\" = \"Kuvakkeet\";\n\"%@\" = \"Paneeli\";\n",
+                       wording.label, longLabel, [choice.choiceTitles objectAtIndex:1], firstPane];
   [strings writeToFile:[bundlePath stringByAppendingPathComponent:@"Resources/Preferences.strings"]
             atomically:NO
               encoding:NSUTF8StringEncoding
@@ -132,6 +137,14 @@ int main(void)
   CGFloat contentWidth = NSWidth([window contentRectForFrameRect:[window frame]]);
   PASS(contentWidth > 396 && NSMaxX([switchControl frame]) <= contentWidth,
        "a long label widens the pane and the window follows");
+  PASS_EQUAL([[FieldOf(prefs, "_panes") itemAtIndex:0] title], @"Paneeli",
+             "the pane chooser's entries are looked up");
+  [prefs showPane:@"Desktop"];
+  NSPopUpButton *styles = [FieldOf(prefs, "_controlsByKey") objectForKey:@"dockstyle"];
+  PASS_EQUAL([[styles itemAtIndex:1] title], @"Kuvakkeet", "so are the entries of a pop-up");
+  PASS_EQUAL([[styles itemAtIndex:0] title], [choice.choiceTitles objectAtIndex:0],
+             "and an entry without a translation keeps its English text");
+  [prefs showPane:@"Icons"];
   prefs.stringsBundle = [NSBundle mainBundle];
   [prefs showPane:@"Icons"];
   PASS(NSWidth([window contentRectForFrameRect:[window frame]]) == 396,
