@@ -109,6 +109,21 @@ static __weak GWItemCollectionController *RenamingCollection;
   return [[self selectedItemsUpTo:1] count] > 0;
 }
 
+- (GWItem *)firstSelectedItemPassing:(BOOL (^)(GWItem *item))test
+{
+  /* A menu check that asks about the selected items one by one must not
+   * cost more with a bigger selection: it ends at the first that answers. */
+  if ([_selection count] == 0) {
+    return nil;
+  }
+  for (GWItem *item in [self allShownItems]) {
+    if ([_selection containsIdentity:item.identity] && test(item)) {
+      return item;
+    }
+  }
+  return nil;
+}
+
 - (BOOL)isSelected:(GWItem *)item
 {
   return [_selection containsIdentity:item.identity];

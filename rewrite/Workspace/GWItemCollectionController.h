@@ -52,6 +52,8 @@ extern NSString *const GWItemCollectionSelectionDidChangeNotification;
 /* The first selected items in display order, at most limit of them. */
 - (NSArray *)selectedItemsUpTo:(NSUInteger)limit;
 - (BOOL)hasSelectedItems;
+/* The first selected item the test accepts, nil when none; the walk ends there. */
+- (GWItem *)firstSelectedItemPassing:(BOOL (^)(GWItem *item))test;
 - (BOOL)isSelected:(GWItem *)item;
 - (GWItem *)itemNamed:(NSString *)name;
 - (void)selectItems:(NSArray *)items;

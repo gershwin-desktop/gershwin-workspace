@@ -111,6 +111,18 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   return files;
 }
 
+/* Whether Print has a file to print; asked of the menu on every event, so it stops
+ * at the first plain file instead of listing the whole selection. */
+- (BOOL)hasSelectedPlainFile
+{
+  id collection = [[self commandTarget] collection];
+  return [collection firstSelectedItemPassing:^BOOL(GWItem *item) {
+           BOOL folder = NO;
+           return [[NSFileManager defaultManager] fileExistsAtPath:item.path isDirectory:&folder] &&
+                  !folder;
+         }] != nil;
+}
+
 /* Runs lp for each file, off the main thread: the tool blocks while the
  * print system takes the job. */
 - (void)runPrintTool:(NSArray *)files
@@ -162,7 +174,7 @@ static NSString *const DefaultSpatialKey = @"GWDefaultViewerSpatial";
   }
   if (sel_isEqual(action, @selector(printFiles:))) {
     /* The desktop's Print is always there, as in the old application. */
-    *answer = [self commandTarget] == [self desktop] || [[self selectedPlainFiles] count] > 0;
+    *answer = [self commandTarget] == [self desktop] || [self hasSelectedPlainFile];
     return YES;
   }
   if (sel_isEqual(action, @selector(goToRecents:)) ||

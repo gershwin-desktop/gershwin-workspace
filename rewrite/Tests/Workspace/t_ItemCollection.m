@@ -148,6 +148,37 @@ int main(void)
        "no selection is found as none");
   END_SET("selected items, limited")
 
+  START_SET("first selected item passing a test")
+  [collection selectItems:items];
+  __block NSUInteger asked = 0;
+  GWItem *first = [collection firstSelectedItemPassing:^BOOL(GWItem *item) {
+    asked++;
+    return YES;
+  }];
+  PASS(first == [items objectAtIndex:0] && asked == 1,
+       "with everything selected the walk ends at the first item (a menu check costs the same "
+       "for 5 as for 10 000)");
+  asked = 0;
+  first = [collection firstSelectedItemPassing:^BOOL(GWItem *item) {
+    asked++;
+    return [item.name isEqual:@"c.txt"];
+  }];
+  PASS(first == [items objectAtIndex:2] && asked == 3,
+       "the walk ends at the first item that passes");
+  PASS([collection firstSelectedItemPassing:^BOOL(GWItem *item) {
+         return NO;
+       }] == nil,
+       "none passing gives nil");
+  [collection selectItems:@[]];
+  asked = 0;
+  PASS([collection firstSelectedItemPassing:^BOOL(GWItem *item) {
+         asked++;
+         return YES;
+       }] == nil &&
+           asked == 0,
+       "with nothing selected nothing is asked");
+  END_SET("first selected item passing a test")
+
   START_SET("S-CORE-057 Command-click toggles and moves the anchor")
   [collection selectItems:@[ [items objectAtIndex:1], [items objectAtIndex:3] ]];
   [collection pressAt:[layout pointInItemAtIndex:3] clickCount:1 modifiers:NSCommandKeyMask];

@@ -438,3 +438,27 @@ Notes:
   (cpu 3x, 4x, 7x, 7x lower).  Old's scroll and search varied widely (cpu 1.7
   to 3.3 s and 0.9 to 1.4 s).
 
+
+## 2026-12-21 - select_all_10k and get_info_10k regressions fixed
+
+Cause: the menus parity change made the Print item's validation list the whole
+selection (`selectedPlainFiles`: every selected path, one `stat` each) just to
+test `count > 0`.  The menu bar library revalidates the menus after every
+selection change, so Select All on 10 000 items paid for 10 000 stats and
+10 000 path strings about 300 ms later (the library's menu-update delay),
+which is the flat delay and the extra cpu seen in both scenarios (Get Info
+selects all first and revalidates once more when the panel appears).
+
+Fix: `GWItemCollectionController firstSelectedItemPassing:` walks the shown
+items and ends at the first selected one that passes; Print's validation uses
+it (`hasSelectedPlainFile`), so the check costs one `stat` for any selection
+size.  Pinned by `Tests/Workspace/t_ItemCollection.m` (the test is asked for
+exactly one item with everything selected).
+
+`Tools/ab/run perf --app new --runs 5`, median wall/cpu ms, same build apart
+from this fix:
+
+| scenario | before | after | old app |
+|---|---:|---:|---:|
+| select_all_10k | 534/200 | 234/50 | 432/160 |
+| get_info_10k | 716/490 | 290/250 | 382/250 |
