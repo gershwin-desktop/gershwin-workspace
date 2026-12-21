@@ -1384,7 +1384,13 @@ shape.
   with the documented options (default, force, whole disk), `DADiskEject`, the
   dissenter and its status codes, and the unmount and eject approval callbacks
   (an application may refuse a disk that it still uses).  Cards: Q-A-0327.
-  Test: missing (conformance suite from the documentation).
+  Built in `rewrite/Platform/DADisk.[hm]` over the volume layer: disks are
+  the mounted volumes (a whole disk with nothing mounted too); callbacks are
+  delivered on the scheduled run loop only; scheduling announces the current
+  disks and watches the table; unmount and eject ask the approval callbacks
+  of every live session first, and a refusal gives a dissenter without
+  touching anything.  Mounting is not offered (not permitted, busy when
+  mounted).  Test: unit `rewrite/Tests/Platform/t_DiskArbitration.m`.
 - **S-PLAT-606** Unmounting tries the least forceful route first.  A FUSE
   volume (sshfs, smbnetfs, fuseiso) is unmounted as the user who mounted it:
   with the FUSE tool where the system ships one (Linux) and with the plain

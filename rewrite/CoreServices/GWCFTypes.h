@@ -25,6 +25,7 @@ typedef const void *CFAllocatorRef;
 typedef NSArray *CFArrayRef;
 typedef NSDictionary *CFDictionaryRef;
 typedef NSString *CFStringRef;
+typedef NSURL *CFURLRef;
 typedef NSRunLoop *CFRunLoopRef;
 typedef CFStringRef CFRunLoopMode;
 typedef const void *(*CFAllocatorRetainCallBack)(const void *info);

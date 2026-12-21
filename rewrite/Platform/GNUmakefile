@@ -51,6 +51,10 @@ GWPlatform_OBJC_FILES += GWLiveMiniatures.m
 GWPlatform_HEADER_FILES += GWDiskImages.h
 GWPlatform_OBJC_FILES += GWDiskImages.m
 
+# The Disk Arbitration call shape over the volume layer (S-PLAT-605).
+GWPlatform_HEADER_FILES += DADisk.h
+GWPlatform_OBJC_FILES += DADisk.m
+
 # Network browsing and mounting, and writing disk images to disks (T-030).
 # NBNSProbe.m and WSDiscoveryProbe.m are reused (rewrite/REUSE.txt); their
 # headers and GWImageCopy.c stay private to the framework and the helper.

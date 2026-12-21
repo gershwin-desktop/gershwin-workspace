@@ -7,6 +7,7 @@
  * and services of the rewrite (Documentation/rewrite/specs/Operations.md
  * part 3).  The rest of the application includes only this. */
 
+#import "DADisk.h"
 #import "GWApplicationWindows.h"
 #import "GWDiskImages.h"
 #import "GWDockIcon.h"
